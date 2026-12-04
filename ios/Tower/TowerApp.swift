@@ -37,6 +37,11 @@ enum MacWindow {
             scene.titlebar?.toolbar = nil
         }
         #if DEBUG
+        // -demoScroll YES: after 6 s scrolls the biggest scroll view up and down for 8 s and logs
+        // frame times (the trackpad can't be driven from here).
+        if UserDefaults.standard.bool(forKey: "demoScroll") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 6) { ScrollProbe.run() }
+        }
         // -shot <path>: writes the window to a PNG every 2 s (screencapture needs a permission).
         if let path = UserDefaults.standard.string(forKey: "shot") {
             Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { _ in
@@ -48,4 +53,48 @@ enum MacWindow {
         #endif
     }
 }
+#if DEBUG
+final class ScrollProbe: NSObject {
+    static var current: ScrollProbe?
+    var link: CADisplayLink?
+    weak var view: UIScrollView?
+    var start: CFTimeInterval = 0, last: CFTimeInterval = 0, base: CGFloat = 0
+    var gaps: [Double] = []
+
+    static func run() {
+        guard let w = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first else { return }
+        var best: UIScrollView?
+        func walk(_ v: UIView) {
+            if let s = v as? UIScrollView, s.contentSize.height > (best?.contentSize.height ?? 0) { best = s }
+            v.subviews.forEach(walk)
+        }
+        walk(w)
+        guard let s = best else { return }
+        let p = ScrollProbe()
+        p.view = s
+        p.base = s.contentOffset.y
+        current = p
+        p.link = CADisplayLink(target: p, selector: #selector(tick))
+        p.link?.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
+        p.link?.add(to: .main, forMode: .common)
+        Log.add("probe: content \(Int(s.contentSize.height)) pt")
+    }
+
+    @objc func tick(_ l: CADisplayLink) {
+        if start == 0 { start = l.timestamp; last = l.timestamp; return }
+        gaps.append((l.timestamp - last) * 1000)
+        last = l.timestamp
+        let t = l.timestamp - start
+        view?.contentOffset.y = max(0, base - 1500 * (1 - cos(t * 1.2)))
+        if t > 8 {
+            l.invalidate()
+            let sorted = gaps.sorted()
+            let p50 = sorted[sorted.count / 2], p95 = sorted[sorted.count * 95 / 100], mx = sorted.last ?? 0
+            Log.add(String(format: "probe: %d frames, median %.1f ms, p95 %.1f ms, max %.1f ms, >25ms: %d",
+                           gaps.count, p50, p95, mx, gaps.filter { $0 > 25 }.count))
+            ScrollProbe.current = nil
+        }
+    }
+}
+#endif
 #endif

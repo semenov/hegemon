@@ -88,6 +88,10 @@ entitlement (-34018). There's no screen-recording or accessibility permission he
 at it launch it with `-shot <png>` (Debug): it writes its window every 2 s (glass backgrounds
 don't come out). Mac-only bits are under `#if targetEnvironment(macCatalyst)`: borderless buttons
 (the Mac draws a bezel otherwise), the window's size limits, Stop on right-click in the list.
+`-demoScroll YES` (Debug, Mac) scrolls the chat by itself after 6 s and logs frame times
+(`log show --info --predicate 'subsystem == "ai.semenov.tower"' | grep probe`); run `sample <pid>`
+alongside for a profile. A chat lays out only its last `ChatView.page` items ("Show earlier"
+adds more): the stack isn't lazy, and an 83k-pt chat scrolled at ~40 fps with 1 s stalls.
 
 ## Design (keep it consistent)
 

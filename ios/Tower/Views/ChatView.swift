@@ -12,6 +12,10 @@ struct ChatView: View {
     @State private var showSession = false
     @Environment(\.dismiss) private var dismiss
     @State private var resetError: String?
+    /// How many of the latest items are laid out. The chat is one plain VStack (a lazy one
+    /// can't land exactly on the end), so a long chat would redraw all of it on every frame.
+    @State private var window = ChatView.page
+    static let page = 120
 
     var body: some View {
         ScrollView {
@@ -21,8 +25,27 @@ struct ChatView: View {
                         .font(.footnote).foregroundStyle(Theme.faint)
                         .frame(maxWidth: .infinity).padding(.bottom, 16)
                 }
-                let items = chat.visible
-                let stamps = TimeStamp.marks(items.map(\.item))
+                let all = chat.visible
+                let first = max(0, all.count - window)
+                let items = Array(all[first...])
+                let stamps = Array(TimeStamp.marks(all.map(\.item))[first...])
+                if first > 0 {
+                    Button {
+                        let anchor = items.first?.id
+                        window += ChatView.page
+                        // Stay on what you were reading as the earlier part appears above it.
+                        if let anchor { Task { @MainActor in position.scrollTo(id: anchor, anchor: .top) } }
+                    } label: {
+                        Text("Show earlier")
+                            .font(.ui(14, .medium))
+                            .foregroundStyle(Theme.muted)
+                            .padding(.horizontal, 16).padding(.vertical, 8)
+                            .background(Theme.surface, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .frame(maxWidth: .infinity)
+                    .padding(.bottom, 20)
+                }
                 ForEach(Array(items.enumerated()), id: \.element.id) { i, box in
                     VStack(alignment: .leading, spacing: 0) {
                         if let date = stamps[i].day {
