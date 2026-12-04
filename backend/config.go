@@ -13,7 +13,7 @@ import (
 type Config struct {
 	// Folder with one subfolder per project.
 	ProjectsDir string `json:"projects_dir"`
-	// Relay the phone connects through (the same one hangar uses; Tower has its own Mac ID on it).
+	// Relay the phone connects through: Tower's own (relay/ in this repo).
 	Relay string `json:"relay"`
 	// Name shown in the app.
 	MacName string `json:"mac_name"`
@@ -23,7 +23,10 @@ type Config struct {
 	PermissionMode string `json:"permission_mode"`
 }
 
-const defaultRelay = "wss://hangar.semenov.ai"
+const defaultRelay = "wss://tower.semenov.ai"
+
+// Tower started on hangar's relay; configs from then move to its own.
+const oldRelay = "wss://hangar.semenov.ai"
 
 var (
 	homeDir, _ = os.UserHomeDir()
@@ -44,6 +47,15 @@ func conf() Config {
 		cfg = Config{ProjectsDir: filepath.Join(homeDir, "Dev"), Relay: defaultRelay, PermissionMode: "auto"}
 		if data, err := os.ReadFile(configPath()); err == nil {
 			json.Unmarshal(data, &cfg)
+			if cfg.Relay == oldRelay {
+				cfg.Relay = defaultRelay
+				var raw map[string]any
+				if json.Unmarshal(data, &raw) == nil {
+					raw["relay"] = defaultRelay
+					data, _ := json.MarshalIndent(raw, "", "  ")
+					os.WriteFile(configPath(), data, 0o644)
+				}
+			}
 		} else {
 			os.MkdirAll(filepath.Dir(configPath()), 0o755)
 			data, _ := json.MarshalIndent(cfg, "", "  ")

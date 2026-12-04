@@ -12,8 +12,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -302,14 +304,53 @@ func TestSend(t *testing.T) {
 		e := base64.StdEncoding.EncodeToString(img)
 		images = []map[string]any{{"data": e, "media_type": "image/jpeg", "thumb": e}}
 	}
+	// TOWER_SEND_FILE=<path>: upload it encrypted through the relay, as the app does.
+	var files []map[string]any
+	var fileData []byte
+	if f := os.Getenv("TOWER_SEND_FILE"); f != "" {
+		var err error
+		if fileData, err = os.ReadFile(f); err != nil {
+			t.Fatal(err)
+		}
+		up := p.call(t, "POST", "/api/uploads", map[string]any{"size": len(fileData)})["body"].(map[string]any)
+		key := make([]byte, chacha20poly1305.KeySize)
+		rand.Read(key)
+		aead, _ := chacha20poly1305.New(key)
+		nonce := make([]byte, aead.NonceSize())
+		rand.Read(nonce)
+		sealed := aead.Seal(nonce, nonce, fileData, nil)
+		req, _ := http.NewRequest("PUT", up["url"].(string), bytes.NewReader(sealed))
+		req.Header.Set("Authorization", "Bearer "+up["token"].(string))
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if resp.StatusCode != 200 {
+			t.Fatalf("upload: %d %s", resp.StatusCode, body)
+		}
+		fmt.Println("UPLOADED", len(sealed), "bytes to", up["url"])
+		files = []map[string]any{{"blob": up["id"], "key": base64.StdEncoding.EncodeToString(key),
+			"name": filepath.Base(f), "size": len(fileData)}}
+	}
 	clientID := fmt.Sprint(time.Now().UnixNano())
 	chat := os.Getenv("TOWER_SEND_CHAT")
 	if chat != "" {
-		p.call(t, "POST", "/api/chats/"+chat+"/messages", map[string]any{"text": text, "images": images, "client_id": clientID})
+		p.call(t, "POST", "/api/chats/"+chat+"/messages", map[string]any{"text": text, "images": images, "files": files, "client_id": clientID})
 	} else {
-		r := p.call(t, "POST", "/api/chats", map[string]any{"project": os.Getenv("TOWER_SEND_PROJECT"), "text": text, "model": os.Getenv("TOWER_SEND_MODEL"), "images": images, "client_id": clientID})
+		r := p.call(t, "POST", "/api/chats", map[string]any{"project": os.Getenv("TOWER_SEND_PROJECT"), "text": text, "model": os.Getenv("TOWER_SEND_MODEL"), "images": images, "files": files, "client_id": clientID})
 		chat = r["body"].(map[string]any)["id"].(string)
 		fmt.Println("CHAT", chat)
+	}
+	if fileData != nil {
+		// The Mac saved it beside the chat (TOWER_STATE is the scratch server's).
+		saved := filepath.Join(os.Getenv("TOWER_STATE"), "files", chat, "u-"+clientID, filepath.Base(os.Getenv("TOWER_SEND_FILE")))
+		got, err := os.ReadFile(saved)
+		if err != nil || !bytes.Equal(got, fileData) {
+			t.Fatalf("saved file %s: %v (%d bytes, sent %d)", saved, err, len(got), len(fileData))
+		}
+		fmt.Println("SAVED", saved)
 	}
 	if img != nil {
 		r := p.call(t, "GET", "/api/chats/"+chat+"/image?item=u-"+clientID+"&n=0", nil)

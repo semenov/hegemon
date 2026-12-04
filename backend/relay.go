@@ -20,7 +20,7 @@ import (
 	"github.com/coder/websocket"
 )
 
-// The Mac's side of the relay, as in hangar (backend/relayclient.go there): one WebSocket to the
+// The Mac's side of the relay (relay/ in this repo; it began as hangar's): one WebSocket to the
 // relay, a channel per phone, frames are channel (uint32) ‖ kind (1 byte) ‖ payload, and every
 // payload after the handshake is sealed end to end (e2e.go).
 //
@@ -36,6 +36,9 @@ const (
 )
 
 const apiVersion = 2
+
+// What the Mac signs, with the relay's challenge, to sign in (relay/main.go: authContext).
+const relayAuthContext = "tower-relay-v1"
 
 type rpcRequest struct {
 	ID     int             `json:"id"`
@@ -109,7 +112,7 @@ func relaySession(relay string, id *identity) error {
 	auth, _ := json.Marshal(map[string]string{
 		"id":  id.macID(),
 		"key": base64.StdEncoding.EncodeToString(pub),
-		"sig": base64.StdEncoding.EncodeToString(ed25519.Sign(id.SignKey, append([]byte("hangar-relay-v1"), nonce...))),
+		"sig": base64.StdEncoding.EncodeToString(ed25519.Sign(id.SignKey, append([]byte(relayAuthContext), nonce...))),
 	})
 	if err := conn.Write(ctx, websocket.MessageText, auth); err != nil {
 		return err

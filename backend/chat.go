@@ -24,8 +24,9 @@ type Item struct {
 	Text  string    `json:"text,omitempty"`
 	State string    `json:"state,omitempty"`
 	TS    time.Time `json:"ts"`
-	// user: small JPEG previews of attached pictures (base64)
-	Images []string `json:"images,omitempty"`
+	// user: small JPEG previews of attached pictures (base64), and attached files
+	Images []string  `json:"images,omitempty"`
+	Files  []FileRef `json:"files,omitempty"`
 	// tool and ask
 	Tool     string          `json:"tool,omitempty"`
 	ToolID   string          `json:"tool_id,omitempty"`

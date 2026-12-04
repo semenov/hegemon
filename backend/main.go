@@ -87,7 +87,7 @@ func cmdPair(noWait bool) error {
 	})
 	fmt.Println("  " + link)
 	base := strings.Replace(conf().Relay, "wss://", "https://", 1)
-	fmt.Println("  " + strings.TrimSuffix(base, "/") + "/pair#" + strings.TrimPrefix(link, "tower://pair?") + "  (web form; opens Hangar, not Tower)")
+	fmt.Println("  " + strings.TrimSuffix(base, "/") + "/pair#" + strings.TrimPrefix(link, "tower://pair?") + "  (open on the iPhone)")
 	fmt.Println("  The code works once, for 10 minutes.")
 	if noWait {
 		return nil

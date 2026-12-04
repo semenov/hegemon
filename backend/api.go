@@ -65,6 +65,8 @@ func callAPI(req rpcRequest) (status int, body any) {
 		return stopChat(id)
 	case "DELETE chats :id":
 		return deleteChat(id)
+	case "POST uploads":
+		return newUpload(req.Body)
 	case "GET chats :id image":
 		return chatImage(id, u.Query().Get("item"), u.Query().Get("n"))
 	case "GET commands":
@@ -144,7 +146,12 @@ type imageIn struct {
 type messageIn struct {
 	Text     string    `json:"text"`
 	Images   []imageIn `json:"images"`
+	Files    []fileIn  `json:"files"`
 	ClientID string    `json:"client_id"`
+}
+
+func (m *messageIn) empty() bool {
+	return strings.TrimSpace(m.Text) == "" && len(m.Images) == 0 && len(m.Files) == 0
 }
 
 func createChat(body json.RawMessage) (int, any) {
@@ -169,7 +176,7 @@ func createChat(body json.RawMessage) (int, any) {
 			return 500, errBody(err.Error())
 		}
 	}
-	if strings.TrimSpace(in.Text) == "" && len(in.Images) == 0 {
+	if in.empty() {
 		return 400, errBody("Empty message")
 	}
 	// The same request again (the answer was lost): the chat that it made.
@@ -213,8 +220,29 @@ func sendMessage(id string, body json.RawMessage) (int, any) {
 	if err := json.Unmarshal(body, &in); err != nil {
 		return 400, errBody("bad request")
 	}
-	if strings.TrimSpace(in.Text) == "" && len(in.Images) == 0 {
+	if in.empty() {
 		return 400, errBody("Empty message")
+	}
+	// Files first, outside the chat's lock: fetching them from the relay takes a while.
+	var paths []string
+	if len(in.Files) > 0 {
+		c.mu.Lock()
+		sent := in.ClientID != "" && c.item("u-"+in.ClientID) != nil
+		c.mu.Unlock()
+		if sent {
+			return 200, map[string]any{"ok": true, "id": "u-" + in.ClientID}
+		}
+		sub := "u-" + in.ClientID // the message's item ID, as for pictures
+		if in.ClientID == "" {
+			b := make([]byte, 8)
+			rand.Read(b)
+			sub = fmt.Sprintf("%x", b)
+		}
+		var err error
+		if paths, err = fetchFiles(filepath.Join(filesDir(id), safeName(sub)), in.Files); err != nil {
+			log.Printf("chat %s: files: %v", id[:8], err)
+			return 502, errBody("Couldn't get the file: " + err.Error())
+		}
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -242,10 +270,17 @@ func sendMessage(id string, body json.RawMessage) (int, any) {
 		}
 	}
 	saveImages(id, itemID, in.Images)
+	var refs []FileRef
+	if len(paths) > 0 {
+		content = append(content, map[string]any{"type": "text", "text": filesNote(paths, in.Files)})
+		for i, f := range in.Files {
+			refs = append(refs, FileRef{Name: filepath.Base(paths[i]), Size: f.Size})
+		}
+	}
 	if strings.TrimSpace(in.Text) != "" {
 		content = append(content, map[string]any{"type": "text", "text": in.Text})
 	}
-	it := &Item{ID: itemID, Kind: "user", Text: in.Text, Images: thumbs, State: "queued"}
+	it := &Item{ID: itemID, Kind: "user", Text: in.Text, Images: thumbs, Files: refs, State: "queued"}
 	c.put(it)
 	c.queued = append(c.queued, itemID)
 	if err := c.proc.write(map[string]any{"type": "user", "message": map[string]any{"role": "user", "content": content}}); err != nil {
@@ -404,6 +439,7 @@ func deleteChat(id string) (int, any) {
 	// Tower forgets it; Claude's own transcript stays (`claude --resume` still finds it).
 	os.Remove(filepath.Join(chatsDir(), id+".json"))
 	os.RemoveAll(imagesDir(id))
+	os.RemoveAll(filesDir(id))
 	listChanged()
 	return 200, map[string]bool{"ok": true}
 }

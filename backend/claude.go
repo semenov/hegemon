@@ -101,6 +101,10 @@ func (c *Chat) ensureProc() error {
 	if c.meta.Model != "" {
 		args = append(args, "--model", c.meta.Model)
 	}
+	// Files sent from the phone are saved there (files.go): Claude may read them.
+	if err := os.MkdirAll(filesDir(c.meta.ID), 0o700); err == nil {
+		args = append(args, "--add-dir", filesDir(c.meta.ID))
+	}
 	if c.meta.Started {
 		args = append(args, "--resume", c.meta.ID)
 	} else {
