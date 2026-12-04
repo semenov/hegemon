@@ -1,0 +1,377 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"log"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+	"unicode/utf8"
+)
+
+// A chat is one Claude Code conversation in a project folder, driven through
+// `claude -p --input-format stream-json --output-format stream-json` (claude.go). What Claude
+// streams becomes a list of items (messages, thinking, tool calls, questions, turn summaries);
+// every change to that list is an event with a sequence number, pushed to subscribed phones.
+
+type Item struct {
+	ID    string    `json:"id"`
+	Kind  string    `json:"kind"` // user | text | thinking | tool | ask | notice | turn
+	Text  string    `json:"text,omitempty"`
+	State string    `json:"state,omitempty"`
+	TS    time.Time `json:"ts"`
+	// user: small JPEG previews of attached pictures (base64)
+	Images []string `json:"images,omitempty"`
+	// tool and ask
+	Tool     string          `json:"tool,omitempty"`
+	ToolID   string          `json:"tool_id,omitempty"`
+	Input    json.RawMessage `json:"input,omitempty"`
+	InputRaw string          `json:"input_raw,omitempty"` // partial JSON while it streams
+	Result   string          `json:"result,omitempty"`
+	Parent   string          `json:"parent,omitempty"` // tool_use id of the subagent this belongs to
+	// ask
+	RequestID string `json:"request_id,omitempty"`
+	Answer    string `json:"answer,omitempty"`
+	// turn
+	DurationMS int64   `json:"duration_ms,omitempty"`
+	CostUSD    float64 `json:"cost_usd,omitempty"`
+	Error      string  `json:"error,omitempty"`
+}
+
+type Event struct {
+	Seq   int64      `json:"seq"`
+	Op    string     `json:"op"` // put | append | del | state | meta
+	Item  *Item      `json:"item,omitempty"`
+	ID    string     `json:"id,omitempty"`
+	Field string     `json:"field,omitempty"` // append: text | input_raw
+	S     string     `json:"s,omitempty"`
+	State *ChatState `json:"state,omitempty"`
+	Meta  *ChatMeta  `json:"meta,omitempty"`
+}
+
+type ChatState struct {
+	// idle | starting | thinking | writing | working | waiting
+	Status string `json:"status"`
+	// What it is doing, in a few words: "Running npm test", "Editing main.go".
+	Activity string    `json:"activity,omitempty"`
+	Since    time.Time `json:"since"`
+	// Turn started at, for the elapsed timer.
+	TurnStart      *time.Time `json:"turn_start,omitempty"`
+	ThinkingTokens int        `json:"thinking_tokens,omitempty"`
+	OutputTokens   int        `json:"output_tokens,omitempty"`
+	Running        bool       `json:"running"` // a claude process is up
+	Queued         int        `json:"queued,omitempty"`
+}
+
+type ChatMeta struct {
+	ID      string    `json:"id"`
+	Project string    `json:"project"` // folder name under ProjectsDir ("" = ProjectsDir itself)
+	Title   string    `json:"title"`
+	Created time.Time `json:"created"`
+	Updated time.Time `json:"updated"`
+	Model   string    `json:"model,omitempty"`    // what was asked for ("" = default)
+	ModelID string    `json:"model_id,omitempty"` // what Claude reported
+	Started bool      `json:"started"`            // Claude saved a transcript: start with --resume
+	Titled  bool      `json:"titled,omitempty"`   // the title was written by Claude
+	CostUSD float64   `json:"cost_usd,omitempty"`
+}
+
+// Summary is a chat's row in the list.
+type Summary struct {
+	ChatMeta
+	Status   string `json:"status"`
+	Activity string `json:"activity,omitempty"`
+	Preview  string `json:"preview,omitempty"`
+	Waiting  bool   `json:"waiting,omitempty"`
+}
+
+type Chat struct {
+	mu    sync.Mutex
+	meta  ChatMeta
+	items []*Item
+	index map[string]int
+	seq   int64
+	ring  []Event
+	state ChatState
+	subs  map[*subscriber]struct{}
+	proc  *claudeProc
+
+	// stream parsing
+	blocks    map[int]string // content block index → item id, for the message being streamed
+	msgID     string
+	streamed  map[string]bool   // assistant message ids seen as stream events
+	tools     map[string]string // tool_use id → item id
+	asks      map[string]string // control request id → item id
+	queued    []string          // user item ids not yet picked up by Claude
+	lastSaved time.Time
+	saveTimer *time.Timer
+	lastUse   time.Time
+	nextLocal int
+}
+
+const ringSize = 5000
+
+var (
+	chatsMu sync.Mutex
+	chats   = map[string]*Chat{}
+)
+
+func chatsDir() string { return filepath.Join(stateDir, "chats") }
+
+// loadChats reads saved chats at startup. Nothing runs until a message is sent.
+func loadChats() {
+	os.MkdirAll(chatsDir(), 0o755)
+	files, _ := filepath.Glob(filepath.Join(chatsDir(), "*.json"))
+	for _, f := range files {
+		data, err := os.ReadFile(f)
+		if err != nil {
+			continue
+		}
+		var saved struct {
+			Meta  ChatMeta `json:"meta"`
+			Items []*Item  `json:"items"`
+		}
+		if json.Unmarshal(data, &saved) != nil || saved.Meta.ID == "" {
+			continue
+		}
+		c := newChat(saved.Meta)
+		for _, it := range saved.Items {
+			// Whatever was in flight when tower stopped is over now.
+			switch {
+			case it.Kind == "user" && it.State == "queued":
+				it.State = "failed"
+			case it.Kind == "tool" && (it.State == "running" || it.State == "streaming"):
+				it.State, it.InputRaw = "interrupted", ""
+			case it.Kind == "ask" && it.State == "pending":
+				it.State = "cancelled"
+			case (it.Kind == "text" || it.Kind == "thinking") && it.State == "streaming":
+				it.State = "done"
+			}
+			c.index[it.ID] = len(c.items)
+			c.items = append(c.items, it)
+		}
+		chats[c.meta.ID] = c
+	}
+	log.Printf("loaded %d chats", len(chats))
+}
+
+func newChat(meta ChatMeta) *Chat {
+	return &Chat{
+		meta: meta, index: map[string]int{}, subs: map[*subscriber]struct{}{},
+		streamed: map[string]bool{}, tools: map[string]string{}, asks: map[string]string{},
+		state: ChatState{Status: "idle", Since: time.Now()}, lastUse: time.Now(),
+	}
+}
+
+func getChat(id string) *Chat {
+	chatsMu.Lock()
+	defer chatsMu.Unlock()
+	return chats[id]
+}
+
+func allChats() []*Chat {
+	chatsMu.Lock()
+	defer chatsMu.Unlock()
+	out := make([]*Chat, 0, len(chats))
+	for _, c := range chats {
+		out = append(out, c)
+	}
+	return out
+}
+
+func (c *Chat) projectDir() string {
+	if c.meta.Project == "" {
+		return conf().ProjectsDir
+	}
+	return filepath.Join(conf().ProjectsDir, c.meta.Project)
+}
+
+// ---- events (callers hold c.mu) ----
+
+func (c *Chat) emit(ev Event) {
+	c.seq++
+	ev.Seq = c.seq
+	c.ring = append(c.ring, ev)
+	if len(c.ring) > ringSize {
+		c.ring = append([]Event(nil), c.ring[len(c.ring)-ringSize/2:]...)
+	}
+	for s := range c.subs {
+		s.push(ev)
+	}
+	if ev.Op != "append" && ev.Op != "state" {
+		c.scheduleSave()
+	}
+}
+
+func (c *Chat) put(it *Item) {
+	if it.TS.IsZero() {
+		it.TS = time.Now()
+	}
+	if i, ok := c.index[it.ID]; ok {
+		c.items[i] = it
+	} else {
+		c.index[it.ID] = len(c.items)
+		c.items = append(c.items, it)
+	}
+	cp := *it
+	c.emit(Event{Op: "put", Item: &cp})
+	if it.Kind != "tool" || it.Parent == "" {
+		listChanged()
+	}
+}
+
+func (c *Chat) item(id string) *Item {
+	if i, ok := c.index[id]; ok {
+		return c.items[i]
+	}
+	return nil
+}
+
+func (c *Chat) appendTo(id, field, s string) {
+	it := c.item(id)
+	if it == nil || s == "" {
+		return
+	}
+	switch field {
+	case "text":
+		it.Text += s
+	case "input_raw":
+		it.InputRaw += s
+	}
+	c.emit(Event{Op: "append", ID: id, Field: field, S: s})
+}
+
+func (c *Chat) del(id string) {
+	i, ok := c.index[id]
+	if !ok {
+		return
+	}
+	c.items = append(c.items[:i], c.items[i+1:]...)
+	delete(c.index, id)
+	for j := i; j < len(c.items); j++ {
+		c.index[c.items[j].ID] = j
+	}
+	c.emit(Event{Op: "del", ID: id})
+}
+
+func (c *Chat) setStatus(status, activity string) {
+	if c.state.Status == status && c.state.Activity == activity {
+		return
+	}
+	if c.state.Status != status {
+		c.state.Since = time.Now()
+	}
+	c.state.Status, c.state.Activity = status, activity
+	c.emitState()
+	listChanged()
+}
+
+func (c *Chat) emitState() {
+	st := c.state
+	st.Running = c.proc != nil
+	st.Queued = len(c.queued)
+	c.emit(Event{Op: "state", State: &st})
+}
+
+func (c *Chat) emitMeta() {
+	m := c.meta
+	c.emit(Event{Op: "meta", Meta: &m})
+	listChanged()
+}
+
+func (c *Chat) newID(prefix string) string {
+	c.nextLocal++
+	return fmt.Sprintf("%s-%d-%d", prefix, time.Now().UnixMilli(), c.nextLocal)
+}
+
+func (c *Chat) busy() bool { return c.state.Status != "idle" }
+
+// ---- saving ----
+
+func (c *Chat) scheduleSave() {
+	if c.saveTimer != nil {
+		return
+	}
+	c.saveTimer = time.AfterFunc(time.Second, func() {
+		c.mu.Lock()
+		c.saveTimer = nil
+		data, _ := json.Marshal(map[string]any{"meta": c.meta, "items": c.items})
+		id := c.meta.ID
+		c.mu.Unlock()
+		tmp := filepath.Join(chatsDir(), id+".json.tmp")
+		if os.WriteFile(tmp, data, 0o600) == nil {
+			os.Rename(tmp, filepath.Join(chatsDir(), id+".json"))
+		}
+	})
+}
+
+func (c *Chat) summary() Summary {
+	s := Summary{ChatMeta: c.meta, Status: c.state.Status, Activity: c.state.Activity}
+	for i := len(c.items) - 1; i >= 0; i-- {
+		it := c.items[i]
+		if it.Kind == "ask" && it.State == "pending" {
+			s.Waiting = true
+		}
+		if s.Preview == "" && (it.Kind == "text" || it.Kind == "user") && strings.TrimSpace(it.Text) != "" {
+			p := it.Text
+			if it.Kind == "user" {
+				p = "You: " + p
+			}
+			s.Preview = clip(oneLine(p), 140)
+		}
+		if s.Preview != "" && i < len(c.items)-40 {
+			break
+		}
+	}
+	return s
+}
+
+func summaries() []Summary {
+	out := []Summary{}
+	for _, c := range allChats() {
+		c.mu.Lock()
+		out = append(out, c.summary())
+		c.mu.Unlock()
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Updated.After(out[j].Updated) })
+	return out
+}
+
+// snapshot is everything a phone needs to show the chat, trimmed to fit a relay frame.
+func (c *Chat) snapshot() []byte {
+	items := c.items
+	truncated := false
+	for {
+		data, _ := json.Marshal(map[string]any{
+			"t": "snap", "chat": c.meta.ID, "seq": c.seq, "items": items,
+			"state": c.stateCopy(), "meta": c.meta, "truncated": truncated,
+		})
+		// Compressed it is far smaller, but stay well under the relay's 4 MB per frame anyway.
+		if len(data) < 6<<20 || len(items) <= 20 {
+			return data
+		}
+		items = items[len(items)/3:]
+		truncated = true
+	}
+}
+
+func (c *Chat) stateCopy() ChatState {
+	st := c.state
+	st.Running = c.proc != nil
+	st.Queued = len(c.queued)
+	return st
+}
+
+func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
+
+func clip(s string, n int) string {
+	if utf8.RuneCountInString(s) <= n {
+		return s
+	}
+	r := []rune(s)
+	return string(r[:n]) + "…"
+}

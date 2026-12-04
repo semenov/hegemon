@@ -1,0 +1,113 @@
+package main
+
+import (
+	"encoding/json"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"sync"
+)
+
+// Config lives in ~/.config/tower/config.json.
+type Config struct {
+	// Folder with one subfolder per project.
+	ProjectsDir string `json:"projects_dir"`
+	// Relay the phone connects through (the same one hangar uses; Tower has its own Mac ID on it).
+	Relay string `json:"relay"`
+	// Name shown in the app.
+	MacName string `json:"mac_name"`
+	// Model for new chats ("" = Claude Code's default).
+	Model string `json:"model,omitempty"`
+	// Permission mode for chats.
+	PermissionMode string `json:"permission_mode"`
+}
+
+const defaultRelay = "wss://hangar.semenov.ai"
+
+var (
+	homeDir, _ = os.UserHomeDir()
+	stateDir   = envOr("TOWER_STATE", filepath.Join(homeDir, "Library", "Application Support", "tower"))
+	cfgOnce    sync.Once
+	cfg        Config
+)
+
+func configPath() string {
+	if p := os.Getenv("TOWER_CONFIG"); p != "" {
+		return p
+	}
+	return filepath.Join(homeDir, ".config", "tower", "config.json")
+}
+
+func conf() Config {
+	cfgOnce.Do(func() {
+		cfg = Config{ProjectsDir: filepath.Join(homeDir, "Dev"), Relay: defaultRelay, PermissionMode: "auto"}
+		if data, err := os.ReadFile(configPath()); err == nil {
+			json.Unmarshal(data, &cfg)
+		} else {
+			os.MkdirAll(filepath.Dir(configPath()), 0o755)
+			data, _ := json.MarshalIndent(cfg, "", "  ")
+			os.WriteFile(configPath(), data, 0o644)
+		}
+		cfg.ProjectsDir = expandHome(cfg.ProjectsDir)
+		if cfg.MacName == "" {
+			cfg.MacName = computerName()
+		}
+		if cfg.PermissionMode == "" {
+			cfg.PermissionMode = "auto"
+		}
+	})
+	return cfg
+}
+
+func expandHome(p string) string {
+	if p == "~" {
+		return homeDir
+	}
+	if strings.HasPrefix(p, "~/") {
+		return filepath.Join(homeDir, p[2:])
+	}
+	return p
+}
+
+func computerName() string {
+	if out, err := exec.Command("scutil", "--get", "ComputerName").Output(); err == nil {
+		if s := strings.TrimSpace(string(out)); s != "" {
+			return s
+		}
+	}
+	h, _ := os.Hostname()
+	return strings.TrimSuffix(h, ".local")
+}
+
+func claudeBin() string {
+	if p, err := exec.LookPath("claude"); err == nil {
+		return p
+	}
+	return filepath.Join(homeDir, ".local", "bin", "claude")
+}
+
+// cleanEnv drops the markers of a Claude session this may have been started from: with
+// CLAUDE_CODE_CHILD_SESSION set, a new session doesn't save its transcript (and can't be resumed).
+func cleanEnv() []string {
+	var env []string
+	for _, kv := range os.Environ() {
+		k, _, _ := strings.Cut(kv, "=")
+		if k == "CLAUDECODE" || k == "AI_AGENT" || k == "CLAUDE_PID" || k == "CLAUDE_EFFORT" || strings.HasPrefix(k, "CLAUDE_CODE_") {
+			continue
+		}
+		env = append(env, kv)
+	}
+	// launchd starts us with a bare PATH; Claude's tools want the usual one.
+	if !strings.Contains(os.Getenv("PATH"), "/opt/homebrew/bin") {
+		env = append(env, "PATH="+filepath.Join(homeDir, ".local", "bin")+":/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin")
+	}
+	return env
+}
+
+func envOr(k, def string) string {
+	if v := os.Getenv(k); v != "" {
+		return v
+	}
+	return def
+}

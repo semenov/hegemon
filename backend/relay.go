@@ -1,0 +1,442 @@
+package main
+
+import (
+	"bytes"
+	"compress/flate"
+	"context"
+	"crypto/ed25519"
+	"encoding/base64"
+	"encoding/binary"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log"
+	"os"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/coder/websocket"
+)
+
+// The Mac's side of the relay, as in hangar (backend/relayclient.go there): one WebSocket to the
+// relay, a channel per phone, frames are channel (uint32) ‖ kind (1 byte) ‖ payload, and every
+// payload after the handshake is sealed end to end (e2e.go).
+//
+// On top of hangar's request/answer ({id, method, path, body} → {id, status, body}), Tower pushes:
+// a request with method "SUB" subscribes the channel to the chat list ("/chats") or to one chat
+// ("/chats/<id>", body {"after": seq}); the Mac then sends {"t": "list"|"snap"|"evs", ...} messages
+// without an id until "UNSUB" or the channel closes.
+
+const (
+	frameOpen  = 1
+	frameData  = 2
+	frameClose = 3
+)
+
+const apiVersion = 2
+
+type rpcRequest struct {
+	ID     int             `json:"id"`
+	Method string          `json:"method"`
+	Path   string          `json:"path"`
+	Body   json.RawMessage `json:"body,omitempty"`
+	Key    string          `json:"key,omitempty"`
+}
+
+type rpcResponse struct {
+	ID     int             `json:"id"`
+	Status int             `json:"status"`
+	Body   json.RawMessage `json:"body"`
+}
+
+var relayStatus struct {
+	sync.Mutex
+	connected bool
+	err       string
+}
+
+func runRelay(relay string) {
+	id, err := loadIdentity()
+	if err != nil {
+		log.Printf("relay: %v", err)
+		return
+	}
+	backoff := time.Second
+	for {
+		start := time.Now()
+		err := relaySession(relay, id)
+		relayStatus.Lock()
+		relayStatus.connected, relayStatus.err = false, fmt.Sprint(err)
+		relayStatus.Unlock()
+		if time.Since(start) > time.Minute {
+			backoff = time.Second
+		}
+		log.Printf("relay: %v; reconnecting in %s", err, backoff)
+		time.Sleep(backoff)
+		backoff = min(backoff*2, 30*time.Second)
+	}
+}
+
+func relaySession(relay string, id *identity) error {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	dialCtx, dialCancel := context.WithTimeout(ctx, 20*time.Second)
+	conn, _, err := websocket.Dial(dialCtx, strings.TrimSuffix(relay, "/")+"/v1/mac?id="+id.macID(), nil)
+	dialCancel()
+	if err != nil {
+		return err
+	}
+	defer conn.CloseNow()
+	conn.SetReadLimit(16 << 20)
+
+	_, data, err := conn.Read(ctx)
+	if err != nil {
+		return err
+	}
+	var ch struct {
+		Challenge string `json:"challenge"`
+	}
+	if err := json.Unmarshal(data, &ch); err != nil || ch.Challenge == "" {
+		return fmt.Errorf("unexpected greeting %q", data)
+	}
+	nonce, err := base64.StdEncoding.DecodeString(ch.Challenge)
+	if err != nil {
+		return err
+	}
+	pub := id.SignKey.Public().(ed25519.PublicKey)
+	auth, _ := json.Marshal(map[string]string{
+		"id":  id.macID(),
+		"key": base64.StdEncoding.EncodeToString(pub),
+		"sig": base64.StdEncoding.EncodeToString(ed25519.Sign(id.SignKey, append([]byte("hangar-relay-v1"), nonce...))),
+	})
+	if err := conn.Write(ctx, websocket.MessageText, auth); err != nil {
+		return err
+	}
+	if _, data, err = conn.Read(ctx); err != nil {
+		return err
+	}
+	if !bytes.Contains(data, []byte(`"ok":true`)) {
+		return fmt.Errorf("relay refused: %s", data)
+	}
+	relayStatus.Lock()
+	relayStatus.connected, relayStatus.err = true, ""
+	relayStatus.Unlock()
+	log.Printf("relay: connected to %s as %s", relay, id.macID())
+
+	go func() {
+		t := time.NewTicker(25 * time.Second)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				pctx, pc := context.WithTimeout(ctx, 15*time.Second)
+				err := conn.Ping(pctx)
+				pc()
+				if err != nil {
+					conn.Close(websocket.StatusGoingAway, "ping timeout")
+					return
+				}
+			}
+		}
+	}()
+
+	m := &macMux{conn: conn, ctx: ctx, id: id, chans: map[uint32]*phoneChannel{}}
+	defer m.closeAll()
+	for {
+		_, frame, err := conn.Read(ctx)
+		if err != nil {
+			return err
+		}
+		if len(frame) < 5 {
+			continue
+		}
+		m.handle(binary.BigEndian.Uint32(frame), frame[4], frame[5:])
+	}
+}
+
+type macMux struct {
+	conn  *websocket.Conn
+	ctx   context.Context
+	id    *identity
+	wmu   sync.Mutex
+	mu    sync.Mutex
+	chans map[uint32]*phoneChannel
+}
+
+type phoneChannel struct {
+	mu       sync.Mutex // serializes sealing (the nonce counter)
+	sc       *secureChannel
+	phoneKey []byte
+	deflate  bool
+	subMu    sync.Mutex
+	subs     map[string]*subscriber // by path
+}
+
+func (pc *phoneChannel) stopSubs() {
+	pc.subMu.Lock()
+	defer pc.subMu.Unlock()
+	for k, s := range pc.subs {
+		s.stop()
+		delete(pc.subs, k)
+	}
+}
+
+func (m *macMux) closeAll() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for k, pc := range m.chans {
+		pc.stopSubs()
+		delete(m.chans, k)
+	}
+}
+
+func (m *macMux) send(ch uint32, pc *phoneChannel, plain []byte) error {
+	pc.mu.Lock()
+	defer pc.mu.Unlock()
+	if pc.sc == nil {
+		return errors.New("no channel")
+	}
+	if pc.deflate {
+		plain = packMessage(plain)
+	}
+	return m.write(ch, frameData, pc.sc.seal(plain))
+}
+
+func (m *macMux) write(ch uint32, kind byte, payload []byte) error {
+	frame := make([]byte, 5+len(payload))
+	binary.BigEndian.PutUint32(frame, ch)
+	frame[4] = kind
+	copy(frame[5:], payload)
+	m.wmu.Lock()
+	defer m.wmu.Unlock()
+	ctx, cancel := context.WithTimeout(m.ctx, 30*time.Second)
+	defer cancel()
+	return m.conn.Write(ctx, websocket.MessageBinary, frame)
+}
+
+func (m *macMux) closeChan(ch uint32, why string) {
+	m.mu.Lock()
+	pc := m.chans[ch]
+	delete(m.chans, ch)
+	m.mu.Unlock()
+	if pc != nil {
+		pc.stopSubs()
+	}
+	if why != "" {
+		msg, _ := json.Marshal(map[string]string{"t": "error", "error": why})
+		m.write(ch, frameData, msg)
+	}
+	m.write(ch, frameClose, nil)
+}
+
+func (m *macMux) handle(ch uint32, kind byte, payload []byte) {
+	switch kind {
+	case frameOpen:
+		m.mu.Lock()
+		m.chans[ch] = &phoneChannel{subs: map[string]*subscriber{}}
+		m.mu.Unlock()
+	case frameClose:
+		m.mu.Lock()
+		pc := m.chans[ch]
+		delete(m.chans, ch)
+		m.mu.Unlock()
+		if pc != nil {
+			pc.stopSubs()
+		}
+	case frameData:
+		m.mu.Lock()
+		pc := m.chans[ch]
+		m.mu.Unlock()
+		if pc == nil {
+			return
+		}
+		if pc.sc == nil {
+			m.handshake(ch, pc, payload)
+			return
+		}
+		pc.mu.Lock()
+		plain, err := pc.sc.open(payload)
+		if err == nil && pc.deflate {
+			plain, err = unpackMessage(plain)
+		}
+		pc.mu.Unlock()
+		if err != nil {
+			m.closeChan(ch, "bad frame")
+			return
+		}
+		go m.serveRequest(ch, pc, plain)
+	}
+}
+
+type handshakeMsg struct {
+	T        string   `json:"t"`
+	Compress []string `json:"compress,omitempty"`
+	Key      []byte   `json:"key"`
+	Eph      []byte   `json:"eph"`
+	Name     string   `json:"name,omitempty"`
+	Proof    []byte   `json:"proof,omitempty"`
+}
+
+func (m *macMux) handshake(ch uint32, pc *phoneChannel, payload []byte) {
+	var h handshakeMsg
+	if err := json.Unmarshal(payload, &h); err != nil || len(h.Key) != 32 || len(h.Eph) != 32 {
+		m.closeChan(ch, "bad handshake")
+		return
+	}
+	switch h.T {
+	case "hello":
+		if findDevice(h.Key) == nil {
+			m.closeChan(ch, "not paired")
+			return
+		}
+	case "pair":
+		if !checkPairing(h.Key, h.Eph, h.Proof) {
+			m.closeChan(ch, "pairing code expired or already used; run `tower pair` for a new one")
+			return
+		}
+		name := strings.TrimSpace(h.Name)
+		if name == "" {
+			name = "iPhone"
+		}
+		d, err := addDevice(name, h.Key)
+		if err != nil {
+			m.closeChan(ch, err.Error())
+			return
+		}
+		log.Printf("relay: paired %s (%s)", d.Name, d.ID)
+	default:
+		m.closeChan(ch, "bad handshake")
+		return
+	}
+	eph, err := newEphemeral()
+	if err != nil {
+		m.closeChan(ch, err.Error())
+		return
+	}
+	sc, err := deriveChannel(m.id.dhPrivate(), eph, h.Key, h.Eph)
+	if err != nil {
+		m.closeChan(ch, "bad keys")
+		return
+	}
+	w := map[string]any{"t": "welcome", "eph": eph.PublicKey().Bytes(), "name": conf().MacName, "api": apiVersion}
+	for _, c := range h.Compress {
+		if c == "deflate" {
+			pc.deflate = true
+			w["compress"] = "deflate"
+		}
+	}
+	welcome, _ := json.Marshal(w)
+	pc.mu.Lock()
+	pc.sc, pc.phoneKey = sc, h.Key
+	pc.mu.Unlock()
+	m.write(ch, frameData, welcome)
+	touchDevice(h.Key)
+}
+
+func (m *macMux) serveRequest(ch uint32, pc *phoneChannel, plain []byte) {
+	var req rpcRequest
+	if err := json.Unmarshal(plain, &req); err != nil {
+		return
+	}
+	if findDevice(pc.phoneKey) == nil {
+		m.closeChan(ch, "not paired")
+		return
+	}
+	reply := func(status int, body any) {
+		b, _ := json.Marshal(body)
+		resp, _ := json.Marshal(rpcResponse{ID: req.ID, Status: status, Body: b})
+		if err := m.send(ch, pc, resp); err != nil {
+			log.Printf("reply %s %s: %v", req.Method, req.Path, err)
+		}
+	}
+	if os.Getenv("TOWER_DEBUG") != "" {
+		log.Printf("req %d %s %s", req.ID, req.Method, req.Path)
+	}
+	switch req.Method {
+	case "SUB":
+		var args struct {
+			After int64 `json:"after"`
+		}
+		json.Unmarshal(req.Body, &args)
+		push := func(msg []byte) error { return m.send(ch, pc, msg) }
+		var s *subscriber
+		var err error
+		if req.Path == "/chats" {
+			s = subscribeList(push)
+		} else if id, ok := strings.CutPrefix(req.Path, "/chats/"); ok {
+			s, err = subscribeChat(id, args.After, push)
+		} else {
+			err = fmt.Errorf("can't subscribe to %s", req.Path)
+		}
+		if err != nil {
+			reply(404, map[string]string{"error": err.Error()})
+			return
+		}
+		pc.subMu.Lock()
+		if old := pc.subs[req.Path]; old != nil {
+			old.stop()
+		}
+		pc.subs[req.Path] = s
+		pc.subMu.Unlock()
+		// The answer goes first; the subscriber's first push (list or snapshot) waits for it.
+		reply(200, map[string]bool{"ok": true})
+		s.start()
+		return
+	case "UNSUB":
+		pc.subMu.Lock()
+		if s := pc.subs[req.Path]; s != nil {
+			s.stop()
+			delete(pc.subs, req.Path)
+		}
+		pc.subMu.Unlock()
+		reply(200, map[string]bool{"ok": true})
+		return
+	}
+	if req.Path == "/api/unpair" {
+		if d := findDevice(pc.phoneKey); d != nil {
+			revokeDevice(d.ID)
+			log.Printf("relay: %s unpaired itself", d.Name)
+		}
+		reply(200, map[string]bool{"ok": true})
+		m.closeChan(ch, "")
+		return
+	}
+	start := time.Now()
+	status, body := callAPI(req)
+	log.Printf("api: %s %s → %d (%s)", req.Method, req.Path, status, time.Since(start).Round(time.Millisecond))
+	reply(status, body)
+}
+
+// Messages on a channel that agreed to "deflate" start with a flag byte: 0 = as is, 1 = raw DEFLATE.
+const compressAbove = 512
+
+func packMessage(plain []byte) []byte {
+	if len(plain) > compressAbove {
+		var b bytes.Buffer
+		b.WriteByte(1)
+		fw, _ := flate.NewWriter(&b, flate.BestSpeed)
+		fw.Write(plain)
+		fw.Close()
+		if b.Len() < len(plain) {
+			return b.Bytes()
+		}
+	}
+	return append([]byte{0}, plain...)
+}
+
+func unpackMessage(msg []byte) ([]byte, error) {
+	if len(msg) == 0 {
+		return nil, errors.New("empty message")
+	}
+	switch msg[0] {
+	case 0:
+		return msg[1:], nil
+	case 1:
+		return io.ReadAll(io.LimitReader(flate.NewReader(bytes.NewReader(msg[1:])), 64<<20))
+	}
+	return nil, errors.New("unknown message encoding")
+}

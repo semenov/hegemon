@@ -1,0 +1,187 @@
+package main
+
+import (
+	"fmt"
+	"log"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/mdp/qrterminal/v3"
+)
+
+// tower: chat with Claude Code on this Mac from the Tower iPhone app.
+//
+//	tower serve            the background service (relay connection + Claude processes)
+//	tower pair             QR code for pairing a phone
+//	tower devices [revoke <name>]
+//	tower install          run `tower serve` at login (LaunchAgent); `tower uninstall` removes it
+//	tower chats            list chats
+
+const agentLabel = "ai.semenov.tower"
+
+func main() {
+	log.SetFlags(log.LstdFlags)
+	cmd := "help"
+	if len(os.Args) > 1 {
+		cmd = os.Args[1]
+	}
+	var err error
+	switch cmd {
+	case "serve":
+		serve()
+	case "pair":
+		err = cmdPair(len(os.Args) > 2 && os.Args[2] == "--no-wait")
+	case "devices":
+		err = cmdDevices(os.Args[2:])
+	case "install":
+		err = install()
+	case "uninstall":
+		err = uninstall()
+	case "chats":
+		loadChats()
+		for _, s := range summaries() {
+			fmt.Printf("%s  %-20s %s\n", s.ID[:8], s.Project, s.Title)
+		}
+	default:
+		fmt.Println(`tower: chat with Claude Code on this Mac from the Tower app
+
+  tower serve        run the service (usually started by launchd: tower install)
+  tower pair         show a QR code to pair the phone
+  tower devices      list paired phones; tower devices revoke <name>
+  tower install      start tower serve at login; tower uninstall
+  tower chats        list chats`)
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "tower:", err)
+		os.Exit(1)
+	}
+}
+
+func serve() {
+	c := conf()
+	os.MkdirAll(stateDir, 0o755)
+	if _, err := loadIdentity(); err != nil {
+		log.Fatal(err)
+	}
+	loadChats()
+	go reapIdle()
+	log.Printf("tower serve: projects in %s, permission mode %s", c.ProjectsDir, c.PermissionMode)
+	runRelay(c.Relay)
+}
+
+func cmdPair(noWait bool) error {
+	link, err := newPairing()
+	if err != nil {
+		return err
+	}
+	before := len(loadDevices())
+	fmt.Print("\n  Scan with the iPhone camera, or paste the link in Tower.\n\n")
+	qrterminal.GenerateWithConfig(link, qrterminal.Config{
+		Level: qrterminal.L, Writer: os.Stdout, HalfBlocks: true,
+		BlackChar: qrterminal.BLACK_BLACK, WhiteChar: qrterminal.WHITE_WHITE,
+		BlackWhiteChar: qrterminal.BLACK_WHITE, WhiteBlackChar: qrterminal.WHITE_BLACK, QuietZone: 2,
+	})
+	fmt.Println("  " + link)
+	base := strings.Replace(conf().Relay, "wss://", "https://", 1)
+	fmt.Println("  " + strings.TrimSuffix(base, "/") + "/pair#" + strings.TrimPrefix(link, "tower://pair?") + "  (web form; opens Hangar, not Tower)")
+	fmt.Println("  The code works once, for 10 minutes.")
+	if noWait {
+		return nil
+	}
+	deadline := time.Now().Add(10 * time.Minute)
+	for time.Now().Before(deadline) {
+		time.Sleep(time.Second)
+		if ds := loadDevices(); len(ds) > before {
+			fmt.Println("✓ Paired " + ds[len(ds)-1].Name)
+			return nil
+		}
+	}
+	return fmt.Errorf("the code expired; run `tower pair` again")
+}
+
+func cmdDevices(args []string) error {
+	if len(args) >= 2 && args[0] == "revoke" {
+		d, err := revokeDevice(args[1])
+		if err != nil {
+			return err
+		}
+		fmt.Println("✓ " + d.Name + " can no longer reach this Mac")
+		return nil
+	}
+	ds := loadDevices()
+	if len(ds) == 0 {
+		fmt.Println("No paired phones. `tower pair` adds one.")
+	}
+	for _, d := range ds {
+		fmt.Printf("%-24s %s  paired %s\n", d.Name, d.ID, d.AddedAt.Format("2006-01-02"))
+	}
+	return nil
+}
+
+func agentPath() string {
+	return filepath.Join(homeDir, "Library", "LaunchAgents", agentLabel+".plist")
+}
+
+func install() error {
+	self, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	self, _ = filepath.EvalSymlinks(self)
+	logPath := filepath.Join(homeDir, "Library", "Logs", "tower.log")
+	plist := fmt.Sprintf(`<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>%s</string>
+  <key>ProgramArguments</key><array><string>%s</string><string>serve</string></array>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ProcessType</key><string>Interactive</string>
+  <key>EnvironmentVariables</key><dict><key>PATH</key><string>%s</string></dict>
+  <key>StandardOutPath</key><string>%s</string>
+  <key>StandardErrorPath</key><string>%s</string>
+</dict>
+</plist>
+`, agentLabel, xmlEscape(self), xmlEscape(filepath.Join(homeDir, ".local", "bin")+":/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"), xmlEscape(logPath), xmlEscape(logPath))
+	os.MkdirAll(filepath.Dir(agentPath()), 0o755)
+	if err := os.WriteFile(agentPath(), []byte(plist), 0o644); err != nil {
+		return err
+	}
+	uid := strconv.Itoa(os.Getuid())
+	exec.Command("launchctl", "bootout", "gui/"+uid+"/"+agentLabel).Run()
+	if out, err := exec.Command("launchctl", "bootstrap", "gui/"+uid, agentPath()).CombinedOutput(); err != nil {
+		return fmt.Errorf("launchctl: %v %s", err, out)
+	}
+	fmt.Println("✓ tower serve runs in the background now, and at login. Log: " + logPath)
+	return nil
+}
+
+func uninstall() error {
+	uid := strconv.Itoa(os.Getuid())
+	exec.Command("launchctl", "bootout", "gui/"+uid+"/"+agentLabel).Run()
+	os.Remove(agentPath())
+	fmt.Println("✓ removed")
+	return nil
+}
+
+func xmlEscape(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		switch r {
+		case '&':
+			b.WriteString("&amp;")
+		case '<':
+			b.WriteString("&lt;")
+		case '>':
+			b.WriteString("&gt;")
+		default:
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}

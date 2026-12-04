@@ -1,0 +1,697 @@
+package main
+
+import (
+	"bufio"
+	"encoding/json"
+	"fmt"
+	"io"
+	"log"
+	"os"
+	"os/exec"
+	"strings"
+	"sync"
+	"syscall"
+	"time"
+)
+
+// claudeProc is one `claude -p` in stream-json mode: user messages and control requests go in on
+// stdin, everything Claude does comes out on stdout, one JSON object per line.
+type claudeProc struct {
+	cmd     *exec.Cmd
+	stdin   io.WriteCloser
+	wmu     sync.Mutex
+	done    chan struct{}
+	stopped bool // we ended it (idle, model change, delete): not an error
+	stderr  *tailBuffer
+	nextReq int
+}
+
+func (p *claudeProc) write(v any) error {
+	data, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	p.wmu.Lock()
+	defer p.wmu.Unlock()
+	_, err = p.stdin.Write(append(data, '\n'))
+	return err
+}
+
+func (p *claudeProc) control(req map[string]any) (string, error) {
+	p.wmu.Lock()
+	p.nextReq++
+	id := fmt.Sprintf("tower-%d", p.nextReq)
+	p.wmu.Unlock()
+	return id, p.write(map[string]any{"type": "control_request", "request_id": id, "request": req})
+}
+
+// stop closes stdin (Claude exits when its input ends) and kills it if it lingers.
+func (p *claudeProc) stop() {
+	p.stopped = true
+	p.stdin.Close()
+	go func() {
+		select {
+		case <-p.done:
+		case <-time.After(5 * time.Second):
+			syscall.Kill(-p.cmd.Process.Pid, syscall.SIGTERM)
+			select {
+			case <-p.done:
+			case <-time.After(5 * time.Second):
+				syscall.Kill(-p.cmd.Process.Pid, syscall.SIGKILL)
+			}
+		}
+	}()
+}
+
+type tailBuffer struct {
+	mu  sync.Mutex
+	buf []byte
+}
+
+func (t *tailBuffer) Write(b []byte) (int, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.buf = append(t.buf, b...)
+	if len(t.buf) > 8192 {
+		t.buf = t.buf[len(t.buf)-8192:]
+	}
+	return len(b), nil
+}
+
+func (t *tailBuffer) String() string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return strings.TrimSpace(string(t.buf))
+}
+
+// ensureProc starts Claude for the chat if it isn't running. Caller holds c.mu.
+func (c *Chat) ensureProc() error {
+	if c.proc != nil {
+		return nil
+	}
+	dir := c.projectDir()
+	if st, err := os.Stat(dir); err != nil || !st.IsDir() {
+		return fmt.Errorf("the project folder %s is gone", dir)
+	}
+	args := []string{"-p",
+		"--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
+		"--include-partial-messages", "--replay-user-messages",
+		"--permission-mode", conf().PermissionMode, "--permission-prompt-tool", "stdio",
+	}
+	if c.meta.Model != "" {
+		args = append(args, "--model", c.meta.Model)
+	}
+	if c.meta.Started {
+		args = append(args, "--resume", c.meta.ID)
+	} else {
+		args = append(args, "--session-id", c.meta.ID)
+	}
+	cmd := exec.Command(claudeBin(), args...)
+	cmd.Dir = dir
+	cmd.Env = cleanEnv()
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		return err
+	}
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		return err
+	}
+	p := &claudeProc{cmd: cmd, stdin: stdin, done: make(chan struct{}), stderr: &tailBuffer{}}
+	cmd.Stderr = p.stderr
+	if err := cmd.Start(); err != nil {
+		return fmt.Errorf("couldn't start claude: %v", err)
+	}
+	log.Printf("chat %s: claude started (pid %d) in %s", c.meta.ID[:8], cmd.Process.Pid, dir)
+	c.proc = p
+	c.blocks, c.msgID = nil, ""
+	p.control(map[string]any{"subtype": "initialize"})
+
+	go func() {
+		r := bufio.NewReaderSize(stdout, 1<<20)
+		for {
+			line, err := r.ReadBytes('\n')
+			if len(line) > 1 {
+				c.handleLine(p, line)
+			}
+			if err != nil {
+				break
+			}
+		}
+		err := cmd.Wait()
+		close(p.done)
+		c.procExited(p, err)
+	}()
+	return nil
+}
+
+func (c *Chat) procExited(p *claudeProc, err error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.proc != p {
+		return
+	}
+	c.proc = nil
+	log.Printf("chat %s: claude exited (%v)", c.meta.ID[:8], err)
+	wasBusy := c.busy()
+	for _, id := range c.queued {
+		if it := c.item(id); it != nil {
+			cp := *it
+			cp.State = "failed"
+			c.put(&cp)
+		}
+	}
+	c.queued = nil
+	c.finishOpenItems("interrupted")
+	if !p.stopped {
+		msg := "Claude stopped unexpectedly"
+		if tail := p.stderr.String(); tail != "" {
+			msg += ": " + clip(lastLines(tail, 6), 600)
+		}
+		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: msg, State: "error"})
+	} else if wasBusy {
+		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "Stopped"})
+	}
+	c.state.TurnStart = nil
+	c.setStatus("idle", "")
+	c.emitState()
+}
+
+// finishOpenItems ends whatever was still streaming or waiting when a turn ended abruptly.
+func (c *Chat) finishOpenItems(toolState string) {
+	for _, it := range c.items {
+		switch {
+		case it.Kind == "tool" && (it.State == "running" || it.State == "streaming"):
+			cp := *it
+			cp.State, cp.InputRaw = toolState, ""
+			c.put(&cp)
+		case (it.Kind == "text" || it.Kind == "thinking") && it.State == "streaming":
+			cp := *it
+			cp.State = "done"
+			c.put(&cp)
+		case it.Kind == "ask" && it.State == "pending":
+			cp := *it
+			cp.State = "cancelled"
+			c.put(&cp)
+		}
+	}
+	c.asks = map[string]string{}
+}
+
+func lastLines(s string, n int) string {
+	lines := strings.Split(s, "\n")
+	if len(lines) > n {
+		lines = lines[len(lines)-n:]
+	}
+	return strings.Join(lines, "\n")
+}
+
+// ---- reading what Claude streams ----
+
+type streamLine struct {
+	Type            string          `json:"type"`
+	Subtype         string          `json:"subtype"`
+	Event           *apiEvent       `json:"event"`
+	Message         *apiMessage     `json:"message"`
+	ParentToolUseID string          `json:"parent_tool_use_id"`
+	IsReplay        bool            `json:"isReplay"`
+	SessionID       string          `json:"session_id"`
+	Model           string          `json:"model"`
+	Status          string          `json:"status"`
+	RequestID       string          `json:"request_id"`
+	Request         json.RawMessage `json:"request"`
+	Response        json.RawMessage `json:"response"`
+	// result
+	DurationMS   int64    `json:"duration_ms"`
+	TotalCostUSD float64  `json:"total_cost_usd"`
+	IsError      bool     `json:"is_error"`
+	Result       string   `json:"result"`
+	Errors       []string `json:"errors"`
+	// thinking_tokens
+	EstimatedTokens int `json:"estimated_tokens"`
+	// rate_limit_event
+	RateLimitInfo json.RawMessage `json:"rate_limit_info"`
+}
+
+type apiEvent struct {
+	Type         string      `json:"type"`
+	Index        int         `json:"index"`
+	Message      *apiMessage `json:"message"`
+	ContentBlock *apiBlock   `json:"content_block"`
+	Delta        *apiDelta   `json:"delta"`
+	Usage        *struct {
+		OutputTokens int `json:"output_tokens"`
+	} `json:"usage"`
+}
+
+type apiDelta struct {
+	Type        string `json:"type"`
+	Text        string `json:"text"`
+	Thinking    string `json:"thinking"`
+	PartialJSON string `json:"partial_json"`
+}
+
+type apiMessage struct {
+	ID      string          `json:"id"`
+	Role    string          `json:"role"`
+	Model   string          `json:"model"`
+	Content json.RawMessage `json:"content"`
+}
+
+type apiBlock struct {
+	Type      string          `json:"type"`
+	ID        string          `json:"id"`
+	Name      string          `json:"name"`
+	Text      string          `json:"text"`
+	Thinking  string          `json:"thinking"`
+	Input     json.RawMessage `json:"input"`
+	ToolUseID string          `json:"tool_use_id"`
+	Content   json.RawMessage `json:"content"`
+	IsError   bool            `json:"is_error"`
+}
+
+func (m *apiMessage) blocks() []apiBlock {
+	if m == nil || len(m.Content) == 0 {
+		return nil
+	}
+	if m.Content[0] == '"' {
+		var s string
+		json.Unmarshal(m.Content, &s)
+		return []apiBlock{{Type: "text", Text: s}}
+	}
+	var bs []apiBlock
+	json.Unmarshal(m.Content, &bs)
+	return bs
+}
+
+const maxResult = 24 << 10
+
+func (c *Chat) handleLine(p *claudeProc, line []byte) {
+	var d streamLine
+	if err := json.Unmarshal(line, &d); err != nil {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.proc != p {
+		return
+	}
+	c.lastUse = time.Now()
+	switch d.Type {
+	case "stream_event":
+		if d.Event != nil {
+			c.onStreamEvent(d.Event, d.ParentToolUseID)
+		}
+	case "assistant":
+		c.onAssistant(d.Message, d.ParentToolUseID)
+	case "user":
+		c.onUser(&d)
+	case "result":
+		c.onResult(&d)
+	case "system":
+		c.onSystem(&d)
+	case "control_request":
+		c.onControlRequest(d.RequestID, d.Request)
+	case "control_response":
+		c.onControlResponse(d.Response)
+	case "rate_limit_event":
+		setLimits(d.RateLimitInfo)
+	}
+}
+
+func (c *Chat) startTurnIfIdle() {
+	if c.state.TurnStart == nil {
+		now := time.Now()
+		c.state.TurnStart = &now
+		c.state.ThinkingTokens, c.state.OutputTokens = 0, 0
+	}
+}
+
+func (c *Chat) onStreamEvent(ev *apiEvent, parent string) {
+	if parent != "" {
+		return // subagents' messages arrive whole, as "assistant" lines
+	}
+	switch ev.Type {
+	case "message_start":
+		if ev.Message != nil {
+			c.msgID = ev.Message.ID
+			c.streamed[c.msgID] = true
+		}
+		c.blocks = map[int]string{}
+	case "content_block_start":
+		cb := ev.ContentBlock
+		if cb == nil || c.blocks == nil {
+			return
+		}
+		id := fmt.Sprintf("%s:%d", c.msgID, ev.Index)
+		switch cb.Type {
+		case "text":
+			c.put(&Item{ID: id, Kind: "text", State: "streaming"})
+			c.setStatus("writing", "")
+		case "thinking", "redacted_thinking":
+			c.put(&Item{ID: id, Kind: "thinking", State: "streaming"})
+			c.setStatus("thinking", "")
+		case "tool_use", "server_tool_use":
+			c.put(&Item{ID: id, Kind: "tool", Tool: cb.Name, ToolID: cb.ID, State: "streaming"})
+			c.tools[cb.ID] = id
+			c.setStatus("working", toolActivity(cb.Name, nil))
+		default:
+			return
+		}
+		c.blocks[ev.Index] = id
+	case "content_block_delta":
+		id := c.blocks[ev.Index]
+		if id == "" || ev.Delta == nil {
+			return
+		}
+		switch ev.Delta.Type {
+		case "text_delta":
+			c.appendTo(id, "text", ev.Delta.Text)
+		case "thinking_delta":
+			c.appendTo(id, "text", ev.Delta.Thinking)
+		case "input_json_delta":
+			c.appendTo(id, "input_raw", ev.Delta.PartialJSON)
+		}
+	case "content_block_stop":
+		id := c.blocks[ev.Index]
+		it := c.item(id)
+		if it == nil {
+			return
+		}
+		cp := *it
+		switch it.Kind {
+		case "text", "thinking":
+			if it.Kind == "text" && strings.TrimSpace(it.Text) == "" {
+				c.del(id)
+				return
+			}
+			cp.State = "done"
+			cp.DurationMS = time.Since(it.TS).Milliseconds()
+		case "tool":
+			if json.Valid([]byte(it.InputRaw)) {
+				cp.Input = json.RawMessage(it.InputRaw)
+			}
+			cp.InputRaw = ""
+			cp.State = "running"
+			c.setStatus("working", toolActivity(it.Tool, cp.Input))
+		}
+		c.put(&cp)
+	case "message_delta":
+		if ev.Usage != nil {
+			c.state.OutputTokens += ev.Usage.OutputTokens
+		}
+	}
+}
+
+func (c *Chat) onAssistant(m *apiMessage, parent string) {
+	if m == nil {
+		return
+	}
+	if m.Model != "" && m.Model != c.meta.ModelID && parent == "" && !strings.HasPrefix(m.Model, "<") {
+		c.meta.ModelID = m.Model
+		c.emitMeta()
+	}
+	streamed := c.streamed[m.ID] && parent == ""
+	for i, b := range m.blocks() {
+		switch b.Type {
+		case "tool_use", "server_tool_use":
+			if id, ok := c.tools[b.ID]; ok {
+				if it := c.item(id); it != nil {
+					cp := *it
+					cp.Input, cp.InputRaw = b.Input, ""
+					if cp.State == "streaming" {
+						cp.State = "running"
+					}
+					c.put(&cp)
+					c.setStatus("working", toolActivity(b.Name, b.Input))
+				}
+				continue
+			}
+			id := fmt.Sprintf("%s:t:%s", m.ID, b.ID)
+			c.tools[b.ID] = id
+			c.put(&Item{ID: id, Kind: "tool", Tool: b.Name, ToolID: b.ID, Input: b.Input, State: "running", Parent: parent})
+			if parent == "" {
+				c.setStatus("working", toolActivity(b.Name, b.Input))
+			}
+		case "text":
+			if streamed || strings.TrimSpace(b.Text) == "" {
+				continue
+			}
+			if parent != "" {
+				continue // a subagent's prose; its tool calls are enough to follow along
+			}
+			c.put(&Item{ID: fmt.Sprintf("%s:%d", m.ID, i), Kind: "text", Text: b.Text, State: "done"})
+		case "thinking":
+			if streamed || parent != "" || strings.TrimSpace(b.Thinking) == "" {
+				continue
+			}
+			c.put(&Item{ID: fmt.Sprintf("%s:%d", m.ID, i), Kind: "thinking", Text: b.Thinking, State: "done"})
+		}
+	}
+}
+
+func (c *Chat) onUser(d *streamLine) {
+	if d.IsReplay {
+		// Claude picked up a message we sent: it is no longer just queued.
+		if len(c.queued) > 0 {
+			id := c.queued[0]
+			c.queued = c.queued[1:]
+			if it := c.item(id); it != nil {
+				cp := *it
+				cp.State = "sent"
+				c.put(&cp)
+			}
+			c.startTurnIfIdle()
+			if c.state.Status == "idle" || c.state.Status == "starting" {
+				c.setStatus("thinking", "")
+			}
+			c.emitState()
+		}
+		return
+	}
+	for _, b := range d.Message.blocks() {
+		switch b.Type {
+		case "tool_result":
+			id, ok := c.tools[b.ToolUseID]
+			if !ok {
+				continue
+			}
+			it := c.item(id)
+			if it == nil {
+				continue
+			}
+			cp := *it
+			cp.Result = clip(resultText(b.Content), maxResult)
+			cp.InputRaw = ""
+			switch {
+			case strings.Contains(cp.Result, "doesn't want to proceed") || strings.Contains(cp.Result, "was rejected"):
+				cp.State = "denied"
+			case b.IsError:
+				cp.State = "error"
+			default:
+				cp.State = "done"
+			}
+			c.put(&cp)
+		case "text":
+			t := strings.TrimSpace(b.Text)
+			switch {
+			case strings.HasPrefix(t, "[Request interrupted"):
+				c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "Interrupted"})
+			case strings.Contains(t, "<local-command-stdout>"):
+				out := between(t, "<local-command-stdout>", "</local-command-stdout>")
+				if strings.TrimSpace(out) != "" {
+					c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: strings.TrimSpace(out)})
+				}
+			}
+		}
+	}
+}
+
+func between(s, a, b string) string {
+	_, rest, ok := strings.Cut(s, a)
+	if !ok {
+		return ""
+	}
+	in, _, _ := strings.Cut(rest, b)
+	return in
+}
+
+func resultText(raw json.RawMessage) string {
+	if len(raw) == 0 {
+		return ""
+	}
+	if raw[0] == '"' {
+		var s string
+		json.Unmarshal(raw, &s)
+		return s
+	}
+	var parts []struct {
+		Type string `json:"type"`
+		Text string `json:"text"`
+	}
+	json.Unmarshal(raw, &parts)
+	var out []string
+	for _, p := range parts {
+		switch p.Type {
+		case "text":
+			out = append(out, p.Text)
+		case "image":
+			out = append(out, "[image]")
+		}
+	}
+	return strings.Join(out, "\n")
+}
+
+func (c *Chat) onResult(d *streamLine) {
+	turn := &Item{ID: c.newID("turn"), Kind: "turn", DurationMS: d.DurationMS, CostUSD: d.TotalCostUSD}
+	if c.state.TurnStart != nil {
+		turn.DurationMS = time.Since(*c.state.TurnStart).Milliseconds()
+	}
+	if d.IsError {
+		switch d.Subtype {
+		case "error_during_execution":
+			// an interrupt: the "Interrupted" notice already says so
+		case "error_max_turns":
+			turn.Error = "Reached the turn limit"
+		default:
+			turn.Error = strings.TrimSpace(d.Result)
+			if turn.Error == "" && len(d.Errors) > 0 {
+				turn.Error = strings.Join(d.Errors, "; ")
+			}
+			if turn.Error == "" {
+				turn.Error = d.Subtype
+			}
+		}
+	}
+	c.finishOpenItems("interrupted")
+	c.put(turn)
+	c.meta.CostUSD += d.TotalCostUSD
+	c.meta.Updated = time.Now()
+	c.meta.Started = true
+	c.state.TurnStart = nil
+	if len(c.queued) > 0 {
+		c.setStatus("thinking", "")
+	} else {
+		c.setStatus("idle", "")
+	}
+	c.emitMeta()
+	c.emitState()
+	if !c.meta.Titled {
+		c.meta.Titled = true
+		go c.writeTitle()
+	}
+}
+
+func (c *Chat) onSystem(d *streamLine) {
+	switch d.Subtype {
+	case "init":
+		if d.Model != "" && d.Model != c.meta.ModelID {
+			c.meta.ModelID = d.Model
+			c.emitMeta()
+		}
+		if !c.meta.Started {
+			c.meta.Started = true // the transcript exists from now on
+			c.scheduleSave()
+		}
+	case "status":
+		if d.Status == "requesting" && c.state.Status != "writing" {
+			c.startTurnIfIdle()
+			c.setStatus("thinking", "")
+		}
+	case "thinking_tokens":
+		c.state.ThinkingTokens = d.EstimatedTokens
+		c.emitState()
+	case "compact_boundary":
+		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "Conversation compacted"})
+	}
+}
+
+func (c *Chat) onControlRequest(reqID string, raw json.RawMessage) {
+	var r struct {
+		Subtype     string          `json:"subtype"`
+		ToolName    string          `json:"tool_name"`
+		Input       json.RawMessage `json:"input"`
+		ToolUseID   string          `json:"tool_use_id"`
+		Description string          `json:"description"`
+	}
+	json.Unmarshal(raw, &r)
+	if r.Subtype != "can_use_tool" {
+		// Nothing else is expected; answer so Claude doesn't wait.
+		c.proc.write(map[string]any{"type": "control_response", "response": map[string]any{
+			"subtype": "error", "request_id": reqID, "error": "not supported by tower"}})
+		return
+	}
+	id := "ask-" + reqID
+	c.asks[reqID] = id
+	c.put(&Item{ID: id, Kind: "ask", Tool: r.ToolName, ToolID: r.ToolUseID, Input: r.Input, RequestID: reqID,
+		Text: r.Description, State: "pending"})
+	c.setStatus("waiting", "Waiting for you")
+	notifyWaiting(c)
+}
+
+func (c *Chat) onControlResponse(raw json.RawMessage) {
+	var r struct {
+		Subtype   string `json:"subtype"`
+		RequestID string `json:"request_id"`
+		Response  struct {
+			Commands []Command `json:"commands"`
+		} `json:"response"`
+	}
+	json.Unmarshal(raw, &r)
+	if len(r.Response.Commands) > 0 {
+		setCommands(c.meta.Project, r.Response.Commands)
+	}
+}
+
+// toolActivity is the status line while a tool runs.
+func toolActivity(tool string, input json.RawMessage) string {
+	var in map[string]any
+	json.Unmarshal(input, &in)
+	str := func(k string) string {
+		s, _ := in[k].(string)
+		return s
+	}
+	base := func(p string) string {
+		if i := strings.LastIndex(p, "/"); i >= 0 {
+			return p[i+1:]
+		}
+		return p
+	}
+	switch tool {
+	case "Bash":
+		if d := str("description"); d != "" {
+			return d
+		}
+		if cmd := str("command"); cmd != "" {
+			return "Running " + clip(oneLine(cmd), 40)
+		}
+		return "Running a command"
+	case "Read":
+		return withArg("Reading", base(str("file_path")))
+	case "Edit", "MultiEdit":
+		return withArg("Editing", base(str("file_path")))
+	case "Write":
+		return withArg("Writing", base(str("file_path")))
+	case "Grep":
+		return withArg("Searching for", clip(str("pattern"), 30))
+	case "Glob":
+		return withArg("Finding", clip(str("pattern"), 30))
+	case "WebSearch", "web_search":
+		return withArg("Searching the web for", clip(str("query"), 30))
+	case "WebFetch":
+		return "Reading a web page"
+	case "Task", "Agent":
+		return withArg("Agent:", clip(str("description"), 40))
+	case "TodoWrite":
+		return "Updating the plan"
+	}
+	return "Using " + tool
+}
+
+func withArg(verb, arg string) string {
+	if arg == "" {
+		return verb + "…"
+	}
+	return verb + " " + arg
+}

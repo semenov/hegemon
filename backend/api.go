@@ -1,0 +1,531 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"log"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"crypto/rand"
+)
+
+// callAPI answers one request from the phone. Paths are /api/...; bodies are JSON.
+func callAPI(req rpcRequest) (status int, body any) {
+	defer func() {
+		if p := recover(); p != nil {
+			log.Printf("api: %s %s panicked: %v", req.Method, req.Path, p)
+			status, body = 500, errBody(fmt.Sprint("internal error: ", p))
+		}
+	}()
+	u, err := url.Parse(req.Path)
+	if err != nil {
+		return 400, errBody("bad path")
+	}
+	parts := strings.Split(strings.Trim(strings.TrimPrefix(u.Path, "/api"), "/"), "/")
+	route := req.Method + " " + parts[0]
+	if len(parts) > 1 {
+		route += " :id"
+	}
+	if len(parts) > 2 {
+		route += " " + parts[2]
+	}
+	id := ""
+	if len(parts) > 1 {
+		id = parts[1]
+	}
+	switch route {
+	case "GET version":
+		return 200, map[string]any{"api": apiVersion, "name": conf().MacName}
+	case "GET projects":
+		return 200, listProjects()
+	case "GET chats":
+		return 200, summaries()
+	case "POST chats":
+		return createChat(req.Body)
+	case "POST chats :id messages":
+		return sendMessage(id, req.Body)
+	case "POST chats :id interrupt":
+		return interrupt(id)
+	case "POST chats :id answer":
+		return answer(id, req.Body)
+	case "PATCH chats :id":
+		return patchChat(id, req.Body)
+	case "POST chats :id stop":
+		return stopChat(id)
+	case "DELETE chats :id":
+		return deleteChat(id)
+	case "GET commands":
+		return 200, commandsFor(u.Query().Get("project"))
+	}
+	return 404, errBody("no such call: " + req.Method + " " + req.Path)
+}
+
+func errBody(s string) map[string]string { return map[string]string{"error": s} }
+
+// ---- projects ----
+
+type Project struct {
+	Name        string    `json:"name"`
+	Description string    `json:"description,omitempty"`
+	Modified    time.Time `json:"modified"`
+	LastChat    time.Time `json:"last_chat,omitempty"`
+	Chats       int       `json:"chats"`
+	Git         bool      `json:"git"`
+}
+
+var nameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
+
+func listProjects() []Project {
+	entries, _ := os.ReadDir(conf().ProjectsDir)
+	// hangar's one-line descriptions, if hangar is installed
+	descs := map[string]struct {
+		Text string `json:"text"`
+	}{}
+	if data, err := os.ReadFile(filepath.Join(homeDir, "Library", "Application Support", "claude-manager", "descriptions.json")); err == nil {
+		json.Unmarshal(data, &descs)
+	}
+	byProject := map[string][]Summary{}
+	for _, s := range summaries() {
+		byProject[s.Project] = append(byProject[s.Project], s)
+	}
+	out := []Project{}
+	for _, e := range entries {
+		if !e.IsDir() || strings.HasPrefix(e.Name(), ".") {
+			continue
+		}
+		info, err := e.Info()
+		if err != nil {
+			continue
+		}
+		p := Project{Name: e.Name(), Modified: info.ModTime(), Description: descs[e.Name()].Text}
+		if _, err := os.Stat(filepath.Join(conf().ProjectsDir, e.Name(), ".git")); err == nil {
+			p.Git = true
+		}
+		if cs := byProject[e.Name()]; len(cs) > 0 {
+			p.Chats, p.LastChat = len(cs), cs[0].Updated
+		}
+		out = append(out, p)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		a, b := out[i], out[j]
+		ta, tb := a.Modified, b.Modified
+		if a.LastChat.After(ta) {
+			ta = a.LastChat
+		}
+		if b.LastChat.After(tb) {
+			tb = b.LastChat
+		}
+		return ta.After(tb)
+	})
+	return out
+}
+
+// ---- chats ----
+
+type imageIn struct {
+	Data      string `json:"data"` // base64
+	MediaType string `json:"media_type"`
+	Thumb     string `json:"thumb"` // small base64 JPEG for the chat
+}
+
+type messageIn struct {
+	Text     string    `json:"text"`
+	Images   []imageIn `json:"images"`
+	ClientID string    `json:"client_id"`
+}
+
+func createChat(body json.RawMessage) (int, any) {
+	var in struct {
+		messageIn
+		Project string `json:"project"`
+		Create  bool   `json:"create"`
+		Model   string `json:"model"`
+	}
+	if err := json.Unmarshal(body, &in); err != nil {
+		return 400, errBody("bad request")
+	}
+	if in.Project != "" && !nameRe.MatchString(in.Project) {
+		return 400, errBody("A project name is letters, digits, '.', '_' and '-'.")
+	}
+	dir := filepath.Join(conf().ProjectsDir, in.Project)
+	if _, err := os.Stat(dir); err != nil {
+		if !in.Create {
+			return 404, errBody("No project " + in.Project)
+		}
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return 500, errBody(err.Error())
+		}
+	}
+	if strings.TrimSpace(in.Text) == "" && len(in.Images) == 0 {
+		return 400, errBody("Empty message")
+	}
+	// The same request again (the answer was lost): the chat that it made.
+	if in.ClientID != "" {
+		for _, c := range allChats() {
+			c.mu.Lock()
+			found := c.item("u-"+in.ClientID) != nil
+			s := c.summary()
+			c.mu.Unlock()
+			if found {
+				return 200, s
+			}
+		}
+	}
+	model := in.Model
+	if model == "" {
+		model = conf().Model
+	}
+	now := time.Now()
+	c := newChat(ChatMeta{ID: newUUID(), Project: in.Project, Title: clip(oneLine(in.Text), 60), Created: now, Updated: now, Model: model})
+	if c.meta.Title == "" {
+		c.meta.Title = "Picture"
+	}
+	chatsMu.Lock()
+	chats[c.meta.ID] = c
+	chatsMu.Unlock()
+	if status, resp := sendMessage(c.meta.ID, mustJSON(in.messageIn)); status != 200 {
+		return status, resp
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return 200, c.summary()
+}
+
+func sendMessage(id string, body json.RawMessage) (int, any) {
+	c := getChat(id)
+	if c == nil {
+		return 404, errBody("No such chat")
+	}
+	var in messageIn
+	if err := json.Unmarshal(body, &in); err != nil {
+		return 400, errBody("bad request")
+	}
+	if strings.TrimSpace(in.Text) == "" && len(in.Images) == 0 {
+		return 400, errBody("Empty message")
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	itemID := "u-" + in.ClientID
+	if in.ClientID == "" {
+		itemID = c.newID("u")
+	} else if c.item(itemID) != nil {
+		return 200, map[string]any{"ok": true, "id": itemID} // sent before
+	}
+	starting := c.proc == nil
+	if err := c.ensureProc(); err != nil {
+		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: err.Error(), State: "error"})
+		return 500, errBody(err.Error())
+	}
+	var content []map[string]any
+	var thumbs []string
+	for _, im := range in.Images {
+		mt := im.MediaType
+		if mt == "" {
+			mt = "image/jpeg"
+		}
+		content = append(content, map[string]any{"type": "image", "source": map[string]any{"type": "base64", "media_type": mt, "data": im.Data}})
+		if im.Thumb != "" {
+			thumbs = append(thumbs, im.Thumb)
+		}
+	}
+	if strings.TrimSpace(in.Text) != "" {
+		content = append(content, map[string]any{"type": "text", "text": in.Text})
+	}
+	it := &Item{ID: itemID, Kind: "user", Text: in.Text, Images: thumbs, State: "queued"}
+	c.put(it)
+	c.queued = append(c.queued, itemID)
+	if err := c.proc.write(map[string]any{"type": "user", "message": map[string]any{"role": "user", "content": content}}); err != nil {
+		return 500, errBody("couldn't reach Claude: " + err.Error())
+	}
+	c.meta.Updated = time.Now()
+	c.lastUse = time.Now()
+	if !c.busy() {
+		c.startTurnIfIdle()
+		if starting {
+			c.setStatus("starting", "Starting Claude")
+		} else {
+			c.setStatus("thinking", "")
+		}
+	}
+	c.emitState()
+	c.emitMeta()
+	return 200, map[string]any{"ok": true, "id": itemID}
+}
+
+func interrupt(id string) (int, any) {
+	c := getChat(id)
+	if c == nil {
+		return 404, errBody("No such chat")
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.proc == nil || !c.busy() {
+		return 200, map[string]bool{"ok": true}
+	}
+	c.proc.control(map[string]any{"subtype": "interrupt"})
+	c.setStatus(c.state.Status, "Stopping…")
+	return 200, map[string]bool{"ok": true}
+}
+
+func answer(id string, body json.RawMessage) (int, any) {
+	c := getChat(id)
+	if c == nil {
+		return 404, errBody("No such chat")
+	}
+	var in struct {
+		RequestID string            `json:"request_id"`
+		Allow     bool              `json:"allow"`
+		Answers   map[string]string `json:"answers"`
+		Message   string            `json:"message"`
+	}
+	if err := json.Unmarshal(body, &in); err != nil {
+		return 400, errBody("bad request")
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	itemID, ok := c.asks[in.RequestID]
+	it := c.item(itemID)
+	if !ok || it == nil || it.State != "pending" {
+		return 200, map[string]bool{"ok": true} // answered already, or the turn ended
+	}
+	if c.proc == nil {
+		return 409, errBody("Claude isn't running any more")
+	}
+	cp := *it
+	var resp map[string]any
+	if in.Allow {
+		input := map[string]any{}
+		json.Unmarshal(it.Input, &input)
+		if len(in.Answers) > 0 {
+			input["answers"] = in.Answers
+			var parts []string
+			for _, v := range in.Answers {
+				parts = append(parts, v)
+			}
+			sort.Strings(parts)
+			cp.Answer = strings.Join(parts, ", ")
+			cp.State = "answered"
+		} else {
+			cp.State = "allowed"
+		}
+		resp = map[string]any{"behavior": "allow", "updatedInput": input}
+	} else {
+		msg := in.Message
+		if msg == "" {
+			msg = "The user said no."
+		}
+		resp = map[string]any{"behavior": "deny", "message": msg}
+		cp.State, cp.Answer = "denied", in.Message
+	}
+	c.proc.write(map[string]any{"type": "control_response", "response": map[string]any{
+		"subtype": "success", "request_id": in.RequestID, "response": resp}})
+	delete(c.asks, in.RequestID)
+	c.put(&cp)
+	if len(c.asks) == 0 {
+		c.setStatus("working", "")
+	}
+	return 200, map[string]bool{"ok": true}
+}
+
+func patchChat(id string, body json.RawMessage) (int, any) {
+	c := getChat(id)
+	if c == nil {
+		return 404, errBody("No such chat")
+	}
+	var in struct {
+		Model *string `json:"model"`
+		Title *string `json:"title"`
+	}
+	json.Unmarshal(body, &in)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if in.Title != nil && strings.TrimSpace(*in.Title) != "" {
+		c.meta.Title, c.meta.Titled = clip(oneLine(*in.Title), 80), true
+	}
+	if in.Model != nil && *in.Model != c.meta.Model {
+		c.meta.Model = *in.Model
+		if c.proc != nil {
+			m := any(*in.Model)
+			if *in.Model == "" {
+				m = nil
+			}
+			c.proc.control(map[string]any{"subtype": "set_model", "model": m})
+		}
+		label := *in.Model
+		if label == "" {
+			label = "the default model"
+		}
+		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "Switched to " + label})
+	}
+	c.emitMeta()
+	return 200, c.summary()
+}
+
+func stopChat(id string) (int, any) {
+	c := getChat(id)
+	if c == nil {
+		return 404, errBody("No such chat")
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.proc != nil {
+		c.proc.stop()
+	}
+	return 200, map[string]bool{"ok": true}
+}
+
+func deleteChat(id string) (int, any) {
+	c := getChat(id)
+	if c == nil {
+		return 200, map[string]bool{"ok": true}
+	}
+	c.mu.Lock()
+	if c.proc != nil {
+		c.proc.stop()
+	}
+	c.mu.Unlock()
+	chatsMu.Lock()
+	delete(chats, id)
+	chatsMu.Unlock()
+	// Tower forgets it; Claude's own transcript stays (`claude --resume` still finds it).
+	os.Remove(filepath.Join(chatsDir(), id+".json"))
+	listChanged()
+	return 200, map[string]bool{"ok": true}
+}
+
+// ---- slash commands, as Claude reported them at startup ----
+
+type Command struct {
+	Name         string `json:"name"`
+	Description  string `json:"description"`
+	ArgumentHint string `json:"argumentHint,omitempty"`
+}
+
+var (
+	cmdMu    sync.Mutex
+	commands = map[string][]Command{}
+)
+
+func setCommands(project string, cs []Command) {
+	cmdMu.Lock()
+	defer cmdMu.Unlock()
+	commands[project] = cs
+	commands["*"] = cs
+}
+
+func commandsFor(project string) []Command {
+	cmdMu.Lock()
+	defer cmdMu.Unlock()
+	if cs, ok := commands[project]; ok {
+		return cs
+	}
+	return commands["*"]
+}
+
+// ---- subscription limits, from Claude's rate_limit_event ----
+
+var (
+	limitsMu sync.Mutex
+	limits   json.RawMessage
+)
+
+func setLimits(raw json.RawMessage) {
+	if len(raw) == 0 {
+		return
+	}
+	limitsMu.Lock()
+	changed := !bytes.Equal(limits, raw)
+	limits = raw
+	limitsMu.Unlock()
+	if changed {
+		go listChanged()
+	}
+}
+
+func currentLimits() json.RawMessage {
+	limitsMu.Lock()
+	defer limitsMu.Unlock()
+	return limits
+}
+
+// ---- titles ----
+
+const titlePrompt = `Write a short title (3-6 words, sentence case, no quotes, no trailing period) for this conversation with a coding assistant. Reply with the title only, in the conversation's language.`
+
+func (c *Chat) writeTitle() {
+	c.mu.Lock()
+	var b strings.Builder
+	for _, it := range c.items {
+		if (it.Kind == "user" || it.Kind == "text") && b.Len() < 3000 {
+			who := "Assistant"
+			if it.Kind == "user" {
+				who = "User"
+			}
+			b.WriteString(who + ": " + clip(it.Text, 1200) + "\n\n")
+		}
+	}
+	c.mu.Unlock()
+	if b.Len() == 0 {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, claudeBin(), "-p", "--model", "haiku", "--tools", "",
+		"--no-session-persistence", "--strict-mcp-config", "--setting-sources", "user")
+	cmd.Dir = os.TempDir()
+	cmd.Env = cleanEnv()
+	cmd.Stdin = strings.NewReader(titlePrompt + "\n\n" + b.String())
+	out, err := cmd.Output()
+	if err != nil {
+		log.Printf("chat %s: title: %v", c.meta.ID[:8], err)
+		return
+	}
+	title := strings.Trim(strings.TrimSpace(strings.SplitN(strings.TrimSpace(string(out)), "\n", 2)[0]), `"'.`)
+	if title == "" || len(title) > 120 {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.meta.Title = title
+	c.emitMeta()
+}
+
+// notifyWaiting: a place for push notifications later (APNs through the relay).
+func notifyWaiting(c *Chat) {}
+
+// reapIdle stops Claude processes nobody used for a while; the next message resumes the chat.
+func reapIdle() {
+	for range time.Tick(time.Minute) {
+		for _, c := range allChats() {
+			c.mu.Lock()
+			if c.proc != nil && !c.busy() && time.Since(c.lastUse) > 20*time.Minute {
+				log.Printf("chat %s: idle, stopping claude", c.meta.ID[:8])
+				c.proc.stop()
+			}
+			c.mu.Unlock()
+		}
+	}
+}
+
+func newUUID() string {
+	b := make([]byte, 16)
+	rand.Read(b)
+	b[6] = b[6]&0x0f | 0x40
+	b[8] = b[8]&0x3f | 0x80
+	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:])
+}
+
+func mustJSON(v any) json.RawMessage {
+	b, _ := json.Marshal(v)
+	return b
+}
