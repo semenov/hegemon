@@ -28,6 +28,7 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLName: ai.semenov.tower
             CFBundleURLSchemes: [tower]
+        CADisableMinimumFrameDurationOnPhone: true
         UIAppFonts:
           - Exo2-Regular.ttf
           - Exo2-Italic.ttf

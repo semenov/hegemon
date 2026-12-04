@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import SwiftUI
+import QuartzCore
 import UIKit
 
 /// The app's state: the paired Mac, the live connection to it, the chat list and open chats.
@@ -287,6 +288,8 @@ final class ItemBox: Identifiable {
     /// How many of the last shown characters are still fading in. Grows as text is revealed,
     /// decays every frame, so a pause lets the tail settle in about half a second.
     var fade: Double = 0
+    /// Fractional characters owed to the reveal between frames.
+    @ObservationIgnored var carry: Double = 0
 }
 
 @MainActor @Observable
@@ -303,7 +306,7 @@ final class ChatModel: Identifiable {
 
     @ObservationIgnored private var index: [String: Int] = [:]
     @ObservationIgnored private weak var store: AppStore?
-    @ObservationIgnored private var revealTask: Task<Void, Never>?
+    @ObservationIgnored private var ticker: FrameTicker?
 
     init(id: String, store: AppStore) {
         self.id = id
@@ -399,27 +402,30 @@ final class ChatModel: Identifiable {
         for (i, b) in boxes.enumerated() { index[b.id] = i }
     }
 
+    /// Reveals streamed text on the display's own clock (up to 120 Hz), by time rather than by
+    /// frame: about 90 characters a second at rest, faster the further it falls behind.
     private func startRevealing() {
-        guard revealTask == nil else { return }
-        revealTask = Task { [weak self] in
-            while let self, !Task.isCancelled {
-                var any = false
-                for b in self.boxes where b.revealing || b.fade > 0.5 {
-                    if b.revealing {
-                        let backlog = b.count - b.shown
-                        // ~120 chars/s at rest, catching up quickly when far behind.
-                        let step = max(2, Int((Double(backlog) * 0.09).rounded(.up)))
+        guard ticker == nil else { return }
+        ticker = FrameTicker { [weak self] dt in
+            guard let self else { return false }
+            var any = false
+            for b in self.boxes where b.revealing || b.fade > 0.5 {
+                if b.revealing {
+                    let backlog = Double(b.count - b.shown)
+                    b.carry += dt * (90 + backlog * 5)
+                    let step = Int(b.carry)
+                    if step > 0 {
+                        b.carry -= Double(step)
                         b.shown = min(b.count, b.shown + step)
                         b.fade = min(b.fade + Double(step), 60)
                     }
-                    b.fade = b.fade > 0.5 ? b.fade * 0.86 : 0
-                    any = true
                 }
-                if !any { break }
-                self.tick += 1
-                try? await Task.sleep(for: .milliseconds(16))
+                // The fading edge settles with a ~0.15 s time constant.
+                b.fade = b.fade > 0.5 ? b.fade * exp(-dt / 0.15) : 0
+                any = true
             }
-            self?.revealTask = nil
+            if any { self.tick += 1 } else { self.ticker = nil }
+            return any
         }
     }
 
@@ -468,5 +474,31 @@ final class ChatModel: Identifiable {
         Haptics.tap()
         meta.model = model
         Task { try? await store?.call("PATCH", "/api/chats/\(id)", body: ["model": model]) }
+    }
+}
+
+/// Calls `step` with the frame's duration on every display refresh until it returns false.
+@MainActor
+final class FrameTicker: NSObject {
+    private var link: CADisplayLink?
+    private var last: CFTimeInterval = 0
+    private let step: (Double) -> Bool
+
+    init(_ step: @escaping (Double) -> Bool) {
+        self.step = step
+        super.init()
+        let l = CADisplayLink(target: self, selector: #selector(frame(_:)))
+        l.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
+        l.add(to: .main, forMode: .common)
+        link = l
+    }
+
+    @objc private func frame(_ l: CADisplayLink) {
+        let dt = last == 0 ? l.targetTimestamp - l.timestamp : l.timestamp - last
+        last = l.timestamp
+        if !step(min(max(dt, 1.0 / 240), 1.0 / 20)) {
+            l.invalidate()
+            link = nil
+        }
     }
 }

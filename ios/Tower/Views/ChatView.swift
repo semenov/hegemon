@@ -56,7 +56,7 @@ struct ChatView: View {
         .onScrollGeometryChange(for: CGFloat.self) { g in g.contentSize.height } action: { old, new in
             guard follow, chat.loaded, new > old else { return }
             // A spring picks up from the current motion, so line after line reads as one glide.
-            withAnimation(.spring(response: 0.42, dampingFraction: 1)) { position.scrollTo(edge: .bottom) }
+            withAnimation(.spring(response: 0.7, dampingFraction: 1)) { position.scrollTo(edge: .bottom) }
         }
         .onChange(of: chat.loaded) {
             // After the snapshot is laid out, land on its end.
