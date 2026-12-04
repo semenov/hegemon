@@ -243,7 +243,9 @@ struct UserBubble: View {
                     Label(item.error ?? "Not sent", systemImage: "exclamationmark.circle")
                         .font(.ui(12)).foregroundStyle(Theme.red)
                 default:
-                    EmptyView()
+                    if let ts = item.ts {
+                        Text(TimeStamp.clock(ts)).font(.ui(12).monospacedDigit()).foregroundStyle(Theme.faint)
+                    }
                 }
             }
         }
@@ -320,7 +322,10 @@ struct TurnFooter: View {
         if let e = item.error, !e.isEmpty {
             Label(e, systemImage: "exclamationmark.triangle").font(.ui(13)).foregroundStyle(Theme.red)
         } else if let ms = item.durationMs, ms > 0 {
-            Text(formatDuration(ms) + (item.costUsd.map { $0 >= 0.01 ? String(format: ", $%.2f", $0) : "" } ?? ""))
+            // When the answer finished, then how long it took and what it cost.
+            let parts = [item.ts.map(TimeStamp.clock), formatDuration(ms),
+                         item.costUsd.flatMap { $0 >= 0.01 ? String(format: "$%.2f", $0) : nil }]
+            Text(parts.compactMap { $0 }.joined(separator: " · "))
                 .font(.ui(12).monospacedDigit())
                 .foregroundStyle(Theme.faint)
         }
@@ -901,27 +906,23 @@ extension Animation {
     static let keyboardClose = Animation.timingCurve(0.8, 0, 0.75, 0, duration: 0.5)
 }
 
-/// A quiet time label above a message, as messengers do: on the first message, when the day
-/// changes, and after a pause of half an hour or more. Only above your messages, where an
-/// exchange begins.
+/// Every message has its time under it; a quiet label names the day above the first message
+/// of each day, as messengers do.
 struct TimeStamp: View {
     let date: Date
-
-    static let gap: TimeInterval = 30 * 60
 
     static func marks(_ items: [Item]) -> [Date?] {
         var last: Date?
         return items.map { it in
-            guard it.kind == "user", let ts = it.ts else { return nil }
+            guard let ts = it.ts else { return nil }
             defer { last = ts }
             guard let last else { return ts }
-            let cal = Calendar.current
-            return !cal.isDate(ts, inSameDayAs: last) || ts.timeIntervalSince(last) >= gap ? ts : nil
+            return Calendar.current.isDate(ts, inSameDayAs: last) ? nil : ts
         }
     }
 
     var body: some View {
-        Text(Self.text(date))
+        Text(Self.day(date))
             .font(.ui(12.5, .medium))
             .foregroundStyle(Theme.faint)
             .frame(maxWidth: .infinity)
@@ -934,17 +935,19 @@ struct TimeStamp: View {
         return f
     }
     private static let time = formatter("jmm")
-    private static let weekday = formatter("EEEEjmm")
-    private static let day = formatter("dMMMjmm")
-    private static let dayYear = formatter("dMMMyjmm")
+    private static let weekday = formatter("EEEE")
+    private static let dayMonth = formatter("EEEdMMMM")
+    private static let dayYear = formatter("dMMMMy")
 
-    static func text(_ d: Date, now: Date = .now) -> String {
+    static func clock(_ d: Date) -> String { time.string(from: d) }
+
+    static func day(_ d: Date, now: Date = .now) -> String {
         let cal = Calendar.current
-        if cal.isDateInToday(d) { return "Today " + time.string(from: d) }
-        if cal.isDateInYesterday(d) { return "Yesterday " + time.string(from: d) }
+        if cal.isDateInToday(d) { return "Today" }
+        if cal.isDateInYesterday(d) { return "Yesterday" }
         if let days = cal.dateComponents([.day], from: cal.startOfDay(for: d), to: cal.startOfDay(for: now)).day, days < 7 {
             return weekday.string(from: d)
         }
-        return cal.isDate(d, equalTo: now, toGranularity: .year) ? day.string(from: d) : dayYear.string(from: d)
+        return cal.isDate(d, equalTo: now, toGranularity: .year) ? dayMonth.string(from: d) : dayYear.string(from: d)
     }
 }
