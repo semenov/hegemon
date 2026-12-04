@@ -587,7 +587,9 @@ struct Composer: View {
                         .foregroundStyle(Theme.text)
                         .lineLimit(expanded ? 1...10 : 1...3)
                         .focused($focused)
-                        .padding(.vertical, 8)
+                        // Collapsed, one line is exactly as tall as the 36 pt buttons beside it, so
+                        // the box's margin is the same above, below and around them.
+                        .padding(.vertical, expanded ? 8 : max(2, (36 - Fonts.ui(17).lineHeight) / 2))
                         .padding(.leading, expanded ? 8 : 0)
                         .tint(Theme.accent)
                     if !expanded {
