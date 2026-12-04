@@ -1080,7 +1080,7 @@ enum ContextLevel: Int, Comparable {
     var note: String {
         switch self {
         case .light: "Light: each step is cheap"
-        case .medium: "Each step reads all of it again, so steps cost more of your limits"
+        case .medium: "Medium: each step reads it all again, so costs more of your limits"
         case .heavy: "Heavy: steps eat into your limits fast. Compact soon"
         case .huge: "Very heavy: each step costs several times more. Compact or start fresh"
         }
@@ -1283,6 +1283,7 @@ struct Meter: View {
             .frame(height: 6)
             if let note {
                 Text(note).font(.ui(12.5)).foregroundStyle(Theme.faint)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
