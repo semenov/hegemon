@@ -133,13 +133,13 @@ struct ToolCard: View {
                     ZStack {
                         RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.raised)
                         Image(systemName: info.icon)
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(.ui(13, .semibold))
                             .foregroundStyle(tint)
                     }
                     .frame(width: 30, height: 30)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(info.title)
-                            .font(.system(size: 15, weight: .medium))
+                            .font(.ui(15, .medium))
                             .foregroundStyle(Theme.text)
                             .lineLimit(1)
                         if let d = info.detail, !d.isEmpty {
@@ -181,7 +181,7 @@ struct ToolCard: View {
         switch item.state {
         case "error", "denied": Theme.red
         case "interrupted": Theme.muted
-        default: Theme.amber
+        default: Theme.accent
         }
     }
 
@@ -190,13 +190,13 @@ struct ToolCard: View {
         case "streaming", "running":
             Beacon(mode: .working, size: 7)
         case "done":
-            Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.green.opacity(0.85))
+            Image(systemName: "checkmark").font(.ui(12, .bold)).foregroundStyle(Theme.green.opacity(0.85))
         case "error":
-            Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 12)).foregroundStyle(Theme.red)
+            Image(systemName: "exclamationmark.triangle.fill").font(.ui(12)).foregroundStyle(Theme.red)
         case "denied":
-            Image(systemName: "hand.raised.fill").font(.system(size: 12)).foregroundStyle(Theme.red)
+            Image(systemName: "hand.raised.fill").font(.ui(12)).foregroundStyle(Theme.red)
         default:
-            Image(systemName: "stop.circle").font(.system(size: 12)).foregroundStyle(Theme.muted)
+            Image(systemName: "stop.circle").font(.ui(12)).foregroundStyle(Theme.muted)
         }
     }
 
@@ -205,7 +205,7 @@ struct ToolCard: View {
         VStack(alignment: .leading, spacing: 8) {
             switch item.tool ?? "" {
             case "Bash":
-                OutputBox(text: "$ " + (input?["command"]?.string ?? ""), color: Color(hex: 0xF7CF86), limit: 12)
+                OutputBox(text: "$ " + (input?["command"]?.string ?? ""), color: Theme.codeText, limit: 12)
                 if let r = item.result, !r.isEmpty { OutputBox(text: r, color: resultColor, limit: 30) }
             case "Edit":
                 DiffView(old: input?["old_string"]?.string ?? "", new: input?["new_string"]?.string ?? "")
@@ -222,7 +222,7 @@ struct ToolCard: View {
             case "Task", "Agent":
                 AgentSteps(children: chat.children(of: item.toolId))
                 if item.state != "running", let r = item.result, !r.isEmpty {
-                    MarkdownView(text: r).font(.system(size: 15))
+                    MarkdownView(text: r).font(.ui(15))
                 }
             case "Read", "Grep", "Glob", "WebFetch", "WebSearch", "web_search":
                 if let r = item.result, !r.isEmpty { OutputBox(text: r, color: resultColor, limit: 24) }
@@ -261,14 +261,14 @@ struct OutputBox: View {
             }
             if cut && !streaming {
                 Button("Show all \(lines.count) lines") { withAnimation(.snappy) { all = true } }
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(Theme.amber)
+                    .font(.ui(13, .medium))
+                    .foregroundStyle(Theme.accent)
                     .padding(.leading, 10)
                     .padding(.bottom, 8)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(hex: 0x0A0F19), in: .rect(cornerRadius: 10, style: .continuous))
+        .background(Theme.codeBg, in: .rect(cornerRadius: 10, style: .continuous))
     }
 }
 
@@ -297,7 +297,7 @@ struct DiffView: View {
             .fixedSize(horizontal: true, vertical: false)
             .padding(.vertical, 8)
         }
-        .background(Color(hex: 0x0A0F19), in: .rect(cornerRadius: 10, style: .continuous))
+        .background(Theme.codeBg, in: .rect(cornerRadius: 10, style: .continuous))
     }
 
     /// Line diff (LCS); fine for the small hunks Edit sends.
@@ -332,8 +332,8 @@ struct TodoList: View {
                 let st = t["status"]?.string ?? "pending"
                 HStack(alignment: .firstTextBaseline, spacing: 9) {
                     Image(systemName: st == "completed" ? "checkmark.circle.fill" : st == "in_progress" ? "circle.dotted.circle" : "circle")
-                        .font(.system(size: 14))
-                        .foregroundStyle(st == "completed" ? Theme.green : st == "in_progress" ? Theme.amber : Theme.faint)
+                        .font(.ui(14))
+                        .foregroundStyle(st == "completed" ? Theme.green : st == "in_progress" ? Theme.accent : Theme.faint)
                     Text(st == "in_progress" ? (t["activeForm"]?.string ?? t["content"]?.string ?? "") : (t["content"]?.string ?? ""))
                         .font(.system(size: 15, weight: st == "in_progress" ? .medium : .regular))
                         .foregroundStyle(st == "completed" ? Theme.muted : Theme.text)
@@ -353,20 +353,20 @@ struct AgentSteps: View {
         if !children.isEmpty {
             VStack(alignment: .leading, spacing: 5) {
                 if children.count > 6 {
-                    Text("\(children.count - 6) earlier steps").font(.system(size: 12)).foregroundStyle(Theme.faint)
+                    Text("\(children.count - 6) earlier steps").font(.ui(12)).foregroundStyle(Theme.faint)
                 }
                 ForEach(children.suffix(6)) { c in
                     let info = ToolInfo(c.item)
                     HStack(spacing: 8) {
-                        Image(systemName: info.icon).font(.system(size: 11)).foregroundStyle(Theme.muted).frame(width: 16)
-                        Text(info.title).font(.system(size: 13)).foregroundStyle(Theme.text.opacity(0.85)).lineLimit(1)
+                        Image(systemName: info.icon).font(.ui(11)).foregroundStyle(Theme.muted).frame(width: 16)
+                        Text(info.title).font(.ui(13)).foregroundStyle(Theme.text.opacity(0.85)).lineLimit(1)
                         Spacer()
                         if c.item.state == "running" { Beacon(mode: .working, size: 5) }
                     }
                 }
             }
             .padding(10)
-            .background(Color(hex: 0x0A0F19), in: .rect(cornerRadius: 10, style: .continuous))
+            .background(Theme.codeBg, in: .rect(cornerRadius: 10, style: .continuous))
         }
     }
 }

@@ -49,3 +49,5 @@ Debug builds also take `-openChat <id>` to open a chat at launch.
   resubscribes on its own.
 - Test against a running `tower serve`:
   `TOWER_E2E_LINK="$(tower pair --no-wait | grep -o 'tower://[^ ]*')" TOWER_E2E_PROJECT=<name> TOWER_E2E_DIR=<dir> go test -run TestChatE2E -v`
+
+Fonts: Exo 2 and JetBrains Mono, both under the SIL Open Font License (ios/Tower/Fonts/OFL-*.txt).

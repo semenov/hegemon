@@ -27,7 +27,7 @@ struct RootView: View {
                 }
             }
         }
-        .tint(Theme.amber)
+        .tint(Theme.accent)
         .preferredColorScheme(.dark)
         .onOpenURL { url in
             if let l = PairLink(url.absoluteString) {
@@ -106,12 +106,12 @@ struct ChatListView: View {
                 newChat = true
             } label: {
                 Label("New chat", systemImage: "plus")
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.ui(17, .semibold))
                     .foregroundStyle(Theme.ground)
                     .padding(.horizontal, 22)
                     .padding(.vertical, 14)
-                    .background(Theme.amber, in: Capsule())
-                    .shadow(color: Theme.amber.opacity(0.35), radius: 16, y: 6)
+                    .background(Theme.aurora, in: Capsule())
+                    .shadow(color: Theme.violet.opacity(0.45), radius: 18, y: 6)
             }
             .padding(.bottom, 8)
         }
@@ -128,9 +128,9 @@ struct ChatListView: View {
     private var empty: some View {
         VStack(spacing: 14) {
             Beacon(mode: .idle, size: 14)
-            Text("No chats yet").font(.system(size: 20, weight: .semibold)).foregroundStyle(Theme.text)
+            Text("No chats yet").font(.ui(20, .semibold)).foregroundStyle(Theme.text)
             Text("Start one in any project on \(store.mac?.name ?? "your Mac"). Claude works there in auto mode, and you follow along here.")
-                .font(.system(size: 15)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
+                .font(.ui(15)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
         .padding(.top, 100)
@@ -148,20 +148,20 @@ struct ChatRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(chat.title)
-                        .font(.system(size: 16.5, weight: .semibold))
+                        .font(.ui(16.5, .semibold))
                         .foregroundStyle(Theme.text)
                         .lineLimit(1)
                     Spacer(minLength: 8)
                     Text(chat.updated?.short ?? "")
-                        .font(.system(size: 13).monospacedDigit())
+                        .font(.ui(13).monospacedDigit())
                         .foregroundStyle(Theme.faint)
                 }
                 Text(chat.project.isEmpty ? "Projects folder" : chat.project)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(Theme.amber.opacity(0.8))
+                    .font(.ui(13, .medium))
+                    .foregroundStyle(Theme.violet)
                 Text(subtitle)
-                    .font(.system(size: 14.5))
-                    .foregroundStyle(chat.waiting == true ? Theme.amber : Theme.muted)
+                    .font(.ui(14.5))
+                    .foregroundStyle(chat.waiting == true ? Theme.attention : Theme.muted)
                     .lineLimit(2)
             }
         }
@@ -172,7 +172,7 @@ struct ChatRow: View {
         if chat.waiting == true { return "Waiting for your answer" }
         if chat.busy, let a = chat.activity, !a.isEmpty { return a }
         if chat.busy { return chat.status == "thinking" ? "Thinking…" : "Working…" }
-        return chat.preview ?? ""
+        return (chat.preview ?? "").replacingOccurrences(of: "`", with: "").replacingOccurrences(of: "**", with: "")
     }
 }
 
@@ -193,7 +193,7 @@ struct ConnectionBadge: View {
                 Text("Offline")
             }
         }
-        .font(.system(size: 13, weight: .medium))
+        .font(.ui(13, .medium))
         .foregroundStyle(Theme.muted)
         .animation(.snappy, value: store.connection)
     }
@@ -227,7 +227,7 @@ struct ProjectPicker: View {
             List {
                 if !query.isEmpty, !filtered.contains(where: { $0.name.lowercased() == query.lowercased() }), Self.valid(slug) {
                     Button { onPick("+" + slug) } label: {
-                        Label("New project \u{201C}\(slug)\u{201D}", systemImage: "folder.badge.plus").foregroundStyle(Theme.amber)
+                        Label("New project \u{201C}\(slug)\u{201D}", systemImage: "folder.badge.plus").foregroundStyle(Theme.accent)
                     }
                     .listRowBackground(Theme.surface)
                 }
@@ -235,16 +235,16 @@ struct ProjectPicker: View {
                     Button { onPick(p.name) } label: {
                         VStack(alignment: .leading, spacing: 3) {
                             HStack {
-                                Text(p.name).font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.text)
+                                Text(p.name).font(.ui(16, .semibold)).foregroundStyle(Theme.text)
                                 if let n = p.chats, n > 0 {
-                                    Text("\(n)").font(.system(size: 12, weight: .semibold).monospacedDigit())
-                                        .foregroundStyle(Theme.amber)
+                                    Text("\(n)").font(.ui(12, .semibold).monospacedDigit())
+                                        .foregroundStyle(Theme.accent)
                                         .padding(.horizontal, 6).padding(.vertical, 1)
-                                        .background(Theme.amber.opacity(0.12), in: Capsule())
+                                        .background(Theme.accent.opacity(0.12), in: Capsule())
                                 }
                             }
                             if let d = p.description, !d.isEmpty {
-                                Text(d).font(.system(size: 13.5)).foregroundStyle(Theme.muted).lineLimit(2)
+                                Text(d).font(.ui(13.5)).foregroundStyle(Theme.muted).lineLimit(2)
                             }
                         }
                         .padding(.vertical, 3)
@@ -295,13 +295,13 @@ struct DraftChatView: View {
             Spacer()
             Beacon(mode: sending ? .working : .idle, size: 12)
             Text(name)
-                .font(.system(size: 30, weight: .bold))
+                .font(.ui(30, .bold))
                 .foregroundStyle(Theme.text)
             Text(create ? "A new folder in your projects. Tell Claude what to build in it."
                  : (info?.description ?? "What should Claude do here?"))
-                .font(.system(size: 16))
+                .font(.ui(16))
                 .foregroundStyle(Theme.muted)
-            if let error { Text(error).font(.system(size: 14)).foregroundStyle(Theme.red).padding(.top, 6) }
+            if let error { Text(error).font(.ui(14)).foregroundStyle(Theme.red).padding(.top, 6) }
             Spacer()
             Spacer()
         }

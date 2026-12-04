@@ -141,12 +141,12 @@ enum MD {
             ?? AttributedString(s)
         for run in a.runs {
             if let intent = run.inlinePresentationIntent, intent.contains(.code) {
-                a[run.range].font = .system(size: 15, design: .monospaced)
-                a[run.range].foregroundColor = Color(hex: 0xF7CF86)
+                a[run.range].font = .code(15)
+                a[run.range].foregroundColor = Theme.codeText
                 a[run.range].backgroundColor = Theme.raised
             }
             if run.link != nil {
-                a[run.range].foregroundColor = Theme.amber
+                a[run.range].foregroundColor = Theme.link
                 a[run.range].underlineStyle = .single
             }
         }
@@ -209,10 +209,11 @@ struct MarkdownView: View {
 
 /// Markdown prose as one attributed string for UITextView.
 enum Prose {
-    static let body = UIFont.systemFont(ofSize: 17)
+    static let body = Fonts.ui(17)
     static let text = UIColor(Theme.text)
     static let muted = UIColor(Theme.muted)
-    static let amber = UIColor(Theme.amber)
+    static let amber = UIColor(Theme.accent)
+    static let link = UIColor(Theme.link)
 
     static func build(_ blocks: [MD.Block], caret: Bool) -> NSAttributedString {
         let out = NSMutableAttributedString()
@@ -223,7 +224,7 @@ enum Prose {
                 out.append(inline(s, font: body, color: text, para: style(after: lastBlock ? 0 : 12)))
             case .heading(let level, let s):
                 let size: CGFloat = level == 1 ? 23 : level == 2 ? 20 : 18
-                out.append(inline(s, font: .systemFont(ofSize: size, weight: .semibold), color: text,
+                out.append(inline(s, font: Fonts.ui(size, .semibold), color: text,
                                   para: style(before: i == 0 ? 0 : 6, after: lastBlock ? 0 : 8)))
             case .list(let items):
                 for (j, li) in items.enumerated() {
@@ -235,8 +236,8 @@ enum Prose {
                     p.tabStops = [NSTextTab(textAlignment: .left, location: indent + markerW)]
                     let done = li.marker == "☑"
                     let marker = NSAttributedString(string: li.marker + "\t", attributes: [
-                        .font: li.marker.hasSuffix(".") ? UIFont.monospacedDigitSystemFont(ofSize: 16, weight: .medium) : UIFont.systemFont(ofSize: 16),
-                        .foregroundColor: done ? UIColor(Theme.green) : amber.withAlphaComponent(0.9), .paragraphStyle: p])
+                        .font: li.marker.hasSuffix(".") ? Fonts.ui(16, .medium) : Fonts.ui(16),
+                        .foregroundColor: done ? UIColor(Theme.green) : (li.marker.hasSuffix(".") ? UIColor(Theme.violet) : amber).withAlphaComponent(0.95), .paragraphStyle: p])
                     let line = NSMutableAttributedString(attributedString: marker)
                     let body = inline(li.text, font: Self.body, color: done ? muted : text, para: p)
                     line.append(body)
@@ -248,7 +249,7 @@ enum Prose {
                 let p = style(after: lastBlock ? 0 : 12)
                 p.headIndent = 14
                 p.firstLineHeadIndent = 14
-                out.append(inline(s, font: .italicSystemFont(ofSize: 17), color: muted, para: p))
+                out.append(inline(s, font: Fonts.italic(17), color: muted, para: p))
             case .rule:
                 out.append(NSAttributedString(string: "\u{2500}\u{2500}\u{2500}", attributes: [.foregroundColor: UIColor(Theme.faint), .font: body, .paragraphStyle: style(after: 12)]))
             default:
@@ -278,15 +279,11 @@ enum Prose {
             var f = font
             var attrs: [NSAttributedString.Key: Any] = [.foregroundColor: color, .paragraphStyle: para]
             let intent = run.inlinePresentationIntent ?? []
-            var traits: UIFontDescriptor.SymbolicTraits = []
-            if intent.contains(.stronglyEmphasized) { traits.insert(.traitBold) }
-            if intent.contains(.emphasized) { traits.insert(.traitItalic) }
-            if !traits.isEmpty, let d = font.fontDescriptor.withSymbolicTraits(font.fontDescriptor.symbolicTraits.union(traits)) {
-                f = UIFont(descriptor: d, size: font.pointSize)
-            }
+            if intent.contains(.stronglyEmphasized) { f = Fonts.ui(font.pointSize, .bold) }
+            else if intent.contains(.emphasized) { f = Fonts.italic(font.pointSize) }
             if intent.contains(.code) {
-                f = .monospacedSystemFont(ofSize: font.pointSize - 2, weight: .regular)
-                attrs[.foregroundColor] = UIColor(Color(hex: 0xF7CF86))
+                f = Fonts.code(font.pointSize - 2.5)
+                attrs[.foregroundColor] = UIColor(Theme.codeText)
                 attrs[.backgroundColor] = UIColor(Theme.raised)
             }
             if intent.contains(.strikethrough) { attrs[.strikethroughStyle] = 1 }
@@ -310,8 +307,8 @@ struct RichText: UIViewRepresentable {
         v.backgroundColor = .clear
         v.textContainerInset = .zero
         v.textContainer.lineFragmentPadding = 0
-        v.tintColor = UIColor(Theme.amber)
-        v.linkTextAttributes = [.foregroundColor: UIColor(Theme.amber), .underlineStyle: NSUnderlineStyle.single.rawValue]
+        v.tintColor = UIColor(Theme.accent)
+        v.linkTextAttributes = [.foregroundColor: UIColor(Theme.link), .underlineStyle: NSUnderlineStyle.single.rawValue]
         v.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         v.setContentHuggingPriority(.defaultLow, for: .horizontal)
         return v
@@ -340,7 +337,7 @@ struct CodeBlock: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text(lang.isEmpty ? "code" : lang)
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.ui(12, .medium))
                     .foregroundStyle(Theme.muted)
                 Spacer()
                 Button {
@@ -350,7 +347,7 @@ struct CodeBlock: View {
                     Task { try? await Task.sleep(for: .seconds(1.5)); withAnimation { copied = false } }
                 } label: {
                     Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
-                        .font(.system(size: 12, weight: .medium))
+                        .font(.ui(12, .medium))
                         .foregroundStyle(copied ? Theme.green : Theme.muted)
                 }
                 .buttonStyle(.plain)
@@ -368,7 +365,7 @@ struct CodeBlock: View {
                     .fixedSize(horizontal: true, vertical: false)
             }
         }
-        .background(Color(hex: 0x0A0F19), in: .rect(cornerRadius: 12, style: .continuous))
+        .background(Theme.codeBg, in: .rect(cornerRadius: 12, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.line))
     }
 }

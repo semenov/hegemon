@@ -16,10 +16,10 @@ struct PairView: View {
             Spacer(minLength: 20)
             Beacon(mode: pairing != nil && error == nil ? .working : .idle, size: 16)
             Text("Tower")
-                .font(.system(size: 40, weight: .bold))
+                .font(.ui(40, .bold))
                 .foregroundStyle(Theme.text)
             Text("Chat with Claude Code on your Mac. On the Mac, run `tower pair` and scan the code it shows.")
-                .font(.system(size: 17))
+                .font(.ui(17))
                 .foregroundStyle(Theme.muted)
                 .lineSpacing(3)
 
@@ -42,7 +42,7 @@ struct PairView: View {
 
             if let pairing, error == nil {
                 HStack(spacing: 10) {
-                    ProgressView().tint(Theme.amber)
+                    ProgressView().tint(Theme.accent)
                     Text("Connecting to \(pairing.name)…").foregroundStyle(Theme.text)
                 }
             }
@@ -51,7 +51,7 @@ struct PairView: View {
                 TextField("Or paste the tower:// link", text: $pasted)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
-                    .font(.system(size: 14, design: .monospaced))
+                    .font(.code(14))
                     .padding(12)
                     .background(Theme.surface, in: .rect(cornerRadius: 12, style: .continuous))
                     .onSubmit(pastePair)
@@ -60,7 +60,7 @@ struct PairView: View {
                 }
             }
             if let error {
-                Text(error).font(.system(size: 14)).foregroundStyle(Theme.red)
+                Text(error).font(.ui(14)).foregroundStyle(Theme.red)
             }
             Spacer()
         }

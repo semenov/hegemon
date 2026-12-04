@@ -61,7 +61,7 @@ struct ChatView: View {
                     withAnimation(.snappy) { position.scrollTo(edge: .bottom) }
                 } label: {
                     Image(systemName: "arrow.down")
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.ui(15, .semibold))
                         .foregroundStyle(Theme.text)
                         .frame(width: 38, height: 38)
                         .background(.ultraThinMaterial, in: Circle())
@@ -85,11 +85,11 @@ struct ChatView: View {
             ToolbarItem(placement: .principal) {
                 VStack(spacing: 1) {
                     Text(chat.meta.title.isEmpty ? "Chat" : chat.meta.title)
-                        .font(.system(size: 16, weight: .semibold))
+                        .font(.ui(16, .semibold))
                         .foregroundStyle(Theme.text)
                         .lineLimit(1)
                     Text(chat.meta.project.isEmpty ? "Projects folder" : chat.meta.project)
-                        .font(.system(size: 12))
+                        .font(.ui(12))
                         .foregroundStyle(Theme.muted)
                 }
             }
@@ -148,7 +148,7 @@ struct UserBubble: View {
                 }
                 if let t = item.text, !t.isEmpty {
                     Text(t)
-                        .font(.system(size: 16.5))
+                        .font(.ui(16.5))
                         .lineSpacing(3)
                         .foregroundStyle(Theme.text)
                         .textSelection(.enabled)
@@ -159,10 +159,10 @@ struct UserBubble: View {
                 switch item.state {
                 case "sending", "queued":
                     Text(item.state == "queued" ? "Queued, Claude will read it next" : "Sending…")
-                        .font(.system(size: 12)).foregroundStyle(Theme.faint)
+                        .font(.ui(12)).foregroundStyle(Theme.faint)
                 case "failed":
                     Label(item.error ?? "Not sent", systemImage: "exclamationmark.circle")
-                        .font(.system(size: 12)).foregroundStyle(Theme.red)
+                        .font(.ui(12)).foregroundStyle(Theme.red)
                 default:
                     EmptyView()
                 }
@@ -186,12 +186,12 @@ struct ThinkingRow: View {
                 withAnimation(.spring(response: 0.35, dampingFraction: 0.86)) { open.toggle() }
             } label: {
                 HStack(spacing: 6) {
-                    Image(systemName: "sparkle").font(.system(size: 12))
+                    Image(systemName: "sparkle").font(.ui(12))
                     Text(streaming ? "Thinking" : "Thought for " + formatDuration(box.item.durationMs ?? 0))
-                        .font(.system(size: 14, weight: .medium))
+                        .font(.ui(14, .medium))
                         .shimmer(streaming)
                     if !text.isEmpty {
-                        Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold))
+                        Image(systemName: "chevron.right").font(.ui(10, .semibold))
                             .rotationEffect(.degrees(open ? 90 : 0))
                     }
                 }
@@ -200,7 +200,7 @@ struct ThinkingRow: View {
             .buttonStyle(.plain)
             if open || (streaming && !text.isEmpty) {
                 Text(streaming ? box.visibleText : text)
-                    .font(.system(size: 14.5))
+                    .font(.ui(14.5))
                     .lineSpacing(3)
                     .foregroundStyle(Theme.muted)
                     .lineLimit(streaming && !open ? 4 : nil)
@@ -217,8 +217,8 @@ struct NoticeRow: View {
     var body: some View {
         let error = item.state == "error"
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: error ? "exclamationmark.triangle" : "info.circle").font(.system(size: 12))
-            Text(item.text ?? "").font(.system(size: 13.5)).textSelection(.enabled)
+            Image(systemName: error ? "exclamationmark.triangle" : "info.circle").font(.ui(12))
+            Text(item.text ?? "").font(.ui(13.5)).textSelection(.enabled)
         }
         .foregroundStyle(error ? Theme.red : Theme.muted)
         .frame(maxWidth: .infinity, alignment: error ? .leading : .center)
@@ -230,10 +230,10 @@ struct TurnFooter: View {
 
     var body: some View {
         if let e = item.error, !e.isEmpty {
-            Label(e, systemImage: "exclamationmark.triangle").font(.system(size: 13)).foregroundStyle(Theme.red)
+            Label(e, systemImage: "exclamationmark.triangle").font(.ui(13)).foregroundStyle(Theme.red)
         } else if let ms = item.durationMs, ms > 0 {
             Text(formatDuration(ms) + (item.costUsd.map { $0 >= 0.01 ? String(format: ", $%.2f", $0) : "" } ?? ""))
-                .font(.system(size: 12).monospacedDigit())
+                .font(.ui(12).monospacedDigit())
                 .foregroundStyle(Theme.faint)
         }
     }
@@ -247,7 +247,7 @@ struct WorkingLine: View {
         HStack(spacing: 10) {
             Beacon(mode: state.status == "waiting" ? .waiting : .working, size: 8)
             Text(label)
-                .font(.system(size: 14, weight: .medium))
+                .font(.ui(14, .medium))
                 .foregroundStyle(Theme.muted)
                 .lineLimit(1)
                 .contentTransition(.opacity)
@@ -256,7 +256,7 @@ struct WorkingLine: View {
             if let start = state.turnStart {
                 TimelineView(.periodic(from: .now, by: 1)) { ctx in
                     Text(formatDuration(Int(ctx.date.timeIntervalSince(start) * 1000) / 1000 * 1000))
-                        .font(.system(size: 12).monospacedDigit())
+                        .font(.ui(12).monospacedDigit())
                         .foregroundStyle(Theme.faint)
                 }
             }
@@ -305,7 +305,7 @@ struct AskCard: View {
         .padding(14)
         .background(Theme.surface, in: .rect(cornerRadius: 18, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
-            .strokeBorder(pending ? Theme.amber.opacity(0.55) : Theme.line, lineWidth: pending ? 1.5 : 1))
+            .strokeBorder(pending ? Theme.attention.opacity(0.6) : Theme.line, lineWidth: pending ? 1.5 : 1))
         .animation(.snappy, value: item.state)
     }
 
@@ -323,7 +323,7 @@ struct AskCard: View {
         let key = q["question"]?.string ?? ""
         let isMulti = q["multiSelect"]?.bool == true
         VStack(alignment: .leading, spacing: 10) {
-            Text(key).font(.system(size: 17, weight: .semibold)).foregroundStyle(Theme.text)
+            Text(key).font(.ui(17, .semibold)).foregroundStyle(Theme.text)
             if pending {
                 ForEach(Array(q["options"]?.array.enumerated() ?? [].enumerated()), id: \.offset) { _, o in
                     let label = o["label"]?.string ?? ""
@@ -343,31 +343,31 @@ struct AskCard: View {
                         HStack(alignment: .top, spacing: 10) {
                             if isMulti {
                                 Image(systemName: on ? "checkmark.square.fill" : "square")
-                                    .foregroundStyle(on ? Theme.amber : Theme.faint)
+                                    .foregroundStyle(on ? Theme.accent : Theme.faint)
                             }
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(label).font(.system(size: 16, weight: .medium)).foregroundStyle(Theme.text)
+                                Text(label).font(.ui(16, .medium)).foregroundStyle(Theme.text)
                                 if let d = o["description"]?.string, !d.isEmpty {
-                                    Text(d).font(.system(size: 13.5)).foregroundStyle(Theme.muted)
+                                    Text(d).font(.ui(13.5)).foregroundStyle(Theme.muted)
                                 }
                             }
                             Spacer(minLength: 0)
                         }
                         .padding(12)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(on ? Theme.amber.opacity(0.14) : Theme.raised, in: .rect(cornerRadius: 12, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(on ? Theme.amber.opacity(0.6) : .clear))
+                        .background(on ? Theme.accent.opacity(0.14) : Theme.raised, in: .rect(cornerRadius: 12, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(on ? Theme.accent.opacity(0.6) : .clear))
                     }
                     .buttonStyle(.plain)
                 }
                 HStack {
                     TextField("Something else…", text: Binding(get: { other[key] ?? "" }, set: { other[key] = $0; if !$0.isEmpty { picked[key] = nil } }))
-                        .font(.system(size: 15))
+                        .font(.ui(15))
                         .padding(10)
                         .background(Theme.raised, in: .rect(cornerRadius: 12, style: .continuous))
                         .onSubmit { if !multi { submit() } }
                     if !multi, !(other[key] ?? "").isEmpty {
-                        Button { submit() } label: { Image(systemName: "arrow.up").font(.system(size: 14, weight: .bold)) }
+                        Button { submit() } label: { Image(systemName: "arrow.up").font(.ui(14, .bold)) }
                             .buttonStyle(AmberCircle())
                     }
                 }
@@ -390,9 +390,9 @@ struct AskCard: View {
         let info = ToolInfo(Item(id: item.id, kind: "tool", tool: item.tool, input: item.input))
         VStack(alignment: .leading, spacing: 10) {
             Text("Claude wants to: " + info.title.lowercasedFirst)
-                .font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.text)
+                .font(.ui(16, .semibold)).foregroundStyle(Theme.text)
             if let d = info.detail ?? item.text, !d.isEmpty {
-                OutputBox(text: d, color: Color(hex: 0xF7CF86), limit: 10)
+                OutputBox(text: d, color: Theme.codeText, limit: 10)
             }
             if pending {
                 HStack(spacing: 10) {
@@ -423,10 +423,10 @@ struct AmberButton: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 16, weight: .semibold))
+            .font(.ui(16, .semibold))
             .foregroundStyle(Theme.ground)
             .padding(.vertical, 12)
-            .background(Theme.amber.opacity(enabled ? 1 : 0.35), in: .rect(cornerRadius: 12, style: .continuous))
+            .background(Theme.aurora.opacity(enabled ? 1 : 0.35), in: .rect(cornerRadius: 12, style: .continuous))
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(.snappy(duration: 0.15), value: configuration.isPressed)
     }
@@ -435,7 +435,7 @@ struct AmberButton: ButtonStyle {
 struct QuietButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 16, weight: .semibold))
+            .font(.ui(16, .semibold))
             .foregroundStyle(Theme.text)
             .padding(.vertical, 12)
             .background(Theme.raised, in: .rect(cornerRadius: 12, style: .continuous))
@@ -449,7 +449,7 @@ struct AmberCircle: ButtonStyle {
         configuration.label
             .foregroundStyle(Theme.ground)
             .frame(width: 34, height: 34)
-            .background(Theme.amber, in: Circle())
+            .background(Theme.aurora, in: Circle())
             .scaleEffect(configuration.isPressed ? 0.9 : 1)
             .animation(.snappy(duration: 0.15), value: configuration.isPressed)
     }
@@ -478,7 +478,7 @@ struct Composer: View {
     private var plusButton: some View {
         PhotosPicker(selection: $picks, maxSelectionCount: 4, matching: .images) {
             Image(systemName: "plus")
-                .font(.system(size: 17, weight: .semibold))
+                .font(.ui(17, .semibold))
                 .foregroundStyle(Theme.muted)
                 .frame(width: 36, height: 36)
                 .background(Theme.raised, in: Circle())
@@ -492,7 +492,7 @@ struct Composer: View {
             }
         } label: {
             Text(m.label)
-                .font(.system(size: 15, weight: .medium))
+                .font(.ui(15, .medium))
                 .foregroundStyle(Theme.text.opacity(0.9))
                 .padding(.horizontal, 14)
                 .frame(height: 36)
@@ -511,9 +511,9 @@ struct Composer: View {
                                 text = "/" + c.name + " "
                             } label: {
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text("/" + c.name).font(.system(size: 15, weight: .semibold, design: .monospaced)).foregroundStyle(Theme.amber)
+                                    Text("/" + c.name).font(.code(15, .semibold)).foregroundStyle(Theme.accent)
                                     if let d = c.description, !d.isEmpty {
-                                        Text(d).font(.system(size: 13)).foregroundStyle(Theme.muted).lineLimit(1)
+                                        Text(d).font(.ui(13)).foregroundStyle(Theme.muted).lineLimit(1)
                                     }
                                 }
                                 .padding(.horizontal, 14).padding(.vertical, 8)
@@ -556,13 +556,13 @@ struct Composer: View {
                         plusButton.matchedGeometryEffect(id: "plus", in: ns)
                     }
                     TextField(busy ? "Queue a message" : "Message Claude", text: $text, axis: .vertical)
-                        .font(.system(size: 17))
+                        .font(.ui(17))
                         .foregroundStyle(Theme.text)
                         .lineLimit(expanded ? 1...10 : 1...3)
                         .focused($focused)
                         .padding(.vertical, 8)
                         .padding(.leading, expanded ? 8 : 0)
-                        .tint(Theme.amber)
+                        .tint(Theme.accent)
                     if !expanded {
                         sendButton.matchedGeometryEffect(id: "send", in: ns)
                     }
@@ -602,11 +602,11 @@ struct Composer: View {
     @ViewBuilder private var sendButton: some View {
         if busy && !canSend {
             Button(action: onStop) {
-                Image(systemName: "stop.fill").font(.system(size: 13, weight: .bold))
+                Image(systemName: "stop.fill").font(.ui(13, .bold))
                     .foregroundStyle(Theme.text)
                     .frame(width: 36, height: 36)
                     .background(Theme.raised, in: Circle())
-                    .overlay(Circle().strokeBorder(Theme.amber.opacity(0.5)))
+                    .overlay(Circle().strokeBorder(Theme.accent.opacity(0.5)))
             }
             .transition(.scale.combined(with: .opacity))
         } else {
@@ -618,10 +618,11 @@ struct Composer: View {
                 withAnimation(.snappy) { images = [] }
                 picks = []
             } label: {
-                Image(systemName: "arrow.up").font(.system(size: 16, weight: .bold))
+                Image(systemName: "arrow.up").font(.ui(16, .bold))
                     .foregroundStyle(canSend ? Theme.ground : Theme.faint)
                     .frame(width: 36, height: 36)
-                    .background(canSend ? Theme.amber : Theme.raised, in: Circle())
+                    .background(canSend ? AnyShapeStyle(Theme.aurora) : AnyShapeStyle(Theme.raised), in: Circle())
+                    .shadow(color: canSend ? Theme.violet.opacity(0.45) : .clear, radius: 10, y: 2)
             }
             .disabled(!canSend)
             .transition(.scale.combined(with: .opacity))

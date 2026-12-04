@@ -1,23 +1,54 @@
 import SwiftUI
 
-/// Night apron and tower lights: navy ground, slate instruments, one amber signal.
+/// Black and graphite, lit by an aurora: mint for what is alive, violet in its glow, pink for
+/// what needs you.
 enum Theme {
-    static let ground = Color(hex: 0x0D1320)
-    static let surface = Color(hex: 0x161E2C)
-    static let raised = Color(hex: 0x202A3B)
-    static let line = Color.white.opacity(0.07)
-    static let amber = Color(hex: 0xF4B23E)
-    static let amberDeep = Color(hex: 0xC98A1E)
-    static let text = Color(hex: 0xE8ECF2)
-    static let muted = Color(hex: 0x7E8AA0)
-    static let faint = Color(hex: 0x4E5A6E)
-    static let green = Color(hex: 0x5BC98C)
-    static let red = Color(hex: 0xEF6B6B)
-    static let userBubble = Color(hex: 0x26324A)
+    static let ground = Color(hex: 0x000000)
+    static let surface = Color(hex: 0x111113)
+    static let raised = Color(hex: 0x1C1C20)
+    static let line = Color.white.opacity(0.08)
+    static let accent = Color(hex: 0x5CF2CF)
+    static let violet = Color(hex: 0x9D8CFF)
+    static let attention = Color(hex: 0xFF6BA8)
+    static let link = Color(hex: 0x79B8FF)
+    static let codeText = Color(hex: 0xC9B8FF)
+    static let codeBg = Color(hex: 0x0B0B0D)
+    static let text = Color(hex: 0xECECEE)
+    static let muted = Color(hex: 0x8B8B93)
+    static let faint = Color(hex: 0x55555C)
+    static let green = Color(hex: 0x4ADE9A)
+    static let red = Color(hex: 0xFF5C6C)
+    static let userBubble = Color(hex: 0x232327)
+    static let aurora = LinearGradient(colors: [accent, violet], startPoint: .topLeading, endPoint: .bottomTrailing)
 
-    static let prose = Font.system(size: 17, weight: .regular)
-    static let mono = Font.system(size: 13, design: .monospaced)
-    static let monoSmall = Font.system(size: 12, design: .monospaced)
+    static let prose = Font.ui(17)
+    static let mono = Font.code(13)
+    static let monoSmall = Font.code(12)
+}
+
+/// Exo 2 for everything, JetBrains Mono for code (both SIL OFL, in Fonts/).
+enum Fonts {
+    static func name(_ w: Font.Weight) -> String {
+        switch w {
+        case .medium: "Exo2-Medium"
+        case .semibold: "Exo2-SemiBold"
+        case .bold, .heavy, .black: "Exo2-Bold"
+        default: "Exo2-Regular"
+        }
+    }
+    static func ui(_ size: CGFloat, _ w: UIFont.Weight = .regular) -> UIFont {
+        let n = w == .medium ? "Exo2-Medium" : w == .semibold ? "Exo2-SemiBold" : w == .bold ? "Exo2-Bold" : "Exo2-Regular"
+        return UIFont(name: n, size: size) ?? .systemFont(ofSize: size, weight: w)
+    }
+    static func italic(_ size: CGFloat) -> UIFont { UIFont(name: "Exo2-Italic", size: size) ?? .italicSystemFont(ofSize: size) }
+    static func code(_ size: CGFloat) -> UIFont { UIFont(name: "JetBrainsMono-Regular", size: size) ?? .monospacedSystemFont(ofSize: size, weight: .regular) }
+}
+
+extension Font {
+    static func ui(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font { .custom(Fonts.name(weight), size: size) }
+    static func code(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
+        .custom(weight == .regular ? "JetBrainsMono-Regular" : "JetBrainsMono-Medium", size: size)
+    }
 }
 
 extension Color {
@@ -40,17 +71,17 @@ struct Beacon: View {
         ZStack {
             if mode == .working && !reduceMotion {
                 Circle()
-                    .fill(Theme.amber.opacity(0.35))
+                    .fill(Theme.violet.opacity(0.4))
                     .scaleEffect(pulse ? 2.4 : 1)
                     .opacity(pulse ? 0 : 1)
             }
             if mode == .waiting {
-                Circle().strokeBorder(Theme.amber.opacity(0.55), lineWidth: 1.5)
+                Circle().strokeBorder(Theme.attention.opacity(0.6), lineWidth: 1.5)
                     .frame(width: size * 2, height: size * 2)
             }
             Circle()
                 .fill(color)
-                .shadow(color: mode == .idle || mode == .offline ? .clear : Theme.amber.opacity(0.8), radius: size * 0.6)
+                .shadow(color: mode == .idle || mode == .offline ? .clear : (mode == .waiting ? Theme.attention : Theme.accent).opacity(0.85), radius: size * 0.7)
                 .frame(width: size, height: size)
         }
         .frame(width: size * 2, height: size * 2)
@@ -62,7 +93,8 @@ struct Beacon: View {
     private var color: Color {
         switch mode {
         case .idle: Theme.faint
-        case .working, .waiting: Theme.amber
+        case .working: Theme.accent
+        case .waiting: Theme.attention
         case .offline: Theme.red.opacity(0.7)
         }
     }

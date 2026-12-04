@@ -28,6 +28,14 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLName: ai.semenov.tower
             CFBundleURLSchemes: [tower]
+        UIAppFonts:
+          - Exo2-Regular.ttf
+          - Exo2-Italic.ttf
+          - Exo2-Medium.ttf
+          - Exo2-SemiBold.ttf
+          - Exo2-Bold.ttf
+          - JetBrainsMono-Regular.ttf
+          - JetBrainsMono-Medium.ttf
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: ai.semenov.tower
