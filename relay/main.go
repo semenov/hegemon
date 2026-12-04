@@ -1,0 +1,340 @@
+// tower-relay connects the Tower iPhone app to Macs running `tower serve`, so neither side needs
+// an open port. Everything after the handshake's public keys is end-to-end encrypted between the
+// phone and the Mac; the relay moves frames and holds encrypted files it can't read.
+//
+//	GET  /v1/mac?id=<mac id>    the Mac: signs a challenge with the key whose hash is its ID, then
+//	                            carries every phone's frames as channel (uint32) ‖ kind ‖ payload,
+//	                            kind 1 open, 2 data, 3 close
+//	GET  /v1/phone?id=<mac id>  a phone: plain frames, forwarded on its own channel
+//	PUT  /v1/blobs/<id>         an encrypted file from the phone, with a token the Mac signed
+//	GET  /v1/blobs/<id>         the Mac fetches it (blobs.go); DELETE when done, else gone in an hour
+//	GET  /healthz, /, /pair
+//
+// One goroutine per connection: Tower has a Mac and a phone or two per person, and plain
+// net/http lets uploads stream to disk.
+package main
+
+import (
+	"context"
+	"crypto/ed25519"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/binary"
+	"encoding/hex"
+	"encoding/json"
+	"log"
+	"net/http"
+	"os"
+	"os/signal"
+	"regexp"
+	"sync"
+	"sync/atomic"
+	"syscall"
+	"time"
+
+	"github.com/coder/websocket"
+)
+
+const (
+	frameOpen  = 1
+	frameData  = 2
+	frameClose = 3
+
+	maxFrame        = 4 << 20
+	maxPhonesPerMac = 32
+	pingEvery       = 25 * time.Second
+	pingTimeout     = 15 * time.Second
+	writeTimeout    = 30 * time.Second
+	authTimeout     = 15 * time.Second
+
+	// Close codes the app understands.
+	codeOffline = 4404
+	codeTooMany = 4429
+)
+
+// The Mac signs this followed by the relay's challenge.
+const authContext = "tower-relay-v1"
+
+var macIDRe = regexp.MustCompile(`^[0-9a-f]{32}$`)
+
+// macID is the ID a key gives: the first 16 bytes of its SHA-256, in hex.
+func macID(key ed25519.PublicKey) string {
+	sum := sha256.Sum256(key)
+	return hex.EncodeToString(sum[:16])
+}
+
+type mac struct {
+	id   string
+	conn *websocket.Conn
+	ctx  context.Context
+
+	mu     sync.Mutex
+	phones map[uint32]*websocket.Conn
+	next   uint32
+}
+
+type relay struct {
+	mu   sync.Mutex
+	macs map[string]*mac
+
+	macCount, phoneCount atomic.Int64
+	blobs                *blobStore
+}
+
+func write(ctx context.Context, c *websocket.Conn, data []byte) error {
+	ctx, cancel := context.WithTimeout(ctx, writeTimeout)
+	defer cancel()
+	return c.Write(ctx, websocket.MessageBinary, data)
+}
+
+func frame(ch uint32, kind byte, payload []byte) []byte {
+	f := make([]byte, 5+len(payload))
+	binary.BigEndian.PutUint32(f, ch)
+	f[4] = kind
+	copy(f[5:], payload)
+	return f
+}
+
+// keepalive pings until the connection ends; a peer that doesn't answer is closed. Proxies and
+// NATs drop idle WebSockets otherwise.
+func keepalive(ctx context.Context, c *websocket.Conn) {
+	t := time.NewTicker(pingEvery)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			pctx, cancel := context.WithTimeout(ctx, pingTimeout)
+			err := c.Ping(pctx)
+			cancel()
+			if err != nil {
+				c.Close(websocket.StatusGoingAway, "ping timeout")
+				return
+			}
+		}
+	}
+}
+
+func (rl *relay) serveMac(w http.ResponseWriter, r *http.Request) {
+	id := r.URL.Query().Get("id")
+	if !macIDRe.MatchString(id) {
+		http.Error(w, "bad id", http.StatusBadRequest)
+		return
+	}
+	c, err := websocket.Accept(w, r, nil)
+	if err != nil {
+		return
+	}
+	defer c.CloseNow()
+	c.SetReadLimit(maxFrame + 5)
+	ctx, cancel := context.WithCancel(r.Context())
+	defer cancel()
+
+	// Sign in: an Ed25519 signature over the challenge, by the key whose hash is the ID.
+	nonce := make([]byte, 32)
+	rand.Read(nonce)
+	hello, _ := json.Marshal(map[string]string{"challenge": base64.StdEncoding.EncodeToString(nonce)})
+	if c.Write(ctx, websocket.MessageText, hello) != nil {
+		return
+	}
+	actx, acancel := context.WithTimeout(ctx, authTimeout)
+	_, data, err := c.Read(actx)
+	acancel()
+	if err != nil {
+		return
+	}
+	var auth struct{ ID, Key, Sig string }
+	json.Unmarshal(data, &auth)
+	key, _ := base64.StdEncoding.DecodeString(auth.Key)
+	sig, _ := base64.StdEncoding.DecodeString(auth.Sig)
+	if auth.ID != id || len(key) != ed25519.PublicKeySize || macID(key) != id ||
+		!ed25519.Verify(key, append([]byte(authContext), nonce...), sig) {
+		c.Write(ctx, websocket.MessageText, []byte(`{"ok":false,"error":"bad signature"}`))
+		c.Close(websocket.StatusPolicyViolation, "bad signature")
+		return
+	}
+	if c.Write(ctx, websocket.MessageText, []byte(`{"ok":true}`)) != nil {
+		return
+	}
+
+	m := &mac{id: id, conn: c, ctx: ctx, phones: map[uint32]*websocket.Conn{}}
+	rl.mu.Lock()
+	old := rl.macs[id]
+	rl.macs[id] = m
+	rl.mu.Unlock()
+	if old != nil { // the Mac reconnected; its phones reconnect too
+		old.conn.Close(websocket.StatusGoingAway, "replaced")
+	}
+	rl.macCount.Add(1)
+	log.Printf("mac %s… connected", id[:8])
+	defer func() {
+		rl.mu.Lock()
+		if rl.macs[id] == m {
+			delete(rl.macs, id)
+		}
+		rl.mu.Unlock()
+		rl.macCount.Add(-1)
+		m.mu.Lock()
+		phones := m.phones
+		m.phones = map[uint32]*websocket.Conn{}
+		m.mu.Unlock()
+		for _, p := range phones {
+			p.Close(codeOffline, "mac went offline")
+		}
+		log.Printf("mac %s… disconnected", id[:8])
+	}()
+	go keepalive(ctx, c)
+
+	for {
+		_, data, err := c.Read(ctx)
+		if err != nil {
+			return
+		}
+		if len(data) < 5 {
+			continue
+		}
+		ch, kind := binary.BigEndian.Uint32(data), data[4]
+		m.mu.Lock()
+		p := m.phones[ch]
+		if kind == frameClose {
+			delete(m.phones, ch)
+		}
+		m.mu.Unlock()
+		if p == nil {
+			continue
+		}
+		switch kind {
+		case frameData:
+			if write(ctx, p, data[5:]) != nil {
+				p.CloseNow()
+			}
+		case frameClose:
+			p.Close(websocket.StatusNormalClosure, "closed by mac")
+		}
+	}
+}
+
+func (rl *relay) servePhone(w http.ResponseWriter, r *http.Request) {
+	id := r.URL.Query().Get("id")
+	if !macIDRe.MatchString(id) {
+		http.Error(w, "bad id", http.StatusBadRequest)
+		return
+	}
+	c, err := websocket.Accept(w, r, nil)
+	if err != nil {
+		return
+	}
+	defer c.CloseNow()
+	c.SetReadLimit(maxFrame)
+	ctx, cancel := context.WithCancel(r.Context())
+	defer cancel()
+
+	rl.mu.Lock()
+	m := rl.macs[id]
+	rl.mu.Unlock()
+	if m == nil {
+		c.Close(codeOffline, "mac offline")
+		return
+	}
+	m.mu.Lock()
+	if len(m.phones) >= maxPhonesPerMac {
+		m.mu.Unlock()
+		c.Close(codeTooMany, "too many connections")
+		return
+	}
+	m.next++
+	ch := m.next
+	m.phones[ch] = c
+	m.mu.Unlock()
+	rl.phoneCount.Add(1)
+	defer func() {
+		rl.phoneCount.Add(-1)
+		m.mu.Lock()
+		_, still := m.phones[ch]
+		delete(m.phones, ch)
+		m.mu.Unlock()
+		if still {
+			write(m.ctx, m.conn, frame(ch, frameClose, nil))
+		}
+	}()
+	if write(m.ctx, m.conn, frame(ch, frameOpen, nil)) != nil {
+		c.Close(codeOffline, "mac offline")
+		return
+	}
+	go keepalive(ctx, c)
+
+	for {
+		_, data, err := c.Read(ctx)
+		if err != nil {
+			return
+		}
+		if write(m.ctx, m.conn, frame(ch, frameData, data)) != nil {
+			c.Close(codeOffline, "mac went offline")
+			return
+		}
+	}
+}
+
+func main() {
+	port := os.Getenv("PORT")
+	if port == "" {
+		port = "8080"
+	}
+	dir := os.Getenv("DATA_DIR")
+	if dir == "" {
+		dir = os.TempDir()
+	}
+	rl, err := newRelay(dir)
+	if err != nil {
+		log.Fatal(err)
+	}
+	go rl.blobs.sweep()
+	mux := rl.routes()
+
+	srv := &http.Server{Addr: ":" + port, Handler: mux, ReadHeaderTimeout: 10 * time.Second}
+	go func() {
+		log.Printf("tower-relay on :%s, files in %s", port, rl.blobs.dir)
+		if err := srv.ListenAndServe(); err != http.ErrServerClosed {
+			log.Fatal(err)
+		}
+	}()
+	sig := make(chan os.Signal, 1)
+	signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM)
+	<-sig
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	srv.Shutdown(ctx)
+}
+
+func newRelay(dataDir string) (*relay, error) {
+	blobs, err := openBlobs(dataDir)
+	if err != nil {
+		return nil, err
+	}
+	return &relay{macs: map[string]*mac{}, blobs: blobs}, nil
+}
+
+func (rl *relay) routes() *http.ServeMux {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /v1/mac", rl.serveMac)
+	mux.HandleFunc("GET /v1/phone", rl.servePhone)
+	mux.HandleFunc("PUT /v1/blobs/{id}", rl.blobs.put)
+	mux.HandleFunc("GET /v1/blobs/{id}", rl.blobs.get)
+	mux.HandleFunc("DELETE /v1/blobs/{id}", rl.blobs.del)
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
+		n, size := rl.blobs.usage()
+		json.NewEncoder(w).Encode(map[string]int64{"macs": rl.macCount.Load(), "phones": rl.phoneCount.Load(), "blobs": int64(n), "blob_bytes": size})
+	})
+	mux.HandleFunc("GET /{$}", page(landingHTML))
+	mux.HandleFunc("GET /pair", page(pairHTML))
+	return mux
+}
+
+func page(html string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Write([]byte(html))
+	}
+}

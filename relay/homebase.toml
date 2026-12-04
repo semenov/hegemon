@@ -1,0 +1,10 @@
+# Settings for homebase: `homebase deploy` here deploys the relay to tower.semenov.ai.
+# https://github.com/semenov/homebase
+
+name = "tower"
+
+[deploy]
+  server = "root@thor.semenov.ai"
+  health = "/healthz"
+  volumes = ["/data"]
+  memory = "128m"
