@@ -139,13 +139,13 @@ struct ChatView: View {
         .task { await store.loadCommands(project: chat.meta.project) }
     }
 
-    /// How full the context is (a small ring and the percent); it opens the session panel.
+    /// The context and the 5-hour limit at a glance; it opens the session panel.
     private var menu: some View {
         Button {
             Haptics.tap()
             showSession = true
         } label: {
-            ContextRing(used: chat.meta.contextUsed, tokens: chat.meta.contextTokens)
+            SessionPill(tokens: chat.meta.contextTokens, used: chat.meta.contextUsed, fiveHour: store.limits?.fiveHour)
         }
         .accessibilityIdentifier("chat.menu")
         .sheet(isPresented: $showSession) {
@@ -1087,38 +1087,56 @@ enum ContextLevel: Int, Comparable {
     }
 }
 
-struct ContextRing: View {
-    /// How full the context is, 0...1; nil while not known yet.
-    let used: Double?
+/// Top right of the chat: the context in k and the 5-hour limit in percent, each with a small
+/// gauge and a caption under it. Opens the session panel.
+struct SessionPill: View {
     let tokens: Int?
+    let used: Double?      // context share of the window
+    let fiveHour: Double?  // share of the 5-hour limit
 
     var body: some View {
-        let u = used ?? 0
-        let tint = ContextLevel(tokens: tokens ?? 0).color
-        HStack(spacing: 6) {
-            ZStack {
-                Circle().stroke(Theme.text.opacity(0.18), lineWidth: 2.5)
-                Circle()
-                    .trim(from: 0, to: max(u, 0.02))
-                    .stroke(tint, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                    .opacity(used == nil ? 0 : 1)
-            }
-            .frame(width: 15, height: 15)
-            Text(label)
-                .font(.ui(14, .semibold).monospacedDigit())
-                .foregroundStyle(used == nil ? Theme.text.opacity(0.85) : tint)
-                .contentTransition(.numericText())
+        HStack(spacing: 10) {
+            stat(value: tokens.map { ChatView.tokens($0) } ?? "—", caption: "context",
+                 fraction: used, color: ContextLevel(tokens: tokens ?? 0).color)
+            Rectangle().fill(Theme.text.opacity(0.12)).frame(width: 1, height: 22)
+            stat(value: fiveHour.map(ChatView.percent) ?? "—", caption: "5 hours",
+                 fraction: fiveHour, color: Self.limitColor(fiveHour ?? 0))
         }
-        .padding(.horizontal, 4)
-        .animation(.smooth(duration: 0.5), value: used)
-        .accessibilityLabel("Context " + label)
+        .padding(.horizontal, 6)
+        .animation(.smooth(duration: 0.5), value: tokens)
+        .animation(.smooth(duration: 0.5), value: fiveHour)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Context \(tokens.map { ChatView.tokens($0) } ?? "unknown"), 5-hour limit \(fiveHour.map(ChatView.percent) ?? "unknown")")
     }
 
-    private var label: String {
-        guard let used else { return "—" }
-        let p = Int((used * 100).rounded())
-        return used > 0 && p < 1 ? "<1%" : "\(p)%"
+    static func limitColor(_ f: Double) -> Color {
+        f >= 0.8 ? Theme.attention : f >= 0.5 ? Theme.yellow : Theme.accent
+    }
+
+    private func stat(value: String, caption: String, fraction: Double?, color: Color) -> some View {
+        HStack(spacing: 6) {
+            ZStack {
+                Circle().stroke(Theme.text.opacity(0.14), lineWidth: 2.5)
+                Circle()
+                    .trim(from: 0, to: min(1, max(fraction ?? 0, 0.03)))
+                    .stroke(color, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .opacity(fraction == nil ? 0 : 1)
+                    .shadow(color: color.opacity(0.6), radius: 3)
+            }
+            .frame(width: 15, height: 15)
+            VStack(alignment: .leading, spacing: -1) {
+                Text(value)
+                    .font(.ui(14, .semibold).monospacedDigit())
+                    .foregroundStyle(fraction == nil ? Theme.muted : Theme.text)
+                    .contentTransition(.numericText())
+                Text(caption.uppercased())
+                    .font(.ui(7.5, .semibold))
+                    .tracking(0.6)
+                    .foregroundStyle(fraction == nil ? Theme.faint : color.opacity(0.85))
+            }
+            .fixedSize()
+        }
     }
 }
 
@@ -1148,7 +1166,7 @@ struct SessionSheet: View {
                       marks: chat.meta.contextWindow.map { w in [100_000, 250_000, 500_000].map { Double($0) / Double(w) } } ?? [])
                 if let l = limits, let f = l.fiveHour {
                     Meter(title: "5-hour limit", value: ChatView.percent(f) + " used", fraction: f,
-                          note: l.fiveHourResets.map { "Resets at " + TimeStamp.clock($0) + Self.inTime($0) }, tint: Theme.accent)
+                          note: l.fiveHourResets.map { "Resets at " + TimeStamp.clock($0) + Self.inTime($0) }, tint: SessionPill.limitColor(f))
                 }
                 if let l = limits, let w = l.week {
                     Meter(title: "This week", value: ChatView.percent(w) + " used", fraction: w,

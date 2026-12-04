@@ -70,8 +70,9 @@ and pushes.
   picking a project that has a chat opens it. Several chats per project would need git worktrees.
 - Deleting a chat removes nothing from the Mac (the user asked): it leaves the list, its history
   moves to `chats/deleted/`, its pictures and files and Claude's transcript stay.
-- The chat's session panel (`SessionSheet`, opened by the pill top right: a small ring and
-  the context percent, "—" while unknown, since a ring with dots was unclear; colored by
+- The chat's session panel (`SessionSheet`, opened by `SessionPill` top right: two gauges with
+  values and captions, the context in k and the 5-hour limit in percent (the user asked for
+  both there; "—" while unknown). The context is colored by
   `ContextLevel` from the size in tokens, not the share of the window: green under 100k, blue
   to 250k, yellow to 500k, red above, because every step re-reads the whole context, so its
   cost to the limits grows with the size; the user wanted it more serious than a system menu): context used of the window
