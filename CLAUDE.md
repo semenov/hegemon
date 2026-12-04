@@ -44,7 +44,8 @@ TOWER_E2E_LINK="$LINK" TOWER_SEND_CHAT=<id> TOWER_SEND_TEXT="..." go test -run T
 ```
 
 Debug launch args (Debug builds only): `-pairLink <link>`, `-openChat <id>|draft:<project>`,
-`-demoKeyboard YES` (opens then closes the keyboard, for recording), `-demoCopy YES` (prints the
+`-demoKeyboard YES` (opens then closes the keyboard, for recording), `-demoPicker YES` (keyboard,
+then the photo picker, then closes it), `-demoCopy YES` (prints the
 clipboard plain text and HTML for the last answer). `TOWER_DEBUG=1` on the server logs requests
 and pushes.
 

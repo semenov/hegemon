@@ -519,8 +519,16 @@ struct Composer: View {
     /// the keyboard's own ease-out going up, the same curve reversed coming down.
     @State private var keyboard: CGFloat = 0
 
+    /// The photo picker hangs off the whole composer, not the plus button: the button moves
+    /// between the two rows when the keyboard goes down, which happens as the picker opens,
+    /// and a picker owned by it would be torn away mid-presentation.
+    @State private var picking = false
+
     private var plusButton: some View {
-        PhotosPicker(selection: $picks, maxSelectionCount: 4, matching: .images) {
+        Button {
+            Haptics.tap()
+            picking = true
+        } label: {
             Image(systemName: "plus")
                 .font(.ui(17, .semibold))
                 .foregroundStyle(Theme.muted)
@@ -644,6 +652,7 @@ struct Composer: View {
         )
         .animation(.snappy(duration: 0.25), value: suggestions.map(\.name))
         .animation(.snappy(duration: 0.25), value: canSend)
+        .photosPicker(isPresented: $picking, selection: $picks, maxSelectionCount: 4, matching: .images)
         .onChange(of: picks) { load() }
         .onAppear { if autofocus { focused = true } }
         #if DEBUG
@@ -652,6 +661,13 @@ struct Composer: View {
             guard UserDefaults.standard.bool(forKey: "demoKeyboard") else { return }
             try? await Task.sleep(for: .seconds(2.5)); focused = true
             try? await Task.sleep(for: .seconds(2.5)); hideKeyboard()
+        }
+        .task {
+            // -demoPicker: open the keyboard, tap the plus, then close the picker, for video.
+            guard UserDefaults.standard.bool(forKey: "demoPicker") else { return }
+            try? await Task.sleep(for: .seconds(2)); focused = true
+            try? await Task.sleep(for: .seconds(2)); picking = true
+            try? await Task.sleep(for: .seconds(3)); picking = false
         }
         #endif
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { n in
