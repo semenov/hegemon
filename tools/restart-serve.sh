@@ -12,5 +12,6 @@ for p in $(ps ax -o pid=,command= | awk '$2 == "./tower" && $3 == "serve" && NF 
   kill "$p"
   while kill -0 "$p" 2>/dev/null; do sleep 0.2; done
 done
-cd "$backend" && nohup ./tower serve >> "$HOME/Library/Logs/tower.log" 2>&1 &
+cd "$backend" || exit 1
+nohup ./tower serve >> "$HOME/Library/Logs/tower.log" 2>&1 &
 echo "$(date '+%F %T') started $!" >> $log
