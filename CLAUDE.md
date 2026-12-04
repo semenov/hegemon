@@ -147,7 +147,7 @@ adds more): the stack isn't lazy, and an 83k-pt chat scrolled at ~40 fps with 1 
   context levels and errors. Mint→violet gradient (`Theme.aurora`) only
   on primary buttons. All in `Views/Theme.swift`.
 - Fonts: Exo 2 for everything, JetBrains Mono for code (OFL, `ios/Tower/Fonts`, registered via
-  `UIAppFonts` in project.yml). All sizes go through `Fonts.scale` (1.12): use `.ui(size)` /
+  `UIAppFonts` in project.yml). All sizes go through `Fonts.scale` (1.12; 1.25 on the Mac, which draws the app at 77%): use `.ui(size)` /
   `.code(size)` and `Fonts.ui/italic/code`, never `.system`.
 - Motif: the tower beacon (`Beacon` in Theme.swift). The icon is rendered by
   `swift tools/Icon.swift ios/Tower/Assets.xcassets/AppIcon.appiconset/icon.png`: dark tower

@@ -167,8 +167,9 @@ struct ChatListView: View {
 struct ChatRow: View {
     let chat: ChatSummary
     #if targetEnvironment(macCatalyst)
-    /// The Mac draws the app at 77%: the list's text is set larger there (the user asked).
-    static let k: CGFloat = 1.2
+    /// The list's text a bit larger again on the Mac (the user asked), over Fonts.scale there:
+    /// the same size as before the chat's text grew.
+    static let k: CGFloat = 1.07
     #else
     static let k: CGFloat = 1
     #endif

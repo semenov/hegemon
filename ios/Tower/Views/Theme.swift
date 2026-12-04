@@ -29,8 +29,12 @@ enum Theme {
 
 /// Exo 2 for everything, JetBrains Mono for code (both SIL OFL, in Fonts/).
 enum Fonts {
-    /// One knob for all text sizes.
+    /// One knob for all text sizes. The Mac draws the app at 77%, so its text is set a bit larger.
+    #if targetEnvironment(macCatalyst)
+    static let scale: CGFloat = 1.25
+    #else
     static let scale: CGFloat = 1.12
+    #endif
 
     static func name(_ w: Font.Weight) -> String {
         switch w {
