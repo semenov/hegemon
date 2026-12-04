@@ -9,7 +9,7 @@ struct ChatView: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
                 if chat.truncated {
                     Text("Earlier messages are on the Mac")
                         .font(.footnote).foregroundStyle(Theme.faint)
@@ -45,6 +45,14 @@ struct ChatView: View {
         }
         .onChange(of: chat.tick) {
             if atBottom { position.scrollTo(edge: .bottom) }
+        }
+        .onChange(of: chat.loaded) {
+            // After the snapshot is laid out, land on its end.
+            Task { @MainActor in
+                position.scrollTo(edge: .bottom)
+                try? await Task.sleep(for: .milliseconds(80))
+                position.scrollTo(edge: .bottom)
+            }
         }
         .overlay(alignment: .bottomTrailing) {
             if !atBottom {
@@ -86,7 +94,6 @@ struct ChatView: View {
                 }
             }
         }
-        .toolbarBackground(Theme.ground, for: .navigationBar)
         .task { await store.loadCommands(project: chat.meta.project) }
     }
 
