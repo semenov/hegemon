@@ -330,6 +330,7 @@ struct DraftChatView: View {
         }
         .padding(.horizontal, 24)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .readable()
         .background(Theme.ground)
         .contentShape(Rectangle())
         .onTapGesture { hideKeyboard() }
@@ -338,6 +339,7 @@ struct DraftChatView: View {
                 start(text, images, files)
             }, model: (model, Models.label((model, nil)), { model = $0 }))
             .disabled(sending)
+            .readable()
         }
         .ignoresSafeArea(.keyboard, edges: .bottom)
         .task { await store.loadCommands(project: name) }

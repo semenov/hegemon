@@ -76,6 +76,7 @@ struct ChatView: View {
             }
             .padding(.horizontal, 16)
             .padding(.top, 12)
+            .readable()
             .animation(.snappy(duration: 0.28), value: chat.state.busy)
             .animation(chat.loaded ? .smooth(duration: 0.35) : nil, value: chat.boxes.count)
         }
@@ -141,6 +142,7 @@ struct ChatView: View {
                 chat.send(text, images: images, files: files)
             }, onStop: chat.interrupt,
             model: (chat.meta.model ?? "", Models.label((chat.meta.model, chat.meta.modelId)), { chat.setModel($0) }))
+            .readable()
         }
         // The composer follows the keyboard itself (see Composer.keyboard), not the system.
         .ignoresSafeArea(.keyboard, edges: .bottom)
@@ -1366,3 +1368,15 @@ enum MacKeys {
     }
 }
 #endif
+
+extension View {
+    /// On the Mac a chat is a centered column of reading width, not the whole window; on the
+    /// phone it's the screen.
+    @ViewBuilder func readable() -> some View {
+        #if targetEnvironment(macCatalyst)
+        frame(maxWidth: 820).frame(maxWidth: .infinity)
+        #else
+        self
+        #endif
+    }
+}
