@@ -166,25 +166,31 @@ struct ChatListView: View {
 
 struct ChatRow: View {
     let chat: ChatSummary
+    #if targetEnvironment(macCatalyst)
+    /// The Mac draws the app at 77%: the list's text is set larger there (the user asked).
+    static let k: CGFloat = 1.2
+    #else
+    static let k: CGFloat = 1
+    #endif
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             // The dot's center sits at the middle of the title's lowercase letters.
-            Beacon(mode: Beacon.mode(status: chat.status, waiting: chat.waiting == true), size: 8)
-                .alignmentGuide(.firstTextBaseline) { d in d[VerticalAlignment.center] + Fonts.ui(16.5, .semibold).xHeight / 2 }
+            Beacon(mode: Beacon.mode(status: chat.status, waiting: chat.waiting == true), size: 8 * Self.k)
+                .alignmentGuide(.firstTextBaseline) { d in d[VerticalAlignment.center] + Fonts.ui(16.5 * Self.k, .semibold).xHeight / 2 }
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(chat.project.isEmpty ? "Projects folder" : chat.project)
-                        .font(.ui(16.5, .semibold))
+                        .font(.ui(16.5 * Self.k, .semibold))
                         .foregroundStyle(Theme.text)
                         .lineLimit(1)
                     Spacer(minLength: 8)
                     Text(chat.updated?.short ?? "")
-                        .font(.ui(13).monospacedDigit())
+                        .font(.ui(13 * Self.k).monospacedDigit())
                         .foregroundStyle(Theme.faint)
                 }
                 Text(subtitle)
-                    .font(.ui(14.5))
+                    .font(.ui(14.5 * Self.k))
                     .foregroundStyle(chat.waiting == true ? Theme.attention : Theme.muted)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading) // a button's label centers it on the Mac
@@ -389,7 +395,7 @@ struct MacSplit: View {
             // The list appends a route as on the phone; here it replaces the chat beside it.
             ChatListView(path: Binding(get: { route.map { [$0] } ?? [] }, set: { route = $0.last }),
                          selected: { if case .chat(let id) = route { id } else { nil } }())
-                .navigationSplitViewColumnWidth(min: 280, ideal: 330, max: 420)
+                .navigationSplitViewColumnWidth(min: 340, ideal: 420, max: 560)
         } detail: {
             NavigationStack {
                 switch route {
