@@ -51,6 +51,21 @@ targets:
         INFOPLIST_KEY_UIUserInterfaceStyle: Dark
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
 
+  # Gestures the simulator can't otherwise make (drags, swipes), recorded on video while
+  # they run. Not a test suite: each test drives one interaction for a look.
+  TowerUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: TowerUITests
+    dependencies:
+      - target: Tower
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ai.semenov.tower.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Tower
+
 schemes:
   Tower:
     build:
@@ -58,3 +73,7 @@ schemes:
         Tower: all
     run:
       config: Debug
+    test:
+      config: Debug
+      targets:
+        - TowerUITests

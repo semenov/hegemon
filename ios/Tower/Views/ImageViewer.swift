@@ -8,13 +8,17 @@ struct ImageViewer: View {
     @Binding var page: Int
     let load: (Int) async -> UIImage?
     @Environment(\.dismiss) private var dismiss
+    /// The close button steps aside while the picture is being pulled down to close.
+    @State private var pulling = false
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
             Color.black.ignoresSafeArea()
             TabView(selection: $page) {
                 ForEach(thumbs.indices, id: \.self) { n in
-                    ViewerPage(thumb: thumbs[n], load: { await load(n) }).tag(n)
+                    ViewerPage(thumb: thumbs[n], load: { await load(n) }, onPull: { p in
+                        withAnimation(.easeOut(duration: 0.15)) { pulling = p }
+                    }).tag(n)
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: thumbs.count > 1 ? .always : .never))
@@ -34,6 +38,8 @@ struct ImageViewer: View {
             }
             .padding(.trailing, 16)
             .padding(.top, 6)
+            .opacity(pulling ? 0 : 1)
+            .accessibilityIdentifier("viewer.close")
         }
     }
 }
@@ -41,11 +47,12 @@ struct ImageViewer: View {
 private struct ViewerPage: View {
     let thumb: UIImage
     let load: () async -> UIImage?
+    let onPull: (Bool) -> Void
     @State private var full: UIImage?
     @State private var loading = true
 
     var body: some View {
-        ZoomableImage(image: full ?? thumb)
+        ZoomableImage(image: full ?? thumb, onPull: onPull)
             .ignoresSafeArea()
             .overlay(alignment: .bottom) {
                 if loading {
@@ -61,14 +68,22 @@ private struct ViewerPage: View {
 
 private struct ZoomableImage: UIViewRepresentable {
     let image: UIImage
+    let onPull: (Bool) -> Void
 
     func makeUIView(context: Context) -> ZoomView { ZoomView() }
-    func updateUIView(_ view: ZoomView, context: Context) { view.show(image) }
+    func updateUIView(_ view: ZoomView, context: Context) {
+        view.onPull = onPull
+        view.show(image)
+    }
 }
 
 /// The picture fitted to the screen and centered; zoom goes up to 5x.
-final class ZoomView: UIScrollView, UIScrollViewDelegate {
+final class ZoomView: UIScrollView, UIScrollViewDelegate, UIGestureRecognizerDelegate {
     private let imageView = UIImageView()
+    /// Told when a downward pull starts (true) and when it ends without closing (false). The
+    /// system's zoom transition does the closing; this recognizer only watches alongside it.
+    var onPull: (Bool) -> Void = { _ in }
+    private lazy var pull = UIPanGestureRecognizer(target: self, action: #selector(pulled(_:)))
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -84,6 +99,9 @@ final class ZoomView: UIScrollView, UIScrollViewDelegate {
         let double = UITapGestureRecognizer(target: self, action: #selector(doubleTap(_:)))
         double.numberOfTapsRequired = 2
         addGestureRecognizer(double)
+        pull.delegate = self
+        pull.cancelsTouchesInView = false
+        addGestureRecognizer(pull)
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -111,6 +129,32 @@ final class ZoomView: UIScrollView, UIScrollViewDelegate {
         let x = max(0, (bounds.width - contentSize.width) / 2)
         let y = max(0, (bounds.height - contentSize.height) / 2)
         contentInset = UIEdgeInsets(top: y, left: x, bottom: y, right: x)
+    }
+
+    override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+        guard g === pull else { return super.gestureRecognizerShouldBegin(g) }
+        // Only a pull down on the picture as fitted: zoomed in, a drag pans the picture.
+        let v = pull.velocity(in: self)
+        return zoomScale <= minimumZoomScale + 0.01 && v.y > 0 && abs(v.y) > abs(v.x)
+    }
+
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+        g === pull || other === pull
+    }
+
+    @objc private func pulled(_ g: UIPanGestureRecognizer) {
+        switch g.state {
+        case .began:
+            onPull(true)
+        case .ended, .cancelled, .failed:
+            // If the pull closed the viewer, it is gone by now; if not, the button comes back.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { [weak self] in
+                guard let self, self.window != nil else { return }
+                self.onPull(false)
+            }
+        default:
+            break
+        }
     }
 
     func viewForZooming(in scrollView: UIScrollView) -> UIView? { imageView }

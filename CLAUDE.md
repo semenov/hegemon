@@ -13,6 +13,10 @@ working the way we have been.
 - Verify motion and layout from the simulator, not by guessing: screenshots, and for animations
   record video (`xcrun simctl io <sim> recordVideo`), extract frames with ffmpeg and measure
   positions frame by frame with PIL (numpy is not installed). This found several real bugs.
+- Gestures (drags, swipes, pulls) can't be made with simctl: write an XCUITest in
+  `ios/TowerUITests` that drives them (`press(forDuration:thenDragTo:withVelocity:...)`), record
+  video while it runs, and look at the frames. Values for the test go in as `TEST_RUNNER_<NAME>`:
+  `TEST_RUNNER_TOWER_CHAT=<id> xcodebuild test -scheme Tower -destination ... -derivedDataPath build/sim -only-testing:TowerUITests/ViewerGestures`
 - Commit after each finished change, message in the existing style, with the attribution
   trailers the session gives.
 - `tower install` (LaunchAgent) was refused by the auto-mode classifier; don't retry it. The real
