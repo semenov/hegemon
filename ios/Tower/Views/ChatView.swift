@@ -27,13 +27,13 @@ struct ChatView: View {
                                 .padding(.top, i > 0 ? 12 : 0)
                                 .padding(.bottom, 14)
                         }
+                        ItemRow(box: box, chat: chat)
                         if let date = stamps[i].step {
                             Text(TimeStamp.clock(date))
                                 .font(.ui(12).monospacedDigit())
                                 .foregroundStyle(Theme.faint)
-                                .padding(.bottom, 6)
+                                .padding(.top, 6)
                         }
-                        ItemRow(box: box, chat: chat)
                     }
                         .padding(.top, spacing(before: box, prev: i > 0 ? items[i - 1] : nil))
                         .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 10)), removal: .opacity))
@@ -917,14 +917,16 @@ extension Animation {
 struct TimeStamp: View {
     let date: Date
 
-    /// Steps of an answer that come a minute or more after the last time shown get their own.
+    /// A step of an answer that ends a minute or more after the last time shown gets its own.
     static let stepGap: TimeInterval = 60
 
-    /// For each item: the day label above it, and the time of a step that began after a pause.
+    /// For each item: the day label above it, and the time under a step that ended a minute or
+    /// more after the last time on screen (the answer's last step has the footer instead).
     static func marks(_ items: [Item]) -> [(day: Date?, step: Date?)] {
         var last: Date?   // the last item's time, for days
         var shown: Date?  // the last time on screen: a message, an answer's footer, a step
-        return items.map { it in
+        return items.indices.map { i in
+            let it = items[i]
             guard let ts = it.ts else { return (nil, nil) }
             defer { last = ts }
             var day: Date? = ts
@@ -934,9 +936,12 @@ struct TimeStamp: View {
             case "user", "turn":
                 shown = ts
             default:
-                if let s = shown, ts.timeIntervalSince(s) >= stepGap {
-                    step = ts
-                    shown = ts
+                let end = ts.addingTimeInterval(Double(it.durationMs ?? 0) / 1000)
+                let last = i + 1 == items.count || items[i + 1].kind == "turn" || items[i + 1].kind == "user"
+                if !last, it.state != "running", it.state != "streaming",
+                   let s = shown, end.timeIntervalSince(s) >= stepGap {
+                    step = end
+                    shown = end
                 }
             }
             return (day, step)
