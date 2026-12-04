@@ -79,7 +79,7 @@ and pushes.
   `meta.session`, the history stays on screen). A `/clear` typed in the chat is followed too.
 - The composer's plus opens `AttachSheet` (the user wanted it more serious than a system menu, with
   the latest photos right there): a strip of the last 40 library photos (tap to pick, numbered in
-  order, up to 4 per message), Camera, All photos (the system picker) and Files. The panel goes
+  order, up to 4 per message), Files, Photos (the system picker) and Camera; press and hold a photo for a full-size preview. The panel goes
   first, then the picker it asked for opens (`afterAttach`, one sheet at a time).
 - Dark graphite, not black: ground `#161618`, surface `#212125`, raised `#2C2C31`, user bubble
   `#2E2E34`, code background `#0F0F11`. Colors: mint `#5CF2CF` (alive/working, bullets, list

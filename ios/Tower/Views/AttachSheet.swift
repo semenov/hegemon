@@ -35,14 +35,14 @@ struct AttachSheet: View {
             VStack(spacing: 10) {
                 if picked.isEmpty {
                     HStack(spacing: 10) {
+                        action("Files", icon: "doc") { act(.files) }
+                            .accessibilityIdentifier("attach.files")
+                        action("Photos", icon: "photo.on.rectangle") { act(.library) }
+                            .accessibilityIdentifier("attach.library")
                         if UIImagePickerController.isSourceTypeAvailable(.camera) {
                             action("Camera", icon: "camera") { act(.camera) }
                                 .accessibilityIdentifier("attach.camera")
                         }
-                        action("All photos", icon: "photo.on.rectangle") { act(.library) }
-                            .accessibilityIdentifier("attach.library")
-                        action("Files", icon: "doc") { act(.files) }
-                            .accessibilityIdentifier("attach.files")
                     }
                 } else {
                     Button(action: add) {
@@ -90,6 +90,15 @@ struct AttachSheet: View {
                         ForEach(assets, id: \.localIdentifier) { a in
                             PhotoTile(asset: a, size: Self.tile, number: picked.firstIndex(of: a.localIdentifier).map { $0 + 1 },
                                       full: picked.count >= room) { toggle(a) }
+                                .contextMenu {
+                                    let on = picked.contains(a.localIdentifier)
+                                    Button { toggle(a) } label: {
+                                        Label(on ? "Unpick" : "Pick", systemImage: on ? "minus.circle" : "checkmark.circle")
+                                    }
+                                    .disabled(!on && picked.count >= room)
+                                } preview: {
+                                    PhotoPreview(asset: a)
+                                }
                         }
                     }
                     .padding(.horizontal, 22)
@@ -254,7 +263,7 @@ private struct PhotoTile: View {
         }
     }
 
-    private static func thumbs(_ a: PHAsset, _ target: CGSize, _ o: PHImageRequestOptions) -> AsyncStream<UIImage> {
+    static func thumbs(_ a: PHAsset, _ target: CGSize, _ o: PHImageRequestOptions) -> AsyncStream<UIImage> {
         AsyncStream { cont in
             let id = PHImageManager.default().requestImage(for: a, targetSize: target, contentMode: .aspectFill, options: o) { img, info in
                 if let img { cont.yield(img) }
@@ -262,6 +271,33 @@ private struct PhotoTile: View {
                 if !degraded { cont.finish() }
             }
             cont.onTermination = { _ in PHImageManager.default().cancelImageRequest(id) }
+        }
+    }
+}
+
+/// Press and hold a photo in the strip: the whole picture, as big as the screen allows.
+private struct PhotoPreview: View {
+    let asset: PHAsset
+    @State private var image: UIImage?
+
+    var body: some View {
+        let screen = UIScreen.main.bounds.size
+        let w = CGFloat(max(1, asset.pixelWidth)), h = CGFloat(max(1, asset.pixelHeight))
+        // Fit the screen, leaving room for the menu under it.
+        let scale = min(screen.width / w, screen.height * 0.62 / h)
+        let size = CGSize(width: (w * scale).rounded(), height: (h * scale).rounded())
+        ZStack {
+            Theme.raised
+            if let image { Image(uiImage: image).resizable().scaledToFill() }
+        }
+        .frame(width: size.width, height: size.height)
+        .clipped()
+        .task {
+            let o = PHImageRequestOptions()
+            o.deliveryMode = .opportunistic
+            o.isNetworkAccessAllowed = true
+            let px = CGSize(width: size.width * UIScreen.main.scale, height: size.height * UIScreen.main.scale)
+            for await img in PhotoTile.thumbs(asset, px, o) { image = img }
         }
     }
 }
