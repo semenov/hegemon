@@ -1,0 +1,617 @@
+import PhotosUI
+import SwiftUI
+
+struct ChatView: View {
+    @Environment(AppStore.self) private var store
+    let chat: ChatModel
+    @State private var atBottom = true
+    @State private var position = ScrollPosition(edge: .bottom)
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                if chat.truncated {
+                    Text("Earlier messages are on the Mac")
+                        .font(.footnote).foregroundStyle(Theme.faint)
+                        .frame(maxWidth: .infinity).padding(.bottom, 16)
+                }
+                let items = chat.visible
+                ForEach(Array(items.enumerated()), id: \.element.id) { i, box in
+                    ItemRow(box: box, chat: chat)
+                        .padding(.top, spacing(before: box, prev: i > 0 ? items[i - 1] : nil))
+                }
+                if chat.state.busy {
+                    WorkingLine(state: chat.state)
+                        .padding(.top, 14)
+                        .transition(.opacity)
+                }
+                if !chat.loaded {
+                    HStack { Spacer(); ProgressView().tint(Theme.muted); Spacer() }.padding(.top, 60)
+                }
+                Color.clear.frame(height: 8).id("bottom")
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 12)
+            .animation(.snappy(duration: 0.28), value: chat.state.busy)
+        }
+        .scrollPosition($position)
+        .defaultScrollAnchor(.bottom)
+        .scrollDismissesKeyboard(.interactively)
+        .onScrollGeometryChange(for: Bool.self) { g in
+            g.visibleRect.maxY >= g.contentSize.height - 100
+        } action: { _, near in
+            atBottom = near
+        }
+        .onChange(of: chat.tick) {
+            if atBottom { position.scrollTo(edge: .bottom) }
+        }
+        .overlay(alignment: .bottomTrailing) {
+            if !atBottom {
+                Button {
+                    Haptics.tap()
+                    withAnimation(.snappy) { position.scrollTo(edge: .bottom) }
+                } label: {
+                    Image(systemName: "arrow.down")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(Theme.text)
+                        .frame(width: 38, height: 38)
+                        .background(.ultraThinMaterial, in: Circle())
+                        .overlay(Circle().strokeBorder(Theme.line))
+                }
+                .padding(16)
+                .transition(.scale.combined(with: .opacity))
+            }
+        }
+        .animation(.snappy, value: atBottom)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            Composer(project: chat.meta.project, busy: chat.state.busy, onSend: { text, images in
+                position.scrollTo(edge: .bottom)
+                chat.send(text, images: images)
+            }, onStop: chat.interrupt)
+        }
+        .background(Theme.ground)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                VStack(spacing: 1) {
+                    Text(chat.meta.title.isEmpty ? "Chat" : chat.meta.title)
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(Theme.text)
+                        .lineLimit(1)
+                    Text(chat.meta.project.isEmpty ? "Projects folder" : chat.meta.project)
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.muted)
+                }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Picker("Model", selection: Binding(get: { chat.meta.model ?? "" }, set: { chat.setModel($0) })) {
+                        ForEach(Models.choices, id: \.id) { Text($0.label).tag($0.id) }
+                    }
+                    if let cost = chat.meta.costUsd, cost > 0 {
+                        Text(String(format: "Spent $%.2f", cost))
+                    }
+                } label: {
+                    Text(Models.label((chat.meta.model, chat.meta.modelId)))
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Theme.amber)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(Theme.amber.opacity(0.12), in: Capsule())
+                }
+            }
+        }
+        .toolbarBackground(Theme.ground, for: .navigationBar)
+        .task { await store.loadCommands(project: chat.meta.project) }
+    }
+
+    /// Tight between steps of one answer, airy between turns.
+    private func spacing(before b: ItemBox, prev: ItemBox?) -> CGFloat {
+        guard let prev else { return 0 }
+        let k = b.item.kind, pk = prev.item.kind
+        if k == "user" { return 26 }
+        if k == "turn" { return 8 }
+        if k == "tool" && pk == "tool" { return 6 }
+        if pk == "user" { return 18 }
+        return 14
+    }
+}
+
+struct ItemRow: View {
+    let box: ItemBox
+    let chat: ChatModel
+
+    var body: some View {
+        switch box.item.kind {
+        case "user": UserBubble(item: box.item)
+        case "text":
+            MarkdownView(text: box.visibleText, streaming: box.item.state == "streaming" || box.revealing)
+        case "thinking": ThinkingRow(box: box)
+        case "tool": ToolCard(box: box, chat: chat)
+        case "ask": AskCard(item: box.item, chat: chat)
+        case "notice": NoticeRow(item: box.item)
+        case "turn": TurnFooter(item: box.item)
+        default: EmptyView()
+        }
+    }
+}
+
+struct UserBubble: View {
+    let item: Item
+
+    var body: some View {
+        HStack {
+            Spacer(minLength: 48)
+            VStack(alignment: .trailing, spacing: 6) {
+                if let imgs = item.images, !imgs.isEmpty {
+                    HStack(spacing: 6) {
+                        ForEach(Array(imgs.enumerated()), id: \.offset) { _, b64 in
+                            if let d = Data(base64Encoded: b64), let ui = UIImage(data: d) {
+                                Image(uiImage: ui).resizable().scaledToFill()
+                                    .frame(width: 88, height: 88)
+                                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            }
+                        }
+                    }
+                }
+                if let t = item.text, !t.isEmpty {
+                    Text(t)
+                        .font(.system(size: 16.5))
+                        .lineSpacing(3)
+                        .foregroundStyle(Theme.text)
+                        .textSelection(.enabled)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                        .background(Theme.userBubble, in: .rect(cornerRadius: 20, style: .continuous))
+                }
+                switch item.state {
+                case "sending", "queued":
+                    Text(item.state == "queued" ? "Queued, Claude will read it next" : "Sending…")
+                        .font(.system(size: 12)).foregroundStyle(Theme.faint)
+                case "failed":
+                    Label(item.error ?? "Not sent", systemImage: "exclamationmark.circle")
+                        .font(.system(size: 12)).foregroundStyle(Theme.red)
+                default:
+                    EmptyView()
+                }
+            }
+        }
+        .opacity(item.state == "sending" ? 0.75 : 1)
+    }
+}
+
+struct ThinkingRow: View {
+    let box: ItemBox
+    @State private var open = false
+
+    var body: some View {
+        let streaming = box.item.state == "streaming"
+        let text = box.item.text ?? ""
+        VStack(alignment: .leading, spacing: 8) {
+            Button {
+                guard !text.isEmpty else { return }
+                Haptics.tap()
+                withAnimation(.spring(response: 0.35, dampingFraction: 0.86)) { open.toggle() }
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "sparkle").font(.system(size: 12))
+                    Text(streaming ? "Thinking" : "Thought for " + formatDuration(box.item.durationMs ?? 0))
+                        .font(.system(size: 14, weight: .medium))
+                        .shimmer(streaming)
+                    if !text.isEmpty {
+                        Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold))
+                            .rotationEffect(.degrees(open ? 90 : 0))
+                    }
+                }
+                .foregroundStyle(Theme.muted)
+            }
+            .buttonStyle(.plain)
+            if open || (streaming && !text.isEmpty) {
+                Text(streaming ? box.visibleText : text)
+                    .font(.system(size: 14.5))
+                    .lineSpacing(3)
+                    .foregroundStyle(Theme.muted)
+                    .lineLimit(streaming && !open ? 4 : nil)
+                    .padding(.leading, 12)
+                    .overlay(alignment: .leading) { Capsule().fill(Theme.line).frame(width: 2) }
+            }
+        }
+    }
+}
+
+struct NoticeRow: View {
+    let item: Item
+
+    var body: some View {
+        let error = item.state == "error"
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: error ? "exclamationmark.triangle" : "info.circle").font(.system(size: 12))
+            Text(item.text ?? "").font(.system(size: 13.5)).textSelection(.enabled)
+        }
+        .foregroundStyle(error ? Theme.red : Theme.muted)
+        .frame(maxWidth: .infinity, alignment: error ? .leading : .center)
+    }
+}
+
+struct TurnFooter: View {
+    let item: Item
+
+    var body: some View {
+        if let e = item.error, !e.isEmpty {
+            Label(e, systemImage: "exclamationmark.triangle").font(.system(size: 13)).foregroundStyle(Theme.red)
+        } else if let ms = item.durationMs, ms > 0 {
+            Text(formatDuration(ms) + (item.costUsd.map { $0 >= 0.01 ? String(format: ", $%.2f", $0) : "" } ?? ""))
+                .font(.system(size: 12).monospacedDigit())
+                .foregroundStyle(Theme.faint)
+        }
+    }
+}
+
+/// The light at the end of the conversation while Claude works.
+struct WorkingLine: View {
+    let state: ChatState
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Beacon(mode: state.status == "waiting" ? .waiting : .working, size: 8)
+            Text(label)
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(Theme.muted)
+                .lineLimit(1)
+                .contentTransition(.opacity)
+                .animation(.easeInOut(duration: 0.2), value: label)
+            Spacer()
+            if let start = state.turnStart {
+                TimelineView(.periodic(from: .now, by: 1)) { ctx in
+                    Text(formatDuration(Int(ctx.date.timeIntervalSince(start) * 1000) / 1000 * 1000))
+                        .font(.system(size: 12).monospacedDigit())
+                        .foregroundStyle(Theme.faint)
+                }
+            }
+        }
+    }
+
+    private var label: String {
+        if let a = state.activity, !a.isEmpty { return a }
+        switch state.status {
+        case "starting": return "Starting Claude"
+        case "thinking": return "Thinking"
+        case "writing": return "Writing"
+        case "waiting": return "Waiting for you"
+        default: return "Working"
+        }
+    }
+}
+
+// MARK: - Questions and permissions
+
+struct AskCard: View {
+    let item: Item
+    let chat: ChatModel
+    @State private var picked: [String: Set<String>] = [:]
+    @State private var other: [String: String] = [:]
+
+    var body: some View {
+        let pending = item.state == "pending"
+        VStack(alignment: .leading, spacing: 14) {
+            if item.tool == "AskUserQuestion" {
+                ForEach(Array((item.input?["questions"]?.array ?? []).enumerated()), id: \.offset) { _, q in
+                    question(q, pending: pending)
+                }
+                if pending && multi {
+                    Button { submit() } label: {
+                        Text("Send answers").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(AmberButton())
+                    .disabled(!complete)
+                }
+            } else {
+                permission(pending: pending)
+            }
+            if !pending { outcome }
+        }
+        .padding(14)
+        .background(Theme.surface, in: .rect(cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
+            .strokeBorder(pending ? Theme.amber.opacity(0.55) : Theme.line, lineWidth: pending ? 1.5 : 1))
+        .animation(.snappy, value: item.state)
+    }
+
+    private var questions: [JSONValue] { item.input?["questions"]?.array ?? [] }
+    private var multi: Bool { questions.count > 1 || questions.contains { $0["multiSelect"]?.bool == true } }
+    private var complete: Bool {
+        questions.allSatisfy { q in
+            let k = q["question"]?.string ?? ""
+            return !(picked[k] ?? []).isEmpty || !(other[k] ?? "").isEmpty
+        }
+    }
+
+    @ViewBuilder
+    private func question(_ q: JSONValue, pending: Bool) -> some View {
+        let key = q["question"]?.string ?? ""
+        let isMulti = q["multiSelect"]?.bool == true
+        VStack(alignment: .leading, spacing: 10) {
+            Text(key).font(.system(size: 17, weight: .semibold)).foregroundStyle(Theme.text)
+            if pending {
+                ForEach(Array(q["options"]?.array.enumerated() ?? [].enumerated()), id: \.offset) { _, o in
+                    let label = o["label"]?.string ?? ""
+                    let on = picked[key]?.contains(label) == true
+                    Button {
+                        Haptics.tap()
+                        if isMulti {
+                            var s = picked[key] ?? []
+                            if on { s.remove(label) } else { s.insert(label) }
+                            picked[key] = s
+                        } else {
+                            picked[key] = [label]
+                            other[key] = nil
+                            if !multi { submit() }
+                        }
+                    } label: {
+                        HStack(alignment: .top, spacing: 10) {
+                            if isMulti {
+                                Image(systemName: on ? "checkmark.square.fill" : "square")
+                                    .foregroundStyle(on ? Theme.amber : Theme.faint)
+                            }
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(label).font(.system(size: 16, weight: .medium)).foregroundStyle(Theme.text)
+                                if let d = o["description"]?.string, !d.isEmpty {
+                                    Text(d).font(.system(size: 13.5)).foregroundStyle(Theme.muted)
+                                }
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .padding(12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(on ? Theme.amber.opacity(0.14) : Theme.raised, in: .rect(cornerRadius: 12, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(on ? Theme.amber.opacity(0.6) : .clear))
+                    }
+                    .buttonStyle(.plain)
+                }
+                HStack {
+                    TextField("Something else…", text: Binding(get: { other[key] ?? "" }, set: { other[key] = $0; if !$0.isEmpty { picked[key] = nil } }))
+                        .font(.system(size: 15))
+                        .padding(10)
+                        .background(Theme.raised, in: .rect(cornerRadius: 12, style: .continuous))
+                        .onSubmit { if !multi { submit() } }
+                    if !multi, !(other[key] ?? "").isEmpty {
+                        Button { submit() } label: { Image(systemName: "arrow.up").font(.system(size: 14, weight: .bold)) }
+                            .buttonStyle(AmberCircle())
+                    }
+                }
+            }
+        }
+    }
+
+    private func submit() {
+        var answers: [String: String] = [:]
+        for q in questions {
+            let k = q["question"]?.string ?? ""
+            if let o = other[k], !o.isEmpty { answers[k] = o }
+            else { answers[k] = (picked[k] ?? []).sorted().joined(separator: ", ") }
+        }
+        chat.answer(item, allow: true, answers: answers)
+    }
+
+    @ViewBuilder
+    private func permission(pending: Bool) -> some View {
+        let info = ToolInfo(Item(id: item.id, kind: "tool", tool: item.tool, input: item.input))
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Claude wants to: " + info.title.lowercasedFirst)
+                .font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.text)
+            if let d = info.detail ?? item.text, !d.isEmpty {
+                OutputBox(text: d, color: Color(hex: 0xF7CF86), limit: 10)
+            }
+            if pending {
+                HStack(spacing: 10) {
+                    Button { chat.answer(item, allow: false) } label: { Text("Don't allow").frame(maxWidth: .infinity) }
+                        .buttonStyle(QuietButton())
+                    Button { chat.answer(item, allow: true) } label: { Text("Allow").frame(maxWidth: .infinity) }
+                        .buttonStyle(AmberButton())
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var outcome: some View {
+        switch item.state {
+        case "answered": Label(item.answer ?? "Answered", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.green)
+        case "allowed": Label("Allowed", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.green)
+        case "denied": Label("Not allowed", systemImage: "hand.raised.fill").foregroundStyle(Theme.red)
+        default: Label("No longer needed", systemImage: "minus.circle").foregroundStyle(Theme.muted)
+        }
+    }
+}
+
+extension String {
+    var lowercasedFirst: String { prefix(1).lowercased() + dropFirst() }
+}
+
+struct AmberButton: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 16, weight: .semibold))
+            .foregroundStyle(Theme.ground)
+            .padding(.vertical, 12)
+            .background(Theme.amber.opacity(enabled ? 1 : 0.35), in: .rect(cornerRadius: 12, style: .continuous))
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .animation(.snappy(duration: 0.15), value: configuration.isPressed)
+    }
+}
+
+struct QuietButton: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 16, weight: .semibold))
+            .foregroundStyle(Theme.text)
+            .padding(.vertical, 12)
+            .background(Theme.raised, in: .rect(cornerRadius: 12, style: .continuous))
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .animation(.snappy(duration: 0.15), value: configuration.isPressed)
+    }
+}
+
+struct AmberCircle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(Theme.ground)
+            .frame(width: 34, height: 34)
+            .background(Theme.amber, in: Circle())
+            .scaleEffect(configuration.isPressed ? 0.9 : 1)
+            .animation(.snappy(duration: 0.15), value: configuration.isPressed)
+    }
+}
+
+// MARK: - Composer
+
+struct Composer: View {
+    @Environment(AppStore.self) private var store
+    let project: String
+    let busy: Bool
+    var autofocus = false
+    let onSend: (String, [Attachment]) -> Void
+    var onStop: () -> Void = {}
+
+    @State private var text = ""
+    @State private var images: [Attachment] = []
+    @State private var picks: [PhotosPickerItem] = []
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        VStack(spacing: 8) {
+            if !suggestions.isEmpty {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(suggestions) { c in
+                            Button {
+                                Haptics.tap()
+                                text = "/" + c.name + " "
+                            } label: {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("/" + c.name).font(.system(size: 15, weight: .semibold, design: .monospaced)).foregroundStyle(Theme.amber)
+                                    if let d = c.description, !d.isEmpty {
+                                        Text(d).font(.system(size: 13)).foregroundStyle(Theme.muted).lineLimit(1)
+                                    }
+                                }
+                                .padding(.horizontal, 14).padding(.vertical, 8)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                .frame(maxHeight: 220)
+                .background(Theme.surface, in: .rect(cornerRadius: 16, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.line))
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+            if !images.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(images) { a in
+                            Image(uiImage: a.preview).resizable().scaledToFill()
+                                .frame(width: 64, height: 64)
+                                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                .overlay(alignment: .topTrailing) {
+                                    Button { withAnimation(.snappy) { images.removeAll { $0.id == a.id } } } label: {
+                                        Image(systemName: "xmark.circle.fill").symbolRenderingMode(.palette)
+                                            .foregroundStyle(.white, .black.opacity(0.6))
+                                    }
+                                    .offset(x: 5, y: -5)
+                                }
+                        }
+                    }
+                    .padding(.top, 6).padding(.horizontal, 4)
+                }
+            }
+            HStack(alignment: .bottom, spacing: 8) {
+                PhotosPicker(selection: $picks, maxSelectionCount: 4, matching: .images) {
+                    Image(systemName: "plus")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(Theme.muted)
+                        .frame(width: 36, height: 36)
+                        .background(Theme.raised, in: Circle())
+                }
+                TextField(busy ? "Add to the conversation" : "Message Claude", text: $text, axis: .vertical)
+                    .font(.system(size: 17))
+                    .foregroundStyle(Theme.text)
+                    .lineLimit(1...8)
+                    .focused($focused)
+                    .padding(.vertical, 8)
+                    .tint(Theme.amber)
+                sendButton
+            }
+            .padding(.leading, 6)
+            .padding(.trailing, 6)
+            .padding(.vertical, 6)
+            .background(Theme.surface, in: .rect(cornerRadius: 24, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(focused ? Theme.amber.opacity(0.35) : Theme.line))
+        }
+        .padding(.horizontal, 12)
+        .padding(.top, 8)
+        .padding(.bottom, 8)
+        .background(
+            LinearGradient(colors: [Theme.ground.opacity(0), Theme.ground, Theme.ground], startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea()
+        )
+        .animation(.snappy(duration: 0.25), value: suggestions.map(\.name))
+        .animation(.snappy(duration: 0.25), value: canSend)
+        .onChange(of: picks) { load() }
+        .onAppear { if autofocus { focused = true } }
+    }
+
+    private var canSend: Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !images.isEmpty }
+
+    @ViewBuilder private var sendButton: some View {
+        if busy && !canSend {
+            Button(action: onStop) {
+                Image(systemName: "stop.fill").font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(Theme.text)
+                    .frame(width: 36, height: 36)
+                    .background(Theme.raised, in: Circle())
+                    .overlay(Circle().strokeBorder(Theme.amber.opacity(0.5)))
+            }
+            .transition(.scale.combined(with: .opacity))
+        } else {
+            Button {
+                let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard canSend else { return }
+                onSend(t, images)
+                text = ""
+                withAnimation(.snappy) { images = [] }
+                picks = []
+            } label: {
+                Image(systemName: "arrow.up").font(.system(size: 16, weight: .bold))
+                    .foregroundStyle(canSend ? Theme.ground : Theme.faint)
+                    .frame(width: 36, height: 36)
+                    .background(canSend ? Theme.amber : Theme.raised, in: Circle())
+            }
+            .disabled(!canSend)
+            .transition(.scale.combined(with: .opacity))
+        }
+    }
+
+    private var suggestions: [SlashCommand] {
+        guard text.hasPrefix("/"), !text.contains(" ") else { return [] }
+        let q = text.dropFirst().lowercased()
+        let all = store.commands[project] ?? store.commands.values.first ?? []
+        return Array(all.filter { q.isEmpty || $0.name.lowercased().contains(q) }
+            .sorted { ($0.name.lowercased().hasPrefix(q) ? 0 : 1, $0.name) < ($1.name.lowercased().hasPrefix(q) ? 0 : 1, $1.name) }
+            .prefix(30))
+    }
+
+    private func load() {
+        let items = picks
+        Task {
+            var out: [Attachment] = []
+            for p in items {
+                if let d = try? await p.loadTransferable(type: Data.self), let ui = UIImage(data: d), let a = Attachment(image: ui) {
+                    out.append(a)
+                }
+            }
+            withAnimation(.snappy) { images = out }
+        }
+    }
+}

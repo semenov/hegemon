@@ -1,0 +1,51 @@
+name: Tower
+options:
+  bundleIdPrefix: ai.semenov
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+
+configFiles:
+  Debug: Local.xcconfig
+  Release: Local.xcconfig
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    CODE_SIGN_STYLE: Automatic
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+
+targets:
+  Tower:
+    type: application
+    platform: iOS
+    sources:
+      - path: Tower
+    info:
+      path: Tower/Info.plist
+      properties:
+        CFBundleURLTypes:
+          - CFBundleURLName: ai.semenov.tower
+            CFBundleURLSchemes: [tower]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ai.semenov.tower
+        PRODUCT_NAME: Tower
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Tower
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_NSCameraUsageDescription: Scan the code `tower pair` shows on your Mac.
+        INFOPLIST_KEY_NSPhotoLibraryUsageDescription: Send pictures to Claude.
+        INFOPLIST_KEY_UIUserInterfaceStyle: Dark
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+
+schemes:
+  Tower:
+    build:
+      targets:
+        Tower: all
+    run:
+      config: Debug

@@ -1,0 +1,232 @@
+import Foundation
+
+/// Any JSON value: tool inputs are whatever the tool takes.
+enum JSONValue: Codable, Equatable, Sendable {
+    case string(String), number(Double), bool(Bool), object([String: JSONValue]), array([JSONValue]), null
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if c.decodeNil() { self = .null }
+        else if let b = try? c.decode(Bool.self) { self = .bool(b) }
+        else if let n = try? c.decode(Double.self) { self = .number(n) }
+        else if let s = try? c.decode(String.self) { self = .string(s) }
+        else if let a = try? c.decode([JSONValue].self) { self = .array(a) }
+        else { self = .object(try c.decode([String: JSONValue].self)) }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.singleValueContainer()
+        switch self {
+        case .string(let s): try c.encode(s)
+        case .number(let n): try c.encode(n)
+        case .bool(let b): try c.encode(b)
+        case .object(let o): try c.encode(o)
+        case .array(let a): try c.encode(a)
+        case .null: try c.encodeNil()
+        }
+    }
+
+    subscript(key: String) -> JSONValue? {
+        if case .object(let o) = self { return o[key] }
+        return nil
+    }
+
+    var string: String? {
+        switch self {
+        case .string(let s): s
+        case .number(let n): n == n.rounded() ? String(Int(n)) : String(n)
+        case .bool(let b): String(b)
+        default: nil
+        }
+    }
+
+    var array: [JSONValue] { if case .array(let a) = self { a } else { [] } }
+    var bool: Bool? { if case .bool(let b) = self { b } else { nil } }
+
+    /// Pretty JSON, for tools without a dedicated view.
+    var pretty: String {
+        guard let data = try? JSONEncoder.pretty.encode(self) else { return "" }
+        return String(decoding: data, as: UTF8.self)
+    }
+}
+
+extension JSONEncoder {
+    static let pretty: JSONEncoder = {
+        let e = JSONEncoder()
+        e.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        return e
+    }()
+}
+
+struct Item: Codable, Identifiable, Equatable, Sendable {
+    var id: String
+    var kind: String // user | text | thinking | tool | ask | notice | turn
+    var text: String?
+    var state: String?
+    var ts: Date?
+    var images: [String]?
+    var tool: String?
+    var toolId: String?
+    var input: JSONValue?
+    var inputRaw: String?
+    var result: String?
+    var parent: String?
+    var requestId: String?
+    var answer: String?
+    var durationMs: Int?
+    var costUsd: Double?
+    var error: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id, kind, text, state, ts, images, tool, input, result, parent, answer, error
+        case toolId = "tool_id", inputRaw = "input_raw", requestId = "request_id"
+        case durationMs = "duration_ms", costUsd = "cost_usd"
+    }
+}
+
+struct ChatState: Codable, Equatable, Sendable {
+    var status: String = "idle"
+    var activity: String?
+    var since: Date?
+    var turnStart: Date?
+    var thinkingTokens: Int?
+    var outputTokens: Int?
+    var running: Bool = false
+    var queued: Int?
+
+    enum CodingKeys: String, CodingKey {
+        case status, activity, since, running, queued
+        case turnStart = "turn_start", thinkingTokens = "thinking_tokens", outputTokens = "output_tokens"
+    }
+
+    var busy: Bool { status != "idle" }
+}
+
+struct ChatMeta: Codable, Equatable, Sendable {
+    var id: String
+    var project: String
+    var title: String
+    var created: Date?
+    var updated: Date?
+    var model: String?
+    var modelId: String?
+    var costUsd: Double?
+
+    enum CodingKeys: String, CodingKey {
+        case id, project, title, created, updated, model
+        case modelId = "model_id", costUsd = "cost_usd"
+    }
+}
+
+struct ChatSummary: Codable, Identifiable, Equatable, Sendable {
+    var id: String
+    var project: String
+    var title: String
+    var updated: Date?
+    var model: String?
+    var modelId: String?
+    var status: String
+    var activity: String?
+    var preview: String?
+    var waiting: Bool?
+
+    enum CodingKeys: String, CodingKey {
+        case id, project, title, updated, model, status, activity, preview, waiting
+        case modelId = "model_id"
+    }
+
+    var busy: Bool { status != "idle" }
+}
+
+struct Project: Codable, Identifiable, Equatable, Sendable {
+    var name: String
+    var description: String?
+    var modified: Date?
+    var lastChat: Date?
+    var chats: Int?
+    var git: Bool?
+    var id: String { name }
+
+    enum CodingKeys: String, CodingKey {
+        case name, description, modified, chats, git
+        case lastChat = "last_chat"
+    }
+}
+
+struct SlashCommand: Codable, Identifiable, Equatable, Sendable {
+    var name: String
+    var description: String?
+    var argumentHint: String?
+    var id: String { name }
+}
+
+/// Subscription limits from Claude's rate_limit_event.
+struct Limits: Codable, Equatable, Sendable {
+    struct Window: Codable, Equatable, Sendable {
+        var utilization: Double?
+        var resetsAt: Double?
+    }
+    var unifiedWindows: [String: Window]?
+
+    var fiveHour: Double? { unifiedWindows?["five_hour"]?.utilization }
+    var week: Double? { unifiedWindows?["seven_day"]?.utilization }
+}
+
+/// Pushed by the Mac.
+struct PushHeader: Decodable { let t: String; let chat: String? }
+struct ListPush: Decodable { let chats: [ChatSummary]; let limits: Limits? }
+struct SnapPush: Decodable {
+    let chat: String
+    let seq: Int
+    let items: [Item]
+    let state: ChatState
+    let meta: ChatMeta
+    let truncated: Bool?
+}
+struct EventsPush: Decodable { let chat: String; let events: [ChatEvent] }
+struct ChatEvent: Decodable {
+    let seq: Int
+    let op: String
+    let item: Item?
+    let id: String?
+    let field: String?
+    let s: String?
+    let state: ChatState?
+    let meta: ChatMeta?
+}
+
+enum Coding {
+    static let decoder: JSONDecoder = {
+        let d = JSONDecoder()
+        d.dateDecodingStrategy = .custom { dec in
+            let s = try dec.singleValueContainer().decode(String.self)
+            if let d = iso.date(from: s) ?? isoPlain.date(from: s) { return d }
+            return .distantPast
+        }
+        return d
+    }()
+    nonisolated(unsafe) static let iso: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return f
+    }()
+    nonisolated(unsafe) static let isoPlain = ISO8601DateFormatter()
+}
+
+/// Short model names for the UI.
+enum Models {
+    static let choices: [(id: String, label: String)] = [("", "Default"), ("opus", "Opus"), ("sonnet", "Sonnet"), ("haiku", "Haiku")]
+
+    static func label(_ meta: (model: String?, modelId: String?)) -> String {
+        if let id = meta.modelId, !id.isEmpty {
+            // claude-opus-5-5 → Opus 5.5
+            let parts = id.replacingOccurrences(of: "claude-", with: "").split(separator: "-")
+            if let name = parts.first {
+                let ver = parts.dropFirst().prefix(2).filter { $0.allSatisfy(\.isNumber) }.joined(separator: ".")
+                return name.capitalized + (ver.isEmpty ? "" : " " + ver)
+            }
+        }
+        if let m = meta.model, !m.isEmpty { return m.capitalized }
+        return "Default"
+    }
+}

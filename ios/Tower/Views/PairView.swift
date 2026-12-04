@@ -1,0 +1,112 @@
+import AVFoundation
+import SwiftUI
+import VisionKit
+
+/// First run: pair with a Mac by scanning `tower pair`'s code or pasting its link.
+struct PairView: View {
+    @Environment(AppStore.self) private var store
+    var link: PairLink?
+    @State private var pasted = ""
+    @State private var pairing: PairLink?
+    @State private var error: String?
+    @State private var scanning = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Spacer(minLength: 20)
+            Beacon(mode: pairing != nil && error == nil ? .working : .idle, size: 16)
+            Text("Tower")
+                .font(.system(size: 40, weight: .bold))
+                .foregroundStyle(Theme.text)
+            Text("Chat with Claude Code on your Mac. On the Mac, run `tower pair` and scan the code it shows.")
+                .font(.system(size: 17))
+                .foregroundStyle(Theme.muted)
+                .lineSpacing(3)
+
+            if scanning, DataScannerViewController.isSupported {
+                QRScanner { code in
+                    if let l = PairLink(code) { scanning = false; start(l) }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .frame(height: 300)
+            } else if pairing == nil || error != nil {
+                Button {
+                    Haptics.tap()
+                    scanning = true
+                } label: {
+                    Label("Scan the code", systemImage: "qrcode.viewfinder").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(AmberButton())
+                .padding(.top, 8)
+            }
+
+            if let pairing, error == nil {
+                HStack(spacing: 10) {
+                    ProgressView().tint(Theme.amber)
+                    Text("Connecting to \(pairing.name)…").foregroundStyle(Theme.text)
+                }
+            }
+
+            HStack(spacing: 8) {
+                TextField("Or paste the tower:// link", text: $pasted)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .font(.system(size: 14, design: .monospaced))
+                    .padding(12)
+                    .background(Theme.surface, in: .rect(cornerRadius: 12, style: .continuous))
+                    .onSubmit(pastePair)
+                if !pasted.isEmpty {
+                    Button("Pair", action: pastePair).buttonStyle(QuietButton()).frame(width: 72)
+                }
+            }
+            if let error {
+                Text(error).font(.system(size: 14)).foregroundStyle(Theme.red)
+            }
+            Spacer()
+        }
+        .padding(24)
+        .background(Theme.ground)
+        .onAppear { if let link { start(link) } }
+        .onChange(of: link?.macID) { if let link { start(link) } }
+    }
+
+    private func pastePair() {
+        if let l = PairLink(pasted) { start(l) } else { error = "That isn't a link from `tower pair`." }
+    }
+
+    private func start(_ l: PairLink) {
+        pairing = l
+        error = nil
+        Task {
+            do {
+                try await store.pair(l)
+                Haptics.done()
+            } catch {
+                self.error = error.localizedDescription
+            }
+        }
+    }
+}
+
+struct QRScanner: UIViewControllerRepresentable {
+    let onCode: (String) -> Void
+
+    func makeUIViewController(context: Context) -> DataScannerViewController {
+        let vc = DataScannerViewController(recognizedDataTypes: [.barcode(symbologies: [.qr])],
+                                           qualityLevel: .balanced, isHighlightingEnabled: true)
+        vc.delegate = context.coordinator
+        try? vc.startScanning()
+        return vc
+    }
+
+    func updateUIViewController(_ vc: DataScannerViewController, context: Context) {}
+    func makeCoordinator() -> Coordinator { Coordinator(onCode: onCode) }
+
+    final class Coordinator: NSObject, DataScannerViewControllerDelegate {
+        let onCode: (String) -> Void
+        init(onCode: @escaping (String) -> Void) { self.onCode = onCode }
+        func dataScanner(_ scanner: DataScannerViewController, didAdd items: [RecognizedItem], allItems: [RecognizedItem]) {
+            for case .barcode(let b) in items { if let s = b.payloadStringValue { onCode(s) } }
+        }
+    }
+}

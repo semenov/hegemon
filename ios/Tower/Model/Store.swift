@@ -1,0 +1,465 @@
+import Foundation
+import Observation
+import SwiftUI
+import UIKit
+
+/// The app's state: the paired Mac, the live connection to it, the chat list and open chats.
+/// The Mac pushes everything (list, snapshots, events) over the encrypted channel; this applies it.
+@MainActor @Observable
+final class AppStore {
+    enum Connection: Equatable { case online, connecting, offline(String) }
+
+    var mac: PairedMac? = Macs.current
+    var connection: Connection = .connecting
+    var chats: [ChatSummary] = []
+    var listLoaded = false
+    var limits: Limits?
+    var projects: [Project] = []
+    var commands: [String: [SlashCommand]] = [:]
+
+    @ObservationIgnored private var conn: RelayConnection?
+    @ObservationIgnored private var listenTask: Task<Void, Never>?
+    @ObservationIgnored private var reconnectTask: Task<Void, Never>?
+    @ObservationIgnored private var healthTask: Task<Void, Never>?
+    @ObservationIgnored private var open: [String: WeakChat] = [:]
+    @ObservationIgnored private var active = false
+
+    private struct WeakChat { weak var model: ChatModel? }
+
+    // MARK: Lifecycle
+
+    func start() {
+        guard let mac else { return }
+        if conn == nil {
+            let c = RelayConnection.shared(for: mac)
+            conn = c
+            listenTask = Task { [weak self] in
+                for await ev in c.events {
+                    guard let self else { return }
+                    switch ev {
+                    case .push(let data): self.handlePush(data)
+                    case .lost:
+                        if self.connection == .online { self.connection = .connecting }
+                        self.reconnect()
+                    }
+                }
+            }
+        }
+        active = true
+        reconnect()
+        healthTask?.cancel()
+        healthTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(15))
+                guard let self, self.active, self.connection == .online, let conn = self.conn else { continue }
+                // A request pings a connection that was quiet for a while; a dead one drops and reconnects.
+                _ = try? await conn.request("GET", "/api/version", body: nil, timeout: 8)
+            }
+        }
+    }
+
+    func pause() {
+        active = false
+        healthTask?.cancel()
+    }
+
+    /// Subscribes again (list and open chats), retrying until it works while the app is active.
+    func reconnect() {
+        guard reconnectTask == nil else { return }
+        reconnectTask = Task { [weak self] in
+            var delay = 0.5
+            while let self, self.active, !Task.isCancelled {
+                do {
+                    try await self.subscribeAll()
+                    self.connection = .online
+                    break
+                } catch {
+                    if case RelayConnection.RelayError.notPaired = error {
+                        self.connection = .offline(error.localizedDescription)
+                        break
+                    }
+                    self.connection = .offline(error.localizedDescription)
+                    try? await Task.sleep(for: .seconds(delay))
+                    delay = min(delay * 2, 8)
+                    if self.connection != .online { self.connection = .connecting }
+                }
+            }
+            self?.reconnectTask = nil
+        }
+    }
+
+    private func subscribeAll() async throws {
+        guard let conn else { throw RelayConnection.RelayError.notPaired }
+        try await conn.connectIfNeeded()
+        try await call("SUB", "/chats", timeout: 15)
+        for (id, w) in open {
+            guard let m = w.model else { open[id] = nil; continue }
+            try await call("SUB", "/chats/\(id)", body: ["after": m.seq], timeout: 15)
+        }
+        Task { await loadProjects() }
+    }
+
+    // MARK: Requests
+
+    @discardableResult
+    func call(_ method: String, _ path: String, body: [String: Any]? = nil, timeout: TimeInterval = 20) async throws -> Data {
+        guard let conn else { throw RelayConnection.RelayError.notPaired }
+        let data = try body.map { try JSONSerialization.data(withJSONObject: $0) }
+        let (status, resp) = try await conn.request(method, path, body: data, timeout: timeout)
+        guard (200..<300).contains(status) else {
+            let msg = (try? JSONSerialization.jsonObject(with: resp) as? [String: Any])?["error"] as? String
+            throw StoreError.server(msg ?? "The Mac answered \(status).")
+        }
+        return resp
+    }
+
+    enum StoreError: LocalizedError {
+        case server(String)
+        var errorDescription: String? { if case .server(let s) = self { s } else { nil } }
+    }
+
+    func loadProjects() async {
+        guard let data = try? await call("GET", "/api/projects"),
+              let ps = try? Coding.decoder.decode([Project].self, from: data) else { return }
+        projects = ps
+    }
+
+    func loadCommands(project: String) async {
+        guard commands[project] == nil,
+              let data = try? await call("GET", "/api/commands?project=" + (project.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "")),
+              let cs = try? Coding.decoder.decode([SlashCommand].self, from: data) else { return }
+        commands[project] = cs
+    }
+
+    // MARK: Chats
+
+    /// The model for a chat, subscribed while someone holds it.
+    func chat(_ id: String) -> ChatModel {
+        if let m = open[id]?.model { return m }
+        let m = ChatModel(id: id, store: self)
+        if let s = chats.first(where: { $0.id == id }) {
+            m.meta = ChatMeta(id: id, project: s.project, title: s.title, model: s.model, modelId: s.modelId)
+        }
+        open[id] = WeakChat(model: m)
+        Task { try? await call("SUB", "/chats/\(id)", body: ["after": 0]) }
+        return m
+    }
+
+    func close(_ id: String) {
+        guard open[id] != nil else { return }
+        open[id] = nil
+        Task { try? await call("UNSUB", "/chats/\(id)") }
+    }
+
+    /// Starts a chat in a project with its first message; returns its id.
+    func createChat(project: String, text: String, images: [Attachment], model: String?) async throws -> String {
+        var body: [String: Any] = ["project": project, "text": text, "client_id": UUID().uuidString,
+                                   "images": images.map(\.json)]
+        if let model { body["model"] = model }
+        let data = try await call("POST", "/api/chats", body: body, timeout: 40)
+        let s = try Coding.decoder.decode(ChatSummary.self, from: data)
+        if !chats.contains(where: { $0.id == s.id }) { chats.insert(s, at: 0) }
+        Haptics.send()
+        return s.id
+    }
+
+    func delete(_ id: String) {
+        chats.removeAll { $0.id == id }
+        Task { try? await call("DELETE", "/api/chats/\(id)") }
+    }
+
+    // MARK: Pairing
+
+    func pair(_ link: PairLink) async throws {
+        let name = UIDevice.current.name
+        let m = try await RelayConnection.pair(link, phoneName: name)
+        conn = nil
+        listenTask?.cancel()
+        mac = m
+        chats = []
+        listLoaded = false
+        start()
+    }
+
+    func unpair() {
+        guard let mac else { return }
+        Task { try? await call("POST", "/api/unpair") }
+        RelayConnection.drop(mac.id)
+        Macs.remove(mac.id)
+        conn = nil
+        listenTask?.cancel()
+        self.mac = nil
+        chats = []
+    }
+
+    // MARK: Pushes
+
+    private func handlePush(_ data: Data) {
+        guard let h = try? Coding.decoder.decode(PushHeader.self, from: data) else { return }
+        switch h.t {
+        case "list":
+            guard let l = try? Coding.decoder.decode(ListPush.self, from: data) else {
+                Log.add("list: can't decode"); return
+            }
+            withAnimation(.snappy) { chats = l.chats }
+            if let lim = l.limits { limits = lim }
+            listLoaded = true
+        case "snap":
+            do {
+                let s = try Coding.decoder.decode(SnapPush.self, from: data)
+                open[s.chat]?.model?.apply(s)
+            } catch {
+                Log.add("snapshot: \(error)")
+            }
+        case "evs":
+            guard let e = try? Coding.decoder.decode(EventsPush.self, from: data) else {
+                Log.add("events: can't decode"); return
+            }
+            open[e.chat]?.model?.apply(e.events)
+        default:
+            break
+        }
+    }
+}
+
+/// A picture to send: full size for Claude, a small preview for the chat.
+struct Attachment: Identifiable, Equatable {
+    let id = UUID()
+    let data: Data // JPEG
+    let thumb: Data
+    let preview: UIImage
+
+    var json: [String: Any] {
+        ["data": data.base64EncodedString(), "media_type": "image/jpeg", "thumb": thumb.base64EncodedString()]
+    }
+
+    init?(image: UIImage) {
+        guard let full = image.scaled(maxSide: 1568).jpegData(compressionQuality: 0.82),
+              let small = image.scaled(maxSide: 240).jpegData(compressionQuality: 0.7) else { return nil }
+        data = full
+        thumb = small
+        preview = image.scaled(maxSide: 240)
+    }
+}
+
+extension UIImage {
+    func scaled(maxSide: CGFloat) -> UIImage {
+        let scale = min(1, maxSide / max(size.width, size.height))
+        let target = CGSize(width: (size.width * scale).rounded(), height: (size.height * scale).rounded())
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: target, format: format).image { _ in draw(in: CGRect(origin: .zero, size: target)) }
+    }
+}
+
+enum Haptics {
+    static func send() { UIImpactFeedbackGenerator(style: .medium).impactOccurred(intensity: 0.7) }
+    static func tap() { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+    static func done() { UINotificationFeedbackGenerator().notificationOccurred(.success) }
+    static func attention() { UINotificationFeedbackGenerator().notificationOccurred(.warning) }
+}
+
+// MARK: - One chat
+
+/// An item as the chat shows it. Text that streams in is revealed smoothly: `shown` catches up
+/// with the text at reading pace, faster when it falls behind.
+@MainActor @Observable
+final class ItemBox: Identifiable {
+    let id: String
+    var item: Item
+    var shown: Int
+    var count: Int
+
+    init(_ item: Item, revealed: Bool) {
+        id = item.id
+        self.item = item
+        let n = item.text?.count ?? 0
+        count = n
+        shown = revealed ? n : 0
+    }
+
+    var visibleText: String {
+        guard let t = item.text else { return "" }
+        return shown >= count ? t : String(t.prefix(shown))
+    }
+
+    var revealing: Bool { shown < count }
+}
+
+@MainActor @Observable
+final class ChatModel: Identifiable {
+    let id: String
+    var meta: ChatMeta
+    var state = ChatState()
+    var seq = 0
+    var loaded = false
+    var truncated = false
+    var boxes: [ItemBox] = []
+    /// Bumped on every visible change, so the list can stay pinned to the bottom.
+    var tick = 0
+
+    @ObservationIgnored private var index: [String: Int] = [:]
+    @ObservationIgnored private weak var store: AppStore?
+    @ObservationIgnored private var revealTask: Task<Void, Never>?
+
+    init(id: String, store: AppStore) {
+        self.id = id
+        self.store = store
+        meta = ChatMeta(id: id, project: "", title: "")
+    }
+
+    /// Top-level items (a subagent's tool calls show inside its card).
+    var visible: [ItemBox] { boxes.filter { $0.item.parent == nil } }
+
+    func children(of toolID: String?) -> [ItemBox] {
+        guard let toolID else { return [] }
+        return boxes.filter { $0.item.parent == toolID }
+    }
+
+    // MARK: Applying pushes
+
+    func apply(_ s: SnapPush) {
+        boxes = s.items.map { ItemBox($0, revealed: true) }
+        reindex()
+        state = s.state
+        meta = s.meta
+        seq = s.seq
+        truncated = s.truncated ?? false
+        loaded = true
+        tick += 1
+    }
+
+    func apply(_ events: [ChatEvent]) {
+        for ev in events {
+            if ev.seq <= seq { continue } // already applied (a catch-up overlapping a snapshot)
+            seq = ev.seq
+            switch ev.op {
+            case "put":
+                guard let it = ev.item else { continue }
+                put(it)
+            case "append":
+                guard let id = ev.id, let i = index[id], let s = ev.s else { continue }
+                let b = boxes[i]
+                if ev.field == "input_raw" {
+                    b.item.inputRaw = (b.item.inputRaw ?? "") + s
+                } else {
+                    b.item.text = (b.item.text ?? "") + s
+                    b.count += s.count
+                    startRevealing()
+                }
+            case "del":
+                guard let id = ev.id, let i = index[id] else { continue }
+                boxes.remove(at: i)
+                reindex()
+            case "state":
+                if let st = ev.state {
+                    let wasBusy = state.busy
+                    state = st
+                    if wasBusy && !st.busy { Haptics.done() }
+                }
+            case "meta":
+                if let m = ev.meta { meta = m }
+            default:
+                break
+            }
+        }
+        loaded = true
+        tick += 1
+    }
+
+    private func put(_ it: Item) {
+        if let i = index[it.id] {
+            let b = boxes[i]
+            let oldCount = b.count
+            b.item = it
+            b.count = it.text?.count ?? 0
+            if b.count < oldCount || b.shown > b.count { b.shown = b.count }
+            if b.revealing { startRevealing() }
+        } else {
+            // New prose streams in from nothing; anything else appears whole.
+            let streams = (it.kind == "text" || it.kind == "thinking") && it.state == "streaming"
+            let b = ItemBox(it, revealed: !streams)
+            index[it.id] = boxes.count
+            if it.kind == "user", let i = boxes.lastIndex(where: { $0.id.hasPrefix("local-") && $0.item.text == it.text }) {
+                // Our optimistic copy: replace it in place.
+                boxes[i] = b
+                reindex()
+            } else {
+                boxes.append(b)
+            }
+            if it.kind == "ask", it.state == "pending" { Haptics.attention() }
+        }
+    }
+
+    private func reindex() {
+        index = [:]
+        for (i, b) in boxes.enumerated() { index[b.id] = i }
+    }
+
+    private func startRevealing() {
+        guard revealTask == nil else { return }
+        revealTask = Task { [weak self] in
+            while let self, !Task.isCancelled {
+                var any = false
+                for b in self.boxes where b.revealing {
+                    let backlog = b.count - b.shown
+                    // ~120 chars/s at rest, catching up quickly when far behind.
+                    let step = max(2, Int((Double(backlog) * 0.09).rounded(.up)))
+                    b.shown = min(b.count, b.shown + step)
+                    any = true
+                }
+                if !any { break }
+                self.tick += 1
+                try? await Task.sleep(for: .milliseconds(16))
+            }
+            self?.revealTask = nil
+        }
+    }
+
+    // MARK: Actions
+
+    func send(_ text: String, images: [Attachment]) {
+        let clientID = UUID().uuidString
+        let local = Item(id: "local-" + clientID, kind: "user", text: text, state: "sending", ts: .now,
+                         images: images.map { $0.thumb.base64EncodedString() })
+        boxes.append(ItemBox(local, revealed: true))
+        reindex()
+        tick += 1
+        Haptics.send()
+        Task {
+            do {
+                try await store?.call("POST", "/api/chats/\(id)/messages",
+                                      body: ["text": text, "client_id": clientID, "images": images.map(\.json)], timeout: 40)
+            } catch {
+                if let i = index["local-" + clientID] {
+                    boxes[i].item.state = "failed"
+                    boxes[i].item.error = error.localizedDescription
+                }
+            }
+        }
+    }
+
+    func interrupt() {
+        Haptics.tap()
+        Task { try? await store?.call("POST", "/api/chats/\(id)/interrupt") }
+    }
+
+    func answer(_ ask: Item, allow: Bool, answers: [String: String]? = nil, message: String? = nil) {
+        guard let rid = ask.requestId else { return }
+        Haptics.tap()
+        if let i = index[ask.id] {
+            boxes[i].item.state = allow ? (answers == nil ? "allowed" : "answered") : "denied"
+            if let answers { boxes[i].item.answer = answers.values.sorted().joined(separator: ", ") }
+        }
+        var body: [String: Any] = ["request_id": rid, "allow": allow]
+        if let answers { body["answers"] = answers }
+        if let message { body["message"] = message }
+        Task { try? await store?.call("POST", "/api/chats/\(id)/answer", body: body) }
+    }
+
+    func setModel(_ model: String) {
+        Haptics.tap()
+        meta.model = model
+        Task { try? await store?.call("PATCH", "/api/chats/\(id)", body: ["model": model]) }
+    }
+}

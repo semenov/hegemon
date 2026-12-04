@@ -274,3 +274,26 @@ func dialPhone(t *testing.T, relay, macID string, macKey []byte, phone *ecdh.Pri
 	}
 	return p
 }
+
+// TestSend sends one message as a phone (for watching the app): TOWER_E2E_LINK, TOWER_SEND_CHAT
+// (or TOWER_SEND_PROJECT for a new chat), TOWER_SEND_TEXT.
+func TestSend(t *testing.T) {
+	link := os.Getenv("TOWER_E2E_LINK")
+	if link == "" || os.Getenv("TOWER_SEND_TEXT") == "" {
+		t.Skip("not set")
+	}
+	u, _ := url.Parse(link)
+	q := u.Query()
+	b64 := base64.RawURLEncoding
+	macKey, _ := b64.DecodeString(q.Get("key"))
+	secret, _ := b64.DecodeString(q.Get("secret"))
+	phone, _ := ecdh.X25519().GenerateKey(rand.Reader)
+	p := dialPhone(t, q.Get("relay"), q.Get("mac"), macKey, phone, secret)
+	text := os.Getenv("TOWER_SEND_TEXT")
+	if chat := os.Getenv("TOWER_SEND_CHAT"); chat != "" {
+		p.call(t, "POST", "/api/chats/"+chat+"/messages", map[string]any{"text": text})
+		return
+	}
+	r := p.call(t, "POST", "/api/chats", map[string]any{"project": os.Getenv("TOWER_SEND_PROJECT"), "text": text, "model": os.Getenv("TOWER_SEND_MODEL")})
+	fmt.Println("CHAT", r["body"].(map[string]any)["id"])
+}

@@ -1,0 +1,355 @@
+import SwiftUI
+
+enum Route: Hashable {
+    case chat(String)
+    case draft(String) // a project, before the first message
+}
+
+struct RootView: View {
+    @Environment(AppStore.self) private var store
+    @Environment(\.scenePhase) private var phase
+    @State private var path: [Route] = []
+    @State private var pairLink: PairLink?
+
+    var body: some View {
+        Group {
+            if store.mac == nil {
+                PairView(link: pairLink)
+            } else {
+                NavigationStack(path: $path) {
+                    ChatListView(path: $path)
+                        .navigationDestination(for: Route.self) { r in
+                            switch r {
+                            case .chat(let id): ChatScreen(id: id)
+                            case .draft(let project): DraftChatView(project: project, path: $path)
+                            }
+                        }
+                }
+            }
+        }
+        .tint(Theme.amber)
+        .preferredColorScheme(.dark)
+        .onOpenURL { url in
+            if let l = PairLink(url.absoluteString) {
+                pairLink = l
+                if store.mac != nil { Task { try? await store.pair(l) } }
+            }
+        }
+        .onChange(of: phase, initial: true) {
+            if phase == .active { store.start() } else if phase == .background { store.pause() }
+        }
+        .task {
+            #if DEBUG
+            if let s = UserDefaults.standard.string(forKey: "pairLink"), let l = PairLink(s), store.mac?.id != l.macID {
+                try? await store.pair(l)
+            }
+            if let id = UserDefaults.standard.string(forKey: "openChat") {
+                path = [id.hasPrefix("draft:") ? .draft(String(id.dropFirst(6))) : .chat(id)]
+            }
+            #endif
+        }
+    }
+}
+
+struct ChatListView: View {
+    @Environment(AppStore.self) private var store
+    @Binding var path: [Route]
+    @State private var newChat = false
+
+    var body: some View {
+        List {
+            ConnectionBadge()
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+                .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 6, trailing: 16))
+            if !store.listLoaded && store.chats.isEmpty {
+                HStack { Spacer(); ProgressView().tint(Theme.muted); Spacer() }
+                    .listRowBackground(Color.clear).padding(.top, 80)
+            } else if store.chats.isEmpty {
+                empty.listRowBackground(Color.clear)
+            }
+            ForEach(store.chats) { c in
+                Button {
+                    path.append(.chat(c.id))
+                } label: {
+                    ChatRow(chat: c)
+                }
+                .listRowBackground(Theme.ground)
+                .listRowSeparatorTint(Theme.line)
+                .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
+                .swipeActions {
+                    Button(role: .destructive) { store.delete(c.id) } label: { Label("Delete", systemImage: "trash") }
+                }
+            }
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(Theme.ground)
+        .navigationTitle("Tower")
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    if let mac = store.mac { Text("Paired with \(mac.name)") }
+                    if let l = store.limits, let f = l.fiveHour {
+                        Text("5-hour limit: \(Int(f * 100))% used")
+                        if let w = l.week { Text("Week: \(Int(w * 100))% used") }
+                    }
+                    Button(role: .destructive) { store.unpair() } label: { Label("Forget this Mac", systemImage: "xmark.circle") }
+                } label: {
+                    Image(systemName: "ellipsis.circle").foregroundStyle(Theme.muted)
+                }
+            }
+        }
+        .safeAreaInset(edge: .bottom) {
+            Button {
+                Haptics.tap()
+                newChat = true
+            } label: {
+                Label("New chat", systemImage: "plus")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(Theme.ground)
+                    .padding(.horizontal, 22)
+                    .padding(.vertical, 14)
+                    .background(Theme.amber, in: Capsule())
+                    .shadow(color: Theme.amber.opacity(0.35), radius: 16, y: 6)
+            }
+            .padding(.bottom, 8)
+        }
+        .sheet(isPresented: $newChat) {
+            ProjectPicker { project in
+                newChat = false
+                path.append(.draft(project))
+            }
+            .presentationDetents([.large])
+            .presentationBackground(Theme.ground)
+        }
+    }
+
+    private var empty: some View {
+        VStack(spacing: 14) {
+            Beacon(mode: .idle, size: 14)
+            Text("No chats yet").font(.system(size: 20, weight: .semibold)).foregroundStyle(Theme.text)
+            Text("Start one in any project on \(store.mac?.name ?? "your Mac"). Claude works there in auto mode, and you follow along here.")
+                .font(.system(size: 15)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 100)
+        .padding(.horizontal, 24)
+    }
+}
+
+struct ChatRow: View {
+    let chat: ChatSummary
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Beacon(mode: Beacon.mode(status: chat.status, waiting: chat.waiting == true), size: 8)
+                .padding(.top, 2)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(chat.title)
+                        .font(.system(size: 16.5, weight: .semibold))
+                        .foregroundStyle(Theme.text)
+                        .lineLimit(1)
+                    Spacer(minLength: 8)
+                    Text(chat.updated?.short ?? "")
+                        .font(.system(size: 13).monospacedDigit())
+                        .foregroundStyle(Theme.faint)
+                }
+                Text(chat.project.isEmpty ? "Projects folder" : chat.project)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(Theme.amber.opacity(0.8))
+                Text(subtitle)
+                    .font(.system(size: 14.5))
+                    .foregroundStyle(chat.waiting == true ? Theme.amber : Theme.muted)
+                    .lineLimit(2)
+            }
+        }
+        .contentShape(Rectangle())
+    }
+
+    private var subtitle: String {
+        if chat.waiting == true { return "Waiting for your answer" }
+        if chat.busy, let a = chat.activity, !a.isEmpty { return a }
+        if chat.busy { return chat.status == "thinking" ? "Thinking…" : "Working…" }
+        return chat.preview ?? ""
+    }
+}
+
+struct ConnectionBadge: View {
+    @Environment(AppStore.self) private var store
+
+    var body: some View {
+        HStack(spacing: 6) {
+            switch store.connection {
+            case .online:
+                Circle().fill(Theme.green).frame(width: 7, height: 7)
+                Text(store.mac?.name ?? "").lineLimit(1)
+            case .connecting:
+                ProgressView().controlSize(.mini).tint(Theme.muted)
+                Text("Connecting")
+            case .offline:
+                Circle().fill(Theme.red).frame(width: 7, height: 7)
+                Text("Offline")
+            }
+        }
+        .font(.system(size: 13, weight: .medium))
+        .foregroundStyle(Theme.muted)
+        .animation(.snappy, value: store.connection)
+    }
+}
+
+/// Holds a chat's model while it is on screen (subscribed), and lets it go after.
+struct ChatScreen: View {
+    @Environment(AppStore.self) private var store
+    let id: String
+    @State private var model: ChatModel?
+
+    var body: some View {
+        Group {
+            if let model { ChatView(chat: model) } else { Theme.ground }
+        }
+        .onAppear { if model == nil { model = store.chat(id) } }
+        .onDisappear { store.close(id); model = nil }
+    }
+}
+
+struct ProjectPicker: View {
+    @Environment(AppStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    let onPick: (String) -> Void
+    @State private var query = ""
+    @State private var creating = false
+    @State private var newName = ""
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if !query.isEmpty, !filtered.contains(where: { $0.name.lowercased() == query.lowercased() }), Self.valid(slug) {
+                    Button { onPick("+" + slug) } label: {
+                        Label("New project \u{201C}\(slug)\u{201D}", systemImage: "folder.badge.plus").foregroundStyle(Theme.amber)
+                    }
+                    .listRowBackground(Theme.surface)
+                }
+                ForEach(filtered) { p in
+                    Button { onPick(p.name) } label: {
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack {
+                                Text(p.name).font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.text)
+                                if let n = p.chats, n > 0 {
+                                    Text("\(n)").font(.system(size: 12, weight: .semibold).monospacedDigit())
+                                        .foregroundStyle(Theme.amber)
+                                        .padding(.horizontal, 6).padding(.vertical, 1)
+                                        .background(Theme.amber.opacity(0.12), in: Capsule())
+                                }
+                            }
+                            if let d = p.description, !d.isEmpty {
+                                Text(d).font(.system(size: 13.5)).foregroundStyle(Theme.muted).lineLimit(2)
+                            }
+                        }
+                        .padding(.vertical, 3)
+                    }
+                    .listRowBackground(Theme.surface)
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background(Theme.ground)
+            .overlay { if store.projects.isEmpty { ProgressView().tint(Theme.muted) } }
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Find or name a project")
+            .navigationTitle("Choose a project")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            .task { await store.loadProjects() }
+        }
+    }
+
+    private var filtered: [Project] {
+        guard !query.isEmpty else { return store.projects }
+        let q = query.lowercased()
+        return store.projects.filter { $0.name.lowercased().contains(q) || ($0.description ?? "").lowercased().contains(q) }
+    }
+
+    private var slug: String {
+        query.lowercased().split(whereSeparator: { $0 == " " }).joined(separator: "-")
+            .filter { $0.isLetter || $0.isNumber || "-_.".contains($0) }
+    }
+
+    static func valid(_ s: String) -> Bool { s.range(of: #"^[a-z0-9][a-z0-9._-]{0,63}$"#, options: .regularExpression) != nil }
+}
+
+/// A chat before its first message: say what you want, and it starts.
+struct DraftChatView: View {
+    @Environment(AppStore.self) private var store
+    let project: String
+    @Binding var path: [Route]
+    @State private var model = ""
+    @State private var sending = false
+    @State private var error: String?
+
+    private var create: Bool { project.hasPrefix("+") }
+    private var name: String { create ? String(project.dropFirst()) : project }
+    private var info: Project? { store.projects.first { $0.name == name } }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Spacer()
+            Beacon(mode: sending ? .working : .idle, size: 12)
+            Text(name)
+                .font(.system(size: 30, weight: .bold))
+                .foregroundStyle(Theme.text)
+            Text(create ? "A new folder in your projects. Tell Claude what to build in it."
+                 : (info?.description ?? "What should Claude do here?"))
+                .font(.system(size: 16))
+                .foregroundStyle(Theme.muted)
+            if let error { Text(error).font(.system(size: 14)).foregroundStyle(Theme.red).padding(.top, 6) }
+            Spacer()
+            Spacer()
+        }
+        .padding(.horizontal, 24)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.ground)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            Composer(project: name, busy: false, autofocus: true) { text, images in
+                start(text, images)
+            }
+            .disabled(sending)
+        }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Picker("Model", selection: $model) { ForEach(Models.choices, id: \.id) { Text($0.label).tag($0.id) } }
+                } label: {
+                    Text(Models.label((model, nil)))
+                        .font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.amber)
+                        .padding(.horizontal, 10).padding(.vertical, 5)
+                        .background(Theme.amber.opacity(0.12), in: Capsule())
+                }
+            }
+        }
+        .task { await store.loadCommands(project: name) }
+    }
+
+    private func start(_ text: String, _ images: [Attachment]) {
+        sending = true
+        error = nil
+        Task {
+            do {
+                var body: [String: Any] = ["project": name, "create": create, "text": text, "client_id": UUID().uuidString,
+                                           "images": images.map(\.json)]
+                if !model.isEmpty { body["model"] = model }
+                let data = try await store.call("POST", "/api/chats", body: body, timeout: 40)
+                let s = try Coding.decoder.decode(ChatSummary.self, from: data)
+                Haptics.send()
+                var p = path
+                p.removeLast()
+                p.append(.chat(s.id))
+                var t = Transaction()
+                t.disablesAnimations = true
+                withTransaction(t) { path = p }
+            } catch {
+                self.error = error.localizedDescription
+                sending = false
+            }
+        }
+    }
+}
