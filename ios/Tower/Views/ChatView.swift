@@ -581,28 +581,35 @@ struct Composer: View {
                 .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.line))
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
-            if !images.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(images) { a in
-                            Image(uiImage: a.preview).resizable().scaledToFill()
-                                .frame(width: 64, height: 64)
-                                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                                .overlay(alignment: .topTrailing) {
-                                    Button { withAnimation(.snappy) { images.removeAll { $0.id == a.id } } } label: {
-                                        Image(systemName: "xmark.circle.fill").symbolRenderingMode(.palette)
-                                            .foregroundStyle(.white, .black.opacity(0.6))
-                                    }
-                                    .offset(x: 5, y: -5)
-                                }
-                        }
-                    }
-                    .padding(.top, 6).padding(.horizontal, 4)
-                }
-            }
             // One text field in a fixed place, so focus survives the switch: with the keyboard
             // up the buttons move to a row of their own under the text.
             VStack(alignment: .leading, spacing: 0) {
+                // Attached pictures sit in the box, above the text.
+                if !images.isEmpty {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            ForEach(images) { a in
+                                Image(uiImage: a.preview).resizable().scaledToFill()
+                                    .frame(width: 64, height: 64)
+                                    // Concentric with the box: its radius less the 6 pt margin.
+                                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                                    .overlay(alignment: .topTrailing) {
+                                        Button { withAnimation(.snappy) { images.removeAll { $0.id == a.id } } } label: {
+                                            Image(systemName: "xmark.circle.fill")
+                                                .font(.ui(17))
+                                                .symbolRenderingMode(.palette)
+                                                .foregroundStyle(.white, .black.opacity(0.6))
+                                                .padding(4)
+                                        }
+                                    }
+                                    .transition(.scale(scale: 0.8).combined(with: .opacity))
+                            }
+                        }
+                    }
+                    .scrollClipDisabled()
+                    .padding(.bottom, 6)
+                    .transition(.opacity)
+                }
                 HStack(alignment: .bottom, spacing: 8) {
                     if !expanded {
                         plusButton.matchedGeometryEffect(id: "plus", in: ns)
@@ -668,6 +675,19 @@ struct Composer: View {
             try? await Task.sleep(for: .seconds(2)); focused = true
             try? await Task.sleep(for: .seconds(2)); picking = true
             try? await Task.sleep(for: .seconds(3)); picking = false
+        }
+        .task {
+            // -demoAttach: two generated pictures in the composer, to check the layout.
+            guard UserDefaults.standard.bool(forKey: "demoAttach") else { return }
+            try? await Task.sleep(for: .seconds(1))
+            let colors: [(UIColor, UIColor)] = [(.systemPink, .systemPurple), (.systemTeal, .systemBlue)]
+            images = colors.compactMap { c in
+                let img = UIGraphicsImageRenderer(size: CGSize(width: 400, height: 300)).image { ctx in
+                    c.0.setFill(); ctx.fill(CGRect(x: 0, y: 0, width: 400, height: 300))
+                    c.1.setFill(); ctx.cgContext.fillEllipse(in: CGRect(x: 120, y: 60, width: 180, height: 180))
+                }
+                return Attachment(image: img)
+            }
         }
         #endif
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { n in
