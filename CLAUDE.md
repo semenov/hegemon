@@ -105,7 +105,8 @@ and pushes.
 - Times: a tool card shows how long it ran (`duration_ms`, counted on the Mac from the moment
   its input is complete; live after 3 s). Every message has its time under it (your bubble;
   the answer's footer: time · duration · cost), and a quiet day label ("Today", "Yesterday",
-  a weekday, a date) sits above the first message of each day (`TimeStamp` in ChatView.swift).
+  a weekday, a date) sits above the first message of each day (`TimeStamp` in ChatView.swift). Inside an answer,
+  a step that begins a minute or more after the last time shown gets its time above it.
 - Thinking: while it streams the status line says "Thinking"; the thinking row only appears with
   text, without its own header, and becomes "Thought for N s" after.
 

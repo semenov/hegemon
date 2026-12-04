@@ -22,10 +22,16 @@ struct ChatView: View {
                 let stamps = TimeStamp.marks(items.map(\.item))
                 ForEach(Array(items.enumerated()), id: \.element.id) { i, box in
                     VStack(alignment: .leading, spacing: 0) {
-                        if let date = stamps[i] {
+                        if let date = stamps[i].day {
                             TimeStamp(date: date)
                                 .padding(.top, i > 0 ? 12 : 0)
                                 .padding(.bottom, 14)
+                        }
+                        if let date = stamps[i].step {
+                            Text(TimeStamp.clock(date))
+                                .font(.ui(12).monospacedDigit())
+                                .foregroundStyle(Theme.faint)
+                                .padding(.bottom, 6)
                         }
                         ItemRow(box: box, chat: chat)
                     }
@@ -911,13 +917,29 @@ extension Animation {
 struct TimeStamp: View {
     let date: Date
 
-    static func marks(_ items: [Item]) -> [Date?] {
-        var last: Date?
+    /// Steps of an answer that come a minute or more after the last time shown get their own.
+    static let stepGap: TimeInterval = 60
+
+    /// For each item: the day label above it, and the time of a step that began after a pause.
+    static func marks(_ items: [Item]) -> [(day: Date?, step: Date?)] {
+        var last: Date?   // the last item's time, for days
+        var shown: Date?  // the last time on screen: a message, an answer's footer, a step
         return items.map { it in
-            guard let ts = it.ts else { return nil }
+            guard let ts = it.ts else { return (nil, nil) }
             defer { last = ts }
-            guard let last else { return ts }
-            return Calendar.current.isDate(ts, inSameDayAs: last) ? nil : ts
+            var day: Date? = ts
+            if let last, Calendar.current.isDate(ts, inSameDayAs: last) { day = nil }
+            var step: Date?
+            switch it.kind {
+            case "user", "turn":
+                shown = ts
+            default:
+                if let s = shown, ts.timeIntervalSince(s) >= stepGap {
+                    step = ts
+                    shown = ts
+                }
+            }
+            return (day, step)
         }
     }
 
