@@ -400,6 +400,7 @@ struct AskCard: View {
             if let o = other[k], !o.isEmpty { answers[k] = o }
             else { answers[k] = (picked[k] ?? []).sorted().joined(separator: ", ") }
         }
+        hideKeyboard()
         chat.answer(item, allow: true, answers: answers)
     }
 
@@ -632,6 +633,7 @@ struct Composer: View {
                 let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
                 guard canSend else { return }
                 onSend(t, images)
+                focused = false
                 text = ""
                 withAnimation(.snappy) { images = [] }
                 picks = []
