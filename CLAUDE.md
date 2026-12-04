@@ -1,8 +1,8 @@
 # Tower
 
-Experimental iPhone chat for Claude Code sessions on the Mac, a sibling of `~/Dev/hangar` (same
-relay `wss://hangar.semenov.ai`, same E2E crypto). If it turns out well it may be merged into
-hangar. README.md has setup and the architecture; this file is what a new session needs to keep
+Experimental iPhone chat for Claude Code sessions on the Mac, a sibling of `~/Dev/hangar` (the
+same E2E crypto; its own relay `wss://tower.semenov.ai` in `relay/`, which began as hangar's). If
+it turns out well it may be merged into hangar. README.md has setup and the architecture; this file is what a new session needs to keep
 working the way we have been.
 
 ## How we work
@@ -36,7 +36,12 @@ xcodebuild -scheme Tower -configuration Debug -destination 'id=00008140-0011744E
 xcrun devicectl device install app --device 00008140-0011744E3EDB001C build/device/Build/Products/Debug-iphoneos/Tower.app
 xcrun devicectl device process launch --device 00008140-0011744E3EDB001C --terminate-existing ai.semenov.tower
 cd backend && go build -o tower . && go vet ./...
+cd relay && go test -race ./... && homebase deploy      # the relay, to tower.semenov.ai on thor
 ```
+
+The relay is deployed with homebase (`relay/homebase.toml`, files in the `/data` volume).
+`homebase status --prod` / `homebase logs --prod` from `relay/`; `curl https://tower.semenov.ai/healthz`
+shows connected Macs, phones and stored files.
 
 Test setup without touching the real one: a separate server with its own state, paired to the
 simulator, and messages sent from the Go test client.
@@ -47,12 +52,14 @@ TOWER_STATE=$S/state TOWER_CONFIG=$S/config.json nohup ./tower serve > $S/serve.
 LINK=$(TOWER_STATE=$S/state TOWER_CONFIG=$S/config.json ./tower pair --no-wait | grep -o 'tower://[^ ]*')
 xcrun simctl launch <sim> ai.semenov.tower -pairLink "$LINK"          # pair the simulator
 TOWER_E2E_LINK="$LINK" TOWER_SEND_CHAT=<id> TOWER_SEND_TEXT="..." go test -run TestSend -count=1   # or TOWER_SEND_PROJECT=<name> for a new chat;
-# TOWER_SEND_IMAGE=<jpeg> attaches a picture and checks it comes back full size
+# TOWER_SEND_IMAGE=<jpeg> attaches a picture and checks it comes back full size;
+# TOWER_SEND_FILE=<path> (with TOWER_STATE) sends a file through the relay and checks the Mac saved it
 ```
 
 Debug launch args (Debug builds only): `-pairLink <link>`, `-openChat <id>|draft:<project>`,
 `-demoKeyboard YES` (opens then closes the keyboard, for recording), `-demoPicker YES` (keyboard,
-then the photo picker, then closes it), `-demoAttach YES` (two generated pictures in the composer; with `-demoSend YES` also sends them), `-demoViewer YES` (opens a
+then the photo picker, then closes it), `-demoAttach YES` (two generated pictures in the composer; `-demoFile YES` adds a text file,
+`-demoSend YES` sends them with `-demoText <text>`), `-demoViewer YES` (opens a
 message's picture full screen), `-demoCopy YES` (prints the
 clipboard plain text and HTML for the last answer). `TOWER_DEBUG=1` on the server logs requests
 and pushes.

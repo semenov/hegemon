@@ -3,6 +3,7 @@ import Observation
 import SwiftUI
 import QuartzCore
 import UIKit
+import CryptoKit
 
 /// The app's state: the paired Mac, the live connection to it, the chat list and open chats.
 /// The Mac pushes everything (list, snapshots, events) over the encrypted channel; this applies it.
@@ -103,6 +104,27 @@ final class AppStore {
     // MARK: Requests
 
     @discardableResult
+    /// Uploads a file for a message: the Mac hands out where and a token, the relay gets only
+    /// ciphertext. Returns the message's reference to it, with the key.
+    func upload(_ file: FileAttachment) async throws -> [String: Any] {
+        let d = try await call("POST", "/api/uploads", body: ["size": file.data.count], timeout: 20)
+        guard let up = try JSONSerialization.jsonObject(with: d) as? [String: Any],
+              let id = up["id"] as? String, let url = (up["url"] as? String).flatMap(URL.init(string:)),
+              let token = up["token"] as? String else { throw UploadError(message: "The Mac didn't give a place to upload \(file.name)") }
+        let key = SymmetricKey(size: .bits256)
+        let sealed = try ChaChaPoly.seal(file.data, using: key).combined
+        var req = URLRequest(url: url, timeoutInterval: 300)
+        req.httpMethod = "PUT"
+        req.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+        let (body, resp) = try await URLSession.shared.upload(for: req, from: sealed)
+        guard (resp as? HTTPURLResponse)?.statusCode == 200 else {
+            let why = (try? JSONSerialization.jsonObject(with: body) as? [String: Any])?["error"] as? String
+            throw UploadError(message: "Couldn't upload \(file.name)" + (why.map { ": " + $0 } ?? ""))
+        }
+        return ["blob": id, "key": key.withUnsafeBytes { Data($0) }.base64EncodedString(),
+                "name": file.name, "size": file.data.count]
+    }
+
     func call(_ method: String, _ path: String, body: [String: Any]? = nil, timeout: TimeInterval = 20) async throws -> Data {
         guard let conn else { throw RelayConnection.RelayError.notPaired }
         let data = try body.map { try JSONSerialization.data(withJSONObject: $0) }
@@ -224,6 +246,22 @@ final class AppStore {
 }
 
 /// A picture to send: full size for Claude, a small preview for the chat.
+/// A file picked to send. It goes to the Mac around the relay's frames: encrypted here with a
+/// key of its own, uploaded to the relay, fetched and decrypted by the Mac (`AppStore.upload`).
+struct FileAttachment: Identifiable, Equatable {
+    let id = UUID()
+    let name: String
+    let data: Data
+
+    static let maxSize = 200 << 20
+    var ref: FileRef { FileRef(name: name, size: data.count) }
+}
+
+struct UploadError: LocalizedError {
+    let message: String
+    var errorDescription: String? { message }
+}
+
 struct Attachment: Identifiable, Equatable {
     let id = UUID()
     let data: Data // JPEG
@@ -474,18 +512,24 @@ final class ChatModel: Identifiable {
 
     // MARK: Actions
 
-    func send(_ text: String, images: [Attachment]) {
+    func send(_ text: String, images: [Attachment], files: [FileAttachment] = []) {
         let clientID = UUID().uuidString
         let local = Item(id: "local-" + clientID, kind: "user", text: text, state: "sending", ts: .now,
-                         images: images.map { $0.thumb.base64EncodedString() })
+                         images: images.map { $0.thumb.base64EncodedString() },
+                         files: files.isEmpty ? nil : files.map(\.ref))
         boxes.append(ItemBox(local, revealed: true))
         reindex()
         tick += 1
         Haptics.send()
         Task {
             do {
-                try await store?.call("POST", "/api/chats/\(id)/messages",
-                                      body: ["text": text, "client_id": clientID, "images": images.map(\.json)], timeout: 40)
+                guard let store else { return }
+                var refs: [[String: Any]] = []
+                for f in files { refs.append(try await store.upload(f)) }
+                // With files the Mac fetches them before it answers.
+                try await store.call("POST", "/api/chats/\(id)/messages",
+                                     body: ["text": text, "client_id": clientID, "images": images.map(\.json), "files": refs],
+                                     timeout: files.isEmpty ? 40 : 300)
             } catch {
                 if let i = index["local-" + clientID] {
                     boxes[i].item.state = "failed"

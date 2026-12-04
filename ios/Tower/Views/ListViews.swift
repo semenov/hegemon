@@ -316,8 +316,8 @@ struct DraftChatView: View {
         .contentShape(Rectangle())
         .onTapGesture { hideKeyboard() }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            Composer(project: name, busy: false, autofocus: true, onSend: { text, images in
-                start(text, images)
+            Composer(project: name, busy: false, autofocus: true, onSend: { text, images, files in
+                start(text, images, files)
             }, model: (model, Models.label((model, nil)), { model = $0 }))
             .disabled(sending)
         }
@@ -325,15 +325,18 @@ struct DraftChatView: View {
         .task { await store.loadCommands(project: name) }
     }
 
-    private func start(_ text: String, _ images: [Attachment]) {
+    private func start(_ text: String, _ images: [Attachment], _ files: [FileAttachment]) {
         sending = true
         error = nil
         Task {
             do {
                 var body: [String: Any] = ["project": name, "create": create, "text": text, "client_id": UUID().uuidString,
                                            "images": images.map(\.json)]
+                var refs: [[String: Any]] = []
+                for f in files { refs.append(try await store.upload(f)) }
+                body["files"] = refs
                 if !model.isEmpty { body["model"] = model }
-                let data = try await store.call("POST", "/api/chats", body: body, timeout: 40)
+                let data = try await store.call("POST", "/api/chats", body: body, timeout: files.isEmpty ? 40 : 300)
                 let s = try Coding.decoder.decode(ChatSummary.self, from: data)
                 Haptics.send()
                 var p = path

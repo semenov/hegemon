@@ -95,10 +95,10 @@ struct ChatView: View {
         }
         .animation(.snappy, value: atBottom)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            Composer(project: chat.meta.project, busy: chat.state.busy, onSend: { text, images in
+            Composer(project: chat.meta.project, busy: chat.state.busy, onSend: { text, images, files in
                 follow = true
                 withAnimation(.smooth(duration: 0.3)) { position.scrollTo(edge: .bottom) }
-                chat.send(text, images: images)
+                chat.send(text, images: images, files: files)
             }, onStop: chat.interrupt,
             model: (chat.meta.model ?? "", Models.label((chat.meta.model, chat.meta.modelId)), { chat.setModel($0) }))
         }
@@ -203,6 +203,19 @@ struct UserBubble: View {
                         viewing = true
                     }
                     #endif
+                }
+                ForEach(item.files ?? [], id: \.self) { f in
+                    HStack(spacing: 10) {
+                        Image(systemName: "doc.fill").font(.ui(17)).foregroundStyle(Theme.violet)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(f.name).font(.ui(15, .medium)).foregroundStyle(Theme.text)
+                                .lineLimit(1).truncationMode(.middle)
+                            Text(f.sizeText).font(.ui(12)).foregroundStyle(Theme.muted)
+                        }
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .background(Theme.userBubble, in: .rect(cornerRadius: 20, style: .continuous))
                 }
                 if let t = item.text, !t.isEmpty {
                     Text(t)
@@ -530,11 +543,14 @@ struct Composer: View {
     let project: String
     let busy: Bool
     var autofocus = false
-    let onSend: (String, [Attachment]) -> Void
+    let onSend: (String, [Attachment], [FileAttachment]) -> Void
     var onStop: () -> Void = {}
 
     @State private var text = ""
     @State private var images: [Attachment] = []
+    @State private var files: [FileAttachment] = []
+    @State private var importing = false
+    @State private var fileError: String?
     @State private var picks: [PhotosPickerItem] = []
     @FocusState private var focused: Bool
     @Namespace private var ns
@@ -554,10 +570,11 @@ struct Composer: View {
     /// and a picker owned by it would be torn away mid-presentation.
     @State private var picking = false
 
+    /// Photos or files. The pickers hang off the whole composer (see `picking`).
     private var plusButton: some View {
-        Button {
-            Haptics.tap()
-            picking = true
+        Menu {
+            Button { picking = true } label: { Label("Photos", systemImage: "photo.on.rectangle") }
+            Button { importing = true } label: { Label("Files", systemImage: "doc") }
         } label: {
             Image(systemName: "plus")
                 .font(.ui(17, .semibold))
@@ -565,6 +582,20 @@ struct Composer: View {
                 .frame(width: 36, height: 36)
                 .background(Theme.raised, in: Circle())
         }
+        .accessibilityIdentifier("composer.plus")
+    }
+
+    private func fileChip(_ f: FileAttachment) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Image(systemName: "doc.fill").font(.ui(16)).foregroundStyle(Theme.violet)
+            Spacer(minLength: 0)
+            Text(f.name).font(.ui(12.5, .medium)).foregroundStyle(Theme.text)
+                .lineLimit(2).truncationMode(.middle)
+            Text(f.ref.sizeText).font(.ui(11)).foregroundStyle(Theme.muted)
+        }
+        .padding(8)
+        .frame(width: 120, height: 64, alignment: .topLeading)
+        .background(Theme.raised, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
     private func modelPill(_ m: (id: String, label: String, set: (String) -> Void)) -> some View {
@@ -614,10 +645,23 @@ struct Composer: View {
             // One text field in a fixed place, so focus survives the switch: with the keyboard
             // up the buttons move to a row of their own under the text.
             VStack(alignment: .leading, spacing: 0) {
-                // Attached pictures sit in the box, above the text.
-                if !images.isEmpty {
+                // Attached pictures and files sit in the box, above the text.
+                if !images.isEmpty || !files.isEmpty {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 6) {
+                            ForEach(files) { f in
+                                fileChip(f)
+                                    .overlay(alignment: .topTrailing) {
+                                        Button { withAnimation(.snappy) { files.removeAll { $0.id == f.id } } } label: {
+                                            Image(systemName: "xmark.circle.fill")
+                                                .font(.ui(17))
+                                                .symbolRenderingMode(.palette)
+                                                .foregroundStyle(.white, .black.opacity(0.6))
+                                                .padding(4)
+                                        }
+                                    }
+                                    .transition(.scale(scale: 0.8).combined(with: .opacity))
+                            }
                             ForEach(images) { a in
                                 Image(uiImage: a.preview).resizable().scaledToFill()
                                     .frame(width: 64, height: 64)
@@ -690,6 +734,13 @@ struct Composer: View {
         .animation(.snappy(duration: 0.25), value: suggestions.map(\.name))
         .animation(.snappy(duration: 0.25), value: canSend)
         .photosPicker(isPresented: $picking, selection: $picks, maxSelectionCount: 4, matching: .images)
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
+            guard case .success(let urls) = result else { return }
+            addFiles(urls)
+        }
+        .alert("Can't attach", isPresented: Binding(get: { fileError != nil }, set: { if !$0 { fileError = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: { Text(fileError ?? "") }
         .onChange(of: picks) { load() }
         .onAppear { if autofocus { focused = true } }
         #if DEBUG
@@ -719,10 +770,16 @@ struct Composer: View {
                 return Attachment(image: img)
             }
             // -demoSend: and send them, with no text.
+            // -demoFile: and a text file.
+            if UserDefaults.standard.bool(forKey: "demoFile") {
+                let note = "Notes from the simulator.\nThe secret word is: harbour-7\n"
+                files = [FileAttachment(name: "simulator notes.txt", data: Data(note.utf8))]
+            }
             if UserDefaults.standard.bool(forKey: "demoSend") {
-                try? await Task.sleep(for: .seconds(1))
-                onSend("", images)
+                try? await Task.sleep(for: .seconds(1.5))
+                onSend(UserDefaults.standard.string(forKey: "demoText") ?? "", images, files)
                 images = []
+                files = []
             }
         }
         #endif
@@ -750,7 +807,25 @@ struct Composer: View {
         }
     }
 
-    private var canSend: Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !images.isEmpty }
+    private var canSend: Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !images.isEmpty || !files.isEmpty }
+
+    private func addFiles(_ urls: [URL]) {
+        var added: [FileAttachment] = []
+        var tooBig: [String] = []
+        for url in urls {
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
+            if size > FileAttachment.maxSize { tooBig.append(url.lastPathComponent); continue }
+            if let data = try? Data(contentsOf: url) {
+                added.append(FileAttachment(name: url.lastPathComponent, data: data))
+            }
+        }
+        withAnimation(.snappy) { files += added }
+        if !tooBig.isEmpty {
+            fileError = "Files up to \(FileAttachment.maxSize >> 20) MB: " + tooBig.joined(separator: ", ")
+        }
+    }
 
     @ViewBuilder private var sendButton: some View {
         if busy && !canSend {
@@ -766,10 +841,10 @@ struct Composer: View {
             Button {
                 let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
                 guard canSend else { return }
-                onSend(t, images)
+                onSend(t, images, files)
                 focused = false
                 text = ""
-                withAnimation(.snappy) { images = [] }
+                withAnimation(.snappy) { images = []; files = [] }
                 picks = []
             } label: {
                 Image(systemName: "arrow.up").font(.ui(16, .bold))

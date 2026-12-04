@@ -65,6 +65,7 @@ struct Item: Codable, Identifiable, Equatable, Sendable {
     var state: String?
     var ts: Date?
     var images: [String]?
+    var files: [FileRef]?
     var tool: String?
     var toolId: String?
     var input: JSONValue?
@@ -78,10 +79,18 @@ struct Item: Codable, Identifiable, Equatable, Sendable {
     var error: String?
 
     enum CodingKeys: String, CodingKey {
-        case id, kind, text, state, ts, images, tool, input, result, parent, answer, error
+        case id, kind, text, state, ts, images, files, tool, input, result, parent, answer, error
         case toolId = "tool_id", inputRaw = "input_raw", requestId = "request_id"
         case durationMs = "duration_ms", costUsd = "cost_usd"
     }
+}
+
+/// A file attached to a message: saved on the Mac beside the chat.
+struct FileRef: Codable, Equatable, Sendable, Hashable {
+    var name: String
+    var size: Int
+
+    var sizeText: String { ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file) }
 }
 
 struct ChatState: Codable, Equatable, Sendable {

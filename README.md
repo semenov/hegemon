@@ -2,11 +2,22 @@
 
 An experimental iPhone chat for Claude Code sessions on your Mac (a companion to hangar).
 Each chat is `claude -p` in stream-json mode, run in a project folder in auto mode; everything
-it does streams to the phone through hangar's relay, end-to-end encrypted.
+it does streams to the phone through Tower's relay, end-to-end encrypted.
 
 ```
-iPhone (Tower) ──wss──▶ hangar.semenov.ai ◀──wss── Mac (tower serve) ──stdin/stdout──▶ claude -p …
+iPhone (Tower) ──wss──▶ tower.semenov.ai ◀──wss── Mac (tower serve) ──stdin/stdout──▶ claude -p …
+                └─https─▶ (encrypted files) ◀─https─┘
 ```
+
+## Relay
+
+`relay/` is the server between them, deployed with [homebase](https://github.com/semenov/homebase):
+`cd relay && homebase deploy` (settings in `relay/homebase.toml`; `go test ./...` first). It
+forwards frames it can't read: the Mac signs in with the Ed25519 key its ID is the hash of, and
+the phone and Mac agree on keys the relay never sees. Files the phone sends go around the 4 MB
+frames: encrypted on the phone with a key only the Mac gets, uploaded with a token the Mac signed,
+fetched and deleted by the Mac (or gone after an hour). `/pair` turns `tower pair`'s link into a
+button that opens the app.
 
 ## Setup
 
@@ -17,7 +28,9 @@ tower pair           # QR code / tower:// link for the app
 ```
 
 Config: `~/.config/tower/config.json` (`projects_dir`, default `~/Dev`; `permission_mode`, default
-`auto`; `model`). Chats are kept in `~/Library/Application Support/tower/chats`; Claude's own
+`auto`; `model`; `relay`, default `wss://tower.semenov.ai`). Chats are kept in
+`~/Library/Application Support/tower/chats`, pictures as sent in `images/`, files from the phone in
+`files/<chat>/<message>/` (Claude gets their paths and may read that folder); Claude's own
 transcripts stay where Claude keeps them, so `claude --resume <chat id>` works too.
 
 ## App
@@ -32,9 +45,9 @@ xcrun devicectl device install app --device <udid> build/device/Build/Products/D
 xcrun devicectl device process launch --device <udid> ai.semenov.tower -- -pairLink "$(tower pair --no-wait | grep -o 'tower://[^ ]*')"
 ```
 
-Debug builds also take `-openChat <id>` to open a chat at launch, and `-demoKeyboard YES` to open and
-close the keyboard by themselves (for recording the motion), and `-demoCopy YES` to print what copying
-the last answer puts on the clipboard.
+Debug builds also take `-openChat <id>` to open a chat at launch, and a few `-demo...` flags that
+drive the app by themselves for recording (see CLAUDE.md). Gestures are driven by the UI tests in
+`ios/TowerUITests`.
 
 ## How it works
 
