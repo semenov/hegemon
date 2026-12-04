@@ -90,11 +90,17 @@ don't come out). Mac-only bits are under `#if targetEnvironment(macCatalyst)`: b
 (the Mac draws a bezel otherwise), the window's size limits, Stop on right-click in the list, and
 `MacSplit` (the user asked): the chat list as a sidebar beside the open chat; the list's `path`
 binding there replaces the chat instead of pushing.
+On the Mac the chat has its own header (`macHeader`: the name, the session pill) instead of the
+navigation bar, which turned the pill into a system button showing only "208k". Sheets get a
+close button and Escape there (`macCloseButton`), since they don't swipe away. XCUITest clicks on
+the Mac don't reach that header's pill (the user's real clicks do): for clicks there, launch the
+app, let the user click, and read the log.
 Return sends on the Mac, Shift- or Option-Return makes a new line. The text view takes Return
 before onKeyPress, keyboardShortcut, UIKeyCommand and even UIApplication.sendEvent, so the
 composer catches the "\n" once it's typed and reads Shift/Option from the keyboard
 (`MacKeys`, GameController). XCUITest's synthetic Shift doesn't show there, so `ReturnSends`
-checks only plain Return. UI tests run on the Mac too (`-destination 'platform=macOS,variant=Mac
+checks only plain Return. Iterate on a test with `xcodebuild build-for-testing` once, then
+`test-without-building` (no rebuild of the app and runner). UI tests run on the Mac too (`-destination 'platform=macOS,variant=Mac
 Catalyst'`), but they share the app's settings: back them up (`defaults export ai.semenov.tower`)
 before pairing it with a scratch server, and import them after.
 `-demoScroll YES` (Debug, Mac) scrolls the chat by itself after 6 s and logs frame times

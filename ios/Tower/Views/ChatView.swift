@@ -148,6 +148,28 @@ struct ChatView: View {
         .ignoresSafeArea(.keyboard, edges: .bottom)
         .background(Theme.ground)
         .navigationBarTitleDisplayMode(.inline)
+        #if targetEnvironment(macCatalyst)
+        // The Mac's bar turns custom items into system ones (the pill lost its gauges and its
+        // clicks), so the chat draws its own header there.
+        .toolbar(.hidden, for: .navigationBar)
+        // Above the scroll view, not over it: over it, the scroll view takes the clicks.
+        .macHeader {
+            ZStack {
+                Text(chat.meta.project.isEmpty ? "Projects folder" : chat.meta.project)
+                    .font(.ui(16, .semibold))
+                    .foregroundStyle(Theme.text)
+                    .lineLimit(1)
+                HStack {
+                    Spacer()
+                    menu
+                }
+            }
+            .padding(.horizontal, 14)
+            .frame(height: 52)
+            .background(Theme.ground)
+            .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 1) }
+        }
+        #else
         .toolbar {
             ToolbarItem(placement: .principal) {
                 Text(chat.meta.project.isEmpty ? "Projects folder" : chat.meta.project)
@@ -157,6 +179,7 @@ struct ChatView: View {
             }
             ToolbarItem(placement: .topBarTrailing) { menu }
         }
+        #endif
         .alert("Couldn't start fresh", isPresented: Binding(get: { resetError != nil }, set: { if !$0 { resetError = nil } })) {
             Button("OK") {}
         } message: {
@@ -167,6 +190,21 @@ struct ChatView: View {
 
     /// The context and the 5-hour limit at a glance; it opens the session panel.
     private var menu: some View {
+        #if targetEnvironment(macCatalyst)
+        // In the chat's own header (the Mac's bar would flatten it to "208k").
+        Button {
+            showSession = true
+        } label: {
+            SessionPill(tokens: chat.meta.contextTokens, used: chat.meta.contextUsed, fiveHour: store.limits?.fiveHour)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 6)
+                .background(Theme.surface, in: Capsule())
+                .overlay(Capsule().strokeBorder(Theme.line))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("chat.menu")
+        .sessionSheet(self)
+        #else
         Button {
             Haptics.tap()
             showSession = true
@@ -174,6 +212,12 @@ struct ChatView: View {
             SessionPill(tokens: chat.meta.contextTokens, used: chat.meta.contextUsed, fiveHour: store.limits?.fiveHour)
         }
         .accessibilityIdentifier("chat.menu")
+        .sessionSheet(self)
+        #endif
+    }
+
+    fileprivate func sessionPanel<V: View>(_ v: V) -> some View {
+        v
         .sheet(isPresented: $showSession) {
             SessionSheet(chat: chat, limits: store.limits) { action in
                 showSession = false
@@ -1253,6 +1297,7 @@ struct SessionSheet: View {
         .padding(.horizontal, 22)
         .padding(.top, 26)
         .padding(.bottom, 12)
+        .macCloseButton()
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         .frame(maxHeight: .infinity, alignment: .top)
         .presentationDetents([.height(height)])
@@ -1380,3 +1425,55 @@ extension View {
         #endif
     }
 }
+
+private extension View {
+    func sessionSheet(_ chat: ChatView) -> some View { chat.sessionPanel(self) }
+}
+
+extension View {
+    /// Mac sheets don't close with a swipe: a close button at the top right, and Escape.
+    @ViewBuilder func macCloseButton() -> some View {
+        #if targetEnvironment(macCatalyst)
+        modifier(MacClose())
+        #else
+        self
+        #endif
+    }
+}
+
+#if targetEnvironment(macCatalyst)
+private struct MacClose: ViewModifier {
+    @Environment(\.dismiss) private var dismiss
+
+    func body(content: Content) -> some View {
+        content.safeAreaInset(edge: .top, spacing: 0) {
+            HStack {
+                Spacer()
+                Button { dismiss() } label: {
+                    Image(systemName: "xmark")
+                        .font(.ui(13, .bold))
+                        .foregroundStyle(Theme.muted)
+                        .frame(width: 30, height: 30)
+                        .background(Theme.raised, in: Circle())
+                }
+                .buttonStyle(.plain)
+                .keyboardShortcut(.cancelAction)
+                .accessibilityIdentifier("sheet.close")
+            }
+            .padding(.top, 12)
+            .padding(.trailing, 14)
+        }
+    }
+}
+#endif
+
+#if targetEnvironment(macCatalyst)
+extension View {
+    func macHeader<H: View>(@ViewBuilder _ header: () -> H) -> some View {
+        VStack(spacing: 0) {
+            header()
+            self
+        }
+    }
+}
+#endif

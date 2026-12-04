@@ -1,7 +1,8 @@
 import XCTest
 
 /// Opens the chat's menu (context, limit, compact, start fresh) and starts a new session.
-/// TOWER_SHOTS=<dir> saves screenshots there.
+/// TOWER_SHOTS=<dir> saves screenshots there. iOS only: on the Mac the test's click doesn't reach
+/// the pill in the chat's header (a real click does).
 final class ChatMenu: XCTestCase {
     func testMenu() throws {
         let env = ProcessInfo.processInfo.environment
@@ -22,6 +23,13 @@ final class ChatMenu: XCTestCase {
         menu.tap()
         XCTAssertTrue(app.buttons["session.compact"].waitForExistence(timeout: 5))
         shot("menu1")
+        if app.buttons["sheet.close"].exists { // the Mac: closes with its button
+            app.buttons["sheet.close"].tap()
+            XCTAssertTrue(app.buttons["session.compact"].waitForNonExistence(timeout: 5))
+            shot("menu1closed")
+            menu.tap()
+            XCTAssertTrue(app.buttons["session.compact"].waitForExistence(timeout: 5))
+        }
         if env["TOWER_NO_RESET"] != nil { return }
         app.buttons["session.reset"].tap()
         let confirm = app.buttons.matching(NSPredicate(format: "label == 'Start fresh' AND identifier != 'session.reset'")).firstMatch
