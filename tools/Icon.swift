@@ -1,4 +1,5 @@
-// Renders the 1024x1024 app icon: a control tower at night, its beacon lit in mint and violet.
+// Renders the 1024x1024 app icon: a control tower against a violet-to-pink twilight, its mint
+// beacon sweeping two beams.
 // Run: swift tools/Icon.swift <out.png>
 import AppKit
 import SwiftUI
@@ -23,44 +24,79 @@ struct Cab: Shape {
     }
 }
 
+/// A beam of light from the beacon: a wedge that fades as it widens.
+struct Beam: Shape {
+    var toLeft: Bool
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        let o = CGPoint(x: r.midX, y: r.minY + 214)
+        let x = toLeft ? r.minX - 40 : r.maxX + 40
+        p.move(to: o)
+        p.addLine(to: CGPoint(x: x, y: o.y - 120))
+        p.addLine(to: CGPoint(x: x, y: o.y + 40))
+        p.closeSubpath()
+        return p
+    }
+}
+
 struct Icon: View {
+    let silhouette = Color(hex: 0x15122B)
+
     var body: some View {
         ZStack {
-            LinearGradient(colors: [Color(hex: 0x000000), Color(hex: 0x0B0B0E), Color(hex: 0x16161B)],
-                           startPoint: .top, endPoint: .bottom)
-            // beacon glow
-            RadialGradient(colors: [Color(hex: 0x9D8CFF, opacity: 0.55), Color(hex: 0x5CF2CF, opacity: 0.12), Color(hex: 0x5CF2CF, opacity: 0)],
-                           center: UnitPoint(x: 0.5, y: 0.2), startRadius: 0, endRadius: 330)
-            // ground
-            Rectangle().fill(Color(hex: 0x050506)).frame(height: 170).frame(maxHeight: .infinity, alignment: .bottom)
-            // runway lights
-            HStack(spacing: 70) {
-                ForEach(0..<9) { _ in Circle().fill(Color(hex: 0x5CF2CF, opacity: 0.6)).frame(width: 12, height: 12) }
+            // twilight sky: violet overhead, magenta, then pink and a warm glow at the horizon
+            LinearGradient(stops: [
+                .init(color: Color(hex: 0x3B2BB8), location: 0),
+                .init(color: Color(hex: 0x7B4BF0), location: 0.32),
+                .init(color: Color(hex: 0xD45BD8), location: 0.62),
+                .init(color: Color(hex: 0xFF7FA8), location: 0.8),
+                .init(color: Color(hex: 0xFFC59E), location: 0.9),
+            ], startPoint: .top, endPoint: .bottom)
+            // a few stars
+            ForEach(Array([(150, 120, 7), (300, 70, 5), (820, 110, 8), (900, 260, 5), (110, 300, 5), (700, 60, 4)].enumerated()), id: \.offset) { _, s in
+                Circle().fill(.white.opacity(0.85)).frame(width: CGFloat(s.2), height: CGFloat(s.2))
+                    .position(x: CGFloat(s.0), y: CGFloat(s.1))
             }
-            .offset(y: 380)
+            // beams sweeping out from the beacon
+            ForEach([true, false], id: \.self) { left in
+                Beam(toLeft: left)
+                    .fill(LinearGradient(colors: [Color(hex: 0xB8FFF0, opacity: 0.75), Color(hex: 0x5CF2CF, opacity: 0)],
+                                         startPoint: left ? .trailing : .leading, endPoint: left ? .leading : .trailing))
+                    .blendMode(.screen)
+            }
+            // ground
+            Rectangle().fill(silhouette).frame(height: 150).frame(maxHeight: .infinity, alignment: .bottom)
+            // runway lights
+            HStack(spacing: 64) {
+                ForEach(0..<9) { _ in
+                    Circle().fill(Color(hex: 0x7CFFE0)).frame(width: 14, height: 14).shadow(color: Color(hex: 0x5CF2CF), radius: 8)
+                }
+            }
+            .offset(y: 420)
             // shaft
             Path { p in
-                p.move(to: CGPoint(x: 452, y: 470)); p.addLine(to: CGPoint(x: 572, y: 470))
-                p.addLine(to: CGPoint(x: 600, y: 860)); p.addLine(to: CGPoint(x: 424, y: 860)); p.closeSubpath()
+                p.move(to: CGPoint(x: 446, y: 470)); p.addLine(to: CGPoint(x: 578, y: 470))
+                p.addLine(to: CGPoint(x: 612, y: 880)); p.addLine(to: CGPoint(x: 412, y: 880)); p.closeSubpath()
             }
-            .fill(LinearGradient(colors: [Color(hex: 0x2A2A30), Color(hex: 0x1A1A1F)], startPoint: .leading, endPoint: .trailing))
+            .fill(silhouette)
             // cab deck
-            RoundedRectangle(cornerRadius: 10).fill(Color(hex: 0x2E2E35)).frame(width: 380, height: 36).position(x: 512, y: 462)
-            // glass
-            Cab().fill(LinearGradient(colors: [Color(hex: 0x6F6A9E), Color(hex: 0x2E3D45)], startPoint: .top, endPoint: .bottom))
-                .frame(width: 360, height: 120).position(x: 512, y: 384)
+            RoundedRectangle(cornerRadius: 12).fill(silhouette).frame(width: 400, height: 40).position(x: 512, y: 462)
+            // glass, lit from inside
+            Cab().fill(LinearGradient(colors: [Color(hex: 0x9CFFE6), Color(hex: 0x4FD8C0)], startPoint: .top, endPoint: .bottom))
+                .frame(width: 370, height: 116).position(x: 512, y: 384)
             ForEach(0..<5) { i in
-                Rectangle().fill(Color(hex: 0x16161B)).frame(width: 10, height: 120).position(x: 512 - 140 + CGFloat(i) * 70, y: 384)
+                Rectangle().fill(silhouette).frame(width: 12, height: 116).position(x: 512 - 140 + CGFloat(i) * 70, y: 384)
             }
             // roof and mast
-            RoundedRectangle(cornerRadius: 12).fill(Color(hex: 0x2E2E35)).frame(width: 400, height: 34).position(x: 512, y: 312)
-            Rectangle().fill(Color(hex: 0x3A3A42)).frame(width: 12, height: 70).position(x: 512, y: 262)
+            RoundedRectangle(cornerRadius: 14).fill(silhouette).frame(width: 420, height: 38).position(x: 512, y: 310)
+            Rectangle().fill(silhouette).frame(width: 16, height: 74).position(x: 512, y: 258)
             // beacon
-            Circle().fill(Color(hex: 0x9D8CFF, opacity: 0.45)).frame(width: 120, height: 120).blur(radius: 18).position(x: 512, y: 214)
-            Circle().fill(Color(hex: 0x8CFFE3)).frame(width: 46, height: 46).position(x: 512, y: 214)
-                .shadow(color: Color(hex: 0x5CF2CF), radius: 30)
+            Circle().fill(Color(hex: 0x5CF2CF, opacity: 0.6)).frame(width: 150, height: 150).blur(radius: 26).position(x: 512, y: 214)
+            Circle().fill(.white).frame(width: 52, height: 52).position(x: 512, y: 214)
+                .shadow(color: Color(hex: 0x5CF2CF), radius: 24)
         }
         .frame(width: 1024, height: 1024)
+        .clipped()
     }
 }
 
