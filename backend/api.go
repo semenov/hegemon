@@ -65,6 +65,8 @@ func callAPI(req rpcRequest) (status int, body any) {
 		return stopChat(id)
 	case "DELETE chats :id":
 		return deleteChat(id)
+	case "POST chats :id reset":
+		return resetChat(id)
 	case "POST uploads":
 		return newUpload(req.Body)
 	case "GET chats :id image":
@@ -420,6 +422,31 @@ func stopChat(id string) (int, any) {
 	if c.proc != nil {
 		c.proc.stop()
 	}
+	return 200, map[string]bool{"ok": true}
+}
+
+// resetChat starts a new Claude session for the chat: Claude forgets the conversation, the
+// history stays on screen, and the old session's transcript stays on the Mac.
+func resetChat(id string) (int, any) {
+	c := getChat(id)
+	if c == nil {
+		return 404, errBody("No such chat")
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.busy() {
+		return 409, errBody("Claude is working: stop it first")
+	}
+	if c.proc != nil {
+		c.proc.stop()
+		c.proc = nil // it is idle; its exit has nothing to finish
+	}
+	c.meta.Session = newUUID()
+	c.meta.Started = false
+	c.meta.ContextTokens = 0
+	c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "New session: Claude starts fresh, the history above stays here"})
+	c.emitMeta()
+	c.scheduleSave()
 	return 200, map[string]bool{"ok": true}
 }
 

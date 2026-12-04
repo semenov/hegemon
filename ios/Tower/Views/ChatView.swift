@@ -9,6 +9,8 @@ struct ChatView: View {
     /// when you come back to the bottom, tap the arrow or send.
     @State private var follow = true
     @State private var position = ScrollPosition(edge: .bottom)
+    @State private var confirmReset = false
+    @State private var resetError: String?
 
     var body: some View {
         ScrollView {
@@ -127,9 +129,63 @@ struct ChatView: View {
                     .foregroundStyle(Theme.text)
                     .lineLimit(1)
             }
+            ToolbarItem(placement: .topBarTrailing) { menu }
+        }
+        .confirmationDialog("Start a new session?", isPresented: $confirmReset, titleVisibility: .visible) {
+            Button("Start fresh", role: .destructive) {
+                Task { resetError = await chat.reset() }
+            }
+        } message: {
+            Text("Claude forgets this conversation. The history stays here, and the old session stays on the Mac.")
+        }
+        .alert("Couldn't start fresh", isPresented: Binding(get: { resetError != nil }, set: { if !$0 { resetError = nil } })) {
+            Button("OK") {}
+        } message: {
+            Text(resetError ?? "")
         }
         .task { await store.loadCommands(project: chat.meta.project) }
     }
+
+    /// Context and limits at a glance, and what to do when the context fills up. The button is a
+    /// ring that fills with the context.
+    private var menu: some View {
+        Menu {
+            Section {
+                if let used = chat.meta.contextUsed, let t = chat.meta.contextTokens, let w = chat.meta.contextWindow {
+                    Label("Context: \(Self.tokens(t)) of \(Self.tokens(w)) (\(Self.percent(used)))", systemImage: "gauge.with.dots.needle.33percent")
+                } else {
+                    Label("Context: not known yet", systemImage: "gauge.with.dots.needle.0percent")
+                }
+                if let l = store.limits, let f = l.fiveHour {
+                    let resets = l.fiveHourResets.map { " · resets " + TimeStamp.clock($0) } ?? ""
+                    Label("5-hour limit: \(Self.percent(f)) used" + resets, systemImage: "clock")
+                }
+            }
+            Section {
+                Button {
+                    chat.compact()
+                } label: {
+                    Label("Compact", systemImage: "arrow.down.right.and.arrow.up.left")
+                }
+                Button(role: .destructive) {
+                    confirmReset = true
+                } label: {
+                    Label("Start fresh", systemImage: "arrow.counterclockwise")
+                }
+                .disabled(chat.state.busy)
+            }
+        } label: {
+            ContextRing(used: chat.meta.contextUsed ?? 0)
+        }
+        .accessibilityIdentifier("chat.menu")
+    }
+
+    static func tokens(_ n: Int) -> String {
+        n >= 1_000_000 ? String(format: n % 1_000_000 == 0 ? "%.0fM" : "%.1fM", Double(n) / 1e6)
+            : n >= 1000 ? "\(n / 1000)k" : "\(n)"
+    }
+
+    static func percent(_ f: Double) -> String { "\(Int((f * 100).rounded()))%" }
 
     /// Tight between steps of one answer, airy between turns.
     private func spacing(before b: ItemBox, prev: ItemBox?) -> CGFloat {
@@ -976,5 +1032,27 @@ struct TimeStamp: View {
             return weekday.string(from: d)
         }
         return cal.isDate(d, equalTo: now, toGranularity: .year) ? dayMonth.string(from: d) : dayYear.string(from: d)
+    }
+}
+
+/// The chat menu's button: three dots in a ring that fills as the context does. Violet, pink
+/// when it is nearly full.
+struct ContextRing: View {
+    let used: Double
+
+    var body: some View {
+        ZStack {
+            Circle().stroke(Theme.line, lineWidth: 2.5)
+            Circle()
+                .trim(from: 0, to: max(used, 0.001))
+                .stroke(used > 0.8 ? Theme.attention : Theme.violet, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .opacity(used > 0 ? 1 : 0)
+            Image(systemName: "ellipsis")
+                .font(.ui(12, .bold))
+                .foregroundStyle(Theme.muted)
+        }
+        .frame(width: 28, height: 28)
+        .animation(.smooth(duration: 0.5), value: used)
     }
 }

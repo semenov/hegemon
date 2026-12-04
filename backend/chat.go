@@ -79,6 +79,19 @@ type ChatMeta struct {
 	Started bool      `json:"started"`            // Claude saved a transcript: start with --resume
 	Titled  bool      `json:"titled,omitempty"`   // the title was written by Claude
 	CostUSD float64   `json:"cost_usd,omitempty"`
+	// Claude's session, when it is no longer the chat's ID (after "Start fresh" or /clear).
+	Session string `json:"session,omitempty"`
+	// How much of the context window the conversation fills, as of Claude's last message.
+	ContextTokens int `json:"context_tokens,omitempty"`
+	ContextWindow int `json:"context_window,omitempty"`
+}
+
+// session is the Claude session this chat talks to.
+func (c *Chat) session() string {
+	if c.meta.Session != "" {
+		return c.meta.Session
+	}
+	return c.meta.ID
 }
 
 // Summary is a chat's row in the list.

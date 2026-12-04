@@ -539,6 +539,23 @@ final class ChatModel: Identifiable {
         }
     }
 
+    /// Claude summarizes the conversation so far and goes on from the summary.
+    func compact() {
+        Haptics.tap()
+        send("/compact", images: [])
+    }
+
+    /// A new Claude session: it forgets the conversation; the history stays on screen.
+    func reset() async -> String? {
+        Haptics.tap()
+        do {
+            _ = try await store?.call("POST", "/api/chats/\(id)/reset")
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
     func interrupt() {
         Haptics.tap()
         Task { try? await store?.call("POST", "/api/chats/\(id)/interrupt") }

@@ -106,9 +106,9 @@ func (c *Chat) ensureProc() error {
 		args = append(args, "--add-dir", filesDir(c.meta.ID))
 	}
 	if c.meta.Started {
-		args = append(args, "--resume", c.meta.ID)
+		args = append(args, "--resume", c.session())
 	} else {
-		args = append(args, "--session-id", c.meta.ID)
+		args = append(args, "--session-id", c.session())
 	}
 	cmd := exec.Command(claudeBin(), args...)
 	cmd.Dir = dir
@@ -236,6 +236,15 @@ type streamLine struct {
 	EstimatedTokens int `json:"estimated_tokens"`
 	// rate_limit_event
 	RateLimitInfo json.RawMessage `json:"rate_limit_info"`
+	// result: per model, with its context window
+	ModelUsage map[string]struct {
+		ContextWindow int `json:"contextWindow"`
+	} `json:"modelUsage"`
+	// compact_boundary
+	CompactMetadata *struct {
+		PreTokens  int `json:"pre_tokens"`
+		PostTokens int `json:"post_tokens"`
+	} `json:"compact_metadata"`
 }
 
 type apiEvent struct {
@@ -261,6 +270,19 @@ type apiMessage struct {
 	Role    string          `json:"role"`
 	Model   string          `json:"model"`
 	Content json.RawMessage `json:"content"`
+	Usage   *apiUsage       `json:"usage"`
+}
+
+type apiUsage struct {
+	InputTokens         int `json:"input_tokens"`
+	CacheCreationTokens int `json:"cache_creation_input_tokens"`
+	CacheReadTokens     int `json:"cache_read_input_tokens"`
+	OutputTokens        int `json:"output_tokens"`
+}
+
+// context is what the conversation fills: everything sent, plus the answer.
+func (u *apiUsage) context() int {
+	return u.InputTokens + u.CacheCreationTokens + u.CacheReadTokens + u.OutputTokens
 }
 
 type apiBlock struct {
@@ -416,6 +438,9 @@ func (c *Chat) onAssistant(m *apiMessage, parent string) {
 	if m.Model != "" && m.Model != c.meta.ModelID && parent == "" && !strings.HasPrefix(m.Model, "<") {
 		c.meta.ModelID = m.Model
 		c.emitMeta()
+	}
+	if parent == "" && m.Usage != nil {
+		c.setContext(m.Usage.context(), 0)
 	}
 	streamed := c.streamed[m.ID] && parent == ""
 	for i, b := range m.blocks() {
@@ -574,6 +599,9 @@ func (c *Chat) onResult(d *streamLine) {
 	c.finishOpenItems("interrupted")
 	c.put(turn)
 	c.meta.CostUSD += d.TotalCostUSD
+	for _, u := range d.ModelUsage {
+		c.setContext(0, u.ContextWindow)
+	}
 	c.meta.Updated = time.Now()
 	c.meta.Started = true
 	c.state.TurnStart = nil
@@ -597,7 +625,20 @@ func (c *Chat) onSystem(d *streamLine) {
 			c.meta.Started = true // the transcript exists from now on
 			c.scheduleSave()
 		}
+		// /clear starts a new session inside the same process: follow it, so a restart resumes
+		// that one and not the conversation before it.
+		if d.SessionID != "" && d.SessionID != c.session() {
+			c.meta.Session = d.SessionID
+			c.meta.ContextTokens = 0
+			c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "New session: Claude starts fresh, the history above stays here"})
+			c.emitMeta()
+			c.scheduleSave()
+		}
 	case "status":
+		if d.Status == "compacting" {
+			c.startTurnIfIdle()
+			c.setStatus("working", "Compacting the conversation")
+		}
 		if d.Status == "requesting" && c.state.Status != "writing" {
 			c.startTurnIfIdle()
 			c.setStatus("thinking", "")
@@ -606,7 +647,12 @@ func (c *Chat) onSystem(d *streamLine) {
 		c.state.ThinkingTokens = d.EstimatedTokens
 		c.emitState()
 	case "compact_boundary":
-		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "Conversation compacted"})
+		text := "Conversation compacted"
+		if m := d.CompactMetadata; m != nil && m.PreTokens > 0 {
+			text += fmt.Sprintf(": %s → %s tokens", shortTokens(m.PreTokens), shortTokens(m.PostTokens))
+			c.setContext(m.PostTokens, 0)
+		}
+		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: text})
 	}
 }
 
@@ -697,4 +743,30 @@ func withArg(verb, arg string) string {
 		return verb + "…"
 	}
 	return verb + " " + arg
+}
+
+// setContext records how full the context is (tokens) and how big it is (window); 0 keeps a value.
+func (c *Chat) setContext(tokens, window int) {
+	m := &c.meta
+	if (tokens == 0 || tokens == m.ContextTokens) && (window == 0 || window == m.ContextWindow) {
+		return
+	}
+	if tokens > 0 {
+		m.ContextTokens = tokens
+	}
+	if window > 0 {
+		m.ContextWindow = window
+	}
+	c.emitMeta()
+	c.scheduleSave()
+}
+
+func shortTokens(n int) string {
+	switch {
+	case n >= 1_000_000:
+		return fmt.Sprintf("%.1fM", float64(n)/1e6)
+	case n >= 1000:
+		return fmt.Sprintf("%.1fk", float64(n)/1e3)
+	}
+	return fmt.Sprint(n)
 }

@@ -120,10 +120,19 @@ struct ChatMeta: Codable, Equatable, Sendable {
     var model: String?
     var modelId: String?
     var costUsd: Double?
+    var contextTokens: Int?
+    var contextWindow: Int?
 
     enum CodingKeys: String, CodingKey {
         case id, project, title, created, updated, model
         case modelId = "model_id", costUsd = "cost_usd"
+        case contextTokens = "context_tokens", contextWindow = "context_window"
+    }
+
+    /// How full the context is, 0…1, once Claude has reported it.
+    var contextUsed: Double? {
+        guard let t = contextTokens, t > 0, let w = contextWindow, w > 0 else { return nil }
+        return min(1, Double(t) / Double(w))
     }
 }
 
@@ -178,6 +187,7 @@ struct Limits: Codable, Equatable, Sendable {
     var unifiedWindows: [String: Window]?
 
     var fiveHour: Double? { unifiedWindows?["five_hour"]?.utilization }
+    var fiveHourResets: Date? { unifiedWindows?["five_hour"]?.resetsAt.map { Date(timeIntervalSince1970: $0) } }
     var week: Double? { unifiedWindows?["seven_day"]?.utilization }
 }
 

@@ -70,6 +70,10 @@ and pushes.
   picking a project that has a chat opens it. Several chats per project would need git worktrees.
 - Deleting a chat removes nothing from the Mac (the user asked): it leaves the list, its history
   moves to `chats/deleted/`, its pictures and files and Claude's transcript stay.
+- The chat's menu (top right, a ring that fills with the context): context used of the window
+  (from Claude's last message usage and the result's `contextWindow`), the 5-hour limit, Compact
+  (sends `/compact`) and Start fresh (`POST /api/chats/:id/reset`: a new Claude session in
+  `meta.session`, the history stays on screen). A `/clear` typed in the chat is followed too.
 - Dark graphite, not black: ground `#161618`, surface `#212125`, raised `#2C2C31`, user bubble
   `#2E2E34`, code background `#0F0F11`. Colors: mint `#5CF2CF` (alive/working, bullets, list
   numbers), violet `#9D8CFF` (project names, glow, quote bars), pink `#FF6BA8` (waiting for you),
