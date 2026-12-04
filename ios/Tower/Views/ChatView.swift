@@ -145,7 +145,7 @@ struct ChatView: View {
             Haptics.tap()
             showSession = true
         } label: {
-            ContextRing(used: chat.meta.contextUsed)
+            ContextRing(used: chat.meta.contextUsed, tokens: chat.meta.contextTokens)
         }
         .accessibilityIdentifier("chat.menu")
         .sheet(isPresented: $showSession) {
@@ -1050,13 +1050,51 @@ struct TimeStamp: View {
 
 /// The chat menu's button: three dots in a ring that fills as the context does. Violet, pink
 /// when it is nearly full.
+/// How heavy the context is, by its size in tokens rather than its share of the window: every
+/// step of an answer reads the whole context again (from the cache, at a twentieth of the
+/// input price on Opus 5.5), so a step at 400k uses about eight times as much of the limits as
+/// one at 50k, whatever the window. A long context also makes Claude less sharp.
+enum ContextLevel: Int, Comparable {
+    case light, medium, heavy, huge
+
+    init(tokens: Int) {
+        switch tokens {
+        case ..<100_000: self = .light
+        case ..<250_000: self = .medium
+        case ..<500_000: self = .heavy
+        default: self = .huge
+        }
+    }
+
+    static func < (a: Self, b: Self) -> Bool { a.rawValue < b.rawValue }
+
+    var color: Color {
+        switch self {
+        case .light: Theme.green
+        case .medium: Theme.link
+        case .heavy: Theme.yellow
+        case .huge: Theme.red
+        }
+    }
+
+    var note: String {
+        switch self {
+        case .light: "Light: each step is cheap"
+        case .medium: "Each step reads all of it again, so steps cost more of your limits"
+        case .heavy: "Heavy: steps eat into your limits fast. Compact soon"
+        case .huge: "Very heavy: each step costs several times more. Compact or start fresh"
+        }
+    }
+}
+
 struct ContextRing: View {
     /// How full the context is, 0...1; nil while not known yet.
     let used: Double?
+    let tokens: Int?
 
     var body: some View {
         let u = used ?? 0
-        let tint = u > 0.8 ? Theme.attention : Theme.violet
+        let tint = ContextLevel(tokens: tokens ?? 0).color
         HStack(spacing: 6) {
             ZStack {
                 Circle().stroke(Theme.text.opacity(0.18), lineWidth: 2.5)
@@ -1069,7 +1107,7 @@ struct ContextRing: View {
             .frame(width: 15, height: 15)
             Text(label)
                 .font(.ui(14, .semibold).monospacedDigit())
-                .foregroundStyle(u > 0.8 ? Theme.attention : Theme.text.opacity(0.85))
+                .foregroundStyle(used == nil ? Theme.text.opacity(0.85) : tint)
                 .contentTransition(.numericText())
         }
         .padding(.horizontal, 4)
@@ -1105,8 +1143,9 @@ struct SessionSheet: View {
 
             VStack(spacing: 18) {
                 Meter(title: "Context", value: contextValue, fraction: chat.meta.contextUsed,
-                      note: chat.meta.contextTokens == nil ? "Known after Claude's next answer" : nil,
-                      tint: Theme.violet)
+                      note: chat.meta.contextTokens.map { ContextLevel(tokens: $0).note } ?? "Known after Claude's next answer",
+                      tint: ContextLevel(tokens: chat.meta.contextTokens ?? 0).color, warns: false,
+                      marks: chat.meta.contextWindow.map { w in [100_000, 250_000, 500_000].map { Double($0) / Double(w) } } ?? [])
                 if let l = limits, let f = l.fiveHour {
                     Meter(title: "5-hour limit", value: ChatView.percent(f) + " used", fraction: f,
                           note: l.fiveHourResets.map { "Resets at " + TimeStamp.clock($0) + Self.inTime($0) }, tint: Theme.accent)
@@ -1199,6 +1238,10 @@ struct Meter: View {
     let fraction: Double?
     let note: String?
     let tint: Color
+    /// Pink above 80% (the limits); the context has its own colors.
+    var warns = true
+    /// Thin ticks on the bar where the colors change.
+    var marks: [Double] = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -1211,8 +1254,12 @@ struct Meter: View {
                 let f = min(1, max(0, fraction ?? 0))
                 ZStack(alignment: .leading) {
                     Capsule().fill(Theme.raised)
-                    Capsule().fill(f > 0.8 ? Theme.attention : tint)
+                    Capsule().fill(warns && f > 0.8 ? Theme.attention : tint)
                         .frame(width: f > 0 ? max(6, g.size.width * f) : 0)
+                    ForEach(marks.filter { $0 > 0 && $0 < 1 }, id: \.self) { m in
+                        Rectangle().fill(Theme.surface).frame(width: 2)
+                            .offset(x: g.size.width * m - 1)
+                    }
                 }
             }
             .frame(height: 6)

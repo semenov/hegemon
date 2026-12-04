@@ -18,6 +18,7 @@ enum Theme {
     static let faint = Color(hex: 0x5E5E66)
     static let green = Color(hex: 0x4ADE9A)
     static let red = Color(hex: 0xFF5C6C)
+    static let yellow = Color(hex: 0xFFD166)
     static let userBubble = Color(hex: 0x2E2E34)
     static let aurora = LinearGradient(colors: [accent, violet], startPoint: .topLeading, endPoint: .bottomTrailing)
 
