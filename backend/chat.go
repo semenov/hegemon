@@ -110,6 +110,7 @@ type Chat struct {
 	queued    []string          // user item ids not yet picked up by Claude
 	lastSaved time.Time
 	saveTimer *time.Timer
+	deleted   bool // moved to chats/deleted; saves go there
 	lastUse   time.Time
 	nextLocal int
 }
@@ -122,6 +123,9 @@ var (
 )
 
 func chatsDir() string { return filepath.Join(stateDir, "chats") }
+
+// Deleted chats move here, out of the list; nothing of theirs is removed from the Mac.
+func deletedDir() string { return filepath.Join(chatsDir(), "deleted") }
 
 // loadChats reads saved chats at startup. Nothing runs until a message is sent.
 func loadChats() {
@@ -300,14 +304,23 @@ func (c *Chat) scheduleSave() {
 	c.saveTimer = time.AfterFunc(time.Second, func() {
 		c.mu.Lock()
 		c.saveTimer = nil
-		data, _ := json.Marshal(map[string]any{"meta": c.meta, "items": c.items})
-		id := c.meta.ID
+		c.writeLocked()
 		c.mu.Unlock()
-		tmp := filepath.Join(chatsDir(), id+".json.tmp")
-		if os.WriteFile(tmp, data, 0o600) == nil {
-			os.Rename(tmp, filepath.Join(chatsDir(), id+".json"))
-		}
 	})
+}
+
+// writeLocked saves the chat where it belongs: chats/, or chats/deleted/ once deleted.
+func (c *Chat) writeLocked() {
+	data, _ := json.Marshal(map[string]any{"meta": c.meta, "items": c.items})
+	dir := chatsDir()
+	if c.deleted {
+		dir = deletedDir()
+		os.MkdirAll(dir, 0o755)
+	}
+	tmp := filepath.Join(dir, c.meta.ID+".json.tmp")
+	if os.WriteFile(tmp, data, 0o600) == nil {
+		os.Rename(tmp, filepath.Join(dir, c.meta.ID+".json"))
+	}
 }
 
 func (c *Chat) summary() Summary {

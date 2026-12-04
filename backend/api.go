@@ -432,14 +432,15 @@ func deleteChat(id string) (int, any) {
 	if c.proc != nil {
 		c.proc.stop()
 	}
+	// Out of the list, but nothing is removed: the chat moves to chats/deleted/, its pictures
+	// and files stay where they are, and Claude's own transcript stays (`claude --resume`).
+	c.deleted = true
+	c.writeLocked()
+	os.Remove(filepath.Join(chatsDir(), id+".json"))
 	c.mu.Unlock()
 	chatsMu.Lock()
 	delete(chats, id)
 	chatsMu.Unlock()
-	// Tower forgets it; Claude's own transcript stays (`claude --resume` still finds it).
-	os.Remove(filepath.Join(chatsDir(), id+".json"))
-	os.RemoveAll(imagesDir(id))
-	os.RemoveAll(filesDir(id))
 	listChanged()
 	return 200, map[string]bool{"ok": true}
 }
