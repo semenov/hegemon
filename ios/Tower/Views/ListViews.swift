@@ -130,7 +130,11 @@ struct ChatListView: View {
                     .background(Theme.aurora, in: Capsule())
                     .shadow(color: Theme.violet.opacity(0.45), radius: 18, y: 6)
             }
+            #if targetEnvironment(macCatalyst)
+            .padding(.bottom, 24) // no home indicator's margin below it on the Mac
+            #else
             .padding(.bottom, 8)
+            #endif
         }
         .sheet(isPresented: $newChat) {
             ProjectPicker { project in
@@ -378,9 +382,10 @@ struct DraftChatView: View {
 struct MacSplit: View {
     @Environment(AppStore.self) private var store
     @Binding var route: Route?
+    @State private var columns = NavigationSplitViewVisibility.all
 
     var body: some View {
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $columns) {
             // The list appends a route as on the phone; here it replaces the chat beside it.
             ChatListView(path: Binding(get: { route.map { [$0] } ?? [] }, set: { route = $0.last }),
                          selected: { if case .chat(let id) = route { id } else { nil } }())
@@ -403,10 +408,16 @@ struct MacSplit: View {
             }
         }
         .navigationSplitViewStyle(.balanced)
+        // The chat hides the bar the split view puts its "show the list" button in, so it
+        // draws that button in its own header (ChatView).
+        .environment(\.macSidebar, $columns)
         // A chat deleted from its session panel leaves the list: close it here too.
         .onChange(of: store.chats.map(\.id)) { _, ids in
             if case .chat(let id) = route, store.listLoaded, !ids.contains(id) { route = nil }
         }
     }
+}
+extension EnvironmentValues {
+    @Entry var macSidebar: Binding<NavigationSplitViewVisibility>? = nil
 }
 #endif

@@ -92,7 +92,9 @@ don't come out). Mac-only bits are under `#if targetEnvironment(macCatalyst)`: b
 binding there replaces the chat instead of pushing.
 On the Mac the chat has its own header (`macHeader`: the name, the session pill) instead of the
 navigation bar, which turned the pill into a system button showing only "208k". Sheets get a
-close button and Escape there (`macCloseButton`), since they don't swipe away. XCUITest clicks on
+close button and Escape there (`macCloseButton`), since they don't swipe away. With the header
+instead of the bar, the split view's "show the list" button is gone too: the header draws it
+(`macSidebar` in the environment, Ctrl-Cmd-S). XCUITest clicks on
 the Mac don't reach that header's pill (the user's real clicks do): for clicks there, launch the
 app, let the user click, and read the log.
 Return sends on the Mac, Shift- or Option-Return makes a new line. The text view takes Return

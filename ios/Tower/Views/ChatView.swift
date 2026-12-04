@@ -11,6 +11,9 @@ struct ChatView: View {
     @State private var position = ScrollPosition(edge: .bottom)
     @State private var showSession = false
     @Environment(\.dismiss) private var dismiss
+    #if targetEnvironment(macCatalyst)
+    @Environment(\.macSidebar) private var macSidebar
+    #endif
     @State private var resetError: String?
     /// How many of the latest items are laid out. The chat is one plain VStack (a lazy one
     /// can't land exactly on the end), so a long chat would redraw all of it on every frame.
@@ -160,6 +163,19 @@ struct ChatView: View {
                     .foregroundStyle(Theme.text)
                     .lineLimit(1)
                 HStack {
+                    if let sidebar = macSidebar, sidebar.wrappedValue == .detailOnly {
+                        Button {
+                            withAnimation { sidebar.wrappedValue = .all }
+                        } label: {
+                            Image(systemName: "sidebar.left")
+                                .font(.ui(17))
+                                .foregroundStyle(Theme.muted)
+                                .frame(width: 36, height: 36)
+                        }
+                        .buttonStyle(.plain)
+                        .keyboardShortcut("s", modifiers: [.command, .control])
+                        .accessibilityLabel("Show the chat list")
+                    }
                     Spacer()
                     menu
                 }
