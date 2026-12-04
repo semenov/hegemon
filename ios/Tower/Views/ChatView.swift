@@ -181,7 +181,7 @@ struct ChatView: View {
                 }
             }
             .padding(.horizontal, 14)
-            .frame(height: 52)
+            .frame(height: 64)
             .background(Theme.ground)
             .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 1) }
         }
