@@ -492,7 +492,9 @@ struct Composer: View {
     /// The model picker in the button row: current id, its label, and what to do on a change.
     var model: (id: String, label: String, set: (String) -> Void)? = nil
 
-    private var expanded: Bool { focused }
+    /// Follows focus, but changed inside one animation so the chat above moves with it
+    /// (and with the keyboard) instead of snapping to the new height.
+    @State private var expanded = false
 
     private var plusButton: some View {
         PhotosPicker(selection: $picks, maxSelectionCount: 4, matching: .images) {
@@ -601,7 +603,6 @@ struct Composer: View {
             .padding(6)
             .background(Theme.surface, in: .rect(cornerRadius: expanded ? 26 : 24, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: expanded ? 26 : 24, style: .continuous).strokeBorder(Theme.line))
-            .animation(.spring(response: 0.36, dampingFraction: 0.86), value: expanded)
         }
         .padding(.horizontal, 12)
         .padding(.top, 8)
@@ -614,6 +615,9 @@ struct Composer: View {
         .animation(.snappy(duration: 0.25), value: canSend)
         .onChange(of: picks) { load() }
         .onAppear { if autofocus { focused = true } }
+        .onChange(of: focused) { _, f in
+            withAnimation(.spring(response: 0.36, dampingFraction: 0.86)) { expanded = f }
+        }
     }
 
     private var canSend: Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !images.isEmpty }
