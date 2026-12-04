@@ -67,7 +67,8 @@ struct ChatView: View {
             Composer(project: chat.meta.project, busy: chat.state.busy, onSend: { text, images in
                 position.scrollTo(edge: .bottom)
                 chat.send(text, images: images)
-            }, onStop: chat.interrupt)
+            }, onStop: chat.interrupt,
+            model: (chat.meta.model ?? "", Models.label((chat.meta.model, chat.meta.modelId)), { chat.setModel($0) }))
         }
         .background(Theme.ground)
         .navigationBarTitleDisplayMode(.inline)
@@ -84,20 +85,10 @@ struct ChatView: View {
                 }
             }
             ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    Picker("Model", selection: Binding(get: { chat.meta.model ?? "" }, set: { chat.setModel($0) })) {
-                        ForEach(Models.choices, id: \.id) { Text($0.label).tag($0.id) }
-                    }
-                    if let cost = chat.meta.costUsd, cost > 0 {
-                        Text(String(format: "Spent $%.2f", cost))
-                    }
-                } label: {
-                    Text(Models.label((chat.meta.model, chat.meta.modelId)))
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(Theme.amber)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(Theme.amber.opacity(0.12), in: Capsule())
+                if let cost = chat.meta.costUsd, cost >= 0.01 {
+                    Text(String(format: "$%.2f", cost))
+                        .font(.system(size: 13, weight: .medium).monospacedDigit())
+                        .foregroundStyle(Theme.muted)
                 }
             }
         }
@@ -477,6 +468,36 @@ struct Composer: View {
     @State private var images: [Attachment] = []
     @State private var picks: [PhotosPickerItem] = []
     @FocusState private var focused: Bool
+    @Namespace private var ns
+    /// The model picker in the button row: current id, its label, and what to do on a change.
+    var model: (id: String, label: String, set: (String) -> Void)? = nil
+
+    private var expanded: Bool { focused }
+
+    private var plusButton: some View {
+        PhotosPicker(selection: $picks, maxSelectionCount: 4, matching: .images) {
+            Image(systemName: "plus")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(Theme.muted)
+                .frame(width: 36, height: 36)
+                .background(Theme.raised, in: Circle())
+        }
+    }
+
+    private func modelPill(_ m: (id: String, label: String, set: (String) -> Void)) -> some View {
+        Menu {
+            Picker("Model", selection: Binding(get: { m.id }, set: { m.set($0) })) {
+                ForEach(Models.choices, id: \.id) { Text($0.label).tag($0.id) }
+            }
+        } label: {
+            Text(m.label)
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(Theme.text.opacity(0.9))
+                .padding(.horizontal, 14)
+                .frame(height: 36)
+                .background(Theme.raised, in: Capsule())
+        }
+    }
 
     var body: some View {
         VStack(spacing: 8) {
@@ -526,28 +547,41 @@ struct Composer: View {
                     .padding(.top, 6).padding(.horizontal, 4)
                 }
             }
-            HStack(alignment: .bottom, spacing: 8) {
-                PhotosPicker(selection: $picks, maxSelectionCount: 4, matching: .images) {
-                    Image(systemName: "plus")
-                        .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(Theme.muted)
-                        .frame(width: 36, height: 36)
-                        .background(Theme.raised, in: Circle())
+            // One text field in a fixed place, so focus survives the switch: with the keyboard
+            // up the buttons move to a row of their own under the text.
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .bottom, spacing: 8) {
+                    if !expanded {
+                        plusButton.matchedGeometryEffect(id: "plus", in: ns)
+                    }
+                    TextField(busy ? "Queue a message" : "Message Claude", text: $text, axis: .vertical)
+                        .font(.system(size: 17))
+                        .foregroundStyle(Theme.text)
+                        .lineLimit(expanded ? 1...10 : 1...3)
+                        .focused($focused)
+                        .padding(.vertical, 8)
+                        .padding(.leading, expanded ? 8 : 0)
+                        .tint(Theme.amber)
+                    if !expanded {
+                        sendButton.matchedGeometryEffect(id: "send", in: ns)
+                    }
                 }
-                TextField(busy ? "Add to the conversation" : "Message Claude", text: $text, axis: .vertical)
-                    .font(.system(size: 17))
-                    .foregroundStyle(Theme.text)
-                    .lineLimit(1...8)
-                    .focused($focused)
-                    .padding(.vertical, 8)
-                    .tint(Theme.amber)
-                sendButton
+                if expanded {
+                    HStack(spacing: 8) {
+                        plusButton.matchedGeometryEffect(id: "plus", in: ns)
+                        if let model {
+                            modelPill(model)
+                                .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .leading)))
+                        }
+                        Spacer(minLength: 0)
+                        sendButton.matchedGeometryEffect(id: "send", in: ns)
+                    }
+                }
             }
-            .padding(.leading, 6)
-            .padding(.trailing, 6)
-            .padding(.vertical, 6)
-            .background(Theme.surface, in: .rect(cornerRadius: 24, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(focused ? Theme.amber.opacity(0.35) : Theme.line))
+            .padding(6)
+            .background(Theme.surface, in: .rect(cornerRadius: expanded ? 26 : 24, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: expanded ? 26 : 24, style: .continuous).strokeBorder(Theme.line))
+            .animation(.spring(response: 0.36, dampingFraction: 0.86), value: expanded)
         }
         .padding(.horizontal, 12)
         .padding(.top, 8)

@@ -309,22 +309,10 @@ struct DraftChatView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.ground)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            Composer(project: name, busy: false, autofocus: true) { text, images in
+            Composer(project: name, busy: false, autofocus: true, onSend: { text, images in
                 start(text, images)
-            }
+            }, model: (model, Models.label((model, nil)), { model = $0 }))
             .disabled(sending)
-        }
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    Picker("Model", selection: $model) { ForEach(Models.choices, id: \.id) { Text($0.label).tag($0.id) } }
-                } label: {
-                    Text(Models.label((model, nil)))
-                        .font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.amber)
-                        .padding(.horizontal, 10).padding(.vertical, 5)
-                        .background(Theme.amber.opacity(0.12), in: Capsule())
-                }
-            }
         }
         .task { await store.loadCommands(project: name) }
     }
