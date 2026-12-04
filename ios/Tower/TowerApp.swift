@@ -24,13 +24,19 @@ struct TowerApp: App {
 }
 
 #if targetEnvironment(macCatalyst)
-/// The Mac app is the phone app in a window: a column about as wide as a phone held sideways at
-/// most, so the chat reads as on the phone.
+/// The Mac app is the phone app in a window, the chat list as a sidebar (MacSplit).
 enum MacWindow {
     static func setUp() {
         for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
-            scene.sizeRestrictions?.minimumSize = CGSize(width: 380, height: 560)
-            scene.sizeRestrictions?.maximumSize = CGSize(width: 900, height: 4000)
+            scene.sizeRestrictions?.minimumSize = CGSize(width: 760, height: 560)
+            // Room for the list beside the chat (the window used to be a single column). Its
+            // frame is known only once it's on screen.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                let f = scene.effectiveGeometry.systemFrame
+                if f.width > 0, f.width < 1100 {
+                    scene.requestGeometryUpdate(.Mac(systemFrame: CGRect(x: f.minX, y: f.minY, width: 1100, height: max(f.height, 760))))
+                }
+            }
             // No Mac title bar: the navigation bar (back, the chat's name, the session pill)
             // stays in the window as on the phone instead of moving into a Mac toolbar.
             scene.titlebar?.titleVisibility = .hidden

@@ -16,6 +16,9 @@ struct RootView: View {
             if store.mac == nil {
                 PairView(link: pairLink)
             } else {
+                #if targetEnvironment(macCatalyst)
+                MacSplit(route: Binding(get: { path.last }, set: { path = $0.map { [$0] } ?? [] }))
+                #else
                 NavigationStack(path: $path) {
                     ChatListView(path: $path)
                         .navigationDestination(for: Route.self) { r in
@@ -25,6 +28,7 @@ struct RootView: View {
                             }
                         }
                 }
+                #endif
             }
         }
         .tint(Theme.accent)
@@ -54,6 +58,8 @@ struct RootView: View {
 struct ChatListView: View {
     @Environment(AppStore.self) private var store
     @Binding var path: [Route]
+    /// The chat open beside the list (the Mac's split view), drawn as selected.
+    var selected: String? = nil
     @State private var newChat = false
 
     var body: some View {
@@ -74,7 +80,7 @@ struct ChatListView: View {
                 } label: {
                     ChatRow(chat: c)
                 }
-                .listRowBackground(Theme.ground)
+                .listRowBackground(c.id == selected ? Theme.raised : Theme.ground)
                 .listRowSeparatorTint(Theme.line)
                 .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
                 #if targetEnvironment(macCatalyst)
@@ -364,3 +370,41 @@ struct DraftChatView: View {
         }
     }
 }
+
+#if targetEnvironment(macCatalyst)
+/// The Mac: the chat list as a sidebar, the open chat (or a new one's draft) beside it.
+struct MacSplit: View {
+    @Environment(AppStore.self) private var store
+    @Binding var route: Route?
+
+    var body: some View {
+        NavigationSplitView {
+            // The list appends a route as on the phone; here it replaces the chat beside it.
+            ChatListView(path: Binding(get: { route.map { [$0] } ?? [] }, set: { route = $0.last }),
+                         selected: { if case .chat(let id) = route { id } else { nil } }())
+                .navigationSplitViewColumnWidth(min: 280, ideal: 330, max: 420)
+        } detail: {
+            NavigationStack {
+                switch route {
+                case .chat(let id): ChatScreen(id: id).id(id)
+                case .draft(let project):
+                    DraftChatView(project: project, path: Binding(get: { route.map { [$0] } ?? [] }, set: { route = $0.last }))
+                        .id("draft:" + project)
+                case nil:
+                    VStack(spacing: 14) {
+                        Beacon(mode: .idle, size: 14)
+                        Text("Pick a chat, or start a new one").font(.ui(16)).foregroundStyle(Theme.muted)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Theme.ground)
+                }
+            }
+        }
+        .navigationSplitViewStyle(.balanced)
+        // A chat deleted from its session panel leaves the list: close it here too.
+        .onChange(of: store.chats.map(\.id)) { _, ids in
+            if case .chat(let id) = route, store.listLoaded, !ids.contains(id) { route = nil }
+        }
+    }
+}
+#endif

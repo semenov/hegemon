@@ -87,7 +87,9 @@ The Mac app pairs by pasting the link (no QR scanner there); it keeps its key in
 entitlement (-34018). There's no screen-recording or accessibility permission here, so to look
 at it launch it with `-shot <png>` (Debug): it writes its window every 2 s (glass backgrounds
 don't come out). Mac-only bits are under `#if targetEnvironment(macCatalyst)`: borderless buttons
-(the Mac draws a bezel otherwise), the window's size limits, Stop on right-click in the list.
+(the Mac draws a bezel otherwise), the window's size limits, Stop on right-click in the list, and
+`MacSplit` (the user asked): the chat list as a sidebar beside the open chat; the list's `path`
+binding there replaces the chat instead of pushing.
 Return sends on the Mac, Shift- or Option-Return makes a new line. The text view takes Return
 before onKeyPress, keyboardShortcut, UIKeyCommand and even UIApplication.sendEvent, so the
 composer catches the "\n" once it's typed and reads Shift/Option from the keyboard
