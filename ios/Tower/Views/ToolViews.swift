@@ -141,7 +141,7 @@ struct ToolCard: View {
                         Text(info.title)
                             .font(.ui(15, .medium))
                             .foregroundStyle(Theme.text)
-                            .lineLimit(1)
+                            .fixedSize(horizontal: false, vertical: true)
                         if let d = info.detail, !d.isEmpty {
                             Text(d)
                                 .font(Theme.monoSmall)
@@ -357,9 +357,10 @@ struct AgentSteps: View {
                 }
                 ForEach(children.suffix(6)) { c in
                     let info = ToolInfo(c.item)
-                    HStack(spacing: 8) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Image(systemName: info.icon).font(.ui(11)).foregroundStyle(Theme.muted).frame(width: 16)
-                        Text(info.title).font(.ui(13)).foregroundStyle(Theme.text.opacity(0.85)).lineLimit(1)
+                        Text(info.title).font(.ui(13)).foregroundStyle(Theme.text.opacity(0.85))
+                            .fixedSize(horizontal: false, vertical: true)
                         Spacer()
                         if c.item.state == "running" { Beacon(mode: .working, size: 5) }
                     }
