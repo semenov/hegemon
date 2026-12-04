@@ -90,9 +90,8 @@ struct AttachSheet: View {
                         ForEach(assets, id: \.localIdentifier) { a in
                             PhotoTile(asset: a, size: Self.tile, number: picked.firstIndex(of: a.localIdentifier).map { $0 + 1 },
                                       full: picked.count >= room) { toggle(a) }
-                                // Press and hold: the whole picture, no menu; tapping it picks it.
-                                .overlay(PeekArea(preview: { PhotoPreview(asset: a) }, tap: { toggle(a) },
-                                                  commit: { if !picked.contains(a.localIdentifier) { toggle(a) } }))
+                                // Hold to see the whole picture while the finger is down.
+                                .overlay(PeekArea(asset: a) { toggle(a) })
                         }
                     }
                     .padding(.horizontal, 22)
@@ -257,7 +256,7 @@ private struct PhotoTile: View {
         }
     }
 
-    static func thumbs(_ a: PHAsset, _ target: CGSize, _ o: PHImageRequestOptions) -> AsyncStream<UIImage> {
+    private static func thumbs(_ a: PHAsset, _ target: CGSize, _ o: PHImageRequestOptions) -> AsyncStream<UIImage> {
         AsyncStream { cont in
             let id = PHImageManager.default().requestImage(for: a, targetSize: target, contentMode: .aspectFill, options: o) { img, info in
                 if let img { cont.yield(img) }
@@ -269,76 +268,111 @@ private struct PhotoTile: View {
     }
 }
 
-/// Press and hold a photo in the strip: the whole picture, as big as the screen allows.
-private struct PhotoPreview: View {
+/// Taps, and a peek: while the finger stays down the whole picture shows over everything,
+/// and it goes as soon as the finger lifts (the user wanted it so, not a context menu).
+private struct PeekArea: UIViewRepresentable {
     let asset: PHAsset
-    @State private var image: UIImage?
-
-    var body: some View {
-        let screen = UIScreen.main.bounds.size
-        let w = CGFloat(max(1, asset.pixelWidth)), h = CGFloat(max(1, asset.pixelHeight))
-        // Fit the screen, leaving room for the menu under it.
-        let scale = min(screen.width / w, screen.height * 0.62 / h)
-        let size = CGSize(width: (w * scale).rounded(), height: (h * scale).rounded())
-        ZStack {
-            Theme.raised
-            if let image { Image(uiImage: image).resizable().scaledToFill() }
-        }
-        .frame(width: size.width, height: size.height)
-        .clipped()
-        .task {
-            let o = PHImageRequestOptions()
-            o.deliveryMode = .opportunistic
-            o.isNetworkAccessAllowed = true
-            let px = CGSize(width: size.width * UIScreen.main.scale, height: size.height * UIScreen.main.scale)
-            for await img in PhotoTile.thumbs(asset, px, o) { image = img }
-        }
-    }
-}
-
-/// Taps, and a press-and-hold that shows `preview` the system way but without a menu under it
-/// (a SwiftUI context menu always has one). Tapping the preview calls `commit`.
-private struct PeekArea<P: View>: UIViewRepresentable {
-    let preview: () -> P
     let tap: () -> Void
-    let commit: () -> Void
 
     func makeUIView(context: Context) -> UIView {
         let v = UIView()
         v.backgroundColor = .clear
-        v.addInteraction(UIContextMenuInteraction(delegate: context.coordinator))
-        v.addGestureRecognizer(UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.tapped)))
+        let hold = UILongPressGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.held(_:)))
+        hold.minimumPressDuration = 0.25
+        let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.tapped))
+        tap.require(toFail: hold)
+        v.addGestureRecognizer(hold)
+        v.addGestureRecognizer(tap)
         return v
     }
     func updateUIView(_ v: UIView, context: Context) { context.coordinator.peek = self }
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
-    final class Coordinator: NSObject, UIContextMenuInteractionDelegate {
+    @MainActor final class Coordinator: NSObject {
         var peek: PeekArea
+        private var overlay: PeekOverlay?
         init(_ p: PeekArea) { peek = p }
+
         @objc func tapped() { peek.tap() }
 
-        func contextMenuInteraction(_ i: UIContextMenuInteraction, configurationForMenuAtLocation _: CGPoint) -> UIContextMenuConfiguration? {
-            let content = peek.preview
-            return UIContextMenuConfiguration(identifier: nil, previewProvider: {
-                let host = UIHostingController(rootView: content())
-                host.view.backgroundColor = .clear
-                host.preferredContentSize = host.sizeThatFits(in: UIScreen.main.bounds.size)
-                return host
-            }, actionProvider: nil)
+        @objc func held(_ g: UILongPressGestureRecognizer) {
+            switch g.state {
+            case .began:
+                guard let from = g.view, let window = from.window else { return }
+                Haptics.tap()
+                let o = PeekOverlay(asset: peek.asset, from: from.convert(from.bounds, to: window), in: window)
+                overlay = o
+                o.show()
+            case .ended, .cancelled, .failed:
+                overlay?.hide()
+                overlay = nil
+            default: break
+            }
         }
-        func contextMenuInteraction(_ i: UIContextMenuInteraction, previewForHighlightingMenuWithConfiguration _: UIContextMenuConfiguration) -> UITargetedPreview? {
-            guard let v = i.view else { return nil }
-            let p = UIPreviewParameters()
-            p.visiblePath = UIBezierPath(roundedRect: v.bounds, cornerRadius: 14)
-            p.backgroundColor = .clear
-            return UITargetedPreview(view: v, parameters: p)
+    }
+}
+
+/// The picture grown from its tile to fit the screen over a dimmed background, and back.
+@MainActor private final class PeekOverlay {
+    private let dim = UIView()
+    private let image = UIImageView()
+    private let from: CGRect
+    private let to: CGRect
+    private var request: PHImageRequestID?
+
+    init(asset: PHAsset, from: CGRect, in window: UIWindow) {
+        self.from = from
+        let b = window.bounds.inset(by: window.safeAreaInsets).insetBy(dx: 16, dy: 16)
+        let w = CGFloat(max(1, asset.pixelWidth)), h = CGFloat(max(1, asset.pixelHeight))
+        let scale = min(b.width / w, b.height / h)
+        let size = CGSize(width: (w * scale).rounded(), height: (h * scale).rounded())
+        to = CGRect(x: b.midX - size.width / 2, y: b.midY - size.height / 2, width: size.width, height: size.height)
+
+        dim.frame = window.bounds
+        dim.backgroundColor = UIColor.black.withAlphaComponent(0.6)
+        dim.alpha = 0
+        dim.isUserInteractionEnabled = false
+        image.frame = from
+        image.contentMode = .scaleAspectFill
+        image.clipsToBounds = true
+        image.layer.cornerRadius = 14
+        image.layer.cornerCurve = .continuous
+        image.backgroundColor = UIColor(Theme.raised)
+        window.addSubview(dim)
+        window.addSubview(image)
+
+        let o = PHImageRequestOptions()
+        o.deliveryMode = .opportunistic
+        o.isNetworkAccessAllowed = true
+        let px = CGSize(width: size.width * window.screen.scale, height: size.height * window.screen.scale)
+        request = PHImageManager.default().requestImage(for: asset, targetSize: px, contentMode: .aspectFit, options: o) { [weak self] img, _ in
+            guard let img else { return }
+            DispatchQueue.main.async { self?.image.image = img }
         }
-        func contextMenuInteraction(_ i: UIContextMenuInteraction, willPerformPreviewActionForMenuWith _: UIContextMenuConfiguration, animator: UIContextMenuInteractionCommitAnimating) {
-            animator.preferredCommitStyle = .dismiss
-            let commit = peek.commit
-            animator.addCompletion { commit() }
+    }
+
+    func show() {
+        UIViewPropertyAnimator(duration: 0.35, dampingRatio: 0.85) {
+            self.dim.alpha = 1
+            self.image.frame = self.to
+            self.image.layer.cornerRadius = 20
+        }.startAnimation()
+    }
+
+    func hide() {
+        if let request { PHImageManager.default().cancelImageRequest(request) }
+        let a = UIViewPropertyAnimator(duration: 0.25, dampingRatio: 1) {
+            self.dim.alpha = 0
+            self.image.frame = self.from
+            self.image.layer.cornerRadius = 14
         }
+        a.addCompletion { _ in
+            UIView.animate(withDuration: 0.1, animations: { self.image.alpha = 0 }) { _ in
+                self.dim.removeFromSuperview()
+                self.image.removeFromSuperview()
+            }
+        }
+        a.startAnimation()
     }
 }
 

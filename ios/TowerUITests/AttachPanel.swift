@@ -25,11 +25,17 @@ final class AttachPanel: XCTestCase {
         shot("attach1")
         let photos = app.buttons.matching(identifier: "attach.photo")
         XCTAssertTrue(photos.firstMatch.waitForExistence(timeout: 5))
-        photos.element(boundBy: 2).press(forDuration: 1.2)
-        sleep(1)
-        shot("attach-preview")
-        app.tap()  // the preview, which picks the photo
-        sleep(1)
+        // Held: the picture shows; let go: it's gone (a screenshot mid-press runs on another thread).
+        let shooter = Thread {
+            Thread.sleep(forTimeInterval: 1.0)
+            if let dir = env["TOWER_SHOTS"] {
+                try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir).appendingPathComponent("attach-preview.png"))
+            }
+        }
+        shooter.start()
+        photos.element(boundBy: 2).press(forDuration: 2)
+        shot("attach-released")
+        photos.element(boundBy: 2).tap()
         photos.element(boundBy: 1).tap()
         photos.element(boundBy: 0).tap()
         shot("attach2")
