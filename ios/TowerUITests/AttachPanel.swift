@@ -28,7 +28,7 @@ final class AttachPanel: XCTestCase {
         photos.element(boundBy: 2).press(forDuration: 1.2)
         sleep(1)
         shot("attach-preview")
-        app.buttons["Pick"].tap()
+        app.tap()  // the preview, which picks the photo
         sleep(1)
         photos.element(boundBy: 1).tap()
         photos.element(boundBy: 0).tap()

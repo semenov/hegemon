@@ -90,15 +90,9 @@ struct AttachSheet: View {
                         ForEach(assets, id: \.localIdentifier) { a in
                             PhotoTile(asset: a, size: Self.tile, number: picked.firstIndex(of: a.localIdentifier).map { $0 + 1 },
                                       full: picked.count >= room) { toggle(a) }
-                                .contextMenu {
-                                    let on = picked.contains(a.localIdentifier)
-                                    Button { toggle(a) } label: {
-                                        Label(on ? "Unpick" : "Pick", systemImage: on ? "minus.circle" : "checkmark.circle")
-                                    }
-                                    .disabled(!on && picked.count >= room)
-                                } preview: {
-                                    PhotoPreview(asset: a)
-                                }
+                                // Press and hold: the whole picture, no menu; tapping it picks it.
+                                .overlay(PeekArea(preview: { PhotoPreview(asset: a) }, tap: { toggle(a) },
+                                                  commit: { if !picked.contains(a.localIdentifier) { toggle(a) } }))
                         }
                     }
                     .padding(.horizontal, 22)
@@ -298,6 +292,52 @@ private struct PhotoPreview: View {
             o.isNetworkAccessAllowed = true
             let px = CGSize(width: size.width * UIScreen.main.scale, height: size.height * UIScreen.main.scale)
             for await img in PhotoTile.thumbs(asset, px, o) { image = img }
+        }
+    }
+}
+
+/// Taps, and a press-and-hold that shows `preview` the system way but without a menu under it
+/// (a SwiftUI context menu always has one). Tapping the preview calls `commit`.
+private struct PeekArea<P: View>: UIViewRepresentable {
+    let preview: () -> P
+    let tap: () -> Void
+    let commit: () -> Void
+
+    func makeUIView(context: Context) -> UIView {
+        let v = UIView()
+        v.backgroundColor = .clear
+        v.addInteraction(UIContextMenuInteraction(delegate: context.coordinator))
+        v.addGestureRecognizer(UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.tapped)))
+        return v
+    }
+    func updateUIView(_ v: UIView, context: Context) { context.coordinator.peek = self }
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    final class Coordinator: NSObject, UIContextMenuInteractionDelegate {
+        var peek: PeekArea
+        init(_ p: PeekArea) { peek = p }
+        @objc func tapped() { peek.tap() }
+
+        func contextMenuInteraction(_ i: UIContextMenuInteraction, configurationForMenuAtLocation _: CGPoint) -> UIContextMenuConfiguration? {
+            let content = peek.preview
+            return UIContextMenuConfiguration(identifier: nil, previewProvider: {
+                let host = UIHostingController(rootView: content())
+                host.view.backgroundColor = .clear
+                host.preferredContentSize = host.sizeThatFits(in: UIScreen.main.bounds.size)
+                return host
+            }, actionProvider: nil)
+        }
+        func contextMenuInteraction(_ i: UIContextMenuInteraction, previewForHighlightingMenuWithConfiguration _: UIContextMenuConfiguration) -> UITargetedPreview? {
+            guard let v = i.view else { return nil }
+            let p = UIPreviewParameters()
+            p.visiblePath = UIBezierPath(roundedRect: v.bounds, cornerRadius: 14)
+            p.backgroundColor = .clear
+            return UITargetedPreview(view: v, parameters: p)
+        }
+        func contextMenuInteraction(_ i: UIContextMenuInteraction, willPerformPreviewActionForMenuWith _: UIContextMenuConfiguration, animator: UIContextMenuInteractionCommitAnimating) {
+            animator.preferredCommitStyle = .dismiss
+            let commit = peek.commit
+            animator.addCompletion { commit() }
         }
     }
 }
