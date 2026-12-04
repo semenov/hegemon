@@ -199,6 +199,33 @@ struct ToolCard: View {
     }
 
     @ViewBuilder private var status: some View {
+        HStack(spacing: 7) {
+            elapsed
+            mark
+        }
+    }
+
+    /// How long the tool ran (from the Mac), or has been running: counted live after a few seconds.
+    @ViewBuilder private var elapsed: some View {
+        if item.state == "running", let ts = item.ts {
+            TimelineView(.periodic(from: .now, by: 1)) { ctx in
+                let ms = Int(ctx.date.timeIntervalSince(ts) * 1000)
+                if ms >= 3000 { durationText(ms) }
+            }
+        } else if let ms = item.durationMs, ms >= 1000, item.state != "streaming" {
+            durationText(ms)
+        }
+    }
+
+    private func durationText(_ ms: Int) -> some View {
+        Text(ms < 60_000 ? "\(ms / 1000)s" : formatDuration(ms))
+            .font(.ui(12.5, .medium))
+            .monospacedDigit()
+            .foregroundStyle(Theme.faint)
+            .contentTransition(.numericText())
+    }
+
+    @ViewBuilder private var mark: some View {
         switch item.state {
         case "streaming", "running":
             Beacon(mode: .working, size: 7)

@@ -102,6 +102,9 @@ and pushes.
   tool-input dictionaries.
 - The relay frame limit is 4 MB; Relay.swift decrypts each frame once (the nonce counter is
   strict).
+- Times: a tool card shows how long it ran (`duration_ms`, counted on the Mac from the moment
+  its input is complete; live after 3 s). A quiet time label sits above your message on the
+  first one, a new day, or after 30 min (`TimeStamp` in ChatView.swift), not on every message.
 - Thinking: while it streams the status line says "Thinking"; the thinking row only appears with
   text, without its own header, and becomes "Thought for N s" after.
 

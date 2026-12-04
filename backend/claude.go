@@ -398,6 +398,7 @@ func (c *Chat) onStreamEvent(ev *apiEvent, parent string) {
 			}
 			cp.InputRaw = ""
 			cp.State = "running"
+			cp.TS = time.Now() // the input is complete: the tool's run time counts from here
 			c.setStatus("working", toolActivity(it.Tool, cp.Input))
 		}
 		c.put(&cp)
@@ -426,6 +427,7 @@ func (c *Chat) onAssistant(m *apiMessage, parent string) {
 					cp.Input, cp.InputRaw = b.Input, ""
 					if cp.State == "streaming" {
 						cp.State = "running"
+						cp.TS = time.Now()
 					}
 					c.put(&cp)
 					c.setStatus("working", toolActivity(b.Name, b.Input))
@@ -488,6 +490,7 @@ func (c *Chat) onUser(d *streamLine) {
 			cp := *it
 			cp.Result = clip(resultText(b.Content), maxResult)
 			cp.InputRaw = ""
+			cp.DurationMS = time.Since(it.TS).Milliseconds()
 			switch {
 			case strings.Contains(cp.Result, "doesn't want to proceed") || strings.Contains(cp.Result, "was rejected"):
 				cp.State = "denied"
