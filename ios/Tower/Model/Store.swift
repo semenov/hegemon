@@ -284,6 +284,9 @@ final class ItemBox: Identifiable {
     }
 
     var revealing: Bool { shown < count }
+    /// How many of the last shown characters are still fading in. Grows as text is revealed,
+    /// decays every frame, so a pause lets the tail settle in about half a second.
+    var fade: Double = 0
 }
 
 @MainActor @Observable
@@ -401,11 +404,15 @@ final class ChatModel: Identifiable {
         revealTask = Task { [weak self] in
             while let self, !Task.isCancelled {
                 var any = false
-                for b in self.boxes where b.revealing {
-                    let backlog = b.count - b.shown
-                    // ~120 chars/s at rest, catching up quickly when far behind.
-                    let step = max(2, Int((Double(backlog) * 0.09).rounded(.up)))
-                    b.shown = min(b.count, b.shown + step)
+                for b in self.boxes where b.revealing || b.fade > 0.5 {
+                    if b.revealing {
+                        let backlog = b.count - b.shown
+                        // ~120 chars/s at rest, catching up quickly when far behind.
+                        let step = max(2, Int((Double(backlog) * 0.09).rounded(.up)))
+                        b.shown = min(b.count, b.shown + step)
+                        b.fade = min(b.fade + Double(step), 60)
+                    }
+                    b.fade = b.fade > 0.5 ? b.fade * 0.86 : 0
                     any = true
                 }
                 if !any { break }

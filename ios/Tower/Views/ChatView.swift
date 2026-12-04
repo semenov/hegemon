@@ -19,6 +19,7 @@ struct ChatView: View {
                 ForEach(Array(items.enumerated()), id: \.element.id) { i, box in
                     ItemRow(box: box, chat: chat)
                         .padding(.top, spacing(before: box, prev: i > 0 ? items[i - 1] : nil))
+                        .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 10)), removal: .opacity))
                 }
                 if chat.state.busy {
                     WorkingLine(state: chat.state)
@@ -33,6 +34,7 @@ struct ChatView: View {
             .padding(.horizontal, 16)
             .padding(.top, 12)
             .animation(.snappy(duration: 0.28), value: chat.state.busy)
+            .animation(chat.loaded ? .smooth(duration: 0.35) : nil, value: chat.boxes.count)
         }
         .simultaneousGesture(TapGesture().onEnded { hideKeyboard() })
         .scrollPosition($position)
@@ -117,7 +119,7 @@ struct ItemRow: View {
         switch box.item.kind {
         case "user": UserBubble(item: box.item)
         case "text":
-            MarkdownView(text: box.visibleText, streaming: box.item.state == "streaming" || box.revealing)
+            MarkdownView(text: box.visibleText, streaming: box.item.state == "streaming" || box.revealing, fade: box.fade)
         case "thinking": ThinkingRow(box: box)
         case "tool": ToolCard(box: box, chat: chat)
         case "ask": AskCard(item: box.item, chat: chat)

@@ -157,6 +157,8 @@ enum MD {
 struct MarkdownView: View {
     let text: String
     var streaming = false
+    /// Characters at the end still fading in (see ItemBox.fade).
+    var fade: Double = 0
 
     /// Prose blocks in a row share one text view, so a selection can run across paragraphs and
     /// lists; code and tables sit between them as their own views.
@@ -169,7 +171,7 @@ struct MarkdownView: View {
                 let last = i == segs.count - 1
                 switch seg {
                 case .prose(let blocks):
-                    RichText(attributed: Prose.build(blocks, caret: streaming && last))
+                    RichText(attributed: Prose.build(blocks, fade: last ? fade : 0))
                 case .other(let b):
                     other(b, last: last)
                 }
@@ -215,7 +217,7 @@ enum Prose {
     static let amber = UIColor(Theme.accent)
     static let link = UIColor(Theme.link)
 
-    static func build(_ blocks: [MD.Block], caret: Bool) -> NSAttributedString {
+    static func build(_ blocks: [MD.Block], fade: Double = 0) -> NSAttributedString {
         let out = NSMutableAttributedString()
         for (i, b) in blocks.enumerated() {
             let lastBlock = i == blocks.count - 1
@@ -270,8 +272,25 @@ enum Prose {
             }
             if !lastBlock { out.append(NSAttributedString(string: "\n", attributes: [.font: body])) }
         }
-        if caret { out.append(NSAttributedString(string: " \u{258D}", attributes: [.font: body, .foregroundColor: amber])) }
+        if fade >= 1 { applyFade(out, over: fade) }
         return out
+    }
+
+    /// The newest characters fade in: the last one is nearly transparent, `over` characters back
+    /// they are solid. Eased, so the edge reads as a soft glow rather than a gradient.
+    static func applyFade(_ s: NSMutableAttributedString, over: Double) {
+        let n = min(s.length, Int(over.rounded(.up)))
+        guard n > 0 else { return }
+        let start = s.length - n
+        for i in 0..<n {
+            let r = NSRange(location: start + i, length: 1)
+            guard let c = s.attribute(.foregroundColor, at: r.location, effectiveRange: nil) as? UIColor else { continue }
+            let t = Double(i + 1) / Double(n) // 1 at the newest character, near 0 at the oldest
+            let eased = 1 - t * t * (3 - 2 * t)
+            var a: CGFloat = 0
+            c.getRed(nil, green: nil, blue: nil, alpha: &a)
+            s.addAttribute(.foregroundColor, value: c.withAlphaComponent(a * CGFloat(0.08 + 0.92 * eased)), range: r)
+        }
     }
 
     static func style(before: CGFloat = 0, after: CGFloat) -> NSMutableParagraphStyle {
