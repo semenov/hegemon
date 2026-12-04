@@ -146,6 +146,9 @@ struct ChatView: View {
             }, onStop: chat.interrupt,
             model: (chat.meta.model ?? "", Models.label((chat.meta.model, chat.meta.modelId)), { chat.setModel($0) }))
             .readable()
+            #if targetEnvironment(macCatalyst)
+            .padding(.bottom, 16) // no home indicator's margin below it on the Mac, as New chat
+            #endif
         }
         // The composer follows the keyboard itself (see Composer.keyboard), not the system.
         .ignoresSafeArea(.keyboard, edges: .bottom)

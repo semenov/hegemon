@@ -351,6 +351,9 @@ struct DraftChatView: View {
             }, model: (model, Models.label((model, nil)), { model = $0 }))
             .disabled(sending)
             .readable()
+            #if targetEnvironment(macCatalyst)
+            .padding(.bottom, 16) // no home indicator's margin below it on the Mac, as New chat
+            #endif
         }
         .ignoresSafeArea(.keyboard, edges: .bottom)
         .task { await store.loadCommands(project: name) }
