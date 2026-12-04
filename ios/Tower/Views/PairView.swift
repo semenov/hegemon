@@ -18,11 +18,19 @@ struct PairView: View {
             Text("Tower")
                 .font(.ui(40, .bold))
                 .foregroundStyle(Theme.text)
+            #if targetEnvironment(macCatalyst)
+            Text("Chat with Claude Code on your Mac. Run `tower pair` in a terminal and paste the link it shows.")
+                .font(.ui(17))
+                .foregroundStyle(Theme.muted)
+                .lineSpacing(3)
+            #else
             Text("Chat with Claude Code on your Mac. On the Mac, run `tower pair` and scan the code it shows.")
                 .font(.ui(17))
                 .foregroundStyle(Theme.muted)
                 .lineSpacing(3)
+            #endif
 
+            #if !targetEnvironment(macCatalyst)
             if scanning, DataScannerViewController.isSupported {
                 QRScanner { code in
                     if let l = PairLink(code) { scanning = false; start(l) }
@@ -39,6 +47,7 @@ struct PairView: View {
                 .buttonStyle(AmberButton())
                 .padding(.top, 8)
             }
+            #endif
 
             if let pairing, error == nil {
                 HStack(spacing: 10) {
@@ -88,6 +97,7 @@ struct PairView: View {
     }
 }
 
+#if !targetEnvironment(macCatalyst)
 struct QRScanner: UIViewControllerRepresentable {
     let onCode: (String) -> Void
 
@@ -110,3 +120,4 @@ struct QRScanner: UIViewControllerRepresentable {
         }
     }
 }
+#endif

@@ -35,6 +35,9 @@ xcodebuild -scheme Tower -configuration Debug -destination 'platform=iOS Simulat
 xcodebuild -scheme Tower -configuration Debug -destination 'id=00008140-0011744E3EDB001C' -derivedDataPath build/device -allowProvisioningUpdates build
 xcrun devicectl device install app --device 00008140-0011744E3EDB001C build/device/Build/Products/Debug-iphoneos/Tower.app
 xcrun devicectl device process launch --device 00008140-0011744E3EDB001C --terminate-existing ai.semenov.tower
+# the Mac app (Mac Catalyst, iPad idiom so the navigation bar stays in the window as on the phone)
+xcodebuild -scheme Tower -configuration Debug -destination 'platform=macOS,variant=Mac Catalyst' -derivedDataPath build/mac -allowProvisioningUpdates build
+pkill -f Applications/Tower.app; rm -rf /Applications/Tower.app && ditto build/mac/Build/Products/Debug-maccatalyst/Tower.app /Applications/Tower.app && open /Applications/Tower.app
 cd backend && go build -o tower . && go vet ./...
 cd relay && go test -race ./... && homebase deploy      # the relay, to tower.semenov.ai on thor
 ```
@@ -78,6 +81,13 @@ The scratch server reads chats at startup: to stage a state (say a big context),
 scratch server, edit `$S/state/chats/<id>.json` (`meta.context_tokens` and so on), start it
 again. A scratch project needs its folder, `$S/projects/<name>`. `tower pair --no-wait` gives a
 fresh link for every `TestSend`; an old one fails.
+
+The Mac app pairs by pasting the link (no QR scanner there); it keeps its key in a file
+(`~/Library/Application Support/Tower/keys`, 0600): a development build has no keychain
+entitlement (-34018). There's no screen-recording or accessibility permission here, so to look
+at it launch it with `-shot <png>` (Debug): it writes its window every 2 s (glass backgrounds
+don't come out). Mac-only bits are under `#if targetEnvironment(macCatalyst)`: borderless buttons
+(the Mac draws a bezel otherwise), the window's size limits, Stop on right-click in the list.
 
 ## Design (keep it consistent)
 

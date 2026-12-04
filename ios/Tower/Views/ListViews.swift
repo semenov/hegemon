@@ -77,6 +77,13 @@ struct ChatListView: View {
                 .listRowBackground(Theme.ground)
                 .listRowSeparatorTint(Theme.line)
                 .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
+                #if targetEnvironment(macCatalyst)
+                .contextMenu {
+                    if c.running == true {
+                        Button { store.stop(c.id) } label: { Label("Stop", systemImage: "stop.fill") }
+                    }
+                }
+                #endif
                 .swipeActions {
                     // Shuts Claude down on the Mac; deleting a chat is in its session panel.
                     if c.running == true {
@@ -170,6 +177,7 @@ struct ChatRow: View {
                     .font(.ui(14.5))
                     .foregroundStyle(chat.waiting == true ? Theme.attention : Theme.muted)
                     .lineLimit(2)
+                    .multilineTextAlignment(.leading) // a button's label centers it on the Mac
             }
         }
         .contentShape(Rectangle())

@@ -5,6 +5,28 @@ import Security
 enum Keychain {
     private static let service = "ai.semenov.tower"
 
+    #if targetEnvironment(macCatalyst)
+    // A development build on the Mac has no keychain entitlement (SecItemAdd fails with
+    // -34018), so there the keys are files only this user can read, like the server's own
+    // keys in ~/.config/tower.
+    private static func file(_ account: String) -> URL {
+        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Tower/keys", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        return dir.appendingPathComponent(account.replacingOccurrences(of: "/", with: "_"))
+    }
+
+    static func get(_ account: String) -> Data? { try? Data(contentsOf: file(account)) }
+
+    @discardableResult
+    static func set(_ data: Data, for account: String) -> Bool {
+        let url = file(account)
+        return FileManager.default.createFile(atPath: url.path, contents: data, attributes: [.posixPermissions: 0o600])
+    }
+
+    static func delete(_ account: String) { try? FileManager.default.removeItem(at: file(account)) }
+    #else
+
     static func get(_ account: String) -> Data? {
         let q: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
@@ -38,4 +60,5 @@ enum Keychain {
         ]
         SecItemDelete(q as CFDictionary)
     }
+    #endif
 }

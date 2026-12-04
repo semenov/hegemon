@@ -202,7 +202,12 @@ final class AppStore {
     // MARK: Pairing
 
     func pair(_ link: PairLink) async throws {
+        #if targetEnvironment(macCatalyst)
+        // UIDevice says "iPad" here; the host name is the Mac's ("Vlads-MacBook-Pro.local").
+        let name = ProcessInfo.processInfo.hostName.replacingOccurrences(of: ".local", with: "")
+        #else
         let name = UIDevice.current.name
+        #endif
         let m = try await RelayConnection.pair(link, phoneName: name)
         conn = nil
         listenTask?.cancel()
