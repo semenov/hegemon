@@ -21,13 +21,17 @@ struct ToolInfo {
             title = "Read " + file(str("file_path"))
             detail = Self.relative(str("file_path"))
         case "Edit", "MultiEdit":
+            // The file's text isn't shown as it streams, only how many lines it has come to.
             icon = "pencil.line"
-            title = "Edit " + file(str("file_path"))
-            detail = Self.relative(str("file_path"))
+            let streaming = item.state == "streaming"
+            title = (streaming ? "Editing " : "Edit ") + file(str("file_path"))
+            let new = input?["new_string"]?.string ?? input?["edits"]?.array.compactMap { $0["new_string"]?.string }.joined(separator: "\n")
+            detail = Self.withLines(streaming ? "" : Self.relative(str("file_path")), new)
         case "Write":
             icon = "square.and.pencil"
-            title = "Write " + file(str("file_path"))
-            detail = Self.relative(str("file_path"))
+            let streaming = item.state == "streaming"
+            title = (streaming ? "Writing " : "Write ") + file(str("file_path"))
+            detail = Self.withLines(streaming ? "" : Self.relative(str("file_path")), input?["content"]?.string)
         case "NotebookEdit":
             icon = "book"
             title = "Edit notebook " + file(str("notebook_path"))
@@ -70,6 +74,15 @@ struct ToolInfo {
             title = name.hasPrefix("mcp__") ? name.split(separator: "__").dropFirst().joined(separator: " · ") : name
             detail = nil
         }
+    }
+
+    /// "path · 180 lines", or the count alone while the text streams in.
+    static func withLines(_ path: String, _ text: String?) -> String? {
+        guard let text, !text.isEmpty else { return path.isEmpty ? nil : path }
+        var n = text.reduce(0) { $1 == "\n" ? $0 + 1 : $0 }
+        if !text.hasSuffix("\n") { n += 1 }
+        let lines = n == 1 ? "1 line" : "\(n) lines"
+        return path.isEmpty ? lines : path + " · " + lines
     }
 
     /// Paths inside the project read better without the long prefix.
@@ -170,10 +183,10 @@ struct ToolCard: View {
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.line))
     }
 
-    /// While a file is being written its content streams into the card, open or not.
+    /// Open by themselves: the plan, and an agent at work. A file being written is not: its card
+    /// counts the lines instead (ToolInfo), and the text is a tap away.
     private var liveBody: Bool {
-        item.state == "streaming" && (item.tool == "Write" || item.tool == "Edit") && (item.inputRaw?.count ?? 0) > 40
-            || item.tool == "TodoWrite"
+        item.tool == "TodoWrite"
             || ((item.tool == "Task" || item.tool == "Agent") && item.state == "running")
     }
 
