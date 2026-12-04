@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 /// Markdown as Claude writes it: paragraphs, headings, lists, quotes, fenced code, tables, rules.
 /// Tolerant of half-written input, since it renders while the text streams in (an open code
@@ -334,19 +335,104 @@ enum Prose {
 }
 
 /// Selectable rich text that sizes itself to the width it gets.
-/// Copies plain text as you would type it: "• " and "1. " for list markers instead of the
-/// large drawn dot and alignment tabs, and none of the app's fonts or colors.
+/// Copies two versions of the selection, as the Claude app does: plain text ("• " and "1. "
+/// markers) for messengers, and HTML (bold, italic, code, links, headings, real lists) for
+/// Notes and Mail. Each app takes the richest one it reads.
 final class PlainCopyTextView: UITextView {
     override func copy(_ sender: Any?) {
-        guard let range = selectedTextRange, let text = text(in: range) else { return super.copy(sender) }
-        var lines: [String] = []
-        for line in text.components(separatedBy: "\n") {
-            var l = line
-            if l.hasPrefix("\u{25CF}\t") { l = "• " + l.dropFirst(2) }
-            else if let tab = l.firstIndex(of: "\t"), l[..<tab].count <= 4 { l.replaceSubrange(tab...tab, with: " ") }
-            lines.append(l)
+        guard selectedRange.length > 0, let full = attributedText else { return super.copy(sender) }
+        let (plain, html) = Clipboard.render(full.attributedSubstring(from: selectedRange))
+        UIPasteboard.general.setItems([[UTType.utf8PlainText.identifier: plain, UTType.html.identifier: html]])
+    }
+}
+
+/// Turns Prose's attributed text back into plain text and HTML.
+enum Clipboard {
+    private enum Kind: Equatable { case para, bullet, number, heading(Int) }
+
+    static func render(_ s: NSAttributedString) -> (plain: String, html: String) {
+        let ns = s.string as NSString
+        var plain: [String] = []
+        var html = "<meta charset=\"utf-8\">"
+        var list: String?
+        func closeList() { if let l = list { html += "</\(l)>"; list = nil } }
+
+        var loc = 0
+        while loc <= ns.length {
+            let nl = ns.range(of: "\n", options: [], range: NSRange(location: loc, length: ns.length - loc))
+            let end = nl.location == NSNotFound ? ns.length : nl.location
+            let line = ns.substring(with: NSRange(location: loc, length: end - loc))
+
+            // List lines start with a short marker and a tab (see Prose.build).
+            var kind = Kind.para
+            var marker = ""
+            var skip = 0
+            if let tab = line.firstIndex(of: "\t"), line.distance(from: line.startIndex, to: tab) <= 4 {
+                let m = String(line[..<tab])
+                if m == "\u{25CF}" { kind = .bullet; marker = "• " }
+                else if m == "☐" || m == "☑" { kind = .bullet; marker = m + " " }
+                else if m.hasSuffix("."), m.dropLast().allSatisfy(\.isNumber) { kind = .number; marker = m + " " }
+                if kind != .para { skip = (m as NSString).length + 1 }
+            }
+            let body = NSRange(location: loc + skip, length: end - loc - skip)
+            if kind == .para, body.length > 0, let f = s.attribute(.font, at: body.location, effectiveRange: nil) as? UIFont,
+               f.fontName.contains("SemiBold"), f.pointSize > Prose.body.pointSize + 0.5 {
+                kind = .heading(f.pointSize >= Fonts.ui(22).pointSize ? 2 : f.pointSize >= Fonts.ui(19.5).pointSize ? 3 : 4)
+            }
+
+            let text = ns.substring(with: body)
+            plain.append((kind == .bullet || kind == .number ? marker : "") + text)
+
+            if !text.trimmingCharacters(in: .whitespaces).isEmpty {
+                let inner = inline(s, body, heading: { if case .heading = kind { return true }; return false }())
+                switch kind {
+                case .bullet, .number:
+                    let tag = kind == .bullet ? "ul" : "ol"
+                    if list != tag {
+                        closeList()
+                        // Keep the first number when the selection starts mid-list.
+                        let first = kind == .number ? Int(marker.dropLast(2)) ?? 1 : 1
+                        html += first > 1 ? "<ol start=\"\(first)\">" : "<\(tag)>"
+                        list = tag
+                    }
+                    let box = marker.hasPrefix("☐") || marker.hasPrefix("☑") ? escape(marker) : ""
+                    html += "<li>\(box)\(inner)</li>"
+                case .heading(let level):
+                    closeList(); html += "<h\(level)>\(inner)</h\(level)>"
+                case .para:
+                    closeList(); html += "<p>\(inner)</p>"
+                }
+            }
+            if nl.location == NSNotFound { break }
+            loc = end + 1
         }
-        UIPasteboard.general.string = lines.joined(separator: "\n")
+        closeList()
+        return (plain.joined(separator: "\n"), html)
+    }
+
+    private static func inline(_ s: NSAttributedString, _ range: NSRange, heading: Bool) -> String {
+        var out = ""
+        s.enumerateAttributes(in: range) { a, r, _ in
+            var t = escape((s.string as NSString).substring(with: r))
+            let name = (a[.font] as? UIFont)?.fontName ?? ""
+            if name.contains("JetBrains") {
+                t = "<code>\(t)</code>"
+            } else {
+                if name.contains("Italic") { t = "<i>\(t)</i>" }
+                if !heading, name.hasSuffix("-Bold") { t = "<b>\(t)</b>" }
+            }
+            if a[.strikethroughStyle] != nil { t = "<s>\(t)</s>" }
+            if let url = (a[.link] as? URL)?.absoluteString ?? (a[.link] as? String) {
+                t = "<a href=\"\(escape(url))\">\(t)</a>"
+            }
+            out += t
+        }
+        return out
+    }
+
+    private static func escape(_ s: String) -> String {
+        s.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
+            .replacingOccurrences(of: ">", with: "&gt;").replacingOccurrences(of: "\"", with: "&quot;")
     }
 }
 

@@ -58,6 +58,15 @@ struct ChatView: View {
             // A spring picks up from the current motion, so line after line reads as one glide.
             withAnimation(.spring(response: 0.7, dampingFraction: 1)) { position.scrollTo(edge: .bottom) }
         }
+        #if DEBUG
+        .onChange(of: chat.loaded) {
+            // -demoCopy: print what copying the last answer would put on the clipboard.
+            guard UserDefaults.standard.bool(forKey: "demoCopy"),
+                  let t = chat.boxes.last(where: { $0.item.kind == "text" })?.item.text else { return }
+            let r = Clipboard.render(Prose.build(MD.parse(t).filter { if case .code = $0 { return false }; if case .table = $0 { return false }; if case .quote = $0 { return false }; return true }))
+            print("PLAIN<<\(r.plain)>>\nHTML<<\(r.html)>>")
+        }
+        #endif
         .onChange(of: chat.loaded) {
             // After the snapshot is laid out, land on its end.
             Task { @MainActor in

@@ -33,7 +33,8 @@ xcrun devicectl device process launch --device <udid> ai.semenov.tower -- -pairL
 ```
 
 Debug builds also take `-openChat <id>` to open a chat at launch, and `-demoKeyboard YES` to open and
-close the keyboard by themselves (for recording the motion).
+close the keyboard by themselves (for recording the motion), and `-demoCopy YES` to print what copying
+the last answer puts on the clipboard.
 
 ## How it works
 
