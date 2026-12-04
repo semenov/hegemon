@@ -308,6 +308,8 @@ struct DraftChatView: View {
         .padding(.horizontal, 24)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.ground)
+        .contentShape(Rectangle())
+        .onTapGesture { hideKeyboard() }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             Composer(project: name, busy: false, autofocus: true, onSend: { text, images in
                 start(text, images)

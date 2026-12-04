@@ -34,6 +34,7 @@ struct ChatView: View {
             .padding(.top, 12)
             .animation(.snappy(duration: 0.28), value: chat.state.busy)
         }
+        .simultaneousGesture(TapGesture().onEnded { hideKeyboard() })
         .scrollPosition($position)
         .defaultScrollAnchor(.bottom)
         .scrollDismissesKeyboard(.interactively)
@@ -81,13 +82,6 @@ struct ChatView: View {
                         .lineLimit(1)
                     Text(chat.meta.project.isEmpty ? "Projects folder" : chat.meta.project)
                         .font(.system(size: 12))
-                        .foregroundStyle(Theme.muted)
-                }
-            }
-            ToolbarItem(placement: .topBarTrailing) {
-                if let cost = chat.meta.costUsd, cost >= 0.01 {
-                    Text(String(format: "$%.2f", cost))
-                        .font(.system(size: 13, weight: .medium).monospacedDigit())
                         .foregroundStyle(Theme.muted)
                 }
             }
@@ -648,4 +642,9 @@ struct Composer: View {
             withAnimation(.snappy) { images = out }
         }
     }
+}
+
+/// Tapping outside the text field puts the keyboard away.
+@MainActor func hideKeyboard() {
+    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
 }
