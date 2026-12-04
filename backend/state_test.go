@@ -40,3 +40,18 @@ func TestDeleteKeepsFiles(t *testing.T) {
 		}
 	}
 }
+
+func TestTranscriptContext(t *testing.T) {
+	old := homeDir
+	homeDir = t.TempDir()
+	defer func() { homeDir = old }()
+	dir := filepath.Join(homeDir, ".claude", "projects", "-x")
+	os.MkdirAll(dir, 0o755)
+	os.WriteFile(filepath.Join(dir, "s1.jsonl"), []byte(
+		`{"type":"assistant","message":{"usage":{"input_tokens":1,"cache_read_input_tokens":100,"output_tokens":9}}}`+"\n"+
+			`{"type":"assistant","isSidechain":true,"message":{"usage":{"input_tokens":5000}}}`+"\n"+
+			`{"type":"user","message":{"content":"hi"}}`+"\n"), 0o600)
+	if n := transcriptContext("s1"); n != 110 {
+		t.Fatalf("got %d", n)
+	}
+}

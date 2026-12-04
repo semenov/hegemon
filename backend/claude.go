@@ -600,6 +600,7 @@ func (c *Chat) onResult(d *streamLine) {
 	c.put(turn)
 	c.meta.CostUSD += d.TotalCostUSD
 	for _, u := range d.ModelUsage {
+		learnWindow(c.meta.ModelID, u.ContextWindow)
 		c.setContext(0, u.ContextWindow)
 	}
 	c.meta.Updated = time.Now()

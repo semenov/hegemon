@@ -9,7 +9,7 @@ struct ChatView: View {
     /// when you come back to the bottom, tap the arrow or send.
     @State private var follow = true
     @State private var position = ScrollPosition(edge: .bottom)
-    @State private var confirmReset = false
+    @State private var showSession = false
     @State private var resetError: String?
 
     var body: some View {
@@ -131,13 +131,6 @@ struct ChatView: View {
             }
             ToolbarItem(placement: .topBarTrailing) { menu }
         }
-        .confirmationDialog("Start a new session?", isPresented: $confirmReset, titleVisibility: .visible) {
-            Button("Start fresh", role: .destructive) {
-                Task { resetError = await chat.reset() }
-            }
-        } message: {
-            Text("Claude forgets this conversation. The history stays here, and the old session stays on the Mac.")
-        }
         .alert("Couldn't start fresh", isPresented: Binding(get: { resetError != nil }, set: { if !$0 { resetError = nil } })) {
             Button("OK") {}
         } message: {
@@ -146,38 +139,24 @@ struct ChatView: View {
         .task { await store.loadCommands(project: chat.meta.project) }
     }
 
-    /// Context and limits at a glance, and what to do when the context fills up. The button is a
-    /// ring that fills with the context.
+    /// The ring that fills with the context; it opens the session panel.
     private var menu: some View {
-        Menu {
-            Section {
-                if let used = chat.meta.contextUsed, let t = chat.meta.contextTokens, let w = chat.meta.contextWindow {
-                    Label("Context: \(Self.tokens(t)) of \(Self.tokens(w)) (\(Self.percent(used)))", systemImage: "gauge.with.dots.needle.33percent")
-                } else {
-                    Label("Context: not known yet", systemImage: "gauge.with.dots.needle.0percent")
-                }
-                if let l = store.limits, let f = l.fiveHour {
-                    let resets = l.fiveHourResets.map { " · resets " + TimeStamp.clock($0) } ?? ""
-                    Label("5-hour limit: \(Self.percent(f)) used" + resets, systemImage: "clock")
-                }
-            }
-            Section {
-                Button {
-                    chat.compact()
-                } label: {
-                    Label("Compact", systemImage: "arrow.down.right.and.arrow.up.left")
-                }
-                Button(role: .destructive) {
-                    confirmReset = true
-                } label: {
-                    Label("Start fresh", systemImage: "arrow.counterclockwise")
-                }
-                .disabled(chat.state.busy)
-            }
+        Button {
+            Haptics.tap()
+            showSession = true
         } label: {
             ContextRing(used: chat.meta.contextUsed ?? 0)
         }
         .accessibilityIdentifier("chat.menu")
+        .sheet(isPresented: $showSession) {
+            SessionSheet(chat: chat, limits: store.limits) { action in
+                showSession = false
+                switch action {
+                case .compact: chat.compact()
+                case .reset: Task { resetError = await chat.reset() }
+                }
+            }
+        }
     }
 
     static func tokens(_ n: Int) -> String {
@@ -1054,5 +1033,144 @@ struct ContextRing: View {
         }
         .frame(width: 28, height: 28)
         .animation(.smooth(duration: 0.5), value: used)
+    }
+}
+
+/// The chat's session at a glance: how full the context is, the subscription's limits, and
+/// what to do when the context fills up.
+struct SessionSheet: View {
+    enum Action { case compact, reset }
+
+    let chat: ChatModel
+    let limits: Limits?
+    let act: (Action) -> Void
+    @State private var height: CGFloat = 420
+    @State private var confirmReset = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Session").font(.ui(20, .semibold)).foregroundStyle(Theme.text)
+                Spacer()
+                if let m = chat.meta.modelId { Text(Self.modelName(m)).font(.ui(14, .medium)).foregroundStyle(Theme.violet) }
+            }
+
+            VStack(spacing: 18) {
+                Meter(title: "Context", value: contextValue, fraction: chat.meta.contextUsed,
+                      note: chat.meta.contextTokens == nil ? "Known after Claude's next answer" : nil,
+                      tint: Theme.violet)
+                if let l = limits, let f = l.fiveHour {
+                    Meter(title: "5-hour limit", value: ChatView.percent(f) + " used", fraction: f,
+                          note: l.fiveHourResets.map { "Resets at " + TimeStamp.clock($0) + Self.inTime($0) }, tint: Theme.accent)
+                }
+                if let l = limits, let w = l.week {
+                    Meter(title: "This week", value: ChatView.percent(w) + " used", fraction: w,
+                          note: l.weekResets.map { "Resets " + Self.weekday.string(from: $0) }, tint: Theme.accent)
+                }
+            }
+
+            VStack(spacing: 10) {
+                HStack(spacing: 10) {
+                    action("Compact", icon: "arrow.down.right.and.arrow.up.left", color: Theme.text) { act(.compact) }
+                        .accessibilityIdentifier("session.compact")
+                    action("Start fresh", icon: "arrow.counterclockwise", color: Theme.red) { confirmReset = true }
+                        .disabled(chat.state.busy)
+                        .opacity(chat.state.busy ? 0.4 : 1)
+                        .accessibilityIdentifier("session.reset")
+                }
+                Text(chat.state.busy
+                     ? "Compact sums up the conversation so far once Claude is done. Start fresh waits until Claude stops."
+                     : "Compact sums up the conversation so far and goes on from there. Start fresh begins a new session; the history stays here.")
+                    .font(.ui(12.5)).foregroundStyle(Theme.faint)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.horizontal, 22)
+        .padding(.top, 26)
+        .padding(.bottom, 12)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+        .frame(maxHeight: .infinity, alignment: .top)
+        .presentationDetents([.height(height)])
+        .presentationDragIndicator(.visible)
+        .presentationBackground(Theme.surface)
+        .presentationCornerRadius(28)
+        .confirmationDialog("Start a new session?", isPresented: $confirmReset, titleVisibility: .visible) {
+            Button("Start fresh", role: .destructive) { act(.reset) }
+        } message: {
+            Text("Claude forgets this conversation. The history stays here, and the old session stays on the Mac.")
+        }
+    }
+
+    private var contextValue: String {
+        guard let t = chat.meta.contextTokens, t > 0 else { return "—" }
+        guard let w = chat.meta.contextWindow, w > 0 else { return ChatView.tokens(t) + " tokens" }
+        return ChatView.tokens(t) + " of " + ChatView.tokens(w)
+    }
+
+    private func action(_ title: String, icon: String, color: Color, _ run: @escaping () -> Void) -> some View {
+        Button {
+            Haptics.tap()
+            run()
+        } label: {
+            Label(title, systemImage: icon)
+                .font(.ui(15.5, .semibold))
+                .foregroundStyle(color)
+                .frame(maxWidth: .infinity)
+                .frame(height: 50)
+                .background(Theme.raised, in: .rect(cornerRadius: 15, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// "claude-opus-5-5" → "Opus 5.5".
+    static func modelName(_ id: String) -> String {
+        var parts = id.replacingOccurrences(of: "claude-", with: "").split(separator: "-").map(String.init)
+        guard let name = parts.first else { return id }
+        parts.removeFirst()
+        let version = parts.prefix { $0.allSatisfy(\.isNumber) && $0.count <= 2 }.joined(separator: ".")
+        return name.prefix(1).uppercased() + name.dropFirst() + (version.isEmpty ? "" : " " + version)
+    }
+
+    static func inTime(_ d: Date) -> String {
+        let m = Int(d.timeIntervalSinceNow / 60)
+        guard m > 0 else { return "" }
+        return m < 60 ? " · in \(m) min" : " · in \(m / 60) h \(m % 60) min"
+    }
+
+    private static let weekday: DateFormatter = {
+        let f = DateFormatter()
+        f.setLocalizedDateFormatFromTemplate("EEEEjmm")
+        return f
+    }()
+}
+
+/// A labelled bar: what, how much, and a line under it.
+struct Meter: View {
+    let title: String
+    let value: String
+    let fraction: Double?
+    let note: String?
+    let tint: Color
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(title).font(.ui(15, .medium)).foregroundStyle(Theme.text)
+                Spacer()
+                Text(value).font(.ui(14).monospacedDigit()).foregroundStyle(Theme.muted)
+            }
+            GeometryReader { g in
+                let f = min(1, max(0, fraction ?? 0))
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Theme.raised)
+                    Capsule().fill(f > 0.8 ? Theme.attention : tint)
+                        .frame(width: f > 0 ? max(6, g.size.width * f) : 0)
+                }
+            }
+            .frame(height: 6)
+            if let note {
+                Text(note).font(.ui(12.5)).foregroundStyle(Theme.faint)
+            }
+        }
     }
 }

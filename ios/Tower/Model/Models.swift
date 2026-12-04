@@ -189,6 +189,7 @@ struct Limits: Codable, Equatable, Sendable {
     var fiveHour: Double? { unifiedWindows?["five_hour"]?.utilization }
     var fiveHourResets: Date? { unifiedWindows?["five_hour"]?.resetsAt.map { Date(timeIntervalSince1970: $0) } }
     var week: Double? { unifiedWindows?["seven_day"]?.utilization }
+    var weekResets: Date? { unifiedWindows?["seven_day"]?.resetsAt.map { Date(timeIntervalSince1970: $0) } }
 }
 
 /// Pushed by the Mac.

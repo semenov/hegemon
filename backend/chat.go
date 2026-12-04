@@ -142,6 +142,7 @@ func deletedDir() string { return filepath.Join(chatsDir(), "deleted") }
 
 // loadChats reads saved chats at startup. Nothing runs until a message is sent.
 func loadChats() {
+	loadLimits()
 	os.MkdirAll(chatsDir(), 0o755)
 	files, _ := filepath.Glob(filepath.Join(chatsDir(), "*.json"))
 	for _, f := range files {
@@ -173,6 +174,21 @@ func loadChats() {
 			c.items = append(c.items, it)
 		}
 		chats[c.meta.ID] = c
+	}
+	// Chats saved before Tower kept the context: read it from Claude's transcript, and the
+	// window from another chat on the same model.
+	for _, c := range chats {
+		if c.meta.ContextWindow > 0 {
+			learnWindow(c.meta.ModelID, c.meta.ContextWindow)
+		}
+	}
+	for _, c := range chats {
+		if c.meta.ContextTokens == 0 && c.meta.Started {
+			c.meta.ContextTokens = transcriptContext(c.session())
+		}
+		if c.meta.ContextWindow == 0 {
+			c.meta.ContextWindow = knownWindow(c.meta.ModelID)
+		}
 	}
 	log.Printf("loaded %d chats", len(chats))
 }

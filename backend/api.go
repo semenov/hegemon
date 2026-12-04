@@ -517,7 +517,16 @@ func setLimits(raw json.RawMessage) {
 	limits = raw
 	limitsMu.Unlock()
 	if changed {
+		os.WriteFile(limitsPath(), raw, 0o600) // a restart keeps showing them
 		go listChanged()
+	}
+}
+
+func limitsPath() string { return filepath.Join(stateDir, "limits.json") }
+
+func loadLimits() {
+	if raw, err := os.ReadFile(limitsPath()); err == nil && json.Valid(raw) {
+		limits = raw
 	}
 }
 

@@ -20,10 +20,10 @@ final class ChatMenu: XCTestCase {
         sleep(2)
         shot("menu0")
         menu.tap()
-        XCTAssertTrue(app.buttons["Compact"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["session.compact"].waitForExistence(timeout: 5))
         shot("menu1")
-        app.buttons["Start fresh"].tap()
-        let confirm = app.buttons["Start fresh"].firstMatch
+        app.buttons["session.reset"].tap()
+        let confirm = app.buttons.matching(NSPredicate(format: "label == 'Start fresh' AND identifier != 'session.reset'")).firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
         shot("menu2")
         confirm.tap()
