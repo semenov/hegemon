@@ -50,6 +50,8 @@ and pushes.
 
 ## Design (keep it consistent)
 
+- One chat per project for now: the project name is the chat's name (no generated titles), and
+  picking a project that has a chat opens it. Several chats per project would need git worktrees.
 - Dark graphite, not black: ground `#161618`, surface `#212125`, raised `#2C2C31`, user bubble
   `#2E2E34`, code background `#0F0F11`. Colors: mint `#5CF2CF` (alive/working, bullets, list
   numbers), violet `#9D8CFF` (project names, glow, quote bars), pink `#FF6BA8` (waiting for you),
