@@ -316,12 +316,13 @@ enum Prose {
         for run in a.runs {
             let str = String(a[run.range].characters)
             var f = font
+            let size = font.pointSize / Fonts.scale // Fonts.* scale again
             var attrs: [NSAttributedString.Key: Any] = [.foregroundColor: color, .paragraphStyle: para]
             let intent = run.inlinePresentationIntent ?? []
-            if intent.contains(.stronglyEmphasized) { f = Fonts.ui(font.pointSize, .bold) }
-            else if intent.contains(.emphasized) { f = Fonts.italic(font.pointSize) }
+            if intent.contains(.stronglyEmphasized) { f = Fonts.ui(size, .bold) }
+            else if intent.contains(.emphasized) { f = Fonts.italic(size) }
             if intent.contains(.code) {
-                f = Fonts.code(font.pointSize - 2.5)
+                f = Fonts.code(size - 2.5)
                 attrs[.foregroundColor] = UIColor(Theme.codeText)
                 attrs[.backgroundColor] = UIColor(Theme.raised)
             }
