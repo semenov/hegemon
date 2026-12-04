@@ -1,0 +1,92 @@
+# Tower
+
+Experimental iPhone chat for Claude Code sessions on the Mac, a sibling of `~/Dev/hangar` (same
+relay `wss://hangar.semenov.ai`, same E2E crypto). If it turns out well it may be merged into
+hangar. README.md has setup and the architecture; this file is what a new session needs to keep
+working the way we have been.
+
+## How we work
+
+- The user tests on their iPhone. After every change that touches the app: build, check it in the
+  simulator when it is visual, then install on the phone and launch it (commands below), and
+  commit. Tell the user it is installed and what to look at.
+- Verify motion and layout from the simulator, not by guessing: screenshots, and for animations
+  record video (`xcrun simctl io <sim> recordVideo`), extract frames with ffmpeg and measure
+  positions frame by frame with PIL (numpy is not installed). This found several real bugs.
+- Commit after each finished change, message in the existing style, with the attribution
+  trailers the session gives.
+- `tower install` (LaunchAgent) was refused by the auto-mode classifier; don't retry it. The real
+  `tower serve` runs via nohup from `backend/` using `~/.config/tower` and `~/Dev`. Never kill it;
+  only kill test servers started with a scratch `TOWER_STATE` (check `ps eww <pid> | grep scratch`).
+
+## Build and deploy
+
+```sh
+cd ios && xcodegen generate            # after adding files or changing project.yml
+# simulator (iPhone, iOS 18+): BF984ED2-4F94-481B-8814-49C17566C708
+xcodebuild -scheme Tower -configuration Debug -destination 'platform=iOS Simulator,id=<sim>' -derivedDataPath build/sim build
+# the user's iPhone: 00008140-0011744E3EDB001C
+xcodebuild -scheme Tower -configuration Debug -destination 'id=00008140-0011744E3EDB001C' -derivedDataPath build/device -allowProvisioningUpdates build
+xcrun devicectl device install app --device 00008140-0011744E3EDB001C build/device/Build/Products/Debug-iphoneos/Tower.app
+xcrun devicectl device process launch --device 00008140-0011744E3EDB001C --terminate-existing ai.semenov.tower
+cd backend && go build -o tower . && go vet ./...
+```
+
+Test setup without touching the real one: a separate server with its own state, paired to the
+simulator, and messages sent from the Go test client.
+
+```sh
+S=<scratch dir>; cd backend
+TOWER_STATE=$S/state TOWER_CONFIG=$S/config.json nohup ./tower serve > $S/serve.log 2>&1 &
+LINK=$(TOWER_STATE=$S/state TOWER_CONFIG=$S/config.json ./tower pair --no-wait | grep -o 'tower://[^ ]*')
+xcrun simctl launch <sim> ai.semenov.tower -pairLink "$LINK"          # pair the simulator
+TOWER_E2E_LINK="$LINK" TOWER_SEND_CHAT=<id> TOWER_SEND_TEXT="..." go test -run TestSend -count=1   # or TOWER_SEND_PROJECT=<name> for a new chat
+```
+
+Debug launch args (Debug builds only): `-pairLink <link>`, `-openChat <id>|draft:<project>`,
+`-demoKeyboard YES` (opens then closes the keyboard, for recording), `-demoCopy YES` (prints the
+clipboard plain text and HTML for the last answer). `TOWER_DEBUG=1` on the server logs requests
+and pushes.
+
+## Design (keep it consistent)
+
+- Dark graphite, not black: ground `#161618`, surface `#212125`, raised `#2C2C31`, user bubble
+  `#2E2E34`, code background `#0F0F11`. Colors: mint `#5CF2CF` (alive/working, bullets, list
+  numbers), violet `#9D8CFF` (project names, glow, quote bars), pink `#FF6BA8` (waiting for you),
+  link blue `#79B8FF`, inline code lavender `#C9B8FF`. Mint→violet gradient (`Theme.aurora`) only
+  on primary buttons. All in `Views/Theme.swift`.
+- Fonts: Exo 2 for everything, JetBrains Mono for code (OFL, `ios/Tower/Fonts`, registered via
+  `UIAppFonts` in project.yml). All sizes go through `Fonts.scale` (1.12): use `.ui(size)` /
+  `.code(size)` and `Fonts.ui/italic/code`, never `.system`.
+- Motif: the tower beacon (`Beacon` in Theme.swift). The icon is rendered by
+  `swift tools/Icon.swift ios/Tower/Assets.xcassets/AppIcon.appiconset/icon.png`: dark tower
+  against a violet-to-pink twilight, mint beacon with beams. The user wanted it bright.
+- Streaming should feel smooth: text is revealed on a CADisplayLink (`FrameTicker`, 120 Hz,
+  `CADisableMinimumFrameDurationOnPhone`) by time, with a fading newest edge (`ItemBox.fade`,
+  `Prose.applyFade`); the chat follows growth with a spring and stops following while the user
+  reads above.
+
+## Things that bit us (don't undo them)
+
+- Composer and keyboard: the chat and draft screens `ignoresSafeArea(.keyboard)`; `Composer`
+  lifts itself by `keyboard` from `keyboardWillChangeFrame`, animated with `.keyboardOpen`
+  (fitted to the real keyboard) and `.keyboardClose` (the same curve reversed, which the user
+  asked for). The state change must be in `DispatchQueue.main.async`: inside the keyboard's
+  animation block UIKit takes it over. `expanded` (two-row composer) changes in the same
+  transaction, or it re-animates the position on another curve.
+- A view removed with a transition fades where it was instead of moving with its parent: keep
+  such views in the layout and fold them (the model pill in the composer).
+- Answer prose is one UITextView (`RichText`) per run of prose blocks so selection spans
+  paragraphs and lists; code, tables and quotes are separate views. Quotes are parsed
+  recursively (`MD.Block.quote([Block])`). Bullets are a drawn `●`, so `PlainCopyTextView.copy`
+  writes plain text ("• ", "1. ") and HTML (`Clipboard.render`) to the pasteboard.
+- Models.swift uses explicit CodingKeys: a snake_case decoding strategy would rewrite the keys of
+  tool-input dictionaries.
+- The relay frame limit is 4 MB; Relay.swift decrypts each frame once (the nonce counter is
+  strict).
+- Thinking: while it streams the status line says "Thinking"; the thinking row only appears with
+  text, without its own header, and becomes "Thought for N s" after.
+
+## Ideas not done yet
+
+Voice input button, push notifications, importing hangar/terminal sessions.
