@@ -186,6 +186,12 @@ final class AppStore {
         return s.id
     }
 
+    /// Stops what Claude is doing in a chat, from the list.
+    func interrupt(_ id: String) {
+        Haptics.tap()
+        Task { try? await call("POST", "/api/chats/\(id)/interrupt") }
+    }
+
     func delete(_ id: String) {
         chats.removeAll { $0.id == id }
         Task { try? await call("DELETE", "/api/chats/\(id)") }
