@@ -61,6 +61,11 @@ struct ChatListView: View {
     /// The chat open beside the list (the Mac's split view), drawn as selected.
     var selected: String? = nil
     @State private var newChat = false
+    #if targetEnvironment(macCatalyst)
+    private let background = Theme.sidebar
+    #else
+    private let background = Theme.ground
+    #endif
 
     var body: some View {
         List {
@@ -80,7 +85,7 @@ struct ChatListView: View {
                 } label: {
                     ChatRow(chat: c)
                 }
-                .listRowBackground(c.id == selected ? Theme.raised : Theme.ground)
+                .listRowBackground(c.id == selected ? Theme.raised : background)
                 .listRowSeparatorTint(Theme.line)
                 .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
                 #if targetEnvironment(macCatalyst)
@@ -101,7 +106,7 @@ struct ChatListView: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
-        .background(Theme.ground)
+        .background(background)
         .navigationTitle("Tower")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -400,6 +405,9 @@ struct MacSplit: View {
             ChatListView(path: Binding(get: { route.map { [$0] } ?? [] }, set: { route = $0.last }),
                          selected: { if case .chat(let id) = route { id } else { nil } }())
                 .navigationSplitViewColumnWidth(min: 340, ideal: 420, max: 560)
+                .overlay(alignment: .trailing) {
+                    Rectangle().fill(Color.white.opacity(0.1)).frame(width: 1).ignoresSafeArea()
+                }
         } detail: {
             NavigationStack {
                 switch route {

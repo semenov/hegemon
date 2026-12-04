@@ -5,6 +5,8 @@ import SwiftUI
 enum Theme {
     static let ground = Color(hex: 0x161618)
     static let surface = Color(hex: 0x212125)
+    /// The Mac's chat list sidebar: a step lighter than the ground, with a line at its edge.
+    static let sidebar = Color(hex: 0x1C1C1F)
     static let raised = Color(hex: 0x2C2C31)
     static let line = Color.white.opacity(0.08)
     static let accent = Color(hex: 0x5CF2CF)
