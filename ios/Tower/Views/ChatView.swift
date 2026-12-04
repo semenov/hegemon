@@ -615,8 +615,16 @@ struct Composer: View {
         .animation(.snappy(duration: 0.25), value: canSend)
         .onChange(of: picks) { load() }
         .onAppear { if autofocus { focused = true } }
+        #if DEBUG
+        .task {
+            // -demoKeyboard: open the keyboard, then close it, to check the motion on video.
+            guard UserDefaults.standard.bool(forKey: "demoKeyboard") else { return }
+            try? await Task.sleep(for: .seconds(2.5)); focused = true
+            try? await Task.sleep(for: .seconds(2.5)); hideKeyboard()
+        }
+        #endif
         .onChange(of: focused) { _, f in
-            withAnimation(.spring(response: 0.36, dampingFraction: 0.86)) { expanded = f }
+            withAnimation(.keyboard) { expanded = f }
         }
     }
 
@@ -679,4 +687,9 @@ struct Composer: View {
 /// Tapping outside the text field puts the keyboard away.
 @MainActor func hideKeyboard() {
     UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+}
+
+extension Animation {
+    /// The curve iOS moves the keyboard on, so whatever moves with it lands with it.
+    static let keyboard = Animation.interpolatingSpring(mass: 3, stiffness: 1000, damping: 500)
 }
