@@ -5,6 +5,9 @@ struct ChatView: View {
     @Environment(AppStore.self) private var store
     let chat: ChatModel
     @State private var atBottom = true
+    /// Keep the end of the chat in view as it grows. Off once you scroll up to read; on again
+    /// when you come back to the bottom, tap the arrow or send.
+    @State private var follow = true
     @State private var position = ScrollPosition(edge: .bottom)
 
     var body: some View {
@@ -45,8 +48,15 @@ struct ChatView: View {
         } action: { _, near in
             atBottom = near
         }
-        .onChange(of: chat.tick) {
-            if atBottom { position.scrollTo(edge: .bottom) }
+        .onScrollPhaseChange { old, new in
+            // Only your own scrolling decides; the app's animated scrolls don't count.
+            if new == .interacting { follow = false }
+            if new == .idle && (old == .interacting || old == .decelerating) { follow = atBottom }
+        }
+        .onScrollGeometryChange(for: CGFloat.self) { g in g.contentSize.height } action: { old, new in
+            guard follow, chat.loaded, new > old else { return }
+            // A spring picks up from the current motion, so line after line reads as one glide.
+            withAnimation(.spring(response: 0.42, dampingFraction: 1)) { position.scrollTo(edge: .bottom) }
         }
         .onChange(of: chat.loaded) {
             // After the snapshot is laid out, land on its end.
@@ -60,6 +70,7 @@ struct ChatView: View {
             if !atBottom {
                 Button {
                     Haptics.tap()
+                    follow = true
                     withAnimation(.snappy) { position.scrollTo(edge: .bottom) }
                 } label: {
                     Image(systemName: "arrow.down")
@@ -76,7 +87,8 @@ struct ChatView: View {
         .animation(.snappy, value: atBottom)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             Composer(project: chat.meta.project, busy: chat.state.busy, onSend: { text, images in
-                position.scrollTo(edge: .bottom)
+                follow = true
+                withAnimation(.smooth(duration: 0.3)) { position.scrollTo(edge: .bottom) }
                 chat.send(text, images: images)
             }, onStop: chat.interrupt,
             model: (chat.meta.model ?? "", Models.label((chat.meta.model, chat.meta.modelId)), { chat.setModel($0) }))
@@ -120,7 +132,11 @@ struct ItemRow: View {
         case "user": UserBubble(item: box.item)
         case "text":
             MarkdownView(text: box.visibleText, streaming: box.item.state == "streaming" || box.revealing, fade: box.fade)
-        case "thinking": ThinkingRow(box: box)
+        case "thinking":
+            // A blink of thinking with nothing to show isn't worth a line.
+            if box.item.state == "streaming" || !(box.item.text ?? "").isEmpty || (box.item.durationMs ?? 0) >= 1000 {
+                ThinkingRow(box: box)
+            }
         case "tool": ToolCard(box: box, chat: chat)
         case "ask": AskCard(item: box.item, chat: chat)
         case "notice": NoticeRow(item: box.item)
