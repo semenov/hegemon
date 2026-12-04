@@ -6,8 +6,7 @@ delay=${1:-30}
 backend=$(cd "$(dirname "$0")/../backend" && pwd)
 log=/tmp/tower-restart.log
 sleep "$delay"
-for p in $(pgrep -x tower); do
-  ps -o command= -p "$p" | grep -q '^\./tower serve$' || continue
+for p in $(ps ax -o pid=,command= | awk '$2 == "./tower" && $3 == "serve" && NF == 3 {print $1}'); do
   ps eww "$p" | grep -q TOWER_STATE= && continue   # a test server
   echo "$(date '+%F %T') stopping $p" >> $log
   kill "$p"
