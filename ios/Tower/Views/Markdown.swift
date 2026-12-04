@@ -334,11 +334,27 @@ enum Prose {
 }
 
 /// Selectable rich text that sizes itself to the width it gets.
+/// Copies plain text as you would type it: "• " and "1. " for list markers instead of the
+/// large drawn dot and alignment tabs, and none of the app's fonts or colors.
+final class PlainCopyTextView: UITextView {
+    override func copy(_ sender: Any?) {
+        guard let range = selectedTextRange, let text = text(in: range) else { return super.copy(sender) }
+        var lines: [String] = []
+        for line in text.components(separatedBy: "\n") {
+            var l = line
+            if l.hasPrefix("\u{25CF}\t") { l = "• " + l.dropFirst(2) }
+            else if let tab = l.firstIndex(of: "\t"), l[..<tab].count <= 4 { l.replaceSubrange(tab...tab, with: " ") }
+            lines.append(l)
+        }
+        UIPasteboard.general.string = lines.joined(separator: "\n")
+    }
+}
+
 struct RichText: UIViewRepresentable {
     let attributed: NSAttributedString
 
     func makeUIView(context: Context) -> UITextView {
-        let v = UITextView()
+        let v = PlainCopyTextView()
         v.isEditable = false
         v.isSelectable = true
         v.isScrollEnabled = false
