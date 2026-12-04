@@ -29,7 +29,8 @@ tower pair           # QR code / tower:// link for the app
 
 Config: `~/.config/tower/config.json` (`projects_dir`, default `~/Dev`; `permission_mode`, default
 `auto`; `model`; `relay`, default `wss://tower.semenov.ai`). Chats are kept in
-`~/Library/Application Support/tower/chats`, pictures as sent in `images/`, files from the phone in
+`~/Library/Application Support/tower/chats` (deleted ones move to `chats/deleted/`, nothing is
+removed), the last known usage limits in `limits.json`, pictures as sent in `images/`, files from the phone in
 `files/<chat>/<message>/` (Claude gets their paths and may read that folder); Claude's own
 transcripts stay where Claude keeps them, so `claude --resume <chat id>` works too.
 
@@ -56,7 +57,9 @@ drive the app by themselves for recording (see CLAUDE.md). Gestures are driven b
   per chat. Its output becomes items (user, text, thinking, tool, ask, notice, turn); every change
   is an event with a sequence number. Permission prompts and AskUserQuestion arrive as
   `can_use_tool` control requests and are answered from the phone. Idle processes stop after
-  20 minutes; the next message resumes the chat with `--resume`.
+  20 minutes; the next message resumes the chat with `--resume` (its Claude session is
+  `meta.session`; `POST /api/chats/<id>/reset` starts a new one, keeping the history on screen).
+  Context size and limits come from the stream (`usage`, `contextWindow`, `rate_limit_event`).
 - `backend/subscribe.go`: the phone subscribes (`SUB /chats`, `SUB /chats/<id> {after}`); events
   are pushed every 40 ms with text deltas merged. A reconnect catches up from its sequence number,
   or gets a snapshot.

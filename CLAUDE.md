@@ -58,11 +58,25 @@ TOWER_E2E_LINK="$LINK" TOWER_SEND_CHAT=<id> TOWER_SEND_TEXT="..." go test -run T
 
 Debug launch args (Debug builds only): `-pairLink <link>`, `-openChat <id>|draft:<project>`,
 `-demoKeyboard YES` (opens then closes the keyboard, for recording), `-demoPicker YES` (keyboard,
-then the photo picker, then closes it), `-demoAttach YES` (two generated pictures in the composer; `-demoFile YES` adds a text file,
+then the attach panel, then closes it), `-demoAttach YES` (two generated pictures in the composer; `-demoFile YES` adds a text file,
 `-demoSend YES` sends them with `-demoText <text>`), `-demoViewer YES` (opens a
 message's picture full screen), `-demoCopy YES` (prints the
 clipboard plain text and HTML for the last answer). `TOWER_DEBUG=1` on the server logs requests
 and pushes.
+
+UI tests that drive whole features (each needs `TEST_RUNNER_TOWER_CHAT=<id>`; with
+`TEST_RUNNER_TOWER_SHOTS=<dir>` they write screenshots there to look at):
+`AttachPanel` (opens the panel, holds a photo and screenshots the peek mid-press, picks three,
+adds them), `ChatMenu` (opens the session panel and presses Start fresh, which resets that
+chat's Claude session; `TEST_RUNNER_TOWER_NO_RESET=1` stops after the panel), `ComposerMenu`
+(the panel's Files button opens the file picker), `ViewerGestures`. The simulator's photo
+library has sample photos; give the app access with
+`xcrun simctl privacy <sim> grant photos ai.semenov.tower` (`reset` first if it was denied).
+
+The scratch server reads chats at startup: to stage a state (say a big context), stop the
+scratch server, edit `$S/state/chats/<id>.json` (`meta.context_tokens` and so on), start it
+again. A scratch project needs its folder, `$S/projects/<name>`. `tower pair --no-wait` gives a
+fresh link for every `TestSend`; an old one fails.
 
 ## Design (keep it consistent)
 
@@ -70,17 +84,23 @@ and pushes.
   picking a project that has a chat opens it. Several chats per project would need git worktrees.
 - Deleting a chat removes nothing from the Mac (the user asked): it leaves the list, its history
   moves to `chats/deleted/`, its pictures and files and Claude's transcript stay.
-- The chat's session panel (`SessionSheet`, opened by `SessionPill` top right: two gauges with
-  values and captions, the context in k and the 5-hour limit in percent (the user asked for
-  both there; "—" while unknown). The context is colored by
-  `ContextLevel` from the size in tokens, not the share of the window: green under 100k, blue
-  to 250k, yellow to 500k, red above, because every step re-reads the whole context, so its
-  cost to the limits grows with the size; the user wanted it more serious than a system menu): context used of the window
-  (from Claude's last message usage and the result's `contextWindow`; at startup read from
-  Claude's transcript, windows remembered per model), the 5-hour and weekly limits (kept in
-  `limits.json` across restarts), Compact
-  (sends `/compact`) and Start fresh (`POST /api/chats/:id/reset`: a new Claude session in
-  `meta.session`, the history stays on screen). A `/clear` typed in the chat is followed too.
+- Top right of a chat, `SessionPill`: two gauges with values and captions, the context in k and
+  the 5-hour limit in percent ("—" while unknown; the user asked for both there, after a ring
+  with dots was unclear). The context is colored by `ContextLevel` from its size in tokens, not
+  its share of the window: green under 100k, blue to 250k, yellow to 500k, red above, because
+  every step re-reads the whole context (from the cache, at 5% of the input price on Opus 5.5,
+  which has no long-context price tier), so a step's cost to the limits grows with the size.
+  The thresholds are our judgement, not Anthropic's. The 5-hour limit: mint, yellow from 50%,
+  pink from 80%.
+- The pill opens the session panel, `SessionSheet` (the user wanted it more serious than a
+  system menu): the model, meters for the context (ticks at the level boundaries, a note per
+  level), the 5-hour and the weekly limit with when they reset, Compact (sends `/compact`) and
+  Start fresh (confirmed; `POST /api/chats/:id/reset`: a new Claude session in `meta.session`,
+  the history stays on screen). A `/clear` typed in the chat is followed too. Where the numbers
+  come from: the context from Claude's last message usage, the window from the result's
+  `contextWindow` (remembered per model; at startup the context is read from Claude's
+  transcript, `backend/context.go`), the limits from `rate_limit_event` (kept in `limits.json`
+  across restarts).
 - The composer's plus opens `AttachSheet` (the user wanted it more serious than a system menu, with
   the latest photos right there): a strip of the last 40 library photos (tap to pick, numbered in
   order, up to 4 per message), Files, Photos (the system picker) and Camera; press and hold a photo to see it whole only while the finger is down (`PeekArea`/`PeekOverlay`, UIKit over the window; the user didn't want a context menu). The panel goes
@@ -88,7 +108,8 @@ and pushes.
 - Dark graphite, not black: ground `#161618`, surface `#212125`, raised `#2C2C31`, user bubble
   `#2E2E34`, code background `#0F0F11`. Colors: mint `#5CF2CF` (alive/working, bullets, list
   numbers), violet `#9D8CFF` (project names, glow, quote bars), pink `#FF6BA8` (waiting for you),
-  link blue `#79B8FF`, inline code lavender `#C9B8FF`. Mint→violet gradient (`Theme.aurora`) only
+  link blue `#79B8FF`, inline code lavender `#C9B8FF`; green, yellow and red only for the
+  context levels and errors. Mint→violet gradient (`Theme.aurora`) only
   on primary buttons. All in `Views/Theme.swift`.
 - Fonts: Exo 2 for everything, JetBrains Mono for code (OFL, `ios/Tower/Fonts`, registered via
   `UIAppFonts` in project.yml). All sizes go through `Fonts.scale` (1.12): use `.ui(size)` /
@@ -130,4 +151,6 @@ and pushes.
 
 ## Ideas not done yet
 
-Voice input button, push notifications, importing hangar/terminal sessions.
+Voice input button, push notifications, importing hangar/terminal sessions. Offered and not
+taken up yet: confirming before deleting a chat, and a "Deleted" section to bring chats back
+from `chats/deleted/`.
