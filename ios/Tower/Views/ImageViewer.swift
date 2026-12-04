@@ -22,11 +22,15 @@ struct ImageViewer: View {
             Button {
                 dismiss()
             } label: {
+                // Dark glass with a thin rim: it reads on light pictures as well as dark ones.
                 Image(systemName: "xmark")
                     .font(.ui(15, .bold))
                     .foregroundStyle(.white)
                     .frame(width: 38, height: 38)
-                    .background(.white.opacity(0.16), in: Circle())
+                    .background(.ultraThinMaterial.opacity(0.9), in: Circle())
+                    .background(.black.opacity(0.45), in: Circle())
+                    .overlay(Circle().strokeBorder(.white.opacity(0.18)))
+                    .environment(\.colorScheme, .dark)
             }
             .padding(.trailing, 16)
             .padding(.top, 6)

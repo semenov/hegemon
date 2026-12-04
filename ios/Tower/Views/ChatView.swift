@@ -718,6 +718,12 @@ struct Composer: View {
                 }
                 return Attachment(image: img)
             }
+            // -demoSend: and send them, with no text.
+            if UserDefaults.standard.bool(forKey: "demoSend") {
+                try? await Task.sleep(for: .seconds(1))
+                onSend("", images)
+                images = []
+            }
         }
         #endif
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { n in

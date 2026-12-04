@@ -422,7 +422,7 @@ final class ChatModel: Identifiable {
             let streams = (it.kind == "text" || it.kind == "thinking") && it.state == "streaming"
             let b = ItemBox(it, revealed: !streams)
             index[it.id] = boxes.count
-            if it.kind == "user", let i = boxes.lastIndex(where: { $0.id.hasPrefix("local-") && $0.item.text == it.text }) {
+            if it.kind == "user", let i = localCopy(of: it) {
                 // Our optimistic copy: replace it in place.
                 boxes[i] = b
                 reindex()
@@ -431,6 +431,13 @@ final class ChatModel: Identifiable {
             }
             if it.kind == "ask", it.state == "pending" { Haptics.attention() }
         }
+    }
+
+    /// The "Sending…" copy of a message the Mac now confirms: the same client id ("local-<id>",
+    /// "u-<id>"), or failing that the same text (a picture alone has none, so not by text only).
+    private func localCopy(of it: Item) -> Int? {
+        if it.id.hasPrefix("u-"), let i = index["local-" + it.id.dropFirst(2)] { return i }
+        return boxes.lastIndex { $0.id.hasPrefix("local-") && ($0.item.text ?? "") == (it.text ?? "") && !($0.item.text ?? "").isEmpty }
     }
 
     private func reindex() {
