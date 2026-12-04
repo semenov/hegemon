@@ -577,7 +577,7 @@ struct Composer: View {
             }
             // One text field in a fixed place, so focus survives the switch: with the keyboard
             // up the buttons move to a row of their own under the text.
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .bottom, spacing: 8) {
                     if !expanded {
                         plusButton.matchedGeometryEffect(id: "plus", in: ns)
@@ -594,20 +594,25 @@ struct Composer: View {
                         sendButton.matchedGeometryEffect(id: "send", in: ns)
                     }
                 }
-                if expanded {
-                    HStack(spacing: 8) {
-                        plusButton.matchedGeometryEffect(id: "plus", in: ns)
-                        if let model {
-                            modelPill(model)
-                                .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .leading)))
-                        }
-                        Spacer(minLength: 0)
-                        sendButton.matchedGeometryEffect(id: "send", in: ns)
+                // Always in the box, folded to nothing when collapsed: a view that is removed
+                // fades where it was, while one that stays moves with the box.
+                HStack(spacing: 8) {
+                    if expanded { plusButton.matchedGeometryEffect(id: "plus", in: ns) }
+                    if let model {
+                        modelPill(model)
+                            .opacity(expanded ? 1 : 0)
+                            .scaleEffect(expanded ? 1 : 0.9, anchor: .leading)
+                            .allowsHitTesting(expanded)
                     }
+                    Spacer(minLength: 0)
+                    if expanded { sendButton.matchedGeometryEffect(id: "send", in: ns) }
                 }
+                .frame(height: expanded ? nil : 0, alignment: .top)
+                .padding(.top, expanded ? 8 : 0)
             }
             .padding(6)
             .background(Theme.surface, in: .rect(cornerRadius: expanded ? 26 : 24, style: .continuous))
+            .clipShape(.rect(cornerRadius: expanded ? 26 : 24, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: expanded ? 26 : 24, style: .continuous).strokeBorder(Theme.line))
         }
         .padding(.horizontal, 12)
