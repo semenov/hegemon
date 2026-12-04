@@ -139,13 +139,13 @@ struct ChatView: View {
         .task { await store.loadCommands(project: chat.meta.project) }
     }
 
-    /// The ring that fills with the context; it opens the session panel.
+    /// How full the context is (a small ring and the percent); it opens the session panel.
     private var menu: some View {
         Button {
             Haptics.tap()
             showSession = true
         } label: {
-            ContextRing(used: chat.meta.contextUsed ?? 0)
+            ContextRing(used: chat.meta.contextUsed)
         }
         .accessibilityIdentifier("chat.menu")
         .sheet(isPresented: $showSession) {
@@ -1051,22 +1051,36 @@ struct TimeStamp: View {
 /// The chat menu's button: three dots in a ring that fills as the context does. Violet, pink
 /// when it is nearly full.
 struct ContextRing: View {
-    let used: Double
+    /// How full the context is, 0...1; nil while not known yet.
+    let used: Double?
 
     var body: some View {
-        ZStack {
-            Circle().stroke(Theme.line, lineWidth: 2.5)
-            Circle()
-                .trim(from: 0, to: max(used, 0.001))
-                .stroke(used > 0.8 ? Theme.attention : Theme.violet, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-                .opacity(used > 0 ? 1 : 0)
-            Image(systemName: "ellipsis")
-                .font(.ui(12, .bold))
-                .foregroundStyle(Theme.muted)
+        let u = used ?? 0
+        let tint = u > 0.8 ? Theme.attention : Theme.violet
+        HStack(spacing: 6) {
+            ZStack {
+                Circle().stroke(Theme.text.opacity(0.18), lineWidth: 2.5)
+                Circle()
+                    .trim(from: 0, to: max(u, 0.02))
+                    .stroke(tint, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .opacity(used == nil ? 0 : 1)
+            }
+            .frame(width: 15, height: 15)
+            Text(label)
+                .font(.ui(14, .semibold).monospacedDigit())
+                .foregroundStyle(u > 0.8 ? Theme.attention : Theme.text.opacity(0.85))
+                .contentTransition(.numericText())
         }
-        .frame(width: 28, height: 28)
+        .padding(.horizontal, 4)
         .animation(.smooth(duration: 0.5), value: used)
+        .accessibilityLabel("Context " + label)
+    }
+
+    private var label: String {
+        guard let used else { return "—" }
+        let p = Int((used * 100).rounded())
+        return used > 0 && p < 1 ? "<1%" : "\(p)%"
     }
 }
 
