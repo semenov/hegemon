@@ -314,8 +314,29 @@ final class ChatModel: Identifiable {
         meta = ChatMeta(id: id, project: "", title: "")
     }
 
-    /// Top-level items (a subagent's tool calls show inside its card).
-    var visible: [ItemBox] { boxes.filter { $0.item.parent == nil } }
+    /// Top-level items (a subagent's tool calls show inside its card). Thinking that comes as
+    /// several blocks in a row (Claude Code sends the time first, then the text at once) is one
+    /// row: only its first block is listed, and `thinkingRun` gathers the rest.
+    var visible: [ItemBox] {
+        var out: [ItemBox] = []
+        for b in boxes where b.item.parent == nil {
+            if b.item.kind == "thinking", out.last?.item.kind == "thinking" { continue }
+            out.append(b)
+        }
+        return out
+    }
+
+    /// The thinking blocks that follow each other from `box` on.
+    func thinkingRun(_ box: ItemBox) -> [ItemBox] {
+        guard var i = index[box.id], i < boxes.count, boxes[i] === box else { return [box] }
+        var run = [box]
+        i += 1
+        while i < boxes.count, boxes[i].item.parent == nil, boxes[i].item.kind == "thinking" {
+            run.append(boxes[i])
+            i += 1
+        }
+        return run
+    }
 
     func children(of toolID: String?) -> [ItemBox] {
         guard let toolID else { return [] }

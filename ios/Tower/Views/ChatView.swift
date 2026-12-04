@@ -141,10 +141,11 @@ struct ItemRow: View {
         case "thinking":
             // While it streams, the status line below already says "Thinking": show the row only
             // when there is reasoning to read. Afterwards, skip blinks with nothing to show.
-            let streaming = box.item.state == "streaming"
-            let hasText = !(box.item.text ?? "").isEmpty
-            if streaming ? hasText : (hasText || (box.item.durationMs ?? 0) >= 1000) {
-                ThinkingRow(box: box)
+            let run = chat.thinkingRun(box)
+            let streaming = run.last?.item.state == "streaming"
+            let hasText = run.contains { !($0.item.text ?? "").isEmpty }
+            if streaming ? hasText : (hasText || ThinkingRow.duration(run) >= 1000) {
+                ThinkingRow(run: run)
             }
         case "tool": ToolCard(box: box, chat: chat)
         case "ask": AskCard(item: box.item, chat: chat)
@@ -200,12 +201,19 @@ struct UserBubble: View {
 }
 
 struct ThinkingRow: View {
-    let box: ItemBox
+    /// Thinking blocks that came one after another, shown as one.
+    let run: [ItemBox]
     @State private var open = false
 
+    static func duration(_ run: [ItemBox]) -> Int { run.reduce(0) { $0 + ($1.item.durationMs ?? 0) } }
+
+    private func joined(_ part: (ItemBox) -> String) -> String {
+        run.map(part).filter { !$0.isEmpty }.joined(separator: "\n\n")
+    }
+
     var body: some View {
-        let streaming = box.item.state == "streaming"
-        let text = box.item.text ?? ""
+        let streaming = run.last?.item.state == "streaming"
+        let text = joined { $0.item.text ?? "" }
         VStack(alignment: .leading, spacing: 8) {
             if !streaming {
             Button {
@@ -215,7 +223,7 @@ struct ThinkingRow: View {
             } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "sparkle").font(.ui(12))
-                    Text(streaming ? "Thinking" : "Thought for " + formatDuration(box.item.durationMs ?? 0))
+                    Text(streaming ? "Thinking" : "Thought for " + formatDuration(Self.duration(run)))
                         .font(.ui(14, .medium))
                         .shimmer(streaming)
                     if !text.isEmpty {
@@ -228,7 +236,7 @@ struct ThinkingRow: View {
             .buttonStyle(.plain)
             }
             if open || (streaming && !text.isEmpty) {
-                Text(streaming ? box.visibleText : text)
+                Text(streaming ? joined(\.visibleText) : text)
                     .font(.ui(14.5))
                     .lineSpacing(3)
                     .foregroundStyle(Theme.muted)
