@@ -147,9 +147,10 @@ struct ChatRow: View {
     let chat: ChatSummary
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            // The dot's center sits at the middle of the title's lowercase letters.
             Beacon(mode: Beacon.mode(status: chat.status, waiting: chat.waiting == true), size: 8)
-                .padding(.top, 2)
+                .alignmentGuide(.firstTextBaseline) { d in d[VerticalAlignment.center] + Fonts.ui(16.5, .semibold).xHeight / 2 }
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(chat.project.isEmpty ? "Projects folder" : chat.project)
