@@ -118,7 +118,12 @@ struct ChatListView: View {
         .sheet(isPresented: $newChat) {
             ProjectPicker { project in
                 newChat = false
-                path.append(.draft(project))
+                // One chat per project: a project that has one opens it.
+                if let c = store.chats.first(where: { $0.project == project }) {
+                    path.append(.chat(c.id))
+                } else {
+                    path.append(.draft(project))
+                }
             }
             .presentationDetents([.large])
             .presentationBackground(Theme.ground)
@@ -147,7 +152,7 @@ struct ChatRow: View {
                 .padding(.top, 2)
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(chat.title)
+                    Text(chat.project.isEmpty ? "Projects folder" : chat.project)
                         .font(.ui(16.5, .semibold))
                         .foregroundStyle(Theme.text)
                         .lineLimit(1)
@@ -156,9 +161,6 @@ struct ChatRow: View {
                         .font(.ui(13).monospacedDigit())
                         .foregroundStyle(Theme.faint)
                 }
-                Text(chat.project.isEmpty ? "Projects folder" : chat.project)
-                    .font(.ui(13, .medium))
-                    .foregroundStyle(Theme.violet)
                 Text(subtitle)
                     .font(.ui(14.5))
                     .foregroundStyle(chat.waiting == true ? Theme.attention : Theme.muted)
@@ -239,7 +241,7 @@ struct ProjectPicker: View {
                             HStack {
                                 Text(p.name).font(.ui(16, .semibold)).foregroundStyle(Theme.text)
                                 if let n = p.chats, n > 0 {
-                                    Text("\(n)").font(.ui(12, .semibold).monospacedDigit())
+                                    Text("open").font(.ui(12, .semibold))
                                         .foregroundStyle(Theme.accent)
                                         .padding(.horizontal, 6).padding(.vertical, 1)
                                         .background(Theme.accent.opacity(0.12), in: Capsule())

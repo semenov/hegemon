@@ -2,13 +2,11 @@ package main
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"fmt"
 	"log"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -456,48 +454,6 @@ func currentLimits() json.RawMessage {
 	limitsMu.Lock()
 	defer limitsMu.Unlock()
 	return limits
-}
-
-// ---- titles ----
-
-const titlePrompt = `Write a short title (3-6 words, sentence case, no quotes, no trailing period) for this conversation with a coding assistant. Reply with the title only, in the conversation's language.`
-
-func (c *Chat) writeTitle() {
-	c.mu.Lock()
-	var b strings.Builder
-	for _, it := range c.items {
-		if (it.Kind == "user" || it.Kind == "text") && b.Len() < 3000 {
-			who := "Assistant"
-			if it.Kind == "user" {
-				who = "User"
-			}
-			b.WriteString(who + ": " + clip(it.Text, 1200) + "\n\n")
-		}
-	}
-	c.mu.Unlock()
-	if b.Len() == 0 {
-		return
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, claudeBin(), "-p", "--model", "haiku", "--tools", "",
-		"--no-session-persistence", "--strict-mcp-config", "--setting-sources", "user")
-	cmd.Dir = os.TempDir()
-	cmd.Env = cleanEnv()
-	cmd.Stdin = strings.NewReader(titlePrompt + "\n\n" + b.String())
-	out, err := cmd.Output()
-	if err != nil {
-		log.Printf("chat %s: title: %v", c.meta.ID[:8], err)
-		return
-	}
-	title := strings.Trim(strings.TrimSpace(strings.SplitN(strings.TrimSpace(string(out)), "\n", 2)[0]), `"'.`)
-	if title == "" || len(title) > 120 {
-		return
-	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.meta.Title = title
-	c.emitMeta()
 }
 
 // notifyWaiting: a place for push notifications later (APNs through the relay).

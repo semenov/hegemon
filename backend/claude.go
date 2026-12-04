@@ -577,10 +577,6 @@ func (c *Chat) onResult(d *streamLine) {
 	}
 	c.emitMeta()
 	c.emitState()
-	if !c.meta.Titled {
-		c.meta.Titled = true
-		go c.writeTitle()
-	}
 }
 
 func (c *Chat) onSystem(d *streamLine) {

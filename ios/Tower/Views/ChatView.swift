@@ -108,15 +108,10 @@ struct ChatView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .principal) {
-                VStack(spacing: 1) {
-                    Text(chat.meta.title.isEmpty ? "Chat" : chat.meta.title)
-                        .font(.ui(16, .semibold))
-                        .foregroundStyle(Theme.text)
-                        .lineLimit(1)
-                    Text(chat.meta.project.isEmpty ? "Projects folder" : chat.meta.project)
-                        .font(.ui(12))
-                        .foregroundStyle(Theme.muted)
-                }
+                Text(chat.meta.project.isEmpty ? "Projects folder" : chat.meta.project)
+                    .font(.ui(16, .semibold))
+                    .foregroundStyle(Theme.text)
+                    .lineLimit(1)
             }
         }
         .task { await store.loadCommands(project: chat.meta.project) }
