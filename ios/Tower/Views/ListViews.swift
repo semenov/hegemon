@@ -318,6 +318,7 @@ struct DraftChatView: View {
             }, model: (model, Models.label((model, nil)), { model = $0 }))
             .disabled(sending)
         }
+        .ignoresSafeArea(.keyboard, edges: .bottom)
         .task { await store.loadCommands(project: name) }
     }
 

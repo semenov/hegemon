@@ -42,7 +42,7 @@ struct ChatView: View {
         .simultaneousGesture(TapGesture().onEnded { hideKeyboard() })
         .scrollPosition($position)
         .defaultScrollAnchor(.bottom)
-        .scrollDismissesKeyboard(.interactively)
+        .scrollDismissesKeyboard(.immediately)
         .onScrollGeometryChange(for: Bool.self) { g in
             g.visibleRect.maxY >= g.contentSize.height - 100
         } action: { _, near in
@@ -93,6 +93,8 @@ struct ChatView: View {
             }, onStop: chat.interrupt,
             model: (chat.meta.model ?? "", Models.label((chat.meta.model, chat.meta.modelId)), { chat.setModel($0) }))
         }
+        // The composer follows the keyboard itself (see Composer.keyboard), not the system.
+        .ignoresSafeArea(.keyboard, edges: .bottom)
         .background(Theme.ground)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -492,9 +494,13 @@ struct Composer: View {
     /// The model picker in the button row: current id, its label, and what to do on a change.
     var model: (id: String, label: String, set: (String) -> Void)? = nil
 
-    /// Follows focus, but changed inside one animation so the chat above moves with it
-    /// (and with the keyboard) instead of snapping to the new height.
+    /// Two rows while typing. Changed in the same animation as `keyboard`, so the box's
+    /// height and position move as one.
     @State private var expanded = false
+    /// How far the keyboard reaches above the home indicator. The composer lifts itself by
+    /// this (its screen ignores the keyboard), so it and the chat above move on our curves:
+    /// the keyboard's own ease-out going up, the same curve reversed coming down.
+    @State private var keyboard: CGFloat = 0
 
     private var plusButton: some View {
         PhotosPicker(selection: $picks, maxSelectionCount: 4, matching: .images) {
@@ -607,6 +613,7 @@ struct Composer: View {
         .padding(.horizontal, 12)
         .padding(.top, 8)
         .padding(.bottom, 8)
+        .padding(.bottom, keyboard)
         .background(
             LinearGradient(colors: [Theme.ground.opacity(0), Theme.ground, Theme.ground], startPoint: .top, endPoint: .bottom)
                 .ignoresSafeArea()
@@ -623,8 +630,27 @@ struct Composer: View {
             try? await Task.sleep(for: .seconds(2.5)); hideKeyboard()
         }
         #endif
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { n in
+            guard let end = n.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
+            let window = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
+            let screen = window?.bounds.height ?? end.maxY
+            let h = max(0, screen - end.minY - (window?.safeAreaInsets.bottom ?? 0))
+            // Next turn of the run loop: inside the keyboard's animation block UIKit would take
+            // the change over and move it on the keyboard's curve instead of ours.
+            DispatchQueue.main.async {
+                guard abs(h - keyboard) > 0.5 else { return }
+                withAnimation(h > keyboard ? .keyboardOpen : .keyboardClose) {
+                    keyboard = h
+                    expanded = h > 0 && focused
+                }
+            }
+        }
         .onChange(of: focused) { _, f in
-            withAnimation(.keyboard) { expanded = f }
+            // Focus moving while the keyboard stays up (the keyboard's own changes are above).
+            DispatchQueue.main.async {
+                guard keyboard > 0, expanded != f else { return }
+                withAnimation(.keyboardOpen) { expanded = f }
+            }
         }
     }
 
@@ -690,6 +716,8 @@ struct Composer: View {
 }
 
 extension Animation {
-    /// The curve iOS moves the keyboard on, so whatever moves with it lands with it.
-    static let keyboard = Animation.interpolatingSpring(mass: 3, stiffness: 1000, damping: 500)
+    /// Fitted to the keyboard sliding up on an iPhone (recorded frame by frame).
+    static let keyboardOpen = Animation.timingCurve(0.25, 1, 0.2, 1, duration: 0.5)
+    /// The same curve reversed in time.
+    static let keyboardClose = Animation.timingCurve(0.8, 0, 0.75, 0, duration: 0.5)
 }

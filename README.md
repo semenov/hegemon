@@ -32,7 +32,8 @@ xcrun devicectl device install app --device <udid> build/device/Build/Products/D
 xcrun devicectl device process launch --device <udid> ai.semenov.tower -- -pairLink "$(tower pair --no-wait | grep -o 'tower://[^ ]*')"
 ```
 
-Debug builds also take `-openChat <id>` to open a chat at launch.
+Debug builds also take `-openChat <id>` to open a chat at launch, and `-demoKeyboard YES` to open and
+close the keyboard by themselves (for recording the motion).
 
 ## How it works
 
