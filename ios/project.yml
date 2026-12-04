@@ -46,7 +46,7 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Tower
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
-        INFOPLIST_KEY_NSCameraUsageDescription: Scan the code `tower pair` shows on your Mac.
+        INFOPLIST_KEY_NSCameraUsageDescription: Scan the code `tower pair` shows on your Mac, and take pictures to send to Claude.
         INFOPLIST_KEY_NSPhotoLibraryUsageDescription: Send pictures to Claude.
         INFOPLIST_KEY_UIUserInterfaceStyle: Dark
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait

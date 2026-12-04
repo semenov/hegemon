@@ -1,0 +1,35 @@
+import XCTest
+
+/// Opens the attach panel, picks two of the latest photos and adds them to the composer.
+/// TOWER_SHOTS=<dir> saves screenshots there.
+final class AttachPanel: XCTestCase {
+    func testAttach() throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let chat = env["TOWER_CHAT"] else { throw XCTSkip("TOWER_CHAT not set") }
+        let app = XCUIApplication()
+        app.launchArguments = ["-openChat", chat]
+        app.launch()
+        func shot(_ name: String) {
+            sleep(1)
+            if let dir = env["TOWER_SHOTS"] {
+                try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir).appendingPathComponent(name + ".png"))
+            }
+        }
+        let plus = app.buttons["composer.plus"]
+        XCTAssertTrue(plus.waitForExistence(timeout: 15))
+        sleep(2)
+        plus.tap()
+        XCTAssertTrue(app.buttons["attach.files"].waitForExistence(timeout: 5))
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow Full Access"]
+        if allow.waitForExistence(timeout: 3) { allow.tap() }
+        shot("attach1")
+        let photos = app.buttons.matching(identifier: "attach.photo")
+        XCTAssertTrue(photos.firstMatch.waitForExistence(timeout: 5))
+        photos.element(boundBy: 1).tap()
+        photos.element(boundBy: 0).tap()
+        shot("attach2")
+        app.buttons["attach.add"].tap()
+        sleep(1)
+        shot("attach3")
+    }
+}

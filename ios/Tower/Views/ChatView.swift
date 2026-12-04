@@ -623,12 +623,18 @@ struct Composer: View {
     /// between the two rows when the keyboard goes down, which happens as the picker opens,
     /// and a picker owned by it would be torn away mid-presentation.
     @State private var picking = false
+    @State private var attaching = false
+    @State private var shooting = false
+    /// What the attach panel asked for, done once it has gone (one sheet at a time).
+    @State private var afterAttach: AttachSheet.Action?
+    private var room: Int { max(0, 4 - images.count) }
 
-    /// Photos or files. The pickers hang off the whole composer (see `picking`).
+    /// Opens the attach panel (latest photos, camera, library, files). The panel and the
+    /// pickers hang off the whole composer (see `picking`).
     private var plusButton: some View {
-        Menu {
-            Button { picking = true } label: { Label("Photos", systemImage: "photo.on.rectangle") }
-            Button { importing = true } label: { Label("Files", systemImage: "doc") }
+        Button {
+            Haptics.tap()
+            attaching = true
         } label: {
             Image(systemName: "plus")
                 .font(.ui(17, .semibold))
@@ -787,7 +793,33 @@ struct Composer: View {
         )
         .animation(.snappy(duration: 0.25), value: suggestions.map(\.name))
         .animation(.snappy(duration: 0.25), value: canSend)
-        .photosPicker(isPresented: $picking, selection: $picks, maxSelectionCount: 4, matching: .images)
+        .sheet(isPresented: $attaching, onDismiss: {
+            switch afterAttach {
+            case .library: picking = true
+            case .files: importing = true
+            case .camera: shooting = true
+            case .add, nil: break
+            }
+            afterAttach = nil
+        }) {
+            AttachSheet(room: room) { a in
+                if case .add(let imgs) = a {
+                    let added = imgs.compactMap { Attachment(image: $0) }
+                    withAnimation(.snappy) { images += added.prefix(room) }
+                } else {
+                    afterAttach = a
+                }
+                attaching = false
+            }
+        }
+        .fullScreenCover(isPresented: $shooting) {
+            CameraPicker { img in
+                shooting = false
+                if let img, let a = Attachment(image: img), room > 0 { withAnimation(.snappy) { images.append(a) } }
+            }
+            .ignoresSafeArea()
+        }
+        .photosPicker(isPresented: $picking, selection: $picks, maxSelectionCount: max(1, room), matching: .images)
         .fileImporter(isPresented: $importing, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
             guard case .success(let urls) = result else { return }
             addFiles(urls)
@@ -805,11 +837,11 @@ struct Composer: View {
             try? await Task.sleep(for: .seconds(2.5)); hideKeyboard()
         }
         .task {
-            // -demoPicker: open the keyboard, tap the plus, then close the picker, for video.
+            // -demoPicker: open the keyboard, tap the plus, then close the panel, for video.
             guard UserDefaults.standard.bool(forKey: "demoPicker") else { return }
             try? await Task.sleep(for: .seconds(2)); focused = true
-            try? await Task.sleep(for: .seconds(2)); picking = true
-            try? await Task.sleep(for: .seconds(3)); picking = false
+            try? await Task.sleep(for: .seconds(2)); attaching = true
+            try? await Task.sleep(for: .seconds(3)); attaching = false
         }
         .task {
             // -demoAttach: two generated pictures in the composer, to check the layout.
@@ -930,7 +962,9 @@ struct Composer: View {
                     out.append(a)
                 }
             }
-            withAnimation(.snappy) { images = out }
+            guard !out.isEmpty else { return }
+            withAnimation(.snappy) { images += out.prefix(room) }
+            picks = []
         }
     }
 }
