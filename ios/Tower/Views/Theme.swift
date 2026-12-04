@@ -1,24 +1,24 @@
 import SwiftUI
 
-/// Black and graphite, lit by an aurora: mint for what is alive, violet in its glow, pink for
+/// Dark graphite, lit by an aurora: mint for what is alive, violet in its glow, pink for
 /// what needs you.
 enum Theme {
-    static let ground = Color(hex: 0x000000)
-    static let surface = Color(hex: 0x111113)
-    static let raised = Color(hex: 0x1C1C20)
+    static let ground = Color(hex: 0x161618)
+    static let surface = Color(hex: 0x212125)
+    static let raised = Color(hex: 0x2C2C31)
     static let line = Color.white.opacity(0.08)
     static let accent = Color(hex: 0x5CF2CF)
     static let violet = Color(hex: 0x9D8CFF)
     static let attention = Color(hex: 0xFF6BA8)
     static let link = Color(hex: 0x79B8FF)
     static let codeText = Color(hex: 0xC9B8FF)
-    static let codeBg = Color(hex: 0x0B0B0D)
+    static let codeBg = Color(hex: 0x0F0F11)
     static let text = Color(hex: 0xECECEE)
     static let muted = Color(hex: 0x8B8B93)
-    static let faint = Color(hex: 0x55555C)
+    static let faint = Color(hex: 0x5E5E66)
     static let green = Color(hex: 0x4ADE9A)
     static let red = Color(hex: 0xFF5C6C)
-    static let userBubble = Color(hex: 0x232327)
+    static let userBubble = Color(hex: 0x2E2E34)
     static let aurora = LinearGradient(colors: [accent, violet], startPoint: .topLeading, endPoint: .bottomTrailing)
 
     static let prose = Font.ui(17)

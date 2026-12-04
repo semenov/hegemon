@@ -172,7 +172,9 @@ struct ChatRow: View {
         if chat.waiting == true { return "Waiting for your answer" }
         if chat.busy, let a = chat.activity, !a.isEmpty { return a }
         if chat.busy { return chat.status == "thinking" ? "Thinking…" : "Working…" }
-        return (chat.preview ?? "").replacingOccurrences(of: "`", with: "").replacingOccurrences(of: "**", with: "")
+        var p = (chat.preview ?? "").replacingOccurrences(of: "`", with: "").replacingOccurrences(of: "**", with: "")
+        for m in ["- ", "* ", "• ", "# ", "## ", "### "] where p.hasPrefix(m) { p.removeFirst(m.count) }
+        return p
     }
 }
 
