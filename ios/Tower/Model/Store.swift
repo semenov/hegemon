@@ -326,6 +326,21 @@ final class ChatModel: Identifiable {
         return out
     }
 
+    /// Pictures as sent, fetched from the Mac when one is opened (the chat has thumbnails).
+    @ObservationIgnored private var fullImages: [String: UIImage] = [:]
+
+    func fullImage(item: String, n: Int) async -> UIImage? {
+        let key = "\(item)#\(n)"
+        if let img = fullImages[key] { return img }
+        guard let store, !item.hasPrefix("local-"),
+              let data = try? await store.call("GET", "/api/chats/\(id)/image?item=\(item)&n=\(n)", timeout: 40),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let bytes = (json["data"] as? String).flatMap({ Data(base64Encoded: $0) }),
+              let img = UIImage(data: bytes) else { return nil }
+        fullImages[key] = img
+        return img
+    }
+
     /// The thinking blocks that follow each other from `box` on.
     func thinkingRun(_ box: ItemBox) -> [ItemBox] {
         guard var i = index[box.id], i < boxes.count, boxes[i] === box else { return [box] }

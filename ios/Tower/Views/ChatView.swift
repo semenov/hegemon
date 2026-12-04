@@ -135,7 +135,7 @@ struct ItemRow: View {
 
     var body: some View {
         switch box.item.kind {
-        case "user": UserBubble(item: box.item)
+        case "user": UserBubble(item: box.item, chat: chat)
         case "text":
             MarkdownView(text: box.visibleText, streaming: box.item.state == "streaming" || box.revealing, fade: box.fade)
         case "thinking":
@@ -158,21 +158,51 @@ struct ItemRow: View {
 
 struct UserBubble: View {
     let item: Item
+    let chat: ChatModel
+    /// The picture open full screen, if any; the zoom goes back to the one shown last.
+    @State private var viewing = false
+    @State private var page = 0
+    @Namespace private var ns
+
+    private var thumbs: [UIImage] {
+        (item.images ?? []).compactMap { Data(base64Encoded: $0).flatMap(UIImage.init(data:)) }
+    }
 
     var body: some View {
         HStack {
             Spacer(minLength: 48)
             VStack(alignment: .trailing, spacing: 6) {
-                if let imgs = item.images, !imgs.isEmpty {
+                let thumbs = thumbs
+                if !thumbs.isEmpty {
                     HStack(spacing: 6) {
-                        ForEach(Array(imgs.enumerated()), id: \.offset) { _, b64 in
-                            if let d = Data(base64Encoded: b64), let ui = UIImage(data: d) {
-                                Image(uiImage: ui).resizable().scaledToFill()
+                        ForEach(thumbs.indices, id: \.self) { n in
+                            Button {
+                                Haptics.tap()
+                                page = n
+                                viewing = true
+                            } label: {
+                                Image(uiImage: thumbs[n]).resizable().scaledToFill()
                                     .frame(width: 88, height: 88)
                                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                             }
+                            .buttonStyle(.plain)
+                            .matchedTransitionSource(id: n, in: ns) {
+                                $0.clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            }
                         }
                     }
+                    .fullScreenCover(isPresented: $viewing) {
+                        ImageViewer(thumbs: thumbs, page: $page) { n in await chat.fullImage(item: item.id, n: n) }
+                            .navigationTransition(.zoom(sourceID: page, in: ns))
+                    }
+                    #if DEBUG
+                    .task {
+                        // -demoViewer: open the first message's picture full screen.
+                        guard UserDefaults.standard.bool(forKey: "demoViewer") else { return }
+                        try? await Task.sleep(for: .seconds(1.5))
+                        viewing = true
+                    }
+                    #endif
                 }
                 if let t = item.text, !t.isEmpty {
                     Text(t)

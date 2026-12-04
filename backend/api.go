@@ -2,14 +2,17 @@ package main
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"log"
+	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -62,6 +65,8 @@ func callAPI(req rpcRequest) (status int, body any) {
 		return stopChat(id)
 	case "DELETE chats :id":
 		return deleteChat(id)
+	case "GET chats :id image":
+		return chatImage(id, u.Query().Get("item"), u.Query().Get("n"))
 	case "GET commands":
 		return 200, commandsFor(u.Query().Get("project"))
 	}
@@ -236,6 +241,7 @@ func sendMessage(id string, body json.RawMessage) (int, any) {
 			thumbs = append(thumbs, im.Thumb)
 		}
 	}
+	saveImages(id, itemID, in.Images)
 	if strings.TrimSpace(in.Text) != "" {
 		content = append(content, map[string]any{"type": "text", "text": in.Text})
 	}
@@ -397,6 +403,7 @@ func deleteChat(id string) (int, any) {
 	chatsMu.Unlock()
 	// Tower forgets it; Claude's own transcript stays (`claude --resume` still finds it).
 	os.Remove(filepath.Join(chatsDir(), id+".json"))
+	os.RemoveAll(imagesDir(id))
 	listChanged()
 	return 200, map[string]bool{"ok": true}
 }
@@ -484,4 +491,56 @@ func newUUID() string {
 func mustJSON(v any) json.RawMessage {
 	b, _ := json.Marshal(v)
 	return b
+}
+
+// ---- images ----
+
+// The chat keeps small thumbnails; the pictures as sent are kept beside it, so the phone can
+// open them full size.
+
+func imagesDir(chatID string) string { return filepath.Join(stateDir, "images", safeName(chatID)) }
+
+func imagePath(chatID, itemID string, n int) string {
+	return filepath.Join(imagesDir(chatID), fmt.Sprintf("%s-%d", safeName(itemID), n))
+}
+
+// safeName keeps an id usable as a file name.
+func safeName(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-' || r == '_' {
+			return r
+		}
+		return -1
+	}, s)
+}
+
+func saveImages(chatID, itemID string, images []imageIn) {
+	if len(images) == 0 {
+		return
+	}
+	if err := os.MkdirAll(imagesDir(chatID), 0o700); err != nil {
+		log.Printf("chat %s: images: %v", chatID[:8], err)
+		return
+	}
+	for n, im := range images {
+		data, err := base64.StdEncoding.DecodeString(im.Data)
+		if err != nil {
+			continue
+		}
+		if err := os.WriteFile(imagePath(chatID, itemID, n), data, 0o600); err != nil {
+			log.Printf("chat %s: images: %v", chatID[:8], err)
+		}
+	}
+}
+
+func chatImage(chatID, itemID, nStr string) (int, any) {
+	n, err := strconv.Atoi(nStr)
+	if err != nil || n < 0 || itemID == "" {
+		return 400, errBody("bad request")
+	}
+	data, err := os.ReadFile(imagePath(chatID, itemID, n))
+	if err != nil {
+		return 404, errBody("This picture isn't kept on the Mac")
+	}
+	return 200, map[string]string{"data": base64.StdEncoding.EncodeToString(data), "media_type": http.DetectContentType(data)}
 }

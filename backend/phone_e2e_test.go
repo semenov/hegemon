@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/ecdh"
 	"crypto/hmac"
@@ -290,10 +291,33 @@ func TestSend(t *testing.T) {
 	phone, _ := ecdh.X25519().GenerateKey(rand.Reader)
 	p := dialPhone(t, q.Get("relay"), q.Get("mac"), macKey, phone, secret)
 	text := os.Getenv("TOWER_SEND_TEXT")
-	if chat := os.Getenv("TOWER_SEND_CHAT"); chat != "" {
-		p.call(t, "POST", "/api/chats/"+chat+"/messages", map[string]any{"text": text})
-		return
+	// TOWER_SEND_IMAGE=<jpeg>: attach it (as its own thumbnail), then fetch it back full size.
+	var images []map[string]any
+	var img []byte
+	if f := os.Getenv("TOWER_SEND_IMAGE"); f != "" {
+		var err error
+		if img, err = os.ReadFile(f); err != nil {
+			t.Fatal(err)
+		}
+		e := base64.StdEncoding.EncodeToString(img)
+		images = []map[string]any{{"data": e, "media_type": "image/jpeg", "thumb": e}}
 	}
-	r := p.call(t, "POST", "/api/chats", map[string]any{"project": os.Getenv("TOWER_SEND_PROJECT"), "text": text, "model": os.Getenv("TOWER_SEND_MODEL")})
-	fmt.Println("CHAT", r["body"].(map[string]any)["id"])
+	clientID := fmt.Sprint(time.Now().UnixNano())
+	chat := os.Getenv("TOWER_SEND_CHAT")
+	if chat != "" {
+		p.call(t, "POST", "/api/chats/"+chat+"/messages", map[string]any{"text": text, "images": images, "client_id": clientID})
+	} else {
+		r := p.call(t, "POST", "/api/chats", map[string]any{"project": os.Getenv("TOWER_SEND_PROJECT"), "text": text, "model": os.Getenv("TOWER_SEND_MODEL"), "images": images, "client_id": clientID})
+		chat = r["body"].(map[string]any)["id"].(string)
+		fmt.Println("CHAT", chat)
+	}
+	if img != nil {
+		r := p.call(t, "GET", "/api/chats/"+chat+"/image?item=u-"+clientID+"&n=0", nil)
+		body, _ := r["body"].(map[string]any)
+		got, _ := base64.StdEncoding.DecodeString(fmt.Sprint(body["data"]))
+		if !bytes.Equal(got, img) {
+			t.Fatalf("image back: %d bytes, sent %d (%v)", len(got), len(img), body["error"])
+		}
+		fmt.Println("IMAGE", len(got), "bytes back,", body["media_type"])
+	}
 }
