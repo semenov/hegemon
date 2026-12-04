@@ -780,6 +780,21 @@ struct Composer: View {
                         .foregroundStyle(Theme.text)
                         .lineLimit(expanded ? 1...10 : 1...3)
                         .focused($focused)
+                        #if targetEnvironment(macCatalyst)
+                        // Return sends, Shift- or Option-Return starts a new line. The text view
+                        // takes Return before any key command or onKeyPress, so the new line is
+                        // caught once it's in: one "\n" more, typed without those keys (MacKeys).
+                        .onChange(of: text) { old, new in
+                            guard new.count == old.count + 1, !MacKeys.newlineHeld else { return }
+                            let i = zip(old, new).prefix { $0 == $1 }.count
+                            let at = new.index(new.startIndex, offsetBy: i)
+                            guard new[at] == "\n" else { return }
+                            var t = new
+                            t.remove(at: at)
+                            text = t
+                            send()
+                        }
+                        #endif
                         // Collapsed, one line is exactly as tall as the 36 pt buttons beside it, so
                         // the box's margin is the same above, below and around them.
                         .padding(.vertical, expanded ? 8 : max(2, (36 - Fonts.ui(17).lineHeight) / 2))
@@ -940,6 +955,18 @@ struct Composer: View {
         }
     }
 
+    private func send() {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard canSend else { return }
+        onSend(t, images, files)
+        #if !targetEnvironment(macCatalyst)
+        focused = false // on the Mac the field stays ready for the next message
+        #endif
+        text = ""
+        withAnimation(.snappy) { images = []; files = [] }
+        picks = []
+    }
+
     @ViewBuilder private var sendButton: some View {
         if busy && !canSend {
             Button(action: onStop) {
@@ -951,15 +978,7 @@ struct Composer: View {
             }
             .transition(.scale.combined(with: .opacity))
         } else {
-            Button {
-                let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard canSend else { return }
-                onSend(t, images, files)
-                focused = false
-                text = ""
-                withAnimation(.snappy) { images = []; files = [] }
-                picks = []
-            } label: {
+            Button(action: send) {
                 Image(systemName: "arrow.up").font(.ui(16, .bold))
                     .foregroundStyle(canSend ? Theme.ground : Theme.faint)
                     .frame(width: 36, height: 36)
@@ -1332,3 +1351,18 @@ struct Meter: View {
         }
     }
 }
+
+#if targetEnvironment(macCatalyst)
+import GameController
+
+enum MacKeys {
+    /// Shift or Option is held on the keyboard: Return makes a new line instead of sending. Read
+    /// from the hardware, since the text view takes the Return press before the app sees it
+    /// (UI tests' synthetic Shift doesn't show here).
+    static var newlineHeld: Bool {
+        guard let k = GCKeyboard.coalesced?.keyboardInput else { return false }
+        let codes: [GCKeyCode] = [.leftShift, .rightShift, .leftAlt, .rightAlt]
+        return codes.contains { k.button(forKeyCode: $0)?.isPressed == true }
+    }
+}
+#endif

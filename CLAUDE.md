@@ -88,6 +88,13 @@ entitlement (-34018). There's no screen-recording or accessibility permission he
 at it launch it with `-shot <png>` (Debug): it writes its window every 2 s (glass backgrounds
 don't come out). Mac-only bits are under `#if targetEnvironment(macCatalyst)`: borderless buttons
 (the Mac draws a bezel otherwise), the window's size limits, Stop on right-click in the list.
+Return sends on the Mac, Shift- or Option-Return makes a new line. The text view takes Return
+before onKeyPress, keyboardShortcut, UIKeyCommand and even UIApplication.sendEvent, so the
+composer catches the "\n" once it's typed and reads Shift/Option from the keyboard
+(`MacKeys`, GameController). XCUITest's synthetic Shift doesn't show there, so `ReturnSends`
+checks only plain Return. UI tests run on the Mac too (`-destination 'platform=macOS,variant=Mac
+Catalyst'`), but they share the app's settings: back them up (`defaults export ai.semenov.tower`)
+before pairing it with a scratch server, and import them after.
 `-demoScroll YES` (Debug, Mac) scrolls the chat by itself after 6 s and logs frame times
 (`log show --info --predicate 'subsystem == "ai.semenov.tower"' | grep probe`); run `sample <pid>`
 alongside for a profile. A chat lays out only its last `ChatView.page` items ("Show earlier"
