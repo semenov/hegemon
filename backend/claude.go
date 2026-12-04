@@ -129,6 +129,7 @@ func (c *Chat) ensureProc() error {
 	}
 	log.Printf("chat %s: claude started (pid %d) in %s", c.meta.ID[:8], cmd.Process.Pid, dir)
 	c.proc = p
+	listChanged() // the list shows whether Claude is running
 	c.blocks, c.msgID = nil, ""
 	p.control(map[string]any{"subtype": "initialize"})
 
@@ -180,6 +181,7 @@ func (c *Chat) procExited(p *claudeProc, err error) {
 	c.state.TurnStart = nil
 	c.setStatus("idle", "")
 	c.emitState()
+	listChanged()
 }
 
 // finishOpenItems ends whatever was still streaming or waiting when a turn ended abruptly.

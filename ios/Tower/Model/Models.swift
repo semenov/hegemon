@@ -147,9 +147,10 @@ struct ChatSummary: Codable, Identifiable, Equatable, Sendable {
     var activity: String?
     var preview: String?
     var waiting: Bool?
+    var running: Bool?
 
     enum CodingKeys: String, CodingKey {
-        case id, project, title, updated, model, status, activity, preview, waiting
+        case id, project, title, updated, model, status, activity, preview, waiting, running
         case modelId = "model_id"
     }
 

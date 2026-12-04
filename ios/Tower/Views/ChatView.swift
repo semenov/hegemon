@@ -10,6 +10,7 @@ struct ChatView: View {
     @State private var follow = true
     @State private var position = ScrollPosition(edge: .bottom)
     @State private var showSession = false
+    @Environment(\.dismiss) private var dismiss
     @State private var resetError: String?
 
     var body: some View {
@@ -154,6 +155,9 @@ struct ChatView: View {
                 switch action {
                 case .compact: chat.compact()
                 case .reset: Task { resetError = await chat.reset() }
+                case .delete:
+                    store.delete(chat.id)
+                    dismiss()
                 }
             }
         }
@@ -1143,13 +1147,14 @@ struct SessionPill: View {
 /// The chat's session at a glance: how full the context is, the subscription's limits, and
 /// what to do when the context fills up.
 struct SessionSheet: View {
-    enum Action { case compact, reset }
+    enum Action { case compact, reset, delete }
 
     let chat: ChatModel
     let limits: Limits?
     let act: (Action) -> Void
     @State private var height: CGFloat = 420
     @State private var confirmReset = false
+    @State private var confirmDelete = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
@@ -1183,6 +1188,17 @@ struct SessionSheet: View {
                         .opacity(chat.state.busy ? 0.4 : 1)
                         .accessibilityIdentifier("session.reset")
                 }
+                Button {
+                    confirmDelete = true
+                } label: {
+                    Label("Delete chat", systemImage: "trash")
+                        .font(.ui(14, .medium))
+                        .foregroundStyle(Theme.muted)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 36)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("session.delete")
                 Text(chat.state.busy
                      ? "Compact sums up the conversation so far once Claude is done. Start fresh waits until Claude stops."
                      : "Compact sums up the conversation so far and goes on from there. Start fresh begins a new session; the history stays here.")
@@ -1203,6 +1219,11 @@ struct SessionSheet: View {
             Button("Start fresh", role: .destructive) { act(.reset) }
         } message: {
             Text("Claude forgets this conversation. The history stays here, and the old session stays on the Mac.")
+        }
+        .confirmationDialog("Delete this chat?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) { act(.delete) }
+        } message: {
+            Text("It leaves the list. Nothing is removed from the Mac: the history moves to chats/deleted.")
         }
     }
 

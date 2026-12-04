@@ -69,7 +69,8 @@ UI tests that drive whole features (each needs `TEST_RUNNER_TOWER_CHAT=<id>`; wi
 `AttachPanel` (opens the panel, holds a photo and screenshots the peek mid-press, picks three,
 adds them), `ChatMenu` (opens the session panel and presses Start fresh, which resets that
 chat's Claude session; `TEST_RUNNER_TOWER_NO_RESET=1` stops after the panel), `ComposerMenu`
-(the panel's Files button opens the file picker), `ViewerGestures`. The simulator's photo
+(the panel's Files button opens the file picker), `ViewerGestures`, `ListStop` (no chat id: swipes the
+first chat, whose Claude must be running, and presses Stop). The simulator's photo
 library has sample photos; give the app access with
 `xcrun simctl privacy <sim> grant photos ai.semenov.tower` (`reset` first if it was denied).
 
@@ -84,6 +85,9 @@ fresh link for every `TestSend`; an old one fails.
   picking a project that has a chat opens it. Several chats per project would need git worktrees.
 - Deleting a chat removes nothing from the Mac (the user asked): it leaves the list, its history
   moves to `chats/deleted/`, its pictures and files and Claude's transcript stay.
+  Delete is at the bottom of the session panel (confirmed). Swiping a chat in the list gives Stop
+  (the user asked, instead of Delete): it shuts down that chat's Claude on the Mac
+  (`POST /api/chats/:id/stop`), shown while `running` in the summary.
 - Top right of a chat, `SessionPill`: two gauges with values and captions, the context in k and
   the 5-hour limit in percent ("—" while unknown; the user asked for both there, after a ring
   with dots was unclear). The context is colored by `ContextLevel` from its size in tokens, not

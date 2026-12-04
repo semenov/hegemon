@@ -78,12 +78,10 @@ struct ChatListView: View {
                 .listRowSeparatorTint(Theme.line)
                 .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
                 .swipeActions {
-                    // While Claude works the swipe stops it; deleting is for chats at rest.
-                    if c.busy {
-                        Button { store.interrupt(c.id) } label: { Label("Stop", systemImage: "stop.fill") }
+                    // Shuts Claude down on the Mac; deleting a chat is in its session panel.
+                    if c.running == true {
+                        Button { store.stop(c.id) } label: { Label("Stop", systemImage: "stop.fill") }
                             .tint(Theme.raised) // like the stop button in the chat; pink means "waiting for you"
-                    } else {
-                        Button(role: .destructive) { store.delete(c.id) } label: { Label("Delete", systemImage: "trash") }
                     }
                 }
             }

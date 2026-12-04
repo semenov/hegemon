@@ -101,6 +101,7 @@ type Summary struct {
 	Activity string `json:"activity,omitempty"`
 	Preview  string `json:"preview,omitempty"`
 	Waiting  bool   `json:"waiting,omitempty"`
+	Running  bool   `json:"running"` // a claude process is up for this chat
 }
 
 type Chat struct {
@@ -353,7 +354,7 @@ func (c *Chat) writeLocked() {
 }
 
 func (c *Chat) summary() Summary {
-	s := Summary{ChatMeta: c.meta, Status: c.state.Status, Activity: c.state.Activity}
+	s := Summary{ChatMeta: c.meta, Status: c.state.Status, Activity: c.state.Activity, Running: c.proc != nil}
 	for i := len(c.items) - 1; i >= 0; i-- {
 		it := c.items[i]
 		if it.Kind == "ask" && it.State == "pending" {
