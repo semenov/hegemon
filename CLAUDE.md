@@ -16,8 +16,10 @@ working the way we have been.
 - Commit after each finished change, message in the existing style, with the attribution
   trailers the session gives.
 - `tower install` (LaunchAgent) was refused by the auto-mode classifier; don't retry it. The real
-  `tower serve` runs via nohup from `backend/` using `~/.config/tower` and `~/Dev`. Never kill it;
-  only kill test servers started with a scratch `TOWER_STATE` (check `ps eww <pid> | grep scratch`).
+  `tower serve` runs via nohup from `backend/` using `~/.config/tower` and `~/Dev`. Never kill it
+  on your own (sessions from the phone are its children, this one too); when the user asks for a
+  restart, run `tools/restart-serve.sh` detached, it waits for the answer to finish. Only kill test servers started
+  with a scratch `TOWER_STATE` (check `ps eww <pid> | grep scratch`).
 
 ## Build and deploy
 
