@@ -235,9 +235,22 @@ enum Prose {
                     p.firstLineHeadIndent = indent
                     p.tabStops = [NSTextTab(textAlignment: .left, location: indent + markerW)]
                     let done = li.marker == "☑"
-                    let marker = NSAttributedString(string: li.marker + "\t", attributes: [
-                        .font: li.marker.hasSuffix(".") ? Fonts.ui(16, .medium) : Fonts.ui(16),
-                        .foregroundColor: done ? UIColor(Theme.green) : (li.marker.hasSuffix(".") ? UIColor(Theme.violet) : amber).withAlphaComponent(0.95), .paragraphStyle: p])
+                    let numbered = li.marker.hasSuffix(".")
+                    let bullet = li.marker == "•"
+                    let color = done ? UIColor(Theme.green) : amber
+                    let marker = NSMutableAttributedString()
+                    if bullet {
+                        // A solid dot, larger than the font's bullet, lifted to the middle of the x-height.
+                        let dot = UIFont.systemFont(ofSize: 10 * Fonts.scale, weight: .black)
+                        marker.append(NSAttributedString(string: "\u{25CF}", attributes: [
+                            .font: dot, .foregroundColor: color, .paragraphStyle: p,
+                            .baselineOffset: (body.xHeight - dot.xHeight) / 2 + 0.5 * Fonts.scale]))
+                        marker.append(NSAttributedString(string: "\t", attributes: [.font: body, .paragraphStyle: p]))
+                    } else {
+                        marker.append(NSAttributedString(string: li.marker + "\t", attributes: [
+                            .font: numbered ? Fonts.ui(16, .semibold) : Fonts.ui(16),
+                            .foregroundColor: color, .paragraphStyle: p]))
+                    }
                     let line = NSMutableAttributedString(attributedString: marker)
                     let body = inline(li.text, font: Self.body, color: done ? muted : text, para: p)
                     line.append(body)
