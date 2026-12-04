@@ -28,6 +28,9 @@ enum Theme {
 
 /// Exo 2 for everything, JetBrains Mono for code (both SIL OFL, in Fonts/).
 enum Fonts {
+    /// One knob for all text sizes.
+    static let scale: CGFloat = 1.12
+
     static func name(_ w: Font.Weight) -> String {
         switch w {
         case .medium: "Exo2-Medium"
@@ -38,16 +41,16 @@ enum Fonts {
     }
     static func ui(_ size: CGFloat, _ w: UIFont.Weight = .regular) -> UIFont {
         let n = w == .medium ? "Exo2-Medium" : w == .semibold ? "Exo2-SemiBold" : w == .bold ? "Exo2-Bold" : "Exo2-Regular"
-        return UIFont(name: n, size: size) ?? .systemFont(ofSize: size, weight: w)
+        return UIFont(name: n, size: size * scale) ?? .systemFont(ofSize: size * scale, weight: w)
     }
-    static func italic(_ size: CGFloat) -> UIFont { UIFont(name: "Exo2-Italic", size: size) ?? .italicSystemFont(ofSize: size) }
-    static func code(_ size: CGFloat) -> UIFont { UIFont(name: "JetBrainsMono-Regular", size: size) ?? .monospacedSystemFont(ofSize: size, weight: .regular) }
+    static func italic(_ size: CGFloat) -> UIFont { UIFont(name: "Exo2-Italic", size: size * scale) ?? .italicSystemFont(ofSize: size * scale) }
+    static func code(_ size: CGFloat) -> UIFont { UIFont(name: "JetBrainsMono-Regular", size: size * scale) ?? .monospacedSystemFont(ofSize: size * scale, weight: .regular) }
 }
 
 extension Font {
-    static func ui(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font { .custom(Fonts.name(weight), size: size) }
+    static func ui(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font { .custom(Fonts.name(weight), size: size * Fonts.scale) }
     static func code(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
-        .custom(weight == .regular ? "JetBrainsMono-Regular" : "JetBrainsMono-Medium", size: size)
+        .custom(weight == .regular ? "JetBrainsMono-Regular" : "JetBrainsMono-Medium", size: size * Fonts.scale)
     }
 }
 

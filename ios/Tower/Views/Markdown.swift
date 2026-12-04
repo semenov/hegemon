@@ -263,7 +263,7 @@ enum Prose {
 
     static func style(before: CGFloat = 0, after: CGFloat) -> NSMutableParagraphStyle {
         let p = NSMutableParagraphStyle()
-        p.lineSpacing = 4.5
+        p.lineSpacing = 5
         p.paragraphSpacing = after
         p.paragraphSpacingBefore = before
         return p
