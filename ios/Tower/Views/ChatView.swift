@@ -135,8 +135,11 @@ struct ItemRow: View {
         case "text":
             MarkdownView(text: box.visibleText, streaming: box.item.state == "streaming" || box.revealing, fade: box.fade)
         case "thinking":
-            // A blink of thinking with nothing to show isn't worth a line.
-            if box.item.state == "streaming" || !(box.item.text ?? "").isEmpty || (box.item.durationMs ?? 0) >= 1000 {
+            // While it streams, the status line below already says "Thinking": show the row only
+            // when there is reasoning to read. Afterwards, skip blinks with nothing to show.
+            let streaming = box.item.state == "streaming"
+            let hasText = !(box.item.text ?? "").isEmpty
+            if streaming ? hasText : (hasText || (box.item.durationMs ?? 0) >= 1000) {
                 ThinkingRow(box: box)
             }
         case "tool": ToolCard(box: box, chat: chat)
@@ -200,6 +203,7 @@ struct ThinkingRow: View {
         let streaming = box.item.state == "streaming"
         let text = box.item.text ?? ""
         VStack(alignment: .leading, spacing: 8) {
+            if !streaming {
             Button {
                 guard !text.isEmpty else { return }
                 Haptics.tap()
@@ -218,6 +222,7 @@ struct ThinkingRow: View {
                 .foregroundStyle(Theme.muted)
             }
             .buttonStyle(.plain)
+            }
             if open || (streaming && !text.isEmpty) {
                 Text(streaming ? box.visibleText : text)
                     .font(.ui(14.5))
