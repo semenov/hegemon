@@ -5,11 +5,12 @@ import UIKit
 /// Tolerant of half-written input, since it renders while the text streams in (an open code
 /// fence is code up to the end).
 enum MD {
-    enum Block: Equatable {
+    indirect enum Block: Equatable {
         case paragraph(String)
         case heading(Int, String)
         case list([ListItem])
-        case quote(String)
+        /// Quoted markdown, parsed in full: Claude puts lists and code in quotes too.
+        case quote([Block])
         case code(lang: String, code: String, open: Bool)
         case table([[String]])
         case rule
@@ -58,7 +59,7 @@ enum MD {
                     q.append(String(lines[i].trimmingCharacters(in: .whitespaces).dropFirst()).trimmingCharacters(in: .whitespaces))
                     i += 1
                 }
-                blocks.append(.quote(q.joined(separator: "\n")))
+                blocks.append(.quote(parse(q.joined(separator: "\n"))))
                 continue
             }
             if trimmed.hasPrefix("|"), i + 1 < lines.count, isTableRule(lines[i + 1]) {
@@ -159,19 +160,24 @@ struct MarkdownView: View {
     var streaming = false
     /// Characters at the end still fading in (see ItemBox.fade).
     var fade: Double = 0
+    /// Already parsed (a quote's contents); `text` is ignored then.
+    var blocks: [MD.Block]? = nil
+    /// Inside a quote: the same markdown, its text a little dimmer.
+    var quoted = false
 
     /// Prose blocks in a row share one text view, so a selection can run across paragraphs and
     /// lists; code and tables sit between them as their own views.
     private enum Segment { case prose([MD.Block]), other(MD.Block) }
 
     var body: some View {
-        let segs = Self.segments(MD.parse(text))
+        let segs = Self.segments(blocks ?? MD.parse(text))
         VStack(alignment: .leading, spacing: 12) {
             ForEach(Array(segs.enumerated()), id: \.offset) { i, seg in
                 let last = i == segs.count - 1
                 switch seg {
                 case .prose(let blocks):
-                    RichText(attributed: Prose.build(blocks, fade: last ? fade : 0))
+                    RichText(attributed: Prose.build(blocks, fade: last ? fade : 0,
+                                                     base: quoted ? Prose.text.withAlphaComponent(0.8) : Prose.text))
                 case .other(let b):
                     other(b, last: last)
                 }
@@ -185,7 +191,7 @@ struct MarkdownView: View {
         var run: [MD.Block] = []
         for b in blocks {
             switch b {
-            case .code, .table:
+            case .code, .table, .quote:
                 if !run.isEmpty { out.append(.prose(run)); run = [] }
                 out.append(.other(b))
             default:
@@ -203,6 +209,10 @@ struct MarkdownView: View {
             CodeBlock(lang: lang, code: code, streaming: open && streaming && last)
         case .table(let rows):
             TableBlock(rows: rows)
+        case .quote(let inner):
+            MarkdownView(text: "", streaming: streaming && last, fade: last ? fade : 0, blocks: inner, quoted: true)
+                .padding(.leading, 14)
+                .overlay(alignment: .leading) { Capsule().fill(Theme.violet.opacity(0.55)).frame(width: 3) }
         default:
             EmptyView()
         }
@@ -217,7 +227,8 @@ enum Prose {
     static let amber = UIColor(Theme.accent)
     static let link = UIColor(Theme.link)
 
-    static func build(_ blocks: [MD.Block], fade: Double = 0) -> NSAttributedString {
+    static func build(_ blocks: [MD.Block], fade: Double = 0, base: UIColor = text) -> NSAttributedString {
+        let text = base
         let out = NSMutableAttributedString()
         for (i, b) in blocks.enumerated() {
             let lastBlock = i == blocks.count - 1
@@ -260,11 +271,6 @@ enum Prose {
                     out.append(line)
                     if j < items.count - 1 { out.append(NSAttributedString(string: "\n", attributes: [.paragraphStyle: p])) }
                 }
-            case .quote(let s):
-                let p = style(after: lastBlock ? 0 : 12)
-                p.headIndent = 14
-                p.firstLineHeadIndent = 14
-                out.append(inline(s, font: Fonts.italic(17), color: muted, para: p))
             case .rule:
                 out.append(NSAttributedString(string: "\u{2500}\u{2500}\u{2500}", attributes: [.foregroundColor: UIColor(Theme.faint), .font: body, .paragraphStyle: style(after: 12)]))
             default:
