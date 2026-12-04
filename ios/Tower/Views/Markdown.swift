@@ -158,67 +158,175 @@ struct MarkdownView: View {
     let text: String
     var streaming = false
 
+    /// Prose blocks in a row share one text view, so a selection can run across paragraphs and
+    /// lists; code and tables sit between them as their own views.
+    private enum Segment { case prose([MD.Block]), other(MD.Block) }
+
     var body: some View {
-        let blocks = MD.parse(text)
+        let segs = Self.segments(MD.parse(text))
         VStack(alignment: .leading, spacing: 12) {
-            ForEach(Array(blocks.enumerated()), id: \.offset) { i, b in
-                block(b, last: i == blocks.count - 1)
+            ForEach(Array(segs.enumerated()), id: \.offset) { i, seg in
+                let last = i == segs.count - 1
+                switch seg {
+                case .prose(let blocks):
+                    RichText(attributed: Prose.build(blocks, caret: streaming && last))
+                case .other(let b):
+                    other(b, last: last)
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    @ViewBuilder
-    private func block(_ b: MD.Block, last: Bool) -> some View {
-        switch b {
-        case .paragraph(let s):
-            Text(MD.inline(s) + (streaming && last ? caret : AttributedString()))
-                .font(Theme.prose)
-                .lineSpacing(4.5)
-                .foregroundStyle(Theme.text)
-                .textSelection(.enabled)
-        case .heading(let level, let s):
-            Text(MD.inline(s))
-                .font(.system(size: level == 1 ? 23 : level == 2 ? 20 : 18, weight: .semibold))
-                .foregroundStyle(Theme.text)
-                .padding(.top, 6)
-        case .list(let items):
-            VStack(alignment: .leading, spacing: 7) {
-                ForEach(Array(items.enumerated()), id: \.offset) { _, li in
-                    HStack(alignment: .firstTextBaseline, spacing: 9) {
-                        Text(li.marker)
-                            .font(li.marker.hasSuffix(".") ? .system(size: 16, weight: .medium).monospacedDigit() : .system(size: 16))
-                            .foregroundStyle(li.marker == "☑" ? Theme.green : Theme.amber.opacity(0.9))
-                            .frame(minWidth: 16, alignment: .trailing)
-                        Text(MD.inline(li.text))
-                            .font(Theme.prose)
-                            .lineSpacing(4)
-                            .foregroundStyle(li.marker == "☑" ? Theme.muted : Theme.text)
-                            .strikethrough(li.marker == "☑", color: Theme.muted)
-                            .textSelection(.enabled)
-                    }
-                    .padding(.leading, CGFloat(li.indent) * 18)
-                }
+    private static func segments(_ blocks: [MD.Block]) -> [Segment] {
+        var out: [Segment] = []
+        var run: [MD.Block] = []
+        for b in blocks {
+            switch b {
+            case .code, .table:
+                if !run.isEmpty { out.append(.prose(run)); run = [] }
+                out.append(.other(b))
+            default:
+                run.append(b)
             }
-        case .quote(let s):
-            Text(MD.inline(s))
-                .font(Theme.prose.italic())
-                .foregroundStyle(Theme.muted)
-                .padding(.leading, 14)
-                .overlay(alignment: .leading) { Capsule().fill(Theme.amber.opacity(0.5)).frame(width: 3) }
+        }
+        if !run.isEmpty { out.append(.prose(run)) }
+        return out
+    }
+
+    @ViewBuilder
+    private func other(_ b: MD.Block, last: Bool) -> some View {
+        switch b {
         case .code(let lang, let code, let open):
-            CodeBlock(lang: lang, code: code, streaming: open && streaming)
+            CodeBlock(lang: lang, code: code, streaming: open && streaming && last)
         case .table(let rows):
             TableBlock(rows: rows)
-        case .rule:
-            Rectangle().fill(Theme.line).frame(height: 1).padding(.vertical, 4)
+        default:
+            EmptyView()
+        }
+    }
+}
+
+/// Markdown prose as one attributed string for UITextView.
+enum Prose {
+    static let body = UIFont.systemFont(ofSize: 17)
+    static let text = UIColor(Theme.text)
+    static let muted = UIColor(Theme.muted)
+    static let amber = UIColor(Theme.amber)
+
+    static func build(_ blocks: [MD.Block], caret: Bool) -> NSAttributedString {
+        let out = NSMutableAttributedString()
+        for (i, b) in blocks.enumerated() {
+            let lastBlock = i == blocks.count - 1
+            switch b {
+            case .paragraph(let s):
+                out.append(inline(s, font: body, color: text, para: style(after: lastBlock ? 0 : 12)))
+            case .heading(let level, let s):
+                let size: CGFloat = level == 1 ? 23 : level == 2 ? 20 : 18
+                out.append(inline(s, font: .systemFont(ofSize: size, weight: .semibold), color: text,
+                                  para: style(before: i == 0 ? 0 : 6, after: lastBlock ? 0 : 8)))
+            case .list(let items):
+                for (j, li) in items.enumerated() {
+                    let indent = CGFloat(li.indent) * 22
+                    let markerW: CGFloat = li.marker.hasSuffix(".") ? 26 : 20
+                    let p = style(after: (j == items.count - 1 && !lastBlock) ? 12 : 6)
+                    p.headIndent = indent + markerW
+                    p.firstLineHeadIndent = indent
+                    p.tabStops = [NSTextTab(textAlignment: .left, location: indent + markerW)]
+                    let done = li.marker == "☑"
+                    let marker = NSAttributedString(string: li.marker + "\t", attributes: [
+                        .font: li.marker.hasSuffix(".") ? UIFont.monospacedDigitSystemFont(ofSize: 16, weight: .medium) : UIFont.systemFont(ofSize: 16),
+                        .foregroundColor: done ? UIColor(Theme.green) : amber.withAlphaComponent(0.9), .paragraphStyle: p])
+                    let line = NSMutableAttributedString(attributedString: marker)
+                    let body = inline(li.text, font: Self.body, color: done ? muted : text, para: p)
+                    line.append(body)
+                    if done { line.addAttribute(.strikethroughStyle, value: 1, range: NSRange(location: marker.length, length: body.length)) }
+                    out.append(line)
+                    if j < items.count - 1 { out.append(NSAttributedString(string: "\n", attributes: [.paragraphStyle: p])) }
+                }
+            case .quote(let s):
+                let p = style(after: lastBlock ? 0 : 12)
+                p.headIndent = 14
+                p.firstLineHeadIndent = 14
+                out.append(inline(s, font: .italicSystemFont(ofSize: 17), color: muted, para: p))
+            case .rule:
+                out.append(NSAttributedString(string: "\u{2500}\u{2500}\u{2500}", attributes: [.foregroundColor: UIColor(Theme.faint), .font: body, .paragraphStyle: style(after: 12)]))
+            default:
+                break
+            }
+            if !lastBlock { out.append(NSAttributedString(string: "\n", attributes: [.font: body])) }
+        }
+        if caret { out.append(NSAttributedString(string: " \u{258D}", attributes: [.font: body, .foregroundColor: amber])) }
+        return out
+    }
+
+    static func style(before: CGFloat = 0, after: CGFloat) -> NSMutableParagraphStyle {
+        let p = NSMutableParagraphStyle()
+        p.lineSpacing = 4.5
+        p.paragraphSpacing = after
+        p.paragraphSpacingBefore = before
+        return p
+    }
+
+    /// Bold, italic, `code` and links, from Foundation's inline markdown.
+    static func inline(_ s: String, font: UIFont, color: UIColor, para: NSParagraphStyle) -> NSAttributedString {
+        let a = (try? AttributedString(markdown: s, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace,
+                                                                   failurePolicy: .returnPartiallyParsedIfPossible))) ?? AttributedString(s)
+        let out = NSMutableAttributedString()
+        for run in a.runs {
+            let str = String(a[run.range].characters)
+            var f = font
+            var attrs: [NSAttributedString.Key: Any] = [.foregroundColor: color, .paragraphStyle: para]
+            let intent = run.inlinePresentationIntent ?? []
+            var traits: UIFontDescriptor.SymbolicTraits = []
+            if intent.contains(.stronglyEmphasized) { traits.insert(.traitBold) }
+            if intent.contains(.emphasized) { traits.insert(.traitItalic) }
+            if !traits.isEmpty, let d = font.fontDescriptor.withSymbolicTraits(font.fontDescriptor.symbolicTraits.union(traits)) {
+                f = UIFont(descriptor: d, size: font.pointSize)
+            }
+            if intent.contains(.code) {
+                f = .monospacedSystemFont(ofSize: font.pointSize - 2, weight: .regular)
+                attrs[.foregroundColor] = UIColor(Color(hex: 0xF7CF86))
+                attrs[.backgroundColor] = UIColor(Theme.raised)
+            }
+            if intent.contains(.strikethrough) { attrs[.strikethroughStyle] = 1 }
+            if let url = run.link { attrs[.link] = url }
+            attrs[.font] = f
+            out.append(NSAttributedString(string: str, attributes: attrs))
+        }
+        return out
+    }
+}
+
+/// Selectable rich text that sizes itself to the width it gets.
+struct RichText: UIViewRepresentable {
+    let attributed: NSAttributedString
+
+    func makeUIView(context: Context) -> UITextView {
+        let v = UITextView()
+        v.isEditable = false
+        v.isSelectable = true
+        v.isScrollEnabled = false
+        v.backgroundColor = .clear
+        v.textContainerInset = .zero
+        v.textContainer.lineFragmentPadding = 0
+        v.tintColor = UIColor(Theme.amber)
+        v.linkTextAttributes = [.foregroundColor: UIColor(Theme.amber), .underlineStyle: NSUnderlineStyle.single.rawValue]
+        v.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        v.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        return v
+    }
+
+    func updateUIView(_ v: UITextView, context: Context) {
+        if !(v.attributedText?.isEqual(to: attributed) ?? false) {
+            v.attributedText = attributed
         }
     }
 
-    private var caret: AttributedString {
-        var c = AttributedString(" ▍")
-        c.foregroundColor = Theme.amber
-        return c
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView v: UITextView, context: Context) -> CGSize? {
+        let w = proposal.width ?? UIScreen.main.bounds.width - 32
+        let s = v.sizeThatFits(CGSize(width: w, height: .greatestFiniteMagnitude))
+        return CGSize(width: w, height: ceil(s.height))
     }
 }
 
