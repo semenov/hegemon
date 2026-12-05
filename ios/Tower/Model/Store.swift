@@ -306,7 +306,11 @@ struct Attachment: Identifiable, Equatable {
               let small = image.scaled(maxSide: 240).jpegData(compressionQuality: 0.7) else { return nil }
         data = full
         thumb = small
+        #if targetEnvironment(macCatalyst)
+        preview = image.scaled(maxSide: 480) // shown bigger in the Mac's composer
+        #else
         preview = image.scaled(maxSide: 240)
+        #endif
     }
 }
 

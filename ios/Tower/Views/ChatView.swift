@@ -725,6 +725,19 @@ struct Composer: View {
     @State private var afterAttach: AttachSheet.Action?
     private var room: Int { max(0, 4 - images.count) }
 
+    /// A picture in the composer: a 64 pt square on the phone; on the Mac, which draws the app
+    /// at 77%, 64 pt was too small to see what was picked (the user said), so it's 132 pt
+    /// high and keeps its shape (a little cropped past 2:1).
+    private func thumbSize(_ img: UIImage) -> CGSize {
+        #if targetEnvironment(macCatalyst)
+        let h: CGFloat = 132
+        let aspect = img.size.height > 0 ? img.size.width / img.size.height : 1
+        return CGSize(width: (h * min(max(aspect, 0.5), 2)).rounded(), height: h)
+        #else
+        return CGSize(width: 64, height: 64)
+        #endif
+    }
+
     /// Opens the attach panel (latest photos, camera, library, files). The panel and the
     /// pickers hang off the whole composer (see `picking`). On the Mac: the file picker right
     /// away (the user asked; pictures from it go in as pictures, see `addFiles`).
@@ -825,7 +838,7 @@ struct Composer: View {
                             }
                             ForEach(images) { a in
                                 Image(uiImage: a.preview).resizable().scaledToFill()
-                                    .frame(width: 64, height: 64)
+                                    .frame(width: thumbSize(a.preview).width, height: thumbSize(a.preview).height)
                                     // Concentric with the box: its radius less the 6 pt margin.
                                     .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                                     .overlay(alignment: .topTrailing) {
