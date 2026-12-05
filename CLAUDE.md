@@ -8,8 +8,8 @@ working the way we have been.
 ## How we work
 
 - The user tests on their iPhone. After every change that touches the app: build, check it in the
-  simulator when it is visual, then install on the phone and launch it (commands below), and
-  commit. Tell the user it is installed and what to look at.
+  simulator when it is visual, then install on the phone and launch it, and rebuild and
+  reinstall the Mac app too (the user uses both; commands below), and commit. Tell the user it is installed and what to look at.
 - Verify motion and layout from the simulator, not by guessing: screenshots, and for animations
   record video (`xcrun simctl io <sim> recordVideo`), extract frames with ffmpeg and measure
   positions frame by frame with PIL (numpy is not installed). This found several real bugs.
