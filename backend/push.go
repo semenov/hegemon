@@ -40,21 +40,31 @@ type apnsSender struct {
 }
 
 var (
-	apnsOnce sync.Once
-	apns     *apnsSender
+	apnsMu    sync.Mutex
+	apns      *apnsSender
+	apnsTried time.Time
+	apnsErr   string
 )
 
-// pushSender is nil while there's no key or team.
+// pushSender is nil while there's no key or team; it looks again every minute, so a key put
+// in place later works without a restart.
 func pushSender() *apnsSender {
-	apnsOnce.Do(func() {
-		s, err := loadAPNs()
-		if err != nil {
+	apnsMu.Lock()
+	defer apnsMu.Unlock()
+	if apns != nil || time.Since(apnsTried) < time.Minute {
+		return apns
+	}
+	apnsTried = time.Now()
+	s, err := loadAPNs()
+	if err != nil {
+		if err.Error() != apnsErr {
+			apnsErr = err.Error()
 			log.Printf("push: off (%v)", err)
-			return
 		}
-		log.Printf("push: on (key %s, team %s)", s.keyID, s.team)
-		apns = s
-	})
+		return nil
+	}
+	log.Printf("push: on (key %s, team %s)", s.keyID, s.team)
+	apns = s
 	return apns
 }
 
