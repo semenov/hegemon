@@ -81,8 +81,8 @@ file on the Mac, `[name](path)`, and waits for Quick Look, or Tower's own `Markd
 scrolls it into view), `PushTap` (with `TEST_RUNNER_TOWER_SHOTS`: writes `push-a|b|c` there, and the shell answers each
 with `xcrun simctl push`: the open chat's push hidden, another's shown, a tap from the home
 screen opens the chat), `ListStop` (no chat id: swipes the
-first chat, whose Claude must be running, and presses Stop; `TEST_RUNNER_TOWER_ROW=<n>` picks
-another row, counting the connection badge and the "Ideas" header). The simulator's photo
+first running chat and presses Stop; `TEST_RUNNER_TOWER_ROW=<n>` picks another row, counting the
+connection badge and the section headers). The simulator's photo
 library has sample photos; give the app access with
 `xcrun simctl privacy <sim> grant photos ai.semenov.tower` (`reset` first if it was denied).
 
@@ -137,6 +137,9 @@ adds more): the stack isn't lazy, and an 83k-pt chat scrolled at ~40 fps with 1 
   from hangar's file; the server describes projects without one with `claude -p --model haiku`
   an hour after start and every 6 hours, and a promoted idea right away; `tower describe
   [project...]` does it now. Folders with only dotfiles show "Empty project".
+- The chat list, as hangar's (the user asked): "Running · N" first, the chats whose Claude is up
+  on the Mac (`running` in the summary), then the other chats, then "Ideas". A chat moves between
+  them as its Claude starts and stops (Stop, the idle reaper, a server restart).
 - Deleting a chat removes nothing from the Mac (the user asked): it leaves the list, its history
   moves to `chats/deleted/`, its pictures and files and Claude's transcript stay.
   Delete is at the bottom of the session panel (confirmed). Swiping a chat in the list gives Stop
