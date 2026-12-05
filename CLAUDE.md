@@ -72,7 +72,8 @@ UI tests that drive whole features (each needs `TEST_RUNNER_TOWER_CHAT=<id>`; wi
 `AttachPanel` (opens the panel, holds a photo and screenshots the peek mid-press, picks three,
 adds them), `ChatMenu` (opens the session panel and presses Start fresh, which resets that
 chat's Claude session; `TEST_RUNNER_TOWER_NO_RESET=1` stops after the panel), `ComposerMenu`
-(the panel's Files button opens the file picker), `ViewerGestures`, `ListStop` (no chat id: swipes the
+(the panel's Files button opens the file picker), `ViewerGestures`, `SavePicture` (opens the first picture in an answer, `![alt](path)`, and saves it to the
+library), `ListStop` (no chat id: swipes the
 first chat, whose Claude must be running, and presses Stop). The simulator's photo
 library has sample photos; give the app access with
 `xcrun simctl privacy <sim> grant photos ai.semenov.tower` (`reset` first if it was denied).

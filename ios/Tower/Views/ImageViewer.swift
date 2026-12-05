@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import Photos
 
 /// A message's pictures full screen: the thumbnail at once, the picture as sent when it comes
 /// from the Mac. Pinch or double-tap to zoom, swipe between pictures, swipe down to close.
@@ -10,37 +11,100 @@ struct ImageViewer: View {
     @Environment(\.dismiss) private var dismiss
     /// The close button steps aside while the picture is being pulled down to close.
     @State private var pulling = false
+    /// The pictures as sent, by page, once they've come: these are what Save keeps.
+    @State private var loaded: [Int: UIImage] = [:]
+    @State private var saved: Set<Int> = []
+    @State private var saving = false
+    @State private var saveError: String?
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
             Color.black.ignoresSafeArea()
             TabView(selection: $page) {
                 ForEach(thumbs.indices, id: \.self) { n in
-                    ViewerPage(thumb: thumbs[n], load: { await load(n) }, onPull: { p in
+                    ViewerPage(thumb: thumbs[n], load: {
+                        let img = await load(n)
+                        if let img { loaded[n] = img }
+                        return img
+                    }, onPull: { p in
                         withAnimation(.easeOut(duration: 0.15)) { pulling = p }
                     }).tag(n)
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: thumbs.count > 1 ? .always : .never))
             .ignoresSafeArea()
-            Button {
-                dismiss()
-            } label: {
-                // Dark glass with a thin rim: it reads on light pictures as well as dark ones.
-                Image(systemName: "xmark")
-                    .font(.ui(15, .bold))
-                    .foregroundStyle(.white)
-                    .frame(width: 38, height: 38)
-                    .background(.ultraThinMaterial.opacity(0.9), in: Circle())
-                    .background(.black.opacity(0.45), in: Circle())
-                    .overlay(Circle().strokeBorder(.white.opacity(0.18)))
-                    .environment(\.colorScheme, .dark)
+            HStack(spacing: 12) {
+                Button {
+                    Task { await save() }
+                } label: {
+                    Group {
+                        if saving {
+                            ProgressView().tint(.white)
+                        } else {
+                            Image(systemName: saved.contains(page) ? "checkmark" : "square.and.arrow.down")
+                                .font(.ui(15, .bold))
+                                .foregroundStyle(saved.contains(page) ? Theme.accent : .white)
+                                .offset(y: saved.contains(page) ? 0 : -1)
+                        }
+                    }
+                    .modifier(GlassCircle())
+                }
+                .accessibilityIdentifier("viewer.save")
+                Button {
+                    dismiss()
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.ui(15, .bold))
+                        .foregroundStyle(.white)
+                        .modifier(GlassCircle())
+                }
+                .accessibilityIdentifier("viewer.close")
             }
+            .buttonStyle(.plain)
             .padding(.trailing, 16)
             .padding(.top, 6)
             .opacity(pulling ? 0 : 1)
-            .accessibilityIdentifier("viewer.close")
         }
+        .alert("Couldn't save", isPresented: Binding(get: { saveError != nil }, set: { if !$0 { saveError = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(saveError ?? "")
+        }
+    }
+
+    /// Saves the picture shown to the photo library: as sent if it has come, else what's shown.
+    private func save() async {
+        let n = page
+        guard thumbs.indices.contains(n), !saving, !saved.contains(n) else { return }
+        saving = true
+        defer { saving = false }
+        let image = loaded[n] ?? thumbs[n]
+        let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
+        guard status == .authorized || status == .limited else {
+            saveError = "Tower can't add to your photos. Allow it in Settings › Privacy › Photos."
+            return
+        }
+        do {
+            try await PHPhotoLibrary.shared().performChanges {
+                PHAssetChangeRequest.creationRequestForAsset(from: image)
+            }
+            Haptics.tap()
+            withAnimation(.easeOut(duration: 0.2)) { _ = saved.insert(n) }
+        } catch {
+            saveError = error.localizedDescription
+        }
+    }
+}
+
+/// Dark glass with a thin rim: it reads on light pictures as well as dark ones.
+private struct GlassCircle: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .frame(width: 38, height: 38)
+            .background(.ultraThinMaterial.opacity(0.9), in: Circle())
+            .background(.black.opacity(0.45), in: Circle())
+            .overlay(Circle().strokeBorder(.white.opacity(0.18)))
+            .environment(\.colorScheme, .dark)
     }
 }
 
