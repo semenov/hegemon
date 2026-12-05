@@ -1657,7 +1657,7 @@ struct SessionSheet: View {
                       marks: chat.meta.contextWindow.map { w in [100_000, 250_000, 500_000].map { Double($0) / Double(w) } } ?? [])
                 }
                 if part != .session, let l = limits, let f = l.fiveHour {
-                    Meter(title: "5-hour limit", value: ChatView.percent(f) + " used", fraction: f,
+                    Meter(title: "Current session", value: ChatView.percent(f) + " used", fraction: f,
                           note: l.fiveHourResets.map { "Resets at " + TimeStamp.clock($0) + Self.inTime($0) }, tint: SessionPill.limitColor(f))
                 }
                 if part != .session, let l = limits, let w = l.week {
