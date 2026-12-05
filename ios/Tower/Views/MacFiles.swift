@@ -22,6 +22,15 @@ enum MacFiles {
                 let url = try await chat.macFile(item: item, src: src)
                 hud.dismiss()
                 guard let top = topController() else { return }
+                if ["md", "markdown", "mdown", "mkd"].contains(url.pathExtension.lowercased()),
+                   let text = try? String(contentsOf: url, encoding: .utf8) {
+                    let doc = UIHostingController(rootView: MarkdownDoc(name: url.lastPathComponent, text: text, url: url))
+                    doc.view.backgroundColor = UIColor(Theme.ground)
+                    doc.modalPresentationStyle = .pageSheet
+                    doc.sheetPresentationController?.prefersGrabberVisible = true
+                    top.present(doc, animated: true)
+                    return
+                }
                 let ql = QLPreviewController()
                 let source = Source(url: url)
                 ql.dataSource = source
@@ -101,5 +110,63 @@ enum MacFiles {
         func dismiss() {
             UIView.animate(withDuration: 0.2, animations: { self.view.alpha = 0 }) { _ in self.view.removeFromSuperview() }
         }
+    }
+}
+
+/// A Markdown file from the Mac, shown as answers are (headings, lists, code in color) rather
+/// than as raw text in Quick Look. Share passes the file itself on.
+struct MarkdownDoc: View {
+    let name: String
+    let text: String
+    let url: URL
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 12) {
+                Image(systemName: "doc.richtext").font(.ui(16)).foregroundStyle(Theme.violet)
+                Text(name)
+                    .font(.ui(17, .semibold))
+                    .foregroundStyle(Theme.text)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Spacer(minLength: 8)
+                ShareLink(item: url) {
+                    Image(systemName: "square.and.arrow.up")
+                        .font(.ui(15, .semibold))
+                        .foregroundStyle(Theme.text)
+                        .frame(width: 36, height: 36)
+                        .background(Theme.raised, in: Circle())
+                }
+                .buttonStyle(.plain)
+                Button { dismiss() } label: {
+                    Image(systemName: "xmark")
+                        .font(.ui(14, .bold))
+                        .foregroundStyle(Theme.text)
+                        .frame(width: 36, height: 36)
+                        .background(Theme.raised, in: Circle())
+                }
+                .buttonStyle(.plain)
+                .keyboardShortcut(.cancelAction)
+                .accessibilityIdentifier("doc.close")
+            }
+            .padding(.horizontal, 18)
+            .padding(.top, 18)
+            .padding(.bottom, 12)
+            Rectangle().fill(Theme.line).frame(height: 1)
+            ScrollView {
+                MarkdownView(text: Self.body(text), softBreaks: true)
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 16)
+            }
+            .accessibilityIdentifier("doc.scroll")
+        }
+        .background(Theme.ground)
+    }
+
+    /// Without a YAML front matter block, which reads as noise.
+    static func body(_ s: String) -> String {
+        guard s.hasPrefix("---\n"), let end = s.range(of: "\n---\n", range: s.index(s.startIndex, offsetBy: 4)..<s.endIndex) else { return s }
+        return String(s[end.upperBound...])
     }
 }

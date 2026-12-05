@@ -74,7 +74,7 @@ adds them), `ChatMenu` (opens the session panel and presses Start fresh, which r
 chat's Claude session; `TEST_RUNNER_TOWER_NO_RESET=1` stops after the panel), `ComposerMenu`
 (the panel's Files button opens the file picker), `ViewerGestures`, `SavePicture` (opens the first picture in an answer, `![alt](path)`, and saves it to the
 library), `MacFileLink` (opens a tool card's picture, then taps the last answer's first link to a
-file on the Mac, `[name](path)`, and waits for Quick Look), `WriteCard` (opens the last Write card and
+file on the Mac, `[name](path)`, and waits for Quick Look, or Tower's own `MarkdownDoc` for `.md`), `WriteCard` (opens the last Write card and
 scrolls it into view), `ListStop` (no chat id: swipes the
 first chat, whose Claude must be running, and presses Stop). The simulator's photo
 library has sample photos; give the app access with
@@ -190,6 +190,10 @@ adds more): the stack isn't lazy, and an 83k-pt chat scrolled at ~40 fps with 1 
   streams in is colored again every frame.
 - Thinking: while it streams the status line says "Thinking"; the thinking row only appears with
   text, without its own header, and becomes "Thought for N s" after.
+
+- Files linked in answers (`[name](path)`) open in Quick Look, except Markdown: `MarkdownDoc`
+  (MacFiles.swift) shows it as answers are, with soft line breaks (`MD.parse(softBreaks:)`;
+  answers keep theirs, Claude puts them there on purpose).
 
 ## Ideas not done yet
 

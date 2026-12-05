@@ -1,7 +1,7 @@
 import XCTest
 
 /// Shows a tool result's picture, then taps the first link to a file on the Mac in the last
-/// answer and waits for Quick Look. TOWER_SHOTS=<dir> saves screenshots there.
+/// answer and waits for Quick Look (or Tower's Markdown view, for .md). TOWER_SHOTS=<dir> saves screenshots there.
 final class MacFileLink: XCTestCase {
     func testOpen() throws {
         let env = ProcessInfo.processInfo.environment
@@ -29,7 +29,9 @@ final class MacFileLink: XCTestCase {
         link.tap()
         sleep(1)
         shot("link2-getting")
-        XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 30) || app.otherElements["QLPreviewControllerView"].exists)
+        // Quick Look has a navigation bar; a Markdown file opens in Tower's own view.
+        let opened = NSPredicate { _, _ in app.navigationBars.count > 0 || app.buttons["doc.close"].exists }
+        wait(for: [XCTNSPredicateExpectation(predicate: opened, object: nil)], timeout: 30)
         sleep(2)
         shot("link3-preview")
     }

@@ -25,13 +25,31 @@ enum MD {
         var indent: Int
     }
 
-    static func parse(_ text: String) -> [Block] {
+    /// `softBreaks`: a line break inside a paragraph is a space, as Markdown has it (files,
+    /// which are often wrapped at 80 or 100 columns); two spaces or a backslash at the end of a
+    /// line still break it. Answers keep their breaks: Claude puts them there on purpose.
+    static func parse(_ text: String, softBreaks: Bool = false) -> [Block] {
         var blocks: [Block] = []
         let lines = text.components(separatedBy: "\n")
         var i = 0
         var para: [String] = []
         func flushPara() {
-            if !para.isEmpty { blocks.append(.paragraph(para.joined(separator: "\n"))); para = [] }
+            guard !para.isEmpty else { return }
+            if softBreaks {
+                var out = ""
+                for (n, l) in para.enumerated() {
+                    if n > 0 {
+                        let hard = out.hasSuffix("  ") || out.hasSuffix("\\")
+                        if out.hasSuffix("\\") { out.removeLast() }
+                        out = (hard ? out.trimmingCharacters(in: .whitespaces) + "\n" : out + " ")
+                    }
+                    out += n > 0 ? l.trimmingCharacters(in: .whitespaces) : l
+                }
+                blocks.append(.paragraph(out))
+            } else {
+                blocks.append(.paragraph(para.joined(separator: "\n")))
+            }
+            para = []
         }
         while i < lines.count {
             let line = lines[i]
@@ -63,7 +81,7 @@ enum MD {
                     q.append(String(lines[i].trimmingCharacters(in: .whitespaces).dropFirst()).trimmingCharacters(in: .whitespaces))
                     i += 1
                 }
-                blocks.append(.quote(parse(q.joined(separator: "\n"))))
+                blocks.append(.quote(parse(q.joined(separator: "\n"), softBreaks: softBreaks)))
                 continue
             }
             if trimmed.hasPrefix("|"), i + 1 < lines.count, isTableRule(lines[i + 1]) {
@@ -183,13 +201,15 @@ struct MarkdownView: View {
     var blocks: [MD.Block]? = nil
     /// Inside a quote: the same markdown, its text a little dimmer.
     var quoted = false
+    /// Line breaks inside paragraphs are spaces (a Markdown file; see MD.parse).
+    var softBreaks = false
 
     /// Prose blocks in a row share one text view, so a selection can run across paragraphs and
     /// lists; code and tables sit between them as their own views.
     private enum Segment { case prose([MD.Block]), other(MD.Block) }
 
     var body: some View {
-        let segs = Self.segments(blocks ?? MD.parse(text))
+        let segs = Self.segments(blocks ?? MD.parse(text, softBreaks: softBreaks))
         VStack(alignment: .leading, spacing: 12) {
             ForEach(Array(segs.enumerated()), id: \.offset) { i, seg in
                 let last = i == segs.count - 1
