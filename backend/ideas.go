@@ -129,11 +129,9 @@ func promoteIdea(id string, body json.RawMessage) (int, any) {
 		c.proc = nil // it is idle; its exit has nothing to finish
 	}
 	from := c.projectDir()
-	claudeFrom := claudeProjectDir(from) // while it's there to resolve
-	if err := os.Rename(from, to); err != nil {
+	if err := moveFolder(from, to); err != nil {
 		return 500, errBody(err.Error())
 	}
-	moveClaudeFiles(claudeFrom, claudeProjectDir(to))
 	log.Printf("chat %s: idea %s is now the project %s", id[:8], from, to)
 	c.meta.Idea = false
 	c.meta.Project = in.Name
@@ -142,6 +140,40 @@ func promoteIdea(id string, body json.RawMessage) (int, any) {
 	c.scheduleSave()
 	listChanged()
 	return 200, c.summary()
+}
+
+// moveFolder moves a chat's folder and Claude's files for it (transcripts, memory), so
+// --resume finds the conversation in the new place.
+func moveFolder(from, to string) error {
+	claudeFrom := claudeProjectDir(from) // while it's there to resolve
+	if err := os.Rename(from, to); err != nil {
+		return err
+	}
+	moveClaudeFiles(claudeFrom, claudeProjectDir(to))
+	return nil
+}
+
+// renameOldIdeas gives the ideas made before made-up names (a title from the message, a dated
+// folder) one, at startup while nothing runs.
+func renameOldIdeas() {
+	root := conf().IdeasDir
+	for _, c := range chats {
+		if !c.meta.Idea || c.meta.Title == c.meta.Project {
+			continue
+		}
+		name := ideaName(func(n string) bool {
+			_, err := os.Stat(filepath.Join(root, n))
+			_, inDev := os.Stat(filepath.Join(conf().ProjectsDir, n))
+			return os.IsNotExist(err) && os.IsNotExist(inDev)
+		})
+		if err := moveFolder(filepath.Join(root, c.meta.Project), filepath.Join(root, name)); err != nil {
+			log.Printf("idea %s: %v", c.meta.Project, err)
+			continue
+		}
+		log.Printf("idea %s is now %s", c.meta.Project, name)
+		c.meta.Project, c.meta.Title = name, name
+		c.writeLocked()
+	}
 }
 
 // moveClaudeFiles moves everything from one of Claude's project folders to another, keeping

@@ -193,6 +193,7 @@ func loadChats() {
 			c.meta.ContextWindow = knownWindow(c.meta.ModelID)
 		}
 	}
+	renameOldIdeas()
 	log.Printf("loaded %d chats", len(chats))
 }
 
