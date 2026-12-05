@@ -73,7 +73,7 @@ and pushes.
 UI tests that drive whole features (each needs `TEST_RUNNER_TOWER_CHAT=<id>`; with
 `TEST_RUNNER_TOWER_SHOTS=<dir>` they write screenshots there to look at):
 `AttachPanel` (opens the panel, holds a photo and screenshots the peek mid-press, picks three,
-adds them), `ChatMenu` (opens the session panel and presses Start fresh, which resets that
+adds them), `ChatMenu` (on the phone opens the limits from the ring, then the session panel from the name, and presses Start fresh, which resets that
 chat's Claude session; `TEST_RUNNER_TOWER_NO_RESET=1` stops after the panel), `ComposerMenu`
 (the panel's Files button opens the file picker), `ViewerGestures`, `SavePicture` (opens the first picture in an answer, `![alt](path)`, and saves it to the
 library), `MacFileLink` (opens a tool card's picture, then taps the last answer's first link to a
@@ -170,7 +170,8 @@ adds more): the stack isn't lazy, and an 83k-pt chat scrolled at ~40 fps with 1 
   (`POST /api/chats/:id/stop`), shown while `running` in the summary.
 - The chat's bar on the phone (the user asked, after Telegram): the name in a glass capsule with
   a second line, what Claude is doing or the context's size in its level's color; top right a
-  round button, `LimitRing`, the 5-hour limit's ring with the percent inside. The Mac's header
+  round button, `LimitRing`, the 5-hour limit's ring with the percent inside. The name opens the
+  session panel without the limits, the ring only the limits (`SessionSheet.Part`). The Mac's header
   keeps `SessionPill`: two gauges with values and captions, the context in k and the 5-hour
   limit in percent ("—" while unknown). The context is colored by `ContextLevel` from its size in tokens, not
   its share of the window: green under 100k, blue to 250k, yellow to 500k, red above, because

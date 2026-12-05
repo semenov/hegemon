@@ -11,6 +11,7 @@ struct ChatView: View {
     @State private var follow = true
     @State private var position = ScrollPosition(edge: .bottom)
     @State private var showSession = false
+    @State private var sessionPart = SessionSheet.Part.all
     @Environment(\.dismiss) private var dismiss
     #if targetEnvironment(macCatalyst)
     @Environment(\.macSidebar) private var macSidebar
@@ -249,7 +250,13 @@ struct ChatView: View {
             ToolbarItem(placement: .principal) {
                 // A glass capsule with a second line, as Telegram's (the user asked): what Claude
                 // is doing, or the context's size in its level's color when it's idle (the user asked).
+                // A tap opens the session: the context and what to do with it (the user asked).
                 let state = chat.state
+                Button {
+                    Haptics.tap()
+                    sessionPart = .session
+                    showSession = true
+                } label: {
                 VStack(spacing: 1) {
                     Text(chat.meta.name)
                         .font(.ui(15, .semibold))
@@ -268,6 +275,9 @@ struct ChatView: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 5)
                 .titleGlass()
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("chat.title")
             }
             // Its own glass circle: the bar's shared glass pads it into an oval (the user saw it).
             ToolbarItem(placement: .topBarTrailing) { menu }.ownGlass()
@@ -305,6 +315,7 @@ struct ChatView: View {
         #else
         Button {
             Haptics.tap()
+            sessionPart = .limits
             showSession = true
         } label: {
             // The context is under the name now; the button is the 5-hour limit (the user asked).
@@ -321,7 +332,7 @@ struct ChatView: View {
     fileprivate func sessionPanel<V: View>(_ v: V) -> some View {
         v
         .sheet(isPresented: $showSession) {
-            SessionSheet(chat: chat, limits: store.limits) { action in
+            SessionSheet(chat: chat, limits: store.limits, part: sessionPart) { action in
                 showSession = false
                 switch action {
                 case .compact: chat.compact()
@@ -1616,9 +1627,12 @@ struct LimitRing: View {
 /// what to do when the context fills up.
 struct SessionSheet: View {
     enum Action { case compact, reset, delete, promote(String) }
+    /// On the phone the name opens the session, the limit ring the limits; the Mac's pill both.
+    enum Part { case all, session, limits }
 
     let chat: ChatModel
     let limits: Limits?
+    var part = Part.all
     let act: (Action) -> Void
     @Environment(AppStore.self) private var store
     @State private var height: CGFloat = 420
@@ -1630,26 +1644,33 @@ struct SessionSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
             HStack(alignment: .firstTextBaseline) {
-                Text("Session").font(.ui(20, .semibold)).foregroundStyle(Theme.text)
+                Text(part == .limits ? "Limits" : "Session").font(.ui(20, .semibold)).foregroundStyle(Theme.text)
                 Spacer()
-                if let m = chat.meta.modelId { Text(Models.label((nil, m), list: store.models)).font(.ui(14, .medium)).foregroundStyle(Theme.violet) }
+                if part != .limits, let m = chat.meta.modelId { Text(Models.label((nil, m), list: store.models)).font(.ui(14, .medium)).foregroundStyle(Theme.violet) }
             }
 
             VStack(spacing: 18) {
+                if part != .limits {
                 Meter(title: "Context", value: contextValue, fraction: chat.meta.contextUsed,
                       note: chat.meta.contextTokens.map { ContextLevel(tokens: $0).note } ?? "Known after Claude's next answer",
                       tint: ContextLevel(tokens: chat.meta.contextTokens ?? 0).color, warns: false,
                       marks: chat.meta.contextWindow.map { w in [100_000, 250_000, 500_000].map { Double($0) / Double(w) } } ?? [])
-                if let l = limits, let f = l.fiveHour {
+                }
+                if part != .session, let l = limits, let f = l.fiveHour {
                     Meter(title: "5-hour limit", value: ChatView.percent(f) + " used", fraction: f,
                           note: l.fiveHourResets.map { "Resets at " + TimeStamp.clock($0) + Self.inTime($0) }, tint: SessionPill.limitColor(f))
                 }
-                if let l = limits, let w = l.week {
+                if part != .session, let l = limits, let w = l.week {
                     Meter(title: "This week", value: ChatView.percent(w) + " used", fraction: w,
                           note: l.weekResets.map { "Resets " + Self.weekday.string(from: $0) }, tint: Theme.accent)
                 }
             }
 
+            if part == .limits, limits?.fiveHour == nil {
+                Text("Known after Claude's next answer").font(.ui(14)).foregroundStyle(Theme.muted)
+            }
+
+            if part != .limits {
             VStack(spacing: 10) {
                 HStack(spacing: 10) {
                     action("Compact", icon: "arrow.down.right.and.arrow.up.left", color: Theme.text) { act(.compact) }
@@ -1684,6 +1705,7 @@ struct SessionSheet: View {
                      : "Compact sums up the conversation so far and goes on from there. Start fresh begins a new session; the history stays here.")
                     .font(.ui(12.5)).foregroundStyle(Theme.faint)
                     .fixedSize(horizontal: false, vertical: true)
+            }
             }
         }
         .padding(.horizontal, 22)

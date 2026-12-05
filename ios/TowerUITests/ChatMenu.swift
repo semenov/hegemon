@@ -16,9 +16,20 @@ final class ChatMenu: XCTestCase {
                 try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir).appendingPathComponent(name + ".png"))
             }
         }
-        let menu = app.buttons["chat.menu"]
-        XCTAssertTrue(menu.waitForExistence(timeout: 15))
+        // The phone: the limit ring opens only the limits, the name the session; the Mac: one pill.
+        XCTAssertTrue(app.buttons["chat.menu"].waitForExistence(timeout: 15))
         sleep(2)
+        let title = app.buttons["chat.title"]
+        let menu = title.exists ? title : app.buttons["chat.menu"]
+        if title.exists {
+            app.buttons["chat.menu"].tap()
+            XCTAssertTrue(app.staticTexts["Limits"].waitForExistence(timeout: 5))
+            XCTAssertFalse(app.buttons["session.compact"].exists)
+            shot("limits")
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).tap() // above the panel
+            XCTAssertTrue(app.staticTexts["Limits"].waitForNonExistence(timeout: 5))
+            sleep(1)
+        }
         shot("menu0")
         menu.tap()
         XCTAssertTrue(app.buttons["session.compact"].waitForExistence(timeout: 5))
