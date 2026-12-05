@@ -1,5 +1,7 @@
 import XCTest
 
+#if !targetEnvironment(macCatalyst) // the phone only: pushes and the home screen
+
 /// Notifications, with pushes sent by the shell (`xcrun simctl push`) when this writes
 /// push-<step> into TOWER_SHOTS: (a) the open chat's own push doesn't show, (b) another chat's
 /// does, (c) from the home screen, tapping one opens its chat.
@@ -48,3 +50,4 @@ final class PushTap: XCTestCase {
         shot("push-c-opened")
     }
 }
+#endif

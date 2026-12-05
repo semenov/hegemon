@@ -1,4 +1,5 @@
 import PhotosUI
+import UniformTypeIdentifiers
 import SwiftUI
 
 struct ChatView: View {
@@ -725,11 +726,16 @@ struct Composer: View {
     private var room: Int { max(0, 4 - images.count) }
 
     /// Opens the attach panel (latest photos, camera, library, files). The panel and the
-    /// pickers hang off the whole composer (see `picking`).
+    /// pickers hang off the whole composer (see `picking`). On the Mac: the file picker right
+    /// away (the user asked; pictures from it go in as pictures, see `addFiles`).
     private var plusButton: some View {
         Button {
             Haptics.tap()
+            #if targetEnvironment(macCatalyst)
+            importing = true
+            #else
             attaching = true
+            #endif
         } label: {
             Image(systemName: "plus")
                 .font(.ui(17, .semibold))
@@ -1007,17 +1013,27 @@ struct Composer: View {
 
     private func addFiles(_ urls: [URL]) {
         var added: [FileAttachment] = []
+        var pictures: [Attachment] = []
         var tooBig: [String] = []
         for url in urls {
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            #if targetEnvironment(macCatalyst)
+            // The Mac has no photo panel: pictures picked as files are sent as pictures.
+            if (UTType(filenameExtension: url.pathExtension)?.conforms(to: .image) ?? false),
+               images.count + pictures.count < 4,
+               let img = UIImage(contentsOfFile: url.path), let a = Attachment(image: img) {
+                pictures.append(a)
+                continue
+            }
+            #endif
             let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
             if size > FileAttachment.maxSize { tooBig.append(url.lastPathComponent); continue }
             if let data = try? Data(contentsOf: url) {
                 added.append(FileAttachment(name: url.lastPathComponent, data: data))
             }
         }
-        withAnimation(.snappy) { files += added }
+        withAnimation(.snappy) { files += added; images += pictures }
         if !tooBig.isEmpty {
             fileError = "Files up to \(FileAttachment.maxSize >> 20) MB: " + tooBig.joined(separator: ", ")
         }
