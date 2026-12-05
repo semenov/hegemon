@@ -34,6 +34,9 @@ final class Dictation {
         self.onText = onText
         phase = .starting
         error = nil
+        // Talking isn't touching: without this the screen locks mid-sentence (the user saw it),
+        // and going to the background ends the dictation.
+        UIApplication.shared.isIdleTimerDisabled = true
         pending = Data(); sent = 0; applied = -1
         Haptics.tap()
         Task {
@@ -83,6 +86,7 @@ final class Dictation {
     }
 
     private func reset() {
+        UIApplication.shared.isIdleTimerDisabled = false
         timer?.invalidate(); timer = nil
         id = nil
         phase = .idle
