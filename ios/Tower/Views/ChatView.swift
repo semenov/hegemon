@@ -1644,7 +1644,7 @@ struct SessionSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
             HStack(alignment: .firstTextBaseline) {
-                Text(part == .limits ? "Limits" : "Session").font(.ui(20, .semibold)).foregroundStyle(Theme.text)
+                Text(part == .limits ? "Usage" : "Session").font(.ui(20, .semibold)).foregroundStyle(Theme.text)
                 Spacer()
                 if part != .limits, let m = chat.meta.modelId { Text(Models.label((nil, m), list: store.models)).font(.ui(14, .medium)).foregroundStyle(Theme.violet) }
             }
