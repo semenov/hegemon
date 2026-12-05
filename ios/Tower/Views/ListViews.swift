@@ -48,6 +48,9 @@ struct RootView: View {
             if case .chat(let id) = path.last { Push.shared.visibleChat = id } else { Push.shared.visibleChat = nil }
         }
         .onChange(of: phase, initial: true) {
+            #if DEBUG
+            Log.probe("scene: \(phase)")
+            #endif
             if phase == .active { store.start() } else if phase == .background { store.pause() }
         }
         .task {

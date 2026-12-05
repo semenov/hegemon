@@ -115,6 +115,13 @@ checks only plain Return. Iterate on a test with `xcodebuild build-for-testing` 
 `test-without-building` (no rebuild of the app and runner). UI tests run on the Mac too (`-destination 'platform=macOS,variant=Mac
 Catalyst'`), but they share the app's settings: back them up (`defaults export ai.semenov.tower`)
 before pairing it with a scratch server, and import them after.
+Debug builds write a probe log on the phone, `Documents/probe.log` (`Log.probe`, and every
+`Log.add`): the app's state, screenshots, the keyboard, the composer's focus, `hideKeyboard`
+with its caller, scroll phases. The phone's own log needs root, so copy this one off:
+`xcrun devicectl device copy from --device <phone> --domain-type appDataContainer
+--domain-identifier ai.semenov.tower --source Documents/probe.log --destination /tmp/probe.log`.
+It showed a screenshot hiding the keyboard is iOS 26's full-screen preview taking focus (and
+giving it back), not Tower.
 `-demoScroll YES` (Debug, Mac) scrolls the chat by itself after 6 s and logs frame times
 (`log show --info --predicate 'subsystem == "ai.semenov.tower"' | grep probe`); run `sample <pid>`
 alongside for a profile. A chat lays out only its last `ChatView.page` items ("Show earlier"

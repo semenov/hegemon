@@ -10,6 +10,22 @@ struct TowerApp: App {
         let bar = UINavigationBar.appearance()
         bar.largeTitleTextAttributes = [.font: Fonts.ui(34, .bold), .foregroundColor: UIColor(Theme.text)]
         bar.titleTextAttributes = [.font: Fonts.ui(17, .semibold), .foregroundColor: UIColor(Theme.text)]
+        #if DEBUG
+        // What the system does to the app (a screenshot hid the keyboard and moved the chat).
+        for (name, label) in [(UIApplication.willResignActiveNotification, "app: resign active"),
+                              (UIApplication.didBecomeActiveNotification, "app: active"),
+                              (UIApplication.didEnterBackgroundNotification, "app: background"),
+                              (UIApplication.willEnterForegroundNotification, "app: foreground"),
+                              (UIApplication.userDidTakeScreenshotNotification, "app: screenshot"),
+                              (UIResponder.keyboardWillShowNotification, "keyboard: will show"),
+                              (UIResponder.keyboardWillHideNotification, "keyboard: will hide"),
+                              (UIWindow.didBecomeKeyNotification, "window: key"),
+                              (UIWindow.didResignKeyNotification, "window: resign key")] {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { n in
+                Log.probe(label + (n.object.map { " " + String(describing: type(of: $0)) } ?? ""))
+            }
+        }
+        #endif
     }
 
     var body: some Scene {

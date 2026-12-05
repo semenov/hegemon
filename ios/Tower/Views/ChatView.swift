@@ -131,6 +131,9 @@ struct ChatView: View {
             atBottom = near
         }
         .onScrollPhaseChange { old, new in
+            #if DEBUG
+            Log.probe("scroll: \(old) → \(new), offset \(Int(geo.offset)) of \(Int(geo.height))")
+            #endif
             // Only your own scrolling decides; the app's animated scrolls don't count.
             if new == .interacting { follow = false }
             if new == .idle && (old == .interacting || old == .decelerating) { follow = atBottom }
@@ -1221,6 +1224,9 @@ struct Composer: View {
             // Next turn of the run loop: inside the keyboard's animation block UIKit would take
             // the change over and move it on the keyboard's curve instead of ours.
             DispatchQueue.main.async {
+                #if DEBUG
+                Log.probe("composer keyboard \(Int(keyboard)) → \(Int(h)) (frame \(Int(end.minY))..\(Int(end.maxY)), screen \(Int(screen)))")
+                #endif
                 guard abs(h - keyboard) > 0.5 else { return }
                 withAnimation(h > keyboard ? .keyboardOpen : .keyboardClose) {
                     keyboard = h
@@ -1229,6 +1235,9 @@ struct Composer: View {
             }
         }
         .onChange(of: focused) { _, f in
+            #if DEBUG
+            Log.probe("composer focused \(f)")
+            #endif
             // Focus moving while the keyboard stays up (the keyboard's own changes are above).
             DispatchQueue.main.async {
                 guard keyboard > 0, expanded != f else { return }
@@ -1371,7 +1380,10 @@ struct Composer: View {
 }
 
 /// Tapping outside the text field puts the keyboard away.
-@MainActor func hideKeyboard() {
+@MainActor func hideKeyboard(_ file: String = #fileID, _ line: Int = #line) {
+    #if DEBUG
+    Log.probe("hideKeyboard from \(file):\(line)")
+    #endif
     UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
 }
 

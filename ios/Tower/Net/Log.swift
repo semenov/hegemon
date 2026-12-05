@@ -17,6 +17,9 @@ enum Log {
 
     static func add(_ text: String) {
         logger.info("\(text, privacy: .public)")
+        #if DEBUG
+        probe(text)
+        #endif
         state.withLock { s in
             s.lines.append(Line(id: s.next, at: .now, text: text))
             s.next += 1
@@ -32,4 +35,26 @@ enum Log {
         f.dateFormat = "HH:mm:ss.SSS"
         return lines.map { f.string(from: $0.at) + "  " + $0.text }.joined(separator: "\n")
     }
+
+    #if DEBUG
+    /// Debug builds also write the log to Documents/probe.log, which the Mac can copy off the phone
+    /// (`xcrun devicectl device copy from --domain-type appDataContainer --domain-identifier
+    /// ai.semenov.tower --source Documents/probe.log --destination ...`): the phone's own log
+    /// needs root to collect.
+    private static let file = OSAllocatedUnfairLock<FileHandle?>(initialState: {
+        let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("probe.log")
+        if (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0) ?? 0 > 2_000_000 { try? FileManager.default.removeItem(at: url) }
+        if !FileManager.default.fileExists(atPath: url.path) { FileManager.default.createFile(atPath: url.path, contents: nil) }
+        let h = try? FileHandle(forWritingTo: url)
+        _ = try? h?.seekToEnd()
+        return h
+    }())
+
+    static func probe(_ text: String) {
+        let f = DateFormatter()
+        f.dateFormat = "HH:mm:ss.SSS"
+        let line = f.string(from: .now) + "  " + text + "\n"
+        file.withLock { _ = try? $0?.write(contentsOf: Data(line.utf8)) }
+    }
+    #endif
 }
