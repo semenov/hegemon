@@ -26,6 +26,11 @@ type Config struct {
 	APNsKey   string `json:"apns_key,omitempty"`
 	APNsKeyID string `json:"apns_key_id,omitempty"`
 	APNsTeam  string `json:"apns_team,omitempty"`
+	// Dictation (dictation.go): whisper.cpp's model, language ("ru": Russian with English
+	// terms comes out best when forced) and the local port of its server.
+	WhisperModel string `json:"whisper_model,omitempty"`
+	WhisperLang  string `json:"whisper_lang,omitempty"`
+	WhisperPort  int    `json:"whisper_port,omitempty"`
 }
 
 const defaultRelay = "wss://tower.semenov.ai"

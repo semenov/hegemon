@@ -75,6 +75,12 @@ func callAPI(req rpcRequest) (status int, body any) {
 		return sendFile(id, u.Query().Get("item"), u.Query().Get("src"))
 	case "GET chats :id picture":
 		return answerPicture(id, u.Query().Get("item"), u.Query().Get("src"))
+	case "POST dictation":
+		return startDictation(req.Body)
+	case "POST dictation :id":
+		return dictationPiece(id, req.Body)
+	case "DELETE dictation :id":
+		return stopDictation(id)
 	case "GET commands":
 		return 200, commandsFor(u.Query().Get("project"))
 	}
