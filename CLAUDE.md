@@ -211,8 +211,23 @@ adds more): the stack isn't lazy, and an 83k-pt chat scrolled at ~40 fps with 1 
   Not on the Mac app; the entitlement is only for `iphoneos`, so the simulator gets no token
   (`xcrun simctl push` still works, `PushTap` drives it).
 
+- Dictation (`backend/dictation.go`, `Net/Dictation.swift`, the mic in `Composer`): the phone
+  streams 16 kHz PCM in half-second pieces (`POST /api/dictation/:id` {offset, audio}), each
+  answered with the text so far; the Mac runs whisper.cpp's `whisper-server` (started on demand
+  on port 8188, stopped after 15 idle minutes; the model, large-v3-turbo q5 as in
+  `~/Dev/voice-assistant`, in `~/Library/Application Support/tower/models`), forced to Russian.
+  Past 20 s it commits a part at the quietest moment, so a pass re-reads only the tail. The hint
+  (`chatTerms`) is the chat's code words, written as a sentence: as a bare list, Whisper copied
+  it and wrote everything in lowercase without full stops. The microphone starts before the Mac
+  answers (nothing lost to the round trip). While dictating the field is covered by a Text with
+  its last lines (truncationMode cut the middle). The Mac app needs the audio-input entitlement
+  (hardened runtime, `TowerMac.entitlements`). `-demoDictate <s> -demoDictateFile <wav>` (Debug)
+  dictates a file in the simulator; don't play test audio through the speakers (the user hears
+  it). `TOWER_DICT_WAV=<wav> [TOWER_DICT_CHAT=<id>] go test -run TestDictation -v` streams one
+  through the server at real pace.
+
 ## Ideas not done yet
 
-Voice input button, importing hangar/terminal sessions. Offered and not
+Importing hangar/terminal sessions. Offered and not
 taken up yet: confirming before deleting a chat, and a "Deleted" section to bring chats back
 from `chats/deleted/`.
