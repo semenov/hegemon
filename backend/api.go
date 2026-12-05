@@ -226,6 +226,7 @@ func startChat(meta ChatMeta, in messageIn, model string) (int, any) {
 	}
 	now := time.Now()
 	meta.ID, meta.Created, meta.Updated, meta.Model = newUUID(), now, now, model
+	meta.TurnCosts = true // costs per turn from the start (fixTurnCosts leaves it)
 	if meta.Title == "" {
 		meta.Title = "Picture"
 	}

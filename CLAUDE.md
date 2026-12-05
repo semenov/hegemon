@@ -226,7 +226,9 @@ adds more): the stack isn't lazy, and an 83k-pt chat scrolled at ~40 fps with 1 
   strict).
 - Times: a tool card shows how long it ran (`duration_ms`, counted on the Mac from the moment
   its input is complete; live after 3 s). Every message has its time under it (your bubble;
-  the answer's footer: time · duration · cost), and a quiet day label ("Today", "Yesterday",
+  the answer's footer: time · duration · cost; the cost is that answer's own: Claude's
+  `total_cost_usd` is a running total per process, so a turn gets the difference, and
+  `fixTurnCosts` redid the saved chats once), and a quiet day label ("Today", "Yesterday",
   a weekday, a date) sits above the first message of each day (`TimeStamp` in ChatView.swift). Inside an answer,
   a step that ends a minute or more after the last time shown gets its end time under it. Times
   are always under what they belong to (the user asked for one place).

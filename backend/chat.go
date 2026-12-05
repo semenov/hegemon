@@ -83,6 +83,8 @@ type ChatMeta struct {
 	Started bool      `json:"started"`            // Claude saved a transcript: start with --resume
 	Titled  bool      `json:"titled,omitempty"`   // the title was written by Claude
 	CostUSD float64   `json:"cost_usd,omitempty"`
+	// The turns' costs are their own, not running totals (fixTurnCosts did the old ones).
+	TurnCosts bool `json:"turn_costs,omitempty"`
 	// Claude's session, when it is no longer the chat's ID (after "Start fresh" or /clear).
 	Session string `json:"session,omitempty"`
 	// How much of the context window the conversation fills, as of Claude's last message.
@@ -197,7 +199,34 @@ func loadChats() {
 	}
 	renameOldIdeas()
 	backfillCompacts()
+	fixTurnCosts()
 	log.Printf("loaded %d chats", len(chats))
+}
+
+// fixTurnCosts turns the running totals saved as turns' costs into each turn's own, once per
+// chat: a total that grew is the same Claude, the difference is the turn's; one that dropped is
+// a new Claude (a restart, Stop, 20 idle minutes), counting from zero. A new Claude whose first
+// turn costs more than the old one's whole total can't be told apart; that turn shows too little.
+func fixTurnCosts() {
+	for _, c := range chats {
+		if c.meta.TurnCosts {
+			continue
+		}
+		prev, sum := 0.0, 0.0
+		for _, it := range c.items {
+			if it.Kind != "turn" || it.CostUSD == 0 {
+				continue
+			}
+			total := it.CostUSD
+			if total >= prev {
+				it.CostUSD = total - prev
+			}
+			prev = total
+			sum += it.CostUSD
+		}
+		c.meta.CostUSD, c.meta.TurnCosts = sum, true
+		c.writeLocked()
+	}
 }
 
 func newChat(meta ChatMeta) *Chat {

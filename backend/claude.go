@@ -24,6 +24,8 @@ type claudeProc struct {
 	stopped bool // we ended it (idle, model change, delete): not an error
 	stderr  *tailBuffer
 	nextReq int
+	// What Claude has spent so far: its results carry this running total, not the turn's own.
+	spent float64
 }
 
 func (p *claudeProc) write(v any) error {
@@ -588,7 +590,16 @@ func resultText(raw json.RawMessage) string {
 }
 
 func (c *Chat) onResult(d *streamLine) {
-	turn := &Item{ID: c.newID("turn"), Kind: "turn", DurationMS: d.DurationMS, CostUSD: d.TotalCostUSD}
+	// total_cost_usd is the process's running total (the user saw $9.96 under an answer that
+	// cost $0.16): the turn's cost is what it added.
+	cost := d.TotalCostUSD
+	if c.proc != nil {
+		if cost >= c.proc.spent {
+			cost -= c.proc.spent
+		}
+		c.proc.spent = d.TotalCostUSD
+	}
+	turn := &Item{ID: c.newID("turn"), Kind: "turn", DurationMS: d.DurationMS, CostUSD: cost}
 	if c.state.TurnStart != nil {
 		turn.DurationMS = time.Since(*c.state.TurnStart).Milliseconds()
 	}
@@ -610,7 +621,7 @@ func (c *Chat) onResult(d *streamLine) {
 	}
 	c.finishOpenItems("interrupted")
 	c.put(turn)
-	c.meta.CostUSD += d.TotalCostUSD
+	c.meta.CostUSD += cost
 	for _, u := range d.ModelUsage {
 		learnWindow(c.meta.ModelID, u.ContextWindow)
 		c.setContext(0, u.ContextWindow)
