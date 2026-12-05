@@ -17,14 +17,15 @@ final class ChatMenu: XCTestCase {
             }
         }
         // The phone: the limit ring opens only the limits, the name the session; the Mac: one pill.
+        // Right away, as the user did: the first tap once showed the whole session panel.
         XCTAssertTrue(app.buttons["chat.menu"].waitForExistence(timeout: 15))
-        sleep(2)
         let title = app.buttons["chat.title"]
         let menu = title.exists ? title : app.buttons["chat.menu"]
         if title.exists {
             app.buttons["chat.menu"].tap()
             XCTAssertTrue(app.staticTexts["Usage"].waitForExistence(timeout: 5))
             XCTAssertFalse(app.buttons["session.compact"].exists)
+            XCTAssertFalse(app.staticTexts["Context"].exists)
             shot("limits")
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).tap() // above the panel
             XCTAssertTrue(app.staticTexts["Usage"].waitForNonExistence(timeout: 5))

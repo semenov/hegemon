@@ -10,8 +10,9 @@ struct ChatView: View {
     /// when you come back to the bottom, tap the arrow or send.
     @State private var follow = true
     @State private var position = ScrollPosition(edge: .bottom)
-    @State private var showSession = false
-    @State private var sessionPart = SessionSheet.Part.all
+    /// The open session panel, and which part (the phone's name and ring open different ones;
+    /// as a separate state the sheet read a stale part on the first tap, the user saw it).
+    @State private var panel: SessionSheet.Part?
     @Environment(\.dismiss) private var dismiss
     #if targetEnvironment(macCatalyst)
     @Environment(\.macSidebar) private var macSidebar
@@ -254,8 +255,7 @@ struct ChatView: View {
                 let state = chat.state
                 Button {
                     Haptics.tap()
-                    sessionPart = .session
-                    showSession = true
+                    panel = .session
                 } label: {
                 VStack(spacing: 1) {
                     Text(chat.meta.name)
@@ -301,7 +301,7 @@ struct ChatView: View {
         #if targetEnvironment(macCatalyst)
         // In the chat's own header (the Mac's bar would flatten it to "208k").
         Button {
-            showSession = true
+            panel = .all
         } label: {
             SessionPill(tokens: chat.meta.contextTokens, used: chat.meta.contextUsed, fiveHour: store.limits?.fiveHour)
                 .padding(.horizontal, 8)
@@ -315,8 +315,7 @@ struct ChatView: View {
         #else
         Button {
             Haptics.tap()
-            sessionPart = .limits
-            showSession = true
+            panel = .limits
         } label: {
             // The context is under the name now; the button is the 5-hour limit (the user asked).
             LimitRing(fiveHour: store.limits?.fiveHour)
@@ -331,9 +330,9 @@ struct ChatView: View {
 
     fileprivate func sessionPanel<V: View>(_ v: V) -> some View {
         v
-        .sheet(isPresented: $showSession) {
-            SessionSheet(chat: chat, limits: store.limits, part: sessionPart) { action in
-                showSession = false
+        .sheet(item: $panel) { part in
+            SessionSheet(chat: chat, limits: store.limits, part: part) { action in
+                panel = nil
                 switch action {
                 case .compact: chat.compact()
                 case .reset: Task { resetError = await chat.reset() }
@@ -1628,7 +1627,7 @@ struct LimitRing: View {
 struct SessionSheet: View {
     enum Action { case compact, reset, delete, promote(String) }
     /// On the phone the name opens the session, the limit ring the limits; the Mac's pill both.
-    enum Part { case all, session, limits }
+    enum Part: Identifiable { case all, session, limits; var id: Self { self } }
 
     let chat: ChatModel
     let limits: Limits?
