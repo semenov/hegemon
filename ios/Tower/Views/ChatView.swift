@@ -1642,18 +1642,17 @@ struct SessionSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(part == .limits ? "Usage" : "Session").font(.ui(20, .semibold)).foregroundStyle(Theme.text)
-                Spacer()
-                if part != .limits, let m = chat.meta.modelId { Text(Models.label((nil, m), list: store.models)).font(.ui(14, .medium)).foregroundStyle(Theme.violet) }
-            }
+            // Named after the chat it opens from; no model here (the user asked).
+            Text(part == .limits ? "Usage" : chat.meta.name)
+                .font(.ui(20, .semibold)).foregroundStyle(Theme.text)
+                .lineLimit(1)
 
             VStack(spacing: 18) {
                 if part != .limits {
-                Meter(title: "Context", value: contextValue, fraction: chat.meta.contextUsed,
-                      note: chat.meta.contextTokens.map { ContextLevel(tokens: $0).note } ?? "Known after Claude's next answer",
-                      tint: ContextLevel(tokens: chat.meta.contextTokens ?? 0).color, warns: false,
-                      marks: chat.meta.contextWindow.map { w in [100_000, 250_000, 500_000].map { Double($0) / Double(w) } } ?? [])
+                    Meter(title: "Context", value: contextValue, fraction: chat.meta.contextUsed,
+                          note: chat.meta.contextTokens.map { ContextLevel(tokens: $0).note } ?? "Known after Claude's next answer",
+                          tint: ContextLevel(tokens: chat.meta.contextTokens ?? 0).color, warns: false,
+                          marks: chat.meta.contextWindow.map { w in [100_000, 250_000, 500_000].map { Double($0) / Double(w) } } ?? [])
                 }
                 if part != .session, let l = limits, let f = l.fiveHour {
                     Meter(title: "Current session", value: ChatView.percent(f) + " used", fraction: f,
@@ -1670,24 +1669,36 @@ struct SessionSheet: View {
             }
 
             if part != .limits {
-            VStack(spacing: 10) {
-                HStack(spacing: 10) {
-                    action("Compact", icon: "arrow.down.right.and.arrow.up.left", color: Theme.text) { act(.compact) }
-                        .accessibilityIdentifier("session.compact")
-                    action("Start fresh", icon: "arrow.counterclockwise", color: Theme.red) { confirmReset = true }
-                        .disabled(chat.state.busy)
-                        .opacity(chat.state.busy ? 0.4 : 1)
-                        .accessibilityIdentifier("session.reset")
-                }
-                if chat.meta.idea == true {
-                    action("Make it a project", icon: "folder.badge.plus", color: Theme.accent) {
-                        projectName = chat.meta.project // its made-up name, to keep or replace
-                        naming = true
+                // What to do with the conversation: rows that say what each does (instead of a
+                // paragraph under buttons); ideas get Make it a project.
+                VStack(spacing: 0) {
+                    row("Compact", icon: "arrow.down.right.and.arrow.up.left", color: Theme.text,
+                        note: chat.state.busy ? "Sums up the conversation once Claude is done" : "Sums up the conversation so far") {
+                        act(.compact)
+                    }
+                    .accessibilityIdentifier("session.compact")
+                    divider
+                    row("Start fresh", icon: "arrow.counterclockwise", color: Theme.red,
+                        note: chat.state.busy ? "Once Claude stops" : "A new session; the history stays here") {
+                        confirmReset = true
                     }
                     .disabled(chat.state.busy)
                     .opacity(chat.state.busy ? 0.4 : 1)
-                    .accessibilityIdentifier("session.promote")
+                    .accessibilityIdentifier("session.reset")
+                    if chat.meta.idea == true {
+                        divider
+                        row("Make it a project", icon: "folder.badge.plus", color: Theme.accent,
+                            note: "Moves it from ~/Ideas to your projects") {
+                            projectName = chat.meta.project // its made-up name, to keep or replace
+                            naming = true
+                        }
+                        .disabled(chat.state.busy)
+                        .opacity(chat.state.busy ? 0.4 : 1)
+                        .accessibilityIdentifier("session.promote")
+                    }
                 }
+                .background(Theme.raised, in: .rect(cornerRadius: 18, style: .continuous))
+
                 Button {
                     confirmDelete = true
                 } label: {
@@ -1699,12 +1710,6 @@ struct SessionSheet: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("session.delete")
-                Text(chat.state.busy
-                     ? "Compact sums up the conversation so far once Claude is done. Start fresh waits until Claude stops."
-                     : "Compact sums up the conversation so far and goes on from there. Start fresh begins a new session; the history stays here.")
-                    .font(.ui(12.5)).foregroundStyle(Theme.faint)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
             }
         }
         .padding(.horizontal, 22)
@@ -1745,17 +1750,29 @@ struct SessionSheet: View {
         return ChatView.tokens(t) + " of " + ChatView.tokens(w)
     }
 
-    private func action(_ title: String, icon: String, color: Color, _ run: @escaping () -> Void) -> some View {
+    private var divider: some View {
+        Rectangle().fill(Theme.line).frame(height: 1).padding(.leading, 56)
+    }
+
+    private func row(_ title: String, icon: String, color: Color, note: String, _ run: @escaping () -> Void) -> some View {
         Button {
             Haptics.tap()
             run()
         } label: {
-            Label(title, systemImage: icon)
-                .font(.ui(15.5, .semibold))
-                .foregroundStyle(color)
-                .frame(maxWidth: .infinity)
-                .frame(height: 50)
-                .background(Theme.raised, in: .rect(cornerRadius: 15, style: .continuous))
+            HStack(spacing: 14) {
+                Image(systemName: icon)
+                    .font(.ui(16, .semibold))
+                    .foregroundStyle(color)
+                    .frame(width: 26)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.ui(15.5, .semibold)).foregroundStyle(color)
+                    Text(note).font(.ui(12.5)).foregroundStyle(Theme.muted)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
