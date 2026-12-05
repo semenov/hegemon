@@ -1,0 +1,155 @@
+package main
+
+import (
+	"crypto/sha256"
+	"encoding/base64"
+	"fmt"
+	"log"
+	"net/http"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strings"
+)
+
+// Pictures in Claude's answers: markdown images, ![alt](path), where the path is a file on the
+// Mac (absolute, ~/..., or relative to the project). The phone asks for one by its item and
+// path; the Mac copies it beside the chat the first time (and when the answer is done), so the
+// picture stays in the history even if the file changes or goes away.
+
+var imageRef = regexp.MustCompile(`!\[[^\]]*\]\(\s*(?:<([^>]+)>|([^)\s]+))(?:\s+"[^"]*")?\s*\)`)
+
+// answerPictures lists the picture paths in an answer's text, skipping remote ones.
+func answerPictures(text string) []string {
+	var out []string
+	for _, m := range imageRef.FindAllStringSubmatch(text, -1) {
+		src := m[1] + m[2]
+		if src == "" || strings.HasPrefix(src, "http://") || strings.HasPrefix(src, "https://") || strings.HasPrefix(src, "data:") {
+			continue
+		}
+		out = append(out, src)
+	}
+	return out
+}
+
+func answerPicturePath(chatID, itemID, src string) string {
+	h := sha256.Sum256([]byte(itemID + "\n" + src))
+	return filepath.Join(imagesDir(chatID), fmt.Sprintf("a-%x", h[:12]))
+}
+
+// resolvePicture turns an answer's path into a file on the Mac.
+func resolvePicture(src, projectDir string) string {
+	if strings.HasPrefix(src, "file://") {
+		if u, err := url.Parse(src); err == nil {
+			src = u.Path
+		}
+	} else if s, err := url.PathUnescape(src); err == nil {
+		src = s // %20 for spaces
+	}
+	src = expandHome(src)
+	if !filepath.IsAbs(src) {
+		src = filepath.Join(projectDir, src)
+	}
+	return filepath.Clean(src)
+}
+
+// maxPicture keeps a picture, base64 in a reply, well inside the relay's 4 MB frames.
+const maxPicture = 2_500_000
+
+// preparePicture reads a picture for the phone: as it is when the phone can show it and it's
+// small enough, else as a JPEG at most 2560 pixels on a side (sips does HEIC, TIFF and the rest).
+func preparePicture(path string) ([]byte, error) {
+	st, err := os.Stat(path)
+	if err != nil || !st.Mode().IsRegular() {
+		return nil, fmt.Errorf("There's no picture at %s", path)
+	}
+	if st.Size() > 200<<20 {
+		return nil, fmt.Errorf("%s is too big", filepath.Base(path))
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	switch http.DetectContentType(data) {
+	case "image/png", "image/jpeg", "image/gif", "image/webp":
+		if len(data) <= maxPicture {
+			return data, nil
+		}
+	}
+	tmp, err := os.CreateTemp("", "tower-picture-*.jpg")
+	if err != nil {
+		return nil, err
+	}
+	tmp.Close()
+	defer os.Remove(tmp.Name())
+	for _, side := range []string{"2560", "1600"} {
+		out, err := exec.Command("sips", "-s", "format", "jpeg", "-s", "formatOptions", "80", "-Z", side, path, "--out", tmp.Name()).CombinedOutput()
+		if err != nil {
+			return nil, fmt.Errorf("%s isn't a picture the Mac can read (%s)", filepath.Base(path), strings.TrimSpace(lastLines(string(out), 1)))
+		}
+		if data, err = os.ReadFile(tmp.Name()); err == nil && len(data) <= maxPicture {
+			return data, nil
+		}
+	}
+	return nil, fmt.Errorf("%s is too big", filepath.Base(path))
+}
+
+// keepAnswerPictures copies a finished answer's pictures beside the chat. Run outside c.mu.
+func keepAnswerPictures(chatID, itemID, text, projectDir string) {
+	for _, src := range answerPictures(text) {
+		dst := answerPicturePath(chatID, itemID, src)
+		if _, err := os.Stat(dst); err == nil {
+			continue
+		}
+		data, err := preparePicture(resolvePicture(src, projectDir))
+		if err != nil {
+			continue // the phone asks again and shows why
+		}
+		savePicture(chatID, dst, data)
+	}
+}
+
+func savePicture(chatID, dst string, data []byte) {
+	if err := os.MkdirAll(imagesDir(chatID), 0o700); err != nil {
+		log.Printf("chat %s: pictures: %v", chatID[:8], err)
+		return
+	}
+	if err := os.WriteFile(dst, data, 0o600); err != nil {
+		log.Printf("chat %s: pictures: %v", chatID[:8], err)
+	}
+}
+
+// answerPicture answers GET /api/chats/:id/picture?item=&src=. Only paths that the answer
+// itself names are read.
+func answerPicture(chatID, itemID, src string) (int, any) {
+	c := getChat(chatID)
+	if c == nil {
+		return 404, errBody("no such chat")
+	}
+	c.mu.Lock()
+	it := c.item(itemID)
+	var text string
+	if it != nil && it.Kind == "text" {
+		text = it.Text
+	}
+	dir := c.projectDir()
+	c.mu.Unlock()
+	named := false
+	for _, s := range answerPictures(text) {
+		named = named || s == src
+	}
+	if !named {
+		return 404, errBody("This picture isn't in the answer")
+	}
+	dst := answerPicturePath(chatID, itemID, src)
+	data, err := os.ReadFile(dst)
+	if err != nil {
+		if data, err = preparePicture(resolvePicture(src, dir)); err != nil {
+			return 404, errBody(err.Error())
+		}
+		savePicture(chatID, dst, data)
+	}
+	return 200, map[string]string{"data": base64.StdEncoding.EncodeToString(data), "media_type": http.DetectContentType(data)}
+}

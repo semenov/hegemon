@@ -392,6 +392,32 @@ final class ChatModel: Identifiable {
         return img
     }
 
+    /// A picture an answer shows (`![alt](src)`): a file on the Mac, which keeps a copy beside the
+    /// chat, or a web address, loaded by the phone itself.
+    func answerPicture(item: String, src: String) async throws -> UIImage {
+        let key = "\(item)#\(src)"
+        if let img = fullImages[key] { return img }
+        let bytes: Data
+        if src.hasPrefix("https://") || src.hasPrefix("http://"), let url = URL(string: src) {
+            bytes = try await URLSession.shared.data(from: url).0
+        } else {
+            guard let store else { throw AppStore.StoreError.server("Not connected") }
+            var q = CharacterSet.urlQueryAllowed
+            q.remove(charactersIn: "&=+?#")
+            let path = "/api/chats/\(id)/picture?item=\(item.addingPercentEncoding(withAllowedCharacters: q) ?? item)"
+                + "&src=\(src.addingPercentEncoding(withAllowedCharacters: q) ?? src)"
+            let data = try await store.call("GET", path, timeout: 40)
+            guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let b = (json["data"] as? String).flatMap({ Data(base64Encoded: $0) }) else {
+                throw AppStore.StoreError.server("The Mac sent no picture")
+            }
+            bytes = b
+        }
+        guard let img = UIImage(data: bytes) else { throw AppStore.StoreError.server("This isn't a picture the phone can show") }
+        fullImages[key] = img
+        return img
+    }
+
     /// The thinking blocks that follow each other from `box` on.
     func thinkingRun(_ box: ItemBox) -> [ItemBox] {
         guard var i = index[box.id], i < boxes.count, boxes[i] === box else { return [box] }

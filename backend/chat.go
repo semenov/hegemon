@@ -254,6 +254,9 @@ func (c *Chat) put(it *Item) {
 	}
 	cp := *it
 	c.emit(Event{Op: "put", Item: &cp})
+	if it.Kind == "text" && it.State == "done" && strings.Contains(it.Text, "![") {
+		go keepAnswerPictures(c.meta.ID, it.ID, it.Text, c.projectDir())
+	}
 	if it.Kind != "tool" || it.Parent == "" {
 		listChanged()
 	}

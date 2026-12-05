@@ -71,6 +71,8 @@ func callAPI(req rpcRequest) (status int, body any) {
 		return newUpload(req.Body)
 	case "GET chats :id image":
 		return chatImage(id, u.Query().Get("item"), u.Query().Get("n"))
+	case "GET chats :id picture":
+		return answerPicture(id, u.Query().Get("item"), u.Query().Get("src"))
 	case "GET commands":
 		return 200, commandsFor(u.Query().Get("project"))
 	}

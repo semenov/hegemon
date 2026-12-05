@@ -15,6 +15,8 @@ enum MD {
         case code(lang: String, code: String, open: Bool)
         case table([[String]])
         case rule
+        /// A picture on a line of its own: `![alt](src)`.
+        case image(alt: String, src: String)
     }
 
     struct ListItem: Equatable {
@@ -52,6 +54,7 @@ enum MD {
             }
             if trimmed.isEmpty { flushPara(); i += 1; continue }
             if let h = heading(trimmed) { flushPara(); blocks.append(h); i += 1; continue }
+            if let img = imageLine(trimmed) { flushPara(); blocks.append(img); i += 1; continue }
             if trimmed == "---" || trimmed == "***" || trimmed == "___" { flushPara(); blocks.append(.rule); i += 1; continue }
             if trimmed.hasPrefix(">") {
                 flushPara()
@@ -102,6 +105,21 @@ enum MD {
         for ch in s { if ch == "#" { level += 1 } else { break } }
         guard (1...6).contains(level), s.dropFirst(level).first == " " else { return nil }
         return .heading(level, String(s.dropFirst(level + 1)))
+    }
+
+    /// `![alt](src)`, `![alt](<src with spaces>)`, with an optional "title", alone on the line.
+    private static func imageLine(_ s: String) -> Block? {
+        guard s.hasPrefix("!["), s.hasSuffix(")"), let close = s.range(of: "](") else { return nil }
+        let alt = String(s[s.index(s.startIndex, offsetBy: 2)..<close.lowerBound])
+        var inner = String(s[close.upperBound..<s.index(before: s.endIndex)]).trimmingCharacters(in: .whitespaces)
+        guard !alt.contains("]"), !inner.isEmpty else { return nil }
+        if inner.hasPrefix("<"), let end = inner.firstIndex(of: ">") {
+            inner = String(inner[inner.index(after: inner.startIndex)..<end])
+        } else {
+            inner = String(inner.prefix { !$0.isWhitespace })
+            guard !inner.contains(")") else { return nil }
+        }
+        return inner.isEmpty ? nil : .image(alt: alt, src: inner)
     }
 
     private static func listItem(_ line: String) -> ListItem? {
@@ -192,7 +210,7 @@ struct MarkdownView: View {
         var run: [MD.Block] = []
         for b in blocks {
             switch b {
-            case .code, .table, .quote:
+            case .code, .table, .quote, .image:
                 if !run.isEmpty { out.append(.prose(run)); run = [] }
                 out.append(.other(b))
             default:
@@ -214,6 +232,8 @@ struct MarkdownView: View {
             MarkdownView(text: "", streaming: streaming && last, fade: last ? fade : 0, blocks: inner, quoted: true)
                 .padding(.leading, 14)
                 .overlay(alignment: .leading) { Capsule().fill(Theme.violet.opacity(0.55)).frame(width: 3) }
+        case .image(let alt, let src):
+            AnswerPicture(alt: alt, src: src)
         default:
             EmptyView()
         }
@@ -532,5 +552,83 @@ struct TableBlock: View {
             .padding(12)
         }
         .background(Theme.surface, in: .rect(cornerRadius: 12, style: .continuous))
+    }
+}
+
+extension EnvironmentValues {
+    /// Loads a picture an answer shows, by its `src`; set by the answer's row.
+    @Entry var loadPicture: ((String) async throws -> UIImage)? = nil
+}
+
+/// A picture in an answer: loaded from the Mac, as wide as the text (at most 360 tall), tap
+/// to see it full screen.
+struct AnswerPicture: View {
+    let alt: String
+    let src: String
+    @Environment(\.loadPicture) private var load
+    @State private var image: UIImage?
+    @State private var failure: String?
+    @State private var viewing = false
+    @State private var page = 0
+    @Namespace private var ns
+
+    private static let corner = RoundedRectangle(cornerRadius: 14, style: .continuous)
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let image {
+                Button {
+                    Haptics.tap()
+                    viewing = true
+                } label: {
+                    Image(uiImage: image).resizable().scaledToFit()
+                        .clipShape(Self.corner)
+                        .overlay(Self.corner.strokeBorder(Theme.line))
+                        .frame(maxWidth: image.size.width, maxHeight: 360, alignment: .leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .buttonStyle(.plain)
+                .matchedTransitionSource(id: 0, in: ns) { $0.clipShape(Self.corner) }
+                .fullScreenCover(isPresented: $viewing) {
+                    ImageViewer(thumbs: [image], page: $page) { _ in image }
+                        .navigationTransition(.zoom(sourceID: 0, in: ns))
+                }
+                .accessibilityIdentifier("answer.picture")
+            } else {
+                HStack(spacing: 10) {
+                    if failure == nil {
+                        ProgressView().tint(Theme.muted)
+                    } else {
+                        Image(systemName: "photo.badge.exclamationmark").font(.ui(17)).foregroundStyle(Theme.muted)
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(alt.isEmpty ? (src as NSString).lastPathComponent : alt)
+                            .font(.ui(14, .medium)).foregroundStyle(Theme.text).lineLimit(1).truncationMode(.middle)
+                        if let failure {
+                            Text(failure).font(.ui(12)).foregroundStyle(Theme.muted).lineLimit(2)
+                        }
+                    }
+                }
+                .padding(.horizontal, 14)
+                .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
+                .background(Theme.surface, in: Self.corner)
+                .onTapGesture { if failure != nil { Task { await fetch() } } }
+            }
+            if !alt.isEmpty, image != nil {
+                Text(alt).font(.ui(13)).foregroundStyle(Theme.muted)
+            }
+        }
+        .task(id: src) { await fetch() }
+    }
+
+    private func fetch() async {
+        guard let load else { failure = "Not available here"; return }
+        failure = nil
+        do {
+            image = try await load(src)
+        } catch is CancellationError {
+        } catch {
+            failure = error.localizedDescription
+        }
     }
 }
