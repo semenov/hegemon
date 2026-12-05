@@ -306,7 +306,8 @@ struct ChatView: View {
             Haptics.tap()
             showSession = true
         } label: {
-            SessionPill(tokens: chat.meta.contextTokens, used: chat.meta.contextUsed, fiveHour: store.limits?.fiveHour)
+            // The context is under the name now; the button is the 5-hour limit (the user asked).
+            LimitRing(fiveHour: store.limits?.fiveHour)
         }
         .accessibilityIdentifier("chat.menu")
         .sessionSheet(self)
@@ -1568,6 +1569,35 @@ struct SessionPill: View {
             }
             .fixedSize()
         }
+    }
+}
+
+/// The 5-hour limit as a ring with its percent inside: the session panel's round button.
+struct LimitRing: View {
+    let fiveHour: Double?
+
+    var body: some View {
+        let color = SessionPill.limitColor(fiveHour ?? 0)
+        ZStack {
+            Circle().stroke(Theme.text.opacity(0.14), lineWidth: 2.5)
+            Circle()
+                .trim(from: 0, to: min(1, max(fiveHour ?? 0, 0.03)))
+                .stroke(color, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .opacity(fiveHour == nil ? 0 : 1)
+                .shadow(color: color.opacity(0.6), radius: 3)
+            Text(fiveHour.map(ChatView.percent) ?? "—")
+                .font(.ui(11, .semibold).monospacedDigit())
+                .foregroundStyle(fiveHour == nil ? Theme.muted : Theme.text)
+                .contentTransition(.numericText())
+                .minimumScaleFactor(0.7)
+                .lineLimit(1)
+                .padding(.horizontal, 4)
+        }
+        .frame(width: 34, height: 34)
+        .animation(.smooth(duration: 0.5), value: fiveHour)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("5-hour limit \(fiveHour.map(ChatView.percent) ?? "unknown")")
     }
 }
 

@@ -168,9 +168,11 @@ adds more): the stack isn't lazy, and an 83k-pt chat scrolled at ~40 fps with 1 
   Delete is at the bottom of the session panel (confirmed). Swiping a chat in the list gives Stop
   (the user asked, instead of Delete): it shuts down that chat's Claude on the Mac
   (`POST /api/chats/:id/stop`), shown while `running` in the summary.
-- Top right of a chat, `SessionPill`: two gauges with values and captions, the context in k and
-  the 5-hour limit in percent ("—" while unknown; the user asked for both there, after a ring
-  with dots was unclear). The context is colored by `ContextLevel` from its size in tokens, not
+- The chat's bar on the phone (the user asked, after Telegram): the name in a glass capsule with
+  a second line, what Claude is doing or the context's size in its level's color; top right a
+  round button, `LimitRing`, the 5-hour limit's ring with the percent inside. The Mac's header
+  keeps `SessionPill`: two gauges with values and captions, the context in k and the 5-hour
+  limit in percent ("—" while unknown). The context is colored by `ContextLevel` from its size in tokens, not
   its share of the window: green under 100k, blue to 250k, yellow to 500k, red above, because
   every step re-reads the whole context (from the cache, at 5% of the input price on Opus 5.5,
   which has no long-context price tier), so a step's cost to the limits grows with the size.
