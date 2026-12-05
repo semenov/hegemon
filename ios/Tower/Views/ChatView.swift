@@ -248,7 +248,7 @@ struct ChatView: View {
         .toolbar {
             ToolbarItem(placement: .principal) {
                 // A glass capsule with a second line, as Telegram's (the user asked): what Claude
-                // is doing, or the model when it's idle.
+                // is doing, or the context's size in its level's color when it's idle (the user asked).
                 let state = chat.state
                 VStack(spacing: 1) {
                     Text(chat.meta.name)
@@ -257,9 +257,10 @@ struct ChatView: View {
                     Text(state.status == "waiting" ? "Waiting for you"
                          : state.status == "thinking" ? "Thinking…"
                          : state.busy ? "Working…"
-                         : Models.label((chat.meta.model, chat.meta.modelId), list: store.models))
+                         : chat.meta.contextTokens.map { "\(($0 + 500) / 1000)k context" } ?? "New context")
                         .font(.ui(11))
-                        .foregroundStyle(state.status == "waiting" ? Theme.attention : state.busy ? Theme.accent : Theme.muted)
+                        .foregroundStyle(state.status == "waiting" ? Theme.attention : state.busy ? Theme.accent
+                                         : chat.meta.contextTokens.map { ContextLevel(tokens: $0).color } ?? Theme.muted)
                         .contentTransition(.opacity)
                         .animation(.smooth, value: state.status)
                 }
