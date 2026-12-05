@@ -106,13 +106,7 @@ var nameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
 
 func listProjects() []Project {
 	entries, _ := os.ReadDir(conf().ProjectsDir)
-	// hangar's one-line descriptions, if hangar is installed
-	descs := map[string]struct {
-		Text string `json:"text"`
-	}{}
-	if data, err := os.ReadFile(filepath.Join(homeDir, "Library", "Application Support", "claude-manager", "descriptions.json")); err == nil {
-		json.Unmarshal(data, &descs)
-	}
+	descs := loadDescriptions() // describe.go
 	byProject := map[string][]Summary{}
 	for _, s := range summaries() {
 		byProject[s.Project] = append(byProject[s.Project], s)
@@ -126,7 +120,7 @@ func listProjects() []Project {
 		if err != nil {
 			continue
 		}
-		p := Project{Name: e.Name(), Modified: info.ModTime(), Description: descs[e.Name()].Text}
+		p := Project{Name: e.Name(), Modified: info.ModTime(), Description: projectDescription(e.Name(), descs)}
 		if _, err := os.Stat(filepath.Join(conf().ProjectsDir, e.Name(), ".git")); err == nil {
 			p.Git = true
 		}

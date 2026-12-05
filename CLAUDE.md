@@ -131,6 +131,11 @@ adds more): the stack isn't lazy, and an 83k-pt chat scrolled at ~40 fps with 1 
   in the session panel moves the folder to `~/Dev/<name>` and Claude's transcript folder with
   it (`~/.claude/projects/<real path, non-alphanumerics as ->`), so the conversation goes on.
   `TOWER_SEND_IDEA=1` / `TOWER_SEND_PROMOTE=<name>` in `TestSend`; `-openChat 'draft:*idea'`.
+- Project descriptions in the picker are Tower's own (`backend/describe.go`, ported from hangar;
+  the user asked to drop the dependency): `descriptions.json` in the state folder, started once
+  from hangar's file; the server describes projects without one with `claude -p --model haiku`
+  an hour after start and every 6 hours, and a promoted idea right away; `tower describe
+  [project...]` does it now. Folders with only dotfiles show "Empty project".
 - Deleting a chat removes nothing from the Mac (the user asked): it leaves the list, its history
   moves to `chats/deleted/`, its pictures and files and Claude's transcript stay.
   Delete is at the bottom of the session panel (confirmed). Swiping a chat in the list gives Stop

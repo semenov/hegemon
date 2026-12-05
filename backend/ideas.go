@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 )
 
 // Ideas: chats that have no project yet (the user asked for them: an idea to research before
@@ -133,6 +134,11 @@ func promoteIdea(id string, body json.RawMessage) (int, any) {
 		return 500, errBody(err.Error())
 	}
 	log.Printf("chat %s: idea %s is now the project %s", id[:8], from, to)
+	go func() { // for the picker: what it's about, from what the idea left in its folder
+		if text, err := generateDescription(to); err == nil {
+			setDescription(in.Name, description{Text: text, Source: "auto", UpdatedAt: time.Now()})
+		}
+	}()
 	c.meta.Idea = false
 	c.meta.Project = in.Name
 	c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "Now the project " + in.Name + ", in " + strings.Replace(to, homeDir, "~", 1)})
