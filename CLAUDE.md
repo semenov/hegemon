@@ -74,7 +74,8 @@ adds them), `ChatMenu` (opens the session panel and presses Start fresh, which r
 chat's Claude session; `TEST_RUNNER_TOWER_NO_RESET=1` stops after the panel), `ComposerMenu`
 (the panel's Files button opens the file picker), `ViewerGestures`, `SavePicture` (opens the first picture in an answer, `![alt](path)`, and saves it to the
 library), `MacFileLink` (opens a tool card's picture, then taps the last answer's first link to a
-file on the Mac, `[name](path)`, and waits for Quick Look), `ListStop` (no chat id: swipes the
+file on the Mac, `[name](path)`, and waits for Quick Look), `WriteCard` (opens the last Write card and
+scrolls it into view), `ListStop` (no chat id: swipes the
 first chat, whose Claude must be running, and presses Stop). The simulator's photo
 library has sample photos; give the app access with
 `xcrun simctl privacy <sim> grant photos ai.semenov.tower` (`reset` first if it was denied).
@@ -183,6 +184,10 @@ adds more): the stack isn't lazy, and an 83k-pt chat scrolled at ~40 fps with 1 
   a weekday, a date) sits above the first message of each day (`TimeStamp` in ChatView.swift). Inside an answer,
   a step that ends a minute or more after the last time shown gets its end time under it. Times
   are always under what they belong to (the user asked for one place).
+- Code colors (`Syntax.swift`): our own small tokenizer per language family, no grammars; unknown
+  languages stay plain. Code is drawn by `CodeText` (a UITextView with an NSAttributedString),
+  not a SwiftUI Text: building an AttributedString was ~10x slower (13 ms for 8 KB), and code that
+  streams in is colored again every frame.
 - Thinking: while it streams the status line says "Thinking"; the thinking row only appears with
   text, without its own header, and becomes "Thought for N s" after.
 

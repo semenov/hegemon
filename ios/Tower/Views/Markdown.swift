@@ -521,11 +521,7 @@ struct CodeBlock: View {
             .padding(.vertical, 8)
             Rectangle().fill(Theme.line).frame(height: 1)
             ScrollView(.horizontal, showsIndicators: false) {
-                Text(code + (streaming ? " ▍" : ""))
-                    .font(Theme.mono)
-                    .foregroundStyle(Theme.text.opacity(0.92))
-                    .lineSpacing(3)
-                    .textSelection(.enabled)
+                CodeText(code: code, lang: Syntax.lang(lang), cursor: streaming)
                     .padding(12)
                     .fixedSize(horizontal: true, vertical: false)
             }

@@ -254,15 +254,18 @@ struct ToolCard: View {
                 OutputBox(text: "$ " + (input?["command"]?.string ?? ""), color: Theme.codeText, limit: 12)
                 if let r = item.result, !r.isEmpty { OutputBox(text: r, color: resultColor, limit: 30) }
             case "Edit":
-                DiffView(old: input?["old_string"]?.string ?? "", new: input?["new_string"]?.string ?? "")
+                DiffView(old: input?["old_string"]?.string ?? "", new: input?["new_string"]?.string ?? "",
+                         lang: Syntax.lang(forPath: input?["file_path"]?.string ?? ""))
                 if item.state == "error", let r = item.result { OutputBox(text: r, color: Theme.red, limit: 8) }
             case "MultiEdit":
                 ForEach(Array((input?["edits"]?.array ?? []).enumerated()), id: \.offset) { _, e in
-                    DiffView(old: e["old_string"]?.string ?? "", new: e["new_string"]?.string ?? "")
+                    DiffView(old: e["old_string"]?.string ?? "", new: e["new_string"]?.string ?? "",
+                             lang: Syntax.lang(forPath: input?["file_path"]?.string ?? ""))
                 }
             case "Write":
                 OutputBox(text: input?["content"]?.string ?? "", color: Theme.text.opacity(0.9), limit: 40,
-                          streaming: item.state == "streaming")
+                          streaming: item.state == "streaming",
+                          lang: Syntax.lang(forPath: input?["file_path"]?.string ?? ""))
             case "TodoWrite":
                 TodoList(todos: input?["todos"]?.array ?? [])
             case "Task", "Agent":
@@ -288,6 +291,8 @@ struct OutputBox: View {
     var color: Color = Theme.text
     var limit = 20
     var streaming = false
+    /// Colors the text as code in this language (a file Claude writes).
+    var lang: Syntax.Lang? = nil
     @State private var all = false
 
     var body: some View {
@@ -297,13 +302,20 @@ struct OutputBox: View {
         let shown = cut ? (streaming ? lines.suffix(limit) : lines.prefix(limit)) : lines[...]
         VStack(alignment: .leading, spacing: 6) {
             ScrollView(.horizontal, showsIndicators: false) {
-                Text(shown.joined(separator: "\n") + (streaming ? " ▍" : ""))
-                    .font(Theme.monoSmall)
-                    .foregroundStyle(color)
-                    .lineSpacing(2.5)
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: true, vertical: false)
-                    .padding(10)
+                Group {
+                    if lang != nil {
+                        CodeText(code: shown.joined(separator: "\n"), lang: lang, font: Fonts.code(12),
+                                 plain: UIColor(color), cursor: streaming)
+                    } else {
+                        Text(shown.joined(separator: "\n") + (streaming ? " ▍" : ""))
+                            .font(Theme.monoSmall)
+                            .foregroundStyle(color)
+                            .lineSpacing(2.5)
+                            .textSelection(.enabled)
+                    }
+                }
+                .fixedSize(horizontal: true, vertical: false)
+                .padding(10)
             }
             if cut && !streaming {
                 Button("Show all \(lines.count) lines") { withAnimation(.snappy) { all = true } }
@@ -321,6 +333,7 @@ struct OutputBox: View {
 struct DiffView: View {
     let old: String
     let new: String
+    var lang: Syntax.Lang? = nil
 
     var body: some View {
         let rows = Self.diff(old.components(separatedBy: "\n"), new.components(separatedBy: "\n"))
@@ -330,8 +343,9 @@ struct DiffView: View {
                     HStack(spacing: 8) {
                         Text(r.0 == 0 ? " " : r.0 > 0 ? "+" : "−")
                             .foregroundStyle(r.0 == 0 ? Theme.faint : r.0 > 0 ? Theme.green : Theme.red)
-                        Text(r.1.isEmpty ? " " : r.1)
+                        Text(r.1.isEmpty ? AttributedString(" ") : Syntax.highlight(r.1, lang))
                             .foregroundStyle(r.0 == 0 ? Theme.muted : Theme.text)
+                            .opacity(r.0 == 0 && lang != nil ? 0.6 : 1)
                     }
                     .font(Theme.monoSmall)
                     .padding(.horizontal, 10)
