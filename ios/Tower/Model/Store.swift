@@ -370,7 +370,8 @@ final class ChatModel: Identifiable {
     var state = ChatState()
     var seq = 0
     var loaded = false
-    var truncated = false
+    /// Messages before the first box, still on the Mac (`loadEarlier` brings them).
+    var earlier = 0
     var boxes: [ItemBox] = []
     /// Bumped on every visible change, so the list can stay pinned to the bottom.
     var tick = 0
@@ -399,6 +400,18 @@ final class ChatModel: Identifiable {
 
     /// Pictures as sent, fetched from the Mac when one is opened (the chat has thumbnails).
     @ObservationIgnored private var fullImages: [String: UIImage] = [:]
+
+    /// Brings the part of the chat before what's loaded (the snapshot starts at the last compact).
+    func loadEarlier() async {
+        guard earlier > 0, let store, let first = boxes.first?.item.id,
+              let data = try? await store.call("GET", "/api/chats/\(id)/earlier?before=\(first)", timeout: 40),
+              let e = try? Coding.decoder.decode(EarlierItems.self, from: data),
+              boxes.first?.item.id == first else { return }
+        boxes.insert(contentsOf: e.items.map { ItemBox($0, revealed: true) }, at: 0)
+        reindex()
+        earlier = e.earlier
+        tick += 1
+    }
 
     func fullImage(item: String, n: Int) async -> UIImage? {
         let key = "\(item)#\(n)"
@@ -495,7 +508,7 @@ final class ChatModel: Identifiable {
         state = s.state
         meta = s.meta
         seq = s.seq
-        truncated = s.truncated ?? false
+        earlier = s.earlier ?? 0
         loaded = true
         tick += 1
     }
@@ -547,6 +560,8 @@ final class ChatModel: Identifiable {
             if b.count < oldCount || b.shown > b.count { b.shown = b.count }
             if b.revealing { startRevealing() }
         } else {
+            // A change to something from before what's loaded: it isn't here to change.
+            if earlier > 0, let ts = it.ts, let first = boxes.first?.item.ts, ts < first { return }
             // New prose streams in from nothing; anything else appears whole.
             let streams = (it.kind == "text" || it.kind == "thinking") && it.state == "streaming"
             let b = ItemBox(it, revealed: !streams)

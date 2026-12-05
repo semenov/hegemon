@@ -216,8 +216,10 @@ struct SnapPush: Decodable {
     let items: [Item]
     let state: ChatState
     let meta: ChatMeta
-    let truncated: Bool?
+    /// Messages before the first item sent, left on the Mac (the snapshot starts at the last compact).
+    let earlier: Int?
 }
+struct EarlierItems: Decodable { let items: [Item]; let earlier: Int }
 struct EventsPush: Decodable { let chat: String; let events: [ChatEvent] }
 struct ChatEvent: Decodable {
     let seq: Int

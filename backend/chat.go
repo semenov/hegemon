@@ -405,22 +405,67 @@ func summaries() []Summary {
 	return out
 }
 
-// snapshot is everything a phone needs to show the chat, trimmed to fit a relay frame.
+// snapshot is what a phone needs to show the chat: from the last compact on (what Claude works
+// from; the app shows the rest only when asked, and gets it with earlierItems), trimmed to fit a
+// relay frame. "earlier" counts the messages left on the Mac.
 func (c *Chat) snapshot() []byte {
-	items := c.items
-	truncated := false
+	items := c.items[compactCut(c.items):]
 	for {
 		data, _ := json.Marshal(map[string]any{
 			"t": "snap", "chat": c.meta.ID, "seq": c.seq, "items": items,
-			"state": c.stateCopy(), "meta": c.meta, "truncated": truncated,
+			"state": c.stateCopy(), "meta": c.meta,
+			"earlier": countMessages(c.items[:len(c.items)-len(items)]),
 		})
 		// Compressed it is far smaller, but stay well under the relay's 4 MB per frame anyway.
 		if len(data) < 6<<20 || len(items) <= 20 {
 			return data
 		}
 		items = items[len(items)/3:]
-		truncated = true
 	}
+}
+
+// compactCut is where the last compact is (0 if there's none).
+func compactCut(items []*Item) int {
+	for i := len(items) - 1; i >= 0; i-- {
+		if items[i].Kind == "compact" {
+			return i
+		}
+	}
+	return 0
+}
+
+// countMessages counts your messages and the answers' prose, for "Earlier conversation · N".
+func countMessages(items []*Item) int {
+	n := 0
+	for _, it := range items {
+		if it.Parent == "" && (it.Kind == "user" || it.Kind == "text") {
+			n++
+		}
+	}
+	return n
+}
+
+// earlierItems is the chat before an item the phone has, as much as fits a frame.
+func earlierItems(id, before string) (int, any) {
+	c := getChat(id)
+	if c == nil {
+		return 404, errBody("No such chat")
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	end, ok := c.index[before]
+	if !ok {
+		return 404, errBody("No such message")
+	}
+	items := c.items[:end]
+	for {
+		data, _ := json.Marshal(items)
+		if len(data) < 6<<20 || len(items) <= 20 {
+			break
+		}
+		items = items[len(items)/3:]
+	}
+	return 200, map[string]any{"items": items, "earlier": countMessages(c.items[:end-len(items)])}
 }
 
 func (c *Chat) stateCopy() ChatState {

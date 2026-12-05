@@ -22,6 +22,7 @@ struct ChatView: View {
     @State private var window = ChatView.page
     /// The history from before the last compact, folded until asked for.
     @State private var showEarlier = false
+    @State private var loadingEarlier = false
     static let page = 120
 
     var body: some View {
@@ -35,17 +36,23 @@ struct ChatView: View {
                 let first = max(0, from.count - window)
                 let items = Array(from[first...])
                 let stamps = Array(TimeStamp.marks(from.map(\.item))[first...])
-                if chat.truncated && cut == nil && first == 0 {
-                    Text("Earlier messages are on the Mac")
-                        .font(.footnote).foregroundStyle(Theme.faint)
-                        .frame(maxWidth: .infinity).padding(.bottom, 16)
-                }
-                if let cut, first == 0 {
-                    EarlierRow(count: all[..<cut].filter { $0.item.kind == "user" || $0.item.kind == "text" }.count) {
-                        let anchor = items.first?.id
-                        showEarlier = true
-                        window = all.count - cut + ChatView.page
-                        if let anchor { Task { @MainActor in position.scrollTo(id: anchor, anchor: .top) } }
+                let folded = cut.map { all[..<$0].filter { $0.item.kind == "user" || $0.item.kind == "text" }.count } ?? 0
+                if first == 0 && folded + chat.earlier > 0 {
+                    EarlierRow(count: folded + chat.earlier, loading: loadingEarlier) {
+                        guard let anchor = items.first?.id, !loadingEarlier else { return }
+                        Task { @MainActor in
+                            showEarlier = true
+                            if folded == 0 {
+                                loadingEarlier = true
+                                await chat.loadEarlier()
+                                loadingEarlier = false
+                            }
+                            // Lay out down to what was on top, and stay on it.
+                            let all = chat.visible
+                            window = all.count - (all.firstIndex { $0.id == anchor } ?? 0) + ChatView.page
+                            try? await Task.sleep(for: .milliseconds(30))
+                            position.scrollTo(id: anchor, anchor: .top)
+                        }
                     }
                     .padding(.bottom, 20)
                 }
@@ -478,12 +485,17 @@ struct NoticeRow: View {
 /// The conversation above the last compact, folded: one row that unfolds it.
 struct EarlierRow: View {
     let count: Int
+    var loading = false
     let open: () -> Void
 
     var body: some View {
         Button(action: open) {
             HStack(spacing: 8) {
-                Image(systemName: "chevron.up").font(.ui(12, .semibold))
+                if loading {
+                    ProgressView().controlSize(.mini).tint(Theme.muted)
+                } else {
+                    Image(systemName: "chevron.up").font(.ui(12, .semibold))
+                }
                 Text("Earlier conversation · \(count) messages")
                     .font(.ui(14, .medium))
             }

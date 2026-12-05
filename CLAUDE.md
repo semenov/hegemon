@@ -147,7 +147,9 @@ adds more): the stack isn't lazy, and an 83k-pt chat scrolled at ~40 fps with 1 
   `summary`. The app starts the chat at the last one, "What Claude remembers" (a few lines, all
   on a tap), with "Earlier conversation · N messages" above that unfolds the rest. Older
   "Conversation compacted" notices were turned into these at startup (`backfillCompacts`).
-  The snapshot still carries the whole chat; only the layout starts later.
+  The snapshot starts at the last compact too (the tower chat: 35 KB instead of 930 KB
+  compressed), with `earlier`, the messages left on the Mac; the row fetches them,
+  `GET /api/chats/:id/earlier?before=<item>`, as much as fits a frame.
 - Deleting a chat removes nothing from the Mac (the user asked): it leaves the list, its history
   moves to `chats/deleted/`, its pictures and files and Claude's transcript stay.
   Delete is at the bottom of the session panel (confirmed). Swiping a chat in the list gives Stop

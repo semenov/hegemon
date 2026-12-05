@@ -71,6 +71,8 @@ func callAPI(req rpcRequest) (status int, body any) {
 		return promoteIdea(id, req.Body)
 	case "POST uploads":
 		return newUpload(req.Body)
+	case "GET chats :id earlier":
+		return earlierItems(id, u.Query().Get("before"))
 	case "GET chats :id image":
 		return chatImage(id, u.Query().Get("item"), u.Query().Get("n"))
 	case "GET chats :id file":
