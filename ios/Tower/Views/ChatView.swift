@@ -607,7 +607,7 @@ struct TurnFooter: View {
         } else if let ms = item.durationMs, ms > 0 {
             // When the answer finished, then how long it took and what it cost.
             let parts = [item.ts.map(TimeStamp.clock), formatDuration(ms),
-                         item.costUsd.flatMap { $0 >= 0.01 ? String(format: "$%.2f", $0) : nil }]
+                         item.costUsd.flatMap { $0 >= 0.01 ? String(format: "$%.2f", $0) : $0 > 0 ? "<$0.01" : nil }]
             Text(parts.compactMap { $0 }.joined(separator: " · "))
                 .font(.ui(12).monospacedDigit())
                 .foregroundStyle(Theme.faint)
