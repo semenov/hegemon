@@ -87,18 +87,16 @@ struct ChatListView: View {
             } else if store.chats.isEmpty {
                 empty.listRowBackground(Color.clear)
             }
-            // As in hangar: what has Claude running on the Mac first, then the rest.
-            let running = store.chats.filter { $0.running == true }
-            let rest = store.chats.filter { $0.running != true }
-            let ideas = rest.filter { $0.idea == true }
-            if !running.isEmpty {
-                header("Running · \(running.count)", top: 8)
-                ForEach(running) { c in row(c) }
-            }
-            if !running.isEmpty && rest.contains(where: { $0.idea != true }) { header("Chats") }
-            ForEach(rest.filter { $0.idea != true }) { c in row(c) }
+            ForEach(store.chats.filter { $0.idea != true }) { c in row(c) }
+            let ideas = store.chats.filter { $0.idea == true }
             if !ideas.isEmpty {
-                header("Ideas")
+                Text("Ideas")
+                    .font(.ui(13 * ChatRow.k, .semibold))
+                    .foregroundStyle(Theme.faint)
+                    .textCase(.uppercase)
+                    .listRowBackground(background)
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 26, leading: 16, bottom: 2, trailing: 16))
                 ForEach(ideas) { c in row(c) }
             }
         }
@@ -124,16 +122,6 @@ struct ChatListView: View {
             .presentationDetents([.large])
             .presentationBackground(Theme.ground)
         }
-    }
-
-    private func header(_ text: String, top: CGFloat = 26) -> some View {
-        Text(text)
-            .font(.ui(13 * ChatRow.k, .semibold))
-            .foregroundStyle(Theme.faint)
-            .textCase(.uppercase)
-            .listRowBackground(background)
-            .listRowSeparator(.hidden)
-            .listRowInsets(EdgeInsets(top: top, leading: 16, bottom: 2, trailing: 16))
     }
 
     private func row(_ c: ChatSummary) -> some View {

@@ -2,7 +2,7 @@ import XCTest
 
 /// Swipes a chat in the list whose Claude is running and presses Stop; the Stop action goes
 /// away once the Mac reports Claude is down. TOWER_SHOTS=<dir> saves screenshots there;
-/// TOWER_ROW=<n> picks another row (cells count the connection badge and the section headers too).
+/// TOWER_ROW=<n> picks the row (cells count the connection badge and the "Ideas" header too).
 final class ListStop: XCTestCase {
     func testStop() throws {
         let env = ProcessInfo.processInfo.environment
@@ -14,7 +14,7 @@ final class ListStop: XCTestCase {
                 try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir).appendingPathComponent(name + ".png"))
             }
         }
-        let row = app.cells.element(boundBy: Int(env["TOWER_ROW"] ?? "") ?? 2) // 0 the connection badge, 1 "Running · n"
+        let row = app.cells.element(boundBy: Int(env["TOWER_ROW"] ?? "") ?? 1)
         XCTAssertTrue(row.waitForExistence(timeout: 15))
         sleep(2)
         row.swipeLeft()
