@@ -671,6 +671,17 @@ final class ChatModel: Identifiable {
         }
     }
 
+    /// Renames the chat's folder (~/Dev/<name>, or ~/Ideas/<name>); Claude's session moves along.
+    func rename(to name: String) async -> String? {
+        do {
+            _ = try await store?.call("POST", "/api/chats/\(id)/rename", body: ["name": name])
+            Haptics.done()
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
     /// A new Claude session: it forgets the conversation; the history stays on screen.
     func reset() async -> String? {
         Haptics.tap()

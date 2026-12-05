@@ -71,6 +71,8 @@ func callAPI(req rpcRequest) (status int, body any) {
 		return resetChat(id)
 	case "POST chats :id promote":
 		return promoteIdea(id, req.Body)
+	case "POST chats :id rename":
+		return renameChat(id, req.Body)
 	case "POST uploads":
 		return newUpload(req.Body)
 	case "GET chats :id earlier":

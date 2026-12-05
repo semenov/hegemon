@@ -204,3 +204,67 @@ func moveClaudeFiles(from, to string) {
 	}
 	os.Remove(from) // only if it's empty now
 }
+
+// renameChat renames a chat's folder (the user asked): ~/Dev/<name> for a project,
+// ~/Ideas/<name> for an idea. Claude's files for it move along, as for promoteIdea, so --resume
+// goes on with the conversation; only the paths Claude remembers from it are the old ones.
+func renameChat(id string, body json.RawMessage) (int, any) {
+	c := getChat(id)
+	if c == nil {
+		return 404, errBody("No such chat")
+	}
+	var in struct {
+		Name string `json:"name"`
+	}
+	if err := json.Unmarshal(body, &in); err != nil || !nameRe.MatchString(in.Name) {
+		return 400, errBody("A name is letters, digits, '.', '_' and '-'.")
+	}
+	idea := false
+	if s := getChat(id); s != nil {
+		s.mu.Lock()
+		idea = s.meta.Idea
+		s.mu.Unlock()
+	}
+	for _, s := range summaries() { // one chat per folder
+		if s.ID != id && s.Idea == idea && s.Project == in.Name {
+			return 409, errBody("There's a chat for " + in.Name + " already")
+		}
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	old := c.meta.Project
+	if old == "" {
+		return 400, errBody("This chat has no folder of its own")
+	}
+	if old == in.Name {
+		return 200, c.summary()
+	}
+	if c.busy() {
+		return 409, errBody("Claude is working: stop it first")
+	}
+	from := c.projectDir()
+	to := filepath.Join(filepath.Dir(from), in.Name)
+	// The Mac's disk ignores case: tower → Tower is the same folder, renamed in place.
+	if _, err := os.Stat(to); err == nil && !strings.EqualFold(old, in.Name) {
+		return 409, errBody("There's a folder " + in.Name + " already")
+	}
+	if c.proc != nil {
+		c.proc.stop()
+		c.proc = nil // it is idle; its exit has nothing to finish
+	}
+	if err := moveFolder(from, to); err != nil {
+		return 500, errBody(err.Error())
+	}
+	log.Printf("chat %s: %s renamed to %s", id[:8], from, to)
+	c.meta.Project = in.Name
+	if c.meta.Idea {
+		c.meta.Title = in.Name
+	} else if d, ok := loadDescriptions()[old]; ok {
+		setDescription(in.Name, d)
+	}
+	c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "Renamed to " + in.Name + ", in " + strings.Replace(to, homeDir, "~", 1)})
+	c.emitMeta()
+	c.scheduleSave()
+	listChanged()
+	return 200, c.summary()
+}

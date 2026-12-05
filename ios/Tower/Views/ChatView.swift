@@ -19,6 +19,7 @@ struct ChatView: View {
     #endif
     @State private var resetError: String?
     @State private var promoteError: String?
+    @State private var renameError: String?
     /// How many of the latest items are laid out. The chat is one plain VStack (a lazy one
     /// can't land exactly on the end), so a long chat would redraw all of it on every frame.
     @State private var window = ChatView.page
@@ -283,6 +284,11 @@ struct ChatView: View {
             ToolbarItem(placement: .topBarTrailing) { menu }.ownGlass()
         }
         #endif
+        .alert("Couldn't rename", isPresented: Binding(get: { renameError != nil }, set: { if !$0 { renameError = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(renameError ?? "")
+        }
         .alert("Couldn't make it a project", isPresented: Binding(get: { promoteError != nil }, set: { if !$0 { promoteError = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -337,6 +343,7 @@ struct ChatView: View {
                 case .compact: chat.compact()
                 case .reset: Task { resetError = await chat.reset() }
                 case .promote(let name): Task { promoteError = await chat.promote(to: name) }
+                case .rename(let name): Task { renameError = await chat.rename(to: name) }
                 case .delete:
                     store.delete(chat.id)
                     dismiss()
@@ -1625,7 +1632,7 @@ struct LimitRing: View {
 /// The chat's session at a glance: how full the context is, the subscription's limits, and
 /// what to do when the context fills up.
 struct SessionSheet: View {
-    enum Action { case compact, reset, delete, promote(String) }
+    enum Action { case compact, reset, delete, promote(String), rename(String) }
     /// On the phone the name opens the session, the limit ring the limits; the Mac's pill both.
     enum Part: Identifiable { case all, session, limits; var id: Self { self } }
 
@@ -1638,6 +1645,7 @@ struct SessionSheet: View {
     @State private var confirmReset = false
     @State private var confirmDelete = false
     @State private var naming = false
+    @State private var renaming = false
     @State private var projectName = ""
 
     var body: some View {
@@ -1685,6 +1693,17 @@ struct SessionSheet: View {
                     .disabled(chat.state.busy)
                     .opacity(chat.state.busy ? 0.4 : 1)
                     .accessibilityIdentifier("session.reset")
+                    if !chat.meta.project.isEmpty {
+                        divider
+                        row("Rename", icon: "pencil", color: Theme.text,
+                            note: chat.state.busy ? "Once Claude stops" : "Its folder too; the conversation goes on") {
+                            projectName = chat.meta.project
+                            renaming = true
+                        }
+                        .disabled(chat.state.busy)
+                        .opacity(chat.state.busy ? 0.4 : 1)
+                        .accessibilityIdentifier("session.rename")
+                    }
                     if chat.meta.idea == true {
                         divider
                         row("Make it a project", icon: "folder.badge.plus", color: Theme.accent,
@@ -1736,6 +1755,16 @@ struct SessionSheet: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("The folder moves from ~/Ideas to your projects under this name. The conversation goes on there.")
+        }
+        .alert("Rename", isPresented: $renaming) {
+            TextField("name", text: $projectName)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            Button("Rename") { act(.rename(ProjectPicker.slugify(projectName))) }
+                .disabled(!ProjectPicker.valid(ProjectPicker.slugify(projectName)))
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("The folder " + (chat.meta.idea == true ? "in ~/Ideas" : "in your projects") + " gets the new name, and Claude goes on with the conversation there.")
         }
         .confirmationDialog("Delete this chat?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) { act(.delete) }
