@@ -278,6 +278,8 @@ adds more): the stack isn't lazy, and an 83k-pt chat scrolled at ~40 fps with 1 
 
 ## Ideas not done yet
 
-Importing hangar/terminal sessions. Offered and not
+Importing hangar/terminal sessions. A warning before Claude's login on the Mac runs out: the
+result event carries `credential_expires_at` (2026-12-10T17:38Z on Dec 5); first see whether it
+moves forward by itself as Claude is used (then nothing to do), the user put it off. Offered and not
 taken up yet: confirming before deleting a chat, and a "Deleted" section to bring chats back
 from `chats/deleted/`.
