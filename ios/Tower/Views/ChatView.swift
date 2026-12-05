@@ -34,6 +34,7 @@ struct ChatView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
+                NoScrollToTop().frame(width: 0, height: 0)
                 let all = chat.visible
                 // After a compact Claude works from its summary: the chat starts there, what came
                 // before is one row until it's asked for (the user asked).
@@ -1811,3 +1812,20 @@ extension View {
     }
 }
 #endif
+
+/// Turns off the status bar tap that scrolls the chat to its first message (the user: never
+/// wanted, and touched by accident). SwiftUI has no modifier for it: this finds the UIScrollView
+/// it sits in.
+struct NoScrollToTop: UIViewRepresentable {
+    func makeUIView(context: Context) -> Probe { Probe() }
+    func updateUIView(_ view: Probe, context: Context) {}
+
+    final class Probe: UIView {
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            var v = superview
+            while let s = v, !(s is UIScrollView) { v = s.superview }
+            (v as? UIScrollView)?.scrollsToTop = false
+        }
+    }
+}

@@ -80,7 +80,7 @@ library), `MacFileLink` (opens a tool card's picture, then taps the last answer'
 file on the Mac, `[name](path)`, and waits for Quick Look, or Tower's own `MarkdownDoc` for `.md`), `WriteCard` (opens the last Write card and
 scrolls it into view), `PushTap` (with `TEST_RUNNER_TOWER_SHOTS`: writes `push-a|b|c` there, and the shell answers each
 with `xcrun simctl push`: the open chat's push hidden, another's shown, a tap from the home
-screen opens the chat), `ModelMenu` (opens the composer's model menu, picks Sonnet, opens "More models"), `CompactFold` (scrolls a compacted chat to the top, opens the summary, unfolds the earlier
+screen opens the chat), `StatusBarTap` (taps the status bar: the chat must not jump to its first message; `NoScrollToTop` turns that off, the user asked), `ModelMenu` (opens the composer's model menu, picks Sonnet, opens "More models"), `CompactFold` (scrolls a compacted chat to the top, opens the summary, unfolds the earlier
 history), `ListStop` (no chat id: swipes the
 first chat, whose Claude must be running, and presses Stop; `TEST_RUNNER_TOWER_ROW=<n>` picks
 another row, counting the connection badge and the "Ideas" header). The simulator's photo
