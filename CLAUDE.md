@@ -201,7 +201,7 @@ adds more): the stack isn't lazy, and an 83k-pt chat scrolled at ~40 fps with 1 
   answers keep theirs, Claude puts them there on purpose).
 
 - Push notifications (`backend/push.go`, `Net/Push.swift`): the Mac sends them to APNs itself
-  (no relay) with the team's key, `~/.config/tower/AuthKey_<key id>.p8` (picked up within a minute, no restart), and `apns_team` in the
+  (no relay) with the team's key, `~/.config/tower/AuthKey_<key id>.p8` (picked up within a minute, no restart; it is the team key `Y7LQW83QTG` from `~/Downloads`, which Hiddify S uses for App Store Connect too), and `apns_team` in the
   config; `tower push-test` checks it. The phone gives its token on every connect
   (`POST /api/push`, kept per device in `devices.json`; "sandbox" for Debug builds). Sent when an
   answer ends (not after Stop), when Claude waits for you, and when it stopped unexpectedly; the
