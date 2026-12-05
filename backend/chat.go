@@ -85,6 +85,8 @@ type ChatMeta struct {
 	CostUSD float64   `json:"cost_usd,omitempty"`
 	// The turns' costs are their own, not running totals (fixTurnCosts did the old ones).
 	TurnCosts bool `json:"turn_costs,omitempty"`
+	// fixResumedCosts has looked at it.
+	ResumedCosts bool `json:"resumed_costs,omitempty"`
 	// Claude's session, when it is no longer the chat's ID (after "Start fresh" or /clear).
 	Session string `json:"session,omitempty"`
 	// How much of the context window the conversation fills, as of Claude's last message.
@@ -200,6 +202,7 @@ func loadChats() {
 	renameOldIdeas()
 	backfillCompacts()
 	fixTurnCosts()
+	fixResumedCosts()
 	log.Printf("loaded %d chats", len(chats))
 }
 
@@ -225,6 +228,39 @@ func fixTurnCosts() {
 			sum += it.CostUSD
 		}
 		c.meta.CostUSD, c.meta.TurnCosts = sum, true
+		c.writeLocked()
+	}
+}
+
+// fixResumedCosts, once: between 0834e57 (a turn's cost as what the total added in this
+// process) and model_usage_since_last_result, a Claude resumed in a new process gave its first
+// turn the session's whole total (the user saw $28.10 under a $0.15 answer). Such a turn is the
+// session's earlier turns plus its own.
+func fixResumedCosts() {
+	from := time.Date(2026, 12, 5, 19, 43, 0, 0, time.FixedZone("CET", 3600))
+	for _, c := range chats {
+		if c.meta.ResumedCosts {
+			continue
+		}
+		session, changed := 0.0, false
+		for _, it := range c.items {
+			if it.Kind == "notice" && strings.HasPrefix(it.Text, "New session") {
+				session = 0
+			}
+			if it.Kind != "turn" {
+				continue
+			}
+			if it.TS.After(from) && session > 1 && it.CostUSD >= session && it.CostUSD-session < 0.2*it.CostUSD {
+				c.meta.CostUSD -= session
+				it.CostUSD -= session
+				changed = true
+			}
+			session += it.CostUSD
+		}
+		c.meta.ResumedCosts = true
+		if changed {
+			log.Printf("chat %s: a resumed turn's cost made its own", c.meta.ID)
+		}
 		c.writeLocked()
 	}
 }

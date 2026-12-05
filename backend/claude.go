@@ -247,6 +247,10 @@ type streamLine struct {
 	ModelUsage map[string]struct {
 		ContextWindow int `json:"contextWindow"`
 	} `json:"modelUsage"`
+	// result: what this turn alone used, per model (total_cost_usd is the session's)
+	SinceLast map[string]struct {
+		CostUSD float64 `json:"costUSD"`
+	} `json:"model_usage_since_last_result"`
 	// compact_boundary
 	CompactMetadata *struct {
 		PreTokens  int `json:"pre_tokens"`
@@ -590,13 +594,20 @@ func resultText(raw json.RawMessage) string {
 }
 
 func (c *Chat) onResult(d *streamLine) {
-	// total_cost_usd is the process's running total (the user saw $9.96 under an answer that
-	// cost $0.16): the turn's cost is what it added.
+	// total_cost_usd is the session's running total, restored on --resume (the user saw $9.96
+	// under an answer that cost $0.16, and $28.10 under the first one after a restart): the
+	// turn's own cost is in model_usage_since_last_result. Older Claude Codes without it: what
+	// the total added in this process.
 	cost := d.TotalCostUSD
-	if c.proc != nil {
-		if cost >= c.proc.spent {
-			cost -= c.proc.spent
+	if d.SinceLast != nil {
+		cost = 0
+		for _, u := range d.SinceLast {
+			cost += u.CostUSD
 		}
+	} else if c.proc != nil && cost >= c.proc.spent {
+		cost -= c.proc.spent
+	}
+	if c.proc != nil {
 		c.proc.spent = d.TotalCostUSD
 	}
 	turn := &Item{ID: c.newID("turn"), Kind: "turn", DurationMS: d.DurationMS, CostUSD: cost}
