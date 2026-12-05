@@ -81,7 +81,8 @@ file on the Mac, `[name](path)`, and waits for Quick Look, or Tower's own `Markd
 scrolls it into view), `PushTap` (with `TEST_RUNNER_TOWER_SHOTS`: writes `push-a|b|c` there, and the shell answers each
 with `xcrun simctl push`: the open chat's push hidden, another's shown, a tap from the home
 screen opens the chat), `ListStop` (no chat id: swipes the
-first chat, whose Claude must be running, and presses Stop). The simulator's photo
+first chat, whose Claude must be running, and presses Stop; `TEST_RUNNER_TOWER_ROW=<n>` picks
+another row, counting the connection badge and the "Ideas" header). The simulator's photo
 library has sample photos; give the app access with
 `xcrun simctl privacy <sim> grant photos ai.semenov.tower` (`reset` first if it was denied).
 
