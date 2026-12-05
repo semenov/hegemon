@@ -224,6 +224,13 @@ adds more): the stack isn't lazy, and an 83k-pt chat scrolled at ~40 fps with 1 
 - Thinking: while it streams the status line says "Thinking"; the thinking row only appears with
   text, without its own header, and becomes "Thought for N s" after.
 
+- Adding the earlier part above ("Earlier conversation", "Show earlier"): the scroll doesn't
+  keep its bottom by itself (`defaultScrollAnchor(.bottom)` is only for the start), and
+  scrolling to the old top item jerked (the user saw it). Now: no insert animation (`quiet`),
+  and when the content height changes the offset moves by as much (`keep`, `ScrollGeo`).
+  `scrollTo(y:)` counts from under the bar, the geometry's offset from the screen's top: add
+  `contentInsets.top`. `CompactFold` with a recording checks nothing moves.
+
 - Files linked in answers (`[name](path)`) open in Quick Look, except Markdown: `MarkdownDoc`
   (MacFiles.swift) shows it as answers are, with soft line breaks (`MD.parse(softBreaks:)`;
   answers keep theirs, Claude puts them there on purpose).

@@ -23,6 +23,12 @@ struct ChatView: View {
     /// The history from before the last compact, folded until asked for.
     @State private var showEarlier = false
     @State private var loadingEarlier = false
+    /// No insert animation while the earlier part goes in.
+    @State private var quiet = false
+    /// The scroll offset and content height before the earlier part went in, to stay in place.
+    @State private var keep: (offset: CGFloat, height: CGFloat)?
+    /// The latest scroll geometry, read without redrawing on every scroll.
+    @State private var geo = ScrollGeo()
     static let page = 120
 
     var body: some View {
@@ -41,27 +47,35 @@ struct ChatView: View {
                     EarlierRow(count: folded + chat.earlier, loading: loadingEarlier) {
                         guard let anchor = items.first?.id, !loadingEarlier else { return }
                         Task { @MainActor in
-                            showEarlier = true
+                            quiet = true
                             if folded == 0 {
                                 loadingEarlier = true
                                 await chat.loadEarlier()
                                 loadingEarlier = false
                             }
-                            // Lay out down to what was on top, and stay on it.
+                            // The earlier part goes in above at once, without animation, and the
+                            // scroll moves down by what it added, so what's on screen stays where
+                            // it is (the user saw it jerk and jump to the card when it scrolled there).
+                            keep = (geo.offset, geo.height)
+                            showEarlier = true
                             let all = chat.visible
                             window = all.count - (all.firstIndex { $0.id == anchor } ?? 0) + ChatView.page
-                            try? await Task.sleep(for: .milliseconds(30))
-                            position.scrollTo(id: anchor, anchor: .top)
+                            try? await Task.sleep(for: .milliseconds(300))
+                            quiet = false
                         }
                     }
                     .padding(.bottom, 20)
                 }
                 if first > 0 {
                     Button {
-                        let anchor = items.first?.id
-                        window += ChatView.page
                         // Stay on what you were reading as the earlier part appears above it.
-                        if let anchor { Task { @MainActor in position.scrollTo(id: anchor, anchor: .top) } }
+                        quiet = true
+                        keep = (geo.offset, geo.height)
+                        window += ChatView.page
+                        Task { @MainActor in
+                            try? await Task.sleep(for: .milliseconds(300))
+                            quiet = false
+                        }
                     } label: {
                         Text("Show earlier")
                             .font(.ui(14, .medium))
@@ -105,7 +119,7 @@ struct ChatView: View {
             .padding(.top, 12)
             .readable()
             .animation(.snappy(duration: 0.28), value: chat.state.busy)
-            .animation(chat.loaded ? .smooth(duration: 0.35) : nil, value: chat.boxes.count)
+            .animation(chat.loaded && !quiet ? .smooth(duration: 0.35) : nil, value: chat.boxes.count)
         }
         .simultaneousGesture(TapGesture().onEnded { hideKeyboard() })
         .scrollPosition($position)
@@ -121,7 +135,21 @@ struct ChatView: View {
             if new == .interacting { follow = false }
             if new == .idle && (old == .interacting || old == .decelerating) { follow = atBottom }
         }
+        .onScrollGeometryChange(for: CGPoint.self) { g in
+            // scrollTo(y:) counts from under the bar, the offset from the screen's top
+            CGPoint(x: g.contentOffset.y + g.contentInsets.top, y: g.contentSize.height)
+        } action: { _, p in
+            geo.offset = p.x
+            geo.height = p.y
+        }
         .onScrollGeometryChange(for: CGFloat.self) { g in g.contentSize.height } action: { old, new in
+            if let k = keep, new != k.height {
+                keep = nil
+                var t = Transaction()
+                t.disablesAnimations = true
+                withTransaction(t) { position.scrollTo(y: k.offset + new - k.height) }
+                return
+            }
             guard follow, chat.loaded, new > old else { return }
             // A spring picks up from the current motion, so line after line reads as one glide.
             withAnimation(.spring(response: 0.7, dampingFraction: 1)) { position.scrollTo(edge: .bottom) }
@@ -480,6 +508,11 @@ struct NoticeRow: View {
         .foregroundStyle(error ? Theme.red : Theme.muted)
         .frame(maxWidth: .infinity, alignment: error ? .leading : .center)
     }
+}
+
+final class ScrollGeo {
+    var offset: CGFloat = 0
+    var height: CGFloat = 0
 }
 
 /// The conversation above the last compact, folded: one row that unfolds it.
