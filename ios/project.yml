@@ -41,6 +41,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: ai.semenov.tower
         PRODUCT_NAME: Tower
+        # Push (aps-environment) on the phone only; the Mac app doesn't register.
+        "CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]": Tower/Tower.entitlements
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1,2"
         SUPPORTS_MACCATALYST: YES

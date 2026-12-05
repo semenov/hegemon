@@ -399,6 +399,19 @@ func (m *macMux) serveRequest(ch uint32, pc *phoneChannel, plain []byte) {
 		reply(200, map[string]bool{"ok": true})
 		return
 	}
+	if req.Path == "/api/push" {
+		var args struct {
+			Token string `json:"token"`
+			Env   string `json:"env"`
+		}
+		json.Unmarshal(req.Body, &args)
+		if args.Env != "sandbox" {
+			args.Env = "production"
+		}
+		setPushToken(pc.phoneKey, args.Token, args.Env)
+		reply(200, map[string]bool{"ok": pushSender() != nil})
+		return
+	}
 	if req.Path == "/api/unpair" {
 		if d := findDevice(pc.phoneKey); d != nil {
 			revokeDevice(d.ID)

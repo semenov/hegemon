@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct TowerApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var store = AppStore()
 
     init() {

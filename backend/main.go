@@ -41,6 +41,8 @@ func main() {
 		err = install()
 	case "uninstall":
 		err = uninstall()
+	case "push-test":
+		err = pushTest(strings.Join(os.Args[2:], " "))
 	case "chats":
 		loadChats()
 		for _, s := range summaries() {
@@ -53,7 +55,8 @@ func main() {
   tower pair         show a QR code to pair the phone
   tower devices      list paired phones; tower devices revoke <name>
   tower install      start tower serve at login; tower uninstall
-  tower chats        list chats`)
+  tower chats        list chats
+  tower push-test    send a test notification to the paired phones`)
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "tower:", err)
@@ -69,6 +72,7 @@ func serve() {
 	}
 	loadChats()
 	go reapIdle()
+	pushSender()
 	log.Printf("tower serve: projects in %s, permission mode %s", c.ProjectsDir, c.PermissionMode)
 	runRelay(c.Relay)
 }

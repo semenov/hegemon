@@ -35,6 +35,9 @@ type pairedDevice struct {
 	Key      []byte    `json:"key"` // phone's X25519 public key
 	AddedAt  time.Time `json:"added_at"`
 	LastSeen time.Time `json:"last_seen,omitempty"`
+	// APNs device token and "sandbox" (development builds) or "production"
+	PushToken string `json:"push_token,omitempty"`
+	PushEnv   string `json:"push_env,omitempty"`
 }
 
 type pendingPairing struct {

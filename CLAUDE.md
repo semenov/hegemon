@@ -78,7 +78,9 @@ chat's Claude session; `TEST_RUNNER_TOWER_NO_RESET=1` stops after the panel), `C
 (the panel's Files button opens the file picker), `ViewerGestures`, `SavePicture` (opens the first picture in an answer, `![alt](path)`, and saves it to the
 library), `MacFileLink` (opens a tool card's picture, then taps the last answer's first link to a
 file on the Mac, `[name](path)`, and waits for Quick Look, or Tower's own `MarkdownDoc` for `.md`), `WriteCard` (opens the last Write card and
-scrolls it into view), `ListStop` (no chat id: swipes the
+scrolls it into view), `PushTap` (with `TEST_RUNNER_TOWER_SHOTS`: writes `push-a|b|c` there, and the shell answers each
+with `xcrun simctl push`: the open chat's push hidden, another's shown, a tap from the home
+screen opens the chat), `ListStop` (no chat id: swipes the
 first chat, whose Claude must be running, and presses Stop). The simulator's photo
 library has sample photos; give the app access with
 `xcrun simctl privacy <sim> grant photos ai.semenov.tower` (`reset` first if it was denied).
@@ -198,8 +200,19 @@ adds more): the stack isn't lazy, and an 83k-pt chat scrolled at ~40 fps with 1 
   (MacFiles.swift) shows it as answers are, with soft line breaks (`MD.parse(softBreaks:)`;
   answers keep theirs, Claude puts them there on purpose).
 
+- Push notifications (`backend/push.go`, `Net/Push.swift`): the Mac sends them to APNs itself
+  (no relay) with the team's key, `~/.config/tower/AuthKey_<key id>.p8`, and `apns_team` in the
+  config; `tower push-test` checks it. The phone gives its token on every connect
+  (`POST /api/push`, kept per device in `devices.json`; "sandbox" for Debug builds). Sent when an
+  answer ends (not after Stop), when Claude waits for you, and when it stopped unexpectedly; the
+  text is a plain preview, the project and the start of the answer (the user chose that over an
+  encrypted one). The open chat's own pushes don't show while the app is in front; a tap opens
+  the chat. The delegate uses the completion-handler methods: the async ones crashed on a tap.
+  Not on the Mac app; the entitlement is only for `iphoneos`, so the simulator gets no token
+  (`xcrun simctl push` still works, `PushTap` drives it).
+
 ## Ideas not done yet
 
-Voice input button, push notifications, importing hangar/terminal sessions. Offered and not
+Voice input button, importing hangar/terminal sessions. Offered and not
 taken up yet: confirming before deleting a chat, and a "Deleted" section to bring chats back
 from `chats/deleted/`.

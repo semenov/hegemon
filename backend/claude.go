@@ -175,6 +175,9 @@ func (c *Chat) procExited(p *claudeProc, err error) {
 			msg += ": " + clip(lastLines(tail, 6), 600)
 		}
 		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: msg, State: "error"})
+		if wasBusy {
+			notify(pushNote{Chat: c.meta.ID, Title: c.meta.Project, Body: msg})
+		}
 	} else if wasBusy {
 		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "Stopped"})
 	}
@@ -619,6 +622,9 @@ func (c *Chat) onResult(d *streamLine) {
 		c.setStatus("thinking", "")
 	} else {
 		c.setStatus("idle", "")
+		if d.Subtype != "error_during_execution" { // not after Stop
+			c.notifyAnswer(turn)
+		}
 	}
 	c.emitMeta()
 	c.emitState()
@@ -683,10 +689,11 @@ func (c *Chat) onControlRequest(reqID string, raw json.RawMessage) {
 	}
 	id := "ask-" + reqID
 	c.asks[reqID] = id
-	c.put(&Item{ID: id, Kind: "ask", Tool: r.ToolName, ToolID: r.ToolUseID, Input: r.Input, RequestID: reqID,
-		Text: r.Description, State: "pending"})
+	ask := &Item{ID: id, Kind: "ask", Tool: r.ToolName, ToolID: r.ToolUseID, Input: r.Input, RequestID: reqID,
+		Text: r.Description, State: "pending"}
+	c.put(ask)
 	c.setStatus("waiting", "Waiting for you")
-	notifyWaiting(c)
+	notifyWaiting(c, ask)
 }
 
 func (c *Chat) onControlResponse(raw json.RawMessage) {

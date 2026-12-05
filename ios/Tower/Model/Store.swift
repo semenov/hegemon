@@ -94,11 +94,27 @@ final class AppStore {
         guard let conn else { throw RelayConnection.RelayError.notPaired }
         try await conn.connectIfNeeded()
         try await call("SUB", "/chats", timeout: 15)
+        registerPush()
         for (id, w) in open {
             guard let m = w.model else { open[id] = nil; continue }
             try await call("SUB", "/chats/\(id)", body: ["after": m.seq], timeout: 15)
         }
         Task { await loadProjects() }
+    }
+
+    // MARK: Push notifications
+
+    /// Gives the Mac this phone's push token (on every connect; the Mac keeps it per phone).
+    private func registerPush() {
+        let push = Push.shared
+        push.onToken = { [weak self] _ in self?.sendPushToken() }
+        push.enable()
+        sendPushToken()
+    }
+
+    private func sendPushToken() {
+        guard let token = Push.shared.token else { return }
+        Task { try? await call("POST", "/api/push", body: ["token": token, "env": Push.env]) }
     }
 
     // MARK: Requests

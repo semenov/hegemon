@@ -540,9 +540,6 @@ func currentLimits() json.RawMessage {
 	return limits
 }
 
-// notifyWaiting: a place for push notifications later (APNs through the relay).
-func notifyWaiting(c *Chat) {}
-
 // reapIdle stops Claude processes nobody used for a while; the next message resumes the chat.
 func reapIdle() {
 	for range time.Tick(time.Minute) {

@@ -39,6 +39,14 @@ struct RootView: View {
                 if store.mac != nil { Task { try? await store.pair(l) } }
             }
         }
+        .onChange(of: Push.shared.opened) {
+            guard let id = Push.shared.opened else { return }
+            Push.shared.opened = nil
+            if path.last != .chat(id) { path = [.chat(id)] }
+        }
+        .onChange(of: path, initial: true) {
+            if case .chat(let id) = path.last { Push.shared.visibleChat = id } else { Push.shared.visibleChat = nil }
+        }
         .onChange(of: phase, initial: true) {
             if phase == .active { store.start() } else if phase == .background { store.pause() }
         }
