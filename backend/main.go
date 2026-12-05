@@ -132,6 +132,9 @@ func install() error {
 		return err
 	}
 	self, _ = filepath.EvalSymlinks(self)
+	// Claude's tools run with the service's PATH: take the one of the shell that installs it (node,
+	// cargo and the like), with the usual places after it.
+	path := os.Getenv("PATH") + ":" + filepath.Join(homeDir, ".local", "bin") + ":/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 	logPath := filepath.Join(homeDir, "Library", "Logs", "tower.log")
 	plist := fmt.Sprintf(`<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -147,10 +150,13 @@ func install() error {
   <key>StandardErrorPath</key><string>%s</string>
 </dict>
 </plist>
-`, agentLabel, xmlEscape(self), xmlEscape(filepath.Join(homeDir, ".local", "bin")+":/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"), xmlEscape(logPath), xmlEscape(logPath))
+`, agentLabel, xmlEscape(self), xmlEscape(dedupPath(path)), xmlEscape(logPath), xmlEscape(logPath))
 	os.MkdirAll(filepath.Dir(agentPath()), 0o755)
 	if err := os.WriteFile(agentPath(), []byte(plist), 0o644); err != nil {
 		return err
+	}
+	if out, err := exec.Command("plutil", "-lint", agentPath()).CombinedOutput(); err != nil {
+		return fmt.Errorf("plist doesn't validate: %s", out)
 	}
 	uid := strconv.Itoa(os.Getuid())
 	exec.Command("launchctl", "bootout", "gui/"+uid+"/"+agentLabel).Run()
@@ -167,6 +173,19 @@ func uninstall() error {
 	os.Remove(agentPath())
 	fmt.Println("✓ removed")
 	return nil
+}
+
+// dedupPath drops empty and repeated entries, keeping the first of each.
+func dedupPath(p string) string {
+	seen := map[string]bool{}
+	var out []string
+	for _, d := range strings.Split(p, ":") {
+		if d != "" && !seen[d] {
+			seen[d] = true
+			out = append(out, d)
+		}
+	}
+	return strings.Join(out, ":")
 }
 
 func xmlEscape(s string) string {

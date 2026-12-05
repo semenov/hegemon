@@ -19,10 +19,13 @@ working the way we have been.
   `TEST_RUNNER_TOWER_CHAT=<id> xcodebuild test -scheme Tower -destination ... -derivedDataPath build/sim -only-testing:TowerUITests/ViewerGestures`
 - Commit after each finished change, message in the existing style, with the attribution
   trailers the session gives.
-- `tower install` (LaunchAgent) was refused by the auto-mode classifier; don't retry it. The real
-  `tower serve` runs via nohup from `backend/` using `~/.config/tower` and `~/Dev`. Never kill it
-  on your own (sessions from the phone are its children, this one too); when the user asks for a
-  restart, run `tools/restart-serve.sh` detached, it waits for the answer to finish. Only kill test servers started
+- The real `tower serve` runs from launchd (the user asked, as hangar does): `make install` puts
+  the command in `~/.local/bin/tower`, `tower install` wrote `~/Library/LaunchAgents/ai.semenov.tower.plist`
+  (KeepAlive, at login; PATH taken from the installing shell, so Claude's tools find node, cargo),
+  log `~/Library/Logs/tower.log`, state `~/.config/tower`, projects `~/Dev`. Never kill it on your
+  own (sessions from the phone are its children, this one too); after a backend change run
+  `make install`, and when the user asks for a restart, run `tools/restart-serve.sh` detached, it
+  waits for the answer to finish, then `launchctl kickstart -k`. Only kill test servers started
   with a scratch `TOWER_STATE` (check `ps eww <pid> | grep scratch`).
 
 ## Build and deploy
@@ -38,7 +41,7 @@ xcrun devicectl device process launch --device 00008140-0011744E3EDB001C --termi
 # the Mac app (Mac Catalyst, iPad idiom so the navigation bar stays in the window as on the phone)
 xcodebuild -scheme Tower -configuration Debug -destination 'platform=macOS,variant=Mac Catalyst' -derivedDataPath build/mac -allowProvisioningUpdates build
 pkill -f Applications/Tower.app; rm -rf /Applications/Tower.app && ditto build/mac/Build/Products/Debug-maccatalyst/Tower.app /Applications/Tower.app && open /Applications/Tower.app
-cd backend && go build -o tower . && go vet ./...
+cd backend && go build -o tower . && go vet ./...   # then `make install` from the root for the real one
 cd relay && go test -race ./... && homebase deploy      # the relay, to tower.semenov.ai on thor
 ```
 

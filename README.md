@@ -22,7 +22,7 @@ button that opens the app.
 ## Setup
 
 ```sh
-cd backend && go build -o tower . && cp tower ~/.local/bin/
+make install         # builds ~/.local/bin/tower (a running service keeps its copy until restarted)
 tower install        # runs `tower serve` now and at login (LaunchAgent); log: ~/Library/Logs/tower.log
 tower pair           # QR code / tower:// link for the app
 ```
