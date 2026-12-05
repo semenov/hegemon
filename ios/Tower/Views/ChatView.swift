@@ -1583,8 +1583,8 @@ struct LimitRing: View {
     var body: some View {
         let color = SessionPill.limitColor(fiveHour ?? 0)
         ZStack {
-            Circle().stroke(Theme.text.opacity(0.14), lineWidth: 2.5)
-            Circle()
+            Circle().inset(by: 1.5).stroke(Theme.text.opacity(0.14), lineWidth: 2.5)
+            Circle().inset(by: 1.5)
                 .trim(from: 0, to: min(1, max(fiveHour ?? 0, 0.03)))
                 .stroke(color, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
                 .rotationEffect(.degrees(-90))
@@ -1605,7 +1605,7 @@ struct LimitRing: View {
                 .lineLimit(1)
                 .padding(.horizontal, 4)
         }
-        .frame(width: 32, height: 32)
+        .frame(width: 44, height: 44) // the ring along the button's edge (the user asked)
         .animation(.smooth(duration: 0.5), value: fiveHour)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("5-hour limit \(fiveHour.map(ChatView.percent) ?? "unknown")")
