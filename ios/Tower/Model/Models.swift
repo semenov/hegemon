@@ -117,6 +117,7 @@ struct ChatMeta: Codable, Equatable, Sendable {
     var id: String
     var project: String
     var title: String
+    var idea: Bool?
     var created: Date?
     var updated: Date?
     var model: String?
@@ -126,9 +127,16 @@ struct ChatMeta: Codable, Equatable, Sendable {
     var contextWindow: Int?
 
     enum CodingKeys: String, CodingKey {
-        case id, project, title, created, updated, model
+        case id, project, title, idea, created, updated, model
         case modelId = "model_id", costUsd = "cost_usd"
         case contextTokens = "context_tokens", contextWindow = "context_window"
+    }
+
+    /// An idea's title, a project's name.
+    var name: String { ChatMeta.name(project: project, title: title, idea: idea) }
+
+    static func name(project: String, title: String, idea: Bool?) -> String {
+        idea == true ? title : project.isEmpty ? "Projects folder" : project
     }
 
     /// How full the context is, 0…1, once Claude has reported it.
@@ -142,6 +150,7 @@ struct ChatSummary: Codable, Identifiable, Equatable, Sendable {
     var id: String
     var project: String
     var title: String
+    var idea: Bool?
     var updated: Date?
     var model: String?
     var modelId: String?
@@ -152,11 +161,12 @@ struct ChatSummary: Codable, Identifiable, Equatable, Sendable {
     var running: Bool?
 
     enum CodingKeys: String, CodingKey {
-        case id, project, title, updated, model, status, activity, preview, waiting, running
+        case id, project, title, idea, updated, model, status, activity, preview, waiting, running
         case modelId = "model_id"
     }
 
     var busy: Bool { status != "idle" }
+    var name: String { ChatMeta.name(project: project, title: title, idea: idea) }
 }
 
 struct Project: Codable, Identifiable, Equatable, Sendable {

@@ -16,6 +16,7 @@ struct ChatView: View {
     @Environment(\.macSidebar) private var macSidebar
     #endif
     @State private var resetError: String?
+    @State private var promoteError: String?
     /// How many of the latest items are laid out. The chat is one plain VStack (a lazy one
     /// can't land exactly on the end), so a long chat would redraw all of it on every frame.
     @State private var window = ChatView.page
@@ -162,7 +163,7 @@ struct ChatView: View {
         // Above the scroll view, not over it: over it, the scroll view takes the clicks.
         .macHeader {
             ZStack {
-                Text(chat.meta.project.isEmpty ? "Projects folder" : chat.meta.project)
+                Text(chat.meta.name)
                     .font(.ui(16, .semibold))
                     .foregroundStyle(Theme.text)
                     .lineLimit(1)
@@ -192,7 +193,7 @@ struct ChatView: View {
         #else
         .toolbar {
             ToolbarItem(placement: .principal) {
-                Text(chat.meta.project.isEmpty ? "Projects folder" : chat.meta.project)
+                Text(chat.meta.name)
                     .font(.ui(16, .semibold))
                     .foregroundStyle(Theme.text)
                     .lineLimit(1)
@@ -200,6 +201,11 @@ struct ChatView: View {
             ToolbarItem(placement: .topBarTrailing) { menu }
         }
         #endif
+        .alert("Couldn't make it a project", isPresented: Binding(get: { promoteError != nil }, set: { if !$0 { promoteError = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(promoteError ?? "")
+        }
         .alert("Couldn't start fresh", isPresented: Binding(get: { resetError != nil }, set: { if !$0 { resetError = nil } })) {
             Button("OK") {}
         } message: {
@@ -244,6 +250,7 @@ struct ChatView: View {
                 switch action {
                 case .compact: chat.compact()
                 case .reset: Task { resetError = await chat.reset() }
+                case .promote(let name): Task { promoteError = await chat.promote(to: name) }
                 case .delete:
                     store.delete(chat.id)
                     dismiss()
@@ -1387,7 +1394,7 @@ struct SessionPill: View {
 /// The chat's session at a glance: how full the context is, the subscription's limits, and
 /// what to do when the context fills up.
 struct SessionSheet: View {
-    enum Action { case compact, reset, delete }
+    enum Action { case compact, reset, delete, promote(String) }
 
     let chat: ChatModel
     let limits: Limits?
@@ -1395,6 +1402,8 @@ struct SessionSheet: View {
     @State private var height: CGFloat = 420
     @State private var confirmReset = false
     @State private var confirmDelete = false
+    @State private var naming = false
+    @State private var projectName = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
@@ -1428,6 +1437,17 @@ struct SessionSheet: View {
                         .opacity(chat.state.busy ? 0.4 : 1)
                         .accessibilityIdentifier("session.reset")
                 }
+                if chat.meta.idea == true {
+                    action("Make it a project", icon: "folder.badge.plus", color: Theme.accent) {
+                        // The idea's folder without its date: 2026-12-05-local-code-model → local-code-model
+                        let f = chat.meta.project
+                        projectName = f.range(of: #"^\d{4}-\d{2}-\d{2}-"#, options: .regularExpression).map { String(f[$0.upperBound...]) } ?? f
+                        naming = true
+                    }
+                    .disabled(chat.state.busy)
+                    .opacity(chat.state.busy ? 0.4 : 1)
+                    .accessibilityIdentifier("session.promote")
+                }
                 Button {
                     confirmDelete = true
                 } label: {
@@ -1460,6 +1480,16 @@ struct SessionSheet: View {
             Button("Start fresh", role: .destructive) { act(.reset) }
         } message: {
             Text("Claude forgets this conversation. The history stays here, and the old session stays on the Mac.")
+        }
+        .alert("Make it a project", isPresented: $naming) {
+            TextField("name", text: $projectName)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            Button("Move") { act(.promote(ProjectPicker.slugify(projectName))) }
+                .disabled(!ProjectPicker.valid(ProjectPicker.slugify(projectName)))
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("The folder moves from ~/Ideas to your projects under this name. The conversation goes on there.")
         }
         .confirmationDialog("Delete this chat?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) { act(.delete) }

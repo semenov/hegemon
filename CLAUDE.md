@@ -122,6 +122,15 @@ adds more): the stack isn't lazy, and an 83k-pt chat scrolled at ~40 fps with 1 
 
 - One chat per project for now: the project name is the chat's name (no generated titles), and
   picking a project that has a chat opens it. Several chats per project would need git worktrees.
+- Ideas (`backend/ideas.go`; the user asked: ideas to research before they have a name or a
+  folder, and tasks on the Mac that belong to no project): "New idea" at the top of the project
+  picker. Each idea is its own chat in its own folder, `~/Ideas/<date>-<slug>` (`ideas_dir`),
+  with the title and the English slug from Haiku (`claude -p --model haiku`, ~2 s before Claude
+  starts; the user wanted the folder name to say what it's about). `~/Ideas/CLAUDE.md` tells
+  Claude what these are. They're listed under "Ideas" below the projects. "Make it a project"
+  in the session panel moves the folder to `~/Dev/<name>` and Claude's transcript folder with
+  it (`~/.claude/projects/<real path, non-alphanumerics as ->`), so the conversation goes on.
+  `TOWER_SEND_IDEA=1` / `TOWER_SEND_PROMOTE=<name>` in `TestSend`; `-openChat 'draft:*idea'`.
 - Deleting a chat removes nothing from the Mac (the user asked): it leaves the list, its history
   moves to `chats/deleted/`, its pictures and files and Claude's transcript stay.
   Delete is at the bottom of the session panel (confirmed). Swiping a chat in the list gives Stop

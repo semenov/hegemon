@@ -234,7 +234,7 @@ func (c *Chat) notifyAnswer(turn *Item) {
 			body = "Done"
 		}
 	}
-	notify(pushNote{Chat: c.meta.ID, Title: c.meta.Project, Body: body})
+	notify(pushNote{Chat: c.meta.ID, Title: c.name(), Body: body})
 }
 
 func notifyWaiting(c *Chat, it *Item) {
@@ -242,7 +242,7 @@ func notifyWaiting(c *Chat, it *Item) {
 	if body == "" {
 		body = toolActivity(it.Tool, it.Input)
 	}
-	notify(pushNote{Chat: c.meta.ID, Title: c.meta.Project, Body: "Waiting for you: " + body})
+	notify(pushNote{Chat: c.meta.ID, Title: c.name(), Body: "Waiting for you: " + body})
 }
 
 // lastAnswer is the last text of the main conversation since the last user message.

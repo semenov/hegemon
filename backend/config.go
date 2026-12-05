@@ -13,6 +13,8 @@ import (
 type Config struct {
 	// Folder with one subfolder per project.
 	ProjectsDir string `json:"projects_dir"`
+	// Folder for ideas (ideas.go): chats that have no project yet, one subfolder each.
+	IdeasDir string `json:"ideas_dir,omitempty"`
 	// Relay the phone connects through: Tower's own (relay/ in this repo).
 	Relay string `json:"relay"`
 	// Name shown in the app.
@@ -72,6 +74,10 @@ func conf() Config {
 			os.WriteFile(configPath(), data, 0o644)
 		}
 		cfg.ProjectsDir = expandHome(cfg.ProjectsDir)
+		if cfg.IdeasDir == "" {
+			cfg.IdeasDir = filepath.Join(homeDir, "Ideas")
+		}
+		cfg.IdeasDir = expandHome(cfg.IdeasDir)
 		if cfg.MacName == "" {
 			cfg.MacName = computerName()
 		}

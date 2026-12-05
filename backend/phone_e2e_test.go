@@ -279,10 +279,11 @@ func dialPhone(t *testing.T, relay, macID string, macKey []byte, phone *ecdh.Pri
 }
 
 // TestSend sends one message as a phone (for watching the app): TOWER_E2E_LINK, TOWER_SEND_CHAT
-// (or TOWER_SEND_PROJECT for a new chat), TOWER_SEND_TEXT.
+// (or TOWER_SEND_PROJECT for a new chat, TOWER_SEND_IDEA=1 for a new idea), TOWER_SEND_TEXT.
+// TOWER_SEND_PROMOTE=<name> with TOWER_SEND_CHAT makes that idea a project instead.
 func TestSend(t *testing.T) {
 	link := os.Getenv("TOWER_E2E_LINK")
-	if link == "" || os.Getenv("TOWER_SEND_TEXT") == "" {
+	if link == "" || os.Getenv("TOWER_SEND_TEXT") == "" && os.Getenv("TOWER_SEND_PROMOTE") == "" {
 		t.Skip("not set")
 	}
 	u, _ := url.Parse(link)
@@ -293,6 +294,11 @@ func TestSend(t *testing.T) {
 	phone, _ := ecdh.X25519().GenerateKey(rand.Reader)
 	p := dialPhone(t, q.Get("relay"), q.Get("mac"), macKey, phone, secret)
 	text := os.Getenv("TOWER_SEND_TEXT")
+	if name := os.Getenv("TOWER_SEND_PROMOTE"); name != "" {
+		r := p.call(t, "POST", "/api/chats/"+os.Getenv("TOWER_SEND_CHAT")+"/promote", map[string]any{"name": name})
+		fmt.Println("PROMOTE", r["status"], r["body"])
+		return
+	}
 	// TOWER_SEND_IMAGE=<jpeg>: attach it (as its own thumbnail), then fetch it back full size.
 	var images []map[string]any
 	var img []byte
@@ -339,7 +345,7 @@ func TestSend(t *testing.T) {
 	if chat != "" {
 		p.call(t, "POST", "/api/chats/"+chat+"/messages", map[string]any{"text": text, "images": images, "files": files, "client_id": clientID})
 	} else {
-		r := p.call(t, "POST", "/api/chats", map[string]any{"project": os.Getenv("TOWER_SEND_PROJECT"), "text": text, "model": os.Getenv("TOWER_SEND_MODEL"), "images": images, "files": files, "client_id": clientID})
+		r := p.call(t, "POST", "/api/chats", map[string]any{"project": os.Getenv("TOWER_SEND_PROJECT"), "idea": os.Getenv("TOWER_SEND_IDEA") != "", "text": text, "model": os.Getenv("TOWER_SEND_MODEL"), "images": images, "files": files, "client_id": clientID})
 		chat = r["body"].(map[string]any)["id"].(string)
 		fmt.Println("CHAT", chat)
 	}

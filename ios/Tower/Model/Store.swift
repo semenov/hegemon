@@ -177,7 +177,7 @@ final class AppStore {
         if let m = open[id]?.model { return m }
         let m = ChatModel(id: id, store: self)
         if let s = chats.first(where: { $0.id == id }) {
-            m.meta = ChatMeta(id: id, project: s.project, title: s.title, model: s.model, modelId: s.modelId)
+            m.meta = ChatMeta(id: id, project: s.project, title: s.title, idea: s.idea, model: s.model, modelId: s.modelId)
         }
         open[id] = WeakChat(model: m)
         Task { try? await call("SUB", "/chats/\(id)", body: ["after": 0]) }
@@ -634,6 +634,17 @@ final class ChatModel: Identifiable {
     func compact() {
         Haptics.tap()
         send("/compact", images: [])
+    }
+
+    /// An idea becomes a project: its folder moves to the projects, the conversation goes on.
+    func promote(to name: String) async -> String? {
+        do {
+            _ = try await store?.call("POST", "/api/chats/\(id)/promote", body: ["name": name])
+            Haptics.done()
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
     }
 
     /// A new Claude session: it forgets the conversation; the history stays on screen.

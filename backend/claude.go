@@ -176,7 +176,7 @@ func (c *Chat) procExited(p *claudeProc, err error) {
 		}
 		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: msg, State: "error"})
 		if wasBusy {
-			notify(pushNote{Chat: c.meta.ID, Title: c.meta.Project, Body: msg})
+			notify(pushNote{Chat: c.meta.ID, Title: c.name(), Body: msg})
 		}
 	} else if wasBusy {
 		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "Stopped"})

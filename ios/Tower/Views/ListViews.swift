@@ -87,7 +87,41 @@ struct ChatListView: View {
             } else if store.chats.isEmpty {
                 empty.listRowBackground(Color.clear)
             }
-            ForEach(store.chats) { c in
+            ForEach(store.chats.filter { $0.idea != true }) { c in row(c) }
+            let ideas = store.chats.filter { $0.idea == true }
+            if !ideas.isEmpty {
+                Text("Ideas")
+                    .font(.ui(13 * ChatRow.k, .semibold))
+                    .foregroundStyle(Theme.faint)
+                    .textCase(.uppercase)
+                    .listRowBackground(background)
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 26, leading: 16, bottom: 2, trailing: 16))
+                ForEach(ideas) { c in row(c) }
+            }
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(background)
+        .navigationTitle("Tower")
+        .toolbar { toolbar }
+        .safeAreaInset(edge: .bottom) { newButton }
+        .sheet(isPresented: $newChat) {
+            ProjectPicker { project in
+                newChat = false
+                // One chat per project: a project that has one opens it. An idea is always new.
+                if let c = store.chats.first(where: { $0.project == project && $0.idea != true }) {
+                    path.append(.chat(c.id))
+                } else {
+                    path.append(.draft(project))
+                }
+            }
+            .presentationDetents([.large])
+            .presentationBackground(Theme.ground)
+        }
+    }
+
+    private func row(_ c: ChatSummary) -> some View {
                 Button {
                     path.append(.chat(c.id))
                 } label: {
@@ -110,13 +144,9 @@ struct ChatListView: View {
                             .tint(Theme.raised) // like the stop button in the chat; pink means "waiting for you"
                     }
                 }
-            }
-        }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
-        .background(background)
-        .navigationTitle("Tower")
-        .toolbar {
+    }
+
+    @ToolbarContentBuilder private var toolbar: some ToolbarContent {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     if let mac = store.mac { Text("Paired with \(mac.name)") }
@@ -129,8 +159,9 @@ struct ChatListView: View {
                     Image(systemName: "ellipsis.circle").foregroundStyle(Theme.muted)
                 }
             }
-        }
-        .safeAreaInset(edge: .bottom) {
+    }
+
+    private var newButton: some View {
             Button {
                 Haptics.tap()
                 newChat = true
@@ -148,20 +179,6 @@ struct ChatListView: View {
             #else
             .padding(.bottom, 8)
             #endif
-        }
-        .sheet(isPresented: $newChat) {
-            ProjectPicker { project in
-                newChat = false
-                // One chat per project: a project that has one opens it.
-                if let c = store.chats.first(where: { $0.project == project }) {
-                    path.append(.chat(c.id))
-                } else {
-                    path.append(.draft(project))
-                }
-            }
-            .presentationDetents([.large])
-            .presentationBackground(Theme.ground)
-        }
     }
 
     private var empty: some View {
@@ -194,7 +211,7 @@ struct ChatRow: View {
                 .alignmentGuide(.firstTextBaseline) { d in d[VerticalAlignment.center] + Fonts.ui(16.5 * Self.k, .semibold).xHeight / 2 }
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(chat.project.isEmpty ? "Projects folder" : chat.project)
+                    Text(chat.name)
                         .font(.ui(16.5 * Self.k, .semibold))
                         .foregroundStyle(Theme.text)
                         .lineLimit(1)
@@ -272,6 +289,21 @@ struct ProjectPicker: View {
     var body: some View {
         NavigationStack {
             List {
+                if query.isEmpty {
+                    Button { onPick(DraftChatView.idea) } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "lightbulb").font(.ui(18)).foregroundStyle(Theme.accent).frame(width: 24)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("New idea").font(.ui(16, .semibold)).foregroundStyle(Theme.text)
+                                Text("No project yet: research something, try it out, or ask about the Mac")
+                                    .font(.ui(13.5)).foregroundStyle(Theme.muted).lineLimit(2)
+                            }
+                        }
+                        .padding(.vertical, 3)
+                    }
+                    .listRowBackground(Theme.surface)
+                    .accessibilityIdentifier("picker.idea")
+                }
                 if !query.isEmpty, !filtered.contains(where: { $0.name.lowercased() == query.lowercased() }), Self.valid(slug) {
                     Button { onPick("+" + slug) } label: {
                         Label("New project \u{201C}\(slug)\u{201D}", systemImage: "folder.badge.plus").foregroundStyle(Theme.accent)
@@ -316,9 +348,13 @@ struct ProjectPicker: View {
         return store.projects.filter { $0.name.lowercased().contains(q) || ($0.description ?? "").lowercased().contains(q) }
     }
 
-    private var slug: String {
-        query.lowercased().split(whereSeparator: { $0 == " " }).joined(separator: "-")
-            .filter { $0.isLetter || $0.isNumber || "-_.".contains($0) }
+    private var slug: String { Self.slugify(query) }
+
+    /// A folder name from what was typed: lowercase, spaces to hyphens, only ASCII letters,
+    /// digits and "-_." (the Mac accepts no more).
+    static func slugify(_ s: String) -> String {
+        s.lowercased().split(whereSeparator: { $0 == " " }).joined(separator: "-")
+            .filter { $0.isASCII && ($0.isLetter || $0.isNumber || "-_.".contains($0)) }
     }
 
     static func valid(_ s: String) -> Bool { s.range(of: #"^[a-z0-9][a-z0-9._-]{0,63}$"#, options: .regularExpression) != nil }
@@ -333,18 +369,22 @@ struct DraftChatView: View {
     @State private var sending = false
     @State private var error: String?
 
+    /// The draft's project for a new idea (ideas.go on the Mac): no project, its own folder.
+    static let idea = "*idea"
+    private var isIdea: Bool { project == Self.idea }
     private var create: Bool { project.hasPrefix("+") }
-    private var name: String { create ? String(project.dropFirst()) : project }
+    private var name: String { isIdea ? "" : create ? String(project.dropFirst()) : project }
     private var info: Project? { store.projects.first { $0.name == name } }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Spacer()
             Beacon(mode: sending ? .working : .idle, size: 12)
-            Text(name)
+            Text(isIdea ? "New idea" : name)
                 .font(.ui(30, .bold))
                 .foregroundStyle(Theme.text)
-            Text(create ? "A new folder in your projects. Tell Claude what to build in it."
+            Text(isIdea ? "What's on your mind? It gets its own folder in ~/Ideas, named from your message, and can become a project later."
+                 : create ? "A new folder in your projects. Tell Claude what to build in it."
                  : (info?.description ?? "What should Claude do here?"))
                 .font(.ui(16))
                 .foregroundStyle(Theme.muted)
@@ -377,7 +417,7 @@ struct DraftChatView: View {
         error = nil
         Task {
             do {
-                var body: [String: Any] = ["project": name, "create": create, "text": text, "client_id": UUID().uuidString,
+                var body: [String: Any] = ["project": name, "create": create, "idea": isIdea, "text": text, "client_id": UUID().uuidString,
                                            "images": images.map(\.json)]
                 var refs: [[String: Any]] = []
                 for f in files { refs.append(try await store.upload(f)) }

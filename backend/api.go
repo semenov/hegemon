@@ -67,6 +67,8 @@ func callAPI(req rpcRequest) (status int, body any) {
 		return deleteChat(id)
 	case "POST chats :id reset":
 		return resetChat(id)
+	case "POST chats :id promote":
+		return promoteIdea(id, req.Body)
 	case "POST uploads":
 		return newUpload(req.Body)
 	case "GET chats :id image":
@@ -172,9 +174,13 @@ func createChat(body json.RawMessage) (int, any) {
 		Project string `json:"project"`
 		Create  bool   `json:"create"`
 		Model   string `json:"model"`
+		Idea    bool   `json:"idea"`
 	}
 	if err := json.Unmarshal(body, &in); err != nil {
 		return 400, errBody("bad request")
+	}
+	if in.Idea {
+		return createIdea(in.messageIn, in.Model)
 	}
 	if in.Project != "" && !nameRe.MatchString(in.Project) {
 		return 400, errBody("A project name is letters, digits, '.', '_' and '-'.")
@@ -191,31 +197,45 @@ func createChat(body json.RawMessage) (int, any) {
 	if in.empty() {
 		return 400, errBody("Empty message")
 	}
-	// The same request again (the answer was lost): the chat that it made.
-	if in.ClientID != "" {
-		for _, c := range allChats() {
-			c.mu.Lock()
-			found := c.item("u-"+in.ClientID) != nil
-			s := c.summary()
-			c.mu.Unlock()
-			if found {
-				return 200, s
-			}
+	if s, ok := chatMadeBy(in.ClientID); ok {
+		return 200, s
+	}
+	return startChat(ChatMeta{Project: in.Project, Title: clip(oneLine(in.Text), 60)}, in.messageIn, in.Model)
+}
+
+// chatMadeBy finds the chat a create request already made (the same request again, its
+// answer lost).
+func chatMadeBy(clientID string) (Summary, bool) {
+	if clientID == "" {
+		return Summary{}, false
+	}
+	for _, c := range allChats() {
+		c.mu.Lock()
+		found := c.item("u-"+clientID) != nil
+		s := c.summary()
+		c.mu.Unlock()
+		if found {
+			return s, true
 		}
 	}
-	model := in.Model
+	return Summary{}, false
+}
+
+// startChat makes a chat (its folder is there already) and sends it the first message.
+func startChat(meta ChatMeta, in messageIn, model string) (int, any) {
 	if model == "" {
 		model = conf().Model
 	}
 	now := time.Now()
-	c := newChat(ChatMeta{ID: newUUID(), Project: in.Project, Title: clip(oneLine(in.Text), 60), Created: now, Updated: now, Model: model})
-	if c.meta.Title == "" {
-		c.meta.Title = "Picture"
+	meta.ID, meta.Created, meta.Updated, meta.Model = newUUID(), now, now, model
+	if meta.Title == "" {
+		meta.Title = "Picture"
 	}
+	c := newChat(meta)
 	chatsMu.Lock()
 	chats[c.meta.ID] = c
 	chatsMu.Unlock()
-	if status, resp := sendMessage(c.meta.ID, mustJSON(in.messageIn)); status != 200 {
+	if status, resp := sendMessage(c.meta.ID, mustJSON(in)); status != 200 {
 		return status, resp
 	}
 	c.mu.Lock()
