@@ -106,6 +106,9 @@ struct ChatListView: View {
         .navigationTitle("Tower")
         .toolbar { toolbar }
         .safeAreaInset(edge: .bottom) { newButton }
+        #if DEBUG
+        .task { if UserDefaults.standard.bool(forKey: "demoNewChat") { newChat = true } } // -demoNewChat YES: the picker
+        #endif
         .sheet(isPresented: $newChat) {
             ProjectPicker { project in
                 newChat = false
@@ -289,7 +292,8 @@ struct ProjectPicker: View {
     var body: some View {
         NavigationStack {
             List {
-                if query.isEmpty {
+                // Its own card above the projects: with its icon, inside their card it looked crooked.
+                if query.isEmpty { Section {
                     Button { onPick(DraftChatView.idea) } label: {
                         HStack(spacing: 12) {
                             Image(systemName: "lightbulb").font(.ui(18)).foregroundStyle(Theme.accent).frame(width: 24)
@@ -303,7 +307,8 @@ struct ProjectPicker: View {
                     }
                     .listRowBackground(Theme.surface)
                     .accessibilityIdentifier("picker.idea")
-                }
+                } }
+                Section {
                 if !query.isEmpty, !filtered.contains(where: { $0.name.lowercased() == query.lowercased() }), Self.valid(slug) {
                     Button { onPick("+" + slug) } label: {
                         Label("New project \u{201C}\(slug)\u{201D}", systemImage: "folder.badge.plus").foregroundStyle(Theme.accent)
@@ -330,7 +335,9 @@ struct ProjectPicker: View {
                     }
                     .listRowBackground(Theme.surface)
                 }
+                }
             }
+            .listSectionSpacing(16)
             .scrollContentBackground(.hidden)
             .background(Theme.ground)
             .overlay { if store.projects.isEmpty { ProgressView().tint(Theme.muted) } }
