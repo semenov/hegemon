@@ -247,10 +247,26 @@ struct ChatView: View {
         #else
         .toolbar {
             ToolbarItem(placement: .principal) {
-                Text(chat.meta.name)
-                    .font(.ui(16, .semibold))
-                    .foregroundStyle(Theme.text)
-                    .lineLimit(1)
+                // A glass capsule with a second line, as Telegram's (the user asked): what Claude
+                // is doing, or the model when it's idle.
+                let state = chat.state
+                VStack(spacing: 1) {
+                    Text(chat.meta.name)
+                        .font(.ui(15, .semibold))
+                        .foregroundStyle(Theme.text)
+                    Text(state.status == "waiting" ? "Waiting for you"
+                         : state.status == "thinking" ? "Thinking…"
+                         : state.busy ? "Working…"
+                         : Models.label((chat.meta.model, chat.meta.modelId), list: store.models))
+                        .font(.ui(11))
+                        .foregroundStyle(state.status == "waiting" ? Theme.attention : state.busy ? Theme.accent : Theme.muted)
+                        .contentTransition(.opacity)
+                        .animation(.smooth, value: state.status)
+                }
+                .lineLimit(1)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 5)
+                .titleGlass()
             }
             ToolbarItem(placement: .topBarTrailing) { menu }
         }
@@ -1826,6 +1842,17 @@ struct NoScrollToTop: UIViewRepresentable {
             var v = superview
             while let s = v, !(s is UIScrollView) { v = s.superview }
             (v as? UIScrollView)?.scrollsToTop = false
+        }
+    }
+}
+
+extension View {
+    /// Liquid glass in a capsule where the system has it (iOS 26), else a raised one.
+    @ViewBuilder func titleGlass() -> some View {
+        if #available(iOS 26, *) {
+            glassEffect(.regular, in: .capsule)
+        } else {
+            background(Theme.raised.opacity(0.9), in: Capsule())
         }
     }
 }
