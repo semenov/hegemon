@@ -460,8 +460,11 @@ enum Clipboard {
 struct RichText: UIViewRepresentable {
     let attributed: NSAttributedString
 
+    func makeCoordinator() -> LinkHandler { LinkHandler() }
+
     func makeUIView(context: Context) -> UITextView {
         let v = PlainCopyTextView()
+        v.delegate = context.coordinator
         v.isEditable = false
         v.isSelectable = true
         v.isScrollEnabled = false
@@ -476,6 +479,7 @@ struct RichText: UIViewRepresentable {
     }
 
     func updateUIView(_ v: UITextView, context: Context) {
+        context.coordinator.openMacFile = context.environment.openMacFile
         if !(v.attributedText?.isEqual(to: attributed) ?? false) {
             v.attributedText = attributed
         }
@@ -555,7 +559,25 @@ struct TableBlock: View {
     }
 }
 
+/// Links in prose: web addresses open as usual; a path (no scheme, or file://) is a file on the
+/// Mac, which comes over and opens in Quick Look.
+final class LinkHandler: NSObject, UITextViewDelegate {
+    var openMacFile: ((String) -> Void)?
+
+    func textView(_ textView: UITextView, primaryActionFor textItem: UITextItem, defaultAction: UIAction) -> UIAction? {
+        guard case .link(let url) = textItem.content, let open = openMacFile, LinkHandler.isMacFile(url) else { return defaultAction }
+        return UIAction { _ in open(url.absoluteString) }
+    }
+
+    static func isMacFile(_ url: URL) -> Bool {
+        guard let scheme = url.scheme?.lowercased() else { return true }
+        return scheme == "file"
+    }
+}
+
 extension EnvironmentValues {
+    /// Opens a file on the Mac that an answer links, by the link's target; set by the answer's row.
+    @Entry var openMacFile: ((String) -> Void)? = nil
     /// Loads a picture an answer shows, by its `src`; set by the answer's row.
     @Entry var loadPicture: ((String) async throws -> UIImage)? = nil
 }

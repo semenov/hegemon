@@ -3,6 +3,7 @@ package main
 import (
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"log"
 	"net/http"
@@ -138,7 +139,7 @@ func answerPicture(chatID, itemID, src string) (int, any) {
 	c.mu.Unlock()
 	named := false
 	for _, s := range answerPictures(text) {
-		named = named || s == src
+		named = named || sameLink(s, src)
 	}
 	if !named {
 		return 404, errBody("This picture isn't in the answer")
@@ -152,4 +153,35 @@ func answerPicture(chatID, itemID, src string) (int, any) {
 		savePicture(chatID, dst, data)
 	}
 	return 200, map[string]string{"data": base64.StdEncoding.EncodeToString(data), "media_type": http.DetectContentType(data)}
+}
+
+// resultImages picks the pictures out of a tool's result (Read of a picture, screenshots).
+func resultImages(raw []byte) [][]byte {
+	var parts []struct {
+		Type   string `json:"type"`
+		Source struct {
+			Type string `json:"type"`
+			Data string `json:"data"`
+		} `json:"source"`
+	}
+	if json.Unmarshal(raw, &parts) != nil {
+		return nil
+	}
+	var out [][]byte
+	for _, p := range parts {
+		if p.Type != "image" || p.Source.Type != "base64" {
+			continue
+		}
+		if data, err := base64.StdEncoding.DecodeString(p.Source.Data); err == nil {
+			out = append(out, data)
+		}
+	}
+	return out
+}
+
+// savePictures keeps a tool result's pictures as images/<chat>/<item>-<n>.
+func savePictures(chatID, itemID string, pics [][]byte) {
+	for n, data := range pics {
+		savePicture(chatID, imagePath(chatID, itemID, n), data)
+	}
 }

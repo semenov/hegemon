@@ -516,6 +516,13 @@ func (c *Chat) onUser(d *streamLine) {
 			}
 			cp := *it
 			cp.Result = clip(resultText(b.Content), maxResult)
+			if pics := resultImages(b.Content); len(pics) > 0 {
+				savePictures(c.meta.ID, id, pics)
+				cp.Pictures = len(pics)
+				if strings.TrimSpace(strings.ReplaceAll(cp.Result, "[image]", "")) == "" {
+					cp.Result = ""
+				}
+			}
 			cp.InputRaw = ""
 			cp.DurationMS = time.Since(it.TS).Milliseconds()
 			switch {

@@ -280,6 +280,7 @@ struct ItemRow: View {
         case "text":
             MarkdownView(text: box.visibleText, streaming: box.item.state == "streaming" || box.revealing, fade: box.fade)
                 .environment(\.loadPicture) { [id = box.item.id, chat] src in try await chat.answerPicture(item: id, src: src) }
+                .environment(\.openMacFile) { [id = box.item.id, chat] src in MacFiles.open(chat: chat, item: id, src: src) }
         case "thinking":
             // While it streams, the status line below already says "Thinking": show the row only
             // when there is reasoning to read. Afterwards, skip blinks with nothing to show.
@@ -290,6 +291,7 @@ struct ItemRow: View {
                 ThinkingRow(run: run)
             }
         case "tool": ToolCard(box: box, chat: chat)
+            .environment(\.openMacFile) { [id = box.item.id, chat] src in MacFiles.open(chat: chat, item: id, src: src) }
         case "ask": AskCard(item: box.item, chat: chat)
         case "notice": NoticeRow(item: box.item)
         case "turn": TurnFooter(item: box.item)

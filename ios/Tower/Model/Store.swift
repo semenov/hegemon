@@ -418,6 +418,38 @@ final class ChatModel: Identifiable {
         return img
     }
 
+    /// A file an answer links, `[name](path)`, from the Mac: it comes through the relay's file
+    /// store encrypted, is saved in a temporary folder of its own and deleted from the relay.
+    func macFile(item: String, src: String) async throws -> URL {
+        guard let store else { throw AppStore.StoreError.server("Not connected") }
+        var q = CharacterSet.urlQueryAllowed
+        q.remove(charactersIn: "&=+?#")
+        let d = try await store.call("GET", "/api/chats/\(id)/file?item=\(item.addingPercentEncoding(withAllowedCharacters: q) ?? item)"
+            + "&src=\(src.addingPercentEncoding(withAllowedCharacters: q) ?? src)", timeout: 300)
+        guard let ref = try JSONSerialization.jsonObject(with: d) as? [String: Any],
+              let url = (ref["url"] as? String).flatMap(URL.init(string:)),
+              let token = ref["token"] as? String,
+              let key = (ref["key"] as? String).flatMap({ Data(base64Encoded: $0) }),
+              let name = ref["name"] as? String else { throw AppStore.StoreError.server("The Mac sent no file") }
+        var req = URLRequest(url: url, timeoutInterval: 300)
+        req.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+        let (sealed, resp) = try await URLSession.shared.data(for: req)
+        guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw AppStore.StoreError.server("The relay didn't give the file") }
+        if let del = ref["del_token"] as? String {
+            var r = URLRequest(url: url)
+            r.httpMethod = "DELETE"
+            r.setValue("Bearer " + del, forHTTPHeaderField: "Authorization")
+            Task.detached { _ = try? await URLSession.shared.data(for: r) }
+        }
+        let plain = try ChaChaPoly.open(ChaChaPoly.SealedBox(combined: sealed), using: SymmetricKey(data: key))
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("files/" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let safe = name.replacingOccurrences(of: "/", with: "-")
+        let out = dir.appendingPathComponent(safe.isEmpty ? "file" : safe)
+        try plain.write(to: out)
+        return out
+    }
+
     /// The thinking blocks that follow each other from `box` on.
     func thinkingRun(_ box: ItemBox) -> [ItemBox] {
         guard var i = index[box.id], i < boxes.count, boxes[i] === box else { return [box] }

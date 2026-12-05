@@ -172,6 +172,12 @@ struct ToolCard: View {
             }
             .buttonStyle(.plain)
 
+            if let n = item.pictures, n > 0 {
+                PictureStrip(item: item.id, count: n, chat: chat)
+                    .padding(.horizontal, 10)
+                    .padding(.bottom, 10)
+            }
+
             if open || liveBody {
                 details
                     .padding(.horizontal, 10)
@@ -409,5 +415,63 @@ struct AgentSteps: View {
             .padding(10)
             .background(Theme.codeBg, in: .rect(cornerRadius: 10, style: .continuous))
         }
+    }
+}
+
+/// Pictures in a tool's result (a screenshot, a picture it read): thumbnails from the Mac, tap
+/// for full screen.
+struct PictureStrip: View {
+    let item: String
+    let count: Int
+    let chat: ChatModel
+    @State private var images: [Int: UIImage] = [:]
+    @State private var viewing = false
+    @State private var page = 0
+    @Namespace private var ns
+
+    private static let corner = RoundedRectangle(cornerRadius: 10, style: .continuous)
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(0..<count, id: \.self) { n in
+                    if let img = images[n] {
+                        Button {
+                            Haptics.tap()
+                            page = n
+                            viewing = true
+                        } label: {
+                            Image(uiImage: img).resizable().scaledToFill()
+                                .frame(width: thumbWidth(img), height: 120)
+                                .clipShape(Self.corner)
+                                .overlay(Self.corner.strokeBorder(Theme.line))
+                        }
+                        .buttonStyle(.plain)
+                        .matchedTransitionSource(id: n, in: ns) { $0.clipShape(Self.corner) }
+                        .accessibilityIdentifier("tool.picture")
+                    } else {
+                        Self.corner.fill(Theme.raised)
+                            .frame(width: 120, height: 120)
+                            .overlay(ProgressView().tint(Theme.muted))
+                    }
+                }
+            }
+        }
+        .task(id: item) {
+            for n in 0..<count where images[n] == nil {
+                if let img = await chat.fullImage(item: item, n: n) { images[n] = img }
+            }
+        }
+        .fullScreenCover(isPresented: $viewing) {
+            let shown = (0..<count).compactMap { images[$0] }
+            ImageViewer(thumbs: shown, page: $page) { n in shown.indices.contains(n) ? shown[n] : nil }
+                .navigationTransition(.zoom(sourceID: page, in: ns))
+        }
+    }
+
+    /// As wide as the picture's shape at 120 tall, within reason.
+    private func thumbWidth(_ img: UIImage) -> CGFloat {
+        guard img.size.height > 0 else { return 120 }
+        return min(max(120 * img.size.width / img.size.height, 60), 280)
     }
 }

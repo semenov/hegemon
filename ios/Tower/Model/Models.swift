@@ -71,6 +71,8 @@ struct Item: Codable, Identifiable, Equatable, Sendable {
     var input: JSONValue?
     var inputRaw: String?
     var result: String?
+    /// Pictures in a tool's result, kept on the Mac (fetched with `fullImage`).
+    var pictures: Int?
     var parent: String?
     var requestId: String?
     var answer: String?
@@ -79,7 +81,7 @@ struct Item: Codable, Identifiable, Equatable, Sendable {
     var error: String?
 
     enum CodingKeys: String, CodingKey {
-        case id, kind, text, state, ts, images, files, tool, input, result, parent, answer, error
+        case id, kind, text, state, ts, images, files, tool, input, result, pictures, parent, answer, error
         case toolId = "tool_id", inputRaw = "input_raw", requestId = "request_id"
         case durationMs = "duration_ms", costUsd = "cost_usd"
     }

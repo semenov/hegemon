@@ -16,3 +16,16 @@ func TestAnswerPictures(t *testing.T) {
 		t.Fatal(p)
 	}
 }
+
+func TestLinkedFile(t *testing.T) {
+	got := answerLinks("See [a.go:12](backend/a.go#L12) and [b](<x y.txt>) ![p](q.png)")
+	if !reflect.DeepEqual(got, []string{"backend/a.go#L12", "x y.txt", "q.png"}) {
+		t.Fatalf("%q", got)
+	}
+	if p := linkedFile("backend/a.go#L12", "/p"); p != "/p/backend/a.go" {
+		t.Fatal(p)
+	}
+	if p := linkedFile("a.go:12-20", "/p"); p != "/p/a.go" {
+		t.Fatal(p)
+	}
+}

@@ -33,7 +33,8 @@ type Item struct {
 	Input    json.RawMessage `json:"input,omitempty"`
 	InputRaw string          `json:"input_raw,omitempty"` // partial JSON while it streams
 	Result   string          `json:"result,omitempty"`
-	Parent   string          `json:"parent,omitempty"` // tool_use id of the subagent this belongs to
+	Pictures int             `json:"pictures,omitempty"` // in the result, kept as images/<chat>/<item>-<n>
+	Parent   string          `json:"parent,omitempty"`   // tool_use id of the subagent this belongs to
 	// ask
 	RequestID string `json:"request_id,omitempty"`
 	Answer    string `json:"answer,omitempty"`

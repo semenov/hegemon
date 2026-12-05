@@ -71,6 +71,8 @@ func callAPI(req rpcRequest) (status int, body any) {
 		return newUpload(req.Body)
 	case "GET chats :id image":
 		return chatImage(id, u.Query().Get("item"), u.Query().Get("n"))
+	case "GET chats :id file":
+		return sendFile(id, u.Query().Get("item"), u.Query().Get("src"))
 	case "GET chats :id picture":
 		return answerPicture(id, u.Query().Get("item"), u.Query().Get("src"))
 	case "GET commands":
@@ -613,9 +615,13 @@ func chatImage(chatID, itemID, nStr string) (int, any) {
 	if err != nil || n < 0 || itemID == "" {
 		return 400, errBody("bad request")
 	}
-	data, err := os.ReadFile(imagePath(chatID, itemID, n))
-	if err != nil {
+	path := imagePath(chatID, itemID, n)
+	if _, err := os.Stat(path); err != nil {
 		return 404, errBody("This picture isn't kept on the Mac")
+	}
+	data, err := preparePicture(path) // a tool's screenshot can be big
+	if err != nil {
+		return 404, errBody(err.Error())
 	}
 	return 200, map[string]string{"data": base64.StdEncoding.EncodeToString(data), "media_type": http.DetectContentType(data)}
 }
