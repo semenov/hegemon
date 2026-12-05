@@ -80,7 +80,8 @@ library), `MacFileLink` (opens a tool card's picture, then taps the last answer'
 file on the Mac, `[name](path)`, and waits for Quick Look, or Tower's own `MarkdownDoc` for `.md`), `WriteCard` (opens the last Write card and
 scrolls it into view), `PushTap` (with `TEST_RUNNER_TOWER_SHOTS`: writes `push-a|b|c` there, and the shell answers each
 with `xcrun simctl push`: the open chat's push hidden, another's shown, a tap from the home
-screen opens the chat), `ListStop` (no chat id: swipes the
+screen opens the chat), `CompactFold` (scrolls a compacted chat to the top, opens the summary, unfolds the earlier
+history), `ListStop` (no chat id: swipes the
 first chat, whose Claude must be running, and presses Stop; `TEST_RUNNER_TOWER_ROW=<n>` picks
 another row, counting the connection badge and the "Ideas" header). The simulator's photo
 library has sample photos; give the app access with
@@ -140,6 +141,13 @@ adds more): the stack isn't lazy, and an 83k-pt chat scrolled at ~40 fps with 1 
 - The chat list: project chats by recency, then "Ideas". A hangar-like "Running · N" section was
   tried and dropped (the user): Tower stops an idle Claude after 20 minutes (`reapIdle`) and
   `--resume` loses nothing that matters, so whether Claude is up says little.
+- Compaction (`backend/compact.go`; the user asked: after a compact, show the new context, the
+  old history on a tap): Claude's `compact_boundary` becomes a `compact` item, and its summary
+  (not on stdout: read from the transcript, the user message with `isCompactSummary`) goes into
+  `summary`. The app starts the chat at the last one, "What Claude remembers" (a few lines, all
+  on a tap), with "Earlier conversation · N messages" above that unfolds the rest. Older
+  "Conversation compacted" notices were turned into these at startup (`backfillCompacts`).
+  The snapshot still carries the whole chat; only the layout starts later.
 - Deleting a chat removes nothing from the Mac (the user asked): it leaves the list, its history
   moves to `chats/deleted/`, its pictures and files and Claude's transcript stay.
   Delete is at the bottom of the session panel (confirmed). Swiping a chat in the list gives Stop

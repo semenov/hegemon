@@ -668,7 +668,9 @@ func (c *Chat) onSystem(d *streamLine) {
 			text += fmt.Sprintf(": %s → %s tokens", shortTokens(m.PreTokens), shortTokens(m.PostTokens))
 			c.setContext(m.PostTokens, 0)
 		}
-		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: text})
+		it := &Item{ID: c.newID("n"), Kind: "compact", Text: text}
+		c.put(it)
+		go c.fetchSummary(it.ID, it.TS)
 	}
 }
 

@@ -20,7 +20,7 @@ import (
 
 type Item struct {
 	ID    string    `json:"id"`
-	Kind  string    `json:"kind"` // user | text | thinking | tool | ask | notice | turn
+	Kind  string    `json:"kind"` // user | text | thinking | tool | ask | notice | turn | compact
 	Text  string    `json:"text,omitempty"`
 	State string    `json:"state,omitempty"`
 	TS    time.Time `json:"ts"`
@@ -38,6 +38,8 @@ type Item struct {
 	// ask
 	RequestID string `json:"request_id,omitempty"`
 	Answer    string `json:"answer,omitempty"`
+	// compact: what Claude remembers from before (compact.go)
+	Summary string `json:"summary,omitempty"`
 	// turn
 	DurationMS int64   `json:"duration_ms,omitempty"`
 	CostUSD    float64 `json:"cost_usd,omitempty"`
@@ -194,6 +196,7 @@ func loadChats() {
 		}
 	}
 	renameOldIdeas()
+	backfillCompacts()
 	log.Printf("loaded %d chats", len(chats))
 }
 

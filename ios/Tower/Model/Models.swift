@@ -60,7 +60,7 @@ extension JSONEncoder {
 
 struct Item: Codable, Identifiable, Equatable, Sendable {
     var id: String
-    var kind: String // user | text | thinking | tool | ask | notice | turn
+    var kind: String // user | text | thinking | tool | ask | notice | turn | compact
     var text: String?
     var state: String?
     var ts: Date?
@@ -79,9 +79,11 @@ struct Item: Codable, Identifiable, Equatable, Sendable {
     var durationMs: Int?
     var costUsd: Double?
     var error: String?
+    /// compact: what Claude remembers from before, its own summary.
+    var summary: String?
 
     enum CodingKeys: String, CodingKey {
-        case id, kind, text, state, ts, images, files, tool, input, result, pictures, parent, answer, error
+        case id, kind, text, state, ts, images, files, tool, input, result, pictures, parent, answer, error, summary
         case toolId = "tool_id", inputRaw = "input_raw", requestId = "request_id"
         case durationMs = "duration_ms", costUsd = "cost_usd"
     }

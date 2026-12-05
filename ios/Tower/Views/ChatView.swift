@@ -20,20 +20,35 @@ struct ChatView: View {
     /// How many of the latest items are laid out. The chat is one plain VStack (a lazy one
     /// can't land exactly on the end), so a long chat would redraw all of it on every frame.
     @State private var window = ChatView.page
+    /// The history from before the last compact, folded until asked for.
+    @State private var showEarlier = false
     static let page = 120
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                if chat.truncated {
+                let all = chat.visible
+                // After a compact Claude works from its summary: the chat starts there, what came
+                // before is one row until it's asked for (the user asked).
+                let cut = showEarlier ? nil : all.lastIndex { $0.item.kind == "compact" }
+                let from = cut.map { Array(all[$0...]) } ?? all
+                let first = max(0, from.count - window)
+                let items = Array(from[first...])
+                let stamps = Array(TimeStamp.marks(from.map(\.item))[first...])
+                if chat.truncated && cut == nil && first == 0 {
                     Text("Earlier messages are on the Mac")
                         .font(.footnote).foregroundStyle(Theme.faint)
                         .frame(maxWidth: .infinity).padding(.bottom, 16)
                 }
-                let all = chat.visible
-                let first = max(0, all.count - window)
-                let items = Array(all[first...])
-                let stamps = Array(TimeStamp.marks(all.map(\.item))[first...])
+                if let cut, first == 0 {
+                    EarlierRow(count: all[..<cut].filter { $0.item.kind == "user" || $0.item.kind == "text" }.count) {
+                        let anchor = items.first?.id
+                        showEarlier = true
+                        window = all.count - cut + ChatView.page
+                        if let anchor { Task { @MainActor in position.scrollTo(id: anchor, anchor: .top) } }
+                    }
+                    .padding(.bottom, 20)
+                }
                 if first > 0 {
                     Button {
                         let anchor = items.first?.id
@@ -302,6 +317,7 @@ struct ItemRow: View {
             .environment(\.openMacFile) { [id = box.item.id, chat] src in MacFiles.open(chat: chat, item: id, src: src) }
         case "ask": AskCard(item: box.item, chat: chat)
         case "notice": NoticeRow(item: box.item)
+        case "compact": CompactCard(item: box.item)
         case "turn": TurnFooter(item: box.item)
         default: EmptyView()
         }
@@ -456,6 +472,81 @@ struct NoticeRow: View {
         }
         .foregroundStyle(error ? Theme.red : Theme.muted)
         .frame(maxWidth: .infinity, alignment: error ? .leading : .center)
+    }
+}
+
+/// The conversation above the last compact, folded: one row that unfolds it.
+struct EarlierRow: View {
+    let count: Int
+    let open: () -> Void
+
+    var body: some View {
+        Button(action: open) {
+            HStack(spacing: 8) {
+                Image(systemName: "chevron.up").font(.ui(12, .semibold))
+                Text("Earlier conversation · \(count) messages")
+                    .font(.ui(14, .medium))
+            }
+            .foregroundStyle(Theme.muted)
+            .padding(.horizontal, 16).padding(.vertical, 8)
+            .background(Theme.surface, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity)
+    }
+}
+
+/// Where Claude compacted the conversation: its summary, which is what it remembers of what
+/// came before. A few lines of it, all on a tap.
+struct CompactCard: View {
+    let item: Item
+    @State private var open = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Image(systemName: "rectangle.compress.vertical").font(.ui(13)).foregroundStyle(Theme.violet)
+                    Text("What Claude remembers").font(.ui(15, .semibold)).foregroundStyle(Theme.text)
+                }
+                if let t = item.text, let r = t.range(of: ": ") {
+                    Text("Compacted " + t[r.upperBound...]).font(.ui(12).monospacedDigit()).foregroundStyle(Theme.faint)
+                }
+            }
+            if let summary = item.summary, !summary.isEmpty {
+                if open {
+                    MarkdownView(text: summary)
+                } else {
+                    Text(Self.preview(summary))
+                        .font(.ui(14)).foregroundStyle(Theme.muted)
+                        .lineLimit(3)
+                }
+                Button {
+                    withAnimation(.snappy) { open.toggle() }
+                } label: {
+                    Text(open ? "Hide" : "Show the summary")
+                        .font(.ui(13.5, .medium)).foregroundStyle(Theme.violet)
+                }
+                .buttonStyle(.plain)
+            } else {
+                Text("Claude compacted the conversation; its summary isn't on the Mac.")
+                    .font(.ui(14)).foregroundStyle(Theme.muted)
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Theme.violet.opacity(0.35), lineWidth: 1))
+    }
+
+    /// The summary as plain words: no list numbers or markup, for a few lines of preview.
+    static func preview(_ s: String) -> String {
+        s.split(separator: "\n").map {
+            $0.trimmingCharacters(in: .whitespaces)
+                .replacingOccurrences(of: "**", with: "").replacingOccurrences(of: "`", with: "")
+                .replacing(/^(\d+\.|-)\s*/, with: "")
+        }
+        .filter { !$0.isEmpty }.joined(separator: " ")
     }
 }
 
