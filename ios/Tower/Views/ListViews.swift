@@ -390,7 +390,7 @@ struct DraftChatView: View {
             Text(isIdea ? "New idea" : name)
                 .font(.ui(30, .bold))
                 .foregroundStyle(Theme.text)
-            Text(isIdea ? "What's on your mind? It gets its own folder in ~/Ideas, named from your message, and can become a project later."
+            Text(isIdea ? "What's on your mind? It gets its own folder in ~/Ideas with a made-up name, like purple-unicorn, and can become a project later."
                  : create ? "A new folder in your projects. Tell Claude what to build in it."
                  : (info?.description ?? "What should Claude do here?"))
                 .font(.ui(16))

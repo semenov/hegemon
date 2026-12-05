@@ -124,9 +124,9 @@ adds more): the stack isn't lazy, and an 83k-pt chat scrolled at ~40 fps with 1 
   picking a project that has a chat opens it. Several chats per project would need git worktrees.
 - Ideas (`backend/ideas.go`; the user asked: ideas to research before they have a name or a
   folder, and tasks on the Mac that belong to no project): "New idea" at the top of the project
-  picker. Each idea is its own chat in its own folder, `~/Ideas/<date>-<slug>` (`ideas_dir`),
-  with the title and the English slug from Haiku (`claude -p --model haiku`, ~2 s before Claude
-  starts; the user wanted the folder name to say what it's about). `~/Ideas/CLAUDE.md` tells
+  picker. Each idea is its own chat in its own folder with a made-up name, `~/Ideas/purple-unicorn`
+  (`ideas_dir`; an adjective and an animal, the folder's name is the chat's). The user chose these
+  over titles from the message (Haiku's were long and cut off in the header). `~/Ideas/CLAUDE.md` tells
   Claude what these are. They're listed under "Ideas" below the projects. "Make it a project"
   in the session panel moves the folder to `~/Dev/<name>` and Claude's transcript folder with
   it (`~/.claude/projects/<real path, non-alphanumerics as ->`), so the conversation goes on.

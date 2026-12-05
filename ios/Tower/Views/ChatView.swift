@@ -1439,9 +1439,7 @@ struct SessionSheet: View {
                 }
                 if chat.meta.idea == true {
                     action("Make it a project", icon: "folder.badge.plus", color: Theme.accent) {
-                        // The idea's folder without its date: 2026-12-05-local-code-model → local-code-model
-                        let f = chat.meta.project
-                        projectName = f.range(of: #"^\d{4}-\d{2}-\d{2}-"#, options: .regularExpression).map { String(f[$0.upperBound...]) } ?? f
+                        projectName = chat.meta.project // its made-up name, to keep or replace
                         naming = true
                     }
                     .disabled(chat.state.busy)
