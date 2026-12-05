@@ -269,7 +269,8 @@ struct ChatView: View {
                 .padding(.vertical, 5)
                 .titleGlass()
             }
-            ToolbarItem(placement: .topBarTrailing) { menu }
+            // Its own glass circle: the bar's shared glass pads it into an oval (the user saw it).
+            ToolbarItem(placement: .topBarTrailing) { menu }.ownGlass()
         }
         #endif
         .alert("Couldn't make it a project", isPresented: Binding(get: { promoteError != nil }, set: { if !$0 { promoteError = nil } })) {
@@ -308,7 +309,10 @@ struct ChatView: View {
         } label: {
             // The context is under the name now; the button is the 5-hour limit (the user asked).
             LimitRing(fiveHour: store.limits?.fiveHour)
+                .frame(width: 44, height: 44)
+                .circleGlass()
         }
+        .buttonStyle(.plain)
         .accessibilityIdentifier("chat.menu")
         .sessionSheet(self)
         #endif
@@ -1594,7 +1598,7 @@ struct LimitRing: View {
                 .lineLimit(1)
                 .padding(.horizontal, 4)
         }
-        .frame(width: 34, height: 34)
+        .frame(width: 32, height: 32)
         .animation(.smooth(duration: 0.5), value: fiveHour)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("5-hour limit \(fiveHour.map(ChatView.percent) ?? "unknown")")
@@ -1884,6 +1888,27 @@ extension View {
             glassEffect(.regular, in: .capsule)
         } else {
             background(Theme.raised.opacity(0.9), in: Capsule())
+        }
+    }
+}
+
+extension View {
+    @ViewBuilder func circleGlass() -> some View {
+        if #available(iOS 26, *) {
+            glassEffect(.regular.interactive(), in: .circle)
+        } else {
+            background(Theme.raised.opacity(0.9), in: Circle())
+        }
+    }
+}
+
+extension ToolbarContent {
+    /// Without the bar's shared glass behind it (iOS 26), for an item that draws its own.
+    @ToolbarContentBuilder func ownGlass() -> some ToolbarContent {
+        if #available(iOS 26, *) {
+            sharedBackgroundVisibility(.hidden)
+        } else {
+            self
         }
     }
 }
