@@ -1590,8 +1590,15 @@ struct LimitRing: View {
                 .rotationEffect(.degrees(-90))
                 .opacity(fiveHour == nil ? 0 : 1)
                 .shadow(color: color.opacity(0.6), radius: 3)
-            Text(fiveHour.map(ChatView.percent) ?? "—")
-                .font(.ui(11, .semibold).monospacedDigit())
+            // JetBrains Mono, the percent sign smaller (in Exo 2 it looked crooked, the user said).
+            Group {
+                if let f = fiveHour {
+                    Text("\(Int((f * 100).rounded()))") + Text("%").font(.code(8, .semibold))
+                } else {
+                    Text("—")
+                }
+            }
+                .font(.code(11, .semibold))
                 .foregroundStyle(fiveHour == nil ? Theme.muted : Theme.text)
                 .contentTransition(.numericText())
                 .minimumScaleFactor(0.7)
