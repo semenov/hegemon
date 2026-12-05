@@ -80,7 +80,7 @@ library), `MacFileLink` (opens a tool card's picture, then taps the last answer'
 file on the Mac, `[name](path)`, and waits for Quick Look, or Tower's own `MarkdownDoc` for `.md`), `WriteCard` (opens the last Write card and
 scrolls it into view), `PushTap` (with `TEST_RUNNER_TOWER_SHOTS`: writes `push-a|b|c` there, and the shell answers each
 with `xcrun simctl push`: the open chat's push hidden, another's shown, a tap from the home
-screen opens the chat), `CompactFold` (scrolls a compacted chat to the top, opens the summary, unfolds the earlier
+screen opens the chat), `ModelMenu` (opens the composer's model menu, picks Sonnet, opens "More models"), `CompactFold` (scrolls a compacted chat to the top, opens the summary, unfolds the earlier
 history), `ListStop` (no chat id: swipes the
 first chat, whose Claude must be running, and presses Stop; `TEST_RUNNER_TOWER_ROW=<n>` picks
 another row, counting the connection badge and the "Ideas" header). The simulator's photo
@@ -150,6 +150,12 @@ adds more): the stack isn't lazy, and an 83k-pt chat scrolled at ~40 fps with 1 
   The snapshot starts at the last compact too (the tower chat: 35 KB instead of 930 KB
   compressed), with `earlier`, the messages left on the Mac; the row fetches them,
   `GET /api/chats/:id/earlier?before=<item>`, as much as fits a frame.
+- Models (`backend/models.go`; the user asked): the list is Claude Code's own, from its answer to
+  `initialize` on stream-json (as the Agent SDK's supportedModels(); no model call), asked at
+  startup and every 6 hours, kept in `models.json`, `GET /api/models`. The composer's menu shows
+  it in Claude Code's order (`.menuOrder(.fixed)`), names with descriptions, older ones under
+  "More models"; the pill names the chosen model from it at once ("Sonnet 5.5"), then what
+  Claude reports (`model_id`, cleared on a switch). `ModelMenu` drives it.
 - Deleting a chat removes nothing from the Mac (the user asked): it leaves the list, its history
   moves to `chats/deleted/`, its pictures and files and Claude's transcript stay.
   Delete is at the bottom of the session panel (confirmed). Swiping a chat in the list gives Stop

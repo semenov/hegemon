@@ -408,7 +408,7 @@ struct DraftChatView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             Composer(project: name, busy: false, autofocus: true, onSend: { text, images, files in
                 start(text, images, files)
-            }, model: (model, Models.label((model, nil)), { model = $0 }))
+            }, model: (model, Models.label((model, nil), list: store.models), { model = $0 }))
             .disabled(sending)
             .readable()
             #if targetEnvironment(macCatalyst)

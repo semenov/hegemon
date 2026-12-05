@@ -196,7 +196,7 @@ struct ChatView: View {
                 withAnimation(.smooth(duration: 0.3)) { position.scrollTo(edge: .bottom) }
                 chat.send(text, images: images, files: files)
             }, onStop: chat.interrupt,
-            model: (chat.meta.model ?? "", Models.label((chat.meta.model, chat.meta.modelId)), { chat.setModel($0) }))
+            model: (chat.meta.model ?? "", Models.label((chat.meta.model, chat.meta.modelId), list: store.models), { chat.setModel($0) }))
             .readable()
             #if targetEnvironment(macCatalyst)
             .padding(.bottom, 16) // no home indicator's margin below it on the Mac, as New chat
@@ -924,9 +924,24 @@ struct Composer: View {
     }
 
     private func modelPill(_ m: (id: String, label: String, set: (String) -> Void)) -> some View {
-        Menu {
-            Picker("Model", selection: Binding(get: { m.id }, set: { m.set($0) })) {
-                ForEach(Models.choices, id: \.id) { Text($0.label).tag($0.id) }
+        // The Mac's list, with what each is for; older ones under "More models". The default is
+        // no model ("" for the Mac).
+        let list = store.models.isEmpty ? Models.fallback : store.models
+        let chosen = m.id.isEmpty ? "default" : m.id
+        func item(_ x: ModelInfo) -> some View {
+            Button {
+                m.set(x.value == "default" ? "" : x.value)
+            } label: {
+                if x.value == chosen { Image(systemName: "checkmark") }
+                Text(x.value == "default" ? "Default" : x.displayName) // "(recommended)" wrapped
+                if let d = x.description { Text(d) }
+            }
+        }
+        return Menu {
+            ForEach(list.filter { $0.overflow != true }) { item($0) }
+            let more = list.filter { $0.overflow == true }
+            if !more.isEmpty {
+                Menu("More models") { ForEach(more) { item($0) } }
             }
         } label: {
             Text(m.label)
@@ -936,6 +951,7 @@ struct Composer: View {
                 .frame(height: 36)
                 .background(Theme.raised, in: Capsule())
         }
+        .menuOrder(.fixed) // as Claude Code lists them; opening upward, iOS would turn them around
     }
 
     var body: some View {
@@ -1535,6 +1551,7 @@ struct SessionSheet: View {
     let chat: ChatModel
     let limits: Limits?
     let act: (Action) -> Void
+    @Environment(AppStore.self) private var store
     @State private var height: CGFloat = 420
     @State private var confirmReset = false
     @State private var confirmDelete = false
@@ -1546,7 +1563,7 @@ struct SessionSheet: View {
             HStack(alignment: .firstTextBaseline) {
                 Text("Session").font(.ui(20, .semibold)).foregroundStyle(Theme.text)
                 Spacer()
-                if let m = chat.meta.modelId { Text(Self.modelName(m)).font(.ui(14, .medium)).foregroundStyle(Theme.violet) }
+                if let m = chat.meta.modelId { Text(Models.label((nil, m), list: store.models)).font(.ui(14, .medium)).foregroundStyle(Theme.violet) }
             }
 
             VStack(spacing: 18) {
@@ -1651,15 +1668,6 @@ struct SessionSheet: View {
                 .background(Theme.raised, in: .rect(cornerRadius: 15, style: .continuous))
         }
         .buttonStyle(.plain)
-    }
-
-    /// "claude-opus-5-5" → "Opus 5.5".
-    static func modelName(_ id: String) -> String {
-        var parts = id.replacingOccurrences(of: "claude-", with: "").split(separator: "-").map(String.init)
-        guard let name = parts.first else { return id }
-        parts.removeFirst()
-        let version = parts.prefix { $0.allSatisfy(\.isNumber) && $0.count <= 2 }.joined(separator: ".")
-        return name.prefix(1).uppercased() + name.dropFirst() + (version.isEmpty ? "" : " " + version)
     }
 
     static func inTime(_ d: Date) -> String {

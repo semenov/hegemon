@@ -17,6 +17,8 @@ final class AppStore {
     var listLoaded = false
     var limits: Limits?
     var projects: [Project] = []
+    /// The models Claude Code offers on the Mac.
+    var models: [ModelInfo] = []
     var commands: [String: [SlashCommand]] = [:]
 
     @ObservationIgnored private var conn: RelayConnection?
@@ -100,6 +102,7 @@ final class AppStore {
             try await call("SUB", "/chats/\(id)", body: ["after": m.seq], timeout: 15)
         }
         Task { await loadProjects() }
+        Task { await loadModels() }
     }
 
     // MARK: Push notifications
@@ -161,6 +164,12 @@ final class AppStore {
         guard let data = try? await call("GET", "/api/projects"),
               let ps = try? Coding.decoder.decode([Project].self, from: data) else { return }
         projects = ps
+    }
+
+    func loadModels() async {
+        guard let data = try? await call("GET", "/api/models"),
+              let ms = try? Coding.decoder.decode([ModelInfo].self, from: data), !ms.isEmpty else { return }
+        models = ms
     }
 
     func loadCommands(project: String) async {

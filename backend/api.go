@@ -47,6 +47,8 @@ func callAPI(req rpcRequest) (status int, body any) {
 	switch route {
 	case "GET version":
 		return 200, map[string]any{"api": apiVersion, "name": conf().MacName}
+	case "GET models":
+		return 200, availableModels()
 	case "GET projects":
 		return 200, listProjects()
 	case "GET chats":
@@ -432,6 +434,11 @@ func patchChat(id string, body json.RawMessage) (int, any) {
 		label := *in.Model
 		if label == "" {
 			label = "the default model"
+		}
+		for _, m := range availableModels() {
+			if m.Value == *in.Model && m.Value != "default" {
+				label = m.Name // Sonnet 5.5
+			}
 		}
 		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "Switched to " + label})
 	}

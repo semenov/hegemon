@@ -76,6 +76,7 @@ func serve() {
 	loadChats()
 	go reapIdle()
 	go describeLoop()
+	go modelsLoop()
 	pushSender()
 	log.Printf("tower serve: projects in %s, permission mode %s", c.ProjectsDir, c.PermissionMode)
 	runRelay(c.Relay)

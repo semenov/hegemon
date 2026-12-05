@@ -250,20 +250,45 @@ enum Coding {
     nonisolated(unsafe) static let isoPlain = ISO8601DateFormatter()
 }
 
+/// A model Claude Code offers (GET /api/models; the Mac asks Claude Code for the list).
+struct ModelInfo: Codable, Equatable, Sendable, Identifiable {
+    var value: String           // what the chat's model is set to; "default" is no model
+    var resolvedModel: String   // claude-sonnet-5-5
+    var displayName: String     // Sonnet 5.5
+    var description: String?
+    var overflow: Bool?         // older ones, under "More models"
+    var id: String { value }
+}
+
 /// Short model names for the UI.
 enum Models {
-    static let choices: [(id: String, label: String)] = [("", "Default"), ("opus", "Opus"), ("sonnet", "Sonnet"), ("haiku", "Haiku")]
+    /// Before the Mac has sent its list.
+    static let fallback: [ModelInfo] = [("default", "Default"), ("opus", "Opus"), ("sonnet", "Sonnet"), ("haiku", "Haiku")]
+        .map { ModelInfo(value: $0.0, resolvedModel: "", displayName: $0.1) }
 
-    static func label(_ meta: (model: String?, modelId: String?)) -> String {
+    /// The name to show: the model Claude said it runs, else the one chosen, by the Mac's list
+    /// ("sonnet" → "Sonnet 5.5" before the first answer; the default → what it is now).
+    static func label(_ meta: (model: String?, modelId: String?), list: [ModelInfo]) -> String {
+        let named = list.filter { $0.value != "default" }
         if let id = meta.modelId, !id.isEmpty {
-            // claude-opus-5-5 → Opus 5.5
-            let parts = id.replacingOccurrences(of: "claude-", with: "").split(separator: "-")
-            if let name = parts.first {
-                let ver = parts.dropFirst().prefix(2).filter { $0.allSatisfy(\.isNumber) }.joined(separator: ".")
-                return name.capitalized + (ver.isEmpty ? "" : " " + ver)
-            }
+            if let m = named.first(where: { $0.resolvedModel == id }) { return m.displayName }
+            return parse(id)
         }
-        if let m = meta.model, !m.isEmpty { return m.capitalized }
-        return "Default"
+        let chosen = meta.model ?? ""
+        if chosen.isEmpty || chosen == "default" {
+            if let d = list.first(where: { $0.value == "default" }),
+               let m = named.first(where: { $0.resolvedModel == d.resolvedModel }) { return m.displayName }
+            return "Default"
+        }
+        if let m = list.first(where: { $0.value == chosen }) { return m.displayName }
+        return chosen.hasPrefix("claude-") ? parse(chosen) : chosen.capitalized
+    }
+
+    /// claude-opus-5-5 → Opus 5.5
+    static func parse(_ id: String) -> String {
+        let parts = id.replacingOccurrences(of: "claude-", with: "").split(separator: "-")
+        guard let name = parts.first else { return id }
+        let ver = parts.dropFirst().prefix(2).filter { $0.allSatisfy(\.isNumber) && $0.count <= 2 }.joined(separator: ".")
+        return name.capitalized + (ver.isEmpty ? "" : " " + ver)
     }
 }
