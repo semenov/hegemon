@@ -421,6 +421,7 @@ func patchChat(id string, body json.RawMessage) (int, any) {
 	}
 	if in.Model != nil && *in.Model != c.meta.Model {
 		c.meta.Model = *in.Model
+		c.meta.ModelID = "" // what Claude reported was the old one; the next answer says the new one
 		if c.proc != nil {
 			m := any(*in.Model)
 			if *in.Model == "" {

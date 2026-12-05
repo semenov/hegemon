@@ -694,6 +694,7 @@ final class ChatModel: Identifiable {
     func setModel(_ model: String) {
         Haptics.tap()
         meta.model = model
+        meta.modelId = nil // the old model's; the composer shows the choice until Claude names the new one
         Task { try? await store?.call("PATCH", "/api/chats/\(id)", body: ["model": model]) }
     }
 }
