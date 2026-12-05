@@ -140,7 +140,7 @@ struct ChatView: View {
         }
         .animation(.snappy, value: atBottom)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            Composer(project: chat.meta.project, busy: chat.state.busy, onSend: { text, images, files in
+            Composer(project: chat.meta.project, chatID: chat.id, busy: chat.state.busy, onSend: { text, images, files in
                 follow = true
                 withAnimation(.smooth(duration: 0.3)) { position.scrollTo(edge: .bottom) }
                 chat.send(text, images: images, files: files)
@@ -691,12 +691,20 @@ struct AmberCircle: ButtonStyle {
 struct Composer: View {
     @Environment(AppStore.self) private var store
     let project: String
+    /// The open chat (none in a draft): dictation takes its words as a hint.
+    var chatID: String? = nil
     let busy: Bool
     var autofocus = false
     let onSend: (String, [Attachment], [FileAttachment]) -> Void
     var onStop: () -> Void = {}
 
     @State private var text = ""
+    @State private var dictation = Dictation()
+    /// The text before dictation started; what's dictated goes after it.
+    @State private var dictationBase = ""
+    /// Send pressed while dictating: send once the final text is in.
+    @State private var sendAfterDictation = false
+    @Environment(\.scenePhase) private var scenePhase
     @State private var images: [Attachment] = []
     @State private var files: [FileAttachment] = []
     @State private var importing = false
@@ -862,7 +870,7 @@ struct Composer: View {
                     if !expanded {
                         plusButton.matchedGeometryEffect(id: "plus", in: ns)
                     }
-                    TextField(busy ? "Queue a message" : "Message Claude", text: $text, axis: .vertical)
+                    TextField(dictation.active && text.isEmpty ? "Listening…" : busy ? "Queue a message" : "Message Claude", text: $text, axis: .vertical)
                         .font(.ui(17))
                         .foregroundStyle(Theme.text)
                         .lineLimit(expanded ? 1...10 : 1...3)
@@ -887,7 +895,33 @@ struct Composer: View {
                         .padding(.vertical, expanded ? 8 : max(2, (36 - Fonts.ui(17).lineHeight) / 2))
                         .padding(.leading, expanded ? 8 : 0)
                         .tint(Theme.accent)
+                        .disabled(dictation.active) // the text is the Mac's until it's final
+                        // While dictating, the newest words: the field would show the first lines.
+                        .opacity(dictation.active ? 0 : 1)
+                        .overlay(alignment: .bottomLeading) {
+                            if dictation.active {
+                                // All of it, bottom-aligned in the field's box and clipped: the
+                                // last lines show whole (truncationMode cut the middle instead).
+                                Text(text.isEmpty ? "Listening…" : text)
+                                    .font(.ui(17))
+                                    .foregroundStyle(text.isEmpty ? Theme.faint : Theme.text)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(.vertical, expanded ? 8 : max(2, (36 - Fonts.ui(17).lineHeight) / 2))
+                                    .padding(.leading, expanded ? 8 : 0)
+                                    .frame(maxHeight: .infinity, alignment: .bottom)
+                                    .clipped()
+                                    .mask { // the line cut at the top fades out
+                                        VStack(spacing: 0) {
+                                            LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 10)
+                                            Rectangle()
+                                        }
+                                    }
+                                    .allowsHitTesting(false)
+                            }
+                        }
                     if !expanded {
+                        micButton.matchedGeometryEffect(id: "mic", in: ns)
                         sendButton.matchedGeometryEffect(id: "send", in: ns)
                     }
                 }
@@ -902,7 +936,10 @@ struct Composer: View {
                             .allowsHitTesting(expanded)
                     }
                     Spacer(minLength: 0)
-                    if expanded { sendButton.matchedGeometryEffect(id: "send", in: ns) }
+                    if expanded {
+                        micButton.matchedGeometryEffect(id: "mic", in: ns)
+                        sendButton.matchedGeometryEffect(id: "send", in: ns)
+                    }
                 }
                 .frame(height: expanded ? nil : 0, alignment: .top)
                 .padding(.top, expanded ? 8 : 0)
@@ -957,8 +994,29 @@ struct Composer: View {
             Button("OK", role: .cancel) {}
         } message: { Text(fileError ?? "") }
         .onChange(of: picks) { load() }
+        .onChange(of: dictation.phase) {
+            if dictation.phase == .idle, sendAfterDictation {
+                sendAfterDictation = false
+                send()
+            }
+        }
+        .onChange(of: scenePhase) { if scenePhase == .background { dictation.finish() } }
+        .onDisappear { dictation.cancel() }
+        .alert("Dictation", isPresented: Binding(get: { dictation.error != nil }, set: { if !$0 { dictation.error = nil } })) {
+            Button("OK", role: .cancel) { sendAfterDictation = false }
+        } message: { Text(dictation.error ?? "") }
         .onAppear { if autofocus { focused = true } }
         #if DEBUG
+        .task {
+            // -demoDictate <seconds>: tap the mic after 3 s, stop after that many seconds.
+            let secs = UserDefaults.standard.double(forKey: "demoDictate")
+            guard secs > 0 else { return }
+            try? await Task.sleep(for: .seconds(3))
+            dictationBase = text
+            dictation.start(store: store, chat: chatID) { said in text = dictationBase + said }
+            try? await Task.sleep(for: .seconds(secs))
+            dictation.finish()
+        }
         .task {
             // -demoKeyboard: open the keyboard, then close it, to check the motion on video.
             guard UserDefaults.standard.bool(forKey: "demoKeyboard") else { return }
@@ -1022,7 +1080,7 @@ struct Composer: View {
         }
     }
 
-    private var canSend: Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !images.isEmpty || !files.isEmpty }
+    private var canSend: Bool { dictation.phase == .recording || !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !images.isEmpty || !files.isEmpty }
 
     private func addFiles(_ urls: [URL]) {
         var added: [FileAttachment] = []
@@ -1053,6 +1111,11 @@ struct Composer: View {
     }
 
     private func send() {
+        if dictation.active {
+            sendAfterDictation = true
+            dictation.finish()
+            return
+        }
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard canSend else { return }
         onSend(t, images, files)
@@ -1062,6 +1125,44 @@ struct Composer: View {
         text = ""
         withAnimation(.snappy) { images = []; files = [] }
         picks = []
+    }
+
+    /// Dictation: tap to talk, the text grows in the field as the Mac's Whisper hears it; tap
+    /// again to stop (or send, which stops first). Mint while it listens, the ring follows
+    /// the voice.
+    private var micButton: some View {
+        Button {
+            switch dictation.phase {
+            case .idle:
+                let t = text
+                dictationBase = t.isEmpty || t.hasSuffix(" ") || t.hasSuffix("\n") ? t : t + " "
+                dictation.start(store: store, chat: chatID) { said in
+                    text = dictationBase + said
+                }
+            case .recording: dictation.finish()
+            case .starting: dictation.cancel()
+            case .finishing: break
+            }
+        } label: {
+            ZStack {
+                if dictation.phase == .recording {
+                    Circle().fill(Theme.accent.opacity(0.28))
+                        .scaleEffect(1 + CGFloat(dictation.level) * 0.55)
+                        .animation(.easeOut(duration: 0.12), value: dictation.level)
+                    Circle().fill(Theme.accent)
+                    RoundedRectangle(cornerRadius: 3).fill(Theme.ground).frame(width: 12, height: 12)
+                } else if dictation.phase == .idle {
+                    Circle().fill(Theme.raised)
+                    Image(systemName: "mic.fill").font(.ui(16, .semibold)).foregroundStyle(Theme.muted)
+                } else {
+                    Circle().fill(Theme.raised)
+                    ProgressView().controlSize(.small).tint(Theme.accent)
+                }
+            }
+            .frame(width: 36, height: 36)
+        }
+        .accessibilityIdentifier("composer.mic")
+        .accessibilityLabel(dictation.phase == .recording ? "Stop dictation" : "Dictate")
     }
 
     @ViewBuilder private var sendButton: some View {
