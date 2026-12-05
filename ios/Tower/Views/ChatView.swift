@@ -929,10 +929,8 @@ struct Composer: View {
         let list = store.models.isEmpty ? Models.fallback : store.models
         let chosen = m.id.isEmpty ? "default" : m.id
         func item(_ x: ModelInfo) -> some View {
-            Button {
-                m.set(x.value == "default" ? "" : x.value)
-            } label: {
-                if x.value == chosen { Image(systemName: "checkmark") }
+            // A toggle: the menu puts its check in its own column (an image pushed the text over).
+            Toggle(isOn: Binding(get: { x.value == chosen }, set: { _ in m.set(x.value == "default" ? "" : x.value) })) {
                 Text(x.value == "default" ? "Default" : x.displayName) // "(recommended)" wrapped
                 if let d = x.description { Text(d) }
             }
