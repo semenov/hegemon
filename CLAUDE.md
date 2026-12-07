@@ -217,7 +217,9 @@ adds more): the stack isn't lazy, and an 83k-pt chat scrolled at ~40 fps with 1 
   science-fiction paperback (the user's pick, after glossy "Jony Ive" versions they called "way off"):
   flat colour, a pink-to-violet sun cut by widening slits, the citadel's needle black against it with
   the mint beacon on top, stars and four-pointed sparkles, pink/violet/mint stripes in the ground,
-  print grain. Tower's icon was a bright control tower against a twilight.
+  print grain. Drawn bold for the home screen (the first, finer version turned to noise there):
+  a big sun, few thick slits, a thick needle, three big sparkles, a brighter violet sky, wide
+  stripes. Check a 180 px copy (`sips -Z 180`). Tower's icon was a bright control tower against a twilight.
 - Streaming should feel smooth: text is revealed on a CADisplayLink (`FrameTicker`, 120 Hz,
   `CADisableMinimumFrameDurationOnPhone`) by time, with a fading newest edge (`ItemBox.fade`,
   `Prose.applyFade`); the chat follows growth with a spring and stops following while the user

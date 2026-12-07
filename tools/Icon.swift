@@ -14,7 +14,7 @@ extension Color {
 
 let mint = Color(hex: 0x5CF2CF), violet = Color(hex: 0x9D8CFF), pink = Color(hex: 0xFF6BA8)
 let ink = Color(hex: 0x111014)
-let horizon: CGFloat = 742
+let horizon: CGFloat = 724
 
 /// Deterministic random numbers, so every run draws the same stars and grain.
 struct Rand {
@@ -28,13 +28,13 @@ struct Rand {
 /// The sun, cut by dark slits that widen toward the horizon.
 struct Sun: View {
     var body: some View {
-        let d: CGFloat = 600
+        let d: CGFloat = 800
         ZStack {
             Circle().fill(LinearGradient(colors: [Color(hex: 0xFFB0C8), pink, Color(hex: 0xB070F0), violet],
                                          startPoint: .top, endPoint: .bottom))
-            ForEach(0..<7) { i in
-                let y = 0.36 * d + CGFloat(i) * 34 + CGFloat(i * i) * 2
-                Rectangle().fill(Color(hex: 0x1E1830)).frame(width: d, height: 4 + CGFloat(i) * 4)
+            ForEach(0..<4) { i in
+                let y = 0.42 * d + CGFloat(i) * 62
+                Rectangle().fill(Color(hex: 0x2A1D4C)).frame(width: d, height: 14 + CGFloat(i) * 8)
                     .position(x: d / 2, y: y)
             }
         }
@@ -49,19 +49,19 @@ struct Needle: Shape {
         var p = Path()
         let cx: CGFloat = 512
         // shaft, flaring into the ground
-        p.move(to: CGPoint(x: cx - 18, y: 330))
-        p.addLine(to: CGPoint(x: cx + 18, y: 330))
-        p.addCurve(to: CGPoint(x: cx + 120, y: horizon), control1: CGPoint(x: cx + 22, y: 560),
-                   control2: CGPoint(x: cx + 40, y: 700))
-        p.addLine(to: CGPoint(x: cx - 120, y: horizon))
-        p.addCurve(to: CGPoint(x: cx - 18, y: 330), control1: CGPoint(x: cx - 40, y: 700),
-                   control2: CGPoint(x: cx - 22, y: 560))
+        p.move(to: CGPoint(x: cx - 34, y: 330))
+        p.addLine(to: CGPoint(x: cx + 34, y: 330))
+        p.addCurve(to: CGPoint(x: cx + 190, y: horizon), control1: CGPoint(x: cx + 38, y: 540),
+                   control2: CGPoint(x: cx + 70, y: 680))
+        p.addLine(to: CGPoint(x: cx - 190, y: horizon))
+        p.addCurve(to: CGPoint(x: cx - 34, y: 330), control1: CGPoint(x: cx - 70, y: 680),
+                   control2: CGPoint(x: cx - 38, y: 540))
         p.closeSubpath()
-        // the deck: a lens, wide and thin
-        p.addEllipse(in: CGRect(x: cx - 150, y: 318, width: 300, height: 54))
-        p.addEllipse(in: CGRect(x: cx - 70, y: 286, width: 140, height: 60))
+        // the deck: a lens, wide and thin, and its dome
+        p.addEllipse(in: CGRect(x: cx - 210, y: 300, width: 420, height: 84))
+        p.addEllipse(in: CGRect(x: cx - 100, y: 252, width: 200, height: 96))
         // mast
-        p.addRect(CGRect(x: cx - 5, y: 196, width: 10, height: 100))
+        p.addRect(CGRect(x: cx - 9, y: 170, width: 18, height: 100))
         return p
     }
 }
@@ -70,18 +70,13 @@ struct Icon: View {
     var body: some View {
         ZStack {
             // night sky, warming to violet at the horizon
-            LinearGradient(stops: [.init(color: Color(hex: 0x141318), location: 0),
-                                   .init(color: Color(hex: 0x1F1A33), location: 0.5),
-                                   .init(color: Color(hex: 0x3A2A5E), location: 0.72)],
+            LinearGradient(stops: [.init(color: Color(hex: 0x1A1430), location: 0),
+                                   .init(color: Color(hex: 0x33245E), location: 0.45),
+                                   .init(color: Color(hex: 0x5A3A8E), location: 0.7)],
                            startPoint: .top, endPoint: .bottom)
             Canvas { ctx, _ in
-                var r = Rand(seed: 7)
-                for _ in 0..<90 {
-                    let x = r.next() * 1024, y = r.next() * 600, s = 1.5 + r.next() * 3.5
-                    ctx.fill(Path(ellipseIn: CGRect(x: x, y: y, width: s, height: s)), with: .color(.white.opacity(0.35 + r.next() * 0.5)))
-                }
                 // a few four-pointed stars
-                for (x, y, s) in [(170.0, 170.0, 26.0), (860.0, 120.0, 20.0), (800.0, 330.0, 14.0), (120.0, 420.0, 12.0)] {
+                for (x, y, s) in [(176.0, 190.0, 46.0), (850.0, 150.0, 34.0), (860.0, 420.0, 22.0)] {
                     var p = Path()
                     p.move(to: CGPoint(x: x, y: y - s)); p.addQuadCurve(to: CGPoint(x: x + s, y: y), control: CGPoint(x: x, y: y))
                     p.addQuadCurve(to: CGPoint(x: x, y: y + s), control: CGPoint(x: x, y: y))
@@ -90,20 +85,20 @@ struct Icon: View {
                     ctx.fill(p, with: .color(Color(hex: 0xEFFFFA)))
                 }
             }
-            Sun().position(x: 512, y: horizon - 110)
+            Sun().position(x: 512, y: horizon - 70)
             // ground
             Rectangle().fill(ink).frame(height: 1024 - horizon).position(x: 512, y: horizon + (1024 - horizon) / 2)
             // the decade's stripes, along the horizon
-            VStack(spacing: 10) {
-                Rectangle().fill(pink).frame(height: 16)
-                Rectangle().fill(violet).frame(height: 16)
-                Rectangle().fill(mint).frame(height: 16)
+            VStack(spacing: 18) {
+                Rectangle().fill(pink).frame(height: 34)
+                Rectangle().fill(violet).frame(height: 34)
+                Rectangle().fill(mint).frame(height: 34)
             }
             .position(x: 512, y: horizon + (1024 - horizon) / 2)
             Needle().fill(ink)
             // the beacon
-            Circle().fill(mint.opacity(0.55)).frame(width: 110, height: 110).blur(radius: 22).position(x: 512, y: 192)
-            Circle().fill(Color(hex: 0xE8FFF9)).frame(width: 30, height: 30).position(x: 512, y: 192)
+            Circle().fill(mint.opacity(0.7)).frame(width: 190, height: 190).blur(radius: 34).position(x: 512, y: 160)
+            Circle().fill(Color(hex: 0xE8FFF9)).frame(width: 58, height: 58).position(x: 512, y: 160)
             // print grain
             Canvas { ctx, size in
                 var r = Rand(seed: 42)
