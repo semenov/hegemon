@@ -15,8 +15,8 @@ Support/tower`, the log, the relay's volume on thor (`ship-tower-data`), `TOWER_
 The relay moved to `hegemon.semenov.ai` on Dec 8 (`homebase rename`, homebase 0.9.0);
 `tower.semenov.ai` is still an alias of it (not a redirect: WebSockets don't follow one), and
 the Mac's config and the apps' saved Macs move to the new address by themselves (`oldRelays`).
-Once nothing uses the old one: `homebase alias rm tower.semenov.ai` in `relay/`. Every Mac that
-deploys to thor needs homebase 0.9.0+, or an older one drops the alias. Prose below still
+Once nothing uses the old one: `homebase alias rm tower.semenov.ai` in `relay/`. Only this Mac deploys
+with homebase (it has 0.9.0+; an older one would drop the alias). Prose below still
 says "Tower" for the whole thing.
 ## How we work
 
