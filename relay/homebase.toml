@@ -1,10 +1,11 @@
-# Settings for homebase: `homebase deploy` here deploys the relay to tower.semenov.ai.
-# https://github.com/semenov/homebase
+# Settings for homebase: run `homebase` here to start the dev server
+# (it gets its port in $PORT), `homebase deploy` to deploy. https://github.com/semenov/homebase
 
-name = "tower"
+name = "hegemon"
 
 [deploy]
   server = "root@thor.semenov.ai"
+  aliases = ["tower.semenov.ai"]
   health = "/healthz"
   volumes = ["/data"]
   memory = "128m"
