@@ -238,6 +238,9 @@ adds more): the stack isn't lazy, and an 83k-pt chat scrolled at ~40 fps with 1 
   paragraphs and lists; code, tables and quotes are separate views. Quotes are parsed
   recursively (`MD.Block.quote([Block])`). Bullets are a drawn `●`, so `PlainCopyTextView.copy`
   writes plain text ("• ", "1. ") and HTML (`Clipboard.render`) to the pasteboard.
+  A selection can't span the separate views, so the answer's footer has a copy button (the user
+  asked): the whole answer's prose items, your message to the footer, as Markdown
+  (`answerMarkdown(endingAt:)`), code keeping its fences, so it pastes whole into another chat.
 - Models.swift uses explicit CodingKeys: a snake_case decoding strategy would rewrite the keys of
   tool-input dictionaries.
 - The relay frame limit is 4 MB; Relay.swift decrypts each frame once (the nonce counter is

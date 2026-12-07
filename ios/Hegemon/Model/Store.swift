@@ -504,6 +504,22 @@ final class ChatModel: Identifiable {
         return run
     }
 
+    /// The whole answer a turn's footer closes, as Markdown: its prose, from your message to the
+    /// footer, without tool calls or thinking (the footer's copy button).
+    func answerMarkdown(endingAt box: ItemBox) -> String {
+        guard var i = index[box.id], i < boxes.count, boxes[i] === box else { return "" }
+        var parts: [String] = []
+        i -= 1
+        while i >= 0, boxes[i].item.kind != "user", boxes[i].item.kind != "turn" {
+            let it = boxes[i].item
+            if it.parent == nil, it.kind == "text", let t = it.text?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty {
+                parts.append(t)
+            }
+            i -= 1
+        }
+        return parts.reversed().joined(separator: "\n\n")
+    }
+
     func children(of toolID: String?) -> [ItemBox] {
         guard let toolID else { return [] }
         return boxes.filter { $0.item.parent == toolID }

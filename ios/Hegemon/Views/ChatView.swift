@@ -396,7 +396,7 @@ struct ItemRow: View {
         case "ask": AskCard(item: box.item, chat: chat)
         case "notice": NoticeRow(item: box.item)
         case "compact": CompactCard(item: box.item)
-        case "turn": TurnFooter(item: box.item)
+        case "turn": TurnFooter(item: box.item, copy: { [chat] in chat.answerMarkdown(endingAt: box) })
         default: EmptyView()
         }
     }
@@ -640,17 +640,47 @@ struct CompactCard: View {
 
 struct TurnFooter: View {
     let item: Item
+    /// The answer's text as Markdown, read when the copy button is pressed.
+    let copy: () -> String
+    @State private var copied = false
 
     var body: some View {
         if let e = item.error, !e.isEmpty {
             Label(e, systemImage: "exclamationmark.triangle").font(.ui(13)).foregroundStyle(Theme.red)
         } else if let ms = item.durationMs, ms > 0 {
-            // When the answer finished, then how long it took and what it cost.
+            // When the answer finished, then how long it took and what it cost, and a button that
+            // copies the whole answer (a selection can't span its code blocks and quotes).
             let parts = [item.ts.map(TimeStamp.clock), formatDuration(ms),
                          item.costUsd.flatMap { $0 >= 0.01 ? String(format: "$%.2f", $0) : $0 > 0 ? String(format: "$%.4f", $0) : nil }]
-            Text(parts.compactMap { $0 }.joined(separator: " · "))
-                .font(.ui(12).monospacedDigit())
-                .foregroundStyle(Theme.faint)
+            HStack(spacing: 10) {
+                Text(parts.compactMap { $0 }.joined(separator: " · "))
+                    .font(.ui(12).monospacedDigit())
+                    .foregroundStyle(Theme.faint)
+                Button(action: copyAnswer) {
+                    Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                        .font(.ui(12, .medium))
+                        .foregroundStyle(copied ? Theme.accent : Theme.faint)
+                        .contentTransition(.symbolEffect(.replace))
+                        .frame(width: 32, height: 28)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Copy answer")
+                .padding(.vertical, -6)
+            }
+        }
+    }
+
+    private func copyAnswer() {
+        let text = copy()
+        guard !text.isEmpty else { return }
+        // Markdown as it came: code keeps its fences, so it pastes whole into another chat.
+        UIPasteboard.general.string = text
+        Haptics.tap()
+        withAnimation { copied = true }
+        Task {
+            try? await Task.sleep(for: .seconds(1.5))
+            withAnimation { copied = false }
         }
     }
 }
