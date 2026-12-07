@@ -2,7 +2,7 @@ import XCTest
 
 /// Drives the picture viewer with real touches, for recording: pull down and let go (the
 /// viewer stays), then pull down to close it. Needs a chat whose first message has a picture:
-///   TEST_RUNNER_TOWER_CHAT=<chat id> xcodebuild test ... -only-testing:TowerUITests/ViewerGestures
+///   TEST_RUNNER_TOWER_CHAT=<chat id> xcodebuild test ... -only-testing:HegemonUITests/ViewerGestures
 final class ViewerGestures: XCTestCase {
     func testPullDown() throws {
         guard let chat = ProcessInfo.processInfo.environment["TOWER_CHAT"] else { throw XCTSkip("TOWER_CHAT not set") }

@@ -11,7 +11,7 @@ enum Keychain {
     // keys in ~/.config/tower.
     private static func file(_ account: String) -> URL {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Tower/keys", isDirectory: true)
+            .appendingPathComponent("Tower/keys", isDirectory: true)  // the name from before Hegemon: the key is there
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         return dir.appendingPathComponent(account.replacingOccurrences(of: "/", with: "_"))
     }

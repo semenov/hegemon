@@ -81,7 +81,7 @@ struct ImageViewer: View {
         let image = loaded[n] ?? thumbs[n]
         let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
         guard status == .authorized || status == .limited else {
-            saveError = "Tower can't add to your photos. Allow it in Settings › Privacy › Photos."
+            saveError = "Hegemon can't add to your photos. Allow it in Settings › Privacy › Photos."
             return
         }
         do {

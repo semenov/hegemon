@@ -1,5 +1,5 @@
-// Renders the 1024x1024 app icon: a control tower against a violet-to-pink twilight, its mint
-// beacon sweeping two beams.
+// Renders the 1024x1024 app icon: Hegemon's sigil on graphite. An H of two spires and a central
+// spike (three points, a crown), in the app's mint-to-violet aurora, the mint beacon on top.
 // Run: swift tools/Icon.swift <out.png>
 import AppKit
 import SwiftUI
@@ -11,89 +11,94 @@ extension Color {
     }
 }
 
-/// The cab: wider at the top, like tower glass leaning out.
-struct Cab: Shape {
+let mint = Color(hex: 0x5CF2CF)
+let violet = Color(hex: 0x9D8CFF)
+let pink = Color(hex: 0xFF6BA8)
+
+/// The shaded halves of the faces, cut like a gem: the right half of each spire and of the spike.
+struct Facets: Shape {
     func path(in r: CGRect) -> Path {
         var p = Path()
-        p.move(to: CGPoint(x: r.minX + r.width * 0.08, y: r.maxY))
-        p.addLine(to: CGPoint(x: r.minX, y: r.minY))
-        p.addLine(to: CGPoint(x: r.maxX, y: r.minY))
-        p.addLine(to: CGPoint(x: r.maxX - r.width * 0.08, y: r.maxY))
+        for (x0, x1) in [(272.0, 392.0), (632.0, 752.0)] {
+            let mid = (x0 + x1) / 2
+            p.move(to: CGPoint(x: mid, y: 236))
+            p.addLine(to: CGPoint(x: x1, y: 340))
+            p.addLine(to: CGPoint(x: x1, y: 772))
+            p.addLine(to: CGPoint(x: mid, y: 772))
+            p.closeSubpath()
+        }
+        p.move(to: CGPoint(x: 512, y: 318))
+        p.addLine(to: CGPoint(x: 566, y: 522))
+        p.addLine(to: CGPoint(x: 512, y: 522))
         p.closeSubpath()
+        // the underside of the bar
+        p.addRect(CGRect(x: 392, y: 568, width: 240, height: 32))
         return p
     }
 }
 
-/// A beam of light from the beacon: a wedge that fades as it widens.
-struct Beam: Shape {
-    var toLeft: Bool
+/// The sigil: two spires joined by a bar, a spike rising from the bar's middle.
+struct Sigil: Shape {
     func path(in r: CGRect) -> Path {
         var p = Path()
-        let o = CGPoint(x: r.midX, y: r.minY + 214)
-        let x = toLeft ? r.minX - 40 : r.maxX + 40
-        p.move(to: o)
-        p.addLine(to: CGPoint(x: x, y: o.y - 120))
-        p.addLine(to: CGPoint(x: x, y: o.y + 40))
+        func spire(_ x0: CGFloat, _ x1: CGFloat) {
+            let mid = (x0 + x1) / 2
+            p.move(to: CGPoint(x: x0, y: 772))
+            p.addLine(to: CGPoint(x: x0, y: 340))
+            p.addLine(to: CGPoint(x: mid, y: 236))
+            p.addLine(to: CGPoint(x: x1, y: 340))
+            p.addLine(to: CGPoint(x: x1, y: 772))
+            p.closeSubpath()
+        }
+        spire(272, 392)
+        spire(632, 752)
+        // the bar, and the spike standing on it
+        p.move(to: CGPoint(x: 392, y: 600))
+        p.addLine(to: CGPoint(x: 392, y: 522))
+        p.addLine(to: CGPoint(x: 458, y: 522))
+        p.addLine(to: CGPoint(x: 512, y: 318))
+        p.addLine(to: CGPoint(x: 566, y: 522))
+        p.addLine(to: CGPoint(x: 632, y: 522))
+        p.addLine(to: CGPoint(x: 632, y: 600))
         p.closeSubpath()
         return p
     }
 }
 
 struct Icon: View {
-    let silhouette = Color(hex: 0x15122B)
-
     var body: some View {
         ZStack {
-            // twilight sky: violet overhead, magenta, then pink and a warm glow at the horizon
-            LinearGradient(stops: [
-                .init(color: Color(hex: 0x3B2BB8), location: 0),
-                .init(color: Color(hex: 0x7B4BF0), location: 0.32),
-                .init(color: Color(hex: 0xD45BD8), location: 0.62),
-                .init(color: Color(hex: 0xFF7FA8), location: 0.8),
-                .init(color: Color(hex: 0xFFC59E), location: 0.9),
-            ], startPoint: .top, endPoint: .bottom)
-            // a few stars
-            ForEach(Array([(150, 120, 7), (300, 70, 5), (820, 110, 8), (900, 260, 5), (110, 300, 5), (700, 60, 4)].enumerated()), id: \.offset) { _, s in
-                Circle().fill(.white.opacity(0.85)).frame(width: CGFloat(s.2), height: CGFloat(s.2))
-                    .position(x: CGFloat(s.0), y: CGFloat(s.1))
-            }
-            // beams sweeping out from the beacon
-            ForEach([true, false], id: \.self) { left in
-                Beam(toLeft: left)
-                    .fill(LinearGradient(colors: [Color(hex: 0xB8FFF0, opacity: 0.75), Color(hex: 0x5CF2CF, opacity: 0)],
-                                         startPoint: left ? .trailing : .leading, endPoint: left ? .leading : .trailing))
-                    .blendMode(.screen)
-            }
-            // ground
-            Rectangle().fill(silhouette).frame(height: 150).frame(maxHeight: .infinity, alignment: .bottom)
-            // runway lights
-            HStack(spacing: 64) {
-                ForEach(0..<9) { _ in
-                    Circle().fill(Color(hex: 0x7CFFE0)).frame(width: 14, height: 14).shadow(color: Color(hex: 0x5CF2CF), radius: 8)
-                }
-            }
-            .offset(y: 420)
-            // shaft
-            Path { p in
-                p.move(to: CGPoint(x: 446, y: 470)); p.addLine(to: CGPoint(x: 578, y: 470))
-                p.addLine(to: CGPoint(x: 612, y: 880)); p.addLine(to: CGPoint(x: 412, y: 880)); p.closeSubpath()
-            }
-            .fill(silhouette)
-            // cab deck
-            RoundedRectangle(cornerRadius: 12).fill(silhouette).frame(width: 400, height: 40).position(x: 512, y: 462)
-            // glass, lit from inside
-            Cab().fill(LinearGradient(colors: [Color(hex: 0x9CFFE6), Color(hex: 0x4FD8C0)], startPoint: .top, endPoint: .bottom))
-                .frame(width: 370, height: 116).position(x: 512, y: 384)
-            ForEach(0..<5) { i in
-                Rectangle().fill(silhouette).frame(width: 12, height: 116).position(x: 512 - 140 + CGFloat(i) * 70, y: 384)
-            }
-            // roof and mast
-            RoundedRectangle(cornerRadius: 14).fill(silhouette).frame(width: 420, height: 38).position(x: 512, y: 310)
-            Rectangle().fill(silhouette).frame(width: 16, height: 74).position(x: 512, y: 258)
-            // beacon
-            Circle().fill(Color(hex: 0x5CF2CF, opacity: 0.6)).frame(width: 150, height: 150).blur(radius: 26).position(x: 512, y: 214)
-            Circle().fill(.white).frame(width: 52, height: 52).position(x: 512, y: 214)
-                .shadow(color: Color(hex: 0x5CF2CF), radius: 24)
+            Color(hex: 0x161618)
+            // the aurora's glow behind the sigil: violet above, a breath of pink below
+            RadialGradient(colors: [violet.opacity(0.42), violet.opacity(0)], center: UnitPoint(x: 0.5, y: 0.4),
+                           startRadius: 0, endRadius: 560)
+            RadialGradient(colors: [pink.opacity(0.2), pink.opacity(0)], center: UnitPoint(x: 0.5, y: 1.05),
+                           startRadius: 0, endRadius: 520)
+            RadialGradient(colors: [mint.opacity(0.18), mint.opacity(0)], center: UnitPoint(x: 0.5, y: 0.22),
+                           startRadius: 0, endRadius: 300)
+            // a thin orbit ring
+            Circle().stroke(LinearGradient(colors: [mint.opacity(0.5), violet.opacity(0.08), pink.opacity(0.35)],
+                                           startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 5)
+                .frame(width: 800, height: 800)
+            // the sigil, glowing
+            Sigil().fill(violet).blur(radius: 40).opacity(0.7)
+            Sigil().fill(LinearGradient(stops: [
+                .init(color: Color(hex: 0x9CFFE6), location: 0),
+                .init(color: mint, location: 0.25),
+                .init(color: violet, location: 0.75),
+                .init(color: Color(hex: 0x7A63F0), location: 1),
+            ], startPoint: UnitPoint(x: 0.3, y: 0.2), endPoint: UnitPoint(x: 0.7, y: 0.78)))
+            Facets().fill(Color(hex: 0x1A1040, opacity: 0.28))
+            // a fine edge of light
+            Sigil().stroke(.white.opacity(0.12), lineWidth: 2)
+            // the base it stands on
+            Capsule().fill(LinearGradient(colors: [mint.opacity(0), violet.opacity(0.9), mint.opacity(0)],
+                                          startPoint: .leading, endPoint: .trailing))
+                .frame(width: 600, height: 10).position(x: 512, y: 812)
+            // the beacon over the spike
+            Circle().fill(mint.opacity(0.65)).frame(width: 170, height: 170).blur(radius: 30).position(x: 512, y: 262)
+            Circle().fill(.white).frame(width: 46, height: 46).position(x: 512, y: 262)
+                .shadow(color: mint, radius: 22)
         }
         .frame(width: 1024, height: 1024)
         .clipped()

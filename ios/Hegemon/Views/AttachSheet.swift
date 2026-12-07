@@ -103,7 +103,7 @@ struct AttachSheet: View {
         case .notDetermined:
             placeholder("Your latest photos show here", icon: "photo.stack", button: ("Show", { Task { await ask() } }))
         default:
-            placeholder("Tower can't see your photos", icon: "eye.slash",
+            placeholder("Hegemon can't see your photos", icon: "eye.slash",
                         button: ("Settings", { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }))
         }
     }

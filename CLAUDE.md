@@ -1,10 +1,18 @@
-# Tower
+# Hegemon (was Tower)
 
 Experimental iPhone chat for Claude Code sessions on the Mac, a sibling of `~/Dev/hangar` (the
 same E2E crypto; its own relay `wss://tower.semenov.ai` in `relay/`, which began as hangar's). If
 it turns out well it may be merged into hangar. README.md has setup and the architecture; this file is what a new session needs to keep
 working the way we have been.
 
+Renamed from Tower on Dec 7 (the user asked; first the app and the folder). Hegemon now: the app's
+name and icon, the Xcode project, target and scheme (`ios/Hegemon`, `HegemonUITests`),
+`/Applications/Hegemon.app`, the folder `~/Dev/hegemon`. Still "tower", on purpose, so nothing
+unpairs or breaks: the bundle id `ai.semenov.tower` (the phone's keychain key, push topic, the
+Mac app's settings), `tower://` pair links, the Mac app's key in `Application Support/Tower/keys`,
+the `tower` command and its launchd job, `~/.config/tower`, `~/Library/Application
+Support/tower`, the log, the relay `tower.semenov.ai`, `TOWER_*` variables. Prose below still
+says "Tower" for the whole thing.
 ## How we work
 
 - The user tests on their iPhone. After every change that touches the app: build, check it in the
@@ -14,9 +22,9 @@ working the way we have been.
   record video (`xcrun simctl io <sim> recordVideo`), extract frames with ffmpeg and measure
   positions frame by frame with PIL (numpy is not installed). This found several real bugs.
 - Gestures (drags, swipes, pulls) can't be made with simctl: write an XCUITest in
-  `ios/TowerUITests` that drives them (`press(forDuration:thenDragTo:withVelocity:...)`), record
+  `ios/HegemonUITests` that drives them (`press(forDuration:thenDragTo:withVelocity:...)`), record
   video while it runs, and look at the frames. Values for the test go in as `TEST_RUNNER_<NAME>`:
-  `TEST_RUNNER_TOWER_CHAT=<id> xcodebuild test -scheme Tower -destination ... -derivedDataPath build/sim -only-testing:TowerUITests/ViewerGestures`
+  `TEST_RUNNER_TOWER_CHAT=<id> xcodebuild test -scheme Hegemon -destination ... -derivedDataPath build/sim -only-testing:HegemonUITests/ViewerGestures`
 - Commit after each finished change, message in the existing style, with the attribution
   trailers the session gives.
 - The real `tower serve` runs from launchd (the user asked, as hangar does): `make install` puts
@@ -33,14 +41,14 @@ working the way we have been.
 ```sh
 cd ios && xcodegen generate            # after adding files or changing project.yml
 # simulator (iPhone, iOS 18+): BF984ED2-4F94-481B-8814-49C17566C708
-xcodebuild -scheme Tower -configuration Debug -destination 'platform=iOS Simulator,id=<sim>' -derivedDataPath build/sim build
+xcodebuild -scheme Hegemon -configuration Debug -destination 'platform=iOS Simulator,id=<sim>' -derivedDataPath build/sim build
 # the user's iPhone: 00008140-0011744E3EDB001C
-xcodebuild -scheme Tower -configuration Debug -destination 'id=00008140-0011744E3EDB001C' -derivedDataPath build/device -allowProvisioningUpdates build
-xcrun devicectl device install app --device 00008140-0011744E3EDB001C build/device/Build/Products/Debug-iphoneos/Tower.app
+xcodebuild -scheme Hegemon -configuration Debug -destination 'id=00008140-0011744E3EDB001C' -derivedDataPath build/device -allowProvisioningUpdates build
+xcrun devicectl device install app --device 00008140-0011744E3EDB001C build/device/Build/Products/Debug-iphoneos/Hegemon.app
 xcrun devicectl device process launch --device 00008140-0011744E3EDB001C --terminate-existing ai.semenov.tower
 # the Mac app (Mac Catalyst, iPad idiom so the navigation bar stays in the window as on the phone)
-xcodebuild -scheme Tower -configuration Debug -destination 'platform=macOS,variant=Mac Catalyst' -derivedDataPath build/mac -allowProvisioningUpdates build
-pkill -f Applications/Tower.app; rm -rf /Applications/Tower.app && ditto build/mac/Build/Products/Debug-maccatalyst/Tower.app /Applications/Tower.app && open /Applications/Tower.app
+xcodebuild -scheme Hegemon -configuration Debug -destination 'platform=macOS,variant=Mac Catalyst' -derivedDataPath build/mac -allowProvisioningUpdates build
+pkill -f Applications/Hegemon.app; rm -rf /Applications/Hegemon.app && ditto build/mac/Build/Products/Debug-maccatalyst/Hegemon.app /Applications/Hegemon.app && open /Applications/Hegemon.app
 cd backend && go build -o tower . && go vet ./...   # then `make install` from the root for the real one
 cd relay && go test -race ./... && homebase deploy      # the relay, to tower.semenov.ai on thor
 ```
@@ -201,12 +209,14 @@ adds more): the stack isn't lazy, and an 83k-pt chat scrolled at ~40 fps with 1 
   link blue `#79B8FF`, inline code lavender `#C9B8FF`; green, yellow and red only for the
   context levels and errors. Mint→violet gradient (`Theme.aurora`) only
   on primary buttons. All in `Views/Theme.swift`.
-- Fonts: Exo 2 for everything, JetBrains Mono for code (OFL, `ios/Tower/Fonts`, registered via
+- Fonts: Exo 2 for everything, JetBrains Mono for code (OFL, `ios/Hegemon/Fonts`, registered via
   `UIAppFonts` in project.yml). All sizes go through `Fonts.scale` (1.12; 1.25 on the Mac, which draws the app at 77%): use `.ui(size)` /
   `.code(size)` and `Fonts.ui/italic/code`, never `.system`.
 - Motif: the tower beacon (`Beacon` in Theme.swift). The icon is rendered by
-  `swift tools/Icon.swift ios/Tower/Assets.xcassets/AppIcon.appiconset/icon.png`: dark tower
-  against a violet-to-pink twilight, mint beacon with beams. The user wanted it bright.
+  `swift tools/Icon.swift ios/Hegemon/Assets.xcassets/AppIcon.appiconset/icon.png`: Hegemon's sigil on
+  graphite, an H of two faceted spires and a spike between them (a crown), in the mint-to-violet
+  aurora, with the mint beacon over the spike and a thin ring. (Tower's was a bright control tower
+  against a twilight.)
 - Streaming should feel smooth: text is revealed on a CADisplayLink (`FrameTicker`, 120 Hz,
   `CADisableMinimumFrameDurationOnPhone`) by time, with a fading newest edge (`ItemBox.fade`,
   `Prose.applyFade`); the chat follows growth with a spring and stops following while the user
@@ -277,7 +287,7 @@ adds more): the stack isn't lazy, and an 83k-pt chat scrolled at ~40 fps with 1 
   it and wrote everything in lowercase without full stops. The microphone starts before the Mac
   answers (nothing lost to the round trip). While dictating the field is covered by a Text with
   its last lines (truncationMode cut the middle). The Mac app needs the audio-input entitlement
-  (hardened runtime, `TowerMac.entitlements`). `-demoDictate <s> -demoDictateFile <wav>` (Debug)
+  (hardened runtime, `HegemonMac.entitlements`). `-demoDictate <s> -demoDictateFile <wav>` (Debug)
   dictates a file in the simulator; don't play test audio through the speakers (the user hears
   it). `TOWER_DICT_WAV=<wav> [TOWER_DICT_CHAT=<id>] go test -run TestDictation -v` streams one
   through the server at real pace.

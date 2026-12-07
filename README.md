@@ -1,4 +1,6 @@
-# Tower
+# Hegemon
+
+(Formerly Tower: the command, the bundle id and the relay still use that name.)
 
 An experimental iPhone chat for Claude Code sessions on your Mac (a companion to hangar).
 Each chat is `claude -p` in stream-json mode, run in a project folder in auto mode; everything
@@ -40,15 +42,15 @@ transcripts stay where Claude keeps them, so `claude --resume <chat id>` works t
 cd ios
 cp Local.xcconfig.example Local.xcconfig   # your Team ID
 xcodegen generate
-xcodebuild -scheme Tower -configuration Debug -destination 'id=<udid>' -derivedDataPath build/device -allowProvisioningUpdates build
-xcrun devicectl device install app --device <udid> build/device/Build/Products/Debug-iphoneos/Tower.app
+xcodebuild -scheme Hegemon -configuration Debug -destination 'id=<udid>' -derivedDataPath build/device -allowProvisioningUpdates build
+xcrun devicectl device install app --device <udid> build/device/Build/Products/Debug-iphoneos/Hegemon.app
 # pair without the camera (Debug builds):
 xcrun devicectl device process launch --device <udid> ai.semenov.tower -- -pairLink "$(tower pair --no-wait | grep -o 'tower://[^ ]*')"
 ```
 
 Debug builds also take `-openChat <id>` to open a chat at launch, and a few `-demo...` flags that
 drive the app by themselves for recording (see CLAUDE.md). Gestures are driven by the UI tests in
-`ios/TowerUITests`.
+`ios/HegemonUITests`.
 
 ## How it works
 
@@ -63,9 +65,9 @@ drive the app by themselves for recording (see CLAUDE.md). Gestures are driven b
 - `backend/subscribe.go`: the phone subscribes (`SUB /chats`, `SUB /chats/<id> {after}`); events
   are pushed every 40 ms with text deltas merged. A reconnect catches up from its sequence number,
   or gets a snapshot.
-- `ios/Tower/Model/Store.swift`: applies pushes, reveals streamed text smoothly, reconnects and
+- `ios/Hegemon/Model/Store.swift`: applies pushes, reveals streamed text smoothly, reconnects and
   resubscribes on its own.
 - Test against a running `tower serve`:
   `TOWER_E2E_LINK="$(tower pair --no-wait | grep -o 'tower://[^ ]*')" TOWER_E2E_PROJECT=<name> TOWER_E2E_DIR=<dir> go test -run TestChatE2E -v`
 
-Fonts: Exo 2 and JetBrains Mono, both under the SIL Open Font License (ios/Tower/Fonts/OFL-*.txt).
+Fonts: Exo 2 and JetBrains Mono, both under the SIL Open Font License (ios/Hegemon/Fonts/OFL-*.txt).

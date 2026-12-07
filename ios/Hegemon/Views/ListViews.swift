@@ -106,7 +106,7 @@ struct ChatListView: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .background(background)
-        .navigationTitle("Tower")
+        .navigationTitle("Hegemon")
         .toolbar { toolbar }
         .safeAreaInset(edge: .bottom) { newButton }
         #if DEBUG

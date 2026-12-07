@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct TowerApp: App {
+struct HegemonApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var store = AppStore()
 

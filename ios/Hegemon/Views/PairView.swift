@@ -15,7 +15,7 @@ struct PairView: View {
         VStack(alignment: .leading, spacing: 18) {
             Spacer(minLength: 20)
             Beacon(mode: pairing != nil && error == nil ? .working : .idle, size: 16)
-            Text("Tower")
+            Text("Hegemon")
                 .font(.ui(40, .bold))
                 .foregroundStyle(Theme.text)
             #if targetEnvironment(macCatalyst)

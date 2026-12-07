@@ -41,7 +41,7 @@ final class Dictation {
         Haptics.tap()
         Task {
             guard await AVAudioApplication.requestRecordPermission() else {
-                fail("Tower can't use the microphone. Allow it in Settings → Tower.")
+                fail("Hegemon can't use the microphone. Allow it in Settings → Hegemon.")
                 return
             }
             do {
