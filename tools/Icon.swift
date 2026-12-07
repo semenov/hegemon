@@ -1,6 +1,6 @@
-// Renders the 1024x1024 app icon in the manner of a 1970s science-fiction paperback: flat colour,
-// a striped setting sun in pink and violet, the citadel's needle (Hegemon's seat) black against it
-// with the mint beacon on top, stars, the decade's three-colour stripes along the horizon, grain.
+// Renders the 1024x1024 app icon the way the best home-screen icons are made (WhatsApp, Telegram):
+// one bold white glyph on a bright gradient. A chat bubble with a crown cut out of it (Hegemon),
+// on the app's violet-to-pink with a mint glow in the corner.
 // Run: swift tools/Icon.swift <out.png>
 import AppKit
 import SwiftUI
@@ -12,56 +12,37 @@ extension Color {
     }
 }
 
-let mint = Color(hex: 0x5CF2CF), violet = Color(hex: 0x9D8CFF), pink = Color(hex: 0xFF6BA8)
-let ink = Color(hex: 0x111014)
-let horizon: CGFloat = 724
+let mint = Color(hex: 0x5CF2CF)
 
-/// Deterministic random numbers, so every run draws the same stars and grain.
-struct Rand {
-    var seed: UInt64
-    mutating func next() -> Double {
-        seed = seed &* 6364136223846793005 &+ 1442695040888963407
-        return Double(seed >> 11) / Double(1 << 53)
+/// A round chat bubble with its tail at the lower left.
+struct Bubble: Shape {
+    func path(in r: CGRect) -> Path {
+        var p = Path(ellipseIn: CGRect(x: 512 - 330, y: 500 - 318, width: 660, height: 636))
+        // the tail, drawn the same way round as the circle so they add up
+        p.move(to: CGPoint(x: 420, y: 780))
+        p.addQuadCurve(to: CGPoint(x: 214, y: 846), control: CGPoint(x: 330, y: 836))
+        p.addQuadCurve(to: CGPoint(x: 268, y: 640), control: CGPoint(x: 262, y: 770))
+        p.closeSubpath()
+        return p
     }
 }
 
-/// The sun, cut by dark slits that widen toward the horizon.
-struct Sun: View {
-    var body: some View {
-        let d: CGFloat = 800
-        ZStack {
-            Circle().fill(LinearGradient(colors: [Color(hex: 0xFFB0C8), pink, Color(hex: 0xB070F0), violet],
-                                         startPoint: .top, endPoint: .bottom))
-            ForEach(0..<4) { i in
-                let y = 0.42 * d + CGFloat(i) * 62
-                Rectangle().fill(Color(hex: 0x2A1D4C)).frame(width: d, height: 14 + CGFloat(i) * 8)
-                    .position(x: d / 2, y: y)
-            }
-        }
-        .frame(width: d, height: d)
-        .clipShape(Circle())
-    }
-}
-
-/// The citadel: a needle with a ringed deck, flaring at the foot.
-struct Needle: Shape {
+/// The crown: three points with a ball on each, and a band below.
+struct Crown: Shape {
     func path(in r: CGRect) -> Path {
         var p = Path()
-        let cx: CGFloat = 512
-        // shaft, flaring into the ground
-        p.move(to: CGPoint(x: cx - 34, y: 330))
-        p.addLine(to: CGPoint(x: cx + 34, y: 330))
-        p.addCurve(to: CGPoint(x: cx + 190, y: horizon), control1: CGPoint(x: cx + 38, y: 540),
-                   control2: CGPoint(x: cx + 70, y: 680))
-        p.addLine(to: CGPoint(x: cx - 190, y: horizon))
-        p.addCurve(to: CGPoint(x: cx - 34, y: 330), control1: CGPoint(x: cx - 70, y: 680),
-                   control2: CGPoint(x: cx - 38, y: 540))
+        p.move(to: CGPoint(x: 362, y: 588))
+        p.addLine(to: CGPoint(x: 344, y: 418))
+        p.addLine(to: CGPoint(x: 438, y: 496))
+        p.addLine(to: CGPoint(x: 512, y: 380))
+        p.addLine(to: CGPoint(x: 586, y: 496))
+        p.addLine(to: CGPoint(x: 680, y: 418))
+        p.addLine(to: CGPoint(x: 662, y: 588))
         p.closeSubpath()
-        // the deck: a lens, wide and thin, and its dome
-        p.addEllipse(in: CGRect(x: cx - 210, y: 300, width: 420, height: 84))
-        p.addEllipse(in: CGRect(x: cx - 100, y: 252, width: 200, height: 96))
-        // mast
-        p.addRect(CGRect(x: cx - 9, y: 170, width: 18, height: 100))
+        for c in [CGPoint(x: 344, y: 404), CGPoint(x: 512, y: 362), CGPoint(x: 680, y: 404)] {
+            p.addEllipse(in: CGRect(x: c.x - 30, y: c.y - 30, width: 60, height: 60))
+        }
+        p.addRoundedRect(in: CGRect(x: 362, y: 614, width: 300, height: 46), cornerSize: CGSize(width: 23, height: 23))
         return p
     }
 }
@@ -69,44 +50,25 @@ struct Needle: Shape {
 struct Icon: View {
     var body: some View {
         ZStack {
-            // night sky, warming to violet at the horizon
-            LinearGradient(stops: [.init(color: Color(hex: 0x1A1430), location: 0),
-                                   .init(color: Color(hex: 0x33245E), location: 0.45),
-                                   .init(color: Color(hex: 0x5A3A8E), location: 0.7)],
-                           startPoint: .top, endPoint: .bottom)
-            Canvas { ctx, _ in
-                // a few four-pointed stars
-                for (x, y, s) in [(176.0, 190.0, 46.0), (850.0, 150.0, 34.0), (860.0, 420.0, 22.0)] {
-                    var p = Path()
-                    p.move(to: CGPoint(x: x, y: y - s)); p.addQuadCurve(to: CGPoint(x: x + s, y: y), control: CGPoint(x: x, y: y))
-                    p.addQuadCurve(to: CGPoint(x: x, y: y + s), control: CGPoint(x: x, y: y))
-                    p.addQuadCurve(to: CGPoint(x: x - s, y: y), control: CGPoint(x: x, y: y))
-                    p.addQuadCurve(to: CGPoint(x: x, y: y - s), control: CGPoint(x: x, y: y))
-                    ctx.fill(p, with: .color(Color(hex: 0xEFFFFA)))
+            LinearGradient(colors: [Color(hex: 0x7E6BFF), Color(hex: 0xB36CF4), Color(hex: 0xFF6BA8)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
+            // mint light from the upper left
+            RadialGradient(colors: [mint.opacity(0.75), mint.opacity(0)], center: UnitPoint(x: 0.05, y: 0.0),
+                           startRadius: 0, endRadius: 560)
+            // a soft sheen across the top
+            LinearGradient(colors: [.white.opacity(0.18), .clear], startPoint: .top, endPoint: .center)
+            // the glyph: white bubble, crown cut out
+            ZStack {
+                Bubble().fill(.white)
+                Bubble().stroke(.white, style: StrokeStyle(lineWidth: 24, lineJoin: .round))
+                Group {
+                    Crown().fill(.black)
+                    Crown().stroke(.black, style: StrokeStyle(lineWidth: 18, lineJoin: .round))
                 }
+                .blendMode(.destinationOut)
             }
-            Sun().position(x: 512, y: horizon - 70)
-            // ground
-            Rectangle().fill(ink).frame(height: 1024 - horizon).position(x: 512, y: horizon + (1024 - horizon) / 2)
-            // the decade's stripes, along the horizon
-            VStack(spacing: 18) {
-                Rectangle().fill(pink).frame(height: 34)
-                Rectangle().fill(violet).frame(height: 34)
-                Rectangle().fill(mint).frame(height: 34)
-            }
-            .position(x: 512, y: horizon + (1024 - horizon) / 2)
-            Needle().fill(ink)
-            // the beacon
-            Circle().fill(mint.opacity(0.7)).frame(width: 190, height: 190).blur(radius: 34).position(x: 512, y: 160)
-            Circle().fill(Color(hex: 0xE8FFF9)).frame(width: 58, height: 58).position(x: 512, y: 160)
-            // print grain
-            Canvas { ctx, size in
-                var r = Rand(seed: 42)
-                for _ in 0..<70000 {
-                    let rect = CGRect(x: r.next() * size.width, y: r.next() * size.height, width: 1.5, height: 1.5)
-                    ctx.fill(Path(rect), with: .color((r.next() > 0.5 ? Color.white : Color.black).opacity(r.next() * 0.08)))
-                }
-            }
+            .compositingGroup()
+            .shadow(color: Color(hex: 0x3A1670, opacity: 0.35), radius: 24, y: 12)
         }
         .frame(width: 1024, height: 1024)
         .clipped()

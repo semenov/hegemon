@@ -213,13 +213,12 @@ adds more): the stack isn't lazy, and an 83k-pt chat scrolled at ~40 fps with 1 
   `UIAppFonts` in project.yml). All sizes go through `Fonts.scale` (1.12; 1.25 on the Mac, which draws the app at 77%): use `.ui(size)` /
   `.code(size)` and `Fonts.ui/italic/code`, never `.system`.
 - Motif: the tower beacon (`Beacon` in Theme.swift). The icon is rendered by
-  `swift tools/Icon.swift ios/Hegemon/Assets.xcassets/AppIcon.appiconset/icon.png`: a 1970s
-  science-fiction paperback (the user's pick, after glossy "Jony Ive" versions they called "way off"):
-  flat colour, a pink-to-violet sun cut by widening slits, the citadel's needle black against it with
-  the mint beacon on top, stars and four-pointed sparkles, pink/violet/mint stripes in the ground,
-  print grain. Drawn bold for the home screen (the first, finer version turned to noise there):
-  a big sun, few thick slits, a thick needle, three big sparkles, a brighter violet sky, wide
-  stripes. Check a 180 px copy (`sips -Z 180`). Tower's icon was a bright control tower against a twilight.
+  `swift tools/Icon.swift ios/Hegemon/Assets.xcassets/AppIcon.appiconset/icon.png`: one bold
+  white glyph on a bright gradient, as WhatsApp's and Telegram's (the user pointed at those): a
+  chat bubble with a crown cut out of it, on violet-to-pink with mint light in the upper left.
+  Tried and dropped: glossy "Jony Ive" glass columns, and a 1970s sci-fi poster (a striped sun and
+  a needle tower), which turned to noise on the home screen. Check a 180 px copy (`sips -Z 180`).
+  In one Path, a subpath wound the other way cancels the overlap (the bubble's tail had a hole).
 - Streaming should feel smooth: text is revealed on a CADisplayLink (`FrameTicker`, 120 Hz,
   `CADisableMinimumFrameDurationOnPhone`) by time, with a fading newest edge (`ItemBox.fade`,
   `Prose.applyFade`); the chat follows growth with a spring and stops following while the user
