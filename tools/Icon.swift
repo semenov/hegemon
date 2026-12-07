@@ -1,5 +1,5 @@
-// Renders the 1024x1024 app icon: Hegemon's sigil on graphite, nothing else. An H of two spires and a central
-// spike (three points, a crown), in the app's mint-to-violet aurora, the mint beacon on top.
+// Renders the 1024x1024 app icon: an H of two capsule columns in the app's mint-to-violet,
+// lit like glass, and between them, for the bar, a beam of light (the beacon). Nothing else.
 // Run: swift tools/Icon.swift <out.png>
 import AppKit
 import SwiftUI
@@ -12,73 +12,53 @@ extension Color {
 }
 
 let mint = Color(hex: 0x5CF2CF)
-let violet = Color(hex: 0x9D8CFF)
 
-/// The shaded halves of the faces, cut like a gem: the right half of each spire and of the spike.
-struct Facets: Shape {
-    func path(in r: CGRect) -> Path {
-        var p = Path()
-        for (x0, x1) in [(272.0, 392.0), (632.0, 752.0)] {
-            let mid = (x0 + x1) / 2
-            p.move(to: CGPoint(x: mid, y: 236))
-            p.addLine(to: CGPoint(x: x1, y: 340))
-            p.addLine(to: CGPoint(x: x1, y: 772))
-            p.addLine(to: CGPoint(x: mid, y: 772))
-            p.closeSubpath()
+/// One column of the H: a capsule, lit like a cylinder from the left.
+struct Column: View {
+    var beamOnRight: Bool
+    var body: some View {
+        ZStack {
+            Capsule().fill(LinearGradient(colors: [Color(hex: 0x86FBE0), Color(hex: 0x8C7CFF)],
+                                          startPoint: .top, endPoint: .bottom))
+            // roundness: light on the left, shade on the right
+            Capsule().fill(LinearGradient(stops: [
+                .init(color: .white.opacity(0.30), location: 0),
+                .init(color: .white.opacity(0.0), location: 0.38),
+                .init(color: .black.opacity(0.0), location: 0.55),
+                .init(color: Color(hex: 0x1A1145, opacity: 0.38), location: 1),
+            ], startPoint: .leading, endPoint: .trailing))
+            // a soft specular stripe
+            Capsule().fill(.white.opacity(0.4)).frame(width: 12).blur(radius: 7)
+                .padding(.vertical, 70).offset(x: -40)
+            // the beam's light on the face it touches
+            Ellipse().fill(Color(hex: 0xDFFFF6)).frame(width: 70, height: 230).blur(radius: 26)
+                .opacity(0.75).offset(x: beamOnRight ? 78 : -78)
         }
-        p.move(to: CGPoint(x: 512, y: 318))
-        p.addLine(to: CGPoint(x: 566, y: 522))
-        p.addLine(to: CGPoint(x: 512, y: 522))
-        p.closeSubpath()
-        // the underside of the bar
-        p.addRect(CGRect(x: 392, y: 568, width: 240, height: 32))
-        return p
-    }
-}
-
-/// The sigil: two spires joined by a bar, a spike rising from the bar's middle.
-struct Sigil: Shape {
-    func path(in r: CGRect) -> Path {
-        var p = Path()
-        func spire(_ x0: CGFloat, _ x1: CGFloat) {
-            let mid = (x0 + x1) / 2
-            p.move(to: CGPoint(x: x0, y: 772))
-            p.addLine(to: CGPoint(x: x0, y: 340))
-            p.addLine(to: CGPoint(x: mid, y: 236))
-            p.addLine(to: CGPoint(x: x1, y: 340))
-            p.addLine(to: CGPoint(x: x1, y: 772))
-            p.closeSubpath()
-        }
-        spire(272, 392)
-        spire(632, 752)
-        // the bar, and the spike standing on it
-        p.move(to: CGPoint(x: 392, y: 600))
-        p.addLine(to: CGPoint(x: 392, y: 522))
-        p.addLine(to: CGPoint(x: 458, y: 522))
-        p.addLine(to: CGPoint(x: 512, y: 318))
-        p.addLine(to: CGPoint(x: 566, y: 522))
-        p.addLine(to: CGPoint(x: 632, y: 522))
-        p.addLine(to: CGPoint(x: 632, y: 600))
-        p.closeSubpath()
-        return p
+        .clipShape(Capsule())
+        .frame(width: 150, height: 560)
     }
 }
 
 struct Icon: View {
+    let beamY: CGFloat = 512
     var body: some View {
         ZStack {
-            // graphite, a little lighter behind the sigil
-            RadialGradient(colors: [Color(hex: 0x24232B), Color(hex: 0x131315)], center: UnitPoint(x: 0.5, y: 0.45),
-                           startRadius: 0, endRadius: 720)
-            // one soft glow
-            Sigil().fill(violet).blur(radius: 60).opacity(0.45)
-            // the sigil: mint at the top to violet at the foot, the right faces in shade
-            Sigil().fill(LinearGradient(colors: [Color(hex: 0x7DF7DA), Color(hex: 0x8F7BFF)],
-                                        startPoint: UnitPoint(x: 0.5, y: 0.23), endPoint: UnitPoint(x: 0.5, y: 0.75)))
-            Facets().fill(Color(hex: 0x120C33, opacity: 0.22))
-            // the beacon over the spike
-            Circle().fill(mint.opacity(0.35)).frame(width: 120, height: 120).blur(radius: 24).position(x: 512, y: 262)
-            Circle().fill(Color(hex: 0xE8FFF9)).frame(width: 40, height: 40).position(x: 512, y: 262)
+            // graphite, faintly lit from above
+            LinearGradient(colors: [Color(hex: 0x26252D), Color(hex: 0x121214)], startPoint: .top, endPoint: .bottom)
+            // the beam's light on the dark
+            Ellipse().fill(mint.opacity(0.22)).frame(width: 620, height: 260).blur(radius: 70).position(x: 512, y: beamY)
+            // shadows the columns cast below
+            ForEach([342.0, 682.0], id: \.self) { x in
+                Ellipse().fill(.black.opacity(0.55)).frame(width: 190, height: 40).blur(radius: 18)
+                    .position(x: x, y: 812)
+                Column(beamOnRight: x < 512).position(x: x, y: 512)
+            }
+            // the beam, from column to column: a white core in a mint bloom
+            Capsule().fill(mint).frame(width: 230, height: 46).blur(radius: 22).position(x: 512, y: beamY)
+            Capsule().fill(LinearGradient(colors: [Color(hex: 0xBFFFF0), .white, Color(hex: 0xD9D2FF)],
+                                          startPoint: .leading, endPoint: .trailing))
+                .frame(width: 200, height: 22).position(x: 512, y: beamY)
+                .shadow(color: mint, radius: 12)
         }
         .frame(width: 1024, height: 1024)
         .clipped()
