@@ -1,6 +1,6 @@
-// Renders the 1024x1024 app icon, staged like a product shot: an H of two glass capsule columns in
-// the app's mint-to-violet, the bar a beam of white-mint light (the beacon) with a lens flare, the
-// H standing on a dark glossy floor that reflects it. Graphite, a vignette, a little grain.
+// Renders the 1024x1024 app icon in the manner of a 1970s science-fiction paperback: flat colour,
+// a striped setting sun in pink and violet, the citadel's needle (Hegemon's seat) black against it
+// with the mint beacon on top, stars, the decade's three-colour stripes along the horizon, grain.
 // Run: swift tools/Icon.swift <out.png>
 import AppKit
 import SwiftUI
@@ -12,103 +12,106 @@ extension Color {
     }
 }
 
-let mint = Color(hex: 0x5CF2CF)
-let colW: CGFloat = 140, colH: CGFloat = 560, gap: CGFloat = 196
-let midY: CGFloat = 462          // the columns' centre and the beam
-let floorY: CGFloat = midY + colH / 2 + 6
+let mint = Color(hex: 0x5CF2CF), violet = Color(hex: 0x9D8CFF), pink = Color(hex: 0xFF6BA8)
+let ink = Color(hex: 0x111014)
+let horizon: CGFloat = 742
 
-/// One column: a capsule of tinted glass, lit from the upper left, the beam's light on its inner face.
-struct Column: View {
-    var beamOnRight: Bool
-    var body: some View {
-        ZStack {
-            Capsule().fill(LinearGradient(colors: [Color(hex: 0x8CFCE3), Color(hex: 0x86A8FF), Color(hex: 0x8A72FF)],
-                                          startPoint: .top, endPoint: .bottom))
-            // roundness
-            Capsule().fill(LinearGradient(stops: [
-                .init(color: .white.opacity(0.34), location: 0),
-                .init(color: .white.opacity(0.0), location: 0.34),
-                .init(color: .clear, location: 0.55),
-                .init(color: Color(hex: 0x160D40, opacity: 0.45), location: 1),
-            ], startPoint: .leading, endPoint: .trailing))
-            // depth toward the foot
-            Capsule().fill(LinearGradient(colors: [.clear, Color(hex: 0x1B0F55, opacity: 0.28)],
-                                          startPoint: UnitPoint(x: 0.5, y: 0.55), endPoint: .bottom))
-            // specular stripe
-            Capsule().fill(.white.opacity(0.5)).frame(width: 10).blur(radius: 5)
-                .padding(.vertical, 64).offset(x: -38)
-            // the beam's light on the face it touches
-            Ellipse().fill(Color(hex: 0xE2FFF7)).frame(width: 64, height: 240).blur(radius: 24)
-                .opacity(0.8).offset(x: beamOnRight ? 72 : -72)
-            // a rim of light, brightest at the top
-            Capsule().strokeBorder(LinearGradient(colors: [.white.opacity(0.75), .white.opacity(0.08), .white.opacity(0.22)],
-                                                  startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 2.5)
-        }
-        .clipShape(Capsule())
-        .frame(width: colW, height: colH)
+/// Deterministic random numbers, so every run draws the same stars and grain.
+struct Rand {
+    var seed: UInt64
+    mutating func next() -> Double {
+        seed = seed &* 6364136223846793005 &+ 1442695040888963407
+        return Double(seed >> 11) / Double(1 << 53)
     }
 }
 
-/// The H with its beam, drawn about its own centre.
-struct Mark: View {
+/// The sun, cut by dark slits that widen toward the horizon.
+struct Sun: View {
     var body: some View {
+        let d: CGFloat = 600
         ZStack {
-            HStack(spacing: gap) { Column(beamOnRight: true); Column(beamOnRight: false) }
-            Capsule().fill(mint).frame(width: gap + 30, height: 44).blur(radius: 22)
-            Capsule().fill(LinearGradient(colors: [Color(hex: 0xC6FFF2), .white, Color(hex: 0xDCD4FF)],
-                                          startPoint: .leading, endPoint: .trailing))
-                .frame(width: gap + 6, height: 20).shadow(color: mint, radius: 12)
-        }
-        .frame(width: 1024, height: colH)
-    }
-}
-
-/// Fine grain, the same every run.
-struct Grain: View {
-    var body: some View {
-        Canvas { ctx, size in
-            var seed: UInt64 = 0x9E3779B97F4A7C15
-            func next() -> Double { seed = seed &* 6364136223846793005 &+ 1442695040888963407; return Double(seed >> 11) / Double(1 << 53) }
-            for _ in 0..<60000 {
-                let r = CGRect(x: next() * size.width, y: next() * size.height, width: 1.4, height: 1.4)
-                ctx.fill(Path(r), with: .color(.white.opacity(next() * 0.05)))
+            Circle().fill(LinearGradient(colors: [Color(hex: 0xFFB0C8), pink, Color(hex: 0xB070F0), violet],
+                                         startPoint: .top, endPoint: .bottom))
+            ForEach(0..<7) { i in
+                let y = 0.36 * d + CGFloat(i) * 34 + CGFloat(i * i) * 2
+                Rectangle().fill(Color(hex: 0x1E1830)).frame(width: d, height: 4 + CGFloat(i) * 4)
+                    .position(x: d / 2, y: y)
             }
         }
+        .frame(width: d, height: d)
+        .clipShape(Circle())
+    }
+}
+
+/// The citadel: a needle with a ringed deck, flaring at the foot.
+struct Needle: Shape {
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        let cx: CGFloat = 512
+        // shaft, flaring into the ground
+        p.move(to: CGPoint(x: cx - 18, y: 330))
+        p.addLine(to: CGPoint(x: cx + 18, y: 330))
+        p.addCurve(to: CGPoint(x: cx + 120, y: horizon), control1: CGPoint(x: cx + 22, y: 560),
+                   control2: CGPoint(x: cx + 40, y: 700))
+        p.addLine(to: CGPoint(x: cx - 120, y: horizon))
+        p.addCurve(to: CGPoint(x: cx - 18, y: 330), control1: CGPoint(x: cx - 40, y: 700),
+                   control2: CGPoint(x: cx - 22, y: 560))
+        p.closeSubpath()
+        // the deck: a lens, wide and thin
+        p.addEllipse(in: CGRect(x: cx - 150, y: 318, width: 300, height: 54))
+        p.addEllipse(in: CGRect(x: cx - 70, y: 286, width: 140, height: 60))
+        // mast
+        p.addRect(CGRect(x: cx - 5, y: 196, width: 10, height: 100))
+        return p
     }
 }
 
 struct Icon: View {
     var body: some View {
         ZStack {
-            // graphite, lit from above, falling off at the edges
-            RadialGradient(colors: [Color(hex: 0x2B2A34), Color(hex: 0x17171B), Color(hex: 0x0C0C0E)],
-                           center: UnitPoint(x: 0.5, y: 0.3), startRadius: 0, endRadius: 760)
-            // the beam's light in the air
-            Ellipse().fill(mint.opacity(0.2)).frame(width: 700, height: 300).blur(radius: 80).position(x: 512, y: midY)
-            // the floor: a slightly lighter, glossy plane
-            Rectangle().fill(LinearGradient(colors: [Color(hex: 0x18171D), Color(hex: 0x0A0A0C)], startPoint: .top, endPoint: .bottom))
-                .frame(height: 1024 - floorY).position(x: 512, y: floorY + (1024 - floorY) / 2)
-            // the reflection, fading into the floor
-            Mark().scaleEffect(x: 1, y: -1)
-                .mask(LinearGradient(stops: [.init(color: .white.opacity(0.4), location: 0), .init(color: .clear, location: 0.5)],
-                                     startPoint: .top, endPoint: .bottom))
-                .blur(radius: 2.5)
-                .position(x: 512, y: floorY + colH / 2 + 4)
-            // the horizon: a hairline of light where the floor begins
-            Rectangle().fill(LinearGradient(colors: [.clear, .white.opacity(0.1), .clear], startPoint: .leading, endPoint: .trailing))
-                .frame(height: 1.5).position(x: 512, y: floorY)
-            // contact shadows
-            ForEach([-(gap + colW) / 2, (gap + colW) / 2], id: \.self) { dx in
-                Ellipse().fill(.black.opacity(0.6)).frame(width: colW + 30, height: 22).blur(radius: 10)
-                    .position(x: 512 + dx, y: floorY)
+            // night sky, warming to violet at the horizon
+            LinearGradient(stops: [.init(color: Color(hex: 0x141318), location: 0),
+                                   .init(color: Color(hex: 0x1F1A33), location: 0.5),
+                                   .init(color: Color(hex: 0x3A2A5E), location: 0.72)],
+                           startPoint: .top, endPoint: .bottom)
+            Canvas { ctx, _ in
+                var r = Rand(seed: 7)
+                for _ in 0..<90 {
+                    let x = r.next() * 1024, y = r.next() * 600, s = 1.5 + r.next() * 3.5
+                    ctx.fill(Path(ellipseIn: CGRect(x: x, y: y, width: s, height: s)), with: .color(.white.opacity(0.35 + r.next() * 0.5)))
+                }
+                // a few four-pointed stars
+                for (x, y, s) in [(170.0, 170.0, 26.0), (860.0, 120.0, 20.0), (800.0, 330.0, 14.0), (120.0, 420.0, 12.0)] {
+                    var p = Path()
+                    p.move(to: CGPoint(x: x, y: y - s)); p.addQuadCurve(to: CGPoint(x: x + s, y: y), control: CGPoint(x: x, y: y))
+                    p.addQuadCurve(to: CGPoint(x: x, y: y + s), control: CGPoint(x: x, y: y))
+                    p.addQuadCurve(to: CGPoint(x: x - s, y: y), control: CGPoint(x: x, y: y))
+                    p.addQuadCurve(to: CGPoint(x: x, y: y - s), control: CGPoint(x: x, y: y))
+                    ctx.fill(p, with: .color(Color(hex: 0xEFFFFA)))
+                }
             }
-            Mark().position(x: 512, y: midY)
-            // the lens flare through the beam, and its glint
-            Capsule().fill(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: Color(hex: 0xBFFFF0, opacity: 0.55), location: 0.5),
-                                                  .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing))
-                .frame(width: 1000, height: 3).position(x: 512, y: midY).blendMode(.screen)
-            Circle().fill(.white).frame(width: 18, height: 18).blur(radius: 4).position(x: 512, y: midY)
-            Grain().blendMode(.screen)
+            Sun().position(x: 512, y: horizon - 110)
+            // ground
+            Rectangle().fill(ink).frame(height: 1024 - horizon).position(x: 512, y: horizon + (1024 - horizon) / 2)
+            // the decade's stripes, along the horizon
+            VStack(spacing: 10) {
+                Rectangle().fill(pink).frame(height: 16)
+                Rectangle().fill(violet).frame(height: 16)
+                Rectangle().fill(mint).frame(height: 16)
+            }
+            .position(x: 512, y: horizon + (1024 - horizon) / 2)
+            Needle().fill(ink)
+            // the beacon
+            Circle().fill(mint.opacity(0.55)).frame(width: 110, height: 110).blur(radius: 22).position(x: 512, y: 192)
+            Circle().fill(Color(hex: 0xE8FFF9)).frame(width: 30, height: 30).position(x: 512, y: 192)
+            // print grain
+            Canvas { ctx, size in
+                var r = Rand(seed: 42)
+                for _ in 0..<70000 {
+                    let rect = CGRect(x: r.next() * size.width, y: r.next() * size.height, width: 1.5, height: 1.5)
+                    ctx.fill(Path(rect), with: .color((r.next() > 0.5 ? Color.white : Color.black).opacity(r.next() * 0.08)))
+                }
+            }
         }
         .frame(width: 1024, height: 1024)
         .clipped()
