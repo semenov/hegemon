@@ -1,4 +1,4 @@
-// Renders the 1024x1024 app icon: Hegemon's sigil on graphite. An H of two spires and a central
+// Renders the 1024x1024 app icon: Hegemon's sigil on graphite, nothing else. An H of two spires and a central
 // spike (three points, a crown), in the app's mint-to-violet aurora, the mint beacon on top.
 // Run: swift tools/Icon.swift <out.png>
 import AppKit
@@ -13,7 +13,6 @@ extension Color {
 
 let mint = Color(hex: 0x5CF2CF)
 let violet = Color(hex: 0x9D8CFF)
-let pink = Color(hex: 0xFF6BA8)
 
 /// The shaded halves of the faces, cut like a gem: the right half of each spire and of the spike.
 struct Facets: Shape {
@@ -68,37 +67,18 @@ struct Sigil: Shape {
 struct Icon: View {
     var body: some View {
         ZStack {
-            Color(hex: 0x161618)
-            // the aurora's glow behind the sigil: violet above, a breath of pink below
-            RadialGradient(colors: [violet.opacity(0.42), violet.opacity(0)], center: UnitPoint(x: 0.5, y: 0.4),
-                           startRadius: 0, endRadius: 560)
-            RadialGradient(colors: [pink.opacity(0.2), pink.opacity(0)], center: UnitPoint(x: 0.5, y: 1.05),
-                           startRadius: 0, endRadius: 520)
-            RadialGradient(colors: [mint.opacity(0.18), mint.opacity(0)], center: UnitPoint(x: 0.5, y: 0.22),
-                           startRadius: 0, endRadius: 300)
-            // a thin orbit ring
-            Circle().stroke(LinearGradient(colors: [mint.opacity(0.5), violet.opacity(0.08), pink.opacity(0.35)],
-                                           startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 5)
-                .frame(width: 800, height: 800)
-            // the sigil, glowing
-            Sigil().fill(violet).blur(radius: 40).opacity(0.7)
-            Sigil().fill(LinearGradient(stops: [
-                .init(color: Color(hex: 0x9CFFE6), location: 0),
-                .init(color: mint, location: 0.25),
-                .init(color: violet, location: 0.75),
-                .init(color: Color(hex: 0x7A63F0), location: 1),
-            ], startPoint: UnitPoint(x: 0.3, y: 0.2), endPoint: UnitPoint(x: 0.7, y: 0.78)))
-            Facets().fill(Color(hex: 0x1A1040, opacity: 0.28))
-            // a fine edge of light
-            Sigil().stroke(.white.opacity(0.12), lineWidth: 2)
-            // the base it stands on
-            Capsule().fill(LinearGradient(colors: [mint.opacity(0), violet.opacity(0.9), mint.opacity(0)],
-                                          startPoint: .leading, endPoint: .trailing))
-                .frame(width: 600, height: 10).position(x: 512, y: 812)
+            // graphite, a little lighter behind the sigil
+            RadialGradient(colors: [Color(hex: 0x24232B), Color(hex: 0x131315)], center: UnitPoint(x: 0.5, y: 0.45),
+                           startRadius: 0, endRadius: 720)
+            // one soft glow
+            Sigil().fill(violet).blur(radius: 60).opacity(0.45)
+            // the sigil: mint at the top to violet at the foot, the right faces in shade
+            Sigil().fill(LinearGradient(colors: [Color(hex: 0x7DF7DA), Color(hex: 0x8F7BFF)],
+                                        startPoint: UnitPoint(x: 0.5, y: 0.23), endPoint: UnitPoint(x: 0.5, y: 0.75)))
+            Facets().fill(Color(hex: 0x120C33, opacity: 0.22))
             // the beacon over the spike
-            Circle().fill(mint.opacity(0.65)).frame(width: 170, height: 170).blur(radius: 30).position(x: 512, y: 262)
-            Circle().fill(.white).frame(width: 46, height: 46).position(x: 512, y: 262)
-                .shadow(color: mint, radius: 22)
+            Circle().fill(mint.opacity(0.35)).frame(width: 120, height: 120).blur(radius: 24).position(x: 512, y: 262)
+            Circle().fill(Color(hex: 0xE8FFF9)).frame(width: 40, height: 40).position(x: 512, y: 262)
         }
         .frame(width: 1024, height: 1024)
         .clipped()

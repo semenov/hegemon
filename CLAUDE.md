@@ -215,7 +215,7 @@ adds more): the stack isn't lazy, and an 83k-pt chat scrolled at ~40 fps with 1 
 - Motif: the tower beacon (`Beacon` in Theme.swift). The icon is rendered by
   `swift tools/Icon.swift ios/Hegemon/Assets.xcassets/AppIcon.appiconset/icon.png`: Hegemon's sigil on
   graphite, an H of two faceted spires and a spike between them (a crown), in the mint-to-violet
-  aurora, with the mint beacon over the spike and a thin ring. (Tower's was a bright control tower
+  aurora, with the mint beacon over the spike, nothing else on the graphite (the user wanted it clean). (Tower's was a bright control tower
   against a twilight.)
 - Streaming should feel smooth: text is revealed on a CADisplayLink (`FrameTicker`, 120 Hz,
   `CADisableMinimumFrameDurationOnPhone`) by time, with a fading newest edge (`ItemBox.fade`,
