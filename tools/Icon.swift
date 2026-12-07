@@ -1,6 +1,6 @@
-// Renders the 1024x1024 app icon the way the best home-screen icons are made (WhatsApp, Telegram):
-// one bold white glyph on a bright gradient. A chat bubble with a crown cut out of it (Hegemon),
-// on the app's violet-to-pink with a mint glow in the corner.
+// Renders the 1024x1024 app icon: a bold flat monogram, black on mint. An H whose bar is a
+// diamond, its points touching the posts, with a mint facet at its heart. The user picked this
+// out of five directions (a planet, an eye, a gem, a monolith).
 // Run: swift tools/Icon.swift <out.png>
 import AppKit
 import SwiftUI
@@ -12,37 +12,25 @@ extension Color {
     }
 }
 
-let mint = Color(hex: 0x5CF2CF)
+let ink = Color(hex: 0x111014)
+let postW: CGFloat = 150, postH: CGFloat = 560, gap: CGFloat = 230
 
-/// A round chat bubble with its tail at the lower left.
-struct Bubble: Shape {
-    func path(in r: CGRect) -> Path {
-        var p = Path(ellipseIn: CGRect(x: 512 - 330, y: 500 - 318, width: 660, height: 636))
-        // the tail, drawn the same way round as the circle so they add up
-        p.move(to: CGPoint(x: 420, y: 780))
-        p.addQuadCurve(to: CGPoint(x: 214, y: 846), control: CGPoint(x: 330, y: 836))
-        p.addQuadCurve(to: CGPoint(x: 268, y: 640), control: CGPoint(x: 262, y: 770))
-        p.closeSubpath()
-        return p
-    }
-}
-
-/// The crown: three points with a ball on each, and a band below.
-struct Crown: Shape {
+/// The glyph as one shape, so it can be filled and shadowed at once.
+struct Monogram: Shape {
     func path(in r: CGRect) -> Path {
         var p = Path()
-        p.move(to: CGPoint(x: 362, y: 588))
-        p.addLine(to: CGPoint(x: 344, y: 418))
-        p.addLine(to: CGPoint(x: 438, y: 496))
-        p.addLine(to: CGPoint(x: 512, y: 380))
-        p.addLine(to: CGPoint(x: 586, y: 496))
-        p.addLine(to: CGPoint(x: 680, y: 418))
-        p.addLine(to: CGPoint(x: 662, y: 588))
+        let c = CGPoint(x: 512, y: 512)
+        let left = CGRect(x: c.x - gap / 2 - postW, y: c.y - postH / 2, width: postW, height: postH)
+        let right = left.offsetBy(dx: postW + gap, dy: 0)
+        p.addRoundedRect(in: left, cornerSize: CGSize(width: 14, height: 14), style: .continuous)
+        p.addRoundedRect(in: right, cornerSize: CGSize(width: 14, height: 14), style: .continuous)
+        // the diamond, its side points sunk a little into the posts
+        let h = gap / 2 + 18
+        p.move(to: CGPoint(x: c.x, y: c.y - h))
+        p.addLine(to: CGPoint(x: c.x + h, y: c.y))
+        p.addLine(to: CGPoint(x: c.x, y: c.y + h))
+        p.addLine(to: CGPoint(x: c.x - h, y: c.y))
         p.closeSubpath()
-        for c in [CGPoint(x: 344, y: 404), CGPoint(x: 512, y: 362), CGPoint(x: 680, y: 404)] {
-            p.addEllipse(in: CGRect(x: c.x - 30, y: c.y - 30, width: 60, height: 60))
-        }
-        p.addRoundedRect(in: CGRect(x: 362, y: 614, width: 300, height: 46), cornerSize: CGSize(width: 23, height: 23))
         return p
     }
 }
@@ -50,25 +38,17 @@ struct Crown: Shape {
 struct Icon: View {
     var body: some View {
         ZStack {
-            LinearGradient(colors: [Color(hex: 0x7E6BFF), Color(hex: 0xB36CF4), Color(hex: 0xFF6BA8)],
-                           startPoint: .topLeading, endPoint: .bottomTrailing)
-            // mint light from the upper left
-            RadialGradient(colors: [mint.opacity(0.75), mint.opacity(0)], center: UnitPoint(x: 0.05, y: 0.0),
-                           startRadius: 0, endRadius: 560)
-            // a soft sheen across the top
-            LinearGradient(colors: [.white.opacity(0.18), .clear], startPoint: .top, endPoint: .center)
-            // the glyph: white bubble, crown cut out
-            ZStack {
-                Bubble().fill(.white)
-                Bubble().stroke(.white, style: StrokeStyle(lineWidth: 24, lineJoin: .round))
-                Group {
-                    Crown().fill(.black)
-                    Crown().stroke(.black, style: StrokeStyle(lineWidth: 18, lineJoin: .round))
-                }
-                .blendMode(.destinationOut)
-            }
-            .compositingGroup()
-            .shadow(color: Color(hex: 0x3A1670, opacity: 0.35), radius: 24, y: 12)
+            LinearGradient(colors: [Color(hex: 0x74F9DB), Color(hex: 0x4DE3C2), Color(hex: 0x36CFAE)],
+                           startPoint: .top, endPoint: .bottom)
+            // a soft light from the top left
+            RadialGradient(colors: [.white.opacity(0.22), .clear], center: UnitPoint(x: 0.2, y: 0.05),
+                           startRadius: 0, endRadius: 700)
+            Monogram().fill(ink, style: FillStyle(eoFill: false))
+                .shadow(color: Color(hex: 0x0B5D4C, opacity: 0.35), radius: 18, y: 10)
+            // the facet at the heart of the diamond
+            Rectangle().fill(LinearGradient(colors: [Color(hex: 0x8FFFE6), Color(hex: 0x3FD9B8)],
+                                            startPoint: .topLeading, endPoint: .bottomTrailing))
+                .frame(width: 64, height: 64).rotationEffect(.degrees(45)).position(x: 512, y: 512)
         }
         .frame(width: 1024, height: 1024)
         .clipped()
