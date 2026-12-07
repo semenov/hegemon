@@ -20,7 +20,9 @@ struct PairedMac: Codable, Identifiable, Equatable, Sendable {
 enum Macs {
     static var defaults: UserDefaults { .standard }
     private static let listKey = "macs", currentKey = "currentMac"
-    static let relay = "wss://tower.semenov.ai", oldRelay = "wss://hangar.semenov.ai"
+    static let relay = "wss://hegemon.semenov.ai"
+    /// Hangar's relay, where Tower began, and Tower's own (an alias of hegemon's for now).
+    static let oldRelays: Set<String> = ["wss://hangar.semenov.ai", "wss://tower.semenov.ai"]
 
     static var all: [PairedMac] {
         get {
@@ -28,10 +30,10 @@ enum Macs {
             // Entry by entry, so an entry from an older build (a "direct" server) is just skipped.
             let items = defaults.data(forKey: listKey).flatMap { try? JSONDecoder().decode([Lossy].self, from: $0) } ?? []
             let list = items.compactMap(\.mac)
-            // Tower began on hangar's relay; Macs paired then are on its own one now.
+            // Macs paired on an older relay are on the current one now.
             let moved = list.map { m -> PairedMac in
                 var m = m
-                if m.relay == oldRelay { m.relay = relay }
+                if let r = m.relay, oldRelays.contains(r) { m.relay = relay }
                 return m
             }
             if moved != list { defaults.set(try? JSONEncoder().encode(moved), forKey: listKey) }

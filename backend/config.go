@@ -35,10 +35,11 @@ type Config struct {
 	WhisperPort  int    `json:"whisper_port,omitempty"`
 }
 
-const defaultRelay = "wss://tower.semenov.ai"
+const defaultRelay = "wss://hegemon.semenov.ai"
 
-// Tower started on hangar's relay; configs from then move to its own.
-const oldRelay = "wss://hangar.semenov.ai"
+// Older relays, whose configs move to the current one: Tower started on hangar's relay, then
+// had its own at tower.semenov.ai (still an alias of hegemon's until no client uses it).
+var oldRelays = map[string]bool{"wss://hangar.semenov.ai": true, "wss://tower.semenov.ai": true}
 
 var (
 	homeDir, _ = os.UserHomeDir()
@@ -59,7 +60,7 @@ func conf() Config {
 		cfg = Config{ProjectsDir: filepath.Join(homeDir, "Dev"), Relay: defaultRelay, PermissionMode: "auto"}
 		if data, err := os.ReadFile(configPath()); err == nil {
 			json.Unmarshal(data, &cfg)
-			if cfg.Relay == oldRelay {
+			if oldRelays[cfg.Relay] {
 				cfg.Relay = defaultRelay
 				var raw map[string]any
 				if json.Unmarshal(data, &raw) == nil {

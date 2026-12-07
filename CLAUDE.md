@@ -1,7 +1,7 @@
 # Hegemon (was Tower)
 
 Experimental iPhone chat for Claude Code sessions on the Mac, a sibling of `~/Dev/hangar` (the
-same E2E crypto; its own relay `wss://tower.semenov.ai` in `relay/`, which began as hangar's). If
+same E2E crypto; its own relay `wss://hegemon.semenov.ai` in `relay/`, which began as hangar's). If
 it turns out well it may be merged into hangar. README.md has setup and the architecture; this file is what a new session needs to keep
 working the way we have been.
 
@@ -11,7 +11,12 @@ name and icon, the Xcode project, target and scheme (`ios/Hegemon`, `HegemonUITe
 unpairs or breaks: the bundle id `ai.semenov.tower` (the phone's keychain key, push topic, the
 Mac app's settings), `tower://` pair links, the Mac app's key in `Application Support/Tower/keys`,
 the `tower` command and its launchd job, `~/.config/tower`, `~/Library/Application
-Support/tower`, the log, the relay `tower.semenov.ai`, `TOWER_*` variables. Prose below still
+Support/tower`, the log, the relay's volume on thor (`ship-tower-data`), `TOWER_*` variables.
+The relay moved to `hegemon.semenov.ai` on Dec 8 (`homebase rename`, homebase 0.9.0);
+`tower.semenov.ai` is still an alias of it (not a redirect: WebSockets don't follow one), and
+the Mac's config and the apps' saved Macs move to the new address by themselves (`oldRelays`).
+Once nothing uses the old one: `homebase alias rm tower.semenov.ai` in `relay/`. Every Mac that
+deploys to thor needs homebase 0.9.0+, or an older one drops the alias. Prose below still
 says "Tower" for the whole thing.
 ## How we work
 
@@ -50,11 +55,11 @@ xcrun devicectl device process launch --device 00008140-0011744E3EDB001C --termi
 xcodebuild -scheme Hegemon -configuration Debug -destination 'platform=macOS,variant=Mac Catalyst' -derivedDataPath build/mac -allowProvisioningUpdates build
 pkill -f Applications/Hegemon.app; rm -rf /Applications/Hegemon.app && ditto build/mac/Build/Products/Debug-maccatalyst/Hegemon.app /Applications/Hegemon.app && open /Applications/Hegemon.app
 cd backend && go build -o tower . && go vet ./...   # then `make install` from the root for the real one
-cd relay && go test -race ./... && homebase deploy      # the relay, to tower.semenov.ai on thor
+cd relay && go test -race ./... && homebase deploy      # the relay, to hegemon.semenov.ai on thor
 ```
 
 The relay is deployed with homebase (`relay/homebase.toml`, files in the `/data` volume).
-`homebase status --prod` / `homebase logs --prod` from `relay/`; `curl https://tower.semenov.ai/healthz`
+`homebase status --prod` / `homebase logs --prod` from `relay/`; `curl https://hegemon.semenov.ai/healthz`
 shows connected Macs, phones and stored files.
 
 Test setup without touching the real one: a separate server with its own state, paired to the
