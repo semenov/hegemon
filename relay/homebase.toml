@@ -5,7 +5,6 @@ name = "hegemon"
 
 [deploy]
   server = "root@thor.semenov.ai"
-  aliases = ["tower.semenov.ai"]
   health = "/healthz"
   volumes = ["/data"]
   memory = "128m"

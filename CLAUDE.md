@@ -13,10 +13,9 @@ Mac app's settings), `tower://` pair links, the Mac app's key in `Application Su
 the `tower` command and its launchd job, `~/.config/tower`, `~/Library/Application
 Support/tower`, the log, the relay's volume on thor (`ship-tower-data`), `TOWER_*` variables.
 The relay moved to `hegemon.semenov.ai` on Dec 8 (`homebase rename`, homebase 0.9.0);
-`tower.semenov.ai` is still an alias of it (not a redirect: WebSockets don't follow one), and
-the Mac's config and the apps' saved Macs move to the new address by themselves (`oldRelays`).
-Once nothing uses the old one: `homebase alias rm tower.semenov.ai` in `relay/`. Only this Mac deploys
-with homebase (it has 0.9.0+; an older one would drop the alias). Prose below still
+`tower.semenov.ai` was an alias of it for the switch (not a redirect: WebSockets don't follow
+one) and was removed the same night (`homebase alias rm`); the Mac's config and the apps' saved
+Macs move to the new address by themselves (`oldRelays`). Only this Mac deploys with homebase. Prose below still
 says "Tower" for the whole thing.
 ## How we work
 
