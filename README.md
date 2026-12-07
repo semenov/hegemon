@@ -7,7 +7,7 @@ Each chat is `claude -p` in stream-json mode, run in a project folder in auto mo
 it does streams to the phone through Tower's relay, end-to-end encrypted.
 
 ```
-iPhone (Tower) ──wss──▶ tower.semenov.ai ◀──wss── Mac (tower serve) ──stdin/stdout──▶ claude -p …
+iPhone (Hegemon) ──wss──▶ hegemon.semenov.ai ◀──wss── Mac (tower serve) ──stdin/stdout──▶ claude -p …
                 └─https─▶ (encrypted files) ◀─https─┘
 ```
 
@@ -30,7 +30,7 @@ tower pair           # QR code / tower:// link for the app
 ```
 
 Config: `~/.config/tower/config.json` (`projects_dir`, default `~/Dev`; `permission_mode`, default
-`auto`; `model`; `relay`, default `wss://tower.semenov.ai`). Chats are kept in
+`auto`; `model`; `relay`, default `wss://hegemon.semenov.ai`). Chats are kept in
 `~/Library/Application Support/tower/chats` (deleted ones move to `chats/deleted/`, nothing is
 removed), the last known usage limits in `limits.json`, pictures as sent in `images/`, files from the phone in
 `files/<chat>/<message>/` (Claude gets their paths and may read that folder); Claude's own
