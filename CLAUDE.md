@@ -213,11 +213,13 @@ adds more): the stack isn't lazy, and an 83k-pt chat scrolled at ~40 fps with 1 
   `UIAppFonts` in project.yml). All sizes go through `Fonts.scale` (1.12; 1.25 on the Mac, which draws the app at 77%): use `.ui(size)` /
   `.code(size)` and `Fonts.ui/italic/code`, never `.system`.
 - Motif: the tower beacon (`Beacon` in Theme.swift). The icon is rendered by
-  `swift tools/Icon.swift ios/Hegemon/Assets.xcassets/AppIcon.appiconset/icon.png`: an H of two
-  capsule columns in mint-to-violet, lit like glass (light on the left, a soft specular stripe), and
-  for its bar a beam of white-mint light whose glow falls on the columns' inner faces; graphite
-  and their shadows, nothing else (the user asked for "as if Jony Ive made it"). Before it: a
-  faceted spired H with a beacon; Tower's was a bright control tower against a twilight.
+  `swift tools/Icon.swift ios/Hegemon/Assets.xcassets/AppIcon.appiconset/icon.png`: staged like a
+  product shot (the user asked for "as if Jony Ive made it", then "more style"): an H of two glass
+  capsule columns in mint-to-violet (cylinder shading, a specular stripe, a rim of light), the bar a
+  beam of white-mint light that lights their inner faces, a hairline lens flare through it; the H
+  stands on a dark glossy floor that reflects it; vignette and faint grain. In SwiftUI a mask after
+  `.position` spans the whole canvas: mask first, then position. Before it: a faceted spired H with
+  a beacon; Tower's was a bright control tower against a twilight.
 - Streaming should feel smooth: text is revealed on a CADisplayLink (`FrameTicker`, 120 Hz,
   `CADisableMinimumFrameDurationOnPhone`) by time, with a fading newest edge (`ItemBox.fade`,
   `Prose.applyFade`); the chat follows growth with a spring and stops following while the user
