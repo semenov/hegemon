@@ -140,7 +140,9 @@ adds more): the stack isn't lazy, and an 83k-pt chat scrolled at ~40 fps with 1 
 ## Design (keep it consistent)
 
 - One chat per project for now: the project name is the chat's name (no generated titles), and
-  picking a project that has a chat opens it. Several chats per project would need git worktrees.
+  picking a project that has a chat opens it. Several chats per project would need git worktrees:
+  offered on Dec 8 (tasks in worktrees, merged back) and declined by the user for now, too many
+  assumptions: a project may have several git repositories, or none.
 - Ideas (`backend/ideas.go`; the user asked: ideas to research before they have a name or a
   folder, and tasks on the Mac that belong to no project): "New idea" at the top of the project
   picker. Each idea is its own chat in its own folder with a made-up name, `~/Ideas/purple-unicorn`
