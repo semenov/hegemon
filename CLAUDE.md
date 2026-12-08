@@ -204,7 +204,9 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   description). Recent: the pinned (on top) and those whose chat spoke in the last 14 days;
   the rest under "All projects · N", folded (`showAllProjects`); archived ones under
   "Archived · N" (archiving unpins: out of Recent too, the user asked). Search in the list
-  (names, descriptions, previews) offers "New project <name>"; New opens a panel that grows out of the button (`NewButton`,
+  ranks (`ListEntry.rank`): name starts with it, a word of the name does, the name has it, a
+  word of the description, a word of the last message (only at a word's start: "ho" found
+  "iPhone" everywhere); "New project <name>" last (`SearchOrder` checks it); New opens a panel that grows out of the button (`NewButton`,
   the user asked instead of the system menu: one view whose frame springs from the capsule to
   the card, the gradient fading to `raised`, the list dimmed; `NewPanel` drives it, record
   it): New sketch, New project. A row's menu (press and hold): Pin, Archive, About the project (`ProjectSheet`:

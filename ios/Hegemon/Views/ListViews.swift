@@ -116,9 +116,29 @@ enum ListEntry: Identifiable {
     }
     var isIdea: Bool { if case .chat(let c, _) = self { c.idea == true } else { false } }
 
-    func matches(_ q: String) -> Bool {
-        if name.lowercased().contains(q) || (project?.description ?? "").lowercased().contains(q) { return true }
-        if case .chat(let c, _) = self { return (c.preview ?? "").lowercased().contains(q) }
+    /// How well it matches a search, best first: 0 the name starts with it, 1 a word of the
+    /// name does, 2 the name has it, 3 a word of the description starts with it, 4 a word of
+    /// the last message does; nil no match. Descriptions and messages only at a word's start:
+    /// "ho" found "iPhone" in every other preview (the user saw it).
+    func rank(_ q: String) -> Int? {
+        let n = name.lowercased()
+        if n.hasPrefix(q) { return 0 }
+        if Self.wordStarts(n, q) { return 1 }
+        if n.contains(q) { return 2 }
+        if Self.wordStarts((project?.description ?? "").lowercased(), q) { return 3 }
+        if case .chat(let c, _) = self, Self.wordStarts((c.preview ?? "").lowercased(), q) { return 4 }
+        return nil
+    }
+
+    /// Whether a word in the text starts with q (words split at anything not a letter or digit).
+    static func wordStarts(_ text: String, _ q: String) -> Bool {
+        var from = text.startIndex
+        while let r = text.range(of: q, range: from..<text.endIndex) {
+            if r.lowerBound == text.startIndex { return true }
+            let before = text[text.index(before: r.lowerBound)]
+            if !before.isLetter && !before.isNumber { return true }
+            from = text.index(after: r.lowerBound)
+        }
         return false
     }
 }
@@ -246,10 +266,16 @@ struct ChatListView: View {
         }
     }
 
+    /// Names first (starting with it, then containing it), then descriptions and last messages;
+    /// archived ones after the rest at each level; then by recency. A new project by that name
+    /// comes last, under what's there already.
     @ViewBuilder private func searchResults(_ all: [ListEntry]) -> some View {
         let q = query.lowercased().trimmingCharacters(in: .whitespaces)
-        let found = all.filter { $0.matches(q) }.sorted { ($0.archived ? 0 : 1, $0.active) > ($1.archived ? 0 : 1, $1.active) }
+        let found = all.compactMap { e in e.rank(q).map { (e, $0) } }
+            .sorted { a, b in (a.1, a.0.archived ? 1 : 0, b.0.active) < (b.1, b.0.archived ? 1 : 0, a.0.active) }
+            .map(\.0)
         let slug = ProjectName.slug(query)
+        ForEach(found) { row($0) }
         if ProjectName.valid(slug), !all.contains(where: { $0.name.lowercased() == slug }) {
             Button { open(name: slug) } label: {
                 Label("New project \u{201C}\(slug)\u{201D}", systemImage: "folder.badge.plus")
@@ -258,8 +284,8 @@ struct ChatListView: View {
             .listRowBackground(background)
             .listRowSeparatorTint(Theme.line)
             .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
+            .accessibilityIdentifier("search.new")
         }
-        ForEach(found) { row($0) }
     }
 
     private func fold(_ v: FoldRow) -> some View {
