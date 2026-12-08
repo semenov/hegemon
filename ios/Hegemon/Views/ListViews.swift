@@ -90,18 +90,9 @@ struct ChatListView: View {
             } else if store.chats.isEmpty {
                 empty.listRowBackground(Color.clear)
             }
-            ForEach(store.chats.filter { $0.idea != true }) { c in row(c) }
-            let ideas = store.chats.filter { $0.idea == true }
-            if !ideas.isEmpty {
-                Text("Ideas")
-                    .font(.ui(13 * ChatRow.k, .semibold))
-                    .foregroundStyle(Theme.faint)
-                    .textCase(.uppercase)
-                    .listRowBackground(background)
-                    .listRowSeparator(.hidden)
-                    .listRowInsets(EdgeInsets(top: 26, leading: 16, bottom: 2, trailing: 16))
-                ForEach(ideas) { c in row(c) }
-            }
+            // One list by recency (the user asked): each row is a folder with its one chat, an
+            // idea marked with a lightbulb rather than kept in a section of its own.
+            ForEach(store.chats) { c in row(c) }
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
@@ -172,7 +163,7 @@ struct ChatListView: View {
                 Haptics.tap()
                 newChat = true
             } label: {
-                Label("New chat", systemImage: "plus")
+                Label("New", systemImage: "plus")
                     .font(.ui(17, .semibold))
                     .foregroundStyle(Theme.ground)
                     .padding(.horizontal, 22)
@@ -221,6 +212,12 @@ struct ChatRow: View {
                         .font(.ui(16.5 * Self.k, .semibold))
                         .foregroundStyle(Theme.text)
                         .lineLimit(1)
+                    if chat.idea == true {
+                        Image(systemName: "lightbulb")
+                            .font(.ui(13 * Self.k))
+                            .foregroundStyle(Theme.violet)
+                            .accessibilityLabel("Idea")
+                    }
                     Spacer(minLength: 8)
                     Text(chat.updated?.short ?? "")
                         .font(.ui(13 * Self.k).monospacedDigit())
@@ -415,7 +412,7 @@ struct DraftChatView: View {
             .disabled(sending)
             .readable()
             #if targetEnvironment(macCatalyst)
-            .padding(.bottom, 16) // no home indicator's margin below it on the Mac, as New chat
+            .padding(.bottom, 16) // no home indicator's margin below it on the Mac, as New
             #endif
         }
         .ignoresSafeArea(.keyboard, edges: .bottom)

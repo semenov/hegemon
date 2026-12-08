@@ -95,7 +95,7 @@ with `xcrun simctl push`: the open chat's push hidden, another's shown, a tap fr
 screen opens the chat), `StatusBarTap` (taps the status bar: the chat must not jump to its first message; `NoScrollToTop` turns that off, the user asked), `ModelMenu` (opens the composer's model menu, picks Sonnet, opens "More models"), `CompactFold` (scrolls a compacted chat to the top, opens the summary, unfolds the earlier
 history), `ListStop` (no chat id: swipes the
 first chat, whose Claude must be running, and presses Stop; `TEST_RUNNER_TOWER_ROW=<n>` picks
-another row, counting the connection badge and the "Ideas" header). The simulator's photo
+another row, counting the connection badge). The simulator's photo
 library has sample photos; give the app access with
 `xcrun simctl privacy <sim> grant photos ai.semenov.tower` (`reset` first if it was denied).
 
@@ -148,7 +148,8 @@ adds more): the stack isn't lazy, and an 83k-pt chat scrolled at ~40 fps with 1 
   picker. Each idea is its own chat in its own folder with a made-up name, `~/Ideas/purple-unicorn`
   (`ideas_dir`; an adjective and an animal, the folder's name is the chat's). The user chose these
   over titles from the message (Haiku's were long and cut off in the header). `~/Ideas/CLAUDE.md` tells
-  Claude what these are. They're listed under "Ideas" below the projects. "Make it a project"
+  Claude what these are. They're in the one list with the projects, by recency, marked with a lightbulb (the user
+  asked: an "Ideas" section below the projects put an idea in use under last week's project). "Make it a project"
   in the session panel moves the folder to `~/Dev/<name>` and Claude's transcript folder with
   it (`~/.claude/projects/<real path, non-alphanumerics as ->`), so the conversation goes on.
   Any chat can be renamed from its panel (`POST /api/chats/:id/rename`, the user asked): its
@@ -160,7 +161,8 @@ adds more): the stack isn't lazy, and an 83k-pt chat scrolled at ~40 fps with 1 
   from hangar's file; the server describes projects without one with `claude -p --model haiku`
   an hour after start and every 6 hours, and a promoted idea right away; `tower describe
   [project...]` does it now. Folders with only dotfiles show "Empty project".
-- The chat list: project chats by recency, then "Ideas". A hangar-like "Running · N" section was
+- The chat list: one list by recency, each row a folder with its one chat (ideas marked with a
+  lightbulb); the button is "New": the picker, "New idea" at its top, then the projects. A hangar-like "Running · N" section was
   tried and dropped (the user): Tower stops an idle Claude after 20 minutes (`reapIdle`) and
   `--resume` loses nothing that matters, so whether Claude is up says little.
 - Compaction (`backend/compact.go`; the user asked: after a compact, show the new context, the

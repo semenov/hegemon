@@ -2,7 +2,7 @@ import XCTest
 
 /// Swipes a chat in the list whose Claude is running and presses Stop; the Stop action goes
 /// away once the Mac reports Claude is down. TOWER_SHOTS=<dir> saves screenshots there;
-/// TOWER_ROW=<n> picks the row (cells count the connection badge and the "Ideas" header too).
+/// TOWER_ROW=<n> picks the row (cells count the connection badge too).
 final class ListStop: XCTestCase {
     func testStop() throws {
         let env = ProcessInfo.processInfo.environment
