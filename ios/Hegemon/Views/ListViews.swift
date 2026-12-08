@@ -299,7 +299,7 @@ struct ProjectPicker: View {
                             Image(systemName: "lightbulb").font(.ui(18)).foregroundStyle(Theme.accent).frame(width: 24)
                             VStack(alignment: .leading, spacing: 3) {
                                 Text("New idea").font(.ui(16, .semibold)).foregroundStyle(Theme.text)
-                                Text("No project yet: research something, try it out, or ask about the Mac")
+                                Text("No project yet: research something or try it out")
                                     .font(.ui(13.5)).foregroundStyle(Theme.muted).lineLimit(2)
                             }
                         }
