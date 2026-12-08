@@ -58,6 +58,8 @@ targets:
         INFOPLIST_KEY_NSMicrophoneUsageDescription: Dictate messages; the Mac turns your voice into text.
         INFOPLIST_KEY_UIUserInterfaceStyle: Dark
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        # the iPad turns every way (the phone stays upright)
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
 
   # Gestures the simulator can't otherwise make (drags, swipes), recorded on video while
   # they run. Not a test suite: each test drives one interaction for a look.

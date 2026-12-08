@@ -2031,14 +2031,10 @@ enum MacKeys {
 #endif
 
 extension View {
-    /// On the Mac a chat is a centered column of reading width, not the whole window; on the
-    /// phone it's the screen.
-    @ViewBuilder func readable() -> some View {
-        #if targetEnvironment(macCatalyst)
-        frame(maxWidth: 820).frame(maxWidth: .infinity)
-        #else
-        self
-        #endif
+    /// On the Mac and the iPad a chat is a centered column of reading width, not the whole
+    /// window; the phone is narrower than that anyway.
+    func readable(_ width: CGFloat = 820) -> some View {
+        frame(maxWidth: width).frame(maxWidth: .infinity)
     }
 }
 

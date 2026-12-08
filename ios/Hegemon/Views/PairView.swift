@@ -85,6 +85,7 @@ struct PairView: View {
             Spacer()
         }
         .padding(24)
+        .readable(560) // a column on the iPad and the Mac, not the whole width
         .background(Theme.ground)
         .onAppear {
             if let link { start(link) }

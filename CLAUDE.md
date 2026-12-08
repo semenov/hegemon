@@ -119,7 +119,11 @@ don't come out). Mac-only bits are under `#if targetEnvironment(macCatalyst)`: b
 `WideSplit` (the user asked; was MacSplit): the chat list as a sidebar beside the open chat; the list's `path`
 binding there replaces the chat instead of pushing. The iPad uses it too when its width is
 regular (full screen, a wide half), the phone's stack when compact; the chat keeps its phone bar
-there. The user's iPad is a 2018 iPad Pro 12.9" (3rd gen, A12X) on iPadOS 26, its last; the
+there, and the chat is a column of 820 pt as on the Mac (`readable()`; the pairing screen
+`readable(560)`). The iPad turns every way, the phone stays upright
+(`UISupportedInterfaceOrientations_iPad`); `WideChat` opens a chat in landscape
+(`TEST_RUNNER_TOWER_HOLD=1` holds it 20 s for `simctl io screenshot`: XCUITest's own screenshot
+of landscape comes out sideways and cut). The user's iPad is a 2018 iPad Pro 12.9" (3rd gen, A12X) on iPadOS 26, its last; the
 simulator "iPad Pro 12.9 (3rd gen)" (iOS 26.5) is it. The app needs iOS 18 (ScrollPosition,
 zoom transitions); an iOS 17 port was started for a 2017 iPad and dropped when it turned out
 to be the 2018 one.
