@@ -211,14 +211,6 @@ final class AppStore {
         return s.id
     }
 
-    /// Shuts down the chat's Claude process on the Mac (ending a turn in progress); the next
-    /// message starts it again and resumes the session.
-    func stop(_ id: String) {
-        Haptics.tap()
-        if let i = chats.firstIndex(where: { $0.id == id }) { chats[i].running = false }
-        Task { try? await call("POST", "/api/chats/\(id)/stop") }
-    }
-
     func delete(_ id: String) {
         chats.removeAll { $0.id == id }
         Task { try? await call("DELETE", "/api/chats/\(id)") }

@@ -93,9 +93,7 @@ file on the Mac, `[name](path)`, and waits for Quick Look, or Tower's own `Markd
 scrolls it into view), `PushTap` (with `TEST_RUNNER_TOWER_SHOTS`: writes `push-a|b|c` there, and the shell answers each
 with `xcrun simctl push`: the open chat's push hidden, another's shown, a tap from the home
 screen opens the chat), `StatusBarTap` (taps the status bar: the chat must not jump to its first message; `NoScrollToTop` turns that off, the user asked), `ModelMenu` (opens the composer's model menu, picks Sonnet, opens "More models"), `CompactFold` (scrolls a compacted chat to the top, opens the summary, unfolds the earlier
-history), `ListStop` (no chat id: swipes the
-first chat, whose Claude must be running, and presses Stop; `TEST_RUNNER_TOWER_ROW=<n>` picks
-another row, counting the connection badge). The simulator's photo
+history). The simulator's photo
 library has sample photos; give the app access with
 `xcrun simctl privacy <sim> grant photos ai.semenov.tower` (`reset` first if it was denied).
 
@@ -182,9 +180,9 @@ adds more): the stack isn't lazy, and an 83k-pt chat scrolled at ~40 fps with 1 
   Claude reports (`model_id`, cleared on a switch). `ModelMenu` drives it.
 - Deleting a chat removes nothing from the Mac (the user asked): it leaves the list, its history
   moves to `chats/deleted/`, its pictures and files and Claude's transcript stay.
-  Delete is at the bottom of the session panel (confirmed). Swiping a chat in the list gives Stop
-  (the user asked, instead of Delete): it shuts down that chat's Claude on the Mac
-  (`POST /api/chats/:id/stop`), shown while `running` in the summary.
+  Delete is at the bottom of the session panel (confirmed). The list has no swipe actions: a
+  Stop there (shutting down an idle Claude) meant nothing to the user and was removed; the picker
+  shows a project's last message time instead of an "open" badge.
 - The chat's bar on the phone (the user asked, after Telegram): the name in a glass capsule with
   a second line, what Claude is doing or the context's size in its level's color; top right a
   round button, `LimitRing`, the 5-hour limit's ring with the percent inside. The name opens the

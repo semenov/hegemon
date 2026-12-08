@@ -63,8 +63,6 @@ func callAPI(req rpcRequest) (status int, body any) {
 		return answer(id, req.Body)
 	case "PATCH chats :id":
 		return patchChat(id, req.Body)
-	case "POST chats :id stop":
-		return stopChat(id)
 	case "DELETE chats :id":
 		return deleteChat(id)
 	case "POST chats :id reset":
@@ -448,19 +446,6 @@ func patchChat(id string, body json.RawMessage) (int, any) {
 	}
 	c.emitMeta()
 	return 200, c.summary()
-}
-
-func stopChat(id string) (int, any) {
-	c := getChat(id)
-	if c == nil {
-		return 404, errBody("No such chat")
-	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.proc != nil {
-		c.proc.stop()
-	}
-	return 200, map[string]bool{"ok": true}
 }
 
 // resetChat starts a new Claude session for the chat: Claude forgets the conversation, the

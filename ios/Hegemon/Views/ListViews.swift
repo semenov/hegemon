@@ -127,20 +127,6 @@ struct ChatListView: View {
                 .listRowBackground(c.id == selected ? Theme.raised : background)
                 .listRowSeparatorTint(Theme.line)
                 .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
-                #if targetEnvironment(macCatalyst)
-                .contextMenu {
-                    if c.running == true {
-                        Button { store.stop(c.id) } label: { Label("Stop", systemImage: "stop.fill") }
-                    }
-                }
-                #endif
-                .swipeActions {
-                    // Shuts Claude down on the Mac; deleting a chat is in its session panel.
-                    if c.running == true {
-                        Button { store.stop(c.id) } label: { Label("Stop", systemImage: "stop.fill") }
-                            .tint(Theme.raised) // like the stop button in the chat; pink means "waiting for you"
-                    }
-                }
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
@@ -320,11 +306,10 @@ struct ProjectPicker: View {
                         VStack(alignment: .leading, spacing: 3) {
                             HStack {
                                 Text(p.name).font(.ui(16, .semibold)).foregroundStyle(Theme.text)
-                                if let n = p.chats, n > 0 {
-                                    Text("open").font(.ui(12, .semibold))
-                                        .foregroundStyle(Theme.accent)
-                                        .padding(.horizontal, 6).padding(.vertical, 1)
-                                        .background(Theme.accent.opacity(0.12), in: Capsule())
+                                Spacer(minLength: 8)
+                                // A project with a chat continues it: when it last spoke.
+                                if let t = p.lastChat, (p.chats ?? 0) > 0 {
+                                    Text(t.short).font(.ui(13).monospacedDigit()).foregroundStyle(Theme.faint)
                                 }
                             }
                             if let d = p.description, !d.isEmpty {
