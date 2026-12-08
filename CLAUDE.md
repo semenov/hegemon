@@ -110,7 +110,7 @@ again. A scratch project needs its folder, `$S/projects/<name>`. `hegemon pair -
 fresh link for every `TestSend`; an old one fails.
 
 The Mac app pairs by pasting the link (no QR scanner there); it keeps its key in a file
-(`~/Library/Application Support/Tower/keys`, 0600): a development build has no keychain
+(`~/Library/Application Support/ai.semenov.hegemon/keys`, 0600): a development build has no keychain
 entitlement (-34018). There's no screen-recording or accessibility permission here, so to look
 at it launch it with `-shot <png>` (Debug): it writes its window every 2 s (glass backgrounds
 don't come out). Mac-only bits are under `#if targetEnvironment(macCatalyst)`: borderless buttons
@@ -287,7 +287,7 @@ adds more): the stack isn't lazy, and an 83k-pt chat scrolled at ~40 fps with 1 
   answers keep theirs, Claude puts them there on purpose).
 
 - Push notifications (`backend/push.go`, `Net/Push.swift`): the Mac sends them to APNs itself
-  (no relay) with the team's key, `~/.config/hegemon/AuthKey_<key id>.p8` (picked up within a minute, no restart; it is the team key `Y7LQW83QTG` from `~/Downloads`, which Hiddify S uses for App Store Connect too), and `apns_team` in the
+  (no relay) with the team's APNs key, `~/.config/hegemon/AuthKey_<key id>.p8` (picked up within a minute, no restart; the team key `Y7LQW83QTG` from `~/Downloads`; an APNs key, not an App Store Connect API key: the team has none, so signing a new App ID needs Xcode signed in to the Apple ID), and `apns_team` in the
   config; `hegemon push-test` checks it. The phone gives its token on every connect
   (`POST /api/push`, kept per device in `devices.json`; "sandbox" for Debug builds). Sent when an
   answer ends (not after Stop), when Claude waits for you, and when it stopped unexpectedly; the
