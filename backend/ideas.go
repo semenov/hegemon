@@ -21,7 +21,7 @@ import (
 
 const ideasNote = `# Ideas
 
-Each folder here is one chat from Tower (the user's phone app for Claude Code) that has no
+Each folder here is one chat from Hegemon (the user's phone app for Claude Code) that has no
 project yet: an idea to research or try before it has a name, or a task on this Mac that belongs
 to no project.
 
@@ -30,7 +30,7 @@ to no project.
 - Prototypes, downloads and scratch files go in this folder.
 - Tasks on the Mac itself (what's loading the CPU, installing a tool) are fine; ask before
   deleting files, killing processes, or anything that costs money.
-- If the idea becomes a project, the user moves it to ~/Dev from Tower; this folder goes with it.
+- If the idea becomes a project, the user moves it to ~/Dev from Hegemon; this folder goes with it.
 `
 
 func createIdea(in messageIn, model string) (int, any) {

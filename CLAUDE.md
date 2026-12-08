@@ -9,9 +9,13 @@ Renamed from Tower on Dec 7 (the user asked; first the app and the folder). Hege
 name and icon, the Xcode project, target and scheme (`ios/Hegemon`, `HegemonUITests`),
 `/Applications/Hegemon.app`, the folder `~/Dev/hegemon`. Still "tower", on purpose, so nothing
 unpairs or breaks: the bundle id `ai.semenov.tower` (the phone's keychain key, push topic, the
-Mac app's settings), `tower://` pair links, the Mac app's key in `Application Support/Tower/keys`,
-the `tower` command and its launchd job, `~/.config/tower`, `~/Library/Application
-Support/tower`, the log, the relay's volume on thor (`ship-tower-data`), `TOWER_*` variables.
+Mac app's settings), `tower://` pair links, the relay's volume on thor (`ship-tower-data`),
+`TOWER_*` variables. The command and its folders became `hegemon` on Dec 8 (the user asked):
+`hegemon` (`tower` a link to it), the launchd job `ai.semenov.hegemon` (`hegemon install` replaces
+`ai.semenov.tower`), `~/.config/hegemon`, `~/Library/Application Support/hegemon`,
+`~/Library/Logs/hegemon.log`. The first start moved the old ones there (`moveFromTower`) and
+left symlinks at the old paths: chats and Claude's memory name files by them, and the Mac app
+keeps its key in `Application Support/Tower/keys`, the same folder (the disk ignores case).
 The relay moved to `hegemon.semenov.ai` on Dec 8 (`homebase rename`, homebase 0.9.0);
 `tower.semenov.ai` was an alias of it for the switch (not a redirect: WebSockets don't follow
 one) and was removed the same night (`homebase alias rm`); the Mac's config and the apps' saved
@@ -31,10 +35,11 @@ says "Tower" for the whole thing.
   `TEST_RUNNER_TOWER_CHAT=<id> xcodebuild test -scheme Hegemon -destination ... -derivedDataPath build/sim -only-testing:HegemonUITests/ViewerGestures`
 - Commit after each finished change, message in the existing style, with the attribution
   trailers the session gives.
-- The real `tower serve` runs from launchd (the user asked, as hangar does): `make install` puts
-  the command in `~/.local/bin/tower`, `tower install` wrote `~/Library/LaunchAgents/ai.semenov.tower.plist`
+- The real `hegemon serve` runs from launchd (the user asked, as hangar does): `make install` puts
+  the command in `~/.local/bin/hegemon`, `hegemon install` wrote `~/Library/LaunchAgents/ai.semenov.hegemon.plist`
   (KeepAlive, at login; PATH taken from the installing shell, so Claude's tools find node, cargo),
-  log `~/Library/Logs/tower.log`, state `~/.config/tower`, projects `~/Dev`. Never kill it on your
+  log `~/Library/Logs/hegemon.log`, config `~/.config/hegemon`, state `~/Library/Application
+  Support/hegemon`, projects `~/Dev`. Never kill it on your
   own (sessions from the phone are its children, this one too); after a backend change run
   `make install`, and when the user asks for a restart, run `tools/restart-serve.sh` detached, it
   waits for the answer to finish, then `launchctl kickstart -k`. Only kill test servers started
@@ -53,7 +58,7 @@ xcrun devicectl device process launch --device 00008140-0011744E3EDB001C --termi
 # the Mac app (Mac Catalyst, iPad idiom so the navigation bar stays in the window as on the phone)
 xcodebuild -scheme Hegemon -configuration Debug -destination 'platform=macOS,variant=Mac Catalyst' -derivedDataPath build/mac -allowProvisioningUpdates build
 pkill -f Applications/Hegemon.app; rm -rf /Applications/Hegemon.app && ditto build/mac/Build/Products/Debug-maccatalyst/Hegemon.app /Applications/Hegemon.app && open /Applications/Hegemon.app
-cd backend && go build -o tower . && go vet ./...   # then `make install` from the root for the real one
+cd backend && go build -o hegemon . && go vet ./...   # then `make install` from the root for the real one
 cd relay && go test -race ./... && homebase deploy      # the relay, to hegemon.semenov.ai on thor
 ```
 
@@ -66,8 +71,8 @@ simulator, and messages sent from the Go test client.
 
 ```sh
 S=<scratch dir>; cd backend
-TOWER_STATE=$S/state TOWER_CONFIG=$S/config.json nohup ./tower serve > $S/serve.log 2>&1 &
-LINK=$(TOWER_STATE=$S/state TOWER_CONFIG=$S/config.json ./tower pair --no-wait | grep -o 'tower://[^ ]*')
+TOWER_STATE=$S/state TOWER_CONFIG=$S/config.json nohup ./hegemon serve > $S/serve.log 2>&1 &
+LINK=$(TOWER_STATE=$S/state TOWER_CONFIG=$S/config.json ./hegemon pair --no-wait | grep -o 'tower://[^ ]*')
 xcrun simctl launch <sim> ai.semenov.tower -pairLink "$LINK"          # pair the simulator
 TOWER_E2E_LINK="$LINK" TOWER_SEND_CHAT=<id> TOWER_SEND_TEXT="..." go test -run TestSend -count=1   # or TOWER_SEND_PROJECT=<name> for a new chat;
 # TOWER_SEND_IMAGE=<jpeg> attaches a picture and checks it comes back full size;
@@ -99,7 +104,7 @@ library has sample photos; give the app access with
 
 The scratch server reads chats at startup: to stage a state (say a big context), stop the
 scratch server, edit `$S/state/chats/<id>.json` (`meta.context_tokens` and so on), start it
-again. A scratch project needs its folder, `$S/projects/<name>`. `tower pair --no-wait` gives a
+again. A scratch project needs its folder, `$S/projects/<name>`. `hegemon pair --no-wait` gives a
 fresh link for every `TestSend`; an old one fails.
 
 The Mac app pairs by pasting the link (no QR scanner there); it keeps its key in a file
@@ -159,7 +164,7 @@ adds more): the stack isn't lazy, and an 83k-pt chat scrolled at ~40 fps with 1 
 - Project descriptions in the picker are Tower's own (`backend/describe.go`, ported from hangar;
   the user asked to drop the dependency): `descriptions.json` in the state folder, started once
   from hangar's file; the server describes projects without one with `claude -p --model haiku`
-  an hour after start and every 6 hours, and a promoted idea right away; `tower describe
+  an hour after start and every 6 hours, and a promoted idea right away; `hegemon describe
   [project...]` does it now. Folders with only dotfiles show "Empty project".
 - The chat list: one list by recency, each row a folder with its one chat (ideas marked with a
   lightbulb); the button is "New": the picker, "New idea" at its top, then the projects. A hangar-like "Running · N" section was
@@ -280,8 +285,8 @@ adds more): the stack isn't lazy, and an 83k-pt chat scrolled at ~40 fps with 1 
   answers keep theirs, Claude puts them there on purpose).
 
 - Push notifications (`backend/push.go`, `Net/Push.swift`): the Mac sends them to APNs itself
-  (no relay) with the team's key, `~/.config/tower/AuthKey_<key id>.p8` (picked up within a minute, no restart; it is the team key `Y7LQW83QTG` from `~/Downloads`, which Hiddify S uses for App Store Connect too), and `apns_team` in the
-  config; `tower push-test` checks it. The phone gives its token on every connect
+  (no relay) with the team's key, `~/.config/hegemon/AuthKey_<key id>.p8` (picked up within a minute, no restart; it is the team key `Y7LQW83QTG` from `~/Downloads`, which Hiddify S uses for App Store Connect too), and `apns_team` in the
+  config; `hegemon push-test` checks it. The phone gives its token on every connect
   (`POST /api/push`, kept per device in `devices.json`; "sandbox" for Debug builds). Sent when an
   answer ends (not after Stop), when Claude waits for you, and when it stopped unexpectedly; the
   text is a plain preview, the project and the start of the answer (the user chose that over an
@@ -294,7 +299,7 @@ adds more): the stack isn't lazy, and an 83k-pt chat scrolled at ~40 fps with 1 
   streams 16 kHz PCM in half-second pieces (`POST /api/dictation/:id` {offset, audio}), each
   answered with the text so far; the Mac runs whisper.cpp's `whisper-server` (started on demand
   on port 8188, stopped after 15 idle minutes; the model, large-v3-turbo q5 as in
-  `~/Dev/voice-assistant`, in `~/Library/Application Support/tower/models`), forced to Russian.
+  `~/Dev/voice-assistant`, in `~/Library/Application Support/hegemon/models`), forced to Russian.
   Past 20 s it commits a part at the quietest moment, so a pass re-reads only the tail. The hint
   (`chatTerms`) is the chat's code words, written as a sentence: as a bare list, Whisper copied
   it and wrote everything in lowercase without full stops. The microphone starts before the Mac

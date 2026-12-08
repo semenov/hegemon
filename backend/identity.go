@@ -156,7 +156,7 @@ func revokeDevice(nameOrID string) (pairedDevice, error) {
 			return d, saveDevices(append(ds[:i], ds[i+1:]...))
 		}
 	}
-	return pairedDevice{}, fmt.Errorf("no paired device %q (see `tower devices`)", nameOrID)
+	return pairedDevice{}, fmt.Errorf("no paired device %q (see `hegemon devices`)", nameOrID)
 }
 
 // newPairing makes a one-time secret, valid for 10 minutes, and the link the phone opens.

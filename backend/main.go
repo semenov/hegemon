@@ -13,18 +13,23 @@ import (
 	"github.com/mdp/qrterminal/v3"
 )
 
-// tower: chat with Claude Code on this Mac from the Tower iPhone app.
+// hegemon: chat with Claude Code on this Mac from the Hegemon iPhone app (`tower` is an alias,
+// from before the rename).
 //
-//	tower serve            the background service (relay connection + Claude processes)
-//	tower pair             QR code for pairing a phone
-//	tower devices [revoke <name>]
-//	tower install          run `tower serve` at login (LaunchAgent); `tower uninstall` removes it
-//	tower chats            list chats
+//	hegemon serve            the background service (relay connection + Claude processes)
+//	hegemon pair             QR code for pairing a phone
+//	hegemon devices [revoke <name>]
+//	hegemon install          run `hegemon serve` at login (LaunchAgent); `hegemon uninstall` removes it
+//	hegemon chats            list chats
 
-const agentLabel = "ai.semenov.tower"
+const agentLabel = "ai.semenov.hegemon"
+
+// oldAgentLabel is the LaunchAgent from before the rename: install replaces it.
+const oldAgentLabel = "ai.semenov.tower"
 
 func main() {
 	log.SetFlags(log.LstdFlags)
+	moveFromTower()
 	cmd := "help"
 	if len(os.Args) > 1 {
 		cmd = os.Args[1]
@@ -51,18 +56,18 @@ func main() {
 			fmt.Printf("%s  %-20s %s\n", s.ID[:8], s.Project, s.Title)
 		}
 	default:
-		fmt.Println(`tower: chat with Claude Code on this Mac from the Tower app
+		fmt.Println(`hegemon: chat with Claude Code on this Mac from the Hegemon app
 
-  tower serve        run the service (usually started by launchd: tower install)
-  tower pair         show a QR code to pair the phone
-  tower devices      list paired phones; tower devices revoke <name>
-  tower install      start tower serve at login; tower uninstall
-  tower chats        list chats
-  tower describe     describe projects for the picker (those without one, or the named ones)
-  tower push-test    send a test notification to the paired phones`)
+  hegemon serve      run the service (usually started by launchd: hegemon install)
+  hegemon pair       show a QR code to pair the phone
+  hegemon devices    list paired phones; hegemon devices revoke <name>
+  hegemon install    start hegemon serve at login; hegemon uninstall
+  hegemon chats      list chats
+  hegemon describe   describe projects for the picker (those without one, or the named ones)
+  hegemon push-test  send a test notification to the paired phones`)
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "tower:", err)
+		fmt.Fprintln(os.Stderr, "hegemon:", err)
 		os.Exit(1)
 	}
 }
@@ -78,7 +83,7 @@ func serve() {
 	go describeLoop()
 	go modelsLoop()
 	pushSender()
-	log.Printf("tower serve: projects in %s, permission mode %s", c.ProjectsDir, c.PermissionMode)
+	log.Printf("hegemon serve: projects in %s, permission mode %s", c.ProjectsDir, c.PermissionMode)
 	runRelay(c.Relay)
 }
 
@@ -88,7 +93,7 @@ func cmdPair(noWait bool) error {
 		return err
 	}
 	before := len(loadDevices())
-	fmt.Print("\n  Scan with the iPhone camera, or paste the link in Tower.\n\n")
+	fmt.Print("\n  Scan with the iPhone camera, or paste the link in Hegemon.\n\n")
 	qrterminal.GenerateWithConfig(link, qrterminal.Config{
 		Level: qrterminal.L, Writer: os.Stdout, HalfBlocks: true,
 		BlackChar: qrterminal.BLACK_BLACK, WhiteChar: qrterminal.WHITE_WHITE,
@@ -109,7 +114,7 @@ func cmdPair(noWait bool) error {
 			return nil
 		}
 	}
-	return fmt.Errorf("the code expired; run `tower pair` again")
+	return fmt.Errorf("the code expired; run `hegemon pair` again")
 }
 
 func cmdDevices(args []string) error {
@@ -123,7 +128,7 @@ func cmdDevices(args []string) error {
 	}
 	ds := loadDevices()
 	if len(ds) == 0 {
-		fmt.Println("No paired phones. `tower pair` adds one.")
+		fmt.Println("No paired phones. `hegemon pair` adds one.")
 	}
 	for _, d := range ds {
 		fmt.Printf("%-24s %s  paired %s\n", d.Name, d.ID, d.AddedAt.Format("2006-01-02"))
@@ -144,7 +149,7 @@ func install() error {
 	// Claude's tools run with the service's PATH: take the one of the shell that installs it (node,
 	// cargo and the like), with the usual places after it.
 	path := os.Getenv("PATH") + ":" + filepath.Join(homeDir, ".local", "bin") + ":/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
-	logPath := filepath.Join(homeDir, "Library", "Logs", "tower.log")
+	logPath := logPath()
 	plist := fmt.Sprintf(`<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -168,11 +173,13 @@ func install() error {
 		return fmt.Errorf("plist doesn't validate: %s", out)
 	}
 	uid := strconv.Itoa(os.Getuid())
+	exec.Command("launchctl", "bootout", "gui/"+uid+"/"+oldAgentLabel).Run()
+	os.Remove(filepath.Join(homeDir, "Library", "LaunchAgents", oldAgentLabel+".plist"))
 	exec.Command("launchctl", "bootout", "gui/"+uid+"/"+agentLabel).Run()
 	if out, err := exec.Command("launchctl", "bootstrap", "gui/"+uid, agentPath()).CombinedOutput(); err != nil {
 		return fmt.Errorf("launchctl: %v %s", err, out)
 	}
-	fmt.Println("✓ tower serve runs in the background now, and at login. Log: " + logPath)
+	fmt.Println("✓ hegemon serve runs in the background now, and at login. Log: " + logPath)
 	return nil
 }
 

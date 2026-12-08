@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -9,7 +10,7 @@ import (
 	"sync"
 )
 
-// Config lives in ~/.config/tower/config.json.
+// Config lives in ~/.config/hegemon/config.json.
 type Config struct {
 	// Folder with one subfolder per project.
 	ProjectsDir string `json:"projects_dir"`
@@ -43,7 +44,7 @@ var oldRelays = map[string]bool{"wss://hangar.semenov.ai": true, "wss://tower.se
 
 var (
 	homeDir, _ = os.UserHomeDir()
-	stateDir   = envOr("TOWER_STATE", filepath.Join(homeDir, "Library", "Application Support", "tower"))
+	stateDir   = envOr("TOWER_STATE", filepath.Join(homeDir, "Library", "Application Support", "hegemon"))
 	cfgOnce    sync.Once
 	cfg        Config
 )
@@ -52,7 +53,37 @@ func configPath() string {
 	if p := os.Getenv("TOWER_CONFIG"); p != "" {
 		return p
 	}
-	return filepath.Join(homeDir, ".config", "tower", "config.json")
+	return filepath.Join(homeDir, ".config", "hegemon", "config.json")
+}
+
+func logPath() string { return filepath.Join(homeDir, "Library", "Logs", "hegemon.log") }
+
+// moveFromTower moves the folders and the log from before the rename (Tower → Hegemon, Dec 8)
+// to their new names, once, and leaves a symlink at each old path: chats, Claude's transcripts
+// and its memory name pictures and files by their old paths. Not for test servers.
+func moveFromTower() {
+	if os.Getenv("TOWER_STATE") != "" || os.Getenv("TOWER_CONFIG") != "" {
+		return
+	}
+	for _, m := range [][2]string{
+		{filepath.Join(homeDir, ".config", "tower"), filepath.Dir(configPath())},
+		{filepath.Join(homeDir, "Library", "Application Support", "tower"), stateDir},
+		{filepath.Join(homeDir, "Library", "Logs", "tower.log"), logPath()},
+	} {
+		old, now := m[0], m[1]
+		fi, err := os.Lstat(old)
+		if err != nil || fi.Mode()&os.ModeSymlink != 0 {
+			continue // nothing there, or moved already
+		}
+		if _, err := os.Lstat(now); err == nil {
+			continue // both exist: leave them to a person
+		}
+		if err := os.Rename(old, now); err != nil {
+			fmt.Fprintf(os.Stderr, "hegemon: moving %s: %v\n", old, err)
+			continue
+		}
+		os.Symlink(now, old)
+	}
 }
 
 func conf() Config {

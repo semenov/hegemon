@@ -7,7 +7,7 @@ Each chat is `claude -p` in stream-json mode, run in a project folder in auto mo
 it does streams to the phone through Tower's relay, end-to-end encrypted.
 
 ```
-iPhone (Hegemon) ──wss──▶ hegemon.semenov.ai ◀──wss── Mac (tower serve) ──stdin/stdout──▶ claude -p …
+iPhone (Hegemon) ──wss──▶ hegemon.semenov.ai ◀──wss── Mac (hegemon serve) ──stdin/stdout──▶ claude -p …
                 └─https─▶ (encrypted files) ◀─https─┘
 ```
 
@@ -18,20 +18,20 @@ iPhone (Hegemon) ──wss──▶ hegemon.semenov.ai ◀──wss── Mac (t
 forwards frames it can't read: the Mac signs in with the Ed25519 key its ID is the hash of, and
 the phone and Mac agree on keys the relay never sees. Files the phone sends go around the 4 MB
 frames: encrypted on the phone with a key only the Mac gets, uploaded with a token the Mac signed,
-fetched and deleted by the Mac (or gone after an hour). `/pair` turns `tower pair`'s link into a
+fetched and deleted by the Mac (or gone after an hour). `/pair` turns `hegemon pair`'s link into a
 button that opens the app.
 
 ## Setup
 
 ```sh
-make install         # builds ~/.local/bin/tower (a running service keeps its copy until restarted)
-tower install        # runs `tower serve` now and at login (LaunchAgent); log: ~/Library/Logs/tower.log
-tower pair           # QR code / tower:// link for the app
+make install         # builds ~/.local/bin/hegemon, and tower as a link to it (a running service keeps its copy until restarted)
+hegemon install      # runs `hegemon serve` now and at login (LaunchAgent); log: ~/Library/Logs/hegemon.log
+hegemon pair         # QR code / tower:// link for the app
 ```
 
-Config: `~/.config/tower/config.json` (`projects_dir`, default `~/Dev`; `permission_mode`, default
+Config: `~/.config/hegemon/config.json` (`projects_dir`, default `~/Dev`; `permission_mode`, default
 `auto`; `model`; `relay`, default `wss://hegemon.semenov.ai`). Chats are kept in
-`~/Library/Application Support/tower/chats` (deleted ones move to `chats/deleted/`, nothing is
+`~/Library/Application Support/hegemon/chats` (deleted ones move to `chats/deleted/`, nothing is
 removed), the last known usage limits in `limits.json`, pictures as sent in `images/`, files from the phone in
 `files/<chat>/<message>/` (Claude gets their paths and may read that folder); Claude's own
 transcripts stay where Claude keeps them, so `claude --resume <chat id>` works too.
@@ -45,7 +45,7 @@ xcodegen generate
 xcodebuild -scheme Hegemon -configuration Debug -destination 'id=<udid>' -derivedDataPath build/device -allowProvisioningUpdates build
 xcrun devicectl device install app --device <udid> build/device/Build/Products/Debug-iphoneos/Hegemon.app
 # pair without the camera (Debug builds):
-xcrun devicectl device process launch --device <udid> ai.semenov.tower -- -pairLink "$(tower pair --no-wait | grep -o 'tower://[^ ]*')"
+xcrun devicectl device process launch --device <udid> ai.semenov.tower -- -pairLink "$(hegemon pair --no-wait | grep -o 'tower://[^ ]*')"
 ```
 
 Debug builds also take `-openChat <id>` to open a chat at launch, and a few `-demo...` flags that
@@ -67,7 +67,7 @@ drive the app by themselves for recording (see CLAUDE.md). Gestures are driven b
   or gets a snapshot.
 - `ios/Hegemon/Model/Store.swift`: applies pushes, reveals streamed text smoothly, reconnects and
   resubscribes on its own.
-- Test against a running `tower serve`:
-  `TOWER_E2E_LINK="$(tower pair --no-wait | grep -o 'tower://[^ ]*')" TOWER_E2E_PROJECT=<name> TOWER_E2E_DIR=<dir> go test -run TestChatE2E -v`
+- Test against a running `hegemon serve`:
+  `TOWER_E2E_LINK="$(hegemon pair --no-wait | grep -o 'tower://[^ ]*')" TOWER_E2E_PROJECT=<name> TOWER_E2E_DIR=<dir> go test -run TestChatE2E -v`
 
 Fonts: Exo 2 and JetBrains Mono, both under the SIL Open Font License (ios/Hegemon/Fonts/OFL-*.txt).

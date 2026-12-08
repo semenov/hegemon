@@ -22,7 +22,7 @@ import (
 )
 
 // Push notifications: the Mac sends them to Apple (APNs) itself, with the team's APNs key
-// (~/.config/tower/AuthKey_<key id>.p8, or `apns_key` in the config), to each paired phone that
+// (~/.config/hegemon/AuthKey_<key id>.p8, or `apns_key` in the config), to each paired phone that
 // gave its device token (POST /api/push). The relay isn't involved. The text is a plain preview
 // (the user chose it): the project name and the start of the answer or the question.
 
@@ -307,10 +307,10 @@ func pushTest(text string) error {
 	sent := 0
 	for _, d := range loadDevices() {
 		if d.PushToken == "" {
-			fmt.Printf("%s: no token yet (open Tower on it and allow notifications)\n", d.Name)
+			fmt.Printf("%s: no token yet (open Hegemon on it and allow notifications)\n", d.Name)
 			continue
 		}
-		if _, err := s.send(d.PushToken, d.PushEnv, pushNote{Title: "Tower", Body: text}); err != nil {
+		if _, err := s.send(d.PushToken, d.PushEnv, pushNote{Title: "Hegemon", Body: text}); err != nil {
 			fmt.Printf("%s: %v\n", d.Name, err)
 			continue
 		}
