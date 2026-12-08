@@ -18,34 +18,34 @@ const pageStyle = `<meta name="viewport" content="width=device-width, initial-sc
   code { font: 15px ui-monospace, Menlo, monospace; color: #C9B8FF; }
 </style>`
 
-const landingHTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Tower</title>` + pageStyle + `</head>
+const landingHTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Hegemon</title>` + pageStyle + `</head>
 <body><main>
 <div class="beacon"></div>
-<h1>Tower</h1>
-<p>Chat with <b>Claude Code</b> on your Mac from your iPhone. The Mac runs <code>tower serve</code>;
+<h1>Hegemon</h1>
+<p>Chat with <b>Claude Code</b> on your Mac from your iPhone. The Mac runs <code>hegemon serve</code>;
 this relay connects the two, so neither needs an open port.</p>
 <p>Everything between the phone and the Mac is end-to-end encrypted. The relay passes frames it
 can't read, and files it can't read either: they are encrypted on the phone and deleted once the
 Mac has them, or after an hour.</p>
 </main></body></html>`
 
-// `tower pair` prints https://<relay>/pair#<the pairing link's query>: the fragment never reaches
-// the server, and the page turns it into a tower:// link.
-const pairHTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Pair with Tower</title>` + pageStyle + `</head>
+// `hegemon pair` prints https://<relay>/pair#<the pairing link's query>: the fragment never reaches
+// the server, and the page turns it into a hegemon:// link.
+const pairHTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Pair with Hegemon</title>` + pageStyle + `</head>
 <body><main>
 <div class="beacon"></div>
 <h1>Pair with your Mac</h1>
-<p id="what">Open this page on your iPhone, with Tower installed.</p>
-<a id="open" class="button" style="display:none">Open in Tower</a>
+<p id="what">Open this page on your iPhone, with Hegemon installed.</p>
+<a id="open" class="button" style="display:none">Open in Hegemon</a>
 <script>
   const q = location.hash.slice(1);
   if (q) {
     const a = document.getElementById("open");
-    a.href = "tower://pair?" + q;
+    a.href = "hegemon://pair?" + q;
     a.style.display = "inline-block";
-    document.getElementById("what").innerHTML = 'This pairs Tower with <span class="violet">your Mac</span>. The link works for 10 minutes, once.';
+    document.getElementById("what").innerHTML = 'This pairs Hegemon with <span class="violet">your Mac</span>. The link works for 10 minutes, once.';
   } else {
-    document.getElementById("what").textContent = "No pairing code here. Run tower pair on your Mac for a new link.";
+    document.getElementById("what").textContent = "No pairing code here. Run hegemon pair on your Mac for a new link.";
   }
 </script>
 </main></body></html>`

@@ -26,7 +26,7 @@ button that opens the app.
 ```sh
 make install         # builds ~/.local/bin/hegemon, and tower as a link to it (a running service keeps its copy until restarted)
 hegemon install      # runs `hegemon serve` now and at login (LaunchAgent); log: ~/Library/Logs/hegemon.log
-hegemon pair         # QR code / tower:// link for the app
+hegemon pair         # QR code / hegemon:// link for the app
 ```
 
 Config: `~/.config/hegemon/config.json` (`projects_dir`, default `~/Dev`; `permission_mode`, default
@@ -45,7 +45,7 @@ xcodegen generate
 xcodebuild -scheme Hegemon -configuration Debug -destination 'id=<udid>' -derivedDataPath build/device -allowProvisioningUpdates build
 xcrun devicectl device install app --device <udid> build/device/Build/Products/Debug-iphoneos/Hegemon.app
 # pair without the camera (Debug builds):
-xcrun devicectl device process launch --device <udid> ai.semenov.tower -- -pairLink "$(hegemon pair --no-wait | grep -o 'tower://[^ ]*')"
+xcrun devicectl device process launch --device <udid> ai.semenov.hegemon -- -pairLink "$(hegemon pair --no-wait | grep -o 'hegemon://[^ ]*')"
 ```
 
 Debug builds also take `-openChat <id>` to open a chat at launch, and a few `-demo...` flags that
@@ -68,6 +68,6 @@ drive the app by themselves for recording (see CLAUDE.md). Gestures are driven b
 - `ios/Hegemon/Model/Store.swift`: applies pushes, reveals streamed text smoothly, reconnects and
   resubscribes on its own.
 - Test against a running `hegemon serve`:
-  `TOWER_E2E_LINK="$(hegemon pair --no-wait | grep -o 'tower://[^ ]*')" TOWER_E2E_PROJECT=<name> TOWER_E2E_DIR=<dir> go test -run TestChatE2E -v`
+  `TOWER_E2E_LINK="$(hegemon pair --no-wait | grep -o 'hegemon://[^ ]*')" TOWER_E2E_PROJECT=<name> TOWER_E2E_DIR=<dir> go test -run TestChatE2E -v`
 
 Fonts: Exo 2 and JetBrains Mono, both under the SIL Open Font License (ios/Hegemon/Fonts/OFL-*.txt).

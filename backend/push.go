@@ -26,7 +26,7 @@ import (
 // gave its device token (POST /api/push). The relay isn't involved. The text is a plain preview
 // (the user chose it): the project name and the start of the answer or the question.
 
-const apnsTopic = "ai.semenov.tower"
+const apnsTopic = "ai.semenov.hegemon"
 
 type apnsSender struct {
 	key    *ecdsa.PrivateKey

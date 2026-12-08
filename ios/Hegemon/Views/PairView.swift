@@ -57,7 +57,7 @@ struct PairView: View {
             }
 
             HStack(spacing: 8) {
-                TextField("Or paste the tower:// link", text: $pasted)
+                TextField("Or paste the hegemon:// link", text: $pasted)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .font(.code(14))

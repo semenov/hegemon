@@ -27,7 +27,7 @@ import (
 
 // A phone, against a running relay and `hegemon serve`:
 //
-//	TOWER_E2E_LINK="$(hegemon pair --no-wait | grep -o 'tower://[^ ]*')" TOWER_E2E_PROJECT=name go test -run TestChatE2E -v
+//	TOWER_E2E_LINK="$(hegemon pair --no-wait | grep -o 'hegemon://[^ ]*')" TOWER_E2E_PROJECT=name go test -run TestChatE2E -v
 //
 // Pairs, subscribes to the list, starts a chat that writes a file, runs a command and asks a
 // question; answers it; checks the stream; reconnects and catches up from a sequence number.

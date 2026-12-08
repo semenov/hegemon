@@ -89,7 +89,7 @@ struct PairLink: Sendable {
         guard var c = URLComponents(string: string.trimmingCharacters(in: .whitespacesAndNewlines)) else { return nil }
         if c.scheme == "https" || c.scheme == "http", c.path == "/pair", let fragment = c.percentEncodedFragment {
             c.percentEncodedQuery = fragment // the web page does the same before opening the app
-        } else if (c.scheme != "tower" && c.scheme != "hangar") || c.host != "pair" {
+        } else if (c.scheme != "hegemon" && c.scheme != "tower" && c.scheme != "hangar") || c.host != "pair" {
             return nil
         }
         let q = Dictionary((c.queryItems ?? []).map { ($0.name, $0.value ?? "") }, uniquingKeysWith: { a, _ in a })

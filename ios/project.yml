@@ -26,8 +26,8 @@ targets:
       path: Hegemon/Info.plist
       properties:
         CFBundleURLTypes:
-          - CFBundleURLName: ai.semenov.tower
-            CFBundleURLSchemes: [tower]
+          - CFBundleURLName: ai.semenov.hegemon
+            CFBundleURLSchemes: [hegemon, tower]  # tower:// from before the rename
         CADisableMinimumFrameDurationOnPhone: true
         UIAppFonts:
           - Exo2-Regular.ttf
@@ -39,7 +39,7 @@ targets:
           - JetBrainsMono-Medium.ttf
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: ai.semenov.tower
+        PRODUCT_BUNDLE_IDENTIFIER: ai.semenov.hegemon
         PRODUCT_NAME: Hegemon
         # Push (aps-environment) on the phone only; the Mac app doesn't register.
         "CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]": Hegemon/Hegemon.entitlements
@@ -70,7 +70,7 @@ targets:
       - target: Hegemon
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: ai.semenov.tower.uitests
+        PRODUCT_BUNDLE_IDENTIFIER: ai.semenov.hegemon.uitests
         GENERATE_INFOPLIST_FILE: YES
         TEST_TARGET_NAME: Hegemon
 

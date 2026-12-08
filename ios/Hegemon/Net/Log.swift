@@ -3,7 +3,7 @@ import os
 
 /// What the connection did lately, for Settings → Diagnostics: when something looks off on the
 /// phone, this says whether the socket dropped, a request was repeated or the Mac was slow.
-/// Kept in memory only, and in the unified log (subsystem ai.semenov.tower).
+/// Kept in memory only, and in the unified log (subsystem ai.semenov.hegemon).
 enum Log {
     struct Line: Identifiable, Sendable {
         let id: Int
@@ -11,7 +11,7 @@ enum Log {
         let text: String
     }
 
-    private static let logger = Logger(subsystem: "ai.semenov.tower", category: "connection")
+    private static let logger = Logger(subsystem: "ai.semenov.hegemon", category: "connection")
     private static let state = OSAllocatedUnfairLock(initialState: (next: 0, lines: [Line]()))
     private static let limit = 300
 
@@ -39,7 +39,7 @@ enum Log {
     #if DEBUG
     /// Debug builds also write the log to Documents/probe.log, which the Mac can copy off the phone
     /// (`xcrun devicectl device copy from --domain-type appDataContainer --domain-identifier
-    /// ai.semenov.tower --source Documents/probe.log --destination ...`): the phone's own log
+    /// ai.semenov.hegemon --source Documents/probe.log --destination ...`): the phone's own log
     /// needs root to collect.
     private static let file = OSAllocatedUnfairLock<FileHandle?>(initialState: {
         let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("probe.log")

@@ -3,15 +3,16 @@ import Security
 
 /// Small wrapper for generic-password items: the phone's private keys, one per paired Mac.
 enum Keychain {
-    private static let service = "ai.semenov.tower"
+    private static let service = "ai.semenov.hegemon"
 
     #if targetEnvironment(macCatalyst)
     // A development build on the Mac has no keychain entitlement (SecItemAdd fails with
     // -34018), so there the keys are files only this user can read, like the server's own
-    // keys in ~/.config/tower.
+    // keys in ~/.config/hegemon.
     private static func file(_ account: String) -> URL {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Tower/keys", isDirectory: true)  // the name from before Hegemon: the key is there
+            // Not "Hegemon": the disk ignores case, and that is the server's state folder.
+            .appendingPathComponent("ai.semenov.hegemon/keys", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         return dir.appendingPathComponent(account.replacingOccurrences(of: "/", with: "_"))
     }

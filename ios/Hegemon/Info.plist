@@ -22,9 +22,10 @@
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>ai.semenov.tower</string>
+			<string>ai.semenov.hegemon</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
+				<string>hegemon</string>
 				<string>tower</string>
 			</array>
 		</dict>

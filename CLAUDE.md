@@ -7,15 +7,17 @@ working the way we have been.
 
 Renamed from Tower on Dec 7 (the user asked; first the app and the folder). Hegemon now: the app's
 name and icon, the Xcode project, target and scheme (`ios/Hegemon`, `HegemonUITests`),
-`/Applications/Hegemon.app`, the folder `~/Dev/hegemon`. Still "tower", on purpose, so nothing
-unpairs or breaks: the bundle id `ai.semenov.tower` (the phone's keychain key, push topic, the
-Mac app's settings), `tower://` pair links, the relay's volume on thor (`ship-tower-data`),
-`TOWER_*` variables. The command and its folders became `hegemon` on Dec 8 (the user asked):
-`hegemon` (`tower` a link to it), the launchd job `ai.semenov.hegemon` (`hegemon install` replaces
-`ai.semenov.tower`), `~/.config/hegemon`, `~/Library/Application Support/hegemon`,
-`~/Library/Logs/hegemon.log`. The first start moved the old ones there (`moveFromTower`) and
-left symlinks at the old paths: chats and Claude's memory name files by them, and the Mac app
-keeps its key in `Application Support/Tower/keys`, the same folder (the disk ignores case).
+`/Applications/Hegemon.app`, the folder `~/Dev/hegemon`. On Dec 8 the rest followed (the user
+asked, though it meant pairing again: iOS kept showing "Tower" with the old icon on
+notifications, cached per bundle id): the bundle id `ai.semenov.hegemon` (was `ai.semenov.tower`;
+a new app to iOS, so a new keychain key, push topic and Mac app settings), `hegemon://` pair links
+(`tower://` still opens the app), the command `hegemon` (`tower` a link to it), the launchd job
+`ai.semenov.hegemon` (`hegemon install` replaces `ai.semenov.tower`), `~/.config/hegemon`,
+`~/Library/Application Support/hegemon`, `~/Library/Logs/hegemon.log`. The first start moved the
+old folders there (`moveFromTower`) and left symlinks at the old paths: chats and Claude's
+memory name files by them. The Mac app keeps its key in `Application Support/ai.semenov.hegemon/keys`
+(not `Hegemon/`: the disk ignores case, that's the server's folder). Still "tower": the relay's
+volume on thor (`ship-tower-data`), `TOWER_*` variables, the Go module.
 The relay moved to `hegemon.semenov.ai` on Dec 8 (`homebase rename`, homebase 0.9.0);
 `tower.semenov.ai` was an alias of it for the switch (not a redirect: WebSockets don't follow
 one) and was removed the same night (`homebase alias rm`); the Mac's config and the apps' saved
@@ -54,7 +56,7 @@ xcodebuild -scheme Hegemon -configuration Debug -destination 'platform=iOS Simul
 # the user's iPhone: 00008140-0011744E3EDB001C
 xcodebuild -scheme Hegemon -configuration Debug -destination 'id=00008140-0011744E3EDB001C' -derivedDataPath build/device -allowProvisioningUpdates build
 xcrun devicectl device install app --device 00008140-0011744E3EDB001C build/device/Build/Products/Debug-iphoneos/Hegemon.app
-xcrun devicectl device process launch --device 00008140-0011744E3EDB001C --terminate-existing ai.semenov.tower
+xcrun devicectl device process launch --device 00008140-0011744E3EDB001C --terminate-existing ai.semenov.hegemon
 # the Mac app (Mac Catalyst, iPad idiom so the navigation bar stays in the window as on the phone)
 xcodebuild -scheme Hegemon -configuration Debug -destination 'platform=macOS,variant=Mac Catalyst' -derivedDataPath build/mac -allowProvisioningUpdates build
 pkill -f Applications/Hegemon.app; rm -rf /Applications/Hegemon.app && ditto build/mac/Build/Products/Debug-maccatalyst/Hegemon.app /Applications/Hegemon.app && open /Applications/Hegemon.app
@@ -72,8 +74,8 @@ simulator, and messages sent from the Go test client.
 ```sh
 S=<scratch dir>; cd backend
 TOWER_STATE=$S/state TOWER_CONFIG=$S/config.json nohup ./hegemon serve > $S/serve.log 2>&1 &
-LINK=$(TOWER_STATE=$S/state TOWER_CONFIG=$S/config.json ./hegemon pair --no-wait | grep -o 'tower://[^ ]*')
-xcrun simctl launch <sim> ai.semenov.tower -pairLink "$LINK"          # pair the simulator
+LINK=$(TOWER_STATE=$S/state TOWER_CONFIG=$S/config.json ./hegemon pair --no-wait | grep -o 'hegemon://[^ ]*')
+xcrun simctl launch <sim> ai.semenov.hegemon -pairLink "$LINK"          # pair the simulator
 TOWER_E2E_LINK="$LINK" TOWER_SEND_CHAT=<id> TOWER_SEND_TEXT="..." go test -run TestSend -count=1   # or TOWER_SEND_PROJECT=<name> for a new chat;
 # TOWER_SEND_IMAGE=<jpeg> attaches a picture and checks it comes back full size;
 # TOWER_SEND_FILE=<path> (with TOWER_STATE) sends a file through the relay and checks the Mac saved it
@@ -100,7 +102,7 @@ with `xcrun simctl push`: the open chat's push hidden, another's shown, a tap fr
 screen opens the chat), `StatusBarTap` (taps the status bar: the chat must not jump to its first message; `NoScrollToTop` turns that off, the user asked), `ModelMenu` (opens the composer's model menu, picks Sonnet, opens "More models"), `CompactFold` (scrolls a compacted chat to the top, opens the summary, unfolds the earlier
 history). The simulator's photo
 library has sample photos; give the app access with
-`xcrun simctl privacy <sim> grant photos ai.semenov.tower` (`reset` first if it was denied).
+`xcrun simctl privacy <sim> grant photos ai.semenov.hegemon` (`reset` first if it was denied).
 
 The scratch server reads chats at startup: to stage a state (say a big context), stop the
 scratch server, edit `$S/state/chats/<id>.json` (`meta.context_tokens` and so on), start it
@@ -128,17 +130,17 @@ composer catches the "\n" once it's typed and reads Shift/Option from the keyboa
 (`MacKeys`, GameController). XCUITest's synthetic Shift doesn't show there, so `ReturnSends`
 checks only plain Return. Iterate on a test with `xcodebuild build-for-testing` once, then
 `test-without-building` (no rebuild of the app and runner). UI tests run on the Mac too (`-destination 'platform=macOS,variant=Mac
-Catalyst'`), but they share the app's settings: back them up (`defaults export ai.semenov.tower`)
+Catalyst'`), but they share the app's settings: back them up (`defaults export ai.semenov.hegemon`)
 before pairing it with a scratch server, and import them after.
 Debug builds write a probe log on the phone, `Documents/probe.log` (`Log.probe`, and every
 `Log.add`): the app's state, screenshots, the keyboard, the composer's focus, `hideKeyboard`
 with its caller, scroll phases. The phone's own log needs root, so copy this one off:
 `xcrun devicectl device copy from --device <phone> --domain-type appDataContainer
---domain-identifier ai.semenov.tower --source Documents/probe.log --destination /tmp/probe.log`.
+--domain-identifier ai.semenov.hegemon --source Documents/probe.log --destination /tmp/probe.log`.
 It showed a screenshot hiding the keyboard is iOS 26's full-screen preview taking focus (and
 giving it back), not Tower.
 `-demoScroll YES` (Debug, Mac) scrolls the chat by itself after 6 s and logs frame times
-(`log show --info --predicate 'subsystem == "ai.semenov.tower"' | grep probe`); run `sample <pid>`
+(`log show --info --predicate 'subsystem == "ai.semenov.hegemon"' | grep probe`); run `sample <pid>`
 alongside for a profile. A chat lays out only its last `ChatView.page` items ("Show earlier"
 adds more): the stack isn't lazy, and an 83k-pt chat scrolled at ~40 fps with 1 s stalls.
 

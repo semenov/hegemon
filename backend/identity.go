@@ -179,7 +179,7 @@ func newPairing() (string, error) {
 	q.Set("key", b64.EncodeToString(id.dhPrivate().PublicKey().Bytes()))
 	q.Set("secret", b64.EncodeToString(secret))
 	q.Set("name", conf().MacName)
-	return "tower://pair?" + q.Encode(), nil
+	return "hegemon://pair?" + q.Encode(), nil
 }
 
 // checkPairing verifies a phone's proof against the pending secret and uses the secret up.
