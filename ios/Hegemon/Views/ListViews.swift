@@ -283,7 +283,33 @@ struct ChatListView: View {
         .listRowBackground({ if case .chat(let c, _) = e, c.id == selected { Theme.raised } else { background } }())
         .listRowSeparatorTint(Theme.line)
         .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
+        .accessibilityIdentifier("row." + e.name)
         .contextMenu { menu(e) }
+        // Swipes (the user asked): right to pin, left to archive (a full swipe does it) or More,
+        // the project's panel (Delete is there, with what it would lose).
+        .swipeActions(edge: .leading, allowsFullSwipe: true) {
+            Button {
+                Task { actionError = await pin(e, !e.pinned) }
+            } label: {
+                Label(e.pinned ? "Unpin" : "Pin", systemImage: e.pinned ? "pin.slash.fill" : "pin.fill")
+            }
+            .tint(Theme.violet)
+            .accessibilityIdentifier("swipe.pin")
+        }
+        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+            Button {
+                Task { actionError = await archive(e, !e.archived) }
+            } label: {
+                Label(e.archived ? "Unarchive" : "Archive", systemImage: e.archived ? "tray.and.arrow.up.fill" : "archivebox.fill")
+            }
+            .tint(Color(white: 0.38))
+            .accessibilityIdentifier("swipe.archive")
+            if let p = e.project {
+                Button { about = p } label: { Label("More", systemImage: "ellipsis.circle.fill") }
+                    .tint(Theme.link)
+                    .accessibilityIdentifier("swipe.more")
+            }
+        }
     }
 
     /// Press and hold a row: pin it, archive it, or (a project) see all about it.

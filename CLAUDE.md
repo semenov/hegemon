@@ -241,9 +241,12 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   deleting for good) and the history to `chats/deleted/`; pictures, files and Claude's
   transcript stay. Only a folder right under ~/Dev or ~/Sketches can go (`trashable`).
   `ArchiveDelete` drives it (`TEST_RUNNER_TOWER_DELETE=1` deletes); `TOWER_SEND_ARCHIVE=1|0`,
-  `TOWER_SEND_DELETE=1` in `TestSend`. ~/.Trash can't be listed from here (privacy), ask the user. The list has no swipe actions: a
-  Stop there (shutting down an idle Claude) meant nothing to the user and was removed; a row
-  shows a project's last message time instead of an "open" badge.
+  `TOWER_SEND_DELETE=1` in `TestSend`. ~/.Trash can't be listed from here (privacy), ask the user. Swipes on the list (the user
+  asked, Dec 8): right pins, left archives (full swipe) or More (the project's panel; Delete
+  stays there, with its confirmation); `ListSwipes` drives them (`TEST_RUNNER_TOWER_PROJECT=<a
+  project with a chat in Recent>`; rows are `row.<name>`, buttons `swipe.pin|archive|more`).
+  An earlier Stop swipe (shutting down an idle Claude) meant nothing to the user and was
+  removed; a row shows a project's last message time instead of an "open" badge.
 - The chat's bar on the phone (the user asked, after Telegram): the name in a glass capsule with
   a second line, what Claude is doing or the context's size in its level's color; top right a
   round button, `LimitRing`, the 5-hour limit's ring with the percent inside. The name opens the
