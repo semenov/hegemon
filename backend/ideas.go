@@ -61,17 +61,30 @@ func createIdea(in messageIn, model string) (int, any) {
 }
 
 var (
-	ideaAdjectives = strings.Fields(`amber angry bold brave bright brisk calm clever cosmic crimson
-		curious dizzy dreamy eager electric fancy fearless fluffy fuzzy gentle giddy golden grumpy
-		happy hasty hidden humble icy jolly jumpy lazy lucky mellow merry misty moody nimble noisy
-		odd plucky polite proud purple quick quiet rapid restless rusty shy silent silly sleepy sly
-		snowy sneaky solar spicy sunny swift tiny wild windy witty zesty`)
-	ideaAnimals = strings.Fields(`alpaca badger bat beaver bison bobcat camel cobra corgi coyote
-		crane crow dingo dolphin donkey eagle falcon ferret finch flamingo fox gecko gibbon goose
-		hamster hedgehog heron hippo husky ibis jackal jaguar koala lemur lizard llama lynx magpie
-		marmot meerkat mole monkey moose narwhal newt octopus otter owl panda panther parrot pelican
-		penguin puffin python quokka rabbit raccoon raven seal shark sloth spider squid stork tapir
-		tiger toucan turtle unicorn walrus weasel whale wolf wombat yak zebra`)
+	ideaAdjectives = strings.Fields(`agile airy amber ancient angry arctic ashen azure balmy bashful blissful bold bouncy brave
+		breezy bright brisk bubbly busy calm candid cheeky cheerful chilly chubby clever cosmic cozy
+		crafty crimson crisp cuddly curious dapper daring dizzy dreamy dusky dusty eager earnest
+		electric fancy fearless feisty fierce fiery fluffy frosty fuzzy gallant gentle giddy glossy
+		golden graceful grumpy happy hardy hasty hazy hearty hidden honest humble hungry icy jaunty
+		jolly jumpy keen kind lanky lazy lively lofty loyal lucky lunar magic mellow merry mighty
+		misty modest moody muddy nifty nimble noble noisy nutty odd patient peppy perky pink plucky
+		plump polite prickly proud purple quick quiet quirky radiant rapid restless rosy royal rusty
+		salty scrappy shaggy shiny shy silent silly sleepy sly smoky snappy sneaky snowy soft solar
+		spicy spry starry steady stormy sturdy sunny sweet swift tidy tiny tranquil velvet vivid
+		wandering wary wild windy wise witty wobbly woolly young zany zesty`)
+	ideaAnimals = strings.Fields(`albatross alpaca anteater antelope armadillo axolotl baboon badger bat beaver beetle bison
+		bobcat buffalo bulldog butterfly camel capybara caribou cat chameleon cheetah chinchilla
+		cobra corgi cougar coyote crab crane cricket crow deer dingo dolphin donkey dove dragonfly
+		duck eagle eel elephant elk emu falcon ferret finch flamingo fox frog gazelle gecko gibbon
+		giraffe goat goose gopher gorilla hamster hare hawk hedgehog heron hippo hornet husky hyena
+		ibis iguana impala jackal jaguar jellyfish kangaroo kingfisher kitten kiwi koala ladybug
+		lark lemur leopard lion lizard llama lobster lynx magpie manatee mantis marmot marten
+		meerkat mink mole mongoose monkey moose mouse mule narwhal newt ocelot octopus opossum orca
+		ostrich otter owl oyster panda panther parrot peacock pelican penguin pigeon platypus pony
+		porcupine possum puffin puma python quail quokka rabbit raccoon raven reindeer rhino robin
+		salamander salmon seahorse seal shark sloth sparrow spider squid squirrel starling stork
+		swan tapir tiger toad toucan trout turtle unicorn vulture wallaby walrus warthog weasel
+		whale wolf wolverine wombat woodpecker wren yak zebra`)
 )
 
 // ideaName is a free made-up name: an adjective and an animal, purple-unicorn.
