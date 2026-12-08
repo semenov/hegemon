@@ -82,7 +82,7 @@ TOWER_E2E_LINK="$LINK" TOWER_SEND_CHAT=<id> TOWER_SEND_TEXT="..." go test -run T
 ```
 
 Debug launch args (Debug builds only): `-pairLink <link>`, `-openChat <id>|draft:<project>`,
-`-demoKeyboard YES` (opens then closes the keyboard, for recording), `-demoNewChat YES` (the project picker), `-demoPicker YES` (keyboard,
+`-demoKeyboard YES` (opens then closes the keyboard, for recording), `-demoNewChat YES` (the project picker), `-demoPaste <text>` (the pairing screen's field filled; the app must be unpaired), `-demoPicker YES` (keyboard,
 then the attach panel, then closes it), `-demoAttach YES` (two generated pictures in the composer; `-demoFile YES` adds a text file,
 `-demoSend YES` sends them with `-demoText <text>`), `-demoViewer YES` (opens a
 message's picture full screen), `-demoCopy YES` (prints the

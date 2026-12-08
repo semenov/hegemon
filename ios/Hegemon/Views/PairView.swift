@@ -65,9 +65,20 @@ struct PairView: View {
                     .background(Theme.surface, in: .rect(cornerRadius: 12, style: .continuous))
                     .onSubmit(pastePair)
                 if !pasted.isEmpty {
-                    Button("Pair", action: pastePair).buttonStyle(QuietButton()).frame(width: 72)
+                    // As tall as the field, with room around the word (the style's background
+                    // hugged the text inside a wider frame).
+                    Button(action: pastePair) {
+                        Text("Pair")
+                            .font(.ui(16, .semibold))
+                            .foregroundStyle(Theme.ground)
+                            .padding(.horizontal, 20)
+                            .frame(maxHeight: .infinity)
+                            .background(Theme.aurora, in: .rect(cornerRadius: 12, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
                 }
             }
+            .fixedSize(horizontal: false, vertical: true)
             if let error {
                 Text(error).font(.ui(14)).foregroundStyle(Theme.red)
             }
@@ -75,7 +86,12 @@ struct PairView: View {
         }
         .padding(24)
         .background(Theme.ground)
-        .onAppear { if let link { start(link) } }
+        .onAppear {
+            if let link { start(link) }
+            #if DEBUG
+            if let t = UserDefaults.standard.string(forKey: "demoPaste") { pasted = t } // -demoPaste <text>: the field filled
+            #endif
+        }
         .onChange(of: link?.macID) { if let link { start(link) } }
     }
 
