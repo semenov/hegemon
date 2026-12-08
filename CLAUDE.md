@@ -82,7 +82,7 @@ TOWER_E2E_LINK="$LINK" TOWER_SEND_CHAT=<id> TOWER_SEND_TEXT="..." go test -run T
 ```
 
 Debug launch args (Debug builds only): `-pairLink <link>`, `-openChat <id>|draft:<project>`,
-`-demoKeyboard YES` (opens then closes the keyboard, for recording), `-demoNewChat YES` (the project picker), `-demoPaste <text>` (the pairing screen's field filled; the app must be unpaired), `-demoPicker YES` (keyboard,
+`-demoKeyboard YES` (opens then closes the keyboard, for recording), `-demoNewChat YES` (the New project alert), `-demoPaste <text>` (the pairing screen's field filled; the app must be unpaired), `-demoPicker YES` (keyboard,
 then the attach panel, then closes it), `-demoAttach YES` (two generated pictures in the composer; `-demoFile YES` adds a text file,
 `-demoSend YES` sends them with `-demoText <text>`), `-demoViewer YES` (opens a
 message's picture full screen), `-demoCopy YES` (prints the
@@ -176,8 +176,7 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   offered on Dec 8 (tasks in worktrees, merged back) and declined by the user for now, too many
   assumptions: a project may have several git repositories, or none.
 - Ideas (`backend/ideas.go`; the user asked: ideas to research before they have a name or a
-  folder, and tasks on the Mac that belong to no project): "New idea" at the top of the project
-  picker. Each idea is its own chat in its own folder with a made-up name, `~/Ideas/purple-unicorn`
+  folder, and tasks on the Mac that belong to no project): "New idea" in the New menu. Each idea is its own chat in its own folder with a made-up name, `~/Ideas/purple-unicorn`
   (`ideas_dir`; an adjective and an animal, the folder's name is the chat's). The user chose these
   over titles from the message (Haiku's were long and cut off in the header). `~/Ideas/CLAUDE.md` tells
   Claude what these are. They're in the one list with the projects, by recency, marked with a lightbulb (the user
@@ -188,15 +187,26 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   folder in ~/Dev or ~/Ideas and Claude's files move the same way, so the conversation goes on
   (checked: Claude still knew a word from before); only paths Claude remembers are the old ones.
   `TOWER_SEND_IDEA=1` / `TOWER_SEND_PROMOTE=<name>` / `TOWER_SEND_RENAME=<name>` in `TestSend`; `-openChat 'draft:*idea'`.
-- Project descriptions in the picker are Tower's own (`backend/describe.go`, ported from hangar;
+- Project descriptions are Tower's own (`backend/describe.go`, ported from hangar;
   the user asked to drop the dependency): `descriptions.json` in the state folder, started once
   from hangar's file; the server describes projects without one with `claude -p --model haiku`
   an hour after start and every 6 hours, and a promoted idea right away; `hegemon describe
   [project...]` does it now. Folders with only dotfiles show "Empty project".
-- The chat list: one list by recency, each row a folder with its one chat (ideas marked with a
-  lightbulb); the button is "New": the picker, "New idea" at its top, then the projects. A hangar-like "Running · N" section was
-  tried and dropped (the user): Tower stops an idle Claude after 20 minutes (`reapIdle`) and
-  `--resume` loses nothing that matters, so whether Claude is up says little.
+- The list (the user asked, Dec 8: chats piled up, projects without a chat had no place but a
+  picker): every folder, with a chat or not (`ListEntry`: a chat, or a `ProjectRow` with its
+  description). Recent: the pinned (on top) and those whose chat spoke in the last 14 days;
+  the rest under "All projects · N", folded (`showAllProjects`); archived ones under
+  "Archived · N" (archiving unpins: out of Recent too, the user asked). Search in the list
+  (names, descriptions, previews) offers "New project <name>"; New is a menu: New idea, New
+  project. A row's menu (press and hold): Pin, Archive, About the project (`ProjectSheet`:
+  description, Describe again, folder, Start/Open the chat, Pin, Rename, Archive, Delete; also
+  the draft's info button). Pin and archive are the folder's (`backend/projects.go`,
+  `folders.json`: the project's name or `idea/<name>`), copied into its chat's meta;
+  `/api/projects/:name/{pin,archive,folder,rename,describe}`, `DELETE /api/projects/:name`
+  (with a chat they act on it), `POST /api/chats/:id/pin`. `ProjectList` drives it
+  (`TEST_RUNNER_TOWER_PROJECT=<chatless, unpinned project>`). A hangar-like "Running · N"
+  section was tried and dropped (the user): Tower stops an idle Claude after 20 minutes
+  (`reapIdle`) and `--resume` loses nothing that matters, so whether Claude is up says little.
 - Compaction (`backend/compact.go`; the user asked: after a compact, show the new context, the
   old history on a tap): Claude's `compact_boundary` becomes a `compact` item, and its summary
   (not on stdout: read from the transcript, the user message with `isCompactSummary`) goes into
@@ -215,7 +225,7 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
 - Archive and Delete (`backend/archive.go`; the user asked, Dec 8), at the bottom of the
   session panel. Archive (`POST /api/chats/:id/archive`, `meta.archived`) hides the chat under
   "Archived · N" at the end of the list, unfolded in place (`ArchivedRow`); a message to it
-  brings it back, and the picker lists an archived project last with a box. Delete first asks
+  brings it back (archive state is the folder's now, see the list above). Delete first asks
   the Mac about the folder (`GET /api/chats/:id/folder`: path, size, uncommitted changes, commits
   on no remote) and says so in the confirmation; then `DELETE /api/chats/:id?trash=1` moves the
   folder to the Mac's Trash with `/usr/bin/trash` (Put Back works; the user chose the Trash over
@@ -223,7 +233,7 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   transcript stay. Only a folder right under ~/Dev or ~/Ideas can go (`trashable`).
   `ArchiveDelete` drives it (`TEST_RUNNER_TOWER_DELETE=1` deletes); `TOWER_SEND_ARCHIVE=1|0`,
   `TOWER_SEND_DELETE=1` in `TestSend`. ~/.Trash can't be listed from here (privacy), ask the user. The list has no swipe actions: a
-  Stop there (shutting down an idle Claude) meant nothing to the user and was removed; the picker
+  Stop there (shutting down an idle Claude) meant nothing to the user and was removed; a row
   shows a project's last message time instead of an "open" badge.
 - The chat's bar on the phone (the user asked, after Telegram): the name in a glass capsule with
   a second line, what Claude is doing or the context's size in its level's color; top right a

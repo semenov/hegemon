@@ -51,6 +51,20 @@ func callAPI(req rpcRequest) (status int, body any) {
 		return 200, availableModels()
 	case "GET projects":
 		return 200, listProjects()
+	case "POST projects :id pin":
+		return pinProject(id, req.Body)
+	case "POST projects :id archive":
+		return archiveProject(id, req.Body)
+	case "GET projects :id folder":
+		return projectFolder(id)
+	case "POST projects :id rename":
+		return renameProject(id, req.Body)
+	case "DELETE projects :id":
+		return deleteProject(id)
+	case "POST projects :id describe":
+		return describeProject(id)
+	case "POST chats :id pin":
+		return pinChat(id, req.Body)
 	case "GET chats":
 		return 200, summaries()
 	case "POST chats":
@@ -108,7 +122,9 @@ type Project struct {
 	LastChat    time.Time `json:"last_chat,omitempty"`
 	Chats       int       `json:"chats"`
 	Git         bool      `json:"git"`
-	Archived    bool      `json:"archived,omitempty"` // its chat is archived: the picker lists it last
+	Archived    bool      `json:"archived,omitempty"` // under Archived (projects.go)
+	Pinned      bool      `json:"pinned,omitempty"`   // stays in Recent
+	Chat        string    `json:"chat,omitempty"`     // its chat's id
 }
 
 var nameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
@@ -116,6 +132,12 @@ var nameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
 func listProjects() []Project {
 	entries, _ := os.ReadDir(conf().ProjectsDir)
 	descs := loadDescriptions() // describe.go
+	foldersMu.Lock()
+	states := map[string]folderState{}
+	for k, v := range readFolders() {
+		states[k] = v
+	}
+	foldersMu.Unlock()
 	byProject := map[string][]Summary{}
 	for _, s := range summaries() {
 		byProject[s.Project] = append(byProject[s.Project], s)
@@ -133,13 +155,16 @@ func listProjects() []Project {
 		if _, err := os.Stat(filepath.Join(conf().ProjectsDir, e.Name(), ".git")); err == nil {
 			p.Git = true
 		}
-		if cs := byProject[e.Name()]; len(cs) > 0 {
-			p.Chats, p.LastChat = len(cs), cs[0].Updated
-			p.Archived = true
-			for _, c := range cs {
-				p.Archived = p.Archived && c.Archived
+		for _, c := range byProject[e.Name()] {
+			if !c.Idea {
+				p.Chats++
+				if p.Chat == "" {
+					p.Chat, p.LastChat = c.ID, c.Updated
+				}
 			}
 		}
+		st := states[e.Name()]
+		p.Pinned, p.Archived = st.Pinned, st.Archived
 		out = append(out, p)
 	}
 	sort.Slice(out, func(i, j int) bool {
@@ -243,6 +268,8 @@ func startChat(meta ChatMeta, in messageIn, model string) (int, any) {
 	if meta.Title == "" {
 		meta.Title = "Picture"
 	}
+	st := getFolder(folderKey(meta.Idea, meta.Project))
+	meta.Pinned, meta.Archived = st.Pinned, st.Archived // the message below unarchives it
 	c := newChat(meta)
 	chatsMu.Lock()
 	chats[c.meta.ID] = c
@@ -504,6 +531,7 @@ func deleteChat(id string, trash bool) (int, any) {
 			c.mu.Unlock()
 			return 500, errBody(err.Error())
 		}
+		dropFolderState(c.folderKey())
 	}
 	c.deleted = true
 	c.writeLocked()

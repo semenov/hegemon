@@ -163,7 +163,7 @@ final class AppStore {
     func loadProjects() async {
         guard let data = try? await call("GET", "/api/projects"),
               let ps = try? Coding.decoder.decode([Project].self, from: data) else { return }
-        projects = ps
+        withAnimation(.snappy) { projects = ps }
     }
 
     func loadModels() async {
@@ -235,6 +235,86 @@ final class AppStore {
         }
     }
 
+    /// Pins a chat (it stays in Recent however old) or unpins it.
+    func pin(_ id: String, _ pinned: Bool) async -> String? {
+        do {
+            _ = try await call("POST", "/api/chats/\(id)/pin", body: ["pinned": pinned])
+            if let i = chats.firstIndex(where: { $0.id == id }) {
+                chats[i].pinned = pinned
+                if pinned { chats[i].archived = false }
+            }
+            Haptics.tap()
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    // MARK: Projects (projects.go): the same for a folder with no chat
+
+    private func projectPath(_ name: String) -> String {
+        "/api/projects/" + (name.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? name)
+    }
+
+    private func projectCall(_ method: String, _ name: String, _ tail: String = "", body: [String: Any]? = nil, timeout: Double = 20) async -> String? {
+        do {
+            _ = try await call(method, projectPath(name) + tail, body: body, timeout: timeout)
+            await loadProjects()
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    func pinProject(_ name: String, _ pinned: Bool) async -> String? {
+        if let i = projects.firstIndex(where: { $0.name == name }) {
+            withAnimation(.snappy) {
+                projects[i].pinned = pinned
+                if pinned { projects[i].archived = false }
+            }
+        }
+        Haptics.tap()
+        return await projectCall("POST", name, "/pin", body: ["pinned": pinned])
+    }
+
+    func archiveProject(_ name: String, _ archived: Bool) async -> String? {
+        if let i = projects.firstIndex(where: { $0.name == name }) {
+            withAnimation(.snappy) {
+                projects[i].archived = archived
+                if archived { projects[i].pinned = false }
+            }
+        }
+        Haptics.tap()
+        return await projectCall("POST", name, "/archive", body: ["archived": archived])
+    }
+
+    func renameProject(_ name: String, to new: String) async -> String? {
+        await projectCall("POST", name, "/rename", body: ["name": new], timeout: 40)
+    }
+
+    func deleteProject(_ name: String) async -> String? {
+        let e = await projectCall("DELETE", name, timeout: 60)
+        if e == nil { Haptics.done() }
+        return e
+    }
+
+    /// Asks the Mac to describe the project again; the new description, or what went wrong.
+    func describeProject(_ name: String) async -> Result<String, Error> {
+        do {
+            let data = try await call("POST", projectPath(name) + "/describe", timeout: 150)
+            let d = (try? JSONSerialization.jsonObject(with: data) as? [String: String])?["description"] ?? ""
+            if let i = projects.firstIndex(where: { $0.name == name }) { projects[i].description = d }
+            return .success(d)
+        } catch {
+            return .failure(error)
+        }
+    }
+
+    func projectFolder(_ name: String) async -> FolderInfo? {
+        guard let data = try? await call("GET", projectPath(name) + "/folder", timeout: 30) else { return nil }
+        return try? JSONDecoder().decode(FolderInfo.self, from: data)
+    }
+
     /// The chat's folder: what deleting it would move to the Trash.
     func folder(_ id: String) async -> FolderInfo? {
         guard let data = try? await call("GET", "/api/chats/\(id)/folder", timeout: 30) else { return nil }
@@ -279,7 +359,11 @@ final class AppStore {
             guard let l = try? Coding.decoder.decode(ListPush.self, from: data) else {
                 Log.add("list: can't decode"); return
             }
+            // The projects again when a chat came, went, moved or was pinned or archived.
+            let shape = { (cs: [ChatSummary]) in cs.map { "\($0.id) \($0.project) \($0.idea == true) \($0.pinned == true) \($0.archived == true)" }.sorted() }
+            let reload = shape(l.chats) != shape(chats) || projects.isEmpty
             withAnimation(.snappy) { chats = l.chats }
+            if reload { Task { await loadProjects() } }
             if let lim = l.limits { limits = lim }
             listLoaded = true
         case "snap":

@@ -139,6 +139,7 @@ func promoteIdea(id string, body json.RawMessage) (int, any) {
 			setDescription(in.Name, description{Text: text, Source: "auto", UpdatedAt: time.Now()})
 		}
 	}()
+	moveFolderState(c.folderKey(), folderKey(false, in.Name))
 	c.meta.Idea = false
 	c.meta.Project = in.Name
 	c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "Now the project " + in.Name + ", in " + strings.Replace(to, homeDir, "~", 1)})
@@ -256,6 +257,7 @@ func renameChat(id string, body json.RawMessage) (int, any) {
 		return 500, errBody(err.Error())
 	}
 	log.Printf("chat %s: %s renamed to %s", id[:8], from, to)
+	moveFolderState(c.folderKey(), folderKey(c.meta.Idea, in.Name))
 	c.meta.Project = in.Name
 	if c.meta.Idea {
 		c.meta.Title = in.Name

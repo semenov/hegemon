@@ -28,22 +28,24 @@ func archiveChat(id string, body json.RawMessage) (int, any) {
 		return 400, errBody("bad request")
 	}
 	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.meta.Archived != in.Archived {
-		c.meta.Archived = in.Archived
-		c.emitMeta()
-		c.scheduleSave()
-	}
+	key := c.folderKey()
+	c.mu.Unlock()
+	setFolder(key, func(s *folderState) {
+		s.Archived = in.Archived
+		if in.Archived {
+			s.Pinned = false // out of Recent too (the user asked)
+		}
+	})
 	return 200, map[string]bool{"ok": true}
 }
 
+// unarchive: writing to an archived chat brings it back. Not with the chat's lock held.
 func (c *Chat) unarchive() {
 	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.meta.Archived {
-		c.meta.Archived = false
-		c.emitMeta()
-		c.scheduleSave()
+	archived, key := c.meta.Archived, c.folderKey()
+	c.mu.Unlock()
+	if archived {
+		setFolder(key, func(s *folderState) { s.Archived = false })
 	}
 }
 
@@ -80,8 +82,8 @@ type folderInfo struct {
 	Deletable bool   `json:"deletable"`
 	Bytes     int64  `json:"bytes"`
 	Git       bool   `json:"git"`
-	Changed   int    `json:"changed"`            // files with uncommitted changes
-	Unpushed  int    `json:"unpushed"`           // commits not on any remote
+	Changed   int    `json:"changed"`             // files with uncommitted changes
+	Unpushed  int    `json:"unpushed"`            // commits not on any remote
 	NoRemote  bool   `json:"no_remote,omitempty"` // a git repo with no remote at all
 }
 
@@ -93,9 +95,13 @@ func chatFolder(id string) (int, any) {
 	c.mu.Lock()
 	dir := c.projectDir()
 	c.mu.Unlock()
+	return 200, dirInfo(dir)
+}
+
+func dirInfo(dir string) folderInfo {
 	info := folderInfo{Path: tildePath(dir), Deletable: trashable(dir) == nil}
 	if _, err := os.Stat(dir); err != nil {
-		return 200, info
+		return info
 	}
 	info.Exists = true
 	info.Bytes = folderSize(dir)
@@ -110,7 +116,7 @@ func chatFolder(id string) (int, any) {
 			info.Unpushed, _ = strconv.Atoi(strings.TrimSpace(out))
 		}
 	}
-	return 200, info
+	return info
 }
 
 // folderSize is du's answer, or 0 if it takes too long (a big tree with node_modules).

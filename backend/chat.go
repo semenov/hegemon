@@ -92,8 +92,10 @@ type ChatMeta struct {
 	// How much of the context window the conversation fills, as of Claude's last message.
 	ContextTokens int `json:"context_tokens,omitempty"`
 	ContextWindow int `json:"context_window,omitempty"`
-	// Out of the main list, under "Archived" (archive.go); a message brings it back.
+	// Out of the main list, under "Archived" (archive.go); a message brings it back. Both are
+	// copies of the folder's state (projects.go), which is kept per folder, chat or not.
 	Archived bool `json:"archived,omitempty"`
+	Pinned   bool `json:"pinned,omitempty"` // stays in Recent however old
 }
 
 // session is the Claude session this chat talks to.
@@ -202,6 +204,7 @@ func loadChats() {
 		}
 	}
 	renameOldIdeas()
+	migrateFolderState()
 	backfillCompacts()
 	backfillFresh()
 	fixTurnCosts()

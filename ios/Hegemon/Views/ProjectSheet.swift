@@ -1,0 +1,186 @@
+import SwiftUI
+
+/// All about a project, chat or not (the user asked, Dec 8: projects without a chat had no
+/// place but the picker): what it is, where it is, and what to do with it: pin, rename,
+/// describe again, archive, move to the Trash. Opened from a row's menu and a draft's header.
+struct ProjectSheet: View {
+    let name: String
+    /// Closes the panel, and opens what it asked for (the chat, the draft).
+    let done: (Route?) -> Void
+    @Environment(AppStore.self) private var store
+    @State private var height: CGFloat = 420
+    @State private var folder: FolderInfo?
+    @State private var describing = false
+    @State private var renaming = false
+    @State private var newName = ""
+    @State private var confirmDelete = false
+    @State private var error: String?
+
+    private var project: Project? { store.projects.first { $0.name == name } }
+
+    var body: some View {
+        let p = project
+        VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(name).font(.ui(22, .semibold)).foregroundStyle(Theme.text).lineLimit(1)
+                    if p?.pinned == true { ChatRow.pin }
+                    if p?.archived == true {
+                        Image(systemName: "archivebox").font(.ui(13)).foregroundStyle(Theme.faint)
+                    }
+                }
+                Text(folderLine).font(.ui(13).monospacedDigit()).foregroundStyle(Theme.faint)
+            }
+
+            VStack(alignment: .leading, spacing: 10) {
+                Text(p?.description.flatMap { $0.isEmpty ? nil : $0 } ?? "No description yet")
+                    .font(.ui(16))
+                    .foregroundStyle(p?.description?.isEmpty == false ? Theme.text : Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
+                Button {
+                    describing = true
+                    Task {
+                        if case .failure(let e) = await store.describeProject(name) { error = e.localizedDescription }
+                        describing = false
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        if describing { ProgressView().controlSize(.mini).tint(Theme.muted) }
+                        else { Image(systemName: "sparkles") }
+                        Text(describing ? "Reading the project…" : "Describe again")
+                    }
+                    .font(.ui(13.5, .medium))
+                    .foregroundStyle(Theme.violet)
+                }
+                .buttonStyle(.plain)
+                .disabled(describing)
+                .accessibilityIdentifier("project.describe")
+            }
+
+            Button {
+                Haptics.tap()
+                done(p?.chat.map { .chat($0) } ?? .draft(name))
+            } label: {
+                Text(p?.chat != nil ? "Open the chat" : "Start a chat")
+                    .font(.ui(16, .semibold))
+                    .foregroundStyle(Theme.ground)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 48)
+                    .background(Theme.aurora, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("project.open")
+
+            VStack(spacing: 0) {
+                let pinned = p?.pinned == true
+                row(pinned ? "Unpin" : "Pin", icon: pinned ? "pin.slash" : "pin",
+                    note: pinned ? "Back to Recent only while it's in use" : "Stays at the top of Recent") {
+                    Task { if let e = await store.pinProject(name, !pinned) { error = e } }
+                }
+                .accessibilityIdentifier("project.pin")
+                Rectangle().fill(Theme.line).frame(height: 1).padding(.leading, 56)
+                row("Rename", icon: "pencil", note: p?.chat != nil ? "Its folder too; the conversation goes on" : "Its folder in your projects") {
+                    newName = name
+                    renaming = true
+                }
+                .accessibilityIdentifier("project.rename")
+            }
+            .background(Theme.raised, in: .rect(cornerRadius: 18, style: .continuous))
+
+            HStack(spacing: 0) {
+                let archived = p?.archived == true
+                Button {
+                    Task {
+                        if let e = await store.archiveProject(name, !archived) { error = e } else if !archived { done(nil) }
+                    }
+                } label: {
+                    Label(archived ? "Unarchive" : "Archive", systemImage: archived ? "tray.and.arrow.up" : "archivebox")
+                        .font(.ui(14, .medium)).foregroundStyle(Theme.muted)
+                        .frame(maxWidth: .infinity).frame(height: 36)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("project.archive")
+                Rectangle().fill(Theme.line).frame(width: 1, height: 18)
+                Button { confirmDelete = true } label: {
+                    Label("Delete", systemImage: "trash")
+                        .font(.ui(14, .medium)).foregroundStyle(Theme.muted)
+                        .frame(maxWidth: .infinity).frame(height: 36)
+                }
+                .buttonStyle(.plain)
+                .disabled(folder == nil)
+                .accessibilityIdentifier("project.delete")
+            }
+        }
+        .padding(.horizontal, 22)
+        .padding(.top, 26)
+        .padding(.bottom, 12)
+        .macCloseButton()
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+        .frame(maxHeight: .infinity, alignment: .top)
+        .presentationDetents([.height(height)])
+        .presentationDragIndicator(.visible)
+        .presentationBackground(Theme.surface)
+        .presentationCornerRadius(28)
+        .task { folder = await store.projectFolder(name) }
+        .alert("Rename", isPresented: $renaming) {
+            TextField("name", text: $newName)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            Button("Rename") {
+                let to = ProjectName.slug(newName)
+                Task { if let e = await store.renameProject(name, to: to) { error = e } else { done(nil) } }
+            }
+            .disabled(!ProjectName.valid(ProjectName.slug(newName)))
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("The folder in your projects gets the new name" + (p?.chat != nil ? ", and Claude goes on with the conversation there." : "."))
+        }
+        .confirmationDialog("Delete \(name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button(folder?.exists == true && folder?.deletable == true ? "Move to Trash" : "Delete", role: .destructive) {
+                Task { if let e = await store.deleteProject(name) { error = e } else { done(nil) } }
+            }
+        } message: {
+            Text(SessionSheet.deleteNote(folder, chat: p?.chat != nil))
+        }
+        .alert("Couldn't do that", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+            Button("OK") {}
+        } message: {
+            Text(error ?? "")
+        }
+    }
+
+    /// ~/Dev/name · 12 MB · git, 2 uncommitted
+    private var folderLine: String {
+        guard let f = folder else { return "~/Dev/" + name }
+        var parts = [f.path]
+        if f.bytes > 0 { parts.append(ByteCountFormatter.string(fromByteCount: f.bytes, countStyle: .file)) }
+        if f.git {
+            var g = "git"
+            if f.changed > 0 { g += ", \(f.changed) uncommitted" }
+            if f.noRemote == true { g += ", no remote" } else if f.unpushed > 0 { g += ", \(f.unpushed) unpushed" }
+            parts.append(g)
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    private func row(_ title: String, icon: String, note: String, _ run: @escaping () -> Void) -> some View {
+        Button {
+            Haptics.tap()
+            run()
+        } label: {
+            HStack(spacing: 14) {
+                Image(systemName: icon).font(.ui(16, .semibold)).foregroundStyle(Theme.text).frame(width: 26)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.ui(15.5, .semibold)).foregroundStyle(Theme.text)
+                    Text(note).font(.ui(12.5)).foregroundStyle(Theme.muted)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}

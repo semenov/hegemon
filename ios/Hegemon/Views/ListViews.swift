@@ -66,45 +66,129 @@ struct RootView: View {
     }
 }
 
+/// One row of the list: a folder with its chat, or a project that has none yet.
+enum ListEntry: Identifiable {
+    case chat(ChatSummary, Project?)
+    case project(Project)
+
+    var id: String {
+        switch self {
+        case .chat(let c, _): c.id
+        case .project(let p): "p:" + p.name
+        }
+    }
+    var name: String {
+        switch self {
+        case .chat(let c, _): c.name
+        case .project(let p): p.name
+        }
+    }
+    var project: Project? {
+        switch self {
+        case .chat(_, let p): p
+        case .project(let p): p
+        }
+    }
+    var pinned: Bool {
+        switch self {
+        case .chat(let c, _): c.pinned == true
+        case .project(let p): p.pinned == true
+        }
+    }
+    var archived: Bool {
+        switch self {
+        case .chat(let c, _): c.archived == true
+        case .project(let p): p.archived == true
+        }
+    }
+    /// When it last spoke; a project without a chat, when its files last changed.
+    var lastChat: Date? {
+        switch self {
+        case .chat(let c, _): c.updated
+        case .project: nil
+        }
+    }
+    var active: Date {
+        switch self {
+        case .chat(let c, let p): [c.updated, p?.modified].compactMap { $0 }.max() ?? .distantPast
+        case .project(let p): p.active ?? .distantPast
+        }
+    }
+    var isIdea: Bool { if case .chat(let c, _) = self { c.idea == true } else { false } }
+
+    func matches(_ q: String) -> Bool {
+        if name.lowercased().contains(q) || (project?.description ?? "").lowercased().contains(q) { return true }
+        if case .chat(let c, _) = self { return (c.preview ?? "").lowercased().contains(q) }
+        return false
+    }
+}
+
+/// The main list (the user asked, Dec 8): every folder, with a chat or not. Recent are the
+/// pinned and those that spoke in the last 14 days; the rest under "All projects", folded;
+/// archived ones under "Archived" (out of Recent too). Search covers all of them.
 struct ChatListView: View {
     @Environment(AppStore.self) private var store
     @Binding var path: [Route]
     /// The chat open beside the list (the Mac's split view), drawn as selected.
     var selected: String? = nil
-    @State private var newChat = false
     @State private var showArchived = false
+    @AppStorage("showAllProjects") private var showAll = false
+    @State private var query = ""
+    @State private var naming = false
+    @State private var newName = ""
+    @State private var about: Project?
+    @State private var actionError: String?
     #if targetEnvironment(macCatalyst)
     private let background = Theme.sidebar
     #else
     private let background = Theme.ground
     #endif
 
+    static let recentDays = 14.0
+
+    private var entries: [ListEntry] {
+        let byName = Dictionary(store.projects.map { ($0.name, $0) }, uniquingKeysWith: { a, _ in a })
+        var out: [ListEntry] = store.chats.map { c in .chat(c, c.idea == true ? nil : byName[c.project]) }
+        let talked = Set(store.chats.filter { $0.idea != true }.map(\.project))
+        out += store.projects.filter { !talked.contains($0.name) }.map { .project($0) }
+        return out
+    }
+
     var body: some View {
+        let all = entries
+        let cutoff = Date().addingTimeInterval(-Self.recentDays * 86400)
+        let live = all.filter { !$0.archived }
+        let recent = live.filter { $0.pinned || ($0.lastChat ?? .distantPast) > cutoff }
+            .sorted { ($0.pinned ? 1 : 0, $0.active) > ($1.pinned ? 1 : 0, $1.active) }
+        let recentIDs = Set(recent.map(\.id))
+        let rest = live.filter { !recentIDs.contains($0.id) }.sorted { $0.active > $1.active }
+        let archived = all.filter(\.archived).sorted { $0.active > $1.active }
         List {
             ConnectionBadge()
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
                 .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 6, trailing: 16))
-            if !store.listLoaded && store.chats.isEmpty {
-                HStack { Spacer(); ProgressView().tint(Theme.muted); Spacer() }
-                    .listRowBackground(Color.clear).padding(.top, 80)
-            } else if store.chats.isEmpty {
-                empty.listRowBackground(Color.clear)
-            }
-            // One list by recency (the user asked): each row is a folder with its one chat, an
-            // idea marked with a lightbulb rather than kept in a section of its own. Archived
-            // ones fold into one row at the end, opened in place.
-            ForEach(store.chats.filter { $0.archived != true }) { c in row(c) }
-            let archived = store.chats.filter { $0.archived == true }
-            if !archived.isEmpty {
-                ArchivedRow(count: archived.count, open: showArchived) {
-                    withAnimation(.snappy) { showArchived.toggle() }
+            if !query.isEmpty {
+                searchResults(all)
+            } else {
+                if !store.listLoaded && all.isEmpty {
+                    HStack { Spacer(); ProgressView().tint(Theme.muted); Spacer() }
+                        .listRowBackground(Color.clear).padding(.top, 80)
+                } else if all.isEmpty {
+                    empty.listRowBackground(Color.clear)
                 }
-                .listRowBackground(background)
-                .listRowSeparator(.hidden)
-                .listRowInsets(EdgeInsets(top: 18, leading: 16, bottom: 10, trailing: 16))
-                if showArchived {
-                    ForEach(archived) { c in row(c) }
+                ForEach(recent) { row($0) }
+                if !rest.isEmpty {
+                    fold(FoldRow(title: "All projects", icon: "folder", count: rest.count, open: showAll, id: "list.all") {
+                        withAnimation(.snappy) { showAll.toggle() }
+                    })
+                    if showAll { ForEach(rest) { row($0) } }
+                }
+                if !archived.isEmpty {
+                    fold(FoldRow(title: "Archived", icon: "archivebox", count: archived.count, open: showArchived, id: "list.archived") {
+                        withAnimation(.snappy) { showArchived.toggle() }
+                    })
+                    if showArchived { ForEach(archived) { row($0) } }
                 }
             }
         }
@@ -112,35 +196,119 @@ struct ChatListView: View {
         .scrollContentBackground(.hidden)
         .background(background)
         .navigationTitle("Hegemon")
+        .searchable(text: $query, prompt: "Find or name a project")
         .toolbar { toolbar }
-        .safeAreaInset(edge: .bottom) { newButton }
+        .safeAreaInset(edge: .bottom) { if query.isEmpty { newButton } }
+        .task { if store.projects.isEmpty { await store.loadProjects() } }
         #if DEBUG
-        .task { if UserDefaults.standard.bool(forKey: "demoNewChat") { newChat = true } } // -demoNewChat YES: the picker
+        .task { if UserDefaults.standard.bool(forKey: "demoNewChat") { naming = true } } // -demoNewChat YES: New project
         #endif
-        .sheet(isPresented: $newChat) {
-            ProjectPicker { project in
-                newChat = false
-                // One chat per project: a project that has one opens it. An idea is always new.
-                if let c = store.chats.first(where: { $0.project == project && $0.idea != true }) {
-                    path.append(.chat(c.id))
-                } else {
-                    path.append(.draft(project))
-                }
+        .alert("New project", isPresented: $naming) {
+            TextField("name", text: $newName)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            Button("Create") { open(name: ProjectName.slug(newName)) }
+                .disabled(!ProjectName.valid(ProjectName.slug(newName)))
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("A new folder in your projects. Claude starts there with your first message.")
+        }
+        .alert("Couldn't do that", isPresented: Binding(get: { actionError != nil }, set: { if !$0 { actionError = nil } })) {
+            Button("OK") {}
+        } message: {
+            Text(actionError ?? "")
+        }
+        .sheet(item: $about) { p in
+            ProjectSheet(name: p.name) { route in
+                about = nil
+                if let route { path.append(route) }
             }
-            .presentationDetents([.large])
-            .presentationBackground(Theme.ground)
         }
     }
 
-    private func row(_ c: ChatSummary) -> some View {
-                Button {
-                    path.append(.chat(c.id))
-                } label: {
-                    ChatRow(chat: c)
-                }
-                .listRowBackground(c.id == selected ? Theme.raised : background)
-                .listRowSeparatorTint(Theme.line)
-                .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
+    /// Opens a project by name: its chat if it has one, a draft if not, a new folder if there's none.
+    private func open(name: String) {
+        if let c = store.chats.first(where: { $0.project == name && $0.idea != true }) {
+            path.append(.chat(c.id))
+        } else if store.projects.contains(where: { $0.name == name }) {
+            path.append(.draft(name))
+        } else {
+            path.append(.draft("+" + name))
+        }
+    }
+
+    @ViewBuilder private func searchResults(_ all: [ListEntry]) -> some View {
+        let q = query.lowercased().trimmingCharacters(in: .whitespaces)
+        let found = all.filter { $0.matches(q) }.sorted { ($0.archived ? 0 : 1, $0.active) > ($1.archived ? 0 : 1, $1.active) }
+        let slug = ProjectName.slug(query)
+        if ProjectName.valid(slug), !all.contains(where: { $0.name.lowercased() == slug }) {
+            Button { open(name: slug) } label: {
+                Label("New project \u{201C}\(slug)\u{201D}", systemImage: "folder.badge.plus")
+                    .font(.ui(16, .semibold)).foregroundStyle(Theme.accent)
+            }
+            .listRowBackground(background)
+            .listRowSeparatorTint(Theme.line)
+            .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
+        }
+        ForEach(found) { row($0) }
+    }
+
+    private func fold(_ v: FoldRow) -> some View {
+        v.listRowBackground(background)
+            .listRowSeparator(.hidden)
+            .listRowInsets(EdgeInsets(top: 18, leading: 16, bottom: 10, trailing: 16))
+    }
+
+    private func row(_ e: ListEntry) -> some View {
+        Button {
+            switch e {
+            case .chat(let c, _): path.append(.chat(c.id))
+            case .project(let p): path.append(.draft(p.name))
+            }
+        } label: {
+            switch e {
+            case .chat(let c, _): ChatRow(chat: c)
+            case .project(let p): ProjectRow(project: p)
+            }
+        }
+        .listRowBackground({ if case .chat(let c, _) = e, c.id == selected { Theme.raised } else { background } }())
+        .listRowSeparatorTint(Theme.line)
+        .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
+        .contextMenu { menu(e) }
+    }
+
+    /// Press and hold a row: pin it, archive it, or (a project) see all about it.
+    @ViewBuilder private func menu(_ e: ListEntry) -> some View {
+        Button {
+            Task { actionError = await pin(e, !e.pinned) }
+        } label: {
+            Label(e.pinned ? "Unpin" : "Pin", systemImage: e.pinned ? "pin.slash" : "pin")
+        }
+        Button {
+            Task { actionError = await archive(e, !e.archived) }
+        } label: {
+            Label(e.archived ? "Unarchive" : "Archive", systemImage: e.archived ? "tray.and.arrow.up" : "archivebox")
+        }
+        if let p = e.project {
+            Button { about = p } label: { Label("About the project", systemImage: "info.circle") }
+        }
+    }
+
+    private func pin(_ e: ListEntry, _ v: Bool) async -> String? {
+        switch e {
+        case .chat(let c, _): await store.pin(c.id, v)
+        case .project(let p): await store.pinProject(p.name, v)
+        }
+    }
+
+    private func archive(_ e: ListEntry, _ v: Bool) async -> String? {
+        switch e {
+        case .chat(let c, _):
+            let r = await store.archive(c.id, v)
+            if r == nil, v, let i = store.chats.firstIndex(where: { $0.id == c.id }) { store.chats[i].pinned = false }
+            return r
+        case .project(let p): return await store.archiveProject(p.name, v)
+        }
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
@@ -158,10 +326,15 @@ struct ChatListView: View {
             }
     }
 
+    /// New: an idea (its own folder in ~/Ideas) or a project by name.
     private var newButton: some View {
-            Button {
-                Haptics.tap()
-                newChat = true
+            Menu {
+                Button { path.append(.draft(DraftChatView.idea)) } label: {
+                    Label("New idea", systemImage: "lightbulb")
+                }
+                Button { newName = ""; naming = true } label: {
+                    Label("New project", systemImage: "folder.badge.plus")
+                }
             } label: {
                 Label("New", systemImage: "plus")
                     .font(.ui(17, .semibold))
@@ -171,6 +344,10 @@ struct ChatListView: View {
                     .background(Theme.aurora, in: Capsule())
                     .shadow(color: Theme.violet.opacity(0.45), radius: 18, y: 6)
             }
+            .menuIndicator(.hidden)
+            .buttonStyle(.plain)
+            .simultaneousGesture(TapGesture().onEnded { Haptics.tap() })
+            .accessibilityIdentifier("list.new")
             #if targetEnvironment(macCatalyst)
             .padding(.bottom, 24) // no home indicator's margin below it on the Mac
             #else
@@ -188,6 +365,41 @@ struct ChatListView: View {
         .frame(maxWidth: .infinity)
         .padding(.top, 100)
         .padding(.horizontal, 24)
+    }
+}
+
+/// A project with no chat yet: its name, when its files last changed, what it is.
+struct ProjectRow: View {
+    let project: Project
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Circle().strokeBorder(Theme.faint, lineWidth: 1.2)
+                .frame(width: 8 * ChatRow.k, height: 8 * ChatRow.k)
+                .frame(width: 16 * ChatRow.k, height: 16 * ChatRow.k) // the beacon's frame: names line up
+                .alignmentGuide(.firstTextBaseline) { d in d[VerticalAlignment.center] + Fonts.ui(16.5 * ChatRow.k, .semibold).xHeight / 2 }
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(project.name)
+                        .font(.ui(16.5 * ChatRow.k, .semibold))
+                        .foregroundStyle(Theme.text)
+                        .lineLimit(1)
+                    if project.pinned == true { ChatRow.pin }
+                    Spacer(minLength: 8)
+                    Text(project.modified?.short ?? "")
+                        .font(.ui(13 * ChatRow.k).monospacedDigit())
+                        .foregroundStyle(Theme.faint)
+                }
+                if let d = project.description, !d.isEmpty {
+                    Text(d)
+                        .font(.ui(14.5 * ChatRow.k))
+                        .foregroundStyle(Theme.muted)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                }
+            }
+        }
+        .contentShape(Rectangle())
     }
 }
 
@@ -218,6 +430,7 @@ struct ChatRow: View {
                             .foregroundStyle(Theme.violet)
                             .accessibilityLabel("Idea")
                     }
+                    if chat.pinned == true { Self.pin }
                     Spacer(minLength: 8)
                     Text(chat.updated?.short ?? "")
                         .font(.ui(13 * Self.k).monospacedDigit())
@@ -233,6 +446,14 @@ struct ChatRow: View {
         .contentShape(Rectangle())
     }
 
+    static var pin: some View {
+        Image(systemName: "pin.fill")
+            .font(.ui(11 * k))
+            .foregroundStyle(Theme.faint)
+            .rotationEffect(.degrees(45))
+            .accessibilityLabel("Pinned")
+    }
+
     private var subtitle: String {
         if chat.waiting == true { return "Waiting for your answer" }
         if chat.busy, let a = chat.activity, !a.isEmpty { return a }
@@ -243,17 +464,20 @@ struct ChatRow: View {
     }
 }
 
-/// "Archived · N" at the end of the list: unfolds the archived chats below it.
-struct ArchivedRow: View {
+/// "All projects · N", "Archived · N": unfolds the rows below it.
+struct FoldRow: View {
+    let title: String
+    let icon: String
     let count: Int
     let open: Bool
+    let id: String
     let toggle: () -> Void
 
     var body: some View {
         Button(action: toggle) {
             HStack(spacing: 8) {
-                Image(systemName: "archivebox").font(.ui(13 * ChatRow.k))
-                Text("Archived · \(count)").font(.ui(14 * ChatRow.k, .medium))
+                Image(systemName: icon).font(.ui(13 * ChatRow.k)).frame(width: 18 * ChatRow.k)
+                Text("\(title) · \(count)").font(.ui(14 * ChatRow.k, .medium))
                 Image(systemName: "chevron.down").font(.ui(11 * ChatRow.k, .semibold))
                     .rotationEffect(.degrees(open ? 180 : 0))
                 Spacer()
@@ -262,7 +486,7 @@ struct ArchivedRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityIdentifier("list.archived")
+        .accessibilityIdentifier(id)
     }
 }
 
@@ -304,88 +528,10 @@ struct ChatScreen: View {
     }
 }
 
-struct ProjectPicker: View {
-    @Environment(AppStore.self) private var store
-    @Environment(\.dismiss) private var dismiss
-    let onPick: (String) -> Void
-    @State private var query = ""
-    @State private var creating = false
-    @State private var newName = ""
-
-    var body: some View {
-        NavigationStack {
-            List {
-                // Its own card above the projects: with its icon, inside their card it looked crooked.
-                if query.isEmpty { Section {
-                    Button { onPick(DraftChatView.idea) } label: {
-                        HStack(spacing: 12) {
-                            Image(systemName: "lightbulb").font(.ui(18)).foregroundStyle(Theme.accent).frame(width: 24)
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text("New idea").font(.ui(16, .semibold)).foregroundStyle(Theme.text)
-                                Text("No project yet: research something or try it out")
-                                    .font(.ui(13.5)).foregroundStyle(Theme.muted).lineLimit(2)
-                            }
-                        }
-                        .padding(.vertical, 3)
-                    }
-                    .listRowBackground(Theme.surface)
-                    .accessibilityIdentifier("picker.idea")
-                } }
-                Section {
-                if !query.isEmpty, !filtered.contains(where: { $0.name.lowercased() == query.lowercased() }), Self.valid(slug) {
-                    Button { onPick("+" + slug) } label: {
-                        Label("New project \u{201C}\(slug)\u{201D}", systemImage: "folder.badge.plus").foregroundStyle(Theme.accent)
-                    }
-                    .listRowBackground(Theme.surface)
-                }
-                ForEach(filtered) { p in
-                    Button { onPick(p.name) } label: {
-                        VStack(alignment: .leading, spacing: 3) {
-                            HStack {
-                                Text(p.name).font(.ui(16, .semibold)).foregroundStyle(Theme.text)
-                                if p.archived == true {
-                                    Image(systemName: "archivebox").font(.ui(12)).foregroundStyle(Theme.faint)
-                                        .accessibilityLabel("Archived")
-                                }
-                                Spacer(minLength: 8)
-                                // A project with a chat continues it: when it last spoke.
-                                if let t = p.lastChat, (p.chats ?? 0) > 0 {
-                                    Text(t.short).font(.ui(13).monospacedDigit()).foregroundStyle(Theme.faint)
-                                }
-                            }
-                            if let d = p.description, !d.isEmpty {
-                                Text(d).font(.ui(13.5)).foregroundStyle(Theme.muted).lineLimit(2)
-                            }
-                        }
-                        .padding(.vertical, 3)
-                    }
-                    .listRowBackground(Theme.surface)
-                }
-                }
-            }
-            .listSectionSpacing(16)
-            .scrollContentBackground(.hidden)
-            .background(Theme.ground)
-            .overlay { if store.projects.isEmpty { ProgressView().tint(Theme.muted) } }
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Find or name a project")
-            .navigationTitle("Choose a project")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
-            .task { await store.loadProjects() }
-        }
-    }
-
-    private var filtered: [Project] {
-        guard !query.isEmpty else { return store.projects }
-        let q = query.lowercased()
-        return store.projects.filter { $0.name.lowercased().contains(q) || ($0.description ?? "").lowercased().contains(q) }
-    }
-
-    private var slug: String { Self.slugify(query) }
-
+enum ProjectName {
     /// A folder name from what was typed: lowercase, spaces to hyphens, only ASCII letters,
     /// digits and "-_." (the Mac accepts no more).
-    static func slugify(_ s: String) -> String {
+    static func slug(_ s: String) -> String {
         s.lowercased().split(whereSeparator: { $0 == " " }).joined(separator: "-")
             .filter { $0.isASCII && ($0.isLetter || $0.isNumber || "-_.".contains($0)) }
     }
@@ -401,6 +547,7 @@ struct DraftChatView: View {
     @State private var model = ""
     @State private var sending = false
     @State private var error: String?
+    @State private var about = false
 
     /// The draft's project for a new idea (ideas.go on the Mac): no project, its own folder.
     static let idea = "*idea"
@@ -443,6 +590,24 @@ struct DraftChatView: View {
         }
         .ignoresSafeArea(.keyboard, edges: .bottom)
         .task { await store.loadCommands(project: name) }
+        .toolbar {
+            // A project that's there already: all about it (pin, rename, archive, delete).
+            if info != nil {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { about = true } label: { Image(systemName: "info.circle").foregroundStyle(Theme.muted) }
+                        .accessibilityIdentifier("draft.about")
+                }
+            }
+        }
+        .sheet(isPresented: $about) {
+            ProjectSheet(name: name) { route in
+                about = false
+                // Renamed, archived or deleted: back to the list; its chat: in place of the draft.
+                guard route != .draft(name), !path.isEmpty else { return }
+                path.removeLast()
+                if let route { path.append(route) }
+            }
+        }
     }
 
     private func start(_ text: String, _ images: [Attachment], _ files: [FileAttachment]) {

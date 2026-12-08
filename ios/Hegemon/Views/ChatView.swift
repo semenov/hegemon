@@ -363,6 +363,10 @@ struct ChatView: View {
                     Task {
                         if let e = await store.delete(chat.id) { actionError = ActionError(title: "Couldn't delete", message: e) } else { dismiss() }
                     }
+                case .pin(let pinned):
+                    Task {
+                        if let e = await store.pin(chat.id, pinned) { actionError = ActionError(title: pinned ? "Couldn't pin" : "Couldn't unpin", message: e) }
+                    }
                 case .archive(let archived):
                     Task {
                         if let e = await store.archive(chat.id, archived) {
@@ -1715,7 +1719,7 @@ struct LimitRing: View {
 /// The chat's session at a glance: how full the context is, the subscription's limits, and
 /// what to do when the context fills up.
 struct SessionSheet: View {
-    enum Action { case compact, reset, delete, archive(Bool), promote(String), rename(String) }
+    enum Action { case compact, reset, delete, archive(Bool), pin(Bool), promote(String), rename(String) }
     /// On the phone the name opens the session, the limit ring the limits; the Mac's pill both.
     enum Part: Identifiable { case all, session, limits; var id: Self { self } }
 
@@ -1737,9 +1741,17 @@ struct SessionSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
             // Named after the chat it opens from; no model here (the user asked).
-            Text(part == .limits ? "Usage" : chat.meta.name)
-                .font(.ui(20, .semibold)).foregroundStyle(Theme.text)
-                .lineLimit(1)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(part == .limits ? "Usage" : chat.meta.name)
+                    .font(.ui(20, .semibold)).foregroundStyle(Theme.text)
+                    .lineLimit(1)
+                // What the project is (describe.go), as the list shows it.
+                if part != .limits, chat.meta.idea != true,
+                   let d = store.projects.first(where: { $0.name == chat.meta.project })?.description, !d.isEmpty {
+                    Text(d).font(.ui(14)).foregroundStyle(Theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
 
             VStack(spacing: 18) {
                 if part != .limits {
@@ -1807,6 +1819,19 @@ struct SessionSheet: View {
                 // Archive hides it under "Archived" at the end of the list (a message brings it
                 // back); Delete moves its folder to the Mac's Trash too (the user asked).
                 HStack(spacing: 0) {
+                    let pinned = chat.meta.pinned == true
+                    Button {
+                        act(.pin(!pinned))
+                    } label: {
+                        Label(pinned ? "Unpin" : "Pin", systemImage: pinned ? "pin.slash" : "pin")
+                            .font(.ui(14, .medium))
+                            .foregroundStyle(Theme.muted)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 36)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("session.pin")
+                    Rectangle().fill(Theme.line).frame(width: 1, height: 18)
                     let archived = chat.meta.archived == true
                     Button {
                         act(.archive(!archived))
@@ -1863,8 +1888,8 @@ struct SessionSheet: View {
             TextField("name", text: $projectName)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
-            Button("Move") { act(.promote(ProjectPicker.slugify(projectName))) }
-                .disabled(!ProjectPicker.valid(ProjectPicker.slugify(projectName)))
+            Button("Move") { act(.promote(ProjectName.slug(projectName))) }
+                .disabled(!ProjectName.valid(ProjectName.slug(projectName)))
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("The folder moves from ~/Ideas to your projects under this name. The conversation goes on there.")
@@ -1873,8 +1898,8 @@ struct SessionSheet: View {
             TextField("name", text: $projectName)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
-            Button("Rename") { act(.rename(ProjectPicker.slugify(projectName))) }
-                .disabled(!ProjectPicker.valid(ProjectPicker.slugify(projectName)))
+            Button("Rename") { act(.rename(ProjectName.slug(projectName))) }
+                .disabled(!ProjectName.valid(ProjectName.slug(projectName)))
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("The folder " + (chat.meta.idea == true ? "in ~/Ideas" : "in your projects") + " gets the new name, and Claude goes on with the conversation there.")
@@ -1882,19 +1907,20 @@ struct SessionSheet: View {
         .confirmationDialog("Delete \(chat.meta.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button(folder?.exists == true && folder?.deletable == true ? "Move to Trash" : "Delete", role: .destructive) { act(.delete) }
         } message: {
-            Text(Self.deleteNote(folder))
+            Text(Self.deleteNote(folder, chat: true))
         }
     }
 
     /// What deleting does, from what the Mac says about the folder: where it goes, how big it
     /// is, and what only exists there (changes git hasn't committed or pushed).
-    static func deleteNote(_ f: FolderInfo?) -> String {
-        guard let f else { return "The chat leaves the list. Couldn't ask the Mac about its folder, so it stays." }
-        guard f.exists else { return "The chat leaves the list. Its folder, \(f.path), is gone already." }
-        guard f.deletable else { return "The chat leaves the list. Its folder, \(f.path), isn't its own and stays." }
+    static func deleteNote(_ f: FolderInfo?, chat: Bool) -> String {
+        let leaves = chat ? "The chat leaves the list." : "The project leaves the list."
+        guard let f else { return leaves + " Couldn't ask the Mac about its folder, so it stays." }
+        guard f.exists else { return leaves + " Its folder, \(f.path), is gone already." }
+        guard f.deletable else { return leaves + " Its folder, \(f.path), isn't its own and stays." }
         var s = "\(f.path)"
         if f.bytes > 0 { s += " (" + ByteCountFormatter.string(fromByteCount: f.bytes, countStyle: .file) + ")" }
-        s += " goes to the Mac's Trash, where Put Back restores it until the Trash is emptied. The chat leaves the list."
+        s += " goes to the Mac's Trash, where Put Back restores it until the Trash is emptied. " + leaves
         var lost: [String] = []
         if f.changed > 0 { lost.append("\(f.changed) uncommitted " + (f.changed == 1 ? "change" : "changes")) }
         if f.noRemote == true { lost.append("no remote: its whole history is only here") }

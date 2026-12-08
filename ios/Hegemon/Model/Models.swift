@@ -128,9 +128,10 @@ struct ChatMeta: Codable, Equatable, Sendable {
     var contextTokens: Int?
     var contextWindow: Int?
     var archived: Bool?
+    var pinned: Bool?
 
     enum CodingKeys: String, CodingKey {
-        case id, project, title, idea, created, updated, model, archived
+        case id, project, title, idea, created, updated, model, archived, pinned
         case modelId = "model_id", costUsd = "cost_usd"
         case contextTokens = "context_tokens", contextWindow = "context_window"
     }
@@ -163,9 +164,10 @@ struct ChatSummary: Codable, Identifiable, Equatable, Sendable {
     var waiting: Bool?
     var running: Bool?
     var archived: Bool?
+    var pinned: Bool?
 
     enum CodingKeys: String, CodingKey {
-        case id, project, title, idea, updated, model, status, activity, preview, waiting, running, archived
+        case id, project, title, idea, updated, model, status, activity, preview, waiting, running, archived, pinned
         case modelId = "model_id"
     }
 
@@ -181,12 +183,18 @@ struct Project: Codable, Identifiable, Equatable, Sendable {
     var chats: Int?
     var git: Bool?
     var archived: Bool?
+    var pinned: Bool?
+    /// Its chat's id, if it has one.
+    var chat: String?
     var id: String { name }
 
     enum CodingKeys: String, CodingKey {
-        case name, description, modified, chats, git, archived
+        case name, description, modified, chats, git, archived, pinned, chat
         case lastChat = "last_chat"
     }
+
+    /// When anything last happened there: its chat, or its files.
+    var active: Date? { [modified, lastChat].compactMap { $0 }.max() }
 }
 
 /// A chat's folder, for the delete confirmation (archive.go on the Mac).
