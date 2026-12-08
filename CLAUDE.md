@@ -37,6 +37,7 @@ says "Tower" for the whole thing.
   `TEST_RUNNER_TOWER_CHAT=<id> xcodebuild test -scheme Hegemon -destination ... -derivedDataPath build/sim -only-testing:HegemonUITests/ViewerGestures`
 - Commit after each finished change, message in the existing style, with the attribution
   trailers the session gives.
+  Then push (`git push origin main`, github.com/semenov/hegemon; the user asked, Dec 8).
 - The real `hegemon serve` runs from launchd (the user asked, as hangar does): `make install` puts
   the command in `~/.local/bin/hegemon`, `hegemon install` wrote `~/Library/LaunchAgents/ai.semenov.hegemon.plist`
   (KeepAlive, at login; PATH taken from the installing shell, so Claude's tools find node, cargo),
