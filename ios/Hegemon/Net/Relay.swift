@@ -44,8 +44,8 @@ actor RelayConnection {
 
         var errorDescription: String? {
             switch self {
-            case .offline: "The Mac is offline: it's asleep, or `tower serve` isn't running."
-            case .notPaired: "This phone isn't paired with the Mac any more. Pair it again with `tower pair`."
+            case .offline: "The Mac is offline: it's asleep, or `hegemon serve` isn't running."
+            case .notPaired: "This phone isn't paired with the Mac any more. Pair it again with `hegemon pair`."
             case .refused(let why): why
             case .protocolError(let why): "Connection error: \(why)"
             case .timeout: "The Mac didn't answer in time."

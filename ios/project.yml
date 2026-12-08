@@ -52,7 +52,7 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Hegemon
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
-        INFOPLIST_KEY_NSCameraUsageDescription: Scan the code `tower pair` shows on your Mac, and take pictures to send to Claude.
+        INFOPLIST_KEY_NSCameraUsageDescription: Scan the code `hegemon pair` shows on your Mac, and take pictures to send to Claude.
         INFOPLIST_KEY_NSPhotoLibraryUsageDescription: Send pictures to Claude.
         INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: Save pictures from the chat to your library.
         INFOPLIST_KEY_NSMicrophoneUsageDescription: Dictate messages; the Mac turns your voice into text.

@@ -2,7 +2,7 @@ import AVFoundation
 import SwiftUI
 import VisionKit
 
-/// First run: pair with a Mac by scanning `tower pair`'s code or pasting its link.
+/// First run: pair with a Mac by scanning `hegemon pair`'s code or pasting its link.
 struct PairView: View {
     @Environment(AppStore.self) private var store
     var link: PairLink?
@@ -19,12 +19,12 @@ struct PairView: View {
                 .font(.ui(40, .bold))
                 .foregroundStyle(Theme.text)
             #if targetEnvironment(macCatalyst)
-            Text("Chat with Claude Code on your Mac. Run `tower pair` in a terminal and paste the link it shows.")
+            Text("Chat with Claude Code on your Mac. Run `hegemon pair` in a terminal and paste the link it shows.")
                 .font(.ui(17))
                 .foregroundStyle(Theme.muted)
                 .lineSpacing(3)
             #else
-            Text("Chat with Claude Code on your Mac. On the Mac, run `tower pair` and scan the code it shows.")
+            Text("Chat with Claude Code on your Mac. On the Mac, run `hegemon pair` and scan the code it shows.")
                 .font(.ui(17))
                 .foregroundStyle(Theme.muted)
                 .lineSpacing(3)
@@ -80,7 +80,7 @@ struct PairView: View {
     }
 
     private func pastePair() {
-        if let l = PairLink(pasted) { start(l) } else { error = "That isn't a link from `tower pair`." }
+        if let l = PairLink(pasted) { start(l) } else { error = "That isn't a link from `hegemon pair`." }
     }
 
     private func start(_ l: PairLink) {
