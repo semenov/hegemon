@@ -74,7 +74,7 @@ type ChatState struct {
 type ChatMeta struct {
 	ID      string    `json:"id"`
 	Project string    `json:"project"`        // folder name under ProjectsDir ("" = ProjectsDir itself)
-	Idea    bool      `json:"idea,omitempty"` // Project is a folder under IdeasDir (ideas.go)
+	Idea    bool      `json:"idea,omitempty"` // Project is a folder under SketchesDir (ideas.go)
 	Title   string    `json:"title"`
 	Created time.Time `json:"created"`
 	Updated time.Time `json:"updated"`
@@ -203,6 +203,7 @@ func loadChats() {
 			c.meta.ContextWindow = knownWindow(c.meta.ModelID)
 		}
 	}
+	moveIdeasToSketches()
 	renameOldIdeas()
 	migrateFolderState()
 	backfillCompacts()
@@ -297,7 +298,7 @@ func allChats() []*Chat {
 
 func (c *Chat) projectDir() string {
 	if c.meta.Idea {
-		return filepath.Join(conf().IdeasDir, c.meta.Project)
+		return filepath.Join(conf().SketchesDir, c.meta.Project)
 	}
 	if c.meta.Project == "" {
 		return conf().ProjectsDir

@@ -53,12 +53,12 @@ func (c *Chat) unarchive() {
 // under the projects or the ideas folder, never one of those themselves.
 func trashable(dir string) error {
 	dir = filepath.Clean(dir)
-	for _, root := range []string{conf().ProjectsDir, conf().IdeasDir} {
+	for _, root := range []string{conf().ProjectsDir, conf().SketchesDir} {
 		if filepath.Dir(dir) == filepath.Clean(root) && filepath.Base(dir) != "." {
 			return nil
 		}
 	}
-	return fmt.Errorf("%s isn't a project's or an idea's own folder", tildePath(dir))
+	return fmt.Errorf("%s isn't a project's or a sketch's own folder", tildePath(dir))
 }
 
 func trashFolder(dir string) error {

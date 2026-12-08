@@ -12,25 +12,27 @@ import (
 	"time"
 )
 
-// Ideas: chats that have no project yet (the user asked for them: an idea to research before
-// it has a name, or a task on the Mac that belongs to no project). Each gets its own folder
-// under IdeasDir (~/Ideas) with a made-up name, purple-unicorn, angry-monkey (the user chose
+// Sketches (called ideas until Dec 8, and still in the code and the saved chats: meta.Idea,
+// "idea" in the API): chats that have no project yet (the user asked for them: something to
+// research or try before it has a name, or a task on the Mac that belongs to no project). The
+// user picked "sketch" over scratch, errand, seed: something rough that may grow into a project.
+// Each gets its own folder under SketchesDir (~/Sketches) with a made-up name, purple-unicorn, angry-monkey (the user chose
 // these over a title from the message: short like a project's name, easy to remember), which is
 // the chat's name too. When an idea grows into a project, promote moves the folder to
 // ~/Dev/<name>, with Claude's transcript, so the conversation goes on there.
 
-const ideasNote = `# Ideas
+const ideasNote = `# Sketches
 
 Each folder here is one chat from Hegemon (the user's phone app for Claude Code) that has no
-project yet: an idea to research or try before it has a name, or a task on this Mac that belongs
-to no project.
+project yet: a sketch, something to research or try before it has a name, or a task on this Mac
+that belongs to no project.
 
 - Research first: what exists, what it would take, whether it's worth doing. Keep the findings
   in NOTES.md in this folder, so they outlive the chat.
 - Prototypes, downloads and scratch files go in this folder.
 - Tasks on the Mac itself (what's loading the CPU, installing a tool) are fine; ask before
   deleting files, killing processes, or anything that costs money.
-- If the idea becomes a project, the user moves it to ~/Dev from Hegemon; this folder goes with it.
+- If the sketch becomes a project, the user moves it to ~/Dev from Hegemon; this folder goes with it.
 `
 
 func createIdea(in messageIn, model string) (int, any) {
@@ -40,7 +42,7 @@ func createIdea(in messageIn, model string) (int, any) {
 	if s, ok := chatMadeBy(in.ClientID); ok {
 		return 200, s
 	}
-	root := conf().IdeasDir
+	root := conf().SketchesDir
 	if err := os.MkdirAll(root, 0o755); err != nil {
 		return 500, errBody(err.Error())
 	}
@@ -149,6 +151,40 @@ func promoteIdea(id string, body json.RawMessage) (int, any) {
 	return 200, c.summary()
 }
 
+// moveIdeasToSketches: ideas lived in ~/Ideas until they became sketches (Dec 8). At startup,
+// once: each folder moves to ~/Sketches with Claude's files (so --resume goes on), the chats
+// follow (their path is SketchesDir + name), and ~/Ideas goes if nothing else is left there.
+func moveIdeasToSketches() {
+	old := filepath.Join(homeDir, "Ideas")
+	if conf().SketchesDir != filepath.Join(homeDir, "Sketches") {
+		return // a folder of one's own in the config
+	}
+	entries, err := os.ReadDir(old)
+	if err != nil {
+		return
+	}
+	os.MkdirAll(conf().SketchesDir, 0o755)
+	for _, e := range entries {
+		if !e.IsDir() {
+			continue
+		}
+		to := filepath.Join(conf().SketchesDir, e.Name())
+		if _, err := os.Stat(to); err == nil {
+			log.Printf("sketches: %s is there already, %s stays", to, e.Name())
+			continue
+		}
+		if err := moveFolder(filepath.Join(old, e.Name()), to); err != nil {
+			log.Printf("sketches: %v", err)
+			continue
+		}
+		log.Printf("sketches: ~/Ideas/%s is now %s", e.Name(), tildePath(to))
+	}
+	os.Remove(filepath.Join(old, "CLAUDE.md")) // the old note; a new one comes with the next sketch
+	if os.Remove(old) == nil {
+		log.Printf("sketches: ~/Ideas moved to %s", tildePath(conf().SketchesDir))
+	}
+}
+
 // moveFolder moves a chat's folder and Claude's files for it (transcripts, memory), so
 // --resume finds the conversation in the new place.
 func moveFolder(from, to string) error {
@@ -163,7 +199,7 @@ func moveFolder(from, to string) error {
 // renameOldIdeas gives the ideas made before made-up names (a title from the message, a dated
 // folder) one, at startup while nothing runs.
 func renameOldIdeas() {
-	root := conf().IdeasDir
+	root := conf().SketchesDir
 	for _, c := range chats {
 		if !c.meta.Idea || c.meta.Title == c.meta.Project {
 			continue
@@ -207,7 +243,7 @@ func moveClaudeFiles(from, to string) {
 }
 
 // renameChat renames a chat's folder (the user asked): ~/Dev/<name> for a project,
-// ~/Ideas/<name> for an idea. Claude's files for it move along, as for promoteIdea, so --resume
+// ~/Sketches/<name> for a sketch. Claude's files for it move along, as for promoteIdea, so --resume
 // goes on with the conversation; only the paths Claude remembers from it are the old ones.
 func renameChat(id string, body json.RawMessage) (int, any) {
 	c := getChat(id)

@@ -1805,7 +1805,7 @@ struct SessionSheet: View {
                     if chat.meta.idea == true {
                         divider
                         row("Make it a project", icon: "folder.badge.plus", color: Theme.accent,
-                            note: "Moves it from ~/Ideas to your projects") {
+                            note: "Moves it from ~/Sketches to your projects") {
                             projectName = chat.meta.project // its made-up name, to keep or replace
                             naming = true
                         }
@@ -1892,7 +1892,7 @@ struct SessionSheet: View {
                 .disabled(!ProjectName.valid(ProjectName.slug(projectName)))
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("The folder moves from ~/Ideas to your projects under this name. The conversation goes on there.")
+            Text("The folder moves from ~/Sketches to your projects under this name. The conversation goes on there.")
         }
         .alert("Rename", isPresented: $renaming) {
             TextField("name", text: $projectName)
@@ -1902,7 +1902,7 @@ struct SessionSheet: View {
                 .disabled(!ProjectName.valid(ProjectName.slug(projectName)))
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("The folder " + (chat.meta.idea == true ? "in ~/Ideas" : "in your projects") + " gets the new name, and Claude goes on with the conversation there.")
+            Text("The folder " + (chat.meta.idea == true ? "in ~/Sketches" : "in your projects") + " gets the new name, and Claude goes on with the conversation there.")
         }
         .confirmationDialog("Delete \(chat.meta.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button(folder?.exists == true && folder?.deletable == true ? "Move to Trash" : "Delete", role: .destructive) { act(.delete) }

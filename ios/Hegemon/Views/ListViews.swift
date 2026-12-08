@@ -330,7 +330,7 @@ struct ChatListView: View {
     private var newButton: some View {
             Menu {
                 Button { path.append(.draft(DraftChatView.idea)) } label: {
-                    Label("New idea", systemImage: "lightbulb")
+                    Label("New sketch", systemImage: "scribble.variable")
                 }
                 Button { newName = ""; naming = true } label: {
                     Label("New project", systemImage: "folder.badge.plus")
@@ -425,10 +425,10 @@ struct ChatRow: View {
                         .foregroundStyle(Theme.text)
                         .lineLimit(1)
                     if chat.idea == true {
-                        Image(systemName: "lightbulb")
+                        Image(systemName: "scribble.variable")
                             .font(.ui(13 * Self.k))
                             .foregroundStyle(Theme.violet)
-                            .accessibilityLabel("Idea")
+                            .accessibilityLabel("Sketch")
                     }
                     if chat.pinned == true { Self.pin }
                     Spacer(minLength: 8)
@@ -560,10 +560,10 @@ struct DraftChatView: View {
         VStack(alignment: .leading, spacing: 10) {
             Spacer()
             Beacon(mode: sending ? .working : .idle, size: 12)
-            Text(isIdea ? "New idea" : name)
+            Text(isIdea ? "New sketch" : name)
                 .font(.ui(30, .bold))
                 .foregroundStyle(Theme.text)
-            Text(isIdea ? "What's on your mind? It gets its own folder in ~/Ideas with a made-up name, like purple-unicorn, and can become a project later."
+            Text(isIdea ? "Something to research or try, or a job on the Mac. It gets its own folder in ~/\u{2060}Sketches with a made-up name, like purple-unicorn, and can become a project later."
                  : create ? "A new folder in your projects. Tell Claude what to build in it."
                  : (info?.description ?? "What should Claude do here?"))
                 .font(.ui(16))

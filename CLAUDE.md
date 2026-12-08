@@ -176,16 +176,22 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   picking a project that has a chat opens it. Several chats per project would need git worktrees:
   offered on Dec 8 (tasks in worktrees, merged back) and declined by the user for now, too many
   assumptions: a project may have several git repositories, or none.
-- Ideas (`backend/ideas.go`; the user asked: ideas to research before they have a name or a
-  folder, and tasks on the Mac that belong to no project): "New idea" in the New menu. Each idea is its own chat in its own folder with a made-up name, `~/Ideas/purple-unicorn`
-  (`ideas_dir`; an adjective and an animal, the folder's name is the chat's). The user chose these
-  over titles from the message (Haiku's were long and cut off in the header). `~/Ideas/CLAUDE.md` tells
-  Claude what these are. They're in the one list with the projects, by recency, marked with a lightbulb (the user
-  asked: an "Ideas" section below the projects put an idea in use under last week's project). "Make it a project"
+- Sketches (`backend/ideas.go`; called ideas until Dec 8, when the user picked "sketch" over
+  scratch, errand, seed: something rough that may grow into a project. The code and the saved
+  chats still say idea: `meta.Idea`, `"idea"` in the API, `idea/<name>` in folders.json,
+  `draft:*idea`): chats for something to research or try before it has a name or a folder,
+  and tasks on the Mac that belong to no project. "New sketch" in the New menu. Each is its own
+  chat in its own folder with a made-up name, `~/Sketches/purple-unicorn` (`sketches_dir`,
+  `ideas_dir` read too; `moveIdeasToSketches` moved ~/Ideas there once, with Claude's files;
+  an adjective and an animal, the folder's name is the chat's). The user chose these names
+  over titles from the message (Haiku's were long and cut off in the header).
+  `~/Sketches/CLAUDE.md` tells Claude what these are. They're in the one list with the
+  projects, by recency, marked with a scribble (the user asked: a section of their own below
+  the projects put one in use under last week's project). "Make it a project"
   in the session panel moves the folder to `~/Dev/<name>` and Claude's transcript folder with
   it (`~/.claude/projects/<real path, non-alphanumerics as ->`), so the conversation goes on.
   Any chat can be renamed from its panel (`POST /api/chats/:id/rename`, the user asked): its
-  folder in ~/Dev or ~/Ideas and Claude's files move the same way, so the conversation goes on
+  folder in ~/Dev or ~/Sketches and Claude's files move the same way, so the conversation goes on
   (checked: Claude still knew a word from before); only paths Claude remembers are the old ones.
   `TOWER_SEND_IDEA=1` / `TOWER_SEND_PROMOTE=<name>` / `TOWER_SEND_RENAME=<name>` in `TestSend`; `-openChat 'draft:*idea'`.
 - Project descriptions are Tower's own (`backend/describe.go`, ported from hangar;
@@ -198,7 +204,7 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   description). Recent: the pinned (on top) and those whose chat spoke in the last 14 days;
   the rest under "All projects · N", folded (`showAllProjects`); archived ones under
   "Archived · N" (archiving unpins: out of Recent too, the user asked). Search in the list
-  (names, descriptions, previews) offers "New project <name>"; New is a menu: New idea, New
+  (names, descriptions, previews) offers "New project <name>"; New is a menu: New sketch, New
   project. A row's menu (press and hold): Pin, Archive, About the project (`ProjectSheet`:
   description, Describe again, folder, Start/Open the chat, Pin, Rename, Archive, Delete; also
   the draft's info button). Pin and archive are the folder's (`backend/projects.go`,
@@ -231,7 +237,7 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   on no remote) and says so in the confirmation; then `DELETE /api/chats/:id?trash=1` moves the
   folder to the Mac's Trash with `/usr/bin/trash` (Put Back works; the user chose the Trash over
   deleting for good) and the history to `chats/deleted/`; pictures, files and Claude's
-  transcript stay. Only a folder right under ~/Dev or ~/Ideas can go (`trashable`).
+  transcript stay. Only a folder right under ~/Dev or ~/Sketches can go (`trashable`).
   `ArchiveDelete` drives it (`TEST_RUNNER_TOWER_DELETE=1` deletes); `TOWER_SEND_ARCHIVE=1|0`,
   `TOWER_SEND_DELETE=1` in `TestSend`. ~/.Trash can't be listed from here (privacy), ask the user. The list has no swipe actions: a
   Stop there (shutting down an idle Claude) meant nothing to the user and was removed; a row

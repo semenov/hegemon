@@ -60,3 +60,31 @@ func TestFolderState(t *testing.T) {
 		t.Fatal("not saved")
 	}
 }
+
+// ~/Ideas moves to ~/Sketches once: its folders with Claude's files, the old note goes.
+func TestIdeasToSketches(t *testing.T) {
+	conf()
+	oldHome, oldCfg := homeDir, cfg
+	homeDir = t.TempDir()
+	cfg.SketchesDir = filepath.Join(homeDir, "Sketches")
+	defer func() { homeDir, cfg = oldHome, oldCfg }()
+	ideas := filepath.Join(homeDir, "Ideas")
+	os.MkdirAll(filepath.Join(ideas, "purple-unicorn"), 0o755)
+	os.WriteFile(filepath.Join(ideas, "purple-unicorn", "NOTES.md"), []byte("x"), 0o644)
+	os.WriteFile(filepath.Join(ideas, "CLAUDE.md"), []byte("# Ideas"), 0o644)
+	transcripts := claudeProjectDir(filepath.Join(ideas, "purple-unicorn"))
+	os.MkdirAll(transcripts, 0o755)
+	os.WriteFile(filepath.Join(transcripts, "s.jsonl"), []byte("{}"), 0o644)
+
+	moveIdeasToSketches()
+
+	if _, err := os.Stat(filepath.Join(homeDir, "Sketches", "purple-unicorn", "NOTES.md")); err != nil {
+		t.Fatal("the folder didn't move")
+	}
+	if _, err := os.Stat(ideas); err == nil {
+		t.Fatal("~/Ideas is still there")
+	}
+	if _, err := os.Stat(filepath.Join(claudeProjectDir(filepath.Join(homeDir, "Sketches", "purple-unicorn")), "s.jsonl")); err != nil {
+		t.Fatal("Claude's files didn't follow")
+	}
+}
