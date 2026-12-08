@@ -72,6 +72,7 @@ struct ChatListView: View {
     /// The chat open beside the list (the Mac's split view), drawn as selected.
     var selected: String? = nil
     @State private var newChat = false
+    @State private var showArchived = false
     #if targetEnvironment(macCatalyst)
     private let background = Theme.sidebar
     #else
@@ -91,8 +92,21 @@ struct ChatListView: View {
                 empty.listRowBackground(Color.clear)
             }
             // One list by recency (the user asked): each row is a folder with its one chat, an
-            // idea marked with a lightbulb rather than kept in a section of its own.
-            ForEach(store.chats) { c in row(c) }
+            // idea marked with a lightbulb rather than kept in a section of its own. Archived
+            // ones fold into one row at the end, opened in place.
+            ForEach(store.chats.filter { $0.archived != true }) { c in row(c) }
+            let archived = store.chats.filter { $0.archived == true }
+            if !archived.isEmpty {
+                ArchivedRow(count: archived.count, open: showArchived) {
+                    withAnimation(.snappy) { showArchived.toggle() }
+                }
+                .listRowBackground(background)
+                .listRowSeparator(.hidden)
+                .listRowInsets(EdgeInsets(top: 18, leading: 16, bottom: 10, trailing: 16))
+                if showArchived {
+                    ForEach(archived) { c in row(c) }
+                }
+            }
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
@@ -229,6 +243,29 @@ struct ChatRow: View {
     }
 }
 
+/// "Archived · N" at the end of the list: unfolds the archived chats below it.
+struct ArchivedRow: View {
+    let count: Int
+    let open: Bool
+    let toggle: () -> Void
+
+    var body: some View {
+        Button(action: toggle) {
+            HStack(spacing: 8) {
+                Image(systemName: "archivebox").font(.ui(13 * ChatRow.k))
+                Text("Archived · \(count)").font(.ui(14 * ChatRow.k, .medium))
+                Image(systemName: "chevron.down").font(.ui(11 * ChatRow.k, .semibold))
+                    .rotationEffect(.degrees(open ? 180 : 0))
+                Spacer()
+            }
+            .foregroundStyle(Theme.faint)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("list.archived")
+    }
+}
+
 struct ConnectionBadge: View {
     @Environment(AppStore.self) private var store
 
@@ -306,6 +343,10 @@ struct ProjectPicker: View {
                         VStack(alignment: .leading, spacing: 3) {
                             HStack {
                                 Text(p.name).font(.ui(16, .semibold)).foregroundStyle(Theme.text)
+                                if p.archived == true {
+                                    Image(systemName: "archivebox").font(.ui(12)).foregroundStyle(Theme.faint)
+                                        .accessibilityLabel("Archived")
+                                }
                                 Spacer(minLength: 8)
                                 // A project with a chat continues it: when it last spoke.
                                 if let t = p.lastChat, (p.chats ?? 0) > 0 {

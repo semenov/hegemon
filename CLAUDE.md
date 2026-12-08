@@ -212,9 +212,17 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   it in Claude Code's order (`.menuOrder(.fixed)`), names with descriptions, older ones under
   "More models"; the pill names the chosen model from it at once ("Sonnet 5.5"), then what
   Claude reports (`model_id`, cleared on a switch). `ModelMenu` drives it.
-- Deleting a chat removes nothing from the Mac (the user asked): it leaves the list, its history
-  moves to `chats/deleted/`, its pictures and files and Claude's transcript stay.
-  Delete is at the bottom of the session panel (confirmed). The list has no swipe actions: a
+- Archive and Delete (`backend/archive.go`; the user asked, Dec 8), at the bottom of the
+  session panel. Archive (`POST /api/chats/:id/archive`, `meta.archived`) hides the chat under
+  "Archived · N" at the end of the list, unfolded in place (`ArchivedRow`); a message to it
+  brings it back, and the picker lists an archived project last with a box. Delete first asks
+  the Mac about the folder (`GET /api/chats/:id/folder`: path, size, uncommitted changes, commits
+  on no remote) and says so in the confirmation; then `DELETE /api/chats/:id?trash=1` moves the
+  folder to the Mac's Trash with `/usr/bin/trash` (Put Back works; the user chose the Trash over
+  deleting for good) and the history to `chats/deleted/`; pictures, files and Claude's
+  transcript stay. Only a folder right under ~/Dev or ~/Ideas can go (`trashable`).
+  `ArchiveDelete` drives it (`TEST_RUNNER_TOWER_DELETE=1` deletes); `TOWER_SEND_ARCHIVE=1|0`,
+  `TOWER_SEND_DELETE=1` in `TestSend`. ~/.Trash can't be listed from here (privacy), ask the user. The list has no swipe actions: a
   Stop there (shutting down an idle Claude) meant nothing to the user and was removed; the picker
   shows a project's last message time instead of an "open" badge.
 - The chat's bar on the phone (the user asked, after Telegram): the name in a glass capsule with

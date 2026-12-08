@@ -92,6 +92,8 @@ type ChatMeta struct {
 	// How much of the context window the conversation fills, as of Claude's last message.
 	ContextTokens int `json:"context_tokens,omitempty"`
 	ContextWindow int `json:"context_window,omitempty"`
+	// Out of the main list, under "Archived" (archive.go); a message brings it back.
+	Archived bool `json:"archived,omitempty"`
 }
 
 // session is the Claude session this chat talks to.

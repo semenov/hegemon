@@ -26,7 +26,7 @@ func TestDeleteKeepsFiles(t *testing.T) {
 		os.WriteFile(filepath.Join(d, "x"), []byte("x"), 0o600)
 	}
 
-	deleteChat(id)
+	deleteChat(id, false)
 
 	if getChat(id) != nil {
 		t.Fatal("still listed")

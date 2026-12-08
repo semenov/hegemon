@@ -64,7 +64,11 @@ func callAPI(req rpcRequest) (status int, body any) {
 	case "PATCH chats :id":
 		return patchChat(id, req.Body)
 	case "DELETE chats :id":
-		return deleteChat(id)
+		return deleteChat(id, u.Query().Get("trash") != "")
+	case "POST chats :id archive":
+		return archiveChat(id, req.Body)
+	case "GET chats :id folder":
+		return chatFolder(id)
 	case "POST chats :id reset":
 		return resetChat(id)
 	case "POST chats :id promote":
@@ -104,6 +108,7 @@ type Project struct {
 	LastChat    time.Time `json:"last_chat,omitempty"`
 	Chats       int       `json:"chats"`
 	Git         bool      `json:"git"`
+	Archived    bool      `json:"archived,omitempty"` // its chat is archived: the picker lists it last
 }
 
 var nameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
@@ -130,11 +135,18 @@ func listProjects() []Project {
 		}
 		if cs := byProject[e.Name()]; len(cs) > 0 {
 			p.Chats, p.LastChat = len(cs), cs[0].Updated
+			p.Archived = true
+			for _, c := range cs {
+				p.Archived = p.Archived && c.Archived
+			}
 		}
 		out = append(out, p)
 	}
 	sort.Slice(out, func(i, j int) bool {
 		a, b := out[i], out[j]
+		if a.Archived != b.Archived {
+			return b.Archived
+		}
 		ta, tb := a.Modified, b.Modified
 		if a.LastChat.After(ta) {
 			ta = a.LastChat
@@ -255,6 +267,7 @@ func sendMessage(id string, body json.RawMessage) (int, any) {
 	if in.empty() {
 		return 400, errBody("Empty message")
 	}
+	c.unarchive() // writing to an archived chat brings it back
 	// Files first, outside the chat's lock: fetching them from the relay takes a while.
 	var paths []string
 	if len(in.Files) > 0 {
@@ -474,7 +487,10 @@ func resetChat(id string) (int, any) {
 	return 200, map[string]bool{"ok": true}
 }
 
-func deleteChat(id string) (int, any) {
+// deleteChat takes the chat out of the list: it moves to chats/deleted/, its pictures and files
+// stay where they are, and Claude's own transcript stays (`claude --resume`). With trash, its
+// folder (an idea's, or a project's in ~/Dev) goes to the Mac's Trash first (archive.go).
+func deleteChat(id string, trash bool) (int, any) {
 	c := getChat(id)
 	if c == nil {
 		return 200, map[string]bool{"ok": true}
@@ -483,8 +499,12 @@ func deleteChat(id string) (int, any) {
 	if c.proc != nil {
 		c.proc.stop()
 	}
-	// Out of the list, but nothing is removed: the chat moves to chats/deleted/, its pictures
-	// and files stay where they are, and Claude's own transcript stays (`claude --resume`).
+	if trash {
+		if err := trashFolder(c.projectDir()); err != nil {
+			c.mu.Unlock()
+			return 500, errBody(err.Error())
+		}
+	}
 	c.deleted = true
 	c.writeLocked()
 	os.Remove(filepath.Join(chatsDir(), id+".json"))

@@ -1,0 +1,159 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// Archive and delete (the user asked: ideas and projects that are done or dead shouldn't stay
+// in the list). Archiving only hides the chat, under "Archived" at the end of the list, and
+// writing to it brings it back. Deleting moves the folder to the Mac's Trash (recoverable with
+// Put Back until it's emptied) and the chat to chats/deleted/.
+
+func archiveChat(id string, body json.RawMessage) (int, any) {
+	c := getChat(id)
+	if c == nil {
+		return 404, errBody("No such chat")
+	}
+	var in struct {
+		Archived bool `json:"archived"`
+	}
+	if err := json.Unmarshal(body, &in); err != nil {
+		return 400, errBody("bad request")
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.meta.Archived != in.Archived {
+		c.meta.Archived = in.Archived
+		c.emitMeta()
+		c.scheduleSave()
+	}
+	return 200, map[string]bool{"ok": true}
+}
+
+func (c *Chat) unarchive() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.meta.Archived {
+		c.meta.Archived = false
+		c.emitMeta()
+		c.scheduleSave()
+	}
+}
+
+// trashable is whether a chat's folder may go to the Trash: only a folder of its own, right
+// under the projects or the ideas folder, never one of those themselves.
+func trashable(dir string) error {
+	dir = filepath.Clean(dir)
+	for _, root := range []string{conf().ProjectsDir, conf().IdeasDir} {
+		if filepath.Dir(dir) == filepath.Clean(root) && filepath.Base(dir) != "." {
+			return nil
+		}
+	}
+	return fmt.Errorf("%s isn't a project's or an idea's own folder", tildePath(dir))
+}
+
+func trashFolder(dir string) error {
+	if err := trashable(dir); err != nil {
+		return err
+	}
+	if _, err := os.Stat(dir); os.IsNotExist(err) {
+		return nil // gone already: only the chat is left to delete
+	}
+	if out, err := exec.Command("/usr/bin/trash", dir).CombinedOutput(); err != nil {
+		return fmt.Errorf("couldn't move %s to the Trash: %v %s", tildePath(dir), err, strings.TrimSpace(string(out)))
+	}
+	return nil
+}
+
+// folderInfo is what the delete confirmation shows: what goes to the Trash, and what would be
+// lost with it (changes git hasn't committed or pushed anywhere).
+type folderInfo struct {
+	Path      string `json:"path"`
+	Exists    bool   `json:"exists"`
+	Deletable bool   `json:"deletable"`
+	Bytes     int64  `json:"bytes"`
+	Git       bool   `json:"git"`
+	Changed   int    `json:"changed"`            // files with uncommitted changes
+	Unpushed  int    `json:"unpushed"`           // commits not on any remote
+	NoRemote  bool   `json:"no_remote,omitempty"` // a git repo with no remote at all
+}
+
+func chatFolder(id string) (int, any) {
+	c := getChat(id)
+	if c == nil {
+		return 404, errBody("No such chat")
+	}
+	c.mu.Lock()
+	dir := c.projectDir()
+	c.mu.Unlock()
+	info := folderInfo{Path: tildePath(dir), Deletable: trashable(dir) == nil}
+	if _, err := os.Stat(dir); err != nil {
+		return 200, info
+	}
+	info.Exists = true
+	info.Bytes = folderSize(dir)
+	if _, err := os.Stat(filepath.Join(dir, ".git")); err == nil {
+		info.Git = true
+		if out, err := run(dir, "git", "status", "--porcelain"); err == nil {
+			info.Changed = len(lines(out))
+		}
+		if out, _ := run(dir, "git", "remote"); len(lines(out)) == 0 {
+			info.NoRemote = true
+		} else if out, err := run(dir, "git", "rev-list", "--count", "HEAD", "--not", "--remotes"); err == nil {
+			info.Unpushed, _ = strconv.Atoi(strings.TrimSpace(out))
+		}
+	}
+	return 200, info
+}
+
+// folderSize is du's answer, or 0 if it takes too long (a big tree with node_modules).
+func folderSize(dir string) int64 {
+	cmd := exec.Command("du", "-sk", dir)
+	done := make(chan []byte, 1)
+	go func() { out, _ := cmd.Output(); done <- out }()
+	select {
+	case out := <-done:
+		f := strings.Fields(string(out))
+		if len(f) > 0 {
+			kb, _ := strconv.ParseInt(f[0], 10, 64)
+			return kb * 1024
+		}
+	case <-time.After(5 * time.Second):
+		if cmd.Process != nil {
+			cmd.Process.Kill()
+		}
+	}
+	return 0
+}
+
+func run(dir string, name string, args ...string) (string, error) {
+	cmd := exec.Command(name, args...)
+	cmd.Dir = dir
+	out, err := cmd.Output()
+	return string(out), err
+}
+
+func lines(s string) []string {
+	var out []string
+	for _, l := range strings.Split(s, "\n") {
+		if strings.TrimSpace(l) != "" {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+// tildePath writes a path under the home folder as ~/...
+func tildePath(p string) string {
+	if rel, err := filepath.Rel(homeDir, p); err == nil && !strings.HasPrefix(rel, "..") {
+		return "~/" + rel
+	}
+	return p
+}

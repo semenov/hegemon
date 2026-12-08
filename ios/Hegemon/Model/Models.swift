@@ -127,9 +127,10 @@ struct ChatMeta: Codable, Equatable, Sendable {
     var costUsd: Double?
     var contextTokens: Int?
     var contextWindow: Int?
+    var archived: Bool?
 
     enum CodingKeys: String, CodingKey {
-        case id, project, title, idea, created, updated, model
+        case id, project, title, idea, created, updated, model, archived
         case modelId = "model_id", costUsd = "cost_usd"
         case contextTokens = "context_tokens", contextWindow = "context_window"
     }
@@ -161,9 +162,10 @@ struct ChatSummary: Codable, Identifiable, Equatable, Sendable {
     var preview: String?
     var waiting: Bool?
     var running: Bool?
+    var archived: Bool?
 
     enum CodingKeys: String, CodingKey {
-        case id, project, title, idea, updated, model, status, activity, preview, waiting, running
+        case id, project, title, idea, updated, model, status, activity, preview, waiting, running, archived
         case modelId = "model_id"
     }
 
@@ -178,11 +180,29 @@ struct Project: Codable, Identifiable, Equatable, Sendable {
     var lastChat: Date?
     var chats: Int?
     var git: Bool?
+    var archived: Bool?
     var id: String { name }
 
     enum CodingKeys: String, CodingKey {
-        case name, description, modified, chats, git
+        case name, description, modified, chats, git, archived
         case lastChat = "last_chat"
+    }
+}
+
+/// A chat's folder, for the delete confirmation (archive.go on the Mac).
+struct FolderInfo: Codable, Equatable, Sendable {
+    var path: String
+    var exists: Bool
+    var deletable: Bool
+    var bytes: Int64
+    var git: Bool
+    var changed: Int
+    var unpushed: Int
+    var noRemote: Bool?
+
+    enum CodingKeys: String, CodingKey {
+        case path, exists, deletable, bytes, git, changed, unpushed
+        case noRemote = "no_remote"
     }
 }
 

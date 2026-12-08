@@ -18,6 +18,7 @@ struct ChatView: View {
     @Environment(\.macSidebar) private var macSidebar
     #endif
     @State private var resetError: String?
+    @State private var actionError: ActionError?
     @State private var promoteError: String?
     @State private var renameError: String?
     /// How many of the latest items are laid out. The chat is one plain VStack (a lazy one
@@ -345,6 +346,11 @@ struct ChatView: View {
 
     fileprivate func sessionPanel<V: View>(_ v: V) -> some View {
         v
+        .alert(actionError?.title ?? "", isPresented: Binding(get: { actionError != nil }, set: { if !$0 { actionError = nil } })) {
+            Button("OK") {}
+        } message: {
+            Text(actionError?.message ?? "")
+        }
         .sheet(item: $panel) { part in
             SessionSheet(chat: chat, limits: store.limits, part: part) { action in
                 panel = nil
@@ -354,8 +360,17 @@ struct ChatView: View {
                 case .promote(let name): Task { promoteError = await chat.promote(to: name) }
                 case .rename(let name): Task { renameError = await chat.rename(to: name) }
                 case .delete:
-                    store.delete(chat.id)
-                    dismiss()
+                    Task {
+                        if let e = await store.delete(chat.id) { actionError = ActionError(title: "Couldn't delete", message: e) } else { dismiss() }
+                    }
+                case .archive(let archived):
+                    Task {
+                        if let e = await store.archive(chat.id, archived) {
+                            actionError = ActionError(title: archived ? "Couldn't archive" : "Couldn't unarchive", message: e)
+                        } else if archived {
+                            dismiss() // it's out of the list now: back there
+                        }
+                    }
                 }
             }
         }
@@ -583,6 +598,12 @@ struct FreshRow: View {
         }
         .accessibilityIdentifier("chat.fresh")
     }
+}
+
+/// What went wrong with an action from the session panel, for an alert.
+struct ActionError: Equatable {
+    var title: String
+    var message: String
 }
 
 final class ScrollGeo {
@@ -1694,7 +1715,7 @@ struct LimitRing: View {
 /// The chat's session at a glance: how full the context is, the subscription's limits, and
 /// what to do when the context fills up.
 struct SessionSheet: View {
-    enum Action { case compact, reset, delete, promote(String), rename(String) }
+    enum Action { case compact, reset, delete, archive(Bool), promote(String), rename(String) }
     /// On the phone the name opens the session, the limit ring the limits; the Mac's pill both.
     enum Part: Identifiable { case all, session, limits; var id: Self { self } }
 
@@ -1706,6 +1727,9 @@ struct SessionSheet: View {
     @State private var height: CGFloat = 420
     @State private var confirmReset = false
     @State private var confirmDelete = false
+    /// The folder deleting would move to the Trash, asked from the Mac before confirming.
+    @State private var folder: FolderInfo?
+    @State private var askingFolder = false
     @State private var naming = false
     @State private var renaming = false
     @State private var projectName = ""
@@ -1780,17 +1804,44 @@ struct SessionSheet: View {
                 }
                 .background(Theme.raised, in: .rect(cornerRadius: 18, style: .continuous))
 
-                Button {
-                    confirmDelete = true
-                } label: {
-                    Label("Delete chat", systemImage: "trash")
+                // Archive hides it under "Archived" at the end of the list (a message brings it
+                // back); Delete moves its folder to the Mac's Trash too (the user asked).
+                HStack(spacing: 0) {
+                    let archived = chat.meta.archived == true
+                    Button {
+                        act(.archive(!archived))
+                    } label: {
+                        Label(archived ? "Unarchive" : "Archive", systemImage: archived ? "tray.and.arrow.up" : "archivebox")
+                            .font(.ui(14, .medium))
+                            .foregroundStyle(Theme.muted)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 36)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("session.archive")
+                    Rectangle().fill(Theme.line).frame(width: 1, height: 18)
+                    Button {
+                        askingFolder = true
+                        Task {
+                            folder = await store.folder(chat.id)
+                            askingFolder = false
+                            confirmDelete = true
+                        }
+                    } label: {
+                        HStack(spacing: 6) {
+                            if askingFolder { ProgressView().controlSize(.mini).tint(Theme.muted) }
+                            Label("Delete", systemImage: "trash")
+                        }
                         .font(.ui(14, .medium))
                         .foregroundStyle(Theme.muted)
                         .frame(maxWidth: .infinity)
                         .frame(height: 36)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(askingFolder || chat.state.busy)
+                    .opacity(chat.state.busy ? 0.4 : 1)
+                    .accessibilityIdentifier("session.delete")
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("session.delete")
             }
         }
         .padding(.horizontal, 22)
@@ -1828,11 +1879,28 @@ struct SessionSheet: View {
         } message: {
             Text("The folder " + (chat.meta.idea == true ? "in ~/Ideas" : "in your projects") + " gets the new name, and Claude goes on with the conversation there.")
         }
-        .confirmationDialog("Delete this chat?", isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) { act(.delete) }
+        .confirmationDialog("Delete \(chat.meta.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button(folder?.exists == true && folder?.deletable == true ? "Move to Trash" : "Delete", role: .destructive) { act(.delete) }
         } message: {
-            Text("It leaves the list. Nothing is removed from the Mac: the history moves to chats/deleted.")
+            Text(Self.deleteNote(folder))
         }
+    }
+
+    /// What deleting does, from what the Mac says about the folder: where it goes, how big it
+    /// is, and what only exists there (changes git hasn't committed or pushed).
+    static func deleteNote(_ f: FolderInfo?) -> String {
+        guard let f else { return "The chat leaves the list. Couldn't ask the Mac about its folder, so it stays." }
+        guard f.exists else { return "The chat leaves the list. Its folder, \(f.path), is gone already." }
+        guard f.deletable else { return "The chat leaves the list. Its folder, \(f.path), isn't its own and stays." }
+        var s = "\(f.path)"
+        if f.bytes > 0 { s += " (" + ByteCountFormatter.string(fromByteCount: f.bytes, countStyle: .file) + ")" }
+        s += " goes to the Mac's Trash, where Put Back restores it until the Trash is emptied. The chat leaves the list."
+        var lost: [String] = []
+        if f.changed > 0 { lost.append("\(f.changed) uncommitted " + (f.changed == 1 ? "change" : "changes")) }
+        if f.noRemote == true { lost.append("no remote: its whole history is only here") }
+        else if f.unpushed > 0 { lost.append("\(f.unpushed) " + (f.unpushed == 1 ? "commit" : "commits") + " not pushed anywhere") }
+        if !lost.isEmpty { s += "\n\nThe git repo has " + lost.joined(separator: ", ") + "." }
+        return s
     }
 
     private var contextValue: String {

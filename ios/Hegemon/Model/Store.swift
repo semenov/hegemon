@@ -211,9 +211,34 @@ final class AppStore {
         return s.id
     }
 
-    func delete(_ id: String) {
-        chats.removeAll { $0.id == id }
-        Task { try? await call("DELETE", "/api/chats/\(id)") }
+    /// Deletes the chat, and moves its folder to the Mac's Trash (archive.go); nil, or what went wrong.
+    func delete(_ id: String) async -> String? {
+        do {
+            _ = try await call("DELETE", "/api/chats/\(id)?trash=1", timeout: 60)
+            chats.removeAll { $0.id == id }
+            Haptics.done()
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    /// Archives the chat (out of the main list, under "Archived") or brings it back.
+    func archive(_ id: String, _ archived: Bool) async -> String? {
+        do {
+            _ = try await call("POST", "/api/chats/\(id)/archive", body: ["archived": archived])
+            if let i = chats.firstIndex(where: { $0.id == id }) { chats[i].archived = archived }
+            Haptics.tap()
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    /// The chat's folder: what deleting it would move to the Trash.
+    func folder(_ id: String) async -> FolderInfo? {
+        guard let data = try? await call("GET", "/api/chats/\(id)/folder", timeout: 30) else { return nil }
+        return try? JSONDecoder().decode(FolderInfo.self, from: data)
     }
 
     // MARK: Pairing
