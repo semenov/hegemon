@@ -41,7 +41,7 @@ struct HegemonApp: App {
 }
 
 #if targetEnvironment(macCatalyst)
-/// The Mac app is the phone app in a window, the chat list as a sidebar (MacSplit).
+/// The Mac app is the phone app in a window, the chat list as a sidebar (WideSplit, the iPad's too).
 enum MacWindow {
     static func setUp() {
         for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {

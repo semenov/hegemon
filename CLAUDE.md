@@ -116,8 +116,13 @@ entitlement (-34018). There's no screen-recording or accessibility permission he
 at it launch it with `-shot <png>` (Debug): it writes its window every 2 s (glass backgrounds
 don't come out). Mac-only bits are under `#if targetEnvironment(macCatalyst)`: borderless buttons
 (the Mac draws a bezel otherwise), the window's size limits, Stop on right-click in the list, and
-`MacSplit` (the user asked): the chat list as a sidebar beside the open chat; the list's `path`
-binding there replaces the chat instead of pushing.
+`WideSplit` (the user asked; was MacSplit): the chat list as a sidebar beside the open chat; the list's `path`
+binding there replaces the chat instead of pushing. The iPad uses it too when its width is
+regular (full screen, a wide half), the phone's stack when compact; the chat keeps its phone bar
+there. The user's iPad is a 2018 iPad Pro 12.9" (3rd gen, A12X) on iPadOS 26, its last; the
+simulator "iPad Pro 12.9 (3rd gen)" (iOS 26.5) is it. The app needs iOS 18 (ScrollPosition,
+zoom transitions); an iOS 17 port was started for a 2017 iPad and dropped when it turned out
+to be the 2018 one.
 On the Mac the chat has its own header (`macHeader`: the name, the session pill) instead of the
 navigation bar, which turned the pill into a system button showing only "208k". Sheets get a
 close button and Escape there (`macCloseButton`), since they don't swipe away. With the header

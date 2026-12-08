@@ -10,6 +10,7 @@ struct RootView: View {
     @Environment(\.scenePhase) private var phase
     @State private var path: [Route] = []
     @State private var pairLink: PairLink?
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
         Group {
@@ -17,16 +18,21 @@ struct RootView: View {
                 PairView(link: pairLink)
             } else {
                 #if targetEnvironment(macCatalyst)
-                MacSplit(route: Binding(get: { path.last }, set: { path = $0.map { [$0] } ?? [] }))
+                WideSplit(route: Binding(get: { path.last }, set: { path = $0.map { [$0] } ?? [] }))
                 #else
-                NavigationStack(path: $path) {
-                    ChatListView(path: $path)
-                        .navigationDestination(for: Route.self) { r in
-                            switch r {
-                            case .chat(let id): ChatScreen(id: id)
-                            case .draft(let project): DraftChatView(project: project, path: $path)
+                // The iPad full screen (or a wide half) gets the Mac's layout, a narrow one the phone's.
+                if sizeClass == .regular {
+                    WideSplit(route: Binding(get: { path.last }, set: { path = $0.map { [$0] } ?? [] }))
+                } else {
+                    NavigationStack(path: $path) {
+                        ChatListView(path: $path)
+                            .navigationDestination(for: Route.self) { r in
+                                switch r {
+                                case .chat(let id): ChatScreen(id: id)
+                                case .draft(let project): DraftChatView(project: project, path: $path)
+                                }
                             }
-                        }
+                    }
                 }
                 #endif
             }
@@ -792,9 +798,8 @@ struct DraftChatView: View {
     }
 }
 
-#if targetEnvironment(macCatalyst)
-/// The Mac: the chat list as a sidebar, the open chat (or a new one's draft) beside it.
-struct MacSplit: View {
+/// The Mac and the iPad: the chat list as a sidebar, the open chat (or a new one's draft) beside it.
+struct WideSplit: View {
     @Environment(AppStore.self) private var store
     @Binding var route: Route?
     @State private var columns = NavigationSplitViewVisibility.all
@@ -838,4 +843,3 @@ struct MacSplit: View {
 extension EnvironmentValues {
     @Entry var macSidebar: Binding<NavigationSplitViewVisibility>? = nil
 }
-#endif
