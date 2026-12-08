@@ -250,6 +250,30 @@ final class AppStore {
         }
     }
 
+    /// Renames a chat's folder (a sketch's from the list's panel); Claude's session moves along.
+    func renameChat(_ id: String, to name: String) async -> String? {
+        do {
+            _ = try await call("POST", "/api/chats/\(id)/rename", body: ["name": name], timeout: 40)
+            Haptics.done()
+            await loadProjects()
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    /// A sketch becomes a project: its folder moves to the projects, the conversation goes on.
+    func promoteChat(_ id: String, to name: String) async -> String? {
+        do {
+            _ = try await call("POST", "/api/chats/\(id)/promote", body: ["name": name], timeout: 40)
+            Haptics.done()
+            await loadProjects()
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
     // MARK: Projects (projects.go): the same for a folder with no chat
 
     private func projectPath(_ name: String) -> String {

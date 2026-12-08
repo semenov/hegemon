@@ -3,8 +3,11 @@ import SwiftUI
 /// All about a project, chat or not (the user asked, Dec 8: projects without a chat had no
 /// place but the picker): what it is, where it is, and what to do with it: pin, rename,
 /// describe again, archive, move to the Trash. Opened from a row's menu and a draft's header.
+/// A sketch's too (`sketch`, its chat's id; the user asked): its folder in ~/Sketches, Make it
+/// a project instead of a description, and the chat's own calls for the rest.
 struct ProjectSheet: View {
     let name: String
+    var sketch: String? = nil
     /// Closes the panel, and opens what it asked for (the chat, the draft).
     let done: (Route?) -> Void
     @Environment(AppStore.self) private var store
@@ -12,11 +15,17 @@ struct ProjectSheet: View {
     @State private var folder: FolderInfo?
     @State private var describing = false
     @State private var renaming = false
+    @State private var promoting = false
     @State private var newName = ""
     @State private var confirmDelete = false
     @State private var error: String?
 
-    private var project: Project? { store.projects.first { $0.name == name } }
+    private var project: Project? { sketch == nil ? store.projects.first { $0.name == name } : nil }
+    private var sketchChat: ChatSummary? { sketch.flatMap { id in store.chats.first { $0.id == id } } }
+    private var pinned: Bool { sketch != nil ? sketchChat?.pinned == true : project?.pinned == true }
+    private var archived: Bool { sketch != nil ? sketchChat?.archived == true : project?.archived == true }
+    /// Its chat, if it has one (a sketch always does).
+    private var chatID: String? { sketch ?? project?.chat }
 
     var body: some View {
         let p = project
@@ -24,14 +33,22 @@ struct ProjectSheet: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(name).font(.ui(22, .semibold)).foregroundStyle(Theme.text).lineLimit(1)
-                    if p?.pinned == true { ChatRow.pin }
-                    if p?.archived == true {
+                    if sketch != nil {
+                        Image(systemName: "scribble.variable").font(.ui(15)).foregroundStyle(Theme.violet)
+                    }
+                    if pinned { ChatRow.pin }
+                    if archived {
                         Image(systemName: "archivebox").font(.ui(13)).foregroundStyle(Theme.faint)
                     }
                 }
                 Text(folderLine).font(.ui(13).monospacedDigit()).foregroundStyle(Theme.faint)
             }
 
+            if sketch != nil {
+                Text("A sketch: no project yet. Make it one when it grows into one; the conversation goes along.")
+                    .font(.ui(15)).foregroundStyle(Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
             VStack(alignment: .leading, spacing: 10) {
                 Text(p?.description.flatMap { $0.isEmpty ? nil : $0 } ?? "No description yet")
                     .font(.ui(16))
@@ -57,12 +74,13 @@ struct ProjectSheet: View {
                 .disabled(describing)
                 .accessibilityIdentifier("project.describe")
             }
+            }
 
             Button {
                 Haptics.tap()
-                done(p?.chat.map { .chat($0) } ?? .draft(name))
+                done(chatID.map { .chat($0) } ?? .draft(name))
             } label: {
-                Text(p?.chat != nil ? "Open the chat" : "Start a chat")
+                Text(chatID != nil ? "Open the chat" : "Start a chat")
                     .font(.ui(16, .semibold))
                     .foregroundStyle(Theme.ground)
                     .frame(maxWidth: .infinity)
@@ -73,26 +91,38 @@ struct ProjectSheet: View {
             .accessibilityIdentifier("project.open")
 
             VStack(spacing: 0) {
-                let pinned = p?.pinned == true
                 row(pinned ? "Unpin" : "Pin", icon: pinned ? "pin.slash" : "pin",
                     note: pinned ? "Back to Recent only while it's in use" : "Stays at the top of Recent") {
-                    Task { if let e = await store.pinProject(name, !pinned) { error = e } }
+                    let v = !pinned
+                    Task {
+                        let e = if let sketch { await store.pin(sketch, v) } else { await store.pinProject(name, v) }
+                        if let e { error = e }
+                    }
                 }
                 .accessibilityIdentifier("project.pin")
                 Rectangle().fill(Theme.line).frame(height: 1).padding(.leading, 56)
-                row("Rename", icon: "pencil", note: p?.chat != nil ? "Its folder too; the conversation goes on" : "Its folder in your projects") {
+                row("Rename", icon: "pencil", note: chatID != nil ? "Its folder too; the conversation goes on" : "Its folder in your projects") {
                     newName = name
                     renaming = true
                 }
                 .accessibilityIdentifier("project.rename")
+                if sketch != nil {
+                    Rectangle().fill(Theme.line).frame(height: 1).padding(.leading, 56)
+                    row("Make it a project", icon: "folder.badge.plus", note: "Moves it from ~/Sketches to your projects") {
+                        newName = name
+                        promoting = true
+                    }
+                    .accessibilityIdentifier("project.promote")
+                }
             }
             .background(Theme.raised, in: .rect(cornerRadius: 18, style: .continuous))
 
             HStack(spacing: 0) {
-                let archived = p?.archived == true
+                let archived = archived
                 Button {
                     Task {
-                        if let e = await store.archiveProject(name, !archived) { error = e } else if !archived { done(nil) }
+                        let e = if let sketch { await store.archive(sketch, !archived) } else { await store.archiveProject(name, !archived) }
+                        if let e { error = e } else if !archived { done(nil) }
                     }
                 } label: {
                     Label(archived ? "Unarchive" : "Archive", systemImage: archived ? "tray.and.arrow.up" : "archivebox")
@@ -122,26 +152,45 @@ struct ProjectSheet: View {
         .presentationDragIndicator(.visible)
         .presentationBackground(Theme.surface)
         .presentationCornerRadius(28)
-        .task { folder = await store.projectFolder(name) }
+        .task { folder = if let sketch { await store.folder(sketch) } else { await store.projectFolder(name) } }
         .alert("Rename", isPresented: $renaming) {
             TextField("name", text: $newName)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
             Button("Rename") {
                 let to = ProjectName.slug(newName)
-                Task { if let e = await store.renameProject(name, to: to) { error = e } else { done(nil) } }
+                Task {
+                    let e = if let sketch { await store.renameChat(sketch, to: to) } else { await store.renameProject(name, to: to) }
+                    if let e { error = e } else { done(nil) }
+                }
             }
             .disabled(!ProjectName.valid(ProjectName.slug(newName)))
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("The folder in your projects gets the new name" + (p?.chat != nil ? ", and Claude goes on with the conversation there." : "."))
+            Text("The folder " + (sketch != nil ? "in ~/Sketches" : "in your projects") + " gets the new name" + (chatID != nil ? ", and Claude goes on with the conversation there." : "."))
+        }
+        .alert("Make it a project", isPresented: $promoting) {
+            TextField("name", text: $newName)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            Button("Move") {
+                let to = ProjectName.slug(newName)
+                Task { if let sketch, let e = await store.promoteChat(sketch, to: to) { error = e } else { done(nil) } }
+            }
+            .disabled(!ProjectName.valid(ProjectName.slug(newName)))
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("The folder moves from ~/Sketches to your projects under this name. The conversation goes on there.")
         }
         .confirmationDialog("Delete \(name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button(folder?.exists == true && folder?.deletable == true ? "Move to Trash" : "Delete", role: .destructive) {
-                Task { if let e = await store.deleteProject(name) { error = e } else { done(nil) } }
+                Task {
+                    let e = if let sketch { await store.delete(sketch) } else { await store.deleteProject(name) }
+                    if let e { error = e } else { done(nil) }
+                }
             }
         } message: {
-            Text(SessionSheet.deleteNote(folder, chat: p?.chat != nil))
+            Text(SessionSheet.deleteNote(folder, chat: chatID != nil))
         }
         .alert("Couldn't do that", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
             Button("OK") {}

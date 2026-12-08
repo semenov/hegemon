@@ -143,6 +143,22 @@ enum ListEntry: Identifiable {
     }
 }
 
+/// What the list's panel is about: a project (by name), or a sketch (its chat).
+struct About: Identifiable {
+    let name: String
+    var sketch: String? = nil
+    var id: String { sketch ?? name }
+
+    init?(_ e: ListEntry) {
+        switch e {
+        case .chat(let c, _) where c.idea == true: name = c.name; sketch = c.id
+        case .chat(_, let p?): name = p.name
+        case .project(let p): name = p.name
+        default: return nil
+        }
+    }
+}
+
 /// The main list (the user asked, Dec 8): every folder, with a chat or not. Recent are the
 /// pinned and those that spoke in the last 14 days; the rest under "All projects", folded;
 /// archived ones under "Archived" (out of Recent too). Search covers all of them.
@@ -157,7 +173,7 @@ struct ChatListView: View {
     @State private var naming = false
     @State private var newOpen = false
     @State private var newName = ""
-    @State private var about: Project?
+    @State private var about: About?
     @State private var actionError: String?
     #if targetEnvironment(macCatalyst)
     private let background = Theme.sidebar
@@ -247,8 +263,8 @@ struct ChatListView: View {
         } message: {
             Text(actionError ?? "")
         }
-        .sheet(item: $about) { p in
-            ProjectSheet(name: p.name) { route in
+        .sheet(item: $about) { a in
+            ProjectSheet(name: a.name, sketch: a.sketch) { route in
                 about = nil
                 if let route { path.append(route) }
             }
@@ -330,8 +346,8 @@ struct ChatListView: View {
             }
             .tint(Color(white: 0.38))
             .accessibilityIdentifier("swipe.archive")
-            if let p = e.project {
-                Button { about = p } label: { Label("More", systemImage: "ellipsis.circle.fill") }
+            if let a = About(e) {
+                Button { about = a } label: { Label("More", systemImage: "ellipsis.circle.fill") }
                     .tint(Theme.link)
                     .accessibilityIdentifier("swipe.more")
             }
@@ -350,8 +366,8 @@ struct ChatListView: View {
         } label: {
             Label(e.archived ? "Unarchive" : "Archive", systemImage: e.archived ? "tray.and.arrow.up" : "archivebox")
         }
-        if let p = e.project {
-            Button { about = p } label: { Label("About the project", systemImage: "info.circle") }
+        if let a = About(e) {
+            Button { about = a } label: { Label(a.sketch != nil ? "About the sketch" : "About the project", systemImage: "info.circle") }
         }
     }
 

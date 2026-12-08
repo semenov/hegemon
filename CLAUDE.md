@@ -244,8 +244,8 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   transcript stay. Only a folder right under ~/Dev or ~/Sketches can go (`trashable`).
   `ArchiveDelete` drives it (`TEST_RUNNER_TOWER_DELETE=1` deletes); `TOWER_SEND_ARCHIVE=1|0`,
   `TOWER_SEND_DELETE=1` in `TestSend`. ~/.Trash can't be listed from here (privacy), ask the user. Swipes on the list (the user
-  asked, Dec 8): right pins, left archives (full swipe) or More (the project's panel; Delete
-  stays there, with its confirmation); `ListSwipes` drives them (`TEST_RUNNER_TOWER_PROJECT=<a
+  asked, Dec 8): right pins, left archives (full swipe) or More (the project's panel, a sketch's too: `ProjectSheet(sketch:)`
+  with Make it a project, `SketchMore` drives it; Delete stays there, with its confirmation); `ListSwipes` drives them (`TEST_RUNNER_TOWER_PROJECT=<a
   project with a chat in Recent>`; rows are `row.<name>`, buttons `swipe.pin|archive|more`).
   An earlier Stop swipe (shutting down an idle Claude) meant nothing to the user and was
   removed; a row shows a project's last message time instead of an "open" badge.
