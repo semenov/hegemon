@@ -139,3 +139,22 @@ func backfillCompacts() {
 		}
 	}
 }
+
+// freshText is the "fresh" item's: Start fresh or /clear began a new Claude session there.
+const freshText = "New session: Claude starts fresh"
+
+// backfillFresh turns the "New session" notices of chats from before into fresh items, once, at
+// startup, so the history above them folds too.
+func backfillFresh() {
+	for _, c := range chats {
+		changed := false
+		for _, it := range c.items {
+			if it.Kind == "notice" && strings.HasPrefix(it.Text, "New session") {
+				it.Kind, it.Text, changed = "fresh", freshText, true
+			}
+		}
+		if changed {
+			c.writeLocked()
+		}
+	}
+}

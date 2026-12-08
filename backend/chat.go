@@ -201,6 +201,7 @@ func loadChats() {
 	}
 	renameOldIdeas()
 	backfillCompacts()
+	backfillFresh()
 	fixTurnCosts()
 	fixResumedCosts()
 	log.Printf("loaded %d chats", len(chats))
@@ -244,7 +245,7 @@ func fixResumedCosts() {
 		}
 		session, changed := 0.0, false
 		for _, it := range c.items {
-			if it.Kind == "notice" && strings.HasPrefix(it.Text, "New session") {
+			if it.Kind == "fresh" {
 				session = 0
 			}
 			if it.Kind != "turn" {
@@ -489,10 +490,11 @@ func (c *Chat) snapshot() []byte {
 	}
 }
 
-// compactCut is where the last compact is (0 if there's none).
+// compactCut is where the last compact or new session is (0 if there's none): Claude knows
+// nothing from before it but the summary.
 func compactCut(items []*Item) int {
 	for i := len(items) - 1; i >= 0; i-- {
-		if items[i].Kind == "compact" {
+		if items[i].Kind == "compact" || items[i].Kind == "fresh" {
 			return i
 		}
 	}

@@ -23,7 +23,7 @@ struct ChatView: View {
     /// How many of the latest items are laid out. The chat is one plain VStack (a lazy one
     /// can't land exactly on the end), so a long chat would redraw all of it on every frame.
     @State private var window = ChatView.page
-    /// The history from before the last compact, folded until asked for.
+    /// The history from before the last compact or new session, folded until asked for.
     @State private var showEarlier = false
     @State private var loadingEarlier = false
     /// No insert animation while the earlier part goes in.
@@ -34,14 +34,18 @@ struct ChatView: View {
     @State private var geo = ScrollGeo()
     static let page = 120
 
+    /// Claude knows nothing from before these but a summary: the chat folds what's above.
+    static func cuts(_ it: Item) -> Bool { it.kind == "compact" || it.kind == "fresh" }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 NoScrollToTop().frame(width: 0, height: 0)
                 let all = chat.visible
-                // After a compact Claude works from its summary: the chat starts there, what came
-                // before is one row until it's asked for (the user asked).
-                let cut = showEarlier ? nil : all.lastIndex { $0.item.kind == "compact" }
+                // After a compact Claude works from its summary, after Start fresh from nothing:
+                // the chat starts there, what came before is one row until it's asked for (the
+                // user asked).
+                let cut = showEarlier ? nil : all.lastIndex { Self.cuts($0.item) }
                 let from = cut.map { Array(all[$0...]) } ?? all
                 let first = max(0, from.count - window)
                 let items = Array(from[first...])
@@ -170,6 +174,11 @@ struct ChatView: View {
             print("PLAIN<<\(r.plain)>>\nHTML<<\(r.html)>>")
         }
         #endif
+        .onChange(of: chat.boxes.last(where: { Self.cuts($0.item) })?.id) {
+            // A new compact or session while the history was open folds it again.
+            showEarlier = false
+            window = ChatView.page
+        }
         .onChange(of: chat.loaded) {
             // After the snapshot is laid out, land on its end.
             Task { @MainActor in
@@ -396,6 +405,7 @@ struct ItemRow: View {
         case "ask": AskCard(item: box.item, chat: chat)
         case "notice": NoticeRow(item: box.item)
         case "compact": CompactCard(item: box.item)
+        case "fresh": FreshRow(item: box.item)
         case "turn": TurnFooter(item: box.item, copy: { [chat] in chat.answerMarkdown(endingAt: box) })
         default: EmptyView()
         }
@@ -550,6 +560,28 @@ struct NoticeRow: View {
         }
         .foregroundStyle(error ? Theme.red : Theme.muted)
         .frame(maxWidth: .infinity, alignment: error ? .leading : .center)
+    }
+}
+
+/// Where a new Claude session began (Start fresh, /clear): Claude remembers nothing above it.
+struct FreshRow: View {
+    let item: Item
+
+    var body: some View {
+        VStack(spacing: 4) {
+            HStack(spacing: 10) {
+                Rectangle().fill(Theme.violet.opacity(0.35)).frame(height: 1)
+                HStack(spacing: 6) {
+                    Image(systemName: "sparkles").font(.ui(12)).foregroundStyle(Theme.violet)
+                    Text("New session").font(.ui(13.5, .semibold)).foregroundStyle(Theme.text)
+                }
+                .fixedSize()
+                Rectangle().fill(Theme.violet.opacity(0.35)).frame(height: 1)
+            }
+            Text("Claude starts fresh, it remembers nothing above")
+                .font(.ui(12)).foregroundStyle(Theme.faint)
+        }
+        .accessibilityIdentifier("chat.fresh")
     }
 }
 

@@ -464,7 +464,8 @@ func stopChat(id string) (int, any) {
 }
 
 // resetChat starts a new Claude session for the chat: Claude forgets the conversation, the
-// history stays on screen, and the old session's transcript stays on the Mac.
+// history stays on the Mac, folded above a "fresh" item as above a compact (the user asked),
+// and the old session's transcript stays on the Mac.
 func resetChat(id string) (int, any) {
 	c := getChat(id)
 	if c == nil {
@@ -482,7 +483,7 @@ func resetChat(id string) (int, any) {
 	c.meta.Session = newUUID()
 	c.meta.Started = false
 	c.meta.ContextTokens = 0
-	c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "New session: Claude starts fresh, the history above stays here"})
+	c.put(&Item{ID: c.newID("n"), Kind: "fresh", Text: freshText})
 	c.emitMeta()
 	c.scheduleSave()
 	return 200, map[string]bool{"ok": true}

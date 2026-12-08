@@ -198,7 +198,9 @@ adds more): the stack isn't lazy, and an 83k-pt chat scrolled at ~40 fps with 1 
   system menu): the model, meters for the context (ticks at the level boundaries, a note per
   level), the 5-hour and the weekly limit with when they reset, Compact (sends `/compact`) and
   Start fresh (confirmed; `POST /api/chats/:id/reset`: a new Claude session in `meta.session`,
-  the history stays on screen). A `/clear` typed in the chat is followed too. Where the numbers
+  a `fresh` item, and the history above it folds as above a compact: "Earlier conversation · N",
+  the snapshot starts there too; the user asked). A `/clear` typed in the chat is followed too.
+  Older "New session" notices became `fresh` items at startup (`backfillFresh`). Where the numbers
   come from: the context from Claude's last message usage, the window from the result's
   `contextWindow` (remembered per model; at startup the context is read from Claude's
   transcript, `backend/context.go`), the limits from `rate_limit_event` (kept in `limits.json`

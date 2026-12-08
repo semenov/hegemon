@@ -668,7 +668,7 @@ func (c *Chat) onSystem(d *streamLine) {
 		if d.SessionID != "" && d.SessionID != c.session() {
 			c.meta.Session = d.SessionID
 			c.meta.ContextTokens = 0
-			c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "New session: Claude starts fresh, the history above stays here"})
+			c.put(&Item{ID: c.newID("n"), Kind: "fresh", Text: freshText})
 			c.emitMeta()
 			c.scheduleSave()
 		}
