@@ -204,8 +204,10 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   description). Recent: the pinned (on top) and those whose chat spoke in the last 14 days;
   the rest under "All projects · N", folded (`showAllProjects`); archived ones under
   "Archived · N" (archiving unpins: out of Recent too, the user asked). Search in the list
-  (names, descriptions, previews) offers "New project <name>"; New is a menu: New sketch, New
-  project. A row's menu (press and hold): Pin, Archive, About the project (`ProjectSheet`:
+  (names, descriptions, previews) offers "New project <name>"; New opens a panel that grows out of the button (`NewButton`,
+  the user asked instead of the system menu: one view whose frame springs from the capsule to
+  the card, the gradient fading to `raised`, the list dimmed; `NewPanel` drives it, record
+  it): New sketch, New project. A row's menu (press and hold): Pin, Archive, About the project (`ProjectSheet`:
   description, Describe again, folder, Start/Open the chat, Pin, Rename, Archive, Delete; also
   the draft's info button). Pin and archive are the folder's (`backend/projects.go`,
   `folders.json`: the project's name or `idea/<name>`), copied into its chat's meta;
