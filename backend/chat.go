@@ -43,6 +43,7 @@ type Item struct {
 	// turn
 	DurationMS int64   `json:"duration_ms,omitempty"`
 	CostUSD    float64 `json:"cost_usd,omitempty"`
+	Turns      int     `json:"turns,omitempty"` // fresh: the answers of the session before it
 	Error      string  `json:"error,omitempty"`
 }
 
@@ -83,6 +84,11 @@ type ChatMeta struct {
 	Started bool      `json:"started"`            // Claude saved a transcript: start with --resume
 	Titled  bool      `json:"titled,omitempty"`   // the title was written by Claude
 	CostUSD float64   `json:"cost_usd,omitempty"`
+	// The current session's spending (tallySession): from the last Start fresh or /clear, or the
+	// chat's start; a compact doesn't end it (the user asked). For Claude it's at API prices.
+	SessionCost  float64 `json:"session_cost,omitempty"`
+	SessionTurns int     `json:"session_turns,omitempty"`
+	SessionSince int64   `json:"session_since,omitempty"` // unix seconds
 	// The turns' costs are their own, not running totals (fixTurnCosts did the old ones).
 	TurnCosts bool `json:"turn_costs,omitempty"`
 	// fixResumedCosts has looked at it.
@@ -202,6 +208,7 @@ func loadChats() {
 			c.index[it.ID] = len(c.items)
 			c.items = append(c.items, it)
 		}
+		c.tallySession()
 		chats[c.meta.ID] = c
 	}
 	// Chats saved before Tower kept the context: read it from Claude's transcript, and the
@@ -358,8 +365,15 @@ func (c *Chat) put(it *Item) {
 		c.index[it.ID] = len(c.items)
 		c.items = append(c.items, it)
 	}
+	tally := it.Kind == "turn" || it.Kind == "fresh"
+	if tally {
+		c.tallySession()
+	}
 	cp := *it
 	c.emit(Event{Op: "put", Item: &cp})
+	if tally {
+		c.emitMeta()
+	}
 	if it.Kind == "text" && it.State == "done" && strings.Contains(it.Text, "![") {
 		go keepAnswerPictures(c.meta.ID, it.ID, it.Text, c.projectDir())
 	}
@@ -492,6 +506,31 @@ func summaries() []Summary {
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Updated.After(out[j].Updated) })
 	return out
+}
+
+// tallySession counts what the current session has cost: the answers' own costs after the last
+// "fresh" item. Each "fresh" item keeps what the session before it cost (its cost and turns).
+func (c *Chat) tallySession() {
+	cost, turns := 0.0, 0
+	var since time.Time
+	if len(c.items) > 0 {
+		since = c.items[0].TS
+	}
+	for _, it := range c.items {
+		switch it.Kind {
+		case "fresh":
+			it.CostUSD, it.Turns = cost, turns
+			cost, turns, since = 0, 0, it.TS
+		case "turn":
+			cost += it.CostUSD
+			turns++
+		}
+	}
+	c.meta.SessionCost, c.meta.SessionTurns = cost, turns
+	c.meta.SessionSince = 0
+	if !since.IsZero() {
+		c.meta.SessionSince = since.Unix()
+	}
 }
 
 // snapshot is what a phone needs to show the chat: from the last compact on (what Claude works

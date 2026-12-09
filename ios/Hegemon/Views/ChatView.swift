@@ -605,10 +605,54 @@ struct FreshRow: View {
                 .fixedSize()
                 Rectangle().fill(Theme.violet.opacity(0.35)).frame(height: 1)
             }
-            Text("Claude starts fresh, it remembers nothing above")
+            Text("It starts fresh, it remembers nothing above")
                 .font(.ui(12)).foregroundStyle(Theme.faint)
+            // What the session above cost: the count starts over here (the user asked).
+            if let turns = item.turns, turns > 0 {
+                Text("The session above: " + SessionCost.money(item.costUsd ?? 0) + " · " + SessionCost.answers(turns))
+                    .font(.ui(12).monospacedDigit()).foregroundStyle(Theme.faint)
+            }
         }
         .accessibilityIdentifier("chat.fresh")
+    }
+}
+
+/// What the current session has cost, in the session panel: since the last Start fresh, through
+/// compacts (the user asked). Claude's is at API prices (the subscription pays), OpenRouter's real.
+struct SessionCost: View {
+    let meta: ChatMeta
+
+    static func money(_ v: Double) -> String {
+        v >= 0.01 || v == 0 ? String(format: "$%.2f", v) : String(format: "$%.4f", v)
+    }
+
+    static func answers(_ n: Int) -> String { n == 1 ? "1 answer" : "\(n) answers" }
+
+    var body: some View {
+        let openRouter = ModelInfo.isOpenRouter(meta.model ?? "")
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("This session").font(.ui(15, .medium)).foregroundStyle(Theme.text)
+                Spacer()
+                Text((openRouter ? "" : "≈ ") + Self.money(meta.sessionCost ?? 0))
+                    .font(.ui(15, .semibold).monospacedDigit()).foregroundStyle(Theme.text)
+            }
+            Text(note(openRouter: openRouter)).font(.ui(12.5)).foregroundStyle(Theme.faint)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("session.cost")
+    }
+
+    private func note(openRouter: Bool) -> String {
+        var parts = [Self.answers(meta.sessionTurns ?? 0)]
+        if let s = meta.sessionSince {
+            let d = Date(timeIntervalSince1970: s)
+            let day = TimeStamp.day(d)
+            parts.append("since " + (day == "Today" ? "" : (day == "Yesterday" ? "yesterday" : day) + ", ") + TimeStamp.clock(d))
+        }
+        parts.append(openRouter ? "paid on OpenRouter" : "at API prices, your plan covers it")
+        return parts.joined(separator: " · ")
     }
 }
 
@@ -1837,6 +1881,7 @@ struct SessionSheet: View {
                           note: chat.meta.contextTokens.map { ContextLevel(tokens: $0).note } ?? "Known after Claude's next answer",
                           tint: ContextLevel(tokens: chat.meta.contextTokens ?? 0).color, warns: false,
                           marks: chat.meta.contextWindow.map { w in [100_000, 250_000, 500_000].map { Double($0) / Double(w) } } ?? [])
+                    SessionCost(meta: chat.meta)
                 }
                 if part != .session, openRouter, let b = balance {
                     Meter(title: "OpenRouter balance",

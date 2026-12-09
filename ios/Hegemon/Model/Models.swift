@@ -79,12 +79,14 @@ struct Item: Codable, Identifiable, Equatable, Sendable {
     var answer: String?
     var durationMs: Int?
     var costUsd: Double?
+    /// fresh: the answers of the session before it (its cost in costUsd).
+    var turns: Int?
     var error: String?
     /// compact: what Claude remembers from before, its own summary.
     var summary: String?
 
     enum CodingKeys: String, CodingKey {
-        case id, kind, text, state, ts, images, files, tool, input, result, pictures, parent, answer, error, summary
+        case id, kind, text, state, ts, images, files, tool, input, result, pictures, parent, answer, error, summary, turns
         case toolId = "tool_id", inputRaw = "input_raw", requestId = "request_id"
         case durationMs = "duration_ms", costUsd = "cost_usd"
     }
@@ -130,9 +132,15 @@ struct ChatMeta: Codable, Equatable, Sendable {
     var contextWindow: Int?
     var archived: Bool?
     var pinned: Bool?
+    /// The current session's spending: since the last Start fresh, through compacts (at API
+    /// prices for Claude, real money on OpenRouter).
+    var sessionCost: Double?
+    var sessionTurns: Int?
+    var sessionSince: Double?
 
     enum CodingKeys: String, CodingKey {
         case id, project, title, idea, created, updated, model, archived, pinned
+        case sessionCost = "session_cost", sessionTurns = "session_turns", sessionSince = "session_since"
         case modelId = "model_id", costUsd = "cost_usd"
         case contextTokens = "context_tokens", contextWindow = "context_window"
     }

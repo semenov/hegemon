@@ -302,7 +302,13 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   Start fresh (confirmed; `POST /api/chats/:id/reset`: a new Claude session in `meta.session`,
   a `fresh` item, and the history above it folds as above a compact: "Earlier conversation · N",
   the snapshot starts there too; the user asked). A `/clear` typed in the chat is followed too.
-  Older "New session" notices became `fresh` items at startup (`backfillFresh`). Where the numbers
+  Older "New session" notices became `fresh` items at startup (`backfillFresh`). What the session has cost
+  (`tallySession`, the user asked, Dec 10): the answers' own costs since the last `fresh` item,
+  through compacts (a compact goes on in the same session, and its summary was paid for), not
+  reset by a model switch or a restart; `meta.session_cost|turns|since`, recounted when a turn or
+  a fresh item is put and at startup. The panel's "This session" (≈ and "at API prices" for
+  Claude, whose subscription pays; real money for OpenRouter); each `fresh` item keeps what the
+  session above it cost (`cost_usd`, `turns`), shown under "New session". `TestTallySession`. Where the numbers
   come from: the context from Claude's last message usage, the window from the result's
   `contextWindow` (remembered per model; at startup the context is read from Claude's
   transcript, `backend/context.go`), the limits from `rate_limit_event` (kept in `limits.json`
