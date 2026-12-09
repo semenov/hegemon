@@ -335,6 +335,7 @@ func (c *Chat) handleLine(p *claudeProc, line []byte) {
 		return
 	}
 	c.lastUse = time.Now()
+	c.lines++
 	switch d.Type {
 	case "stream_event":
 		if d.Event != nil {
@@ -495,15 +496,20 @@ func (c *Chat) onAssistant(m *apiMessage, parent string) {
 
 func (c *Chat) onUser(d *streamLine) {
 	if d.IsReplay {
-		// Claude picked up a message we sent: it is no longer just queued.
+		// Claude picked up a message we sent: it is no longer just queued. By its text, when it
+		// matches: a replay that never came (a message folded into a running turn) would
+		// otherwise leave every later one a step behind, and the last "queued" for good.
 		if len(c.queued) > 0 {
-			id := c.queued[0]
-			c.queued = c.queued[1:]
-			if it := c.item(id); it != nil {
-				cp := *it
-				cp.State = "sent"
-				c.put(&cp)
+			n := 1
+			if text := replayText(d); text != "" {
+				for i, id := range c.queued {
+					if it := c.item(id); it != nil && strings.TrimSpace(it.Text) == text {
+						n = i + 1
+						break
+					}
+				}
 			}
+			c.markSent(n)
 			c.startTurnIfIdle()
 			if c.state.Status == "idle" || c.state.Status == "starting" {
 				c.setStatus("thinking", "")
@@ -642,6 +648,7 @@ func (c *Chat) onResult(d *streamLine) {
 	c.state.TurnStart = nil
 	if len(c.queued) > 0 {
 		c.setStatus("thinking", "")
+		c.settleQueued()
 	} else {
 		c.setStatus("idle", "")
 		if d.Subtype != "error_during_execution" { // not after Stop
@@ -651,6 +658,52 @@ func (c *Chat) onResult(d *streamLine) {
 	c.emitMeta()
 	c.emitState()
 }
+
+// markSent marks the first n queued messages as picked up by Claude.
+func (c *Chat) markSent(n int) {
+	for _, id := range c.queued[:min(n, len(c.queued))] {
+		if it := c.item(id); it != nil {
+			cp := *it
+			cp.State = "sent"
+			c.put(&cp)
+		}
+	}
+	c.queued = c.queued[min(n, len(c.queued)):]
+}
+
+// replayText is the text of a message Claude echoes back as picked up (ours: the last text block).
+func replayText(d *streamLine) string {
+	text := ""
+	for _, b := range d.Message.blocks() {
+		if b.Type == "text" {
+			text = b.Text
+		}
+	}
+	return strings.TrimSpace(text)
+}
+
+// settleQueued: an answer ended with messages still "queued". Claude starts on a waiting one at
+// once; if nothing at all comes from it for a while, they were taken without the usual echo
+// (folded into the turn that just ended), and the chat would say Thinking forever (the user saw
+// it for a day, and Claude was never stopped for being idle): mark them sent and go idle.
+func (c *Chat) settleQueued() {
+	p, seen := c.proc, c.lines
+	time.AfterFunc(settleAfter, func() {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		if c.proc != p || c.lines != seen || len(c.queued) == 0 {
+			return
+		}
+		log.Printf("chat %s: %d queued message(s) never echoed by Claude; marked sent", c.meta.ID[:8], len(c.queued))
+		c.markSent(len(c.queued))
+		c.state.TurnStart = nil
+		c.setStatus("idle", "")
+		c.emitState()
+		c.scheduleSave()
+	})
+}
+
+var settleAfter = 20 * time.Second
 
 func (c *Chat) onSystem(d *streamLine) {
 	switch d.Subtype {

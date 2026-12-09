@@ -348,6 +348,15 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   `scrollTo(y:)` counts from under the bar, the geometry's offset from the screen's top: add
   `contentInsets.top`. `CompactFold` with a recording checks nothing moves.
 
+- Queued messages (`c.queued`, the "queued" label): Claude echoes a message back when it takes
+  it (`--replay-user-messages`), but one folded into a running turn (the transcript's
+  `queue-operation: remove`) may not be echoed. Taken in order, that left every later message a
+  step behind and the last "queued" for good: after each answer the chat went back to Thinking
+  and was never reaped (gallant-mole, a day, Dec 9). Now an echo is matched by its text
+  (`markSent`), an answer that ends with messages queued and then 20 s of nothing from Claude
+  settles them (`settleQueued`), and at startup a queued message with an answer after it is
+  "sent", not "failed". `TestQueuedSettles`.
+
 - Files linked in answers (`[name](path)`) open in Quick Look, except Markdown: `MarkdownDoc`
   (MacFiles.swift) shows it as answers are, with soft line breaks (`MD.parse(softBreaks:)`;
   answers keep theirs, Claude puts them there on purpose).

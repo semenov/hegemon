@@ -134,6 +134,7 @@ type Chat struct {
 	tools     map[string]string // tool_use id → item id
 	asks      map[string]string // control request id → item id
 	queued    []string          // user item ids not yet picked up by Claude
+	lines     int               // lines read from Claude, to tell whether anything came since
 	lastSaved time.Time
 	saveTimer *time.Timer
 	deleted   bool // moved to chats/deleted; saves go there
@@ -171,9 +172,18 @@ func loadChats() {
 			continue
 		}
 		c := newChat(saved.Meta)
-		for _, it := range saved.Items {
+		// A message still "queued" with an answer after it was taken, its echo missed.
+		answered := -1
+		for i, it := range saved.Items {
+			if it.Kind == "turn" {
+				answered = i
+			}
+		}
+		for i, it := range saved.Items {
 			// Whatever was in flight when tower stopped is over now.
 			switch {
+			case it.Kind == "user" && it.State == "queued" && i < answered:
+				it.State = "sent"
 			case it.Kind == "user" && it.State == "queued":
 				it.State = "failed"
 			case it.Kind == "tool" && (it.State == "running" || it.State == "streaming"):
