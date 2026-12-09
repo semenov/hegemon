@@ -1787,10 +1787,9 @@ struct BalanceTank: View {
         let level = balance.map { max($0.fraction, 0.08) } ?? 0
         ZStack {
             Liquid(level: level, phase: phase)
-                .fill(LinearGradient(colors: [color.opacity(0.42), color.opacity(0.22)], startPoint: .top, endPoint: .bottom))
-                .overlay(Liquid(level: level, phase: phase, surfaceOnly: true)
-                    .stroke(color, lineWidth: 1.5)
-                    .shadow(color: color.opacity(0.7), radius: 2.5))
+                // No line on the surface: at half full it ran through the amount and read as a
+                // crossed-out price (the user's screenshot).
+                .fill(LinearGradient(colors: [color.opacity(0.5), color.opacity(0.18)], startPoint: .top, endPoint: .bottom))
                 .clipShape(Circle().inset(by: 1.5))
             Circle().inset(by: 1.5).stroke(Theme.text.opacity(0.14), lineWidth: 1.5)
             Group {
