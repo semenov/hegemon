@@ -80,6 +80,7 @@ func serve() {
 	}
 	loadChats()
 	go reapIdle()
+	go watchBalance()
 	go describeLoop()
 	go modelsLoop()
 	pushSender()

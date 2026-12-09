@@ -237,7 +237,22 @@ struct Limits: Codable, Equatable, Sendable {
 
 /// Pushed by the Mac.
 struct PushHeader: Decodable { let t: String; let chat: String? }
-struct ListPush: Decodable { let chats: [ChatSummary]; let limits: Limits? }
+struct ListPush: Decodable { let chats: [ChatSummary]; let limits: Limits?; let balance: Balance? }
+
+/// What is left on the OpenRouter account (balance.go): OpenRouter chats show it where Claude's
+/// show the 5-hour limit.
+struct Balance: Codable, Equatable, Sendable {
+    var total: Double   // credits bought
+    var used: Double
+    var today: Double
+    var week: Double
+    var month: Double
+    var at: Double
+
+    var left: Double { max(0, total - used) }
+    /// The share still left, for the tank's level.
+    var fraction: Double { total > 0 ? min(1, left / total) : 0 }
+}
 struct SnapPush: Decodable {
     let chat: String
     let seq: Int

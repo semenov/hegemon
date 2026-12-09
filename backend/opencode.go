@@ -496,6 +496,7 @@ func (c *Chat) ocEvent(t string, d *ocData) {
 		c.emitMeta()
 	case "session.execution.succeeded", "session.execution.failed", "session.execution.interrupted":
 		turn := &Item{ID: c.newID("turn"), Kind: "turn", CostUSD: c.ocCost}
+		balanceSoon()
 		if c.state.TurnStart != nil {
 			turn.DurationMS = time.Since(*c.state.TurnStart).Milliseconds()
 		}

@@ -16,6 +16,7 @@ final class AppStore {
     var chats: [ChatSummary] = []
     var listLoaded = false
     var limits: Limits?
+    var balance: Balance?
     var projects: [Project] = []
     /// The models Claude Code offers on the Mac.
     var models: [ModelInfo] = []
@@ -389,6 +390,7 @@ final class AppStore {
             withAnimation(.snappy) { chats = l.chats }
             if reload { Task { await loadProjects() } }
             if let lim = l.limits { limits = lim }
+            if let b = l.balance { balance = b }
             listLoaded = true
         case "snap":
             do {

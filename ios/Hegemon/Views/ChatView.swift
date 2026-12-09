@@ -312,6 +312,8 @@ struct ChatView: View {
         .task { await store.loadCommands(project: chat.meta.project) }
     }
 
+    private var openRouter: Bool { ModelInfo.isOpenRouter(chat.meta.model ?? "") }
+
     /// The context and the 5-hour limit at a glance; it opens the session panel.
     private var menu: some View {
         #if targetEnvironment(macCatalyst)
@@ -319,7 +321,8 @@ struct ChatView: View {
         Button {
             panel = .all
         } label: {
-            SessionPill(tokens: chat.meta.contextTokens, used: chat.meta.contextUsed, fiveHour: store.limits?.fiveHour)
+            SessionPill(tokens: chat.meta.contextTokens, used: chat.meta.contextUsed, fiveHour: store.limits?.fiveHour,
+                        balance: openRouter ? store.balance : nil, openRouter: openRouter)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 6)
                 .background(Theme.surface, in: Capsule())
@@ -333,8 +336,15 @@ struct ChatView: View {
             Haptics.tap()
             panel = .limits
         } label: {
-            // The context is under the name now; the button is the 5-hour limit (the user asked).
-            LimitRing(fiveHour: store.limits?.fiveHour)
+            // The context is under the name now; the button is the 5-hour limit (the user asked),
+            // or what is left on OpenRouter in its chats.
+            Group {
+                if openRouter {
+                    BalanceTank(balance: store.balance)
+                } else {
+                    LimitRing(fiveHour: store.limits?.fiveHour)
+                }
+            }
                 .frame(width: 44, height: 44)
                 .circleGlass()
         }
@@ -352,7 +362,7 @@ struct ChatView: View {
             Text(actionError?.message ?? "")
         }
         .sheet(item: $panel) { part in
-            SessionSheet(chat: chat, limits: store.limits, part: part) { action in
+            SessionSheet(chat: chat, limits: store.limits, balance: store.balance, part: part) { action in
                 panel = nil
                 switch action {
                 case .compact: chat.compact()
@@ -1660,14 +1670,22 @@ struct SessionPill: View {
     let tokens: Int?
     let used: Double?      // context share of the window
     let fiveHour: Double?  // share of the 5-hour limit
+    /// OpenRouter chats show what is left there instead of the 5-hour limit.
+    var balance: Balance? = nil
+    var openRouter = false
 
     var body: some View {
         HStack(spacing: 10) {
             stat(value: tokens.map { ChatView.tokens($0) } ?? "—", caption: "context",
                  fraction: used, color: ContextLevel(tokens: tokens ?? 0).color)
             Rectangle().fill(Theme.text.opacity(0.12)).frame(width: 1, height: 22)
-            stat(value: fiveHour.map(ChatView.percent) ?? "—", caption: "5 hours",
-                 fraction: fiveHour, color: Self.limitColor(fiveHour ?? 0))
+            if openRouter {
+                stat(value: balance.map { "$" + BalanceTank.amount($0.left) } ?? "—", caption: "balance",
+                     fraction: balance?.fraction, color: balance.map(BalanceTank.color) ?? Theme.muted)
+            } else {
+                stat(value: fiveHour.map(ChatView.percent) ?? "—", caption: "5 hours",
+                     fraction: fiveHour, color: Self.limitColor(fiveHour ?? 0))
+            }
         }
         .padding(.horizontal, 6)
         .animation(.smooth(duration: 0.5), value: tokens)
@@ -1743,6 +1761,95 @@ struct LimitRing: View {
     }
 }
 
+/// The OpenRouter balance as a tank: the dollars left inside, the circle filled to the share of
+/// the credits still there, its surface a slow wave that sloshes when the balance changes. The
+/// round button of OpenRouter chats, where Claude's show the 5-hour ring (the user asked for a
+/// control of its own: a ring says "a window that resets", money only runs down).
+struct BalanceTank: View {
+    let balance: Balance?
+    @State private var phase = 0.0
+
+    static func color(_ b: Balance) -> Color {
+        b.fraction < 0.1 || b.left < 0.5 ? Theme.attention : b.fraction < 0.25 ? Theme.yellow : Theme.accent
+    }
+
+    /// "2.56", "24.6", "245": three significant digits fit the 44 pt circle.
+    static func amount(_ v: Double) -> String {
+        v < 10 ? String(format: "%.2f", v) : v < 100 ? String(format: "%.1f", v) : String(format: "%.0f", v)
+    }
+
+    static func dollars(_ v: Double) -> String {
+        v >= 0.01 || v == 0 ? String(format: "$%.2f", v) : String(format: "$%.4f", v)
+    }
+
+    var body: some View {
+        let color = balance.map(Self.color) ?? Theme.muted
+        let level = balance.map { max($0.fraction, 0.08) } ?? 0
+        ZStack {
+            Liquid(level: level, phase: phase)
+                .fill(LinearGradient(colors: [color.opacity(0.42), color.opacity(0.22)], startPoint: .top, endPoint: .bottom))
+                .overlay(Liquid(level: level, phase: phase, surfaceOnly: true)
+                    .stroke(color, lineWidth: 1.5)
+                    .shadow(color: color.opacity(0.7), radius: 2.5))
+                .clipShape(Circle().inset(by: 1.5))
+            Circle().inset(by: 1.5).stroke(Theme.text.opacity(0.14), lineWidth: 1.5)
+            Group {
+                if let b = balance {
+                    Text("$").font(.code(8, .semibold)) + Text(Self.amount(b.left))
+                } else {
+                    Text("$—")
+                }
+            }
+                .font(.code(11, .semibold))
+                .foregroundStyle(balance == nil ? Theme.muted : Theme.text)
+                .shadow(color: .black.opacity(0.5), radius: 1.5)
+                .contentTransition(.numericText())
+                .minimumScaleFactor(0.7)
+                .lineLimit(1)
+                .padding(.horizontal, 4)
+        }
+        .frame(width: 44, height: 44)
+        .animation(.smooth(duration: 0.8), value: level)
+        .onChange(of: balance?.used) { _, _ in
+            withAnimation(.easeOut(duration: 1.6)) { phase += 4 * .pi }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("OpenRouter balance \(balance.map { Self.dollars($0.left) } ?? "unknown")")
+    }
+}
+
+/// The tank's liquid: everything under a gentle sine at `level` (0 empty, 1 full), or only its
+/// surface line.
+struct Liquid: Shape {
+    var level: Double
+    var phase: Double
+    var surfaceOnly = false
+
+    var animatableData: AnimatablePair<Double, Double> {
+        get { AnimatablePair(level, phase) }
+        set { level = newValue.first; phase = newValue.second }
+    }
+
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        guard level > 0 else { return p }
+        let y0 = r.maxY - r.height * min(1, level)
+        let amp = 1.8
+        let steps = 24
+        for i in 0...steps {
+            let x = r.minX + r.width * Double(i) / Double(steps)
+            let y = y0 + amp * sin(2 * .pi * Double(i) / Double(steps) + phase)
+            if i == 0 { p.move(to: CGPoint(x: x, y: y)) } else { p.addLine(to: CGPoint(x: x, y: y)) }
+        }
+        if !surfaceOnly {
+            p.addLine(to: CGPoint(x: r.maxX, y: r.maxY))
+            p.addLine(to: CGPoint(x: r.minX, y: r.maxY))
+            p.closeSubpath()
+        }
+        return p
+    }
+}
+
 /// The chat's session at a glance: how full the context is, the subscription's limits, and
 /// what to do when the context fills up.
 struct SessionSheet: View {
@@ -1752,7 +1859,9 @@ struct SessionSheet: View {
 
     let chat: ChatModel
     let limits: Limits?
+    var balance: Balance? = nil
     var part = Part.all
+    private var openRouter: Bool { ModelInfo.isOpenRouter(chat.meta.model ?? "") }
     let act: (Action) -> Void
     @Environment(AppStore.self) private var store
     @State private var height: CGFloat = 420
@@ -1787,18 +1896,37 @@ struct SessionSheet: View {
                           tint: ContextLevel(tokens: chat.meta.contextTokens ?? 0).color, warns: false,
                           marks: chat.meta.contextWindow.map { w in [100_000, 250_000, 500_000].map { Double($0) / Double(w) } } ?? [])
                 }
-                if part != .session, let l = limits, let f = l.fiveHour {
+                if part != .session, openRouter, let b = balance {
+                    Meter(title: "OpenRouter balance",
+                          value: BalanceTank.dollars(b.left) + " of " + BalanceTank.dollars(b.total),
+                          fraction: b.fraction,
+                          note: "Spent today " + BalanceTank.dollars(b.today) + " · this week " + BalanceTank.dollars(b.week)
+                            + " · this month " + BalanceTank.dollars(b.month),
+                          tint: BalanceTank.color(b), warns: false)
+                }
+                if part != .session, !openRouter, let l = limits, let f = l.fiveHour {
                     Meter(title: "Current session", value: ChatView.percent(f) + " used", fraction: f,
                           note: l.fiveHourResets.map { "Resets at " + TimeStamp.clock($0) + Self.inTime($0) }, tint: SessionPill.limitColor(f))
                 }
-                if part != .session, let l = limits, let w = l.week {
+                if part != .session, !openRouter, let l = limits, let w = l.week {
                     Meter(title: "This week", value: ChatView.percent(w) + " used", fraction: w,
                           note: l.weekResets.map { "Resets " + Self.weekday.string(from: $0) }, tint: Theme.accent)
                 }
             }
 
-            if part == .limits, limits?.fiveHour == nil {
+            if part == .limits, !openRouter, limits?.fiveHour == nil {
                 Text("Known after Claude's next answer").font(.ui(14)).foregroundStyle(Theme.muted)
+            }
+            if part == .limits, openRouter {
+                if balance == nil {
+                    Text("The Mac hasn't heard from OpenRouter yet").font(.ui(14)).foregroundStyle(Theme.muted)
+                }
+                Link(destination: URL(string: "https://openrouter.ai/settings/credits")!) {
+                    Label("Add credits on OpenRouter", systemImage: "plus.circle")
+                        .font(.ui(15, .medium))
+                        .foregroundStyle(Theme.link)
+                }
+                .accessibilityIdentifier("balance.topup")
             }
 
             if part != .limits {
