@@ -249,7 +249,7 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   the dollars left (the user picked it from four drafts, after rejecting a tank filled against the
   credits ever bought: that total grows with each top-up, so the level meant nothing). The coin's
   color is the runway at this week's pace (`Balance.runwayDays`): mint two weeks or more, yellow
-  less, pink under 3 days. Its panel: what's left, how long it lasts, spent today, this week, this
+  less, pink under 3 days. Its panel (`BalanceSummary`, no bar: the user asked): what's left, large, how long it lasts, spent today, this week, this
   month, a link to add credits; the Mac's pill shows "balance". `backend/balance.go` asks OpenRouter (`/credits`, `/key`) at start,
   every 10 minutes and 5 s after an OpenRouter turn, sent with the list (`balance`). `OpenRouterChat` drives a new chat from the
   menu (`TEST_RUNNER_TOWER_PROJECT=<chatless project>`), `AnswerQuestion` picks an option on an

@@ -617,6 +617,43 @@ struct FreshRow: View {
     }
 }
 
+/// The OpenRouter balance in the panel: what's left, large, how long it lasts, and the spending of
+/// the day, week and month side by side (the user asked: a bar suited it no better than the tank).
+struct BalanceSummary: View {
+    let balance: Balance
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("OpenRouter balance").font(.ui(13, .medium)).foregroundStyle(Theme.muted)
+                Text(BalanceCoin.dollars(balance.left))
+                    .font(.ui(34, .semibold).monospacedDigit()).foregroundStyle(Theme.text)
+                    .contentTransition(.numericText())
+                Text(balance.runwayDays == nil ? "Nothing spent lately" : "Lasts " + balance.runwayText + " at this week's pace")
+                    .font(.ui(13)).foregroundStyle(balance.runwayColor)
+            }
+            HStack(spacing: 0) {
+                spent("Today", balance.today)
+                Rectangle().fill(Theme.line).frame(width: 1, height: 34)
+                spent("This week", balance.week)
+                Rectangle().fill(Theme.line).frame(width: 1, height: 34)
+                spent("This month", balance.month)
+            }
+            .padding(.vertical, 12)
+            .background(Theme.raised, in: .rect(cornerRadius: 16, style: .continuous))
+        }
+        .accessibilityIdentifier("balance.summary")
+    }
+
+    private func spent(_ title: String, _ v: Double) -> some View {
+        VStack(spacing: 3) {
+            Text(BalanceCoin.dollars(v)).font(.ui(17, .semibold).monospacedDigit()).foregroundStyle(Theme.text)
+            Text(title).font(.ui(12)).foregroundStyle(Theme.muted)
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
 /// What the current session has cost, in the session panel: since the last Start fresh, through
 /// compacts (the user asked). Claude's is at API prices (the subscription pays), OpenRouter's real.
 struct SessionCost: View {
@@ -1884,13 +1921,7 @@ struct SessionSheet: View {
                     SessionCost(meta: chat.meta)
                 }
                 if part != .session, openRouter, let b = balance {
-                    Meter(title: "OpenRouter balance",
-                          value: BalanceCoin.dollars(b.left) + " left",
-                          fraction: b.runwayFill,
-                          note: (b.runwayDays == nil ? "Nothing spent lately" : "Lasts " + b.runwayText + " at this week's pace")
-                            + "\nSpent today " + BalanceCoin.dollars(b.today) + " · this week " + BalanceCoin.dollars(b.week)
-                            + " · this month " + BalanceCoin.dollars(b.month),
-                          tint: b.runwayColor, warns: false)
+                    BalanceSummary(balance: b)
                 }
                 if part != .session, !openRouter, let l = limits, let f = l.fiveHour {
                     Meter(title: "Current session", value: ChatView.percent(f) + " used", fraction: f,
