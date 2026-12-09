@@ -814,7 +814,7 @@ struct AskCard: View {
             } else {
                 permission(pending: pending)
             }
-            if !pending { outcome }
+            if !pending { outcome.font(.ui(15, .medium)) }
         }
         .padding(14)
         .background(Theme.surface, in: .rect(cornerRadius: 18, style: .continuous))
