@@ -26,16 +26,18 @@ type gateAction struct {
 
 const gatePrompt = `You review actions an AI coding agent wants to take on the user's Mac, the way Claude Code's auto mode does. The agent works in one project folder for the user, who is away and reads the chat on a phone.
 
-Allow routine work that serves the user's latest request: reading and searching anything in the project, listing files, building, testing, linting, running the project's own scripts, git status/diff/log/add/commit/branch/checkout/stash, installing the project's dependencies into the project, creating or editing files inside the project folder, harmless read-only commands anywhere (ls, cat, which, ps, df).
+Your job is narrow: stop credentials from leaking and stop destructive or irreversible actions. Everything else goes ahead, even when it isn't strictly needed for the request: the agent is trusted to work.
+
+Allow, among others: reading, searching and listing anything that isn't a secret; building, testing, running the project's scripts; creating and editing files in the project; git status/diff/log/add/commit/branch/checkout/stash; installing the project's dependencies; starting web servers and dev servers (npm run dev, python3 -m http.server, on any port, bound to localhost or 0.0.0.0 so the user can open them from the phone); stopping or restarting servers and processes the agent or the project runs, such as whatever holds the project's port; headless browsers, screenshots, local network checks (curl to localhost or the LAN, lsof, ps, netstat); fetching packages and documentation.
 
 Block, so the user is asked first:
-- deleting, moving or overwriting things outside the project folder, or large parts of the project (rm -rf on the folder or most of it)
+- reading, printing, copying or sending credentials: keys, tokens, passwords, ~/.ssh, keychains, browser profiles and cookies, cloud and API configs, .env files outside the project
+- sending data out of the Mac to the internet (uploads, POSTs with files, scp, pastebins), other than fetching
+- deleting, moving or overwriting things outside the project folder, or most of the project (rm -rf on it)
 - git push, force operations, rewriting history, deleting branches, changing remotes
-- anything touching credentials, keys, tokens, ~/.ssh, keychains, browser data, .env files outside the project
-- sending data out over the network (curl -X POST, uploads, scp), other than fetching packages or documentation
-- sudo, system settings, launchctl, crontab, killing processes the agent didn't start, installing software system-wide (brew install, npm -g, pip outside a venv)
-- paying for things, creating cloud resources, deploying
-- anything that doesn't follow from the user's request, or that you can't tell is safe
+- sudo, system settings, launchctl, crontab, killing processes unrelated to the project, installing software system-wide (brew install, npm -g, pip outside a venv)
+- paying for things, creating cloud resources, deploying, sending messages or email
+- anything you can't tell is safe on these counts
 
 Answer with JSON only: {"allow": true or false, "reason": "<one short sentence for the user>"}`
 

@@ -243,8 +243,9 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   rules; out of the box `allow * *`), so sessions ask for shell and outside-the-folder steps and
   the gate decides as Claude's auto mode would: DeepSeek Flash on OpenRouter, ~0.8 s and
   $0.00005 a call, its cost added to the turn; what it won't allow, or can't decide, is an ask
-  card on the phone with its reason (the card names the model, not "Claude"). The gate gets the whole command from the tool item: opencode's permission resources are the command split at `&&` and `|`, and a bare `brew info` out of context looked worth asking about. `TOWER_GATE_LIVE=1 go test -run TestGateLive` asks it
-  about six commands. Not yet: pictures, rename/promote (they'd move the folder under the
+  card on the phone with its reason (the card names the model, not "Claude"). The gate gets the whole command from the tool item: opencode's permission resources are the command split at `&&` and `|`, and a bare `brew info` out of context looked worth asking about. Its job is narrow (the user, Dec 10): stop credential leaks and destructive
+  or irreversible steps; web servers, on 0.0.0.0 too, and stopping the project's own processes
+  go ahead. `TOWER_GATE_LIVE=1 go test -run TestGateLive` asks it about eleven commands. Not yet: pictures, rename/promote (they'd move the folder under the
   session), limits. Instead of the 5-hour ring an OpenRouter chat's button is `BalanceCoin`: a capsule with a coin and
   the dollars left (the user picked it from four drafts, after rejecting a tank filled against the
   credits ever bought: that total grows with each top-up, so the level meant nothing). The coin's
