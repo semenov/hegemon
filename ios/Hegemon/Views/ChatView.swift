@@ -1816,15 +1816,15 @@ struct BalanceCoin: View {
 
     var body: some View {
         let color = balance?.runwayColor ?? Theme.muted
-        HStack(spacing: 6) {
+        HStack(spacing: 5) {
             ZStack {
                 Circle().fill(color.opacity(0.18))
                 Circle().strokeBorder(color, lineWidth: 1.5)
-                Text("$").font(.code(10, .bold)).foregroundStyle(color)
+                Text("$").font(.code(9, .bold)).foregroundStyle(color)
             }
-            .frame(width: 18, height: 18)
+            .frame(width: 16, height: 16)
             Text(balance.map { String(format: "%.2f", $0.left) } ?? "—")
-                .font(.code(14, .semibold))
+                .font(.code(12, .semibold))
                 .foregroundStyle(balance == nil ? Theme.muted : Theme.text)
                 .contentTransition(.numericText())
         }
