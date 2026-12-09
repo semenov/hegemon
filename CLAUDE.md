@@ -245,11 +245,12 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   $0.00005 a call, its cost added to the turn; what it won't allow, or can't decide, is an ask
   card on the phone with its reason (the card names the model, not "Claude"). The gate gets the whole command from the tool item: opencode's permission resources are the command split at `&&` and `|`, and a bare `brew info` out of context looked worth asking about. `TOWER_GATE_LIVE=1 go test -run TestGateLive` asks it
   about six commands. Not yet: pictures, rename/promote (they'd move the folder under the
-  session), limits. Instead of the 5-hour ring an OpenRouter chat's button is `BalanceTank` (the user asked for a
-  control of its own): the dollars left, the circle filled to the share of the credits still there,
-  a wave on top that sloshes when it changes; pink under 10% or $0.50, yellow under 25%. Its panel:
-  the balance of the total, spent today, this week, this month, a link to add credits. The Mac's
-  pill shows "balance" there. `backend/balance.go` asks OpenRouter (`/credits`, `/key`) at start,
+  session), limits. Instead of the 5-hour ring an OpenRouter chat's button is `BalanceCoin`: a capsule with a coin and
+  the dollars left (the user picked it from four drafts, after rejecting a tank filled against the
+  credits ever bought: that total grows with each top-up, so the level meant nothing). The coin's
+  color is the runway at this week's pace (`Balance.runwayDays`): mint two weeks or more, yellow
+  less, pink under 3 days. Its panel: what's left, how long it lasts, spent today, this week, this
+  month, a link to add credits; the Mac's pill shows "balance". `backend/balance.go` asks OpenRouter (`/credits`, `/key`) at start,
   every 10 minutes and 5 s after an OpenRouter turn, sent with the list (`balance`). `OpenRouterChat` drives a new chat from the
   menu (`TEST_RUNNER_TOWER_PROJECT=<chatless project>`), `AnswerQuestion` picks an option on an
   open question card (`TEST_RUNNER_TOWER_PICK=<label>`).

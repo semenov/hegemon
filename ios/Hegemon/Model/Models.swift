@@ -1,3 +1,4 @@
+import SwiftUI
 import Foundation
 
 /// Any JSON value: tool inputs are whatever the tool takes.
@@ -250,8 +251,30 @@ struct Balance: Codable, Equatable, Sendable {
     var at: Double
 
     var left: Double { max(0, total - used) }
-    /// The share still left, for the tank's level.
-    var fraction: Double { total > 0 ? min(1, left / total) : 0 }
+
+    /// Days the money lasts at this week's pace (this month's if the week spent nothing).
+    var runwayDays: Double? {
+        let perDay = week > 0 ? week / 7 : month > 0 ? month / 30 : 0
+        return perDay > 0 ? left / perDay : nil
+    }
+
+    /// For gauges: a month or more is full.
+    var runwayFill: Double { min(1, (runwayDays ?? 30) / 30) }
+
+    var runwayText: String {
+        guard let d = runwayDays else { return "nothing spent lately" }
+        if d < 1 { return "under a day" }
+        if d < 14 { return "≈ \(Int(d.rounded())) days" }
+        if d < 60 { return "≈ \(Int((d / 7).rounded())) weeks" }
+        if d >= 365 { return "over a year" }
+        return "≈ \(Int((d / 30).rounded())) months"
+    }
+
+    /// Mint while it lasts two weeks or more, yellow from that, pink under three days.
+    var runwayColor: Color {
+        guard let d = runwayDays else { return Theme.accent }
+        return d < 3 ? Theme.attention : d < 14 ? Theme.yellow : Theme.accent
+    }
 }
 struct SnapPush: Decodable {
     let chat: String

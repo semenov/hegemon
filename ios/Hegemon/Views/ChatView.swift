@@ -338,15 +338,13 @@ struct ChatView: View {
         } label: {
             // The context is under the name now; the button is the 5-hour limit (the user asked),
             // or what is left on OpenRouter in its chats.
-            Group {
-                if openRouter {
-                    BalanceTank(balance: store.balance)
-                } else {
-                    LimitRing(fiveHour: store.limits?.fiveHour)
-                }
+            if openRouter {
+                BalanceCoin(balance: store.balance).titleGlass()
+            } else {
+                LimitRing(fiveHour: store.limits?.fiveHour)
+                    .frame(width: 44, height: 44)
+                    .circleGlass()
             }
-                .frame(width: 44, height: 44)
-                .circleGlass()
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("chat.menu")
@@ -1680,8 +1678,8 @@ struct SessionPill: View {
                  fraction: used, color: ContextLevel(tokens: tokens ?? 0).color)
             Rectangle().fill(Theme.text.opacity(0.12)).frame(width: 1, height: 22)
             if openRouter {
-                stat(value: balance.map { "$" + BalanceTank.amount($0.left) } ?? "—", caption: "balance",
-                     fraction: balance?.fraction, color: balance.map(BalanceTank.color) ?? Theme.muted)
+                stat(value: balance.map { BalanceCoin.dollars($0.left) } ?? "—", caption: "balance",
+                     fraction: balance?.runwayFill, color: balance?.runwayColor ?? Theme.muted)
             } else {
                 stat(value: fiveHour.map(ChatView.percent) ?? "—", caption: "5 hours",
                      fraction: fiveHour, color: Self.limitColor(fiveHour ?? 0))
@@ -1761,91 +1759,36 @@ struct LimitRing: View {
     }
 }
 
-/// The OpenRouter balance as a tank: the dollars left inside, the circle filled to the share of
-/// the credits still there, its surface a slow wave that sloshes when the balance changes. The
-/// round button of OpenRouter chats, where Claude's show the 5-hour ring (the user asked for a
-/// control of its own: a ring says "a window that resets", money only runs down).
-struct BalanceTank: View {
+/// The OpenRouter balance: a coin and the dollars left, in a capsule (the user picked it from four
+/// drafts, after a tank filled against the credits ever bought, which meant nothing). The coin's
+/// color says how long the money lasts at this week's pace: mint two weeks or more, yellow less,
+/// pink under three days. The button of OpenRouter chats, where Claude's show the 5-hour ring.
+struct BalanceCoin: View {
     let balance: Balance?
-    @State private var phase = 0.0
-
-    static func color(_ b: Balance) -> Color {
-        b.fraction < 0.1 || b.left < 0.5 ? Theme.attention : b.fraction < 0.25 ? Theme.yellow : Theme.accent
-    }
-
-    /// "2.56", "24.6", "245": three significant digits fit the 44 pt circle.
-    static func amount(_ v: Double) -> String {
-        v < 10 ? String(format: "%.2f", v) : v < 100 ? String(format: "%.1f", v) : String(format: "%.0f", v)
-    }
 
     static func dollars(_ v: Double) -> String {
         v >= 0.01 || v == 0 ? String(format: "$%.2f", v) : String(format: "$%.4f", v)
     }
 
     var body: some View {
-        let color = balance.map(Self.color) ?? Theme.muted
-        let level = balance.map { max($0.fraction, 0.08) } ?? 0
-        ZStack {
-            Liquid(level: level, phase: phase)
-                // No line on the surface: at half full it ran through the amount and read as a
-                // crossed-out price (the user's screenshot).
-                .fill(LinearGradient(colors: [color.opacity(0.5), color.opacity(0.18)], startPoint: .top, endPoint: .bottom))
-                .clipShape(Circle().inset(by: 1.5))
-            Circle().inset(by: 1.5).stroke(Theme.text.opacity(0.14), lineWidth: 1.5)
-            Group {
-                if let b = balance {
-                    Text("$").font(.code(8, .semibold)) + Text(Self.amount(b.left))
-                } else {
-                    Text("$—")
-                }
+        let color = balance?.runwayColor ?? Theme.muted
+        HStack(spacing: 6) {
+            ZStack {
+                Circle().fill(color.opacity(0.18))
+                Circle().strokeBorder(color, lineWidth: 1.5)
+                Text("$").font(.code(10, .bold)).foregroundStyle(color)
             }
-                .font(.code(11, .semibold))
+            .frame(width: 18, height: 18)
+            Text(balance.map { String(format: "%.2f", $0.left) } ?? "—")
+                .font(.code(14, .semibold))
                 .foregroundStyle(balance == nil ? Theme.muted : Theme.text)
-                .shadow(color: .black.opacity(0.5), radius: 1.5)
                 .contentTransition(.numericText())
-                .minimumScaleFactor(0.7)
-                .lineLimit(1)
-                .padding(.horizontal, 4)
         }
-        .frame(width: 44, height: 44)
-        .animation(.smooth(duration: 0.8), value: level)
-        .onChange(of: balance?.used) { _, _ in
-            withAnimation(.easeOut(duration: 1.6)) { phase += 4 * .pi }
-        }
+        .padding(.horizontal, 12)
+        .frame(height: 44)
+        .animation(.smooth(duration: 0.5), value: balance?.left)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("OpenRouter balance \(balance.map { Self.dollars($0.left) } ?? "unknown")")
-    }
-}
-
-/// The tank's liquid: everything under a gentle sine at `level` (0 empty, 1 full), or only its
-/// surface line.
-struct Liquid: Shape {
-    var level: Double
-    var phase: Double
-    var surfaceOnly = false
-
-    var animatableData: AnimatablePair<Double, Double> {
-        get { AnimatablePair(level, phase) }
-        set { level = newValue.first; phase = newValue.second }
-    }
-
-    func path(in r: CGRect) -> Path {
-        var p = Path()
-        guard level > 0 else { return p }
-        let y0 = r.maxY - r.height * min(1, level)
-        let amp = 1.8
-        let steps = 24
-        for i in 0...steps {
-            let x = r.minX + r.width * Double(i) / Double(steps)
-            let y = y0 + amp * sin(2 * .pi * Double(i) / Double(steps) + phase)
-            if i == 0 { p.move(to: CGPoint(x: x, y: y)) } else { p.addLine(to: CGPoint(x: x, y: y)) }
-        }
-        if !surfaceOnly {
-            p.addLine(to: CGPoint(x: r.maxX, y: r.maxY))
-            p.addLine(to: CGPoint(x: r.minX, y: r.maxY))
-            p.closeSubpath()
-        }
-        return p
     }
 }
 
@@ -1897,11 +1840,12 @@ struct SessionSheet: View {
                 }
                 if part != .session, openRouter, let b = balance {
                     Meter(title: "OpenRouter balance",
-                          value: BalanceTank.dollars(b.left) + " of " + BalanceTank.dollars(b.total),
-                          fraction: b.fraction,
-                          note: "Spent today " + BalanceTank.dollars(b.today) + " · this week " + BalanceTank.dollars(b.week)
-                            + " · this month " + BalanceTank.dollars(b.month),
-                          tint: BalanceTank.color(b), warns: false)
+                          value: BalanceCoin.dollars(b.left) + " left",
+                          fraction: b.runwayFill,
+                          note: (b.runwayDays == nil ? "Nothing spent lately" : "Lasts " + b.runwayText + " at this week's pace")
+                            + "\nSpent today " + BalanceCoin.dollars(b.today) + " · this week " + BalanceCoin.dollars(b.week)
+                            + " · this month " + BalanceCoin.dollars(b.month),
+                          tint: b.runwayColor, warns: false)
                 }
                 if part != .session, !openRouter, let l = limits, let f = l.fiveHour {
                     Meter(title: "Current session", value: ChatView.percent(f) + " used", fraction: f,
