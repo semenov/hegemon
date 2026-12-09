@@ -285,7 +285,11 @@ struct ModelInfo: Codable, Equatable, Sendable, Identifiable {
     var displayName: String     // Sonnet 5.5
     var description: String?
     var overflow: Bool?         // older ones, under "More models"
+    var engine: String?         // "opencode": an OpenRouter model, for a chat of its own
     var id: String { value }
+    var openRouter: Bool { engine == "opencode" }
+    /// An OpenRouter model's value ("or:~deepseek/deepseek-flash-latest").
+    static func isOpenRouter(_ value: String) -> Bool { value.hasPrefix("or:") }
 }
 
 /// Short model names for the UI.

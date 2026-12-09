@@ -96,6 +96,9 @@ type ChatMeta struct {
 	// copies of the folder's state (projects.go), which is kept per folder, chat or not.
 	Archived bool `json:"archived,omitempty"`
 	Pinned   bool `json:"pinned,omitempty"` // stays in Recent however old
+	// "opencode" for a chat on an OpenRouter model (opencode.go; Session is its opencode
+	// session); "" is Claude Code.
+	Engine string `json:"engine,omitempty"`
 }
 
 // session is the Claude session this chat talks to.
@@ -130,11 +133,14 @@ type Chat struct {
 	// stream parsing
 	blocks    map[int]string // content block index → item id, for the message being streamed
 	msgID     string
-	streamed  map[string]bool   // assistant message ids seen as stream events
-	tools     map[string]string // tool_use id → item id
-	asks      map[string]string // control request id → item id
-	queued    []string          // user item ids not yet picked up by Claude
-	lines     int               // lines read from Claude, to tell whether anything came since
+	streamed  map[string]bool      // assistant message ids seen as stream events
+	tools     map[string]string    // tool_use id → item id
+	asks      map[string]string    // control request id → item id
+	queued    []string             // user item ids not yet picked up by Claude
+	lines     int                  // lines read from Claude, to tell whether anything came since
+	ocInbox   map[string]string    // opencode: its message id → our user item, until delivered
+	ocCost    float64              // opencode: what the turn has cost so far
+	ocForms   map[string][]ocField // opencode: open questions (forms) by id, to map answers back
 	lastSaved time.Time
 	saveTimer *time.Timer
 	deleted   bool // moved to chats/deleted; saves go there
@@ -285,8 +291,9 @@ func fixResumedCosts() {
 func newChat(meta ChatMeta) *Chat {
 	return &Chat{
 		meta: meta, index: map[string]int{}, subs: map[*subscriber]struct{}{},
-		streamed: map[string]bool{}, tools: map[string]string{}, asks: map[string]string{},
-		state: ChatState{Status: "idle", Since: time.Now()}, lastUse: time.Now(),
+		streamed: map[string]bool{}, tools: map[string]string{}, asks: map[string]string{}, ocInbox: map[string]string{},
+		ocForms: map[string][]ocField{},
+		state:   ChatState{Status: "idle", Since: time.Now()}, lastUse: time.Now(),
 	}
 }
 

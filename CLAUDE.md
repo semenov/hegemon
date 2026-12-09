@@ -227,6 +227,27 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   (`TEST_RUNNER_TOWER_PROJECT=<chatless, unpinned project>`). A hangar-like "Running · N"
   section was tried and dropped (the user): Tower stops an idle Claude after 20 minutes
   (`reapIdle`) and `--resume` loses nothing that matters, so whether Claude is up says little.
+- OpenRouter chats (`backend/opencode.go`, `backend/gate.go`; the user asked, Dec 9: other
+  models, the cheapest first; putting them into Claude Code through `ANTHROPIC_BASE_URL` was "a
+  hack" to them). They run in opencode (Homebrew, 2.4.6 when built), its own agent: one `opencode
+  serve` for all of them, started on first use with a random password, in our process group (it
+  goes when launchd stops us), the key from `~/.openrouter_token` as `OPENROUTER_API_KEY`. A chat
+  is an opencode session in its folder (`meta.engine: "opencode"`, `meta.session` its `ses_...`);
+  its SSE events (`/api/event`) become our items in Claude's shapes (tool names and input keys
+  mapped: shell→Bash, path→file_path; its question tool's forms → an AskUserQuestion card). The
+  queue is explicit there (`inbox.delivered` with the id the prompt returned). The engine is
+  chosen when the chat starts, by a model value `or:<OpenRouter id>` (`ocModels`: DeepSeek
+  Flash, GLM Flash, DeepSeek Pro, appended to `GET /api/models` with `engine`): the history lives
+  in each agent, so a chat stays with its engine (the menu shows only its own; switching between
+  engines would go through a summary, offered, not built). opencode has no auto mode (fixed
+  rules; out of the box `allow * *`), so sessions ask for shell and outside-the-folder steps and
+  the gate decides as Claude's auto mode would: DeepSeek Flash on OpenRouter, ~0.8 s and
+  $0.00005 a call, its cost added to the turn; what it won't allow, or can't decide, is an ask
+  card on the phone with its reason. `TOWER_GATE_LIVE=1 go test -run TestGateLive` asks it
+  about six commands. Not yet: pictures, rename/promote (they'd move the folder under the
+  session), limits (the ring still shows Claude's). `OpenRouterChat` drives a new chat from the
+  menu (`TEST_RUNNER_TOWER_PROJECT=<chatless project>`), `AnswerQuestion` picks an option on an
+  open question card (`TEST_RUNNER_TOWER_PICK=<label>`).
 - Compaction (`backend/compact.go`; the user asked: after a compact, show the new context, the
   old history on a tap): Claude's `compact_boundary` becomes a `compact` item, and its summary
   (not on stdout: read from the transcript, the user message with `isCompactSummary`) goes into

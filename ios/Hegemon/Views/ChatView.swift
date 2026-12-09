@@ -1065,11 +1065,25 @@ struct Composer: View {
                 if let d = x.description { Text(d) }
             }
         }
+        // OpenRouter models run in opencode, Claude's in Claude Code, and a chat's history stays
+        // in its engine: a new chat offers both, a chat only its own engine's.
+        let claude = list.filter { !$0.openRouter }
+        let openRouter = list.filter(\.openRouter)
+        let onOpenRouter = ModelInfo.isOpenRouter(chosen)
         return Menu {
-            ForEach(list.filter { $0.overflow != true }) { item($0) }
-            let more = list.filter { $0.overflow == true }
-            if !more.isEmpty {
-                Menu("More models") { ForEach(more) { item($0) } }
+            if chatID == nil || !onOpenRouter {
+                ForEach(claude.filter { $0.overflow != true }) { item($0) }
+                let more = claude.filter { $0.overflow == true }
+                if !more.isEmpty {
+                    Menu("More models") { ForEach(more) { item($0) } }
+                }
+            }
+            if !openRouter.isEmpty && (chatID == nil || onOpenRouter) {
+                if chatID == nil && !onOpenRouter {
+                    Menu("OpenRouter") { ForEach(openRouter) { item($0) } } // folded, as More models
+                } else {
+                    Section("OpenRouter") { ForEach(openRouter) { item($0) } }
+                }
             }
         } label: {
             Text(m.label)
@@ -1157,7 +1171,7 @@ struct Composer: View {
                     if !expanded {
                         plusButton.matchedGeometryEffect(id: "plus", in: ns)
                     }
-                    TextField(dictation.active && text.isEmpty ? "Listening…" : busy ? "Queue a message" : "Message Claude", text: $text, axis: .vertical)
+                    TextField(dictation.active && text.isEmpty ? "Listening…" : busy ? "Queue a message" : ModelInfo.isOpenRouter(model?.id ?? "") ? "Message " + (model?.label ?? "") : "Message Claude", text: $text, axis: .vertical)
                         .font(.ui(17))
                         .foregroundStyle(Theme.text)
                         .lineLimit(expanded ? 1...10 : 1...3)
@@ -1477,6 +1491,7 @@ struct Composer: View {
                     .shadow(color: canSend ? Theme.violet.opacity(0.45) : .clear, radius: 10, y: 2)
             }
             .disabled(!canSend)
+            .accessibilityIdentifier("composer.send")
             .transition(.scale.combined(with: .opacity))
         }
     }

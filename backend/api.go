@@ -48,7 +48,7 @@ func callAPI(req rpcRequest) (status int, body any) {
 	case "GET version":
 		return 200, map[string]any{"api": apiVersion, "name": conf().MacName}
 	case "GET models":
-		return 200, availableModels()
+		return 200, append(append([]modelInfo{}, availableModels()...), ocModels...)
 	case "GET projects":
 		return 200, listProjects()
 	case "POST projects :id pin":
@@ -263,6 +263,9 @@ func startChat(meta ChatMeta, in messageIn, model string) (int, any) {
 	}
 	now := time.Now()
 	meta.ID, meta.Created, meta.Updated, meta.Model = newUUID(), now, now, model
+	if isOC(model) {
+		meta.Engine = "opencode"
+	}
 	meta.TurnCosts = true // costs per turn from the start (fixTurnCosts leaves it)
 	meta.ResumedCosts = true
 	if meta.Title == "" {
@@ -324,6 +327,9 @@ func sendMessage(id string, body json.RawMessage) (int, any) {
 	} else if c.item(itemID) != nil {
 		return 200, map[string]any{"ok": true, "id": itemID} // sent before
 	}
+	if c.meta.Engine == "opencode" {
+		return c.ocSend(itemID, in, paths)
+	}
 	starting := c.proc == nil
 	if err := c.ensureProc(); err != nil {
 		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: err.Error(), State: "error"})
@@ -380,6 +386,11 @@ func interrupt(id string) (int, any) {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if c.meta.Engine == "opencode" && c.busy() {
+		c.ocInterrupt()
+		c.setStatus(c.state.Status, "Stopping…")
+		return 200, map[string]bool{"ok": true}
+	}
 	if c.proc == nil || !c.busy() {
 		return 200, map[string]bool{"ok": true}
 	}
@@ -409,10 +420,45 @@ func answer(id string, body json.RawMessage) (int, any) {
 	if !ok || it == nil || it.State != "pending" {
 		return 200, map[string]bool{"ok": true} // answered already, or the turn ended
 	}
+	cp := *it
+	if c.meta.Engine == "opencode" {
+		var err error
+		if strings.HasPrefix(in.RequestID, "frm_") {
+			answers := in.Answers
+			if !in.Allow {
+				answers = nil
+			} else if answers == nil {
+				answers = map[string]string{}
+			}
+			err = c.ocAnswer(in.RequestID, answers, in.Message)
+		} else {
+			err = c.ocReply(in.RequestID, in.Allow, in.Message)
+		}
+		if err != nil {
+			return 502, errBody(err.Error())
+		}
+		cp.State = "allowed"
+		if len(in.Answers) > 0 {
+			var parts []string
+			for _, v := range in.Answers {
+				parts = append(parts, v)
+			}
+			sort.Strings(parts)
+			cp.State, cp.Answer = "answered", strings.Join(parts, ", ")
+		}
+		if !in.Allow {
+			cp.State, cp.Answer = "denied", in.Message
+		}
+		delete(c.asks, in.RequestID)
+		c.put(&cp)
+		if len(c.asks) == 0 {
+			c.setStatus("working", "")
+		}
+		return 200, map[string]bool{"ok": true}
+	}
 	if c.proc == nil {
 		return 409, errBody("Claude isn't running any more")
 	}
-	cp := *it
 	var resp map[string]any
 	if in.Allow {
 		input := map[string]any{}
@@ -464,6 +510,18 @@ func patchChat(id string, body json.RawMessage) (int, any) {
 		c.meta.Title, c.meta.Titled = clip(oneLine(*in.Title), 80), true
 	}
 	if in.Model != nil && *in.Model != c.meta.Model {
+		// The history lives in each engine: a chat stays with Claude or with opencode.
+		if isOC(*in.Model) != (c.meta.Engine == "opencode") {
+			if c.meta.Engine == "opencode" {
+				return 400, errBody("This chat runs on OpenRouter: Claude models are for a new chat")
+			}
+			return 400, errBody("OpenRouter models are for a new chat: this one runs on Claude")
+		}
+		if c.meta.Engine == "opencode" {
+			if err := c.ocSetModel(*in.Model); err != nil {
+				return 502, errBody(err.Error())
+			}
+		}
 		c.meta.Model = *in.Model
 		c.meta.ModelID = "" // what Claude reported was the old one; the next answer says the new one
 		if c.proc != nil {
@@ -477,7 +535,7 @@ func patchChat(id string, body json.RawMessage) (int, any) {
 		if label == "" {
 			label = "the default model"
 		}
-		for _, m := range availableModels() {
+		for _, m := range append(availableModels(), ocModels...) {
 			if m.Value == *in.Model && m.Value != "default" {
 				label = m.Name // Sonnet 5.5
 			}
@@ -506,6 +564,9 @@ func resetChat(id string) (int, any) {
 		c.proc = nil // it is idle; its exit has nothing to finish
 	}
 	c.meta.Session = newUUID()
+	if c.meta.Engine == "opencode" {
+		c.meta.Session = "" // the next message starts a new opencode session
+	}
 	c.meta.Started = false
 	c.meta.ContextTokens = 0
 	c.put(&Item{ID: c.newID("n"), Kind: "fresh", Text: freshText})

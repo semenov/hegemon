@@ -117,6 +117,9 @@ func promoteIdea(id string, body json.RawMessage) (int, any) {
 	if c == nil {
 		return 404, errBody("No such chat")
 	}
+	if c.engine() == "opencode" {
+		return 409, errBody("OpenRouter chats can't move to another folder yet")
+	}
 	var in struct {
 		Name string `json:"name"`
 	}
@@ -262,6 +265,9 @@ func renameChat(id string, body json.RawMessage) (int, any) {
 	c := getChat(id)
 	if c == nil {
 		return 404, errBody("No such chat")
+	}
+	if c.engine() == "opencode" {
+		return 409, errBody("OpenRouter chats can't move to another folder yet")
 	}
 	var in struct {
 		Name string `json:"name"`
