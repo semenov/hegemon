@@ -1070,20 +1070,24 @@ struct Composer: View {
         let claude = list.filter { !$0.openRouter }
         let openRouter = list.filter(\.openRouter)
         let onOpenRouter = ModelInfo.isOpenRouter(chosen)
-        return Menu {
-            if chatID == nil || !onOpenRouter {
-                ForEach(claude.filter { $0.overflow != true }) { item($0) }
-                let more = claude.filter { $0.overflow == true }
-                if !more.isEmpty {
-                    Menu("More models") { ForEach(more) { item($0) } }
-                }
+        @ViewBuilder func claudeItems() -> some View {
+            ForEach(claude.filter { $0.overflow != true }) { item($0) }
+            let more = claude.filter { $0.overflow == true }
+            if !more.isEmpty {
+                Menu("More models") { ForEach(more) { item($0) } }
             }
-            if !openRouter.isEmpty && (chatID == nil || onOpenRouter) {
-                if chatID == nil && !onOpenRouter {
-                    Menu("OpenRouter") { ForEach(openRouter) { item($0) } } // folded, as More models
-                } else {
-                    Section("OpenRouter") { ForEach(openRouter) { item($0) } }
+        }
+        return Menu {
+            if chatID == nil {
+                // A new chat: first the engine, then its model (the user asked for two items).
+                Menu("Claude") { claudeItems() }
+                if !openRouter.isEmpty {
+                    Menu("OpenRouter") { ForEach(openRouter) { item($0) } }
                 }
+            } else if onOpenRouter {
+                ForEach(openRouter) { item($0) }
+            } else {
+                claudeItems()
             }
         } label: {
             Text(m.label)

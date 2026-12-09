@@ -238,7 +238,7 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   queue is explicit there (`inbox.delivered` with the id the prompt returned). The engine is
   chosen when the chat starts, by a model value `or:<OpenRouter id>` (`ocModels`: DeepSeek
   Flash, GLM Flash, DeepSeek Pro, appended to `GET /api/models` with `engine`): the history lives
-  in each agent, so a chat stays with its engine (the menu shows only its own; switching between
+  in each agent, so a chat stays with its engine (a new chat's menu is two items, Claude › and OpenRouter ›, the user asked; a chat's menu shows only its own engine's models; switching between
   engines would go through a summary, offered, not built). opencode has no auto mode (fixed
   rules; out of the box `allow * *`), so sessions ask for shell and outside-the-folder steps and
   the gate decides as Claude's auto mode would: DeepSeek Flash on OpenRouter, ~0.8 s and
