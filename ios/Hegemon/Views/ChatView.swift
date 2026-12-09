@@ -229,20 +229,20 @@ struct ChatView: View {
         .toolbar(.hidden, for: .navigationBar)
         // Above the scroll view, not over it: over it, the scroll view takes the clicks.
         .macHeader {
+            // As the phone's bar (the user asked): the list button where Back is, the name's
+            // capsule in the middle, the limit's ring or the balance on the right.
             ZStack {
-                Text(chat.meta.name)
-                    .font(.ui(16, .semibold))
-                    .foregroundStyle(Theme.text)
-                    .lineLimit(1)
+                titleButton
                 HStack {
                     if let sidebar = macSidebar, sidebar.wrappedValue == .detailOnly {
                         Button {
                             withAnimation { sidebar.wrappedValue = .all }
                         } label: {
                             Image(systemName: "sidebar.left")
-                                .font(.ui(17))
-                                .foregroundStyle(Theme.muted)
-                                .frame(width: 36, height: 36)
+                                .font(.ui(16, .medium))
+                                .foregroundStyle(Theme.text)
+                                .frame(width: 44, height: 44)
+                                .circleGlass()
                         }
                         .buttonStyle(.plain)
                         .keyboardShortcut("s", modifiers: [.command, .control])
@@ -255,41 +255,10 @@ struct ChatView: View {
             .padding(.horizontal, 14)
             .frame(height: 64)
             .background(Theme.ground)
-            .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 1) }
         }
         #else
         .toolbar {
-            ToolbarItem(placement: .principal) {
-                // A glass capsule with a second line, as Telegram's (the user asked): what Claude
-                // is doing, or the context's size in its level's color when it's idle (the user asked).
-                // A tap opens the session: the context and what to do with it (the user asked).
-                let state = chat.state
-                Button {
-                    Haptics.tap()
-                    panel = .session
-                } label: {
-                VStack(spacing: 1) {
-                    Text(chat.meta.name)
-                        .font(.ui(15, .semibold))
-                        .foregroundStyle(Theme.text)
-                    Text(state.status == "waiting" ? "Waiting for you"
-                         : state.status == "thinking" ? "Thinking…"
-                         : state.busy ? "Working…"
-                         : chat.meta.contextTokens.map { "\(($0 + 500) / 1000)k context" } ?? "New context")
-                        .font(.ui(11))
-                        .foregroundStyle(state.status == "waiting" ? Theme.attention : state.busy ? Theme.accent
-                                         : chat.meta.contextTokens.map { ContextLevel(tokens: $0).color } ?? Theme.muted)
-                        .contentTransition(.opacity)
-                        .animation(.smooth, value: state.status)
-                }
-                .lineLimit(1)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 5)
-                .titleGlass()
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("chat.title")
-            }
+            ToolbarItem(placement: .principal) { titleButton }
             // Its own glass circle: the bar's shared glass pads it into an oval (the user saw it).
             ToolbarItem(placement: .topBarTrailing) { menu }.ownGlass()
         }
@@ -314,24 +283,40 @@ struct ChatView: View {
 
     private var openRouter: Bool { ModelInfo.isOpenRouter(chat.meta.model ?? "") }
 
-    /// The context and the 5-hour limit at a glance; it opens the session panel.
-    private var menu: some View {
-        #if targetEnvironment(macCatalyst)
-        // In the chat's own header (the Mac's bar would flatten it to "208k").
-        Button {
-            panel = .all
+    /// The name in a glass capsule with a second line, as Telegram's (the user asked): what the agent
+    /// is doing, or the context's size in its level's color. A tap opens the session. The phone's
+    /// bar and the Mac's header both (the user asked the Mac to look as the phone does).
+    private var titleButton: some View {
+        let state = chat.state
+        return Button {
+            Haptics.tap()
+            panel = .session
         } label: {
-            SessionPill(tokens: chat.meta.contextTokens, used: chat.meta.contextUsed, fiveHour: store.limits?.fiveHour,
-                        balance: openRouter ? store.balance : nil, openRouter: openRouter)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 6)
-                .background(Theme.surface, in: Capsule())
-                .overlay(Capsule().strokeBorder(Theme.line))
+            VStack(spacing: 1) {
+                Text(chat.meta.name)
+                    .font(.ui(15, .semibold))
+                    .foregroundStyle(Theme.text)
+                Text(state.status == "waiting" ? "Waiting for you"
+                     : state.status == "thinking" ? "Thinking…"
+                     : state.busy ? "Working…"
+                     : chat.meta.contextTokens.map { "\(($0 + 500) / 1000)k context" } ?? "New context")
+                    .font(.ui(11))
+                    .foregroundStyle(state.status == "waiting" ? Theme.attention : state.busy ? Theme.accent
+                                     : chat.meta.contextTokens.map { ContextLevel(tokens: $0).color } ?? Theme.muted)
+                    .contentTransition(.opacity)
+                    .animation(.smooth, value: state.status)
+            }
+            .lineLimit(1)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 5)
+            .titleGlass()
         }
         .buttonStyle(.plain)
-        .accessibilityIdentifier("chat.menu")
-        .sessionSheet(self)
-        #else
+        .accessibilityIdentifier("chat.title")
+    }
+
+    /// The 5-hour limit's ring, or the OpenRouter balance; it opens the usage panel.
+    private var menu: some View {
         Button {
             Haptics.tap()
             panel = .limits
@@ -349,7 +334,6 @@ struct ChatView: View {
         .buttonStyle(.plain)
         .accessibilityIdentifier("chat.menu")
         .sessionSheet(self)
-        #endif
     }
 
     fileprivate func sessionPanel<V: View>(_ v: V) -> some View {
@@ -1743,73 +1727,17 @@ enum ContextLevel: Int, Comparable {
     }
 }
 
-/// Top right of the chat: the context in k and the 5-hour limit in percent, each with a small
-/// gauge and a caption under it. Opens the session panel.
-struct SessionPill: View {
-    let tokens: Int?
-    let used: Double?      // context share of the window
-    let fiveHour: Double?  // share of the 5-hour limit
-    /// OpenRouter chats show what is left there instead of the 5-hour limit.
-    var balance: Balance? = nil
-    var openRouter = false
-
-    var body: some View {
-        HStack(spacing: 10) {
-            stat(value: tokens.map { ChatView.tokens($0) } ?? "—", caption: "context",
-                 fraction: used, color: ContextLevel(tokens: tokens ?? 0).color)
-            Rectangle().fill(Theme.text.opacity(0.12)).frame(width: 1, height: 22)
-            if openRouter {
-                stat(value: balance.map { BalanceCoin.dollars($0.left) } ?? "—", caption: "balance",
-                     fraction: balance?.runwayFill, color: balance?.runwayColor ?? Theme.muted)
-            } else {
-                stat(value: fiveHour.map(ChatView.percent) ?? "—", caption: "5 hours",
-                     fraction: fiveHour, color: Self.limitColor(fiveHour ?? 0))
-            }
-        }
-        .padding(.horizontal, 6)
-        .animation(.smooth(duration: 0.5), value: tokens)
-        .animation(.smooth(duration: 0.5), value: fiveHour)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Context \(tokens.map { ChatView.tokens($0) } ?? "unknown"), 5-hour limit \(fiveHour.map(ChatView.percent) ?? "unknown")")
-    }
-
-    static func limitColor(_ f: Double) -> Color {
-        f >= 0.8 ? Theme.attention : f >= 0.5 ? Theme.yellow : Theme.accent
-    }
-
-    private func stat(value: String, caption: String, fraction: Double?, color: Color) -> some View {
-        HStack(spacing: 6) {
-            ZStack {
-                Circle().stroke(Theme.text.opacity(0.14), lineWidth: 2.5)
-                Circle()
-                    .trim(from: 0, to: min(1, max(fraction ?? 0, 0.03)))
-                    .stroke(color, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                    .opacity(fraction == nil ? 0 : 1)
-                    .shadow(color: color.opacity(0.6), radius: 3)
-            }
-            .frame(width: 15, height: 15)
-            VStack(alignment: .leading, spacing: -1) {
-                Text(value)
-                    .font(.ui(14, .semibold).monospacedDigit())
-                    .foregroundStyle(fraction == nil ? Theme.muted : Theme.text)
-                    .contentTransition(.numericText())
-                Text(caption.uppercased())
-                    .font(.ui(7.5, .semibold))
-                    .tracking(0.6)
-                    .foregroundStyle(fraction == nil ? Theme.faint : color.opacity(0.85))
-            }
-            .fixedSize()
-        }
-    }
-}
-
 /// The 5-hour limit as a ring with its percent inside: the session panel's round button.
 struct LimitRing: View {
     let fiveHour: Double?
 
+    /// Mint, yellow from 50%, pink from 80%.
+    static func limitColor(_ f: Double) -> Color {
+        f >= 0.8 ? Theme.attention : f >= 0.5 ? Theme.yellow : Theme.accent
+    }
+
     var body: some View {
-        let color = SessionPill.limitColor(fiveHour ?? 0)
+        let color = LimitRing.limitColor(fiveHour ?? 0)
         ZStack {
             Circle().inset(by: 1.5).stroke(Theme.text.opacity(0.14), lineWidth: 2.5)
             Circle().inset(by: 1.5)
@@ -1925,7 +1853,7 @@ struct SessionSheet: View {
                 }
                 if part != .session, !openRouter, let l = limits, let f = l.fiveHour {
                     Meter(title: "Current session", value: ChatView.percent(f) + " used", fraction: f,
-                          note: l.fiveHourResets.map { "Resets at " + TimeStamp.clock($0) + Self.inTime($0) }, tint: SessionPill.limitColor(f))
+                          note: l.fiveHourResets.map { "Resets at " + TimeStamp.clock($0) + Self.inTime($0) }, tint: LimitRing.limitColor(f))
                 }
                 if part != .session, !openRouter, let l = limits, let w = l.week {
                     Meter(title: "This week", value: ChatView.percent(w) + " used", fraction: w,

@@ -127,8 +127,10 @@ of landscape comes out sideways and cut). The user's iPad is a 2018 iPad Pro 12.
 simulator "iPad Pro 12.9 (3rd gen)" (iOS 26.5) is it. The app needs iOS 18 (ScrollPosition,
 zoom transitions); an iOS 17 port was started for a 2017 iPad and dropped when it turned out
 to be the 2018 one.
-On the Mac the chat has its own header (`macHeader`: the name, the session pill) instead of the
-navigation bar, which turned the pill into a system button showing only "208k". Sheets get a
+On the Mac the chat has its own header (`macHeader`) instead of the navigation bar, which turned
+custom items into system buttons (a pill showed only "208k"). Since Dec 10 it looks as the phone's
+bar (the user asked): the list button in a glass circle where Back is, `titleButton` (the name's
+capsule) in the middle, `menu` (the ring or the balance coin) on the right; `SessionPill` is gone. Sheets get a
 close button and Escape there (`macCloseButton`), since they don't swipe away. With the header
 instead of the bar, the split view's "show the list" button is gone too: the header draws it
 (`macSidebar` in the environment, Ctrl-Cmd-S). XCUITest clicks on
@@ -289,9 +291,7 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
 - The chat's bar on the phone (the user asked, after Telegram): the name in a glass capsule with
   a second line, what Claude is doing or the context's size in its level's color; top right a
   round button, `LimitRing`, the 5-hour limit's ring with the percent inside. The name opens the
-  session panel without the limits, the ring only the limits (`SessionSheet.Part`). The Mac's header
-  keeps `SessionPill`: two gauges with values and captions, the context in k and the 5-hour
-  limit in percent ("—" while unknown). The context is colored by `ContextLevel` from its size in tokens, not
+  session panel without the limits, the ring only the limits (`SessionSheet.Part`). The Mac's header is the same since Dec 10. The context is colored by `ContextLevel` from its size in tokens, not
   its share of the window: green under 100k, blue to 250k, yellow to 500k, red above, because
   every step re-reads the whole context (from the cache, at 5% of the input price on Opus 5.5,
   which has no long-context price tier), so a step's cost to the limits grows with the size.
