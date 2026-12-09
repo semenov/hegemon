@@ -781,6 +781,7 @@ struct WorkingLine: View {
 // MARK: - Questions and permissions
 
 struct AskCard: View {
+    @Environment(AppStore.self) private var store
     let item: Item
     let chat: ChatModel
     @State private var picked: [String: Set<String>] = [:]
@@ -892,11 +893,18 @@ struct AskCard: View {
     @ViewBuilder
     private func permission(pending: Bool) -> some View {
         let info = ToolInfo(Item(id: item.id, kind: "tool", tool: item.tool, input: item.input))
+        // An OpenRouter chat's question comes from our gate (gate.go), with its reason in text.
+        let openRouter = ModelInfo.isOpenRouter(chat.meta.model ?? "")
+        let who = openRouter ? Models.label((chat.meta.model, chat.meta.modelId), list: store.models) : "Claude"
         VStack(alignment: .leading, spacing: 10) {
-            Text("Claude wants to: " + info.title.lowercasedFirst)
+            Text(who + " wants to: " + info.title.lowercasedFirst)
                 .font(.ui(16, .semibold)).foregroundStyle(Theme.text)
-            if let d = info.detail ?? item.text, !d.isEmpty {
+            if let d = info.detail ?? (openRouter ? nil : item.text), !d.isEmpty {
                 OutputBox(text: d, color: Theme.codeText, limit: 10)
+            }
+            if openRouter, let why = item.text, !why.isEmpty {
+                Label(why, systemImage: "shield.lefthalf.filled")
+                    .font(.ui(14)).foregroundStyle(Theme.muted)
             }
             if pending {
                 HStack(spacing: 10) {

@@ -642,7 +642,20 @@ func (c *Chat) ocPermission(raw json.RawMessage) {
 	json.Unmarshal(raw, &r)
 	c.mu.Lock()
 	request, dir := c.lastRequest(), c.projectDir()
+	// The whole command as the model wrote it: the request's resources are its pieces without
+	// the && and | between them, and the gate took "brew info ... | head" for an install.
+	command := ""
+	if it := c.item(c.tools[r.Source.ID]); it != nil && r.Action == "shell" {
+		var in struct {
+			Command string `json:"command"`
+		}
+		json.Unmarshal(it.Input, &in)
+		command = in.Command
+	}
 	c.mu.Unlock()
+	if command != "" {
+		r.Resources = []string{command}
+	}
 	g := gateAction{Dir: dir, Request: request, Action: r.Action, Resources: r.Resources}
 	for _, f := range r.Metadata.Files {
 		g.Patch += f.Patch
