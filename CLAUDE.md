@@ -58,6 +58,8 @@ xcodebuild -scheme Hegemon -configuration Debug -destination 'platform=iOS Simul
 xcodebuild -scheme Hegemon -configuration Debug -destination 'id=00008140-0011744E3EDB001C' -derivedDataPath build/device -allowProvisioningUpdates build
 xcrun devicectl device install app --device 00008140-0011744E3EDB001C build/device/Build/Products/Debug-iphoneos/Hegemon.app
 xcrun devicectl device process launch --device 00008140-0011744E3EDB001C --terminate-existing ai.semenov.hegemon
+# the user's iPad (2018 iPad Pro 12.9"): 00008027-0018511C1E11002E, the same three commands with its id
+# (registered Dec 10; a new device needs -allowProvisioningDeviceRegistration on the first build)
 # the Mac app (Mac Catalyst, iPad idiom so the navigation bar stays in the window as on the phone)
 xcodebuild -scheme Hegemon -configuration Debug -destination 'platform=macOS,variant=Mac Catalyst' -derivedDataPath build/mac -allowProvisioningUpdates build
 pkill -f Applications/Hegemon.app; rm -rf /Applications/Hegemon.app && ditto build/mac/Build/Products/Debug-maccatalyst/Hegemon.app /Applications/Hegemon.app && open /Applications/Hegemon.app
