@@ -258,9 +258,9 @@ struct ChatView: View {
         }
         #else
         .toolbar {
-            ToolbarItem(placement: .principal) { titleButton }
+            ToolbarItem(placement: .principal) { titleButton.padBarDrop() }
             // Its own glass circle: the bar's shared glass pads it into an oval (the user saw it).
-            ToolbarItem(placement: .topBarTrailing) { menu }.ownGlass()
+            ToolbarItem(placement: .topBarTrailing) { menu.padBarDrop() }.ownGlass()
         }
         #endif
         .alert("Couldn't rename", isPresented: Binding(get: { renameError != nil }, set: { if !$0 { renameError = nil } })) {
@@ -2221,6 +2221,12 @@ extension View {
 }
 
 extension View {
+    /// The iPad's status bar is short (24 pt, the phone's 62), and the bar's 44-pt items sat
+    /// right under the battery (the user saw the ring crowd it): a little lower there.
+    func padBarDrop() -> some View {
+        offset(y: UIDevice.current.userInterfaceIdiom == .pad ? 6 : 0)
+    }
+
     @ViewBuilder func circleGlass() -> some View {
         if #available(iOS 26, *) {
             glassEffect(.regular.interactive(), in: .circle)
