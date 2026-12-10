@@ -361,18 +361,29 @@ actor RelayConnection {
     /// Runs `op`, closing the socket if it takes longer than `seconds`. Closing is what ends the
     /// wait: a WebSocket's send and receive don't stop when their task is cancelled.
     static func within<T: Sendable>(_ seconds: TimeInterval, on socket: any RelaySocket,
-                                    _ op: @Sendable () async throws -> T) async throws -> T {
-        let late = OSAllocatedUnfairLock(initialState: false)
-        let watchdog = Task {
-            guard (try? await Task.sleep(for: .seconds(seconds))) != nil else { return }
-            late.withLock { $0 = true }
-            socket.close()
+                                    _ op: @escaping @Sendable () async throws -> T) async throws -> T {
+        // A race, not "close the socket and wait for op to fail": a ping sent just before iOS
+        // suspended the app never heard back, not even after the socket was closed, and the
+        // reconnect loop waited on it for good (the list said "Connecting" while the chats
+        // worked; the iPhone, Dec 10). Whichever ends first answers; the other is let go.
+        let waiting = OSAllocatedUnfairLock<CheckedContinuation<T, Error>?>(initialState: nil)
+        @Sendable func finish(_ result: Result<T, Error>) -> Bool {
+            guard let c = waiting.withLock({ c in defer { c = nil }; return c }) else { return false }
+            c.resume(with: result)
+            return true
         }
-        defer { watchdog.cancel() }
-        do {
-            return try await op()
-        } catch {
-            throw late.withLock { $0 } ? RelayError.timeout : error
+        var work: Task<Void, Never>?
+        var watchdog: Task<Void, Never>?
+        defer { work?.cancel(); watchdog?.cancel() }
+        return try await withCheckedThrowingContinuation { (c: CheckedContinuation<T, Error>) in
+            waiting.withLock { $0 = c }
+            work = Task {
+                do { _ = finish(.success(try await op())) } catch { _ = finish(.failure(error)) }
+            }
+            watchdog = Task {
+                guard (try? await Task.sleep(for: .seconds(seconds))) != nil else { return }
+                if finish(.failure(RelayError.timeout)) { socket.close() }
+            }
         }
     }
 
