@@ -297,16 +297,29 @@ struct ChatView: View {
                     .font(.ui(15, .semibold))
                     .foregroundStyle(Theme.text)
                 let bg = state.background?.count ?? 0
-                Text(state.status == "waiting" ? "Waiting for you"
-                     : state.status == "thinking" ? "Thinking…"
-                     : state.busy ? "Working…"
-                     : bg > 0 ? "\(bg) in background"
-                     : chat.meta.contextTokens.map { "\(($0 + 500) / 1000)k context" } ?? "New context")
-                    .font(.ui(11))
-                    .foregroundStyle(state.status == "waiting" ? Theme.attention : state.busy || bg > 0 ? Theme.accent
-                                     : chat.meta.contextTokens.map { ContextLevel(tokens: $0).color } ?? Theme.muted)
+                HStack(spacing: 5) {
+                    Text(state.status == "waiting" ? "Waiting for you"
+                         : state.status == "thinking" ? "Thinking…"
+                         : state.busy ? "Working…"
+                         : chat.meta.contextTokens.map { "\(($0 + 500) / 1000)k context" } ?? "New context")
+                        .foregroundStyle(state.status == "waiting" ? Theme.attention : state.busy ? Theme.accent
+                                         : chat.meta.contextTokens.map { ContextLevel(tokens: $0).color } ?? Theme.muted)
+                    // What runs in the background, beside the context (the user wanted to keep
+                    // seeing it): the list row's timer, with the count.
+                    if bg > 0 {
+                        HStack(spacing: 2) {
+                            Image(systemName: "timer")
+                            Text("\(bg)")
+                        }
+                        .foregroundStyle(Theme.accent)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("\(bg) in background")
+                    }
+                }
+                    .font(.ui(11).monospacedDigit())
                     .contentTransition(.opacity)
                     .animation(.smooth, value: state.status)
+                    .animation(.smooth, value: bg)
             }
             .lineLimit(1)
             .padding(.horizontal, 16)

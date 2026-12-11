@@ -421,7 +421,8 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   background), `task_progress`, `task_updated`, `task_notification` (status, summary, output
   file, duration; an agent's report). The card keeps a timer while it runs, then gets the
   output's tail (or the report), the real duration, "exit N" in red or "stopped". The name's
-  second line says "N in background", the list row a mint timer; the session panel lists them
+  second line keeps the context and adds a mint timer with the count (the user wanted the
+  context to stay), the list row the same timer; the session panel lists them
   with Stop (`POST /api/chats/:id/stoptask` → the control request `stop_task`). `reapIdle`
   leaves Claude up while any runs (it used to stop it after 20 minutes with monitors running).
   A task ending while Claude is idle leaves a notice before the answer Claude starts by itself;
