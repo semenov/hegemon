@@ -140,6 +140,17 @@ struct ProjectSheet: View {
                 .buttonStyle(.plain)
                 .disabled(folder == nil)
                 .accessibilityIdentifier("project.delete")
+                // On the button, not the panel: iOS 26 shows it as a popover pointing at what it's on.
+                .confirmationDialog("Delete \(name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                    Button(folder?.exists == true && folder?.deletable == true ? "Move to Trash" : "Delete", role: .destructive) {
+                        Task {
+                            let e = if let sketch { await store.delete(sketch) } else { await store.deleteProject(name) }
+                            if let e { error = e } else { done(nil) }
+                        }
+                    }
+                } message: {
+                    Text(SessionSheet.deleteNote(folder, chat: chatID != nil))
+                }
             }
         }
         .padding(.horizontal, 22)
@@ -181,16 +192,6 @@ struct ProjectSheet: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("The folder moves from ~/Sketches to your projects under this name. The conversation goes on there.")
-        }
-        .confirmationDialog("Delete \(name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button(folder?.exists == true && folder?.deletable == true ? "Move to Trash" : "Delete", role: .destructive) {
-                Task {
-                    let e = if let sketch { await store.delete(sketch) } else { await store.deleteProject(name) }
-                    if let e { error = e } else { done(nil) }
-                }
-            }
-        } message: {
-            Text(SessionSheet.deleteNote(folder, chat: chatID != nil))
         }
         .alert("Couldn't do that", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
             Button("OK") {}

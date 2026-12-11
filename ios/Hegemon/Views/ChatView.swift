@@ -1956,6 +1956,12 @@ struct SessionSheet: View {
                     .disabled(chat.state.busy)
                     .opacity(chat.state.busy ? 0.4 : 1)
                     .accessibilityIdentifier("session.reset")
+                    // On the button, not the panel: iOS 26 shows it as a popover pointing at what it's on.
+                    .confirmationDialog("Start a new session?", isPresented: $confirmReset, titleVisibility: .visible) {
+                        Button("Start fresh", role: .destructive) { act(.reset) }
+                    } message: {
+                        Text("Claude forgets this conversation. The history stays here, and the old session stays on the Mac.")
+                    }
                     if !chat.meta.project.isEmpty {
                         divider
                         row("Rename", icon: "pencil", color: Theme.text,
@@ -2031,6 +2037,11 @@ struct SessionSheet: View {
                     .disabled(askingFolder || chat.state.busy)
                     .opacity(chat.state.busy ? 0.4 : 1)
                     .accessibilityIdentifier("session.delete")
+                    .confirmationDialog("Delete \(chat.meta.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                        Button(folder?.exists == true && folder?.deletable == true ? "Move to Trash" : "Delete", role: .destructive) { act(.delete) }
+                    } message: {
+                        Text(Self.deleteNote(folder, chat: true))
+                    }
                 }
             }
         }
@@ -2044,11 +2055,6 @@ struct SessionSheet: View {
         .presentationDragIndicator(.visible)
         .presentationBackground(Theme.surface)
         .presentationCornerRadius(28)
-        .confirmationDialog("Start a new session?", isPresented: $confirmReset, titleVisibility: .visible) {
-            Button("Start fresh", role: .destructive) { act(.reset) }
-        } message: {
-            Text("Claude forgets this conversation. The history stays here, and the old session stays on the Mac.")
-        }
         .alert("Make it a project", isPresented: $naming) {
             TextField("name", text: $projectName)
                 .textInputAutocapitalization(.never)
@@ -2068,11 +2074,6 @@ struct SessionSheet: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("The folder " + (chat.meta.idea == true ? "in ~/Sketches" : "in your projects") + " gets the new name, and Claude goes on with the conversation there.")
-        }
-        .confirmationDialog("Delete \(chat.meta.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button(folder?.exists == true && folder?.deletable == true ? "Move to Trash" : "Delete", role: .destructive) { act(.delete) }
-        } message: {
-            Text(Self.deleteNote(folder, chat: true))
         }
     }
 
