@@ -107,7 +107,9 @@ type ChatMeta struct {
 	Engine string `json:"engine,omitempty"`
 	// When the last answer ended, and when someone last read the chat on any device (unix ms;
 	// unread.go): a chat answered after it was read is unread.
-	AnsweredAt int64 `json:"answered_at,omitempty"`
+	// The conversation so far for the next message, after a switch to the other engine (handoff.go).
+	Handoff    string `json:"handoff,omitempty"`
+	AnsweredAt int64  `json:"answered_at,omitempty"`
 	ReadAt     int64 `json:"read_at,omitempty"`
 }
 

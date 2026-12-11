@@ -575,6 +575,9 @@ func (c *Chat) ocSend(itemID string, in messageIn, paths []string) (int, any) {
 	var msg struct {
 		ID string `json:"id"`
 	}
+	if c.meta.Handoff != "" { // after a switch from Claude: the conversation so far (handoff.go)
+		text = c.meta.Handoff + "\n\n" + text
+	}
 	if err := s.call("POST", "/api/session/"+c.meta.Session+"/prompt", map[string]any{"text": text}, &msg); err != nil {
 		c.queued = c.queued[:len(c.queued)-1]
 		it.State = "failed"
@@ -582,6 +585,7 @@ func (c *Chat) ocSend(itemID string, in messageIn, paths []string) (int, any) {
 		return 500, errBody("couldn't reach opencode: " + err.Error())
 	}
 	c.ocInbox[msg.ID] = itemID
+	c.meta.Handoff = ""
 	c.meta.Updated = time.Now()
 	c.lastUse = time.Now()
 	if !c.busy() {

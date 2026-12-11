@@ -358,6 +358,10 @@ func sendMessage(id string, body json.RawMessage) (int, any) {
 			refs = append(refs, FileRef{Name: filepath.Base(paths[i]), Size: f.Size})
 		}
 	}
+	handoff := c.meta.Handoff != "" && !strings.HasPrefix(strings.TrimSpace(in.Text), "/") // not before a command
+	if handoff { // after a switch from OpenRouter: the conversation so far (handoff.go)
+		content = append([]map[string]any{{"type": "text", "text": c.meta.Handoff}}, content...)
+	}
 	if strings.TrimSpace(in.Text) != "" {
 		content = append(content, map[string]any{"type": "text", "text": in.Text})
 	}
@@ -366,6 +370,9 @@ func sendMessage(id string, body json.RawMessage) (int, any) {
 	c.queued = append(c.queued, itemID)
 	if err := c.proc.write(map[string]any{"type": "user", "message": map[string]any{"role": "user", "content": content}}); err != nil {
 		return 500, errBody("couldn't reach Claude: " + err.Error())
+	}
+	if handoff {
+		c.meta.Handoff = ""
 	}
 	c.meta.Updated = time.Now()
 	c.lastUse = time.Now()
@@ -513,12 +520,9 @@ func patchChat(id string, body json.RawMessage) (int, any) {
 		c.meta.Title, c.meta.Titled = clip(oneLine(*in.Title), 80), true
 	}
 	if in.Model != nil && *in.Model != c.meta.Model {
-		// The history lives in each engine: a chat stays with Claude or with opencode.
+		// The history lives in each engine: the other one starts its own session (handoff.go).
 		if isOC(*in.Model) != (c.meta.Engine == "opencode") {
-			if c.meta.Engine == "opencode" {
-				return 400, errBody("This chat runs on OpenRouter: Claude models are for a new chat")
-			}
-			return 400, errBody("OpenRouter models are for a new chat: this one runs on Claude")
+			return c.switchEngine(*in.Model, modelLabel(*in.Model, ""))
 		}
 		if c.meta.Engine == "opencode" {
 			if err := c.ocSetModel(*in.Model); err != nil {
@@ -534,14 +538,9 @@ func patchChat(id string, body json.RawMessage) (int, any) {
 			}
 			c.proc.control(map[string]any{"subtype": "set_model", "model": m})
 		}
-		label := *in.Model
-		if label == "" {
+		label := modelLabel(*in.Model, c.meta.Engine)
+		if *in.Model == "" {
 			label = "the default model"
-		}
-		for _, m := range append(availableModels(), ocModels...) {
-			if m.Value == *in.Model && m.Value != "default" {
-				label = m.Name // Sonnet 5.5
-			}
 		}
 		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "Switched to " + label})
 	}

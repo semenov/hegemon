@@ -246,8 +246,14 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   queue is explicit there (`inbox.delivered` with the id the prompt returned). The engine is
   chosen when the chat starts, by a model value `or:<OpenRouter id>` (`ocModels`: DeepSeek
   Flash, GLM Flash, MiniMax Flash (opencode's most used on OpenRouter, Dec 9), DeepSeek Pro, Kimi Pro, appended to `GET /api/models` with `engine`): the history lives
-  in each agent, so a chat stays with its engine (a new chat's menu is two items, Claude › and OpenRouter ›, the user asked; a chat's menu shows only its own engine's models; switching between
-  engines would go through a summary, offered, not built). opencode has no auto mode (fixed
+  in each agent (a new chat's menu is two items, Claude › and OpenRouter ›, the user asked). A
+  chat's menu has its own engine's models and the other's in a submenu (the user asked, Dec 11;
+  `backend/handoff.go`): picking one is confirmed, then the other engine starts a session of its
+  own in the same folder, and the conversation since the last fresh start (from the last
+  compact's summary, the latest ~48k chars: messages, answers, a line per tool step) goes to it
+  as `meta.handoff`, a block before the next message (for Claude a separate text block, so its
+  echo still matches the user's text). Checked both ways: each knew a code word and a file the
+  other had made. `TOWER_SEND_SWITCH=<model>` in `TestSend`; `SwitchEngine` drives the menu. opencode has no auto mode (fixed
   rules; out of the box `allow * *`), so sessions ask for shell and outside-the-folder steps and
   the gate decides as Claude's auto mode would: DeepSeek Flash on OpenRouter, ~0.8 s and
   $0.00005 a call, its cost added to the turn; what it won't allow, or can't decide, is an ask

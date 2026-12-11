@@ -367,6 +367,10 @@ func TestSend(t *testing.T) {
 	}
 	clientID := fmt.Sprint(time.Now().UnixNano())
 	chat := os.Getenv("TOWER_SEND_CHAT")
+	if m := os.Getenv("TOWER_SEND_SWITCH"); m != "" && chat != "" { // another model, maybe the other engine (handoff.go)
+		r := p.call(t, "PATCH", "/api/chats/"+chat, map[string]any{"model": m})
+		fmt.Println("SWITCH", r["status"], r["body"].(map[string]any)["engine"])
+	}
 	if chat != "" {
 		p.call(t, "POST", "/api/chats/"+chat+"/messages", map[string]any{"text": text, "images": images, "files": files, "client_id": clientID})
 	} else {

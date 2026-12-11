@@ -1063,6 +1063,8 @@ struct Composer: View {
     @State private var files: [FileAttachment] = []
     @State private var importing = false
     @State private var fileError: String?
+    /// A model of the other engine, picked in a chat: asked before switching.
+    @State private var switchTo: ModelInfo?
     @State private var picks: [PhotosPickerItem] = []
     @FocusState private var focused: Bool
     @Namespace private var ns
@@ -1146,8 +1148,9 @@ struct Composer: View {
                 if let d = x.description { Text(d) }
             }
         }
-        // OpenRouter models run in opencode, Claude's in Claude Code, and a chat's history stays
-        // in its engine: a new chat offers both, a chat only its own engine's.
+        // OpenRouter models run in opencode, Claude's in Claude Code. A new chat offers both; a
+        // chat its own engine's, and the other's in a submenu: picking one is confirmed, since it
+        // starts a session there that gets the conversation so far (backend/handoff.go).
         let claude = list.filter { !$0.openRouter }
         let openRouter = list.filter(\.openRouter)
         let onOpenRouter = ModelInfo.isOpenRouter(chosen)
@@ -1167,8 +1170,21 @@ struct Composer: View {
                 }
             } else if onOpenRouter {
                 ForEach(openRouter) { item($0) }
+                Menu(busy ? "Claude · once it stops" : "Claude") {
+                    ForEach(claude) { x in Button(x.value == "default" ? "Default" : x.displayName) { switchTo = x } }
+                }
+                .disabled(busy)
             } else {
                 claudeItems()
+                if !openRouter.isEmpty {
+                    Menu(busy ? "OpenRouter · once it stops" : "OpenRouter") {
+                        ForEach(openRouter) { x in Button { switchTo = x } label: {
+                            Text(x.displayName)
+                            if let d = x.description { Text(d) }
+                        } }
+                    }
+                    .disabled(busy)
+                }
             }
         } label: {
             Text(m.label)
@@ -1379,6 +1395,19 @@ struct Composer: View {
         .alert("Can't attach", isPresented: Binding(get: { fileError != nil }, set: { if !$0 { fileError = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(fileError ?? "") }
+        .confirmationDialog(switchTo.map { "Switch to \($0.value == "default" ? "Claude" : $0.displayName)?" } ?? "",
+                            isPresented: Binding(get: { switchTo != nil }, set: { if !$0 { switchTo = nil } }),
+                            titleVisibility: .visible) {
+            Button("Switch") {
+                if let x = switchTo { model?.set(x.value == "default" ? "" : x.value) }
+                switchTo = nil
+            }
+            Button("Cancel", role: .cancel) { switchTo = nil }
+        } message: {
+            Text(switchTo?.openRouter == true
+                 ? "It starts its own session on OpenRouter, in the same folder. This conversation goes to it with your next message; it's paid from your OpenRouter balance."
+                 : "Claude starts its own session, in the same folder. This conversation goes to it with your next message.")
+        }
         .onChange(of: picks) { load() }
         .onChange(of: dictation.phase) {
             if dictation.phase == .idle, sendAfterDictation {
