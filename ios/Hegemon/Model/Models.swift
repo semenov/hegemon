@@ -84,12 +84,50 @@ struct Item: Codable, Identifiable, Equatable, Sendable {
     var error: String?
     /// compact: what Claude remembers from before, its own summary.
     var summary: String?
+    /// tool: run in the background (a command or an agent), and how that went.
+    var bg: Background?
 
     enum CodingKeys: String, CodingKey {
-        case id, kind, text, state, ts, images, files, tool, input, result, pictures, parent, answer, error, summary, turns
+        case id, kind, text, state, ts, images, files, tool, input, result, pictures, parent, answer, error, summary, turns, bg
         case toolId = "tool_id", inputRaw = "input_raw", requestId = "request_id"
         case durationMs = "duration_ms", costUsd = "cost_usd"
     }
+}
+
+/// A tool's background task (backend/background.go): running, then completed, failed, killed
+/// (Claude stopped it) or stopped (Claude itself went away).
+struct Background: Codable, Equatable, Sendable {
+    var task: String
+    var type: String?
+    var status: String
+    var summary: String?
+    var tokens: Int?
+    var steps: Int?
+    var lastTool: String?
+
+    enum CodingKeys: String, CodingKey {
+        case task, type, status, summary, tokens, steps
+        case lastTool = "last_tool"
+    }
+
+    var running: Bool { status == "running" }
+    /// From the summary, "… completed (exit code 0)" / "… failed (exit code 1)".
+    var exitCode: Int? {
+        guard let s = summary, let r = s.range(of: "exit code ") else { return nil }
+        return Int(s[r.upperBound...].prefix { $0.isNumber || $0 == "-" })
+    }
+}
+
+/// One of what runs in the background now, from the chat's state.
+struct BgTask: Codable, Equatable, Sendable, Identifiable {
+    var task: String
+    var type: String
+    var description: String?
+    var start: Double?
+    var item: String?
+
+    var id: String { task }
+    var started: Date? { start.map { Date(timeIntervalSince1970: $0 / 1000) } }
 }
 
 /// A file attached to a message: saved on the Mac beside the chat.
@@ -109,9 +147,10 @@ struct ChatState: Codable, Equatable, Sendable {
     var outputTokens: Int?
     var running: Bool = false
     var queued: Int?
+    var background: [BgTask]?
 
     enum CodingKeys: String, CodingKey {
-        case status, activity, since, running, queued
+        case status, activity, since, running, queued, background
         case turnStart = "turn_start", thinkingTokens = "thinking_tokens", outputTokens = "output_tokens"
     }
 

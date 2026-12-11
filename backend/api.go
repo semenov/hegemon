@@ -300,7 +300,7 @@ func sendMessage(id string, body json.RawMessage) (int, any) {
 		return 400, errBody("Empty message")
 	}
 	c.unarchive() // writing to an archived chat brings it back
-	markRead(id) // whoever writes has read it
+	markRead(id)  // whoever writes has read it
 	// Files first, outside the chat's lock: fetching them from the relay takes a while.
 	var paths []string
 	if len(in.Files) > 0 {
@@ -359,7 +359,7 @@ func sendMessage(id string, body json.RawMessage) (int, any) {
 		}
 	}
 	handoff := c.meta.Handoff != "" && !strings.HasPrefix(strings.TrimSpace(in.Text), "/") // not before a command
-	if handoff { // after a switch from OpenRouter: the conversation so far (handoff.go)
+	if handoff {                                                                           // after a switch from OpenRouter: the conversation so far (handoff.go)
 		content = append([]map[string]any{{"type": "text", "text": c.meta.Handoff}}, content...)
 	}
 	if strings.TrimSpace(in.Text) != "" {
@@ -564,6 +564,7 @@ func resetChat(id string) (int, any) {
 	if c.proc != nil {
 		c.proc.stop()
 		c.proc = nil // it is idle; its exit has nothing to finish
+		c.endBackground()
 	}
 	c.meta.Session = newUUID()
 	if c.meta.Engine == "opencode" {
@@ -676,7 +677,7 @@ func reapIdle() {
 	for range time.Tick(time.Minute) {
 		for _, c := range allChats() {
 			c.mu.Lock()
-			if c.proc != nil && !c.busy() && time.Since(c.lastUse) > 20*time.Minute {
+			if c.proc != nil && !c.busy() && !c.busyInBackground() && time.Since(c.lastUse) > 20*time.Minute {
 				log.Printf("chat %s: idle, stopping claude", c.meta.ID[:8])
 				c.proc.stop()
 			}

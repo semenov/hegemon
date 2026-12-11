@@ -35,6 +35,7 @@ type Item struct {
 	Result   string          `json:"result,omitempty"`
 	Pictures int             `json:"pictures,omitempty"` // in the result, kept as images/<chat>/<item>-<n>
 	Parent   string          `json:"parent,omitempty"`   // tool_use id of the subagent this belongs to
+	Bg       *Background     `json:"bg,omitempty"`       // run in the background (background.go)
 	// ask
 	RequestID string `json:"request_id,omitempty"`
 	Answer    string `json:"answer,omitempty"`
@@ -70,6 +71,7 @@ type ChatState struct {
 	OutputTokens   int        `json:"output_tokens,omitempty"`
 	Running        bool       `json:"running"` // a claude process is up
 	Queued         int        `json:"queued,omitempty"`
+	Background     []BgTask   `json:"background,omitempty"` // what runs in the background now
 }
 
 type ChatMeta struct {
@@ -110,7 +112,7 @@ type ChatMeta struct {
 	// The conversation so far for the next message, after a switch to the other engine (handoff.go).
 	Handoff    string `json:"handoff,omitempty"`
 	AnsweredAt int64  `json:"answered_at,omitempty"`
-	ReadAt     int64 `json:"read_at,omitempty"`
+	ReadAt     int64  `json:"read_at,omitempty"`
 }
 
 // session is the Claude session this chat talks to.
@@ -149,6 +151,7 @@ type Chat struct {
 	streamed  map[string]bool      // assistant message ids seen as stream events
 	tools     map[string]string    // tool_use id → item id
 	asks      map[string]string    // control request id → item id
+	bgItems   map[string]string    // background task id → the tool item that started it
 	queued    []string             // user item ids not yet picked up by Claude
 	lines     int                  // lines read from Claude, to tell whether anything came since
 	ocInbox   map[string]string    // opencode: its message id → our user item, until delivered
@@ -209,6 +212,8 @@ func loadChats() {
 				it.State, it.InputRaw = "interrupted", ""
 			case it.Kind == "ask" && it.State == "pending":
 				it.State = "cancelled"
+			case it.Kind == "tool" && it.Bg != nil && it.Bg.Status == "running":
+				it.Bg.Status = "stopped"
 			case (it.Kind == "text" || it.Kind == "thinking") && it.State == "streaming":
 				it.State = "done"
 			}
@@ -307,7 +312,7 @@ func fixResumedCosts() {
 func newChat(meta ChatMeta) *Chat {
 	return &Chat{
 		meta: meta, index: map[string]int{}, subs: map[*subscriber]struct{}{},
-		streamed: map[string]bool{}, tools: map[string]string{}, asks: map[string]string{}, ocInbox: map[string]string{},
+		streamed: map[string]bool{}, tools: map[string]string{}, asks: map[string]string{}, bgItems: map[string]string{}, ocInbox: map[string]string{},
 		ocForms: map[string][]ocField{},
 		state:   ChatState{Status: "idle", Since: time.Now()}, lastUse: time.Now(),
 	}

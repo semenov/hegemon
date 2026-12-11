@@ -193,27 +193,57 @@ struct ToolCard: View {
     /// counts the lines instead (ToolInfo), and the text is a tap away.
     private var liveBody: Bool {
         item.tool == "TodoWrite"
-            || ((item.tool == "Task" || item.tool == "Agent") && item.state == "running")
+            || ((item.tool == "Task" || item.tool == "Agent") && running)
+    }
+
+    /// Still at it: the call itself, or what it left running in the background.
+    private var running: Bool { item.state == "running" || item.bg?.running == true }
+
+    /// A background command that ended badly: failed, or exited with an error code.
+    private var bgFailed: Bool {
+        guard let bg = item.bg else { return false }
+        return bg.status == "failed" || (bg.exitCode ?? 0) != 0
     }
 
     private var tint: Color {
+        if bgFailed { return Theme.red }
         switch item.state {
-        case "error", "denied": Theme.red
-        case "interrupted": Theme.muted
-        default: Theme.accent
+        case "error", "denied": return Theme.red
+        case "interrupted": return Theme.muted
+        default: return Theme.accent
         }
     }
 
     @ViewBuilder private var status: some View {
         HStack(spacing: 7) {
+            if let bg = item.bg { bgLabel(bg) }
             elapsed
             mark
         }
     }
 
+    /// "background" while it runs there; how it ended when that isn't plain success.
+    @ViewBuilder private func bgLabel(_ bg: Background) -> some View {
+        let text: String? = switch bg.status {
+        case "running": "background"
+        case "killed": "stopped by Claude"
+        case "stopped": "stopped"
+        default: bgFailed ? (bg.exitCode.map { "exit \($0)" } ?? "failed") : nil
+        }
+        if let text {
+            Text(text)
+                .font(.ui(12, .medium))
+                .foregroundStyle(bgFailed ? Theme.red.opacity(0.9) : Theme.faint)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 2.5)
+                .background(Theme.raised, in: .capsule)
+                .accessibilityIdentifier("tool.bg")
+        }
+    }
+
     /// How long the tool ran (from the Mac), or has been running: counted live after a few seconds.
     @ViewBuilder private var elapsed: some View {
-        if item.state == "running", let ts = item.ts {
+        if running, let ts = item.ts {
             TimelineView(.periodic(from: .now, by: 1)) { ctx in
                 let ms = Int(ctx.date.timeIntervalSince(ts) * 1000)
                 if ms >= 3000 { durationText(ms) }
@@ -232,6 +262,23 @@ struct ToolCard: View {
     }
 
     @ViewBuilder private var mark: some View {
+        if let bg = item.bg, !bg.running, item.state == "done" {
+            switch bg.status {
+            case "completed" where !bgFailed:
+                Image(systemName: "checkmark").font(.ui(12, .bold)).foregroundStyle(Theme.green.opacity(0.85))
+            case "completed", "failed":
+                Image(systemName: "exclamationmark.triangle.fill").font(.ui(12)).foregroundStyle(Theme.red)
+            default:
+                Image(systemName: "stop.circle").font(.ui(12)).foregroundStyle(Theme.muted)
+            }
+        } else if running {
+            Beacon(mode: .working, size: 7)
+        } else {
+            plainMark
+        }
+    }
+
+    @ViewBuilder private var plainMark: some View {
         switch item.state {
         case "streaming", "running":
             Beacon(mode: .working, size: 7)
@@ -252,7 +299,13 @@ struct ToolCard: View {
             switch item.tool ?? "" {
             case "Bash":
                 OutputBox(text: "$ " + (input?["command"]?.string ?? ""), color: Theme.codeText, limit: 12)
-                if let r = item.result, !r.isEmpty { OutputBox(text: r, color: resultColor, limit: 30) }
+                if let r = item.result, !r.isEmpty {
+                    // A background command's output: its end is what matters (the exit code).
+                    OutputBox(text: r, color: resultColor, limit: 30, tail: item.bg != nil)
+                } else if item.bg?.running == true {
+                    Text("Runs in the background; its output comes here when it ends.")
+                        .font(.ui(13.5)).foregroundStyle(Theme.faint)
+                }
             case "Edit":
                 DiffView(old: input?["old_string"]?.string ?? "", new: input?["new_string"]?.string ?? "",
                          lang: Syntax.lang(forPath: input?["file_path"]?.string ?? ""))
@@ -270,7 +323,10 @@ struct ToolCard: View {
                 TodoList(todos: input?["todos"]?.array ?? [])
             case "Task", "Agent":
                 AgentSteps(children: chat.children(of: item.toolId))
-                if item.state != "running", let r = item.result, !r.isEmpty {
+                if let bg = item.bg, bg.running, (bg.steps ?? 0) > 0 || (bg.tokens ?? 0) > 0 {
+                    Text(agentProgress(bg)).font(.ui(13)).foregroundStyle(Theme.faint)
+                }
+                if !running, let r = item.result, !r.isEmpty {
                     MarkdownView(text: r).font(.ui(15))
                 }
             case "Read", "Grep", "Glob", "WebFetch", "WebSearch", "web_search":
@@ -283,6 +339,14 @@ struct ToolCard: View {
     }
 
     private var resultColor: Color { item.state == "error" ? Theme.red : Theme.text.opacity(0.85) }
+
+    /// "12 steps · 48k tokens"
+    private func agentProgress(_ bg: Background) -> String {
+        var parts: [String] = []
+        if let n = bg.steps, n > 0 { parts.append(n == 1 ? "1 step" : "\(n) steps") }
+        if let t = bg.tokens, t > 0 { parts.append(t >= 1000 ? "\(t / 1000)k tokens" : "\(t) tokens") }
+        return parts.joined(separator: " · ")
+    }
 }
 
 /// Monospaced output, cut to a few lines until asked for more.
@@ -291,6 +355,8 @@ struct OutputBox: View {
     var color: Color = Theme.text
     var limit = 20
     var streaming = false
+    /// Cut from the start instead: the end is what matters (a background command's output).
+    var tail = false
     /// Colors the text as code in this language (a file Claude writes).
     var lang: Syntax.Lang? = nil
     @State private var all = false
@@ -299,7 +365,7 @@ struct OutputBox: View {
         let lines = text.split(separator: "\n", omittingEmptySubsequences: false)
         let cut = !all && lines.count > limit
         // While streaming, show the end: that's where the writing happens.
-        let shown = cut ? (streaming ? lines.suffix(limit) : lines.prefix(limit)) : lines[...]
+        let shown = cut ? (streaming || tail ? lines.suffix(limit) : lines.prefix(limit)) : lines[...]
         VStack(alignment: .leading, spacing: 6) {
             ScrollView(.horizontal, showsIndicators: false) {
                 Group {

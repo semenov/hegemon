@@ -93,6 +93,7 @@ func (c *Chat) switchEngine(model, label string) (int, any) {
 	if c.proc != nil {
 		c.proc.stop()
 		c.proc = nil // it is idle; its exit has nothing to finish
+		c.endBackground()
 	}
 	from := modelLabel(c.meta.Model, c.meta.Engine)
 	if conv := c.handoffText(); strings.TrimSpace(conv) != "" {

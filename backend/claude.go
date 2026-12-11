@@ -170,6 +170,7 @@ func (c *Chat) procExited(p *claudeProc, err error) {
 		}
 	}
 	c.queued = nil
+	c.endBackground()
 	c.finishOpenItems("interrupted")
 	if !p.stopped {
 		msg := "Claude stopped unexpectedly"
@@ -348,7 +349,11 @@ func (c *Chat) handleLine(p *claudeProc, line []byte) {
 	case "result":
 		c.onResult(&d)
 	case "system":
-		c.onSystem(&d)
+		if strings.HasPrefix(d.Subtype, "task_") || d.Subtype == "background_tasks_changed" {
+			c.onTask(d.Subtype, line)
+		} else {
+			c.onSystem(&d)
+		}
 	case "control_request":
 		c.onControlRequest(d.RequestID, d.Request)
 	case "control_response":
@@ -540,6 +545,11 @@ func (c *Chat) onUser(d *streamLine) {
 			}
 			cp.InputRaw = ""
 			cp.DurationMS = time.Since(it.TS).Milliseconds()
+			if it.Bg != nil && !b.IsError {
+				// "Command running in background with ID…", "Async agent launched…": the
+				// outcome comes with the task's end (background.go).
+				cp.Result = ""
+			}
 			switch {
 			case strings.Contains(cp.Result, "doesn't want to proceed") || strings.Contains(cp.Result, "was rejected"):
 				cp.State = "denied"
