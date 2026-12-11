@@ -30,7 +30,13 @@ struct HegemonApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView()
+            Group {
+                #if DEBUG
+                if UserDefaults.standard.bool(forKey: "demoTables") { TableGallery() } else { RootView() }
+                #else
+                RootView()
+                #endif
+            }
                 .environment(store)
                 #if targetEnvironment(macCatalyst)
                 .buttonStyle(.borderless) // the Mac's default draws a bezel behind every button

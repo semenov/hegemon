@@ -396,6 +396,12 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   languages stay plain. Code is drawn by `CodeText` (a UITextView with an NSAttributedString),
   not a SwiftUI Text: building an AttributedString was ~10x slower (13 ms for 8 KB), and code that
   streams in is colored again every frame.
+- Tables (`Views/Tables.swift`; the user picked A+B from three drafts, Dec 11: they were cut off
+  with "…" in a sideways scroll, inline code bigger than the text): up to four columns a table
+  fits the answer's width (`ColumnsLayout`: narrow columns take what they need, the rest share
+  and wrap, never below their longest word); wider, or when its words don't fit, a card per row
+  (the first cell its title, the others under it with their column's name). `-demoTables YES`
+  (Debug) shows samples.
 - Thinking: while it streams the status line says "Thinking"; the thinking row only appears with
   text, without its own header, and becomes "Thought for N s" after.
 

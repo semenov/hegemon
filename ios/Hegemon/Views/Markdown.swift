@@ -173,13 +173,13 @@ enum MD {
     }
 
     /// Inline markdown (bold, italic, code, links) as an attributed string.
-    static func inline(_ s: String, base: Font = Theme.prose) -> AttributedString {
+    static func inline(_ s: String, base: Font = Theme.prose, codeSize: CGFloat = 15) -> AttributedString {
         var a = (try? AttributedString(markdown: s, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace,
                                                                    failurePolicy: .returnPartiallyParsedIfPossible)))
             ?? AttributedString(s)
         for run in a.runs {
             if let intent = run.inlinePresentationIntent, intent.contains(.code) {
-                a[run.range].font = .code(15)
+                a[run.range].font = .code(codeSize)
                 a[run.range].foregroundColor = Theme.codeText
                 a[run.range].backgroundColor = Theme.raised
             }
@@ -548,30 +548,6 @@ struct CodeBlock: View {
         }
         .background(Theme.codeBg, in: .rect(cornerRadius: 12, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.line))
-    }
-}
-
-struct TableBlock: View {
-    let rows: [[String]]
-
-    var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 8) {
-                ForEach(Array(rows.enumerated()), id: \.offset) { r, row in
-                    GridRow {
-                        ForEach(Array(row.enumerated()), id: \.offset) { _, cell in
-                            Text(MD.inline(cell))
-                                .font(.system(size: 15, weight: r == 0 ? .semibold : .regular))
-                                .foregroundStyle(r == 0 ? Theme.text : Theme.text.opacity(0.88))
-                                .frame(maxWidth: 260, alignment: .leading)
-                        }
-                    }
-                    if r == 0 { Rectangle().fill(Theme.line).frame(height: 1).gridCellUnsizedAxes(.horizontal) }
-                }
-            }
-            .padding(12)
-        }
-        .background(Theme.surface, in: .rect(cornerRadius: 12, style: .continuous))
     }
 }
 
