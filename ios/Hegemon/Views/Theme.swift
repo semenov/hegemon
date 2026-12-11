@@ -74,16 +74,22 @@ struct Beacon: View {
     enum Mode { case idle, working, waiting, offline }
     let mode: Mode
     var size: CGFloat = 9
-    @State private var pulse = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    static let period = 1.3
 
     var body: some View {
         ZStack {
             if mode == .working && !reduceMotion {
-                Circle()
-                    .fill(Theme.violet.opacity(0.4))
-                    .scaleEffect(pulse ? 2.4 : 1)
-                    .opacity(pulse ? 0 : 1)
+                // Driven by the clock, not a repeating animation: in the list the row is drawn
+                // again on every update, and that stopped a repeatForever pulse there.
+                TimelineView(.animation) { ctx in
+                    let t = UnitCurve.easeOut.value(at: ctx.date.timeIntervalSinceReferenceDate
+                        .truncatingRemainder(dividingBy: Self.period) / Self.period)
+                    Circle()
+                        .fill(Theme.violet.opacity(0.4))
+                        .scaleEffect(1 + 1.4 * t)
+                        .opacity(1 - t)
+                }
             }
             if mode == .waiting {
                 Circle().strokeBorder(Theme.attention.opacity(0.6), lineWidth: 1.5)
@@ -95,8 +101,6 @@ struct Beacon: View {
                 .frame(width: size, height: size)
         }
         .frame(width: size * 2, height: size * 2)
-        .onAppear { startPulse() }
-        .onChange(of: mode) { startPulse() }
         .accessibilityLabel(label)
     }
 
@@ -116,12 +120,6 @@ struct Beacon: View {
         case .waiting: "Waiting for you"
         case .offline: "Offline"
         }
-    }
-
-    private func startPulse() {
-        pulse = false
-        guard mode == .working, !reduceMotion else { return }
-        withAnimation(.easeOut(duration: 1.3).repeatForever(autoreverses: false)) { pulse = true }
     }
 
     static func mode(status: String, waiting: Bool) -> Mode {
