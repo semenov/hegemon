@@ -1136,10 +1136,15 @@ struct Composer: View {
         .background(Theme.raised, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
-    /// A model's line under its name: OpenRouter's prices; for Claude only what Default is
-    /// ("Opus 5.5"), the rest go by name (the user found the descriptions too long).
+    /// A model's line under its name: OpenRouter's prices only, "$0.02 in · $0.20 out" per
+    /// million; for Claude only what Default is ("Opus 5.5"), the rest go by name (the user
+    /// found the descriptions too long).
     static func note(_ x: ModelInfo) -> String? {
-        if x.openRouter { return x.description }
+        if x.openRouter {
+            guard let d = x.description else { return nil }
+            let prices = d.matches(of: /\$[0-9.]+/).map { String(d[$0.range]) }
+            return prices.count == 2 ? "\(prices[0]) in · \(prices[1]) out" : d
+        }
         guard x.value == "default", let d = x.description else { return nil }
         return d.components(separatedBy: " · ").first
     }
@@ -1185,7 +1190,7 @@ struct Composer: View {
                     Menu(busy ? "OpenRouter · once it stops" : "OpenRouter") {
                         ForEach(openRouter) { x in Button { switchTo = x } label: {
                             Text(x.displayName)
-                            if let d = x.description { Text(d) }
+                            if let d = Self.note(x) { Text(d) }
                         } }
                     }
                     .disabled(busy)

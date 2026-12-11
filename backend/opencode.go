@@ -33,17 +33,18 @@ const ocPrefix = "or:" // a model value for an opencode chat: or:<OpenRouter mod
 func isOC(model string) bool { return strings.HasPrefix(model, ocPrefix) }
 
 // ocModels are the OpenRouter models offered, cheapest first (prices per million tokens, in/out).
+// Descriptions are the prices per million tokens, short (the user asked, Dec 11).
 var ocModels = []modelInfo{
 	{Value: ocPrefix + "~deepseek/deepseek-flash-latest", Resolved: "~deepseek/deepseek-flash-latest", Name: "DeepSeek Flash",
-		Description: "The cheapest: $0.02 in, $0.20 out per million", Engine: "opencode"},
+		Description: "$0.02 in · $0.20 out", Engine: "opencode"},
 	{Value: ocPrefix + "~z-ai/glm-flash-latest", Resolved: "~z-ai/glm-flash-latest", Name: "GLM Flash",
-		Description: "$0.04 in, $0.08 out per million", Engine: "opencode"},
+		Description: "$0.04 in · $0.08 out", Engine: "opencode"},
 	{Value: ocPrefix + "minimax/minimax-m3.1-flash", Resolved: "minimax/minimax-m3.1-flash", Name: "MiniMax Flash",
-		Description: "opencode users' favourite: $0.08 in, $0.30 out per million", Engine: "opencode"},
+		Description: "$0.08 in · $0.30 out", Engine: "opencode"},
 	{Value: ocPrefix + "~deepseek/deepseek-pro-latest", Resolved: "~deepseek/deepseek-pro-latest", Name: "DeepSeek Pro",
-		Description: "For harder work: $0.13 in, $4.40 out per million", Engine: "opencode"},
+		Description: "$0.13 in · $4.40 out", Engine: "opencode"},
 	{Value: ocPrefix + "~moonshotai/kimi-pro-latest", Resolved: "~moonshotai/kimi-pro-latest", Name: "Kimi Pro",
-		Description: "Strong at agent work: $0.24 in, $8.15 out per million", Engine: "opencode"},
+		Description: "$0.24 in · $8.15 out", Engine: "opencode"},
 }
 
 func ocModelRef(model string) map[string]any {

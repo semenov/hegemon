@@ -283,7 +283,7 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   startup and every 6 hours, kept in `models.json`, `GET /api/models`. The composer's menu shows
   it in Claude Code's order (`.menuOrder(.fixed)`): Claude's by name only (Default with
   "Opus 5.5" under it), the older ones left out (the user asked, Dec 11: no descriptions, no
-  "More models"); OpenRouter's keep their prices. The pill names the chosen model from it at once ("Sonnet 5.5"), then what
+  "More models"); OpenRouter's show only their prices, "$0.02 in · $0.20 out". The pill names the chosen model from it at once ("Sonnet 5.5"), then what
   Claude reports (`model_id`, cleared on a switch). `ModelMenu` drives it.
 - Archive and Delete (`backend/archive.go`; the user asked, Dec 8), at the bottom of the
   session panel. Archive (`POST /api/chats/:id/archive`, `meta.archived`) hides the chat under
