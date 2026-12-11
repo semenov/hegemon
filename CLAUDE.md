@@ -194,10 +194,14 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   chats still say idea: `meta.Idea`, `"idea"` in the API, `idea/<name>` in folders.json,
   `draft:*idea`): chats for something to research or try before it has a name or a folder,
   and tasks on the Mac that belong to no project. "New sketch" in the New menu. Each is its own
-  chat in its own folder with a made-up name, `~/Sketches/purple-unicorn` (`sketches_dir`,
-  `ideas_dir` read too; `moveIdeasToSketches` moved ~/Ideas there once, with Claude's files;
-  an adjective and an animal, the folder's name is the chat's). The user chose these names
-  over titles from the message (Haiku's were long and cut off in the header).
+  chat in its own folder named from the first message by DeepSeek Flash on OpenRouter
+  (`sketchName`, ~1 s, $0.00005; 1-3 English words, `~/Sketches/mac-cpu-usage`; the user
+  asked, Dec 11), the folder's name is the chat's (`sketches_dir`, `ideas_dir` read too;
+  `moveIdeasToSketches` moved ~/Ideas there once, with Claude's files). Before that, made-up
+  names (an adjective and an animal, purple-unicorn; Haiku's titles before those were long and
+  cut off in the header): still the fallback with no text or no answer, and
+  `renameRandomSketches` names those at startup (OpenRouter chats stay: opencode's session
+  lives in the folder). `TOWER_NAME_LIVE=1 go test -run TestSketchNameLive -v` asks for a few.
   `~/Sketches/CLAUDE.md` tells Claude what these are. They're in the one list with the
   projects, by recency, marked with a scribble (the user asked: a section of their own below
   the projects put one in use under last week's project). "Make it a project"

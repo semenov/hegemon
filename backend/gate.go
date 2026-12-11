@@ -7,11 +7,8 @@ package main
 // phone. When the gate can't decide (no key, an error, an answer it can't read) it asks too.
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
-	"io"
-	"net/http"
 	"strings"
 	"time"
 )
@@ -43,8 +40,7 @@ Answer with JSON only: {"allow": true or false, "reason": "<one short sentence f
 
 // gate decides one action: allow it, or ask the user with the reason. Its cost goes to the turn.
 func gate(a gateAction) (allow bool, reason string, cost float64) {
-	key := openrouterKey()
-	if key == "" {
+	if openrouterKey() == "" {
 		return false, "No OpenRouter key for the gate", 0
 	}
 	var b strings.Builder
@@ -60,54 +56,15 @@ func gate(a gateAction) (allow bool, reason string, cost float64) {
 	if a.Patch != "" {
 		fmt.Fprintf(&b, "\nThe change:\n%s\n", clip(a.Patch, 4000))
 	}
-	body, _ := json.Marshal(map[string]any{
-		"model": gateModel,
-		"messages": []map[string]string{
-			{"role": "system", "content": gatePrompt},
-			{"role": "user", "content": b.String()},
-		},
-		"temperature":     0,
-		"max_tokens":      400,
-		"response_format": map[string]string{"type": "json_object"},
-		"reasoning":       map[string]any{"enabled": false},
-		"usage":           map[string]bool{"include": true},
-	})
-	req, _ := http.NewRequest("POST", "https://openrouter.ai/api/v1/chat/completions", bytes.NewReader(body))
-	req.Header.Set("Authorization", "Bearer "+key)
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("X-Title", "Hegemon")
-	resp, err := (&http.Client{Timeout: 30 * time.Second}).Do(req)
+	answer, cost, err := askOpenRouter(gateModel, gatePrompt, b.String(), 400, true, 30*time.Second)
 	if err != nil {
-		return false, "The gate couldn't decide: " + err.Error(), 0
+		return false, "The gate couldn't decide: " + err.Error(), cost
 	}
-	defer resp.Body.Close()
-	data, _ := io.ReadAll(resp.Body)
-	var out struct {
-		Choices []struct {
-			Message struct {
-				Content string `json:"content"`
-			} `json:"message"`
-		} `json:"choices"`
-		Usage struct {
-			Cost float64 `json:"cost"`
-		} `json:"usage"`
-		Error *struct {
-			Message string `json:"message"`
-		} `json:"error"`
-	}
-	json.Unmarshal(data, &out)
-	if out.Error != nil || len(out.Choices) == 0 {
-		msg := fmt.Sprintf("status %d", resp.StatusCode)
-		if out.Error != nil {
-			msg = out.Error.Message
-		}
-		return false, "The gate couldn't decide: " + clip(msg, 200), out.Usage.Cost
-	}
-	allow, reason, ok := parseVerdict(out.Choices[0].Message.Content)
+	allow, reason, ok := parseVerdict(answer)
 	if !ok {
-		return false, "The gate couldn't decide", out.Usage.Cost
+		return false, "The gate couldn't decide", cost
 	}
-	return allow, reason, out.Usage.Cost
+	return allow, reason, cost
 }
 
 // parseVerdict reads {"allow": ..., "reason": ...} from the model's answer, around any prose.

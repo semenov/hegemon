@@ -228,6 +228,7 @@ func loadChats() {
 	}
 	moveIdeasToSketches()
 	renameOldIdeas()
+	renameRandomSketches()
 	migrateFolderState()
 	backfillCompacts()
 	backfillFresh()

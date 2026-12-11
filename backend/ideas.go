@@ -8,6 +8,8 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -16,9 +18,11 @@ import (
 // "idea" in the API): chats that have no project yet (the user asked for them: something to
 // research or try before it has a name, or a task on the Mac that belongs to no project). The
 // user picked "sketch" over scratch, errand, seed: something rough that may grow into a project.
-// Each gets its own folder under SketchesDir (~/Sketches) with a made-up name, purple-unicorn, angry-monkey (the user chose
-// these over a title from the message: short like a project's name, easy to remember), which is
-// the chat's name too. When an idea grows into a project, promote moves the folder to
+// Each gets its own folder under SketchesDir (~/Sketches), named from the first message by DeepSeek
+// Flash on OpenRouter, mac-cpu-usage, photo-renamer (the user asked, Dec 11: short like a
+// project's name, but saying what it's about), which is the chat's name too. Made-up names,
+// purple-unicorn, came before (Haiku's titles were long and cut off in the header); they're
+// still the fallback when the model can't be asked, and renameRandomSketches renames them. When an idea grows into a project, promote moves the folder to
 // ~/Dev/<name>, with Claude's transcript, so the conversation goes on there.
 
 const ideasNote = `# Sketches
@@ -49,11 +53,7 @@ func createIdea(in messageIn, model string) (int, any) {
 	if _, err := os.Stat(filepath.Join(root, "CLAUDE.md")); os.IsNotExist(err) {
 		os.WriteFile(filepath.Join(root, "CLAUDE.md"), []byte(ideasNote), 0o644)
 	}
-	folder := ideaName(func(n string) bool {
-		_, err := os.Stat(filepath.Join(root, n))
-		_, inDev := os.Stat(filepath.Join(conf().ProjectsDir, n)) // free to keep as a project's name
-		return os.IsNotExist(err) && os.IsNotExist(inDev)
-	})
+	folder := sketchName(in.Text, "")
 	if err := os.Mkdir(filepath.Join(root, folder), 0o755); err != nil {
 		return 500, errBody(err.Error())
 	}
@@ -86,6 +86,116 @@ var (
 		swan tapir tiger toad toucan trout turtle unicorn vulture wallaby walrus warthog weasel
 		whale wolf wolverine wombat woodpecker wren yak zebra`)
 )
+
+// sketchFree: no sketch has the name, and no project (free to keep as a project's name). old
+// is the sketch's own name, free for it.
+func sketchFree(n, old string) bool {
+	if strings.EqualFold(n, old) {
+		return true
+	}
+	_, err := os.Stat(filepath.Join(conf().SketchesDir, n))
+	_, inDev := os.Stat(filepath.Join(conf().ProjectsDir, n))
+	return os.IsNotExist(err) && os.IsNotExist(inDev)
+}
+
+const sketchNameModel = "~deepseek/deepseek-flash-latest"
+
+const sketchNamePrompt = `You name folders for chats with an AI assistant. Given the user's first message (in any language), answer with a short name for what the chat is about: 1 to 3 English words, lowercase, joined with hyphens, like a project folder. Concrete and specific, no filler words like "help", "question", "idea", "chat".
+
+Examples: "Как выбрать велосипед для города?" → city-bike-choice; "My Bluetooth keyboard keeps disconnecting" → bluetooth-keyboard; "Write a script that renames my photos by date" → photo-renamer.
+
+Answer with the name only.`
+
+// sketchName names a sketch from its first message (DeepSeek Flash, ~1 s), or makes one up if
+// there's no text or the model can't be asked. A taken name gets -2, -3.
+func sketchName(text, old string) string {
+	free := func(n string) bool { return sketchFree(n, old) }
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return ideaName(free)
+	}
+	answer, cost, err := askOpenRouter(sketchNameModel, sketchNamePrompt, clip(text, 2000), 30, false, 15*time.Second)
+	name := cleanSketchName(answer)
+	if err != nil || name == "" {
+		log.Printf("sketch name: %v %q", err, answer)
+		return ideaName(free)
+	}
+	log.Printf("sketch name: %s ($%.5f)", name, cost)
+	for i, base := 2, name; !free(name); i++ {
+		name = fmt.Sprintf("%s-%d", base, i)
+	}
+	return name
+}
+
+// cleanSketchName makes the model's answer a folder name: lowercase letters, digits and single
+// hyphens, at most 40 characters, cut at a hyphen.
+func cleanSketchName(s string) string {
+	s = strings.ToLower(strings.TrimSpace(s))
+	if i := strings.IndexByte(s, '\n'); i >= 0 {
+		s = s[:i]
+	}
+	s = strings.Trim(regexp.MustCompile(`[^a-z0-9]+`).ReplaceAllString(s, "-"), "-")
+	for len(s) > 40 {
+		i := strings.LastIndexByte(s[:40], '-')
+		if i <= 0 {
+			s = s[:40]
+			break
+		}
+		s = s[:i]
+	}
+	return s
+}
+
+// isMadeUpName: an adjective and an animal from the lists, purple-unicorn or purple-unicorn-51.
+func isMadeUpName(n string) bool {
+	p := strings.Split(n, "-")
+	if len(p) == 3 {
+		if _, err := strconv.Atoi(p[2]); err != nil {
+			return false
+		}
+	} else if len(p) != 2 {
+		return false
+	}
+	return slices.Contains(ideaAdjectives, p[0]) && slices.Contains(ideaAnimals, p[1])
+}
+
+// renameRandomSketches names the sketches that have made-up names (all of them before Dec 11,
+// and any made while the model couldn't be asked) from their first message, at startup while
+// nothing runs. Their folders and Claude's files move as in renameChat. OpenRouter chats stay:
+// their opencode session lives in the folder.
+func renameRandomSketches() {
+	root := conf().SketchesDir
+	for _, c := range chats {
+		if !c.meta.Idea || c.engine() == "opencode" || !isMadeUpName(c.meta.Project) {
+			continue
+		}
+		first := ""
+		for _, it := range c.items {
+			if it.Kind == "user" && strings.TrimSpace(it.Text) != "" {
+				first = it.Text
+				break
+			}
+		}
+		if first == "" {
+			continue
+		}
+		old := c.meta.Project
+		name := sketchName(first, old)
+		if isMadeUpName(name) || name == old {
+			continue // the model couldn't be asked: next start
+		}
+		if err := moveFolder(filepath.Join(root, old), filepath.Join(root, name)); err != nil {
+			log.Printf("sketch %s: %v", old, err)
+			continue
+		}
+		log.Printf("sketch %s is now %s", old, name)
+		moveFolderState(folderKey(true, old), folderKey(true, name))
+		c.meta.Project, c.meta.Title = name, name
+		c.items = append(c.items, &Item{ID: c.newID("n"), Kind: "notice", Text: "Renamed to " + name + ", in " + tildePath(filepath.Join(root, name)), TS: time.Now()})
+		c.index[c.items[len(c.items)-1].ID] = len(c.items) - 1
+		c.writeLocked()
+	}
+}
 
 // ideaName is a free made-up name: an adjective and an animal, purple-unicorn.
 func ideaName(free func(string) bool) string {
