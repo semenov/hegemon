@@ -1,7 +1,7 @@
 import XCTest
 
 /// Opens the composer's model menu (names and descriptions from the Mac's list), picks Sonnet:
-/// the pill says "Sonnet 5.5" at once; then opens "More models". Needs TOWER_CHAT=<id>;
+/// the pill says "Sonnet 5.5" at once; there is no "More models". Needs TOWER_CHAT=<id>;
 /// TOWER_SHOTS=<dir> saves screenshots there.
 final class ModelMenu: XCTestCase {
     func testMenu() throws {
@@ -26,7 +26,6 @@ final class ModelMenu: XCTestCase {
         XCTAssertTrue(app.buttons["Sonnet 5.5"].waitForExistence(timeout: 5))
         shot("menu2")
         app.buttons["Sonnet 5.5"].tap()
-        app.buttons["More models"].firstMatch.tap()
-        shot("menu3")
+        XCTAssertFalse(app.buttons["More models"].exists)
     }
 }

@@ -1136,8 +1136,16 @@ struct Composer: View {
         .background(Theme.raised, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
+    /// A model's line under its name: OpenRouter's prices; for Claude only what Default is
+    /// ("Opus 5.5"), the rest go by name (the user found the descriptions too long).
+    static func note(_ x: ModelInfo) -> String? {
+        if x.openRouter { return x.description }
+        guard x.value == "default", let d = x.description else { return nil }
+        return d.components(separatedBy: " · ").first
+    }
+
     private func modelPill(_ m: (id: String, label: String, set: (String) -> Void)) -> some View {
-        // The Mac's list, with what each is for; older ones under "More models". The default is
+        // The Mac's list; older Claude models are left out. The default is
         // no model ("" for the Mac).
         let list = store.models.isEmpty ? Models.fallback : store.models
         let chosen = m.id.isEmpty ? "default" : m.id
@@ -1145,21 +1153,18 @@ struct Composer: View {
             // A toggle: the menu puts its check in its own column (an image pushed the text over).
             Toggle(isOn: Binding(get: { x.value == chosen }, set: { _ in m.set(x.value == "default" ? "" : x.value) })) {
                 Text(x.value == "default" ? "Default" : x.displayName) // "(recommended)" wrapped
-                if let d = x.description { Text(d) }
+                if let d = Self.note(x) { Text(d) }
             }
         }
         // OpenRouter models run in opencode, Claude's in Claude Code. A new chat offers both; a
         // chat its own engine's, and the other's in a submenu: picking one is confirmed, since it
         // starts a session there that gets the conversation so far (backend/handoff.go).
-        let claude = list.filter { !$0.openRouter }
+        // Claude's current models only, without "More models" (the user asked, Dec 11).
+        let claude = list.filter { !$0.openRouter && $0.overflow != true }
         let openRouter = list.filter(\.openRouter)
         let onOpenRouter = ModelInfo.isOpenRouter(chosen)
         @ViewBuilder func claudeItems() -> some View {
-            ForEach(claude.filter { $0.overflow != true }) { item($0) }
-            let more = claude.filter { $0.overflow == true }
-            if !more.isEmpty {
-                Menu("More models") { ForEach(more) { item($0) } }
-            }
+            ForEach(claude) { item($0) }
         }
         return Menu {
             if chatID == nil {

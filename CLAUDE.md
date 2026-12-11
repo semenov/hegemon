@@ -102,7 +102,7 @@ library), `MacFileLink` (opens a tool card's picture, then taps the last answer'
 file on the Mac, `[name](path)`, and waits for Quick Look, or Tower's own `MarkdownDoc` for `.md`), `WriteCard` (opens the last Write card and
 scrolls it into view), `PushTap` (with `TEST_RUNNER_TOWER_SHOTS`: writes `push-a|b|c` there, and the shell answers each
 with `xcrun simctl push`: the open chat's push hidden, another's shown, a tap from the home
-screen opens the chat), `StatusBarTap` (taps the status bar: the chat must not jump to its first message; `NoScrollToTop` turns that off, the user asked), `ModelMenu` (opens the composer's model menu, picks Sonnet, opens "More models"), `CompactFold` (scrolls a compacted chat to the top, opens the summary, unfolds the earlier
+screen opens the chat), `StatusBarTap` (taps the status bar: the chat must not jump to its first message; `NoScrollToTop` turns that off, the user asked), `ModelMenu` (opens the composer's model menu, picks Sonnet, checks there is no "More models"), `CompactFold` (scrolls a compacted chat to the top, opens the summary, unfolds the earlier
 history). The simulator's photo
 library has sample photos; give the app access with
 `xcrun simctl privacy <sim> grant photos ai.semenov.hegemon` (`reset` first if it was denied).
@@ -281,8 +281,9 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
 - Models (`backend/models.go`; the user asked): the list is Claude Code's own, from its answer to
   `initialize` on stream-json (as the Agent SDK's supportedModels(); no model call), asked at
   startup and every 6 hours, kept in `models.json`, `GET /api/models`. The composer's menu shows
-  it in Claude Code's order (`.menuOrder(.fixed)`), names with descriptions, older ones under
-  "More models"; the pill names the chosen model from it at once ("Sonnet 5.5"), then what
+  it in Claude Code's order (`.menuOrder(.fixed)`): Claude's by name only (Default with
+  "Opus 5.5" under it), the older ones left out (the user asked, Dec 11: no descriptions, no
+  "More models"); OpenRouter's keep their prices. The pill names the chosen model from it at once ("Sonnet 5.5"), then what
   Claude reports (`model_id`, cleared on a switch). `ModelMenu` drives it.
 - Archive and Delete (`backend/archive.go`; the user asked, Dec 8), at the bottom of the
   session panel. Archive (`POST /api/chats/:id/archive`, `meta.archived`) hides the chat under
