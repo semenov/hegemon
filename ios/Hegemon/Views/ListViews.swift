@@ -599,7 +599,9 @@ struct ChatRow: View {
                 Text(subtitle)
                     .font(.ui(14.5 * Self.k))
                     .foregroundStyle(chat.waiting == true ? Theme.attention : unread ? Theme.text.opacity(0.85) : Theme.muted)
-                    .lineLimit(2)
+                    // Always two lines' room: a step's description often takes two, "Thinking…"
+                    // one, and the row changing height as Claude works shook the list.
+                    .lineLimit(2, reservesSpace: true)
                     .multilineTextAlignment(.leading) // a button's label centers it on the Mac
             }
         }
