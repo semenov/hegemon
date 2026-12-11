@@ -1042,6 +1042,24 @@ struct AmberCircle: ButtonStyle {
 
 // MARK: - Composer
 
+/// Text typed in a composer and not sent, per chat (a new chat's per project), so it's there
+/// again when the chat opens (the user asked, Dec 11). Kept on the device, across launches.
+enum Drafts {
+    private static let key = "composerDrafts"
+
+    static func text(_ id: String) -> String? {
+        (UserDefaults.standard.dictionary(forKey: key) as? [String: String])?[id]
+    }
+
+    static func keep(_ text: String, for id: String) {
+        var all = UserDefaults.standard.dictionary(forKey: key) as? [String: String] ?? [:]
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : text
+        guard all[id] != t else { return }
+        all[id] = t
+        UserDefaults.standard.set(all, forKey: key)
+    }
+}
+
 struct Composer: View {
     @Environment(AppStore.self) private var store
     let project: String
@@ -1053,6 +1071,8 @@ struct Composer: View {
     var onStop: () -> Void = {}
 
     @State private var text = ""
+    /// Where the unsent text is kept (`Drafts`).
+    private var draftKey: String { chatID ?? "new:" + project }
     @State private var dictation = Dictation()
     /// The text before dictation started; what's dictated goes after it.
     @State private var dictationBase = ""
@@ -1430,7 +1450,11 @@ struct Composer: View {
         .alert("Dictation", isPresented: Binding(get: { dictation.error != nil }, set: { if !$0 { dictation.error = nil } })) {
             Button("OK", role: .cancel) { sendAfterDictation = false }
         } message: { Text(dictation.error ?? "") }
-        .onAppear { if autofocus { focused = true } }
+        .onAppear {
+            if text.isEmpty, let d = Drafts.text(draftKey) { text = d } // what was typed before leaving
+            if autofocus { focused = true }
+        }
+        .onChange(of: text) { Drafts.keep(text, for: draftKey) }
         #if DEBUG
         .task {
             // -demoDictate <seconds>: tap the mic after 3 s, stop after that many seconds.

@@ -333,6 +333,10 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   `contextWindow` (remembered per model; at startup the context is read from Claude's
   transcript, `backend/context.go`), the limits from `rate_limit_event` (kept in `limits.json`
   across restarts).
+- Unsent text (`Drafts` in ChatView.swift; the user asked, Dec 11): what's typed in a composer
+  is kept per chat (`new:<project>` for a new chat) in UserDefaults on every change, put back
+  when the chat opens, cleared on send. Text only, not pictures or files. `DraftKeeps` checks it
+  (`TEST_RUNNER_TOWER_PROJECT=<the chat's name>`).
 - The composer's plus opens `AttachSheet` (the user wanted it more serious than a system menu, with
   the latest photos right there): a strip of the last 40 library photos (tap to pick, numbered in
   order, up to 4 per message), Files, Photos (the system picker) and Camera; press and hold a photo to see it whole only while the finger is down (`PeekArea`/`PeekOverlay`, UIKit over the window; the user didn't want a context menu). The panel goes
