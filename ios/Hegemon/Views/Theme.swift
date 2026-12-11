@@ -71,7 +71,7 @@ extension Color {
 /// The tower light: pulses while Claude works, burns steady with a ring when it needs you,
 /// dims when idle.
 struct Beacon: View {
-    enum Mode { case idle, working, waiting, offline }
+    enum Mode { case idle, working, waiting, unread, offline }
     let mode: Mode
     var size: CGFloat = 9
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -107,7 +107,7 @@ struct Beacon: View {
     private var color: Color {
         switch mode {
         case .idle: Theme.faint
-        case .working: Theme.accent
+        case .working, .unread: Theme.accent
         case .waiting: Theme.attention
         case .offline: Theme.red.opacity(0.7)
         }
@@ -118,13 +118,15 @@ struct Beacon: View {
         case .idle: "Idle"
         case .working: "Working"
         case .waiting: "Waiting for you"
+        case .unread: "New answer"
         case .offline: "Offline"
         }
     }
 
-    static func mode(status: String, waiting: Bool) -> Mode {
+    static func mode(status: String, waiting: Bool, unread: Bool = false) -> Mode {
         if waiting || status == "waiting" { return .waiting }
-        return status == "idle" ? .idle : .working
+        if status == "idle" { return unread ? .unread : .idle }
+        return .working
     }
 }
 

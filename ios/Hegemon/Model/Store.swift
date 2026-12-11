@@ -52,6 +52,7 @@ final class AppStore {
         }
         active = true
         reconnect()
+        for id in open.keys where open[id]?.model != nil { markRead(id) } // back to a chat on the screen
         healthTask?.cancel()
         healthTask = Task { [weak self] in
             while !Task.isCancelled {
@@ -191,7 +192,16 @@ final class AppStore {
         }
         open[id] = WeakChat(model: m)
         Task { try? await call("SUB", "/chats/\(id)", body: ["after": 0]) }
+        markRead(id)
         return m
+    }
+
+    /// Tells the Mac the chat was read: it's on the screen, the app in front. The list's mark
+    /// goes at once here, without waiting for the Mac's list.
+    func markRead(_ id: String) {
+        guard active, open[id]?.model != nil else { return }
+        if let i = chats.firstIndex(where: { $0.id == id }), chats[i].unread == true { chats[i].unread = false }
+        Task { try? await call("POST", "/api/chats/\(id)/read") }
     }
 
     func close(_ id: String) {
@@ -726,6 +736,7 @@ final class ChatModel: Identifiable {
                 boxes.append(b)
             }
             if it.kind == "ask", it.state == "pending" { Haptics.attention() }
+            if it.kind == "turn" { store?.markRead(id) } // the answer ended while it's on the screen
         }
     }
 

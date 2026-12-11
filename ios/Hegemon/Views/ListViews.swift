@@ -576,7 +576,7 @@ struct ChatRow: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             // The dot's center sits at the middle of the title's lowercase letters.
-            Beacon(mode: Beacon.mode(status: chat.status, waiting: chat.waiting == true), size: 8 * Self.k)
+            Beacon(mode: Beacon.mode(status: chat.status, waiting: chat.waiting == true, unread: unread), size: 8 * Self.k)
                 .alignmentGuide(.firstTextBaseline) { d in d[VerticalAlignment.center] + Fonts.ui(16.5 * Self.k, .semibold).xHeight / 2 }
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline) {
@@ -598,7 +598,7 @@ struct ChatRow: View {
                 }
                 Text(subtitle)
                     .font(.ui(14.5 * Self.k))
-                    .foregroundStyle(chat.waiting == true ? Theme.attention : Theme.muted)
+                    .foregroundStyle(chat.waiting == true ? Theme.attention : unread ? Theme.text.opacity(0.85) : Theme.muted)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading) // a button's label centers it on the Mac
             }
@@ -613,6 +613,9 @@ struct ChatRow: View {
             .rotationEffect(.degrees(45))
             .accessibilityLabel("Pinned")
     }
+
+    /// A finished answer nobody has read yet: a steady mint light, the preview brighter.
+    private var unread: Bool { chat.unread == true && !chat.busy && chat.waiting != true }
 
     private var subtitle: String {
         if chat.waiting == true { return "Waiting for your answer" }

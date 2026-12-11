@@ -65,6 +65,8 @@ func callAPI(req rpcRequest) (status int, body any) {
 		return describeProject(id)
 	case "POST chats :id pin":
 		return pinChat(id, req.Body)
+	case "POST chats :id read":
+		return markRead(id)
 	case "GET chats":
 		return 200, summaries()
 	case "POST chats":
@@ -298,6 +300,7 @@ func sendMessage(id string, body json.RawMessage) (int, any) {
 		return 400, errBody("Empty message")
 	}
 	c.unarchive() // writing to an archived chat brings it back
+	markRead(id) // whoever writes has read it
 	// Files first, outside the chat's lock: fetching them from the relay takes a while.
 	var paths []string
 	if len(in.Files) > 0 {

@@ -294,6 +294,12 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   project with a chat in Recent>`; rows are `row.<name>`, buttons `swipe.pin|archive|more`).
   An earlier Stop swipe (shutting down an idle Claude) meant nothing to the user and was
   removed; a row shows a project's last message time instead of an "open" badge.
+- Unread (`backend/unread.go`; the user asked, Dec 11): a chat whose answer ended after it was
+  last read on any device (`meta.answered_at` > `meta.read_at`, unix ms; `unread` in the list)
+  has a steady mint light (`Beacon.Mode.unread`, no pulse: that's working) and a brighter
+  preview. The apps `POST /api/chats/:id/read` when a chat opens, when a `turn` item comes while
+  it's on the screen, and when the app comes to the front with it open; sending a message reads
+  it too. `backfillRead` counted all older chats as read.
 - The chat's bar on the phone (the user asked, after Telegram): the name in a glass capsule with
   a second line, what Claude is doing or the context's size in its level's color; top right a
   round button, `LimitRing`, the 5-hour limit's ring with the percent inside. The name opens the

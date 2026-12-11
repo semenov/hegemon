@@ -105,6 +105,10 @@ type ChatMeta struct {
 	// "opencode" for a chat on an OpenRouter model (opencode.go; Session is its opencode
 	// session); "" is Claude Code.
 	Engine string `json:"engine,omitempty"`
+	// When the last answer ended, and when someone last read the chat on any device (unix ms;
+	// unread.go): a chat answered after it was read is unread.
+	AnsweredAt int64 `json:"answered_at,omitempty"`
+	ReadAt     int64 `json:"read_at,omitempty"`
 }
 
 // session is the Claude session this chat talks to.
@@ -123,6 +127,7 @@ type Summary struct {
 	Preview  string `json:"preview,omitempty"`
 	Waiting  bool   `json:"waiting,omitempty"`
 	Running  bool   `json:"running"` // a claude process is up for this chat
+	Unread   bool   `json:"unread,omitempty"`
 }
 
 type Chat struct {
@@ -232,6 +237,7 @@ func loadChats() {
 	migrateFolderState()
 	backfillCompacts()
 	backfillFresh()
+	backfillRead()
 	fixTurnCosts()
 	fixResumedCosts()
 	log.Printf("loaded %d chats", len(chats))
@@ -365,6 +371,9 @@ func (c *Chat) put(it *Item) {
 	} else {
 		c.index[it.ID] = len(c.items)
 		c.items = append(c.items, it)
+		if it.Kind == "turn" {
+			c.meta.AnsweredAt = it.TS.UnixMilli()
+		}
 	}
 	tally := it.Kind == "turn" || it.Kind == "fresh"
 	if tally {
@@ -479,6 +488,7 @@ func (c *Chat) writeLocked() {
 
 func (c *Chat) summary() Summary {
 	s := Summary{ChatMeta: c.meta, Status: c.state.Status, Activity: c.state.Activity, Running: c.proc != nil}
+	s.Unread = c.state.Status == "idle" && c.meta.AnsweredAt > c.meta.ReadAt
 	for i := len(c.items) - 1; i >= 0; i-- {
 		it := c.items[i]
 		if it.Kind == "ask" && it.State == "pending" {
