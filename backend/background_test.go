@@ -89,4 +89,48 @@ func TestBackgroundTasks(t *testing.T) {
 	if s := c.item(bash.ID).Bg.Status; s != "stopped" || len(c.state.Background) != 0 {
 		t.Fatalf("after Claude went: %s", s)
 	}
+
+	// A task ending while Claude is idle leaves a line saying so (Claude answers by itself next);
+	// mid-turn it doesn't.
+	notices := func() (n []string) {
+		for _, it := range c.items {
+			if it.Kind == "notice" {
+				n = append(n, it.Text)
+			}
+		}
+		return
+	}
+	before := len(notices())
+	end := func(task, status, summary string) {
+		c.bgItems[task] = bash.ID
+		c.state.Background = []BgTask{{Task: task, Type: "bash", Description: "Fail on purpose"}}
+		c.mu.Unlock()
+		c.handleLine(p, []byte(`{"type":"system","subtype":"task_notification","task_id":"`+task+`","status":"`+status+`","summary":"`+summary+`"}`))
+		c.mu.Lock()
+	}
+	c.setStatus("working", "")
+	end("y", "completed", "")
+	if len(notices()) != before {
+		t.Fatalf("mid-turn: %v", notices())
+	}
+	c.setStatus("idle", "")
+	end("z", "failed", "Background command \\\"Fail on purpose\\\" failed with exit code 3")
+	n := notices()
+	if len(n) != before+1 || n[len(n)-1] != "Background command “Fail on purpose” failed (exit code 3)" {
+		t.Fatalf("idle: %q", n)
+	}
+
+	// A foreground step reported as a task (a subagent's commands are) isn't background.
+	c.tools["toolu_fg"] = bash.ID
+	cp = *c.item(bash.ID)
+	cp.Bg = nil
+	c.put(&cp)
+	c.mu.Unlock()
+	c.handleLine(p, []byte(`{"type":"system","subtype":"background_tasks_changed","tasks":[{"task_id":"fg","task_type":"local_bash"}]}`))
+	c.handleLine(p, []byte(`{"type":"system","subtype":"task_started","task_id":"fg","tool_use_id":"toolu_fg","is_backgrounded":false,"task_type":"local_bash"}`))
+	c.handleLine(p, []byte(`{"type":"system","subtype":"task_notification","task_id":"fg","status":"completed","summary":"Sleep"}`))
+	c.mu.Lock()
+	if len(c.state.Background) != 0 || c.item(bash.ID).Bg != nil || len(notices()) != before+1 {
+		t.Fatalf("foreground: %+v %+v %q", c.state.Background, c.item(bash.ID).Bg, notices())
+	}
 }

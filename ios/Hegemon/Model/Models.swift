@@ -215,9 +215,11 @@ struct ChatSummary: Codable, Identifiable, Equatable, Sendable {
     var pinned: Bool?
     /// An answer ended after the chat was last read, on any device.
     var unread: Bool?
+    /// How many tasks run in the background.
+    var background: Int?
 
     enum CodingKeys: String, CodingKey {
-        case id, project, title, idea, updated, model, status, activity, preview, waiting, running, archived, pinned, unread
+        case id, project, title, idea, updated, model, status, activity, preview, waiting, running, archived, pinned, unread, background
         case modelId = "model_id"
     }
 

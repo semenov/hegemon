@@ -222,22 +222,30 @@ struct ToolCard: View {
         }
     }
 
-    /// "background" while it runs there; how it ended when that isn't plain success.
+    /// A timer while it runs in the background (as the list marks such chats); how it ended
+    /// when that isn't plain success.
     @ViewBuilder private func bgLabel(_ bg: Background) -> some View {
         let text: String? = switch bg.status {
-        case "running": "background"
-        case "killed": "stopped by Claude"
-        case "stopped": "stopped"
+        case "running": nil
+        case "killed", "stopped": "stopped"
         default: bgFailed ? (bg.exitCode.map { "exit \($0)" } ?? "failed") : nil
         }
-        if let text {
-            Text(text)
-                .font(.ui(12, .medium))
-                .foregroundStyle(bgFailed ? Theme.red.opacity(0.9) : Theme.faint)
-                .padding(.horizontal, 7)
-                .padding(.vertical, 2.5)
-                .background(Theme.raised, in: .capsule)
-                .accessibilityIdentifier("tool.bg")
+        if bg.running || text != nil {
+            Group {
+                if let text {
+                    Text(text).font(.ui(12, .medium))
+                        .foregroundStyle(bgFailed ? Theme.red.opacity(0.9) : Theme.faint)
+                        .lineLimit(1)
+                        .fixedSize()
+                } else {
+                    Image(systemName: "timer").font(.ui(12, .semibold)).foregroundStyle(Theme.accent.opacity(0.85))
+                        .accessibilityLabel("In the background")
+                }
+            }
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2.5)
+            .background(Theme.raised, in: .capsule)
+            .accessibilityIdentifier("tool.bg")
         }
     }
 
@@ -258,6 +266,8 @@ struct ToolCard: View {
             .font(.ui(12.5, .medium))
             .monospacedDigit()
             .foregroundStyle(Theme.faint)
+            .lineLimit(1)
+            .fixedSize()
             .contentTransition(.numericText())
     }
 

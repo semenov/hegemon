@@ -852,6 +852,12 @@ final class ChatModel: Identifiable {
         Task { try? await store?.call("POST", "/api/chats/\(id)/interrupt") }
     }
 
+    /// Stops one of what runs in the background (backend/background.go).
+    func stopTask(_ task: String) {
+        Haptics.tap()
+        Task { try? await store?.call("POST", "/api/chats/\(id)/stoptask", body: ["task": task]) }
+    }
+
     func answer(_ ask: Item, allow: Bool, answers: [String: String]? = nil, message: String? = nil) {
         guard let rid = ask.requestId else { return }
         Haptics.tap()

@@ -42,6 +42,7 @@ type taskLine struct {
 	ToolUseID    string `json:"tool_use_id"`
 	Description  string `json:"description"`
 	TaskType     string `json:"task_type"`
+	Backgrounded *bool  `json:"is_backgrounded"`
 	Summary      string `json:"summary"`
 	OutputFile   string `json:"output_file"`
 	LastToolName string `json:"last_tool_name"`
@@ -84,28 +85,25 @@ func (c *Chat) onTask(subtype string, raw []byte) {
 	}
 	switch subtype {
 	case "background_tasks_changed":
-		list := []BgTask{}
+		c.bgList = c.bgList[:0]
 		for _, x := range t.Tasks {
-			b := BgTask{Task: x.TaskID, Type: bgType(x.TaskType), Description: x.Description, Start: x.StartTime}
-			if id, ok := c.bgItems[x.TaskID]; ok {
-				b.Item = id
-			}
-			list = append(list, b)
+			c.bgList = append(c.bgList, BgTask{Task: x.TaskID, Type: bgType(x.TaskType), Description: x.Description, Start: x.StartTime})
 		}
-		c.state.Background = list
-		c.emitState()
-		listChanged()
+		c.showBackground()
 	case "task_started":
+		// A step that runs in the foreground is a task too (a subagent's commands are): only
+		// what was sent to the background is shown as such.
+		if t.Backgrounded != nil && !*t.Backgrounded {
+			c.bgForeground[t.TaskID] = true
+			c.showBackground()
+			return
+		}
 		id, ok := c.tools[t.ToolUseID]
 		if !ok {
 			return
 		}
 		c.bgItems[t.TaskID] = id
-		for i := range c.state.Background {
-			if c.state.Background[i].Task == t.TaskID {
-				c.state.Background[i].Item = id
-			}
-		}
+		c.showBackground()
 		c.updateBg(t.TaskID, func(it *Item) {
 			it.Bg = &Background{Task: t.TaskID, Type: bgType(t.TaskType), Status: "running"}
 		})
@@ -154,8 +152,88 @@ func (c *Chat) onTask(subtype string, raw []byte) {
 				}
 			}
 		})
+		if _, ok := c.bgItems[t.TaskID]; ok {
+			c.noteEnd(t)
+		}
 		delete(c.bgItems, t.TaskID)
+		delete(c.bgForeground, t.TaskID)
 	}
+}
+
+// noteEnd: a task that ends while Claude is idle makes it answer by itself; a line in the chat
+// says why, before that answer. Mid-turn the card is enough.
+func (c *Chat) noteEnd(t taskLine) {
+	if c.state.Status != "idle" {
+		return
+	}
+	if it := c.item(c.bgItems[t.TaskID]); it != nil && it.Parent != "" {
+		return // a subagent's: the subagent hears of it, not Claude
+	}
+	desc, kind := t.Description, "Background command"
+	for _, b := range c.state.Background {
+		if b.Task == t.TaskID {
+			if desc == "" {
+				desc = b.Description
+			}
+			if b.Type == "agent" {
+				kind = "Agent"
+			}
+		}
+	}
+	if it := c.item(c.bgItems[t.TaskID]); it != nil {
+		if it.Bg != nil && it.Bg.Type == "agent" {
+			kind = "Agent"
+		}
+		if desc == "" {
+			var in struct {
+				Description string `json:"description"`
+			}
+			json.Unmarshal(it.Input, &in)
+			desc = in.Description
+		}
+	}
+	how := "finished"
+	switch t.Status {
+	case "failed":
+		how = "failed"
+		if i := strings.Index(t.Summary, "exit code "); i >= 0 {
+			how += " (" + strings.TrimSpace(t.Summary[i:]) + ")"
+		}
+	case "killed", "stopped":
+		how = "was stopped"
+	}
+	text := kind + " " + how
+	if desc != "" {
+		text = kind + " “" + clip(oneLine(desc), 60) + "” " + how
+	}
+	c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: text})
+}
+
+// showBackground puts what Claude Code lists as running, less the foreground steps, into the
+// chat's state, each with the card it started from.
+func (c *Chat) showBackground() {
+	list := []BgTask{}
+	for _, b := range c.bgList {
+		if c.bgForeground[b.Task] {
+			continue
+		}
+		b.Item = c.bgItems[b.Task]
+		list = append(list, b)
+	}
+	if len(list) == len(c.state.Background) {
+		same := true
+		for i := range list {
+			if list[i] != c.state.Background[i] {
+				same = false
+			}
+		}
+		if same {
+			return
+		}
+	}
+	c.state.Background = list
+	c.emitState()
+	listChanged()
 }
 
 // updateBg changes the tool item that started a task, and sends it.
@@ -188,6 +266,8 @@ func (c *Chat) endBackground() {
 		})
 	}
 	c.bgItems = map[string]string{}
+	c.bgForeground = map[string]bool{}
+	c.bgList = nil
 	if len(c.state.Background) > 0 {
 		c.state.Background = nil
 		c.emitState()
@@ -226,3 +306,27 @@ func readTail(path string, max int) (string, bool) {
 
 // busyInBackground: something still runs in the background, so Claude must stay up.
 func (c *Chat) busyInBackground() bool { return len(c.state.Background) > 0 }
+
+// stopTask asks Claude Code to stop one background task (the control request stop_task, as the
+// SDK's): its task_notification follows with status "stopped", and Claude hears of it as of any
+// task's end.
+func stopTask(id string, body json.RawMessage) (int, any) {
+	var req struct {
+		Task string `json:"task"`
+	}
+	if json.Unmarshal(body, &req) != nil || req.Task == "" {
+		return 400, errBody("task needed")
+	}
+	c := getChat(id)
+	if c == nil {
+		return 404, errBody("No such chat")
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.proc == nil {
+		return 409, errBody("Claude isn't running, and its tasks went with it")
+	}
+	c.proc.write(map[string]any{"type": "control_request", "request_id": "stop-" + req.Task,
+		"request": map[string]any{"subtype": "stop_task", "task_id": req.Task}})
+	return 200, map[string]any{"ok": true}
+}

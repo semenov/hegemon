@@ -414,6 +414,21 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   settles them (`settleQueued`), and at startup a queued message with an answer after it is
   "sent", not "failed". `TestQueuedSettles`.
 
+- Background tasks (`backend/background.go`; the user asked, Dec 11): Claude Code reports what
+  it runs with `run_in_background` (commands and agents) as system events on stream-json:
+  `background_tasks_changed` (the list), `task_started` (with the tool_use id and
+  `is_backgrounded`: a subagent's foreground commands are tasks too, and aren't shown as
+  background), `task_progress`, `task_updated`, `task_notification` (status, summary, output
+  file, duration; an agent's report). The card keeps a timer while it runs, then gets the
+  output's tail (or the report), the real duration, "exit N" in red or "stopped". The name's
+  second line says "N in background", the list row a mint timer; the session panel lists them
+  with Stop (`POST /api/chats/:id/stoptask` → the control request `stop_task`). `reapIdle`
+  leaves Claude up while any runs (it used to stop it after 20 minutes with monitors running).
+  A task ending while Claude is idle leaves a notice before the answer Claude starts by itself;
+  a turn that says nothing is `quiet` (no footer, no push, not unread; its cost counts).
+  `TestBackgroundTasks` replays a real stream (`testdata/background.jsonl`); `BackgroundStop`
+  drives the panel (`TEST_RUNNER_TOWER_CHAT=<a chat with a task running>`).
+
 - Files linked in answers (`[name](path)`) open in Quick Look, except Markdown: `MarkdownDoc`
   (MacFiles.swift) shows it as answers are, with soft line breaks (`MD.parse(softBreaks:)`;
   answers keep theirs, Claude puts them there on purpose).

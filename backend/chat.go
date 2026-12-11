@@ -132,6 +132,8 @@ type Summary struct {
 	Waiting  bool   `json:"waiting,omitempty"`
 	Running  bool   `json:"running"` // a claude process is up for this chat
 	Unread   bool   `json:"unread,omitempty"`
+	// What runs in the background (background.go)
+	Background int `json:"background,omitempty"`
 }
 
 type Chat struct {
@@ -146,22 +148,24 @@ type Chat struct {
 	proc  *claudeProc
 
 	// stream parsing
-	blocks    map[int]string // content block index → item id, for the message being streamed
-	msgID     string
-	streamed  map[string]bool      // assistant message ids seen as stream events
-	tools     map[string]string    // tool_use id → item id
-	asks      map[string]string    // control request id → item id
-	bgItems   map[string]string    // background task id → the tool item that started it
-	queued    []string             // user item ids not yet picked up by Claude
-	lines     int                  // lines read from Claude, to tell whether anything came since
-	ocInbox   map[string]string    // opencode: its message id → our user item, until delivered
-	ocCost    float64              // opencode: what the turn has cost so far
-	ocForms   map[string][]ocField // opencode: open questions (forms) by id, to map answers back
-	lastSaved time.Time
-	saveTimer *time.Timer
-	deleted   bool // moved to chats/deleted; saves go there
-	lastUse   time.Time
-	nextLocal int
+	blocks       map[int]string // content block index → item id, for the message being streamed
+	msgID        string
+	streamed     map[string]bool      // assistant message ids seen as stream events
+	tools        map[string]string    // tool_use id → item id
+	asks         map[string]string    // control request id → item id
+	bgItems      map[string]string    // background task id → the tool item that started it
+	bgForeground map[string]bool      // tasks that are foreground steps (not shown as background)
+	bgList       []BgTask             // what Claude Code lists as running, foreground steps too
+	queued       []string             // user item ids not yet picked up by Claude
+	lines        int                  // lines read from Claude, to tell whether anything came since
+	ocInbox      map[string]string    // opencode: its message id → our user item, until delivered
+	ocCost       float64              // opencode: what the turn has cost so far
+	ocForms      map[string][]ocField // opencode: open questions (forms) by id, to map answers back
+	lastSaved    time.Time
+	saveTimer    *time.Timer
+	deleted      bool // moved to chats/deleted; saves go there
+	lastUse      time.Time
+	nextLocal    int
 }
 
 const ringSize = 5000
@@ -312,7 +316,7 @@ func fixResumedCosts() {
 func newChat(meta ChatMeta) *Chat {
 	return &Chat{
 		meta: meta, index: map[string]int{}, subs: map[*subscriber]struct{}{},
-		streamed: map[string]bool{}, tools: map[string]string{}, asks: map[string]string{}, bgItems: map[string]string{}, ocInbox: map[string]string{},
+		streamed: map[string]bool{}, tools: map[string]string{}, asks: map[string]string{}, bgItems: map[string]string{}, bgForeground: map[string]bool{}, ocInbox: map[string]string{},
 		ocForms: map[string][]ocField{},
 		state:   ChatState{Status: "idle", Since: time.Now()}, lastUse: time.Now(),
 	}
@@ -378,7 +382,7 @@ func (c *Chat) put(it *Item) {
 	} else {
 		c.index[it.ID] = len(c.items)
 		c.items = append(c.items, it)
-		if it.Kind == "turn" {
+		if it.Kind == "turn" && it.State != "quiet" {
 			c.meta.AnsweredAt = it.TS.UnixMilli()
 		}
 	}
@@ -496,6 +500,7 @@ func (c *Chat) writeLocked() {
 func (c *Chat) summary() Summary {
 	s := Summary{ChatMeta: c.meta, Status: c.state.Status, Activity: c.state.Activity, Running: c.proc != nil}
 	s.Unread = c.state.Status == "idle" && c.meta.AnsweredAt > c.meta.ReadAt
+	s.Background = len(c.state.Background)
 	for i := len(c.items) - 1; i >= 0; i-- {
 		it := c.items[i]
 		if it.Kind == "ask" && it.State == "pending" {
@@ -541,7 +546,9 @@ func (c *Chat) tallySession() {
 			cost, turns, since = 0, 0, it.TS
 		case "turn":
 			cost += it.CostUSD
-			turns++
+			if it.State != "quiet" {
+				turns++
+			}
 		}
 	}
 	c.meta.SessionCost, c.meta.SessionTurns = cost, turns

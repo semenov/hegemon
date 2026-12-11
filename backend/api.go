@@ -75,6 +75,8 @@ func callAPI(req rpcRequest) (status int, body any) {
 		return sendMessage(id, req.Body)
 	case "POST chats :id interrupt":
 		return interrupt(id)
+	case "POST chats :id stoptask":
+		return stopTask(id, req.Body)
 	case "POST chats :id answer":
 		return answer(id, req.Body)
 	case "PATCH chats :id":

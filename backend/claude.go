@@ -647,6 +647,13 @@ func (c *Chat) onResult(d *streamLine) {
 		}
 	}
 	c.finishOpenItems("interrupted")
+	// A turn Claude Code runs by itself when a background task ends may say nothing: it's kept
+	// "quiet", with no footer (an empty "11:06 · 0.0s" under the last answer), no push, and not
+	// counted as an answer; its cost still is.
+	empty := turn.Error == "" && c.emptyTurn()
+	if empty {
+		turn.State = "quiet" // the app draws no footer; the cost is tallied
+	}
 	c.put(turn)
 	c.meta.CostUSD += cost
 	for _, u := range d.ModelUsage {
@@ -661,12 +668,29 @@ func (c *Chat) onResult(d *streamLine) {
 		c.settleQueued()
 	} else {
 		c.setStatus("idle", "")
-		if d.Subtype != "error_during_execution" { // not after Stop
+		if d.Subtype != "error_during_execution" && !empty { // not after Stop
 			c.notifyAnswer(turn)
 		}
 	}
 	c.emitMeta()
 	c.emitState()
+}
+
+// emptyTurn: nothing of the answer since the last one ended or the last message was sent.
+func (c *Chat) emptyTurn() bool {
+	for i := len(c.items) - 1; i >= 0; i-- {
+		switch it := c.items[i]; it.Kind {
+		case "turn", "user", "fresh":
+			return true
+		case "compact":
+			return false
+		case "text", "tool", "ask":
+			if it.Parent == "" {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // markSent marks the first n queued messages as picked up by Claude.

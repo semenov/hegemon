@@ -592,6 +592,16 @@ struct ChatRow: View {
                     }
                     if chat.pinned == true { Self.pin }
                     Spacer(minLength: 8)
+                    if let n = chat.background, n > 0 {
+                        // Something still runs in the background (backend/background.go).
+                        HStack(spacing: 3) {
+                            Image(systemName: "timer")
+                            if n > 1 { Text("\(n)") }
+                        }
+                            .font(.ui(12.5 * Self.k, .medium).monospacedDigit())
+                            .foregroundStyle(Theme.accent.opacity(0.85))
+                            .accessibilityLabel("\(n) in the background")
+                    }
                     Text(chat.updated?.short ?? "")
                         .font(.ui(13 * Self.k).monospacedDigit())
                         .foregroundStyle(Theme.faint)

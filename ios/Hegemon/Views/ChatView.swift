@@ -296,12 +296,14 @@ struct ChatView: View {
                 Text(chat.meta.name)
                     .font(.ui(15, .semibold))
                     .foregroundStyle(Theme.text)
+                let bg = state.background?.count ?? 0
                 Text(state.status == "waiting" ? "Waiting for you"
                      : state.status == "thinking" ? "Thinking…"
                      : state.busy ? "Working…"
+                     : bg > 0 ? "\(bg) in background"
                      : chat.meta.contextTokens.map { "\(($0 + 500) / 1000)k context" } ?? "New context")
                     .font(.ui(11))
-                    .foregroundStyle(state.status == "waiting" ? Theme.attention : state.busy ? Theme.accent
+                    .foregroundStyle(state.status == "waiting" ? Theme.attention : state.busy || bg > 0 ? Theme.accent
                                      : chat.meta.contextTokens.map { ContextLevel(tokens: $0).color } ?? Theme.muted)
                     .contentTransition(.opacity)
                     .animation(.smooth, value: state.status)
@@ -417,6 +419,7 @@ struct ItemRow: View {
         case "notice": NoticeRow(item: box.item)
         case "compact": CompactCard(item: box.item)
         case "fresh": FreshRow(item: box.item)
+        case "turn" where box.item.state == "quiet": EmptyView() // a turn that said nothing (backend onResult)
         case "turn": TurnFooter(item: box.item, copy: { [chat] in chat.answerMarkdown(endingAt: box) })
         default: EmptyView()
         }
@@ -1866,6 +1869,63 @@ struct BalanceCoin: View {
 
 /// The chat's session at a glance: how full the context is, the subscription's limits, and
 /// what to do when the context fills up.
+/// What Claude left running in the background (backend/background.go), in the session panel:
+/// each with how long it has run and a Stop (the user's own; Claude hears of it as of any end).
+struct BackgroundTasks: View {
+    let tasks: [BgTask]
+    let chat: ChatModel
+    @State private var stopping: Set<String> = []
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("In the background")
+                .font(.ui(13, .medium)).foregroundStyle(Theme.muted)
+            VStack(spacing: 0) {
+                ForEach(Array(tasks.enumerated()), id: \.element.id) { i, t in
+                    if i > 0 { Rectangle().fill(Theme.line).frame(height: 1).padding(.leading, 50) }
+                    HStack(spacing: 12) {
+                        Image(systemName: t.type == "agent" ? "person.2" : "terminal")
+                            .font(.ui(14, .semibold)).foregroundStyle(Theme.accent)
+                            .frame(width: 24)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(t.description?.isEmpty == false ? t.description! : (t.type == "agent" ? "Agent" : "Command"))
+                                .font(.ui(15, .medium)).foregroundStyle(Theme.text)
+                                .lineLimit(2)
+                            if let start = t.started {
+                                TimelineView(.periodic(from: .now, by: 1)) { ctx in
+                                    Text((t.type == "agent" ? "Agent · " : "Command · ") + formatDuration(max(0, Int(ctx.date.timeIntervalSince(start) * 1000))))
+                                        .font(.ui(12.5).monospacedDigit()).foregroundStyle(Theme.faint)
+                                }
+                            }
+                        }
+                        Spacer(minLength: 8)
+                        Button {
+                            stopping.insert(t.task)
+                            chat.stopTask(t.task)
+                        } label: {
+                            Group {
+                                if stopping.contains(t.task) {
+                                    ProgressView().controlSize(.mini).tint(Theme.muted)
+                                } else {
+                                    Text("Stop").font(.ui(14, .medium)).foregroundStyle(Theme.red)
+                                }
+                            }
+                            .frame(width: 58, height: 30)
+                            .background(Theme.surface, in: .capsule)
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(stopping.contains(t.task))
+                        .accessibilityIdentifier("bg.stop")
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 11)
+                }
+            }
+            .background(Theme.raised, in: .rect(cornerRadius: 18, style: .continuous))
+        }
+    }
+}
+
 struct SessionSheet: View {
     enum Action { case compact, reset, delete, archive(Bool), pin(Bool), promote(String), rename(String) }
     /// On the phone the name opens the session, the limit ring the limits; the Mac's pill both.
@@ -1901,6 +1961,10 @@ struct SessionSheet: View {
                     Text(d).font(.ui(14)).foregroundStyle(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+            }
+
+            if part != .limits, let tasks = chat.state.background, !tasks.isEmpty {
+                BackgroundTasks(tasks: tasks, chat: chat)
             }
 
             VStack(spacing: 18) {
