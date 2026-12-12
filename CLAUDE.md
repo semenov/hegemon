@@ -380,6 +380,10 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   A selection can't span the separate views, so the answer's footer has a copy button (the user
   asked): the whole answer's prose items, your message to the footer, as Markdown
   (`answerMarkdown(endingAt:)`), code keeping its fences, so it pastes whole into another chat.
+  A tap on `inline code` copies the whole span (the user couldn't select it: a long press picks
+  one word, a path breaks at every slash): `.inlineCode` marks it in Prose, `PlainCopyTextView`
+  flashes it mint with "Copied", as Telegram does with monospace. `CodeSelect` drives it
+  (`-demoTables YES -demoSelect YES`; `xcrun simctl pbpaste <sim>` shows what was copied).
 - Models.swift uses explicit CodingKeys: a snake_case decoding strategy would rewrite the keys of
   tool-input dictionaries.
 - The relay frame limit is 4 MB; Relay.swift decrypts each frame once (the nonce counter is

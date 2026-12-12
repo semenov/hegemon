@@ -365,6 +365,7 @@ enum Prose {
                 f = Fonts.code(size - 2.5)
                 attrs[.foregroundColor] = UIColor(Theme.codeText)
                 attrs[.backgroundColor] = UIColor(Theme.raised)
+                attrs[.inlineCode] = true
             }
             if intent.contains(.strikethrough) { attrs[.strikethroughStyle] = 1 }
             if let url = run.link { attrs[.link] = url }
@@ -379,12 +380,96 @@ enum Prose {
 /// Copies two versions of the selection, as the Claude app does: plain text ("• " and "1. "
 /// markers) for messengers, and HTML (bold, italic, code, links, headings, real lists) for
 /// Notes and Mail. Each app takes the richest one it reads.
-final class PlainCopyTextView: UITextView {
+///
+/// A tap on `inline code` copies all of it (as Telegram does with monospace): a long press picks
+/// only a word of it, and a path breaks at every slash.
+final class PlainCopyTextView: UITextView, UIGestureRecognizerDelegate {
+    override init(frame: CGRect, textContainer: NSTextContainer?) {
+        super.init(frame: frame, textContainer: textContainer)
+        let tap = UITapGestureRecognizer(target: self, action: #selector(tapCode(_:)))
+        tap.delegate = self
+        addGestureRecognizer(tap)
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    /// The inline code span under a point, and its rects.
+    private func codeSpan(at p: CGPoint) -> (NSRange, [CGRect])? {
+        guard let text = attributedText, text.length > 0, let pos = closestPosition(to: p) else { return nil }
+        let i = offset(from: beginningOfDocument, to: pos)
+        for idx in [i, i - 1] where idx >= 0 && idx < text.length {
+            var r = NSRange()
+            guard text.attribute(.inlineCode, at: idx, longestEffectiveRange: &r,
+                                 in: NSRange(location: 0, length: text.length)) != nil,
+                  let a = position(from: beginningOfDocument, offset: r.location),
+                  let b = position(from: a, offset: r.length), let tr = textRange(from: a, to: b) else { continue }
+            var rects = selectionRects(for: tr).map(\.rect).filter { $0.width > 0 }
+            // the text's own segments, tight to the glyphs (selection rects run to the edge
+            // on a line the span crosses)
+            if let tlm = textLayoutManager, let tcm = tlm.textContentManager,
+               let s = tcm.location(tcm.documentRange.location, offsetBy: r.location),
+               let e = tcm.location(s, offsetBy: r.length), let range = NSTextRange(location: s, end: e) {
+                var tight: [CGRect] = []
+                tlm.enumerateTextSegments(in: range, type: .standard, options: []) { _, f, _, _ in
+                    if f.width > 0 { tight.append(f.offsetBy(dx: textContainerInset.left, dy: textContainerInset.top)) }
+                    return true
+                }
+                if !tight.isEmpty { rects = tight }
+            }
+            if rects.contains(where: { $0.insetBy(dx: -4, dy: -4).contains(p) }) { return (r, rects) }
+        }
+        return nil
+    }
+
+    override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+        guard g.delegate === self else { return super.gestureRecognizerShouldBegin(g) }
+        return codeSpan(at: g.location(in: self)) != nil
+    }
+
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+
+    @objc private func tapCode(_ g: UITapGestureRecognizer) {
+        guard let (range, rects) = codeSpan(at: g.location(in: self)), let text = attributedText else { return }
+        let code = (text.string as NSString).substring(with: range)
+        UIPasteboard.general.string = code
+        Haptics.tap()
+        Log.add("copied inline code, \(code.count) chars")
+        for r in rects {
+            let flash = UIView(frame: r.insetBy(dx: -2, dy: 0))
+            flash.backgroundColor = UIColor(Theme.accent).withAlphaComponent(0.35)
+            flash.layer.cornerRadius = 4
+            flash.isUserInteractionEnabled = false
+            addSubview(flash)
+            UIView.animate(withDuration: 0.5, delay: 0.25, options: [.curveEaseOut]) { flash.alpha = 0 } completion: { _ in flash.removeFromSuperview() }
+        }
+        guard let first = rects.first else { return }
+        let label = UILabel()
+        label.text = "Copied"
+        label.font = Fonts.ui(12, .medium)
+        label.textColor = UIColor(Theme.ground)
+        label.backgroundColor = UIColor(Theme.accent)
+        label.textAlignment = .center
+        label.layer.cornerRadius = 9
+        label.layer.masksToBounds = true
+        label.sizeToFit()
+        label.frame.size = CGSize(width: label.frame.width + 16, height: 18 * Fonts.scale)
+        label.center = CGPoint(x: min(max(first.midX, label.frame.width / 2), bounds.width - label.frame.width / 2),
+                               y: first.minY - label.frame.height / 2 - 4)
+        label.isUserInteractionEnabled = false
+        addSubview(label)
+        clipsToBounds = false
+        UIView.animate(withDuration: 0.3, delay: 0.7, options: []) { label.alpha = 0 } completion: { _ in label.removeFromSuperview() }
+    }
+
     override func copy(_ sender: Any?) {
         guard selectedRange.length > 0, let full = attributedText else { return super.copy(sender) }
         let (plain, html) = Clipboard.render(full.attributedSubstring(from: selectedRange))
         UIPasteboard.general.setItems([[UTType.utf8PlainText.identifier: plain, UTType.html.identifier: html]])
     }
+}
+
+extension NSAttributedString.Key {
+    /// Marks `inline code` in prose (a tap copies the whole span).
+    static let inlineCode = NSAttributedString.Key("hegemon.inlineCode")
 }
 
 /// Turns Prose's attributed text back into plain text and HTML.

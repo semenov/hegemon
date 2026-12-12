@@ -221,9 +221,20 @@ struct TableGallery: View {
     | Model | Opus 5.5 |
     """
 
+    static let selection = """
+    Run `hegemon install` once, then check `~/Library/LaunchAgents/ai.semenov.hegemon.plist` is there.
+
+    ```sh
+    cd backend && go build -o hegemon . && go vet ./...
+    launchctl kickstart -k gui/501/ai.semenov.hegemon
+    ```
+
+    After that the log is in `~/Library/Logs/hegemon.log`.
+    """
+
     var body: some View {
         ScrollView {
-            MarkdownView(text: Self.sample)
+            MarkdownView(text: UserDefaults.standard.bool(forKey: "demoSelect") ? Self.selection : Self.sample)
                 .padding(.horizontal, 16)
                 .padding(.top, 70)
         }
