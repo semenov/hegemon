@@ -176,9 +176,6 @@ struct ChatListView: View {
     @State private var showArchived = false
     @AppStorage("showAllProjects") private var showAll = false
     @State private var query = ""
-    @State private var naming = false
-    @State private var newOpen = false
-    @State private var newName = ""
     @State private var about: About?
     @State private var actionError: String?
     #if targetEnvironment(macCatalyst)
@@ -241,29 +238,8 @@ struct ChatListView: View {
         .navigationTitle("Hegemon")
         .searchable(text: $query, prompt: "Find or name a project")
         .toolbar { toolbar }
-        // The list dims under the open New panel; a tap anywhere closes it.
-        .overlay {
-            Color.black.opacity(newOpen ? 0.45 : 0)
-                .ignoresSafeArea()
-                .allowsHitTesting(newOpen)
-                .onTapGesture { withAnimation(NewButton.close) { newOpen = false } }
-        }
         .safeAreaInset(edge: .bottom) { if query.isEmpty { newButton } }
-        .onChange(of: query) { if !query.isEmpty { newOpen = false } }
         .task { if store.projects.isEmpty { await store.loadProjects() } }
-        #if DEBUG
-        .task { if UserDefaults.standard.bool(forKey: "demoNewChat") { naming = true } } // -demoNewChat YES: New project
-        #endif
-        .alert("New project", isPresented: $naming) {
-            TextField("name", text: $newName)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-            Button("Create") { open(name: ProjectName.slug(newName)) }
-                .disabled(!ProjectName.valid(ProjectName.slug(newName)))
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("A new folder in your projects. Claude starts there with your first message.")
-        }
         .alert("Couldn't do that", isPresented: Binding(get: { actionError != nil }, set: { if !$0 { actionError = nil } })) {
             Button("OK") {}
         } message: {
@@ -409,14 +385,10 @@ struct ChatListView: View {
             }
     }
 
-    /// New: a sketch (its own folder in ~/Sketches) or a project by name. The panel grows out of
-    /// the button (the user asked, instead of the system menu dropping down).
+    /// New: a sketch, its own folder in ~/Sketches named from the first message (the user
+    /// asked, Dec 16: just the button, no panel). A new project comes from search, by its name.
     private var newButton: some View {
-            NewButton(open: $newOpen, sketch: { path.append(.draft(DraftChatView.idea)) },
-                      project: { newName = ""; naming = true })
-            // As tall as the button: the open panel grows up out of it, over the list, and
-            // the list's inset doesn't change.
-            .frame(height: NewButton.height, alignment: .bottom)
+            NewButton { path.append(.draft(DraftChatView.idea)) }
             #if targetEnvironment(macCatalyst)
             .padding(.bottom, 24) // no home indicator's margin below it on the Mac
             #else
@@ -437,94 +409,29 @@ struct ChatListView: View {
     }
 }
 
-/// The New button, and the panel it opens: the capsule itself stretches up and out into a
-/// card with the choices, its gradient giving way to the card's color, the label fading as the
-/// rows come in; closing runs it back into the capsule. One view all along, so nothing jumps.
+/// The New button: a gradient capsule that starts a sketch.
 struct NewButton: View {
-    @Binding var open: Bool
-    let sketch: () -> Void
-    let project: () -> Void
-    @State private var closed = CGSize(width: 128, height: 52)
+    let action: () -> Void
 
     static let height: CGFloat = 52
-    static let opening = Animation.spring(response: 0.42, dampingFraction: 0.78)
-    static let close = Animation.spring(response: 0.32, dampingFraction: 0.95)
-    private static let panel = CGSize(width: 300, height: 154)
 
     var body: some View {
-        let size = open ? Self.panel : closed
-        let radius = open ? 26 : size.height / 2
-        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        ZStack(alignment: .bottom) {
-            shape.fill(Theme.raised)
-            shape.fill(Theme.aurora).opacity(open ? 0 : 1)
-            shape.strokeBorder(Color.white.opacity(open ? 0.08 : 0), lineWidth: 1)
-
-            // The choices, coming in from where the button was.
-            VStack(spacing: 0) {
-                row("New sketch", note: "Research or try something out", icon: "scribble.variable", id: "new.sketch", sketch)
-                Rectangle().fill(Theme.line).frame(height: 1).padding(.leading, 58)
-                row("New project", note: "A new folder in your projects", icon: "folder.badge.plus", id: "new.project", project)
-            }
-            .padding(.vertical, 8)
-            .frame(width: Self.panel.width, height: Self.panel.height)
-            .opacity(open ? 1 : 0)
-            .scaleEffect(open ? 1 : 0.6, anchor: .bottom)
-            .allowsHitTesting(open)
-
-            // The button's own label; its size is the closed capsule's.
-            Button {
-                Haptics.tap()
-                withAnimation(Self.opening) { open = true }
-            } label: {
-                Label("New", systemImage: "plus")
-                    .font(.ui(17, .semibold))
-                    .foregroundStyle(Theme.ground)
-                    .padding(.horizontal, 22)
-                    .frame(height: Self.height)
-                    .fixedSize()
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .onGeometryChange(for: CGSize.self) { $0.size } action: { closed = $0 }
-            .opacity(open ? 0 : 1)
-            .scaleEffect(open ? 0.7 : 1, anchor: .bottom)
-            .allowsHitTesting(!open)
-            .accessibilityIdentifier("list.new")
-        }
-        // Bottom-aligned: the rows block is the panel's size all along, and the button sits at
-        // its bottom; centered, the label fell below the capsule's clip.
-        .frame(width: size.width, height: size.height, alignment: .bottom)
-        .clipShape(shape)
-        .shadow(color: open ? .black.opacity(0.5) : Theme.violet.opacity(0.45), radius: open ? 24 : 18, y: open ? 10 : 6)
-        #if targetEnvironment(macCatalyst)
-        .onKeyPress(.escape) { guard open else { return .ignored }; withAnimation(Self.close) { open = false }; return .handled }
-        #endif
-    }
-
-    private func row(_ title: String, note: String, icon: String, id: String, _ run: @escaping () -> Void) -> some View {
         Button {
             Haptics.tap()
-            withAnimation(Self.close) { open = false }
-            run()
+            action()
         } label: {
-            HStack(spacing: 14) {
-                Image(systemName: icon)
-                    .font(.ui(18, .semibold))
-                    .foregroundStyle(Theme.accent)
-                    .frame(width: 28)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.ui(16, .semibold)).foregroundStyle(Theme.text)
-                    Text(note).font(.ui(12.5)).foregroundStyle(Theme.muted).lineLimit(1)
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 16)
-            .frame(maxHeight: .infinity)
-            .contentShape(Rectangle())
+            Label("New", systemImage: "plus")
+                .font(.ui(17, .semibold))
+                .foregroundStyle(Theme.ground)
+                .padding(.horizontal, 22)
+                .frame(height: Self.height)
+                .fixedSize()
+                .background(Theme.aurora, in: Capsule())
+                .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityIdentifier(id)
+        .shadow(color: Theme.violet.opacity(0.45), radius: 18, y: 6)
+        .accessibilityIdentifier("list.new")
     }
 }
 
@@ -738,7 +645,7 @@ struct DraftChatView: View {
             Text(isIdea ? "New sketch" : name)
                 .font(.ui(30, .bold))
                 .foregroundStyle(Theme.text)
-            Text(isIdea ? "Something to research or try. It gets its own folder in ~/\u{2060}Sketches with a made-up name, like purple-unicorn, and can become a project later."
+            Text(isIdea ? "Something to research or try. It gets its own folder in ~/\u{2060}Sketches, named from your first message, and can become a project later."
                  : create ? "A new folder in your projects. Tell Claude what to build in it."
                  : (info?.description ?? "What should Claude do here?"))
                 .font(.ui(16))

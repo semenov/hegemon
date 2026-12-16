@@ -86,7 +86,7 @@ TOWER_E2E_LINK="$LINK" TOWER_SEND_CHAT=<id> TOWER_SEND_TEXT="..." go test -run T
 ```
 
 Debug launch args (Debug builds only): `-pairLink <link>`, `-openChat <id>|draft:<project>`,
-`-demoKeyboard YES` (opens then closes the keyboard, for recording), `-demoNewChat YES` (the New project alert), `-demoPaste <text>` (the pairing screen's field filled; the app must be unpaired), `-demoPicker YES` (keyboard,
+`-demoKeyboard YES` (opens then closes the keyboard, for recording), `-demoPaste <text>` (the pairing screen's field filled; the app must be unpaired), `-demoPicker YES` (keyboard,
 then the attach panel, then closes it), `-demoAttach YES` (two generated pictures in the composer; `-demoFile YES` adds a text file,
 `-demoSend YES` sends them with `-demoText <text>`), `-demoViewer YES` (opens a
 message's picture full screen), `-demoCopy YES` (prints the
@@ -194,7 +194,7 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   scratch, errand, seed: something rough that may grow into a project. The code and the saved
   chats still say idea: `meta.Idea`, `"idea"` in the API, `idea/<name>` in folders.json,
   `draft:*idea`): chats for something to research or try before it has a name or a folder,
-  and tasks on the Mac that belong to no project. "New sketch" in the New menu. Each is its own
+  and tasks on the Mac that belong to no project. New in the list starts one. Each is its own
   chat in its own folder named from the first message by DeepSeek Flash on OpenRouter
   (`sketchName`, ~1 s, $0.00005; 1-3 English words, `~/Sketches/mac-cpu-usage`; the user
   asked, Dec 11), the folder's name is the chat's (`sketches_dir`, `ideas_dir` read too;
@@ -224,10 +224,9 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   "Archived · N" (archiving unpins: out of Recent too, the user asked). Search in the list
   ranks (`ListEntry.rank`): name starts with it, a word of the name does, the name has it, a
   word of the description, a word of the last message (only at a word's start: "ho" found
-  "iPhone" everywhere); "New project <name>" last (`SearchOrder` checks it); New opens a panel that grows out of the button (`NewButton`,
-  the user asked instead of the system menu: one view whose frame springs from the capsule to
-  the card, the gradient fading to `raised`, the list dimmed; `NewPanel` drives it, record
-  it): New sketch, New project. A row's menu (press and hold): Pin, Archive, About the project (`ProjectSheet`:
+  "iPhone" everywhere); "New project <name>" last (`SearchOrder` checks it), the only way to a new project. New
+  (`NewButton`) starts a sketch at once (the user asked, Dec 16; before that it opened a panel
+  with New sketch and New project, and earlier a system menu); `NewSketch` drives it. A row's menu (press and hold): Pin, Archive, About the project (`ProjectSheet`:
   description, Describe again, folder, Start/Open the chat, Pin, Rename, Archive, Delete; also
   the draft's info button). Pin and archive are the folder's (`backend/projects.go`,
   `folders.json`: the project's name or `idea/<name>`), copied into its chat's meta;
