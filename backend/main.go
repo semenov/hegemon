@@ -79,6 +79,7 @@ func serve() {
 		log.Fatal(err)
 	}
 	loadChats()
+	handleSignals()
 	go reapIdle()
 	go watchBalance()
 	go describeLoop()

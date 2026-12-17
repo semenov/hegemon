@@ -44,8 +44,13 @@ says "Tower" for the whole thing.
   log `~/Library/Logs/hegemon.log`, config `~/.config/hegemon`, state `~/Library/Application
   Support/hegemon`, projects `~/Dev`. Never kill it on your
   own (sessions from the phone are its children, this one too); after a backend change run
-  `make install`, and when the user asks for a restart, run `tools/restart-serve.sh` detached, it
-  waits for the answer to finish, then `launchctl kickstart -k`. Only kill test servers started
+  `make install`, and when the user asks for a restart, run `tools/restart-serve.sh` detached: it
+  sends SIGUSR1, and the server waits until no chat has been busy for 3 s (at most 10 minutes),
+  saves every chat, ends the Claudes and exits; launchd starts it again (`backend/shutdown.go`).
+  SIGTERM saves and ends them at once. Before Dec 18 the script killed it after a fixed 30 s: a
+  message sent in that second was lost (saves wait a second) and its Claude, in a session of its
+  own (Setsid), answered on into nothing. A message the server took and Claude never answered
+  shows "Not answered: the server stopped" after a start. Only kill test servers started
   with a scratch `TOWER_STATE` (check `ps eww <pid> | grep scratch`).
 
 ## Build and deploy

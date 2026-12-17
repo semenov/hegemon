@@ -211,7 +211,7 @@ func loadChats() {
 			case it.Kind == "user" && it.State == "queued" && i < answered:
 				it.State = "sent"
 			case it.Kind == "user" && it.State == "queued":
-				it.State = "failed"
+				it.State, it.Error = "failed", "Not answered: the server stopped. Send it again"
 			case it.Kind == "tool" && (it.State == "running" || it.State == "streaming"):
 				it.State, it.InputRaw = "interrupted", ""
 			case it.Kind == "ask" && it.State == "pending":
