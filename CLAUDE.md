@@ -233,8 +233,8 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   `/api/projects/:name/{pin,archive,folder,rename,describe}`, `DELETE /api/projects/:name`
   (with a chat they act on it), `POST /api/chats/:id/pin`. `ProjectList` drives it
   (`TEST_RUNNER_TOWER_PROJECT=<chatless, unpinned project>`). A hangar-like "Running · N"
-  section was tried and dropped (the user): Tower stops an idle Claude after 20 minutes
-  (`reapIdle`) and `--resume` loses nothing that matters, so whether Claude is up says little.
+  section was tried and dropped (the user): Tower stops an idle Claude after a day (`reapIdle`,
+  `idleFor`; 20 minutes until Dec 17, when the user asked for a day; opening the chat counts as use) and `--resume` loses nothing that matters, so whether Claude is up says little.
 - OpenRouter chats (`backend/opencode.go`, `backend/gate.go`; the user asked, Dec 9: other
   models, the cheapest first; putting them into Claude Code through `ANTHROPIC_BASE_URL` was "a
   hack" to them). They run in opencode (Homebrew, 2.4.6 when built), its own agent: one `opencode
@@ -434,7 +434,7 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   second line keeps the context and adds a mint timer with the count (the user wanted the
   context to stay), the list row the same timer; the session panel lists them
   with Stop (`POST /api/chats/:id/stoptask` → the control request `stop_task`). `reapIdle`
-  leaves Claude up while any runs (it used to stop it after 20 minutes with monitors running).
+  leaves Claude up while any runs (it used to stop it while monitors ran).
   A task ending while Claude is idle leaves a notice before the answer Claude starts by itself;
   a turn that says nothing is `quiet` (no footer, no push, not unread; its cost counts).
   `TestBackgroundTasks` replays a real stream (`testdata/background.jsonl`); `BackgroundStop`

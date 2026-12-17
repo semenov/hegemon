@@ -674,12 +674,16 @@ func currentLimits() json.RawMessage {
 	return limits
 }
 
+// idleFor is how long a Claude nobody uses stays up (the user asked, Dec 17: a day, so a chat
+// picked up again the same day answers without a resume; it was 20 minutes).
+const idleFor = 24 * time.Hour
+
 // reapIdle stops Claude processes nobody used for a while; the next message resumes the chat.
 func reapIdle() {
 	for range time.Tick(time.Minute) {
 		for _, c := range allChats() {
 			c.mu.Lock()
-			if c.proc != nil && !c.busy() && !c.busyInBackground() && time.Since(c.lastUse) > 20*time.Minute {
+			if c.proc != nil && !c.busy() && !c.busyInBackground() && time.Since(c.lastUse) > idleFor {
 				log.Printf("chat %s: idle, stopping claude", c.meta.ID[:8])
 				c.proc.stop()
 			}
