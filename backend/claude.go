@@ -99,6 +99,7 @@ func (c *Chat) ensureProc() error {
 		"--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
 		"--include-partial-messages", "--replay-user-messages",
 		"--permission-mode", conf().PermissionMode, "--permission-prompt-tool", "stdio",
+		"--append-system-prompt", repliesPrompt,
 	}
 	if c.meta.Model != "" {
 		args = append(args, "--model", c.meta.Model)

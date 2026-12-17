@@ -433,7 +433,14 @@ struct ItemRow: View {
         case "compact": CompactCard(item: box.item)
         case "fresh": FreshRow(item: box.item)
         case "turn" where box.item.state == "quiet": EmptyView() // a turn that said nothing (backend onResult)
-        case "turn": TurnFooter(item: box.item, copy: { [chat] in chat.answerMarkdown(endingAt: box) })
+        case "turn":
+            VStack(alignment: .leading, spacing: 14) {
+                TurnFooter(item: box.item, copy: { [chat] in chat.answerMarkdown(endingAt: box) })
+                let replies = chat.replies(endingAt: box)
+                if !replies.isEmpty {
+                    QuickReplies(replies: replies) { [chat] in chat.send($0, images: []) }
+                }
+            }
         default: EmptyView()
         }
     }

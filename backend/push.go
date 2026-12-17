@@ -267,6 +267,7 @@ var (
 
 // pushPreview turns Markdown into a few plain lines for the lock screen.
 func pushPreview(md string) string {
+	md, _ = splitReplies(md)
 	var out []string
 	inCode := false
 	for _, l := range strings.Split(md, "\n") {

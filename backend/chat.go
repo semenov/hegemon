@@ -508,6 +508,9 @@ func (c *Chat) summary() Summary {
 		}
 		if s.Preview == "" && (it.Kind == "text" || it.Kind == "user") && strings.TrimSpace(it.Text) != "" {
 			p := it.Text
+			if it.Kind == "text" {
+				p, _ = splitReplies(p)
+			}
 			if it.Kind == "user" {
 				p = "You: " + p
 			}

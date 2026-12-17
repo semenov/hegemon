@@ -244,6 +244,8 @@ struct MarkdownView: View {
     @ViewBuilder
     private func other(_ b: MD.Block, last: Bool) -> some View {
         switch b {
+        case .code("replies", _, _):
+            EmptyView() // quick replies: buttons under the answer (QuickReplies)
         case .code(let lang, let code, let open):
             CodeBlock(lang: lang, code: code, streaming: open && streaming && last)
         case .table(let rows):

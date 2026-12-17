@@ -337,6 +337,15 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   is kept per chat (`new:<project>` for a new chat) in UserDefaults on every change, put back
   when the chat opens, cleared on send. Text only, not pictures or files. `DraftKeeps` checks it
   (`TEST_RUNNER_TOWER_PROJECT=<the chat's name>`).
+- Quick replies (`backend/replies.go`, `Views/QuickReplies.swift`; the user asked, Dec 18:
+  Claude's closing questions took typing): Claude gets `--append-system-prompt repliesPrompt`,
+  so a message ending with a question that takes a short answer ends with a ```` ```replies ````
+  block, a reply per line. The apps hide the block (`MarkdownView`, also while it streams, and
+  in the copied answer), and while that answer is the chat's last word and Claude is idle its
+  lines are buttons under the footer (`ChatModel.replies(endingAt:)`); a tap sends the line.
+  `splitReplies` keeps it out of the list's preview and pushes. Claude chats only: opencode's
+  prompt API has no system text. `TestSplitReplies`; `QuickReply` taps one
+  (`TEST_RUNNER_TOWER_CHAT=<a chat whose last answer has them>`).
 - The composer's plus opens `AttachSheet` (the user wanted it more serious than a system menu, with
   the latest photos right there): a strip of the last 40 library photos (tap to pick, numbered in
   order, up to 4 per message), Files, Photos (the system picker) and Camera; press and hold a photo to see it whole only while the finger is down (`PeekArea`/`PeekOverlay`, UIKit over the window; the user didn't want a context menu). The panel goes
