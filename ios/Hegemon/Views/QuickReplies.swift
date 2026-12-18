@@ -34,7 +34,7 @@ struct QuickReplies: View {
     }
 
     var body: some View {
-        FlowLayout(spacing: 8) {
+        FlowLayout(spacing: 8, trailing: true) {
             ForEach(replies, id: \.self) { reply in
                 Button {
                     Haptics.send()
@@ -86,6 +86,8 @@ struct QuestionBlock: View {
 /// Lays views out in rows, wrapping to the next row when one doesn't fit.
 struct FlowLayout: Layout {
     var spacing: CGFloat = 8
+    /// Rows pressed to the right edge (quick replies, the user asked: like your own messages).
+    var trailing = false
 
     private func rows(_ width: CGFloat, _ subviews: Subviews) -> [[(Int, CGSize)]] {
         var rows: [[(Int, CGSize)]] = [[]]
@@ -113,7 +115,8 @@ struct FlowLayout: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         var y = bounds.minY
         for r in rows(bounds.width, subviews) {
-            var x = bounds.minX
+            let rw = r.map(\.1.width).reduce(0, +) + spacing * CGFloat(max(r.count - 1, 0))
+            var x = trailing ? bounds.maxX - rw : bounds.minX
             let h = r.map(\.1.height).max() ?? 0
             for (i, size) in r {
                 subviews[i].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
