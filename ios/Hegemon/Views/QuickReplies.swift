@@ -68,8 +68,8 @@ struct QuestionBlock: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(MD.inline(question, codeSize: 16))
-                .font(.ui(19, .semibold))
+            Text(MD.inline(question, codeSize: 15))
+                .font(.ui(17, .semibold))
                 .foregroundStyle(Theme.text)
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)

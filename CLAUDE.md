@@ -347,10 +347,10 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   so a message ending with a question that takes a short answer ends with a ```` ```replies ````
   block, a reply per line. The apps hide the block (`MarkdownView`, also while it streams, and
   in the copied answer). The answer's last paragraph, the question, is set apart
-  (`QuestionBlock`: larger, semibold, the gradient bar beside it), and while that answer is the
+  (`QuestionBlock`: semibold, 17 pt, a little above the text (19 was too big), the gradient bar beside it), and while that answer is the
   chat's last word and Claude is idle the lines are buttons under it (`ChatModel.repliesLive`):
   gradient-filled with dark text (the user picked a draft with outlined pills, then asked for
-  bright ones; a card and bubble-style drafts lost; `-demoQuestion YES [-questionStyle 1|2|3]`).
+  bright ones, found them too bright, saw three calmer tones and kept these; a card and bubble-style drafts lost; `-demoQuestion YES [-questionStyle 1|2|3]`).
   A tap sends the line.
   `splitReplies` keeps it out of the list's preview and pushes. Claude chats only: opencode's
   prompt API has no system text. `TestSplitReplies`; `QuickReply` taps one
