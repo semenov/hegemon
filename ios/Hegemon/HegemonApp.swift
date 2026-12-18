@@ -32,7 +32,9 @@ struct HegemonApp: App {
         WindowGroup {
             Group {
                 #if DEBUG
-                if UserDefaults.standard.bool(forKey: "demoTables") { TableGallery() } else { RootView() }
+                if UserDefaults.standard.bool(forKey: "demoTables") { TableGallery() }
+                else if UserDefaults.standard.bool(forKey: "demoQuestion") { QuestionGallery() } // -demoQuestion YES
+                else { RootView() }
                 #else
                 RootView()
                 #endif

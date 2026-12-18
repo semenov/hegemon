@@ -658,19 +658,18 @@ final class ChatModel: Identifiable {
         return parts.reversed().joined(separator: "\n\n")
     }
 
-    /// The quick replies the answer a turn's footer closes ends with, while it's the chat's
-    /// last word and Claude is idle.
-    func replies(endingAt box: ItemBox) -> [String] {
-        guard boxes.last === box, !state.busy, var i = index[box.id], i < boxes.count, boxes[i] === box else { return [] }
-        i -= 1
-        while i >= 0, boxes[i].item.kind != "user", boxes[i].item.kind != "turn" {
-            let it = boxes[i].item
-            if it.parent == nil, it.kind == "text", let t = it.text, !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                return QuickReplies.split(t).replies
+    /// Whether an answer's quick replies can be sent: its turn has ended, nothing came after it,
+    /// and Claude is idle.
+    func repliesLive(_ box: ItemBox) -> Bool {
+        guard !state.busy, let i = index[box.id], i < boxes.count, boxes[i] === box else { return false }
+        for j in (i + 1)..<boxes.count {
+            switch boxes[j].item.kind {
+            case "turn": return j == boxes.count - 1
+            case "user": return false
+            default: continue
             }
-            i -= 1
         }
-        return []
+        return false
     }
 
     func children(of toolID: String?) -> [ItemBox] {

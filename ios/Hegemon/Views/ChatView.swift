@@ -414,9 +414,19 @@ struct ItemRow: View {
         switch box.item.kind {
         case "user": UserBubble(item: box.item, chat: chat)
         case "text":
-            MarkdownView(text: box.visibleText, streaming: box.item.state == "streaming" || box.revealing, fade: box.fade)
-                .environment(\.loadPicture) { [id = box.item.id, chat] src in try await chat.answerPicture(item: id, src: src) }
-                .environment(\.openMacFile) { [id = box.item.id, chat] src in MacFiles.open(chat: chat, item: id, src: src) }
+            // An answer ending with quick replies: its question set apart, the replies under it.
+            let split = QuickReplies.split(box.visibleText)
+            let streaming = box.item.state == "streaming" || box.revealing
+            if box.item.parent == nil, box.visibleText.contains("```replies"), let q = QuickReplies.question(split.text) {
+                VStack(alignment: .leading, spacing: 14) {
+                    if !q.rest.isEmpty { prose(q.rest, streaming: streaming) }
+                    QuestionBlock(question: q.question, replies: chat.repliesLive(box) ? split.replies : []) { [chat] in
+                        chat.send($0, images: [])
+                    }
+                }
+            } else {
+                prose(box.visibleText, streaming: streaming)
+            }
         case "thinking":
             // While it streams, the status line below already says "Thinking": show the row only
             // when there is reasoning to read. Afterwards, skip blinks with nothing to show.
@@ -433,16 +443,15 @@ struct ItemRow: View {
         case "compact": CompactCard(item: box.item)
         case "fresh": FreshRow(item: box.item)
         case "turn" where box.item.state == "quiet": EmptyView() // a turn that said nothing (backend onResult)
-        case "turn":
-            VStack(alignment: .leading, spacing: 14) {
-                TurnFooter(item: box.item, copy: { [chat] in chat.answerMarkdown(endingAt: box) })
-                let replies = chat.replies(endingAt: box)
-                if !replies.isEmpty {
-                    QuickReplies(replies: replies) { [chat] in chat.send($0, images: []) }
-                }
-            }
+        case "turn": TurnFooter(item: box.item, copy: { [chat] in chat.answerMarkdown(endingAt: box) })
         default: EmptyView()
         }
+    }
+
+    private func prose(_ text: String, streaming: Bool) -> some View {
+        MarkdownView(text: text, streaming: streaming, fade: box.fade)
+            .environment(\.loadPicture) { [id = box.item.id, chat] src in try await chat.answerPicture(item: id, src: src) }
+            .environment(\.openMacFile) { [id = box.item.id, chat] src in MacFiles.open(chat: chat, item: id, src: src) }
     }
 }
 

@@ -346,8 +346,12 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   Claude's closing questions took typing): Claude gets `--append-system-prompt repliesPrompt`,
   so a message ending with a question that takes a short answer ends with a ```` ```replies ````
   block, a reply per line. The apps hide the block (`MarkdownView`, also while it streams, and
-  in the copied answer), and while that answer is the chat's last word and Claude is idle its
-  lines are buttons under the footer (`ChatModel.replies(endingAt:)`); a tap sends the line.
+  in the copied answer). The answer's last paragraph, the question, is set apart
+  (`QuestionBlock`: larger, semibold, the gradient bar beside it), and while that answer is the
+  chat's last word and Claude is idle the lines are buttons under it (`ChatModel.repliesLive`):
+  gradient-filled with dark text (the user picked a draft with outlined pills, then asked for
+  bright ones; a card and bubble-style drafts lost; `-demoQuestion YES [-questionStyle 1|2|3]`).
+  A tap sends the line.
   `splitReplies` keeps it out of the list's preview and pushes. Claude chats only: opencode's
   prompt API has no system text. `TestSplitReplies`; `QuickReply` taps one
   (`TEST_RUNNER_TOWER_CHAT=<a chat whose last answer has them>`).

@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Short answers Claude offers to its closing question, in a ```replies block at the end of the
 /// answer (the backend's repliesPrompt asks for it; the user asked, Dec 18): the block is hidden,
-/// its lines are buttons under the last answer, and a tap sends that line.
+/// its lines are bright buttons under the question, and a tap sends that line.
 struct QuickReplies: View {
     let replies: [String]
     let send: (String) -> Void
@@ -23,6 +23,16 @@ struct QuickReplies: View {
         return (String(text[..<r.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines), lines)
     }
 
+    /// The answer's last paragraph, when it's plain prose (the question the replies answer),
+    /// and what comes before it.
+    static func question(_ body: String) -> (rest: String, question: String)? {
+        let t = body.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cut = t.range(of: "\n\n", options: .backwards)
+        let q = String(cut.map { t[$0.upperBound...] } ?? t[...]).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty, MD.parse(q).count == 1, case .paragraph = MD.parse(q)[0] else { return nil }
+        return (cut.map { String(t[..<$0.lowerBound]) } ?? "", q)
+    }
+
     var body: some View {
         FlowLayout(spacing: 8) {
             ForEach(replies, id: \.self) { reply in
@@ -31,19 +41,45 @@ struct QuickReplies: View {
                     send(reply)
                 } label: {
                     Text(reply)
-                        .font(.ui(15, .medium))
-                        .foregroundStyle(Theme.text)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 9)
-                        .background(Theme.raised, in: Capsule())
-                        .overlay(Capsule().strokeBorder(Theme.accent.opacity(0.35)))
-                        .contentShape(Capsule())
+                        .font(.ui(15, .semibold))
+                        .foregroundStyle(Theme.ground)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
+                        .background(Theme.aurora, in: .rect(cornerRadius: 18, style: .continuous))
+                        .shadow(color: Theme.violet.opacity(0.35), radius: 10, y: 3)
+                        .contentShape(.rect(cornerRadius: 18, style: .continuous))
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("reply.\(reply)")
             }
         }
         .transition(.opacity)
+    }
+}
+
+/// The answer's closing question, set apart: larger, with the gradient bar beside it (the user
+/// picked it from three drafts, Dec 18), and its replies under it while they can be sent.
+struct QuestionBlock: View {
+    let question: String
+    let replies: [String]
+    let send: (String) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(MD.inline(question, codeSize: 16))
+                .font(.ui(19, .semibold))
+                .foregroundStyle(Theme.text)
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
+                .padding(.leading, 14)
+                .overlay(alignment: .leading) { Capsule().fill(Theme.aurora).frame(width: 3) }
+            if !replies.isEmpty {
+                QuickReplies(replies: replies, send: send)
+            }
+        }
+        .padding(.top, 4)
     }
 }
 
