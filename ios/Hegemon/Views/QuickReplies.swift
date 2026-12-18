@@ -23,13 +23,16 @@ struct QuickReplies: View {
         return (String(text[..<r.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines), lines)
     }
 
-    /// The answer's last paragraph, when it's plain prose (the question the replies answer),
+    /// The answer's last paragraph, when it's plain prose with a question mark (the question the
+    /// replies answer),
     /// and what comes before it.
     static func question(_ body: String) -> (rest: String, question: String)? {
         let t = body.trimmingCharacters(in: .whitespacesAndNewlines)
         let cut = t.range(of: "\n\n", options: .backwards)
         let q = String(cut.map { t[$0.upperBound...] } ?? t[...]).trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !q.isEmpty, MD.parse(q).count == 1, case .paragraph = MD.parse(q)[0] else { return nil }
+        // Only a question: Claude once ended with a remark after it, and that got set apart.
+        guard !q.isEmpty, q.contains("?") || q.contains("？"),
+              MD.parse(q).count == 1, case .paragraph = MD.parse(q)[0] else { return nil }
         return (cut.map { String(t[..<$0.lowerBound]) } ?? "", q)
     }
 

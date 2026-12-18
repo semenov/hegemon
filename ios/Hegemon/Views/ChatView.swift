@@ -424,6 +424,12 @@ struct ItemRow: View {
                         chat.send($0, images: [])
                     }
                 }
+            } else if box.item.parent == nil, chat.repliesLive(box), !split.replies.isEmpty {
+                // Replies after an answer that doesn't end with its question: the buttons alone.
+                VStack(alignment: .leading, spacing: 14) {
+                    prose(split.text, streaming: streaming)
+                    QuickReplies(replies: split.replies) { [chat] in chat.send($0, images: []) }
+                }
             } else {
                 prose(box.visibleText, streaming: streaming)
             }

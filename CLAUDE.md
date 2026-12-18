@@ -351,7 +351,9 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   chat's last word and Claude is idle the lines are buttons under it (`ChatModel.repliesLive`):
   gradient-filled with dark text, one per row on the right, like your messages (two in a row and one under looked uneven) (the user picked a draft with outlined pills, then asked for
   bright ones, found them too bright, saw three calmer tones and kept these; a card and bubble-style drafts lost; `-demoQuestion YES [-questionStyle 1|2|3]`).
-  A tap sends the line.
+  A tap sends the line. The prompt asks for the question last, right before the block (once a
+  remark came after it and got set apart); the apps set the last paragraph apart only if it has
+  a "?", else the buttons go under the answer alone.
   `splitReplies` keeps it out of the list's preview and pushes. Claude chats only: opencode's
   prompt API has no system text. `TestSplitReplies`; `QuickReply` taps one
   (`TEST_RUNNER_TOWER_CHAT=<a chat whose last answer has them>`).
