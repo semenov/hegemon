@@ -6,6 +6,7 @@ struct HegemonApp: App {
     @State private var store = AppStore()
 
     init() {
+        PasteImages.install() // pictures pasted into the composer
         // Fonts only: the bar's background stays the system's.
         let bar = UINavigationBar.appearance()
         bar.largeTitleTextAttributes = [.font: Fonts.ui(34, .bold), .foregroundColor: UIColor(Theme.text)]

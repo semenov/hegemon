@@ -355,6 +355,12 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   `splitReplies` keeps it out of the list's preview and pushes. Claude chats only: opencode's
   prompt API has no system text. `TestSplitReplies`; `QuickReply` taps one
   (`TEST_RUNNER_TOWER_CHAT=<a chat whose last answer has them>`).
+- Pictures pasted into the composer (`Views/PasteImages.swift`; the user asked, Dec 18): the
+  TextField's UITextView pastes text only and offers no Paste for a picture alone, so its
+  `paste:` and `canPerformAction` are swapped once at launch for every editable UITextView; with
+  pictures on the clipboard Paste posts them and the focused `Composer` attaches them (up to 4),
+  otherwise the original runs. Cmd-V on the Mac too. `PasteImage` checks a picture and plain text
+  (no server needed).
 - The composer's plus opens `AttachSheet` (the user wanted it more serious than a system menu, with
   the latest photos right there): a strip of the last 40 library photos (tap to pick, numbered in
   order, up to 4 per message), Files, Photos (the system picker) and Camera; press and hold a photo to see it whole only while the finger is down (`PeekArea`/`PeekOverlay`, UIKit over the window; the user didn't want a context menu). The panel goes

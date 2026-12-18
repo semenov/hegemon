@@ -1313,6 +1313,7 @@ struct Composer: View {
                                     .frame(width: thumbSize(a.preview).width, height: thumbSize(a.preview).height)
                                     // Concentric with the box: its radius less the 6 pt margin.
                                     .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                                    .accessibilityIdentifier("composer.image")
                                     .overlay(alignment: .topTrailing) {
                                         Button { withAnimation(.snappy) { images.removeAll { $0.id == a.id } } } label: {
                                             Image(systemName: "xmark.circle.fill")
@@ -1487,6 +1488,16 @@ struct Composer: View {
             if autofocus { focused = true }
         }
         .onChange(of: text) { Drafts.keep(text, for: draftKey) }
+        .onReceive(NotificationCenter.default.publisher(for: PasteImages.note)) { n in
+            // Pictures pasted into this composer's field (the focused one: a draft and a chat
+            // can both be alive in the stack).
+            guard focused, let imgs = n.userInfo?["images"] as? [UIImage] else { return }
+            guard room > 0 else { fileError = "Up to 4 pictures in a message."; return }
+            let added = imgs.prefix(room).compactMap { Attachment(image: $0) }
+            Haptics.tap()
+            withAnimation(.snappy) { images += added }
+            if imgs.count > added.count { fileError = "Up to 4 pictures in a message: \(added.count) of \(imgs.count) added." }
+        }
         #if DEBUG
         .task {
             // -demoDictate <seconds>: tap the mic after 3 s, stop after that many seconds.
