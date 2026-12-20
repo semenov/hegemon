@@ -469,6 +469,11 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   leaves Claude up while any runs (it used to stop it while monitors ran).
   A task ending while Claude is idle leaves a notice before the answer Claude starts by itself;
   a turn that says nothing is `quiet` (no footer, no push, not unread; its cost counts).
+  Claude is told to use it (`backgroundPrompt`, appended to the system prompt; the user asked,
+  Dec 20): anything it expects to run over two minutes goes to the background with readable
+  progress (unbuffered, no `| tail`), the turn ends so the user can chat, and asked how it's
+  going it reads the output. Claude chats only. A restart doesn't wait for background tasks
+  (`waitIdle` looks at turns): check for running ones before asking for it.
   `TestBackgroundTasks` replays a real stream (`testdata/background.jsonl`); `BackgroundStop`
   drives the panel (`TEST_RUNNER_TOWER_CHAT=<a chat with a task running>`).
 
