@@ -24,4 +24,30 @@ final class ViewerGestures: XCTestCase {
         sleep(2)
         XCTAssertFalse(close.exists)
     }
+
+    /// Up closes it too: a short slow push doesn't, a long one and a short flick do.
+    func testPushUp() throws {
+        guard let chat = ProcessInfo.processInfo.environment["TOWER_CHAT"] else { throw XCTSkip("TOWER_CHAT not set") }
+        let app = XCUIApplication()
+        app.launchArguments = ["-openChat", chat, "-demoViewer", "YES"]
+        let close = app.buttons["viewer.close"]
+        for flick in [false, true] {
+            app.launch()
+            XCTAssertTrue(close.waitForExistence(timeout: 15))
+            sleep(2)
+            let mid = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            if !flick {
+                mid.press(forDuration: 0.1, thenDragTo: mid.withOffset(CGVector(dx: 0, dy: -60)),
+                          withVelocity: .slow, thenHoldForDuration: 1)
+                sleep(1)
+                XCTAssertTrue(close.exists && close.isHittable, "a short push closed it")
+                mid.press(forDuration: 0.1, thenDragTo: mid.withOffset(CGVector(dx: 0, dy: -260)),
+                          withVelocity: .slow, thenHoldForDuration: 0.5)
+            } else {
+                mid.press(forDuration: 0.05, thenDragTo: mid.withOffset(CGVector(dx: 0, dy: -110)),
+                          withVelocity: 1500, thenHoldForDuration: 0)
+            }
+            XCTAssertTrue(close.waitForNonExistence(timeout: 4), flick ? "the flick didn't close it" : "the push didn't close it")
+        }
+    }
 }

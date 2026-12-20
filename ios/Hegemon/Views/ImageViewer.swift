@@ -3,7 +3,7 @@ import UIKit
 import Photos
 
 /// A message's pictures full screen: the thumbnail at once, the picture as sent when it comes
-/// from the Mac. Pinch or double-tap to zoom, swipe between pictures, swipe down to close.
+/// from the Mac. Pinch or double-tap to zoom, swipe between pictures, swipe down or up to close.
 struct ImageViewer: View {
     let thumbs: [UIImage]
     @Binding var page: Int
@@ -11,6 +11,9 @@ struct ImageViewer: View {
     @Environment(\.dismiss) private var dismiss
     /// The close button steps aside while the picture is being pulled down to close.
     @State private var pulling = false
+    /// How far the picture is pushed up (negative). Down is the system's zoom transition's own
+    /// gesture; it has none for up (the user asked, Dec 20).
+    @State private var lift: CGFloat = 0
     /// The pictures as sent, by page, once they've come: these are what Save keeps.
     @State private var loaded: [Int: UIImage] = [:]
     @State private var saved: Set<Int> = []
@@ -28,7 +31,19 @@ struct ImageViewer: View {
                         return img
                     }, onPull: { p in
                         withAnimation(.easeOut(duration: 0.15)) { pulling = p }
-                    }).tag(n)
+                    }, onLift: { y in
+                        lift = y
+                    }, onLifted: { close in
+                        // Back to the middle while the transition takes it to its thumbnail.
+                        withAnimation(.spring(duration: 0.35, bounce: 0)) {
+                            lift = 0
+                            if !close { pulling = false }
+                        }
+                        if close { dismiss() }
+                    })
+                    .scaleEffect(1 + max(lift, -400) / 2000)
+                    .offset(y: lift)
+                    .tag(n)
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: thumbs.count > 1 ? .always : .never))
@@ -112,11 +127,13 @@ private struct ViewerPage: View {
     let thumb: UIImage
     let load: () async -> UIImage?
     let onPull: (Bool) -> Void
+    let onLift: (CGFloat) -> Void
+    let onLifted: (Bool) -> Void
     @State private var full: UIImage?
     @State private var loading = true
 
     var body: some View {
-        ZoomableImage(image: full ?? thumb, onPull: onPull)
+        ZoomableImage(image: full ?? thumb, onPull: onPull, onLift: onLift, onLifted: onLifted)
             .ignoresSafeArea()
             .overlay(alignment: .bottom) {
                 if loading {
@@ -133,10 +150,14 @@ private struct ViewerPage: View {
 private struct ZoomableImage: UIViewRepresentable {
     let image: UIImage
     let onPull: (Bool) -> Void
+    let onLift: (CGFloat) -> Void
+    let onLifted: (Bool) -> Void
 
     func makeUIView(context: Context) -> ZoomView { ZoomView() }
     func updateUIView(_ view: ZoomView, context: Context) {
         view.onPull = onPull
+        view.onLift = onLift
+        view.onLifted = onLifted
         view.show(image)
     }
 }
@@ -147,6 +168,10 @@ final class ZoomView: UIScrollView, UIScrollViewDelegate, UIGestureRecognizerDel
     /// Told when a downward pull starts (true) and when it ends without closing (false). The
     /// system's zoom transition does the closing; this recognizer only watches alongside it.
     var onPull: (Bool) -> Void = { _ in }
+    /// The picture is being pushed up: how far, then whether it was let go far or fast enough to close.
+    var onLift: (CGFloat) -> Void = { _ in }
+    var onLifted: (Bool) -> Void = { _ in }
+    private lazy var lift = UIPanGestureRecognizer(target: self, action: #selector(lifted(_:)))
     private lazy var pull = UIPanGestureRecognizer(target: self, action: #selector(pulled(_:)))
 
     override init(frame: CGRect) {
@@ -166,6 +191,9 @@ final class ZoomView: UIScrollView, UIScrollViewDelegate, UIGestureRecognizerDel
         pull.delegate = self
         pull.cancelsTouchesInView = false
         addGestureRecognizer(pull)
+        lift.delegate = self
+        lift.maximumNumberOfTouches = 1 // two fingers pinch
+        addGestureRecognizer(lift)
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -196,14 +224,33 @@ final class ZoomView: UIScrollView, UIScrollViewDelegate, UIGestureRecognizerDel
     }
 
     override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
-        guard g === pull else { return super.gestureRecognizerShouldBegin(g) }
-        // Only a pull down on the picture as fitted: zoomed in, a drag pans the picture.
-        let v = pull.velocity(in: self)
-        return zoomScale <= minimumZoomScale + 0.01 && v.y > 0 && abs(v.y) > abs(v.x)
+        guard g === pull || g === lift, let pan = g as? UIPanGestureRecognizer else { return super.gestureRecognizerShouldBegin(g) }
+        // Only a vertical drag on the picture as fitted: zoomed in, a drag pans the picture.
+        let v = pan.velocity(in: nil)
+        return zoomScale <= minimumZoomScale + 0.01 && (g === pull ? v.y > 0 : v.y < 0) && abs(v.y) > abs(v.x)
     }
 
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
         g === pull || other === pull
+    }
+
+    /// In the window's coordinates: the picture itself moves with the finger.
+    @objc private func lifted(_ g: UIPanGestureRecognizer) {
+        let y = min(0, g.translation(in: nil).y)
+        switch g.state {
+        case .began:
+            onPull(true)
+            onLift(y)
+        case .changed:
+            onLift(y)
+        case .ended:
+            let v = g.velocity(in: nil).y
+            onLifted(v < 200 && (y < -120 || (y < -20 && v < -700))) // not when it was on its way back
+        case .cancelled, .failed:
+            onLifted(false)
+        default:
+            break
+        }
     }
 
     @objc private func pulled(_ g: UIPanGestureRecognizer) {

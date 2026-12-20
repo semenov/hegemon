@@ -369,6 +369,10 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   the latest photos right there): a strip of the last 40 library photos (tap to pick, numbered in
   order, up to 4 per message), Files, Photos (the system picker) and Camera; press and hold a photo to see it whole only while the finger is down (`PeekArea`/`PeekOverlay`, UIKit over the window; the user didn't want a context menu). The panel goes
   first, then the picker it asked for opens (`afterAttach`, one sheet at a time).
+- The picture viewer (`ImageViewer`) closes with a swipe down or up. Down is the system's zoom
+  transition's own gesture; it has none for up, so `ZoomView.lift` is ours (the user asked,
+  Dec 20): the picture follows the finger, and past 120 pt or with a flick `dismiss()` takes it
+  to its thumbnail. Not while zoomed in: there a drag pans. `ViewerGestures` drives both.
 - Dark graphite, not black: ground `#161618`, surface `#212125`, raised `#2C2C31`, user bubble
   `#2E2E34`, code background `#0F0F11`. Colors: mint `#5CF2CF` (alive/working, bullets, list
   numbers), violet `#9D8CFF` (project names, glow, quote bars), pink `#FF6BA8` (waiting for you),
