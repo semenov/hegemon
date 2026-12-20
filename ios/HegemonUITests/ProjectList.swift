@@ -61,8 +61,9 @@ final class ProjectList: XCTestCase {
         sleep(1)
 
         // Search: names and descriptions, and a new project by name.
-        let search = app.searchFields.firstMatch
-        search.tap()
+        app.buttons["list.search"].tap() // widens into the field, focused
+        let search = app.textFields["list.query"]
+        XCTAssertTrue(search.waitForExistence(timeout: 3))
         search.typeText("brand new")
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'brand-new'")).firstMatch.waitForExistence(timeout: 5))
         shot("6-search")

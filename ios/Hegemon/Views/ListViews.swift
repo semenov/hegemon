@@ -239,9 +239,18 @@ struct ChatListView: View {
         .scrollContentBackground(.hidden)
         .background(background)
         .navigationTitle("Hegemon")
+        #if targetEnvironment(macCatalyst)
         .searchable(text: $query, prompt: "Find or name a project")
-        .toolbar { toolbar }
         .safeAreaInset(edge: .bottom) { if query.isEmpty { newButton } }
+        #else
+        .scrollDismissesKeyboard(.immediately)
+        // Behind the keyboard too: as it went down, the stack's own black showed there.
+        .containerBackground(background, for: .navigation)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            ListBar(query: $query) { path.append(.draft(DraftChatView.idea)) }
+        }
+        #endif
+        .toolbar { toolbar }
         .task { if store.projects.isEmpty { await store.loadProjects() } }
         .alert("Couldn't do that", isPresented: Binding(get: { actionError != nil }, set: { if !$0 { actionError = nil } })) {
             Button("OK") {}
@@ -390,13 +399,10 @@ struct ChatListView: View {
 
     /// New: a sketch, its own folder in ~/Sketches named from the first message (the user
     /// asked, Dec 16: just the button, no panel). A new project comes from search, by its name.
+    /// The Mac's: elsewhere it's in `ListBar`.
     private var newButton: some View {
-            NewButton { path.append(.draft(DraftChatView.idea)) }
-            #if targetEnvironment(macCatalyst)
+        NewButton { path.append(.draft(DraftChatView.idea)) }
             .padding(.bottom, 24) // no home indicator's margin below it on the Mac
-            #else
-            .padding(.bottom, 8)
-            #endif
     }
 
     private var empty: some View {
@@ -409,6 +415,108 @@ struct ChatListView: View {
         .frame(maxWidth: .infinity)
         .padding(.top, 100)
         .padding(.horizontal, 24)
+    }
+}
+
+/// Under the list on the phone and the iPad (the user's idea, Dec 20, after the system's search
+/// field with New floating over it covered two chats): two buttons in a row, search and New. A
+/// tap on search widens it into the field and New gives way to a close button. All of it stays
+/// in the layout and folds: a view that's removed fades where it was, and the field has to be
+/// there to take the focus in the same tap.
+struct ListBar: View {
+    @Binding var query: String
+    let new: () -> Void
+    @State private var searching = false
+    @FocusState private var focused: Bool
+
+    private static let h = NewButton.height
+
+    var body: some View {
+        HStack(spacing: 12) {
+            HStack(spacing: 10) {
+                Image(systemName: "magnifyingglass")
+                    .font(.ui(18, .semibold))
+                    .foregroundStyle(searching ? Theme.muted : Theme.text)
+                    .frame(width: 24)
+                TextField("Find or name a project", text: $query)
+                    .font(.ui(17))
+                    .foregroundStyle(Theme.text)
+                    .focused($focused)
+                    .submitLabel(.search)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+                    .opacity(searching ? 1 : 0)
+                    .accessibilityHidden(!searching)
+                    .accessibilityIdentifier("list.query")
+            }
+            .padding(.leading, (Self.h - 24) / 2)
+            .padding(.trailing, searching ? 16 : 0)
+            .frame(maxWidth: searching ? .infinity : Self.h, alignment: .leading)
+            .frame(height: Self.h)
+            .clipShape(Capsule())
+            .background(Theme.surface.opacity(0.75), in: Capsule()) // the rows under it mixed with the text
+            .titleGlass()
+            .overlay {
+                if !searching {
+                    Button(action: open) { Color.clear.contentShape(Capsule()) }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Search")
+                        .accessibilityIdentifier("list.search")
+                }
+            }
+            ZStack {
+                NewButton(action: new)
+                    .scaleEffect(searching ? 0.6 : 1)
+                    .opacity(searching ? 0 : 1)
+                    .allowsHitTesting(!searching)
+                    .accessibilityHidden(searching)
+                Button(action: close) {
+                    Image(systemName: "xmark")
+                        .font(.ui(17, .semibold))
+                        .foregroundStyle(Theme.text)
+                        .frame(width: Self.h, height: Self.h)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .background(Theme.surface.opacity(0.75), in: Circle())
+                .titleGlass()
+                .scaleEffect(searching ? 1 : 0.6)
+                .opacity(searching ? 1 : 0)
+                .allowsHitTesting(searching)
+                .accessibilityHidden(!searching)
+                .accessibilityLabel("Close search")
+                .accessibilityIdentifier("list.search.close")
+            }
+            .frame(width: searching ? Self.h : nil)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 16)
+        .padding(.top, 12)
+        .padding(.bottom, 8)
+        .background {
+            LinearGradient(colors: [Theme.ground.opacity(0), Theme.ground.opacity(0.9)], startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+        }
+        // The keyboard put away with nothing typed: there's no search, back to the two buttons.
+        .onChange(of: focused) { _, f in if !f, query.isEmpty, searching { close() } }
+    }
+
+    private func open() {
+        Haptics.tap()
+        withAnimation(.snappy(duration: 0.35)) { searching = true }
+        focused = true
+    }
+
+    private func close() {
+        focused = false
+        // The list comes back at once: animated, the found rows slid over the returning ones.
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) { query = "" }
+        DispatchQueue.main.async {
+            withAnimation(.snappy(duration: 0.35)) { searching = false }
+        }
     }
 }
 

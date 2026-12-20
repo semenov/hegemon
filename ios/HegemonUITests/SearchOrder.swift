@@ -10,8 +10,9 @@ final class SearchOrder: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["list.new"].waitForExistence(timeout: 15))
         sleep(2)
-        let search = app.searchFields.firstMatch
-        search.tap()
+        app.buttons["list.search"].tap() // widens into the field, focused
+        let search = app.textFields["list.query"]
+        XCTAssertTrue(search.waitForExistence(timeout: 3))
         search.typeText("ho")
         sleep(1)
         if let dir = env["TOWER_SHOTS"] {

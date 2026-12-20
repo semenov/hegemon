@@ -243,6 +243,15 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   (`TEST_RUNNER_TOWER_PROJECT=<chatless, unpinned project>`). A hangar-like "Running · N"
   section was tried and dropped (the user): Tower stops an idle Claude after a day (`reapIdle`,
   `idleFor`; 20 minutes until Dec 17, when the user asked for a day; opening the chat counts as use) and `--resume` loses nothing that matters, so whether Claude is up says little.
+- Under the list, `ListBar` (the user's design, Dec 20, over drafts with the system's search
+  field in one row with a plus, and at the top: the field with New floating above it covered two
+  chats): two buttons in a row, search and New. Search widens into the field with the keyboard,
+  New gives way to a close button; with nothing typed it closes by itself when the keyboard goes
+  (a scroll). The field is always in the layout, or it can't take the focus in the same tap.
+  Closing clears the query without animation (the found rows slid over the returning ones), and
+  `containerBackground` paints what's behind the keyboard (it was black). The phone and the
+  iPad; the Mac keeps `.searchable` and New at the bottom. `ListSearch` drives it
+  (`TEST_RUNNER_TOWER_QUERY`, `TEST_RUNNER_TOWER_ROW`).
 - OpenRouter chats (`backend/opencode.go`, `backend/gate.go`; the user asked, Dec 9: other
   models, the cheapest first; putting them into Claude Code through `ANTHROPIC_BASE_URL` was "a
   hack" to them). They run in opencode (Homebrew, 2.4.6 when built), its own agent: one `opencode
