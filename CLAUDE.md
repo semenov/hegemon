@@ -448,7 +448,12 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   fits the answer's width (`ColumnsLayout`: narrow columns take what they need, the rest share
   and wrap, never below their longest word); wider, or when its words don't fit, a card per row
   (the first cell its title, the others under it with their column's name). `-demoTables YES`
-  (Debug) shows samples.
+  (Debug) shows samples. Each cell is a text view like the prose's (`RichText(hugs:)`; the user
+  asked, Dec 20: a SwiftUI Text can't be selected), so a selection stays in its cell, and a tap
+  on `code` copies it. Parsed cells and their longest words are cached: a streaming table is
+  drawn again at every step (`-demoStream YES` prints the step times, ~6 ms for 25 rows in the
+  simulator). `TableSelect` drives it; a UI test that reads the clipboard itself hangs on iOS's
+  paste question, so the shell reads it (`simctl pbpaste`).
 - Thinking: while it streams the status line says "Thinking"; the thinking row only appears with
   text, without its own header, and becomes "Thought for N s" after.
 

@@ -351,7 +351,7 @@ enum Prose {
     }
 
     /// Bold, italic, `code` and links, from Foundation's inline markdown.
-    static func inline(_ s: String, font: UIFont, color: UIColor, para: NSParagraphStyle) -> NSAttributedString {
+    static func inline(_ s: String, font: UIFont, color: UIColor, para: NSParagraphStyle, codeSize: CGFloat? = nil) -> NSAttributedString {
         let a = (try? AttributedString(markdown: s, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace,
                                                                    failurePolicy: .returnPartiallyParsedIfPossible))) ?? AttributedString(s)
         let out = NSMutableAttributedString()
@@ -364,7 +364,7 @@ enum Prose {
             if intent.contains(.stronglyEmphasized) { f = Fonts.ui(size, .bold) }
             else if intent.contains(.emphasized) { f = Fonts.italic(size) }
             if intent.contains(.code) {
-                f = Fonts.code(size - 2.5)
+                f = Fonts.code(codeSize ?? size - 2.5)
                 attrs[.foregroundColor] = UIColor(Theme.codeText)
                 attrs[.backgroundColor] = UIColor(Theme.raised)
                 attrs[.inlineCode] = true
@@ -566,6 +566,9 @@ enum Clipboard {
 
 struct RichText: UIViewRepresentable {
     let attributed: NSAttributedString
+    /// A table's cell: as wide as its text when that's less than the width offered, where prose
+    /// takes all of it.
+    var hugs = false
 
     func makeCoordinator() -> LinkHandler { LinkHandler() }
 
@@ -589,10 +592,20 @@ struct RichText: UIViewRepresentable {
         context.coordinator.openMacFile = context.environment.openMacFile
         if !(v.attributedText?.isEqual(to: attributed) ?? false) {
             v.attributedText = attributed
+            context.coordinator.sizes = [:]
         }
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView v: UITextView, context: Context) -> CGSize? {
+        if hugs {
+            // The table's layout asks for several widths, again on every pass: measured once each.
+            let w = min(max(proposal.width ?? 10_000, 1), 10_000)
+            if let s = context.coordinator.sizes[w] { return s }
+            let s = v.sizeThatFits(CGSize(width: w, height: .greatestFiniteMagnitude))
+            let size = CGSize(width: min(ceil(s.width), w), height: ceil(s.height))
+            context.coordinator.sizes[w] = size
+            return size
+        }
         let w = proposal.width ?? UIScreen.main.bounds.width - 32
         let s = v.sizeThatFits(CGSize(width: w, height: .greatestFiniteMagnitude))
         return CGSize(width: w, height: ceil(s.height))
@@ -642,6 +655,8 @@ struct CodeBlock: View {
 /// Mac, which comes over and opens in Quick Look.
 final class LinkHandler: NSObject, UITextViewDelegate {
     var openMacFile: ((String) -> Void)?
+    /// Sizes measured for the text shown, by the width offered (`RichText.hugs`).
+    var sizes: [CGFloat: CGSize] = [:]
 
     func textView(_ textView: UITextView, primaryActionFor textItem: UITextItem, defaultAction: UIAction) -> UIAction? {
         guard case .link(let url) = textItem.content, let open = openMacFile, LinkHandler.isMacFile(url) else { return defaultAction }

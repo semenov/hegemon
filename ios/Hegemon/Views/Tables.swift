@@ -19,13 +19,40 @@ struct TableBlock: View {
     }
 
     static func cell(_ s: String, head: Bool) -> some View {
-        Text(MD.inline(s, codeSize: 13))
-            .font(.ui(head ? 13 : 14, head ? .semibold : .regular))
-            .foregroundStyle(head ? Theme.muted : Theme.text.opacity(0.92))
-            .fixedSize(horizontal: false, vertical: true)
+        text(s, font: head ? Fonts.ui(13, .semibold) : Fonts.ui(14),
+             color: head ? Theme.muted : Theme.text.opacity(0.92), codeSize: 13)
     }
 
+    /// A cell's text in a text view like the prose's (the user asked, Dec 20): it can be selected,
+    /// a tap on `code` copies it, links to the Mac's files open. A selection stays in its cell.
+    static func text(_ s: String, font: UIFont, color: Color, codeSize: CGFloat) -> some View {
+        let key = "\(font.fontName) \(font.pointSize) \(codeSize) \(s)" as NSString
+        let text = parsed.object(forKey: key) ?? {
+            let p = NSMutableParagraphStyle()
+            p.lineSpacing = 1
+            let t = Prose.inline(s, font: font, color: UIColor(color), para: p, codeSize: codeSize)
+            parsed.setObject(t, forKey: key)
+            return t
+        }()
+        return RichText(attributed: text, hugs: true)
+            .alignmentGuide(.firstTextBaseline) { _ in font.ascender } // a UIKit view has none of its own
+    }
+
+    /// Cells as parsed and their longest words: while an answer streams its table is drawn again
+    /// at every step, and only the last cell is new. (The font names the cell's kind, so its
+    /// color is settled by the key too.)
+    private static let parsed: NSCache<NSString, NSAttributedString> = { let c = NSCache<NSString, NSAttributedString>(); c.countLimit = 2000; return c }()
+    private static let words: NSCache<NSString, NSNumber> = { let c = NSCache<NSString, NSNumber>(); c.countLimit = 2000; return c }()
+
     static func longestWord(_ s: String, head: Bool) -> CGFloat {
+        let key = (head ? "h " : "c ") + s as NSString
+        if let w = words.object(forKey: key) { return CGFloat(w.doubleValue) }
+        let w = measureLongestWord(s, head: head)
+        words.setObject(NSNumber(value: Double(w)), forKey: key)
+        return w
+    }
+
+    private static func measureLongestWord(_ s: String, head: Bool) -> CGFloat {
         let plain = String(MD.inline(s, codeSize: 13).characters)
         let font = head ? Fonts.ui(13, .semibold) : Fonts.ui(14)
         let code = Fonts.code(13)
@@ -168,9 +195,7 @@ private struct CardTable: View {
             ForEach(Array(rows.dropFirst().enumerated()), id: \.offset) { r, row in
                 if r > 0 { Rectangle().fill(Theme.line).frame(height: 1) }
                 VStack(alignment: .leading, spacing: 5) {
-                    Text(MD.inline(row.first ?? "", codeSize: 14))
-                        .font(.ui(15, .semibold)).foregroundStyle(Theme.text)
-                        .fixedSize(horizontal: false, vertical: true)
+                    TableBlock.text(row.first ?? "", font: Fonts.ui(15, .semibold), color: Theme.text, codeSize: 14)
                     ForEach(Array(row.enumerated().dropFirst()), id: \.offset) { c, cell in
                         if !cell.isEmpty {
                             HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -232,11 +257,33 @@ struct TableGallery: View {
     After that the log is in `~/Library/Logs/hegemon.log`.
     """
 
+    /// -demoStream YES: a 25-row table written out as an answer streams, 24 characters a step;
+    /// prints how long each step took.
+    @State private var streamed: String?
+    static let long = "| Server | Region | What it does | Key |\n|---|---|---|---|\n" + (1...25).map {
+        "| `srv-\($0)` | Frankfurt | serves the list of profiles, behind a CDN, checked every \($0) minutes | `k\($0)` |" }.joined(separator: "\n")
+
     var body: some View {
         ScrollView {
-            MarkdownView(text: UserDefaults.standard.bool(forKey: "demoSelect") ? Self.selection : Self.sample)
+            MarkdownView(text: streamed ?? (UserDefaults.standard.bool(forKey: "demoSelect") ? Self.selection : Self.sample))
                 .padding(.horizontal, 16)
                 .padding(.top, 70)
+        }
+        .task {
+            guard UserDefaults.standard.bool(forKey: "demoStream") else { return }
+            try? await Task.sleep(for: .seconds(1))
+            var steps: [Double] = []
+            for n in stride(from: 24, through: Self.long.count + 24, by: 24) {
+                let t = CACurrentMediaTime()
+                streamed = String(Self.long.prefix(n))
+                await Task.yield()
+                CATransaction.flush()
+                steps.append((CACurrentMediaTime() - t) * 1000)
+                try? await Task.sleep(for: .milliseconds(8))
+            }
+            let late = steps.suffix(20).reduce(0, +) / 20
+            steps.sort()
+            print(String(format: "table stream: %d steps, median %.1f ms, 95%% %.1f, max %.1f, last 20 avg %.1f", steps.count, steps[steps.count / 2], steps[steps.count * 95 / 100], steps.last!, late))
         }
         .background(Theme.ground)
     }
