@@ -114,9 +114,12 @@ enum ListEntry: Identifiable {
         case .project: nil
         }
     }
+    /// What the list is sorted by, the time the row shows: a chat's last message (the folder's
+    /// changes counted too, and a chat from last week sat above today's; the user asked), and
+    /// for a project without a chat its files.
     var active: Date {
         switch self {
-        case .chat(let c, let p): [c.updated, p?.modified].compactMap { $0 }.max() ?? .distantPast
+        case .chat(let c, _): c.updated ?? .distantPast
         case .project(let p): p.active ?? .distantPast
         }
     }
@@ -435,6 +438,19 @@ struct NewButton: View {
     }
 }
 
+/// A row's "now", "5m", "2h", counted again every minute: drawn once, it said "now" an hour later.
+struct RowTime: View {
+    let date: Date?
+
+    var body: some View {
+        TimelineView(.everyMinute) { _ in
+            Text(date?.short ?? "")
+                .font(.ui(13 * ChatRow.k).monospacedDigit())
+                .foregroundStyle(Theme.faint)
+        }
+    }
+}
+
 /// A project with no chat yet: its name, when its files last changed, what it is.
 struct ProjectRow: View {
     let project: Project
@@ -453,9 +469,7 @@ struct ProjectRow: View {
                         .lineLimit(1)
                     if project.pinned == true { ChatRow.pin }
                     Spacer(minLength: 8)
-                    Text(project.modified?.short ?? "")
-                        .font(.ui(13 * ChatRow.k).monospacedDigit())
-                        .foregroundStyle(Theme.faint)
+                    RowTime(date: project.modified)
                 }
                 if let d = project.description, !d.isEmpty {
                     Text(d)
@@ -509,9 +523,7 @@ struct ChatRow: View {
                             .foregroundStyle(Theme.accent.opacity(0.85))
                             .accessibilityLabel("\(n) in the background")
                     }
-                    Text(chat.updated?.short ?? "")
-                        .font(.ui(13 * Self.k).monospacedDigit())
-                        .foregroundStyle(Theme.faint)
+                    RowTime(date: chat.updated)
                 }
                 Text(subtitle)
                     .font(.ui(14.5 * Self.k))

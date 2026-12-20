@@ -226,7 +226,10 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   picker): every folder, with a chat or not (`ListEntry`: a chat, or a `ProjectRow` with its
   description). Recent: the pinned (on top) and those whose chat spoke in the last 14 days;
   the rest under "All projects · N", folded (`showAllProjects`); archived ones under
-  "Archived · N" (archiving unpins: out of Recent too, the user asked). Search in the list
+  "Archived · N" (archiving unpins: out of Recent too, the user asked). Sorted by the time the row
+  shows (`ListEntry.active`): a chat's last message, not its folder's changes (they put a chat
+  from 12 Dec above today's; the user asked, Dec 20); only a project without a chat goes by its
+  files. The times are redrawn every minute (`RowTime`). Search in the list
   ranks (`ListEntry.rank`): name starts with it, a word of the name does, the name has it, a
   word of the description, a word of the last message (only at a word's start: "ho" found
   "iPhone" everywhere); "New project <name>" last (`SearchOrder` checks it), the only way to a new project. New
