@@ -63,7 +63,7 @@ xcrun devicectl device process launch --device <udid> ai.semenov.hegemon -- -pai
 ```
 
 Debug builds also take `-openChat <id>` to open a chat at launch, and a few `-demo...` flags that
-drive the app by themselves for recording (see CLAUDE.md). Gestures are driven by the UI tests in
+drive the app by themselves for recording (see docs/testing.md). Gestures are driven by the UI tests in
 `ios/HegemonUITests`.
 
 ## How it works
