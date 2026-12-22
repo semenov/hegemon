@@ -658,6 +658,13 @@ final class ChatModel: Identifiable {
         return parts.reversed().joined(separator: "\n\n")
     }
 
+    /// Whether an answer is the chat's last word: no message of yours or other answer after it.
+    /// Its closing question is set apart only until then (the user asked, Dec 22).
+    func isLastWord(_ box: ItemBox) -> Bool {
+        guard let i = index[box.id], i < boxes.count, boxes[i] === box else { return false }
+        return !boxes[(i + 1)...].contains { $0.item.parent == nil && ($0.item.kind == "user" || $0.item.kind == "text") }
+    }
+
     /// Whether an answer's quick replies can be sent: its turn has ended, nothing came after it,
     /// and Claude is idle.
     func repliesLive(_ box: ItemBox) -> Bool {

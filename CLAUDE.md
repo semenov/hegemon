@@ -365,7 +365,7 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   where the ```` ```replies ```` block used until then was an ugly code box; old chats still have
   it and it's still read; `splitReplies` and `QuickReplies.split` are the same parser). The apps hide the list (`MarkdownView`, also while it streams, and
   in the copied answer). The answer's last paragraph, the question, is set apart
-  (`QuestionBlock`: medium, 17 pt, a little above the text (19 semibold was too big and bold), the gradient bar beside it), and while that answer is the
+  (`QuestionBlock`: medium, 17 pt, a little above the text (19 semibold was too big and bold), the gradient bar beside it) until the next message, then it's ordinary text again (`isLastWord`; the user asked, Dec 22: old questions got in the way), and while that answer is the
   chat's last word and Claude is idle the lines are buttons under it (`ChatModel.repliesLive`):
   gradient-filled with dark text, one per row on the right, like your messages (two in a row and one under looked uneven) (the user picked a draft with outlined pills, then asked for
   bright ones, found them too bright, saw three calmer tones and kept these; a card and bubble-style drafts lost; `-demoQuestion YES [-questionStyle 1|2|3]`).

@@ -414,10 +414,13 @@ struct ItemRow: View {
         switch box.item.kind {
         case "user": UserBubble(item: box.item, chat: chat)
         case "text":
-            // An answer ending with quick replies: its question set apart, the replies under it.
+            // An answer ending with quick replies: its question set apart, the replies under it,
+            // until the next message: then it's ordinary text.
             let split = QuickReplies.split(box.visibleText)
             let streaming = box.item.state == "streaming" || box.revealing
-            if box.item.parent == nil, split.found, let q = QuickReplies.question(split.text) {
+            if box.item.parent == nil, split.found, !chat.isLastWord(box) {
+                prose(split.text, streaming: streaming)
+            } else if box.item.parent == nil, split.found, let q = QuickReplies.question(split.text) {
                 VStack(alignment: .leading, spacing: 14) {
                     if !q.rest.isEmpty { prose(q.rest, streaming: streaming) }
                     QuestionBlock(question: q.question, replies: chat.repliesLive(box) ? split.replies : []) { [chat] in
