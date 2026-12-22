@@ -129,7 +129,9 @@ private struct Typing {
     var isEmpty: Bool { chars.isEmpty }
     /// The newest letters come up softly, over this many.
     private static let edge: Double = 4
-    private static let bunch: Double = 0.7
+    /// How long a bunch is typed: the usual time between bunches. The live model's words come
+    /// one by one, every 0.3 s or so; Whisper's in larger ones.
+    private var bunch: Double = 0.35
 
     private func typed(at t: Date) -> Double {
         min(Double(chars.count) + Self.edge, from + max(0, t.timeIntervalSince(start)) * rate)
@@ -137,6 +139,8 @@ private struct Typing {
 
     /// A new version: what was typed stays typed (corrected in place), the rest follows.
     mutating func take(_ text: String, at t: Date, instantly: Bool) {
+        let gap = t.timeIntervalSince(start)
+        if gap < 1.5 { bunch = min(0.7, max(0.3, bunch * 0.7 + gap * 0.3)) } // longer: a pause
         let done = typed(at: t)
         oldFrom = done
         oldCount = chars.count
@@ -144,7 +148,7 @@ private struct Typing {
         let all = Double(chars.count) + Self.edge
         from = instantly ? all : min(done, Double(min(oldCount, chars.count)))
         start = t
-        rate = max(16, (all - from) / Self.bunch)
+        rate = max(24, (all - from) / bunch)
         ends = t.addingTimeInterval((all - from) / rate)
         running = true
     }

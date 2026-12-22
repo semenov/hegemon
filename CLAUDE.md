@@ -517,7 +517,7 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   (`xcrun simctl push` still works, `PushTap` drives it).
 
 - Dictation (`backend/dictation.go`, `Net/Dictation.swift`, the mic in `Composer`): the phone
-  streams 16 kHz PCM in half-second pieces (`POST /api/dictation/:id` {offset, audio}), each
+  streams 16 kHz PCM in 0.15 s pieces (`POST /api/dictation/:id` {offset, audio}), each
   answered with the text so far. Since Dec 22 (the user asked) the Mac passes them on to OpenAI's
   `gpt-live-transcribe` (`backend/dictation_live.go`; the key in `~/.openai_token`, $0.017 a
   minute): words come as they're said and shown ones are never rewritten, "commit" and "Claude"
@@ -532,6 +532,10 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   and a .json (text, engine, seconds, what OpenAI billed, our cost count) in `dictations/<day>/` in the state
   folder, dropped ones too; `hegemon dictations [days]` sums up the days. ~2 MB a minute, never
   deleted. Real recordings to try settings on: that costs the user money, ask first.
+  From a word said to a word shown (measured Dec 22): the model ~1.0-1.3 s after the word's end
+  (`delay: low` 0.9, one clip), the pieces' step half of itself each way (it was 0.5 s, now 0.15),
+  the relay ~33 ms there and back from the Mac; typing lasts as long as the usual gap between bunches.
+  The phone logs its round trips after each dictation (`probe.log`: "dictation: N pieces").
   Whisper: the Mac runs whisper.cpp's `whisper-server` (started on demand
   on port 8188, stopped after 15 idle minutes; the model, large-v3-turbo q5 as in
   `~/Dev/voice-assistant`, in `~/Library/Application Support/hegemon/models`), forced to Russian.
