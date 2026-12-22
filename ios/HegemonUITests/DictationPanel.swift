@@ -1,6 +1,6 @@
 import XCTest
 
-/// Dictation's panel: the cross drops what was said, Stop puts it into the field.
+/// Dictation in the composer's box: the cross drops what was said, Stop puts it into the field.
 /// TEST_RUNNER_TOWER_CHAT=<id>, TEST_RUNNER_TOWER_WAV=<16 kHz mono wav, 25 s or more>.
 final class DictationPanel: XCTestCase {
     func testPanel() throws {
@@ -30,7 +30,6 @@ final class DictationPanel: XCTestCase {
         XCTAssertTrue(discard.waitForExistence(timeout: 5))
         sleep(6)
         shot("dictation1")
-        XCTAssertEqual(field.value as? String, empty, "the field stays as it was while dictating")
         discard.tap()
         XCTAssertTrue(discard.waitForNonExistence(timeout: 5))
         XCTAssertEqual(field.value as? String, empty)
@@ -42,7 +41,7 @@ final class DictationPanel: XCTestCase {
         heard.swipeDown(velocity: .slow)
         sleep(1)
         shot("dictation2")
-        mic.tap()
+        app.buttons["composer.mic"].tap()
         XCTAssertTrue(discard.waitForNonExistence(timeout: 30))
         sleep(1)
         shot("dictation3")

@@ -1,12 +1,12 @@
 import SwiftUI
 
-/// What's being dictated, over the composer (the user asked: in the field it was hard to see).
-/// The Mac sends the text in bunches; they are typed
+/// What's being dictated, in the composer's box in place of its field (the user asked: large
+/// text, and not a panel over an empty field). The Mac sends the text in bunches; they are typed
 /// out letter by letter (`Typing`), and a correction just takes the old text's place.
-/// Stop puts the final text into the field; the cross drops it.
-struct DictationPanel: View {
+struct DictationText: View {
     let dictation: Dictation
-    let onDiscard: () -> Void
+    /// What the field already had: shown before the new words, dimmer.
+    let before: String
 
     @State private var typing = Typing()
     @State private var textHeight: CGFloat = 0
@@ -23,31 +23,13 @@ struct DictationPanel: View {
     private var overflow: CGFloat { max(0, textHeight - Self.maxText) }
     private var finishing: Bool { dictation.phase == .finishing }
 
+    private var lead: Text {
+        let t = before.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty else { return Text(verbatim: "") }
+        return Text(verbatim: (t.count > 300 ? "…" + t.suffix(300) : t) + " ").foregroundStyle(Theme.muted)
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 10) {
-                VoiceBars(dictation: dictation)
-                Text(finishing ? "Finishing" : "Listening")
-                    .font(.ui(14, .medium))
-                    .foregroundStyle(finishing ? Theme.muted : Theme.accent)
-                    .shimmer(finishing)
-                Text(dictation.startedAt, style: .timer)
-                    .font(.ui(14)).monospacedDigit()
-                    .foregroundStyle(Theme.faint)
-                    .opacity(finishing ? 0 : 1)
-                Spacer(minLength: 0)
-                Button(action: onDiscard) {
-                    Image(systemName: "xmark")
-                        .font(.ui(12, .bold))
-                        .foregroundStyle(Theme.muted)
-                        .frame(width: 30, height: 30)
-                        .background(Theme.raised, in: Circle())
-                        .contentShape(Circle().inset(by: -7))
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("dictation.discard")
-                .accessibilityLabel("Discard dictation")
-            }
             // Not a ScrollView: following a text that grows, it stopped short and left the last
             // line cut in half. Here the bottom is held by the layout itself, and a drag pulls
             // the older lines back.
@@ -57,7 +39,7 @@ struct DictationPanel: View {
             .frame(height: min(max(textHeight, 32), Self.maxText))
             .overlay(alignment: .top) {
                 TimelineView(.animation(paused: !typing.running)) { ctx in
-                    (typing.isEmpty ? Text("Speak…").foregroundStyle(Theme.faint) : Text(typing.text(at: ctx.date)))
+                    (lead + (typing.isEmpty ? Text("Speak…").foregroundStyle(Theme.faint) : Text(typing.text(at: ctx.date))))
                         .font(.ui(20))
                         .lineSpacing(3)
                         .contentTransition(.identity)
@@ -98,15 +80,6 @@ struct DictationPanel: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(dictation.heard)
             .accessibilityIdentifier("dictation.text")
-        }
-        .padding(.leading, 16).padding(.trailing, 12)
-        .padding(.top, 12).padding(.bottom, 12)
-        .background(Theme.surface, in: .rect(cornerRadius: 24, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .strokeBorder(Theme.aurora.opacity(finishing ? 0.2 : 0.5))
-        )
-        .shadow(color: Theme.violet.opacity(0.18), radius: 18, y: 4)
         .animation(.smooth(duration: 0.3), value: finishing)
         .onChange(of: dictation.heard, initial: true) { typing.take(dictation.heard, at: .now, instantly: reduceMotion) }
         .task(id: typing.ends) { // rests once all is typed
@@ -114,6 +87,28 @@ struct DictationPanel: View {
             try? await Task.sleep(for: .seconds(max(0, typing.ends.timeIntervalSinceNow) + 0.05))
             if !Task.isCancelled { typing.running = false }
         }
+    }
+}
+
+/// The dictation's line among the composer's buttons: the voice, and for how long.
+struct DictationStatus: View {
+    let dictation: Dictation
+    private var finishing: Bool { dictation.phase == .finishing }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            VoiceBars(dictation: dictation)
+            if finishing {
+                Text("Finishing").font(.ui(14, .medium)).foregroundStyle(Theme.muted).shimmer(true)
+            } else {
+                Text(dictation.startedAt, style: .timer)
+                    .font(.ui(15, .medium)).monospacedDigit()
+                    .foregroundStyle(Theme.muted)
+            }
+        }
+        .fixedSize()
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(finishing ? "Finishing" : "Listening")
     }
 }
 
@@ -206,7 +201,7 @@ struct VoiceRing: View {
     let dictation: Dictation
     var body: some View {
         Circle().fill(Theme.accent.opacity(0.28))
-            .scaleEffect(1 + CGFloat(dictation.level) * 0.55)
+            .scaleEffect(1 + CGFloat(dictation.level) * 0.28)
             .animation(.easeOut(duration: 0.12), value: dictation.level)
     }
 }

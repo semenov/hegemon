@@ -1171,7 +1171,7 @@ struct Composer: View {
             #endif
         } label: {
             Image(systemName: "plus")
-                .font(.ui(expanded ? 17 : 20, .semibold))
+                .font(.ui(small ? 17 : 20, .semibold))
                 .foregroundStyle(Theme.muted)
                 .frame(width: side, height: side)
                 .background(Theme.raised, in: Circle())
@@ -1292,15 +1292,6 @@ struct Composer: View {
                 .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.line))
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
-            if dictation.active {
-                DictationPanel(dictation: dictation) {
-                    Haptics.tap()
-                    sendAfterDictation = false
-                    dictation.cancel()
-                    Drafts.keep(text, for: draftKey)
-                }
-                .transition(.scale(scale: 0.94, anchor: .bottom).combined(with: .opacity).combined(with: .offset(y: 16)))
-            }
             // One text field in a fixed place, so focus survives the switch: with the keyboard
             // up the buttons move to a row of their own under the text.
             VStack(alignment: .leading, spacing: 0) {
@@ -1344,8 +1335,16 @@ struct Composer: View {
                     .padding(.bottom, 6)
                     .transition(.opacity)
                 }
+                // Dictating, the box shows the words being heard instead of the field.
+                if dictation.active {
+                    DictationText(dictation: dictation, before: text)
+                        .padding(.horizontal, 10).padding(.top, 6)
+                        // One text goes before the other comes: together they were a tangle.
+                        .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.1)),
+                                                removal: .opacity.animation(.easeOut(duration: 0.1))))
+                }
                 HStack(alignment: .bottom, spacing: 8) {
-                    if !expanded {
+                    if !rows {
                         plusButton.matchedGeometryEffect(id: "plus", in: ns)
                     }
                     TextField(busy ? "Queue a message" : ModelInfo.isOpenRouter(model?.id ?? "") ? "Message " + (model?.label ?? "") : "Message Claude", text: $text, axis: .vertical)
@@ -1374,8 +1373,13 @@ struct Composer: View {
                         .padding(.leading, expanded ? 8 : 0)
                         .tint(Theme.accent)
                         .disabled(dictation.active) // what's dictated goes after its text
-                        .opacity(dictation.active ? 0.5 : 1)
-                    if !expanded {
+                        // Folded, not removed: it's the same field after.
+                        .opacity(dictation.active ? 0 : 1)
+                        .animation(dictation.active ? .easeOut(duration: 0.1) : .easeOut(duration: 0.2).delay(0.12), value: dictation.active)
+                        .frame(height: dictation.active ? 0 : nil, alignment: .top)
+                        .clipped()
+                        .accessibilityHidden(dictation.active)
+                    if !rows {
                         micButton.matchedGeometryEffect(id: "mic", in: ns)
                         if showSend { sendButton.matchedGeometryEffect(id: "send", in: ns) }
                     }
@@ -1383,26 +1387,33 @@ struct Composer: View {
                 // Always in the box, folded to nothing when collapsed: a view that is removed
                 // fades where it was, while one that stays moves with the box.
                 HStack(spacing: 8) {
-                    if expanded { plusButton.matchedGeometryEffect(id: "plus", in: ns) }
-                    if let model {
+                    if dictation.active {
+                        discardButton
+                        DictationStatus(dictation: dictation).padding(.leading, 4)
+                    } else if expanded {
+                        plusButton.matchedGeometryEffect(id: "plus", in: ns)
+                    }
+                    if let model, !dictation.active {
                         modelPill(model)
                             .opacity(expanded ? 1 : 0)
                             .scaleEffect(expanded ? 1 : 0.9, anchor: .leading)
                             .allowsHitTesting(expanded)
                     }
                     Spacer(minLength: 0)
-                    if expanded {
+                    if rows {
                         micButton.matchedGeometryEffect(id: "mic", in: ns)
                         sendButton.matchedGeometryEffect(id: "send", in: ns)
                     }
                 }
-                .frame(height: expanded ? nil : 0, alignment: .top)
-                .padding(.top, expanded ? 8 : 0)
+                .frame(height: rows ? nil : 0, alignment: .top)
+                .padding(.top, rows ? 8 : 0)
             }
             .padding(6)
-            .background(Theme.surface, in: .rect(cornerRadius: expanded ? 26 : 28, style: .continuous))
-            .clipShape(.rect(cornerRadius: expanded ? 26 : 28, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: expanded ? 26 : 28, style: .continuous).strokeBorder(Theme.line))
+            .background(Theme.surface, in: .rect(cornerRadius: small ? 26 : 28, style: .continuous))
+            .clipShape(.rect(cornerRadius: small ? 26 : 28, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: small ? 26 : 28, style: .continuous)
+                .strokeBorder(dictation.active ? AnyShapeStyle(Theme.aurora.opacity(0.5)) : AnyShapeStyle(Theme.line)))
+            .shadow(color: dictation.active ? Theme.violet.opacity(0.18) : .clear, radius: 18, y: 4)
         }
         .padding(.horizontal, 12)
         .padding(.top, 8)
@@ -1577,7 +1588,31 @@ struct Composer: View {
     }
 
     /// The round buttons: larger while the composer is one row (the user asked).
-    private var side: CGFloat { expanded ? 36 : 44 }
+    private var side: CGFloat { small ? 36 : 44 }
+    private var small: Bool { expanded && !dictation.active }
+
+    /// The buttons in a row of their own: typing, or dictating.
+    private var rows: Bool { expanded || dictation.active }
+
+    /// In the plus's place while dictating: drops what was said.
+    private var discardButton: some View {
+        Button {
+            Haptics.tap()
+            sendAfterDictation = false
+            dictation.cancel()
+            Drafts.keep(text, for: draftKey)
+        } label: {
+            Image(systemName: "xmark")
+                .font(.ui(17, .semibold))
+                .foregroundStyle(Theme.muted)
+                .frame(width: side, height: side)
+                .background(Theme.raised, in: Circle())
+        }
+        .buttonStyle(.plain)
+        .transition(.opacity)
+        .accessibilityIdentifier("dictation.discard")
+        .accessibilityLabel("Discard dictation")
+    }
 
     /// Resting with nothing to send, the composer has the mic alone at its right edge, easier to
     /// hit (the user asked); Send (or Stop, while Claude works) comes in and moves it left.
@@ -1644,7 +1679,7 @@ struct Composer: View {
         return text.isEmpty || text.hasSuffix(" ") || text.hasSuffix("\n") ? text + said : text + " " + said
     }
 
-    /// Dictation: tap to talk, the text grows in the panel above (`DictationPanel`) as the Mac's
+    /// Dictation: tap to talk, the text grows in the box (`DictationText`) as the Mac's
     /// Whisper hears it; tap again to stop, which puts it into the field (or send, which stops first). Mint while it listens, the ring follows
     /// the voice.
     private var micButton: some View {
@@ -1661,11 +1696,11 @@ struct Composer: View {
                 if dictation.phase == .recording {
                     VoiceRing(dictation: dictation)
                     Circle().fill(Theme.accent)
-                    RoundedRectangle(cornerRadius: 3).fill(Theme.ground).frame(width: expanded ? 12 : 15, height: expanded ? 12 : 15)
+                    RoundedRectangle(cornerRadius: 3).fill(Theme.ground).frame(width: small ? 12 : 15, height: small ? 12 : 15)
                 } else if dictation.phase == .idle {
                     Circle().fill(micBright ? AnyShapeStyle(Theme.aurora) : AnyShapeStyle(Theme.raised))
                         .shadow(color: micBright ? Theme.violet.opacity(0.45) : .clear, radius: 10, y: 2)
-                    Image(systemName: "mic.fill").font(.ui(expanded ? 16 : 20, .semibold))
+                    Image(systemName: "mic.fill").font(.ui(small ? 16 : 20, .semibold))
                         .foregroundStyle(micBright ? Theme.ground : Theme.muted)
                 } else {
                     Circle().fill(Theme.raised)
@@ -1681,7 +1716,7 @@ struct Composer: View {
     @ViewBuilder private var sendButton: some View {
         if busy && !canSend {
             Button(action: onStop) {
-                Image(systemName: "stop.fill").font(.ui(expanded ? 13 : 15, .bold))
+                Image(systemName: "stop.fill").font(.ui(small ? 13 : 15, .bold))
                     .foregroundStyle(Theme.text)
                     .frame(width: side, height: side)
                     .background(Theme.raised, in: Circle())
@@ -1690,7 +1725,7 @@ struct Composer: View {
             .transition(.scale.combined(with: .opacity))
         } else {
             Button(action: send) {
-                Image(systemName: "arrow.up").font(.ui(expanded ? 16 : 19, .bold))
+                Image(systemName: "arrow.up").font(.ui(small ? 16 : 19, .bold))
                     .foregroundStyle(canSend ? Theme.ground : Theme.faint)
                     .frame(width: side, height: side)
                     .background(canSend ? AnyShapeStyle(Theme.aurora) : AnyShapeStyle(Theme.raised), in: Circle())
@@ -1703,7 +1738,7 @@ struct Composer: View {
     }
 
     private var suggestions: [SlashCommand] {
-        guard text.hasPrefix("/"), !text.contains(" ") else { return [] }
+        guard !dictation.active, text.hasPrefix("/"), !text.contains(" ") else { return [] }
         let q = text.dropFirst().lowercased()
         let all = store.commands[project] ?? store.commands.values.first ?? []
         return Array(all.filter { q.isEmpty || $0.name.lowercased().contains(q) }

@@ -523,9 +523,11 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   Past 20 s it commits a part at the quietest moment, so a pass re-reads only the tail. The hint
   (`chatTerms`) is the chat's code words, written as a sentence: as a bare list, Whisper copied
   it and wrote everything in lowercase without full stops. The microphone starts before the Mac
-  answers (nothing lost to the round trip). The text shows in a panel of its own over the
-  composer (`Views/DictationPanel.swift`; the user asked, Dec 22: in the field it was hard to
-  see), and goes into the field on Stop; the cross drops it; what's heard is kept in `Drafts`
+  answers (nothing lost to the round trip). The composer's box itself becomes
+  the dictation (`DictationText`, `DictationStatus` in `Views/DictationPanel.swift`): large text in
+  place of the field (what the field had comes first, dimmer), a row with the cross, the voice's
+  bars and time, Stop and Send. In the field as it was, it was hard to see; a panel over the empty
+  field looked silly (the user, Dec 22). Stop puts the text into the field, the cross drops it; what's heard is kept in `Drafts`
   meanwhile. A bunch of words is typed out letter
   by letter, evenly (`Typing`; the user asked: whole bunches came in jerks), starting at once; a
   correction takes the old text's place with no effect. Whisper re-reads up to 20 s
