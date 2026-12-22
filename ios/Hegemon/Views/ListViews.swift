@@ -759,6 +759,9 @@ struct DraftChatView: View {
     private var create: Bool { project.hasPrefix("+") }
     private var name: String { isIdea ? "" : create ? String(project.dropFirst()) : project }
     private var info: Project? { store.projects.first { $0.name == name } }
+    /// On the phone a new sketch opens with the keyboard closed: the big mic is easy to hit, and a
+    /// sketch is often dictated. A project's draft, and the Mac and iPad, start in the field.
+    private var autofocus: Bool { !(isIdea && UIDevice.current.userInterfaceIdiom == .phone) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -783,7 +786,7 @@ struct DraftChatView: View {
         .contentShape(Rectangle())
         .onTapGesture { hideKeyboard() }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            Composer(project: name, busy: false, autofocus: true, onSend: { text, images, files, secrets in
+            Composer(project: name, busy: false, autofocus: autofocus, onSend: { text, images, files, secrets in
                 start(text, images, files, secrets)
             }, model: (model, Models.label((model, nil), list: store.models), { model = $0 }))
             .disabled(sending)

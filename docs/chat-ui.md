@@ -66,6 +66,9 @@
   no Send: the mic is alone at the right edge, easier to hit (`showSend`; the user asked, Dec 22),
   in the gradient (`micBright`) until there's something to send.
   Focus, text, attachments, dictation, or Claude working (Stop) bring it in, and the mic moves left.
+- A new sketch opens on the phone with the keyboard closed, so that mic can be hit at once (the user
+  asked, Dec 22); a tap on the field opens it. A project's first chat, the iPad and the Mac still
+  start in the field (`DraftChatView.autofocus`; not asked about). `NewSketch` checks it.
 - The composer's plus opens `AttachSheet` (the user wanted it more serious than a system menu, with
   the latest photos right there): a strip of the last 40 library photos (tap to pick, numbered in
   order, up to 4 per message), Files, Photos (the system picker) and Camera; press and hold a photo to see it whole only while the finger is down (`PeekArea`/`PeekOverlay`, UIKit over the window; the user didn't want a context menu). The panel goes
