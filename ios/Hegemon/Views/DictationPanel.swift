@@ -1,13 +1,12 @@
 import SwiftUI
 
 /// What's being dictated, over the composer (the user asked: in the field it was hard to see).
-/// The words come in one by one, once two readings agree on them (`SteadyText`), and a corrected
-/// word quietly fades into the new one. Stop puts the final text into the field; the cross drops it.
+/// Each reading from the Mac replaces the text at once, with no animation: words that came in one
+/// by one and glided made every change Whisper makes look like jumping (the user). Stop puts the final text into the field; the cross drops it.
 struct DictationPanel: View {
     let dictation: Dictation
     let onDiscard: () -> Void
 
-    @State private var words = SpokenWords()
     @State private var textHeight: CGFloat = 0
     /// How far the text is pulled down to read what went up; 0 stays with the newest words.
     @State private var lift: CGFloat = 0
@@ -50,22 +49,18 @@ struct DictationPanel: View {
             // line cut in half. Here the bottom is held by the layout itself, and a drag pulls
             // the older lines back.
             ZStack(alignment: .topLeading) {
-                if words.shown.isEmpty {
-                    Text("Speak…").font(.ui(20)).foregroundStyle(Theme.faint)
-                        .transition(.opacity)
-                }
-                WordFlow(space: 5.5, line: 5) {
-                    ForEach(words.shown) { WordView(text: $0.text, fresh: $0.fresh) }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                Text(dictation.heard.isEmpty ? "Speak…" : dictation.heard)
+                    .font(.ui(20))
+                    .foregroundStyle(dictation.heard.isEmpty ? Theme.faint : Theme.text)
+                    .lineSpacing(3)
+                    .contentTransition(.identity)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.vertical, 4)
             .fixedSize(horizontal: false, vertical: true)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { old, h in
-                withAnimation(SpokenWords.motion) {
-                    textHeight = h
-                    lift = lift > 0 ? min(max(0, lift + h - old), overflow) : 0 // reading above: stay there
-                }
+                textHeight = h
+                lift = lift > 0 ? min(max(0, lift + h - old), overflow) : 0 // reading above: stay there
             }
             .offset(y: lift)
             .frame(height: min(max(textHeight, 32), Self.maxText), alignment: .bottom)
@@ -102,147 +97,6 @@ struct DictationPanel: View {
         )
         .shadow(color: Theme.violet.opacity(0.18), radius: 18, y: 4)
         .animation(.smooth(duration: 0.3), value: finishing)
-        .onChange(of: dictation.heard, initial: true) { words.update(dictation.heard) }
-        .onDisappear { words.stop() }
-    }
-}
-
-/// The words on the panel. Each keeps its identity from one version of the text to the next, so
-/// only what really changed moves; new ones at the end are let out one by one, since the Mac
-/// sends them in bunches.
-@MainActor @Observable
-final class SpokenWords {
-    struct Word: Identifiable, Equatable {
-        let id: Int
-        var text: String
-        /// Came in at the end, not as a correction in the middle.
-        var fresh = false
-    }
-
-    static let motion = Animation.smooth(duration: 0.4)
-
-    private(set) var shown: [Word] = []
-    @ObservationIgnored private var waiting: [Word] = []
-    @ObservationIgnored private var nextID = 0
-    @ObservationIgnored private var drip: Task<Void, Never>?
-
-    @ObservationIgnored private var steady = SteadyText()
-    @ObservationIgnored private var settling: Task<Void, Never>?
-
-    /// A new reading from the Mac; only what's steady gets to the screen (`SteadyText`).
-    func update(_ text: String) {
-        settling?.cancel()
-        if steady.read(text.split(whereSeparator: \.isWhitespace).map(String.init), now: Date().timeIntervalSinceReferenceDate) {
-            put(steady.shown)
-        }
-        settling = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(1.2))
-            guard let self, !Task.isCancelled else { return }
-            if self.steady.settle(now: Date().timeIntervalSinceReferenceDate) { self.put(self.steady.shown) }
-        }
-    }
-
-    private func put(_ target: [String]) {
-        let old = shown + waiting
-        let now = Self.merge(old, target) {
-            nextID += 1
-            return nextID
-        }
-        // Up to the last word already on the screen (corrections in place) at once, the rest
-        // one by one.
-        let onScreen = Set(shown.map(\.id))
-        let last = now.lastIndex { onScreen.contains($0.id) } ?? -1
-        let count = max(last + 1, min(shown.count, now.count))
-        let visible = Array(now.prefix(count))
-        waiting = Array(now.dropFirst(count))
-        if visible != shown { withAnimation(Self.motion) { shown = visible } }
-        if drip == nil, !waiting.isEmpty {
-            drip = Task { [weak self] in
-                while let self, !Task.isCancelled, !self.waiting.isEmpty {
-                    var w = self.waiting.removeFirst()
-                    w.fresh = true
-                    withAnimation(Self.motion) { self.shown.append(w) }
-                    // The whole bunch in about the time to the next one.
-                    let gap = min(0.09, max(0.02, 0.6 / Double(self.waiting.count + 1)))
-                    try? await Task.sleep(for: .seconds(gap))
-                }
-                self?.drip = nil
-            }
-        }
-    }
-
-    func stop() { drip?.cancel(); settling?.cancel() }
-
-    /// The new words, with the identities of the old ones they match. Case and punctuation
-    /// don't count: Whisper changes them all the time, and the word is the same.
-    static func merge(_ old: [Word], _ new: [String], id: () -> Int) -> [Word] {
-        let diff = new.map(SteadyText.key).difference(from: old.map { SteadyText.key($0.text) })
-        var removed = Set<Int>(), inserted = Set<Int>()
-        for c in diff {
-            switch c {
-            case .remove(let i, _, _): removed.insert(i)
-            case .insert(let i, _, _): inserted.insert(i)
-            }
-        }
-        var kept = old.indices.filter { !removed.contains($0) }.makeIterator()
-        return new.indices.map { i in
-            if !inserted.contains(i), let k = kept.next() { return Word(id: old[k].id, text: new[i], fresh: old[k].fresh) }
-            return Word(id: id(), text: new[i])
-        }
-    }
-}
-
-/// A new word comes up out of a blur; a corrected one only fades over the old. No color on
-/// either: mint on a correction looked like an error being pointed out (the user).
-private struct WordView: View {
-    let text: String
-    let fresh: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        Text(text)
-            .font(.ui(20))
-            .fixedSize() // never "м…" while its width catches up with a correction
-            .foregroundStyle(Theme.text)
-            .contentTransition(.interpolate)
-            .transition(fresh && !reduceMotion
-                ? .asymmetric(insertion: AnyTransition(.blurReplace(.downUp)), removal: .opacity)
-                : .opacity)
-    }
-}
-
-/// Words in lines, wrapping at the width; each is a view of its own, so it can move.
-private struct WordFlow: Layout {
-    var space: CGFloat
-    var line: CGFloat
-
-    struct Cache { var sizes: [CGSize] }
-    func makeCache(subviews: Subviews) -> Cache { Cache(sizes: subviews.map { $0.sizeThatFits(.unspecified) }) }
-
-    private func place(_ sizes: [CGSize], width: CGFloat) -> (points: [CGPoint], size: CGSize) {
-        var points: [CGPoint] = []
-        var x: CGFloat = 0, y: CGFloat = 0, row: CGFloat = 0, widest: CGFloat = 0
-        for s in sizes {
-            let w = min(s.width, width)
-            if x > 0, x + w > width { x = 0; y += row + line; row = 0 }
-            points.append(CGPoint(x: x, y: y))
-            x += w + space
-            row = max(row, s.height)
-            widest = max(widest, x - space)
-        }
-        return (points, CGSize(width: widest, height: y + row))
-    }
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize {
-        place(cache.sizes, width: proposal.width ?? .infinity).size
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) {
-        let points = place(cache.sizes, width: bounds.width).points
-        for (i, v) in subviews.enumerated() {
-            v.place(at: CGPoint(x: bounds.minX + points[i].x, y: bounds.minY + points[i].y),
-                    proposal: ProposedViewSize(width: min(cache.sizes[i].width, bounds.width), height: cache.sizes[i].height))
-        }
     }
 }
 

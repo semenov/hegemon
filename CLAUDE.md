@@ -520,12 +520,10 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   answers (nothing lost to the round trip). The text shows in a panel of its own over the
   composer (`Views/DictationPanel.swift`; the user asked, Dec 22: in the field it was hard to
   see), and goes into the field on Stop; the cross drops it; what's heard is kept in `Drafts`
-  meanwhile. Each word is a view with an identity kept by a diff (`SpokenWords.merge`, case and
-  punctuation ignored), new ones are let out one by one, in the text's color (mint was tried:
-  on corrections it looked like errors pointed out). Only what two readings in a row agree on is
-  shown, and commas and capitals of earlier words stay as they were (`SteadyText`; the user saw
-  the text jump: Whisper guesses the last word at every pass; on-screen rewrites went from 66 to 5
-  in a 37 s sample, for ~0.7 s more delay); Stop gives the final text as it is. The panel's text isn't a
+  meanwhile. Each reading replaces the text at once, a plain Text. Tried the
+  same day and taken back (the user: it jumps, then: it's slower too): words as views that come in
+  one by one, glide and flash mint, and showing only what two readings agree on (~0.7 s later).
+  The panel's text isn't a
   ScrollView: following growing text, it left the last line cut in half; the layout holds the
   bottom and a drag pulls older lines back. After a part is committed the Mac answers with the
   text from before it (`settling`) until the tail is read again, or the last lines vanished for a
