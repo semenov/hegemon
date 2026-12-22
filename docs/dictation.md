@@ -79,6 +79,27 @@
   it). `TOWER_DICT_WAV=<wav> [TOWER_DICT_CHAT=<id>] go test -run TestDictation -v` streams one
   through the server at real pace.
 
+## Voxtral Realtime, compared and not taken (Dec 22)
+
+Mistral's streaming model, on the user's 49 recordings of that day (29 min), all on this Mac, the same
+0.15 s pieces through the same quiet gate. GigaAM stays. The only open weights are
+`Voxtral-Mini-4B-Realtime-2602` (Apache 2.0, 13 languages with Russian), deprecated by Mistral on
+Oct 31; "Realtime 3" is listed with an API price only, no weights found. Run with `mlx-audio` 0.6.13.
+
+- Beginnings: Russian speech is sometimes taken for English or lost. "Ну короче, не знаю, вот такая
+  модель..." became "Oh, good Russian, you know, I'll tell you about that...", "Погас экран" became
+  "Ага, сакрам". It's the model: full precision and no gate didn't cure it, and a second
+  implementation (`voxmlx`) has it too. No setting for the language was found in either library.
+- Lag from a word's end to its text, on the same 3 recordings: GigaAM 0.6 s (90% within 0.9), Voxtral
+  0.9 s (1.5-1.7) at its 480 ms delay. Neither rewrites shown text.
+- Computing: GigaAM ~30 times faster than speech, Voxtral ~2, with stalls of 1-2 s (the Mac was short
+  of memory then, so an idle one may do better). Loading 2.5 s and 2-6 s; memory ~2 GB and ~4 (4-bit) to
+  ~6 GB (8-bit).
+- English: Voxtral writes more of it itself (workflow, API, VPN, OpenAI, Eleven Labs), but "Claude" as
+  "клод", "колода", "код", so it would need `fixTerms` too. Full stops: it puts more, often in the
+  middle of a sentence.
+- The 4-bit conversion on Hugging Face keeps the word table uncompressed; quantizing it halves the time.
+
 ## Not done yet
 
 Dictation and voice, talked over on Dec 22 (prices of that day):
