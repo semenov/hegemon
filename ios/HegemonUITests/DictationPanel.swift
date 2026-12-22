@@ -28,19 +28,7 @@ final class DictationPanel: XCTestCase {
 
         mic.tap()
         XCTAssertTrue(discard.waitForExistence(timeout: 5))
-        sleep(2)
-        let noise = app.buttons["dictation.noise"]
-        noise.tap()
-        let reduce = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Reduce background'")).firstMatch
-        XCTAssertTrue(reduce.waitForExistence(timeout: 3), app.debugDescription)
-        reduce.tap()
-        sleep(1)
-        noise.tap()
-        sleep(1)
-        shot("dictation-noise")
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Microphone mode'")).firstMatch.exists)
-        reduce.tap() // off again
-        sleep(2)
+        sleep(6)
         shot("dictation1")
         XCTAssertEqual(field.value as? String, empty, "the field stays as it was while dictating")
         discard.tap()

@@ -542,15 +542,10 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   bottom and a drag pulls older lines back. After a part is committed the Mac answers with the
   text from before it (`settling`) until the tail is read again, or the last lines vanished for a
   moment. `DictationPanel` drives it (`TEST_RUNNER_TOWER_WAV=<16 kHz mono wav, 25 s or more, a
-  plain 44-byte header>`; `say -v Milena -o` makes one silently). The panel's menu
-  (`NoiseMenu`, phone and iPad; the user asked, Dec 22: music and TV) records through Apple's voice
-  processing instead of `.measurement` (`reducesNoise`, off by default) and opens iOS's microphone
-  modes for Voice Isolation: an app can't choose it, and the panel works only while recording. Starting it
-  changes the audio setup, which stops the engine: the same engine must go on (building a new one
-  changed the setup again, in a loop, and nothing was heard). Falls
-  back to the plain microphone if it fails or gives no sound for 2 s (`checkVoice`; the button turns
-  yellow); only a real device shows what it does
-  (`Documents/probe.log`, "dictation:"). The Mac app needs the audio-input entitlement
+  plain 44-byte header>`; `say -v Milena -o` makes one silently). Recording stays in
+  `.measurement`, iOS's least processed: Apple's voice processing with Voice Isolation was tried
+  (a371fe1, 7a2ff2e; the user asked, Dec 22) and taken out, it picked up a YouTube video the plain
+  microphone left alone (likely its automatic gain raising quiet sounds between words). The Mac app needs the audio-input entitlement
   (hardened runtime, `HegemonMac.entitlements`). `-demoDictate <s> -demoDictateFile <wav>` (Debug)
   dictates a file in the simulator; don't play test audio through the speakers (the user hears
   it). `TOWER_DICT_WAV=<wav> [TOWER_DICT_CHAT=<id>] go test -run TestDictation -v` streams one
