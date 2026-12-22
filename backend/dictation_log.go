@@ -21,14 +21,14 @@ const livePrice = 0.017 / 60 // dollars a second, gpt-live-transcribe
 type dictationRecord struct {
 	Time      time.Time `json:"time"` // when it ended
 	Project   string    `json:"project,omitempty"`
-	Engine    string    `json:"engine"` // whose text it is: "openai", "whisper"
+	Engine    string    `json:"engine"` // whose text it is: "gigaam", "openai", "whisper"
 	Model     string    `json:"model"`
 	Prompt    string    `json:"prompt,omitempty"` // what the live model was told
 	Seconds   float64   `json:"seconds"`
 	Text      string    `json:"text"`
 	Dropped   bool      `json:"dropped,omitempty"`    // the cross, or an error on the phone
-	Error     string    `json:"error,omitempty"`      // why OpenAI failed
-	LiveText  string    `json:"live_text,omitempty"`  // what OpenAI heard before it failed
+	Error     string    `json:"error,omitempty"`      // why the live model failed
+	LiveText  string    `json:"live_text,omitempty"`  // what it heard before it failed
 	OpenAISec float64   `json:"openai_sec,omitempty"` // billed: as OpenAI says, else what was sent
 	CostUSD   float64   `json:"cost_usd"`             // our count, from the price a minute
 }
@@ -42,15 +42,18 @@ func (d *dictation) keep(engine, text string, dropped bool) {
 	}
 	r := dictationRecord{Time: time.Now(), Project: d.project, Engine: engine, Text: text, Dropped: dropped,
 		Seconds: float64(len(d.pcm)) / bytesPerSec, Error: d.liveErr, LiveText: d.liveHeard, OpenAISec: d.liveSec}
-	if r.OpenAISec == 0 {
+	if r.OpenAISec == 0 && d.liveBy == "openai" {
 		r.OpenAISec = float64(d.liveSent) / bytesPerSec
 	}
 	r.CostUSD = r.OpenAISec * livePrice
 	r.Model = filepath.Base(whisperModel())
-	if engine == "openai" {
+	switch engine {
+	case "openai":
 		r.Model = liveModel
+	case "gigaam":
+		r.Model = gigaModel
 	}
-	if d.liveSent > 0 {
+	if d.liveSent > 0 && d.liveBy == "openai" {
 		r.Prompt = livePrompt
 	}
 	dir := filepath.Join(dictationsDir(), r.Time.Format("2006-01-02"))
@@ -87,15 +90,15 @@ func cmdDictations(args []string) error {
 		fmt.Println("No dictations kept yet")
 		return nil
 	}
-	fmt.Println("day         count  OpenAI, min  Whisper, min    cost")
-	row := func(name string, count int, openai, whisper, cost float64) {
-		fmt.Printf("%-10s  %5d  %11.1f  %12.1f  $%.3f\n", name, count, openai/60, whisper/60, cost)
+	fmt.Println("day         count  GigaAM, min  OpenAI, min  Whisper, min    cost")
+	row := func(name string, count int, giga, openai, whisper, cost float64) {
+		fmt.Printf("%-10s  %5d  %11.1f  %11.1f  %12.1f  $%.3f\n", name, count, giga/60, openai/60, whisper/60, cost)
 	}
 	var tn int
-	var to, tw, tc float64
+	var tg, to, tw, tc float64
 	for _, day := range days {
 		files, _ := filepath.Glob(filepath.Join(day, "*.json"))
-		var o, w, c float64
+		var g, o, w, c float64
 		count := 0
 		for _, f := range files {
 			var r dictationRecord
@@ -106,13 +109,16 @@ func cmdDictations(args []string) error {
 			count++
 			o += r.OpenAISec
 			c += r.CostUSD
-			if r.Engine == "whisper" {
+			switch r.Engine {
+			case "whisper":
 				w += r.Seconds
+			case "gigaam":
+				g += r.Seconds
 			}
 		}
-		row(filepath.Base(day), count, o, w, c)
-		tn, to, tw, tc = tn+count, to+o, tw+w, tc+c
+		row(filepath.Base(day), count, g, o, w, c)
+		tn, tg, to, tw, tc = tn+count, tg+g, to+o, tw+w, tc+c
 	}
-	row("total", tn, to, tw, tc)
+	row("total", tn, tg, to, tw, tc)
 	return nil
 }

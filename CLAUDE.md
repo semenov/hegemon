@@ -539,20 +539,31 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
 
 - Dictation (`backend/dictation.go`, `Net/Dictation.swift`, the mic in `Composer`): the phone
   streams 16 kHz PCM in 0.15 s pieces (`POST /api/dictation/:id` {offset, audio}), each
-  answered with the text so far. Since Dec 22 (the user asked) the Mac passes them on to OpenAI's
+  answered with the text so far. The Mac gives them to GigaAM v4 (`backend/dictation_giga.go`, the
+  user asked, Dec 22): Sber's model, free, on this Mac's graphics chip, in a Python process
+  (`dictation_giga.py`, ~2 GB, 4 s to start, loaded with the server, ended after 3 idle hours),
+  installed by `tools/giga-setup.sh` into `gigaam/` in the state folder. It was compared on the
+  user's own 21 recordings of that day (10 min): words ~0.5 s after they're said and never
+  rewritten (OpenAI ~1.0 s), the text about as good as OpenAI's; its weak spot is English, written
+  in Russian letters ("Лайф Транскрайб от Опен Аай"), which `gigaTerms` / `fixTerms` puts right: add
+  what turns up. When it fails, Whisper goes on. ElevenLabs' Scribe v3 Live ($0.22 an hour) lost: it
+  rewrites all the time and writes every "э-э-э"; with `no_verbatim` it drops real words. Soniox
+  ($0.12 an hour) wasn't tried: its least top-up is $10. `"dictation"` in the config: empty is
+  GigaAM, `"openai"`, `"whisper"`. `TestGiga*` run against a stand-in process; for the real one give
+  `TestDictation` a scratch `TOWER_STATE` with `gigaam` linked there.
+  With `"dictation": "openai"` (the default for a few hours on Dec 22) they go to OpenAI's
   `gpt-live-transcribe` (`backend/dictation_live.go`; the key in `~/.openai_token`, $0.017 a
   minute): words come as they're said and shown ones are never rewritten, "commit" and "Claude"
   come out in English. Only the audio, a fixed word list (`liveTerms`) and a fixed prompt (`livePrompt`: finish sentences with a full stop) go there: the user said
   not to send the chat's hints (`chatTerms`), so never add anything from a chat. On any failure
   (no network, no money, a dropped connection, no final text in 8 s) the same dictation goes on
-  with Whisper, below, from its start; the log says which one did it. `"dictation": "whisper"` in
-  the config turns OpenAI off. **Tests don't spend money on OpenAI** (the user asked, Dec 22): under `go test` and on
+  with Whisper, below, from its start; the log says which one did it. **Tests don't spend money on OpenAI** (the user asked, Dec 22): under `go test` and on
   a scratch server (`TOWER_STATE` set) dictation is Whisper's (`mayPay`). Only when OpenAI's
   dictation itself is being worked on, set `TOWER_DICT_OPENAI=1`, on short clips, and say what it
   cost. `TestLive*` run against a fake server, for free; `TOWER_DICT_URL=ws://127.0.0.1:1` checks
   the fallback; give `TestDictation` a
   scratch `TOWER_STATE` (with `models` linked there), or its clips land in the real archive.
-  Quiet isn't sent to OpenAI (`backend/dictation_gate.go`; the user asked, Dec 22): their TV was
+  Quiet isn't sent to either live model (`backend/dictation_gate.go`; the user asked, Dec 22): their TV was
   written down as their words when they stopped to think. Their voice is at -30...-45 dB, the TV at
   -57...-68, the line at -50 (`"dictation_gate"` in the config); 0.3 s before a voice and 0.8 s
   after it go too, then 1 s of pure silence (the model writes a word ~1 s after it's said, and only
@@ -625,7 +636,7 @@ works, not with the price: about $4 a month at 8 minutes a day, before quiet was
 - `gpt-live-transcribe` settings not tried: `noise_reduction` (near_field, strength 0-1). It bills
   the seconds sent, returns no price, and never corrects what it wrote. A full stop after a pause in
   mid-thought is sometimes missing; the prompt helped a little at most, and the user let it be.
-- A pause button; GigaAM v3 (free, on the Mac, better at Russian by its makers' numbers) against Whisper.
+- A pause button.
 - The phone straight to the Mac over Wi-Fi, past the relay: a round trip is 0.10 s now, so nothing
   for dictation; it would help with large files, and at home when the relay is down.
 - Claude's answers read aloud: a play button under an answer, without code and tables; iOS's own

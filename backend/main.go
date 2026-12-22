@@ -90,6 +90,9 @@ func serve() {
 	go watchBalance()
 	go describeLoop()
 	go modelsLoop()
+	if useGiga() { // so the first dictation doesn't wait for the model
+		go ensureGiga()
+	}
 	pushSender()
 	log.Printf("hegemon serve: projects in %s, permission mode %s", c.ProjectsDir, c.PermissionMode)
 	runRelay(c.Relay)

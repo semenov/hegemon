@@ -24,8 +24,8 @@ import (
 )
 
 // Dictation: the phone streams the microphone (16 kHz mono 16-bit PCM) in half-second pieces.
-// With an OpenAI key they go on to a live model (dictation_live.go). Without one, or when that
-// fails, the Mac transcribes what it has so far with whisper.cpp (large-v3-turbo, as in
+// They go on to a live model: GigaAM on this Mac (dictation_giga.go), or OpenAI's
+// (dictation_live.go). Without one, or when it fails, the Mac transcribes what it has so far with whisper.cpp (large-v3-turbo, as in
 // ~/Dev/voice-assistant) and answers each piece with the text so far, so the text appears while
 // you speak. Long dictation is cut at pauses into committed parts, so each pass only re-reads
 // the last few seconds. Whisper gets a hint with the chat's terms (file names, identifiers), so
@@ -57,7 +57,8 @@ type dictation struct {
 	idle      *sync.Cond // signalled when a pass ends
 	terms     string
 	lastUse   time.Time
-	live      *liveText   // OpenAI's live model; nil: Whisper
+	live      *liveText   // a live model, GigaAM or OpenAI's; nil: Whisper
+	liveBy    string      // which: "gigaam", "openai"; stays when it failed
 	have      int         // pcm[:have] has come, without gaps
 	ahead     map[int]int // pieces past a gap, from → to
 	stopped   bool        // dropped by the phone
@@ -316,7 +317,7 @@ func startDictation(body json.RawMessage) (int, any) {
 			stopDictation(id)
 		}
 	}
-	if key := openaiKey(); key != "" {
+	if key := openaiKey(); key != "" || useGiga() {
 		d.startLive(key)
 		return 200, map[string]string{"id": d.id}
 	}
@@ -368,7 +369,7 @@ func dictationPiece(id string, body json.RawMessage) (int, any) {
 		}
 		late.Stop()
 		if l.done {
-			return d.finished(id, "openai", strings.TrimSpace(l.text))
+			return d.finished(id, d.liveBy, strings.TrimSpace(l.text))
 		}
 	}
 	d.mu.Unlock()
@@ -376,7 +377,7 @@ func dictationPiece(id string, body json.RawMessage) (int, any) {
 	d.mu.Lock()
 	if err != nil {
 		if args.Final && d.preview() != "" { // what the live model heard before it failed
-			return d.finished(id, "openai", d.preview())
+			return d.finished(id, d.liveBy, d.preview())
 		}
 		return 503, errBody(err.Error())
 	}
@@ -424,7 +425,7 @@ func stopDictation(id string) (int, any) {
 		d.mu.Lock()
 		by := "whisper"
 		if d.live != nil {
-			by = "openai"
+			by = d.liveBy
 		}
 		d.keep(by, d.preview(), true)
 		d.stopped = true

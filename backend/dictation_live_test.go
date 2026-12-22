@@ -59,7 +59,9 @@ func fakeLive(t *testing.T, drop int) (session *string, audio *[]byte) {
 	oldURL, oldHome, oldState := liveURL, homeDir, stateDir
 	liveURL, homeDir, stateDir = "ws"+strings.TrimPrefix(srv.URL, "http"), t.TempDir(), t.TempDir()
 	os.WriteFile(filepath.Join(homeDir, ".openai_token"), []byte("test-key\n"), 0o600)
-	t.Cleanup(func() { liveURL, homeDir, stateDir = oldURL, oldHome, oldState; srv.Close() })
+	oldBy := conf().Dictation
+	cfg.Dictation = "openai"
+	t.Cleanup(func() { cfg.Dictation = oldBy; liveURL, homeDir, stateDir = oldURL, oldHome, oldState; srv.Close() })
 	return
 }
 

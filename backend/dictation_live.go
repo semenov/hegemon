@@ -20,8 +20,8 @@ import (
 
 // Dictation through OpenAI's gpt-live-transcribe: the audio goes on as it comes, words come back
 // as they're said and are never rewritten, which Whisper's rereadings did all the time. Used when
-// there's a key in ~/.openai_token (config `"dictation": "whisper"` turns it off); $0.017 a
-// minute. Whatever goes wrong (no network, no money on the key, a dropped connection), the
+// there's a key in ~/.openai_token and `"dictation": "openai"` in the config (until Dec 22 it was the
+// default, now that's GigaAM, dictation_giga.go); $0.017 a minute. Whatever goes wrong (no network, no money on the key, a dropped connection), the
 // dictation goes on with Whisper, which has all of its audio.
 //
 // Only the audio and liveTerms leave the Mac. The chat's own words (chatTerms) don't: the user
@@ -57,7 +57,7 @@ type liveText struct {
 }
 
 func openaiKey() string {
-	if conf().Dictation == "whisper" || liveURL == openaiURL && !mayPay() {
+	if conf().Dictation != "openai" && os.Getenv("TOWER_DICT_OPENAI") != "1" || liveURL == openaiURL && !mayPay() {
 		return ""
 	}
 	b, _ := os.ReadFile(filepath.Join(homeDir, ".openai_token"))
@@ -70,14 +70,22 @@ func mayPay() bool {
 	return os.Getenv("TOWER_DICT_OPENAI") == "1" || !testing.Testing() && os.Getenv("TOWER_STATE") == ""
 }
 
-// startLive connects in the background; the audio that comes meanwhile waits in d.pcm.
+// startLive runs a live model in the background: OpenAI's with a key, else GigaAM. The audio that
+// comes before it's ready waits in d.pcm.
 func (d *dictation) startLive(key string) {
 	ctx, cancel := context.WithTimeout(context.Background(), liveMaxSession)
 	l := &liveText{cancel: cancel}
-	d.live = l
+	d.live, d.liveBy = l, "gigaam"
+	if key != "" {
+		d.liveBy = "openai"
+	}
 	go func() {
 		defer cancel()
-		if err := d.runLive(ctx, l, key); err != nil {
+		run := d.runGiga
+		if key != "" {
+			run = func(ctx context.Context, l *liveText) error { return d.runLive(ctx, l, key) }
+		}
+		if err := run(ctx, l); err != nil {
 			d.liveFailed(l, err)
 		}
 	}()
@@ -113,7 +121,7 @@ func (d *dictation) liveFailed(l *liveText, err error) {
 	l.cancel()
 	d.idle.Broadcast()
 	if !d.stopped {
-		log.Printf("dictation: OpenAI: %v; going on with Whisper", err)
+		log.Printf("dictation: %s: %v; going on with Whisper", d.liveBy, err)
 	}
 }
 
@@ -157,7 +165,15 @@ func (d *dictation) runLive(ctx context.Context, l *liveText, key string) error 
 		return err
 	}
 	go func() {
-		if err := d.sendLive(ctx, l, send); err != nil {
+		if err := d.sendLive(l, func(pcm []byte, last bool) (int, error) {
+			// The resampler looks one sample ahead, so the last ones wait for more, or for Stop.
+			out, used := to24k(pcm, last)
+			if used == 0 {
+				return 0, nil
+			}
+			return used, send(map[string]any{"type": "input_audio_buffer.append",
+				"audio": base64.StdEncoding.EncodeToString(out)})
+		}, func() error { return send(map[string]any{"type": "input_audio_buffer.commit"}) }); err != nil {
 			d.liveFailed(l, err)
 		}
 	}()
@@ -205,8 +221,8 @@ func (d *dictation) runLive(ctx context.Context, l *liveText, key string) error 
 }
 
 // sendLive passes the audio on, in order and without gaps, but for what the gate holds back, and
-// commits it after Stop.
-func (d *dictation) sendLive(ctx context.Context, l *liveText, send func(any) error) error {
+// commits it after Stop. push tells how many bytes it took: the rest comes again with more.
+func (d *dictation) sendLive(l *liveText, push func(pcm []byte, last bool) (int, error), commit func() error) error {
 	const most = 2 * bytesPerSec // a message, when there's a backlog
 	g := newVoiceGate()
 	var wait []byte // let through, not sent yet
@@ -224,22 +240,20 @@ func (d *dictation) sendLive(ctx context.Context, l *liveText, send func(any) er
 		d.mu.Unlock()
 		for {
 			n := min(most, len(wait))
-			// The resampler looks one sample ahead, so the last ones wait for more, or for Stop.
-			out, used := to24k(wait[:n], last && n == len(wait))
+			used, err := push(wait[:n], last && n == len(wait))
+			if err != nil {
+				return err
+			}
 			if used == 0 {
 				break
 			}
 			wait = wait[used:]
-			if err := send(map[string]any{"type": "input_audio_buffer.append",
-				"audio": base64.StdEncoding.EncodeToString(out)}); err != nil {
-				return err
-			}
 			d.mu.Lock()
 			d.liveSent += used
 			d.mu.Unlock()
 		}
 		if last {
-			return send(map[string]any{"type": "input_audio_buffer.commit"})
+			return commit()
 		}
 	}
 }
