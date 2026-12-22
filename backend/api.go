@@ -360,8 +360,13 @@ func sendMessage(id string, body json.RawMessage) (int, any) {
 			refs = append(refs, FileRef{Name: filepath.Base(paths[i]), Size: f.Size})
 		}
 	}
-	handoff := c.meta.Handoff != "" && !strings.HasPrefix(strings.TrimSpace(in.Text), "/") // not before a command
-	if handoff {                                                                           // after a switch from OpenRouter: the conversation so far (handoff.go)
+	command := strings.HasPrefix(strings.TrimSpace(in.Text), "/") // nothing may go before one
+	note := c.needsNote() && !command
+	if note {
+		content = append([]map[string]any{{"type": "text", "text": repliesNote}}, content...)
+	}
+	handoff := c.meta.Handoff != "" && !command
+	if handoff { // after a switch from OpenRouter: the conversation so far (handoff.go)
 		content = append([]map[string]any{{"type": "text", "text": c.meta.Handoff}}, content...)
 	}
 	if strings.TrimSpace(in.Text) != "" {
@@ -375,6 +380,9 @@ func sendMessage(id string, body json.RawMessage) (int, any) {
 	}
 	if handoff {
 		c.meta.Handoff = ""
+	}
+	if note || !c.meta.Started { // told, or a new session, which starts with the prompt as it is
+		c.meta.PromptRev = promptRev
 	}
 	c.meta.Updated = time.Now()
 	c.lastUse = time.Now()

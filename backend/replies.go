@@ -4,14 +4,74 @@ import "strings"
 
 // Quick replies (the user asked, Dec 18): Claude often ends an answer with a question that
 // takes a short answer, which then has to be typed on the phone. Told to (repliesPrompt), it
-// lists such answers in a ```replies block at the very end; the apps hide the block and show
-// its lines as buttons under the last answer, and a tap sends that line.
+// lists such answers at the very end, "- → Yes, restart it"; the apps hide that list and show
+// its lines as buttons under the last answer, and a tap sends that line. An ordinary list with
+// an arrow, since the same chat may be read in other clients (the user asked, Dec 22): until
+// then it was a ```replies code block, which older chats still have.
 
-const repliesPrompt = `The user reads your answers in Hegemon, a chat app on their phone, where typing is slow. When your message ends with a question the user would answer briefly (yes or no, pick one of a few options, go ahead or wait), or with a request to do something and tell you when it's done or what happened (install it and try, tap the button and let me know), add at the very end of the message a fenced code block with the language "replies", one possible reply per line: 2 to 4 lines, each under 40 characters, written in the user's language and as the user would say it (for example "Yes, restart it", "No, keep it as is"; for a request "Done", "It works", "Still broken"). The app shows these lines as buttons; the user can still type something else. Put that question or request last, as the message's final paragraph right before the block: no remark, suggestion or next step after it (the app sets the last paragraph apart as the question). Leave the block out when you ask nothing, or when the question needs a real explanation. At most one such block per message, and nothing after it.`
+const repliesPrompt = `The user reads your answers in Hegemon, a chat app on their phone, where typing is slow. When your message ends with a question the user would answer briefly (yes or no, pick one of a few options, go ahead or wait), or with a request to do something and tell you when it's done or what happened (install it and try, tap the button and let me know), add at the very end of the message, after a blank line, a Markdown list of possible replies, where every item starts with an arrow, exactly like "- → Yes, restart it": 2 to 4 items, each under 40 characters, plain text, written in the user's language and as the user would say it (for example "Yes, restart it", "No, keep it as is"; for a request "Done", "It works", "Still broken"). The app recognizes the list by its arrows and shows the items as buttons; the user can still type something else. Put that question or request last, as the message's final paragraph right before the list: no remark, suggestion or next step after it (the app sets the last paragraph apart as the question). Leave the list out when you ask nothing, or when the question needs a real explanation. At most one such list per message, and nothing after it; don't start the items of other lists with an arrow. Earlier messages may have the replies in a "replies" code block: that is the old format, don't use it.`
 
-// splitReplies takes a trailing ```replies block off an answer: the text without it, and its
-// lines. An unclosed block at the end (still streaming) goes too.
+// promptRev is the revision of what's appended to Claude's system prompt; raise it, and rewrite
+// repliesNote, when a change has to reach chats that already go on. Claude Code records the system
+// prompt with a conversation's first request and sends that record on every resume, whatever
+// --append-system-prompt says by then, until a compact (--system-prompt-snapshot; off would lose
+// the cache, so a resumed chat's whole context would be read anew at full price).
+const promptRev = 2
+
+// repliesNote goes once, before the next message, to a chat started with an older prompt.
+const repliesNote = `<hegemon-note>
+A change in the app, from now on: write the quick replies at the end of a message not as a "replies" code block, as the system prompt says, but as a Markdown list after a blank line, where every item starts with an arrow, exactly like this:
+
+- → Yes, restart it
+- → No, keep it as is
+
+The rest of the rules for them stay the same. Don't mention this note.
+</hegemon-note>`
+
+// needsNote tells whether the chat's session has recorded an older prompt.
+func (c *Chat) needsNote() bool { return c.meta.Started && c.meta.PromptRev < promptRev }
+
+// splitReplies takes the quick replies off the end of an answer: the text without them, and the
+// replies. A list or a block still being written goes too. QuickReplies.split in the app is the
+// same.
 func splitReplies(text string) (string, []string) {
+	if body, r, ok := splitArrows(text); ok {
+		return body, r
+	}
+	return splitBlock(text)
+}
+
+// splitArrows takes off a closing list whose every item starts with an arrow.
+func splitArrows(text string) (string, []string, bool) {
+	var out []string
+	found := false
+	rest := strings.TrimRight(text, " \n")
+	for rest != "" {
+		i := strings.LastIndex(rest, "\n") + 1
+		l := strings.TrimSpace(rest[i:])
+		item := strings.TrimSpace(strings.TrimLeft(l, "-*•"))
+		if item == l {
+			break // not a list item
+		}
+		if r, ok := strings.CutPrefix(item, "→"); ok {
+			found = true
+			if r = strings.TrimSpace(r); r != "" {
+				out = append([]string{r}, out...)
+			}
+		} else if item != "" || found {
+			break // an item without an arrow (a bare "-" at the end is one being written)
+		}
+		rest = strings.TrimRight(rest[:i], " \n")
+	}
+	// Inside a code block it's an example.
+	if !found || strings.Count("\n"+rest, "\n```")%2 == 1 {
+		return text, nil, false
+	}
+	return rest, out, true
+}
+
+// splitBlock takes off a trailing ```replies block, the format until Dec 22.
+func splitBlock(text string) (string, []string) {
 	i := strings.LastIndex(text, "```replies")
 	if i < 0 || (i > 0 && text[i-1] != '\n') {
 		return text, nil

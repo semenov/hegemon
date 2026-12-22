@@ -1,26 +1,70 @@
 import SwiftUI
 
-/// Short answers Claude offers to its closing question, in a ```replies block at the end of the
-/// answer (the backend's repliesPrompt asks for it; the user asked, Dec 18): the block is hidden,
-/// its lines are bright buttons under the question, and a tap sends that line.
+/// Short answers Claude offers to its closing question, a list at the end of the answer whose
+/// items start with an arrow, "- → Yes, restart it" (the backend's repliesPrompt asks for it; the
+/// user asked, Dec 18): the list is hidden, its items are bright buttons under the question, and a
+/// tap sends that one. Until Dec 22 it was a ```replies block, ugly in other clients.
 struct QuickReplies: View {
     let replies: [String]
     let send: (String) -> Void
 
-    /// The answer without a trailing ```replies block, and the block's lines. An unclosed block at
-    /// the end (still streaming) counts too; one with text after it doesn't.
-    static func split(_ text: String) -> (text: String, replies: [String]) {
+    /// The answer without the replies at its end, and the replies; `found` once they've begun. A
+    /// list or a block still being written counts too, one with text after it doesn't. The same as
+    /// the backend's splitReplies.
+    static func split(_ text: String) -> (text: String, replies: [String], found: Bool) {
+        splitArrows(text) ?? splitBlock(text)
+    }
+
+    /// Takes off a closing list whose every item starts with an arrow.
+    private static func splitArrows(_ text: String) -> (text: String, replies: [String], found: Bool)? {
+        let marks = CharacterSet(charactersIn: "-*•")
+        func trimEnd(_ s: Substring) -> Substring {
+            var s = s
+            while let c = s.last, c == " " || c.isNewline { s.removeLast() }
+            return s
+        }
+        var out: [String] = []
+        var found = false
+        var rest = trimEnd(text[...])
+        while !rest.isEmpty {
+            let start = rest.lastIndex(of: "\n").map { rest.index(after: $0) } ?? rest.startIndex
+            let line = rest[start...].trimmingCharacters(in: .whitespaces)
+            guard let c = line.unicodeScalars.first, marks.contains(c) else { break }
+            let item = String(line.drop { "-*•".contains($0) }).trimmingCharacters(in: .whitespaces)
+            if item.hasPrefix("→") {
+                found = true
+                let r = item.dropFirst().trimmingCharacters(in: .whitespaces)
+                if !r.isEmpty { out.insert(r, at: 0) }
+            } else if !item.isEmpty || found {
+                break // an item without an arrow (a bare "-" at the end is one being written)
+            }
+            rest = trimEnd(rest[..<start])
+        }
+        // Inside a code block it's an example.
+        guard found, ("\n" + rest).components(separatedBy: "\n```").count % 2 == 1 else { return nil }
+        return (String(rest), out, true)
+    }
+
+    /// Takes off a trailing ```replies block, the format until Dec 22.
+    private static func splitBlock(_ text: String) -> (text: String, replies: [String], found: Bool) {
         guard let r = text.range(of: "```replies", options: .backwards),
-              r.lowerBound == text.startIndex || text[text.index(before: r.lowerBound)] == "\n" else { return (text, []) }
+              r.lowerBound == text.startIndex || text[text.index(before: r.lowerBound)] == "\n" else { return (text, [], false) }
         var rest = text[r.upperBound...]
         if let end = rest.range(of: "```") {
-            guard rest[end.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return (text, []) }
+            guard rest[end.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return (text, [], false) }
             rest = rest[..<end.lowerBound]
         }
         let lines = rest.split(separator: "\n").map {
             $0.trimmingCharacters(in: .whitespaces).trimmingCharacters(in: CharacterSet(charactersIn: "-*• "))
         }.filter { !$0.isEmpty }
-        return (String(text[..<r.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines), lines)
+        return (String(text[..<r.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines), lines, true)
+    }
+
+    /// While an answer streams, a bullet with nothing after it yet isn't shown: it may be the first
+    /// reply's, which would blink before its arrow comes.
+    static func withoutBareBullet(_ text: String) -> String {
+        for end in ["\n-", "\n- "] where text.hasSuffix(end) { return String(text.dropLast(end.count)) }
+        return text
     }
 
     /// The answer's last paragraph, when it's plain prose (the question or request the replies
@@ -31,7 +75,7 @@ struct QuickReplies: View {
         let cut = t.range(of: "\n\n", options: .backwards)
         let q = String(cut.map { t[$0.upperBound...] } ?? t[...]).trimmingCharacters(in: .whitespacesAndNewlines)
         // Claude is told to end with the question, or a request to do something and say when
-        // it's done (which has no "?"), right before the block.
+        // it's done (which has no "?"), right before the replies.
         guard !q.isEmpty, MD.parse(q).count == 1, case .paragraph = MD.parse(q)[0] else { return nil }
         return (cut.map { String(t[..<$0.lowerBound]) } ?? "", q)
     }

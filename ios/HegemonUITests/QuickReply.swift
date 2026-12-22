@@ -1,6 +1,6 @@
 import XCTest
 
-/// Taps the first quick reply under the last answer (a ```replies block Claude ended it with)
+/// Taps the first quick reply under the last answer (the list with arrows Claude ended it with)
 /// and checks it went out as your message and the buttons are gone. TOWER_CHAT=<a chat whose
 /// last answer has them>; TOWER_SHOTS=<dir> saves screenshots there.
 final class QuickReply: XCTestCase {
@@ -10,6 +10,9 @@ final class QuickReply: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-openChat", chat]
         app.launch()
+        // On a fresh install the question about notifications keeps the app from connecting.
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
+        if allow.waitForExistence(timeout: 3) { allow.tap() }
         let reply = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'reply.'")).firstMatch
         XCTAssertTrue(reply.waitForExistence(timeout: 20), app.debugDescription)
         let text = String(reply.identifier.dropFirst("reply.".count))

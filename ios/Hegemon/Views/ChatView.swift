@@ -417,7 +417,7 @@ struct ItemRow: View {
             // An answer ending with quick replies: its question set apart, the replies under it.
             let split = QuickReplies.split(box.visibleText)
             let streaming = box.item.state == "streaming" || box.revealing
-            if box.item.parent == nil, box.visibleText.contains("```replies"), let q = QuickReplies.question(split.text) {
+            if box.item.parent == nil, split.found, let q = QuickReplies.question(split.text) {
                 VStack(alignment: .leading, spacing: 14) {
                     if !q.rest.isEmpty { prose(q.rest, streaming: streaming) }
                     QuestionBlock(question: q.question, replies: chat.repliesLive(box) ? split.replies : []) { [chat] in
@@ -431,7 +431,7 @@ struct ItemRow: View {
                     QuickReplies(replies: split.replies) { [chat] in chat.send($0, images: []) }
                 }
             } else {
-                prose(box.visibleText, streaming: streaming)
+                prose(streaming ? QuickReplies.withoutBareBullet(box.visibleText) : box.visibleText, streaming: streaming)
             }
         case "thinking":
             // While it streams, the status line below already says "Thinking": show the row only

@@ -359,8 +359,11 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   (`TEST_RUNNER_TOWER_PROJECT=<the chat's name>`).
 - Quick replies (`backend/replies.go`, `Views/QuickReplies.swift`; the user asked, Dec 18:
   Claude's closing questions took typing): Claude gets `--append-system-prompt repliesPrompt`,
-  so a message ending with a question that takes a short answer ends with a ```` ```replies ````
-  block, a reply per line. The apps hide the block (`MarkdownView`, also while it streams, and
+  so a message ending with a question that takes a short answer ends with a list whose items start
+  with an arrow, `- → Yes, restart it` (the user picked it, Dec 22, over a plain list, which can't be
+  told from an ordinary one, and a line in italics: the same chat is read in Claude's own clients,
+  where the ```` ```replies ```` block used until then was an ugly code box; old chats still have
+  it and it's still read; `splitReplies` and `QuickReplies.split` are the same parser). The apps hide the list (`MarkdownView`, also while it streams, and
   in the copied answer). The answer's last paragraph, the question, is set apart
   (`QuestionBlock`: medium, 17 pt, a little above the text (19 semibold was too big and bold), the gradient bar beside it), and while that answer is the
   chat's last word and Claude is idle the lines are buttons under it (`ChatModel.repliesLive`):
@@ -368,11 +371,14 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   bright ones, found them too bright, saw three calmer tones and kept these; a card and bubble-style drafts lost; `-demoQuestion YES [-questionStyle 1|2|3]`).
   A tap sends the line. A request to do something and report back ("install it and tell me")
   gets the same (the user asked): "Done", "Still broken". The prompt asks for the question or
-  request last, right before the block (once a remark came after it and got set apart); a "?"
+  request last, right before the replies (once a remark came after it and got set apart); a "?"
   check was tried and dropped, since requests have none. When the last block isn't a paragraph
   the buttons go under the answer alone.
   `splitReplies` keeps it out of the list's preview and pushes. Claude chats only: opencode's
-  prompt API has no system text. `TestSplitReplies`; `QuickReply` taps one
+  prompt API has no system text. Claude Code records the
+  system prompt with a conversation's first request and resumes with that record until a compact,
+  so a changed `--append-system-prompt` doesn't reach old chats: `promptRev` and `repliesNote`
+  send the change once before their next message. `TestSplitReplies`, `TestSplitArrows`; `QuickReply` taps one
   (`TEST_RUNNER_TOWER_CHAT=<a chat whose last answer has them>`).
 - Pictures pasted into the composer (`Views/PasteImages.swift`; the user asked, Dec 18): the
   TextField's UITextView pastes text only and offers no Paste for a picture alone, so its
