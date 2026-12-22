@@ -531,6 +531,12 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   cost. `TestLive*` run against a fake server, for free; `TOWER_DICT_URL=ws://127.0.0.1:1` checks
   the fallback; give `TestDictation` a
   scratch `TOWER_STATE` (with `models` linked there), or its clips land in the real archive.
+  Quiet isn't sent to OpenAI (`backend/dictation_gate.go`; the user asked, Dec 22): their TV was
+  written down as their words when they stopped to think. Their voice is at -30...-45 dB, the TV at
+  -57...-68, the line at -50 (`"dictation_gate"` in the config); 0.3 s before a voice and 0.8 s
+  after it go too, the first 0.2 s doesn't open it (the tap clicks, as loud as a voice), and with no
+  voice at all everything goes at Stop. A word missing? Look at its loudness in the kept recording
+  first: "Это было интересно" turned out to be the TV's. `TestVoiceGate`.
   Every dictation is kept (`backend/dictation_log.go`; the user asked, Dec 22): the original audio
   and a .json (text, engine, seconds, what OpenAI billed, our cost count) in `dictations/<day>/` in the state
   folder, dropped ones too; `hegemon dictations [days]` sums up the days. ~2 MB a minute, never

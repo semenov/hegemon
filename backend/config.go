@@ -34,8 +34,10 @@ type Config struct {
 	// terms comes out best when forced) and the local port of its server.
 	WhisperModel string `json:"whisper_model,omitempty"`
 	WhisperLang  string `json:"whisper_lang,omitempty"`
-	Dictation    string `json:"dictation,omitempty"` // "whisper": never OpenAI, even with a key
-	WhisperPort  int    `json:"whisper_port,omitempty"`
+	// Quieter than this, in dB, is not sent to OpenAI (dictation_gate.go; -50, lower lets more in).
+	DictationGate float64 `json:"dictation_gate,omitempty"`
+	Dictation     string  `json:"dictation,omitempty"` // "whisper": never OpenAI, even with a key
+	WhisperPort   int     `json:"whisper_port,omitempty"`
 }
 
 const defaultRelay = "wss://hegemon.semenov.ai"

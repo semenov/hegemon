@@ -64,7 +64,7 @@ type dictation struct {
 
 	// For dictation_log.go.
 	project   string
-	liveSent  int     // bytes of pcm that went to OpenAI
+	liveSent  int     // bytes of pcm that went to OpenAI, less than all: dictation_gate.go
 	liveSec   float64 // seconds OpenAI says it billed
 	liveErr   string
 	liveHeard string

@@ -136,7 +136,7 @@ func TestLiveDrops(t *testing.T) {
 	d := dictations[id]
 	dictMu.Unlock()
 	for i := range 4 {
-		body, _ := json.Marshal(map[string]any{"offset": i * 16000, "audio": base64.StdEncoding.EncodeToString(make([]byte, 16000))})
+		body, _ := json.Marshal(map[string]any{"offset": i * 16000, "audio": base64.StdEncoding.EncodeToString(tone(16000, 3000))})
 		if i < 2 {
 			dictationPiece(id, body)
 		}

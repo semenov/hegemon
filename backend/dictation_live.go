@@ -204,36 +204,38 @@ func (d *dictation) runLive(ctx context.Context, l *liveText, key string) error 
 	}
 }
 
-// sendLive passes the audio on, in order and without gaps, and commits it after Stop.
+// sendLive passes the audio on, in order and without gaps, but for what the gate holds back, and
+// commits it after Stop.
 func (d *dictation) sendLive(ctx context.Context, l *liveText, send func(any) error) error {
 	const most = 2 * bytesPerSec // a message, when there's a backlog
-	at := 0
+	g := newVoiceGate()
+	var wait []byte // let through, not sent yet
 	for {
 		d.mu.Lock()
-		// The resampler looks one sample ahead, so the last ones wait for more, or for Stop.
-		for d.live == l && !(l.final && d.have == len(d.pcm)) && d.have-at < bytesPerSec/20 {
+		for d.live == l && !(l.final && d.have == len(d.pcm)) && d.have-g.at < gateFrame {
 			d.idle.Wait()
 		}
 		if d.live != l {
 			d.mu.Unlock()
 			return nil
 		}
-		end := d.have
-		last := l.final && end == len(d.pcm)
-		if end-at > most {
-			end, last = at+most, false
-		}
-		chunk := append([]byte(nil), d.pcm[at:end]...)
+		last := l.final && d.have == len(d.pcm)
+		wait = append(wait, g.pass(d.pcm[:d.have], last)...)
 		d.mu.Unlock()
-		out, used := to24k(chunk, last)
-		at += used
-		if len(out) > 0 {
+		for {
+			n := min(most, len(wait))
+			// The resampler looks one sample ahead, so the last ones wait for more, or for Stop.
+			out, used := to24k(wait[:n], last && n == len(wait))
+			if used == 0 {
+				break
+			}
+			wait = wait[used:]
 			if err := send(map[string]any{"type": "input_audio_buffer.append",
 				"audio": base64.StdEncoding.EncodeToString(out)}); err != nil {
 				return err
 			}
 			d.mu.Lock()
-			d.liveSent = at
+			d.liveSent += used
 			d.mu.Unlock()
 		}
 		if last {
