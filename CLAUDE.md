@@ -534,7 +534,9 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   Quiet isn't sent to OpenAI (`backend/dictation_gate.go`; the user asked, Dec 22): their TV was
   written down as their words when they stopped to think. Their voice is at -30...-45 dB, the TV at
   -57...-68, the line at -50 (`"dictation_gate"` in the config); 0.3 s before a voice and 0.8 s
-  after it go too, the first 0.2 s doesn't open it (the tap clicks, as loud as a voice), and with no
+  after it go too, then 1 s of pure silence (the model writes a word ~1 s after it's said, and only
+  while sound comes: the last word before a pause stayed out until the next one, and the user said
+  it twice), the first 0.2 s doesn't open it (the tap clicks, as loud as a voice), and with no
   voice at all everything goes at Stop. A word missing? Look at its loudness in the kept recording
   first: "Это было интересно" turned out to be the TV's. `TestVoiceGate`.
   Every dictation is kept (`backend/dictation_log.go`; the user asked, Dec 22): the original audio

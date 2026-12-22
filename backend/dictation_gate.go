@@ -16,6 +16,9 @@ const (
 	gateLevel = -50.0            // dB; config "dictation_gate"
 	gateLead  = 3 * gateFrame    // sent from before the voice: a word starts softly
 	gateTail  = 8                // frames after it: the pause makes the full stop
+	// Then so many of pure silence: the model writes a word a second after it's said, and only
+	// while sound keeps coming. Without them the last word before a pause waited for the next one.
+	gateHush = 10
 )
 
 type voiceGate struct {
@@ -56,6 +59,8 @@ func (g *voiceGate) pass(pcm []byte, last bool) (out []byte) {
 		} else if g.quiet++; g.quiet <= gateTail && g.opened {
 			out = append(out, pcm[g.sent:end]...)
 			g.sent = end
+		} else if g.opened && !last && g.quiet <= gateTail+gateHush {
+			out = append(out, make([]byte, gateFrame)...)
 		}
 		g.at = end
 	}

@@ -25,21 +25,21 @@ func TestVoiceGate(t *testing.T) {
 	for _, p := range [][]byte{tv(3), voice(1), tv(0.5), voice(1), tv(4), voice(1), tv(2)} {
 		pcm = append(pcm, p...)
 	}
-	for _, step := range []int{sec * 15 / 100, 777 * 2, len(pcm)} {
+	for _, step := range []int{sec * 15 / 100, 777 * 2} {
 		g, n := newVoiceGate(), 0
-		for end := step; ; end += step {
-			end = min(end, len(pcm))
-			n += len(g.pass(pcm[:end], end == len(pcm)))
-			if end == len(pcm) {
-				break
-			}
+		for end := step; end < len(pcm); end += step {
+			n += len(g.pass(pcm[:end], false))
 		}
-		// 0.3 + 1 + 0.5 + 1 + 0.8, then 0.3 + 1 + 0.8
-		if want := sec * 57 / 10; n != want {
+		// 0.3 + 1 + 0.5 + 1 + 0.8 and 1 of silence, then 0.3 + 1 + 0.8 and 1
+		if want := sec * 77 / 10; n != want {
 			t.Fatalf("step %d: %.2f s, want %.2f", step, float64(n)/sec, float64(want)/sec)
 		}
 	}
-	g := newVoiceGate() // the click of the button lets nothing in; a voice from the start goes whole
+	g := newVoiceGate() // Stop: nothing to wait for
+	if n, want := len(g.pass(pcm, true)), sec*57/10; n != want {
+		t.Fatalf("%.2f s, want %.2f", float64(n)/sec, float64(want)/sec)
+	}
+	g = newVoiceGate() // the click of the button lets nothing in; a voice from the start goes whole
 	if n := len(g.pass(append(voice(0.1), tv(2)...), false)); n != 0 {
 		t.Fatal(n)
 	}
