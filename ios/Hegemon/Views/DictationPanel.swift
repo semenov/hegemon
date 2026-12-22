@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// What's being dictated, over the composer (the user asked: in the field it was hard to see).
-/// The words come in one by one, a corrected word melts into the new one and the rest glide to
-/// their places. Stop puts the final text into the field; the cross drops it.
+/// The words come in one by one, once two readings agree on them (`SteadyText`), and a corrected
+/// word quietly fades into the new one. Stop puts the final text into the field; the cross drops it.
 struct DictationPanel: View {
     let dictation: Dictation
     let onDiscard: () -> Void
@@ -55,7 +55,7 @@ struct DictationPanel: View {
                         .transition(.opacity)
                 }
                 WordFlow(space: 5.5, line: 5) {
-                    ForEach(words.shown) { WordView(text: $0.text) }
+                    ForEach(words.shown) { WordView(text: $0.text, fresh: $0.fresh) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -115,6 +115,8 @@ final class SpokenWords {
     struct Word: Identifiable, Equatable {
         let id: Int
         var text: String
+        /// Came in at the end, not as a correction in the middle.
+        var fresh = false
     }
 
     static let motion = Animation.smooth(duration: 0.4)
@@ -124,9 +126,25 @@ final class SpokenWords {
     @ObservationIgnored private var nextID = 0
     @ObservationIgnored private var drip: Task<Void, Never>?
 
+    @ObservationIgnored private var steady = SteadyText()
+    @ObservationIgnored private var settling: Task<Void, Never>?
+
+    /// A new reading from the Mac; only what's steady gets to the screen (`SteadyText`).
     func update(_ text: String) {
+        settling?.cancel()
+        if steady.read(text.split(whereSeparator: \.isWhitespace).map(String.init), now: Date().timeIntervalSinceReferenceDate) {
+            put(steady.shown)
+        }
+        settling = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1.2))
+            guard let self, !Task.isCancelled else { return }
+            if self.steady.settle(now: Date().timeIntervalSinceReferenceDate) { self.put(self.steady.shown) }
+        }
+    }
+
+    private func put(_ target: [String]) {
         let old = shown + waiting
-        let now = Self.merge(old, text.split(whereSeparator: \.isWhitespace).map(String.init)) {
+        let now = Self.merge(old, target) {
             nextID += 1
             return nextID
         }
@@ -141,7 +159,8 @@ final class SpokenWords {
         if drip == nil, !waiting.isEmpty {
             drip = Task { [weak self] in
                 while let self, !Task.isCancelled, !self.waiting.isEmpty {
-                    let w = self.waiting.removeFirst()
+                    var w = self.waiting.removeFirst()
+                    w.fresh = true
                     withAnimation(Self.motion) { self.shown.append(w) }
                     // The whole bunch in about the time to the next one.
                     let gap = min(0.09, max(0.02, 0.6 / Double(self.waiting.count + 1)))
@@ -152,16 +171,12 @@ final class SpokenWords {
         }
     }
 
-    func stop() { drip?.cancel() }
+    func stop() { drip?.cancel(); settling?.cancel() }
 
     /// The new words, with the identities of the old ones they match. Case and punctuation
     /// don't count: Whisper changes them all the time, and the word is the same.
     static func merge(_ old: [Word], _ new: [String], id: () -> Int) -> [Word] {
-        func key(_ s: String) -> String {
-            let k = s.lowercased().filter { $0.isLetter || $0.isNumber }
-            return k.isEmpty ? s : k
-        }
-        let diff = new.map(key).difference(from: old.map { key($0.text) })
+        let diff = new.map(SteadyText.key).difference(from: old.map { SteadyText.key($0.text) })
         var removed = Set<Int>(), inserted = Set<Int>()
         for c in diff {
             switch c {
@@ -171,28 +186,28 @@ final class SpokenWords {
         }
         var kept = old.indices.filter { !removed.contains($0) }.makeIterator()
         return new.indices.map { i in
-            if !inserted.contains(i), let k = kept.next() { return Word(id: old[k].id, text: new[i]) }
+            if !inserted.contains(i), let k = kept.next() { return Word(id: old[k].id, text: new[i], fresh: old[k].fresh) }
             return Word(id: id(), text: new[i])
         }
     }
 }
 
-/// A word that comes up out of a blur, mint at first, then the text's color.
+/// A new word comes up out of a blur; a corrected one only fades over the old. No color on
+/// either: mint on a correction looked like an error being pointed out (the user).
 private struct WordView: View {
     let text: String
-    @State private var settled = false
+    let fresh: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Text(text)
             .font(.ui(20))
             .fixedSize() // never "м…" while its width catches up with a correction
-            .foregroundStyle(settled ? Theme.text : Theme.accent)
+            .foregroundStyle(Theme.text)
             .contentTransition(.interpolate)
-            .onAppear { withAnimation(.easeInOut(duration: 0.9).delay(0.15)) { settled = true } }
-            .transition(reduceMotion ? .opacity : .asymmetric(
-                insertion: AnyTransition(.blurReplace(.downUp)),
-                removal: AnyTransition(.blurReplace(.upUp))))
+            .transition(fresh && !reduceMotion
+                ? .asymmetric(insertion: AnyTransition(.blurReplace(.downUp)), removal: .opacity)
+                : .opacity)
     }
 }
 
