@@ -478,7 +478,8 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   and was never reaped (gallant-mole, a day, Dec 9). Now an echo is matched by its text
   (`markSent`), an answer that ends with messages queued and then 20 s of nothing from Claude
   settles them (`settleQueued`), and at startup a queued message with an answer after it is
-  "sent", not "failed". `TestQueuedSettles`.
+  "sent", not "failed". `TestQueuedSettles` (under `-race` it fails on its own
+  cleanup, `stateDir` put back while a save runs; not a bug of the server).
 
 - Background tasks (`backend/background.go`; the user asked, Dec 11): Claude Code reports what
   it runs with `run_in_background` (commands and agents) as system events on stream-json:
@@ -592,6 +593,26 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   through the server at real pace.
 
 ## Ideas not done yet
+
+Dictation and voice, talked over on Dec 22 (prices of that day; the user is happy with how it
+works, not with the price: about $4 a month at 8 minutes a day, before quiet was left out):
+
+- A second pass after Stop with OpenAI's `gpt-transcribe` over the whole recording ($0.0045 a
+  minute more): better full stops, 1-2 s of waiting, the text may change once. The user: not for
+  now. It's on OpenRouter too (`/api/v1/audio/transcriptions`, finished recordings only), with
+  others (Voxtral, Scribe); the live model isn't. The cheaper kind, Whisper live and
+  `gpt-transcribe` at the end, brings the jumping text back.
+- `gpt-live-transcribe` settings not tried: `noise_reduction` (near_field, strength 0-1). It bills
+  the seconds sent, returns no price, and never corrects what it wrote. A full stop after a pause in
+  mid-thought is sometimes missing; the prompt helped a little at most, and the user let it be.
+- A pause button; GigaAM v3 (free, on the Mac, better at Russian by its makers' numbers) against Whisper.
+- The phone straight to the Mac over Wi-Fi, past the relay: a round trip is 0.10 s now, so nothing
+  for dictation; it would help with large files, and at home when the relay is down.
+- Claude's answers read aloud: a play button under an answer, without code and tables; iOS's own
+  voices first (free). OpenAI's read-aloud models (`gpt-4o-mini-tts`, `tts-1`) shut down on
+  Jan 6, 2027; `gpt-realtime-2.1-mini`, their replacement, converses and may reword.
+- Talking to Claude hands-free, `gpt-live-1.2` as the voice ($0.05 a minute): a large project, and
+  what Claude says would go to OpenAI.
 
 Importing hangar/terminal sessions. A warning when Claude's login on the Mac runs out: the
 result event's `credential_expires_at` doesn't predict it (it said 2026-12-10T17:38Z on Dec 5, the

@@ -36,6 +36,11 @@ removed), the last known usage limits in `limits.json`, pictures as sent in `ima
 `files/<chat>/<message>/` (Claude gets their paths and may read that folder); Claude's own
 transcripts stay where Claude keeps them, so `claude --resume <chat id>` works too.
 
+Dictation uses OpenAI's `gpt-live-transcribe` with the key in `~/.openai_token` ($0.017 a minute),
+and Whisper on the Mac without a key, when OpenAI fails, or with `"dictation": "whisper"` in the
+config. Sound quieter than `dictation_gate` (default -50 dB) isn't sent to OpenAI. Every recording is kept
+with its text in `dictations/<day>/`; `hegemon dictations [days]` sums up the minutes and the cost.
+
 ## App
 
 ```sh
