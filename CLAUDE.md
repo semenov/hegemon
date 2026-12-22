@@ -525,8 +525,11 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   not to send the chat's hints (`chatTerms`), so never add anything from a chat. On any failure
   (no network, no money, a dropped connection, no final text in 8 s) the same dictation goes on
   with Whisper, below, from its start; the log says which one did it. `"dictation": "whisper"` in
-  the config turns OpenAI off. `TestLive*` run against a fake server; `TestDictation` with a wav
-  costs money unless `TOWER_DICT_URL=ws://127.0.0.1:1` (which checks the fallback); give it a
+  the config turns OpenAI off. **Tests don't spend money on OpenAI** (the user asked, Dec 22): under `go test` and on
+  a scratch server (`TOWER_STATE` set) dictation is Whisper's (`mayPay`). Only when OpenAI's
+  dictation itself is being worked on, set `TOWER_DICT_OPENAI=1`, on short clips, and say what it
+  cost. `TestLive*` run against a fake server, for free; `TOWER_DICT_URL=ws://127.0.0.1:1` checks
+  the fallback; give `TestDictation` a
   scratch `TOWER_STATE` (with `models` linked there), or its clips land in the real archive.
   Every dictation is kept (`backend/dictation_log.go`; the user asked, Dec 22): the original audio
   and a .json (text, engine, seconds, what OpenAI billed, our cost count) in `dictations/<day>/` in the state

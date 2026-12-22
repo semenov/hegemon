@@ -11,8 +11,8 @@ import (
 
 // TOWER_DICT_WAV=<16 kHz mono wav> go test -run TestDictation -v: streams it in half-second
 // pieces in real time (as the phone does) and logs the text as it grows, then the final text.
-// With a key in ~/.openai_token it goes to OpenAI ($0.017 a minute); TOWER_DICT_URL=ws://127.0.0.1:1
-// fails there and checks Whisper takes over.
+// Whisper, for free; TOWER_DICT_OPENAI=1 sends it to OpenAI ($0.017 a minute).
+// TOWER_DICT_URL=ws://127.0.0.1:1 fails to connect there and checks Whisper takes over.
 func TestDictation(t *testing.T) {
 	path := os.Getenv("TOWER_DICT_WAV")
 	if path == "" {

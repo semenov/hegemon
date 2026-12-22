@@ -152,3 +152,11 @@ func TestLiveDrops(t *testing.T) {
 		t.Fatalf("live %v, %q, %d bytes", d.live, d.preview(), len(d.pcm))
 	}
 }
+
+// Tests never reach the paid service by themselves.
+func TestNoPay(t *testing.T) {
+	t.Setenv("TOWER_DICT_OPENAI", "")
+	if openaiKey() != "" {
+		t.Fatal("a test would dictate through OpenAI")
+	}
+}

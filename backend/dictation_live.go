@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"testing"
 	"time"
 
 	"github.com/coder/websocket"
@@ -43,7 +44,9 @@ var liveTerms = []string{"Claude", "commit", "push", "make install", "Xcode", "S
 const livePrompt = "Надиктованное сообщение программиста. Каждое законченное предложение " +
 	"заканчивается точкой или вопросительным знаком, в том числе последнее."
 
-var liveURL = "wss://api.openai.com/v1/realtime?intent=transcription"
+const openaiURL = "wss://api.openai.com/v1/realtime?intent=transcription"
+
+var liveURL = openaiURL // tests put a fake one here
 
 // liveText is one dictation's connection. Its fields are under the dictation's lock.
 type liveText struct {
@@ -54,11 +57,17 @@ type liveText struct {
 }
 
 func openaiKey() string {
-	if conf().Dictation == "whisper" {
+	if conf().Dictation == "whisper" || liveURL == openaiURL && !mayPay() {
 		return ""
 	}
 	b, _ := os.ReadFile(filepath.Join(homeDir, ".openai_token"))
 	return strings.TrimSpace(string(b))
+}
+
+// mayPay: tests and scratch servers (TOWER_STATE) dictate with Whisper, for free, unless
+// TOWER_DICT_OPENAI=1 says it's OpenAI that is being worked on (the user asked, Dec 22).
+func mayPay() bool {
+	return os.Getenv("TOWER_DICT_OPENAI") == "1" || !testing.Testing() && os.Getenv("TOWER_STATE") == ""
 }
 
 // startLive connects in the background; the audio that comes meanwhile waits in d.pcm.
