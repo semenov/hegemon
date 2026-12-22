@@ -67,6 +67,8 @@ struct Item: Codable, Identifiable, Equatable, Sendable {
     var ts: Date?
     var images: [String]?
     var files: [FileRef]?
+    /// The IDs of secrets attached to a message (their values are only on the Mac).
+    var secrets: [String]?
     var tool: String?
     var toolId: String?
     var input: JSONValue?
@@ -88,7 +90,7 @@ struct Item: Codable, Identifiable, Equatable, Sendable {
     var bg: Background?
 
     enum CodingKeys: String, CodingKey {
-        case id, kind, text, state, ts, images, files, tool, input, result, pictures, parent, answer, error, summary, turns, bg
+        case id, kind, text, state, ts, images, files, secrets, tool, input, result, pictures, parent, answer, error, summary, turns, bg
         case toolId = "tool_id", inputRaw = "input_raw", requestId = "request_id"
         case durationMs = "duration_ms", costUsd = "cost_usd"
     }

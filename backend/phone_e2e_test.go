@@ -365,6 +365,11 @@ func TestSend(t *testing.T) {
 		files = []map[string]any{{"blob": up["id"], "key": base64.StdEncoding.EncodeToString(key),
 			"name": filepath.Base(f), "size": len(fileData)}}
 	}
+	// TOWER_SEND_SECRET=<value>: a secret attached to the message (secrets.go).
+	var secrets []string
+	if v := os.Getenv("TOWER_SEND_SECRET"); v != "" {
+		secrets = []string{v}
+	}
 	clientID := fmt.Sprint(time.Now().UnixNano())
 	chat := os.Getenv("TOWER_SEND_CHAT")
 	if m := os.Getenv("TOWER_SEND_SWITCH"); m != "" && chat != "" { // another model, maybe the other engine (handoff.go)
@@ -372,9 +377,9 @@ func TestSend(t *testing.T) {
 		fmt.Println("SWITCH", r["status"], r["body"].(map[string]any)["engine"])
 	}
 	if chat != "" {
-		p.call(t, "POST", "/api/chats/"+chat+"/messages", map[string]any{"text": text, "images": images, "files": files, "client_id": clientID})
+		p.call(t, "POST", "/api/chats/"+chat+"/messages", map[string]any{"text": text, "images": images, "files": files, "secrets": secrets, "client_id": clientID})
 	} else {
-		r := p.call(t, "POST", "/api/chats", map[string]any{"project": os.Getenv("TOWER_SEND_PROJECT"), "idea": os.Getenv("TOWER_SEND_IDEA") != "", "text": text, "model": os.Getenv("TOWER_SEND_MODEL"), "images": images, "files": files, "client_id": clientID})
+		r := p.call(t, "POST", "/api/chats", map[string]any{"project": os.Getenv("TOWER_SEND_PROJECT"), "idea": os.Getenv("TOWER_SEND_IDEA") != "", "text": text, "model": os.Getenv("TOWER_SEND_MODEL"), "images": images, "files": files, "secrets": secrets, "client_id": clientID})
 		chat = r["body"].(map[string]any)["id"].(string)
 		fmt.Println("CHAT", chat)
 	}

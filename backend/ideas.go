@@ -315,11 +315,13 @@ func moveIdeasToSketches() {
 // moveFolder moves a chat's folder and Claude's files for it (transcripts, memory), so
 // --resume finds the conversation in the new place.
 func moveFolder(from, to string) error {
+	real := realPath(from)
 	claudeFrom := claudeProjectDir(from) // while it's there to resolve
 	if err := os.Rename(from, to); err != nil {
 		return err
 	}
 	moveClaudeFiles(claudeFrom, claudeProjectDir(to))
+	moveSecrets(real, realPath(to))
 	return nil
 }
 

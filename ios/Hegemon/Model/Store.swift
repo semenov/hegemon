@@ -432,6 +432,13 @@ struct FileAttachment: Identifiable, Equatable {
     var ref: FileRef { FileRef(name: name, size: data.count) }
 }
 
+/// A token or a password for a message: it goes to the Mac beside the text, which keeps it and
+/// gives Claude only a name for it (backend/secrets.go).
+struct SecretAttachment: Identifiable, Equatable {
+    let id = UUID()
+    let value: String
+}
+
 struct UploadError: LocalizedError {
     let message: String
     var errorDescription: String? { message }
@@ -803,11 +810,12 @@ final class ChatModel: Identifiable {
 
     // MARK: Actions
 
-    func send(_ text: String, images: [Attachment], files: [FileAttachment] = []) {
+    func send(_ text: String, images: [Attachment], files: [FileAttachment] = [], secrets: [SecretAttachment] = []) {
         let clientID = UUID().uuidString
         let local = Item(id: "local-" + clientID, kind: "user", text: text, state: "sending", ts: .now,
                          images: images.map { $0.thumb.base64EncodedString() },
-                         files: files.isEmpty ? nil : files.map(\.ref))
+                         files: files.isEmpty ? nil : files.map(\.ref),
+                         secrets: secrets.isEmpty ? nil : secrets.map(\.id.uuidString))
         boxes.append(ItemBox(local, revealed: true))
         reindex()
         tick += 1
@@ -819,7 +827,8 @@ final class ChatModel: Identifiable {
                 for f in files { refs.append(try await store.upload(f)) }
                 // With files the Mac fetches them before it answers.
                 try await store.call("POST", "/api/chats/\(id)/messages",
-                                     body: ["text": text, "client_id": clientID, "images": images.map(\.json), "files": refs],
+                                     body: ["text": text, "client_id": clientID, "images": images.map(\.json), "files": refs,
+                                            "secrets": secrets.map(\.value)],
                                      timeout: files.isEmpty ? 40 : 300)
             } catch {
                 if let i = index["local-" + clientID] {

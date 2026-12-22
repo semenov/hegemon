@@ -5,7 +5,7 @@ import UIKit
 /// The plus button's panel: the latest photos from the library in a strip (tap to pick, the
 /// numbers keep the order), and buttons for the camera, the whole library and files.
 struct AttachSheet: View {
-    enum Action { case add([UIImage]), library, files, camera }
+    enum Action { case add([UIImage]), library, files, camera, secret }
 
     /// How many more pictures fit in the message.
     let room: Int
@@ -43,6 +43,8 @@ struct AttachSheet: View {
                             action("Camera", icon: "camera") { act(.camera) }
                                 .accessibilityIdentifier("attach.camera")
                         }
+                        action("Secret", icon: "key") { act(.secret) }
+                            .accessibilityIdentifier("attach.secret")
                     }
                 } else {
                     Button(action: add) {
@@ -131,7 +133,7 @@ struct AttachSheet: View {
             run()
         } label: {
             VStack(spacing: 6) {
-                Image(systemName: icon).font(.ui(19)).foregroundStyle(Theme.violet)
+                Image(systemName: icon).font(.ui(19)).foregroundStyle(Theme.violet).frame(height: 24)
                 Text(title).font(.ui(14, .medium)).foregroundStyle(Theme.text)
             }
             .frame(maxWidth: .infinity)

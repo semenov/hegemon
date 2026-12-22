@@ -537,6 +537,9 @@ func (c *Chat) ocSend(itemID string, in messageIn, paths []string) (int, any) {
 	if len(paths) > 0 {
 		text = filesNote(paths, in.Files) + "\n\n" + text
 	}
+	if len(in.secretIDs) > 0 {
+		text = secretsNote(in.secretIDs) + "\n\n" + text
+	}
 	s, err := ocUp()
 	if err != nil {
 		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: err.Error(), State: "error"})
@@ -562,7 +565,7 @@ func (c *Chat) ocSend(itemID string, in messageIn, paths []string) (int, any) {
 	for i, f := range in.Files {
 		refs = append(refs, FileRef{Name: filepath.Base(paths[i]), Size: f.Size})
 	}
-	it := &Item{ID: itemID, Kind: "user", Text: in.Text, Files: refs, State: "queued"}
+	it := &Item{ID: itemID, Kind: "user", Text: in.Text, Files: refs, Secrets: in.secretIDs, State: "queued"}
 	c.put(it)
 	if strings.TrimSpace(in.Text) == "/compact" {
 		it.State = "sent"

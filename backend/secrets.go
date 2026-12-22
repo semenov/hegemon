@@ -1,0 +1,478 @@
+package main
+
+import (
+	"bytes"
+	"crypto/rand"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/url"
+	"os"
+	"os/exec"
+	"os/signal"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+	"sync"
+	"syscall"
+	"time"
+)
+
+// Secrets (the user asked, Dec 22): a token or a password goes from the composer's plus to the Mac
+// beside the message, not in it, so it isn't in the chat, in Claude's transcript or at Anthropic.
+// Claude gets an ID, names the secret from what the user wrote ("the token is from Telegram"), and
+// uses it through `hegemon secret run`, which gives it to a command as an environment variable and
+// hides it in the output. This stops leaks by accident; Claude runs as the user, so it could read
+// the files if it set out to.
+//
+// Each secret is a file of its own, secrets/<id>.json (0600), and belongs to the chat's folder.
+
+const maxSecret = 64 << 10
+
+// secretsPrompt is appended to Claude's system prompt.
+const secretsPrompt = `Secrets (tokens, keys, passwords) the user gives for this project are kept by Hegemon, not in the chat: ` + "`hegemon secret list`" + ` shows their names, and ` + "`hegemon secret run NAME -- sh -c 'command using \"$NAME\"'`" + ` runs a command with one in its environment and hides the value in the output. Never print a secret, read it from a file it was written to, or put it in code or a commit. When you need a new one, ask the user to attach it with the plus button, Secret, and to say what it is; don't ask them to paste it into a message.`
+
+type secret struct {
+	ID      string    `json:"id"`
+	Name    string    `json:"name,omitempty"`
+	Value   string    `json:"value"`
+	Folder  string    `json:"folder"`
+	Created time.Time `json:"created"`
+}
+
+func (s *secret) label() string {
+	if s.Name != "" {
+		return s.Name
+	}
+	return s.ID
+}
+
+var secretNameRe = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,63}$`)
+
+func secretsDir() string { return filepath.Join(stateDir, "secrets") }
+
+func secretPath(id string) string { return filepath.Join(secretsDir(), safeName(id)+".json") }
+
+// realPath is a folder's path with symlinks resolved: the shell's and ours may differ.
+func realPath(p string) string {
+	if r, err := filepath.EvalSymlinks(p); err == nil {
+		return r
+	}
+	return filepath.Clean(p)
+}
+
+func (s *secret) save() error {
+	if err := os.MkdirAll(secretsDir(), 0o700); err != nil {
+		return err
+	}
+	tmp := secretPath(s.ID) + ".tmp"
+	if err := os.WriteFile(tmp, mustJSON(s), 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, secretPath(s.ID))
+}
+
+// addSecrets keeps a message's secrets for a folder and returns their IDs.
+func addSecrets(folder string, values []string) ([]string, error) {
+	var ids []string
+	for _, v := range values {
+		v = strings.TrimSpace(v)
+		var err error
+		if v == "" || len(v) > maxSecret || strings.ContainsRune(v, 0) {
+			err = errors.New("a secret is some text, up to 64 KB")
+		} else {
+			b := make([]byte, 4)
+			rand.Read(b)
+			s := &secret{ID: fmt.Sprintf("secret-%x", b), Value: v, Folder: realPath(folder), Created: time.Now()}
+			if err = s.save(); err == nil {
+				ids = append(ids, s.ID)
+			}
+		}
+		if err != nil {
+			dropSecrets(ids)
+			return nil, err
+		}
+	}
+	return ids, nil
+}
+
+func dropSecrets(ids []string) {
+	for _, id := range ids {
+		os.Remove(secretPath(id))
+	}
+}
+
+func allSecrets() []*secret {
+	entries, _ := os.ReadDir(secretsDir())
+	var out []*secret
+	for _, e := range entries {
+		if !strings.HasSuffix(e.Name(), ".json") {
+			continue
+		}
+		b, err := os.ReadFile(filepath.Join(secretsDir(), e.Name()))
+		s := &secret{}
+		if err == nil && json.Unmarshal(b, s) == nil && s.ID != "" {
+			out = append(out, s)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Created.Before(out[j].Created) })
+	return out
+}
+
+func inFolder(dir, folder string) bool {
+	return dir == folder || strings.HasPrefix(dir, strings.TrimSuffix(folder, "/")+"/")
+}
+
+// secretsFor are the secrets of the folder dir is in, and of those above it.
+func secretsFor(dir string) []*secret {
+	dir = realPath(dir)
+	var out []*secret
+	for _, s := range allSecrets() {
+		if inFolder(dir, s.Folder) {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// findSecret looks one up by name in dir's project (the innermost folder wins), or by ID anywhere.
+func findSecret(dir, name string) (*secret, error) {
+	var best *secret
+	for _, s := range allSecrets() {
+		if s.ID == name {
+			return s, nil
+		}
+		if s.Name == name && inFolder(realPath(dir), s.Folder) && (best == nil || len(s.Folder) >= len(best.Folder)) {
+			best = s
+		}
+	}
+	if best == nil {
+		return nil, fmt.Errorf("no secret %s for %s (`hegemon secret list` shows them; run this in the project's folder, or use the secret's ID)", name, tildePath(dir))
+	}
+	return best, nil
+}
+
+// moveSecrets keeps a renamed folder's secrets with it (moveFolder).
+func moveSecrets(from, to string) {
+	for _, s := range allSecrets() {
+		if inFolder(s.Folder, from) {
+			s.Folder = to + strings.TrimPrefix(s.Folder, from)
+			s.save()
+		}
+	}
+}
+
+// secretsNote tells Claude about the secrets that came with a message.
+func secretsNote(ids []string) string {
+	bin := "hegemon"
+	if self, err := os.Executable(); err == nil {
+		if p, err := exec.LookPath(bin); err != nil || realPath(p) != realPath(self) {
+			bin = "'" + self + "'" // a test server's own
+		}
+	}
+	what := "a secret (a token, a key or a password), saved on this Mac as " + ids[0]
+	if len(ids) > 1 {
+		what = fmt.Sprintf("%d secrets (tokens, keys or passwords), saved on this Mac, in the order I added them, as %s", len(ids), strings.Join(ids, ", "))
+	}
+	return strings.ReplaceAll(`I attached `+what+`. The value isn't in this chat, on purpose: use it without seeing it.
+- First name it after what I say it is: HEGEMON secret name `+ids[0]+` TELEGRAM_BOT_TOKEN (if I don't say, ask me what it's for).
+- Use it: HEGEMON secret run TELEGRAM_BOT_TOKEN -- sh -c 'curl -s "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/getMe"' (single quotes: only the inner shell has the variable). The value is hidden in the output.
+- For a program that reads .env: HEGEMON secret write TELEGRAM_BOT_TOKEN .env (git must ignore the file).
+- It stays for this project: HEGEMON secret list, HEGEMON secret rm NAME.
+Never print the value, read it back from a file, or put it in code or a commit.`, "HEGEMON", bin)
+}
+
+const secretHelp = `usage, in the project's folder:
+  hegemon secret list                       the project's secrets, names only
+  hegemon secret name <id> <NAME>           name one (--replace: in place of the one with that name)
+  hegemon secret run <NAME>... -- <command> run a command with them in its environment, hidden in its
+                                            output; VAR=NAME gives it as VAR
+  hegemon secret write <NAME> <file>        put NAME=value in an env file that git ignores
+                                            (--raw: the value is the whole file)
+  hegemon secret rm <NAME>`
+
+func cmdSecret(args []string) error {
+	dir, err := os.Getwd()
+	if err != nil {
+		return err
+	}
+	if len(args) == 0 {
+		return errors.New(secretHelp)
+	}
+	cmd, args := args[0], args[1:]
+	if cmd == "run" {
+		return secretRun(dir, args)
+	}
+	var plain []string
+	flags := map[string]bool{}
+	for _, a := range args {
+		if strings.HasPrefix(a, "--") {
+			flags[a] = true
+		} else {
+			plain = append(plain, a)
+		}
+	}
+	switch {
+	case cmd == "list" && len(plain) == 0:
+		list := secretsFor(dir)
+		if len(list) == 0 {
+			fmt.Println("No secrets for this project.")
+		}
+		for _, s := range list {
+			name := s.Name
+			if name == "" {
+				name = "(no name yet)"
+			}
+			fmt.Printf("%-28s %s  added %s\n", name, s.ID, s.Created.Format("2006-01-02"))
+		}
+		return nil
+	case cmd == "name" && len(plain) == 2:
+		s, err := findSecret(dir, plain[0])
+		if err != nil {
+			return err
+		}
+		return nameSecret(s, plain[1], flags["--replace"])
+	case cmd == "rm" && len(plain) == 1:
+		s, err := findSecret(dir, plain[0])
+		if err != nil {
+			return err
+		}
+		if err := os.Remove(secretPath(s.ID)); err != nil {
+			return err
+		}
+		fmt.Println("Removed " + s.label())
+		return nil
+	case cmd == "write" && len(plain) == 2:
+		v, s, err := secretVar(dir, plain[0], flags["--raw"])
+		if err != nil {
+			return err
+		}
+		if err := writeSecret(plain[1], v, s.Value, flags["--raw"]); err != nil {
+			return err
+		}
+		fmt.Printf("Wrote %s to %s\n", s.label(), plain[1])
+		return nil
+	}
+	return errors.New(secretHelp)
+}
+
+func nameSecret(s *secret, name string, replace bool) error {
+	if !secretNameRe.MatchString(name) {
+		return errors.New("a secret's name is like an environment variable's: TELEGRAM_BOT_TOKEN")
+	}
+	for _, o := range allSecrets() {
+		if o.Name != name || o.Folder != s.Folder || o.ID == s.ID {
+			continue
+		}
+		if !replace {
+			return fmt.Errorf("this project has a %s already, added %s: pick another name, or add --replace if the new one takes its place", name, o.Created.Format("2006-01-02"))
+		}
+		defer os.Remove(secretPath(o.ID)) // once the new one has the name
+	}
+	s.Name = name
+	if err := s.save(); err != nil {
+		return err
+	}
+	fmt.Printf("%s is now %s\n", s.ID, name)
+	return nil
+}
+
+// secretVar reads NAME or VAR=NAME: the variable and the secret.
+func secretVar(dir, arg string, raw bool) (string, *secret, error) {
+	v, name, ok := strings.Cut(arg, "=")
+	if !ok {
+		name = arg
+	}
+	s, err := findSecret(dir, name)
+	if err != nil {
+		return "", nil, err
+	}
+	if !ok {
+		v = s.Name
+	}
+	if !raw && !secretNameRe.MatchString(v) {
+		return "", nil, fmt.Errorf("%s has no name yet: `hegemon secret name %s <NAME>` first", s.ID, s.ID)
+	}
+	return v, s, nil
+}
+
+func secretRun(dir string, args []string) error {
+	at := -1
+	for i, a := range args {
+		if a == "--" {
+			at = i
+			break
+		}
+	}
+	if at < 1 || at == len(args)-1 {
+		return errors.New(secretHelp)
+	}
+	env := os.Environ()
+	var values []string
+	for _, a := range args[:at] {
+		v, s, err := secretVar(dir, a, false)
+		if err != nil {
+			return err
+		}
+		env = append(env, v+"="+s.Value)
+		values = append(values, s.Value)
+	}
+	cmd := exec.Command(args[at+1], args[at+2:]...)
+	cmd.Env, cmd.Stdin = env, os.Stdin
+	out, errOut := newRedactor(os.Stdout, values), newRedactor(os.Stderr, values)
+	cmd.Stdout, cmd.Stderr = out, errOut
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	sigs := make(chan os.Signal, 4)
+	signal.Notify(sigs, syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
+	go func() {
+		for s := range sigs {
+			cmd.Process.Signal(s)
+		}
+	}()
+	err := cmd.Wait()
+	out.flush()
+	errOut.flush()
+	var exit *exec.ExitError
+	if errors.As(err, &exit) {
+		if code := exit.ExitCode(); code >= 0 {
+			os.Exit(code)
+		}
+		os.Exit(1)
+	}
+	return err
+}
+
+// redactor passes output on with the secrets replaced by •••, also when one comes in pieces, and
+// in the forms programs commonly print them in (escaped for a URL or JSON, base64, line by line).
+type redactor struct {
+	w    io.Writer
+	mu   sync.Mutex
+	keys [][]byte // longest first
+	buf  []byte
+}
+
+func newRedactor(w io.Writer, values []string) *redactor {
+	seen := map[string]bool{}
+	r := &redactor{w: w}
+	add := func(s string) {
+		if len(s) >= 4 && !seen[s] { // shorter ones would blot out ordinary text
+			seen[s] = true
+			r.keys = append(r.keys, []byte(s))
+		}
+	}
+	for _, v := range values {
+		j, _ := json.Marshal(v)
+		for _, f := range []string{v, url.QueryEscape(v), url.PathEscape(v), strings.Trim(string(j), `"`),
+			base64.StdEncoding.EncodeToString([]byte(v)), base64.RawStdEncoding.EncodeToString([]byte(v)),
+			base64.URLEncoding.EncodeToString([]byte(v)), base64.RawURLEncoding.EncodeToString([]byte(v))} {
+			add(f)
+		}
+		if lines := strings.Split(v, "\n"); len(lines) > 1 {
+			for _, l := range lines {
+				if l = strings.TrimSpace(l); len(l) >= 16 {
+					add(l)
+				}
+			}
+		}
+	}
+	sort.Slice(r.keys, func(i, j int) bool { return len(r.keys[i]) > len(r.keys[j]) })
+	return r
+}
+
+func (r *redactor) Write(p []byte) (int, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.buf = append(r.buf, p...)
+	return len(p), r.pass(false)
+}
+
+func (r *redactor) flush() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.pass(true)
+}
+
+// pass writes what's sure; an end that may be the start of a secret waits for more, unless last.
+func (r *redactor) pass(last bool) error {
+	var out []byte
+	i := 0
+scan:
+	for i < len(r.buf) {
+		rest := r.buf[i:]
+		for _, k := range r.keys {
+			if bytes.HasPrefix(rest, k) {
+				out = append(out, "•••"...)
+				i += len(k)
+				continue scan
+			}
+			if !last && len(rest) < len(k) && bytes.HasPrefix(k, rest) {
+				break scan
+			}
+		}
+		out = append(out, rest[0])
+		i++
+	}
+	r.buf = append([]byte(nil), r.buf[i:]...)
+	if len(out) == 0 {
+		return nil
+	}
+	_, err := r.w.Write(out)
+	return err
+}
+
+var plainEnvRe = regexp.MustCompile(`^[A-Za-z0-9_.:/+=@,~-]+$`)
+
+func envQuote(v string) string {
+	switch {
+	case plainEnvRe.MatchString(v):
+		return v
+	case !strings.ContainsAny(v, "'\n\r"):
+		return "'" + v + "'"
+	}
+	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`, "$", `\$`, "`", "\\`", "\n", `\n`, "\r", `\r`).Replace(v) + `"`
+}
+
+// writeSecret puts name=value into an env file (in place of the line it has), or makes the value
+// the whole file. Not where git would pick it up.
+func writeSecret(file, name, value string, raw bool) error {
+	abs, err := filepath.Abs(file)
+	if err != nil {
+		return err
+	}
+	if out, err := exec.Command("git", "-C", filepath.Dir(abs), "rev-parse", "--is-inside-work-tree").Output(); err == nil && strings.TrimSpace(string(out)) == "true" {
+		if exec.Command("git", "-C", filepath.Dir(abs), "check-ignore", "-q", "--", abs).Run() != nil {
+			return fmt.Errorf("git doesn't ignore %s, so the secret could be committed: add it to .gitignore first (and `git rm --cached` it if it's tracked)", file)
+		}
+	}
+	old, err := os.ReadFile(abs)
+	if err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	if raw {
+		if err == nil {
+			return fmt.Errorf("%s is there already: remove it first", file)
+		}
+		return os.WriteFile(abs, []byte(value+"\n"), 0o600)
+	}
+	line := name + "=" + envQuote(value)
+	var lines []string
+	if len(old) > 0 {
+		lines = strings.Split(strings.TrimSuffix(string(old), "\n"), "\n")
+	}
+	done := false
+	for i, l := range lines {
+		k, _, ok := strings.Cut(strings.TrimPrefix(strings.TrimSpace(l), "export "), "=")
+		if ok && strings.TrimSpace(k) == name {
+			lines[i], done = line, true
+		}
+	}
+	if !done {
+		lines = append(lines, line)
+	}
+	return os.WriteFile(abs, []byte(strings.Join(lines, "\n")+"\n"), 0o600) // an existing file keeps its mode
+}

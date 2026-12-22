@@ -201,10 +201,13 @@ type messageIn struct {
 	Images   []imageIn `json:"images"`
 	Files    []fileIn  `json:"files"`
 	ClientID string    `json:"client_id"`
+	Secrets  []string  `json:"secrets,omitempty"` // values, kept by secrets.go and nowhere else
+
+	secretIDs []string // once kept
 }
 
 func (m *messageIn) empty() bool {
-	return strings.TrimSpace(m.Text) == "" && len(m.Images) == 0 && len(m.Files) == 0
+	return strings.TrimSpace(m.Text) == "" && len(m.Images) == 0 && len(m.Files) == 0 && len(m.Secrets) == 0
 }
 
 func createChat(body json.RawMessage) (int, any) {
@@ -289,7 +292,7 @@ func startChat(meta ChatMeta, in messageIn, model string) (int, any) {
 	return 200, c.summary()
 }
 
-func sendMessage(id string, body json.RawMessage) (int, any) {
+func sendMessage(id string, body json.RawMessage) (status int, resp any) {
 	c := getChat(id)
 	if c == nil {
 		return 404, errBody("No such chat")
@@ -332,6 +335,18 @@ func sendMessage(id string, body json.RawMessage) (int, any) {
 	} else if c.item(itemID) != nil {
 		return 200, map[string]any{"ok": true, "id": itemID} // sent before
 	}
+	if len(in.Secrets) > 0 {
+		var err error
+		if in.secretIDs, err = addSecrets(c.projectDir(), in.Secrets); err != nil {
+			return 400, errBody("Couldn't keep the secret: " + err.Error())
+		}
+		in.Secrets = nil
+		defer func() {
+			if status != 200 {
+				dropSecrets(in.secretIDs)
+			}
+		}()
+	}
 	if c.meta.Engine == "opencode" {
 		return c.ocSend(itemID, in, paths)
 	}
@@ -360,6 +375,9 @@ func sendMessage(id string, body json.RawMessage) (int, any) {
 			refs = append(refs, FileRef{Name: filepath.Base(paths[i]), Size: f.Size})
 		}
 	}
+	if len(in.secretIDs) > 0 {
+		content = append(content, map[string]any{"type": "text", "text": secretsNote(in.secretIDs)})
+	}
 	command := strings.HasPrefix(strings.TrimSpace(in.Text), "/") // nothing may go before one
 	note := c.needsNote() && !command
 	if note {
@@ -372,7 +390,7 @@ func sendMessage(id string, body json.RawMessage) (int, any) {
 	if strings.TrimSpace(in.Text) != "" {
 		content = append(content, map[string]any{"type": "text", "text": in.Text})
 	}
-	it := &Item{ID: itemID, Kind: "user", Text: in.Text, Images: thumbs, Files: refs, State: "queued"}
+	it := &Item{ID: itemID, Kind: "user", Text: in.Text, Images: thumbs, Files: refs, Secrets: in.secretIDs, State: "queued"}
 	c.put(it)
 	c.queued = append(c.queued, itemID)
 	if err := c.proc.write(map[string]any{"type": "user", "message": map[string]any{"role": "user", "content": content}}); err != nil {

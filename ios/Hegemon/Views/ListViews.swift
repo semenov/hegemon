@@ -781,8 +781,8 @@ struct DraftChatView: View {
         .contentShape(Rectangle())
         .onTapGesture { hideKeyboard() }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            Composer(project: name, busy: false, autofocus: true, onSend: { text, images, files in
-                start(text, images, files)
+            Composer(project: name, busy: false, autofocus: true, onSend: { text, images, files, secrets in
+                start(text, images, files, secrets)
             }, model: (model, Models.label((model, nil), list: store.models), { model = $0 }))
             .disabled(sending)
             .readable()
@@ -812,13 +812,13 @@ struct DraftChatView: View {
         }
     }
 
-    private func start(_ text: String, _ images: [Attachment], _ files: [FileAttachment]) {
+    private func start(_ text: String, _ images: [Attachment], _ files: [FileAttachment], _ secrets: [SecretAttachment]) {
         sending = true
         error = nil
         Task {
             do {
                 var body: [String: Any] = ["project": name, "create": create, "idea": isIdea, "text": text, "client_id": UUID().uuidString,
-                                           "images": images.map(\.json)]
+                                           "images": images.map(\.json), "secrets": secrets.map(\.value)]
                 var refs: [[String: Any]] = []
                 for f in files { refs.append(try await store.upload(f)) }
                 body["files"] = refs

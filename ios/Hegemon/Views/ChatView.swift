@@ -208,10 +208,10 @@ struct ChatView: View {
         }
         .animation(.snappy, value: atBottom)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            Composer(project: chat.meta.project, chatID: chat.id, busy: chat.state.busy, onSend: { text, images, files in
+            Composer(project: chat.meta.project, chatID: chat.id, busy: chat.state.busy, onSend: { text, images, files, secrets in
                 follow = true
                 withAnimation(.smooth(duration: 0.3)) { position.scrollTo(edge: .bottom) }
-                chat.send(text, images: images, files: files)
+                chat.send(text, images: images, files: files, secrets: secrets)
             }, onStop: chat.interrupt,
             model: (chat.meta.model ?? "", Models.label((chat.meta.model, chat.meta.modelId), list: store.models), { chat.setModel($0) }))
             .readable()
@@ -524,6 +524,20 @@ struct UserBubble: View {
                     .padding(.horizontal, 14)
                     .padding(.vertical, 10)
                     .background(Theme.userBubble, in: .rect(cornerRadius: 20, style: .continuous))
+                }
+                ForEach(item.secrets ?? [], id: \.self) { _ in
+                    HStack(spacing: 10) {
+                        Image(systemName: "key.fill").font(.ui(17)).foregroundStyle(Theme.accent)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("Secret").font(.ui(15, .medium)).foregroundStyle(Theme.text)
+                            Text("Hidden from Claude").font(.ui(12)).foregroundStyle(Theme.muted)
+                        }
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .background(Theme.userBubble, in: .rect(cornerRadius: 20, style: .continuous))
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("message.secret")
                 }
                 if let t = item.text, !t.isEmpty {
                     Text(t)
@@ -1108,7 +1122,7 @@ struct Composer: View {
     var chatID: String? = nil
     let busy: Bool
     var autofocus = false
-    let onSend: (String, [Attachment], [FileAttachment]) -> Void
+    let onSend: (String, [Attachment], [FileAttachment], [SecretAttachment]) -> Void
     var onStop: () -> Void = {}
 
     @State private var text = ""
@@ -1122,6 +1136,8 @@ struct Composer: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var images: [Attachment] = []
     @State private var files: [FileAttachment] = []
+    @State private var secrets: [SecretAttachment] = []
+    @State private var addingSecret = false
     @State private var importing = false
     @State private var fileError: String?
     /// A model of the other engine, picked in a chat: asked before switching.
@@ -1182,6 +1198,28 @@ struct Composer: View {
                 .background(Theme.raised, in: Circle())
         }
         .accessibilityIdentifier("composer.plus")
+        #if targetEnvironment(macCatalyst)
+        // The plus opens the file picker right away here: a secret is on its right click.
+        .contextMenu {
+            Button("Files…", systemImage: "doc") { importing = true }
+            Button("Secret…", systemImage: "key") { addingSecret = true }
+        }
+        #endif
+    }
+
+    private func secretChip(_ s: SecretAttachment) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Image(systemName: "key.fill").font(.ui(13)).foregroundStyle(Theme.accent).frame(height: 18) // a tall symbol
+            Spacer(minLength: 0)
+            Text("Secret").font(.ui(12.5, .medium)).foregroundStyle(Theme.text)
+            // Enough to notice that the wrong thing was pasted.
+            Text(s.value.count == 1 ? "1 character" : "\(s.value.count) characters").font(.ui(11)).foregroundStyle(Theme.muted)
+        }
+        .padding(8)
+        .frame(width: 120, height: 64, alignment: .topLeading)
+        .background(Theme.raised, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("composer.secret")
     }
 
     private func fileChip(_ f: FileAttachment) -> some View {
@@ -1301,9 +1339,22 @@ struct Composer: View {
             // up the buttons move to a row of their own under the text.
             VStack(alignment: .leading, spacing: 0) {
                 // Attached pictures and files sit in the box, above the text.
-                if !images.isEmpty || !files.isEmpty {
+                if !images.isEmpty || !files.isEmpty || !secrets.isEmpty {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 6) {
+                            ForEach(secrets) { s in
+                                secretChip(s)
+                                    .overlay(alignment: .topTrailing) {
+                                        Button { withAnimation(.snappy) { secrets.removeAll { $0.id == s.id } } } label: {
+                                            Image(systemName: "xmark.circle.fill")
+                                                .font(.ui(17))
+                                                .symbolRenderingMode(.palette)
+                                                .foregroundStyle(.white, .black.opacity(0.6))
+                                                .padding(4)
+                                        }
+                                    }
+                                    .transition(.scale(scale: 0.8).combined(with: .opacity))
+                            }
                             ForEach(files) { f in
                                 fileChip(f)
                                     .overlay(alignment: .topTrailing) {
@@ -1437,6 +1488,7 @@ struct Composer: View {
             case .library: picking = true
             case .files: importing = true
             case .camera: shooting = true
+            case .secret: addingSecret = true
             case .add, nil: break
             }
             afterAttach = nil
@@ -1449,6 +1501,12 @@ struct Composer: View {
                     afterAttach = a
                 }
                 attaching = false
+            }
+        }
+        .sheet(isPresented: $addingSecret) {
+            SecretSheet { v in
+                addingSecret = false
+                withAnimation(.snappy) { secrets.append(SecretAttachment(value: v)) }
             }
         }
         .fullScreenCover(isPresented: $shooting) {
@@ -1556,7 +1614,7 @@ struct Composer: View {
             }
             if UserDefaults.standard.bool(forKey: "demoSend") {
                 try? await Task.sleep(for: .seconds(1.5))
-                onSend(UserDefaults.standard.string(forKey: "demoText") ?? "", images, files)
+                onSend(UserDefaults.standard.string(forKey: "demoText") ?? "", images, files, secrets)
                 images = []
                 files = []
             }
@@ -1566,7 +1624,8 @@ struct Composer: View {
             guard let end = n.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
             let window = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
             let screen = window?.bounds.height ?? end.maxY
-            let h = max(0, screen - end.minY - (window?.safeAreaInsets.bottom ?? 0))
+            // The secret sheet's keyboard isn't ours to rise with.
+            let h = addingSecret ? 0 : max(0, screen - end.minY - (window?.safeAreaInsets.bottom ?? 0))
             // Next turn of the run loop: inside the keyboard's animation block UIKit would take
             // the change over and move it on the keyboard's curve instead of ours.
             DispatchQueue.main.async {
@@ -1627,7 +1686,7 @@ struct Composer: View {
     /// send, Send has them.
     private var micBright: Bool { !expanded && !canSend }
 
-    private var canSend: Bool { dictation.phase == .recording || !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !images.isEmpty || !files.isEmpty }
+    private var canSend: Bool { dictation.phase == .recording || !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !images.isEmpty || !files.isEmpty || !secrets.isEmpty }
 
     private func addFiles(_ urls: [URL]) {
         var added: [FileAttachment] = []
@@ -1665,12 +1724,12 @@ struct Composer: View {
         }
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard canSend else { return }
-        onSend(t, images, files)
+        onSend(t, images, files, secrets)
         #if !targetEnvironment(macCatalyst)
         focused = false // on the Mac the field stays ready for the next message
         #endif
         text = ""
-        withAnimation(.snappy) { images = []; files = [] }
+        withAnimation(.snappy) { images = []; files = []; secrets = [] }
         picks = []
     }
 

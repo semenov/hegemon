@@ -380,6 +380,20 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   so a changed `--append-system-prompt` doesn't reach old chats: `promptRev` and `repliesNote`
   send the change once before their next message. `TestSplitReplies`, `TestSplitArrows`; `QuickReply` taps one
   (`TEST_RUNNER_TOWER_CHAT=<a chat whose last answer has them>`).
+- Secrets (`backend/secrets.go`, `Views/SecretSheet.swift`; the user asked, Dec 22): the plus,
+  Secret, Paste (attached at once; typed, with Add), and the message says what it is ("the token from
+  Telegram"): no name to type, the user didn't want one. On the Mac app: right click on the plus. The value goes beside
+  the text (`secrets` in the message, end to end encrypted as the rest) into
+  `secrets/<id>.json` in the state folder (0600; not the Mac's keychain: its dialogs would wait on
+  the Mac), the chat keeps only the ID (`Item.secrets`), Claude gets `secretsNote` with the ID, names it
+  and uses it by `hegemon secret run NAME -- command`: an environment variable, `•••` in the output
+  (`redactor`: also in pieces, base64, URL-escaped). `secret write NAME .env` only where git ignores
+  the file; `list`, `rm`, `name --replace`. A secret belongs to the chat's folder and moves with a
+  rename (`moveFolder`); deleting a project leaves its secrets. `secretsPrompt` (new chats, old ones after a
+  compact) tells Claude of them. It stops leaks by accident, not a Claude set on reading the file.
+  Talked over and not built: a card when Claude needs one, a list in the project's panel, asking before each use, a
+  warning when a message looks like it has a key in it. `TestSecrets`, `TestRedactor`;
+  `TOWER_SEND_SECRET=<value>` in `TestSend`; `SecretAttach` drives it (`TEST_RUNNER_TOWER_SECRET`).
 - Pictures pasted into the composer (`Views/PasteImages.swift`; the user asked, Dec 18): the
   TextField's UITextView pastes text only and offers no Paste for a picture alone, so its
   `paste:` and `canPerformAction` are swapped once at launch for every editable UITextView; with

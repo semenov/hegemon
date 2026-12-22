@@ -41,6 +41,9 @@ and Whisper on the Mac without a key, when OpenAI fails, or with `"dictation": "
 config. Sound quieter than `dictation_gate` (default -50 dB) isn't sent to OpenAI. Every recording is kept
 with its text in `dictations/<day>/`; `hegemon dictations [days]` sums up the minutes and the cost.
 
+Secrets sent from the app (the plus, Secret) are kept in `secrets/`, one file each, readable only by
+you; Claude gets a name, not the value. `hegemon secret` lists them and runs commands with them.
+
 ## App
 
 ```sh

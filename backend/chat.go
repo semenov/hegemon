@@ -27,6 +27,8 @@ type Item struct {
 	// user: small JPEG previews of attached pictures (base64), and attached files
 	Images []string  `json:"images,omitempty"`
 	Files  []FileRef `json:"files,omitempty"`
+	// user: the IDs of attached secrets (secrets.go); never their values
+	Secrets []string `json:"secrets,omitempty"`
 	// tool and ask
 	Tool     string          `json:"tool,omitempty"`
 	ToolID   string          `json:"tool_id,omitempty"`
