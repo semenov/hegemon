@@ -545,8 +545,11 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   plain 44-byte header>`; `say -v Milena -o` makes one silently). The panel's menu
   (`NoiseMenu`, phone and iPad; the user asked, Dec 22: music and TV) records through Apple's voice
   processing instead of `.measurement` (`reducesNoise`, off by default) and opens iOS's microphone
-  modes for Voice Isolation: an app can't choose it, and the panel works only while recording. Falls
-  back to the plain microphone if it fails or gives no sound; only a real device shows what it does
+  modes for Voice Isolation: an app can't choose it, and the panel works only while recording. Starting it
+  changes the audio setup, which stops the engine: the same engine must go on (building a new one
+  changed the setup again, in a loop, and nothing was heard). Falls
+  back to the plain microphone if it fails or gives no sound for 2 s (`checkVoice`; the button turns
+  yellow); only a real device shows what it does
   (`Documents/probe.log`, "dictation:"). The Mac app needs the audio-input entitlement
   (hardened runtime, `HegemonMac.entitlements`). `-demoDictate <s> -demoDictateFile <wav>` (Debug)
   dictates a file in the simulator; don't play test audio through the speakers (the user hears

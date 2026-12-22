@@ -223,7 +223,7 @@ private struct NoiseMenu: View {
         Menu {
             Toggle(isOn: Binding(get: { dictation.reducesNoise }, set: { dictation.setReducesNoise($0) })) {
                 Text("Reduce background sound")
-                Text("Music, TV, noise")
+                Text(dictation.noiseFailed ? "Didn't start: the plain microphone is on" : "Music, TV, noise")
             }
             if dictation.reducesNoise {
                 Button { Dictation.showMicModes() } label: {
@@ -234,7 +234,7 @@ private struct NoiseMenu: View {
         } label: {
             Image(systemName: "slider.horizontal.3")
                 .font(.ui(12, .bold))
-                .foregroundStyle(dictation.reducesNoise ? Theme.accent : Theme.muted)
+                .foregroundStyle(dictation.noiseFailed && dictation.reducesNoise ? Theme.yellow : dictation.reducesNoise ? Theme.accent : Theme.muted)
                 .frame(width: 30, height: 30)
                 .background(Theme.raised, in: Circle())
                 .contentShape(Circle().inset(by: -5))
