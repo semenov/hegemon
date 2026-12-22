@@ -1,0 +1,20 @@
+# Tower became Hegemon: names, addresses, folders
+
+Renamed from Tower on Dec 7 (the user asked; first the app and the folder). Hegemon now: the app's
+name and icon, the Xcode project, target and scheme (`ios/Hegemon`, `HegemonUITests`),
+`/Applications/Hegemon.app`, the folder `~/Dev/hegemon`. On Dec 8 the rest followed (the user
+asked, though it meant pairing again: iOS kept showing "Tower" with the old icon on
+notifications, cached per bundle id): the bundle id `ai.semenov.hegemon` (was `ai.semenov.tower`;
+a new app to iOS, so a new keychain key, push topic and Mac app settings), `hegemon://` pair links
+(`tower://` still opens the app), the command `hegemon` (`tower` a link to it), the launchd job
+`ai.semenov.hegemon` (`hegemon install` replaces `ai.semenov.tower`), `~/.config/hegemon`,
+`~/Library/Application Support/hegemon`, `~/Library/Logs/hegemon.log`. The first start moved the
+old folders there (`moveFromTower`) and left symlinks at the old paths: chats and Claude's
+memory name files by them. The Mac app keeps its key in `Application Support/ai.semenov.hegemon/keys`
+(not `Hegemon/`: the disk ignores case, that's the server's folder). Still "tower": the relay's
+volume on thor (`ship-tower-data`), `TOWER_*` variables, the Go module.
+The relay moved to `hegemon.semenov.ai` on Dec 8 (`homebase rename`, homebase 0.9.0);
+`tower.semenov.ai` was an alias of it for the switch (not a redirect: WebSockets don't follow
+one) and was removed the same night (`homebase alias rm`); the Mac's config and the apps' saved
+Macs move to the new address by themselves (`oldRelays`). Only this Mac deploys with homebase. Prose below still
+says "Tower" for the whole thing.

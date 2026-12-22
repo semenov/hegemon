@@ -1,0 +1,83 @@
+# Claude and OpenRouter: engines, models, compaction, queued messages, background tasks
+
+- OpenRouter chats (`backend/opencode.go`, `backend/gate.go`; the user asked, Dec 9: other
+  models, the cheapest first; putting them into Claude Code through `ANTHROPIC_BASE_URL` was "a
+  hack" to them). They run in opencode (Homebrew, 2.4.6 when built), its own agent: one `opencode
+  serve` for all of them, started on first use with a random password, in our process group (it
+  goes when launchd stops us), the key from `~/.openrouter_token` as `OPENROUTER_API_KEY`. A chat
+  is an opencode session in its folder (`meta.engine: "opencode"`, `meta.session` its `ses_...`);
+  its SSE events (`/api/event`) become our items in Claude's shapes (tool names and input keys
+  mapped: shell→Bash, path→file_path; its question tool's forms → an AskUserQuestion card). The
+  queue is explicit there (`inbox.delivered` with the id the prompt returned). The engine is
+  chosen when the chat starts, by a model value `or:<OpenRouter id>` (`ocModels`: DeepSeek
+  Flash, GLM Flash, MiniMax Flash (opencode's most used on OpenRouter, Dec 9), DeepSeek Pro, Kimi Pro, appended to `GET /api/models` with `engine`): the history lives
+  in each agent (a new chat's menu is two items, Claude › and OpenRouter ›, the user asked). A
+  chat's menu has its own engine's models and the other's in a submenu (the user asked, Dec 11;
+  `backend/handoff.go`): picking one is confirmed, then the other engine starts a session of its
+  own in the same folder, and the conversation since the last fresh start (from the last
+  compact's summary, the latest ~48k chars: messages, answers, a line per tool step) goes to it
+  as `meta.handoff`, a block before the next message (for Claude a separate text block, so its
+  echo still matches the user's text). Checked both ways: each knew a code word and a file the
+  other had made. `TOWER_SEND_SWITCH=<model>` in `TestSend`; `SwitchEngine` drives the menu. opencode has no auto mode (fixed
+  rules; out of the box `allow * *`), so sessions ask for shell and outside-the-folder steps and
+  the gate decides as Claude's auto mode would: DeepSeek Flash on OpenRouter, ~0.8 s and
+  $0.00005 a call, its cost added to the turn; what it won't allow, or can't decide, is an ask
+  card on the phone with its reason (the card names the model, not "Claude"). The gate gets the whole command from the tool item: opencode's permission resources are the command split at `&&` and `|`, and a bare `brew info` out of context looked worth asking about. Its job is narrow (the user, Dec 10): stop credential leaks and destructive
+  or irreversible steps; web servers, on 0.0.0.0 too, and stopping the project's own processes
+  go ahead. `TOWER_GATE_LIVE=1 go test -run TestGateLive` asks it about eleven commands. Not yet: pictures, rename/promote (they'd move the folder under the
+  session), limits. Instead of the 5-hour ring an OpenRouter chat's button is `BalanceCoin`: a capsule with a coin and
+  the dollars left (the user picked it from four drafts, after rejecting a tank filled against the
+  credits ever bought: that total grows with each top-up, so the level meant nothing). The coin's
+  color is the runway at this week's pace (`Balance.runwayDays`): mint two weeks or more, yellow
+  less, pink under 3 days. Its panel (`BalanceSummary`, no bar: the user asked): what's left, large, how long it lasts, spent today, this week, this
+  month, a link to add credits; the Mac's pill shows "balance". `backend/balance.go` asks OpenRouter (`/credits`, `/key`) at start,
+  every 10 minutes and 5 s after an OpenRouter turn, sent with the list (`balance`). `OpenRouterChat` drives a new chat from the
+  menu (`TEST_RUNNER_TOWER_PROJECT=<chatless project>`), `AnswerQuestion` picks an option on an
+  open question card (`TEST_RUNNER_TOWER_PICK=<label>`).
+- Compaction (`backend/compact.go`; the user asked: after a compact, show the new context, the
+  old history on a tap): Claude's `compact_boundary` becomes a `compact` item, and its summary
+  (not on stdout: read from the transcript, the user message with `isCompactSummary`) goes into
+  `summary`. The app starts the chat at the last one, "What Claude remembers" (a few lines, all
+  on a tap), with "Earlier conversation · N messages" above that unfolds the rest. Older
+  "Conversation compacted" notices were turned into these at startup (`backfillCompacts`).
+  The snapshot starts at the last compact too (the tower chat: 35 KB instead of 930 KB
+  compressed), with `earlier`, the messages left on the Mac; the row fetches them,
+  `GET /api/chats/:id/earlier?before=<item>`, as much as fits a frame.
+- Models (`backend/models.go`; the user asked): the list is Claude Code's own, from its answer to
+  `initialize` on stream-json (as the Agent SDK's supportedModels(); no model call), asked at
+  startup and every 6 hours, kept in `models.json`, `GET /api/models`. The composer's menu shows
+  it in Claude Code's order (`.menuOrder(.fixed)`): Claude's by name only (Default with
+  "Opus 5.5" under it), the older ones left out (the user asked, Dec 11: no descriptions, no
+  "More models"); OpenRouter's show only their prices, "$0.02 in · $0.20 out". The pill names the chosen model from it at once ("Sonnet 5.5"), then what
+  Claude reports (`model_id`, cleared on a switch). `ModelMenu` drives it.
+
+- Queued messages (`c.queued`, the "queued" label): Claude echoes a message back when it takes
+  it (`--replay-user-messages`), but one folded into a running turn (the transcript's
+  `queue-operation: remove`) may not be echoed. Taken in order, that left every later message a
+  step behind and the last "queued" for good: after each answer the chat went back to Thinking
+  and was never reaped (gallant-mole, a day, Dec 9). Now an echo is matched by its text
+  (`markSent`), an answer that ends with messages queued and then 20 s of nothing from Claude
+  settles them (`settleQueued`), and at startup a queued message with an answer after it is
+  "sent", not "failed". `TestQueuedSettles` (under `-race` it fails on its own
+  cleanup, `stateDir` put back while a save runs; not a bug of the server).
+
+- Background tasks (`backend/background.go`; the user asked, Dec 11): Claude Code reports what
+  it runs with `run_in_background` (commands and agents) as system events on stream-json:
+  `background_tasks_changed` (the list), `task_started` (with the tool_use id and
+  `is_backgrounded`: a subagent's foreground commands are tasks too, and aren't shown as
+  background), `task_progress`, `task_updated`, `task_notification` (status, summary, output
+  file, duration; an agent's report). The card keeps a timer while it runs, then gets the
+  output's tail (or the report), the real duration, "exit N" in red or "stopped". The name's
+  second line keeps the context and adds a mint timer with the count (the user wanted the
+  context to stay), the list row the same timer; the session panel lists them
+  with Stop (`POST /api/chats/:id/stoptask` → the control request `stop_task`). `reapIdle`
+  leaves Claude up while any runs (it used to stop it while monitors ran).
+  A task ending while Claude is idle leaves a notice before the answer Claude starts by itself;
+  a turn that says nothing is `quiet` (no footer, no push, not unread; its cost counts).
+  Claude is told to use it (`backgroundPrompt`, appended to the system prompt; the user asked,
+  Dec 20): anything it expects to run over two minutes goes to the background with readable
+  progress (unbuffered, no `| tail`), the turn ends so the user can chat, and asked how it's
+  going it reads the output. Claude chats only. A restart doesn't wait for background tasks
+  (`waitIdle` looks at turns): check for running ones before asking for it.
+  `TestBackgroundTasks` replays a real stream (`testdata/background.jsonl`); `BackgroundStop`
+  drives the panel (`TEST_RUNNER_TOWER_CHAT=<a chat with a task running>`).

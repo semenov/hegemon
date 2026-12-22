@@ -1,0 +1,54 @@
+# Testing: scratch server, debug arguments, UI tests, logs
+
+Test setup without touching the real one: a separate server with its own state, paired to the
+simulator, and messages sent from the Go test client.
+
+```sh
+S=<scratch dir>; cd backend
+TOWER_STATE=$S/state TOWER_CONFIG=$S/config.json nohup ./hegemon serve > $S/serve.log 2>&1 &
+LINK=$(TOWER_STATE=$S/state TOWER_CONFIG=$S/config.json ./hegemon pair --no-wait | grep -o 'hegemon://[^ ]*')
+xcrun simctl launch <sim> ai.semenov.hegemon -pairLink "$LINK"          # pair the simulator
+TOWER_E2E_LINK="$LINK" TOWER_SEND_CHAT=<id> TOWER_SEND_TEXT="..." go test -run TestSend -count=1   # or TOWER_SEND_PROJECT=<name> for a new chat;
+# TOWER_SEND_IMAGE=<jpeg> attaches a picture and checks it comes back full size;
+# TOWER_SEND_FILE=<path> (with TOWER_STATE) sends a file through the relay and checks the Mac saved it
+```
+
+Debug launch args (Debug builds only): `-pairLink <link>`, `-openChat <id>|draft:<project>`,
+`-demoKeyboard YES` (opens then closes the keyboard, for recording), `-demoPaste <text>` (the pairing screen's field filled; the app must be unpaired), `-demoPicker YES` (keyboard,
+then the attach panel, then closes it), `-demoAttach YES` (two generated pictures in the composer; `-demoFile YES` adds a text file,
+`-demoSend YES` sends them with `-demoText <text>`), `-demoViewer YES` (opens a
+message's picture full screen), `-demoCopy YES` (prints the
+clipboard plain text and HTML for the last answer). `TOWER_DEBUG=1` on the server logs requests
+and pushes.
+
+UI tests that drive whole features (each needs `TEST_RUNNER_TOWER_CHAT=<id>`; with
+`TEST_RUNNER_TOWER_SHOTS=<dir>` they write screenshots there to look at):
+`AttachPanel` (opens the panel, holds a photo and screenshots the peek mid-press, picks three,
+adds them), `ChatMenu` (on the phone opens the limits from the ring, then the session panel from the name, and presses Start fresh, which resets that
+chat's Claude session; `TEST_RUNNER_TOWER_NO_RESET=1` stops after the panel), `ComposerMenu`
+(the panel's Files button opens the file picker), `ViewerGestures`, `SavePicture` (opens the first picture in an answer, `![alt](path)`, and saves it to the
+library), `MacFileLink` (opens a tool card's picture, then taps the last answer's first link to a
+file on the Mac, `[name](path)`, and waits for Quick Look, or Tower's own `MarkdownDoc` for `.md`), `WriteCard` (opens the last Write card and
+scrolls it into view), `PushTap` (with `TEST_RUNNER_TOWER_SHOTS`: writes `push-a|b|c` there, and the shell answers each
+with `xcrun simctl push`: the open chat's push hidden, another's shown, a tap from the home
+screen opens the chat), `StatusBarTap` (taps the status bar: the chat must not jump to its first message; `NoScrollToTop` turns that off, the user asked), `ModelMenu` (opens the composer's model menu, picks Sonnet, checks there is no "More models"), `CompactFold` (scrolls a compacted chat to the top, opens the summary, unfolds the earlier
+history). The simulator's photo
+library has sample photos; give the app access with
+`xcrun simctl privacy <sim> grant photos ai.semenov.hegemon` (`reset` first if it was denied).
+
+The scratch server reads chats at startup: to stage a state (say a big context), stop the
+scratch server, edit `$S/state/chats/<id>.json` (`meta.context_tokens` and so on), start it
+again. A scratch project needs its folder, `$S/projects/<name>`. `hegemon pair --no-wait` gives a
+fresh link for every `TestSend`; an old one fails.
+
+Debug builds write a probe log on the phone, `Documents/probe.log` (`Log.probe`, and every
+`Log.add`): the app's state, screenshots, the keyboard, the composer's focus, `hideKeyboard`
+with its caller, scroll phases. The phone's own log needs root, so copy this one off:
+`xcrun devicectl device copy from --device <phone> --domain-type appDataContainer
+--domain-identifier ai.semenov.hegemon --source Documents/probe.log --destination /tmp/probe.log`.
+It showed a screenshot hiding the keyboard is iOS 26's full-screen preview taking focus (and
+giving it back), not Tower.
+`-demoScroll YES` (Debug, Mac) scrolls the chat by itself after 6 s and logs frame times
+(`log show --info --predicate 'subsystem == "ai.semenov.hegemon"' | grep probe`); run `sample <pid>`
+alongside for a profile. A chat lays out only its last `ChatView.page` items ("Show earlier"
+adds more): the stack isn't lazy, and an 83k-pt chat scrolled at ~40 fps with 1 s stalls.

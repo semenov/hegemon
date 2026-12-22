@@ -1,0 +1,138 @@
+# The chat's screen: bar, panel, composer, replies, answers, scrolling
+
+## Features
+
+- The chat's bar on the phone (the user asked, after Telegram): the name in a glass capsule with
+  a second line, what Claude is doing or the context's size in its level's color; top right a
+  round button, `LimitRing`, the 5-hour limit's ring with the percent inside. The name opens the
+  session panel without the limits, the ring only the limits (`SessionSheet.Part`). The Mac's header is the same since Dec 10. The context is colored by `ContextLevel` from its size in tokens, not
+  its share of the window: green under 100k, blue to 250k, yellow to 500k, red above, because
+  every step re-reads the whole context (from the cache, at 5% of the input price on Opus 5.5,
+  which has no long-context price tier), so a step's cost to the limits grows with the size.
+  The thresholds are our judgement, not Anthropic's. The 5-hour limit: mint, yellow from 50%,
+  pink from 80%.
+- The pill opens the session panel, `SessionSheet` (the user wanted it more serious than a
+  system menu): the model, meters for the context (ticks at the level boundaries, a note per
+  level), the 5-hour and the weekly limit with when they reset, Compact (sends `/compact`) and
+  Start fresh (confirmed; `POST /api/chats/:id/reset`: a new Claude session in `meta.session`,
+  a `fresh` item, and the history above it folds as above a compact: "Earlier conversation · N",
+  the snapshot starts there too; the user asked). A `/clear` typed in the chat is followed too.
+  Older "New session" notices became `fresh` items at startup (`backfillFresh`). What the session has cost
+  (`tallySession`, the user asked, Dec 10): the answers' own costs since the last `fresh` item,
+  through compacts (a compact goes on in the same session, and its summary was paid for), not
+  reset by a model switch or a restart; `meta.session_cost|turns|since`, recounted when a turn or
+  a fresh item is put and at startup. The panel's "This session" (≈ and "at API prices" for
+  Claude, whose subscription pays; real money for OpenRouter); each `fresh` item keeps what the
+  session above it cost (`cost_usd`, `turns`), shown under "New session". `TestTallySession`. Where the numbers
+  come from: the context from Claude's last message usage, the window from the result's
+  `contextWindow` (remembered per model; at startup the context is read from Claude's
+  transcript, `backend/context.go`), the limits from `rate_limit_event` (kept in `limits.json`
+  across restarts).
+- Unsent text (`Drafts` in ChatView.swift; the user asked, Dec 11): what's typed in a composer
+  is kept per chat (`new:<project>` for a new chat) in UserDefaults on every change, put back
+  when the chat opens, cleared on send. Text only, not pictures or files. `DraftKeeps` checks it
+  (`TEST_RUNNER_TOWER_PROJECT=<the chat's name>`).
+- Quick replies (`backend/replies.go`, `Views/QuickReplies.swift`; the user asked, Dec 18:
+  Claude's closing questions took typing): Claude gets `--append-system-prompt repliesPrompt`,
+  so a message ending with a question that takes a short answer ends with a list whose items start
+  with an arrow, `- → Yes, restart it` (the user picked it, Dec 22, over a plain list, which can't be
+  told from an ordinary one, and a line in italics: the same chat is read in Claude's own clients,
+  where the ```` ```replies ```` block used until then was an ugly code box; old chats still have
+  it and it's still read; `splitReplies` and `QuickReplies.split` are the same parser). The apps hide the list (`MarkdownView`, also while it streams, and
+  in the copied answer). The answer's last paragraph, the question, is set apart
+  (`QuestionBlock`: medium, 17 pt, a little above the text (19 semibold was too big and bold), the gradient bar beside it) until the next message, then it's ordinary text again (`isLastWord`; the user asked, Dec 22: old questions got in the way), and while that answer is the
+  chat's last word and Claude is idle the lines are buttons under it (`ChatModel.repliesLive`):
+  gradient-filled with dark text, one per row on the right, like your messages (two in a row and one under looked uneven) (the user picked a draft with outlined pills, then asked for
+  bright ones, found them too bright, saw three calmer tones and kept these; a card and bubble-style drafts lost; `-demoQuestion YES [-questionStyle 1|2|3]`).
+  A tap sends the line. A request to do something and report back ("install it and tell me")
+  gets the same (the user asked): "Done", "Still broken". The prompt asks for the question or
+  request last, right before the replies (once a remark came after it and got set apart); a "?"
+  check was tried and dropped, since requests have none. When the last block isn't a paragraph
+  the buttons go under the answer alone.
+  `splitReplies` keeps it out of the list's preview and pushes. Claude chats only: opencode's
+  prompt API has no system text. Claude Code records the
+  system prompt with a conversation's first request and resumes with that record until a compact,
+  so a changed `--append-system-prompt` doesn't reach old chats: `promptRev` and `repliesNote`
+  send the change once before their next message. `TestSplitReplies`, `TestSplitArrows`; `QuickReply` taps one
+  (`TEST_RUNNER_TOWER_CHAT=<a chat whose last answer has them>`).
+
+- Pictures pasted into the composer (`Views/PasteImages.swift`; the user asked, Dec 18): the
+  TextField's UITextView pastes text only and offers no Paste for a picture alone, so its
+  `paste:` and `canPerformAction` are swapped once at launch for every editable UITextView; with
+  pictures on the clipboard Paste posts them and the focused `Composer` attaches them (up to 4),
+  otherwise the original runs. Cmd-V on the Mac too. `PasteImage` checks a picture and plain text
+  (no server needed).
+- The composer at rest (one row) has 44 pt buttons, 36 with the keyboard up, and while it's empty
+  no Send: the mic is alone at the right edge, easier to hit (`showSend`; the user asked, Dec 22),
+  in the gradient (`micBright`) until there's something to send.
+  Focus, text, attachments, dictation, or Claude working (Stop) bring it in, and the mic moves left.
+- The composer's plus opens `AttachSheet` (the user wanted it more serious than a system menu, with
+  the latest photos right there): a strip of the last 40 library photos (tap to pick, numbered in
+  order, up to 4 per message), Files, Photos (the system picker) and Camera; press and hold a photo to see it whole only while the finger is down (`PeekArea`/`PeekOverlay`, UIKit over the window; the user didn't want a context menu). The panel goes
+  first, then the picker it asked for opens (`afterAttach`, one sheet at a time).
+- The picture viewer (`ImageViewer`) closes with a swipe down or up. Down is the system's zoom
+  transition's own gesture; it has none for up, so `ZoomView.lift` is ours (the user asked,
+  Dec 20): the picture follows the finger, and past 120 pt or with a flick `dismiss()` takes it
+  to its thumbnail. Not while zoomed in: there a drag pans. `ViewerGestures` drives both.
+
+- Files linked in answers (`[name](path)`) open in Quick Look, except Markdown: `MarkdownDoc`
+  (MacFiles.swift) shows it as answers are, with soft line breaks (`MD.parse(softBreaks:)`;
+  answers keep theirs, Claude puts them there on purpose).
+
+## Things that bit us (don't undo them)
+
+- Composer and keyboard: the chat and draft screens `ignoresSafeArea(.keyboard)`; `Composer`
+  lifts itself by `keyboard` from `keyboardWillChangeFrame`, animated with `.keyboardOpen`
+  (fitted to the real keyboard) and `.keyboardClose` (the same curve reversed, which the user
+  asked for). The state change must be in `DispatchQueue.main.async`: inside the keyboard's
+  animation block UIKit takes it over. `expanded` (two-row composer) changes in the same
+  transaction, or it re-animates the position on another curve.
+- A view removed with a transition fades where it was instead of moving with its parent: keep
+  such views in the layout and fold them (the model pill in the composer).
+- Answer prose is one UITextView (`RichText`) per run of prose blocks so selection spans
+  paragraphs and lists; code, tables and quotes are separate views. Quotes are parsed
+  recursively (`MD.Block.quote([Block])`). Bullets are a drawn `●`, so `PlainCopyTextView.copy`
+  writes plain text ("• ", "1. ") and HTML (`Clipboard.render`) to the pasteboard.
+  A selection can't span the separate views, so the answer's footer has a copy button (the user
+  asked): the whole answer's prose items, your message to the footer, as Markdown
+  (`answerMarkdown(endingAt:)`), code keeping its fences, so it pastes whole into another chat.
+  A tap on `inline code` copies the whole span (the user couldn't select it: a long press picks
+  one word, a path breaks at every slash): `.inlineCode` marks it in Prose, `PlainCopyTextView`
+  flashes it mint with "Copied", as Telegram does with monospace. `CodeSelect` drives it
+  (`-demoTables YES -demoSelect YES`; `xcrun simctl pbpaste <sim>` shows what was copied).
+- Models.swift uses explicit CodingKeys: a snake_case decoding strategy would rewrite the keys of
+  tool-input dictionaries.
+- The relay frame limit is 4 MB; Relay.swift decrypts each frame once (the nonce counter is
+  strict).
+- Times: a tool card shows how long it ran (`duration_ms`, counted on the Mac from the moment
+  its input is complete; live after 3 s). Every message has its time under it (your bubble;
+  the answer's footer: time · duration · cost; the cost is that answer's own, from the result's
+  `model_usage_since_last_result`: `total_cost_usd` is the session's running total, restored on
+  `--resume`; `fixTurnCosts` and `fixResumedCosts` redid the saved chats once), and a quiet day label ("Today", "Yesterday",
+  a weekday, a date) sits above the first message of each day (`TimeStamp` in ChatView.swift). Inside an answer,
+  a step that ends a minute or more after the last time shown gets its end time under it. Times
+  are always under what they belong to (the user asked for one place).
+- Code colors (`Syntax.swift`): our own small tokenizer per language family, no grammars; unknown
+  languages stay plain. Code is drawn by `CodeText` (a UITextView with an NSAttributedString),
+  not a SwiftUI Text: building an AttributedString was ~10x slower (13 ms for 8 KB), and code that
+  streams in is colored again every frame.
+- Tables (`Views/Tables.swift`; the user picked A+B from three drafts, Dec 11: they were cut off
+  with "…" in a sideways scroll, inline code bigger than the text): up to four columns a table
+  fits the answer's width (`ColumnsLayout`: narrow columns take what they need, the rest share
+  and wrap, never below their longest word); wider, or when its words don't fit, a card per row
+  (the first cell its title, the others under it with their column's name). `-demoTables YES`
+  (Debug) shows samples. Each cell is a text view like the prose's (`RichText(hugs:)`; the user
+  asked, Dec 20: a SwiftUI Text can't be selected), so a selection stays in its cell, and a tap
+  on `code` copies it. Parsed cells and their longest words are cached: a streaming table is
+  drawn again at every step (`-demoStream YES` prints the step times, ~6 ms for 25 rows in the
+  simulator). `TableSelect` drives it; a UI test that reads the clipboard itself hangs on iOS's
+  paste question, so the shell reads it (`simctl pbpaste`).
+- Thinking: while it streams the status line says "Thinking"; the thinking row only appears with
+  text, without its own header, and becomes "Thought for N s" after.
+
+- Adding the earlier part above ("Earlier conversation", "Show earlier"): the scroll doesn't
+  keep its bottom by itself (`defaultScrollAnchor(.bottom)` is only for the start), and
+  scrolling to the old top item jerked (the user saw it). Now: no insert animation (`quiet`),
+  and when the content height changes the offset moves by as much (`keep`, `ScrollGeo`).
+  `scrollTo(y:)` counts from under the bar, the geometry's offset from the screen's top: add
+  `contentInsets.top`. `CompactFold` with a recording checks nothing moves.
