@@ -528,7 +528,11 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   see), and goes into the field on Stop; the cross drops it; what's heard is kept in `Drafts`
   meanwhile. A bunch of words is typed out letter
   by letter, evenly (`Typing`; the user asked: whole bunches came in jerks), starting at once; a
-  correction takes the old text's place with no effect. It types in an overlay on a box of
+  correction takes the old text's place with no effect. Whisper re-reads up to 20 s
+  at every pass and rewrote finished sentences (stop to comma, Russian to English and back), so
+  each reading is laid over the shown text (`SteadyText`, in the app): the last 3 words and new
+  ones at once, further back case and punctuation never change and another word needs 3-5 readings
+  in a row; Stop gives Whisper's own final text. It types in an overlay on a box of
   a set height: in the layout, each frame measured the composer's field again (6 fps with a long
   text in it). Tried the same day and taken back (the
   user: it jumps, then: it's slower too): words as views that glide and flash mint, and showing

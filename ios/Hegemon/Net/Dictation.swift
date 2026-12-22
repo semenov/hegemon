@@ -14,8 +14,9 @@ final class Dictation {
     /// Loudness of the last moment, 0...1, for the button's ring.
     var level: Float = 0
     var error: String?
-    /// The text so far, for the panel.
+    /// The text so far, for the panel: Whisper's readings, held still (`SteadyText`).
     private(set) var heard = ""
+    @ObservationIgnored private var steady = SteadyText()
     private(set) var startedAt = Date()
 
     var active: Bool { phase != .idle }
@@ -38,6 +39,7 @@ final class Dictation {
         self.store = store
         self.onEnd = onEnd
         heard = ""
+        steady = SteadyText()
         startedAt = Date()
         phase = .starting
         error = nil
@@ -206,7 +208,8 @@ final class Dictation {
                     Haptics.done()
                 } else if offset > applied, phase == .recording, self.id == id {
                     applied = offset
-                    heard = text
+                    steady.read(text)
+                    if steady.text != heard { heard = steady.text }
                 }
             } catch {
                 guard self.id == id else { return }
