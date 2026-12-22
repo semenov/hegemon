@@ -480,6 +480,11 @@ struct UserBubble: View {
         HStack {
             Spacer(minLength: 48)
             VStack(alignment: .trailing, spacing: 6) {
+                if let from = item.from {
+                    Label(from, systemImage: "arrow.turn.down.right")
+                        .font(.ui(12.5, .medium)).foregroundStyle(Theme.violet)
+                        .accessibilityIdentifier("message.from")
+                }
                 let thumbs = thumbs
                 if !thumbs.isEmpty {
                     HStack(spacing: 6) {
@@ -619,8 +624,34 @@ struct NoticeRow: View {
     let item: Item
 
     var body: some View {
+        if let chat = item.chat {
+            // A task moved to another project's chat: a tap opens it.
+            Button {
+                Haptics.tap()
+                Push.shared.opened = chat
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "arrow.turn.up.right").font(.ui(12))
+                    Text(item.text ?? "").font(.ui(14, .medium)).lineLimit(1).truncationMode(.middle)
+                    Image(systemName: "chevron.right").font(.ui(10, .semibold)).foregroundStyle(Theme.muted)
+                }
+                .foregroundStyle(Theme.violet)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 9)
+                .background(Theme.surface, in: .capsule)
+                .contentShape(.capsule)
+            }
+            .buttonStyle(.plain)
+            .frame(maxWidth: .infinity)
+            .accessibilityIdentifier("notice.chat")
+        } else {
+            notice
+        }
+    }
+
+    private var notice: some View {
         let error = item.state == "error"
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
+        return HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: error ? "exclamationmark.triangle" : "info.circle").font(.ui(12))
             Text(item.text ?? "").font(.ui(13.5)).textSelection(.enabled)
         }

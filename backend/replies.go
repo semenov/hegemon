@@ -16,7 +16,7 @@ const repliesPrompt = `The user reads your answers in Hegemon, a chat app on the
 // prompt with a conversation's first request and sends that record on every resume, whatever
 // --append-system-prompt says by then, until a compact (--system-prompt-snapshot; off would lose
 // the cache, so a resumed chat's whole context would be read anew at full price).
-const promptRev = 2
+const promptRev = 3
 
 // repliesNote goes once, before the next message, to a chat started with an older prompt.
 const repliesNote = `<hegemon-note>
@@ -30,6 +30,14 @@ The rest of the rules for them stay the same. Don't mention this note.
 
 // needsNote tells whether the chat's session has recorded an older prompt.
 func (c *Chat) needsNote() bool { return c.meta.Started && c.meta.PromptRev < promptRev }
+
+// promptNote is what changed since the prompt the chat knows.
+func (c *Chat) promptNote() string {
+	if c.meta.PromptRev < 2 {
+		return repliesNote + "\n\n" + focusNote
+	}
+	return focusNote
+}
 
 // splitReplies takes the quick replies off the end of an answer: the text without them, and the
 // replies. A list or a block still being written goes too. QuickReplies.split in the app is the

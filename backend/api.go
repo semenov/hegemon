@@ -203,6 +203,11 @@ type messageIn struct {
 	ClientID string    `json:"client_id"`
 	Secrets  []string  `json:"secrets,omitempty"` // values, kept by secrets.go and nowhere else
 
+	// Written by Claude in another chat or session, not typed here (focus.go): where it comes
+	// from, and what Claude is told about it.
+	From string `json:"-"`
+	note string
+
 	secretIDs []string // once kept
 }
 
@@ -284,7 +289,7 @@ func startChat(meta ChatMeta, in messageIn, model string) (int, any) {
 	chatsMu.Lock()
 	chats[c.meta.ID] = c
 	chatsMu.Unlock()
-	if status, resp := sendMessage(c.meta.ID, mustJSON(in)); status != 200 {
+	if status, resp := c.send(in); status != 200 {
 		return status, resp
 	}
 	c.mu.Lock()
@@ -292,7 +297,7 @@ func startChat(meta ChatMeta, in messageIn, model string) (int, any) {
 	return 200, c.summary()
 }
 
-func sendMessage(id string, body json.RawMessage) (status int, resp any) {
+func sendMessage(id string, body json.RawMessage) (int, any) {
 	c := getChat(id)
 	if c == nil {
 		return 404, errBody("No such chat")
@@ -301,6 +306,11 @@ func sendMessage(id string, body json.RawMessage) (status int, resp any) {
 	if err := json.Unmarshal(body, &in); err != nil {
 		return 400, errBody("bad request")
 	}
+	return c.send(in)
+}
+
+func (c *Chat) send(in messageIn) (status int, resp any) {
+	id := c.meta.ID
 	if in.empty() {
 		return 400, errBody("Empty message")
 	}
@@ -335,6 +345,7 @@ func sendMessage(id string, body json.RawMessage) (status int, resp any) {
 	} else if c.item(itemID) != nil {
 		return 200, map[string]any{"ok": true, "id": itemID} // sent before
 	}
+	c.dropFresh() // they wrote on in this session
 	if len(in.Secrets) > 0 {
 		var err error
 		if in.secretIDs, err = addSecrets(c.projectDir(), in.Secrets); err != nil {
@@ -379,9 +390,15 @@ func sendMessage(id string, body json.RawMessage) (status int, resp any) {
 		content = append(content, map[string]any{"type": "text", "text": secretsNote(in.secretIDs)})
 	}
 	command := strings.HasPrefix(strings.TrimSpace(in.Text), "/") // nothing may go before one
+	if in.note != "" {
+		content = append(content, map[string]any{"type": "text", "text": in.note})
+	}
+	if c.meta.Started && c.meta.ContextTokens > longContext && !command {
+		content = append(content, map[string]any{"type": "text", "text": longNote(c.meta.ContextTokens)})
+	}
 	note := c.needsNote() && !command
 	if note {
-		content = append([]map[string]any{{"type": "text", "text": repliesNote}}, content...)
+		content = append([]map[string]any{{"type": "text", "text": c.promptNote()}}, content...)
 	}
 	handoff := c.meta.Handoff != "" && !command
 	if handoff { // after a switch from OpenRouter: the conversation so far (handoff.go)
@@ -390,7 +407,7 @@ func sendMessage(id string, body json.RawMessage) (status int, resp any) {
 	if strings.TrimSpace(in.Text) != "" {
 		content = append(content, map[string]any{"type": "text", "text": in.Text})
 	}
-	it := &Item{ID: itemID, Kind: "user", Text: in.Text, Images: thumbs, Files: refs, Secrets: in.secretIDs, State: "queued"}
+	it := &Item{ID: itemID, Kind: "user", Text: in.Text, Images: thumbs, Files: refs, Secrets: in.secretIDs, From: in.From, State: "queued"}
 	c.put(it)
 	c.queued = append(c.queued, itemID)
 	if err := c.proc.write(map[string]any{"type": "user", "message": map[string]any{"role": "user", "content": content}}); err != nil {
@@ -589,6 +606,13 @@ func resetChat(id string) (int, any) {
 	if c.busy() {
 		return 409, errBody("Claude is working: stop it first")
 	}
+	c.freshTask = ""
+	c.startOver()
+	return 200, map[string]bool{"ok": true}
+}
+
+// startOver is resetChat's work; the caller holds c.mu, and the chat is idle.
+func (c *Chat) startOver() {
 	if c.proc != nil {
 		c.proc.stop()
 		c.proc = nil // it is idle; its exit has nothing to finish
@@ -603,7 +627,6 @@ func resetChat(id string) (int, any) {
 	c.put(&Item{ID: c.newID("n"), Kind: "fresh", Text: freshText})
 	c.emitMeta()
 	c.scheduleSave()
-	return 200, map[string]bool{"ok": true}
 }
 
 // deleteChat takes the chat out of the list: it moves to chats/deleted/, its pictures and files

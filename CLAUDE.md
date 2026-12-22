@@ -394,6 +394,21 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   Talked over and not built: a card when Claude needs one, a list in the project's panel, asking before each use, a
   warning when a message looks like it has a key in it. `TestSecrets`, `TestRedactor`;
   `TOWER_SEND_SECRET=<value>` in `TestSend`; `SecretAttach` drives it (`TEST_RUNNER_TOWER_SECRET`).
+- Chats that keep to their project (`backend/focus.go`; the user asked, Dec 22: this chat drifted into
+  another project's work unnoticed, and choosing between a compact and a reset was theirs to do).
+  `focusPrompt` tells Claude, before real work that belongs elsewhere, to offer to move it ("Move it to
+  X" / "Do it here"; quick questions it just answers), and in a long chat (over 100k tokens:
+  `longNote` goes before each message then) to offer a fresh start for a new task, not for a follow-up.
+  Both only after the user's tap, both by a command with the task on stdin: `hegemon handoff
+  <project>|--sketch` sends it to that chat (made if there's none) as a message with `from`, "Moved
+  from X", and leaves a link here (a notice with `chat`); `hegemon fresh` starts a new session with the task when
+  the turn ends (`freshTask`, `runFresh`; Stop or another message calls it off, running background tasks refuse it),
+  after Claude has put what matters in the project's notes. The commands reach the server through
+  `local.sock` in the state folder and know their chat from `HEGEMON_CHAT`, set for each Claude.
+  `hegemon projects` lists where things can go. Claude chats only; an OpenRouter chat can receive a task. Agents (a coordinator in ~/Dev, side
+  chats that only read) were talked over the same day and not built. `TestHandoff`, `TestFresh`;
+  `MovedLink` taps the link (`TEST_RUNNER_TOWER_CHAT=<a chat a task was moved from>`, `TEST_RUNNER_TOWER_TO=<the other's name>`). To see the offer for a long
+  chat on a scratch server, set `meta.context_tokens` in its file as above.
 - Pictures pasted into the composer (`Views/PasteImages.swift`; the user asked, Dec 18): the
   TextField's UITextView pastes text only and offers no Paste for a picture alone, so its
   `paste:` and `canPerformAction` are swapped once at launch for every editable UITextView; with

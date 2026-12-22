@@ -29,6 +29,9 @@ type Item struct {
 	Files  []FileRef `json:"files,omitempty"`
 	// user: the IDs of attached secrets (secrets.go); never their values
 	Secrets []string `json:"secrets,omitempty"`
+	// user: written by Claude elsewhere, "Moved from hegemon"; notice: the chat it links to (focus.go)
+	From string `json:"from,omitempty"`
+	Chat string `json:"chat,omitempty"`
 	// tool and ask
 	Tool     string          `json:"tool,omitempty"`
 	ToolID   string          `json:"tool_id,omitempty"`
@@ -170,6 +173,7 @@ type Chat struct {
 	deleted      bool // moved to chats/deleted; saves go there
 	lastUse      time.Time
 	nextLocal    int
+	freshTask    string // start a new session with this once the turn ends (focus.go)
 }
 
 const ringSize = 5000

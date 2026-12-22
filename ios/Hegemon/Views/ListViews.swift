@@ -28,7 +28,9 @@ struct RootView: View {
                         ChatListView(path: $path)
                             .navigationDestination(for: Route.self) { r in
                                 switch r {
-                                case .chat(let id): ChatScreen(id: id)
+                                // .id: a push or a link goes from one chat straight to another, and the
+                                // screen kept the first one's model.
+                                case .chat(let id): ChatScreen(id: id).id(id)
                                 case .draft(let project): DraftChatView(project: project, path: $path)
                                 }
                             }

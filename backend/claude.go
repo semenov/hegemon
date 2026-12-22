@@ -99,7 +99,7 @@ func (c *Chat) ensureProc() error {
 		"--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
 		"--include-partial-messages", "--replay-user-messages",
 		"--permission-mode", conf().PermissionMode, "--permission-prompt-tool", "stdio",
-		"--append-system-prompt", repliesPrompt + "\n\n" + backgroundPrompt + "\n\n" + secretsPrompt,
+		"--append-system-prompt", repliesPrompt + "\n\n" + backgroundPrompt + "\n\n" + secretsPrompt + "\n\n" + focusPrompt,
 	}
 	if c.meta.Model != "" {
 		args = append(args, "--model", c.meta.Model)
@@ -115,7 +115,7 @@ func (c *Chat) ensureProc() error {
 	}
 	cmd := exec.Command(claudeBin(), args...)
 	cmd.Dir = dir
-	cmd.Env = cleanEnv()
+	cmd.Env = append(cleanEnv(), c.localEnv()...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
@@ -171,6 +171,7 @@ func (c *Chat) procExited(p *claudeProc, err error) {
 		}
 	}
 	c.queued = nil
+	c.dropFresh()
 	c.endBackground()
 	c.finishOpenItems("interrupted")
 	if !p.stopped {
@@ -669,7 +670,12 @@ func (c *Chat) onResult(d *streamLine) {
 		c.settleQueued()
 	} else {
 		c.setStatus("idle", "")
-		if d.Subtype != "error_during_execution" && !empty { // not after Stop
+		if d.IsError {
+			c.dropFresh()
+		}
+		if c.freshTask != "" { // the next task starts in a new session (focus.go)
+			go c.runFresh()
+		} else if d.Subtype != "error_during_execution" && !empty { // not after Stop
 			c.notifyAnswer(turn)
 		}
 	}

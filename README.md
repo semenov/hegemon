@@ -46,6 +46,10 @@ with its text in `dictations/<day>/`; `hegemon dictations [days]` sums up the mi
 Secrets sent from the app (the plus, Secret) are kept in `secrets/`, one file each, readable only by
 you; Claude gets a name, not the value. `hegemon secret` lists them and runs commands with them.
 
+Each chat keeps to its project: asked for work that belongs to another one, Claude offers to move it to
+that project's chat (`hegemon handoff`), and in a long chat it offers a fresh session for a new task
+(`hegemon fresh`). Both happen only after you agree.
+
 ## App
 
 ```sh
