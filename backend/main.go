@@ -48,6 +48,8 @@ func main() {
 		err = uninstall()
 	case "describe":
 		err = cmdDescribe(os.Args[2:])
+	case "dictations":
+		err = cmdDictations(os.Args[2:])
 	case "push-test":
 		err = pushTest(strings.Join(os.Args[2:], " "))
 	case "chats":
@@ -64,6 +66,7 @@ func main() {
   hegemon install    start hegemon serve at login; hegemon uninstall
   hegemon chats      list chats
   hegemon describe   describe projects for the picker (those without one, or the named ones)
+  hegemon dictations how much was dictated and what it cost, by day; hegemon dictations <days>
   hegemon push-test  send a test notification to the paired phones`)
 	}
 	if err != nil {

@@ -56,10 +56,10 @@ func fakeLive(t *testing.T, drop int) (session *string, audio *[]byte) {
 			}
 		}
 	}))
-	oldURL, oldHome := liveURL, homeDir
-	liveURL, homeDir = "ws"+strings.TrimPrefix(srv.URL, "http"), t.TempDir()
+	oldURL, oldHome, oldState := liveURL, homeDir, stateDir
+	liveURL, homeDir, stateDir = "ws"+strings.TrimPrefix(srv.URL, "http"), t.TempDir(), t.TempDir()
 	os.WriteFile(filepath.Join(homeDir, ".openai_token"), []byte("test-key\n"), 0o600)
-	t.Cleanup(func() { liveURL, homeDir = oldURL, oldHome; srv.Close() })
+	t.Cleanup(func() { liveURL, homeDir, stateDir = oldURL, oldHome, oldState; srv.Close() })
 	return
 }
 
@@ -97,6 +97,10 @@ func TestLiveDictation(t *testing.T) {
 	if len(*audio) != len(pcm)*3/2 {
 		t.Fatalf("%d bytes, want %d", len(*audio), len(pcm)*3/2)
 	}
+	r, wav := kept(t)
+	if r.Engine != "openai" || r.Text != "The end." || r.Dropped || r.Seconds != 2 || r.OpenAISec != 2 || len(wav) != len(pcm)+44 {
+		t.Fatalf("kept %+v, %d bytes", r, len(wav))
+	}
 	last := 0
 	for i := 0; i < len(*audio); i += 2 {
 		v := int(int16(binary.LittleEndian.Uint16((*audio)[i:])))
@@ -108,6 +112,19 @@ func TestLiveDictation(t *testing.T) {
 	if !strings.Contains(*session, liveModel) || !strings.Contains(*session, "make install") {
 		t.Fatal(*session)
 	}
+}
+
+// kept reads back the only dictation written down.
+func kept(t *testing.T) (r dictationRecord, wav []byte) {
+	t.Helper()
+	files, _ := filepath.Glob(filepath.Join(dictationsDir(), "*", "*.json"))
+	if len(files) != 1 {
+		t.Fatalf("kept %v", files)
+	}
+	b, _ := os.ReadFile(files[0])
+	json.Unmarshal(b, &r)
+	wav, _ = os.ReadFile(strings.TrimSuffix(files[0], ".json") + ".wav")
+	return
 }
 
 // A connection dropped mid-dictation: Whisper goes on, and what was shown stays meanwhile.
@@ -124,6 +141,10 @@ func TestLiveDrops(t *testing.T) {
 			dictationPiece(id, body)
 		}
 		time.Sleep(100 * time.Millisecond)
+	}
+	stopDictation(id)
+	if r, _ := kept(t); !r.Dropped || r.Engine != "whisper" || r.LiveText != "word word" || r.Error == "" || r.CostUSD <= 0 {
+		t.Fatalf("kept %+v", r)
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()

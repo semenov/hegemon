@@ -37,6 +37,12 @@ const (
 // The same for every chat: nothing here may come from one.
 var liveTerms = []string{"Claude", "commit", "push", "make install", "Xcode", "SwiftUI"}
 
+// The setting, the same for every chat too. On test clips it helped a
+// little inside the text; the very last full stop is still often missing, and a second of silence
+// sent after Stop didn't bring it either.
+const livePrompt = "Надиктованное сообщение программиста. Каждое законченное предложение " +
+	"заканчивается точкой или вопросительным знаком, в том числе последнее."
+
 var liveURL = "wss://api.openai.com/v1/realtime?intent=transcription"
 
 // liveText is one dictation's connection. Its fields are under the dictation's lock.
@@ -94,6 +100,7 @@ func (d *dictation) liveFailed(l *liveText, err error) {
 	}
 	d.live = nil
 	d.settling = strings.TrimSpace(l.text)
+	d.liveErr, d.liveHeard = err.Error(), d.settling
 	l.cancel()
 	d.idle.Broadcast()
 	if !d.stopped {
@@ -133,7 +140,7 @@ func (d *dictation) runLive(ctx context.Context, l *liveText, key string) error 
 		"audio": map[string]any{"input": map[string]any{
 			"format": map[string]any{"type": "audio/pcm", "rate": 24000},
 			"transcription": map[string]any{
-				"model": liveModel, "languages": langs, "keywords": liveTerms,
+				"model": liveModel, "languages": langs, "keywords": liveTerms, "prompt": livePrompt,
 			},
 			"turn_detection": nil,
 		}},
@@ -154,7 +161,10 @@ func (d *dictation) runLive(ctx context.Context, l *liveText, key string) error 
 			Type       string `json:"type"`
 			Delta      string `json:"delta"`
 			Transcript string `json:"transcript"`
-			Error      struct {
+			Usage      struct {
+				Seconds float64 `json:"seconds"`
+			} `json:"usage"`
+			Error struct {
 				Code    string `json:"code"`
 				Message string `json:"message"`
 			} `json:"error"`
@@ -173,6 +183,7 @@ func (d *dictation) runLive(ctx context.Context, l *liveText, key string) error 
 				if strings.TrimSpace(e.Transcript) != "" {
 					l.text = e.Transcript
 				}
+				d.liveSec = e.Usage.Seconds
 				l.done = true
 				d.idle.Broadcast()
 			}
@@ -212,6 +223,9 @@ func (d *dictation) sendLive(ctx context.Context, l *liveText, send func(any) er
 				"audio": base64.StdEncoding.EncodeToString(out)}); err != nil {
 				return err
 			}
+			d.mu.Lock()
+			d.liveSent = at
+			d.mu.Unlock()
 		}
 		if last {
 			return send(map[string]any{"type": "input_audio_buffer.commit"})

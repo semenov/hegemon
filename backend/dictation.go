@@ -61,6 +61,13 @@ type dictation struct {
 	have      int         // pcm[:have] has come, without gaps
 	ahead     map[int]int // pieces past a gap, from → to
 	stopped   bool        // dropped by the phone
+
+	// For dictation_log.go.
+	project   string
+	liveSent  int     // bytes of pcm that went to OpenAI
+	liveSec   float64 // seconds OpenAI says it billed
+	liveErr   string
+	liveHeard string
 }
 
 var (
@@ -295,6 +302,11 @@ func startDictation(body json.RawMessage) (int, any) {
 	d := &dictation{id: newUUID(), lastUse: time.Now()}
 	d.idle = sync.NewCond(&d.mu)
 	d.terms = chatTerms(args.Chat)
+	if c := getChat(args.Chat); c != nil {
+		c.mu.Lock()
+		d.project = c.meta.Project
+		c.mu.Unlock()
+	}
 	dictMu.Lock()
 	old := maps.Clone(dictations)
 	dictations[d.id] = d
@@ -356,7 +368,7 @@ func dictationPiece(id string, body json.RawMessage) (int, any) {
 		}
 		late.Stop()
 		if l.done {
-			return d.finished(id, "OpenAI", strings.TrimSpace(l.text))
+			return d.finished(id, "openai", strings.TrimSpace(l.text))
 		}
 	}
 	d.mu.Unlock()
@@ -364,7 +376,7 @@ func dictationPiece(id string, body json.RawMessage) (int, any) {
 	d.mu.Lock()
 	if err != nil {
 		if args.Final && d.preview() != "" { // what the live model heard before it failed
-			return d.finished(id, "partial", d.preview())
+			return d.finished(id, "openai", d.preview())
 		}
 		return 503, errBody(err.Error())
 	}
@@ -384,7 +396,7 @@ func dictationPiece(id string, body json.RawMessage) (int, any) {
 		d.pass(true)
 		d.mu.Lock()
 	}
-	return d.finished(id, "Whisper", d.preview()) // text(), or the live one's if Whisper failed too
+	return d.finished(id, "whisper", d.preview()) // text(), or the live one's if Whisper failed too
 }
 
 // finished answers the last piece (the lock is held).
@@ -393,6 +405,7 @@ func (d *dictation) finished(id, by, text string) (int, any) {
 	delete(dictations, id)
 	dictMu.Unlock()
 	log.Printf("dictation: %.1f s → %d chars (%s)", float64(len(d.pcm))/bytesPerSec, len(text), by)
+	d.keep(by, text, false)
 	return 200, map[string]any{"text": text, "final": true}
 }
 
@@ -409,6 +422,11 @@ func stopDictation(id string) (int, any) {
 	dictMu.Unlock()
 	if d != nil {
 		d.mu.Lock()
+		by := "whisper"
+		if d.live != nil {
+			by = "openai"
+		}
+		d.keep(by, d.preview(), true)
 		d.stopped = true
 		if d.live != nil {
 			d.live.cancel()

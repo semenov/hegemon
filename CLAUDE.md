@@ -521,12 +521,17 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   answered with the text so far. Since Dec 22 (the user asked) the Mac passes them on to OpenAI's
   `gpt-live-transcribe` (`backend/dictation_live.go`; the key in `~/.openai_token`, $0.017 a
   minute): words come as they're said and shown ones are never rewritten, "commit" and "Claude"
-  come out in English. Only the audio and a fixed word list (`liveTerms`) go there: the user said
+  come out in English. Only the audio, a fixed word list (`liveTerms`) and a fixed prompt (`livePrompt`: finish sentences with a full stop) go there: the user said
   not to send the chat's hints (`chatTerms`), so never add anything from a chat. On any failure
   (no network, no money, a dropped connection, no final text in 8 s) the same dictation goes on
   with Whisper, below, from its start; the log says which one did it. `"dictation": "whisper"` in
   the config turns OpenAI off. `TestLive*` run against a fake server; `TestDictation` with a wav
-  costs money unless `TOWER_DICT_URL=ws://127.0.0.1:1` (which checks the fallback).
+  costs money unless `TOWER_DICT_URL=ws://127.0.0.1:1` (which checks the fallback); give it a
+  scratch `TOWER_STATE` (with `models` linked there), or its clips land in the real archive.
+  Every dictation is kept (`backend/dictation_log.go`; the user asked, Dec 22): the original audio
+  and a .json (text, engine, seconds, what OpenAI billed, our cost count) in `dictations/<day>/` in the state
+  folder, dropped ones too; `hegemon dictations [days]` sums up the days. ~2 MB a minute, never
+  deleted. Real recordings to try settings on: that costs the user money, ask first.
   Whisper: the Mac runs whisper.cpp's `whisper-server` (started on demand
   on port 8188, stopped after 15 idle minutes; the model, large-v3-turbo q5 as in
   `~/Dev/voice-assistant`, in `~/Library/Application Support/hegemon/models`), forced to Russian.
