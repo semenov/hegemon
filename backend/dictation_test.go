@@ -4,12 +4,15 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"os"
+	"strconv"
 	"testing"
 	"time"
 )
 
 // TOWER_DICT_WAV=<16 kHz mono wav> go test -run TestDictation -v: streams it in half-second
 // pieces in real time (as the phone does) and logs the text as it grows, then the final text.
+// With a key in ~/.openai_token it goes to OpenAI ($0.017 a minute); TOWER_DICT_URL=ws://127.0.0.1:1
+// fails there and checks Whisper takes over.
 func TestDictation(t *testing.T) {
 	path := os.Getenv("TOWER_DICT_WAV")
 	if path == "" {
@@ -20,6 +23,10 @@ func TestDictation(t *testing.T) {
 		t.Fatal(err)
 	}
 	pcm := wav[44:]
+	if u := os.Getenv("TOWER_DICT_URL"); u != "" {
+		defer func(old string) { liveURL = old }(liveURL)
+		liveURL = u
+	}
 	chat := os.Getenv("TOWER_DICT_CHAT") // a real chat, for its terms (read only)
 	if chat != "" {
 		loadChats()
@@ -29,11 +36,15 @@ func TestDictation(t *testing.T) {
 	_, b := startDictation(body0)
 	id := b.(map[string]string)["id"]
 	piece := bytesPerSec / 2
+	speed := time.Duration(1) // TOWER_DICT_SPEED=4: a long one, sooner
+	if n, _ := strconv.Atoi(os.Getenv("TOWER_DICT_SPEED")); n > 0 {
+		speed = time.Duration(n)
+	}
 	t0 := time.Now()
 	last := ""
 	for off := 0; off < len(pcm); off += piece {
 		end := min(off+piece, len(pcm))
-		time.Sleep(time.Until(t0.Add(time.Duration(end) * time.Second / bytesPerSec)))
+		time.Sleep(time.Until(t0.Add(time.Duration(end) * time.Second / bytesPerSec / speed)))
 		body, _ := json.Marshal(map[string]any{"offset": off, "audio": base64.StdEncoding.EncodeToString(pcm[off:end])})
 		st, r := dictationPiece(id, body)
 		if st != 200 {

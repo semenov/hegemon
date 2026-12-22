@@ -188,6 +188,7 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   them, `hegemon devices revoke <name|id>` removes one.
 - The phone keeps its key in the keychain (service `ai.semenov.hegemon`); the Mac app in files,
   `~/Library/Application Support/ai.semenov.hegemon/keys` (a development build has no keychain).
+- `~/.openai_token`: the user's OpenAI key, for dictation only (paid by the minute).
 - The relay's host, thor, is reached with homebase from this Mac only (its SSH key);
   `homebase deploy` from `relay/` (the auto-mode classifier asks for the user's word first).
 
@@ -517,7 +518,16 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
 
 - Dictation (`backend/dictation.go`, `Net/Dictation.swift`, the mic in `Composer`): the phone
   streams 16 kHz PCM in half-second pieces (`POST /api/dictation/:id` {offset, audio}), each
-  answered with the text so far; the Mac runs whisper.cpp's `whisper-server` (started on demand
+  answered with the text so far. Since Dec 22 (the user asked) the Mac passes them on to OpenAI's
+  `gpt-live-transcribe` (`backend/dictation_live.go`; the key in `~/.openai_token`, $0.017 a
+  minute): words come as they're said and shown ones are never rewritten, "commit" and "Claude"
+  come out in English. Only the audio and a fixed word list (`liveTerms`) go there: the user said
+  not to send the chat's hints (`chatTerms`), so never add anything from a chat. On any failure
+  (no network, no money, a dropped connection, no final text in 8 s) the same dictation goes on
+  with Whisper, below, from its start; the log says which one did it. `"dictation": "whisper"` in
+  the config turns OpenAI off. `TestLive*` run against a fake server; `TestDictation` with a wav
+  costs money unless `TOWER_DICT_URL=ws://127.0.0.1:1` (which checks the fallback).
+  Whisper: the Mac runs whisper.cpp's `whisper-server` (started on demand
   on port 8188, stopped after 15 idle minutes; the model, large-v3-turbo q5 as in
   `~/Dev/voice-assistant`, in `~/Library/Application Support/hegemon/models`), forced to Russian.
   Past 20 s it commits a part at the quietest moment, so a pass re-reads only the tail. The hint

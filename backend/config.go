@@ -34,6 +34,7 @@ type Config struct {
 	// terms comes out best when forced) and the local port of its server.
 	WhisperModel string `json:"whisper_model,omitempty"`
 	WhisperLang  string `json:"whisper_lang,omitempty"`
+	Dictation    string `json:"dictation,omitempty"` // "whisper": never OpenAI, even with a key
 	WhisperPort  int    `json:"whisper_port,omitempty"`
 }
 

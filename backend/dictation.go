@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"maps"
 	"math"
 	"mime/multipart"
 	"net/http"
@@ -22,8 +23,9 @@ import (
 	"time"
 )
 
-// Dictation: the phone streams the microphone (16 kHz mono 16-bit PCM) in half-second pieces;
-// the Mac transcribes what it has so far with whisper.cpp (large-v3-turbo, as in
+// Dictation: the phone streams the microphone (16 kHz mono 16-bit PCM) in half-second pieces.
+// With an OpenAI key they go on to a live model (dictation_live.go). Without one, or when that
+// fails, the Mac transcribes what it has so far with whisper.cpp (large-v3-turbo, as in
 // ~/Dev/voice-assistant) and answers each piece with the text so far, so the text appears while
 // you speak. Long dictation is cut at pauses into committed parts, so each pass only re-reads
 // the last few seconds. Whisper gets a hint with the chat's terms (file names, identifiers), so
@@ -55,6 +57,10 @@ type dictation struct {
 	idle      *sync.Cond // signalled when a pass ends
 	terms     string
 	lastUse   time.Time
+	live      *liveText   // OpenAI's live model; nil: Whisper
+	have      int         // pcm[:have] has come, without gaps
+	ahead     map[int]int // pieces past a gap, from → to
+	stopped   bool        // dropped by the phone
 }
 
 var (
@@ -290,13 +296,18 @@ func startDictation(body json.RawMessage) (int, any) {
 	d.idle = sync.NewCond(&d.mu)
 	d.terms = chatTerms(args.Chat)
 	dictMu.Lock()
-	for id, o := range dictations {
-		if time.Since(o.lastUse) > dictationTTL {
-			delete(dictations, id)
-		}
-	}
+	old := maps.Clone(dictations)
 	dictations[d.id] = d
 	dictMu.Unlock()
+	for id, o := range old { // not under dictMu: finished takes the locks the other way round
+		if o.expired() {
+			stopDictation(id)
+		}
+	}
+	if key := openaiKey(); key != "" {
+		d.startLive(key)
+		return 200, map[string]string{"id": d.id}
+	}
 	go func() { // warm it up while the phone starts the microphone
 		if err := ensureWhisper(); err != nil {
 			log.Printf("dictation: %v", err)
@@ -324,9 +335,6 @@ func dictationPiece(id string, body json.RawMessage) (int, any) {
 	if err != nil || args.Offset < 0 || args.Offset%2 != 0 || args.Offset > 30*60*bytesPerSec {
 		return 400, errBody("bad audio")
 	}
-	if err := ensureWhisper(); err != nil {
-		return 503, errBody(err.Error())
-	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.lastUse = time.Now()
@@ -335,6 +343,31 @@ func dictationPiece(id string, body json.RawMessage) (int, any) {
 		d.pcm = append(d.pcm, make([]byte, end-len(d.pcm))...)
 	}
 	copy(d.pcm[args.Offset:], audio)
+	d.received(args.Offset, args.Offset+len(audio))
+	if l := d.live; l != nil {
+		if !args.Final {
+			return 200, map[string]any{"text": d.preview(), "final": false}
+		}
+		l.final = true
+		d.idle.Broadcast()
+		late := time.AfterFunc(liveFinalWait, func() { d.liveFailed(l, errors.New("no final text in time")) })
+		for d.live == l && !l.done {
+			d.idle.Wait()
+		}
+		late.Stop()
+		if l.done {
+			return d.finished(id, "OpenAI", strings.TrimSpace(l.text))
+		}
+	}
+	d.mu.Unlock()
+	err = ensureWhisper()
+	d.mu.Lock()
+	if err != nil {
+		if args.Final && d.preview() != "" { // what the live model heard before it failed
+			return d.finished(id, "partial", d.preview())
+		}
+		return 503, errBody(err.Error())
+	}
 	if !args.Final {
 		if !d.running && len(d.pcm)-d.doneAt >= bytesPerSec/4 {
 			d.running = true
@@ -351,17 +384,37 @@ func dictationPiece(id string, body json.RawMessage) (int, any) {
 		d.pass(true)
 		d.mu.Lock()
 	}
+	return d.finished(id, "Whisper", d.preview()) // text(), or the live one's if Whisper failed too
+}
+
+// finished answers the last piece (the lock is held).
+func (d *dictation) finished(id, by, text string) (int, any) {
 	dictMu.Lock()
 	delete(dictations, id)
 	dictMu.Unlock()
-	log.Printf("dictation: %.1f s → %d chars", float64(len(d.pcm))/bytesPerSec, len(d.text()))
-	return 200, map[string]any{"text": d.text(), "final": true}
+	log.Printf("dictation: %.1f s → %d chars (%s)", float64(len(d.pcm))/bytesPerSec, len(text), by)
+	return 200, map[string]any{"text": text, "final": true}
+}
+
+func (d *dictation) expired() bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return time.Since(d.lastUse) > dictationTTL
 }
 
 func stopDictation(id string) (int, any) {
 	dictMu.Lock()
+	d := dictations[id]
 	delete(dictations, id)
 	dictMu.Unlock()
+	if d != nil {
+		d.mu.Lock()
+		d.stopped = true
+		if d.live != nil {
+			d.live.cancel()
+		}
+		d.mu.Unlock()
+	}
 	return 200, map[string]bool{"ok": true}
 }
 
@@ -372,6 +425,9 @@ func (d *dictation) text() string {
 // preview is the text so far for a screen: right after a cut the tail isn't read yet, and
 // without it the last lines would vanish and come back.
 func (d *dictation) preview() string {
+	if d.live != nil {
+		return strings.TrimSpace(d.live.text)
+	}
 	if d.settling != "" {
 		return d.settling
 	}

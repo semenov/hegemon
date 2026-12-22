@@ -3,7 +3,8 @@ import Observation
 import UIKit
 
 /// Dictation: the microphone goes to the Mac in half-second pieces (16 kHz mono 16-bit PCM),
-/// the Mac's Whisper answers each with the text so far (backend/dictation.go), so the text grows
+/// the Mac answers each with the text so far (OpenAI's live model or its own Whisper,
+/// backend/dictation.go), so the text grows
 /// in the composer's box (`DictationText`) while you speak. Stop sends the rest and
 /// waits for the final, careful text, which goes into the field.
 @MainActor @Observable
