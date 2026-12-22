@@ -533,8 +533,11 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   folder, dropped ones too; `hegemon dictations [days]` sums up the days. ~2 MB a minute, never
   deleted. Real recordings to try settings on: that costs the user money, ask first.
   From a word said to a word shown (measured Dec 22): the model ~1.0-1.3 s after the word's end
-  (`delay: low` 0.9, one clip), the pieces' step half of itself each way (it was 0.5 s, now 0.15),
+  (the user's own four dictations: 1.04 s), the pieces' step half of itself each way (it was 0.5 s, now 0.15),
   the relay ~33 ms there and back from the Mac; typing lasts as long as the usual gap between bunches.
+  Tried and not taken: `delay: low` (0.3 s sooner, the first word 0.4 s, but new mistakes on the
+  user's recordings: "So есть получается" for "То есть получается"), and a connection to OpenAI
+  opened ahead (it takes 0.75 s, but the model catches up with the backlog: 0.15 s gained).
   The phone logs its round trips after each dictation (`probe.log`: "dictation: N pieces").
   Whisper: the Mac runs whisper.cpp's `whisper-server` (started on demand
   on port 8188, stopped after 15 idle minutes; the model, large-v3-turbo q5 as in
