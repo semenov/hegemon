@@ -13,11 +13,18 @@ final class DictationPanel: XCTestCase {
                 try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir).appendingPathComponent(name + ".png"))
             }
         }
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
+        if allow.waitForExistence(timeout: 2) { allow.tap() } // notifications, after a fresh install
         let mic = app.buttons["composer.mic"]
         XCTAssertTrue(mic.waitForExistence(timeout: 10))
         let field = app.textFields.firstMatch
         let empty = field.value as? String
         let discard = app.buttons["dictation.discard"]
+
+        shot("composer-rest")
+        if empty == nil || empty == "Message Claude" {
+            XCTAssertFalse(app.buttons["composer.send"].exists, "nothing to send: the mic is alone")
+        }
 
         mic.tap()
         XCTAssertTrue(discard.waitForExistence(timeout: 5))

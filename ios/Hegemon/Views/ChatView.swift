@@ -1171,9 +1171,9 @@ struct Composer: View {
             #endif
         } label: {
             Image(systemName: "plus")
-                .font(.ui(17, .semibold))
+                .font(.ui(expanded ? 17 : 20, .semibold))
                 .foregroundStyle(Theme.muted)
-                .frame(width: 36, height: 36)
+                .frame(width: side, height: side)
                 .background(Theme.raised, in: Circle())
         }
         .accessibilityIdentifier("composer.plus")
@@ -1368,16 +1368,16 @@ struct Composer: View {
                             send()
                         }
                         #endif
-                        // Collapsed, one line is exactly as tall as the 36 pt buttons beside it, so
+                        // Collapsed, one line is exactly as tall as the buttons beside it, so
                         // the box's margin is the same above, below and around them.
-                        .padding(.vertical, expanded ? 8 : max(2, (36 - Fonts.ui(17).lineHeight) / 2))
+                        .padding(.vertical, expanded ? 8 : max(2, (side - Fonts.ui(17).lineHeight) / 2))
                         .padding(.leading, expanded ? 8 : 0)
                         .tint(Theme.accent)
                         .disabled(dictation.active) // what's dictated goes after its text
                         .opacity(dictation.active ? 0.5 : 1)
                     if !expanded {
                         micButton.matchedGeometryEffect(id: "mic", in: ns)
-                        sendButton.matchedGeometryEffect(id: "send", in: ns)
+                        if showSend { sendButton.matchedGeometryEffect(id: "send", in: ns) }
                     }
                 }
                 // Always in the box, folded to nothing when collapsed: a view that is removed
@@ -1400,9 +1400,9 @@ struct Composer: View {
                 .padding(.top, expanded ? 8 : 0)
             }
             .padding(6)
-            .background(Theme.surface, in: .rect(cornerRadius: expanded ? 26 : 24, style: .continuous))
-            .clipShape(.rect(cornerRadius: expanded ? 26 : 24, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: expanded ? 26 : 24, style: .continuous).strokeBorder(Theme.line))
+            .background(Theme.surface, in: .rect(cornerRadius: expanded ? 26 : 28, style: .continuous))
+            .clipShape(.rect(cornerRadius: expanded ? 26 : 28, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: expanded ? 26 : 28, style: .continuous).strokeBorder(Theme.line))
         }
         .padding(.horizontal, 12)
         .padding(.top, 8)
@@ -1414,6 +1414,7 @@ struct Composer: View {
         )
         .animation(.snappy(duration: 0.25), value: suggestions.map(\.name))
         .animation(.snappy(duration: 0.25), value: canSend)
+        .animation(.snappy(duration: 0.25), value: showSend)
         .animation(.smooth(duration: 0.35), value: dictation.active)
         .sheet(isPresented: $attaching, onDismiss: {
             switch afterAttach {
@@ -1575,6 +1576,13 @@ struct Composer: View {
         }
     }
 
+    /// The round buttons: larger while the composer is one row (the user asked).
+    private var side: CGFloat { expanded ? 36 : 44 }
+
+    /// Resting with nothing to send, the composer has the mic alone at its right edge, easier to
+    /// hit (the user asked); Send (or Stop, while Claude works) comes in and moves it left.
+    private var showSend: Bool { expanded || focused || busy || canSend || dictation.active }
+
     private var canSend: Bool { dictation.phase == .recording || !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !images.isEmpty || !files.isEmpty }
 
     private func addFiles(_ urls: [URL]) {
@@ -1647,20 +1655,18 @@ struct Composer: View {
         } label: {
             ZStack {
                 if dictation.phase == .recording {
-                    Circle().fill(Theme.accent.opacity(0.28))
-                        .scaleEffect(1 + CGFloat(dictation.level) * 0.55)
-                        .animation(.easeOut(duration: 0.12), value: dictation.level)
+                    VoiceRing(dictation: dictation)
                     Circle().fill(Theme.accent)
-                    RoundedRectangle(cornerRadius: 3).fill(Theme.ground).frame(width: 12, height: 12)
+                    RoundedRectangle(cornerRadius: 3).fill(Theme.ground).frame(width: expanded ? 12 : 15, height: expanded ? 12 : 15)
                 } else if dictation.phase == .idle {
                     Circle().fill(Theme.raised)
-                    Image(systemName: "mic.fill").font(.ui(16, .semibold)).foregroundStyle(Theme.muted)
+                    Image(systemName: "mic.fill").font(.ui(expanded ? 16 : 20, .semibold)).foregroundStyle(Theme.muted)
                 } else {
                     Circle().fill(Theme.raised)
                     ProgressView().controlSize(.small).tint(Theme.accent)
                 }
             }
-            .frame(width: 36, height: 36)
+            .frame(width: side, height: side)
         }
         .accessibilityIdentifier("composer.mic")
         .accessibilityLabel(dictation.phase == .recording ? "Stop dictation" : "Dictate")
@@ -1669,18 +1675,18 @@ struct Composer: View {
     @ViewBuilder private var sendButton: some View {
         if busy && !canSend {
             Button(action: onStop) {
-                Image(systemName: "stop.fill").font(.ui(13, .bold))
+                Image(systemName: "stop.fill").font(.ui(expanded ? 13 : 15, .bold))
                     .foregroundStyle(Theme.text)
-                    .frame(width: 36, height: 36)
+                    .frame(width: side, height: side)
                     .background(Theme.raised, in: Circle())
                     .overlay(Circle().strokeBorder(Theme.accent.opacity(0.5)))
             }
             .transition(.scale.combined(with: .opacity))
         } else {
             Button(action: send) {
-                Image(systemName: "arrow.up").font(.ui(16, .bold))
+                Image(systemName: "arrow.up").font(.ui(expanded ? 16 : 19, .bold))
                     .foregroundStyle(canSend ? Theme.ground : Theme.faint)
-                    .frame(width: 36, height: 36)
+                    .frame(width: side, height: side)
                     .background(canSend ? AnyShapeStyle(Theme.aurora) : AnyShapeStyle(Theme.raised), in: Circle())
                     .shadow(color: canSend ? Theme.violet.opacity(0.45) : .clear, radius: 10, y: 2)
             }

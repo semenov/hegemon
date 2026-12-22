@@ -377,6 +377,9 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   pictures on the clipboard Paste posts them and the focused `Composer` attaches them (up to 4),
   otherwise the original runs. Cmd-V on the Mac too. `PasteImage` checks a picture and plain text
   (no server needed).
+- The composer at rest (one row) has 44 pt buttons, 36 with the keyboard up, and while it's empty
+  no Send: the mic is alone at the right edge, easier to hit (`showSend`; the user asked, Dec 22).
+  Focus, text, attachments, dictation, or Claude working (Stop) bring it in, and the mic moves left.
 - The composer's plus opens `AttachSheet` (the user wanted it more serious than a system menu, with
   the latest photos right there): a strip of the last 40 library photos (tap to pick, numbered in
   order, up to 4 per message), Files, Photos (the system picker) and Camera; press and hold a photo to see it whole only while the finger is down (`PeekArea`/`PeekOverlay`, UIKit over the window; the user didn't want a context menu). The panel goes
@@ -520,9 +523,13 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   answers (nothing lost to the round trip). The text shows in a panel of its own over the
   composer (`Views/DictationPanel.swift`; the user asked, Dec 22: in the field it was hard to
   see), and goes into the field on Stop; the cross drops it; what's heard is kept in `Drafts`
-  meanwhile. Each reading replaces the text at once, a plain Text. Tried the
-  same day and taken back (the user: it jumps, then: it's slower too): words as views that come in
-  one by one, glide and flash mint, and showing only what two readings agree on (~0.7 s later).
+  meanwhile. A bunch of words is typed out letter
+  by letter, evenly (`Typing`; the user asked: whole bunches came in jerks), starting at once; a
+  correction takes the old text's place with no effect. It types in an overlay on a box of
+  a set height: in the layout, each frame measured the composer's field again (6 fps with a long
+  text in it). Tried the same day and taken back (the
+  user: it jumps, then: it's slower too): words as views that glide and flash mint, and showing
+  only what two readings agree on (~0.7 s later).
   The panel's text isn't a
   ScrollView: following growing text, it left the last line cut in half; the layout holds the
   bottom and a drag pulls older lines back. After a part is committed the Mac answers with the
