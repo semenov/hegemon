@@ -11,10 +11,11 @@ import (
 // unpins, a message unarchives, and a rename takes the state along.
 func TestFolderState(t *testing.T) {
 	conf()
-	oldState, oldCfg, oldFolders := stateDir, cfg, folders
-	stateDir, folders = t.TempDir(), nil
+	emptyState(t)
+	oldCfg, oldFolders := cfg, folders
+	folders = nil
 	cfg.ProjectsDir = t.TempDir()
-	defer func() { stateDir, cfg, folders = oldState, oldCfg, oldFolders }()
+	defer func() { cfg, folders = oldCfg, oldFolders }()
 	os.MkdirAll(filepath.Join(stateDir, "chats"), 0o755)
 	for _, p := range []string{"alone", "talked"} {
 		os.MkdirAll(filepath.Join(cfg.ProjectsDir, p), 0o755)

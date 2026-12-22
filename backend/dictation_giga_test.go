@@ -10,8 +10,9 @@ import (
 
 // fakeGiga stands in for the model's process: a word per piece of audio; it dies after `drop`.
 func fakeGiga(t *testing.T, drop string) {
-	oldState, oldBy, oldNow := stateDir, conf().Dictation, gigaNow
-	stateDir, cfg.Dictation, gigaNow = t.TempDir(), "", nil
+	emptyState(t)
+	oldBy, oldNow := conf().Dictation, gigaNow
+	cfg.Dictation, gigaNow = "", nil
 	python := filepath.Join(gigaDir(), "venv", "bin", "python") // not gigaPython(): without this one, that's the real one
 	os.MkdirAll(filepath.Dir(python), 0o700)
 	os.WriteFile(python, []byte(`#!/usr/bin/env python3
@@ -31,7 +32,7 @@ for l in sys.stdin:
 			p.in.Close()
 			<-p.dead
 		}
-		stateDir, cfg.Dictation, gigaNow = oldState, oldBy, oldNow
+		cfg.Dictation, gigaNow = oldBy, oldNow
 	})
 }
 

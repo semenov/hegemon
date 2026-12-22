@@ -8,14 +8,11 @@ import (
 // A message folded into a running turn isn't echoed back: the next echo is matched by its text,
 // and an answer that ends with messages still "queued" settles them if Claude goes quiet.
 func TestQueuedSettles(t *testing.T) {
-	old := stateDir
-	stateDir = t.TempDir()
-	defer func() { stateDir = old }()
 	oldSettle := settleAfter
 	settleAfter = 50 * time.Millisecond
 	defer func() { settleAfter = oldSettle }()
 
-	c := newChat(ChatMeta{ID: "11111111-2222-4333-8444-666666666666", Project: "p"})
+	c := testChat(t, "11111111-2222-4333-8444-666666666666")
 	p := &claudeProc{}
 	c.proc = p
 	state := func(id string) string { c.mu.Lock(); defer c.mu.Unlock(); return c.item(id).State }

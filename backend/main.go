@@ -95,7 +95,7 @@ func serve() {
 	}
 	loadChats()
 	handleSignals()
-	go serveLocal()
+	go serveLocal(socketPath())
 	go reapIdle()
 	go watchBalance()
 	go describeLoop()

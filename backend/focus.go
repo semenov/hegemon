@@ -147,8 +147,7 @@ func cmdFresh(args []string) error {
 
 // ---- the server's side ----
 
-func serveLocal() {
-	path := socketPath()
+func serveLocal(path string) {
 	os.Remove(path) // the last server's
 	l, err := net.Listen("unix", path)
 	if err != nil {

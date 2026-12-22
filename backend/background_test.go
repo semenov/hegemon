@@ -12,11 +12,7 @@ import (
 // the outcome when each task ends, the chat's state lists what runs meanwhile, and the idle
 // reaper leaves Claude up while anything does.
 func TestBackgroundTasks(t *testing.T) {
-	old := stateDir
-	stateDir = t.TempDir()
-	defer func() { stateDir = old }()
-
-	c := newChat(ChatMeta{ID: "11111111-2222-4333-8444-777777777777", Project: "p"})
+	c := testChat(t, "11111111-2222-4333-8444-777777777777")
 	p := &claudeProc{}
 	c.proc = p
 	f, err := os.Open("testdata/background.jsonl")

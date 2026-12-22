@@ -36,9 +36,7 @@ func TestRedactor(t *testing.T) {
 }
 
 func TestSecrets(t *testing.T) {
-	old := stateDir
-	stateDir = t.TempDir()
-	defer func() { stateDir = old }()
+	emptyState(t)
 	proj, other := t.TempDir(), t.TempDir()
 	ids, err := addSecrets(proj, []string{" tok-one-1234\n", "tok two 'q' $x"})
 	if err != nil || len(ids) != 2 {

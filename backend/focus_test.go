@@ -23,9 +23,7 @@ func focusSetup(t *testing.T) (sent string) {
 	oldCfg := cfg
 	cfg = Config{ProjectsDir: projects, SketchesDir: filepath.Join(dir, "sketches"), PermissionMode: "auto"}
 	t.Setenv("PATH", dir+":/usr/bin:/bin")
-	old := stateDir
-	stateDir = filepath.Join(dir, "state")
-	os.MkdirAll(stateDir, 0o755)
+	emptyState(t)
 	t.Cleanup(func() {
 		for _, c := range allChats() {
 			c.mu.Lock()
@@ -40,7 +38,7 @@ func focusSetup(t *testing.T) (sent string) {
 		chatsMu.Lock()
 		chats = map[string]*Chat{}
 		chatsMu.Unlock()
-		stateDir, cfg = old, oldCfg
+		cfg = oldCfg
 	})
 	return sent
 }
@@ -174,7 +172,8 @@ func TestFresh(t *testing.T) {
 
 func TestLocalSocket(t *testing.T) {
 	focusSetup(t)
-	go serveLocal()
+	t.Setenv("HEGEMON_SOCKET", "") // run from a Hegemon chat, it's the real server's
+	go serveLocal(socketPath())
 	waitFor(t, "the socket", func() bool {
 		c, err := net.Dial("unix", socketPath())
 		if err == nil {

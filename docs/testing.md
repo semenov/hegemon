@@ -13,6 +13,10 @@ TOWER_E2E_LINK="$LINK" TOWER_SEND_CHAT=<id> TOWER_SEND_TEXT="..." go test -run T
 # TOWER_SEND_FILE=<path> (with TOWER_STATE) sends a file through the relay and checks the Mac saved it
 ```
 
+`go test -race ./...` in `backend/` is clean (Dec 22) and should stay so. Tests share one scratch
+state folder (`TestMain`, `emptyState`, `testChat` in `main_test.go`); never set `stateDir` in a
+test: a chat's save comes a second later, and test chats got into the user's own list that way.
+
 Debug launch args (Debug builds only): `-pairLink <link>`, `-openChat <id>|draft:<project>`,
 `-demoKeyboard YES` (opens then closes the keyboard, for recording), `-demoPaste <text>` (the pairing screen's field filled; the app must be unpaired), `-demoPicker YES` (keyboard,
 then the attach panel, then closes it), `-demoAttach YES` (two generated pictures in the composer; `-demoFile YES` adds a text file,

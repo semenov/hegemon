@@ -28,12 +28,15 @@ func TestDictation(t *testing.T) {
 	cfg.Dictation = engine
 	chat := os.Getenv("TOWER_DICT_CHAT") // a real chat, for its terms (read only)
 	if chat != "" {
-		loadChats()
+		if realStateDir != "" {
+			scratch := stateDir
+			stateDir = realStateDir
+			loadChats()
+			stateDir = scratch
+		} else {
+			loadChats()
+		}
 		t.Logf("terms: %s", chatTerms(chat))
-	}
-	if os.Getenv("TOWER_STATE") == "" { // not among the user's own dictations
-		defer func(old string) { stateDir = old }(stateDir)
-		stateDir = t.TempDir()
 	}
 	defer func() {
 		if p := gigaNow; p != nil {

@@ -8,9 +8,7 @@ import (
 
 // Deleting a chat takes it out of the list and keeps everything on disk.
 func TestDeleteKeepsFiles(t *testing.T) {
-	old := stateDir
-	stateDir = t.TempDir()
-	defer func() { stateDir = old }()
+	emptyState(t)
 
 	id := "11111111-2222-4333-8444-555555555555"
 	c := newChat(ChatMeta{ID: id, Project: "p"})
