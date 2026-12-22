@@ -36,6 +36,9 @@ struct DictationPanel: View {
                     .foregroundStyle(Theme.faint)
                     .opacity(finishing ? 0 : 1)
                 Spacer(minLength: 0)
+                #if !targetEnvironment(macCatalyst)
+                NoiseMenu(dictation: dictation)
+                #endif
                 Button(action: onDiscard) {
                     Image(systemName: "xmark")
                         .font(.ui(12, .bold))
@@ -208,5 +211,37 @@ struct VoiceRing: View {
         Circle().fill(Theme.accent.opacity(0.28))
             .scaleEffect(1 + CGFloat(dictation.level) * 0.55)
             .animation(.easeOut(duration: 0.12), value: dictation.level)
+    }
+}
+
+/// Against music, a TV and noise around (the user asked): Apple's voice processing, and the way
+/// to its Voice Isolation, which only the user can choose, and only while it records.
+private struct NoiseMenu: View {
+    let dictation: Dictation
+
+    var body: some View {
+        Menu {
+            Toggle(isOn: Binding(get: { dictation.reducesNoise }, set: { dictation.setReducesNoise($0) })) {
+                Text("Reduce background sound")
+                Text("Music, TV, noise")
+            }
+            if dictation.reducesNoise {
+                Button { Dictation.showMicModes() } label: {
+                    Text("Microphone mode…")
+                    Text("Choose Voice Isolation")
+                }
+            }
+        } label: {
+            Image(systemName: "slider.horizontal.3")
+                .font(.ui(12, .bold))
+                .foregroundStyle(dictation.reducesNoise ? Theme.accent : Theme.muted)
+                .frame(width: 30, height: 30)
+                .background(Theme.raised, in: Circle())
+                .contentShape(Circle().inset(by: -5))
+        }
+        .menuOrder(.fixed)
+        .disabled(dictation.phase != .recording)
+        .accessibilityIdentifier("dictation.noise")
+        .accessibilityLabel("Background sound")
     }
 }

@@ -21,6 +21,30 @@ final class Dictation {
 
     var active: Bool { phase != .idle }
 
+    /// Records through Apple's voice processing (calls use it): less music, TV and noise, and
+    /// iOS offers its microphone modes, Voice Isolation among them. Off unless chosen: Whisper
+    /// hears a clean room better as it is. Not on the Mac app.
+    private(set) var reducesNoise = UserDefaults.standard.bool(forKey: "dictationReducesNoise")
+
+    func setReducesNoise(_ on: Bool) {
+        guard on != reducesNoise else { return }
+        reducesNoise = on
+        UserDefaults.standard.set(on, forKey: "dictationReducesNoise")
+        Log.add("dictation: reduce background sound \(on)")
+        guard engine != nil else { return }
+        restartEngine(voice: on)
+    }
+
+    /// Changes how it records in the middle of a dictation; what's captured stays.
+    private func restartEngine(voice: Bool) {
+        stopEngine()
+        do { try startEngine(voice: voice) } catch {
+            guard voice else { fail(error.localizedDescription); return }
+            Log.add("dictation: voice processing failed: \(error.localizedDescription)")
+            do { try startEngine(voice: false) } catch { fail(error.localizedDescription) }
+        }
+    }
+
     @ObservationIgnored private var store: AppStore?
     @ObservationIgnored private var id: String?
     @ObservationIgnored private var engine: AVAudioEngine?
@@ -31,6 +55,8 @@ final class Dictation {
     @ObservationIgnored private var onEnd: ((String) -> Void)?
     @ObservationIgnored private let lock = NSLock()
     @ObservationIgnored nonisolated(unsafe) private var captured = Data() // filled on the audio thread
+    @ObservationIgnored nonisolated(unsafe) private var tapped = 0 // bytes from this engine
+    @ObservationIgnored private var configObserver: NSObjectProtocol?
 
     /// Starts. `onEnd` gets the text once, at the end: the final one, or after an error what
     /// was heard until then. Not after `cancel`.
@@ -56,7 +82,16 @@ final class Dictation {
             do {
                 // The microphone starts at once; what it hears before the Mac answers waits in
                 // `pending`, so the first words aren't lost to the round trip.
-                try startEngine()
+                lock.withLock { captured = Data() }
+                if reducesNoise {
+                    do { try startEngine(voice: true) } catch {
+                        Log.add("dictation: voice processing failed: \(error.localizedDescription)")
+                        stopEngine()
+                        try startEngine(voice: false)
+                    }
+                } else {
+                    try startEngine(voice: false)
+                }
                 phase = .recording
                 timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
                     MainActor.assumeIsolated { self?.flush(final: false) }
@@ -112,14 +147,13 @@ final class Dictation {
 
     // MARK: Microphone
 
-    private func startEngine() throws {
+    private func startEngine(voice: Bool) throws {
         #if DEBUG
         // -demoDictateFile <16 kHz mono wav>: the file instead of the microphone, at its pace
         // (for checking in the simulator without playing anything aloud).
         if let path = UserDefaults.standard.string(forKey: "demoDictateFile"),
            let wav = FileManager.default.contents(atPath: path), wav.count > 44 {
             var pcm = wav.dropFirst(44)
-            lock.withLock { captured = Data() }
             Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] t in
                 MainActor.assumeIsolated {
                     guard let self, self.phase == .recording || self.phase == .starting, !pcm.isEmpty else { t.invalidate(); return }
@@ -135,20 +169,46 @@ final class Dictation {
         #endif
         #if !targetEnvironment(macCatalyst)
         let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.record, mode: .measurement, options: [.allowBluetoothHFP])
+        if voice {
+            try session.setCategory(.playAndRecord, mode: .voiceChat, options: [.allowBluetoothHFP, .defaultToSpeaker])
+        } else {
+            try session.setCategory(.record, mode: .measurement, options: [.allowBluetoothHFP])
+        }
         try session.setActive(true)
         #endif
         let engine = AVAudioEngine()
         let input = engine.inputNode
-        let inFormat = input.outputFormat(forBus: 0)
+        #if !targetEnvironment(macCatalyst)
+        if voice {
+            try input.setVoiceProcessingEnabled(true) // changes the format: before reading it
+            input.voiceProcessingOtherAudioDuckingConfiguration = .init(enableAdvancedDucking: false, duckingLevel: .min)
+            _ = engine.mainMixerNode // voice processing runs input and output together
+        }
+        #endif
+        let tapFormat = input.outputFormat(forBus: 0)
+        // Voice processing may give several channels, the clean voice in the first.
+        let first = voice && tapFormat.channelCount > 1
+        guard let inFormat = first ? AVAudioFormat(standardFormatWithSampleRate: tapFormat.sampleRate, channels: 1) : tapFormat else {
+            throw DictationError(errorDescription: "No microphone")
+        }
         guard inFormat.sampleRate > 0,
               let outFormat = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 16000, channels: 1, interleaved: true),
               let converter = AVAudioConverter(from: inFormat, to: outFormat) else {
             throw DictationError(errorDescription: "No microphone")
         }
-        lock.withLock { captured = Data() }
-        input.installTap(onBus: 0, bufferSize: 2048, format: inFormat) { [weak self] buf, _ in
+        lock.withLock { tapped = 0 }
+        input.installTap(onBus: 0, bufferSize: 2048, format: tapFormat) { [weak self] tapBuf, _ in
             guard let self else { return }
+            var buf = tapBuf
+            if first {
+                guard let from = tapBuf.floatChannelData?[0],
+                      let mono = AVAudioPCMBuffer(pcmFormat: inFormat, frameCapacity: tapBuf.frameLength),
+                      let to = mono.floatChannelData?[0] else { return }
+                let step = tapBuf.stride
+                for i in 0..<Int(tapBuf.frameLength) { to[i] = from[i * step] }
+                mono.frameLength = tapBuf.frameLength
+                buf = mono
+            }
             let ratio = outFormat.sampleRate / inFormat.sampleRate
             let cap = AVAudioFrameCount(Double(buf.frameLength) * ratio) + 32
             guard let out = AVAudioPCMBuffer(pcmFormat: outFormat, frameCapacity: cap) else { return }
@@ -164,16 +224,46 @@ final class Dictation {
             var peak: Int32 = 0
             for i in 0..<n { peak = max(peak, abs(Int32(p[i]))) }
             let data = Data(bytes: p, count: n * 2)
-            self.lock.withLock { self.captured.append(data) }
+            self.lock.withLock { self.captured.append(data); self.tapped += data.count }
             let lvl = min(1, Float(peak) / 12000)
             DispatchQueue.main.async { self.level = self.level * 0.5 + lvl * 0.5 }
         }
         engine.prepare()
         try engine.start()
         self.engine = engine
+        guard voice else { return }
+        Log.add("dictation: voice processing on, \(tapFormat.channelCount) ch \(Int(tapFormat.sampleRate)) Hz, mode \(Self.micMode)")
+        // Another microphone mode or a headset can stop the engine: start again.
+        configObserver = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.engine === engine, !engine.isRunning, self.phase == .recording else { return }
+                Log.add("dictation: the audio setup changed, mode \(Self.micMode)")
+                self.restartEngine(voice: true)
+            }
+        }
+        // If it gives no sound at all, the plain microphone takes over.
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2))
+            guard let self, self.engine === engine, self.phase == .recording, self.lock.withLock({ self.tapped }) == 0 else { return }
+            Log.add("dictation: voice processing gave no sound, back to the plain microphone")
+            self.restartEngine(voice: false)
+        }
     }
 
+    /// iOS's microphone mode in use, by name.
+    static var micMode: String {
+        switch AVCaptureDevice.activeMicrophoneMode {
+        case .voiceIsolation: "Voice Isolation"
+        case .wideSpectrum: "Wide Spectrum"
+        default: "Standard"
+        }
+    }
+
+    /// iOS's own panel with the microphone modes: an app can open it but not choose.
+    static func showMicModes() { AVCaptureDevice.showSystemUserInterface(.microphoneModes) }
+
     private func stopEngine() {
+        if let o = configObserver { NotificationCenter.default.removeObserver(o); configObserver = nil }
         engine?.inputNode.removeTap(onBus: 0)
         engine?.stop()
         engine = nil
