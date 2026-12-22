@@ -12,8 +12,9 @@ import (
 func fakeGiga(t *testing.T, drop string) {
 	oldState, oldBy, oldNow := stateDir, conf().Dictation, gigaNow
 	stateDir, cfg.Dictation, gigaNow = t.TempDir(), "", nil
-	os.MkdirAll(filepath.Dir(gigaPython()), 0o700)
-	os.WriteFile(gigaPython(), []byte(`#!/usr/bin/env python3
+	python := filepath.Join(gigaDir(), "venv", "bin", "python") // not gigaPython(): without this one, that's the real one
+	os.MkdirAll(filepath.Dir(python), 0o700)
+	os.WriteFile(python, []byte(`#!/usr/bin/env python3
 import json,sys
 n=0
 print('{"ready":true}',flush=True)

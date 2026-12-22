@@ -32,8 +32,9 @@ const (
 	gigaIdle  = 3 * time.Hour // it takes ~2 GB, and 4 s to start
 )
 
+// gigaDir is this server's own: the script and the log. The model may be another one's (installed).
 func gigaDir() string    { return filepath.Join(stateDir, "gigaam") }
-func gigaPython() string { return filepath.Join(gigaDir(), "venv", "bin", "python") }
+func gigaPython() string { return installed("gigaam", "venv", "bin", "python") }
 
 type gigaMsg struct {
 	Ready bool   `json:"ready"`
@@ -81,11 +82,14 @@ func ensureGiga() (*gigaProc, error) {
 			return p, nil
 		}
 	}
+	if err := os.MkdirAll(gigaDir(), 0o700); err != nil {
+		return nil, err
+	}
 	script := filepath.Join(gigaDir(), "serve.py")
 	if err := os.WriteFile(script, []byte(gigaScript), 0o600); err != nil {
 		return nil, err
 	}
-	cmd := exec.Command(gigaPython(), "-I", "-u", script, filepath.Join(gigaDir(), "models"))
+	cmd := exec.Command(gigaPython(), "-I", "-u", script, installed("gigaam", "models"))
 	cmd.Dir = gigaDir()
 	in, err := cmd.StdinPipe()
 	if err != nil {

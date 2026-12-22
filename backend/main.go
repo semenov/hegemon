@@ -100,7 +100,7 @@ func serve() {
 	go watchBalance()
 	go describeLoop()
 	go modelsLoop()
-	if useGiga() { // so the first dictation doesn't wait for the model
+	if useGiga() && os.Getenv("TOWER_STATE") == "" { // so the first dictation doesn't wait for the model; a scratch server loads it when asked
 		go ensureGiga()
 	}
 	pushSender()

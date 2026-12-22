@@ -64,7 +64,7 @@ func openaiKey() string {
 	return strings.TrimSpace(string(b))
 }
 
-// mayPay: tests and scratch servers (TOWER_STATE) dictate with Whisper, for free, unless
+// mayPay: tests and scratch servers (TOWER_STATE) dictate with GigaAM, for free, unless
 // TOWER_DICT_OPENAI=1 says it's OpenAI that is being worked on (the user asked, Dec 22).
 func mayPay() bool {
 	return os.Getenv("TOWER_DICT_OPENAI") == "1" || !testing.Testing() && os.Getenv("TOWER_STATE") == ""

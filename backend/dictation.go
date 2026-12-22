@@ -83,7 +83,17 @@ func whisperModel() string {
 	if m := conf().WhisperModel; m != "" {
 		return expandHome(m)
 	}
-	return filepath.Join(stateDir, "models", "ggml-large-v3-turbo-q5_0.bin")
+	return installed("models", "ggml-large-v3-turbo-q5_0.bin")
+}
+
+// installed finds a model's file in the state folder, or else in the real server's: tests and
+// scratch servers (TOWER_STATE) use the same models without linking them.
+func installed(path ...string) string {
+	p := filepath.Join(append([]string{stateDir}, path...)...)
+	if _, err := os.Stat(p); err == nil {
+		return p
+	}
+	return filepath.Join(append([]string{homeDir, "Library", "Application Support", "hegemon"}, path...)...)
 }
 
 func whisperURL() string { return fmt.Sprintf("http://127.0.0.1:%d", whisperPort()) }

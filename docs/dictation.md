@@ -12,8 +12,11 @@
   what turns up. When it fails, Whisper goes on. ElevenLabs' Scribe v3 Live ($0.22 an hour) lost: it
   rewrites all the time and writes every "э-э-э"; with `no_verbatim` it drops real words. Soniox
   ($0.12 an hour) wasn't tried: its least top-up is $10. `"dictation"` in the config: empty is
-  GigaAM, `"openai"`, `"whisper"`. `TestGiga*` run against a stand-in process; for the real one give
-  `TestDictation` a scratch `TOWER_STATE` with `gigaam` linked there.
+  GigaAM, `"openai"`, `"whisper"`. Tests and scratch servers use the real GigaAM too (the user
+  asked, Dec 22; it was Whisper): with no `gigaam` or `models` in their `TOWER_STATE` they take the
+  installed ones (`installed`), nothing to link, and a scratch server loads the model at the first
+  dictation, not at its start. `TestDictation` fails if Whisper had to step in, and keeps nothing
+  in the real archive. `TestGiga*` run against a stand-in process.
   With `"dictation": "openai"` (the default for a few hours on Dec 22) they go to OpenAI's
   `gpt-live-transcribe` (`backend/dictation_live.go`; the key in `~/.openai_token`, $0.017 a
   minute): words come as they're said and shown ones are never rewritten, "commit" and "Claude"
@@ -21,11 +24,10 @@
   not to send the chat's hints (`chatTerms`), so never add anything from a chat. On any failure
   (no network, no money, a dropped connection, no final text in 8 s) the same dictation goes on
   with Whisper, below, from its start; the log says which one did it. **Tests don't spend money on OpenAI** (the user asked, Dec 22): under `go test` and on
-  a scratch server (`TOWER_STATE` set) dictation is Whisper's (`mayPay`). Only when OpenAI's
+  a scratch server (`TOWER_STATE` set) OpenAI is off (`mayPay`). Only when OpenAI's
   dictation itself is being worked on, set `TOWER_DICT_OPENAI=1`, on short clips, and say what it
-  cost. `TestLive*` run against a fake server, for free; `TOWER_DICT_URL=ws://127.0.0.1:1` checks
-  the fallback; give `TestDictation` a
-  scratch `TOWER_STATE` (with `models` linked there), or its clips land in the real archive.
+  cost. `TestLive*` run against a fake server, for free; `TOWER_DICT_OPENAI=1
+  TOWER_DICT_URL=ws://127.0.0.1:1` with `TestDictation` checks the fallback to Whisper, for free.
   Quiet isn't sent to either live model (`backend/dictation_gate.go`; the user asked, Dec 22): their TV was
   written down as their words when they stopped to think. Their voice is at -30...-45 dB, the TV at
   -57...-68, the line at -50 (`"dictation_gate"` in the config); 0.3 s before a voice and 0.8 s
