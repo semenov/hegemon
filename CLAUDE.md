@@ -378,7 +378,8 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   otherwise the original runs. Cmd-V on the Mac too. `PasteImage` checks a picture and plain text
   (no server needed).
 - The composer at rest (one row) has 44 pt buttons, 36 with the keyboard up, and while it's empty
-  no Send: the mic is alone at the right edge, easier to hit (`showSend`; the user asked, Dec 22).
+  no Send: the mic is alone at the right edge, easier to hit (`showSend`; the user asked, Dec 22),
+  in the gradient (`micBright`) until there's something to send.
   Focus, text, attachments, dictation, or Claude working (Stop) bring it in, and the mic moves left.
 - The composer's plus opens `AttachSheet` (the user wanted it more serious than a system menu, with
   the latest photos right there): a strip of the last 40 library photos (tap to pick, numbered in

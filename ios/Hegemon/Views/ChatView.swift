@@ -1583,6 +1583,10 @@ struct Composer: View {
     /// hit (the user asked); Send (or Stop, while Claude works) comes in and moves it left.
     private var showSend: Bool { expanded || focused || busy || canSend || dictation.active }
 
+    /// At rest the mic is the main button and has its colors (the user asked); with something to
+    /// send, Send has them.
+    private var micBright: Bool { !expanded && !canSend }
+
     private var canSend: Bool { dictation.phase == .recording || !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !images.isEmpty || !files.isEmpty }
 
     private func addFiles(_ urls: [URL]) {
@@ -1659,8 +1663,10 @@ struct Composer: View {
                     Circle().fill(Theme.accent)
                     RoundedRectangle(cornerRadius: 3).fill(Theme.ground).frame(width: expanded ? 12 : 15, height: expanded ? 12 : 15)
                 } else if dictation.phase == .idle {
-                    Circle().fill(Theme.raised)
-                    Image(systemName: "mic.fill").font(.ui(expanded ? 16 : 20, .semibold)).foregroundStyle(Theme.muted)
+                    Circle().fill(micBright ? AnyShapeStyle(Theme.aurora) : AnyShapeStyle(Theme.raised))
+                        .shadow(color: micBright ? Theme.violet.opacity(0.45) : .clear, radius: 10, y: 2)
+                    Image(systemName: "mic.fill").font(.ui(expanded ? 16 : 20, .semibold))
+                        .foregroundStyle(micBright ? Theme.ground : Theme.muted)
                 } else {
                     Circle().fill(Theme.raised)
                     ProgressView().controlSize(.small).tint(Theme.accent)
