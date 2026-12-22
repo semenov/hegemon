@@ -5,8 +5,8 @@ import SwiftUI
 /// out letter by letter (`Typing`), and a correction just takes the old text's place.
 struct DictationText: View {
     let dictation: Dictation
-    /// What the field already had: shown before the new words, dimmer.
-    let before: String
+    /// What the field already had, around the new words: shown dimmer.
+    let splice: Splice
 
     @State private var typing = Typing()
     @State private var textHeight: CGFloat = 0
@@ -24,10 +24,19 @@ struct DictationText: View {
     private var finishing: Bool { dictation.phase == .finishing }
 
     private var lead: Text {
-        let t = before.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !t.isEmpty else { return Text(verbatim: "") }
-        return Text(verbatim: (t.count > 300 ? "…" + t.suffix(300) : t) + " ").foregroundStyle(Theme.muted)
+        let t = splice.before + splice.gapBefore
+        guard t.contains(where: { !$0.isWhitespace }) else { return Text(verbatim: "") }
+        return Text(verbatim: t.count > 300 ? "…" + t.suffix(300) : t).foregroundStyle(Theme.muted)
     }
+
+    /// Only the start of it: the box holds its bottom, and the new words are to be seen.
+    private var tail: Text {
+        let t = splice.gapAfter + splice.after
+        guard t.contains(where: { !$0.isWhitespace }) else { return Text(verbatim: "") }
+        return Text(verbatim: t.count > 90 ? t.prefix(90) + "…" : t).foregroundStyle(Theme.muted)
+    }
+
+    private var said: String { splice.fit(dictation.heard, isWord: FieldCursor.isWord) }
 
     var body: some View {
             // Not a ScrollView: following a text that grows, it stopped short and left the last
@@ -39,7 +48,7 @@ struct DictationText: View {
             .frame(height: min(max(textHeight, 32), Self.maxText))
             .overlay(alignment: .top) {
                 TimelineView(.animation(paused: !typing.running)) { ctx in
-                    (lead + (typing.isEmpty ? Text("Speak…").foregroundStyle(Theme.faint) : Text(typing.text(at: ctx.date))))
+                    (lead + (typing.isEmpty ? Text("Speak…").foregroundStyle(Theme.faint) : Text(typing.text(at: ctx.date))) + tail)
                         .font(.ui(20))
                         .lineSpacing(3)
                         .contentTransition(.identity)
@@ -81,7 +90,7 @@ struct DictationText: View {
             .accessibilityLabel(dictation.heard)
             .accessibilityIdentifier("dictation.text")
         .animation(.smooth(duration: 0.3), value: finishing)
-        .onChange(of: dictation.heard, initial: true) { typing.take(dictation.heard, at: .now, instantly: reduceMotion) }
+        .onChange(of: dictation.heard, initial: true) { typing.take(said, at: .now, instantly: reduceMotion) }
         .task(id: typing.ends) { // rests once all is typed
             guard typing.running else { return }
             try? await Task.sleep(for: .seconds(max(0, typing.ends.timeIntervalSinceNow) + 0.05))

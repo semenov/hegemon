@@ -550,9 +550,14 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   it and wrote everything in lowercase without full stops. The microphone starts before the Mac
   answers (nothing lost to the round trip). The composer's box itself becomes
   the dictation (`DictationText`, `DictationStatus` in `Views/DictationPanel.swift`): large text in
-  place of the field (what the field had comes first, dimmer), a row with the cross, the voice's
+  place of the field, a row with the cross, the voice's
   bars and time, Stop and Send. In the field as it was, it was hard to see; a panel over the empty
-  field looked silly (the user, Dec 22). Stop puts the text into the field, the cross drops it; what's heard is kept in `Drafts`
+  field looked silly (the user, Dec 22). The words go where the cursor was when the mic was tapped,
+  or replace the selection (`Splice`, the user asked, Dec 22; `FieldCursor` reads UITextView's own
+  range, SwiftUI's TextSelection keeps stale indices), the text around shown dimmer; there, in the
+  middle of a sentence, a Russian word loses its capital (unless only the capitalized form is in
+  iOS's dictionary: a name) and the words their last full stop. At the end of the text they go in as
+  heard. `DictationPanel/testCursor` and `testSelected`. Stop puts the text into the field, the cross drops it; what's heard is kept in `Drafts`
   meanwhile. A bunch of words is typed out letter
   by letter, evenly (`Typing`; the user asked: whole bunches came in jerks), starting at once; a
   correction takes the old text's place with no effect. Whisper re-reads up to 20 s

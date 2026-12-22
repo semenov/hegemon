@@ -3,6 +3,69 @@ import XCTest
 /// Dictation in the composer's box: the cross drops what was said, Stop puts it into the field.
 /// TEST_RUNNER_TOWER_CHAT=<id>, TEST_RUNNER_TOWER_WAV=<16 kHz mono wav, 25 s or more>.
 final class DictationPanel: XCTestCase {
+    /// The words go where the cursor is.
+    func testCursor() throws {
+        let env = ProcessInfo.processInfo.environment
+        let app = XCUIApplication()
+        app.launchArguments += ["-openChat", env["TOWER_CHAT"] ?? "", "-demoDictateFile", env["TOWER_WAV"] ?? ""]
+        app.launch()
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
+        if allow.waitForExistence(timeout: 2) { allow.tap() }
+        let field = app.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        sleep(1)
+        field.typeKey("a", modifierFlags: .command) // what an earlier run left
+        field.typeText("one two")
+        for _ in 0..<4 { field.typeKey(.leftArrow, modifierFlags: []) } // before " two"
+        app.buttons["composer.mic"].tap()
+        XCTAssertTrue(app.buttons["dictation.discard"].waitForExistence(timeout: 5))
+        sleep(6)
+        if let dir = env["TOWER_SHOTS"] {
+            try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir).appendingPathComponent("cursor.png"))
+        }
+        app.buttons["composer.mic"].tap()
+        XCTAssertTrue(app.buttons["dictation.discard"].waitForNonExistence(timeout: 30))
+        sleep(1)
+        let got = field.value as? String ?? ""
+        print("CURSOR: \(got)")
+        XCTAssertTrue(got.hasPrefix("one ") && got.hasSuffix(" two") && got.count > 15, got)
+    }
+
+    /// What's selected gives way to the words.
+    func testSelected() throws {
+        let env = ProcessInfo.processInfo.environment
+        let app = XCUIApplication()
+        app.launchArguments += ["-openChat", env["TOWER_CHAT"] ?? "", "-demoDictateFile", env["TOWER_WAV"] ?? ""]
+        app.launch()
+        func shot(_ name: String) {
+            if let dir = env["TOWER_SHOTS"] {
+                try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir).appendingPathComponent(name + ".png"))
+            }
+        }
+        let field = app.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        sleep(1)
+        field.typeKey("a", modifierFlags: .command)
+        field.typeText("wrong right")
+        // A double tap selects the word and brings up the Copy/Paste menu, as a finger does.
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 30, dy: 0)).doubleTap()
+        sleep(1)
+        shot("selected1")
+        app.buttons["composer.mic"].tap()
+        sleep(1)
+        shot("selected2")
+        XCTAssertTrue(app.buttons["dictation.discard"].waitForExistence(timeout: 5))
+        sleep(3)
+        app.buttons["composer.mic"].tap()
+        XCTAssertTrue(app.buttons["dictation.discard"].waitForNonExistence(timeout: 30))
+        sleep(1)
+        let all = field.value as? String ?? ""
+        print("SELECTED: \(all)")
+        XCTAssertFalse(all.contains("wrong") || !all.hasSuffix(" right") || all.count < 15, all)
+    }
+
     func testPanel() throws {
         let env = ProcessInfo.processInfo.environment
         let app = XCUIApplication()

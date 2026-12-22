@@ -1112,6 +1112,8 @@ struct Composer: View {
     /// Where the unsent text is kept (`Drafts`).
     private var draftKey: String { chatID ?? "new:" + project }
     @State private var dictation = Dictation()
+    /// Where the dictated words go: the cursor when the microphone was tapped.
+    @State private var splice = Splice("")
     /// Send pressed while dictating: send once the final text is in.
     @State private var sendAfterDictation = false
     @Environment(\.scenePhase) private var scenePhase
@@ -1337,7 +1339,7 @@ struct Composer: View {
                 }
                 // Dictating, the box shows the words being heard instead of the field.
                 if dictation.active {
-                    DictationText(dictation: dictation, before: text)
+                    DictationText(dictation: dictation, splice: splice)
                         .padding(.horizontal, 10).padding(.top, 6)
                         // One text goes before the other comes: together they were a tangle.
                         .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.1)),
@@ -1372,7 +1374,7 @@ struct Composer: View {
                         .padding(.vertical, expanded ? 8 : max(2, (side - Fonts.ui(17).lineHeight) / 2))
                         .padding(.leading, expanded ? 8 : 0)
                         .tint(Theme.accent)
-                        .disabled(dictation.active) // what's dictated goes after its text
+                        .disabled(dictation.active) // what's dictated goes into its text (`splice`)
                         // Folded, not removed: it's the same field after.
                         .opacity(dictation.active ? 0 : 1)
                         .animation(dictation.active ? .easeOut(duration: 0.1) : .easeOut(duration: 0.2).delay(0.12), value: dictation.active)
@@ -1514,7 +1516,7 @@ struct Composer: View {
             let secs = UserDefaults.standard.double(forKey: "demoDictate")
             guard secs > 0 else { return }
             try? await Task.sleep(for: .seconds(3))
-            dictate()
+            if dictation.phase == .idle { dictate() }
             try? await Task.sleep(for: .seconds(secs))
             dictation.finish()
         }
@@ -1670,13 +1672,14 @@ struct Composer: View {
     }
 
     private func dictate() {
+        splice = Splice(text, at: focused ? FieldCursor.range(in: text) : nil)
         dictation.start(store: store, chat: chatID) { said in text = with(said) }
     }
 
-    /// The field's text with what was dictated after it.
+    /// The field's text with what was dictated in its place. Nothing heard changes nothing: what
+    /// was selected stays.
     private func with(_ said: String) -> String {
-        guard !said.isEmpty else { return text }
-        return text.isEmpty || text.hasSuffix(" ") || text.hasSuffix("\n") ? text + said : text + " " + said
+        said.isEmpty ? text : splice.text(splice.fit(said, isWord: FieldCursor.isWord))
     }
 
     /// Dictation: tap to talk, the text grows in the box (`DictationText`) as the Mac's
