@@ -69,6 +69,8 @@ xcrun devicectl device process launch --device 00008140-0011744E3EDB001C --termi
 xcodebuild -scheme Hegemon -configuration Debug -destination 'platform=macOS,variant=Mac Catalyst' -derivedDataPath build/mac -allowProvisioningUpdates build
 pkill -f Applications/Hegemon.app; rm -rf /Applications/Hegemon.app && ditto build/mac/Build/Products/Debug-maccatalyst/Hegemon.app /Applications/Hegemon.app && touch /Applications/Hegemon.app && open /Applications/Hegemon.app
 # (touch: ditto keeps the build's dates, and the Dock kept the Dec 7 icon cached by them)
+# (that pkill -f also kills background jobs of the same shell command, their command line has the
+# path in it: install on the phone in a separate command)
 cd backend && go build -o hegemon . && go vet ./...   # then `make install` from the root for the real one
 cd relay && go test -race ./... && homebase deploy      # the relay, to hegemon.semenov.ai on thor
 ```
