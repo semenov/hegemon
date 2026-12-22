@@ -1112,8 +1112,6 @@ struct Composer: View {
     /// Where the unsent text is kept (`Drafts`).
     private var draftKey: String { chatID ?? "new:" + project }
     @State private var dictation = Dictation()
-    /// The text before dictation started; what's dictated goes after it.
-    @State private var dictationBase = ""
     /// Send pressed while dictating: send once the final text is in.
     @State private var sendAfterDictation = false
     @Environment(\.scenePhase) private var scenePhase
@@ -1294,6 +1292,15 @@ struct Composer: View {
                 .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.line))
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
+            if dictation.active {
+                DictationPanel(dictation: dictation) {
+                    Haptics.tap()
+                    sendAfterDictation = false
+                    dictation.cancel()
+                    Drafts.keep(text, for: draftKey)
+                }
+                .transition(.scale(scale: 0.94, anchor: .bottom).combined(with: .opacity).combined(with: .offset(y: 16)))
+            }
             // One text field in a fixed place, so focus survives the switch: with the keyboard
             // up the buttons move to a row of their own under the text.
             VStack(alignment: .leading, spacing: 0) {
@@ -1341,7 +1348,7 @@ struct Composer: View {
                     if !expanded {
                         plusButton.matchedGeometryEffect(id: "plus", in: ns)
                     }
-                    TextField(dictation.active && text.isEmpty ? "Listening…" : busy ? "Queue a message" : ModelInfo.isOpenRouter(model?.id ?? "") ? "Message " + (model?.label ?? "") : "Message Claude", text: $text, axis: .vertical)
+                    TextField(busy ? "Queue a message" : ModelInfo.isOpenRouter(model?.id ?? "") ? "Message " + (model?.label ?? "") : "Message Claude", text: $text, axis: .vertical)
                         .font(.ui(17))
                         .foregroundStyle(Theme.text)
                         .lineLimit(expanded ? 1...10 : 1...3)
@@ -1366,31 +1373,8 @@ struct Composer: View {
                         .padding(.vertical, expanded ? 8 : max(2, (36 - Fonts.ui(17).lineHeight) / 2))
                         .padding(.leading, expanded ? 8 : 0)
                         .tint(Theme.accent)
-                        .disabled(dictation.active) // the text is the Mac's until it's final
-                        // While dictating, the newest words: the field would show the first lines.
-                        .opacity(dictation.active ? 0 : 1)
-                        .overlay(alignment: .bottomLeading) {
-                            if dictation.active {
-                                // All of it, bottom-aligned in the field's box and clipped: the
-                                // last lines show whole (truncationMode cut the middle instead).
-                                Text(text.isEmpty ? "Listening…" : text)
-                                    .font(.ui(17))
-                                    .foregroundStyle(text.isEmpty ? Theme.faint : Theme.text)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .padding(.vertical, expanded ? 8 : max(2, (36 - Fonts.ui(17).lineHeight) / 2))
-                                    .padding(.leading, expanded ? 8 : 0)
-                                    .frame(maxHeight: .infinity, alignment: .bottom)
-                                    .clipped()
-                                    .mask { // the line cut at the top fades out
-                                        VStack(spacing: 0) {
-                                            LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 10)
-                                            Rectangle()
-                                        }
-                                    }
-                                    .allowsHitTesting(false)
-                            }
-                        }
+                        .disabled(dictation.active) // what's dictated goes after its text
+                        .opacity(dictation.active ? 0.5 : 1)
                     if !expanded {
                         micButton.matchedGeometryEffect(id: "mic", in: ns)
                         sendButton.matchedGeometryEffect(id: "send", in: ns)
@@ -1430,6 +1414,7 @@ struct Composer: View {
         )
         .animation(.snappy(duration: 0.25), value: suggestions.map(\.name))
         .animation(.snappy(duration: 0.25), value: canSend)
+        .animation(.smooth(duration: 0.35), value: dictation.active)
         .sheet(isPresented: $attaching, onDismiss: {
             switch afterAttach {
             case .library: picking = true
@@ -1481,11 +1466,18 @@ struct Composer: View {
         .onChange(of: dictation.phase) {
             if dictation.phase == .idle, sendAfterDictation {
                 sendAfterDictation = false
-                send()
+                if dictation.error == nil { send() } // cut short by an error: look at it first
             }
         }
         .onChange(of: scenePhase) { if scenePhase == .background { dictation.finish() } }
-        .onDisappear { dictation.cancel() }
+        // What's heard is kept with the unsent text, in case the app goes before Stop.
+        .onChange(of: dictation.heard) { if dictation.active { Drafts.keep(with(dictation.heard), for: draftKey) } }
+        .onDisappear {
+            guard dictation.active else { return }
+            text = with(dictation.heard)
+            dictation.cancel()
+            Drafts.keep(text, for: draftKey)
+        }
         .alert("Dictation", isPresented: Binding(get: { dictation.error != nil }, set: { if !$0 { dictation.error = nil } })) {
             Button("OK", role: .cancel) { sendAfterDictation = false }
         } message: { Text(dictation.error ?? "") }
@@ -1510,8 +1502,7 @@ struct Composer: View {
             let secs = UserDefaults.standard.double(forKey: "demoDictate")
             guard secs > 0 else { return }
             try? await Task.sleep(for: .seconds(3))
-            dictationBase = text
-            dictation.start(store: store, chat: chatID) { said in text = dictationBase + said }
+            dictate()
             try? await Task.sleep(for: .seconds(secs))
             dictation.finish()
         }
@@ -1631,18 +1622,24 @@ struct Composer: View {
         picks = []
     }
 
-    /// Dictation: tap to talk, the text grows in the field as the Mac's Whisper hears it; tap
-    /// again to stop (or send, which stops first). Mint while it listens, the ring follows
+    private func dictate() {
+        dictation.start(store: store, chat: chatID) { said in text = with(said) }
+    }
+
+    /// The field's text with what was dictated after it.
+    private func with(_ said: String) -> String {
+        guard !said.isEmpty else { return text }
+        return text.isEmpty || text.hasSuffix(" ") || text.hasSuffix("\n") ? text + said : text + " " + said
+    }
+
+    /// Dictation: tap to talk, the text grows in the panel above (`DictationPanel`) as the Mac's
+    /// Whisper hears it; tap again to stop, which puts it into the field (or send, which stops first). Mint while it listens, the ring follows
     /// the voice.
     private var micButton: some View {
         Button {
             switch dictation.phase {
             case .idle:
-                let t = text
-                dictationBase = t.isEmpty || t.hasSuffix(" ") || t.hasSuffix("\n") ? t : t + " "
-                dictation.start(store: store, chat: chatID) { said in
-                    text = dictationBase + said
-                }
+                dictate()
             case .recording: dictation.finish()
             case .starting: dictation.cancel()
             case .finishing: break

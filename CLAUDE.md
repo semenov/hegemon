@@ -517,8 +517,16 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   Past 20 s it commits a part at the quietest moment, so a pass re-reads only the tail. The hint
   (`chatTerms`) is the chat's code words, written as a sentence: as a bare list, Whisper copied
   it and wrote everything in lowercase without full stops. The microphone starts before the Mac
-  answers (nothing lost to the round trip). While dictating the field is covered by a Text with
-  its last lines (truncationMode cut the middle). The Mac app needs the audio-input entitlement
+  answers (nothing lost to the round trip). The text shows in a panel of its own over the
+  composer (`Views/DictationPanel.swift`; the user asked, Dec 22: in the field it was hard to
+  see), and goes into the field on Stop; the cross drops it; what's heard is kept in `Drafts`
+  meanwhile. Each word is a view with an identity kept by a diff (`SpokenWords.merge`, case and
+  punctuation ignored), new ones are let out one by one, mint at first. The panel's text isn't a
+  ScrollView: following growing text, it left the last line cut in half; the layout holds the
+  bottom and a drag pulls older lines back. After a part is committed the Mac answers with the
+  text from before it (`settling`) until the tail is read again, or the last lines vanished for a
+  moment. `DictationPanel` drives it (`TEST_RUNNER_TOWER_WAV=<16 kHz mono wav, 25 s or more, a
+  plain 44-byte header>`; `say -v Milena -o` makes one silently). The Mac app needs the audio-input entitlement
   (hardened runtime, `HegemonMac.entitlements`). `-demoDictate <s> -demoDictateFile <wav>` (Debug)
   dictates a file in the simulator; don't play test audio through the speakers (the user hears
   it). `TOWER_DICT_WAV=<wav> [TOWER_DICT_CHAT=<id>] go test -run TestDictation -v` streams one

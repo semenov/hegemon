@@ -4,7 +4,8 @@ import UIKit
 
 /// Dictation: the microphone goes to the Mac in half-second pieces (16 kHz mono 16-bit PCM),
 /// the Mac's Whisper answers each with the text so far (backend/dictation.go), so the text grows
-/// in the composer while you speak. Stop sends the rest and waits for the final, careful text.
+/// in the panel over the composer (`DictationPanel`) while you speak. Stop sends the rest and
+/// waits for the final, careful text, which goes into the field.
 @MainActor @Observable
 final class Dictation {
     enum Phase: Equatable { case idle, starting, recording, finishing }
@@ -13,6 +14,9 @@ final class Dictation {
     /// Loudness of the last moment, 0...1, for the button's ring.
     var level: Float = 0
     var error: String?
+    /// The text so far, for the panel.
+    private(set) var heard = ""
+    private(set) var startedAt = Date()
 
     var active: Bool { phase != .idle }
 
@@ -23,15 +27,18 @@ final class Dictation {
     @ObservationIgnored private var sent = 0           // bytes sent
     @ObservationIgnored private var applied = -1       // the latest piece whose text is shown
     @ObservationIgnored private var timer: Timer?
-    @ObservationIgnored private var onText: ((String) -> Void)?
+    @ObservationIgnored private var onEnd: ((String) -> Void)?
     @ObservationIgnored private let lock = NSLock()
     @ObservationIgnored nonisolated(unsafe) private var captured = Data() // filled on the audio thread
 
-    /// Starts; `onText` gets the whole text so far each time it changes (and the final one).
-    func start(store: AppStore, chat: String?, onText: @escaping (String) -> Void) {
+    /// Starts. `onEnd` gets the text once, at the end: the final one, or after an error what
+    /// was heard until then. Not after `cancel`.
+    func start(store: AppStore, chat: String?, onEnd: @escaping (String) -> Void) {
         guard phase == .idle else { return }
         self.store = store
-        self.onText = onText
+        self.onEnd = onEnd
+        heard = ""
+        startedAt = Date()
         phase = .starting
         error = nil
         // Talking isn't touching: without this the screen locks mid-sentence (the user saw it),
@@ -91,11 +98,13 @@ final class Dictation {
         id = nil
         phase = .idle
         level = 0
+        onEnd = nil
     }
 
     private func fail(_ message: String) {
         error = message
         Log.add("dictation: \(message)")
+        if !heard.isEmpty { onEnd?(heard) } // an error doesn't lose what was said
         cancel()
     }
 
@@ -192,12 +201,12 @@ final class Dictation {
                 let text = j["text"] as? String ?? ""
                 if final {
                     guard phase == .finishing, self.id == id else { return }
-                    onText?(text)
+                    onEnd?(text)
                     reset()
                     Haptics.done()
                 } else if offset > applied, phase == .recording, self.id == id {
                     applied = offset
-                    onText?(text)
+                    heard = text
                 }
             } catch {
                 guard self.id == id else { return }

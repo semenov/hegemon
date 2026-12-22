@@ -50,6 +50,7 @@ type dictation struct {
 	commitAt  int
 	tail      string // text of pcm[commitAt:doneAt]
 	doneAt    int
+	settling  string // the text shown before a part was committed, until its tail is read again
 	running   bool
 	idle      *sync.Cond // signalled when a pass ends
 	terms     string
@@ -339,7 +340,7 @@ func dictationPiece(id string, body json.RawMessage) (int, any) {
 			d.running = true
 			go d.pass(false)
 		}
-		return 200, map[string]any{"text": d.text(), "final": false}
+		return 200, map[string]any{"text": d.preview(), "final": false}
 	}
 	for d.running {
 		d.idle.Wait()
@@ -366,6 +367,15 @@ func stopDictation(id string) (int, any) {
 
 func (d *dictation) text() string {
 	return strings.TrimSpace(d.committed + " " + d.tail)
+}
+
+// preview is the text so far for a screen: right after a cut the tail isn't read yet, and
+// without it the last lines would vanish and come back.
+func (d *dictation) preview() string {
+	if d.settling != "" {
+		return d.settling
+	}
+	return d.text()
 }
 
 // pass transcribes until it has caught up with the audio (while it streams, a quarter second
@@ -405,10 +415,11 @@ func (d *dictation) pass(final bool) {
 		}
 		d.mu.Lock()
 		if cut > 0 {
+			d.settling = d.preview()
 			d.committed = strings.TrimSpace(d.committed + " " + text)
 			d.commitAt, d.doneAt, d.tail = cut, cut, ""
 		} else {
-			d.tail, d.doneAt = text, end
+			d.tail, d.doneAt, d.settling = text, end, ""
 		}
 		d.mu.Unlock()
 	}
