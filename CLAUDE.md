@@ -19,7 +19,7 @@ changing anything in it**, and search `docs/` when something looks odd: it may b
 - `docs/chat-ui.md`: the chat's bar and session panel, composer and keyboard, quick replies, attachments, pictures, answers, code, tables, times, scrolling.
 - `docs/projects-list.md`: projects and sketches, the list and its search, archive, delete, unread, moving a task to another chat or a fresh session.
 - `docs/engines.md`: OpenRouter chats and their gate, switching engines, models, compaction, queued messages, background tasks.
-- `docs/dictation.md`: GigaAM, OpenAI, Whisper, the voice gate, how the text is typed in, voice ideas.
+- `docs/dictation.md`: GigaAM, Whisper, the voice gate, how the text is typed in, voice ideas.
 - `docs/secrets-push.md`: secrets from the phone; push notifications.
 - `docs/credentials.md`: signing, app ids, keys and where they live.
 - `docs/history.md`: the rename from Tower.
@@ -27,7 +27,7 @@ changing anything in it**, and search `docs/` when something looks odd: it may b
 A few that are easy to break without knowing:
 
 - Never kill the real `hegemon serve`; restart it only when the user asks (below).
-- Tests don't spend money on OpenAI, and nothing from a chat goes there (`docs/dictation.md`).
+- Dictation stays on this Mac, for free: no paid speech services, in tests either (`docs/dictation.md`).
 - Changing what's appended to Claude's system prompt doesn't reach chats already going: raise `promptRev` (`docs/chat-ui.md`, Quick replies).
 - Keyboard, composer and scroll animations were tuned frame by frame: read `docs/chat-ui.md` first.
 

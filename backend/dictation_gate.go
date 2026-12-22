@@ -5,9 +5,8 @@ import (
 	"math"
 )
 
-// While nobody speaks near the microphone, the sound doesn't go to OpenAI: a TV in the room was
-// written down as the user's words whenever they stopped to think, and every second is paid for
-// (Dec 22). On the user's phone their voice is at -30...-45 dB and the TV at -57...-68; what's
+// While nobody speaks near the microphone, the sound doesn't go to the live model: a TV in the
+// room was written down as the user's words whenever they stopped to think (Dec 22). On the user's phone their voice is at -30...-45 dB and the TV at -57...-68; what's
 // cut was 29% of their dictations. The recording kept on the Mac is whole.
 
 const (

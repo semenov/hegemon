@@ -53,7 +53,7 @@ func TestGiga(t *testing.T) {
 		if got := piece(t, id, h, tone(h, 3000), true); !strings.HasSuffix(got, "слово, Claude.") {
 			t.Fatalf("final %q", got)
 		}
-		if r, _ := kept(t); r.Engine != "gigaam" || r.Model != gigaModel || r.CostUSD != 0 || r.OpenAISec != 0 || r.Prompt != "" {
+		if r, _ := kept(t); r.Engine != "gigaam" || r.Model != gigaModel {
 			t.Fatalf("kept %+v", r)
 		}
 		os.RemoveAll(dictationsDir())
@@ -79,8 +79,13 @@ func TestGigaDies(t *testing.T) {
 			t.Fatal("still live")
 		}
 	}
+	d.mu.Lock()
+	if got := d.preview(); got != "слово" { // stays until Whisper has caught up
+		t.Errorf("shown %q", got)
+	}
+	d.mu.Unlock()
 	stopDictation(id)
-	if r, _ := kept(t); r.Engine != "whisper" || r.LiveText != "слово" || r.Error == "" || r.CostUSD != 0 {
+	if r, _ := kept(t); r.Engine != "whisper" || r.LiveText != "слово" || r.Error == "" {
 		t.Fatalf("kept %+v", r)
 	}
 }

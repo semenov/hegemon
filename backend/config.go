@@ -34,9 +34,9 @@ type Config struct {
 	// terms comes out best when forced) and the local port of its server.
 	WhisperModel string `json:"whisper_model,omitempty"`
 	WhisperLang  string `json:"whisper_lang,omitempty"`
-	// Quieter than this, in dB, is not sent to a live model (dictation_gate.go; -50, lower lets more in).
+	// Quieter than this, in dB, is not given to the live model (dictation_gate.go; -50, lower lets more in).
 	DictationGate float64 `json:"dictation_gate,omitempty"`
-	Dictation     string  `json:"dictation,omitempty"` // "openai" or "whisper"; empty: GigaAM (dictation_giga.go)
+	Dictation     string  `json:"dictation,omitempty"` // "whisper"; else: GigaAM (dictation_giga.go)
 	WhisperPort   int     `json:"whisper_port,omitempty"`
 }
 

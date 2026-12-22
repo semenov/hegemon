@@ -11,24 +11,18 @@
   in Russian letters ("Лайф Транскрайб от Опен Аай"), which `gigaTerms` / `fixTerms` puts right: add
   what turns up. When it fails, Whisper goes on. ElevenLabs' Scribe v3 Live ($0.22 an hour) lost: it
   rewrites all the time and writes every "э-э-э"; with `no_verbatim` it drops real words. Soniox
-  ($0.12 an hour) wasn't tried: its least top-up is $10. `"dictation"` in the config: empty is
-  GigaAM, `"openai"`, `"whisper"`. Tests and scratch servers use the real GigaAM too (the user
+  ($0.12 an hour) wasn't tried: its least top-up is $10. `"dictation"` in the config: `"whisper"`
+  for Whisper alone, else GigaAM. Tests and scratch servers use the real GigaAM too (the user
   asked, Dec 22; it was Whisper): with no `gigaam` or `models` in their `TOWER_STATE` they take the
   installed ones (`installed`), nothing to link, and a scratch server loads the model at the first
   dictation, not at its start. `TestDictation` fails if Whisper had to step in, and keeps nothing
   in the real archive. `TestGiga*` run against a stand-in process.
-  With `"dictation": "openai"` (the default for a few hours on Dec 22) they go to OpenAI's
-  `gpt-live-transcribe` (`backend/dictation_live.go`; the key in `~/.openai_token`, $0.017 a
-  minute): words come as they're said and shown ones are never rewritten, "commit" and "Claude"
-  come out in English. Only the audio, a fixed word list (`liveTerms`) and a fixed prompt (`livePrompt`: finish sentences with a full stop) go there: the user said
-  not to send the chat's hints (`chatTerms`), so never add anything from a chat. On any failure
-  (no network, no money, a dropped connection, no final text in 8 s) the same dictation goes on
-  with Whisper, below, from its start; the log says which one did it. **Tests don't spend money on OpenAI** (the user asked, Dec 22): under `go test` and on
-  a scratch server (`TOWER_STATE` set) OpenAI is off (`mayPay`). Only when OpenAI's
-  dictation itself is being worked on, set `TOWER_DICT_OPENAI=1`, on short clips, and say what it
-  cost. `TestLive*` run against a fake server, for free; `TOWER_DICT_OPENAI=1
-  TOWER_DICT_URL=ws://127.0.0.1:1` with `TestDictation` checks the fallback to Whisper, for free.
-  Quiet isn't sent to either live model (`backend/dictation_gate.go`; the user asked, Dec 22): their TV was
+  OpenAI's `gpt-live-transcribe` did it for a few hours on Dec 22 ($0.017 a minute, ~1.0 s to a
+  word) and was taken out that day (the user: not needed now); the code is in git before that,
+  `backend/dictation_live.go`. The rule from then stands: nothing from a chat (`chatTerms`) goes to
+  an outside service, and tests don't spend money. `TOWER_DICT_ENGINE=whisper` with `TestDictation`
+  tries Whisper alone; `TestGigaDies` checks it takes over.
+  Quiet isn't given to the live model (`backend/dictation_gate.go`; the user asked, Dec 22): their TV was
   written down as their words when they stopped to think. Their voice is at -30...-45 dB, the TV at
   -57...-68, the line at -50 (`"dictation_gate"` in the config); 0.3 s before a voice and 0.8 s
   after it go too, then 1 s of pure silence (the model writes a word ~1 s after it's said, and only
@@ -37,15 +31,12 @@
   voice at all everything goes at Stop. A word missing? Look at its loudness in the kept recording
   first: "Это было интересно" turned out to be the TV's. `TestVoiceGate`.
   Every dictation is kept (`backend/dictation_log.go`; the user asked, Dec 22): the original audio
-  and a .json (text, engine, seconds, what OpenAI billed, our cost count) in `dictations/<day>/` in the state
+  and a .json (text, engine, seconds; some of Dec 22's have OpenAI's bill) in `dictations/<day>/` in the state
   folder, dropped ones too; `hegemon dictations [days]` sums up the days. ~2 MB a minute, never
-  deleted. Real recordings to try settings on: that costs the user money, ask first.
-  From a word said to a word shown (measured Dec 22): the model ~1.0-1.3 s after the word's end
-  (the user's own four dictations: 1.04 s), the pieces' step half of itself each way (it was 0.5 s, now 0.15),
-  the relay ~33 ms there and back from the Mac; typing lasts as long as the usual gap between bunches.
-  Tried and not taken: `delay: low` (0.3 s sooner, the first word 0.4 s, but new mistakes on the
-  user's recordings: "So есть получается" for "То есть получается"), and a connection to OpenAI
-  opened ahead (it takes 0.75 s, but the model catches up with the backlog: 0.15 s gained).
+  deleted. Real recordings to try settings on; ask before sending them to any outside service.
+  From a word said to a word shown, besides the model (measured Dec 22): the pieces' step half of
+  itself each way (it was 0.5 s, now 0.15), the relay ~33 ms there and back from the Mac; typing
+  lasts as long as the usual gap between bunches.
   The phone logs its round trips after each dictation (`probe.log`: "dictation: N pieces").
   Whisper: the Mac runs whisper.cpp's `whisper-server` (started on demand
   on port 8188, stopped after 15 idle minutes; the model, large-v3-turbo q5 as in
@@ -90,19 +81,8 @@
 
 ## Not done yet
 
-(Since then dictation went to GigaAM, which is free: the price below is OpenAI's.)
+Dictation and voice, talked over on Dec 22 (prices of that day):
 
-Dictation and voice, talked over on Dec 22 (prices of that day; the user is happy with how it
-works, not with the price: about $4 a month at 8 minutes a day, before quiet was left out):
-
-- A second pass after Stop with OpenAI's `gpt-transcribe` over the whole recording ($0.0045 a
-  minute more): better full stops, 1-2 s of waiting, the text may change once. The user: not for
-  now. It's on OpenRouter too (`/api/v1/audio/transcriptions`, finished recordings only), with
-  others (Voxtral, Scribe); the live model isn't. The cheaper kind, Whisper live and
-  `gpt-transcribe` at the end, brings the jumping text back.
-- `gpt-live-transcribe` settings not tried: `noise_reduction` (near_field, strength 0-1). It bills
-  the seconds sent, returns no price, and never corrects what it wrote. A full stop after a pause in
-  mid-thought is sometimes missing; the prompt helped a little at most, and the user let it be.
 - A pause button.
 - The phone straight to the Mac over Wi-Fi, past the relay: a round trip is 0.10 s now, so nothing
   for dictation; it would help with large files, and at home when the relay is down.

@@ -61,9 +61,9 @@ var (
 	gigaNow *gigaProc
 )
 
-// useGiga: it's installed, and the config doesn't ask for another one.
+// useGiga: it's installed, and the config doesn't ask for Whisper.
 func useGiga() bool {
-	if g := conf().Dictation; g != "" && g != "gigaam" {
+	if conf().Dictation == "whisper" {
 		return false
 	}
 	_, err := os.Stat(gigaPython())
@@ -194,11 +194,8 @@ func (d *dictation) runGiga(ctx context.Context, l *liveText) error {
 		}
 	}()
 	go func() {
-		err := d.sendLive(l, func(pcm []byte, _ bool) (int, error) {
-			if len(pcm) == 0 {
-				return 0, nil
-			}
-			return len(pcm), p.send(map[string]any{"id": d.id, "audio": base64.StdEncoding.EncodeToString(pcm)})
+		err := d.sendLive(l, func(pcm []byte) error {
+			return p.send(map[string]any{"id": d.id, "audio": base64.StdEncoding.EncodeToString(pcm)})
 		}, func() error { return p.send(map[string]any{"id": d.id, "end": true}) })
 		if err != nil {
 			d.liveFailed(l, err)

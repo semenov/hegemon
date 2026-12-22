@@ -11,9 +11,8 @@ import (
 
 // TOWER_DICT_WAV=<16 kHz mono wav> go test -run TestDictation -v: streams it in half-second
 // pieces in real time (as the phone does) and logs the text as it grows, then the final text.
-// The real GigaAM, for free, and it must not fall back to Whisper. TOWER_DICT_OPENAI=1 sends it to
-// OpenAI ($0.017 a minute); with TOWER_DICT_URL=ws://127.0.0.1:1 too it fails to connect there, for
-// free, and Whisper takes over. The recording is kept in TOWER_STATE, or nowhere without it.
+// The real GigaAM, for free, and it must not fall back to Whisper; TOWER_DICT_ENGINE=whisper
+// is Whisper alone. The recording is kept in TOWER_STATE, or nowhere without it.
 func TestDictation(t *testing.T) {
 	path := os.Getenv("TOWER_DICT_WAV")
 	if path == "" {
@@ -24,10 +23,9 @@ func TestDictation(t *testing.T) {
 		t.Fatal(err)
 	}
 	pcm := wav[44:]
-	if u := os.Getenv("TOWER_DICT_URL"); u != "" {
-		defer func(old string) { liveURL = old }(liveURL)
-		liveURL = u
-	}
+	engine := os.Getenv("TOWER_DICT_ENGINE")
+	defer func(old string) { cfg.Dictation = old }(conf().Dictation)
+	cfg.Dictation = engine
 	chat := os.Getenv("TOWER_DICT_CHAT") // a real chat, for its terms (read only)
 	if chat != "" {
 		loadChats()
@@ -80,7 +78,7 @@ func TestDictation(t *testing.T) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	t.Logf("by %q", d.liveBy)
-	if os.Getenv("TOWER_DICT_OPENAI") == "" && (d.liveBy != "gigaam" || d.liveErr != "") {
+	if engine != "whisper" && (d.liveBy != "gigaam" || d.liveErr != "") {
 		t.Fatalf("not GigaAM's: %q %s", d.liveBy, d.liveErr)
 	}
 }

@@ -11,26 +11,24 @@ import (
 	"time"
 )
 
-// Every dictation is kept (the user asked, Dec 22), to hear what was said against what came out
-// and to count what it cost: dictations/<day>/<time>-<id>.wav, the original audio, and a .json
-// beside it. Dropped ones too, marked: OpenAI was paid for them. `hegemon dictations [days]`
+// Every dictation is kept (the user asked, Dec 22), to hear what was said against what came
+// out: dictations/<day>/<time>-<id>.wav, the original audio, and a .json
+// beside it. Dropped ones too, marked. `hegemon dictations [days]`
 // sums them up. About 2 MB a minute; nothing deletes them.
 
-const livePrice = 0.017 / 60 // dollars a second, gpt-live-transcribe
-
 type dictationRecord struct {
-	Time      time.Time `json:"time"` // when it ended
-	Project   string    `json:"project,omitempty"`
-	Engine    string    `json:"engine"` // whose text it is: "gigaam", "openai", "whisper"
-	Model     string    `json:"model"`
-	Prompt    string    `json:"prompt,omitempty"` // what the live model was told
-	Seconds   float64   `json:"seconds"`
-	Text      string    `json:"text"`
-	Dropped   bool      `json:"dropped,omitempty"`    // the cross, or an error on the phone
-	Error     string    `json:"error,omitempty"`      // why the live model failed
-	LiveText  string    `json:"live_text,omitempty"`  // what it heard before it failed
-	OpenAISec float64   `json:"openai_sec,omitempty"` // billed: as OpenAI says, else what was sent
-	CostUSD   float64   `json:"cost_usd"`             // our count, from the price a minute
+	Time     time.Time `json:"time"` // when it ended
+	Project  string    `json:"project,omitempty"`
+	Engine   string    `json:"engine"` // whose text it is: "gigaam", "whisper"; "openai" in some of Dec 22
+	Model    string    `json:"model"`
+	Seconds  float64   `json:"seconds"`
+	Text     string    `json:"text"`
+	Dropped  bool      `json:"dropped,omitempty"`   // the cross, or an error on the phone
+	Error    string    `json:"error,omitempty"`     // why the live model failed
+	LiveText string    `json:"live_text,omitempty"` // what it heard before it failed
+	// Only in Dec 22's, when OpenAI did some: the seconds billed and what they cost.
+	OpenAISec float64 `json:"openai_sec,omitempty"`
+	CostUSD   float64 `json:"cost_usd,omitempty"`
 }
 
 func dictationsDir() string { return filepath.Join(stateDir, "dictations") }
@@ -41,20 +39,10 @@ func (d *dictation) keep(engine, text string, dropped bool) {
 		return
 	}
 	r := dictationRecord{Time: time.Now(), Project: d.project, Engine: engine, Text: text, Dropped: dropped,
-		Seconds: float64(len(d.pcm)) / bytesPerSec, Error: d.liveErr, LiveText: d.liveHeard, OpenAISec: d.liveSec}
-	if r.OpenAISec == 0 && d.liveBy == "openai" {
-		r.OpenAISec = float64(d.liveSent) / bytesPerSec
-	}
-	r.CostUSD = r.OpenAISec * livePrice
+		Seconds: float64(len(d.pcm)) / bytesPerSec, Error: d.liveErr, LiveText: d.liveHeard}
 	r.Model = filepath.Base(whisperModel())
-	switch engine {
-	case "openai":
-		r.Model = liveModel
-	case "gigaam":
+	if engine == "gigaam" {
 		r.Model = gigaModel
-	}
-	if d.liveSent > 0 && d.liveBy == "openai" {
-		r.Prompt = livePrompt
 	}
 	dir := filepath.Join(dictationsDir(), r.Time.Format("2006-01-02"))
 	base := filepath.Join(dir, r.Time.Format("15-04-05")+"-"+d.id[:4])

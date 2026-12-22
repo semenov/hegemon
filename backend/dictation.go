@@ -24,8 +24,7 @@ import (
 )
 
 // Dictation: the phone streams the microphone (16 kHz mono 16-bit PCM) in half-second pieces.
-// They go on to a live model: GigaAM on this Mac (dictation_giga.go), or OpenAI's
-// (dictation_live.go). Without one, or when it fails, the Mac transcribes what it has so far with whisper.cpp (large-v3-turbo, as in
+// They go on to a live model, GigaAM on this Mac (dictation_live.go, dictation_giga.go). Without it, or when it fails, the Mac transcribes what it has so far with whisper.cpp (large-v3-turbo, as in
 // ~/Dev/voice-assistant) and answers each piece with the text so far, so the text appears while
 // you speak. Long dictation is cut at pauses into committed parts, so each pass only re-reads
 // the last few seconds. Whisper gets a hint with the chat's terms (file names, identifiers), so
@@ -57,16 +56,14 @@ type dictation struct {
 	idle      *sync.Cond // signalled when a pass ends
 	terms     string
 	lastUse   time.Time
-	live      *liveText   // a live model, GigaAM or OpenAI's; nil: Whisper
-	liveBy    string      // which: "gigaam", "openai"; stays when it failed
+	live      *liveText   // the live model; nil: Whisper
+	liveBy    string      // "gigaam"; stays when it failed
 	have      int         // pcm[:have] has come, without gaps
 	ahead     map[int]int // pieces past a gap, from → to
 	stopped   bool        // dropped by the phone
 
 	// For dictation_log.go.
 	project   string
-	liveSent  int     // bytes of pcm that went to OpenAI, less than all: dictation_gate.go
-	liveSec   float64 // seconds OpenAI says it billed
 	liveErr   string
 	liveHeard string
 }
@@ -327,8 +324,8 @@ func startDictation(body json.RawMessage) (int, any) {
 			stopDictation(id)
 		}
 	}
-	if key := openaiKey(); key != "" || useGiga() {
-		d.startLive(key)
+	if useGiga() {
+		d.startLive()
 		return 200, map[string]string{"id": d.id}
 	}
 	go func() { // warm it up while the phone starts the microphone

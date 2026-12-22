@@ -38,10 +38,9 @@ transcripts stay where Claude keeps them, so `claude --resume <chat id>` works t
 
 Dictation runs on the Mac, for free, with GigaAM v4 (Russian with English; install it once with
 `tools/giga-setup.sh`, ~1.3 GB, needs uv and ffmpeg), and with Whisper without it or when it
-fails. `"dictation": "openai"` in the config uses OpenAI's `gpt-live-transcribe` with the key in
-`~/.openai_token` ($0.017 a minute), `"whisper"` only Whisper. Sound quieter than
-`dictation_gate` (default -50 dB) isn't given to a live model. Every recording is kept
-with its text in `dictations/<day>/`; `hegemon dictations [days]` sums up the minutes and the cost.
+fails. `"dictation": "whisper"` in the config uses only Whisper. Sound quieter than
+`dictation_gate` (default -50 dB) isn't given to GigaAM. Every recording is kept
+with its text in `dictations/<day>/`; `hegemon dictations [days]` sums up the minutes.
 
 Secrets sent from the app (the plus, Secret) are kept in `secrets/`, one file each, readable only by
 you; Claude gets a name, not the value. `hegemon secret` lists them and runs commands with them.
