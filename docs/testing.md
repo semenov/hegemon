@@ -20,6 +20,9 @@ Mac) before a UI test: the test installs the app again, and a pairing not yet on
 `go test -race ./...` in `backend/` is clean (Dec 22) and should stay so. Tests share one scratch
 state folder (`TestMain`, `emptyState`, `testChat` in `main_test.go`); never set `stateDir` in a
 test: a chat's save comes a second later, and test chats got into the user's own list that way.
+In the queue's tests (`autoRig`) `autoQuiet` keeps its real 20 s: with 0, a leftover `autoStep`
+could nudge Claude between a turn's end and the queue hearing of it (flaky `TestAutoErrors`, Dec 24).
+A turn that ended without a report is made old with `r.quiet()`.
 
 Debug launch args (Debug builds only): `-pairLink <link>`, `-openChat <id>|draft:<project>`,
 `-demoKeyboard YES` (opens then closes the keyboard, for recording), `-demoPaste <text>` (the pairing screen's field filled; the app must be unpaired), `-demoPicker YES` (keyboard,

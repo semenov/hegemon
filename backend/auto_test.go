@@ -18,14 +18,11 @@ type autoRig struct {
 func newAutoRig(t *testing.T) *autoRig {
 	r := &autoRig{t: t, sent: focusSetup(t)}
 	r.c = addChat("aaaaaaaa-2222-4333-8444-555555555555", "one")
-	quiet := autoQuiet
-	autoQuiet = 0
 	limitsMu.Lock()
 	was := limits
 	limits = nil
 	limitsMu.Unlock()
 	t.Cleanup(func() {
-		autoQuiet = quiet
 		limitsMu.Lock()
 		limits = was
 		limitsMu.Unlock()
@@ -69,6 +66,17 @@ func (r *autoRig) lineIn(c *Chat, l string) {
 	c.markSent(len(c.queued))
 	c.mu.Unlock()
 	c.handleLine(p, []byte(l))
+}
+
+// quiet: nothing from Claude for longer than autoQuiet, so a turn without a report is really over.
+// autoQuiet itself stays as it is: at 0, a step left over from before could ask Claude to go on
+// between a failed turn's end and the queue hearing of it (TestAutoErrors failed 6 times of 40).
+func (r *autoRig) quiet() {
+	c := r.at()
+	c.mu.Lock()
+	c.lastUse = time.Now().Add(-2 * autoQuiet)
+	c.mu.Unlock()
+	r.c.autoStep()
 }
 
 func (r *autoRig) report(how, text string) {
@@ -187,6 +195,7 @@ func TestAuto(t *testing.T) {
 
 	// A turn that ends with no report: Claude is asked to go on.
 	r.line(turnDone)
+	r.quiet()
 	waitFor(t, "a nudge", func() bool { return r.last("user").Text == "Go on with the task." && r.busy() })
 	r.got("as the user gave it earlier in this session:\\ndo C")
 	r.report("done", "did C")
@@ -381,7 +390,7 @@ func TestAutoRestart(t *testing.T) {
 	if !r.todo("A").Running {
 		t.Fatal("not running")
 	}
-	r.c.autoStep()
+	r.quiet()
 	r.want("A|A|true")
 	if r.at() == room || r.at().meta.ID != room.meta.ID || r.last("user").Text != "Go on with the task." {
 		t.Fatalf("%+v", r.last("user"))
