@@ -211,8 +211,6 @@ struct ChatView: View {
         }
         .animation(.snappy, value: atBottom)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(spacing: 0) {
-            TasksLine(todos: chat.todos, busy: chat.state.busy, added: chat.todoAdded, asTask: $asTask) { hideKeyboard(); showTasks = true }
             Composer(project: chat.meta.project, chatID: chat.id, busy: chat.state.busy, onSend: { text, images, files, secrets in
                 follow = true
                 withAnimation(.smooth(duration: 0.3)) { position.scrollTo(edge: .bottom) }
@@ -220,9 +218,9 @@ struct ChatView: View {
             }, onStop: chat.interrupt,
             covered: showTasks,
             asTask: $asTask,
+            tasksLine: TasksLine(todos: chat.todos, busy: chat.state.busy, added: chat.todoAdded, asTask: $asTask) { hideKeyboard(); showTasks = true },
             onTask: { text, images, files, secrets in await chat.addTodo(text, images: images, files: files, secrets: secrets) },
             model: (chat.meta.model ?? "", Models.label((chat.meta.model, chat.meta.modelId), list: store.models), { chat.setModel($0) }))
-            }
             .readable()
             #if targetEnvironment(macCatalyst)
             .padding(.bottom, 16) // no home indicator's margin below it on the Mac, as New
@@ -1187,6 +1185,8 @@ struct Composer: View {
     var covered = false
     /// "+ Task" above the composer is on: Send puts the message aside as a task (`onTask`).
     var asTask: Binding<Bool> = .constant(false)
+    /// Above the box; in here because "+ Task", when on, is a tab of the box and goes behind it.
+    var tasksLine: TasksLine? = nil
     /// Puts the message aside as a task, in a chat that's there already. Gives what went wrong.
     var onTask: ((String, [Attachment], [FileAttachment], [SecretAttachment]) async -> String?)? = nil
 
@@ -1403,6 +1403,8 @@ struct Composer: View {
                 .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.line))
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
+            VStack(spacing: 0) {
+            tasksLine
             // One text field in a fixed place, so focus survives the switch: with the keyboard
             // up the buttons move to a row of their own under the text.
             VStack(alignment: .leading, spacing: 0) {
@@ -1537,6 +1539,7 @@ struct Composer: View {
             .clipShape(.rect(cornerRadius: small ? 26 : 28, style: .continuous))
             .overlay { outline }
             .shadow(color: dictation.active ? Theme.violet.opacity(0.18) : .clear, radius: 18, y: 4)
+            }
         }
         .padding(.horizontal, 12)
         .padding(.top, 8)
@@ -1819,7 +1822,11 @@ struct Composer: View {
         let shape = RoundedRectangle(cornerRadius: small ? 26 : 28, style: .continuous)
         return ZStack {
             shape.strokeBorder(dictation.active ? AnyShapeStyle(Theme.aurora.opacity(0.5)) : AnyShapeStyle(Theme.line))
-            shape.strokeBorder(Theme.violet, lineWidth: 1.5)
+            // The thin one over the very edge: the box's smoothed edge showed as a dark hair on the tab.
+            ZStack {
+                shape.strokeBorder(Theme.violet, lineWidth: 1.5)
+                shape.stroke(Theme.violet, lineWidth: 0.8)
+            }
                 .opacity(task ? 1 : 0)
                 .animation(.easeOut(duration: 0.2), value: task)
         }
@@ -1923,12 +1930,17 @@ struct Composer: View {
     }
 
     private var sendFace: some View {
-        Image(systemName: task ? "checklist" : "arrow.up").font(.ui(small ? 16 : 19, .bold))
+        Image(systemName: task ? "tray.and.arrow.down.fill" : "arrow.up").font(.ui(small ? 16 : 19, .bold))
             .contentTransition(.symbolEffect(.replace))
             .animation(.snappy(duration: 0.25), value: task)
             .foregroundStyle(canSend ? Theme.ground : Theme.faint)
             .frame(width: side, height: side)
-            .background(canSend ? AnyShapeStyle(Theme.aurora) : AnyShapeStyle(Theme.raised), in: Circle())
+            .background {
+                Circle().fill(canSend ? AnyShapeStyle(Theme.aurora) : AnyShapeStyle(Theme.raised))
+                // The tab's and the outline's color: this saves the task, it doesn't send.
+                Circle().fill(Theme.violet).opacity(task && canSend ? 1 : 0)
+                    .animation(.easeOut(duration: 0.2), value: task)
+            }
             .shadow(color: canSend ? Theme.violet.opacity(0.45) : .clear, radius: 10, y: 2)
     }
 

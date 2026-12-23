@@ -109,7 +109,9 @@
 - Tasks (`backend/todos.go`, `Views/TaskList.swift`; the user asked, Dec 23): something unrelated comes
   up while Claude works; as a message it's folded into that work, and both end up in one conversation.
   "+ Task" above the composer (`TasksLine`; there while Claude works or the chat has tasks) turns the
-  composer to a task: violet outline, "New task", a checklist on Send; tapped again it's off and the text
+  composer to a task: the button, at the right end, becomes a violet tab of the box, one with its
+  violet outline (the user asked for "an ear", so it's quite plain; `TabShape`), "New task", and Send turns
+  violet with an arrow into a tray (save, not send; the checklist there told them nothing); tapped again it's off and the text
   stays; off by itself once the task is added, and kept with an unsent draft. The user wants to know it's
   a task before dictating, not after. Tried and dropped the same day: press and hold Send, first with a
   menu ("a menu of one item"), then adding on release (the finger covers the icon that changes, and
@@ -133,6 +135,8 @@
   unsent task after leaving the chat, an OpenRouter chat. The iPad hasn't got this build.
   Considered: "+ Task" starting the dictation at once (in the way of typing or a photo; left out at first),
   the button shown always (now not in an idle chat without tasks).
+  `TasksLine` is laid out inside `Composer`, right before the box: the tab goes on behind the box, whose
+  round corner cuts it (`behind` is no more than half of a one-row box, or it sticks out below).
   In `TasksLine`, keep `.geometryGroup()` outside its animations: without it "+ Task" left the composer
   as the keyboard closed. A `withAnimation` on and a delayed one off in the same update cancel out.
   The UI tests leave tasks and messages in the scratch chat: stop its server and empty `todos` in the
