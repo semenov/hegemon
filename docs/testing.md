@@ -71,3 +71,9 @@ until `hegemon install` registered the job again. The script now does that itsel
 `/tmp/hegemon-restart.log`. Not seen happen with the script yet: if it comes back, look there first. `hegemon install` leaves
 `~/.claude/...` folders out of the PATH it writes (a Claude session's rm-guard got in on Dec 23; the plist written then still has
 it until the next install).
+
+Tasks in every state, in two projects, with a card in a chat: `python3 tools/stage-tasks.py $S` with the scratch server
+stopped (needs `$S/state/{chats,tasks}` and `$S/projects/{hegemon,meds}`), then `TaskScreen`, `AllTasks`. Its chats have no Claude
+session behind them ("No conversation found" on a message): for real Claude start a chat with `TOWER_SEND_PROJECT`, the
+new `hegemon` first in PATH. Find the scratch server with `pgrep -x hegemon` and its `TOWER_STATE` (`ps eww`): `pgrep -f` also
+finds your own shell, the kill fails, and two servers on one state answer "no such chat".
