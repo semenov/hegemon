@@ -64,3 +64,10 @@ giving it back), not Tower.
 (`log show --info --predicate 'subsystem == "ai.semenov.hegemon"' | grep probe`); run `sample <pid>`
 alongside for a profile. A chat lays out only its last `ChatView.page` items ("Show earlier"
 adds more): the stack isn't lazy, and an 83k-pt chat scrolled at ~40 fps with 1 s stalls.
+
+The restart (`tools/restart-serve.sh`) waits for the old server to go and for launchd to start the new one; on Dec 23 launchd
+refused the binary `make install` had just put in place (70 tries, "spawn failed", exit code 78), and the server stayed down
+until `hegemon install` registered the job again. The script now does that itself after 30 s, and logs it in
+`/tmp/hegemon-restart.log`. Not seen happen with the script yet: if it comes back, look there first. `hegemon install` leaves
+`~/.claude/...` folders out of the PATH it writes (a Claude session's rm-guard got in on Dec 23; the plist written then still has
+it until the next install).

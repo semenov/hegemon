@@ -219,12 +219,14 @@ func uninstall() error {
 	return nil
 }
 
-// dedupPath drops empty and repeated entries, keeping the first of each.
+// dedupPath drops empty and repeated entries, keeping the first of each, and Claude Code's own
+// folders: installed from a Claude session (the restart script does it when launchd won't start the
+// server), its temporary helpers (~/.claude/rm-guard/<hash>) went into every chat's PATH.
 func dedupPath(p string) string {
 	seen := map[string]bool{}
 	var out []string
 	for _, d := range strings.Split(p, ":") {
-		if d != "" && !seen[d] {
+		if d != "" && !seen[d] && !strings.Contains(d, "/.claude/") {
 			seen[d] = true
 			out = append(out, d)
 		}

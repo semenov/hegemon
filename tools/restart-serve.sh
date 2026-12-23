@@ -29,12 +29,35 @@ if [ -f "$HOME/Library/LaunchAgents/ai.semenov.tower.plist" ]; then
   exit
 fi
 if [ -f "$agent" ]; then
+  pidof() { launchctl print "$domain/$label" 2>/dev/null | awk '$1 == "pid" && $2 == "=" {print $3; exit}'; }
+  old=$(pidof)
   if launchctl print "$domain/$label" >/dev/null 2>&1; then
     launchctl kill SIGUSR1 "$domain/$label" >> $log 2>&1
   else
     launchctl bootstrap "$domain" "$agent" >> $log 2>&1
   fi
   echo "$(date '+%F %T') asked to restart when idle" >> $log
+  [ -n "$old" ] || exit
+  # Wait for it to go (it waits for idle chats, at most 10 minutes), then for launchd to start it
+  # again. On Dec 23 it didn't: after `make install` launchd refused the new binary 70 times,
+  # "spawn failed", last exit code 78 (EX_CONFIG), most likely the code requirement it took from the
+  # old one (an ad-hoc signed Go build changes with every build). `hegemon install` registers the
+  # job anew, which took the new binary then.
+  while kill -0 "$old" 2>/dev/null; do sleep 1; done
+  echo "$(date '+%F %T') stopped" >> $log
+  i=0
+  while [ $i -lt 30 ]; do
+    new=$(pidof)
+    if [ -n "$new" ] && [ "$new" != "$old" ]; then
+      echo "$(date '+%F %T') started again ($new)" >> $log
+      exit
+    fi
+    sleep 1; i=$((i + 1))
+  done
+  echo "$(date '+%F %T') launchd didn't start it ($(launchctl print "$domain/$label" 2>&1 | grep -m1 'last exit code' | xargs)): registering it again" >> $log
+  "$HOME/.local/bin/hegemon" install >> $log 2>&1
+  sleep 3
+  echo "$(date '+%F %T') now: $(pidof)" >> $log
   exit
 fi
 cd "$backend" || exit 1
