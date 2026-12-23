@@ -210,15 +210,33 @@
   chat's file before `testTasks` again.
   `TestTodos`, `TestTodoDecide`; `Tasks` drives it (`testDecides`: real Claude keeps a follow-up here and moves another task) (`TEST_RUNNER_TOWER_CHAT=<an idle chat with an answer and no tasks>`).
 
+- A task's work (`backend/task_work.go`; the user asked, Dec 23; the whole plan and what's left of it: `docs/tasks-plan.md`): a task keeps
+  Claude's session (`TaskSession`), its steps and what came of it, and has a status: new, in progress, needs you (`skipped` in the
+  code and the API: the question, or with `failed` what broke), done (`done_todos`, the last 30).
+  - A blocked one doesn't hold up the others: the next begins at once; only what continues it waits (`waits`). The answer
+    (`POST /api/chats/:id/answertodo`) puts it first in the queue, back in its own session (`openFor`, `--resume`), with auto mode off too. The same
+    call on a finished one adds to it.
+  - A question at the end of the user's own conversation isn't run over: it becomes such a task (`holdQuestion`, `talk`), found
+    by quick replies or a "?" at the end. AskUserQuestion in that conversation is turned down while auto mode is on: ask in the text instead.
+  - Claude reports with `hegemon task done|blocked|stop` and logs with `step`; `add` puts a bug found on the way into the list, at most 10
+    waiting. `skip` still works, for sessions that know only that. `stop` ends the whole list: the project is broken.
+  - Unfinished work goes to a branch by Claude's own hand (`autoRules`); the server only refuses `blocked` while the folder is on another branch
+    than the task began on (`gitBranch`): the next one would be built on it.
+  - The user writes into a running task's session: auto mode goes off as before, the task stays under "Needs you", and Claude's
+    later `task done` in that session settles it (`taskNow`). To change with step 4 of the plan.
+  - A push for each (`notifyTask`): done without a sound, needs you, the list stopped; three switches in the settings. Its
+    `task` opens the task on a tap (`Push.openedTask`). No push at the end of auto mode any more, a summary in the chat still.
+  - A task started by hand still leaves the list as it begins, with no status.
+  `TestTask*`; `AutoModeTests` with real Claude, the answer included. Not tried: a real push and its tap; a merge from a branch by real Claude.
+
 - Auto mode (`backend/auto.go`; the user asked, Dec 23: jot down tasks, for the night or any time they're busy (the texts mustn't say it's for the night), and have them done one
   after another, no questions asked, a task done or skipped with a reason, then the next). A switch in the
   chat's task list; `meta.auto` (replaced whole, never changed in place). Each task gets a new session, unless
   it's marked "Continues the previous one" (`follows`, in the task's details). Claude is told the rules with the task (`autoRules`) and must end
-  it with `hegemon task done|skip`, a sentence or two on stdin; the task stays in the list until then. Skipped ones stay with the
-  reason: edited, auto mode takes them again; Start tells Claude why it was skipped. What follows a skipped task is skipped too.
+  it with `hegemon task done|blocked` on stdin (above); the task stays in the list until then. A blocked one, edited, is taken again too.
   Claude itself saves the notes at a task's end, so only the user's own conversation gets the turn for notes.
   Permission requests and questions are denied at once while it's on (`autoAnswer`).
-  At the end one summary in the chat and one push; the summary goes to Claude with the user's next message (`meta.handoff`), since
+  At the end one summary in the chat; the summary goes to Claude with the user's next message (`meta.handoff`), since
   the last session knows only its own task.
   Off by itself: the user writes, Stop, a new session, two failed in a row, nothing left. Written before its first task began, it stays on.
   A limit is waited out (paid extra usage counts as used up), but not the week's (over 12 h). An error: 3 more tries, 5 min apart. A turn that ends without a

@@ -211,7 +211,7 @@ func handleLocal(r localRequest) (string, error) {
 	case "fresh":
 		return c.askFresh(r.Text)
 	case "task":
-		return c.autoReport(r.To, r.Text)
+		return c.taskCommand(r.To, r.Text)
 	}
 	return "", errors.New("unknown command " + r.Cmd)
 }
@@ -390,7 +390,11 @@ func (c *Chat) runFresh() {
 	}
 	c.freshTask = ""
 	c.nextTodo = ""
-	c.startOver()
+	if i := c.todoAt(todo); i >= 0 {
+		c.openFor(c.todos[i])
+	} else {
+		c.startOver()
+	}
 	c.mu.Unlock()
 	if todo != "" {
 		if status, resp := c.sendTodo(todo); status != 200 {

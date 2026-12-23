@@ -71,7 +71,7 @@ func (r *autoRig) state() string {
 	defer r.c.mu.Unlock()
 	var l []string
 	for _, x := range r.c.todos {
-		l = append(l, x.ID+map[bool]string{true: "!"}[x.Skipped != ""])
+		l = append(l, x.ID+map[bool]string{true: "!"}[x.Skipped != ""]+map[bool]string{true: "~"}[x.Waits != ""])
 	}
 	a := r.c.meta.Auto
 	if a == nil {
@@ -173,11 +173,11 @@ func TestAuto(t *testing.T) {
 	// Skipped: it stays, and E, which continues it, isn't done either.
 	r.want("D|D,E,F|true")
 	r.report("skip", "needs a password")
-	r.want("F|D!,E!,F|true")
+	r.want("F|D!,E~,F|true")
 	r.report("done", "did F")
-	r.want("|D!,E!|false")
+	r.want("|D!,E~|false")
 	sum := r.last("text").Text
-	for _, s := range []string{"4 done, 2 skipped", "- **do A**: did A", "- **do D** (skipped): needs a password", "- **do E** (skipped)"} {
+	for _, s := range []string{"4 done, 1 needs you", "- **do A**: did A", "- **do D** (needs you): needs a password"} {
 		if !strings.Contains(sum, s) {
 			t.Fatalf("no %q in %s", s, sum)
 		}
@@ -185,7 +185,7 @@ func TestAuto(t *testing.T) {
 
 	// On again: D waits for the user's word, and so does E after it.
 	r.call("POST", "auto", map[string]any{"on": true})
-	r.want("|D!,E!|false")
+	r.want("|D!,E~|false")
 	// Edited, it's taken again: a second message, not the first one's ID.
 	r.call("PATCH", "todos", map[string]any{"id": "D", "text": "do D, the password is there"})
 	r.call("POST", "auto", map[string]any{"on": true})
@@ -197,9 +197,14 @@ func TestAuto(t *testing.T) {
 
 	// The user writes: the chat is theirs.
 	r.call("POST", "messages", map[string]any{"text": "wait"})
-	r.want("|E|false")
+	r.want("|D!,E~|false")
 	r.line(turnDone)
 	time.Sleep(50 * time.Millisecond)
+	r.want("|D!,E~|false")
+	// It's settled there: Claude reports it, and what waited for it is free.
+	if _, err := handleLocal(localRequest{Cmd: "task", Chat: r.c.meta.ID, To: "done", Text: "did D"}); err != nil {
+		t.Fatal(err)
+	}
 	r.want("|E|false")
 }
 
@@ -217,9 +222,6 @@ func TestAutoStopAndOff(t *testing.T) {
 	// Switched off in the middle: this one is finished, the next doesn't start.
 	r.call("POST", "auto", map[string]any{"on": true})
 	r.call("POST", "auto", map[string]any{"on": true})
-	// They were here: this session's notes first.
-	waitFor(t, "the notes", func() bool { return r.last("user").Text == saveText && r.busy() })
-	r.line(turnDone)
 	r.want("A|A,B|true")
 	r.call("POST", "auto", map[string]any{"on": false})
 	r.want("A|A,B|false")

@@ -707,9 +707,9 @@ struct ChatRow: View {
                             Text("\(n)")
                         }
                             .font(.ui(12.5 * Self.k, .medium).monospacedDigit())
-                            .foregroundStyle(Theme.muted)
+                            .foregroundStyle((chat.needYou ?? 0) > 0 ? Theme.attention : Theme.muted)
                             .accessibilityElement(children: .ignore)
-                            .accessibilityLabel(n == 1 ? "1 task" : "\(n) tasks")
+                            .accessibilityLabel((n == 1 ? "1 task" : "\(n) tasks") + ((chat.needYou ?? 0) > 0 ? ", needs you" : ""))
                     }
                     if let n = chat.background, n > 0 {
                         // Something still runs in the background (backend/background.go).

@@ -7,6 +7,8 @@ import SwiftUI
 /// it. On, the whole tab is violet, as the box's outline. The box is drawn right after this, over it.
 struct TasksLine: View {
     let todos: [Todo]
+    /// Finished ones: the list opens from here also with only those in it.
+    var done = 0
     /// Auto mode is on (backend/auto.go): a double play sign, as Start is a single one (a moon said nothing of "auto" to the user).
     var auto = false
     /// When a task was last added from here: it lights up, to show where the message went.
@@ -21,7 +23,7 @@ struct TasksLine: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            if !todos.isEmpty {
+            if !todos.isEmpty || done > 0 {
                 count
                 Rectangle().fill(asTask ? Theme.ground.opacity(0.25) : Theme.line)
                     .frame(width: 1, height: 16)
@@ -63,11 +65,13 @@ struct TasksLine: View {
                     ProgressView().controlSize(.mini).tint(asTask ? Theme.ground : Theme.accent)
                 } else {
                     Image(systemName: auto ? "forward.fill" : "checklist")
-                        .foregroundStyle(asTask ? Theme.ground : auto ? Theme.accent : Theme.violet)
+                        .foregroundStyle(asTask ? Theme.ground : todos.contains { $0.status == .needsYou } ? Theme.attention : auto ? Theme.accent : Theme.violet)
                 }
+                if !todos.isEmpty {
                 Text("\(todos.count)")
                     .foregroundStyle(asTask ? Theme.ground : Theme.text.opacity(0.9))
                     .contentTransition(.numericText())
+                }
             }
             .padding(.leading, 16).padding(.trailing, 13)
             .frame(height: Self.height)
@@ -91,7 +95,7 @@ struct TasksLine: View {
                 Text("Task")
             }
             .foregroundStyle(asTask ? Theme.ground : Theme.text.opacity(0.9))
-            .padding(.leading, todos.isEmpty ? 16 : 13).padding(.trailing, 17)
+            .padding(.leading, todos.isEmpty && done == 0 ? 16 : 13).padding(.trailing, 17)
             .frame(height: Self.height)
             .contentShape(Rectangle())
         }
@@ -131,6 +135,8 @@ private struct TabShape: Shape {
 /// The chat's tasks: start one, change its text, put them in order (press and drag), delete.
 struct TaskList: View {
     let chat: ChatModel
+    /// The task to open at once.
+    var open: String?
     /// A task began: back to the chat.
     let started: () -> Void
     /// The task whose details are open.
@@ -148,7 +154,7 @@ struct TaskList: View {
             if let u = a.until, a.active {
                 return "Waiting until \(TimeStamp.clock(Date(timeIntervalSince1970: u / 1000))), then it goes on."
             }
-            if a.now != nil { return a.on ? "Doing them one after another. What needs you is skipped." : "Stops after this task." }
+            if a.now != nil { return a.on ? "Doing them one after another. One that needs you waits, the rest go on." : "Stops after this task." }
             if a.on { return "Begins when Claude is done." }
             if let w = a.why { return "Off: \(w)." }
         }
@@ -188,16 +194,18 @@ struct TaskList: View {
             .padding(.top, 8)
             .plainRow()
             if !openRouter { autoSwitch.plainRow() }
-            ForEach(chat.todos) { t in
-                row(t)
-                    .plainRow()
-                    .swipeActions(edge: .trailing) {
-                        if t.running != true {
-                            Button("Delete", systemImage: "trash", role: .destructive) { run { await chat.deleteTodo(t.id) } }
-                        }
-                    }
+            section("Needs you", .needsYou)
+            section("In progress", .running)
+            let next = chat.todos.filter { $0.status == .new }
+            if !next.isEmpty {
+                title("Next", next.count).plainRow()
+                ForEach(next) { item($0) }
+                    .onMove { from, to in run { await chat.moveTodos(from: from, to: to) } }
             }
-            .onMove { from, to in run { await chat.moveTodos(from: from, to: to) } }
+            if !chat.doneTodos.isEmpty {
+                title("Done", chat.doneTodos.count).plainRow()
+                ForEach(chat.doneTodos) { item($0) }
+            }
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
@@ -208,19 +216,47 @@ struct TaskList: View {
         .presentationBackground(Theme.surface)
         .presentationCornerRadius(28)
         .overlay {
-            if chat.todos.isEmpty {
+            if chat.todos.isEmpty && chat.doneTodos.isEmpty {
                 Text("No tasks").font(.ui(15)).foregroundStyle(Theme.faint)
             }
         }
         .sheet(item: $shown) { t in
-            TaskDetails(chat: chat, id: t.id, canFollow: !openRouter && t.id != chat.todos.first?.id, canStart: canStart,
+            TaskDetails(chat: chat, id: t.id, canFollow: !openRouter && t.id != chat.todos.first { $0.status != .needsYou }?.id, canStart: canStart,
                         start: { here in shown = nil; start(t, here: here) }, run: run)
+        }
+.onAppear {
+            if let open { shown = (chat.todos + chat.doneTodos).first { $0.id == open } }
         }
         .alert("Couldn't do that", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
             Button("OK") {}
         } message: {
             Text(error ?? "")
         }
+    }
+
+    @ViewBuilder private func section(_ name: String, _ status: Todo.Status) -> some View {
+        let list = chat.todos.filter { $0.status == status }
+        if !list.isEmpty {
+            title(name, list.count).plainRow()
+            ForEach(list) { item($0) }
+        }
+    }
+
+    private func title(_ name: String, _ n: Int) -> some View {
+        Text("\(name) · \(n)").font(.ui(13.5, .medium).monospacedDigit())
+            .foregroundStyle(name == "Needs you" ? Theme.attention : Theme.muted)
+            .padding(.leading, 16).padding(.top, 8)
+            .accessibilityIdentifier("tasks.section.\(name)")
+    }
+
+    private func item(_ t: Todo) -> some View {
+        row(t)
+            .plainRow()
+            .swipeActions(edge: .trailing) {
+                if t.running != true {
+                    Button("Delete", systemImage: "trash", role: .destructive) { run { await chat.deleteTodo(t.id) } }
+                }
+            }
     }
 
     private func run(_ call: @escaping () async -> String?) {
@@ -243,14 +279,19 @@ struct TaskList: View {
                     Text(title).font(.ui(16, .semibold)).foregroundStyle(Theme.text).lineLimit(2)
                         .accessibilityIdentifier("task.title")
                 }
-                if !t.text.isEmpty {
+                if !t.text.isEmpty, t.title == nil || t.status == .new {
                     Text(t.text).font(.ui(t.title == nil ? 16 : 14))
                         .foregroundStyle(t.title == nil ? Theme.text : Theme.muted)
                         .lineLimit(t.title == nil ? 3 : 2)
                 }
                 if let why = t.skipped {
-                    Text("Not done: \(why)").font(.ui(13.5)).foregroundStyle(Theme.attention).lineLimit(3)
+                    Text(t.failed == true ? "Not done: \(why)" : MD.plain(QuickReplies.question(why)?.question ?? why)).font(.ui(13.5)).foregroundStyle(Theme.attention).lineLimit(3)
                         .accessibilityIdentifier("task.skipped")
+                }
+                if let r = t.result, !r.isEmpty {
+                    Text(MD.plain(r)).font(.ui(13.5)).foregroundStyle(Theme.muted).lineLimit(2)
+                } else if t.running == true, let s = t.steps?.last {
+                    Text(s.text).font(.ui(13.5)).foregroundStyle(Theme.muted).lineLimit(2)
                 }
                 status(t)
             }
@@ -260,7 +301,7 @@ struct TaskList: View {
                     .frame(width: 44, height: 44)
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
-            play(t)
+            if t.status == .new || t.status == .running { play(t) }
         }
         .padding(.leading, 16).padding(.trailing, 12).padding(.vertical, 12)
         .background(Theme.raised, in: .rect(cornerRadius: 18, style: .continuous))
@@ -277,7 +318,18 @@ struct TaskList: View {
                 Text(auto?.until == nil ? "Claude is on it" : "It goes on later").foregroundStyle(Theme.accent)
             } else if t.starting == true {
                 Text("Starts in a new session").foregroundStyle(Theme.accent)
+            } else if let d = t.done {
+                Image(systemName: "checkmark").foregroundStyle(Theme.accent)
+                Text(Date(timeIntervalSince1970: d / 1000).short).foregroundStyle(Theme.faint)
+            } else if t.answer != nil {
+                Text("Answered: it's next").foregroundStyle(Theme.accent)
+            } else if t.waits != nil {
+                Text("Waits for the one it continues").foregroundStyle(Theme.violet)
             } else {
+                if t.by == "claude" {
+                    Text("Found by Claude").foregroundStyle(Theme.violet)
+                    Text("·").foregroundStyle(Theme.faint)
+                }
                 if t.follows == true {
                     Image(systemName: "arrow.turn.down.right").foregroundStyle(Theme.violet)
                     Text("Continues the previous one").foregroundStyle(Theme.violet)
@@ -329,6 +381,7 @@ private struct TaskDetails: View {
     let run: (@escaping () async -> String?) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var text: String
+    @State private var answer = ""
     @FocusState private var focused: Bool
 
     init(chat: ChatModel, id: String, canFollow: Bool, canStart: Bool,
@@ -339,11 +392,11 @@ private struct TaskDetails: View {
         self.canStart = canStart
         self.start = start
         self.run = run
-        _text = State(initialValue: chat.todos.first { $0.id == id }?.text ?? "")
+        _text = State(initialValue: (chat.todos + chat.doneTodos).first { $0.id == id }?.text ?? "")
     }
 
     /// As it is now: gone once it's done.
-    private var todo: Todo? { chat.todos.first { $0.id == id } }
+    private var todo: Todo? { (chat.todos + chat.doneTodos).first { $0.id == id } }
     private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var changed: Bool { todo.map { trimmed != $0.text } ?? false }
     private var locked: Bool { todo?.running == true || todo?.starting == true }
@@ -352,12 +405,11 @@ private struct TaskDetails: View {
         ScrollView {
             if let t = todo {
                 VStack(alignment: .leading, spacing: 16) {
-                    Text(t.title ?? "Task").font(.ui(20, .semibold)).foregroundStyle(Theme.text)
+                    Text(t.title ?? (t.status == .needsYou ? "Needs you" : t.status == .done ? "Done" : "Task")).font(.ui(20, .semibold)).foregroundStyle(Theme.text)
                         .fixedSize(horizontal: false, vertical: true)
-                    if let why = t.skipped {
-                        Text("Not done: \(why)").font(.ui(14.5)).foregroundStyle(Theme.attention)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
+                    if t.status == .needsYou || t.status == .done {
+                        worked(t)
+                    } else {
                     TextField("What to do", text: $text, axis: .vertical)
                         .font(.ui(16.5)).foregroundStyle(Theme.text).tint(Theme.accent)
                         .focused($focused)
@@ -366,11 +418,14 @@ private struct TaskDetails: View {
                         .background(Theme.raised, in: .rect(cornerRadius: 18, style: .continuous))
                         .accessibilityIdentifier("task.text")
                     if let a = t.attached { Text(a).font(.ui(13)).foregroundStyle(Theme.muted) }
+                    if let a = t.answer { said("Your answer", a) }
                     if locked {
                         Text("Claude is on it").font(.ui(15)).foregroundStyle(Theme.accent)
                     } else {
                         main(t)
                         if !changed { more(t) }
+                    }
+                    steps(t)
                     }
                 }
                 .padding(.horizontal, 22)
@@ -386,6 +441,84 @@ private struct TaskDetails: View {
         .presentationBackground(Theme.surface)
         .presentationCornerRadius(28)
         .onChange(of: todo == nil) { _, gone in if gone { dismiss() } }
+    }
+
+    /// One that needs the user, or is done: what Claude says, and the field to answer or add.
+    @ViewBuilder private func worked(_ t: Todo) -> some View {
+        let words = t.skipped ?? t.result ?? ""
+        let parts = QuickReplies.question(words)
+        VStack(alignment: .leading, spacing: 12) {
+            if t.status == .done || t.failed == true || parts == nil {
+                MarkdownView(text: words)
+            } else if let p = parts {
+                if !p.rest.isEmpty { MarkdownView(text: p.rest) }
+                QuestionBlock(question: p.question, replies: t.replies ?? []) { send($0) }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("task.words")
+        HStack(alignment: .bottom, spacing: 8) {
+            TextField(t.status == .done ? "Something to add" : "Your answer", text: $answer, axis: .vertical)
+                .font(.ui(16.5)).foregroundStyle(Theme.text).tint(Theme.accent)
+                .focused($focused)
+                .padding(14)
+                .background(Theme.raised, in: .rect(cornerRadius: 24, style: .continuous))
+                .accessibilityIdentifier("task.answer")
+            let off = answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            Button { send(answer) } label: {
+                Image(systemName: "arrow.up").font(.ui(18, .bold))
+                    .foregroundStyle(off ? Theme.faint : Theme.ground)
+                    .frame(width: 44, height: 44)
+                    .background(off ? AnyShapeStyle(Theme.raised) : AnyShapeStyle(Theme.aurora), in: Circle())
+            }
+            .buttonStyle(.plain)
+            .disabled(off)
+            .accessibilityLabel("Send the answer")
+            .accessibilityIdentifier("task.send")
+        }
+        steps(t)
+        if !t.text.isEmpty { said(t.talk == true ? "You wrote" : "The task", t.text) }
+        if let a = t.attached { Text(a).font(.ui(13)).foregroundStyle(Theme.muted) }
+        Button {
+            dismiss()
+            run { await chat.deleteTodo(id) }
+        } label: { line("Delete", "trash", Theme.red) }
+            .buttonStyle(.plain)
+            .background(Theme.raised, in: .rect(cornerRadius: 18, style: .continuous))
+            .accessibilityIdentifier("task.delete")
+    }
+
+    private func send(_ s: String) {
+        focused = false
+        dismiss()
+        let words = s.trimmingCharacters(in: .whitespacesAndNewlines)
+        run { await chat.answerTodo(id, words) }
+    }
+
+    private func said(_ title: String, _ s: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.ui(13.5, .medium)).foregroundStyle(Theme.muted)
+            Text(s).font(.ui(15)).foregroundStyle(Theme.text).textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// What Claude did, as it logged it.
+    @ViewBuilder private func steps(_ t: Todo) -> some View {
+        if let list = t.steps, !list.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Steps").font(.ui(13.5, .medium)).foregroundStyle(Theme.muted)
+                ForEach(Array(list.enumerated()), id: \.offset) { _, s in
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Text(TimeStamp.clock(s.date)).font(.ui(12.5).monospacedDigit()).foregroundStyle(Theme.faint)
+                        Text(s.text).font(.ui(14.5)).foregroundStyle(Theme.text)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("task.steps")
+        }
     }
 
     /// Start, or Save once the text is changed.

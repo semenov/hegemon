@@ -552,6 +552,8 @@ final class ChatModel: Identifiable {
     var boxes: [ItemBox] = []
     /// Tasks put aside for later (`Todo`).
     var todos: [Todo] = []
+    /// The finished ones, the latest first.
+    var doneTodos: [Todo] = []
     /// When one was added from here: the line above the composer lights up.
     var todoAdded: Date?
     /// Bumped on every visible change, so the list can stay pinned to the bottom.
@@ -729,6 +731,7 @@ final class ChatModel: Identifiable {
         seq = s.seq
         earlier = s.earlier ?? 0
         todos = s.todos ?? []
+        doneTodos = s.doneTodos ?? []
         loaded = true
         tick += 1
     }
@@ -764,7 +767,7 @@ final class ChatModel: Identifiable {
             case "meta":
                 if let m = ev.meta { meta = m }
             case "todos":
-                if let t = ev.todos { withAnimation(.snappy) { todos = t } }
+                if let t = ev.todos { withAnimation(.snappy) { todos = t; doneTodos = ev.doneTodos ?? [] } }
             default:
                 break
             }
@@ -935,9 +938,18 @@ final class ChatModel: Identifiable {
         return await todoCall("DELETE", "todos?todo=\(todo)")
     }
 
-    /// Moves tasks at once here, then on the Mac.
+    /// The user's word on a task that needs them, or something more on a finished one: it goes on
+    /// in its own session, first in the queue.
+    func answerTodo(_ todo: String, _ text: String) async -> String? {
+        Haptics.send()
+        return await todoCall("POST", "answertodo", ["id": todo, "text": text])
+    }
+
+    /// Moves tasks at once here, then on the Mac. The indices are of the new ones.
     func moveTodos(from: IndexSet, to: Int) async -> String? {
-        todos.move(fromOffsets: from, toOffset: to)
+        var next = todos.filter { $0.status == .new }
+        next.move(fromOffsets: from, toOffset: to)
+        todos = todos.filter { $0.status == .running } + next + todos.filter { $0.status == .needsYou }
         return await todoCall("POST", "ordertodos", ["ids": todos.map(\.id)])
     }
 

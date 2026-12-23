@@ -63,6 +63,8 @@ type Event struct {
 	State *ChatState `json:"state,omitempty"`
 	Meta  *ChatMeta  `json:"meta,omitempty"`
 	Todos *[]Todo    `json:"todos,omitempty"` // op todos: the whole list
+	// and the finished ones, the latest first
+	DoneTodos *[]Todo `json:"done_todos,omitempty"`
 }
 
 type ChatState struct {
@@ -146,7 +148,8 @@ type Summary struct {
 	Unread   bool   `json:"unread,omitempty"`
 	// What runs in the background (background.go)
 	Background int `json:"background,omitempty"`
-	Todos      int `json:"todos,omitempty"` // tasks waiting (todos.go)
+	Todos      int `json:"todos,omitempty"`    // tasks waiting (todos.go)
+	NeedYou    int `json:"need_you,omitempty"` // of them, those that wait for the user
 }
 
 type Chat struct {
@@ -181,6 +184,7 @@ type Chat struct {
 	nextLocal    int
 	freshTask    string // start a new session with this once the turn ends (focus.go)
 	todos        []Todo
+	doneTodos    []Todo     // the latest first
 	nextTodo     string     // or with this task from the list (todos.go)
 	deciding     *heldTodo  // the task Claude is deciding where to do (todos.go)
 	autoMu       sync.Mutex // one autoStep at a time; taken before mu
@@ -212,12 +216,13 @@ func loadChats() {
 			Meta  ChatMeta `json:"meta"`
 			Items []*Item  `json:"items"`
 			Todos []Todo   `json:"todos"`
+			Done  []Todo   `json:"done_todos"`
 		}
 		if json.Unmarshal(data, &saved) != nil || saved.Meta.ID == "" {
 			continue
 		}
 		c := newChat(saved.Meta)
-		c.todos = saved.Todos
+		c.todos, c.doneTodos = saved.Todos, saved.Done
 		// A message still "queued" with an answer after it was taken, its echo missed.
 		answered := -1
 		for i, it := range saved.Items {
@@ -508,7 +513,7 @@ func (c *Chat) scheduleSave() {
 
 // writeLocked saves the chat where it belongs: chats/, or chats/deleted/ once deleted.
 func (c *Chat) writeLocked() {
-	data, _ := json.Marshal(map[string]any{"meta": c.meta, "items": c.items, "todos": c.todos})
+	data, _ := json.Marshal(map[string]any{"meta": c.meta, "items": c.items, "todos": c.todos, "done_todos": c.doneTodos})
 	dir := chatsDir()
 	if c.deleted {
 		dir = deletedDir()
@@ -525,6 +530,11 @@ func (c *Chat) summary() Summary {
 	s.Unread = c.state.Status == "idle" && c.meta.AnsweredAt > c.meta.ReadAt
 	s.Background = len(c.state.Background)
 	s.Todos = len(c.todos)
+	for _, t := range c.todos {
+		if t.Skipped != "" {
+			s.NeedYou++
+		}
+	}
 	for i := len(c.items) - 1; i >= 0; i-- {
 		it := c.items[i]
 		if it.Kind == "ask" && it.State == "pending" {
@@ -593,7 +603,7 @@ func (c *Chat) snapshot() []byte {
 	for {
 		data, _ := json.Marshal(map[string]any{
 			"t": "snap", "chat": c.meta.ID, "seq": c.seq, "items": items,
-			"state": c.stateCopy(), "meta": c.meta, "todos": c.todoList(),
+			"state": c.stateCopy(), "meta": c.meta, "todos": c.todoList(), "done_todos": c.doneTodos,
 			"earlier": countMessages(c.items[:len(c.items)-len(items)]),
 		})
 		// Compressed it is far smaller, but stay well under the relay's 4 MB per frame anyway.

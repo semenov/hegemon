@@ -92,8 +92,14 @@ struct SettingsSheet: View {
         section("Notifications") {
             toggle("Claude needs you", "It asks something, or stopped unexpectedly.", id: "pushWaiting", \.pushWaiting, .pushWaiting)
             divider
-            toggle("Answers", "Claude is done, or auto mode is.", id: "pushAnswers", \.pushAnswers, .pushAnswers)
-            if s.pushAnswers || s.pushWaiting {
+            toggle("Answers", "Claude is done.", id: "pushAnswers", \.pushAnswers, .pushAnswers)
+            divider
+            toggle("A task is done", "Without a sound, with what came of it.", id: "pushTaskDone", \.pushTaskDone, .pushTaskDone)
+            divider
+            toggle("A task needs you", "With its question. The other tasks go on meanwhile.", id: "pushTaskBlocked", \.pushTaskBlocked, .pushTaskBlocked)
+            divider
+            toggle("The tasks stopped", "None of them can go on, and why.", id: "pushTaskStop", \.pushTaskStop, .pushTaskStop)
+            if s.pushAnswers || s.pushWaiting || s.pushTaskDone || s.pushTaskBlocked || s.pushTaskStop {
                 divider
                 toggle("Show the text", "Off: only the chat's name on the lock screen.", id: "pushText", \.pushText, .pushText)
             }

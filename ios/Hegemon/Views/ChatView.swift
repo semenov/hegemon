@@ -22,6 +22,8 @@ struct ChatView: View {
     @State private var promoteError: String?
     @State private var renameError: String?
     @State private var showTasks = false
+    /// The task to open with the list (a tapped notification's).
+    @State private var openTask: String?
     /// "+ Task" is on: what's in the composer goes to the tasks.
     @State private var asTask = false
     /// How many of the latest items are laid out. The chat is one plain VStack (a lazy one
@@ -218,7 +220,7 @@ struct ChatView: View {
             }, onStop: chat.interrupt,
             covered: showTasks,
             asTask: $asTask,
-            tasksLine: TasksLine(todos: chat.todos, auto: chat.meta.auto?.active == true, added: chat.todoAdded, asTask: $asTask) { hideKeyboard(); showTasks = true },
+            tasksLine: TasksLine(todos: chat.todos, done: chat.doneTodos.count, auto: chat.meta.auto?.active == true, added: chat.todoAdded, asTask: $asTask) { hideKeyboard(); showTasks = true },
             onTask: { text, images, files, secrets in await chat.addTodo(text, images: images, files: files, secrets: secrets) },
             model: (chat.meta.model ?? "", Models.label((chat.meta.model, chat.meta.modelId), list: store.models), { chat.setModel($0) }))
             .readable()
@@ -270,8 +272,17 @@ struct ChatView: View {
             ToolbarItem(placement: .topBarTrailing) { menu.padBarDrop() }.ownGlass()
         }
         #endif
-        .sheet(isPresented: $showTasks) {
-            TaskList(chat: chat) {
+        // A notification about a task was tapped: the task, once the chat has its list.
+        .onChange(of: [Push.shared.openedTask, chat.loaded ? "loaded" : nil, Push.shared.opened], initial: true) {
+            guard let id = Push.shared.openedTask, Push.shared.opened == nil, chat.loaded,
+                  (chat.todos + chat.doneTodos).contains(where: { $0.id == id }) else { return }
+            Push.shared.openedTask = nil
+            openTask = id
+            hideKeyboard()
+            showTasks = true
+        }
+        .sheet(isPresented: $showTasks, onDismiss: { openTask = nil }) {
+            TaskList(chat: chat, open: openTask) {
                 showTasks = false
                 follow = true
                 withAnimation(.smooth(duration: 0.3)) { position.scrollTo(edge: .bottom) }
@@ -677,19 +688,23 @@ struct NoticeRow: View {
 /// Where a new Claude session began (Start fresh, /clear): Claude remembers nothing above it.
 struct FreshRow: View {
     let item: Item
+    /// The task whose own session goes on here (backText, backend/task_work.go).
+    private var task: String? {
+        item.text.flatMap { $0.hasPrefix("Back to the task: ") ? String($0.dropFirst(18)) : nil }
+    }
 
     var body: some View {
         VStack(spacing: 4) {
             HStack(spacing: 10) {
                 Rectangle().fill(Theme.violet.opacity(0.35)).frame(height: 1)
                 HStack(spacing: 6) {
-                    Image(systemName: "sparkles").font(.ui(12)).foregroundStyle(Theme.violet)
-                    Text("New session").font(.ui(13.5, .semibold)).foregroundStyle(Theme.text)
+                    Image(systemName: task == nil ? "sparkles" : "arrow.uturn.backward").font(.ui(12)).foregroundStyle(Theme.violet)
+                    Text(task == nil ? "New session" : "Back to a task").font(.ui(13.5, .semibold)).foregroundStyle(Theme.text)
                 }
                 .fixedSize()
                 Rectangle().fill(Theme.violet.opacity(0.35)).frame(height: 1)
             }
-            Text("It starts fresh, it remembers nothing above")
+            Text(task ?? "It starts fresh, it remembers nothing above").lineLimit(2).multilineTextAlignment(.center)
                 .font(.ui(12)).foregroundStyle(Theme.faint)
             // What the session above cost: the count starts over here (the user asked).
             if let turns = item.turns, turns > 0 {

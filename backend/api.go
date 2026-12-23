@@ -119,6 +119,8 @@ func callAPI(req rpcRequest) (status int, body any) {
 		return orderTodos(id, req.Body)
 	case "POST chats :id starttodo":
 		return startTodo(id, req.Body)
+	case "POST chats :id answertodo":
+		return answerTodo(id, req.Body)
 	case "POST chats :id auto":
 		return switchAuto(id, req.Body)
 	case "PATCH settings":
@@ -338,6 +340,9 @@ func sendMessage(id string, body json.RawMessage) (int, any) {
 		return 400, errBody("bad request")
 	}
 	c.mu.Lock()
+	if in.note == "" && !strings.HasPrefix(strings.TrimSpace(in.Text), "/") && (c.inAuto() || c.taskNow() != "") {
+		in.note = talkNote
+	}
 	// Before its first task it stays on: they add something to what's still going on.
 	if a := c.meta.Auto; a != nil && (a.Now != "" || len(a.Done) > 0 || c.nextTodo != "") {
 		c.autoTaken("you wrote here", c.busy())
@@ -671,7 +676,10 @@ func resetChat(id string) (int, any) {
 }
 
 // startOver is resetChat's work; the caller holds c.mu, and the chat is idle.
-func (c *Chat) startOver() {
+func (c *Chat) startOver() { c.leaveSession(freshText) }
+
+// leaveSession: what is said in the chat where the other session begins. Caller holds c.mu.
+func (c *Chat) leaveSession(text string) {
 	if c.proc != nil {
 		c.proc.stop()
 		c.proc = nil // it is idle; its exit has nothing to finish
@@ -684,7 +692,7 @@ func (c *Chat) startOver() {
 	c.meta.Started = false
 	c.meta.Told = choices{}
 	c.meta.ContextTokens = 0
-	c.put(&Item{ID: c.newID("n"), Kind: "fresh", Text: freshText})
+	c.put(&Item{ID: c.newID("n"), Kind: "fresh", Text: text})
 	c.emitMeta()
 	c.scheduleSave()
 }

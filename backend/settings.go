@@ -38,11 +38,17 @@ type Settings struct {
 	PushAnswers bool `json:"push_answers"`
 	PushWaiting bool `json:"push_waiting"`
 	PushText    bool `json:"push_text"`
+	// The task list working by itself (task_work.go): a task is done, one needs the user, the
+	// whole queue stopped.
+	PushTaskDone    bool `json:"push_task_done"`
+	PushTaskBlocked bool `json:"push_task_blocked"`
+	PushTaskStop    bool `json:"push_task_stop"`
 }
 
 func defaultSettings() Settings {
 	return Settings{NewTask: "ask", LongFrom: longContext, OtherProject: "ask", StartTask: "auto",
-		QuickReplies: true, PushAnswers: true, PushWaiting: true, PushText: true}
+		QuickReplies: true, PushAnswers: true, PushWaiting: true, PushText: true,
+		PushTaskDone: true, PushTaskBlocked: true, PushTaskStop: true}
 }
 
 var (

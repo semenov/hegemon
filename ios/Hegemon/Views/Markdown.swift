@@ -172,6 +172,11 @@ enum MD {
         return r.components(separatedBy: "|").map { $0.trimmingCharacters(in: .whitespaces) }
     }
 
+    /// In one line, without the marks: for a row in a list.
+    static func plain(_ s: String) -> String {
+        String(inline(s.split(whereSeparator: \.isWhitespace).joined(separator: " ")).characters)
+    }
+
     /// Inline markdown (bold, italic, code, links) as an attributed string.
     static func inline(_ s: String, base: Font = Theme.prose, codeSize: CGFloat = 15) -> AttributedString {
         var a = (try? AttributedString(markdown: s, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace,

@@ -677,7 +677,15 @@ func (c *Chat) onResult(d *streamLine) {
 		if c.freshTask != "" || c.nextTodo != "" { // the next task starts in a new session (focus.go)
 			go c.runFresh()
 		} else if d.Subtype != "error_during_execution" && !empty && !c.inAuto() { // not after Stop
-			c.notifyAnswer(turn)
+			held := ""
+			if turn.Error == "" && c.nextTask() >= 0 { // the next task begins: the question is kept
+				held = c.holdQuestion()
+			}
+			if i := c.todoAt(held); i >= 0 {
+				c.notifyTask("blocked", c.todos[i], c.todos[i].Skipped)
+			} else {
+				c.notifyAnswer(turn)
+			}
 		}
 		c.deciding = nil
 		c.autoTurnEnded(turn.Error, d.IsError && d.Subtype == "error_during_execution")

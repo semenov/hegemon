@@ -132,6 +132,8 @@ type pushNote struct {
 	Chat  string
 	Title string
 	Body  string
+	Task  string // a tap opens it in the chat's list
+	Quiet bool   // no sound
 }
 
 // send delivers to one device; gone is true when Apple says the token is no longer valid.
@@ -141,10 +143,16 @@ func (s *apnsSender) send(token, env string, n pushNote) (gone bool, err error) 
 		host = "https://api.sandbox.push.apple.com"
 	}
 	alert := map[string]string{"title": n.Title, "body": n.Body}
-	payload, _ := json.Marshal(map[string]any{
-		"aps":  map[string]any{"alert": alert, "sound": "default", "thread-id": n.Chat},
-		"chat": n.Chat,
-	})
+	aps := map[string]any{"alert": alert, "thread-id": n.Chat}
+	if !n.Quiet {
+		aps["sound"] = "default"
+	}
+	body := map[string]any{"aps": aps, "chat": n.Chat}
+	collapse := n.Chat
+	if n.Task != "" {
+		body["task"], collapse = n.Task, n.Task // each task's own: one mustn't replace another's
+	}
+	payload, _ := json.Marshal(body)
 	jwt, err := s.token()
 	if err != nil {
 		return false, err
@@ -154,8 +162,8 @@ func (s *apnsSender) send(token, env string, n pushNote) (gone bool, err error) 
 	req.Header.Set("apns-topic", apnsTopic)
 	req.Header.Set("apns-push-type", "alert")
 	req.Header.Set("apns-priority", "10")
-	if n.Chat != "" {
-		req.Header.Set("apns-collapse-id", clip(n.Chat, 60))
+	if collapse != "" {
+		req.Header.Set("apns-collapse-id", clip(collapse, 60))
 	}
 	resp, err := s.client.Do(req)
 	if err != nil {

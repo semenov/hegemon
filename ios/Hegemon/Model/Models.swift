@@ -166,10 +166,38 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
     var starting: Bool?
     /// Auto mode is doing it.
     var running: Bool?
-    /// Why auto mode left it undone.
+    /// It needs the user: the question (or, `failed`, what broke). The other tasks go on meanwhile
+    /// (backend/task_work.go).
     var skipped: String?
+    var failed: Bool?
+    /// Possible answers to it.
+    var replies: [String]?
+    /// The user's answer, not with Claude yet.
+    var answer: String?
+    /// It continues the task with this id, which needs the user.
+    var waits: String?
+    /// What Claude logged on the way.
+    var steps: [TaskStep]?
+    /// What came of it, and when (unix ms).
+    var result: String?
+    var done: Double?
+    /// "claude": it found this on the way.
+    var by: String?
+    /// A conversation of the user's own, kept for the question it ended with.
+    var talk: Bool?
     /// It continues the task before it, in auto mode in the same session.
     var follows: Bool?
+
+    struct TaskStep: Codable, Equatable, Sendable {
+        var at: Double
+        var text: String
+        var date: Date { Date(timeIntervalSince1970: at / 1000) }
+    }
+
+    enum Status { case new, running, needsYou, done }
+    var status: Status {
+        done != nil ? .done : skipped != nil ? .needsYou : running == true || starting == true ? .running : .new
+    }
 
     var date: Date? { created.map { Date(timeIntervalSince1970: $0 / 1000) } }
 
@@ -278,11 +306,13 @@ struct ChatSummary: Codable, Identifiable, Equatable, Sendable {
     var background: Int?
     /// How many tasks wait there (`Todo`).
     var todos: Int?
+    /// Of them, those that need the user.
+    var needYou: Int?
     var auto: AutoMode?
 
     enum CodingKeys: String, CodingKey {
         case id, project, title, idea, updated, model, status, activity, preview, waiting, running, archived, pinned, unread, background, todos, auto
-        case modelId = "model_id"
+        case modelId = "model_id", needYou = "need_you"
     }
 
     var busy: Bool { status != "idle" }
@@ -366,10 +396,14 @@ struct ServerSettings: Codable, Equatable, Sendable {
     var pushAnswers = true
     var pushWaiting = true
     var pushText = true
+    var pushTaskDone = true
+    var pushTaskBlocked = true
+    var pushTaskStop = true
 
     enum CodingKeys: String, CodingKey {
         case newTask = "new_task", longFrom = "long_from", otherProject = "other_project", startTask = "start_task"
         case quickReplies = "quick_replies", model, pushAnswers = "push_answers", pushWaiting = "push_waiting", pushText = "push_text"
+        case pushTaskDone = "push_task_done", pushTaskBlocked = "push_task_blocked", pushTaskStop = "push_task_stop"
     }
 
     init() {}
@@ -385,6 +419,9 @@ struct ServerSettings: Codable, Equatable, Sendable {
         pushAnswers = get(.pushAnswers, pushAnswers)
         pushWaiting = get(.pushWaiting, pushWaiting)
         pushText = get(.pushText, pushText)
+        pushTaskDone = get(.pushTaskDone, pushTaskDone)
+        pushTaskBlocked = get(.pushTaskBlocked, pushTaskBlocked)
+        pushTaskStop = get(.pushTaskStop, pushTaskStop)
     }
 }
 
@@ -433,6 +470,11 @@ struct SnapPush: Decodable {
     /// Messages before the first item sent, left on the Mac (the snapshot starts at the last compact).
     let earlier: Int?
     let todos: [Todo]?
+    let doneTodos: [Todo]?
+
+    enum CodingKeys: String, CodingKey {
+        case chat, seq, items, state, meta, earlier, todos, doneTodos = "done_todos"
+    }
 }
 struct EarlierItems: Decodable { let items: [Item]; let earlier: Int }
 struct EventsPush: Decodable { let chat: String; let events: [ChatEvent] }
@@ -446,6 +488,11 @@ struct ChatEvent: Decodable {
     let state: ChatState?
     let meta: ChatMeta?
     let todos: [Todo]?
+    let doneTodos: [Todo]?
+
+    enum CodingKeys: String, CodingKey {
+        case seq, op, item, id, field, s, state, meta, todos, doneTodos = "done_todos"
+    }
 }
 
 enum Coding {

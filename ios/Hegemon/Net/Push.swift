@@ -11,6 +11,8 @@ final class Push: NSObject {
 
     /// A chat whose notification was tapped; RootView opens it.
     var opened: String?
+    /// The task it was about: the chat opens it (ChatView) and clears this.
+    var openedTask: String?
     /// The chat on screen: its notifications don't show while the app is in front.
     @ObservationIgnored var visibleChat: String? {
         didSet { if let visibleChat { clearDelivered(visibleChat) } }
@@ -70,9 +72,15 @@ extension Push: UNUserNotificationCenterDelegate {
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                             withCompletionHandler done: @escaping () -> Void) {
-        let chat = response.notification.request.content.userInfo["chat"] as? String
+        let info = response.notification.request.content.userInfo
+        let chat = info["chat"] as? String, task = info["task"] as? String
         DispatchQueue.main.async {
-            if let chat, !chat.isEmpty { MainActor.assumeIsolated { Push.shared.opened = chat } }
+            if let chat, !chat.isEmpty {
+                MainActor.assumeIsolated {
+                    Push.shared.openedTask = task
+                    Push.shared.opened = chat
+                }
+            }
             done()
         }
     }

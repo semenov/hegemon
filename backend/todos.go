@@ -41,6 +41,20 @@ type Todo struct {
 	// What it needs from the conversation it was moved out of, written by Claude there.
 	Brief string `json:"brief,omitempty"`
 	Tries int    `json:"tries,omitempty"` // times sent: each message needs an ID of its own
+
+	// The rest is task_work.go. Skipped is what it needs from the user (blocked), or what broke.
+	Session  *TaskSession `json:"session,omitempty"`  // Claude's, where it was worked on
+	Steps    []TaskStep   `json:"steps,omitempty"`    // what Claude logged on the way
+	Replies  []string     `json:"replies,omitempty"`  // possible answers to Skipped
+	Answer   string       `json:"answer,omitempty"`   // the user's, not sent to Claude yet
+	Asked    string       `json:"asked,omitempty"`    // what it answers
+	Waits    string       `json:"waits,omitempty"`    // it continues this one, which is blocked
+	Result   string       `json:"result,omitempty"`   // what came of it
+	Done     int64        `json:"done,omitempty"`     // when (unix ms); it's in doneTodos then
+	By       string       `json:"by,omitempty"`       // "claude": found on the way
+	Talk     bool         `json:"talk,omitempty"`     // a conversation of the user's, kept for its question
+	Reopened bool         `json:"reopened,omitempty"` // the user had more to say after it was done
+	Branch   string       `json:"branch,omitempty"`   // git's, when it began
 }
 
 // todoExtra is what's attached to a task, kept in a file of its own: too big for the app's list.
@@ -86,7 +100,8 @@ func (c *Chat) todoList() []Todo {
 // todosChanged saves the tasks and shows them. Caller holds c.mu.
 func (c *Chat) todosChanged() {
 	list := c.todoList()
-	c.emit(Event{Op: "todos", Todos: &list})
+	done := append([]Todo{}, c.doneTodos...)
+	c.emit(Event{Op: "todos", Todos: &list, DoneTodos: &done})
 	listChanged()
 }
 
@@ -119,7 +134,7 @@ func addTodo(id string, body json.RawMessage) (status int, resp any) {
 	ok := map[string]any{"ok": true, "id": t.ID}
 	c.mu.Lock()
 	// The same request again, its answer lost; the task may have started by now.
-	known := c.todoAt(t.ID) >= 0 || c.item("u-"+t.ID) != nil
+	known := c.todoAt(t.ID) >= 0 || c.isDone(t.ID) || c.item("u-"+t.ID) != nil
 	oc, dir := c.meta.Engine == "opencode", c.projectDir()
 	c.mu.Unlock()
 	if known {
@@ -160,6 +175,7 @@ func addTodo(id string, body json.RawMessage) (status int, resp any) {
 		if needsTitle(t.Text) {
 			go c.titleTodo(t.ID, t.Text)
 		}
+		go c.autoStep()
 	}
 	return 200, ok
 }
@@ -186,7 +202,7 @@ func editTodo(id string, body json.RawMessage) (int, any) {
 		return 409, errBody("Claude is working on this task")
 	}
 	if in.Follows != nil {
-		c.todos[i].Follows, c.todos[i].Ready = *in.Follows, false
+		c.todos[i].Follows, c.todos[i].Ready, c.todos[i].Waits = *in.Follows, false, ""
 	}
 	if in.Text == nil {
 		c.todosChanged()
@@ -198,7 +214,7 @@ func editTodo(id string, body json.RawMessage) (int, any) {
 	}
 	if text != c.todos[i].Text {
 		c.todos[i].Text, c.todos[i].Title = text, ""
-		c.todos[i].Skipped, c.todos[i].Failed = "", false // the answer it was waiting for, likely
+		c.unblock(i) // the answer it was waiting for, likely
 		if needsTitle(text) {
 			go c.titleTodo(in.ID, text)
 		}
@@ -230,7 +246,14 @@ func orderTodos(id string, body json.RawMessage) (int, any) {
 			}
 		}
 	}
+	// The one being done stays first: what continues it is found by its place.
 	c.todos = append(out, rest...)
+	for i, t := range c.todos {
+		if t.Running && i > 0 {
+			c.todos = append(append([]Todo{t}, c.todos[:i]...), c.todos[i+1:]...)
+			break
+		}
+	}
 	c.todosChanged()
 	return 200, map[string]bool{"ok": true}
 }
@@ -249,7 +272,15 @@ func deleteTodo(id, todo string) (int, any) {
 	if i := c.todoAt(todo); i >= 0 && c.todos[i].Running {
 		return 409, errBody("Claude is working on this task: stop it first")
 	}
+	for i, t := range c.doneTodos {
+		if t.ID == todo {
+			c.forgetDone(i)
+			c.todosChanged()
+			break
+		}
+	}
 	if c.todoAt(todo) >= 0 {
+		c.releaseWaiting(todo)
 		if x, err := readTodoExtra(todo); err == nil {
 			dropSecrets(x.Secrets)
 		}
@@ -272,6 +303,8 @@ func (c *Chat) removeTodo(todo string) {
 }
 
 const saveText = "Save what a later session needs to the project's notes."
+
+const saveFrom = "Before the next task"
 
 const saveNote = `<hegemon-note>
 The user pressed Start on another task of this project, one they had put aside. When this turn ends, the app opens a new session that knows nothing of this conversation and starts that task there; it isn't yours to start. Before that, save to the project's notes (its CLAUDE.md, or where it keeps them) what a later session needs from this conversation and isn't there yet: decisions and their reasons, what was tried, what is left unfinished. Briefly, and nothing the code or the git history already says. If the project commits its notes, commit only them. If there is nothing worth saving, change nothing. Do no other work, ask nothing, and end with one short sentence.
@@ -417,7 +450,7 @@ func startTodo(id string, body json.RawMessage) (int, any) {
 	case !here && talk && bg > 0:
 		return 409, errBody("Something still runs in the background here, and a new session would stop it. Wait for it, or start the task in this conversation.")
 	case !here && talk:
-		return c.send(messageIn{Text: saveText, From: "Before the next task", note: saveNote, next: in.ID, noLong: true})
+		return c.send(messageIn{Text: saveText, From: saveFrom, note: saveNote, next: in.ID, noLong: true})
 	}
 	return c.sendTodo(in.ID)
 }
@@ -446,11 +479,20 @@ func (c *Chat) sendTodo(todo string) (status int, resp any) {
 	}
 	// In auto mode it stays in the list until Claude reports on it.
 	a := c.meta.Auto
-	auto := a != nil && (a.On || a.Now == todo)
+	if a == nil {
+		a = &Auto{}
+	}
+	// An answered one goes on by itself also with auto mode off.
+	auto := a.On || a.Now == todo || c.todos[i].Answer != ""
 	c.todos[i].Tries++
 	t := c.todos[i]
+	back := c.inSession(t) && (t.Tries > 1 || t.Answer != "")
 	if auto {
-		c.todos[i].Running, c.todos[i].Skipped, c.todos[i].Failed = true, "", false
+		c.todos[i].Running = true
+		c.unblock(i)
+		if t.Branch == "" {
+			c.todos[i].Branch = gitBranch(c.projectDir())
+		}
 		clean := a.Clean || !c.hasConversation()
 		c.setAuto(func(a *Auto) { a.Now, a.Clean, a.Err, a.Until, a.Report, a.Said = todo, clean, "", 0, "", "" })
 		c.todosChanged()
@@ -475,17 +517,41 @@ func (c *Chat) sendTodo(todo string) (status int, resp any) {
 		return 500, errBody("Couldn't read what's attached to the task: " + err.Error())
 	}
 	in := t.message(x)
-	if !strings.HasPrefix(t.Text, "/") { // nothing may go before a command
+	if auto && t.Answer != "" {
+		if back {
+			in = messageIn{Text: t.Answer, ClientID: in.ClientID, From: "Your answer to a task", noLong: true}
+		} else {
+			in.Text += "\n\n" + t.Answer
+		}
+	}
+	if !strings.HasPrefix(in.Text, "/") { // nothing may go before a command
 		in.note = todoNote(t)
 		if auto {
-			in.note = autoNote(t)
+			in.note = autoNote(t, back)
 		}
 	}
 	status, resp = c.send(in)
+	if status == 200 && auto {
+		c.mu.Lock()
+		if i := c.todoAt(todo); i >= 0 && c.todos[i].Answer == t.Answer {
+			c.todos[i].Answer, c.todos[i].Asked = "", ""
+			c.todosChanged()
+		}
+		c.mu.Unlock()
+	}
 	if status == 200 && !auto {
 		c.mu.Lock()
 		c.removeTodo(todo)
 		c.mu.Unlock()
 	}
 	return status, resp
+}
+
+func (c *Chat) isDone(id string) bool {
+	for _, t := range c.doneTodos {
+		if t.ID == id {
+			return true
+		}
+	}
+	return false
 }
