@@ -48,21 +48,36 @@ func (r *autoRig) add(ids ...string) {
 
 const turnDone = `{"type":"result","subtype":"success"}`
 
-// line: Claude says it (its messages were taken first).
-func (r *autoRig) line(l string) {
+// at is where Claude works: the running task's conversation, or the chat.
+func (r *autoRig) at() *Chat {
 	r.c.mu.Lock()
-	p := r.c.proc
-	r.c.markSent(len(r.c.queued))
-	r.c.mu.Unlock()
-	r.c.handleLine(p, []byte(l))
+	defer r.c.mu.Unlock()
+	if i := r.c.todoAt(r.c.auto().Now); i >= 0 {
+		if room := getChat(r.c.todos[i].Room); room != nil {
+			return room
+		}
+	}
+	return r.c
+}
+
+// line: Claude says it (its messages were taken first).
+func (r *autoRig) line(l string) { r.lineIn(r.at(), l) }
+
+func (r *autoRig) lineIn(c *Chat, l string) {
+	c.mu.Lock()
+	p := c.proc
+	c.markSent(len(c.queued))
+	c.mu.Unlock()
+	c.handleLine(p, []byte(l))
 }
 
 func (r *autoRig) report(how, text string) {
 	r.t.Helper()
-	if _, err := handleLocal(localRequest{Cmd: "task", Chat: r.c.meta.ID, To: how, Text: text}); err != nil {
+	c := r.at()
+	if _, err := handleLocal(localRequest{Cmd: "task", Chat: c.meta.ID, To: how, Text: text}); err != nil {
 		r.t.Fatal(err)
 	}
-	r.line(turnDone)
+	r.lineIn(c, turnDone)
 }
 
 // state: "now | the list, ! for skipped | on".
@@ -73,10 +88,7 @@ func (r *autoRig) state() string {
 	for _, x := range r.c.todos {
 		l = append(l, x.ID+map[bool]string{true: "!"}[x.Skipped != ""]+map[bool]string{true: "~"}[x.Waits != ""])
 	}
-	a := r.c.meta.Auto
-	if a == nil {
-		a = &Auto{}
-	}
+	a := r.c.auto()
 	return fmt.Sprintf("%s|%s|%v", a.Now, strings.Join(l, ","), a.On)
 }
 
@@ -92,26 +104,30 @@ func (r *autoRig) want(s string) {
 }
 
 func (r *autoRig) busy() bool {
-	r.c.mu.Lock()
-	defer r.c.mu.Unlock()
-	return r.c.busy()
+	c := r.at()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.busy()
 }
 
-func (r *autoRig) last(kind string) Item {
-	r.c.mu.Lock()
-	defer r.c.mu.Unlock()
-	for i := len(r.c.items) - 1; i >= 0; i-- {
-		if r.c.items[i].Kind == kind {
-			return *r.c.items[i]
+func (r *autoRig) last(kind string) Item { return lastOf(r.at(), kind) }
+
+func lastOf(c *Chat, kind string) Item {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for i := len(c.items) - 1; i >= 0; i-- {
+		if c.items[i].Kind == kind {
+			return *c.items[i]
 		}
 	}
 	return Item{}
 }
 
 func (r *autoRig) session() string {
-	r.c.mu.Lock()
-	defer r.c.mu.Unlock()
-	return r.c.session()
+	c := r.at()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.session()
 }
 
 func (r *autoRig) got(s string) {
@@ -125,36 +141,40 @@ func (r *autoRig) got(s string) {
 func TestAuto(t *testing.T) {
 	r := newAutoRig(t)
 	r.call("POST", "messages", map[string]any{"text": "hello"})
+	chat := r.session()
 	r.add("A", "B", "C", "D", "E", "F")
 	r.call("PATCH", "todos", map[string]any{"id": "B", "follows": true})
 	r.call("PATCH", "todos", map[string]any{"id": "E", "follows": true})
-	r.call("POST", "auto", map[string]any{"on": true})
+	time.Sleep(50 * time.Millisecond)
 	r.want("|A,B,C,D,E,F|true") // Claude is still on the user's own
 
-	// The user's conversation: its notes are saved before the first task.
-	r.line(turnDone)
-	waitFor(t, "the notes", func() bool { return r.last("user").Text == saveText && r.busy() })
-	first := r.session()
+	// By itself once the chat is idle, in a conversation of its own; the chat stays as it was.
 	r.line(turnDone)
 	r.want("A|A,B,C,D,E,F|true")
-	if r.session() == first {
-		t.Fatal("the same session")
+	first := r.session()
+	if first == chat || lastOf(r.c, "user").Text != "hello" || r.last("user").Text != "do A" {
+		t.Fatal("not in a conversation of its own")
 	}
 	r.got("hegemon task done")
 	if r.call("DELETE", "todos?todo=A", nil) != 409 || r.call("PATCH", "todos", map[string]any{"id": "A", "text": "x"}) != 409 {
 		t.Fatal("changed while it's being done")
 	}
+	// The user talks in the chat meanwhile; the task goes on, and Claude there knows of it.
+	r.call("POST", "messages", map[string]any{"text": "how is it going?"})
+	r.got("being done now")
+	r.lineIn(r.c, turnDone)
+	r.want("A|A,B,C,D,E,F|true")
 
-	// B continues A: the same session. C doesn't: a new one, and no turn for notes.
-	second := r.session()
+	// B continues A: the same conversation. C doesn't.
 	r.report("done", "did A")
 	r.want("B|B,C,D,E,F|true")
-	if r.session() != second {
+	if r.session() != first {
 		t.Fatal("B isn't in A's session")
 	}
+	r.got("continues the work of this session")
 	r.report("done", "did B")
 	r.want("C|C,D,E,F|true")
-	if r.session() == second || r.last("user").Text != "do C" {
+	if r.session() == first || r.last("user").Text != "do C" {
 		t.Fatal("C isn't in a new session")
 	}
 
@@ -168,65 +188,92 @@ func TestAuto(t *testing.T) {
 	// A turn that ends with no report: Claude is asked to go on.
 	r.line(turnDone)
 	waitFor(t, "a nudge", func() bool { return r.last("user").Text == "Go on with the task." && r.busy() })
+	r.got("as the user gave it earlier in this session:\\ndo C")
 	r.report("done", "did C")
 
-	// Skipped: it stays, and E, which continues it, isn't done either.
+	// Blocked: it stays, and E, which continues it, isn't done either.
 	r.want("D|D,E,F|true")
 	r.report("skip", "needs a password")
 	r.want("F|D!,E~,F|true")
 	r.report("done", "did F")
-	r.want("|D!,E~|false")
-	sum := r.last("text").Text
-	for _, s := range []string{"4 done, 1 needs you", "- **do A**: did A", "- **do D** (needs you): needs a password"} {
-		if !strings.Contains(sum, s) {
-			t.Fatalf("no %q in %s", s, sum)
+	r.want("|D!,E~|true")
+	if card := lastOf(r.c, "task"); card.Todo == nil || card.Todo.Result != "did F" {
+		t.Fatalf("%+v", card)
+	}
+	// Edited, it's taken again.
+	r.call("PATCH", "todos", map[string]any{"id": "D", "text": "do D, the password is there"})
+	r.want("D|D,E|true")
+
+	// The user writes in its conversation: Claude goes on with that.
+	room := r.at().meta.ID
+	if status, _ := callAPI(rpcRequest{Method: "POST", Path: "/api/chats/" + room + "/messages", Body: mustJSON(map[string]any{"text": "and in blue"})}); status != 200 {
+		t.Fatal(status)
+	}
+	r.got("The user writes this while you work on the task")
+	r.report("done", "did D")
+	r.want("E|E|true")
+	if r.at().meta.ID != room {
+		t.Fatal("E isn't in D's conversation")
+	}
+	if status, _ := callAPI(rpcRequest{Method: "POST", Path: "/api/chats/" + room + "/reset"}); status != 409 {
+		t.Fatal("a task's conversation started over")
+	}
+	r.report("done", "did E")
+	r.want("||true")
+	// Something more, written there: E again.
+	callAPI(rpcRequest{Method: "POST", Path: "/api/chats/" + room + "/messages", Body: mustJSON(map[string]any{"text": "one more thing"})})
+	r.want("E|E|true")
+	if r.at().meta.ID != room || r.last("user").Text != "one more thing" {
+		t.Fatal(r.last("user").Text)
+	}
+	for _, s := range summaries() {
+		if s.ID == room {
+			t.Fatal("it's in the list of chats")
+		}
+		if s.ID == r.c.meta.ID && (s.Status != "working" || s.Activity != "do E") {
+			t.Fatalf("%+v", s)
 		}
 	}
-
-	// On again: D waits for the user's word, and so does E after it.
-	r.call("POST", "auto", map[string]any{"on": true})
-	r.want("|D!,E~|false")
-	// Edited, it's taken again: a second message, not the first one's ID.
-	r.call("PATCH", "todos", map[string]any{"id": "D", "text": "do D, the password is there"})
-	r.call("POST", "auto", map[string]any{"on": true})
-	r.want("D|D,E|true")
-	if r.last("user").Text != "do D, the password is there" {
-		t.Fatalf("%+v", r.last("user"))
-	}
-	r.got("Auto mode did the user's tasks") // the summary, with the next message
-
-	// The user writes: the chat is theirs.
-	r.call("POST", "messages", map[string]any{"text": "wait"})
-	r.want("|D!,E~|false")
-	r.line(turnDone)
-	time.Sleep(50 * time.Millisecond)
-	r.want("|D!,E~|false")
-	// It's settled there: Claude reports it, and what waited for it is free.
-	if _, err := handleLocal(localRequest{Cmd: "task", Chat: r.c.meta.ID, To: "done", Text: "did D"}); err != nil {
-		t.Fatal(err)
-	}
-	r.want("|E|false")
 }
 
-func TestAutoStopAndOff(t *testing.T) {
+// Off for one task, off for all; Start goes over both.
+func TestAutoSwitches(t *testing.T) {
 	r := newAutoRig(t)
-	r.add("A", "B")
-	r.call("POST", "auto", map[string]any{"on": true})
-	r.want("A|A,B|true")
-	// Stop: off, the task stays.
-	r.line(`{"type":"result","subtype":"error_during_execution","is_error":true}`)
-	r.want("|A,B|false")
-	if n := r.last("notice"); !strings.Contains(n.Text, "you stopped Claude") {
-		t.Fatalf("%+v", n)
-	}
-	// Switched off in the middle: this one is finished, the next doesn't start.
-	r.call("POST", "auto", map[string]any{"on": true})
-	r.call("POST", "auto", map[string]any{"on": true})
-	r.want("A|A,B|true")
 	r.call("POST", "auto", map[string]any{"on": false})
-	r.want("A|A,B|false")
+	r.add("A", "B", "C")
+	r.call("PATCH", "todos", map[string]any{"id": "A", "auto": false})
+	r.call("PATCH", "todos", map[string]any{"id": "B", "follows": true})
+	time.Sleep(50 * time.Millisecond)
+	r.want("|A,B,C|false")
+	// By hand: only that one, in a conversation of its own too.
+	r.call("POST", "starttodo", map[string]any{"id": "C"})
+	r.want("C|A,B,C|false")
+	if r.at() == r.c {
+		t.Fatal("in the chat")
+	}
+	r.report("done", "did C")
+	r.want("|A,B|false")
+	// B continues A, which waits for Start: so does B.
+	r.call("POST", "auto", map[string]any{"on": true})
+	time.Sleep(50 * time.Millisecond)
+	r.want("|A,B|true")
+	r.call("POST", "starttodo", map[string]any{"id": "A"})
+	r.want("A|A,B|true")
 	r.report("done", "did A")
-	r.want("|B|false")
+	r.want("B|B|true")
+
+	// Stop: it waits for Start; the others go on.
+	r.add("D")
+	r.line(`{"type":"result","subtype":"error_during_execution","is_error":true}`)
+	r.want("D|B,D|true")
+	// Off in the middle: this one is finished, the next doesn't start.
+	r.add("E")
+	r.call("POST", "auto", map[string]any{"on": false})
+	r.report("done", "did D")
+	r.want("|B,E|false")
+	r.call("POST", "starttodo", map[string]any{"id": "B"})
+	r.want("B|B,E|false")
+	r.got("was stopped and is taken up again now")
 }
 
 func TestAutoErrors(t *testing.T) {
@@ -237,7 +284,6 @@ func TestAutoErrors(t *testing.T) {
 	const failed = `{"type":"result","subtype":"error","is_error":true,"result":"API Error: 529"}`
 	step := func() { r.c.autoStep() }
 	r.add("A", "B", "C")
-	r.call("POST", "auto", map[string]any{"on": true})
 	r.want("A|A,B,C|true")
 
 	// A limit is waited out, and the task goes on from there.
@@ -245,66 +291,128 @@ func TestAutoErrors(t *testing.T) {
 		raw, _ := json.Marshal(map[string]any{"status": status, "resetsAt": resets.Unix()})
 		setLimits(raw)
 	}
-	limit("rejected", time.Now().Add(time.Hour))
-	r.line(`{"type":"result","subtype":"success","is_error":true,"result":"You've hit your session limit"}`)
-	step()
-	r.c.mu.Lock()
-	until, busy := time.UnixMilli(r.c.meta.Auto.Until), r.c.busy()
-	r.c.setAuto(func(a *Auto) { a.Until = 1 }) // an hour later
-	r.c.mu.Unlock()
-	if busy || time.Until(until) < 50*time.Minute {
-		t.Fatalf("busy %v, until %s", busy, until)
+	hit := func(text string) (until time.Time) {
+		r.line(`{"type":"result","subtype":"success","is_error":true,"result":"` + text + `"}`)
+		waitFor(t, "a wait", func() bool {
+			r.c.mu.Lock()
+			defer r.c.mu.Unlock()
+			until = time.UnixMilli(r.c.auto().Until)
+			return until.After(time.Now())
+		})
+		return until
 	}
-	limit("allowed", time.Now().Add(5*time.Hour))
+	over := func() {
+		limit("allowed", time.Now().Add(5*time.Hour))
+		r.c.mu.Lock()
+		r.c.setAuto(func(a *Auto) { a.Until = 1 })
+		r.c.mu.Unlock()
+		step()
+	}
+	limit("rejected", time.Now().Add(time.Hour))
+	if until := hit("You've hit your session limit"); r.busy() || time.Until(until) < 50*time.Minute {
+		t.Fatal(until)
+	}
 	step()
+	if r.busy() {
+		t.Fatal("didn't wait")
+	}
+	over()
 	r.want("A|A,B,C|true")
 	if r.last("user").Text != "Go on with the task." {
 		t.Fatalf("%+v", r.last("user"))
 	}
+	// So is the week's.
+	limit("rejected", time.Now().Add(72*time.Hour))
+	if until := hit("You've hit your weekly limit"); time.Until(until) < 70*time.Hour {
+		t.Fatal(until)
+	}
+	over()
+	r.want("A|A,B,C|true")
 
-	// Errors: tried again a few times, then the next task; two failed in a row end it.
+	// Errors: tried again a few times, then the next task; two failed in a row hold the queue.
 	for i := 0; i < 2*(autoTries+1); i++ {
 		waitFor(t, "another try", func() bool { step(); return r.busy() })
 		r.line(failed)
+		time.Sleep(50 * time.Millisecond) // told to the queue in a goroutine
 	}
 	r.want("|A!,B!,C|false")
-	if s := r.last("text").Text; !strings.Contains(s, "2 failed") || !strings.Contains(s, "two tasks in a row failed") {
+	if s := lastOf(r.c, "notice").Text; !strings.Contains(s, "two tasks in a row failed") {
 		t.Fatal(s)
 	}
 	// What failed is tried again next time.
 	r.call("POST", "auto", map[string]any{"on": true})
 	r.want("A|A,B,C|true")
+	r.report("done", "did A")
+	r.want("B|B,C|true")
 
-	// The week's limit isn't waited for.
-	limit("rejected", time.Now().Add(72*time.Hour))
-	r.line(`{"type":"result","subtype":"success","is_error":true,"result":"You've hit your weekly limit"}`)
-	r.want("|A,B,C|false")
+	// Between tasks: the others wait for the limit, one the user starts doesn't.
+	limit("rejected", time.Now().Add(time.Hour))
+	r.report("done", "did B")
+	time.Sleep(50 * time.Millisecond)
+	r.want("|C|true")
+	r.call("POST", "starttodo", map[string]any{"id": "C"})
+	r.want("C|C|true")
 }
 
 // The server stopped in the middle of a task: it goes on after the start.
 func TestAutoRestart(t *testing.T) {
 	r := newAutoRig(t)
 	r.add("A")
-	r.call("POST", "auto", map[string]any{"on": true})
 	r.want("A|A|true")
-	r.c.mu.Lock()
-	r.c.meta.Started = true
+	waitFor(t, "sent", func() bool { r.c.mu.Lock(); defer r.c.mu.Unlock(); return r.c.auto().Sent })
+	room := r.at()
 	os.MkdirAll(chatsDir(), 0o755)
-	r.c.writeLocked()
-	r.c.proc.stop()
-	r.c.mu.Unlock()
+	for _, c := range []*Chat{room, r.c} {
+		c.mu.Lock()
+		c.meta.Started = true
+		c.writeLocked()
+		if c.proc != nil {
+			c.proc.stop()
+		}
+		c.mu.Unlock()
+	}
 	chatsMu.Lock()
-	chats = map[string]*Chat{}
+	chats, rooms = map[string]*Chat{}, map[string]*Chat{}
 	chatsMu.Unlock()
 	loadChats()
 	if r.c = getChat("aaaaaaaa-2222-4333-8444-555555555555"); r.c == nil {
 		t.Fatal("not saved")
 	}
+	if !r.todo("A").Running {
+		t.Fatal("not running")
+	}
 	r.c.autoStep()
 	r.want("A|A|true")
-	if r.last("user").Text != "Go on with the task." {
+	if r.at() == room || r.at().meta.ID != room.meta.ID || r.last("user").Text != "Go on with the task." {
 		t.Fatalf("%+v", r.last("user"))
 	}
 	r.report("done", "did A")
-	r.want("||false")
+	r.want("||true")
+}
+
+// A task from before rooms, done in the chat's own sessions, goes on in a room with its session.
+func TestRoomAdopts(t *testing.T) {
+	r := newAutoRig(t)
+	r.c.mu.Lock()
+	r.c.put(&Item{ID: "f1", Kind: "fresh", Session: "s1"})
+	r.c.put(&Item{ID: "x1", Kind: "text", Text: "worked on it", State: "done"})
+	r.c.put(&Item{ID: "f2", Kind: "fresh", Session: "s2"})
+	r.c.meta.Session = "s2"
+	r.c.doneTodos = []Todo{{ID: "O", Text: "old", Done: 5, Session: &TaskSession{ID: "s1"}}, {ID: "L", Text: "last", Done: 6, Session: &TaskSession{ID: "s2"}}}
+	r.c.todosChanged()
+	r.c.mu.Unlock()
+	r.call("POST", "answertodo", map[string]any{"id": "O", "text": "more"})
+	r.want("O|O|true")
+	if r.session() != "s1" || r.last("user").Text != "more" || lastOf(r.at(), "text").Text != "worked on it" {
+		t.Fatal(r.session(), r.last("user"))
+	}
+	r.report("done", "more done")
+	// The chat itself was left in the last one's session: that moves to the room, the chat gets a new one.
+	r.call("POST", "answertodo", map[string]any{"id": "L", "text": "more"})
+	r.want("L|L|true")
+	r.c.mu.Lock()
+	defer r.c.mu.Unlock()
+	if r.c.session() == "s2" {
+		t.Fatal("two in one session")
+	}
 }

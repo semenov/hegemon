@@ -26,9 +26,8 @@ type Settings struct {
 	LongFrom int `json:"long_from"`
 	// Work that belongs to another project: "ask" offers to move it, "here" does it where it was asked.
 	OtherProject string `json:"other_project"`
-	// Start on a task in the list: "auto" is Claude's choice (decideTodo), "new" a new session,
-	// "here" the current one. The task's details can still say otherwise.
-	StartTask string `json:"start_task"`
+	// Work asked for in a project's chat becomes tasks (workPrompt); off, it's done in the chat.
+	WorkTasks bool `json:"work_tasks"`
 	// Buttons with possible answers under a question (replies.go).
 	QuickReplies bool `json:"quick_replies"`
 	// Claude's model for new chats; "" is Claude Code's default (or config.json's).
@@ -46,7 +45,7 @@ type Settings struct {
 }
 
 func defaultSettings() Settings {
-	return Settings{NewTask: "ask", LongFrom: longContext, OtherProject: "ask", StartTask: "auto",
+	return Settings{NewTask: "ask", LongFrom: longContext, OtherProject: "ask", WorkTasks: true,
 		QuickReplies: true, PushAnswers: true, PushWaiting: true, PushText: true,
 		PushTaskDone: true, PushTaskBlocked: true, PushTaskStop: true}
 }
@@ -97,8 +96,6 @@ func (s Settings) wrong() string {
 		return "long_from"
 	case !one(s.OtherProject, "ask", "here"):
 		return "other_project"
-	case !one(s.StartTask, "auto", "new", "here"):
-		return "start_task"
 	case isOC(s.Model) || strings.HasPrefix(s.Model, "-"):
 		return "model" // a task moved to a new chat needs Claude there
 	}
@@ -157,12 +154,17 @@ func newChatModel(asked string) string {
 type choices struct {
 	Here  bool `json:"here,omitempty"`  // other projects' work is done here, without asking
 	Plain bool `json:"plain,omitempty"` // no quick replies
+	Work  bool `json:"work,omitempty"`  // work is done in the chat, not as tasks
 }
 
 // choices for this chat. Caller holds c.mu.
 func (c *Chat) choices() choices {
 	s := settings()
-	return choices{Here: s.OtherProject == "here" && !c.isPlanning(), Plain: !s.QuickReplies}
+	if c.isRoom() {
+		return choices{Plain: !s.QuickReplies}
+	}
+	return choices{Here: s.OtherProject == "here" && !c.isPlanning(), Plain: !s.QuickReplies,
+		Work: !s.WorkTasks && !c.meta.Idea && !c.isPlanning()}
 }
 
 // choicesNote tells Claude what changed between what it was told and now.
@@ -173,6 +175,12 @@ func choicesNote(told, now choices) string {
 		out = append(out, "Work that belongs to another project: don't offer to move it to that project's chat any more, do it here without asking. Move it with `hegemon handoff` only when the user asks for that themselves.")
 	case !now.Here && told.Here:
 		out = append(out, "Work that belongs to another project: offer to move it again before you start on it, as the system prompt says.")
+	}
+	switch {
+	case now.Work && !told.Work:
+		out = append(out, "Work the user asks for in this chat: do it here yourself from now on, whatever the system prompt says. Add a task only when they ask to put something aside or make a task of it.")
+	case !now.Work && told.Work:
+		out = append(out, "Work the user asks for in this chat becomes tasks again, as the system prompt says.")
 	}
 	switch {
 	case now.Plain && !told.Plain:

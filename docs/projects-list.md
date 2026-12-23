@@ -117,7 +117,9 @@
     defaults (it can't change in a session under way: `promptRev`), so these go as a note before the next message
     (`choicesNote`); `meta.Told` is what the session was told, emptied by a new session and by a compact.
     Changing the text of the prompts there: look whether these notes still fit.
-  - Start on a task: Claude decides, a new session, here; the task's details still override it.
+  - Work becomes tasks (`work_tasks`, on; in place of "Start on a task", which went with starting into the conversation): off,
+    Claude does what's asked in the chat itself and files only what the user asks to put aside. While it's on, the long chat's
+    offer of a fresh start isn't made in projects: the work goes to sessions of its own anyway.
   - The model for new chats (Claude's only: a task moved to a new chat needs `hegemon` there). The draft's pill shows
     it; "Default" picked by hand goes as `default`.
   - Notifications: "Claude needs you" (a question, also an answer that ends with quick replies, or it stopped), answers,
@@ -149,103 +151,110 @@
   "+ Task" in it, an OpenRouter chat (gets no prompt). The iPad hasn't got this build.
   `TestPlanning`; `Planning` drives it (`TEST_RUNNER_TOWER_SEND=<text>` on a scratch server without the chat).
 
-- Tasks (`backend/todos.go`, `Views/TaskList.swift`; the user asked, Dec 23): something unrelated comes
-  up while Claude works; as a message it's folded into that work, and both end up in one conversation.
-  "+ Task" above the composer (`TasksLine`; there while Claude works or the chat has tasks) turns the
-  composer to a task: the button, at the right end, becomes a violet tab of the box, one with its
-  violet outline (the user asked for "an ear", so it's quite plain; `TabShape`), "New task", and Send turns
-  violet with an arrow into a tray (save, not send; the checklist there told them nothing); tapped again it's off and the text
-  stays; off by itself once the task is added, and kept with an unsent draft. The user wants to know it's
-  a task before dictating, not after. Tried and dropped the same day: press and hold Send, first with a
-  menu ("a menu of one item"), then adding on release (the finger covers the icon that changes, and
-  nothing showed that sliding off cancels). Once added, "Tasks · N" lights up and it waits in the chat's list,
-  unseen by Claude, with its pictures, files and secrets (`todos/<id>.json`). "Tasks · N" above the
-  composer opens the list (edit, drag, delete, Start), the chat's row shows the count. Todo in the code and the API: "task" is taken by
-  background tasks and `freshTask`. Start is always the user's tap, once Claude is idle: after an
-  answer they often go on with it. In a new session: one more turn in the old one saves the notes
-  (`saveNote`, `nextTodo`), then `runFresh` sends the task, "From tasks"; Stop, an error or another
-  message in between leaves it in the list. With nothing to save it starts at once. Start leaves the place to Claude (`decideTodo`):
-  the task goes into the current conversation with a note; Claude does it there if it continues it, or saves the notes and runs
-  `hegemon fresh` with what the task needs to know from here (`brief`); the app then sends the task itself, word for word, in a new session (`moveDecided`).
-  Doubtful, or over 100k tokens: a new session. The way there: always a new session; then a menu asking each time (the user picked that on Dec 23, and
-  the same day: "I don't want to think about it, I want it automatic"). Both can still be said in the task's details. An OpenRouter chat, a task that
-  is a slash command, and auto mode start a new session as before.
-  In the list a task is a row as a track in a playlist: a tap opens its details (`TaskDetails`: the text to change in place, Start, the rest), the round
-  button at the right starts it. The wide "Start" under each task looked odd to the user; starting on a tap was considered: too easy by accident. One after another, never two at a time in a folder (worktrees
-  were declined, above). Something urgent stays Stop and write, as the user does.
-  Talked over the same day and put off: a control chat over all projects (hands out tasks, gets result
-  cards back; about 1-2% of the weekly limit, against 10-20% for one that runs work by itself), a task
-  added to another project from here, a screen with all tasks. Look again after a couple of weeks of
-  using tasks. A handoff's result still doesn't come back to the chat it came from.
-  What decides the next step (asked the user to notice): often stopping Claude for something that
-  can't wait → parallel tasks again; often tasks for another project → choose the project when adding.
-  In use since Dec 23. "+ Task" is on the phone and the Mac since later that day; the tab and the
-  tray icon the user found "all clear". Not tested by us: the tab's look on the Mac, with slash commands
-  listed (they're now above the Tasks line, not under it) and while dictating, adding with attachments from the app, an
-  unsent task after leaving the chat, an OpenRouter chat. The iPad hasn't got this build.
-  "+ Task" listened at once for an evening (Dec 23), the user doubted it; now it opens the tasks (step 2 of `docs/tasks-plan.md`).
-- All projects' tasks (Dec 23, step 3; `Views/AllTasks.swift`, `allTasks` in `backend/task_work.go`): the list message carries
-  them (`tasks`: each chat's own, then the last 30 finished of the week, texts clipped, no steps). A row at the top of the main list,
-  above Planning (pink when something needs the user), opens a screen with Needs you, In progress, Next (by project), Done. A task opens
-  in its own chat's task screen, on its page (`Push.openedTask`, as a notification's tap): one place to answer, add or start.
-  Adding a task there, with a choice of project, isn't done yet. `AllTasks` drives it on a scratch server with tasks.
-- The tasks' screen (Dec 23, step 2): full screen on the phone (in a sheet a drag to reorder pulled the sheet down), a sheet on the
-  Mac (`taskScreen`). Its own composer at the bottom (`Composer` with `draftID: "tasks:<chat>"`, task mode: tray icon, violet) adds
-  one, typed or dictated; "+ Task" and the count both open it, nothing listens by itself. A task opens as a page in it
-  (`NavigationStack`, `TaskDetails`), with the same composer (`draftID: "task:<id>"`, no plus): on a new task it adds to the text
-  (after a blank line), on one that needs the user it answers, on a finished one it adds more. The text can still be edited by hand
-  (Save). New tasks show a grip: press and hold, then drag (the list's own move). The chat's composer no longer has a task mode.
-  Test ids: `composer.field|mic|send` + `.tasks` / `.task`; `tasks.close`. `Tasks/testTasks`, `testDictates`, `AutoModeTests`.
-  Not tried by hand on the Mac.
-  Since later on Dec 23 the line is one tab of the composer's box, at its right end, always there: the number of
-  tasks (opens the list; a double play sign in auto mode: Start is a single one; the first icon, a moon, said nothing of "auto" to the user) and "+ Task"; writing a task, the whole tab is violet. The user missed
-  the button while reading an answer, and found the two capsules at opposite ends scattered. "Tasks · N" is now only the
-  number's accessibility label (the UI tests find it by that). What's above about when it shows and the capsules is how it was.
-  `TasksLine` is laid out inside `Composer`, right before the box. Later on Dec 23 the tab went (the user: with "+ Task"
-  no longer a mode of the box, it didn't fit): of three looks (a capsule over the box, a round
-  button in it by the microphone with the count as a badge, a quiet line of words) the user picked the capsule: one button,
-  the count and "+ Task", at the box's right end; it opens the screen.
-  On the tasks' screen (the user, Dec 23): a tap or a drag on the list puts the box's keyboard away (`.interactively` never
-  did: the box follows the keyboard itself; a tap on a row also opens it), on a task's page a tap off the fields; a lifted
-  row is drawn by its own rounded shape (`.contentShape(.dragPreview, ...)`; without it, black the whole width); a new
-  task's page box adds with a plus, "Add to the task" (`sendAs`), not Send's arrow. `TaskScreen` drives all three
-  (`TEST_RUNNER_TOWER_CHAT=<a chat with two new tasks>`; record video for the drag). Don't fix the page's content to the
-  screen's height (`containerRelativeFrame`) to widen the tap: it squashed the task's text field to nothing.
-  In `TasksLine`, keep `.geometryGroup()` outside its animations: without it "+ Task" left the composer
-  as the keyboard closed. A `withAnimation` on and a delayed one off in the same update cancel out.
-  Titles (`backend/todo_titles.go`; the user asked, Dec 23): a text over 60 characters or of several lines
+- Tasks, in short (Dec 23; the plan and its reasons: `docs/tasks-plan.md`). A project's chat is where the user talks; work is
+  done in tasks, each in a conversation of its own. Asked for work in the chat, Claude files a task and answers questions itself;
+  the queue takes the tasks one after another, by itself, while the chat stays free. "Todo" in the code and the API: "task" was
+  taken by background tasks and `freshTask`. Sketches keep the old way (work is done in the chat, a task only when asked for),
+  the Planning chat and OpenRouter chats have none of this.
+
+- Rooms (`backend/rooms.go`): a task's conversation is a `Chat` too, with `meta.Of` (the project's chat) and `meta.Task`, kept in
+  `<state>/rooms/<id>.json`, loaded when asked for (`getChat`), never in the list (`allChats`). It has a Claude process of its own
+  beside the chat's; `Todo.Room` names it.
+  - A task that continues the previous one (`follows`; `hegemon task add --after <key>`) runs in that one's room, so it knows
+    what was done, and waits for it if it isn't done.
+  - One at a time per project still, in one folder; parallel ones need worktrees, declined for now. A task starts only when the
+    chat's own turn is over (or waits for the user), so the two don't begin on the files together. The chat may be written to while
+    a task runs; Claude is told in `workPrompt` to answer there and leave the files to the task.
+  - Locks: project chat's `mu`, then `chatsMu`; project chat's `mu`, then the room's; never from a room to its chat: that goes
+    through a goroutine (`roomTurnEnded`).
+  - What a room can't do (rename, archive, tasks of its own...) `roomRefuses`. Writing in it while the task runs reaches Claude as in
+    any chat; once it's done or blocked, it counts as an answer and the task goes on.
+  - Tasks from before rooms: `roomFor` adopts their session and copies their part of the chat. If the chat itself is still in that
+    session, the chat gets a new one.
+  - A project renamed, promoted or deleted takes its rooms (`moveRooms`, `dropRoom`); refused while a task runs.
+  - `TestRoomAdopts`, `TestAuto*`, `TestTaskPage`.
+
+- Work becomes tasks (`workPrompt` in `backend/tasks.go`, `promptRev` 5): in a project's chat Claude files what takes real work with
+  `hegemon task add`, several unrelated things as several tasks, a follow-up with `--after`, "later, I'll start it" with `--by-hand`;
+  a question, or a look that changes nothing, it answers. Pictures and files of the user's last message go with the task
+  (`attachLast`). Also `answer <key>`, `start <key>`, `list`. In a task's session: `done`, `blocked`, `stop`, `step`, and `add` for a
+  bug found on the way (at most 10 waiting).
+  - Claude in the chat didn't see the work, so a note with the tasks' states goes before the user's message when they changed
+    (`tasksNote`, `meta.TasksTold`).
+  - The filed task is a card in the chat, kept up to date (`showTasks`). When it's done or needs the user, the card changes in
+    place, or a new one comes at the chat's end if the user has written since (`showOutcome`), and the chat is unread.
+  - Real Claude did all of it: a task and a question in one message, a question while a task ran, a follow-up.
+    `TestChatTasks`, `Tasks/testWorkInChat`.
+
+- The queue (`backend/auto.go`, was "auto mode"): on for every project. The Auto switch at the top of the project's tasks holds it
+  (`Auto.Paused`); it no longer turns itself off when the user writes. Each task has a switch too (`Todo.Auto`, on for new ones): off,
+  it waits for Start. Tasks from before this have it off: the user's old notes mustn't begin by themselves.
+  - Order (`nextTask`): what the user started or answered (`Go`), then the automatic ones in the list's order.
+  - Start is "do it next": it doesn't interrupt a running one. Stop on a running task turns its own switch off, the others go on.
+  - The rules go with the task (`autoRules`): decide ordinary things, say what was assumed, ask nothing (permission requests and
+    AskUserQuestion are denied, `autoAnswer`), end with `hegemon task done|blocked`. A turn that ends without that: "Go on with the
+    task", with the task's text again (a short one was answered in a word, then "the task" meant nothing to Claude), 3 times, then
+    failed. An error: 3 more tries, 5 min apart. `TestAutoErrors`.
+  - Two failed in a row, or `hegemon task stop` (the project is broken), hold the queue, with a notice and a push.
+  - A limit is waited out, the week's too since it's no longer a night's run ("the tasks wait", a push); paid extra usage counts
+    as used up, except for what the user started by hand. `caffeinate -i` holds the Mac awake while a task runs or a wait is under 12 h.
+  - `autoLoop` looks every 10 s, which also covers a server restart mid-task (`TestAutoRestart`); while the server waits for idle
+    chats to restart, nothing more is started.
+  - Risk told to the user: a mistake early on carries into later tasks (one folder).
+
+- A task's work (`backend/task_work.go`): status new, in progress, needs you (`skipped` in the code and the API: the question, or
+  with `failed` what broke), done.
+  - A blocked one doesn't hold up the others, only what continues it. The answer (`answertodo`) puts it first, back in its own
+    session. The same on a finished one adds to it.
+  - Unfinished work goes to a branch by Claude's own hand (`autoRules`); the server refuses `blocked` while the folder is on another
+    branch than the task began on (`offBranch`): the next one would be built on it.
+  - A push for each (`notifyTask`): done without a sound, needs you, the queue stopped or waiting; switches in the settings. A tap
+    opens the task (`Push.openedTask`). Not tried: a real push and its tap; a merge from a branch by real Claude.
+  - Tests: `TestTask*`; `AutoModeTests` with real Claude, an answer included.
+
+- Today (`TodayBlock` in `Views/AllTasks.swift`), at the top of the main list, over all projects: counts of needs you, in progress,
+  next and done today, then a line for each task that needs the user or is running. A count opens all projects' tasks at that
+  section, a line opens the task's page. It replaced the "Tasks" row; the screen behind it stayed.
+  - That screen: Needs you, In progress, Next (by project; the project's name opens its tasks), Done today, Done earlier. The list
+    message carries the tasks (`allTasks`: open ones, everything finished in the last day, up to 150, older ones to 30).
+  - It's a plain `ScrollView`, not a `List` nor lazy: those guess heights, and opened at a section they landed past it.
+  - Adding a task there, with a choice of project, isn't done. `AllTasks/testAll` on a staged server (`docs/testing.md`).
+
+- The project's tasks and the page (`Views/TaskList.swift`): full screen on the phone (in a sheet a drag to reorder pulled the
+  sheet down), a sheet on the Mac. Its composer (`draftID: "tasks:<chat>"`, tray icon, violet) adds a task, typed or dictated; nothing
+  listens by itself (it did for an evening; the user doubted it). "+ Task" and the count over the chat's box open it: one capsule at
+  the right end, picked by the user of three looks; a tab of the box, two capsules and press-and-hold on Send were tried before.
+  - A page's box (`draftID: "task:<id>"`, no plus) adds to a new task's text (a plus, not Send's arrow: `sendAs`), answers one that
+    needs the user, talks to a running one, adds more to a finished one.
+  - A tap or a drag on the list puts the keyboard away (`.interactively` never did: the box follows the keyboard itself). A lifted row
+    is drawn by its own shape (`.contentShape(.dragPreview, ...)`). Don't fix the page's content to the screen's height
+    (`containerRelativeFrame`): it squashed the text field to nothing.
+  - In `TasksLine`, keep `.geometryGroup()` outside its animations: without it "+ Task" left the composer as the keyboard closed.
+  - Test ids: `composer.field|mic|send` + `.tasks` / `.task` / `.session`; `tasks.close`, `tasks.auto`, `task.auto`.
+    `Tasks/testTasks`, `testDictates`, `TaskScreen`, `AutoModeTests`. Not tried by hand on the Mac.
+  - An empty chat's snapshot had `items: null`, which the app can't read: a project never talked in didn't load, and its Auto
+    switch showed off while the queue was on (`TestEmptySnapshot`). Until a chat is loaded the switch is disabled.
+  - The app works with a server from before this too (`todo.auto` is nil then).
+
+- Titles (`backend/todo_titles.go`; the user asked, Dec 23): a text over 60 characters or of several lines
   gets one from DeepSeek Flash on OpenRouter, in its own language, about a second after it's added or
-  edited ($0.00002); at startup those without one get theirs. The list shows the title and two lines
-  of the text, a tap opens it all; a short text, or no answer, is shown as before. Claude gets only the text.
-  In use since Dec 23, server restarted, their own tasks titled. A title's first line may break early: most
-  likely iOS keeping a lone word off the last line; the user chose to leave it. The list with titles wasn't
-  looked at on the Mac; the iPad hasn't got this build.
+  edited ($0.00002); at startup those without one get theirs. A short text, or no answer, is shown as it is. Claude gets only the text.
   `TestTodoTitles`, `TestTodoTitleLive` (`TOWER_NAME_LIVE=1`), `Tasks/testTitle`.
-  The UI tests leave tasks and messages in the scratch chat: stop its server and empty `todos` in the
-  chat's file before `testTasks` again.
-  `TestTodos`, `TestTodoDecide`; `Tasks` drives it (`testDecides`: real Claude keeps a follow-up here and moves another task) (`TEST_RUNNER_TOWER_CHAT=<an idle chat with an answer and no tasks>`).
 
 - The task's card (`Views/TaskCard.swift`; the user, Dec 23, evening: one look everywhere): the same in all projects' list, a
   project's, and the chat. Of three (`tools/task-card-drafts`) they picked the colored edge: title and text on top, to scan;
   state, time and ID on a quiet line below, the project's name over the title only where projects are mixed. No play button ("what is
-  it, and why does it push everything aside"): they mean to use auto mode. One alone starts by a swipe to the right or from its page's
-  menu. The grip is on the last line, so it moves nothing. This replaces what's said of rows, play and grips below.
+  it, and why does it push everything aside"). One alone starts by a swipe to the right or from its page's
+  menu. The grip is on the last line, so it moves nothing.
   - The page: the card's head larger, the text as plain text, a field only after a tap on it (Cancel, Save at the top), the
     history (`TaskHistory`, from `events`), all else in the ••• menu. No big Start: it took all the attention.
   - The page's commits and session (`backend/task_session.go`, `Views/TaskSession.swift`; of two mockups, `tools/task-page-drafts`,
     the user picked sections, not commits as lines of the history): `work` in the app's task, made from `runs`: commits by repository
     (its name only if it isn't the folder itself), those left on a branch apart ("Unfinished", "Not merged" once done), the time of all runs.
     A branch counts if it was made or moved during the run, or was unfinished after the one before, and HEAD doesn't have it.
-  - "Session" shows the task's part of the project's chat, not Claude's transcript: each `fresh` item names the session that begins
-    there (since Dec 23; older ones don't, so their conversations aren't found). `GET /api/chats/:id/session?todo=`. In the app it's a `ChatModel` of its own
-    (`conversation(of:)`) that gets the chat's events while the chat is in the task's session. What's written there is an answer to the
-    task (`answertodo`): next in the queue, in its session. While Claude works on the task there's no box, as on the page; Stop is in the menu.
-    With tasks in parallel the conversation will have to come from somewhere else than the one chat; the ids stay.
-    `TestTaskPage`; `TaskScreen/testSession`, staged by `tools/stage-task-page.py`, with real Claude on its `demo`.
-  - In the chat: a task Claude adds (`hegemon task add`) puts an item of kind `task` with the task in it, kept up to date by
-    `showTasks`; it stays as it was last once the task is deleted or off the list. A tap opens the page.
-  - Claude in a project's chat is told of `hegemon task add` since then (`tasksPrompt`, `promptRev` 4; not in Planning), only for
-    what the user asks to put aside. Real Claude did it. `TestTaskCard`, `TaskScreen/testChatCard`, `testSwipe`.
+  - "Session" opens the task's room as a chat, live, with a box also while Claude works. Old tasks without a room show their part of
+    the project's chat (`GET /api/chats/:id/session?todo=`; found by the session named in each `fresh` item).
+    `TaskScreen/testSession`, staged by `tools/stage-task-page.py`.
 - The task store (`backend/tasks.go`; the user asked, Dec 23, step 1 of the plan's "Next"): a task belongs to its project
   (`folderKey`: `hegemon`, `idea/<name>`, "" for Planning), one file each in `<state>/tasks/<key>.json`, kept with its whole
   history: no limit of 30 done or 40 steps. The chat still holds its project's open and done tasks in memory
@@ -257,45 +266,10 @@
   - Runs (`runs`): each go at the task, its session, how it ended, and per git repository in the folder (the folder itself,
     or up to two levels down: `findRepos`) the branch, HEAD at the start and the commits since. `blocked` is refused while any
     of them is on another branch than it began on (`offBranch`). None without git.
-  - A task started by hand into the conversation leaves the list as before, kept with the status `chat` (`leftForChat`).
+  - The status `chat` is only on old tasks: until rooms, one started by hand went into the conversation and left the list.
     Delete removes its file. A project renamed or made from a sketch takes its tasks (`moveFolderState`); its folder put in
     the Trash leaves them under `trash/<key>@<time>`; a chat deleted alone leaves them to the folder's next chat.
-  - `GET /api/tasks?project=&status=&key=`: the store, whole, the latest first (for the task's page and Today, next).
+  - `GET /api/tasks?project=&status=&key=`: the store, whole, the latest first (nothing in the app uses it yet).
   - Moved from the chats' files once at startup (`migrateTasks`; a copy of each file as it was in `chats/pre-tasks/`).
     On Dec 23 that was two new tasks of hegemon's chat. `TestTaskStore`, `TestTaskMigration`, `TestFindKeys`, `TaskScreen/testKey`.
-- A task's work (`backend/task_work.go`; the user asked, Dec 23; the whole plan and what's left of it: `docs/tasks-plan.md`): a task keeps
-  Claude's session (`TaskSession`), its steps and what came of it, and has a status: new, in progress, needs you (`skipped` in the
-  code and the API: the question, or with `failed` what broke), done (`done_todos`; all kept, the store above).
-  - A blocked one doesn't hold up the others: the next begins at once; only what continues it waits (`waits`). The answer
-    (`POST /api/chats/:id/answertodo`) puts it first in the queue, back in its own session (`openFor`, `--resume`), with auto mode off too. The same
-    call on a finished one adds to it.
-  - A question at the end of the user's own conversation isn't run over: it becomes such a task (`holdQuestion`, `talk`), found
-    by quick replies or a "?" at the end. AskUserQuestion in that conversation is turned down while auto mode is on: ask in the text instead.
-  - Claude reports with `hegemon task done|blocked|stop` and logs with `step`; `add` puts a bug found on the way into the list, at most 10
-    waiting. `skip` still works, for sessions that know only that. `stop` ends the whole list: the project is broken.
-  - Unfinished work goes to a branch by Claude's own hand (`autoRules`); the server only refuses `blocked` while the folder is on another branch
-    than the task began on (`gitBranch`): the next one would be built on it.
-  - The user writes into a running task's session: auto mode goes off as before, the task stays under "Needs you", and Claude's
-    later `task done` in that session settles it (`taskNow`). To change with step 4 of the plan.
-  - A push for each (`notifyTask`): done without a sound, needs you, the list stopped; three switches in the settings. Its
-    `task` opens the task on a tap (`Push.openedTask`). No push at the end of auto mode any more, a summary in the chat still.
-  - A task started by hand still leaves the list as it begins, with no status.
-  `TestTask*`; `AutoModeTests` with real Claude, the answer included. Not tried: a real push and its tap; a merge from a branch by real Claude.
 
-- Auto mode (`backend/auto.go`; the user asked, Dec 23: jot down tasks, for the night or any time they're busy (the texts mustn't say it's for the night), and have them done one
-  after another, no questions asked, a task done or skipped with a reason, then the next). A switch in the
-  chat's task list; `meta.auto` (replaced whole, never changed in place). Each task gets a new session, unless
-  it's marked "Continues the previous one" (`follows`, in the task's details). Claude is told the rules with the task (`autoRules`) and must end
-  it with `hegemon task done|blocked` on stdin (above); the task stays in the list until then. A blocked one, edited, is taken again too.
-  Claude itself saves the notes at a task's end, so only the user's own conversation gets the turn for notes.
-  Permission requests and questions are denied at once while it's on (`autoAnswer`).
-  At the end one summary in the chat; the summary goes to Claude with the user's next message (`meta.handoff`), since
-  the last session knows only its own task.
-  Off by itself: the user writes, Stop, a new session, two failed in a row, nothing left. Written before its first task began, it stays on.
-  A limit is waited out (paid extra usage counts as used up), but not the week's (over 12 h). An error: 3 more tries, 5 min apart. A turn that ends without a
-  report: "Go on with the task", 3 times, then failed. `autoLoop` looks every 10 s, which also covers a server restart mid-task
-  (`restarting`: while the server waits for idle chats, nothing more is started).
-  `caffeinate -i` holds the Mac awake while it's on; a closed lid still sleeps. Claude chats only.
-  Declined by the plan: two tasks at a time (one folder). The risk told to the user: a mistake early on carries into later tasks.
-  `TestAuto*`; `AutoModeTests` drives it with real Claude (`TEST_RUNNER_TOWER_CHAT=<an idle chat with no tasks>`); the scratch server
-  needs the new `hegemon` first in PATH, or Claude runs the installed one.

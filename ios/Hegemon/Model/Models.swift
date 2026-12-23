@@ -143,7 +143,7 @@ struct BgTask: Codable, Equatable, Sendable, Identifiable {
 /// The tasks done one after another with nobody asked (backend/auto.go).
 struct AutoMode: Codable, Equatable, Sendable {
     var on: Bool
-    /// Why it turned itself off.
+    /// Why it was held by itself.
     var why: String?
     /// The task being done. It can be there with `on` false: switched off, this one is finished.
     var now: String?
@@ -193,7 +193,13 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
     var secrets: Int?
     /// It begins when the running turn ends.
     var starting: Bool?
-    /// Auto mode is doing it.
+    /// It starts by itself in its turn; false, it waits for Start. Nil from a server before Dec 24.
+    var auto: Bool?
+    /// The user pressed Start: it's next.
+    var go: Bool?
+    /// Its conversation: a chat of its own by this id, not in the list (backend/rooms.go).
+    var room: String?
+    /// Claude is doing it.
     var running: Bool?
     /// It needs the user: the question (or, `failed`, what broke). The other tasks go on meanwhile
     /// (backend/task_work.go).
@@ -214,7 +220,7 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
     /// What came of it, and when (unix ms).
     var result: String?
     var done: Double?
-    /// "claude": it found this on the way.
+    /// "claude": it found this on the way; "chat": the user asked for it there.
     var by: String?
     /// A conversation of the user's own, kept for the question it ended with.
     var talk: Bool?
@@ -439,7 +445,7 @@ struct ServerSettings: Codable, Equatable, Sendable {
     var newTask = "ask"        // ask | fresh | stay
     var longFrom = 100_000
     var otherProject = "ask"   // ask | here
-    var startTask = "auto"     // auto | new | here
+    var workTasks: Bool?       // nil from a server before Dec 24
     var quickReplies = true
     var model = ""             // for new chats; "" is Claude Code's default
     var pushAnswers = true
@@ -450,7 +456,7 @@ struct ServerSettings: Codable, Equatable, Sendable {
     var pushTaskStop = true
 
     enum CodingKeys: String, CodingKey {
-        case newTask = "new_task", longFrom = "long_from", otherProject = "other_project", startTask = "start_task"
+        case newTask = "new_task", longFrom = "long_from", otherProject = "other_project", workTasks = "work_tasks"
         case quickReplies = "quick_replies", model, pushAnswers = "push_answers", pushWaiting = "push_waiting", pushText = "push_text"
         case pushTaskDone = "push_task_done", pushTaskBlocked = "push_task_blocked", pushTaskStop = "push_task_stop"
     }
@@ -462,7 +468,7 @@ struct ServerSettings: Codable, Equatable, Sendable {
         newTask = get(.newTask, newTask)
         longFrom = get(.longFrom, longFrom)
         otherProject = get(.otherProject, otherProject)
-        startTask = get(.startTask, startTask)
+        workTasks = get(.workTasks, workTasks)
         quickReplies = get(.quickReplies, quickReplies)
         model = get(.model, model)
         pushAnswers = get(.pushAnswers, pushAnswers)

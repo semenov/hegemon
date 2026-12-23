@@ -249,6 +249,9 @@ func promoteIdea(id string, body json.RawMessage) (int, any) {
 	if c.busy() {
 		return 409, errBody("Claude is working: stop it first")
 	}
+	if c.auto().Now != "" {
+		return 409, errBody("A task is being done there: stop it first")
+	}
 	to := filepath.Join(conf().ProjectsDir, in.Name)
 	if _, err := os.Stat(to); err == nil {
 		return 409, errBody("There's a project " + in.Name + " already")
@@ -271,6 +274,7 @@ func promoteIdea(id string, body json.RawMessage) (int, any) {
 	moveFolderState(c.folderKey(), folderKey(false, in.Name))
 	c.meta.Idea = false
 	c.meta.Project = in.Name
+	c.moveRooms()
 	c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "Now the project " + in.Name + ", in " + strings.Replace(to, homeDir, "~", 1)})
 	c.emitMeta()
 	c.scheduleSave()
@@ -411,6 +415,9 @@ func renameChat(id string, body json.RawMessage) (int, any) {
 	if c.busy() {
 		return 409, errBody("Claude is working: stop it first")
 	}
+	if c.auto().Now != "" {
+		return 409, errBody("A task is being done there: stop it first")
+	}
 	from := c.projectDir()
 	to := filepath.Join(filepath.Dir(from), in.Name)
 	// The Mac's disk ignores case: tower → Tower is the same folder, renamed in place.
@@ -433,6 +440,7 @@ func renameChat(id string, body json.RawMessage) (int, any) {
 	} else if d, ok := loadDescriptions()[old]; ok {
 		setDescription(in.Name, d)
 	}
+	c.moveRooms()
 	c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "Renamed to " + in.Name + ", in " + strings.Replace(to, homeDir, "~", 1)})
 	c.emitMeta()
 	c.scheduleSave()

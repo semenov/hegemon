@@ -67,12 +67,14 @@ struct SessionRow: View {
     }
 }
 
-/// A task's conversation as a chat: its part of the project's chat, live while Claude is at it
-/// (`ChatModel.conversation`). What's written here goes on in the task's own session, in its turn.
+/// A task's conversation as a chat, live while Claude is at it: its room (backend/rooms.go), or for a
+/// task from before those its part of the project's chat (`ChatModel.conversation`). What's written here
+/// goes into the work under way, or takes the task up again in its turn.
 struct TaskSessionView: View {
     let chat: ChatModel
     let id: String
     @State private var talk: ChatModel?
+    @State private var room: String?
     @State private var position = ScrollPosition(edge: .bottom)
     @State private var follow = true
     @State private var window = ChatView.page
@@ -113,11 +115,15 @@ struct TaskSessionView: View {
             withAnimation(.spring(response: 0.7, dampingFraction: 1)) { position.scrollTo(edge: .bottom) }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if let t = todo, t.running != true, t.starting != true {
-                Composer(project: chat.meta.project, chatID: chat.id, busy: false, onSend: { s, _, _, _ in
+            if let t = todo, room != nil || t.running != true && t.starting != true {
+                Composer(project: chat.meta.project, chatID: chat.id, busy: room != nil && talk?.state.busy == true, onSend: { s, _, _, _ in
                     follow = true
-                    talk?.send(s, images: [])
-                }, draftID: "session:" + id, placeholderText: "Write in this session", attachable: false)
+                    if room != nil, t.running != true { // shown as waiting until its turn comes
+                        Task { talk?.partError = await chat.answerTodo(id, s) }
+                    } else {
+                        talk?.send(s, images: [])
+                    }
+                }, onStop: { talk?.interrupt() }, draftID: "session:" + id, placeholderText: "Write in this session", attachable: false)
                     .readable()
             }
         }
@@ -142,15 +148,25 @@ struct TaskSessionView: View {
         }
         .task {
             guard talk == nil else { return }
-            talk = chat.conversation(of: id)
-            await talk?.loadConversation()
+            if let r = todo?.room {
+                room = r
+                talk = chat.openRoom(r)
+            } else {
+                talk = chat.conversation(of: id)
+                await talk?.loadConversation()
+            }
         }
+        // Taken up again, a task from before rooms gets one.
+        .onChange(of: todo?.room) { _, r in
+            if let r, room == nil { room = r; talk = chat.openRoom(r) }
+        }
+        .onDisappear { if let room { chat.closeRoom(room) } }
     }
 
     private var menu: some View {
         Menu {
-            if todo?.running == true, chat.state.busy {
-                Button("Stop Claude", systemImage: "stop.fill") { chat.interrupt() }
+            if todo?.running == true, talk?.state.busy == true {
+                Button("Stop Claude", systemImage: "stop.fill") { talk?.interrupt() }
             }
             if let k = todo?.key {
                 Button("Copy \(k)", systemImage: "doc.on.doc") { UIPasteboard.general.string = k; Haptics.done() }

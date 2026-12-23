@@ -23,4 +23,4 @@ if not os.path.exists(p):
     for a in ('init -q -b main','config user.name t','config user.email t@t','add .','commit -qm Start'): subprocess.run(['git','-C',p]+a.split(),check=True)
 id='cccccccc-1111-4222-8333-444444444444'
 json.dump(dict(meta=dict(id=id,project='demo',title='demo',created=at(200),updated=at(1),model='haiku',auto=dict(on=True)),items=[]),open(S+'chats/'+id+'.json','w'))
-json.dump(dict(id='T-demo',key='hgm-d3m2aa',title='Fix the typo in the README',text='Fix the typo in the README and commit it.',created=now-3*m,project='demo',status='new',order=0,updated=now,events=[dict(at=now-3*m,kind='added')]),open(S+'tasks/hgm-d3m2aa.json','w'))
+json.dump(dict(id='T-demo',key='hgm-d3m2aa',auto=True,title='Fix the typo in the README',text='Fix the typo in the README and commit it.',created=now-3*m,project='demo',status='new',order=0,updated=now,events=[dict(at=now-3*m,kind='added')]),open(S+'tasks/hgm-d3m2aa.json','w'))

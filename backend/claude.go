@@ -99,7 +99,7 @@ func (c *Chat) ensureProc() error {
 		"--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
 		"--include-partial-messages", "--replay-user-messages",
 		"--permission-mode", conf().PermissionMode, "--permission-prompt-tool", "stdio",
-		"--append-system-prompt", repliesPrompt + "\n\n" + backgroundPrompt + "\n\n" + secretsPrompt + "\n\n" + c.placePrompt() + c.tasksPart(),
+		"--append-system-prompt", repliesPrompt + "\n\n" + backgroundPrompt + "\n\n" + secretsPrompt + c.ownPrompt(),
 	}
 	if c.meta.Model != "" {
 		args = append(args, "--model", c.meta.Model)
@@ -107,6 +107,9 @@ func (c *Chat) ensureProc() error {
 	// Files sent from the phone are saved there (files.go): Claude may read them.
 	if err := os.MkdirAll(filesDir(c.meta.ID), 0o700); err == nil {
 		args = append(args, "--add-dir", filesDir(c.meta.ID))
+	}
+	if c.isRoom() && os.MkdirAll(filesDir(c.meta.Of), 0o700) == nil { // what's attached to the task is there
+		args = append(args, "--add-dir", filesDir(c.meta.Of))
 	}
 	if c.meta.Started {
 		args = append(args, "--resume", c.session())
@@ -171,7 +174,6 @@ func (c *Chat) procExited(p *claudeProc, err error) {
 		}
 	}
 	c.queued = nil
-	c.deciding = nil
 	c.dropFresh()
 	c.endBackground()
 	c.finishOpenItems("interrupted")
@@ -181,7 +183,7 @@ func (c *Chat) procExited(p *claudeProc, err error) {
 			msg += ": " + clip(lastLines(tail, 6), 600)
 		}
 		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: msg, State: "error"})
-		if wasBusy && !c.inAuto() { // auto mode has Claude go on by itself
+		if wasBusy && !c.isRoom() { // a task goes on by itself (autoLoop)
 			notifyIf(true, pushNote{Chat: c.meta.ID, Title: c.name(), Body: msg}, "Claude stopped unexpectedly")
 		}
 	} else if wasBusy {
@@ -674,22 +676,20 @@ func (c *Chat) onResult(d *streamLine) {
 		if d.IsError {
 			c.dropFresh()
 		}
-		if c.freshTask != "" || c.nextTodo != "" { // the next task starts in a new session (focus.go)
-			go c.runFresh()
-		} else if d.Subtype != "error_during_execution" && !empty && !c.inAuto() { // not after Stop
-			held := ""
-			if turn.Error == "" && c.nextTask() >= 0 { // the next task begins: the question is kept
-				held = c.holdQuestion()
+		stopped := d.IsError && d.Subtype == "error_during_execution"
+		switch {
+		case c.isRoom():
+			if of := getChat(c.meta.Of); of != nil {
+				go of.roomTurnEnded(c.meta.Task, turn.Error, stopped)
 			}
-			if i := c.todoAt(held); i >= 0 {
-				c.notifyTask("blocked", c.todos[i], c.todos[i].Skipped)
-			} else {
+		case c.freshTask != "":
+			go c.runFresh() // a new session, then the queue
+		default:
+			if !stopped && !empty {
 				c.notifyAnswer(turn)
 			}
+			go c.autoStep()
 		}
-		c.deciding = nil
-		c.autoTurnEnded(turn.Error, d.IsError && d.Subtype == "error_during_execution")
-		go c.autoStep()
 	}
 	c.emitMeta()
 	c.emitState()
@@ -773,7 +773,7 @@ func (c *Chat) onSystem(d *streamLine) {
 		// that one and not the conversation before it.
 		if d.SessionID != "" && d.SessionID != c.session() {
 			c.meta.Session = d.SessionID
-			c.meta.Told = choices{}
+			c.meta.Told, c.meta.TasksTold = choices{}, ""
 			c.meta.ContextTokens = 0
 			c.put(&Item{ID: c.newID("n"), Kind: "fresh", Text: freshText, Session: d.SessionID})
 			c.emitMeta()
@@ -792,7 +792,7 @@ func (c *Chat) onSystem(d *streamLine) {
 		c.state.ThinkingTokens = d.EstimatedTokens
 		c.emitState()
 	case "compact_boundary":
-		c.meta.Told = choices{} // the note may not be in the summary: said again if it still holds
+		c.meta.Told, c.meta.TasksTold = choices{}, "" // the note may not be in the summary: said again if it still holds
 		text := "Conversation compacted"
 		if m := d.CompactMetadata; m != nil && m.PreTokens > 0 {
 			text += fmt.Sprintf(": %s → %s tokens", shortTokens(m.PreTokens), shortTokens(m.PostTokens))
@@ -822,7 +822,7 @@ func (c *Chat) onControlRequest(reqID string, raw json.RawMessage) {
 	id := "ask-" + reqID
 	ask := &Item{ID: id, Kind: "ask", Tool: r.ToolName, ToolID: r.ToolUseID, Input: r.Input, RequestID: reqID,
 		Text: r.Description, State: "pending"}
-	if a := c.meta.Auto; a != nil && (a.On || a.Now != "") {
+	if c.isRoom() {
 		c.autoAnswer(ask)
 		return
 	}

@@ -3,7 +3,7 @@ import SwiftUI
 enum Route: Hashable {
     case chat(String)
     case draft(String) // a project, before the first message
-    case tasks // all projects' (AllTasksView)
+    case tasks(Todo.Status?) // all projects' (AllTasksView), from that section on
 }
 
 struct RootView: View {
@@ -33,7 +33,7 @@ struct RootView: View {
                                 // screen kept the first one's model.
                                 case .chat(let id): ChatScreen(id: id).id(id)
                                 case .draft(let project): DraftChatView(project: project, path: $path)
-                                case .tasks: AllTasksView { chat, task in
+                                case .tasks(let from): AllTasksView(from: from) { chat, task in
                                     Push.shared.openedTask = task
                                     path.append(.chat(chat))
                                 }
@@ -230,7 +230,7 @@ struct ChatListView: View {
                     empty.listRowBackground(Color.clear)
                 }
                 if store.listLoaded || !all.isEmpty {
-                    tasksRow
+                    today
                     planning(all.first(where: \.isPlanning))
                 }
                 ForEach(recent) { row($0) }
@@ -333,19 +333,19 @@ struct ChatListView: View {
             .listRowInsets(EdgeInsets(top: 18, leading: 16, bottom: 10, trailing: 16))
     }
 
-    /// Always first, before its first message too (the user asked for a pinned chat to talk over
-    /// ideas in, while the projects' chats are busy): no swipes or menu, it can't go.
-    /// All projects' tasks, above everything: what needs the user is seen first.
-    private var tasksRow: some View {
-        Button { go(.tasks) } label: { AllTasksRow(tasks: store.allTasks) }
-            .listRowBackground(route == .tasks ? Theme.raised : background)
-            .listRowSeparatorTint(Theme.line)
-            .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
-            .accessibilityIdentifier("row.tasks")
+    /// All projects' tasks today, above everything.
+    private var today: some View {
+        TodayBlock(tasks: store.allTasks) { go(.tasks($0)) } task: { r in
+            Push.shared.openedTask = r.todo.id
+            go(.chat(r.chat))
+        }
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
+        .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 12, trailing: 16))
     }
 
-    private var route: Route? { path.last }
-
+    /// Always first, before its first message too (the user asked for a pinned chat to talk over
+    /// ideas in, while the projects' chats are busy): no swipes or menu, it can't go.
     private func planning(_ e: ListEntry?) -> some View {
         Button {
             if case .chat(let c, _) = e { go(.chat(c.id)) } else { go(.draft(DraftChatView.planning)) }
@@ -718,11 +718,7 @@ struct ChatRow: View {
                     if let n = chat.todos, n > 0 {
                         // Tasks put aside there (TaskList.swift).
                         HStack(spacing: 3) {
-                            if chat.auto?.active == true {
-                                Image(systemName: "forward.fill").foregroundStyle(Theme.accent)
-                            } else {
-                                Image(systemName: "checklist")
-                            }
+                            Image(systemName: "checklist")
                             Text("\(n)")
                         }
                             .font(.ui(12.5 * Self.k, .medium).monospacedDigit())
@@ -989,11 +985,12 @@ struct WideSplit: View {
                 case .draft(let project):
                     DraftChatView(project: project, path: Binding(get: { route.map { [$0] } ?? [] }, set: { route = $0.last }))
                         .id("draft:" + project)
-                case .tasks:
-                    AllTasksView { chat, task in
+                case .tasks(let from):
+                    AllTasksView(from: from) { chat, task in
                         Push.shared.openedTask = task
                         route = .chat(chat)
                     }
+                    .id(from)
                 case nil:
                     VStack(spacing: 14) {
                         Beacon(mode: .idle, size: 14)

@@ -520,11 +520,10 @@ func (c *Chat) ocEvent(t string, d *ocData) {
 			if turn.Error != "" || t == "session.execution.interrupted" {
 				c.dropFresh()
 			}
-			if c.nextTodo != "" { // a task starts in a new session (todos.go)
-				go c.runFresh()
-			} else if t != "session.execution.interrupted" {
+			if t != "session.execution.interrupted" {
 				c.notifyAnswer(turn)
 			}
+			go c.autoStep()
 		}
 		c.emitMeta()
 		c.emitState()

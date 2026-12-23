@@ -82,8 +82,8 @@ func main() {
   hegemon handoff    in a chat: move a task to another project's chat (the task on stdin);
                      --sketch: to a new sketch; --new <name>: to a new project (Planning only)
   hegemon fresh      in a chat: start a new session with a task (on stdin) when the turn ends
-  hegemon task       in a chat, on the task it works on: done, blocked or stop, with why (on stdin);
-                     step "<what>": log a step; add: another task for the list (on stdin)
+  hegemon task       in a chat: add (on stdin), answer, start, list; in a task's own session, on
+                     that task: done, blocked or stop, with why (on stdin), step "<what>", add
   hegemon push-test  send a test notification to the paired phones`)
 	}
 	if err != nil {

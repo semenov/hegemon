@@ -3,14 +3,14 @@ import SwiftUI
 /// A task's card, the same everywhere it shows: all projects' list, a project's, the chat (the user,
 /// Dec 23: "it should all look alike"). Of three they picked this: a colored edge for the state, the
 /// title and the text on top, to scan; state, time and ID on a quiet line below. No play button: it
-/// pushed the text aside and said nothing to them; tasks are mostly done by auto mode.
+/// pushed the text aside and said nothing to them; tasks mostly start by themselves.
 struct TaskCard: View {
     let task: Todo
     /// Over the title, where tasks of several projects are together.
     var project: String?
     /// It can be dragged to its place: a grip at the end of the last line, so nothing moves for it.
     var grip = false
-    /// Auto mode waits out a limit in the middle of it.
+    /// A limit is waited out in the middle of it.
     var later = false
     /// Instead of its state: a card in the chat of a task no longer in the list.
     var gone: String?
@@ -95,7 +95,8 @@ struct TaskMeta: View {
         case .needsYou: task.failed == true ? "Didn't go through" : "Needs you"
         case .running: task.starting == true ? "Starting" : later ? "Goes on later" : "In progress"
         case .done: "Done"
-        case .new: task.answer != nil ? "Answered, next" : task.waits != nil ? "Waits for the one before" : "Next"
+        case .new: task.answer != nil ? "Answered, next" : task.waits != nil ? "Waits for the one before"
+            : task.go == true ? "Starts next" : task.auto == false ? "Not started" : "Next"
         }
     }
 
@@ -154,7 +155,7 @@ struct TaskHistory: View {
         return ev.enumerated().map { i, e in
             let words = MD.plain(e.text ?? "")
             let (s, c): (String, Color) = switch e.kind {
-            case "added": (e.text == "claude" ? "Added by Claude" : e.text == "talk" ? "From the conversation" : "You added it", Theme.muted)
+            case "added": (e.text == "claude" ? "Added by Claude" : e.text == "talk" ? "From the conversation" : e.text == "chat" ? "From the chat" : "You added it", Theme.muted)
             case "edited": ("You changed the text", Theme.muted)
             case "started": ("Claude started", Theme.muted)
             case "asked": ("Claude asked: \(words)", Theme.attention)
@@ -163,6 +164,7 @@ struct TaskHistory: View {
             case "done": ("Done", Theme.accent)
             case "reopened": ("Taken up again", Theme.muted)
             case "chat": ("Started in the chat", Theme.muted)
+            case "stopped": ("You stopped it", Theme.muted)
             default: (words, Theme.text)
             }
             return Line(id: i, date: Date(timeIntervalSince1970: e.at / 1000), text: s, color: c)

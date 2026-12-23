@@ -21,9 +21,9 @@ final class Tasks: XCTestCase {
 
     static func open(_ app: XCUIApplication) {
         guard !app.buttons["tasks.close"].exists else { return }
-        let new = app.buttons["tasks.new"]
-        XCTAssertTrue(new.waitForExistence(timeout: 20), "no + Task")
-        new.tap()
+        let line = app.buttons.matching(NSPredicate(format: "identifier IN %@", ["tasks.new", "tasks.open"])).firstMatch
+        XCTAssertTrue(line.waitForExistence(timeout: 20), "no + Task")
+        line.tap()
         XCTAssertTrue(app.buttons["tasks.close"].waitForExistence(timeout: 5), "the tasks didn't open")
     }
 
@@ -32,14 +32,32 @@ final class Tasks: XCTestCase {
         XCTAssertTrue(app.buttons["tasks.close"].waitForNonExistence(timeout: 5))
     }
 
-    /// Starts the first task that waits: a swipe to the right, then Start. Waits until it can.
-    static func start(_ app: XCUIApplication, timeout: Double = 60) {
+    /// The project's switch: its tasks start by themselves, or are on hold.
+    static func auto(_ app: XCUIApplication, _ on: Bool) {
+        open(app)
+        let sw = app.switches["tasks.auto"].firstMatch
+        XCTAssertTrue(sw.waitForExistence(timeout: 5))
+        for _ in 0..<20 where !sw.isEnabled { usleep(300_000) } // till the chat is loaded
+        guard (sw.value as? String == "1") != on else { return }
+        sw.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap() // the knob
+        sleep(1)
+        XCTAssertEqual(sw.value as? String, on ? "1" : "0")
+    }
+
+    /// Starts the first task that waits: a swipe to the right, then Start.
+    static func start(_ app: XCUIApplication) {
         let row = app.descendants(matching: .any).matching(identifier: "task.row").firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5))
-        let ready = app.staticTexts["To start just one, swipe it right."]
-        XCTAssertTrue(ready.waitForExistence(timeout: timeout), "it can't start")
+        XCTAssertTrue(app.staticTexts["To start one yourself, swipe it right."].exists, "it can't start")
         row.swipeRight()
         app.buttons["Start"].firstMatch.tap()
+    }
+
+    /// Taps the one that can be seen: the chat behind the tasks has cards of the same tasks.
+    static func tapSeen(_ q: XCUIElementQuery) {
+        let seen = q.allElementsBoundByIndex.first { $0.isHittable }
+        XCTAssertNotNil(seen, "nothing to tap")
+        seen?.tap()
     }
 
     static func back(_ app: XCUIApplication) {
@@ -58,13 +76,11 @@ final class Tasks: XCTestCase {
         let field = app.textFields["composer.field"]
         XCTAssertTrue(field.waitForExistence(timeout: 20))
         sleep(2)
-        field.tap()
-        app.typeText("Run the command: sleep 12")
-        app.buttons["composer.send"].tap()
+        Self.auto(app, false)
         let word = "pineapple\(Int.random(in: 100...999))"
         Self.add(app, "Fix the typo in the README")
         XCTAssertFalse(app.buttons["dictation.discard"].exists, "it listens by itself")
-        Self.add(app, "Say only the word \(word)")
+        Self.add(app, "Write the word \(word) to word.txt")
         sleep(1)
         Self.shot(app, "list")
         Self.close(app)
@@ -93,7 +109,7 @@ final class Tasks: XCTestCase {
         XCTAssertTrue(app.buttons["task.menu"].waitForExistence(timeout: 5), "not saved")
         Self.back(app)
         let first = app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "Fix the typo in the README")).firstMatch
-        let second = app.staticTexts["Say only the word \(word)"]
+        let second = app.staticTexts["Write the word \(word) to word.txt"]
         XCTAssertTrue(first.waitForExistence(timeout: 5))
 
         second.press(forDuration: 0.8, thenDragTo: first, withVelocity: .slow, thenHoldForDuration: 0.5)
@@ -107,10 +123,12 @@ final class Tasks: XCTestCase {
         XCTAssertTrue(first.waitForNonExistence(timeout: 5))
         Self.start(app)
         sleep(2)
-        XCTAssertTrue(app.buttons["tasks.close"].waitForNonExistence(timeout: 120), "the task didn't start")
-        XCTAssertTrue(app.staticTexts["From tasks"].waitForExistence(timeout: 10))
-        sleep(8)
         Self.shot(app, "started")
+        XCTAssertTrue(app.staticTexts["Done · 1"].waitForExistence(timeout: 90), "it wasn't done")
+        Self.close(app)
+        XCTAssertTrue(app.buttons["chat.task"].waitForExistence(timeout: 5), "no card in the chat")
+        sleep(1)
+        Self.shot(app, "done")
     }
 
     /// The tasks' box dictates a task, and a task's page dictates more to it.
@@ -153,34 +171,6 @@ final class Tasks: XCTestCase {
         Self.shot(app, "more")
     }
 
-    /// A task that leans on the conversation stays in it, another moves: Claude decides that itself.
-    /// TOWER_CHAT=<an idle chat with no tasks>.
-    func testDecides() throws {
-        guard let chat = ProcessInfo.processInfo.environment["TOWER_CHAT"] else { throw XCTSkip("TOWER_CHAT not set") }
-        let app = XCUIApplication()
-        app.launchArguments = ["-openChat", chat]
-        app.launch()
-        let field = app.textFields["composer.field"], send = app.buttons["composer.send"]
-        XCTAssertTrue(field.waitForExistence(timeout: 20))
-        sleep(2)
-        let n = Int.random(in: 1000...9999)
-        field.tap()
-        app.typeText("The number for now is \(n). Answer only: noted, and don't save it anywhere")
-        send.tap()
-        sleep(1)
-        Self.add(app, "Add 1 to that number and say only the sum")
-        Self.start(app)
-        let sum = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", "\(n + 1)", "\(n + 1)")).firstMatch
-        XCTAssertTrue(sum.waitForExistence(timeout: 60), "no sum")
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "for now is \(n)")).firstMatch.exists)
-
-        Self.add(app, "Write moon.py: the moon's phase for a given date, no libraries, and a few tests in test_moon.py")
-        Self.start(app)
-        let old = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "for now is \(n)")).firstMatch
-        XCTAssertTrue(old.waitForNonExistence(timeout: 90), "it stayed in this conversation")
-        XCTAssertTrue(app.staticTexts["From tasks"].waitForExistence(timeout: 20))
-    }
-
     /// A long task gets a title from DeepSeek; a tap shows its whole text. TOWER_CHAT=<a chat with a long task>.
     func testTitle() throws {
         let env = ProcessInfo.processInfo.environment
@@ -195,33 +185,58 @@ final class Tasks: XCTestCase {
         XCTAssertTrue(title.waitForExistence(timeout: 20), "no title")
         sleep(1)
         Self.shot(app, "title-list")
-        title.tap()
+        Self.tapSeen(app.staticTexts.matching(identifier: "task.title"))
         XCTAssertTrue(app.descendants(matching: .any)["task.text"].firstMatch.waitForExistence(timeout: 5), "a tap didn't open it")
         sleep(1)
         Self.shot(app, "title-whole")
     }
 
-    /// A task added while Claude works waits, and can't start until it's done.
-    func testWhileWorking() throws {
-        let env = ProcessInfo.processInfo.environment
-        guard let chat = env["TOWER_CHAT"] else { throw XCTSkip("TOWER_CHAT not set") }
+    /// Work asked for in the chat becomes a task by itself; the chat answers while it's being done, and
+    /// what's written in the task's session reaches it. TOWER_CHAT=<a git project's idle chat, tasks not on hold>.
+    func testWorkInChat() throws {
+        guard let chat = ProcessInfo.processInfo.environment["TOWER_CHAT"] else { throw XCTSkip("TOWER_CHAT not set") }
         let app = XCUIApplication()
         app.launchArguments = ["-openChat", chat]
         app.launch()
-        let field = app.textFields["composer.field"], send = app.buttons["composer.send"]
+        let field = app.textFields["composer.field"]
         XCTAssertTrue(field.waitForExistence(timeout: 20))
         sleep(2)
+        let n = Int.random(in: 100...999), cards = app.buttons.matching(identifier: "chat.task").count
         field.tap()
-        app.typeText("Run the command: sleep 25")
-        send.tap()
-        XCTAssertTrue(app.staticTexts["Run the command: sleep 25"].waitForExistence(timeout: 5), "a tap didn't send")
-        Self.add(app, "Something else")
-        let ready = app.staticTexts["To start just one, swipe it right."]
-        XCTAssertFalse(ready.exists, "it can start while Claude works")
-        Self.shot(app, "busy")
+        app.typeText("Make a file count\(n).txt: run a script that sleeps 25 seconds, then writes the number \(n) to it. Commit it")
+        app.buttons["composer.send"].tap()
+        XCTAssertTrue(app.buttons.matching(identifier: "chat.task").element(boundBy: cards).waitForExistence(timeout: 60), "no task")
+        hideKeyboard(app)
+        let running = app.staticTexts["In progress"]
+        XCTAssertTrue(running.waitForExistence(timeout: 40), "it didn't start")
+        sleep(1)
+        Self.shot(app, "chat-running")
+        app.buttons.matching(identifier: "chat.task").element(boundBy: cards).tap()
+        XCTAssertTrue(app.buttons["task.session"].waitForExistence(timeout: 5))
+        sleep(1)
+        Self.shot(app, "page-running")
+        app.buttons["task.session"].tap()
+        let talk = app.textFields["composer.field.session"]
+        XCTAssertTrue(talk.waitForExistence(timeout: 8))
+        talk.tap()
+        app.typeText("Write the word mango under the number too")
+        app.buttons["composer.send.session"].tap()
+        sleep(3)
+        Self.shot(app, "session-running")
+        Self.back(app)
+        XCTAssertTrue(app.descendants(matching: .any)["task.commits"].waitForExistence(timeout: 120), "no commits")
+        sleep(1)
+        Self.shot(app, "page-done")
+        Self.back(app)
         Self.close(app)
-        XCTAssertFalse(app.staticTexts["Something else"].exists, "it went to the chat")
-        app.buttons["tasks.open"].tap()
-        XCTAssertTrue(ready.waitForExistence(timeout: 60))
+        sleep(1)
+        Self.shot(app, "chat-done")
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "mango")).firstMatch.exists)
+    }
+
+    private func hideKeyboard(_ app: XCUIApplication) {
+        guard app.keyboards.firstMatch.exists else { return }
+        app.navigationBars.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 1.2)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))) // not a tap: that opens a card
+        sleep(1)
     }
 }

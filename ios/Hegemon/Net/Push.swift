@@ -13,6 +13,8 @@ final class Push: NSObject {
     var opened: String?
     /// The task it was about: the chat opens it (ChatView) and clears this.
     var openedTask: String?
+    /// In `openedTask`: the chat's tasks, none of them in particular.
+    static let taskList = "*"
     /// The chat on screen: its notifications don't show while the app is in front.
     @ObservationIgnored var visibleChat: String? {
         didSet { if let visibleChat { clearDelivered(visibleChat) } }

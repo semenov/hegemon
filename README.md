@@ -49,6 +49,9 @@ Each chat keeps to its project: asked for work that belongs to another one, Clau
 that project's chat (`hegemon handoff`), and in a long chat it offers a fresh session for a new task
 (`hegemon fresh`). Both happen only after you agree.
 
+Work asked for in a project's chat becomes tasks (`hegemon task`): each is done in a conversation of its own, one after
+another, while the chat stays free to talk in. The list shows what's done today, in progress, next, and what needs you.
+
 ## App
 
 ```sh

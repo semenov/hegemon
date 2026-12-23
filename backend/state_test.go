@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -51,5 +52,12 @@ func TestTranscriptContext(t *testing.T) {
 			`{"type":"user","message":{"content":"hi"}}`+"\n"), 0o600)
 	if n := transcriptContext("s1"); n != 110 {
 		t.Fatalf("got %d", n)
+	}
+}
+
+// A chat nobody has written in yet opens in the app too.
+func TestEmptySnapshot(t *testing.T) {
+	if s := string(newChat(ChatMeta{ID: "empty", Project: "p"}).snapshot()); !strings.Contains(s, `"items":[]`) || !strings.Contains(s, `"auto":{"on":true}`) {
+		t.Fatal(s)
 	}
 }

@@ -25,7 +25,7 @@ How tasks work now: `docs/projects-list.md`, Tasks and Auto mode. Strike out her
 
 Order: 1. statuses, a session per task, blocking with branches, notifications (built Dec 23). 2. The task screen (full screen, not a sheet)
 with dictation, handles, the new "+ Task" (built Dec 23). 3. A Tasks tab on the main screen, all projects: Needs you, In progress, Next, Done (built Dec 23).
-4. Messages become tasks, auto by default.
+4. ~~Messages become tasks, auto by default.~~ Built Dec 23, night.
 
 ## Next: tasks as the app's center, a local issue tracker (agreed Dec 23, evening)
 
@@ -39,10 +39,13 @@ on the same code is what "Continues the previous one" is for.
    (`backend/tasks.go`; `docs/projects-list.md`, The task store). The id is `hgm-k7f3xq`, not #1, #2: the user's call (below).
 2. ~~A task's page as an issue~~ (built Dec 23; `docs/projects-list.md`, The task's page): status, the text, a timeline (Claude's steps and comments, the user's answers, the result,
    the commit or branch), and "Session" to open its whole transcript as a chat (read, or go on).
-3. The main screen: a "Today" block (done today, in progress, next, needs you) with counts, into a project's tasks or a task.
-4. Every task in its own session, by hand too (no longer into the current conversation); a task that plainly continues the
-   one before stays in its session.
-Step 4 of the earlier plan (messages become tasks, auto by default) comes after these.
+3. ~~The main screen: a "Today" block (done today, in progress, next, needs you) with counts, into a project's tasks or a task.~~ Built Dec 23, night.
+4. ~~Every task in its own session, by hand too (no longer into the current conversation); a task that plainly continues the
+   one before stays in its session.~~ Built Dec 23, night (`docs/projects-list.md`, Rooms).
+Step 4 of the earlier plan (messages become tasks, auto by default) was built with these: the user wanted all at once.
+
+Left for later: several tasks at once in a project (worktrees; each task already has a conversation and a process of its own),
+adding a task from the all-tasks screen with a choice of project.
 
 The id (the user, Dec 23): it must be found in any text, log or commit and be ours beyond doubt, typed on a keyboard,
 copied and said aloud, short. Turned down: `#17` (GitHub's), `HG-17` (a project could be called so; Jira's form; `hg` is

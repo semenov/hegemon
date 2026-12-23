@@ -30,7 +30,7 @@ func TestTaskStore(t *testing.T) {
 	}
 	t.Cleanup(func() { os.RemoveAll(filepath.Join(dir, "app")); os.RemoveAll(filepath.Join(dir, "libs")) })
 
-	r.add("A", "B")
+	r.held("A", "B")
 	r.call("POST", "auto", map[string]any{"on": true})
 	r.want("A|A,B|true")
 	r.command("step", "Read the code")
@@ -75,7 +75,6 @@ func TestTaskStore(t *testing.T) {
 	}
 
 	// Deleted for good.
-	r.call("POST", "auto", map[string]any{"on": false})
 	r.report("done", "did B")
 	r.call("DELETE", "todos?todo=A", nil)
 	if _, err := os.Stat(taskFile(a.Key)); !os.IsNotExist(err) {
@@ -144,7 +143,6 @@ func TestTaskCard(t *testing.T) {
 		t.Fatalf("%+v", c)
 	}
 	id := c.Todo.ID
-	r.call("POST", "auto", map[string]any{"on": true})
 	waitFor(t, "running", func() bool { return card().Todo.Running && r.busy() }) // busy: the task was sent, or its report ends nothing
 	r.command("step", "Read it")
 	if s := card().Todo.Steps; len(s) != 1 || s[0].Text != "Read it" {

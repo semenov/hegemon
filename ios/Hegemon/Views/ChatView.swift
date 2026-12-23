@@ -220,7 +220,7 @@ struct ChatView: View {
             covered: showTasks,
             // "+ Task" opens the tasks, where their own box adds one (the user, Dec 23: as a mode of this
             // box, they forgot to turn on the microphone after it, and listening at once was doubtful).
-            tasksLine: TasksLine(todos: chat.todos, done: chat.doneTodos.count, auto: chat.meta.auto?.active == true,
+            tasksLine: TasksLine(todos: chat.todos, done: chat.doneTodos.count,
                                  added: chat.todoAdded) { hideKeyboard(); showTasks = true },
             model: (chat.meta.model ?? "", Models.label((chat.meta.model, chat.meta.modelId), list: store.models), { chat.setModel($0) }))
             .readable()
@@ -275,18 +275,14 @@ struct ChatView: View {
         // A notification about a task was tapped: the task, once the chat has its list.
         .onChange(of: [Push.shared.openedTask, chat.loaded ? "loaded" : nil, Push.shared.opened], initial: true) {
             guard let id = Push.shared.openedTask, Push.shared.opened == nil, chat.loaded,
-                  (chat.todos + chat.doneTodos).contains(where: { $0.id == id }) else { return }
+                  id == Push.taskList || (chat.todos + chat.doneTodos).contains(where: { $0.id == id }) else { return }
             Push.shared.openedTask = nil
-            openTask = id
+            openTask = id == Push.taskList ? nil : id
             hideKeyboard()
             showTasks = true
         }
         .taskScreen(isPresented: $showTasks, onDismiss: { openTask = nil }) {
-            TaskList(chat: chat, open: openTask) {
-                showTasks = false
-                follow = true
-                withAnimation(.smooth(duration: 0.3)) { position.scrollTo(edge: .bottom) }
-            }
+            TaskList(chat: chat, open: openTask)
         }
         .alert("Couldn't rename", isPresented: Binding(get: { renameError != nil }, set: { if !$0 { renameError = nil } })) {
             Button("OK", role: .cancel) {}
@@ -689,7 +685,7 @@ struct NoticeRow: View {
 /// Where a new Claude session began (Start fresh, /clear): Claude remembers nothing above it.
 struct FreshRow: View {
     let item: Item
-    /// The task whose own session goes on here (backText, backend/task_work.go).
+    /// The task whose own session went on here, before tasks had conversations of their own.
     private var task: String? {
         item.text.flatMap { $0.hasPrefix("Back to the task: ") ? String($0.dropFirst(18)) : nil }
     }

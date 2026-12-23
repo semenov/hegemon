@@ -39,7 +39,7 @@ type TaskEvent struct {
 
 // The kinds of TaskEvent.
 const (
-	evAdded    = "added"    // by the user; Text "claude" when Claude added it, "talk" from a conversation
+	evAdded    = "added"    // by the user; Text "chat" when asked for there, "claude" when Claude found it
 	evEdited   = "edited"   // the text changed
 	evStarted  = "started"  // a run began (Text: "here", in the conversation that was there)
 	evStep     = "step"     // Claude's
@@ -88,7 +88,7 @@ const (
 	stRunning  = "running"
 	stNeedsYou = "needs_you"
 	stDone     = "done"
-	stChat     = "chat" // started by hand in the conversation: off the list, kept for its history
+	stChat     = "chat" // from before rooms: started in the conversation, off the list, kept for its history
 )
 
 // storedTask is a task's file.
@@ -215,7 +215,6 @@ func (c *Chat) saveTasks() {
 			}
 		}
 		s := &storedTask{Todo: *t, Project: project, Status: status, Order: order}
-		s.Starting = false
 		writeTask(s, now)
 	}
 	for i := range c.todos {
@@ -231,21 +230,6 @@ func (c *Chat) saveTasks() {
 	}
 	for i := range c.doneTodos {
 		put(&c.doneTodos[i], stDone, 0)
-	}
-}
-
-// leftForChat: the task left the list for the conversation (started by hand), with no report to
-// come; it's kept, as such.
-func leftForChat(id string) {
-	taskStore.Lock()
-	defer taskStore.Unlock()
-	loadTasks()
-	if t := taskStore.byID[id]; t != nil && t.Status != stDone && t.Status != stChat {
-		s := *t
-		now := time.Now().UnixMilli()
-		s.Status, s.Order = stChat, 0
-		s.Events = append(append([]TaskEvent{}, s.Events...), TaskEvent{At: now, Kind: evChat})
-		writeTask(&s, now)
 	}
 }
 
@@ -408,7 +392,8 @@ func storedStatus(id string) string {
 }
 
 // tasksPrompt tells Claude in a project's chat that it can put work aside as a task (the user,
-// Dec 23: a task the chat makes should show there as a card).
+// Dec 23: a task the chat makes should show there as a card). In sketches; projects' chats get
+// workPrompt.
 const tasksPrompt = `The project has a task list in Hegemon, done one after another in sessions of their own. When the user asks to put something aside, to make a task of it or to do it later, or agrees to your offer to, add it, one command per task:
 
 hegemon task add <<'EOF'
@@ -417,12 +402,48 @@ EOF
 
 The app shows the new task in the chat as a card with its text, so don't repeat it in your answer. Don't add tasks the user didn't ask for (in auto mode its own rules say when to). Each task has an ID like hgm-k7f3xq; use it when you mention one.`
 
-// tasksPart: not in Planning, which hands work to the projects' chats instead.
-func (c *Chat) tasksPart() string {
-	if c.isPlanning() {
+// workPrompt is a project's chat's (the last step of the plan, Dec 23): work asked for there becomes a
+// task by itself, and the chat stays free to talk in.
+const workPrompt = `This chat is where the user talks about the project. The work itself is done as tasks: each in a Claude session of its own, one after another in this folder, while the chat stays free; the user sees each task's progress, result and history in the app.
+
+- When the user asks for work (a change, a fix, something to build or to look into at length), don't do it here: add it as a task. Don't ask whether to. One task per separate thing; what is one piece of work stays one task.
+- Questions, talking something over, a quick look into the code, the notes or a log: just answer here. If it isn't clear what they want, and a wrong guess would waste the work, ask first and add the task after.
+- A small action that changes nothing in the project's files (push, restart, run one command, show a file) you do here yourself. And anything the user tells you to do right here, unless a task is being done at that moment (a hegemon-note says so): two sessions must not change the same folder at once.
+
+hegemon task add <<'EOF'
+<the task>
+EOF
+
+The session that does it knows nothing of this conversation. So write the task in the user's language: what they want, in their own words where these matter, what was found out and agreed here, paths and links, what's still open. Don't make up requirements or decide how to do it where they didn't. Pictures and files attached to the user's last message go along by themselves. A request moved here from another chat becomes a task in the same way, its text whole. No passwords or keys; name a secret by its name. The task starts by itself in its turn. If the user wants it kept but not started yet, add --by-hand.
+
+Something that plainly continues a task (a fix to what it did, "now the same for…"): hegemon task add --after <its ID>, the text in the same way: it goes on in that task's session, which knows the work. The user's answer to a task that needs them, or a word on the one being done now: hegemon task answer <its ID>, with their words on standard input. Also: hegemon task start <its ID>, hegemon task list.
+
+The app shows the new task in the chat as a card with its text: don't repeat it, just say in a few words that it's in the list. Each task has an ID like hgm-k7f3xq; use it when you mention one. With a message you may get a hegemon-note on how the tasks stand: that's how you know what was done.`
+
+// workIsTasks: work asked for in this chat becomes tasks: in projects, with Claude, unless the
+// settings say otherwise. Caller holds c.mu.
+func (c *Chat) workIsTasks() bool {
+	return !c.isRoom() && !c.meta.Idea && !c.isPlanning() && c.meta.Engine != "opencode" && settings().WorkTasks
+}
+
+// ownPrompt is the part of the system prompt on what this chat is for. A task's own session gets
+// its rules with the task (autoNote).
+func (c *Chat) ownPrompt() string {
+	if c.isRoom() {
 		return ""
 	}
-	return "\n\n" + tasksPrompt
+	return "\n\n" + c.placePrompt() + c.tasksPart()
+}
+
+// tasksPart: not in Planning, which hands work to the projects' chats instead.
+func (c *Chat) tasksPart() string {
+	switch {
+	case c.isPlanning():
+		return ""
+	case c.meta.Idea:
+		return "\n\n" + tasksPrompt
+	}
+	return "\n\n" + workPrompt
 }
 
 // ---- moving the tasks out of the chats' files (Dec 23, once) ----

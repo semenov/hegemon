@@ -72,6 +72,12 @@ until `hegemon install` registered the job again. The script now does that itsel
 `~/.claude/...` folders out of the PATH it writes (a Claude session's rm-guard got in on Dec 23; the plist written then still has
 it until the next install).
 
+The backend's tests take minutes one after another; each has a state folder of its own, so they can be split over processes:
+`go test -c -o /tmp/hegtest .`, then `/tmp/hegtest -test.run '^(TestA|TestB)$'` for each part at once, from `backend/` (4 parts; also with `-race`).
+
+UI tests of tasks with real Claude want a git project whose queue isn't held: `Tasks/testWorkInChat`, `AutoModeTests/testAuto` (nothing
+waiting in its list). `Tasks/testTasks` holds the queue itself. To put the keyboard away drag, don't tap: a tap opens a card, even one a little beside it.
+
 Tasks in every state, in two projects, with a card in a chat: `python3 tools/stage-tasks.py $S` with the scratch server
 stopped (needs `$S/state/{chats,tasks}` and `$S/projects/{hegemon,meds}`; `tools/stage-task-page.py $S` after it adds commits and a session), then `TaskScreen`, `AllTasks`. Its chats have no Claude
 session behind them ("No conversation found" on a message): for real Claude start a chat with `TOWER_SEND_PROJECT`, the

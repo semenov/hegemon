@@ -128,8 +128,13 @@ type ChatMeta struct {
 	Told       choices `json:"told,omitzero"`
 	AnsweredAt int64   `json:"answered_at,omitempty"`
 	ReadAt     int64   `json:"read_at,omitempty"`
-	// Auto mode: the tasks one after another by themselves (auto.go).
+	// The queue of the project's tasks (auto.go).
 	Auto *Auto `json:"auto,omitempty"`
+	// What Claude was last told of them (rooms.go).
+	TasksTold string `json:"tasks_told,omitempty"`
+	// A task's own conversation (rooms.go): the project's chat, and the task.
+	Of   string `json:"of,omitempty"`
+	Task string `json:"task,omitempty"`
 }
 
 // session is the Claude session this chat talks to.
@@ -188,8 +193,6 @@ type Chat struct {
 	freshTask    string // start a new session with this once the turn ends (focus.go)
 	todos        []Todo
 	doneTodos    []Todo     // the latest first
-	nextTodo     string     // or with this task from the list (todos.go)
-	deciding     *heldTodo  // the task Claude is deciding where to do (todos.go)
 	autoMu       sync.Mutex // one autoStep at a time; taken before mu
 }
 
@@ -227,33 +230,10 @@ func loadChats() {
 		c := newChat(saved.Meta)
 		migrateTasks(c, f, saved.Todos, saved.Done) // the chat's file had them before Dec 23
 		c.todos, c.doneTodos = projectTasks(c.folderKey())
-		// A message still "queued" with an answer after it was taken, its echo missed.
-		answered := -1
-		for i, it := range saved.Items {
-			if it.Kind == "turn" {
-				answered = i
-			}
+		if i := c.todoAt(c.auto().Now); i >= 0 {
+			c.todos[i].Running = true // it goes on (auto.go)
 		}
-		for i, it := range saved.Items {
-			// Whatever was in flight when tower stopped is over now.
-			switch {
-			case it.Kind == "user" && it.State == "queued" && i < answered:
-				it.State = "sent"
-			case it.Kind == "user" && it.State == "queued":
-				it.State, it.Error = "failed", "Not answered: the server stopped. Send it again"
-			case it.Kind == "tool" && (it.State == "running" || it.State == "streaming"):
-				it.State, it.InputRaw = "interrupted", ""
-			case it.Kind == "ask" && it.State == "pending":
-				it.State = "cancelled"
-			case it.Kind == "tool" && it.Bg != nil && it.Bg.Status == "running":
-				it.Bg.Status = "stopped"
-			case (it.Kind == "text" || it.Kind == "thinking") && it.State == "streaming":
-				it.State = "done"
-			}
-			c.index[it.ID] = len(c.items)
-			c.items = append(c.items, it)
-		}
-		c.tallySession()
+		c.restore(saved.Items)
 		chats[c.meta.ID] = c
 	}
 	// Chats saved before Tower kept the context: read it from Claude's transcript, and the
@@ -282,6 +262,37 @@ func loadChats() {
 	fixTurnCosts()
 	fixResumedCosts()
 	log.Printf("loaded %d chats", len(chats))
+}
+
+// restore gives the chat its saved items: whatever was in flight when the server stopped is over.
+func (c *Chat) restore(items []*Item) {
+	// A message still "queued" with an answer after it was taken, its echo missed.
+	answered := -1
+	for i, it := range items {
+		if it.Kind == "turn" {
+			answered = i
+		}
+	}
+	for i, it := range items {
+		// Whatever was in flight when tower stopped is over now.
+		switch {
+		case it.Kind == "user" && it.State == "queued" && i < answered:
+			it.State = "sent"
+		case it.Kind == "user" && it.State == "queued":
+			it.State, it.Error = "failed", "Not answered: the server stopped. Send it again"
+		case it.Kind == "tool" && (it.State == "running" || it.State == "streaming"):
+			it.State, it.InputRaw = "interrupted", ""
+		case it.Kind == "ask" && it.State == "pending":
+			it.State = "cancelled"
+		case it.Kind == "tool" && it.Bg != nil && it.Bg.Status == "running":
+			it.Bg.Status = "stopped"
+		case (it.Kind == "text" || it.Kind == "thinking") && it.State == "streaming":
+			it.State = "done"
+		}
+		c.index[it.ID] = len(c.items)
+		c.items = append(c.items, it)
+	}
+	c.tallySession()
 }
 
 // fixTurnCosts turns the running totals saved as turns' costs into each turn's own, once per
@@ -344,6 +355,14 @@ func fixResumedCosts() {
 }
 
 func newChat(meta ChatMeta) *Chat {
+	if meta.Of == "" { // tasks go by themselves unless held; off was the default before Dec 23
+		a := Auto{}
+		if meta.Auto != nil {
+			a = *meta.Auto
+		}
+		a.On = !a.Paused
+		meta.Auto = &a
+	}
 	return &Chat{
 		meta: meta, index: map[string]int{}, subs: map[*subscriber]struct{}{},
 		streamed: map[string]bool{}, tools: map[string]string{}, asks: map[string]string{}, bgItems: map[string]string{}, bgForeground: map[string]bool{}, ocInbox: map[string]string{},
@@ -355,7 +374,10 @@ func newChat(meta ChatMeta) *Chat {
 func getChat(id string) *Chat {
 	chatsMu.Lock()
 	defer chatsMu.Unlock()
-	return chats[id]
+	if c := chats[id]; c != nil {
+		return c
+	}
+	return loadRoom(id)
 }
 
 func allChats() []*Chat {
@@ -516,11 +538,18 @@ func (c *Chat) scheduleSave() {
 	})
 }
 
-// writeLocked saves the chat where it belongs: chats/, or chats/deleted/ once deleted.
+// writeLocked saves the chat where it belongs: chats/, or chats/deleted/ once deleted; a task's
+// conversation in rooms/ (none once it's deleted).
 func (c *Chat) writeLocked() {
 	data, _ := json.Marshal(map[string]any{"meta": c.meta, "items": c.items}) // tasks: tasks.go
 	dir := chatsDir()
-	if c.deleted {
+	if c.isRoom() {
+		if c.deleted {
+			return
+		}
+		dir = roomsDir()
+		os.MkdirAll(dir, 0o700)
+	} else if c.deleted {
 		dir = deletedDir()
 		os.MkdirAll(dir, 0o755)
 	}
@@ -538,6 +567,9 @@ func (c *Chat) summary() Summary {
 	for _, t := range c.todos {
 		if t.Skipped != "" {
 			s.NeedYou++
+		}
+		if t.Running && !c.busy() && c.auto().Until < time.Now().UnixMilli() { // the row shows the project at work
+			s.Status, s.Activity = "working", t.name()
 		}
 	}
 	for i := len(c.items) - 1; i >= 0; i-- {
@@ -605,6 +637,9 @@ func (c *Chat) tallySession() {
 // relay frame. "earlier" counts the messages left on the Mac.
 func (c *Chat) snapshot() []byte {
 	items := c.items[compactCut(c.items):]
+	if items == nil {
+		items = []*Item{} // null isn't a list to the app: an empty chat never loaded there
+	}
 	for {
 		data, _ := json.Marshal(map[string]any{
 			"t": "snap", "chat": c.meta.ID, "seq": c.seq, "items": items,

@@ -194,7 +194,7 @@ final class AppStore {
         if let m = open[id]?.model { return m }
         let m = ChatModel(id: id, store: self)
         if let s = chats.first(where: { $0.id == id }) {
-            m.meta = ChatMeta(id: id, project: s.project, title: s.title, idea: s.idea, model: s.model, modelId: s.modelId)
+            m.meta = ChatMeta(id: id, project: s.project, title: s.title, idea: s.idea, model: s.model, modelId: s.modelId, auto: s.auto)
         }
         open[id] = WeakChat(model: m)
         Task { try? await call("SUB", "/chats/\(id)", body: ["after": 0]) }
@@ -583,7 +583,7 @@ final class ChatModel: Identifiable {
         meta = ChatMeta(id: id, project: "", title: "")
     }
 
-    /// A task's conversation as a chat of its own.
+    /// The conversation of a task from before rooms (`Todo.room`): its part of this chat.
     func conversation(of task: String) -> ChatModel? {
         guard let store else { return nil }
         let m = ChatModel(id: id, store: store)
@@ -972,14 +972,33 @@ final class ChatModel: Identifiable {
         }
     }
 
-    /// Starts a task where Claude decides; or in this conversation, or in a new session (Claude
-    /// saves its notes first).
-    func startTodo(_ todo: String, here: Bool?) async -> String? {
+    /// Starts a task by hand, in a session of its own: it's next.
+    func startTodo(_ todo: String) async -> String? {
         Haptics.send()
-        var body: [String: Any] = ["id": todo]
-        if let here { body["here"] = here }
-        return await todoCall("POST", "starttodo", body)
+        return await todoCall("POST", "starttodo", ["id": todo])
     }
+
+    /// The task's own switch: it starts by itself in its turn, or waits for Start.
+    func setTodoAuto(_ todo: String, _ on: Bool) async -> String? {
+        Haptics.tap()
+        if let i = todos.firstIndex(where: { $0.id == todo }) { todos[i].auto = on }
+        return await todoCall("PATCH", "todos", ["id": todo, "auto": on])
+    }
+
+    /// Stops Claude at a task; it waits for Start then.
+    func stopTodo(room: String) async -> String? {
+        Haptics.tap()
+        do {
+            try await store?.call("POST", "/api/chats/\(room)/interrupt")
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    /// A task's conversation (backend/rooms.go), subscribed until `closeRoom`.
+    func openRoom(_ id: String) -> ChatModel? { store?.chat(id) }
+    func closeRoom(_ id: String) { store?.close(id) }
 
     func editTodo(_ todo: String, text: String) async -> String? {
         await todoCall("PATCH", "todos", ["id": todo, "text": text])
@@ -991,7 +1010,7 @@ final class ChatModel: Identifiable {
         return await todoCall("PATCH", "todos", ["id": todo, "follows": on])
     }
 
-    /// Auto mode: the tasks one after another, no questions. The switch moves at once.
+    /// The project's whole queue: on, or held. The switch moves at once.
     func setAuto(_ on: Bool) async -> String? {
         Haptics.tap()
         let was = meta.auto

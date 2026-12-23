@@ -1,13 +1,16 @@
 package main
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -17,7 +20,6 @@ import (
 // the list, "and then I come and check"). It keeps Claude's session, the main steps Claude logs,
 // and what came of it. One that needs the user is blocked with its question while the next goes on
 // (they're mostly unrelated); the answer puts it first in the queue, back in its own session.
-// Before, auto mode only looked whether Claude had finished, and ran over questions.
 
 // TaskSession is where a task was worked on, to go back there.
 type TaskSession struct {
@@ -39,59 +41,32 @@ const (
 	maxClaudeTasks = 10
 )
 
-// taskSession is the session the chat is in, if Claude has it saved. Caller holds c.mu.
-func (c *Chat) taskSession() *TaskSession {
-	if !c.meta.Started || c.meta.Engine == "opencode" {
-		return nil
-	}
-	return &TaskSession{ID: c.session(), Told: c.meta.Told, PromptRev: c.meta.PromptRev,
-		Tokens: c.meta.ContextTokens, Window: c.meta.ContextWindow}
-}
+// asked: the user has just asked for this one, by Start or an answer.
+func (t Todo) asked() bool { return t.Go || t.Answer != "" }
 
-// inSession: the chat is in the task's session now. Caller holds c.mu.
-func (c *Chat) inSession(t Todo) bool {
-	return t.Session != nil && c.meta.Started && t.Session.ID == c.session()
-}
-
-// openFor gives the chat, idle, the session for the task: its own, or a new one. Caller holds c.mu.
-func (c *Chat) openFor(t Todo) {
-	if c.inSession(t) {
-		return
-	}
-	s := t.Session
-	if s == nil || c.meta.Engine == "opencode" {
-		c.startOver()
-		return
-	}
-	c.leaveSession(backText+t.name(), s.ID)
-	c.meta.Told, c.meta.PromptRev = s.Told, s.PromptRev
-	c.meta.ContextTokens, c.meta.ContextWindow = s.Tokens, s.Window
-	c.emitMeta()
-	c.scheduleSave()
-}
-
-// backText begins the "fresh" item where a task's own session goes on; the app knows it by this.
-const backText = "Back to the task: "
-
-// nextTask is the one auto mode takes next, -1 for none: answered ones even with auto mode off (the
-// user has just asked for them). Caller holds c.mu.
+// nextTask is the one to do next, -1 for none: those the user asked for, held queue or not, then the
+// others in their order. Caller holds c.mu.
 func (c *Chat) nextTask() int {
-	on := c.meta.Auto != nil && c.meta.Auto.On
+	free := func(t Todo) bool { return t.Skipped == "" && t.Waits == "" && !t.Running }
 	for i, t := range c.todos {
-		if t.Skipped == "" && t.Waits == "" && (on || t.Answer != "") {
+		if free(t) && t.asked() {
+			return i
+		}
+	}
+	if c.auto().Paused || c.meta.Engine == "opencode" {
+		return -1
+	}
+	for i, t := range c.todos {
+		// One that continues the task before it waits for that, also where that one waits for Start.
+		if free(t) && t.Auto && (!t.Follows || t.Ready || i == 0) {
 			return i
 		}
 	}
 	return -1
 }
 
-// taskWork: auto mode is on, in the middle of a task, or a task was answered. Caller holds c.mu.
-func (c *Chat) taskWork() bool {
-	if a := c.meta.Auto; a != nil && (a.On || a.Now != "") {
-		return true
-	}
-	return c.nextTask() >= 0
-}
+// taskWork: a task is being done, or one is to be. Caller holds c.mu.
+func (c *Chat) taskWork() bool { return c.auto().Now != "" || c.nextTask() >= 0 }
 
 // blockTask leaves the task until the user answers. What continues it waits with it; the rest
 // goes on. Caller holds c.mu.
@@ -102,16 +77,13 @@ func (c *Chat) blockTask(i int, question string, failed bool) {
 	if t.Skipped = strings.TrimSpace(t.Skipped); t.Skipped == "" {
 		t.Skipped = "It needs you"
 	}
-	if s := c.taskSession(); s != nil {
-		t.Session = s
-	}
 	kind, how := evAsked, "blocked"
 	if failed {
 		kind, how = evFailed, "failed"
 	}
 	t.event(kind, t.Skipped)
 	t.runEnd(c.projectDir(), how, c.sessionOf(t))
-	for j := i + 1; j < len(c.todos) && c.todos[j].Follows; j++ {
+	for j := i + 1; j < len(c.todos) && c.todos[j].Follows && !c.todos[j].Ready; j++ {
 		c.todos[j].Waits = t.ID
 	}
 }
@@ -140,17 +112,11 @@ func (c *Chat) finishTask(id, result string) {
 	t := c.todos[i]
 	t.Running, t.Skipped, t.Failed, t.Replies, t.Answer = false, "", false, nil, ""
 	t.Result, t.Done = result, time.Now().UnixMilli()
-	if s := c.taskSession(); s != nil {
-		t.Session = s
-	}
 	t.event(evDone, result)
 	t.runEnd(c.projectDir(), "done", c.sessionOf(&t))
-	if i+1 < len(c.todos) && c.todos[i+1].Follows { // it goes on in this session, whatever comes between
-		c.todos[i+1].Ready, c.todos[i+1].Session = true, t.Session
-	}
-	for j := range c.todos {
-		if c.todos[j].Waits == id {
-			c.todos[j].Ready, c.todos[j].Session = true, t.Session
+	for j := range c.todos { // what continues it goes on in this conversation, whatever comes between
+		if n := &c.todos[j]; n.Waits == id || j == i+1 && n.Follows && !n.Ready {
+			n.Ready, n.Room, n.Session = true, t.Room, t.Session
 		}
 	}
 	c.doneTodos = append([]Todo{t}, c.doneTodos...)
@@ -162,9 +128,7 @@ func (c *Chat) finishTask(id, result string) {
 func (c *Chat) forgetDone(i int) {
 	id := c.doneTodos[i].ID
 	c.doneTodos = append(append([]Todo{}, c.doneTodos[:i]...), c.doneTodos[i+1:]...)
-	if c.item("u-"+id) == nil { // the chat still shows what was attached
-		os.RemoveAll(filepath.Join(filesDir(c.meta.ID), safeName("u-"+id)))
-	}
+	os.RemoveAll(filepath.Join(filesDir(c.meta.ID), safeName("u-"+id)))
 }
 
 // answerTodo: POST /api/chats/:id/answertodo {id, text}: the user's word on a task that waits for
@@ -186,9 +150,6 @@ func answerTodo(id string, body json.RawMessage) (int, any) {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.meta.Engine == "opencode" {
-		return 409, errBody("Tasks go on by themselves only with Claude, not in OpenRouter chats")
-	}
 	i := c.todoAt(in.ID)
 	if i < 0 {
 		for j, t := range c.doneTodos {
@@ -205,8 +166,14 @@ func answerTodo(id string, body json.RawMessage) (int, any) {
 	switch {
 	case i < 0:
 		return 404, errBody("No such task")
-	case c.todos[i].Running:
-		return 409, errBody("Claude is working on this task")
+	case c.todos[i].Running: // into the work under way
+		r := getChat(c.todos[i].Room)
+		if r == nil {
+			return 409, errBody("Claude is just starting on this task: try again in a moment")
+		}
+		c.todos[i].event(evAnswered, said)
+		c.todosChanged()
+		return r.send(messageIn{Text: in.Text, note: userNote, noLong: true})
 	case c.todos[i].Answer == in.Text: // the same request again, its answer lost
 		return 200, map[string]bool{"ok": true}
 	case c.todos[i].Answer != "":
@@ -238,76 +205,23 @@ func answerTodo(id string, body json.RawMessage) (int, any) {
 	return 200, map[string]bool{"ok": true}
 }
 
-// holdQuestion keeps a question of the user's own conversation before the next task takes the
-// chat: it becomes a task that waits for the answer. Caller holds c.mu. It gives the task's ID.
-func (c *Chat) holdQuestion() string {
-	if c.taskSession() == nil {
-		return ""
-	}
-	last := c.lastAnswer()
-	if !asksUser(last) {
-		return ""
-	}
-	var said *Item
-	for i := len(c.items) - 1; i >= 0 && said == nil; i-- {
-		if c.items[i].Kind == "user" {
-			said = c.items[i]
-		}
-	}
-	if said == nil || said.From == saveFrom {
-		return ""
-	}
-	i := -1
-	for j, t := range c.todos {
-		if t.Session != nil && t.Session.ID == c.session() {
-			i = j
-		}
-	}
-	if i < 0 {
-		t := Todo{ID: "q-" + said.ID, Text: said.Text, Created: time.Now().UnixMilli(), Talk: true}
-		t.event(evAdded, "talk")
-		if len([]rune(t.Text)) < 25 { // "Yes", "Go on": says nothing in a list
-			body, _ := splitReplies(last)
-			t.Title = clip(oneLine(lastParagraph(body)), 80)
-		} else if needsTitle(t.Text) {
-			go c.titleTodo(t.ID, t.Text)
-		}
-		c.todos = append(c.todos, t)
-		i = len(c.todos) - 1
-	} else if c.todos[i].Running || c.todos[i].Answer != "" {
-		return ""
-	}
-	body, replies := splitReplies(last)
-	c.blockTask(i, lastParagraph(body), false)
-	c.todos[i].Replies = replies
-	id := c.todos[i].ID
-	c.todosChanged()
-	return id
-}
-
-// asksUser: the answer ends with a question.
-func asksUser(answer string) bool {
-	body, replies := splitReplies(answer)
-	return len(replies) > 0 || strings.HasSuffix(strings.TrimRight(body, " \n*_)"), "?")
-}
-
-func lastParagraph(s string) string {
-	s = strings.TrimSpace(s)
-	return strings.TrimSpace(s[strings.LastIndex(s, "\n\n")+1:])
-}
-
-// taskCommand: `hegemon task done|blocked|stop|step|add`, from Claude in the chat.
-func (c *Chat) taskCommand(how, text string) (string, error) {
+// taskCommand: `hegemon task ...` from Claude: in a task's conversation (r) about that task, in the
+// project's chat about any of them (chatCommand).
+func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
+	how := req.To
 	switch how {
 	case "skip": // sessions started before there was "blocked"
 		how = "blocked"
 	case "done", "blocked", "stop", "step", "add":
 	default:
-		return "", errors.New(taskUsage)
+		return "", errors.New("in a task's own session there are only done, blocked, stop, step and add")
 	}
+	r.mu.Lock()
+	id, bg := r.meta.Task, len(r.state.Background)
+	r.mu.Unlock()
 	c.mu.Lock()
 	dir, t := c.projectDir(), Todo{}
-	if i := c.todoAt(c.taskNow()); i >= 0 {
+	if i := c.todoAt(id); i >= 0 && c.auto().Now == id {
 		t = c.todos[i]
 	}
 	c.mu.Unlock()
@@ -319,75 +233,157 @@ func (c *Chat) taskCommand(how, text string) (string, error) {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	switch how {
-	case "add":
-		return c.claudeAdds(text)
-	case "step":
-		i := c.todoAt(c.taskNow())
-		if i < 0 {
-			return "No task is being done here: nothing to log.", nil
-		}
-		c.todos[i].event(evStep, clip(oneLine(text), 300))
+	if how == "add" {
+		return c.claudeAdds(req, "claude")
+	}
+	i := c.todoAt(id)
+	if i < 0 || c.auto().Now != id {
+		return "This task isn't being done now: there's nothing to report on.", nil
+	}
+	if how == "step" {
+		c.todos[i].event(evStep, clip(oneLine(req.Text), 300))
 		c.todosChanged()
 		return "Logged. Go on.", nil
 	}
-	if !c.inAuto() {
-		i := c.todoAt(c.taskNow())
-		if i < 0 {
-			return "Noted. Auto mode isn't running here (the user is back): just tell them in your answer.", nil
-		}
-		// The user went on with the task in the chat, and it's settled there.
-		if how == "done" {
-			c.finishTask(c.todos[i].ID, clip(text, 1000))
-		} else {
-			c.blockTask(i, clip(text, 1000), false)
-			c.todosChanged()
-		}
-		return "Noted. The user is here: tell them the same in your answer.", nil
+	if bg > 0 {
+		return "", fmt.Errorf("%d background task(s) of this session still run, and it closes after the report: wait for them, or stop what isn't needed, then report", bg)
 	}
-	if n := len(c.state.Background); n > 0 {
-		return "", fmt.Errorf("%d background task(s) of this chat still run, and the next session would stop them: wait for them, or stop what isn't needed, then report", n)
-	}
-	c.setAuto(func(a *Auto) { a.Report, a.Said = how, clip(text, 1000) })
+	c.setAuto(func(a *Auto) { a.Report, a.Said = how, clip(req.Text, 1000) })
 	return "Noted. End your turn now with one short sentence.", nil
 }
 
-// taskNow is the task this session works on: auto mode's, or one the user went on with in the chat.
-// Caller holds c.mu.
-func (c *Chat) taskNow() string {
-	if c.inAuto() {
-		return c.meta.Auto.Now
-	}
-	for _, t := range c.todos {
-		if c.inSession(t) && t.Answer == "" {
-			return t.ID
+// chatCommand: the project's chat adds tasks, starts them and passes on what the user says.
+func (c *Chat) chatCommand(req localRequest) (string, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	switch req.To {
+	case "add":
+		return c.claudeAdds(req, "chat")
+	case "list":
+		if s := c.tasksText(50); s != "" {
+			return s, nil
 		}
+		return "No tasks.", nil
+	case "start", "answer":
+	default:
+		return "", errors.New("in the project's chat there are add, answer, start and list; the rest is for a task's own session")
 	}
-	return ""
+	t := c.findTask(req.Key)
+	if t == nil {
+		return "", fmt.Errorf("no task %q in this project (`hegemon task list`)", req.Key)
+	}
+	id, key := t.ID, t.Key
+	path, body := startTodo, mustJSON(map[string]string{"id": id})
+	if req.To == "answer" {
+		path, body = answerTodo, mustJSON(map[string]string{"id": id, "text": req.Text})
+	}
+	c.mu.Unlock()
+	status, resp := path(c.meta.ID, body)
+	c.mu.Lock()
+	if e, ok := resp.(map[string]string); status != 200 && ok {
+		return "", errors.New(e["error"])
+	}
+	return "Passed on: the session of " + key + " goes on with it in its turn. Leave the work to it.", nil
 }
 
-func (c *Chat) claudeAdds(text string) (string, error) {
+// findTask is an open or finished task by its key. Caller holds c.mu.
+func (c *Chat) findTask(key string) *Todo {
+	for _, list := range [][]Todo{c.todos, c.doneTodos} {
+		for i := range list {
+			if strings.EqualFold(list[i].Key, strings.TrimSpace(key)) {
+				return &list[i]
+			}
+		}
+	}
+	return nil
+}
+
+// claudeAdds: by is "chat" (the user asked for it there) or "claude" (found on the way). Caller
+// holds c.mu.
+func (c *Chat) claudeAdds(req localRequest, by string) (string, error) {
 	n := 0
 	for _, t := range c.todos {
 		if t.By == "claude" {
 			n++
 		}
 	}
-	if n >= maxClaudeTasks {
+	if by == "claude" && n >= maxClaudeTasks {
 		return "", fmt.Errorf("%d tasks you added are waiting already: mention this one in your report instead", n)
 	}
-	t := Todo{ID: newUUID(), Text: text, Created: time.Now().UnixMilli(), By: "claude"}
-	t.event(evAdded, "claude")
-	c.todos = append(c.todos, t)
+	t := Todo{ID: newUUID(), Text: req.Text, Created: time.Now().UnixMilli(), By: by, Auto: !req.Hold}
+	at := len(c.todos)
+	if req.Key != "" {
+		last := c.findTask(req.Key)
+		switch {
+		case last == nil:
+			return "", fmt.Errorf("no task %q in this project (`hegemon task list`)", req.Key)
+		case last.Done > 0: // on in its conversation, in its turn
+			t.Follows, t.Ready, t.Room, t.Session = true, true, last.Room, last.Session
+		default: // right after it and what else continues it
+			t.Follows = true
+			for at = c.todoAt(last.ID) + 1; at < len(c.todos) && c.todos[at].Follows && !c.todos[at].Ready; at++ {
+			}
+			if last.Skipped != "" {
+				t.Waits = last.ID
+			}
+		}
+	}
+	if by == "chat" {
+		c.attachLast(&t)
+	}
+	t.event(evAdded, by)
+	c.todos = slices.Insert(c.todos, at, t)
 	c.saveTasks() // gives it its key
-	t = c.todos[len(c.todos)-1]
+	t = c.todos[at]
 	card := t.short()
 	c.put(&Item{ID: "task-" + t.ID, Kind: "task", Todo: &card})
 	c.todosChanged()
 	if needsTitle(t.Text) {
 		go c.titleTodo(t.ID, t.Text)
 	}
-	return "Added to the end of the task list as " + t.Key + ". Go on with your own work.", nil
+	if by == "claude" {
+		return "Added to the task list as " + t.Key + ". Go on with your own work.", nil
+	}
+	go c.autoStep()
+	when := "It starts by itself in its turn, not before this turn of yours ends."
+	if req.Hold {
+		when = "It waits for the user to start it."
+	}
+	return "Added as " + t.Key + ". " + when + " Leave the work to it.", nil
+}
+
+// attachLast gives the task the pictures and files of the message Claude is answering: its session
+// sees only the task. Caller holds c.mu.
+func (c *Chat) attachLast(t *Todo) {
+	var x todoExtra
+	for _, it := range slices.Backward(c.items) {
+		if it.Kind == "turn" || it.Kind == "fresh" {
+			break
+		}
+		if it.Kind != "user" {
+			continue
+		}
+		for n, thumb := range it.Images {
+			data, err := os.ReadFile(imagePath(c.meta.ID, it.ID, n))
+			if err != nil {
+				continue
+			}
+			if t.Thumb == "" {
+				t.Thumb = thumb
+			}
+			x.Images = append(x.Images, imageIn{Data: base64.StdEncoding.EncodeToString(data), MediaType: http.DetectContentType(data), Thumb: thumb})
+		}
+		for _, f := range it.Files {
+			p := filepath.Join(filesDir(c.meta.ID), safeName(it.ID), f.Name)
+			if _, err := os.Stat(p); err == nil {
+				x.Paths, t.Files = append(x.Paths, p), append(t.Files, f)
+			}
+		}
+	}
+	t.Pictures = len(x.Images)
+	if err := writeTodoExtra(t.ID, x); err != nil {
+		log.Printf("chat %s: a task's attachments: %v", c.meta.ID[:8], err)
+	}
 }
 
 // gitBranch is the branch the folder is on: "" without git or on no branch.
@@ -418,6 +414,12 @@ func (c *Chat) notifyTask(how string, t Todo, text string) {
 		}
 		n.Title, short = c.name()+" needs you", "A task needs you"
 		n.Body = t.name() + "\n" + pushPreview(text)
+	case "wait":
+		if !s.PushTaskStop {
+			return
+		}
+		n.Title, short = c.name()+": the tasks wait", "The tasks wait"
+		n.Body = pushPreview(text)
 	default:
 		if !s.PushTaskStop {
 			return
@@ -432,20 +434,47 @@ func (c *Chat) notifyTask(how string, t Todo, text string) {
 	notify(n)
 }
 
-const taskUsage = `usage: hegemon task done, blocked, stop or add, with the text on standard input; hegemon task step "<text>"`
+const taskUsage = `usage, the text on standard input:
+  hegemon task add [--after <task>] [--by-hand]
+  in the project's chat: hegemon task answer <task>; hegemon task start <task>; hegemon task list
+  in a task's own session: hegemon task done, blocked or stop; hegemon task step "<text>"`
 
 func cmdTask(args []string) error {
-	if len(args) >= 2 && args[0] == "step" {
-		return askServer(localRequest{Cmd: "task", To: "step", Text: strings.Join(args[1:], " ")})
-	}
-	if len(args) != 1 {
+	r := localRequest{Cmd: "task"}
+	if len(args) == 0 {
 		return errors.New(taskUsage)
 	}
-	text, err := taskFromStdin()
-	if err != nil {
-		return err
+	r.To, args = args[0], args[1:]
+	stdin := true
+	switch {
+	case r.To == "step" && len(args) > 0:
+		r.Text, stdin = strings.Join(args, " "), false
+	case r.To == "list" && len(args) == 0:
+		stdin = false
+	case r.To == "start" && len(args) == 1:
+		r.Key, stdin = args[0], false
+	case r.To == "answer" && len(args) == 1:
+		r.Key = args[0]
+	case r.To == "add":
+		for ; len(args) > 0; args = args[1:] {
+			if args[0] == "--by-hand" {
+				r.Hold = true
+			} else if args[0] == "--after" && len(args) > 1 {
+				r.Key, args = args[1], args[1:]
+			} else {
+				return errors.New(taskUsage)
+			}
+		}
+	case len(args) > 0 || r.To == "step" || r.To == "start" || r.To == "answer":
+		return errors.New(taskUsage)
 	}
-	return askServer(localRequest{Cmd: "task", To: args[0], Text: text})
+	if stdin {
+		var err error
+		if r.Text, err = taskFromStdin(); err != nil {
+			return err
+		}
+	}
+	return askServer(r)
 }
 
 // TaskRow is a task in the list of all projects' (the main screen's Tasks): short, without its steps.
@@ -455,7 +484,12 @@ type TaskRow struct {
 	Project string `json:"project"` // the chat's name, as in the list
 }
 
-const allDone = 30 // finished tasks of all projects in the list, the latest
+// Finished tasks of all projects in the list: the latest, and all of the last day (Today counts them)
+// up to a limit.
+const (
+	allDone  = 30
+	allToday = 150
+)
 
 // allTasks is every chat's tasks, then the latest finished ones of the last week.
 func allTasks() []TaskRow {
@@ -476,7 +510,12 @@ func allTasks() []TaskRow {
 		c.mu.Unlock()
 	}
 	sort.Slice(done, func(i, j int) bool { return done[i].Done > done[j].Done })
-	return append(out, done[:min(len(done), allDone)]...)
+	day := time.Now().Add(-24 * time.Hour).UnixMilli()
+	n := min(len(done), allDone)
+	for n < min(len(done), allToday) && done[n].Done > day {
+		n++
+	}
+	return append(out, done[:n]...)
 }
 
 // short is the task for a row: its texts clipped, nothing the row doesn't show.

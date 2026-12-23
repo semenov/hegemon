@@ -20,13 +20,19 @@ func (r *autoRig) todo(id string) Todo {
 }
 
 func (r *autoRig) command(how, text string) (string, error) {
-	return handleLocal(localRequest{Cmd: "task", Chat: r.c.meta.ID, To: how, Text: text})
+	return handleLocal(localRequest{Cmd: "task", Chat: r.at().meta.ID, To: how, Text: text})
+}
+
+// held adds tasks with the queue held, to set them up; auto on then starts it.
+func (r *autoRig) held(ids ...string) {
+	r.call("POST", "auto", map[string]any{"on": false})
+	r.add(ids...)
 }
 
 // A blocked task doesn't hold up the next; the answer brings it back in its own session.
 func TestTaskBlocked(t *testing.T) {
 	r := newAutoRig(t)
-	r.add("A", "B", "C")
+	r.held("A", "B", "C")
 	r.call("PATCH", "todos", map[string]any{"id": "B", "follows": true})
 	r.call("POST", "auto", map[string]any{"on": true})
 	r.want("A|A,B,C|true")
@@ -48,9 +54,10 @@ func TestTaskBlocked(t *testing.T) {
 	r.call("POST", "answertodo", map[string]any{"id": "A", "text": "Yes"})
 	r.call("POST", "answertodo", map[string]any{"id": "A", "text": "Yes"})
 	r.want("C|C,A,B,D|true")
-	if r.call("POST", "answertodo", map[string]any{"id": "C", "text": "x"}) != 409 {
-		t.Fatal("answered while it's being done")
+	if r.call("POST", "answertodo", map[string]any{"id": "C", "text": "do it so"}) != 200 {
+		t.Fatal("not passed on to the one being done")
 	}
+	r.got("do it so")
 	r.report("done", "did C")
 	r.want("A|A,B,D|true")
 	if r.session() != first || r.last("user").Text != "Yes" {
@@ -65,13 +72,13 @@ func TestTaskBlocked(t *testing.T) {
 	r.report("done", "did B")
 	r.want("D|D|true")
 	r.report("done", "did D")
-	r.want("||false")
+	r.want("||true")
 	if a := r.todo("A"); a.Result != "did A" || a.Done == 0 || len(a.steps()) != 1 {
 		t.Fatalf("%+v", a)
 	}
 
-	// Something more on a finished one, auto mode off: only that one is done.
-	r.add("E")
+	// Something more on a finished one, the queue held: only that one is done.
+	r.held("E")
 	r.call("POST", "answertodo", map[string]any{"id": "A", "text": "And in blue"})
 	waitFor(t, "A again", func() bool { return strings.HasPrefix(r.state(), "A|") && r.busy() })
 	if r.session() != first {
@@ -86,37 +93,65 @@ func TestTaskBlocked(t *testing.T) {
 	}
 }
 
-// A question at the end of the user's own conversation isn't run over by the next task.
-func TestTaskKeepsQuestion(t *testing.T) {
+// The project's chat files what the user asks for: with the message's picture, after another task,
+// or to wait; it passes on answers, and can't report on tasks.
+func TestChatTasks(t *testing.T) {
 	r := newAutoRig(t)
-	r.call("POST", "messages", map[string]any{"text": "look for bugs in the parser, please", "client_id": "m1"})
-	r.add("A")
-	r.call("POST", "auto", map[string]any{"on": true})
-	r.line(`{"type":"control_request","request_id":"q1","request":{"subtype":"can_use_tool","tool_name":"AskUserQuestion","input":{}}}`)
-	r.got("the question is kept for them")
-	first := r.session()
-	r.line(`{"type":"assistant","message":{"id":"x1","content":[{"type":"text","text":"Found two.\n\nFix them?\n\n- → Yes\n- → No"}]}}`)
-	r.line(turnDone)
-	waitFor(t, "the notes", func() bool { return r.last("user").Text == saveText && r.busy() })
-	r.line(turnDone)
-	r.want("A|A,q-u-m1!|true")
-	q := r.todo("q-u-m1")
-	if q.Skipped != "Fix them?" || len(q.Replies) != 2 || q.Session.ID != first {
-		t.Fatalf("%+v", q)
+	cmd := func(how, key, text string, hold bool) string {
+		t.Helper()
+		out, err := handleLocal(localRequest{Cmd: "task", Chat: r.c.meta.ID, To: how, Key: key, Text: text, Hold: hold})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
 	}
-	r.call("POST", "answertodo", map[string]any{"id": q.ID, "text": "Yes"})
-	r.report("done", "did A")
-	r.want("q-u-m1|q-u-m1|true")
-	if r.session() != first || r.last("user").Text != "Yes" {
-		t.Fatal("not that conversation")
+	r.call("POST", "messages", map[string]any{"text": "make it blue, and later the icon", "client_id": "m1",
+		"images": []imageIn{{Data: "aGk=", MediaType: "image/jpeg", Thumb: "dGh1bWI="}}})
+	cmd("add", "", "make it blue", false)
+	cmd("add", "", "the icon", true)
+	if _, err := handleLocal(localRequest{Cmd: "task", Chat: r.c.meta.ID, To: "done", Text: "x"}); err == nil {
+		t.Fatal("the chat reported on a task")
 	}
-	r.report("done", "fixed")
-	r.want("||false")
+	r.c.mu.Lock()
+	blue, icon, n := r.c.todos[0], r.c.todos[1], len(r.c.todos)
+	r.c.mu.Unlock()
+	if n != 2 || !blue.Auto || icon.Auto || blue.By != "chat" || blue.Pictures != 1 || blue.Thumb == "" {
+		t.Fatalf("%+v %+v", blue, icon)
+	}
+	if r.at() != r.c {
+		t.Fatal("started in the middle of the chat's turn")
+	}
+	r.line(turnDone)
+	waitFor(t, "the task", func() bool { return r.at() != r.c && r.busy() })
+	if u := r.last("user"); u.Text != "make it blue" || len(u.Images) != 1 {
+		t.Fatalf("%+v", u)
+	}
+	room := r.at().meta.ID
+	if _, err := handleLocal(localRequest{Cmd: "fresh", Chat: room, Text: "x"}); err == nil {
+		t.Fatal("a task's session started over")
+	}
+	r.report("blocked", "Which blue?")
+	waitFor(t, "a question", func() bool { return r.todo(blue.ID).Skipped != "" })
+	r.call("POST", "messages", map[string]any{"text": "the light one"})
+	r.got("needs the user")
+	cmd("answer", strings.ToUpper(blue.Key), "the light one", false)
+	r.line(turnDone)
+	waitFor(t, "the answer", func() bool { return r.at() != r.c && r.busy() && r.last("user").Text == "the light one" })
+	r.report("done", "blue")
+	waitFor(t, "done", func() bool { return r.todo(blue.ID).Done > 0 })
+	cmd("add", blue.Key, "a bit darker", false)
+	waitFor(t, "what continues it", func() bool { return r.at() != r.c && r.busy() })
+	if r.at().meta.ID != room || r.last("user").Text != "a bit darker" {
+		t.Fatal("not in its conversation")
+	}
+	if s := cmd("list", "", "", false); !strings.Contains(s, "being done now") || !strings.Contains(s, "waits for the user to start it") {
+		t.Fatal(s)
+	}
 }
 
 func TestTaskStopAndAdd(t *testing.T) {
 	r := newAutoRig(t)
-	r.add("A", "B")
+	r.held("A", "B")
 	r.call("POST", "auto", map[string]any{"on": true})
 	r.want("A|A,B|true")
 	for i := 0; i < maxClaudeTasks; i++ {
@@ -153,12 +188,12 @@ func TestTaskBranch(t *testing.T) {
 	}
 	git("checkout", "-q", "-b", "main")
 	r.report("blocked", "Which?")
-	r.want("|A!|false")
+	r.want("|A!|true")
 }
 
 func TestAllTasks(t *testing.T) {
 	r := newAutoRig(t)
-	r.add("A", "B")
+	r.held("A", "B")
 	r.call("POST", "auto", map[string]any{"on": true})
 	r.want("A|A,B|true")
 	r.report("done", "did A")

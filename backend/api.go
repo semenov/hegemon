@@ -44,6 +44,9 @@ func callAPI(req rpcRequest) (status int, body any) {
 	if len(parts) > 1 {
 		id = parts[1]
 	}
+	if parts[0] == "chats" && len(parts) > 1 && roomRefuses(id, strings.Join(parts[2:], "/")) {
+		return 409, errBody("This is a task's conversation: that's done on the task")
+	}
 	switch route {
 	case "GET version":
 		return 200, map[string]any{"api": apiVersion, "name": conf().MacName}
@@ -231,10 +234,9 @@ type messageIn struct {
 
 	secretIDs []string // once kept
 
-	// A task from the chat's list (todos.go): its files are here already; the task to start in a
-	// new session once this message is answered; no word about the conversation being long.
+	// A task from the chat's list (todos.go): its files are here already; no word about the
+	// conversation being long.
 	paths  []string
-	next   string
 	noLong bool
 }
 
@@ -345,17 +347,9 @@ func sendMessage(id string, body json.RawMessage) (int, any) {
 	if err := json.Unmarshal(body, &in); err != nil {
 		return 400, errBody("bad request")
 	}
-	c.mu.Lock()
-	if in.note == "" && !strings.HasPrefix(strings.TrimSpace(in.Text), "/") && (c.inAuto() || c.taskNow() != "") {
-		in.note = talkNote
+	if c.isRoom() {
+		return sayInRoom(c, in)
 	}
-	// Before its first task it stays on: they add something to what's still going on.
-	if a := c.meta.Auto; a != nil && (a.Now != "" || len(a.Done) > 0 || c.nextTodo != "") {
-		c.autoTaken("you wrote here", c.busy())
-	} else if a != nil && a.Clean {
-		c.setAuto(func(a *Auto) { a.Clean = false })
-	}
-	c.mu.Unlock()
 	return c.send(in)
 }
 
@@ -396,16 +390,6 @@ func (c *Chat) send(in messageIn) (status int, resp any) {
 		return 200, map[string]any{"ok": true, "id": itemID} // sent before
 	}
 	c.dropFresh() // they wrote on in this session
-	if in.next != "" {
-		c.nextTodo = in.next
-		c.todosChanged()
-		defer func() {
-			if status != 200 {
-				c.nextTodo = ""
-				c.todosChanged()
-			}
-		}()
-	}
 	if len(in.Secrets) > 0 {
 		var err error
 		if in.secretIDs, err = addSecrets(c.projectDir(), in.Secrets); err != nil {
@@ -453,7 +437,7 @@ func (c *Chat) send(in messageIn) (status int, resp any) {
 	if in.note != "" {
 		content = append(content, map[string]any{"type": "text", "text": in.note})
 	}
-	if c.meta.Started && !command && !in.noLong {
+	if c.meta.Started && !command && !in.noLong && !c.workIsTasks() { // a new task gets a session of its own anyway
 		if long := longNote(c.meta.ContextTokens, settings()); long != "" {
 			content = append(content, map[string]any{"type": "text", "text": long})
 		}
@@ -462,6 +446,13 @@ func (c *Chat) send(in messageIn) (status int, resp any) {
 	if !command {
 		if told = c.choices(); told != c.meta.Told {
 			content = append(content, map[string]any{"type": "text", "text": choicesNote(c.meta.Told, told)})
+		}
+	}
+	tasksTold := c.meta.TasksTold
+	if !command {
+		note, text := c.tasksNote()
+		if tasksTold = text; note != "" {
+			content = append(content, map[string]any{"type": "text", "text": note})
 		}
 	}
 	note := c.needsNote() && !command
@@ -484,7 +475,7 @@ func (c *Chat) send(in messageIn) (status int, resp any) {
 	if handoff {
 		c.meta.Handoff = ""
 	}
-	c.meta.Told = told
+	c.meta.Told, c.meta.TasksTold = told, tasksTold
 	if note || !c.meta.Started { // told, or a new session, which starts with the prompt as it is
 		c.meta.PromptRev = promptRev
 	}
@@ -676,32 +667,24 @@ func resetChat(id string) (int, any) {
 		return 409, errBody("Claude is working: stop it first")
 	}
 	c.freshTask = ""
-	c.autoTaken("you started a new session", false)
 	c.startOver()
 	return 200, map[string]bool{"ok": true}
 }
 
 // startOver is resetChat's work; the caller holds c.mu, and the chat is idle.
-func (c *Chat) startOver() { c.leaveSession(freshText, "") }
-
-// leaveSession: text is what is said in the chat where the other session begins; that is `to`, or a
-// new one. Caller holds c.mu.
-func (c *Chat) leaveSession(text, to string) {
+func (c *Chat) startOver() {
 	if c.proc != nil {
 		c.proc.stop()
 		c.proc = nil // it is idle; its exit has nothing to finish
 		c.endBackground()
 	}
 	c.meta.Session, c.meta.Started = newUUID(), false
-	if to != "" {
-		c.meta.Session, c.meta.Started = to, true
-	}
 	if c.meta.Engine == "opencode" {
 		c.meta.Session = "" // the next message starts a new opencode session
 	}
-	c.meta.Told = choices{}
+	c.meta.Told, c.meta.TasksTold = choices{}, ""
 	c.meta.ContextTokens = 0
-	c.put(&Item{ID: c.newID("n"), Kind: "fresh", Text: text, Session: c.meta.Session})
+	c.put(&Item{ID: c.newID("n"), Kind: "fresh", Text: freshText, Session: c.meta.Session})
 	c.emitMeta()
 	c.scheduleSave()
 }
@@ -724,6 +707,15 @@ func deleteChat(id string, trash bool) (int, any) {
 			return 500, errBody(err.Error())
 		}
 		dropFolderState(c.folderKey())
+	}
+	if i := c.todoAt(c.auto().Now); i >= 0 {
+		if r := getChat(c.todos[i].Room); r != nil {
+			r.mu.Lock()
+			if r.proc != nil {
+				r.proc.stop()
+			}
+			r.mu.Unlock()
+		}
 	}
 	c.deleted = true
 	c.writeLocked()
@@ -807,7 +799,7 @@ const idleFor = 24 * time.Hour
 // reapIdle stops Claude processes nobody used for a while; the next message resumes the chat.
 func reapIdle() {
 	for range time.Tick(time.Minute) {
-		for _, c := range allChats() {
+		for _, c := range append(allChats(), openRooms()...) {
 			c.mu.Lock()
 			if c.proc != nil && !c.busy() && !c.busyInBackground() && time.Since(c.lastUse) > idleFor {
 				log.Printf("chat %s: idle, stopping claude", c.meta.ID[:8])

@@ -1,0 +1,264 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"log"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+)
+
+// Each task has a conversation of its own beside the project's chat (the user, Dec 23, step 4 of the
+// plan: "each project gets a control session, its chat, and each task a session of its own"): a room.
+// A room is a Chat like any other, with its own Claude, items and events, so the app opens it as a
+// chat; but it isn't in the list (allChats) and has no folder state or tasks of its own. Its meta.Of
+// is the project's chat, meta.Task the task it works on. A task that continues another one goes on in
+// that one's room. Before, tasks took turns in the project's chat, one Claude session after another,
+// and nobody could talk there meanwhile.
+//
+// Rooms are read from disk when they're needed: every task ever done has one.
+
+var rooms = map[string]*Chat{} // with chatsMu
+
+func roomsDir() string { return filepath.Join(stateDir, "rooms") }
+
+// isRoom: Of never changes, so with or without c.mu.
+func (c *Chat) isRoom() bool { return c.meta.Of != "" }
+
+// loadRoom: caller holds chatsMu.
+func loadRoom(id string) *Chat {
+	if r := rooms[id]; r != nil || id == "" || safeName(id) != id {
+		return r
+	}
+	data, err := os.ReadFile(filepath.Join(roomsDir(), id+".json"))
+	if err != nil {
+		return nil
+	}
+	var saved struct {
+		Meta  ChatMeta `json:"meta"`
+		Items []*Item  `json:"items"`
+	}
+	if err := json.Unmarshal(data, &saved); err != nil || saved.Meta.ID != id {
+		log.Printf("room %s: %v", id, err)
+		return nil
+	}
+	r := newChat(saved.Meta)
+	r.restore(saved.Items)
+	rooms[id] = r
+	return r
+}
+
+// openRooms is those in memory.
+func openRooms() []*Chat {
+	chatsMu.Lock()
+	defer chatsMu.Unlock()
+	out := make([]*Chat, 0, len(rooms))
+	for _, r := range rooms {
+		out = append(out, r)
+	}
+	return out
+}
+
+// roomFor is the task's conversation: the one it has, or a new one. Caller holds c.mu.
+func (c *Chat) roomFor(t *Todo) *Chat {
+	r := getChat(t.Room)
+	if r == nil {
+		meta := ChatMeta{ID: newUUID(), Of: c.meta.ID, Created: time.Now(), TurnCosts: true, ResumedCosts: true}
+		var items []*Item
+		if s := t.Session; s != nil && t.Room == "" && !(s.ID == c.session() && c.busy()) {
+			// From before there were rooms: its session and its part of the chat move over.
+			meta.Session, meta.Started, meta.Task, meta.PromptRev = s.ID, true, t.ID, promptRev
+			old, _ := c.sessionItems(t.sessions())
+			for _, it := range old {
+				cp := *it
+				items = append(items, &cp)
+			}
+			if s.ID == c.session() { // two Claudes can't go on with one session
+				c.startOver()
+			}
+		}
+		r = newChat(meta)
+		r.restore(items)
+		t.Room, t.Sent = r.meta.ID, len(items) > 0
+		chatsMu.Lock()
+		rooms[r.meta.ID] = r
+		chatsMu.Unlock()
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.meta.Project, r.meta.Idea, r.meta.Title = c.meta.Project, c.meta.Idea, t.name()
+	if r.meta.Model = c.meta.Model; c.meta.Engine == "opencode" {
+		r.meta.Model = newChatModel("")
+	}
+	r.scheduleSave()
+	return r
+}
+
+// closeRoom ends a room's Claude once its task is over; an answer resumes the session. It may hold
+// the project's chat's lock, not the room's.
+func closeRoom(id string) {
+	r := getChat(id)
+	if r == nil {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.proc != nil && !r.busy() {
+		r.proc.stop()
+		r.proc = nil // it is idle; its exit has nothing to finish
+		r.endBackground()
+		r.emitState()
+	}
+}
+
+// dropRoom deletes a deleted task's room, unless another task shares it. Caller holds c.mu.
+func (c *Chat) dropRoom(id string) {
+	if id == "" || slices.ContainsFunc(append(slices.Clone(c.todos), c.doneTodos...), func(t Todo) bool { return t.Room == id }) {
+		return
+	}
+	closeRoom(id)
+	chatsMu.Lock()
+	r := rooms[id]
+	delete(rooms, id)
+	chatsMu.Unlock()
+	if r != nil {
+		r.mu.Lock()
+		r.deleted = true // a save still waiting writes nothing
+		r.mu.Unlock()
+	}
+	os.Remove(filepath.Join(roomsDir(), id+".json"))
+}
+
+// moveRooms follows the project's folder. Caller holds c.mu.
+func (c *Chat) moveRooms() {
+	for _, t := range append(slices.Clone(c.todos), c.doneTodos...) {
+		if r := getChat(t.Room); r != nil {
+			r.mu.Lock()
+			r.meta.Project, r.meta.Idea = c.meta.Project, c.meta.Idea
+			r.scheduleSave()
+			r.mu.Unlock()
+		}
+	}
+}
+
+// roomRoutes is what the app may do with a room by its id; all else goes through the task.
+var roomRoutes = []string{"messages", "interrupt", "stoptask", "read", "earlier", "image", "file", "picture"}
+
+func roomRefuses(id, what string) bool {
+	r := getChat(id)
+	return r != nil && r.isRoom() && !slices.Contains(roomRoutes, what)
+}
+
+// sayInRoom: the user writes in a task's conversation: into the work under way, or as an answer that
+// takes it up again.
+func sayInRoom(r *Chat, in messageIn) (int, any) {
+	r.mu.Lock()
+	of, task := r.meta.Of, r.meta.Task
+	r.mu.Unlock()
+	c := getChat(of)
+	if c == nil {
+		return 404, errBody("The project's chat was deleted")
+	}
+	c.mu.Lock()
+	running := c.auto().Now == task
+	c.mu.Unlock()
+	if !running {
+		if len(in.Images)+len(in.Files)+len(in.Secrets) > 0 {
+			return 400, errBody("Only text can be added to a task Claude isn't working on")
+		}
+		return answerTodo(of, mustJSON(map[string]string{"id": task, "text": in.Text}))
+	}
+	if !strings.HasPrefix(strings.TrimSpace(in.Text), "/") {
+		in.note = userNote
+	}
+	in.noLong = true
+	return r.send(in)
+}
+
+// ---- what the project's chat knows of its tasks ----
+
+// showOutcome puts the task's card at the end of the chat when it's done or needs the user, unless
+// the one there is still in sight: nothing was said since. Caller holds c.mu.
+func (c *Chat) showOutcome(id string) {
+	c.meta.AnsweredAt = time.Now().UnixMilli() // something new to see in the project
+	for _, it := range slices.Backward(c.items) {
+		if it.Kind == "task" && it.Todo != nil && it.Todo.ID == id {
+			return // showTasks keeps it up to date
+		}
+		if it.Kind == "user" || it.Kind == "fresh" {
+			break
+		}
+	}
+	if i := slices.IndexFunc(c.doneTodos, func(t Todo) bool { return t.ID == id }); i >= 0 {
+		card := c.doneTodos[i].short()
+		c.put(&Item{ID: c.newID("task-" + id), Kind: "task", Todo: &card})
+	} else if i := c.todoAt(id); i >= 0 {
+		card := c.todos[i].short()
+		c.put(&Item{ID: c.newID("task-" + id), Kind: "task", Todo: &card})
+	}
+}
+
+// tasksText is the project's tasks for its chat's Claude, at most n of the waiting ones. Caller
+// holds c.mu.
+func (c *Chat) tasksText(n int) string {
+	var b strings.Builder
+	line := func(what string, t Todo, more string) {
+		fmt.Fprintf(&b, "- %s: %s %q", what, t.Key, clip(oneLine(t.name()), 100))
+		if more = clip(oneLine(more), 300); more != "" {
+			b.WriteString(": " + more)
+		}
+		b.WriteString("\n")
+	}
+	left := 0
+	for _, t := range c.todos {
+		switch {
+		case t.Running:
+			line("being done now", t, "")
+		case t.Skipped != "":
+			line("needs the user", t, t.Skipped)
+		case left >= n:
+			left++
+		case t.Auto:
+			left++
+			line("next", t, "")
+		default:
+			left++
+			line("waits for the user to start it", t, "")
+		}
+	}
+	if left > n {
+		fmt.Fprintf(&b, "- and %d more waiting\n", left-n)
+	}
+	day := time.Now().Add(-24 * time.Hour).UnixMilli()
+	for i, t := range c.doneTodos {
+		if i >= 5 || t.Done < day {
+			break
+		}
+		line("done", t, t.Result)
+	}
+	return strings.TrimSpace(b.String())
+}
+
+// tasksNote goes with a message to a project's chat when its tasks have changed since the last one:
+// they're done in sessions of their own, and Claude in the chat hears of them only here. "" for
+// nothing to say. Caller holds c.mu.
+func (c *Chat) tasksNote() (note, text string) {
+	if c.isRoom() || c.isPlanning() {
+		return "", c.meta.TasksTold
+	}
+	text = c.tasksText(5)
+	if text == c.meta.TasksTold {
+		return "", text
+	}
+	if text == "" {
+		return "<hegemon-note>\nThe project has no tasks now.\n</hegemon-note>", text
+	}
+	note = "<hegemon-note>\nThe project's tasks now, for you to know (don't mention this note):\n" + text
+	if c.auto().Now != "" {
+		note += "\nWhile one is being done, change nothing in this folder yourself: its session works there."
+	}
+	return note + "\n</hegemon-note>", text
+}

@@ -1,36 +1,61 @@
 import SwiftUI
 
-/// Every project's tasks on one screen (the user asked, Dec 23: a tab on the main screen with what
-/// there is to do everywhere). Opened from the row at the top of the list. A task opens in its own
-/// chat's task screen, where it's answered, added to or started: one place for that.
+/// Every project's tasks on one screen (the user asked, Dec 23), behind the Today block at the top of the
+/// list, whose counts open it at their section. A task opens in its own chat's task screen, where it's
+/// answered, added to or started; a project's name over its next ones, that screen itself.
 struct AllTasksView: View {
     @Environment(AppStore.self) private var store
-    /// Opens a chat with one of its tasks.
+    /// The section to begin at.
+    var from: Todo.Status?
+    /// Opens a chat with one of its tasks (`Push.taskList`: with all of them).
     let open: (_ chat: String, _ task: String) -> Void
 
-    private func of(_ s: Todo.Status) -> [TaskRow] {
-        let list = Array(store.allTasks.enumerated()).filter { $0.element.todo.status == s }
-        // Projects together, each in its own order; the newest finished first.
-        if s == .done { return list.map(\.element) }
-        return list.sorted { ($0.element.project.lowercased(), $0.offset) < ($1.element.project.lowercased(), $1.offset) }.map(\.element)
+    private func of(_ s: Todo.Status) -> [TaskRow] { store.allTasks.filter { $0.todo.status == s } }
+
+    /// The next ones by project, each in its own order.
+    private var projects: [(chat: String, name: String, tasks: [TaskRow])] {
+        Dictionary(grouping: of(.new), by: \.chat).map { ($0.key, $0.value[0].project, $0.value) }
+            .sorted { $0.name.lowercased() < $1.name.lowercased() }
     }
 
     var body: some View {
-        List {
-            section("Needs you", .needsYou)
-            section("In progress", .running)
-            section("Next", .new)
-            section("Done", .done)
+        let done = of(.done), today = done.filter(\.today)
+        ScrollViewReader { scroll in
+            // Not a List, nor lazy: those guess the heights, and opened at a section they missed it.
+            ScrollView { VStack(alignment: .leading, spacing: 10) {
+                section("Needs you", .needsYou, of(.needsYou))
+                section("In progress", .running, of(.running))
+                if !of(.new).isEmpty {
+                    title("Next", of(.new).count).id(Todo.Status.new)
+                    ForEach(projects, id: \.chat) { p in
+                        Button { Haptics.tap(); open(p.chat, Push.taskList) } label: {
+                            HStack(spacing: 5) {
+                                Text(p.name).font(.ui(14, .semibold)).foregroundStyle(Theme.violet)
+                                Image(systemName: "chevron.right").font(.ui(10.5, .semibold)).foregroundStyle(Theme.faint)
+                                Spacer()
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.leading, 4).padding(.top, 4)
+                        .accessibilityIdentifier("all.project")
+                        ForEach(p.tasks) { card($0, project: false) }
+                    }
+                }
+                section("Done today", .done, today)
+                section("Done earlier", today.isEmpty ? .done : nil, done.filter { !$0.today })
+            }
+            .padding(.horizontal, 16).padding(.bottom, 24)
+            }
+            .onAppear { if let from, from != .needsYou { scroll.scrollTo(from, anchor: .top) } }
         }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
         .background(Theme.ground)
         .navigationTitle("Tasks")
         .overlay {
             if store.allTasks.isEmpty {
                 VStack(spacing: 10) {
                     Text("No tasks").font(.ui(18, .semibold)).foregroundStyle(Theme.text)
-                    Text("Add them in a project's chat: + Task by its box.")
+                    Text("Ask for something in a project's chat, or add one there: + Task by its box.")
                         .font(.ui(14.5)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
                 }
                 .padding(32)
@@ -38,53 +63,102 @@ struct AllTasksView: View {
         }
     }
 
-    @ViewBuilder private func section(_ name: String, _ s: Todo.Status) -> some View {
-        let list = of(s)
+    @ViewBuilder private func section(_ name: String, _ s: Todo.Status?, _ list: [TaskRow]) -> some View {
         if !list.isEmpty {
-            Text("\(name) · \(list.count)").font(.ui(13.5, .medium).monospacedDigit())
-                .foregroundStyle(s == .needsYou ? Theme.attention : Theme.muted)
-                .padding(.leading, 4).padding(.top, 10)
-                .listRowBackground(Color.clear).listRowSeparator(.hidden)
-                .accessibilityIdentifier("all.section.\(name)")
-            ForEach(list) { r in
-                Button { Haptics.tap(); open(r.chat, r.todo.id) } label: { TaskCard(task: r.todo, project: r.project) }
-                    .buttonStyle(.plain)
-                    .listRowBackground(Color.clear).listRowSeparator(.hidden)
-                    .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 16))
-                    .accessibilityIdentifier("all.task")
-            }
+            if let s { title(name, list.count).id(s) } else { title(name, list.count) }
+            ForEach(list) { card($0, project: true) }
         }
+    }
+
+    private func title(_ name: String, _ n: Int) -> some View {
+        Text("\(name) · \(n)").font(.ui(13.5, .medium).monospacedDigit())
+            .foregroundStyle(name == "Needs you" ? Theme.attention : Theme.muted)
+            .padding(.leading, 4).padding(.top, 12)
+            .accessibilityIdentifier("all.section.\(name)")
+    }
+
+    private func card(_ r: TaskRow, project: Bool) -> some View {
+        Button { Haptics.tap(); open(r.chat, r.todo.id) } label: { TaskCard(task: r.todo, project: project ? r.project : nil) }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("all.task")
     }
 }
 
-/// The row at the top of the list that opens all the tasks: how many need you, are under way, wait.
-struct AllTasksRow: View {
+extension TaskRow {
+    /// Finished today, by this device's day.
+    var today: Bool { todo.done.map { Calendar.current.isDateInToday(Date(timeIntervalSince1970: $0 / 1000)) } ?? false }
+}
+
+/// The top of the list (the user, Dec 23, step 3 of docs/tasks-plan.md: "see from the main screen what
+/// was done today, what is being done, what's ahead"): four counts, each opening all the tasks at its
+/// section, and the ones that matter now, those that need the user and those under way, a line each.
+struct TodayBlock: View {
     let tasks: [TaskRow]
+    let all: (Todo.Status) -> Void
+    let task: (TaskRow) -> Void
+
+    private static let most = 3
 
     var body: some View {
-        let n = { (s: Todo.Status) in tasks.filter { $0.todo.status == s }.count }
-        let need = n(.needsYou), running = n(.running), next = n(.new)
-        HStack(spacing: 12) {
-            Image(systemName: "checklist").font(.ui(17 * ChatRow.k, .medium))
-                .foregroundStyle(need > 0 ? Theme.attention : Theme.violet)
-                .frame(width: 24 * ChatRow.k)
-            VStack(alignment: .leading, spacing: 3) {
-                Text("Tasks").font(.ui(16.5 * ChatRow.k, .semibold)).foregroundStyle(Theme.text)
-                Group {
-                    if need + running + next == 0 {
-                        Text(tasks.isEmpty ? "Of all projects" : "All done").foregroundStyle(Theme.muted)
-                    } else {
-                        Text([need > 0 ? "\(need) need\(need == 1 ? "s" : "") you" : nil,
-                              running > 0 ? "\(running) in progress" : nil,
-                              next > 0 ? "\(next) next" : nil].compactMap { $0 }.joined(separator: " · "))
-                            .foregroundStyle(need > 0 ? Theme.attention : Theme.muted)
-                    }
-                }
-                .font(.ui(14.5 * ChatRow.k)).lineLimit(1)
+        let need = tasks.filter { $0.todo.status == .needsYou }, running = tasks.filter { $0.todo.status == .running }
+        let now = need + running
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Today").font(.ui(13.5 * ChatRow.k, .medium)).foregroundStyle(Theme.muted)
+                .padding(.horizontal, 16).padding(.top, 12)
+            HStack(alignment: .top, spacing: 0) {
+                count(need.count, "Needs you", .needsYou, Theme.attention)
+                count(running.count, "In progress", .running, Theme.accent)
+                count(tasks.count { $0.todo.status == .new }, "Next", .new, Theme.text)
+                count(tasks.count { $0.today }, "Done", .done, Theme.text)
             }
-            Spacer(minLength: 8)
-            Image(systemName: "chevron.right").font(.ui(13, .semibold)).foregroundStyle(Theme.faint)
+            .padding(.horizontal, 6)
+            .padding(.bottom, now.isEmpty ? 6 : 2)
+            ForEach(now.prefix(Self.most)) { line($0) }
+            if now.count > Self.most {
+                Button { all(need.count > Self.most ? .needsYou : .running) } label: {
+                    Text("\(now.count - Self.most) more").font(.ui(13 * ChatRow.k)).foregroundStyle(Theme.muted)
+                        .padding(.horizontal, 16).padding(.vertical, 6).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
         }
-        .contentShape(Rectangle())
+        .padding(.bottom, now.isEmpty ? 0 : 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.raised, in: .rect(cornerRadius: 18, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("today")
+    }
+
+    private func count(_ n: Int, _ name: String, _ s: Todo.Status, _ color: Color) -> some View {
+        Button { Haptics.tap(); all(s) } label: {
+            VStack(alignment: .leading, spacing: 1) {
+                Text("\(n)").font(.ui(22 * ChatRow.k, .semibold).monospacedDigit()).foregroundStyle(n == 0 ? Theme.faint : color)
+                    .contentTransition(.numericText())
+                Text(name).font(.ui(12.5 * ChatRow.k)).foregroundStyle(Theme.muted).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 10).padding(.vertical, 7)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(name): \(n)")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityIdentifier("today.\(name)")
+    }
+
+    private func line(_ r: TaskRow) -> some View {
+        Button { Haptics.tap(); task(r) } label: {
+            HStack(spacing: 10) {
+                Capsule().fill(r.todo.edge).frame(width: 3, height: 17 * ChatRow.k)
+                Text(r.todo.title ?? r.todo.text).font(.ui(15 * ChatRow.k)).foregroundStyle(Theme.text).lineLimit(1)
+                Spacer(minLength: 6)
+                Text(r.project).font(.ui(13 * ChatRow.k)).foregroundStyle(Theme.faint).lineLimit(1).layoutPriority(1)
+            }
+            .padding(.horizontal, 16).padding(.vertical, 7)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("today.task")
     }
 }

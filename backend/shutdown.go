@@ -20,8 +20,8 @@ import (
 
 const restartWait = 10 * time.Minute
 
-// restarting: auto mode starts nothing more, or no chat in it would ever be idle; it goes on after
-// the start (auto.go).
+// restarting: no more tasks are started, or the queue would never be idle; it goes on after the start
+// (auto.go).
 var restarting atomic.Bool
 
 func handleSignals() {
@@ -49,7 +49,7 @@ func waitIdle() {
 	quiet := 0
 	for time.Now().Before(deadline) && quiet < 3 {
 		busy := false
-		for _, c := range allChats() {
+		for _, c := range append(allChats(), openRooms()...) {
 			c.mu.Lock()
 			if c.busy() || len(c.queued) > 0 {
 				busy = true
@@ -68,7 +68,7 @@ func waitIdle() {
 func shutdown(why string) {
 	log.Printf("stopping (%s): saving chats", why)
 	var procs []*claudeProc
-	for _, c := range allChats() {
+	for _, c := range append(allChats(), openRooms()...) {
 		c.mu.Lock()
 		if c.saveTimer != nil {
 			c.saveTimer.Stop()

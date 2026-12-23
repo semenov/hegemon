@@ -25,8 +25,9 @@ func focusSetup(t *testing.T) (sent string) {
 	t.Setenv("PATH", dir+":/usr/bin:/bin")
 	emptyState(t)
 	t.Cleanup(func() {
-		for _, c := range allChats() {
+		for _, c := range append(allChats(), openRooms()...) {
 			c.mu.Lock()
+			c.deleted = true // a step still under way starts nothing
 			if c.proc != nil {
 				c.proc.stop()
 			}
@@ -36,7 +37,7 @@ func focusSetup(t *testing.T) (sent string) {
 			c.mu.Unlock()
 		}
 		chatsMu.Lock()
-		chats = map[string]*Chat{}
+		chats, rooms = map[string]*Chat{}, map[string]*Chat{}
 		chatsMu.Unlock()
 		cfg = oldCfg
 	})
@@ -97,6 +98,7 @@ func TestFresh(t *testing.T) {
 	sent := focusSetup(t)
 	c := addChat("aaaaaaaa-2222-4333-8444-555555555555", "one")
 	c.meta.ContextTokens = 150_000
+	patchSettings(mustJSON(map[string]bool{"work_tasks": false})) // else a new task gets a session of its own anyway
 	kinds := func() string {
 		c.mu.Lock()
 		defer c.mu.Unlock()

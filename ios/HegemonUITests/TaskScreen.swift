@@ -130,7 +130,8 @@ final class TaskScreen: XCTestCase {
         open.tap()
         let title = app.staticTexts[task].firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: 5))
-        title.tap()
+        sleep(1)
+        Tasks.tapSeen(app.staticTexts.matching(NSPredicate(format: "label == %@", task)))
         let row = app.buttons["task.session"]
         XCTAssertTrue(row.waitForExistence(timeout: 5), "no Session")
         XCTAssertTrue(app.descendants(matching: .any)["task.commits"].exists, "no commits")
@@ -147,12 +148,11 @@ final class TaskScreen: XCTestCase {
         field.tap()
         app.typeText(words)
         app.buttons["composer.send.session"].tap()
-        XCTAssertTrue(field.waitForNonExistence(timeout: 15), "it didn't start")
+        sleep(3)
         Tasks.shot(app, "session-live")
-        XCTAssertTrue(field.waitForExistence(timeout: 120), "it didn't end")
+        let said = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", expect)).firstMatch
+        XCTAssertTrue(said.waitForExistence(timeout: 120), "no answer")
         sleep(1)
         Tasks.shot(app, "session-after")
-        let said = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", expect)).firstMatch
-        XCTAssertTrue(said.exists, "no answer")
     }
 }

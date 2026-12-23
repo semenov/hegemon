@@ -8,8 +8,6 @@ struct TasksLine: View {
     let todos: [Todo]
     /// Finished ones: the list opens from here also with only those in it.
     var done = 0
-    /// Auto mode is on (backend/auto.go): a double play sign, as Start is a single one (a moon said nothing of "auto" to the user).
-    var auto = false
     /// When a task was last added: it lights up, to show where it went.
     var added: Date?
     let open: () -> Void
@@ -17,7 +15,8 @@ struct TasksLine: View {
 
     private var any: Bool { !todos.isEmpty || done > 0 }
     private var needsYou: Bool { todos.contains { $0.status == .needsYou } }
-    private var iconColor: Color { needsYou ? Theme.attention : auto ? Theme.accent : Theme.violet }
+    /// Mint while one is being done.
+    private var iconColor: Color { needsYou ? Theme.attention : todos.contains { $0.status == .running } ? Theme.accent : Theme.violet }
 
     var body: some View {
         Button {
@@ -26,7 +25,7 @@ struct TasksLine: View {
         } label: { pill }
         .buttonStyle(.plain)
         .animation(.snappy(duration: 0.25), value: todos.count)
-        .accessibilityLabel(any ? "\(auto ? "Auto" : "Tasks") · \(todos.count)" : "New task")
+        .accessibilityLabel(any ? "Tasks · \(todos.count)" : "New task")
         .accessibilityIdentifier(any ? "tasks.open" : "tasks.new")
         .geometryGroup()
         .task(id: added) {
@@ -42,7 +41,7 @@ struct TasksLine: View {
         if todos.contains(where: { $0.starting == true }) {
             ProgressView().controlSize(.mini).tint(Theme.accent)
         } else {
-            Image(systemName: auto ? "forward.fill" : "checklist").foregroundStyle(iconColor)
+            Image(systemName: "checklist").foregroundStyle(iconColor)
         }
     }
 
@@ -78,13 +77,11 @@ struct TasksLine: View {
 
 }
 
-/// The chat's tasks: start one, change its text, put them in order (press and drag), delete.
+/// The project's tasks: change their text, put them in order (press and drag), start one, delete.
 struct TaskList: View {
     let chat: ChatModel
     /// The task to open at once.
     var open: String?
-    /// A task began: back to the chat.
-    let started: () -> Void
     /// The task whose page is open.
     @State private var shown: String?
     @Environment(\.dismiss) private var dismiss
@@ -93,39 +90,34 @@ struct TaskList: View {
     private var busy: Bool { chat.state.busy }
     private var auto: AutoMode? { chat.meta.auto }
     private var openRouter: Bool { ModelInfo.isOpenRouter(chat.meta.model ?? "") }
-    /// Not while Claude works, nor between auto mode's tries at a task.
-    private var canStart: Bool { !busy && auto?.now == nil }
+    /// A server from before Dec 24 starts one only while Claude is idle; now it's simply the next.
+    private func canStart(_ t: Todo) -> Bool {
+        t.status == .new && t.waits == nil && (t.auto != nil ? t.go != true && t.answer == nil : !busy && auto?.now == nil)
+    }
 
     private var autoNote: String {
-        if let a = auto {
-            if let u = a.until, a.active {
-                return "Waiting until \(TimeStamp.clock(Date(timeIntervalSince1970: u / 1000))), then it goes on."
-            }
-            if a.now != nil { return a.on ? "Doing them one after another. One that needs you waits, the rest go on." : "Stops after this task." }
-            if a.on { return "Begins when Claude is done." }
-            if let w = a.why { return "Off: \(w)." }
+        if let u = auto?.until, u / 1000 > Date().timeIntervalSince1970 {
+            let d = Date(timeIntervalSince1970: u / 1000)
+            let day = Calendar.current.isDateInToday(d) ? "" : d.formatted(.dateTime.day().month(.abbreviated)) + ", "
+            return "Waiting until \(day)\(TimeStamp.clock(d)), then they go on."
         }
-        return "All of them one after another, with no questions."
+        if auto?.on == true { return "They start by themselves, one after another." }
+        if let w = auto?.why { return "Stopped: \(w)" }
+        return "On hold. You start each one yourself."
     }
 
     private var autoSwitch: some View {
         Toggle(isOn: Binding(get: { auto?.on == true }, set: { on in run { await chat.setAuto(on) } })) {
-            HStack(spacing: 12) {
-                Image(systemName: auto?.active == true ? "forward.fill" : "forward")
-                    .font(.ui(17)).foregroundStyle(auto?.active == true ? Theme.accent : Theme.muted)
-                    .frame(width: 24)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Auto").font(.ui(16, .semibold)).foregroundStyle(Theme.text)
-                    Text(autoNote).font(.ui(13)).foregroundStyle(Theme.muted)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Auto").font(.ui(15.5, .semibold)).foregroundStyle(Theme.text)
+                Text(autoNote).font(.ui(13)).foregroundStyle(Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .toggleStyle(.switch)
         .tint(Theme.accent.opacity(0.7))
-        .disabled(chat.todos.isEmpty && auto?.on != true)
-        .padding(14)
-        .background(Theme.raised, in: .rect(cornerRadius: 18, style: .continuous))
+        .disabled(auto == nil && !chat.loaded) // not known yet, not off
+        .padding(.vertical, 4).padding(.trailing, 2)
         .accessibilityIdentifier("tasks.auto")
     }
 
@@ -135,11 +127,8 @@ struct TaskList: View {
         NavigationStack {
             list
                 .navigationDestination(item: $shown) { id in
-                    TaskDetails(chat: chat, id: id, canFollow: !openRouter && id != chat.todos.first { $0.status != .needsYou }?.id, canStart: canStart,
-                                start: { here in
-                                    shown = nil
-                                    if let t = chat.todos.first(where: { $0.id == id }) { start(t, here: here) }
-                                }, run: run)
+                    TaskDetails(chat: chat, id: id, canFollow: !openRouter && id != chat.todos.first { $0.status != .needsYou }?.id, canStart: chat.todos.first { $0.id == id }.map(canStart) ?? false,
+                                start: { run { await chat.startTodo(id) } }, run: run)
                 }
                 .toolbar(.hidden, for: .navigationBar)
         }
@@ -164,8 +153,8 @@ struct TaskList: View {
                     .accessibilityIdentifier("tasks.close")
                     #endif
                 }
-                if canStart, auto?.on != true, chat.todos.contains(where: { $0.status == .new }) {
-                    Text("To start just one, swipe it right.")
+                if chat.todos.contains(where: { canStart($0) && ($0.auto == false || auto?.on != true) }) {
+                    Text("To start one yourself, swipe it right.")
                         .font(.ui(14)).foregroundStyle(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -237,7 +226,7 @@ struct TaskList: View {
         row(t)
             .plainRow()
             .swipeActions(edge: .leading) {
-                if t.status == .new, canStart {
+                if canStart(t) {
                     Button("Start", systemImage: "play.fill") { start(t) }.tint(Theme.violet)
                 }
             }
@@ -252,12 +241,8 @@ struct TaskList: View {
         Task { if let e = await call() { error = e } }
     }
 
-    /// `here` nil: Claude decides (the user, Dec 23: "I don't want to think about it").
-    private func start(_ t: Todo, here: Bool? = nil) {
-        Task {
-            if let e = await chat.startTodo(t.id, here: here) { error = e } else { started() }
-        }
-    }
+    /// It's done in a session of its own, so the list stays: the card shows how it goes.
+    private func start(_ t: Todo) { run { await chat.startTodo(t.id) } }
 
     /// A tap opens it. Starting one alone is a swipe, or in its page's menu.
     private func row(_ t: Todo) -> some View {
@@ -280,10 +265,10 @@ private extension View {
 private struct TaskDetails: View {
     let chat: ChatModel
     let id: String
-    /// Not the first one, nor in an OpenRouter chat: "continues the previous one" is for auto mode.
+    /// Not the first one, nor in an OpenRouter chat: "continues the previous one" is for those that start by themselves.
     let canFollow: Bool
     let canStart: Bool
-    let start: (Bool?) -> Void
+    let start: () -> Void
     let run: (@escaping () async -> String?) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var text: String
@@ -293,7 +278,7 @@ private struct TaskDetails: View {
     @State private var inSession = false
 
     init(chat: ChatModel, id: String, canFollow: Bool, canStart: Bool,
-         start: @escaping (Bool?) -> Void, run: @escaping (@escaping () async -> String?) -> Void) {
+         start: @escaping () -> Void, run: @escaping (@escaping () async -> String?) -> Void) {
         self.chat = chat
         self.id = id
         self.canFollow = canFollow
@@ -315,6 +300,7 @@ private struct TaskDetails: View {
                     head(t)
                     if t.status == .needsYou || t.status == .done { worked(t) } else { words(t) }
                     if !editing {
+                        if t.status == .new, let on = t.auto, t.go != true, t.answer == nil { auto(on) }
                         TaskCommits(task: t)
                         if t.work?.session == true { SessionRow(spent: t.work?.spent) { inSession = true } }
                         TaskHistory(task: t)
@@ -330,11 +316,11 @@ private struct TaskDetails: View {
         .scrollDismissesKeyboard(.immediately)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             // The same box as the chat's, with the microphone: an answer, or more to the task.
-            if let t = todo, !locked, !editing {
+            if let t = todo, !locked || t.room != nil, !editing {
                 Composer(project: chat.meta.project, chatID: chat.id, busy: false, onSend: { s, _, _, _ in add(s, to: t) },
                          covered: inSession,
                          draftID: "task:" + id,
-                         placeholderText: t.status == .new ? "Add to the task" : t.status == .done ? "Something to add" : "Your answer",
+                         placeholderText: t.status == .new ? "Add to the task" : t.status == .done ? "Something to add" : t.status == .running ? "Tell Claude" : "Your answer",
                          attachable: false,
                          // Into the task's text, not to Claude: a plus, not Send (the user, Dec 23).
                          sendAs: t.status == .new ? ("plus", "Add to the task") : nil)
@@ -367,6 +353,19 @@ private struct TaskDetails: View {
             }
         }
         .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// The task's own switch.
+    private func auto(_ on: Bool) -> some View {
+        Toggle(isOn: Binding(get: { on }, set: { v in run { await chat.setTodoAuto(id, v) } })) {
+            Text(!on ? "Waits for you to start it" : chat.meta.auto?.on == true ? "Starts by itself in its turn" : "Starts by itself once the tasks aren't on hold")
+                .font(.ui(15)).foregroundStyle(Theme.text)
+        }
+        .tint(Theme.accent.opacity(0.7))
+        .padding(.vertical, 8).padding(.trailing, 2)
+        .overlay(alignment: .top) { Theme.line.frame(height: 1) }
+        .overlay(alignment: .bottom) { Theme.line.frame(height: 1) }
+        .accessibilityIdentifier("task.auto")
     }
 
     /// One not done yet: its text, a field once it's tapped.
@@ -425,9 +424,7 @@ private struct TaskDetails: View {
         Menu {
             if t.status == .new {
                 if canStart {
-                    Button("Start", systemImage: "play") { start(nil) }
-                    Button("Start in this conversation", systemImage: "text.bubble") { start(true) }
-                    Button("Start in a new session", systemImage: "sparkles") { start(false) }
+                    Button(chat.todos.contains { $0.status == .running } ? "Do it next" : "Start now", systemImage: "play") { start() }
                     Divider()
                 }
                 if canFollow || t.follows == true {
@@ -435,6 +432,9 @@ private struct TaskDetails: View {
                            isOn: Binding(get: { t.follows == true }, set: { on in run { await chat.setTodoFollows(id, on) } }))
                 }
                 Button("Edit", systemImage: "pencil") { edit() }
+            }
+            if t.running == true, let room = t.room {
+                Button("Stop Claude", systemImage: "stop.fill") { run { await chat.stopTodo(room: room) } }
             }
             if let k = t.key {
                 Button("Copy \(k)", systemImage: "doc.on.doc") { UIPasteboard.general.string = k; Haptics.done() }
@@ -488,7 +488,7 @@ private struct TaskDetails: View {
             Haptics.done()
             run { await chat.editTodo(id, text: all) }
         } else {
-            send(words)
+            if t.status == .running { focused = false; run { await chat.answerTodo(id, words) } } else { send(words) }
         }
     }
 

@@ -73,6 +73,8 @@ type localRequest struct {
 	Sketch bool   `json:"sketch,omitempty"`
 	New    bool   `json:"new,omitempty"` // To is a project to make (planning.go)
 	Text   string `json:"text,omitempty"`
+	Key    string `json:"key,omitempty"`  // task: which one
+	Hold   bool   `json:"hold,omitempty"` // task add: it waits for Start
 }
 
 type localReply struct {
@@ -202,8 +204,18 @@ func handleLocal(r localRequest) (string, error) {
 	if c == nil {
 		return "", errors.New("no such chat")
 	}
-	if r.Text = strings.TrimSpace(r.Text); r.Text == "" {
+	if r.Text = strings.TrimSpace(r.Text); r.Text == "" && r.To != "list" && r.To != "start" {
 		return "", errors.New("the task is empty")
+	}
+	if c.isRoom() {
+		if r.Cmd != "task" {
+			return "", errors.New("this session does one task: finish it, and mention the rest in your report (or `hegemon task add`)")
+		}
+		of := getChat(c.meta.Of)
+		if of == nil {
+			return "", errors.New("the project's chat was deleted")
+		}
+		return of.taskCommand(c, r)
 	}
 	switch r.Cmd {
 	case "handoff":
@@ -211,7 +223,7 @@ func handleLocal(r localRequest) (string, error) {
 	case "fresh":
 		return c.askFresh(r.Text)
 	case "task":
-		return c.taskCommand(r.To, r.Text)
+		return c.chatCommand(r)
 	}
 	return "", errors.New("unknown command " + r.Cmd)
 }
@@ -341,21 +353,11 @@ func (c *Chat) askFresh(task string) (string, error) {
 	if !c.busy() {
 		return "", errors.New("no turn is running in this chat")
 	}
-	if c.inAuto() {
-		return "", errors.New("auto mode starts the next session itself: finish this task and report it with hegemon task")
-	}
 	if n := len(c.state.Background); n > 0 {
 		return "", fmt.Errorf("%d background task(s) of this chat still run, and a new session would stop them: wait for them, or ask the user", n)
 	}
 	if len(c.queued) > 0 {
 		return "", errors.New("the user has just written something else: read it first")
-	}
-	if c.nextTodo != "" {
-		return "", errors.New("a task from the user's list starts in a new session already when this turn ends")
-	}
-	if c.deciding != nil { // a task from the list: it goes itself, this is what it needs to know
-		c.moveDecided(task)
-		return "The task starts in a new session when your turn ends. End it now.", nil
 	}
 	c.freshTask = task
 	return "A new session starts with this task when your turn ends. End it now.", nil
@@ -368,18 +370,13 @@ func (c *Chat) dropFresh() {
 		c.freshTask = ""
 		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "The new session was called off"})
 	}
-	if c.nextTodo != "" {
-		c.nextTodo = ""
-		c.todosChanged()
-		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "The task wasn't started: it's still in Tasks"})
-	}
 }
 
 // runFresh starts the new session, after the turn that asked for it.
 func (c *Chat) runFresh() {
 	c.mu.Lock()
-	task, todo := c.freshTask, c.nextTodo
-	if task == "" && todo == "" || c.busy() {
+	task := c.freshTask
+	if task == "" || c.busy() {
 		c.mu.Unlock()
 		return
 	}
@@ -389,24 +386,8 @@ func (c *Chat) runFresh() {
 		return
 	}
 	c.freshTask = ""
-	c.nextTodo = ""
-	if i := c.todoAt(todo); i >= 0 {
-		c.openFor(c.todos[i])
-	} else {
-		c.startOver()
-	}
+	c.startOver()
 	c.mu.Unlock()
-	if todo != "" {
-		if status, resp := c.sendTodo(todo); status != 200 {
-			log.Printf("chat %s: a task: %d %v", c.meta.ID[:8], status, resp)
-			c.mu.Lock()
-			c.todosChanged()
-			c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "Couldn't start the task: it's still in Tasks", State: "error"})
-			c.autoTurnEnded("Couldn't start the task", false)
-			c.mu.Unlock()
-		}
-		return
-	}
 	if status, resp := c.send(messageIn{Text: task, ClientID: newUUID(), From: "From the previous session", note: continuedNote}); status != 200 {
 		log.Printf("chat %s: fresh: %d %v", c.meta.ID[:8], status, resp)
 	}

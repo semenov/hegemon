@@ -7,9 +7,9 @@ import (
 )
 
 // A task's page shows what its runs came to: the commits, and its conversation, opened as a chat
-// (the user, Dec 23, step 2 of the plan). The conversation is a part of the project's chat, where
-// everything is said and kept: each "fresh" item names the Claude session that begins there, so the
-// task's part is found by its sessions' ids. What the user writes there goes to answerTodo.
+// (the user, Dec 23, step 2 of the plan). That's its room (rooms.go), which the app opens like any
+// chat. What's here is for tasks from before rooms, done in the project's chat: each "fresh" item
+// names the Claude session that begins there, so the task's part is found by its sessions' ids.
 
 // TaskWork is a task's runs as its page shows them.
 type TaskWork struct {
@@ -29,7 +29,7 @@ type WorkPart struct {
 const maxCommits = 20 // of a part, on the page
 
 func (t Todo) work() *TaskWork {
-	w := TaskWork{Session: t.Running || len(t.sessions()) > 0}
+	w := TaskWork{Session: t.Room != "" || t.Running || len(t.sessions()) > 0}
 	add := func(repo, branch string, latestFirst []Commit) {
 		if len(latestFirst) == 0 {
 			return
@@ -130,6 +130,16 @@ func taskConversation(id, todo, before string) (int, any) {
 		t = c.doneTodos[i]
 	} else {
 		return 404, errBody("No such task")
+	}
+	if r := getChat(t.Room); r != nil { // an app from before rooms asks here
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		items := []Item{} // copies: it goes on changing
+		for _, it := range r.items[max(0, len(r.items)-200):] {
+			items = append(items, *it)
+		}
+		return 200, map[string]any{"items": items, "earlier": 0, "sessions": []string{}, "active": false,
+			"seq": c.seq, "state": r.stateCopy()}
 	}
 	ids := t.sessions()
 	if t.Running && !slices.Contains(ids, c.session()) { // known to the task when the run ends

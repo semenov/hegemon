@@ -64,12 +64,15 @@ struct SettingsSheet: View {
                 Option("ask", "Ask me", "Claude offers to move it to that project's chat before starting."),
                 Option("here", "Do it here", "Claude does it in the chat where you asked."),
             ])
-            divider
-            choice("Start on a task", id: "startTask", \.startTask, .startTask, [
-                Option("auto", "Claude decides", "Here if the task continues the conversation, otherwise in a new session."),
-                Option("new", "New session", "Always, after Claude saves its notes."),
-                Option("here", "This chat", "Always in the current conversation."),
-            ])
+            if let on = s.workTasks {
+                divider
+                Toggle(isOn: Binding(get: { on }, set: { save(\.workTasks, .workTasks, $0) })) {
+                    texts("Work becomes tasks", "What you ask for in a project's chat is done as a task, in a session of its own. Off: right in the chat.")
+                }
+                .tint(Theme.accent.opacity(0.7))
+                .padding(.horizontal, 16).padding(.vertical, 12)
+                .accessibilityIdentifier("settings.workTasks")
+            }
             divider
             toggle("Quick replies", "Buttons with possible answers under Claude's questions.", id: "quickReplies", \.quickReplies, .quickReplies)
         }
