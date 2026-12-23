@@ -108,7 +108,10 @@
 
 - Tasks (`backend/todos.go`, `Views/TaskList.swift`; the user asked, Dec 23): something unrelated comes
   up while Claude works; as a message it's folded into that work, and both end up in one conversation.
-  Press and hold Send (a right click on the Mac) and "Add as a task": it waits in the chat's list,
+  Hold Send for 0.4 s and let go (`HoldButton`: the arrow turns into a checklist, a tap of the haptics;
+  sliding the finger off calls it off; on the Mac "Add as a task" in the right click's menu; the first
+  version was that menu on the phone too, and the user found a menu of one item odd): "Tasks · N"
+  lights up and it waits in the chat's list,
   unseen by Claude, with its pictures, files and secrets (`todos/<id>.json`). "Tasks · N" above the
   composer opens the list (edit, drag, delete, Start), the chat's row shows the count. Todo in the code and the API: "task" is taken by
   background tasks and `freshTask`. Start is always the user's tap, once Claude is idle: after an

@@ -22,12 +22,7 @@ final class Tasks: XCTestCase {
             app.typeText(text)
             let send = app.buttons["composer.send"]
             XCTAssertTrue(send.waitForExistence(timeout: 5), app.debugDescription)
-            send.press(forDuration: 0.8)
-            let item = app.buttons["Add as a task"]
-            XCTAssertTrue(item.waitForExistence(timeout: 5), "no menu on Send")
-            sleep(1)
-            shot("menu")
-            item.tap()
+            send.press(forDuration: 1)
         }
         // Its own words each run: the chat keeps the last run's message.
         let word = "pineapple\(Int.random(in: 100...999))"
@@ -89,8 +84,13 @@ final class Tasks: XCTestCase {
         XCTAssertTrue(app.staticTexts["Run the command: sleep 25"].waitForExistence(timeout: 5), "a tap didn't send")
         field.tap()
         app.typeText("Something else")
-        send.press(forDuration: 0.8)
-        app.buttons["Add as a task"].tap()
+        // Sliding off the button calls it off: neither sent nor added.
+        let at = send.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        at.press(forDuration: 1, thenDragTo: at.withOffset(CGVector(dx: -150, dy: -10)), withVelocity: .default, thenHoldForDuration: 0.5)
+        sleep(2)
+        XCTAssertEqual(field.value as? String, "Something else", "sliding off didn't keep the text")
+        XCTAssertFalse(open.exists, "sliding off added a task")
+        send.press(forDuration: 1)
         XCTAssertTrue(open.waitForExistence(timeout: 10))
         XCTAssertFalse(app.staticTexts["Something else"].exists, "it went to the chat")
         open.tap()

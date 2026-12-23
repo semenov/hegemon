@@ -528,6 +528,8 @@ final class ChatModel: Identifiable {
     var boxes: [ItemBox] = []
     /// Tasks put aside for later (`Todo`).
     var todos: [Todo] = []
+    /// When one was added from here: the line above the composer lights up.
+    var todoAdded: Date?
     /// Bumped on every visible change, so the list can stay pinned to the bottom.
     var tick = 0
 
@@ -855,6 +857,7 @@ final class ChatModel: Identifiable {
                                         "secrets": secrets.map(\.value)],
                                  timeout: files.isEmpty ? 40 : 300)
             Haptics.done()
+            todoAdded = Date()
             return nil
         } catch {
             return error.localizedDescription

@@ -211,7 +211,7 @@ struct ChatView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 0) {
             if !chat.todos.isEmpty {
-                TasksLine(todos: chat.todos) { hideKeyboard(); showTasks = true }
+                TasksLine(todos: chat.todos, added: chat.todoAdded) { hideKeyboard(); showTasks = true }
                     .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .bottomLeading)))
             }
             Composer(project: chat.meta.project, chatID: chat.id, busy: chat.state.busy, onSend: { text, images, files, secrets in
@@ -1892,26 +1892,25 @@ struct Composer: View {
         }
     }
 
-    /// A tap sends; press and hold (a right click on the Mac) offers to put it aside as a task.
+    /// A tap sends; press and hold puts it aside as a task (`HoldButton`). On the Mac that's in
+    /// the right click's menu.
     @ViewBuilder private var sendOrTask: some View {
         if onTask != nil {
             #if targetEnvironment(macCatalyst)
-            Button(action: send) { sendFace }
-                .contextMenu { taskItem }
+            Button(action: send) { sendFace() }
+                .contextMenu { Button("Add as a task", systemImage: "checklist", action: addTask) }
             #else
-            Menu { taskItem } label: { sendFace } primaryAction: { send() }
+            HoldButton(tap: send, hold: addTask) { held in sendFace(task: held) }
+                .accessibilityAction(named: "Add as a task", addTask)
             #endif
         } else {
-            Button(action: send) { sendFace }
+            Button(action: send) { sendFace() }
         }
     }
 
-    private var taskItem: some View {
-        Button("Add as a task", systemImage: "checklist", action: addTask)
-    }
-
-    private var sendFace: some View {
-        Image(systemName: "arrow.up").font(.ui(small ? 16 : 19, .bold))
+    private func sendFace(task: Bool = false) -> some View {
+        Image(systemName: task ? "checklist" : "arrow.up").font(.ui(small ? 16 : 19, .bold))
+            .contentTransition(.symbolEffect(.replace))
             .foregroundStyle(canSend ? Theme.ground : Theme.faint)
             .frame(width: side, height: side)
             .background(canSend ? AnyShapeStyle(Theme.aurora) : AnyShapeStyle(Theme.raised), in: Circle())
@@ -1940,6 +1939,76 @@ struct Composer: View {
             withAnimation(.snappy) { images += out.prefix(room) }
             picks = []
         }
+    }
+}
+
+/// A button that does something else when held: after `delay` its face changes and the phone
+/// taps, and letting go does it; sliding the finger off first calls it off. (It was a menu of one
+/// item; the user found that odd, Dec 23.)
+private struct HoldButton<Face: View>: View {
+    let tap: () -> Void
+    let hold: () -> Void
+    @ViewBuilder let face: (Bool) -> Face
+
+    private let delay: Duration = .milliseconds(400)
+    /// How far outside the button the finger still counts as on it.
+    private let slop: CGFloat = 24
+
+    @GestureState private var pressing = false
+    /// Held long enough: from here on this press never sends, wherever it ends.
+    @State private var held = false
+    /// The finger is on the button.
+    @State private var over = true
+    @State private var size = CGSize.zero
+    @State private var timer: Task<Void, Never>?
+
+    private var armed: Bool { pressing && held && over }
+
+    var body: some View {
+        // The tap stays the button's own (VoiceOver too); the drag only watches the finger.
+        Button { if !held { tap() } } label: { face(armed) }
+            .buttonStyle(HoldStyle(armed: armed))
+            .scaleEffect(armed ? 1.15 : 1)
+            .animation(.snappy(duration: 0.2), value: armed)
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 0)
+                    .updating($pressing) { _, on, _ in on = true }
+                    .onChanged { over = inside($0.location) }
+                    .onEnded { if held, inside($0.location) { hold() } }
+            )
+            .onChange(of: pressing) {
+                timer?.cancel()
+                if pressing {
+                    held = false
+                    timer = Task {
+                        try? await Task.sleep(for: delay)
+                        guard !Task.isCancelled, over else { return }
+                        held = true
+                        Haptics.send()
+                    }
+                } else {
+                    // A moment later: the button's own action may come after this.
+                    timer = Task {
+                        try? await Task.sleep(for: .milliseconds(100))
+                        if !Task.isCancelled { held = false }
+                    }
+                }
+            }
+            .onDisappear { timer?.cancel(); held = false }
+    }
+
+    private func inside(_ p: CGPoint) -> Bool {
+        CGRect(origin: .zero, size: size).insetBy(dx: -slop, dy: -slop).contains(p)
+    }
+}
+
+/// Dims under the finger as buttons do, and is bright again once the hold has taken: the system's
+/// style kept the changed face dim, hard to make out.
+private struct HoldStyle: ButtonStyle {
+    let armed: Bool
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.opacity(configuration.isPressed && !armed ? 0.5 : 1)
     }
 }
 

@@ -5,7 +5,10 @@ import SwiftUI
 /// middle of that work).
 struct TasksLine: View {
     let todos: [Todo]
+    /// When a task was last added from here: it lights up, to show where the message went.
+    var added: Date?
     let open: () -> Void
+    @State private var lit = false
 
     var body: some View {
         HStack {
@@ -26,8 +29,9 @@ struct TasksLine: View {
                 .font(.ui(13.5, .medium).monospacedDigit())
                 .padding(.horizontal, 14)
                 .frame(height: 34)
+                .background(Theme.violet.opacity(lit ? 0.45 : 0), in: Capsule())
                 .background(Theme.surface, in: Capsule())
-                .overlay(Capsule().strokeBorder(Theme.line))
+                .overlay(Capsule().strokeBorder(lit ? Theme.violet : Theme.line))
                 .contentShape(Capsule())
             }
             .buttonStyle(.plain)
@@ -36,6 +40,12 @@ struct TasksLine: View {
         }
         .padding(.horizontal, 12)
         .padding(.top, 6)
+        // `initial`: the first task brings the line itself.
+        .onChange(of: added, initial: true) {
+            guard let added, Date().timeIntervalSince(added) < 2 else { return }
+            withAnimation(.easeOut(duration: 0.15)) { lit = true }
+            withAnimation(.easeInOut(duration: 0.7).delay(0.5)) { lit = false }
+        }
     }
 }
 
