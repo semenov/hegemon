@@ -14,8 +14,8 @@ struct TasksLine: View {
     /// When a task was last added from here: it lights up, to show where the message went.
     var added: Date?
     @Binding var asTask: Bool
-    /// Tapped on or off by hand (`Composer.taskTapped`), not turned by the app itself.
-    var tapped: ((Bool) -> Void)?
+    /// "+ Task" opens the tasks (their own box adds one); without it, it turns the chat's box to a task.
+    var add: (() -> Void)?
     let open: () -> Void
     @State private var lit = false
 
@@ -86,8 +86,7 @@ struct TasksLine: View {
     private var toggle: some View {
         Button {
             Haptics.tap()
-            asTask.toggle()
-            tapped?(asTask)
+            if let add { add() } else { asTask.toggle() }
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: "plus")
@@ -139,8 +138,9 @@ struct TaskList: View {
     var open: String?
     /// A task began: back to the chat.
     let started: () -> Void
-    /// The task whose details are open.
-    @State private var shown: Todo?
+    /// The task whose page is open.
+    @State private var shown: String?
+    @Environment(\.dismiss) private var dismiss
     @State private var error: String?
 
     private var busy: Bool { chat.state.busy }
@@ -182,10 +182,41 @@ struct TaskList: View {
         .accessibilityIdentifier("tasks.auto")
     }
 
+    /// A screen of its own on the phone (in a sheet, dragging a task to its place pulled the sheet
+    /// down too), each task a page in it; the box at the bottom adds one, with the microphone.
     var body: some View {
+        NavigationStack {
+            list
+                .navigationDestination(item: $shown) { id in
+                    TaskDetails(chat: chat, id: id, canFollow: !openRouter && id != chat.todos.first { $0.status != .needsYou }?.id, canStart: canStart,
+                                start: { here in
+                                    shown = nil
+                                    if let t = chat.todos.first(where: { $0.id == id }) { start(t, here: here) }
+                                }, run: run)
+                }
+                .toolbar(.hidden, for: .navigationBar)
+        }
+        .tint(Theme.accent)
+        .presentationBackground(Theme.surface)
+        .presentationCornerRadius(28)
+    }
+
+    private var list: some View {
         List {
             VStack(alignment: .leading, spacing: 6) {
-                Text("Tasks").font(.ui(22, .semibold)).foregroundStyle(Theme.text)
+                HStack {
+                    Text("Tasks").font(.ui(22, .semibold)).foregroundStyle(Theme.text)
+                    Spacer()
+                    #if !targetEnvironment(macCatalyst)
+                    Button { dismiss() } label: {
+                        Image(systemName: "xmark").font(.ui(15, .semibold)).foregroundStyle(Theme.text)
+                            .frame(width: 38, height: 38).background(Theme.raised, in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Close")
+                    .accessibilityIdentifier("tasks.close")
+                    #endif
+                }
                 Text(busy ? "Claude is working. You can start a task when it's done."
                      : "Claude goes on in this conversation if the task continues it, or starts a new session.")
                     .font(.ui(14)).foregroundStyle(Theme.muted)
@@ -209,23 +240,25 @@ struct TaskList: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
+        .scrollDismissesKeyboard(.interactively)
         .macCloseButton()
         .padding(.top, 14)
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
-        .presentationBackground(Theme.surface)
-        .presentationCornerRadius(28)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            Composer(project: chat.meta.project, chatID: chat.id, busy: false, onSend: { _, _, _, _ in },
+                     covered: shown != nil, asTask: .constant(true),
+                     onTask: { text, images, files, secrets in await chat.addTodo(text, images: images, files: files, secrets: secrets) },
+                     draftID: "tasks:" + chat.id)
+                .readable()
+        }
+        .ignoresSafeArea(.keyboard, edges: .bottom)
+        .background(Theme.surface)
         .overlay {
             if chat.todos.isEmpty && chat.doneTodos.isEmpty {
                 Text("No tasks").font(.ui(15)).foregroundStyle(Theme.faint)
             }
         }
-        .sheet(item: $shown) { t in
-            TaskDetails(chat: chat, id: t.id, canFollow: !openRouter && t.id != chat.todos.first { $0.status != .needsYou }?.id, canStart: canStart,
-                        start: { here in shown = nil; start(t, here: here) }, run: run)
-        }
 .onAppear {
-            if let open { shown = (chat.todos + chat.doneTodos).first { $0.id == open } }
+            if let open, (chat.todos + chat.doneTodos).contains(where: { $0.id == open }) { shown = open }
         }
         .alert("Couldn't do that", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
             Button("OK") {}
@@ -274,6 +307,12 @@ struct TaskList: View {
     /// to start: a task started by accident is work already under way.
     private func row(_ t: Todo) -> some View {
         HStack(spacing: 12) {
+            if t.status == .new {
+                // Press and hold, then drag: the list's own move. Nothing showed it could be done.
+                Image(systemName: "line.3.horizontal").font(.ui(15, .medium)).foregroundStyle(Theme.faint)
+                    .padding(.leading, -4)
+                    .accessibilityHidden(true)
+            }
             VStack(alignment: .leading, spacing: 4) {
                 if let title = t.title {
                     Text(title).font(.ui(16, .semibold)).foregroundStyle(Theme.text).lineLimit(2)
@@ -306,7 +345,7 @@ struct TaskList: View {
         .padding(.leading, 16).padding(.trailing, 12).padding(.vertical, 12)
         .background(Theme.raised, in: .rect(cornerRadius: 18, style: .continuous))
         .contentShape(Rectangle())
-        .onTapGesture { Haptics.tap(); shown = t }
+        .onTapGesture { Haptics.tap(); shown = t.id }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("task.row")
     }
@@ -381,7 +420,6 @@ private struct TaskDetails: View {
     let run: (@escaping () async -> String?) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var text: String
-    @State private var answer = ""
     @FocusState private var focused: Bool
 
     init(chat: ChatModel, id: String, canFollow: Bool, canStart: Bool,
@@ -435,12 +473,22 @@ private struct TaskDetails: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .scrollDismissesKeyboard(.interactively)
-        .macCloseButton()
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
-        .presentationBackground(Theme.surface)
-        .presentationCornerRadius(28)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            // The same box as the chat's, with the microphone: an answer, or more to the task.
+            if let t = todo, !locked {
+                Composer(project: chat.meta.project, chatID: chat.id, busy: false, onSend: { s, _, _, _ in add(s, to: t) },
+                         draftID: "task:" + id,
+                         placeholderText: t.status == .new ? "Add to the task" : t.status == .done ? "Something to add" : "Your answer",
+                         attachable: false)
+                    .readable()
+            }
+        }
+        .ignoresSafeArea(.keyboard, edges: .bottom)
+        .background(Theme.surface)
+        .navigationBarTitleDisplayMode(.inline)
         .onChange(of: todo == nil) { _, gone in if gone { dismiss() } }
+        // Added to from the box, or changed on another device: what's shown follows, unless it's being edited.
+        .onChange(of: todo?.text) { _, new in if let new, !focused { text = new } }
     }
 
     /// One that needs the user, or is done: what Claude says, and the field to answer or add.
@@ -457,25 +505,6 @@ private struct TaskDetails: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("task.words")
-        HStack(alignment: .bottom, spacing: 8) {
-            TextField(t.status == .done ? "Something to add" : "Your answer", text: $answer, axis: .vertical)
-                .font(.ui(16.5)).foregroundStyle(Theme.text).tint(Theme.accent)
-                .focused($focused)
-                .padding(14)
-                .background(Theme.raised, in: .rect(cornerRadius: 24, style: .continuous))
-                .accessibilityIdentifier("task.answer")
-            let off = answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            Button { send(answer) } label: {
-                Image(systemName: "arrow.up").font(.ui(18, .bold))
-                    .foregroundStyle(off ? Theme.faint : Theme.ground)
-                    .frame(width: 44, height: 44)
-                    .background(off ? AnyShapeStyle(Theme.raised) : AnyShapeStyle(Theme.aurora), in: Circle())
-            }
-            .buttonStyle(.plain)
-            .disabled(off)
-            .accessibilityLabel("Send the answer")
-            .accessibilityIdentifier("task.send")
-        }
         steps(t)
         if !t.text.isEmpty { said(t.talk == true ? "You wrote" : "The task", t.text) }
         if let a = t.attached { Text(a).font(.ui(13)).foregroundStyle(Theme.muted) }
@@ -493,6 +522,20 @@ private struct TaskDetails: View {
         dismiss()
         let words = s.trimmingCharacters(in: .whitespacesAndNewlines)
         run { await chat.answerTodo(id, words) }
+    }
+
+    /// From the box: a new task gets it at the end of its text; one that needs the user or is
+    /// done goes on with it as the answer.
+    private func add(_ s: String, to t: Todo) {
+        let words = s.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !words.isEmpty else { return }
+        if t.status == .new {
+            let all = t.text.isEmpty ? words : t.text + "\n\n" + words
+            Haptics.done()
+            run { await chat.editTodo(id, text: all) }
+        } else {
+            send(words)
+        }
     }
 
     private func said(_ title: String, _ s: String) -> some View {
@@ -582,5 +625,17 @@ private struct TaskDetails: View {
         .padding(.horizontal, 14)
         .frame(minHeight: 48)
         .contentShape(Rectangle())
+    }
+}
+
+extension View {
+    /// The tasks: full screen on the phone, a sheet on the Mac (its window is the screen there).
+    @ViewBuilder func taskScreen<C: View>(isPresented: Binding<Bool>, onDismiss: @escaping () -> Void,
+                                          @ViewBuilder content: @escaping () -> C) -> some View {
+        #if targetEnvironment(macCatalyst)
+        sheet(isPresented: isPresented, onDismiss: onDismiss, content: content)
+        #else
+        fullScreenCover(isPresented: isPresented, onDismiss: onDismiss, content: content)
+        #endif
     }
 }

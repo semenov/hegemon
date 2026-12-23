@@ -25,7 +25,6 @@ struct ChatView: View {
     /// The task to open with the list (a tapped notification's).
     @State private var openTask: String?
     /// "+ Task" is on: what's in the composer goes to the tasks.
-    @State private var asTask = false
     /// How many of the latest items are laid out. The chat is one plain VStack (a lazy one
     /// can't land exactly on the end), so a long chat would redraw all of it on every frame.
     @State private var window = ChatView.page
@@ -219,9 +218,10 @@ struct ChatView: View {
                 chat.send(text, images: images, files: files, secrets: secrets)
             }, onStop: chat.interrupt,
             covered: showTasks,
-            asTask: $asTask,
-            tasksLine: TasksLine(todos: chat.todos, done: chat.doneTodos.count, auto: chat.meta.auto?.active == true, added: chat.todoAdded, asTask: $asTask) { hideKeyboard(); showTasks = true },
-            onTask: { text, images, files, secrets in await chat.addTodo(text, images: images, files: files, secrets: secrets) },
+            // "+ Task" opens the tasks, where their own box adds one (the user, Dec 23: as a mode of this
+            // box, they forgot to turn on the microphone after it, and listening at once was doubtful).
+            tasksLine: TasksLine(todos: chat.todos, done: chat.doneTodos.count, auto: chat.meta.auto?.active == true,
+                                 added: chat.todoAdded, asTask: .constant(false), add: { hideKeyboard(); showTasks = true }) { hideKeyboard(); showTasks = true },
             model: (chat.meta.model ?? "", Models.label((chat.meta.model, chat.meta.modelId), list: store.models), { chat.setModel($0) }))
             .readable()
             #if targetEnvironment(macCatalyst)
@@ -281,7 +281,7 @@ struct ChatView: View {
             hideKeyboard()
             showTasks = true
         }
-        .sheet(isPresented: $showTasks, onDismiss: { openTask = nil }) {
+        .taskScreen(isPresented: $showTasks, onDismiss: { openTask = nil }) {
             TaskList(chat: chat, open: openTask) {
                 showTasks = false
                 follow = true
@@ -1204,17 +1204,22 @@ struct Composer: View {
     var tasksLine: TasksLine? = nil
     /// Puts the message aside as a task, in a chat that's there already. Gives what went wrong.
     var onTask: ((String, [Attachment], [FileAttachment], [SecretAttachment]) async -> String?)? = nil
+    /// Where the unsent text is kept, when it isn't the chat's own (a task's screen).
+    var draftID: String? = nil
+    var placeholderText: String? = nil
+    /// The plus, for pictures and files: not where only text goes.
+    var attachable = true
 
     @State private var text = ""
     /// Where the unsent text is kept (`Drafts`).
-    private var draftKey: String { chatID ?? "new:" + project }
+    private var draftKey: String { draftID ?? chatID ?? "new:" + project }
+    /// For UI tests: the task screens' boxes apart from the chat's (".tasks", ".task").
+    private var idSuffix: String { draftID.map { "." + $0.prefix { $0 != ":" } } ?? "" }
     @State private var dictation = Dictation()
     /// Where the dictated words go: the cursor when the microphone was tapped.
     @State private var splice = Splice("")
     /// Send pressed while dictating: send once the final text is in.
     @State private var sendAfterDictation = false
-    /// "+ Task" started this dictation, not the microphone (`taskTapped`).
-    @State private var taskDictation = false
     @State private var taskError: String?
     @Environment(\.scenePhase) private var scenePhase
     @State private var images: [Attachment] = []
@@ -1421,7 +1426,7 @@ struct Composer: View {
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
             VStack(spacing: 0) {
-            tasksTab
+            tasksLine
             // One text field in a fixed place, so focus survives the switch: with the keyboard
             // up the buttons move to a row of their own under the text.
             VStack(alignment: .leading, spacing: 0) {
@@ -1480,14 +1485,14 @@ struct Composer: View {
                 }
                 // Dictating, the box shows the words being heard instead of the field.
                 if dictation.active {
-                    DictationText(dictation: dictation, splice: splice, onType: taskDictation ? typeInstead : nil)
+                    DictationText(dictation: dictation, splice: splice)
                         .padding(.horizontal, 10).padding(.top, 6)
                         // One text goes before the other comes: together they were a tangle.
                         .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.1)),
                                                 removal: .opacity.animation(.easeOut(duration: 0.1))))
                 }
                 HStack(alignment: .bottom, spacing: 8) {
-                    if !rows {
+                    if !rows && attachable {
                         plusButton.matchedGeometryEffect(id: "plus", in: ns)
                     }
                     TextField(placeholder, text: $text, axis: .vertical)
@@ -1522,6 +1527,7 @@ struct Composer: View {
                         .frame(height: dictation.active ? 0 : nil, alignment: .top)
                         .clipped()
                         .accessibilityHidden(dictation.active)
+                        .accessibilityIdentifier("composer.field" + idSuffix)
                     if !rows {
                         micButton.matchedGeometryEffect(id: "mic", in: ns)
                         if showSend { sendButton.matchedGeometryEffect(id: "send", in: ns) }
@@ -1533,7 +1539,7 @@ struct Composer: View {
                     if dictation.active {
                         discardButton
                         DictationStatus(dictation: dictation).padding(.leading, 4)
-                    } else if expanded {
+                    } else if expanded && attachable {
                         plusButton.matchedGeometryEffect(id: "plus", in: ns)
                     }
                     if let model, !dictation.active {
@@ -1826,6 +1832,7 @@ struct Composer: View {
     }
 
     private var placeholder: String {
+        if let placeholderText { return placeholderText }
         if task { return "New task" }
         if busy { return "Queue a message" }
         return ModelInfo.isOpenRouter(model?.id ?? "") ? "Message " + (model?.label ?? "") : "Message Claude"
@@ -1871,40 +1878,10 @@ struct Composer: View {
         }
     }
 
-    private var tasksTab: TasksLine? {
-        var line = tasksLine
-        line?.tapped = taskTapped
-        return line
-    }
-
-    /// "+ Task" listens at once: the user dictates tasks, and kept talking to a microphone that
-    /// was off. Not with a text in the field (it's made a task), nor with the keyboard up.
-    /// Tapped off before a word was heard, the dictation goes too; after, the words stay.
-    private func taskTapped(_ on: Bool) {
-        if !on {
-            if taskDictation, dictation.active, dictation.heard.isEmpty { dropDictation() }
-            return
-        }
-        #if targetEnvironment(macCatalyst)
-        let typing = false // the field there has the focus after every message
-        #else
-        let typing = focused
-        #endif
-        guard dictation.phase == .idle, !typing, text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-        taskDictation = true
-        dictate()
-    }
-
     private func dropDictation() {
         sendAfterDictation = false
         dictation.cancel()
         Drafts.keep(text, for: draftKey)
-    }
-
-    /// The box tapped while "+ Task" listens and nothing is heard yet: the keyboard instead.
-    private func typeInstead() {
-        dropDictation()
-        DispatchQueue.main.async { focused = true } // the field is disabled until the next update
     }
 
     private func clear() {
@@ -1934,7 +1911,6 @@ struct Composer: View {
         Button {
             switch dictation.phase {
             case .idle:
-                taskDictation = false
                 dictate()
             case .recording: dictation.finish()
             case .starting: dictation.cancel()
@@ -1958,7 +1934,7 @@ struct Composer: View {
             }
             .frame(width: side, height: side)
         }
-        .accessibilityIdentifier("composer.mic")
+        .accessibilityIdentifier("composer.mic" + idSuffix)
         .accessibilityLabel(dictation.phase == .recording ? "Stop dictation" : "Dictate")
     }
 
@@ -1976,7 +1952,7 @@ struct Composer: View {
             Button(action: send) { sendFace }
             .disabled(!canSend)
             .accessibilityLabel(task ? "Add the task" : "Send")
-            .accessibilityIdentifier("composer.send")
+            .accessibilityIdentifier("composer.send" + idSuffix)
             .transition(.scale.combined(with: .opacity))
         }
     }

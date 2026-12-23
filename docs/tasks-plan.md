@@ -24,5 +24,5 @@ How tasks work now: `docs/projects-list.md`, Tasks and Auto mode. Strike out her
   CLAUDE.md or ~/.claude: the standard client must keep working.
 
 Order: 1. statuses, a session per task, blocking with branches, notifications (built Dec 23). 2. The task screen (full screen, not a sheet)
-with dictation, handles, the new "+ Task". 3. A Tasks tab on the main screen, all projects: Needs you, In progress, Next, Done.
+with dictation, handles, the new "+ Task" (built Dec 23). 3. A Tasks tab on the main screen, all projects: Needs you, In progress, Next, Done.
 4. Messages become tasks, auto by default.

@@ -183,13 +183,15 @@
   tray icon the user found "all clear". Not tested by us: the tab's look on the Mac, with slash commands
   listed (they're now above the Tasks line, not under it) and while dictating, adding with attachments from the app, an
   unsent task after leaving the chat, an OpenRouter chat. The iPad hasn't got this build.
-  "+ Task" starts the dictation at once (since the evening of Dec 23; left out at first, as in the way of typing or a photo, but the
-  user, who dictates nearly everything, tapped it and talked to a microphone that was off). `Composer.taskTapped`: only on
-  the tap itself, not when an unsent task comes back; not with a text in the field (it's made a task), nor on the phone with the
-  keyboard up (on the Mac the field nearly always has the focus, so there it listens anyway). A tap on the box while nothing is heard
-  ("Speak, or tap to type") brings the keyboard; the cross leaves an empty task, for a photo; tapped off before a word is heard, the
-  dictation goes too, after one the words stay, as a message. No setting for it: offer one if it gets in the way. Our choice,
-  made in auto mode: ask the user how it is. Not tried: on the Mac by hand. `Tasks/testDictates`.
+  "+ Task" listened at once for an evening (Dec 23), the user doubted it; now it opens the tasks (step 2 of `docs/tasks-plan.md`).
+- The tasks' screen (Dec 23, step 2): full screen on the phone (in a sheet a drag to reorder pulled the sheet down), a sheet on the
+  Mac (`taskScreen`). Its own composer at the bottom (`Composer` with `draftID: "tasks:<chat>"`, task mode: tray icon, violet) adds
+  one, typed or dictated; "+ Task" and the count both open it, nothing listens by itself. A task opens as a page in it
+  (`NavigationStack`, `TaskDetails`), with the same composer (`draftID: "task:<id>"`, no plus): on a new task it adds to the text
+  (after a blank line), on one that needs the user it answers, on a finished one it adds more. The text can still be edited by hand
+  (Save). New tasks show a grip: press and hold, then drag (the list's own move). The chat's composer no longer has a task mode.
+  Test ids: `composer.field|mic|send` + `.tasks` / `.task`; `tasks.close`. `Tasks/testTasks`, `testDictates`, `AutoModeTests`.
+  Not tried by hand on the Mac.
   Since later on Dec 23 the line is one tab of the composer's box, at its right end, always there: the number of
   tasks (opens the list; a double play sign in auto mode: Start is a single one; the first icon, a moon, said nothing of "auto" to the user) and "+ Task"; writing a task, the whole tab is violet. The user missed
   the button while reading an answer, and found the two capsules at opposite ends scattered. "Tasks · N" is now only the
