@@ -116,4 +116,10 @@
   cards back; about 1-2% of the weekly limit, against 10-20% for one that runs work by itself), a task
   added to another project from here, a screen with all tasks. Look again after a couple of weeks of
   using tasks. A handoff's result still doesn't come back to the chat it came from.
+  What decides the next step (asked the user to notice): often stopping Claude for something that
+  can't wait → parallel tasks again; often tasks for another project → choose the project when adding.
+  In use since Dec 23 (the user: "It works"). Not tested by us: adding by dictation, with attachments
+  from the app, the Mac's right click on Send, an OpenRouter chat. The iPad hasn't got this build.
+  The UI tests leave tasks and messages in the scratch chat: stop its server and empty `todos` in the
+  chat's file before `testTasks` again.
   `TestTodos`; `Tasks` drives it (`TEST_RUNNER_TOWER_CHAT=<an idle chat with an answer and no tasks>`).
