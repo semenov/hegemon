@@ -118,6 +118,12 @@
   a server from before refuses that name instead of starting the chat without its prompt. Both devices
   starting it get the same chat. A secret given there can be used from every project (`secretsFor`: the
   folder and all under it). It isn't the control chat below: it hands tasks out but gets no results back.
+  The composer's unsent text is kept by project name, so the draft screen gives it `*planning`, not "":
+  with "" it shared a draft with New sketch.
+  Installed on the phone and the Mac on Dec 23, server restart asked for then; the user hasn't said yet what they
+  think. The name "Planning" is ours, offered to change. Tried on a scratch server: an idea talked over, then
+  a new project made with `--new`. Not tested: its look on the Mac, `hegemon fresh` and IDEAS.md there,
+  "+ Task" in it, an OpenRouter chat (gets no prompt). The iPad hasn't got this build.
   `TestPlanning`; `Planning` drives it (`TEST_RUNNER_TOWER_SEND=<text>` on a scratch server without the chat).
 
 - Tasks (`backend/todos.go`, `Views/TaskList.swift`; the user asked, Dec 23): something unrelated comes
