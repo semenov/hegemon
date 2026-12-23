@@ -22,6 +22,8 @@
     words of all of each project's chats: without file names 6 replacements, all right (DeepSeek twice,
     OpenRouter, ElevenLabs, GigaAM, "камить" → commit); with them also one wrong, "Homebase" →
     homebase.toml. So, if turned on, leave out words with a dot.
+  - The real server has it since Dec 23, 15:30; the first dictation through it was fine, steno's cold start
+    included. The user is trying it for a few days; then ask about the terms above and the removal below.
   - `"dictation": "gigaam"` in the config is the way back to Hegemon's own GigaAM, described below. Once
     the user has used steno and said it works well, ask, then remove: `dictation_giga.go`, `.py` and its test,
     `dictation_gate.go` and its test, `sendLive`, `useGiga` in `main.go`, `tools/giga-setup.sh` and the state
