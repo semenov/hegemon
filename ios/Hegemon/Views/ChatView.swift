@@ -476,6 +476,7 @@ struct ItemRow: View {
         case "notice": NoticeRow(item: box.item)
         case "compact": CompactCard(item: box.item)
         case "fresh": FreshRow(item: box.item)
+        case "task": ChatTaskCard(item: box.item, chat: chat)
         case "turn" where box.item.state == "quiet": EmptyView() // a turn that said nothing (backend onResult)
         case "turn": TurnFooter(item: box.item, copy: { [chat] in chat.answerMarkdown(endingAt: box) })
         default: EmptyView()

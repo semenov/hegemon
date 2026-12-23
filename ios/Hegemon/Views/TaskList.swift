@@ -164,10 +164,11 @@ struct TaskList: View {
                     .accessibilityIdentifier("tasks.close")
                     #endif
                 }
-                Text(busy ? "Claude is working. You can start a task when it's done."
-                     : "Claude goes on in this conversation if the task continues it, or starts a new session.")
-                    .font(.ui(14)).foregroundStyle(Theme.muted)
-                    .fixedSize(horizontal: false, vertical: true)
+                if canStart, auto?.on != true, chat.todos.contains(where: { $0.status == .new }) {
+                    Text("To start just one, swipe it right.")
+                        .font(.ui(14)).foregroundStyle(Theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             .padding(.top, 8)
             .plainRow()
@@ -235,6 +236,11 @@ struct TaskList: View {
     private func item(_ t: Todo) -> some View {
         row(t)
             .plainRow()
+            .swipeActions(edge: .leading) {
+                if t.status == .new, canStart {
+                    Button("Start", systemImage: "play.fill") { start(t) }.tint(Theme.violet)
+                }
+            }
             .swipeActions(edge: .trailing) {
                 if t.running != true {
                     Button("Delete", systemImage: "trash", role: .destructive) { run { await chat.deleteTodo(t.id) } }
@@ -253,103 +259,12 @@ struct TaskList: View {
         }
     }
 
-    /// As a track in a playlist: a tap opens it, the round button at the right plays it. Not a tap
-    /// to start: a task started by accident is work already under way.
+    /// A tap opens it. Starting one alone is a swipe, or in its page's menu.
     private func row(_ t: Todo) -> some View {
-        HStack(spacing: 12) {
-            if t.status == .new {
-                // Press and hold, then drag: the list's own move. Nothing showed it could be done.
-                Image(systemName: "line.3.horizontal").font(.ui(15, .medium)).foregroundStyle(Theme.faint)
-                    .padding(.leading, -4)
-                    .accessibilityHidden(true)
-            }
-            VStack(alignment: .leading, spacing: 4) {
-                if let title = t.title {
-                    Text(title).font(.ui(16, .semibold)).foregroundStyle(Theme.text).lineLimit(2)
-                        .accessibilityIdentifier("task.title")
-                }
-                if !t.text.isEmpty, t.title == nil || t.status == .new {
-                    Text(t.text).font(.ui(t.title == nil ? 16 : 14))
-                        .foregroundStyle(t.title == nil ? Theme.text : Theme.muted)
-                        .lineLimit(t.title == nil ? 3 : 2)
-                }
-                if let why = t.skipped {
-                    Text(t.failed == true ? "Not done: \(why)" : MD.plain(QuickReplies.question(why)?.question ?? why)).font(.ui(13.5)).foregroundStyle(Theme.attention).lineLimit(3)
-                        .accessibilityIdentifier("task.skipped")
-                }
-                if let r = t.result, !r.isEmpty {
-                    Text(MD.plain(r)).font(.ui(13.5)).foregroundStyle(Theme.muted).lineLimit(2)
-                } else if t.running == true, let s = t.steps?.last {
-                    Text(s.text).font(.ui(13.5)).foregroundStyle(Theme.muted).lineLimit(2)
-                }
-                status(t)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if let b = t.thumb, let d = Data(base64Encoded: b), let img = UIImage(data: d) {
-                Image(uiImage: img).resizable().scaledToFill()
-                    .frame(width: 44, height: 44)
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            }
-            if t.status == .new || t.status == .running { play(t) }
-        }
-        .padding(.leading, 16).padding(.trailing, 12).padding(.vertical, 12)
-        .background(Theme.raised, in: .rect(cornerRadius: 18, style: .continuous))
-        .contentShape(Rectangle())
-        // Lifted to be moved, the row is drawn by this shape: without it, the whole width, black.
-        .contentShape(.dragPreview, .rect(cornerRadius: 18, style: .continuous))
-        .onTapGesture { Haptics.tap(); shown = t.id }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("task.row")
-    }
-
-    /// The row's last line: what's going on with it, or when it was added.
-    private func status(_ t: Todo) -> some View {
-        HStack(spacing: 5) {
-            if t.running == true {
-                Text(auto?.until == nil ? "Claude is on it" : "It goes on later").foregroundStyle(Theme.accent)
-            } else if t.starting == true {
-                Text("Starts in a new session").foregroundStyle(Theme.accent)
-            } else if let d = t.done {
-                Image(systemName: "checkmark").foregroundStyle(Theme.accent)
-                Text(Date(timeIntervalSince1970: d / 1000).short).foregroundStyle(Theme.faint)
-            } else if t.answer != nil {
-                Text("Answered: it's next").foregroundStyle(Theme.accent)
-            } else if t.waits != nil {
-                Text("Waits for the one it continues").foregroundStyle(Theme.violet)
-            } else {
-                if t.by == "claude" {
-                    Text("Found by Claude").foregroundStyle(Theme.violet)
-                    Text("·").foregroundStyle(Theme.faint)
-                }
-                if t.follows == true {
-                    Image(systemName: "arrow.turn.down.right").foregroundStyle(Theme.violet)
-                    Text("Continues the previous one").foregroundStyle(Theme.violet)
-                    Text("·").foregroundStyle(Theme.faint)
-                }
-                Text([t.date.map(\.short), t.attached].compactMap { $0 }.joined(separator: " · "))
-                    .foregroundStyle(Theme.faint).truncationMode(.middle)
-            }
-        }
-        .font(.ui(12.5)).lineLimit(1)
-    }
-
-    @ViewBuilder private func play(_ t: Todo) -> some View {
-        if t.running == true || t.starting == true {
-            ProgressView().tint(Theme.accent).frame(width: 40, height: 40)
-        } else {
-            Button { start(t) } label: {
-                Image(systemName: "play.fill")
-                    .font(.ui(14)).foregroundStyle(canStart ? Theme.accent : Theme.faint)
-                    .offset(x: 1) // the triangle's weight is on its left
-                    .frame(width: 40, height: 40)
-                    .background(canStart ? Theme.accent.opacity(0.13) : Theme.ground.opacity(0.5), in: Circle())
-                    .contentShape(Circle().inset(by: -6))
-            }
-            .buttonStyle(.plain)
-            .disabled(!canStart)
-            .accessibilityLabel("Start")
-            .accessibilityIdentifier("task.start")
-        }
+        TaskCard(task: t, grip: t.status == .new, later: t.running == true && auto?.until != nil)
+            .onTapGesture { Haptics.tap(); shown = t.id }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("task.row")
     }
 }
 
@@ -372,6 +287,8 @@ private struct TaskDetails: View {
     let run: (@escaping () async -> String?) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var text: String
+    /// The text is a field only while it's being changed (the user, Dec 23: first just text).
+    @State private var editing = false
     @FocusState private var focused: Bool
 
     init(chat: ChatModel, id: String, canFollow: Bool, canStart: Bool,
@@ -388,44 +305,18 @@ private struct TaskDetails: View {
     /// As it is now: gone once it's done.
     private var todo: Todo? { (chat.todos + chat.doneTodos).first { $0.id == id } }
     private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var changed: Bool { todo.map { trimmed != $0.text } ?? false }
     private var locked: Bool { todo?.running == true || todo?.starting == true }
 
     var body: some View {
         ScrollView {
             if let t = todo {
-                VStack(alignment: .leading, spacing: 16) {
-                    if let k = t.key {
-                        // Long press copies it: to find the task in a commit or a log.
-                        Text(k).font(.code(13)).foregroundStyle(Theme.violet).textSelection(.enabled)
-                            .padding(.bottom, -10)
-                            .accessibilityIdentifier("task.key")
-                    }
-                    Text(t.title ?? (t.status == .needsYou ? "Needs you" : t.status == .done ? "Done" : "Task")).font(.ui(20, .semibold)).foregroundStyle(Theme.text)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if t.status == .needsYou || t.status == .done {
-                        worked(t)
-                    } else {
-                    TextField("What to do", text: $text, axis: .vertical)
-                        .font(.ui(16.5)).foregroundStyle(Theme.text).tint(Theme.accent)
-                        .focused($focused)
-                        .disabled(locked)
-                        .padding(14)
-                        .background(Theme.raised, in: .rect(cornerRadius: 18, style: .continuous))
-                        .accessibilityIdentifier("task.text")
-                    if let a = t.attached { Text(a).font(.ui(13)).foregroundStyle(Theme.muted) }
-                    if let a = t.answer { said("Your answer", a) }
-                    if locked {
-                        Text("Claude is on it").font(.ui(15)).foregroundStyle(Theme.accent)
-                    } else {
-                        main(t)
-                        if !changed { more(t) }
-                    }
-                    steps(t)
-                    }
+                VStack(alignment: .leading, spacing: 18) {
+                    head(t)
+                    if t.status == .needsYou || t.status == .done { worked(t) } else { words(t) }
+                    if !editing { TaskHistory(task: t) }
                 }
                 .padding(.horizontal, 22)
-                .padding(.top, 28)
+                .padding(.top, 12)
                 .padding(.bottom, 20)
             }
         }
@@ -434,7 +325,7 @@ private struct TaskDetails: View {
         .scrollDismissesKeyboard(.immediately)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             // The same box as the chat's, with the microphone: an answer, or more to the task.
-            if let t = todo, !locked {
+            if let t = todo, !locked, !editing {
                 Composer(project: chat.meta.project, chatID: chat.id, busy: false, onSend: { s, _, _, _ in add(s, to: t) },
                          draftID: "task:" + id,
                          placeholderText: t.status == .new ? "Add to the task" : t.status == .done ? "Something to add" : "Your answer",
@@ -444,12 +335,115 @@ private struct TaskDetails: View {
                     .readable()
             }
         }
-        .ignoresSafeArea(.keyboard, edges: .bottom)
+        // The box follows the keyboard itself; a text being changed is kept over it by the system.
+        .ignoresSafeArea(editing ? [] : .keyboard, edges: .bottom)
         .background(Theme.surface)
         .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden(editing)
+        .toolbar { bar }
+        .onChange(of: locked) { _, now in if now { editing = false } }
         .onChange(of: todo == nil) { _, gone in if gone { dismiss() } }
         // Added to from the box, or changed on another device: what's shown follows, unless it's being edited.
-        .onChange(of: todo?.text) { _, new in if let new, !focused { text = new } }
+        .onChange(of: todo?.text) { _, new in if let new, !editing { text = new } }
+    }
+
+    /// The card's title and quiet line, larger, with its edge.
+    private func head(_ t: Todo) -> some View {
+        HStack(alignment: .top, spacing: 13) {
+            Capsule().fill(t.edge).frame(width: 4)
+            VStack(alignment: .leading, spacing: 7) {
+                if let title = t.title {
+                    Text(title).font(.ui(21, .semibold)).foregroundStyle(Theme.text)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                TaskMeta(task: t)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// One not done yet: its text, a field once it's tapped.
+    @ViewBuilder private func words(_ t: Todo) -> some View {
+        if editing {
+            TextField("What to do", text: $text, axis: .vertical)
+                .font(.ui(16.5)).foregroundStyle(Theme.text).tint(Theme.accent)
+                .focused($focused)
+                .padding(14)
+                .background(Theme.raised, in: .rect(cornerRadius: 18, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Theme.violet.opacity(0.7)))
+                .accessibilityIdentifier("task.edit")
+                .onAppear { focused = true }
+        } else if !t.text.isEmpty {
+            Text(t.text).font(.ui(16.5)).lineSpacing(3).foregroundStyle(Theme.text)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+                .onTapGesture { edit() }
+                .accessibilityIdentifier("task.text")
+        }
+        if let a = t.attached { Text(a).font(.ui(13)).foregroundStyle(Theme.muted) }
+        if let a = t.answer { said("Your answer", a) }
+    }
+
+    private func edit() {
+        guard !locked, let t = todo, t.status == .new else { return }
+        text = t.text
+        editing = true
+    }
+
+    /// Cancel and Save while the text is changed; else what can be done with the task.
+    @ToolbarContentBuilder private var bar: some ToolbarContent {
+        if editing {
+            ToolbarItem(placement: .topBarLeading) {
+                Button("Cancel") { focused = false; editing = false }
+                    .font(.ui(16)).tint(Theme.muted).accessibilityIdentifier("task.cancel")
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Save") {
+                    let new = trimmed, was = todo?.text
+                    focused = false
+                    editing = false
+                    if new != was { run { await chat.editTodo(id, text: new) } }
+                }
+                .font(.ui(16, .semibold)).tint(Theme.accent)
+                .disabled(trimmed.isEmpty && todo?.attached == nil)
+                .accessibilityIdentifier("task.save")
+            }
+        } else if let t = todo {
+            ToolbarItem(placement: .topBarTrailing) { menu(t) }
+        }
+    }
+
+    private func menu(_ t: Todo) -> some View {
+        Menu {
+            if t.status == .new {
+                if canStart {
+                    Button("Start", systemImage: "play") { start(nil) }
+                    Button("Start in this conversation", systemImage: "text.bubble") { start(true) }
+                    Button("Start in a new session", systemImage: "sparkles") { start(false) }
+                    Divider()
+                }
+                if canFollow || t.follows == true {
+                    Toggle("Continues the previous one", systemImage: "arrow.turn.down.right",
+                           isOn: Binding(get: { t.follows == true }, set: { on in run { await chat.setTodoFollows(id, on) } }))
+                }
+                Button("Edit", systemImage: "pencil") { edit() }
+            }
+            if let k = t.key {
+                Button("Copy \(k)", systemImage: "doc.on.doc") { UIPasteboard.general.string = k; Haptics.done() }
+            }
+            if !locked {
+                Divider()
+                Button("Delete", systemImage: "trash", role: .destructive) {
+                    dismiss()
+                    run { await chat.deleteTodo(id) }
+                }
+            }
+        } label: {
+            Image(systemName: "ellipsis").font(.ui(16, .semibold)).foregroundStyle(Theme.text)
+        }
+        .accessibilityLabel("More")
+        .accessibilityIdentifier("task.menu")
     }
 
     /// One that needs the user, or is done: what Claude says, and the field to answer or add.
@@ -466,16 +460,8 @@ private struct TaskDetails: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("task.words")
-        steps(t)
         if !t.text.isEmpty { said(t.talk == true ? "You wrote" : "The task", t.text) }
         if let a = t.attached { Text(a).font(.ui(13)).foregroundStyle(Theme.muted) }
-        Button {
-            dismiss()
-            run { await chat.deleteTodo(id) }
-        } label: { line("Delete", "trash", Theme.red) }
-            .buttonStyle(.plain)
-            .background(Theme.raised, in: .rect(cornerRadius: 18, style: .continuous))
-            .accessibilityIdentifier("task.delete")
     }
 
     private func send(_ s: String) {
@@ -507,86 +493,6 @@ private struct TaskDetails: View {
         }
     }
 
-    /// What Claude did, as it logged it.
-    @ViewBuilder private func steps(_ t: Todo) -> some View {
-        if let list = t.steps, !list.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Steps").font(.ui(13.5, .medium)).foregroundStyle(Theme.muted)
-                ForEach(Array(list.enumerated()), id: \.offset) { _, s in
-                    HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        Text(TimeStamp.clock(s.date)).font(.ui(12.5).monospacedDigit()).foregroundStyle(Theme.faint)
-                        Text(s.text).font(.ui(14.5)).foregroundStyle(Theme.text)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-            }
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("task.steps")
-        }
-    }
-
-    /// Start, or Save once the text is changed.
-    private func main(_ t: Todo) -> some View {
-        let off = changed ? trimmed.isEmpty && t.attached == nil : !canStart
-        return Button {
-            if changed {
-                focused = false
-                let new = trimmed
-                run { await chat.editTodo(id, text: new) }
-            } else { start(nil) }
-        } label: {
-            Label(changed ? "Save" : canStart ? "Start" : "Claude is working", systemImage: changed ? "checkmark" : "play.fill")
-                .font(.ui(16, .semibold)).foregroundStyle(off ? Theme.muted : Theme.ground)
-                .frame(maxWidth: .infinity).frame(height: 48)
-                .background(off ? AnyShapeStyle(Theme.raised) : AnyShapeStyle(Theme.aurora), in: Capsule())
-        }
-        .buttonStyle(.plain)
-        .disabled(off)
-        .accessibilityIdentifier(changed ? "task.save" : "task.begin")
-    }
-
-    private func more(_ t: Todo) -> some View {
-        VStack(spacing: 0) {
-            if canFollow || t.follows == true {
-                Toggle(isOn: Binding(get: { t.follows == true }, set: { on in run { await chat.setTodoFollows(id, on) } })) {
-                    line("Continues the previous one", "arrow.turn.down.right", Theme.text)
-                }
-                .tint(Theme.accent.opacity(0.7))
-                .padding(.trailing, 14)
-                .accessibilityIdentifier("task.follows")
-                divider
-            }
-            if canStart {
-                Button { start(true) } label: { line("Start in this conversation", "text.bubble", Theme.text) }
-                divider
-                Button { start(false) } label: { line("Start in a new session", "sparkles", Theme.text) }
-                divider
-            }
-            Button {
-                dismiss()
-                run { await chat.deleteTodo(id) }
-            } label: { line("Delete", "trash", Theme.red) }
-                .accessibilityIdentifier("task.delete")
-        }
-        .buttonStyle(.plain)
-        .background(Theme.raised, in: .rect(cornerRadius: 18, style: .continuous))
-    }
-
-    private var divider: some View {
-        Rectangle().fill(Theme.line).frame(height: 1).padding(.leading, 50)
-    }
-
-    private func line(_ title: String, _ icon: String, _ color: Color) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: icon).font(.ui(15)).frame(width: 24)
-            Text(title).font(.ui(15.5)).padding(.vertical, 6)
-            Spacer(minLength: 0)
-        }
-        .foregroundStyle(color)
-        .padding(.horizontal, 14)
-        .frame(minHeight: 48)
-        .contentShape(Rectangle())
-    }
 }
 
 extension View {

@@ -380,11 +380,15 @@ func (c *Chat) claudeAdds(text string) (string, error) {
 	t := Todo{ID: newUUID(), Text: text, Created: time.Now().UnixMilli(), By: "claude"}
 	t.event(evAdded, "claude")
 	c.todos = append(c.todos, t)
+	c.saveTasks() // gives it its key
+	t = c.todos[len(c.todos)-1]
+	card := t.short()
+	c.put(&Item{ID: "task-" + t.ID, Kind: "task", Todo: &card})
 	c.todosChanged()
 	if needsTitle(t.Text) {
 		go c.titleTodo(t.ID, t.Text)
 	}
-	return "Added to the end of the task list. Go on with your own.", nil
+	return "Added to the end of the task list as " + t.Key + ". Go on with your own work.", nil
 }
 
 // gitBranch is the branch the folder is on: "" without git or on no branch.
@@ -479,6 +483,8 @@ func allTasks() []TaskRow {
 // short is the task for a row: its texts clipped, nothing the row doesn't show.
 func (t Todo) short() Todo {
 	t.Text, t.Skipped, t.Result = clip(t.Text, 300), clip(t.Skipped, 600), clip(t.Result, 400)
-	t.Steps, t.Events, t.Runs, t.Session, t.Brief, t.Thumb, t.Asked = nil, nil, nil, nil, "", "", ""
+	t.Steps = t.steps() // the last one: what it's at
+	t.Steps = t.Steps[max(0, len(t.Steps)-1):]
+	t.Events, t.Runs, t.Session, t.Brief, t.Thumb, t.Asked = nil, nil, nil, "", "", ""
 	return t
 }

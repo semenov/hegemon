@@ -20,7 +20,7 @@ import (
 
 type Item struct {
 	ID    string    `json:"id"`
-	Kind  string    `json:"kind"` // user | text | thinking | tool | ask | notice | turn | compact
+	Kind  string    `json:"kind"` // user | text | thinking | tool | ask | notice | turn | compact | task
 	Text  string    `json:"text,omitempty"`
 	State string    `json:"state,omitempty"`
 	TS    time.Time `json:"ts"`
@@ -32,6 +32,8 @@ type Item struct {
 	// user: written by Claude elsewhere, "Moved from hegemon"; notice: the chat it links to (focus.go)
 	From string `json:"from,omitempty"`
 	Chat string `json:"chat,omitempty"`
+	// task: one Claude added here, as it is now (showTasks, tasks.go)
+	Todo *Todo `json:"todo,omitempty"`
 	// tool and ask
 	Tool     string          `json:"tool,omitempty"`
 	ToolID   string          `json:"tool_id,omitempty"`

@@ -38,7 +38,7 @@ on the same code is what "Continues the previous one" is for.
 1. ~~Tasks belong to a project, not a chat: a store of their own on the Mac, full history, an id each.~~ Built Dec 23
    (`backend/tasks.go`; `docs/projects-list.md`, The task store). The id is `hgm-k7f3xq`, not #1, #2: the user's call (below).
 2. A task's page as an issue: status, the text, a timeline (Claude's steps and comments, the user's answers, the result,
-   the commit or branch), and "Session" to open its whole transcript as a chat (read, or go on).
+   the commit or branch; built Dec 23 but for the commits), and "Session" (not yet) to open its whole transcript as a chat (read, or go on).
 3. The main screen: a "Today" block (done today, in progress, next, needs you) with counts, into a project's tasks or a task.
 4. Every task in its own session, by hand too (no longer into the current conversation); a task that plainly continues the
    one before stays in its session.

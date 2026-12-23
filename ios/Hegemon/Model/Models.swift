@@ -61,7 +61,7 @@ extension JSONEncoder {
 
 struct Item: Codable, Identifiable, Equatable, Sendable {
     var id: String
-    var kind: String // user | text | thinking | tool | ask | notice | turn | compact
+    var kind: String // user | text | thinking | tool | ask | notice | turn | compact | task
     var text: String?
     var state: String?
     var ts: Date?
@@ -92,9 +92,11 @@ struct Item: Codable, Identifiable, Equatable, Sendable {
     var summary: String?
     /// tool: run in the background (a command or an agent), and how that went.
     var bg: Background?
+    /// task: one Claude added in this chat, as it is now.
+    var todo: Todo?
 
     enum CodingKeys: String, CodingKey {
-        case id, kind, text, state, ts, images, files, secrets, from, chat, tool, input, result, pictures, parent, answer, error, summary, turns, bg
+        case id, kind, text, state, ts, images, files, secrets, from, chat, tool, input, result, pictures, parent, answer, error, summary, turns, bg, todo
         case toolId = "tool_id", inputRaw = "input_raw", requestId = "request_id"
         case durationMs = "duration_ms", costUsd = "cost_usd"
     }
@@ -151,6 +153,12 @@ struct AutoMode: Codable, Equatable, Sendable {
 
 /// A task put aside for later in a chat, "Tasks" (backend/todos.go): Claude doesn't see it until
 /// it's started.
+struct TaskEvent: Codable, Equatable, Sendable {
+    var at: Double
+    var kind: String
+    var text: String?
+}
+
 struct Todo: Codable, Equatable, Sendable, Identifiable {
     var id: String
     /// What it's known by in texts, logs and commits: hgm-k7f3xq (backend/tasks.go).
@@ -180,6 +188,8 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
     var waits: String?
     /// What Claude logged on the way.
     var steps: [TaskStep]?
+    /// All that happened with it (backend/tasks.go); not in the list of all projects.
+    var events: [TaskEvent]?
     /// What came of it, and when (unix ms).
     var result: String?
     var done: Double?

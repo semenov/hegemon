@@ -112,6 +112,7 @@ func (c *Chat) doneList() []Todo {
 // todosChanged saves the tasks and shows them. Caller holds c.mu.
 func (c *Chat) todosChanged() {
 	c.saveTasks()
+	c.showTasks()
 	list, done := c.todoList(), c.doneList()
 	c.emit(Event{Op: "todos", Todos: &list, DoneTodos: &done})
 	listChanged()

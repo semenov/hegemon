@@ -47,57 +47,11 @@ struct AllTasksView: View {
                 .listRowBackground(Color.clear).listRowSeparator(.hidden)
                 .accessibilityIdentifier("all.section.\(name)")
             ForEach(list) { r in
-                Button { Haptics.tap(); open(r.chat, r.todo.id) } label: { AllTaskRow(row: r) }
+                Button { Haptics.tap(); open(r.chat, r.todo.id) } label: { TaskCard(task: r.todo, project: r.project) }
                     .buttonStyle(.plain)
                     .listRowBackground(Color.clear).listRowSeparator(.hidden)
                     .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 16))
                     .accessibilityIdentifier("all.task")
-            }
-        }
-    }
-}
-
-private struct AllTaskRow: View {
-    let row: TaskRow
-    private var t: Todo { row.todo }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(row.project).font(.ui(13, .semibold)).foregroundStyle(Theme.violet).lineLimit(1)
-            Text(t.title ?? t.text).font(.ui(16, t.title == nil ? .regular : .semibold)).foregroundStyle(Theme.text)
-                .lineLimit(2).multilineTextAlignment(.leading)
-            if let why = t.skipped {
-                Text(MD.plain(QuickReplies.question(why)?.question ?? why))
-                    .font(.ui(13.5)).foregroundStyle(Theme.attention).lineLimit(3)
-            } else if let r = t.result, !r.isEmpty {
-                Text(MD.plain(r)).font(.ui(13.5)).foregroundStyle(Theme.muted).lineLimit(2)
-            }
-            status.font(.ui(12.5)).lineLimit(1)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 16).padding(.vertical, 12)
-        .background(Theme.raised, in: .rect(cornerRadius: 18, style: .continuous))
-        .contentShape(Rectangle())
-    }
-
-    @ViewBuilder private var status: some View {
-        HStack(spacing: 5) {
-            switch t.status {
-            case .running: Text(t.starting == true ? "Starts in a new session" : "Claude is on it").foregroundStyle(Theme.accent)
-            case .done:
-                Image(systemName: "checkmark").foregroundStyle(Theme.accent)
-                Text(t.done.map { Date(timeIntervalSince1970: $0 / 1000).short } ?? "").foregroundStyle(Theme.faint)
-            case .needsYou:
-                Text(t.failed == true ? "Didn't go through" : "Waits for your answer").foregroundStyle(Theme.attention)
-            case .new:
-                if t.answer != nil {
-                    Text("Answered: it's next").foregroundStyle(Theme.accent)
-                } else if t.waits != nil {
-                    Text("Waits for the one it continues").foregroundStyle(Theme.violet)
-                } else {
-                    if t.by == "claude" { Text("Found by Claude ·").foregroundStyle(Theme.violet) }
-                    Text(t.date?.short ?? "").foregroundStyle(Theme.faint)
-                }
             }
         }
     }

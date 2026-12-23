@@ -17,7 +17,7 @@ final class TaskScreen: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         Tasks.shot(app, "key-list")
         row.tap()
-        let key = app.staticTexts["task.key"]
+        let key = app.staticTexts.matching(identifier: "task.key").firstMatch
         XCTAssertTrue(key.waitForExistence(timeout: 5))
         XCTAssertTrue(key.label.hasPrefix("hgm-") && key.label.count == 10, key.label)
         sleep(1)
@@ -69,12 +69,51 @@ final class TaskScreen: XCTestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.19)).tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3), "the page's keyboard stayed")
         Tasks.shot(app, "page-down")
-        // The task's own text still takes a tap.
-        let text = app.descendants(matching: .any)["task.text"].firstMatch
-        XCTAssertFalse((text.value as? String ?? "").isEmpty, "\(text.value ?? "")")
+        // Its text turns into a field on a tap; Cancel leaves it as it was.
+        let text = app.staticTexts["task.text"]
+        let was = text.label
         text.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 3), "the text didn't take focus")
+        app.typeText("zzz")
         sleep(1)
-        XCTAssertTrue(app.keyboards.firstMatch.exists, "the keyboard went at once")
+        Tasks.shot(app, "edit")
+        app.buttons["task.cancel"].tap()
+        XCTAssertTrue(text.waitForExistence(timeout: 3))
+        XCTAssertEqual(text.label, was)
+        app.buttons["task.menu"].tap()
+        sleep(1)
+        Tasks.shot(app, "menu")
+    }
+
+    /// A swipe to the right offers Start, on a task that waits. TOWER_CHAT=<an idle chat with a new task>.
+    func testSwipe() throws {
+        guard let chat = ProcessInfo.processInfo.environment["TOWER_CHAT"] else { throw XCTSkip("TOWER_CHAT not set") }
+        let app = XCUIApplication()
+        app.launchArguments = ["-openChat", chat]
+        app.launch()
+        let open = app.buttons["tasks.open"]
+        XCTAssertTrue(open.waitForExistence(timeout: 20))
+        open.tap()
+        let row = app.descendants(matching: .any).matching(identifier: "task.row").firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.swipeRight(velocity: .slow)
+        XCTAssertTrue(app.buttons["Start"].waitForExistence(timeout: 3), "no Start")
+        Tasks.shot(app, "swipe")
+    }
+
+    /// A card in the chat opens its task. TOWER_CHAT=<a chat where Claude added one>.
+    func testChatCard() throws {
+        guard let chat = ProcessInfo.processInfo.environment["TOWER_CHAT"] else { throw XCTSkip("TOWER_CHAT not set") }
+        let app = XCUIApplication()
+        app.launchArguments = ["-openChat", chat]
+        app.launch()
+        let card = app.buttons["chat.task"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 20), "no card")
+        sleep(2)
+        Tasks.shot(app, "chat-card")
+        card.tap()
+        XCTAssertTrue(app.buttons["task.menu"].waitForExistence(timeout: 5), "a tap didn't open it")
+        sleep(1)
+        Tasks.shot(app, "chat-card-page")
     }
 }

@@ -121,3 +121,39 @@ func TestFindKeys(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+// A task Claude adds shows in the chat as a card, which follows it.
+func TestTaskCard(t *testing.T) {
+	emptyState(t)
+	r := newAutoRig(t)
+	if out, err := r.command("add", "Tidy the README"); err != nil || !strings.Contains(out, "hgm-") {
+		t.Fatal(out, err)
+	}
+	card := func() Item {
+		r.c.mu.Lock()
+		defer r.c.mu.Unlock()
+		for _, it := range r.c.items {
+			if it.Kind == "task" {
+				return *it
+			}
+		}
+		return Item{}
+	}
+	c := card()
+	if c.Todo == nil || c.Todo.Text != "Tidy the README" || !strings.HasPrefix(c.Todo.Key, "hgm-") || c.State != "" {
+		t.Fatalf("%+v", c)
+	}
+	id := c.Todo.ID
+	r.call("POST", "auto", map[string]any{"on": true})
+	waitFor(t, "running", func() bool { return card().Todo.Running })
+	r.command("step", "Read it")
+	if s := card().Todo.Steps; len(s) != 1 || s[0].Text != "Read it" {
+		t.Fatalf("%+v", s)
+	}
+	r.report("done", "Tidied")
+	waitFor(t, "done", func() bool { return card().Todo.Done > 0 && card().Todo.Result == "Tidied" })
+	r.call("DELETE", "todos?todo="+id, nil)
+	if c := card(); c.State != "deleted" || c.Todo.Result != "Tidied" {
+		t.Fatalf("%+v", c)
+	}
+}

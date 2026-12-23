@@ -32,6 +32,16 @@ final class Tasks: XCTestCase {
         XCTAssertTrue(app.buttons["tasks.close"].waitForNonExistence(timeout: 5))
     }
 
+    /// Starts the first task that waits: a swipe to the right, then Start. Waits until it can.
+    static func start(_ app: XCUIApplication, timeout: Double = 60) {
+        let row = app.descendants(matching: .any).matching(identifier: "task.row").firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        let ready = app.staticTexts["To start just one, swipe it right."]
+        XCTAssertTrue(ready.waitForExistence(timeout: timeout), "it can't start")
+        row.swipeRight()
+        app.buttons["Start"].firstMatch.tap()
+    }
+
     static func back(_ app: XCUIApplication) {
         app.navigationBars.buttons.firstMatch.tap()
         sleep(1)
@@ -72,15 +82,15 @@ final class Tasks: XCTestCase {
         more.tap()
         app.typeText("in the second paragraph")
         app.buttons["composer.send.task"].tap()
-        let both = NSPredicate(format: "value == %@", "Fix the typo in the README\n\nin the second paragraph")
-        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: both, object: text)], timeout: 10), .completed, "\(text.value ?? "")")
+        let both = NSPredicate(format: "label == %@", "Fix the typo in the README\n\nin the second paragraph")
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: both, object: text)], timeout: 10), .completed, text.label)
         // And by hand in the text.
-        text.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.9)).tap()
+        text.tap()
         sleep(1)
         app.typeText(", please")
         Self.shot(app, "edit")
         app.buttons["task.save"].tap()
-        XCTAssertTrue(app.buttons["task.begin"].waitForExistence(timeout: 5), "not saved")
+        XCTAssertTrue(app.buttons["task.menu"].waitForExistence(timeout: 5), "not saved")
         Self.back(app)
         let first = app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "Fix the typo in the README")).firstMatch
         let second = app.staticTexts["Say only the word \(word)"]
@@ -92,12 +102,10 @@ final class Tasks: XCTestCase {
         XCTAssertLessThan(second.frame.minY, first.frame.minY, "it didn't move")
 
         first.tap()
-        app.buttons["task.delete"].tap()
+        app.buttons["task.menu"].tap()
+        app.buttons["Delete"].tap()
         XCTAssertTrue(first.waitForNonExistence(timeout: 5))
-        let start = app.buttons["task.start"].firstMatch
-        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: start)
-        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 60), .completed)
-        start.tap()
+        Self.start(app)
         sleep(2)
         XCTAssertTrue(app.buttons["tasks.close"].waitForNonExistence(timeout: 120), "the task didn't start")
         XCTAssertTrue(app.staticTexts["From tasks"].waitForExistence(timeout: 10))
@@ -134,13 +142,13 @@ final class Tasks: XCTestCase {
         row.tap()
         let text = app.descendants(matching: .any)["task.text"].firstMatch
         XCTAssertTrue(text.waitForExistence(timeout: 5))
-        let before = (text.value as? String ?? "").count
+        let before = text.label.count
         app.buttons["composer.mic.task"].tap()
         XCTAssertTrue(discard.waitForExistence(timeout: 5))
         sleep(9)
         app.buttons["composer.send.task"].tap()
-        let longer = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value.length > %d", before + 20), object: text)
-        XCTAssertEqual(XCTWaiter.wait(for: [longer], timeout: 30), .completed, "nothing added: \(text.value ?? "")")
+        let longer = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label.length > %d", before + 20), object: text)
+        XCTAssertEqual(XCTWaiter.wait(for: [longer], timeout: 30), .completed, "nothing added: \(text.label)")
         sleep(1)
         Self.shot(app, "more")
     }
@@ -161,16 +169,13 @@ final class Tasks: XCTestCase {
         send.tap()
         sleep(1)
         Self.add(app, "Add 1 to that number and say only the sum")
-        let start = app.buttons["task.start"].firstMatch
-        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: start)], timeout: 60), .completed)
-        start.tap()
+        Self.start(app)
         let sum = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", "\(n + 1)", "\(n + 1)")).firstMatch
         XCTAssertTrue(sum.waitForExistence(timeout: 60), "no sum")
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "for now is \(n)")).firstMatch.exists)
 
         Self.add(app, "Write moon.py: the moon's phase for a given date, no libraries, and a few tests in test_moon.py")
-        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: start)], timeout: 60), .completed)
-        start.tap()
+        Self.start(app)
         let old = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "for now is \(n)")).firstMatch
         XCTAssertTrue(old.waitForNonExistence(timeout: 90), "it stayed in this conversation")
         XCTAssertTrue(app.staticTexts["From tasks"].waitForExistence(timeout: 20))
@@ -211,14 +216,12 @@ final class Tasks: XCTestCase {
         send.tap()
         XCTAssertTrue(app.staticTexts["Run the command: sleep 25"].waitForExistence(timeout: 5), "a tap didn't send")
         Self.add(app, "Something else")
-        let start = app.buttons["task.start"].firstMatch
-        XCTAssertTrue(start.waitForExistence(timeout: 5))
-        XCTAssertFalse(start.isEnabled, "it can start while Claude works")
+        let ready = app.staticTexts["To start just one, swipe it right."]
+        XCTAssertFalse(ready.exists, "it can start while Claude works")
         Self.shot(app, "busy")
         Self.close(app)
         XCTAssertFalse(app.staticTexts["Something else"].exists, "it went to the chat")
         app.buttons["tasks.open"].tap()
-        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: start)
-        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 60), .completed)
+        XCTAssertTrue(ready.waitForExistence(timeout: 60))
     }
 }

@@ -10,7 +10,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -349,8 +351,69 @@ func (t Todo) steps() []TaskStep {
 
 // forApp is the task as the app's lists get it: the steps, not the whole timeline and runs.
 func (t Todo) forApp() Todo {
-	t.Steps, t.Events, t.Runs = t.steps(), nil, nil
+	t.Steps, t.Runs = t.steps(), nil
+	ev := make([]TaskEvent, len(t.Events))
+	for i, e := range t.Events {
+		if e.Kind == evEdited { // the whole text each time; the page shows it once
+			e.Text = ""
+		}
+		e.Text = clip(e.Text, 600)
+		ev[i] = e
+	}
+	t.Events = ev
 	return t
+}
+
+// showTasks brings the cards of tasks added in this chat up to date. Each keeps the task as it was
+// last, so it still shows when the task is off the app's list; State then says why: "chat" (started
+// by hand in the conversation) or "deleted". Caller holds c.mu.
+func (c *Chat) showTasks() {
+	for _, it := range slices.Clone(c.items) {
+		if it.Kind != "task" || it.Todo == nil {
+			continue
+		}
+		now, state := *it.Todo, ""
+		if i := c.todoAt(it.Todo.ID); i >= 0 {
+			now = c.todos[i].short()
+		} else if i := slices.IndexFunc(c.doneTodos, func(t Todo) bool { return t.ID == it.Todo.ID }); i >= 0 {
+			now = c.doneTodos[i].short()
+		} else if state = "deleted"; storedStatus(now.ID) == stChat {
+			state = "chat"
+		}
+		if state != it.State || !reflect.DeepEqual(now, *it.Todo) {
+			next := *it
+			next.Todo, next.State = &now, state
+			c.put(&next)
+		}
+	}
+}
+
+func storedStatus(id string) string {
+	taskStore.Lock()
+	defer taskStore.Unlock()
+	loadTasks()
+	if t := taskStore.byID[id]; t != nil {
+		return t.Status
+	}
+	return ""
+}
+
+// tasksPrompt tells Claude in a project's chat that it can put work aside as a task (the user,
+// Dec 23: a task the chat makes should show there as a card).
+const tasksPrompt = `The project has a task list in Hegemon, done one after another in sessions of their own. When the user asks to put something aside, to make a task of it or to do it later, or agrees to your offer to, add it, one command per task:
+
+hegemon task add <<'EOF'
+<the task, in the user's language, with what a session that knows nothing of this conversation needs to know>
+EOF
+
+The app shows the new task in the chat as a card with its text, so don't repeat it in your answer. Don't add tasks the user didn't ask for (in auto mode its own rules say when to). Each task has an ID like hgm-k7f3xq; use it when you mention one.`
+
+// tasksPart: not in Planning, which hands work to the projects' chats instead.
+func (c *Chat) tasksPart() string {
+	if c.isPlanning() {
+		return ""
+	}
+	return "\n\n" + tasksPrompt
 }
 
 // ---- moving the tasks out of the chats' files (Dec 23, once) ----

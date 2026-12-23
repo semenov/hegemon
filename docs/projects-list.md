@@ -225,12 +225,23 @@
   chat's file before `testTasks` again.
   `TestTodos`, `TestTodoDecide`; `Tasks` drives it (`testDecides`: real Claude keeps a follow-up here and moves another task) (`TEST_RUNNER_TOWER_CHAT=<an idle chat with an answer and no tasks>`).
 
+- The task's card (`Views/TaskCard.swift`; the user, Dec 23, evening: one look everywhere): the same in all projects' list, a
+  project's, and the chat. Of three (`tools/task-card-drafts`) they picked the colored edge: title and text on top, to scan;
+  state, time and ID on a quiet line below, the project's name over the title only where projects are mixed. No play button ("what is
+  it, and why does it push everything aside"): they mean to use auto mode. One alone starts by a swipe to the right or from its page's
+  menu. The grip is on the last line, so it moves nothing. This replaces what's said of rows, play and grips below.
+  - The page: the card's head larger, the text as plain text, a field only after a tap on it (Cancel, Save at the top), the
+    history (`TaskHistory`, from `events`), all else in the ••• menu. No big Start: it took all the attention.
+  - In the chat: a task Claude adds (`hegemon task add`) puts an item of kind `task` with the task in it, kept up to date by
+    `showTasks`; it stays as it was last once the task is deleted or off the list. A tap opens the page.
+  - Claude in a project's chat is told of `hegemon task add` since then (`tasksPrompt`, `promptRev` 4; not in Planning), only for
+    what the user asks to put aside. Real Claude did it. `TestTaskCard`, `TaskScreen/testChatCard`, `testSwipe`.
 - The task store (`backend/tasks.go`; the user asked, Dec 23, step 1 of the plan's "Next"): a task belongs to its project
   (`folderKey`: `hegemon`, `idea/<name>`, "" for Planning), one file each in `<state>/tasks/<key>.json`, kept with its whole
   history: no limit of 30 done or 40 steps. The chat still holds its project's open and done tasks in memory
   (`c.todos`, `c.doneTodos`) and works on them as before; `todosChanged` writes them (`saveTasks`, only what changed), the
   chat's file no longer has them. The app's list still gets the last 30 done (`doneList`), and steps made from the timeline (`forApp`).
-  - Key `hgm-k7f3xq` (why: `docs/tasks-plan.md`), shown on the task's page, a long press copies it; Claude is told it with the task
+  - Key `hgm-k7f3xq` (why: `docs/tasks-plan.md`), on the card's last line, copied from the page's menu; Claude is told it with the task
     and puts `Task: <key>` in its commits (`keyNote`). `findKeys` finds them in text, not inside base64.
   - Timeline (`events`): added (by `claude`, or `talk`), edited, started, step, asked, failed, answered, done, reopened, chat.
   - Runs (`runs`): each go at the task, its session, how it ended, and per git repository in the folder (the folder itself,
