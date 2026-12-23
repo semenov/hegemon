@@ -1,0 +1,104 @@
+import XCTest
+
+/// Task keys in text open the task, and Back leads to where the tap was. On a server staged by
+/// tools/stage-task-links.py. TOWER_CHAT=<hegemon's chat there>; TOWER_SHOTS=<dir>.
+final class TaskLinks: XCTestCase {
+    private var app: XCUIApplication!
+
+    override func setUp() { continueAfterFailure = false }
+
+    private func link(_ key: String, _ n: Int = 0) -> XCUIElement { app.links.matching(NSPredicate(format: "label ==[c] %@", key)).element(boundBy: n) }
+
+    /// Opens a key's task, checks it's that one with these words on the page.
+    private func open(_ l: XCUIElement, _ key: String, _ words: String, depth: Int = 1) {
+        XCTAssertTrue(l.waitForExistence(timeout: 8), "no link \(key)")
+        l.tap()
+        let shown = app.staticTexts.matching(NSPredicate(format: "identifier == 'task.key' AND label == %@", key)).firstMatch
+        XCTAssertTrue(shown.waitForExistence(timeout: 8), "\(key) didn't open")
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", words)).firstMatch.waitForExistence(timeout: 5), "not its page")
+        sleep(1)
+        Tasks.shot(app, "link-\(key)-\(depth)")
+    }
+
+    private func back() {
+        let b = app.buttons.matching(identifier: "task.back")
+        b.element(boundBy: b.count - 1).tap()
+        sleep(1)
+    }
+
+    func testLinks() throws {
+        guard let chat = ProcessInfo.processInfo.environment["TOWER_CHAT"] else { throw XCTSkip("TOWER_CHAT not set") }
+        app = XCUIApplication()
+        app.launchArguments = ["-openChat", chat]
+        app.launch()
+        XCTAssertTrue(app.buttons["tasks.open"].waitForExistence(timeout: 20))
+        sleep(3)
+        Tasks.shot(app, "links")
+        print("LINKS", app.links.allElementsBoundByIndex.map(\.label))
+        open(link("hgm-r4wq8n"), "hgm-r4wq8n", "Напоминания на часах")
+        back()
+        XCTAssertTrue(app.buttons["tasks.open"].isHittable, "not in the chat")
+        // One the app doesn't have; from its page on to others, and back step by step.
+        open(link("hgm-oldabc"), "hgm-oldabc", "The oldest task")
+        let onPage = app.links.matching(NSPredicate(format: "label == 'hgm-m2xf7c'"))
+        open(onPage.element(boundBy: onPage.count - 1), "hgm-m2xf7c", "Своё хранилище", depth: 2)
+        back()
+        XCTAssertTrue(app.staticTexts["The oldest task"].firstMatch.isHittable, "not back on the page")
+        back()
+        XCTAssertTrue(app.buttons["tasks.open"].isHittable, "not in the chat")
+        // None: said so, and still in the chat.
+        link("hgm-zzzzzz").tap()
+        XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 8), "nothing said")
+        sleep(1)
+        Tasks.shot(app, "link-none")
+        app.alerts.buttons["OK"].tap()
+        sleep(1)
+        // The user's own message.
+        open(link("hgm-uuzmj6"), "hgm-uuzmj6", "Сообщать Claude")
+        back()
+        // Held: a menu with Copy.
+        link("hgm-r4wq8n").press(forDuration: 1.2)
+        sleep(1)
+        Tasks.shot(app, "link-menu")
+        XCTAssertTrue(app.buttons["Copy hgm-r4wq8n"].waitForExistence(timeout: 3), "no menu")
+    }
+
+    /// SwiftUI's own texts: the user's message, the history, a new task's text, where a tap beside the key
+    /// still edits. And a command with a key in it is copied whole, as before.
+    func testPlainTexts() throws {
+        guard let chat = ProcessInfo.processInfo.environment["TOWER_CHAT"] else { throw XCTSkip("TOWER_CHAT not set") }
+        app = XCUIApplication()
+        app.launchArguments = ["-openChat", chat]
+        app.launch()
+        XCTAssertTrue(app.buttons["tasks.open"].waitForExistence(timeout: 20))
+        sleep(2)
+        // The command is two lines above; `simctl pbpaste` then has it.
+        let site = app.links["the site"].firstMatch.frame
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 260, dy: site.midY - 61)).tap()
+        Tasks.shot(app, "link-command")
+        XCTAssertFalse(app.buttons["task.back"].waitForExistence(timeout: 1), "the command opened a task")
+        let mine = app.links.matching(NSPredicate(format: "label == 'hgm-uuzmj6'")).allElementsBoundByIndex.min { $0.frame.minY < $1.frame.minY }!
+        open(mine, "hgm-uuzmj6", "Сообщать Claude", depth: 3)
+        back()
+        open(link("hgm-oldabc"), "hgm-oldabc", "The oldest task")
+        let history = app.links.matching(NSPredicate(format: "label == 'hgm-r4wq8n'")).allElementsBoundByIndex.max { $0.frame.minY < $1.frame.minY }!
+        open(history, "hgm-r4wq8n", "Напоминания на часах", depth: 2)
+        back(); back()
+        app.buttons["tasks.open"].tap()
+        let row = app.descendants(matching: .any).matching(identifier: "task.row").element(boundBy: 2)
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        sleep(1)
+        row.tap()
+        let text = app.descendants(matching: .any)["task.text"]
+        XCTAssertTrue(text.waitForExistence(timeout: 5))
+        sleep(1)
+        let start = text.coordinate(withNormalizedOffset: .zero)
+        start.withOffset(CGVector(dx: 40, dy: 11)).tap()
+        XCTAssertTrue(app.buttons["task.back"].waitForExistence(timeout: 5), "the key in a new task's text didn't open")
+        sleep(1)
+        Tasks.shot(app, "link-from-text")
+        back()
+        start.withOffset(CGVector(dx: 200, dy: 11)).tap()
+        XCTAssertTrue(app.buttons["task.cancel"].waitForExistence(timeout: 3), "a tap beside the key doesn't edit")
+    }
+}

@@ -24,7 +24,10 @@ enum MacFiles {
                 guard let top = topController() else { return }
                 if ["md", "markdown", "mdown", "mkd"].contains(url.pathExtension.lowercased()),
                    let text = try? String(contentsOf: url, encoding: .utf8) {
-                    let doc = UIHostingController(rootView: MarkdownDoc(name: url.lastPathComponent, text: text, url: url))
+                    let doc = UIHostingController(rootView: Group {
+                        let view = MarkdownDoc(name: url.lastPathComponent, text: text, url: url)
+                        if let store = chat.store { view.taskLinks(chat).environment(store) } else { view }
+                    })
                     doc.view.backgroundColor = UIColor(Theme.ground)
                     doc.modalPresentationStyle = .pageSheet
                     doc.sheetPresentationController?.prefersGrabberVisible = true
@@ -43,6 +46,13 @@ enum MacFiles {
                 topController()?.present(alert, animated: true)
             }
         }
+    }
+
+    /// The pill for anything else that comes from the Mac; call what it returns to take it away.
+    static func wait(_ text: String) -> () -> Void {
+        let hud = Hud(text: text)
+        if let top = topController() { hud.show(in: top.view.window ?? top.view) }
+        return { hud.dismiss() }
     }
 
     nonisolated(unsafe) private static var sourceKey: UInt8 = 0

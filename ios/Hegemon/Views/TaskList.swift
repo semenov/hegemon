@@ -207,7 +207,7 @@ struct TaskList: View {
             }
         }
 .onAppear {
-            if let open, (chat.todos + chat.doneTodos).contains(where: { $0.id == open }) { shown = open }
+            if let open, chat.todo(open) != nil { shown = open }
         }
     }
 
@@ -317,13 +317,16 @@ private struct TaskDetails: View {
         self.canStart = canStart
         self.start = start
         self.run = run
-        _text = State(initialValue: (chat.todos + chat.doneTodos).first { $0.id == id }?.text ?? "")
+        _text = State(initialValue: chat.todo(id)?.text ?? "")
     }
 
     /// As it is now: gone once it's done.
-    private var todo: Todo? { (chat.todos + chat.doneTodos).first { $0.id == id } }
+    private var todo: Todo? { chat.todo(id) }
     private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var locked: Bool { todo?.running == true || todo?.starting == true }
+    private var locked: Bool { todo?.running == true || todo?.starting == true || apart }
+    /// Not in the chat's lists and not finished: found by its key while the chat is still loading, or it
+    /// left the list for the conversation long ago. Only to read.
+    private var apart: Bool { todo?.status != .done && !chat.todos.contains { $0.id == id } }
 
     var body: some View {
         ScrollView {
@@ -332,7 +335,7 @@ private struct TaskDetails: View {
                     head(t)
                     if t.status == .needsYou || t.status == .done { worked(t) } else { words(t) }
                     if !editing {
-                        if t.status == .new, let on = t.auto, t.go != true, t.answer == nil { auto(on) }
+                        if t.status == .new, !apart, let on = t.auto, t.go != true, t.answer == nil { auto(on) }
                         TaskCommits(task: t)
                         if t.work?.session == true { SessionRow(spent: t.work?.spent) { inSession = true } }
                         TaskHistory(task: t)
@@ -348,7 +351,7 @@ private struct TaskDetails: View {
         .scrollDismissesKeyboard(.immediately)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             // The same box as the chat's, with the microphone: an answer, or more to the task.
-            if let t = todo, !locked || t.room != nil, !editing {
+            if let t = todo, !apart, !locked || t.room != nil, !editing {
                 Composer(project: chat.meta.project, chatID: chat.id, busy: false, onSend: { s, _, _, _ in add(s, to: t) },
                          covered: inSession,
                          draftID: "task:" + id,
@@ -366,6 +369,7 @@ private struct TaskDetails: View {
         .navigationBarBackButtonHidden(editing)
         .toolbar { bar }
         .simultaneousGesture(edgeSwipe, isEnabled: alone && !editing)
+        .taskLinks(chat, current: id)
         .navigationDestination(isPresented: $inSession) { TaskSessionView(chat: chat, id: id) }
         .onChange(of: locked) { _, now in if now { editing = false } }
         .onChange(of: todo == nil) { _, gone in if gone { dismiss() } }
@@ -410,7 +414,7 @@ private struct TaskDetails: View {
                 .accessibilityIdentifier("task.edit")
                 .onAppear { focused = true }
         } else if !t.text.isEmpty {
-            Text(t.text).font(.ui(16.5)).lineSpacing(3).foregroundStyle(Theme.text)
+            LinkedText(t.text).font(.ui(16.5)).lineSpacing(3).foregroundStyle(Theme.text)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
@@ -469,7 +473,7 @@ private struct TaskDetails: View {
 
     private func menu(_ t: Todo) -> some View {
         Menu {
-            if t.status == .new {
+            if t.status == .new, !apart {
                 if canStart {
                     Button(chat.todos.contains { $0.status == .running } ? "Do it next" : "Start now", systemImage: "play") { start() }
                     Divider()
@@ -542,7 +546,7 @@ private struct TaskDetails: View {
     private func said(_ title: String, _ s: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title).font(.ui(13.5, .medium)).foregroundStyle(Theme.muted)
-            Text(s).font(.ui(15)).foregroundStyle(Theme.text).textSelection(.enabled)
+            LinkedText(s).font(.ui(15)).foregroundStyle(Theme.text).textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -551,7 +555,7 @@ private struct TaskDetails: View {
 
 extension View {
     /// The tasks: full screen on the phone, a sheet on the Mac (its window is the screen there).
-    @ViewBuilder func taskScreen<C: View>(item: Binding<TasksOpen?>, @ViewBuilder content: @escaping (TasksOpen) -> C) -> some View {
+    @ViewBuilder func taskScreen<T: Identifiable, C: View>(item: Binding<T?>, @ViewBuilder content: @escaping (T) -> C) -> some View {
         #if targetEnvironment(macCatalyst)
         sheet(item: item, content: content)
         #else

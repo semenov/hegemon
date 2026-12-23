@@ -296,7 +296,17 @@
   - The status `chat` is only on old tasks: until rooms, one started by hand went into the conversation and left the list.
     Delete removes its file. A project renamed or made from a sketch takes its tasks (`moveFolderState`); its folder put in
     the Trash leaves them under `trash/<key>@<time>`; a chat deleted alone leaves them to the folder's next chat.
-  - `GET /api/tasks?project=&status=&key=`: the store, whole, the latest first (nothing in the app uses it yet).
+  - `GET /api/tasks?project=&status=&key=`: the store, whole, the latest first. With `key` alone (`findTask`): that task as the app
+    shows it, and its project's `chat`; the app opens links with it.
+  - A key in a text is a link to the task (the user, Dec 24; `Views/TaskLinks.swift`): in answers, tables, the user's messages, a
+    task's text, result and history. `TaskKey.link` marks it as `hgm:<key>`; the text sets `TaskLinks.tapped` (an object in the
+    environment: a closure there would redraw every text), and `.taskLinks(chat)` on the screen opens the page over it, so Back is
+    where the tap was. Pages open over pages, not pushed: `TaskSessionView` drops its chat once it's covered.
+    - `code` that is only the key is a link; a key inside a longer one (a command) isn't, a tap still copies it whole. Held: Open, Copy.
+      Not links: tool cards' output, code blocks, thinking, cards.
+    - Not in the chat's lists (another project's, or past the last 30 done): fetched, kept in `ChatModel.found`; an unfinished one is
+      only to read until the chat has loaded. The other chat is opened `borrowed`: it doesn't count as read, and closes with the page. No such task: an alert.
+    - `TaskLinks` (UI tests), staged by `tools/stage-task-links.py` after `stage-tasks.py`.
   - Moved from the chats' files once at startup (`migrateTasks`; a copy of each file as it was in `chats/pre-tasks/`).
     On Dec 23 that was two new tasks of hegemon's chat. `TestTaskStore`, `TestTaskMigration`, `TestFindKeys`, `TaskScreen/testKey`.
 

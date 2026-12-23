@@ -285,12 +285,14 @@ struct ChatView: View {
             hideKeyboard()
             tasks = TasksOpen(task: id, fromCard: true)
         }
+        .taskLinks(chat)
         .taskScreen(item: $tasks) { t in
             TaskList(chat: chat, open: t.task, alone: t.fromCard) { e in
                 if tasks != nil { return false }
                 actionError = ActionError(title: "Couldn't do that", message: e)
                 return true
             }
+            .environment(store) // the Mac's sheets don't get it by themselves, and the page's box needs it
         }
         .alert("Couldn't rename", isPresented: Binding(get: { renameError != nil }, set: { if !$0 { renameError = nil } })) {
             Button("OK", role: .cancel) {}
@@ -575,7 +577,7 @@ struct UserBubble: View {
                     .accessibilityIdentifier("message.secret")
                 }
                 if let t = item.text, !t.isEmpty {
-                    Text(t)
+                    LinkedText(t)
                         .font(.ui(16.5))
                         .lineSpacing(3)
                         .foregroundStyle(Theme.text)
@@ -683,7 +685,7 @@ struct NoticeRow: View {
         let error = item.state == "error"
         return HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: error ? "exclamationmark.triangle" : "info.circle").font(.ui(12))
-            Text(item.text ?? "").font(.ui(13.5)).textSelection(.enabled)
+            LinkedText(item.text ?? "").font(.ui(13.5)).textSelection(.enabled)
         }
         .foregroundStyle(error ? Theme.red : Theme.muted)
         .frame(maxWidth: .infinity, alignment: error ? .leading : .center)

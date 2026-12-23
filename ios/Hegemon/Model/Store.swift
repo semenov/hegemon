@@ -190,9 +190,13 @@ final class AppStore {
     // MARK: Chats
 
     /// The model for a chat, subscribed while someone holds it.
-    func chat(_ id: String) -> ChatModel {
-        if let m = open[id]?.model { return m }
+    func chat(_ id: String, borrowed: Bool = false) -> ChatModel {
+        if let m = open[id]?.model {
+            if m.borrowed, !borrowed { m.borrowed = false; markRead(id) }
+            return m
+        }
         let m = ChatModel(id: id, store: self)
+        m.borrowed = borrowed
         if let s = chats.first(where: { $0.id == id }) {
             m.meta = ChatMeta(id: id, project: s.project, title: s.title, idea: s.idea, model: s.model, modelId: s.modelId, auto: s.auto)
         }
@@ -202,10 +206,37 @@ final class AppStore {
         return m
     }
 
+    /// Another project's chat, for a page of its task: what's unread in it stays so. True if it wasn't
+    /// open yet, and is to be closed with the page.
+    func borrow(_ id: String) -> (ChatModel, Bool) {
+        let new = open[id]?.model == nil
+        return (chat(id, borrowed: true), new)
+    }
+
+    /// A task by its key, of any project and age, and its project's chat; nil if there's none.
+    func findTask(_ key: String) async throws -> (todo: Todo, chat: String?)? {
+        struct Found: Decodable {
+            let todo: Todo
+            let project: String
+            let chat: String?
+            enum Keys: String, CodingKey { case project, chat }
+            init(from d: Decoder) throws {
+                todo = try Todo(from: d)
+                let c = try d.container(keyedBy: Keys.self)
+                project = try c.decode(String.self, forKey: .project)
+                chat = try c.decodeIfPresent(String.self, forKey: .chat)
+            }
+        }
+        let data = try await call("GET", "/api/tasks?key=\(key)")
+        guard let f = try Coding.decoder.decode([Found].self, from: data).first else { return nil }
+        // A server from before task links doesn't name the chat.
+        return (f.todo, f.chat ?? chats.first { ($0.idea == true ? "idea/" : "") + $0.project == f.project }?.id)
+    }
+
     /// Tells the Mac the chat was read: it's on the screen, the app in front. The list's mark
     /// goes at once here, without waiting for the Mac's list.
     func markRead(_ id: String) {
-        guard active, open[id]?.model != nil else { return }
+        guard active, let m = open[id]?.model, !m.borrowed else { return }
         if let i = chats.firstIndex(where: { $0.id == id }), chats[i].unread == true { chats[i].unread = false }
         Task { try? await call("POST", "/api/chats/\(id)/read") }
     }
@@ -556,6 +587,12 @@ final class ChatModel: Identifiable {
     var todos: [Todo] = []
     /// The finished ones, the latest first.
     var doneTodos: [Todo] = []
+    /// Tasks opened by their key which the lists above may not have: finished long ago, or the chat
+    /// is still loading.
+    var found: [String: Todo] = [:]
+    /// Open only for a page of its task: it isn't read by that.
+    @ObservationIgnored var borrowed = false
+    func todo(_ id: String) -> Todo? { (todos + doneTodos).first { $0.id == id } ?? found[id] }
     /// When one was added from here: the line above the composer lights up.
     var todoAdded: Date?
     /// A task whose card in the chat was tapped: the chat opens its page and clears this.
@@ -576,7 +613,7 @@ final class ChatModel: Identifiable {
     var partError: String?
 
     @ObservationIgnored private var index: [String: Int] = [:]
-    @ObservationIgnored private weak var store: AppStore?
+    @ObservationIgnored private(set) weak var store: AppStore?
     @ObservationIgnored private var ticker: FrameTicker?
 
     init(id: String, store: AppStore) {
@@ -1026,7 +1063,9 @@ final class ChatModel: Identifiable {
 
     func deleteTodo(_ todo: String) async -> String? {
         Haptics.tap()
-        return await todoCall("DELETE", "todos?todo=\(todo)")
+        let e = await todoCall("DELETE", "todos?todo=\(todo)")
+        if e == nil { found[todo] = nil }
+        return e
     }
 
     /// The user's word on a task that needs them, or something more on a finished one: it goes on

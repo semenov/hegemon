@@ -216,7 +216,7 @@ struct TaskHistory: View {
                         Text(when(l, after: l.id > 0 ? list[l.id - 1].date : nil))
                             .font(.ui(12.5).monospacedDigit()).foregroundStyle(Theme.faint)
                             .frame(minWidth: 40, alignment: .leading)
-                        Text(l.text).font(.ui(14.5)).foregroundStyle(l.color).lineLimit(4)
+                        LinkedText(l.text).font(.ui(14.5)).foregroundStyle(l.color).lineLimit(4)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }

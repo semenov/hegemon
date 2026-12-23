@@ -116,6 +116,7 @@
   A tap on `inline code` copies the whole span (the user couldn't select it: a long press picks
   one word, a path breaks at every slash): `.inlineCode` marks it in Prose, `PlainCopyTextView`
   flashes it mint with "Copied", as Telegram does with monospace. `CodeSelect` drives it
+  A task's key alone in `code` is a link instead (`docs/projects-list.md`, The task store).
   (`-demoTables YES -demoSelect YES`; `xcrun simctl pbpaste <sim>` shows what was copied).
 - Models.swift uses explicit CodingKeys: a snake_case decoding strategy would rewrite the keys of
   tool-input dictionaries.

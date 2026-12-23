@@ -116,7 +116,7 @@ struct QuestionBlock: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(MD.inline(question, codeSize: 15))
+            Text(TaskKey.link(MD.inline(question, codeSize: 15)))
                 .font(.ui(17, .medium))
                 .foregroundStyle(Theme.text)
                 .fixedSize(horizontal: false, vertical: true)

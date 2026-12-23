@@ -299,8 +299,39 @@ func storedTasks() []storedTask {
 	return out
 }
 
-// listTasks: GET /api/tasks?project=&status=&key=: tasks from the store, all of each's history.
+// foundTask is a task asked for by its key, as the app opens it from a link in a text.
+type foundTask struct {
+	storedTask
+	Chat string `json:"chat,omitempty"` // its project's; none if that's deleted
+}
+
+// findTask is the task with this key: an array of one, or an empty one.
+func findTask(key string) []foundTask {
+	out := []foundTask{}
+	for _, t := range storedTasks() {
+		if !strings.EqualFold(t.Key, key) {
+			continue
+		}
+		t.Todo = t.forApp()
+		f := foundTask{storedTask: t}
+		for _, c := range allChats() {
+			c.mu.Lock()
+			if !c.isRoom() && c.folderKey() == t.Project {
+				f.Chat = c.meta.ID
+			}
+			c.mu.Unlock()
+		}
+		out = append(out, f)
+	}
+	return out
+}
+
+// listTasks: GET /api/tasks?project=&status=&key=: tasks from the store, all of each's history; with a
+// key alone, that task as the app shows it.
 func listTasks(project, status, key string) (int, any) {
+	if key != "" && project == "" && status == "" {
+		return 200, findTask(key)
+	}
 	out := []storedTask{}
 	for _, t := range storedTasks() {
 		if project != "" && t.Project != project || status != "" && t.Status != status || key != "" && !strings.EqualFold(t.Key, key) {

@@ -79,7 +79,7 @@ struct TaskSessionView: View {
     @State private var follow = true
     @State private var window = ChatView.page
 
-    private var todo: Todo? { (chat.todos + chat.doneTodos).first { $0.id == id } }
+    private var todo: Todo? { chat.todo(id) }
 
     var body: some View {
         ScrollView {
@@ -129,6 +129,7 @@ struct TaskSessionView: View {
         }
         .ignoresSafeArea(.keyboard, edges: .bottom)
         .background(Theme.ground)
+        .taskLinks(chat)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .principal) {

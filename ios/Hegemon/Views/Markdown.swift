@@ -379,6 +379,7 @@ enum Prose {
             attrs[.font] = f
             out.append(NSAttributedString(string: str, attributes: attrs))
         }
+        TaskKey.link(out)
         return out
     }
 }
@@ -555,7 +556,7 @@ enum Clipboard {
                 if !heading, name.hasSuffix("-Bold") { t = "<b>\(t)</b>" }
             }
             if a[.strikethroughStyle] != nil { t = "<s>\(t)</s>" }
-            if let url = (a[.link] as? URL)?.absoluteString ?? (a[.link] as? String) {
+            if let url = (a[.link] as? URL)?.absoluteString ?? (a[.link] as? String), !url.hasPrefix(TaskKey.scheme + ":") {
                 t = "<a href=\"\(escape(url))\">\(t)</a>"
             }
             out += t
@@ -595,6 +596,7 @@ struct RichText: UIViewRepresentable {
 
     func updateUIView(_ v: UITextView, context: Context) {
         context.coordinator.openMacFile = context.environment.openMacFile
+        context.coordinator.taskLinks = context.environment.taskLinks
         if !(v.attributedText?.isEqual(to: attributed) ?? false) {
             v.attributedText = attributed
             context.coordinator.sizes = [:]
@@ -657,15 +659,27 @@ struct CodeBlock: View {
 }
 
 /// Links in prose: web addresses open as usual; a path (no scheme, or file://) is a file on the
-/// Mac, which comes over and opens in Quick Look.
+/// Mac, which comes over and opens in Quick Look; a task's key opens the task (TaskLinks.swift).
 final class LinkHandler: NSObject, UITextViewDelegate {
     var openMacFile: ((String) -> Void)?
+    var taskLinks: TaskLinks?
     /// Sizes measured for the text shown, by the width offered (`RichText.hugs`).
     var sizes: [CGFloat: CGSize] = [:]
 
     func textView(_ textView: UITextView, primaryActionFor textItem: UITextItem, defaultAction: UIAction) -> UIAction? {
-        guard case .link(let url) = textItem.content, let open = openMacFile, LinkHandler.isMacFile(url) else { return defaultAction }
+        guard case .link(let url) = textItem.content else { return defaultAction }
+        if let key = TaskKey.of(url) { return UIAction { [taskLinks] _ in taskLinks?.tapped = key } }
+        guard let open = openMacFile, LinkHandler.isMacFile(url) else { return defaultAction }
         return UIAction { _ in open(url.absoluteString) }
+    }
+
+    /// Held, a task's key can be copied; the system's menu is for web links (and would load a preview).
+    func textView(_ textView: UITextView, menuConfigurationFor textItem: UITextItem, defaultMenu: UIMenu) -> UITextItem.MenuConfiguration? {
+        guard case .link(let url) = textItem.content, let key = TaskKey.of(url) else { return UITextItem.MenuConfiguration(menu: defaultMenu) }
+        return UITextItem.MenuConfiguration(preview: nil, menu: UIMenu(children: [
+            UIAction(title: "Open the task", image: UIImage(systemName: "checklist")) { [taskLinks] _ in taskLinks?.tapped = key },
+            UIAction(title: "Copy \(key)", image: UIImage(systemName: "doc.on.doc")) { _ in UIPasteboard.general.string = key },
+        ]))
     }
 
     static func isMacFile(_ url: URL) -> Bool {
