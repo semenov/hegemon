@@ -310,6 +310,9 @@ func (c *Chat) askFresh(task string) (string, error) {
 	if len(c.queued) > 0 {
 		return "", errors.New("the user has just written something else: read it first")
 	}
+	if c.nextTodo != "" {
+		return "", errors.New("a task from the user's list starts in a new session already when this turn ends")
+	}
 	c.freshTask = task
 	return "A new session starts with this task when your turn ends. End it now.", nil
 }
@@ -321,13 +324,18 @@ func (c *Chat) dropFresh() {
 		c.freshTask = ""
 		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "The new session was called off"})
 	}
+	if c.nextTodo != "" {
+		c.nextTodo = ""
+		c.todosChanged()
+		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "The task wasn't started: it's still in Tasks"})
+	}
 }
 
 // runFresh starts the new session, after the turn that asked for it.
 func (c *Chat) runFresh() {
 	c.mu.Lock()
-	task := c.freshTask
-	if task == "" || c.busy() {
+	task, todo := c.freshTask, c.nextTodo
+	if task == "" && todo == "" || c.busy() {
 		c.mu.Unlock()
 		return
 	}
@@ -337,8 +345,19 @@ func (c *Chat) runFresh() {
 		return
 	}
 	c.freshTask = ""
+	c.nextTodo = ""
 	c.startOver()
 	c.mu.Unlock()
+	if todo != "" {
+		if status, resp := c.sendTodo(todo); status != 200 {
+			log.Printf("chat %s: a task: %d %v", c.meta.ID[:8], status, resp)
+			c.mu.Lock()
+			c.todosChanged()
+			c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "Couldn't start the task: it's still in Tasks", State: "error"})
+			c.mu.Unlock()
+		}
+		return
+	}
 	if status, resp := c.send(messageIn{Text: task, ClientID: newUUID(), From: "From the previous session", note: continuedNote}); status != 200 {
 		log.Printf("chat %s: fresh: %d %v", c.meta.ID[:8], status, resp)
 	}

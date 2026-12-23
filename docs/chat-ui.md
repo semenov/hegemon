@@ -90,6 +90,10 @@
   asked for). The state change must be in `DispatchQueue.main.async`: inside the keyboard's
   animation block UIKit takes it over. `expanded` (two-row composer) changes in the same
   transaction, or it re-animates the position on another curve.
+- No `.animation(value:)` around the composer on something that changes with the keyboard: it takes
+  the whole box off the keyboard's curve. `showSend` had one (Dec 22), and the empty composer fell
+  at once on closing; `focusShown` now goes off in the keyboard's transaction. The "Tasks" line above
+  the composer shows it: the gap between them must stay the same in every frame.
 - A view removed with a transition fades where it was instead of moving with its parent: keep
   such views in the layout and fold them (the model pill in the composer).
 - Answer prose is one UITextView (`RichText`) per run of prose blocks so selection spans

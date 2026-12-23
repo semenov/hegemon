@@ -1,0 +1,315 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"log"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+)
+
+// A chat's task list ("Tasks" in the app; todos here, since tasks are also what Claude runs in the
+// background). The user asked, Dec 23: while Claude works on one thing they find another that has
+// nothing to do with it; sent as a message it lands in the middle of the current work, and both end
+// up in one conversation. A task waits here, unseen by Claude, until the user starts it, one after
+// another: two Claudes in one folder would overwrite each other's edits. It starts in a new session
+// (Claude first saves what matters from the old one to the project's notes: runFresh), or in the
+// current one if the user says so.
+
+type Todo struct {
+	ID       string    `json:"id"`
+	Text     string    `json:"text"`
+	Created  int64     `json:"created"`         // unix ms
+	Thumb    string    `json:"thumb,omitempty"` // the first picture's
+	Pictures int       `json:"pictures,omitempty"`
+	Files    []FileRef `json:"files,omitempty"`
+	Secrets  int       `json:"secrets,omitempty"`
+	Starting bool      `json:"starting,omitempty"` // it begins when the running turn ends
+}
+
+// todoExtra is what's attached to a task, kept in a file of its own: too big for the app's list.
+type todoExtra struct {
+	Images  []imageIn `json:"images,omitempty"`
+	Paths   []string  `json:"paths,omitempty"` // the files, saved on this Mac
+	Secrets []string  `json:"secrets,omitempty"`
+}
+
+func todoPath(id string) string { return filepath.Join(stateDir, "todos", safeName(id)+".json") }
+
+func readTodoExtra(id string) (x todoExtra, err error) {
+	data, err := os.ReadFile(todoPath(id))
+	if os.IsNotExist(err) {
+		return x, nil // nothing attached
+	}
+	if err == nil {
+		err = json.Unmarshal(data, &x)
+	}
+	return x, err
+}
+
+// todoList is the tasks as the app gets them. Caller holds c.mu.
+func (c *Chat) todoList() []Todo {
+	out := append([]Todo{}, c.todos...)
+	for i := range out {
+		out[i].Starting = out[i].ID == c.nextTodo
+	}
+	return out
+}
+
+// todosChanged saves the tasks and shows them. Caller holds c.mu.
+func (c *Chat) todosChanged() {
+	list := c.todoList()
+	c.emit(Event{Op: "todos", Todos: &list})
+	listChanged()
+}
+
+func (c *Chat) todoAt(id string) int {
+	for i, t := range c.todos {
+		if t.ID == id {
+			return i
+		}
+	}
+	return -1
+}
+
+// addTodo: POST /api/chats/:id/todos, the same body as a message.
+func addTodo(id string, body json.RawMessage) (status int, resp any) {
+	c := getChat(id)
+	if c == nil {
+		return 404, errBody("No such chat")
+	}
+	var in messageIn
+	if err := json.Unmarshal(body, &in); err != nil {
+		return 400, errBody("bad request")
+	}
+	if in.empty() {
+		return 400, errBody("Empty task")
+	}
+	if in.ClientID == "" {
+		in.ClientID = newUUID()
+	}
+	t := Todo{ID: in.ClientID, Text: strings.TrimSpace(in.Text), Created: time.Now().UnixMilli(), Pictures: len(in.Images), Secrets: len(in.Secrets)}
+	ok := map[string]any{"ok": true, "id": t.ID}
+	c.mu.Lock()
+	// The same request again, its answer lost; the task may have started by now.
+	known := c.todoAt(t.ID) >= 0 || c.item("u-"+t.ID) != nil
+	oc, dir := c.meta.Engine == "opencode", c.projectDir()
+	c.mu.Unlock()
+	if known {
+		return 200, ok
+	}
+	if oc && len(in.Images) > 0 {
+		return 400, errBody("Pictures don't go to OpenRouter chats yet")
+	}
+	x := todoExtra{Images: in.Images}
+	if len(in.Images) > 0 {
+		t.Thumb = in.Images[0].Thumb
+	}
+	if len(in.Files) > 0 {
+		var err error
+		if x.Paths, err = fetchFiles(filepath.Join(filesDir(id), safeName("u-"+t.ID)), in.Files); err != nil {
+			log.Printf("chat %s: a task's files: %v", id[:8], err)
+			return 502, errBody("Couldn't get the file: " + err.Error())
+		}
+		for i, p := range x.Paths {
+			t.Files = append(t.Files, FileRef{Name: filepath.Base(p), Size: in.Files[i].Size})
+		}
+	}
+	if len(in.Secrets) > 0 {
+		var err error
+		if x.Secrets, err = addSecrets(dir, in.Secrets); err != nil {
+			return 400, errBody("Couldn't keep the secret: " + err.Error())
+		}
+	}
+	if len(x.Images)+len(x.Paths)+len(x.Secrets) > 0 {
+		data, _ := json.Marshal(x)
+		err := os.MkdirAll(filepath.Dir(todoPath(t.ID)), 0o700)
+		if err == nil {
+			err = os.WriteFile(todoPath(t.ID), data, 0o600)
+		}
+		if err != nil {
+			dropSecrets(x.Secrets)
+			return 500, errBody(err.Error())
+		}
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.todoAt(t.ID) < 0 {
+		c.todos = append(c.todos, t)
+		c.todosChanged()
+	}
+	return 200, ok
+}
+
+// editTodo: PATCH /api/chats/:id/todos {id, text}.
+func editTodo(id string, body json.RawMessage) (int, any) {
+	var in struct {
+		ID   string `json:"id"`
+		Text string `json:"text"`
+	}
+	json.Unmarshal(body, &in)
+	c := getChat(id)
+	if c == nil {
+		return 404, errBody("No such chat")
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	i := c.todoAt(in.ID)
+	if i < 0 {
+		return 404, errBody("No such task")
+	}
+	text := strings.TrimSpace(in.Text)
+	if t := c.todos[i]; text == "" && t.Pictures+len(t.Files)+t.Secrets == 0 {
+		return 400, errBody("Empty task")
+	}
+	c.todos[i].Text = text
+	c.todosChanged()
+	return 200, map[string]bool{"ok": true}
+}
+
+// orderTodos: POST /api/chats/:id/ordertodos {ids}. A task the app didn't know of stays at the end.
+func orderTodos(id string, body json.RawMessage) (int, any) {
+	var in struct {
+		IDs []string `json:"ids"`
+	}
+	json.Unmarshal(body, &in)
+	c := getChat(id)
+	if c == nil {
+		return 404, errBody("No such chat")
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	rest := c.todos
+	var out []Todo
+	for _, want := range in.IDs {
+		for i, t := range rest {
+			if t.ID == want {
+				out = append(out, t)
+				rest = append(append([]Todo{}, rest[:i]...), rest[i+1:]...)
+				break
+			}
+		}
+	}
+	c.todos = append(out, rest...)
+	c.todosChanged()
+	return 200, map[string]bool{"ok": true}
+}
+
+// deleteTodo: DELETE /api/chats/:id/todos?todo=, with what was attached.
+func deleteTodo(id, todo string) (int, any) {
+	c := getChat(id)
+	if c == nil {
+		return 404, errBody("No such chat")
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.nextTodo != "" && c.nextTodo == todo {
+		return 409, errBody("This task is starting: stop Claude first")
+	}
+	if c.todoAt(todo) >= 0 {
+		if x, err := readTodoExtra(todo); err == nil {
+			dropSecrets(x.Secrets)
+		}
+		os.RemoveAll(filepath.Join(filesDir(id), safeName("u-"+todo)))
+		c.removeTodo(todo)
+	}
+	return 200, map[string]bool{"ok": true}
+}
+
+// removeTodo takes a task off the list. Caller holds c.mu.
+func (c *Chat) removeTodo(todo string) {
+	if i := c.todoAt(todo); i >= 0 {
+		c.todos = append(append([]Todo{}, c.todos[:i]...), c.todos[i+1:]...)
+		os.Remove(todoPath(todo))
+	}
+	if c.nextTodo == todo {
+		c.nextTodo = ""
+	}
+	c.todosChanged()
+}
+
+const saveText = "Save what a later session needs to the project's notes."
+
+const saveNote = `<hegemon-note>
+The user pressed Start on another task of this project, one they had put aside. When this turn ends, the app opens a new session that knows nothing of this conversation and starts that task there; it isn't yours to start. Before that, save to the project's notes (its CLAUDE.md, or where it keeps them) what a later session needs from this conversation and isn't there yet: decisions and their reasons, what was tried, what is left unfinished. Briefly, and nothing the code or the git history already says. If the project commits its notes, commit only them. If there is nothing worth saving, change nothing. Do no other work, ask nothing, and end with one short sentence.
+</hegemon-note>`
+
+func todoNote(t Todo) string {
+	return fmt.Sprintf(`<hegemon-note>
+The user put this task aside on %s, while you were on something else, and has started it now. The project may have changed since then.
+</hegemon-note>`, time.UnixMilli(t.Created).Format("Jan 2, 15:04"))
+}
+
+// startTodo: POST /api/chats/:id/starttodo {id, here}. In a new session, unless here; a
+// conversation there gets one more turn first, for its notes.
+func startTodo(id string, body json.RawMessage) (int, any) {
+	var in struct {
+		ID   string `json:"id"`
+		Here bool   `json:"here"`
+	}
+	json.Unmarshal(body, &in)
+	c := getChat(id)
+	if c == nil {
+		return 404, errBody("No such chat")
+	}
+	c.mu.Lock()
+	i, busy, bg, talk := c.todoAt(in.ID), c.busy() || len(c.queued) > 0, len(c.state.Background), c.hasConversation()
+	c.mu.Unlock()
+	switch {
+	case i < 0:
+		return 404, errBody("No such task")
+	case busy:
+		return 409, errBody("Claude is working: start it when it's done, or stop it first")
+	case !in.Here && talk && bg > 0:
+		return 409, errBody("Something still runs in the background here, and a new session would stop it. Wait for it, or start the task in this conversation.")
+	case !in.Here && talk:
+		return c.send(messageIn{Text: saveText, From: "Before the next task", note: saveNote, next: in.ID, noLong: true})
+	}
+	return c.sendTodo(in.ID)
+}
+
+// hasConversation: Claude has answered something in this session. Caller holds c.mu.
+func (c *Chat) hasConversation() bool {
+	for i := len(c.items) - 1; i >= 0; i-- {
+		switch c.items[i].Kind {
+		case "fresh":
+			return false
+		case "turn", "compact":
+			return c.meta.Started
+		}
+	}
+	return false
+}
+
+// sendTodo sends the task as the user's message, and takes it off the list once it's sent. The
+// message has the task's id, so it can't go twice.
+func (c *Chat) sendTodo(todo string) (int, any) {
+	c.mu.Lock()
+	i := c.todoAt(todo)
+	if i < 0 {
+		c.mu.Unlock()
+		return 404, errBody("No such task")
+	}
+	t := c.todos[i]
+	c.mu.Unlock()
+	x, err := readTodoExtra(todo)
+	if err != nil {
+		return 500, errBody("Couldn't read what's attached to the task: " + err.Error())
+	}
+	in := messageIn{Text: t.Text, ClientID: t.ID, From: "From tasks", Images: x.Images, paths: x.Paths, secretIDs: x.Secrets, noLong: true}
+	for _, f := range t.Files {
+		in.Files = append(in.Files, fileIn{Name: f.Name, Size: f.Size})
+	}
+	if !strings.HasPrefix(t.Text, "/") { // nothing may go before a command
+		in.note = todoNote(t)
+	}
+	status, resp := c.send(in)
+	if status == 200 {
+		c.mu.Lock()
+		c.removeTodo(todo)
+		c.mu.Unlock()
+	}
+	return status, resp
+}

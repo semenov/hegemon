@@ -673,7 +673,7 @@ func (c *Chat) onResult(d *streamLine) {
 		if d.IsError {
 			c.dropFresh()
 		}
-		if c.freshTask != "" { // the next task starts in a new session (focus.go)
+		if c.freshTask != "" || c.nextTodo != "" { // the next task starts in a new session (focus.go)
 			go c.runFresh()
 		} else if d.Subtype != "error_during_execution" && !empty { // not after Stop
 			c.notifyAnswer(turn)

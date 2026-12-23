@@ -526,6 +526,8 @@ final class ChatModel: Identifiable {
     /// Messages before the first box, still on the Mac (`loadEarlier` brings them).
     var earlier = 0
     var boxes: [ItemBox] = []
+    /// Tasks put aside for later (`Todo`).
+    var todos: [Todo] = []
     /// Bumped on every visible change, so the list can stay pinned to the bottom.
     var tick = 0
 
@@ -700,6 +702,7 @@ final class ChatModel: Identifiable {
         meta = s.meta
         seq = s.seq
         earlier = s.earlier ?? 0
+        todos = s.todos ?? []
         loaded = true
         tick += 1
     }
@@ -734,6 +737,8 @@ final class ChatModel: Identifiable {
                 }
             case "meta":
                 if let m = ev.meta { meta = m }
+            case "todos":
+                if let t = ev.todos { withAnimation(.snappy) { todos = t } }
             default:
                 break
             }
@@ -837,6 +842,54 @@ final class ChatModel: Identifiable {
                 }
             }
         }
+    }
+
+    /// Puts a message aside as a task; Claude doesn't see it. What went wrong, if anything.
+    func addTodo(_ text: String, images: [Attachment], files: [FileAttachment], secrets: [SecretAttachment]) async -> String? {
+        guard let store else { return "Not connected" }
+        do {
+            var refs: [[String: Any]] = []
+            for f in files { refs.append(try await store.upload(f)) }
+            try await store.call("POST", "/api/chats/\(id)/todos",
+                                 body: ["text": text, "client_id": UUID().uuidString, "images": images.map(\.json), "files": refs,
+                                        "secrets": secrets.map(\.value)],
+                                 timeout: files.isEmpty ? 40 : 300)
+            Haptics.done()
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    private func todoCall(_ method: String, _ path: String, _ body: [String: Any]? = nil) async -> String? {
+        guard let store else { return "Not connected" }
+        do {
+            try await store.call(method, "/api/chats/\(id)/" + path, body: body, timeout: 40)
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    /// Starts a task in a new session (Claude saves its notes first), or in this conversation.
+    func startTodo(_ todo: String, here: Bool) async -> String? {
+        Haptics.send()
+        return await todoCall("POST", "starttodo", ["id": todo, "here": here])
+    }
+
+    func editTodo(_ todo: String, text: String) async -> String? {
+        await todoCall("PATCH", "todos", ["id": todo, "text": text])
+    }
+
+    func deleteTodo(_ todo: String) async -> String? {
+        Haptics.tap()
+        return await todoCall("DELETE", "todos?todo=\(todo)")
+    }
+
+    /// Moves tasks at once here, then on the Mac.
+    func moveTodos(from: IndexSet, to: Int) async -> String? {
+        todos.move(fromOffsets: from, toOffset: to)
+        return await todoCall("POST", "ordertodos", ["ids": todos.map(\.id)])
     }
 
     /// Claude summarizes the conversation so far and goes on from the summary.

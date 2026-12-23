@@ -623,6 +623,17 @@ struct ChatRow: View {
                     }
                     if chat.pinned == true { Self.pin }
                     Spacer(minLength: 8)
+                    if let n = chat.todos, n > 0 {
+                        // Tasks put aside there (TaskList.swift).
+                        HStack(spacing: 3) {
+                            Image(systemName: "checklist")
+                            Text("\(n)")
+                        }
+                            .font(.ui(12.5 * Self.k, .medium).monospacedDigit())
+                            .foregroundStyle(Theme.muted)
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(n == 1 ? "1 task" : "\(n) tasks")
+                    }
                     if let n = chat.background, n > 0 {
                         // Something still runs in the background (backend/background.go).
                         HStack(spacing: 3) {

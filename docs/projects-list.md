@@ -100,3 +100,20 @@
   chats that only read) were talked over the same day and not built. `TestHandoff`, `TestFresh`;
   `MovedLink` taps the link (`TEST_RUNNER_TOWER_CHAT=<a chat a task was moved from>`, `TEST_RUNNER_TOWER_TO=<the other's name>`). To see the offer for a long
   chat on a scratch server, set `meta.context_tokens` in its file (`docs/testing.md`).
+
+- Tasks (`backend/todos.go`, `Views/TaskList.swift`; the user asked, Dec 23): something unrelated comes
+  up while Claude works; as a message it's folded into that work, and both end up in one conversation.
+  Press and hold Send (a right click on the Mac) and "Add as a task": it waits in the chat's list,
+  unseen by Claude, with its pictures, files and secrets (`todos/<id>.json`). "Tasks · N" above the
+  composer opens the list (edit, drag, delete, Start), the chat's row shows the count. Todo in the code and the API: "task" is taken by
+  background tasks and `freshTask`. Start is always the user's tap, once Claude is idle: after an
+  answer they often go on with it. It opens a new session: one more turn in the old one saves the notes
+  (`saveNote`, `nextTodo`), then `runFresh` sends the task, "From tasks"; Stop, an error or another
+  message in between leaves it in the list. "Start in this conversation" is in the row's menu. With
+  nothing to save it starts at once. One after another, never two at a time in a folder (worktrees
+  were declined, above). Something urgent stays Stop and write, as the user does.
+  Talked over the same day and put off: a control chat over all projects (hands out tasks, gets result
+  cards back; about 1-2% of the weekly limit, against 10-20% for one that runs work by itself), a task
+  added to another project from here, a screen with all tasks. Look again after a couple of weeks of
+  using tasks. A handoff's result still doesn't come back to the chat it came from.
+  `TestTodos`; `Tasks` drives it (`TEST_RUNNER_TOWER_CHAT=<an idle chat with an answer and no tasks>`).

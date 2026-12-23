@@ -62,6 +62,7 @@ type Event struct {
 	S     string     `json:"s,omitempty"`
 	State *ChatState `json:"state,omitempty"`
 	Meta  *ChatMeta  `json:"meta,omitempty"`
+	Todos *[]Todo    `json:"todos,omitempty"` // op todos: the whole list
 }
 
 type ChatState struct {
@@ -141,6 +142,7 @@ type Summary struct {
 	Unread   bool   `json:"unread,omitempty"`
 	// What runs in the background (background.go)
 	Background int `json:"background,omitempty"`
+	Todos      int `json:"todos,omitempty"` // tasks waiting (todos.go)
 }
 
 type Chat struct {
@@ -174,6 +176,8 @@ type Chat struct {
 	lastUse      time.Time
 	nextLocal    int
 	freshTask    string // start a new session with this once the turn ends (focus.go)
+	todos        []Todo
+	nextTodo     string // or with this task from the list (todos.go)
 }
 
 const ringSize = 5000
@@ -201,11 +205,13 @@ func loadChats() {
 		var saved struct {
 			Meta  ChatMeta `json:"meta"`
 			Items []*Item  `json:"items"`
+			Todos []Todo   `json:"todos"`
 		}
 		if json.Unmarshal(data, &saved) != nil || saved.Meta.ID == "" {
 			continue
 		}
 		c := newChat(saved.Meta)
+		c.todos = saved.Todos
 		// A message still "queued" with an answer after it was taken, its echo missed.
 		answered := -1
 		for i, it := range saved.Items {
@@ -493,7 +499,7 @@ func (c *Chat) scheduleSave() {
 
 // writeLocked saves the chat where it belongs: chats/, or chats/deleted/ once deleted.
 func (c *Chat) writeLocked() {
-	data, _ := json.Marshal(map[string]any{"meta": c.meta, "items": c.items})
+	data, _ := json.Marshal(map[string]any{"meta": c.meta, "items": c.items, "todos": c.todos})
 	dir := chatsDir()
 	if c.deleted {
 		dir = deletedDir()
@@ -509,6 +515,7 @@ func (c *Chat) summary() Summary {
 	s := Summary{ChatMeta: c.meta, Status: c.state.Status, Activity: c.state.Activity, Running: c.proc != nil}
 	s.Unread = c.state.Status == "idle" && c.meta.AnsweredAt > c.meta.ReadAt
 	s.Background = len(c.state.Background)
+	s.Todos = len(c.todos)
 	for i := len(c.items) - 1; i >= 0; i-- {
 		it := c.items[i]
 		if it.Kind == "ask" && it.State == "pending" {
@@ -577,7 +584,7 @@ func (c *Chat) snapshot() []byte {
 	for {
 		data, _ := json.Marshal(map[string]any{
 			"t": "snap", "chat": c.meta.ID, "seq": c.seq, "items": items,
-			"state": c.stateCopy(), "meta": c.meta,
+			"state": c.stateCopy(), "meta": c.meta, "todos": c.todoList(),
 			"earlier": countMessages(c.items[:len(c.items)-len(items)]),
 		})
 		// Compressed it is far smaller, but stay well under the relay's 4 MB per frame anyway.

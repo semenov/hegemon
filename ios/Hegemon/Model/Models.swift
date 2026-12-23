@@ -136,6 +136,32 @@ struct BgTask: Codable, Equatable, Sendable, Identifiable {
     var started: Date? { start.map { Date(timeIntervalSince1970: $0 / 1000) } }
 }
 
+/// A task put aside for later in a chat, "Tasks" (backend/todos.go): Claude doesn't see it until
+/// it's started.
+struct Todo: Codable, Equatable, Sendable, Identifiable {
+    var id: String
+    var text: String
+    var created: Double?
+    /// The first picture's thumbnail, base64.
+    var thumb: String?
+    var pictures: Int?
+    var files: [FileRef]?
+    var secrets: Int?
+    /// It begins when the running turn ends.
+    var starting: Bool?
+
+    var date: Date? { created.map { Date(timeIntervalSince1970: $0 / 1000) } }
+
+    /// "2 pictures · notes.txt"
+    var attached: String? {
+        var parts: [String] = []
+        if let n = pictures, n > 0 { parts.append(n == 1 ? "1 picture" : "\(n) pictures") }
+        parts += (files ?? []).map(\.name)
+        if let n = secrets, n > 0 { parts.append(n == 1 ? "a secret" : "\(n) secrets") }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+}
+
 /// A file attached to a message: saved on the Mac beside the chat.
 struct FileRef: Codable, Equatable, Sendable, Hashable {
     var name: String
@@ -223,9 +249,11 @@ struct ChatSummary: Codable, Identifiable, Equatable, Sendable {
     var unread: Bool?
     /// How many tasks run in the background.
     var background: Int?
+    /// How many tasks wait there (`Todo`).
+    var todos: Int?
 
     enum CodingKeys: String, CodingKey {
-        case id, project, title, idea, updated, model, status, activity, preview, waiting, running, archived, pinned, unread, background
+        case id, project, title, idea, updated, model, status, activity, preview, waiting, running, archived, pinned, unread, background, todos
         case modelId = "model_id"
     }
 
@@ -341,6 +369,7 @@ struct SnapPush: Decodable {
     let meta: ChatMeta
     /// Messages before the first item sent, left on the Mac (the snapshot starts at the last compact).
     let earlier: Int?
+    let todos: [Todo]?
 }
 struct EarlierItems: Decodable { let items: [Item]; let earlier: Int }
 struct EventsPush: Decodable { let chat: String; let events: [ChatEvent] }
@@ -353,6 +382,7 @@ struct ChatEvent: Decodable {
     let s: String?
     let state: ChatState?
     let meta: ChatMeta?
+    let todos: [Todo]?
 }
 
 enum Coding {

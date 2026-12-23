@@ -109,6 +109,16 @@ func callAPI(req rpcRequest) (status int, body any) {
 		return dictationPiece(id, req.Body)
 	case "DELETE dictation :id":
 		return stopDictation(id)
+	case "POST chats :id todos":
+		return addTodo(id, req.Body)
+	case "PATCH chats :id todos":
+		return editTodo(id, req.Body)
+	case "DELETE chats :id todos":
+		return deleteTodo(id, u.Query().Get("todo"))
+	case "POST chats :id ordertodos":
+		return orderTodos(id, req.Body)
+	case "POST chats :id starttodo":
+		return startTodo(id, req.Body)
 	case "GET commands":
 		return 200, commandsFor(u.Query().Get("project"))
 	}
@@ -209,6 +219,12 @@ type messageIn struct {
 	note string
 
 	secretIDs []string // once kept
+
+	// A task from the chat's list (todos.go): its files are here already; the task to start in a
+	// new session once this message is answered; no word about the conversation being long.
+	paths  []string
+	next   string
+	noLong bool
 }
 
 func (m *messageIn) empty() bool {
@@ -317,8 +333,8 @@ func (c *Chat) send(in messageIn) (status int, resp any) {
 	c.unarchive() // writing to an archived chat brings it back
 	markRead(id)  // whoever writes has read it
 	// Files first, outside the chat's lock: fetching them from the relay takes a while.
-	var paths []string
-	if len(in.Files) > 0 {
+	paths := in.paths
+	if len(in.Files) > 0 && paths == nil {
 		c.mu.Lock()
 		sent := in.ClientID != "" && c.item("u-"+in.ClientID) != nil
 		c.mu.Unlock()
@@ -346,6 +362,16 @@ func (c *Chat) send(in messageIn) (status int, resp any) {
 		return 200, map[string]any{"ok": true, "id": itemID} // sent before
 	}
 	c.dropFresh() // they wrote on in this session
+	if in.next != "" {
+		c.nextTodo = in.next
+		c.todosChanged()
+		defer func() {
+			if status != 200 {
+				c.nextTodo = ""
+				c.todosChanged()
+			}
+		}()
+	}
 	if len(in.Secrets) > 0 {
 		var err error
 		if in.secretIDs, err = addSecrets(c.projectDir(), in.Secrets); err != nil {
@@ -393,7 +419,7 @@ func (c *Chat) send(in messageIn) (status int, resp any) {
 	if in.note != "" {
 		content = append(content, map[string]any{"type": "text", "text": in.note})
 	}
-	if c.meta.Started && c.meta.ContextTokens > longContext && !command {
+	if c.meta.Started && c.meta.ContextTokens > longContext && !command && !in.noLong {
 		content = append(content, map[string]any{"type": "text", "text": longNote(c.meta.ContextTokens)})
 	}
 	note := c.needsNote() && !command

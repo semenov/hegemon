@@ -21,6 +21,7 @@ struct ChatView: View {
     @State private var actionError: ActionError?
     @State private var promoteError: String?
     @State private var renameError: String?
+    @State private var showTasks = false
     /// How many of the latest items are laid out. The chat is one plain VStack (a lazy one
     /// can't land exactly on the end), so a long chat would redraw all of it on every frame.
     @State private var window = ChatView.page
@@ -208,12 +209,20 @@ struct ChatView: View {
         }
         .animation(.snappy, value: atBottom)
         .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: 0) {
+            if !chat.todos.isEmpty {
+                TasksLine(todos: chat.todos) { hideKeyboard(); showTasks = true }
+                    .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .bottomLeading)))
+            }
             Composer(project: chat.meta.project, chatID: chat.id, busy: chat.state.busy, onSend: { text, images, files, secrets in
                 follow = true
                 withAnimation(.smooth(duration: 0.3)) { position.scrollTo(edge: .bottom) }
                 chat.send(text, images: images, files: files, secrets: secrets)
             }, onStop: chat.interrupt,
+            covered: showTasks,
+            onTask: { text, images, files, secrets in await chat.addTodo(text, images: images, files: files, secrets: secrets) },
             model: (chat.meta.model ?? "", Models.label((chat.meta.model, chat.meta.modelId), list: store.models), { chat.setModel($0) }))
+            }
             .readable()
             #if targetEnvironment(macCatalyst)
             .padding(.bottom, 16) // no home indicator's margin below it on the Mac, as New
@@ -263,6 +272,13 @@ struct ChatView: View {
             ToolbarItem(placement: .topBarTrailing) { menu.padBarDrop() }.ownGlass()
         }
         #endif
+        .sheet(isPresented: $showTasks) {
+            TaskList(chat: chat) {
+                showTasks = false
+                follow = true
+                withAnimation(.smooth(duration: 0.3)) { position.scrollTo(edge: .bottom) }
+            }
+        }
         .alert("Couldn't rename", isPresented: Binding(get: { renameError != nil }, set: { if !$0 { renameError = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -1155,6 +1171,11 @@ struct Composer: View {
     var autofocus = false
     let onSend: (String, [Attachment], [FileAttachment], [SecretAttachment]) -> Void
     var onStop: () -> Void = {}
+    /// A sheet of the chat with a field of its own is up.
+    var covered = false
+    /// Puts the message aside as a task (press and hold Send; a right click on the Mac), in a chat
+    /// that's there already. Gives what went wrong.
+    var onTask: ((String, [Attachment], [FileAttachment], [SecretAttachment]) async -> String?)? = nil
 
     @State private var text = ""
     /// Where the unsent text is kept (`Drafts`).
@@ -1164,6 +1185,9 @@ struct Composer: View {
     @State private var splice = Splice("")
     /// Send pressed while dictating: send once the final text is in.
     @State private var sendAfterDictation = false
+    /// And it goes to the tasks, not to Claude.
+    @State private var asTask = false
+    @State private var taskError: String?
     @Environment(\.scenePhase) private var scenePhase
     @State private var images: [Attachment] = []
     @State private var files: [FileAttachment] = []
@@ -1175,6 +1199,8 @@ struct Composer: View {
     @State private var switchTo: ModelInfo?
     @State private var picks: [PhotosPickerItem] = []
     @FocusState private var focused: Bool
+    /// `focused` for the Send button: goes off together with the keyboard, on its curve.
+    @State private var focusShown = false
     @Namespace private var ns
     /// The model picker in the button row: current id, its label, and what to do on a change.
     var model: (id: String, label: String, set: (String) -> Void)? = nil
@@ -1512,7 +1538,9 @@ struct Composer: View {
         )
         .animation(.snappy(duration: 0.25), value: suggestions.map(\.name))
         .animation(.snappy(duration: 0.25), value: canSend)
-        .animation(.snappy(duration: 0.25), value: showSend)
+        // Not on `showSend`: it changes with the keyboard too, and an animation on it took the whole
+        // composer off the keyboard's curve (it fell at once, the Tasks line above it hung behind).
+        .animation(.snappy(duration: 0.25), value: busy)
         .animation(.smooth(duration: 0.35), value: dictation.active)
         .sheet(isPresented: $attaching, onDismiss: {
             switch afterAttach {
@@ -1572,7 +1600,9 @@ struct Composer: View {
         .onChange(of: dictation.phase) {
             if dictation.phase == .idle, sendAfterDictation {
                 sendAfterDictation = false
-                if dictation.error == nil { send() } // cut short by an error: look at it first
+                let task = asTask
+                asTask = false
+                if dictation.error == nil { if task { addTask() } else { send() } } // cut short by an error: look at it first
             }
         }
         .onChange(of: scenePhase) { if scenePhase == .background { dictation.finish() } }
@@ -1585,8 +1615,11 @@ struct Composer: View {
             Drafts.keep(text, for: draftKey)
         }
         .alert("Dictation", isPresented: Binding(get: { dictation.error != nil }, set: { if !$0 { dictation.error = nil } })) {
-            Button("OK", role: .cancel) { sendAfterDictation = false }
+            Button("OK", role: .cancel) { sendAfterDictation = false; asTask = false }
         } message: { Text(dictation.error ?? "") }
+        .alert("Couldn't add the task", isPresented: Binding(get: { taskError != nil }, set: { if !$0 { taskError = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: { Text(taskError ?? "") }
         .onAppear {
             if text.isEmpty, let d = Drafts.text(draftKey) { text = d } // what was typed before leaving
             if autofocus { focused = true }
@@ -1655,8 +1688,8 @@ struct Composer: View {
             guard let end = n.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
             let window = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
             let screen = window?.bounds.height ?? end.maxY
-            // The secret sheet's keyboard isn't ours to rise with.
-            let h = addingSecret ? 0 : max(0, screen - end.minY - (window?.safeAreaInsets.bottom ?? 0))
+            // The secret sheet's keyboard, or the task editor's, isn't ours to rise with.
+            let h = addingSecret || covered ? 0 : max(0, screen - end.minY - (window?.safeAreaInsets.bottom ?? 0))
             // Next turn of the run loop: inside the keyboard's animation block UIKit would take
             // the change over and move it on the keyboard's curve instead of ours.
             DispatchQueue.main.async {
@@ -1667,6 +1700,7 @@ struct Composer: View {
                 withAnimation(h > keyboard ? .keyboardOpen : .keyboardClose) {
                     keyboard = h
                     expanded = h > 0 && focused
+                    focusShown = focused
                 }
             }
         }
@@ -1676,6 +1710,7 @@ struct Composer: View {
             #endif
             // Focus moving while the keyboard stays up (the keyboard's own changes are above).
             DispatchQueue.main.async {
+                if f || keyboard == 0 { withAnimation(.snappy(duration: 0.25)) { focusShown = f } }
                 guard keyboard > 0, expanded != f else { return }
                 withAnimation(.keyboardOpen) { expanded = f }
             }
@@ -1694,6 +1729,7 @@ struct Composer: View {
         Button {
             Haptics.tap()
             sendAfterDictation = false
+            asTask = false
             dictation.cancel()
             Drafts.keep(text, for: draftKey)
         } label: {
@@ -1711,7 +1747,7 @@ struct Composer: View {
 
     /// Resting with nothing to send, the composer has the mic alone at its right edge, easier to
     /// hit (the user asked); Send (or Stop, while Claude works) comes in and moves it left.
-    private var showSend: Bool { expanded || focused || busy || canSend || dictation.active }
+    private var showSend: Bool { expanded || focusShown || busy || canSend || dictation.active }
 
     /// At rest the mic is the main button and has its colors (the user asked); with something to
     /// send, Send has them.
@@ -1750,12 +1786,41 @@ struct Composer: View {
     private func send() {
         if dictation.active {
             sendAfterDictation = true
+            asTask = false
             dictation.finish()
             return
         }
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard canSend else { return }
         onSend(t, images, files, secrets)
+        clear()
+    }
+
+    /// The same, but it waits in the chat's tasks, unseen by Claude.
+    private func addTask() {
+        if dictation.active {
+            sendAfterDictation = true
+            asTask = true
+            dictation.finish()
+            return
+        }
+        guard canSend, let onTask else { return }
+        let was = (text: text, images: images, files: files, secrets: secrets)
+        clear()
+        Task {
+            guard let e = await onTask(was.text.trimmingCharacters(in: .whitespacesAndNewlines), was.images, was.files, was.secrets) else { return }
+            taskError = e
+            // Back in the composer, before whatever was typed since.
+            text = text.isEmpty ? was.text : was.text + "\n" + text
+            withAnimation(.snappy) {
+                images = Array((was.images + images).prefix(4))
+                files = was.files + files
+                secrets = was.secrets + secrets
+            }
+        }
+    }
+
+    private func clear() {
         #if !targetEnvironment(macCatalyst)
         focused = false // on the Mac the field stays ready for the next message
         #endif
@@ -1820,17 +1885,37 @@ struct Composer: View {
             }
             .transition(.scale.combined(with: .opacity))
         } else {
-            Button(action: send) {
-                Image(systemName: "arrow.up").font(.ui(small ? 16 : 19, .bold))
-                    .foregroundStyle(canSend ? Theme.ground : Theme.faint)
-                    .frame(width: side, height: side)
-                    .background(canSend ? AnyShapeStyle(Theme.aurora) : AnyShapeStyle(Theme.raised), in: Circle())
-                    .shadow(color: canSend ? Theme.violet.opacity(0.45) : .clear, radius: 10, y: 2)
-            }
+            sendOrTask
             .disabled(!canSend)
             .accessibilityIdentifier("composer.send")
             .transition(.scale.combined(with: .opacity))
         }
+    }
+
+    /// A tap sends; press and hold (a right click on the Mac) offers to put it aside as a task.
+    @ViewBuilder private var sendOrTask: some View {
+        if onTask != nil {
+            #if targetEnvironment(macCatalyst)
+            Button(action: send) { sendFace }
+                .contextMenu { taskItem }
+            #else
+            Menu { taskItem } label: { sendFace } primaryAction: { send() }
+            #endif
+        } else {
+            Button(action: send) { sendFace }
+        }
+    }
+
+    private var taskItem: some View {
+        Button("Add as a task", systemImage: "checklist", action: addTask)
+    }
+
+    private var sendFace: some View {
+        Image(systemName: "arrow.up").font(.ui(small ? 16 : 19, .bold))
+            .foregroundStyle(canSend ? Theme.ground : Theme.faint)
+            .frame(width: side, height: side)
+            .background(canSend ? AnyShapeStyle(Theme.aurora) : AnyShapeStyle(Theme.raised), in: Circle())
+            .shadow(color: canSend ? Theme.violet.opacity(0.45) : .clear, radius: 10, y: 2)
     }
 
     private var suggestions: [SlashCommand] {
