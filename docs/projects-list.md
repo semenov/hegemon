@@ -130,8 +130,9 @@
   using tasks. A handoff's result still doesn't come back to the chat it came from.
   What decides the next step (asked the user to notice): often stopping Claude for something that
   can't wait → parallel tasks again; often tasks for another project → choose the project when adding.
-  In use since Dec 23. "+ Task" is on the phone and the Mac since later that day, the user hasn't said
-  yet how it works for them. Not tested by us: adding by dictation, with attachments from the app, an
+  In use since Dec 23. "+ Task" is on the phone and the Mac since later that day; the tab and the
+  tray icon the user found "all clear". Not tested by us: the tab's look on the Mac, with slash commands
+  listed (they're now above the Tasks line, not under it) and while dictating, adding by dictation, with attachments from the app, an
   unsent task after leaving the chat, an OpenRouter chat. The iPad hasn't got this build.
   Considered: "+ Task" starting the dictation at once (in the way of typing or a photo; left out at first),
   the button shown always (now not in an idle chat without tasks).
