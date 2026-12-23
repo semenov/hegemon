@@ -26,3 +26,20 @@ How tasks work now: `docs/projects-list.md`, Tasks and Auto mode. Strike out her
 Order: 1. statuses, a session per task, blocking with branches, notifications (built Dec 23). 2. The task screen (full screen, not a sheet)
 with dictation, handles, the new "+ Task" (built Dec 23). 3. A Tasks tab on the main screen, all projects: Needs you, In progress, Next, Done (built Dec 23).
 4. Messages become tasks, auto by default.
+
+## Next: tasks as the app's center, a local issue tracker (agreed Dec 23, evening)
+
+The user wants to see from the main screen what was done today, what is being done, what's ahead, across all projects,
+and open any task to see what went on in it, kept for history. Chats stay for conversation. Their worry was tokens: a
+fresh session per task costs about the same or less than a long conversation (every turn of a 100k one reads 100k;
+a new one starts at ~20-30k and rereads the files it needs; steps are a few hundred tokens each). The overlap of two tasks
+on the same code is what "Continues the previous one" is for.
+
+1. Tasks belong to a project, not a chat: a store of their own on the Mac (not the chat's file, not only the last 30
+   done), full history, a number each (#1, #2, ... across all projects).
+2. A task's page as an issue: status, the text, a timeline (Claude's steps and comments, the user's answers, the result,
+   the commit or branch), and "Session" to open its whole transcript as a chat (read, or go on).
+3. The main screen: a "Today" block (done today, in progress, next, needs you) with counts, into a project's tasks or a task.
+4. Every task in its own session, by hand too (no longer into the current conversation); a task that plainly continues the
+   one before stays in its session.
+Step 4 of the earlier plan (messages become tasks, auto by default) comes after these.
