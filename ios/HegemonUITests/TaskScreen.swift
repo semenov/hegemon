@@ -4,6 +4,26 @@ import XCTest
 /// "Next" (record video for its look); a new task's page box adds with a plus, not Send.
 /// TOWER_CHAT=<a chat with two new tasks>; TOWER_SHOTS=<dir>.
 final class TaskScreen: XCTestCase {
+    /// A task's page shows its key (hgm-xxxxxx, backend/tasks.go). TOWER_CHAT=<a chat with a task>.
+    func testKey() throws {
+        guard let chat = ProcessInfo.processInfo.environment["TOWER_CHAT"] else { throw XCTSkip("TOWER_CHAT not set") }
+        let app = XCUIApplication()
+        app.launchArguments = ["-openChat", chat]
+        app.launch()
+        let open = app.buttons["tasks.open"]
+        XCTAssertTrue(open.waitForExistence(timeout: 20))
+        open.tap()
+        let row = app.descendants(matching: .any).matching(identifier: "task.row").element(boundBy: 0)
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        Tasks.shot(app, "key-list")
+        row.tap()
+        let key = app.staticTexts["task.key"]
+        XCTAssertTrue(key.waitForExistence(timeout: 5))
+        XCTAssertTrue(key.label.hasPrefix("hgm-") && key.label.count == 10, key.label)
+        sleep(1)
+        Tasks.shot(app, "key-page")
+    }
+
     func testByHand() throws {
         guard let chat = ProcessInfo.processInfo.environment["TOWER_CHAT"] else { throw XCTSkip("TOWER_CHAT not set") }
         let app = XCUIApplication()

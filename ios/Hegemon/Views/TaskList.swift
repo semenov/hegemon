@@ -395,6 +395,12 @@ private struct TaskDetails: View {
         ScrollView {
             if let t = todo {
                 VStack(alignment: .leading, spacing: 16) {
+                    if let k = t.key {
+                        // Long press copies it: to find the task in a commit or a log.
+                        Text(k).font(.code(13)).foregroundStyle(Theme.violet).textSelection(.enabled)
+                            .padding(.bottom, -10)
+                            .accessibilityIdentifier("task.key")
+                    }
                     Text(t.title ?? (t.status == .needsYou ? "Needs you" : t.status == .done ? "Done" : "Task")).font(.ui(20, .semibold)).foregroundStyle(Theme.text)
                         .fixedSize(horizontal: false, vertical: true)
                     if t.status == .needsYou || t.status == .done {

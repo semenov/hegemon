@@ -35,11 +35,22 @@ fresh session per task costs about the same or less than a long conversation (ev
 a new one starts at ~20-30k and rereads the files it needs; steps are a few hundred tokens each). The overlap of two tasks
 on the same code is what "Continues the previous one" is for.
 
-1. Tasks belong to a project, not a chat: a store of their own on the Mac (not the chat's file, not only the last 30
-   done), full history, a number each (#1, #2, ... across all projects).
+1. ~~Tasks belong to a project, not a chat: a store of their own on the Mac, full history, an id each.~~ Built Dec 23
+   (`backend/tasks.go`; `docs/projects-list.md`, The task store). The id is `hgm-k7f3xq`, not #1, #2: the user's call (below).
 2. A task's page as an issue: status, the text, a timeline (Claude's steps and comments, the user's answers, the result,
    the commit or branch), and "Session" to open its whole transcript as a chat (read, or go on).
 3. The main screen: a "Today" block (done today, in progress, next, needs you) with counts, into a project's tasks or a task.
 4. Every task in its own session, by hand too (no longer into the current conversation); a task that plainly continues the
    one before stays in its session.
 Step 4 of the earlier plan (messages become tasks, auto by default) comes after these.
+
+The id (the user, Dec 23): it must be found in any text, log or commit and be ours beyond doubt, typed on a keyboard,
+copied and said aloud, short. Turned down: `#17` (GitHub's), `HG-17` (a project could be called so; Jira's form; `hg` is
+Mercurial), `◆17` (no key for it), `hgm17` (two people's Macs both have a 17), `hgm-vs17` with the person's initials
+(has to be typed and agreed on, "Vladislav Semenov or Viktor Smirnov"; git's name isn't there on every machine), a
+random tag per machine plus a counter (hidden state). Taken: `hgm-` and 6 random characters without 0/o/1/l/i
+(887 million; on one Mac never twice). Order is by date. Commits carry a `Task: hgm-...` line.
+
+Also from the user, for what comes later: each project gets a control session (its chat: where the user talks and
+tasks come from), and each task a session of its own; later several at once (worktrees or the like), so a task keeps
+a list of runs, not one session. Projects are mostly one git repository, but a folder may hold several, or none.

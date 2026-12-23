@@ -32,7 +32,7 @@ func TestTaskBlocked(t *testing.T) {
 	r.want("A|A,B,C|true")
 	first := r.session()
 	r.command("step", "Looked at\nthe code")
-	if s := r.todo("A").Steps; len(s) != 1 || s[0].Text != "Looked at the code" {
+	if s := r.todo("A").steps(); len(s) != 1 || s[0].Text != "Looked at the code" {
 		t.Fatalf("%+v", s)
 	}
 	r.report("blocked", "The rest is on branch a.\n\nBuy it?\n\n- → Yes\n- → No")
@@ -66,7 +66,7 @@ func TestTaskBlocked(t *testing.T) {
 	r.want("D|D|true")
 	r.report("done", "did D")
 	r.want("||false")
-	if a := r.todo("A"); a.Result != "did A" || a.Done == 0 || len(a.Steps) != 1 {
+	if a := r.todo("A"); a.Result != "did A" || a.Done == 0 || len(a.steps()) != 1 {
 		t.Fatalf("%+v", a)
 	}
 

@@ -94,6 +94,7 @@ func setFolder(key string, change func(*folderState)) folderState {
 
 // moveFolderState follows a rename (safe with a chat's lock held: it touches no chat).
 func moveFolderState(from, to string) {
+	moveTasks(from, to)
 	foldersMu.Lock()
 	defer foldersMu.Unlock()
 	m := readFolders()
@@ -105,6 +106,7 @@ func moveFolderState(from, to string) {
 }
 
 func dropFolderState(key string) {
+	moveTasks(key, "") // kept apart: a new folder of that name doesn't get them
 	foldersMu.Lock()
 	defer foldersMu.Unlock()
 	if _, ok := readFolders()[key]; ok {

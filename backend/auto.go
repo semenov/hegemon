@@ -141,6 +141,7 @@ func (c *Chat) autoRelease() {
 	})
 	if i := c.todoAt(now); i >= 0 {
 		c.todos[i].Running, c.todos[i].Session = false, c.taskSession()
+		c.todos[i].runEnd(c.projectDir(), "stopped", c.sessionOf(&c.todos[i]))
 		c.todosChanged()
 	}
 }
@@ -479,7 +480,7 @@ Then end your turn.`
 
 // autoNote goes with a task. back: into the session where it was worked on before.
 func autoNote(t Todo, back bool) string {
-	s := "The user put this task aside on " + time.UnixMilli(t.Created).Format("Jan 2, 15:04") + "; the project may have changed since then."
+	s := keyNote(t) + "The user put this task aside on " + time.UnixMilli(t.Created).Format("Jan 2, 15:04") + "; the project may have changed since then."
 	switch {
 	case t.Reopened && t.Answer != "" && back:
 		s = "You finished the task of this session, and the user has something to add: the message below."

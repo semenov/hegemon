@@ -38,6 +38,9 @@ func emptyState(t *testing.T) {
 		settingsMu.Lock()
 		settingsNow = nil
 		settingsMu.Unlock()
+		taskStore.Lock()
+		taskStore.byID = nil
+		taskStore.Unlock()
 	}
 	clean()
 	t.Cleanup(clean)

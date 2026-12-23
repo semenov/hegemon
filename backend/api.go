@@ -125,6 +125,9 @@ func callAPI(req rpcRequest) (status int, body any) {
 		return switchAuto(id, req.Body)
 	case "PATCH settings":
 		return patchSettings(req.Body)
+	case "GET tasks":
+		q := u.Query()
+		return listTasks(q.Get("project"), q.Get("status"), q.Get("key"))
 	case "GET commands":
 		return 200, commandsFor(u.Query().Get("project"))
 	}
@@ -319,6 +322,7 @@ func startChat(meta ChatMeta, in messageIn, model string) (int, any) {
 	st := getFolder(folderKey(meta.Idea, meta.Project))
 	meta.Pinned, meta.Archived = st.Pinned, st.Archived // the message below unarchives it
 	c := newChat(meta)
+	c.todos, c.doneTodos = projectTasks(c.folderKey()) // the project's, kept when its chat was deleted
 	chatsMu.Lock()
 	chats[c.meta.ID] = c
 	chatsMu.Unlock()

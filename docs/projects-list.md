@@ -225,9 +225,26 @@
   chat's file before `testTasks` again.
   `TestTodos`, `TestTodoDecide`; `Tasks` drives it (`testDecides`: real Claude keeps a follow-up here and moves another task) (`TEST_RUNNER_TOWER_CHAT=<an idle chat with an answer and no tasks>`).
 
+- The task store (`backend/tasks.go`; the user asked, Dec 23, step 1 of the plan's "Next"): a task belongs to its project
+  (`folderKey`: `hegemon`, `idea/<name>`, "" for Planning), one file each in `<state>/tasks/<key>.json`, kept with its whole
+  history: no limit of 30 done or 40 steps. The chat still holds its project's open and done tasks in memory
+  (`c.todos`, `c.doneTodos`) and works on them as before; `todosChanged` writes them (`saveTasks`, only what changed), the
+  chat's file no longer has them. The app's list still gets the last 30 done (`doneList`), and steps made from the timeline (`forApp`).
+  - Key `hgm-k7f3xq` (why: `docs/tasks-plan.md`), shown on the task's page, a long press copies it; Claude is told it with the task
+    and puts `Task: <key>` in its commits (`keyNote`). `findKeys` finds them in text, not inside base64.
+  - Timeline (`events`): added (by `claude`, or `talk`), edited, started, step, asked, failed, answered, done, reopened, chat.
+  - Runs (`runs`): each go at the task, its session, how it ended, and per git repository in the folder (the folder itself,
+    or up to two levels down: `findRepos`) the branch, HEAD at the start and the commits since. `blocked` is refused while any
+    of them is on another branch than it began on (`offBranch`). None without git.
+  - A task started by hand into the conversation leaves the list as before, kept with the status `chat` (`leftForChat`).
+    Delete removes its file. A project renamed or made from a sketch takes its tasks (`moveFolderState`); its folder put in
+    the Trash leaves them under `trash/<key>@<time>`; a chat deleted alone leaves them to the folder's next chat.
+  - `GET /api/tasks?project=&status=&key=`: the store, whole, the latest first (for the task's page and Today, next).
+  - Moved from the chats' files once at startup (`migrateTasks`; a copy of each file as it was in `chats/pre-tasks/`).
+    On Dec 23 that was two new tasks of hegemon's chat. `TestTaskStore`, `TestTaskMigration`, `TestFindKeys`, `TaskScreen/testKey`.
 - A task's work (`backend/task_work.go`; the user asked, Dec 23; the whole plan and what's left of it: `docs/tasks-plan.md`): a task keeps
   Claude's session (`TaskSession`), its steps and what came of it, and has a status: new, in progress, needs you (`skipped` in the
-  code and the API: the question, or with `failed` what broke), done (`done_todos`, the last 30).
+  code and the API: the question, or with `failed` what broke), done (`done_todos`; all kept, the store above).
   - A blocked one doesn't hold up the others: the next begins at once; only what continues it waits (`waits`). The answer
     (`POST /api/chats/:id/answertodo`) puts it first in the queue, back in its own session (`openFor`, `--resume`), with auto mode off too. The same
     call on a finished one adds to it.

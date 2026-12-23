@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/json"
 	"os"
 	"strings"
 	"testing"
@@ -70,15 +69,12 @@ func TestTodos(t *testing.T) {
 		t.Fatal("Claude saw a task")
 	}
 
-	// They're saved with the chat.
-	os.MkdirAll(chatsDir(), 0o755)
+	// They're in the store, with the project, each with a key.
 	c.mu.Lock()
-	c.writeLocked()
-	data, _ := os.ReadFile(chatsDir() + "/" + id + ".json")
+	open, _ := projectTasks(c.folderKey())
 	c.mu.Unlock()
-	var saved struct{ Todos []Todo }
-	if json.Unmarshal(data, &saved); len(saved.Todos) != 2 || saved.Todos[0].Thumb != pic.Thumb || saved.Todos[0].Pictures != 1 {
-		t.Fatalf("%+v", saved)
+	if len(open) != 2 || open[0].Thumb != pic.Thumb || open[0].Pictures != 1 || !strings.HasPrefix(open[0].Key, "hgm-") || len(open[0].Key) != 10 {
+		t.Fatalf("%+v", open)
 	}
 
 	// Start: Claude saves the notes first. Stop keeps the task.

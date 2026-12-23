@@ -34,8 +34,7 @@ type TaskStep struct {
 }
 
 const (
-	keepDone  = 30 // finished tasks kept in the list
-	keepSteps = 40
+	keepDone = 30 // finished tasks the app's list gets (the store keeps them all)
 	// Tasks Claude added that nobody has looked at yet: more would be work making work.
 	maxClaudeTasks = 10
 )
@@ -107,6 +106,12 @@ func (c *Chat) blockTask(i int, question string, failed bool) {
 	if s := c.taskSession(); s != nil {
 		t.Session = s
 	}
+	kind, how := evAsked, "blocked"
+	if failed {
+		kind, how = evFailed, "failed"
+	}
+	t.event(kind, t.Skipped)
+	t.runEnd(c.projectDir(), how, c.sessionOf(t))
 	for j := i + 1; j < len(c.todos) && c.todos[j].Follows; j++ {
 		c.todos[j].Waits = t.ID
 	}
@@ -134,11 +139,13 @@ func (c *Chat) finishTask(id, result string) {
 		return
 	}
 	t := c.todos[i]
-	t.Running, t.Skipped, t.Failed, t.Replies, t.Answer, t.Branch = false, "", false, nil, "", ""
+	t.Running, t.Skipped, t.Failed, t.Replies, t.Answer = false, "", false, nil, ""
 	t.Result, t.Done = result, time.Now().UnixMilli()
 	if s := c.taskSession(); s != nil {
 		t.Session = s
 	}
+	t.event(evDone, result)
+	t.runEnd(c.projectDir(), "done", c.sessionOf(&t))
 	if i+1 < len(c.todos) && c.todos[i+1].Follows { // it goes on in this session, whatever comes between
 		c.todos[i+1].Ready, c.todos[i+1].Session = true, t.Session
 	}
@@ -148,9 +155,6 @@ func (c *Chat) finishTask(id, result string) {
 		}
 	}
 	c.doneTodos = append([]Todo{t}, c.doneTodos...)
-	for len(c.doneTodos) > keepDone {
-		c.forgetDone(len(c.doneTodos) - 1)
-	}
 	c.releaseWaiting(id)
 	c.removeTodo(id)
 }
@@ -173,6 +177,7 @@ func answerTodo(id string, body json.RawMessage) (int, any) {
 	}
 	json.Unmarshal(body, &in)
 	in.Text = strings.TrimSpace(in.Text)
+	said := in.Text
 	c := getChat(id)
 	switch {
 	case c == nil:
@@ -191,6 +196,7 @@ func answerTodo(id string, body json.RawMessage) (int, any) {
 			if t.ID == in.ID {
 				c.doneTodos = append(append([]Todo{}, c.doneTodos[:j]...), c.doneTodos[j+1:]...)
 				t.Done, t.Follows, t.Ready, t.Reopened = 0, false, false, true
+				t.event(evReopened, "")
 				c.todos = append(c.todos, t)
 				i = len(c.todos) - 1
 				break
@@ -208,6 +214,7 @@ func answerTodo(id string, body json.RawMessage) (int, any) {
 		in.Text = c.todos[i].Answer + "\n\n" + in.Text
 	}
 	c.todos[i].Answer = in.Text
+	c.todos[i].event(evAnswered, said)
 	if c.todos[i].Skipped != "" {
 		c.todos[i].Asked = c.todos[i].Skipped
 	}
@@ -259,6 +266,7 @@ func (c *Chat) holdQuestion() string {
 	}
 	if i < 0 {
 		t := Todo{ID: "q-" + said.ID, Text: said.Text, Created: time.Now().UnixMilli(), Talk: true}
+		t.event(evAdded, "talk")
 		if len([]rune(t.Text)) < 25 { // "Yes", "Go on": says nothing in a list
 			body, _ := splitReplies(last)
 			t.Title = clip(oneLine(lastParagraph(body)), 80)
@@ -299,15 +307,15 @@ func (c *Chat) taskCommand(how, text string) (string, error) {
 		return "", errors.New(taskUsage)
 	}
 	c.mu.Lock()
-	dir, branch := c.projectDir(), ""
+	dir, t := c.projectDir(), Todo{}
 	if i := c.todoAt(c.taskNow()); i >= 0 {
-		branch = c.todos[i].Branch
+		t = c.todos[i]
 	}
 	c.mu.Unlock()
-	if how == "blocked" && branch != "" {
+	if how == "blocked" {
 		// The next task would be built on this one's unfinished work.
-		if now := gitBranch(dir); now != branch {
-			return "", fmt.Errorf("the project's folder is on %q, and the next task starts there: commit the unfinished work to that branch, go back to %q, then report", now, branch)
+		if bad := t.offBranch(dir); bad != "" {
+			return "", fmt.Errorf("the next task starts in this folder, and %s; then report", bad)
 		}
 	}
 	c.mu.Lock()
@@ -320,8 +328,7 @@ func (c *Chat) taskCommand(how, text string) (string, error) {
 		if i < 0 {
 			return "No task is being done here: nothing to log.", nil
 		}
-		steps := append(append([]TaskStep{}, c.todos[i].Steps...), TaskStep{At: time.Now().UnixMilli(), Text: clip(oneLine(text), 200)})
-		c.todos[i].Steps = steps[max(0, len(steps)-keepSteps):]
+		c.todos[i].event(evStep, clip(oneLine(text), 300))
 		c.todosChanged()
 		return "Logged. Go on.", nil
 	}
@@ -371,6 +378,7 @@ func (c *Chat) claudeAdds(text string) (string, error) {
 		return "", fmt.Errorf("%d tasks you added are waiting already: mention this one in your report instead", n)
 	}
 	t := Todo{ID: newUUID(), Text: text, Created: time.Now().UnixMilli(), By: "claude"}
+	t.event(evAdded, "claude")
 	c.todos = append(c.todos, t)
 	c.todosChanged()
 	if needsTitle(t.Text) {
@@ -457,7 +465,7 @@ func allTasks() []TaskRow {
 		for _, t := range c.todoList() {
 			out = append(out, TaskRow{Todo: t.short(), Chat: c.meta.ID, Project: name})
 		}
-		for _, t := range c.doneTodos {
+		for _, t := range c.doneTodos[:min(len(c.doneTodos), 200)] {
 			if t.Done > week {
 				done = append(done, TaskRow{Todo: t.short(), Chat: c.meta.ID, Project: name})
 			}
@@ -471,6 +479,6 @@ func allTasks() []TaskRow {
 // short is the task for a row: its texts clipped, nothing the row doesn't show.
 func (t Todo) short() Todo {
 	t.Text, t.Skipped, t.Result = clip(t.Text, 300), clip(t.Skipped, 600), clip(t.Result, 400)
-	t.Steps, t.Session, t.Brief, t.Thumb, t.Asked = nil, nil, "", "", ""
+	t.Steps, t.Events, t.Runs, t.Session, t.Brief, t.Thumb, t.Asked = nil, nil, nil, nil, "", "", ""
 	return t
 }

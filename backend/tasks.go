@@ -1,0 +1,538 @@
+package main
+
+import (
+	"bytes"
+	"crypto/rand"
+	"encoding/json"
+	"fmt"
+	"log"
+	"math/big"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+)
+
+// The task store (the user asked, Dec 23: tasks are the app's center, a local issue tracker). A
+// task belongs to a project, not a chat: one file each in tasks/, kept with its whole history (the
+// chat's file had them before, and only the last 30 done). The chat still holds its project's open
+// and finished tasks in memory (c.todos, c.doneTodos) and works on them as before; todosChanged
+// writes them here.
+//
+// Each task has a key, hgm-k7f3xq: "hgm-" and 6 random characters. The user wanted one that can be
+// found in any text, log or commit and is ours beyond doubt, typed on a keyboard and said aloud; a
+// counter (#17, hgm17) repeats as soon as two people use it, and a code of the person's (initials)
+// has to be agreed on. Random needs neither; on this Mac a key is never given twice.
+
+// TaskEvent is a line of a task's timeline.
+type TaskEvent struct {
+	At   int64  `json:"at"` // unix ms
+	Kind string `json:"kind"`
+	Text string `json:"text,omitempty"`
+}
+
+// The kinds of TaskEvent.
+const (
+	evAdded    = "added"    // by the user; Text "claude" when Claude added it, "talk" from a conversation
+	evEdited   = "edited"   // the text changed
+	evStarted  = "started"  // a run began (Text: "here", in the conversation that was there)
+	evStep     = "step"     // Claude's
+	evAsked    = "asked"    // it needs the user: the question
+	evFailed   = "failed"   // what broke
+	evAnswered = "answered" // the user's word
+	evDone     = "done"     // the result
+	evReopened = "reopened" // more after it was done
+	evChat     = "chat"     // it left the list for the conversation, with no report expected
+)
+
+// TaskRun is one go at a task: a session of Claude's, and what it did to the project's repositories.
+type TaskRun struct {
+	Started int64      `json:"started"`
+	Ended   int64      `json:"ended,omitempty"`
+	Session string     `json:"session,omitempty"`
+	How     string     `json:"how,omitempty"` // done, blocked, failed, stopped
+	Repos   []RepoMark `json:"repos,omitempty"`
+}
+
+// RepoMark is a git repository in the project's folder: where it was when the run began, and the
+// commits made since. A project may be one repository, several side by side, or none.
+type RepoMark struct {
+	Path    string   `json:"path"` // in the project's folder; "." for the folder itself
+	Branch  string   `json:"branch,omitempty"`
+	Head    string   `json:"head,omitempty"`
+	Commits []Commit `json:"commits,omitempty"`
+}
+
+type Commit struct {
+	Hash    string `json:"hash"`
+	Subject string `json:"subject"`
+}
+
+// Task statuses as stored (the app works them out from the fields for now).
+const (
+	stNew      = "new"
+	stRunning  = "running"
+	stNeedsYou = "needs_you"
+	stDone     = "done"
+	stChat     = "chat" // started by hand in the conversation: off the list, kept for its history
+)
+
+// storedTask is a task's file.
+type storedTask struct {
+	Todo
+	Project string `json:"project"` // folderKey: "hegemon", "idea/<name>"; "" for Planning
+	Status  string `json:"status"`
+	Order   int    `json:"order"` // its place among the project's open ones
+	Updated int64  `json:"updated"`
+}
+
+const keyPrefix = "hgm-"
+
+// The key's characters: no 0/o, 1/l/i, which look and sound alike.
+const keyChars = "23456789abcdefghjkmnpqrstuvwxyz"
+
+// keyRe finds keys in text; not inside base64 (an image in a log: "+HGm2...").
+var keyRe = regexp.MustCompile(`(?i)(?:^|[^\w/+=-])(hgm-[a-z0-9]{6})\b`)
+
+var taskStore struct {
+	sync.Mutex
+	dir     string                 // the folder it was read from: tests change stateDir
+	byID    map[string]*storedTask // by Todo.ID
+	written map[string][]byte      // what each file has
+}
+
+func tasksDir() string { return filepath.Join(stateDir, "tasks") }
+
+func taskFile(key string) string { return filepath.Join(tasksDir(), key+".json") }
+
+// loadTasks reads the store, once per state folder. Caller holds taskStore.
+func loadTasks() {
+	if taskStore.dir == tasksDir() && taskStore.byID != nil {
+		return
+	}
+	taskStore.dir = tasksDir()
+	taskStore.byID, taskStore.written = map[string]*storedTask{}, map[string][]byte{}
+	files, _ := filepath.Glob(filepath.Join(tasksDir(), keyPrefix+"*.json"))
+	for _, f := range files {
+		data, err := os.ReadFile(f)
+		if err != nil {
+			continue
+		}
+		var t storedTask
+		if err := json.Unmarshal(data, &t); err != nil || t.ID == "" || t.Key == "" {
+			log.Printf("tasks: %s: %v", filepath.Base(f), err)
+			continue
+		}
+		taskStore.byID[t.ID] = &t
+		cmp := t
+		cmp.Updated = 0
+		taskStore.written[t.ID], _ = json.Marshal(cmp)
+	}
+}
+
+// newKey is a key no task here has. Caller holds taskStore.
+func newKey() string {
+	used := map[string]bool{}
+	for _, t := range taskStore.byID {
+		used[t.Key] = true
+	}
+	for {
+		b := []byte(keyPrefix)
+		for range 6 {
+			n, _ := rand.Int(rand.Reader, big.NewInt(int64(len(keyChars))))
+			b = append(b, keyChars[n.Int64()])
+		}
+		if k := string(b); !used[k] {
+			return k
+		}
+	}
+}
+
+// projectTasks is a project's open tasks, in their order, and the finished ones, the latest first.
+func projectTasks(project string) (open, done []Todo) {
+	taskStore.Lock()
+	defer taskStore.Unlock()
+	loadTasks()
+	var o, d []*storedTask
+	for _, t := range taskStore.byID {
+		if t.Project != project {
+			continue
+		}
+		switch t.Status {
+		case stDone:
+			d = append(d, t)
+		case stChat:
+		default:
+			o = append(o, t)
+		}
+	}
+	sort.SliceStable(o, func(i, j int) bool {
+		if o[i].Order != o[j].Order {
+			return o[i].Order < o[j].Order
+		}
+		return o[i].Created < o[j].Created
+	})
+	sort.SliceStable(d, func(i, j int) bool { return d[i].Done > d[j].Done })
+	for _, t := range o {
+		x := t.Todo
+		x.Running = false // nothing runs after a restart; auto mode takes it again
+		open = append(open, x)
+	}
+	for _, t := range d {
+		done = append(done, t.Todo)
+	}
+	return open, done
+}
+
+// saveTasks writes a project's tasks as the chat has them, and gives each a key it lacks. Caller
+// holds c.mu.
+func (c *Chat) saveTasks() {
+	project := c.folderKey()
+	taskStore.Lock()
+	defer taskStore.Unlock()
+	loadTasks()
+	now := time.Now().UnixMilli()
+	put := func(t *Todo, status string, order int) {
+		if t.Key == "" {
+			if old := taskStore.byID[t.ID]; old != nil {
+				t.Key = old.Key
+			} else {
+				t.Key = newKey()
+			}
+		}
+		s := &storedTask{Todo: *t, Project: project, Status: status, Order: order}
+		s.Starting = false
+		writeTask(s, now)
+	}
+	for i := range c.todos {
+		t := &c.todos[i]
+		status := stNew
+		switch {
+		case t.Running:
+			status = stRunning
+		case t.Skipped != "":
+			status = stNeedsYou
+		}
+		put(t, status, i)
+	}
+	for i := range c.doneTodos {
+		put(&c.doneTodos[i], stDone, 0)
+	}
+}
+
+// leftForChat: the task left the list for the conversation (started by hand), with no report to
+// come; it's kept, as such.
+func leftForChat(id string) {
+	taskStore.Lock()
+	defer taskStore.Unlock()
+	loadTasks()
+	if t := taskStore.byID[id]; t != nil && t.Status != stDone && t.Status != stChat {
+		s := *t
+		now := time.Now().UnixMilli()
+		s.Status, s.Order = stChat, 0
+		s.Events = append(append([]TaskEvent{}, s.Events...), TaskEvent{At: now, Kind: evChat})
+		writeTask(&s, now)
+	}
+}
+
+// writeTask saves the task if anything in it changed. Caller holds taskStore.
+func writeTask(s *storedTask, now int64) {
+	s.Updated = 0
+	cmp, _ := json.Marshal(s)
+	if bytes.Equal(cmp, taskStore.written[s.ID]) {
+		return
+	}
+	s.Updated = now
+	data, _ := json.MarshalIndent(s, "", " ")
+	os.MkdirAll(tasksDir(), 0o700)
+	tmp := taskFile(s.Key) + ".tmp"
+	if err := os.WriteFile(tmp, data, 0o600); err != nil {
+		log.Printf("tasks: %s: %v", s.Key, err)
+		return
+	}
+	if err := os.Rename(tmp, taskFile(s.Key)); err != nil {
+		log.Printf("tasks: %s: %v", s.Key, err)
+		return
+	}
+	taskStore.byID[s.ID], taskStore.written[s.ID] = s, cmp
+}
+
+// dropTask deletes a task for good (the user's Delete).
+func dropTask(id string) {
+	taskStore.Lock()
+	defer taskStore.Unlock()
+	loadTasks()
+	if t := taskStore.byID[id]; t != nil {
+		os.Remove(taskFile(t.Key))
+		delete(taskStore.byID, id)
+		delete(taskStore.written, id)
+	}
+}
+
+// moveTasks follows a project's folder: renamed, a sketch made a project, or put in the Trash
+// (to: "" keeps them apart, under "trash/").
+func moveTasks(from, to string) {
+	taskStore.Lock()
+	defer taskStore.Unlock()
+	loadTasks()
+	if to == "" {
+		to = "trash/" + from + "@" + time.Now().Format("20060102-150405")
+	}
+	now := time.Now().UnixMilli()
+	for _, t := range taskStore.byID {
+		if t.Project == from {
+			s := *t
+			s.Project = to
+			writeTask(&s, now)
+		}
+	}
+}
+
+// storedTasks is every task in the store, the latest first (GET /api/tasks; the history).
+func storedTasks() []storedTask {
+	taskStore.Lock()
+	defer taskStore.Unlock()
+	loadTasks()
+	out := make([]storedTask, 0, len(taskStore.byID))
+	for _, t := range taskStore.byID {
+		out = append(out, *t)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Created > out[j].Created })
+	return out
+}
+
+// listTasks: GET /api/tasks?project=&status=&key=: tasks from the store, all of each's history.
+func listTasks(project, status, key string) (int, any) {
+	out := []storedTask{}
+	for _, t := range storedTasks() {
+		if project != "" && t.Project != project || status != "" && t.Status != status || key != "" && !strings.EqualFold(t.Key, key) {
+			continue
+		}
+		out = append(out, t)
+	}
+	return 200, out
+}
+
+// findKeys is the task keys in a text, lowercased, each once.
+func findKeys(text string) []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, m := range keyRe.FindAllStringSubmatch(text, -1) {
+		k := strings.ToLower(m[1])
+		if !seen[k] {
+			seen[k] = true
+			out = append(out, k)
+		}
+	}
+	return out
+}
+
+// event adds a line to the task's timeline. Caller holds c.mu.
+func (t *Todo) event(kind, text string) {
+	t.Events = append(t.Events, TaskEvent{At: time.Now().UnixMilli(), Kind: kind, Text: text})
+}
+
+// steps is what Claude logged, as the app shows them for now.
+func (t Todo) steps() []TaskStep {
+	var out []TaskStep
+	for _, e := range t.Events {
+		if e.Kind == evStep {
+			out = append(out, TaskStep{At: e.At, Text: e.Text})
+		}
+	}
+	return out
+}
+
+// forApp is the task as the app's lists get it: the steps, not the whole timeline and runs.
+func (t Todo) forApp() Todo {
+	t.Steps, t.Events, t.Runs = t.steps(), nil, nil
+	return t
+}
+
+// ---- moving the tasks out of the chats' files (Dec 23, once) ----
+
+// migrateTasks takes the tasks a chat's file had into the store, keeping a copy of the file as it
+// was in chats/pre-tasks/. Steps become the timeline. Nothing happens if the store has the
+// project's tasks already.
+func migrateTasks(c *Chat, file string, open, done []Todo) {
+	if len(open)+len(done) == 0 {
+		return
+	}
+	if o, d := projectTasks(c.folderKey()); len(o)+len(d) > 0 {
+		return
+	}
+	backup := filepath.Join(chatsDir(), "pre-tasks")
+	os.MkdirAll(backup, 0o700)
+	if data, err := os.ReadFile(file); err == nil {
+		os.WriteFile(filepath.Join(backup, filepath.Base(file)), data, 0o600)
+	}
+	conv := func(t Todo) Todo {
+		ev := []TaskEvent{{At: t.Created, Kind: evAdded, Text: map[string]string{"claude": "claude"}[t.By]}}
+		if t.Talk {
+			ev[0].Text = "talk"
+		}
+		for _, s := range t.Steps {
+			ev = append(ev, TaskEvent{At: s.At, Kind: evStep, Text: s.Text})
+		}
+		if t.Skipped != "" {
+			kind := evAsked
+			if t.Failed {
+				kind = evFailed
+			}
+			ev = append(ev, TaskEvent{At: time.Now().UnixMilli(), Kind: kind, Text: t.Skipped})
+		}
+		if t.Done > 0 {
+			ev = append(ev, TaskEvent{At: t.Done, Kind: evDone, Text: t.Result})
+		}
+		t.Events, t.Steps = append(ev, t.Events...), nil
+		if t.Session != nil {
+			t.Runs = []TaskRun{{Started: t.Created, Ended: t.Done, Session: t.Session.ID}}
+		}
+		return t
+	}
+	c.mu.Lock()
+	c.todos, c.doneTodos = nil, nil
+	for _, t := range open {
+		c.todos = append(c.todos, conv(t))
+	}
+	for _, t := range done {
+		c.doneTodos = append(c.doneTodos, conv(t))
+	}
+	c.saveTasks()
+	c.writeLocked() // without them now
+	c.mu.Unlock()
+	log.Printf("tasks: %d from chat %s (%s) into the store", len(open)+len(done), c.meta.ID[:8], c.name())
+}
+
+// ---- runs and repositories ----
+
+// findRepos is the git repositories of a project's folder: the folder itself, or those in it, up to
+// two levels down (a project may hold several side by side). None without git.
+func findRepos(dir string) []RepoMark {
+	isRepo := func(p string) bool {
+		_, err := os.Stat(filepath.Join(p, ".git"))
+		return err == nil
+	}
+	var paths []string
+	if isRepo(dir) {
+		paths = []string{"."}
+	} else {
+		skip := func(name string) bool {
+			return strings.HasPrefix(name, ".") || name == "node_modules" || name == "build" || name == "vendor"
+		}
+		top, _ := os.ReadDir(dir)
+		for _, e := range top {
+			if !e.IsDir() || skip(e.Name()) {
+				continue
+			}
+			if isRepo(filepath.Join(dir, e.Name())) {
+				paths = append(paths, e.Name())
+				continue
+			}
+			sub, _ := os.ReadDir(filepath.Join(dir, e.Name()))
+			for _, s := range sub {
+				if p := filepath.Join(e.Name(), s.Name()); s.IsDir() && !skip(s.Name()) && isRepo(filepath.Join(dir, p)) {
+					paths = append(paths, p)
+				}
+			}
+		}
+	}
+	out := []RepoMark{}
+	for _, p := range paths {
+		full := filepath.Join(dir, p)
+		out = append(out, RepoMark{Path: p, Branch: gitBranch(full), Head: gitHead(full)})
+	}
+	return out
+}
+
+func gitHead(dir string) string {
+	out, err := exec.Command("git", "-C", dir, "rev-parse", "-q", "--verify", "HEAD").Output()
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(out))
+}
+
+// commitsSince is what was committed in the repository since head, the latest first.
+func commitsSince(dir, head string) []Commit {
+	args := []string{"-C", dir, "log", "-n", "100", "--format=%h%x09%s"}
+	if head != "" {
+		args = append(args, head+"..HEAD")
+	}
+	out, err := exec.Command("git", args...).Output()
+	if err != nil {
+		return nil
+	}
+	var cs []Commit
+	for _, l := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		if h, s, ok := strings.Cut(l, "\t"); ok {
+			cs = append(cs, Commit{Hash: h, Subject: s})
+		}
+	}
+	return cs
+}
+
+// runStart begins a go at the task: where the repositories are now. One still open was cut off.
+func (t *Todo) runStart(dir string) {
+	t.runEnd(dir, "stopped", "")
+	t.Runs = append(t.Runs, TaskRun{Started: time.Now().UnixMilli(), Repos: findRepos(dir)})
+}
+
+// runEnd closes the open run: how it ended, its session, the commits made meanwhile.
+func (t *Todo) runEnd(dir, how, session string) {
+	if len(t.Runs) == 0 || t.Runs[len(t.Runs)-1].Ended > 0 {
+		return
+	}
+	r := &t.Runs[len(t.Runs)-1]
+	r.Ended, r.How = time.Now().UnixMilli(), how
+	if session != "" {
+		r.Session = session
+	}
+	for i := range r.Repos {
+		if r.Repos[i].Head != "" || gitHead(filepath.Join(dir, r.Repos[i].Path)) != "" {
+			r.Repos[i].Commits = commitsSince(filepath.Join(dir, r.Repos[i].Path), r.Repos[i].Head)
+		}
+	}
+}
+
+// offBranch tells which repositories the open run left on another branch than it began on: the
+// next task would be built on them. "" when none.
+func (t Todo) offBranch(dir string) string {
+	if len(t.Runs) == 0 || t.Runs[len(t.Runs)-1].Ended > 0 {
+		return ""
+	}
+	var bad []string
+	for _, r := range t.Runs[len(t.Runs)-1].Repos {
+		if r.Branch == "" {
+			continue
+		}
+		if now := gitBranch(filepath.Join(dir, r.Path)); now != r.Branch {
+			where := ""
+			if r.Path != "." {
+				where = " in " + r.Path
+			}
+			bad = append(bad, fmt.Sprintf("the folder%s is on %q: commit the unfinished work to that branch and go back to %q", where, now, r.Branch))
+		}
+	}
+	return strings.Join(bad, "; ")
+}
+
+// sessionOf is the Claude session a task was in, "" when none is known.
+func (c *Chat) sessionOf(t *Todo) string {
+	if t.Session != nil {
+		return t.Session.ID
+	}
+	return ""
+}
+
+// keyNote tells Claude the task's key, for its commits: any commit can be traced to its task.
+func keyNote(t Todo) string {
+	if t.Key == "" {
+		return ""
+	}
+	return fmt.Sprintf("This task is %s. End the message of each commit you make for it with the line \"Task: %s\" (before any other trailers), so it can be found by that.\n\n", t.Key, t.Key)
+}

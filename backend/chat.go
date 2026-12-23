@@ -222,7 +222,8 @@ func loadChats() {
 			continue
 		}
 		c := newChat(saved.Meta)
-		c.todos, c.doneTodos = saved.Todos, saved.Done
+		migrateTasks(c, f, saved.Todos, saved.Done) // the chat's file had them before Dec 23
+		c.todos, c.doneTodos = projectTasks(c.folderKey())
 		// A message still "queued" with an answer after it was taken, its echo missed.
 		answered := -1
 		for i, it := range saved.Items {
@@ -513,7 +514,7 @@ func (c *Chat) scheduleSave() {
 
 // writeLocked saves the chat where it belongs: chats/, or chats/deleted/ once deleted.
 func (c *Chat) writeLocked() {
-	data, _ := json.Marshal(map[string]any{"meta": c.meta, "items": c.items, "todos": c.todos, "done_todos": c.doneTodos})
+	data, _ := json.Marshal(map[string]any{"meta": c.meta, "items": c.items}) // tasks: tasks.go
 	dir := chatsDir()
 	if c.deleted {
 		dir = deletedDir()
@@ -603,7 +604,7 @@ func (c *Chat) snapshot() []byte {
 	for {
 		data, _ := json.Marshal(map[string]any{
 			"t": "snap", "chat": c.meta.ID, "seq": c.seq, "items": items,
-			"state": c.stateCopy(), "meta": c.meta, "todos": c.todoList(), "done_todos": c.doneTodos,
+			"state": c.stateCopy(), "meta": c.meta, "todos": c.todoList(), "done_todos": c.doneList(),
 			"earlier": countMessages(c.items[:len(c.items)-len(items)]),
 		})
 		// Compressed it is far smaller, but stay well under the relay's 4 MB per frame anyway.
