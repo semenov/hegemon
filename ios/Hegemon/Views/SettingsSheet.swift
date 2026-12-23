@@ -49,6 +49,15 @@ struct SettingsSheet: View {
 
     private func conversations(_ s: ServerSettings) -> some View {
         section("Conversations") {
+            if s.language != nil {
+                choice("Claude's language", id: "language", \.language, .language, [
+                    Option("user", "The one I write in", "Claude answers in the language of your messages, in chats and tasks."),
+                    Option("russian", "Always Russian", "Whatever language you write in, in chats and tasks."),
+                    Option("english", "Always English", "Whatever language you write in, in chats and tasks."),
+                    Option("claude", "As in Claude Code", "What's set for Claude Code on your Mac, the same as in the terminal."),
+                ])
+                divider
+            }
             choice("A new task in a long chat", id: "newTask", \.newTask, .newTask, [
                 Option("ask", "Ask me", "Claude offers a new session, and you pick: start fresh or continue here."),
                 Option("fresh", "Start fresh", "Claude saves its notes and starts a new session by itself, without asking."),

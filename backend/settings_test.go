@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -121,5 +122,55 @@ func TestChoicesTold(t *testing.T) {
 	planning := addChat("bbbbbbbb-2222-4333-8444-555555555555", "")
 	if planning.choices().Here {
 		t.Fatal("the planning chat does no work of its own")
+	}
+}
+
+// The language goes to Claude at its start and, changed, to one that runs already.
+func TestLanguage(t *testing.T) {
+	sent := focusSetup(t)
+	dir := filepath.Dir(sent)
+	os.WriteFile(filepath.Join(dir, "claude"), []byte("#!/bin/sh\necho \"$@\" >> '"+dir+"/args'\nexec cat >> '"+sent+"'\n"), 0o755)
+	c := addChat("aaaaaaaa-2222-4333-8444-666666666666", "one")
+	seen := 0
+	say := func(text string) string {
+		t.Helper()
+		if status, resp := c.send(messageIn{Text: text}); status != 200 {
+			t.Fatal(resp)
+		}
+		var data []byte
+		waitFor(t, text, func() bool {
+			data, _ = os.ReadFile(sent)
+			return strings.Contains(string(data[seen:]), text) && data[len(data)-1] == '\n'
+		})
+		out := string(data[seen:])
+		seen = len(data)
+		return out
+	}
+	if s := say("first"); strings.Contains(s, "apply_flag_settings") {
+		t.Fatal(s)
+	}
+	if args, _ := os.ReadFile(filepath.Join(dir, "args")); !strings.Contains(string(args), `--settings {"language":"the language the user writes in"}`) {
+		t.Fatal(string(args))
+	}
+	for _, x := range [][2]string{{"russian", `"language":"Russian"`}, {"english", `"language":"English"`}, {"claude", `"language":null`}} {
+		patch(t, `{"language":"`+x[0]+`"}`)
+		if s := say("now " + x[0]); !strings.Contains(s, "apply_flag_settings") || !strings.Contains(s, x[1]) ||
+			strings.Index(s, x[1]) > strings.Index(s, "now "+x[0]) {
+			t.Fatal(s)
+		}
+		if s := say("again " + x[0]); strings.Contains(s, "apply_flag_settings") {
+			t.Fatal("told twice: " + s)
+		}
+	}
+	if status, _ := patchSettings(json.RawMessage(`{"language":"klingon"}`)); status != 400 {
+		t.Fatal(status)
+	}
+	s := defaultSettings()
+	if n := inLanguage(autoRules, s); n != autoRules {
+		t.Fatal(n)
+	}
+	s.Language = "russian"
+	if n := inLanguage(autoRules, s); strings.Contains(n, "user's language") || !strings.Contains(n, "in Russian") {
+		t.Fatal(n)
 	}
 }

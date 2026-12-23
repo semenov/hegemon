@@ -30,6 +30,9 @@ type Settings struct {
 	WorkTasks bool `json:"work_tasks"`
 	// Buttons with possible answers under a question (replies.go).
 	QuickReplies bool `json:"quick_replies"`
+	// The language Claude writes in (languageOf): "user" is the one the user writes in, "russian",
+	// "english", "claude" as set in Claude Code.
+	Language string `json:"language"`
 	// Claude's model for new chats; "" is Claude Code's default (or config.json's).
 	Model string `json:"model"`
 	// Notifications: an answer is ready; Claude asks something or stopped; with the text, or only
@@ -46,7 +49,7 @@ type Settings struct {
 
 func defaultSettings() Settings {
 	return Settings{NewTask: "ask", LongFrom: longContext, OtherProject: "ask", WorkTasks: true,
-		QuickReplies: true, PushAnswers: true, PushWaiting: true, PushText: true,
+		QuickReplies: true, Language: "user", PushAnswers: true, PushWaiting: true, PushText: true,
 		PushTaskDone: true, PushTaskBlocked: true, PushTaskStop: true}
 }
 
@@ -96,6 +99,8 @@ func (s Settings) wrong() string {
 		return "long_from"
 	case !one(s.OtherProject, "ask", "here"):
 		return "other_project"
+	case !one(s.Language, "user", "russian", "english", "claude"):
+		return "language"
 	case isOC(s.Model) || strings.HasPrefix(s.Model, "-"):
 		return "model" // a task moved to a new chat needs Claude there
 	}
@@ -147,6 +152,46 @@ func newChatModel(asked string) string {
 		return conf().Model
 	}
 	return asked
+}
+
+// languageOf is the setting as Claude Code's own "language", which makes a part of its system prompt,
+// "Always respond in <it>."; "" leaves what ~/.claude/settings.json says, for the terminal too (the
+// user has English there and writes to us in Russian, Dec 23). It goes in --settings, which wins over
+// that file, and to a Claude that runs already with apply_flag_settings (setLanguage). A resumed
+// session is told of the new one by Claude Code itself, so this needs neither promptRev nor a note.
+func languageOf(s Settings) string {
+	switch s.Language {
+	case "russian":
+		return "Russian"
+	case "english":
+		return "English"
+	case "claude":
+		return ""
+	}
+	return "the language the user writes in"
+}
+
+// setLanguage tells a running Claude when the setting changed since it was last told; it holds from
+// the next message.
+func (p *claudeProc) setLanguage(l string) {
+	if p.language == l {
+		return
+	}
+	v := any(l)
+	if l == "" {
+		v = nil // back to Claude Code's own
+	}
+	if _, err := p.control(map[string]any{"subtype": "apply_flag_settings", "settings": map[string]any{"language": v}}); err == nil {
+		p.language = l
+	}
+}
+
+// inLanguage makes our notes that say "in the user's language" agree with a language picked by name.
+func inLanguage(note string, s Settings) string {
+	if s.Language != "russian" && s.Language != "english" {
+		return note
+	}
+	return strings.ReplaceAll(note, "in the user's language", "in "+languageOf(s))
 }
 
 // choices are the settings Claude has to be told, as differences from its system prompt. A chat

@@ -26,6 +26,8 @@ type claudeProc struct {
 	nextReq int
 	// What Claude has spent so far: its results carry this running total, not the turn's own.
 	spent float64
+	// The language it was told to write in (languageOf).
+	language string
 }
 
 func (p *claudeProc) write(v any) error {
@@ -104,6 +106,11 @@ func (c *Chat) ensureProc() error {
 	if c.meta.Model != "" {
 		args = append(args, "--model", c.meta.Model)
 	}
+	language := languageOf(settings())
+	if language != "" {
+		data, _ := json.Marshal(map[string]string{"language": language})
+		args = append(args, "--settings", string(data))
+	}
 	// Files sent from the phone are saved there (files.go): Claude may read them.
 	if err := os.MkdirAll(filesDir(c.meta.ID), 0o700); err == nil {
 		args = append(args, "--add-dir", filesDir(c.meta.ID))
@@ -128,7 +135,7 @@ func (c *Chat) ensureProc() error {
 	if err != nil {
 		return err
 	}
-	p := &claudeProc{cmd: cmd, stdin: stdin, done: make(chan struct{}), stderr: &tailBuffer{}}
+	p := &claudeProc{cmd: cmd, stdin: stdin, done: make(chan struct{}), stderr: &tailBuffer{}, language: language}
 	cmd.Stderr = p.stderr
 	if err := cmd.Start(); err != nil {
 		return fmt.Errorf("couldn't start claude: %v", err)

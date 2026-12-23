@@ -469,6 +469,7 @@ func (c *Chat) send(in messageIn) (status int, resp any) {
 	it := &Item{ID: itemID, Kind: "user", Text: in.Text, Images: thumbs, Files: refs, Secrets: in.secretIDs, From: in.From, State: "queued"}
 	c.put(it)
 	c.queued = append(c.queued, itemID)
+	c.proc.setLanguage(languageOf(settings()))
 	if err := c.proc.write(map[string]any{"type": "user", "message": map[string]any{"role": "user", "content": content}}); err != nil {
 		return 500, errBody("couldn't reach Claude: " + err.Error())
 	}

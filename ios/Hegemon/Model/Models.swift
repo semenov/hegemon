@@ -447,6 +447,7 @@ struct ServerSettings: Codable, Equatable, Sendable {
     var otherProject = "ask"   // ask | here
     var workTasks: Bool?       // nil from a server before Dec 24
     var quickReplies = true
+    var language: String?      // user | russian | english | claude; nil from a server before Dec 24
     var model = ""             // for new chats; "" is Claude Code's default
     var pushAnswers = true
     var pushWaiting = true
@@ -457,7 +458,7 @@ struct ServerSettings: Codable, Equatable, Sendable {
 
     enum CodingKeys: String, CodingKey {
         case newTask = "new_task", longFrom = "long_from", otherProject = "other_project", workTasks = "work_tasks"
-        case quickReplies = "quick_replies", model, pushAnswers = "push_answers", pushWaiting = "push_waiting", pushText = "push_text"
+        case quickReplies = "quick_replies", language, model, pushAnswers = "push_answers", pushWaiting = "push_waiting", pushText = "push_text"
         case pushTaskDone = "push_task_done", pushTaskBlocked = "push_task_blocked", pushTaskStop = "push_task_stop"
     }
 
@@ -470,6 +471,7 @@ struct ServerSettings: Codable, Equatable, Sendable {
         otherProject = get(.otherProject, otherProject)
         workTasks = get(.workTasks, workTasks)
         quickReplies = get(.quickReplies, quickReplies)
+        language = get(.language, language)
         model = get(.model, model)
         pushAnswers = get(.pushAnswers, pushAnswers)
         pushWaiting = get(.pushWaiting, pushWaiting)

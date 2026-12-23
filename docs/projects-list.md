@@ -120,6 +120,16 @@
   - Work becomes tasks (`work_tasks`, on; in place of "Start on a task", which went with starting into the conversation): off,
     Claude does what's asked in the chat itself and files only what the user asks to put aside. While it's on, the long chat's
     offer of a fresh start isn't made in projects: the work goes to sessions of its own anyway.
+  - Claude's language (`language`; the user asked, Dec 23: they write in Russian and got English, from `"language": "English"` in
+    `~/.claude/settings.json`, which stays as it is for the terminal): the one the user writes in (the default, our reading of
+    their plain "yes"), always Russian, always English, as in Claude Code. It's Claude Code's own `language`, passed in
+    `--settings`, which wins over the user's file; its value goes into "Always respond in <it>.", so "the language the user
+    writes in" works as a value (`languageOf`). No `promptRev` or note: a resumed session is told of the new language by Claude Code
+    itself, and one that runs gets `apply_flag_settings` before the next message (`setLanguage`; null is back to the file's).
+    With a language picked by name the tasks' rules name it too (`inLanguage`). Code comments and commits stayed in the project's
+    English with Russian messages. Not for OpenRouter chats, nor the projects' descriptions. Tried with real Claude (2.1.354): Russian and
+    English messages, a task from Russian text, a resumed session, a switch while it runs. `TestLanguage`; `SettingsScreen` with
+    `TEST_RUNNER_TOWER_LANGUAGE="Always Russian"` only picks it.
   - The model for new chats (Claude's only: a task moved to a new chat needs `hegemon` there). The draft's pill shows
     it; "Default" picked by hand goes as `default`.
   - Notifications: "Claude needs you" (a question, also an answer that ends with quick replies, or it stopped), answers,

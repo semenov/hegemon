@@ -26,6 +26,18 @@ final class SettingsScreen: XCTestCase {
             shot("2-bottom")
             return
         }
+        if let name = env["TOWER_LANGUAGE"] { // only picks Claude's language
+            let language = app.buttons["settings.language"]
+            language.tap()
+            XCTAssertTrue(app.buttons[name].waitForExistence(timeout: 3))
+            sleep(1)
+            shot("6-languages")
+            app.buttons[name].tap()
+            sleep(2)
+            XCTAssertEqual(language.value as? String, name)
+            shot("7-language")
+            return
+        }
         let task = app.buttons["settings.newTask"], long = app.buttons["settings.longFrom"]
         func pick(_ name: String) {
             task.tap()

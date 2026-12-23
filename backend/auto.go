@@ -481,7 +481,7 @@ func autoNote(t Todo, back bool) string {
 	if t.Brief != "" {
 		s += "\n\nWhat it needs from the previous session, written by Claude there:\n" + t.Brief
 	}
-	return "<hegemon-note>\n" + s + "\n\n" + autoRules + "\n</hegemon-note>"
+	return "<hegemon-note>\n" + s + "\n\n" + inLanguage(autoRules, settings()) + "\n</hegemon-note>"
 }
 
 // userNote goes with what the user writes into a task's conversation while Claude is at it.
@@ -492,7 +492,7 @@ The user writes this while you work on the task: take it into account and go on.
 // autoNudge names the task again: one short enough to be done in a word was taken for talk, and
 // "the task" for something Claude had never been given.
 func autoNudge(t Todo) string {
-	return "<hegemon-note>\nThis message is from the app. The last turn ended, or was cut off, before you reported on the task. If it's finished, report now; if not, go on with it from where it stopped.\nThe task, " + t.Key + ", as the user gave it earlier in this session:\n" + clip(t.Text, 2000) + "\n\n" + autoRules + "\n</hegemon-note>"
+	return "<hegemon-note>\nThis message is from the app. The last turn ended, or was cut off, before you reported on the task. If it's finished, report now; if not, go on with it from where it stopped.\nThe task, " + t.Key + ", as the user gave it earlier in this session:\n" + clip(t.Text, 2000) + "\n\n" + inLanguage(autoRules, settings()) + "\n</hegemon-note>"
 }
 
 const autoDenied = "Nobody is here to answer. Decide it yourself or do it another way; if the task can't go on without the user, report it with `hegemon task blocked`."
