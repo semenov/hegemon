@@ -44,6 +44,10 @@ history). The simulator's photo
 library has sample photos; give the app access with
 `xcrun simctl privacy <sim> grant photos ai.semenov.hegemon` (`reset` first if it was denied).
 
+A chat file written by hand needs `meta.created` and `meta.updated` as RFC 3339 strings, not numbers, or
+it's skipped without a word ("loaded 0 chats" in the log). `simctl launch` takes
+`--terminate-running-process` before the device (`--terminate-existing` is devicectl's).
+
 The scratch server reads chats at startup: to stage a state (say a big context), stop the
 scratch server, edit `$S/state/chats/<id>.json` (`meta.context_tokens` and so on), start it
 again. A scratch project needs its folder, `$S/projects/<name>`. `hegemon pair --no-wait` gives a

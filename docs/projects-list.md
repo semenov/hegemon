@@ -144,6 +144,9 @@
   gets one from DeepSeek Flash on OpenRouter, in its own language, about a second after it's added or
   edited ($0.00002); at startup those without one get theirs. The list shows the title and two lines
   of the text, a tap on them shows it all; a short text, or no answer, is shown as before. Claude gets only the text.
+  In use since Dec 23, server restarted, their own tasks titled. A title's first line may break early: most
+  likely iOS keeping a lone word off the last line; the user chose to leave it. The list with titles wasn't
+  looked at on the Mac; the iPad hasn't got this build.
   `TestTodoTitles`, `TestTodoTitleLive` (`TOWER_NAME_LIVE=1`), `Tasks/testTitle`.
   The UI tests leave tasks and messages in the scratch chat: stop its server and empty `todos` in the
   chat's file before `testTasks` again.
