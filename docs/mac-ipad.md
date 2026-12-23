@@ -34,3 +34,37 @@ checks only plain Return. Iterate on a test with `xcodebuild build-for-testing` 
 `test-without-building` (no rebuild of the app and runner). UI tests run on the Mac too (`-destination 'platform=macOS,variant=Mac
 Catalyst'`), but they share the app's settings: back them up (`defaults export ai.semenov.hegemon`)
 before pairing it with a scratch server, and import them after.
+
+## Mac audit, Dec 23 (nothing fixed yet)
+
+The user asked for an analysis of how convenient the Mac app is, before any change to the interface. The list below
+was shown to them with the question whether to fix the six broken things first; **not answered yet: ask
+before changing the interface**.
+
+Broken (seen in a test copy, unless said otherwise):
+1. The session panel, the limits (ring) and "About the project" crash the Mac app: "No Observable object of type AppStore
+   found". Sheets there don't get the store from the environment. Also in a copy of the untouched code whose only
+   changes were the id, log and key paths, and a timer opening the panel; not tried by a real click in the installed app.
+   `.environment(store)` on the content of the two sheets (`SessionSheet` in ChatView, `ProjectSheet` in
+   ListViews) cured it in the test copy. `DraftChatView` opens `ProjectSheet` too: not tried, likely the same.
+2. No model picker: `Composer.expanded` is set only by the on-screen keyboard, which never comes on the Mac.
+3. The field stops at 3 lines, for the same reason.
+4. A pasted file does nothing; with an icon on the clipboard too (Finder probably adds one, not checked) the icon
+   is attached as a picture.
+5. No drop of files (from the code: nothing handles it).
+6. Pairing froze the window ~35 s, once: `ProcessInfo.hostName` in `AppStore.pair` does a reverse DNS lookup on the main thread.
+
+Awkward, with what was suggested: right click on a row has Pin, Archive, About (add Rename, Delete, Show in Finder);
+none on tasks, pictures, message bubbles; Secret hides in the plus's right click (a small menu on a plain
+click); no ⌘N, ⌘F, ⌘1-9; "/co" + Return sends "/co" (arrows, Tab, Return to pick); Return with text selected makes
+a new line instead of sending (`onChange` expects one character more); opening a chat doesn't focus the field, a
+click in the chat takes the focus away; no notifications; pictures are saved to Photos; a folder picked as a file is ignored silently.
+
+Not checked: real clicks, trackpad swipes and scrolling, dragging tasks, Escape, the file picker's window, dictation.
+
+How to test there: UI tests need Automation Mode, which asks for the password at the Mac (`automationmodetool`);
+without it they time out and leave a password prompt on the screen. What worked: a copy of `ios/` with its own bundle id, key folder
+(Keychain.swift) and log path (Log.swift: `~/Documents/probe.log` waits on a permission prompt in a new app), run beside the real app,
+with a small driver inside it that takes commands from a file. It's in `/tmp/hgaudit` while that lasts (`ios/Hegemon/Driver.swift`,
+`Touch.swift`, `t.sh build`, `go.sh <chat>`, `d.sh`; its scratch server is stopped). Synthetic mouse events and touches
+don't press SwiftUI buttons there (touches do focus the field), so hooks open the panels; sheets are windows of their own, to be captured apart.
