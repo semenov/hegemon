@@ -1,14 +1,13 @@
 import SwiftUI
 
-/// Above the composer: "Tasks · 3" while the chat has any, and "+ Task" while Claude works
-/// (backend/todos.go; the user asked, Dec 23: something else to do comes up then, and as a message
-/// it lands in the middle of that work). "+ Task" comes before the text: they want to know it's a
-/// task before dictating it. Turned on, that button is a tab of the composer's box (`TabShape`), so
-/// it's plain that what's written there is a task: the box is drawn right after this, over it.
+/// The composer box's tab, always there at its right end: how many tasks wait (opens the list) and
+/// "+ Task" (backend/todos.go). One shape with the box; as two capsules at the screen's two ends,
+/// there only while Claude worked, it looked scattered and was missed while reading an answer (the
+/// user, Dec 23). "+ Task" comes before the text: they want to know it's a task before dictating
+/// it. On, the whole tab is violet, as the box's outline. The box is drawn right after this, over it.
 struct TasksLine: View {
     let todos: [Todo]
-    let busy: Bool
-    /// Auto mode is on (backend/auto.go): "Auto · 3", with a moon.
+    /// Auto mode is on (backend/auto.go): a moon.
     var auto = false
     /// When a task was last added from here: it lights up, to show where the message went.
     var added: Date?
@@ -16,28 +15,32 @@ struct TasksLine: View {
     let open: () -> Void
     @State private var lit = false
 
-    /// Between the line and the box.
-    private static let gap: CGFloat = 8
-
-    /// Stays while it's on, Claude done or not: it's the way to turn it off.
-    private var shown: Bool { busy || asTask || !todos.isEmpty }
+    private static let height: CGFloat = 36
 
     var body: some View {
-        VStack(spacing: 0) {
-            if shown {
-                HStack(spacing: 8) {
-                    if !todos.isEmpty {
-                        count.transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .leading)))
-                    }
-                    Spacer(minLength: 0)
-                    toggle
-                }
-                .padding(.bottom, Self.gap)
-                .transition(.opacity)
+        HStack(spacing: 0) {
+            if !todos.isEmpty {
+                count
+                Rectangle().fill(asTask ? Theme.ground.opacity(0.25) : Theme.line)
+                    .frame(width: 1, height: 16)
+            }
+            toggle
+        }
+        .font(.ui(14, .medium).monospacedDigit())
+        .frame(height: Self.height)
+        .background {
+            let tab = TabShape()
+            ZStack {
+                tab.fill(Theme.surface)
+                tab.fill(Theme.violet).opacity(asTask ? 1 : lit ? 0.45 : 0)
+                tab.stroke(asTask || lit ? Theme.violet : Theme.line, lineWidth: 1)
             }
         }
-        // Only the line's own: around the composer it would take that off the keyboard's curve.
-        .animation(.snappy(duration: 0.25), value: shown)
+        .animation(.snappy(duration: 0.2), value: asTask)
+        .animation(.snappy(duration: 0.25), value: todos.count)
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        // Those are only the tab's own: it turns off as the keyboard closes, and without this it
+        // took its place on that animation, ahead of the composer.
         .geometryGroup()
         .task(id: added) {
             guard let added, Date().timeIntervalSince(added) < 2 else { return }
@@ -53,19 +56,24 @@ struct TasksLine: View {
             Haptics.tap()
             open()
         } label: {
-            HStack(spacing: 7) {
+            HStack(spacing: 6) {
                 if todos.contains(where: { $0.starting == true }) {
-                    ProgressView().controlSize(.mini).tint(Theme.accent)
+                    ProgressView().controlSize(.mini).tint(asTask ? Theme.ground : Theme.accent)
                 } else {
-                    Image(systemName: auto ? "moon.fill" : "checklist").foregroundStyle(auto ? Theme.accent : Theme.violet)
+                    Image(systemName: auto ? "moon.fill" : "checklist")
+                        .foregroundStyle(asTask ? Theme.ground : auto ? Theme.accent : Theme.violet)
                 }
-                Text("\(auto ? "Auto" : "Tasks") · \(todos.count)")
-                    .foregroundStyle(Theme.text.opacity(0.9))
+                Text("\(todos.count)")
+                    .foregroundStyle(asTask ? Theme.ground : Theme.text.opacity(0.9))
                     .contentTransition(.numericText())
             }
-            .chip(fill: Theme.violet.opacity(lit ? 0.45 : 0), line: lit ? Theme.violet : Theme.line)
+            .padding(.leading, 16).padding(.trailing, 13)
+            .frame(height: Self.height)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .transition(.opacity)
+        .accessibilityLabel("\(auto ? "Auto" : "Tasks") · \(todos.count)")
         .accessibilityIdentifier("tasks.open")
     }
 
@@ -80,20 +88,9 @@ struct TasksLine: View {
                 Text("Task")
             }
             .foregroundStyle(asTask ? Theme.ground : Theme.text.opacity(0.9))
-            .chipLabel()
-            .background {
-                let tab = TabShape(gap: Self.gap, joined: asTask ? 1 : 0)
-                ZStack {
-                    tab.fill(Theme.surface)
-                    tab.fill(Theme.violet).opacity(asTask ? 1 : 0)
-                    Capsule().strokeBorder(Theme.line).opacity(asTask ? 0 : 1)
-                }
-            }
-            .contentShape(Capsule())
-            .animation(.snappy(duration: 0.2), value: asTask)
-            // That's for its colors: it turns off as the keyboard closes, and without this the
-            // chip took its place on that animation, ahead of the composer.
-            .geometryGroup()
+            .padding(.leading, todos.isEmpty ? 16 : 13).padding(.trailing, 17)
+            .frame(height: Self.height)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("tasks.new")
@@ -102,58 +99,29 @@ struct TasksLine: View {
     }
 }
 
-private extension View {
-    func chip(fill: Color, line: Color) -> some View {
-        chipLabel()
-            .background(fill, in: Capsule())
-            .background(Theme.surface, in: Capsule())
-            .overlay(Capsule().strokeBorder(line))
-            .contentShape(Capsule())
-    }
-
-    func chipLabel() -> some View {
-        font(.ui(13.5, .medium).monospacedDigit())
-            .padding(.horizontal, 14)
-            .frame(height: 34)
-    }
-}
-
-/// "+ Task": a capsule when off (`joined` 0); on (1), a tab that grows out of the composer's box at
-/// its right end. It goes on down behind the box, which covers the rest and, by its own round
-/// corner, cuts the tab's edge; on the left it flares into the box's outline.
+/// The tab: it goes on down behind the composer's box, which covers the rest and, by its own round
+/// corner, cuts the tab's right edge; on the left it flares into the box's outline.
 private struct TabShape: Shape {
-    let gap: CGFloat
-    var joined: CGFloat
     /// Down to where the box's round corner ends. One row of it is only twice that high: further
     /// down, the tab stuck out at the lower corner.
     private let behind: CGFloat = 28
 
-    var animatableData: CGFloat {
-        get { joined }
-        set { joined = newValue }
-    }
-
-    func path(in r: CGRect) -> Path {
-        let p = min(max(joined, 0), 1) // the spring goes past both ends
-        let box = r.maxY + gap // the box's top edge
-        let bottom = r.maxY + (gap + behind) * p
-        let top = r.height / 2 - 3 * p, low = r.height / 2 * (1 - p)
-        var path = Path()
-        path.addRoundedRect(in: CGRect(x: r.minX, y: r.minY, width: r.width, height: bottom - r.minY),
-                            cornerRadii: .init(topLeading: top, bottomLeading: low, bottomTrailing: low, topTrailing: top))
-        // Once the tab has reached the box.
-        let flare = 12 * max(0, (p - 0.6) / 0.4)
-        if flare > 0 {
-            var f = Path()
-            f.move(to: CGPoint(x: r.minX - flare, y: box + 1))
-            f.addLine(to: CGPoint(x: r.minX - flare, y: box))
-            f.addQuadCurve(to: CGPoint(x: r.minX, y: box - flare), control: CGPoint(x: r.minX, y: box))
-            f.addLine(to: CGPoint(x: r.minX + 1, y: box - flare))
-            f.addLine(to: CGPoint(x: r.minX + 1, y: box + 1))
-            f.closeSubpath()
-            path = path.union(f)
-        }
-        return path
+    func path(in rect: CGRect) -> Path {
+        // Its line is drawn half outside, the box's inside: this puts one over the other.
+        let r = CGRect(x: rect.minX + 0.5, y: rect.minY + 0.5, width: rect.width - 1, height: rect.height - 0.5)
+        let top: CGFloat = 16, flare: CGFloat = 12
+        let bottom = r.maxY + behind
+        var p = Path()
+        p.move(to: CGPoint(x: r.minX, y: bottom))
+        p.addLine(to: CGPoint(x: r.minX, y: r.maxY + 1))
+        p.addLine(to: CGPoint(x: r.minX - flare, y: r.maxY + 1))
+        p.addLine(to: CGPoint(x: r.minX - flare, y: r.maxY))
+        p.addQuadCurve(to: CGPoint(x: r.minX, y: r.maxY - flare), control: CGPoint(x: r.minX, y: r.maxY))
+        p.addArc(tangent1End: CGPoint(x: r.minX, y: r.minY), tangent2End: CGPoint(x: r.midX, y: r.minY), radius: top)
+        p.addArc(tangent1End: CGPoint(x: r.maxX, y: r.minY), tangent2End: CGPoint(x: r.maxX, y: r.maxY), radius: top)
+        p.addLine(to: CGPoint(x: r.maxX, y: bottom))
+        p.closeSubpath()
+        return p
     }
 }
 

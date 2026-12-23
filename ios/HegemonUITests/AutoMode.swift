@@ -1,6 +1,6 @@
 import XCTest
 
-/// Three tasks added from the chat's panel, the second continuing the first, the third one Claude
+/// Three tasks added in an idle chat, the second continuing the first, the third one Claude
 /// can't do alone; auto mode does two and skips one. TOWER_CHAT=<an idle chat with no tasks>; TOWER_SHOTS=<dir>.
 final class AutoModeTests: XCTestCase {
     func testAuto() throws {
@@ -19,22 +19,19 @@ final class AutoModeTests: XCTestCase {
         let word = "mango\(Int.random(in: 100...999))"
         for (i, text) in ["Remember the word \(word) and say OK", "Which word did I ask you to remember? Write it to word.txt",
                           "Write the phone number I will tell you tomorrow to phone.txt"].enumerated() {
-            if !new.exists {
-                app.buttons["chat.title"].firstMatch.tap()
-                let row = app.buttons["session.task"]
-                XCTAssertTrue(row.waitForExistence(timeout: 5), app.debugDescription)
-                sleep(1)
-                if i == 0 { shot("panel") }
-                row.tap()
-                XCTAssertTrue(new.waitForExistence(timeout: 5), "no tab")
-                sleep(1)
-            } else { new.tap() }
+            XCTAssertTrue(new.waitForExistence(timeout: 5), "no + Task in an idle chat")
+            if i == 0 { shot("idle") }
+            new.tap()
+            sleep(1)
             XCTAssertTrue(new.isSelected)
             field.tap()
             app.typeText(text)
+            if i == 1 { shot("typing") }
             app.buttons["composer.send"].tap()
             XCTAssertTrue(app.buttons["Tasks · \(i + 1)"].waitForExistence(timeout: 10))
         }
+        sleep(2)
+        shot("tab")
         open.tap()
         XCTAssertTrue(app.buttons["task.start"].firstMatch.waitForExistence(timeout: 5))
         sleep(1)

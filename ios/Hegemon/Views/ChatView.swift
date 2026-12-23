@@ -218,7 +218,7 @@ struct ChatView: View {
             }, onStop: chat.interrupt,
             covered: showTasks,
             asTask: $asTask,
-            tasksLine: TasksLine(todos: chat.todos, busy: chat.state.busy, auto: chat.meta.auto?.active == true, added: chat.todoAdded, asTask: $asTask) { hideKeyboard(); showTasks = true },
+            tasksLine: TasksLine(todos: chat.todos, auto: chat.meta.auto?.active == true, added: chat.todoAdded, asTask: $asTask) { hideKeyboard(); showTasks = true },
             onTask: { text, images, files, secrets in await chat.addTodo(text, images: images, files: files, secrets: secrets) },
             model: (chat.meta.model ?? "", Models.label((chat.meta.model, chat.meta.modelId), list: store.models), { chat.setModel($0) }))
             .readable()
@@ -376,7 +376,6 @@ struct ChatView: View {
             SessionSheet(chat: chat, limits: store.limits, balance: store.balance, part: part) { action in
                 panel = nil
                 switch action {
-                case .task: asTask = true
                 case .compact: chat.compact()
                 case .reset: Task { resetError = await chat.reset() }
                 case .promote(let name): Task { promoteError = await chat.promote(to: name) }
@@ -2225,7 +2224,7 @@ struct BackgroundTasks: View {
 }
 
 struct SessionSheet: View {
-    enum Action { case task, compact, reset, delete, archive(Bool), pin(Bool), promote(String), rename(String) }
+    enum Action { case compact, reset, delete, archive(Bool), pin(Bool), promote(String), rename(String) }
     /// On the phone the name opens the session, the limit ring the limits; the Mac's pill both.
     enum Part: Identifiable { case all, session, limits; var id: Self { self } }
 
@@ -2308,14 +2307,6 @@ struct SessionSheet: View {
                 // What to do with the conversation: rows that say what each does (instead of a
                 // paragraph under buttons); ideas get Make it a project.
                 VStack(spacing: 0) {
-                    // "+ Task" is above the composer only while Claude works or there are tasks:
-                    // from here a list for auto mode begins in an idle chat.
-                    row("Add a task", icon: "checklist", color: Theme.text,
-                        note: "The next message waits in the task list") {
-                        act(.task)
-                    }
-                    .accessibilityIdentifier("session.task")
-                    divider
                     row("Compact", icon: "arrow.down.right.and.arrow.up.left", color: Theme.text,
                         note: chat.state.busy ? "Sums up the conversation once Claude is done" : "Sums up the conversation so far") {
                         act(.compact)

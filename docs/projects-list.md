@@ -156,8 +156,11 @@
   tray icon the user found "all clear". Not tested by us: the tab's look on the Mac, with slash commands
   listed (they're now above the Tasks line, not under it) and while dictating, adding by dictation, with attachments from the app, an
   unsent task after leaving the chat, an OpenRouter chat. The iPad hasn't got this build.
-  Considered: "+ Task" starting the dictation at once (in the way of typing or a photo; left out at first),
-  the button shown always (now not in an idle chat without tasks).
+  Considered: "+ Task" starting the dictation at once (in the way of typing or a photo; left out at first).
+  Since later on Dec 23 the line is one tab of the composer's box, at its right end, always there: the number of
+  tasks (opens the list; a moon in auto mode) and "+ Task"; writing a task, the whole tab is violet. The user missed
+  the button while reading an answer, and found the two capsules at opposite ends scattered. "Tasks · N" is now only the
+  number's accessibility label (the UI tests find it by that). What's above about when it shows and the capsules is how it was.
   `TasksLine` is laid out inside `Composer`, right before the box: the tab goes on behind the box, whose
   round corner cuts it (`behind` is no more than half of a one-row box, or it sticks out below).
   In `TasksLine`, keep `.geometryGroup()` outside its animations: without it "+ Task" left the composer
@@ -189,7 +192,6 @@
   report: "Go on with the task", 3 times, then failed. `autoLoop` looks every 10 s, which also covers a server restart mid-task
   (`restarting`: while the server waits for idle chats, nothing more is started).
   `caffeinate -i` holds the Mac awake while it's on; a closed lid still sleeps. Claude chats only.
-  "Add a task" in the chat's panel (the name) turns "+ Task" on: that shows only while Claude works, and a list for the night begins in an idle chat.
   Declined by the plan: two tasks at a time (one folder). The risk told to the user: a mistake early on carries into later tasks.
   `TestAuto*`; `AutoModeTests` drives it with real Claude (`TEST_RUNNER_TOWER_CHAT=<an idle chat with no tasks>`); the scratch server
   needs the new `hegemon` first in PATH, or Claude runs the installed one.
