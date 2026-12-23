@@ -188,7 +188,8 @@
 
 - The queue (`backend/auto.go`, was "auto mode"): on for every project. The Auto switch at the top of the project's tasks holds it
   (`Auto.Paused`); it no longer turns itself off when the user writes. Each task has a switch too (`Todo.Auto`, on for new ones): off,
-  it waits for Start. Tasks from before this have it off: the user's old notes mustn't begin by themselves.
+  it waits for Start. Both are called just "Auto", with a note under it for what happens now (`AutoSwitch`): labelled "Waits for you to
+  start it", the task's read as if waiting had to be turned on (the user, Dec 23). Tasks from before this have it off: the user's old notes mustn't begin by themselves.
   - Order (`nextTask`): what the user started or answered (`Go`), then the automatic ones in the list's order.
   - Start is "do it next": it doesn't interrupt a running one. Stop on a running task turns its own switch off, the others go on.
   - The rules go with the task (`autoRules`): decide ordinary things, say what was assumed, ask nothing (permission requests and

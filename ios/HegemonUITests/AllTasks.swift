@@ -39,6 +39,8 @@ final class AllTasks: XCTestCase {
         let sw = app.switches["task.auto"].firstMatch
         XCTAssertTrue(sw.waitForExistence(timeout: 5), "no switch")
         let was = sw.value as? String
+        sleep(1)
+        Tasks.shot(app, "page-auto")
         sw.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
         sleep(2)
         XCTAssertNotEqual(sw.value as? String, was)

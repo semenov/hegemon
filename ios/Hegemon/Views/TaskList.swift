@@ -107,18 +107,10 @@ struct TaskList: View {
     }
 
     private var autoSwitch: some View {
-        Toggle(isOn: Binding(get: { auto?.on == true }, set: { on in run { await chat.setAuto(on) } })) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Auto").font(.ui(15.5, .semibold)).foregroundStyle(Theme.text)
-                Text(autoNote).font(.ui(13)).foregroundStyle(Theme.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .toggleStyle(.switch)
-        .tint(Theme.accent.opacity(0.7))
-        .disabled(auto == nil && !chat.loaded) // not known yet, not off
-        .padding(.vertical, 4).padding(.trailing, 2)
-        .accessibilityIdentifier("tasks.auto")
+        AutoSwitch(on: auto?.on == true, note: autoNote) { on in run { await chat.setAuto(on) } }
+            .disabled(auto == nil && !chat.loaded) // not known yet, not off
+            .padding(.vertical, 4).padding(.trailing, 2)
+            .accessibilityIdentifier("tasks.auto")
     }
 
     /// A screen of its own on the phone (in a sheet, dragging a task to its place pulled the sheet
@@ -253,6 +245,26 @@ struct TaskList: View {
     }
 }
 
+/// Auto, the project's and a task's own. The name stays and the note under it says what happens now: with only
+/// "Waits for you to start it" as the label, it read as if waiting had to be turned on (the user, Dec 23).
+private struct AutoSwitch: View {
+    let on: Bool
+    let note: String
+    let set: (Bool) -> Void
+
+    var body: some View {
+        Toggle(isOn: Binding(get: { on }, set: set)) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Auto").font(.ui(15.5, .semibold)).foregroundStyle(Theme.text)
+                Text(note).font(.ui(13)).foregroundStyle(Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .toggleStyle(.switch)
+        .tint(Theme.accent.opacity(0.7))
+    }
+}
+
 private extension View {
     func plainRow() -> some View {
         listRowBackground(Color.clear)
@@ -357,11 +369,8 @@ private struct TaskDetails: View {
 
     /// The task's own switch.
     private func auto(_ on: Bool) -> some View {
-        Toggle(isOn: Binding(get: { on }, set: { v in run { await chat.setTodoAuto(id, v) } })) {
-            Text(!on ? "Waits for you to start it" : chat.meta.auto?.on == true ? "Starts by itself in its turn" : "Starts by itself once the tasks aren't on hold")
-                .font(.ui(15)).foregroundStyle(Theme.text)
-        }
-        .tint(Theme.accent.opacity(0.7))
+        AutoSwitch(on: on, note: !on ? "You start it yourself." : chat.meta.auto?.on == true ? "Starts by itself, in its turn."
+                   : "Starts by itself once Auto is on for the project.") { v in run { await chat.setTodoAuto(id, v) } }
         .padding(.vertical, 8).padding(.trailing, 2)
         .overlay(alignment: .top) { Theme.line.frame(height: 1) }
         .overlay(alignment: .bottom) { Theme.line.frame(height: 1) }
