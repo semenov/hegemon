@@ -161,6 +161,8 @@ struct TaskList: View {
     /// A task began: back to the chat.
     let started: () -> Void
     @State private var editing: Todo?
+    /// Tasks shown with their whole text: under a title there are two lines of it.
+    @State private var unfolded: Set<String> = []
     @State private var error: String?
 
     private var busy: Bool { chat.state.busy }
@@ -225,13 +227,23 @@ struct TaskList: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
-                    if !t.text.isEmpty {
-                        Text(t.text).font(.ui(16)).foregroundStyle(Theme.text).lineLimit(6)
+                    let whole = unfolded.contains(t.id)
+                    if let title = t.title {
+                        Text(title).font(.ui(16, .semibold)).foregroundStyle(Theme.text)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("task.title")
+                        Text(t.text).font(.ui(14)).foregroundStyle(Theme.muted).lineLimit(whole ? nil : 2)
+                    } else if !t.text.isEmpty {
+                        Text(t.text).font(.ui(16)).foregroundStyle(Theme.text).lineLimit(whole ? nil : 6)
                     }
                     Text([t.date.map(\.short), t.attached].compactMap { $0 }.joined(separator: " · "))
                         .font(.ui(12.5)).foregroundStyle(Theme.faint).lineLimit(1).truncationMode(.middle)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    withAnimation(.snappy(duration: 0.25)) { unfolded.formSymmetricDifference([t.id]) }
+                }
                 if let b = t.thumb, let d = Data(base64Encoded: b), let img = UIImage(data: d) {
                     Image(uiImage: img).resizable().scaledToFill()
                         .frame(width: 52, height: 52)

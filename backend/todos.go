@@ -21,6 +21,7 @@ import (
 type Todo struct {
 	ID       string    `json:"id"`
 	Text     string    `json:"text"`
+	Title    string    `json:"title,omitempty"` // of a long text (todo_titles.go)
 	Created  int64     `json:"created"`         // unix ms
 	Thumb    string    `json:"thumb,omitempty"` // the first picture's
 	Pictures int       `json:"pictures,omitempty"`
@@ -139,6 +140,9 @@ func addTodo(id string, body json.RawMessage) (status int, resp any) {
 	if c.todoAt(t.ID) < 0 {
 		c.todos = append(c.todos, t)
 		c.todosChanged()
+		if needsTitle(t.Text) {
+			go c.titleTodo(t.ID, t.Text)
+		}
 	}
 	return 200, ok
 }
@@ -164,7 +168,12 @@ func editTodo(id string, body json.RawMessage) (int, any) {
 	if t := c.todos[i]; text == "" && t.Pictures+len(t.Files)+t.Secrets == 0 {
 		return 400, errBody("Empty task")
 	}
-	c.todos[i].Text = text
+	if text != c.todos[i].Text {
+		c.todos[i].Text, c.todos[i].Title = text, ""
+		if needsTitle(text) {
+			go c.titleTodo(in.ID, text)
+		}
+	}
 	c.todosChanged()
 	return 200, map[string]bool{"ok": true}
 }

@@ -140,6 +140,11 @@
   round corner cuts it (`behind` is no more than half of a one-row box, or it sticks out below).
   In `TasksLine`, keep `.geometryGroup()` outside its animations: without it "+ Task" left the composer
   as the keyboard closed. A `withAnimation` on and a delayed one off in the same update cancel out.
+  Titles (`backend/todo_titles.go`; the user asked, Dec 23): a text over 60 characters or of several lines
+  gets one from DeepSeek Flash on OpenRouter, in its own language, about a second after it's added or
+  edited ($0.00002); at startup those without one get theirs. The list shows the title and two lines
+  of the text, a tap on them shows it all; a short text, or no answer, is shown as before. Claude gets only the text.
+  `TestTodoTitles`, `TestTodoTitleLive` (`TOWER_NAME_LIVE=1`), `Tasks/testTitle`.
   The UI tests leave tasks and messages in the scratch chat: stop its server and empty `todos` in the
   chat's file before `testTasks` again.
   `TestTodos`; `Tasks` drives it (`TEST_RUNNER_TOWER_CHAT=<an idle chat with an answer and no tasks>`).

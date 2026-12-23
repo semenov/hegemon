@@ -79,6 +79,32 @@ final class Tasks: XCTestCase {
         shot("started")
     }
 
+    /// A long task gets a title from DeepSeek; a tap shows its whole text. TOWER_CHAT=<a chat with a long task>.
+    func testTitle() throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let chat = env["TOWER_CHAT"] else { throw XCTSkip("TOWER_CHAT not set") }
+        let app = XCUIApplication()
+        app.launchArguments = ["-openChat", chat]
+        app.launch()
+        func shot(_ name: String) {
+            guard let dir = env["TOWER_SHOTS"] else { return }
+            try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir).appendingPathComponent("title-\(name).png"))
+        }
+        let open = app.buttons["tasks.open"]
+        XCTAssertTrue(open.waitForExistence(timeout: 20))
+        open.tap()
+        let title = app.staticTexts["task.title"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 20), "no title")
+        sleep(1)
+        shot("list")
+        let row = app.descendants(matching: .any)["task.row"].firstMatch
+        let height = row.frame.height
+        title.tap()
+        sleep(1)
+        shot("whole")
+        XCTAssertGreaterThan(row.frame.height, height + 10, "a tap didn't show the whole text")
+    }
+
     /// A tap on Send still sends; a task added while Claude works waits, and can't start until
     /// it's done. The task stays in the list.
     func testWhileWorking() throws {

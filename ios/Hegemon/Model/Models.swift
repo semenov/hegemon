@@ -141,6 +141,8 @@ struct BgTask: Codable, Equatable, Sendable, Identifiable {
 struct Todo: Codable, Equatable, Sendable, Identifiable {
     var id: String
     var text: String
+    /// Of a long text, a second after it's added (backend/todo_titles.go).
+    var title: String?
     var created: Double?
     /// The first picture's thumbnail, base64.
     var thumb: String?
