@@ -201,8 +201,15 @@
   tasks (opens the list; a double play sign in auto mode: Start is a single one; the first icon, a moon, said nothing of "auto" to the user) and "+ Task"; writing a task, the whole tab is violet. The user missed
   the button while reading an answer, and found the two capsules at opposite ends scattered. "Tasks · N" is now only the
   number's accessibility label (the UI tests find it by that). What's above about when it shows and the capsules is how it was.
-  `TasksLine` is laid out inside `Composer`, right before the box: the tab goes on behind the box, whose
-  round corner cuts it (`behind` is no more than half of a one-row box, or it sticks out below).
+  `TasksLine` is laid out inside `Composer`, right before the box. Later on Dec 23 the tab went (the user: with "+ Task"
+  no longer a mode of the box, it didn't fit): three looks behind `-tasksLook 0|1|2` (Debug), a capsule over the box, a
+  round button in it by the microphone with the count as a badge, a quiet line of words; one button, both open the screen.
+  On the tasks' screen (the user, Dec 23): a tap or a drag on the list puts the box's keyboard away (`.interactively` never
+  did: the box follows the keyboard itself; a tap on a row also opens it), on a task's page a tap off the fields; a lifted
+  row is drawn by its own rounded shape (`.contentShape(.dragPreview, ...)`; without it, black the whole width); a new
+  task's page box adds with a plus, "Add to the task" (`sendAs`), not Send's arrow. `TaskScreen` drives all three
+  (`TEST_RUNNER_TOWER_CHAT=<a chat with two new tasks>`; record video for the drag). Don't fix the page's content to the
+  screen's height (`containerRelativeFrame`) to widen the tap: it squashed the task's text field to nothing.
   In `TasksLine`, keep `.geometryGroup()` outside its animations: without it "+ Task" left the composer
   as the keyboard closed. A `withAnimation` on and a delayed one off in the same update cancel out.
   Titles (`backend/todo_titles.go`; the user asked, Dec 23): a text over 60 characters or of several lines

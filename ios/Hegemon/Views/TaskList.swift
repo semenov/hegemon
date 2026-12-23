@@ -1,50 +1,45 @@
 import SwiftUI
 
-/// The composer box's tab, always there at its right end: how many tasks wait (opens the list) and
-/// "+ Task" (backend/todos.go). One shape with the box; as two capsules at the screen's two ends,
-/// there only while Claude worked, it looked scattered and was missed while reading an answer (the
-/// user, Dec 23). "+ Task" comes before the text: they want to know it's a task before dictating
-/// it. On, the whole tab is violet, as the box's outline. The box is drawn right after this, over it.
+/// The chat's tasks by its composer: how many wait, and "+ Task"; both open the tasks' screen
+/// (backend/todos.go), whose own box adds one. Was a tab of the box while "+ Task" turned the box
+/// into a task (Dec 23); with that gone the tab no longer fit (the user). Three looks to pick from
+/// (`-tasksLook 0|1|2`, Debug): a capsule over the box, a button in it, a quiet line.
 struct TasksLine: View {
+    enum Look: Int { case pill, inBox, quiet }
     let todos: [Todo]
     /// Finished ones: the list opens from here also with only those in it.
     var done = 0
     /// Auto mode is on (backend/auto.go): a double play sign, as Start is a single one (a moon said nothing of "auto" to the user).
     var auto = false
-    /// When a task was last added from here: it lights up, to show where the message went.
+    /// When a task was last added: it lights up, to show where it went.
     var added: Date?
-    @Binding var asTask: Bool
-    /// "+ Task" opens the tasks (their own box adds one); without it, it turns the chat's box to a task.
-    var add: (() -> Void)?
     let open: () -> Void
+    /// The composer's button size, for the one in the box.
+    var side: CGFloat = 44
     @State private var lit = false
 
-    private static let height: CGFloat = 36
+    static var look: Look { Look(rawValue: UserDefaults.standard.integer(forKey: "tasksLook")) ?? .pill }
+    var look: Look { Self.look }
+
+    private var any: Bool { !todos.isEmpty || done > 0 }
+    private var needsYou: Bool { todos.contains { $0.status == .needsYou } }
+    private var iconColor: Color { needsYou ? Theme.attention : auto ? Theme.accent : Theme.violet }
 
     var body: some View {
-        HStack(spacing: 0) {
-            if !todos.isEmpty || done > 0 {
-                count
-                Rectangle().fill(asTask ? Theme.ground.opacity(0.25) : Theme.line)
-                    .frame(width: 1, height: 16)
-            }
-            toggle
-        }
-        .font(.ui(14, .medium).monospacedDigit())
-        .frame(height: Self.height)
-        .background {
-            let tab = TabShape()
-            ZStack {
-                tab.fill(Theme.surface)
-                tab.fill(Theme.violet).opacity(asTask ? 1 : lit ? 0.45 : 0)
-                tab.stroke(asTask || lit ? Theme.violet : Theme.line, lineWidth: 1)
+        Button {
+            Haptics.tap()
+            open()
+        } label: {
+            switch look {
+            case .pill: pill
+            case .inBox: inBox
+            case .quiet: quiet
             }
         }
-        .animation(.snappy(duration: 0.2), value: asTask)
+        .buttonStyle(.plain)
         .animation(.snappy(duration: 0.25), value: todos.count)
-        .frame(maxWidth: .infinity, alignment: .trailing)
-        // Those are only the tab's own: it turns off as the keyboard closes, and without this it
-        // took its place on that animation, ahead of the composer.
+        .accessibilityLabel(any ? "\(auto ? "Auto" : "Tasks") · \(todos.count)" : "New task")
+        .accessibilityIdentifier(any ? "tasks.open" : "tasks.new")
         .geometryGroup()
         .task(id: added) {
             guard let added, Date().timeIntervalSince(added) < 2 else { return }
@@ -55,79 +50,83 @@ struct TasksLine: View {
         }
     }
 
-    private var count: some View {
-        Button {
-            Haptics.tap()
-            open()
-        } label: {
-            HStack(spacing: 6) {
-                if todos.contains(where: { $0.starting == true }) {
-                    ProgressView().controlSize(.mini).tint(asTask ? Theme.ground : Theme.accent)
-                } else {
-                    Image(systemName: auto ? "forward.fill" : "checklist")
-                        .foregroundStyle(asTask ? Theme.ground : todos.contains { $0.status == .needsYou } ? Theme.attention : auto ? Theme.accent : Theme.violet)
-                }
-                if !todos.isEmpty {
-                Text("\(todos.count)")
-                    .foregroundStyle(asTask ? Theme.ground : Theme.text.opacity(0.9))
-                    .contentTransition(.numericText())
-                }
-            }
-            .padding(.leading, 16).padding(.trailing, 13)
-            .frame(height: Self.height)
-            .contentShape(Rectangle())
+    @ViewBuilder private var icon: some View {
+        if todos.contains(where: { $0.starting == true }) {
+            ProgressView().controlSize(.mini).tint(Theme.accent)
+        } else {
+            Image(systemName: auto ? "forward.fill" : "checklist").foregroundStyle(iconColor)
         }
-        .buttonStyle(.plain)
-        .transition(.opacity)
-        .accessibilityLabel("\(auto ? "Auto" : "Tasks") · \(todos.count)")
-        .accessibilityIdentifier("tasks.open")
     }
 
-    private var toggle: some View {
-        Button {
-            Haptics.tap()
-            if let add { add() } else { asTask.toggle() }
-        } label: {
-            HStack(spacing: 6) {
+    /// A capsule of its own, over the box's right end.
+    private var pill: some View {
+        HStack(spacing: 0) {
+            if any {
+                HStack(spacing: 6) {
+                    icon
+                    if !todos.isEmpty {
+                        Text("\(todos.count)").foregroundStyle(Theme.text.opacity(0.9)).contentTransition(.numericText())
+                    }
+                }
+                .padding(.leading, 14).padding(.trailing, 11)
+                Rectangle().fill(Theme.line).frame(width: 1, height: 16)
+            }
+            HStack(spacing: 5) {
                 Image(systemName: "plus")
-                    .rotationEffect(.degrees(asTask ? 45 : 0)) // a cross: tap again to turn it off
                 Text("Task")
             }
-            .foregroundStyle(asTask ? Theme.ground : Theme.text.opacity(0.9))
-            .padding(.leading, todos.isEmpty && done == 0 ? 16 : 13).padding(.trailing, 17)
-            .frame(height: Self.height)
-            .contentShape(Rectangle())
+            .foregroundStyle(Theme.text.opacity(0.9))
+            .padding(.leading, any ? 11 : 14).padding(.trailing, 15)
         }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("tasks.new")
-        .accessibilityLabel("New task")
-        .accessibilityAddTraits(asTask ? .isSelected : [])
+        .font(.ui(14, .medium).monospacedDigit())
+        .frame(height: 34)
+        .background(Theme.surface, in: Capsule())
+        .background(Theme.violet.opacity(lit ? 0.45 : 0), in: Capsule())
+        .overlay(Capsule().strokeBorder(lit ? Theme.violet : Theme.line))
+        .contentShape(Capsule())
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .padding(.bottom, 8)
     }
-}
 
-/// The tab: it goes on down behind the composer's box, which covers the rest and, by its own round
-/// corner, cuts the tab's right edge; on the left it flares into the box's outline.
-private struct TabShape: Shape {
-    /// Down to where the box's round corner ends. One row of it is only twice that high: further
-    /// down, the tab stuck out at the lower corner.
-    private let behind: CGFloat = 28
+    /// A round button in the box, by the microphone, the count on it as a badge.
+    private var inBox: some View {
+        ZStack {
+            Circle().fill(lit ? AnyShapeStyle(Theme.violet.opacity(0.45)) : AnyShapeStyle(Theme.raised))
+            if any {
+                icon.font(.ui(side < 40 ? 15 : 18, .semibold))
+            } else {
+                Image(systemName: "checklist").font(.ui(side < 40 ? 15 : 18, .semibold)).foregroundStyle(Theme.muted)
+            }
+        }
+        .frame(width: side, height: side)
+        .overlay(alignment: .topTrailing) {
+            if !todos.isEmpty {
+                Text("\(todos.count)").font(.ui(11.5, .bold).monospacedDigit()).foregroundStyle(Theme.ground)
+                    .padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18)
+                    .background(needsYou ? Theme.attention : Theme.accent, in: Capsule())
+                    .offset(x: 4, y: -4)
+                    .contentTransition(.numericText())
+            }
+        }
+        .contentShape(Circle())
+    }
 
-    func path(in rect: CGRect) -> Path {
-        // Its line is drawn half outside, the box's inside: this puts one over the other.
-        let r = CGRect(x: rect.minX + 0.5, y: rect.minY + 0.5, width: rect.width - 1, height: rect.height - 0.5)
-        let top: CGFloat = 16, flare: CGFloat = 12
-        let bottom = r.maxY + behind
-        var p = Path()
-        p.move(to: CGPoint(x: r.minX, y: bottom))
-        p.addLine(to: CGPoint(x: r.minX, y: r.maxY + 1))
-        p.addLine(to: CGPoint(x: r.minX - flare, y: r.maxY + 1))
-        p.addLine(to: CGPoint(x: r.minX - flare, y: r.maxY))
-        p.addQuadCurve(to: CGPoint(x: r.minX, y: r.maxY - flare), control: CGPoint(x: r.minX, y: r.maxY))
-        p.addArc(tangent1End: CGPoint(x: r.minX, y: r.minY), tangent2End: CGPoint(x: r.midX, y: r.minY), radius: top)
-        p.addArc(tangent1End: CGPoint(x: r.maxX, y: r.minY), tangent2End: CGPoint(x: r.maxX, y: r.maxY), radius: top)
-        p.addLine(to: CGPoint(x: r.maxX, y: bottom))
-        p.closeSubpath()
-        return p
+    /// Words only, no box: over the composer's right end.
+    private var quiet: some View {
+        HStack(spacing: 6) {
+            if any {
+                icon
+                Text(todos.isEmpty ? "Done" : todos.count == 1 ? "1 task" : "\(todos.count) tasks")
+                    .foregroundStyle(Theme.muted).contentTransition(.numericText())
+                Text("·").foregroundStyle(Theme.faint)
+            }
+            Text("+ Task").foregroundStyle(lit ? Theme.text : Theme.violet)
+        }
+        .font(.ui(14, .medium).monospacedDigit())
+        .padding(.horizontal, 10).frame(height: 30)
+        .contentShape(Rectangle())
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .padding(.bottom, 2)
     }
 }
 
@@ -240,7 +239,10 @@ struct TaskList: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
-        .scrollDismissesKeyboard(.interactively)
+        // As in the chat: a tap or a drag puts the box's keyboard away. Interactively it never went
+        // (the box follows the keyboard itself), and a short list had nothing to tap (the user, Dec 23).
+        .simultaneousGesture(TapGesture().onEnded { hideKeyboard() })
+        .scrollDismissesKeyboard(.immediately)
         .macCloseButton()
         .padding(.top, 14)
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -345,6 +347,8 @@ struct TaskList: View {
         .padding(.leading, 16).padding(.trailing, 12).padding(.vertical, 12)
         .background(Theme.raised, in: .rect(cornerRadius: 18, style: .continuous))
         .contentShape(Rectangle())
+        // Lifted to be moved, the row is drawn by this shape: without it, the whole width, black.
+        .contentShape(.dragPreview, .rect(cornerRadius: 18, style: .continuous))
         .onTapGesture { Haptics.tap(); shown = t.id }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("task.row")
@@ -471,15 +475,18 @@ private struct TaskDetails: View {
                 .padding(.bottom, 20)
             }
         }
-        .scrollBounceBehavior(.basedOnSize)
-        .scrollDismissesKeyboard(.interactively)
+        // Outside the fields and buttons (theirs come first), a tap puts the keyboard away.
+        .onTapGesture { hideKeyboard() }
+        .scrollDismissesKeyboard(.immediately)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             // The same box as the chat's, with the microphone: an answer, or more to the task.
             if let t = todo, !locked {
                 Composer(project: chat.meta.project, chatID: chat.id, busy: false, onSend: { s, _, _, _ in add(s, to: t) },
                          draftID: "task:" + id,
                          placeholderText: t.status == .new ? "Add to the task" : t.status == .done ? "Something to add" : "Your answer",
-                         attachable: false)
+                         attachable: false,
+                         // Into the task's text, not to Claude: a plus, not Send (the user, Dec 23).
+                         sendAs: t.status == .new ? ("plus", "Add to the task") : nil)
                     .readable()
             }
         }

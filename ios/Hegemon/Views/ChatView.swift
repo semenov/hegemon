@@ -221,7 +221,7 @@ struct ChatView: View {
             // "+ Task" opens the tasks, where their own box adds one (the user, Dec 23: as a mode of this
             // box, they forgot to turn on the microphone after it, and listening at once was doubtful).
             tasksLine: TasksLine(todos: chat.todos, done: chat.doneTodos.count, auto: chat.meta.auto?.active == true,
-                                 added: chat.todoAdded, asTask: .constant(false), add: { hideKeyboard(); showTasks = true }) { hideKeyboard(); showTasks = true },
+                                 added: chat.todoAdded) { hideKeyboard(); showTasks = true },
             model: (chat.meta.model ?? "", Models.label((chat.meta.model, chat.meta.modelId), list: store.models), { chat.setModel($0) }))
             .readable()
             #if targetEnvironment(macCatalyst)
@@ -1200,7 +1200,7 @@ struct Composer: View {
     var covered = false
     /// "+ Task" above the composer is on: Send puts the message aside as a task (`onTask`).
     var asTask: Binding<Bool> = .constant(false)
-    /// Above the box; in here because "+ Task", when on, is a tab of the box and goes behind it.
+    /// The chat's tasks: over the box, or in it by the microphone (`TasksLine.Look`).
     var tasksLine: TasksLine? = nil
     /// Puts the message aside as a task, in a chat that's there already. Gives what went wrong.
     var onTask: ((String, [Attachment], [FileAttachment], [SecretAttachment]) async -> String?)? = nil
@@ -1209,6 +1209,8 @@ struct Composer: View {
     var placeholderText: String? = nil
     /// The plus, for pictures and files: not where only text goes.
     var attachable = true
+    /// Send's icon and label, where it doesn't send to Claude (a task's page adds to its text).
+    var sendAs: (icon: String, label: String)? = nil
 
     @State private var text = ""
     /// Where the unsent text is kept (`Drafts`).
@@ -1426,7 +1428,7 @@ struct Composer: View {
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
             VStack(spacing: 0) {
-            tasksLine
+            if TasksLine.look != .inBox { tasksLine }
             // One text field in a fixed place, so focus survives the switch: with the keyboard
             // up the buttons move to a row of their own under the text.
             VStack(alignment: .leading, spacing: 0) {
@@ -1529,6 +1531,7 @@ struct Composer: View {
                         .accessibilityHidden(dictation.active)
                         .accessibilityIdentifier("composer.field" + idSuffix)
                     if !rows {
+                        if let t = inBoxTasks { t.matchedGeometryEffect(id: "tasks", in: ns) }
                         micButton.matchedGeometryEffect(id: "mic", in: ns)
                         if showSend { sendButton.matchedGeometryEffect(id: "send", in: ns) }
                     }
@@ -1550,6 +1553,7 @@ struct Composer: View {
                     }
                     Spacer(minLength: 0)
                     if rows {
+                        if let t = inBoxTasks { t.matchedGeometryEffect(id: "tasks", in: ns) }
                         micButton.matchedGeometryEffect(id: "mic", in: ns)
                         sendButton.matchedGeometryEffect(id: "send", in: ns)
                     }
@@ -1757,6 +1761,12 @@ struct Composer: View {
 
     /// The round buttons: larger while the composer is one row (the user asked).
     private var side: CGFloat { small ? 36 : 44 }
+    /// The tasks' button in the box (`TasksLine.Look.inBox`); not while dictating.
+    private var inBoxTasks: TasksLine? {
+        guard TasksLine.look == .inBox, !dictation.active, var t = tasksLine else { return nil }
+        t.side = side
+        return t
+    }
     private var small: Bool { expanded && !dictation.active }
 
     /// The buttons in a row of their own: typing, or dictating.
@@ -1951,14 +1961,14 @@ struct Composer: View {
         } else {
             Button(action: send) { sendFace }
             .disabled(!canSend)
-            .accessibilityLabel(task ? "Add the task" : "Send")
+            .accessibilityLabel(task ? "Add the task" : sendAs?.label ?? "Send")
             .accessibilityIdentifier("composer.send" + idSuffix)
             .transition(.scale.combined(with: .opacity))
         }
     }
 
     private var sendFace: some View {
-        Image(systemName: task ? "tray.and.arrow.down.fill" : "arrow.up").font(.ui(small ? 16 : 19, .bold))
+        Image(systemName: task ? "tray.and.arrow.down.fill" : sendAs?.icon ?? "arrow.up").font(.ui(small ? 16 : 19, .bold))
             .contentTransition(.symbolEffect(.replace))
             .animation(.snappy(duration: 0.25), value: task)
             .foregroundStyle(canSend ? Theme.ground : Theme.faint)
