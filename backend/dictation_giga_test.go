@@ -12,7 +12,7 @@ import (
 func fakeGiga(t *testing.T, drop string) {
 	emptyState(t)
 	oldBy, oldNow := conf().Dictation, gigaNow
-	cfg.Dictation, gigaNow = "", nil
+	cfg.Dictation, gigaNow = "gigaam", nil
 	python := filepath.Join(gigaDir(), "venv", "bin", "python") // not gigaPython(): without this one, that's the real one
 	os.MkdirAll(filepath.Dir(python), 0o700)
 	os.WriteFile(python, []byte(`#!/usr/bin/env python3

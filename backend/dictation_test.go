@@ -11,8 +11,8 @@ import (
 
 // TOWER_DICT_WAV=<16 kHz mono wav> go test -run TestDictation -v: streams it in half-second
 // pieces in real time (as the phone does) and logs the text as it grows, then the final text.
-// The real GigaAM, for free, and it must not fall back to Whisper; TOWER_DICT_ENGINE=whisper
-// is Whisper alone. The recording is kept in TOWER_STATE, or nowhere without it.
+// The real steno, for free, and it must not fall back to Whisper; TOWER_DICT_ENGINE=whisper
+// is Whisper alone, =gigaam Hegemon's own GigaAM. The recording is kept in TOWER_STATE, or nowhere without it.
 func TestDictation(t *testing.T) {
 	path := os.Getenv("TOWER_DICT_WAV")
 	if path == "" {

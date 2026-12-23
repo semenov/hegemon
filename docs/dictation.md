@@ -1,35 +1,53 @@
 # Dictation and voice
 
-- Being split out (the user asked, Dec 23): `~/Dev/steno`, a recognition service of its own on this Mac for
-  all the user's apps, with its own encrypted relay (Homebase), a key per app and a Swift package. Its chat got
-  the plan and builds it by copying from here; it changes nothing in Hegemon. Order: local service, relay
-  and package, one other app, and last Hegemon switches over, as a separate task here, not started: it
-  would call steno locally, without steno's relay, and send `chatTerms` as hints. The microphone, the panel and the typing
-  stay here. Until then dictation here works as below; check steno's notes before large changes to
-  `backend/dictation*.go`.
+- Recognition is in steno since Dec 23 (`backend/dictation_steno.go`; the user asked): `~/Dev/steno`, a
+  service on this Mac with one GigaAM v4 for all the user's apps, so that Hegemon doesn't hold a second
+  one (~2 GB). The backend calls it at `ws://127.0.0.1:8190/v1/stream`, not through steno's relay; the
+  app didn't change. The microphone, the panel, the typing and the archive stay here. Its protocol is
+  `~/Dev/steno/docs/protocol.md`; it's another project, with its own chat: change nothing there from here.
+  - The key: `steno app add hegemon` printed it into `~/.config/hegemon/steno.key` (0600; a scratch
+    server takes that one). A new one: `steno app revoke hegemon`, then the same again.
+  - steno has the gate and the English words, copied from here, so it gets all of the sound;
+    `"dictation_gate"` in the config goes to it as `gate_db`. New English words go in steno's `terms.go`.
+  - A lost connection: the same session goes on. steno restarted: a new session hears everything
+    again, and the shown text stays until it has caught up. No steno for 3 s, a refused key or a
+    failure: Whisper goes on, and the reason is in the recording's .json (`error`).
+  - steno loads the model at the first recording (2-4 s; the words come after) and ends it after 3
+    idle hours; the server no longer loads anything at its start.
+  - Checked as the phone does it, through the relay to a scratch server (`TestDictationArchive`): all 61
+    GigaAM recordings kept by then, word for word as before; the delay against Hegemon's own GigaAM on
+    326 words of 6 recordings at the pace of speech: the same (0.01 s apart on average); the final text 0.2 s after
+    Stop, in both; shown text never rewritten.
+  - `chatTerms` isn't sent as steno's terms, until the user says so. Tried on the 61 recordings with the
+    words of all of each project's chats: without file names 6 replacements, all right (DeepSeek twice,
+    OpenRouter, ElevenLabs, GigaAM, "камить" → commit); with them also one wrong, "Homebase" →
+    homebase.toml. So, if turned on, leave out words with a dot.
+  - `"dictation": "gigaam"` in the config is the way back to Hegemon's own GigaAM, described below. Once
+    the user has used steno and said it works well, ask, then remove: `dictation_giga.go`, `.py` and its test,
+    `dictation_gate.go` and its test, `sendLive`, `useGiga` in `main.go`, `tools/giga-setup.sh` and the state
+    folder's `gigaam/` (1.2 GB). Keep `gigaModel`, `installed` and Whisper's model.
 - Dictation (`backend/dictation.go`, `Net/Dictation.swift`, the mic in `Composer`): the phone
   streams 16 kHz PCM in 0.15 s pieces (`POST /api/dictation/:id` {offset, audio}), each
-  answered with the text so far. The Mac gives them to GigaAM v4 (`backend/dictation_giga.go`, the
-  user asked, Dec 22): Sber's model, free, on this Mac's graphics chip, in a Python process
+  answered with the text so far. The Mac gives them to GigaAM v4 (the user asked, Dec 22; until steno in
+  `backend/dictation_giga.go`): Sber's model, free, on this Mac's graphics chip, in a Python process
   (`dictation_giga.py`, ~2 GB, 4 s to start, loaded with the server, ended after 3 idle hours),
   installed by `tools/giga-setup.sh` into `gigaam/` in the state folder. It was compared on the
   user's own 21 recordings of that day (10 min): words ~0.5 s after they're said and never
   rewritten (OpenAI ~1.0 s), the text about as good as OpenAI's; its weak spot is English, written
-  in Russian letters ("Лайф Транскрайб от Опен Аай"), which `gigaTerms` / `fixTerms` puts right: add
+  in Russian letters ("Лайф Транскрайб от Опен Аай"), which steno's `baseTerms` puts right: add
   what turns up. When it fails, Whisper goes on. ElevenLabs' Scribe v3 Live ($0.22 an hour) lost: it
   rewrites all the time and writes every "э-э-э"; with `no_verbatim` it drops real words. Soniox
   ($0.12 an hour) wasn't tried: its least top-up is $10. `"dictation"` in the config: `"whisper"`
-  for Whisper alone, else GigaAM. Tests and scratch servers use the real GigaAM too (the user
-  asked, Dec 22; it was Whisper): with no `gigaam` or `models` in their `TOWER_STATE` they take the
-  installed ones (`installed`), nothing to link, and a scratch server loads the model at the first
-  dictation, not at its start. `TestDictation` fails if Whisper had to step in, and keeps nothing
-  in the real archive. `TestGiga*` run against a stand-in process.
+  for Whisper alone, else steno. Tests and scratch servers use the real steno too (the user
+  asked, Dec 22; it was Whisper), and with no `models` in their `TOWER_STATE` the installed Whisper (`installed`).
+  `TOWER_STENO_URL=ws://127.0.0.1:1/` on a scratch server is steno not running. `TestDictation` fails if Whisper had to step in, and keeps nothing
+  in the real archive. `TestSteno*` run against a stand-in server, `TestGiga*` a stand-in process.
   OpenAI's `gpt-live-transcribe` did it for a few hours on Dec 22 ($0.017 a minute, ~1.0 s to a
   word) and was taken out that day (the user: not needed now); the code is in git before that,
   `backend/dictation_live.go`. The rule from then stands: nothing from a chat (`chatTerms`) goes to
   an outside service, and tests don't spend money. `TOWER_DICT_ENGINE=whisper` with `TestDictation`
   tries Whisper alone; `TestGigaDies` checks it takes over.
-  Quiet isn't given to the live model (`backend/dictation_gate.go`; the user asked, Dec 22): their TV was
+  Quiet isn't given to the live model (steno's `gate.go`, from `backend/dictation_gate.go`; the user asked, Dec 22): their TV was
   written down as their words when they stopped to think. Their voice is at -30...-45 dB, the TV at
   -57...-68, the line at -50 (`"dictation_gate"` in the config); 0.3 s before a voice and 0.8 s
   after it go too, then 1 s of pure silence (the model writes a word ~1 s after it's said, and only
@@ -112,7 +130,7 @@ Oct 31; "Realtime 3" is listed with an API price only, no weights found. Run wit
 Dictation and voice, talked over on Dec 22 (prices of that day):
 
 - A pause button.
-- More words for `gigaTerms`, seen in the Dec 22 recordings: "апи" (API), "ВПН" (VPN), "левен лапс" (Eleven Labs).
+- More words for steno's `baseTerms`, seen in the Dec 22 recordings: "апи" (API), "ВПН" (VPN), "левен лапс" (Eleven Labs).
 - The phone straight to the Mac over Wi-Fi, past the relay: a round trip is 0.10 s now, so nothing
   for dictation; it would help with large files, and at home when the relay is down.
 - Claude's answers read aloud: a play button under an answer, without code and tables; iOS's own

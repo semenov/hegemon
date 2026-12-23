@@ -24,7 +24,8 @@ import (
 )
 
 // Dictation: the phone streams the microphone (16 kHz mono 16-bit PCM) in half-second pieces.
-// They go on to a live model, GigaAM on this Mac (dictation_live.go, dictation_giga.go). Without it, or when it fails, the Mac transcribes what it has so far with whisper.cpp (large-v3-turbo, as in
+// They go on to a live model, GigaAM in steno, a service on this Mac (dictation_live.go,
+// dictation_steno.go). When it isn't there or fails, the Mac transcribes what it has so far with whisper.cpp (large-v3-turbo, as in
 // ~/Dev/voice-assistant) and answers each piece with the text so far, so the text appears while
 // you speak. Long dictation is cut at pauses into committed parts, so each pass only re-reads
 // the last few seconds. Whisper gets a hint with the chat's terms (file names, identifiers), so
@@ -324,7 +325,7 @@ func startDictation(body json.RawMessage) (int, any) {
 			stopDictation(id)
 		}
 	}
-	if useGiga() {
+	if conf().Dictation != "whisper" {
 		d.startLive()
 		return 200, map[string]string{"id": d.id}
 	}

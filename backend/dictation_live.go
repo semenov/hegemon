@@ -8,8 +8,8 @@ import (
 )
 
 // The live model's side of a dictation: the audio goes on as it comes, words come back as they're
-// said and are never rewritten, which Whisper's rereadings did all the time. The model is GigaAM
-// (dictation_giga.go); when it fails, the dictation goes on with Whisper, which has all of its
+// said and are never rewritten, which Whisper's rereadings did all the time. The model is GigaAM,
+// in steno (dictation_steno.go); when it fails, the dictation goes on with Whisper, which has all of its
 // audio. OpenAI's gpt-live-transcribe was here too until Dec 22 (docs/dictation.md).
 
 const (
@@ -33,7 +33,11 @@ func (d *dictation) startLive() {
 	d.live, d.liveBy = l, "gigaam"
 	go func() {
 		defer cancel()
-		if err := d.runGiga(ctx, l); err != nil {
+		run := d.runSteno
+		if useGiga() {
+			run = d.runGiga
+		}
+		if err := run(ctx, l); err != nil {
 			d.liveFailed(l, err)
 		}
 	}()
@@ -73,7 +77,7 @@ func (d *dictation) liveFailed(l *liveText, err error) {
 	}
 }
 
-// sendLive passes the audio on, in order and without gaps, but for what the gate holds back, and
+// sendLive (Hegemon's own GigaAM only) passes the audio on, in order and without gaps, but for what the gate holds back, and
 // commits it after Stop.
 func (d *dictation) sendLive(l *liveText, push func(pcm []byte) error, commit func() error) error {
 	const most = 2 * bytesPerSec // a message, when there's a backlog

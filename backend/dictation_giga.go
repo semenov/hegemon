@@ -23,6 +23,10 @@ import (
 // after they're said (OpenAI ~1.0) and are never rewritten. It writes some English in Russian
 // letters: fixTerms. The model is in PyTorch, so a Python process holds it (dictation_giga.py),
 // installed by tools/giga-setup.sh into gigaam/ in the state folder. If it fails, Whisper goes on.
+//
+// Since Dec 23 steno does this (dictation_steno.go). This one stays as the way back, with
+// "dictation": "gigaam" in the config, until the user says steno works well; then it goes, with
+// dictation_gate.go and sendLive.
 
 //go:embed dictation_giga.py
 var gigaScript string
@@ -61,9 +65,9 @@ var (
 	gigaNow *gigaProc
 )
 
-// useGiga: it's installed, and the config doesn't ask for Whisper.
+// useGiga: the config asks for Hegemon's own GigaAM, and it's installed.
 func useGiga() bool {
-	if conf().Dictation == "whisper" {
+	if conf().Dictation != "gigaam" {
 		return false
 	}
 	_, err := os.Stat(gigaPython())

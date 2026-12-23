@@ -19,7 +19,7 @@ changing anything in it**, and search `docs/` when something looks odd: it may b
 - `docs/chat-ui.md`: the chat's bar and session panel, composer and keyboard, quick replies, attachments, pictures, answers, code, tables, times, scrolling.
 - `docs/projects-list.md`: projects and sketches, the Planning chat, the list and its search, archive, delete, unread, a chat's task list, moving a task to another chat or a fresh session.
 - `docs/engines.md`: OpenRouter chats and their gate, switching engines, models, compaction, queued messages, background tasks.
-- `docs/dictation.md`: GigaAM, Whisper, the voice gate, how the text is typed in, voice ideas.
+- `docs/dictation.md`: steno (GigaAM), Whisper, the voice gate, how the text is typed in, voice ideas.
 - `docs/secrets-push.md`: secrets from the phone; push notifications.
 - `docs/credentials.md`: signing, app ids, keys and where they live.
 - `docs/history.md`: the rename from Tower.
