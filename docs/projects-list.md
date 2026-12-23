@@ -58,7 +58,10 @@
   New gives way to a close button; with nothing typed it closes by itself when the keyboard goes
   (a scroll). The field is always in the layout, or it can't take the focus in the same tap.
   Closing clears the query without animation (the found rows slid over the returning ones), and
-  `containerBackground` paints what's behind the keyboard (it was black). The phone and the
+  `containerBackground` paints what's behind the keyboard (it was black). Opening a chat ends
+  the search (the user asked, Dec 23: Back led to the old results), once the chat covers the list
+  (`onDisappear`); the keyboard is put away before the push (`go`), or iOS brings it back on
+  Back; beside an open chat (iPad, Mac) the results stay. The phone and the
   iPad; the Mac keeps `.searchable` and New at the bottom. `ListSearch` drives it
   (`TEST_RUNNER_TOWER_QUERY`, `TEST_RUNNER_TOWER_ROW`).
 

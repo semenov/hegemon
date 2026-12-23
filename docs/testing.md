@@ -13,6 +13,10 @@ TOWER_E2E_LINK="$LINK" TOWER_SEND_CHAT=<id> TOWER_SEND_TEXT="..." go test -run T
 # TOWER_SEND_FILE=<path> (with TOWER_STATE) sends a file through the relay and checks the Mac saved it
 ```
 
+After `-pairLink`, wait about 10 s (until `currentMac` in the app's preferences plist is the new
+Mac) before a UI test: the test installs the app again, and a pairing not yet on disk is lost
+(the app then shows Offline, on an older "Scratch").
+
 `go test -race ./...` in `backend/` is clean (Dec 22) and should stay so. Tests share one scratch
 state folder (`TestMain`, `emptyState`, `testChat` in `main_test.go`); never set `stateDir` in a
 test: a chat's save comes a second later, and test chats got into the user's own list that way.

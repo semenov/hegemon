@@ -249,7 +249,7 @@ struct ChatListView: View {
         // Behind the keyboard too: as it went down, the stack's own black showed there.
         .containerBackground(background, for: .navigation)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            ListBar(query: $query) { path.append(.draft(DraftChatView.idea)) }
+            ListBar(query: $query) { go(.draft(DraftChatView.idea)) }
         }
         #endif
         .toolbar { toolbar }
@@ -262,19 +262,28 @@ struct ChatListView: View {
         .sheet(item: $about) { a in
             ProjectSheet(name: a.name, sketch: a.sketch) { route in
                 about = nil
-                if let route { path.append(route) }
+                if let route { go(route) }
             }
         }
+    }
+
+    /// The keyboard goes first: left to the push, iOS gives the search field its focus back on
+    /// Back, and the keyboard comes up over the list.
+    private func go(_ r: Route) {
+        #if !targetEnvironment(macCatalyst)
+        hideKeyboard()
+        #endif
+        path.append(r)
     }
 
     /// Opens a project by name: its chat if it has one, a draft if not, a new folder if there's none.
     private func open(name: String) {
         if let c = store.chats.first(where: { $0.project == name && $0.idea != true }) {
-            path.append(.chat(c.id))
+            go(.chat(c.id))
         } else if store.projects.contains(where: { $0.name == name }) {
-            path.append(.draft(name))
+            go(.draft(name))
         } else {
-            path.append(.draft("+" + name))
+            go(.draft("+" + name))
         }
     }
 
@@ -309,8 +318,8 @@ struct ChatListView: View {
     private func row(_ e: ListEntry) -> some View {
         Button {
             switch e {
-            case .chat(let c, _): path.append(.chat(c.id))
-            case .project(let p): path.append(.draft(p.name))
+            case .chat(let c, _): go(.chat(c.id))
+            case .project(let p): go(.draft(p.name))
             }
         } label: {
             switch e {
@@ -403,7 +412,7 @@ struct ChatListView: View {
     /// asked, Dec 16: just the button, no panel). A new project comes from search, by its name.
     /// The Mac's: elsewhere it's in `ListBar`.
     private var newButton: some View {
-        NewButton { path.append(.draft(DraftChatView.idea)) }
+        NewButton { go(.draft(DraftChatView.idea)) }
             .padding(.bottom, 24) // no home indicator's margin below it on the Mac
     }
 
@@ -502,6 +511,18 @@ struct ListBar: View {
         }
         // The keyboard put away with nothing typed: there's no search, back to the two buttons.
         .onChange(of: focused) { _, f in if !f, query.isEmpty, searching { close() } }
+        // A found chat opened: the search is done, and Back leads to the list (the user asked,
+        // Dec 23). Here the chat already covers the list, so the rows don't change in sight.
+        .onDisappear {
+            guard searching else { return }
+            var still = Transaction()
+            still.disablesAnimations = true
+            withTransaction(still) {
+                focused = false
+                query = ""
+                searching = false
+            }
+        }
     }
 
     private func open() {

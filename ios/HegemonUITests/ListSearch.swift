@@ -47,5 +47,13 @@ final class ListSearch: XCTestCase {
         row.tap()
         XCTAssertTrue(row.waitForNonExistence(timeout: 5))
         shot("5-chat")
+        // Back leads to the list, not to what was found.
+        sleep(1)
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(open.waitForExistence(timeout: 5), "the search stayed after Back")
+        XCTAssertTrue(new.isHittable)
+        XCTAssertFalse(app.keyboards.firstMatch.exists)
+        sleep(1)
+        shot("6-back")
     }
 }
