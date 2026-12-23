@@ -105,6 +105,7 @@ Oct 31; "Realtime 3" is listed with an API price only, no weights found. Run wit
 Dictation and voice, talked over on Dec 22 (prices of that day):
 
 - A pause button.
+- More words for `gigaTerms`, seen in the Dec 22 recordings: "апи" (API), "ВПН" (VPN), "левен лапс" (Eleven Labs).
 - The phone straight to the Mac over Wi-Fi, past the relay: a round trip is 0.10 s now, so nothing
   for dictation; it would help with large files, and at home when the relay is down.
 - Claude's answers read aloud: a play button under an answer, without code and tables; iOS's own
