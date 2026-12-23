@@ -745,25 +745,24 @@ final class ChatModel: Identifiable {
         return parts.reversed().joined(separator: "\n\n")
     }
 
-    /// Whether an answer is the chat's last word: no message of yours or other answer after it.
-    /// Its closing question is set apart only until then (the user asked, Dec 22).
+    /// Whether an answer is the chat's last word: no message of yours, other answer or new session
+    /// after it. Its closing question is set apart only until then (the user asked, Dec 22).
     func isLastWord(_ box: ItemBox) -> Bool {
         guard let i = index[box.id], i < boxes.count, boxes[i] === box else { return false }
-        return !boxes[(i + 1)...].contains { $0.item.parent == nil && ($0.item.kind == "user" || $0.item.kind == "text") }
+        return !boxes[(i + 1)...].contains { $0.item.parent == nil && ["user", "text", "fresh"].contains($0.item.kind) }
     }
 
-    /// Whether an answer's quick replies can be sent: its turn has ended, nothing came after it,
-    /// and Claude is idle.
+    /// Whether an answer's quick replies can be sent: its turn has ended, it's still the chat's last
+    /// word, and Claude is idle and waits for no other answer. Task cards and notices that come
+    /// after it don't count (the user asked, Dec 24: a finished task's card took the buttons away).
     func repliesLive(_ box: ItemBox) -> Bool {
-        guard !state.busy, let i = index[box.id], i < boxes.count, boxes[i] === box else { return false }
-        for j in (i + 1)..<boxes.count {
-            switch boxes[j].item.kind {
-            case "turn": return j == boxes.count - 1
-            case "user": return false
-            default: continue
-            }
-        }
-        return false
+        guard !state.busy, isLastWord(box), let i = index[box.id] else { return false }
+        let after = boxes[(i + 1)...]
+        guard let end = after.firstIndex(where: { $0.item.kind == "turn" }) else { return false }
+        // A request in the same turn came after the question; a later one (a background agent's)
+        // only holds the buttons back until it's answered.
+        return !after[..<end].contains { $0.item.kind == "ask" }
+            && !after[end...].contains { $0.item.kind == "ask" && $0.item.state == "pending" }
     }
 
     func children(of toolID: String?) -> [ItemBox] {

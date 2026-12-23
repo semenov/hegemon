@@ -41,7 +41,10 @@
   it and it's still read; `splitReplies` and `QuickReplies.split` are the same parser). The apps hide the list (`MarkdownView`, also while it streams, and
   in the copied answer). The answer's last paragraph, the question, is set apart
   (`QuestionBlock`: medium, 17 pt, a little above the text (19 semibold was too big and bold), the gradient bar beside it) until the next message, then it's ordinary text again (`isLastWord`; the user asked, Dec 22: old questions got in the way), and while that answer is the
-  chat's last word and Claude is idle the lines are buttons under it (`ChatModel.repliesLive`):
+  chat's last word and Claude is idle the lines are buttons under it (`ChatModel.repliesLive`; the
+  last word means no message of yours, answer or new session after it: task cards, notices and
+  background tasks' ends may come below and the buttons stay in their place, the user asked, Dec 24, when a
+  finished task's card had taken them away; a permission request after it hides them until it's answered):
   gradient-filled with dark text, one per row on the right, like your messages (two in a row and one under looked uneven) (the user picked a draft with outlined pills, then asked for
   bright ones, found them too bright, saw three calmer tones and kept these; a card and bubble-style drafts lost; `-demoQuestion YES [-questionStyle 1|2|3]`).
   A tap sends the line. A request to do something and report back ("install it and tell me")
@@ -54,7 +57,8 @@
   system prompt with a conversation's first request and resumes with that record until a compact,
   so a changed `--append-system-prompt` doesn't reach old chats: `promptRev` and `repliesNote`
   send the change once before their next message. `TestSplitReplies`, `TestSplitArrows`; `QuickReply` taps one
-  (`TEST_RUNNER_TOWER_CHAT=<a chat whose last answer has them>`).
+  (`TEST_RUNNER_TOWER_CHAT=<a chat whose last answer has them>`; it can be a chat file written by hand,
+  with a `task` item after the `turn`, and a `claude` that only sleeps first in the scratch server's PATH).
 
 - Pictures pasted into the composer (`Views/PasteImages.swift`; the user asked, Dec 18): the
   TextField's UITextView pastes text only and offers no Paste for a picture alone, so its
