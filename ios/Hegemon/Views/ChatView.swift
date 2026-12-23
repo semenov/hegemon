@@ -1198,6 +1198,8 @@ struct Composer: View {
     @State private var splice = Splice("")
     /// Send pressed while dictating: send once the final text is in.
     @State private var sendAfterDictation = false
+    /// "+ Task" started this dictation, not the microphone (`taskTapped`).
+    @State private var taskDictation = false
     @State private var taskError: String?
     @Environment(\.scenePhase) private var scenePhase
     @State private var images: [Attachment] = []
@@ -1404,7 +1406,7 @@ struct Composer: View {
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
             VStack(spacing: 0) {
-            tasksLine
+            tasksTab
             // One text field in a fixed place, so focus survives the switch: with the keyboard
             // up the buttons move to a row of their own under the text.
             VStack(alignment: .leading, spacing: 0) {
@@ -1463,7 +1465,7 @@ struct Composer: View {
                 }
                 // Dictating, the box shows the words being heard instead of the field.
                 if dictation.active {
-                    DictationText(dictation: dictation, splice: splice)
+                    DictationText(dictation: dictation, splice: splice, onType: taskDictation ? typeInstead : nil)
                         .padding(.horizontal, 10).padding(.top, 6)
                         // One text goes before the other comes: together they were a tangle.
                         .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.1)),
@@ -1743,9 +1745,7 @@ struct Composer: View {
     private var discardButton: some View {
         Button {
             Haptics.tap()
-            sendAfterDictation = false
-            dictation.cancel()
-            Drafts.keep(text, for: draftKey)
+            dropDictation()
         } label: {
             Image(systemName: "xmark")
                 .font(.ui(17, .semibold))
@@ -1856,6 +1856,42 @@ struct Composer: View {
         }
     }
 
+    private var tasksTab: TasksLine? {
+        var line = tasksLine
+        line?.tapped = taskTapped
+        return line
+    }
+
+    /// "+ Task" listens at once: the user dictates tasks, and kept talking to a microphone that
+    /// was off. Not with a text in the field (it's made a task), nor with the keyboard up.
+    /// Tapped off before a word was heard, the dictation goes too; after, the words stay.
+    private func taskTapped(_ on: Bool) {
+        if !on {
+            if taskDictation, dictation.active, dictation.heard.isEmpty { dropDictation() }
+            return
+        }
+        #if targetEnvironment(macCatalyst)
+        let typing = false // the field there has the focus after every message
+        #else
+        let typing = focused
+        #endif
+        guard dictation.phase == .idle, !typing, text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        taskDictation = true
+        dictate()
+    }
+
+    private func dropDictation() {
+        sendAfterDictation = false
+        dictation.cancel()
+        Drafts.keep(text, for: draftKey)
+    }
+
+    /// The box tapped while "+ Task" listens and nothing is heard yet: the keyboard instead.
+    private func typeInstead() {
+        dropDictation()
+        DispatchQueue.main.async { focused = true } // the field is disabled until the next update
+    }
+
     private func clear() {
         #if !targetEnvironment(macCatalyst)
         focused = false // on the Mac the field stays ready for the next message
@@ -1883,6 +1919,7 @@ struct Composer: View {
         Button {
             switch dictation.phase {
             case .idle:
+                taskDictation = false
                 dictate()
             case .recording: dictation.finish()
             case .starting: dictation.cancel()

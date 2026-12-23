@@ -7,6 +7,8 @@ struct DictationText: View {
     let dictation: Dictation
     /// What the field already had, around the new words: shown dimmer.
     let splice: Splice
+    /// A tap before anything is heard: the keyboard instead ("+ Task" starts talking by itself).
+    var onType: (() -> Void)?
 
     @State private var typing = Typing()
     @State private var textHeight: CGFloat = 0
@@ -48,7 +50,7 @@ struct DictationText: View {
             .frame(height: min(max(textHeight, 32), Self.maxText))
             .overlay(alignment: .top) {
                 TimelineView(.animation(paused: !typing.running)) { ctx in
-                    (lead + (typing.isEmpty ? Text("Speak…").foregroundStyle(Theme.faint) : Text(typing.text(at: ctx.date))) + tail)
+                    (lead + (typing.isEmpty ? Text(onType == nil ? "Speak…" : "Speak, or tap to type").foregroundStyle(Theme.faint) : Text(typing.text(at: ctx.date))) + tail)
                         .font(.ui(20))
                         .lineSpacing(3)
                         .contentTransition(.identity)
@@ -67,6 +69,7 @@ struct DictationText: View {
             }
             .clipped()
             .contentShape(Rectangle())
+            .onTapGesture { if dictation.heard.isEmpty { onType?() } }
             .gesture(DragGesture(minimumDistance: 8)
                 .onChanged { g in
                     let from = pulledFrom ?? lift

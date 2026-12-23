@@ -3,6 +3,71 @@ import XCTest
 /// Puts two messages aside as tasks ("+ Task" above the composer), edits one, moves the other above it,
 /// deletes one and starts the last. TOWER_CHAT=<an idle chat with an answer and no tasks>; TOWER_SHOTS=<dir>.
 final class Tasks: XCTestCase {
+    /// "+ Task" listens at once, unless the keyboard is up; a tap on the box brings the keyboard.
+    private func typeInstead(_ app: XCUIApplication) {
+        let box = app.descendants(matching: .any)["dictation.text"].firstMatch
+        if box.waitForExistence(timeout: 2) { box.tap() } else { app.textFields.firstMatch.tap() }
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "no keyboard")
+    }
+
+    /// "+ Task" starts the dictation: off again or a tap on the box ends it, Send adds what was said, and a
+    /// typed text isn't talked over. TOWER_CHAT=<an idle chat>, TOWER_WAV=<16 kHz mono wav, speech after 4 s of silence>;
+    /// `simctl privacy <sim> grant microphone` first.
+    func testDictates() throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let chat = env["TOWER_CHAT"], let wav = env["TOWER_WAV"] else { throw XCTSkip("TOWER_CHAT, TOWER_WAV not set") }
+        let app = XCUIApplication()
+        app.launchArguments = ["-openChat", chat, "-demoDictateFile", wav]
+        app.launch()
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
+        if allow.waitForExistence(timeout: 3) { allow.tap() }
+        func shot(_ name: String) {
+            guard let dir = env["TOWER_SHOTS"] else { return }
+            try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir).appendingPathComponent("task-mic-\(name).png"))
+        }
+        let field = app.textFields.firstMatch, new = app.buttons["tasks.new"]
+        let discard = app.buttons["dictation.discard"], send = app.buttons["composer.send"]
+        XCTAssertTrue(new.waitForExistence(timeout: 20))
+        sleep(2)
+
+        new.tap()
+        XCTAssertTrue(discard.waitForExistence(timeout: 3), "it doesn't listen")
+        new.tap()
+        XCTAssertTrue(discard.waitForNonExistence(timeout: 3), "off, it still listens")
+        XCTAssertFalse(new.isSelected)
+
+        new.tap()
+        XCTAssertTrue(discard.waitForExistence(timeout: 3))
+        sleep(1)
+        shot("listening")
+        typeInstead(app)
+        XCTAssertFalse(discard.exists)
+        XCTAssertTrue(new.isSelected, "typing, it's no task any more")
+        sleep(1)
+        shot("typing")
+        app.typeText("Typed")
+        new.tap()
+        new.tap()
+        sleep(1)
+        XCTAssertFalse(discard.exists, "it talks over a typed text")
+        XCTAssertEqual(field.value as? String, "Typed")
+        for _ in 0..<5 { app.typeText(XCUIKeyboardKey.delete.rawValue) }
+        new.tap()
+        app.swipeDown(velocity: .fast)
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+
+        new.tap()
+        XCTAssertTrue(discard.waitForExistence(timeout: 3))
+        sleep(9)
+        shot("heard")
+        send.tap()
+        XCTAssertTrue(discard.waitForNonExistence(timeout: 30))
+        XCTAssertTrue(app.buttons["tasks.open"].waitForExistence(timeout: 10), "no task")
+        XCTAssertFalse(new.isSelected)
+        sleep(1)
+        shot("added")
+    }
+
     func testTasks() throws {
         let env = ProcessInfo.processInfo.environment
         guard let chat = env["TOWER_CHAT"] else { throw XCTSkip("TOWER_CHAT not set") }
@@ -21,7 +86,7 @@ final class Tasks: XCTestCase {
             XCTAssertTrue(field.waitForExistence(timeout: 20))
             XCTAssertTrue(new.waitForExistence(timeout: 10), "no + Task")
             new.tap()
-            field.tap()
+            typeInstead(app)
             app.typeText(text)
             let send = app.buttons["composer.send"]
             XCTAssertTrue(send.waitForExistence(timeout: 5), app.debugDescription)
@@ -100,7 +165,7 @@ final class Tasks: XCTestCase {
         send.tap()
         sleep(1)
         new.tap()
-        field.tap()
+        typeInstead(app)
         app.typeText("Add 1 to that number and say only the sum")
         send.tap()
         app.buttons["tasks.open"].tap()
@@ -116,7 +181,7 @@ final class Tasks: XCTestCase {
 
         // A bigger one about something else moves to a new session, by itself.
         new.tap()
-        field.tap()
+        typeInstead(app)
         app.typeText("Write moon.py: the moon's phase for a given date, no libraries, and a few tests in test_moon.py")
         send.tap()
         app.buttons["tasks.open"].tap()
@@ -171,9 +236,8 @@ final class Tasks: XCTestCase {
         XCTAssertTrue(new.waitForExistence(timeout: 5), "no + Task while Claude works")
         sleep(1)
         new.tap()
+        typeInstead(app)
         XCTAssertEqual(field.placeholderValue, "New task")
-        sleep(1)
-        field.tap()
         app.typeText("Something else")
         // Off and on again: the text and the keyboard stay.
         new.tap()

@@ -181,9 +181,15 @@
   can't wait → parallel tasks again; often tasks for another project → choose the project when adding.
   In use since Dec 23. "+ Task" is on the phone and the Mac since later that day; the tab and the
   tray icon the user found "all clear". Not tested by us: the tab's look on the Mac, with slash commands
-  listed (they're now above the Tasks line, not under it) and while dictating, adding by dictation, with attachments from the app, an
+  listed (they're now above the Tasks line, not under it) and while dictating, adding with attachments from the app, an
   unsent task after leaving the chat, an OpenRouter chat. The iPad hasn't got this build.
-  Considered: "+ Task" starting the dictation at once (in the way of typing or a photo; left out at first).
+  "+ Task" starts the dictation at once (since the evening of Dec 23; left out at first, as in the way of typing or a photo, but the
+  user, who dictates nearly everything, tapped it and talked to a microphone that was off). `Composer.taskTapped`: only on
+  the tap itself, not when an unsent task comes back; not with a text in the field (it's made a task), nor on the phone with the
+  keyboard up (on the Mac the field nearly always has the focus, so there it listens anyway). A tap on the box while nothing is heard
+  ("Speak, or tap to type") brings the keyboard; the cross leaves an empty task, for a photo; tapped off before a word is heard, the
+  dictation goes too, after one the words stay, as a message. No setting for it: offer one if it gets in the way. Our choice,
+  made in auto mode: ask the user how it is. Not tried: on the Mac by hand. `Tasks/testDictates`.
   Since later on Dec 23 the line is one tab of the composer's box, at its right end, always there: the number of
   tasks (opens the list; a double play sign in auto mode: Start is a single one; the first icon, a moon, said nothing of "auto" to the user) and "+ Task"; writing a task, the whole tab is violet. The user missed
   the button while reading an answer, and found the two capsules at opposite ends scattered. "Tasks · N" is now only the

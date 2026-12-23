@@ -12,6 +12,8 @@ struct TasksLine: View {
     /// When a task was last added from here: it lights up, to show where the message went.
     var added: Date?
     @Binding var asTask: Bool
+    /// Tapped on or off by hand (`Composer.taskTapped`), not turned by the app itself.
+    var tapped: ((Bool) -> Void)?
     let open: () -> Void
     @State private var lit = false
 
@@ -81,6 +83,7 @@ struct TasksLine: View {
         Button {
             Haptics.tap()
             asTask.toggle()
+            tapped?(asTask)
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: "plus")
