@@ -202,8 +202,9 @@
   the button while reading an answer, and found the two capsules at opposite ends scattered. "Tasks · N" is now only the
   number's accessibility label (the UI tests find it by that). What's above about when it shows and the capsules is how it was.
   `TasksLine` is laid out inside `Composer`, right before the box. Later on Dec 23 the tab went (the user: with "+ Task"
-  no longer a mode of the box, it didn't fit): three looks behind `-tasksLook 0|1|2` (Debug), a capsule over the box, a
-  round button in it by the microphone with the count as a badge, a quiet line of words; one button, both open the screen.
+  no longer a mode of the box, it didn't fit): of three looks (a capsule over the box, a round
+  button in it by the microphone with the count as a badge, a quiet line of words) the user picked the capsule: one button,
+  the count and "+ Task", at the box's right end; it opens the screen.
   On the tasks' screen (the user, Dec 23): a tap or a drag on the list puts the box's keyboard away (`.interactively` never
   did: the box follows the keyboard itself; a tap on a row also opens it), on a task's page a tap off the fields; a lifted
   row is drawn by its own rounded shape (`.contentShape(.dragPreview, ...)`; without it, black the whole width); a new

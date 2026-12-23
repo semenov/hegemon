@@ -2,10 +2,9 @@ import SwiftUI
 
 /// The chat's tasks by its composer: how many wait, and "+ Task"; both open the tasks' screen
 /// (backend/todos.go), whose own box adds one. Was a tab of the box while "+ Task" turned the box
-/// into a task (Dec 23); with that gone the tab no longer fit (the user). Three looks to pick from
-/// (`-tasksLook 0|1|2`, Debug): a capsule over the box, a button in it, a quiet line.
+/// into a task (Dec 23); with that gone the tab no longer fit. Of a capsule over the box, a round
+/// button in it by the microphone and a quiet line of words, the user picked the capsule.
 struct TasksLine: View {
-    enum Look: Int { case pill, inBox, quiet }
     let todos: [Todo]
     /// Finished ones: the list opens from here also with only those in it.
     var done = 0
@@ -14,12 +13,7 @@ struct TasksLine: View {
     /// When a task was last added: it lights up, to show where it went.
     var added: Date?
     let open: () -> Void
-    /// The composer's button size, for the one in the box.
-    var side: CGFloat = 44
     @State private var lit = false
-
-    static var look: Look { Look(rawValue: UserDefaults.standard.integer(forKey: "tasksLook")) ?? .pill }
-    var look: Look { Self.look }
 
     private var any: Bool { !todos.isEmpty || done > 0 }
     private var needsYou: Bool { todos.contains { $0.status == .needsYou } }
@@ -29,13 +23,7 @@ struct TasksLine: View {
         Button {
             Haptics.tap()
             open()
-        } label: {
-            switch look {
-            case .pill: pill
-            case .inBox: inBox
-            case .quiet: quiet
-            }
-        }
+        } label: { pill }
         .buttonStyle(.plain)
         .animation(.snappy(duration: 0.25), value: todos.count)
         .accessibilityLabel(any ? "\(auto ? "Auto" : "Tasks") · \(todos.count)" : "New task")
@@ -88,46 +76,6 @@ struct TasksLine: View {
         .padding(.bottom, 8)
     }
 
-    /// A round button in the box, by the microphone, the count on it as a badge.
-    private var inBox: some View {
-        ZStack {
-            Circle().fill(lit ? AnyShapeStyle(Theme.violet.opacity(0.45)) : AnyShapeStyle(Theme.raised))
-            if any {
-                icon.font(.ui(side < 40 ? 15 : 18, .semibold))
-            } else {
-                Image(systemName: "checklist").font(.ui(side < 40 ? 15 : 18, .semibold)).foregroundStyle(Theme.muted)
-            }
-        }
-        .frame(width: side, height: side)
-        .overlay(alignment: .topTrailing) {
-            if !todos.isEmpty {
-                Text("\(todos.count)").font(.ui(11.5, .bold).monospacedDigit()).foregroundStyle(Theme.ground)
-                    .padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18)
-                    .background(needsYou ? Theme.attention : Theme.accent, in: Capsule())
-                    .offset(x: 4, y: -4)
-                    .contentTransition(.numericText())
-            }
-        }
-        .contentShape(Circle())
-    }
-
-    /// Words only, no box: over the composer's right end.
-    private var quiet: some View {
-        HStack(spacing: 6) {
-            if any {
-                icon
-                Text(todos.isEmpty ? "Done" : todos.count == 1 ? "1 task" : "\(todos.count) tasks")
-                    .foregroundStyle(Theme.muted).contentTransition(.numericText())
-                Text("·").foregroundStyle(Theme.faint)
-            }
-            Text("+ Task").foregroundStyle(lit ? Theme.text : Theme.violet)
-        }
-        .font(.ui(14, .medium).monospacedDigit())
-        .padding(.horizontal, 10).frame(height: 30)
-        .contentShape(Rectangle())
-        .frame(maxWidth: .infinity, alignment: .trailing)
-        .padding(.bottom, 2)
-    }
 }
 
 /// The chat's tasks: start one, change its text, put them in order (press and drag), delete.

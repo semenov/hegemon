@@ -1200,7 +1200,7 @@ struct Composer: View {
     var covered = false
     /// "+ Task" above the composer is on: Send puts the message aside as a task (`onTask`).
     var asTask: Binding<Bool> = .constant(false)
-    /// The chat's tasks: over the box, or in it by the microphone (`TasksLine.Look`).
+    /// The chat's tasks, a capsule over the box.
     var tasksLine: TasksLine? = nil
     /// Puts the message aside as a task, in a chat that's there already. Gives what went wrong.
     var onTask: ((String, [Attachment], [FileAttachment], [SecretAttachment]) async -> String?)? = nil
@@ -1428,7 +1428,7 @@ struct Composer: View {
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
             VStack(spacing: 0) {
-            if TasksLine.look != .inBox { tasksLine }
+            tasksLine
             // One text field in a fixed place, so focus survives the switch: with the keyboard
             // up the buttons move to a row of their own under the text.
             VStack(alignment: .leading, spacing: 0) {
@@ -1531,7 +1531,6 @@ struct Composer: View {
                         .accessibilityHidden(dictation.active)
                         .accessibilityIdentifier("composer.field" + idSuffix)
                     if !rows {
-                        if let t = inBoxTasks { t.matchedGeometryEffect(id: "tasks", in: ns) }
                         micButton.matchedGeometryEffect(id: "mic", in: ns)
                         if showSend { sendButton.matchedGeometryEffect(id: "send", in: ns) }
                     }
@@ -1553,7 +1552,6 @@ struct Composer: View {
                     }
                     Spacer(minLength: 0)
                     if rows {
-                        if let t = inBoxTasks { t.matchedGeometryEffect(id: "tasks", in: ns) }
                         micButton.matchedGeometryEffect(id: "mic", in: ns)
                         sendButton.matchedGeometryEffect(id: "send", in: ns)
                     }
@@ -1761,12 +1759,6 @@ struct Composer: View {
 
     /// The round buttons: larger while the composer is one row (the user asked).
     private var side: CGFloat { small ? 36 : 44 }
-    /// The tasks' button in the box (`TasksLine.Look.inBox`); not while dictating.
-    private var inBoxTasks: TasksLine? {
-        guard TasksLine.look == .inBox, !dictation.active, var t = tasksLine else { return nil }
-        t.side = side
-        return t
-    }
     private var small: Bool { expanded && !dictation.active }
 
     /// The buttons in a row of their own: typing, or dictating.
