@@ -35,11 +35,15 @@ final class AutoModeTests: XCTestCase {
         open.tap()
         XCTAssertTrue(app.buttons["task.start"].firstMatch.waitForExistence(timeout: 5))
         sleep(1)
-        app.buttons.matching(identifier: "task.more").element(boundBy: 1).tap()
+        app.staticTexts["Which word did I ask you to remember? Write it to word.txt"].tap()
+        let follows = app.switches["task.follows"].firstMatch
+        XCTAssertTrue(follows.waitForExistence(timeout: 5), app.debugDescription)
+        sleep(1)
+        follows.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
         sleep(1)
         shot("menu")
-        app.buttons["Continues the previous one"].firstMatch.tap()
-        sleep(1)
+        app.swipeDown(velocity: .fast)
+        sleep(2)
         shot("list")
         let auto = app.switches["tasks.auto"].firstMatch
         XCTAssertTrue(auto.exists, app.debugDescription)

@@ -48,14 +48,18 @@ final class Tasks: XCTestCase {
         sleep(1)
         shot("list")
 
-        app.buttons["task.more"].firstMatch.tap()
-        app.buttons["Edit"].tap()
+        app.staticTexts["Fix the typo in the README"].tap()
         let text = app.descendants(matching: .any)["task.text"].firstMatch
         XCTAssertTrue(text.waitForExistence(timeout: 5))
+        sleep(1)
+        shot("details")
+        text.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
         sleep(1)
         app.typeText(", please")
         shot("edit")
         app.buttons["task.save"].tap()
+        XCTAssertTrue(app.buttons["task.begin"].waitForExistence(timeout: 5), "not saved")
+        app.swipeDown(velocity: .fast)
         XCTAssertTrue(app.staticTexts["Fix the typo in the README, please"].waitForExistence(timeout: 5))
 
         sleep(1)
@@ -65,25 +69,63 @@ final class Tasks: XCTestCase {
         shot("moved")
         XCTAssertLessThan(second.frame.minY, first.frame.minY, "it didn't move")
 
-        app.buttons.matching(identifier: "task.more").element(boundBy: 1).tap()
-        app.buttons["Delete"].firstMatch.tap()
+        first.tap()
+        app.buttons["task.delete"].tap()
         XCTAssertTrue(first.waitForNonExistence(timeout: 5))
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: app.buttons["task.start"].firstMatch)
         XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 60), .completed)
-        // Start asks where: TOWER_HERE=1 goes on in this conversation.
+        // Claude decides where: this has nothing to do with the conversation, so either will do.
         app.buttons["task.start"].firstMatch.tap()
-        let here = env["TOWER_HERE"] != nil
-        let choice = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", here ? "Continue here" : "New session")).firstMatch
-        XCTAssertTrue(choice.waitForExistence(timeout: 5), app.debugDescription)
-        sleep(1)
-        shot("choice")
-        choice.tap()
         sleep(2)
         shot("starting")
         XCTAssertTrue(open.waitForNonExistence(timeout: 120), "the task didn't start")
         XCTAssertTrue(app.staticTexts["From tasks"].waitForExistence(timeout: 10))
         sleep(8)
         shot("started")
+    }
+
+    /// A task that leans on the conversation stays in it, another moves: Claude decides that itself.
+    /// TOWER_CHAT=<an idle chat with no tasks>.
+    func testDecides() throws {
+        guard let chat = ProcessInfo.processInfo.environment["TOWER_CHAT"] else { throw XCTSkip("TOWER_CHAT not set") }
+        let app = XCUIApplication()
+        app.launchArguments = ["-openChat", chat]
+        app.launch()
+        let field = app.textFields.firstMatch, send = app.buttons["composer.send"], new = app.buttons["tasks.new"]
+        XCTAssertTrue(field.waitForExistence(timeout: 20))
+        sleep(2)
+        let n = Int.random(in: 1000...9999)
+        field.tap()
+        app.typeText("The number for now is \(n). Answer only: noted, and don't save it anywhere")
+        send.tap()
+        sleep(1)
+        new.tap()
+        field.tap()
+        app.typeText("Add 1 to that number and say only the sum")
+        send.tap()
+        app.buttons["tasks.open"].tap()
+        let start = app.buttons["task.start"].firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: start)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 60), .completed)
+        start.tap()
+        let sum = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", "\(n + 1)", "\(n + 1)")).firstMatch
+        XCTAssertTrue(sum.waitForExistence(timeout: 60), "no sum")
+        // Its first message is still on the screen: no new session came between.
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "for now is \(n)")).firstMatch.exists)
+
+        // A bigger one about something else moves to a new session, by itself.
+        new.tap()
+        field.tap()
+        app.typeText("Write moon.py: the moon's phase for a given date, no libraries, and a few tests in test_moon.py")
+        send.tap()
+        app.buttons["tasks.open"].tap()
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: start)], timeout: 60), .completed)
+        start.tap()
+        let old = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "for now is \(n)")).firstMatch
+        XCTAssertTrue(old.waitForNonExistence(timeout: 90), "it stayed in this conversation")
+        XCTAssertTrue(app.staticTexts["From tasks"].waitForExistence(timeout: 20))
     }
 
     /// A long task gets a title from DeepSeek; a tap shows its whole text. TOWER_CHAT=<a chat with a long task>.
@@ -104,12 +146,10 @@ final class Tasks: XCTestCase {
         XCTAssertTrue(title.waitForExistence(timeout: 20), "no title")
         sleep(1)
         shot("list")
-        let row = app.descendants(matching: .any)["task.row"].firstMatch
-        let height = row.frame.height
         title.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["task.text"].firstMatch.waitForExistence(timeout: 5), "a tap didn't open it")
         sleep(1)
         shot("whole")
-        XCTAssertGreaterThan(row.frame.height, height + 10, "a tap didn't show the whole text")
     }
 
     /// A tap on Send still sends; a task added while Claude works waits, and can't start until

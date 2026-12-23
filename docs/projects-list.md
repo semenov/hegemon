@@ -141,10 +141,14 @@
   background tasks and `freshTask`. Start is always the user's tap, once Claude is idle: after an
   answer they often go on with it. In a new session: one more turn in the old one saves the notes
   (`saveNote`, `nextTodo`), then `runFresh` sends the task, "From tasks"; Stop, an error or another
-  message in between leaves it in the list. With nothing to save it starts at once. Start asks where each time, a menu:
-  "Continue here" or "New session" (the user asked, Dec 23: a task is often a follow-up to the current
-  one, and a new session doesn't know what "this" is). Until then Start was always a new session. Declined
-  the same day: Claude deciding by itself in the turn that saves the notes. One after another, never two at a time in a folder (worktrees
+  message in between leaves it in the list. With nothing to save it starts at once. Start leaves the place to Claude (`decideTodo`):
+  the task goes into the current conversation with a note; Claude does it there if it continues it, or saves the notes and runs
+  `hegemon fresh` with what the task needs to know from here (`brief`); the app then sends the task itself, word for word, in a new session (`moveDecided`).
+  Doubtful, or over 100k tokens: a new session. The way there: always a new session; then a menu asking each time (the user picked that on Dec 23, and
+  the same day: "I don't want to think about it, I want it automatic"). Both can still be said in the task's details. An OpenRouter chat, a task that
+  is a slash command, and auto mode start a new session as before.
+  In the list a task is a row as a track in a playlist: a tap opens its details (`TaskDetails`: the text to change in place, Start, the rest), the round
+  button at the right starts it. The wide "Start" under each task looked odd to the user; starting on a tap was considered: too easy by accident. One after another, never two at a time in a folder (worktrees
   were declined, above). Something urgent stays Stop and write, as the user does.
   Talked over the same day and put off: a control chat over all projects (hands out tasks, gets result
   cards back; about 1-2% of the weekly limit, against 10-20% for one that runs work by itself), a task
@@ -168,19 +172,19 @@
   Titles (`backend/todo_titles.go`; the user asked, Dec 23): a text over 60 characters or of several lines
   gets one from DeepSeek Flash on OpenRouter, in its own language, about a second after it's added or
   edited ($0.00002); at startup those without one get theirs. The list shows the title and two lines
-  of the text, a tap on them shows it all; a short text, or no answer, is shown as before. Claude gets only the text.
+  of the text, a tap opens it all; a short text, or no answer, is shown as before. Claude gets only the text.
   In use since Dec 23, server restarted, their own tasks titled. A title's first line may break early: most
   likely iOS keeping a lone word off the last line; the user chose to leave it. The list with titles wasn't
   looked at on the Mac; the iPad hasn't got this build.
   `TestTodoTitles`, `TestTodoTitleLive` (`TOWER_NAME_LIVE=1`), `Tasks/testTitle`.
   The UI tests leave tasks and messages in the scratch chat: stop its server and empty `todos` in the
   chat's file before `testTasks` again.
-  `TestTodos`; `Tasks` drives it (`TEST_RUNNER_TOWER_CHAT=<an idle chat with an answer and no tasks>`).
+  `TestTodos`, `TestTodoDecide`; `Tasks` drives it (`testDecides`: real Claude keeps a follow-up here and moves another task) (`TEST_RUNNER_TOWER_CHAT=<an idle chat with an answer and no tasks>`).
 
 - Auto mode (`backend/auto.go`; the user asked, Dec 23: jot down tasks, for the night or any time they're busy (the texts mustn't say it's for the night), and have them done one
   after another, no questions asked, a task done or skipped with a reason, then the next). A switch in the
   chat's task list; `meta.auto` (replaced whole, never changed in place). Each task gets a new session, unless
-  it's marked "Continues the previous one" (`follows`, in the row's menu). Claude is told the rules with the task (`autoRules`) and must end
+  it's marked "Continues the previous one" (`follows`, in the task's details). Claude is told the rules with the task (`autoRules`) and must end
   it with `hegemon task done|skip`, a sentence or two on stdin; the task stays in the list until then. Skipped ones stay with the
   reason: edited, auto mode takes them again; Start tells Claude why it was skipped. What follows a skipped task is skipped too.
   Claude itself saves the notes at a task's end, so only the user's own conversation gets the turn for notes.

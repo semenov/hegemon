@@ -344,6 +344,10 @@ func (c *Chat) askFresh(task string) (string, error) {
 	if c.nextTodo != "" {
 		return "", errors.New("a task from the user's list starts in a new session already when this turn ends")
 	}
+	if c.deciding != nil { // a task from the list: it goes itself, this is what it needs to know
+		c.moveDecided(task)
+		return "The task starts in a new session when your turn ends. End it now.", nil
+	}
 	c.freshTask = task
 	return "A new session starts with this task when your turn ends. End it now.", nil
 }

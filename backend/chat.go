@@ -180,6 +180,7 @@ type Chat struct {
 	freshTask    string // start a new session with this once the turn ends (focus.go)
 	todos        []Todo
 	nextTodo     string     // or with this task from the list (todos.go)
+	deciding     *heldTodo  // the task Claude is deciding where to do (todos.go)
 	autoMu       sync.Mutex // one autoStep at a time; taken before mu
 }
 

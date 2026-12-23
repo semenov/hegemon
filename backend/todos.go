@@ -14,9 +14,10 @@ import (
 // background). The user asked, Dec 23: while Claude works on one thing they find another that has
 // nothing to do with it; sent as a message it lands in the middle of the current work, and both end
 // up in one conversation. A task waits here, unseen by Claude, until the user starts it, one after
-// another: two Claudes in one folder would overwrite each other's edits. It starts in a new session
-// (Claude first saves what matters from the old one to the project's notes: runFresh), or in the
-// current one if the user says so.
+// another: two Claudes in one folder would overwrite each other's edits. Where it starts is Claude's
+// to decide (the user, Dec 23: "I don't want to think about it"): it gets the task in the current
+// conversation and does it there if it continues it, or saves the notes and moves it to a new
+// session (decideTodo). The user can still say which.
 
 type Todo struct {
 	ID       string    `json:"id"`
@@ -37,7 +38,9 @@ type Todo struct {
 	// It continues the task before it: the same session; Ready once that one is done.
 	Follows bool `json:"follows,omitempty"`
 	Ready   bool `json:"ready,omitempty"`
-	Tries   int  `json:"tries,omitempty"` // times sent: each message needs an ID of its own
+	// What it needs from the conversation it was moved out of, written by Claude there.
+	Brief string `json:"brief,omitempty"`
+	Tries int    `json:"tries,omitempty"` // times sent: each message needs an ID of its own
 }
 
 // todoExtra is what's attached to a task, kept in a file of its own: too big for the app's list.
@@ -58,6 +61,17 @@ func readTodoExtra(id string) (x todoExtra, err error) {
 		err = json.Unmarshal(data, &x)
 	}
 	return x, err
+}
+
+func writeTodoExtra(id string, x todoExtra) error {
+	if len(x.Images)+len(x.Paths)+len(x.Secrets) == 0 {
+		return nil
+	}
+	data, _ := json.Marshal(x)
+	if err := os.MkdirAll(filepath.Dir(todoPath(id)), 0o700); err != nil {
+		return err
+	}
+	return os.WriteFile(todoPath(id), data, 0o600)
 }
 
 // todoList is the tasks as the app gets them. Caller holds c.mu.
@@ -134,16 +148,9 @@ func addTodo(id string, body json.RawMessage) (status int, resp any) {
 			return 400, errBody("Couldn't keep the secret: " + err.Error())
 		}
 	}
-	if len(x.Images)+len(x.Paths)+len(x.Secrets) > 0 {
-		data, _ := json.Marshal(x)
-		err := os.MkdirAll(filepath.Dir(todoPath(t.ID)), 0o700)
-		if err == nil {
-			err = os.WriteFile(todoPath(t.ID), data, 0o600)
-		}
-		if err != nil {
-			dropSecrets(x.Secrets)
-			return 500, errBody(err.Error())
-		}
+	if err := writeTodoExtra(t.ID, x); err != nil {
+		dropSecrets(x.Secrets)
+		return 500, errBody(err.Error())
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -271,22 +278,112 @@ The user pressed Start on another task of this project, one they had put aside. 
 </hegemon-note>`
 
 func todoNote(t Todo) string {
-	if t.Skipped != "" {
-		return fmt.Sprintf(`<hegemon-note>
-The user put this task aside on %s. Auto mode took it while they were away and left it undone: %q. They have started it themselves now, and are here to answer.
-</hegemon-note>`, time.UnixMilli(t.Created).Format("Jan 2, 15:04"), t.Skipped)
-	}
-	return fmt.Sprintf(`<hegemon-note>
-The user put this task aside on %s, while you were on something else, and has started it now. The project may have changed since then.
-</hegemon-note>`, time.UnixMilli(t.Created).Format("Jan 2, 15:04"))
+	return "<hegemon-note>\n" + todoStory(t) + "\n</hegemon-note>"
 }
 
-// startTodo: POST /api/chats/:id/starttodo {id, here}. In a new session, unless here; a
-// conversation there gets one more turn first, for its notes.
+// todoStory is how the task got here.
+func todoStory(t Todo) string {
+	s := "The user put this task aside on " + time.UnixMilli(t.Created).Format("Jan 2, 15:04")
+	if t.Skipped != "" {
+		s += fmt.Sprintf(". Auto mode took it while they were away and left it undone: %q. They have started it themselves now, and are here to answer.", t.Skipped)
+	} else {
+		s += ", while you were on something else, and has started it now. The project may have changed since then."
+	}
+	if t.Brief != "" {
+		s += "\n\nWhat it needs from the previous session, written by Claude there:\n" + t.Brief
+	}
+	return s
+}
+
+// decideNote goes with a task into the conversation that's there: do it here, or move it.
+func decideNote(t Todo, tokens int) string {
+	return "<hegemon-note>\n" + todoStory(t) + fmt.Sprintf(`
+
+First decide where to do it, by yourself: don't ask the user, and don't explain the choice.
+- Here, if it continues this conversation or leans on what was said in it. Then just do it.
+- In a new session, if it has little to do with this conversation, or the conversation is already long (over 100k tokens; it's %s now) and the task is more than a small follow-up. Then don't start on it. Save to the project's notes what a later session needs and isn't there yet, briefly (if the project commits its notes, commit only them), and run
+
+hegemon fresh <<'EOF'
+<what the task needs from this conversation: what "this" or "that" in it means, decisions, files, what's unfinished; or "Nothing">
+EOF
+
+and end your turn with one short sentence. The app sends the task there itself, word for word and with its attachments, along with that text.
+If you can't tell, take the new session with a good explanation. If the command is refused, do the task here.
+</hegemon-note>`, shortTokens(tokens))
+}
+
+// heldTodo is a task sent into the conversation, off the list, that may still move to a new session.
+type heldTodo struct {
+	todo  Todo
+	extra todoExtra
+}
+
+// decideTodo sends the task into the current conversation, where Claude decides whether to do it
+// there or have it moved (hegemon fresh: moveDecided).
+func (c *Chat) decideTodo(todo string) (int, any) {
+	c.mu.Lock()
+	i := c.todoAt(todo)
+	if i < 0 {
+		c.mu.Unlock()
+		return 404, errBody("No such task")
+	}
+	c.todos[i].Tries++
+	t, tokens := c.todos[i], c.meta.ContextTokens
+	c.mu.Unlock()
+	x, err := readTodoExtra(todo)
+	if err != nil {
+		return 500, errBody("Couldn't read what's attached to the task: " + err.Error())
+	}
+	in := t.message(x)
+	in.note = decideNote(t, tokens)
+	status, resp := c.send(in)
+	if status == 200 {
+		c.mu.Lock()
+		c.removeTodo(todo)
+		c.deciding = &heldTodo{t, x}
+		c.mu.Unlock()
+	}
+	return status, resp
+}
+
+// moveDecided: Claude chose a new session. The task is back at the top of the list, and starts when
+// the turn ends (runFresh); called off, it stays there. Caller holds c.mu.
+func (c *Chat) moveDecided(brief string) {
+	h := c.deciding
+	c.deciding = nil
+	t := h.todo
+	if t.Brief = brief; strings.EqualFold(strings.Trim(brief, " .\n"), "nothing") {
+		t.Brief = ""
+	}
+	if err := writeTodoExtra(t.ID, h.extra); err != nil {
+		log.Printf("chat %s: a task's attachments: %v", c.meta.ID[:8], err)
+	}
+	c.todos = append([]Todo{t}, c.todos...)
+	c.nextTodo = t.ID
+	c.todosChanged()
+}
+
+// message is the task as the user's message. Its ID is new each time it's sent.
+func (t Todo) message(x todoExtra) messageIn {
+	id := t.ID
+	if t.Tries > 1 {
+		id = fmt.Sprintf("%s-%d", t.ID, t.Tries)
+	}
+	in := messageIn{Text: t.Text, ClientID: id, From: "From tasks", Images: x.Images, paths: x.Paths, secretIDs: x.Secrets, noLong: true}
+	for _, f := range t.Files {
+		in.Files = append(in.Files, fileIn{Name: f.Name, Size: f.Size})
+	}
+	return in
+}
+
+// startTodo: POST /api/chats/:id/starttodo {id, here}. Without "here" Claude decides where
+// (decideTodo); true is this conversation; false a new session, after one more turn in the old one
+// for its notes (and so for an OpenRouter chat, which has no `hegemon fresh`, and a command, which
+// nothing may be said before).
 func startTodo(id string, body json.RawMessage) (int, any) {
 	var in struct {
 		ID   string `json:"id"`
-		Here bool   `json:"here"`
+		Here *bool  `json:"here"`
 	}
 	json.Unmarshal(body, &in)
 	c := getChat(id)
@@ -298,6 +395,11 @@ func startTodo(id string, body json.RawMessage) (int, any) {
 		c.mu.Unlock()
 		return 409, errBody("Auto mode is in the middle of a task: turn it off first")
 	}
+	decide := in.Here == nil && c.meta.Engine != "opencode" && !(c.meta.Auto != nil && c.meta.Auto.On)
+	if i := c.todoAt(in.ID); i >= 0 && strings.HasPrefix(c.todos[i].Text, "/") {
+		decide = false
+	}
+	here := in.Here != nil && *in.Here
 	i, busy, bg, talk := c.todoAt(in.ID), c.busy() || len(c.queued) > 0, len(c.state.Background), c.hasConversation()
 	c.mu.Unlock()
 	switch {
@@ -305,9 +407,11 @@ func startTodo(id string, body json.RawMessage) (int, any) {
 		return 404, errBody("No such task")
 	case busy:
 		return 409, errBody("Claude is working: start it when it's done, or stop it first")
-	case !in.Here && talk && bg > 0:
+	case decide && talk:
+		return c.decideTodo(in.ID)
+	case !here && talk && bg > 0:
 		return 409, errBody("Something still runs in the background here, and a new session would stop it. Wait for it, or start the task in this conversation.")
-	case !in.Here && talk:
+	case !here && talk:
 		return c.send(messageIn{Text: saveText, From: "Before the next task", note: saveNote, next: in.ID, noLong: true})
 	}
 	return c.sendTodo(in.ID)
@@ -365,14 +469,7 @@ func (c *Chat) sendTodo(todo string) (status int, resp any) {
 	if err != nil {
 		return 500, errBody("Couldn't read what's attached to the task: " + err.Error())
 	}
-	msgID := t.ID
-	if t.Tries > 1 {
-		msgID = fmt.Sprintf("%s-%d", t.ID, t.Tries)
-	}
-	in := messageIn{Text: t.Text, ClientID: msgID, From: "From tasks", Images: x.Images, paths: x.Paths, secretIDs: x.Secrets, noLong: true}
-	for _, f := range t.Files {
-		in.Files = append(in.Files, fileIn{Name: f.Name, Size: f.Size})
-	}
+	in := t.message(x)
 	if !strings.HasPrefix(t.Text, "/") { // nothing may go before a command
 		in.note = todoNote(t)
 		if auto {

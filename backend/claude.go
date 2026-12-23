@@ -171,6 +171,7 @@ func (c *Chat) procExited(p *claudeProc, err error) {
 		}
 	}
 	c.queued = nil
+	c.deciding = nil
 	c.dropFresh()
 	c.endBackground()
 	c.finishOpenItems("interrupted")
@@ -678,6 +679,7 @@ func (c *Chat) onResult(d *streamLine) {
 		} else if d.Subtype != "error_during_execution" && !empty && !c.inAuto() { // not after Stop
 			c.notifyAnswer(turn)
 		}
+		c.deciding = nil
 		c.autoTurnEnded(turn.Error, d.IsError && d.Subtype == "error_during_execution")
 		go c.autoStep()
 	}

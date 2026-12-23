@@ -874,10 +874,13 @@ final class ChatModel: Identifiable {
         }
     }
 
-    /// Starts a task in a new session (Claude saves its notes first), or in this conversation.
-    func startTodo(_ todo: String, here: Bool) async -> String? {
+    /// Starts a task where Claude decides; or in this conversation, or in a new session (Claude
+    /// saves its notes first).
+    func startTodo(_ todo: String, here: Bool?) async -> String? {
         Haptics.send()
-        return await todoCall("POST", "starttodo", ["id": todo, "here": here])
+        var body: [String: Any] = ["id": todo]
+        if let here { body["here"] = here }
+        return await todoCall("POST", "starttodo", body)
     }
 
     func editTodo(_ todo: String, text: String) async -> String? {
