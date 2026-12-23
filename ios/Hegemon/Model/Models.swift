@@ -221,8 +221,13 @@ struct ChatMeta: Codable, Equatable, Sendable {
     /// An idea's title, a project's name.
     var name: String { ChatMeta.name(project: project, title: title, idea: idea) }
 
+    /// The chat in the projects folder itself, for talking over ideas (planning.go on the Mac).
+    static let planning = "Planning"
+    static let planningAbout = "Talk over a new idea or a project: is it worth doing, and how"
+    var isPlanning: Bool { idea != true && project.isEmpty }
+
     static func name(project: String, title: String, idea: Bool?) -> String {
-        idea == true ? title : project.isEmpty ? "Projects folder" : project
+        idea == true ? title : project.isEmpty ? planning : project
     }
 
     /// How full the context is, 0…1, once Claude has reported it.
@@ -260,6 +265,7 @@ struct ChatSummary: Codable, Identifiable, Equatable, Sendable {
     }
 
     var busy: Bool { status != "idle" }
+    var isPlanning: Bool { idea != true && project.isEmpty }
     var name: String { ChatMeta.name(project: project, title: title, idea: idea) }
 }
 

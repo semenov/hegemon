@@ -42,7 +42,9 @@ with the text written as above, then end your turn with one short sentence. When
 Run these two commands only after the user agreed to it in this chat.`
 
 // focusNote brings the above to chats that already go on (promptRev).
-const focusNote = "<hegemon-note>\nNew in the app, from now on (don't mention this note):\n\n" + focusPrompt + "\n</hegemon-note>"
+func focusNote(prompt string) string {
+	return "<hegemon-note>\nNew in the app, from now on (don't mention this note):\n\n" + prompt + "\n</hegemon-note>"
+}
 
 // longContext is where a chat counts as long: the app's ContextLevel leaves green there.
 const longContext = 100_000
@@ -60,6 +62,7 @@ type localRequest struct {
 	Chat   string `json:"chat"`
 	To     string `json:"to,omitempty"`
 	Sketch bool   `json:"sketch,omitempty"`
+	New    bool   `json:"new,omitempty"` // To is a project to make (planning.go)
 	Text   string `json:"text,omitempty"`
 }
 
@@ -121,8 +124,12 @@ func taskFromStdin() (string, error) {
 }
 
 func cmdHandoff(args []string) error {
-	if len(args) != 1 || strings.HasPrefix(args[0], "-") && args[0] != "--sketch" {
-		return errors.New("usage: hegemon handoff <project> (or --sketch), the task on standard input")
+	isNew := len(args) == 2 && args[0] == "--new"
+	if isNew {
+		args = args[1:]
+	}
+	if len(args) != 1 || args[0] == "" || strings.HasPrefix(args[0], "-") && (isNew || args[0] != "--sketch") {
+		return errors.New("usage: hegemon handoff <project> (or --sketch, or --new <name> in the Planning chat), the task on standard input")
 	}
 	text, err := taskFromStdin()
 	if err != nil {
@@ -131,7 +138,7 @@ func cmdHandoff(args []string) error {
 	if args[0] == "--sketch" {
 		return askServer(localRequest{Cmd: "handoff", Sketch: true, Text: text})
 	}
-	return askServer(localRequest{Cmd: "handoff", To: args[0], Text: text})
+	return askServer(localRequest{Cmd: "handoff", To: args[0], New: isNew, Text: text})
 }
 
 func cmdFresh(args []string) error {
@@ -223,12 +230,21 @@ func projectsText() string {
 // handoffTask sends a task from one chat to another project's, or to a new sketch.
 func handoffTask(c *Chat, r localRequest) (string, error) {
 	c.mu.Lock()
-	from, folder := c.name(), c.projectDir()
+	from, folder, planning := c.name(), c.projectDir(), c.isPlanning()
 	c.mu.Unlock()
 	in := messageIn{Text: r.Text, ClientID: newUUID(), From: "Moved from " + from, note: movedNote(from, folder)}
+	if planning {
+		in.From, in.note = "From "+from, plannedNote
+	}
+	if r.New && !planning {
+		return "", errors.New("only the Planning chat starts new projects: use --sketch, or ask the user to make it")
+	}
+	if !r.Sketch && r.To == "" {
+		return "", errors.New("which project?")
+	}
 
 	var target *Chat
-	if !r.Sketch {
+	if !r.Sketch && !r.New {
 		if target = chatOf(r.To); target == nil {
 			for _, s := range allChats() {
 				s.mu.Lock()
@@ -257,6 +273,12 @@ func handoffTask(c *Chat, r localRequest) (string, error) {
 		status, resp = target.send(in)
 	case r.Sketch:
 		status, resp = createIdea(in, "")
+	case r.New:
+		if err := newProjectFolder(r.To); err != nil {
+			return "", err
+		}
+		log.Printf("project %s made from the planning chat", r.To)
+		status, resp = startChat(ChatMeta{Project: r.To, Title: clip(oneLine(r.Text), 60)}, in, "")
 	default:
 		if _, err := projectDir(r.To); err != nil {
 			return "", fmt.Errorf("%v (`hegemon projects` lists them; a new project is the user's to make, a new sketch is --sketch)", err)
@@ -292,6 +314,10 @@ func movedNote(from, folder string) string {
 The user moved this task here from the chat of %q (%s), where it didn't belong. The text below was written by Claude there, from what the user asked and what was found out. Take it as the user's request.
 </hegemon-note>`, from, tildePath(folder))
 }
+
+const plannedNote = `<hegemon-note>
+The user talked this over in the Planning chat and agreed to start on it here. The text below was written by Claude there, from what the user asked and what was found out and decided. Take it as the user's request.
+</hegemon-note>`
 
 const continuedNote = `<hegemon-note>
 The user chose to start this task in a new session. The text below was written by Claude in the previous one, from what the user asked. Take it as the user's request.

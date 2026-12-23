@@ -34,9 +34,9 @@ func (c *Chat) needsNote() bool { return c.meta.Started && c.meta.PromptRev < pr
 // promptNote is what changed since the prompt the chat knows.
 func (c *Chat) promptNote() string {
 	if c.meta.PromptRev < 2 {
-		return repliesNote + "\n\n" + focusNote
+		return repliesNote + "\n\n" + focusNote(c.placePrompt())
 	}
-	return focusNote
+	return focusNote(c.placePrompt())
 }
 
 // splitReplies takes the quick replies off the end of an answer: the text without them, and the

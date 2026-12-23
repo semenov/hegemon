@@ -82,7 +82,7 @@ type ChatState struct {
 
 type ChatMeta struct {
 	ID      string    `json:"id"`
-	Project string    `json:"project"`        // folder name under ProjectsDir ("" = ProjectsDir itself)
+	Project string    `json:"project"`        // folder name under ProjectsDir ("" = ProjectsDir itself, planning.go)
 	Idea    bool      `json:"idea,omitempty"` // Project is a folder under SketchesDir (ideas.go)
 	Title   string    `json:"title"`
 	Created time.Time `json:"created"`
@@ -362,10 +362,13 @@ func (c *Chat) projectDir() string {
 	return filepath.Join(conf().ProjectsDir, c.meta.Project)
 }
 
-// name is what the chat is called: an idea's title, a project's name.
+// name is what the chat is called: an idea's title, a project's name, Planning (planning.go).
 func (c *Chat) name() string {
 	if c.meta.Idea {
 		return c.meta.Title
+	}
+	if c.isPlanning() {
+		return planningName
 	}
 	return c.meta.Project
 }

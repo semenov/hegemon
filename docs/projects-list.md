@@ -106,6 +106,20 @@
   `MovedLink` taps the link (`TEST_RUNNER_TOWER_CHAT=<a chat a task was moved from>`, `TEST_RUNNER_TOWER_TO=<the other's name>`). To see the offer for a long
   chat on a scratch server, set `meta.context_tokens` in its file (`docs/testing.md`).
 
+- Planning (`backend/planning.go`; the user asked, Dec 23: while Claude works in a project's chat there was
+  nowhere to talk over a new idea, whether it's worth doing and how): one lasting chat in ~/Dev itself
+  (`meta.Project` is ""; `isPlanning`), always the list's first row, before its first message too
+  (`PlanningRow`), with a light bulb; no swipes, no menu, no Pin, Archive or Delete in its panel. A sketch
+  was the nearest thing, but each starts from nothing in its own folder. Its Claude has `planningPrompt` in
+  place of `focusPrompt`: it looks at the projects, does no work in them, and once the user agrees moves
+  the task with `hegemon handoff`, where only this chat may use `--new <name>` (makes the project and
+  starts its chat, "From Planning"). Ideas that go nowhere yet are kept in `~/Dev/IDEAS.md`, never in
+  a CLAUDE.md there: every project under it would read it. The app sends the project as `*planning`:
+  a server from before refuses that name instead of starting the chat without its prompt. Both devices
+  starting it get the same chat. A secret given there can be used from every project (`secretsFor`: the
+  folder and all under it). It isn't the control chat below: it hands tasks out but gets no results back.
+  `TestPlanning`; `Planning` drives it (`TEST_RUNNER_TOWER_SEND=<text>` on a scratch server without the chat).
+
 - Tasks (`backend/todos.go`, `Views/TaskList.swift`; the user asked, Dec 23): something unrelated comes
   up while Claude works; as a message it's folded into that work, and both end up in one conversation.
   "+ Task" above the composer (`TasksLine`; there while Claude works or the chat has tasks) turns the

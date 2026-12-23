@@ -77,7 +77,8 @@ func main() {
   hegemon dictations how much was dictated and what it cost, by day; hegemon dictations <days>
   hegemon secret     secrets from the phone, for commands: list, name, run, write, rm
   hegemon projects   list projects and sketches
-  hegemon handoff    in a chat: move a task to another project's chat (the task on stdin)
+  hegemon handoff    in a chat: move a task to another project's chat (the task on stdin);
+                     --sketch: to a new sketch; --new <name>: to a new project (Planning only)
   hegemon fresh      in a chat: start a new session with a task (on stdin) when the turn ends
   hegemon push-test  send a test notification to the paired phones`)
 	}

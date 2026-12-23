@@ -125,6 +125,7 @@ enum ListEntry: Identifiable {
         case .project(let p): p.active ?? .distantPast
         }
     }
+    var isPlanning: Bool { if case .chat(let c, _) = self { c.isPlanning } else { false } }
     var isIdea: Bool { if case .chat(let c, _) = self { c.idea == true } else { false } }
 
     /// How well it matches a search, best first: 0 the name starts with it, 1 a word of the
@@ -202,12 +203,12 @@ struct ChatListView: View {
     var body: some View {
         let all = entries
         let cutoff = Date().addingTimeInterval(-Self.recentDays * 86400)
-        let live = all.filter { !$0.archived }
+        let live = all.filter { !$0.archived && !$0.isPlanning }
         let recent = live.filter { $0.pinned || ($0.lastChat ?? .distantPast) > cutoff }
             .sorted { ($0.pinned ? 1 : 0, $0.active) > ($1.pinned ? 1 : 0, $1.active) }
         let recentIDs = Set(recent.map(\.id))
         let rest = live.filter { !recentIDs.contains($0.id) }.sorted { $0.active > $1.active }
-        let archived = all.filter(\.archived).sorted { $0.active > $1.active }
+        let archived = all.filter { $0.archived && !$0.isPlanning }.sorted { $0.active > $1.active }
         List {
             ConnectionBadge()
                 .listRowBackground(Color.clear)
@@ -222,6 +223,7 @@ struct ChatListView: View {
                 } else if all.isEmpty {
                     empty.listRowBackground(Color.clear)
                 }
+                if store.listLoaded || !all.isEmpty { planning(all.first(where: \.isPlanning)) }
                 ForEach(recent) { row($0) }
                 if !rest.isEmpty {
                     fold(FoldRow(title: "All projects", icon: "folder", count: rest.count, open: showAll, id: "list.all") {
@@ -315,7 +317,25 @@ struct ChatListView: View {
             .listRowInsets(EdgeInsets(top: 18, leading: 16, bottom: 10, trailing: 16))
     }
 
-    private func row(_ e: ListEntry) -> some View {
+    /// Always first, before its first message too (the user asked for a pinned chat to talk over
+    /// ideas in, while the projects' chats are busy): no swipes or menu, it can't go.
+    private func planning(_ e: ListEntry?) -> some View {
+        Button {
+            if case .chat(let c, _) = e { go(.chat(c.id)) } else { go(.draft(DraftChatView.planning)) }
+        } label: {
+            if case .chat(let c, _) = e { ChatRow(chat: c) } else { PlanningRow() }
+        }
+        .listRowBackground({ if case .chat(let c, _) = e, c.id == selected { Theme.raised } else { background } }())
+        .listRowSeparatorTint(Theme.line)
+        .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
+        .accessibilityIdentifier("row.planning")
+    }
+
+    @ViewBuilder private func row(_ e: ListEntry) -> some View {
+        if e.isPlanning { planning(e) } else { projectRow(e) }
+    }
+
+    private func projectRow(_ e: ListEntry) -> some View {
         Button {
             switch e {
             case .chat(let c, _): go(.chat(c.id))
@@ -615,6 +635,31 @@ struct ProjectRow: View {
     }
 }
 
+/// The planning chat before its first message.
+struct PlanningRow: View {
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Beacon(mode: .idle, size: 8 * ChatRow.k)
+                .alignmentGuide(.firstTextBaseline) { d in d[VerticalAlignment.center] + Fonts.ui(16.5 * ChatRow.k, .semibold).xHeight / 2 }
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(ChatMeta.planning)
+                        .font(.ui(16.5 * ChatRow.k, .semibold))
+                        .foregroundStyle(Theme.text)
+                    ChatRow.bulb
+                    Spacer(minLength: 8)
+                }
+                Text(ChatMeta.planningAbout)
+                    .font(.ui(14.5 * ChatRow.k))
+                    .foregroundStyle(Theme.muted)
+                    .lineLimit(2, reservesSpace: true)
+                    .multilineTextAlignment(.leading)
+            }
+        }
+        .contentShape(Rectangle())
+    }
+}
+
 struct ChatRow: View {
     let chat: ChatSummary
     #if targetEnvironment(macCatalyst)
@@ -642,6 +687,7 @@ struct ChatRow: View {
                             .foregroundStyle(Theme.violet)
                             .accessibilityLabel("Sketch")
                     }
+                    if chat.isPlanning { Self.bulb }
                     if chat.pinned == true { Self.pin }
                     Spacer(minLength: 8)
                     if let n = chat.todos, n > 0 {
@@ -677,6 +723,13 @@ struct ChatRow: View {
             }
         }
         .contentShape(Rectangle())
+    }
+
+    static var bulb: some View {
+        Image(systemName: "lightbulb")
+            .font(.ui(13 * k))
+            .foregroundStyle(Theme.violet)
+            .accessibilityHidden(true)
     }
 
     static var pin: some View {
@@ -788,21 +841,25 @@ struct DraftChatView: View {
     /// The draft's project for a new idea (ideas.go on the Mac): no project, its own folder.
     static let idea = "*idea"
     private var isIdea: Bool { project == Self.idea }
+    /// The planning chat before its first message (planning.go on the Mac).
+    static let planning = "*planning"
+    private var isPlanning: Bool { project == Self.planning }
     private var create: Bool { project.hasPrefix("+") }
-    private var name: String { isIdea ? "" : create ? String(project.dropFirst()) : project }
+    private var name: String { isIdea || isPlanning ? "" : create ? String(project.dropFirst()) : project }
     private var info: Project? { store.projects.first { $0.name == name } }
     /// On the phone a new sketch opens with the keyboard closed: the big mic is easy to hit, and a
     /// sketch is often dictated. A project's draft, and the Mac and iPad, start in the field.
-    private var autofocus: Bool { !(isIdea && UIDevice.current.userInterfaceIdiom == .phone) }
+    private var autofocus: Bool { !((isIdea || isPlanning) && UIDevice.current.userInterfaceIdiom == .phone) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Spacer()
             Beacon(mode: sending ? .working : .idle, size: 12)
-            Text(isIdea ? "New sketch" : name)
+            Text(isIdea ? "New sketch" : isPlanning ? ChatMeta.planning : name)
                 .font(.ui(30, .bold))
                 .foregroundStyle(Theme.text)
             Text(isIdea ? "Something to research or try. It gets its own folder in ~/\u{2060}Sketches, named from your first message, and can become a project later."
+                 : isPlanning ? "Talk over an idea while the other chats work: is it worth doing, and how. Claude here knows your projects, and once you agree, it hands the task to one of them or starts a new one."
                  : create ? "A new folder in your projects. Tell Claude what to build in it."
                  : (info?.description ?? "What should Claude do here?"))
                 .font(.ui(16))
@@ -818,7 +875,7 @@ struct DraftChatView: View {
         .contentShape(Rectangle())
         .onTapGesture { hideKeyboard() }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            Composer(project: name, busy: false, autofocus: autofocus, onSend: { text, images, files, secrets in
+            Composer(project: isPlanning ? Self.planning : name, busy: false, autofocus: autofocus, onSend: { text, images, files, secrets in
                 start(text, images, files, secrets)
             }, model: (model, Models.label((model, nil), list: store.models), { model = $0 }))
             .disabled(sending)
@@ -828,7 +885,7 @@ struct DraftChatView: View {
             #endif
         }
         .ignoresSafeArea(.keyboard, edges: .bottom)
-        .task { await store.loadCommands(project: name) }
+        .task { await store.loadCommands(project: isPlanning ? Self.planning : name) }
         .toolbar {
             // A project that's there already: all about it (pin, rename, archive, delete).
             if info != nil {
@@ -854,7 +911,7 @@ struct DraftChatView: View {
         error = nil
         Task {
             do {
-                var body: [String: Any] = ["project": name, "create": create, "idea": isIdea, "text": text, "client_id": UUID().uuidString,
+                var body: [String: Any] = ["project": isPlanning ? Self.planning : name, "create": create, "idea": isIdea, "text": text, "client_id": UUID().uuidString,
                                            "images": images.map(\.json), "secrets": secrets.map(\.value)]
                 var refs: [[String: Any]] = []
                 for f in files { refs.append(try await store.upload(f)) }

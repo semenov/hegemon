@@ -2253,7 +2253,10 @@ struct SessionSheet: View {
                     .font(.ui(20, .semibold)).foregroundStyle(Theme.text)
                     .lineLimit(1)
                 // What the project is (describe.go), as the list shows it.
-                if part != .limits, chat.meta.idea != true,
+                if part != .limits, chat.meta.isPlanning {
+                    Text(ChatMeta.planningAbout).font(.ui(14)).foregroundStyle(Theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if part != .limits, chat.meta.idea != true,
                    let d = store.projects.first(where: { $0.name == chat.meta.project })?.description, !d.isEmpty {
                     Text(d).font(.ui(14)).foregroundStyle(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)
@@ -2350,58 +2353,60 @@ struct SessionSheet: View {
 
                 // Archive hides it under "Archived" at the end of the list (a message brings it
                 // back); Delete moves its folder to the Mac's Trash too (the user asked).
-                HStack(spacing: 0) {
-                    let pinned = chat.meta.pinned == true
-                    Button {
-                        act(.pin(!pinned))
-                    } label: {
-                        Label(pinned ? "Unpin" : "Pin", systemImage: pinned ? "pin.slash" : "pin")
+                if !chat.meta.isPlanning { // that one always stays
+                    HStack(spacing: 0) {
+                        let pinned = chat.meta.pinned == true
+                        Button {
+                            act(.pin(!pinned))
+                        } label: {
+                            Label(pinned ? "Unpin" : "Pin", systemImage: pinned ? "pin.slash" : "pin")
+                                .font(.ui(14, .medium))
+                                .foregroundStyle(Theme.muted)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 36)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("session.pin")
+                        Rectangle().fill(Theme.line).frame(width: 1, height: 18)
+                        let archived = chat.meta.archived == true
+                        Button {
+                            act(.archive(!archived))
+                        } label: {
+                            Label(archived ? "Unarchive" : "Archive", systemImage: archived ? "tray.and.arrow.up" : "archivebox")
+                                .font(.ui(14, .medium))
+                                .foregroundStyle(Theme.muted)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 36)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("session.archive")
+                        Rectangle().fill(Theme.line).frame(width: 1, height: 18)
+                        Button {
+                            askingFolder = true
+                            Task {
+                                folder = await store.folder(chat.id)
+                                askingFolder = false
+                                confirmDelete = true
+                            }
+                        } label: {
+                            HStack(spacing: 6) {
+                                if askingFolder { ProgressView().controlSize(.mini).tint(Theme.muted) }
+                                Label("Delete", systemImage: "trash")
+                            }
                             .font(.ui(14, .medium))
                             .foregroundStyle(Theme.muted)
                             .frame(maxWidth: .infinity)
                             .frame(height: 36)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("session.pin")
-                    Rectangle().fill(Theme.line).frame(width: 1, height: 18)
-                    let archived = chat.meta.archived == true
-                    Button {
-                        act(.archive(!archived))
-                    } label: {
-                        Label(archived ? "Unarchive" : "Archive", systemImage: archived ? "tray.and.arrow.up" : "archivebox")
-                            .font(.ui(14, .medium))
-                            .foregroundStyle(Theme.muted)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 36)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("session.archive")
-                    Rectangle().fill(Theme.line).frame(width: 1, height: 18)
-                    Button {
-                        askingFolder = true
-                        Task {
-                            folder = await store.folder(chat.id)
-                            askingFolder = false
-                            confirmDelete = true
                         }
-                    } label: {
-                        HStack(spacing: 6) {
-                            if askingFolder { ProgressView().controlSize(.mini).tint(Theme.muted) }
-                            Label("Delete", systemImage: "trash")
+                        .buttonStyle(.plain)
+                        .disabled(askingFolder || chat.state.busy)
+                        .opacity(chat.state.busy ? 0.4 : 1)
+                        .accessibilityIdentifier("session.delete")
+                        .confirmationDialog("Delete \(chat.meta.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                            Button(folder?.exists == true && folder?.deletable == true ? "Move to Trash" : "Delete", role: .destructive) { act(.delete) }
+                        } message: {
+                            Text(Self.deleteNote(folder, chat: true))
                         }
-                        .font(.ui(14, .medium))
-                        .foregroundStyle(Theme.muted)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 36)
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(askingFolder || chat.state.busy)
-                    .opacity(chat.state.busy ? 0.4 : 1)
-                    .accessibilityIdentifier("session.delete")
-                    .confirmationDialog("Delete \(chat.meta.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
-                        Button(folder?.exists == true && folder?.deletable == true ? "Move to Trash" : "Delete", role: .destructive) { act(.delete) }
-                    } message: {
-                        Text(Self.deleteNote(folder, chat: true))
                     }
                 }
             }

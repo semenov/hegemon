@@ -245,6 +245,9 @@ func createChat(body json.RawMessage) (int, any) {
 	if in.Idea {
 		return createIdea(in.messageIn, in.Model)
 	}
+	if in.Project == planningProject {
+		in.Project = ""
+	}
 	if in.Project != "" && !nameRe.MatchString(in.Project) {
 		return 400, errBody("A project name is letters, digits, '.', '_' and '-'.")
 	}
@@ -262,6 +265,16 @@ func createChat(body json.RawMessage) (int, any) {
 	}
 	if s, ok := chatMadeBy(in.ClientID); ok {
 		return 200, s
+	}
+	if in.Project == "" { // there's one, whichever device started it
+		if c := chatOf(""); c != nil {
+			if status, resp := c.send(in.messageIn); status != 200 {
+				return status, resp
+			}
+			c.mu.Lock()
+			defer c.mu.Unlock()
+			return 200, c.summary()
+		}
 	}
 	return startChat(ChatMeta{Project: in.Project, Title: clip(oneLine(in.Text), 60)}, in.messageIn, in.Model)
 }
