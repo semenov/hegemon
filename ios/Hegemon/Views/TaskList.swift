@@ -1,51 +1,102 @@
 import SwiftUI
 
-/// "Tasks · 3" above the composer, while the chat has any (backend/todos.go; the user asked,
-/// Dec 23: something else to do comes up while Claude works, and as a message it lands in the
-/// middle of that work).
+/// Above the composer: "Tasks · 3" while the chat has any, and "+ Task" while Claude works
+/// (backend/todos.go; the user asked, Dec 23: something else to do comes up then, and as a message
+/// it lands in the middle of that work). "+ Task" comes before the text: they want to know it's a
+/// task before dictating it.
 struct TasksLine: View {
     let todos: [Todo]
+    let busy: Bool
     /// When a task was last added from here: it lights up, to show where the message went.
     var added: Date?
+    @Binding var asTask: Bool
     let open: () -> Void
     @State private var lit = false
 
+    /// Stays while it's on, Claude done or not: it's the way to turn it off.
+    private var shown: Bool { busy || asTask || !todos.isEmpty }
+
     var body: some View {
-        HStack {
-            Button {
-                Haptics.tap()
-                open()
-            } label: {
-                HStack(spacing: 7) {
-                    if todos.contains(where: { $0.starting == true }) {
-                        ProgressView().controlSize(.mini).tint(Theme.accent)
-                    } else {
-                        Image(systemName: "checklist").foregroundStyle(Theme.violet)
+        VStack(spacing: 0) {
+            if shown {
+                HStack(spacing: 8) {
+                    if !todos.isEmpty {
+                        count.transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .leading)))
                     }
-                    Text("Tasks · \(todos.count)")
-                        .foregroundStyle(Theme.text.opacity(0.9))
-                        .contentTransition(.numericText())
+                    toggle
+                    Spacer(minLength: 0)
                 }
-                .font(.ui(13.5, .medium).monospacedDigit())
-                .padding(.horizontal, 14)
-                .frame(height: 34)
-                .background(Theme.violet.opacity(lit ? 0.45 : 0), in: Capsule())
-                .background(Theme.surface, in: Capsule())
-                .overlay(Capsule().strokeBorder(lit ? Theme.violet : Theme.line))
-                .contentShape(Capsule())
+                .padding(.horizontal, 12)
+                .padding(.top, 6)
+                .transition(.opacity)
             }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("tasks.open")
-            Spacer(minLength: 0)
         }
-        .padding(.horizontal, 12)
-        .padding(.top, 6)
-        // `initial`: the first task brings the line itself.
-        .onChange(of: added, initial: true) {
+        // Only the line's own: around the composer it would take that off the keyboard's curve.
+        .animation(.snappy(duration: 0.25), value: shown)
+        .geometryGroup()
+        .task(id: added) {
             guard let added, Date().timeIntervalSince(added) < 2 else { return }
             withAnimation(.easeOut(duration: 0.15)) { lit = true }
-            withAnimation(.easeInOut(duration: 0.7).delay(0.5)) { lit = false }
+            // Off in an update of its own: both in one came to nothing.
+            try? await Task.sleep(for: .milliseconds(700))
+            withAnimation(.easeInOut(duration: 0.7)) { lit = false }
         }
+    }
+
+    private var count: some View {
+        Button {
+            Haptics.tap()
+            open()
+        } label: {
+            HStack(spacing: 7) {
+                if todos.contains(where: { $0.starting == true }) {
+                    ProgressView().controlSize(.mini).tint(Theme.accent)
+                } else {
+                    Image(systemName: "checklist").foregroundStyle(Theme.violet)
+                }
+                Text("Tasks · \(todos.count)")
+                    .foregroundStyle(Theme.text.opacity(0.9))
+                    .contentTransition(.numericText())
+            }
+            .chip(fill: Theme.violet.opacity(lit ? 0.45 : 0), line: lit ? Theme.violet : Theme.line)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("tasks.open")
+    }
+
+    private var toggle: some View {
+        Button {
+            Haptics.tap()
+            asTask.toggle()
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "plus")
+                    .rotationEffect(.degrees(asTask ? 45 : 0)) // a cross: tap again to turn it off
+                Text("Task")
+            }
+            .foregroundStyle(asTask ? Theme.ground : Theme.text.opacity(0.9))
+            .chip(fill: Theme.violet.opacity(asTask ? 1 : 0), line: asTask ? Theme.violet : Theme.line)
+            .animation(.snappy(duration: 0.2), value: asTask)
+            // That's for its colors: it turns off as the keyboard closes, and without this the
+            // chip took its place on that animation, ahead of the composer.
+            .geometryGroup()
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("tasks.new")
+        .accessibilityLabel("New task")
+        .accessibilityAddTraits(asTask ? .isSelected : [])
+    }
+}
+
+private extension View {
+    func chip(fill: Color, line: Color) -> some View {
+        font(.ui(13.5, .medium).monospacedDigit())
+            .padding(.horizontal, 14)
+            .frame(height: 34)
+            .background(fill, in: Capsule())
+            .background(Theme.surface, in: Capsule())
+            .overlay(Capsule().strokeBorder(line))
+            .contentShape(Capsule())
     }
 }
 

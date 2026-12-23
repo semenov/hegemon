@@ -108,10 +108,12 @@
 
 - Tasks (`backend/todos.go`, `Views/TaskList.swift`; the user asked, Dec 23): something unrelated comes
   up while Claude works; as a message it's folded into that work, and both end up in one conversation.
-  Hold Send for 0.4 s and let go (`HoldButton`: the arrow turns into a checklist, a tap of the haptics;
-  sliding the finger off calls it off; on the Mac "Add as a task" in the right click's menu; the first
-  version was that menu on the phone too, and the user found a menu of one item odd): "Tasks · N"
-  lights up and it waits in the chat's list,
+  "+ Task" above the composer (`TasksLine`; there while Claude works or the chat has tasks) turns the
+  composer to a task: violet outline, "New task", a checklist on Send; tapped again it's off and the text
+  stays; off by itself once the task is added, and kept with an unsent draft. The user wants to know it's
+  a task before dictating, not after. Tried and dropped the same day: press and hold Send, first with a
+  menu ("a menu of one item"), then adding on release (the finger covers the icon that changes, and
+  nothing showed that sliding off cancels). Once added, "Tasks · N" lights up and it waits in the chat's list,
   unseen by Claude, with its pictures, files and secrets (`todos/<id>.json`). "Tasks · N" above the
   composer opens the list (edit, drag, delete, Start), the chat's row shows the count. Todo in the code and the API: "task" is taken by
   background tasks and `freshTask`. Start is always the user's tap, once Claude is idle: after an
@@ -127,7 +129,7 @@
   What decides the next step (asked the user to notice): often stopping Claude for something that
   can't wait → parallel tasks again; often tasks for another project → choose the project when adding.
   In use since Dec 23 (the user: "It works"). Not tested by us: adding by dictation, with attachments
-  from the app, the Mac's right click on Send, an OpenRouter chat. The iPad hasn't got this build.
+  from the app, an OpenRouter chat. The iPad hasn't got this build.
   The UI tests leave tasks and messages in the scratch chat: stop its server and empty `todos` in the
   chat's file before `testTasks` again.
   `TestTodos`; `Tasks` drives it (`TEST_RUNNER_TOWER_CHAT=<an idle chat with an answer and no tasks>`).

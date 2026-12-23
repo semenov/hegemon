@@ -1,7 +1,7 @@
 import XCTest
 
-/// Puts two messages aside as tasks (press and hold Send), edits one, moves the other above it,
-/// deletes one and starts the last. TOWER_CHAT=<an idle chat with an answer>; TOWER_SHOTS=<dir>.
+/// Puts two messages aside as tasks ("+ Task" above the composer), edits one, moves the other above it,
+/// deletes one and starts the last. TOWER_CHAT=<an idle chat with an answer and no tasks>; TOWER_SHOTS=<dir>.
 final class Tasks: XCTestCase {
     func testTasks() throws {
         let env = ProcessInfo.processInfo.environment
@@ -16,14 +16,24 @@ final class Tasks: XCTestCase {
             try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir).appendingPathComponent("tasks-\(name).png"))
         }
         let field = app.textFields.firstMatch
+        let new = app.buttons["tasks.new"]
         func add(_ text: String) {
             XCTAssertTrue(field.waitForExistence(timeout: 20))
+            XCTAssertTrue(new.waitForExistence(timeout: 10), "no + Task")
+            new.tap()
             field.tap()
             app.typeText(text)
             let send = app.buttons["composer.send"]
             XCTAssertTrue(send.waitForExistence(timeout: 5), app.debugDescription)
-            send.press(forDuration: 1)
+            send.tap()
+            XCTAssertFalse(new.isSelected, "the next message would be a task too")
         }
+        // "+ Task" is there while Claude works.
+        XCTAssertTrue(field.waitForExistence(timeout: 20))
+        sleep(2)
+        field.tap()
+        app.typeText("Run the command: sleep 12")
+        app.buttons["composer.send"].tap()
         // Its own words each run: the chat keeps the last run's message.
         let word = "pineapple\(Int.random(in: 100...999))"
         add("Fix the typo in the README")
@@ -58,6 +68,8 @@ final class Tasks: XCTestCase {
         app.buttons.matching(identifier: "task.more").element(boundBy: 1).tap()
         app.buttons["Delete"].firstMatch.tap()
         XCTAssertTrue(first.waitForNonExistence(timeout: 5))
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: app.buttons["task.start"].firstMatch)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 60), .completed)
         app.buttons["task.start"].firstMatch.tap()
         sleep(2)
         shot("starting")
@@ -82,15 +94,24 @@ final class Tasks: XCTestCase {
         app.typeText("Run the command: sleep 25")
         send.tap()
         XCTAssertTrue(app.staticTexts["Run the command: sleep 25"].waitForExistence(timeout: 5), "a tap didn't send")
+        let new = app.buttons["tasks.new"]
+        XCTAssertTrue(new.waitForExistence(timeout: 5), "no + Task while Claude works")
+        sleep(1)
+        new.tap()
+        XCTAssertEqual(field.placeholderValue, "New task")
+        sleep(1)
         field.tap()
         app.typeText("Something else")
-        // Sliding off the button calls it off: neither sent nor added.
-        let at = send.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        at.press(forDuration: 1, thenDragTo: at.withOffset(CGVector(dx: -150, dy: -10)), withVelocity: .default, thenHoldForDuration: 0.5)
-        sleep(2)
-        XCTAssertEqual(field.value as? String, "Something else", "sliding off didn't keep the text")
-        XCTAssertFalse(open.exists, "sliding off added a task")
-        send.press(forDuration: 1)
+        // Off and on again: the text and the keyboard stay.
+        new.tap()
+        XCTAssertFalse(new.isSelected)
+        sleep(1)
+        new.tap()
+        XCTAssertTrue(new.isSelected)
+        XCTAssertEqual(field.value as? String, "Something else")
+        XCTAssertTrue(app.keyboards.firstMatch.exists, "the keyboard went away")
+        sleep(1)
+        send.tap()
         XCTAssertTrue(open.waitForExistence(timeout: 10))
         XCTAssertFalse(app.staticTexts["Something else"].exists, "it went to the chat")
         open.tap()

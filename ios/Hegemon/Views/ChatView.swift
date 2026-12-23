@@ -22,6 +22,8 @@ struct ChatView: View {
     @State private var promoteError: String?
     @State private var renameError: String?
     @State private var showTasks = false
+    /// "+ Task" is on: what's in the composer goes to the tasks.
+    @State private var asTask = false
     /// How many of the latest items are laid out. The chat is one plain VStack (a lazy one
     /// can't land exactly on the end), so a long chat would redraw all of it on every frame.
     @State private var window = ChatView.page
@@ -210,16 +212,14 @@ struct ChatView: View {
         .animation(.snappy, value: atBottom)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 0) {
-            if !chat.todos.isEmpty {
-                TasksLine(todos: chat.todos, added: chat.todoAdded) { hideKeyboard(); showTasks = true }
-                    .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .bottomLeading)))
-            }
+            TasksLine(todos: chat.todos, busy: chat.state.busy, added: chat.todoAdded, asTask: $asTask) { hideKeyboard(); showTasks = true }
             Composer(project: chat.meta.project, chatID: chat.id, busy: chat.state.busy, onSend: { text, images, files, secrets in
                 follow = true
                 withAnimation(.smooth(duration: 0.3)) { position.scrollTo(edge: .bottom) }
                 chat.send(text, images: images, files: files, secrets: secrets)
             }, onStop: chat.interrupt,
             covered: showTasks,
+            asTask: $asTask,
             onTask: { text, images, files, secrets in await chat.addTodo(text, images: images, files: files, secrets: secrets) },
             model: (chat.meta.model ?? "", Models.label((chat.meta.model, chat.meta.modelId), list: store.models), { chat.setModel($0) }))
             }
@@ -1160,6 +1160,18 @@ enum Drafts {
         all[id] = t
         UserDefaults.standard.set(all, forKey: key)
     }
+
+    /// Whether the unsent text was meant as a task ("+ Task").
+    private static let taskKey = "composerTaskDrafts"
+
+    static func isTask(_ id: String) -> Bool {
+        UserDefaults.standard.stringArray(forKey: taskKey)?.contains(id) == true
+    }
+
+    static func keep(task: Bool, for id: String) {
+        let others = (UserDefaults.standard.stringArray(forKey: taskKey) ?? []).filter { $0 != id }
+        UserDefaults.standard.set(task ? others + [id] : others, forKey: taskKey)
+    }
 }
 
 struct Composer: View {
@@ -1173,8 +1185,9 @@ struct Composer: View {
     var onStop: () -> Void = {}
     /// A sheet of the chat with a field of its own is up.
     var covered = false
-    /// Puts the message aside as a task (press and hold Send; a right click on the Mac), in a chat
-    /// that's there already. Gives what went wrong.
+    /// "+ Task" above the composer is on: Send puts the message aside as a task (`onTask`).
+    var asTask: Binding<Bool> = .constant(false)
+    /// Puts the message aside as a task, in a chat that's there already. Gives what went wrong.
     var onTask: ((String, [Attachment], [FileAttachment], [SecretAttachment]) async -> String?)? = nil
 
     @State private var text = ""
@@ -1185,8 +1198,6 @@ struct Composer: View {
     @State private var splice = Splice("")
     /// Send pressed while dictating: send once the final text is in.
     @State private var sendAfterDictation = false
-    /// And it goes to the tasks, not to Claude.
-    @State private var asTask = false
     @State private var taskError: String?
     @Environment(\.scenePhase) private var scenePhase
     @State private var images: [Attachment] = []
@@ -1460,7 +1471,7 @@ struct Composer: View {
                     if !rows {
                         plusButton.matchedGeometryEffect(id: "plus", in: ns)
                     }
-                    TextField(busy ? "Queue a message" : ModelInfo.isOpenRouter(model?.id ?? "") ? "Message " + (model?.label ?? "") : "Message Claude", text: $text, axis: .vertical)
+                    TextField(placeholder, text: $text, axis: .vertical)
                         .font(.ui(17))
                         .foregroundStyle(Theme.text)
                         .lineLimit(expanded ? 1...10 : 1...3)
@@ -1524,8 +1535,7 @@ struct Composer: View {
             .padding(6)
             .background(Theme.surface, in: .rect(cornerRadius: small ? 26 : 28, style: .continuous))
             .clipShape(.rect(cornerRadius: small ? 26 : 28, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: small ? 26 : 28, style: .continuous)
-                .strokeBorder(dictation.active ? AnyShapeStyle(Theme.aurora.opacity(0.5)) : AnyShapeStyle(Theme.line)))
+            .overlay { outline }
             .shadow(color: dictation.active ? Theme.violet.opacity(0.18) : .clear, radius: 18, y: 4)
         }
         .padding(.horizontal, 12)
@@ -1600,9 +1610,7 @@ struct Composer: View {
         .onChange(of: dictation.phase) {
             if dictation.phase == .idle, sendAfterDictation {
                 sendAfterDictation = false
-                let task = asTask
-                asTask = false
-                if dictation.error == nil { if task { addTask() } else { send() } } // cut short by an error: look at it first
+                if dictation.error == nil { send() } // cut short by an error: look at it first
             }
         }
         .onChange(of: scenePhase) { if scenePhase == .background { dictation.finish() } }
@@ -1615,16 +1623,20 @@ struct Composer: View {
             Drafts.keep(text, for: draftKey)
         }
         .alert("Dictation", isPresented: Binding(get: { dictation.error != nil }, set: { if !$0 { dictation.error = nil } })) {
-            Button("OK", role: .cancel) { sendAfterDictation = false; asTask = false }
+            Button("OK", role: .cancel) { sendAfterDictation = false }
         } message: { Text(dictation.error ?? "") }
         .alert("Couldn't add the task", isPresented: Binding(get: { taskError != nil }, set: { if !$0 { taskError = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(taskError ?? "") }
         .onAppear {
-            if text.isEmpty, let d = Drafts.text(draftKey) { text = d } // what was typed before leaving
+            if text.isEmpty, let d = Drafts.text(draftKey) { // what was typed before leaving
+                text = d
+                if Drafts.isTask(draftKey) { asTask.wrappedValue = true }
+            }
             if autofocus { focused = true }
         }
         .onChange(of: text) { Drafts.keep(text, for: draftKey) }
+        .onChange(of: task) { Drafts.keep(task: task, for: draftKey) }
         .onReceive(NotificationCenter.default.publisher(for: PasteImages.note)) { n in
             // Pictures pasted into this composer's field (the focused one: a draft and a chat
             // can both be alive in the stack).
@@ -1729,7 +1741,6 @@ struct Composer: View {
         Button {
             Haptics.tap()
             sendAfterDictation = false
-            asTask = false
             dictation.cancel()
             Drafts.keep(text, for: draftKey)
         } label: {
@@ -1786,30 +1797,48 @@ struct Composer: View {
     private func send() {
         if dictation.active {
             sendAfterDictation = true
-            asTask = false
             dictation.finish()
             return
         }
+        if task { return addTask() }
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard canSend else { return }
         onSend(t, images, files, secrets)
         clear()
     }
 
-    /// The same, but it waits in the chat's tasks, unseen by Claude.
-    private func addTask() {
-        if dictation.active {
-            sendAfterDictation = true
-            asTask = true
-            dictation.finish()
-            return
+    private var placeholder: String {
+        if task { return "New task" }
+        if busy { return "Queue a message" }
+        return ModelInfo.isOpenRouter(model?.id ?? "") ? "Message " + (model?.label ?? "") : "Message Claude"
+    }
+
+    /// The box's edge; violet all the while it's a task, dictating too. That animation is on the
+    /// outline alone: the box stays on the keyboard's curve.
+    private var outline: some View {
+        let shape = RoundedRectangle(cornerRadius: small ? 26 : 28, style: .continuous)
+        return ZStack {
+            shape.strokeBorder(dictation.active ? AnyShapeStyle(Theme.aurora.opacity(0.5)) : AnyShapeStyle(Theme.line))
+            shape.strokeBorder(Theme.violet, lineWidth: 1.5)
+                .opacity(task ? 1 : 0)
+                .animation(.easeOut(duration: 0.2), value: task)
         }
+        .allowsHitTesting(false)
+    }
+
+    private var task: Bool { asTask.wrappedValue && onTask != nil }
+
+    /// The same, but it waits in the chat's tasks, unseen by Claude. The next message is an
+    /// ordinary one again.
+    private func addTask() {
         guard canSend, let onTask else { return }
         let was = (text: text, images: images, files: files, secrets: secrets)
         clear()
+        asTask.wrappedValue = false
         Task {
             guard let e = await onTask(was.text.trimmingCharacters(in: .whitespacesAndNewlines), was.images, was.files, was.secrets) else { return }
             taskError = e
+            asTask.wrappedValue = true
             // Back in the composer, before whatever was typed since.
             text = text.isEmpty ? was.text : was.text + "\n" + text
             withAnimation(.snappy) {
@@ -1885,32 +1914,18 @@ struct Composer: View {
             }
             .transition(.scale.combined(with: .opacity))
         } else {
-            sendOrTask
+            Button(action: send) { sendFace }
             .disabled(!canSend)
+            .accessibilityLabel(task ? "Add the task" : "Send")
             .accessibilityIdentifier("composer.send")
             .transition(.scale.combined(with: .opacity))
         }
     }
 
-    /// A tap sends; press and hold puts it aside as a task (`HoldButton`). On the Mac that's in
-    /// the right click's menu.
-    @ViewBuilder private var sendOrTask: some View {
-        if onTask != nil {
-            #if targetEnvironment(macCatalyst)
-            Button(action: send) { sendFace() }
-                .contextMenu { Button("Add as a task", systemImage: "checklist", action: addTask) }
-            #else
-            HoldButton(tap: send, hold: addTask) { held in sendFace(task: held) }
-                .accessibilityAction(named: "Add as a task", addTask)
-            #endif
-        } else {
-            Button(action: send) { sendFace() }
-        }
-    }
-
-    private func sendFace(task: Bool = false) -> some View {
+    private var sendFace: some View {
         Image(systemName: task ? "checklist" : "arrow.up").font(.ui(small ? 16 : 19, .bold))
             .contentTransition(.symbolEffect(.replace))
+            .animation(.snappy(duration: 0.25), value: task)
             .foregroundStyle(canSend ? Theme.ground : Theme.faint)
             .frame(width: side, height: side)
             .background(canSend ? AnyShapeStyle(Theme.aurora) : AnyShapeStyle(Theme.raised), in: Circle())
@@ -1939,76 +1954,6 @@ struct Composer: View {
             withAnimation(.snappy) { images += out.prefix(room) }
             picks = []
         }
-    }
-}
-
-/// A button that does something else when held: after `delay` its face changes and the phone
-/// taps, and letting go does it; sliding the finger off first calls it off. (It was a menu of one
-/// item; the user found that odd, Dec 23.)
-private struct HoldButton<Face: View>: View {
-    let tap: () -> Void
-    let hold: () -> Void
-    @ViewBuilder let face: (Bool) -> Face
-
-    private let delay: Duration = .milliseconds(400)
-    /// How far outside the button the finger still counts as on it.
-    private let slop: CGFloat = 24
-
-    @GestureState private var pressing = false
-    /// Held long enough: from here on this press never sends, wherever it ends.
-    @State private var held = false
-    /// The finger is on the button.
-    @State private var over = true
-    @State private var size = CGSize.zero
-    @State private var timer: Task<Void, Never>?
-
-    private var armed: Bool { pressing && held && over }
-
-    var body: some View {
-        // The tap stays the button's own (VoiceOver too); the drag only watches the finger.
-        Button { if !held { tap() } } label: { face(armed) }
-            .buttonStyle(HoldStyle(armed: armed))
-            .scaleEffect(armed ? 1.15 : 1)
-            .animation(.snappy(duration: 0.2), value: armed)
-            .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 0)
-                    .updating($pressing) { _, on, _ in on = true }
-                    .onChanged { over = inside($0.location) }
-                    .onEnded { if held, inside($0.location) { hold() } }
-            )
-            .onChange(of: pressing) {
-                timer?.cancel()
-                if pressing {
-                    held = false
-                    timer = Task {
-                        try? await Task.sleep(for: delay)
-                        guard !Task.isCancelled, over else { return }
-                        held = true
-                        Haptics.send()
-                    }
-                } else {
-                    // A moment later: the button's own action may come after this.
-                    timer = Task {
-                        try? await Task.sleep(for: .milliseconds(100))
-                        if !Task.isCancelled { held = false }
-                    }
-                }
-            }
-            .onDisappear { timer?.cancel(); held = false }
-    }
-
-    private func inside(_ p: CGPoint) -> Bool {
-        CGRect(origin: .zero, size: size).insetBy(dx: -slop, dy: -slop).contains(p)
-    }
-}
-
-/// Dims under the finger as buttons do, and is bright again once the hold has taken: the system's
-/// style kept the changed face dim, hard to make out.
-private struct HoldStyle: ButtonStyle {
-    let armed: Bool
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label.opacity(configuration.isPressed && !armed ? 0.5 : 1)
     }
 }
 
