@@ -473,13 +473,13 @@ func (c *Chat) autoReport(how, text string) (string, error) {
 	return "Noted. End your turn now with one short sentence.", nil
 }
 
-const autoRules = `The user turned on auto mode: their tasks are done one after another while they are away (asleep, most likely). Nobody reads your questions or answers permission requests until it's over.
+const autoRules = `The user turned on auto mode: their tasks are done one after another while they are busy with something else or asleep. Nobody reads your questions or answers permission requests until it's over.
 - Don't ask anything and don't offer quick replies. Decide ordinary things yourself, the way the project's notes and code suggest, and name what you assumed in the report.
 - Skip the task if it can't go on without the user: it needs a purchase or anything paid, a password or access you don't have, something irreversible or public that the task doesn't ask for by itself, work that belongs to another project, or a choice where a wrong guess would waste the whole work. Skipping with a clear reason is better than guessing there. The user's standing rules hold as always.
 - Uncommitted changes that aren't yours stay as they are. Commit your work by itself, apart from other tasks, if the project is in git. If you skip after changing something, leave the folder as you found it (your unfinished work can go to a branch or a stash; say where).
 - Check the result as you would with the user there. Wait for your background commands; they wake you when they end.
 - Then save to the project's notes what a later session needs and isn't there yet: the next task starts in a new session.
-- Last, exactly one of these, with a sentence or two for the user's morning summary, in their language:
+- Last, exactly one of these, with a sentence or two for the summary the user reads when they're back, in their language:
 
 hegemon task done <<'EOF'
 <what was done, what you assumed, what to look at>

@@ -694,7 +694,7 @@ struct ChatRow: View {
                         // Tasks put aside there (TaskList.swift).
                         HStack(spacing: 3) {
                             if chat.auto?.active == true {
-                                Image(systemName: "moon.fill").foregroundStyle(Theme.accent)
+                                Image(systemName: "forward.fill").foregroundStyle(Theme.accent)
                             } else {
                                 Image(systemName: "checklist")
                             }

@@ -158,7 +158,7 @@
   unsent task after leaving the chat, an OpenRouter chat. The iPad hasn't got this build.
   Considered: "+ Task" starting the dictation at once (in the way of typing or a photo; left out at first).
   Since later on Dec 23 the line is one tab of the composer's box, at its right end, always there: the number of
-  tasks (opens the list; a moon in auto mode) and "+ Task"; writing a task, the whole tab is violet. The user missed
+  tasks (opens the list; a double play sign in auto mode: Start is a single one; the first icon, a moon, said nothing of "auto" to the user) and "+ Task"; writing a task, the whole tab is violet. The user missed
   the button while reading an answer, and found the two capsules at opposite ends scattered. "Tasks · N" is now only the
   number's accessibility label (the UI tests find it by that). What's above about when it shows and the capsules is how it was.
   `TasksLine` is laid out inside `Composer`, right before the box: the tab goes on behind the box, whose
@@ -177,7 +177,7 @@
   chat's file before `testTasks` again.
   `TestTodos`; `Tasks` drives it (`TEST_RUNNER_TOWER_CHAT=<an idle chat with an answer and no tasks>`).
 
-- Auto mode (`backend/auto.go`; the user asked, Dec 23: jot down tasks for the night and have them done one
+- Auto mode (`backend/auto.go`; the user asked, Dec 23: jot down tasks, for the night or any time they're busy (the texts mustn't say it's for the night), and have them done one
   after another, no questions asked, a task done or skipped with a reason, then the next). A switch in the
   chat's task list; `meta.auto` (replaced whole, never changed in place). Each task gets a new session, unless
   it's marked "Continues the previous one" (`follows`, in the row's menu). Claude is told the rules with the task (`autoRules`) and must end

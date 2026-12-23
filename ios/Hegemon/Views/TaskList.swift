@@ -7,7 +7,7 @@ import SwiftUI
 /// it. On, the whole tab is violet, as the box's outline. The box is drawn right after this, over it.
 struct TasksLine: View {
     let todos: [Todo]
-    /// Auto mode is on (backend/auto.go): a moon.
+    /// Auto mode is on (backend/auto.go): a double play sign, as Start is a single one (a moon said nothing of "auto" to the user).
     var auto = false
     /// When a task was last added from here: it lights up, to show where the message went.
     var added: Date?
@@ -60,7 +60,7 @@ struct TasksLine: View {
                 if todos.contains(where: { $0.starting == true }) {
                     ProgressView().controlSize(.mini).tint(asTask ? Theme.ground : Theme.accent)
                 } else {
-                    Image(systemName: auto ? "moon.fill" : "checklist")
+                    Image(systemName: auto ? "forward.fill" : "checklist")
                         .foregroundStyle(asTask ? Theme.ground : auto ? Theme.accent : Theme.violet)
                 }
                 Text("\(todos.count)")
@@ -150,13 +150,13 @@ struct TaskList: View {
             if a.on { return "Begins when Claude is done." }
             if let w = a.why { return "Off: \(w)." }
         }
-        return "All of them one after another, with no questions. For the night."
+        return "All of them one after another, with no questions."
     }
 
     private var autoSwitch: some View {
         Toggle(isOn: Binding(get: { auto?.on == true }, set: { on in run { await chat.setAuto(on) } })) {
             HStack(spacing: 12) {
-                Image(systemName: auto?.active == true ? "moon.fill" : "moon")
+                Image(systemName: auto?.active == true ? "forward.fill" : "forward")
                     .font(.ui(17)).foregroundStyle(auto?.active == true ? Theme.accent : Theme.muted)
                     .frame(width: 24)
                 VStack(alignment: .leading, spacing: 2) {
