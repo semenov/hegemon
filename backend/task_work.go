@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -11,7 +12,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
-	"sort"
 	"strings"
 	"time"
 )
@@ -491,7 +491,9 @@ const (
 	allToday = 150
 )
 
-// allTasks is every chat's tasks, then the latest finished ones of the last week.
+// allTasks is every chat's tasks, then the latest finished ones of the last week. The open ones go by
+// project name, as on the screen of all tasks, each project's in its own order: allChats comes from a map,
+// in another order each time, and Today's lines jumped with every update.
 func allTasks() []TaskRow {
 	out := []TaskRow{}
 	var done []TaskRow
@@ -509,7 +511,11 @@ func allTasks() []TaskRow {
 		}
 		c.mu.Unlock()
 	}
-	sort.Slice(done, func(i, j int) bool { return done[i].Done > done[j].Done })
+	byProject := func(a, b TaskRow) int {
+		return cmp.Or(strings.Compare(strings.ToLower(a.Project), strings.ToLower(b.Project)), strings.Compare(a.Chat, b.Chat))
+	}
+	slices.SortStableFunc(out, byProject)
+	slices.SortStableFunc(done, func(a, b TaskRow) int { return cmp.Or(cmp.Compare(b.Done, a.Done), byProject(a, b)) })
 	day := time.Now().Add(-24 * time.Hour).UnixMilli()
 	n := min(len(done), allDone)
 	for n < min(len(done), allToday) && done[n].Done > day {

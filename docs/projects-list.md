@@ -218,6 +218,9 @@
   section, a line opens the task's page. It replaced the "Tasks" row; the screen behind it stayed.
   - That screen: Needs you, In progress, Open (by project; the project's name opens its tasks), Done today, Done earlier. The list
     message carries the tasks (`allTasks`: open ones, everything finished in the last day, up to 150, older ones to 30).
+  - Order: by project name, then the project's own order, the same in every message (`allTasks` sorts; `allChats` comes from a map,
+    in random order). Until Dec 24 it didn't, and Today's lines jumped with each update. The user suggested re-sorting at most every
+    30 s; not needed, as updates don't change the order: a line moves only when a task starts, ends or needs the user.
   - It's a plain `ScrollView`, not a `List` nor lazy: those guess heights, and opened at a section they landed past it.
   - Adding a task there, with a choice of project, isn't done. `AllTasks/testAll` on a staged server (`docs/testing.md`).
 

@@ -208,3 +208,26 @@ func TestAllTasks(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+// The open tasks come in the same order every time, whatever the map of chats gives: by project name,
+// each project's in its queue's order.
+func TestAllTasksOrder(t *testing.T) {
+	focusSetup(t)
+	var want []string
+	for i, name := range []string{"alpha", "Beta", "delta", "Gamma", "zeta"} {
+		c := addChat(fmt.Sprintf("bbbbbbb%d-2222-4333-8444-555555555555", 9-i), name)
+		c.mu.Lock()
+		c.todos = []Todo{{ID: name + "2", Text: "x", Created: 2}, {ID: name + "1", Text: "x", Created: 1}}
+		c.mu.Unlock()
+		want = append(want, name+"2", name+"1")
+	}
+	for range 50 {
+		var got []string
+		for _, x := range allTasks() {
+			got = append(got, x.ID)
+		}
+		if strings.Join(got, ",") != strings.Join(want, ",") {
+			t.Fatalf("%v, not %v", got, want)
+		}
+	}
+}
