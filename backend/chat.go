@@ -51,7 +51,8 @@ type Item struct {
 	// turn
 	DurationMS int64   `json:"duration_ms,omitempty"`
 	CostUSD    float64 `json:"cost_usd,omitempty"`
-	Turns      int     `json:"turns,omitempty"` // fresh: the answers of the session before it
+	Session    string  `json:"session,omitempty"` // fresh: Claude's, which begins or goes on here (task_session.go)
+	Turns      int     `json:"turns,omitempty"`   // fresh: the answers of the session before it
 	Error      string  `json:"error,omitempty"`
 }
 
@@ -276,6 +277,7 @@ func loadChats() {
 	migrateFolderState()
 	backfillCompacts()
 	backfillFresh()
+	backfillSessions()
 	backfillRead()
 	fixTurnCosts()
 	fixResumedCosts()

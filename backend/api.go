@@ -128,6 +128,8 @@ func callAPI(req rpcRequest) (status int, body any) {
 	case "GET tasks":
 		q := u.Query()
 		return listTasks(q.Get("project"), q.Get("status"), q.Get("key"))
+	case "GET chats :id session":
+		return taskConversation(id, u.Query().Get("todo"), u.Query().Get("before"))
 	case "GET commands":
 		return 200, commandsFor(u.Query().Get("project"))
 	}
@@ -680,23 +682,26 @@ func resetChat(id string) (int, any) {
 }
 
 // startOver is resetChat's work; the caller holds c.mu, and the chat is idle.
-func (c *Chat) startOver() { c.leaveSession(freshText) }
+func (c *Chat) startOver() { c.leaveSession(freshText, "") }
 
-// leaveSession: what is said in the chat where the other session begins. Caller holds c.mu.
-func (c *Chat) leaveSession(text string) {
+// leaveSession: text is what is said in the chat where the other session begins; that is `to`, or a
+// new one. Caller holds c.mu.
+func (c *Chat) leaveSession(text, to string) {
 	if c.proc != nil {
 		c.proc.stop()
 		c.proc = nil // it is idle; its exit has nothing to finish
 		c.endBackground()
 	}
-	c.meta.Session = newUUID()
+	c.meta.Session, c.meta.Started = newUUID(), false
+	if to != "" {
+		c.meta.Session, c.meta.Started = to, true
+	}
 	if c.meta.Engine == "opencode" {
 		c.meta.Session = "" // the next message starts a new opencode session
 	}
-	c.meta.Started = false
 	c.meta.Told = choices{}
 	c.meta.ContextTokens = 0
-	c.put(&Item{ID: c.newID("n"), Kind: "fresh", Text: text})
+	c.put(&Item{ID: c.newID("n"), Kind: "fresh", Text: text, Session: c.meta.Session})
 	c.emitMeta()
 	c.scheduleSave()
 }

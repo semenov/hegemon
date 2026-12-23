@@ -561,6 +561,18 @@ final class ChatModel: Identifiable {
     /// Bumped on every visible change, so the list can stay pinned to the bottom.
     var tick = 0
 
+    /// Set on the model of a task's conversation, a part of the chat (`TaskSession`): the task, and
+    /// where a message goes from there.
+    @ObservationIgnored private(set) var task: String?
+    @ObservationIgnored private weak var parent: ChatModel?
+    @ObservationIgnored private var sessions: [String] = []
+    /// The chat is in the task's session now: what comes is the task's.
+    @ObservationIgnored private var active = false
+    /// The open task's conversation, which gets the chat's events too.
+    @ObservationIgnored private weak var part: ChatModel?
+    /// What went wrong loading it or sending from it.
+    var partError: String?
+
     @ObservationIgnored private var index: [String: Int] = [:]
     @ObservationIgnored private weak var store: AppStore?
     @ObservationIgnored private var ticker: FrameTicker?
@@ -570,6 +582,40 @@ final class ChatModel: Identifiable {
         self.store = store
         meta = ChatMeta(id: id, project: "", title: "")
     }
+
+    /// A task's conversation as a chat of its own.
+    func conversation(of task: String) -> ChatModel? {
+        guard let store else { return nil }
+        let m = ChatModel(id: id, store: store)
+        m.task = task
+        m.parent = self
+        m.meta = meta
+        part = m
+        return m
+    }
+
+    func loadConversation() async {
+        guard let store, let parent, let task else { return }
+        do {
+            let data = try await store.call("GET", "/api/chats/\(id)/session?todo=\(task)", timeout: 40)
+            let c = try Coding.decoder.decode(TaskConversation.self, from: data)
+            boxes = c.items.map { ItemBox($0, revealed: true) }
+            reindex()
+            (earlier, sessions, active, seq) = (c.earlier, c.sessions, c.active, c.seq)
+            state = c.active ? c.state : ChatState()
+            partError = nil
+            loaded = true
+            tick += 1
+            // What came to the chat while this was on its way.
+            if c.seq < parent.seq {
+                missed += 1
+                if missed < 3 { await loadConversation() }
+            } else { missed = 0 }
+        } catch {
+            partError = error.localizedDescription
+        }
+    }
+    @ObservationIgnored private var missed = 0
 
     /// Top-level items (a subagent's tool calls show inside its card). Thinking that comes as
     /// several blocks in a row (Claude Code sends the time first, then the text at once) is one
@@ -589,7 +635,7 @@ final class ChatModel: Identifiable {
     /// Brings the part of the chat before what's loaded (the snapshot starts at the last compact).
     func loadEarlier() async {
         guard earlier > 0, let store, let first = boxes.first?.item.id,
-              let data = try? await store.call("GET", "/api/chats/\(id)/earlier?before=\(first)", timeout: 40),
+              let data = try? await store.call("GET", (task.map { "/api/chats/\(id)/session?todo=\($0)&" } ?? "/api/chats/\(id)/earlier?") + "before=\(first)", timeout: 40),
               let e = try? Coding.decoder.decode(EarlierItems.self, from: data),
               boxes.first?.item.id == first else { return }
         boxes.insert(contentsOf: e.items.map { ItemBox($0, revealed: true) }, at: 0)
@@ -736,6 +782,7 @@ final class ChatModel: Identifiable {
         doneTodos = s.doneTodos ?? []
         loaded = true
         tick += 1
+        if let part { Task { await part.loadConversation() } }
     }
 
     func apply(_ events: [ChatEvent]) {
@@ -744,7 +791,7 @@ final class ChatModel: Identifiable {
             seq = ev.seq
             switch ev.op {
             case "put":
-                guard let it = ev.item else { continue }
+                guard let it = ev.item, task == nil || isTasks(it) else { continue }
                 put(it)
             case "append":
                 guard let id = ev.id, let i = index[id], let s = ev.s else { continue }
@@ -761,10 +808,10 @@ final class ChatModel: Identifiable {
                 boxes.remove(at: i)
                 reindex()
             case "state":
-                if let st = ev.state {
+                if let st = ev.state, task == nil || active {
                     let wasBusy = state.busy
                     state = st
-                    if wasBusy && !st.busy { Haptics.done() }
+                    if wasBusy && !st.busy && task == nil { Haptics.done() }
                 }
             case "meta":
                 if let m = ev.meta { meta = m }
@@ -774,8 +821,25 @@ final class ChatModel: Identifiable {
                 break
             }
         }
-        loaded = true
+        if task == nil { loaded = true }
         tick += 1
+        part?.applyPart(events)
+    }
+
+    /// The chat's events, once the conversation is there (it's loaded as of an event).
+    private func applyPart(_ events: [ChatEvent]) {
+        if loaded { apply(events) }
+    }
+
+    /// Whether the chat's item is of this task's conversation; follows the chat from session to session.
+    private func isTasks(_ it: Item) -> Bool {
+        if index[it.id] != nil { return true }
+        if it.kind == "fresh" {
+            active = it.session.map(sessions.contains) ?? false
+            if !active { state = ChatState() }
+            return active && !boxes.isEmpty
+        }
+        return active && !it.id.hasPrefix("auto-") // auto mode's summary is the chat's
     }
 
     private func put(_ it: Item) {
@@ -800,6 +864,7 @@ final class ChatModel: Identifiable {
             } else {
                 boxes.append(b)
             }
+            guard task == nil else { return }
             if it.kind == "ask", it.state == "pending" { Haptics.attention() }
             if it.kind == "turn" { store?.markRead(id) } // the answer ended while it's on the screen
         }
@@ -847,6 +912,10 @@ final class ChatModel: Identifiable {
     // MARK: Actions
 
     func send(_ text: String, images: [Attachment], files: [FileAttachment] = [], secrets: [SecretAttachment] = []) {
+        if let task { // into the task's own session, as an answer to it
+            Task { partError = await parent?.answerTodo(task, text) }
+            return
+        }
         let clientID = UUID().uuidString
         let local = Item(id: "local-" + clientID, kind: "user", text: text, state: "sending", ts: .now,
                          images: images.map { $0.thumb.base64EncodedString() },

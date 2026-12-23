@@ -92,11 +92,13 @@ struct Item: Codable, Identifiable, Equatable, Sendable {
     var summary: String?
     /// tool: run in the background (a command or an agent), and how that went.
     var bg: Background?
+    /// fresh: Claude's session that begins or goes on here.
+    var session: String?
     /// task: one Claude added in this chat, as it is now.
     var todo: Todo?
 
     enum CodingKeys: String, CodingKey {
-        case id, kind, text, state, ts, images, files, secrets, from, chat, tool, input, result, pictures, parent, answer, error, summary, turns, bg, todo
+        case id, kind, text, state, ts, images, files, secrets, from, chat, tool, input, result, pictures, parent, answer, error, summary, turns, bg, todo, session
         case toolId = "tool_id", inputRaw = "input_raw", requestId = "request_id"
         case durationMs = "duration_ms", costUsd = "cost_usd"
     }
@@ -159,6 +161,23 @@ struct TaskEvent: Codable, Equatable, Sendable {
     var text: String?
 }
 
+/// What Claude's goes at a task came to (backend/task_session.go).
+struct TaskWork: Codable, Equatable, Sendable {
+    struct Commit: Codable, Equatable, Sendable { var hash: String; var subject: String }
+    /// A repository's commits; with `branch`, those left on it, not in the main line.
+    struct Part: Codable, Equatable, Sendable {
+        var repo: String?
+        var branch: String?
+        var commits: [Commit]
+        /// Older ones, left out.
+        var more: Int?
+    }
+    var parts: [Part]?
+    /// Milliseconds, all its goes together.
+    var spent: Double?
+    var session: Bool?
+}
+
 struct Todo: Codable, Equatable, Sendable, Identifiable {
     var id: String
     /// What it's known by in texts, logs and commits: hgm-k7f3xq (backend/tasks.go).
@@ -190,6 +209,8 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
     var steps: [TaskStep]?
     /// All that happened with it (backend/tasks.go); not in the list of all projects.
     var events: [TaskEvent]?
+    /// Its commits, time and whether there's a session to open (backend/task_session.go).
+    var work: TaskWork?
     /// What came of it, and when (unix ms).
     var result: String?
     var done: Double?
@@ -503,6 +524,15 @@ struct SnapPush: Decodable {
     enum CodingKeys: String, CodingKey {
         case chat, seq, items, state, meta, earlier, todos, doneTodos = "done_todos"
     }
+}
+/// A task's conversation (GET /api/chats/:id/session). `active`: the chat is in that session now.
+struct TaskConversation: Decodable {
+    let items: [Item]
+    let earlier: Int
+    let sessions: [String]
+    let active: Bool
+    let seq: Int
+    let state: ChatState
 }
 struct EarlierItems: Decodable { let items: [Item]; let earlier: Int }
 struct EventsPush: Decodable { let chat: String; let events: [ChatEvent] }

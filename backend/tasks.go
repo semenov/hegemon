@@ -67,6 +67,14 @@ type RepoMark struct {
 	Branch  string   `json:"branch,omitempty"`
 	Head    string   `json:"head,omitempty"`
 	Commits []Commit `json:"commits,omitempty"`
+	// The branches the run began with, dropped at its end; and those it left with work not in HEAD.
+	Branches   map[string]string `json:"branches,omitempty"`
+	Unfinished []BranchWork      `json:"unfinished,omitempty"`
+}
+
+type BranchWork struct {
+	Name    string   `json:"name"`
+	Commits []Commit `json:"commits"`
 }
 
 type Commit struct {
@@ -351,7 +359,8 @@ func (t Todo) steps() []TaskStep {
 
 // forApp is the task as the app's lists get it: the steps, not the whole timeline and runs.
 func (t Todo) forApp() Todo {
-	t.Steps, t.Runs = t.steps(), nil
+	t.Work = t.work()
+	t.Steps, t.Runs, t.Session = t.steps(), nil, nil
 	ev := make([]TaskEvent, len(t.Events))
 	for i, e := range t.Events {
 		if e.Kind == evEdited { // the whole text each time; the page shows it once
@@ -507,7 +516,7 @@ func findRepos(dir string) []RepoMark {
 	out := []RepoMark{}
 	for _, p := range paths {
 		full := filepath.Join(dir, p)
-		out = append(out, RepoMark{Path: p, Branch: gitBranch(full), Head: gitHead(full)})
+		out = append(out, RepoMark{Path: p, Branch: gitBranch(full), Head: gitHead(full), Branches: gitBranches(full)})
 	}
 	return out
 }
@@ -520,12 +529,49 @@ func gitHead(dir string) string {
 	return strings.TrimSpace(string(out))
 }
 
+// gitBranches is the repository's own branches and where each is; more only those not merged into HEAD.
+func gitBranches(dir string, more ...string) map[string]string {
+	args := append([]string{"-C", dir, "for-each-ref", "--format=%(objectname) %(refname:short)"}, more...)
+	out, err := exec.Command("git", append(args, "refs/heads")...).Output()
+	if err != nil {
+		return nil
+	}
+	m := map[string]string{}
+	for _, l := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		if hash, name, ok := strings.Cut(l, " "); ok {
+			m[name] = hash
+		}
+	}
+	return m
+}
+
+// unfinished is the branches with commits HEAD doesn't have, made or moved since the run began, or
+// left so by the run before.
+func (r RepoMark) unfinished(dir string, before []BranchWork) []BranchWork {
+	var out []BranchWork
+	for name, hash := range gitBranches(dir, "--no-merged=HEAD") {
+		was := slices.ContainsFunc(before, func(b BranchWork) bool { return b.Name == name })
+		if !was && r.Branches[name] == hash {
+			continue
+		}
+		if cs := commitsIn(dir, "HEAD..refs/heads/"+name); len(cs) > 0 {
+			out = append(out, BranchWork{Name: name, Commits: cs})
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out
+}
+
 // commitsSince is what was committed in the repository since head, the latest first.
 func commitsSince(dir, head string) []Commit {
-	args := []string{"-C", dir, "log", "-n", "100", "--format=%h%x09%s"}
-	if head != "" {
-		args = append(args, head+"..HEAD")
+	if head == "" {
+		return commitsIn(dir, "HEAD")
 	}
+	return commitsIn(dir, head+"..HEAD")
+}
+
+func commitsIn(dir, revs string) []Commit {
+	args := []string{"-C", dir, "log", "-n", "100", "--format=%h%x09%s", revs, "--"}
 	out, err := exec.Command("git", args...).Output()
 	if err != nil {
 		return nil
@@ -555,10 +601,22 @@ func (t *Todo) runEnd(dir, how, session string) {
 	if session != "" {
 		r.Session = session
 	}
+	var last []RepoMark
+	if len(t.Runs) > 1 {
+		last = t.Runs[len(t.Runs)-2].Repos
+	}
 	for i := range r.Repos {
-		if r.Repos[i].Head != "" || gitHead(filepath.Join(dir, r.Repos[i].Path)) != "" {
-			r.Repos[i].Commits = commitsSince(filepath.Join(dir, r.Repos[i].Path), r.Repos[i].Head)
+		p := &r.Repos[i]
+		full := filepath.Join(dir, p.Path)
+		if gitHead(full) != "" {
+			p.Commits = commitsSince(full, p.Head)
+			var before []BranchWork
+			if j := slices.IndexFunc(last, func(l RepoMark) bool { return l.Path == p.Path }); j >= 0 {
+				before = last[j].Unfinished
+			}
+			p.Unfinished = p.unfinished(full, before)
 		}
+		p.Branches = nil
 	}
 }
 

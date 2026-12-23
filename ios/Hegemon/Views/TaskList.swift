@@ -290,6 +290,7 @@ private struct TaskDetails: View {
     /// The text is a field only while it's being changed (the user, Dec 23: first just text).
     @State private var editing = false
     @FocusState private var focused: Bool
+    @State private var inSession = false
 
     init(chat: ChatModel, id: String, canFollow: Bool, canStart: Bool,
          start: @escaping (Bool?) -> Void, run: @escaping (@escaping () async -> String?) -> Void) {
@@ -313,7 +314,11 @@ private struct TaskDetails: View {
                 VStack(alignment: .leading, spacing: 18) {
                     head(t)
                     if t.status == .needsYou || t.status == .done { worked(t) } else { words(t) }
-                    if !editing { TaskHistory(task: t) }
+                    if !editing {
+                        TaskCommits(task: t)
+                        if t.work?.session == true { SessionRow(spent: t.work?.spent) { inSession = true } }
+                        TaskHistory(task: t)
+                    }
                 }
                 .padding(.horizontal, 22)
                 .padding(.top, 12)
@@ -327,6 +332,7 @@ private struct TaskDetails: View {
             // The same box as the chat's, with the microphone: an answer, or more to the task.
             if let t = todo, !locked, !editing {
                 Composer(project: chat.meta.project, chatID: chat.id, busy: false, onSend: { s, _, _, _ in add(s, to: t) },
+                         covered: inSession,
                          draftID: "task:" + id,
                          placeholderText: t.status == .new ? "Add to the task" : t.status == .done ? "Something to add" : "Your answer",
                          attachable: false,
@@ -341,6 +347,7 @@ private struct TaskDetails: View {
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(editing)
         .toolbar { bar }
+        .navigationDestination(isPresented: $inSession) { TaskSessionView(chat: chat, id: id) }
         .onChange(of: locked) { _, now in if now { editing = false } }
         .onChange(of: todo == nil) { _, gone in if gone { dismiss() } }
         // Added to from the box, or changed on another device: what's shown follows, unless it's being edited.

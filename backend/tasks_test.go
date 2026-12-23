@@ -145,7 +145,7 @@ func TestTaskCard(t *testing.T) {
 	}
 	id := c.Todo.ID
 	r.call("POST", "auto", map[string]any{"on": true})
-	waitFor(t, "running", func() bool { return card().Todo.Running })
+	waitFor(t, "running", func() bool { return card().Todo.Running && r.busy() }) // busy: the task was sent, or its report ends nothing
 	r.command("step", "Read it")
 	if s := card().Todo.Steps; len(s) != 1 || s[0].Text != "Read it" {
 		t.Fatalf("%+v", s)
@@ -155,5 +155,82 @@ func TestTaskCard(t *testing.T) {
 	r.call("DELETE", "todos?todo="+id, nil)
 	if c := card(); c.State != "deleted" || c.Todo.Result != "Tidied" {
 		t.Fatalf("%+v", c)
+	}
+}
+
+// A task's page: the commits, by repository, what was left on a branch, and its part of the chat.
+func TestTaskPage(t *testing.T) {
+	dir := t.TempDir()
+	git := func(args ...string) {
+		t.Helper()
+		if out, err := exec.Command("git", append([]string{"-C", dir, "-c", "user.name=t", "-c", "user.email=t@t"}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("%v: %s", err, out)
+		}
+	}
+	commit := func(s string) { git("commit", "-q", "--allow-empty", "-m", s) }
+	git("init", "-q", "-b", "main")
+	commit("start")
+	git("checkout", "-q", "-b", "older")
+	commit("not this task's")
+	git("checkout", "-q", "main")
+
+	td := Todo{ID: "A"}
+	td.runStart(dir)
+	commit("one")
+	commit("two")
+	git("checkout", "-q", "-b", "half")
+	commit("half done")
+	git("checkout", "-q", "main")
+	td.runEnd(dir, "blocked", "s1")
+	show := func() string {
+		s := ""
+		for _, p := range td.forApp().Work.Parts {
+			s += p.Repo + "[" + p.Branch + "]"
+			for _, c := range p.Commits {
+				s += " " + c.Subject
+			}
+			s += ";"
+		}
+		return s
+	}
+	if got := show(); got != "[] one two;[half] half done;" {
+		t.Fatal(got)
+	}
+	td.runStart(dir) // doesn't touch the branch: still unfinished
+	td.runEnd(dir, "stopped", "s1")
+	if got := show(); got != "[] one two;[half] half done;" {
+		t.Fatal(got)
+	}
+	td.runStart(dir)
+	git("merge", "-q", "--ff-only", "half")
+	td.runEnd(dir, "done", "s1")
+	if got := show(); got != "[] one two half done;" {
+		t.Fatal(got)
+	}
+	if td.Runs[0].Repos[0].Branches != nil {
+		t.Fatal("branches kept")
+	}
+
+	c := newChat(ChatMeta{ID: "chat", Session: "s1"})
+	for _, it := range []Item{{ID: "a", Kind: "user"}, {ID: "f1", Kind: "fresh", Session: "s1"}, {ID: "b", Kind: "user"}, {ID: "auto-1", Kind: "text"},
+		{ID: "f2", Kind: "fresh", Session: "s2"}, {ID: "c", Kind: "user"}, {ID: "f3", Kind: "fresh", Session: "s1"}, {ID: "d", Kind: "user"}} {
+		c.items = append(c.items, &it)
+	}
+	ids := func(sessions ...string) string {
+		items, active := c.sessionItems(sessions)
+		s := ""
+		for _, it := range items {
+			s += it.ID + " "
+		}
+		return s + map[bool]string{true: "active"}[active]
+	}
+	if got := ids("s1"); got != "b f3 d active" {
+		t.Fatal(got)
+	}
+	if got := ids("s2"); got != "c " {
+		t.Fatal(got)
+	}
+	if got := ids("chat"); got != "a " {
+		t.Fatal(got)
 	}
 }

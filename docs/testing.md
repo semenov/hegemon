@@ -73,7 +73,7 @@ until `hegemon install` registered the job again. The script now does that itsel
 it until the next install).
 
 Tasks in every state, in two projects, with a card in a chat: `python3 tools/stage-tasks.py $S` with the scratch server
-stopped (needs `$S/state/{chats,tasks}` and `$S/projects/{hegemon,meds}`), then `TaskScreen`, `AllTasks`. Its chats have no Claude
+stopped (needs `$S/state/{chats,tasks}` and `$S/projects/{hegemon,meds}`; `tools/stage-task-page.py $S` after it adds commits and a session), then `TaskScreen`, `AllTasks`. Its chats have no Claude
 session behind them ("No conversation found" on a message): for real Claude start a chat with `TOWER_SEND_PROJECT`, the
 new `hegemon` first in PATH. Find the scratch server with `pgrep -x hegemon` and its `TOWER_STATE` (`ps eww`): `pgrep -f` also
 finds your own shell, the kill fails, and two servers on one state answer "no such chat".

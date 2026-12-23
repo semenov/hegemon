@@ -115,7 +115,7 @@ struct ChatView: View {
                                 .padding(.top, 6)
                         }
                     }
-                        .padding(.top, spacing(before: box, prev: i > 0 ? items[i - 1] : nil))
+                        .padding(.top, Self.spacing(before: box, prev: i > 0 ? items[i - 1] : nil))
                         .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 10)), removal: .opacity))
                 }
                 if chat.state.busy {
@@ -420,7 +420,7 @@ struct ChatView: View {
     static func percent(_ f: Double) -> String { "\(Int((f * 100).rounded()))%" }
 
     /// Tight between steps of one answer, airy between turns.
-    private func spacing(before b: ItemBox, prev: ItemBox?) -> CGFloat {
+    static func spacing(before b: ItemBox, prev: ItemBox?) -> CGFloat {
         guard let prev else { return 0 }
         let k = b.item.kind, pk = prev.item.kind
         if k == "user" { return 26 }
@@ -506,7 +506,7 @@ struct UserBubble: View {
         HStack {
             Spacer(minLength: 48)
             VStack(alignment: .trailing, spacing: 6) {
-                if let from = item.from {
+                if let from = item.from, chat.task == nil { // in a task's own conversation it says nothing new
                     Label(from, systemImage: "arrow.turn.down.right")
                         .font(.ui(12.5, .medium)).foregroundStyle(Theme.violet)
                         .accessibilityIdentifier("message.from")

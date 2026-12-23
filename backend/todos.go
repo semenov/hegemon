@@ -48,6 +48,7 @@ type Todo struct {
 	Steps    []TaskStep   `json:"steps,omitempty"`    // what Claude logged, for the app (from Events)
 	Events   []TaskEvent  `json:"events,omitempty"`   // the whole timeline (tasks.go)
 	Runs     []TaskRun    `json:"runs,omitempty"`     // each go at it
+	Work     *TaskWork    `json:"work,omitempty"`     // what the runs came to, for the app (task_session.go)
 	Replies  []string     `json:"replies,omitempty"`  // possible answers to Skipped
 	Answer   string       `json:"answer,omitempty"`   // the user's, not sent to Claude yet
 	Asked    string       `json:"asked,omitempty"`    // what it answers

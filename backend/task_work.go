@@ -63,8 +63,7 @@ func (c *Chat) openFor(t Todo) {
 		c.startOver()
 		return
 	}
-	c.leaveSession(backText + t.name())
-	c.meta.Session, c.meta.Started = s.ID, true
+	c.leaveSession(backText+t.name(), s.ID)
 	c.meta.Told, c.meta.PromptRev = s.Told, s.PromptRev
 	c.meta.ContextTokens, c.meta.ContextWindow = s.Tokens, s.Window
 	c.emitMeta()
@@ -486,5 +485,6 @@ func (t Todo) short() Todo {
 	t.Steps = t.steps() // the last one: what it's at
 	t.Steps = t.Steps[max(0, len(t.Steps)-1):]
 	t.Events, t.Runs, t.Session, t.Brief, t.Thumb, t.Asked = nil, nil, nil, "", "", ""
+	t.Work = nil
 	return t
 }

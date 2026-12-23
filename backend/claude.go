@@ -775,7 +775,7 @@ func (c *Chat) onSystem(d *streamLine) {
 			c.meta.Session = d.SessionID
 			c.meta.Told = choices{}
 			c.meta.ContextTokens = 0
-			c.put(&Item{ID: c.newID("n"), Kind: "fresh", Text: freshText})
+			c.put(&Item{ID: c.newID("n"), Kind: "fresh", Text: freshText, Session: d.SessionID})
 			c.emitMeta()
 			c.scheduleSave()
 		}

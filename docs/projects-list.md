@@ -232,6 +232,16 @@
   menu. The grip is on the last line, so it moves nothing. This replaces what's said of rows, play and grips below.
   - The page: the card's head larger, the text as plain text, a field only after a tap on it (Cancel, Save at the top), the
     history (`TaskHistory`, from `events`), all else in the ••• menu. No big Start: it took all the attention.
+  - The page's commits and session (`backend/task_session.go`, `Views/TaskSession.swift`; of two mockups, `tools/task-page-drafts`,
+    the user picked sections, not commits as lines of the history): `work` in the app's task, made from `runs`: commits by repository
+    (its name only if it isn't the folder itself), those left on a branch apart ("Unfinished", "Not merged" once done), the time of all runs.
+    A branch counts if it was made or moved during the run, or was unfinished after the one before, and HEAD doesn't have it.
+  - "Session" shows the task's part of the project's chat, not Claude's transcript: each `fresh` item names the session that begins
+    there (since Dec 23; older ones don't, so their conversations aren't found). `GET /api/chats/:id/session?todo=`. In the app it's a `ChatModel` of its own
+    (`conversation(of:)`) that gets the chat's events while the chat is in the task's session. What's written there is an answer to the
+    task (`answertodo`): next in the queue, in its session. While Claude works on the task there's no box, as on the page; Stop is in the menu.
+    With tasks in parallel the conversation will have to come from somewhere else than the one chat; the ids stay.
+    `TestTaskPage`; `TaskScreen/testSession`, staged by `tools/stage-task-page.py`, with real Claude on its `demo`.
   - In the chat: a task Claude adds (`hegemon task add`) puts an item of kind `task` with the task in it, kept up to date by
     `showTasks`; it stays as it was last once the task is deleted or off the list. A tap opens the page.
   - Claude in a project's chat is told of `hegemon task add` since then (`tasksPrompt`, `promptRev` 4; not in Planning), only for

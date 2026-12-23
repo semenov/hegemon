@@ -116,4 +116,43 @@ final class TaskScreen: XCTestCase {
         sleep(1)
         Tasks.shot(app, "chat-card-page")
     }
+
+    /// A finished or blocked task's commits, and its conversation opened as a chat; TOWER_WRITE sends
+    /// a message there and waits for TOWER_EXPECT in the answer. TOWER_CHAT=<a chat>, TOWER_TASK=<its title>.
+    func testSession() throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let chat = env["TOWER_CHAT"], let task = env["TOWER_TASK"] else { throw XCTSkip("TOWER_CHAT, TOWER_TASK not set") }
+        let app = XCUIApplication()
+        app.launchArguments = ["-openChat", chat]
+        app.launch()
+        let open = app.buttons["tasks.open"]
+        XCTAssertTrue(open.waitForExistence(timeout: 20))
+        open.tap()
+        let title = app.staticTexts[task].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        title.tap()
+        let row = app.buttons["task.session"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "no Session")
+        XCTAssertTrue(app.descendants(matching: .any)["task.commits"].exists, "no commits")
+        sleep(1)
+        Tasks.shot(app, "page-\(chat.prefix(1))")
+        row.tap()
+        let field = app.textFields["composer.field.session"]
+        XCTAssertTrue(field.waitForExistence(timeout: 8))
+        sleep(2)
+        Tasks.shot(app, "session-\(chat.prefix(1))")
+        let other = app.staticTexts["Something else entirely"] // in the chat below, which is still there
+        XCTAssertFalse(other.exists && other.isHittable, "the chat's other work shows")
+        guard let words = env["TOWER_WRITE"], let expect = env["TOWER_EXPECT"] else { return }
+        field.tap()
+        app.typeText(words)
+        app.buttons["composer.send.session"].tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: 15), "it didn't start")
+        Tasks.shot(app, "session-live")
+        XCTAssertTrue(field.waitForExistence(timeout: 120), "it didn't end")
+        sleep(1)
+        Tasks.shot(app, "session-after")
+        let said = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", expect)).firstMatch
+        XCTAssertTrue(said.exists, "no answer")
+    }
 }
