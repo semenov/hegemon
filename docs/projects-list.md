@@ -218,11 +218,16 @@
   section, a line opens the task's page. It replaced the "Tasks" row; the screen behind it stayed.
   - That screen: Needs you, In progress, Open (by project; the project's name opens its tasks), Done today, Done earlier. The list
     message carries the tasks (`allTasks`: open ones, everything finished in the last day, up to 150, older ones to 30).
+  - The day starts at 5:00 by the device's clock, not at midnight (the user, Dec 24, over the last 24 hours or midnight: at 00:06
+    "Done 0" after an evening's work looked like a bug). Before 5:00 what was done since 5:00 yesterday is still today's. One rule,
+    `TaskRow.today(at:)`, for the count and Done today / Done earlier, so they agree; both look again each minute, so the day also
+    turns with the app left open. The server's last 24 hours always cover it (but for an hour on the night clocks go back, and
+    then only past 30 finished tasks).
   - Order: by project name, then the project's own order, the same in every message (`allTasks` sorts; `allChats` comes from a map,
     in random order). Until Dec 24 it didn't, and Today's lines jumped with each update. The user suggested re-sorting at most every
     30 s; not needed, as updates don't change the order: a line moves only when a task starts, ends or needs the user.
   - It's a plain `ScrollView`, not a `List` nor lazy: those guess heights, and opened at a section they landed past it.
-  - Adding a task there, with a choice of project, isn't done. `AllTasks/testAll` on a staged server (`docs/testing.md`).
+  - Adding a task there, with a choice of project, isn't done. `AllTasks/testAll` and `testDone` (the count and the section agree) on a staged server (`docs/testing.md`).
 
 - The project's tasks and the page (`Views/TaskList.swift`): full screen on the phone (in a sheet a drag to reorder pulled the
   sheet down), a sheet on the Mac. Its composer (`draftID: "tasks:<chat>"`, tray icon, violet) adds a task, typed or dictated; nothing

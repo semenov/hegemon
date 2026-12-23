@@ -51,4 +51,21 @@ final class AllTasks: XCTestCase {
         sleep(1)
         XCTAssertEqual(sw.value as? String, was)
     }
+
+    /// Today's Done and the section it opens say the same number (the day starts at 5:00).
+    func testDone() throws {
+        let app = XCUIApplication()
+        app.launch()
+        let done = app.buttons["today.Done"]
+        XCTAssertTrue(done.waitForExistence(timeout: 20), "no Today")
+        sleep(2)
+        Tasks.shot(app, "today-done")
+        let n = try XCTUnwrap(done.label.split(separator: " ").last.map(String.init))
+        done.tap()
+        let title = app.descendants(matching: .any)["all.section.Done today"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 5), "no Done today")
+        sleep(1)
+        Tasks.shot(app, "all-done")
+        XCTAssertEqual(title.label, "Done today · \(n)")
+    }
 }

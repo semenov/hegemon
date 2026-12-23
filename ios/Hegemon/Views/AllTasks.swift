@@ -19,7 +19,7 @@ struct AllTasksView: View {
     }
 
     var body: some View {
-        let done = of(.done), today = done.filter(\.today)
+        let done = of(.done)
         ScrollViewReader { scroll in
             // Not a List, nor lazy: those guess the heights, and opened at a section they missed it.
             ScrollView { VStack(alignment: .leading, spacing: 10) {
@@ -42,8 +42,16 @@ struct AllTasksView: View {
                         ForEach(p.tasks) { card($0, project: false) }
                     }
                 }
-                section("Done today", .done, today)
-                section("Done earlier", today.isEmpty ? .done : nil, done.filter { !$0.today })
+                if !done.isEmpty {
+                    // By the minute: left open over 5:00, the day starts anew here as in Today's count.
+                    TimelineView(.everyMinute) { ctx in
+                        let today = done.filter { $0.today(at: ctx.date) }
+                        VStack(alignment: .leading, spacing: 10) {
+                            section("Done today", .done, today)
+                            section("Done earlier", today.isEmpty ? .done : nil, done.filter { !$0.today(at: ctx.date) })
+                        }
+                    }
+                }
             }
             .padding(.horizontal, 16).padding(.bottom, 24)
             }
@@ -85,8 +93,17 @@ struct AllTasksView: View {
 }
 
 extension TaskRow {
-    /// Finished today, by this device's day.
-    var today: Bool { todo.done.map { Calendar.current.isDateInToday(Date(timeIntervalSince1970: $0 / 1000)) } ?? false }
+    /// Finished today, by this device's clock and a day that starts at 5:00.
+    func today(at now: Date) -> Bool {
+        todo.done.map { Date(timeIntervalSince1970: $0 / 1000) >= Self.dayStart(now) } ?? false
+    }
+
+    /// The last 5:00 (the user, Dec 24): at midnight the evening's work is still today's, "Done 0" at 00:06
+    /// looked like a bug.
+    static func dayStart(_ now: Date, _ cal: Calendar = .current) -> Date {
+        let five = cal.date(bySettingHour: 5, minute: 0, second: 0, of: now) ?? cal.startOfDay(for: now)
+        return five <= now ? five : cal.date(byAdding: .day, value: -1, to: five) ?? five
+    }
 }
 
 /// The top of the list (the user, Dec 23, step 3 of docs/tasks-plan.md: "see from the main screen what
@@ -109,7 +126,7 @@ struct TodayBlock: View {
                 count(need.count, "Needs you", .needsYou)
                 count(running.count, "In progress", .running)
                 count(tasks.count { $0.todo.status == .new }, "Open", .new)
-                count(tasks.count { $0.today }, "Done", .done)
+                TimelineView(.everyMinute) { ctx in count(tasks.count { $0.today(at: ctx.date) }, "Done", .done) }
             }
             .padding(.horizontal, 6)
             .padding(.bottom, now.isEmpty ? 6 : 2)
