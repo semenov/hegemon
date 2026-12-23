@@ -101,7 +101,7 @@ final class TaskScreen: XCTestCase {
         Tasks.shot(app, "swipe")
     }
 
-    /// A card in the chat opens its task. TOWER_CHAT=<a chat where Claude added one>.
+    /// A card in the chat opens its task, and Back or a swipe from the edge leads to the chat, not the list. TOWER_CHAT=<a chat where Claude added one>.
     func testChatCard() throws {
         guard let chat = ProcessInfo.processInfo.environment["TOWER_CHAT"] else { throw XCTSkip("TOWER_CHAT not set") }
         let app = XCUIApplication()
@@ -115,6 +115,31 @@ final class TaskScreen: XCTestCase {
         XCTAssertTrue(app.buttons["task.menu"].waitForExistence(timeout: 5), "a tap didn't open it")
         sleep(1)
         Tasks.shot(app, "chat-card-page")
+        Tasks.back(app)
+        inChat(app, card)
+        Tasks.shot(app, "chat-card-back")
+        card.tap()
+        XCTAssertTrue(app.buttons["task.menu"].waitForExistence(timeout: 5), "it didn't open again")
+        sleep(1)
+        let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5))
+        edge.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5)))
+        sleep(1)
+        inChat(app, card)
+        // The capsule still opens the list, and Back from a task there is the list.
+        app.buttons["tasks.open"].tap()
+        let row = app.descendants(matching: .any).matching(identifier: "task.row").firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "no list")
+        row.tap()
+        XCTAssertTrue(app.buttons["task.menu"].waitForExistence(timeout: 5))
+        sleep(1)
+        Tasks.back(app)
+        XCTAssertTrue(app.buttons["tasks.close"].isHittable, "Back from the list's task isn't the list")
+    }
+
+    private func inChat(_ app: XCUIApplication, _ card: XCUIElement) {
+        XCTAssertFalse(app.buttons["task.menu"].exists, "the page is still there")
+        XCTAssertFalse(app.buttons["tasks.close"].exists, "the list instead of the chat")
+        XCTAssertTrue(card.isHittable, "not in the chat")
     }
 
     /// A finished or blocked task's commits, and its conversation opened as a chat; TOWER_WRITE sends

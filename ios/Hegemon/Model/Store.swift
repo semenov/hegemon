@@ -558,6 +558,8 @@ final class ChatModel: Identifiable {
     var doneTodos: [Todo] = []
     /// When one was added from here: the line above the composer lights up.
     var todoAdded: Date?
+    /// A task whose card in the chat was tapped: the chat opens its page and clears this.
+    var tappedTask: String?
     /// Bumped on every visible change, so the list can stay pinned to the bottom.
     var tick = 0
 

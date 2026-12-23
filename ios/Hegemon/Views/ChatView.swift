@@ -21,9 +21,8 @@ struct ChatView: View {
     @State private var actionError: ActionError?
     @State private var promoteError: String?
     @State private var renameError: String?
-    @State private var showTasks = false
-    /// The task to open with the list (a tapped notification's).
-    @State private var openTask: String?
+    /// The tasks' screen, when it's open, and at what.
+    @State private var tasks: TasksOpen?
     /// "+ Task" is on: what's in the composer goes to the tasks.
     /// How many of the latest items are laid out. The chat is one plain VStack (a lazy one
     /// can't land exactly on the end), so a long chat would redraw all of it on every frame.
@@ -217,11 +216,11 @@ struct ChatView: View {
                 withAnimation(.smooth(duration: 0.3)) { position.scrollTo(edge: .bottom) }
                 chat.send(text, images: images, files: files, secrets: secrets)
             }, onStop: chat.interrupt,
-            covered: showTasks,
+            covered: tasks != nil,
             // "+ Task" opens the tasks, where their own box adds one (the user, Dec 23: as a mode of this
             // box, they forgot to turn on the microphone after it, and listening at once was doubtful).
             tasksLine: TasksLine(todos: chat.todos, done: chat.doneTodos.count,
-                                 added: chat.todoAdded) { hideKeyboard(); showTasks = true },
+                                 added: chat.todoAdded) { hideKeyboard(); tasks = TasksOpen() },
             model: (chat.meta.model ?? "", Models.label((chat.meta.model, chat.meta.modelId), list: store.models), { chat.setModel($0) }))
             .readable()
             #if targetEnvironment(macCatalyst)
@@ -277,12 +276,21 @@ struct ChatView: View {
             guard let id = Push.shared.openedTask, Push.shared.opened == nil, chat.loaded,
                   id == Push.taskList || (chat.todos + chat.doneTodos).contains(where: { $0.id == id }) else { return }
             Push.shared.openedTask = nil
-            openTask = id == Push.taskList ? nil : id
             hideKeyboard()
-            showTasks = true
+            tasks = TasksOpen(task: id == Push.taskList ? nil : id)
         }
-        .taskScreen(isPresented: $showTasks, onDismiss: { openTask = nil }) {
-            TaskList(chat: chat, open: openTask)
+        .onChange(of: chat.tappedTask) { _, id in
+            guard let id else { return }
+            chat.tappedTask = nil
+            hideKeyboard()
+            tasks = TasksOpen(task: id, fromCard: true)
+        }
+        .taskScreen(item: $tasks) { t in
+            TaskList(chat: chat, open: t.task, alone: t.fromCard) { e in
+                if tasks != nil { return false }
+                actionError = ActionError(title: "Couldn't do that", message: e)
+                return true
+            }
         }
         .alert("Couldn't rename", isPresented: Binding(get: { renameError != nil }, set: { if !$0 { renameError = nil } })) {
             Button("OK", role: .cancel) {}

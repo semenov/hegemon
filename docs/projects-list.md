@@ -249,6 +249,10 @@
   menu. The grip is on the last line, so it moves nothing.
   - The page: the card's head larger, the text as plain text, a field only after a tap on it (Cancel, Save at the top), the
     history (`TaskHistory`, from `events`), all else in the ••• menu. No big Start: it took all the attention.
+  - Opened from its card in the chat, the page is alone, without the list under it (`TasksOpen.fromCard`, `TaskList.alone`): Back, a swipe
+    from the left edge, an answer or Delete lead to the chat (the user, Dec 23: Back fell out into the list). From the list, Today, all
+    projects' tasks or a notification Back is still the project's list. Not pushed on the chat's own stack: `ChatScreen` lets the
+    chat's model go once it's covered. An error that comes after the page closed shows in the chat (`late`). `TaskScreen/testChatCard`.
   - The page's commits and session (`backend/task_session.go`, `Views/TaskSession.swift`; of two mockups, `tools/task-page-drafts`,
     the user picked sections, not commits as lines of the history): `work` in the app's task, made from `runs`: commits by repository
     (its name only if it isn't the folder itself), those left on a branch apart ("Unfinished", "Not merged" once done), the time of all runs.

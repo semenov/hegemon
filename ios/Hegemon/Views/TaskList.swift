@@ -82,6 +82,12 @@ struct TaskList: View {
     let chat: ChatModel
     /// The task to open at once.
     var open: String?
+    /// Only that task's page, without the list: opened from its card in the chat, Back has to lead to the
+    /// chat (the user, Dec 23: it fell out into the list).
+    var alone = false
+    /// Takes an error that came once this screen was closed (an answer from the page closes it at once);
+    /// false while it's open: it's shown here.
+    var late: (String) -> Bool = { _ in false }
     /// The task whose page is open.
     @State private var shown: String?
     @Environment(\.dismiss) private var dismiss
@@ -117,16 +123,27 @@ struct TaskList: View {
     /// down too), each task a page in it; the box at the bottom adds one, with the microphone.
     var body: some View {
         NavigationStack {
-            list
-                .navigationDestination(item: $shown) { id in
-                    TaskDetails(chat: chat, id: id, canFollow: !openRouter && id != chat.todos.first { $0.status != .needsYou }?.id, canStart: chat.todos.first { $0.id == id }.map(canStart) ?? false,
-                                start: { run { await chat.startTodo(id) } }, run: run)
-                }
-                .toolbar(.hidden, for: .navigationBar)
+            if alone, let open {
+                page(open)
+            } else {
+                list
+                    .navigationDestination(item: $shown) { page($0) }
+                    .toolbar(.hidden, for: .navigationBar)
+            }
+        }
+        .alert("Couldn't do that", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+            Button("OK") {}
+        } message: {
+            Text(error ?? "")
         }
         .tint(Theme.accent)
         .presentationBackground(Theme.surface)
         .presentationCornerRadius(28)
+    }
+
+    private func page(_ id: String) -> some View {
+        TaskDetails(chat: chat, id: id, alone: alone, canFollow: !openRouter && id != chat.todos.first { $0.status != .needsYou }?.id, canStart: chat.todos.first { $0.id == id }.map(canStart) ?? false,
+                    start: { run { await chat.startTodo(id) } }, run: run)
     }
 
     private var list: some View {
@@ -192,11 +209,6 @@ struct TaskList: View {
 .onAppear {
             if let open, (chat.todos + chat.doneTodos).contains(where: { $0.id == open }) { shown = open }
         }
-        .alert("Couldn't do that", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
-            Button("OK") {}
-        } message: {
-            Text(error ?? "")
-        }
     }
 
     @ViewBuilder private func section(_ name: String, _ status: Todo.Status) -> some View {
@@ -230,7 +242,12 @@ struct TaskList: View {
     }
 
     private func run(_ call: @escaping () async -> String?) {
-        Task { if let e = await call() { error = e } }
+        Task {
+            guard let e = await call() else { return }
+            // Offline it fails at once, with the screen still on its way out: the chat can't show it yet.
+            try? await Task.sleep(for: .milliseconds(600))
+            if !late(e) { error = e }
+        }
     }
 
     /// It's done in a session of its own, so the list stays: the card shows how it goes.
@@ -277,6 +294,8 @@ private extension View {
 private struct TaskDetails: View {
     let chat: ChatModel
     let id: String
+    /// Without the list under it: Back closes the screen.
+    let alone: Bool
     /// Not the first one, nor in an OpenRouter chat: "continues the previous one" is for those that start by themselves.
     let canFollow: Bool
     let canStart: Bool
@@ -289,10 +308,11 @@ private struct TaskDetails: View {
     @FocusState private var focused: Bool
     @State private var inSession = false
 
-    init(chat: ChatModel, id: String, canFollow: Bool, canStart: Bool,
+    init(chat: ChatModel, id: String, alone: Bool, canFollow: Bool, canStart: Bool,
          start: @escaping () -> Void, run: @escaping (@escaping () async -> String?) -> Void) {
         self.chat = chat
         self.id = id
+        self.alone = alone
         self.canFollow = canFollow
         self.canStart = canStart
         self.start = start
@@ -345,6 +365,7 @@ private struct TaskDetails: View {
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(editing)
         .toolbar { bar }
+        .simultaneousGesture(edgeSwipe, isEnabled: alone && !editing)
         .navigationDestination(isPresented: $inSession) { TaskSessionView(chat: chat, id: id) }
         .onChange(of: locked) { _, now in if now { editing = false } }
         .onChange(of: todo == nil) { _, gone in if gone { dismiss() } }
@@ -406,6 +427,13 @@ private struct TaskDetails: View {
         editing = true
     }
 
+    /// The system's swipe back from the left edge, which a page with nothing under it doesn't get.
+    private var edgeSwipe: some Gesture {
+        DragGesture(minimumDistance: 15, coordinateSpace: .global).onEnded { g in
+            if g.startLocation.x < 30, g.translation.width > 70, g.translation.width > abs(g.translation.height) * 1.5 { dismiss() }
+        }
+    }
+
     /// Cancel and Save while the text is changed; else what can be done with the task.
     @ToolbarContentBuilder private var bar: some ToolbarContent {
         if editing {
@@ -424,8 +452,18 @@ private struct TaskDetails: View {
                 .disabled(trimmed.isEmpty && todo?.attached == nil)
                 .accessibilityIdentifier("task.save")
             }
-        } else if let t = todo {
-            ToolbarItem(placement: .topBarTrailing) { menu(t) }
+        } else {
+            if alone {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { Haptics.tap(); hideKeyboard(); dismiss() } label: {
+                        Image(systemName: "chevron.backward").font(.ui(16, .semibold)).foregroundStyle(Theme.text)
+                    }
+                    .keyboardShortcut(.cancelAction)
+                    .accessibilityLabel("Back")
+                    .accessibilityIdentifier("task.back")
+                }
+            }
+            if let t = todo { ToolbarItem(placement: .topBarTrailing) { menu(t) } }
         }
     }
 
@@ -513,12 +551,20 @@ private struct TaskDetails: View {
 
 extension View {
     /// The tasks: full screen on the phone, a sheet on the Mac (its window is the screen there).
-    @ViewBuilder func taskScreen<C: View>(isPresented: Binding<Bool>, onDismiss: @escaping () -> Void,
-                                          @ViewBuilder content: @escaping () -> C) -> some View {
+    @ViewBuilder func taskScreen<C: View>(item: Binding<TasksOpen?>, @ViewBuilder content: @escaping (TasksOpen) -> C) -> some View {
         #if targetEnvironment(macCatalyst)
-        sheet(isPresented: isPresented, onDismiss: onDismiss, content: content)
+        sheet(item: item, content: content)
         #else
-        fullScreenCover(isPresented: isPresented, onDismiss: onDismiss, content: content)
+        fullScreenCover(item: item, content: content)
         #endif
     }
+}
+
+/// What the tasks' screen opens at.
+struct TasksOpen: Identifiable {
+    /// This task's page over the list; nil: the list.
+    var task: String?
+    /// From its card in the chat: the page alone, so Back is the chat again.
+    var fromCard = false
+    var id: String { (task ?? "") + (fromCard ? " card" : "") }
 }

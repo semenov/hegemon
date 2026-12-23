@@ -133,7 +133,7 @@ struct ChatTaskCard: View {
             let live = (chat.todos + chat.doneTodos).first { $0.id == was.id }
             Button {
                 Haptics.tap()
-                Push.shared.openedTask = was.id
+                chat.tappedTask = was.id
             } label: {
                 TaskCard(task: live ?? was, gone: item.state == "deleted" ? "Deleted" : item.state == "chat" ? "Started in the chat" : nil)
             }

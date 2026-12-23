@@ -227,9 +227,8 @@ final class Tasks: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["task.commits"].waitForExistence(timeout: 120), "no commits")
         sleep(1)
         Self.shot(app, "page-done")
-        Self.back(app)
-        Self.close(app)
-        sleep(1)
+        Self.back(app) // opened from its card: the chat, not the list
+        XCTAssertFalse(app.buttons["tasks.close"].exists, "the list instead of the chat")
         Self.shot(app, "chat-done")
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "mango")).firstMatch.exists)
     }
