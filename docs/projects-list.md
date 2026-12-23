@@ -61,7 +61,9 @@
   `containerBackground` paints what's behind the keyboard (it was black). Opening a chat ends
   the search (the user asked, Dec 23: Back led to the old results), once the chat covers the list
   (`onDisappear`); the keyboard is put away before the push (`go`), or iOS brings it back on
-  Back; beside an open chat (iPad, Mac) the results stay. The phone and the
+  Back; beside an open chat (iPad, Mac) the results stay. Always, even after a quick look
+  at the wrong project: keeping the results for a few seconds would make Back unpredictable (the
+  user tried it on the phone and is happy). The phone and the
   iPad; the Mac keeps `.searchable` and New at the bottom. `ListSearch` drives it
   (`TEST_RUNNER_TOWER_QUERY`, `TEST_RUNNER_TOWER_ROW`).
 
