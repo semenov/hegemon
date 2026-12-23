@@ -180,7 +180,7 @@ func (c *Chat) procExited(p *claudeProc, err error) {
 			msg += ": " + clip(lastLines(tail, 6), 600)
 		}
 		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: msg, State: "error"})
-		if wasBusy {
+		if wasBusy && !c.inAuto() { // auto mode has Claude go on by itself
 			notify(pushNote{Chat: c.meta.ID, Title: c.name(), Body: msg})
 		}
 	} else if wasBusy {
@@ -675,9 +675,11 @@ func (c *Chat) onResult(d *streamLine) {
 		}
 		if c.freshTask != "" || c.nextTodo != "" { // the next task starts in a new session (focus.go)
 			go c.runFresh()
-		} else if d.Subtype != "error_during_execution" && !empty { // not after Stop
+		} else if d.Subtype != "error_during_execution" && !empty && !c.inAuto() { // not after Stop
 			c.notifyAnswer(turn)
 		}
+		c.autoTurnEnded(turn.Error, d.IsError && d.Subtype == "error_during_execution")
+		go c.autoStep()
 	}
 	c.emitMeta()
 	c.emitState()
@@ -806,9 +808,13 @@ func (c *Chat) onControlRequest(reqID string, raw json.RawMessage) {
 		return
 	}
 	id := "ask-" + reqID
-	c.asks[reqID] = id
 	ask := &Item{ID: id, Kind: "ask", Tool: r.ToolName, ToolID: r.ToolUseID, Input: r.Input, RequestID: reqID,
 		Text: r.Description, State: "pending"}
+	if a := c.meta.Auto; a != nil && (a.On || a.Now != "") {
+		c.autoAnswer(ask)
+		return
+	}
+	c.asks[reqID] = id
 	c.put(ask)
 	c.setStatus("waiting", "Waiting for you")
 	notifyWaiting(c, ask)

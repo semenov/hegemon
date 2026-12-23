@@ -119,6 +119,8 @@ func callAPI(req rpcRequest) (status int, body any) {
 		return orderTodos(id, req.Body)
 	case "POST chats :id starttodo":
 		return startTodo(id, req.Body)
+	case "POST chats :id auto":
+		return switchAuto(id, req.Body)
 	case "GET commands":
 		return 200, commandsFor(u.Query().Get("project"))
 	}
@@ -335,6 +337,14 @@ func sendMessage(id string, body json.RawMessage) (int, any) {
 	if err := json.Unmarshal(body, &in); err != nil {
 		return 400, errBody("bad request")
 	}
+	c.mu.Lock()
+	// Before its first task it stays on: they add something to what's still going on.
+	if a := c.meta.Auto; a != nil && (a.Now != "" || len(a.Done) > 0 || c.nextTodo != "") {
+		c.autoTaken("you wrote here", c.busy())
+	} else if a != nil && a.Clean {
+		c.setAuto(func(a *Auto) { a.Clean = false })
+	}
+	c.mu.Unlock()
 	return c.send(in)
 }
 
@@ -646,6 +656,7 @@ func resetChat(id string) (int, any) {
 		return 409, errBody("Claude is working: stop it first")
 	}
 	c.freshTask = ""
+	c.autoTaken("you started a new session", false)
 	c.startOver()
 	return 200, map[string]bool{"ok": true}
 }

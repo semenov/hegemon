@@ -4,6 +4,7 @@ import (
 	"log"
 	"os"
 	"os/signal"
+	"sync/atomic"
 	"syscall"
 	"time"
 )
@@ -18,6 +19,10 @@ import (
 // most restartWait), then launchd starts it again (KeepAlive).
 
 const restartWait = 10 * time.Minute
+
+// restarting: auto mode starts nothing more, or no chat in it would ever be idle; it goes on after
+// the start (auto.go).
+var restarting atomic.Bool
 
 func handleSignals() {
 	ch := make(chan os.Signal, 2)
@@ -39,6 +44,7 @@ func handleSignals() {
 // waitIdle returns once no chat has been busy for 3 s in a row, or after restartWait.
 func waitIdle() {
 	log.Printf("restart asked: waiting for the chats to be idle")
+	restarting.Store(true)
 	deadline := time.Now().Add(restartWait)
 	quiet := 0
 	for time.Now().Before(deadline) && quiet < 3 {

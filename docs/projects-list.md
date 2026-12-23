@@ -173,3 +173,23 @@
   The UI tests leave tasks and messages in the scratch chat: stop its server and empty `todos` in the
   chat's file before `testTasks` again.
   `TestTodos`; `Tasks` drives it (`TEST_RUNNER_TOWER_CHAT=<an idle chat with an answer and no tasks>`).
+
+- Auto mode (`backend/auto.go`; the user asked, Dec 23: jot down tasks for the night and have them done one
+  after another, no questions asked, a task done or skipped with a reason, then the next). A switch in the
+  chat's task list; `meta.auto` (replaced whole, never changed in place). Each task gets a new session, unless
+  it's marked "Continues the previous one" (`follows`, in the row's menu). Claude is told the rules with the task (`autoRules`) and must end
+  it with `hegemon task done|skip`, a sentence or two on stdin; the task stays in the list until then. Skipped ones stay with the
+  reason: edited, auto mode takes them again; Start tells Claude why it was skipped. What follows a skipped task is skipped too.
+  Claude itself saves the notes at a task's end, so only the user's own conversation gets the turn for notes.
+  Permission requests and questions are denied at once while it's on (`autoAnswer`).
+  At the end one summary in the chat and one push; the summary goes to Claude with the user's next message (`meta.handoff`), since
+  the last session knows only its own task.
+  Off by itself: the user writes, Stop, a new session, two failed in a row, nothing left. Written before its first task began, it stays on.
+  A limit is waited out (paid extra usage counts as used up), but not the week's (over 12 h). An error: 3 more tries, 5 min apart. A turn that ends without a
+  report: "Go on with the task", 3 times, then failed. `autoLoop` looks every 10 s, which also covers a server restart mid-task
+  (`restarting`: while the server waits for idle chats, nothing more is started).
+  `caffeinate -i` holds the Mac awake while it's on; a closed lid still sleeps. Claude chats only.
+  "Add a task" in the chat's panel (the name) turns "+ Task" on: that shows only while Claude works, and a list for the night begins in an idle chat.
+  Declined by the plan: two tasks at a time (one folder). The risk told to the user: a mistake early on carries into later tasks.
+  `TestAuto*`; `AutoModeTests` drives it with real Claude (`TEST_RUNNER_TOWER_CHAT=<an idle chat with no tasks>`); the scratch server
+  needs the new `hegemon` first in PATH, or Claude runs the installed one.

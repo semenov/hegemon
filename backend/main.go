@@ -58,6 +58,8 @@ func main() {
 		err = cmdHandoff(os.Args[2:])
 	case "fresh":
 		err = cmdFresh(os.Args[2:])
+	case "task":
+		err = cmdTask(os.Args[2:])
 	case "push-test":
 		err = pushTest(strings.Join(os.Args[2:], " "))
 	case "chats":
@@ -80,6 +82,7 @@ func main() {
   hegemon handoff    in a chat: move a task to another project's chat (the task on stdin);
                      --sketch: to a new sketch; --new <name>: to a new project (Planning only)
   hegemon fresh      in a chat: start a new session with a task (on stdin) when the turn ends
+  hegemon task       in auto mode: done or skip, with what came of the task (on stdin)
   hegemon push-test  send a test notification to the paired phones`)
 	}
 	if err != nil {
@@ -101,6 +104,7 @@ func serve() {
 	go watchBalance()
 	go describeLoop()
 	go titleTodos()
+	go autoLoop()
 	go modelsLoop()
 	if useGiga() && os.Getenv("TOWER_STATE") == "" { // so the first dictation doesn't wait for the model; a scratch server loads it when asked
 		go ensureGiga()

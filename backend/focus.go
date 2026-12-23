@@ -58,7 +58,7 @@ const maxTask = 64 << 10
 // ---- the commands' side ----
 
 type localRequest struct {
-	Cmd    string `json:"cmd"` // projects | handoff | fresh
+	Cmd    string `json:"cmd"` // projects | handoff | fresh | task
 	Chat   string `json:"chat"`
 	To     string `json:"to,omitempty"`
 	Sketch bool   `json:"sketch,omitempty"`
@@ -201,6 +201,8 @@ func handleLocal(r localRequest) (string, error) {
 		return handoffTask(c, r)
 	case "fresh":
 		return c.askFresh(r.Text)
+	case "task":
+		return c.autoReport(r.To, r.Text)
 	}
 	return "", errors.New("unknown command " + r.Cmd)
 }
@@ -330,6 +332,9 @@ func (c *Chat) askFresh(task string) (string, error) {
 	if !c.busy() {
 		return "", errors.New("no turn is running in this chat")
 	}
+	if c.inAuto() {
+		return "", errors.New("auto mode starts the next session itself: finish this task and report it with hegemon task")
+	}
 	if n := len(c.state.Background); n > 0 {
 		return "", fmt.Errorf("%d background task(s) of this chat still run, and a new session would stop them: wait for them, or ask the user", n)
 	}
@@ -380,6 +385,7 @@ func (c *Chat) runFresh() {
 			c.mu.Lock()
 			c.todosChanged()
 			c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "Couldn't start the task: it's still in Tasks", State: "error"})
+			c.autoTurnEnded("Couldn't start the task", false)
 			c.mu.Unlock()
 		}
 		return

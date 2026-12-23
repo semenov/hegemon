@@ -884,6 +884,25 @@ final class ChatModel: Identifiable {
         await todoCall("PATCH", "todos", ["id": todo, "text": text])
     }
 
+    /// The task continues the one before it.
+    func setTodoFollows(_ todo: String, _ on: Bool) async -> String? {
+        Haptics.tap()
+        return await todoCall("PATCH", "todos", ["id": todo, "follows": on])
+    }
+
+    /// Auto mode: the tasks one after another, no questions. The switch moves at once.
+    func setAuto(_ on: Bool) async -> String? {
+        Haptics.tap()
+        let was = meta.auto
+        var a = was ?? AutoMode(on: on)
+        a.on = on
+        a.why = nil
+        meta.auto = a
+        let e = await todoCall("POST", "auto", ["on": on])
+        if e != nil { meta.auto = was }
+        return e
+    }
+
     func deleteTodo(_ todo: String) async -> String? {
         Haptics.tap()
         return await todoCall("DELETE", "todos?todo=\(todo)")

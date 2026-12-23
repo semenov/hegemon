@@ -8,6 +8,8 @@ import SwiftUI
 struct TasksLine: View {
     let todos: [Todo]
     let busy: Bool
+    /// Auto mode is on (backend/auto.go): "Auto · 3", with a moon.
+    var auto = false
     /// When a task was last added from here: it lights up, to show where the message went.
     var added: Date?
     @Binding var asTask: Bool
@@ -55,9 +57,9 @@ struct TasksLine: View {
                 if todos.contains(where: { $0.starting == true }) {
                     ProgressView().controlSize(.mini).tint(Theme.accent)
                 } else {
-                    Image(systemName: "checklist").foregroundStyle(Theme.violet)
+                    Image(systemName: auto ? "moon.fill" : "checklist").foregroundStyle(auto ? Theme.accent : Theme.violet)
                 }
-                Text("Tasks · \(todos.count)")
+                Text("\(auto ? "Auto" : "Tasks") · \(todos.count)")
                     .foregroundStyle(Theme.text.opacity(0.9))
                     .contentTransition(.numericText())
             }
@@ -166,6 +168,43 @@ struct TaskList: View {
     @State private var error: String?
 
     private var busy: Bool { chat.state.busy }
+    private var auto: AutoMode? { chat.meta.auto }
+    private var openRouter: Bool { ModelInfo.isOpenRouter(chat.meta.model ?? "") }
+    /// Not while Claude works, nor between auto mode's tries at a task.
+    private var canStart: Bool { !busy && auto?.now == nil }
+
+    private var autoNote: String {
+        if let a = auto {
+            if let u = a.until, a.active {
+                return "Waiting until \(TimeStamp.clock(Date(timeIntervalSince1970: u / 1000))), then it goes on."
+            }
+            if a.now != nil { return a.on ? "Doing them one after another. What needs you is skipped." : "Stops after this task." }
+            if a.on { return "Begins when Claude is done." }
+            if let w = a.why { return "Off: \(w)." }
+        }
+        return "All of them one after another, with no questions. For the night."
+    }
+
+    private var autoSwitch: some View {
+        Toggle(isOn: Binding(get: { auto?.on == true }, set: { on in run { await chat.setAuto(on) } })) {
+            HStack(spacing: 12) {
+                Image(systemName: auto?.active == true ? "moon.fill" : "moon")
+                    .font(.ui(17)).foregroundStyle(auto?.active == true ? Theme.accent : Theme.muted)
+                    .frame(width: 24)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Auto").font(.ui(16, .semibold)).foregroundStyle(Theme.text)
+                    Text(autoNote).font(.ui(13)).foregroundStyle(Theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        .toggleStyle(.switch)
+        .tint(Theme.accent.opacity(0.7))
+        .disabled(chat.todos.isEmpty && auto?.on != true)
+        .padding(14)
+        .background(Theme.raised, in: .rect(cornerRadius: 18, style: .continuous))
+        .accessibilityIdentifier("tasks.auto")
+    }
 
     var body: some View {
         List {
@@ -178,11 +217,14 @@ struct TaskList: View {
             }
             .padding(.top, 8)
             .plainRow()
+            if !openRouter { autoSwitch.plainRow() }
             ForEach(chat.todos) { t in
                 row(t)
                     .plainRow()
                     .swipeActions(edge: .trailing) {
-                        Button("Delete", systemImage: "trash", role: .destructive) { run { await chat.deleteTodo(t.id) } }
+                        if t.running != true {
+                            Button("Delete", systemImage: "trash", role: .destructive) { run { await chat.deleteTodo(t.id) } }
+                        }
                     }
             }
             .onMove { from, to in run { await chat.moveTodos(from: from, to: to) } }
@@ -236,6 +278,15 @@ struct TaskList: View {
                     } else if !t.text.isEmpty {
                         Text(t.text).font(.ui(16)).foregroundStyle(Theme.text).lineLimit(whole ? nil : 6)
                     }
+                    if t.follows == true {
+                        Label("Continues the previous one", systemImage: "arrow.turn.down.right")
+                            .font(.ui(13)).foregroundStyle(Theme.violet)
+                    }
+                    if let why = t.skipped {
+                        Text("Not done: \(why)").font(.ui(14)).foregroundStyle(Theme.attention)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("task.skipped")
+                    }
                     Text([t.date.map(\.short), t.attached].compactMap { $0 }.joined(separator: " · "))
                         .font(.ui(12.5)).foregroundStyle(Theme.faint).lineLimit(1).truncationMode(.middle)
                 }
@@ -251,7 +302,10 @@ struct TaskList: View {
                 }
             }
             HStack(spacing: 8) {
-                if t.starting == true {
+                if t.running == true {
+                    ProgressView().controlSize(.small).tint(Theme.accent)
+                    Text(auto?.until == nil ? "Claude is on it" : "It goes on later").font(.ui(13.5)).foregroundStyle(Theme.muted)
+                } else if t.starting == true {
                     ProgressView().controlSize(.small).tint(Theme.accent)
                     Text("Saving the notes, then it starts").font(.ui(13.5)).foregroundStyle(Theme.muted)
                 } else {
@@ -271,18 +325,23 @@ struct TaskList: View {
                     } label: {
                         Label("Start", systemImage: "play.fill")
                             .font(.ui(14, .semibold))
-                            .foregroundStyle(busy ? Theme.faint : Theme.accent)
+                            .foregroundStyle(canStart ? Theme.accent : Theme.faint)
                             .padding(.horizontal, 16)
                             .frame(height: 36)
                             .background(Theme.ground, in: Capsule())
                     }
                     .menuOrder(.fixed)
                     .buttonStyle(.plain)
-                    .disabled(busy)
+                    .disabled(!canStart)
                     .accessibilityIdentifier("task.start")
                     Spacer(minLength: 0)
                     Menu {
                         Button("Edit", systemImage: "pencil") { editing = t }
+                        if !openRouter, t.id != chat.todos.first?.id || t.follows == true {
+                            // Auto mode does it in the same session as the one above it.
+                            Toggle("Continues the previous one", systemImage: "arrow.turn.down.right", isOn: Binding(
+                                get: { t.follows == true }, set: { on in run { await chat.setTodoFollows(t.id, on) } }))
+                        }
                         Button("Delete", systemImage: "trash", role: .destructive) { run { await chat.deleteTodo(t.id) } }
                     } label: {
                         Image(systemName: "ellipsis")

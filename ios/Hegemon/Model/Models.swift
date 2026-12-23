@@ -136,6 +136,19 @@ struct BgTask: Codable, Equatable, Sendable, Identifiable {
     var started: Date? { start.map { Date(timeIntervalSince1970: $0 / 1000) } }
 }
 
+/// The tasks done one after another with nobody asked (backend/auto.go).
+struct AutoMode: Codable, Equatable, Sendable {
+    var on: Bool
+    /// Why it turned itself off.
+    var why: String?
+    /// The task being done. It can be there with `on` false: switched off, this one is finished.
+    var now: String?
+    /// Waiting till then (unix ms): a limit used up, or an error.
+    var until: Double?
+
+    var active: Bool { on || now != nil }
+}
+
 /// A task put aside for later in a chat, "Tasks" (backend/todos.go): Claude doesn't see it until
 /// it's started.
 struct Todo: Codable, Equatable, Sendable, Identifiable {
@@ -151,6 +164,12 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
     var secrets: Int?
     /// It begins when the running turn ends.
     var starting: Bool?
+    /// Auto mode is doing it.
+    var running: Bool?
+    /// Why auto mode left it undone.
+    var skipped: String?
+    /// It continues the task before it, in auto mode in the same session.
+    var follows: Bool?
 
     var date: Date? { created.map { Date(timeIntervalSince1970: $0 / 1000) } }
 
@@ -210,9 +229,10 @@ struct ChatMeta: Codable, Equatable, Sendable {
     var sessionCost: Double?
     var sessionTurns: Int?
     var sessionSince: Double?
+    var auto: AutoMode?
 
     enum CodingKeys: String, CodingKey {
-        case id, project, title, idea, created, updated, model, archived, pinned
+        case id, project, title, idea, created, updated, model, archived, pinned, auto
         case sessionCost = "session_cost", sessionTurns = "session_turns", sessionSince = "session_since"
         case modelId = "model_id", costUsd = "cost_usd"
         case contextTokens = "context_tokens", contextWindow = "context_window"
@@ -258,9 +278,10 @@ struct ChatSummary: Codable, Identifiable, Equatable, Sendable {
     var background: Int?
     /// How many tasks wait there (`Todo`).
     var todos: Int?
+    var auto: AutoMode?
 
     enum CodingKeys: String, CodingKey {
-        case id, project, title, idea, updated, model, status, activity, preview, waiting, running, archived, pinned, unread, background, todos
+        case id, project, title, idea, updated, model, status, activity, preview, waiting, running, archived, pinned, unread, background, todos, auto
         case modelId = "model_id"
     }
 

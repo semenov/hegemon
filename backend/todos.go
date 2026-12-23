@@ -28,6 +28,16 @@ type Todo struct {
 	Files    []FileRef `json:"files,omitempty"`
 	Secrets  int       `json:"secrets,omitempty"`
 	Starting bool      `json:"starting,omitempty"` // it begins when the running turn ends
+
+	// Auto mode (auto.go). It works on the task now; why it wasn't done, and whether something
+	// broke rather than Claude deciding so (then it's tried again when auto mode is next on).
+	Running bool   `json:"running,omitempty"`
+	Skipped string `json:"skipped,omitempty"`
+	Failed  bool   `json:"failed,omitempty"`
+	// It continues the task before it: the same session; Ready once that one is done.
+	Follows bool `json:"follows,omitempty"`
+	Ready   bool `json:"ready,omitempty"`
+	Tries   int  `json:"tries,omitempty"` // times sent: each message needs an ID of its own
 }
 
 // todoExtra is what's attached to a task, kept in a file of its own: too big for the app's list.
@@ -147,11 +157,12 @@ func addTodo(id string, body json.RawMessage) (status int, resp any) {
 	return 200, ok
 }
 
-// editTodo: PATCH /api/chats/:id/todos {id, text}.
+// editTodo: PATCH /api/chats/:id/todos {id, text} or {id, follows}.
 func editTodo(id string, body json.RawMessage) (int, any) {
 	var in struct {
-		ID   string `json:"id"`
-		Text string `json:"text"`
+		ID      string  `json:"id"`
+		Text    *string `json:"text"`
+		Follows *bool   `json:"follows"`
 	}
 	json.Unmarshal(body, &in)
 	c := getChat(id)
@@ -164,12 +175,23 @@ func editTodo(id string, body json.RawMessage) (int, any) {
 	if i < 0 {
 		return 404, errBody("No such task")
 	}
-	text := strings.TrimSpace(in.Text)
+	if c.todos[i].Running {
+		return 409, errBody("Claude is working on this task")
+	}
+	if in.Follows != nil {
+		c.todos[i].Follows, c.todos[i].Ready = *in.Follows, false
+	}
+	if in.Text == nil {
+		c.todosChanged()
+		return 200, map[string]bool{"ok": true}
+	}
+	text := strings.TrimSpace(*in.Text)
 	if t := c.todos[i]; text == "" && t.Pictures+len(t.Files)+t.Secrets == 0 {
 		return 400, errBody("Empty task")
 	}
 	if text != c.todos[i].Text {
 		c.todos[i].Text, c.todos[i].Title = text, ""
+		c.todos[i].Skipped, c.todos[i].Failed = "", false // the answer it was waiting for, likely
 		if needsTitle(text) {
 			go c.titleTodo(in.ID, text)
 		}
@@ -217,6 +239,9 @@ func deleteTodo(id, todo string) (int, any) {
 	if c.nextTodo != "" && c.nextTodo == todo {
 		return 409, errBody("This task is starting: stop Claude first")
 	}
+	if i := c.todoAt(todo); i >= 0 && c.todos[i].Running {
+		return 409, errBody("Claude is working on this task: stop it first")
+	}
 	if c.todoAt(todo) >= 0 {
 		if x, err := readTodoExtra(todo); err == nil {
 			dropSecrets(x.Secrets)
@@ -246,6 +271,11 @@ The user pressed Start on another task of this project, one they had put aside. 
 </hegemon-note>`
 
 func todoNote(t Todo) string {
+	if t.Skipped != "" {
+		return fmt.Sprintf(`<hegemon-note>
+The user put this task aside on %s. Auto mode took it while they were away and left it undone: %q. They have started it themselves now, and are here to answer.
+</hegemon-note>`, time.UnixMilli(t.Created).Format("Jan 2, 15:04"), t.Skipped)
+	}
 	return fmt.Sprintf(`<hegemon-note>
 The user put this task aside on %s, while you were on something else, and has started it now. The project may have changed since then.
 </hegemon-note>`, time.UnixMilli(t.Created).Format("Jan 2, 15:04"))
@@ -264,6 +294,10 @@ func startTodo(id string, body json.RawMessage) (int, any) {
 		return 404, errBody("No such chat")
 	}
 	c.mu.Lock()
+	if c.inAuto() {
+		c.mu.Unlock()
+		return 409, errBody("Auto mode is in the middle of a task: turn it off first")
+	}
 	i, busy, bg, talk := c.todoAt(in.ID), c.busy() || len(c.queued) > 0, len(c.state.Background), c.hasConversation()
 	c.mu.Unlock()
 	switch {
@@ -294,28 +328,59 @@ func (c *Chat) hasConversation() bool {
 
 // sendTodo sends the task as the user's message, and takes it off the list once it's sent. The
 // message has the task's id, so it can't go twice.
-func (c *Chat) sendTodo(todo string) (int, any) {
+func (c *Chat) sendTodo(todo string) (status int, resp any) {
 	c.mu.Lock()
 	i := c.todoAt(todo)
 	if i < 0 {
 		c.mu.Unlock()
 		return 404, errBody("No such task")
 	}
+	// In auto mode it stays in the list until Claude reports on it.
+	a := c.meta.Auto
+	auto := a != nil && (a.On || a.Now == todo)
+	c.todos[i].Tries++
 	t := c.todos[i]
+	if auto {
+		c.todos[i].Running, c.todos[i].Skipped, c.todos[i].Failed = true, "", false
+		clean := a.Clean || !c.hasConversation()
+		c.setAuto(func(a *Auto) { a.Now, a.Clean, a.Err, a.Until, a.Report, a.Said = todo, clean, "", 0, "", "" })
+		c.todosChanged()
+	}
 	c.mu.Unlock()
+	if auto {
+		defer func() {
+			if status != 200 {
+				c.mu.Lock()
+				// Not autoRelease: the count of failures (Tries) goes on.
+				c.setAuto(func(a *Auto) { a.Now = "" })
+				if i := c.todoAt(todo); i >= 0 {
+					c.todos[i].Running = false
+				}
+				c.todosChanged()
+				c.mu.Unlock()
+			}
+		}()
+	}
 	x, err := readTodoExtra(todo)
 	if err != nil {
 		return 500, errBody("Couldn't read what's attached to the task: " + err.Error())
 	}
-	in := messageIn{Text: t.Text, ClientID: t.ID, From: "From tasks", Images: x.Images, paths: x.Paths, secretIDs: x.Secrets, noLong: true}
+	msgID := t.ID
+	if t.Tries > 1 {
+		msgID = fmt.Sprintf("%s-%d", t.ID, t.Tries)
+	}
+	in := messageIn{Text: t.Text, ClientID: msgID, From: "From tasks", Images: x.Images, paths: x.Paths, secretIDs: x.Secrets, noLong: true}
 	for _, f := range t.Files {
 		in.Files = append(in.Files, fileIn{Name: f.Name, Size: f.Size})
 	}
 	if !strings.HasPrefix(t.Text, "/") { // nothing may go before a command
 		in.note = todoNote(t)
+		if auto {
+			in.note = autoNote(t)
+		}
 	}
-	status, resp := c.send(in)
-	if status == 200 {
+	status, resp = c.send(in)
+	if status == 200 && !auto {
 		c.mu.Lock()
 		c.removeTodo(todo)
 		c.mu.Unlock()

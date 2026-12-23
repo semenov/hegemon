@@ -121,6 +121,8 @@ type ChatMeta struct {
 	PromptRev  int   `json:"prompt_rev,omitempty"`
 	AnsweredAt int64 `json:"answered_at,omitempty"`
 	ReadAt     int64 `json:"read_at,omitempty"`
+	// Auto mode: the tasks one after another by themselves (auto.go).
+	Auto *Auto `json:"auto,omitempty"`
 }
 
 // session is the Claude session this chat talks to.
@@ -177,7 +179,8 @@ type Chat struct {
 	nextLocal    int
 	freshTask    string // start a new session with this once the turn ends (focus.go)
 	todos        []Todo
-	nextTodo     string // or with this task from the list (todos.go)
+	nextTodo     string     // or with this task from the list (todos.go)
+	autoMu       sync.Mutex // one autoStep at a time; taken before mu
 }
 
 const ringSize = 5000

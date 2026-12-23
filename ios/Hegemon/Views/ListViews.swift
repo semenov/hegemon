@@ -693,7 +693,11 @@ struct ChatRow: View {
                     if let n = chat.todos, n > 0 {
                         // Tasks put aside there (TaskList.swift).
                         HStack(spacing: 3) {
-                            Image(systemName: "checklist")
+                            if chat.auto?.active == true {
+                                Image(systemName: "moon.fill").foregroundStyle(Theme.accent)
+                            } else {
+                                Image(systemName: "checklist")
+                            }
                             Text("\(n)")
                         }
                             .font(.ui(12.5 * Self.k, .medium).monospacedDigit())
