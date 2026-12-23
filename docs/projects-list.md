@@ -139,10 +139,12 @@
   unseen by Claude, with its pictures, files and secrets (`todos/<id>.json`). "Tasks · N" above the
   composer opens the list (edit, drag, delete, Start), the chat's row shows the count. Todo in the code and the API: "task" is taken by
   background tasks and `freshTask`. Start is always the user's tap, once Claude is idle: after an
-  answer they often go on with it. It opens a new session: one more turn in the old one saves the notes
+  answer they often go on with it. In a new session: one more turn in the old one saves the notes
   (`saveNote`, `nextTodo`), then `runFresh` sends the task, "From tasks"; Stop, an error or another
-  message in between leaves it in the list. "Start in this conversation" is in the row's menu. With
-  nothing to save it starts at once. One after another, never two at a time in a folder (worktrees
+  message in between leaves it in the list. With nothing to save it starts at once. Start asks where each time, a menu:
+  "Continue here" or "New session" (the user asked, Dec 23: a task is often a follow-up to the current
+  one, and a new session doesn't know what "this" is). Until then Start was always a new session. Declined
+  the same day: Claude deciding by itself in the turn that saves the notes. One after another, never two at a time in a folder (worktrees
   were declined, above). Something urgent stays Stop and write, as the user does.
   Talked over the same day and put off: a control chat over all projects (hands out tasks, gets result
   cards back; about 1-2% of the weekly limit, against 10-20% for one that runs work by itself), a task

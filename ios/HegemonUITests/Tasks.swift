@@ -70,7 +70,14 @@ final class Tasks: XCTestCase {
         XCTAssertTrue(first.waitForNonExistence(timeout: 5))
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: app.buttons["task.start"].firstMatch)
         XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 60), .completed)
+        // Start asks where: TOWER_HERE=1 goes on in this conversation.
         app.buttons["task.start"].firstMatch.tap()
+        let here = env["TOWER_HERE"] != nil
+        let choice = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", here ? "Continue here" : "New session")).firstMatch
+        XCTAssertTrue(choice.waitForExistence(timeout: 5), app.debugDescription)
+        sleep(1)
+        shot("choice")
+        choice.tap()
         sleep(2)
         shot("starting")
         XCTAssertTrue(open.waitForNonExistence(timeout: 120), "the task didn't start")

@@ -172,7 +172,7 @@ struct TaskList: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Tasks").font(.ui(22, .semibold)).foregroundStyle(Theme.text)
                 Text(busy ? "Claude is working. You can start a task when it's done."
-                     : "Start opens a new session. Claude first saves what matters from this one to the project's notes.")
+                     : "Start one in a new session, or go on with it in this conversation.")
                     .font(.ui(14)).foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -255,7 +255,20 @@ struct TaskList: View {
                     ProgressView().controlSize(.small).tint(Theme.accent)
                     Text("Saving the notes, then it starts").font(.ui(13.5)).foregroundStyle(Theme.muted)
                 } else {
-                    Button { start(t, here: false) } label: {
+                    // The user chooses each time (they asked, Dec 23): a task is often a follow-up, and
+                    // a new session knows nothing of what it's about.
+                    Menu {
+                        Button { start(t, here: true) } label: {
+                            Text("Continue here")
+                            Text("Claude remembers this conversation")
+                            Image(systemName: "text.bubble")
+                        }
+                        Button { start(t, here: false) } label: {
+                            Text("New session")
+                            Text("Claude saves its notes and starts fresh")
+                            Image(systemName: "sparkles")
+                        }
+                    } label: {
                         Label("Start", systemImage: "play.fill")
                             .font(.ui(14, .semibold))
                             .foregroundStyle(busy ? Theme.faint : Theme.accent)
@@ -263,12 +276,12 @@ struct TaskList: View {
                             .frame(height: 36)
                             .background(Theme.ground, in: Capsule())
                     }
+                    .menuOrder(.fixed)
                     .buttonStyle(.plain)
                     .disabled(busy)
                     .accessibilityIdentifier("task.start")
                     Spacer(minLength: 0)
                     Menu {
-                        Button("Start in this conversation", systemImage: "text.bubble") { start(t, here: true) }.disabled(busy)
                         Button("Edit", systemImage: "pencil") { editing = t }
                         Button("Delete", systemImage: "trash", role: .destructive) { run { await chat.deleteTodo(t.id) } }
                     } label: {
