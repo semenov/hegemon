@@ -225,16 +225,33 @@ func setPushToken(pub []byte, token, env string) {
 // The chat's lock is held in these; notify itself doesn't block.
 
 func (c *Chat) notifyAnswer(turn *Item) {
-	body := ""
+	body, short, asks := "", "The answer is ready", false
 	if turn.Error != "" {
-		body = "Error: " + turn.Error
+		body, short = "Error: "+turn.Error, "An error"
 	} else {
+		if _, replies := splitReplies(c.lastAnswer()); len(replies) > 0 {
+			short, asks = "Claude has a question", true
+		}
 		body = pushPreview(c.lastAnswer())
 		if body == "" {
 			body = "Done"
 		}
 	}
-	notify(pushNote{Chat: c.meta.ID, Title: c.name(), Body: body})
+	notifyIf(asks, pushNote{Chat: c.meta.ID, Title: c.name(), Body: body}, short)
+}
+
+// notifyIf sends what the settings let through. asks: Claude can't go on without the user (a
+// question, also one at the end of an answer, or it stopped); else it's an answer. short is said
+// instead of the text when the user wants none on the lock screen.
+func notifyIf(asks bool, n pushNote, short string) {
+	s := settings()
+	if !(asks && s.PushWaiting || !asks && s.PushAnswers) {
+		return
+	}
+	if !s.PushText {
+		n.Body = short
+	}
+	notify(n)
 }
 
 func notifyWaiting(c *Chat, it *Item) {
@@ -242,7 +259,7 @@ func notifyWaiting(c *Chat, it *Item) {
 	if body == "" {
 		body = toolActivity(it.Tool, it.Input)
 	}
-	notify(pushNote{Chat: c.meta.ID, Title: c.name(), Body: "Waiting for you: " + body})
+	notifyIf(true, pushNote{Chat: c.meta.ID, Title: c.name(), Body: "Waiting for you: " + body}, "Waiting for you")
 }
 
 // lastAnswer is the last text of the main conversation since the last user message.

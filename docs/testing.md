@@ -25,7 +25,7 @@ Debug launch args (Debug builds only): `-pairLink <link>`, `-openChat <id>|draft
 `-demoKeyboard YES` (opens then closes the keyboard, for recording), `-demoPaste <text>` (the pairing screen's field filled; the app must be unpaired), `-demoPicker YES` (keyboard,
 then the attach panel, then closes it), `-demoAttach YES` (two generated pictures in the composer; `-demoFile YES` adds a text file,
 `-demoSend YES` sends them with `-demoText <text>`), `-demoViewer YES` (opens a
-message's picture full screen), `-demoCopy YES` (prints the
+message's picture full screen), `-demoSettings YES` (the settings open), `-demoCopy YES` (prints the
 clipboard plain text and HTML for the last answer). `TOWER_DEBUG=1` on the server logs requests
 and pushes.
 

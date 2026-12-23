@@ -121,6 +121,8 @@ func callAPI(req rpcRequest) (status int, body any) {
 		return startTodo(id, req.Body)
 	case "POST chats :id auto":
 		return switchAuto(id, req.Body)
+	case "PATCH settings":
+		return patchSettings(req.Body)
 	case "GET commands":
 		return 200, commandsFor(u.Query().Get("project"))
 	}
@@ -301,9 +303,7 @@ func chatMadeBy(clientID string) (Summary, bool) {
 
 // startChat makes a chat (its folder is there already) and sends it the first message.
 func startChat(meta ChatMeta, in messageIn, model string) (int, any) {
-	if model == "" {
-		model = conf().Model
-	}
+	model = newChatModel(model)
 	now := time.Now()
 	meta.ID, meta.Created, meta.Updated, meta.Model = newUUID(), now, now, model
 	if isOC(model) {
@@ -442,8 +442,16 @@ func (c *Chat) send(in messageIn) (status int, resp any) {
 	if in.note != "" {
 		content = append(content, map[string]any{"type": "text", "text": in.note})
 	}
-	if c.meta.Started && c.meta.ContextTokens > longContext && !command && !in.noLong {
-		content = append(content, map[string]any{"type": "text", "text": longNote(c.meta.ContextTokens)})
+	if c.meta.Started && !command && !in.noLong {
+		if long := longNote(c.meta.ContextTokens, settings()); long != "" {
+			content = append(content, map[string]any{"type": "text", "text": long})
+		}
+	}
+	told := c.meta.Told
+	if !command {
+		if told = c.choices(); told != c.meta.Told {
+			content = append(content, map[string]any{"type": "text", "text": choicesNote(c.meta.Told, told)})
+		}
 	}
 	note := c.needsNote() && !command
 	if note {
@@ -465,6 +473,7 @@ func (c *Chat) send(in messageIn) (status int, resp any) {
 	if handoff {
 		c.meta.Handoff = ""
 	}
+	c.meta.Told = told
 	if note || !c.meta.Started { // told, or a new session, which starts with the prompt as it is
 		c.meta.PromptRev = promptRev
 	}
@@ -673,6 +682,7 @@ func (c *Chat) startOver() {
 		c.meta.Session = "" // the next message starts a new opencode session
 	}
 	c.meta.Started = false
+	c.meta.Told = choices{}
 	c.meta.ContextTokens = 0
 	c.put(&Item{ID: c.newID("n"), Kind: "fresh", Text: freshText})
 	c.emitMeta()

@@ -301,7 +301,7 @@ func decideNote(t Todo, tokens int) string {
 
 First decide where to do it, by yourself: don't ask the user, and don't explain the choice.
 - Here, if it continues this conversation or leans on what was said in it. Then just do it.
-- In a new session, if it has little to do with this conversation, or the conversation is already long (over 100k tokens; it's %s now) and the task is more than a small follow-up. Then don't start on it. Save to the project's notes what a later session needs and isn't there yet, briefly (if the project commits its notes, commit only them), and run
+- In a new session, if it has little to do with this conversation, or the conversation is already long (over %s tokens; it's %s now) and the task is more than a small follow-up. Then don't start on it. Save to the project's notes what a later session needs and isn't there yet, briefly (if the project commits its notes, commit only them), and run
 
 hegemon fresh <<'EOF'
 <what the task needs from this conversation: what "this" or "that" in it means, decisions, files, what's unfinished; or "Nothing">
@@ -309,7 +309,7 @@ EOF
 
 and end your turn with one short sentence. The app sends the task there itself, word for word and with its attachments, along with that text.
 If you can't tell, take the new session with a good explanation. If the command is refused, do the task here.
-</hegemon-note>`, shortTokens(tokens))
+</hegemon-note>`, shortTokens(settings().LongFrom), shortTokens(tokens))
 }
 
 // heldTodo is a task sent into the conversation, off the list, that may still move to a new session.
@@ -376,7 +376,8 @@ func (t Todo) message(x todoExtra) messageIn {
 	return in
 }
 
-// startTodo: POST /api/chats/:id/starttodo {id, here}. Without "here" Claude decides where
+// startTodo: POST /api/chats/:id/starttodo {id, here}. Without "here" (and with nothing else in the
+// settings) Claude decides where
 // (decideTodo); true is this conversation; false a new session, after one more turn in the old one
 // for its notes (and so for an OpenRouter chat, which has no `hegemon fresh`, and a command, which
 // nothing may be said before).
@@ -386,6 +387,10 @@ func startTodo(id string, body json.RawMessage) (int, any) {
 		Here *bool  `json:"here"`
 	}
 	json.Unmarshal(body, &in)
+	if how := settings().StartTask; in.Here == nil && how != "auto" {
+		here := how == "here"
+		in.Here = &here
+	}
 	c := getChat(id)
 	if c == nil {
 		return 404, errBody("No such chat")

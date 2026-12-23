@@ -35,6 +35,9 @@ func emptyState(t *testing.T) {
 		for _, f := range files {
 			os.RemoveAll(filepath.Join(stateDir, f.Name()))
 		}
+		settingsMu.Lock()
+		settingsNow = nil
+		settingsMu.Unlock()
 	}
 	clean()
 	t.Cleanup(clean)

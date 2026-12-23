@@ -106,6 +106,7 @@ func (c *Chat) switchEngine(model, label string) (int, any) {
 	}
 	c.meta.Model, c.meta.ModelID = model, ""
 	c.meta.Started = false
+	c.meta.Told = choices{}
 	c.meta.ContextTokens, c.meta.ContextWindow = 0, 0
 	where := "Claude Code"
 	if isOC(model) {

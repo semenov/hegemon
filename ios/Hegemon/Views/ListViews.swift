@@ -183,6 +183,7 @@ struct ChatListView: View {
     @AppStorage("showAllProjects") private var showAll = false
     @State private var query = ""
     @State private var about: About?
+    @State private var settings = false
     @State private var actionError: String?
     #if targetEnvironment(macCatalyst)
     private let background = Theme.sidebar
@@ -255,12 +256,19 @@ struct ChatListView: View {
         }
         #endif
         .toolbar { toolbar }
-        .task { if store.projects.isEmpty { await store.loadProjects() } }
+        .task {
+            #if DEBUG
+            if UserDefaults.standard.bool(forKey: "demoSettings") { settings = true } // -demoSettings YES: for the Mac, where tests can't click
+            #endif
+            if store.projects.isEmpty { await store.loadProjects() }
+        }
         .alert("Couldn't do that", isPresented: Binding(get: { actionError != nil }, set: { if !$0 { actionError = nil } })) {
             Button("OK") {}
         } message: {
             Text(actionError ?? "")
         }
+        // The store by hand: a sheet doesn't get it from the environment on the Mac.
+        .sheet(isPresented: $settings) { SettingsSheet().environment(store) }
         .sheet(item: $about) { a in
             ProjectSheet(name: a.name, sketch: a.sketch) { route in
                 about = nil
@@ -415,16 +423,14 @@ struct ChatListView: View {
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
             ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    if let mac = store.mac { Text("Paired with \(mac.name)") }
-                    if let l = store.limits, let f = l.fiveHour {
-                        Text("5-hour limit: \(Int(f * 100))% used")
-                        if let w = l.week { Text("Week: \(Int(w * 100))% used") }
-                    }
-                    Button(role: .destructive) { store.unpair() } label: { Label("Forget this Mac", systemImage: "xmark.circle") }
+                Button {
+                    Haptics.tap()
+                    settings = true
                 } label: {
-                    Image(systemName: "ellipsis.circle").foregroundStyle(Theme.muted)
+                    Image(systemName: "gearshape").foregroundStyle(Theme.muted)
                 }
+                .accessibilityLabel("Settings")
+                .accessibilityIdentifier("list.settings")
             }
     }
 
@@ -837,7 +843,9 @@ struct DraftChatView: View {
     @Environment(AppStore.self) private var store
     let project: String
     @Binding var path: [Route]
-    @State private var model = ""
+    /// The model picked here ("" the default); nil: the one from the settings.
+    @State private var picked: String?
+    private var model: String { picked ?? store.settings?.model ?? "" }
     @State private var sending = false
     @State private var error: String?
     @State private var about = false
@@ -881,7 +889,7 @@ struct DraftChatView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             Composer(project: isPlanning ? Self.planning : name, busy: false, autofocus: autofocus, onSend: { text, images, files, secrets in
                 start(text, images, files, secrets)
-            }, model: (model, Models.label((model, nil), list: store.models), { model = $0 }))
+            }, model: (model, Models.label((model, nil), list: store.models), { picked = $0 }))
             .disabled(sending)
             .readable()
             #if targetEnvironment(macCatalyst)
@@ -920,7 +928,9 @@ struct DraftChatView: View {
                 var refs: [[String: Any]] = []
                 for f in files { refs.append(try await store.upload(f)) }
                 body["files"] = refs
-                if !model.isEmpty { body["model"] = model }
+                // "default" is over the settings' model; a server without settings doesn't know the word.
+                if let picked, !picked.isEmpty { body["model"] = picked }
+                else if picked != nil, store.settings != nil { body["model"] = "default" }
                 let data = try await store.call("POST", "/api/chats", body: body, timeout: files.isEmpty ? 40 : 300)
                 let s = try Coding.decoder.decode(ChatSummary.self, from: data)
                 Haptics.send()

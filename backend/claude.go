@@ -182,7 +182,7 @@ func (c *Chat) procExited(p *claudeProc, err error) {
 		}
 		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: msg, State: "error"})
 		if wasBusy && !c.inAuto() { // auto mode has Claude go on by itself
-			notify(pushNote{Chat: c.meta.ID, Title: c.name(), Body: msg})
+			notifyIf(true, pushNote{Chat: c.meta.ID, Title: c.name(), Body: msg}, "Claude stopped unexpectedly")
 		}
 	} else if wasBusy {
 		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "Stopped"})
@@ -765,6 +765,7 @@ func (c *Chat) onSystem(d *streamLine) {
 		// that one and not the conversation before it.
 		if d.SessionID != "" && d.SessionID != c.session() {
 			c.meta.Session = d.SessionID
+			c.meta.Told = choices{}
 			c.meta.ContextTokens = 0
 			c.put(&Item{ID: c.newID("n"), Kind: "fresh", Text: freshText})
 			c.emitMeta()
@@ -783,6 +784,7 @@ func (c *Chat) onSystem(d *streamLine) {
 		c.state.ThinkingTokens = d.EstimatedTokens
 		c.emitState()
 	case "compact_boundary":
+		c.meta.Told = choices{} // the note may not be in the summary: said again if it still holds
 		text := "Conversation compacted"
 		if m := d.CompactMetadata; m != nil && m.PreTokens > 0 {
 			text += fmt.Sprintf(": %s → %s tokens", shortTokens(m.PreTokens), shortTokens(m.PostTokens))

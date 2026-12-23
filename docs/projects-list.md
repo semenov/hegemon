@@ -106,6 +106,29 @@
   `MovedLink` taps the link (`TEST_RUNNER_TOWER_CHAT=<a chat a task was moved from>`, `TEST_RUNNER_TOWER_TO=<the other's name>`). To see the offer for a long
   chat on a scratch server, set `meta.context_tokens` in its file (`docs/testing.md`).
 
+- Settings (`backend/settings.go`, `Views/SettingsSheet.swift`; the user asked, Dec 23: to switch themselves whether
+  Claude asks about a new session when a new task comes up; what else is in it is our choice, not theirs yet): the gear over the
+  list, in place of the "…" menu, whose lines (the Mac, the limits, Forget this Mac, now confirmed) are at its end.
+  One set for all devices, `settings.json` in the state folder, sent with the list (`settings`), changed one at a time by
+  `PATCH /api/settings`; a server from before sends none, and the panel says so.
+  - A new task in a long chat: ask, start fresh without asking, stay. The system prompt has Claude offer only when a
+    message comes with `longNote`, so "stay" is no note, and "fresh" another text of it (`freshNote`). A chat is long from: 100k tokens, or as set.
+  - Work for another project: ask, or do it here. Quick replies: on, off. The system prompt always describes the
+    defaults (it can't change in a session under way: `promptRev`), so these go as a note before the next message
+    (`choicesNote`); `meta.Told` is what the session was told, emptied by a new session and by a compact.
+    Changing the text of the prompts there: look whether these notes still fit.
+  - Start on a task: Claude decides, a new session, here; the task's details still override it.
+  - The model for new chats (Claude's only: a task moved to a new chat needs `hegemon` there). The draft's pill shows
+    it; "Default" picked by hand goes as `default`.
+  - Notifications: "Claude needs you" (a question, also an answer that ends with quick replies, or it stopped), answers,
+    and whether the text shows.
+  Thought of and left out: the permission mode (a slip there is unsafe), how long an idle Claude stays up, dictation's engine, text size
+  (`Fonts.scale` is fixed at launch), different notifications per device.
+  Tried with real Claude on a scratch server: fresh by itself, another project's work done here, quick replies off, the model. Not tried: a real push with the
+  settings changed, the "long from" and "Start on a task" choices beyond the unit tests and code.
+  `TestSettings*`, `TestChoicesTold`, `TestLongNote`; `SettingsScreen` drives it on a scratch server (`TEST_RUNNER_TOWER_LOOK=1` only
+  looks); `-demoSettings YES` opens it at launch (the Mac).
+
 - Planning (`backend/planning.go`; the user asked, Dec 23: while Claude works in a project's chat there was
   nowhere to talk over a new idea, whether it's worth doing and how): one lasting chat in ~/Dev itself
   (`meta.Project` is ""; `isPlanning`), always the list's first row, before its first message too

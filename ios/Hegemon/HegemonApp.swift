@@ -77,9 +77,12 @@ enum MacWindow {
         // -shot <path>: writes the window to a PNG every 2 s (screencapture needs a permission).
         if let path = UserDefaults.standard.string(forKey: "shot") {
             Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { _ in
-                guard let w = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first else { return }
-                let img = UIGraphicsImageRenderer(bounds: w.bounds).image { ctx in w.layer.render(in: ctx.cgContext) }
-                try? img.pngData()?.write(to: URL(fileURLWithPath: path))
+                // All of them, the app behind others too (no key window then). Sheets on the Mac aren't among them.
+                let all = UIApplication.shared.connectedScenes.flatMap { ($0 as? UIWindowScene)?.windows ?? [] }
+                for (i, w) in all.enumerated() {
+                    let img = UIGraphicsImageRenderer(bounds: w.bounds).image { ctx in w.layer.render(in: ctx.cgContext) }
+                    try? img.pngData()?.write(to: URL(fileURLWithPath: i == 0 ? path : path.replacingOccurrences(of: ".png", with: "-\(i).png")))
+                }
             }
         }
         #endif

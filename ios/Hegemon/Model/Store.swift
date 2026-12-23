@@ -17,6 +17,10 @@ final class AppStore {
     var listLoaded = false
     var limits: Limits?
     var balance: Balance?
+    /// The settings on the Mac; nil from a server that doesn't have them yet.
+    var settings: ServerSettings?
+    /// Changes on their way: a list sent before them would put the old value back for a moment.
+    @ObservationIgnored private var settingsSaving = 0
     var projects: [Project] = []
     /// The models Claude Code offers on the Mac.
     var models: [ModelInfo] = []
@@ -356,6 +360,24 @@ final class AppStore {
         return try? JSONDecoder().decode(FolderInfo.self, from: data)
     }
 
+    // MARK: Settings (settings.go)
+
+    /// Changes one setting, here at once and on the Mac; put back if the Mac doesn't take it.
+    func set<T: Equatable>(_ key: WritableKeyPath<ServerSettings, T>, _ name: ServerSettings.CodingKeys, _ value: T) async -> String? {
+        guard let old = settings?[keyPath: key], old != value else { return nil }
+        settings?[keyPath: key] = value
+        settingsSaving += 1
+        defer { settingsSaving -= 1 }
+        do {
+            let data = try await call("PATCH", "/api/settings", body: [name.rawValue: value])
+            if settingsSaving == 1, let s = try? JSONDecoder().decode(ServerSettings.self, from: data) { settings = s }
+            return nil
+        } catch {
+            settings?[keyPath: key] = old
+            return error.localizedDescription
+        }
+    }
+
     // MARK: Pairing
 
     func pair(_ link: PairLink) async throws {
@@ -370,6 +392,7 @@ final class AppStore {
         listenTask?.cancel()
         mac = m
         chats = []
+        settings = nil
         listLoaded = false
         start()
     }
@@ -401,6 +424,7 @@ final class AppStore {
             if reload { Task { await loadProjects() } }
             if let lim = l.limits { limits = lim }
             if let b = l.balance { balance = b }
+            if settingsSaving == 0, l.settings != settings { settings = l.settings }
             listLoaded = true
         case "snap":
             do {

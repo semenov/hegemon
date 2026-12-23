@@ -118,9 +118,11 @@ type ChatMeta struct {
 	// The conversation so far for the next message, after a switch to the other engine (handoff.go).
 	Handoff string `json:"handoff,omitempty"`
 	// The revision of our system prompt Claude's session knows (promptRev, replies.go).
-	PromptRev  int   `json:"prompt_rev,omitempty"`
-	AnsweredAt int64 `json:"answered_at,omitempty"`
-	ReadAt     int64 `json:"read_at,omitempty"`
+	PromptRev int `json:"prompt_rev,omitempty"`
+	// The user's settings Claude's session was told of (settings.go).
+	Told       choices `json:"told,omitzero"`
+	AnsweredAt int64   `json:"answered_at,omitempty"`
+	ReadAt     int64   `json:"read_at,omitempty"`
 	// Auto mode: the tasks one after another by themselves (auto.go).
 	Auto *Auto `json:"auto,omitempty"`
 }

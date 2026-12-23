@@ -35,6 +35,11 @@ checks only plain Return. Iterate on a test with `xcodebuild build-for-testing` 
 Catalyst'`), but they share the app's settings: back them up (`defaults export ai.semenov.hegemon`)
 before pairing it with a scratch server, and import them after.
 
+The probe log is `~/Library/Logs/hegemon-app.log` there: in ~/Documents macOS asks before the app may open it, and a
+newly installed app hung at launch with no window (Dec 23). Don't read `~/Documents/probe.log` from a shell either: it hangs the same way.
+`-shot <path>.png` works while the app is behind others too. A sheet isn't among the scene's windows, so it isn't in the picture; the
+log says when it opens (`window: key _UIBridgedPresentationWindow`). The settings panel was checked only so: it opens and doesn't crash, its look there wasn't seen.
+
 ## Mac audit, Dec 23 (nothing fixed yet)
 
 The user asked for an analysis of how convenient the Mac app is, before any change to the interface. The list below

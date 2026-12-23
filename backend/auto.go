@@ -208,7 +208,7 @@ func (c *Chat) autoEnd(why string) {
 		c.meta.Handoff = "<hegemon-note>\nAuto mode did the user's tasks one after another, each in a session of its own. It's over, and the user is back. The app showed them this summary:\n\n" + text + "\n</hegemon-note>"
 	}
 	c.scheduleSave()
-	notify(pushNote{Chat: c.meta.ID, Title: c.name(), Body: head + "\n" + pushPreview(strings.Join(lines, "\n"))})
+	notifyIf(false, pushNote{Chat: c.meta.ID, Title: c.name(), Body: head + "\n" + pushPreview(strings.Join(lines, "\n"))}, "Auto mode is done")
 }
 
 // autoTurnEnded: a turn of the chat ended, with an error or by Stop perhaps. Caller holds c.mu

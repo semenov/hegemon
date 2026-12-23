@@ -46,10 +46,19 @@ func focusNote(prompt string) string {
 	return "<hegemon-note>\nNew in the app, from now on (don't mention this note):\n\n" + prompt + "\n</hegemon-note>"
 }
 
-// longContext is where a chat counts as long: the app's ContextLevel leaves green there.
+// longContext is where a chat counts as long, unless the settings say otherwise: the app's
+// ContextLevel leaves green there.
 const longContext = 100_000
 
-func longNote(tokens int) string {
+// longNote goes with a message to a long chat; "" for nothing to say. The system prompt has Claude
+// offer a new session only when there's a note, so "stay" is simply no note.
+func longNote(tokens int, s Settings) string {
+	if tokens <= s.LongFrom || s.NewTask == "stay" {
+		return ""
+	}
+	if s.NewTask == "fresh" {
+		return fmt.Sprintf(freshNote, shortTokens(tokens))
+	}
 	return fmt.Sprintf("<hegemon-note>This conversation is long now: %s tokens.</hegemon-note>", shortTokens(tokens))
 }
 

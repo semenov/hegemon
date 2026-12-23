@@ -352,7 +352,41 @@ struct Limits: Codable, Equatable, Sendable {
 
 /// Pushed by the Mac.
 struct PushHeader: Decodable { let t: String; let chat: String? }
-struct ListPush: Decodable { let chats: [ChatSummary]; let limits: Limits?; let balance: Balance? }
+struct ListPush: Decodable { let chats: [ChatSummary]; let limits: Limits?; let balance: Balance?; let settings: ServerSettings? }
+
+/// The settings kept on the Mac, the same for every device (settings.go there says what each does).
+/// What's missing or unknown takes its default: the list they come with must not fail over them.
+struct ServerSettings: Codable, Equatable, Sendable {
+    var newTask = "ask"        // ask | fresh | stay
+    var longFrom = 100_000
+    var otherProject = "ask"   // ask | here
+    var startTask = "auto"     // auto | new | here
+    var quickReplies = true
+    var model = ""             // for new chats; "" is Claude Code's default
+    var pushAnswers = true
+    var pushWaiting = true
+    var pushText = true
+
+    enum CodingKeys: String, CodingKey {
+        case newTask = "new_task", longFrom = "long_from", otherProject = "other_project", startTask = "start_task"
+        case quickReplies = "quick_replies", model, pushAnswers = "push_answers", pushWaiting = "push_waiting", pushText = "push_text"
+    }
+
+    init() {}
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        func get<T: Decodable>(_ k: CodingKeys, _ d: T) -> T { (try? c.decodeIfPresent(T.self, forKey: k)) ?? d }
+        newTask = get(.newTask, newTask)
+        longFrom = get(.longFrom, longFrom)
+        otherProject = get(.otherProject, otherProject)
+        startTask = get(.startTask, startTask)
+        quickReplies = get(.quickReplies, quickReplies)
+        model = get(.model, model)
+        pushAnswers = get(.pushAnswers, pushAnswers)
+        pushWaiting = get(.pushWaiting, pushWaiting)
+        pushText = get(.pushText, pushText)
+    }
+}
 
 /// What is left on the OpenRouter account (balance.go): OpenRouter chats show it where Claude's
 /// show the 5-hour limit.

@@ -1,0 +1,181 @@
+package main
+
+import (
+	"encoding/json"
+	"log"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+)
+
+// Settings (the user asked, Dec 23): what they'd like to switch themselves, first of all whether
+// Claude asks about a new session when a new task comes up in a long chat. One set for all devices,
+// kept in settings.json in the state folder, sent with the list; the app changes them one at a time
+// (PATCH /api/settings). config.json stays what is set up once, by hand.
+//
+// They take effect at the next message, in chats that already go on too. Claude's system prompt
+// can't change there (promptRev, replies.go), so it always describes the defaults, and what
+// differs is said in a note with a message (longNote, choicesNote).
+
+type Settings struct {
+	// A new task in a long chat: "ask" offers a new session, "fresh" starts one without asking,
+	// "stay" goes on in the same.
+	NewTask string `json:"new_task"`
+	// From how many tokens a chat is long.
+	LongFrom int `json:"long_from"`
+	// Work that belongs to another project: "ask" offers to move it, "here" does it where it was asked.
+	OtherProject string `json:"other_project"`
+	// Start on a task in the list: "auto" is Claude's choice (decideTodo), "new" a new session,
+	// "here" the current one. The task's details can still say otherwise.
+	StartTask string `json:"start_task"`
+	// Buttons with possible answers under a question (replies.go).
+	QuickReplies bool `json:"quick_replies"`
+	// Claude's model for new chats; "" is Claude Code's default (or config.json's).
+	Model string `json:"model"`
+	// Notifications: an answer is ready; Claude asks something or stopped; with the text, or only
+	// the chat's name.
+	PushAnswers bool `json:"push_answers"`
+	PushWaiting bool `json:"push_waiting"`
+	PushText    bool `json:"push_text"`
+}
+
+func defaultSettings() Settings {
+	return Settings{NewTask: "ask", LongFrom: longContext, OtherProject: "ask", StartTask: "auto",
+		QuickReplies: true, PushAnswers: true, PushWaiting: true, PushText: true}
+}
+
+var (
+	settingsMu  sync.Mutex
+	settingsNow *Settings
+)
+
+func settingsPath() string { return filepath.Join(stateDir, "settings.json") }
+
+// settings never blocks for long: it's called with a chat's lock held.
+func settings() Settings {
+	settingsMu.Lock()
+	defer settingsMu.Unlock()
+	return loadSettings()
+}
+
+// loadSettings: caller holds settingsMu.
+func loadSettings() Settings {
+	if settingsNow == nil {
+		s := defaultSettings() // what the file doesn't have stays as it is here
+		if data, err := os.ReadFile(settingsPath()); err == nil {
+			if err := json.Unmarshal(data, &s); err != nil || s.wrong() != "" {
+				log.Printf("settings: %s can't be used (%v %s): the defaults", settingsPath(), err, s.wrong())
+				s = defaultSettings()
+			}
+		}
+		settingsNow = &s
+	}
+	return *settingsNow
+}
+
+// wrong names the first setting with a value that isn't one of its own.
+func (s Settings) wrong() string {
+	one := func(v string, of ...string) bool {
+		for _, o := range of {
+			if v == o {
+				return true
+			}
+		}
+		return false
+	}
+	switch {
+	case !one(s.NewTask, "ask", "fresh", "stay"):
+		return "new_task"
+	case s.LongFrom < 20_000 || s.LongFrom > 1_000_000:
+		return "long_from"
+	case !one(s.OtherProject, "ask", "here"):
+		return "other_project"
+	case !one(s.StartTask, "auto", "new", "here"):
+		return "start_task"
+	case isOC(s.Model) || strings.HasPrefix(s.Model, "-"):
+		return "model" // a task moved to a new chat needs Claude there
+	}
+	return ""
+}
+
+// patchSettings changes the settings the body has, and leaves the rest.
+func patchSettings(body json.RawMessage) (int, any) {
+	settingsMu.Lock()
+	s := loadSettings()
+	if err := json.Unmarshal(body, &s); err != nil {
+		settingsMu.Unlock()
+		return 400, errBody("bad request")
+	}
+	if s.Model == "default" {
+		s.Model = ""
+	}
+	if w := s.wrong(); w != "" {
+		settingsMu.Unlock()
+		return 400, errBody("No such value for " + w)
+	}
+	data, _ := json.MarshalIndent(s, "", "  ")
+	tmp := settingsPath() + ".new"
+	err := os.WriteFile(tmp, data, 0o600)
+	if err == nil {
+		err = os.Rename(tmp, settingsPath())
+	}
+	if err != nil {
+		settingsMu.Unlock()
+		return 500, errBody("Couldn't save the settings: " + err.Error())
+	}
+	settingsNow = &s
+	settingsMu.Unlock()
+	log.Printf("settings: %s", body)
+	listChanged() // the other devices
+	return 200, s
+}
+
+// newChatModel is the model of a chat started without one; "default" is Claude Code's own,
+// picked by hand over the setting.
+func newChatModel(asked string) string {
+	switch asked {
+	case "default":
+		return ""
+	case "":
+		if m := settings().Model; m != "" {
+			return m
+		}
+		return conf().Model
+	}
+	return asked
+}
+
+// choices are the settings Claude has to be told, as differences from its system prompt. A chat
+// remembers which its session was told (meta.Told); the zero value is the prompt as it is.
+type choices struct {
+	Here  bool `json:"here,omitempty"`  // other projects' work is done here, without asking
+	Plain bool `json:"plain,omitempty"` // no quick replies
+}
+
+// choices for this chat. Caller holds c.mu.
+func (c *Chat) choices() choices {
+	s := settings()
+	return choices{Here: s.OtherProject == "here" && !c.isPlanning(), Plain: !s.QuickReplies}
+}
+
+// choicesNote tells Claude what changed between what it was told and now.
+func choicesNote(told, now choices) string {
+	var out []string
+	switch {
+	case now.Here && !told.Here:
+		out = append(out, "Work that belongs to another project: don't offer to move it to that project's chat any more, do it here without asking. Move it with `hegemon handoff` only when the user asks for that themselves.")
+	case !now.Here && told.Here:
+		out = append(out, "Work that belongs to another project: offer to move it again before you start on it, as the system prompt says.")
+	}
+	switch {
+	case now.Plain && !told.Plain:
+		out = append(out, "Quick replies are off: don't end messages with the list of possible replies (the items with an arrow), whatever the system prompt says. Ask in plain text.")
+	case !now.Plain && told.Plain:
+		out = append(out, "Quick replies are on again: end a message that asks something with the list of possible replies, as the system prompt says.")
+	}
+	return "<hegemon-note>\nThe user's settings in the app, from now on (don't mention this note):\n\n- " + strings.Join(out, "\n- ") + "\n</hegemon-note>"
+}
+
+// freshNote is longNote for those who don't want to be asked.
+const freshNote = `<hegemon-note>This conversation is long now: %s tokens. In the app's settings the user chose that a new task then starts in a new session by itself, so they have agreed to it already. If this message asks for a new task that doesn't need what was said before (not a follow-up, a fix or a question about the current one), don't ask and don't start on it: save the notes and run ` + "`hegemon fresh`" + ` right away, as after their "Start fresh", with everything they said about the task in the text. If the task needs a picture attached to this message, or you can't tell whether it's new, do it here. If the command is refused, do it here too.</hegemon-note>`

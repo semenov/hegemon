@@ -42,7 +42,14 @@ enum Log {
     /// ai.semenov.hegemon --source Documents/probe.log --destination ...`): the phone's own log
     /// needs root to collect.
     private static let file = OSAllocatedUnfairLock<FileHandle?>(initialState: {
+        #if targetEnvironment(macCatalyst)
+        // Not in Documents: macOS asks before an app opens a file there, and the app hung at launch
+        // until someone answered (Dec 23, installed while the user was away).
+        let dir = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0].appendingPathComponent("Logs")
+        let url = dir.appendingPathComponent("hegemon-app.log")
+        #else
         let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("probe.log")
+        #endif
         if (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0) ?? 0 > 2_000_000 { try? FileManager.default.removeItem(at: url) }
         if !FileManager.default.fileExists(atPath: url.path) { FileManager.default.createFile(atPath: url.path, contents: nil) }
         let h = try? FileHandle(forWritingTo: url)
