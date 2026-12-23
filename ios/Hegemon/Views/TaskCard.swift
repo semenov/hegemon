@@ -43,13 +43,18 @@ struct TaskCard: View {
             }
         }
         .padding(.leading, 18).padding(.trailing, 14).padding(.vertical, 12)
-        .background(alignment: .leading) { (gone == nil ? task.edge : Theme.faint).frame(width: 4) }
+        .background(alignment: .leading) { tint.frame(width: 4) }
+        // The state's color washes in from the edge: all gray, the cards looked switched off (the user, Dec 23).
+        .background(LinearGradient(colors: [tint.opacity(task.status == .done ? 0.07 : 0.15), tint.opacity(0.02)],
+                                   startPoint: .leading, endPoint: .trailing))
         .background(Theme.raised)
         .clipShape(.rect(cornerRadius: 18, style: .continuous))
         .contentShape(Rectangle())
         // Lifted to be moved, the row is drawn by this shape: without it, the whole width, black.
         .contentShape(.dragPreview, .rect(cornerRadius: 18, style: .continuous))
     }
+
+    private var tint: Color { gone == nil ? task.edge : Theme.faint }
 
     /// What matters now: the question, what came of it, what Claude is at, or the task's own text.
     private var detail: String? {
@@ -62,7 +67,7 @@ struct TaskCard: View {
     }
 }
 
-/// A task's quiet line: its state, when, and its ID at the end.
+/// A task's last line: its state as a colored badge, then quietly when, and its ID at the end.
 struct TaskMeta: View {
     let task: Todo
     var later = false
@@ -71,10 +76,8 @@ struct TaskMeta: View {
 
     var body: some View {
         HStack(spacing: 5) {
-            Text(gone ?? state).foregroundStyle(gone == nil && task.status == .needsYou ? Theme.attention
-                                                : gone == nil && task.status == .running ? Theme.accent : Theme.muted)
-                .layoutPriority(1)
-            if !rest.isEmpty { Text("· " + rest).foregroundStyle(Theme.faint).truncationMode(.middle) }
+            badge
+            if !rest.isEmpty { Text(rest).foregroundStyle(Theme.faint) }
             Spacer(minLength: 8)
             if let k = task.key {
                 Text(k).font(.code(11.5)).foregroundStyle(Theme.faint).fixedSize()
@@ -90,18 +93,37 @@ struct TaskMeta: View {
         .font(.ui(13)).lineLimit(1)
     }
 
+    private var badge: some View {
+        let color = gone == nil ? task.status.color : Theme.muted
+        return HStack(spacing: 4) {
+            if gone == nil { Image(systemName: task.status.icon).font(.ui(10.5, .semibold)).accessibilityHidden(true) }
+            Text(gone ?? state).font(.ui(12.5, .semibold)).accessibilityIdentifier("task.state")
+        }
+        .foregroundStyle(color)
+        .padding(.horizontal, 8).padding(.vertical, 3)
+        .background(color.opacity(0.16), in: Capsule())
+        .fixedSize()
+        .padding(.trailing, 2)
+    }
+
     private var state: String {
         switch task.status {
         case .needsYou: task.failed == true ? "Didn't go through" : "Needs you"
         case .running: task.starting == true ? "Starting" : later ? "Goes on later" : "In progress"
         case .done: "Done"
-        case .new: task.answer != nil ? "Answered, next" : task.waits != nil ? "Waits for the one before"
-            : task.go == true ? "Starts next" : task.auto == false ? "Not started" : "Next"
+        case .new: "Open"
         }
     }
 
+    /// What an open one waits for, if not just its turn.
+    private var waiting: String? {
+        guard task.status == .new, gone == nil else { return nil }
+        return task.answer != nil ? "answered, goes next" : task.waits != nil ? "after the one before"
+            : task.go == true ? "starts next" : task.auto == false ? "you start it" : nil
+    }
+
     private var rest: String {
-        var parts: [String] = []
+        var parts = [waiting].compactMap { $0 }
         if task.status == .new, task.waits == nil, task.follows == true { parts.append("continues") }
         if let d = task.done.map({ Date(timeIntervalSince1970: $0 / 1000) }) ?? task.date { parts.append(d.short) }
         if task.by == "claude", task.status == .new { parts.append("by Claude") }
@@ -110,16 +132,29 @@ struct TaskMeta: View {
     }
 }
 
-extension Todo {
-    /// The card's edge.
-    var edge: Color {
-        switch status {
+extension Todo.Status {
+    /// One color for a state everywhere: the badge, the card, its section's title, the count in Today.
+    var color: Color {
+        switch self {
         case .needsYou: Theme.attention
-        case .running: Theme.accent
-        case .done: Theme.accent.opacity(0.4)
-        case .new: Theme.faint
+        case .running, .done: Theme.accent
+        case .new: Theme.link
         }
     }
+
+    var icon: String {
+        switch self {
+        case .needsYou: "exclamationmark.circle.fill"
+        case .running: "circle.dotted.circle"
+        case .done: "checkmark"
+        case .new: "circle"
+        }
+    }
+}
+
+extension Todo {
+    /// The card's edge.
+    var edge: Color { status == .done ? status.color.opacity(0.4) : status.color }
 }
 
 /// In the chat: a task Claude added here, as it is now (backend/tasks.go, showTasks). A tap opens

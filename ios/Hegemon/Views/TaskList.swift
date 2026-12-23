@@ -175,12 +175,12 @@ struct TaskList: View {
             section("In progress", .running)
             let next = chat.todos.filter { $0.status == .new }
             if !next.isEmpty {
-                title("Next", next.count).plainRow()
+                title("Open", .new, next.count).plainRow()
                 ForEach(next) { item($0) }
                     .onMove { from, to in run { await chat.moveTodos(from: from, to: to) } }
             }
             if !chat.doneTodos.isEmpty {
-                title("Done", chat.doneTodos.count).plainRow()
+                title("Done", .done, chat.doneTodos.count).plainRow()
                 ForEach(chat.doneTodos) { item($0) }
             }
         }
@@ -214,14 +214,14 @@ struct TaskList: View {
     @ViewBuilder private func section(_ name: String, _ status: Todo.Status) -> some View {
         let list = chat.todos.filter { $0.status == status }
         if !list.isEmpty {
-            title(name, list.count).plainRow()
+            title(name, status, list.count).plainRow()
             ForEach(list) { item($0) }
         }
     }
 
-    private func title(_ name: String, _ n: Int) -> some View {
+    private func title(_ name: String, _ s: Todo.Status, _ n: Int) -> some View {
         Text("\(name) · \(n)").font(.ui(13.5, .medium).monospacedDigit())
-            .foregroundStyle(name == "Needs you" ? Theme.attention : Theme.muted)
+            .foregroundStyle(s.color)
             .padding(.leading, 16).padding(.top, 8)
             .accessibilityIdentifier("tasks.section.\(name)")
     }

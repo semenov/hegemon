@@ -81,5 +81,6 @@ waiting in its list). `Tasks/testTasks` holds the queue itself. To put the keybo
 Tasks in every state, in two projects, with a card in a chat: `python3 tools/stage-tasks.py $S` with the scratch server
 stopped (needs `$S/state/{chats,tasks}` and `$S/projects/{hegemon,meds}`; `tools/stage-task-page.py $S` after it adds commits and a session), then `TaskScreen`, `AllTasks`. Its chats have no Claude
 session behind them ("No conversation found" on a message): for real Claude start a chat with `TOWER_SEND_PROJECT`, the
-new `hegemon` first in PATH. Find the scratch server with `pgrep -x hegemon` and its `TOWER_STATE` (`ps eww`): `pgrep -f` also
+new `hegemon` first in PATH. The scratch server's `projects_dir` starts as the real `~/Dev`: set it in `$S/config.json` and restart
+before anything can run. For a card in progress for free: a `claude` that only sleeps, first in PATH, and `"go": true` in a new task's file. Find the scratch server with `pgrep -x hegemon` and its `TOWER_STATE` (`ps eww`): `pgrep -f` also
 finds your own shell, the kill fails, and two servers on one state answer "no such chat".

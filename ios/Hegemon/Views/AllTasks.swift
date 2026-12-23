@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Every project's tasks on one screen (the user asked, Dec 23), behind the Today block at the top of the
 /// list, whose counts open it at their section. A task opens in its own chat's task screen, where it's
-/// answered, added to or started; a project's name over its next ones, that screen itself.
+/// answered, added to or started; a project's name over its open ones, that screen itself.
 struct AllTasksView: View {
     @Environment(AppStore.self) private var store
     /// The section to begin at.
@@ -12,7 +12,7 @@ struct AllTasksView: View {
 
     private func of(_ s: Todo.Status) -> [TaskRow] { store.allTasks.filter { $0.todo.status == s } }
 
-    /// The next ones by project, each in its own order.
+    /// The open ones by project, each in its own order.
     private var projects: [(chat: String, name: String, tasks: [TaskRow])] {
         Dictionary(grouping: of(.new), by: \.chat).map { ($0.key, $0.value[0].project, $0.value) }
             .sorted { $0.name.lowercased() < $1.name.lowercased() }
@@ -26,7 +26,7 @@ struct AllTasksView: View {
                 section("Needs you", .needsYou, of(.needsYou))
                 section("In progress", .running, of(.running))
                 if !of(.new).isEmpty {
-                    title("Next", of(.new).count).id(Todo.Status.new)
+                    title("Open", .new, of(.new).count).id(Todo.Status.new)
                     ForEach(projects, id: \.chat) { p in
                         Button { Haptics.tap(); open(p.chat, Push.taskList) } label: {
                             HStack(spacing: 5) {
@@ -65,14 +65,14 @@ struct AllTasksView: View {
 
     @ViewBuilder private func section(_ name: String, _ s: Todo.Status?, _ list: [TaskRow]) -> some View {
         if !list.isEmpty {
-            if let s { title(name, list.count).id(s) } else { title(name, list.count) }
+            if let s { title(name, s, list.count).id(s) } else { title(name, .done, list.count) }
             ForEach(list) { card($0, project: true) }
         }
     }
 
-    private func title(_ name: String, _ n: Int) -> some View {
+    private func title(_ name: String, _ s: Todo.Status, _ n: Int) -> some View {
         Text("\(name) · \(n)").font(.ui(13.5, .medium).monospacedDigit())
-            .foregroundStyle(name == "Needs you" ? Theme.attention : Theme.muted)
+            .foregroundStyle(s.color)
             .padding(.leading, 4).padding(.top, 12)
             .accessibilityIdentifier("all.section.\(name)")
     }
@@ -106,10 +106,10 @@ struct TodayBlock: View {
             Text("Today").font(.ui(13.5 * ChatRow.k, .medium)).foregroundStyle(Theme.muted)
                 .padding(.horizontal, 16).padding(.top, 12)
             HStack(alignment: .top, spacing: 0) {
-                count(need.count, "Needs you", .needsYou, Theme.attention)
-                count(running.count, "In progress", .running, Theme.accent)
-                count(tasks.count { $0.todo.status == .new }, "Next", .new, Theme.text)
-                count(tasks.count { $0.today }, "Done", .done, Theme.text)
+                count(need.count, "Needs you", .needsYou)
+                count(running.count, "In progress", .running)
+                count(tasks.count { $0.todo.status == .new }, "Open", .new)
+                count(tasks.count { $0.today }, "Done", .done)
             }
             .padding(.horizontal, 6)
             .padding(.bottom, now.isEmpty ? 6 : 2)
@@ -129,10 +129,10 @@ struct TodayBlock: View {
         .accessibilityIdentifier("today")
     }
 
-    private func count(_ n: Int, _ name: String, _ s: Todo.Status, _ color: Color) -> some View {
+    private func count(_ n: Int, _ name: String, _ s: Todo.Status) -> some View {
         Button { Haptics.tap(); all(s) } label: {
             VStack(alignment: .leading, spacing: 1) {
-                Text("\(n)").font(.ui(22 * ChatRow.k, .semibold).monospacedDigit()).foregroundStyle(n == 0 ? Theme.faint : color)
+                Text("\(n)").font(.ui(22 * ChatRow.k, .semibold).monospacedDigit()).foregroundStyle(n == 0 ? Theme.faint : s.color)
                     .contentTransition(.numericText())
                 Text(name).font(.ui(12.5 * ChatRow.k)).foregroundStyle(Theme.muted).lineLimit(1).minimumScaleFactor(0.8)
             }

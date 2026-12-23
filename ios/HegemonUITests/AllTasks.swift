@@ -18,13 +18,15 @@ final class AllTasks: XCTestCase {
         Tasks.close(app)
         app.navigationBars.buttons.firstMatch.tap()
 
-        XCTAssertTrue(app.buttons["today.Next"].waitForExistence(timeout: 5))
-        app.buttons["today.Next"].tap()
-        let next = app.descendants(matching: .any)["all.section.Next"].firstMatch
+        XCTAssertTrue(app.buttons["today.Open"].waitForExistence(timeout: 5))
+        app.buttons["today.Open"].tap()
+        let next = app.descendants(matching: .any)["all.section.Open"].firstMatch
         XCTAssertTrue(next.waitForExistence(timeout: 5), app.debugDescription)
         sleep(1)
         Tasks.shot(app, "all")
-        app.buttons["all.task"].firstMatch.tap()
+        // Not the first: opened at Open, a card that needs the user is under the title bar.
+        let under = app.buttons.matching(identifier: "all.task").allElementsBoundByIndex.first { $0.frame.minY > next.frame.maxY }
+        try XCTUnwrap(under, "no card under Open").tap()
         XCTAssertTrue(page.waitForExistence(timeout: 15), "not on the task's page")
         Tasks.back(app)
         Tasks.close(app)

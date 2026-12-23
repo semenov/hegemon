@@ -214,9 +214,9 @@
   - Tests: `TestTask*`; `AutoModeTests` with real Claude, an answer included.
 
 - Today (`TodayBlock` in `Views/AllTasks.swift`), at the top of the main list, over all projects: counts of needs you, in progress,
-  next and done today, then a line for each task that needs the user or is running. A count opens all projects' tasks at that
+  open and done today, then a line for each task that needs the user or is running. A count opens all projects' tasks at that
   section, a line opens the task's page. It replaced the "Tasks" row; the screen behind it stayed.
-  - That screen: Needs you, In progress, Next (by project; the project's name opens its tasks), Done today, Done earlier. The list
+  - That screen: Needs you, In progress, Open (by project; the project's name opens its tasks), Done today, Done earlier. The list
     message carries the tasks (`allTasks`: open ones, everything finished in the last day, up to 150, older ones to 30).
   - It's a plain `ScrollView`, not a `List` nor lazy: those guess heights, and opened at a section they landed past it.
   - Adding a task there, with a choice of project, isn't done. `AllTasks/testAll` on a staged server (`docs/testing.md`).
@@ -247,6 +247,10 @@
   state, time and ID on a quiet line below, the project's name over the title only where projects are mixed. No play button ("what is
   it, and why does it push everything aside"). One alone starts by a swipe to the right or from its page's
   menu. The grip is on the last line, so it moves nothing.
+  - Color (the user, Dec 23, night: all gray, the cards were sad and looked inactive; "Next" wasn't clear as a status): the state is a
+    badge with an icon, and its color washes in from the edge: Open link blue, In progress and Done mint (Done paler, with a check), Needs you
+    pink. One place, `Todo.Status.color`, also for section titles and Today's counts. A new task is always "Open"; what it
+    waits for ("starts next", "you start it", "after the one before") is in the quiet text beside the badge.
   - The page: the card's head larger, the text as plain text, a field only after a tap on it (Cancel, Save at the top), the
     history (`TaskHistory`, from `events`), all else in the ••• menu. No big Start: it took all the attention.
   - Opened from its card in the chat, the page is alone, without the list under it (`TasksOpen.fromCard`, `TaskList.alone`): Back, a swipe
