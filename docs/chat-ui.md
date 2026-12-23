@@ -94,6 +94,12 @@
   the whole box off the keyboard's curve. `showSend` had one (Dec 22), and the empty composer fell
   at once on closing; `focusShown` now goes off in the keyboard's transaction. The "Tasks" line above
   the composer shows it: the gap between them must stay the same in every frame.
+- A field disabled with the focus gets it back by itself once enabled. Dictation disables the
+  composer's: with a tap on it before the mic, the keyboard came up again 0.1 s after Send (the user,
+  Dec 23; `focused = false` in `clear()` did nothing, it was false already). So `dictate()` gives the
+  focus up itself, and `refocus` brings it back after Stop, the cross or an error, not after a send. The Mac
+  is left as it was: its field stays ready after Send. `DictationSend` checks all the ways to send
+  (it sends messages: a scratch server, with a `claude` that only sleeps first in PATH).
 - A view removed with a transition fades where it was instead of moving with its parent: keep
   such views in the layout and fold them (the model pill in the composer).
 - Answer prose is one UITextView (`RichText`) per run of prose blocks so selection spans

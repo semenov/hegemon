@@ -1227,6 +1227,8 @@ struct Composer: View {
     @State private var splice = Splice("")
     /// Send pressed while dictating: send once the final text is in.
     @State private var sendAfterDictation = false
+    /// The field had the focus when dictation began: it gets it back after, unless the words were sent.
+    @State private var refocus = false
     @State private var taskError: String?
     @Environment(\.scenePhase) private var scenePhase
     @State private var images: [Attachment] = []
@@ -1645,12 +1647,17 @@ struct Composer: View {
                 sendAfterDictation = false
                 if dictation.error == nil { send() } // cut short by an error: look at it first
             }
+            if dictation.phase == .idle, refocus {
+                refocus = false
+                if !covered { focused = true }
+            }
         }
         .onChange(of: scenePhase) { if scenePhase == .background { dictation.finish() } }
         // What's heard is kept with the unsent text, in case the app goes before Stop.
         .onChange(of: dictation.heard) { if dictation.active { Drafts.keep(with(dictation.heard), for: draftKey) } }
         .onDisappear {
             guard dictation.active else { return }
+            refocus = false
             text = with(dictation.heard)
             dictation.cancel()
             Drafts.keep(text, for: draftKey)
@@ -1894,6 +1901,7 @@ struct Composer: View {
     private func clear() {
         #if !targetEnvironment(macCatalyst)
         focused = false // on the Mac the field stays ready for the next message
+        refocus = false
         #endif
         text = ""
         withAnimation(.snappy) { images = []; files = []; secrets = [] }
@@ -1902,6 +1910,12 @@ struct Composer: View {
 
     private func dictate() {
         splice = Splice(text, at: focused ? FieldCursor.range(in: text) : nil)
+        #if !targetEnvironment(macCatalyst)
+        // Given up here, not left to `disabled`: a field disabled with the focus takes it back by
+        // itself once enabled, after the message went, and the keyboard came up again.
+        refocus = focused
+        focused = false
+        #endif
         dictation.start(store: store, chat: chatID) { said in text = with(said) }
     }
 
