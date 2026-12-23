@@ -382,7 +382,23 @@ struct Limits: Codable, Equatable, Sendable {
 
 /// Pushed by the Mac.
 struct PushHeader: Decodable { let t: String; let chat: String? }
-struct ListPush: Decodable { let chats: [ChatSummary]; let limits: Limits?; let balance: Balance?; let settings: ServerSettings? }
+struct ListPush: Decodable { let chats: [ChatSummary]; let limits: Limits?; let balance: Balance?; let settings: ServerSettings?; let tasks: [TaskRow]? }
+
+/// A task of any project, for the screen of all of them (backend: allTasks): the task, clipped, and whose.
+struct TaskRow: Decodable, Identifiable, Equatable, Sendable {
+    let todo: Todo
+    let chat: String
+    let project: String
+    var id: String { chat + "/" + todo.id }
+
+    private enum Keys: String, CodingKey { case chat, project }
+    init(from d: Decoder) throws {
+        todo = try Todo(from: d)
+        let c = try d.container(keyedBy: Keys.self)
+        chat = try c.decode(String.self, forKey: .chat)
+        project = try c.decode(String.self, forKey: .project)
+    }
+}
 
 /// The settings kept on the Mac, the same for every device (settings.go there says what each does).
 /// What's missing or unknown takes its default: the list they come with must not fail over them.

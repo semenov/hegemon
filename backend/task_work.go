@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 )
@@ -434,4 +435,42 @@ func cmdTask(args []string) error {
 		return err
 	}
 	return askServer(localRequest{Cmd: "task", To: args[0], Text: text})
+}
+
+// TaskRow is a task in the list of all projects' (the main screen's Tasks): short, without its steps.
+type TaskRow struct {
+	Todo
+	Chat    string `json:"chat"`
+	Project string `json:"project"` // the chat's name, as in the list
+}
+
+const allDone = 30 // finished tasks of all projects in the list, the latest
+
+// allTasks is every chat's tasks, then the latest finished ones of the last week.
+func allTasks() []TaskRow {
+	out := []TaskRow{}
+	var done []TaskRow
+	week := time.Now().Add(-7 * 24 * time.Hour).UnixMilli()
+	for _, c := range allChats() {
+		c.mu.Lock()
+		name := c.name()
+		for _, t := range c.todoList() {
+			out = append(out, TaskRow{Todo: t.short(), Chat: c.meta.ID, Project: name})
+		}
+		for _, t := range c.doneTodos {
+			if t.Done > week {
+				done = append(done, TaskRow{Todo: t.short(), Chat: c.meta.ID, Project: name})
+			}
+		}
+		c.mu.Unlock()
+	}
+	sort.Slice(done, func(i, j int) bool { return done[i].Done > done[j].Done })
+	return append(out, done[:min(len(done), allDone)]...)
+}
+
+// short is the task for a row: its texts clipped, nothing the row doesn't show.
+func (t Todo) short() Todo {
+	t.Text, t.Skipped, t.Result = clip(t.Text, 300), clip(t.Skipped, 600), clip(t.Result, 400)
+	t.Steps, t.Session, t.Brief, t.Thumb, t.Asked = nil, nil, "", "", ""
+	return t
 }

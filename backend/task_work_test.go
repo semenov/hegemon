@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"strings"
@@ -153,4 +154,22 @@ func TestTaskBranch(t *testing.T) {
 	git("checkout", "-q", "-b", "main")
 	r.report("blocked", "Which?")
 	r.want("|A!|false")
+}
+
+func TestAllTasks(t *testing.T) {
+	r := newAutoRig(t)
+	r.add("A", "B")
+	r.call("POST", "auto", map[string]any{"on": true})
+	r.want("A|A,B|true")
+	r.report("done", "did A")
+	r.want("B|B|true")
+	var got []string
+	for _, x := range allTasks() {
+		if x.Chat == r.c.meta.ID {
+			got = append(got, fmt.Sprintf("%s %s %v %v", x.ID, x.Project, x.Running, x.Done > 0))
+		}
+	}
+	if strings.Join(got, ",") != "B one true false,A one false true" {
+		t.Fatal(got)
+	}
 }

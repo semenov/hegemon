@@ -184,6 +184,11 @@
   listed (they're now above the Tasks line, not under it) and while dictating, adding with attachments from the app, an
   unsent task after leaving the chat, an OpenRouter chat. The iPad hasn't got this build.
   "+ Task" listened at once for an evening (Dec 23), the user doubted it; now it opens the tasks (step 2 of `docs/tasks-plan.md`).
+- All projects' tasks (Dec 23, step 3; `Views/AllTasks.swift`, `allTasks` in `backend/task_work.go`): the list message carries
+  them (`tasks`: each chat's own, then the last 30 finished of the week, texts clipped, no steps). A row at the top of the main list,
+  above Planning (pink when something needs the user), opens a screen with Needs you, In progress, Next (by project), Done. A task opens
+  in its own chat's task screen, on its page (`Push.openedTask`, as a notification's tap): one place to answer, add or start.
+  Adding a task there, with a choice of project, isn't done yet. `AllTasks` drives it on a scratch server with tasks.
 - The tasks' screen (Dec 23, step 2): full screen on the phone (in a sheet a drag to reorder pulled the sheet down), a sheet on the
   Mac (`taskScreen`). Its own composer at the bottom (`Composer` with `draftID: "tasks:<chat>"`, task mode: tray icon, violet) adds
   one, typed or dictated; "+ Task" and the count both open it, nothing listens by itself. A task opens as a page in it

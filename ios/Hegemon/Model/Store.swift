@@ -14,6 +14,8 @@ final class AppStore {
     var mac: PairedMac? = Macs.current
     var connection: Connection = .connecting
     var chats: [ChatSummary] = []
+    /// Every project's tasks (AllTasksView).
+    var allTasks: [TaskRow] = []
     var listLoaded = false
     var limits: Limits?
     var balance: Balance?
@@ -420,7 +422,7 @@ final class AppStore {
             // The projects again when a chat came, went, moved or was pinned or archived.
             let shape = { (cs: [ChatSummary]) in cs.map { "\($0.id) \($0.project) \($0.idea == true) \($0.pinned == true) \($0.archived == true)" }.sorted() }
             let reload = shape(l.chats) != shape(chats) || projects.isEmpty
-            withAnimation(.snappy) { chats = l.chats }
+            withAnimation(.snappy) { chats = l.chats; allTasks = l.tasks ?? [] }
             if reload { Task { await loadProjects() } }
             if let lim = l.limits { limits = lim }
             if let b = l.balance { balance = b }
