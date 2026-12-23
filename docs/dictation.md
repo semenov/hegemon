@@ -1,5 +1,12 @@
 # Dictation and voice
 
+- Being split out (the user asked, Dec 23): `~/Dev/steno`, a recognition service of its own on this Mac for
+  all the user's apps, with its own encrypted relay (Homebase), a key per app and a Swift package. Its chat got
+  the plan and builds it by copying from here; it changes nothing in Hegemon. Order: local service, relay
+  and package, one other app, and last Hegemon switches over, as a separate task here, not started: it
+  would call steno locally, without steno's relay, and send `chatTerms` as hints. The microphone, the panel and the typing
+  stay here. Until then dictation here works as below; check steno's notes before large changes to
+  `backend/dictation*.go`.
 - Dictation (`backend/dictation.go`, `Net/Dictation.swift`, the mic in `Composer`): the phone
   streams 16 kHz PCM in 0.15 s pieces (`POST /api/dictation/:id` {offset, audio}), each
   answered with the text so far. The Mac gives them to GigaAM v4 (`backend/dictation_giga.go`, the
