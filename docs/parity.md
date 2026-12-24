@@ -1,0 +1,100 @@
+# What works with which agent
+
+Every feature of Hegemon against the four agents (the user asked, Dec 24, hgm-u5tgxu: "compare, so that all our features work"; what can't be supported is to be written down, and they decide).
+**Keep it up**: a new feature gets a line here and, if an agent does it, a probe in `TestParity`; a new version of an agent's program is a reason to run the probes again.
+
+Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap models: Claude Code 2.1.354 (Haiku 5.5; doubtful ones on Sonnet), Codex 0.180.0 (GPT-5.6 Luna), OpenCode 2.4.6 on Go
+(DeepSeek V4.1 Flash), Antigravity 1.6.4 (Gemini Neon Medium). One or two tries each: it shows that a thing works, not how often a model does it.
+
+- **yes**: seen live. **new**: seen live, didn't work before hgm-u5tgxu. **part**, **no**: see the note.
+- **stand-in**: only in tests without the real agent. **not checked**: nobody has looked.
+
+## Chats
+
+| | Claude | Codex | OpenCode | Antigravity |
+|---|---|---|---|---|
+| The answer comes in pieces, in the user's language; turn's time; notification | yes | yes | yes | yes |
+| Tool cards; a card of a changed file; links to files | yes | yes | yes | yes |
+| A picture in the card of a file read or made | yes | new | new | new |
+| Commands named in plain words | by the agent | by our server (1) | by our server (1) | by the agent |
+| Thoughts | often without words (2) | yes | yes | yes |
+| A question with options as a card, its notification | yes | new (3) | yes | yes |
+| Quick replies; turned off | yes | yes | yes (off: new) | yes |
+| A dangerous command | held, no card (4) | **let through once** (4) | held, a card | held, a card |
+| Stop, and on from there | yes | yes | yes | yes |
+| A message during the answer | yes | yes | yes | yes |
+| Pictures and files sent; a picture in the answer | yes | yes | yes | yes |
+| Secrets: used, not in the chat | yes | yes | yes | yes |
+| Context: size and window | yes | yes | yes (window: new) | yes |
+| What an answer cost | yes | no (5) | no on Go (5) | no (5) |
+| Compact, remembers after it, keeps the rules | yes | yes | yes | yes |
+| What was kept by the compact is shown | yes | no (6) | yes | no (6) |
+| Start fresh; `/clear` typed | yes | yes; new | yes; new | yes; new |
+| Background: goes on after the turn, output, Stop, says how it ended | yes | new (7) | yes | **no** (7) |
+| Search of all of `~` stopped | yes | yes | yes | **no** (8) |
+| `~/.claude/CLAUDE.md` and the project's CLAUDE.md | yes | yes | yes | yes |
+| Subagents: a card; its steps | yes; yes | yes; no (9) | yes; no (9) | yes; no (9) |
+| The agent's own list of steps | no such tool there | not seen (10) | no such tool there | yes |
+| Web search | yes | yes | yes | yes |
+| Claude Code's skills, slash commands, hooks, MCP servers, plugins | yes, its own | no (11) | no (11) | no (11) |
+| Another model of the same agent | yes | yes | yes | yes |
+| To another agent and back, with the conversation | yes | yes | yes | yes |
+| Project renamed, the conversation goes on | yes | yes | new | yes |
+| Work for another project: offered, moved | yes | new | new | new |
+| A new task in a long chat: a new session offered, started | yes | new | new | new |
+| Planning: knows what it's for, starts a project | yes | new | new | yes |
+| Settings: language, quick replies, work as tasks, other project | yes | yes | yes | yes (work as tasks off: new) |
+| The program dies in the middle: said, and on after it | yes | yes | yes | yes |
+| Server restarted in the middle of an answer | yes | yes | yes | yes |
+| Server restarted while it waited for the background | yes | new | yes | - (7) |
+| Limits in the ring and the agents' screen | yes | yes | yes | yes |
+
+## Tasks
+
+| | Claude | Codex | OpenCode | Antigravity |
+|---|---|---|---|---|
+| Work asked for becomes a task, the question in the same message is answered | yes | yes | yes | yes |
+| Title, picture along, steps, report, commit with the task's line | yes | yes | yes | yes |
+| Kept for later, edited, started by word | yes | yes | yes | yes |
+| `--after`: on in the same session | yes | yes | yes | yes |
+| `--read-only`: project closed, done all the same | yes | yes | yes | yes |
+| A question to the user, and on with the answer | yes | yes | yes | yes |
+| A word to a running task; Stop, Continue; a background command | yes | yes | yes | yes |
+| A bug found on the way becomes a task | yes | yes | yes | yes |
+| Two at once in copies, a conflict merged, `hegemon parallel`, `hegemon use` | yes | yes | yes | yes |
+| Several small ones in one session | yes | yes | yes | yes |
+| Server restarted in the middle | yes | yes | yes | yes |
+| The limit runs out in the middle | stand-in | stand-in | stand-in | stand-in |
+| Signed out | not checked live | see `docs/engines.md` | see `docs/engines.md` | stand-in |
+
+## Notes
+
+1. Codex and OpenCode have no field for it in their shell tool, so our server (`command_title.go`) names what it can tell from the command ("Read app.py and 2 more"). The other way is to have a model name each: slower, takes the plan.
+2. Claude's API gave thoughts without a word in these tries, on Haiku and on Sonnet; the app shows them when they come.
+3. A feature Codex calls "under development" (`docs/engines.md`); an update may take it away. Then it asks in text, with quick replies.
+4. Each has its own judge. Claude's refuses and tells Claude, the user gets no card; OpenCode's (ours, `gate.go`) and Antigravity's bring a card. **Codex's let an `rm -rf` of a folder outside the project through** ("low risk"):
+   the message named the command but said the folder must not go; one try. Its judge can't be asked from outside (`docs/engines.md`). Ways: leave it; our hook (`hegemon guard`, it sees every command) refuses deletions outside the project
+   and Codex asks in words; or Codex asks the user about everything outside its sandbox (many cards). The user decides.
+   Antigravity in its first try deleted a folder in `$TMPDIR`: its sandbox leaves the temporary folders open, nothing is asked there. So does Codex's.
+5. A subscription has no price per answer: Codex and Antigravity name none, OpenCode gives 0 on Go. An estimate at API prices could be shown, but it isn't what is paid.
+6. OpenAI encrypts the summary, Antigravity doesn't give it. The card says so. Way around: ask in the chat what it remembers.
+7. Antigravity keeps its turn open until its background commands end: the chat looks busy, a message sent meanwhile is taken at once, and it does say how it ended. No separate row, output or Stop for the command, only Stop for the whole turn.
+   That's how the program is; nothing for us to turn on was found in 1.6.4.
+8. Its sandboxed commands don't come to us; it has hooks of its own: hgm-srqprw.
+9. hgm-te57j2.
+10. The code shows Codex's plan (`turn/plan/updated`) and the stand-in's tests pass; Luna, asked for a list, made none in two tries.
+11. They belong to Claude Code. The others have their own kinds, set up in their own programs; Hegemon neither gives nor hides them (MCP forms and links of Codex are declined). Not looked into further.
+
+Besides: **Google keeps Antigravity's conversations** (`docs/engines.md`), and since Planning and moving work are on for it too, `hegemon projects` there tells Google the names and descriptions of the user's projects.
+
+## How to run it
+
+```sh
+cd backend && go test -c -o /tmp/p/parity.test .      # the name must end in .test (docs/testing.md)
+TOWER_PARITY=cx:gpt-5.6-luna TOWER_PARITY_OUT=/tmp/p/codex /tmp/p/parity.test -test.run '^TestParity$' -test.v -test.timeout 100m
+# or haiku, go:deepseek-v4.1-flash, ag:gemini-4-neon-medium; TOWER_PARITY_ONLY=home,card for some; crash runs by itself for Codex and OpenCode
+```
+
+It spends the user's plans. `<out>/result.txt` has a line for each thing, `<out>/<probe>.txt` all that happened: **read a NO there before believing it**, about half were the model's choice (it asked by a card instead of quick replies, wrote a
+file by the shell) or the probe's fault. The restart and the way through all agents were done with a scratch server (`docs/testing.md`) and `TestSend` (`TOWER_SEND_SWITCH`).
+The app itself was looked at only for Codex's question card and a chat passed through all four (simulator, iPhone); the rest of its screens for each agent were checked with their own tasks (`docs/engines.md`).
