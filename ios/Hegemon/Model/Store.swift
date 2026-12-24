@@ -66,31 +66,33 @@ final class AppStore {
 
     /// What it last said of itself then; nil if it doesn't answer.
     private(set) var attention: Attention?
-    /// When it's to be asked next, and the pause after that.
-    @ObservationIgnored private(set) var askAt = Date.distantPast
-    @ObservationIgnored private var nextPause = 0.0
+    /// Whether it has answered, or failed to, since the app started.
+    private(set) var asked = false
+    @ObservationIgnored private var asking = false
     /// The address for notifications it was last given since the app started.
     @ObservationIgnored private var pushSent: String?
 
-    func askAgainAfter(_ seconds: Double) {
-        askAt = .now + seconds
-        nextPause = 0
+    /// The same of the computer on the screen, from its list.
+    var own: Attention {
+        let live = chats.filter { $0.archived != true }
+        return Attention(waiting: live.filter { $0.waiting == true }.count + allTasks.filter { $0.todo.status == .needsYou }.count,
+                         unread: live.filter { $0.unread == true && $0.waiting != true }.count,
+                         working: live.filter { $0.status != "idle" && $0.waiting != true }.count)
     }
 
-    func askAttention(every: Double, atMost: Double) async {
+    func askAttention() async {
+        guard !asking else { return }
+        asking = true
+        defer { asking = false }
         attach()
-        askAt = .distantFuture // one at a time
         do {
             let a = try Coding.decoder.decode(Attention.self, from: try await call("GET", "/api/version", timeout: 10))
-            if a != attention { withAnimation(.snappy) { attention = a } }
-            nextPause = every
+            withAnimation(.snappy) { attention = a; asked = true }
             // The address may have changed since that computer was last on the screen, and its notifications would stop.
             if let t = Push.shared.token, pushSent != t + Language.shared.code { sendPushToken() }
         } catch {
-            if attention != nil { withAnimation(.snappy) { attention = nil } }
-            nextPause = min(max(every, nextPause * 2), atMost)
+            withAnimation(.snappy) { attention = nil; asked = true }
         }
-        askAt = .now + nextPause
     }
 
     /// Another computer comes on the screen: nothing is sent here any more, but the connection stays, what's on its way ends, and the list

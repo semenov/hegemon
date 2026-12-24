@@ -31,6 +31,7 @@ while [ ! -e "$S/stop" ]; do
       push-a-task) push a a1000000-1111-4222-8333-444444444444 T-aa11aa ;;
       a-off) off $a ;;
       a-on) on a; sleep 2 ;;
+      code) cli b pair --no-wait | grep -oE '[0-9]{3} [0-9]{3} [0-9]{3}' | head -1 > "$S/shots/code.txt" ;;
       devices) sleep 1; for x in a b; do echo "$x:"; cli $x devices; done | tee "$S/devices.txt" ;;
     esac
     rm -f "$f"

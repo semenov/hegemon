@@ -13,6 +13,7 @@ struct SettingsSheet: View {
     @State private var devices = false
     @State private var account = false
     @State private var again = false
+    @State private var adding = false
     @State private var tied: DeviceList?
 
     var body: some View {
@@ -33,6 +34,10 @@ struct SettingsSheet: View {
                         .accessibilityIdentifier("settings.none")
                 }
                 mac
+                section(tr("Another computer", "Другой компьютер")) {
+                    opens(tr("Add a computer", "Добавить компьютер"), "", id: "addComputer") { adding = true }
+                }
+                .addComputer($adding, store)
             }
             .padding(.horizontal, 22)
             .padding(.top, 28)
@@ -232,7 +237,11 @@ struct SettingsSheet: View {
             .confirmationDialog(trc("Forget this Mac?", "Забыть этот Мак?"), isPresented: $confirmForget, titleVisibility: .visible) {
                 Button(tr("Forget", "Забыть"), role: .destructive) {
                     dismiss()
-                    if let id = store.mac?.id { Computers.shared.forget(id) }
+                    guard let id = store.mac?.id else { return }
+                    Task { // the panel goes first: with the other computer's screens it was drawn anew for a moment
+                        try? await Task.sleep(for: .seconds(0.45))
+                        Computers.shared.forget(id)
+                    }
                 }
             } message: {
                 Text(LocalizedStringKey(tr("The chats stay on the computer. To see them here again, connect with a new code: from another device, or from `hegemon pair` on the computer.",

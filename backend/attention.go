@@ -1,7 +1,7 @@
 package main
 
-// An app tied to several computers shows the chats of one of them. Of the others it asks only this, by GET /api/version every half a
-// minute on a connection that's quiet otherwise: how many chats and tasks there wait for the user, and how many answers are unread. Unchanged, it's a 304
+// An app tied to several computers shows the chats of one of them. Of the others it asks only this, by GET /api/version as it opens
+// and while its menu with the computers is open: how many chats and tasks there wait for the user, and how many answers are unread. Unchanged, it's a 304
 // (docs/devices.md, Several computers).
 
 type versionInfo struct {

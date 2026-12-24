@@ -59,20 +59,22 @@ don't simplify it to that. Go and Swift are kept together by one vector (`code_t
 
 ## Several computers (hgm-g6wtpm, begun Dec 24)
 
-The user wants their Mac and a Linux server in one app. **The screen isn't there yet**: which of the three in `tools/computers-drafts` to make is for the user to say. What's under it is done:
+The user wants their Mac and a Linux server in one app. Of three drafts (`tools/computers-drafts`) they picked the computer's name on the main screen as a button that opens a menu under it, and asked for
+**a plain button: no arrows, and no pink dot** for the other computers. So who waits where is said in the menu only, and by notifications.
 
+- The button (`ConnectionBadge`) is there with two computers or more; with one it's the line it was. The menu is `Views/ComputersMenu.swift`: each with its state (waiting for you, new answers, working, connected, offline) and "Add a computer", which is also in the settings, where one computer's owner finds it.
+  A panel drawn over the list, not a system menu: those can't show a state that changes. Its place comes by `onGeometryChange`: preferences don't get out of a `List`'s rows reliably.
+- Forgetting is in the settings, for the computer on the screen: go over to the other to forget that one (works while it's offline too, but then it keeps the device on its list). The settings close first, then it's forgotten: at once, they were drawn anew for a moment.
 - `Computers` (`Model/Computers.swift`) has an `AppStore` for each computer, with a connection of its own. One is `current`; `show(id)` goes over, `forget(id)` takes one away and goes on to the first of the rest,
   `paired` adds one and goes to it. A store each, and not one that's emptied: what's on its way to one computer (a message, an upload) ends there, and the list is there at once on the way back.
-- **The dot**: the others are asked `GET /api/version` every 30 s while the app is open, over a connection that's subscribed to nothing (`stepAside` ends what it had). It says how many wait, are unread, work (`backend/attention.go`); `AppStore.attention`,
-  nil if that computer doesn't answer, its numbers nil from an older server. One that doesn't answer is asked more and more seldom, up to 5 minutes. A notification from it that comes with the app open has it asked at once.
-  Turned down: the whole list from each (`docs/traffic.md`), and going by notifications alone: they don't say that a question was answered elsewhere, may be off, and the Mac app has none.
+- **The others are asked** `GET /api/version`, once as the app opens and every 5 s while the menu is open, over a connection that's subscribed to nothing (`stepAside` ends what it had). It says how many wait, are unread, work (`backend/attention.go`); `AppStore.attention`,
+  nil if that computer doesn't answer, its numbers nil from an older server. For a dot on the main screen, should it come back, they'd be asked every half a minute (as it was for a day; `git log -S askAgainAfter`), not sent their whole lists.
 - With the first of those an app also gives the computer its address for notifications, if that changed: else they'd stop from the one that's not on the screen.
 - A notification goes by `mac` in its `userInfo` (`Push.from`, `RootView.arrive`). From a computer this device isn't tied to any more a tap only opens the app.
 - What's open is kept by computer (`RootView.paths`); on the phone the last one goes back to its list. The views get `.id(<computer>)`, so nothing of the last one's stays in them.
 - Drafts' keys begin with the computer's ID (`Composer.draftKey`); those from before went to the one on the screen.
 - `ThisMac.id`: on the Mac, forgetting another computer doesn't stop this Mac from tying itself.
-- To do with the screen: adding a computer from it (`PairView` over the list, as `connectAgain`), forgetting one that isn't on the screen, the texts of a `hegemon://` link's question ("instead of those on ...") and of "Forget this Mac".
-- Not tried: the Mac app with two computers; real notifications from two (the test's are `simctl push`).
+- The Mac app: seen in a copy with another bundle id, tied by itself to "this Mac" and by a link to a second one (`-demoComputers YES` opens the menu for `-shot`). Clicks there weren't tried, nor real notifications from two computers (the tests' are `simctl push`).
 
 ## Traps met
 

@@ -21,3 +21,6 @@ chat('b','b4','hegemon','Собери под Linux','Сборка прошла, 
 os.makedirs(f'{S}/a/state/tasks',exist_ok=True)
 json.dump(dict(id='T-aa11aa',key='hgm-aa11aa',title='Починить звонок',text='Звонок не звонит.',auto=False,created=now-9*m,project='hegemon',status='new',order=0,updated=now,
     events=[dict(at=now-9*m,kind='added',text='')]),open(f'{S}/a/state/tasks/hgm-aa11aa.json','w'),ensure_ascii=False)
+os.makedirs(f'{S}/b/state/tasks',exist_ok=True)
+json.dump(dict(id='T-bb11bb',key='hgm-bb11bb',title='Перенести сайт',text='На новый порт.',auto=True,created=now-9*m,project='site',status='blocked',skipped='Какой порт взять?',order=0,updated=now,
+    events=[dict(at=now-9*m,kind='added',text='')]),open(f'{S}/b/state/tasks/hgm-bb11bb.json','w'),ensure_ascii=False)

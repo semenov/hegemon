@@ -98,10 +98,7 @@ extension Push: UNUserNotificationCenterDelegate {
         let chat = info["chat"] as? String, task = info["task"] as? String, mac = info["mac"] as? String
         DispatchQueue.main.async {
             let visible = MainActor.assumeIsolated {
-                if let mac, mac != Computers.shared.current.mac?.id {
-                    Computers.shared.heard(from: mac)
-                    return false
-                }
+                if let mac, mac != Computers.shared.current.mac?.id { return false }
                 return chat != nil && chat == Push.shared.visibleChat || task != nil && task == Push.shared.visibleTasks.last
             }
             done(visible ? [] : [.banner, .list, .sound])

@@ -137,7 +137,8 @@ enum LinkOpened {
         if same, store.connection == .offline(.removed) { return connect(l, store) }
         let a = UIAlertController(title: tr("Connect to \(l.name)?", "Подключиться к \(l.name)?"),
                                   message: same ? tr("This device is connected to it already.", "Это устройство уже к нему подключено.")
-                                      : tr("The app will show its chats instead of those on \(store.mac?.name ?? "").", "Приложение будет показывать его чаты вместо чатов на \(store.mac?.name ?? "")."),
+                                      : tr("The app will go over to its chats. \(store.mac?.name ?? "") stays connected: tap the computer's name on the main screen to go back.",
+                                           "Приложение перейдёт к его чатам. \(store.mac?.name ?? "") останется подключён: чтобы вернуться, нажмите на имя компьютера на главном экране."),
                                   preferredStyle: .alert)
         a.addAction(UIAlertAction(title: tr("Cancel", "Отмена"), style: .cancel))
         a.addAction(UIAlertAction(title: tr("Connect", "Подключить"), style: .default) { _ in connect(l, store) })
@@ -284,6 +285,10 @@ struct ChatListView: View {
     @State private var settings = false
     @State private var usage = false
     @State private var again = false
+    /// The menu with the computers, its button's place on the screen, and the panel that adds one.
+    @State private var computers = false
+    @State private var badge = CGRect.zero
+    @State private var adding = false
     @State private var actionError: String?
     #if targetEnvironment(macCatalyst)
     private let background = Theme.sidebar
@@ -312,7 +317,8 @@ struct ChatListView: View {
         let archived = all.filter { $0.archived && !$0.isPlanning }.sorted { $0.active > $1.active }
         List {
             HStack(spacing: 8) {
-                ConnectionBadge()
+                ConnectionBadge(open: Computers.shared.all.count < 2 ? nil : { Haptics.tap(); hideKeyboard(); computers = true })
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { badge = $0 }
                 Spacer(minLength: 8)
                 // The rings' title, here so that it takes no line of its own.
                 if query.isEmpty, store.agentsKnown, store.agentList.contains(where: { $0.state == .ready }) {
@@ -377,10 +383,13 @@ struct ChatListView: View {
         }
         #endif
         .toolbar { toolbar }
+        .overlay { if computers { ComputersMenu(under: badge) { computers = false } add: { adding = true } } }
+        .addComputer($adding, store)
         .taskOver($over)
         .task {
             #if DEBUG
             if UserDefaults.standard.bool(forKey: "demoSettings") { settings = true } // -demoSettings YES: for the Mac, where tests can't click
+            if UserDefaults.standard.bool(forKey: "demoComputers") { try? await Task.sleep(for: .seconds(2)); computers = true } // -demoComputers YES: the menu with the computers
             if UserDefaults.standard.bool(forKey: "demoUsage") { usage = true } // -demoUsage YES: the agents, for the same
             #endif
             if store.projects.isEmpty { await store.loadProjects() }
@@ -1043,8 +1052,31 @@ struct FoldRow: View {
 
 struct ConnectionBadge: View {
     @Environment(AppStore.self) private var store
+    /// With several computers it's a button, the way to the others.
+    var open: (() -> Void)?
 
     var body: some View {
+        if let open {
+            Button(action: open) {
+                HStack(spacing: 7) {
+                    ConnectionDot(state: store.connection)
+                    Text(store.mac?.name ?? "").foregroundStyle(Theme.text).lineLimit(1).truncationMode(.middle)
+                }
+                .font(.ui(14.5, .semibold))
+                .padding(.horizontal, 14).frame(height: 36)
+                .background(Theme.raised, in: .capsule)
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .animation(.snappy, value: store.connection)
+            .padding(.leading, -4) // in line with the rest of the list
+            .accessibilityLabel(tr("Computer", "Компьютер"))
+            .accessibilityValue(store.mac?.name ?? "")
+            .accessibilityIdentifier("list.computer")
+        } else { plain }
+    }
+
+    private var plain: some View {
         HStack(spacing: 6) {
             switch store.connection {
             case .online:

@@ -10,6 +10,8 @@ struct PairView: View {
     var link: PairLink?
     /// A computer this device was taken off: a panel over the list then, about a new code only.
     var again: PairedMac?
+    /// One more computer: a panel over the list too.
+    var adding = false
     @State private var typed = ""
     @State private var connecting: String? // the computer's name, "" while it isn't known
     @State private var error: String?
@@ -32,6 +34,10 @@ struct PairView: View {
                     Text(LocalizedStringKey(newCode(again.name)))
                         .font(.ui(16)).foregroundStyle(Theme.muted).lineSpacing(3)
                         .fixedSize(horizontal: false, vertical: true)
+                } else if adding {
+                    Text(tr("Add a computer", "Добавить компьютер"))
+                        .font(.ui(28, .bold)).foregroundStyle(Theme.text)
+                    steps
                 } else {
                     Text("Hegemon")
                         .font(.ui(40, .bold))
@@ -39,12 +45,7 @@ struct PairView: View {
                     Text(tr("Chat with the agents on your computer: Claude Code, Codex, OpenCode, Antigravity.",
                             "Чат с агентами на вашем компьютере: Claude Code, Codex, OpenCode, Antigravity."))
                         .font(.ui(17)).foregroundStyle(Theme.muted).lineSpacing(3)
-                    VStack(alignment: .leading, spacing: 14) {
-                        step(1, install)
-                        step(2, point)
-                    }
-                    .padding(.vertical, 4)
-                    .fixedSize(horizontal: false, vertical: true)
+                    steps
                 }
 
                 #if targetEnvironment(macCatalyst)
@@ -114,6 +115,10 @@ struct PairView: View {
         .task {
             // Until there's one: the server may be installed while the app is open.
             while !Task.isCancelled {
+                if adding { // only offered, and only if it isn't there yet
+                    if thisMac == nil, let l = await ThisMac.link(), !Computers.shared.all.contains(where: { $0.id == l.macID }) { thisMac = l }
+                    return
+                }
                 if connecting == nil, thisMac == nil || !ThisMac.forgotten, let l = await ThisMac.link() {
                     thisMac = l
                     if !ThisMac.forgotten, link == nil, error == nil, again == nil || again?.id == l.macID { start(l) }
@@ -124,8 +129,18 @@ struct PairView: View {
         #endif
     }
 
+    private var steps: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            step(1, install)
+            step(2, point)
+        }
+        .padding(.vertical, 4)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
     private var install: String {
         let site = "[hegemon.semenov.ai](https://hegemon.semenov.ai)"
+        if adding { return tr("Install Hegemon on that computer, a Mac or Linux. How: \(site)", "Поставьте Hegemon на тот компьютер, Мак или Linux. Как: \(site)") }
         #if targetEnvironment(macCatalyst)
         return tr("Install Hegemon's server on this Mac, and the app connects by itself. How: \(site). Or on another computer, a Mac or Linux.",
                   "Поставьте сервер Hegemon на этот Мак, и приложение подключится само. Как: \(site). Или на другой компьютер, Мак или Linux.")
@@ -232,7 +247,7 @@ struct PairView: View {
             do {
                 try await work()
                 Haptics.done()
-                if again != nil { dismiss() }
+                if again != nil || adding { dismiss() }
             } catch {
                 self.error = error.localizedDescription
             }

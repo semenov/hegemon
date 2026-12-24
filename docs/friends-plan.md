@@ -76,7 +76,7 @@ removed on the computer or on the phone goes from both lists.
 - The first screen says to install Hegemon on a computer (since Dec 24), but there's nothing to install yet: no page with a download. The Mac app connects by itself when the server runs there.
 - ~~A `hegemon://` link opened while a computer is connected switched at once, without a question.~~ Asks since Dec 24.
 - ~~The list and the settings don't say why there's no connection.~~ They do since Dec 24, and a device taken off the computer's list can be connected again (`docs/devices.md`).
-- Several computers: all but the screen since Dec 24 (`docs/devices.md`, Several computers).
+- Several computers: done Dec 25 (`docs/devices.md`, Several computers).
 - No demo: `PairedMac.demo` (`Net/Macs.swift:14`) is a leftover nothing uses. Without a computer there's nothing to look at, which Apple's review of an outside
   TestFlight build will also run into.
 
@@ -169,7 +169,7 @@ on a machine, why it's so, what was checked. Left:
 - **A real machine and real agents**: all was tried in a virtual machine on the Mac with a stand-in for Claude; nobody was signed in there. Where to try it live the user decides.
 - ~~Installing with one command from the internet, and updates without a Mac to build them on.~~ Built, not published: `docs/release.md`.
 - Signing the agents in from the phone; now it's a terminal over ssh.
-- Several computers in one app: a Mac and a remote Linux.
+- ~~Several computers in one app: a Mac and a remote Linux.~~ Done Dec 25, `docs/devices.md`.
 - Dictation: nothing in it is macOS's by itself, steno and Whisper are asked over HTTP; but steno and GigaAM there run on the Mac's graphics chip. Without them it says what's missing.
 - The folder of projects chosen at installation, `~/Dev` till then.
 
