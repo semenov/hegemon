@@ -32,6 +32,7 @@ struct TaskCard: View {
                         .lineLimit(task.status == .needsYou ? 3 : 2)
                         .accessibilityIdentifier(task.status == .needsYou ? "task.skipped" : "task.detail")
                 }
+                if gone == nil { BackgroundNote(task: task) }
                 TaskMeta(task: task, later: later, gone: gone, grip: grip).padding(.top, 3)
             }
             .multilineTextAlignment(.leading)

@@ -33,8 +33,9 @@ type Auto struct {
 	On     bool   `json:"on"`               // !Paused, for the app
 	Paused bool   `json:"paused,omitempty"` // by the user, or by itself (Why)
 	Why    string `json:"why,omitempty"`
-	Now    string `json:"now,omitempty"`   // the task being done
-	Until  int64  `json:"until,omitempty"` // waiting till then (unix ms): a limit, or an error
+	Now    string `json:"now,omitempty"`    // the task being done
+	Until  int64  `json:"until,omitempty"`  // waiting till then (unix ms): a limit, or an error
+	Behind string `json:"behind,omitempty"` // the next one waits for this, which the chat left running in the background
 	// The rest is for the server.
 	Sent   bool   `json:"sent,omitempty"`   // Claude has Now's text
 	Report string `json:"report,omitempty"` // done | blocked | stop, said by Claude in this turn
@@ -42,7 +43,8 @@ type Auto struct {
 	Err    string `json:"err,omitempty"` // the last turn ended with it
 	Tries  int    `json:"tries,omitempty"`
 	Nudges int    `json:"nudges,omitempty"`
-	Fails  int    `json:"fails,omitempty"` // tasks failed in a row
+	Checks int    `json:"checks,omitempty"` // times asked about what hangs in the background, per task
+	Fails  int    `json:"fails,omitempty"`  // tasks failed in a row
 }
 
 const (
@@ -79,7 +81,7 @@ func (c *Chat) setAuto(f func(*Auto)) {
 
 // clearNow: no task is being done.
 func (a *Auto) clearNow() {
-	a.Now, a.Report, a.Said, a.Err, a.Until, a.Tries, a.Nudges, a.Sent = "", "", "", "", 0, 0, 0, false
+	a.Now, a.Report, a.Said, a.Err, a.Until, a.Tries, a.Nudges, a.Checks, a.Sent = "", "", "", "", 0, 0, 0, 0, false
 }
 
 // switchAuto: POST /api/chats/:id/auto {on}: the project's whole queue. Off, the running task is
@@ -225,11 +227,12 @@ func (c *Chat) autoOne() bool {
 		return true
 	}
 	r := getChat(c.todos[i].Room)
-	if r == nil { // none yet, or its file is gone
+	var hangs []BgTask // still running, and nothing heard of it for long
+	if r == nil {      // none yet, or its file is gone
 		a.Sent = false
 	} else {
 		r.mu.Lock()
-		busy, bg, last := r.busy() || len(r.queued) > 0, len(r.state.Background), r.lastUse
+		busy, bg, last := r.busy() || len(r.queued) > 0, r.state.Background, r.lastUse
 		if !r.meta.Started {
 			a.Sent = false
 		}
@@ -237,8 +240,11 @@ func (c *Chat) autoOne() bool {
 		if busy {
 			return false
 		}
-		if a.Report == "" && a.Err == "" && a.Sent && (bg > 0 || time.Since(last) < autoQuiet) {
-			return false // Claude goes on by itself when what runs in the background ends
+		if a.Report == "" && a.Err == "" && a.Sent {
+			if time.Since(last) < autoQuiet || len(bg) > 0 && !hanging(bg, last, a.Checks) {
+				return false // Claude goes on by itself when what runs in the background ends
+			}
+			hangs = bg
 		}
 	}
 	switch {
@@ -256,6 +262,13 @@ func (c *Chat) autoOne() bool {
 	case !a.Sent:
 		unlock()
 		c.startTask(a.Now)
+		return false
+	case len(hangs) > 0:
+		c.setAuto(func(a *Auto) { a.Checks++ })
+		unlock()
+		if status, resp := r.send(messageIn{Text: "How is it going in the background?", From: "Tasks", note: hangNote(hangs), noLong: true}); status != 200 {
+			c.sendFailed(status, resp)
+		}
 		return false
 	case a.Err == "" && a.Nudges >= autoNudges:
 		c.taskOver("failed", "Claude ended it without saying what came of it")
@@ -285,8 +298,18 @@ func (c *Chat) nextOne(unlock func()) bool {
 	if c.busy() && c.state.Status != "waiting" || len(c.queued) > 0 {
 		return false
 	}
-	next := c.nextTask()
-	if next < 0 {
+	next, behind := c.nextTask(), ""
+	if next >= 0 && !c.todos[next].asked() {
+		// The turn is over, the work may not be: a build in this folder, an agent at the files.
+		behind = c.worksOn()
+		if was := c.auto().Behind; behind == "" && was != "" && time.Since(c.lastUse) < autoQuiet {
+			behind = was // it has just ended: Claude is about to go on with what came of it
+		}
+	}
+	if behind != c.auto().Behind {
+		c.setAuto(func(a *Auto) { a.Behind = behind })
+	}
+	if next < 0 || behind != "" {
 		return false
 	}
 	t, a := c.todos[next], c.auto()

@@ -180,6 +180,7 @@ type Chat struct {
 	tools        map[string]string    // tool_use id → item id
 	asks         map[string]string    // control request id → item id
 	bgItems      map[string]string    // background task id → the tool item that started it
+	bgOut        map[string]string    // background task id → the file its output goes to
 	bgForeground map[string]bool      // tasks that are foreground steps (not shown as background)
 	bgList       []BgTask             // what Claude Code lists as running, foreground steps too
 	queued       []string             // user item ids not yet picked up by Claude
@@ -367,7 +368,7 @@ func newChat(meta ChatMeta) *Chat {
 	}
 	return &Chat{
 		meta: meta, index: map[string]int{}, subs: map[*subscriber]struct{}{},
-		streamed: map[string]bool{}, tools: map[string]string{}, asks: map[string]string{}, bgItems: map[string]string{}, bgForeground: map[string]bool{}, ocInbox: map[string]string{},
+		streamed: map[string]bool{}, tools: map[string]string{}, asks: map[string]string{}, bgItems: map[string]string{}, bgOut: map[string]string{}, bgForeground: map[string]bool{}, ocInbox: map[string]string{},
 		ocForms: map[string][]ocField{},
 		state:   ChatState{Status: "idle", Since: time.Now()}, lastUse: time.Now(),
 	}

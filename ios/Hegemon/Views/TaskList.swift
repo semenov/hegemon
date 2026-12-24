@@ -107,6 +107,7 @@ struct TaskList: View {
             let day = Calendar.current.isDateInToday(d) ? "" : d.formatted(.dateTime.day().month(.abbreviated)) + ", "
             return "Waiting until \(day)\(TimeStamp.clock(d)), then they go on."
         }
+        if let b = auto?.behind { return "The next one waits for what runs in the chat: \(b)" }
         if auto?.on == true { return "They start by themselves, one after another." }
         if let w = auto?.why { return "Stopped: \(w)" }
         return "On hold. You start each one yourself."
@@ -387,6 +388,7 @@ private struct TaskDetails: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 TaskMeta(task: t)
+                BackgroundNote(task: t)
             }
         }
         .fixedSize(horizontal: false, vertical: true)

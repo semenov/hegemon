@@ -192,6 +192,16 @@
   - A project renamed, promoted or deleted takes its rooms (`moveRooms`, `dropRoom`); refused while a task runs.
   - `TestRoomAdopts`, `TestAuto*`, `TestTaskPage`.
 
+- The queue and background work (Dec 24; the user: "a turn that came back doesn't mean the session is finished"):
+  - In a task's session the queue waits while anything runs in the background, as before; the card and the page now say what and for how
+    long (`Todo.background`, computed, never saved). If nothing is heard of it for 15 minutes after Claude's last word (then 30,
+    60...), or Claude has been silent for 8 times that while it writes on, Claude is asked to look (`hanging`, `hangNote`): a forgotten
+    server held the queue for good. That's not a nudge and never fails the task.
+  - What the project's chat left running holds the next task back too: it may be a build in the same folder. Only while it's alive:
+    heard of in the last 10 minutes, and for 2 hours at most, so a dev server doesn't stop the night's work. The tasks' screen says
+    what it waits for (`Auto.Behind`). Once it ends, Claude gets 20 s to go on with it first. Start and an answer don't wait.
+  - The times are our guesses, not the user's. A restart of the server still doesn't wait for background work; the task is nudged after it.
+
 - Work becomes tasks (`workPrompt` in `backend/tasks.go`, `promptRev` 5): in a project's chat Claude files what takes real work with
   `hegemon task add`, several unrelated things as several tasks, a follow-up with `--after`, "later, I'll start it" with `--by-hand`;
   a question, or a look that changes nothing, it answers. Pictures and files of the user's last message go with the task

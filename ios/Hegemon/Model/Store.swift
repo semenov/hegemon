@@ -1133,6 +1133,12 @@ final class ChatModel: Identifiable {
         Task { try? await store?.call("POST", "/api/chats/\(id)/stoptask", body: ["task": task]) }
     }
 
+    /// The end of what a running one has written, as JSON.
+    func backgroundOutput(_ task: String) async throws -> Data {
+        guard let store else { throw CancellationError() }
+        return try await store.call("GET", "/api/chats/\(id)/bgoutput?task=\(task)")
+    }
+
     func answer(_ ask: Item, allow: Bool, answers: [String: String]? = nil, message: String? = nil) {
         guard let rid = ask.requestId else { return }
         Haptics.tap()

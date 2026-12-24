@@ -47,20 +47,22 @@ type Todo struct {
 	Tries int    `json:"tries,omitempty"` // times sent: each message needs an ID of its own
 
 	// The rest is task_work.go. Skipped is what it needs from the user (blocked), or what broke.
-	Session  *TaskSession `json:"session,omitempty"`  // Claude's, the one in its room
-	Steps    []TaskStep   `json:"steps,omitempty"`    // what Claude logged, for the app (from Events)
-	Events   []TaskEvent  `json:"events,omitempty"`   // the whole timeline (tasks.go)
-	Runs     []TaskRun    `json:"runs,omitempty"`     // each go at it
-	Work     *TaskWork    `json:"work,omitempty"`     // what the runs came to, for the app (task_session.go)
-	Replies  []string     `json:"replies,omitempty"`  // possible answers to Skipped
-	Answer   string       `json:"answer,omitempty"`   // the user's, not sent to Claude yet
-	Asked    string       `json:"asked,omitempty"`    // what it answers
-	Waits    string       `json:"waits,omitempty"`    // it continues this one, which is blocked
-	Result   string       `json:"result,omitempty"`   // what came of it
-	Done     int64        `json:"done,omitempty"`     // when (unix ms); it's in doneTodos then
-	By       string       `json:"by,omitempty"`       // "claude": found on the way; "chat": asked for in the chat
-	Talk     bool         `json:"talk,omitempty"`     // before rooms: a conversation kept for its question
-	Reopened bool         `json:"reopened,omitempty"` // the user had more to say after it was done
+	Session *TaskSession `json:"session,omitempty"` // Claude's, the one in its room
+	Steps   []TaskStep   `json:"steps,omitempty"`   // what Claude logged, for the app (from Events)
+	Events  []TaskEvent  `json:"events,omitempty"`  // the whole timeline (tasks.go)
+	Runs    []TaskRun    `json:"runs,omitempty"`    // each go at it
+	// What its conversation left running in the background, for the app; never saved.
+	Background []BgTask  `json:"background,omitempty"`
+	Work       *TaskWork `json:"work,omitempty"`     // what the runs came to, for the app (task_session.go)
+	Replies    []string  `json:"replies,omitempty"`  // possible answers to Skipped
+	Answer     string    `json:"answer,omitempty"`   // the user's, not sent to Claude yet
+	Asked      string    `json:"asked,omitempty"`    // what it answers
+	Waits      string    `json:"waits,omitempty"`    // it continues this one, which is blocked
+	Result     string    `json:"result,omitempty"`   // what came of it
+	Done       int64     `json:"done,omitempty"`     // when (unix ms); it's in doneTodos then
+	By         string    `json:"by,omitempty"`       // "claude": found on the way; "chat": asked for in the chat
+	Talk       bool      `json:"talk,omitempty"`     // before rooms: a conversation kept for its question
+	Reopened   bool      `json:"reopened,omitempty"` // the user had more to say after it was done
 }
 
 // todoExtra is what's attached to a task, kept in a file of its own: too big for the app's list.
@@ -99,6 +101,9 @@ func (c *Chat) todoList() []Todo {
 	out := make([]Todo, len(c.todos))
 	for i, t := range c.todos {
 		out[i] = t.forApp()
+		if t.Running {
+			out[i].Background = roomBackground(t.Room)
+		}
 	}
 	return out
 }
@@ -116,6 +121,11 @@ func (c *Chat) doneList() []Todo {
 func (c *Chat) todosChanged() {
 	c.saveTasks()
 	c.showTasks()
+	c.emitTodos()
+}
+
+// emitTodos sends the tasks to the app. Caller holds c.mu.
+func (c *Chat) emitTodos() {
 	list, done := c.todoList(), c.doneList()
 	c.emit(Event{Op: "todos", Todos: &list, DoneTodos: &done})
 	listChanged()

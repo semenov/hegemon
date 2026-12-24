@@ -43,6 +43,10 @@ type BgTask struct {
 	Description string `json:"description,omitempty"`
 	Start       int64  `json:"start,omitempty"` // unix ms
 	Item        string `json:"item,omitempty"`  // the tool item that started it
+	// How it's going (background_live.go): a command's last line of output, an agent's last step; and when
+	// it was last heard of (unix ms).
+	Last  string `json:"last,omitempty"`
+	Wrote int64  `json:"wrote,omitempty"`
 }
 
 type taskLine struct {
@@ -122,6 +126,9 @@ func (c *Chat) onTask(subtype string, raw []byte) {
 			}
 			it.Bg.Tokens, it.Bg.Steps, it.Bg.LastTool = t.Usage.TotalTokens, t.Usage.ToolUses, t.LastToolName
 		})
+		if t.Usage != nil {
+			c.agentStep(t)
+		}
 	case "task_updated":
 		if t.Patch == nil || t.Patch.Status == "" || t.Patch.Status == "running" || t.Patch.Status == "pending" {
 			return
@@ -164,6 +171,7 @@ func (c *Chat) onTask(subtype string, raw []byte) {
 			c.noteEnd(t)
 		}
 		delete(c.bgItems, t.TaskID)
+		delete(c.bgOut, t.TaskID)
 		delete(c.bgForeground, t.TaskID)
 	}
 }
@@ -226,6 +234,11 @@ func (c *Chat) showBackground() {
 			continue
 		}
 		b.Item = c.bgItems[b.Task]
+		for _, old := range c.state.Background {
+			if old.Task == b.Task {
+				b.Last, b.Wrote = old.Last, old.Wrote
+			}
+		}
 		list = append(list, b)
 	}
 	if len(list) == len(c.state.Background) {
@@ -241,7 +254,7 @@ func (c *Chat) showBackground() {
 	}
 	c.state.Background = list
 	c.emitState()
-	listChanged()
+	c.backgroundChanged()
 }
 
 // updateBg changes the tool item that started a task, and sends it.
@@ -274,12 +287,13 @@ func (c *Chat) endBackground() {
 		})
 	}
 	c.bgItems = map[string]string{}
+	c.bgOut = map[string]string{}
 	c.bgForeground = map[string]bool{}
 	c.bgList = nil
 	if len(c.state.Background) > 0 {
 		c.state.Background = nil
 		c.emitState()
-		listChanged()
+		c.backgroundChanged()
 	}
 }
 

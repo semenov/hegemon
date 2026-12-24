@@ -256,6 +256,8 @@ type streamLine struct {
 	EstimatedTokens int `json:"estimated_tokens"`
 	// rate_limit_event
 	RateLimitInfo json.RawMessage `json:"rate_limit_info"`
+	// user: a tool's result as data; for a background command, where its output goes
+	ToolUseResult json.RawMessage `json:"tool_use_result"`
 	// result: per model, with its context window
 	ModelUsage map[string]struct {
 		ContextWindow int `json:"contextWindow"`
@@ -535,6 +537,7 @@ func (c *Chat) onUser(d *streamLine) {
 		}
 		return
 	}
+	c.learnOutput(d.ToolUseResult)
 	for _, b := range d.Message.blocks() {
 		switch b.Type {
 		case "tool_result":

@@ -211,6 +211,7 @@ struct TaskSessionView: View {
             .padding(.top, ChatView.spacing(before: box, prev: i > 0 ? list[i - 1] : nil))
         }
         if talk.state.busy { WorkingLine(state: talk.state).padding(.top, 14) }
+        BackgroundLines(chat: talk)
     }
 
     /// Where the task was taken up again, other work between.

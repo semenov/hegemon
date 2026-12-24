@@ -80,6 +80,8 @@ func callAPI(req rpcRequest) (status int, body any) {
 		return interrupt(id)
 	case "POST chats :id stoptask":
 		return stopTask(id, req.Body)
+	case "GET chats :id bgoutput":
+		return backgroundOutput(id, u.Query().Get("task"))
 	case "POST chats :id answer":
 		return answer(id, req.Body)
 	case "PATCH chats :id":

@@ -147,7 +147,7 @@ func (c *Chat) moveRooms() {
 }
 
 // roomRoutes is what the app may do with a room by its id; all else goes through the task.
-var roomRoutes = []string{"messages", "interrupt", "stoptask", "read", "earlier", "image", "file", "picture"}
+var roomRoutes = []string{"messages", "interrupt", "stoptask", "bgoutput", "read", "earlier", "image", "file", "picture"}
 
 func roomRefuses(id, what string) bool {
 	r := getChat(id)

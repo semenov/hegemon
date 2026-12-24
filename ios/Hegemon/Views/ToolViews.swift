@@ -313,8 +313,7 @@ struct ToolCard: View {
                     // A background command's output: its end is what matters (the exit code).
                     OutputBox(text: r, color: resultColor, limit: 30, tail: item.bg != nil)
                 } else if item.bg?.running == true {
-                    Text("Runs in the background; its output comes here when it ends.")
-                        .font(.ui(13.5)).foregroundStyle(Theme.faint)
+                    LiveOutput(task: item.bg?.task ?? "", chat: chat, limit: 12)
                 }
             case "Edit":
                 DiffView(old: input?["old_string"]?.string ?? "", new: input?["new_string"]?.string ?? "",

@@ -79,5 +79,16 @@
   progress (unbuffered, no `| tail`), the turn ends so the user can chat, and asked how it's
   going it reads the output. Claude chats only. A restart doesn't wait for background tasks
   (`waitIdle` looks at turns): check for running ones before asking for it.
+  While they run (`backend/background_live.go`, `Views/Background.swift`; the user asked, Dec 23, for a better place for them, and
+  that a returned turn not count as a finished session):
+  - At the end of the chat, where "Working…" is during a turn, a block with each one's name, time and last line of output
+    (`BackgroundLines`, in a task's session too); a tap opens a sheet with the live output and Stop. The Bash card, unfolded, shows
+    the output live as well. The title's timer and the session panel stay as they were.
+  - The output's file is named in the tool's result (`tool_use_result.backgroundOutputPath`). Every 2 s the server puts the last
+    line into the chat's state (`last`, `wrote`), and sends it only while someone has the chat open: hours of state events
+    would push the rest out of the ring. The whole tail is `GET /api/chats/:id/bgoutput?task=`, asked for every 2 s
+    by what's on the screen. Agents have steps instead of output.
+  - How the queue of tasks goes by them: `docs/projects-list.md`, "The queue and background work".
+  - `TestAutoBackground`, `TestAutoBehindChat`, `TestLastLine`, `TestHanging`; `BackgroundLive` drives the screens.
   `TestBackgroundTasks` replays a real stream (`testdata/background.jsonl`); `BackgroundStop`
   drives the panel (`TEST_RUNNER_TOWER_CHAT=<a chat with a task running>`).

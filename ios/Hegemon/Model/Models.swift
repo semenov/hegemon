@@ -135,8 +135,13 @@ struct BgTask: Codable, Equatable, Sendable, Identifiable {
     var description: String?
     var start: Double?
     var item: String?
+    /// How it's going (backend/background_live.go): a command's last line of output or an agent's steps,
+    /// and when it was last heard of (unix ms). Nil from a server before Dec 24.
+    var last: String?
+    var wrote: Double?
 
     var id: String { task }
+    var name: String { description?.isEmpty == false ? description! : type == "agent" ? "Agent" : "Command" }
     var started: Date? { start.map { Date(timeIntervalSince1970: $0 / 1000) } }
 }
 
@@ -149,6 +154,8 @@ struct AutoMode: Codable, Equatable, Sendable {
     var now: String?
     /// Waiting till then (unix ms): a limit used up, or an error.
     var until: Double?
+    /// The next one waits for this, which Claude left running in the background of the chat.
+    var behind: String?
 
     var active: Bool { on || now != nil }
 }
@@ -201,6 +208,8 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
     var room: String?
     /// Claude is doing it.
     var running: Bool?
+    /// What Claude left running in the background in its conversation: its turn is over, the task isn't.
+    var background: [BgTask]?
     /// It needs the user: the question (or, `failed`, what broke). The other tasks go on meanwhile
     /// (backend/task_work.go).
     var skipped: String?
