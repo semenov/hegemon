@@ -24,6 +24,39 @@ final class TaskScreen: XCTestCase {
         Tasks.shot(app, "key-page")
     }
 
+    /// What's attached is a paperclip on the card, read aloud in words, and the IDs stay in one column.
+    /// TOWER_CHAT=<hegemon's chat of tools/stage-tasks.py>.
+    func testAttached() throws {
+        guard let chat = ProcessInfo.processInfo.environment["TOWER_CHAT"] else { throw XCTSkip("TOWER_CHAT not set") }
+        let app = XCUIApplication()
+        app.launchArguments = ["-openChat", chat]
+        app.launch()
+        let open = app.buttons["tasks.open"]
+        XCTAssertTrue(open.waitForExistence(timeout: 20))
+        sleep(1)
+        Tasks.shot(app, "attached-chat")
+        open.tap()
+        let rows = app.descendants(matching: .any).matching(identifier: "task.row")
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 5))
+        sleep(1)
+        Tasks.shot(app, "attached-list")
+        let clip = rows.descendants(matching: .any).matching(identifier: "task.attached")
+        XCTAssertEqual(Set(clip.allElementsBoundByIndex.map(\.label)), ["Attached: 2 pictures · notes.txt", "Attached: 1 picture"])
+        app.swipeUp()
+        sleep(1)
+        Tasks.shot(app, "attached-done")
+        // The finished ones have no grip: with a picture or without, the ID ends at the same place.
+        let ends = ["hgm-m2xf7c", "hgm-c6hd2p"].map { key in
+            rows.staticTexts.matching(NSPredicate(format: "label == %@", key)).firstMatch.frame.maxX
+        }
+        XCTAssertGreaterThan(ends[0], 0)
+        XCTAssertEqual(ends[0], ends[1], accuracy: 1)
+        Tasks.tapSeen(app.staticTexts.matching(identifier: "task.title").matching(NSPredicate(format: "label == %@", "Своё хранилище для задач")))
+        XCTAssertTrue(app.staticTexts["1 picture"].waitForExistence(timeout: 5), "the page doesn't say it")
+        sleep(1)
+        Tasks.shot(app, "attached-page")
+    }
+
     func testByHand() throws {
         guard let chat = ProcessInfo.processInfo.environment["TOWER_CHAT"] else { throw XCTSkip("TOWER_CHAT not set") }
         let app = XCUIApplication()

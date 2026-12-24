@@ -308,6 +308,9 @@
   state, time and ID on a quiet line below, the project's name over the title only where projects are mixed. No play button ("what is
   it, and why does it push everything aside"). One alone starts by a swipe to the right or from its page's
   menu. The grip is on the last line, so it moves nothing.
+  - Attachments (pictures, files, secrets) are a quiet paperclip after the time, with a count from two on; VoiceOver says what they are
+    ("Attached: 1 picture · notes.txt"), the page lists them. Until Dec 24 the first picture's thumbnail stood at the right: it couldn't
+    be made out, narrowed the text and moved the ID (the user had it removed). The server still sends it (`thumb`), the app doesn't read it.
   - Color (the user, Dec 23, night: all gray, the cards were sad and looked inactive; "Next" wasn't clear as a status): the state is a
     badge with an icon, in the edge's color, on a flat `Theme.raised` card (the color also washed in from the edge as a gradient until Dec 24, the user had it removed): Open link blue, In progress and Done mint (Done paler, with a check), Needs you
     pink. One place, `Todo.Status.color`, also for section titles and Today's counts. A new task is always "Open"; what it

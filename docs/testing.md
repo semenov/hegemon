@@ -92,6 +92,8 @@ new `hegemon` first in PATH. The scratch server's `projects_dir` starts as the r
 before anything can run. For a card in progress for free: a `claude` that only sleeps, first in PATH, and `"go": true` in a new task's file. Find the scratch server with `pgrep -x hegemon` and its `TOWER_STATE` (`ps eww`): `pgrep -f` also
 finds your own shell, the kill fails, and two servers on one state answer "no such chat".
 
+`TaskScreen/testAttached` (`TOWER_CHAT`: hegemon's chat of `stage-tasks.py`) checks the paperclip on cards and that the IDs line up.
+
 `TaskScreen/testPages` shoots the pages of the tasks named in `TOWER_TASKS` ("<title>=<words on the session's card, or none>|...").
 
 `RunningTask` wants hegemon's hgm-uuzmj6 running: `"go": true` in its file after `stage-tasks.py` and the sleeping `claude`. For `testEnds`

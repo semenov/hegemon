@@ -16,33 +16,26 @@ struct TaskCard: View {
     var gone: String?
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-                if let project {
-                    Text(project).font(.ui(13, .semibold)).foregroundStyle(Theme.violet).lineLimit(1)
-                }
-                if let title = task.title {
-                    LinkedText(title, size: 16, weight: .semibold, links: false).foregroundStyle(Theme.text).lineLimit(2)
-                        .accessibilityIdentifier("task.title")
-                } else if !task.text.isEmpty {
-                    LinkedText(task.text, size: 16, weight: .medium, links: false).foregroundStyle(Theme.text).lineLimit(3)
-                }
-                if let d = detail {
-                    LinkedText(d, size: 14, links: false).foregroundStyle(task.status == .needsYou ? Theme.attention : Theme.muted)
-                        .lineLimit(task.status == .needsYou ? 3 : 2)
-                        .accessibilityIdentifier(task.status == .needsYou ? "task.skipped" : "task.detail")
-                }
-                if gone == nil { BackgroundNote(task: task) }
-                TaskMeta(task: task, later: later, gone: gone, grip: grip).padding(.top, 3)
+        VStack(alignment: .leading, spacing: 4) {
+            if let project {
+                Text(project).font(.ui(13, .semibold)).foregroundStyle(Theme.violet).lineLimit(1)
             }
-            .multilineTextAlignment(.leading)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if let b = task.thumb, let d = Data(base64Encoded: b), let img = UIImage(data: d) {
-                Image(uiImage: img).resizable().scaledToFill()
-                    .frame(width: 44, height: 44)
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            if let title = task.title {
+                LinkedText(title, size: 16, weight: .semibold, links: false).foregroundStyle(Theme.text).lineLimit(2)
+                    .accessibilityIdentifier("task.title")
+            } else if !task.text.isEmpty {
+                LinkedText(task.text, size: 16, weight: .medium, links: false).foregroundStyle(Theme.text).lineLimit(3)
             }
+            if let d = detail {
+                LinkedText(d, size: 14, links: false).foregroundStyle(task.status == .needsYou ? Theme.attention : Theme.muted)
+                    .lineLimit(task.status == .needsYou ? 3 : 2)
+                    .accessibilityIdentifier(task.status == .needsYou ? "task.skipped" : "task.detail")
+            }
+            if gone == nil { BackgroundNote(task: task) }
+            TaskMeta(task: task, later: later, gone: gone, grip: grip, clip: true).padding(.top, 3)
         }
+        .multilineTextAlignment(.leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.leading, 18).padding(.trailing, 14).padding(.vertical, 12)
         .background(alignment: .leading) { tint.frame(width: 4) }
         // Flat: the state's color is in the edge and the badge only (the user, Dec 24: no gradients).
@@ -72,11 +65,14 @@ struct TaskMeta: View {
     var later = false
     var gone: String?
     var grip = false
+    /// A paperclip if something is attached; the page says it in words.
+    var clip = false
 
     var body: some View {
         HStack(spacing: 5) {
             badge
             if !rest.isEmpty { Text(rest).foregroundStyle(Theme.faint) }
+            if clip, let a = task.attached { paperclip(a) }
             Spacer(minLength: 8)
             if let k = task.key {
                 TaskKey.label(k, size: 12.75).fixedSize()
@@ -91,6 +87,21 @@ struct TaskMeta: View {
             }
         }
         .font(.ui(13)).lineLimit(1)
+    }
+
+    /// Something is attached; what, its page says. A picture here pushed the text and the ID aside
+    /// and couldn't be made out (the user, Dec 24).
+    private func paperclip(_ what: String) -> some View {
+        HStack(spacing: 2) {
+            Image(systemName: "paperclip").font(.ui(12, .medium))
+            if task.attachments > 1 { Text("\(task.attachments)") }
+        }
+        .foregroundStyle(Theme.faint)
+        .padding(.leading, 3)
+        .fixedSize()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Attached: \(what)")
+        .accessibilityIdentifier("task.attached")
     }
 
     private var badge: some View {
@@ -118,7 +129,6 @@ struct TaskMeta: View {
         if task.status == .new, task.waits == nil, task.follows == true { parts.append("continues") }
         if let d = task.done.map({ Date(timeIntervalSince1970: $0 / 1000) }) ?? task.date { parts.append(d.short) }
         if task.by == "claude", task.status == .new { parts.append("by Claude") }
-        if task.status == .new, let a = task.attached { parts.append(a) }
         return parts.joined(separator: " · ")
     }
 }

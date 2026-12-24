@@ -193,8 +193,6 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
     /// Of a long text, a second after it's added (backend/todo_titles.go).
     var title: String?
     var created: Double?
-    /// The first picture's thumbnail, base64.
-    var thumb: String?
     var pictures: Int?
     var files: [FileRef]?
     var secrets: Int?
@@ -248,6 +246,9 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
     }
 
     var date: Date? { created.map { Date(timeIntervalSince1970: $0 / 1000) } }
+
+    /// How many pictures, files and secrets it has.
+    var attachments: Int { (pictures ?? 0) + (files?.count ?? 0) + (secrets ?? 0) }
 
     /// "2 pictures · notes.txt"
     var attached: String? {
