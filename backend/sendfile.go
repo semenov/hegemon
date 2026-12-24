@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -22,7 +23,7 @@ import (
 // Files to the phone: an answer links a file on the Mac, [name](path), and the phone opens it.
 // The other way round from files.go: here the Mac encrypts the file with a key of its own,
 // uploads it to the relay's file store and gives the phone the key and tokens to fetch it and
-// then delete it. Only paths the answer itself links are sent.
+// then delete it. Only paths the answer itself links are sent, or a task's report.
 
 var linkRef = regexp.MustCompile(`\]\(\s*(?:<([^>]+)>|([^)\s]+))(?:\s+"[^"]*")?\s*\)`)
 
@@ -66,14 +67,72 @@ func sendFile(chatID, itemID, src string) (int, any) {
 	}
 	dir := c.projectDir()
 	c.mu.Unlock()
-	named := false
-	for _, s := range answerLinks(text) {
-		named = named || sameLink(s, src)
-	}
-	if !named {
+	if !links(text, src) {
 		return 404, errBody("This file isn't linked in the answer")
 	}
-	path := linkedFile(src, dir)
+	return passFile(linkedFile(src, dir))
+}
+
+// links: the text has a link to src.
+func links(text, src string) bool {
+	return slices.ContainsFunc(answerLinks(text), func(s string) bool { return sameLink(s, src) })
+}
+
+// sendTaskFile answers GET /api/tasks/:id/file?src=: a file linked in the task's report or question, from
+// the store, so for a task finished long ago too.
+func sendTaskFile(id, src string) (int, any) {
+	taskStore.Lock()
+	loadTasks()
+	var t storedTask
+	if s := taskStore.byID[id]; s != nil {
+		t = *s
+	}
+	taskStore.Unlock()
+	if t.ID == "" {
+		return 404, errBody("No such task")
+	}
+	if !links(t.Result+"\n"+t.Skipped, src) {
+		return 404, errBody("This file isn't linked in the task's report")
+	}
+	return passFile(reportFile(src, folderOf(t.Project), t.Key))
+}
+
+// folderOf is the folder of a project by its folderKey.
+func folderOf(key string) string {
+	if name, idea := strings.CutPrefix(key, "idea/"); idea {
+		return filepath.Join(conf().SketchesDir, name)
+	}
+	return filepath.Join(conf().ProjectsDir, key)
+}
+
+// reportFile is the file a report's link means. A task may have worked in a copy of the project
+// (copies.go), which another has by now: a path in it is the same file in the project's folder, unless
+// the copy is still on the task's branch. A relative one is the project's, and what isn't there yet is
+// looked for in that copy.
+func reportFile(src, main, branch string) string {
+	path := linkedFile(src, main)
+	there := func(p string) bool { _, err := os.Stat(p); return err == nil }
+	for n := 1; n <= maxTurns; n++ {
+		dir := copyDir(main, n)
+		if rel, in := strings.CutPrefix(path, dir+"/"); in {
+			if own := filepath.Join(main, rel); there(own) && !(gitBranch(dir) == branch && there(path)) {
+				return own
+			}
+			return path
+		}
+	}
+	if rel, in := strings.CutPrefix(path, main+"/"); in && !there(path) {
+		for n := 1; n <= maxTurns; n++ {
+			if dir := copyDir(main, n); there(filepath.Join(dir, rel)) && gitBranch(dir) == branch {
+				return filepath.Join(dir, rel)
+			}
+		}
+	}
+	return path
+}
+
+// passFile puts the file in the relay's store for the phone.
+func passFile(path string) (int, any) {
 	st, err := os.Stat(path)
 	switch {
 	case err != nil:

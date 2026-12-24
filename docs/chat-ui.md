@@ -100,6 +100,11 @@
 - Files linked in answers (`[name](path)`) open in Quick Look, except Markdown: `MarkdownDoc`
   (MacFiles.swift) shows it as answers are, with soft line breaks (`MD.parse(softBreaks:)`;
   answers keep theirs, Claude puts them there on purpose).
+  From a task's report or question too (Dec 24, hgm-mu5h7p): `GET /api/tasks/:id/file?src=` (`sendTaskFile`, sendfile.go) looks in the
+  task store, so also for tasks long done; only what the report or question itself links, not the task's text. A relative path is from the
+  project's folder. The task may have worked in a copy another has by now: `reportFile` takes a path in a copy as the same file
+  in the project, unless the copy is still on the task's branch. `QuestionBlock` draws a question with a link as `RichText`: a SwiftUI
+  `Text` can't open a Mac file.
   While an answer types itself out, a link shows as one from its first letter (`ItemBox.wholeLink`): its brackets and path flashed.
   In the list's preview a link is its name (`summary`, chat.go).
 

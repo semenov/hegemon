@@ -117,9 +117,9 @@ struct QuestionBlock: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Group {
-                if TaskKey.ranges(in: question).isEmpty {
+                if TaskKey.ranges(in: question).isEmpty, !question.contains("](") {
                     Text(MD.inline(question, codeSize: 15)).font(.ui(17, .medium)).foregroundStyle(Theme.text).textSelection(.enabled)
-                } else { // as SelectableText
+                } else { // as SelectableText; a link to a file on the Mac opens only from a text view
                     RichText(attributed: Prose.inline(question, font: Fonts.ui(17, .medium), color: Prose.text, para: NSParagraphStyle(), codeSize: 15), hugs: true)
                 }
             }

@@ -603,6 +603,7 @@ private struct TaskDetails: View {
                 if !p.rest.isEmpty { MarkdownView(text: p.rest).padding(.top, 8) }
             }
         }
+        .environment(\.openMacFile) { [id, chat] src in MacFiles.open(chat: chat, task: id, src: src) }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("task.words")
         if !t.text.isEmpty { said(t.talk == true ? tr("You wrote", "Вы написали") : tr("The task", "Задача"), t.text) }

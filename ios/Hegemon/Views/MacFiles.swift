@@ -9,6 +9,15 @@ enum MacFiles {
     private static var busy = false
 
     static func open(chat: ChatModel, item: String, src: String) {
+        open(chat: chat, src: src) { try await chat.macFile(item: item, src: src) }
+    }
+
+    /// One linked in a task's report or question.
+    static func open(chat: ChatModel, task: String, src: String) {
+        open(chat: chat, src: src) { try await chat.macFile(task: task, src: src) }
+    }
+
+    private static func open(chat: ChatModel, src: String, get: @escaping () async throws -> URL) {
         guard !busy, let top = topController() else { return }
         busy = true
         Haptics.tap()
@@ -19,7 +28,7 @@ enum MacFiles {
         Task {
             defer { busy = false }
             do {
-                let url = try await chat.macFile(item: item, src: src)
+                let url = try await get()
                 hud.dismiss()
                 guard let top = topController() else { return }
                 if ["md", "markdown", "mdown", "mkd"].contains(url.pathExtension.lowercased()),

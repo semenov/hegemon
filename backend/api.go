@@ -141,6 +141,8 @@ func callAPI(req rpcRequest) (status int, body any) {
 		case "history":
 			return taskHistory(q.Get("q"), q.Get("project"), q.Get("before"), q.Get("after"))
 		}
+	case "GET tasks :id file":
+		return sendTaskFile(id, u.Query().Get("src"))
 	case "GET chats :id session":
 		return taskConversation(id, u.Query().Get("todo"), u.Query().Get("before"))
 	case "GET commands":

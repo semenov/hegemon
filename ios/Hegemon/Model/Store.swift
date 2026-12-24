@@ -769,11 +769,23 @@ final class ChatModel: Identifiable {
     /// A file an answer links, `[name](path)`, from the Mac: it comes through the relay's file
     /// store encrypted, is saved in a temporary folder of its own and deleted from the relay.
     func macFile(item: String, src: String) async throws -> URL {
-        guard let store else { throw AppStore.StoreError.server(tr("Not connected", "Нет соединения")) }
+        try await macFile("/api/chats/\(id)/file?item=\(Self.query(item))&src=\(Self.query(src))")
+    }
+
+    /// The same for a link in a task's report or question.
+    func macFile(task: String, src: String) async throws -> URL {
+        try await macFile("/api/tasks/\(Self.query(task))/file?src=\(Self.query(src))")
+    }
+
+    private static func query(_ s: String) -> String {
         var q = CharacterSet.urlQueryAllowed
         q.remove(charactersIn: "&=+?#")
-        let d = try await store.call("GET", "/api/chats/\(id)/file?item=\(item.addingPercentEncoding(withAllowedCharacters: q) ?? item)"
-            + "&src=\(src.addingPercentEncoding(withAllowedCharacters: q) ?? src)", timeout: 300)
+        return s.addingPercentEncoding(withAllowedCharacters: q) ?? s
+    }
+
+    private func macFile(_ path: String) async throws -> URL {
+        guard let store else { throw AppStore.StoreError.server(tr("Not connected", "Нет соединения")) }
+        let d = try await store.call("GET", path, timeout: 300)
         guard let ref = try JSONSerialization.jsonObject(with: d) as? [String: Any],
               let url = (ref["url"] as? String).flatMap(URL.init(string:)),
               let token = ref["token"] as? String,
