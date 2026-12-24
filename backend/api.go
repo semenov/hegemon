@@ -403,6 +403,7 @@ func (c *Chat) send(in messageIn) (status int, resp any) {
 		return 200, map[string]any{"ok": true, "id": itemID} // sent before
 	}
 	c.dropFresh() // they wrote on in this session
+	c.takeCut(&in)
 	if len(in.Secrets) > 0 {
 		var err error
 		if in.secretIDs, err = addSecrets(c.mainDir(), in.Secrets); err != nil {

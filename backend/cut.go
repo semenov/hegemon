@@ -33,6 +33,14 @@ const fromRestart = "After a restart"
 
 // noteCut keeps what's under way for the next server. Caller holds c.mu, before the last save.
 func (c *Chat) noteCut() {
+	if a := c.auto(); len(a.Jobs) > 0 { // the tasks being done didn't end their turns by themselves (auto.go)
+		a.Jobs = append([]Job{}, a.Jobs...)
+		for i := range a.Jobs {
+			a.Jobs[i].Cut = true
+		}
+		c.meta.Auto = &a
+	}
+	was := c.meta.Cut
 	c.meta.Cut = nil
 	cut := Cut{At: time.Now().UnixMilli()}
 	for _, id := range c.queued {
@@ -64,21 +72,30 @@ func (c *Chat) noteCut() {
 		}
 	}
 	cut.Fresh = c.freshTask != ""
-	if c.meta.Engine == "" || cut.Turn { // nothing wakes Codex when a command ends, so it wasn't waiting for one
+	if c.meta.Engine == "" || cut.Turn || c.isRoom() { // nothing wakes Codex in a chat when a command ends, so it wasn't waiting for one
 		for _, b := range c.state.Background {
 			cut.Background = append(cut.Background, b.name())
 		}
 	}
-	if len(cut.Queued) > 0 || !c.isRoom() && (cut.Turn || len(cut.Background) > 0) {
+	if was != nil && c.isRoom() { // stopped again before the queue took it up
+		cut.Turn = cut.Turn || was.Turn
+		cut.Background = append(was.Background, cut.Background...)
+	}
+	if len(cut.Queued) > 0 || cut.Turn || len(cut.Background) > 0 {
 		c.meta.Cut = &cut
 	}
 }
 
-func (k *Cut) note() string {
+// note is for a chat; in a task's conversation (task) nobody is there to ask.
+func (k *Cut) note(task bool) string {
 	var s string
 	switch {
 	case k.Turn:
-		s = "The server was restarted and cut you off in the middle of your work; the user didn't stop you. Go on from where it stopped. A command that ran then was cut off too: check what came of it before you run it again. If you were asking the user something, ask again. Don't mention the restart unless it matters to them."
+		s = "The server was restarted and cut you off in the middle of your work; the user didn't stop you. Go on from where it stopped. A command that ran then was cut off too: check what came of it before you run it again."
+		if !task {
+			s += " If you were asking the user something, ask again."
+		}
+		s += " Don't mention the restart unless it matters to them."
 	case len(k.Background) > 0:
 		s = "The server was restarted, and what you had running in the background ended with it; you won't be told of its end."
 	default:
@@ -127,6 +144,7 @@ func (c *Chat) goOn() {
 		c.mu.Unlock()
 		return
 	}
+	room := c.isRoom()
 	c.meta.Cut = nil
 	old := time.Since(time.UnixMilli(cut.At)) > cutFresh
 	var again []messageIn
@@ -141,14 +159,16 @@ func (c *Chat) goOn() {
 			}
 		}
 	}
+	if room && c.meta.Started && len(again) == 0 && cut.note(true) != "" {
+		c.meta.Cut = &Cut{At: cut.At, Turn: cut.Turn, Background: cut.Background} // told with the next message, the queue's (takeCut)
+	}
 	c.writeLocked() // whatever comes of it, it isn't tried twice
-	room := c.isRoom()
 	c.mu.Unlock()
 	if old {
 		return
 	}
 	if len(again) == 0 {
-		if room || cut.note() == "" {
+		if room || cut.note(false) == "" {
 			return
 		}
 		again = []messageIn{{Text: "Go on.", From: fromRestart, noLong: true}}
@@ -156,7 +176,7 @@ func (c *Chat) goOn() {
 	log.Printf("chat %s: going on after the restart (cut off: %v, messages to send again: %d, in the background: %d)", c.meta.ID[:8], cut.Turn, len(cut.Queued), len(cut.Background))
 	for i, in := range again {
 		if i == 0 && !strings.HasPrefix(strings.TrimSpace(in.Text), "/") {
-			in.note = cut.note()
+			in.note = cut.note(room)
 		}
 		if room {
 			in.note = strings.TrimSpace(in.note + "\n\n" + userNote)
@@ -165,6 +185,16 @@ func (c *Chat) goOn() {
 			log.Printf("chat %s: couldn't go on after the restart: %v", c.meta.ID[:8], resp)
 		}
 	}
+}
+
+// takeCut is what a task's session is told of the restart, once, with the first message after it. Caller
+// holds c.mu.
+func (c *Chat) takeCut(in *messageIn) {
+	if c.meta.Cut == nil || !c.isRoom() || strings.HasPrefix(strings.TrimSpace(in.Text), "/") {
+		return
+	}
+	in.note = strings.TrimSpace(c.meta.Cut.note(true) + "\n\n" + in.note)
+	c.meta.Cut = nil
 }
 
 // sentAgain is the message as it came, from what the chat keeps of it. Caller holds c.mu.

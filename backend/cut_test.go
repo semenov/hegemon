@@ -31,6 +31,10 @@ func (r *autoRig) restart() {
 			<-p.done
 		}
 	}
+	if s := cxRunning(); s != nil {
+		s.stop()
+		<-s.gone
+	}
 	chatsMu.Lock()
 	chats, rooms = map[string]*Chat{}, map[string]*Chat{}
 	chatsMu.Unlock()
@@ -226,4 +230,111 @@ func TestWaitIdle(t *testing.T) {
 	set("working", tool("running"))
 	time.AfterFunc(500*time.Millisecond, func() { r.lineIn(r.c, turnDone) })
 	took("a turn that ends in time", 700*time.Millisecond, 1500*time.Millisecond)
+}
+
+// Restarts in the middle of a task aren't its silence (Dec 24: the third one failed a task that waited in the
+// background for its time). Codex's tasks go by the same queue: TestCodexRestarts.
+func TestCutTaskManyTimes(t *testing.T) {
+	r := newAutoRig(t)
+	r.add("A")
+	r.want("A|A|true")
+	waitFor(t, "sent", func() bool { r.c.mu.Lock(); defer r.c.mu.Unlock(); return r.job("A").Sent })
+	nudged := func() {
+		t.Helper()
+		r.quiet()
+		waitFor(t, "a nudge", func() bool { return r.last("user").Text == "Go on with the task." && r.busy() })
+	}
+	count := func(nudges, asks int) {
+		t.Helper()
+		r.c.mu.Lock()
+		defer r.c.mu.Unlock()
+		if j := r.job("A"); j.Nudges != nudges || j.Asks != asks {
+			t.Fatalf("%+v, want %d in a row, %d in all", j, nudges, asks)
+		}
+	}
+	// four in the middle of a turn, with nothing done in between
+	r.line(cutText)
+	r.line(turnDone)
+	for range 4 {
+		r.sayTo(r.at(), "more", "")
+		r.line(cutText)
+		r.restart()
+		nudged()
+		count(0, 0)
+	}
+	r.got("cut you off in the middle")
+	if strings.Contains(r.sentText(), "If you were asking the user") {
+		t.Fatal("nobody is there to ask")
+	}
+	// four over a turn that ended while its command runs
+	for range 4 {
+		r.line(startsNow())
+		r.line(turnDone)
+		r.quiet()
+		r.want0("A|A|true")
+		r.restart()
+		was := len(r.sentText())
+		nudged()
+		count(0, 0)
+		waitFor(t, "told of the command", func() bool {
+			return strings.Contains(r.sentText()[was:], "ended with it; you won't be told of its end. This ran in the background and was ended: Build the app")
+		})
+	}
+	// twice before the queue came to it: still told
+	r.line(cutText)
+	r.restart()
+	r.restart()
+	was := len(r.sentText())
+	nudged()
+	waitFor(t, "told after two", func() bool { return strings.Contains(r.sentText()[was:], "cut you off in the middle") })
+
+	// Silence counts; work in between begins the count anew, and a restart doesn't hide what was counted.
+	silent := func() { t.Helper(); r.line(turnDone); nudged() }
+	silent()
+	silent()
+	count(2, 2)
+	r.restart()
+	nudged()
+	count(2, 2)
+	r.line(`{"type":"assistant","message":{"id":"m9","content":[{"type":"tool_use","id":"t9","name":"Bash","input":{"command":"ls"}}]}}`)
+	silent()
+	count(1, 3)
+	silent()
+	silent()
+	count(3, 5)
+	r.line(turnDone)
+	r.quiet()
+	r.want("|A!|true")
+	r.c.mu.Lock()
+	x := r.c.todos[0]
+	r.c.mu.Unlock()
+	if !x.Failed || !strings.Contains(x.Skipped, "tap Continue") || !strings.Contains(russian(x.Skipped), "нажмите в задаче «Продолжить»") {
+		t.Fatalf("%+v", x)
+	}
+	// and Continue: one call, the same session
+	room := x.Room
+	r.call("POST", "starttodo", map[string]any{"id": "A"})
+	r.want("A|A|true")
+	if r.at().meta.ID != room {
+		t.Fatal("another session")
+	}
+	count(0, 0)
+}
+
+// A task that does a little in every turn and never reports isn't asked forever.
+func TestNudgesEnd(t *testing.T) {
+	r := newAutoRig(t)
+	r.add("A")
+	r.want("A|A|true")
+	waitFor(t, "sent", func() bool { r.c.mu.Lock(); defer r.c.mu.Unlock(); return r.job("A").Sent })
+	for i := range autoAsks + 1 {
+		id := string(rune('a' + i))
+		r.line(`{"type":"assistant","message":{"id":"m` + id + `","content":[{"type":"tool_use","id":"t` + id + `","name":"Bash","input":{"command":"date"}}]}}`)
+		r.line(turnDone)
+		r.quiet()
+		if i < autoAsks {
+			waitFor(t, "a nudge", func() bool { return r.busy() })
+		}
+	}
+	r.want("|A!|true")
 }

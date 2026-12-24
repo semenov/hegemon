@@ -147,6 +147,7 @@
  "The automatic review didn't answer": "Автоматическая проверка не ответила",
  "* stopped the tasks: *": "* остановил задачи: *",
  "* ended it without saying what came of it": "* закончил, не сказав, что получилось",
+ "* stopped several times without saying whether the task is done. Nothing is lost: tap Continue in the task, and it goes on from where it stopped.": "* несколько раз остановился, не сказав, готова ли задача. Ничего не потеряно: нажмите в задаче «Продолжить», и работа пойдёт с того же места.",
  "* is working on this task": "* работает над этой задачей",
  "The background command has ended.": "Команда в фоне закончилась.",
  "two tasks in a row failed": "две задачи подряд не получились",

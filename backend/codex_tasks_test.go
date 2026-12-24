@@ -11,29 +11,28 @@ import (
 	"time"
 )
 
-// TestCodexTask runs the project's queue with tasks on the real `codex app-server`, with the stand-in for its
-// model: TOWER_CODEX=1 go test -run 'TestCodexTask$'
-func TestCodexTask(t *testing.T) {
+// codexRig is a project for tasks on the real `codex app-server`, with the stand-in for its model on the port:
+// its chat, the project's folder, the `hegemon` command and the file of what the model was asked.
+func codexRig(t *testing.T, port string) (c *Chat, home, hegemon, reqs string) {
 	if os.Getenv("TOWER_CODEX") == "" {
 		t.Skip("TOWER_CODEX=1 runs it")
 	}
 	emptyState(t)
 	dir, _ := os.MkdirTemp("", "hegemon-codex") // not t.TempDir: Codex may still write there as it ends
-	defer os.RemoveAll(dir)
+	t.Cleanup(func() { os.RemoveAll(dir) })
 	t.Setenv("CODEX_HOME", filepath.Join(dir, "codex"))
 	os.MkdirAll(filepath.Join(dir, "codex"), 0o700)
-	reqs := filepath.Join(dir, "requests.jsonl")
-	mock := exec.Command("python3", "-u", "../tools/codex-mock.py", "8796", reqs)
+	reqs = filepath.Join(dir, "requests.jsonl")
+	mock := exec.Command("python3", "-u", "../tools/codex-mock.py", port, reqs)
 	if err := mock.Start(); err != nil {
 		t.Fatal(err)
 	}
-	defer mock.Process.Kill()
-	t.Setenv("TOWER_CODEX_ARGS", `["-c","model_provider=\"mock\"","-c","model_providers.mock={name=\"mock\",base_url=\"http://127.0.0.1:8796/v1\",wire_api=\"responses\"}"]`)
+	t.Cleanup(func() { mock.Process.Kill(); mock.Wait() })
+	t.Setenv("TOWER_CODEX_ARGS", `["-c","model_provider=\"mock\"","-c","model_providers.mock={name=\"mock\",base_url=\"http://127.0.0.1:`+port+`/v1\",wire_api=\"responses\"}"]`)
 	os.MkdirAll(filepath.Join(homeDir, ".hegemon-test"), 0o700) // not in what the sandbox lets a task write to: ~/.cache is
-	home, _ := os.MkdirTemp(filepath.Join(homeDir, ".hegemon-test"), "x")
-	defer os.Remove(filepath.Join(homeDir, ".hegemon-test"))
-	defer os.RemoveAll(home)
-	hegemon := filepath.Join(home, "hegemon")
+	home, _ = os.MkdirTemp(filepath.Join(homeDir, ".hegemon-test"), "x")
+	t.Cleanup(func() { os.RemoveAll(home); os.Remove(filepath.Join(homeDir, ".hegemon-test")) })
+	hegemon = filepath.Join(home, "hegemon")
 	if out, err := exec.Command("go", "build", "-o", hegemon, ".").CombinedOutput(); err != nil {
 		t.Fatalf("%s", out)
 	}
@@ -41,23 +40,30 @@ func TestCodexTask(t *testing.T) {
 	os.MkdirAll(project, 0o755)
 	was := conf()
 	cfg.ProjectsDir = home
-	defer func() { cfg = was }()
+	t.Cleanup(func() { cfg = was })
 	go serveLocal(socketPath())
 	go serveMail()
-	c := testChat(t, newUUID())
+	c = testChat(t, newUUID())
 	c.meta.Project = "p"
 	chatsMu.Lock()
 	chats[c.meta.ID] = c
 	chatsMu.Unlock()
-	defer func() {
+	id := c.meta.ID
+	t.Cleanup(func() {
 		if s := cxRunning(); s != nil {
 			s.stop()
 			<-s.gone
 		}
 		chatsMu.Lock()
-		delete(chats, c.meta.ID)
+		delete(chats, id)
 		chatsMu.Unlock()
-	}()
+	})
+	return c, home, hegemon, reqs
+}
+
+// TestCodexTask runs the project's queue: TOWER_CODEX=1 go test -run 'TestCodexTask$'
+func TestCodexTask(t *testing.T) {
+	c, home, hegemon, reqs := codexRig(t, "8796")
 	type m = map[string]any
 	add := func(id string, readOnly bool, steps ...m) {
 		c.mu.Lock()
@@ -383,3 +389,73 @@ func TestCodexChatTasks(t *testing.T) {
 		t.Errorf("back on Claude: %q", m)
 	}
 }
+
+// Four restarts of ours in the middle of a Codex task's turn, then four while it waits for its command: it goes
+// on each time and doesn't fail. TOWER_CODEX=1 go test -run TestCodexRestarts
+func TestCodexRestarts(t *testing.T) {
+	c, _, _, reqs := codexRig(t, "8795")
+	r := &autoRig{t: t, c: c}
+	for _, x := range []struct{ id, steps, told string }{
+		{"mid", `[{"say":"At it."},{"sleep":60}]`, "cut you off in the middle"},
+		{"bg", `[{"cmd":"sleep 100; echo built","yield":300},{"say":"It's building."}]`, "This ran in the background and was ended"},
+	} {
+		r.c.mu.Lock()
+		r.c.todos = append(r.c.todos, Todo{ID: x.id, Text: "<<<" + x.steps + ">>>", Created: time.Now().UnixMilli(), Auto: true, Model: "cx:gpt-5.6-sol"})
+		r.c.saveTasks()
+		r.c.mu.Unlock()
+		go r.c.autoStep()
+		under := func() {
+			t.Helper()
+			for end := time.Now().Add(20 * time.Second); time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
+				room := r.at()
+				if room == r.c {
+					continue
+				}
+				room.mu.Lock()
+				u, ok := room.items[len(room.items)-1], false
+				if x.id == "mid" {
+					ok = room.busy() && u.Kind == "text" && strings.Contains(u.Text, "At it.")
+				} else {
+					ok = !room.busy() && len(room.queued) == 0 && len(room.state.Background) == 1
+				}
+				room.mu.Unlock()
+				if ok {
+					return
+				}
+			}
+			t.Fatalf("%s: not under way: %+v", x.id, r.last("text"))
+		}
+		under()
+		for n := range 4 {
+			asked := len(readAll(reqs))
+			r.restart()
+			r.quiet()
+			r.c.mu.Lock()
+			j := r.job(x.id)
+			r.c.mu.Unlock()
+			if j.Task == "" || j.Nudges != 0 || j.Asks != 0 {
+				t.Fatalf("%s, restart %d: %+v", x.id, n+1, j)
+			}
+			under()
+			if !strings.Contains(readAll(reqs)[asked:], x.told) {
+				t.Fatalf("%s, restart %d: Codex isn't told", x.id, n+1)
+			}
+		}
+		// It isn't failed, and can still report.
+		room := r.at()
+		if x.id == "bg" { // a report waits for the command's end
+			room.mu.Lock()
+			room.cxClose()
+			room.mu.Unlock()
+		}
+		if _, err := handleLocal(localRequest{Cmd: "task", Chat: room.meta.ID, To: "done", Text: "did it"}); err != nil {
+			t.Fatal(err)
+		}
+		interrupt(room.meta.ID)
+		waitFor(t, "idle", func() bool { room.mu.Lock(); defer room.mu.Unlock(); return !room.busy() })
+		r.quiet()
+		r.want("||true")
+	}
+}
+
+func readAll(p string) string { data, _ := os.ReadFile(p); return string(data) }

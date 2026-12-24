@@ -61,7 +61,9 @@ type Job struct {
 	Said   string `json:"said,omitempty"`
 	Err    string `json:"err,omitempty"` // the last turn ended with it
 	Tries  int    `json:"tries,omitempty"`
-	Nudges int    `json:"nudges,omitempty"`
+	Nudges int    `json:"nudges,omitempty"` // in a row, with no work between them
+	Asks   int    `json:"asks,omitempty"`   // nudges in all
+	Cut    bool   `json:"cut,omitempty"`    // the server's stop came over it (noteCut), till the next message or a turn's end
 	Checks int    `json:"checks,omitempty"` // times asked about what hangs in the background
 	// In which copy of the project (copies.go; 0: in its folder), into which branch it's merged, and
 	// its turn for that: "" | waits | now, asked for at MergeAt (unix ns).
@@ -103,8 +105,11 @@ func (a Auto) at(task string) int {
 
 const (
 	autoTries  = 3 // of a turn that ends with an error
-	autoNudges = 3 // turns that end with no report, per task
-	autoFails  = 2 // tasks failed in a row
+	autoNudges = 3 // turns in a row that end with neither work nor a report; a restart's cut isn't one
+	// All such turns of a task, with work in them too: else one that looks at the clock and ends its turn, over
+	// and over, would use up the limit.
+	autoAsks  = 20
+	autoFails = 2 // tasks failed in a row
 	// A wait longer than this (the week's limit) is told of, and doesn't keep the Mac awake.
 	autoLongWait = 12 * time.Hour
 )
@@ -262,10 +267,10 @@ func (c *Chat) taskTurnEnded(id, failed string, stopped bool) {
 		log.Printf("chat %s: task: %s; waiting %s", c.meta.ID[:8], failed, wait.Round(time.Second))
 		until := time.Now().Add(wait)
 		c.tellWait(engine, until)
-		c.setJob(id, func(j *Job) { j.Err, j.Tries, j.Until = failed, tries, until.UnixMilli() })
+		c.setJob(id, func(j *Job) { j.Err, j.Tries, j.Until, j.Cut = failed, tries, until.UnixMilli(), false })
 		c.emitTodos()
-	case j.Err != "" || j.Tries > 0:
-		c.setJob(id, func(j *Job) { j.Err, j.Tries, j.Until = "", 0, 0 })
+	case j.Err != "" || j.Tries > 0 || j.Cut:
+		c.setJob(id, func(j *Job) { j.Err, j.Tries, j.Until, j.Cut = "", 0, 0, false })
 		c.emitTodos()
 	}
 }
@@ -367,6 +372,9 @@ func (c *Chat) stepJob(id string) {
 			}
 			hangs = bg
 		}
+		if j.Nudges > 0 && r.workedLast() {
+			j.Nudges = 0
+		}
 	}
 	switch {
 	case j.Report != "":
@@ -401,15 +409,14 @@ func (c *Chat) stepJob(id string) {
 		if status, resp := r.send(messageIn{Text: "How is it going in the background?", From: "Tasks", note: hangNote(hangs), noLong: true}); status != 200 {
 			c.sendFailed(id, status, resp)
 		}
-	case j.Err == "" && j.Nudges >= autoNudges:
-		c.taskOver(j, "failed", now.by()+" ended it without saying what came of it")
+	case j.Err == "" && !j.Cut && (j.Nudges >= autoNudges || j.Asks >= autoAsks):
+		c.taskOver(j, "failed", now.by()+" stopped several times without saying whether the task is done. Nothing is lost: tap Continue in the task, and it goes on from where it stopped.")
 	default:
-		c.setJob(id, func(j *Job) {
-			if j.Err == "" {
-				j.Nudges++
-			}
-			j.Err, j.Until = "", 0
-		})
+		nudges, asks := j.Nudges, j.Asks
+		if j.Err == "" && !j.Cut {
+			nudges, asks = nudges+1, asks+1
+		}
+		c.setJob(id, func(j *Job) { j.Nudges, j.Asks, j.Err, j.Until, j.Cut = nudges, asks, "", 0, false })
 		if j.Until > 0 {
 			c.emitTodos()
 		}
@@ -422,6 +429,22 @@ func (c *Chat) stepJob(id string) {
 			c.sendFailed(id, status, resp)
 		}
 	}
+}
+
+// workedLast: whether anything was done since the last message in it: a step logged, a command, an edit.
+// No lock held.
+func (c *Chat) workedLast() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for _, it := range slices.Backward(c.items) {
+		switch it.Kind {
+		case "user":
+			return false
+		case "tool":
+			return true
+		}
+	}
+	return false
 }
 
 // startNext starts a task, if one may start now; true if it did: there may be room for another.
@@ -575,7 +598,7 @@ func (c *Chat) startTask(id string) {
 			a.Jobs = append(a.Jobs, job)
 		}
 		j := &a.Jobs[a.at(id)]
-		j.Sent, j.Err, j.Until, j.Report, j.Said = false, "", 0, "", ""
+		j.Sent, j.Err, j.Until, j.Report, j.Said, j.Cut = false, "", 0, "", "", false
 	})
 	c.opening = id // nobody writes in its conversation until it's where it should be
 	c.todosChanged()

@@ -283,8 +283,10 @@
   - Start is "do it next": it doesn't interrupt a running one. Stop on a running task turns its own switch off, the others go on.
   - The rules go with the task (`autoRules`): decide ordinary things, say what was assumed, ask nothing (permission requests and
     AskUserQuestion are denied, `autoAnswer`), end with `hegemon task done|blocked`. A turn that ends without that: "Go on with the
-    task", with the task's text again (a short one was answered in a word, then "the task" meant nothing to Claude), 3 times, then
-    failed. An error: 3 more tries, 5 min apart. `TestAutoErrors`.
+    task", with the task's text again (a short one was answered in a word, then "the task" meant nothing to Claude), 3 times in a row, then
+    failed. Any command or step since the last message begins the count anew (`workedLast`), a restart of the server isn't counted (docs/restart.md),
+    and 20 in all is the end in any case (`autoAsks`, our guess): one that looks at the clock in every turn would go on forever. `TestCutTaskManyTimes`, `TestNudgesEnd`.
+    A failed task's page has Continue (`starttodo`): one tap, the same session; the text and the push say so. `FailedTask` in the simulator. An error: 3 more tries, 5 min apart. `TestAutoErrors`.
   - Two failed in a row, or `hegemon task stop` (the project is broken), hold the queue, with a notice and a push.
   - A limit is waited out, the week's too since it's no longer a night's run ("the tasks wait", a push); paid extra usage counts
     as used up, except for what the user started by hand. `caffeinate -i` holds the Mac awake while a task runs or a wait is under 12 h.

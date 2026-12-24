@@ -56,5 +56,11 @@ Let's wait a minute, say". A task works for tens of minutes in one turn, so it w
   - Claude's turn is over but it waited for a command in the background: told that the command is gone. Not Codex: nothing wakes it anyway;
   - `/compact` is done anew; after Stop nothing goes on; a question to the user is asked again.
 - A task is the queue's to go on with, as before ("Go on with the task.", some 20-30 s after the start); only the user's words to it that weren't taken are sent again here.
+  - **A restart is no silence** (Dec 24: after the third one in two hours a gremlin task that calmly waited in the background was failed, "ended it
+    without saying what came of it", and the user didn't know what to do with it). At the stop each job is marked (`Job.Cut`), and the message to go on
+    after it isn't counted as a nudge, whether the turn was cut or had ended while its command ran. Not after a crash: a task that brings the
+    server down every time has to end. What is counted, and what the failed task's page says: `docs/projects-list.md`, "The queue".
+  - The task's session is told of the restart, and what ran in its background, with the next message, whoever sends it (`takeCut`); kept over a second
+    restart that comes first.
 - It holds for SIGTERM too, but not after a crash (nothing was noted), nor when the server was away for over 10 min (`cutFresh`): then "Not answered: the server stopped".
-- Tests: `TestCut*`, `TestWaitIdle`.
+- Tests: `TestCut*`, `TestWaitIdle`; four restarts in a row on the real Codex with a stand-in model: `TOWER_CODEX=1 go test -race -run TestCodexRestarts`.

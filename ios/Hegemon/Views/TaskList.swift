@@ -593,6 +593,7 @@ private struct TaskDetails: View {
         VStack(alignment: .leading, spacing: 12) {
             if t.status == .done || t.failed == true || parts == nil {
                 MarkdownView(text: words)
+                if t.failed == true, !apart { goOnButton(t) }
             } else if let p = parts {
                 // The question first, what led to it under it: at the end of a long report nobody saw it (the user, Dec 24).
                 QuestionBlock(question: p.question, replies: t.replies ?? []) { send($0) }
@@ -607,6 +608,21 @@ private struct TaskDetails: View {
         .accessibilityIdentifier("task.words")
         if !t.text.isEmpty { said(t.talk == true ? tr("You wrote", "Вы написали") : tr("The task", "Задача"), t.text) }
         if let a = t.attached { Text(a).font(.ui(13)).foregroundStyle(Theme.muted) }
+    }
+
+    /// Something broke, and nothing is asked: one tap takes the task up again, in its own session.
+    private func goOnButton(_ t: Todo) -> some View {
+        Button { hideKeyboard(); start() } label: {
+            Label(tr("Continue", "Продолжить"), systemImage: "play.fill")
+                .font(.ui(16, .semibold)).foregroundStyle(Theme.ground)
+                .frame(maxWidth: .infinity).frame(height: 48)
+                .background(Theme.aurora, in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(tr("\(t.agent) goes on from where it stopped", "\(t.agent) продолжит с того же места"))
+        .accessibilityIdentifier("task.continue")
+        .padding(.top, 4)
     }
 
     private func send(_ s: String) {
