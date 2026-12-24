@@ -20,6 +20,9 @@
   - `meta.MovingTo` is saved before the folder moves, so a start cut off in the middle is finished by the next.
   - Where launchd runs something in the folder (homebase's dev servers), a link stays in `~/Sketches`: homebase refuses a server of the same name from
     another folder, and forgetting it loses its env. Remove a link only once `homebase ls` shows none from there.
+  - The real move ran on Dec 24, 08:54: all 31 and `voice-samples`, none renamed. At 08:57, as the user asked, the four servers (atlas, voicets, ddns,
+    latchkey) were put on their new folders (`dir:` in `~/.config/homebase/servers.yaml`, then `homebase restart` there), and the links and `~/Sketches` removed.
+    The copy from before it: `~/.hegemon/backup-before-sketches-20261224` (its `check.py` compares; two projects miss only `build/`, cleaned later to free the disk).
   - The chat gets a project's rules with the next message (`sketchRev`), other chats a word that `--sketch` is `--new` now (`noSketchesRev`).
   - An OpenCode chat gets a new session with the conversation in it, as after a switch of engines. There was none in the real ones.
   - Tried on a copy of the real data (31 of them), with `HOME` set to a scratch folder: every path of the server's follows it. Turn `auto` off and drop the
