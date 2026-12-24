@@ -167,7 +167,7 @@ func TestCodexLimitQueue(t *testing.T) {
 		t.Fatal(st)
 	}
 	if st := r.call("PATCH", "todos", map[string]any{"id": "b", "model": "or:x/y"}); st != 400 {
-		t.Errorf("an OpenRouter model: %d", st)
+		t.Errorf("an OpenCode model: %d", st)
 	}
 	r.call("POST", "auto", map[string]any{"on": true})
 	r.c.autoStep()

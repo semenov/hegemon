@@ -158,7 +158,7 @@ func isFolder(path string) bool {
 // one gets the conversation, as after a switch of engines (handoff.go). Caller holds c.mu.
 func (c *Chat) newOpencodeSession(from string) {
 	if conv := c.handoffText(); c.meta.Handoff == "" && strings.TrimSpace(conv) != "" {
-		c.meta.Handoff = handoffNote("an earlier OpenRouter session", conv)
+		c.meta.Handoff = handoffNote("an earlier OpenCode session", conv)
 	}
 	if c.meta.Handoff != "" {
 		c.meta.Handoff += "\n\n" + folderMovedNote(from, c.projectDir())

@@ -131,7 +131,7 @@ func renameChat(id string, body json.RawMessage) (int, any) {
 		return 404, errBody("No such chat")
 	}
 	if c.engine() == "opencode" {
-		return 409, errBody("OpenRouter chats can't move to another folder yet")
+		return 409, errBody("OpenCode chats can't move to another folder yet")
 	}
 	var in struct {
 		Name string `json:"name"`

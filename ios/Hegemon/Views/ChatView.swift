@@ -299,7 +299,7 @@ struct ChatView: View {
         .task { await store.loadCommands(project: chat.meta.project) }
     }
 
-    private var openRouter: Bool { ModelInfo.isOpenRouter(chat.meta.model ?? "") }
+    private var openCode: Bool { ModelInfo.isOpenCode(chat.meta.model ?? "") }
 
     /// The name in a glass capsule with a second line, as Telegram's (the user asked): what the agent
     /// is doing, or the context's size in its level's color. A tap opens the session. The phone's
@@ -355,8 +355,8 @@ struct ChatView: View {
             panel = .limits
         } label: {
             // The context is under the name now; the button is the 5-hour limit (the user asked),
-            // or what is left on OpenRouter in its chats.
-            if openRouter {
+            // or what is left on OpenRouter in OpenCode's chats.
+            if openCode {
                 BalanceCoin(balance: store.balance).titleGlass()
             } else {
                 TimelineView(.everyMinute) { t in // a window that resets meanwhile
@@ -772,7 +772,7 @@ struct BalanceSummary: View {
 }
 
 /// What the current session has cost, in the session panel: since the last Start fresh, through
-/// compacts (the user asked). Claude's is at API prices (the subscription pays), OpenRouter's real.
+/// compacts (the user asked). Claude's is at API prices (the subscription pays), OpenCode's real.
 struct SessionCost: View {
     let meta: ChatMeta
 
@@ -783,24 +783,24 @@ struct SessionCost: View {
     static func answers(_ n: Int) -> String { tr(n == 1 ? "1 answer" : "\(n) answers", many(n, "ответ", "ответа", "ответов")) }
 
     var body: some View {
-        let openRouter = meta.engine == .openRouter
+        let openCode = meta.engine == .openCode
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
                 Text(tr("This session", "Эта сессия")).font(.ui(15, .medium)).foregroundStyle(Theme.text)
                 Spacer()
                 if meta.engine != .codex { // it names no price
-                    Text((openRouter ? "" : "≈ ") + Self.money(meta.sessionCost ?? 0))
+                    Text((openCode ? "" : "≈ ") + Self.money(meta.sessionCost ?? 0))
                         .font(.ui(15, .semibold).monospacedDigit()).foregroundStyle(Theme.text)
                 }
             }
-            Text(note(openRouter: openRouter)).font(.ui(12.5)).foregroundStyle(Theme.faint)
+            Text(note(openCode: openCode)).font(.ui(12.5)).foregroundStyle(Theme.faint)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("session.cost")
     }
 
-    private func note(openRouter: Bool) -> String {
+    private func note(openCode: Bool) -> String {
         var parts = [Self.answers(meta.sessionTurns ?? 0)]
         if let s = meta.sessionSince {
             let d = Date(timeIntervalSince1970: s)
@@ -808,7 +808,7 @@ struct SessionCost: View {
             let day = cal.isDateInToday(d) ? "" : (cal.isDateInYesterday(d) ? tr("yesterday", "вчера") : TimeStamp.day(d)) + ", "
             parts.append(tr("since ", "начало: ") + (Language.shared.russian ? day.lowercasedFirst : day) + TimeStamp.clock(d))
         }
-        parts.append(meta.engine == .codex ? tr("your ChatGPT plan covers it", "входит в ваш план ChatGPT") : openRouter ? tr("paid on OpenRouter", "оплачено в OpenRouter") : tr("at API prices, your plan covers it", "по ценам API, входит в вашу подписку"))
+        parts.append(meta.engine == .codex ? tr("your ChatGPT plan covers it", "входит в ваш план ChatGPT") : openCode ? tr("paid on OpenRouter", "оплачено в OpenRouter") : tr("at API prices, your plan covers it", "по ценам API, входит в вашу подписку"))
         return parts.joined(separator: " · ")
     }
 }
@@ -1103,10 +1103,10 @@ struct AskCard: View {
     @ViewBuilder
     private func permission(pending: Bool) -> some View {
         let info = ToolInfo(Item(id: item.id, kind: "ask", tool: item.tool, input: item.input))
-        // An OpenRouter chat's question comes from our gate (gate.go), with its reason in text.
+        // An OpenCode chat's question comes from our gate (gate.go), with its reason in text.
         // Codex's has its own reason.
         let engine = chat.meta.engine
-        let who = engine == .openRouter ? Models.label((chat.meta.model, chat.meta.modelId), list: store.models) : engine.agent
+        let who = engine == .openCode ? Models.label((chat.meta.model, chat.meta.modelId), list: store.models) : engine.agent
         VStack(alignment: .leading, spacing: 10) {
             Text(who + tr(" wants to: ", " просит разрешения: ") + info.title.lowercasedFirst)
                 .font(.ui(16, .semibold)).foregroundStyle(Theme.text)
@@ -1335,11 +1335,11 @@ struct Composer: View {
         .background(Theme.raised, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
-    /// A model's line under its name: OpenRouter's prices only, "$0.02 in · $0.20 out" per
+    /// A model's line under its name: OpenCode's prices only, "$0.02 in · $0.20 out" per
     /// million; for Claude only what Default is ("Opus 5.5"), the rest go by name (the user
     /// found the descriptions too long).
     static func note(_ x: ModelInfo) -> String? {
-        if x.openRouter {
+        if x.openCode {
             guard let d = x.description else { return nil }
             let prices = d.matches(of: /\$[0-9.]+/).map { String(d[$0.range]) }
             return prices.count == 2 ? tr("\(prices[0]) in · \(prices[1]) out", "\(prices[0]) вход · \(prices[1]) выход") : d
@@ -1360,8 +1360,8 @@ struct Composer: View {
                 if let d = Self.note(x) { Text(d) }
             }
         }
-        // Each engine has models of its own: Claude Code Claude's, Codex OpenAI's, opencode
-        // OpenRouter's. A new chat offers them all; a chat its own engine's, and the others' in
+        // Each engine has models of its own: Claude Code Claude's, Codex OpenAI's, OpenCode
+        // those of OpenRouter. A new chat offers them all; a chat its own engine's, and the others' in
         // submenus: picking one is confirmed, since it starts a session there that gets the
         // conversation so far (backend/handoff.go).
         // Claude's current models only, without "More models" (the user asked, Dec 11).
@@ -1380,7 +1380,7 @@ struct Composer: View {
                     Menu(busy ? e.name + tr(" · once it stops", " · когда остановится") : e.name) {
                         ForEach(models(e)) { x in Button { switchTo = x } label: {
                             Text(x.value == "default" ? tr("Default", "По умолчанию") : x.displayName)
-                            if x.openRouter, let d = Self.note(x) { Text(d) }
+                            if x.openCode, let d = Self.note(x) { Text(d) }
                         } }
                     }
                     .disabled(busy)
@@ -1631,8 +1631,8 @@ struct Composer: View {
         } message: {
             Text(switchTo?.on == .codex
                  ? tr("Codex starts its own session, in the same folder. This conversation goes to it with your next message; it uses your ChatGPT plan.", "Codex начнёт свою сессию в той же папке. Этот разговор перейдёт к нему со следующим сообщением; расходуются лимиты вашего плана ChatGPT.")
-                 : switchTo?.openRouter == true
-                 ? tr("It starts its own session on OpenRouter, in the same folder. This conversation goes to it with your next message; it's paid from your OpenRouter balance.", "Начнётся своя сессия на OpenRouter, в той же папке. Этот разговор перейдёт к ней со следующим сообщением; оплата с баланса OpenRouter.")
+                 : switchTo?.openCode == true
+                 ? tr("OpenCode starts its own session, in the same folder. This conversation goes to it with your next message; it's paid from your OpenRouter balance.", "OpenCode начнёт свою сессию в той же папке. Этот разговор перейдёт к нему со следующим сообщением; оплачивается с баланса OpenRouter.")
                  : tr("Claude starts its own session, in the same folder. This conversation goes to it with your next message.", "Claude начнёт свою сессию в той же папке. Этот разговор перейдёт к нему со следующим сообщением."))
         }
         .onChange(of: picks) { load() }
@@ -1834,7 +1834,7 @@ struct Composer: View {
     private var placeholder: String {
         if let placeholderText { return placeholderText }
         if busy { return tr("Queue a message", "Сообщение в очередь") }
-        return ModelInfo.isOpenRouter(model?.id ?? "") ? tr("Message ", "Сообщение ") + (model?.label ?? "") : tr("Message ", "Сообщение ") + Engine(model?.id ?? "").agent
+        return ModelInfo.isOpenCode(model?.id ?? "") ? tr("Message ", "Сообщение ") + (model?.label ?? "") : tr("Message ", "Сообщение ") + Engine(model?.id ?? "").agent
     }
 
     /// The box's edge, the same everywhere, on the tasks' screen too.
@@ -2141,7 +2141,7 @@ struct LimitRing: View {
 /// The OpenRouter balance: a coin and the dollars left, in a capsule (the user picked it from four
 /// drafts, after a tank filled against the credits ever bought, which meant nothing). The coin's
 /// color says how long the money lasts at this week's pace: mint two weeks or more, yellow less,
-/// pink under three days. The button of OpenRouter chats, where Claude's show the 5-hour ring.
+/// pink under three days. The button of OpenCode chats, where Claude's show the 5-hour ring.
 struct BalanceCoin: View {
     let balance: Balance?
 
@@ -2182,7 +2182,7 @@ struct SessionSheet: View {
     let limits: Limits?
     var balance: Balance? = nil
     var part = Part.all
-    private var openRouter: Bool { ModelInfo.isOpenRouter(chat.meta.model ?? "") }
+    private var openCode: Bool { ModelInfo.isOpenCode(chat.meta.model ?? "") }
     let act: (Action) -> Void
     @Environment(AppStore.self) private var store
     @State private var height: CGFloat = 420
@@ -2224,15 +2224,15 @@ struct SessionSheet: View {
                           marks: chat.meta.contextWindow.map { w in [100_000, 250_000, 500_000].map { Double($0) / Double(w) } } ?? [])
                     SessionCost(meta: chat.meta)
                 }
-                if part != .session, openRouter, let b = balance {
+                if part != .session, openCode, let b = balance {
                     BalanceSummary(balance: b)
                 }
-                if part != .session, !openRouter {
+                if part != .session, !openCode {
                     if chat.meta.engine == .codex { CodexMeters(limits: store.codexLimits) } else { LimitMeters(limits: limits) }
                 }
             }
 
-            if part == .limits, openRouter {
+            if part == .limits, openCode {
                 if balance == nil {
                     Text(tr("The Mac hasn't heard from OpenRouter yet", "Мак ещё не получил ответа от OpenRouter")).font(.ui(14)).foregroundStyle(Theme.muted)
                 }

@@ -119,7 +119,7 @@ func ocUp() (*ocServer, error) {
 	// it goes too, instead of serving on as an orphan.
 	cmd.Stdout, cmd.Stderr = s.out, s.out
 	if err := cmd.Start(); err != nil {
-		return nil, fmt.Errorf("couldn't start opencode: %v", err)
+		return nil, fmt.Errorf("couldn't start OpenCode: %v", err)
 	}
 	s.cmd = cmd
 	log.Printf("opencode: started (pid %d) on port %d", cmd.Process.Pid, port)
@@ -140,7 +140,7 @@ func ocUp() (*ocServer, error) {
 		}
 		if time.Now().After(deadline) {
 			cmd.Process.Signal(syscall.SIGTERM)
-			return nil, fmt.Errorf("opencode didn't start: %s", clip(lastLines(s.out.String(), 4), 300))
+			return nil, fmt.Errorf("OpenCode didn't start: %s", clip(lastLines(s.out.String(), 4), 300))
 		}
 		time.Sleep(300 * time.Millisecond)
 	}
@@ -148,7 +148,7 @@ func ocUp() (*ocServer, error) {
 	select {
 	case <-s.connected:
 	case <-time.After(10 * time.Second):
-		return nil, errors.New("opencode's event stream didn't open")
+		return nil, errors.New("OpenCode's event stream didn't open")
 	}
 	ocSrv = s
 	return s, nil
@@ -183,7 +183,7 @@ func (s *ocServer) call(method, path string, body, out any) error {
 		if e.Message == "" {
 			e.Message = clip(string(data), 200)
 		}
-		return fmt.Errorf("opencode: %s (%d)", e.Message, resp.StatusCode)
+		return fmt.Errorf("OpenCode: %s (%d)", e.Message, resp.StatusCode)
 	}
 	if out != nil {
 		var env struct {
@@ -259,7 +259,7 @@ func ocLost() {
 		if c.busy() {
 			c.finishOpenItems("interrupted")
 			c.markSent(len(c.queued))
-			c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "opencode stopped unexpectedly", State: "error"})
+			c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "OpenCode stopped unexpectedly", State: "error"})
 			c.state.TurnStart = nil
 			c.setStatus("idle", "")
 			c.emitState()
@@ -535,7 +535,7 @@ func (c *Chat) ocEvent(t string, d *ocData) {
 // if need be. Caller holds c.mu.
 func (c *Chat) ocSend(itemID string, in messageIn, paths []string) (int, any) {
 	if len(in.Images) > 0 {
-		return 400, errBody("Pictures don't go to OpenRouter chats yet")
+		return 400, errBody("Pictures don't go to OpenCode chats yet")
 	}
 	text := in.Text
 	if len(paths) > 0 {
@@ -560,7 +560,7 @@ func (c *Chat) ocSend(itemID string, in messageIn, paths []string) (int, any) {
 			"location": map[string]string{"directory": c.projectDir()}, "model": ocModelRef(c.meta.Model),
 			"permissions": ocRules, "title": c.meta.Title}, &ses)
 		if err != nil || ses.ID == "" {
-			msg := fmt.Sprintf("Couldn't start the opencode session: %v", err)
+			msg := fmt.Sprintf("Couldn't start the OpenCode session: %v", err)
 			c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: msg, State: "error"})
 			return 500, errBody(msg)
 		}
@@ -593,7 +593,7 @@ func (c *Chat) ocSend(itemID string, in messageIn, paths []string) (int, any) {
 		c.queued = c.queued[:len(c.queued)-1]
 		it.State = "failed"
 		c.put(it)
-		return 500, errBody("couldn't reach opencode: " + err.Error())
+		return 500, errBody("couldn't reach OpenCode: " + err.Error())
 	}
 	c.ocInbox[msg.ID] = itemID
 	c.meta.Handoff = ""

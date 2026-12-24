@@ -1,8 +1,12 @@
-# Claude, OpenRouter and Codex: engines, models, compaction, queued messages, background tasks
+# Claude, Codex and OpenCode: engines, models, compaction, queued messages, background tasks
 
-- OpenRouter chats (`backend/opencode.go`, `backend/gate.go`; the user asked, Dec 9: other
+- **The engine is OpenCode, not OpenRouter** (the user, Dec 24: drop the notion of OpenRouter, have OpenCode). Claude, Codex and
+  OpenCode are the agents that do the work; OpenRouter is the service OpenCode gets its models from, and where they're paid for. So
+  OpenRouter is named only where it's about the account: the balance, adding credits, its key. In the code: `Engine.openCode`,
+  `meta.engine: "opencode"`; the models' values keep `or:` (saved in chats). The gate and the short titles ask OpenRouter directly (`openrouter.go`).
+- OpenCode chats (`backend/opencode.go`, `backend/gate.go`; the user asked, Dec 9: other
   models, the cheapest first; putting them into Claude Code through `ANTHROPIC_BASE_URL` was "a
-  hack" to them). They run in opencode (Homebrew, 2.4.6 when built), its own agent: one `opencode
+  hack" to them). They run in OpenCode (`opencode`, Homebrew, 2.4.6 when built), its own agent: one `opencode
   serve` for all of them, started on first use with a random password, in our process group (it
   goes when launchd stops us), the key from `~/.openrouter_token` as `OPENROUTER_API_KEY`. A chat
   is an opencode session in its folder (`meta.engine: "opencode"`, `meta.session` its `ses_...`);
@@ -11,27 +15,27 @@
   queue is explicit there (`inbox.delivered` with the id the prompt returned). The engine is
   chosen when the chat starts, by a model value `or:<OpenRouter id>` (`ocModels`: DeepSeek
   Flash, GLM Flash, MiniMax Flash (opencode's most used on OpenRouter, Dec 9), DeepSeek Pro, Kimi Pro, appended to `GET /api/models` with `engine`): the history lives
-  in each agent (a new chat's menu is two items, Claude › and OpenRouter ›, the user asked). A
+  in each agent (a new chat's menu is two items, Claude › and OpenCode ›, the user asked). A
   chat's menu has its own engine's models and the other's in a submenu (the user asked, Dec 11;
   `backend/handoff.go`): picking one is confirmed, then the other engine starts a session of its
   own in the same folder, and the conversation since the last fresh start (from the last
   compact's summary, the latest ~48k chars: messages, answers, a line per tool step) goes to it
   as `meta.handoff`, a block before the next message (for Claude a separate text block, so its
   echo still matches the user's text). Checked both ways: each knew a code word and a file the
-  other had made. `TOWER_SEND_SWITCH=<model>` in `TestSend`; `SwitchEngine` drives the menu. opencode has no auto mode (fixed
+  other had made. `TOWER_SEND_SWITCH=<model>` in `TestSend`; `SwitchEngine` drives the menu (`testRussian`: in Russian, on a chat of its own, `TEST_RUNNER_TOWER_CHAT_RU`). opencode has no auto mode (fixed
   rules; out of the box `allow * *`), so sessions ask for shell and outside-the-folder steps and
   the gate decides as Claude's auto mode would: DeepSeek Flash on OpenRouter, ~0.8 s and
   $0.00005 a call, its cost added to the turn; what it won't allow, or can't decide, is an ask
   card on the phone with its reason (the card names the model, not "Claude"). The gate gets the whole command from the tool item: opencode's permission resources are the command split at `&&` and `|`, and a bare `brew info` out of context looked worth asking about. Its job is narrow (the user, Dec 10): stop credential leaks and destructive
   or irreversible steps; web servers, on 0.0.0.0 too, and stopping the project's own processes
   go ahead. `TOWER_GATE_LIVE=1 go test -run TestGateLive` asks it about eleven commands. Not yet: pictures, rename (it'd move the folder under the
-  session), limits. Instead of the 5-hour ring an OpenRouter chat's button is `BalanceCoin`: a capsule with a coin and
+  session), limits. Instead of the 5-hour ring an OpenCode chat's button is `BalanceCoin`: a capsule with a coin and
   the dollars left (the user picked it from four drafts, after rejecting a tank filled against the
   credits ever bought: that total grows with each top-up, so the level meant nothing). The coin's
   color is the runway at this week's pace (`Balance.runwayDays`): mint two weeks or more, yellow
   less, pink under 3 days. Its panel (`BalanceSummary`, no bar: the user asked): what's left, large, how long it lasts, spent today, this week, this
   month, a link to add credits; the Mac's pill shows "balance". `backend/balance.go` asks OpenRouter (`/credits`, `/key`) at start,
-  every 10 minutes and 5 s after an OpenRouter turn, sent with the list (`balance`). `OpenRouterChat` drives a new chat from the
+  every 10 minutes and 5 s after an OpenCode turn, sent with the list (`balance`). `OpenCodeChat` drives a new chat from the
   menu (`TEST_RUNNER_TOWER_PROJECT=<chatless project>`), `AnswerQuestion` picks an option on an
   open question card (`TEST_RUNNER_TOWER_PICK=<label>`).
 - Compaction (`backend/compact.go`; the user asked: after a compact, show the new context, the
@@ -48,7 +52,7 @@
   startup and every 6 hours, kept in `models.json`, `GET /api/models`. The composer's menu shows
   it in Claude Code's order (`.menuOrder(.fixed)`): Claude's by name only (Default with
   "Opus 5.5" under it), the older ones left out (the user asked, Dec 11: no descriptions, no
-  "More models"); OpenRouter's show only their prices, "$0.02 in · $0.20 out". The pill names the chosen model from it at once ("Sonnet 5.5"), then what
+  "More models"); OpenCode's show only their prices, "$0.02 in · $0.20 out". The pill names the chosen model from it at once ("Sonnet 5.5"), then what
   Claude reports (`model_id`, cleared on a switch). `ModelMenu` drives it.
 
 - Queued messages (`c.queued`, the "queued" label): Claude echoes a message back when it takes
@@ -135,7 +139,7 @@ codex-cli 0.153.4, the tasks with 0.180.0, which the chats pass on too.
   signed out: run `codex login`…", and the server is started anew for the next message, since it keeps the login it began with.
 - **Work becomes tasks in Codex chats too** (the user, Dec 24: "Yes, do it as with Claude"; hgm-nydhu2): the same `tasksPart()`, so it files
   tasks and answers questions itself. Below, "Tasks from a chat on Codex".
-- Off, as for OpenRouter: the default model in the settings (Claude's only). Not told either: `placePrompt` (work for another project and
+- Off, as for OpenCode: the default model in the settings (Claude's only). Not told either: `placePrompt` (work for another project and
   `hegemon handoff`, a new task in a long chat and `hegemon fresh`, what the Planning chat is for); the user hasn't been asked about it.
   Not shown: subagents' steps. MCP forms and links are declined. The compact's summary isn't on the Mac with the real model (OpenAI
   encrypts it): the card says so, and a handoff then takes the messages from before that compact too.
@@ -168,7 +172,7 @@ The user asked for them on Dec 24. Claude stays the default; a task's `model` is
 - **"Changes no files"** is a permission profile of ours, `hegemon-read`: reads all, writes only tmp, caches, secrets and mail; asks for nothing.
 - **Limits are each engine's own** (`limitOf`): one used up holds only its tasks, and one that waits for it gives its place to the other's (`givesWay`),
   with its uncommitted work left in the folder. Signed out, a Codex task fails at once with what to run, and the queue goes on.
-- The queue runs in a project whose chat is on Codex; only an OpenRouter chat still holds it.
+- The queue runs in a project whose chat is on Codex; only an OpenCode chat still holds it.
 - After an error the first try again comes in 30 s, not 5 minutes. "failed to load workspace requirements" stayed with the loaded thread
   (twice in one, while others in the same server went on), and was gone once it was loaded anew: so it's let go of before the next try.
 - Checked with the real model (GPT-5.6 Luna): steps and a report; a question, the answer, on in the same session; no files changed; commit and push to a

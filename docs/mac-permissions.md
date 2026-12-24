@@ -23,7 +23,7 @@ each time they allowed it, and the search that caused it hung meanwhile.
   or something above it (`find`, `fd`, `rg`, `grep -r`, `du`, `tree`, `ls -R`) is refused with the reason, and Claude picks
   folders by name. It goes by the shell's words (`shellCommands`), so quoted text, here-documents and `ssh host 'find /'`
   pass; what it can't read passes too (a script's or Python's own walk, for one). `TestHomeSearch` has the cases.
-  OpenRouter chats have no system text (docs/engines.md), only this check, in `ocPermission`, before the gate; not tried live there.
+  OpenCode chats have no system text (docs/engines.md), only this check, in `ocPermission`, before the gate; not tried live there.
 - Not done: a sandbox closing those folders to all sessions. Nested sandboxes don't work, so
   `xcodebuild`, `swift build` and browsers could fail, and a file from Downloads couldn't be read when asked for.
 - To see the questions (reading the log asks nothing):

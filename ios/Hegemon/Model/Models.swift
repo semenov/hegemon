@@ -342,7 +342,7 @@ struct ChatMeta: Codable, Equatable, Sendable {
     var archived: Bool?
     var pinned: Bool?
     /// The current session's spending: since the last Start fresh, through compacts (at API
-    /// prices for Claude, real money on OpenRouter).
+    /// prices for Claude, real money in OpenCode's chats).
     var sessionCost: Double?
     var sessionTurns: Int?
     var sessionSince: Double?
@@ -563,7 +563,7 @@ struct ServerSettings: Codable, Equatable, Sendable {
     }
 }
 
-/// What is left on the OpenRouter account (balance.go): OpenRouter chats show it where Claude's
+/// What is left on the OpenRouter account (balance.go): OpenCode chats show it where Claude's
 /// show the 5-hour limit.
 struct Balance: Codable, Equatable, Sendable {
     var total: Double   // credits bought
@@ -667,33 +667,33 @@ struct ModelInfo: Codable, Equatable, Sendable, Identifiable {
     var displayName: String     // Sonnet 5.5
     var description: String?
     var overflow: Bool?         // older ones, under "More models"
-    var engine: String?         // "opencode": an OpenRouter model; "codex": one of Codex's; nil: Claude's
+    var engine: String?         // "opencode": one of OpenCode's models; "codex": one of Codex's; nil: Claude's
     var id: String { value }
-    var openRouter: Bool { engine == "opencode" }
+    var openCode: Bool { engine == "opencode" }
     var on: Engine { Engine(value) }
-    /// An OpenRouter model's value ("or:~deepseek/deepseek-flash-latest").
-    static func isOpenRouter(_ value: String) -> Bool { value.hasPrefix("or:") }
+    /// A model of OpenCode's, by its value ("or:~deepseek/deepseek-flash-latest": from OpenRouter).
+    static func isOpenCode(_ value: String) -> Bool { value.hasPrefix("or:") }
 }
 
 /// What runs a chat (backend: engineOf), told by its model's value.
 enum Engine: CaseIterable, Identifiable {
-    case claude, codex, openRouter
+    case claude, codex, openCode
     var id: Self { self }
 
     init(_ model: String) {
-        self = model.hasPrefix("or:") ? .openRouter : model.hasPrefix("cx:") ? .codex : .claude
+        self = model.hasPrefix("or:") ? .openCode : model.hasPrefix("cx:") ? .codex : .claude
     }
 
     var name: String {
         switch self {
         case .claude: "Claude"
         case .codex: "Codex"
-        case .openRouter: "OpenRouter"
+        case .openCode: "OpenCode"
         }
     }
 
     /// Who answers there, for "… will read it next".
-    var agent: String { self == .codex ? "Codex" : "Claude" }
+    var agent: String { name }
 }
 
 extension ChatMeta {

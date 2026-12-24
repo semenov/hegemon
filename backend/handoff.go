@@ -108,7 +108,7 @@ func (c *Chat) switchEngine(model, label string) (int, any) {
 	c.meta.Session = "" // ocSend and cxSend start one
 	switch c.meta.Engine = engineOf(model); c.meta.Engine {
 	case "opencode":
-		where = "OpenRouter"
+		where = "OpenCode"
 	case engineCodex:
 		where = "Codex"
 	default:
@@ -138,7 +138,7 @@ func modelLabel(model, engine string) string {
 	}
 	if model == "" {
 		if engine == "opencode" {
-			return "a model on OpenRouter"
+			return "a model on OpenCode"
 		}
 		if engine == engineCodex {
 			return "Codex"

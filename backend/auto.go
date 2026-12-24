@@ -185,7 +185,7 @@ func switchAuto(id string, body json.RawMessage) (int, any) {
 		return 200, map[string]bool{"ok": true}
 	}
 	if in.On && c.meta.Engine == "opencode" {
-		return 409, errBody("In an OpenRouter chat tasks don't start by themselves: start each by hand")
+		return 409, errBody("In an OpenCode chat tasks don't start by themselves: start each by hand")
 	}
 	if in.On {
 		if c.auto().Paused { // another go at what failed; what Claude asked needs the user's word

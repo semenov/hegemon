@@ -24,7 +24,7 @@ type modelInfo struct {
 	Name        string `json:"displayName"`           // Sonnet 5.5
 	Description string `json:"description,omitempty"` // Most efficient for simpler tasks
 	More        bool   `json:"overflow,omitempty"`    // older ones, under "More"
-	Engine      string `json:"engine,omitempty"`      // "opencode" for OpenRouter models (opencode.go), "codex" for Codex's
+	Engine      string `json:"engine,omitempty"`      // "opencode" for OpenCode's models (opencode.go), "codex" for Codex's
 }
 
 var (

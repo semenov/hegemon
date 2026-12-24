@@ -8,13 +8,13 @@ struct QuestionGallery: View {
     static let body = """
     **What changes:**
 
-    - In OpenRouter chats, answers ending with a short question would get the same buttons. The app already shows them for any chat.
+    - In OpenCode chats, answers ending with a short question would get the same buttons. The app already shows them for any chat.
     - The instruction adds about 150 words to each request. On the cheap models that's fractions of a cent.
     - Cheap models like DeepSeek Flash may follow the format less reliably than Claude.
 
     I haven't checked one thing yet: that opencode 2.4.6 really reads an instruction file at a full path outside the project.
     """
-    static let question = "Should I make quick replies work in OpenRouter chats too?"
+    static let question = "Should I make quick replies work in OpenCode chats too?"
     static let replies = ["Да, делай", "Нет, оставим только Claude", "Сначала расскажи подробнее, сколько это стоит и что может сломаться"]
 
     var style: Int { let s = UserDefaults.standard.integer(forKey: "questionStyle"); return (1...3).contains(s) ? s : 4 }

@@ -11,7 +11,7 @@
   brings a note (`newProjectNote`): the folder is new and empty, findings go to NOTES.md, ask before killing things on the Mac; that's what
   was worth keeping of `~/Sketches/CLAUDE.md`. In the API it's still `"idea": true` in `POST /api/chats` (older apps and servers).
   Any chat can be renamed from its panel (`POST /api/chats/:id/rename`): its folder and Claude's files (`~/.claude/projects/<real path,
-  non-alphanumerics as ->`) move, so the conversation goes on. Not OpenRouter chats: opencode's session belongs to its folder.
+  non-alphanumerics as ->`) move, so the conversation goes on. Not OpenCode chats: its session belongs to its folder.
 - Sketches, until Dec 24: chats with no project yet, in `~/Sketches/<name>`, where work was done in the chat instead of as tasks
   (`meta.Idea`, `idea/<name>` in folders.json and the tasks). `moveSketches` (`backend/sketches.go`) makes what is left of them projects at each
   start of the server, in `serve` only (`hegemon chats` may run beside the server):
@@ -21,7 +21,7 @@
   - Where launchd runs something in the folder (homebase's dev servers), a link stays in `~/Sketches`: homebase refuses a server of the same name from
     another folder, and forgetting it loses its env. Remove a link only once `homebase ls` shows none from there.
   - The chat gets a project's rules with the next message (`sketchRev`), other chats a word that `--sketch` is `--new` now (`noSketchesRev`).
-  - An OpenRouter chat gets a new session with the conversation in it, as after a switch of engines. There was none in the real ones.
+  - An OpenCode chat gets a new session with the conversation in it, as after a switch of engines. There was none in the real ones.
   - Tried on a copy of the real data (31 of them), with `HOME` set to a scratch folder: every path of the server's follows it. Turn `auto` off and drop the
     unfinished tasks in such a copy, or it does them.
 - A link in an old answer to a file at a folder's old path opens the file where it is now (`nowAt`, `meta.Was`), after a rename too; renames from before Dec 24 aren't known.
@@ -106,7 +106,7 @@
   the turn ends (`freshTask`, `runFresh`; Stop or another message calls it off, running background tasks refuse it),
   after Claude has put what matters in the project's notes. The commands reach the server through
   `local.sock` in the state folder and know their chat from `HEGEMON_CHAT`, set for each Claude.
-  `hegemon projects` lists where things can go. Claude chats only; an OpenRouter chat can receive a task. Agents (a coordinator in ~/Dev, side
+  `hegemon projects` lists where things can go. Claude chats only; an OpenCode chat can receive a task. Agents (a coordinator in ~/Dev, side
   chats that only read) were talked over the same day and not built. `TestHandoff`, `TestFresh`;
   `MovedLink` taps the link (`TEST_RUNNER_TOWER_CHAT=<a chat a task was moved from>`, `TEST_RUNNER_TOWER_TO=<the other's name>`). To see the offer for a long
   chat on a scratch server, set `meta.context_tokens` in its file (`docs/testing.md`).
@@ -139,7 +139,7 @@
     writes in" works as a value (`languageOf`). No `promptRev` or note: a resumed session is told of the new language by Claude Code
     itself, and one that runs gets `apply_flag_settings` before the next message (`setLanguage`; null is back to the file's).
     With a language picked by name the tasks' rules name it too (`inLanguage`). Code comments and commits stayed in the project's
-    English with Russian messages. Not for OpenRouter chats, nor the projects' descriptions. Tried with real Claude (2.1.354): Russian and
+    English with Russian messages. Not for OpenCode chats, nor the projects' descriptions. Tried with real Claude (2.1.354): Russian and
     English messages, a task from Russian text, a resumed session, a switch while it runs. `TestLanguage`; `SettingsScreen` with
     `TEST_RUNNER_TOWER_LANGUAGE="Always Russian"` only picks it.
   - The model for new chats (Claude's only: a task moved to a new chat needs `hegemon` there). The draft's pill shows
@@ -169,13 +169,13 @@
   Installed on the phone and the Mac on Dec 23, server restart asked for then; the user hasn't said yet what they
   think. The name "Planning" is ours, offered to change. Tried on a scratch server: an idea talked over, then
   a new project made with `--new`. Not tested: its look on the Mac, `hegemon fresh` and IDEAS.md there,
-  an OpenRouter chat (gets no prompt). The iPad hasn't got this build.
+  an OpenCode chat (gets no prompt). The iPad hasn't got this build.
   `TestPlanning`; `Planning` drives it (`TEST_RUNNER_TOWER_SEND=<text>` on a scratch server without the chat).
 
 - Tasks, in short (Dec 23; the plan and its reasons: `docs/tasks-plan.md`). A project's chat is where the user talks; work is
   done in tasks, each in a conversation of its own. Asked for work in the chat, Claude files a task and answers questions itself;
   the queue takes the tasks one after another, by itself, while the chat stays free. "Todo" in the code and the API: "task" was
-  taken by background tasks and `freshTask`. The Planning chat and OpenRouter chats have none of this.
+  taken by background tasks and `freshTask`. The Planning chat and OpenCode chats have none of this.
 
 - Rooms (`backend/rooms.go`): a task's conversation is a `Chat` too, with `meta.Of` (the project's chat) and `meta.Task`, kept in
   `<state>/rooms/<id>.json`, loaded when asked for (`getChat`), never in the list (`allChats`). It has a Claude process of its own
@@ -369,7 +369,7 @@
 - The project's tasks and the page (`Views/TaskList.swift`): full screen on the phone (in a sheet a drag to reorder pulled the
   sheet down), a sheet on the Mac. It only lists: its box for a new task went on Dec 24 (the user: "we'll create all new tasks
   through the chat"), and with it the composer's task mode (`asTask`, `onTask`) and the capsule lighting up. An empty list says where
-  tasks come from (`whence`). In an OpenRouter chat nothing makes tasks now (`workIsTasks` is Claude's only), nor in Planning, whose
+  tasks come from (`whence`). In an OpenCode chat nothing makes tasks now (`workIsTasks` is Claude's only), nor in Planning, whose
   tasks go to the projects: the hint says so. `POST todos` stays on the server; the app calls it only in Debug, `-demoTasks "<text>|<text>"`,
   which is how UI tests add them (`Tasks.add`). The capsule over the chat's box opens it, at
   the right end: the icon in the state's color and "3 tasks" ("Tasks" with none open, our choice: it's the way to the finished ones).

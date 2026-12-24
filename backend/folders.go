@@ -4,7 +4,7 @@ package main
 // counts as hegemon: a `find ~` put three questions on the Mac's screen and stood there until they were
 // answered (the user, Dec 24: "it drives me mad"). Every agent is told to keep out (foldersPrompt);
 // a search of the whole home folder is also stopped before it runs, by a hook Claude Code calls
-// (`hegemon guard`), and for OpenRouter's chats by ocPermission. Only that: a folder named outright
+// (`hegemon guard`), and for OpenCode's chats by ocPermission. Only that: a folder named outright
 // goes ahead, since the user may have asked for a file in Downloads. When in doubt, it goes ahead.
 
 import (

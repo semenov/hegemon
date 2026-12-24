@@ -120,7 +120,7 @@ type ChatMeta struct {
 	// copies of the folder's state (projects.go), which is kept per folder, chat or not.
 	Archived bool `json:"archived,omitempty"`
 	Pinned   bool `json:"pinned,omitempty"` // stays in Recent however old
-	// "opencode" for a chat on an OpenRouter model (opencode.go; Session is its opencode
+	// "opencode" for a chat on OpenCode (opencode.go; Session is its opencode
 	// session); "codex" for one on Codex (codex.go; Session is its thread); "" is Claude Code.
 	Engine string `json:"engine,omitempty"`
 	// When the last answer ended, and when someone last read the chat on any device (unix ms;

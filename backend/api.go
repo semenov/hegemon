@@ -480,7 +480,7 @@ func (c *Chat) send(in messageIn) (status int, resp any) {
 		content = append([]map[string]any{{"type": "text", "text": c.promptNote()}}, content...)
 	}
 	handoff := c.meta.Handoff != "" && !command
-	if handoff { // after a switch from OpenRouter: the conversation so far (handoff.go)
+	if handoff { // after a switch from OpenCode: the conversation so far (handoff.go)
 		content = append([]map[string]any{{"type": "text", "text": c.meta.Handoff}}, content...)
 	}
 	if strings.TrimSpace(in.Text) != "" {

@@ -71,8 +71,8 @@ struct TaskList: View {
 
     private var busy: Bool { chat.state.busy }
     private var auto: AutoMode? { chat.meta.auto }
-    /// In an OpenRouter chat nothing starts by itself. In Codex's the project's tasks go on, whoever does them.
-    private var noQueue: Bool { chat.meta.engine == .openRouter }
+    /// In an OpenCode chat nothing starts by itself. In Codex's the project's tasks go on, whoever does them.
+    private var noQueue: Bool { chat.meta.engine == .openCode }
     /// A server from before Dec 24 starts one only while Claude is idle; now it's simply the next.
     private func canStart(_ t: Todo) -> Bool {
         t.status == .new && t.waits == nil && (t.auto != nil ? t.go != true && t.answer == nil : !busy && auto?.now == nil)
@@ -301,7 +301,7 @@ private struct TaskDetails: View {
     let alone: Bool
     /// Opened from the task's session: back to it, not another one over the page.
     let toSession: (() -> Void)?
-    /// Not the first one, nor in an OpenRouter chat: "continues the previous one" is for those that start by themselves.
+    /// Not the first one, nor in an OpenCode chat: "continues the previous one" is for those that start by themselves.
     let canFollow: Bool
     let canStart: Bool
     let start: () -> Void

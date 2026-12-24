@@ -24,7 +24,7 @@
   through compacts (a compact goes on in the same session, and its summary was paid for), not
   reset by a model switch or a restart; `meta.session_cost|turns|since`, recounted when a turn or
   a fresh item is put and at startup. The panel's "This session" (≈ and "at API prices" for
-  Claude, whose subscription pays; real money for OpenRouter); each `fresh` item keeps what the
+  Claude, whose subscription pays; real money for OpenCode, from the OpenRouter balance); each `fresh` item keeps what the
   session above it cost (`cost_usd`, `turns`), shown under "New session". `TestTallySession`. Where the numbers
   come from: the context from Claude's last message usage, the window from the result's
   `contextWindow` (remembered per model; at startup the context is read from Claude's
@@ -54,7 +54,7 @@
   request last, right before the replies (once a remark came after it and got set apart); a "?"
   check was tried and dropped, since requests have none. When the last block isn't a paragraph
   the buttons go under the answer alone.
-  `splitReplies` keeps it out of the list's preview and pushes. Claude chats only: opencode's
+  `splitReplies` keeps it out of the list's preview and pushes. Claude chats only: OpenCode's
   prompt API has no system text. Claude Code records the
   system prompt with a conversation's first request and resumes with that record until a compact,
   so a changed `--append-system-prompt` doesn't reach old chats: `promptRev` and `repliesNote`

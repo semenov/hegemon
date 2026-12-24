@@ -8,10 +8,10 @@ import (
 	"time"
 )
 
-// What is left on the OpenRouter account: OpenRouter chats show it where Claude's show the
+// What is left on the OpenRouter account: OpenCode chats show it where Claude's show the
 // 5-hour limit (the user asked). From /api/v1/credits (bought and spent in all) and /api/v1/key
 // (this key's spending today, this week, this month); asked at startup, every 10 minutes, and a
-// few seconds after an OpenRouter turn ends (its usage lags a little).
+// few seconds after an OpenCode turn ends (its usage lags a little).
 type balanceInfo struct {
 	Total float64 `json:"total"` // credits bought
 	Used  float64 `json:"used"`
