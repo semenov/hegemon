@@ -17,7 +17,7 @@ import (
 // Tasks done by Codex (the user, Dec 24: the second step after its chats). A task says what does it
 // (Todo.Model, "" is Claude); its conversation is a Codex chat then, and the queue, steps, reports and
 // answers are the same. What differs, since nobody is there:
-//   - What the sandbox doesn't allow is decided by Codex's own automatic reviewer, not by a card. A task
+//   - What Codex's automatic reviewer turns down stays so: no card to allow it (codex_review.go). A task
 //     that changes nothing can't ask at all: its sandbox has the project closed.
 //   - Codex isn't woken by a command that outlives its turn, so we tell it (cxWake).
 //   - Limits are each engine's own, and one that's used up doesn't hold the other's tasks (limitOf).
@@ -123,14 +123,8 @@ func isDir(p string) bool {
 
 const cxReadProfile = "hegemon-read"
 
-// cxTaskThread changes a thread's settings to those of a task's conversation. Caller holds c.mu.
-func (c *Chat) cxTaskThread(p, cfg map[string]any) {
-	if !c.meta.ReadOnly {
-		p["approvalsReviewer"] = "auto_review"
-		cfg["sandbox_workspace_write.network_access"] = true // as Claude's tasks have it (the user, Dec 24)
-		cfg["sandbox_workspace_write.writable_roots"] = append([]string{secretsDir(), mailDir()}, cxCaches()...)
-		return
-	}
+// cxReadOnly changes a thread's settings to those of a task that changes nothing. Caller holds c.mu.
+func (c *Chat) cxReadOnly(p, cfg map[string]any) {
 	files := map[string]string{":tmpdir": "write", "/tmp": "write", realPath(secretsDir()): "write", realPath(mailDir()): "write"}
 	for _, d := range cxCaches() {
 		files[d] = "write"
@@ -140,6 +134,7 @@ func (c *Chat) cxTaskThread(p, cfg map[string]any) {
 	cfg["permissions"] = map[string]any{cxReadProfile: map[string]any{
 		"extends": ":read-only", "filesystem": files, "network": map[string]any{"enabled": true}}}
 	delete(cfg, "sandbox_workspace_write.writable_roots")
+	delete(cfg, "sandbox_workspace_write.network_access")
 	delete(p, "sandbox")
 	p["permissions"], p["approvalPolicy"] = cxReadProfile, "never"
 }
@@ -170,56 +165,6 @@ func (c *Chat) cxWake(name, status, out string) {
 	if status, resp := c.send(messageIn{Text: "The background command has ended.", From: "Tasks", note: note, noLong: true}); status != 200 {
 		log.Printf("chat %s: codex: couldn't tell of a command's end: %v", c.meta.ID[:8], resp)
 	}
-}
-
-// cxReviewed shows what the automatic reviewer turned down. Caller holds c.mu.
-func (c *Chat) cxReviewed(params json.RawMessage) {
-	var r struct {
-		Target *string `json:"targetItemId"`
-		Review struct {
-			Status    string  `json:"status"`
-			Rationale *string `json:"rationale"`
-		} `json:"review"`
-		Action struct {
-			Type    string   `json:"type"`
-			Command string   `json:"command"`
-			Host    string   `json:"host"`
-			Files   []string `json:"files"`
-			Server  string   `json:"server"`
-			Tool    string   `json:"toolName"`
-			Reason  *string  `json:"reason"`
-		} `json:"action"`
-	}
-	json.Unmarshal(params, &r)
-	if r.Review.Status == "approved" || r.Review.Status == "inProgress" {
-		return
-	}
-	it := &Item{ID: c.newID("ask"), Kind: "ask", State: "denied", Answer: "The automatic review said no"}
-	if r.Review.Status != "denied" {
-		it.Answer = "The automatic review didn't answer"
-	}
-	if r.Target != nil {
-		it.ToolID = *r.Target
-	}
-	if r.Review.Rationale != nil {
-		it.Text = *r.Review.Rationale
-	}
-	switch a := r.Action; a.Type {
-	case "command":
-		it.Tool, it.Input = "Bash", mustJSON(map[string]any{"command": cxCommand(a.Command)})
-	case "networkAccess":
-		it.Tool, it.Input = "Network", mustJSON(map[string]any{"detail": a.Host})
-	case "applyPatch":
-		for i, f := range a.Files {
-			a.Files[i] = tildePath(f)
-		}
-		it.Tool, it.Input = "ChangeFiles", mustJSON(map[string]any{"detail": strings.Join(a.Files, "\n")})
-	case "mcpToolCall":
-		it.Tool, it.Input = "Confirm", mustJSON(map[string]any{"server": a.Server, "detail": a.Tool})
-	default:
-		it.Tool, it.Input = "MoreAccess", mustJSON(map[string]any{"detail": ""})
-	}
-	c.put(it)
 }
 
 // ---- hegemon's commands from inside Codex's sandbox ----

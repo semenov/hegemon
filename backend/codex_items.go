@@ -585,7 +585,7 @@ func (c *Chat) cxTurnEnded(p *cxParams) {
 		}
 	}
 	stopped := p.Turn.Status == "interrupted"
-	if stopped && c.isRoom() && !c.cx.stopping {
+	if stopped && !c.cx.stopping {
 		stopped, turn.Error = false, "Codex's automatic review turned down several steps in a row"
 	}
 	if turn.Error == "" {
@@ -599,6 +599,9 @@ func (c *Chat) cxTurnEnded(p *cxParams) {
 	c.cxLeave(p.Turn.ID, stopped)
 	c.cxCutShort()
 	c.finishOpenItems("interrupted")
+	if stopped {
+		c.dropReviews()
+	}
 	c.cx.asks = map[string]cxAsk{}
 	if stopped {
 		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "Interrupted"})

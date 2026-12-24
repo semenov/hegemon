@@ -222,7 +222,7 @@ func (c *Chat) finishOpenItems(toolState string) {
 			cp := *it
 			cp.State = "done"
 			c.put(&cp)
-		case it.Kind == "ask" && it.State == "pending":
+		case it.Kind == "ask" && it.State == "pending" && it.Review == nil: // that one Codex doesn't wait for
 			cp := *it
 			cp.State = "cancelled"
 			c.put(&cp)

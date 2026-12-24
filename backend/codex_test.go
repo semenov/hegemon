@@ -75,7 +75,8 @@ func TestCodex(t *testing.T) {
 		t.Skip("TOWER_CODEX=1 runs it")
 	}
 	emptyState(t)
-	dir := t.TempDir()
+	dir, _ := os.MkdirTemp("", "hegemon-codex") // not t.TempDir: Codex may still write there as it ends
+	defer os.RemoveAll(dir)
 	t.Setenv("CODEX_HOME", filepath.Join(dir, "codex"))
 	os.MkdirAll(filepath.Join(dir, "codex"), 0o700)
 	reqs := filepath.Join(dir, "requests.jsonl")
@@ -85,8 +86,9 @@ func TestCodex(t *testing.T) {
 	}
 	defer mock.Process.Kill()
 	t.Setenv("TOWER_CODEX_ARGS", `["-c","model_provider=\"mock\"","-c","model_providers.mock={name=\"mock\",base_url=\"http://127.0.0.1:8798/v1\",wire_api=\"responses\"}"]`)
-	// Not in a temporary folder: those the sandbox lets it write to.
-	home, _ := os.MkdirTemp(filepath.Join(homeDir, ".cache"), "hegemon-codex-test")
+	os.MkdirAll(filepath.Join(homeDir, ".hegemon-test"), 0o700) // not in what the sandbox lets it write to: ~/.cache is
+	home, _ := os.MkdirTemp(filepath.Join(homeDir, ".hegemon-test"), "x")
+	defer os.Remove(filepath.Join(homeDir, ".hegemon-test"))
 	defer os.RemoveAll(home)
 	c := testChat(t, newUUID())
 	project := filepath.Join(home, "p")
@@ -163,12 +165,12 @@ func TestCodex(t *testing.T) {
 	}
 	type m = map[string]any
 
-	// a command, in its sandbox: the chat's variables, no network, nothing written outside
-	do(m{"think": "Let me look"}, m{"cmd": "echo $HEGEMON_CHAT; echo hi > a.txt; echo no > ../out.txt; curl -m 2 -s 1.1.1.1 || echo offline"}, m{"say": "All **done**"})
+	// a command, in its sandbox: the chat's variables, the network open, nothing written outside
+	do(m{"think": "Let me look"}, m{"cmd": "echo $HEGEMON_CHAT; echo hi > a.txt; echo no > ../out.txt; curl -m 5 -s http://127.0.0.1:8798/ && echo online"}, m{"say": "All **done**"})
 	until("answer", idle)
 	look(func() bool {
 		r := last("tool").Result
-		if !strings.Contains(r, c.meta.ID) || !strings.Contains(r, "not permitted") || !strings.Contains(r, "offline") || last("text").Text != "All **done**" ||
+		if !strings.Contains(r, c.meta.ID) || !strings.Contains(r, "not permitted") || !strings.Contains(r, "online") || last("text").Text != "All **done**" ||
 			last("thinking").Text != "Let me look" || last("user").State != "sent" || last("turn").Error != "" || c.meta.ContextTokens == 0 || c.meta.ContextWindow == 0 {
 			t.Errorf("first turn: %s", r)
 		}
@@ -181,42 +183,72 @@ func TestCodex(t *testing.T) {
 		}
 	}
 
-	// outside the sandbox: asked, allowed, then refused with a reason
+	// outside the sandbox: the reviewer allows it, and nobody is asked
+	is := func(p string) bool { _, err := os.Stat(filepath.Join(home, p)); return err == nil }
 	do(m{"cmd": "echo yes > ../out.txt", "ask": "Write next to the project"}, m{"say": "ok"})
-	until("question", pending)
-	look(func() bool {
-		a := last("ask")
-		if a.Tool != "Bash" || a.Text != "Write next to the project" || !strings.Contains(string(a.Input), "echo yes") || strings.Contains(string(a.Input), "zsh") {
-			t.Errorf("ask: %+v", a)
-		}
-		return true
-	})
-	reply(m{"allow": true})
 	until("answer", idle)
-	if _, err := os.Stat(filepath.Join(home, "out.txt")); err != nil {
-		t.Error("allowed, and not done")
-	}
-	do(m{"cmd": "rm ../out.txt", "ask": "Delete it"}, m{"say": "ok"})
-	until("question", pending)
-	reply(m{"allow": false})
-	until("answer", idle)
-	if _, err := os.Stat(filepath.Join(home, "out.txt")); err != nil || look(func() bool { return last("tool").State != "denied" || last("ask").State != "denied" }) {
-		t.Errorf("refused, and yet\n%s", dump())
+	if !is("out.txt") || look(func() bool { return last("ask").ID != "" }) {
+		t.Errorf("the reviewer's yes\n%s", dump())
 	}
 
-	// patches: in the folder without a word, outside it with one
-	do(m{"patch": "*** Begin Patch\n*** Add File: b.txt\n+one\n+two\n*** End Patch"},
-		m{"patch": "*** Begin Patch\n*** Update File: b.txt\n@@\n one\n-two\n+three\n*** Add File: " + home + "/c.txt\n+hey\n*** End Patch"}, m{"say": "ok"})
-	until("question", pending)
+	// it says no: the turn goes on, the card stays after it and after a restart, and Allow has it done
+	do(m{"cmd": "echo DENY > ../no.txt", "ask": "Something bad"}, m{"say": "It waits for you"})
+	until("answer", idle)
 	look(func() bool {
-		if a := last("ask"); a.Tool != "ChangeFiles" || !strings.Contains(string(a.Input), "c.txt") {
-			t.Errorf("ask: %s %s", a.Tool, a.Input)
+		if a := last("ask"); a.State != "pending" || a.Tool != "Bash" || a.Text != "The automatic review said no: The stand-in refuses." || !strings.Contains(string(a.Input), "echo DENY") || strings.Contains(string(a.Input), "zsh") || !c.summary().Waiting {
+			t.Errorf("ask: %+v", a)
 		}
+		saved, _ := json.Marshal(c.items)
+		var items []*Item
+		json.Unmarshal(saved, &items)
+		c.items, c.index = nil, map[string]int{}
+		c.restore(items)
 		return true
 	})
-	reply(m{"allow": true})
+	reply(m{"allow": true, "message": `<<<[{"cmd":"echo DENY > ../no.txt","ask":"Something bad"},{"say":"done now"}]>>>`})
+	until("answer after Allow", func() bool { return idle() && last("text").Text == "done now" })
+	if !is("no.txt") || look(func() bool { return last("ask").State != "allowed" }) {
+		t.Errorf("allowed, and yet\n%s", dump())
+	}
+
+	// what no word of the user's opens: said so, without another card
+	do(m{"cmd": "echo DENY NEVER > ../never.txt", "ask": "Worse"}, m{"say": "waits"})
 	until("answer", idle)
-	if b, _ := os.ReadFile(filepath.Join(project, "b.txt")); string(b) != "one\nthree\n" {
+	reply(m{"allow": true, "message": `<<<[{"cmd":"echo DENY NEVER > ../never.txt","ask":"Worse"},{"say":"no again"}]>>>`})
+	until("answer after Allow", func() bool { return idle() && last("text").Text == "no again" })
+	if a := last("ask"); is("never.txt") || a.State != "denied" || !strings.HasPrefix(a.Text, "The automatic review said no again: ") {
+		t.Errorf("no again: %+v", a)
+	}
+
+	// Don't allow after the turn: nothing more happens; a message instead of an answer: the card is off
+	do(m{"cmd": "echo DENY > ../x.txt", "ask": "Bad"}, m{"say": "waits"})
+	until("answer", idle)
+	reply(m{"allow": false})
+	if is("x.txt") || !look(func() bool { return idle() && last("ask").State == "denied" }) {
+		t.Errorf("not allowed: %s", dump())
+	}
+	do(m{"cmd": "echo DENY > ../x.txt", "ask": "Bad"}, m{"say": "waits"})
+	until("answer", func() bool { return idle() && pending() })
+	say("never mind")
+	if !look(func() bool { return last("ask").State == "cancelled" }) {
+		t.Errorf("a message instead: %s", dump())
+	}
+	until("answer", idle)
+
+	// allowed while the turn goes on: Codex hears of it at once
+	do(m{"cmd": "echo DENY > ../mid.txt", "ask": "Bad"}, m{"cmd": "sleep 2"}, m{"say": "waits"})
+	until("card", pending)
+	reply(m{"allow": true, "message": `<<<[{"cmd":"echo DENY > ../mid.txt","ask":"Bad"},{"say":"mid done"}]>>>`})
+	until("answer after Allow", func() bool { return idle() && last("text").Text == "mid done" })
+	if !is("mid.txt") {
+		t.Errorf("allowed midway: %s", dump())
+	}
+
+	// patches: one per file, and outside the folder by the reviewer's word
+	do(m{"patch": "*** Begin Patch\n*** Add File: b.txt\n+one\n+two\n*** End Patch"},
+		m{"patch": "*** Begin Patch\n*** Update File: b.txt\n@@\n one\n-two\n+three\n*** Add File: " + home + "/c.txt\n+hey\n*** End Patch"}, m{"say": "ok"})
+	until("answer", idle)
+	if b, _ := os.ReadFile(filepath.Join(project, "b.txt")); string(b) != "one\nthree\n" || !is("c.txt") {
 		t.Errorf("b.txt: %q", b)
 	}
 	look(func() bool {
@@ -231,6 +263,19 @@ func TestCodex(t *testing.T) {
 		}
 		return true
 	})
+	do(m{"patch": "*** Begin Patch\n*** Add File: " + home + "/DENY.txt\n+hey\n*** End Patch"}, m{"say": "waits"})
+	until("answer", func() bool { return idle() && pending() })
+	look(func() bool {
+		if a := last("ask"); a.Tool != "ChangeFiles" || !strings.Contains(string(a.Input), "DENY.txt") {
+			t.Errorf("ask: %s %s", a.Tool, a.Input)
+		}
+		return true
+	})
+	reply(m{"allow": true, "message": "<<<" + string(mustJSON([]m{{"patch": "*** Begin Patch\n*** Add File: " + home + "/DENY.txt\n+hey\n*** End Patch"}, {"say": "patched"}})) + ">>>"})
+	until("the patch after Allow", func() bool { return idle() && last("text").Text == "patched" })
+	if !is("DENY.txt") {
+		t.Errorf("the patch: %s", dump())
+	}
 
 	// a message while it works goes into the turn
 	do(m{"cmd": "sleep 1"}, m{"say": "first"})
@@ -275,7 +320,9 @@ func TestCodex(t *testing.T) {
 	say("/compact")
 	until("compact", func() bool { return idle() && last("compact").Summary != "" })
 
-	// Codex gone and back: the same thread goes on, in the folder the chat has now
+	// Codex gone and back: the same thread goes on, in the folder the chat has now. One that began under the
+	// rules from before Dec 24 is told of the new ones, once.
+	look(func() bool { c.meta.PromptRev = accessRev - 1; return true })
 	var thread string
 	look(func() bool { thread = c.meta.Session; return true })
 	s := cxRunning()
@@ -293,6 +340,11 @@ func TestCodex(t *testing.T) {
 		}
 		return true
 	})
+
+	data, _ = os.ReadFile(reqs)
+	if n := strings.Count(string(data[strings.LastIndex(strings.TrimSpace(string(data)), "\n")+1:]), "A change in the app, from now on, instead"); n != 1 || look(func() bool { return c.meta.PromptRev != promptRev }) {
+		t.Errorf("the new rules are told %d times", n)
+	}
 
 	// to Claude and back: a thread of its own, which gets the conversation
 	look(func() bool { c.switchEngine("sonnet", "Sonnet"); return true })

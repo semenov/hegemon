@@ -5,9 +5,9 @@ package main
 // each, on stdin and stdout. One for all Codex chats, started on first use, a thread per chat
 // (meta.Session). What the threads do becomes our items in Claude's shapes (codex_items.go).
 //
-// Each thread works in Codex's own sandbox: it reads anywhere, writes in the project's folder, has no
-// network; for anything more it asks, and that's a card on the phone. No model of ours in between, as
-// the gate is for opencode: a chat's commands would go to one more company.
+// Each thread works in Codex's own sandbox: it reads anywhere, writes in the project's folder, and the
+// network is open; for anything more it asks, and Codex's own automatic reviewer decides. What that turns
+// down is the user's to decide, a card on the phone (codex_review.go).
 
 import (
 	"bufio"
@@ -409,7 +409,12 @@ type cxChat struct {
 }
 
 // cxPrompt is what Codex is told beside what every engine is.
-const cxPrompt = `You work in Hegemon: the user reads the chat on a phone and is often away from the Mac. When a command needs approval, the question goes to that phone: write its justification in the language you write to the user in, one plain sentence on what it's for, clear to someone who doesn't read shell. Ask once for a whole step rather than for each piece of it. The sandbox can't write to .git: ask at once for a command that does (git add, git commit), instead of trying it without. A command left running when your turn ends goes on, but nothing wakes you when it finishes: wait for what you need, and say so if you leave something running.`
+const cxPrompt = `You work in Hegemon: the user reads the chat on a phone and is often away from the Mac. ` + cxAccessPrompt + ` A command left running when your turn ends goes on, but nothing wakes you when it finishes: wait for what you need, and say so if you leave something running.`
+
+// cxAccessPrompt is what it may do and who decides on the rest; cxAccessNote tells it to the chats from before.
+const cxAccessPrompt = `Your commands run in a sandbox: they read everywhere, write in the project's folder, temporary folders and the build tools' caches, and the network is open: download packages and call services as the work needs, without asking. An open network is no permission by itself: nothing paid, irreversible or public that the user didn't ask for. .git is closed for writing. For a command that needs more than the sandbox gives (git add, git commit, git push and all else that changes .git, installing outside the project, a build tool with a sandbox of its own), ask for approval at once instead of trying it without, for a whole step rather than for each piece of it; the justification is one plain sentence on what it's for, in the language you write to the user in. The request goes with the command: don't ask the user for it in words. An automatic reviewer decides, not the user. What it turns down the user sees on the phone as a card with Allow and Don't allow: don't try it again and don't look for a way around it, do what doesn't depend on it, then end your turn and say in a sentence what waits for their decision. If they allow it, you're told so.`
+
+const cxAccessNote = "<hegemon-note>\nA change in the app, from now on, instead of what you were told about approvals and the sandbox (don't mention this note):\n\n" + cxAccessPrompt + "\n</hegemon-note>"
 
 // cxInstructions are the thread's own instructions. Codex keeps a thread's first ones, also after a
 // resume or a compact; later changes go as notes with a message (cxNotes).
@@ -467,17 +472,19 @@ func cxNotes(told, now choices) string {
 func (c *Chat) cxThread() map[string]any {
 	cfg := map[string]any{
 		"project_doc_fallback_filenames": []string{"CLAUDE.md"}, // the projects here have that, not AGENTS.md
-		// `hegemon secret` names the user's secrets there; the other commands ask the server by mail.
-		"sandbox_workspace_write.writable_roots": []string{secretsDir(), mailDir()},
+		// `hegemon secret` names the user's secrets there; the other commands may ask the server by mail.
+		"sandbox_workspace_write.writable_roots": append([]string{secretsDir(), mailDir()}, cxCaches()...),
+		// As Claude has it (the user, Dec 24: first for tasks, then for chats too).
+		"sandbox_workspace_write.network_access": true,
 	}
 	for _, kv := range append(c.localEnv(), "HEGEMON_MAIL="+mailDir()) {
 		k, v, _ := strings.Cut(kv, "=")
 		cfg["shell_environment_policy.set."+k] = v
 	}
 	p := map[string]any{"cwd": c.projectDir(), "model": strings.TrimPrefix(c.meta.Model, cxPrefix),
-		"approvalPolicy": "on-request", "approvalsReviewer": "user", "sandbox": "workspace-write", "config": cfg}
-	if c.isRoom() {
-		c.cxTaskThread(p, cfg)
+		"approvalPolicy": "on-request", "approvalsReviewer": "auto_review", "sandbox": "workspace-write", "config": cfg}
+	if c.isRoom() && c.meta.ReadOnly {
+		c.cxReadOnly(p, cfg)
 	}
 	return p
 }
@@ -630,12 +637,18 @@ func (c *Chat) cxSend(itemID string, in messageIn, paths []string) (int, any) {
 	if c.meta.MovedFrom != "" {
 		input = append(input, cxText(folderMovedNote(c.meta.MovedFrom, c.projectDir())))
 	}
+	if !c.isRoom() && c.meta.PromptRev < accessRev {
+		input = append(input, cxText(cxAccessNote))
+	}
 	told := cxChoices()
 	if note := cxNotes(c.meta.Told, told); note != "" {
 		input = append(input, cxText(note))
 	}
 	if strings.TrimSpace(in.Text) != "" {
 		input = append(input, cxText(in.Text))
+	}
+	if !c.busy() {
+		c.dropReviews() // the user goes on in words
 	}
 	c.put(it)
 	c.queued = append(c.queued, itemID)
@@ -649,7 +662,7 @@ func (c *Chat) cxSend(itemID string, in messageIn, paths []string) (int, any) {
 		}
 		return 500, errBody("couldn't reach Codex: " + err.Error())
 	}
-	c.meta.Handoff, c.meta.MovedFrom, c.meta.Told, c.meta.Started = "", "", told, true
+	c.meta.Handoff, c.meta.MovedFrom, c.meta.Told, c.meta.Started, c.meta.PromptRev = "", "", told, true, promptRev
 	c.meta.Updated = time.Now()
 	c.lastUse = time.Now()
 	if !c.busy() {
@@ -664,16 +677,23 @@ func (c *Chat) cxSend(itemID string, in messageIn, paths []string) (int, any) {
 // cxPrompt gives the thread a message: a turn of its own, or part of the one that goes on (Codex
 // decides, in its own lock). It's kept until Codex says it took it. Caller holds c.mu.
 func (c *Chat) cxPrompt(itemID string, input []map[string]any) error {
+	c.cx.inputs[itemID] = input
+	err := c.cxTurn(input, map[string]any{"clientUserMessageId": itemID})
+	if err != nil {
+		delete(c.cx.inputs, itemID)
+	}
+	return err
+}
+
+// cxTurn starts a turn, or adds to the one that goes on. Caller holds c.mu.
+func (c *Chat) cxTurn(input []map[string]any, p map[string]any) error {
 	var r struct {
 		Turn struct {
 			ID string `json:"id"`
 		} `json:"turn"`
 	}
-	c.cx.inputs[itemID] = input
-	err := c.cx.srv.call("turn/start", map[string]any{"threadId": c.meta.Session, "clientUserMessageId": itemID, "input": input,
-		"model": strings.TrimPrefix(c.meta.Model, cxPrefix), "summary": "auto"}, &r)
-	if err != nil {
-		delete(c.cx.inputs, itemID)
+	p["threadId"], p["input"], p["model"], p["summary"] = c.meta.Session, input, strings.TrimPrefix(c.meta.Model, cxPrefix), "auto"
+	if err := c.cx.srv.call("turn/start", p, &r); err != nil {
 		return err
 	}
 	c.cx.turn = r.Turn.ID

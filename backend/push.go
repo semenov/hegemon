@@ -281,7 +281,8 @@ func notifyIf(asks bool, n pushNote, short string) {
 }
 
 func notifyWaiting(c *Chat, it *Item) {
-	body := titled{strings.TrimSpace(it.Text), strings.TrimSpace(it.Text)}
+	text := strings.TrimSpace(it.Text)
+	body := titled{text, russian(text)}
 	if body.en == "" {
 		body = toolActivity(it.Tool, it.Input)
 		if cp := *it; it.Tool == "Bash" {

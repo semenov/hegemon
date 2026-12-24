@@ -102,12 +102,22 @@ codex-cli 0.153.4, the tasks with 0.180.0, which the chats pass on too.
 - One `codex app-server` for all Codex chats (JSON-RPC, a line each, on stdio), started when needed, ended after an hour
   idle. A chat is a thread (`meta.engine: "codex"`, `meta.session` its id), a model value is `cx:<id>`. The models are
   Codex's own list (`codex-models.json`, every 6 hours; it lists them signed out too). The app tells the three by `Engine`.
-- **Permissions in a chat are Codex's own sandbox, no gate** (a task's are below): it reads everywhere, writes in the project's folder and tmp, no
-  network. For more it asks (`on-request`, reviewer the user), and that is a card on the phone, "Codex wants to", with its reason.
-  `.git` is read-only in the sandbox, so every commit asks. No "always allow", and not its `auto_review`, which is for tasks.
-  The real model first tried a commit without asking, so the instructions tell it to ask at once. A command the
-  sandbox stopped may have no item from Codex, so no card in the chat (seen with the stand-in; with the real model it came as
-  "Command denied by sandbox"); one our hook refused has none.
+- **Permissions: Codex's own sandbox and its `auto_review`, in chats as in tasks** (the user, Dec 24, after a card for a harmless
+  `homebase status`: "Why does it ask this?"; until then the network was closed and each step a card). It reads everywhere, writes in the project's folder,
+  tmp and the build tools' caches (`cxCaches`), the network is open: a direct call to a service is reviewed by nobody, what holds it is the prompt.
+  For more it asks (`on-request`), and OpenAI's reviewer model answers in 2-4 s. `.git` is read-only in the sandbox, so every commit goes that way;
+  told to ask at once, it doesn't try without first. A command the sandbox stopped may have no item from Codex, so no card in the chat (seen with
+  the stand-in; with the real model it came as "Command denied by sandbox"); one our hook refused has none.
+- **What the reviewer turns down in a chat, the user decides** (`codex_review.go`): a card with the reviewer's reason. Codex doesn't wait for it: the command has
+  failed for it and the turn goes on, so the card stays after the turn and after a restart of ours (`Item.Review`), and the chat is idle, "waiting" in the list.
+  Allow = `thread/approveGuardianDeniedAction` (it puts "The user has manually approved…" into the thread) + a turn of ours with a note to try again; **the reviewer looks
+  once more**, and may refuse again ("critical" can't be overridden, by its policy): said so on a card without buttons. The event it takes isn't the notification
+  but Codex's inner one, in snake_case, values too (`cxDenial`): after an update of Codex look there first if Allow logs an error (the note alone may do then).
+  Don't allow after the turn sends nothing. A message instead of an answer takes the card off, as Stop, a fresh session and a switch do.
+  `thread/guardianReview`, which would let us ask the reviewer and hold the command meanwhile, works only on an idle thread.
+  Checked with GPT-5.6 Luna: curl and a commit without a card, also in a thread from before; an `rm -rf` the message itself forbade was refused, and after Allow
+  approved and done. The reviewer is lenient: an `rm -rf` outside the project that a TODO.md in it asked for, it let through.
+- Threads from before take the new sandbox and reviewer at `thread/resume`; the rules in words go once as a note (`cxAccessNote`, `accessRev`).
 - **The hook against searches of `~`** (`hegemon guard`, `docs/mac-permissions.md`) runs there too, given on the command line
   (`-c hooks.PreToolUse`). Codex wants it trusted: the first start asks `hooks/list` for its key and hash, the second gets
   `hooks.state` with them. Only our hook is trusted this way; `--dangerously-bypass-hook-trust` would trust the user's others.
@@ -117,8 +127,8 @@ codex-cli 0.153.4, the tasks with 0.180.0, which the chats pass on too.
 - `turn/start` during a turn steers it; taken is a `userMessage` with our `clientId`. One queued when the turn is interrupted is
   lost, so `cxResend` sends it again. `turn/interrupt` leaves commands running: we end them. A command that outlives its turn goes on as a
   background one with Stop, but **Codex isn't woken when it ends** (in a task our server tells it, `cxWake`).
-- `hegemon secret` works in the sandbox (its folder is writable), the commands that ask the server too, by mail: the
-  sandbox closes our socket with the network, so the question goes as a file into `state/mail` (`HEGEMON_MAIL`, `askLocal`, `serveMail`).
+- `hegemon secret` works in the sandbox (its folder is writable), the commands that ask the server too, over the socket now that the
+  network is open; where it's closed the question goes by mail, as a file into `state/mail` (`HEGEMON_MAIL`, `askLocal`, `serveMail`).
 - Limits: `account/rateLimits/read` after each turn, `codex-limits.json`, sent with the list (`codex`): the ring in a Codex chat, its panel,
   and a section of the list's limits. No money: Codex names no price.
 - Signed out: `codex login status` says "Logged in" even when the token can't be refreshed (Dec 24). A 401 becomes "Codex is
@@ -145,7 +155,7 @@ The user asked for them on Dec 24. Claude stays the default; a task's `model` is
 - **Choosing**: "Who does it" on the task's page until it starts (`PATCH todos {id, model}`), or by a word in the project's chat: Claude
   adds with `hegemon task add --codex` (`--claude`; the first model of Codex's list). `--after` takes the engine of the one it continues.
   A task begun on one engine goes to the other with its conversation, as a chat does. Cards say "Codex".
-- **The network is open in tasks** (the user, Dec 24: "of course it's needed"), as Claude's have it; in chats it's closed. So a direct
+- **The network is open** (the user, Dec 24: "of course it's needed"), as Claude's have it. So a direct
   call to a service isn't reviewed by anyone: what holds it is the rules of every task (nothing paid, irreversible or public that it
   doesn't ask for), as with Claude.
 - **What the sandbox doesn't allow, Codex's `auto_review` decides**: a second model of OpenAI's looks at the step. `.git` stays closed for writing
@@ -162,7 +172,7 @@ The user asked for them on Dec 24. Claude stays the default; a task's `model` is
   git server; pip and npm; two at once in copies with merge, land and push; the server stopped midway; Stop. GitHub with the Mac's login
   from the same sandbox: `git push --dry-run`.
 - Worse than with Claude: the review's seconds, and it may refuse; no descriptions on commands, so steps read as shell; subagents' steps not shown.
-- `TOWER_CODEX=1 go test -race -run TestCodexTask` with the stand-in (it answers as the reviewer: no to a command with DENY); without Codex `TestCodexLimitQueue`,
+- `TOWER_CODEX=1 go test -race -run TestCodexTask` with the stand-in (it answers as the reviewer: no to what has DENY, until the user approves it, and always with NEVER); without Codex `TestCodexLimitQueue`,
   `TestCodexGivesWay`, `TestCodexTaskSignedOut`, `TestTaskChangesEngine`, `TestMail`. `TaskEngine` (UI) picks it on a page (`stage-tasks.py`, `TOWER_RU=1`).
   `TOWER_SEND_CALL='POST /api/chats/<id>/answertodo {…}'` with `TestSend` makes any request.
 

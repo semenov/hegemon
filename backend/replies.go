@@ -16,7 +16,7 @@ const repliesPrompt = `The user reads your answers in Hegemon, a chat app on the
 // prompt with a conversation's first request and sends that record on every resume, whatever
 // --append-system-prompt says by then, until a compact (--system-prompt-snapshot; off would lose
 // the cache, so a resumed chat's whole context would be read anew at full price).
-const promptRev = 9
+const promptRev = 10
 
 // sketchRev is what a sketch made a project knows at most: its session has recorded a sketch's
 // prompt, whatever its number, so with the next message it's told that work becomes tasks (workPrompt).
@@ -53,6 +53,9 @@ const stepsRev = 8
 
 // codexRev brought codexTasksPrompt, for the chats that add tasks.
 const codexRev = 9
+
+// accessRev changed what a chat on Codex may do without asking (cxAccessNote); Claude's have nothing new.
+const accessRev = 10
 
 const codexTasksPrompt = "A task is done by Claude. Only when the user asks for Codex to do it: hegemon task add --codex, with the other options as usual. One added with --after goes to what did the task it continues, unless it says --codex or --claude. The user can also change it on the task's page."
 

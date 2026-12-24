@@ -48,6 +48,8 @@ type Item struct {
 	// ask
 	RequestID string `json:"request_id,omitempty"`
 	Answer    string `json:"answer,omitempty"`
+	// ask: what Codex's automatic review turned down, for the user to decide (codex_review.go)
+	Review *deniedReview `json:"review,omitempty"`
 	// compact: what Claude remembers from before (compact.go)
 	Summary string `json:"summary,omitempty"`
 	// turn
@@ -308,7 +310,7 @@ func (c *Chat) restore(items []*Item) {
 			it.State, it.Error = "failed", "Not answered: the server stopped. Send it again"
 		case it.Kind == "tool" && (it.State == "running" || it.State == "streaming"):
 			it.State, it.InputRaw = "interrupted", ""
-		case it.Kind == "ask" && it.State == "pending":
+		case it.Kind == "ask" && it.State == "pending" && it.Review == nil: // that one Codex doesn't wait for
 			it.State = "cancelled"
 		case it.Kind == "tool" && it.Bg != nil && it.Bg.Status == "running":
 			it.Bg.Status = "stopped"

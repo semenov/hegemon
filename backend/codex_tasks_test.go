@@ -18,7 +18,8 @@ func TestCodexTask(t *testing.T) {
 		t.Skip("TOWER_CODEX=1 runs it")
 	}
 	emptyState(t)
-	dir := t.TempDir()
+	dir, _ := os.MkdirTemp("", "hegemon-codex") // not t.TempDir: Codex may still write there as it ends
+	defer os.RemoveAll(dir)
 	t.Setenv("CODEX_HOME", filepath.Join(dir, "codex"))
 	os.MkdirAll(filepath.Join(dir, "codex"), 0o700)
 	reqs := filepath.Join(dir, "requests.jsonl")
@@ -137,13 +138,10 @@ func TestCodexTask(t *testing.T) {
 
 	// A command that outlives its turn: Codex is told when it ends.
 	add("three", false, m{"cmd": "sleep 2; echo built", "yield": 300}, m{"say": "It's building."})
-	until("three", "word of the end", func(x Todo) bool {
-		return strings.Contains(dump("three"), "The background command has ended.")
+	until("three", "word of the end, with which command", func(x Todo) bool {
+		data, _ := os.ReadFile(reqs)
+		return strings.Contains(dump("three"), "The background command has ended.") && strings.Contains(string(data), "(exit code 0): sleep 2")
 	})
-	data, _ := os.ReadFile(reqs)
-	if !strings.Contains(string(data), "(exit code 0): sleep 2") {
-		t.Error("Codex isn't told which command ended")
-	}
 	t.Log(dump("one"), dump("two"), dump("three"))
 }
 

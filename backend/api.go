@@ -557,6 +557,9 @@ func answer(id string, body json.RawMessage) (int, any) {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if strings.HasPrefix(in.RequestID, reviewPrefix) {
+		return c.answerReview(in.RequestID, in.Allow, in.Message)
+	}
 	itemID, ok := c.asks[in.RequestID]
 	it := c.item(itemID)
 	if !ok || it == nil || it.State != "pending" {
@@ -707,6 +710,7 @@ func (c *Chat) startOver() {
 		c.proc = nil // it is idle; its exit has nothing to finish
 		c.endBackground()
 	}
+	c.dropReviews()
 	c.meta.Session, c.meta.Started = newUUID(), false
 	if c.meta.Engine != "" {
 		c.cxClose()

@@ -103,6 +103,7 @@ func (c *Chat) switchEngine(model, label string) (int, any) {
 		c.meta.Handoff = handoffNote(from, conv)
 	}
 	c.cxClose()
+	c.dropReviews()
 	where := "Claude Code"
 	c.meta.Session = "" // ocSend and cxSend start one
 	switch c.meta.Engine = engineOf(model); c.meta.Engine {
