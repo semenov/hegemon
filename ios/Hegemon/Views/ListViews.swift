@@ -973,7 +973,8 @@ struct DraftChatView: View {
     @Binding var path: [Route]
     /// The model picked here ("" the default); nil: the one from the settings.
     @State private var picked: String?
-    private var model: String { picked ?? store.settings?.model ?? "" }
+    private var model: String { picked ?? store.startsOn?.model ?? store.settings?.model ?? "" }
+    private var agent: String { Engine(model).agent }
     @State private var sending = false
     @State private var error: String?
     @State private var about = false
@@ -999,11 +1000,12 @@ struct DraftChatView: View {
                 .font(.ui(30, .bold))
                 .foregroundStyle(Theme.text)
             Text(isFresh ? tr("Something to build, research or try. It gets a folder of its own, named from your first message; you can rename it later.", "Что-то сделать, исследовать или попробовать. Получит свою папку с именем по первому сообщению, потом его можно поменять.")
-                 : isPlanning ? tr("Talk over an idea while the other chats work: is it worth doing, and how. Claude here knows your projects, and once you agree, it hands the task to one of them or starts a new one.", "Обсудить идею, пока другие чаты работают: стоит ли делать и как. Claude здесь знает ваши проекты и, когда договоритесь, передаст задачу в один из них или начнёт новый.")
-                 : create ? tr("A new folder in your projects. Tell Claude what to build in it.", "Новая папка среди ваших проектов. Скажите Claude, что в ней сделать.")
-                 : (info?.about ?? tr("What should Claude do here?", "Что здесь сделать Claude?")))
+                 : isPlanning ? tr("Talk over an idea while the other chats work: is it worth doing, and how. \(agent) here knows your projects, and once you agree, it hands the task to one of them or starts a new one.", "Обсудить идею, пока другие чаты работают: стоит ли делать и как. \(agent) здесь знает ваши проекты и, когда договоритесь, передаст задачу в один из них или начнёт новый.")
+                 : create ? tr("A new folder in your projects. Tell \(agent) what to build in it.", "Новая папка среди ваших проектов. Скажите \(agent), что в ней сделать.")
+                 : (info?.about ?? tr("What should \(agent) do here?", "Что здесь сделать \(agent)?")))
                 .font(.ui(16))
                 .foregroundStyle(Theme.muted)
+            aboutStart
             if let error { Text(error).font(.ui(14)).foregroundStyle(Theme.red).padding(.top, 6) }
             Spacer()
             Spacer()
@@ -1043,6 +1045,23 @@ struct DraftChatView: View {
                 path.removeLast()
                 if let route { path.append(route) }
             }
+        }
+    }
+
+    /// What the user should know of the model it starts on: that it isn't the one they chose, and what Google does.
+    @ViewBuilder private var aboutStart: some View {
+        if picked == nil, let on = store.startsOn, let why = on.why {
+            // With nobody ready it's still on the chosen one, whose own words will come in the chat.
+            let other = on.model != store.settings?.model
+            let name = Engine(on.model) == Engine(store.settings?.model ?? "") ? Models.label((on.model, nil), list: store.models) : Engine(on.model).name
+            Text(ServerText.show(why) + "." + (other ? tr(" This chat starts on \(name).", " Этот чат начнётся на \(name).") : "")).font(.ui(14)).foregroundStyle(Theme.attention).padding(.top, 6)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("draft.why")
+        }
+        if Engine(model) == .antigravity {
+            Text(Engine.googleKeeps).font(.ui(14)).foregroundStyle(Theme.muted).padding(.top, 6)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("draft.google")
         }
     }
 

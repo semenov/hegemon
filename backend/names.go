@@ -31,6 +31,11 @@ func startNamed(in messageIn, model string) (int, any) {
 	if s, ok := chatMadeBy(in.ClientID); ok {
 		return 200, s
 	}
+	if model == "" { // before anything is made
+		if _, err := startingModel(); err != nil {
+			return 409, errBody(err.Error())
+		}
+	}
 	name := projectName(in.Text)
 	if err := newProjectFolder(name); err != nil {
 		return 500, errBody(err.Error())

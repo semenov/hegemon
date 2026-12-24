@@ -33,7 +33,7 @@ type Settings struct {
 	// The language Claude writes in (languageOf): "user" is the one the user writes in, "russian",
 	// "english", "claude" as set in Claude Code.
 	Language string `json:"language"`
-	// Claude's model for new chats; "" is Claude Code's default (or config.json's).
+	// The model of new chats, and with it their agent (start_model.go); "" is Claude Code's default (or config.json's).
 	Model string `json:"model"`
 	// Notifications: an answer is ready; Claude asks something or stopped; with the text, or only
 	// the chat's name.
@@ -101,8 +101,8 @@ func (s Settings) wrong() string {
 		return "other_project"
 	case !one(s.Language, "user", "russian", "english", "claude"):
 		return "language"
-	case engineOf(s.Model) != "" || strings.HasPrefix(s.Model, "-"):
-		return "model" // a task moved to a new chat needs Claude there
+	case strings.HasPrefix(s.Model, "-") || strings.HasSuffix(s.Model, ":"):
+		return "model"
 	}
 	return ""
 }
@@ -139,19 +139,15 @@ func patchSettings(body json.RawMessage) (int, any) {
 	return 200, s
 }
 
-// newChatModel is the model of a chat started without one; "default" is Claude Code's own,
-// picked by hand over the setting.
-func newChatModel(asked string) string {
-	switch asked {
-	case "default":
-		return ""
-	case "":
-		if m := settings().Model; m != "" {
+// claudeModel is Claude's model where a chat on Claude doesn't say which: the settings', if that's one of
+// Claude's; "" is Claude Code's own.
+func claudeModel() string {
+	for _, m := range []string{settings().Model, conf().Model} {
+		if m != "" && engineOf(m) == "" {
 			return m
 		}
-		return conf().Model
 	}
-	return asked
+	return ""
 }
 
 // languageOf is the setting as Claude Code's own "language", which makes a part of its system prompt,

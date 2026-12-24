@@ -78,8 +78,15 @@ struct TaskMeta: View {
             badge
             if !rest.isEmpty { Text(rest).foregroundStyle(Theme.faint) }
             if task.engine != .claude, gone == nil {
-                Text(task.agent).foregroundStyle(Theme.muted)
+                ViewThatFits(in: .horizontal) {
+                    Text(task.agentAndMoney)
+                    if let m = task.money { Text(m).fixedSize() } else { Text(task.agent) }
+                }
+                .foregroundStyle(Theme.muted)
                     .padding(.leading, 3)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityAddTraits(.isStaticText)
+                    .accessibilityLabel(task.agentAndMoney)
                     .accessibilityIdentifier("task.engine")
             }
             if clip, task.readonly == true, gone == nil {

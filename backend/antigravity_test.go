@@ -388,7 +388,7 @@ func TestAntigravityTasks(t *testing.T) {
 	}
 	c.mu.Lock()
 	id, err := c.claudeAdds(localRequest{Text: "x", Title: "y"}, "chat")
-	model := c.todos[len(c.todos)-1].Model
+	model := c.modelFor(c.todos[len(c.todos)-1])
 	c.mu.Unlock()
 	if err != nil || model != c.meta.Model {
 		t.Errorf("a chat on Antigravity adds a task for %q (%s, %v)", model, id, err)

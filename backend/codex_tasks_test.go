@@ -172,8 +172,8 @@ func TestCodexLimitQueue(t *testing.T) {
 	if st := r.call("PATCH", "todos", map[string]any{"id": "a", "model": "cx:gpt-5.6-sol"}); st != 200 {
 		t.Fatal(st)
 	}
-	if st := r.call("PATCH", "todos", map[string]any{"id": "b", "model": "or:x/y"}); st != 400 {
-		t.Errorf("an OpenCode model: %d", st)
+	if st := r.call("PATCH", "todos", map[string]any{"id": "b", "model": "gpt"}); st != 400 {
+		t.Errorf("a model of nobody's: %d", st)
 	}
 	r.call("POST", "auto", map[string]any{"on": true})
 	r.c.autoStep()
@@ -369,7 +369,7 @@ func TestCodexChatTasks(t *testing.T) {
 		}
 		for _, x := range c.todos {
 			if x.Text == req.Text {
-				return x.Model
+				return c.modelFor(x)
 			}
 		}
 		return "?"

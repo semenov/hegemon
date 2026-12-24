@@ -334,7 +334,8 @@ private struct TaskDetails: View {
                     if let keys = t.with, !keys.isEmpty { TogetherTasks(chat: chat, keys: keys) }
                     if t.status == .needsYou || t.status == .done { worked(t) } else { words(t) }
                     if t.status == .new, !apart, let on = t.auto, t.go != true, t.answer == nil { auto(on) }
-                    if t.status == .new, !locked, let m = t.model, !others.isEmpty { doer(t, m) }
+                    // One that failed too: its limit or its money may be what's wrong.
+                    if t.status == .new || t.failed == true, !locked, let m = t.model, let store = chat.store { doer(t, m, store) }
                     if t.status == .new, !apart, let on = t.readonly { readOnly(on, auto: t.auto != false, who: t.agent) }
                     if t.status == .new, !apart, t.readonly != true, (chat.meta.auto?.together ?? 1) > 1, let on = t.alone { goesAlone(on) }
                     TaskCommits(task: t)
@@ -444,41 +445,43 @@ private struct TaskDetails: View {
         .accessibilityIdentifier("task.readonly")
     }
 
-    /// The models a task may have beside Claude's: Codex's, Antigravity's, and those of the OpenCode Go subscription. Not
-    /// OpenRouter's, which take money: nobody is there to see it.
-    private var others: [ModelInfo] {
-        (chat.store?.models ?? []).filter { ($0.on == .codex || $0.on == .antigravity || ModelInfo.isGo($0.value)) && $0.overflow != true }
-    }
-
-    /// Who does it, until it starts: Claude, unless the user picks another. One that was begun goes over with
-    /// its conversation.
-    private func doer(_ t: Todo, _ model: String) -> some View {
-        let name = t.engine == .claude ? "Claude" : others.first { $0.value == model }?.displayName ?? String(model.dropFirst(3))
-        let note = switch t.engine {
+    /// Who does it, until it starts: the chat's model, unless another is named, by a word in the chat or here. One that was begun
+    /// goes over with its conversation. OpenRouter's models are here too, marked: the user agreed to the money where they
+    /// pick such a model themselves (Dec 24).
+    private func doer(_ t: Todo, _ model: String, _ store: AppStore) -> some View {
+        let byChat = store.startsOn != nil // a server that knows "the chat's"
+        let name = t.engine == .claude ? "Claude" : Models.label((model, nil), list: store.models)
+        let who = switch t.engine {
         case .codex: tr("Codex, on your ChatGPT plan. A review of its own allows what its sandbox doesn't.", "Codex, по вашему плану ChatGPT. То, что не пускает его песочница, решает его автоматическая проверка.")
+        case .openCode where t.isPaid: tr("Paid from OpenRouter", "За деньги с OpenRouter") + (store.balance.map { tr(", \(BalanceCoin.dollars($0.left)) left.", ", там \(BalanceCoin.dollars($0.left)).") } ?? ".")
         case .openCode: tr("OpenCode, on your Go subscription.", "OpenCode, по вашей подписке Go.")
         case .antigravity: tr("Antigravity, on your Google account.", "Antigravity, по вашему аккаунту Google.")
-        case .claude: tr("Claude, on your Claude plan. You can pick another.", "Claude, по вашему плану Claude. Можно выбрать другого.")
+        case .claude: tr("Claude, on your Claude plan.", "Claude, по вашему плану Claude.")
         }
+        let note = !byChat ? who : t.chosen == true ? who + tr(" Picked for this task.", " Выбран для этой задачи.") : tr("As the chat. ", "Как в чате. ") + who
+        let now = !byChat ? model : t.chosen != true ? "chat" : t.engine == .claude ? "default" : model
+        let set = { (m: String) in if m != now { run { await chat.setTodoModel(id, m) } } }
+        let go = store.offered(.openCode).filter { ModelInfo.isGo($0.value) }
+        let own = Models.label((chat.meta.model, nil), list: store.models)
         return Menu {
-            Picker("", selection: Binding(get: { model }, set: { m in if m != model { run { await chat.setTodoModel(id, m) } } })) {
-                Text("Claude").tag("")
-                ForEach(others.filter { $0.on == .codex }) { Text("Codex · " + $0.displayName).tag($0.value) }
-                Section { ForEach(others.filter(\.openCode)) { Text("OpenCode · " + $0.displayName).tag($0.value) } }
+            Picker("", selection: Binding(get: { now }, set: set)) {
+                if byChat { Text(tr("As the chat · ", "Как в чате · ") + own).tag("chat") }
+                if !store.offered(.claude).isEmpty || t.engine == .claude { Text("Claude").tag(byChat ? "default" : "") }
+                ForEach(store.offered(.codex)) { Text("Codex · " + $0.displayName).tag($0.value) }
+                Section { ForEach(go) { Text("OpenCode · " + $0.displayName).tag($0.value) } }
             }
             .pickerStyle(.inline)
-            // Over twenty on a paid plan: a menu of their own.
-            let google = others.filter { $0.on == .antigravity }
-            if !google.isEmpty {
-                Menu("Antigravity") {
-                    // Toggles, not a Picker: inside a Section it swallows the title.
-                    let row = { (x: ModelInfo) in
-                        Toggle(x.displayName, isOn: Binding(get: { x.value == model }, set: { _ in if x.value != model { run { await chat.setTodoModel(id, x.value) } } }))
-                    }
-                    Section(tr("Google keeps the conversations", "Google хранит разговоры")) { ForEach(google.filter { ModelInfo.isGemini($0.value) }) { row($0) } }
-                    Section { ForEach(google.filter { !ModelInfo.isGemini($0.value) }) { row($0) } }
+            // Toggles, not a Picker: inside a Section it swallows the title.
+            let row = { (x: ModelInfo) in
+                Toggle(isOn: Binding(get: { x.value == now }, set: { _ in set(x.value) })) {
+                    Text(x.displayName)
+                    if let d = Composer.note(x) { Text(d) }
                 }
             }
+            // For money, so not among the others; and Antigravity's are over twenty on a paid plan.
+            let paid = store.offered(.openCode).filter { ModelInfo.isPaid($0.value) }, google = store.offered(.antigravity)
+            if byChat, !paid.isEmpty { Menu(tr("OpenCode, for money", "OpenCode, за деньги")) { EngineModels(models: paid, row: row) } }
+            if !google.isEmpty { Menu("Antigravity") { EngineModels(models: google, row: row) } }
         } label: {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 10) {

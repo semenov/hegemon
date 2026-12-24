@@ -86,7 +86,7 @@ func refreshBalance() {
 }
 
 func openrouterGet(path string, out any) error {
-	req, _ := http.NewRequest("GET", "https://openrouter.ai/api/v1/"+path, nil)
+	req, _ := http.NewRequest("GET", openrouterURL()+path, nil)
 	req.Header.Set("Authorization", "Bearer "+openrouterKey())
 	client := http.Client{Timeout: 15 * time.Second}
 	resp, err := client.Do(req)

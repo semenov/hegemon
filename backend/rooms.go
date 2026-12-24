@@ -64,6 +64,7 @@ func openRooms() []*Chat {
 
 // roomFor is the task's conversation: the one it has, or a new one. Caller holds c.mu.
 func (c *Chat) roomFor(t *Todo) *Chat {
+	model := c.modelFor(*t) // before there's a new room, and its lock
 	r := getChat(t.Room)
 	if r == nil {
 		meta := ChatMeta{ID: newUUID(), Of: c.meta.ID, Created: time.Now(), TurnCosts: true, ResumedCosts: true}
@@ -90,7 +91,6 @@ func (c *Chat) roomFor(t *Todo) *Chat {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.meta.Project, r.meta.Idea, r.meta.Title = c.meta.Project, c.meta.Idea, t.name()
-	model := c.modelFor(*t)
 	switch engine := engineOf(model); {
 	case engine == r.meta.Engine:
 	case r.meta.Started: // to the other engine, with the conversation so far
@@ -223,7 +223,7 @@ func (c *Chat) showCard(id string) {
 		card := c.doneTodos[i].short()
 		c.put(&Item{ID: c.newID("task-" + id), Kind: "task", Todo: &card})
 	} else if i := c.todoAt(id); i >= 0 {
-		card := c.todos[i].short()
+		card := c.withDoer(c.todos[i]).short()
 		c.put(&Item{ID: c.newID("task-" + id), Kind: "task", Todo: &card})
 	}
 }
@@ -243,17 +243,17 @@ func (c *Chat) tasksText(n int) string {
 	for _, t := range c.todos {
 		switch {
 		case t.Running:
-			line("being done now"+reads(t)+doneBy(t)+c.mergeStage(t.ID)+c.inSessionOf(t.ID), t, "")
+			line("being done now"+reads(t)+c.doneBy(t)+c.mergeStage(t.ID)+c.inSessionOf(t.ID), t, "")
 		case t.Skipped != "":
 			line("needs the user", t, theQuestion(t.Skipped))
 		case left >= n:
 			left++
 		case t.Auto || t.asked():
 			left++
-			line("next"+reads(t)+doneBy(t), t, "")
+			line("next"+reads(t)+c.doneBy(t), t, "")
 		default:
 			left++
-			line("waits for the user to start it"+reads(t)+doneBy(t), t, "")
+			line("waits for the user to start it"+reads(t)+c.doneBy(t), t, "")
 		}
 	}
 	if left > n {

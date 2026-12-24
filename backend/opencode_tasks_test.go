@@ -52,7 +52,7 @@ func TestOwnCommand(t *testing.T) {
 	}
 }
 
-// A chat on OpenCode knows of tasks what the others do; they're done on the subscription, never for money.
+// A chat on OpenCode knows of tasks what the others do; they're done on the chat's model.
 func TestOpenCodeChatTasks(t *testing.T) {
 	emptyState(t)
 	withGo(t, 0, 0, 0)
@@ -90,7 +90,7 @@ func TestOpenCodeChatTasks(t *testing.T) {
 		}
 		for _, x := range c.todos {
 			if x.Text == req.Text {
-				return x.Model
+				return c.modelFor(x)
 			}
 		}
 		return "?"
@@ -98,7 +98,9 @@ func TestOpenCodeChatTasks(t *testing.T) {
 	for _, x := range []struct{ on, asked, want string }{
 		{"go:glm-5.3", "", "go:glm-5.3"},
 		{"go:glm-5.3", "claude", ""},
-		{"or:x/y", "", "go:deepseek-v4.1-flash"}, // not from the balance
+		{"or:x/y", "", "or:x/y"}, // for money: that's what the user picked for the chat
+		{"or:x/y", "opencode", "or:x/y"},
+		{"or:x/y", "claude", ""},
 		{"", "", ""},
 		{"", "opencode", "go:deepseek-v4.1-flash"},
 	} {
@@ -113,6 +115,9 @@ func TestOpenCodeChatTasks(t *testing.T) {
 	goNow = nil
 	goMu.Unlock()
 	has("Claude without it", c.ownPrompt(), "!--opencode")
+	c.meta.Engine, c.meta.Model = engineOpenCode, "or:x/y"
+	has("OpenCode without it", c.ocInstructions(), "done by OpenCode, as this chat is", "!A task is done by Claude")
+	c.meta.Engine, c.meta.Model = "", ""
 	if _, err := c.claudeAdds(localRequest{Engine: "opencode", Text: "x"}, "chat"); err == nil {
 		t.Error("--opencode without the subscription")
 	}

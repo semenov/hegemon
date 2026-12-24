@@ -63,8 +63,8 @@ func TestEngineOf(t *testing.T) {
 			t.Errorf("%q: %q", m, engineOf(m))
 		}
 	}
-	if (Settings{NewTask: "ask", LongFrom: 100_000, OtherProject: "ask", Language: "user", Model: "cx:a"}).wrong() != "model" {
-		t.Error("a Codex model can't be the default: tasks need Claude")
+	if (Settings{NewTask: "ask", LongFrom: 100_000, OtherProject: "ask", Language: "user", Model: "cx:a"}).wrong() != "" {
+		t.Error("a Codex model can be the default")
 	}
 }
 

@@ -508,6 +508,8 @@ func (s *ocServer) dispatch(raw []byte) {
 			c.oc.cmds[d.ID] = ocShellCommand(d.Input)
 		case ev.Type == "session.tool.success", ev.Type == "session.tool.failed":
 			delete(c.oc.cmds, d.ID)
+		case ev.Type == "session.step.ended": // its money is the chat's all the same
+			c.ocCost += d.Cost
 		}
 	})
 }
@@ -716,6 +718,9 @@ func (c *Chat) ocTurnEnded(t string, d *ocData) {
 		turn.Error = ocError(d.Error)
 		if isGo(c.meta.Model) {
 			turn.Error = goError(d.Error, turn.Error)
+		} else {
+			turn.Error = orError(d.Error, turn.Error)
+			orHalt(turn.Error)
 		}
 		if text, until, hit := goLimitError(d.Error); hit {
 			turn.Error = text
@@ -726,6 +731,9 @@ func (c *Chat) ocTurnEnded(t string, d *ocData) {
 		}
 	case t == "session.execution.interrupted" && !stopped && c.isRoom():
 		turn.Error = "OpenCode stopped the work: " + d.Reason
+	}
+	if turn.Error == "" && c.ocCost > 0 && paid(c.meta.Model) {
+		orHalt("")
 	}
 	c.finishOpenItems("interrupted")
 	if stopped {

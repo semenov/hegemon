@@ -13,15 +13,15 @@ import (
 	"time"
 )
 
-// Tasks done by OpenCode, and tasks from its chats (the user, Dec 24: "the same as for Codex", on the
-// OpenCode Go subscription). A task's conversation is an OpenCode chat then; the queue, steps, reports
+// Tasks done by OpenCode, and tasks from its chats (the user, Dec 24: "the same as for Codex"). A task's conversation is an OpenCode chat then; the queue, steps, reports
 // and answers are the same. What's OpenCode's own here:
 //   - What a session is told goes into its instructions, kept beside the conversation and never
 //     compacted. They can be replaced at any time, so no notes about changes are needed (ocInstructions).
 //   - A task that changes nothing has an OpenCode server of its own, which can't write to the project
 //     (lanes.go, guarded): one server's sessions can't be told apart by the sandbox.
 //   - OpenCode wakes the model itself when a background command or a subagent ends.
-//   - Tasks go only on the subscription: OpenRouter's models take real money, and nobody is there to see it.
+//   - On OpenRouter's models, which take real money, only where the user picked one, in the chat or for the task
+//     (openrouter_tasks.go). Asked for "OpenCode" elsewhere, it's the Go subscription (goTaskModel).
 
 // ocOwn is what a chat on OpenCode has going. Under c.mu.
 type ocOwn struct {
@@ -65,14 +65,6 @@ func goTaskModel() string {
 		return ms[0].Value
 	}
 	return ""
-}
-
-// ocTaskModel does the tasks of a chat on OpenCode: its own model, if the subscription pays for it.
-func (c *Chat) ocTaskModel() string {
-	if isGo(c.meta.Model) {
-		return c.meta.Model
-	}
-	return goTaskModel()
 }
 
 // ---- its session ----

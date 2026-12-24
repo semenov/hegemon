@@ -51,6 +51,7 @@ func (t Todo) asked() bool { return t.Go || t.Answer != "" }
 // goes on. Caller holds c.mu.
 func (c *Chat) blockTask(i int, question string, failed bool) {
 	t := &c.todos[i]
+	c.countCost(t)
 	t.Running, t.Failed = false, failed
 	t.Skipped, t.Replies = splitReplies(question)
 	if t.Skipped = strings.TrimSpace(t.Skipped); t.Skipped == "" {
@@ -89,6 +90,10 @@ func (c *Chat) finishTask(id, result string) {
 		return
 	}
 	t := c.todos[i]
+	c.countCost(&t)
+	if t.Model = c.modelFor(t); engineOf(t.Model) == "" { // who did it, whatever the chat is on later
+		t.Model = ""
+	}
 	t.Running, t.Skipped, t.Failed, t.Replies, t.Answer = false, "", false, nil, ""
 	t.Result, t.Done = result, time.Now().UnixMilli()
 	t.Group = ""
@@ -137,6 +142,7 @@ func answerTodo(id string, body json.RawMessage) (int, any) {
 			if t.ID == in.ID {
 				c.doneTodos = append(append([]Todo{}, c.doneTodos[:j]...), c.doneTodos[j+1:]...)
 				t.Done, t.Follows, t.Ready, t.Reopened = 0, false, false, true
+				t.Model = c.onceMore(t)
 				t.event(evReopened, "")
 				c.todos = append(c.todos, t)
 				i = len(c.todos) - 1
@@ -277,8 +283,8 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 	i := c.todoAt(id)
 	if how == "add" {
 		by := "claude"
-		if i >= 0 && c.todos[i].Model != "" {
-			by = engineOf(c.todos[i].Model)
+		if i >= 0 {
+			by = cmp.Or(engineOf(c.modelFor(c.todos[i])), by)
 		}
 		return c.claudeAdds(req, by)
 	}
@@ -299,7 +305,7 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 	if last = len(c.together(id)) < 2; bg > 0 && (last || how == "stop") {
 		return "", fmt.Errorf("%d background task(s) of this session still run, and it closes after the report: wait for them, or stop what isn't needed, then report", bg)
 	}
-	if isCX(c.todos[i].Model) {
+	if isCX(c.modelFor(c.todos[i])) {
 		req.Text = cxShown(req.Text, false)
 	}
 	if !last && how != "stop" {
@@ -415,19 +421,19 @@ func (c *Chat) claudeAdds(req localRequest, by string) (string, error) {
 	}
 	t := Todo{ID: newUUID(), Text: req.Text, Title: taskTitle(req.Title), Created: time.Now().UnixMilli(), By: by, Auto: !req.Hold, ReadOnly: req.ReadOnly, Alone: req.Alone && !req.ReadOnly}
 	at := len(c.todos)
-	switch engine := cmp.Or(req.Engine, c.meta.Engine); { // a chat on another engine than Claude has its tasks done there too
-	case engine == engineCodex && c.meta.Engine == engineCodex:
+	switch engine := req.Engine; { // named; else it goes by the chat's model (modelFor)
+	case engine == agentClaude:
+		t.Model = claudeNamed
+	case engine != "" && engine == c.meta.Engine:
 		t.Model = c.meta.Model
 	case engine == engineCodex:
 		if t.Model = codexModel(); t.Model == "" {
 			return "", errors.New("Codex isn't installed on this Mac: add the task without --codex")
 		}
 	case engine == engineOpenCode:
-		if t.Model = c.ocTaskModel(); t.Model == "" && req.Engine != "" {
-			return "", errors.New("There's no OpenCode Go subscription on this Mac: add the task without --opencode")
+		if t.Model = goTaskModel(); t.Model == "" { // never one that takes money by itself
+			return "", errors.New("There's no OpenCode Go subscription on this Mac: add the task without --opencode. A model paid from the OpenRouter balance only the user can pick, on the task's page")
 		}
-	case engine == engineAntigravity && c.meta.Engine == engineAntigravity:
-		t.Model = c.meta.Model
 	case engine == engineAntigravity:
 		if t.Model = antigravityModel(); t.Model == "" {
 			return "", errors.New("Antigravity isn't installed on this Mac: add the task without --antigravity")
@@ -436,7 +442,9 @@ func (c *Chat) claudeAdds(req localRequest, by string) (string, error) {
 	if req.Key != "" {
 		last := c.findTask(req.Key)
 		if last != nil && req.Engine == "" { // it goes on in that one's conversation
-			t.Model = last.Model
+			if t.Model = last.Model; last.Done > 0 {
+				t.Model = c.onceMore(*last)
+			}
 		}
 		switch {
 		case last == nil:
@@ -467,7 +475,7 @@ func (c *Chat) claudeAdds(req localRequest, by string) (string, error) {
 	c.askedFirst("")
 	c.saveTasks() // gives it its key
 	t = c.todos[c.todoAt(t.ID)]
-	card := t.short()
+	card := c.withDoer(t).short()
 	c.put(&Item{ID: "task-" + t.ID, Kind: "task", Todo: &card})
 	c.todosChanged()
 	hint := ""
@@ -687,7 +695,7 @@ func allTasks() []TaskRow {
 		c.mu.Lock()
 		name := c.name()
 		for _, t := range c.todoList() {
-			out = append(out, TaskRow{Todo: t.short(), Chat: c.meta.ID, Project: name})
+			out = append(out, TaskRow{Todo: c.withDoer(t).short(), Chat: c.meta.ID, Project: name})
 		}
 		for _, t := range c.doneTodos[:min(len(c.doneTodos), 200)] {
 			if t.Done > week {
@@ -714,6 +722,9 @@ func (t Todo) short() Todo {
 	t.Text, t.Skipped, t.Result = clip(t.Text, 300), clipReport(t.Skipped, 600), clip(t.Result, 400)
 	if t.Runs != nil { // else forApp has done it
 		t.With = t.withKeys()
+	}
+	if t.Runs != nil {
+		t.Cost = t.cost()
 	}
 	t.Steps = t.steps() // the last one: what it's at
 	t.Steps = t.Steps[max(0, len(t.Steps)-1):]

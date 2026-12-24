@@ -109,7 +109,7 @@
   the turn ends (`freshTask`, `runFresh`; Stop or another message calls it off, running background tasks refuse it),
   after Claude has put what matters in the project's notes. The commands reach the server through
   `local.sock` in the state folder and know their chat from `HEGEMON_CHAT`, set for each Claude.
-  `hegemon projects` lists where things can go. On every engine since hgm-u5tgxu (`docs/engines.md`); a new chat it makes is on the default model. Agents (a coordinator in ~/Dev, side
+  `hegemon projects` lists where things can go. On every engine since hgm-u5tgxu (`docs/engines.md`); a new chat it makes is on the default agent and model, as New is. Agents (a coordinator in ~/Dev, side
   chats that only read) were talked over the same day and not built. `TestHandoff`, `TestFresh`;
   `MovedLink` taps the link (`TEST_RUNNER_TOWER_CHAT=<a chat a task was moved from>`, `TEST_RUNNER_TOWER_TO=<the other's name>`). To see the offer for a long
   chat on a scratch server, set `meta.context_tokens` in its file (`docs/testing.md`).
@@ -157,8 +157,12 @@
     English with Russian messages. OpenCode chats are told in their instructions. Not for the projects' descriptions. Tried with real Claude (2.1.354): Russian and
     English messages, a task from Russian text, a resumed session, a switch while it runs. `TestLanguage`; `SettingsScreen` with
     `TEST_RUNNER_TOWER_LANGUAGE="Always Russian"` only picks it.
-  - The model for new chats (Claude's only: a task moved to a new chat needs `hegemon` there). The draft's pill shows
-    it; "Default" picked by hand goes as `default`.
+  - **The agent and model of new chats** (`backend/start_model.go`; hgm-ez4vnk, Dec 24), of any agent; it was Claude's only while the others had no `hegemon` in their chats, which they've had
+    since hgm-u5tgxu. However the project is made: New, `hegemon handoff --new`, Planning. The server says what it comes to (`start: {model, why}` in the list), the draft's pill shows it, and
+    `Default` picked by hand goes as `default`. Nobody chose: Claude Code's default, and without Claude on the Mac the agent that's there (friends may have only Codex).
+    **The chosen one is gone or signed out**: the chat starts on another that's ready, and New, the settings and a notice in the chat say why; just before that the chosen one is asked again,
+    the user may have signed in. By itself it never goes to OpenRouter (money), nor to Antigravity (Google keeps the conversations) unless that's the only one here. A model that's
+    gone: the same agent's first. Nobody ready and the chosen one not installed: refused before a folder is made. Google's warning is in the menu, under the row and on New.
   - Notifications: "Claude needs you" (a question, also an answer that ends with quick replies, or it stopped), answers,
     and whether the text shows.
   Thought of and left out: the permission mode (a slip there is unsafe), how long an idle Claude stays up, dictation's engine, text size

@@ -183,7 +183,7 @@ codex-cli 0.153.4, the tasks with 0.180.0, which the chats pass on too.
   Antigravity are told since hgm-u5tgxu (`chatRules`, `longWord`); a thread from before gets it once as a note (`placeRev`). `hegemon fresh` was taken but nothing came of it on these three: the turn's
   end now goes through `turnOver` on all. A change in the settings is said to OpenCode and Antigravity in words too (`changedWord`): with the new instructions alone DeepSeek went on with quick replies after they were turned off.
 - **The server went down with a Codex chat** whose turn failed with "load workspace requirements": the chat lets the app-server go there, and the limits were then asked of nothing (Dec 24, seen in `TestParity`; `TestCodexTurnEndsWithoutServer`).
-- Off, as for OpenCode: the default model in the settings (Claude's only). Not shown: subagents' steps. MCP forms and links are declined. The compact's summary isn't on the Mac with the real model (OpenAI
+- Not shown: subagents' steps. MCP forms and links are declined. The compact's summary isn't on the Mac with the real model (OpenAI
   encrypts it): the card says so, and a handoff then takes the messages from before that compact too.
 - **Marks for its desktop app** (`codex_text.go`, hgm-cjrax7): the skills Codex brings demand `:codex-file-citation{path="…" purpose="output"}`
   for a file it made (`source` with `page_number`, `slide_number`, `sheet`, `range`, `label` for a place in one). `cxShown` makes it an
@@ -197,11 +197,41 @@ codex-cli 0.153.4, the tasks with 0.180.0, which the chats pass on too.
   compact, to Claude and back with code words from both. The account is on ChatGPT's free plan: one window of 30 days instead of 5 hours and a
   week, so its ring counts that one. To try it again use a scratch project, then take its `[projects…]` lines out of `~/.codex/config.toml` and its threads out (`thread/delete`).
 
+### Who does a task
+
+**The chat's model** (the user, Dec 24, hgm-ez4vnk: "yes, the same model everywhere"). Before that a chat on a paid OpenRouter model had its tasks done by
+DeepSeek on Go or by Claude, and a task without a model was Claude's; both silently. `modelFor` in `backend/codex_tasks.go` is the one place that decides.
+
+- **Stored** in `Todo.Model`: "" goes by the chat, whatever it's on when the task starts, so a chat switched meanwhile takes its waiting tasks along;
+  `default` is Claude named; anything else is that model named. Named ones stay when the chat is switched. A started or finished task keeps what it's really on ("" = Claude).
+- **Sent** to the app (`withDoer`): `model` is always the one it'll be done on, `chosen` says it was named, `cost` is dollars. `PATCH {model}` takes `chat` too. An older
+  app sends "" for Claude, which in a chat on another agent is taken as Claude named.
+- Its agent signed out, or the limit is used up: the task waits or fails and says why; it never goes to another agent.
+- `--after` goes on as the one it continues; `--codex`, `--opencode`, `--claude`, `--antigravity` name an agent. No separate model for tasks, no model per project: the user turned both down.
+
+### Tasks for money (OpenRouter)
+
+- Only where the user picked a paid model themselves, in the chat or in "Who does it" (its own submenu, "OpenCode, for money"): they agreed to that spending.
+  `--opencode` never picks one, nor does anything else by itself.
+- The card, the list and the page say "paid", and once there's a sum the dollars: `TaskRun.Cost` is the room's cost less `CostFrom`, subagents' too (`session.step.ended`),
+  with the gate's few cents of a cent.
+- **The money ran out** (`backend/openrouter_tasks.go`: 402, a key's own limit, a key that doesn't work): the task fails at once, no tries again, with what to do. `orHalt`: the other
+  paid tasks wait instead of failing one by one, until credits are added (asked every 10 minutes), the key changes, or a paid answer comes through. Then they go by
+  themselves; the failed one by Continue, or with another model from "Who does it", which a failed task has too.
+
+### OpenRouter, trying it
+
+Never on real credits: `python3 tools/openrouter-mock.py 8795 <requests.jsonl>` answers as OpenRouter does (models, credits, streaming, 402), $0.01 an answer. The model does the steps the message has in
+`<<<[...]>>>` (the header says how); the credits are in `<requests.jsonl>.credits`. Our server goes there by `TOWER_OPENROUTER=http://127.0.0.1:8795/v1/`, OpenCode by
+`OPENCODE_CONFIG_CONTENT='{"provider":{"openrouter":{"options":{"baseURL":"http://127.0.0.1:8795/v1"}}}}'`, both with `OPENROUTER_API_KEY=stand-in` and OpenCode's `XDG_*_HOME` in a scratch
+folder. Start it before the server, or the balance comes only 10 minutes later. `TOWER_OPENROUTER_TASKS=1 go test -race -run TestOpenRouterTask` does all that by itself with the real `opencode` (25 s).
+OpenCode reads the model list from it: with an empty one it says "Model unavailable". Not tried: a real 402.
+
 ### Tasks on Codex
 
-The user asked for them on Dec 24. Claude stays the default; a task's `model` is "" or `cx:<id>`.
+The user asked for them on Dec 24. Who does a task when nobody is named is in "Who does a task" above; here a task's `model` is `cx:<id>`.
 
-- **Choosing**: "Who does it" on the task's page until it starts (`PATCH todos {id, model}`), or by a word in the project's chat: Claude
+- **Choosing**: "Who does it" on the task's page until it starts (`PATCH todos {id, model}`), or by a word in the project's chat: its agent
   adds with `hegemon task add --codex` (`--claude`; the first model of Codex's list). `--after` takes the engine of the one it continues.
   A task begun on one engine goes to the other with its conversation, as a chat does. Cards say "Codex".
 - **The network is open** (the user, Dec 24: "of course it's needed"), as Claude's have it. So a direct
@@ -227,7 +257,7 @@ The user asked for them on Dec 24. Claude stays the default; a task's `model` is
 
 ### Tasks from a chat on Codex
 
-- **Who does them**: Codex, on the chat's own model (`claudeAdds`), what its tasks find on the way too; `--claude` for Claude, `--after` as the one
+- **Who does them**: Codex, on the chat's own model, what its tasks find on the way too; `--claude` for Claude, `--after` as the one
   it continues. It goes by the engine the chat is on now; each switch starts a session with that engine's rules (`cxTasksPrompt` or `codexTasksPrompt`).
 - The setting "Work becomes tasks" off: a new thread gets rules of its own (`tasksPrompt`: work is done in the chat, a task when asked); one that goes on gets a note, and the whole rules when it's on again (`cxNotes`).
 - How the tasks stand (`tasksNote`) goes with its messages as with Claude's; before, it didn't.
@@ -239,10 +269,8 @@ The user asked for them on Dec 24. Claude stays the default; a task's `model` is
 
 ### Tasks on OpenCode
 
-The user asked for them on Dec 24, "the same as for Codex", on the subscription (`backend/opencode_tasks.go`). Claude stays the default; a task's `model` is `go:<id>`.
+The user asked for them on Dec 24, "the same as for Codex", on the subscription (`backend/opencode_tasks.go`); a task's `model` is `go:<id>`, or `or:<id>` for money (below).
 
-- **Only on the subscription's models**, never OpenRouter's: those take money and nobody is there to see it. A chat on an OpenRouter model has its
-  tasks done by DeepSeek V4.1 Flash on Go (`ocTaskModel`), without the subscription by Claude.
 - **Choosing** is as with Codex: the page's "Who does it", `hegemon task add --opencode`, `--after` as the one it continues; a chat on OpenCode adds its own (`ocTasksPrompt`).
 - **What a session is told** is in its instructions (`PUT .../instructions/entries/hegemon`), which a compact doesn't touch and which can be replaced at any
   time: no notes about changes, as Codex needs. It reads CLAUDE.md and `~/.claude/CLAUDE.md` itself. After a compact in a task the task's text and rules go

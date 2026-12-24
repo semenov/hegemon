@@ -35,10 +35,15 @@ type Todo struct {
 	// It changes nothing in the project's files: beside the queue, in a session that can't write there (lanes.go).
 	ReadOnly bool `json:"readonly"`
 	// Where two go at once (copies.go): no other that changes files beside it.
-	Alone bool   `json:"alone"`
-	Model string `json:"model"`          // what does it: a Codex model (cx:...), "" for Claude (codex_tasks.go); always there: the app tells by it a server that can
-	Room  string `json:"room,omitempty"` // its conversation (rooms.go)
-	Sent  bool   `json:"sent,omitempty"` // Claude in it has the text
+	Alone bool `json:"alone"`
+	// What does it, if that was named: a model, or claudeNamed; "" and it goes by the chat's (codex_tasks.go). A finished
+	// one's is who did it, "" for Claude. To the app always the model that does it, and Chosen, never saved: it was named.
+	Model  string `json:"model"`
+	Chosen bool   `json:"chosen,omitempty"`
+	// For the app, never saved: what it has taken from the OpenRouter balance, in dollars.
+	Cost float64 `json:"cost,omitempty"`
+	Room string  `json:"room,omitempty"` // its conversation (rooms.go)
+	Sent bool    `json:"sent,omitempty"` // Claude in it has the text
 	// The key of the task whose session does this one along with it, until it's reported on (together.go).
 	Group string `json:"group,omitempty"`
 	// For the app, never saved: the keys of those done in one session with it.
@@ -118,7 +123,7 @@ func writeTodoExtra(id string, x todoExtra) error {
 func (c *Chat) todoList() []Todo {
 	out := make([]Todo, len(c.todos))
 	for i, t := range c.todos {
-		out[i] = t.forApp()
+		out[i] = c.withDoer(t).forApp()
 		if t.Running {
 			out[i].Background = roomBackground(t.Room)
 			j, _ := c.auto().lead(t.ID)
@@ -229,6 +234,9 @@ func addTodo(id string, body json.RawMessage) (status int, resp any) {
 	return 200, ok
 }
 
+// byChat: the task goes by the chat's model again.
+const byChat = "chat"
+
 // editTodo: PATCH /api/chats/:id/todos {id, text} (only apps from before Dec 24: task_edit.go), {id, follows}, {id, auto}, {id, readonly}, {id, alone} or {id, model}.
 func editTodo(id string, body json.RawMessage) (int, any) {
 	var in struct {
@@ -254,10 +262,10 @@ func editTodo(id string, body json.RawMessage) (int, any) {
 		return 404, errBody("No such task")
 	}
 	if c.todos[i].Running {
-		return 409, errBody(c.todos[i].by() + " is working on this task")
+		return 409, errBody(c.withDoer(c.todos[i]).by() + " is working on this task")
 	}
-	if in.Model != nil && *in.Model != "" && !isCX(*in.Model) && !isGo(*in.Model) && !isAG(*in.Model) {
-		return 400, errBody("A task is done by Claude, by Codex, by Antigravity or on the OpenCode Go subscription")
+	if in.Model != nil && *in.Model != "" && *in.Model != claudeNamed && *in.Model != byChat && engineOf(*in.Model) == "" {
+		return 400, errBody("A task is done by Claude, Codex, OpenCode or Antigravity")
 	}
 	if in.Follows != nil {
 		c.todos[i].Follows, c.todos[i].Ready, c.todos[i].Waits = *in.Follows, false, ""
@@ -276,7 +284,13 @@ func editTodo(id string, body json.RawMessage) (int, any) {
 		c.todos[i].Alone = *in.Alone
 	}
 	if in.Model != nil {
-		c.todos[i].Model = *in.Model
+		m := *in.Model
+		if m == byChat {
+			m = ""
+		} else if m == "" && c.meta.Engine != "" { // "Claude", from an app that couldn't yet leave it to the chat
+			m = claudeNamed
+		}
+		c.todos[i].Model = m
 	}
 	go c.autoStep()
 	if in.Text == nil {

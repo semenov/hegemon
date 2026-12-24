@@ -326,6 +326,9 @@ func handoffTask(c *Chat, r localRequest) (string, error) {
 	case r.New && r.To == "":
 		status, resp = startNamed(in, "")
 	case r.New:
+		if _, err := startingModel(); err != nil { // before anything is made
+			return "", err
+		}
 		if err := newProjectFolder(r.To); err != nil {
 			return "", err
 		}

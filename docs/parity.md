@@ -48,6 +48,7 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 | Server restarted in the middle of an answer | yes | yes | yes | yes |
 | Server restarted while it waited for the background | yes | new | yes | - (7) |
 | Limits in the ring and the agents' screen | yes | yes | yes | yes |
+| Default for new projects, from the settings (12) | yes | yes | yes | yes |
 
 ## Tasks
 
@@ -65,6 +66,8 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 | Several small ones in one session | yes | yes | yes | yes |
 | Server restarted in the middle | yes | yes | yes | yes |
 | The limit runs out in the middle | stand-in | stand-in | stand-in | stand-in |
+| Done by the chat's own model when nobody is named (12) | yes | stand-in | yes; paid: stand-in | stand-in |
+| What a paid task cost; the money runs out | - | - | stand-in (12) | - |
 | Signed out | not checked live | see `docs/engines.md` | see `docs/engines.md` | stand-in |
 
 ## Notes
@@ -84,6 +87,7 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 9. hgm-te57j2.
 10. The code shows Codex's plan (`turn/plan/updated`) and the stand-in's tests pass; Luna, asked for a list, made none in two tries.
 11. They belong to Claude Code. The others have their own kinds, set up in their own programs; Hegemon neither gives nor hides them (MCP forms and links of Codex are declined). Not looked into further.
+12. hgm-ez4vnk: `docs/projects-list.md` (settings) and `docs/engines.md` ("Who does a task", "Tasks for money"). The real OpenCode against a stand-in of OpenRouter, no money spent; the default in a staged app and in unit tests, no real answer from each agent.
 
 Besides: **Google keeps Antigravity's conversations** (`docs/engines.md`), and since Planning and moving work are on for it too, `hegemon projects` there tells Google the names and descriptions of the user's projects.
 

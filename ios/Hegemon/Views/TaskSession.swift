@@ -63,6 +63,10 @@ struct SessionRow: View {
                     HStack(spacing: 5) {
                         Text(state).foregroundStyle(color)
                         time
+                        if let c = task.cost, c > 0 {
+                            Text("· " + BalanceCoin.dollars(c) + (task.with?.isEmpty == false ? tr(" for all of them", " на все вместе") : "")).foregroundStyle(Theme.muted)
+                                .accessibilityIdentifier("task.cost")
+                        }
                     }
                     .font(.ui(13)).lineLimit(1)
                 }

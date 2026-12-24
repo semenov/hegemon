@@ -61,6 +61,9 @@ type TaskRun struct {
 	How     string     `json:"how,omitempty"` // done, blocked, failed, stopped
 	Repos   []RepoMark `json:"repos,omitempty"`
 	With    []string   `json:"with,omitempty"` // the tasks done in the same session at once, by key (together.go)
+	// What it took from the OpenRouter balance, in dollars, and what its conversation had taken before (openrouter_tasks.go).
+	Cost     float64 `json:"cost,omitempty"`
+	CostFrom float64 `json:"cost_from,omitempty"`
 }
 
 // RepoMark is a git repository in the project's folder: where it was when the run began, and the
@@ -322,6 +325,7 @@ func findTask(key string) []foundTask {
 			c.mu.Lock()
 			if !c.isRoom() && c.folderKey() == t.Project {
 				f.Chat = c.meta.ID
+				f.Todo = c.withDoer(f.Todo)
 			}
 			c.mu.Unlock()
 		}
@@ -378,7 +382,7 @@ func (t Todo) steps() []TaskStep {
 
 // forApp is the task as the app's lists get it: the steps, not the whole timeline and runs.
 func (t Todo) forApp() Todo {
-	t.Work, t.With = t.work(), t.withKeys()
+	t.Work, t.With, t.Cost = t.work(), t.withKeys(), t.cost()
 	t.Steps, t.Runs, t.Session = t.steps(), nil, nil
 	ev := make([]TaskEvent, len(t.Events))
 	for i, e := range t.Events {
@@ -405,7 +409,7 @@ func (c *Chat) showTasks() {
 		}
 		now, state := *it.Todo, ""
 		if i := c.todoAt(it.Todo.ID); i >= 0 {
-			now = c.todos[i].short()
+			now = c.withDoer(c.todos[i]).short()
 		} else if i := slices.IndexFunc(c.doneTodos, func(t Todo) bool { return t.ID == it.Todo.ID }); i >= 0 {
 			now = c.doneTodos[i].short()
 		} else if state = "deleted"; storedStatus(now.ID) == stChat {

@@ -105,17 +105,69 @@ struct SettingsSheet: View {
         }
     }
 
+    /// The agent and the model of new chats, one choice: every model belongs to an agent.
     private func newChats(_ s: ServerSettings) -> some View {
-        let all = (store.models.isEmpty ? Models.fallback : store.models).filter { $0.on == .claude }
-        var options = all.filter { $0.overflow != true }.map { m in
-            m.value == "default"
-                ? Option("", tr("Default", "По умолчанию"), tr("Claude Code's own choice", "Выбор самого Claude Code") + (Composer.note(m).map { tr(", now \($0).", ", сейчас \($0).") } ?? "."))
-                : Option(m.value, m.displayName, tr("Every new chat starts with it. Each chat's own is in its composer.", "С ней начинается каждый новый чат. У каждого чата своя, рядом с полем ввода."))
+        // Nothing chosen: what the Mac takes then, Claude where there is one.
+        let model = s.model.isEmpty ? store.startsOn?.model ?? "" : s.model
+        let engine = Engine(model)
+        let name = model.isEmpty ? tr("Default", "По умолчанию") + (store.models.first { $0.value == "default" }.flatMap(Composer.note).map { tr(", now \($0)", ", сейчас \($0)") } ?? "")
+            : Models.label((model, nil), list: store.models)
+        return section(tr("New chats", "Новые чаты")) {
+            Menu {
+                // A server from before knows only Claude here.
+                ForEach(store.startsOn == nil ? [.claude] : Engine.allCases) { e in
+                    let agent = store.agentList.first { $0.engine == e }
+                    if let word = agent?.missing {
+                        Button(e.name + " · " + word) {}.disabled(true)
+                    } else if case let models = store.offered(e), !models.isEmpty {
+                        Menu(e.name) { EngineModels(models: models) { x in startOn(x, now: model) } }
+                    }
+                }
+            } label: {
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(tr("Agent and model", "Агент и модель")).font(.ui(15.5, .semibold)).foregroundStyle(Theme.text)
+                        Spacer(minLength: 8)
+                        HStack(spacing: 5) {
+                            Text(engine.name)
+                            Image(systemName: "chevron.up.chevron.down").font(.ui(10.5, .semibold))
+                        }
+                        .font(.ui(14.5, .medium)).foregroundStyle(Theme.accent)
+                        .fixedSize()
+                    }
+                    Text(name).font(.ui(14.5, .medium)).foregroundStyle(Theme.text)
+                    if let why = store.startsOn?.why, let on = store.startsOn?.model {
+                        Text(ServerText.show(why) + "." + (on == model ? "" : tr(" New chats start on ", " Новые чаты пока начинаются на ") + (Engine(on) == engine ? Models.label((on, nil), list: store.models) : Engine(on).name) + "."))
+                            .foregroundStyle(Theme.attention)
+                    }
+                    Text(tr("Every new project starts with it, also one made from another chat. Each chat's own is by its message box, and its tasks go on that one.",
+                            "С ней начинается каждый новый проект, и созданный из другого чата тоже. У каждого чата своя, рядом с полем ввода, на ней идут и его задачи."))
+                    if ModelInfo.isPaid(model) {
+                        Text(tr("Paid from your OpenRouter balance, the chats and their tasks.", "Оплачивается с вашего баланса OpenRouter: и чаты, и их задачи."))
+                    }
+                    if engine == .antigravity { Text(Engine.googleKeeps) }
+                }
+                .font(.ui(13)).foregroundStyle(Theme.muted)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16).padding(.vertical, 12)
+                .contentShape(Rectangle())
+            }
+            .menuOrder(.fixed)
+            .buttonStyle(.plain)
+            .accessibilityLabel(tr("Agent and model", "Агент и модель"))
+            .accessibilityValue(engine.name + ", " + name)
+            .accessibilityIdentifier("settings.model")
         }
-        if !options.contains(where: { $0.value == s.model }) {
-            options.append(Option(s.model, s.model.isEmpty ? tr("Default", "По умолчанию") : Models.label((s.model, nil), list: all), tr("Every new chat starts with it.", "С ней начинается каждый новый чат.")))
+    }
+
+    private func startOn(_ x: ModelInfo, now: String) -> some View {
+        let value = x.value == "default" ? "" : x.value
+        return Toggle(isOn: Binding(get: { value == now }, set: { _ in save(\.model, .model, value) })) {
+            Text(x.value == "default" ? tr("Default", "По умолчанию") : x.displayName)
+            if let d = Composer.note(x) { Text(d) }
         }
-        return section(tr("New chats", "Новые чаты")) { choice(tr("Model", "Модель"), id: "model", \.model, .model, options) }
     }
 
     private func notifications(_ s: ServerSettings) -> some View {

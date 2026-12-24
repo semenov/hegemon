@@ -143,3 +143,6 @@ in the bar over the keyboard too, not only in the edit menu (`PasteImage`). Simu
 `FieldKeys` (task numbers colored in the composer) wants `stage-tasks.py`, then `tools/stage-task-links.py`; `testDictated` also `TOWER_WAVS`.
 `DictationPanel` takes `TOWER_WAV`, one file of 25 s or more (`huge.wav` will do), not `TOWER_WAVS`: without it all three tests fail. Two
 simulators can run tests at once from one build: `build-for-testing`, then a `test-without-building` for each with its own `-resultBundlePath`.
+`DefaultAgent` (UI; hgm-ez4vnk): `testPick` goes through the agents in the settings' "Agent and model" and puts Claude back, wants all four staged (`TOWER_AGENTS=staged`, the real `models.json`, `codex-models` and
+the like copied); `testLook` shoots New and the settings in a staged state (Codex picked and signed out, no Claude), `TOWER_NAME` names the pictures; `testPaid` goes through a paid chat's tasks (`TOWER_TASKS`).
+Tasks for money without money: `docs/engines.md`, "OpenRouter, trying it".

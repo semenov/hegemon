@@ -10,6 +10,9 @@ import (
 	"time"
 )
 
+// openrouterURL: TOWER_OPENROUTER is a stand-in's, for tries that spend nothing (tools/openrouter-mock.py).
+func openrouterURL() string { return envOr("TOWER_OPENROUTER", "https://openrouter.ai/api/v1/") }
+
 // askOpenRouter sends one system and one user message to a model on OpenRouter and returns
 // its answer and what it cost. jsonOut asks for a JSON object.
 func askOpenRouter(model, system, user string, maxTokens int, jsonOut bool, timeout time.Duration) (string, float64, error) {
@@ -32,7 +35,7 @@ func askOpenRouter(model, system, user string, maxTokens int, jsonOut bool, time
 		req["response_format"] = map[string]string{"type": "json_object"}
 	}
 	body, _ := json.Marshal(req)
-	r, _ := http.NewRequest("POST", "https://openrouter.ai/api/v1/chat/completions", bytes.NewReader(body))
+	r, _ := http.NewRequest("POST", openrouterURL()+"chat/completions", bytes.NewReader(body))
 	r.Header.Set("Authorization", "Bearer "+key)
 	r.Header.Set("Content-Type", "application/json")
 	r.Header.Set("X-Title", "Hegemon")

@@ -255,9 +255,13 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
     var readonly: Bool?
     /// Where two go at once: no other that changes files beside this one.
     var alone: Bool?
-    /// What does it: "" is Claude, "cx:…" one of Codex's models, "go:…" one of OpenCode Go's, "ag:…" one of Antigravity's (backend/codex_tasks.go). Nil from a server
-    /// before Dec 24, which has only Claude for tasks.
+    /// The model that does it, one of Claude's or "cx:…" Codex's, "go:…" OpenCode Go's, "or:…" OpenRouter's, "ag:…" Antigravity's
+    /// (backend/codex_tasks.go). Nil from a server before Dec 24, which has only Claude for tasks.
     var model: String?
+    /// It was named for this task; else it's the chat's.
+    var chosen: Bool?
+    /// What it has taken from the OpenRouter balance, in dollars.
+    var cost: Double?
     /// While it's being done: "waits" for its turn to be merged into the project, or "now".
     var merge: String?
     /// What Claude left running in the background in its conversation: its turn is over, the task isn't.
@@ -294,6 +298,17 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
     var engine: Engine { Engine(model ?? "") }
     /// Who does it, for "Stop …" and the like.
     var agent: String { engine.agent }
+    var isPaid: Bool { ModelInfo.isPaid(model ?? "") }
+    /// "OpenCode, paid", then "OpenCode · $0.12".
+    var agentAndMoney: String {
+        if let c = cost, c > 0 { return agent + " · " + BalanceCoin.dollars(c) }
+        return isPaid ? tr("\(agent), paid", "\(agent), платно") : agent
+    }
+    /// The money alone, where a card has no room for both: "OpenCode,…" hid the word that matters.
+    var money: String? {
+        if let c = cost, c > 0 { return BalanceCoin.dollars(c) }
+        return isPaid ? tr("paid", "платно") : nil
+    }
 
     struct TaskStep: Codable, Equatable, Sendable {
         var at: Double
@@ -568,7 +583,7 @@ struct CodexLimits: Codable, Equatable, Sendable {
 
 /// Pushed by the Mac.
 struct PushHeader: Decodable { let t: String; let chat: String? }
-struct ListPush: Decodable { let chats: [ChatSummary]; let limits: Limits?; let balance: Balance?; let codex: CodexLimits?; let go: CodexLimits?; let antigravity: CodexLimits?; let agents: [AgentInfo]?; let models: String?; let settings: ServerSettings?; let tasks: [TaskRow]? }
+struct ListPush: Decodable { let chats: [ChatSummary]; let limits: Limits?; let balance: Balance?; let codex: CodexLimits?; let go: CodexLimits?; let antigravity: CodexLimits?; let agents: [AgentInfo]?; let models: String?; let settings: ServerSettings?; let start: StartsOn?; let tasks: [TaskRow]? }
 
 /// A task of any project, for the screen of all of them (backend: allTasks): the task, clipped, and whose.
 struct TaskRow: Decodable, Identifiable, Equatable, Sendable {
@@ -586,6 +601,13 @@ struct TaskRow: Decodable, Identifiable, Equatable, Sendable {
     }
 }
 
+/// What a new chat starts on, unless another model is picked for it (backend/start_model.go): the settings' choice, or
+/// what can be had instead; `why` says then what's wrong with the choice.
+struct StartsOn: Codable, Equatable, Sendable {
+    var model: String
+    var why: String?
+}
+
 /// The settings kept on the Mac, the same for every device (settings.go there says what each does).
 /// What's missing or unknown takes its default: the list they come with must not fail over them.
 struct ServerSettings: Codable, Equatable, Sendable {
@@ -595,7 +617,7 @@ struct ServerSettings: Codable, Equatable, Sendable {
     var workTasks: Bool?       // nil from a server before Dec 24
     var quickReplies = true
     var language: String?      // user | russian | english | claude; nil from a server before Dec 24
-    var model = ""             // for new chats; "" is Claude Code's default
+    var model = ""             // for new chats, of any agent; "" is Claude Code's default
     var pushAnswers = true
     var pushWaiting = true
     var pushText = true
@@ -743,6 +765,8 @@ struct ModelInfo: Codable, Equatable, Sendable, Identifiable {
     /// Antigravity has others' models too, Claude's, with a limit of their own.
     static func isGemini(_ value: String) -> Bool { value.hasPrefix("ag:gemini") }
     static func isGo(_ value: String) -> Bool { value.hasPrefix("go:") }
+    /// It takes money, from the OpenRouter balance.
+    static func isPaid(_ value: String) -> Bool { value.hasPrefix("or:") }
 }
 
 /// What runs a chat (backend: engineOf), told by its model's value.

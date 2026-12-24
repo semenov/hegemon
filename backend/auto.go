@@ -239,6 +239,7 @@ func (c *Chat) releaseTask(id string) {
 		c.setAuto(func(a *Auto) { a.dropJob(id) })
 		if i := c.todoAt(id); i >= 0 {
 			t := &c.todos[i]
+			c.countCost(t)
 			t.Running = false
 			t.runEnd(c.projectDir(), "stopped", c.sessionOf(t))
 		}
@@ -374,7 +375,7 @@ func (c *Chat) stepJob(id string) {
 		c.setAuto(func(a *Auto) { a.dropJob(id) })
 		return
 	}
-	now := c.todos[i]
+	now := c.withDoer(c.todos[i])
 	r := getChat(now.Room)
 	var hangs []BgTask // still running, and nothing heard of it for long
 	if r == nil {      // none yet, or its file is gone
@@ -412,7 +413,7 @@ func (c *Chat) stepJob(id string) {
 		if j.Report == "stop" {
 			c.autoStop(now.by() + " stopped the tasks: " + j.Said)
 		}
-	case j.Until > time.Now().UnixMilli() && j.Err == agLimitText && agRoom(c.modelFor(now)): // a better plan, say: no need to wait for the old one's reset
+	case j.Until > time.Now().UnixMilli() && j.Err == agLimitText && agRoom(now.Model): // a better plan, say: no need to wait for the old one's reset
 		c.setJob(id, func(j *Job) { j.Until = 0 })
 	case j.Until > time.Now().UnixMilli():
 		if c.givesWay(j) { // it's taken up again when its limit is back
@@ -599,6 +600,7 @@ func (c *Chat) startTask(id string) {
 	r.mu.Unlock()
 	job, on := c.auto().job(id)
 	if !on {
+		c.countCost(t) // of a go that was never ended
 		job = Job{Task: id, Aside: aside}
 		if c.auto().copies() && !aside {
 			var used []int
@@ -617,12 +619,13 @@ func (c *Chat) startTask(id string) {
 		default:
 			t.runStart(main)
 		}
-		t.event(evStarted, engineOf(t.Model))
+		c.costFrom(t)
+		t.event(evStarted, engineOf(c.modelFor(*t)))
 	}
 	r.mu.Lock()
 	t.Session = &TaskSession{ID: r.session()}
 	r.mu.Unlock()
-	now := *t
+	now := c.withDoer(*t)
 	c.setAuto(func(a *Auto) {
 		if a.at(id) < 0 {
 			a.Jobs = append(a.Jobs, job)
@@ -632,7 +635,7 @@ func (c *Chat) startTask(id string) {
 	})
 	if !on {
 		c.rejoin(job)
-		now = c.todos[c.todoAt(id)]
+		now = c.withDoer(c.todos[c.todoAt(id)])
 	}
 	most, more := 1<<16, ""
 	if back {
@@ -730,7 +733,7 @@ func (c *Chat) taskOver(j Job, how, text string) {
 		a.dropJob(j.Task)
 		if how != "failed" {
 			a.Fails = 0
-		} else if text != cxTaskSignedOut && text != goTaskSignedOut && text != goNoModel { // these say nothing of the others
+		} else if !slices.Contains([]string{cxTaskSignedOut, goTaskSignedOut, goNoModel, orTaskNoMoney, orTaskKeyLimit, orTaskNoKey}, text) { // these say nothing of the others
 			a.Fails++
 		}
 	})

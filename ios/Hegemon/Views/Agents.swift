@@ -98,6 +98,18 @@ struct AgentGauge: Identifiable {
     }
 }
 
+extension Agent {
+    /// Why nothing can be started on it; nil when something can, or it hasn't said.
+    var missing: String? {
+        switch state {
+        case .ready, .unknown, .absent: nil
+        case .signedOut: tr("sign in needed", "нужен вход")
+        case .noPlan: tr("no subscription", "нет подписки")
+        case .closed: tr("closed", "доступ закрыт")
+        }
+    }
+}
+
 extension AppStore {
     /// All four, in one order. A server from before it told of them, and one that hasn't asked yet: those whose limits
     /// are known are there.

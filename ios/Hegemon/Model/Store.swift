@@ -30,6 +30,8 @@ final class AppStore {
     var goLimits: CodexLimits?
     /// The settings on the Mac; nil from a server that doesn't have them yet.
     var settings: ServerSettings?
+    /// What new chats start on; nil from a server from before only Claude could be the default.
+    var startsOn: StartsOn?
     /// Changes on their way: a list sent before them would put the old value back for a moment.
     @ObservationIgnored private var settingsSaving = 0
     var projects: [Project] = []
@@ -509,6 +511,7 @@ final class AppStore {
             let had = goLimits != nil
             goLimits = l.go
             if had != (l.go != nil) { Task { await loadModels() } }
+            if l.start != startsOn { startsOn = l.start }
             if settingsSaving == 0, l.settings != settings { settings = l.settings }
             listLoaded = true
         case "snap":
@@ -1107,13 +1110,16 @@ final class ChatModel: Identifiable {
         return await todoCall("PATCH", "todos", ["id": todo, "alone": on])
     }
 
-    /// What does it: "" is Claude, or one of Codex's, OpenCode Go's or Antigravity's models.
+    /// What does it: a model, "default" for Claude (`claudeNamed` on the Mac; "" for a server from before), or "chat", the chat's.
     func setTodoModel(_ todo: String, _ model: String) async -> String? {
         Haptics.tap()
-        let i = todos.firstIndex { $0.id == todo }, was = i.flatMap { todos[$0].model }
-        if let i { todos[i].model = model }
+        let i = todos.firstIndex { $0.id == todo }, was = i.map { (todos[$0].model, todos[$0].chosen) }
+        if let i {
+            todos[i].chosen = model != "chat"
+            todos[i].model = model == "chat" ? meta.model ?? "" : model == "default" ? "" : model
+        }
         let e = await todoCall("PATCH", "todos", ["id": todo, "model": model])
-        if e != nil, let i = todos.firstIndex(where: { $0.id == todo }) { todos[i].model = was }
+        if e != nil, let was, let i = todos.firstIndex(where: { $0.id == todo }) { (todos[i].model, todos[i].chosen) = was }
         return e
     }
 

@@ -128,6 +128,9 @@ func (c *Chat) switchEngine(model, label string) (int, any) {
 	c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: text})
 	c.emitMeta()
 	c.scheduleSave()
+	if !c.isRoom() {
+		c.todosChanged() // those that go by the chat's model
+	}
 	listChanged()
 	return 200, c.summary()
 }

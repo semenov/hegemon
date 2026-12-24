@@ -106,13 +106,13 @@ func (c *Chat) whoPrompt() string {
 }
 
 func (c *Chat) whoDoes() string {
-	open := goTaskModel() != ""
+	open := goTaskModel() != "" && c.meta.Engine != engineOpenCode
 	var parts []string
 	switch {
 	case c.meta.Engine == engineAntigravity:
 		return agTasksPrompt
-	case c.meta.Engine == engineOpenCode && open:
-		parts, open = append(parts, ocTasksPrompt), false
+	case c.meta.Engine == engineOpenCode:
+		parts = append(parts, ocTasksPrompt)
 	case c.meta.Engine == engineCodex:
 		parts = append(parts, cxTasksPrompt)
 	case codexModel() != "":

@@ -1,6 +1,37 @@
 import SwiftUI
 
-// The composer's model menu.
+// The composer's model menu, and what the other menus of models share with it (the settings, "Who does it").
+
+extension AppStore {
+    /// The models of an agent that a menu offers: Claude's current ones only, without "More models" (the user asked, Dec 11);
+    /// none of an agent that isn't on the Mac, nor OpenRouter's without its key.
+    func offered(_ e: Engine) -> [ModelInfo] {
+        let agent = agentList.first { $0.engine == e }
+        guard agent?.state != .absent else { return [] }
+        let paid = agent?.state != .ready || agent?.openRouter == true
+        return (models.isEmpty ? Models.fallback : models).filter { $0.on == e && $0.overflow != true && (paid || !ModelInfo.isPaid($0.value)) }
+    }
+}
+
+/// An agent's models in a menu, in parts by whose limit or money they use.
+struct EngineModels<Row: View>: View {
+    let models: [ModelInfo]
+    @ViewBuilder let row: (ModelInfo) -> Row
+
+    var body: some View {
+        let go = models.filter { ModelInfo.isGo($0.value) }, paid = models.filter { ModelInfo.isPaid($0.value) }
+        if models.first?.on == .antigravity {
+            // Its Gemini and its Claude have a limit each.
+            Section(tr("Google keeps the conversations", "Google хранит разговоры")) { ForEach(models.filter { ModelInfo.isGemini($0.value) }) { row($0) } }
+            Section { ForEach(models.filter { !ModelInfo.isGemini($0.value) }) { row($0) } }
+        } else if go.isEmpty, paid.isEmpty {
+            ForEach(models) { row($0) }
+        } else {
+            if !go.isEmpty { Section(tr("Go subscription", "Подписка Go")) { ForEach(go) { row($0) } } }
+            if !paid.isEmpty { Section(tr("OpenRouter, from the balance", "OpenRouter, с баланса")) { ForEach(paid) { row($0) } } }
+        }
+    }
+}
 
 extension Composer {
     /// A model's line under its name: OpenCode's prices only, "$0.02 in · $0.20 out" per
@@ -17,9 +48,7 @@ extension Composer {
     }
 
     func modelPill(_ m: (id: String, label: String, set: (String) -> Void)) -> some View {
-        // The Mac's list; older Claude models are left out. The default is
-        // no model ("" for the Mac).
-        let list = store.models.isEmpty ? Models.fallback : store.models
+        // The default is no model ("" for the Mac).
         let chosen = m.id.isEmpty ? "default" : m.id
         func item(_ x: ModelInfo) -> some View {
             // A toggle: the menu puts its check in its own column (an image pushed the text over).
@@ -32,35 +61,20 @@ extension Composer {
         // those of its Go subscription and of OpenRouter. A new chat offers them all; a chat its own engine's, and the others' in
         // submenus: picking one is confirmed, since it starts a session there that gets the
         // conversation so far (backend/handoff.go).
-        // Claude's current models only, without "More models" (the user asked, Dec 11).
-        let models = { (e: Engine) in list.filter { $0.on == e && $0.overflow != true } }
+        let models = { (e: Engine) in store.offered(e) }
         let now = Engine(chosen)
-        // OpenCode's are in two parts, by who pays: the Go subscription, and the OpenRouter balance.
-        @ViewBuilder func byPayer<V: View>(_ e: Engine, @ViewBuilder _ row: @escaping (ModelInfo) -> V) -> some View {
-            let all = models(e), go = all.filter { ModelInfo.isGo($0.value) }
-            if e == .antigravity {
-                // Its Gemini and its Claude have a limit each.
-                Section(tr("Google keeps the conversations", "Google хранит разговоры")) { ForEach(all.filter { ModelInfo.isGemini($0.value) }) { row($0) } }
-                Section { ForEach(all.filter { !ModelInfo.isGemini($0.value) }) { row($0) } }
-            } else if go.isEmpty {
-                ForEach(all) { row($0) }
-            } else {
-                Section(tr("Go subscription", "Подписка Go")) { ForEach(go) { row($0) } }
-                Section(tr("OpenRouter, from the balance", "OpenRouter, с баланса")) { ForEach(all.filter { !go.contains($0) }) { row($0) } }
-            }
-        }
         let offered = Engine.allCases.filter { !models($0).isEmpty }
         return Menu {
             if chatID == nil {
                 // A new chat: first the engine, then its model (the user asked for two items).
                 ForEach(offered) { e in
-                    Menu(e.name) { byPayer(e) { item($0) } }
+                    Menu(e.name) { EngineModels(models: models(e)) { item($0) } }
                 }
             } else {
-                byPayer(now) { item($0) }
+                EngineModels(models: models(now)) { item($0) }
                 ForEach(offered.filter { $0 != now }) { e in
                     Menu(busy ? e.name + tr(" · once it stops", " · когда остановится") : e.name) {
-                        byPayer(e) { x in Button { switchTo = x } label: {
+                        EngineModels(models: models(e)) { x in Button { switchTo = x } label: {
                             Text(x.value == "default" ? tr("Default", "По умолчанию") : x.displayName)
                             if x.openCode, let d = Self.note(x) { Text(d) }
                         } }

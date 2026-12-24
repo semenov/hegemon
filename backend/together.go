@@ -240,7 +240,8 @@ func (c *Chat) join(id string, lead Job) {
 	} else {
 		t.runStart(c.mainDir())
 	}
-	t.event(evStarted, engineOf(t.Model))
+	c.costFrom(t)
+	t.event(evStarted, engineOf(c.modelFor(*t)))
 	t.event(evJoined, "Taken into the session of "+l.Key)
 	c.setAuto(func(a *Auto) {
 		a.Jobs = append(a.Jobs, Job{Task: id, Lead: lead.Task, Copy: lead.Copy, Base: lead.Base, Repos: lead.Repos, Sent: true})

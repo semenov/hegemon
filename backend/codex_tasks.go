@@ -15,25 +15,61 @@ import (
 )
 
 // Tasks done by Codex (the user, Dec 24: the second step after its chats). A task says what does it
-// (Todo.Model, "" is Claude); its conversation is a Codex chat then, and the queue, steps, reports and
+// (Todo.Model, or it goes by the chat's model); its conversation is a Codex chat then, and the queue, steps, reports and
 // answers are the same. What differs, since nobody is there:
 //   - What Codex's automatic reviewer turns down stays so: no card to allow it (codex_review.go). A task
 //     that changes nothing can't ask at all: its sandbox has the project closed.
 //   - Codex isn't woken by a command that outlives its turn, so we tell it (cxWake), in a project's chat too.
 //   - Limits are each engine's own, and one that's used up doesn't hold the other's tasks (limitOf).
 
+// Who does a task (the user, Dec 24: "the same model everywhere"): the chat's own model, whichever it is when the
+// task starts, for money too if that's what the chat is on. Todo.Model is "" then. Another only when somebody named it:
+// a word in the chat, or "Who does it" on the task's page. Nothing goes over to another agent or model by itself.
+
+// claudeNamed is Todo.Model of a task that Claude was named for: on the chat's model, if that's one of Claude's.
+const claudeNamed = "default"
+
 // modelFor is the model that does the task. Caller holds c.mu.
 func (c *Chat) modelFor(t Todo) string {
-	switch {
-	case t.Model != "":
-		return t.Model
-	case c.meta.Engine != "": // the chat's own model isn't Claude's
-		return newChatModel("")
+	if t.Running { // on what it began with, whatever the chat is on by now
+		if r := getChat(t.Room); r != nil {
+			r.mu.Lock()
+			defer r.mu.Unlock()
+			return r.meta.Model
+		}
 	}
-	return c.meta.Model
+	switch {
+	case t.Model == claudeNamed && c.meta.Engine != "":
+		return claudeModel()
+	case t.Model == "", t.Model == claudeNamed:
+		return c.meta.Model
+	}
+	return t.Model
 }
 
-// by names what does the task.
+// withDoer is the task as others see it: with the model that does it, and whether that was named for it. Not to be
+// saved. Caller holds c.mu.
+func (c *Chat) withDoer(t Todo) Todo {
+	if t.Done == 0 {
+		t.Chosen = t.Model != ""
+		t.Model = c.modelFor(t)
+	}
+	return t
+}
+
+// onceMore is Todo.Model for what goes on where a finished task ended: with who did that. "" there is Claude
+// (finishTask). Caller holds c.mu.
+func (c *Chat) onceMore(done Todo) string {
+	switch {
+	case done.Model == "" && c.meta.Engine != "":
+		return claudeNamed
+	case done.Model == c.meta.Model:
+		return ""
+	}
+	return done.Model
+}
+
+// by names what does the task, as withDoer gives it.
 func (t Todo) by() string { return agentName(engineOf(t.Model)) }
 
 func agentName(engine string) string {
@@ -65,8 +101,8 @@ func limitOf(model string) (time.Time, bool) {
 		if l := currentCodexLimits(); l != nil {
 			windows = l.Windows
 		}
-	case engineOpenCode: // tasks go only on the subscription
-		if p := currentGo(); p != nil {
+	case engineOpenCode: // OpenRouter's have no limit that ends by itself (orHalted)
+		if p := currentGo(); p != nil && !paid(model) {
 			windows = p.Windows
 		}
 	case engineAntigravity:
@@ -83,9 +119,12 @@ func limitOf(model string) (time.Time, bool) {
 	return until, !until.IsZero()
 }
 
-// payer is what the model's limit is counted in, its engine but for Antigravity: its Gemini and its others have
-// a limit each.
+// payer is what the model's limit is counted in, its engine but for Antigravity, whose Gemini and others have
+// a limit each, and for OpenRouter's models, which take money.
 func payer(model string) string {
+	if paid(model) {
+		return ocPrefix
+	}
 	if engine := engineOf(model); engine != engineAntigravity {
 		return engine
 	}
@@ -113,15 +152,33 @@ func noUseTrying(failed string) string {
 		return goTaskSignedOut
 	case goNoModel:
 		return goNoModel
+	case orNoMoney:
+		return orTaskNoMoney
+	case orKeyLimit:
+		return orTaskKeyLimit
+	case orNoKey:
+		return orTaskNoKey
 	}
 	return ""
 }
 
 // canRun: the task's engine has a login and something left of its limit. Caller holds c.mu.
 func (c *Chat) canRun(t Todo) bool {
-	engine := engineOf(c.modelFor(t))
-	_, hit := limitOf(c.modelFor(t))
-	return !hit && !(engine == engineCodex && cxNoLogin.Load()) && !(engine == engineOpenCode && currentGo() == nil) && !(engine == engineAntigravity && agHalted.Load())
+	model := c.modelFor(t)
+	if _, hit := limitOf(model); hit {
+		return false
+	}
+	switch engine := engineOf(model); {
+	case paid(model):
+		return orHalted() == ""
+	case engine == engineOpenCode:
+		return currentGo() != nil
+	case engine == engineCodex:
+		return !cxNoLogin.Load()
+	case engine == engineAntigravity:
+		return !agHalted.Load()
+	}
+	return true
 }
 
 // givesWay: the task waits for its engine's limit, and one on another limit could go in its place.

@@ -285,6 +285,11 @@ func createChat(body json.RawMessage) (int, any) {
 		if !in.Create {
 			return 404, errBody("No project " + in.Project)
 		}
+		if in.Model == "" { // before anything is made
+			if _, err := startingModel(); err != nil {
+				return 409, errBody(err.Error())
+			}
+		}
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			return 500, errBody(err.Error())
 		}
@@ -331,8 +336,19 @@ func chatMadeBy(clientID string) (Summary, bool) {
 }
 
 // startChat makes a chat (its folder is there already) and sends it the first message.
+// Without a model it's the settings', or what can be had (start_model.go); "default" is Claude Code's own, picked by hand.
 func startChat(meta ChatMeta, in messageIn, model string) (int, any) {
-	model = newChatModel(model)
+	word := ""
+	switch model {
+	case "":
+		s, err := startingModel()
+		if err != nil {
+			return 409, errBody(err.Error())
+		}
+		model, word = s.Model, s.word()
+	case "default":
+		model = ""
+	}
 	now := time.Now()
 	meta.ID, meta.Created, meta.Updated, meta.Model = newUUID(), now, now, model
 	meta.Engine = engineOf(model)
@@ -348,6 +364,11 @@ func startChat(meta ChatMeta, in messageIn, model string) (int, any) {
 	chatsMu.Lock()
 	chats[c.meta.ID] = c
 	chatsMu.Unlock()
+	if word != "" {
+		c.mu.Lock()
+		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: word})
+		c.mu.Unlock()
+	}
 	if status, resp := c.send(in); status != 200 {
 		return status, resp
 	}
@@ -717,6 +738,7 @@ func patchChat(id string, body json.RawMessage) (int, any) {
 			text = "Switched to " + label + ", paid from the OpenRouter balance"
 		}
 		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: text})
+		c.todosChanged() // those that go by the chat's model
 	}
 	c.emitMeta()
 	return 200, c.summary()

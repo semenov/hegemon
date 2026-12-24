@@ -207,9 +207,9 @@ func (c *Chat) bindNext(i int) {
 	}
 }
 
-// doneBy marks a task that isn't Claude's.
-func doneBy(t Todo) string {
-	if engineOf(t.Model) == "" {
+// doneBy marks a task that isn't Claude's, and Claude's where the chat isn't on Claude. Caller holds c.mu.
+func (c *Chat) doneBy(t Todo) string {
+	if t = c.withDoer(t); engineOf(t.Model) == "" && c.meta.Engine == "" {
 		return ""
 	}
 	return " (done by " + t.by() + ")"

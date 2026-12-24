@@ -31,7 +31,7 @@ func TestSettingsKept(t *testing.T) {
 	if settings() != s {
 		t.Fatalf("%+v", settings())
 	}
-	for _, bad := range []string{`{"new_task":"no"}`, `{"long_from":1}`, `{"model":"or:x/y"}`, `{"model":"--x"}`, `[`} {
+	for _, bad := range []string{`{"new_task":"no"}`, `{"long_from":1}`, `{"model":"cx:"}`, `{"model":"--x"}`, `[`} {
 		if status, _ := patchSettings(json.RawMessage(bad)); status != 400 {
 			t.Fatalf("%s: %d", bad, status)
 		}
@@ -43,16 +43,6 @@ func TestSettingsKept(t *testing.T) {
 	settingsNow = nil
 	if settings() != defaultSettings() {
 		t.Fatal("a broken file is used")
-	}
-}
-
-func TestNewChatModel(t *testing.T) {
-	emptyState(t)
-	patch(t, `{"model":"sonnet"}`)
-	for asked, want := range map[string]string{"": "sonnet", "default": "", "haiku": "haiku", "or:x": "or:x"} {
-		if got := newChatModel(asked); got != want {
-			t.Errorf("%q: %q", asked, got)
-		}
 	}
 }
 
