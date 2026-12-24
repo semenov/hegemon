@@ -114,12 +114,19 @@
   lifts itself by `keyboard` from `keyboardWillChangeFrame`, animated with `.keyboardOpen`
   (fitted to the real keyboard) and `.keyboardClose` (the same curve reversed, which the user
   asked for). The state change must be in `DispatchQueue.main.async`: inside the keyboard's
-  animation block UIKit takes it over. `expanded` (two-row composer) changes in the same
+  animation block UIKit takes it over. `typing` (two-row composer) changes in the same
   transaction, or it re-animates the position on another curve.
 - No `.animation(value:)` around the composer on something that changes with the keyboard: it takes
   the whole box off the keyboard's curve. `showSend` had one (Dec 22), and the empty composer fell
   at once on closing; `focusShown` now goes off in the keyboard's transaction. The "Tasks" line above
   the composer shows it: the gap between them must stay the same in every frame.
+- After dictation the box stays open, as high as its text (up to ten lines), with or without the keyboard, until
+  the message is sent or the text is gone (`Composer.spoken`; the user asked, Dec 24: after Stop it shrank to one row,
+  three lines of the text). `expanded` is `typing || spoken`: `typing` is the keyboard's. Typed text with the keyboard
+  down still rests in one row, and so does a dictated one after the chat is opened again. `DictationStop` checks it.
+- The chat's scroll follows the composer's height by itself, but not for a conversation that fitted the screen: its
+  end went under the growing box and stayed there. `staysAbove` moves it, without an animation (the box is what moves).
+  `visibleRect` of a scroll's geometry reaches under the box: subtract `contentInsets.bottom`.
 - A field disabled with the focus gets it back by itself once enabled. Dictation disables the
   composer's: with a tap on it before the mic, the keyboard came up again 0.1 s after Send (the user,
   Dec 23; `focused = false` in `clear()` did nothing, it was false already). So `dictate()` gives the

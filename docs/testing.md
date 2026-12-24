@@ -113,3 +113,6 @@ In iPad landscape `ListSearch` fails on its drag (it's over the open chat, not t
 running; `ListSwipes` another archived project.
 `DoneHistory` wants `python3 tools/stage-days.py $S <days> [most a day]` after `stage-tasks.py` (420 days for `testSearch` and `testFar`, 2 for how it
 looks at first); `testOlder` (`TOWER_OLD=1`) a server from before it (`git archive 153bcc8 backend`, from the root).
+`DictationStop` (the box after Stop, in the chat, a task's session and its page) wants `stage-tasks.py`, hgm-uuzmj6 running, the sleeping `claude`
+and `TOWER_WAVS`, a folder with `short.wav`, `long.wav`, `huge.wav` (what they need is in the test). `-composerDrafts "{}"` starts the app with no unsent
+text. `DictationPanel/testSelected` fails on the iPad: its double tap selects nothing there (Dec 24, before that change too).

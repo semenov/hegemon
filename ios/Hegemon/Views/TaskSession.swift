@@ -171,6 +171,7 @@ struct TaskSessionView: View {
             guard follow, talk?.loaded == true, new > old else { return }
             withAnimation(.spring(response: 0.7, dampingFraction: 1)) { position.scrollTo(edge: .bottom) }
         }
+        .staysAbove(follow && talk?.loaded == true, $position)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if let t = todo, room != nil || t.running != true && t.starting != true {
                 Composer(project: chat.meta.project, chatID: chat.id, busy: room != nil && talk?.state.busy == true, onSend: { s, _, _, _ in

@@ -53,7 +53,7 @@ Broken (seen in a test copy, unless said otherwise):
    `.environment(store)` on the content of the two sheets (`SessionSheet` in ChatView, `ProjectSheet` in
    ListViews) cured it in the test copy. `DraftChatView` opens `ProjectSheet` too: not tried, likely the same.
    The tasks' sheet and those opened by a task's key pass the store themselves since Dec 24 (checked in a test copy).
-2. No model picker: `Composer.expanded` is set only by the on-screen keyboard, which never comes on the Mac.
+2. No model picker: the composer opens (`Composer.expanded`) only with the on-screen keyboard, which never comes on the Mac, and since Dec 24 after dictation.
 3. The field stops at 3 lines, for the same reason.
 4. A pasted file does nothing; with an icon on the clipboard too (Finder probably adds one, not checked) the icon
    is attached as a picture.

@@ -171,6 +171,7 @@ struct ChatView: View {
             // A spring picks up from the current motion, so line after line reads as one glide.
             withAnimation(.spring(response: 0.7, dampingFraction: 1)) { position.scrollTo(edge: .bottom) }
         }
+        .staysAbove(follow && chat.loaded, $position)
         #if DEBUG
         .task(id: chat.loaded) {
             // -demoTasks "<text>|<text>": adds these, once a launch (UI tests; in the app only Claude adds them).
@@ -1226,6 +1227,24 @@ enum Drafts {
     }
 }
 
+extension View {
+    /// The end of the conversation stays above the composer as it grows. The scroll holds its bottom by
+    /// itself once there's something to scroll; a conversation that fitted the screen it leaves
+    /// under the box.
+    func staysAbove(_ follow: Bool, _ position: Binding<ScrollPosition>) -> some View {
+        onScrollGeometryChange(for: CGPoint.self) { g in
+            // The box's height, and how much of the end is under it (`visibleRect` reaches under it too).
+            CGPoint(x: g.contentInsets.bottom, y: g.contentSize.height - g.visibleRect.maxY + g.contentInsets.bottom)
+        } action: { old, new in
+            guard follow, new.x > old.x, new.y > 2 else { return }
+            // At once: the box is what's moving, frame by frame; from here the scroll holds on by itself.
+            var t = Transaction()
+            t.disablesAnimations = true
+            withTransaction(t) { position.wrappedValue.scrollTo(edge: .bottom) }
+        }
+    }
+}
+
 struct Composer: View {
     @Environment(AppStore.self) private var store
     let project: String
@@ -1274,9 +1293,14 @@ struct Composer: View {
     /// The model picker in the button row: current id, its label, and what to do on a change.
     var model: (id: String, label: String, set: (String) -> Void)? = nil
 
-    /// Two rows while typing. Changed in the same animation as `keyboard`, so the box's
-    /// height and position move as one.
-    @State private var expanded = false
+    /// The keyboard is up for this field. Changed in the same animation as `keyboard`, so the
+    /// box's height and position move as one.
+    @State private var typing = false
+    /// What's in the field was dictated: the box stays open to read it, keyboard or not, until
+    /// it's sent or the field is empty (the user asked).
+    @State private var spoken = false
+    /// Two rows, as high as the text.
+    private var expanded: Bool { typing || spoken }
     /// How far the keyboard reaches above the home indicator. The composer lifts itself by
     /// this (its screen ignores the keyboard), so it and the chat above move on our curves:
     /// the keyboard's own ease-out going up, the same curve reversed coming down.
@@ -1702,7 +1726,10 @@ struct Composer: View {
             if autofocus { focused = true }
         }
         .onChange(of: Push.shared.mention?.key, initial: true) { mention() }
-        .onChange(of: text) { Drafts.keep(text, for: draftKey) }
+        .onChange(of: text) {
+            Drafts.keep(text, for: draftKey)
+            if text.isEmpty { spoken = false }
+        }
         .onReceive(NotificationCenter.default.publisher(for: PasteImages.note)) { n in
             // Pictures pasted into this composer's field (the focused one: a draft and a chat
             // can both be alive in the stack).
@@ -1777,7 +1804,7 @@ struct Composer: View {
                 guard abs(h - keyboard) > 0.5 else { return }
                 withAnimation(h > keyboard ? .keyboardOpen : .keyboardClose) {
                     keyboard = h
-                    expanded = h > 0 && focused
+                    typing = h > 0 && focused
                     focusShown = focused
                 }
             }
@@ -1789,15 +1816,15 @@ struct Composer: View {
             // Focus moving while the keyboard stays up (the keyboard's own changes are above).
             DispatchQueue.main.async {
                 if f || keyboard == 0 { withAnimation(.snappy(duration: 0.25)) { focusShown = f } }
-                guard keyboard > 0, expanded != f else { return }
-                withAnimation(.keyboardOpen) { expanded = f }
+                guard keyboard > 0, typing != f else { return }
+                withAnimation(.keyboardOpen) { typing = f }
             }
         }
     }
 
-    /// The round buttons: larger while the composer is one row (the user asked).
+    /// The round buttons: larger while the keyboard is down (the user asked).
     private var side: CGFloat { small ? 36 : 44 }
-    private var small: Bool { expanded && !dictation.active }
+    private var small: Bool { typing && !dictation.active }
 
     /// The buttons in a row of their own: typing, or dictating.
     private var rows: Bool { expanded || dictation.active }
@@ -1915,6 +1942,7 @@ struct Composer: View {
         refocus = false
         #endif
         text = ""
+        spoken = false // here, not left to the text's onChange: one motion with the text going
         withAnimation(.snappy) { images = []; files = []; secrets = [] }
         picks = []
     }
@@ -1927,7 +1955,11 @@ struct Composer: View {
         refocus = focused
         focused = false
         #endif
-        dictation.start(store: store, chat: chatID) { said in text = with(said) }
+        dictation.start(store: store, chat: chatID) { said in
+            text = with(said)
+            // Sent right away, the box has nothing to stay open for.
+            if !said.isEmpty, !sendAfterDictation || dictation.error != nil { spoken = true }
+        }
     }
 
     /// The field's text with what was dictated in its place. Nothing heard changes nothing: what
