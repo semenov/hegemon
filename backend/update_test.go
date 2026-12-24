@@ -227,6 +227,14 @@ func (r *autoRig) hold() *Hold {
 	return r.c.auto().Hold
 }
 
+// between changes something with no step of the queue halfway through: a step asks once whether tasks are held,
+// and one left over from before would start a task on the old answer.
+func (r *autoRig) between(f func()) {
+	r.c.autoMu.Lock()
+	defer r.c.autoMu.Unlock()
+	f()
+}
+
 // before: the tasks were added before the new version came.
 func (r *autoRig) before(ids ...string) {
 	r.c.mu.Lock()
@@ -248,7 +256,10 @@ func TestUpdateDrain(t *testing.T) {
 	r.before("N")
 	r.reportIn("L", "done", "saw L")
 	r.doing("M", "A", "N") // others still run: it goes on as ever
-	since := func(ago time.Duration) { updateSince.Store(time.Now().Add(-ago).UnixNano()); r.c.autoStep() }
+	since := func(ago time.Duration) {
+		r.between(func() { updateSince.Store(time.Now().Add(-ago).UnixNano()) })
+		r.c.autoStep()
+	}
 	since(updateDrain + time.Minute)
 	r.look("O")
 	r.before("O")
@@ -309,11 +320,13 @@ func TestUpdateNoCircle(t *testing.T) {
 		room.state.Background = []BgTask{{Task: "b", Start: time.Now().Add(-ago).UnixMilli()}}
 		room.mu.Unlock()
 	}
-	background(time.Minute)
-	updateSince.Store(time.Now().Add(-updateDrain - time.Minute).UnixNano())
-	r.c.mu.Lock()
-	r.c.setAuto(func(a *Auto) { a.Paused = false })
-	r.c.mu.Unlock()
+	r.between(func() {
+		background(time.Minute)
+		updateSince.Store(time.Now().Add(-updateDrain - time.Minute).UnixNano())
+		r.c.mu.Lock()
+		r.c.setAuto(func(a *Auto) { a.Paused = false })
+		r.c.mu.Unlock()
+	})
 	r.c.autoStep()
 	if r.hold() == nil {
 		t.Fatal("not held")
