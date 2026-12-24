@@ -137,7 +137,9 @@ func (c *Chat) moveRooms() {
 	for _, t := range append(slices.Clone(c.todos), c.doneTodos...) {
 		if r := getChat(t.Room); r != nil {
 			r.mu.Lock()
+			from := r.projectDir()
 			r.meta.Project, r.meta.Idea = c.meta.Project, c.meta.Idea
+			r.movedFrom(from)
 			r.scheduleSave()
 			r.mu.Unlock()
 		}

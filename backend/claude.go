@@ -780,7 +780,7 @@ func (c *Chat) onSystem(d *streamLine) {
 		// that one and not the conversation before it.
 		if d.SessionID != "" && d.SessionID != c.session() {
 			c.meta.Session = d.SessionID
-			c.meta.Told, c.meta.TasksTold = choices{}, ""
+			c.meta.Told, c.meta.TasksTold, c.meta.MovedFrom = choices{}, "", ""
 			c.meta.ContextTokens = 0
 			c.put(&Item{ID: c.newID("n"), Kind: "fresh", Text: freshText, Session: d.SessionID})
 			c.emitMeta()

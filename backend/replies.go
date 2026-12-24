@@ -18,6 +18,10 @@ const repliesPrompt = `The user reads your answers in Hegemon, a chat app on the
 // the cache, so a resumed chat's whole context would be read anew at full price).
 const promptRev = 5
 
+// sketchRev is what a sketch made a project knows at most: its session has recorded a sketch's
+// prompt, whatever its number, so with the next message it's told that work becomes tasks (workPrompt).
+const sketchRev = 4
+
 // repliesNote goes once, before the next message, to a chat started with an older prompt.
 const repliesNote = `<hegemon-note>
 A change in the app, from now on: write the quick replies at the end of a message not as a "replies" code block, as the system prompt says, but as a Markdown list after a blank line, where every item starts with an arrow, exactly like this:

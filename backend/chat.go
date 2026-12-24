@@ -124,6 +124,8 @@ type ChatMeta struct {
 	Handoff string `json:"handoff,omitempty"`
 	// The revision of our system prompt Claude's session knows (promptRev, replies.go).
 	PromptRev int `json:"prompt_rev,omitempty"`
+	// Where the chat's folder was when Claude's session last heard of it, if it moved since (moved.go).
+	MovedFrom string `json:"moved_from,omitempty"`
 	// The user's settings Claude's session was told of (settings.go).
 	Told       choices `json:"told,omitzero"`
 	AnsweredAt int64   `json:"answered_at,omitempty"`

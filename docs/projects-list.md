@@ -24,7 +24,15 @@
   it (`~/.claude/projects/<real path, non-alphanumerics as ->`), so the conversation goes on.
   Any chat can be renamed from its panel (`POST /api/chats/:id/rename`, the user asked): its
   folder in ~/Dev or ~/Sketches and Claude's files move the same way, so the conversation goes on
-  (checked: Claude still knew a word from before); only paths Claude remembers are the old ones.
+  (checked: Claude still knew a word from before).
+- Claude is told of a moved folder (`backend/moved.go`, `meta.MovedFrom`; the user asked, Dec 23, if
+  it could matter): once, in a note with the next message (after a promote or a rename; tasks' own
+  conversations too), not in a turn of its own. Claude Code itself says "Primary working directory: X
+  (was Y)" on resume, but not that files may still have the old path in them, as a script in
+  mac-mini-nsk did; the note has Claude look for it before relying on such a file. Several moves
+  in a row are one note; a new session gets none. A sketch made a project is also told a project's rules
+  (work becomes tasks): its session recorded a sketch's prompt, so `promoteIdea` lowers `PromptRev` to
+  `sketchRev`. Checked live with a script that had the path in it (Dec 24).
   `TOWER_SEND_IDEA=1` / `TOWER_SEND_PROMOTE=<name>` / `TOWER_SEND_RENAME=<name>` in `TestSend`; `-openChat 'draft:*idea'`.
 - Project descriptions are Tower's own (`backend/describe.go`, ported from hangar;
   the user asked to drop the dependency): `descriptions.json` in the state folder, started once

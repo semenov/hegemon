@@ -455,6 +455,10 @@ func (c *Chat) send(in messageIn) (status int, resp any) {
 			content = append(content, map[string]any{"type": "text", "text": note})
 		}
 	}
+	moved := c.meta.MovedFrom != "" && !command
+	if moved {
+		content = append(content, map[string]any{"type": "text", "text": folderMovedNote(c.meta.MovedFrom, c.projectDir())})
+	}
 	note := c.needsNote() && !command
 	if note {
 		content = append([]map[string]any{{"type": "text", "text": c.promptNote()}}, content...)
@@ -475,6 +479,9 @@ func (c *Chat) send(in messageIn) (status int, resp any) {
 	}
 	if handoff {
 		c.meta.Handoff = ""
+	}
+	if moved {
+		c.meta.MovedFrom = ""
 	}
 	c.meta.Told, c.meta.TasksTold = told, tasksTold
 	if note || !c.meta.Started { // told, or a new session, which starts with the prompt as it is
@@ -683,7 +690,7 @@ func (c *Chat) startOver() {
 	if c.meta.Engine == "opencode" {
 		c.meta.Session = "" // the next message starts a new opencode session
 	}
-	c.meta.Told, c.meta.TasksTold = choices{}, ""
+	c.meta.Told, c.meta.TasksTold, c.meta.MovedFrom = choices{}, "", ""
 	c.meta.ContextTokens = 0
 	c.put(&Item{ID: c.newID("n"), Kind: "fresh", Text: freshText, Session: c.meta.Session})
 	c.emitMeta()

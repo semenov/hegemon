@@ -191,6 +191,7 @@ func renameRandomSketches() {
 		log.Printf("sketch %s is now %s", old, name)
 		moveFolderState(folderKey(true, old), folderKey(true, name))
 		c.meta.Project, c.meta.Title = name, name
+		c.movedFrom(filepath.Join(root, old))
 		c.items = append(c.items, &Item{ID: c.newID("n"), Kind: "notice", Text: "Renamed to " + name + ", in " + tildePath(filepath.Join(root, name)), TS: time.Now()})
 		c.index[c.items[len(c.items)-1].ID] = len(c.items) - 1
 		c.writeLocked()
@@ -274,6 +275,8 @@ func promoteIdea(id string, body json.RawMessage) (int, any) {
 	moveFolderState(c.folderKey(), folderKey(false, in.Name))
 	c.meta.Idea = false
 	c.meta.Project = in.Name
+	c.movedFrom(from)
+	c.meta.PromptRev = min(c.meta.PromptRev, sketchRev)
 	c.moveRooms()
 	c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "Now the project " + in.Name + ", in " + strings.Replace(to, homeDir, "~", 1)})
 	c.emitMeta()
@@ -377,7 +380,7 @@ func moveClaudeFiles(from, to string) {
 
 // renameChat renames a chat's folder (the user asked): ~/Dev/<name> for a project,
 // ~/Sketches/<name> for a sketch. Claude's files for it move along, as for promoteIdea, so --resume
-// goes on with the conversation; only the paths Claude remembers from it are the old ones.
+// goes on with the conversation; the paths it remembers are the old ones, so it's told (moved.go).
 func renameChat(id string, body json.RawMessage) (int, any) {
 	c := getChat(id)
 	if c == nil {
@@ -435,6 +438,7 @@ func renameChat(id string, body json.RawMessage) (int, any) {
 	log.Printf("chat %s: %s renamed to %s", id[:8], from, to)
 	moveFolderState(c.folderKey(), folderKey(c.meta.Idea, in.Name))
 	c.meta.Project = in.Name
+	c.movedFrom(from)
 	if c.meta.Idea {
 		c.meta.Title = in.Name
 	} else if d, ok := loadDescriptions()[old]; ok {
