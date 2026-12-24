@@ -1,0 +1,400 @@
+import CoreImage.CIFilterBuiltins
+import SwiftUI
+
+// What's tied to the computer, and whose the computer is: two rows of the settings and the panels they open
+// (backend/devices.go, account.go).
+
+struct DeviceRow: Decodable, Identifiable, Equatable {
+    var id: String
+    var name: String
+    var kind: String?
+    var added: Date
+    var lastSeen: Date?
+    var online: Bool?
+    var me: Bool?
+
+    enum CodingKeys: String, CodingKey { case id, name, kind, added, online, me, lastSeen = "last_seen" }
+
+    var icon: String {
+        switch kind {
+        case "ipad": "ipad"
+        case "mac": "laptopcomputer"
+        default: "iphone"
+        }
+    }
+}
+
+struct AccountState: Decodable, Equatable {
+    struct Waiting: Decodable, Equatable { var mail: String, check: String, until: Date }
+    var mail: String?
+    var waiting: Waiting?
+}
+
+struct DeviceList: Decodable, Equatable {
+    var computer: String
+    var kind: String?
+    var account: AccountState
+    var devices: [DeviceRow]
+}
+
+/// A code for one more device.
+struct NewCode: Decodable, Equatable {
+    var id: String, link: String, digits: String?, until: Date
+}
+
+extension AppStore {
+    func deviceList() async throws -> DeviceList {
+        try Coding.decoder.decode(DeviceList.self, from: try await call("GET", "/api/devices"))
+    }
+}
+
+/// The panels' frame, as the settings' own.
+private struct Panel<Content: View>: View {
+    let title: String
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                Text(title).font(.ui(22, .semibold)).foregroundStyle(Theme.text)
+                content
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 22)
+            .padding(.top, 28)
+            .padding(.bottom, 24)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .macCloseButton()
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+        .presentationBackground(Theme.surface)
+        .presentationCornerRadius(28)
+    }
+}
+
+private func note(_ text: String) -> some View {
+    Text(text).font(.ui(15)).foregroundStyle(Theme.muted).lineSpacing(2)
+        .fixedSize(horizontal: false, vertical: true)
+}
+
+// MARK: Devices
+
+struct DevicesSheet: View {
+    @Environment(AppStore.self) private var store
+    @State private var list: DeviceList?
+    @State private var error: String?
+    @State private var adding = false
+    @State private var renaming: DeviceRow?
+    @State private var removing: DeviceRow?
+    @State private var name = ""
+
+    var body: some View {
+        Panel(title: tr("Devices", "Устройства")) {
+            if let list {
+                note(tr("Connected to \(list.computer). Each sees all the chats and can give the agents work.",
+                        "Подключены к компьютеру \(list.computer). Каждое видит все чаты и может давать агентам работу."))
+                VStack(spacing: 0) {
+                    ForEach(list.devices) { d in
+                        if d.id != list.devices.first?.id { Rectangle().fill(Theme.line).frame(height: 1).padding(.leading, 56) }
+                        row(d)
+                    }
+                }
+                .background(Theme.raised, in: .rect(cornerRadius: 18, style: .continuous))
+                Button { Haptics.tap(); adding = true } label: {
+                    Label(tr("Add a device", "Добавить устройство"), systemImage: "plus").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(AmberButton())
+                .accessibilityIdentifier("devices.add")
+                .sheet(isPresented: $adding, onDismiss: { Task { await load() } }) {
+                    AddDeviceSheet(known: Set(list.devices.map(\.id))).environment(store)
+                }
+            } else if let error {
+                note(error)
+            } else {
+                ProgressView().tint(Theme.accent).frame(maxWidth: .infinity)
+            }
+        }
+        .task {
+            while !Task.isCancelled {
+                await load()
+                try? await Task.sleep(for: .seconds(5))
+            }
+        }
+        .alert(tr("Rename", "Переименовать"), isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }), presenting: renaming) { d in
+            TextField(tr("Name", "Имя"), text: $name)
+            Button(tr("Cancel", "Отмена"), role: .cancel) {}
+            Button(tr("Save", "Сохранить")) { change("PATCH", d, ["name": name]) }
+        }
+        .confirmationDialog(tr("Remove \(removing?.name ?? "")?", "Убрать \(removing?.name ?? "")?"),
+                            isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible, presenting: removing) { d in
+            Button(tr("Remove", "Убрать"), role: .destructive) { change("DELETE", d, nil) }
+        } message: { _ in
+            Text(tr("It will no longer see the chats. To bring it back, connect it with a new code.", "Оно больше не увидит чаты. Чтобы вернуть его, подключите его по новому коду."))
+        }
+    }
+
+    private func row(_ d: DeviceRow) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: d.icon).font(.ui(20)).foregroundStyle(Theme.muted).frame(width: 28)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(d.name).font(.ui(15.5, .semibold)).foregroundStyle(Theme.text).lineLimit(1)
+                Text(when(d)).font(.ui(13)).foregroundStyle(d.me == true || d.online == true ? Theme.green : Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 8)
+            Menu {
+                Button(tr("Rename", "Переименовать"), systemImage: "pencil") { name = d.name; renaming = d }
+                if d.me != true { // this one: "Forget this Mac" in the settings
+                    Button(tr("Remove", "Убрать"), systemImage: "trash", role: .destructive) { removing = d }
+                }
+            } label: {
+                Image(systemName: "ellipsis").font(.ui(16, .semibold)).foregroundStyle(Theme.muted)
+                    .frame(width: 44, height: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(tr("More for \(d.name)", "Ещё для \(d.name)"))
+            .accessibilityIdentifier("devices.more." + d.name)
+        }
+        .padding(.leading, 16).padding(.trailing, 6).padding(.vertical, 8)
+    }
+
+    private func when(_ d: DeviceRow) -> String {
+        if d.me == true { return tr("This device", "Это устройство") }
+        if d.online == true { return tr("Connected now", "Сейчас на связи") }
+        let day = Language.shared.dates("dMMM")
+        let added = tr("added \(day.string(from: d.added))", "добавлено \(day.string(from: d.added))")
+        guard let seen = d.lastSeen, seen.timeIntervalSince1970 > 0 else { return added }
+        return tr("Last here \(day.string(from: seen)), \(added)", "Был на связи \(day.string(from: seen)), \(added)")
+    }
+
+    private func load() async {
+        do {
+            let l = try await store.deviceList()
+            if l != list { withAnimation(list == nil ? nil : .snappy) { list = l } }
+        } catch {
+            if list == nil { self.error = store.connection == .online ? tr("The server on the computer is from before this. The devices show up here once it's updated.", "Сервер на компьютере ещё без этого. Устройства появятся здесь, когда он обновится.") : error.localizedDescription }
+        }
+    }
+
+    private func change(_ method: String, _ d: DeviceRow, _ body: [String: Any]?) {
+        Task {
+            do { try await store.call(method, "/api/devices/" + d.id, body: body) } catch { Log.add("devices: \(error.localizedDescription)") }
+            await load()
+        }
+    }
+}
+
+/// The code of this computer, for a new device to scan or type; closes over with a word once it's in.
+struct AddDeviceSheet: View {
+    @Environment(AppStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    let known: Set<String>
+    @State private var code: NewCode?
+    @State private var error: String?
+    @State private var added: String?
+
+    var body: some View {
+        Panel(title: tr("Add a device", "Добавить устройство")) {
+            if let added {
+                Label(tr("Connected: \(added)", "Подключено: \(added)"), systemImage: "checkmark.circle.fill")
+                    .font(.ui(18, .semibold)).foregroundStyle(Theme.green)
+                    .accessibilityIdentifier("devices.added")
+                Button { dismiss() } label: { Text(tr("Done", "Готово")).frame(maxWidth: .infinity) }.buttonStyle(AmberButton())
+            } else if let code {
+                note(tr("Open Hegemon on the new device and point it at this code, or type the digits there.",
+                        "Откройте Hegemon на новом устройстве и наведите его на этот код или введите там цифры."))
+                VStack(spacing: 18) {
+                    if let qr = Self.qr(code.link) {
+                        Image(uiImage: qr).interpolation(.none).resizable().scaledToFit()
+                            .padding(14).background(.white, in: .rect(cornerRadius: 18, style: .continuous))
+                            .frame(maxWidth: 280)
+                            .accessibilityLabel(tr("The code to scan", "Код для сканирования"))
+                    }
+                    if let digits = code.digits {
+                        Text(PairView.grouped(digits))
+                            .font(.code(30)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.6)
+                            .textSelection(.enabled)
+                            .accessibilityIdentifier("devices.digits")
+                    }
+                    TimelineView(.periodic(from: .now, by: 1)) { t in
+                        let left = max(0, Int(code.until.timeIntervalSince(t.date)))
+                        Text(left > 0 ? tr("Works once, for another ", "Сработает один раз, ещё ") + String(format: "%d:%02d", left / 60, left % 60)
+                             : tr("The code expired", "Код устарел"))
+                            .font(.ui(14)).monospacedDigit().foregroundStyle(Theme.muted)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                Button { Haptics.tap(); Task { await make() } } label: { Text(tr("New code", "Новый код")).frame(maxWidth: .infinity) }.buttonStyle(QuietButton())
+            } else if let error {
+                note(error)
+                Button { Task { await make() } } label: { Text(tr("Try again", "Попробовать снова")).frame(maxWidth: .infinity) }.buttonStyle(QuietButton())
+            } else {
+                ProgressView().tint(Theme.accent).frame(maxWidth: .infinity)
+            }
+        }
+        .task {
+            await make()
+            while !Task.isCancelled, added == nil {
+                try? await Task.sleep(for: .seconds(2))
+                if let d = try? await store.deviceList().devices.first(where: { !known.contains($0.id) }) {
+                    Haptics.done()
+                    withAnimation(.snappy) { added = d.name }
+                }
+            }
+        }
+        .onDisappear { drop() } // a code nobody looks at any more shouldn't work
+    }
+
+    private func make() async {
+        drop()
+        code = nil
+        error = nil
+        do { code = try Coding.decoder.decode(NewCode.self, from: try await store.call("POST", "/api/pairing")) } catch { self.error = error.localizedDescription }
+    }
+
+    private func drop() {
+        guard let id = code?.id, added == nil else { return }
+        Task { try? await store.call("DELETE", "/api/pairing/" + id) }
+    }
+
+    private static func qr(_ s: String) -> UIImage? {
+        let f = CIFilter.qrCodeGenerator()
+        f.message = Data(s.utf8)
+        f.correctionLevel = "L"
+        guard let out = f.outputImage, let cg = CIContext().createCGImage(out, from: out.extent) else { return nil }
+        return UIImage(cgImage: cg)
+    }
+}
+
+// MARK: The computer's email
+
+struct AccountSheet: View {
+    @Environment(AppStore.self) private var store
+    @State private var list: DeviceList?
+    @State private var mail = ""
+    @State private var error: String?
+    @State private var busy = false
+    @State private var another = false // signed in or waiting, and asks for another address
+    @State private var leaving = false
+    @FocusState private var typing: Bool
+
+    private var looksLikeMail: Bool { mail.contains("@") && mail.split(separator: "@").last?.contains(".") == true }
+
+    var body: some View {
+        Panel(title: tr("The computer's email", "Почта компьютера")) {
+            if let list {
+                if let w = list.account.waiting, !another { waiting(w) }
+                else if let m = list.account.mail, !another { signedIn(m, list.computer) }
+                else { ask(list.computer) }
+                if let error {
+                    Text(error).font(.ui(14)).foregroundStyle(Theme.red).fixedSize(horizontal: false, vertical: true)
+                }
+            } else if let error {
+                note(error)
+            } else {
+                ProgressView().tint(Theme.accent).frame(maxWidth: .infinity)
+            }
+        }
+        .task {
+            while !Task.isCancelled {
+                await load()
+                try? await Task.sleep(for: .seconds(2.5))
+            }
+        }
+    }
+
+    private func ask(_ computer: String) -> some View {
+        Group {
+            note(tr("The email says whose computer \(computer) is. We'll send a letter with a link, which can be opened on any device. Your devices need no email, a code is enough for them.",
+                    "По почте понятно, чей это компьютер \(computer). Пришлём письмо со ссылкой, её можно открыть на любом устройстве. Устройствам почта не нужна, им хватает кода."))
+            TextField(String("you@example.com"), text: $mail) // as a literal it's Markdown, and came out a blue link
+                .keyboardType(.emailAddress).textContentType(.emailAddress)
+                .textInputAutocapitalization(.never).autocorrectionDisabled()
+                .font(.ui(17)).foregroundStyle(Theme.text)
+                .padding(.horizontal, 14).padding(.vertical, 13)
+                .background(Theme.raised, in: .rect(cornerRadius: 12, style: .continuous))
+                .focused($typing).submitLabel(.send)
+                .contentShape(Rectangle()).onTapGesture { typing = true }
+                .onSubmit(send)
+                .accessibilityIdentifier("account.mail")
+            Button(action: send) {
+                Text(busy ? tr("Sending…", "Отправляю…") : tr("Send the letter", "Отправить письмо")).frame(maxWidth: .infinity)
+            }
+            .buttonStyle(AmberButton()).disabled(busy || !looksLikeMail)
+            .accessibilityIdentifier("account.send")
+            if another { Button { another = false; error = nil } label: { Text(tr("Cancel", "Отмена")).frame(maxWidth: .infinity) }.buttonStyle(QuietButton()) }
+            keeps
+        }
+    }
+
+    private func waiting(_ w: AccountState.Waiting) -> some View {
+        Group {
+            note(tr("A letter is on its way to \(w.mail). Open its link on any device, check that the page shows this number, and press “Let it in”.",
+                    "Письмо отправлено на \(w.mail). Откройте ссылку из него на любом устройстве, проверьте, что на странице это же число, и нажмите «Впустить»."))
+            Text(w.check).font(.code(40)).kerning(8).foregroundStyle(Theme.text).frame(maxWidth: .infinity)
+                .accessibilityIdentifier("account.check")
+            HStack(spacing: 10) {
+                ProgressView().tint(Theme.accent)
+                Text(tr("Waiting", "Жду")).font(.ui(15)).foregroundStyle(Theme.muted)
+            }
+            .frame(maxWidth: .infinity)
+            Button { mail = w.mail; another = true } label: { Text(tr("No letter, or another address", "Письма нет или другой адрес")).frame(maxWidth: .infinity) }.buttonStyle(QuietButton())
+        }
+    }
+
+    private func signedIn(_ m: String, _ computer: String) -> some View {
+        Group {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(m).font(.ui(17, .semibold)).foregroundStyle(Theme.text).textSelection(.enabled)
+                    .accessibilityIdentifier("account.now")
+                Text(tr("\(computer) is signed in", "Компьютер \(computer) вошёл")).font(.ui(14)).foregroundStyle(Theme.green)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16).background(Theme.raised, in: .rect(cornerRadius: 18, style: .continuous))
+            Button { mail = ""; another = true } label: { Text(tr("Another address", "Другой адрес")).frame(maxWidth: .infinity) }.buttonStyle(QuietButton())
+            Button { leaving = true } label: { Text(tr("Sign out", "Выйти")).foregroundStyle(Theme.red).frame(maxWidth: .infinity) }.buttonStyle(QuietButton())
+                .confirmationDialog(tr("Sign the computer out?", "Вывести компьютер?"), isPresented: $leaving, titleVisibility: .visible) {
+                    Button(tr("Sign out", "Выйти"), role: .destructive) { change("DELETE", nil) }
+                } message: {
+                    Text(tr("Hegemon's server forgets the email and the names of the devices. They stay connected.", "Сервер Hegemon забудет почту и имена устройств. Сами они останутся подключены."))
+                }
+            keeps
+        }
+    }
+
+    private var keeps: some View {
+        Text(tr("Hegemon's server keeps the email, the computer's name, and the names of its devices with when they were here. It can't see the chats.",
+                "Сервер Hegemon хранит почту, имя компьютера, имена его устройств и когда они были на связи. Чатов он не видит."))
+            .font(.ui(13)).foregroundStyle(Theme.muted)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func send() {
+        guard looksLikeMail, !busy else { return }
+        typing = false
+        change("POST", ["mail": mail, "lang": Language.shared.code])
+    }
+
+    private func change(_ method: String, _ body: [String: Any]?) {
+        busy = true
+        error = nil
+        Task {
+            do {
+                try await store.call(method, "/api/account", body: body, timeout: 40)
+                await load()
+                another = false
+            } catch { self.error = error.localizedDescription }
+            busy = false
+        }
+    }
+
+    private func load() async {
+        do {
+            let l = try await store.deviceList()
+            if l != list { withAnimation(list == nil ? nil : .snappy) { list = l } }
+        } catch {
+            if list == nil { self.error = store.connection == .online ? tr("The server on the computer is from before this. The email shows up here once it's updated.", "Сервер на компьютере ещё без этого. Почта появится здесь, когда он обновится.") : error.localizedDescription }
+        }
+    }
+}

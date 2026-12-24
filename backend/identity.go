@@ -187,10 +187,9 @@ func findDevice(pub []byte) *pairedDevice {
 func addDevice(name, kind string, pub []byte) (pairedDevice, error) {
 	defer lockIdentity()()
 	ds := loadDevices()
-	for i, d := range ds {
+	for _, d := range ds {
 		if hmac.Equal(d.Key, pub) {
-			ds[i].Name = name
-			return ds[i], saveDevices(ds)
+			return d, nil // tied again: it keeps the name it was given
 		}
 	}
 	if !deviceKinds[kind] {

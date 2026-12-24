@@ -11,6 +11,8 @@ struct RootView: View {
     @Environment(\.scenePhase) private var phase
     @State private var path: [Route] = []
     @State private var pairLink: PairLink?
+    @State private var otherLink: PairLink? // opened while tied to a computer: asked about first
+    @State private var pairError: String?
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
@@ -45,10 +47,20 @@ struct RootView: View {
         .preferredColorScheme(.dark)
         .onOpenURL { url in
             if let l = PairLink(url.absoluteString) {
-                pairLink = l
-                if store.mac != nil { Task { try? await store.pair(l) } }
+                if store.mac == nil { pairLink = l } else { otherLink = l }
             }
         }
+        .alert(tr("Connect to \(otherLink?.name ?? "")?", "Подключиться к \(otherLink?.name ?? "")?"),
+               isPresented: Binding(get: { otherLink != nil }, set: { if !$0 { otherLink = nil } }), presenting: otherLink) { l in
+            Button(tr("Cancel", "Отмена"), role: .cancel) {}
+            Button(tr("Connect", "Подключить")) { Task { do { try await store.pair(l) } catch { pairError = error.localizedDescription } } }
+        } message: { l in
+            Text(l.macID == store.mac?.id ? tr("This device is connected to it already.", "Это устройство уже к нему подключено.")
+                 : tr("The app will show its chats instead of those on \(store.mac?.name ?? "").", "Приложение будет показывать его чаты вместо чатов на \(store.mac?.name ?? "")."))
+        }
+        .alert(tr("Couldn't connect", "Не удалось подключиться"), isPresented: Binding(get: { pairError != nil }, set: { if !$0 { pairError = nil } })) {
+            Button("OK") {}
+        } message: { Text(pairError ?? "") }
         .onChange(of: Push.shared.opened) {
             guard let id = Push.shared.opened else { return }
             Push.shared.opened = nil
@@ -71,6 +83,7 @@ struct RootView: View {
         }
         .task {
             #if DEBUG
+            if UserDefaults.standard.bool(forKey: "demoCode") { Log.add("pair code: \(PairCode.selfCheck ? "same as the server's" : "APART from the server's")") }
             if let s = UserDefaults.standard.string(forKey: "pairLink"), let l = PairLink(s), store.mac?.id != l.macID {
                 try? await store.pair(l)
             }

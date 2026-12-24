@@ -10,6 +10,9 @@ struct SettingsSheet: View {
     @State private var error: String?
     @State private var confirmForget = false
     @State private var agents = false
+    @State private var devices = false
+    @State private var account = false
+    @State private var tied: DeviceList?
 
     var body: some View {
         ScrollView {
@@ -206,6 +209,12 @@ struct SettingsSheet: View {
             .accessibilityIdentifier("settings.agents")
             .sheet(isPresented: $agents) { AgentsSheet().environment(store) }
             divider
+            opens(tr("Devices", "Устройства"), tied.map { "\($0.devices.count)" } ?? "", id: "devices") { devices = true }
+                .sheet(isPresented: $devices, onDismiss: look) { DevicesSheet().environment(store) }
+            divider
+            opens(tr("Email", "Почта"), tied.map { $0.account.mail ?? tr("Not signed in", "Не введена") } ?? "", id: "account") { account = true }
+                .sheet(isPresented: $account, onDismiss: look) { AccountSheet().environment(store) }
+            divider
             Button { confirmForget = true } label: {
                 Text(tr("Forget this Mac", "Забыть этот Мак")).font(.ui(15.5, .semibold)).foregroundStyle(Theme.red)
                     .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
@@ -220,10 +229,28 @@ struct SettingsSheet: View {
                     store.unpair()
                 }
             } message: {
-                Text(LocalizedStringKey(tr("The chats stay on the Mac. To see them here again, pair with a new link from `hegemon pair`.",
-                                           "Чаты останутся на Маке. Чтобы снова видеть их здесь, подключитесь по новой ссылке из `hegemon pair`.")))
+                Text(LocalizedStringKey(tr("The chats stay on the computer. To see them here again, connect with a new code: from another device, or from `hegemon pair` on the computer.",
+                                           "Чаты останутся на компьютере. Чтобы снова видеть их здесь, подключитесь по новому коду: с другого устройства или из `hegemon pair` на компьютере.")))
             }
         }
+        .onAppear(perform: look)
+    }
+
+    private func look() { Task { if let l = try? await store.deviceList() { tied = l } } }
+
+    private func opens(_ title: String, _ now: String, id: String, _ open: @escaping () -> Void) -> some View {
+        Button { Haptics.tap(); open() } label: {
+            HStack(spacing: 12) {
+                Text(title).font(.ui(15.5, .semibold)).foregroundStyle(Theme.text)
+                Spacer(minLength: 8)
+                Text(now).font(.ui(14)).foregroundStyle(Theme.muted).lineLimit(1).truncationMode(.middle)
+                Image(systemName: "chevron.right").font(.ui(12, .semibold)).foregroundStyle(Theme.faint)
+            }
+            .padding(.horizontal, 16).frame(minHeight: 50)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("settings." + id)
     }
 
     // MARK: Rows

@@ -1,4 +1,4 @@
-"NSCameraUsageDescription" = "Scan the code `hegemon pair` shows on your Mac, and take pictures to send in chats.";
+"NSCameraUsageDescription" = "Scan the code your computer shows, and take pictures to send in chats.";
 "NSPhotoLibraryUsageDescription" = "Send pictures in chats.";
 "NSPhotoLibraryAddUsageDescription" = "Save pictures from the chat to your library.";
 "NSMicrophoneUsageDescription" = "Dictate messages; the Mac turns your voice into text.";

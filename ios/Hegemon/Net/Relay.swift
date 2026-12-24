@@ -45,7 +45,7 @@ actor RelayConnection {
         var errorDescription: String? {
             switch self {
             case .offline: tr("The Mac is offline: it's asleep, or `hegemon serve` isn't running.", "Мак не в сети: он спит, или не запущен `hegemon serve`.")
-            case .notPaired: tr("This phone isn't paired with the Mac any more. Pair it again with `hegemon pair`.", "Телефон больше не подключён к Маку. Подключите снова через `hegemon pair`.")
+            case .notPaired: tr("This device isn't connected to the computer any more. Forget it in the settings and connect again with a new code.", "Это устройство больше не подключено к компьютеру. Забудьте его в настройках и подключитесь снова по новому коду.")
             case .refused(let why): ServerText.show(why)
             case .protocolError(let why): tr("Connection error: \(why)", "Ошибка соединения: \(ServerText.russian(why))")
             case .timeout: tr("The Mac didn't answer in time.", "Мак не ответил вовремя.")
@@ -407,6 +407,7 @@ actor RelayConnection {
             mac.update(data: ephKey)
             hello["t"] = "pair"
             hello["name"] = pairing.name
+            hello["kind"] = Device.kind
             hello["proof"] = Data(mac.finalize()).base64EncodedString()
         }
         do {
@@ -456,9 +457,10 @@ actor RelayConnection {
         }
     }
 
-    /// Pairs with the Mac from a `hangar pair` link and saves it.
+    /// Pairs with the Mac from a `hegemon pair` link and saves it. Tied to it before: with the same key, so that it's the same device there.
     static func pair(_ link: PairLink, phoneName: String) async throws -> PairedMac {
-        let phone = Curve25519.KeyAgreement.PrivateKey()
+        let had = Keychain.get("phone-key." + link.macID).flatMap { try? Curve25519.KeyAgreement.PrivateKey(rawRepresentation: $0) }
+        let phone = had ?? Curve25519.KeyAgreement.PrivateKey()
         let opened = try await handshake(relay: link.relay, macID: link.macID, macKey: link.macKey, phone: phone,
                                          pairing: Pairing(secret: link.secret, name: phoneName))
         opened.socket.close()
@@ -470,6 +472,24 @@ actor RelayConnection {
         Macs.add(mac)
         Log.add("paired with \(mac.name)")
         return mac
+    }
+}
+
+/// What the app runs on, for the computer's list of devices.
+enum Device {
+    static var kind: String {
+        #if targetEnvironment(macCatalyst)
+        "mac"
+        #else
+        ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"]?.hasPrefix("iPad") ?? machine.hasPrefix("iPad") ? "ipad" : "iphone"
+        #endif
+    }
+
+    /// "iPhone17,1"; UIDevice says it only on the main thread.
+    private static var machine: String {
+        var u = utsname()
+        uname(&u)
+        return withUnsafeBytes(of: &u.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
     }
 }
 

@@ -1,0 +1,130 @@
+import XCTest
+
+/// Connecting a device and the computer's email, against a scratch relay and server (docs/testing.md, "Connecting").
+/// TOWER_RELAY=ws://127.0.0.1:<port>, TOWER_SHOTS=<dir>; TOWER_RU=1: in Russian.
+/// The app has to be new there (`simctl uninstall`) for testDigits and testFirst.
+final class Connecting: XCTestCase {
+    private let env = ProcessInfo.processInfo.environment
+    private var ru: Bool { env["TOWER_RU"] != nil }
+
+    private func start(_ more: [String] = []) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = (env["TOWER_RELAY"].map { ["-relay", $0] } ?? []) + (ru ? ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU"] : []) + more
+        app.launch()
+        return app
+    }
+
+    private func shot(_ app: XCUIApplication, _ n: String) {
+        guard let dir = env["TOWER_SHOTS"] else { return }
+        sleep(1)
+        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir).appendingPathComponent("connect-" + n + (ru ? "-ru" : "") + ".png"))
+    }
+
+    private func allow() { // notifications, at the first connection
+        let b = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
+        if b.waitForExistence(timeout: 6) { b.tap() }
+    }
+
+    /// The first screen, as it is.
+    func testFirst() {
+        let app = start()
+        XCTAssertTrue(app.textFields["pair.digits"].waitForExistence(timeout: 15))
+        shot(app, "first")
+    }
+
+    /// TOWER_DIGITS: a wrong code first, then the right one.
+    func testDigits() throws {
+        let digits = try XCTUnwrap(env["TOWER_DIGITS"])
+        let app = start()
+        let field = app.textFields["pair.digits"]
+        XCTAssertTrue(field.waitForExistence(timeout: 15))
+        field.tap()
+        let wrong = String(digits.dropLast()) + (digits.last == "0" ? "1" : "0")
+        field.typeText(wrong)
+        XCTAssertEqual((field.value as? String)?.filter { $0 != " " }, wrong)
+        shot(app, "typed")
+        app.buttons["pair.go"].tap()
+        XCTAssertTrue(app.staticTexts["pair.error"].waitForExistence(timeout: 15))
+        shot(app, "wrong")
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap() // the end of what's typed
+        sleep(1) // the keyboard is on its way: a key typed meanwhile is lost
+        let key = app.keys["Delete"]
+        if key.exists { key.tap() } else { field.typeText(XCUIKeyboardKey.delete.rawValue) }
+        XCTAssertEqual((field.value as? String)?.filter { $0 != " " }, String(digits.dropLast()))
+        field.typeText(String(digits.last!))
+        sleep(1)
+        XCTAssertEqual((field.value as? String)?.filter { $0 != " " }, digits)
+        app.buttons["pair.go"].tap()
+        allow()
+        XCTAssertTrue(app.buttons["list.settings"].waitForExistence(timeout: 20))
+        shot(app, "in")
+    }
+
+    private func settings(_ app: XCUIApplication) {
+        let gear = app.buttons["list.settings"]
+        XCTAssertTrue(gear.waitForExistence(timeout: 20))
+        sleep(3)
+        gear.tap()
+        let row = app.buttons["settings.devices"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        for _ in 0..<5 where !row.isHittable { app.swipeUp() }
+        sleep(1)
+    }
+
+    /// The list, a code for another device (written to TOWER_SHOTS/digits.txt), which the shell uses when TOWER_OTHER=1; a rename and a removal.
+    func testDevices() throws {
+        let app = start()
+        settings(app)
+        shot(app, "settings")
+        app.buttons["settings.devices"].tap()
+        let add = app.buttons["devices.add"]
+        XCTAssertTrue(add.waitForExistence(timeout: 10))
+        shot(app, "devices")
+        add.tap()
+        let digits = app.staticTexts["devices.digits"]
+        XCTAssertTrue(digits.waitForExistence(timeout: 10))
+        shot(app, "add")
+        guard env["TOWER_OTHER"] != nil, let dir = env["TOWER_SHOTS"] else { return }
+        try digits.label.write(toFile: dir + "/digits.txt", atomically: true, encoding: .utf8)
+        XCTAssertTrue(app.descendants(matching: .any)["devices.added"].waitForExistence(timeout: 60))
+        shot(app, "added")
+        app.buttons["Done"].tap()
+        let more = app.buttons["devices.more.e2e test phone"]
+        XCTAssertTrue(more.waitForExistence(timeout: 10))
+        shot(app, "two")
+        more.tap()
+        app.buttons["Rename"].tap()
+        let name = app.alerts.textFields.firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.typeText(" two")
+        app.alerts.buttons["Save"].tap()
+        let renamed = app.buttons["devices.more.e2e test phone two"]
+        XCTAssertTrue(renamed.waitForExistence(timeout: 10))
+        renamed.tap()
+        app.buttons["Remove"].tap()
+        sleep(1)
+        shot(app, "remove")
+        app.buttons["Remove"].firstMatch.tap()
+        XCTAssertTrue(renamed.waitForNonExistence(timeout: 10))
+    }
+
+    /// The email: the shell opens the letter's link when TOWER_SHOTS/check.txt appears.
+    func testEmail() throws {
+        let app = start()
+        settings(app)
+        app.buttons["settings.account"].tap()
+        let field = app.textFields["account.mail"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        shot(app, "email")
+        field.tap()
+        field.typeText("vera@example.com")
+        app.buttons["account.send"].tap()
+        let check = app.staticTexts["account.check"]
+        XCTAssertTrue(check.waitForExistence(timeout: 20))
+        shot(app, "waiting")
+        guard let dir = env["TOWER_SHOTS"] else { return }
+        try check.label.write(toFile: dir + "/check.txt", atomically: true, encoding: .utf8)
+        XCTAssertTrue(app.staticTexts["account.now"].waitForExistence(timeout: 60))
+        shot(app, "signed-in")
+    }
+}

@@ -21,6 +21,13 @@ enum Macs {
     static var defaults: UserDefaults { .standard }
     private static let listKey = "macs", currentKey = "currentMac"
     static let relay = "wss://hegemon.semenov.ai"
+    /// Where a code that was typed is looked for.
+    static var newRelay: String {
+        #if DEBUG
+        if let r = defaults.string(forKey: "relay") { return r } // -relay ws://127.0.0.1:<port>: a scratch one
+        #endif
+        return relay
+    }
     /// Hangar's relay, where Tower began, and Tower's own (an alias of hegemon's for now).
     static let oldRelays: Set<String> = ["wss://hangar.semenov.ai", "wss://tower.semenov.ai"]
 
@@ -79,9 +86,9 @@ enum Macs {
     }
 }
 
-/// A `hangar://pair?...` link, as `hangar pair` shows it, or the https form of it that
-/// `hangar pair` prints for sending to the phone (`https://<relay>/pair#...`).
-struct PairLink: Sendable {
+/// A `hegemon://pair?...` link, as `hegemon pair` shows it, or the https form of it that
+/// it prints for sending to the phone (`https://<relay>/pair#...`).
+struct PairLink: Sendable, Equatable {
     let relay: String
     let macID: String
     let macKey: Data

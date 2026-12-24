@@ -124,6 +124,7 @@ final class AppStore {
         try await conn.connectIfNeeded()
         try await call("SUB", "/chats", body: ["changes": true], timeout: 15)
         registerPush()
+        Task { _ = try? await call("POST", "/api/device", body: ["kind": Device.kind]) }
         for (id, w) in open {
             guard let m = w.model else { open[id] = nil; continue }
             try await call("SUB", "/chats/\(id)", body: ["after": m.seq, "changes": true], timeout: 15)
@@ -466,12 +467,18 @@ final class AppStore {
 
     func pair(_ link: PairLink) async throws {
         #if targetEnvironment(macCatalyst)
-        // UIDevice says "iPad" here; the host name is the Mac's ("Vlads-MacBook-Pro.local").
-        let name = ProcessInfo.processInfo.hostName.replacingOccurrences(of: ".local", with: "")
+        // UIDevice says "iPad" here; the host name is the Mac's ("Vlads-MacBook-Pro.local"). Not ProcessInfo's hostName: it asks the
+        // network, and the window stood still for half a minute.
+        var host = [CChar](repeating: 0, count: 256)
+        gethostname(&host, 255)
+        let name = String(cString: host).replacingOccurrences(of: ".local", with: "")
         #else
         let name = UIDevice.current.name
         #endif
         let m = try await RelayConnection.pair(link, phoneName: name)
+        #if targetEnvironment(macCatalyst)
+        ThisMac.forgotten = false
+        #endif
         conn = nil
         listenTask?.cancel()
         mac = m
@@ -487,8 +494,17 @@ final class AppStore {
 
     func unpair() {
         guard let mac else { return }
-        Task { try? await call("POST", "/api/unpair") }
-        RelayConnection.drop(mac.id)
+        #if targetEnvironment(macCatalyst)
+        ThisMac.forgotten = true
+        #endif
+        if let conn { // before it's dropped: else the computer keeps this device on its list
+            Task {
+                _ = try? await conn.request("POST", "/api/unpair", body: nil, timeout: 5)
+                RelayConnection.drop(mac.id)
+            }
+        } else {
+            RelayConnection.drop(mac.id)
+        }
         Macs.remove(mac.id)
         conn = nil
         listenTask?.cancel()
