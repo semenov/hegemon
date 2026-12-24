@@ -280,6 +280,11 @@
   it waits for Start. Both are called just "Auto", with a note under it for what happens now (`AutoSwitch`): labelled "Waits for you to
   start it", the task's read as if waiting had to be turned on (the user, Dec 23). Tasks from before this have it off: the user's old notes mustn't begin by themselves.
   - Order (`nextTask`): what the user started or answered (`Go`), then the automatic ones in the list's order.
+    The list is kept in that same order (`askedFirst`; the user, Dec 24: an answered task stood third, behind what continues the
+    running one, though it would have gone next): those being done, those answered or started in the order the user did that, with what
+    continues them after, then the rest. A drag can't put another before them. What they came in front of still continues its own
+    task: `askedFirst` writes that one's ID in `After`. One started before the task it was to continue goes on its own (`Follows` off).
+    `TestAskedNext`, `TestStartedBeforeItsTask`.
   - Start is "do it next": it doesn't interrupt a running one. Stop on a running task turns its own switch off, the others go on.
   - The rules go with the task (`autoRules`): decide ordinary things, say what was assumed, ask nothing (permission requests and
     AskUserQuestion are denied, `autoAnswer`), end with `hegemon task done|blocked`. A turn that ends without that: "Go on with the

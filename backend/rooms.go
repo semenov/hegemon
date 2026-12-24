@@ -236,7 +236,7 @@ func (c *Chat) tasksText(n int) string {
 			line("needs the user", t, theQuestion(t.Skipped))
 		case left >= n:
 			left++
-		case t.Auto:
+		case t.Auto || t.asked():
 			left++
 			line("next"+reads(t)+byCodex(t), t, "")
 		default:

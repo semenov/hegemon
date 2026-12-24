@@ -284,3 +284,89 @@ func TestGuard(t *testing.T) {
 		}
 	}
 }
+
+// The list shows the order they really go in: what the user answered or started is right after the one
+// being done, before what continues that one, which still goes on in its own conversation.
+func TestAskedNext(t *testing.T) {
+	r := newAutoRig(t)
+	r.held("A", "B", "B2", "B3", "C", "D", "D2", "E")
+	for _, id := range []string{"B2", "B3", "D2"} {
+		r.call("PATCH", "todos", map[string]any{"id": id, "follows": true})
+	}
+	r.call("POST", "auto", map[string]any{"on": true})
+	r.want("A|A,B,B2,B3,C,D,D2,E|true")
+	r.report("blocked", "Which?")
+	r.want("B|A!,B,B2,B3,C,D,D2,E|true")
+	b := r.session()
+
+	r.call("POST", "answertodo", map[string]any{"id": "A", "text": "This"})
+	r.want("B|B,A,B2,B3,C,D,D2,E|true")
+	r.call("POST", "starttodo", map[string]any{"id": "D"}) // with what continues it
+	r.want("B|B,A,D,D2,B2,B3,C,E|true")
+	r.call("POST", "starttodo", map[string]any{"id": "E"}) // between D and D2
+	r.want("B|B,A,D,E,D2,B2,B3,C|true")
+	r.call("POST", "answertodo", map[string]any{"id": "A", "text": "And that"}) // keeps its place
+	r.call("POST", "starttodo", map[string]any{"id": "D"})
+	r.want("B|B,A,D,E,D2,B2,B3,C|true")
+	// Nothing can be dragged before them, nor does a drag mix up what continues what.
+	r.call("POST", "ordertodos", map[string]any{"ids": []string{"B", "C", "A", "D", "E", "D2", "B2", "B3"}})
+	r.want("B|B,A,D,E,C,D2,B2,B3|true")
+	r.call("PATCH", "todos", map[string]any{"id": "D", "auto": false})
+	r.call("POST", "starttodo", map[string]any{"id": "D"})
+	r.want("B|B,A,E,D,D2,C,B2,B3|true")
+	r.c.mu.Lock()
+	s := r.c.tasksText(50)
+	r.c.mu.Unlock()
+	if strings.Contains(s, "waits for the user to start it") {
+		t.Fatal(s)
+	}
+
+	rooms := map[string]string{}
+	left := []string{"B", "A", "E", "D", "D2", "C", "B2", "B3"}
+	for i, id := range left {
+		r.want(id + "|" + strings.Join(left[i:], ",") + "|true")
+		rooms[id] = r.session()
+		r.report("done", "did "+id)
+	}
+	r.want("||true")
+	if rooms["B"] != b || rooms["B2"] != b || rooms["B3"] != b || rooms["D2"] != rooms["D"] || rooms["A"] == b || rooms["C"] == rooms["D"] {
+		t.Fatalf("%v", rooms)
+	}
+}
+
+// Started before the one it was to continue, a task goes on its own, and isn't taken for a continuation
+// of the one it's put after; what's added after the one being done doesn't come before those asked for.
+func TestStartedBeforeItsTask(t *testing.T) {
+	r := newAutoRig(t)
+	r.held("A", "B", "C", "D")
+	r.call("PATCH", "todos", map[string]any{"id": "C", "follows": true})
+	r.call("POST", "auto", map[string]any{"on": true})
+	r.want("A|A,B,C,D|true")
+	r.call("POST", "starttodo", map[string]any{"id": "C"})
+	r.want("A|A,C,B,D|true")
+	if x := r.todo("C"); x.After != "B" {
+		t.Fatalf("%+v", x)
+	}
+	if _, err := handleLocal(localRequest{Cmd: "task", Chat: r.c.meta.ID, To: "add", Key: r.todo("A").Key, Text: "more"}); err != nil {
+		t.Fatal(err)
+	}
+	r.c.mu.Lock()
+	more := r.c.todos[2]
+	r.c.mu.Unlock()
+	if more.Text != "more" || more.After != "A" {
+		t.Fatalf("%s: %+v", r.state(), more)
+	}
+	a := r.session()
+	r.report("done", "did A")
+	r.want("C|C," + more.ID + ",B,D|true")
+	if x := r.todo("C"); x.Follows || r.session() == a {
+		t.Fatalf("%+v", x)
+	}
+	r.report("done", "did C")
+	r.want(more.ID + "|" + more.ID + ",B,D|true")
+	if r.session() != a {
+		t.Fatal("not in A's conversation")
+	}
+	r.report("done", "did more")
+	r.want("B|B,D|true")
+}

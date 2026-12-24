@@ -262,7 +262,7 @@ func TestAutoSwitches(t *testing.T) {
 	r.want("|A,B,C|false")
 	// By hand: only that one, in a conversation of its own too.
 	r.call("POST", "starttodo", map[string]any{"id": "C"})
-	r.want("C|A,B,C|false")
+	r.want("C|C,A,B|false")
 	if r.at() == r.c {
 		t.Fatal("in the chat")
 	}

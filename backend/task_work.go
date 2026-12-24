@@ -159,27 +159,17 @@ func answerTodo(id string, body json.RawMessage) (int, any) {
 	case c.todos[i].Answer != "":
 		in.Text = c.todos[i].Answer + "\n\n" + in.Text
 	}
+	asked := c.todos[i].asked() // it has its place already
 	c.todos[i].Answer = in.Text
 	c.todos[i].event(evAnswered, said)
 	if c.todos[i].Skipped != "" {
 		c.todos[i].Asked = c.todos[i].Skipped
 	}
-	// First, with what continues it (the app keeps the blocked ones apart, so not by their place);
-	// after the one being done and others already answered.
-	moved, rest := []Todo{c.todos[i]}, []Todo{}
-	for j, t := range c.todos {
-		if t.Waits == in.ID {
-			moved = append(moved, t)
-		} else if j != i {
-			rest = append(rest, t)
-		}
+	// Next, with what continues it: after the one being done and those asked for before.
+	if !asked {
+		c.askedFirst(in.ID)
 	}
-	at := 0
-	for at < len(rest) && (rest[at].Running || rest[at].Answer != "" || at > 0 && rest[at].Follows) {
-		at++
-	}
-	c.todos = append(append(append([]Todo{}, rest[:at]...), moved...), rest[at:]...)
-	c.unblock(at)
+	c.unblock(c.todoAt(in.ID))
 	c.todosChanged()
 	go c.autoStep()
 	return 200, map[string]bool{"ok": true}
@@ -401,8 +391,9 @@ func (c *Chat) claudeAdds(req localRequest, by string) (string, error) {
 	}
 	t.event(evAdded, by)
 	c.todos = slices.Insert(c.todos, at, t)
+	c.askedFirst("")
 	c.saveTasks() // gives it its key
-	t = c.todos[at]
+	t = c.todos[c.todoAt(t.ID)]
 	card := t.short()
 	c.put(&Item{ID: "task-" + t.ID, Kind: "task", Todo: &card})
 	c.todosChanged()

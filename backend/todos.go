@@ -324,11 +324,14 @@ func orderTodos(id string, body json.RawMessage) (int, any) {
 	slices.SortStableFunc(c.todos, func(a, b Todo) int {
 		return cmp.Compare(btoi(b.Running), btoi(a.Running))
 	})
-	for i, t := range c.todos { // what follows one that isn't being done goes by its place again
-		if j := c.todoAt(t.After); t.After != "" && (j < 0 || !c.todos[j].Running) {
+	// What follows one that isn't being done goes by its place again, but where the user's Start or answer
+	// had put them apart.
+	for i, t := range c.todos {
+		if j := c.todoAt(t.After); t.After != "" && (j < 0 || !c.todos[j].Running && !c.todos[j].asked() && !t.asked()) {
 			c.todos[i].After = ""
 		}
 	}
+	c.askedFirst("")
 	c.todosChanged()
 	return 200, map[string]bool{"ok": true}
 }
@@ -420,6 +423,10 @@ func startTodo(id string, body json.RawMessage) (int, any) {
 		c.unblock(i)
 	case c.todos[i].Waits != "":
 		return 409, errBody("It continues a task that needs you: answer that one first")
+	}
+	if !c.todos[i].asked() {
+		c.askedFirst(in.ID)
+		i = c.todoAt(in.ID)
 	}
 	c.todos[i].Go = true
 	c.todosChanged()

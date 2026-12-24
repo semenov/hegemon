@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"fmt"
 	"log"
 	"os/exec"
@@ -156,6 +157,46 @@ func (c *Chat) chain(i int) []int {
 		out = append(out, at)
 	}
 	return out
+}
+
+// askedFirst puts the list in the order the tasks really go (pick): those being done, those the user asked
+// for, the rest. The one asked for just now (id, "" for none) goes after the others asked for, and what
+// continues it comes along. What continued the task before it still does, whatever came between: it's told
+// by name where its place no longer says so. Caller holds c.mu.
+func (c *Chat) askedFirst(id string) {
+	old := slices.Clone(c.todos)
+	with := map[string]bool{}
+	if i := c.todoAt(id); i >= 0 {
+		for _, j := range c.chain(i) {
+			with[old[j].ID] = true
+		}
+	}
+	rank := func(t Todo) int {
+		switch {
+		case t.Running:
+			return 0
+		case t.ID == id:
+			return 2
+		case t.asked():
+			return 1
+		case id != "" && (with[t.ID] || t.Waits == id):
+			return 3
+		}
+		return 4
+	}
+	slices.SortStableFunc(c.todos, func(a, b Todo) int { return cmp.Compare(rank(a), rank(b)) })
+	for j, t := range old {
+		if !t.Follows || t.Ready || t.Running || t.After != "" {
+			continue
+		}
+		i := c.todoAt(t.ID)
+		switch {
+		case j == 0 && i > 0: // it was the first: there's nothing it continues
+			c.todos[i].Follows = false
+		case j > 0 && (i == 0 || c.todos[i-1].ID != old[j-1].ID):
+			c.todos[i].After = old[j-1].ID
+		}
+	}
 }
 
 // bindNext: the task at i starts, so what continues it is told by name from here on: with several being

@@ -516,6 +516,9 @@ func (c *Chat) startTask(id string) {
 	t := &c.todos[i]
 	t.Tries++
 	t.Running, t.Go = true, false
+	if t.Follows && !t.Ready { // started before the one it was to continue: on its own
+		t.Follows, t.After = false, ""
+	}
 	c.unblock(i)
 	c.bindNext(i)
 	c.saveTasks() // gives it its key, if it has none: its branch is named so
