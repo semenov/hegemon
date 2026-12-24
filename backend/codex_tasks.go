@@ -19,7 +19,7 @@ import (
 // answers are the same. What differs, since nobody is there:
 //   - What Codex's automatic reviewer turns down stays so: no card to allow it (codex_review.go). A task
 //     that changes nothing can't ask at all: its sandbox has the project closed.
-//   - Codex isn't woken by a command that outlives its turn, so we tell it (cxWake).
+//   - Codex isn't woken by a command that outlives its turn, so we tell it (cxWake), in a project's chat too.
 //   - Limits are each engine's own, and one that's used up doesn't hold the other's tasks (limitOf).
 
 // modelFor is the model that does the task. Caller holds c.mu.
@@ -190,11 +190,18 @@ func cxRules(rules string) string {
 	return strings.ReplaceAll(rules, "they wake you when they end.", "don't end your turn while one you need still runs.")
 }
 
-// cxWake tells Codex in a task's conversation that a command left running has ended: nothing else would,
-// and the task would stand until it's asked how it goes. No lock held.
+// cxWake tells Codex that a command left running has ended: nothing else would, and a task would stand
+// until it's asked how it goes. No lock held.
 func (c *Chat) cxWake(name, status, out string) {
+	ended := fmt.Sprintf("<hegemon-note>\nThis message is from the app. A command you left running has ended (%s): %s\nThe end of its output:\n%s\n",
+		status, name, clip(lastLines(plainOutput(out), 40), 4000))
 	c.mu.Lock()
 	of, task := getChat(c.meta.Of), c.meta.Task
+	if !c.isRoom() {
+		c.cxTell(ended + "Go on with what waited for it, or tell the user in a few words how it ended.\n</hegemon-note>")
+		c.mu.Unlock()
+		return
+	}
 	c.mu.Unlock()
 	if of == nil {
 		return
@@ -206,10 +213,26 @@ func (c *Chat) cxWake(name, status, out string) {
 	if !on || restarting.Load() {
 		return
 	}
-	note := fmt.Sprintf("<hegemon-note>\nThis message is from the app. A command you left running has ended (%s): %s\nThe end of its output:\n%s\nGo on with the task; it still ends with `hegemon task done` or `hegemon task blocked`.\n</hegemon-note>",
-		status, name, clip(lastLines(plainOutput(out), 40), 4000))
+	note := ended + "Go on with the task; it still ends with `hegemon task done` or `hegemon task blocked`.\n</hegemon-note>"
 	if status, resp := c.send(messageIn{Text: "The background command has ended.", From: "Tasks", note: note, noLong: true}); status != 200 {
 		log.Printf("chat %s: codex: couldn't tell of a command's end: %v", c.meta.ID[:8], resp)
+	}
+}
+
+// cxTell has Codex take a word of ours in a project's chat, with no message of the user's shown for it: a
+// turn starts, or the one going hears it. Caller holds c.mu.
+func (c *Chat) cxTell(note string) {
+	if restarting.Load() || c.cx.srv == nil || c.meta.Session == "" {
+		return
+	}
+	if err := c.cxTurn([]map[string]any{cxText(note)}, map[string]any{}); err != nil {
+		log.Printf("chat %s: codex: couldn't tell of a command's end: %v", c.meta.ID[:8], err)
+		return
+	}
+	c.meta.Updated, c.lastUse = time.Now(), time.Now()
+	if !c.busy() {
+		c.startTurnIfIdle()
+		c.setStatus("thinking", "")
 	}
 }
 

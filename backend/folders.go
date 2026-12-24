@@ -22,14 +22,24 @@ func searchRefusal(what string) string {
 	return "Not run: `" + clip(what, 200) + "` goes through the user's whole home folder, Documents, Photos and other guarded folders included; macOS would ask the user about each, and the command would hang until they answer. Search the folders where it can be, by name: the project's, ~/Dev, ~/.config, ~/Library/Logs. A guarded folder (Documents, Downloads...) only if the user asked for something in it, by its path."
 }
 
+// testCommand is a built hegemon for a live test (TestParity).
+var testCommand string
+
+// selfCommand is our own program, for the hooks; empty in tests, whose binary would run the tests again.
+func selfCommand() string {
+	if exe, err := os.Executable(); err == nil && !strings.HasSuffix(exe, ".test") {
+		return exe
+	}
+	return testCommand
+}
+
 // claudeSettings is what our Claudes get on top of the user's settings: the language and the hook.
 func claudeSettings(language string) string {
 	s := map[string]any{}
 	if language != "" {
 		s["language"] = language
 	}
-	// A test's own binary would run the tests again.
-	if exe, err := os.Executable(); err == nil && !strings.HasSuffix(exe, ".test") {
+	if exe := selfCommand(); exe != "" {
 		s["hooks"] = map[string]any{"PreToolUse": []any{map[string]any{
 			"matcher": "Bash|Grep|Glob",
 			"hooks": []any{map[string]any{"type": "command", "timeout": 10,

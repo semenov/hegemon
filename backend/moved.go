@@ -130,9 +130,6 @@ func renameChat(id string, body json.RawMessage) (int, any) {
 	if c == nil {
 		return 404, errBody("No such chat")
 	}
-	if c.engine() == "opencode" {
-		return 409, errBody("OpenCode chats can't move to another folder yet")
-	}
 	var in struct {
 		Name string `json:"name"`
 	}
@@ -154,7 +151,7 @@ func renameChat(id string, body json.RawMessage) (int, any) {
 		return 200, c.summary()
 	}
 	if c.busy() {
-		return 409, errBody("Claude is working: stop it first")
+		return 409, errBody("It's working: stop it first")
 	}
 	if len(c.auto().Jobs) > 0 {
 		return 409, errBody("A task is being done there: stop it first")
@@ -170,7 +167,7 @@ func renameChat(id string, body json.RawMessage) (int, any) {
 		c.proc = nil // it is idle; its exit has nothing to finish
 		c.endBackground()
 	}
-	c.cxClose() // its thread goes on in the new folder
+	c.letGo() // its session goes on in the new folder
 	if err := moveFolder(from, to); err != nil {
 		return 500, errBody(err.Error())
 	}

@@ -77,10 +77,8 @@ func (c *Chat) noteCut() {
 		}
 	}
 	cut.Fresh = c.freshTask != ""
-	if c.meta.Engine != engineCodex || cut.Turn || c.isRoom() { // nothing wakes Codex in a chat when a command ends, so it wasn't waiting for one
-		for _, b := range c.state.Background {
-			cut.Background = append(cut.Background, b.name())
-		}
+	for _, b := range c.state.Background {
+		cut.Background = append(cut.Background, b.name())
 	}
 	if was != nil && c.isRoom() { // stopped again before the queue took it up
 		cut.Turn = cut.Turn || was.Turn

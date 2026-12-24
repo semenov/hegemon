@@ -30,3 +30,5 @@ each time they allowed it, and the search that caused it hung meanwhile.
   `/usr/bin/log show --last 6h --info --style compact --predicate 'process == "tccd" AND eventMessage CONTAINS "hegemon"' | grep -E "PROMPTING|Failed to match"`.
   Never touch the TCC database or allow things for the user, and don't suggest Full Disk Access as the only way: every agent would get everything.
 - Codex chats have the same hook, given to `codex app-server` on its command line (`docs/engines.md`, Codex).
+- **Antigravity has the words but not the check** (seen live, Dec 24: `find ~` ran): only a command it asks to run outside its sandbox comes to us, and the sandbox doesn't close reading. It has hooks of its own
+  (`hooks.json`, `PreToolUse`): a task apart.

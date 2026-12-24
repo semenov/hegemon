@@ -376,6 +376,7 @@ func (c *Chat) agStep(u *agUpdate) {
 			cp.State = "interrupted"
 		}
 		c.put(&cp)
+		c.showPicture(&cp)
 		c.setStatus("thinking", "")
 		c.scheduleSave()
 	default:
@@ -741,9 +742,6 @@ func (c *Chat) agOver(failed string, stopped bool) {
 	c.meta.Updated, c.lastUse = time.Now(), time.Now()
 	c.state.TurnStart = nil
 	c.setStatus("idle", "")
-	if failed != "" || stopped {
-		c.dropFresh()
-	}
 	if of := getChat(c.meta.Of); c.isRoom() {
 		if of != nil {
 			go func(task string) {
@@ -756,10 +754,7 @@ func (c *Chat) agOver(failed string, stopped bool) {
 			}(c.meta.Task)
 		}
 	} else {
-		if !stopped && !empty {
-			c.notifyAnswer(turn)
-		}
-		go c.autoStep()
+		c.turnOver(turn, stopped)
 	}
 	agLimitsSoon()
 	c.emitMeta()

@@ -11,7 +11,7 @@
   brings a note (`newProjectNote`): the folder is new and empty, findings go to NOTES.md, ask before killing things on the Mac; that's what
   was worth keeping of `~/Sketches/CLAUDE.md`. In the API it's still `"idea": true` in `POST /api/chats` (older apps and servers).
   Any chat can be renamed from its panel (`POST /api/chats/:id/rename`): its folder and Claude's files (`~/.claude/projects/<real path,
-  non-alphanumerics as ->`) move, so the conversation goes on. Not OpenCode chats: its session belongs to its folder.
+  non-alphanumerics as ->`) move, so the conversation goes on, on every engine (OpenCode since hgm-u5tgxu).
 - Sketches, until Dec 24: chats with no project yet, in `~/Sketches/<name>`, where work was done in the chat instead of as tasks
   (`meta.Idea`, `idea/<name>` in folders.json and the tasks). `moveSketches` (`backend/sketches.go`) makes what is left of them projects at each
   start of the server, in `serve` only (`hegemon chats` may run beside the server):
@@ -109,7 +109,7 @@
   the turn ends (`freshTask`, `runFresh`; Stop or another message calls it off, running background tasks refuse it),
   after Claude has put what matters in the project's notes. The commands reach the server through
   `local.sock` in the state folder and know their chat from `HEGEMON_CHAT`, set for each Claude.
-  `hegemon projects` lists where things can go. Claude chats only; an OpenCode chat can receive a task. Agents (a coordinator in ~/Dev, side
+  `hegemon projects` lists where things can go. On every engine since hgm-u5tgxu (`docs/engines.md`); a new chat it makes is on the default model. Agents (a coordinator in ~/Dev, side
   chats that only read) were talked over the same day and not built. `TestHandoff`, `TestFresh`;
   `MovedLink` taps the link (`TEST_RUNNER_TOWER_CHAT=<a chat a task was moved from>`, `TEST_RUNNER_TOWER_TO=<the other's name>`). To see the offer for a long
   chat on a scratch server, set `meta.context_tokens` in its file (`docs/testing.md`).

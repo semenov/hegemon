@@ -214,12 +214,14 @@ func (c *Chat) choices() choices {
 		Work: !s.WorkTasks && !c.isPlanning()}
 }
 
+const hereChoice = "Work that belongs to another project: don't offer to move it to that project's chat any more, do it here without asking. Move it with `hegemon handoff` only when the user asks for that themselves."
+
 // choicesNote tells Claude what changed between what it was told and now.
 func choicesNote(told, now choices) string {
 	var out []string
 	switch {
 	case now.Here && !told.Here:
-		out = append(out, "Work that belongs to another project: don't offer to move it to that project's chat any more, do it here without asking. Move it with `hegemon handoff` only when the user asks for that themselves.")
+		out = append(out, hereChoice)
 	case !now.Here && told.Here:
 		out = append(out, "Work that belongs to another project: offer to move it again before you start on it, as the system prompt says.")
 	}

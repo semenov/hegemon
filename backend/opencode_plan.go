@@ -175,14 +175,22 @@ func (s *ocServer) askGo(models bool) error {
 	return nil
 }
 
+type ocModel struct {
+	ID       string `json:"id"`
+	Provider string `json:"providerID"`
+	Limit    struct {
+		Context int `json:"context"`
+	} `json:"limit"`
+}
+
+// models are all that OpenCode knows; none for the first second or two after its start.
+func (s *ocServer) models() (list []ocModel, err error) {
+	err = s.call("GET", "/api/model", nil, &list)
+	return list, err
+}
+
 func (s *ocServer) goIDs() []string {
-	var list []struct {
-		ID       string `json:"id"`
-		Provider string `json:"providerID"`
-	}
-	if s.call("GET", "/api/model", nil, &list) != nil {
-		return nil
-	}
+	list, _ := s.models()
 	var ids []string
 	for _, m := range list {
 		if m.Provider == "opencode-go" {

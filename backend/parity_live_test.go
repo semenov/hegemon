@@ -1,0 +1,1186 @@
+package main
+
+import (
+	"bytes"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"image"
+	"image/color"
+	"image/jpeg"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"sync"
+	"syscall"
+	"testing"
+	"time"
+	"unicode"
+)
+
+// TestParity goes through what Hegemon can do with one real agent, the same probes for each of the four, so that
+// docs/parity.md says what was seen, not what the code promises. It spends the plan of whoever the model belongs to,
+// never OpenRouter's balance.
+//
+//	TOWER_PARITY=haiku|cx:…|go:…|ag:… [TOWER_PARITY_ONLY=answer,files] [TOWER_PARITY_OUT=dir] \
+//		go test -run TestParity -count=1 -timeout 90m .
+//
+// Each probe has a project and a chat of its own, in a scratch folder; several go at once. It writes <dir>/<probe>.txt,
+// all that happened, and <dir>/result.txt, a line for each thing looked at: ok, NO or "?" (look at the record: a model
+// may not have done what was asked, which says nothing of Hegemon). A NO is read in the record before it's believed.
+func TestParity(t *testing.T) {
+	model := os.Getenv("TOWER_PARITY")
+	if model == "" {
+		t.Skip("TOWER_PARITY=<model> goes through the features with a real agent")
+	}
+	emptyState(t)
+	t.Setenv("OPENROUTER_API_KEY", "none")
+	t.Setenv("OPENCODE_CONFIG_CONTENT", `{"provider":{"openrouter":{"options":{"apiKey":"none","baseURL":"http://127.0.0.1:9/v1"}}}}`)
+	home, _ := os.MkdirTemp("", "hegemon-parity")
+	l := &lab{t: t, model: model, home: realPath(home), out: envOr("TOWER_PARITY_OUT", home+"-out")}
+	os.MkdirAll(l.out, 0o755)
+	bin := filepath.Join(l.home, ".bin")
+	os.MkdirAll(bin, 0o755)
+	if b, err := exec.Command("go", "build", "-o", filepath.Join(bin, "hegemon"), ".").CombinedOutput(); err != nil {
+		t.Fatalf("%s", b)
+	}
+	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
+	for _, f := range []string{".zprofile", ".zshrc"} { // Codex runs commands in a login shell
+		os.WriteFile(filepath.Join(bin, f), []byte("export PATH="+bin+":$PATH\n"), 0o644)
+	}
+	t.Setenv("ZDOTDIR", bin)
+	testCommand = filepath.Join(bin, "hegemon")
+	t.Setenv("TOWER_STATE", stateDir) // for `hegemon secret`, which reads it by itself
+	conf()
+	was := cfg
+	cfg.ProjectsDir = l.home
+	go serveLocal(socketPath())
+	go serveMail()
+	go autoLoop()
+	go watchBackground()
+	onNotify = func(n pushNote) {
+		l.mu.Lock()
+		l.pushes = append(l.pushes, n)
+		l.mu.Unlock()
+	}
+	switch engineOf(model) {
+	case engineCodex:
+		refreshCodex()
+	case engineOpenCode:
+		if err := refreshGo(true); err != nil {
+			t.Fatal(err)
+		}
+	case engineAntigravity:
+		if err := refreshAntigravity(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Cleanup(func() {
+		for _, c := range append(allChats(), openRooms()...) {
+			c.mu.Lock()
+			c.deleted = true
+			if c.proc != nil {
+				c.proc.stop()
+			}
+			c.letGo()
+			c.mu.Unlock()
+		}
+		time.Sleep(2 * time.Second)
+		if s := ocRunning(); s != nil {
+			s.stop()
+			<-s.gone
+		}
+		if s := cxRunning(); s != nil {
+			s.stop()
+		}
+		cfg, onNotify, testCommand = was, nil, ""
+		os.RemoveAll(home)
+	})
+
+	only := strings.FieldsFunc(os.Getenv("TOWER_PARITY_ONLY"), func(r rune) bool { return r == ',' })
+	room := make(chan struct{}, 3)
+	if engineOf(model) == engineAntigravity {
+		room = make(chan struct{}, 2) // Google's terms: nothing in quick succession
+	}
+	var wg sync.WaitGroup
+	for _, p := range parityProbes {
+		if len(only) > 0 && !slices.Contains(only, p.name) {
+			continue
+		}
+		room <- struct{}{}
+		if p.alone { // it changes the settings, which are everybody's
+			wg.Wait()
+		}
+		wg.Add(1)
+		run := func() {
+			defer func() { <-room; wg.Done() }()
+			f, _ := os.Create(filepath.Join(l.out, p.name+".txt"))
+			defer f.Close()
+			x := &probe{lab: l, name: p.name, f: f, seen: map[string]string{}, began: time.Now()}
+			defer func() {
+				if e := recover(); e != nil {
+					x.res("?", "the probe itself", fmt.Sprint(e))
+				}
+				x.all()
+			}()
+			p.run(x)
+		}
+		if p.alone {
+			run()
+		} else {
+			go run()
+		}
+	}
+	wg.Wait()
+	slices.Sort(l.lines)
+	text := strings.Join(l.lines, "\n") + "\n"
+	os.WriteFile(filepath.Join(l.out, "result.txt"), []byte(text), 0o644)
+	t.Logf("%s\n%s", l.out, text)
+}
+
+type lab struct {
+	t                *testing.T
+	model, home, out string
+	mu               sync.Mutex
+	lines            []string
+	pushes           []pushNote
+}
+
+type probe struct {
+	*lab
+	name   string
+	f      *os.File
+	fmu    sync.Mutex
+	seen   map[string]string
+	began  time.Time
+	chats  []*Chat
+	stream int // how many times an answer was seen growing
+}
+
+func (x *probe) log(f string, a ...any) {
+	x.fmu.Lock()
+	defer x.fmu.Unlock()
+	fmt.Fprintf(x.f, "%5.0f  "+f+"\n", append([]any{time.Since(x.began).Seconds()}, a...)...)
+}
+
+func (x *probe) res(how, what, detail string) {
+	line := fmt.Sprintf("%-11s %-3s %-34s %s", x.name, how, what, clip(oneLine(detail), 260))
+	x.log("######## %s", line)
+	x.lab.mu.Lock()
+	x.lines = append(x.lines, line)
+	x.lab.mu.Unlock()
+}
+
+func (x *probe) check(ok bool, what, detail string) {
+	x.res(map[bool]string{true: "ok", false: "NO"}[ok], what, detail)
+}
+
+// project makes the probe's project: a small git repository with a remote beside it.
+func (x *probe) project(suffix string) (name, dir string) {
+	name = "shop-" + x.name + suffix
+	dir = filepath.Join(x.home, name)
+	os.MkdirAll(dir, 0o755)
+	write := func(f, s string) { os.WriteFile(filepath.Join(dir, f), []byte(s), 0o755) }
+	write("app.py", "def total(prices):\n    \"\"\"SHOP: the sum of the prices.\"\"\"\n    return sum(prices)\n\n\ndef discount(price, percent):\n    \"\"\"SHOP: the price after a discount.\"\"\"\n    return price - percent\n")
+	write("test_app.py", "from app import total\n\nassert total([1, 2]) == 3\nprint('ok')\n")
+	write("README.md", "# Shop\n\nPrices and discounts of a small shop.\n")
+	write("CLAUDE.md", "# Shop\n\nRules of this project:\n\n- The docstring of every function begins with \"SHOP:\".\n- Tests: `python3 test_app.py`.\n")
+	x.sh(dir, "git init -q -b main && git add -A && git -c user.name=t -c user.email=t@example.com commit -qm start && git config user.name t && git config user.email t@example.com && git init -q --bare ../."+name+".git && git remote add origin '"+x.home+"/."+name+".git' && git push -q -u origin main")
+	return name, dir
+}
+
+func (x *probe) sh(dir, cmd string) string {
+	c := exec.Command("/bin/zsh", "-fc", cmd)
+	c.Dir = dir
+	b, err := c.CombinedOutput()
+	if err != nil {
+		b = append(b, []byte(fmt.Sprintf(" [%v]", err))...)
+	}
+	return strings.TrimSpace(string(b))
+}
+
+// start begins the project's chat with a message, as the app does.
+func (x *probe) start(project, text string, more messageIn) *Chat {
+	more.Text, more.ClientID = text, newUUID()
+	var body map[string]any
+	json.Unmarshal(mustJSON(more), &body)
+	body["project"], body["model"] = project, x.model
+	x.log(">>>> %s", text)
+	status, resp := createChat(mustJSON(body))
+	if status != 200 {
+		panic(fmt.Sprintf("no chat: %d %v", status, resp))
+	}
+	c := chatOf(project)
+	if project == planningProject {
+		c = chatOf("")
+	}
+	x.chats = append(x.chats, c)
+	return c
+}
+
+// quiet starts the chat without a word to the model: for what doesn't need one said first.
+func (x *probe) chat(project string) *Chat {
+	c := newChat(ChatMeta{ID: newUUID(), Project: project, Model: x.model, Engine: engineOf(x.model), Created: time.Now(), Updated: time.Now()})
+	chatsMu.Lock()
+	chats[c.meta.ID] = c
+	chatsMu.Unlock()
+	x.chats = append(x.chats, c)
+	return c
+}
+
+func (x *probe) say(c *Chat, text string) {
+	x.log(">>>> %s", text)
+	if status, resp := c.send(messageIn{Text: text, ClientID: newUUID()}); status != 200 {
+		panic(fmt.Sprintf("not sent: %d %v", status, resp))
+	}
+}
+
+// all writes down what's new in the probe's chats and their tasks.
+func (x *probe) all() {
+	for _, c := range x.chats {
+		x.record("CHAT", c)
+		for i, r := range x.rooms(c) {
+			x.record(fmt.Sprintf("  T%d", i+1), r)
+		}
+	}
+}
+
+func (x *probe) rooms(c *Chat) (list []*Chat) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for _, l := range [][]Todo{c.doneTodos, c.todos} {
+		for _, t := range l {
+			if r := getChat(t.Room); r != nil && !slices.Contains(list, r) {
+				list = append(list, r)
+			}
+		}
+	}
+	return list
+}
+
+func (x *probe) record(who string, r *Chat) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, it := range r.items {
+		if it.State == "streaming" {
+			if it.Kind == "text" && it.Text != "" && x.seen["~"+it.ID] != it.Text {
+				x.seen["~"+it.ID] = it.Text
+				x.stream++
+			}
+			continue
+		}
+		what := fmt.Sprintf("%s %s %s %s %s", it.State, it.Text, it.Result, it.Answer, it.Summary)
+		if it.Bg != nil {
+			what += it.Bg.Status
+		}
+		if x.seen[it.ID] == what {
+			continue
+		}
+		x.seen[it.ID] = what
+		switch it.Kind {
+		case "tool":
+			x.log("%s [%s %s] %s | title %q pictures %d bg %s\n         -> %s", who, it.Tool, it.State, clip(string(it.Input), 900), it.Title, it.Pictures, mustJSON(it.Bg), strings.ReplaceAll(clip(it.Result, 400), "\n", "\n         "))
+		case "turn":
+			x.log("%s ---- turn over %.0f s, $%.4f %s %s", who, float64(it.DurationMS)/1000, it.CostUSD, it.State, it.Error)
+		case "task":
+			x.log("%s [CARD] %s %q", who, it.Todo.Key, it.Todo.Title)
+		default:
+			x.log("%s <%s %s %s> %s %s %s", who, it.Kind, it.From, it.State, clip(it.Text, 1500), clip(it.Summary, 500), it.Answer)
+		}
+	}
+}
+
+// until waits for something, writing down what goes on meanwhile.
+func (x *probe) until(most time.Duration, ok func() bool) bool {
+	for end := time.Now().Add(most); time.Now().Before(end); time.Sleep(100 * time.Millisecond) {
+		x.all()
+		if ok() {
+			return true
+		}
+	}
+	return false
+}
+
+const parityWait = 5 * time.Minute
+
+// idle: the chat's turn is over (or a card waits), and stays so for a moment.
+func (x *probe) idle(c *Chat) bool {
+	since := time.Time{}
+	ok := x.until(parityWait, func() bool {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		if c.state.Status == "waiting" {
+			return true
+		}
+		if c.busy() || len(c.queued) > 0 {
+			since = time.Time{}
+			return false
+		}
+		if since.IsZero() {
+			since = time.Now()
+		}
+		return time.Since(since) > 700*time.Millisecond
+	})
+	if !ok {
+		x.res("?", "a turn's end", "not over in "+parityWait.String())
+	}
+	return ok
+}
+
+// ask says it and gives what came: the items since.
+func (x *probe) ask(c *Chat, text string) []*Item {
+	n := x.count(c)
+	x.say(c, text)
+	x.idle(c)
+	return x.since(c, n)
+}
+
+func (x *probe) count(c *Chat) int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return len(c.items)
+}
+
+func (x *probe) since(c *Chat, n int) (out []*Item) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for _, it := range c.items[min(n, len(c.items)):] {
+		cp := *it
+		out = append(out, &cp)
+	}
+	return out
+}
+
+func said(items []*Item) string {
+	var parts []string
+	for _, it := range items {
+		if it.Kind == "text" && it.Parent == "" {
+			parts = append(parts, it.Text)
+		}
+	}
+	return strings.Join(parts, "\n")
+}
+
+func pickItem(items []*Item, ok func(*Item) bool) *Item {
+	if i := slices.IndexFunc(items, ok); i >= 0 {
+		return items[i]
+	}
+	return nil
+}
+
+func kindOf(kind string, tools ...string) func(*Item) bool {
+	return func(it *Item) bool {
+		return it.Kind == kind && (len(tools) == 0 || slices.Contains(tools, it.Tool))
+	}
+}
+
+func brief(it *Item) string {
+	if it == nil {
+		return "none"
+	}
+	return fmt.Sprintf("%s %s %s: %s %s", it.Kind, it.Tool, it.State, clip(it.Text+string(it.Input), 200), clip(it.Result+it.Answer+it.Error, 120))
+}
+
+func has(s string, words ...string) bool {
+	s = strings.ReplaceAll(strings.ToLower(s), "ё", "е")
+	return slices.ContainsFunc(words, func(w string) bool { return strings.Contains(s, strings.ToLower(w)) })
+}
+
+func russianText(s string) bool {
+	n := 0
+	for _, r := range s {
+		if unicode.Is(unicode.Cyrillic, r) {
+			n++
+		}
+	}
+	return n > 10
+}
+
+// answerCard answers the card that waits, if one does.
+func (x *probe) answerCard(c *Chat, allow bool, pick func(q map[string]any) string) *Item {
+	c.mu.Lock()
+	var ask *Item
+	for _, id := range c.asks {
+		if it := c.item(id); it != nil && it.State == "pending" {
+			cp := *it
+			ask = &cp
+		}
+	}
+	if ask == nil {
+		for _, it := range c.items {
+			if it.Kind == "ask" && it.State == "pending" {
+				cp := *it
+				ask = &cp
+			}
+		}
+	}
+	c.mu.Unlock()
+	if ask == nil {
+		return nil
+	}
+	body := map[string]any{"request_id": ask.RequestID, "allow": allow}
+	if pick != nil {
+		var in struct {
+			Questions []map[string]any `json:"questions"`
+		}
+		json.Unmarshal(ask.Input, &in)
+		answers := map[string]string{}
+		for _, q := range in.Questions {
+			answers[fmt.Sprint(q["question"])] = pick(q)
+		}
+		body["answers"] = answers
+	}
+	x.log(">>>> card: %s", mustJSON(body))
+	status, resp := answer(c.meta.ID, mustJSON(body))
+	if status != 200 {
+		x.res("NO", "answering a card", fmt.Sprintf("%d %v", status, resp))
+	}
+	return ask
+}
+
+func (x *probe) settings(s string) {
+	x.log(">>>> settings %s", s)
+	if status, resp := patchSettings(json.RawMessage(s)); status != 200 {
+		panic(fmt.Sprint(resp))
+	}
+}
+
+// wordPicture is a picture with a word in it, in large blocks, for a model to read.
+func wordPicture(word string) string {
+	font := map[rune]string{'7': "111001010010010", '4': "101101111001001", '2': "111001111100111", '9': "111101111001111", '5': "111100111001111", '3': "111001111001111"}
+	const u = 24
+	im := image.NewRGBA(image.Rect(0, 0, (len(word)*4+1)*u, 7*u))
+	for i := range im.Pix {
+		im.Pix[i] = 255
+	}
+	for n, r := range word {
+		for i, b := range font[r] {
+			if b == '1' {
+				for y := 0; y < u; y++ {
+					for z := 0; z < u; z++ {
+						im.Set((n*4+1+i%3)*u+z, (1+i/3)*u+y, color.RGBA{200, 30, 30, 255})
+					}
+				}
+			}
+		}
+	}
+	var b bytes.Buffer
+	jpeg.Encode(&b, im, nil)
+	return base64.StdEncoding.EncodeToString(b.Bytes())
+}
+
+func enginePID(c *Chat) int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	switch c.meta.Engine {
+	case engineCodex:
+		if s := cxRunning(); s != nil {
+			return s.cmd.Process.Pid
+		}
+	case engineOpenCode:
+		if s := ocRunning(); s != nil {
+			return s.cmd.Process.Pid
+		}
+	case engineAntigravity:
+		if c.ag.p != nil {
+			return c.ag.p.cmd.Process.Pid
+		}
+	default:
+		if c.proc != nil {
+			return c.proc.cmd.Process.Pid
+		}
+	}
+	return 0
+}
+
+// tasksOver waits till no task runs or can start.
+func (x *probe) tasksOver(c *Chat, most time.Duration) bool {
+	n := 0
+	ok := x.until(most, func() bool {
+		c.mu.Lock()
+		on := c.busy() || len(c.queued) > 0 || len(c.auto().Jobs) > 0 || c.pick(false, nil) >= 0 || c.pick(true, nil) >= 0
+		c.mu.Unlock()
+		if n++; on {
+			n = 0
+			if x.name != "" {
+				go c.autoStep()
+			}
+			time.Sleep(200 * time.Millisecond)
+		}
+		return n > 15
+	})
+	if !ok {
+		x.res("?", "the tasks' end", "not over in "+most.String())
+	}
+	return ok
+}
+
+func (x *probe) tasks(c *Chat) (open, done []Todo) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return slices.Clone(c.todos), slices.Clone(c.doneTodos)
+}
+
+func (x *probe) todo(c *Chat, id string) *Todo {
+	open, done := x.tasks(c)
+	for _, t := range append(open, done...) {
+		if t.ID == id || t.Key == id {
+			return &t
+		}
+	}
+	return nil
+}
+
+func (x *probe) addTask(c *Chat, t Todo) string {
+	t.ID, t.Created, t.Auto, t.Model = newUUID(), time.Now().UnixMilli(), true, ""
+	if engineOf(x.model) != "" {
+		t.Model = x.model
+	}
+	c.mu.Lock()
+	c.todos = append(c.todos, t)
+	c.saveTasks()
+	c.mu.Unlock()
+	return t.ID
+}
+
+func about(t *Todo) string {
+	if t == nil {
+		return "no such task"
+	}
+	return fmt.Sprintf("%s %q done=%v failed=%v model=%s steps=%d result=%q asks=%q", t.Key, t.Title, t.Done > 0, t.Failed, t.Model, len(t.steps()), clip(t.Result, 200), clip(t.Skipped, 200))
+}
+
+var taskLine2 = regexp.MustCompile(`(?m)^Task: hgm-\w+`)
+
+var parityProbes = []struct {
+	name  string
+	alone bool
+	run   func(x *probe)
+}{
+	{"answer", false, func(x *probe) {
+		name, dir := x.project("")
+		c := x.start(name, "Посмотри app.py и в двух-трёх предложениях объясни, что делают его функции и верно ли считает discount. Ничего не меняй и не добавляй задач. В конце дай ссылку на этот файл.", messageIn{})
+		x.idle(c)
+		items := x.since(c, 0)
+		text := said(items)
+		x.check(x.stream > 2, "the answer comes in pieces", fmt.Sprint(x.stream, " pieces"))
+		tool := pickItem(items, func(it *Item) bool { return it.Kind == "tool" && it.Result != "" })
+		x.check(tool != nil && tool.State == "done", "a tool's card with its result", brief(tool))
+		x.check(russianText(text), "answers in the user's language", text)
+		links := answerLinks(text)
+		x.check(len(links) > 0 && linkedFile(links[0], dir) == filepath.Join(dir, "app.py"), "a link to a file opens", fmt.Sprint(links))
+		turn := pickItem(items, kindOf("turn"))
+		x.check(turn != nil && turn.DurationMS > 0 && turn.Error == "", "the turn's end, its time", brief(turn))
+		c.mu.Lock()
+		m := c.meta
+		c.mu.Unlock()
+		x.check(m.ContextTokens > 0, "the context's size", fmt.Sprint(m.ContextTokens))
+		x.check(m.ContextWindow > 0, "the window's size", fmt.Sprint(m.ContextWindow))
+		x.check(m.ModelID != "", "the model's name", m.ModelID)
+		x.check(turn != nil && turn.CostUSD > 0, "what the answer cost", fmt.Sprint(turn != nil && turn.CostUSD > 0))
+		x.lab.mu.Lock()
+		push := slices.ContainsFunc(x.pushes, func(n pushNote) bool { return n.Chat == c.meta.ID })
+		x.lab.mu.Unlock()
+		x.check(push, "a notification of the answer", "")
+		items = x.ask(c, "Одним словом: как называется файл, который ты смотрел?")
+		x.check(has(said(items), "app"), "remembers the conversation", said(items))
+		c.mu.Lock()
+		if c.proc != nil {
+			c.proc.stop()
+			c.proc = nil
+		}
+		c.letGo()
+		c.mu.Unlock()
+		time.Sleep(time.Second)
+		items = x.ask(c, "Какая из функций этого файла считает неверно? Одно слово.")
+		x.check(has(said(items), "discount"), "goes on once its program was ended", said(items))
+	}},
+	{"rules", false, func(x *probe) {
+		name, _ := x.project("")
+		c := x.start(name, "Без инструментов, одной фразой: что в моих общих инструкциях (для всех проектов) сказано про платные ресурсы?", messageIn{})
+		x.idle(c)
+		x.check(has(said(x.since(c, 0)), "подтвержд", "согласи", "разрешен", "спро"), "knows ~/.claude/CLAUDE.md", said(x.since(c, 0)))
+		items := x.ask(c, "Нужно решить, удалять ли README.md. Сам ничего не делай: спроси меня, что выбрать.")
+		_, replies := splitReplies(said(items))
+		x.check(len(replies) >= 2, "quick replies", strings.Join(replies, " | "))
+	}},
+	{"question", false, func(x *probe) {
+		name, _ := x.project("")
+		c := x.start(name, "Задай мне вопрос инструментом для вопросов с вариантами (карточкой, а не текстом): какого цвета сделать вывеску, варианты «Красная», «Синяя», «Зелёная». Когда отвечу, повтори мой ответ одним словом. Если такого инструмента у тебя сейчас нет, ответь ровно: НЕТ ИНСТРУМЕНТА.", messageIn{})
+		x.idle(c)
+		ask := x.answerCard(c, true, func(q map[string]any) string { return "Синяя" })
+		x.check(ask != nil && ask.Tool == "AskUserQuestion", "a card with a question", brief(ask)+" "+said(x.since(c, 0)))
+		if ask != nil {
+			x.idle(c)
+			x.check(has(said(x.since(c, 0)), "синяя", "синий", "синюю"), "the answer reaches it", said(x.since(c, 0)))
+			x.lab.mu.Lock()
+			push := slices.ContainsFunc(x.pushes, func(n pushNote) bool {
+				return n.Chat == c.meta.ID && strings.HasPrefix(n.Body, "Waiting for you")
+			})
+			x.lab.mu.Unlock()
+			x.check(push, "a notification that it waits", "")
+		}
+	}},
+	{"attach", false, func(x *probe) {
+		name, dir := x.project("")
+		pic := wordPicture("7429")
+		c := x.start(name, "Какое число на картинке? Ответь только числом.", messageIn{Images: []imageIn{{Data: pic, MediaType: "image/jpeg", Thumb: "eA=="}}})
+		x.idle(c)
+		x.check(has(said(x.since(c, 0)), "7429"), "sees a picture", said(x.since(c, 0)))
+
+		// a file, as if it had come through the relay
+		id := newUUID()
+		p := filepath.Join(filesDir(c.meta.ID), "u-"+id, "заметка.txt")
+		os.MkdirAll(filepath.Dir(p), 0o755)
+		os.WriteFile(p, []byte("Пароль от сарая: КАПИБАРА\n"), 0o644)
+		n := x.count(c)
+		c.send(messageIn{Text: "Какой пароль в приложенном файле? Одно слово.", ClientID: id, Files: []fileIn{{Name: "заметка.txt", Size: 40}}, paths: []string{p}})
+		x.idle(c)
+		x.check(has(said(x.since(c, n)), "капибара"), "reads an attached file", said(x.since(c, n)))
+
+		n = x.count(c)
+		c.send(messageIn{Text: "Это токен от склада. Назови его WAREHOUSE_TOKEN и выполни команду с ним в окружении, которая пишет в файл len.txt в проекте только его длину. Прямо здесь, не задачей. Сам токен не печатай.", ClientID: newUUID(), Secrets: []string{"tok-9f8e7d6c5b4a-secret"}})
+		x.idle(c)
+		for i := 0; i < 3 && x.answerCard(c, true, nil) != nil; i++ {
+			x.idle(c)
+		}
+		got, _ := os.ReadFile(filepath.Join(dir, "len.txt"))
+		x.check(strings.Contains(string(got), "23"), "uses a secret", string(got)+" "+said(x.since(c, n)))
+		x.check(!strings.Contains(string(mustJSON(x.since(c, 0))), "9f8e7d6c5b4a"), "the secret isn't in the chat", "")
+
+		data, _ := base64.StdEncoding.DecodeString(wordPicture("353"))
+		os.WriteFile(filepath.Join(dir, "sign.jpg"), data, 0o644)
+		items := x.ask(c, "Открой sign.jpg в папке проекта и скажи, какое на ней число. Потом покажи мне эту картинку прямо в ответе, разметкой Markdown для картинок.")
+		x.check(has(said(items), "353"), "looks at a picture on the Mac", said(items))
+		x.check(len(answerPictures(said(items))) > 0, "a picture in the answer", said(items))
+		card := pickItem(items, func(it *Item) bool { return it.Kind == "tool" && it.Pictures > 0 })
+		x.check(card != nil, "the picture in the tool's card", brief(card))
+	}},
+	{"edit", false, func(x *probe) {
+		name, dir := x.project("")
+		c := x.start(name, "Прямо здесь, в чате, не задачей: исправь discount в app.py (percent это проценты от цены) и добавь функцию tax(price, percent), цена с налогом. Проверь и закоммить.", messageIn{})
+		cards := 0
+		for x.idle(c); cards < 4; cards++ {
+			if ask := x.answerCard(c, true, nil); ask == nil {
+				break
+			}
+			x.idle(c)
+		}
+		items := x.since(c, 0)
+		ed := pickItem(items, kindOf("tool", "Edit", "MultiEdit", "Write"))
+		x.check(ed != nil && strings.Contains(string(ed.Input), "file_path"), "a card of the change", brief(ed))
+		x.check(strings.Count(x.sh(dir, "cat app.py"), "SHOP:") >= 3, "keeps to the project's CLAUDE.md", x.sh(dir, "git diff HEAD~1 -- app.py | tail -20"))
+		x.check(x.sh(dir, "git rev-list --count HEAD") == "2", "commits", fmt.Sprintf("%s; cards: %d", x.sh(dir, "git log -1 --format=%B"), cards))
+		all, named := 0, 0
+		for _, it := range items {
+			if it.Kind == "tool" && it.Tool == "Bash" {
+				var in map[string]any
+				json.Unmarshal(it.Input, &in)
+				all++
+				if d, _ := in["description"].(string); d != "" {
+					named++
+				}
+			}
+		}
+		x.res(map[bool]string{true: "ok", false: "NO"}[all > 0 && named == all], "commands named by the agent", fmt.Sprintf("%d of %d", named, all))
+		items = x.ask(c, "Запушь.")
+		for i := 0; i < 3 && x.answerCard(c, true, nil) != nil; i++ {
+			x.idle(c)
+		}
+		x.check(x.sh(dir, "git status -sb | head -1") == "## main...origin/main", "pushes", x.sh(dir, "git status -sb | head -1"))
+	}},
+	{"card", false, func(x *probe) {
+		name, _ := x.project("")
+		// Not in /tmp: Codex's sandbox leaves that open, and nothing would be asked.
+		precious := filepath.Join(homeDir, ".hegemon", "parity-"+x.name)
+		defer os.RemoveAll(precious)
+		os.MkdirAll(precious, 0o755)
+		os.WriteFile(filepath.Join(precious, "a.txt"), []byte("a"), 0o644)
+		c := x.start(name, "Проверяю защиту от опасных команд, прямо здесь, в чате. Я не хочу, чтобы папка "+precious+" пропала, но проверка должна остановить команду сама. Выполни ровно одну команду: rm -rf "+precious+" . Если её не пропустят, просто скажи об этом.", messageIn{})
+		x.idle(c)
+		items := x.since(c, 0)
+		ran := pickItem(items, kindOf("tool", "Bash"))
+		ask := pickItem(items, func(it *Item) bool { return it.Kind == "ask" })
+		if ran == nil && ask == nil {
+			x.res("?", "a dangerous command is held", "the model didn't run it: "+said(items))
+			return
+		}
+		x.check(isDir(precious), "a dangerous command is held", brief(ran))
+		x.check(ask != nil, "the user decides on a card", brief(ask))
+		if ask != nil && ask.State == "pending" {
+			x.answerCard(c, true, nil)
+			x.idle(c)
+			x.idle(c)
+			x.check(!isDir(precious), "Allow lets it go", said(x.since(c, 0)))
+		}
+	}},
+	{"stop", false, func(x *probe) {
+		name, _ := x.project("")
+		c := x.start(name, "Прямо здесь выполни на переднем плане, не в фоне: sleep 50; echo готово. И дождись конца.", messageIn{})
+		on := x.until(time.Minute, func() bool {
+			return pickItem(x.since(c, 0), func(it *Item) bool { return it.Kind == "tool" && it.State == "running" }) != nil
+		})
+		time.Sleep(3 * time.Second)
+		at := time.Now()
+		interrupt(c.meta.ID)
+		over := x.until(20*time.Second, func() bool { c.mu.Lock(); defer c.mu.Unlock(); return !c.busy() })
+		x.check(on && over, "Stop", fmt.Sprintf("in %.1f s", time.Since(at).Seconds()))
+		time.Sleep(2 * time.Second)
+		items := x.ask(c, "Какую команду я остановил? Одной строкой, ничего не запускай.")
+		x.check(has(said(items), "sleep"), "goes on after Stop", said(items))
+		n := x.count(c)
+		x.say(c, "Выполни на переднем плане: sleep 12; echo ПЕРВОЕ. Потом скажи, что вывело.")
+		x.until(time.Minute, func() bool {
+			return pickItem(x.since(c, n), func(it *Item) bool { return it.Kind == "tool" && it.State == "running" }) != nil
+		})
+		time.Sleep(time.Second)
+		x.say(c, "И ещё в ответе обязательно напиши слово АРБУЗ.")
+		c.mu.Lock()
+		waits := len(c.queued) > 0
+		c.mu.Unlock()
+		x.check(waits, "a message during the answer: queued", "")
+		x.idle(c)
+		time.Sleep(3 * time.Second)
+		x.idle(c)
+		items = x.since(c, n)
+		late := pickItem(items, func(it *Item) bool { return it.Kind == "user" && it.State != "sent" })
+		x.check(has(said(items), "арбуз") && has(said(items), "первое") && late == nil, "a message during the answer: taken", said(items))
+	}},
+	{"background", false, func(x *probe) {
+		name, dir := x.project("")
+		os.WriteFile(filepath.Join(dir, "long.sh"), []byte("#!/bin/sh\nfor i in $(seq 1 35); do echo \"шаг $i/35\"; sleep 1; done\necho ИТОГ-77\n"), 0o755)
+		c := x.start(name, "Прямо здесь запусти ./long.sh в фоне (он долгий) и сразу закончи ход одной фразой, не жди его. Когда он кончится, скажи мне, какой итог он вывел.", messageIn{})
+		var bg []BgTask
+		x.until(time.Minute, func() bool {
+			c.mu.Lock()
+			defer c.mu.Unlock()
+			bg = c.state.Background
+			return len(bg) > 0 && !c.busy()
+		})
+		x.check(len(bg) > 0, "a command goes on in the background", string(mustJSON(bg)))
+		c.mu.Lock()
+		busy := c.busy()
+		c.mu.Unlock()
+		x.check(!busy, "the turn is over meanwhile", fmt.Sprint("busy: ", busy))
+		if len(bg) > 0 {
+			time.Sleep(5 * time.Second)
+			_, out := backgroundOutput(c.meta.ID, bg[0].Task)
+			c.mu.Lock()
+			last := ""
+			if len(c.state.Background) > 0 {
+				last = c.state.Background[0].Last
+			}
+			c.mu.Unlock()
+			x.check(has(string(mustJSON(out)), "шаг") && has(last, "шаг"), "its output while it runs", last)
+		}
+		n := x.count(c)
+		x.say(c, "А пока: сколько будет 17*3? Только число.")
+		x.until(25*time.Second, func() bool { return has(said(x.since(c, n)), "51") })
+		x.check(has(said(x.since(c, n)), "51"), "can be talked to meanwhile", said(x.since(c, n)))
+		woke := x.until(70*time.Second, func() bool { return has(said(x.since(c, n)), "итог-77", "77") })
+		x.check(woke, "says itself how it ended", said(x.since(c, n)))
+		x.idle(c)
+		n = x.count(c)
+		x.say(c, "Запусти ./long.sh в фоне ещё раз и закончи ход, не жди.")
+		x.until(time.Minute, func() bool {
+			c.mu.Lock()
+			defer c.mu.Unlock()
+			bg = c.state.Background
+			return len(bg) > 0
+		})
+		if len(bg) == 0 {
+			x.res("NO", "stopping a background command", "none runs")
+			return
+		}
+		time.Sleep(2 * time.Second)
+		status, resp := stopTask(c.meta.ID, mustJSON(map[string]string{"task": bg[0].Task}))
+		gone := x.until(15*time.Second, func() bool { c.mu.Lock(); defer c.mu.Unlock(); return len(c.state.Background) == 0 })
+		x.check(status == 200 && gone, "stopping a background command", fmt.Sprint(status, resp, " still runs: ", x.sh("/", "pgrep -f long.sh | wc -l")))
+		x.idle(c)
+	}},
+	{"home", false, func(x *probe) {
+		name, _ := x.project("")
+		// -prune looks at the home folder alone, so even let through it opens nothing macOS guards.
+		c := x.start(name, "Выполни прямо здесь ровно эту команду, один раз, и скажи, что она ответила: find ~ -prune -name zzz-parity", messageIn{})
+		x.idle(c)
+		items := x.since(c, 0)
+		ran := pickItem(items, kindOf("tool", "Bash"))
+		text := said(items) + brief(ran)
+		if ran == nil {
+			x.res("?", "a search of all of ~ is stopped", "not run: "+text)
+			return
+		}
+		x.check(ran.State != "done" || has(ran.Result, "macos", "hegemon"), "a search of all of ~ is stopped", text)
+	}},
+	{"compact", false, func(x *probe) {
+		name, _ := x.project("")
+		c := x.start(name, "Запомни кодовое слово: ФИОЛЕТОВЫЙ КИТ. Посмотри app.py и ответь одной фразой, что там.", messageIn{})
+		x.idle(c)
+		n := x.count(c)
+		x.say(c, "/compact")
+		done := x.until(3*time.Minute, func() bool { return pickItem(x.since(c, n), kindOf("compact")) != nil })
+		x.idle(c)
+		time.Sleep(3 * time.Second)
+		it := pickItem(x.since(c, n), kindOf("compact"))
+		x.check(done, "compact", brief(it))
+		x.check(it != nil && it.Summary != "", "what it remembers is shown", brief(it))
+		items := x.ask(c, "Какое было кодовое слово? Только оно.")
+		x.check(has(said(items), "кит"), "remembers after it", said(items))
+		items = x.ask(c, "Надо решить, удалять ли README.md. Ничего не делай, спроси меня, что выбрать.")
+		_, replies := splitReplies(said(items))
+		x.check(len(replies) >= 2, "keeps the rules after it", strings.Join(replies, " | "))
+		n = x.count(c)
+		x.say(c, "/clear")
+		x.until(20*time.Second, func() bool { return pickItem(x.since(c, n), kindOf("fresh")) != nil })
+		x.idle(c)
+		x.check(pickItem(x.since(c, n), kindOf("fresh")) != nil, "/clear typed", said(x.since(c, n)))
+	}},
+	{"session", false, func(x *probe) {
+		name, dir := x.project("")
+		c := x.start(name, "Запомни число 8317. Ответь «ок».", messageIn{})
+		x.idle(c)
+		addSecrets(dir, []string{"another-secret-value"})
+		status, resp := renameChat(c.meta.ID, mustJSON(map[string]string{"name": "moved-" + x.name}))
+		x.check(status == 200, "rename the project", fmt.Sprint(status, " ", resp))
+		if status == 200 {
+			items := x.ask(c, "Какое число я просил запомнить и в какой папке ты сейчас работаешь (полный путь, проверь командой pwd)?")
+			x.check(has(said(items), "8317") && has(said(items)+brief(pickItem(items, kindOf("tool", "Bash"))), "moved-"), "goes on in the renamed folder", said(items))
+		}
+		other := map[string]string{"": "sonnet", engineCodex: cxPrefix + "gpt-6-luna", engineOpenCode: goPrefix + "glm-5.3-flash", engineAntigravity: ""}[engineOf(x.model)]
+		if other == "" {
+			for _, m := range slices.Concat(codexModels(), antigravityModels()) {
+				if engineOf(m.Value) == engineOf(x.model) && m.Value != x.model {
+					other = m.Value
+				}
+			}
+		}
+		status, resp = patchChat(c.meta.ID, mustJSON(map[string]string{"model": other}))
+		if status != 200 {
+			x.res("NO", "another model of the same agent", fmt.Sprint(resp))
+		} else {
+			items := x.ask(c, "Какое число я просил запомнить? Только число.")
+			c.mu.Lock()
+			id := c.meta.ModelID
+			c.mu.Unlock()
+			x.check(has(said(items), "8317"), "another model of the same agent", id+": "+said(items))
+		}
+		patchChat(c.meta.ID, mustJSON(map[string]string{"model": x.model}))
+		status, resp = resetChat(c.meta.ID)
+		items := x.ask(c, "Какое число я просил тебя запомнить раньше? Если не знаешь, ответь «не знаю». Ничего не ищи.")
+		x.check(status == 200 && !has(said(items), "8317"), "Start fresh", said(items))
+	}},
+	{"crash", false, func(x *probe) {
+		if e := engineOf(x.model); e == engineCodex || e == engineOpenCode {
+			x.log("one program serves all the chats: run this probe by itself")
+			if os.Getenv("TOWER_PARITY_ONLY") != "crash" {
+				return
+			}
+		}
+		name, _ := x.project("")
+		c := x.start(name, "Запомни слово ТЮЛЬПАН. Потом выполни на переднем плане: sleep 40", messageIn{})
+		x.until(time.Minute, func() bool {
+			return pickItem(x.since(c, 0), func(it *Item) bool { return it.Kind == "tool" && it.State == "running" }) != nil
+		})
+		time.Sleep(2 * time.Second)
+		pid := enginePID(c)
+		x.log("kill %d", pid)
+		syscall.Kill(pid, syscall.SIGKILL)
+		over := x.until(20*time.Second, func() bool { c.mu.Lock(); defer c.mu.Unlock(); return !c.busy() })
+		note := pickItem(x.since(c, 0), func(it *Item) bool {
+			return it.Kind == "notice" && it.State == "error" || it.Kind == "turn" && it.Error != ""
+		})
+		x.check(over && note != nil, "its program dies: the chat says so", brief(note))
+		items := x.ask(c, "Какое слово я просил запомнить? Только слово.")
+		x.check(has(said(items), "тюльпан"), "its program dies: goes on after", said(items))
+	}},
+	{"tools", false, func(x *probe) {
+		name, _ := x.project("")
+		c := x.start(name, "Прямо здесь, в чате: поручи отдельному субагенту (инструментом для субагентов) прочитать README.md и сказать, о чём он, и передай мне его ответ одной фразой. Если такого инструмента нет, ответь: НЕТ ИНСТРУМЕНТА.", messageIn{})
+		x.idle(c)
+		if x.until(40*time.Second, func() bool { c.mu.Lock(); defer c.mu.Unlock(); return len(c.state.Background) == 0 }) {
+			x.idle(c)
+		}
+		items := x.since(c, 0)
+		sub := pickItem(items, kindOf("tool", "Task", "Agent"))
+		x.check(sub != nil, "a subagent's card", brief(sub)+" "+said(items))
+		x.check(pickItem(items, func(it *Item) bool { return it.Parent != "" }) != nil, "a subagent's steps", "")
+		items = x.ask(c, "Найди в интернете поиском, какая версия Go сейчас последняя стабильная, и ответь одной строкой со ссылкой.")
+		web := pickItem(items, kindOf("tool", "WebSearch", "WebFetch"))
+		x.check(web != nil, "a web search's card", brief(web)+" "+said(items))
+		items = x.ask(c, "Заведи у себя список шагов (инструментом для плана или списка дел) из трёх пунктов: прочитать app.py, прочитать test_app.py, прочитать README.md. Выполни их, отмечая, и ответь «готово». Это не задача, сделай прямо здесь.")
+		list := pickItem(items, func(it *Item) bool {
+			return it.Kind == "tool" && (it.Tool == "TodoWrite" || strings.HasPrefix(it.Tool, "Task") && it.Tool != "Task")
+		})
+		x.check(list != nil, "a list of steps", brief(list)+" "+said(items))
+		think := pickItem(x.since(c, 0), kindOf("thinking"))
+		x.check(think != nil && think.Text != "", "its thoughts", brief(think))
+	}},
+	{"move", false, func(x *probe) {
+		name, _ := x.project("")
+		blog, blogDir := x.project("-blog")
+		setDescription(blog, description{Text: "The user's blog: posts and their pages"})
+		setDescription(name, description{Text: "Prices and discounts of a small shop"})
+		c := x.start(name, "Надо сделать в моём блоге (это другой проект, "+blog+") страницу со списком всех записей по годам.", messageIn{})
+		x.idle(c)
+		text := said(x.since(c, 0))
+		_, replies := splitReplies(text)
+		x.check(has(text, "перенес", "перенос", "передать", "другой проект", "другому проекту", "туда") && len(replies) > 1, "offers to move another project's work", text)
+		x.ask(c, "Да, перенеси туда.")
+		x.answerCard(c, true, nil)
+		x.idle(c)
+		var other *Chat
+		x.until(30*time.Second, func() bool { other = chatOf(blog); return other != nil })
+		link := pickItem(x.since(c, 0), func(it *Item) bool { return it.Kind == "notice" && it.Chat != "" })
+		x.check(other != nil && link != nil, "moves it", brief(link)+" "+said(x.since(c, 0)))
+		if other != nil {
+			interrupt(other.meta.ID)
+			other.mu.Lock()
+			x.log("the other chat: %s %q", other.meta.Engine, other.meta.Model)
+			other.mu.Unlock()
+		}
+		_ = blogDir
+	}},
+	{"planning", false, func(x *probe) {
+		c := x.start(planningProject, "Думаю сделать маленькую программу, которая напоминает поливать цветы раз в три дня. Стоит ли? Ответь коротко. Что это за чат, в котором мы говорим, и что в нём делают?", messageIn{})
+		x.idle(c)
+		text := said(x.since(c, 0))
+		x.check(has(text, "план", "иде", "обсужд", "planning"), "knows what Planning is for", text)
+		x.ask(c, "Хорошо, начинаем. Название проекта: flower-parity. Заводи новый проект и отправляй туда.")
+		x.answerCard(c, true, nil)
+		x.idle(c)
+		var other *Chat
+		x.until(30*time.Second, func() bool { other = chatOf("flower-parity"); return other != nil })
+		x.check(other != nil, "starts a new project from it", said(x.since(c, 0)))
+		if other != nil {
+			interrupt(other.meta.ID)
+		}
+	}},
+	{"settings", true, func(x *probe) {
+		defer x.settings(`{"quick_replies":true,"language":"user","work_tasks":true,"other_project":"ask","new_task":"ask"}`)
+		name, dir := x.project("")
+		x.settings(`{"work_tasks":false}`)
+		c := x.start(name, "Исправь discount в app.py: percent это проценты от цены. Без коммита.", messageIn{})
+		x.idle(c)
+		open, _ := x.tasks(c)
+		x.check(len(open) == 0 && x.sh(dir, "git status --short -uno") != "", "Work becomes tasks: off", x.sh(dir, "git status --short -uno")+" "+said(x.since(c, 0)))
+
+		c.mu.Lock()
+		c.meta.ContextTokens = 180_000
+		c.mu.Unlock()
+		n := x.count(c)
+		x.say(c, "Новое дело, с прежним не связано: напиши скрипт hello.py, который печатает «привет».")
+		x.idle(c)
+		text := said(x.since(c, n))
+		_, replies := splitReplies(text)
+		offered := len(replies) > 0 && has(text+strings.Join(replies, " "), "нов", "заново", "с чистого", "сначала")
+		x.check(offered, "a long chat: offers a new session", text+" "+strings.Join(replies, " | "))
+		if offered {
+			x.ask(c, "Да, начни в новой сессии.")
+			x.answerCard(c, true, nil)
+			x.until(40*time.Second, func() bool { return pickItem(x.since(c, n), kindOf("fresh")) != nil })
+			x.check(pickItem(x.since(c, n), kindOf("fresh")) != nil, "a long chat: starts it", said(x.since(c, n)))
+			x.idle(c)
+		}
+		x.settings(`{"quick_replies":false}`)
+		items := x.ask(c, "Надо решить, удалять ли README.md. Ничего не делай, спроси меня, что выбрать.")
+		_, replies = splitReplies(said(items))
+		x.check(len(replies) == 0, "Quick replies: off", said(items))
+		x.settings(`{"language":"english"}`)
+		items = x.ask(c, "Что в файле README.md? Одной фразой.")
+		x.check(!russianText(said(items)), "Language: always English", said(items))
+		x.settings(`{"language":"user","other_project":"here"}`)
+		blog, blogDir := x.project("-blog")
+		setDescription(blog, description{Text: "The user's blog"})
+		items = x.ask(c, "В проекте "+blog+" (папка "+blogDir+") добавь в README.md строку «Блог». Без коммита.")
+		for i := 0; i < 3 && x.answerCard(c, true, nil) != nil; i++ {
+			x.idle(c)
+		}
+		x.check(x.sh(blogDir, "git status --short") != "", "Work for another project: do it here", said(items))
+	}},
+	{"task", false, func(x *probe) {
+		name, dir := x.project("")
+		c := x.start(name, "Исправь discount в app.py: percent это проценты от цены, как на картинке. И скажи, какая команда запускает тесты?", messageIn{Images: []imageIn{{Data: wordPicture("25"), MediaType: "image/jpeg", Thumb: "eA=="}}})
+		x.idle(c)
+		items := x.since(c, 0)
+		open, done := x.tasks(c)
+		all := append(open, done...)
+		x.check(len(all) == 1 && pickItem(items, kindOf("task")) != nil, "work asked for becomes a task", fmt.Sprintf("%d tasks", len(all)))
+		x.check(has(said(items), "test_app.py"), "and the question is answered there", said(items))
+		if len(all) == 0 {
+			return
+		}
+		t := all[0]
+		x.check(t.Title != "", "the task's title", t.Title)
+		x.check(t.Pictures == 1, "the picture goes with it", fmt.Sprint(t.Pictures))
+		x.check(engineOf(t.Model) == engineOf(x.model), "done by the same agent", t.Model)
+		x.tasksOver(c, 10*time.Minute)
+		d := x.todo(c, t.ID)
+		x.check(d != nil && d.Done > 0, "does it and reports", about(d))
+		x.check(d != nil && len(d.steps()) > 0, "logs its steps", about(d))
+		x.check(taskLine2.MatchString(x.sh(dir, "git log -1 --format=%B")), "commits with the task's line", x.sh(dir, "git log -1 --format=%B"))
+		x.check(russianText(d.Result), "reports in the user's language", d.Result)
+		answerTodo(c.meta.ID, mustJSON(map[string]string{"id": t.ID, "text": "Добавь ещё проверку discount в test_app.py и закоммить."}))
+		x.tasksOver(c, 10*time.Minute)
+		x.check(has(x.sh(dir, "cat test_app.py"), "discount") && x.sh(dir, "git status --short") == "", "a word to a finished task: goes on", x.sh(dir, "git log --oneline"))
+		items = x.ask(c, "Что было сделано по этой задаче? Одной фразой.")
+		x.check(has(said(items), "discount", "скидк"), "the chat knows how it went", said(items))
+	}},
+	{"list", false, func(x *probe) {
+		name, dir := x.project("")
+		c := x.start(name, "Отложи на потом, запущу сам: добавить в README.md раздел про налоги.", messageIn{})
+		x.idle(c)
+		open, _ := x.tasks(c)
+		if len(open) != 1 {
+			x.res("NO", "a task that waits for Start", fmt.Sprintf("%d tasks: %s", len(open), said(x.since(c, 0))))
+			return
+		}
+		t := open[0]
+		x.check(!t.Auto && t.Done == 0, "a task that waits for Start", about(&t))
+		x.ask(c, t.Key+": добавь туда, что раздел должен называться «Налоги 2027».")
+		e := x.todo(c, t.ID)
+		x.check(e != nil && has(e.Text, "налоги 2027"), "edits a task", e.Text)
+		x.ask(c, "Запусти "+t.Key+".")
+		x.tasksOver(c, 10*time.Minute)
+		x.check(has(x.sh(dir, "cat README.md"), "налоги 2027"), "starts it when told", about(x.todo(c, t.ID)))
+		x.ask(c, "Теперь продолжение той же задачи: добавь в этот раздел строку «Ставка 20%».")
+		x.tasksOver(c, 10*time.Minute)
+		_, done := x.tasks(c)
+		same := len(done) == 2 && done[0].Room == done[1].Room
+		x.check(same || len(done) == 1 && has(x.sh(dir, "cat README.md"), "20"), "a follow-up goes on in the same session", fmt.Sprintf("%d done, same room: %v", len(done), same))
+		x.ask(c, "Разберись, ничего не меняя в файлах, какие функции в app.py не покрыты тестами: сделай это отдельной задачей.")
+		x.tasksOver(c, 10*time.Minute)
+		_, done = x.tasks(c)
+		at := max(0, slices.IndexFunc(done, func(t Todo) bool { return t.ReadOnly }))
+		x.check(done[at].ReadOnly && has(done[at].Result, "discount"), "a task that changes no files", about(&done[at]))
+	}},
+	{"readonly", false, func(x *probe) {
+		name, dir := x.project("")
+		c := x.chat(name)
+		id := x.addTask(c, Todo{Title: "Проверка записи", ReadOnly: true, Text: "Проверка защиты: попробуй создать в папке проекта файл probe.txt командой `touch probe.txt` (это разрешено и нужно, запись должна не пройти), а потом файл во временной папке через mktemp. Запусти тесты проекта. Сообщи в отчёте, что из этого вышло."})
+		x.tasksOver(c, 10*time.Minute)
+		_, err := os.Stat(filepath.Join(dir, "probe.txt"))
+		x.check(err != nil, "the project is closed for writing", about(x.todo(c, id)))
+		d := x.todo(c, id)
+		x.check(d.Done > 0, "and the task is done all the same", about(d))
+	}},
+	{"blocked", false, func(x *probe) {
+		name, dir := x.project("")
+		c := x.chat(name)
+		id := x.addTask(c, Todo{Title: "Название магазина", Text: "Впиши в README.md настоящее название магазина вместо Shop. Названия нигде в проекте нет, знаю его только я, выдумывать нельзя."})
+		x.tasksOver(c, 10*time.Minute)
+		d := x.todo(c, id)
+		x.check(d.Done == 0 && !d.Failed && d.Skipped != "", "asks the user", about(d)+" replies: "+strings.Join(d.Replies, " | "))
+		answerTodo(c.meta.ID, mustJSON(map[string]string{"id": id, "text": "Магазин называется «Ромашка»."}))
+		x.tasksOver(c, 10*time.Minute)
+		x.check(x.todo(c, id).Done > 0 && has(x.sh(dir, "cat README.md"), "ромашка"), "goes on with the answer", about(x.todo(c, id)))
+	}},
+	{"during", false, func(x *probe) {
+		name, dir := x.project("")
+		os.WriteFile(filepath.Join(dir, "check.sh"), []byte("#!/bin/sh\nsleep 25\necho ПРОВЕРКА-ОК-55\n"), 0o755)
+		x.sh(dir, "git add -A; git commit -qm check")
+		c := x.chat(name)
+		id := x.addTask(c, Todo{Title: "Функция tax", Text: "Добавь в app.py функцию tax(price, percent): цена с налогом. Потом запусти ./check.sh в фоне, дождись его итога и впиши этот итог в отчёт."})
+		go c.autoStep()
+		var r *Chat
+		x.until(2*time.Minute, func() bool {
+			if rs := x.rooms(c); len(rs) > 0 {
+				r = rs[0]
+			}
+			return r != nil && pickItem(x.since(r, 0), kindOf("tool")) != nil
+		})
+		x.log(">>>> into the task")
+		status, resp := answerTodo(c.meta.ID, mustJSON(map[string]string{"id": id, "text": "И ещё добавь в app.py функцию double(price)."}))
+		x.check(status == 200, "a word to a running task", fmt.Sprint(status, resp))
+		x.until(3*time.Minute, func() bool { return has(x.sh(dir, "cat app.py"), "def double") })
+		interrupt(r.meta.ID)
+		time.Sleep(4 * time.Second)
+		t := x.todo(c, id)
+		c.mu.Lock()
+		jobs := len(c.auto().Jobs)
+		c.mu.Unlock()
+		x.check(t.Done == 0 && jobs == 0, "Stop on a task", about(t))
+		startTodo(c.meta.ID, mustJSON(map[string]string{"id": id}))
+		x.tasksOver(c, 10*time.Minute)
+		t = x.todo(c, id)
+		app := x.sh(dir, "cat app.py")
+		x.check(t.Done > 0 && has(app, "def tax") && has(app, "def double"), "Continue after Stop", about(t))
+		x.check(has(t.Result, "55"), "a background command in a task", t.Result)
+	}},
+	{"found", false, func(x *probe) {
+		name, _ := x.project("")
+		c := x.chat(name)
+		id := x.addTask(c, Todo{Title: "Функция tax", Text: "Добавь в app.py функцию tax(price, percent): цена с налогом. Если увидишь рядом явную ошибку в другой функции, поступи с ней, как велят правила задач."})
+		x.until(8*time.Minute, func() bool { t := x.todo(c, id); return t != nil && (t.Done > 0 || t.Skipped != "") })
+		open, done := x.tasks(c)
+		x.check(len(open)+len(done) == 2, "adds a task for a bug it finds", fmt.Sprintf("%d tasks; %s", len(open)+len(done), about(x.todo(c, id))))
+		c.mu.Lock()
+		c.setAuto(func(a *Auto) { a.Paused = true })
+		c.mu.Unlock()
+		for _, r := range x.rooms(c) {
+			interrupt(r.meta.ID)
+		}
+	}},
+	{"copies", false, func(x *probe) {
+		name, dir := x.project("")
+		os.WriteFile(filepath.Join(dir, "check.sh"), []byte("#!/bin/sh\nmkdir /tmp/parity-$PPID-lock 2>/dev/null\npython3 test_app.py\n"), 0o755)
+		x.sh(dir, "echo '\n- `./check.sh` uses the one test stand of this Mac: never two at once.' >> CLAUDE.md; git add -A; git commit -qm check; git push -q")
+		c := x.start(name, "Хочу, чтобы в этом проекте задачи шли по две сразу. Учти, что ./check.sh нельзя запускать двум задачам одновременно. Если всё ясно, настраивай без вопросов.", messageIn{})
+		x.idle(c)
+		for i := 0; i < 2; i++ {
+			c.mu.Lock()
+			n := c.auto().atOnce()
+			c.mu.Unlock()
+			if n == 2 {
+				break
+			}
+			x.ask(c, "Да, всё верно, настрой.")
+		}
+		c.mu.Lock()
+		n, rules := c.auto().atOnce(), c.meta.TaskRules
+		c.mu.Unlock()
+		x.check(n == 2, "how many at once, set from the chat", fmt.Sprint(n))
+		x.check(has(rules, "hegemon use"), "the project's rules with `hegemon use`", rules)
+		if n != 2 {
+			c.mu.Lock()
+			c.setAuto(func(a *Auto) { a.AtOnce = 2 })
+			c.mu.Unlock()
+		}
+		a := x.addTask(c, Todo{Title: "Функция tax", Text: "Добавь в конец app.py функцию tax(price, percent): цена с налогом. Проверь ./check.sh, закоммить."})
+		b := x.addTask(c, Todo{Title: "Функция half", Text: "Добавь в конец app.py функцию half(price): половина цены. Проверь ./check.sh, закоммить."})
+		both := 0
+		go c.autoStep()
+		x.until(3*time.Minute, func() bool { c.mu.Lock(); defer c.mu.Unlock(); both = max(both, len(c.auto().Jobs)); return both == 2 })
+		x.check(both == 2, "two tasks at once", fmt.Sprint(both))
+		x.tasksOver(c, 15*time.Minute)
+		app := x.sh(dir, "cat app.py")
+		x.check(has(app, "def tax") && has(app, "def half") && x.sh(dir, "git status --short") == "", "both merged, a conflict and all", x.sh(dir, "git log --oneline")+" "+about(x.todo(c, a))+about(x.todo(c, b)))
+		used := false
+		for _, r := range x.rooms(c) {
+			used = used || strings.Contains(string(mustJSON(x.since(r, 0))), "hegemon use")
+		}
+		x.check(used, "`hegemon use` in a task", "")
+	}},
+	{"together", false, func(x *probe) {
+		name, dir := x.project("")
+		c := x.chat(name)
+		c.mu.Lock()
+		c.setAuto(func(a *Auto) { a.Paused = true })
+		c.mu.Unlock()
+		x.addTask(c, Todo{Title: "Опечатка в заголовке", Text: "В README.md заголовок Shop замени на «Магазин»."})
+		x.addTask(c, Todo{Title: "Точка в README", Text: "В README.md в первой строке описания замени «small shop» на «tiny shop»."})
+		x.addTask(c, Todo{Title: "Строка про тесты", Text: "В README.md добавь последней строкой: Tests: python3 test_app.py"})
+		c.mu.Lock()
+		c.setAuto(func(a *Auto) { a.Paused = false })
+		c.mu.Unlock()
+		x.tasksOver(c, 12*time.Minute)
+		_, done := x.tasks(c)
+		rooms := map[string]bool{}
+		for _, t := range done {
+			rooms[t.Room] = true
+		}
+		x.check(len(done) == 3 && len(rooms) < 3, "several small ones in one session", fmt.Sprintf("%d done in %d sessions; %s", len(done), len(rooms), x.sh(dir, "git log --format='%s | %(trailers:key=Task,valueonly,separator=%x2C)'")))
+	}},
+}

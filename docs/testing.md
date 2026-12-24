@@ -24,6 +24,9 @@ In the queue's tests (`autoRig`) `autoQuiet` keeps its real 20 s: with 0, a left
 could nudge Claude between a turn's end and the queue hearing of it (flaky `TestAutoErrors`, Dec 24).
 A turn that ended without a report is made old with `r.quiet()`.
 
+`TestParity` (`backend/parity_live_test.go`) goes through what Hegemon can do with a real agent, on scratch projects: what works with which is in `docs/parity.md`, with how to run it.
+Its binary has to be named `*.test`: else the guard hook runs it for every command of an agent (`selfCommand`).
+
 Debug launch args (Debug builds only): `-pairLink <link>`, `-openChat <id>|draft:<project>`,
 `-demoKeyboard YES` (opens then closes the keyboard, for recording), `-demoPaste <text>` (the pairing screen's field filled; the app must be unpaired), `-demoPicker YES` (keyboard,
 then the attach panel, then closes it), `-demoAttach YES` (two generated pictures in the composer; `-demoFile YES` adds a text file,

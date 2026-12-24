@@ -421,6 +421,14 @@ func (c *Chat) send(in messageIn) (status int, resp any) {
 			}
 		}()
 	}
+	if c.meta.Engine != "" && strings.TrimSpace(in.Text) == "/clear" { // Claude Code has it itself
+		if c.busy() {
+			return 409, errBody("It's working: stop it first")
+		}
+		c.put(&Item{ID: itemID, Kind: "user", Text: in.Text, State: "sent"})
+		c.startOver()
+		return 200, map[string]any{"ok": true, "id": itemID}
+	}
 	if c.meta.Engine == "opencode" {
 		return c.ocSend(itemID, in, paths)
 	}
@@ -725,7 +733,7 @@ func resetChat(id string) (int, any) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.busy() {
-		return 409, errBody("Claude is working: stop it first")
+		return 409, errBody("It's working: stop it first")
 	}
 	c.freshTask = ""
 	c.startOver()

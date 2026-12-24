@@ -344,7 +344,7 @@ func deleteTodo(id, todo string) (int, any) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if i := c.todoAt(todo); i >= 0 && c.todos[i].Running {
-		return 409, errBody("Claude is working on this task: stop it first")
+		return 409, errBody("It's being worked on: stop it first")
 	}
 	for i, t := range c.doneTodos {
 		if t.ID == todo {

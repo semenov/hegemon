@@ -147,6 +147,7 @@ func (c *Chat) moveRooms() {
 		if r := getChat(t.Room); r != nil {
 			r.mu.Lock()
 			from := r.projectDir()
+			r.letGo() // opened again in the new folder
 			r.meta.Project, r.meta.Idea = c.meta.Project, c.meta.Idea
 			r.movedFrom(from)
 			r.scheduleSave()
@@ -187,7 +188,7 @@ func sayInRoom(r *Chat, in messageIn) (int, any) {
 	}
 	if !running {
 		if len(in.Images)+len(in.Files)+len(in.Secrets) > 0 {
-			return 400, errBody("Only text can be added to a task Claude isn't working on")
+			return 400, errBody("Only text can be added to a task nobody is working on yet")
 		}
 		return answerTodo(of, mustJSON(map[string]string{"id": task, "text": in.Text}))
 	}

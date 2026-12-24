@@ -53,7 +53,7 @@ Let's wait a minute, say". A task works for tens of minutes in one turn, so it w
   (`Chat.down`): "Stopped" and the like came in by that. After the start (`goOnAfterRestart`), on any engine:
   - an answer cut off: "Go on.", from "After a restart", with a note to Claude or Codex on what happened;
   - a message not taken yet is sent again as it was, with its pictures, files and secrets, under its own id; into an answer cut off, with that note;
-  - Claude's turn is over but it waited for a command in the background: told that the command is gone. Not Codex: nothing wakes it anyway;
+  - the turn is over but it waited for a command in the background: told that the command is gone (Codex too since it's woken by one, hgm-u5tgxu);
   - `/compact` is done anew; after Stop nothing goes on; a question to the user is asked again.
 - A task is the queue's to go on with, as before ("Go on with the task.", some 20-30 s after the start); only the user's words to it that weren't taken are sent again here.
   - **A restart is no silence** (Dec 24: after the third one in two hours a gremlin task that calmly waited in the background was failed, "ended it

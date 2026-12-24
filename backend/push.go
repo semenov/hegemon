@@ -197,8 +197,13 @@ func (n pushNote) in(lang string) pushNote {
 	return n
 }
 
+var onNotify func(pushNote) // the live comparison of agents looks at what would be sent (parity_live_test.go)
+
 // notify sends to every phone with a token, in the background.
 func notify(n pushNote) {
+	if onNotify != nil {
+		onNotify(n)
+	}
 	s := pushSender()
 	if s == nil {
 		return
@@ -249,13 +254,7 @@ func (c *Chat) notifyAnswer(turn *Item) {
 		body, short = "Error: "+turn.Error, "An error"
 	} else {
 		if _, replies := splitReplies(c.lastAnswer()); len(replies) > 0 {
-			short, asks = "Claude has a question", true
-			if c.meta.Engine == engineCodex {
-				short = "Codex has a question"
-			}
-			if c.meta.Engine == engineAntigravity {
-				short = "Antigravity has a question"
-			}
+			short, asks = agentName(c.meta.Engine)+" has a question", true
 		}
 		body = pushPreview(c.lastAnswer())
 		if body == "" {

@@ -140,8 +140,8 @@ func backfillCompacts() {
 	}
 }
 
-// freshText is the "fresh" item's: Start fresh or /clear began a new Claude session there.
-const freshText = "New session: Claude starts fresh"
+// freshText is the "fresh" item's: Start fresh or /clear began a new session there.
+const freshText = "New session: it starts fresh"
 
 // backfillFresh turns the "New session" notices of chats from before into fresh items, once, at
 // startup, so the history above them folds too.

@@ -97,8 +97,8 @@ func (c *Chat) ocInstructions() string {
 	parts := []string{ocPrompt, secretsPrompt, foldersPrompt}
 	if c.isRoom() {
 		parts[0] = ocTaskPrompt
-	} else if tasks := strings.TrimSpace(c.tasksPart()); tasks != "" {
-		parts = append(parts, tasks)
+	} else {
+		parts = append(parts, c.chatRules(told))
 	}
 	if !told.Plain && !c.isRoom() { // a task's messages have none, its rules say
 		parts = append(parts, repliesPrompt)

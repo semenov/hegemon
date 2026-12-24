@@ -472,9 +472,10 @@ func (c *Chat) cxCompleted(x *cxItem, turn string) {
 			cp.Bg = &b
 		}
 		c.put(&cp)
+		c.showPicture(&cp)
 		if cp.Bg != nil {
 			c.lastUse = time.Now()
-			if c.isRoom() {
+			if c.isRoom() || x.Exit == nil || *x.Exit >= 0 { // the user's own Stop needs no answer in a chat
 				var in struct {
 					Command string `json:"command"`
 				}
@@ -586,6 +587,7 @@ func (c *Chat) cxTurnEnded(p *cxParams) {
 			turn.Error, c.cx.signed = cxSignedOut, true
 		}
 	}
+	s, signed := c.cx.srv, c.cx.signed // cxClose and a fresh start below forget them
 	stopped := p.Turn.Status == "interrupted"
 	if stopped && !c.cx.stopping {
 		stopped, turn.Error = false, "Codex's automatic review turned down several steps in a row"
@@ -631,16 +633,16 @@ func (c *Chat) cxTurnEnded(p *cxParams) {
 				go of.roomTurnEnded(c.meta.Task, turn.Error, stopped)
 			}
 		} else {
-			if !stopped && !empty {
-				c.notifyAnswer(turn)
-			}
-			go c.autoStep()
+			c.turnOver(turn, stopped)
 		}
 	}
 	c.emitMeta()
 	c.emitState()
 	c.scheduleSave()
-	if s := c.cx.srv; c.cx.signed {
+	if s == nil {
+		return
+	}
+	if signed {
 		go s.signedOut()
 	} else {
 		go func() {

@@ -28,8 +28,8 @@
   $0.00005 a call, its cost added to the turn; what it won't allow, or can't decide, is an ask
   card on the phone with its reason (the card names the model, not "Claude"). A chat on Go has its gate on Go too (below). The gate gets the whole command from the tool item: opencode's permission resources are the command split at `&&` and `|`, and a bare `brew info` out of context looked worth asking about. Its job is narrow (the user, Dec 10): stop credential leaks and destructive
   or irreversible steps; web servers, on 0.0.0.0 too, and stopping the project's own processes
-  go ahead. `TOWER_GATE_LIVE=1 go test -run TestGateLive` asks it about eleven commands (`=go`: on the subscription). Pictures go to it since Dec 24 (`files` of the prompt, `file://`). Not yet: rename (it'd move the
-  folder under the session). Instead of the 5-hour ring an OpenCode chat's button is `BalanceCoin`: a capsule with a coin and
+  go ahead. `TOWER_GATE_LIVE=1 go test -run TestGateLive` asks it about eleven commands (`=go`: on the subscription). Pictures go to it since Dec 24 (`files` of the prompt, `file://`). A project is renamed as with Claude (since hgm-u5tgxu,
+  Dec 24): the session is moved to the new folder (`/move`, `ocOpen`) and told of it once (`movedWord`). Instead of the 5-hour ring an OpenCode chat's button is `BalanceCoin`: a capsule with a coin and
   the dollars left (the user picked it from four drafts, after rejecting a tank filled against the
   credits ever bought: that total grows with each top-up, so the level meant nothing). The coin's
   color is the runway at this week's pace (`Balance.runwayDays`): mint two weeks or more, yellow
@@ -100,7 +100,7 @@
   Claude is told to use it (`backgroundPrompt`, appended to the system prompt; the user asked,
   Dec 20): anything it expects to run over two minutes goes to the background with readable
   progress (unbuffered, no `| tail`), the turn ends so the user can chat, and asked how it's
-  going it reads the output. Claude chats only. The server's own restart waits for
+  going it reads the output. The other engines have words of their own for it (`cxBackgroundPrompt`; `docs/parity.md` says how each does). The server's own restart waits for
   background tasks (docs/restart.md); the script's doesn't (`waitIdle` looks at turns): they're cut off, and Claude is told after the start (`cut.go`).
   While they run (`backend/background_live.go`, `Views/Background.swift`; the user asked, Dec 23, for a better place for them, and
   that a returned turn not count as a finished session):
@@ -166,7 +166,9 @@ codex-cli 0.153.4, the tasks with 0.180.0, which the chats pass on too.
   read through `project_doc_fallback_filenames`, `~/.claude/CLAUDE.md` is put into the instructions.
 - `turn/start` during a turn steers it; taken is a `userMessage` with our `clientId`. One queued when the turn is interrupted is
   lost, so `cxResend` sends it again. `turn/interrupt` leaves commands running: we end them. A command that outlives its turn goes on as a
-  background one with Stop, but **Codex isn't woken when it ends** (in a task our server tells it, `cxWake`).
+  background one with Stop, but Codex itself isn't woken when it ends, so our server tells it, in a chat since
+  hgm-u5tgxu too (`cxWake`; `cxTell` starts a turn with a note and no message of the user's). It has to know that: told only that nothing wakes it, Luna started the command with `nohup … &`,
+  which the app doesn't see at all. One ended by the user's Stop wakes nobody in a chat.
 - `hegemon secret` works in the sandbox (its folder is writable), the commands that ask the server too, over the socket now that the
   network is open; where it's closed the question goes by mail, as a file into `state/mail` (`HEGEMON_MAIL`, `askLocal`, `serveMail`).
 - Limits: `account/rateLimits/read` after each turn, `codex-limits.json`, sent with the list (`codex`): the ring in a Codex chat, its panel,
@@ -175,9 +177,13 @@ codex-cli 0.153.4, the tasks with 0.180.0, which the chats pass on too.
   signed out: run `codex login`…", and the server is started anew for the next message, since it keeps the login it began with.
 - **Work becomes tasks in Codex chats too** (the user, Dec 24: "Yes, do it as with Claude"; hgm-nydhu2): the same `tasksPart()`, so it files
   tasks and answers questions itself. Below, "Tasks from a chat on Codex".
-- Off, as for OpenCode: the default model in the settings (Claude's only). Not told either: `placePrompt` (work for another project and
-  `hegemon handoff`, a new task in a long chat and `hegemon fresh`, what the Planning chat is for); the user hasn't been asked about it.
-  Not shown: subagents' steps. MCP forms and links are declined. The compact's summary isn't on the Mac with the real model (OpenAI
+- **Its question tool** (`request_user_input` → the AskUserQuestion card) is in Codex's plan mode only, unless `features.default_mode_request_user_input` is on (`cxThread`, for chats; a task asks by its report).
+  Codex calls the feature "under development" (0.180.0): if the cards stop coming after an update, look there first (`TOWER_PARITY=cx:gpt-5.6-luna TOWER_PARITY_ONLY=question`).
+- **What a chat's place is** (`placePrompt`: work for another project and `hegemon handoff`, a new task in a long chat and `hegemon fresh`, what Planning is for) Codex, OpenCode and
+  Antigravity are told since hgm-u5tgxu (`chatRules`, `longWord`); a thread from before gets it once as a note (`placeRev`). `hegemon fresh` was taken but nothing came of it on these three: the turn's
+  end now goes through `turnOver` on all. A change in the settings is said to OpenCode and Antigravity in words too (`changedWord`): with the new instructions alone DeepSeek went on with quick replies after they were turned off.
+- **The server went down with a Codex chat** whose turn failed with "load workspace requirements": the chat lets the app-server go there, and the limits were then asked of nothing (Dec 24, seen in `TestParity`; `TestCodexTurnEndsWithoutServer`).
+- Off, as for OpenCode: the default model in the settings (Claude's only). Not shown: subagents' steps. MCP forms and links are declined. The compact's summary isn't on the Mac with the real model (OpenAI
   encrypts it): the card says so, and a handoff then takes the messages from before that compact too.
 - **Marks for its desktop app** (`codex_text.go`, hgm-cjrax7): the skills Codex brings demand `:codex-file-citation{path="…" purpose="output"}`
   for a file it made (`source` with `page_number`, `slide_number`, `sheet`, `range`, `label` for a place in one). `cxShown` makes it an

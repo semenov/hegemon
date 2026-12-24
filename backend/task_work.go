@@ -42,7 +42,7 @@ const (
 	maxClaudeTasks = 10
 )
 
-const justStarting = "Claude is just starting on this task: try again in a moment"
+const justStarting = "The work on it is just starting: try again in a moment"
 
 // asked: the user has just asked for this one, by Start or an answer.
 func (t Todo) asked() bool { return t.Go || t.Answer != "" }

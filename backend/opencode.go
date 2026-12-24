@@ -97,6 +97,8 @@ type ocServer struct {
 	gone       chan struct{} // closed when it has ended
 	mu         sync.Mutex
 	chats      map[string]*Chat // by session; a subagent's session is its chat's
+	windows    map[string]int   // how much context a model takes, by "provider/id" (window)
+	asked      time.Time        // when they were asked for
 }
 
 var (
@@ -292,6 +294,32 @@ func (s *ocServer) chat(sid string) *Chat {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.chats[sid]
+}
+
+// window is how much context the model takes, 0 till OpenCode has said. It's asked beside: this is called with
+// a chat's lock held.
+func (s *ocServer) window(model string) int {
+	if s == nil {
+		return 0
+	}
+	ref := ocModelRef(model)
+	key := fmt.Sprint(ref["providerID"], "/", ref["id"])
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if n := s.windows[key]; n > 0 || time.Since(s.asked) < 10*time.Second {
+		return n
+	}
+	s.asked = time.Now()
+	go func() {
+		list, _ := s.models()
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		s.windows = map[string]int{}
+		for _, m := range list {
+			s.windows[m.Provider+"/"+m.ID] = m.Limit.Context
+		}
+	}()
+	return 0
 }
 
 func (s *ocServer) forget(c *Chat) {
@@ -648,10 +676,11 @@ func (c *Chat) ocEvent(t string, d *ocData) {
 			}
 		}
 		c.put(&cp)
+		c.showPicture(&cp)
 	case "session.step.ended":
 		c.ocCost += d.Cost // nothing for the Go subscription
 		if d.Tokens != nil {
-			c.setContext(d.Tokens.Input+d.Tokens.Cache.Read+d.Tokens.Cache.Write+d.Tokens.Output, 0)
+			c.setContext(d.Tokens.Input+d.Tokens.Cache.Read+d.Tokens.Cache.Write+d.Tokens.Output, c.oc.srv.window(c.meta.Model))
 			c.state.OutputTokens += d.Tokens.Output
 		}
 	case "session.compaction.started":
@@ -719,18 +748,12 @@ func (c *Chat) ocTurnEnded(t string, d *ocData) {
 		c.setStatus("thinking", "")
 	} else {
 		c.setStatus("idle", "")
-		if turn.Error != "" || t == "session.execution.interrupted" {
-			c.dropFresh()
-		}
 		if c.isRoom() {
 			if of := getChat(c.meta.Of); of != nil {
 				go of.roomTurnEnded(c.meta.Task, turn.Error, stopped)
 			}
 		} else {
-			if t != "session.execution.interrupted" && !empty {
-				c.notifyAnswer(turn)
-			}
-			go c.autoStep()
+			c.turnOver(turn, t == "session.execution.interrupted")
 		}
 	}
 	c.emitMeta()
@@ -741,6 +764,7 @@ func (c *Chat) ocTurnEnded(t string, d *ocData) {
 // ocSend sends a message to the chat's opencode session, starting the server and the session
 // if need be. Caller holds c.mu.
 func (c *Chat) ocSend(itemID string, in messageIn, paths []string) (int, any) {
+	session, was := c.meta.Session, c.meta.Told
 	s, err := c.ocOpen()
 	if err != nil {
 		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: err.Error(), State: "error"})
@@ -757,8 +781,10 @@ func (c *Chat) ocSend(itemID string, in messageIn, paths []string) (int, any) {
 	if len(in.secretIDs) > 0 {
 		text = secretsNote(in.secretIDs) + "\n\n" + text
 	}
-	if in.note != "" {
-		text = in.note + "\n\n" + text
+	for _, s := range []string{in.note, c.changedWord(session, was), c.movedWord(), c.longWord(in)} {
+		if s != "" {
+			text = s + "\n\n" + text
+		}
 	}
 	c.ocForget()
 	var refs []FileRef
@@ -799,7 +825,7 @@ func (c *Chat) ocSend(itemID string, in messageIn, paths []string) (int, any) {
 		return 500, errBody("couldn't reach OpenCode: " + err.Error())
 	}
 	c.ocInbox[msg.ID] = itemID
-	c.meta.Handoff, c.meta.TasksTold = "", tasksTold
+	c.meta.Handoff, c.meta.MovedFrom, c.meta.TasksTold = "", "", tasksTold
 	c.meta.Updated = time.Now()
 	c.lastUse = time.Now()
 	if !c.busy() {
@@ -944,12 +970,6 @@ func (c *Chat) ocPermission(s *ocServer, session string, raw json.RawMessage) {
 	c.put(ask)
 	c.setStatus("waiting", "Waiting for you")
 	notifyWaiting(c, ask)
-}
-
-func (c *Chat) engine() string {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.meta.Engine
 }
 
 // lastRequest is the user's latest message, for the gate. Caller holds c.mu.

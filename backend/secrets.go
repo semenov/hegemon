@@ -188,7 +188,7 @@ func moveSecrets(from, to string) {
 // secretsNote tells Claude about the secrets that came with a message.
 func secretsNote(ids []string) string {
 	bin := "hegemon"
-	if self, err := os.Executable(); err == nil {
+	if self := selfCommand(); self != "" {
 		if p, err := exec.LookPath(bin); err != nil || realPath(p) != realPath(self) {
 			bin = "'" + self + "'" // a test server's own
 		}

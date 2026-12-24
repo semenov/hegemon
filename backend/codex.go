@@ -152,8 +152,8 @@ func cxStart() (*cxServer, error) {
 
 // cxGuard is the hook as command-line settings, trusted once we know how.
 func cxGuard() []string {
-	exe, err := os.Executable()
-	if err != nil || strings.HasSuffix(exe, ".test") { // it would run the tests again
+	exe := selfCommand()
+	if exe == "" {
 		return nil
 	}
 	cmd := "'" + strings.ReplaceAll(exe, "'", `'\''`) + "' guard"
@@ -411,7 +411,17 @@ type cxChat struct {
 }
 
 // cxPrompt is what Codex is told beside what every engine is.
-const cxPrompt = `You work in Hegemon: the user reads the chat on a phone and is often away from the Mac. ` + cxAccessPrompt + ` A command left running when your turn ends goes on, but nothing wakes you when it finishes: wait for what you need, and say so if you leave something running.`
+const cxPrompt = `You work in Hegemon: the user reads the chat on a phone and is often away from the Mac. ` + cxAccessPrompt + ` ` + cxBackgroundPrompt + ` ` + cxAskPrompt
+
+// cxBackgroundPrompt: only a command Codex itself still holds when its turn ends is seen by us (cxLeave): one
+// sent off with nohup shows nowhere, and nobody hears of its end.
+const cxBackgroundPrompt = `A command you expect to take more than two minutes (a build, tests, a download, a server) goes on in the background: start it as an ordinary command, never with nohup, & or a redirect of its output to a file; once it's running and there's nothing else to do, end your turn without waiting for it or looking at it again. The user sees it and its output in the app and can write to you meanwhile, and you're told when it ends.`
+
+// cxAskPrompt is for its question tool, which it has only in threads we opened with it (cxThread).
+const cxAskPrompt = `When you need the user to choose between options in the middle of the work, ask with the request_user_input tool: they see it as a card and answer with a tap.`
+
+// cxHerePrompt: told that work goes into tasks, GPT made one of what the user asked to do "right here, not as a task" (Dec 24).
+const cxHerePrompt = `When the user says to do something right here in the chat, or not as a task, do it here yourself, a change in the files too.`
 
 // cxAccessPrompt is what it may do and who decides on the rest; cxAccessNote tells it to the chats from before.
 const cxAccessPrompt = `Your commands run in a sandbox: they read everywhere, write in the project's folder, temporary folders and the build tools' caches, and the network is open: download packages and call services as the work needs, without asking. An open network is no permission by itself: nothing paid, irreversible or public that the user didn't ask for. .git is closed for writing. For a command that needs more than the sandbox gives (git add, git commit, git push and all else that changes .git, installing outside the project, a build tool with a sandbox of its own), ask for approval at once instead of trying it without, for a whole step rather than for each piece of it; the justification is one plain sentence on what it's for, in the language you write to the user in. The request goes with the command: don't ask the user for it in words. An automatic reviewer decides, not the user. What it turns down the user sees on the phone as a card with Allow and Don't allow: don't try it again and don't look for a way around it, do what doesn't depend on it, then end your turn and say in a sentence what waits for their decision. If they allow it, you're told so.`
@@ -426,9 +436,7 @@ func (c *Chat) cxInstructions(told choices) string {
 		parts[0] = cxTaskPrompt
 	}
 	if !c.isRoom() { // a task's rules come with it
-		if tasks := strings.TrimSpace(c.tasksPart()); tasks != "" {
-			parts = append(parts, tasks)
-		}
+		parts = append(parts, c.chatRules(told))
 	}
 	if !told.Plain {
 		parts = append(parts, repliesPrompt)
@@ -447,14 +455,21 @@ func (c *Chat) cxInstructions(told choices) string {
 
 func codexHome() string { return envOr("CODEX_HOME", filepath.Join(homeDir, ".codex")) }
 
-// cxChoices are the settings a Codex chat is told of: how it writes, and whether work becomes tasks.
+// cxChoices are the settings a chat on another engine than Claude is told of.
 // Caller holds c.mu.
 func (c *Chat) cxChoices() choices {
-	return choices{Plain: c.choices().Plain, Work: c.choices().Work, Language: languageOf(settings())}
+	return choices{Here: c.choices().Here, Plain: c.choices().Plain, Work: c.choices().Work, Language: languageOf(settings())}
 }
 
 func (c *Chat) cxNotes(told, now choices) string {
 	var out []string
+	if told.Here != now.Here {
+		if now.Here {
+			out = append(out, hereChoice)
+		} else {
+			out = append(out, "Work that belongs to another project: offer to move it to that project's chat before you start on it, as you were told at first.")
+		}
+	}
 	if told.Plain != now.Plain {
 		if now.Plain {
 			out = append(out, "Quick replies are off: don't end messages with the list of possible replies (the items with an arrow). Ask in plain text.")
@@ -497,6 +512,9 @@ func (c *Chat) cxThread() map[string]any {
 	}
 	p := map[string]any{"cwd": c.projectDir(), "model": strings.TrimPrefix(c.meta.Model, cxPrefix),
 		"approvalPolicy": "on-request", "approvalsReviewer": "auto_review", "sandbox": "workspace-write", "config": cfg}
+	if !c.isRoom() { // its question tool; Codex itself has it only in its plan mode yet (0.180.0)
+		cfg["features.default_mode_request_user_input"] = true
+	}
 	if c.isRoom() && c.meta.ReadOnly {
 		c.cxReadOnly(p, cfg)
 	}
@@ -650,11 +668,16 @@ func (c *Chat) cxSend(itemID string, in messageIn, paths []string) (int, any) {
 	if in.note != "" {
 		input = append(input, cxText(in.note))
 	}
-	if c.meta.MovedFrom != "" {
-		input = append(input, cxText(folderMovedNote(c.meta.MovedFrom, c.projectDir())))
+	for _, s := range []string{c.movedWord(), c.longWord(in)} {
+		if s != "" {
+			input = append(input, cxText(s))
+		}
 	}
 	if !c.isRoom() && c.meta.PromptRev < accessRev {
 		input = append(input, cxText(cxAccessNote))
+	}
+	if !c.isRoom() && c.meta.PromptRev < placeRev { // a thread from before heard nothing of these
+		input = append(input, cxText(focusNote(strings.Join([]string{cxBackgroundPrompt, cxHerePrompt, c.placePrompt()}, "\n\n"))))
 	}
 	was, told := c.meta.Told, c.cxChoices()
 	if tasks := strings.TrimSpace(c.tasksPart()); tasks != "" && !c.isRoom() && c.meta.PromptRev < cxTasksRev {

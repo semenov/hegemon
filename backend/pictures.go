@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -178,6 +179,37 @@ func resultImages(raw []byte) [][]byte {
 		}
 	}
 	return out
+}
+
+// showPicture has the card of a step that read or made a picture show it: Claude's result has it in it, the
+// others' name only the file. Caller holds c.mu.
+func (c *Chat) showPicture(it *Item) {
+	if it.Pictures > 0 || it.State != "done" || it.Tool != "Read" && it.Tool != "Write" {
+		return
+	}
+	var in struct {
+		Path string `json:"file_path"`
+	}
+	json.Unmarshal(it.Input, &in)
+	if !slices.Contains([]string{".png", ".jpg", ".jpeg", ".gif", ".webp", ".heic"}, strings.ToLower(filepath.Ext(in.Path))) {
+		return
+	}
+	chat, id, dir := c.meta.ID, it.ID, c.projectDir()
+	go func() {
+		data, err := preparePicture(absIn(in.Path, dir))
+		if err != nil {
+			return
+		}
+		savePictures(chat, id, [][]byte{data})
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		if it := c.item(id); it != nil {
+			cp := *it
+			cp.Pictures = 1
+			c.put(&cp)
+			c.scheduleSave()
+		}
+	}()
 }
 
 // savePictures keeps a tool result's pictures as images/<chat>/<item>-<n>.

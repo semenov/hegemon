@@ -303,7 +303,7 @@ const agPrompt = `You work in Hegemon: the user reads the chat on a phone and is
 
 - Before the first thing you do in a project, read the CLAUDE.md in its folder, if there is one: these are the project's instructions, and they hold for you too.
 - Your commands run in a sandbox: the network and .git are closed there, and outside the project and the temporary folders little can be seen. For a command that needs more (git add, git commit, git push, anything over the network, installing, a build tool with a sandbox of its own) set BypassSandbox at once instead of trying it without, for a whole step rather than each piece of it. An automatic review decides, not the user: don't ask for permission in words. What it doesn't let through the user sees as a card with Allow and Don't allow. An open way is no permission by itself: nothing paid, irreversible or public that the user didn't ask for.
-- ` + "`hegemon task`" + ` works inside the sandbox: run it as it is written, without BypassSandbox. ` + "`hegemon secret`" + ` needs BypassSandbox.
+- The ` + "`hegemon`" + ` commands (task, projects, handoff, fresh, parallel) work inside the sandbox: run them as they are written, without BypassSandbox. Only ` + "`hegemon secret`" + ` needs BypassSandbox.
 - Write a file's path in an answer as an ordinary Markdown link with the plain path: [main.go](/path/to/main.go).
 - No Co-Authored-By or "Generated with" line for commits is given to you: add none, even where the project's notes speak of one.`
 
@@ -330,8 +330,8 @@ func (c *Chat) agInstructions() string {
 		if c.meta.ReadOnly {
 			parts = append(parts, agReadOnlyPrompt)
 		}
-	} else if tasks := strings.TrimSpace(c.tasksPart()); tasks != "" {
-		parts = append(parts, tasks)
+	} else {
+		parts = append(parts, c.chatRules(told))
 	}
 	if !told.Plain && !c.isRoom() { // a task's messages have none, its rules say
 		parts = append(parts, repliesPrompt)
@@ -451,6 +451,7 @@ func (c *Chat) agSend(itemID string, in messageIn, paths []string) (int, any) {
 	if command && c.busy() {
 		return 409, errBody("It's working: stop it first, then compact")
 	}
+	session, was := c.meta.Session, c.meta.Told
 	if _, err := c.agOpen(); err != nil {
 		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: err.Error(), State: "error"})
 		return 500, errBody(err.Error())
@@ -492,8 +493,10 @@ func (c *Chat) agSend(itemID string, in messageIn, paths []string) (int, any) {
 		if len(in.secretIDs) > 0 {
 			blocks = append(blocks, agText(secretsNote(in.secretIDs)))
 		}
-		if c.meta.MovedFrom != "" {
-			blocks = append(blocks, agText(folderMovedNote(c.meta.MovedFrom, c.projectDir())))
+		for _, s := range []string{c.changedWord(session, was), c.movedWord(), c.longWord(in)} {
+			if s != "" {
+				blocks = append(blocks, agText(s))
+			}
 		}
 	}
 	if strings.TrimSpace(in.Text) != "" {
