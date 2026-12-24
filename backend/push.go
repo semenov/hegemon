@@ -248,7 +248,19 @@ func setPushToken(pub []byte, token, env, lang string) {
 
 // The chat's lock is held in these; notify itself doesn't block.
 
+// notifyStopped: the agent's program went away in the middle of an answer; short is msg without the details.
+// A task goes on by itself (autoLoop).
+func (c *Chat) notifyStopped(msg, short string) {
+	if !c.isRoom() {
+		notifyIf(true, pushNote{Chat: c.meta.ID, Title: c.name(), TitleRu: c.nameRu(), Body: msg, BodyRu: russian(msg)}, short)
+	}
+}
+
 func (c *Chat) notifyAnswer(turn *Item) {
+	if turn.Error == agDied {
+		c.notifyStopped(agDied, agDied)
+		return
+	}
 	body, short, asks := "", "The answer is ready", false
 	if turn.Error != "" {
 		body, short = "Error: "+turn.Error, "An error"
@@ -272,7 +284,7 @@ func (c *Chat) notifyAnswer(turn *Item) {
 	notifyIf(asks, pushNote{Chat: c.meta.ID, Title: c.name(), TitleRu: c.nameRu(), Body: body, BodyRu: ru}, short)
 }
 
-// notifyIf sends what the settings let through. asks: Claude can't go on without the user (a
+// notifyIf sends what the settings let through. asks: the agent can't go on without the user (a
 // question, also one at the end of an answer, or it stopped); else it's an answer. short is said
 // instead of the text when the user wants none on the lock screen.
 func notifyIf(asks bool, n pushNote, short string) {

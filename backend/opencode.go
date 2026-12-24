@@ -355,6 +355,7 @@ func (s *ocServer) lost() {
 			c.finishOpenItems("interrupted")
 			c.markSent(len(c.queued))
 			c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: why, State: "error"})
+			c.notifyStopped(why, why)
 			c.state.TurnStart = nil
 			c.setStatus("idle", "")
 			c.emitState()

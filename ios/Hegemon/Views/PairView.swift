@@ -19,14 +19,14 @@ struct PairView: View {
                 .font(.ui(40, .bold))
                 .foregroundStyle(Theme.text)
             #if targetEnvironment(macCatalyst)
-            Text(LocalizedStringKey(tr("Chat with Claude Code on your Mac. Run `hegemon pair` in a terminal and paste the link it shows.",
-                                       "Чат с Claude Code на вашем Маке. Запустите `hegemon pair` в терминале и вставьте ссылку, которую он покажет.")))
+            Text(LocalizedStringKey(tr("Chat with the agents on your Mac: Claude Code, Codex, OpenCode, Antigravity. Run `hegemon pair` in a terminal and paste the link it shows.",
+                                       "Чат с агентами на вашем Маке: Claude Code, Codex, OpenCode, Antigravity. Запустите `hegemon pair` в терминале и вставьте ссылку, которую он покажет.")))
                 .font(.ui(17))
                 .foregroundStyle(Theme.muted)
                 .lineSpacing(3)
             #else
-            Text(LocalizedStringKey(tr("Chat with Claude Code on your Mac. On the Mac, run `hegemon pair` and scan the code it shows.",
-                                       "Чат с Claude Code на вашем Маке. Запустите на Маке `hegemon pair` и отсканируйте код, который он покажет.")))
+            Text(LocalizedStringKey(tr("Chat with the agents on your Mac: Claude Code, Codex, OpenCode, Antigravity. On the Mac, run `hegemon pair` and scan the code it shows.",
+                                       "Чат с агентами на вашем Маке: Claude Code, Codex, OpenCode, Antigravity. Запустите на Маке `hegemon pair` и отсканируйте код, который он покажет.")))
                 .font(.ui(17))
                 .foregroundStyle(Theme.muted)
                 .lineSpacing(3)

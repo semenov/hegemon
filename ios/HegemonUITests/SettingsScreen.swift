@@ -2,11 +2,13 @@ import XCTest
 
 /// The settings: the gear over the list, a choice changed in its menu, a toggle, and both still
 /// there when the panel opens again. For a scratch server with the default settings; puts them back.
-/// TOWER_SHOTS=<dir> saves screenshots there. TOWER_LOOK=1 only opens it and takes them.
+/// TOWER_SHOTS=<dir> saves screenshots there. TOWER_LOOK=1 only opens it and takes them, TOWER_RU=1 with it in Russian.
 final class SettingsScreen: XCTestCase {
     func testSettings() throws {
         let env = ProcessInfo.processInfo.environment
         let app = XCUIApplication()
+        let ru = env["TOWER_RU"] != nil
+        if ru { app.launchArguments = ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU"] }
         app.launch()
         func shot(_ n: String) {
             if let dir = env["TOWER_SHOTS"] {
@@ -17,7 +19,7 @@ final class SettingsScreen: XCTestCase {
         XCTAssertTrue(gear.waitForExistence(timeout: 20))
         sleep(4) // the list from the Mac
         gear.tap()
-        XCTAssertTrue(app.staticTexts["Settings"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts[ru ? "Настройки" : "Settings"].waitForExistence(timeout: 5))
         sleep(1)
         shot("1-top")
         if env["TOWER_LOOK"] != nil {
@@ -26,7 +28,7 @@ final class SettingsScreen: XCTestCase {
             shot("2-bottom")
             return
         }
-        if let name = env["TOWER_LANGUAGE"] { // only picks Claude's language
+        if let name = env["TOWER_LANGUAGE"] { // only picks the language of answers
             let language = app.buttons["settings.language"]
             language.tap()
             XCTAssertTrue(app.buttons[name].waitForExistence(timeout: 3))

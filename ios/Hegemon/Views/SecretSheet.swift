@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// A token or a password to go with a message: pasted, it's attached at once; typed, with Add. It
-/// goes to the Mac beside the text, and Claude never gets the value (backend/secrets.go).
+/// goes to the Mac beside the text, and the agent never gets the value (backend/secrets.go).
 struct SecretSheet: View {
     let add: (String) -> Void
     @State private var value = ""
@@ -13,8 +13,8 @@ struct SecretSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text(tr("Secret", "Секрет")).font(.ui(20, .semibold)).foregroundStyle(Theme.text)
-            Text(tr("Claude can use it but doesn't see it. Say in your message what it is, like \u{201C}the token from Telegram\u{201D}.",
-                    "Claude может им пользоваться, но не видит его. Напишите в сообщении, что это, например «токен из Телеграма»."))
+            Text(tr("The agent can use it but doesn't see it. Say in your message what it is, like \u{201C}the token from Telegram\u{201D}.",
+                    "Агент может им пользоваться, но не видит его. Напишите в сообщении, что это, например «токен из Телеграма»."))
                 .font(.ui(14.5)).foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 10) {

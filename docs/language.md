@@ -1,6 +1,6 @@
 # The interface's language: English and Russian
 
-The user asked, Dec 24: a Russian interface, switched in the settings, by default as the system. It's apart from Claude's
+The user asked, Dec 24: a Russian interface, switched in the settings, by default as the system. It's apart from the agents'
 language (`docs/projects-list.md`, Settings), which it doesn't touch.
 
 - **A new text in the app is `tr("Tasks", "Задачи")`**, both side by side (`Model/Language.swift`); no string catalog, so a missing

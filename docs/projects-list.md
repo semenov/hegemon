@@ -146,14 +146,18 @@
   - Work becomes tasks (`work_tasks`, on; in place of "Start on a task", which went with starting into the conversation): off,
     Claude does what's asked in the chat itself and files only what the user asks to put aside. While it's on, the long chat's
     offer of a fresh start isn't made in projects: the work goes to sessions of its own anyway.
-  - Claude's language (`language`; the user asked, Dec 23: they write in Russian and got English, from `"language": "English"` in
+  - **It speaks of agents, not of Claude** (the user asked, Dec 24, hgm-5t425q: "we have different agents and models now"): "the agent", "агент", wherever any of the four is meant, in the
+    whole app; the chat's own by name (`chat.meta.agent`) where it's known. "Claude" only where it is Claude: its plan and limits, "Starting Claude".
+    Every setting holds for all four (`docs/parity.md`); a new one has to, or say under it for whom it doesn't.
+  - Answer language, "Claude's language" before (`language`; the user asked, Dec 23: they write in Russian and got English, from `"language": "English"` in
     `~/.claude/settings.json`, which stays as it is for the terminal): the one the user writes in (the default, our reading of
-    their plain "yes"), always Russian, always English, as in Claude Code. It's Claude Code's own `language`, passed in
+    their plain "yes"), always Russian, always English. "As in Claude Code" says nothing to the other agents, so since hgm-5t425q the menu has it
+    only where it was picked before; the server still takes it. For Claude it's Claude Code's own `language`, passed in
     `--settings`, which wins over the user's file; its value goes into "Always respond in <it>.", so "the language the user
     writes in" works as a value (`languageOf`). No `promptRev` or note: a resumed session is told of the new language by Claude Code
     itself, and one that runs gets `apply_flag_settings` before the next message (`setLanguage`; null is back to the file's).
     With a language picked by name the tasks' rules name it too (`inLanguage`). Code comments and commits stayed in the project's
-    English with Russian messages. OpenCode chats are told in their instructions. Not for the projects' descriptions. Tried with real Claude (2.1.354): Russian and
+    English with Russian messages. The others are told in their instructions, and of a change with the next message (`cxNotes`). Not for the projects' descriptions. Tried with real Claude (2.1.354): Russian and
     English messages, a task from Russian text, a resumed session, a switch while it runs. `TestLanguage`; `SettingsScreen` with
     `TEST_RUNNER_TOWER_LANGUAGE="Always Russian"` only picks it.
   - **The agent and model of new chats** (`backend/start_model.go`; hgm-ez4vnk, Dec 24), of any agent; it was Claude's only while the others had no `hegemon` in their chats, which they've had
@@ -162,7 +166,7 @@
     **The chosen one is gone or signed out**: the chat starts on another that's ready, and New, the settings and a notice in the chat say why; just before that the chosen one is asked again,
     the user may have signed in. By itself it never goes to OpenRouter (money), nor to Antigravity (Google keeps the conversations) unless that's the only one here. A model that's
     gone: the same agent's first. Nobody ready and the chosen one not installed: refused before a folder is made. Google's warning is in the menu, under the row and on New.
-  - Notifications: "Claude needs you" (a question, also an answer that ends with quick replies, or it stopped), answers,
+  - Notifications: "An agent needs you" (a question, also an answer that ends with quick replies, or its program stopped unexpectedly: `notifyStopped`, Claude's only until hgm-5t425q), answers,
     and whether the text shows.
   Thought of and left out: the permission mode (a slip there is unsafe), how long an idle Claude stays up, dictation's engine, text size
   (`Fonts.scale` is fixed at launch), different notifications per device.

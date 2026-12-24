@@ -199,8 +199,8 @@ func (c *Chat) procExited(p *claudeProc, err error) {
 			msg += ": " + clip(lastLines(tail, 6), 600)
 		}
 		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: msg, State: "error"})
-		if wasBusy && !c.isRoom() { // a task goes on by itself (autoLoop)
-			notifyIf(true, pushNote{Chat: c.meta.ID, Title: c.name(), TitleRu: c.nameRu(), Body: msg, BodyRu: russian(msg)}, "Claude stopped unexpectedly")
+		if wasBusy {
+			c.notifyStopped(msg, "Claude stopped unexpectedly")
 		}
 	} else if wasBusy {
 		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "Stopped"})

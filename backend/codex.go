@@ -347,6 +347,7 @@ func (s *cxServer) lost() {
 				c.finishOpenItems("interrupted")
 				c.markSent(len(c.queued))
 				c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "Codex stopped unexpectedly", State: "error"})
+				c.notifyStopped("Codex stopped unexpectedly", "Codex stopped unexpectedly")
 				c.state.TurnStart = nil
 				c.setStatus("idle", "")
 				c.emitState()

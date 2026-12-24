@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The settings (the user asked, Dec 23): what Claude asks about and what it does by itself, new
+/// The settings (the user asked, Dec 23): what the agents ask about and what they do by themselves, new
 /// chats, notifications, the Mac. Kept on the Mac (settings.go), the same for every device, and in
 /// effect from the next message. Opened by the gear over the list, in place of the "…" menu, whose
 /// lines are at the end here. The interface's language is this device's own (Language.swift).
@@ -55,8 +55,8 @@ struct SettingsSheet: View {
         return section(tr("App", "Приложение")) {
             picker(tr("Language", "Язык"), id: "appLanguage", now: Language.shared.choice, [
                 Option(Language.Choice.system, tr("System", "Как в системе"), tr("As on this \(device), now \(system).", "Как на этом \(device), сейчас \(system).")),
-                Option(.english, "English", tr("Only here. Claude's language is set apart, below.", "Только здесь. Язык Claude настраивается отдельно, ниже.")),
-                Option(.russian, "Русский", tr("Only here. Claude's language is set apart, below.", "Только здесь. Язык Claude настраивается отдельно, ниже.")),
+                Option(.english, "English", tr("Only here. The language of answers is set apart, below.", "Только здесь. Язык ответов настраивается отдельно, ниже.")),
+                Option(.russian, "Русский", tr("Only here. The language of answers is set apart, below.", "Только здесь. Язык ответов настраивается отдельно, ниже.")),
             ]) { c in
                 Haptics.tap()
                 Language.shared.pick(c)
@@ -68,18 +68,19 @@ struct SettingsSheet: View {
     private func conversations(_ s: ServerSettings) -> some View {
         section(tr("Conversations", "Разговоры")) {
             if s.language != nil {
-                choice(tr("Claude's language", "Язык Claude"), id: "language", \.language, .language, [
-                    Option("user", tr("The one I write in", "На котором пишу"), tr("Claude answers in the language of your messages, in chats and tasks.", "Claude отвечает на языке ваших сообщений, в чатах и задачах.")),
+                choice(tr("Answer language", "Язык ответов"), id: "language", \.language, .language, [
+                    Option("user", tr("The one I write in", "На котором пишу"), tr("Agents answer in the language of your messages, in chats and tasks.", "Агенты отвечают на языке ваших сообщений, в чатах и задачах.")),
                     Option("russian", tr("Always Russian", "Всегда русский"), tr("Whatever language you write in, in chats and tasks.", "На каком бы языке вы ни писали, в чатах и задачах.")),
                     Option("english", tr("Always English", "Всегда английский"), tr("Whatever language you write in, in chats and tasks.", "На каком бы языке вы ни писали, в чатах и задачах.")),
-                    Option("claude", tr("As in Claude Code", "Как в Claude Code"), tr("What's set for Claude Code on your Mac, the same as in the terminal.", "Что задано для Claude Code на Маке, как в терминале.")),
-                ])
+                ] + (s.language == "claude" ? [ // means nothing to the others: only where it was picked before
+                    Option("claude", tr("As in Claude Code", "Как в Claude Code"), tr("For Claude, what's set for Claude Code on your Mac. The other agents choose for themselves.", "Для Claude то, что задано в Claude Code на Маке. Остальные агенты выбирают сами.")),
+                ] : []))
                 divider
             }
             choice(tr("A new task in a long chat", "Новая задача в длинном чате"), id: "newTask", \.newTask, .newTask, [
-                Option("ask", tr("Ask me", "Спросить"), tr("Claude offers a new session, and you pick: start fresh or continue here.", "Claude предложит новую сессию, а вы выберете: начать заново или продолжить здесь.")),
-                Option("fresh", tr("Start fresh", "Начать заново"), tr("Claude saves its notes and starts a new session by itself, without asking.", "Claude сохранит заметки и сам начнёт новую сессию, не спрашивая.")),
-                Option("stay", tr("Stay here", "Остаться здесь"), tr("Claude goes on in the same conversation and doesn't ask.", "Claude продолжит в том же разговоре и не спросит.")),
+                Option("ask", tr("Ask me", "Спросить"), tr("The agent offers a new session, and you pick: start fresh or continue here.", "Агент предложит новую сессию, а вы выберете: начать заново или продолжить здесь.")),
+                Option("fresh", tr("Start fresh", "Начать заново"), tr("The agent saves its notes and starts a new session by itself, without asking.", "Агент сохранит заметки и сам начнёт новую сессию, не спрашивая.")),
+                Option("stay", tr("Stay here", "Остаться здесь"), tr("The agent goes on in the same conversation and doesn't ask.", "Агент продолжит в том же разговоре и не спросит.")),
             ])
             if s.newTask != "stay" {
                 divider
@@ -88,8 +89,8 @@ struct SettingsSheet: View {
             }
             divider
             choice(tr("Work for another project", "Работа для другого проекта"), id: "otherProject", \.otherProject, .otherProject, [
-                Option("ask", tr("Ask me", "Спросить"), tr("Claude offers to move it to that project's chat before starting.", "Claude сначала предложит перенести её в чат того проекта.")),
-                Option("here", tr("Do it here", "Делать здесь"), tr("Claude does it in the chat where you asked.", "Claude сделает её в том чате, где попросили.")),
+                Option("ask", tr("Ask me", "Спросить"), tr("The agent offers to move it to that project's chat before starting.", "Агент сначала предложит перенести её в чат того проекта.")),
+                Option("here", tr("Do it here", "Делать здесь"), tr("The agent does it in the chat where you asked.", "Агент сделает её в том чате, где попросили.")),
             ])
             if let on = s.workTasks {
                 divider
@@ -101,7 +102,7 @@ struct SettingsSheet: View {
                 .accessibilityIdentifier("settings.workTasks")
             }
             divider
-            toggle(tr("Quick replies", "Быстрые ответы"), tr("Buttons with possible answers under Claude's questions.", "Кнопки с вариантами ответа под вопросами Claude."), id: "quickReplies", \.quickReplies, .quickReplies)
+            toggle(tr("Quick replies", "Быстрые ответы"), tr("Buttons with possible answers under an agent's questions.", "Кнопки с вариантами ответа под вопросами агента."), id: "quickReplies", \.quickReplies, .quickReplies)
         }
     }
 
@@ -172,9 +173,9 @@ struct SettingsSheet: View {
 
     private func notifications(_ s: ServerSettings) -> some View {
         section(tr("Notifications", "Уведомления")) {
-            toggle(tr("Claude needs you", "Claude ждёт вас"), tr("It asks something, or stopped unexpectedly.", "Он что-то спрашивает или неожиданно остановился."), id: "pushWaiting", \.pushWaiting, .pushWaiting)
+            toggle(tr("An agent needs you", "Агент ждёт вас"), tr("It asks something, or stopped unexpectedly.", "Он что-то спрашивает или неожиданно остановился."), id: "pushWaiting", \.pushWaiting, .pushWaiting)
             divider
-            toggle(tr("Answers", "Ответы"), tr("Claude is done.", "Claude закончил."), id: "pushAnswers", \.pushAnswers, .pushAnswers)
+            toggle(tr("Answers", "Ответы"), tr("The agent is done.", "Агент закончил."), id: "pushAnswers", \.pushAnswers, .pushAnswers)
             divider
             toggle(tr("A task is done", "Задача готова"), tr("Without a sound, with what came of it.", "Без звука, с тем, что получилось."), id: "pushTaskDone", \.pushTaskDone, .pushTaskDone)
             divider

@@ -47,6 +47,7 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 | Planning: knows what it's for, starts a project | yes | new | new | yes |
 | Settings: language, quick replies, work as tasks, other project | yes | yes | yes | yes (work as tasks off: new) |
 | The program dies in the middle: said, and on after it | yes | yes | yes | yes |
+| ... and a notification of it (14) | yes | unit test | unit test | unit test |
 | Server restarted in the middle of an answer | yes | yes | yes | yes |
 | Server restarted while it waited for the background | yes | new | yes | - (7) |
 | Limits in the ring and the agents' screen | yes | yes | yes | yes |
@@ -92,6 +93,7 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 11. They belong to Claude Code. The others have their own kinds, set up in their own programs; Hegemon neither gives nor hides them (MCP forms and links of Codex are declined). Not looked into further.
 12. hgm-ez4vnk: `docs/projects-list.md` (settings) and `docs/engines.md` ("Who does a task", "Tasks for money"). The real OpenCode against a stand-in of OpenRouter, no money spent; the default in a staged app and in unit tests, no real answer from each agent.
 13. hgm-g4z6fd: `docs/engines.md`, "Switching to another agent". `TestSwitchLive`, each agent both left and taken up at least once, but for a task begun by Antigravity (only taken up by it). A background command ends with the switch.
+14. hgm-5t425q: Codex and OpenCode sent none, Antigravity's went under "Answers". Now "An agent needs you" for each; `TestStoppedNotified`, no real program killed for it.
 
 Besides: **Google keeps Antigravity's conversations** (`docs/engines.md`), and since Planning and moving work are on for it too, `hegemon projects` there tells Google the names and descriptions of the user's projects.
 

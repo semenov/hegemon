@@ -152,8 +152,8 @@ struct ProjectSheet: View {
             .disabled(!ProjectName.valid(ProjectName.slug(newName)))
             Button(tr("Cancel", "Отмена"), role: .cancel) {}
         } message: {
-            Text(tr("The folder in your projects gets the new name" + (chatID != nil ? ", and Claude goes on with the conversation there." : "."),
-                    "Папка среди ваших проектов получит новое имя" + (chatID != nil ? ", и Claude продолжит разговор там." : ".")))
+            Text(tr("The folder in your projects gets the new name" + (chatID != nil ? ", and the conversation goes on there." : "."),
+                    "Папка среди ваших проектов получит новое имя" + (chatID != nil ? ", и разговор продолжится там." : ".")))
         }
         .alert(tr("Couldn't do that", "Не получилось"), isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
             Button("OK") {}

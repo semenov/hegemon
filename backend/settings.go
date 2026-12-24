@@ -30,12 +30,12 @@ type Settings struct {
 	WorkTasks bool `json:"work_tasks"`
 	// Buttons with possible answers under a question (replies.go).
 	QuickReplies bool `json:"quick_replies"`
-	// The language Claude writes in (languageOf): "user" is the one the user writes in, "russian",
-	// "english", "claude" as set in Claude Code.
+	// The language the agents write in (languageOf): "user" is the one the user writes in, "russian",
+	// "english"; "claude" as set in Claude Code, which says nothing to the others: the app offers it no more.
 	Language string `json:"language"`
 	// The model of new chats, and with it their agent (start_model.go); "" is Claude Code's default (or config.json's).
 	Model string `json:"model"`
-	// Notifications: an answer is ready; Claude asks something or stopped; with the text, or only
+	// Notifications: an answer is ready; an agent asks something or stopped; with the text, or only
 	// the chat's name.
 	PushAnswers bool `json:"push_answers"`
 	PushWaiting bool `json:"push_waiting"`

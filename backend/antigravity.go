@@ -275,9 +275,11 @@ func (p *agProc) handle(c *Chat) {
 	if c.busy() {
 		c.finishOpenItems("interrupted")
 		c.markSent(len(c.queued))
-		c.agOver("Antigravity stopped unexpectedly", false)
+		c.agOver(agDied, false)
 	}
 }
+
+const agDied = "Antigravity stopped unexpectedly"
 
 // stop ends it: it exits when its input ends, and its commands with it.
 func (p *agProc) stop() {
