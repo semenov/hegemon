@@ -275,14 +275,15 @@
 - The project's tasks and the page (`Views/TaskList.swift`): full screen on the phone (in a sheet a drag to reorder pulled the
   sheet down), a sheet on the Mac. Its composer (`draftID: "tasks:<chat>"`, tray icon; the edge and the button as in every
   composer: they were violet until Dec 24, from the time a chat's own box could turn into a task's, and the user saw it as a bug) adds a task, typed or dictated; nothing
-  listens by itself (it did for an evening; the user doubted it). "+ Task" and the count over the chat's box open it: one capsule at
-  the right end, picked by the user of three looks; a tab of the box, two capsules and press-and-hold on Send were tried before.
+  listens by itself (it did for an evening; the user doubted it). The capsule over the chat's box opens it, at
+  the right end: the icon in the state's color and "3 tasks" ("Tasks" with none open, our choice: it's the way to the finished ones).
+  Until Dec 24 it had the count and "+ Task", which opened the same screen; the user had "+ Task" removed. The capsule was picked by them of three looks; a tab of the box, two capsules and press-and-hold on Send were tried before.
   - A page's box (`draftID: "task:<id>"`, no plus) adds to a new task's text (a plus, not Send's arrow: `sendAs`), answers one that
     needs the user, talks to a running one, adds more to a finished one.
   - A tap or a drag on the list puts the keyboard away (`.interactively` never did: the box follows the keyboard itself). A lifted row
     is drawn by its own shape (`.contentShape(.dragPreview, ...)`). Don't fix the page's content to the screen's height
     (`containerRelativeFrame`): it squashed the text field to nothing.
-  - In `TasksLine`, keep `.geometryGroup()` outside its animations: without it "+ Task" left the composer as the keyboard closed.
+  - In `TasksLine`, keep `.geometryGroup()` outside its animations: without it its words left the composer as the keyboard closed.
   - Test ids: `composer.field|mic|send` + `.tasks` / `.task` / `.session`; `tasks.close`, `tasks.auto`, `task.auto`.
     `Tasks/testTasks`, `testDictates`, `TaskScreen`, `AutoModeTests`. Not tried by hand on the Mac.
   - An empty chat's snapshot had `items: null`, which the app can't read: a project never talked in didn't load, and its Auto

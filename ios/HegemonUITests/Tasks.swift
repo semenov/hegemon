@@ -1,6 +1,6 @@
 import XCTest
 
-/// The tasks' screen: "+ Task" opens it, its own box adds one (typed or dictated), a task opens as a page.
+/// The tasks' screen: "3 tasks" by the chat's box opens it, its own box adds one (typed or dictated), a task opens as a page.
 /// TOWER_CHAT=<an idle chat with an answer and no tasks>; TOWER_SHOTS=<dir>.
 final class Tasks: XCTestCase {
     static func shot(_ app: XCUIApplication, _ name: String) {
@@ -21,8 +21,8 @@ final class Tasks: XCTestCase {
 
     static func open(_ app: XCUIApplication) {
         guard !app.buttons["tasks.close"].exists else { return }
-        let line = app.buttons.matching(NSPredicate(format: "identifier IN %@", ["tasks.new", "tasks.open"])).firstMatch
-        XCTAssertTrue(line.waitForExistence(timeout: 20), "no + Task")
+        let line = app.buttons["tasks.open"]
+        XCTAssertTrue(line.waitForExistence(timeout: 20), "no tasks button")
         line.tap()
         XCTAssertTrue(app.buttons["tasks.close"].waitForExistence(timeout: 5), "the tasks didn't open")
     }
@@ -84,7 +84,7 @@ final class Tasks: XCTestCase {
         sleep(1)
         Self.shot(app, "list")
         Self.close(app)
-        XCTAssertTrue(app.buttons["Tasks · 2"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["2 tasks"].waitForExistence(timeout: 10))
         app.buttons["tasks.open"].tap()
 
         app.staticTexts["Fix the typo in the README"].tap()

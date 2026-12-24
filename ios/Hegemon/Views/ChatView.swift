@@ -23,7 +23,6 @@ struct ChatView: View {
     @State private var renameError: String?
     /// The tasks' screen or one's page, when it's open.
     @State private var tasks: TaskOver?
-    /// "+ Task" is on: what's in the composer goes to the tasks.
     /// How many of the latest items are laid out. The chat is one plain VStack (a lazy one
     /// can't land exactly on the end), so a long chat would redraw all of it on every frame.
     @State private var window = ChatView.page
@@ -218,10 +217,9 @@ struct ChatView: View {
                 chat.send(text, images: images, files: files, secrets: secrets)
             }, onStop: chat.interrupt,
             covered: tasks != nil,
-            // "+ Task" opens the tasks, where their own box adds one (the user, Dec 23: as a mode of this
+            // "3 tasks" opens the tasks, where their own box adds one (the user, Dec 23: as a mode of this
             // box, they forgot to turn on the microphone after it, and listening at once was doubtful).
-            tasksLine: TasksLine(todos: chat.todos, done: chat.doneTodos.count,
-                                 added: chat.todoAdded) { hideKeyboard(); tasks = TaskOver(chat: chat) },
+            tasksLine: TasksLine(todos: chat.todos, added: chat.todoAdded) { hideKeyboard(); tasks = TaskOver(chat: chat) },
             model: (chat.meta.model ?? "", Models.label((chat.meta.model, chat.meta.modelId), list: store.models), { chat.setModel($0) }))
             .readable()
             #if targetEnvironment(macCatalyst)

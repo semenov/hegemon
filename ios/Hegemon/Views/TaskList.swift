@@ -1,19 +1,18 @@
 import SwiftUI
 
-/// The chat's tasks by its composer: how many wait, and "+ Task"; both open the tasks' screen
-/// (backend/todos.go), whose own box adds one. Was a tab of the box while "+ Task" turned the box
+/// The chat's tasks by its composer: "3 tasks" opens the tasks' screen (backend/todos.go), whose own
+/// box adds one; "+ Task" beside the count went on Dec 24, it opened the same. Was a tab of the box while "+ Task" turned the box
 /// into a task (Dec 23); with that gone the tab no longer fit. Of a capsule over the box, a round
 /// button in it by the microphone and a quiet line of words, the user picked the capsule.
 struct TasksLine: View {
     let todos: [Todo]
-    /// Finished ones: the list opens from here also with only those in it.
-    var done = 0
     /// When a task was last added: it lights up, to show where it went.
     var added: Date?
     let open: () -> Void
     @State private var lit = false
 
-    private var any: Bool { !todos.isEmpty || done > 0 }
+    /// Without open ones it stays, as the way to the list and the finished ones.
+    private var words: String { todos.isEmpty ? "Tasks" : todos.count == 1 ? "1 task" : "\(todos.count) tasks" }
     private var needsYou: Bool { todos.contains { $0.status == .needsYou } }
     /// Mint while one is being done.
     private var iconColor: Color { needsYou ? Theme.attention : todos.contains { $0.status == .running } ? Theme.accent : Theme.violet }
@@ -25,8 +24,8 @@ struct TasksLine: View {
         } label: { pill }
         .buttonStyle(.plain)
         .animation(.snappy(duration: 0.25), value: todos.count)
-        .accessibilityLabel(any ? "Tasks · \(todos.count)" : "New task")
-        .accessibilityIdentifier(any ? "tasks.open" : "tasks.new")
+        .accessibilityLabel(words)
+        .accessibilityIdentifier("tasks.open")
         .geometryGroup()
         .task(id: added) {
             guard let added, Date().timeIntervalSince(added) < 2 else { return }
@@ -47,24 +46,11 @@ struct TasksLine: View {
 
     /// A capsule of its own, over the box's right end.
     private var pill: some View {
-        HStack(spacing: 0) {
-            if any {
-                HStack(spacing: 6) {
-                    icon
-                    if !todos.isEmpty {
-                        Text("\(todos.count)").foregroundStyle(Theme.text.opacity(0.9)).contentTransition(.numericText())
-                    }
-                }
-                .padding(.leading, 14).padding(.trailing, 11)
-                Rectangle().fill(Theme.line).frame(width: 1, height: 16)
-            }
-            HStack(spacing: 5) {
-                Image(systemName: "plus")
-                Text("Task")
-            }
-            .foregroundStyle(Theme.text.opacity(0.9))
-            .padding(.leading, any ? 11 : 14).padding(.trailing, 15)
+        HStack(spacing: 7) {
+            icon
+            Text(words).foregroundStyle(Theme.text.opacity(0.9)).contentTransition(.numericText())
         }
+        .padding(.leading, 14).padding(.trailing, 15)
         .font(.ui(14, .medium).monospacedDigit())
         .frame(height: 34)
         .background(Theme.surface, in: Capsule())
