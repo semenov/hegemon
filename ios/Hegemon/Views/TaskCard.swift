@@ -45,9 +45,7 @@ struct TaskCard: View {
         }
         .padding(.leading, 18).padding(.trailing, 14).padding(.vertical, 12)
         .background(alignment: .leading) { tint.frame(width: 4) }
-        // The state's color washes in from the edge: all gray, the cards looked switched off (the user, Dec 23).
-        .background(LinearGradient(colors: [tint.opacity(task.status == .done ? 0.07 : 0.15), tint.opacity(0.02)],
-                                   startPoint: .leading, endPoint: .trailing))
+        // Flat: the state's color is in the edge and the badge only (the user, Dec 24: no gradients).
         .background(Theme.raised)
         .clipShape(.rect(cornerRadius: 18, style: .continuous))
         .contentShape(Rectangle())

@@ -285,7 +285,7 @@
   it, and why does it push everything aside"). One alone starts by a swipe to the right or from its page's
   menu. The grip is on the last line, so it moves nothing.
   - Color (the user, Dec 23, night: all gray, the cards were sad and looked inactive; "Next" wasn't clear as a status): the state is a
-    badge with an icon, and its color washes in from the edge: Open link blue, In progress and Done mint (Done paler, with a check), Needs you
+    badge with an icon, in the edge's color, on a flat `Theme.raised` card (the color also washed in from the edge as a gradient until Dec 24, the user had it removed): Open link blue, In progress and Done mint (Done paler, with a check), Needs you
     pink. One place, `Todo.Status.color`, also for section titles and Today's counts. A new task is always "Open"; what it
     waits for ("starts next", "you start it", "after the one before") is in the quiet text beside the badge.
   - The page: the card's head larger, the text as plain text, a field only after a tap on it (Cancel, Save at the top), the
