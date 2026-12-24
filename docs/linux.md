@@ -91,12 +91,16 @@ Over ssh, by the same user. All show an address to open on any device; the agent
 ## On a server that others use too (base, hgm-mr2buf, Dec 24)
 
 The user chose base.semenov.ai for the live trial; homebase's apps and their database are there. The role is `roles/hegemon` in `~/Dev/infra`, what it closes and why: `projects/hegemon.md` there.
-On base since Dec 24 with the user's yes: the service runs, is called "base" (`mac_name`: the host's own name is "ubuntu-vm"), the simulator connects through the real relay. The letter was sent and Claude Code's sign-in waits
-for the user (`claude-login`, a unit of the user `hegemon`: `~/.login/out` has the link, the code goes into `~/.login/in`). Not tried there yet: a real agent, a new version. What was learned of our server on the way:
+On base since Dec 24 with the user's yes: the service runs, is called "base" (`mac_name`: the host's own name is "ubuntu-vm"), the simulator connects through the real relay. Claude Code is signed in by the user.
+Checked there on Haiku (Dec 25): a chat with a commit, a task with the service restarted in its middle (it went on and finished), a new build put there during an answer (it waited for the end, then went over in a second).
+A new version there: the build into `~/.hegemon/builds/hegemon-<sha256>`, the sha256 into the role's `defaults/main.yml`, `make apply HOST=base TAGS=hegemon` with the user's yes.
+What was learned of our server on the way:
 
 - An ordinary user without any rights reaches more than one thinks: Postgres by its address in Docker's network, all that listens on 127.0.0.1. So a firewall for that user alone (nftables, `meta skuid`), without which their systemd doesn't start.
 - The program may be root's, `/usr/local/bin/hegemon`: `hegemon install` and going over to a new version work the same, and an agent can't replace it. `make linux HOST=...` isn't used then.
 - The server works with `NoNewPrivileges`, `ProtectProc=invisible`, a `/tmp` of its own and limits, put on `user@<uid>.service` and `user-<uid>.slice`. An agent that takes too much memory is killed alone, the server stays.
+- Signing Claude in from the phone, without a terminal: `claude auth login --claudeai` under `script`, its input a fifo (`exec 3<>in`), as a unit of the user's (`systemd-run --user`), so that it waits as long as needed. The link goes to the user, the code comes back
+  as a secret (`hegemon secret run CLAUDE_CODE -- ...` into the fifo, then `\r` separately). The code worked some minutes after it was given out.
 - `su` and `sudo -u` land outside those limits. Inside: `systemd-run --user --machine=<user>@.host --pty bash` as root, no ssh key needed.
 
 ## Trying it
