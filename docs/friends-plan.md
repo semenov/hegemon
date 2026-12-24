@@ -58,7 +58,7 @@ removed on the computer or on the phone goes from both lists.
    address from the start, so that Google's can be added.
 4. The first launch: a guide through installing on the computer, connecting, checking the agents (the Agents screen is there already) and choosing the
    folder of projects (now `~/Dev`).
-5. Dictation goes through the user's steno, and the Whisper that stands in for it is installed apart too. Download a model with a button, and hide the microphone while there's none.
+5. Dictation goes through the user's steno, and the Whisper that stands in for it is installed apart too. Download a model with a button, and ~~hide the microphone while there's none~~ (done Dec 25, `docs/dictation.md`).
 6. Versions: the friends' apps and servers will be updated at different times. The server says what it can do and the app hides the rest; a clear "update the
    computer" when it's too old. Now there's only `apiVersion`.
 7. Guarding the relay: the limits are there since Dec 24; the sign-in is asked of nobody until `SIGNIN_REQUIRED` is on (`docs/devices.md`).
@@ -183,7 +183,7 @@ on a machine, why it's so, what was checked. Left:
 4. ~~Why there's no connection, and what to do about it (hgm-pzmmwz).~~ Done Dec 24.
 5. Versions: both sides say theirs and what they can do; "Update the computer" or "Update the app" instead of "once it restarts". Early, since it only helps the versions that come after it.
 6. ~~Installing with one command, and a way to update.~~ Built Dec 24, `docs/release.md`. Left: Apple's certificate and the first release, both with the user.
-7. The first launch: the texts of the first screen, the agents, the folder of projects chosen (the guarded ones too), the first project.
+7. The first launch (three drafts for the user to pick from: `tools/first-launch-drafts`, Dec 25): the texts of the first screen, the agents, the folder of projects chosen (the guarded ones too), the first project.
 8. Without the user's accounts: names of projects by the agent that's there (by our server since Dec 24, which will do till then), descriptions not all at once and not without asking, no microphone where there's no recognition.
 9. A trial on a clean account or another Mac, from nothing to the first answer. Everything marked "not checked" here is seen then.
 

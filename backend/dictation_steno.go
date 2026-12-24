@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -40,6 +41,22 @@ func stenoKey() (string, error) {
 		return "", fmt.Errorf("no key for steno: %w", err)
 	}
 	return strings.TrimSpace(string(b)), nil
+}
+
+// canDictate says whether there's anything here to recognize speech with; without it the apps show no microphone.
+// It's asked for at every change of the list, so it only looks for the files: a steno that's restarting is there all the same.
+// A key alone may be left from a steno that was removed.
+func canDictate() bool {
+	if _, err := stenoKey(); err == nil {
+		if _, err := os.Stat(filepath.Join(homeDir, ".local", "bin", "steno")); err == nil || os.Getenv("TOWER_STENO_URL") != "" {
+			return true
+		}
+	}
+	if _, err := os.Stat(whisperModel()); err != nil {
+		return false
+	}
+	_, err := exec.LookPath("whisper-server")
+	return err == nil
 }
 
 type stenoMsg struct {

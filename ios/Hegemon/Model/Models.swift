@@ -619,6 +619,8 @@ struct CodexLimits: Codable, Equatable, Sendable {
 /// Pushed by the Mac.
 struct PushHeader: Decodable { let t: String; let chat: String? }
 struct ListPush: Decodable { let chats: [ChatSummary]; let limits: Limits?; let balance: Balance?; let codex: CodexLimits?; let go: CodexLimits?; let antigravity: CodexLimits?; let agents: [AgentInfo]?; let system: String?; let models: String?; let settings: ServerSettings?; let start: StartsOn?; let moves: [Move]?; let tasks: [TaskRow]?
+    /// There's something on the computer to recognize speech with; nil from a server before Dec 25.
+    let dictation: Bool?
     /// Numbers what the Mac sent, for the changes that follow (`ListChange`); nil from a server before Dec 24.
     let rev: Int?
 }
@@ -653,15 +655,16 @@ struct ListChange: Decodable {
     let rest: Rest
     struct Rest: Decodable {
         let limits: Limits?; let balance: Balance?; let codex: CodexLimits?; let antigravity: CodexLimits?
-        let agents: [AgentInfo]?; let models: String?; let settings: ServerSettings?; let start: StartsOn?; let moves: [Move]?
+        let agents: [AgentInfo]?; let models: String?; let settings: ServerSettings?; let start: StartsOn?; let moves: [Move]?; let dictation: Bool?
         /// Go ended is a null, unlike no word about it.
         let go: CodexLimits??
-        enum Keys: String, CodingKey { case limits, balance, codex, antigravity, agents, models, settings, start, moves, go }
+        enum Keys: String, CodingKey { case limits, balance, codex, antigravity, agents, models, settings, start, moves, dictation, go }
         init(from d: Decoder) throws {
             let c = try d.container(keyedBy: Keys.self)
             func get<T: Decodable>(_ k: Keys) throws -> T? { try c.decodeIfPresent(T.self, forKey: k) }
             limits = try get(.limits); balance = try get(.balance); codex = try get(.codex); antigravity = try get(.antigravity)
             agents = try get(.agents); models = try get(.models); settings = try get(.settings); start = try get(.start); moves = try get(.moves)
+            dictation = try get(.dictation)
             go = c.contains(.go) ? .some(try get(.go)) : .none
         }
     }

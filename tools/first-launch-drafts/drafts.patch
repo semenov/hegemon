@@ -1,0 +1,358 @@
+diff --git a/ios/Hegemon/HegemonApp.swift b/ios/Hegemon/HegemonApp.swift
+index d466da7..a0cafdc 100644
+--- a/ios/Hegemon/HegemonApp.swift
++++ b/ios/Hegemon/HegemonApp.swift
+@@ -43,6 +43,7 @@ struct HegemonApp: App {
+                     Group { if p == "devices" { DevicesSheet() } else if p == "add" { AddDeviceSheet(known: []) } else { AccountSheet() } }
+                         .background(Theme.surface).preferredColorScheme(.dark).onAppear { store.start() }
+                 }
++                else if let f = UserDefaults.standard.string(forKey: "firstLaunchDraft") { Color.black.onAppear { FirstLaunchDraft.write(to: f) } }
+                 else { RootView() }
+                 #else
+                 RootView()
+diff --git a/ios/Hegemon/Views/FirstLaunchDraft.swift b/ios/Hegemon/Views/FirstLaunchDraft.swift
+new file mode 100644
+index 0000000..51a5e2a
+--- /dev/null
++++ b/ios/Hegemon/Views/FirstLaunchDraft.swift
+@@ -0,0 +1,324 @@
++import SwiftUI
++
++/// Drafts of the first launch (hgm-h4yjjq): -firstLaunchDraft <folder> writes every screen there as a PNG. Not in the app.
++@MainActor enum FirstLaunchDraft {
++    static func write(to folder: String) {
++        func save(_ name: String, _ mac: Bool, _ v: some View) {
++            Fonts.scale = mac ? 1.25 : 1.12
++            let size = mac ? CGSize(width: 1300, height: 900) : CGSize(width: 402, height: 874)
++            let r = ImageRenderer(content: v.frame(width: size.width, height: size.height).background(Theme.ground).environment(\.colorScheme, .dark))
++            r.scale = mac ? 1.54 : 3
++            try? r.uiImage?.pngData()?.write(to: URL(fileURLWithPath: folder + "/\(name).png"))
++        }
++        save("1-mac", true, Cards()); save("1-other", true, CardsOther()); save("1-phone", false, CardsPhone())
++        save("2-mac", true, Split(other: false)); save("2-other", true, Split(other: true)); save("2-phone", false, SplitPhone())
++        save("3-mac", true, Talk(other: false)); save("3-other", true, Talk(other: true)); save("3-phone", false, TalkPhone())
++        Log.add("first launch drafts written")
++    }
++}
++
++private let command = "curl -fsSL https://hegemon.semenov.ai/install | sh"
++
++private struct T: View {
++    let s: String, size: CGFloat, w: Font.Weight, c: Color
++    init(_ s: String, _ size: CGFloat, _ w: Font.Weight = .regular, _ c: Color = Theme.text) { self.s = s; self.size = size; self.w = w; self.c = c }
++    var body: some View { Text(LocalizedStringKey(s)).font(.ui(size, w)).foregroundStyle(c).lineSpacing(3).fixedSize(horizontal: false, vertical: true) }
++}
++
++private struct Main: View {
++    let s: String; var icon: String?
++    var body: some View {
++        HStack(spacing: 8) { if let icon { Image(systemName: icon) }; Text(s) }
++            .font(.ui(16, .semibold)).foregroundStyle(Theme.ground).frame(maxWidth: .infinity).padding(.vertical, 13)
++            .background(Theme.aurora, in: .rect(cornerRadius: 12, style: .continuous))
++    }
++}
++
++private struct Quiet: View {
++    let s: String; var icon: String?; var back = Theme.raised
++    var body: some View {
++        HStack(spacing: 8) { if let icon { Image(systemName: icon) }; Text(s) }
++            .font(.ui(16, .semibold)).foregroundStyle(Theme.text).frame(maxWidth: .infinity).padding(.vertical, 13)
++            .background(back, in: .rect(cornerRadius: 12, style: .continuous))
++    }
++}
++
++private struct Voice: View {
++    var body: some View {
++        HStack(alignment: .top, spacing: 12) {
++            RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Theme.muted, lineWidth: 1.5).frame(width: 22, height: 22).padding(.top, 1)
++            VStack(alignment: .leading, spacing: 4) {
++                T("Голосовой ввод", 16, .semibold)
++                T("Скачает 660 МБ, займёт 1,2 ГБ на диске и около 2 ГБ памяти, пока вы диктуете. Русский язык, звук не уходит с Мака.", 14, .regular, Theme.muted)
++            }
++        }
++    }
++}
++
++private struct Command: View {
++    var wrap = false
++    var body: some View {
++        HStack(spacing: 12) {
++            Text(command).font(.code(13.5)).foregroundStyle(Theme.text).lineLimit(wrap ? 2 : 1).fixedSize(horizontal: false, vertical: true)
++            Spacer(minLength: 0)
++            if !wrap {
++                HStack(spacing: 7) { Image(systemName: "doc.on.doc"); Text("Скопировать") }.font(.ui(14.5, .semibold)).foregroundStyle(Theme.ground)
++                    .padding(.horizontal, 14).padding(.vertical, 9).background(Theme.aurora, in: .rect(cornerRadius: 9, style: .continuous))
++            }
++        }
++        .padding(.leading, 16).padding(.trailing, wrap ? 16 : 9).padding(.vertical, wrap ? 14 : 9)
++        .background(Theme.codeBg, in: .rect(cornerRadius: 14, style: .continuous))
++    }
++}
++
++private struct Digits: View {
++    var back = Theme.surface; var filled = 0
++    var body: some View {
++        HStack(spacing: 14) {
++            ForEach(0..<3, id: \.self) { g in
++                HStack(spacing: 5) {
++                    ForEach(0..<3, id: \.self) { i in
++                        let n = g * 3 + i
++                        Text(n < filled ? String(Array("481052937")[n]) : " ").font(.code(20)).foregroundStyle(Theme.text)
++                            .frame(maxWidth: 44).frame(height: 50).background(back, in: .rect(cornerRadius: 10, style: .continuous))
++                            .overlay { if n == filled { RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.accent, lineWidth: 1.5) } }
++                    }
++                }
++            }
++        }
++    }
++}
++
++private struct Num: View {
++    let n: Int, title: String, text: String
++    var body: some View {
++        HStack(alignment: .firstTextBaseline, spacing: 14) {
++            Text("\(n)").font(.ui(17, .bold)).foregroundStyle(Theme.accent)
++            VStack(alignment: .leading, spacing: 4) { T(title, 17, .semibold); if !text.isEmpty { T(text, 14.5, .regular, Theme.muted) } }
++        }
++    }
++}
++
++private struct Back: View { let s: String; var body: some View { HStack(spacing: 6) { Image(systemName: "chevron.left"); Text(s) }.font(.ui(15, .medium)).foregroundStyle(Theme.muted) } }
++
++private struct StatusBar: View {
++    var body: some View {
++        HStack { Text("9:41"); Spacer(); Image(systemName: "wifi"); Image(systemName: "battery.100") }
++            .font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.text).padding(.horizontal, 34).padding(.top, 22)
++    }
++}
++
++// 1: a page with two cards, then a page for each
++
++private struct Cards: View {
++    var body: some View {
++        VStack(spacing: 34) {
++            VStack(spacing: 12) {
++                Beacon(mode: .unread, size: 16)
++                T("Где будут работать агенты?", 34, .bold)
++                T("Это можно поменять потом в настройках.", 16.5, .regular, Theme.muted)
++            }
++            HStack(alignment: .top, spacing: 22) {
++                card("laptopcomputer", "На этом Маке", "Проще всего. Приложение само поставит сервер, 5 МБ, и он будет работать в фоне. Агенты увидят проекты на этом Маке.") {
++                    Rectangle().fill(Theme.line).frame(height: 1)
++                    Voice()
++                    Spacer(minLength: 0)
++                    Main(s: "Установить")
++                }
++                card("server.rack", "На другом компьютере или сервере", "На этом Маке ничего не запустится: приложение будет только экраном. Подойдёт другой Мак или Linux.") {
++                    Spacer(minLength: 0).layoutPriority(-1)
++                    Quiet(s: "Показать, как подключить")
++                }
++            }
++            .frame(height: 470)
++        }
++        .padding(.horizontal, 130)
++    }
++    private func card(_ icon: String, _ title: String, _ text: String, @ViewBuilder _ rest: () -> some View) -> some View {
++        VStack(alignment: .leading, spacing: 18) {
++            Image(systemName: icon).font(.system(size: 34)).foregroundStyle(Theme.violet).frame(height: 40)
++            T(title, 21, .semibold)
++            T(text, 15.5, .regular, Theme.muted)
++            rest()
++        }
++        .padding(26).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
++        .background(Theme.surface, in: .rect(cornerRadius: 24, style: .continuous))
++    }
++}
++
++private struct CardsOther: View {
++    var body: some View {
++        VStack(alignment: .leading, spacing: 26) {
++            Back(s: "Назад")
++            T("Подключите другой компьютер", 32, .bold)
++            Num(n: 1, title: "Выполните команду на том компьютере", text: "В терминале, на Маке или Linux. Она поставит Hegemon и спросит вашу почту.")
++            Command()
++            Num(n: 2, title: "Введите цифры, которые она покажет", text: "").padding(.top, 10)
++            Digits(filled: 4)
++            Main(s: "Подключить").opacity(0.35)
++        }
++        .frame(width: 760)
++    }
++}
++
++private struct CardsPhone: View {
++    var body: some View {
++        VStack(alignment: .leading, spacing: 18) {
++            StatusBar()
++            VStack(alignment: .leading, spacing: 18) {
++                Beacon(mode: .unread, size: 14)
++                T("Агенты работают на вашем компьютере", 28, .bold)
++                T("Поставьте на него Hegemon: на свой Мак или на сервер с Linux.", 16, .regular, Theme.muted)
++                Num(n: 1, title: "Выполните команду в терминале", text: "Она поставит Hegemon и спросит вашу почту.").padding(.top, 6)
++                Command(wrap: true)
++                HStack(spacing: 10) { Quiet(s: "Скопировать", icon: "doc.on.doc"); Quiet(s: "Отправить", icon: "square.and.arrow.up") }
++                Num(n: 2, title: "Подключите айфон", text: "Команда покажет код и цифры.").padding(.top, 10)
++            }.padding(.horizontal, 24)
++            Spacer(minLength: 0)
++            VStack(spacing: 10) { Main(s: "Сканировать код", icon: "qrcode.viewfinder"); Quiet(s: "Ввести цифры") }.padding(.horizontal, 24).padding(.bottom, 40)
++        }
++    }
++}
++
++// 2: one window, the choice on the left, what it does on the right
++
++private struct Split: View {
++    let other: Bool
++    var body: some View {
++        HStack(spacing: 0) {
++            VStack(alignment: .leading, spacing: 14) {
++                Beacon(mode: .unread, size: 14)
++                T("Где будут работать агенты?", 26, .bold).padding(.bottom, 12)
++                row("laptopcomputer", "На этом Маке", "Проще всего", !other)
++                row("server.rack", "На другом компьютере", "Мак или сервер с Linux", other)
++                Spacer()
++                T("Поменять можно потом в настройках.", 14, .regular, Theme.muted)
++            }
++            .padding(30).padding(.top, 30).frame(width: 440).frame(maxHeight: .infinity).background(Theme.sidebar)
++            Rectangle().fill(Theme.line).frame(width: 1)
++            VStack(alignment: .leading, spacing: 24) {
++                if other {
++                    T("Здесь ничего не запустится", 25, .semibold)
++                    T("Приложение будет только экраном: агенты и проекты останутся на том компьютере.", 16, .regular, Theme.muted)
++                    Num(n: 1, title: "Выполните там команду", text: "Она поставит Hegemon и спросит вашу почту.").padding(.top, 8)
++                    Command()
++                    Num(n: 2, title: "Введите цифры, которые она покажет", text: "").padding(.top, 8)
++                    Digits(filled: 4)
++                    Main(s: "Подключить").frame(width: 300).opacity(0.35)
++                } else {
++                    T("Сервер на этом Маке", 25, .semibold)
++                    T("Приложение поставит его само. Он небольшой, 5 МБ, и работает в фоне. Агенты увидят проекты на этом Маке.", 16, .regular, Theme.muted)
++                    Voice().padding(20).frame(maxWidth: .infinity, alignment: .leading).background(Theme.surface, in: .rect(cornerRadius: 18, style: .continuous))
++                    Main(s: "Установить и подключиться").frame(width: 340)
++                }
++            }
++            .padding(.horizontal, 44).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
++        }
++    }
++    private func row(_ icon: String, _ a: String, _ b: String, _ on: Bool) -> some View {
++        HStack(spacing: 14) {
++            Image(systemName: icon).font(.system(size: 23)).foregroundStyle(on ? Theme.accent : Theme.muted).frame(width: 34)
++            VStack(alignment: .leading, spacing: 2) { T(a, 17, .semibold); T(b, 14, .regular, Theme.muted) }
++            Spacer(minLength: 0)
++        }
++        .padding(16).background(on ? Theme.raised : .clear, in: .rect(cornerRadius: 16, style: .continuous))
++        .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(on ? Theme.accent.opacity(0.6) : Theme.line, lineWidth: on ? 1.5 : 1) }
++    }
++}
++
++private struct SplitPhone: View {
++    var body: some View {
++        VStack(alignment: .leading, spacing: 18) {
++            StatusBar()
++            VStack(alignment: .leading, spacing: 18) {
++                T("Где будут работать агенты?", 28, .bold).padding(.top, 14)
++                HStack(spacing: 4) {
++                    seg("Мой Мак", true); seg("Сервер", false)
++                }
++                .padding(4).background(Theme.surface, in: .rect(cornerRadius: 14, style: .continuous))
++                T("Откройте на Маке Терминал и выполните команду. Она поставит Hegemon и спросит вашу почту.", 16, .regular, Theme.muted)
++                Command(wrap: true)
++                Quiet(s: "Отправить себе", icon: "square.and.arrow.up")
++            }.padding(.horizontal, 24)
++            Spacer(minLength: 0)
++            VStack(alignment: .leading, spacing: 14) {
++                T("Команда покажет код", 18, .semibold)
++                T("Наведите на него камеру или введите цифры.", 14.5, .regular, Theme.muted)
++                Digits(back: Theme.raised)
++                Main(s: "Сканировать", icon: "qrcode.viewfinder")
++            }
++            .padding(24).padding(.bottom, 22).frame(maxWidth: .infinity, alignment: .leading)
++            .background(Theme.surface, in: UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28, style: .continuous))
++        }
++        .ignoresSafeArea()
++    }
++    private func seg(_ s: String, _ on: Bool) -> some View {
++        Text(s).font(.ui(15.5, .semibold)).foregroundStyle(on ? Theme.text : Theme.muted).frame(maxWidth: .infinity).frame(height: 40)
++            .background(on ? Theme.raised : .clear, in: .rect(cornerRadius: 11, style: .continuous))
++    }
++}
++
++// 3: a conversation, as every chat in the app
++
++private struct Me: View { let s: String; var body: some View { HStack { Spacer(); T(s, 16.5).padding(.horizontal, 16).padding(.vertical, 11).background(Theme.userBubble, in: .rect(cornerRadius: 20, style: .continuous)) } } }
++private struct Reply: View {
++    let s: String
++    var body: some View { T(s, 15.5, .medium, Theme.accent).padding(.horizontal, 16).padding(.vertical, 11).overlay { Capsule().strokeBorder(Theme.accent.opacity(0.45), lineWidth: 1.2) } }
++}
++private struct Step: View {
++    let s: String; var done = true
++    var body: some View { HStack(spacing: 10) { if done { Image(systemName: "checkmark").font(.ui(12, .bold)).foregroundStyle(Theme.accent).frame(width: 18) } else { Beacon(mode: .unread, size: 8).frame(width: 18) }; T(s, 15, .regular, done ? Theme.muted : Theme.text) } }
++}
++
++private struct Talk: View {
++    let other: Bool
++    var body: some View {
++        VStack(spacing: 0) {
++            HStack(spacing: 10) { Beacon(mode: .unread, size: 10); T("Hegemon", 17, .semibold) }.padding(.top, 26)
++            Spacer(minLength: 0)
++            VStack(alignment: .leading, spacing: 20) {
++                T("Здравствуйте! Где будут работать агенты: на этом Маке или на другом компьютере? Поменять можно потом.", 17)
++                if other {
++                    Me(s: "На другом компьютере")
++                    T("Хорошо, здесь ничего не запустится: приложение будет только экраном. Выполните эту команду на том компьютере, на Маке или Linux. Она поставит Hegemon и спросит вашу почту.", 17)
++                    Command()
++                    T("В конце она покажет девять цифр. Введите их сюда:", 17)
++                    Digits(filled: 4)
++                } else {
++                    Me(s: "На этом Маке")
++                    T("Поставлю сервер, 5 МБ, он будет работать в фоне. Нужен голосовой ввод? Он скачает 660 МБ, займёт 1,2 ГБ на диске и около 2 ГБ памяти, пока вы диктуете. Русский язык, звук не уходит с Мака.", 17)
++                    Me(s: "Без голоса")
++                    VStack(alignment: .leading, spacing: 10) { Step(s: "Скачал сервер"); Step(s: "Проверил файл"); Step(s: "Запустил и подключился") }
++                    T("Осталась почта: по ней понятно, чей это компьютер. На какой адрес прислать письмо?", 17)
++                }
++            }
++            .frame(width: 800)
++            HStack {
++                if other { HStack(spacing: 10) { Reply(s: "Как открыть терминал?"); Reply(s: "Лучше на этом Маке") }; Spacer() }
++                else { Text(verbatim: "you@example.com").font(.ui(17)).foregroundStyle(Theme.faint); Spacer(); Image(systemName: "arrow.up").font(.ui(15, .bold)).foregroundStyle(Theme.ground).frame(width: 36, height: 36).background(Theme.aurora, in: Circle()) }
++            }
++            .padding(other ? 0 : 12).padding(.leading, other ? 0 : 8)
++            .background(other ? .clear : Theme.surface, in: .rect(cornerRadius: 26, style: .continuous))
++            .frame(width: 800).padding(.top, 30).padding(.bottom, 34)
++        }
++    }
++}
++
++private struct TalkPhone: View {
++    var body: some View {
++        VStack(alignment: .leading, spacing: 0) {
++            StatusBar()
++            HStack(spacing: 8) { Spacer(); Beacon(mode: .unread, size: 9); T("Hegemon", 17, .semibold); Spacer() }.padding(.top, 14)
++            Spacer(minLength: 0)
++            VStack(alignment: .leading, spacing: 16) {
++                T("Здравствуйте! Агенты работают на вашем компьютере. На каком?", 16.5)
++                Me(s: "На моём Маке")
++                T("Откройте на нём Терминал и выполните команду. Она поставит Hegemon и спросит вашу почту.", 16.5)
++                Command(wrap: true)
++                HStack(spacing: 10) { Quiet(s: "Скопировать", icon: "doc.on.doc"); Quiet(s: "Отправить", icon: "square.and.arrow.up") }
++                T("В конце она покажет код. Наведите на него камеру или введите цифры.", 16.5)
++            }.padding(.horizontal, 20)
++            HStack(spacing: 8) { Reply(s: "Сканировать код"); Reply(s: "Ввести цифры") }.padding(.horizontal, 20).padding(.top, 20).padding(.bottom, 44)
++        }
++    }
++}
+diff --git a/ios/Hegemon/Views/Theme.swift b/ios/Hegemon/Views/Theme.swift
+index d9b04f4..f3b0e1a 100644
+--- a/ios/Hegemon/Views/Theme.swift
++++ b/ios/Hegemon/Views/Theme.swift
+@@ -33,9 +33,9 @@ enum Theme {
+ enum Fonts {
+     /// One knob for all text sizes. The Mac draws the app at 77%, so its text is set a bit larger.
+     #if targetEnvironment(macCatalyst)
+-    static let scale: CGFloat = 1.25
++    nonisolated(unsafe) static var scale: CGFloat = 1.25
+     #else
+-    static let scale: CGFloat = 1.12
++    nonisolated(unsafe) static var scale: CGFloat = 1.12
+     #endif
+ 
+     static func name(_ w: Font.Weight) -> String {

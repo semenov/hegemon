@@ -40,6 +40,7 @@ final class AppStore {
     var startsOn: StartsOn?
     /// Who could take over a chat or a task whose limit ran out; nil from a server where a chat at work can't go over.
     var moves: [Move]?
+    private var dictation: Bool?
     /// Changes on their way: a list sent before them would put the old value back for a moment.
     @ObservationIgnored private var settingsSaving = 0
     var projects: [Project] = []
@@ -590,6 +591,19 @@ final class AppStore {
         }
     }
 
+    // MARK: Dictation
+
+    /// Speech can be recognized on the computer (backend: canDictate): without that there's no microphone. Kept between launches, or
+    /// it would show for a moment at each; a computer that hasn't said, or an older server, has it.
+    var canDictate: Bool { dictation ?? !UserDefaults.standard.bool(forKey: noDictationKey) }
+    private var noDictationKey: String { "noDictation.\(mac?.id ?? "")" }
+
+    private func learn(dictation can: Bool) {
+        guard can != dictation else { return }
+        withAnimation(listLoaded ? .snappy : nil) { dictation = can }
+        UserDefaults.standard.set(!can, forKey: noDictationKey)
+    }
+
     // MARK: Pushes
 
     private func handlePush(_ data: Data) {
@@ -613,6 +627,7 @@ final class AppStore {
             show(go: l.go)
             if l.start != startsOn { startsOn = l.start }
             if l.moves != moves { moves = l.moves }
+            learn(dictation: l.dictation ?? true)
             if settingsSaving == 0, l.settings != settings { settings = l.settings }
             listLoaded = true
         case "list+":
@@ -643,6 +658,7 @@ final class AppStore {
             if let go = r.go { show(go: go) }
             if let s = r.start, s != startsOn { startsOn = s }
             if let m = r.moves, m != moves { moves = m }
+            if let d = r.dictation { learn(dictation: d) }
             if settingsSaving == 0, let s = r.settings, s != settings { settings = s }
         case "snap":
             do {

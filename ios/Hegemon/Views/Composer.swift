@@ -211,7 +211,7 @@ struct Composer: View {
                         .accessibilityIdentifier("composer.field" + idSuffix)
                         .taskKeysColored(text) // after the identifier, which would go to its view as well
                     if !rows {
-                        micButton.matchedGeometryEffect(id: "mic", in: ns)
+                        if store.canDictate || dictation.active { micButton.matchedGeometryEffect(id: "mic", in: ns) }
                         if showSend { sendButton.matchedGeometryEffect(id: "send", in: ns) }
                     }
                 }
@@ -232,7 +232,7 @@ struct Composer: View {
                     }
                     Spacer(minLength: 0)
                     if rows {
-                        micButton.matchedGeometryEffect(id: "mic", in: ns)
+                        if store.canDictate || dictation.active { micButton.matchedGeometryEffect(id: "mic", in: ns) }
                         sendButton.matchedGeometryEffect(id: "send", in: ns)
                     }
                 }

@@ -140,3 +140,10 @@ Dictation and voice, talked over on Dec 22 (prices of that day):
   Jan 6, 2027; `gpt-realtime-2.1-mini`, their replacement, converses and may reword.
 - Talking to Claude hands-free, `gpt-live-1.2` as the voice ($0.05 a minute): a large project, and
   what Claude says would go to OpenAI.
+
+## No recognition, no microphone (Dec 25, hgm-h4yjjq)
+
+The user: many won't need dictation at all. The server says in the list whether there's anything to recognize with (`dictation`, `canDictate` in `dictation_steno.go`): steno's key together with
+`~/.local/bin/steno` (a key alone may be left from a removed steno), or Whisper's model with `whisper-server`. It looks for files only, so a steno that's restarting doesn't blink the microphone away.
+The app keeps the answer between launches (`AppStore.canDictate`); a server that doesn't say has the microphone. It's told with the next change of the list or a new connection: whatever installs steno
+from the app has to send the list afterwards. Checked by `TestCanDictate` and the UI test `NoDictation`.
