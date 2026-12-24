@@ -103,15 +103,14 @@ func (c *Chat) ensureProc() error {
 		"--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
 		"--include-partial-messages", "--replay-user-messages",
 		"--permission-mode", conf().PermissionMode, "--permission-prompt-tool", "stdio",
-		"--append-system-prompt", repliesPrompt + "\n\n" + backgroundPrompt + "\n\n" + secretsPrompt + c.ownPrompt(),
+		"--append-system-prompt", repliesPrompt + "\n\n" + backgroundPrompt + "\n\n" + secretsPrompt + "\n\n" + foldersPrompt + c.ownPrompt(),
 	}
 	if c.meta.Model != "" {
 		args = append(args, "--model", c.meta.Model)
 	}
 	language := languageOf(settings())
-	if language != "" {
-		data, _ := json.Marshal(map[string]string{"language": language})
-		args = append(args, "--settings", string(data))
+	if s := claudeSettings(language); s != "" {
+		args = append(args, "--settings", s)
 	}
 	// Files sent from the phone are saved there (files.go): Claude may read them.
 	if err := os.MkdirAll(filesDir(c.meta.ID), 0o700); err == nil {

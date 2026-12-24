@@ -16,7 +16,7 @@ const repliesPrompt = `The user reads your answers in Hegemon, a chat app on the
 // prompt with a conversation's first request and sends that record on every resume, whatever
 // --append-system-prompt says by then, until a compact (--system-prompt-snapshot; off would lose
 // the cache, so a resumed chat's whole context would be read anew at full price).
-const promptRev = 6
+const promptRev = 7
 
 // sketchRev is what a sketch made a project knows at most: its session has recorded a sketch's
 // prompt, whatever its number, so with the next message it's told that work becomes tasks (workPrompt).
@@ -32,28 +32,44 @@ A change in the app, from now on: write the quick replies at the end of a messag
 The rest of the rules for them stay the same. Don't mention this note.
 </hegemon-note>`
 
+// ownRev is the last revision that changed what this kind of chat is told of its own (ownPrompt).
+func (c *Chat) ownRev() int {
+	switch {
+	case c.isRoom(): // its rules come with the task
+		return 0
+	case c.isPlanning():
+		return 3
+	case c.meta.Idea:
+		return 4
+	}
+	return 6
+}
+
+// foldersRev is the revision that brought foldersPrompt, for every kind of chat.
+const foldersRev = 7
+
 // needsNote tells whether the chat's session has recorded an older prompt.
 func (c *Chat) needsNote() bool {
-	switch {
-	case c.isRoom(): // it has only what doesn't change
-		return false
-	case c.isPlanning(): // nothing new for it since 3
-		return c.meta.Started && c.meta.PromptRev < 3
-	case c.meta.Idea: // nor for sketches since 4
-		return c.meta.Started && c.meta.PromptRev < 4
-	}
-	return c.meta.Started && c.meta.PromptRev < promptRev
+	return c.meta.Started && c.meta.PromptRev < max(c.ownRev(), foldersRev)
 }
 
 // promptNote is what changed since the prompt the chat knows.
 func (c *Chat) promptNote() string {
-	if c.meta.PromptRev < 2 {
-		return repliesNote + "\n\n" + focusNote(c.placePrompt()+c.tasksPart())
+	var notes []string
+	if rev := c.meta.PromptRev; rev < c.ownRev() {
+		if rev < 2 {
+			notes = append(notes, repliesNote)
+		}
+		if rev < 3 {
+			notes = append(notes, focusNote(c.placePrompt()+c.tasksPart()))
+		} else {
+			notes = append(notes, focusNote(strings.TrimSpace(c.tasksPart())))
+		}
 	}
-	if c.meta.PromptRev < 3 {
-		return focusNote(c.placePrompt() + c.tasksPart())
+	if c.meta.PromptRev < foldersRev {
+		notes = append(notes, focusNote(foldersPrompt))
 	}
-	return focusNote(strings.TrimSpace(c.tasksPart()))
+	return strings.Join(notes, "\n\n")
 }
 
 // splitReplies takes the quick replies off the end of an answer: the text without them, and the

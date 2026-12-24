@@ -1,0 +1,382 @@
+package main
+
+// macOS asks the user before a program opens Documents, Photos and the like, and what Claude runs
+// counts as hegemon: a `find ~` put three questions on the Mac's screen and stood there until they were
+// answered (the user, Dec 24: "it drives me mad"). Every agent is told to keep out (foldersPrompt);
+// a search of the whole home folder is also stopped before it runs, by a hook Claude Code calls
+// (`hegemon guard`), and for OpenRouter's chats by ocPermission. Only that: a folder named outright
+// goes ahead, since the user may have asked for a file in Downloads. When in doubt, it goes ahead.
+
+import (
+	"encoding/json"
+	"io"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+)
+
+const foldersPrompt = `Folders macOS guards. When a command opens one of these, macOS puts a question on the Mac's screen in the user's way, and the command hangs until it's answered: ~/Desktop, ~/Documents, ~/Downloads, ~/Pictures (Photos), ~/Music, ~/Movies, iCloud Drive (~/Library/Mobile Documents), other apps' data (~/Library/Containers, ~/Library/Group Containers), removable and network disks (/Volumes). Keep out of them, listing included, unless the user asked for something that is there; then go straight to that path. So never search the whole home folder or the disk (find ~, grep -r or du on ~ or /): search the project's folder, ~/Dev, or the exact folders where the thing can be. Tell subagents the same.`
+
+func searchRefusal(what string) string {
+	return "Not run: `" + clip(what, 200) + "` goes through the user's whole home folder, Documents, Photos and other guarded folders included; macOS would ask the user about each, and the command would hang until they answer. Search the folders where it can be, by name: the project's, ~/Dev, ~/.config, ~/Library/Logs. A guarded folder (Documents, Downloads...) only if the user asked for something in it, by its path."
+}
+
+// claudeSettings is what our Claudes get on top of the user's settings: the language and the hook.
+func claudeSettings(language string) string {
+	s := map[string]any{}
+	if language != "" {
+		s["language"] = language
+	}
+	// A test's own binary would run the tests again.
+	if exe, err := os.Executable(); err == nil && !strings.HasSuffix(exe, ".test") {
+		s["hooks"] = map[string]any{"PreToolUse": []any{map[string]any{
+			"matcher": "Bash|Grep|Glob",
+			"hooks": []any{map[string]any{"type": "command", "timeout": 10,
+				"command": "'" + strings.ReplaceAll(exe, "'", `'\''`) + "' guard"}},
+		}}}
+	}
+	if len(s) == 0 {
+		return ""
+	}
+	data, _ := json.Marshal(s)
+	return string(data)
+}
+
+// guardHook answers Claude Code's PreToolUse hook: a refusal with the reason, or nothing.
+func guardHook(in io.Reader, out io.Writer) {
+	var d struct {
+		Tool  string `json:"tool_name"`
+		Cwd   string `json:"cwd"`
+		Input struct {
+			Command string `json:"command"`
+			Path    string `json:"path"`
+			Pattern string `json:"pattern"`
+		} `json:"tool_input"`
+	}
+	if json.NewDecoder(in).Decode(&d) != nil {
+		return
+	}
+	what := ""
+	switch d.Tool {
+	case "Bash":
+		what = homeSearch(d.Input.Command, d.Cwd)
+	case "Grep", "Glob":
+		path := d.Input.Path
+		if d.Tool == "Glob" && (strings.HasPrefix(d.Input.Pattern, "/") || strings.HasPrefix(d.Input.Pattern, "~")) {
+			path, _, _ = strings.Cut(d.Input.Pattern, "*") // the folder before the first star
+			path = path[:strings.LastIndex(path, "/")+1]
+		}
+		if path == "~" || strings.HasPrefix(path, "~/") {
+			path = homeDir + path[1:]
+		}
+		if wholeHome(path, d.Cwd) {
+			what = d.Tool + " " + d.Input.Pattern + " in " + absIn(path, d.Cwd)
+		}
+	}
+	if what == "" {
+		return
+	}
+	json.NewEncoder(out).Encode(map[string]any{"hookSpecificOutput": map[string]any{
+		"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": searchRefusal(what)}})
+}
+
+func absIn(path, dir string) string {
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(dir, path)
+	}
+	return filepath.Clean(path)
+}
+
+// wholeHome: the path is the home folder, one above it, or all that's in it ("~/*").
+func wholeHome(path, dir string) bool {
+	p := absIn(strings.TrimSuffix(path, "/*"), dir)
+	return p == homeDir || p == "/" || strings.HasPrefix(homeDir, p+"/")
+}
+
+// homeSearch finds a command that walks the whole home folder, "" if there's none.
+func homeSearch(command, dir string) string {
+	for _, c := range shellCommands(command) {
+		w := c.words
+		for len(w) > 0 && (skipWord[w[0]] || assignRe.MatchString(w[0])) {
+			wrapped := w[0] == "timeout" || w[0] == "nice" || w[0] == "sudo" || w[0] == "env"
+			for w = w[1:]; wrapped && len(w) > 0 && (strings.HasPrefix(w[0], "-") || durationRe.MatchString(w[0])); {
+				w = w[1:]
+			}
+		}
+		if len(w) == 0 {
+			continue
+		}
+		name, args := filepath.Base(w[0]), w[1:]
+		switch name {
+		case "cd", "pushd":
+			if len(args) == 0 {
+				dir = homeDir
+			} else if args[0] != "-" {
+				dir = absIn(args[0], dir)
+			}
+			continue
+		case "sh", "bash", "zsh":
+			for i, a := range args {
+				if strings.HasPrefix(a, "-") && strings.HasSuffix(a, "c") && i+1 < len(args) {
+					if what := homeSearch(args[i+1], dir); what != "" {
+						return what
+					}
+					break
+				}
+			}
+			continue
+		}
+		paths, walks := searched(name, args)
+		if !walks {
+			continue
+		}
+		if len(paths) == 0 && !c.piped { // here
+			paths = []string{"."}
+		}
+		for _, p := range paths {
+			if wholeHome(p, dir) {
+				return strings.Join(w, " ")
+			}
+		}
+	}
+	return ""
+}
+
+var (
+	skipWord = map[string]bool{"sudo": true, "env": true, "time": true, "timeout": true, "nice": true, "nohup": true, "command": true,
+		"builtin": true, "exec": true, "do": true, "then": true, "else": true, "elif": true, "if": true, "while": true, "until": true, "!": true, "{": true}
+	assignRe    = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*=`)
+	durationRe  = regexp.MustCompile(`^[0-9.]+[smhd]?$`)
+	shallowRe   = regexp.MustCompile(`(^| )(-maxdepth |--max-depth[ =]|--maxdepth[ =]|-d ?|-L ?)[01]( |$)`)
+	recursiveRe = regexp.MustCompile(`^(-[A-Za-z]*[rR][A-Za-z]*|--(dereference-)?recursive)$`)
+)
+
+// searched is the folders a command walks through, and whether it walks at all. One level deep
+// only lists names, which macOS doesn't ask about.
+func searched(name string, args []string) (paths []string, walks bool) {
+	pattern := false // the first operand is what to look for
+	switch name {
+	case "find", "bfs", "gfind":
+		for i, a := range args {
+			if strings.HasPrefix(a, "-") && len(a) == 2 && i == len(paths) && strings.Contains("HLPExXsdS", a[1:]) {
+				args = append(append([]string{}, args[:i]...), args[i+1:]...)
+				return searched(name, args)
+			}
+			if strings.HasPrefix(a, "-") || a == "(" || a == "!" {
+				break
+			}
+			paths = append(paths, a)
+		}
+		return paths, !shallowRe.MatchString(strings.Join(args, " "))
+	case "rg", "fd", "ag":
+		pattern = true
+	case "grep", "egrep", "fgrep", "ggrep", "ls":
+		for _, a := range args {
+			if a == "--" {
+				break
+			}
+			// ls -r only turns the order around
+			walks = walks || recursiveRe.MatchString(a) && (name != "ls" || strings.Contains(a, "R") || a == "--recursive")
+		}
+		if !walks {
+			return nil, false
+		}
+		pattern = name != "ls"
+	case "du", "tree":
+	default:
+		return nil, false
+	}
+	if name != "du" && shallowRe.MatchString(strings.Join(args, " ")) {
+		return nil, false
+	}
+	for _, a := range args {
+		switch {
+		case a == "-e" || a == "-f" || a == "--files" || strings.HasPrefix(a, "--regexp") || strings.HasPrefix(a, "--file="):
+			pattern = false
+		case strings.HasPrefix(a, "-"):
+		case pattern:
+			pattern = false
+		default:
+			paths = append(paths, a)
+		}
+	}
+	return paths, true
+}
+
+type shellCommand struct {
+	words []string
+	piped bool // reads another's output
+}
+
+// shellCommands splits a shell script into its simple commands, enough for homeSearch: quotes, $(...) and
+// `...` (theirs come first), ~ and $HOME, here-documents and comments left out. What's quoted for
+// another machine (ssh host 'find /') stays one word of ssh's.
+func shellCommands(s string) (out []shellCommand) {
+	var words []string
+	var word strings.Builder
+	var docs []string // here-documents that begin after this line
+	inWord, piped := false, false
+	endWord := func() {
+		if inWord {
+			words = append(words, word.String())
+		}
+		word.Reset()
+		inWord = false
+	}
+	endCommand := func(pipe bool) {
+		endWord()
+		if len(words) > 0 {
+			out = append(out, shellCommand{words, piped})
+		}
+		words, piped = nil, pipe
+	}
+	// expand handles $ and ` at i, in and out of double quotes; returns where it ends.
+	expand := func(i int) int {
+		inWord = true
+		rest := s[i:]
+		for _, v := range []string{"${HOME}", "$HOME"} {
+			if strings.HasPrefix(rest, v) {
+				word.WriteString(homeDir)
+				return i + len(v)
+			}
+		}
+		if rest[0] == '`' {
+			if end := strings.IndexByte(rest[1:], '`'); end >= 0 {
+				out = append(out, shellCommands(rest[1:1+end])...)
+				word.WriteString("$()")
+				return i + end + 2
+			}
+		} else if strings.HasPrefix(rest, "$(") {
+			end := closing(rest)
+			out = append(out, shellCommands(rest[2:end])...)
+			word.WriteString("$()")
+			return min(i+end+1, len(s))
+		}
+		word.WriteByte(rest[0])
+		return i + 1
+	}
+	for i := 0; i < len(s); {
+		switch ch := s[i]; {
+		case ch == '\\' && i+1 < len(s):
+			if s[i+1] != '\n' {
+				inWord = true
+				word.WriteByte(s[i+1])
+			}
+			i += 2
+		case ch == '\'':
+			inWord = true
+			end := strings.IndexByte(s[i+1:], '\'')
+			if end < 0 {
+				return out
+			}
+			word.WriteString(s[i+1 : i+1+end])
+			i += end + 2
+		case ch == '"':
+			inWord = true
+			for i++; i < len(s) && s[i] != '"'; {
+				switch {
+				case s[i] == '\\' && i+1 < len(s):
+					word.WriteByte(s[i+1])
+					i += 2
+				case s[i] == '$' || s[i] == '`':
+					i = expand(i)
+				default:
+					word.WriteByte(s[i])
+					i++
+				}
+			}
+			i++
+		case ch == '$' || ch == '`':
+			i = expand(i)
+		case ch == '~' && !inWord && (i+1 == len(s) || strings.IndexByte("/ \t\n;&|)", s[i+1]) >= 0):
+			inWord = true
+			word.WriteString(homeDir)
+			i++
+		case ch == '#' && !inWord:
+			for i < len(s) && s[i] != '\n' {
+				i++
+			}
+		case strings.HasPrefix(s[i:], "<<<"):
+			endWord()
+			i += 3
+		case strings.HasPrefix(s[i:], "<<"):
+			endWord()
+			for i += 2; i < len(s) && strings.IndexByte("- \t", s[i]) >= 0; i++ {
+			}
+			start := i
+			for i < len(s) && strings.IndexByte(" \t\n;&|<>)", s[i]) < 0 {
+				i++
+			}
+			docs = append(docs, strings.Trim(s[start:i], `'"\`))
+		case ch == '>' || ch == '<': // where the output goes is no operand
+			if inWord && durationRe.MatchString(word.String()) { // 2>
+				word.Reset()
+				inWord = false
+			}
+			endWord()
+			for i++; i < len(s) && strings.IndexByte(">&| \t", s[i]) >= 0; i++ {
+			}
+			if i < len(s) && s[i] == '(' { // <(...)
+				continue
+			}
+			for i < len(s) && strings.IndexByte(" \t\n;&|<>)", s[i]) < 0 {
+				i++
+			}
+		case ch == '\n':
+			endCommand(false)
+			i++
+			for _, end := range docs {
+				for i < len(s) {
+					line, _, _ := strings.Cut(s[i:], "\n")
+					i = min(i+len(line)+1, len(s))
+					if strings.TrimLeft(line, "\t") == end {
+						break
+					}
+				}
+			}
+			docs = nil
+		case ch == '|':
+			pipe := !strings.HasPrefix(s[i:], "||")
+			endCommand(pipe)
+			i++
+			if !pipe || i < len(s) && s[i] == '&' {
+				i++
+			}
+		case ch == ';' || ch == '&' || ch == '(' || ch == ')':
+			endCommand(false)
+			i++
+		case ch == ' ' || ch == '\t' || ch == '\r':
+			endWord()
+			i++
+		default:
+			inWord = true
+			word.WriteByte(ch)
+			i++
+		}
+	}
+	endCommand(false)
+	return out
+}
+
+// closing is where the $( that s begins with ends.
+func closing(s string) int {
+	depth := 0
+	for i := 1; i < len(s); i++ {
+		switch s[i] {
+		case '\\':
+			i++
+		case '\'':
+			if end := strings.IndexByte(s[i+1:], '\''); end >= 0 {
+				i += end + 1
+			}
+		case '(':
+			depth++
+		case ')':
+			if depth--; depth == 0 {
+				return i
+			}
+		}
+	}
+	return len(s)
+}

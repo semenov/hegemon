@@ -62,6 +62,8 @@ func main() {
 		err = cmdTask(os.Args[2:])
 	case "use":
 		err = cmdUse(os.Args[2:])
+	case "guard": // Claude Code runs it before a command (folders.go)
+		guardHook(os.Stdin, os.Stdout)
 	case "push-test":
 		err = pushTest(strings.Join(os.Args[2:], " "))
 	case "chats":

@@ -676,6 +676,15 @@ func (c *Chat) ocPermission(raw json.RawMessage) {
 	if command != "" {
 		r.Resources = []string{command}
 	}
+	if what := homeSearch(command, dir); what != "" { // as Claude's hook does (folders.go)
+		log.Printf("chat %s: a search of the home folder stopped: %s", c.meta.ID[:8], clip(what, 80))
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		if err := c.ocReply(r.ID, false, searchRefusal(what)); err != nil {
+			log.Printf("chat %s: permission reply: %v", c.meta.ID[:8], err)
+		}
+		return
+	}
 	g := gateAction{Dir: dir, Request: request, Action: r.Action, Resources: r.Resources}
 	for _, f := range r.Metadata.Files {
 		g.Patch += f.Patch

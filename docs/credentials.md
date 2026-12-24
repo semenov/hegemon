@@ -8,6 +8,7 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   xcodebuild falls back to the wildcard profile, which has no push. After an Xcode update the
   session can expire; signing in again in the GUI wasn't always enough for the command line
   (censorship's `12-hiddify-client-build.md`): remove the account and add it back.
+- The `hegemon` command is signed with the same team's "Apple Development" certificate, as `ai.semenov.hegemon.server` (`tools/sign.sh`, `docs/mac-permissions.md`).
 - App ids: `ai.semenov.hegemon` (push, development), `ai.semenov.hegemon.uitests`. The old
   `ai.semenov.tower` App ID is still registered, unused.
 - `AuthKey_Y7LQW83QTG.p8`: the team's APNs key (push only), a copy in `~/.config/hegemon/`
