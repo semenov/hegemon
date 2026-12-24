@@ -18,7 +18,7 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
 ## Features
 
 - The chat's bar on the phone (the user asked, after Telegram): the name in a glass capsule with
-  a second line, the agent, its model and the context's size in its level's color (`AgentLine`, below); top right a
+  a second line, the agent, its model and the context's size, colored by its level (`AgentLine`, below); top right a
   round button, `LimitRing`, the 5-hour limit's ring with the percent inside. The name opens the
   session panel without the limits, the ring only the limits (`SessionSheet.Part`). The Mac's header is the same since Dec 10. The context is colored by `ContextLevel` from its size in tokens, not
   its share of the window: green under 100k, blue to 250k, yellow to 500k, red above, because
@@ -31,8 +31,10 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
 - Which agent and model work in the chat, and whose limit the ring is (hgm-vs5vka; the user asked, Dec 24: with several agents it was
   only in "Message Claude" and behind a tap). Always in the capsule's second line, "Codex · GPT-6.3 Astra · 131k", and only these, during an
   answer too (hgm-c5v2m8; the user, the same day): "Working…" in the tokens' place made the capsule jump in width, and the chat's end says it; the
-  background timer went with it (`BackgroundLines`, the session panel and the list have it). VoiceOver still hears both. The model is mint, the user
-  asked: grey on grey read badly. What doesn't fit gives way in turn (`ViewThatFits`): the level in brackets, "(Medium)", then the end of the
+  background timer went with it (`BackgroundLines`, the session panel and the list have it). VoiceOver still hears both. The model is
+  lavender (`Theme.codeText`) and medium weight, the agent grey, the tokens mint under 100k, then blue, yellow, red (hgm-xf27na; the user picked it from four drafts,
+  `tools/capsule-color-drafts`): all grey read badly, and a mint model ran into the green tokens. So the model never gets a color the tokens can have. Mint
+  in place of `ContextLevel`'s green is only here, the user's wish ("a nicer green"); the session panel's meter keeps the green. What doesn't fit gives way in turn (`ViewThatFits`): the level in brackets, "(Medium)", then the end of the
   model's name; never the agent. The ring had the agent's name on a plate too, for a few hours: said twice it was odd (the user). The ring is always of
   the agent named in the line, Antigravity's Claude too (Google's limit), so only the OpenRouter balance has a plate (`owner`): the line says OpenCode there.
   The place was our choice, of four drafts (`tools/chat-agent-drafts`): the agent beside the ring took the

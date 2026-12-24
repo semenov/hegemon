@@ -1,0 +1,119 @@
+diff --git a/ios/Hegemon/HegemonApp.swift b/ios/Hegemon/HegemonApp.swift
+index 52f1155..73f8be1 100644
+--- a/ios/Hegemon/HegemonApp.swift
++++ b/ios/Hegemon/HegemonApp.swift
+@@ -34,6 +34,7 @@ struct HegemonApp: App {
+             Group {
+                 #if DEBUG
+                 if UserDefaults.standard.bool(forKey: "demoTables") { TableGallery() }
++                else if UserDefaults.standard.bool(forKey: "demoCapsule") { CapsuleGallery() }
+                 else if UserDefaults.standard.bool(forKey: "demoQuestion") { QuestionGallery() } // -demoQuestion YES
+                 else if let p = UserDefaults.standard.string(forKey: "demoScreen") { // -demoScreen devices|add|account: in place of the list (a sheet isn't in -shot's picture)
+                     Group { if p == "devices" { DevicesSheet() } else if p == "add" { AddDeviceSheet(known: []) } else { AccountSheet() } }
+diff --git a/ios/Hegemon/Views/ChatBar.swift b/ios/Hegemon/Views/ChatBar.swift
+index 0ce1b10..380e45f 100644
+--- a/ios/Hegemon/Views/ChatBar.swift
++++ b/ios/Hegemon/Views/ChatBar.swift
+@@ -109,6 +109,7 @@ struct AgentLine: View {
+     /// For VoiceOver only.
+     let state: ChatState
+     let models: [ModelInfo]
++    @Environment(\.capsuleStyle) private var capsuleStyle
+ 
+     private var context: String? { meta.contextTokens.map { "\(($0 + 500) / 1000)k" } }
+ 
+@@ -125,16 +126,25 @@ struct AgentLine: View {
+ 
+     private func line(_ model: String) -> some View {
+         HStack(spacing: 3) {
+-            Text(meta.engine.name).foregroundStyle(Theme.text.opacity(0.85)).layoutPriority(1)
++            Text(meta.engine.name).foregroundStyle(Theme.muted).layoutPriority(1)
+             dot
+-            Text(model).foregroundStyle(Theme.accent)
++            Text(model).font(.ui(11, .medium).monospacedDigit()).foregroundStyle(style == 3 ? Theme.codeText : Theme.text)
+             dot
+-            Text(context ?? tr("new context", "новый контекст"))
+-                .foregroundStyle(meta.contextTokens.map { ContextLevel(tokens: $0).color } ?? Theme.muted)
+-                .layoutPriority(1)
++            HStack(spacing: 4) {
++                Text(context ?? tr("new context", "новый контекст")).foregroundStyle(tokens)
++                if style == 4, let level { LevelBars(level: level) }
++            }
++            .layoutPriority(1)
+         }
+     }
+ 
++    private var style: Int { capsuleStyle }
++    private var level: ContextLevel? { meta.contextTokens.map { ContextLevel(tokens: $0) } }
++    private var tokens: Color {
++        guard let level else { return Theme.muted }
++        return style == 2 && level == .light ? Theme.muted : level.color
++    }
++
+     private var dot: some View { Text("·").foregroundStyle(Theme.muted).layoutPriority(1) }
+ 
+     private func spoken(_ model: String) -> String {
+@@ -161,3 +171,63 @@ private extension View {
+         }
+     }
+ }
++
++extension EnvironmentValues {
++    @Entry var capsuleStyle = UserDefaults.standard.integer(forKey: "capsuleStyle") // -capsuleStyle 1|2|3|4
++}
++
++/// The context's level as four rising bars, filled up to it.
++struct LevelBars: View {
++    let level: ContextLevel
++    var body: some View {
++        HStack(alignment: .bottom, spacing: 1.5) {
++            ForEach(0..<4, id: \.self) { i in
++                RoundedRectangle(cornerRadius: 1)
++                    .fill(i <= level.rawValue ? level.color : Theme.text.opacity(0.2))
++                    .frame(width: 2.5, height: 3 + 2 * CGFloat(i))
++            }
++        }
++    }
++}
++
++/// -demoCapsule YES: the four side by side, in the capsule's real size.
++struct CapsuleGallery: View {
++    private let titles = ["Модель белая, цвет только у токенов", "То же, но до 100k токены серые", "Модель лавандовая", "Модель белая, у токенов ещё и шкала"]
++    var body: some View {
++        VStack(alignment: .leading, spacing: 15) {
++            ForEach(1..<5) { n in
++                VStack(alignment: .leading, spacing: 7) {
++                    HStack(spacing: 7) {
++                        Text("\(n)").font(.ui(14, .bold)).foregroundStyle(Theme.ground)
++                            .frame(width: 22, height: 22).background(Theme.text, in: Circle())
++                        Text(titles[n - 1]).font(.ui(13.5, .semibold)).foregroundStyle(Theme.text)
++                    }
++                    HStack(spacing: 7) {
++                        capsule("hegemon", "claude-opus-5-6", "Opus 5.6", 60_000)
++                        capsule("hangar", "go:glm-5.3", "GLM 5.3", 180_000)
++                    }
++                    capsule("steno", "cx:gpt-6.3-astra", "GPT-6.3 Astra (Medium)", 320_000)
++                    capsule("homebase", "ag:gemini-4-neon-high", "Gemini Neon (High)", 640_000)
++                }
++                .environment(\.capsuleStyle, n)
++            }
++        }
++        .frame(maxWidth: .infinity, maxHeight: .infinity)
++        .background(Theme.ground)
++        .preferredColorScheme(.dark)
++    }
++
++    private func capsule(_ project: String, _ value: String, _ name: String, _ tokens: Int) -> some View {
++        var meta = try! JSONDecoder().decode(ChatMeta.self, from: Data(#"{"id":"x","project":"\#(project)","title":""}"#.utf8))
++        meta.model = value
++        meta.modelId = value
++        meta.contextTokens = tokens
++        return VStack(spacing: 1) {
++            Text(meta.name).font(.ui(15, .semibold)).foregroundStyle(Theme.text)
++            AgentLine(meta: meta, state: ChatState(), models: [ModelInfo(value: value, resolvedModel: value, displayName: name)])
++        }
++        .lineLimit(1)
++        .padding(.horizontal, 13).padding(.vertical, 5)
++        .titleGlass()
++    }
++}

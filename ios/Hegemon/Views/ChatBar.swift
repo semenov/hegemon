@@ -101,7 +101,7 @@ private extension View {
     func sessionSheet(_ chat: ChatView) -> some View { chat.sessionPanel(self) }
 }
 
-/// Under the chat's name: the agent, its model, the context's size, and always just these (the user asked): what the agent
+/// Under the chat's name: the agent (grey), its model (lavender), the context's size, and always just these (the user asked): what the agent
 /// is doing is said at the chat's end, and here it made the capsule jump in width. What doesn't fit gives way in
 /// turn: the model's level in brackets, the end of its name. Never the agent, nor the context's number.
 struct AgentLine: View {
@@ -125,14 +125,23 @@ struct AgentLine: View {
 
     private func line(_ model: String) -> some View {
         HStack(spacing: 3) {
-            Text(meta.engine.name).foregroundStyle(Theme.text.opacity(0.85)).layoutPriority(1)
+            Text(meta.engine.name).foregroundStyle(Theme.muted).layoutPriority(1)
             dot
-            Text(model).foregroundStyle(Theme.accent)
+            // Not a color the tokens can have: mint ran into them (the user picked lavender).
+            Text(model).font(.ui(11, .medium).monospacedDigit()).foregroundStyle(Theme.codeText)
             dot
             Text(context ?? tr("new context", "новый контекст"))
-                .foregroundStyle(meta.contextTokens.map { ContextLevel(tokens: $0).color } ?? Theme.muted)
+                .foregroundStyle(tokens)
                 .layoutPriority(1)
         }
+    }
+
+    /// Its level's color, but mint for the first one: a nicer green (the user asked). Only here: the session panel's
+    /// meter keeps `Theme.green`.
+    private var tokens: Color {
+        guard let n = meta.contextTokens else { return Theme.muted }
+        let level = ContextLevel(tokens: n)
+        return level == .light ? Theme.accent : level.color
     }
 
     private var dot: some View { Text("·").foregroundStyle(Theme.muted).layoutPriority(1) }
