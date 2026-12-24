@@ -147,6 +147,8 @@ type ChatMeta struct {
 	Auto *Auto `json:"auto,omitempty"`
 	// What Claude was last told of them (rooms.go).
 	TasksTold string `json:"tasks_told,omitempty"`
+	// What the server's stop cut off, for the next one to take up (cut.go).
+	Cut *Cut `json:"cut,omitempty"`
 	// A task's own conversation (rooms.go): the project's chat, and the task.
 	Of   string `json:"of,omitempty"`
 	Task string `json:"task,omitempty"`
@@ -211,6 +213,7 @@ type Chat struct {
 	cx           cxChat               // Codex: what the chat's thread has going (codex.go)
 	lastSaved    time.Time
 	saveTimer    *time.Timer
+	down         bool // the server stops, and it's saved for the last time
 	deleted      bool // moved to chats/deleted; saves go there
 	lastUse      time.Time
 	nextLocal    int
@@ -605,6 +608,9 @@ func (c *Chat) scheduleSave() {
 // writeLocked saves the chat where it belongs: chats/, or chats/deleted/ once deleted; a task's
 // conversation in rooms/ (none once it's deleted).
 func (c *Chat) writeLocked() {
+	if c.down {
+		return
+	}
 	data, _ := json.Marshal(map[string]any{"meta": c.meta, "items": c.items}) // tasks: tasks.go
 	dir := chatsDir()
 	if c.isRoom() {

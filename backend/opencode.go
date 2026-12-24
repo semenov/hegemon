@@ -281,7 +281,7 @@ func ocLost() {
 	chatsMu.Unlock()
 	for _, c := range list {
 		c.mu.Lock()
-		if c.busy() {
+		if c.busy() && !c.down {
 			c.finishOpenItems("interrupted")
 			c.markSent(len(c.queued))
 			c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "OpenCode stopped unexpectedly", State: "error"})
@@ -764,7 +764,7 @@ func (c *Chat) engine() string {
 // lastRequest is the user's latest message, for the gate. Caller holds c.mu.
 func (c *Chat) lastRequest() string {
 	for i := len(c.items) - 1; i >= 0; i-- {
-		if it := c.items[i]; it.Kind == "user" && strings.TrimSpace(it.Text) != "" {
+		if it := c.items[i]; it.Kind == "user" && it.From != fromRestart && strings.TrimSpace(it.Text) != "" {
 			return it.Text
 		}
 	}

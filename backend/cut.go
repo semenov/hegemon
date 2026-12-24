@@ -1,0 +1,229 @@
+package main
+
+import (
+	"encoding/base64"
+	"log"
+	"net/http"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+)
+
+// What a restart cuts off goes on by itself after it (Dec 24, when the restart asked for came to wait a
+// minute, not ten: until then an answer cut off in a chat stayed so). A task is taken up by the queue
+// (auto.go: "Go on with the task."); a chat is told to go on, and a message its engine hadn't taken yet is sent
+// again. Not after a crash: nothing was noted then, and the message says "Not answered".
+
+// Cut is what a chat had under way when the server stopped. In its meta, until it's taken up.
+type Cut struct {
+	At         int64    `json:"at"`                   // unix ms
+	Turn       bool     `json:"turn,omitempty"`       // an answer, or work, was under way
+	Queued     []string `json:"queued,omitempty"`     // messages not taken yet
+	Background []string `json:"background,omitempty"` // what ran in the background, by name
+	Fresh      bool     `json:"fresh,omitempty"`      // a new session was to start after the turn
+}
+
+// A server that comes back later than this (the Mac was off) leaves things as they are: the user has
+// moved on, and an old piece of work shouldn't start by itself.
+const cutFresh = 10 * time.Minute
+
+const fromRestart = "After a restart"
+
+// noteCut keeps what's under way for the next server. Caller holds c.mu, before the last save.
+func (c *Chat) noteCut() {
+	c.meta.Cut = nil
+	cut := Cut{At: time.Now().UnixMilli()}
+	for _, id := range c.queued {
+		// In a task's conversation the queue says its own words again; the user's are only here.
+		if it := c.item(id); it != nil && (!c.isRoom() || it.From == "") {
+			cut.Queued = append(cut.Queued, id)
+		}
+	}
+	if c.busy() && c.state.Activity != "Stopping…" { // else the user has just stopped it
+		cut.Turn = len(c.queued) == 0
+		for i := len(c.items) - 1; i >= 0 && c.items[i].Kind != "turn" && c.items[i].Kind != "fresh"; i-- {
+			switch it := c.items[i]; it.Kind {
+			case "user":
+				if it.State != "sent" {
+					continue
+				}
+				if strings.TrimSpace(it.Text) == "/compact" { // nothing to go on with: done anew
+					cut.Turn, cut.Queued = false, append([]string{it.ID}, cut.Queued...)
+				} else {
+					cut.Turn = true
+				}
+			case "text", "tool", "thinking":
+				cut.Turn = true
+				continue
+			default:
+				continue
+			}
+			break
+		}
+	}
+	cut.Fresh = c.freshTask != ""
+	if c.meta.Engine == "" || cut.Turn { // nothing wakes Codex when a command ends, so it wasn't waiting for one
+		for _, b := range c.state.Background {
+			cut.Background = append(cut.Background, b.name())
+		}
+	}
+	if len(cut.Queued) > 0 || !c.isRoom() && (cut.Turn || len(cut.Background) > 0) {
+		c.meta.Cut = &cut
+	}
+}
+
+func (k *Cut) note() string {
+	var s string
+	switch {
+	case k.Turn:
+		s = "The server was restarted and cut you off in the middle of your work; the user didn't stop you. Go on from where it stopped. A command that ran then was cut off too: check what came of it before you run it again. If you were asking the user something, ask again. Don't mention the restart unless it matters to them."
+	case len(k.Background) > 0:
+		s = "The server was restarted, and what you had running in the background ended with it; you won't be told of its end."
+	default:
+		return ""
+	}
+	if len(k.Background) > 0 {
+		s += " This ran in the background and was ended: " + strings.Join(k.Background, "; ") + ". Look at what came of it, and start again what is still needed."
+	}
+	if k.Fresh {
+		s += " The new session you asked for with `hegemon fresh` was called off by it: ask for it again if it's still right."
+	}
+	return "<hegemon-note>\nThis is from the app. " + s + "\n</hegemon-note>"
+}
+
+// goOnAfterRestart takes up what the last server's stop cut off, once at the start.
+func goOnAfterRestart() {
+	list := allChats()
+	for _, c := range list {
+		c.mu.Lock()
+		var ids []string
+		for _, j := range c.auto().Jobs {
+			if i := c.todoAt(j.Task); i >= 0 {
+				ids = append(ids, c.todos[i].Room)
+			}
+		}
+		c.mu.Unlock()
+		for _, id := range ids {
+			if r := getChat(id); r != nil && !slices.Contains(list, r) {
+				list = append(list, r)
+			}
+		}
+	}
+	for _, c := range list {
+		c.goOn()
+	}
+}
+
+func (c *Chat) goOn() {
+	if !serving.TryRLock() {
+		return // stopping again: the note stays
+	}
+	defer serving.RUnlock()
+	c.mu.Lock()
+	cut := c.meta.Cut
+	if cut == nil || c.deleted {
+		c.mu.Unlock()
+		return
+	}
+	c.meta.Cut = nil
+	old := time.Since(time.UnixMilli(cut.At)) > cutFresh
+	var again []messageIn
+	if !old && !(c.isRoom() && !c.meta.Started) { // a task not begun begins anew, by the queue
+		if !c.meta.Started && c.meta.Engine == "" {
+			c.meta.Session = newUUID() // Claude may have made a file for that one, and wouldn't start it again
+		}
+		for _, id := range cut.Queued {
+			if it := c.item(id); it != nil {
+				again = append(again, c.sentAgain(it))
+				c.del(id)
+			}
+		}
+	}
+	c.writeLocked() // whatever comes of it, it isn't tried twice
+	room := c.isRoom()
+	c.mu.Unlock()
+	if old {
+		return
+	}
+	if len(again) == 0 {
+		if room || cut.note() == "" {
+			return
+		}
+		again = []messageIn{{Text: "Go on.", From: fromRestart, noLong: true}}
+	}
+	log.Printf("chat %s: going on after the restart (cut off: %v, messages to send again: %d, in the background: %d)", c.meta.ID[:8], cut.Turn, len(cut.Queued), len(cut.Background))
+	for i, in := range again {
+		if i == 0 && !strings.HasPrefix(strings.TrimSpace(in.Text), "/") {
+			in.note = cut.note()
+		}
+		if room {
+			in.note = strings.TrimSpace(in.note + "\n\n" + userNote)
+		}
+		if status, resp := c.send(in); status != 200 {
+			log.Printf("chat %s: couldn't go on after the restart: %v", c.meta.ID[:8], resp)
+		}
+	}
+}
+
+// sentAgain is the message as it came, from what the chat keeps of it. Caller holds c.mu.
+func (c *Chat) sentAgain(it *Item) messageIn {
+	in := messageIn{Text: it.Text, ClientID: strings.TrimPrefix(it.ID, "u-"), From: it.From, secretIDs: it.Secrets, noLong: true}
+	for n, thumb := range it.Images {
+		data, err := os.ReadFile(imagePath(c.meta.ID, it.ID, n))
+		if err != nil {
+			log.Printf("chat %s: a picture to send again: %v", c.meta.ID[:8], err)
+			continue
+		}
+		in.Images = append(in.Images, imageIn{Data: base64.StdEncoding.EncodeToString(data), MediaType: http.DetectContentType(data), Thumb: thumb})
+	}
+	for _, f := range it.Files {
+		in.Files = append(in.Files, fileIn{Name: f.Name, Size: f.Size})
+		in.paths = append(in.paths, filepath.Join(filesDir(c.meta.ID), safeName(it.ID), f.Name))
+	}
+	return in
+}
+
+// ---- when to stop ----
+
+// commandRuns: a command of the chat's is under way, so a stop would cut it in the middle. An agent isn't
+// one, its own commands are. Caller holds c.mu.
+func (c *Chat) commandRuns() bool {
+	if c.state.Status == "waiting" { // for the user: it hasn't begun
+		return false
+	}
+	for i := len(c.items) - 1; i >= 0 && c.items[i].Kind != "turn"; i-- {
+		if it := c.items[i]; it.Kind == "tool" && it.State == "running" && it.Bg == nil && it.Tool != "Agent" && it.Tool != "Task" {
+			return true
+		}
+	}
+	return false
+}
+
+// lullNow: whether nothing at all is busy, and else whether it's a good moment to cut in: between two
+// commands, and with no answer being written to the user.
+func lullNow() (idle, lull bool) {
+	idle, lull = true, true
+	for _, c := range append(allChats(), openRooms()...) {
+		c.mu.Lock()
+		if c.busy() || len(c.queued) > 0 {
+			idle = false
+			if c.commandRuns() || !c.isRoom() && c.state.Status == "writing" {
+				lull = false
+			}
+		}
+		c.mu.Unlock()
+	}
+	return idle, lull
+}
+
+// stopServing has nothing more answered or started, once what's being answered is; not longer than d.
+func stopServing(d time.Duration) {
+	for end := time.Now().Add(d); !serving.TryLock(); time.Sleep(50 * time.Millisecond) {
+		if time.Now().After(end) {
+			log.Printf("stopping: some request doesn't end, not waiting for it")
+			return
+		}
+	}
+}

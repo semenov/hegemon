@@ -565,7 +565,7 @@ struct UserBubble: View {
                     .accessibilityIdentifier("message.secret")
                 }
                 if let t = item.text, !t.isEmpty {
-                    SelectableText(text: t, size: 16.5, spacing: 3)
+                    SelectableText(text: item.from == nil ? t : ServerText.message(t), size: 16.5, spacing: 3)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 10)
                         .background(Theme.userBubble, in: .rect(cornerRadius: 20, style: .continuous))

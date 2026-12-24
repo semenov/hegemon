@@ -175,7 +175,7 @@ func (c *Chat) ensureProc() error {
 func (c *Chat) procExited(p *claudeProc, err error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.proc != p {
+	if c.proc != p || c.down {
 		return
 	}
 	c.proc = nil

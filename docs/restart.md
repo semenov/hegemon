@@ -35,6 +35,26 @@ starts working by itself once nothing is at work. `backend/update.go`; tests `Te
   no new server is there in 30 s.
 - Scratch servers (`TOWER_STATE`) don't, unless `TOWER_SELF_RESTART=1`. To try it whole: a launchd job of its own label with those in
   its plist, `projects_dir` and `relay` of its own, a stand-in `claude` first in PATH, builds that differ by `go build -tags v2`.
-- By hand, not waiting for background work and 10 minutes at most: `tools/restart-serve.sh`, detached, when the user doesn't want to wait.
+- By hand, when the user doesn't want to wait: `tools/restart-serve.sh`, detached. Below.
 - The first time (Dec 24): the server running then couldn't do this yet, nor leave a moment between tasks, so a one-off
   script waits outside for it to be idle, then runs `restart-serve.sh`; it says how it went in `/tmp/hegemon-first-restart.log`.
+
+## The restart by hand: a minute at most
+
+It was 10 minutes. The user (Dec 24): "what's the point of waiting those 10 minutes? If we restart and everything goes on working, why wait?
+Let's wait a minute, say". A task works for tens of minutes in one turn, so it was cut off all the same.
+
+- **The wait** (`waitIdle`, `shutdown.go`): until nothing is busy for 3 s; from the 30th second on, also at a moment **between two commands** of all that
+  work at once (`lullNow`: no command runs, no answer is being written in a chat), so a commit or an install isn't torn in the middle; at the
+  50th second in any case. The rest of the minute is for requests under way (`stopServing`) and the engines' end. Background work isn't waited for.
+  With several at work such a moment may not come, and one of them is cut in the middle of a command. Stopping each at its own moment was left out:
+  a chat stopped before the others would lose what's sent to it meanwhile.
+- **What was cut off goes on by itself** (`cut.go`). At the stop each chat notes what it had under way (`meta.cut`), and from then on nothing its engine says is saved
+  (`Chat.down`): "Stopped" and the like came in by that. After the start (`goOnAfterRestart`), on any engine:
+  - an answer cut off: "Go on.", from "After a restart", with a note to Claude or Codex on what happened;
+  - a message not taken yet is sent again as it was, with its pictures, files and secrets, under its own id; into an answer cut off, with that note;
+  - Claude's turn is over but it waited for a command in the background: told that the command is gone. Not Codex: nothing wakes it anyway;
+  - `/compact` is done anew; after Stop nothing goes on; a question to the user is asked again.
+- A task is the queue's to go on with, as before ("Go on with the task.", some 20-30 s after the start); only the user's words to it that weren't taken are sent again here.
+- It holds for SIGTERM too, but not after a crash (nothing was noted), nor when the server was away for over 10 min (`cutFresh`): then "Not answered: the server stopped".
+- Tests: `TestCut*`, `TestWaitIdle`.

@@ -63,12 +63,12 @@ New notes go to the topic's file, not here; here only what every session needs.
   `make install`, only of finished, committed work: the server restarts onto it by itself once no chat
   and no task is at work (`docs/restart.md`). Don't ask the user for a restart: write that it starts
   working by itself. Only when they don't want to wait, run `tools/restart-serve.sh` detached: it
-  sends SIGUSR1, and the server waits until no chat has been busy for 3 s (at most 10 minutes),
+  sends SIGUSR1, and the server waits until no chat has been busy for 3 s (a minute at most, then what it cuts off goes on by itself after the start),
   saves every chat, ends the Claudes and exits; launchd starts it again (`backend/shutdown.go`).
-  SIGTERM saves and ends them at once. Before Dec 18 the script killed it after a fixed 30 s: a
+  SIGTERM saves and ends them at once; that goes on by itself too. Before Dec 18 the script killed it after a fixed 30 s: a
   message sent in that second was lost (saves wait a second) and its Claude, in a session of its
   own (Setsid), answered on into nothing. A message the server took and Claude never answered
-  shows "Not answered: the server stopped" after a start. Only kill test servers started
+  is sent again after a start; after a crash it shows "Not answered: the server stopped". Only kill test servers started
   with a scratch `TOWER_STATE` (check `ps eww <pid> | grep scratch`).
 
 ## In a copy of the project

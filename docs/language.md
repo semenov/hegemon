@@ -15,7 +15,7 @@ language (`docs/projects-list.md`, Settings), which it doesn't touch.
   the app carries a copy (`ServerText.show`, used where such a text is shown: errors, notices, "Moved from", why the tasks stopped), so
   old chats come out right too; the server uses it for pushes (`russian.go`). A new errBody, notice or status goes into it:
   `TestRussianComplete` reads the source and fails otherwise. Don't run Claude's or the user's words through it: "From *" would
-  match a sentence.
+  match a sentence. The app's own messages in a chat ("Go on.", with a `from`) go through `ServerText.message`, whole texts only.
 - Commands' made-up names and the status line are put together from pieces, so the server sends both: `title`/`title_ru`,
   `activity`/`activity_ru` (`command_title_ru.go`; nouns, so they fit "Claude просит разрешения: …"). Never compare them or use them as ids.
 - Pushes: each device tells its language with its token (`lang` in `POST /api/push`, `push_lang` in `devices.json`), again on a switch.

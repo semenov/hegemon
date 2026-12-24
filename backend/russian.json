@@ -161,6 +161,8 @@
  "It's your turn to merge.": "Твоя очередь вливать изменения.",
  "How is it going in the background?": "Как там работа в фоне?",
  "Go on with the task.": "Продолжай задачу.",
+ "Go on.": "Продолжай.",
+ "After a restart": "После перезапуска",
  "Background command finished": "Команда в фоне закончилась",
  "Background command failed": "Команда в фоне не удалась",
  "Background command failed (*)": "Команда в фоне не удалась (*)",

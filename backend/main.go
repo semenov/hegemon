@@ -111,6 +111,7 @@ func serve() {
 	loadChats()
 	moveSketches()
 	handleSignals()
+	go goOnAfterRestart()
 	go serveLocal(socketPath())
 	go serveMail()
 	go reapIdle()

@@ -2,9 +2,10 @@
 # For when the user doesn't want to wait: onto a new version the server restarts by itself once nothing
 # is at work (docs/restart.md).
 # Restarts the real `hegemon serve` without losing anything: it gets SIGUSR1, waits until no chat
-# has been busy for a few seconds (at most 10 minutes), saves the chats, stops the Claudes and
-# exits; launchd (KeepAlive) starts it again. Sessions from the phone are its children, so run
-# this detached from one of them; the restart comes after that answer ends.
+# has been busy for a few seconds (a minute at most: what is cut off goes on by itself after the
+# start), saves the chats, stops the Claudes and exits; launchd (KeepAlive) starts it again.
+# Sessions from the phone are its children, so run this detached from one of them; the restart comes
+# after that answer ends.
 #   python3 -c 'import os,sys; os.setsid(); os.execv(sys.argv[1], sys.argv[1:])' tools/restart-serve.sh &
 # (Before Dec 18 it waited a fixed delay and then killed the server: a message sent in that
 # moment was lost.) The LaunchAgent comes from `hegemon install`; the one from before the rename
@@ -40,7 +41,7 @@ if [ -f "$agent" ]; then
   fi
   echo "$(date '+%F %T') asked to restart when idle" >> $log
   [ -n "$old" ] || exit
-  # Wait for it to go (it waits for idle chats, at most 10 minutes), then for launchd to start it
+  # Wait for it to go (it waits for idle chats, a minute at most), then for launchd to start it
   # again. On Dec 23 it didn't: after `make install` launchd refused the new binary 70 times,
   # "spawn failed", last exit code 78 (EX_CONFIG), most likely the code requirement it took from the
   # old one (an ad-hoc signed Go build changes with every build). `hegemon install` registers the

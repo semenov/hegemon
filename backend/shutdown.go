@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"log"
 	"os"
 	"os/signal"
@@ -16,12 +17,21 @@ import (
 // own, went on answering into nothing).
 //
 // SIGTERM or SIGINT (launchctl kickstart -k, Ctrl-C): save every chat now, stop the Claudes, exit.
-// SIGUSR1 (tools/restart-serve.sh): the same once no chat has been busy for a few seconds (at
-// most restartWait), then launchd starts it again (KeepAlive).
+// SIGUSR1 (tools/restart-serve.sh): the same once no chat has been busy for a few seconds, within a
+// minute at most, then launchd starts it again (KeepAlive). What was cut off goes on by itself after the
+// start (cut.go, auto.go), so there's no use in waiting longer: it was 10 minutes, and a task works for
+// tens of minutes in one turn, so it was cut off all the same (the user, Dec 24).
 //
 // Onto a new version it restarts by itself, once nothing at all is at work (update.go).
 
-const restartWait = 10 * time.Minute
+// With stopServing and the engines' own end it comes to a minute at most.
+var (
+	restartWait  = 50 * time.Second
+	restartQuiet = 3 * time.Second // with nothing busy, for the restart to come
+	// After this long it's clear that the work won't end by itself in time: from then on it may be cut off
+	// between two commands, rather than in the middle of a commit or an install at the end.
+	restartLull = 30 * time.Second
+)
 
 // restarting: no more tasks are started, or the queue would never be idle; it goes on after the start
 // (auto.go).
@@ -35,36 +45,41 @@ func handleSignals() {
 			if sig == syscall.SIGUSR1 {
 				go func() {
 					waitIdle()
+					stopServing(5 * time.Second)
 					shutdown("restart")
 				}()
 				continue
 			}
+			stopServing(time.Second)
 			shutdown(sig.String())
 		}
 	}()
 }
 
-// waitIdle returns once no chat has been busy for 3 s in a row, or after restartWait.
+// waitIdle returns once no chat has been busy for restartQuiet; after restartLull, between two commands
+// too; after restartWait in any case.
 func waitIdle() {
-	log.Printf("restart asked: waiting for the chats to be idle")
-	deadline := time.Now().Add(restartWait)
-	quiet := 0
-	for time.Now().Before(deadline) && quiet < 3 {
+	log.Printf("restart asked: waiting for the chats to be idle, %s at most", restartWait)
+	start := time.Now()
+	last := start // when something was busy
+	for {
 		restarting.Store(true)
-		busy := false
-		for _, c := range append(allChats(), openRooms()...) {
-			c.mu.Lock()
-			if c.busy() || len(c.queued) > 0 {
-				busy = true
-			}
-			c.mu.Unlock()
+		idle, lull := lullNow()
+		now := time.Now()
+		if !idle {
+			last = now
 		}
-		if busy {
-			quiet = 0
-		} else {
-			quiet++
+		switch {
+		case now.Sub(last) >= restartQuiet:
+			return
+		case !idle && lull && now.Sub(start) >= restartLull:
+			log.Printf("restart: cutting in between two commands, after %s", now.Sub(start).Round(time.Second))
+			return
+		case now.Sub(start) >= restartWait:
+			log.Printf("restart: not waiting any longer")
+			return
 		}
-		time.Sleep(time.Second)
+		time.Sleep(200 * time.Millisecond)
 	}
 }
 
@@ -80,7 +95,9 @@ func shutdown(why string) {
 			c.saveTimer.Stop()
 			c.saveTimer = nil
 		}
+		c.noteCut()
 		c.writeLocked()
+		c.down = true // what its engine says as it ends isn't the chat's any more
 		if c.proc != nil {
 			c.proc.stopped = true
 			procs = append(procs, c.proc)
@@ -93,11 +110,33 @@ func shutdown(why string) {
 		p.stdin.Close()
 		syscall.Kill(-p.cmd.Process.Pid, syscall.SIGTERM)
 	}
-	deadline := time.After(3 * time.Second)
+	// Codex's and OpenCode's end what they run when they end.
+	var cx *cxServer
+	if cxMu.TryLock() { // else it's just starting
+		if cx = cxSrv; cx != nil {
+			cx.stop()
+		}
+		cxMu.Unlock()
+	}
+	if ocMu.TryLock() {
+		if ocSrv != nil {
+			ocSrv.stop()
+		}
+		ocMu.Unlock()
+	}
+	deadline, over := context.WithTimeout(context.Background(), 3*time.Second)
+	defer over()
 	for _, p := range procs {
 		select {
 		case <-p.done:
-		case <-deadline:
+		case <-deadline.Done():
+		}
+	}
+	if cx != nil {
+		select {
+		case <-cx.gone:
+		case <-deadline.Done():
+			cx.cmd.Process.Kill()
 		}
 	}
 	for _, p := range procs {

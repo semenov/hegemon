@@ -256,7 +256,7 @@
   - What the project's chat left running holds the next task back too: it may be a build in the same folder. Only while it's alive:
     heard of in the last 10 minutes, and for 2 hours at most, so a dev server doesn't stop the night's work. The tasks' screen says
     what it waits for (`Auto.Behind`). Once it ends, Claude gets 20 s to go on with it first. Start and an answer don't wait.
-  - The times are our guesses, not the user's. The server's own restart waits for background work (docs/restart.md); the script's doesn't, the task is nudged after it.
+  - The times are our guesses, not the user's. The server's own restart waits for background work (docs/restart.md); the script's doesn't (a minute at most), the task is nudged after it.
 
 - Work becomes tasks (`workPrompt` in `backend/tasks.go`; chats on Codex too, `docs/engines.md`, "Tasks from a chat on Codex"): in a project's chat Claude files what takes real work with
   `hegemon task add`, several unrelated things as several tasks, a follow-up with `--after`, "later, I'll start it" with `--by-hand`;

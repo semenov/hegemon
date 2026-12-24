@@ -339,7 +339,7 @@ func (s *cxServer) lost() {
 	s.mu.Unlock()
 	for c := range list {
 		c.mu.Lock()
-		if c.cx.srv == s {
+		if c.cx.srv == s && !c.down {
 			c.cxForget()
 			if c.busy() {
 				c.finishOpenItems("interrupted")

@@ -1,0 +1,229 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+// restart is a stop and a start, without the end of the process: what's saved is all the next server has.
+func (r *autoRig) restart() {
+	r.t.Helper()
+	id := r.c.meta.ID
+	os.MkdirAll(chatsDir(), 0o755)
+	for _, c := range append(allChats(), openRooms()...) {
+		c.mu.Lock()
+		if c.saveTimer != nil {
+			c.saveTimer.Stop()
+			c.saveTimer = nil
+		}
+		c.noteCut()
+		c.writeLocked()
+		c.down = true
+		p := c.proc
+		if p != nil {
+			p.stop()
+		}
+		c.mu.Unlock()
+		if p != nil {
+			<-p.done
+		}
+	}
+	chatsMu.Lock()
+	chats, rooms = map[string]*Chat{}, map[string]*Chat{}
+	chatsMu.Unlock()
+	loadChats()
+	if r.c = getChat(id); r.c == nil {
+		r.t.Fatal("not saved")
+	}
+	goOnAfterRestart()
+}
+
+func (r *autoRig) sayTo(c *Chat, text, id string) {
+	r.t.Helper()
+	if status, resp := c.send(messageIn{Text: text, ClientID: id}); status != 200 {
+		r.t.Fatal(status, resp)
+	}
+}
+
+func (r *autoRig) sentText() string { data, _ := os.ReadFile(r.sent); return string(data) }
+
+const cutText = `{"type":"assistant","message":{"id":"m1","content":[{"type":"text","text":"half an answer"}]}}`
+
+func users(c *Chat) string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	var l []string
+	for _, it := range c.items {
+		if it.Kind == "user" {
+			l = append(l, it.Text+":"+it.State)
+		}
+	}
+	return strings.Join(l, "|")
+}
+
+func TestCutChat(t *testing.T) {
+	r := newAutoRig(t)
+	// an answer cut off in the middle
+	r.sayTo(r.c, "tell me", "a")
+	r.lineIn(r.c, cutText)
+	r.restart()
+	r.got("cut you off in the middle")
+	if got := users(r.c); got != "tell me:sent|Go on.:queued" || lastOf(r.c, "user").From != fromRestart || lastOf(r.c, "text").Text != "half an answer" {
+		t.Fatal(got)
+	}
+	// and again, before Claude has even taken that
+	r.restart()
+	if got := users(r.c); got != "tell me:sent|Go on.:queued" {
+		t.Fatal("twice: ", got)
+	}
+	r.lineIn(r.c, turnDone)
+
+	// over: nothing to go on with
+	r.restart()
+	if got := users(r.c); got != "tell me:sent|Go on.:sent" || r.busy() {
+		t.Fatal("finished: ", got)
+	}
+
+	// a message not taken: sent again whole, and nothing said of a cut
+	was := len(r.sentText())
+	pic := "data-of-the-picture"
+	if status, resp := r.c.send(messageIn{Text: "look", ClientID: "b", Images: []imageIn{{Data: "ZGF0YS1vZi10aGUtcGljdHVyZQ==", Thumb: "th"}},
+		Files: []fileIn{{Name: "x.txt", Size: 3}}, paths: []string{filepath.Join(filesDir(r.c.meta.ID), "u-b", "x.txt")}}); status != 200 {
+		t.Fatal(status, resp)
+	}
+	r.restart()
+	if got := users(r.c); got != "tell me:sent|Go on.:sent|look:queued" {
+		t.Fatal(got)
+	}
+	waitFor(t, "sent twice", func() bool { return strings.Count(r.sentText()[was:], `"look"`) == 2 })
+	if s := r.sentText()[was:]; strings.Count(s, "ZGF0YS1vZi10aGUtcGljdHVyZQ==") != 2 || strings.Count(s, "u-b/x.txt") != 2 || strings.Contains(s, "cut you off") {
+		t.Fatal(pic, s)
+	}
+	if it := lastOf(r.c, "user"); it.ID != "u-b" || len(it.Images) != 1 || len(it.Files) != 1 || it.Error != "" {
+		t.Fatalf("%+v", it)
+	}
+
+	// a message written into an answer under way: one turn with both
+	was = len(r.sentText())
+	r.lineIn(r.c, cutText)
+	r.sayTo(r.c, "and this", "c")
+	r.restart()
+	waitFor(t, "sent twice", func() bool { return strings.Count(r.sentText()[was:], `"and this"`) == 2 })
+	if got := users(r.c); !strings.HasSuffix(got, "|look:sent|and this:queued") || strings.Count(r.sentText()[was:], "cut you off") != 1 {
+		t.Fatal(got)
+	}
+
+	// Stop was pressed: it isn't begun again
+	r.lineIn(r.c, cutText)
+	r.c.mu.Lock()
+	r.c.setStatus("working", "Stopping…")
+	r.c.mu.Unlock()
+	r.restart()
+	if r.busy() {
+		t.Fatal("goes on after Stop")
+	}
+
+	// the server was away for long: it stays, and says so
+	r.sayTo(r.c, "late", "d")
+	r.c.mu.Lock()
+	r.c.noteCut()
+	r.c.meta.Cut.At -= 2 * cutFresh.Milliseconds()
+	saved := *r.c.meta.Cut
+	r.c.mu.Unlock()
+	r.c.goOn()
+	r.c.mu.Lock()
+	defer r.c.mu.Unlock()
+	if len(saved.Queued) != 1 || r.c.meta.Cut != nil || len(r.c.queued) != 1 {
+		t.Fatalf("%+v %v", saved, r.c.queued)
+	}
+}
+
+// Claude's turn is over, and it waits for a command in the background: it's told that it's gone.
+func TestCutBackground(t *testing.T) {
+	r := newAutoRig(t)
+	r.sayTo(r.c, "build it", "a")
+	r.lineIn(r.c, turnDone)
+	r.c.mu.Lock()
+	r.c.state.Background = []BgTask{{Task: "b1", Type: "bash", Description: "the long build"}}
+	r.c.mu.Unlock()
+	r.restart()
+	r.got("the long build")
+	if got := users(r.c); got != "build it:sent|Go on.:queued" || strings.Contains(r.sentText(), "cut you off") {
+		t.Fatal(got)
+	}
+}
+
+// A task goes on by the queue, once; what the user wrote to it and Claude hadn't taken isn't lost.
+func TestCutTask(t *testing.T) {
+	r := newAutoRig(t)
+	r.add("A")
+	r.want("A|A|true")
+	waitFor(t, "sent", func() bool { r.c.mu.Lock(); defer r.c.mu.Unlock(); return r.job("A").Sent })
+	room := r.at()
+	room.mu.Lock()
+	room.meta.Started = true
+	room.mu.Unlock()
+	r.lineIn(room, cutText)
+	r.restart()
+	if r.busy() {
+		t.Fatal("a task is the queue's to go on with")
+	}
+	r.quiet()
+	waitFor(t, "a nudge", func() bool { return r.last("user").Text == "Go on with the task." && r.busy() })
+	r.lineIn(r.at(), cutText)
+	r.sayTo(r.at(), "mind the edges", "m")
+	r.restart()
+	waitFor(t, "the user's words", func() bool { return strings.Count(r.sentText(), `"mind the edges"`) == 2 })
+	r.quiet()
+	if u := r.last("user"); u.Text != "mind the edges" || u.State != "queued" {
+		t.Fatalf("%+v", u)
+	}
+	r.report("done", "did A")
+	r.want("||true")
+}
+
+func TestWaitIdle(t *testing.T) {
+	r := newAutoRig(t)
+	was := []time.Duration{restartWait, restartLull, restartQuiet}
+	restartWait, restartLull, restartQuiet = 3*time.Second, time.Second, 300*time.Millisecond
+	t.Cleanup(func() {
+		restartWait, restartLull, restartQuiet = was[0], was[1], was[2]
+		restarting.Store(false)
+	})
+	took := func(what string, from, to time.Duration) {
+		t.Helper()
+		start := time.Now()
+		waitIdle()
+		if d := time.Since(start); d < from || d > to {
+			t.Errorf("%s: %s", what, d)
+		}
+	}
+	took("idle", 300*time.Millisecond, 900*time.Millisecond)
+	r.sayTo(r.c, "work", "a")
+	r.lineIn(r.c, cutText)
+	set := func(status string, f func()) {
+		r.c.mu.Lock()
+		defer r.c.mu.Unlock()
+		r.c.setStatus(status, "")
+		if f != nil {
+			f()
+		}
+	}
+	set("thinking", nil)
+	took("between two commands", time.Second, 1900*time.Millisecond)
+	set("writing", nil)
+	took("an answer being written", 3*time.Second, 4*time.Second)
+	tool := func(state string) func() {
+		return func() { r.c.put(&Item{ID: "t1", Kind: "tool", Tool: "Bash", State: state}) }
+	}
+	set("working", tool("running"))
+	took("a command that doesn't end", 3*time.Second, 4*time.Second)
+	time.AfterFunc(1500*time.Millisecond, func() { set("thinking", tool("done")) })
+	took("a command that ends in time", 1400*time.Millisecond, 2300*time.Millisecond)
+	set("working", tool("running"))
+	time.AfterFunc(500*time.Millisecond, func() { r.lineIn(r.c, turnDone) })
+	took("a turn that ends in time", 700*time.Millisecond, 1500*time.Millisecond)
+}
