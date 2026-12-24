@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // A task is a conversation of its own (the user, Dec 23: as much as possible done by itself from
@@ -226,6 +227,9 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 	}
 	c.mu.Unlock()
 	if how == "blocked" {
+		if !asksClearly(req.Text) {
+			return "", errors.New("the user sees no question to answer. End the report with one concrete question, a short paragraph of its own with a question mark, clear without the rest of the text; after it, if short answers will do, only the list of them (- → ...)")
+		}
 		// The next task would be built on this one's unfinished work.
 		if bad := t.offBranch(dir); bad != "" {
 			return "", fmt.Errorf("the next task starts in this folder, and %s; then report", bad)
@@ -248,8 +252,46 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 	if bg > 0 {
 		return "", fmt.Errorf("%d background task(s) of this session still run, and it closes after the report: wait for them, or stop what isn't needed, then report", bg)
 	}
-	c.setAuto(func(a *Auto) { a.Report, a.Said = how, clip(req.Text, 1000) })
+	c.setAuto(func(a *Auto) { a.Report, a.Said = how, clipReport(req.Text, maxReport) })
 	return "Noted. End your turn now with one short sentence.", nil
+}
+
+// maxReport is generous: at 1000 the end was cut off, and with it the question and its answers.
+const maxReport = 12000
+
+// theQuestion is what a blocked task's report asks: its last paragraph, before the quick replies.
+func theQuestion(report string) string {
+	body, _ := splitReplies(report)
+	body = strings.TrimSpace(body)
+	return strings.TrimSpace(body[strings.LastIndex(body, "\n\n")+1:])
+}
+
+// asksClearly: the report ends with a question the app can set apart, over the rest and in the
+// notification (QuickReplies.question takes only plain prose).
+func asksClearly(report string) bool {
+	q := theQuestion(report)
+	_, replies := splitReplies(report)
+	return q != "" && utf8.RuneCountInString(q) <= 600 && !mdPrefix.MatchString(q) && !strings.HasPrefix(q, "```") &&
+		(len(replies) > 0 || strings.ContainsAny(q, "?？؟"))
+}
+
+// clipReport shortens a report in its middle: the question at the end, and the replies, stay.
+func clipReport(s string, n int) string {
+	if utf8.RuneCountInString(s) <= n {
+		return s
+	}
+	body, _ := splitReplies(s)
+	replies := ""
+	if strings.HasPrefix(s, body) {
+		replies = s[len(body):]
+	}
+	body = strings.TrimSpace(body)
+	at := strings.LastIndex(body, "\n\n")
+	if at < 0 {
+		return clip(body, n) + replies
+	}
+	q := clip(strings.TrimSpace(body[at:]), n*2/3)
+	return clip(strings.TrimSpace(body[:at]), max(0, n-utf8.RuneCountInString(q))) + "\n\n" + q + replies
 }
 
 // chatCommand: the project's chat adds tasks, starts them and passes on what the user says.
@@ -413,7 +455,7 @@ func (c *Chat) notifyTask(how string, t Todo, text string) {
 			return
 		}
 		n.Title, short = c.name()+" needs you", "A task needs you"
-		n.Body = t.name() + "\n" + pushPreview(text)
+		n.Body = t.name() + "\n" + pushPreview(theQuestion(text))
 	case "wait":
 		if !s.PushTaskStop {
 			return
@@ -526,7 +568,7 @@ func allTasks() []TaskRow {
 
 // short is the task for a row: its texts clipped, nothing the row doesn't show.
 func (t Todo) short() Todo {
-	t.Text, t.Skipped, t.Result = clip(t.Text, 300), clip(t.Skipped, 600), clip(t.Result, 400)
+	t.Text, t.Skipped, t.Result = clip(t.Text, 300), clipReport(t.Skipped, 600), clip(t.Result, 400)
 	t.Steps = t.steps() // the last one: what it's at
 	t.Steps = t.Steps[max(0, len(t.Steps)-1):]
 	t.Events, t.Runs, t.Session, t.Brief, t.Thumb, t.Asked = nil, nil, nil, "", "", ""

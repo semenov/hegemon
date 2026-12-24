@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 func (r *autoRig) todo(id string) Todo {
@@ -189,6 +190,37 @@ func TestTaskBranch(t *testing.T) {
 	git("checkout", "-q", "-b", "main")
 	r.report("blocked", "Which?")
 	r.want("|A!|true")
+}
+
+// The question and its answers come through whole, however long the report (Dec 24: cut at 1000, they
+// were lost), and a report without a question is refused.
+func TestBlockedQuestion(t *testing.T) {
+	r := newAutoRig(t)
+	r.held("A")
+	r.call("POST", "auto", map[string]any{"on": true})
+	r.want("A|A|true")
+	for _, bad := range []string{"", "It's all on branch a.", "May I?\n\n- one\n- two", "What now?\n\n" + strings.Repeat("long ", 200) + "?"} {
+		if _, err := r.command("blocked", bad); err == nil {
+			t.Fatalf("taken: %q", bad)
+		}
+	}
+	long := strings.Repeat("What was found. ", 200)
+	r.report("blocked", long+"\n\nMay I apply it to base?\n\n- → Yes\n- → No")
+	r.want("|A!|true")
+	a := r.todo("A")
+	if !strings.HasPrefix(a.Skipped, long) || !strings.HasSuffix(a.Skipped, "\n\nMay I apply it to base?") || strings.Join(a.Replies, ",") != "Yes,No" {
+		t.Fatalf("%q %q", a.Skipped, a.Replies)
+	}
+	if s := a.short().Skipped; len(s) > 700 || theQuestion(s) != "May I apply it to base?" {
+		t.Fatalf("the card: %q", s)
+	}
+	if ev := a.forApp().Events; ev[len(ev)-1].Text != "May I apply it to base?" {
+		t.Fatalf("the history: %+v", ev)
+	}
+	s := clipReport(strings.Repeat("я", 20000)+"\n\nГде?\n\n- → Тут", 1000)
+	if q, re := splitReplies(s); theQuestion(q) != "Где?" || len(re) != 1 || utf8.RuneCountInString(s) > 1100 {
+		t.Fatalf("%q", s)
+	}
 }
 
 func TestAllTasks(t *testing.T) {

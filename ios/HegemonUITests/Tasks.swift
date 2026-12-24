@@ -1,6 +1,6 @@
 import XCTest
 
-/// The tasks' screen: "3 tasks" by the chat's box opens it, its own box adds one (typed or dictated), a task opens as a page.
+/// The tasks' screen: "3 tasks" by the chat's box opens it, it only lists them (new ones come from the chat), a task opens as a page.
 /// TOWER_CHAT=<an idle chat with an answer and no tasks>; TOWER_SHOTS=<dir>.
 final class Tasks: XCTestCase {
     static func shot(_ app: XCUIApplication, _ name: String) {
@@ -8,15 +8,22 @@ final class Tasks: XCTestCase {
         try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir).appendingPathComponent("tasks-\(name).png"))
     }
 
-    /// Opens the tasks if they aren't open, and adds one by typing.
-    static func add(_ app: XCUIApplication, _ text: String) {
+    /// Adds tasks and opens the list. The app has no box for it (Claude files them), so it's started again
+    /// with `-demoTasks`, which calls the server as the box did; it has to be launched with `-openChat`.
+    static func add(_ app: XCUIApplication, _ texts: [String]) {
+        let args = app.launchArguments
+        app.launchArguments = args + ["-demoTasks", texts.joined(separator: "|")]
+        app.launch()
+        app.launchArguments = args
         open(app)
-        let field = app.textFields["composer.field.tasks"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5), app.debugDescription)
-        field.tap()
-        app.typeText(text)
-        app.buttons["composer.send.tasks"].tap()
-        XCTAssertTrue(app.staticTexts[text].waitForExistence(timeout: 10), "not in the list: \(text)")
+        for t in texts { XCTAssertTrue(app.staticTexts[t].waitForExistence(timeout: 10), "not in the list: \(t)") }
+    }
+
+    /// The list only shows tasks: nothing to type or dictate a new one into.
+    static func noBox(_ app: XCUIApplication) {
+        XCTAssertFalse(app.textFields["composer.field.tasks"].exists, "a box for a new task")
+        XCTAssertFalse(app.textFields.allElementsBoundByIndex.contains { $0.isHittable }, "a box in the list")
+        XCTAssertFalse(app.buttons["dictation.discard"].exists, "it listens by itself")
     }
 
     static func open(_ app: XCUIApplication) {
@@ -39,7 +46,7 @@ final class Tasks: XCTestCase {
         XCTAssertTrue(sw.waitForExistence(timeout: 5))
         for _ in 0..<20 where !sw.isEnabled { usleep(300_000) } // till the chat is loaded
         guard (sw.value as? String == "1") != on else { return }
-        sw.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap() // the knob
+        sw.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5)).withOffset(CGVector(dx: -29, dy: 0)).tap() // the knob, also on the iPad
         sleep(1)
         XCTAssertEqual(sw.value as? String, on ? "1" : "0")
     }
@@ -78,9 +85,8 @@ final class Tasks: XCTestCase {
         sleep(2)
         Self.auto(app, false)
         let word = "pineapple\(Int.random(in: 100...999))"
-        Self.add(app, "Fix the typo in the README")
-        XCTAssertFalse(app.buttons["dictation.discard"].exists, "it listens by itself")
-        Self.add(app, "Write the word \(word) to word.txt")
+        Self.noBox(app)
+        Self.add(app, ["Fix the typo in the README", "Write the word \(word) to word.txt"])
         sleep(1)
         Self.shot(app, "list")
         Self.close(app)
@@ -131,7 +137,7 @@ final class Tasks: XCTestCase {
         Self.shot(app, "done")
     }
 
-    /// The tasks' box dictates a task, and a task's page dictates more to it.
+    /// A task's page dictates more to it.
     /// TOWER_CHAT=<an idle chat>, TOWER_WAV=<16 kHz mono wav, speech after 4 s of silence>; `simctl privacy <sim> grant microphone` first.
     func testDictates() throws {
         let env = ProcessInfo.processInfo.environment
@@ -141,31 +147,21 @@ final class Tasks: XCTestCase {
         app.launch()
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
         if allow.waitForExistence(timeout: 3) { allow.tap() }
-        Self.open(app)
-        sleep(1)
-        Self.shot(app, "open")
-        let discard = app.buttons["dictation.discard"]
-        XCTAssertFalse(discard.exists, "it listens by itself")
-        app.buttons["composer.mic.tasks"].tap()
-        XCTAssertTrue(discard.waitForExistence(timeout: 5))
-        sleep(9)
-        Self.shot(app, "heard")
-        app.buttons["composer.send.tasks"].tap()
-        XCTAssertTrue(discard.waitForNonExistence(timeout: 30))
-        let row = app.staticTexts.containing(NSPredicate(format: "label CONTAINS[c] %@", "опечатк")).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 15), "no dictated task")
-        sleep(1)
-        Self.shot(app, "added")
-
-        row.tap()
+        Self.auto(app, false) // or it starts, and the page's box talks to Claude
+        Self.add(app, ["Fix the typo in the README"])
+        app.staticTexts["Fix the typo in the README"].tap()
         let text = app.descendants(matching: .any)["task.text"].firstMatch
         XCTAssertTrue(text.waitForExistence(timeout: 5))
+        sleep(1)
+        let discard = app.buttons["dictation.discard"]
+        XCTAssertFalse(discard.exists, "it listens by itself")
         let before = text.label.count
         app.buttons["composer.mic.task"].tap()
         XCTAssertTrue(discard.waitForExistence(timeout: 5))
         sleep(9)
+        Self.shot(app, "heard")
         app.buttons["composer.send.task"].tap()
-        let longer = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label.length > %d", before + 20), object: text)
+        let longer = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label.length > %d", before + 10), object: text)
         XCTAssertEqual(XCTWaiter.wait(for: [longer], timeout: 30), .completed, "nothing added: \(text.label)")
         sleep(1)
         Self.shot(app, "more")

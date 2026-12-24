@@ -202,7 +202,7 @@ func TestAuto(t *testing.T) {
 
 	// Blocked: it stays, and E, which continues it, isn't done either.
 	r.want("D|D,E,F|true")
-	r.report("skip", "needs a password")
+	r.report("skip", "What is the password?")
 	r.want("F|D!,E~,F|true")
 	r.report("done", "did F")
 	r.want("|D!,E~|true")

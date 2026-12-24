@@ -21,10 +21,8 @@ final class AutoModeTests: XCTestCase {
         let done = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Done · '")).firstMatch
         let before = done.waitForExistence(timeout: 2) ? Int(done.label.split(separator: " ").last ?? "") ?? 0 : 0
         let word = "mango\(Int.random(in: 100...999))"
-        for text in ["Remember the word \(word) and say OK", "Which word did I ask you to remember? Write it to word.txt",
-                     "Write the phone number that only I know to phone.txt", "Write the word blue to sky.txt"] {
-            Tasks.add(app, text)
-        }
+        Tasks.add(app, ["Remember the word \(word) and say OK", "Which word did I ask you to remember? Write it to word.txt",
+                        "Write the phone number that only I know to phone.txt", "Write the word blue to sky.txt"])
         sleep(1)
         shot("list")
         app.staticTexts["Which word did I ask you to remember? Write it to word.txt"].tap()

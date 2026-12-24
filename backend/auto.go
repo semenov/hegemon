@@ -472,7 +472,7 @@ hegemon task done <<'EOF'
 EOF
 
 hegemon task blocked <<'EOF'
-<what is done already and where the rest is; then, as the last paragraph, the one question they need to answer. If short answers will do, end with a list of 2 to 4 of them, each item like "- → Yes, buy it">
+<what is done already and where the rest is; then, as the last paragraph, the one question they need to answer: concrete, ending with a question mark, clear without the text above, since the app and the notification show it first, apart from the rest. If short answers will do, end with a list of 2 to 4 of them, each item like "- → Yes, buy it">
 EOF
 
 Only if no other task could go on here either (the project is broken and you can't put it back into a working state), instead of these: hegemon task stop, with why on standard input in the same way. It stops the whole list.
@@ -488,7 +488,7 @@ func autoNote(t Todo, back bool) string {
 	case t.Answer != "" && back:
 		s = "The message below is the user's answer to what you asked here about the task " + t.Key
 		if t.Asked != "" {
-			s += fmt.Sprintf(" (%q)", clip(oneLine(t.Asked), 300))
+			s += fmt.Sprintf(" (%q)", clip(oneLine(theQuestion(t.Asked)), 600))
 		}
 		s += ". Go on with it from where it stopped."
 	case back:
@@ -496,7 +496,7 @@ func autoNote(t Todo, back bool) string {
 	case t.Follows && t.Ready:
 		s += " It continues the work of this session."
 	case t.Answer != "" && t.Asked != "":
-		s += fmt.Sprintf(" It was tried before and stopped with this: %q. The last part of the message below is the user's answer to that.", clip(oneLine(t.Asked), 300))
+		s += fmt.Sprintf(" It was tried before and stopped with this: %q. The last part of the message below is the user's answer to that.", clip(oneLine(theQuestion(t.Asked)), 600))
 	}
 	if back {
 		s += " Meanwhile other tasks may have been done in this folder: look at what changed (git log, git status) before you rely on what you remember, take up your unfinished work from where you put it, and merge."

@@ -32,22 +32,10 @@ final class TaskScreen: XCTestCase {
         let open = app.buttons["tasks.open"]
         XCTAssertTrue(open.waitForExistence(timeout: 20))
         open.tap()
-        let field = app.textFields["composer.field.tasks"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.tap()
-        app.typeText("Half a thought")
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["tasks.close"].waitForExistence(timeout: 5))
         sleep(1)
-        Tasks.shot(app, "typing")
-        // A tap on the title, away from the rows.
-        app.staticTexts["Tasks"].tap()
-        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3), "the keyboard stayed")
-        // Again, put away by a drag on the list.
-        field.tap()
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 3))
-        let title = app.staticTexts["Tasks"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        title.press(forDuration: 0.05, thenDragTo: title.withOffset(CGVector(dx: 0, dy: 250)))
-        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3), "a drag didn't put it away")
+        Tasks.noBox(app)
+        Tasks.shot(app, "no-box")
 
         let rows = app.descendants(matching: .any).matching(identifier: "task.row")
         XCTAssertGreaterThanOrEqual(rows.count, 2)
@@ -65,7 +53,12 @@ final class TaskScreen: XCTestCase {
         XCTAssertEqual(add.label, "Add to the task")
         sleep(1)
         Tasks.shot(app, "add")
-        // A tap off the field on the page puts the keyboard away too.
+        // A drag on the page puts the keyboard away, and a tap off the field.
+        let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.19))
+        top.press(forDuration: 0.05, thenDragTo: top.withOffset(CGVector(dx: 0, dy: 200)))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3), "a drag didn't put it away")
+        more.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 3))
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.19)).tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3), "the page's keyboard stayed")
         Tasks.shot(app, "page-down")
@@ -83,6 +76,41 @@ final class TaskScreen: XCTestCase {
         app.buttons["task.menu"].tap()
         sleep(1)
         Tasks.shot(app, "menu")
+    }
+
+    /// A task that needs the user: the question with its answers on top, over the report, and how to answer.
+    /// TOWER_CHAT=<a chat whose one open task asks, with replies>.
+    func testQuestion() throws {
+        guard let chat = ProcessInfo.processInfo.environment["TOWER_CHAT"] else { throw XCTSkip("TOWER_CHAT not set") }
+        let app = XCUIApplication()
+        app.launchArguments = ["-openChat", chat]
+        app.launch()
+        Tasks.open(app)
+        let card = app.staticTexts["task.skipped"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        XCTAssertTrue(card.label.hasSuffix("?"), "the card doesn't show the question: \(card.label)")
+        Tasks.shot(app, "question-card")
+        card.tap()
+        let how = app.staticTexts["task.how"], reply = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'reply.'")).firstMatch
+        XCTAssertTrue(how.waitForExistence(timeout: 5))
+        sleep(1)
+        XCTAssertTrue(reply.isHittable && how.isHittable, "not on the first screen")
+        XCTAssertTrue(app.textFields["composer.field.task"].isHittable, "no box to answer in")
+        Tasks.shot(app, "question")
+    }
+
+    /// With nothing in it the list says where tasks come from. TOWER_CHAT=<a chat without tasks>, TOWER_WORDS=<in the hint>.
+    func testEmpty() throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let chat = env["TOWER_CHAT"] else { throw XCTSkip("TOWER_CHAT not set") }
+        let app = XCUIApplication()
+        app.launchArguments = ["-openChat", chat]
+        app.launch()
+        Tasks.open(app)
+        let hint = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", env["TOWER_WORDS"] ?? "Ask Claude")).firstMatch
+        XCTAssertTrue(hint.waitForExistence(timeout: 10), "no hint")
+        Tasks.noBox(app)
+        Tasks.shot(app, "empty-" + chat.prefix(4))
     }
 
     /// A swipe to the right offers Start, on a task that waits. TOWER_CHAT=<an idle chat with a new task>.

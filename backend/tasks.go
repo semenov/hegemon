@@ -381,6 +381,9 @@ func (t Todo) forApp() Todo {
 		if e.Kind == evEdited { // the whole text each time; the page shows it once
 			e.Text = ""
 		}
+		if e.Kind == evAsked {
+			e.Text = theQuestion(e.Text)
+		}
 		e.Text = clip(e.Text, 600)
 		ev[i] = e
 	}

@@ -166,7 +166,7 @@
   Installed on the phone and the Mac on Dec 23, server restart asked for then; the user hasn't said yet what they
   think. The name "Planning" is ours, offered to change. Tried on a scratch server: an idea talked over, then
   a new project made with `--new`. Not tested: its look on the Mac, `hegemon fresh` and IDEAS.md there,
-  "+ Task" in it, an OpenRouter chat (gets no prompt). The iPad hasn't got this build.
+  an OpenRouter chat (gets no prompt). The iPad hasn't got this build.
   `TestPlanning`; `Planning` drives it (`TEST_RUNNER_TOWER_SEND=<text>` on a scratch server without the chat).
 
 - Tasks, in short (Dec 23; the plan and its reasons: `docs/tasks-plan.md`). A project's chat is where the user talks; work is
@@ -237,6 +237,12 @@
     session. The same on a finished one adds to it.
   - Unfinished work goes to a branch by Claude's own hand (`autoRules`); the server refuses `blocked` while the folder is on another
     branch than the task began on (`offBranch`): the next one would be built on it.
+  - The question has to be seen (the user, Dec 24: three tasks waited and it wasn't clear for what, nor how to answer). The report was
+    cut at 1000 characters, and the question with its answers is at its end. Now `maxReport` is 12000 and `clipReport` cuts the middle;
+    cards, the history, the push and the note to the project's chat take `theQuestion` (the last paragraph). `hegemon task blocked` without
+    a clear question at the end is refused, with why (`asksClearly`). On the page the question and its answers come first, with a line on how to
+    answer (`task.how`), then the report. Reports cut before this stay cut: the whole one is in the task's session.
+    `TestBlockedQuestion`, `TaskScreen/testQuestion`.
   - A push for each (`notifyTask`): done without a sound, needs you, the queue stopped or waiting; switches in the settings. A tap
     opens the task over what's on the screen (`TaskOver.show`; tried with `simctl push`). Not tried: a real push and its tap; a merge from a branch by real Claude.
   - Tests: `TestTask*`; `AutoModeTests` with real Claude, an answer included.
@@ -273,18 +279,20 @@
   - `RunningTask` (UI tests, phone and iPad; `testEnds` last, staging in `docs/testing.md`). On the Mac the header's tap wasn't tried.
 
 - The project's tasks and the page (`Views/TaskList.swift`): full screen on the phone (in a sheet a drag to reorder pulled the
-  sheet down), a sheet on the Mac. Its composer (`draftID: "tasks:<chat>"`, tray icon; the edge and the button as in every
-  composer: they were violet until Dec 24, from the time a chat's own box could turn into a task's, and the user saw it as a bug) adds a task, typed or dictated; nothing
-  listens by itself (it did for an evening; the user doubted it). The capsule over the chat's box opens it, at
+  sheet down), a sheet on the Mac. It only lists: its box for a new task went on Dec 24 (the user: "we'll create all new tasks
+  through the chat"), and with it the composer's task mode (`asTask`, `onTask`) and the capsule lighting up. An empty list says where
+  tasks come from (`whence`). In an OpenRouter chat nothing makes tasks now (`workIsTasks` is Claude's only), nor in Planning, whose
+  tasks go to the projects: the hint says so. `POST todos` stays on the server; the app calls it only in Debug, `-demoTasks "<text>|<text>"`,
+  which is how UI tests add them (`Tasks.add`). The capsule over the chat's box opens it, at
   the right end: the icon in the state's color and "3 tasks" ("Tasks" with none open, our choice: it's the way to the finished ones).
   Until Dec 24 it had the count and "+ Task", which opened the same screen; the user had "+ Task" removed. The capsule was picked by them of three looks; a tab of the box, two capsules and press-and-hold on Send were tried before.
   - A page's box (`draftID: "task:<id>"`, no plus) adds to a new task's text (a plus, not Send's arrow: `sendAs`), answers one that
     needs the user, talks to a running one, adds more to a finished one.
-  - A tap or a drag on the list puts the keyboard away (`.interactively` never did: the box follows the keyboard itself). A lifted row
+  - A tap or a drag on a task's page puts the keyboard away (`.interactively` never did: the box follows the keyboard itself). A lifted row
     is drawn by its own shape (`.contentShape(.dragPreview, ...)`). Don't fix the page's content to the screen's height
     (`containerRelativeFrame`): it squashed the text field to nothing.
   - In `TasksLine`, keep `.geometryGroup()` outside its animations: without it its words left the composer as the keyboard closed.
-  - Test ids: `composer.field|mic|send` + `.tasks` / `.task` / `.session`; `tasks.close`, `tasks.auto`, `task.auto`.
+  - Test ids: `composer.field|mic|send` + `.task` / `.session`; `tasks.close`, `tasks.empty`, `tasks.auto`, `task.auto`.
     `Tasks/testTasks`, `testDictates`, `TaskScreen`, `AutoModeTests`. Not tried by hand on the Mac.
   - An empty chat's snapshot had `items: null`, which the app can't read: a project never talked in didn't load, and its Auto
     switch showed off while the queue was on (`TestEmptySnapshot`). Until a chat is loaded the switch is disabled.

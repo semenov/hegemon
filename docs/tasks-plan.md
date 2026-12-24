@@ -18,7 +18,7 @@ How tasks work now: `docs/projects-list.md`, Tasks and Auto mode. Strike out her
   task; each can be turned off in the settings.
 - Messages that ask for work become tasks by themselves (Claude files them); questions are just answered. Unrelated while
   Claude works: into the queue. Auto by default for every task, with a switch per task. One at a time per project.
-- "+ Task" listening at once is to be undone: the user doubts it. The tab opens the task list, where a large mic adds one.
+- "+ Task" listening at once is to be undone: the user doubts it. The tab opens the task list, where a large mic adds one. (Dec 24: both gone, new tasks come only from the chat.)
 - Editing a task needs dictation; drag handles in the list (press and hold works, but nothing shows it).
 - Our instructions go only with Hegemon's own launch of Claude (`--append-system-prompt`, notes with messages), never into
   CLAUDE.md or ~/.claude: the standard client must keep working.

@@ -593,8 +593,6 @@ final class ChatModel: Identifiable {
     /// Open only for a page of its task: it isn't read by that.
     @ObservationIgnored var borrowed = false
     func todo(_ id: String) -> Todo? { (todos + doneTodos).first { $0.id == id } ?? found[id] }
-    /// When one was added from here: the line above the composer lights up.
-    var todoAdded: Date?
     /// A task whose card in the chat was tapped: the chat opens its page and clears this.
     var tappedTask: String?
     /// Bumped on every visible change, so the list can stay pinned to the bottom.
@@ -982,23 +980,12 @@ final class ChatModel: Identifiable {
         }
     }
 
-    /// Puts a message aside as a task; Claude doesn't see it. What went wrong, if anything.
-    func addTodo(_ text: String, images: [Attachment], files: [FileAttachment], secrets: [SecretAttachment]) async -> String? {
-        guard let store else { return "Not connected" }
-        do {
-            var refs: [[String: Any]] = []
-            for f in files { refs.append(try await store.upload(f)) }
-            try await store.call("POST", "/api/chats/\(id)/todos",
-                                 body: ["text": text, "client_id": UUID().uuidString, "images": images.map(\.json), "files": refs,
-                                        "secrets": secrets.map(\.value)],
-                                 timeout: files.isEmpty ? 40 : 300)
-            Haptics.done()
-            todoAdded = Date()
-            return nil
-        } catch {
-            return error.localizedDescription
-        }
+    #if DEBUG
+    /// For UI tests (`-demoTasks`): in the app tasks come from the chat alone.
+    func addTodo(_ text: String) async -> String? {
+        await todoCall("POST", "todos", ["text": text, "client_id": UUID().uuidString])
     }
+    #endif
 
     private func todoCall(_ method: String, _ path: String, _ body: [String: Any]? = nil) async -> String? {
         guard let store else { return "Not connected" }

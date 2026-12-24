@@ -23,6 +23,9 @@ struct ChatView: View {
     @State private var renameError: String?
     /// The tasks' screen or one's page, when it's open.
     @State private var tasks: TaskOver?
+    #if DEBUG
+    private static var demoAdded = false
+    #endif
     /// How many of the latest items are laid out. The chat is one plain VStack (a lazy one
     /// can't land exactly on the end), so a long chat would redraw all of it on every frame.
     @State private var window = ChatView.page
@@ -170,6 +173,14 @@ struct ChatView: View {
             withAnimation(.spring(response: 0.7, dampingFraction: 1)) { position.scrollTo(edge: .bottom) }
         }
         #if DEBUG
+        .task(id: chat.loaded) {
+            // -demoTasks "<text>|<text>": adds these, once a launch (UI tests; in the app only Claude adds them).
+            guard chat.loaded, !Self.demoAdded, let list = UserDefaults.standard.string(forKey: "demoTasks") else { return }
+            Self.demoAdded = true
+            for t in list.split(separator: "|") {
+                if let e = await chat.addTodo(String(t)) { print("demoTasks: \(e)") }
+            }
+        }
         .onChange(of: chat.loaded) {
             // -demoCopy: print what copying the last answer would put on the clipboard.
             guard UserDefaults.standard.bool(forKey: "demoCopy"),
@@ -217,9 +228,7 @@ struct ChatView: View {
                 chat.send(text, images: images, files: files, secrets: secrets)
             }, onStop: chat.interrupt,
             covered: tasks != nil,
-            // "3 tasks" opens the tasks, where their own box adds one (the user, Dec 23: as a mode of this
-            // box, they forgot to turn on the microphone after it, and listening at once was doubtful).
-            tasksLine: TasksLine(todos: chat.todos, added: chat.todoAdded) { hideKeyboard(); tasks = TaskOver(chat: chat) },
+            tasksLine: TasksLine(todos: chat.todos) { hideKeyboard(); tasks = TaskOver(chat: chat) },
             model: (chat.meta.model ?? "", Models.label((chat.meta.model, chat.meta.modelId), list: store.models), { chat.setModel($0) }))
             .readable()
             #if targetEnvironment(macCatalyst)
@@ -1160,18 +1169,6 @@ enum Drafts {
         all[id] = t
         UserDefaults.standard.set(all, forKey: key)
     }
-
-    /// Whether the unsent text was meant as a task ("+ Task").
-    private static let taskKey = "composerTaskDrafts"
-
-    static func isTask(_ id: String) -> Bool {
-        UserDefaults.standard.stringArray(forKey: taskKey)?.contains(id) == true
-    }
-
-    static func keep(task: Bool, for id: String) {
-        let others = (UserDefaults.standard.stringArray(forKey: taskKey) ?? []).filter { $0 != id }
-        UserDefaults.standard.set(task ? others + [id] : others, forKey: taskKey)
-    }
 }
 
 struct Composer: View {
@@ -1185,13 +1182,9 @@ struct Composer: View {
     var onStop: () -> Void = {}
     /// A sheet of the chat with a field of its own is up.
     var covered = false
-    /// "+ Task" above the composer is on: Send puts the message aside as a task (`onTask`).
-    var asTask: Binding<Bool> = .constant(false)
     /// The chat's tasks, a capsule over the box.
     var tasksLine: TasksLine? = nil
-    /// Puts the message aside as a task, in a chat that's there already. Gives what went wrong.
-    var onTask: ((String, [Attachment], [FileAttachment], [SecretAttachment]) async -> String?)? = nil
-    /// Where the unsent text is kept, when it isn't the chat's own (a task's screen).
+    /// Where the unsent text is kept, when it isn't the chat's own (a task's page).
     var draftID: String? = nil
     var placeholderText: String? = nil
     /// The plus, for pictures and files: not where only text goes.
@@ -1202,7 +1195,7 @@ struct Composer: View {
     @State private var text = ""
     /// Where the unsent text is kept (`Drafts`).
     private var draftKey: String { draftID ?? chatID ?? "new:" + project }
-    /// For UI tests: the task screens' boxes apart from the chat's (".tasks", ".task").
+    /// For UI tests: a task's boxes apart from the chat's (".task", ".session").
     private var idSuffix: String { draftID.map { "." + $0.prefix { $0 != ":" } } ?? "" }
     @State private var dictation = Dictation()
     /// Where the dictated words go: the cursor when the microphone was tapped.
@@ -1211,7 +1204,6 @@ struct Composer: View {
     @State private var sendAfterDictation = false
     /// The field had the focus when dictation began: it gets it back after, unless the words were sent.
     @State private var refocus = false
-    @State private var taskError: String?
     @Environment(\.scenePhase) private var scenePhase
     @State private var images: [Attachment] = []
     @State private var files: [FileAttachment] = []
@@ -1647,18 +1639,11 @@ struct Composer: View {
         .alert("Dictation", isPresented: Binding(get: { dictation.error != nil }, set: { if !$0 { dictation.error = nil } })) {
             Button("OK", role: .cancel) { sendAfterDictation = false }
         } message: { Text(dictation.error ?? "") }
-        .alert("Couldn't add the task", isPresented: Binding(get: { taskError != nil }, set: { if !$0 { taskError = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: { Text(taskError ?? "") }
         .onAppear {
-            if text.isEmpty, let d = Drafts.text(draftKey) { // what was typed before leaving
-                text = d
-                if Drafts.isTask(draftKey) { asTask.wrappedValue = true }
-            }
+            if text.isEmpty, let d = Drafts.text(draftKey) { text = d } // what was typed before leaving
             if autofocus { focused = true }
         }
         .onChange(of: text) { Drafts.keep(text, for: draftKey) }
-        .onChange(of: task) { Drafts.keep(task: task, for: draftKey) }
         .onReceive(NotificationCenter.default.publisher(for: PasteImages.note)) { n in
             // Pictures pasted into this composer's field (the focused one: a draft and a chat
             // can both be alive in the stack).
@@ -1820,7 +1805,6 @@ struct Composer: View {
             dictation.finish()
             return
         }
-        if task { return addTask() }
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard canSend else { return }
         onSend(t, images, files, secrets)
@@ -1829,7 +1813,6 @@ struct Composer: View {
 
     private var placeholder: String {
         if let placeholderText { return placeholderText }
-        if task { return "New task" }
         if busy { return "Queue a message" }
         return ModelInfo.isOpenRouter(model?.id ?? "") ? "Message " + (model?.label ?? "") : "Message Claude"
     }
@@ -1839,29 +1822,6 @@ struct Composer: View {
         RoundedRectangle(cornerRadius: small ? 26 : 28, style: .continuous)
             .strokeBorder(dictation.active ? AnyShapeStyle(Theme.aurora.opacity(0.5)) : AnyShapeStyle(Theme.line))
             .allowsHitTesting(false)
-    }
-
-    private var task: Bool { asTask.wrappedValue && onTask != nil }
-
-    /// The same, but it waits in the chat's tasks, unseen by Claude. The next message is an
-    /// ordinary one again.
-    private func addTask() {
-        guard canSend, let onTask else { return }
-        let was = (text: text, images: images, files: files, secrets: secrets)
-        clear()
-        asTask.wrappedValue = false
-        Task {
-            guard let e = await onTask(was.text.trimmingCharacters(in: .whitespacesAndNewlines), was.images, was.files, was.secrets) else { return }
-            taskError = e
-            asTask.wrappedValue = true
-            // Back in the composer, before whatever was typed since.
-            text = text.isEmpty ? was.text : was.text + "\n" + text
-            withAnimation(.snappy) {
-                images = Array((was.images + images).prefix(4))
-                files = was.files + files
-                secrets = was.secrets + secrets
-            }
-        }
     }
 
     private func dropDictation() {
@@ -1944,16 +1904,14 @@ struct Composer: View {
         } else {
             Button(action: send) { sendFace }
             .disabled(!canSend)
-            .accessibilityLabel(task ? "Add the task" : sendAs?.label ?? "Send")
+            .accessibilityLabel(sendAs?.label ?? "Send")
             .accessibilityIdentifier("composer.send" + idSuffix)
             .transition(.scale.combined(with: .opacity))
         }
     }
 
     private var sendFace: some View {
-        Image(systemName: task ? "tray.and.arrow.down.fill" : sendAs?.icon ?? "arrow.up").font(.ui(small ? 16 : 19, .bold))
-            .contentTransition(.symbolEffect(.replace))
-            .animation(.snappy(duration: 0.25), value: task)
+        Image(systemName: sendAs?.icon ?? "arrow.up").font(.ui(small ? 16 : 19, .bold))
             .foregroundStyle(canSend ? Theme.ground : Theme.faint)
             .frame(width: side, height: side)
             .background {

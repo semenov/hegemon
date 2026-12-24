@@ -220,7 +220,7 @@ func (c *Chat) tasksText(n int) string {
 		case t.Running:
 			line("being done now", t, "")
 		case t.Skipped != "":
-			line("needs the user", t, t.Skipped)
+			line("needs the user", t, theQuestion(t.Skipped))
 		case left >= n:
 			left++
 		case t.Auto:

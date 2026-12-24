@@ -1,15 +1,12 @@
 import SwiftUI
 
-/// The chat's tasks by its composer: "3 tasks" opens the tasks' screen (backend/todos.go), whose own
-/// box adds one; "+ Task" beside the count went on Dec 24, it opened the same. Was a tab of the box while "+ Task" turned the box
+/// The chat's tasks by its composer: "3 tasks" opens the tasks' screen (backend/todos.go). New
+/// ones come from the chat alone (the user, Dec 24). "+ Task" beside the count went on Dec 24, it opened the same. Was a tab of the box while "+ Task" turned the box
 /// into a task (Dec 23); with that gone the tab no longer fit. Of a capsule over the box, a round
 /// button in it by the microphone and a quiet line of words, the user picked the capsule.
 struct TasksLine: View {
     let todos: [Todo]
-    /// When a task was last added: it lights up, to show where it went.
-    var added: Date?
     let open: () -> Void
-    @State private var lit = false
 
     /// Without open ones it stays, as the way to the list and the finished ones.
     private var words: String { todos.isEmpty ? "Tasks" : todos.count == 1 ? "1 task" : "\(todos.count) tasks" }
@@ -27,13 +24,6 @@ struct TasksLine: View {
         .accessibilityLabel(words)
         .accessibilityIdentifier("tasks.open")
         .geometryGroup()
-        .task(id: added) {
-            guard let added, Date().timeIntervalSince(added) < 2 else { return }
-            withAnimation(.easeOut(duration: 0.15)) { lit = true }
-            // Off in an update of its own: both in one came to nothing.
-            try? await Task.sleep(for: .milliseconds(700))
-            withAnimation(.easeInOut(duration: 0.7)) { lit = false }
-        }
     }
 
     @ViewBuilder private var icon: some View {
@@ -54,8 +44,7 @@ struct TasksLine: View {
         .font(.ui(14, .medium).monospacedDigit())
         .frame(height: 34)
         .background(Theme.surface, in: Capsule())
-        .background(Theme.violet.opacity(lit ? 0.45 : 0), in: Capsule())
-        .overlay(Capsule().strokeBorder(lit ? Theme.violet : Theme.line))
+        .overlay(Capsule().strokeBorder(Theme.line))
         .contentShape(Capsule())
         .frame(maxWidth: .infinity, alignment: .trailing)
         .padding(.bottom, 8)
@@ -108,7 +97,7 @@ struct TaskList: View {
     }
 
     /// A screen of its own on the phone (in a sheet, dragging a task to its place pulled the sheet
-    /// down too), each task a page in it; the box at the bottom adds one, with the microphone.
+    /// down too), each task a page in it. No box to add one: that's done in the chat (the user, Dec 24).
     var body: some View {
         NavigationStack {
             if let task, session {
@@ -177,26 +166,33 @@ struct TaskList: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
-        // As in the chat: a tap or a drag puts the box's keyboard away. Interactively it never went
-        // (the box follows the keyboard itself), and a short list had nothing to tap (the user, Dec 23).
-        .simultaneousGesture(TapGesture().onEnded { hideKeyboard() })
-        .scrollDismissesKeyboard(.immediately)
         .macCloseButton()
         .padding(.top, 14)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            Composer(project: chat.meta.project, chatID: chat.id, busy: false, onSend: { _, _, _, _ in },
-                     covered: shown != nil, asTask: .constant(true),
-                     onTask: { text, images, files, secrets in await chat.addTodo(text, images: images, files: files, secrets: secrets) },
-                     draftID: "tasks:" + chat.id)
-                .readable()
-        }
-        .ignoresSafeArea(.keyboard, edges: .bottom)
+        .ignoresSafeArea(.keyboard, edges: .bottom) // a page's keyboard, over it
         .background(Theme.surface)
         .overlay {
             if chat.todos.isEmpty && chat.doneTodos.isEmpty {
-                if chat.loaded { Text("No tasks").font(.ui(15)).foregroundStyle(Theme.faint) } else { ProgressView().tint(Theme.muted) }
+                if chat.loaded { empty } else { ProgressView().tint(Theme.muted) }
             }
         }
+    }
+
+    private var empty: some View {
+        VStack(spacing: 10) {
+            Text("No tasks").font(.ui(18, .semibold)).foregroundStyle(Theme.text)
+            Text(whence).font(.ui(14.5)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
+        }
+        .padding(32)
+        .allowsHitTesting(false) // the Auto switch is under it
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("tasks.empty")
+    }
+
+    /// Where tasks come from: only Claude files them (`ownPrompt` on the Mac), and Planning's go to the projects.
+    private var whence: String {
+        if chat.meta.isPlanning { return "From Planning, tasks go to the projects' own lists." }
+        if openRouter { return "Only Claude makes tasks. Switch this chat to a Claude model and ask for one." }
+        return "Ask Claude for something in the chat, and it becomes a task here."
     }
 
     @ViewBuilder private func section(_ name: String, _ status: Todo.Status) -> some View {
@@ -523,8 +519,12 @@ private struct TaskDetails: View {
             if t.status == .done || t.failed == true || parts == nil {
                 MarkdownView(text: words)
             } else if let p = parts {
-                if !p.rest.isEmpty { MarkdownView(text: p.rest) }
+                // The question first, what led to it under it: at the end of a long report nobody saw it (the user, Dec 24).
                 QuestionBlock(question: p.question, replies: t.replies ?? []) { send($0) }
+                Text(t.replies?.isEmpty == false ? "Tap an answer, or write your own below." : "Write your answer below.")
+                    .font(.ui(13.5)).foregroundStyle(Theme.muted)
+                    .accessibilityIdentifier("task.how")
+                if !p.rest.isEmpty { MarkdownView(text: p.rest).padding(.top, 8) }
             }
         }
         .accessibilityElement(children: .contain)
