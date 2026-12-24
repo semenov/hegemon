@@ -26,7 +26,7 @@ struct TaskCard: View {
                 LinkedText(title, size: 16, weight: .semibold, links: false).foregroundStyle(Theme.text).lineLimit(2)
                     .accessibilityIdentifier("task.title")
             } else if !task.text.isEmpty {
-                LinkedText(task.text, size: 16, weight: .medium, links: false).foregroundStyle(Theme.text).lineLimit(3)
+                LinkedText(task.plainText, size: 16, weight: .medium, links: false).foregroundStyle(Theme.text).lineLimit(3)
             }
             if let d = detail {
                 LinkedText(d, size: 14, links: false).foregroundStyle(task.status == .needsYou ? Theme.attention : Theme.muted)
@@ -54,11 +54,11 @@ struct TaskCard: View {
     private var detail: String? {
         if let found { return MD.plain(found) }
         if let why = task.skippedWords {
-            return task.failed == true ? why : MD.plain(QuickReplies.question(why)?.question ?? why)
+            return MD.plain(task.failed == true ? why : QuickReplies.question(why)?.question ?? why)
         }
         if let r = task.result, !r.isEmpty { return MD.plain(r) }
-        if task.status == .running, let s = task.steps?.last { return s.text }
-        return task.title == nil || task.text.isEmpty ? nil : task.text
+        if task.status == .running, let s = task.steps?.last { return MD.plain(s.text) }
+        return task.title == nil || task.text.isEmpty ? nil : task.plainText
     }
 }
 
@@ -234,6 +234,13 @@ extension Todo.Status {
 }
 
 extension Todo {
+    /// Claude or Codex wrote its text, so it's Markdown, as their answers are. The user's own is shown as typed.
+    var isMarkdown: Bool { by?.isEmpty == false || events?.contains { $0.kind == "edited" } == true }
+    /// Its text for a card or a row.
+    var plainText: String { isMarkdown ? MD.plain(text) : text }
+    /// What a row calls it.
+    var name: String { title ?? plainText }
+
     /// Its question; what the Mac itself says (why it failed) in the interface's language.
     var skippedWords: String? { skipped.map { failed == true || $0 == "It needs you" ? ServerText.show($0) : $0 } }
 
@@ -294,7 +301,8 @@ struct TaskHistory: View {
         var who = "Claude" // it may have gone over to another engine
         return ev.enumerated().map { i, e in
             if e.kind == "started" { who = e.text == "codex" ? "Codex" : "Claude" }
-            let words = MD.plain(["merged", "failed", "joined"].contains(e.kind) ? ServerText.show(e.text ?? "") : e.text ?? "")
+            // The user's own words stay as they are.
+            let words = e.kind == "answered" ? e.text ?? "" : MD.plain(["merged", "failed", "joined"].contains(e.kind) ? ServerText.show(e.text ?? "") : e.text ?? "")
             let (s, c): (String, Color) = switch e.kind {
             case "added": (e.text == "claude" ? tr("Added by Claude", "Добавил Claude") : e.text == "codex" ? tr("Added by Codex", "Добавил Codex") : e.text == "talk" ? tr("From the conversation", "Из разговора")
                              : e.text == "chat" ? tr("From the chat", "Из чата") : tr("You added it", "Вы добавили"), Theme.muted)

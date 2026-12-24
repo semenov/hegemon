@@ -23,7 +23,7 @@ import (
 // Files to the phone: an answer links a file on the Mac, [name](path), and the phone opens it.
 // The other way round from files.go: here the Mac encrypts the file with a key of its own,
 // uploads it to the relay's file store and gives the phone the key and tokens to fetch it and
-// then delete it. Only paths the answer itself links are sent, or a task's report.
+// then delete it. Only paths the answer itself links are sent, or a task's text or report.
 
 var linkRef = regexp.MustCompile(`\]\(\s*(?:<([^>]+)>|([^)\s]+))(?:\s+"[^"]*")?\s*\)`)
 
@@ -78,7 +78,7 @@ func links(text, src string) bool {
 	return slices.ContainsFunc(answerLinks(text), func(s string) bool { return sameLink(s, src) })
 }
 
-// sendTaskFile answers GET /api/tasks/:id/file?src=: a file linked in the task's report or question, from
+// sendTaskFile answers GET /api/tasks/:id/file?src=: a file linked in the task's text, report or question, from
 // the store, so for a task finished long ago too.
 func sendTaskFile(id, src string) (int, any) {
 	taskStore.Lock()
@@ -91,10 +91,20 @@ func sendTaskFile(id, src string) (int, any) {
 	if t.ID == "" {
 		return 404, errBody("No such task")
 	}
-	if !links(t.Result+"\n"+t.Skipped, src) {
+	text := t.Result + "\n" + t.Skipped
+	if t.isMarkdown() {
+		text += "\n" + t.Text
+	}
+	if !links(text, src) {
 		return 404, errBody("This file isn't linked in the task's report")
 	}
 	return passFile(reportFile(src, folderOf(t.Project), t.Key))
+}
+
+// isMarkdown: Claude or Codex wrote the task's text, so the app shows it as Markdown, with its links (as
+// Todo.isMarkdown there). The user's own is shown as typed.
+func (t *storedTask) isMarkdown() bool {
+	return t.By != "" || slices.ContainsFunc(t.Events, func(e TaskEvent) bool { return e.Kind == evEdited })
 }
 
 // folderOf is the folder of a project by its folderKey.

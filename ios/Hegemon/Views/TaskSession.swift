@@ -131,7 +131,7 @@ struct TogetherTasks: View {
                     .frame(width: 18)
                     .accessibilityLabel(t?.stateName() ?? "") // the title needs the room
                 if let t {
-                    LinkedText(t.title ?? t.text, size: 15, links: false).foregroundStyle(Theme.text).lineLimit(1)
+                    LinkedText(t.name, size: 15, links: false).foregroundStyle(Theme.text).lineLimit(1)
                 } else {
                     TaskKey.label(key, size: 14)
                 }
@@ -271,7 +271,7 @@ struct TaskSessionView: View {
     /// project's name. A tap opens the task's page, as the name opens the project's panel.
     private var header: some View {
         let label = VStack(spacing: 1) {
-            Text(todo?.title ?? todo?.text ?? tr("Session", "Сессия")).font(.ui(15, .semibold)).foregroundStyle(Theme.text)
+            Text(todo?.name ?? tr("Session", "Сессия")).font(.ui(15, .semibold)).foregroundStyle(Theme.text)
             HStack(spacing: 4) {
                 if let t = todo {
                     Image(systemName: t.status.icon).font(.ui(9, .semibold)).accessibilityHidden(true)
@@ -353,7 +353,11 @@ struct TaskSessionView: View {
                 if let day = stamps[i].day {
                     TimeStamp(date: day).padding(.top, i > 0 ? 12 : 0).padding(.bottom, 14)
                 }
-                if box.item.kind == "fresh" { again(box.item) } else { ItemRow(box: box, chat: talk) }
+                if box.item.kind == "fresh" { again(box.item) } else {
+                    ItemRow(box: box, chat: talk)
+                        .environment(\.taskMarkdown, box.item.kind == "user" && todo?.isMarkdown == true ? todo?.text : nil)
+                        .environment(\.openMacFile) { [id, chat] src in MacFiles.open(chat: chat, task: id, src: src) } // from the task's text; answers have their own
+                }
             }
             .padding(.top, ChatView.spacing(before: box, prev: i > 0 ? list[i - 1] : nil))
         }

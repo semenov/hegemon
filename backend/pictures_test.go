@@ -60,6 +60,7 @@ func TestReportFile(t *testing.T) {
 	loadTasks()
 	writeTask(&storedTask{Todo: Todo{ID: "A", Key: "hgm-aaaaaa", Text: "[t](a.txt)", Result: "See [it](gone.md)."}, Project: "one", Status: stDone}, now)
 	writeTask(&storedTask{Todo: Todo{ID: "B", Key: "hgm-bbbbbb", Skipped: "Is [this](<my gone.md>) right?"}, Project: "idea/s", Status: stNeedsYou}, now)
+	writeTask(&storedTask{Todo: Todo{ID: "D", Key: "hgm-dddddd", By: "chat", Text: "As in [the plan](plan.md)"}, Project: "one", Status: stNew}, now)
 	taskStore.Unlock()
 	ask := func(id, src, want string) {
 		t.Helper()
@@ -68,7 +69,9 @@ func TestReportFile(t *testing.T) {
 			t.Fatalf("%s %s: %d %v", id, src, status, body)
 		}
 	}
-	ask("A", "a.txt", "This file isn't linked") // in the task's text, not in the report
+	ask("A", "a.txt", "This file isn't linked")                               // in the user's own text, shown as typed
+	ask("D", "plan.md", "There's no file at "+filepath.Join(main, "plan.md")) // Claude's text is Markdown
+	ask("D", "a.txt", "This file isn't linked")
 	ask("A", "gone.md", "There's no file at "+filepath.Join(main, "gone.md"))
 	ask("B", "my%20gone.md", "There's no file at "+filepath.Join(conf().SketchesDir, "s", "my gone.md"))
 	ask("C", "a.txt", "No such task")

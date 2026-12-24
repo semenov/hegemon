@@ -233,7 +233,7 @@ struct TodayBlock: View {
         Button { Haptics.tap(); task(r) } label: {
             HStack(spacing: 10) {
                 Capsule().fill(r.todo.edge).frame(width: 3, height: 17 * ChatRow.k)
-                LinkedText(r.todo.title ?? r.todo.text, size: 15 * ChatRow.k, links: false).foregroundStyle(Theme.text).lineLimit(1)
+                LinkedText(r.todo.name, size: 15 * ChatRow.k, links: false).foregroundStyle(Theme.text).lineLimit(1)
                 Spacer(minLength: 6)
                 Text(r.project).font(.ui(13 * ChatRow.k)).foregroundStyle(Theme.faint).lineLimit(1).layoutPriority(1)
             }

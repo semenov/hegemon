@@ -172,9 +172,35 @@ enum MD {
         return r.components(separatedBy: "|").map { $0.trimmingCharacters(in: .whitespaces) }
     }
 
-    /// In one line, without the marks: for a row in a list.
+    /// In one line, without the marks: for a row in a list. Only the start of a long one: a row has a few lines.
     static func plain(_ s: String) -> String {
-        String(inline(s.split(whereSeparator: \.isWhitespace).joined(separator: " ")).characters)
+        let cut = s.count > 700
+        var out = plain(parse(cut ? String(s.prefix(700)) + "…" : s))
+        // Cut off in the middle, here or on the Mac: a mark may have lost its pair.
+        if cut || s.hasSuffix("…") || s.hasPrefix("…") {
+            for m in ["**", "`"] { out = out.replacingOccurrences(of: m, with: "") }
+        }
+        return out
+    }
+
+    private static func plain(_ blocks: [Block]) -> String {
+        func line(_ s: String) -> String {
+            String(inline(s.split(whereSeparator: \.isWhitespace).joined(separator: " ")).characters)
+        }
+        return blocks.enumerated().map { i, b in
+            switch b {
+            case .paragraph(let s): line(s)
+            // On a line with what follows, a heading needs an end.
+            case .heading(_, let s): line(s) + (i < blocks.count - 1 && line(s).last.map { $0.isLetter || $0.isNumber } == true ? ":" : "")
+            case .list(let items): items.map { $0.marker + " " + line($0.text) }.joined(separator: " ")
+            case .quote(let inner): plain(inner)
+            case .code(_, let code, _): code.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            case .table(let rows): rows.map { $0.map(line).filter { !$0.isEmpty }.joined(separator: " · ") }.joined(separator: "; ")
+            case .image(let alt, let src): alt.isEmpty ? (src as NSString).lastPathComponent : alt
+            case .rule: ""
+            }
+        }
+        .filter { !$0.isEmpty }.joined(separator: " ")
     }
 
     /// Inline markdown (bold, italic, code, links) as an attributed string.
@@ -208,6 +234,8 @@ struct MarkdownView: View {
     var quoted = false
     /// Line breaks inside paragraphs are spaces (a Markdown file; see MD.parse).
     var softBreaks = false
+    /// In a bubble: no wider than its text.
+    var hugs = false
 
     /// Prose blocks in a row share one text view, so a selection can run across paragraphs and
     /// lists; code and tables sit between them as their own views.
@@ -221,13 +249,13 @@ struct MarkdownView: View {
                 switch seg {
                 case .prose(let blocks):
                     RichText(attributed: Prose.build(blocks, fade: last ? fade : 0,
-                                                     base: quoted ? Prose.text.withAlphaComponent(0.8) : Prose.text))
+                                                     base: quoted ? Prose.text.withAlphaComponent(0.8) : Prose.text), hugs: hugs)
                 case .other(let b):
                     other(b, last: last)
                 }
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: hugs ? nil : .infinity, alignment: .leading)
     }
 
     private static func segments(_ blocks: [MD.Block]) -> [Segment] {
@@ -256,7 +284,7 @@ struct MarkdownView: View {
         case .table(let rows):
             TableBlock(rows: rows)
         case .quote(let inner):
-            MarkdownView(text: "", streaming: streaming && last, fade: last ? fade : 0, blocks: inner, quoted: true)
+            MarkdownView(text: "", streaming: streaming && last, fade: last ? fade : 0, blocks: inner, quoted: true, hugs: hugs)
                 .padding(.leading, 14)
                 .overlay(alignment: .leading) { Capsule().fill(Theme.violet.opacity(0.55)).frame(width: 3) }
         case .image(let alt, let src):

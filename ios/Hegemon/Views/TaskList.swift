@@ -498,13 +498,26 @@ private struct TaskDetails: View {
     /// One not done yet: its text.
     @ViewBuilder private func words(_ t: Todo) -> some View {
         if !t.text.isEmpty {
-            LinkedText(t.text, size: 16.5).lineSpacing(3).foregroundStyle(Theme.text)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityIdentifier("task.text")
+            Group {
+                if t.isMarkdown {
+                    markdown(t.text)
+                } else {
+                    LinkedText(t.text, size: 16.5).lineSpacing(3).foregroundStyle(Theme.text)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .accessibilityIdentifier("task.text")
         }
         if let a = t.attached { Text(a).font(.ui(13)).foregroundStyle(Theme.muted) }
         if let a = t.answer { said(tr("Your answer", "Ваш ответ"), a) }
+    }
+
+    /// As answers in the chat look, the files it links opening from the Mac.
+    private func markdown(_ s: String) -> some View {
+        MarkdownView(text: s)
+            .environment(\.openMacFile) { [id, chat] src in MacFiles.open(chat: chat, task: id, src: src) }
+            .accessibilityElement(children: .contain)
     }
 
     /// It waits, so its text can still be changed. Not in Planning, whose chat knows nothing of tasks.
@@ -564,6 +577,9 @@ private struct TaskDetails: View {
             if let k = t.key {
                 Button(tr("Copy \(k)", "Скопировать номер"), systemImage: "doc.on.doc") { UIPasteboard.general.string = k; Haptics.done() }
             }
+            if !t.text.isEmpty { // a selection ends at a block of code; this is all of it, as written
+                Button(tr("Copy the text", "Скопировать текст"), systemImage: "doc.on.doc") { UIPasteboard.general.string = t.text; Haptics.done() }
+            }
             if !locked {
                 Divider()
                 Button(tr("Delete", "Удалить"), systemImage: "trash", role: .destructive) {
@@ -598,7 +614,7 @@ private struct TaskDetails: View {
         .environment(\.openMacFile) { [id, chat] src in MacFiles.open(chat: chat, task: id, src: src) }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("task.words")
-        if !t.text.isEmpty { said(t.talk == true ? tr("You wrote", "Вы написали") : tr("The task", "Задача"), t.text) }
+        if !t.text.isEmpty { said(t.talk == true ? tr("You wrote", "Вы написали") : tr("The task", "Задача"), t.text, markdown: t.isMarkdown) }
         if let a = t.attached { Text(a).font(.ui(13)).foregroundStyle(Theme.muted) }
     }
 
@@ -631,11 +647,15 @@ private struct TaskDetails: View {
         if t.status == .running { hideKeyboard(); run { await chat.answerTodo(id, words) } } else { send(words) }
     }
 
-    private func said(_ title: String, _ s: String) -> some View {
+    private func said(_ title: String, _ s: String, markdown: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title).font(.ui(13.5, .medium)).foregroundStyle(Theme.muted)
-            SelectableText(text: s, size: 15)
-                .fixedSize(horizontal: false, vertical: true)
+            if markdown {
+                self.markdown(s)
+            } else {
+                SelectableText(text: s, size: 15)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 

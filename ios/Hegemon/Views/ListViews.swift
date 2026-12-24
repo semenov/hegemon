@@ -410,7 +410,7 @@ struct ChatListView: View {
                         RunningLine(task: task.todo)
                     }
                     .buttonStyle(RunningLineStyle())
-                    .accessibilityLabel(tr("Session: ", "Сессия: ") + (task.todo.title ?? task.todo.text))
+                    .accessibilityLabel(tr("Session: ", "Сессия: ") + task.todo.name)
                     .accessibilityIdentifier("row.task")
                     .transition(.opacity)
                 }
@@ -797,7 +797,7 @@ private struct RunningLine: View {
     var body: some View {
         HStack(spacing: 9) {
             Image(systemName: task.status.icon).font(.ui(12.5 * ChatRow.k, .semibold)).foregroundStyle(task.status.color)
-            LinkedText(task.title ?? task.text, size: 14.5 * ChatRow.k, links: false).foregroundStyle(Theme.text).lineLimit(1)
+            LinkedText(task.name, size: 14.5 * ChatRow.k, links: false).foregroundStyle(Theme.text).lineLimit(1)
             Spacer(minLength: 4)
             Image(systemName: "chevron.right").font(.ui(11 * ChatRow.k, .semibold)).foregroundStyle(Theme.faint)
         }

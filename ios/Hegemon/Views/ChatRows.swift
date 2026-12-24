@@ -61,6 +61,7 @@ struct UserBubble: View {
     @State private var viewing = false
     @State private var page = 0
     @Namespace private var ns
+    @Environment(\.taskMarkdown) private var taskMarkdown
 
     private var thumbs: [UIImage] {
         (item.images ?? []).compactMap { Data(base64Encoded: $0).flatMap(UIImage.init(data:)) }
@@ -135,7 +136,7 @@ struct UserBubble: View {
                     .accessibilityIdentifier("message.secret")
                 }
                 if let t = item.text, !t.isEmpty {
-                    SelectableText(text: item.from == nil ? t : ServerText.message(t), size: 16.5, spacing: 3)
+                    words(t)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 10)
                         .background(Theme.userBubble, in: .rect(cornerRadius: 20, style: .continuous))
@@ -156,6 +157,24 @@ struct UserBubble: View {
         }
         .opacity(item.state == "sending" ? 0.75 : 1)
     }
+
+    /// As written; the task's own text at the start of its session is Markdown, if Claude or Codex wrote it.
+    @ViewBuilder private func words(_ t: String) -> some View {
+        if let task = taskMarkdown, !task.isEmpty, t.hasPrefix(task) {
+            let more = t.dropFirst(task.count).trimmingCharacters(in: .whitespacesAndNewlines) // the user's answer after it
+            VStack(alignment: .leading, spacing: 12) {
+                MarkdownView(text: task, hugs: true)
+                if !more.isEmpty { SelectableText(text: more, size: 16.5, spacing: 3) }
+            }
+        } else {
+            SelectableText(text: item.from == nil ? t : ServerText.message(t), size: 16.5, spacing: 3)
+        }
+    }
+}
+
+extension EnvironmentValues {
+    /// In a task's session: the task's text, when it's Markdown.
+    @Entry var taskMarkdown: String? = nil
 }
 
 /// What Claude thought, in its own words: they say where the work is, so the row shows their start and

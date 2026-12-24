@@ -509,6 +509,12 @@
     the Trash leaves them under `trash/<key>@<time>`; a chat deleted alone leaves them to the folder's next chat.
   - `GET /api/tasks?project=&status=&key=`: the store, whole, the latest first. With `key` alone (`findTask`): that task as the app
     shows it, and its project's `chat`; the app opens links with it.
+  - A task's text is Markdown when Claude or Codex wrote it (`Todo.isMarkdown`: `by`, or it was edited later; the user asked, Dec 24), shown
+    as an answer is (`MarkdownView`) on the page and as the first message of its session (`\.taskMarkdown`; `hugs` in the bubble). One typed by
+    the user, and their answers, stay as typed. Cards, rows and the history have it without marks: `Todo.plainText`, `Todo.name`, `MD.plain`,
+    which knows blocks (a list's items after "•", no fences) and a text cut in the middle of a mark. A selection ends at a code block, so
+    the page's menu has "Copy the text", all of it as written. Files it links open from the Mac as a report's do (`sendTaskFile`; not from
+    the user's own text). `TaskMarkdown` (UI tests), staged by `tools/stage-task-markdown.py`.
   - A key in a text is a link to the task (the user, Dec 24; `Views/TaskLinks.swift`): in answers, tables, the user's messages, a
     task's text, result and history. `TaskKey.link` marks it as `hgm:<key>`; the text sets `TaskLinks.tapped` (an object in the
     environment: a closure there would redraw every text), and `.taskLinks(chat)` on the screen opens the page over it, so Back is
