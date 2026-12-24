@@ -172,8 +172,7 @@ func dropPushToken(pub []byte, token string) {
 
 // setPushToken records a phone's address, Apple's device token ("" turns pushes off for it).
 func setPushToken(pub []byte, kind, token, env, lang string) {
-	idMu.Lock()
-	defer idMu.Unlock()
+	defer lockIdentity()()
 	ds := loadDevices()
 	for i := range ds {
 		if bytes.Equal(ds[i].Key, pub) {

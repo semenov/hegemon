@@ -28,6 +28,7 @@ import (
 const (
 	maxBlob    = 200 << 20
 	maxStored  = 2 << 30
+	maxOfMac   = 600 << 20 // of it for one computer
 	blobTTL    = time.Hour
 	tokenSlack = time.Minute
 	blobCtx    = "tower-blob-v1"
@@ -85,12 +86,14 @@ func checkToken(r *http.Request, blob, op string) (*blobToken, error) {
 
 type blobStore struct {
 	dir string
-	mu  sync.Mutex // guards the size check against concurrent uploads
+	mu  sync.Mutex
+	// Room promised to uploads that are on their way, by computer.
+	held map[string]int64
 }
 
 func openBlobs(dataDir string) (*blobStore, error) {
 	dir := filepath.Join(dataDir, "blobs")
-	return &blobStore{dir: dir}, os.MkdirAll(dir, 0o700)
+	return &blobStore{dir: dir, held: map[string]int64{}}, os.MkdirAll(dir, 0o700)
 }
 
 // A blob lives in <dir>/<mac>/<blob>, so a token for one Mac can't reach another's.
@@ -107,6 +110,41 @@ func (b *blobStore) usage() (n int, size int64) {
 		return nil
 	})
 	return
+}
+
+// hold promises room for an upload, unless there's none left for all or for this computer.
+func (b *blobStore) hold(mac string, size int64) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	all, mine := size, size+b.held[mac]
+	for _, n := range b.held {
+		all += n
+	}
+	filepath.WalkDir(b.dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || strings.HasSuffix(p, ".part") { // those are among the promised
+			return nil
+		}
+		if info, err := d.Info(); err == nil {
+			all += info.Size()
+			if filepath.Base(filepath.Dir(p)) == mac {
+				mine += info.Size()
+			}
+		}
+		return nil
+	})
+	if all > maxStored || mine > maxOfMac {
+		return false
+	}
+	b.held[mac] += size
+	return true
+}
+
+func (b *blobStore) letGo(mac string, size int64) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.held[mac] -= size; b.held[mac] <= 0 {
+		delete(b.held, mac)
+	}
 }
 
 func fail(w http.ResponseWriter, status int, err error) {
@@ -130,13 +168,11 @@ func (b *blobStore) put(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusRequestEntityTooLarge, errors.New("too large"))
 		return
 	}
-	b.mu.Lock()
-	_, used := b.usage()
-	b.mu.Unlock()
-	if used+t.Size > maxStored {
+	if !b.hold(t.Mac, t.Size) {
 		fail(w, http.StatusInsufficientStorage, errors.New("the relay is full, try again later"))
 		return
 	}
+	defer b.letGo(t.Mac, t.Size)
 	dst := b.path(t)
 	if err := os.MkdirAll(filepath.Dir(dst), 0o700); err != nil {
 		fail(w, http.StatusInternalServerError, err)

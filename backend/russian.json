@@ -281,5 +281,13 @@
  "A task is done": "Задача готова",
  "A task needs you": "Задача ждёт вас",
  "The tasks wait": "Задачи ждут",
- "The tasks stopped": "Задачи остановились"
+ "The tasks stopped": "Задачи остановились",
+ "That code is wrong or no longer works. Look at the computer, it may show a new one": "Код неверный или уже не работает. Посмотрите на компьютер, там может быть новый",
+ "a device needs a name": "устройству нужно имя",
+ "This device isn't on the list any more": "Этого устройства уже нет в списке",
+ "That isn't an email address": "Это не адрес почты",
+ "Too many letters for now. Try again in a while": "Слишком много писем подряд. Попробуйте позже",
+ "Hegemon's server can't send letters yet": "Сервер Hegemon пока не умеет слать письма",
+ "The letter wasn't sent. Check the address and try again": "Письмо не отправилось. Проверьте адрес и попробуйте снова",
+ "Hegemon's server can't be reached: *": "Нет связи с сервером Hegemon: *"
 }

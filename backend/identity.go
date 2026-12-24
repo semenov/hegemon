@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"crypto/ecdh"
 	"crypto/ed25519"
 	"crypto/hmac"
@@ -13,8 +14,10 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -32,7 +35,8 @@ type identity struct {
 type pairedDevice struct {
 	ID       string    `json:"id"` // hex of the start of SHA-256 of the phone's public key
 	Name     string    `json:"name"`
-	Key      []byte    `json:"key"` // phone's X25519 public key
+	Kind     string    `json:"kind,omitempty"` // iphone | ipad | mac | android; "" until an app since Dec 24 says it
+	Key      []byte    `json:"key"`            // phone's X25519 public key
 	AddedAt  time.Time `json:"added_at"`
 	LastSeen time.Time `json:"last_seen,omitempty"`
 	// Where its notifications go: "apple" ("google" is to come; "": Apple, from before Dec 24), Apple's device token, and
@@ -44,11 +48,68 @@ type pairedDevice struct {
 }
 
 type pendingPairing struct {
+	ID        string    `json:"id,omitempty"`
 	Secret    []byte    `json:"secret"`
 	ExpiresAt time.Time `json:"expires_at"`
+	// The digits to type (code.go): which computer, and the secret; how often they were wrong.
+	Room   string `json:"room,omitempty"`
+	Digits string `json:"digits,omitempty"`
+	Tries  int    `json:"tries,omitempty"`
+}
+
+// Several at once: the terminal's and one shown in an app don't cancel each other.
+const maxPairings = 5
+
+// pairingsFile: the newest where the only one used to be, for a server from before that is still running.
+type pairingsFile struct {
+	pendingPairing
+	Others []pendingPairing `json:"others,omitempty"`
 }
 
 var idMu sync.Mutex
+
+// lockIdentity guards the files here, from the `hegemon` command in a terminal too: it changes them beside the server.
+func lockIdentity() (unlock func()) {
+	idMu.Lock()
+	os.MkdirAll(stateDir, 0o755)
+	f, err := os.OpenFile(filepath.Join(stateDir, "identity.lock"), os.O_CREATE|os.O_RDWR, 0o600)
+	if err == nil {
+		syscall.Flock(int(f.Fd()), syscall.LOCK_EX)
+	}
+	return func() {
+		if err == nil {
+			f.Close() // which lets go of it
+		}
+		idMu.Unlock()
+	}
+}
+
+// loadPairings are those that still work, the newest first.
+func loadPairings() []pendingPairing {
+	var f pairingsFile
+	data, err := os.ReadFile(pairingPath())
+	if err != nil || json.Unmarshal(data, &f) != nil {
+		return nil
+	}
+	var out []pendingPairing
+	for _, p := range append([]pendingPairing{f.pendingPairing}, f.Others...) {
+		if len(p.Secret) > 0 && time.Now().Before(p.ExpiresAt) {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+func savePairings(ps []pendingPairing) error {
+	if len(ps) == 0 {
+		if err := os.Remove(pairingPath()); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+		return nil
+	}
+	data, _ := json.Marshal(pairingsFile{ps[0], ps[1:]})
+	return writeAside(pairingPath(), data)
+}
 
 func identityPath() string { return filepath.Join(stateDir, "identity.json") }
 func devicesPath() string  { return filepath.Join(stateDir, "devices.json") }
@@ -56,8 +117,7 @@ func pairingPath() string  { return filepath.Join(stateDir, "pairing.json") }
 
 // loadIdentity reads the Mac's keys, creating them on first use.
 func loadIdentity() (*identity, error) {
-	idMu.Lock()
-	defer idMu.Unlock()
+	defer lockIdentity()()
 	var id identity
 	if data, err := os.ReadFile(identityPath()); err == nil {
 		if err := json.Unmarshal(data, &id); err == nil && len(id.SignKey) == ed25519.PrivateKeySize && len(id.DHKey) == 32 {
@@ -124,9 +184,8 @@ func findDevice(pub []byte) *pairedDevice {
 	return nil
 }
 
-func addDevice(name string, pub []byte) (pairedDevice, error) {
-	idMu.Lock()
-	defer idMu.Unlock()
+func addDevice(name, kind string, pub []byte) (pairedDevice, error) {
+	defer lockIdentity()()
 	ds := loadDevices()
 	for i, d := range ds {
 		if hmac.Equal(d.Key, pub) {
@@ -134,13 +193,21 @@ func addDevice(name string, pub []byte) (pairedDevice, error) {
 			return ds[i], saveDevices(ds)
 		}
 	}
-	d := pairedDevice{ID: deviceID(pub), Name: name, Key: pub, AddedAt: time.Now().Truncate(time.Second)}
+	if !deviceKinds[kind] {
+		kind = ""
+	}
+	// iOS calls every iPhone "iPhone": the second is "iPhone 2", until it's renamed.
+	base := cmp.Or(deviceName(name), "iPhone")
+	name = base
+	for n := 2; slices.ContainsFunc(ds, func(d pairedDevice) bool { return d.Name == name }); n++ {
+		name = fmt.Sprintf("%s %d", base, n)
+	}
+	d := pairedDevice{ID: deviceID(pub), Name: name, Kind: kind, Key: pub, AddedAt: time.Now().Truncate(time.Second)}
 	return d, saveDevices(append(ds, d))
 }
 
 func touchDevice(pub []byte) {
-	idMu.Lock()
-	defer idMu.Unlock()
+	defer lockIdentity()()
 	ds := loadDevices()
 	for i := range ds {
 		if hmac.Equal(ds[i].Key, pub) && time.Since(ds[i].LastSeen) > time.Minute {
@@ -151,8 +218,7 @@ func touchDevice(pub []byte) {
 }
 
 func revokeDevice(nameOrID string) (pairedDevice, error) {
-	idMu.Lock()
-	defer idMu.Unlock()
+	defer lockIdentity()()
 	ds := loadDevices()
 	for i, d := range ds {
 		if d.ID == nameOrID || d.Name == nameOrID {
@@ -162,48 +228,31 @@ func revokeDevice(nameOrID string) (pairedDevice, error) {
 	return pairedDevice{}, fmt.Errorf("no paired device %q (see `hegemon devices`)", nameOrID)
 }
 
-// newPairing makes a one-time secret, valid for 10 minutes, and the link the phone opens.
-func newPairing() (string, error) {
-	id, err := loadIdentity()
-	if err != nil {
-		return "", err
-	}
-	secret := make([]byte, 16)
-	rand.Read(secret)
-	p := pendingPairing{Secret: secret, ExpiresAt: time.Now().Add(10 * time.Minute)}
-	data, _ := json.Marshal(p)
-	if err := os.WriteFile(pairingPath(), data, 0o600); err != nil {
-		return "", err
-	}
+// pairingLink is what the QR code holds.
+func pairingLink(id *identity, p pendingPairing) string {
 	b64 := base64.RawURLEncoding
 	q := url.Values{}
 	q.Set("relay", conf().Relay)
 	q.Set("mac", id.macID())
 	q.Set("key", b64.EncodeToString(id.dhPrivate().PublicKey().Bytes()))
-	q.Set("secret", b64.EncodeToString(secret))
+	q.Set("secret", b64.EncodeToString(p.Secret))
 	q.Set("name", conf().MacName)
-	return "hegemon://pair?" + q.Encode(), nil
+	return "hegemon://pair?" + q.Encode()
 }
 
-// checkPairing verifies a phone's proof against the pending secret and uses the secret up.
+// checkPairing verifies a phone's proof against the pending secrets and uses that secret up.
 func checkPairing(phoneKey, phoneEph, proof []byte) bool {
-	idMu.Lock()
-	defer idMu.Unlock()
-	data, err := os.ReadFile(pairingPath())
-	if err != nil {
-		return false
+	defer lockIdentity()()
+	ps := loadPairings()
+	for i, p := range ps {
+		m := hmac.New(sha256.New, p.Secret)
+		m.Write([]byte("hangar-pair-v1"))
+		m.Write(phoneKey)
+		m.Write(phoneEph)
+		if hmac.Equal(m.Sum(nil), proof) {
+			savePairings(append(ps[:i:i], ps[i+1:]...))
+			return true
+		}
 	}
-	var p pendingPairing
-	if json.Unmarshal(data, &p) != nil || time.Now().After(p.ExpiresAt) {
-		return false
-	}
-	m := hmac.New(sha256.New, p.Secret)
-	m.Write([]byte("hangar-pair-v1"))
-	m.Write(phoneKey)
-	m.Write(phoneEph)
-	if !hmac.Equal(m.Sum(nil), proof) {
-		return false
-	}
-	os.Remove(pairingPath())
-	return true
+	return false
 }

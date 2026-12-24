@@ -35,7 +35,7 @@ func TestPushThroughRelay(t *testing.T) {
 		t.Fatal(err)
 	}
 	phone, _ := ecdh.X25519().GenerateKey(rand.Reader)
-	addDevice("Phone", phone.PublicKey().Bytes())
+	addDevice("Phone", "iphone", phone.PublicKey().Bytes())
 	setPushToken(phone.PublicKey().Bytes(), "apple", "aa11", "sandbox", "ru")
 
 	type sent struct {

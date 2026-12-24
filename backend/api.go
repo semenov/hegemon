@@ -50,6 +50,25 @@ func callAPI(req rpcRequest) (status int, body any) {
 	switch route {
 	case "GET version":
 		return 200, map[string]any{"api": apiVersion, "name": conf().MacName}
+	case "GET devices":
+		return listDevices(req.from)
+	case "PATCH devices :id":
+		return renameDevice(id, req.Body)
+	case "DELETE devices :id":
+		return removeDevice(id)
+	case "POST device":
+		return noteDevice(req.from, req.Body)
+	case "POST pairing":
+		return pairingForApp()
+	case "DELETE pairing :id":
+		if err := dropPairing(id); err != nil {
+			return 500, errBody(err.Error())
+		}
+		return 200, map[string]bool{"ok": true}
+	case "POST account":
+		return signInFromApp(req.Body)
+	case "DELETE account":
+		return signOutFromApp()
 	case "GET models":
 		go agentsAnew(every(5 * time.Minute)) // the app has just been opened: a new login or plan is seen soon after
 		return 200, allModels()

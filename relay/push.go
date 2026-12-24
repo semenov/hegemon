@@ -54,9 +54,10 @@ var (
 
 type pushToken struct {
 	Mac string `json:"mac"`
-	Key string `json:"key"` // the computer's Ed25519 public key, base64
-	Sum string `json:"sum"` // SHA-256 of the body, hex
-	Exp int64  `json:"exp"` // unix seconds
+	Key string `json:"key"`          // the computer's Ed25519 public key, base64
+	Sum string `json:"sum"`          // SHA-256 of the body, hex
+	Exp int64  `json:"exp"`          // unix seconds
+	Op  string `json:"op,omitempty"` // accounts.go: which call
 }
 
 type pushRequest struct {
@@ -74,19 +75,29 @@ type pusher struct {
 	limits limits
 }
 
-func (p *pusher) serve(w http.ResponseWriter, r *http.Request) {
-	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxPushBody))
+// signedBody reads a request signed by a computer for this very body; what's wrong with it is answered here. op is
+// which call it was signed for, "" for a push.
+func signedBody(w http.ResponseWriter, r *http.Request, context, op string, most int64) (mac string, body []byte, ok bool) {
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, most))
 	if err != nil {
 		fail(w, http.StatusRequestEntityTooLarge, errors.New("too large"))
 		return
 	}
 	var t pushToken
-	if err := openToken(r, pushCtx, &t, func() (string, string, int64) { return t.Mac, t.Key, t.Exp }); err != nil {
+	if err := openToken(r, context, &t, func() (string, string, int64) { return t.Mac, t.Key, t.Exp }); err != nil {
 		fail(w, http.StatusForbidden, err)
 		return
 	}
-	if sum := sha256.Sum256(body); t.Sum != hex.EncodeToString(sum[:]) {
+	if sum := sha256.Sum256(body); t.Sum != hex.EncodeToString(sum[:]) || t.Op != op {
 		fail(w, http.StatusForbidden, errors.New("token is for another message"))
+		return
+	}
+	return t.Mac, body, true
+}
+
+func (p *pusher) serve(w http.ResponseWriter, r *http.Request) {
+	mac, body, ok := signedBody(w, r, pushCtx, "", maxPushBody)
+	if !ok {
 		return
 	}
 	var m pushRequest
@@ -94,6 +105,7 @@ func (p *pusher) serve(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, errors.New("bad request"))
 		return
 	}
+	var err error
 	switch {
 	case m.Kind != "apple":
 		err = fmt.Errorf("can't send to %q yet", m.Kind)
@@ -114,15 +126,15 @@ func (p *pusher) serve(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusServiceUnavailable, errors.New("the relay has no key for Apple"))
 		return
 	}
-	if who := p.limits.take(t.Mac, m.To); who != "" {
-		log.Printf("push from mac %s…: over the limit (%s)", t.Mac[:8], who)
+	if who := p.limits.take(mac, m.To); who != "" {
+		log.Printf("push from mac %s…: over the limit (%s)", mac[:8], who)
 		w.Header().Set("Retry-After", "60")
 		fail(w, http.StatusTooManyRequests, errors.New("too many notifications, limit for "+who))
 		return
 	}
-	gone, err := p.apple.send(t.Mac, m)
+	gone, err := p.apple.send(mac, m)
 	if err != nil {
-		log.Printf("push from mac %s…: %v", t.Mac[:8], err)
+		log.Printf("push from mac %s…: %v", mac[:8], err)
 		status := http.StatusBadGateway
 		if gone {
 			status = http.StatusGone // the computer forgets this address
@@ -130,7 +142,7 @@ func (p *pusher) serve(w http.ResponseWriter, r *http.Request) {
 		fail(w, status, err)
 		return
 	}
-	log.Printf("push from mac %s…: sent (%s, %d bytes)", t.Mac[:8], m.Env, len(m.Box))
+	log.Printf("push from mac %s…: sent (%s, %d bytes)", mac[:8], m.Env, len(m.Box))
 	w.Header().Set("Content-Type", "application/json")
 	w.Write([]byte(`{"ok":true}`))
 }
@@ -171,6 +183,16 @@ func (b *bucket) fill(now time.Time) {
 
 // take counts one more from this computer to this phone; not "" is whose limit it's over, and then none is counted.
 func (l *limits) take(mac, phone string) string {
+	return l.use(limit{"this computer", "mac " + mac, macRate}, limit{"this phone", "phone " + phone, phoneRate}, limit{"all", "all", allRate})
+}
+
+type limit struct {
+	who, key string
+	rate     rate
+}
+
+// use counts one more under each of these, or, if one is over, under none, and says whose that is.
+func (l *limits) use(all ...limit) string {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	now := time.Now()
@@ -189,10 +211,7 @@ func (l *limits) take(mac, phone string) string {
 		}
 	}
 	var of []*bucket
-	for _, x := range []struct {
-		who, key string
-		rate     rate
-	}{{"this computer", "mac " + mac, macRate}, {"this phone", "phone " + phone, phoneRate}, {"all", "all", allRate}} {
+	for _, x := range all {
 		b := l.buckets[x.key]
 		if b == nil {
 			b = &bucket{left: x.rate.most, at: now, rate: x.rate}

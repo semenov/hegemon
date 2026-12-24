@@ -46,6 +46,8 @@ type rpcRequest struct {
 	Path   string          `json:"path"`
 	Body   json.RawMessage `json:"body,omitempty"`
 	Key    string          `json:"key,omitempty"`
+
+	from []byte // the device's key
 }
 
 type rpcResponse struct {
@@ -148,7 +150,9 @@ func relaySession(relay string, id *identity) error {
 	}()
 
 	m := &macMux{conn: conn, ctx: ctx, id: id, chans: map[uint32]*phoneChannel{}}
+	liveMux.Store(m)
 	defer m.closeAll()
+	defer liveMux.CompareAndSwap(m, nil)
 	for {
 		_, frame, err := conn.Read(ctx)
 		if err != nil {
@@ -175,6 +179,7 @@ type phoneChannel struct {
 	mu       sync.Mutex // serializes sealing (the nonce counter)
 	sc       *secureChannel
 	phoneKey []byte
+	code     *codeRun // a device that typed digits is halfway (code.go)
 	deflate  bool
 	subMu    sync.Mutex
 	subs     map[string]*subscriber // by path
@@ -287,12 +292,20 @@ type handshakeMsg struct {
 	Key      []byte   `json:"key"`
 	Eph      []byte   `json:"eph"`
 	Name     string   `json:"name,omitempty"`
+	Kind     string   `json:"kind,omitempty"`
 	Proof    []byte   `json:"proof,omitempty"`
+	Room     string   `json:"room,omitempty"`  // code.go
+	Share    []byte   `json:"share,omitempty"` // code.go
 }
 
 func (m *macMux) handshake(ch uint32, pc *phoneChannel, payload []byte) {
 	var h handshakeMsg
-	if err := json.Unmarshal(payload, &h); err != nil || len(h.Key) != 32 || len(h.Eph) != 32 {
+	err := json.Unmarshal(payload, &h)
+	if err == nil && (h.T == "code" || h.T == "proof") {
+		m.codeStep(ch, pc, h)
+		return
+	}
+	if err != nil || len(h.Key) != 32 || len(h.Eph) != 32 {
 		m.closeChan(ch, "bad handshake")
 		return
 	}
@@ -311,7 +324,7 @@ func (m *macMux) handshake(ch uint32, pc *phoneChannel, payload []byte) {
 		if name == "" {
 			name = "iPhone"
 		}
-		d, err := addDevice(name, h.Key)
+		d, err := addDevice(name, h.Kind, h.Key)
 		if err != nil {
 			m.closeChan(ch, err.Error())
 			return
@@ -362,6 +375,7 @@ func (m *macMux) serveRequest(ch uint32, pc *phoneChannel, plain []byte) {
 			log.Printf("reply %s %s: %v", req.Method, req.Path, err)
 		}
 	}
+	req.from = pc.phoneKey
 	serving.RLock() // until it's answered; for good once the server is stopping (update.go)
 	defer serving.RUnlock()
 	noteUser(req)

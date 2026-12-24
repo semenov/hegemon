@@ -68,7 +68,7 @@ var userAt atomic.Int64
 // noteUser: reading, and what the app does by itself, isn't the user's doing.
 func noteUser(req rpcRequest) {
 	switch {
-	case req.Method == "GET", req.Method == "SUB", req.Method == "UNSUB", req.Path == "/api/push", strings.HasSuffix(req.Path, "/read"):
+	case req.Method == "GET", req.Method == "SUB", req.Method == "UNSUB", req.Path == "/api/push", req.Path == "/api/device", strings.HasSuffix(req.Path, "/read"):
 	default:
 		userAt.Store(time.Now().UnixNano())
 	}

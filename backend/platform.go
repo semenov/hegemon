@@ -16,7 +16,8 @@ import (
 //
 // Each has:
 //
-//	computer, serviceManager, whisperInstall     words for texts
+//	computer, computerKind, serviceManager,
+//	whisperInstall                               words for texts
 //	foldersPrompt, searchRefused                 the folders the system guards, "" if it doesn't
 //	usualPath, packagesBin, buildCaches          where programs and their files are
 //	stateHome, logsDir, systemName               the state, the log, the computer's name

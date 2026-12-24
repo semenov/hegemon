@@ -15,6 +15,7 @@ import (
 
 const (
 	computer       = "computer"
+	computerKind   = "linux" // for the relay's list and the app's icon
 	serviceManager = "systemd"
 	whisperInstall = "build whisper.cpp"
 )

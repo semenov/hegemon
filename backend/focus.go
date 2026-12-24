@@ -72,7 +72,7 @@ const maxTask = 64 << 10
 // ---- the commands' side ----
 
 type localRequest struct {
-	Cmd   string `json:"cmd"` // projects | handoff | task | parallel
+	Cmd   string `json:"cmd"` // projects | handoff | task | parallel | pair
 	Chat  string `json:"chat"`
 	To    string `json:"to,omitempty"`
 	New   bool   `json:"new,omitempty"` // a project to make, named To, or after the task
@@ -200,6 +200,10 @@ func answerLocal(r localRequest) (a localReply) {
 func handleLocal(r localRequest) (string, error) {
 	if r.Cmd == "projects" {
 		return projectsText(), nil
+	}
+	if r.Cmd == "pair" { // the app on this very computer ties itself: whoever reads this socket is the user already
+		p, err := newPairing(false)
+		return p.Link, err
 	}
 	c := getChat(r.Chat)
 	if c == nil {

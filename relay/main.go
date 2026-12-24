@@ -9,7 +9,10 @@
 //	PUT  /v1/blobs/<id>         an encrypted file from the phone, with a token the Mac signed
 //	GET  /v1/blobs/<id>         the Mac fetches it (blobs.go); DELETE when done, else gone in an hour
 //	POST /v1/push               a notification for a phone, encrypted, passed on to Apple (push.go)
-//	GET  /healthz, /, /pair
+//	POST /v1/computer/<op>      a computer's own requests: signing in by email, its devices, a code (accounts.go)
+//	GET  /v1/code/<room>        which computer shows a code that begins so
+//	POST /v1/signin/<op>        the page behind the letter's link
+//	GET  /healthz, /, /pair, /signin
 //
 // One goroutine per connection: Tower has a Mac and a phone or two per person, and plain
 // net/http lets uploads stream to disk.
@@ -29,6 +32,7 @@ import (
 	"os"
 	"os/signal"
 	"regexp"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -53,6 +57,9 @@ const (
 	codeOffline = 4404
 	codeTooMany = 4429
 )
+
+// New connections from one network: a house of phones coming back after the relay's restart is far below.
+var doorRate = rate{300, 500 * time.Millisecond}
 
 // The Mac signs this followed by the relay's challenge.
 const authContext = "tower-relay-v1"
@@ -82,6 +89,7 @@ type relay struct {
 	macCount, phoneCount atomic.Int64
 	blobs                *blobStore
 	push                 pusher
+	accounts             *accounts
 }
 
 func write(ctx context.Context, c *websocket.Conn, data []byte) error {
@@ -125,6 +133,10 @@ func (rl *relay) serveMac(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad id", http.StatusBadRequest)
 		return
 	}
+	if who := rl.accounts.limits.use(limit{"this network", "door " + clientAddress(r), doorRate}); who != "" {
+		tooMany(w, who)
+		return
+	}
 	c, err := websocket.Accept(w, r, nil)
 	if err != nil {
 		return
@@ -157,6 +169,11 @@ func (rl *relay) serveMac(w http.ResponseWriter, r *http.Request) {
 		c.Close(websocket.StatusPolicyViolation, "bad signature")
 		return
 	}
+	if !rl.accounts.mayConnect(id) {
+		c.Write(ctx, websocket.MessageText, []byte(`{"ok":false,"error":"sign in"}`))
+		c.Close(websocket.StatusPolicyViolation, "sign in")
+		return
+	}
 	if c.Write(ctx, websocket.MessageText, []byte(`{"ok":true}`)) != nil {
 		return
 	}
@@ -171,6 +188,8 @@ func (rl *relay) serveMac(w http.ResponseWriter, r *http.Request) {
 	}
 	rl.macCount.Add(1)
 	log.Printf("mac %s… connected", id[:8])
+	rl.accounts.seen(id)
+	defer rl.accounts.seen(id)
 	defer func() {
 		rl.mu.Lock()
 		if rl.macs[id] == m {
@@ -222,6 +241,10 @@ func (rl *relay) servePhone(w http.ResponseWriter, r *http.Request) {
 	id := r.URL.Query().Get("id")
 	if !macIDRe.MatchString(id) {
 		http.Error(w, "bad id", http.StatusBadRequest)
+		return
+	}
+	if who := rl.accounts.limits.use(limit{"this network", "door " + clientAddress(r), doorRate}); who != "" {
+		tooMany(w, who)
 		return
 	}
 	c, err := websocket.Accept(w, r, nil)
@@ -299,6 +322,14 @@ func main() {
 	} else {
 		log.Printf("push: on (key %s)", rl.push.apple.keyID)
 	}
+	if rl.accounts.send = loadMail(); rl.accounts.send == nil {
+		log.Print("letters: off (no RESEND_KEY and MAIL_FROM)")
+	}
+	if u := os.Getenv("PUBLIC_URL"); u != "" {
+		rl.accounts.base = strings.TrimSuffix(u, "/")
+	}
+	// Off until everybody's computer is signed in: with it a computer without an email isn't connected.
+	rl.accounts.required = os.Getenv("SIGNIN_REQUIRED") == "1"
 	go rl.blobs.sweep()
 	mux := rl.routes()
 
@@ -322,7 +353,11 @@ func newRelay(dataDir string) (*relay, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &relay{macs: map[string]*mac{}, blobs: blobs}, nil
+	acc, err := openAccounts(dataDir)
+	if err != nil {
+		return nil, err
+	}
+	return &relay{macs: map[string]*mac{}, blobs: blobs, accounts: acc}, nil
 }
 
 func (rl *relay) routes() *http.ServeMux {
@@ -333,18 +368,23 @@ func (rl *relay) routes() *http.ServeMux {
 	mux.HandleFunc("GET /v1/blobs/{id}", rl.blobs.get)
 	mux.HandleFunc("DELETE /v1/blobs/{id}", rl.blobs.del)
 	mux.HandleFunc("POST /v1/push", rl.push.serve)
+	mux.HandleFunc("POST /v1/computer/{op}", rl.accounts.computer)
+	mux.HandleFunc("GET /v1/code/{room}", rl.accounts.whoseRoom)
+	mux.HandleFunc("POST /v1/signin/{op}", rl.accounts.page) // look, confirm
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		n, size := rl.blobs.usage()
 		json.NewEncoder(w).Encode(map[string]int64{"macs": rl.macCount.Load(), "phones": rl.phoneCount.Load(), "blobs": int64(n), "blob_bytes": size})
 	})
 	mux.HandleFunc("GET /{$}", page(landingHTML))
 	mux.HandleFunc("GET /pair", page(pairHTML))
+	mux.HandleFunc("GET /signin", page(signInHTML))
 	return mux
 }
 
 func page(html string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
 		w.Write([]byte(html))
 	}
 }

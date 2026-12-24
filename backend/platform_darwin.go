@@ -20,6 +20,7 @@ import (
 
 const (
 	computer       = "Mac"
+	computerKind   = "mac" // for the relay's list and the app's icon
 	serviceManager = "launchd"
 	whisperInstall = "brew install whisper-cpp"
 )

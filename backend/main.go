@@ -1,6 +1,9 @@
 package main
 
 import (
+	"bufio"
+	"cmp"
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -9,15 +12,17 @@ import (
 	"time"
 
 	"github.com/mdp/qrterminal/v3"
+	"golang.org/x/term"
 )
 
 // hegemon: chat with Claude Code on this Mac from the Hegemon iPhone app (`tower` is an alias,
 // from before the rename).
 //
 //	hegemon serve            the background service (relay connection + Claude processes)
-//	hegemon pair             QR code for pairing a phone
-//	hegemon devices [revoke <name>]
 //	hegemon install          run `hegemon serve` at login (LaunchAgent); `hegemon uninstall` removes it
+//	hegemon login [<email>]  sign this computer in on the relay; `hegemon logout`
+//	hegemon pair             a QR code and digits for connecting a device
+//	hegemon devices [revoke <name> | rename <name> <new name>]
 //	hegemon chats            list chats
 
 func main() {
@@ -35,6 +40,10 @@ func main() {
 		err = cmdPair(len(os.Args) > 2 && os.Args[2] == "--no-wait")
 	case "devices":
 		err = cmdDevices(os.Args[2:])
+	case "login":
+		err = cmdLogin(os.Args[2:])
+	case "logout":
+		err = cmdLogout()
 	case "install":
 		err = install()
 	case "uninstall":
@@ -72,9 +81,10 @@ func main() {
 		fmt.Println(`hegemon: chat with Claude Code on this ` + computer + ` from the Hegemon app
 
   hegemon serve      run the service (usually started by ` + serviceManager + `: hegemon install)
-  hegemon pair       show a QR code to pair the phone
-  hegemon devices    list paired phones; hegemon devices revoke <name>
-  hegemon install    start hegemon serve at login; hegemon uninstall
+  hegemon install    start hegemon serve at login, sign in, connect the first phone; hegemon uninstall
+  hegemon login      sign this ` + computer + ` in by email; hegemon logout
+  hegemon pair       show a code to connect a phone or another device
+  hegemon devices    list them; hegemon devices revoke <name>, rename <name> <new name>
   hegemon chats      list chats
   hegemon describe   describe projects for the picker (those without one, or the named ones)
   hegemon dictations how much was dictated and what it cost, by day; hegemon dictations <days>
@@ -110,6 +120,7 @@ func serve() {
 	go reapIdle()
 	go watchBalance()
 	go watchTraffic()
+	go watchDevices()
 	go describeLoop()
 	go autoLoop()
 	go watchBackground()
@@ -125,51 +136,134 @@ func serve() {
 }
 
 func cmdPair(noWait bool) error {
-	link, err := newPairing()
+	p, err := newPairing(true)
 	if err != nil {
 		return err
 	}
-	before := len(loadDevices())
-	fmt.Print("\n  Scan with the iPhone camera, or paste the link in Hegemon.\n\n")
-	qrterminal.GenerateWithConfig(link, qrterminal.Config{
+	before := map[string]bool{}
+	for _, d := range loadDevices() {
+		before[d.ID] = true
+	}
+	fmt.Print("\n  Open Hegemon on the phone and point it at this code (the camera does too).\n\n")
+	qrterminal.GenerateWithConfig(p.Link, qrterminal.Config{
 		Level: qrterminal.L, Writer: os.Stdout, HalfBlocks: true,
 		BlackChar: qrterminal.BLACK_BLACK, WhiteChar: qrterminal.WHITE_WHITE,
 		BlackWhiteChar: qrterminal.BLACK_WHITE, WhiteBlackChar: qrterminal.WHITE_BLACK, QuietZone: 2,
 	})
-	fmt.Println("  " + link)
-	base := strings.Replace(conf().Relay, "wss://", "https://", 1)
-	fmt.Println("  " + strings.TrimSuffix(base, "/") + "/pair#" + strings.TrimPrefix(link, "hegemon://pair?") + "  (open on the iPhone)")
-	fmt.Println("  The code works once, for 10 minutes.")
+	if p.Digits != "" {
+		fmt.Println("\n  Or type these digits there:  " + inThrees(p.Digits))
+	}
+	fmt.Println("\n  Or open a link on it:")
+	fmt.Println("  " + p.Link)
+	fmt.Println("  " + relayHTTP() + "/pair#" + strings.TrimPrefix(p.Link, "hegemon://pair?"))
+	fmt.Println("\n  All of this works once, for 10 minutes.")
 	if noWait {
 		return nil
 	}
-	deadline := time.Now().Add(10 * time.Minute)
-	for time.Now().Before(deadline) {
+	for time.Now().Before(p.Until) {
 		time.Sleep(time.Second)
-		if ds := loadDevices(); len(ds) > before {
-			fmt.Println("✓ Paired " + ds[len(ds)-1].Name)
-			return nil
+		for _, d := range loadDevices() {
+			if !before[d.ID] {
+				fmt.Println("✓ Connected: " + d.Name)
+				return nil
+			}
 		}
 	}
 	return fmt.Errorf("the code expired; run `hegemon pair` again")
 }
 
 func cmdDevices(args []string) error {
-	if len(args) >= 2 && args[0] == "revoke" {
+	switch {
+	case len(args) == 2 && args[0] == "revoke":
 		d, err := revokeDevice(args[1])
 		if err != nil {
 			return err
 		}
 		fmt.Println("✓ " + d.Name + " can no longer reach this " + computer)
 		return nil
+	case len(args) == 3 && args[0] == "rename":
+		name := deviceName(args[2])
+		if name == "" {
+			return errors.New("a device needs a name")
+		}
+		if found, err := changeDevice(func(d *pairedDevice) bool {
+			if d.ID != args[1] && d.Name != args[1] {
+				return false
+			}
+			d.Name = name
+			return true
+		}); err != nil || !found {
+			return cmp.Or(err, fmt.Errorf("no device %q (see `hegemon devices`)", args[1]))
+		}
+		fmt.Println("✓ It's " + name + " now")
+		return nil
+	case len(args) > 0:
+		return errors.New("hegemon devices; hegemon devices revoke <name or ID>; hegemon devices rename <name or ID> <new name>")
 	}
 	ds := loadDevices()
 	if len(ds) == 0 {
-		fmt.Println("No paired phones. `hegemon pair` adds one.")
+		fmt.Println("No devices. `hegemon pair` adds one.")
 	}
 	for _, d := range ds {
-		fmt.Printf("%-24s %s  paired %s\n", d.Name, d.ID, d.AddedAt.Format("2006-01-02"))
+		seen := "never"
+		if !d.LastSeen.IsZero() {
+			seen = d.LastSeen.Local().Format("2006-01-02 15:04")
+		}
+		fmt.Printf("%-24s %-7s %s  added %s, last connected %s\n", d.Name, d.Kind, d.ID, d.AddedAt.Format("2006-01-02"), seen)
 	}
+	return nil
+}
+
+// cmdLogin signs this computer in by email: the letter, then waiting for the button behind its link.
+func cmdLogin(args []string) error {
+	mail := strings.Join(args, "")
+	if mail == "" {
+		if a, err := refreshAccount(); err == nil && a.Mail != "" {
+			fmt.Println("Signed in as " + a.Mail + ". Another address: hegemon login <email>; out: hegemon logout")
+			return nil
+		}
+		if !term.IsTerminal(int(os.Stdin.Fd())) {
+			return errors.New("hegemon login <email>")
+		}
+		fmt.Print("Your email: ")
+		line, err := bufio.NewReader(os.Stdin).ReadString('\n')
+		if mail = strings.TrimSpace(line); mail == "" {
+			return cmp.Or(err, errors.New("no email, not signed in; later: hegemon login"))
+		}
+	}
+	lang := ""
+	if strings.HasPrefix(cmp.Or(os.Getenv("LC_ALL"), os.Getenv("LC_MESSAGES"), os.Getenv("LANG")), "ru") {
+		lang = "ru"
+	}
+	a, err := requestSignIn(mail, lang)
+	if err != nil {
+		return err
+	}
+	w := a.Waiting
+	if w == nil {
+		return errors.New("Hegemon's server didn't take it, try again")
+	}
+	fmt.Printf("\n  A letter is on its way to %s. Open its link on any device, check that the page shows\n\n      %s\n\n  and press “Let it in”. The link works for 15 minutes.\n\n", w.Mail, w.Check)
+	for time.Now().Before(w.Until) {
+		time.Sleep(2 * time.Second)
+		now, err := refreshAccount()
+		switch {
+		case err != nil: // the network comes back
+		case now.Waiting == nil && now.Mail == w.Mail:
+			fmt.Println("✓ This " + computer + " is signed in as " + now.Mail)
+			return nil
+		case now.Waiting == nil || now.Waiting.Check != w.Check:
+			return errors.New("that letter isn't waited for any more; again: hegemon login")
+		}
+	}
+	return errors.New("the link expired; again: hegemon login")
+}
+
+func cmdLogout() error {
+	if err := signOut(); err != nil {
+		return err
+	}
+	fmt.Println("✓ This " + computer + " is off Hegemon's server, with its devices' names. They still reach it; hegemon devices revoke <name> ends that")
 	return nil
 }
 
@@ -182,10 +276,28 @@ func install() error {
 	// Claude's tools run with the service's PATH: take the one of the shell that installs it (node,
 	// cargo and the like), with the usual places after it.
 	path := dedupPath(os.Getenv("PATH") + ":" + servicePath())
-	if err := installService(self, path, logPath()); err != nil {
-		return err
+	serr := installService(self, path, logPath())
+	if serr == nil {
+		fmt.Println("✓ hegemon serve runs in the background now, and at login. Log: " + logPath())
+	} else if !errors.Is(serr, errNotYet) {
+		return serr
 	}
-	fmt.Println("✓ hegemon serve runs in the background now, and at login. Log: " + logPath())
+	if !term.IsTerminal(int(os.Stdin.Fd())) { // make, a script, the restart
+		return serr
+	}
+	// The first time: whose computer it is, then the first device.
+	if a, _ := refreshAccount(); a.Mail == "" {
+		fmt.Println("\nSign this " + computer + " in, so that it's clear whose it is.")
+		if err := cmdLogin(nil); err != nil {
+			fmt.Println("Not signed in: " + err.Error())
+		}
+	}
+	if serr != nil {
+		return serr
+	}
+	if len(loadDevices()) == 0 {
+		return cmdPair(false)
+	}
 	return nil
 }
 
