@@ -82,7 +82,7 @@ struct AllTasksView: View {
         .toolbar {
             if store.allTasks.contains(where: { $0.todo.status == .done }) {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { Haptics.tap(); history = true } label: { Image(systemName: "chart.bar.fill").foregroundStyle(Theme.muted) }
+                    Button { Haptics.tap(); history = true } label: { ChartIcon().foregroundStyle(Theme.muted) }
                         .accessibilityLabel(tr("History of done tasks", "История сделанных задач"))
                         .accessibilityIdentifier("all.historyIcon")
                 }
@@ -113,7 +113,7 @@ struct AllTasksView: View {
     private var toHistory: some View {
         Button { Haptics.tap(); history = true } label: {
             HStack(spacing: 5) {
-                Image(systemName: "chart.bar.fill").font(.ui(11.5))
+                ChartIcon(size: 14, line: 1.3)
                 Text(tr("History", "История")).font(.ui(13.5, .medium))
                 Image(systemName: "chevron.right").font(.ui(10.5, .semibold)).foregroundStyle(Theme.faint)
             }

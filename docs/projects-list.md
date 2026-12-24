@@ -372,6 +372,8 @@
   was offered they took "only the history with a search": chart on top, tasks by day with counts below, older ones fetched on the way down, a
   bar leads to its day, a search by title, text, report and key, a filter by project. Not taken now: a mark for reports not looked at yet,
   and tasks' importance. Opened by "History" beside Done today, the row at its end, and the icon at the top right.
+  - That icon, also beside "History", is `ChartIcon` (`DoneChart.swift`), four thin lines of our own: the user found the system's `chart.bar.fill` too
+    fat, "something more graceful, thin". The others tried in the button are in `tools/icon-drafts/history-icon.png`.
   - A bar doesn't scroll the list: the list begins at the end of that bar's day, week or month (`before`) and goes on down from there, so a
     day a year back opens at once. "To today" brings it back. Our choice, as the bars' looks: days, weeks or months, each with its
     number, so no axis; days before the first task are empty places that fill the width.
