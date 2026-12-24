@@ -387,39 +387,39 @@ struct ChatListView: View {
 
     private func projectRow(_ e: ListEntry) -> some View {
         let tasks = running(e)
-        return Button {
-            switch e {
-            case .chat(let c, _): go(.chat(c.id))
-            case .project(let p): go(.draft(p.name))
+        return VStack(spacing: 0) {
+            Button {
+                switch e {
+                case .chat(let c, _): go(.chat(c.id))
+                case .project(let p): go(.draft(p.name))
+                }
+            } label: {
+                switch e {
+                case .chat(let c, _): ChatRow(chat: c, tasks: tasks.map(\.todo))
+                case .project(let p): ProjectRow(project: p)
+                }
             }
-        } label: {
-            switch e {
-            case .chat(let c, _): ChatRow(chat: c, tasks: tasks.map(\.todo))
-            case .project(let p): ProjectRow(project: p)
-            }
-        }
-        .buttonStyle(RowStyle())
-        .accessibilityIdentifier("row." + e.name) // before the overlay, or its button gets it too
-        // Over the row's lower part, not in its label: a button there wouldn't get the tap.
-        .overlay(alignment: .bottom) {
-            VStack(spacing: 0) {
+            .buttonStyle(RowStyle())
+            .accessibilityIdentifier("row." + e.name)
+            // Beside the row's button, not in its label: a button there wouldn't get the tap.
+            VStack(spacing: RunningLine.gap) {
                 ForEach(tasks, id: \.todo.id) { task in
                     Button {
                         Haptics.tap()
                         hideKeyboard()
                         over = TaskOver(store, chat: task.chat, task: task.todo.id, session: true)
                     } label: {
-                        Color.clear.frame(height: ChatRow.taskLine + (task.todo.id == tasks.last?.todo.id ? ChatRow.taskMargin : 0))
-                            .contentShape(Rectangle())
+                        RunningLine(task: task.todo)
                     }
-                    .buttonStyle(TaskLineStyle())
+                    .buttonStyle(RunningLineStyle())
                     .accessibilityLabel("Session: " + (task.todo.title ?? task.todo.text))
                     .accessibilityIdentifier("row.task")
+                    .transition(.opacity)
                 }
             }
-            .padding(.leading, 8 + 28 * ChatRow.k)
-            .padding(.trailing, 8)
-            .padding(.bottom, 2)
+            .padding(.leading, 16 + 28 * ChatRow.k) // under the project's words
+            .padding(.trailing, 16)
+            .modifier(Unfold(height: RunningLine.room(tasks.count)))
         }
         .listRowBackground({ if case .chat(let c, _) = e, c.id == selected { Theme.raised } else { background } }())
         .listRowSeparatorTint(Theme.line)
@@ -772,8 +772,8 @@ struct PlanningRow: View {
     }
 }
 
-/// A row's button, over all of its cell. With the list's own style a tap anywhere in the row could go to the
-/// button on its task line (on the iPad it did).
+/// A row's button, from edge to edge. With the list's own style a tap anywhere in the row could go to
+/// one of its tasks (on the iPad it did).
 private struct RowStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -784,23 +784,58 @@ private struct RowStyle: ButtonStyle {
     }
 }
 
-/// The press on a row's task line; at rest there's nothing to see.
-private struct TaskLineStyle: ButtonStyle {
+/// A task under way, below its project's message: a small task card of one line, a thing of its own to tap
+/// (as a line of the preview it was hard to hit, and nobody would guess it was a button; the user, Dec 24).
+/// Its title, not its last step: that changes all the time.
+private struct RunningLine: View {
+    let task: Todo
+
+    static let height: CGFloat = 46 * ChatRow.k
+    static let gap: CGFloat = 6
+    /// What so many take in the row, the margin below them too.
+    static func room(_ n: Int) -> CGFloat { n == 0 ? 0 : CGFloat(n) * (height + gap) - gap + 14 }
+
+    var body: some View {
+        HStack(spacing: 9) {
+            Image(systemName: task.status.icon).font(.ui(12.5 * ChatRow.k, .semibold)).foregroundStyle(task.status.color)
+            LinkedText(task.title ?? task.text, size: 14.5 * ChatRow.k, links: false).foregroundStyle(Theme.text).lineLimit(1)
+            Spacer(minLength: 4)
+            Image(systemName: "chevron.right").font(.ui(11 * ChatRow.k, .semibold)).foregroundStyle(Theme.faint)
+        }
+        .padding(.leading, 15).padding(.trailing, 12)
+        .frame(height: Self.height)
+        .background(alignment: .leading) { task.edge.frame(width: 4) }
+    }
+}
+
+/// A height that goes frame by frame. The list sets a row's new height at once and only moves what's in it:
+/// the project's name jumped by half a task and slid back (seen on video).
+private struct Unfold: ViewModifier, Animatable {
+    var height: CGFloat
+    var animatableData: CGFloat {
+        get { height }
+        set { height = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        content.frame(height: max(0, height), alignment: .top).clipped()
+    }
+}
+
+/// Its card: over the ground, and over the open chat's row, which has the cards' own color.
+private struct RunningLineStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .background(Theme.text.opacity(configuration.isPressed ? 0.09 : 0), in: .rect(cornerRadius: 10, style: .continuous))
+            .background(Theme.text.opacity(configuration.isPressed ? 0.18 : 0.08))
+            .clipShape(.rect(cornerRadius: 13, style: .continuous))
+            .contentShape(Rectangle())
     }
 }
 
 struct ChatRow: View {
     let chat: ChatSummary
-    /// The project's tasks under way, a line each: the first in place of the preview's second one, so the row
-    /// keeps its height as a task begins and ends; those beside it make the row higher. The list lays the
-    /// buttons to their sessions over them.
+    /// The project's tasks under way: the list shows them below, here they only tell the chat's own turn from theirs.
     var tasks: [Todo] = []
-    /// A button's height, up to the preview's middle; the last one has the row's margin below too.
-    static let taskLine: CGFloat = 26 * k
-    static let taskMargin: CGFloat = 10 * k
     #if targetEnvironment(macCatalyst)
     /// The list's text a bit larger again on the Mac (the user asked), over Fonts.scale there:
     /// the same size as before the chat's text grew.
@@ -854,38 +889,13 @@ struct ChatRow: View {
                 }
                 // Always two lines' room: a step's description often takes two, "Thinking…"
                 // one, and the row changing height as Claude works shook the list.
-                Text(" ").font(.ui(14.5 * Self.k)).lineLimit(2, reservesSpace: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityHidden(true)
-                    .overlay(alignment: .topLeading) { said.lineLimit(tasks.isEmpty ? 2 : 1) }
-                    .overlay(alignment: .bottomLeading) { if let t = tasks.first { line(t).offset(y: 3) } } // a little apart from the preview
-                if tasks.count > 1 {
-                    VStack(spacing: 0) {
-                        ForEach(tasks.dropFirst()) { line($0).frame(height: Self.taskLine) }
-                    }
-                    // So that the lines are evenly apart, and the last as far from the row's end as one alone.
-                    .padding(.top, 2).padding(.bottom, -6)
-                }
+                LinkedText(subtitle, size: 14.5 * Self.k, links: false)
+                    .foregroundStyle(chat.waiting == true ? Theme.attention : unread ? Theme.text.opacity(0.85) : Theme.muted)
+                    .lineLimit(2, reservesSpace: true)
+                    .multilineTextAlignment(.leading) // a button's label centers it on the Mac
             }
         }
         .contentShape(Rectangle())
-    }
-
-    private var said: some View {
-        LinkedText(subtitle, size: 14.5 * Self.k, links: false)
-            .foregroundStyle(chat.waiting == true ? Theme.attention : unread ? Theme.text.opacity(0.85) : Theme.muted)
-            .multilineTextAlignment(.leading) // a button's label centers it on the Mac
-    }
-
-    /// The task by its title, with a task card's edge. Not its last step: that changes all the time.
-    private func line(_ t: Todo) -> some View {
-        HStack(spacing: 8) {
-            Capsule().fill(t.edge).frame(width: 3, height: 15 * Self.k)
-            LinkedText(t.title ?? t.text, size: 14.5 * Self.k, links: false).foregroundStyle(Theme.text).lineLimit(1)
-            Spacer(minLength: 4)
-            Image(systemName: "chevron.right").font(.ui(11 * Self.k, .semibold)).foregroundStyle(Theme.faint)
-        }
-        .accessibilityHidden(true) // the button over it says it
     }
 
     /// The chat's own turn, not the task's: the Mac calls a chat with a running task "working" on its title.

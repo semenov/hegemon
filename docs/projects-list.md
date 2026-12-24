@@ -324,19 +324,22 @@
   - It's a plain `ScrollView`, not a `List` nor lazy: those guess heights, and opened at a section they landed past it.
   - Adding a task there, with a choice of project, isn't done. `AllTasks/testAll` and `testDone` (the count and the section agree) on a staged server (`docs/testing.md`).
 
-- The running tasks in their project's row (`ChatRow.tasks`; one line each since several can run, Dec 24; the user, Dec 24: see it in the list and drop into its session; how was left to us):
-  its title with a card's mint edge takes the preview's second line, so the row keeps its height and place as a task begins and ends; the
-  chat's own words keep the first. Not the last step: it changes all the time. A tap on that line (and under it) opens the task's session,
-  the rest of the row the project's chat.
+- The running tasks in their project's row (`RunningLine`; the user, Dec 24: see it in the list and drop into its session): the project
+  has its two lines of message as any other, and below them each running task is a small card of one line, 46 pt high, with a card's mint
+  edge, the running icon and its title (not the last step: it changes all the time). A tap on it opens the task's session, on the rest the project's chat.
+  - Until later that day the title took the preview's second line, so that the row kept its height. That was our idea, not the user's, and they
+    turned it down: they hit now the project, now the task, and "another user won't even understand it's there". Keep it a thing of its own.
+  - The row grows and shrinks smoothly by `Unfold`, a height animated frame by frame. The list itself sets a row's new height at once
+    and slides what's in it: with a plain `if` the project's name jumped by half a task (seen on video).
   - The server calls a chat with a running task "working" on the task's title; `ChatRow.busy` tells that from the chat's own turn.
-  - The button lies over the row (`.overlay`), and the row's own button has `RowStyle` over the whole cell: with the list's default style
-    a tap above the line opened the session on the iPad. The row's test id goes before the overlay, or the line gets it too.
+  - The project's button and the tasks' are beside each other in one row, each with a style of its own (`RowStyle`, `RunningLineStyle`): with
+    the list's default style a tap above a task opened its session on the iPad. Swipes and press-and-hold are the whole row's, the project's.
   - `TaskOver(session: true)`: the session is the screen, its header leads to the task's page over it, and Session on that page back to it.
     From the page it's the other way round: the session is over the page, the header leads back. So never a pile of the two. The session's
     room stays open while the page covers it (`covered`), and is closed with the screen.
   - The session's header is the task: title, state in its color, key (`Todo.stateName`); also "About the task" in its menu.
   - A task running in a project folded under All projects shows only in Today's count: taking the row out would move the list.
-  - `RunningTask` (UI tests, phone and iPad; `testEnds` last, staging in `docs/testing.md`). On the Mac the header's tap wasn't tried.
+  - `RunningTask` (UI tests, phone and iPad; `testRow` taps both sides of the border; `testEnds` last, staging in `docs/testing.md`). On the Mac the header's tap wasn't tried.
 
 - The project's tasks and the page (`Views/TaskList.swift`): full screen on the phone (in a sheet a drag to reorder pulled the
   sheet down), a sheet on the Mac. It only lists: its box for a new task went on Dec 24 (the user: "we'll create all new tasks
