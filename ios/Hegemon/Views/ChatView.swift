@@ -1855,21 +1855,11 @@ struct Composer: View {
         return ModelInfo.isOpenRouter(model?.id ?? "") ? "Message " + (model?.label ?? "") : "Message Claude"
     }
 
-    /// The box's edge; violet all the while it's a task, dictating too. That animation is on the
-    /// outline alone: the box stays on the keyboard's curve.
+    /// The box's edge, the same everywhere, on the tasks' screen too.
     private var outline: some View {
-        let shape = RoundedRectangle(cornerRadius: small ? 26 : 28, style: .continuous)
-        return ZStack {
-            shape.strokeBorder(dictation.active ? AnyShapeStyle(Theme.aurora.opacity(0.5)) : AnyShapeStyle(Theme.line))
-            // The thin one over the very edge: the box's smoothed edge showed as a dark hair on the tab.
-            ZStack {
-                shape.strokeBorder(Theme.violet, lineWidth: 1.5)
-                shape.stroke(Theme.violet, lineWidth: 0.8)
-            }
-                .opacity(task ? 1 : 0)
-                .animation(.easeOut(duration: 0.2), value: task)
-        }
-        .allowsHitTesting(false)
+        RoundedRectangle(cornerRadius: small ? 26 : 28, style: .continuous)
+            .strokeBorder(dictation.active ? AnyShapeStyle(Theme.aurora.opacity(0.5)) : AnyShapeStyle(Theme.line))
+            .allowsHitTesting(false)
     }
 
     private var task: Bool { asTask.wrappedValue && onTask != nil }
@@ -1989,9 +1979,6 @@ struct Composer: View {
             .frame(width: side, height: side)
             .background {
                 Circle().fill(canSend ? AnyShapeStyle(Theme.aurora) : AnyShapeStyle(Theme.raised))
-                // The tab's and the outline's color: this saves the task, it doesn't send.
-                Circle().fill(Theme.violet).opacity(task && canSend ? 1 : 0)
-                    .animation(.easeOut(duration: 0.2), value: task)
             }
             .shadow(color: canSend ? Theme.violet.opacity(0.45) : .clear, radius: 10, y: 2)
     }

@@ -258,7 +258,8 @@
   - Adding a task there, with a choice of project, isn't done. `AllTasks/testAll` and `testDone` (the count and the section agree) on a staged server (`docs/testing.md`).
 
 - The project's tasks and the page (`Views/TaskList.swift`): full screen on the phone (in a sheet a drag to reorder pulled the
-  sheet down), a sheet on the Mac. Its composer (`draftID: "tasks:<chat>"`, tray icon, violet) adds a task, typed or dictated; nothing
+  sheet down), a sheet on the Mac. Its composer (`draftID: "tasks:<chat>"`, tray icon; the edge and the button as in every
+  composer: they were violet until Dec 24, from the time a chat's own box could turn into a task's, and the user saw it as a bug) adds a task, typed or dictated; nothing
   listens by itself (it did for an evening; the user doubted it). "+ Task" and the count over the chat's box open it: one capsule at
   the right end, picked by the user of three looks; a tab of the box, two capsules and press-and-hold on Send were tried before.
   - A page's box (`draftID: "task:<id>"`, no plus) adds to a new task's text (a plus, not Send's arrow: `sendAs`), answers one that
