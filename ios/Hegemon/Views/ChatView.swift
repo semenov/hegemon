@@ -815,7 +815,7 @@ struct SessionCost: View {
             let day = cal.isDateInToday(d) ? "" : (cal.isDateInYesterday(d) ? tr("yesterday", "вчера") : TimeStamp.day(d)) + ", "
             parts.append(tr("since ", "начало: ") + (Language.shared.russian ? day.lowercasedFirst : day) + TimeStamp.clock(d))
         }
-        parts.append(meta.engine == .codex ? tr("your ChatGPT plan covers it", "входит в вашу подписку ChatGPT") : openRouter ? tr("paid on OpenRouter", "оплачено в OpenRouter") : tr("at API prices, your plan covers it", "по ценам API, входит в вашу подписку"))
+        parts.append(meta.engine == .codex ? tr("your ChatGPT plan covers it", "входит в ваш план ChatGPT") : openRouter ? tr("paid on OpenRouter", "оплачено в OpenRouter") : tr("at API prices, your plan covers it", "по ценам API, входит в вашу подписку"))
         return parts.joined(separator: " · ")
     }
 }
@@ -1637,7 +1637,7 @@ struct Composer: View {
             Button(tr("Cancel", "Отмена"), role: .cancel) { switchTo = nil }
         } message: {
             Text(switchTo?.on == .codex
-                 ? tr("Codex starts its own session, in the same folder. This conversation goes to it with your next message; it uses your ChatGPT plan.", "Codex начнёт свою сессию в той же папке. Этот разговор перейдёт к нему со следующим сообщением; расходуется ваша подписка ChatGPT.")
+                 ? tr("Codex starts its own session, in the same folder. This conversation goes to it with your next message; it uses your ChatGPT plan.", "Codex начнёт свою сессию в той же папке. Этот разговор перейдёт к нему со следующим сообщением; расходуются лимиты вашего плана ChatGPT.")
                  : switchTo?.openRouter == true
                  ? tr("It starts its own session on OpenRouter, in the same folder. This conversation goes to it with your next message; it's paid from your OpenRouter balance.", "Начнётся своя сессия на OpenRouter, в той же папке. Этот разговор перейдёт к ней со следующим сообщением; оплата с баланса OpenRouter.")
                  : tr("Claude starts its own session, in the same folder. This conversation goes to it with your next message.", "Claude начнёт свою сессию в той же папке. Этот разговор перейдёт к нему со следующим сообщением."))
@@ -2488,7 +2488,8 @@ struct CodexMeters: View {
                     if let f = w.current(at: t.date) {
                         Meter(title: w.name, value: ChatView.percent(f) + tr(" used", " занято"), fraction: f,
                               note: w.resetsAt.map { w.short ? tr("Resets at ", "Обновится в ") + TimeStamp.clock($0) + SessionSheet.inTime($0)
-                                  : tr("Resets ", "Обновится: ") + Language.shared.dates("EEEEjmm").string(from: $0) },
+                                  // A free plan's window is 30 days: a weekday alone would be the wrong week's.
+                                  : tr("Resets ", "Обновится: ") + Language.shared.dates($0.timeIntervalSince(t.date) < 6 * 86400 ? "EEEEjmm" : "dMMMMjmm").string(from: $0) },
                               tint: w.short ? LimitRing.limitColor(f) : Theme.accent)
                     } else {
                         Meter(title: w.name, value: "—", fraction: nil,

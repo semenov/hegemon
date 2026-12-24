@@ -25,7 +25,10 @@ func (c *Chat) handoffText() string {
 		case "fresh":
 			start, summary = i+1, ""
 		case "compact":
-			start, summary = i+1, it.Summary
+			// Codex's may come without one (OpenAI encrypts it): then what was before goes over itself.
+			if it.Summary != "" {
+				start, summary = i+1, it.Summary
+			}
 		}
 	}
 	var parts []string

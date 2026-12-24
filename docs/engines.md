@@ -104,8 +104,9 @@ sending, models, limits), `codex_items.go` (events → items, permission cards).
 - **Permissions are Codex's own sandbox, no gate**: it reads everywhere, writes in the project's folder and tmp, no
   network. For more it asks (`on-request`, reviewer the user), and that is a card on the phone, "Codex wants to", with its reason.
   `.git` is read-only in the sandbox, so every commit asks. No "always allow", and not its `auto_review`: a later decision.
-  A command the sandbox stopped ("operation not permitted") has no item from Codex, so no card in the chat either;
-  nor does one our hook refused.
+  The real model first tried a commit without asking, so the instructions tell it to ask at once. A command the
+  sandbox stopped may have no item from Codex, so no card in the chat (seen with the stand-in; with the real model it came as
+  "Command denied by sandbox"); one our hook refused has none.
 - **The hook against searches of `~`** (`hegemon guard`, `docs/mac-permissions.md`) runs there too, given on the command line
   (`-c hooks.PreToolUse`). Codex wants it trusted: the first start asks `hooks/list` for its key and hash, the second gets
   `hooks.state` with them. Only our hook is trusted this way; `--dangerously-bypass-hook-trust` would trust the user's others.
@@ -122,10 +123,12 @@ sending, models, limits), `codex_items.go` (events → items, permission cards).
 - Signed out: `codex login status` says "Logged in" even when the token can't be refreshed (Dec 24). A 401 becomes "Codex is
   signed out: run `codex login`…", and the server is started anew for the next message, since it keeps the login it began with.
 - Off, as for OpenRouter: tasks (queue, autostart, handing out work), the default model in the settings (Claude's only).
-  Not shown: subagents' steps. MCP forms and links are declined. The compact's summary is read from the rollout file, and may
-  be missing (OpenAI can encrypt it).
+  Not shown: subagents' steps. MCP forms and links are declined. The compact's summary isn't on the Mac with the real model (OpenAI
+  encrypts it): the card says so, and a handoff then takes the messages from before that compact too.
 - Codex writes each new folder into `~/.codex/config.toml` as trusted by itself.
-- **Not seen yet**: a real model's turn and real limits, the login on the Mac had run out. Everything was checked with a stand-in.
+- Checked with the real model (GPT-5.6 Luna, Dec 24, after a new login): an edit, a commit through the card, a picture, a secret,
+  compact, to Claude and back with code words from both. The account is on ChatGPT's free plan: one window of 30 days instead of 5 hours and a
+  week, so its ring counts that one. To try it again use a scratch project, then take its `[projects…]` lines out of `~/.codex/config.toml` and its threads out (`thread/delete`).
 
 ### Codex, trying it
 

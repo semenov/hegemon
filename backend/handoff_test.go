@@ -22,6 +22,10 @@ func TestHandoffText(t *testing.T) {
 	if got != want {
 		t.Fatalf("got\n%s", got)
 	}
+	c.items = append(c.items, &Item{Kind: "compact"}) // Codex's, without its summary: nothing is cut there
+	if again := c.handoffText(); again != want {
+		t.Fatalf("a compact without a summary:\n%s", again)
+	}
 	big := strings.Repeat("word ", handoffLimit/4)
 	c.items = append(c.items, &Item{Kind: "user", Text: big}, &Item{Kind: "text", Text: "short"})
 	got = c.handoffText()

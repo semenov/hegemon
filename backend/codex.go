@@ -404,7 +404,7 @@ type cxChat struct {
 }
 
 // cxPrompt is what Codex is told beside what every engine is.
-const cxPrompt = `You work in Hegemon: the user reads the chat on a phone and is often away from the Mac. When a command needs approval, the question goes to that phone: write its justification in the language you write to the user in, one plain sentence on what it's for, clear to someone who doesn't read shell. Ask once for a whole step rather than for each piece of it. A command left running when your turn ends goes on, but nothing wakes you when it finishes: wait for what you need, and say so if you leave something running.`
+const cxPrompt = `You work in Hegemon: the user reads the chat on a phone and is often away from the Mac. When a command needs approval, the question goes to that phone: write its justification in the language you write to the user in, one plain sentence on what it's for, clear to someone who doesn't read shell. Ask once for a whole step rather than for each piece of it. The sandbox can't write to .git: ask at once for a command that does (git add, git commit), instead of trying it without. A command left running when your turn ends goes on, but nothing wakes you when it finishes: wait for what you need, and say so if you leave something running.`
 
 // cxInstructions are the thread's own instructions. Codex keeps a thread's first ones, also after a
 // resume or a compact; later changes go as notes with a message (cxNotes).
