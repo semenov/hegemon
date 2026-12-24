@@ -9,21 +9,19 @@ import (
 	"sync"
 )
 
-// Settings (the user asked, Dec 23): what they'd like to switch themselves, first of all whether
-// Claude asks about a new session when a new task comes up in a long chat. One set for all devices,
+// Settings (the user asked, Dec 23): what they'd like to switch themselves, first of all what
+// happens to a long chat. One set for all devices,
 // kept in settings.json in the state folder, sent with the list; the app changes them one at a time
 // (PATCH /api/settings). config.json stays what is set up once, by hand.
 //
 // They take effect at the next message, in chats that already go on too. Claude's system prompt
 // can't change there (promptRev, replies.go), so it always describes the defaults, and what
-// differs is said in a note with a message (longNote, choicesNote).
+// differs is said in a note with a message (choicesNote).
 
 type Settings struct {
-	// A new task in a long chat: "ask" offers a new session, "fresh" starts one without asking,
-	// "stay" goes on in the same.
-	NewTask string `json:"new_task"`
-	// From how many tokens a chat is long.
-	LongFrom int `json:"long_from"`
+	// A project's chat is compacted by itself from so many tokens; 0: never (autocompact.go). Until Dec 24 there were
+	// new_task and long_from here, about offering a new session; in an old file they're passed over.
+	CompactAt int `json:"compact_at"`
 	// Work that belongs to another project: "ask" offers to move it, "here" does it where it was asked.
 	OtherProject string `json:"other_project"`
 	// Work asked for in a project's chat becomes tasks (workPrompt); off, it's done in the chat.
@@ -48,7 +46,7 @@ type Settings struct {
 }
 
 func defaultSettings() Settings {
-	return Settings{NewTask: "ask", LongFrom: longContext, OtherProject: "ask", WorkTasks: true,
+	return Settings{CompactAt: 200_000, OtherProject: "ask", WorkTasks: true,
 		QuickReplies: true, Language: "user", PushAnswers: true, PushWaiting: true, PushText: true,
 		PushTaskDone: true, PushTaskBlocked: true, PushTaskStop: true}
 }
@@ -93,10 +91,8 @@ func (s Settings) wrong() string {
 		return false
 	}
 	switch {
-	case !one(s.NewTask, "ask", "fresh", "stay"):
-		return "new_task"
-	case s.LongFrom < 20_000 || s.LongFrom > 1_000_000:
-		return "long_from"
+	case s.CompactAt != 0 && (s.CompactAt < 20_000 || s.CompactAt > 1_000_000):
+		return "compact_at"
 	case !one(s.OtherProject, "ask", "here"):
 		return "other_project"
 	case !one(s.Language, "user", "russian", "english", "claude"):
@@ -235,6 +231,3 @@ func choicesNote(told, now choices) string {
 	}
 	return "<hegemon-note>\nThe user's settings in the app, from now on (don't mention this note):\n\n- " + strings.Join(out, "\n- ") + "\n</hegemon-note>"
 }
-
-// freshNote is longNote for those who don't want to be asked.
-const freshNote = `<hegemon-note>This conversation is long now: %s tokens. In the app's settings the user chose that a new task then starts in a new session by itself, so they have agreed to it already. If this message asks for a new task that doesn't need what was said before (not a follow-up, a fix or a question about the current one), don't ask and don't start on it: save the notes and run ` + "`hegemon fresh`" + ` right away, as after their "Start fresh", with everything they said about the task in the text. If the task needs a picture attached to this message, or you can't tell whether it's new, do it here. If the command is refused, do it here too.</hegemon-note>`

@@ -271,7 +271,7 @@ func (c *Chat) cxWake(name, status, out string) {
 		return
 	}
 	note := ended + "Go on with the task; it still ends with `hegemon task done` or `hegemon task blocked`.\n</hegemon-note>"
-	if status, resp := c.send(messageIn{Text: "The background command has ended.", From: "Tasks", note: note, noLong: true}); status != 200 {
+	if status, resp := c.send(messageIn{Text: "The background command has ended.", From: "Tasks", note: note}); status != 200 {
 		log.Printf("chat %s: codex: couldn't tell of a command's end: %v", c.meta.ID[:8], resp)
 	}
 }
@@ -279,6 +279,10 @@ func (c *Chat) cxWake(name, status, out string) {
 // cxTell has Codex take a word of ours in a project's chat, with no message of the user's shown for it: a
 // turn starts, or the one going hears it. Caller holds c.mu.
 func (c *Chat) cxTell(note string) {
+	if c.compacting != nil {
+		c.heldWords = append(c.heldWords, note)
+		return
+	}
 	if restarting.Load() || c.cx.srv == nil || c.meta.Session == "" {
 		return
 	}

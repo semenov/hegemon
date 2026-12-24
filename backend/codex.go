@@ -638,12 +638,12 @@ func (c *Chat) cxSend(itemID string, in messageIn, paths []string) (int, any) {
 		}
 		it.State = "sent"
 		c.put(it)
-		if err := s.call("thread/compact/start", map[string]any{"threadId": c.meta.Session}, nil); err != nil {
+		if err := c.cxCompact(s); err != nil {
 			return 500, errBody("couldn't reach Codex: " + err.Error())
 		}
 		c.lastUse = time.Now()
 		c.startTurnIfIdle()
-		c.setStatus("working", "Compacting the conversation")
+		c.setStatus("working", compactingWord)
 		return 200, map[string]any{"ok": true, "id": itemID}
 	}
 	var input []map[string]any
@@ -657,6 +657,9 @@ func (c *Chat) cxSend(itemID string, in messageIn, paths []string) (int, any) {
 	if c.meta.Handoff != "" { // after a switch: the conversation so far (handoff.go)
 		input = append(input, cxText(c.meta.Handoff))
 	}
+	if c.meta.AfterCompact != "" {
+		input = append(input, cxText(c.meta.AfterCompact))
+	}
 	if len(paths) > 0 {
 		input = append(input, cxText(filesNote(paths, in.Files)))
 	}
@@ -666,16 +669,17 @@ func (c *Chat) cxSend(itemID string, in messageIn, paths []string) (int, any) {
 	if in.note != "" {
 		input = append(input, cxText(in.note))
 	}
-	for _, s := range []string{c.movedWord(), c.longWord(in)} {
-		if s != "" {
-			input = append(input, cxText(s))
-		}
+	if s := c.movedWord(); s != "" {
+		input = append(input, cxText(s))
 	}
 	if !c.isRoom() && c.meta.PromptRev < accessRev {
 		input = append(input, cxText(cxAccessNote))
 	}
 	if !c.isRoom() && c.meta.PromptRev < placeRev { // a thread from before heard nothing of these
 		input = append(input, cxText(focusNote(strings.Join([]string{cxBackgroundPrompt, cxHerePrompt, c.placePrompt()}, "\n\n"))))
+	}
+	if c.tellNoFresh() {
+		input = append(input, cxText(focusNote(noFreshNote)))
 	}
 	was, told := c.meta.Told, c.cxChoices()
 	if tasks := strings.TrimSpace(c.tasksPart()); tasks != "" && !c.isRoom() && c.meta.PromptRev < cxTasksRev {
@@ -711,7 +715,7 @@ func (c *Chat) cxSend(itemID string, in messageIn, paths []string) (int, any) {
 		}
 		return 500, errBody("couldn't reach Codex: " + err.Error())
 	}
-	c.meta.Handoff, c.meta.MovedFrom, c.meta.Told, c.meta.Started, c.meta.PromptRev = "", "", told, true, promptRev
+	c.meta.Handoff, c.meta.AfterCompact, c.meta.MovedFrom, c.meta.Told, c.meta.Started, c.meta.PromptRev = "", "", "", told, true, promptRev
 	c.meta.TasksTold = tasksTold
 	c.meta.Updated = time.Now()
 	c.lastUse = time.Now()
@@ -722,6 +726,11 @@ func (c *Chat) cxSend(itemID string, in messageIn, paths []string) (int, any) {
 	c.emitState()
 	c.emitMeta()
 	return 200, map[string]any{"ok": true, "id": itemID}
+}
+
+// cxCompact: its end comes as an item, then the turn's. Caller holds c.mu.
+func (c *Chat) cxCompact(s *cxServer) error {
+	return s.call("thread/compact/start", map[string]any{"threadId": c.meta.Session}, nil)
 }
 
 // cxPrompt gives the thread a message: a turn of its own, or part of the one that goes on (Codex

@@ -23,7 +23,6 @@ type Cut struct {
 	Early      bool     `json:"early,omitempty"`      // nothing had been done yet about the user's message
 	Queued     []string `json:"queued,omitempty"`     // messages not taken yet
 	Background []string `json:"background,omitempty"` // what ran in the background, by name
-	Fresh      bool     `json:"fresh,omitempty"`      // a new session was to start after the turn
 	To         string   `json:"to,omitempty"`         // cut off not by a stop but by a switch to this model (switching.go)
 }
 
@@ -63,11 +62,11 @@ func (c *Chat) underWay() Cut {
 			cut.Queued = append(cut.Queued, id)
 		}
 	}
-	if c.busy() && c.state.Activity != "Stopping…" { // else the user has just stopped it
+	cut.Queued = append(cut.Queued, c.heldIDs()...)                         // they come after the compact
+	if c.busy() && c.compacting == nil && c.state.Activity != "Stopping…" { // else the user has just stopped it
 		cut.Turn = len(c.queued) == 0
 		c.whatWasCut(&cut, len(c.items))
 	}
-	cut.Fresh = c.freshTask != ""
 	for _, b := range c.state.Background {
 		cut.Background = append(cut.Background, b.name())
 	}
@@ -131,9 +130,6 @@ func (k *Cut) note(task bool) string {
 	}
 	if len(k.Background) > 0 {
 		s += " This ran in the background and was ended: " + strings.Join(k.Background, "; ") + ". Look at what came of it, and start again what is still needed."
-	}
-	if k.Fresh {
-		s += " The new session you asked for with `hegemon fresh` was called off by it: ask for it again if it's still right."
 	}
 	return "<hegemon-note>\nThis is from the app. " + s + "\n</hegemon-note>"
 }
@@ -219,7 +215,7 @@ func (c *Chat) goOn() {
 		if room || cut.note(false) == "" {
 			return
 		}
-		again = []messageIn{{Text: "Go on.", From: fromRestart, noLong: true}}
+		again = []messageIn{{Text: "Go on.", From: fromRestart}}
 		if cut.To != "" {
 			again[0].From = fromSwitch
 		}
@@ -250,7 +246,7 @@ func (c *Chat) takeCut(in *messageIn) {
 
 // sentAgain is the message as it came, from what the chat keeps of it. Caller holds c.mu.
 func (c *Chat) sentAgain(it *Item) messageIn {
-	in := messageIn{Text: it.Text, ClientID: strings.TrimPrefix(it.ID, "u-"), From: it.From, secretIDs: it.Secrets, noLong: true}
+	in := messageIn{Text: it.Text, ClientID: strings.TrimPrefix(it.ID, "u-"), From: it.From, secretIDs: it.Secrets}
 	for n, thumb := range it.Images {
 		data, err := os.ReadFile(imagePath(c.meta.ID, it.ID, n))
 		if err != nil {

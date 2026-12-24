@@ -38,6 +38,7 @@ struct ItemRow: View {
             .environment(\.openMacFile) { [id = box.item.id, chat] src in MacFiles.open(chat: chat, item: id, src: src) }
         case "ask": AskCard(item: box.item, chat: chat)
         case "notice": NoticeRow(item: box.item)
+        case "compact" where box.item.auto == true: AutoCompactRow(item: box.item, agent: chat.meta.agent)
         case "compact": CompactCard(item: box.item, agent: chat.meta.agent)
         case "fresh": FreshRow(item: box.item)
         case "task": ChatTaskCard(item: box.item, chat: chat)

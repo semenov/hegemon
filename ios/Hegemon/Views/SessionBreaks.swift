@@ -60,6 +60,52 @@ struct FreshRow: View {
     }
 }
 
+/// Where the chat compacted itself between two answers (backend/autocompact.go): a line, with the summary on a tap. The
+/// conversation above it stays as it was.
+struct AutoCompactRow: View {
+    let item: Item
+    let agent: String
+    @State private var open = false
+
+    private var summary: String? { item.summary.flatMap { $0.isEmpty ? nil : $0 } }
+    /// "212.0k → 9.1k tokens", where the agent says it.
+    private var sizes: String? {
+        item.text.flatMap { t in t.range(of: ": ").map { String(t[$0.upperBound...]).replacingOccurrences(of: "tokens", with: tr("tokens", "токенов")) } }
+    }
+
+    var body: some View {
+        VStack(spacing: 4) {
+            HStack(spacing: 10) {
+                Rectangle().fill(Theme.line).frame(height: 1)
+                HStack(spacing: 6) {
+                    Image(systemName: "rectangle.compress.vertical").font(.ui(12)).foregroundStyle(Theme.violet)
+                    Text(tr("Compacted", "Разговор сжат")).font(.ui(13.5, .medium)).foregroundStyle(Theme.muted)
+                }
+                .fixedSize()
+                Rectangle().fill(Theme.line).frame(height: 1)
+            }
+            Text(sizes ?? tr("\(agent) remembers it in short", "\(agent) помнит его вкратце"))
+                .font(.ui(12).monospacedDigit()).foregroundStyle(Theme.faint)
+            if let summary {
+                Button { withAnimation(.snappy) { open.toggle() } } label: {
+                    Text(open ? tr("Hide", "Скрыть") : tr("Show the summary", "Показать пересказ"))
+                        .font(.ui(12.5, .medium)).foregroundStyle(Theme.violet)
+                        .padding(.vertical, 6).padding(.horizontal, 12)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                if open {
+                    MarkdownView(text: summary)
+                        .padding(14)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                }
+            }
+        }
+        .accessibilityIdentifier("chat.compacted")
+    }
+}
+
 /// Where Claude compacted the conversation: its summary, which is what it remembers of what
 /// came before. A few lines of it, all on a tap.
 struct CompactCard: View {

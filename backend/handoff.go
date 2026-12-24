@@ -447,6 +447,7 @@ The user switched this chat to another AI model (%s) after your last answer here
 // it, whatever was waiting to be told to the old. Caller holds c.mu.
 func (c *Chat) sessionLost(agent string) {
 	c.meta.Session, c.meta.Started, c.meta.Handoff = "", false, ""
+	c.meta.AfterCompact, c.meta.NextCompact = "", 0
 	if conv := c.conversation(""); conv != "" {
 		c.meta.Handoff = handoffNote("an earlier "+agent+" session", conv)
 	}

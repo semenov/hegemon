@@ -46,8 +46,8 @@ Secrets sent from the app (the plus, Secret) are kept in `secrets/`, one file ea
 you; Claude gets a name, not the value. `hegemon secret` lists them and runs commands with them.
 
 Each chat keeps to its project: asked for work that belongs to another one, Claude offers to move it to
-that project's chat (`hegemon handoff`), and in a long chat it offers a fresh session for a new task
-(`hegemon fresh`). Both happen only after you agree.
+that project's chat (`hegemon handoff`), once you agree. A chat that has grown long compacts itself between answers
+(from 200k tokens, or as set in the settings); all of it stays on the screen.
 
 Work asked for in a project's chat becomes tasks (`hegemon task`): each is done in a conversation of its own, one after
 another, while the chat stays free to talk in. Say in the chat "I want this in parallel", and two or three go at once, each

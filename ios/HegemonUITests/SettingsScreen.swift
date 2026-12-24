@@ -40,21 +40,19 @@ final class SettingsScreen: XCTestCase {
             shot("7-language")
             return
         }
-        let task = app.buttons["settings.newTask"], long = app.buttons["settings.longFrom"]
+        let size = app.buttons["settings.compactAt"]
         func pick(_ name: String) {
-            task.tap()
+            size.tap()
             let item = app.buttons[name]
             XCTAssertTrue(item.waitForExistence(timeout: 3))
-            if name == "Stay here" { sleep(1); shot("3-menu") }
+            if name == "Never" { sleep(1); shot("3-menu") }
             item.tap()
             sleep(2)
         }
-        XCTAssertEqual(task.value as? String, "Ask me")
-        XCTAssertTrue(long.exists)
-        pick("Stay here")
-        XCTAssertEqual(task.value as? String, "Stay here")
-        XCTAssertFalse(long.exists, "how long means nothing then")
-        shot("4-stay")
+        XCTAssertEqual(size.value as? String, "From 200k tokens")
+        pick("Never")
+        XCTAssertEqual(size.value as? String, "Never")
+        shot("4-never")
         app.swipeUp()
         sleep(1)
         shot("5-bottom")
@@ -67,10 +65,9 @@ final class SettingsScreen: XCTestCase {
         XCTAssertTrue(gear.waitForExistence(timeout: 20))
         sleep(4)
         gear.tap()
-        XCTAssertTrue(task.waitForExistence(timeout: 5))
-        XCTAssertEqual(task.value as? String, "Stay here")
-        pick("Ask me")
-        XCTAssertTrue(long.exists)
+        XCTAssertTrue(size.waitForExistence(timeout: 5))
+        XCTAssertEqual(size.value as? String, "Never")
+        pick("From 200k tokens")
         app.swipeUp()
         sleep(1)
         XCTAssertEqual(text.value as? String, "0")

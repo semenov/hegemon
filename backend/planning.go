@@ -35,14 +35,6 @@ EOF
 
 The first sends it to a project's chat; the second makes a new project, a folder with that name (short, lowercase, hyphens; agree on it with the user) and its chat, also for something to try or research at length that may go nowhere. The text goes there as the user's message and the agent there starts on it at once, knowing nothing of this conversation. So write it in the user's language: what they want and why, what was found out and decided here, what was turned down, paths and links, what's still open. No passwords or keys. Then tell the user in a sentence that it moved. Offer this with quick replies once the idea is clear enough, and don't press: some ideas are only talked about.
 
-When a message comes with a hegemon-note that the conversation is long, and it brings a new idea that doesn't need what was said before, first offer to start fresh, with quick replies such as "Start fresh" and "Continue here". If the user agrees, save to IDEAS.md what's worth keeping and isn't there yet, then run
-
-hegemon fresh <<'EOF'
-<the new idea, as the user put it>
-EOF
-
-and end your turn with one short sentence: a new session starts with that text. Offer it once per idea; without that note, never.
-
 Run these commands only after the user agreed to it in this chat.`
 
 // placePrompt tells Claude what the chat is for. Caller holds c.mu.

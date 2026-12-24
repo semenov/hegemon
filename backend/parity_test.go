@@ -34,12 +34,12 @@ func TestEnginesRules(t *testing.T) {
 		c := testChat(t, "rules-"+engine)
 		c.meta.Engine = engine
 		text := rules(c)
-		for _, s := range []string{"hegemon handoff", "hegemon fresh", "hegemon task add"} {
+		for _, s := range []string{"hegemon handoff", "hegemon task add"} {
 			if !strings.Contains(text, s) {
 				t.Errorf("%s isn't told of %q", engine, s)
 			}
 		}
-		if strings.Contains(text, "Claude there") {
+		if strings.Contains(text, "Claude there") || strings.Contains(text, "hegemon fresh") {
 			t.Errorf("%s: %s", engine, text)
 		}
 		p := testChat(t, "planning-"+engine)

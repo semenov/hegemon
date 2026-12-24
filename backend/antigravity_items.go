@@ -687,7 +687,7 @@ func (c *Chat) agAnswered(id int, l cxLine) {
 		}
 	}
 	if c.ag.compacts && failed == "" && r.Reason != "cancelled" {
-		c.put(&Item{ID: c.newID("n"), Kind: "compact", Text: "Conversation compacted"}) // what it remembers it doesn't say
+		c.compacted("Conversation compacted", "") // what it remembers it doesn't say
 		c.meta.TasksTold = ""
 		if c.isRoom() {
 			go c.agRemind()
@@ -734,6 +734,7 @@ func (c *Chat) agOver(failed string, stopped bool) {
 	if empty {
 		turn.State = "quiet"
 	}
+	c.compactTurn(turn)
 	c.put(turn)
 	c.meta.Updated, c.lastUse = time.Now(), time.Now()
 	c.state.TurnStart = nil

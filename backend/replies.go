@@ -16,7 +16,7 @@ const repliesPrompt = `The user reads your answers in Hegemon, a chat app on the
 // prompt with a conversation's first request and sends that record on every resume, whatever
 // --append-system-prompt says by then, until a compact (--system-prompt-snapshot; off would lose
 // the cache, so a resumed chat's whole context would be read anew at full price).
-const promptRev = 18
+const promptRev = 19
 
 // sketchRev is what an old sketch, a project now, knows at most: its session has recorded a sketch's
 // prompt, whatever its number, so with the next message it's told that work becomes tasks (workPrompt).
@@ -60,6 +60,20 @@ const noSketchesNote = "There are no sketches any more, only projects: each is a
 // tellNoSketches: only those that heard of them; if older than placePrompt, they get it whole.
 func (c *Chat) tellNoSketches() bool {
 	return !c.isRoom() && c.meta.PromptRev >= 3 && c.meta.PromptRev < noSketchesRev
+}
+
+// compactRev took the offer of a new session in a long chat out of placePrompt (autocompact.go).
+const compactRev = 19
+
+const noFreshNote = "The app no longer offers a new session for a new task in a long chat, and the command `hegemon fresh` is gone: don't offer it. A conversation that grows long is compacted by the app between two answers."
+
+// tellNoFresh: only those that heard of it; if older than placePrompt, they get it whole, as it is now.
+func (c *Chat) tellNoFresh() bool {
+	heard := 3
+	if c.meta.Engine == engineCodex {
+		heard = placeRev
+	}
+	return !c.isRoom() && c.meta.PromptRev >= heard && c.meta.PromptRev < compactRev
 }
 
 // accessRev changed what a chat on Codex may do without asking (cxAccessNote); Claude's have nothing new.
@@ -141,7 +155,7 @@ func (c *Chat) tellCodex() bool {
 
 // needsNote tells whether the chat's session has recorded an older prompt.
 func (c *Chat) needsNote() bool {
-	return c.meta.Started && (c.meta.PromptRev < max(c.ownRev(), foldersRev, stepsRev) || c.tellCodex() || c.tellNoSketches() || c.tellEdits() || c.tellParallel() || c.tellOpenCode() || c.tellAntigravity())
+	return c.meta.Started && (c.meta.PromptRev < max(c.ownRev(), foldersRev, stepsRev) || c.tellCodex() || c.tellNoSketches() || c.tellNoFresh() || c.tellEdits() || c.tellParallel() || c.tellOpenCode() || c.tellAntigravity())
 }
 
 // promptNote is what changed since the prompt the chat knows.
@@ -168,6 +182,9 @@ func (c *Chat) promptNote() string {
 	}
 	if c.tellNoSketches() {
 		notes = append(notes, focusNote(noSketchesNote))
+	}
+	if c.tellNoFresh() {
+		notes = append(notes, focusNote(noFreshNote))
 	}
 	if c.meta.PromptRev >= c.ownRev() { // else it's in tasksPart above
 		notes = append(notes, c.taskNotes()...)

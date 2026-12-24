@@ -101,18 +101,15 @@
 - Chats that keep to their project (`backend/focus.go`; the user asked, Dec 22: this chat drifted into
   another project's work unnoticed, and choosing between a compact and a reset was theirs to do).
   `focusPrompt` tells Claude, before real work that belongs elsewhere, to offer to move it ("Move it to
-  X" / "Do it here"; quick questions it just answers), and in a long chat (over 100k tokens:
-  `longNote` goes before each message then) to offer a fresh start for a new task, not for a follow-up.
-  Both only after the user's tap, both by a command with the task on stdin: `hegemon handoff
+  X" / "Do it here"; quick questions it just answers).
+  Only after the user's tap, by a command with the task on stdin: `hegemon handoff
   <project>` sends it to that chat (made if there's none; `--new [name]`: to a new project) as a message with `from`, "Moved
-  from X", and leaves a link here (a notice with `chat`); `hegemon fresh` starts a new session with the task when
-  the turn ends (`freshTask`, `runFresh`; Stop or another message calls it off, running background tasks refuse it),
-  after Claude has put what matters in the project's notes. The commands reach the server through
+  from X", and leaves a link here (a notice with `chat`). Until Dec 24 a long chat also offered
+  a new session for a new task (`hegemon fresh`, `longNote`), from before there were tasks; now it compacts itself (`docs/engines.md`). The commands reach the server through
   `local.sock` in the state folder and know their chat from `HEGEMON_CHAT`, set for each Claude.
   `hegemon projects` lists where things can go. On every engine since hgm-u5tgxu (`docs/engines.md`); a new chat it makes is on the default agent and model, as New is. Agents (a coordinator in ~/Dev, side
-  chats that only read) were talked over the same day and not built. `TestHandoff`, `TestFresh`;
-  `MovedLink` taps the link (`TEST_RUNNER_TOWER_CHAT=<a chat a task was moved from>`, `TEST_RUNNER_TOWER_TO=<the other's name>`). To see the offer for a long
-  chat on a scratch server, set `meta.context_tokens` in its file (`docs/testing.md`).
+  chats that only read) were talked over the same day and not built. `TestHandoff`;
+  `MovedLink` taps the link (`TEST_RUNNER_TOWER_CHAT=<a chat a task was moved from>`, `TEST_RUNNER_TOWER_TO=<the other's name>`).
 
 - **The agents' panel and screen** (`Views/Agents.swift`, `backend/agents.go`; the user asked, Dec 24, in place of a ring with a bare percent left of the
   gear, Claude's 5 hours, which they took for Codex's; friends are to use Hegemon too, so nothing may assume which agents there are):
@@ -137,15 +134,14 @@
   list, in place of the "…" menu, whose lines (the Mac, the agents, Forget this Mac, now confirmed) are at its end.
   One set for all devices, `settings.json` in the state folder, sent with the list (`settings`), changed one at a time by
   `PATCH /api/settings`; a server from before sends none, and the panel says so.
-  - A new task in a long chat: ask, start fresh without asking, stay. The system prompt has Claude offer only when a
-    message comes with `longNote`, so "stay" is no note, and "fresh" another text of it (`freshNote`). A chat is long from: 100k tokens, or as set.
+  - Compact a project's chat (`compact_at`; the user, Dec 24: "yes, compact from 200 thousand"): from 100k, 200k (the default) or 400k tokens, or never. It took the
+    place of "A new task in a long chat" and "A chat is long from" (`new_task`, `long_from`: passed over in an old settings.json). How it works: `docs/engines.md`, "A chat compacts itself".
   - Work for another project: ask, or do it here. Quick replies: on, off. The system prompt always describes the
     defaults (it can't change in a session under way: `promptRev`), so these go as a note before the next message
     (`choicesNote`); `meta.Told` is what the session was told, emptied by a new session and by a compact.
     Changing the text of the prompts there: look whether these notes still fit.
   - Work becomes tasks (`work_tasks`, on; in place of "Start on a task", which went with starting into the conversation): off,
-    Claude does what's asked in the chat itself and files only what the user asks to put aside. While it's on, the long chat's
-    offer of a fresh start isn't made in projects: the work goes to sessions of its own anyway.
+    Claude does what's asked in the chat itself and files only what the user asks to put aside.
   - **It speaks of agents, not of Claude** (the user asked, Dec 24, hgm-5t425q: "we have different agents and models now"): "the agent", "агент", wherever any of the four is meant, in the
     whole app; the chat's own by name (`chat.meta.agent`) where it's known. "Claude" only where it is Claude: its plan and limits, "Starting Claude".
     Every setting holds for all four (`docs/parity.md`); a new one has to, or say under it for whom it doesn't.
@@ -190,14 +186,14 @@
   with "" it shared a draft with New.
   Installed on the phone and the Mac on Dec 23, server restart asked for then; the user hasn't said yet what they
   think. The name "Planning" is ours, offered to change. Tried on a scratch server: an idea talked over, then
-  a new project made with `--new`. Not tested: its look on the Mac, `hegemon fresh` and IDEAS.md there,
+  a new project made with `--new`. Not tested: its look on the Mac, IDEAS.md there,
   an OpenCode chat. The iPad hasn't got this build.
   `TestPlanning`; `Planning` drives it (`TEST_RUNNER_TOWER_SEND=<text>` on a scratch server without the chat).
 
 - Tasks, in short (Dec 23; the plan and its reasons: `docs/tasks-plan.md`). A project's chat is where the user talks; work is
   done in tasks, each in a conversation of its own. Asked for work in the chat, Claude files a task and answers questions itself;
   the queue takes the tasks one after another, by itself, while the chat stays free. "Todo" in the code and the API: "task" was
-  taken by background tasks and `freshTask`. The Planning chat has none of this; chats on Codex and OpenCode have it too.
+  taken by background tasks. The Planning chat has none of this; chats on Codex and OpenCode have it too.
 
 - Rooms (`backend/rooms.go`): a task's conversation is a `Chat` too, with `meta.Of` (the project's chat) and `meta.Task`, kept in
   `<state>/rooms/<id>.json`, loaded when asked for (`getChat`), never in the list (`allChats`). It has a Claude process of its own

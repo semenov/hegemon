@@ -22,16 +22,16 @@ func TestSettingsKept(t *testing.T) {
 	if settings() != defaultSettings() {
 		t.Fatalf("%+v", settings())
 	}
-	patch(t, `{"new_task":"fresh"}`)
+	patch(t, `{"compact_at":400000}`)
 	s := patch(t, `{"push_text":false,"model":"default"}`)
-	if s.NewTask != "fresh" || s.PushText || !s.PushAnswers || s.Model != "" {
+	if s.CompactAt != 400_000 || s.PushText || !s.PushAnswers || s.Model != "" {
 		t.Fatalf("%+v", s)
 	}
 	settingsNow = nil // a restart
 	if settings() != s {
 		t.Fatalf("%+v", settings())
 	}
-	for _, bad := range []string{`{"new_task":"no"}`, `{"long_from":1}`, `{"model":"cx:"}`, `{"model":"--x"}`, `[`} {
+	for _, bad := range []string{`{"compact_at":1}`, `{"compact_at":-5}`, `{"model":"cx:"}`, `{"model":"--x"}`, `[`} {
 		if status, _ := patchSettings(json.RawMessage(bad)); status != 400 {
 			t.Fatalf("%s: %d", bad, status)
 		}
@@ -39,29 +39,16 @@ func TestSettingsKept(t *testing.T) {
 	if settings() != s {
 		t.Fatal("a refused change stayed")
 	}
-	os.WriteFile(settingsPath(), []byte(`{"new_task":"x"}`), 0o600)
+	os.WriteFile(settingsPath(), []byte(`{"other_project":"x"}`), 0o600)
 	settingsNow = nil
 	if settings() != defaultSettings() {
 		t.Fatal("a broken file is used")
 	}
-}
-
-func TestLongNote(t *testing.T) {
-	s := defaultSettings()
-	if longNote(100_000, s) != "" || !strings.Contains(longNote(150_000, s), "long now") {
-		t.Fatal("ask")
-	}
-	s.NewTask = "fresh"
-	if n := longNote(150_000, s); !strings.Contains(n, "don't ask") || !strings.Contains(n, "150.0k") {
-		t.Fatal(n)
-	}
-	s.NewTask = "stay"
-	if longNote(900_000, s) != "" {
-		t.Fatal("stay")
-	}
-	s.NewTask, s.LongFrom = "ask", 200_000
-	if longNote(150_000, s) != "" {
-		t.Fatal("not long yet")
+	// one from before the chat compacted itself
+	os.WriteFile(settingsPath(), []byte(`{"new_task":"ask","long_from":200000,"push_text":false}`), 0o600)
+	settingsNow = nil
+	if s := settings(); s.CompactAt != 200_000 || s.PushText {
+		t.Fatalf("%+v", s)
 	}
 }
 

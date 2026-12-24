@@ -97,6 +97,8 @@ struct Item: Codable, Identifiable, Equatable, Sendable {
     var limit: Bool?
     /// compact: what Claude remembers from before, its own summary.
     var summary: String?
+    /// compact: the app did it by itself between two answers, and the chat isn't folded there.
+    var auto: Bool?
     /// tool: run in the background (a command or an agent), and how that went.
     var bg: Background?
     /// fresh: Claude's session that begins or goes on here.
@@ -105,7 +107,7 @@ struct Item: Codable, Identifiable, Equatable, Sendable {
     var todo: Todo?
 
     enum CodingKeys: String, CodingKey {
-        case id, kind, title, text, state, ts, images, files, secrets, from, chat, tool, input, result, pictures, parent, answer, error, until, limit, summary, turns, bg, todo, session
+        case id, kind, title, text, state, ts, images, files, secrets, from, chat, tool, input, result, pictures, parent, answer, error, until, limit, summary, auto, turns, bg, todo, session
         case titleRu = "title_ru", toolId = "tool_id", inputRaw = "input_raw", requestId = "request_id"
         case durationMs = "duration_ms", costUsd = "cost_usd"
     }
@@ -373,9 +375,11 @@ struct ChatState: Codable, Equatable, Sendable {
     var running: Bool = false
     var queued: Int?
     var background: [BgTask]?
+    /// The conversation is being compacted by itself: what's sent now is answered after it.
+    var compacting: Bool?
 
     enum CodingKeys: String, CodingKey {
-        case status, activity, since, running, queued, background
+        case status, activity, since, running, queued, background, compacting
         case activityRu = "activity_ru", turnStart = "turn_start", thinkingTokens = "thinking_tokens", outputTokens = "output_tokens"
     }
 
@@ -615,8 +619,7 @@ struct StartsOn: Codable, Equatable, Sendable {
 /// The settings kept on the Mac, the same for every device (settings.go there says what each does).
 /// What's missing or unknown takes its default: the list they come with must not fail over them.
 struct ServerSettings: Codable, Equatable, Sendable {
-    var newTask = "ask"        // ask | fresh | stay
-    var longFrom = 100_000
+    var compactAt: Int?        // tokens, 0 is never; nil from a server before Dec 24
     var otherProject = "ask"   // ask | here
     var workTasks: Bool?       // nil from a server before Dec 24
     var quickReplies = true
@@ -630,7 +633,7 @@ struct ServerSettings: Codable, Equatable, Sendable {
     var pushTaskStop = true
 
     enum CodingKeys: String, CodingKey {
-        case newTask = "new_task", longFrom = "long_from", otherProject = "other_project", workTasks = "work_tasks"
+        case compactAt = "compact_at", otherProject = "other_project", workTasks = "work_tasks"
         case quickReplies = "quick_replies", language, model, pushAnswers = "push_answers", pushWaiting = "push_waiting", pushText = "push_text"
         case pushTaskDone = "push_task_done", pushTaskBlocked = "push_task_blocked", pushTaskStop = "push_task_stop"
     }
@@ -639,8 +642,7 @@ struct ServerSettings: Codable, Equatable, Sendable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         func get<T: Decodable>(_ k: CodingKeys, _ d: T) -> T { (try? c.decodeIfPresent(T.self, forKey: k)) ?? d }
-        newTask = get(.newTask, newTask)
-        longFrom = get(.longFrom, longFrom)
+        compactAt = get(.compactAt, compactAt)
         otherProject = get(.otherProject, otherProject)
         workTasks = get(.workTasks, workTasks)
         quickReplies = get(.quickReplies, quickReplies)

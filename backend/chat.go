@@ -52,6 +52,7 @@ type Item struct {
 	Review *deniedReview `json:"review,omitempty"`
 	// compact: what Claude remembers from before (compact.go)
 	Summary string `json:"summary,omitempty"`
+	Auto    bool   `json:"auto,omitempty"` // the app did it by itself between two answers: the chat isn't folded there
 	// turn
 	DurationMS int64   `json:"duration_ms,omitempty"`
 	CostUSD    float64 `json:"cost_usd,omitempty"`
@@ -90,6 +91,7 @@ type ChatState struct {
 	Running        bool       `json:"running"` // a claude process is up
 	Queued         int        `json:"queued,omitempty"`
 	Background     []BgTask   `json:"background,omitempty"` // what runs in the background now
+	Compacting     bool       `json:"compacting,omitempty"` // by itself: a message sent now is answered after it
 }
 
 type ChatMeta struct {
@@ -118,6 +120,10 @@ type ChatMeta struct {
 	// How much of the context window the conversation fills, as of Claude's last message.
 	ContextTokens int `json:"context_tokens,omitempty"`
 	ContextWindow int `json:"context_window,omitempty"`
+	// Not compacted by itself before it's this long; -1 after a compact, until its size is known (autocompact.go).
+	NextCompact int `json:"next_compact,omitempty"`
+	// What goes with the next message after the app compacted the conversation (compactNote).
+	AfterCompact string `json:"after_compact,omitempty"`
 	// Out of the main list, under "Archived" (archive.go); a message brings it back. Both are
 	// copies of the folder's state (projects.go), which is kept per folder, chat or not.
 	Archived bool `json:"archived,omitempty"`
@@ -226,10 +232,14 @@ type Chat struct {
 	deleted      bool // moved to chats/deleted; saves go there
 	lastUse      time.Time
 	nextLocal    int
-	freshTask    string // start a new session with this once the turn ends (focus.go)
-	todos        []Todo
-	doneTodos    []Todo     // the latest first
-	autoMu       sync.Mutex // one autoStep at a time; taken before mu
+	// compacting by itself (autocompact.go)
+	compactDue time.Time     // an answer ended then: if the chat is long, it's time soon
+	compacting *compaction   // under way
+	heldBack   []heldMessage // came meanwhile
+	heldWords  []string      // and our own, for Codex (cxTell)
+	todos      []Todo
+	doneTodos  []Todo     // the latest first
+	autoMu     sync.Mutex // one autoStep at a time; taken before mu
 }
 
 const ringSize = 5000
@@ -576,6 +586,9 @@ func (c *Chat) setActivity(status string, what titled) {
 		c.state.Since = time.Now()
 	}
 	c.state.Status, c.state.Activity, c.state.ActivityRu = status, activity, ifRussian(activity, what.ru)
+	if status == "idle" && c.compacting != nil {
+		c.compactEnds()
+	}
 	c.emitState()
 	listChanged()
 }
@@ -583,14 +596,14 @@ func (c *Chat) setActivity(status string, what titled) {
 func (c *Chat) emitState() {
 	st := c.state
 	st.Running = c.proc != nil
-	st.Queued = len(c.queued)
+	st.Queued = len(c.queued) + len(c.heldBack)
 	c.emit(Event{Op: "state", State: &st})
 }
 
 // metaForApp is without what only the server needs, and may be long.
 func (c *Chat) metaForApp() ChatMeta {
 	m := c.meta
-	m.Handoff, m.Left, m.TasksTold = "", nil, ""
+	m.Handoff, m.Left, m.TasksTold, m.AfterCompact = "", nil, "", ""
 	return m
 }
 
@@ -725,7 +738,7 @@ func (c *Chat) tallySession() {
 // from; the app shows the rest only when asked, and gets it with earlierItems), trimmed to fit a
 // relay frame. "earlier" counts the messages left on the Mac.
 func (c *Chat) snapshot() []byte {
-	items := c.items[compactCut(c.items):]
+	items := c.items[snapshotFrom(c.items):]
 	if items == nil {
 		items = []*Item{} // null isn't a list to the app: an empty chat never loaded there
 	}
@@ -747,12 +760,26 @@ func (c *Chat) snapshot() []byte {
 // nothing from before it but the summary.
 func compactCut(items []*Item) int {
 	for i := len(items) - 1; i >= 0; i-- {
-		if items[i].Kind == "compact" || items[i].Kind == "fresh" {
+		if items[i].Kind == "compact" && !items[i].Auto || items[i].Kind == "fresh" {
 			return i
 		}
 	}
 	return 0
 }
+
+// snapshotFrom is where a phone's copy of the chat starts: at the cut, but no further back than some screens above
+// the last compact the app did by itself. Those don't fold the chat, and it would only ever grow.
+func snapshotFrom(items []*Item) int {
+	cut := compactCut(items)
+	for i := len(items) - 1; i > cut; i-- {
+		if items[i].Kind == "compact" {
+			return max(cut, i-snapshotAbove)
+		}
+	}
+	return cut
+}
+
+const snapshotAbove = 150
 
 // countMessages counts your messages and the answers' prose, for "Earlier conversation · N".
 func countMessages(items []*Item) int {
@@ -791,7 +818,7 @@ func earlierItems(id, before string) (int, any) {
 func (c *Chat) stateCopy() ChatState {
 	st := c.state
 	st.Running = c.proc != nil
-	st.Queued = len(c.queued)
+	st.Queued = len(c.queued) + len(c.heldBack)
 	return st
 }
 

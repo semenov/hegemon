@@ -160,7 +160,7 @@ func answerTodo(id string, body json.RawMessage) (int, any) {
 		}
 		c.todos[i].event(evAnswered, said)
 		c.todosChanged()
-		return r.send(messageIn{Text: in.Text, note: c.aboutTask(in.ID, userNote), noLong: true})
+		return r.send(messageIn{Text: in.Text, note: c.aboutTask(in.ID, userNote)})
 	case c.todos[i].Answer == in.Text: // the same request again, its answer lost
 		return 200, map[string]bool{"ok": true}
 	case c.todos[i].Answer != "":

@@ -252,10 +252,8 @@ type messageIn struct {
 
 	secretIDs []string // once kept
 
-	// A task from the chat's list (todos.go): its files are here already; no word about the
-	// conversation being long.
-	paths  []string
-	noLong bool
+	// A task from the chat's list (todos.go): its files are here already.
+	paths []string
 }
 
 func (m *messageIn) empty() bool {
@@ -430,7 +428,6 @@ func (c *Chat) send(in messageIn) (status int, resp any) {
 	} else if c.item(itemID) != nil {
 		return 200, map[string]any{"ok": true, "id": itemID} // sent before
 	}
-	c.dropFresh() // they wrote on in this session
 	c.takeCut(&in)
 	if len(in.Secrets) > 0 {
 		var err error
@@ -452,6 +449,16 @@ func (c *Chat) send(in messageIn) (status int, resp any) {
 		c.startOver()
 		return 200, map[string]any{"ok": true, "id": itemID}
 	}
+	if c.compacting != nil || len(c.heldBack) > 0 {
+		c.hold(itemID, in, paths)
+		return 200, map[string]any{"ok": true, "id": itemID}
+	}
+	return c.dispatch(itemID, in, paths)
+}
+
+// dispatch gives a message to the chat's agent. Caller holds c.mu.
+func (c *Chat) dispatch(itemID string, in messageIn, paths []string) (int, any) {
+	id := c.meta.ID
 	if c.meta.Engine == "opencode" {
 		return c.ocSend(itemID, in, paths)
 	}
@@ -493,11 +500,6 @@ func (c *Chat) send(in messageIn) (status int, resp any) {
 	if in.note != "" {
 		content = append(content, map[string]any{"type": "text", "text": in.note})
 	}
-	if c.meta.Started && !command && !in.noLong && !c.workIsTasks() { // a new task gets a session of its own anyway
-		if long := longNote(c.meta.ContextTokens, settings()); long != "" {
-			content = append(content, map[string]any{"type": "text", "text": long})
-		}
-	}
 	told := c.meta.Told
 	if !command {
 		if told = c.choices(); told != c.meta.Told {
@@ -520,6 +522,10 @@ func (c *Chat) send(in messageIn) (status int, resp any) {
 		content = append([]map[string]any{{"type": "text", "text": c.promptNote()}}, content...)
 	}
 	handoff := c.meta.Handoff != "" && !command
+	after := c.meta.AfterCompact != "" && !command
+	if after {
+		content = append([]map[string]any{{"type": "text", "text": c.meta.AfterCompact}}, content...)
+	}
 	if handoff { // after a switch from OpenCode: the conversation so far (handoff.go)
 		content = append([]map[string]any{{"type": "text", "text": c.meta.Handoff}}, content...)
 	}
@@ -535,6 +541,9 @@ func (c *Chat) send(in messageIn) (status int, resp any) {
 	}
 	if handoff {
 		c.meta.Handoff = ""
+	}
+	if after {
+		c.meta.AfterCompact = ""
 	}
 	if moved {
 		c.meta.MovedFrom = ""
@@ -565,30 +574,34 @@ func interrupt(id string) (int, any) {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.meta.Engine == "opencode" && c.busy() {
-		c.ocInterrupt()
-		c.setStatus(c.state.Status, "Stopping…")
-		return 200, map[string]bool{"ok": true}
-	}
-	if c.meta.Engine == engineCodex && c.busy() {
-		c.cxInterrupt()
-		c.setStatus(c.state.Status, "Stopping…")
-		return 200, map[string]bool{"ok": true}
-	}
-	if c.meta.Engine == engineAntigravity && c.busy() {
-		c.agInterrupt()
-		c.setStatus(c.state.Status, "Stopping…")
-		return 200, map[string]bool{"ok": true}
-	}
 	if of := getChat(c.meta.Of); of != nil && !c.busy() { // a task that waits: for its turn to merge, or after an error
 		go of.stopWaiting(c.meta.Task)
 	}
-	if c.proc == nil || !c.busy() {
-		return 200, map[string]bool{"ok": true}
+	if c.compacting != nil {
+		c.compacting.stopped = true
 	}
-	c.proc.control(map[string]any{"subtype": "interrupt"})
-	c.setStatus(c.state.Status, "Stopping…")
+	c.stopTurn()
 	return 200, map[string]bool{"ok": true}
+}
+
+// stopTurn asks the agent to break off what it's doing. Caller holds c.mu.
+func (c *Chat) stopTurn() {
+	if !c.busy() {
+		return
+	}
+	switch {
+	case c.meta.Engine == engineOpenCode:
+		c.ocInterrupt()
+	case c.meta.Engine == engineCodex:
+		c.cxInterrupt()
+	case c.meta.Engine == engineAntigravity:
+		c.agInterrupt()
+	case c.proc == nil:
+		return
+	default:
+		c.proc.control(map[string]any{"subtype": "interrupt"})
+	}
+	c.setStatus(c.state.Status, "Stopping…")
 }
 
 func answer(id string, body json.RawMessage) (int, any) {
@@ -729,7 +742,6 @@ func resetChat(id string) (int, any) {
 	if c.busy() {
 		return 409, errBody("It's working: stop it first")
 	}
-	c.freshTask = ""
 	c.startOver()
 	return 200, map[string]bool{"ok": true}
 }
@@ -748,7 +760,7 @@ func (c *Chat) startOver() {
 		c.meta.Session = "" // the next message starts a new one there
 	}
 	c.meta.Told, c.meta.TasksTold, c.meta.MovedFrom = choices{}, "", ""
-	c.meta.ContextTokens = 0
+	c.meta.ContextTokens, c.meta.NextCompact, c.meta.AfterCompact = 0, 0, ""
 	c.put(&Item{ID: c.newID("n"), Kind: "fresh", Text: freshText, Session: c.meta.Session})
 	c.emitMeta()
 	c.scheduleSave()

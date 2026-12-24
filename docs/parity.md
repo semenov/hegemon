@@ -43,7 +43,7 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 | The limit runs out: another agent offered, goes on in one tap (13) | staged, to OpenCode | stand-in | stand-in | stand-in |
 | Project renamed, the conversation goes on | yes | yes | new | yes |
 | Work for another project: offered, moved | yes | new | new | new |
-| A new task in a long chat: a new session offered, started | yes | new | new | new |
+| A long chat compacts itself between answers; what was agreed, the open question, a message sent meanwhile (15) | yes | yes | yes | yes |
 | Planning: knows what it's for, starts a project | yes | new | new | yes |
 | Settings: language, quick replies, work as tasks, other project | yes | yes | yes | yes (work as tasks off: new) |
 | The program dies in the middle: said, and on after it | yes | yes | yes | yes |
@@ -94,6 +94,7 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 12. hgm-ez4vnk: `docs/projects-list.md` (settings) and `docs/engines.md` ("Who does a task", "Tasks for money"). The real OpenCode against a stand-in of OpenRouter, no money spent; the default in a staged app and in unit tests, no real answer from each agent.
 13. hgm-g4z6fd: `docs/engines.md`, "Switching to another agent". `TestSwitchLive`, each agent both left and taken up at least once, but for a task begun by Antigravity (only taken up by it). A background command ends with the switch.
 14. hgm-5t425q: Codex and OpenCode sent none, Antigravity's went under "Answers". Now "An agent needs you" for each; `TestStoppedNotified`, no real program killed for it.
+15. hgm-5ymbh7: `docs/engines.md`, "A chat compacts itself". `TestCompactLive`, one try each way, on small chats made to compact at 20k. With a background command running: Claude, Codex, OpenCode.
 
 Besides: **Google keeps Antigravity's conversations** (`docs/engines.md`), and since Planning and moving work are on for it too, `hegemon projects` there tells Google the names and descriptions of the user's projects.
 

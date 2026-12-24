@@ -152,7 +152,6 @@ func (c *Chat) cutOff() (gone func()) {
 		c.endBackground()
 	}
 	c.letGo()
-	c.dropFresh()
 	c.dropReviews()
 	c.finishOpenItems("interrupted")
 	if len(c.queued) > 0 {
@@ -268,6 +267,7 @@ func (c *Chat) switchEngine(model string, cut *Cut) (gone func()) {
 		ended = append(ended, b.name())
 	}
 	c.keepLeft()
+	c.compacting, c.heldBack, c.heldWords, c.state.Compacting = nil, nil, nil, false // what came meanwhile is in cut
 	gone = c.cutOff()
 	engine := engineOf(model)
 	left, back := c.leftOf(engine)
@@ -280,7 +280,7 @@ func (c *Chat) switchEngine(model string, cut *Cut) (gone func()) {
 	if len(ended) > 0 && conv != "" && !takesUp { // else it's told with what to take up
 		conv += "\n\n(This ran in the background and was ended by the switch, it doesn't run any more: " + strings.Join(ended, "; ") + ". Start it again if it's still needed.)"
 	}
-	c.meta.Handoff = ""
+	c.meta.Handoff, c.meta.AfterCompact, c.meta.NextCompact = "", "", 0
 	switch {
 	case conv == "":
 	case back:

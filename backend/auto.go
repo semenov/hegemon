@@ -433,13 +433,13 @@ func (c *Chat) stepJob(id string) {
 		c.setJob(id, func(j *Job) { j.Merge = mergeNow })
 		c.todosChanged()
 		unlock()
-		if status, resp := r.send(messageIn{Text: "It's your turn to merge.", From: "Tasks", note: "<hegemon-note>\nThis message is from the app. " + mergeText(w) + "\n</hegemon-note>", noLong: true}); status != 200 {
+		if status, resp := r.send(messageIn{Text: "It's your turn to merge.", From: "Tasks", note: "<hegemon-note>\nThis message is from the app. " + mergeText(w) + "\n</hegemon-note>"}); status != 200 {
 			c.sendFailed(id, status, resp)
 		}
 	case len(hangs) > 0:
 		c.setJob(id, func(j *Job) { j.Checks++ })
 		unlock()
-		if status, resp := r.send(messageIn{Text: "How is it going in the background?", From: "Tasks", note: hangNote(hangs), noLong: true}); status != 200 {
+		if status, resp := r.send(messageIn{Text: "How is it going in the background?", From: "Tasks", note: hangNote(hangs)}); status != 200 {
 			c.sendFailed(id, status, resp)
 		}
 	case j.Err == "" && !j.Cut && (j.Nudges >= autoNudges || j.Asks >= autoAsks):
@@ -459,7 +459,7 @@ func (c *Chat) stepJob(id string) {
 		}
 		more, own := c.togetherNote(id, 2000), c.ownRules()
 		unlock()
-		if status, resp := r.send(messageIn{Text: "Go on with the task.", From: "Tasks", note: autoNudge(now, w, j.Merge, more, own), noLong: true}); status != 200 {
+		if status, resp := r.send(messageIn{Text: "Go on with the task.", From: "Tasks", note: autoNudge(now, w, j.Merge, more, own)}); status != 200 {
 			c.sendFailed(id, status, resp)
 		}
 	}
@@ -530,7 +530,7 @@ func (c *Chat) startable(aside bool) string {
 	} else if !aside {
 		// After the chat's own turn: Claude may be about to add to the task, or finishing something in
 		// the folder. One that waits for the user's answer holds nothing up.
-		if c.busy() && c.state.Status != "waiting" || len(c.queued) > 0 {
+		if c.busy() && c.state.Status != "waiting" && c.compacting == nil || len(c.queued) > 0 {
 			return ""
 		}
 		behind := ""
@@ -670,7 +670,7 @@ func (c *Chat) startTask(id string) {
 	if now.Answer != "" {
 		if back {
 			if in.Text = now.Answer; !now.Changed { // else with what may have been attached since
-				in = messageIn{Text: now.Answer, ClientID: in.ClientID, noLong: true}
+				in = messageIn{Text: now.Answer, ClientID: in.ClientID}
 			}
 		} else {
 			in.Text += "\n\n" + now.Answer
@@ -940,6 +940,7 @@ func autoLoop() {
 			if on {
 				go c.autoStep()
 			}
+			c.compactIfDue()
 		}
 		keepAwake()
 	}

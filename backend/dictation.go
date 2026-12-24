@@ -18,6 +18,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -534,4 +535,15 @@ func quietest(pcm []byte, from, to int) int {
 		}
 	}
 	return bestAt &^ 1
+}
+
+// dictating: somebody speaks to one of the apps now.
+func dictating() bool {
+	dictMu.Lock()
+	var ds []*dictation
+	for _, d := range dictations {
+		ds = append(ds, d)
+	}
+	dictMu.Unlock()
+	return slices.ContainsFunc(ds, func(d *dictation) bool { return !d.expired() }) // not under dictMu (startDictation)
 }

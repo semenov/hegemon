@@ -77,17 +77,10 @@ struct SettingsSheet: View {
                 ] : []))
                 divider
             }
-            choice(tr("A new task in a long chat", "Новая задача в длинном чате"), id: "newTask", \.newTask, .newTask, [
-                Option("ask", tr("Ask me", "Спросить"), tr("The agent offers a new session, and you pick: start fresh or continue here.", "Агент предложит новую сессию, а вы выберете: начать заново или продолжить здесь.")),
-                Option("fresh", tr("Start fresh", "Начать заново"), tr("The agent saves its notes and starts a new session by itself, without asking.", "Агент сохранит заметки и сам начнёт новую сессию, не спрашивая.")),
-                Option("stay", tr("Stay here", "Остаться здесь"), tr("The agent goes on in the same conversation and doesn't ask.", "Агент продолжит в том же разговоре и не спросит.")),
-            ])
-            if s.newTask != "stay" {
+            if let at = s.compactAt { // a server from before had another setting here
+                choice(tr("Compact a project's chat", "Сжимать чат проекта"), id: "compactAt", \.compactAt, .compactAt, compactSizes(at))
                 divider
-                choice(tr("A chat is long from", "Чат длинный от"), id: "longFrom", \.longFrom, .longFrom,
-                       lengths(s.longFrom).map { Option($0, tr("\($0 / 1000)k tokens", "\($0 / 1000)k токенов"), tr("The size of the conversation, the number under the chat's name.", "Размер разговора, число под именем чата.")) })
             }
-            divider
             choice(tr("Work for another project", "Работа для другого проекта"), id: "otherProject", \.otherProject, .otherProject, [
                 Option("ask", tr("Ask me", "Спросить"), tr("The agent offers to move it to that project's chat before starting.", "Агент сначала предложит перенести её в чат того проекта.")),
                 Option("here", tr("Do it here", "Делать здесь"), tr("The agent does it in the chat where you asked.", "Агент сделает её в том чате, где попросили.")),
@@ -241,9 +234,14 @@ struct SettingsSheet: View {
         init(_ value: V, _ name: String, _ note: String) { self.value = value; self.name = name; self.note = note }
     }
 
-    private func lengths(_ now: Int) -> [Int] {
-        let usual = [50_000, 100_000, 150_000, 200_000, 300_000, 500_000]
-        return usual.contains(now) ? usual : (usual + [now]).sorted()
+    private func compactSizes(_ now: Int) -> [Option<Int?>] {
+        let usual = [100_000, 200_000, 400_000]
+        let sizes = usual.contains(now) || now == 0 ? usual : (usual + [now]).sorted()
+        return sizes.map { n in
+            Option(n, tr("From \(n / 1000)k tokens", "От \(n / 1000)k токенов"),
+                   tr("Once it's that long, the agent sums it up for itself between answers, while you aren't writing. All of it stays on the screen. Sooner with models that hold less.",
+                      "Когда чат дорастёт, агент между ответами сделает себе пересказ, пока вы не пишете. Вся переписка останется на экране. У моделей с меньшей памятью раньше."))
+        } + [Option(0, tr("Never", "Никогда"), tr("Only when you press Compact in the chat, or when the model has no room left.", "Только когда вы нажмёте «Сжать» в чате или когда у модели кончится место."))]
     }
 
     private func section(_ title: String, @ViewBuilder _ rows: () -> some View) -> some View {

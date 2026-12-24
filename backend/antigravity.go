@@ -565,7 +565,7 @@ func (c *Chat) agSend(itemID string, in messageIn, paths []string) (int, any) {
 		if len(in.secretIDs) > 0 {
 			blocks = append(blocks, agText(secretsNote(in.secretIDs)))
 		}
-		for _, s := range []string{c.changedWord(session, was), c.movedWord(), c.longWord(in)} {
+		for _, s := range []string{c.changedWord(session, was), c.movedWord(), c.meta.AfterCompact} {
 			if s != "" {
 				blocks = append(blocks, agText(s))
 			}
@@ -585,7 +585,7 @@ func (c *Chat) agSend(itemID string, in messageIn, paths []string) (int, any) {
 		c.queued = append(c.queued, itemID)
 	}
 	if !command {
-		c.meta.Handoff, c.meta.MovedFrom, c.meta.TasksTold = "", "", tasksTold
+		c.meta.Handoff, c.meta.AfterCompact, c.meta.MovedFrom, c.meta.TasksTold = "", "", "", tasksTold
 	}
 	c.ag.compacts = command
 	c.meta.Started = true
@@ -594,7 +594,7 @@ func (c *Chat) agSend(itemID string, in messageIn, paths []string) (int, any) {
 		c.startTurnIfIdle()
 		c.setStatus("thinking", "")
 		if command {
-			c.setStatus("working", "Compacting the conversation")
+			c.setStatus("working", compactingWord)
 		}
 	}
 	c.emitState()

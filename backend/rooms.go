@@ -195,7 +195,6 @@ func sayInRoom(r *Chat, in messageIn) (int, any) {
 	if !strings.HasPrefix(strings.TrimSpace(in.Text), "/") {
 		in.note = userNote
 	}
-	in.noLong = true
 	return r.send(in)
 }
 

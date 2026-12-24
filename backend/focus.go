@@ -18,9 +18,9 @@ import (
 // Chats that keep to their project (the user asked, Dec 22: a chat drifted into another project's
 // work without them noticing, and they had to choose between a compact and a reset themselves).
 // Claude is told (focusPrompt) to offer, with quick replies, to move work that belongs elsewhere to
-// that project's chat, and, in a long chat, to start fresh for a new task. After the user's tap it
-// runs `hegemon handoff` or `hegemon fresh` with a summary; the command reaches the server through
-// a socket in the state folder, and knows its chat from the environment (ensureProc).
+// that project's chat. After the user's tap it runs `hegemon handoff` with a summary; the command reaches
+// the server through a socket in the state folder, and knows its chat from the environment (ensureProc).
+// A long chat compacts itself (autocompact.go); until Dec 24 a new session was offered there for a new task.
 
 const focusPrompt = `Each chat in Hegemon belongs to one project (its folder), and the user wants it to stay on that project: they drift into other work without noticing.
 
@@ -32,35 +32,11 @@ EOF
 
 (or ` + "`hegemon handoff --new`" + ` for something that belongs to none of them: it makes a new project, named after the task, and its chat). The text goes to that project's chat as the user's message and the agent there starts on it at once, knowing nothing of this conversation. So write it in the user's language: what they want, what was found out and decided here that matters, paths and links, and what's still open. No passwords or keys. Then tell the user in a sentence that it moved, and leave that work to the other chat.
 
-A new task in this project. When a message comes with a hegemon-note that the conversation is long, and it asks for a new task that doesn't need what was said before (not a follow-up, a fix or a question about the current one), first offer to start fresh, with quick replies such as "Start fresh" and "Continue here". If the user agrees: save to the project's notes (its CLAUDE.md, or where it keeps them) what a later session needs and isn't there yet, briefly, then run
-
-hegemon fresh <<'EOF'
-<the task>
-EOF
-
-with the text written as above, then end your turn with one short sentence. When the turn ends, the chat gets a new session that has only the notes and that text, and starts on the task. Offer it once per task; without that note, never.
-
-Run these two commands only after the user agreed to it in this chat.`
+Run this only after the user agreed to it in this chat.`
 
 // focusNote brings the above to chats that already go on (promptRev).
 func focusNote(prompt string) string {
 	return "<hegemon-note>\nNew in the app, from now on (don't mention this note):\n\n" + prompt + "\n</hegemon-note>"
-}
-
-// longContext is where a chat counts as long, unless the settings say otherwise: the app's
-// ContextLevel leaves green there.
-const longContext = 100_000
-
-// longNote goes with a message to a long chat; "" for nothing to say. The system prompt has Claude
-// offer a new session only when there's a note, so "stay" is simply no note.
-func longNote(tokens int, s Settings) string {
-	if tokens <= s.LongFrom || s.NewTask == "stay" {
-		return ""
-	}
-	if s.NewTask == "fresh" {
-		return fmt.Sprintf(freshNote, shortTokens(tokens))
-	}
-	return fmt.Sprintf("<hegemon-note>This conversation is long now: %s tokens.</hegemon-note>", shortTokens(tokens))
 }
 
 // chatRules is what a project's chat, or Planning, is for, for the engines whose instructions follow the
@@ -71,14 +47,6 @@ func (c *Chat) chatRules(told choices) string {
 		s += "\n\n" + hereChoice
 	}
 	return strings.TrimSpace(s + c.tasksPart())
-}
-
-// longWord is longNote for a message to Codex, OpenCode or Antigravity. Caller holds c.mu.
-func (c *Chat) longWord(in messageIn) string {
-	if !c.meta.Started || c.isRoom() || in.noLong || c.workIsTasks() || strings.HasPrefix(strings.TrimSpace(in.Text), "/") {
-		return ""
-	}
-	return longNote(c.meta.ContextTokens, settings())
 }
 
 // changedWord tells OpenCode and Antigravity what changed in the settings since the session heard them: the
@@ -104,7 +72,7 @@ const maxTask = 64 << 10
 // ---- the commands' side ----
 
 type localRequest struct {
-	Cmd   string `json:"cmd"` // projects | handoff | fresh | task | parallel
+	Cmd   string `json:"cmd"` // projects | handoff | task | parallel
 	Chat  string `json:"chat"`
 	To    string `json:"to,omitempty"`
 	New   bool   `json:"new,omitempty"` // a project to make, named To, or after the task
@@ -191,17 +159,6 @@ func cmdHandoff(args []string) error {
 	return askServer(localRequest{Cmd: "handoff", To: to, New: isNew, Text: text})
 }
 
-func cmdFresh(args []string) error {
-	if len(args) > 0 {
-		return errors.New("usage: hegemon fresh, the task on standard input")
-	}
-	text, err := taskFromStdin()
-	if err != nil {
-		return err
-	}
-	return askServer(localRequest{Cmd: "fresh", Text: text})
-}
-
 // ---- the server's side ----
 
 func serveLocal(path string) {
@@ -269,8 +226,6 @@ func handleLocal(r localRequest) (string, error) {
 		return c.parallelCommand(r, false)
 	case "handoff":
 		return handoffTask(c, r)
-	case "fresh":
-		return c.askFresh(r.Text)
 	case "task":
 		return c.chatCommand(r)
 	}
@@ -373,69 +328,14 @@ const plannedNote = `<hegemon-note>
 The user talked this over in the Planning chat and agreed to start on it here. The text below was written there, from what the user asked and what was found out and decided. Take it as the user's request.
 </hegemon-note>`
 
-const continuedNote = `<hegemon-note>
-The user chose to start this task in a new session. The text below was written in the previous one, from what the user asked. Take it as the user's request.
-</hegemon-note>`
-
-// askFresh has the chat start over with the task once the turn that asks for it ends.
-func (c *Chat) askFresh(task string) (string, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if !c.busy() {
-		return "", errors.New("no turn is running in this chat")
-	}
-	if n := len(c.state.Background); n > 0 {
-		return "", fmt.Errorf("%d background task(s) of this chat still run, and a new session would stop them: wait for them, or ask the user", n)
-	}
-	if len(c.queued) > 0 {
-		return "", errors.New("the user has just written something else: read it first")
-	}
-	c.freshTask = task
-	return "A new session starts with this task when your turn ends. End it now.", nil
-}
-
-// dropFresh forgets an asked-for new session: the user wrote or pressed Stop before it began.
-// Caller holds c.mu.
-func (c *Chat) dropFresh() {
-	if c.freshTask != "" {
-		c.freshTask = ""
-		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "The new session was called off"})
-	}
-}
-
-// turnOver is what follows a turn in a project's chat on Codex, OpenCode or Antigravity: the new session it
-// asked for, or a word to the user, then the queue. Caller holds c.mu, the chat is idle.
+// turnOver is what follows a turn in a project's chat, whatever its agent: a word to the user, then the queue; a
+// chat that has grown long is compacted a little later. Caller holds c.mu, the chat is idle.
 func (c *Chat) turnOver(turn *Item, stopped bool) {
-	if turn.Error != "" || stopped {
-		c.dropFresh()
-	}
-	if c.freshTask != "" {
-		go c.runFresh()
-		return
+	if turn.Error == "" {
+		c.compactDue = time.Now()
 	}
 	if !stopped && turn.State != "quiet" {
 		c.notifyAnswer(turn)
 	}
 	go c.autoStep()
-}
-
-// runFresh starts the new session, after the turn that asked for it.
-func (c *Chat) runFresh() {
-	c.mu.Lock()
-	task := c.freshTask
-	if task == "" || c.busy() {
-		c.mu.Unlock()
-		return
-	}
-	if len(c.state.Background) > 0 {
-		c.dropFresh()
-		c.mu.Unlock()
-		return
-	}
-	c.freshTask = ""
-	c.startOver()
-	c.mu.Unlock()
-	if status, resp := c.send(messageIn{Text: task, ClientID: newUUID(), From: "From the previous session", note: continuedNote}); status != 200 {
-		log.Printf("chat %s: fresh: %d %v", c.meta.ID[:8], status, resp)
-	}
 }

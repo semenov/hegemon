@@ -424,7 +424,7 @@ func (t Todo) message(x todoExtra) messageIn {
 	if t.Tries > 1 {
 		id = fmt.Sprintf("%s-%d", t.ID, t.Tries)
 	}
-	in := messageIn{Text: t.Text, ClientID: id, Images: x.Images, paths: x.Paths, secretIDs: x.Secrets, noLong: true}
+	in := messageIn{Text: t.Text, ClientID: id, Images: x.Images, paths: x.Paths, secretIDs: x.Secrets}
 	for _, f := range t.Files {
 		in.Files = append(in.Files, fileIn{Name: f.Name, Size: f.Size})
 	}

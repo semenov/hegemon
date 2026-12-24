@@ -384,7 +384,7 @@ func (c *Chat) cxStarted(x *cxItem, turn string) {
 		c.put(&Item{ID: id, Kind: "thinking", State: "streaming"})
 		c.setStatus("thinking", "")
 	case "contextCompaction":
-		c.setStatus("working", "Compacting the conversation")
+		c.setStatus("working", compactingWord)
 	default:
 		for _, it := range cxTools(x) {
 			it.State = "running"
@@ -438,7 +438,7 @@ func (c *Chat) cxCompleted(x *cxItem, turn string) {
 		c.put(&cp)
 		return
 	case "contextCompaction":
-		c.put(&Item{ID: c.newID("n"), Kind: "compact", Text: "Conversation compacted", Summary: cxSummary(c.cx.path)})
+		c.compacted("Conversation compacted", cxSummary(c.cx.path))
 		// The instructions stay, the notes may not be in the summary: said again if they still hold.
 		c.meta.PromptRev, c.meta.Told, c.meta.TasksTold = c.meta.ThreadRev, c.meta.ThreadTold, ""
 		c.meta.ContextTokens = 0
@@ -618,6 +618,7 @@ func (c *Chat) cxTurnEnded(p *cxParams) {
 	if empty {
 		turn.State = "quiet"
 	}
+	c.compactTurn(turn)
 	c.put(turn)
 	c.meta.Updated = time.Now()
 	c.lastUse = time.Now()

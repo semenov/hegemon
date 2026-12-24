@@ -102,16 +102,8 @@ func atWork() []work {
 	if now.Sub(time.Unix(0, userAt.Load())) < userQuiet {
 		add(workSoon, "the user has just written")
 	}
-	dictMu.Lock()
-	var ds []*dictation
-	for _, d := range dictations {
-		ds = append(ds, d)
-	}
-	dictMu.Unlock()
-	for _, d := range ds { // not under dictMu (startDictation)
-		if !d.expired() {
-			add(workSoon, "a dictation")
-		}
+	if dictating() {
+		add(workSoon, "a dictation")
 	}
 	idle := map[string]bool{} // tasks' conversations where nothing goes on
 	for _, c := range append(openRooms(), allChats()...) {
@@ -122,7 +114,7 @@ func atWork() []work {
 		}
 		n := len(out)
 		switch {
-		case c.busy() || len(c.queued) > 0 || c.freshTask != "":
+		case c.busy() || len(c.queued) > 0:
 			add(kind, "%s", name)
 		case c.busyInBackground():
 			add(kind, "%s, in the background: %s", name, c.state.Background[0].name())

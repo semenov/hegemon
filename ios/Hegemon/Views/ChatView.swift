@@ -37,8 +37,9 @@ struct ChatView: View {
     @State private var geo = ScrollGeo()
     static let page = 120
 
-    /// Claude knows nothing from before these but a summary: the chat folds what's above.
-    static func cuts(_ it: Item) -> Bool { it.kind == "compact" || it.kind == "fresh" }
+    /// The agent knows nothing from before these but a summary: the chat folds what's above. Not where the app compacted
+    /// it by itself: nobody asked for it, and the last question may be right there.
+    static func cuts(_ it: Item) -> Bool { it.kind == "compact" && it.auto != true || it.kind == "fresh" }
 
     var body: some View {
         ScrollView {

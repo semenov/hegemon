@@ -190,7 +190,6 @@ func (c *Chat) procExited(p *claudeProc, err error) {
 		}
 	}
 	c.queued = nil
-	c.dropFresh()
 	c.endBackground()
 	c.finishOpenItems("interrupted")
 	if !p.stopped {
@@ -524,6 +523,9 @@ func (c *Chat) onAssistant(m *apiMessage, parent string) {
 
 func (c *Chat) onUser(d *streamLine) {
 	if d.IsReplay {
+		if c.compacting != nil {
+			return // our own /compact: what the user sent is held
+		}
 		// Claude picked up a message we sent: it is no longer just queued. By its text, when it
 		// matches: a replay that never came (a message folded into a running turn) would
 		// otherwise leave every later one a step behind, and the last "queued" for good.
@@ -590,7 +592,7 @@ func (c *Chat) onUser(d *streamLine) {
 				c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "Interrupted"})
 			case strings.Contains(t, "<local-command-stdout>"):
 				out := between(t, "<local-command-stdout>", "</local-command-stdout>")
-				if strings.TrimSpace(out) != "" {
+				if strings.TrimSpace(out) != "" && c.compacting == nil {
 					c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: strings.TrimSpace(out)})
 				}
 			}
@@ -684,6 +686,11 @@ func (c *Chat) onResult(d *streamLine) {
 	// A turn Claude Code runs by itself when a background task ends may say nothing: it's kept
 	// "quiet", with no footer (an empty "11:06 · 0.0s" under the last answer), no push, and not
 	// counted as an answer; its cost still is.
+	// A background task's end may have begun a turn just before our /compact came: that one is still to be done.
+	other := c.compacting != nil && !c.compacting.done && !d.IsError && !c.emptyTurn()
+	if !other {
+		c.compactTurn(turn)
+	}
 	empty := turn.Error == "" && c.emptyTurn()
 	if empty {
 		turn.State = "quiet" // the app draws no footer; the cost is tallied
@@ -700,24 +707,19 @@ func (c *Chat) onResult(d *streamLine) {
 	if len(c.queued) > 0 {
 		c.setStatus("thinking", "")
 		c.settleQueued()
+	} else if other {
+		c.startTurnIfIdle()
+		c.setStatus("working", compactingWord)
 	} else {
 		c.setStatus("idle", "")
-		if d.IsError {
-			c.dropFresh()
-		}
 		stopped := d.IsError && d.Subtype == "error_during_execution"
 		switch {
 		case c.isRoom():
 			if of := getChat(c.meta.Of); of != nil {
 				go of.roomTurnEnded(c.meta.Task, turn.Error, stopped)
 			}
-		case c.freshTask != "":
-			go c.runFresh() // a new session, then the queue
 		default:
-			if !stopped && !empty {
-				c.notifyAnswer(turn)
-			}
-			go c.autoStep()
+			c.turnOver(turn, stopped)
 		}
 	}
 	c.emitMeta()
@@ -803,7 +805,7 @@ func (c *Chat) onSystem(d *streamLine) {
 		if d.SessionID != "" && d.SessionID != c.session() {
 			c.meta.Session = d.SessionID
 			c.meta.Told, c.meta.TasksTold, c.meta.MovedFrom = choices{}, "", ""
-			c.meta.ContextTokens = 0
+			c.meta.ContextTokens, c.meta.NextCompact, c.meta.AfterCompact = 0, 0, ""
 			c.put(&Item{ID: c.newID("n"), Kind: "fresh", Text: freshText, Session: d.SessionID})
 			c.emitMeta()
 			c.scheduleSave()
@@ -811,7 +813,7 @@ func (c *Chat) onSystem(d *streamLine) {
 	case "status":
 		if d.Status == "compacting" {
 			c.startTurnIfIdle()
-			c.setStatus("working", "Compacting the conversation")
+			c.setStatus("working", compactingWord)
 		}
 		if d.Status == "requesting" && c.state.Status != "writing" {
 			c.startTurnIfIdle()
@@ -827,8 +829,7 @@ func (c *Chat) onSystem(d *streamLine) {
 			text += fmt.Sprintf(": %s → %s tokens", shortTokens(m.PreTokens), shortTokens(m.PostTokens))
 			c.setContext(m.PostTokens, 0)
 		}
-		it := &Item{ID: c.newID("n"), Kind: "compact", Text: text}
-		c.put(it)
+		it := c.compacted(text, "")
 		go c.fetchSummary(it.ID, it.TS)
 	}
 }
@@ -944,6 +945,7 @@ func withArg(verb, ru, arg string) titled {
 
 // setContext records how full the context is (tokens) and how big it is (window); 0 keeps a value.
 func (c *Chat) setContext(tokens, window int) {
+	c.nextCompact(tokens)
 	m := &c.meta
 	if (tokens == 0 || tokens == m.ContextTokens) && (window == 0 || window == m.ContextWindow) {
 		return

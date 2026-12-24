@@ -153,3 +153,7 @@ Wants `TOWER_AGENTS=staged`, `stage-tasks.py`, `limits.json` with Claude at 100%
 On iOS 27 a question over a button has no Cancel: tap beside it.
 `TestSwitchLive` (`TOWER_SWITCH_LIVE=1`, `TOWER_PARITY_ONLY=long-1,mid`, `TOWER_PARITY_OUT=<dir>`; build it as `TestParity`, docs/parity.md) switches real agents on scratch projects, on cheap models: `long-*`, `tour-*`, `mid-*`, `task-*`, `back-*`, `models-*`. It spends the
 plans; `<dir>/result.txt` has a line for each check.
+`TestCompactLive` (`TOWER_COMPACT_LIVE=1`, `TOWER_PARITY_ONLY=claude,during-codex,back-open`, `TOWER_PARITY_OUT=<dir>`; build it as `TestParity`): chats of the four real agents compact themselves at 20k tokens, and are asked
+what was agreed before it. About 3 minutes, all at once.
+`SelfCompact` (UI): `testStaged` wants a chat whose last items are a question with quick replies, its `turn` and `{"kind":"compact","auto":true,"text":"Conversation compacted: 212.0k → 9.1k tokens","summary":"…"}`; `testReal` a scratch
+server with `compact_at` 20000 and a real chat on Haiku that has just asked something with replies: it waits for the compact (2 minutes) and taps a reply in the middle.

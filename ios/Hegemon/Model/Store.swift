@@ -883,9 +883,10 @@ final class ChatModel: Identifiable {
 
     /// Whether an answer's quick replies can be sent: its turn has ended, it's still the chat's last
     /// word, and Claude is idle and waits for no other answer. Task cards and notices that come
-    /// after it don't count (the user asked, Dec 24: a finished task's card took the buttons away).
+    /// after it don't count (the user asked, Dec 24: a finished task's card took the buttons away), nor does the
+    /// conversation being compacted: the reply is held until that's over.
     func repliesLive(_ box: ItemBox) -> Bool {
-        guard !state.busy, isLastWord(box), let i = index[box.id] else { return false }
+        guard !state.busy || state.compacting == true, isLastWord(box), let i = index[box.id] else { return false }
         let after = boxes[(i + 1)...]
         guard let end = after.firstIndex(where: { $0.item.kind == "turn" }) else { return false }
         // A request in the same turn came after the question; a later one (a background agent's)
@@ -939,7 +940,7 @@ final class ChatModel: Identifiable {
                 reindex()
             case "state":
                 if let st = ev.state, task == nil || active {
-                    let wasBusy = state.busy
+                    let wasBusy = state.busy && state.compacting != true
                     state = st
                     if wasBusy && !st.busy && task == nil { Haptics.done() }
                 }

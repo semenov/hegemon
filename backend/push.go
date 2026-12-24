@@ -249,9 +249,9 @@ func setPushToken(pub []byte, token, env, lang string) {
 // The chat's lock is held in these; notify itself doesn't block.
 
 // notifyStopped: the agent's program went away in the middle of an answer; short is msg without the details.
-// A task goes on by itself (autoLoop).
+// A task goes on by itself (autoLoop), and a compact the app began is nobody's answer.
 func (c *Chat) notifyStopped(msg, short string) {
-	if !c.isRoom() {
+	if !c.isRoom() && c.compacting == nil {
 		notifyIf(true, pushNote{Chat: c.meta.ID, Title: c.name(), TitleRu: c.nameRu(), Body: msg, BodyRu: russian(msg)}, short)
 	}
 }

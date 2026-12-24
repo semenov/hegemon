@@ -688,9 +688,9 @@ func (c *Chat) ocEvent(t string, d *ocData) {
 		}
 	case "session.compaction.started":
 		c.startTurnIfIdle()
-		c.setStatus("working", "Compacting the conversation")
+		c.setStatus("working", compactingWord)
 	case "session.compaction.ended":
-		c.put(&Item{ID: c.newID("n"), Kind: "compact", Text: "Conversation compacted", Summary: d.Text})
+		c.compacted("Conversation compacted", d.Text)
 		c.meta.ContextTokens = 0
 		c.meta.TasksTold = "" // how the tasks stand may not be in the summary: said again
 		if c.isRoom() {
@@ -748,6 +748,7 @@ func (c *Chat) ocTurnEnded(t string, d *ocData) {
 	if empty {
 		turn.State = "quiet"
 	}
+	c.compactTurn(turn)
 	c.put(turn)
 	c.meta.CostUSD += c.ocCost
 	c.ocCost = 0
@@ -791,7 +792,7 @@ func (c *Chat) ocSend(itemID string, in messageIn, paths []string) (int, any) {
 	if len(in.secretIDs) > 0 {
 		text = secretsNote(in.secretIDs) + "\n\n" + text
 	}
-	for _, s := range []string{in.note, c.changedWord(session, was), c.movedWord(), c.longWord(in)} {
+	for _, s := range []string{in.note, c.changedWord(session, was), c.movedWord(), c.meta.AfterCompact} {
 		if s != "" {
 			text = s + "\n\n" + text
 		}
@@ -812,7 +813,7 @@ func (c *Chat) ocSend(itemID string, in messageIn, paths []string) (int, any) {
 	if strings.TrimSpace(in.Text) == "/compact" {
 		it.State = "sent"
 		c.put(it)
-		if err := s.call("POST", "/api/session/"+c.meta.Session+"/compact", map[string]any{}, nil); err != nil {
+		if err := c.ocCompact(s); err != nil {
 			return 500, errBody(err.Error())
 		}
 		return 200, map[string]any{"ok": true, "id": itemID}
@@ -835,7 +836,7 @@ func (c *Chat) ocSend(itemID string, in messageIn, paths []string) (int, any) {
 		return 500, errBody("couldn't reach OpenCode: " + err.Error())
 	}
 	c.ocInbox[msg.ID] = itemID
-	c.meta.Handoff, c.meta.MovedFrom, c.meta.TasksTold = "", "", tasksTold
+	c.meta.Handoff, c.meta.AfterCompact, c.meta.MovedFrom, c.meta.TasksTold = "", "", "", tasksTold
 	c.meta.Updated = time.Now()
 	c.lastUse = time.Now()
 	if !c.busy() {
@@ -845,6 +846,11 @@ func (c *Chat) ocSend(itemID string, in messageIn, paths []string) (int, any) {
 	c.emitState()
 	c.emitMeta()
 	return 200, map[string]any{"ok": true, "id": itemID}
+}
+
+// ocCompact: its beginning and end come as events. Caller holds c.mu.
+func (c *Chat) ocCompact(s *ocServer) error {
+	return s.call("POST", "/api/session/"+c.meta.Session+"/compact", map[string]any{}, nil)
 }
 
 func (c *Chat) ocInterrupt() {

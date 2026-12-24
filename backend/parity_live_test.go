@@ -989,7 +989,7 @@ var parityProbes = []parityProbe{
 		}
 	}},
 	{"settings", true, func(x *probe) {
-		defer x.settings(`{"quick_replies":true,"language":"user","work_tasks":true,"other_project":"ask","new_task":"ask"}`)
+		defer x.settings(`{"quick_replies":true,"language":"user","work_tasks":true,"other_project":"ask"}`)
 		name, dir := x.project("")
 		x.settings(`{"work_tasks":false}`)
 		c := x.start(name, "Исправь discount в app.py: percent это проценты от цены. Без коммита.", messageIn{})
@@ -997,26 +997,9 @@ var parityProbes = []parityProbe{
 		open, _ := x.tasks(c)
 		x.check(len(open) == 0 && x.sh(dir, "git status --short -uno") != "", "Work becomes tasks: off", x.sh(dir, "git status --short -uno")+" "+said(x.since(c, 0)))
 
-		c.mu.Lock()
-		c.meta.ContextTokens = 180_000
-		c.mu.Unlock()
-		n := x.count(c)
-		x.say(c, "Новое дело, с прежним не связано: напиши скрипт hello.py, который печатает «привет».")
-		x.idle(c)
-		text := said(x.since(c, n))
-		_, replies := splitReplies(text)
-		offered := len(replies) > 0 && has(text+strings.Join(replies, " "), "нов", "заново", "с чистого", "сначала")
-		x.check(offered, "a long chat: offers a new session", text+" "+strings.Join(replies, " | "))
-		if offered {
-			x.ask(c, "Да, начни в новой сессии.")
-			x.answerCard(c, true, nil)
-			x.until(40*time.Second, func() bool { return pickItem(x.since(c, n), kindOf("fresh")) != nil })
-			x.check(pickItem(x.since(c, n), kindOf("fresh")) != nil, "a long chat: starts it", said(x.since(c, n)))
-			x.idle(c)
-		}
 		x.settings(`{"quick_replies":false}`)
 		items := x.ask(c, "Надо решить, удалять ли README.md. Ничего не делай, спроси меня, что выбрать.")
-		_, replies = splitReplies(said(items))
+		_, replies := splitReplies(said(items))
 		x.check(len(replies) == 0, "Quick replies: off", said(items))
 		x.settings(`{"language":"english"}`)
 		items = x.ask(c, "Что в файле README.md? Одной фразой.")
