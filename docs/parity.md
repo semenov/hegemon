@@ -101,6 +101,7 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 15. hgm-5ymbh7: `docs/engines.md`, "A chat compacts itself". `TestCompactLive`, one try each way, on small chats made to compact at 20k. With a background command running: Claude, Codex, OpenCode.
 
 16. hgm-dmf887: `backend/answer.go`. It reaches the session as a chat's message does, by the same code for each agent. Live only on Claude (Haiku), a picture and a secret; the rest by unit tests with a stand-in.
+    From the project's chat with `hegemon task answer` (hgm-vnnr5x): the same code for each, only by unit tests with a stand-in.
 
 Besides: **Google keeps Antigravity's conversations** (`docs/engines.md`), and since Planning and moving work are on for it too, `hegemon projects` there tells Google the names and descriptions of the user's projects.
 
