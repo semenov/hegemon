@@ -18,7 +18,7 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
 ## Features
 
 - The chat's bar on the phone (the user asked, after Telegram): the name in a glass capsule with
-  a second line, the agent and its model, then what it's doing or the context's size in its level's color (`AgentLine`, below); top right a
+  a second line, the agent, its model and the context's size in its level's color (`AgentLine`, below); top right a
   round button, `LimitRing`, the 5-hour limit's ring with the percent inside. The name opens the
   session panel without the limits, the ring only the limits (`SessionSheet.Part`). The Mac's header is the same since Dec 10. The context is colored by `ContextLevel` from its size in tokens, not
   its share of the window: green under 100k, blue to 250k, yellow to 500k, red above, because
@@ -29,15 +29,17 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
   `resetsAt` has passed shows no number anywhere ("—", "It has reset. Known after Claude's next answer"):
   always read limits through `Limits.current(at:)`; the raw `fiveHour` only says whether there ever was one.
 - Which agent and model work in the chat, and whose limit the ring is (hgm-vs5vka; the user asked, Dec 24: with several agents it was
-  only in "Message Claude" and behind a tap). Always in the capsule's second line, "Codex · GPT-6.3 Astra · 131k", during an
-  answer too. What doesn't fit gives way in turn (`ViewThatFits`): the level in brackets, "(Medium)"; the state's words, of which a dot in
-  their color stays; the end of the model's name. Never the agent. Whose the ring is stands on a small plate over its lower edge (`owner`);
-  the balance's says OpenRouter. How it looks was our choice, of four drafts (`tools/chat-agent-drafts`): the agent beside the ring took the
-  name's room, a strip under the bar and a line over the box took the chat's. A name under the ring without a plate ran into the text.
+  only in "Message Claude" and behind a tap). Always in the capsule's second line, "Codex · GPT-6.3 Astra · 131k", and only these, during an
+  answer too (hgm-c5v2m8; the user, the same day): "Working…" in the tokens' place made the capsule jump in width, and the chat's end says it; the
+  background timer went with it (`BackgroundLines`, the session panel and the list have it). VoiceOver still hears both. The model is mint, the user
+  asked: grey on grey read badly. What doesn't fit gives way in turn (`ViewThatFits`): the level in brackets, "(Medium)", then the end of the
+  model's name; never the agent. The ring had the agent's name on a plate too, for a few hours: said twice it was odd (the user). The ring is always of
+  the agent named in the line, Antigravity's Claude too (Google's limit), so only the OpenRouter balance has a plate (`owner`): the line says OpenCode there.
+  The place was our choice, of four drafts (`tools/chat-agent-drafts`): the agent beside the ring took the
+  name's room, a strip under the bar and a line over the box took the chat's.
   In the list an agent is named only where it isn't the one new projects start on (`ChatRow.agentTag`): in every row it was noise.
   The model changes from the capsule too: the session panel's first row, Model, has the composer's menu (`ModelChoices`, the confirmation is
-  `switchesEngine`); it's the only model menu the Mac has (`docs/mac-ipad.md`, 2). `ChatAgent` (UI test) goes through it; `-demoStatus thinking|waiting|working` (Debug) shows the line
-  in that state on any agent. A new simulator doesn't connect until its question about notifications is answered: run any UI test on it once.
+  `switchesEngine`); it's the only model menu the Mac has (`docs/mac-ipad.md`, 2). `ChatAgent` (UI test) goes through it. A new simulator doesn't connect until its question about notifications is answered: run any UI test on it once.
 - The pill opens the session panel, `SessionSheet` (the user wanted it more serious than a
   system menu): the model, meters for the context (ticks at the level boundaries, a note per
   level), the 5-hour and the weekly limit with when they reset, Compact (sends `/compact`) and

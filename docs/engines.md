@@ -100,8 +100,7 @@
   background), `task_progress`, `task_updated`, `task_notification` (status, summary, output
   file, duration; an agent's report). The card keeps a timer while it runs, then gets the
   output's tail (or the report), the real duration, "exit N" in red or "stopped". The name's
-  second line keeps the context and adds a mint timer with the count (the user wanted the
-  context to stay), the list row the same timer; the session panel lists them
+  second line keeps the context (the user wanted it to stay; its own timer is gone since hgm-c5v2m8), the list row has a mint timer with the count; the session panel lists them
   with Stop (`POST /api/chats/:id/stoptask` → the control request `stop_task`). `reapIdle`
   leaves Claude up while any runs (it used to stop it while monitors ran).
   A task ending while Claude is idle leaves a notice before the answer Claude starts by itself;
@@ -115,7 +114,7 @@
   that a returned turn not count as a finished session):
   - At the end of the chat, where "Working…" is during a turn, a block with each one's name, time and last line of output
     (`BackgroundLines`, in a task's session too); a tap opens a sheet with the live output and Stop. The Bash card, unfolded, shows
-    the output live as well. The title's timer and the session panel stay as they were.
+    the output live as well. The session panel stays as it was; the title's timer is gone since hgm-c5v2m8 (Dec 24).
   - The output's file is named in the tool's result (`tool_use_result.backgroundOutputPath`). Every 2 s the server puts the last
     line into the chat's state (`last`, `wrote`), and sends it only while someone has the chat open: hours of state events
     would push the rest out of the ring. The whole tail is `GET /api/chats/:id/bgoutput?task=`, asked for every 2 s

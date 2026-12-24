@@ -267,8 +267,7 @@ struct ChatView: View {
                     menu
                 }
             }
-            .padding(.leading, 14)
-            .padding(.trailing, 24) // the plate under the ring is wider than it: "Antigravity" met the window's edge
+            .padding(.horizontal, 14)
             .frame(height: 64)
             .background(Theme.ground)
         }
