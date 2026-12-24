@@ -49,7 +49,7 @@ func TestChatE2E(t *testing.T) {
 	t.Logf("list: %d chats", len(list["chats"].([]any)))
 
 	r := p.call(t, "POST", "/api/chats", map[string]any{
-		"project": os.Getenv("TOWER_E2E_PROJECT"), "model": "haiku", "client_id": "e2e-1",
+		"project": os.Getenv("TOWER_E2E_PROJECT"), "model": liveModel(agentClaude), "client_id": "e2e-1",
 		"text": "Use the Write tool to create notes.txt containing 'hello tower'. Then run `cat notes.txt` with Bash. " +
 			"Then use AskUserQuestion to ask whether to keep the file (options Keep, Delete). Then reply with one short sentence."})
 	chat := r["body"].(map[string]any)["id"].(string)
@@ -280,6 +280,8 @@ func dialPhone(t *testing.T, relay, macID string, macKey []byte, phone *ecdh.Pri
 
 // TestSend sends one message as a phone (for watching the app): TOWER_E2E_LINK, TOWER_SEND_CHAT
 // (or TOWER_SEND_PROJECT for a new chat, TOWER_SEND_IDEA=1 for one named after the message), TOWER_SEND_TEXT.
+// A new chat is on Claude's cheap model; TOWER_SEND_MODEL is another agent (codex: its cheap one) or model, "none"
+// leaves it to the server's default. TOWER_SEND_SWITCH=<the same> takes the chat of TOWER_SEND_CHAT there first.
 // TOWER_SEND_RENAME=<name> with TOWER_SEND_CHAT renames that chat's folder instead. TOWER_SEND_RESET=1 starts it fresh.
 // TOWER_SEND_CALL='PATCH /api/chats/<id>/todos {"id": …}' makes any request.
 // TOWER_SEND_TWO=1|0 switches "Two at once" for its project's tasks.
@@ -386,13 +388,17 @@ func TestSend(t *testing.T) {
 	clientID := fmt.Sprint(time.Now().UnixNano())
 	chat := os.Getenv("TOWER_SEND_CHAT")
 	if m := os.Getenv("TOWER_SEND_SWITCH"); m != "" && chat != "" { // another model, maybe the other engine (handoff.go)
-		r := p.call(t, "PATCH", "/api/chats/"+chat, map[string]any{"model": m})
+		r := p.call(t, "PATCH", "/api/chats/"+chat, map[string]any{"model": liveModel(m)})
 		fmt.Println("SWITCH", r["status"], r["body"].(map[string]any)["engine"])
 	}
 	if chat != "" {
 		p.call(t, "POST", "/api/chats/"+chat+"/messages", map[string]any{"text": text, "images": images, "files": files, "secrets": secrets, "client_id": clientID})
 	} else {
-		r := p.call(t, "POST", "/api/chats", map[string]any{"project": os.Getenv("TOWER_SEND_PROJECT"), "idea": os.Getenv("TOWER_SEND_IDEA") != "", "text": text, "model": os.Getenv("TOWER_SEND_MODEL"), "images": images, "files": files, "secrets": secrets, "client_id": clientID})
+		model := "" // as the app sends it when nobody picked one
+		if m := os.Getenv("TOWER_SEND_MODEL"); m != "none" {
+			model = liveModel(m)
+		}
+		r := p.call(t, "POST", "/api/chats", map[string]any{"project": os.Getenv("TOWER_SEND_PROJECT"), "idea": os.Getenv("TOWER_SEND_IDEA") != "", "text": text, "model": model, "images": images, "files": files, "secrets": secrets, "client_id": clientID})
 		chat = r["body"].(map[string]any)["id"].(string)
 		fmt.Println("CHAT", chat)
 	}

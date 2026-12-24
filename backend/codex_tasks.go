@@ -87,10 +87,7 @@ func agentName(engine string) string {
 
 // codexModel is the one Codex suggests, "" without Codex.
 func codexModel() string {
-	if ms := codexModels(); len(ms) > 0 {
-		return ms[0].Value
-	}
-	return ""
+	return suggested(engineCodex, codexModels())
 }
 
 // limitOf: the limit the model goes by is used up, until when. Codex goes on over its limit on paid credits

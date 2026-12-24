@@ -18,7 +18,7 @@ import (
 //
 //	TOWER_PLAY=script.json TOWER_PLAY_OUT=out.txt go test -run TestPlay -count=1 -timeout 30m .
 //
-// {"model": "go:…" or "ag:…", "setup": "<shell, in the project's folder>", "steps": [
+// {"model": an agent's name (its cheap model) or a model, "setup": "<shell, in the project's folder>", "steps": [
 //
 //	{"say": "…"}                       a message to the project's chat, and all that follows from it
 //	{"task": "…", "readonly": true}    a task added by hand, till it's done or blocked
@@ -53,6 +53,7 @@ func TestPlay(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	play.Model = liveModel(play.Model)
 	out, err := os.Create(envOr("TOWER_PLAY_OUT", file+".out"))
 	if err != nil {
 		t.Fatal(err)
@@ -97,9 +98,14 @@ func TestPlay(t *testing.T) {
 			askAntigravityLimits()
 			return string(mustJSON(currentAntigravityLimits()))
 		}
-	} else if err := refreshGo(true); err != nil {
+	} else if engineOf(play.Model) == engineCodex {
+		go serveMail()
+		refreshCodex()
+		limits = func() string { return string(mustJSON(currentCodexLimits())) }
+	} else if err := refreshGo(true); err != nil && engineOf(play.Model) != "" {
 		t.Fatal(err)
 	}
+	liveModels(t, play.Model)
 	say("limits before: %s", limits())
 	c := testChat(t, newUUID())
 	c.meta.Project, c.meta.Model, c.meta.Engine = "shop", play.Model, engineOf(play.Model)

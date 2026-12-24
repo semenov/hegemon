@@ -708,10 +708,7 @@ func antigravityModels() []modelInfo {
 
 // antigravityModel is the one it suggests, "" without Antigravity.
 func antigravityModel() string {
-	if ms := antigravityModels(); len(ms) > 0 {
-		return ms[0].Value
-	}
-	return ""
+	return suggested(engineAntigravity, antigravityModels())
 }
 
 // currentAntigravityLimits are in the shape of Codex's.

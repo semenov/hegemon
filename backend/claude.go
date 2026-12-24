@@ -106,8 +106,8 @@ func (c *Chat) ensureProc() error {
 		"--permission-mode", conf().PermissionMode, "--permission-prompt-tool", "stdio",
 		"--append-system-prompt", paragraphs(repliesPrompt, backgroundPrompt, secretsPrompt, foldersPrompt, stepsPrompt) + c.ownPrompt(),
 	}
-	if c.meta.Model != "" {
-		args = append(args, "--model", c.meta.Model)
+	if m := claudeRuns(c.meta.Model); m != "" {
+		args = append(args, "--model", m)
 	}
 	language := languageOf(settings())
 	if s := claudeSettings(language); s != "" {

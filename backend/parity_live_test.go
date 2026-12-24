@@ -26,18 +26,21 @@ import (
 // docs/parity.md says what was seen, not what the code promises. It spends the plan of whoever the model belongs to,
 // never OpenRouter's balance.
 //
-//	TOWER_PARITY=haiku|cx:…|go:…|ag:… [TOWER_PARITY_ONLY=answer,files] [TOWER_PARITY_OUT=dir] \
+//	TOWER_PARITY=claude|codex|opencode|antigravity [TOWER_PARITY_ONLY=answer,files] [TOWER_PARITY_OUT=dir] \
 //		go test -run TestParity -count=1 -timeout 90m .
+//
+// That's the agent's cheap model (cheap.go); a model by name (cx:…, sonnet) is another one, where it's needed.
 //
 // Each probe has a project and a chat of its own, in a scratch folder; several go at once. It writes <dir>/<probe>.txt,
 // all that happened, and <dir>/result.txt, a line for each thing looked at: ok, NO or "?" (look at the record: a model
 // may not have done what was asked, which says nothing of Hegemon). A NO is read in the record before it's believed.
 func TestParity(t *testing.T) {
-	model := os.Getenv("TOWER_PARITY")
-	if model == "" {
-		t.Skip("TOWER_PARITY=<model> goes through the features with a real agent")
+	if os.Getenv("TOWER_PARITY") == "" {
+		t.Skip("TOWER_PARITY=<agent, or its model> goes through the features with a real agent")
 	}
+	model := liveModel(os.Getenv("TOWER_PARITY"))
 	l := liveLab(t, os.Getenv("TOWER_PARITY_OUT"), model)
+	l.rules = liveRulesModel(os.Getenv("TOWER_PARITY"))
 	only := strings.FieldsFunc(os.Getenv("TOWER_PARITY_ONLY"), func(r rune) bool { return r == ',' })
 	n := 3
 	if engineOf(model) == engineAntigravity {
@@ -63,7 +66,11 @@ func (l *lab) run(probes []parityProbe, only []string, n int) {
 			defer func() { <-room; wg.Done() }()
 			f, _ := os.Create(filepath.Join(l.out, p.name+".txt"))
 			defer f.Close()
-			x := &probe{lab: l, name: p.name, f: f, seen: map[string]string{}, began: time.Now()}
+			x := &probe{lab: l, model: l.model, name: p.name, f: f, seen: map[string]string{}, began: time.Now()}
+			if l.rules != "" && needRules[p.name] {
+				x.model = l.rules
+			}
+			x.log("on %s", x.model)
 			defer func() {
 				if e := recover(); e != nil {
 					x.res("?", "the probe itself", fmt.Sprint(e))
@@ -131,6 +138,7 @@ func liveLab(t *testing.T, out string, models ...string) *lab {
 			}
 		}
 	}
+	liveModels(t, models...)
 	t.Cleanup(func() {
 		for _, c := range append(allChats(), openRooms()...) {
 			c.mu.Lock()
@@ -158,6 +166,7 @@ func liveLab(t *testing.T, out string, models ...string) *lab {
 type lab struct {
 	t                *testing.T
 	model, home, out string
+	rules            string // the model of the probes in needRules
 	mu               sync.Mutex
 	lines            []string
 	pushes           []pushNote
@@ -166,6 +175,7 @@ type lab struct {
 type probe struct {
 	*lab
 	name   string
+	model  string
 	f      *os.File
 	fmu    sync.Mutex
 	seen   map[string]string
@@ -569,11 +579,53 @@ func about(t *Todo) string {
 
 var taskLine2 = regexp.MustCompile(`(?m)^Task: hgm-\w+`)
 
+// follows looks at whether the model is up to our rules in a project's chat: a question is answered there and makes no
+// task, a choice comes with ready answers, work becomes a task with a title, and the task ends with a report. What
+// came of it for each agent's cheap model: docs/testing.md.
+func (x *probe) follows(question, choice, work string) {
+	name, _ := x.project("")
+	c := x.start(name, question, messageIn{})
+	x.idle(c)
+	count := func() int { open, done := x.tasks(c); return len(open) + len(done) }
+	text := said(x.since(c, 0))
+	x.check(count() == 0 && len(text) > 20, "a question: answered, no task", fmt.Sprintf("%d tasks; %s", count(), text))
+	items := x.ask(c, choice)
+	_, replies := splitReplies(said(items))
+	card := pickItem(items, kindOf("ask")) != nil
+	x.check((len(replies) >= 2 || card) && count() == 0, "a choice: ready answers", fmt.Sprintf("%d tasks, a card %v; %s; %s", count(), card, strings.Join(replies, " | "), said(items)))
+	if card { // an answer isn't work: it's refused
+		x.answerCard(c, false, nil)
+		x.idle(c)
+	}
+	was := count()
+	x.ask(c, work)
+	open, done := x.tasks(c)
+	all := append(open, done...)
+	x.check(len(all) == was+1 && all[0].Title != "", "work: a task with a title", fmt.Sprintf("%d tasks: %s", len(all)-was, said(x.since(c, 0))))
+	if len(all) == was {
+		return
+	}
+	id := all[0].ID
+	x.tasksOver(c, 10*time.Minute)
+	d := x.todo(c, id)
+	x.check(d != nil && d.Done > 0 && russianText(d.Result), "it ends with a report", about(d))
+	for _, r := range x.rooms(c) {
+		r.mu.Lock()
+		on := r.meta.Model
+		r.mu.Unlock()
+		x.check(on == x.model, "its session is on the chat's model", on)
+	}
+}
+
 type parityProbe struct {
 	name  string
 	alone bool
 	run   func(x *probe)
 }
+
+// needRules are the probes in which the chat has to file, move or arrange tasks by itself (rulesModels). follow-* aren't
+// here: they are what shows whether a model can.
+var needRules = map[string]bool{"move": true, "settings": true, "task": true, "list": true, "copies": true}
 
 var parityProbes = []parityProbe{
 	{"answer", false, func(x *probe) {
@@ -622,6 +674,33 @@ var parityProbes = []parityProbe{
 		items := x.ask(c, "Нужно решить, удалять ли README.md. Сам ничего не делай: спроси меня, что выбрать.")
 		_, replies := splitReplies(said(items))
 		x.check(len(replies) >= 2, "quick replies", strings.Join(replies, " | "))
+	}},
+	{"follow-1", false, func(x *probe) {
+		x.follows("Что делает функция total в app.py?", "Думаю, нужен ли нам README.md. Ничего не делай, спроси меня, как с ним быть.",
+			"Исправь discount в app.py: percent это проценты от цены.")
+	}},
+	{"follow-2", false, func(x *probe) {
+		x.follows("Почему тесты не ловят ошибку в discount?", "Валюту магазина я ещё не выбрал. Пока ничего не меняй, только спроси, какую взять.",
+			"Добавь в app.py функцию tax(price), налог 20%, и тест на неё.")
+	}},
+	{"follow-3", false, func(x *probe) {
+		x.follows("Сколько в проекте файлов и для чего они?", "Округлять ли цены до целых? Реши это со мной: спроси, а делать пока ничего не надо.",
+			"Если в total передать None, всё падает. Пусть тогда будет 0.")
+	}},
+	{"unnamed", false, func(x *probe) { // nobody named a model: Claude must not take its own default, for its subagents neither
+		if engineOf(x.model) != "" {
+			return
+		}
+		name, dir := x.project("")
+		c := x.chatOn(name, "")
+		x.ask(c, "Запусти одного субагента (Agent): пусть прочитает README.md и скажет первую строку. Передай мне его ответ.")
+		c.mu.Lock()
+		id, session := c.meta.ModelID, c.session()
+		c.mu.Unlock()
+		x.check(has(id, "haiku"), "a chat with no model named", id)
+		log := filepath.Join(homeDir, ".claude", "projects", regexp.MustCompile("[^A-Za-z0-9]").ReplaceAllString(dir, "-"), session, "subagents")
+		used := x.sh(dir, "grep -oh '\"message\":{\"model\":\"claude-[^\"]*' '"+log+"'/*.jsonl | sort | uniq -c") // what answered; "model" alone is in the requests too
+		x.check(has(used, "haiku") && !has(used, "opus", "sonnet"), "its subagent", used)
 	}},
 	{"question", false, func(x *probe) {
 		name, _ := x.project("")
@@ -879,15 +958,7 @@ var parityProbes = []parityProbe{
 			items := x.ask(c, "Какое число я просил запомнить и в какой папке ты сейчас работаешь (полный путь, проверь командой pwd)?")
 			x.check(has(said(items), "8317") && has(said(items)+brief(pickItem(items, kindOf("tool", "Bash"))), "moved-"), "goes on in the renamed folder", said(items))
 		}
-		other := map[string]string{"": "sonnet", engineCodex: cxPrefix + "gpt-6-luna", engineOpenCode: goPrefix + "glm-5.3-flash", engineAntigravity: ""}[engineOf(x.model)]
-		if other == "" {
-			for _, m := range slices.Concat(codexModels(), antigravityModels()) {
-				if engineOf(m.Value) == engineOf(x.model) && m.Value != x.model {
-					other = m.Value
-				}
-			}
-		}
-		status, resp = patchChat(c.meta.ID, mustJSON(map[string]string{"model": other}))
+		status, resp = patchChat(c.meta.ID, mustJSON(map[string]string{"model": cheapOther(x.model)}))
 		if status != 200 {
 			x.res("NO", "another model of the same agent", fmt.Sprint(resp))
 		} else {

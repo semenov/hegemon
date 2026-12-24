@@ -24,11 +24,11 @@ func TestSwitchLive(t *testing.T) {
 	l.run(switchProbes, only, 9)
 }
 
-const (
-	swClaude = "haiku"
-	swCodex  = "cx:gpt-5.6-luna"
-	swOpen   = "go:deepseek-v4.1-flash"
-	swGoogle = "ag:gemini-4-neon-medium"
+var (
+	swClaude = liveModel(agentClaude)
+	swCodex  = liveModel(engineCodex)
+	swOpen   = liveModel(engineOpenCode)
+	swGoogle = liveModel(engineAntigravity)
 )
 
 var switchProbes = []parityProbe{
@@ -49,8 +49,8 @@ var switchProbes = []parityProbe{
 	{"task-4", false, func(x *probe) { x.midTask(swClaude, swGoogle) }},
 	{"back-1", false, func(x *probe) { x.background(swClaude, swOpen) }},
 	{"back-2", false, func(x *probe) { x.background(swOpen, swClaude) }},
-	{"models-claude", false, func(x *probe) { x.sameAgent(swClaude, "sonnet") }},
-	{"models-open", false, func(x *probe) { x.sameAgent(swOpen, "go:glm-5.3-flash") }},
+	{"models-claude", false, func(x *probe) { x.sameAgent(swClaude, cheapOther(swClaude)) }},
+	{"models-open", false, func(x *probe) { x.sameAgent(swOpen, cheapOther(swOpen)) }},
 }
 
 func (x *probe) chatOn(project, model string) *Chat {

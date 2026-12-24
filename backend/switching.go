@@ -236,8 +236,8 @@ func (c *Chat) setModel(model string) error {
 	c.meta.Model = model
 	c.meta.ModelID = "" // what Claude reported was the old one; the next answer says the new one
 	if c.proc != nil {
-		m := any(model)
-		if model == "" {
+		m := any(claudeRuns(model))
+		if m == "" {
 			m = nil
 		}
 		c.proc.control(map[string]any{"subtype": "set_model", "model": m})

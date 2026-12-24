@@ -112,6 +112,9 @@ func serve() {
 		log.Fatal(err)
 	}
 	loadChats()
+	if onCheap() {
+		log.Printf("not the real server: where no model is named, a cheap one (cheap.go; TOWER_MODELS=app for the app's own)")
+	}
 	moveSketches()
 	handleSignals()
 	go goOnAfterRestart()

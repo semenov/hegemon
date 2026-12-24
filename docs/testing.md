@@ -13,6 +13,38 @@ TOWER_E2E_LINK="$LINK" TOWER_SEND_CHAT=<id> TOWER_SEND_TEXT="..." go test -run T
 # TOWER_SEND_FILE=<path> (with TOWER_STATE) sends a file through the relay and checks the Mac saved it
 ```
 
+A server with a `TOWER_STATE` of its own takes cheap models wherever none is named (next section); `TestSend`'s new chat is on Haiku, `TOWER_SEND_MODEL=codex` (or `opencode`, `antigravity`, a model by name) for another,
+`none` leaves it to the server.
+
+## Which models tests run on
+
+The user, Dec 24: tests take a cheap model by default ("or they'll run Claude on Opus and spend the limit"); a clever one, without asking, where the test really needs it ("why take a dear model if we don't care about the result?").
+
+| | Cheap, by default | Where the chat has to follow our rules by itself |
+|---|---|---|
+| Claude | `haiku` | `sonnet` |
+| Codex | `cx:gpt-6-luna` (else `cx:gpt-5.6-luna`) | the same |
+| OpenCode | `go:deepseek-v4.1-flash` | the same |
+| Antigravity | `ag:gemini-helium-medium` (else `-low`) | the same |
+
+- **The one place** is `cheapModels` in `backend/cheap.go`. All but the real server goes by it (`onCheap`: another state folder): a chat with no model, a task for a named agent (`--codex` took Astra, the first of the list), a moved
+  chat. In the program, since a scratch server is the program. Its log says so at the start. `TOWER_MODELS=app` gives it the app's own defaults, for a look at those. A model named by the chat, the settings or `config.json` stays.
+- Subagents run on their chat's model (seen with Claude and Codex). Asked for "a subagent on opus" Claude does take Opus, whatever `CLAUDE_CODE_SUBAGENT_MODEL` says: don't ask for it.
+- A live test takes its model from `liveModel("<agent>")` (`cheap_test.go`), or `liveRulesModel` where the chat has to file tasks by itself; for another one of the same agent, `cheapOther`. It fails if the account no longer has the model,
+  rather than go on on a dear one: then put a new one in `cheapModels`. Ask of each test whether it matters how clever the answer is. No (connection, cards, Stop, compact, looks): cheap. Yes (a real piece of work): name the model, and write beside it why.
+- The UI tests don't choose: they go by the scratch server's chat. `Tasks/testWorkInChat` wants one that files tasks: `TOWER_SEND_MODEL=sonnet`.
+- Look at the agent's limit first (`agy usage`; Antigravity's five hours run out quickly): over half gone, don't begin.
+
+**Are the cheap ones up to our rules?** (hgm-qykefq, Dec 24; `TOWER_PARITY=<agent> TOWER_PARITY_ONLY=follow-1,follow-2,follow-3`, each a question, a choice to put to the user, and a small piece of work.) How many times it went as it should:
+
+| | A question: answered, no task | A choice: ready answers | Work: a task with a title | It ends with a report |
+|---|---|---|---|---|
+| Haiku 5.5 | 3 of 3 | 3 of 3 | **0 of 3**, did it in the chat | tasks added by hand: 3 of 3, a question to the user and a bug found on the way too |
+| Sonnet 5.6 | 3 of 3 | 3 of 3 | 3 of 3 | 3 of 3 |
+| GPT-6 Luna | 5 of 5 | 4 of 5, once only the question | 5 of 5 | 5 of 5 |
+| DeepSeek V4.1 Flash | 3 of 3 | 3 of 3 | 3 of 3 | 3 of 3 |
+| Gemini Helium (Medium) | GOOGLE |
+
 **With a relay of its own** (signing in, codes, limits: `docs/devices.md`), no real letters and nothing on the real relay:
 
 ```sh
@@ -45,8 +77,6 @@ which takes no locks (flaky `TestUpdateNoCircle`, `TestAsideRestart`, Dec 24). T
 says the text so far at once, so a word never came when a busy Mac had put the last pieces into one message (flaky `TestStenoLost`, Dec 24).
 
 `TestParity` (`backend/parity_live_test.go`) goes through what Hegemon can do with a real agent, on scratch projects: what works with which is in `docs/parity.md`, with how to run it.
-**Which models** (the user, Dec 24: "no need to run all tests on the most expensive model, this goes for all agents"): `haiku`, `cx:gpt-6-luna`, `go:deepseek-v4.1-flash`, `ag:gemini-helium-medium` or `-low`; a dearer one only when
-the thing can't be checked without it. Antigravity's five hours run out quickly (over 70% gone on Dec 24): there only the probes that are really needed, one at a time, and look at `agy usage` first.
 Its binary has to be named `*.test`: else the guard hook runs it for every command of an agent (`selfCommand`).
 
 Debug launch args (Debug builds only): `-pairLink <link>`, `-openChat <id>|draft:<project>`,
@@ -174,7 +204,7 @@ Tasks for money without money: `docs/engines.md`, "OpenRouter, trying it".
 `ContinueElsewhere` (UI; a used-up limit, hgm-g4z6fd): `testLook` (the buttons under the error, Antigravity's question, the question before a switch), `testTasks` (the list and the task's page), `testGo` (really goes on, with OpenCode Go; run it last).
 Wants `TOWER_AGENTS=staged`, `stage-tasks.py`, `limits.json` with Claude at 100% and the last turn of the chat with `"error": "You've hit your session limit · resets 3pm", "limit": true, "until": <ms>`; `TOWER_CHAT`, `TOWER_SHOTS`, `TOWER_RU=1`.
 On iOS 27 a question over a button has no Cancel: tap beside it.
-`TestSwitchLive` (`TOWER_SWITCH_LIVE=1`, `TOWER_PARITY_ONLY=long-1,mid`, `TOWER_PARITY_OUT=<dir>`; build it as `TestParity`, docs/parity.md) switches real agents on scratch projects, on cheap models: `long-*`, `tour-*`, `mid-*`, `task-*`, `back-*`, `models-*`. It spends the
+`TestSwitchLive` (`TOWER_SWITCH_LIVE=1`, `TOWER_PARITY_ONLY=long-1,mid`, `TOWER_PARITY_OUT=<dir>`; build it as `TestParity`, docs/parity.md) switches real agents on scratch projects: `long-*`, `tour-*`, `mid-*`, `task-*`, `back-*`, `models-*`. It spends the
 plans; `<dir>/result.txt` has a line for each check.
 `TestCompactLive` (`TOWER_COMPACT_LIVE=1`, `TOWER_PARITY_ONLY=claude,during-codex,back-open`, `TOWER_PARITY_OUT=<dir>`; build it as `TestParity`): chats of the four real agents compact themselves at 20k tokens, and are asked
 what was agreed before it. About 3 minutes, all at once.

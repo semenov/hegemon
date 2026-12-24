@@ -105,8 +105,8 @@ Besides: **Google keeps Antigravity's conversations** (`docs/engines.md`), and s
 
 ```sh
 cd backend && go test -c -o /tmp/p/parity.test .      # the name must end in .test (docs/testing.md)
-TOWER_PARITY=cx:gpt-6-luna TOWER_PARITY_OUT=/tmp/p/codex /tmp/p/parity.test -test.run '^TestParity$' -test.v -test.timeout 100m
-# or haiku, go:deepseek-v4.1-flash, ag:gemini-helium-medium (cheap ones: `docs/testing.md`); TOWER_PARITY_ONLY=home,card for some; crash runs by itself for Codex and OpenCode
+TOWER_PARITY=codex TOWER_PARITY_OUT=/tmp/p/codex /tmp/p/parity.test -test.run '^TestParity$' -test.v -test.timeout 100m
+# or claude, opencode, antigravity: on its cheap model, Claude on Sonnet where the chat files tasks by itself (`docs/testing.md`), or a model by name; TOWER_PARITY_ONLY=home,card for some; crash runs by itself for Codex and OpenCode
 ```
 
 It spends the user's plans. `<out>/result.txt` has a line for each thing, `<out>/<probe>.txt` all that happened: **read a NO there before believing it**, about half were the model's choice (it asked by a card instead of quick replies, wrote a

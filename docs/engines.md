@@ -186,7 +186,7 @@ codex-cli 0.153.4, the tasks with 0.180.0, which the chats pass on too.
 - **Work becomes tasks in Codex chats too** (the user, Dec 24: "Yes, do it as with Claude"; hgm-nydhu2): the same `tasksPart()`, so it files
   tasks and answers questions itself. Below, "Tasks from a chat on Codex".
 - **Its question tool** (`request_user_input` → the AskUserQuestion card) is in Codex's plan mode only, unless `features.default_mode_request_user_input` is on (`cxThread`, for chats; a task asks by its report).
-  Codex calls the feature "under development" (0.180.0): if the cards stop coming after an update, look there first (`TOWER_PARITY=cx:gpt-5.6-luna TOWER_PARITY_ONLY=question`).
+  Codex calls the feature "under development" (0.180.0): if the cards stop coming after an update, look there first (`TOWER_PARITY=codex TOWER_PARITY_ONLY=question`).
 - **What a chat's place is** (`placePrompt`: work for another project and `hegemon handoff`, what Planning is for) Codex, OpenCode and
   Antigravity are told since hgm-u5tgxu (`chatRules`); a thread from before gets it once as a note (`placeRev`). A turn's end goes
   through `turnOver` on all. A change in the settings is said to OpenCode and Antigravity in words too (`changedWord`): with the new instructions alone DeepSeek went on with quick replies after they were turned off.
@@ -327,7 +327,7 @@ The user asked for them on Dec 24, "the same as for Codex", on the subscription 
   - Stays: no descriptions on commands (OpenCode's tool has no such field), steps read as shell; it speaks of itself now as he, now as she; one task of its own
     ("the docstring and the code disagree") changed how a price is rounded, where it could have asked.
 - `TestPlay` (`opencode_live_test.go`) plays a script of messages, tasks, answers, Stop and compacts with a real model and writes down everything:
-  `TOWER_PLAY=script.json go test -run TestPlay -count=1 -timeout 40m .`, the steps are in its header. OpenRouter is cut off in it; several can go at once.
+  `TOWER_PLAY=script.json go test -run TestPlay -count=1 -timeout 40m .`, the steps are in its header, `"model"` an agent's name (its cheap one, `docs/testing.md`) or a model. OpenRouter is cut off in it; several can go at once.
   Without a model: `TestOwnCommand`, `TestOpenCodeChatTasks`, `TestGoLimitOfTasks`, `TestOpenCodeBackground`.
 
 ### Subagents
@@ -344,7 +344,7 @@ What a subagent does is in its card, with every agent (hgm-te57j2; `backend/suba
   A call at step n gives its result at n+1, n+2... in the order of the calls; RUNNING is a command that goes on by itself, its end comes as a message. The answer is its last `send_message` to the one that started it.
   The file isn't documented: if the steps stop coming after an update of agy, look there first.
 - Steps of an agent in the background go on when the turn ends (`finishOpenItems` leaves them), and end with it (`endSteps`); Claude's too.
-- `TestCodexSubagents`, `TestOpenCodeSubagents`, `TestAntigravitySubagents` (events and journals as recorded); live: `TOWER_PARITY=<model> TOWER_PARITY_ONLY=subagents`.
+- `TestCodexSubagents`, `TestOpenCodeSubagents`, `TestAntigravitySubagents` (events and journals as recorded); live: `TOWER_PARITY=<agent> TOWER_PARITY_ONLY=subagents`.
 
 ### Codex, trying it
 
@@ -354,7 +354,7 @@ The real app-server with a stand-in model, no login and nothing spent:
 python3 -u tools/codex-mock.py 8797 $S/req.jsonl &      # what it can be told to do is in its header
 export CODEX_HOME=$S/codex                              # an empty folder: never the user's ~/.codex
 export TOWER_CODEX_ARGS='["-c","model_provider=\"mock\"","-c","model_providers.mock={name=\"mock\",base_url=\"http://127.0.0.1:8797/v1\",wire_api=\"responses\"}"]'
-# then the scratch server (docs/testing.md), and as a message, with TOWER_SEND_MODEL=cx:gpt-5.6-sol:
+# then the scratch server (docs/testing.md), and as a message, with TOWER_SEND_MODEL=codex:
 #   Look <<<[{"cmd":"ls"},{"cmd":"git commit -am x","ask":"why"},{"say":"Done"}]>>>
 ```
 
@@ -437,4 +437,4 @@ models, limits, errors), `antigravity_items.go` (its events → items, cards, qu
   - Carbon keeps a list of steps (`update_steps`), shown as TodoWrite.
 - Without the model: `tools/agy-mock.py`, first in PATH as `agy`; what it can be told to do is in its header. `go test -race -run Antigravity .` (4 s) runs on it:
   `TestAntigravity` (cards, a question, Stop, a second message, compact, errors, a lost session, a switch), `TestAntigravityTasks`, `TestAntigravityReviewFull`, `TestAntigravityNewPlan`. `AntigravityChat` (UI) on a scratch server with
-  it: `testNewChat`, `testSwitch`, `testTask`, `TOWER_RU=1`; a file `paid` beside the stand-in makes the plan a paid one. With the model: `TestPlay`, `"model": "ag:gemini-helium-high"`.
+  it: `testNewChat`, `testSwitch`, `testTask`, `TOWER_RU=1`; a file `paid` beside the stand-in makes the plan a paid one. With the model: `TestPlay`, `"model": "antigravity"`.

@@ -172,7 +172,8 @@ final class Tasks: XCTestCase {
     }
 
     /// Work asked for in the chat becomes a task by itself; the chat answers while it's being done, and
-    /// what's written in the task's session reaches it. TOWER_CHAT=<a git project's idle chat, tasks not on hold>.
+    /// what's written in the task's session reaches it. TOWER_CHAT=<a git project's idle chat, tasks not on hold>,
+    /// on Sonnet if it's Claude's: Haiku does the work in the chat (docs/testing.md).
     func testWorkInChat() throws {
         guard let chat = ProcessInfo.processInfo.environment["TOWER_CHAT"] else { throw XCTSkip("TOWER_CHAT not set") }
         let app = XCUIApplication()
