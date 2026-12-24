@@ -28,6 +28,7 @@ func focusSetup(t *testing.T) (sent string) {
 		for _, c := range append(allChats(), openRooms()...) {
 			c.mu.Lock()
 			c.deleted = true // a step still under way starts nothing
+			c.down = true    // its Claude's end, which comes during the next test, does nothing either
 			if c.proc != nil {
 				c.proc.stop()
 			}

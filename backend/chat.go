@@ -299,7 +299,9 @@ func readChats() {
 			}
 		}
 		c.restore(saved.Items)
+		chatsMu.Lock()
 		chats[c.meta.ID] = c
+		chatsMu.Unlock()
 	}
 	// Chats saved before Tower kept the context: read it from Claude's transcript, and the
 	// window from another chat on the same model.

@@ -8,6 +8,20 @@ import (
 	"time"
 )
 
+// loadAgain reads the saved chats as the next server does. That one has nothing else running yet, so loadChats
+// takes no locks; here the queue's steps and keepAwake, left over from before, are waited for and kept out.
+// The old chats are to be down by now: else their Claudes' ends and their saves come in between.
+func loadAgain() {
+	serving.Lock()
+	defer serving.Unlock()
+	awakeMu.Lock()
+	defer awakeMu.Unlock()
+	chatsMu.Lock()
+	chats, rooms = map[string]*Chat{}, map[string]*Chat{}
+	chatsMu.Unlock()
+	loadChats()
+}
+
 // restart is a stop and a start, without the end of the process: what's saved is all the next server has.
 func (r *autoRig) restart() {
 	r.t.Helper()
@@ -35,10 +49,7 @@ func (r *autoRig) restart() {
 		s.stop()
 		<-s.gone
 	}
-	chatsMu.Lock()
-	chats, rooms = map[string]*Chat{}, map[string]*Chat{}
-	chatsMu.Unlock()
-	loadChats()
+	loadAgain()
 	if r.c = getChat(id); r.c == nil {
 		r.t.Fatal("not saved")
 	}

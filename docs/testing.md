@@ -36,6 +36,9 @@ test: a chat's save comes a second later, and test chats got into the user's own
 In the queue's tests (`autoRig`) `autoQuiet` keeps its real 20 s: with 0, a leftover `autoStep`
 could nudge Claude between a turn's end and the queue hearing of it (flaky `TestAutoErrors`, Dec 24).
 A turn that ended without a report is made old with `r.quiet()`.
+Nearly every call leaves a `go autoStep` and a `go keepAwake` behind. What such a step must not see half done (a new version, the
+queue switched on again) is changed in `r.between(...)`; a restart is played with `r.restart()` or `loadAgain()`, never a bare `loadChats()`,
+which takes no locks (flaky `TestUpdateNoCircle`, `TestAsideRestart`, Dec 24). To find such a race, put a `time.Sleep` in the suspected gap: it then fails every time.
 
 `TestParity` (`backend/parity_live_test.go`) goes through what Hegemon can do with a real agent, on scratch projects: what works with which is in `docs/parity.md`, with how to run it.
 **Which models** (the user, Dec 24: "no need to run all tests on the most expensive model, this goes for all agents"): `haiku`, `cx:gpt-6-luna`, `go:deepseek-v4.1-flash`, `ag:gemini-helium-medium` or `-low`; a dearer one only when

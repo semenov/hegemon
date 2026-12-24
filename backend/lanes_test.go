@@ -209,15 +209,13 @@ func TestAsideRestart(t *testing.T) {
 		c.mu.Lock()
 		c.meta.Started = true
 		c.writeLocked()
+		c.down = true
 		if c.proc != nil {
 			c.proc.stop()
 		}
 		c.mu.Unlock()
 	}
-	chatsMu.Lock()
-	chats, rooms = map[string]*Chat{}, map[string]*Chat{}
-	chatsMu.Unlock()
-	loadChats()
+	loadAgain()
 	r.c = getChat("aaaaaaaa-2222-4333-8444-555555555555")
 	for _, id := range []string{"A", "R"} {
 		c := r.room(id)

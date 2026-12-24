@@ -387,15 +387,13 @@ func TestAutoRestart(t *testing.T) {
 		c.mu.Lock()
 		c.meta.Started = true
 		c.writeLocked()
+		c.down = true
 		if c.proc != nil {
 			c.proc.stop()
 		}
 		c.mu.Unlock()
 	}
-	chatsMu.Lock()
-	chats, rooms = map[string]*Chat{}, map[string]*Chat{}
-	chatsMu.Unlock()
-	loadChats()
+	loadAgain()
 	if r.c = getChat("aaaaaaaa-2222-4333-8444-555555555555"); r.c == nil {
 		t.Fatal("not saved")
 	}
