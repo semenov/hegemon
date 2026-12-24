@@ -87,6 +87,16 @@ Over ssh, by the same user. All show an address to open on any device; the agent
 - **Antigravity's keyring**: it keeps the login in the system's keyring, and in a file where there's none, over ssh, or without D-Bus. That's from the texts in its program, not its documentation. If it asks to sign in again and again, it's this: signed in over ssh (a file), then run by the service (D-Bus is there).
 - PATH: Claude Code, Codex and `agy` go to `~/.local/bin`, OpenCode to `~/.opencode/bin`; the server looks there itself.
 
+## On a server that others use too (base, hgm-mr2buf, Dec 24)
+
+The user chose base.semenov.ai for the live trial; homebase's apps and their database are there. The role is `roles/hegemon` in `~/Dev/infra`, what it closes and why: `projects/hegemon.md` there.
+**Not on base yet**: written and tried in a virtual machine, waits for the user's yes. What was learned of our server on the way:
+
+- An ordinary user without any rights reaches more than one thinks: Postgres by its address in Docker's network, all that listens on 127.0.0.1. So a firewall for that user alone (nftables, `meta skuid`), without which their systemd doesn't start.
+- The program may be root's, `/usr/local/bin/hegemon`: `hegemon install` and going over to a new version work the same, and an agent can't replace it. `make linux HOST=...` isn't used then.
+- The server works with `NoNewPrivileges`, `ProtectProc=invisible`, a `/tmp` of its own and limits, put on `user@<uid>.service` and `user-<uid>.slice`. An agent that takes too much memory is killed alone, the server stays.
+- `su` and `sudo -u` land outside those limits. Inside: `systemd-run --user --machine=<user>@.host --pty bash` as root, no ssh key needed.
+
 ## Trying it
 
 - `tools/test-linux.sh`: the tests in a container, no systemd, no bubblewrap.
