@@ -25,6 +25,8 @@ could nudge Claude between a turn's end and the queue hearing of it (flaky `Test
 A turn that ended without a report is made old with `r.quiet()`.
 
 `TestParity` (`backend/parity_live_test.go`) goes through what Hegemon can do with a real agent, on scratch projects: what works with which is in `docs/parity.md`, with how to run it.
+**Which models** (the user, Dec 24: "no need to run all tests on the most expensive model, this goes for all agents"): `haiku`, `cx:gpt-6-luna`, `go:deepseek-v4.1-flash`, `ag:gemini-helium-medium` or `-low`; a dearer one only when
+the thing can't be checked without it. Antigravity's five hours run out quickly (over 70% gone on Dec 24): there only the probes that are really needed, one at a time, and look at `agy usage` first.
 Its binary has to be named `*.test`: else the guard hook runs it for every command of an agent (`selfCommand`).
 
 Debug launch args (Debug builds only): `-pairLink <link>`, `-openChat <id>|draft:<project>`,
