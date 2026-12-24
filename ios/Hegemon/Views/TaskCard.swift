@@ -22,13 +22,13 @@ struct TaskCard: View {
                     Text(project).font(.ui(13, .semibold)).foregroundStyle(Theme.violet).lineLimit(1)
                 }
                 if let title = task.title {
-                    Text(title).font(.ui(16, .semibold)).foregroundStyle(Theme.text).lineLimit(2)
+                    LinkedText(title, size: 16, weight: .semibold, links: false).foregroundStyle(Theme.text).lineLimit(2)
                         .accessibilityIdentifier("task.title")
                 } else if !task.text.isEmpty {
-                    Text(task.text).font(.ui(16, .medium)).foregroundStyle(Theme.text).lineLimit(3)
+                    LinkedText(task.text, size: 16, weight: .medium, links: false).foregroundStyle(Theme.text).lineLimit(3)
                 }
                 if let d = detail {
-                    Text(d).font(.ui(14)).foregroundStyle(task.status == .needsYou ? Theme.attention : Theme.muted)
+                    LinkedText(d, size: 14, links: false).foregroundStyle(task.status == .needsYou ? Theme.attention : Theme.muted)
                         .lineLimit(task.status == .needsYou ? 3 : 2)
                         .accessibilityIdentifier(task.status == .needsYou ? "task.skipped" : "task.detail")
                 }
@@ -79,7 +79,8 @@ struct TaskMeta: View {
             if !rest.isEmpty { Text(rest).foregroundStyle(Theme.faint) }
             Spacer(minLength: 8)
             if let k = task.key {
-                Text(k).font(.code(11.5)).foregroundStyle(Theme.faint).fixedSize()
+                TaskKey.label(k, size: 12.75).fixedSize()
+                    .accessibilityLabel(k)
                     .accessibilityIdentifier("task.key")
             }
             if grip {
@@ -215,7 +216,7 @@ struct TaskHistory: View {
                         Text(when(l, after: l.id > 0 ? list[l.id - 1].date : nil))
                             .font(.ui(12.5).monospacedDigit()).foregroundStyle(Theme.faint)
                             .frame(minWidth: 40, alignment: .leading)
-                        LinkedText(l.text).font(.ui(14.5)).foregroundStyle(l.color).lineLimit(4)
+                        LinkedText(l.text, size: 14.5).foregroundStyle(l.color).lineLimit(4)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }

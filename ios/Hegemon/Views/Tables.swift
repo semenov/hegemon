@@ -57,6 +57,7 @@ struct TableBlock: View {
         let font = head ? Fonts.ui(13, .semibold) : Fonts.ui(14)
         let code = Fonts.code(13)
         return plain.split(whereSeparator: { $0 == " " || $0 == "\n" }).map { w in
+            (TaskKey.ranges(in: String(w)).isEmpty ? 0 : 14 * Fonts.scale) + // its icon
             max((String(w) as NSString).size(withAttributes: [.font: font]).width,
                 (String(w) as NSString).size(withAttributes: [.font: code]).width)
         }.max().map { ceil($0) + 2 } ?? 0

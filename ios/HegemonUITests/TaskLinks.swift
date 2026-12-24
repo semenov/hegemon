@@ -7,7 +7,12 @@ final class TaskLinks: XCTestCase {
 
     override func setUp() { continueAfterFailure = false }
 
-    private func link(_ key: String, _ n: Int = 0) -> XCUIElement { app.links.matching(NSPredicate(format: "label ==[c] %@", key)).element(boundBy: n) }
+    /// The lowest on the screen: one higher up may be under the header.
+    private func link(_ key: String) -> XCUIElement {
+        let all = app.links.matching(NSPredicate(format: "label CONTAINS[c] %@", key))
+        _ = all.firstMatch.waitForExistence(timeout: 8)
+        return all.allElementsBoundByIndex.max { $0.frame.minY < $1.frame.minY } ?? all.firstMatch
+    }
 
     /// Opens a key's task, checks it's that one with these words on the page.
     private func open(_ l: XCUIElement, _ key: String, _ words: String, depth: Int = 1) {
@@ -40,7 +45,7 @@ final class TaskLinks: XCTestCase {
         XCTAssertTrue(app.buttons["tasks.open"].isHittable, "not in the chat")
         // One the app doesn't have; from its page on to others, and back step by step.
         open(link("hgm-oldabc"), "hgm-oldabc", "The oldest task")
-        let onPage = app.links.matching(NSPredicate(format: "label == 'hgm-m2xf7c'"))
+        let onPage = app.links.matching(NSPredicate(format: "label CONTAINS 'hgm-m2xf7c'"))
         open(onPage.element(boundBy: onPage.count - 1), "hgm-m2xf7c", "Своё хранилище", depth: 2)
         back()
         XCTAssertTrue(app.staticTexts["The oldest task"].firstMatch.isHittable, "not back on the page")
@@ -63,6 +68,40 @@ final class TaskLinks: XCTestCase {
         XCTAssertTrue(app.buttons["Copy hgm-r4wq8n"].waitForExistence(timeout: 3), "no menu")
     }
 
+    /// The keys look the same everywhere: screenshots of the list, all tasks, a project's, a page and the chat;
+    /// and the user's message with one copies clean (`simctl pbpaste`).
+    func testLook() throws {
+        guard let chat = ProcessInfo.processInfo.environment["TOWER_CHAT"] else { throw XCTSkip("TOWER_CHAT not set") }
+        app = XCUIApplication()
+        app.launch()
+        let count = app.buttons["today.Open"]
+        XCTAssertTrue(count.waitForExistence(timeout: 20))
+        sleep(2)
+        Tasks.shot(app, "key-chats")
+        count.tap()
+        sleep(2)
+        Tasks.shot(app, "key-all")
+        app.terminate()
+        app.launchArguments = ["-openChat", chat]
+        app.launch()
+        XCTAssertTrue(app.buttons["tasks.open"].waitForExistence(timeout: 20))
+        sleep(2)
+        let mine = app.textViews.matching(NSPredicate(format: "value BEGINSWITH 'What about'")).firstMatch
+        XCTAssertTrue(mine.waitForExistence(timeout: 5), "no message")
+        mine.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5)).press(forDuration: 1.2)
+        func item(_ name: String) -> XCUIElement { app.menuItems[name].firstMatch }
+        if item("Select All").waitForExistence(timeout: 3) { item("Select All").tap() }
+        XCTAssertTrue(item("Copy").waitForExistence(timeout: 4))
+        Tasks.shot(app, "key-copy")
+        item("Copy").tap()
+        app.buttons["tasks.open"].tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "task.row").firstMatch.waitForExistence(timeout: 5))
+        sleep(1)
+        app.swipeUp()
+        sleep(1)
+        Tasks.shot(app, "key-list")
+    }
+
     /// SwiftUI's own texts: the user's message, the history, a new task's text, where a tap beside the key
     /// still edits. And a command with a key in it is copied whole, as before.
     func testPlainTexts() throws {
@@ -77,11 +116,11 @@ final class TaskLinks: XCTestCase {
         app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 260, dy: site.midY - 61)).tap()
         Tasks.shot(app, "link-command")
         XCTAssertFalse(app.buttons["task.back"].waitForExistence(timeout: 1), "the command opened a task")
-        let mine = app.links.matching(NSPredicate(format: "label == 'hgm-uuzmj6'")).allElementsBoundByIndex.min { $0.frame.minY < $1.frame.minY }!
+        let mine = app.links.matching(NSPredicate(format: "label CONTAINS 'hgm-uuzmj6'")).allElementsBoundByIndex.min { $0.frame.minY < $1.frame.minY }!
         open(mine, "hgm-uuzmj6", "Сообщать Claude", depth: 3)
         back()
         open(link("hgm-oldabc"), "hgm-oldabc", "The oldest task")
-        let history = app.links.matching(NSPredicate(format: "label == 'hgm-r4wq8n'")).allElementsBoundByIndex.max { $0.frame.minY < $1.frame.minY }!
+        let history = app.links.matching(NSPredicate(format: "label CONTAINS 'hgm-r4wq8n'")).allElementsBoundByIndex.max { $0.frame.minY < $1.frame.minY }!
         open(history, "hgm-r4wq8n", "Напоминания на часах", depth: 2)
         back(); back()
         app.buttons["tasks.open"].tap()

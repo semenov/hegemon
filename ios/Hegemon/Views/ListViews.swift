@@ -738,8 +738,7 @@ struct ChatRow: View {
                     }
                     RowTime(date: chat.updated)
                 }
-                Text(subtitle)
-                    .font(.ui(14.5 * Self.k))
+                LinkedText(subtitle, size: 14.5 * Self.k, links: false)
                     .foregroundStyle(chat.waiting == true ? Theme.attention : unread ? Theme.text.opacity(0.85) : Theme.muted)
                     // Always two lines' room: a step's description often takes two, "Thinking…"
                     // one, and the row changing height as Claude works shook the list.

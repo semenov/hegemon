@@ -321,6 +321,12 @@
     task's text, result and history. `TaskKey.link` marks it as `hgm:<key>`; the text sets `TaskLinks.tapped` (an object in the
     environment: a closure there would redraw every text), and `.taskLinks(chat)` on the screen opens the page over it, so Back is
     where the tap was. Pages open over pages, not pushed: `TaskSessionView` drops its chat once it's covered.
+    - Its look, one everywhere (the user, Dec 24: a color and maybe an icon): ◆ and the key in JetBrains Mono, violet, no underline;
+      `TaskKey.label` alone (cards, headers), `LinkedText` in SwiftUI texts (titles, previews, history), `SelectableText` where the text can
+      be selected, `TaskKey.link` in answers. The color and icon weren't said: violet is the tasks' own and no state has it, the diamond is
+      the app icon's. Compared with ◇ and # in `tools/task-key-drafts/icons.jpg` (`-demoKeyIcon <character>`, Debug).
+      The icon must be a character of the font: a picture (`NSTextAttachment`) in a text view crashed the app when a key was held (UIKit's drag
+      code), and SwiftUI's Copy then left no plain text. The diamond carries `.taskMark`, and `Clipboard` leaves it out.
     - `code` that is only the key is a link; a key inside a longer one (a command) isn't, a tap still copies it whole. Held: Open, Copy.
       Not links: tool cards' output, code blocks, thinking, cards.
     - Not in the chat's lists (another project's, or past the last 30 done): fetched, kept in `ChatModel.found`; an unfinished one is

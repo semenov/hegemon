@@ -135,8 +135,9 @@ struct TaskSessionView: View {
             ToolbarItem(placement: .principal) {
                 VStack(spacing: 1) {
                     Text(todo?.title ?? todo?.text ?? "Session").font(.ui(15, .semibold)).foregroundStyle(Theme.text)
-                    Text(["Session", todo?.key].compactMap { $0 }.joined(separator: " · "))
-                        .font(.ui(11)).foregroundStyle(Theme.muted)
+                    (Text("Session").foregroundStyle(Theme.muted)
+                        + (todo?.key.map { Text(" · ").foregroundStyle(Theme.muted) + TaskKey.label($0, size: 11.5) } ?? Text("")))
+                        .font(.ui(11))
                 }
                 .lineLimit(1)
                 .padding(.horizontal, 16)

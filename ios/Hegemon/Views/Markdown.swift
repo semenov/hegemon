@@ -375,11 +375,15 @@ enum Prose {
                 attrs[.inlineCode] = true
             }
             if intent.contains(.strikethrough) { attrs[.strikethroughStyle] = 1 }
-            if let url = run.link { attrs[.link] = url }
+            if let url = run.link {
+                attrs[.link] = url
+                attrs[.foregroundColor] = link
+                attrs[.underlineStyle] = NSUnderlineStyle.single.rawValue
+            }
             attrs[.font] = f
             out.append(NSAttributedString(string: str, attributes: attrs))
         }
-        TaskKey.link(out)
+        TaskKey.link(out, size: codeSize.map { $0 + 1 } ?? font.pointSize / Fonts.scale)
         return out
     }
 }
@@ -484,7 +488,12 @@ extension NSAttributedString.Key {
 enum Clipboard {
     private enum Kind: Equatable { case para, bullet, number, heading(Int) }
 
-    static func render(_ s: NSAttributedString) -> (plain: String, html: String) {
+    static func render(_ marked: NSAttributedString) -> (plain: String, html: String) {
+        // Without the diamonds of the task keys.
+        let s = NSMutableAttributedString(attributedString: marked)
+        s.enumerateAttribute(.taskMark, in: NSRange(location: 0, length: s.length), options: .reverse) { v, r, _ in
+            if v != nil { s.deleteCharacters(in: r) }
+        }
         let ns = s.string as NSString
         var plain: [String] = []
         var html = "<meta charset=\"utf-8\">"
@@ -588,7 +597,7 @@ struct RichText: UIViewRepresentable {
         v.textContainerInset = .zero
         v.textContainer.lineFragmentPadding = 0
         v.tintColor = UIColor(Theme.accent)
-        v.linkTextAttributes = [.foregroundColor: UIColor(Theme.link), .underlineStyle: NSUnderlineStyle.single.rawValue]
+        v.linkTextAttributes = [:] // as Prose sets them: a task's key looks other than a link
         v.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         v.setContentHuggingPriority(.defaultLow, for: .horizontal)
         return v

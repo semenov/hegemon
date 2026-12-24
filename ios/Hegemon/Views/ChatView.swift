@@ -578,11 +578,7 @@ struct UserBubble: View {
                     .accessibilityIdentifier("message.secret")
                 }
                 if let t = item.text, !t.isEmpty {
-                    LinkedText(t)
-                        .font(.ui(16.5))
-                        .lineSpacing(3)
-                        .foregroundStyle(Theme.text)
-                        .textSelection(.enabled)
+                    SelectableText(text: t, size: 16.5, spacing: 3)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 10)
                         .background(Theme.userBubble, in: .rect(cornerRadius: 20, style: .continuous))
@@ -686,7 +682,7 @@ struct NoticeRow: View {
         let error = item.state == "error"
         return HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: error ? "exclamationmark.triangle" : "info.circle").font(.ui(12))
-            LinkedText(item.text ?? "").font(.ui(13.5)).textSelection(.enabled)
+            SelectableText(text: item.text ?? "", size: 13.5, color: error ? Theme.red : Theme.muted)
         }
         .foregroundStyle(error ? Theme.red : Theme.muted)
         .frame(maxWidth: .infinity, alignment: error ? .leading : .center)

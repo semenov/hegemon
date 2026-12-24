@@ -22,45 +22,126 @@ enum TaskKey {
         url.scheme?.lowercased() == scheme ? String(url.absoluteString.dropFirst(scheme.count + 1)) : nil
     }
 
+    // How a key looks, the same everywhere (the user, Dec 24): a diamond, as in the app's icon, then the
+    // key in the code font, violet. Violet is the tasks' own (their capsule by the composer) and no state
+    // has it; no underline, the diamond tells it from a link.
+    // The diamond is a character of JetBrains Mono, not a picture: with an attachment in a text view,
+    // holding the key crashed in UIKit's drag code.
+    static let color = Theme.violet
+    #if DEBUG
+    static let symbol = UserDefaults.standard.string(forKey: "demoKeyIcon") ?? "\u{25C6}" // -demoKeyIcon <character>, to compare
+    #else
+    static let symbol = "\u{25C6}"
+    #endif
+
+    /// The diamond and the key in a text of this size: their font sizes, the gap between, and how far
+    /// the diamond is lifted to the middle of the key's letters.
+    private static func look(_ text: CGFloat) -> (icon: CGFloat, key: CGFloat, gap: CGFloat, lift: CGFloat) {
+        let key = text * 0.9, icon = key * 1.05
+        return (icon, key, text * 0.25 * Fonts.scale, (Fonts.code(key).capHeight - Fonts.code(icon).capHeight) / 2)
+    }
+
+    /// The key by itself: a card's last line, a header.
+    static func label(_ key: String, size: CGFloat) -> Text {
+        let l = look(size)
+        return (Text(symbol).font(.code(l.icon)).kerning(l.gap).baselineOffset(l.lift) + Text(key).font(.code(l.key))).foregroundStyle(color)
+    }
+
     /// Links the keys in a text for a text view. Not those in another link, nor inside a longer `code`
-    /// (a command: a tap copies all of it).
-    static func link(_ s: NSMutableAttributedString) {
-        let all = NSRange(location: 0, length: s.length)
-        for r in ranges(in: s.string) {
+    /// (a command: a tap copies all of it). The diamond is left out when copied (`Clipboard`).
+    static func link(_ s: NSMutableAttributedString, size: CGFloat) {
+        let all = NSRange(location: 0, length: s.length), l = look(size)
+        for r in ranges(in: s.string).reversed() {
             var span = NSRange()
             if s.attribute(.link, at: r.location, effectiveRange: nil) != nil { continue }
             if s.attribute(.inlineCode, at: r.location, longestEffectiveRange: &span, in: all) != nil, span != r { continue }
             s.removeAttribute(.inlineCode, range: r)
-            s.addAttribute(.link, value: url((s.string as NSString).substring(with: r)), range: r)
+            s.removeAttribute(.backgroundColor, range: r)
+            s.addAttributes([.link: url((s.string as NSString).substring(with: r)), .foregroundColor: UIColor(color),
+                             .font: Fonts.code(l.key)], range: r)
+            var at = s.attributes(at: r.location, effectiveRange: nil)
+            at[.font] = Fonts.code(l.icon)
+            at[.kern] = l.gap
+            at[.baselineOffset] = l.lift
+            at[.taskMark] = true
+            s.insert(NSAttributedString(string: symbol, attributes: at), at: r.location)
         }
     }
 
-    /// The same for a SwiftUI Text.
-    static func link(_ a: AttributedString) -> AttributedString {
+    /// The same as a SwiftUI Text; `links`: the keys can be tapped.
+    static func text(_ a: AttributedString, size: CGFloat, links: Bool = true) -> Text {
         let s = String(a.characters)
-        var out = a
+        var out = Text(""), done = a.startIndex
         for r in ranges(in: s) {
             guard let r = Range(r, in: s) else { continue }
-            let from = out.index(out.startIndex, offsetByCharacters: s.distance(from: s.startIndex, to: r.lowerBound))
-            let range = from..<out.index(from, offsetByCharacters: s.distance(from: r.lowerBound, to: r.upperBound))
-            let runs = out[range].runs
-            if runs.contains(where: { $0.link != nil }) { continue }
-            if let run = out.runs[from].inlinePresentationIntent, run.contains(.code), out.runs[from].range != range { continue }
-            out[range].link = url(String(s[r]))
-            out[range].foregroundColor = Theme.link
-            out[range].underlineStyle = .single
+            let from = a.index(a.startIndex, offsetByCharacters: s.distance(from: s.startIndex, to: r.lowerBound))
+            let to = a.index(from, offsetByCharacters: 10)
+            let range = from..<to
+            if a[range].runs.contains(where: { $0.link != nil }) { continue }
+            if let run = a.runs[from].inlinePresentationIntent, run.contains(.code), a.runs[from].range != range { continue }
+            let key = String(s[r])
+            out = out + Text(AttributedString(a[done..<from]))
+            if links {
+                var k = AttributedString(key)
+                k.link = url(key)
+                k.foregroundColor = color
+                k.font = .code(look(size).key)
+                out = out + label("", size: size) + Text(k)
+            } else {
+                out = out + label(key, size: size)
+            }
+            done = to
         }
-        return out
+        return out + Text(AttributedString(a[done...]))
     }
 }
 
-/// Plain text with its task keys as links.
+extension NSAttributedString.Key {
+    /// The diamond before a task's key in a text view.
+    static let taskMark = NSAttributedString.Key("hegemon.taskMark")
+}
+
+/// Plain text with its task keys marked, and as links unless it's a row or a card with a tap of its own.
 struct LinkedText: View {
     let text: String
-    init(_ text: String) { self.text = text }
+    let size: CGFloat
+    let weight: Font.Weight
+    let links: Bool
+    init(_ text: String, size: CGFloat, weight: Font.Weight = .regular, links: Bool = true) {
+        (self.text, self.size, self.weight, self.links) = (text, size, weight, links)
+    }
 
     var body: some View {
-        if TaskKey.ranges(in: text).isEmpty { Text(text) } else { Text(TaskKey.link(AttributedString(text))) }
+        Group {
+            if TaskKey.ranges(in: text).isEmpty { Text(text) } else { TaskKey.text(AttributedString(text), size: size, links: links) }
+        }
+        .font(.ui(size, weight))
+    }
+}
+
+/// Text that can be selected, its task keys marked. With a key in it it's a text view, as answers are: the
+/// system's Copy of a SwiftUI Text would take the diamond too.
+struct SelectableText: View {
+    let text: String
+    let size: CGFloat
+    var color = Theme.text
+    var spacing: CGFloat = 0
+
+    var body: some View {
+        if TaskKey.ranges(in: text).isEmpty {
+            Text(text).font(.ui(size)).lineSpacing(spacing).foregroundStyle(color).textSelection(.enabled)
+        } else {
+            RichText(attributed: attributed, hugs: true)
+                .alignmentGuide(.firstTextBaseline) { _ in Fonts.ui(size).ascender }
+        }
+    }
+
+    private var attributed: NSAttributedString {
+        let p = NSMutableParagraphStyle()
+        p.lineSpacing = spacing
+        let s = NSMutableAttributedString(string: text, attributes: [.font: Fonts.ui(size), .foregroundColor: UIColor(color), .paragraphStyle: p])
+        TaskKey.link(s, size: size)
+        return s
     }
 }
 

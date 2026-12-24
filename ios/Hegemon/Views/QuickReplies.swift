@@ -116,11 +116,14 @@ struct QuestionBlock: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(TaskKey.link(MD.inline(question, codeSize: 15)))
-                .font(.ui(17, .medium))
-                .foregroundStyle(Theme.text)
+            Group {
+                if TaskKey.ranges(in: question).isEmpty {
+                    Text(MD.inline(question, codeSize: 15)).font(.ui(17, .medium)).foregroundStyle(Theme.text).textSelection(.enabled)
+                } else { // as SelectableText
+                    RichText(attributed: Prose.inline(question, font: Fonts.ui(17, .medium), color: Prose.text, para: NSParagraphStyle(), codeSize: 15), hugs: true)
+                }
+            }
                 .fixedSize(horizontal: false, vertical: true)
-                .textSelection(.enabled)
                 .padding(.leading, 14)
                 .overlay(alignment: .leading) { Capsule().fill(Theme.aurora).frame(width: 3) }
             if !replies.isEmpty {

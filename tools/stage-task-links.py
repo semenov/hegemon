@@ -11,7 +11,9 @@ done('oldabc','The oldest task',now-60*day,'It went on in `hgm-m2xf7c`, see also
 f=S+'chats/aaaaaaaa-1111-4222-8333-444444444444.json'; c=json.load(open(f))
 ts=time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime(now/1000-3600))
 t=lambda i,kind,text,**k: dict(id=i,kind=kind,text=text,ts=ts,state='done',**k)
-c['items']+=[dict(t('k1','user','What about hgm-uuzmj6?'),state='sent'),
+c['items']+=[dict(t('k4','user','A longer message of mine that wraps over a few lines, with hgm-r4wq8n in the middle of it and hgm-oldabc at its end'),state='sent'),
+ dict(id='k5',kind='notice',ts=ts,text='A notice about hgm-uuzmj6'),
+ dict(t('k1','user','What about hgm-uuzmj6?'),state='sent'),
  t('k2','text','The fix is in the task list as hgm-uuzmj6 and will start on its own.\n\n- another project: `hgm-r4wq8n`\n- long done: **hgm-oldabc**\n- nowhere: HGM-ZZZZZZ\n- a command: `git log --grep hgm-uuzmj6`\n- a link: [the site](https://example.com)\n\n| Task | State |\n|---|---|\n| hgm-m2xf7c | done |\n| `hgm-xtz35c` | open |'),
  dict(id='k3',kind='turn',ts=ts,duration_ms=9000)]
 json.dump(c,open(f,'w'),ensure_ascii=False)

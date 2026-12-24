@@ -384,7 +384,7 @@ private struct TaskDetails: View {
             Capsule().fill(t.edge).frame(width: 4)
             VStack(alignment: .leading, spacing: 7) {
                 if let title = t.title {
-                    Text(title).font(.ui(21, .semibold)).foregroundStyle(Theme.text)
+                    LinkedText(title, size: 21, weight: .semibold).foregroundStyle(Theme.text)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 TaskMeta(task: t)
@@ -416,7 +416,7 @@ private struct TaskDetails: View {
                 .accessibilityIdentifier("task.edit")
                 .onAppear { focused = true }
         } else if !t.text.isEmpty {
-            LinkedText(t.text).font(.ui(16.5)).lineSpacing(3).foregroundStyle(Theme.text)
+            LinkedText(t.text, size: 16.5).lineSpacing(3).foregroundStyle(Theme.text)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
@@ -548,7 +548,7 @@ private struct TaskDetails: View {
     private func said(_ title: String, _ s: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title).font(.ui(13.5, .medium)).foregroundStyle(Theme.muted)
-            LinkedText(s).font(.ui(15)).foregroundStyle(Theme.text).textSelection(.enabled)
+            SelectableText(text: s, size: 15)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
