@@ -9,7 +9,7 @@ import CryptoKit
 /// The Mac pushes everything (list, snapshots, events) over the encrypted channel; this applies it.
 @MainActor @Observable
 final class AppStore {
-    enum Connection: Equatable { case online, connecting, offline(String) }
+    enum Connection: Equatable { case online, connecting, offline(Trouble) }
 
     var mac: PairedMac? = Macs.current
     var connection: Connection = .connecting
@@ -53,6 +53,10 @@ final class AppStore {
     @ObservationIgnored private var healthTask: Task<Void, Never>?
     @ObservationIgnored private var open: [String: WeakChat] = [:]
     @ObservationIgnored private var active = false
+    /// Since when there's no connection, while the app is open.
+    @ObservationIgnored private var lostAt: Date?
+    /// Most losses pass by themselves in seconds (the server going over to a new version, another network): until then it's only "Connecting".
+    private static let patience = 7.0
 
     private struct WeakChat { weak var model: ChatModel? }
 
@@ -74,6 +78,10 @@ final class AppStore {
                     }
                 }
             }
+        }
+        if !active { // back from the background: at once, not after the pause it was in, and what was wrong then may be over
+            stopReconnecting()
+            if case .offline(let t) = connection, t != .removed { connection = .connecting }
         }
         active = true
         reconnect()
@@ -97,26 +105,36 @@ final class AppStore {
     /// Subscribes again (list and open chats), retrying until it works while the app is active.
     func reconnect() {
         guard reconnectTask == nil else { return }
+        if lostAt == nil { lostAt = .now }
         reconnectTask = Task { [weak self] in
             var delay = 0.5
             while let self, self.active, !Task.isCancelled {
                 do {
                     try await self.subscribeAll()
-                    self.connection = .online
+                    guard !Task.isCancelled else { return }
+                    self.lostAt = nil
+                    withAnimation(.snappy) { self.connection = .online }
                     break
                 } catch {
-                    if case RelayConnection.RelayError.notPaired = error {
-                        self.connection = .offline(error.localizedDescription)
-                        break
+                    guard !Task.isCancelled else { return } // another connection by now
+                    let trouble = Trouble(error)
+                    if trouble == .removed || Date.now.timeIntervalSince(self.lostAt ?? .now) >= Self.patience {
+                        withAnimation(.snappy) { self.connection = .offline(trouble) } // stays while it goes on trying
                     }
-                    self.connection = .offline(error.localizedDescription)
+                    if trouble == .removed { break }
                     try? await Task.sleep(for: .seconds(delay))
                     delay = min(delay * 2, 8)
-                    if self.connection != .online { self.connection = .connecting }
                 }
             }
+            guard !Task.isCancelled else { return }
             self?.reconnectTask = nil
         }
+    }
+
+    private func stopReconnecting() {
+        reconnectTask?.cancel()
+        reconnectTask = nil
+        lostAt = nil
     }
 
     private func subscribeAll() async throws {
@@ -481,6 +499,8 @@ final class AppStore {
         #endif
         conn = nil
         listenTask?.cancel()
+        stopReconnecting()
+        connection = .connecting
         mac = m
         chats = []
         macList = nil
@@ -508,6 +528,7 @@ final class AppStore {
         Macs.remove(mac.id)
         conn = nil
         listenTask?.cancel()
+        stopReconnecting()
         self.mac = nil
         chats = []
         macList = nil

@@ -6,7 +6,10 @@ import VisionKit
 /// device" on a device tied already). The app on the Mac where the server runs ties itself (ThisMac).
 struct PairView: View {
     @Environment(AppStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
     var link: PairLink?
+    /// A computer this device was taken off: a panel over the list then, about a new code only.
+    var again: PairedMac?
     @State private var typed = ""
     @State private var connecting: String? // the computer's name, "" while it isn't known
     @State private var error: String?
@@ -23,18 +26,26 @@ struct PairView: View {
           ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 Beacon(mode: connecting != nil ? .working : .idle, size: 16)
-                Text("Hegemon")
-                    .font(.ui(40, .bold))
-                    .foregroundStyle(Theme.text)
-                Text(tr("Chat with the agents on your computer: Claude Code, Codex, OpenCode, Antigravity.",
-                        "Чат с агентами на вашем компьютере: Claude Code, Codex, OpenCode, Antigravity."))
-                    .font(.ui(17)).foregroundStyle(Theme.muted).lineSpacing(3)
-                VStack(alignment: .leading, spacing: 14) {
-                    step(1, install)
-                    step(2, point)
+                if let again {
+                    Text(tr("Connect again", "Подключить заново"))
+                        .font(.ui(28, .bold)).foregroundStyle(Theme.text)
+                    Text(LocalizedStringKey(newCode(again.name)))
+                        .font(.ui(16)).foregroundStyle(Theme.muted).lineSpacing(3)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    Text("Hegemon")
+                        .font(.ui(40, .bold))
+                        .foregroundStyle(Theme.text)
+                    Text(tr("Chat with the agents on your computer: Claude Code, Codex, OpenCode, Antigravity.",
+                            "Чат с агентами на вашем компьютере: Claude Code, Codex, OpenCode, Antigravity."))
+                        .font(.ui(17)).foregroundStyle(Theme.muted).lineSpacing(3)
+                    VStack(alignment: .leading, spacing: 14) {
+                        step(1, install)
+                        step(2, point)
+                    }
+                    .padding(.vertical, 4)
+                    .fixedSize(horizontal: false, vertical: true)
                 }
-                .padding(.vertical, 4)
-                .fixedSize(horizontal: false, vertical: true)
 
                 #if targetEnvironment(macCatalyst)
                 if thisMac != nil, connecting == nil {
@@ -105,7 +116,7 @@ struct PairView: View {
             while !Task.isCancelled {
                 if connecting == nil, thisMac == nil || !ThisMac.forgotten, let l = await ThisMac.link() {
                     thisMac = l
-                    if !ThisMac.forgotten, link == nil, error == nil { start(l) }
+                    if !ThisMac.forgotten, link == nil, error == nil, again == nil || again?.id == l.macID { start(l) }
                 }
                 try? await Task.sleep(for: .seconds(4))
             }
@@ -130,6 +141,16 @@ struct PairView: View {
         #else
         tr("Point the camera at the code it shows, or type its digits. `hegemon pair` there gives a new one, and so does a device that's connected already: Settings, Devices.",
            "Наведите камеру на код, который он покажет, или введите цифры. Новый код даёт `hegemon pair` на нём или уже подключённое устройство: «Настройки», «Устройства».")
+        #endif
+    }
+
+    private func newCode(_ name: String) -> String {
+        #if targetEnvironment(macCatalyst)
+        tr("Run `hegemon pair` on \(name) and type the digits it shows. A device that's connected gives a code too: Settings, Devices.",
+           "Запустите `hegemon pair` на \(name) и введите цифры, которые он покажет. Код даёт и подключённое устройство: «Настройки», «Устройства».")
+        #else
+        tr("Run `hegemon pair` on \(name), then point the camera at the code it shows or type its digits. A device that's connected gives a code too: Settings, Devices.",
+           "Запустите `hegemon pair` на \(name), затем наведите камеру на код, который он покажет, или введите цифры. Код даёт и подключённое устройство: «Настройки», «Устройства».")
         #endif
     }
 
@@ -211,6 +232,7 @@ struct PairView: View {
             do {
                 try await work()
                 Haptics.done()
+                if again != nil { dismiss() }
             } catch {
                 self.error = error.localizedDescription
             }

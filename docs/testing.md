@@ -22,6 +22,8 @@ PORT=18471 DATA_DIR=$S/data MAIL_FILE=$S/letter.txt PUBLIC_URL=http://127.0.0.1:
 ```
 
 `Connecting` (`testFirst`, `testDigits`, `testDevices`, `testEmail`) goes through it, with `TOWER_RELAY`, `TOWER_DIGITS` (from `hegemon pair --no-wait`), `TOWER_OTHER`, `TOWER_RU`, `TOWER_SHOTS`.
+`Connecting/testWhy` (why there's no connection, connecting a removed device again) needs `tools/break-connection.sh <dir> <port> <sim>` beside it, with `relayd` and `hegemon` built into `<dir>`:
+it starts both, ties the simulator, and stops, starts and revokes what the test asks for; `TOWER_SHOTS=<dir>/shots`, `TOWER_RELAY=ws://127.0.0.1:<port>`; `touch <dir>/stop` ends it.
 Debug arguments: `-demoScreen devices|add|account` opens that screen alone, `-demoPanel devices|account` with `-demoSettings YES` from the settings, `-demoCode YES` logs the check of the exchange.
 The Mac app on the same Mac ties itself to the *real* server: try it in a copy with another bundle id. `CFFIXED_USER_HOME` moves its files but not its settings, they land in the real
 `~/Library/Preferences` under that id: `defaults delete <id>` afterwards.

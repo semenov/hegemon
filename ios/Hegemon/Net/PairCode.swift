@@ -84,7 +84,10 @@ struct PairCode: Equatable, Sendable {
     func link(relay: String = Macs.newRelay) async throws -> PairLink {
         let base = relay.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         guard let ask = URL(string: base.replacingOccurrences(of: "ws", with: "http", options: .anchored) + "/v1/code/" + room) else { throw Self.wrong }
-        let (data, answer) = try await URLSession.shared.data(for: URLRequest(url: ask, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15))
+        let data: Data, answer: URLResponse
+        do {
+            (data, answer) = try await URLSession.shared.data(for: URLRequest(url: ask, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15))
+        } catch { throw RelayConnection.plain(error) }
         switch (answer as? HTTPURLResponse)?.statusCode {
         case 200: break
         case 429: throw RelayConnection.RelayError.refused(tr("Too many tries. Wait a minute.", "Слишком много попыток. Подождите минуту."))
@@ -121,7 +124,7 @@ struct PairCode: Equatable, Sendable {
             }
         } catch {
             if socket.closeCode == 4404 { throw RelayConnection.RelayError.offline }
-            throw error
+            throw RelayConnection.plain(error)
         }
     }
 }

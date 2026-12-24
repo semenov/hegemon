@@ -73,9 +73,7 @@ removed on the computer or on the phone goes from both lists.
 
 - The first screen says to install Hegemon on a computer (since Dec 24), but there's nothing to install yet: no page with a download. The Mac app connects by itself when the server runs there.
 - ~~A `hegemon://` link opened while a computer is connected switched at once, without a question.~~ Asks since Dec 24.
-- **The list and the settings don't say why there's no connection.** `Store.connection` carries the text ("The Mac is offline: it's asleep…", "This phone isn't paired any more",
-  `Net/Relay.swift:47-52`), but `ConnectionBadge` (`Views/ListViews.swift:947`) and `SettingsSheet.swift:190` say only "Offline". A phone that
-  was removed on the computer stays so for good, with no way on but Settings, Forget this Mac. (On the task list: hgm-pzmmwz.)
+- ~~The list and the settings don't say why there's no connection.~~ They do since Dec 24, and a device taken off the computer's list can be connected again (`docs/devices.md`).
 - Several computers: the app already keeps a list and which one is current (`Macs.all`, `select`, `Net/Macs.swift`), but there's no screen for it, `AppStore.mac` is
   one, and after `Forget` it doesn't go to the next. A notification names its computer too since Dec 24 (`mac` in its `userInfo`), but a tap doesn't
   look at it yet: it opens the chat on the current one.
@@ -194,7 +192,7 @@ and takes the code pasted back. `opencode auth login`'s help doesn't say how it 
 1. ~~The Mac's parts of the server in one place (hgm-tgejxr).~~ Done Dec 24, see Linux above.
 2. Notifications through the relay, with the kind of phone and the computer's ID (hgm-bxu8rx): done Dec 24.
 3. The sign-in by email, the code for a phone, the list of devices in the app, the relay's limits (hgm-m6v72z): built Dec 24 (`docs/devices.md`). Left: Resend's key, then a real letter, then perhaps `SIGNIN_REQUIRED`.
-4. Why there's no connection, and what to do about it (hgm-pzmmwz).
+4. ~~Why there's no connection, and what to do about it (hgm-pzmmwz).~~ Done Dec 24.
 5. Versions: both sides say theirs and what they can do; "Update the computer" or "Update the app" instead of "once it restarts". Early, since it only helps the versions that come after it.
 6. Installing with one command: a signed, notarized build, the LaunchAgent, then the email. And a way to update: at the least the server says a newer one is out.
 7. The first launch: the texts of the first screen, the agents, the folder of projects chosen (the guarded ones too), the first project.

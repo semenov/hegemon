@@ -12,6 +12,7 @@ struct SettingsSheet: View {
     @State private var agents = false
     @State private var devices = false
     @State private var account = false
+    @State private var again = false
     @State private var tied: DeviceList?
 
     var body: some View {
@@ -26,7 +27,7 @@ struct SettingsSheet: View {
                 } else {
                     Text(store.connection == .online && store.listLoaded
                          ? tr("The server on your Mac is from before the settings. They show up here once it restarts.", "На Маке сервер ещё без настроек. Они появятся здесь, когда он перезапустится.")
-                         : tr("The settings are kept on your Mac. They show up here once it's connected.", "Настройки хранятся на Маке. Они появятся здесь, когда он подключится."))
+                         : tr("The settings are kept on \(store.mac?.name ?? ""). They show up here once there's a connection.", "Настройки хранятся на \(store.mac?.name ?? ""). Они появятся здесь, когда будет связь."))
                         .font(.ui(15)).foregroundStyle(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("settings.none")
@@ -43,6 +44,7 @@ struct SettingsSheet: View {
         .presentationDragIndicator(.visible)
         .presentationBackground(Theme.surface)
         .presentationCornerRadius(28)
+        .connectAgain($again, store)
         .alert(tr("Couldn't save it", "Не удалось сохранить"), isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
             Button("OK") {}
         } message: {
@@ -194,6 +196,10 @@ struct SettingsSheet: View {
                     .font(.ui(14)).foregroundStyle(store.connection == .online ? Theme.green : Theme.muted)
             }
             .padding(.horizontal, 16).frame(minHeight: 50)
+            if case .offline(let trouble) = store.connection {
+                divider
+                OfflineNote(trouble: trouble, name: store.mac?.name ?? "") { again = true }
+            }
             divider
             Button { Haptics.tap(); agents = true } label: {
                 HStack(spacing: 12) {

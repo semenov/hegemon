@@ -40,16 +40,18 @@ actor RelayConnection {
     }
 
     enum RelayError: LocalizedError, Equatable {
-        case offline, notPaired, refused(String), protocolError(String), timeout, connectionLost
+        case offline, notPaired, refused(String), protocolError(String), timeout, connectionLost, noInternet, noRelay
 
         var errorDescription: String? {
             switch self {
-            case .offline: tr("The Mac is offline: it's asleep, or `hegemon serve` isn't running.", "Мак не в сети: он спит, или не запущен `hegemon serve`.")
-            case .notPaired: tr("This device isn't connected to the computer any more. Forget it in the settings and connect again with a new code.", "Это устройство больше не подключено к компьютеру. Забудьте его в настройках и подключитесь снова по новому коду.")
+            case .offline: tr("The computer is offline: it's asleep, or Hegemon isn't running on it.", "Компьютер не в сети: он спит, или на нём не запущен Hegemon.")
+            case .notPaired: tr("This device isn't connected to the computer any more. Connect it again from the settings, with a new code.", "Это устройство больше не подключено к компьютеру. Подключите его заново в настройках, по новому коду.")
             case .refused(let why): ServerText.show(why)
             case .protocolError(let why): tr("Connection error: \(why)", "Ошибка соединения: \(ServerText.russian(why))")
-            case .timeout: tr("The Mac didn't answer in time.", "Мак не ответил вовремя.")
-            case .connectionLost: tr("Lost the connection to the Mac.", "Соединение с Маком потеряно.")
+            case .timeout: tr("The computer didn't answer in time.", "Компьютер не ответил вовремя.")
+            case .connectionLost: tr("Lost the connection to the computer.", "Соединение с компьютером потеряно.")
+            case .noInternet: tr("There's no internet on this device.", "На этом устройстве нет интернета.")
+            case .noRelay: tr("Hegemon's server doesn't answer. Check the internet on this device, and the VPN if there is one.", "Сервер Hegemon не отвечает. Проверьте интернет на этом устройстве и VPN, если он включён.")
             }
         }
     }
@@ -107,7 +109,9 @@ actor RelayConnection {
     var isConnected: Bool { socket != nil && sendKey != nil }
 
     /// Connects now if it isn't connected (for subscriptions, which need a live socket).
-    func connectIfNeeded() async throws { try await ensureConnected() }
+    func connectIfNeeded() async throws {
+        do { try await ensureConnected() } catch { throw Self.plain(error) }
+    }
 
     // MARK: Requests
 
@@ -151,8 +155,15 @@ actor RelayConnection {
     }
 
     /// iOS's own wording ("Software caused connection abort") means nothing to the user.
-    private static func plain(_ error: Error) -> Error {
-        error is URLError || (error as NSError).domain == NSPOSIXErrorDomain ? RelayError.connectionLost : error
+    static func plain(_ error: Error) -> Error {
+        if let e = error as? URLError {
+            switch e.code {
+            case .notConnectedToInternet, .dataNotAllowed, .internationalRoamingOff: return RelayError.noInternet
+            case .cannotConnectToHost, .cannotFindHost, .dnsLookupFailed, .timedOut, .badServerResponse, .secureConnectionFailed: return RelayError.noRelay
+            default: return RelayError.connectionLost
+            }
+        }
+        return (error as NSError).domain == NSPOSIXErrorDomain ? RelayError.connectionLost : error
     }
 
     private static func brief(_ error: Error) -> String {
@@ -461,8 +472,11 @@ actor RelayConnection {
     static func pair(_ link: PairLink, phoneName: String) async throws -> PairedMac {
         let had = Keychain.get("phone-key." + link.macID).flatMap { try? Curve25519.KeyAgreement.PrivateKey(rawRepresentation: $0) }
         let phone = had ?? Curve25519.KeyAgreement.PrivateKey()
-        let opened = try await handshake(relay: link.relay, macID: link.macID, macKey: link.macKey, phone: phone,
+        let opened: Opened
+        do {
+            opened = try await handshake(relay: link.relay, macID: link.macID, macKey: link.macKey, phone: phone,
                                          pairing: Pairing(secret: link.secret, name: phoneName))
+        } catch { throw plain(error) }
         opened.socket.close()
         let mac = PairedMac(id: link.macID, name: link.name, kind: .relay, relay: link.relay, macKey: link.macKey)
         guard Keychain.set(phone.rawRepresentation, for: mac.keyAccount) else {

@@ -11,8 +11,6 @@ struct RootView: View {
     @Environment(\.scenePhase) private var phase
     @State private var path: [Route] = []
     @State private var pairLink: PairLink?
-    @State private var otherLink: PairLink? // opened while tied to a computer: asked about first
-    @State private var pairError: String?
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
@@ -47,20 +45,9 @@ struct RootView: View {
         .preferredColorScheme(.dark)
         .onOpenURL { url in
             if let l = PairLink(url.absoluteString) {
-                if store.mac == nil { pairLink = l } else { otherLink = l }
+                if store.mac == nil { pairLink = l } else { LinkOpened.show(l, store) }
             }
         }
-        .alert(tr("Connect to \(otherLink?.name ?? "")?", "Подключиться к \(otherLink?.name ?? "")?"),
-               isPresented: Binding(get: { otherLink != nil }, set: { if !$0 { otherLink = nil } }), presenting: otherLink) { l in
-            Button(tr("Cancel", "Отмена"), role: .cancel) {}
-            Button(tr("Connect", "Подключить")) { Task { do { try await store.pair(l) } catch { pairError = error.localizedDescription } } }
-        } message: { l in
-            Text(l.macID == store.mac?.id ? tr("This device is connected to it already.", "Это устройство уже к нему подключено.")
-                 : tr("The app will show its chats instead of those on \(store.mac?.name ?? "").", "Приложение будет показывать его чаты вместо чатов на \(store.mac?.name ?? "")."))
-        }
-        .alert(tr("Couldn't connect", "Не удалось подключиться"), isPresented: Binding(get: { pairError != nil }, set: { if !$0 { pairError = nil } })) {
-            Button("OK") {}
-        } message: { Text(pairError ?? "") }
         .onChange(of: Push.shared.opened) {
             guard let id = Push.shared.opened else { return }
             Push.shared.opened = nil
@@ -91,6 +78,50 @@ struct RootView: View {
                 path = [id.hasPrefix("draft:") ? .draft(String(id.dropFirst(6))) : .chat(id)]
             }
             #endif
+        }
+    }
+}
+
+/// A `hegemon://` link opened while the app has a computer already: asked about first, unless it's the one this device was taken
+/// off. By UIKit, over whatever is on the screen: the root view's own alert doesn't come up over an open panel.
+@MainActor
+enum LinkOpened {
+    static func show(_ l: PairLink, _ store: AppStore) {
+        let same = l.macID == store.mac?.id
+        if same, store.connection == .offline(.removed) { return connect(l, store) }
+        let a = UIAlertController(title: tr("Connect to \(l.name)?", "Подключиться к \(l.name)?"),
+                                  message: same ? tr("This device is connected to it already.", "Это устройство уже к нему подключено.")
+                                      : tr("The app will show its chats instead of those on \(store.mac?.name ?? "").", "Приложение будет показывать его чаты вместо чатов на \(store.mac?.name ?? "")."),
+                                  preferredStyle: .alert)
+        a.addAction(UIAlertAction(title: tr("Cancel", "Отмена"), style: .cancel))
+        a.addAction(UIAlertAction(title: tr("Connect", "Подключить"), style: .default) { _ in connect(l, store) })
+        present(a)
+    }
+
+    private static func connect(_ l: PairLink, _ store: AppStore) {
+        let done = MacFiles.wait(tr("Connecting to \(l.name)…", "Подключаюсь к \(l.name)…"))
+        Task {
+            do {
+                try await store.pair(l)
+                done()
+            } catch {
+                done()
+                let a = UIAlertController(title: tr("Couldn't connect", "Не удалось подключиться"), message: error.localizedDescription, preferredStyle: .alert)
+                a.addAction(UIAlertAction(title: "OK", style: .cancel))
+                present(a)
+            }
+        }
+    }
+
+    /// The link may be what started the app: there's no window at first.
+    private static func present(_ a: UIAlertController) {
+        Task {
+            for _ in 0..<50 {
+                if let top = MacFiles.topController(), top.view.window != nil, !top.isBeingPresented, !top.isBeingDismissed {
+                    return top.present(a, animated: true)
+                }
+                try? await Task.sleep(for: .seconds(0.1))
+            }
         }
     }
 }
@@ -206,6 +237,7 @@ struct ChatListView: View {
     @State private var over: TaskOver?
     @State private var settings = false
     @State private var usage = false
+    @State private var again = false
     @State private var actionError: String?
     #if targetEnvironment(macCatalyst)
     private let background = Theme.sidebar
@@ -245,10 +277,19 @@ struct ChatListView: View {
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
                 .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 6, trailing: 16))
+            if case .offline(let trouble) = store.connection, query.isEmpty {
+                OfflineNote(trouble: trouble, name: store.mac?.name ?? "") { again = true }
+                    .background(Theme.raised, in: .rect(cornerRadius: 18, style: .continuous))
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 2, leading: 16, bottom: 10, trailing: 16))
+            }
             if !query.isEmpty {
                 searchResults(all)
             } else {
-                if !store.listLoaded && all.isEmpty {
+                if case .offline = store.connection, all.isEmpty {
+                    // The note says it: nothing is on its way, and a chat can't be started.
+                } else if !store.listLoaded && all.isEmpty {
                     HStack { Spacer(); ProgressView().tint(Theme.muted); Spacer() }
                         .listRowBackground(Color.clear).padding(.top, 80)
                 } else if all.isEmpty {
@@ -306,6 +347,7 @@ struct ChatListView: View {
         // The store by hand: a sheet doesn't get it from the environment on the Mac.
         .sheet(isPresented: $settings) { SettingsSheet().environment(store) }
         .sheet(isPresented: $usage) { AgentsSheet().environment(store) }
+        .connectAgain($again, store)
         .sheet(item: $about) { a in
             ProjectSheet(name: a.name) { route in
                 about = nil

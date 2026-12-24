@@ -127,4 +127,104 @@ final class Connecting: XCTestCase {
         XCTAssertTrue(app.staticTexts["account.now"].waitForExistence(timeout: 60))
         shot(app, "signed-in")
     }
+
+    // MARK: Why there's no connection
+
+    /// Asks `tools/break-connection.sh` for something and waits until it's done.
+    private func ask(_ what: String) throws {
+        let dir = try XCTUnwrap(env["TOWER_SHOTS"])
+        let file = dir + "/ask-" + what
+        try "".write(toFile: file, atomically: true, encoding: .utf8)
+        for _ in 0..<60 where FileManager.default.fileExists(atPath: file) { usleep(500_000) }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file), "nobody did " + what)
+    }
+
+    /// Everything that may be wrong, over a list that was connected; then a removed device connected again.
+    func testWhy() throws {
+        let app = start()
+        allow()
+        let note = app.descendants(matching: .any)["offline.note"].firstMatch
+        let gear = app.buttons["list.settings"]
+        XCTAssertTrue(gear.waitForExistence(timeout: 20))
+        sleep(8) // the first run of the app in the simulator is slow
+        XCTAssertFalse(note.exists)
+
+        try ask("blink") // the server started anew at once
+        for _ in 0..<20 { XCTAssertFalse(note.exists); usleep(500_000) }
+        shot(app, "why-blink")
+
+        try ask("server-off")
+        sleep(2)
+        XCTAssertFalse(note.exists)
+        shot(app, "why-first")
+        XCTAssertTrue(note.waitForExistence(timeout: 20))
+        shot(app, "why-computer")
+        for _ in 0..<20 { XCTAssertTrue(note.exists); usleep(500_000) } // steady while it tries
+        gear.tap()
+        for _ in 0..<4 { app.swipeUp() }
+        shot(app, "why-settings")
+        try ask("server-on")
+        XCTAssertTrue(note.waitForNonExistence(timeout: 25))
+
+        try ask("link-bad") // over the open settings
+        open(app)
+        let connect = app.alerts.buttons[ru ? "Подключить" : "Connect"]
+        XCTAssertTrue(connect.waitForExistence(timeout: 10))
+        shot(app, "why-link")
+        connect.tap()
+        XCTAssertTrue(app.alerts.staticTexts[ru ? "Не удалось подключиться" : "Couldn't connect"].waitForExistence(timeout: 25))
+        shot(app, "why-link-error")
+        app.alerts.buttons["OK"].tap()
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(gear.waitForExistence(timeout: 20))
+        sleep(4)
+
+        try ask("relay-off")
+        XCTAssertTrue(note.waitForExistence(timeout: 30))
+        shot(app, "why-relay")
+        try ask("relay-on")
+        XCTAssertTrue(note.waitForNonExistence(timeout: 40))
+
+        try removed(app)
+    }
+
+    /// Only the end of `testWhy`.
+    func testRemoved() throws {
+        let app = start()
+        allow()
+        XCTAssertTrue(app.buttons["list.settings"].waitForExistence(timeout: 20))
+        sleep(4)
+        try removed(app)
+    }
+
+    private func removed(_ app: XCUIApplication) throws {
+        let dir = try XCTUnwrap(env["TOWER_SHOTS"])
+        try ask("revoke")
+        let again = app.buttons["offline.again"].firstMatch
+        XCTAssertTrue(again.waitForExistence(timeout: 20))
+        shot(app, "why-removed")
+        app.buttons["list.settings"].tap()
+        for _ in 0..<4 { app.swipeUp() }
+        shot(app, "why-removed-settings")
+        let inSettings = app.buttons.matching(identifier: "offline.again").allElementsBoundByIndex.last { $0.isHittable }
+        try XCTUnwrap(inSettings).tap()
+        let field = app.textFields["pair.digits"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        shot(app, "why-again")
+        try ask("code")
+        field.tap()
+        field.typeText(try String(contentsOfFile: dir + "/code.txt", encoding: .utf8).filter(\.isNumber))
+        shot(app, "why-again-typed")
+        app.buttons["pair.go"].tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: 25))
+        XCTAssertTrue(again.waitForNonExistence(timeout: 25))
+        shot(app, "why-back")
+    }
+
+    /// iOS asks whether to open a link that came from outside.
+    private func open(_ app: XCUIApplication) {
+        let b = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Open"]
+        if b.waitForExistence(timeout: 4) { b.tap() }
+    }
 }

@@ -1,0 +1,48 @@
+import SwiftUI
+
+/// Why there's no connection and what to do, under the list's badge and in the settings. A device taken off the computer's list gets
+/// a button to connect it again; everything else passes by itself.
+struct OfflineNote: View {
+    let trouble: Trouble
+    let name: String
+    let again: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            VStack(alignment: .leading, spacing: 5) {
+                Text(trouble.title(name)).font(.ui(15.5, .semibold)).foregroundStyle(Theme.text)
+                Text(LocalizedStringKey(trouble.advice)).font(.ui(14)).foregroundStyle(Theme.muted).lineSpacing(2)
+            }
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("offline.note")
+            if trouble == .removed {
+                Button { Haptics.tap(); again() } label: {
+                    Text(tr("Connect again", "Подключить заново")).frame(maxWidth: .infinity)
+                }
+                .buttonStyle(AmberButton())
+                .padding(.top, 8)
+                .accessibilityIdentifier("offline.again")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 16).padding(.vertical, 13)
+    }
+}
+
+extension View {
+    /// The panel to connect a removed device again, by a new code.
+    func connectAgain(_ open: Binding<Bool>, _ store: AppStore) -> some View {
+        sheet(isPresented: open) {
+            PairView(again: store.mac)
+                .macCloseButton()
+                .presentationDragIndicator(.visible)
+                .presentationBackground(Theme.ground)
+                .presentationCornerRadius(28)
+                .environment(store)
+        }
+        // Connected in another way meanwhile: the code's link opened from the camera.
+        .onChange(of: store.connection) { if store.connection == .online { open.wrappedValue = false } }
+    }
+}

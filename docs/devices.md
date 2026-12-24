@@ -45,6 +45,17 @@ don't simplify it to that. Go and Swift are kept together by one vector (`code_t
 - **On the computer itself** the Mac app ties itself, without a code (`Net/ThisMac.swift`, the server's `local.sock`, open to this user only). After "Forget" it doesn't, until asked (`forgotThisMac`).
 - A `hegemon://` link opened while a computer is connected asks before switching.
 
+## When there's no connection (hgm-pzmmwz, Dec 24)
+
+- `Trouble` (`Model/Trouble.swift`) names the reason and what to do; `OfflineNote` shows it under the list's badge and in the settings, by the computer's name.
+  No internet here, Hegemon's server unreachable (`RelayConnection.plain` sorts iOS's errors into those), the computer offline, not answering, or this device taken off its list.
+- For the first 7 s of trying (`AppStore.patience`) it's only "Connecting": a server going over to a new version or a change of network passes by itself. After that the reason stays
+  until there's a connection; before, the badge jumped between "Offline" and "Connecting" with every try. Back from the background the 7 s start anew. "Taken off" shows at once.
+- A device taken off gets "Connect again" (`connectAgain`): `PairView` as a panel, about a new code only, over the list; nothing is forgotten until the new code works.
+- A `hegemon://` link's question and error are UIKit alerts (`LinkOpened`): the root view's own alert doesn't come up over an open panel. For the computer this device
+  was taken off it connects without asking.
+- Texts of `RelayError` say "the computer": they don't know which (a link may be another one's).
+
 ## Traps met
 
 - A TextField's placeholder with an email in a literal turns into a blue link (it's a LocalizedStringKey, so Markdown): `String("you@example.com")`.
