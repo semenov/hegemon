@@ -1,0 +1,448 @@
+import SwiftUI
+
+// The agents on the Mac: the panel over the list with what's used of their limits, and the screen it
+// opens, with what's installed, signed in, every limit, and what to do where something is missing (the
+// user asked, Dec 24, in place of a bare ring with Claude's 5 hours). Whoever has only one agent, or
+// none, sees that and no more: nothing here assumes which ones there are.
+
+/// An agent as the Mac found it (agents.go).
+struct AgentInfo: Codable, Equatable, Sendable {
+    var id: String
+    var state: String // ready | signed_out | no_plan | closed | absent | unknown
+    var plan: String?
+    var metered: Bool?
+    var openrouter: Bool?
+}
+
+/// One agent with what's known of it.
+struct Agent: Identifiable {
+    enum State: Equatable { case ready, signedOut, noPlan, closed, absent, unknown }
+    let engine: Engine
+    var state: State
+    var plan: String?
+    /// Paid by use, with a key: no limits.
+    var metered = false
+    var openRouter = false
+    var id: Engine { engine }
+}
+
+/// How much of an agent's limits is used, for the panel: a part for each limit of its own (Antigravity's
+/// Gemini and Claude), each by its tightest window.
+struct AgentGauge: Identifiable {
+    struct Part {
+        var used: Double?
+        /// The 5 hours, which turn yellow halfway, as everywhere; a week doesn't.
+        var short = false
+        var color: Color { let u = used ?? 0; return short || u >= 0.8 ? LimitRing.limitColor(u) : Theme.accent }
+    }
+    let engine: Engine
+    var parts: [Part] = []
+    var balance: Balance?
+    var metered = false
+    var id: Engine { engine }
+
+    var worst: Part? { parts.max { ($0.used ?? -1) < ($1.used ?? -1) } }
+    var text: String {
+        if let balance { return BalanceCoin.dollars(balance.left) }
+        if metered { return "API" }
+        return worst?.used.map(ChatView.percent) ?? "—"
+    }
+    var color: Color {
+        if let balance { return balance.runwayColor == Theme.accent ? Theme.text : balance.runwayColor }
+        guard let w = worst, w.used != nil else { return Theme.muted }
+        return w.color == Theme.accent ? Theme.text : w.color
+    }
+    /// "used" is said once, by the panel's title; VoiceOver hears each cell alone.
+    var spoken: String {
+        if balance != nil { return engine.name + ": " + tr("balance ", "баланс ") + text }
+        if metered { return engine.name + ": " + tr("paid by use", "оплата по расходу") }
+        return engine.name + ": " + (worst?.used == nil ? tr("limits not known yet", "лимиты пока неизвестны") : tr("\(text) used", "занято \(text)"))
+    }
+
+    private static func part(_ ws: [(Double, Bool)]) -> Part {
+        ws.max { $0.0 < $1.0 }.map { Part(used: $0.0, short: $0.1) } ?? Part()
+    }
+    private static func part(_ l: CodexLimits?, at now: Date) -> Part {
+        part((l?.windows ?? []).compactMap { w in w.current(at: now).map { ($0, w.short) } })
+    }
+
+    @MainActor init(_ a: Agent, _ store: AppStore, at now: Date) {
+        engine = a.engine
+        switch a.engine {
+        case .openCode:
+            if let go = store.goLimits { parts = [Self.part(go, at: now)] }
+            else if let b = store.balance { balance = b }
+        case _ where a.metered: metered = true
+        case .claude:
+            let ws = store.limits?.current(at: now).unifiedWindows ?? [:]
+            parts = [Self.part(ws.compactMap { name, w in w.utilization.map { ($0, name == "five_hour") } })]
+        case .codex: parts = [Self.part(store.codexLimits, at: now)]
+        case .antigravity:
+            let l = store.antigravityLimits
+            parts = [l?.group("gemini"), l?.group("others")].compactMap { $0 }.map { Self.part($0, at: now) }
+        }
+        if parts.isEmpty { parts = [Part()] }
+    }
+}
+
+extension AppStore {
+    /// All four, in one order. A server from before it told of them, and one that hasn't asked yet: those whose limits
+    /// are known are there.
+    var agentList: [Agent] {
+        Engine.allCases.map { e in
+            let id = e == .openCode ? "opencode" : e.name.lowercased()
+            let known: Bool = switch e {
+            case .claude: limits != nil
+            case .codex: codexLimits != nil
+            case .openCode: goLimits != nil || balance != nil
+            case .antigravity: antigravityLimits != nil
+            }
+            guard let i = agents?.first(where: { $0.id == id }), i.state != "unknown" else {
+                return Agent(engine: e, state: known ? .ready : .unknown, openRouter: balance != nil)
+            }
+            let state: Agent.State = switch i.state {
+            case "ready": .ready
+            case "signed_out": .signedOut
+            case "no_plan": .noPlan
+            case "closed": .closed
+            case "absent": .absent
+            default: .unknown
+            }
+            return Agent(engine: e, state: state, plan: i.plan, metered: i.metered == true, openRouter: i.openrouter == true)
+        }
+    }
+
+    /// Whether there's anything to show: an agent, or the certainty that there's none.
+    var agentsKnown: Bool {
+        let all = agentList
+        return listLoaded && (all.contains { $0.state == .ready } || !all.contains { $0.state == .unknown })
+    }
+
+    /// "Claude, Codex", or how many when they don't fit in a line.
+    var agentsWord: String {
+        let ready = agentList.filter { $0.state == .ready }.map(\.engine.name)
+        return ready.isEmpty ? tr("None connected", "Не подключены") : ready.count < 3 ? ready.joined(separator: ", ") : tr("\(ready.count) connected", "Подключено: \(ready.count)")
+    }
+}
+
+// MARK: The panel over the list
+
+struct AgentsPanel: View {
+    @Environment(AppStore.self) private var store
+    let open: () -> Void
+    private let k = ChatRow.k
+
+    var body: some View {
+        TimelineView(.everyMinute) { t in
+            let all = store.agentList
+            let gauges = all.filter { $0.state == .ready }.map { AgentGauge($0, store, at: t.date) }
+            Button(action: open) {
+                Group {
+                    if gauges.isEmpty { invitation(all) }
+                    else if gauges.count == 1 { one(gauges[0]) }
+                    else { columns(gauges) }
+                }
+                .contentShape(.rect(cornerRadius: 18, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(tr("Agents", "Агенты") + ". " + (gauges.isEmpty ? tr("None connected", "Не подключены") : gauges.map(\.spoken).joined(separator: ", ")))
+            .accessibilityAddTraits(.isButton)
+            .accessibilityIdentifier("list.agents")
+        }
+    }
+
+    private func card(_ v: some View) -> some View {
+        v.frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.raised, in: .rect(cornerRadius: 18, style: .continuous))
+    }
+    private func title(_ s: String) -> some View {
+        Text(s).font(.ui(13.5 * k, .medium)).foregroundStyle(Theme.muted)
+    }
+    private func number(_ g: AgentGauge, _ size: CGFloat) -> some View {
+        Text(g.text).font(.ui(size * k, .semibold).monospacedDigit()).foregroundStyle(g.color)
+            .contentTransition(.numericText()).lineLimit(1).minimumScaleFactor(0.7)
+    }
+
+    /// Under Today, in its shape: a column for each, the number and a bar, two where two limits are counted apart.
+    private func columns(_ gs: [AgentGauge]) -> some View {
+        card(VStack(alignment: .leading, spacing: 5) {
+            title(tr("Limits used", "Занято лимитов")).padding(.horizontal, 16)
+            HStack(alignment: .top, spacing: 0) {
+                ForEach(gs) { g in
+                    VStack(alignment: .leading, spacing: 3) {
+                        number(g, 17)
+                        bars(g)
+                        Text(g.engine.name).font(.ui(12.5 * k)).foregroundStyle(Theme.muted).lineLimit(1).minimumScaleFactor(0.75)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 10)
+                }
+            }
+            .padding(.horizontal, 6)
+        }
+        .padding(.vertical, 12))
+    }
+
+    /// A single agent: a line of words with the number, and the bar under it.
+    private func one(_ g: AgentGauge) -> some View {
+        card(VStack(alignment: .leading, spacing: 7) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                title(g.balance != nil ? tr("\(g.engine.name), balance", "\(g.engine.name), баланс") : g.metered ? g.engine.name : tr("\(g.engine.name), limit used", "\(g.engine.name), занято лимита"))
+                Spacer(minLength: 8)
+                number(g, 15)
+            }
+            if g.balance == nil, !g.metered { bars(g) }
+        }
+        .padding(.horizontal, 16).padding(.vertical, 12))
+    }
+
+    private func bars(_ g: AgentGauge) -> some View {
+        HStack(spacing: 3) {
+            if g.balance != nil || g.metered {
+                Color.clear.frame(height: 4)
+            } else {
+                ForEach(Array(g.parts.enumerated()), id: \.offset) { _, p in
+                    GeometryReader { r in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(Theme.text.opacity(0.12))
+                            if let u = p.used, u > 0 {
+                                Capsule().fill(p.color).frame(width: max(4, r.size.width * min(1, u)))
+                            }
+                        }
+                    }
+                    .frame(height: 4)
+                }
+            }
+        }
+    }
+
+    private func invitation(_ all: [Agent]) -> some View {
+        let out = all.filter { $0.state != .absent && $0.state != .unknown }.map(\.engine.program)
+        return card(HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(tr("Connect an agent", "Подключите агента")).font(.ui(15.5 * k, .semibold)).foregroundStyle(Theme.text)
+                Text(out.isEmpty ? tr("Claude Code, Codex, OpenCode or Antigravity: it does the work on your Mac.", "Claude Code, Codex, OpenCode или Antigravity: он и работает на вашем Маке.")
+                     : tr("On your Mac, but can't work yet: ", "Есть на Маке, но пока не работает: ") + out.joined(separator: ", "))
+                    .font(.ui(13 * k)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(.leading)
+            }
+            Spacer(minLength: 4)
+            Image(systemName: "chevron.right").font(.ui(13, .semibold)).foregroundStyle(Theme.accent)
+        }
+        .padding(.horizontal, 16).padding(.vertical, 13))
+    }
+}
+
+// MARK: The screen
+
+struct AgentsSheet: View {
+    @Environment(AppStore.self) private var store
+    @Environment(\.scenePhase) private var phase
+    @State private var asking = false
+
+    var body: some View {
+        let all = store.agentList
+        let here = all.filter { $0.state != .absent }, absent = all.filter { $0.state == .absent }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 10) {
+                    Text(tr("Agents", "Агенты")).font(.ui(22, .semibold)).foregroundStyle(Theme.text)
+                    Spacer()
+                    if asking {
+                        ProgressView().controlSize(.small).tint(Theme.muted)
+                    } else {
+                        Button { Haptics.tap(); ask() } label: {
+                            Text(tr("Check again", "Проверить снова")).font(.ui(14, .medium)).foregroundStyle(Theme.accent)
+                                .frame(minHeight: 32).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("agents.check")
+                    }
+                }
+                Text(here.isEmpty ? tr("They do the work on your Mac. One is enough to begin.", "Они работают на вашем Маке. Для начала хватит одного.")
+                     : tr("They do the work on \(store.mac?.name ?? "your Mac").", "Они работают на \(store.mac?.name ?? "вашем Маке")."))
+                    .font(.ui(14)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+                    .padding(.bottom, 4)
+                ForEach(here) { AgentCard(agent: $0) }
+                if !absent.isEmpty {
+                    if !here.isEmpty {
+                        Text(tr("Can be added", "Можно добавить")).font(.ui(13.5, .medium)).foregroundStyle(Theme.muted)
+                            .padding(.leading, 16).padding(.top, 8)
+                    }
+                    ForEach(absent) { AgentCard(agent: $0) }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 22)
+            .padding(.top, 28)
+            .padding(.bottom, 24)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .macCloseButton()
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+        .presentationBackground(Theme.surface)
+        .presentationCornerRadius(28)
+        .onChange(of: phase, initial: true) { if phase == .active { ask() } }
+    }
+
+    private func ask() {
+        guard !asking else { return }
+        asking = true
+        Task {
+            await store.refreshAgents()
+            asking = false
+        }
+    }
+}
+
+private struct AgentCard: View {
+    @Environment(AppStore.self) private var store
+    let agent: Agent
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(agent.engine.program).font(.ui(17, .semibold)).foregroundStyle(Theme.text)
+                if agent.state == .ready, let p = agent.plan, !p.isEmpty {
+                    Text(p.prefix(1).uppercased() + p.dropFirst()).font(.ui(14)).foregroundStyle(Theme.muted)
+                }
+                Spacer(minLength: 8)
+                Text(word.0).font(.ui(13.5, .medium)).foregroundStyle(word.1)
+            }
+            switch agent.state {
+            case .ready: limits
+            case .signedOut:
+                step(tr("Sign in: run this in Terminal on the Mac.", "Войдите: выполните это в Терминале на Маке."), signIn)
+                if agent.engine == .openCode { key }
+            case .noPlan:
+                note(tr("Signed in, but without the OpenCode Go subscription, which Hegemon works through.", "Вход есть, но нет подписки OpenCode Go, через которую работает Hegemon."))
+                key
+            case .closed:
+                note(tr("Google has closed Antigravity to this account. Its words are in the chat where it happened.", "Google закрыл этому аккаунту доступ к Antigravity. Его слова есть в том чате, где это случилось."))
+            case .absent:
+                note(about)
+                step(tr("Install: run this in Terminal on the Mac.", "Установите: выполните это в Терминале на Маке."), install.0)
+                Link(destination: install.1) {
+                    Text(tr("How to install", "Как установить")).font(.ui(14, .medium)).foregroundStyle(Theme.link)
+                }
+                if agent.engine == .antigravity { note(Engine.googleKeeps) }
+            case .unknown:
+                note(store.agents == nil && store.listLoaded
+                     ? tr("The server on your Mac is from before this check. It shows up here once it restarts.", "На Маке сервер ещё без этой проверки. Она появится здесь, когда он перезапустится.")
+                     : tr("It hasn't answered yet.", "Пока не ответил."))
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.raised, in: .rect(cornerRadius: 18, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("agent." + agent.engine.name)
+    }
+
+    private var word: (String, Color) {
+        switch agent.state {
+        case .ready: (tr("Connected", "Подключён"), Theme.accent)
+        case .signedOut: (tr("Sign in needed", "Нужен вход"), Theme.attention)
+        case .noPlan: (tr("No subscription", "Нет подписки"), Theme.attention)
+        case .closed: (tr("Closed", "Доступ закрыт"), Theme.red)
+        case .absent: (tr("Not installed", "Не установлен"), Theme.muted)
+        case .unknown: (tr("Not known", "Неизвестно"), Theme.muted)
+        }
+    }
+
+    @ViewBuilder private var limits: some View {
+        switch agent.engine {
+        case .claude where !agent.metered: LimitMeters(limits: store.limits)
+        case .codex where !agent.metered: CodexMeters(limits: store.codexLimits)
+        case .openCode:
+            if store.goLimits != nil { CodexMeters(limits: store.goLimits, who: CodexMeters.go) }
+            if agent.openRouter || store.goLimits == nil { balance }
+        case .antigravity:
+            let g = store.antigravityLimits?.group("gemini"), others = store.antigravityLimits?.group("others")
+            if let others {
+                group("Gemini"); CodexMeters(limits: g, who: "Antigravity")
+                group("Claude"); CodexMeters(limits: others, who: "Antigravity")
+            } else {
+                CodexMeters(limits: g, who: "Antigravity")
+            }
+        default: note(tr("Works with an API key and is paid by use: there are no limits to show.", "Работает по ключу API с оплатой по расходу: лимитов нет."))
+        }
+    }
+
+    private var balance: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(tr("OpenRouter balance", "Баланс OpenRouter")).font(.ui(15, .medium)).foregroundStyle(Theme.text)
+                Spacer()
+                Text(store.balance.map { BalanceCoin.dollars($0.left) } ?? "—").font(.ui(14).monospacedDigit()).foregroundStyle(Theme.muted)
+            }
+            if let b = store.balance {
+                Text(b.runwayDays == nil ? tr("Nothing spent lately", "Трат в последнее время нет") : tr("Lasts \(b.runwayText) at this week's pace", "Хватит при темпе этой недели: \(b.runwayText)"))
+                    .font(.ui(12.5)).foregroundStyle(b.runwayColor == Theme.accent ? Theme.faint : b.runwayColor)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func group(_ s: String) -> some View {
+        Text(s).font(.ui(13.5, .semibold)).foregroundStyle(Theme.muted)
+    }
+
+    private func note(_ s: String) -> some View {
+        Text(s).font(.ui(14)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var key: some View {
+        note(tr("Or without the subscription, from an OpenRouter balance: put its key into the file .openrouter_token in your home folder on the Mac.",
+                "Или без подписки, с баланса OpenRouter: положите его ключ в файл .openrouter_token в домашней папке на Маке."))
+    }
+
+    private func step(_ s: String, _ command: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            note(s)
+            Button { UIPasteboard.general.string = command; Haptics.done() } label: {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text(command).font(.code(13)).foregroundStyle(Theme.text)
+                        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 4)
+                    Image(systemName: "doc.on.doc").font(.ui(13)).foregroundStyle(Theme.muted)
+                }
+                .padding(.horizontal, 12).padding(.vertical, 10)
+                .background(Theme.codeBg, in: .rect(cornerRadius: 10, style: .continuous))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(tr("Copy \(command)", "Скопировать \(command)"))
+        }
+    }
+
+    private var signIn: String {
+        switch agent.engine {
+        case .claude: "claude auth login"
+        case .codex: "codex login"
+        case .openCode: "opencode auth login"
+        case .antigravity: "agy"
+        }
+    }
+
+    private var about: String {
+        switch agent.engine {
+        case .claude: tr("Anthropic's agent, on a Claude subscription.", "Агент Anthropic, по подписке Claude.")
+        case .codex: tr("OpenAI's agent, on a ChatGPT plan.", "Агент OpenAI, по тарифу ChatGPT.")
+        case .openCode: tr("An open agent with many models, on the OpenCode Go subscription or an OpenRouter balance.", "Открытый агент со многими моделями, по подписке OpenCode Go или с баланса OpenRouter.")
+        case .antigravity: tr("Google's agent, with a Google account.", "Агент Google, с аккаунтом Google.")
+        }
+    }
+
+    /// From their own pages, Dec 24.
+    private var install: (String, URL) {
+        switch agent.engine {
+        case .claude: ("curl -fsSL https://claude.ai/install.sh | bash", URL(string: "https://code.claude.com/docs/en/setup")!)
+        case .codex: ("curl -fsSL https://chatgpt.com/codex/install.sh | sh", URL(string: "https://learn.chatgpt.com/docs/codex/cli")!)
+        case .openCode: ("curl -fsSL https://opencode.ai/v2/install | bash", URL(string: "https://opencode.ai/docs/")!)
+        case .antigravity: ("curl -fsSL https://antigravity.google/cli/install.sh | bash", URL(string: "https://antigravity.google/download")!)
+        }
+    }
+}

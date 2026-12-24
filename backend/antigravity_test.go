@@ -438,7 +438,6 @@ func TestAntigravityReviewFull(t *testing.T) {
 func TestAntigravityNewPlan(t *testing.T) {
 	c, _, _ := agRig(t)
 	agModelsList = []modelInfo{{Value: "ag:gemini-old", Name: "Old"}}
-	agAsked = time.Time{}
 	was := modelsRev()
 	reset := time.Now().Add(time.Hour)
 	agLimitsNow = &codexLimits{Windows: []codexWindow{{Used: 1, Minutes: 10080, Resets: reset.Unix()}}}
@@ -452,7 +451,9 @@ func TestAntigravityNewPlan(t *testing.T) {
 		t.Errorf("it doesn't wait for the limit: %+v", c.auto())
 	}
 	c.mu.Unlock()
-	antigravityAnew(time.Minute)
+	if err := refreshAntigravity(); err != nil {
+		t.Fatal(err)
+	}
 	if modelsRev() == was || antigravityModel() != "ag:gemini-helium-high" {
 		t.Error("the models are still the old ones")
 	}

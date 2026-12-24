@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"log"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -154,6 +153,7 @@ func (s *ocServer) askGo(models bool) error {
 	if err := s.call("GET", "/api/experimental/usage/limits", nil, &raw); err != nil {
 		return err
 	}
+	ocSignedIn.Store(string(raw) != "null")
 	// Signed out it's null: no plan.
 	var u ocUsage
 	if err := json.Unmarshal(raw, &u); err != nil {
@@ -198,26 +198,22 @@ func ocRunning() *ocServer {
 	return ocSrv
 }
 
-// goLoop: the limits every 10 minutes while OpenCode's server is up for a chat, and at the start
-// and every 6 hours with the models, then of a server just for that if there's none (as Codex's).
+// goLoop: the limits every 10 minutes while OpenCode's server is up for a chat; agentsLoop asks for them
+// and the models without one.
 func goLoop() {
-	if _, err := exec.LookPath(opencodeBin()); err != nil {
-		return
-	}
-	for n := 0; ; n++ {
-		if err := refreshGo(n%36 == 0); err != nil {
-			log.Printf("opencode go: %v", err)
+	for range time.Tick(10 * time.Minute) {
+		if s := ocRunning(); s != nil {
+			if err := s.askGo(false); err != nil {
+				log.Printf("opencode go: %v", err)
+			}
 		}
-		time.Sleep(10 * time.Minute)
 	}
 }
 
+// refreshGo asks a server started just for that if there's none, as Codex's.
 func refreshGo(models bool) error {
 	s := ocRunning()
 	if s == nil {
-		if !models {
-			return nil
-		}
 		var err error
 		if s, err = ocSpawn(nil, ""); err != nil {
 			return err

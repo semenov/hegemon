@@ -1,0 +1,364 @@
+package main
+
+// The agents on this Mac: Claude Code, Codex, OpenCode, Antigravity. Whether each is installed, signed in,
+// and what plan it's on, for the app's screen of them and the panel over its list (the user asked, Dec 24;
+// their friends are to use Hegemon too, so nothing is assumed of what's here). Each program is asked itself, in
+// ways that call no model and take nothing of the limits; no login or token is read, and what the programs
+// say of the account (an email, a name) isn't kept or sent.
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+)
+
+const (
+	agentAbsent  = "absent"
+	agentOut     = "signed_out"
+	agentNoPlan  = "no_plan" // OpenCode: signed in, but with nothing Hegemon's models are paid from
+	agentClosed  = "closed"  // Google has closed Antigravity to the account
+	agentReady   = "ready"
+	agentUnknown = "unknown" // not asked yet, or it didn't answer
+)
+
+type agentInfo struct {
+	ID         string `json:"id"` // claude, or an engine
+	State      string `json:"state"`
+	Plan       string `json:"plan,omitempty"`       // max, plus, as the program calls it
+	Metered    bool   `json:"metered,omitempty"`    // paid by use, with an API key: no limits to show
+	OpenRouter bool   `json:"openrouter,omitempty"` // OpenCode has a key of OpenRouter's: there's a balance
+}
+
+const agentClaude = "claude"
+
+// A check says what the agent is now; an error is no answer, and what was known stays.
+var agentChecks = []struct {
+	id    string
+	check func() (agentInfo, error)
+}{{agentClaude, checkClaude}, {engineCodex, checkCodex}, {engineOpenCode, checkOpenCode}, {engineAntigravity, checkAntigravity}}
+
+var (
+	agentsMu    sync.Mutex
+	agentsKnown map[string]agentInfo
+	agentsAsked = map[string]time.Time{}
+	agentsBusy  [4]sync.Mutex // one check of an agent at a time
+
+	claudeNoLogin atomic.Bool // the last answer failed for want of a login: `claude auth status` doesn't always know
+	agClosed      atomic.Bool
+	ocSignedIn    atomic.Bool // as OpenCode's server said last
+)
+
+func agentsPath() string { return filepath.Join(stateDir, "agents.json") }
+
+// loadAgents fills in what was known before a restart. Caller holds agentsMu.
+func loadAgents() {
+	if agentsKnown == nil {
+		agentsKnown = map[string]agentInfo{}
+		if data, err := os.ReadFile(agentsPath()); err == nil {
+			json.Unmarshal(data, &agentsKnown)
+		}
+	}
+}
+
+// currentAgents are all four, always in the same order.
+func currentAgents() []agentInfo {
+	agentsMu.Lock()
+	defer agentsMu.Unlock()
+	loadAgents()
+	var out []agentInfo
+	for _, c := range agentChecks {
+		a, ok := agentsKnown[c.id]
+		if !ok {
+			a = agentInfo{ID: c.id, State: agentUnknown}
+		}
+		// What a turn found out since.
+		switch {
+		case a.State != agentReady:
+		case c.id == agentClaude && claudeNoLogin.Load(), c.id == engineCodex && cxNoLogin.Load():
+			a.State = agentOut
+		case c.id == engineAntigravity && agClosed.Load():
+			a.State = agentClosed
+		}
+		out = append(out, a)
+	}
+	return out
+}
+
+func setAgent(a agentInfo) {
+	agentsMu.Lock()
+	defer agentsMu.Unlock()
+	loadAgents()
+	if was, ok := agentsKnown[a.ID]; ok && was == a {
+		return
+	}
+	agentsKnown[a.ID] = a
+	data, _ := json.Marshal(agentsKnown)
+	os.WriteFile(agentsPath(), data, 0o600)
+	go listChanged()
+}
+
+// agentsAnew asks those not asked for so long, all at once, and waits for them.
+func agentsAnew(least func(id string) time.Duration) {
+	if os.Getenv("TOWER_AGENTS") == "staged" { // a scratch server: as agents.json and the limits' files say
+		return
+	}
+	var wg sync.WaitGroup
+	for i, c := range agentChecks {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			agentsBusy[i].Lock()
+			defer agentsBusy[i].Unlock()
+			agentsMu.Lock()
+			recent := time.Since(agentsAsked[c.id]) < least(c.id)
+			if !recent {
+				agentsAsked[c.id] = time.Now()
+			}
+			agentsMu.Unlock()
+			if recent {
+				return
+			}
+			before := mustJSON(currentAgents())
+			if a, err := c.check(); err != nil {
+				log.Printf("%s: %v", c.id, err)
+			} else {
+				a.ID = c.id
+				setAgent(a)
+			}
+			if string(before) != string(mustJSON(currentAgents())) { // a turn's finding, cleared by the check
+				listChanged()
+			}
+		}()
+	}
+	wg.Wait()
+}
+
+func every(d time.Duration) func(string) time.Duration {
+	return func(string) time.Duration { return d }
+}
+
+// agentsLoop keeps them known while no app asks: Antigravity's plan and limits every half hour, since its
+// tasks may wait for them, the others, each a program to start, every 6 hours.
+func agentsLoop() {
+	for {
+		agentsAnew(func(id string) time.Duration {
+			if id == engineAntigravity {
+				return time.Minute
+			}
+			return 6*time.Hour - time.Minute
+		})
+		time.Sleep(30 * time.Minute)
+	}
+}
+
+// refreshAgents is the app's screen of them, opened: answered when they're all asked.
+func refreshAgents() (int, any) {
+	agentsAnew(every(15 * time.Second))
+	return 200, currentAgents()
+}
+
+// ---- each of them ----
+
+func onMac(bin string) bool {
+	if bin == "" {
+		return false
+	}
+	_, err := exec.LookPath(bin)
+	return err == nil
+}
+
+// signedOutRe is what the programs say without a login, or with one that has run out.
+var signedOutRe = regexp.MustCompile(`(?i)please sign in|authentication required|not (signed|logged) in|unauthenticated|\b401\b|unauthorized|refresh token|login expired|run /login`)
+
+func checkClaude() (agentInfo, error) {
+	bin := claudeBin()
+	if !onMac(bin) {
+		return agentInfo{State: agentAbsent}, nil
+	}
+	ctx, done := context.WithTimeout(context.Background(), 20*time.Second)
+	defer done()
+	cmd := exec.CommandContext(ctx, bin, "auth", "status")
+	cmd.Dir, cmd.Env = os.TempDir(), cleanEnv()
+	out, err := cmd.Output() // signed out it's 1, with the same JSON
+	var s struct {
+		LoggedIn *bool  `json:"loggedIn"`
+		Plan     string `json:"subscriptionType"`
+	}
+	if json.Unmarshal(out, &s) != nil || s.LoggedIn == nil {
+		return agentInfo{}, fmt.Errorf("auth status: %v", errors.Join(err, errors.New("no answer")))
+	}
+	if !*s.LoggedIn {
+		return agentInfo{State: agentOut}, nil
+	}
+	a := agentInfo{State: agentReady, Plan: s.Plan, Metered: s.Plan == ""}
+	if a.Metered {
+		claudeNoLogin.Store(false)
+		return a, nil
+	}
+	known, err := askClaudeLimits()
+	if err != nil {
+		log.Printf("claude: limits: %v", err)
+	}
+	if known {
+		claudeNoLogin.Store(false)
+	}
+	return a, nil
+}
+
+func checkCodex() (agentInfo, error) {
+	if !onMac(codexBin()) {
+		return agentInfo{State: agentAbsent}, nil
+	}
+	acc, err := refreshCodex()
+	switch {
+	case err != nil && signedOutRe.MatchString(err.Error()):
+		return agentInfo{State: agentOut}, nil
+	case err != nil:
+		return agentInfo{}, err
+	case acc.Type == "" && acc.Needed:
+		return agentInfo{State: agentOut}, nil
+	}
+	return agentInfo{State: agentReady, Plan: acc.Plan, Metered: acc.Type != "chatgpt"}, nil
+}
+
+func checkOpenCode() (agentInfo, error) {
+	if !onMac(opencodeBin()) {
+		return agentInfo{State: agentAbsent}, nil
+	}
+	a := agentInfo{State: agentReady, OpenRouter: openrouterKey() != ""}
+	if a.OpenRouter && currentBalance() == nil {
+		refreshBalance()
+	}
+	err := refreshGo(true)
+	if err != nil && !a.OpenRouter {
+		return a, err
+	}
+	switch {
+	case currentGo() != nil:
+		a.Plan = "go"
+	case a.OpenRouter:
+		a.Metered = true
+	case ocSignedIn.Load():
+		a.State = agentNoPlan
+	default:
+		a.State = agentOut
+	}
+	return a, nil
+}
+
+func checkAntigravity() (agentInfo, error) {
+	if !onMac(agyBin()) {
+		return agentInfo{State: agentAbsent}, nil
+	}
+	if agClosed.Load() { // nothing more is sent there by itself
+		return agentInfo{State: agentReady}, nil // currentAgents says it's closed
+	}
+	err := refreshAntigravity()
+	if err != nil && signedOutRe.MatchString(err.Error()) {
+		return agentInfo{State: agentOut}, nil
+	}
+	return agentInfo{State: agentReady}, err
+}
+
+// ---- Claude's limits, asked for ----
+
+type claudeWindow struct {
+	Used    float64 `json:"utilization"`
+	Precise float64 `json:"utilization_precise"`
+	Resets  string  `json:"resets_at"`
+}
+
+// askClaudeLimits asks Claude Code for what its /usage shows, which calls no model. Until Dec 24 they came only with
+// an answer's rate_limit_event, so before the first one, and after a window had reset, nothing was known.
+func askClaudeLimits() (known bool, err error) {
+	raw, err := askClaude("get_usage")
+	if err != nil {
+		return false, err
+	}
+	windows := parseClaudeUsage(raw)
+	if len(windows) == 0 {
+		return false, nil
+	}
+	mergeLimits(windows)
+	return true, nil
+}
+
+// parseClaudeUsage gives the windows as rate_limit_event has them: five_hour, seven_day, and a week of
+// one model's where the plan counts one apart (seven_day_opus).
+func parseClaudeUsage(raw json.RawMessage) map[string]map[string]any {
+	var r struct {
+		Limits map[string]json.RawMessage `json:"rate_limits"`
+	}
+	json.Unmarshal(raw, &r)
+	out := map[string]map[string]any{}
+	for name, data := range r.Limits {
+		if !slices.Contains([]string{"five_hour", "seven_day", "seven_day_opus", "seven_day_sonnet"}, name) {
+			continue // others have names that say nothing
+		}
+		var w *claudeWindow
+		if json.Unmarshal(data, &w) != nil || w == nil {
+			continue
+		}
+		used := w.Used
+		if w.Precise > 0 {
+			used = w.Precise
+		}
+		m := map[string]any{"utilization": used / 100}
+		if t, err := time.Parse(time.RFC3339, w.Resets); err == nil {
+			m["resetsAt"] = t.Unix()
+		}
+		out[name] = m
+	}
+	return out
+}
+
+// mergeLimits puts the windows into the last event's, whose other fields the queue goes by (limitHit).
+func mergeLimits(windows map[string]map[string]any) {
+	limitsMu.Lock()
+	all := map[string]json.RawMessage{}
+	json.Unmarshal(limits, &all)
+	limitsMu.Unlock()
+	if all == nil {
+		all = map[string]json.RawMessage{}
+	}
+	all["unifiedWindows"] = mustJSON(windows)
+	setLimits(mustJSON(all))
+}
+
+// keepWeeks: an answer's event has only the 5 hours and the week; a model's own week, asked for, stays till it ends.
+func keepWeeks(was, now json.RawMessage) json.RawMessage {
+	type window struct {
+		Resets int64 `json:"resetsAt"`
+	}
+	var old, all map[string]json.RawMessage
+	var before, after map[string]json.RawMessage
+	json.Unmarshal(was, &old)
+	json.Unmarshal(old["unifiedWindows"], &before)
+	if json.Unmarshal(now, &all) != nil || json.Unmarshal(all["unifiedWindows"], &after) != nil || after == nil {
+		return now
+	}
+	added := false
+	for name, data := range before {
+		var w window
+		json.Unmarshal(data, &w)
+		if _, ok := after[name]; !ok && strings.HasPrefix(name, "seven_day_") && w.Resets > time.Now().Unix() {
+			after[name], added = data, true
+		}
+	}
+	if !added {
+		return now
+	}
+	all["unifiedWindows"] = mustJSON(after)
+	return mustJSON(all)
+}

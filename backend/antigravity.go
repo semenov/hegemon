@@ -616,7 +616,6 @@ var (
 	agModelsList []modelInfo
 	agLimitsNow  *codexLimits
 	agDue        *time.Timer
-	agAsked      time.Time // when the models and limits were last asked for
 )
 
 // agHalted: what the last turn said the user has to see to (no login, Google has closed it to them). Its
@@ -667,7 +666,12 @@ func agRun(args ...string) ([]byte, error) {
 	defer done()
 	cmd := exec.CommandContext(ctx, bin, args...)
 	cmd.Dir, cmd.Env = os.TempDir(), cleanEnv()
-	return cmd.Output()
+	out, err := cmd.Output()
+	var e *exec.ExitError
+	if errors.As(err, &e) && len(e.Stderr) > 0 { // why, in its words
+		return out, errors.New(clip(oneLine(string(e.Stderr)), 200))
+	}
+	return out, err
 }
 
 // parseAgyModels reads `agy models`: "gemini-helium-high	Gemini Helium (High)", a line each.
@@ -809,9 +813,6 @@ func refreshAntigravity() error {
 	if agyBin() == "" {
 		return nil
 	}
-	agMu.Lock()
-	agAsked = time.Now()
-	agMu.Unlock()
 	out, err := agRun("models")
 	if err != nil {
 		return fmt.Errorf("models: %v", err)
@@ -830,26 +831,6 @@ func refreshAntigravity() error {
 	return askAntigravityLimits()
 }
 
-func antigravityLoop() {
-	for {
-		antigravityAnew(time.Minute)
-		time.Sleep(30 * time.Minute)
-	}
-}
-
-// antigravityAnew refreshes them unless that was done just now.
-func antigravityAnew(least time.Duration) {
-	agMu.Lock()
-	recent := time.Since(agAsked) < least
-	agMu.Unlock()
-	if recent {
-		return
-	}
-	if err := refreshAntigravity(); err != nil {
-		log.Printf("antigravity: %v", err)
-	}
-}
-
 // ---- what went wrong ----
 
 const (
@@ -860,7 +841,7 @@ const (
 )
 
 var (
-	agLoginRe  = regexp.MustCompile(`(?i)authentication required|not (signed|logged) in|unauthenticated`)
+	agLoginRe  = regexp.MustCompile(`(?i)please sign in|authentication required|not (signed|logged) in|unauthenticated`)
 	agClosedRe = regexp.MustCompile(`(?i)terms of service|violat|suspended|(account|access|service).{0,40}(disabled|blocked|banned|terminated)`)
 	agLimitRe  = regexp.MustCompile(`(?i)quota|resource_exhausted|rate limit|limit (reached|exceeded)`)
 )

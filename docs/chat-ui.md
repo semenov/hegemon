@@ -12,7 +12,7 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
 - `Composer`: the box, the field, the keyboard, sending. Its extensions: `ComposerAttachments` (the plus, pictures, files, secrets),
   `ComposerModels` (the model menu), `ComposerDictation` (the mic). `Drafts`: unsent text. `Keyboard`: `hideKeyboard`, the
   keyboard's curves, `MacKeys`. State stays in `Composer` itself, not private when an extension uses it.
-- `SessionSheet`: the session panel, its cost, `ContextLevel`. `UsageSheet`: the limits' ring and meters, the OpenRouter balance.
+- `SessionSheet`: the session panel, its cost, `ContextLevel`. `UsageSheet`: the limits' ring and meters, the OpenRouter balance. `Agents`: the agents' panel over the list and their screen.
 - `Chrome`: glass, `readable`, the Mac's header and close button. `Buttons`: button styles.
 
 ## Features

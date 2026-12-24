@@ -62,8 +62,23 @@ func modelsLoop() {
 	}
 }
 
-// fetchModels starts Claude Code just to ask it, and stops it.
 func fetchModels() ([]modelInfo, error) {
+	raw, err := askClaude("initialize")
+	if err != nil {
+		return nil, err
+	}
+	var r struct {
+		Models []modelInfo `json:"models"`
+	}
+	json.Unmarshal(raw, &r)
+	if r.Models == nil {
+		return nil, fmt.Errorf("claude gave no list")
+	}
+	return r.Models, nil
+}
+
+// askClaude starts Claude Code just to ask it something about itself, and stops it.
+func askClaude(what string) (json.RawMessage, error) {
 	cmd := exec.Command(claudeBin(), "-p", "--input-format", "stream-json", "--output-format", "stream-json",
 		"--verbose", "--no-session-persistence")
 	cmd.Dir = os.TempDir()
@@ -84,8 +99,11 @@ func fetchModels() ([]modelInfo, error) {
 		cmd.Process.Kill()
 		cmd.Wait()
 	}()
-	fmt.Fprintln(stdin, `{"type":"control_request","request_id":"models","request":{"subtype":"initialize"}}`)
-	found := make(chan []modelInfo, 1)
+	if what != "initialize" {
+		fmt.Fprintln(stdin, `{"type":"control_request","request_id":"first","request":{"subtype":"initialize"}}`)
+	}
+	fmt.Fprintf(stdin, `{"type":"control_request","request_id":"asked","request":{"subtype":%q}}`+"\n", what)
+	found := make(chan json.RawMessage, 1)
 	go func() {
 		sc := bufio.NewScanner(stdout)
 		sc.Buffer(make([]byte, 1<<20), 16<<20)
@@ -93,25 +111,23 @@ func fetchModels() ([]modelInfo, error) {
 			var line struct {
 				Type     string `json:"type"`
 				Response struct {
-					RequestID string `json:"request_id"`
-					Response  struct {
-						Models []modelInfo `json:"models"`
-					} `json:"response"`
+					RequestID string          `json:"request_id"`
+					Response  json.RawMessage `json:"response"`
 				} `json:"response"`
 			}
-			if json.Unmarshal(sc.Bytes(), &line) == nil && line.Type == "control_response" && line.Response.RequestID == "models" {
-				found <- line.Response.Response.Models
+			if json.Unmarshal(sc.Bytes(), &line) == nil && line.Type == "control_response" && line.Response.RequestID == "asked" {
+				found <- line.Response.Response
 				return
 			}
 		}
 		found <- nil
 	}()
 	select {
-	case ms := <-found:
-		if ms == nil {
-			return nil, fmt.Errorf("claude gave no list")
+	case raw := <-found:
+		if raw == nil {
+			return nil, fmt.Errorf("claude gave no answer to %s", what)
 		}
-		return ms, nil
+		return raw, nil
 	case <-time.After(30 * time.Second):
 		return nil, fmt.Errorf("claude didn't answer in 30 s")
 	}

@@ -722,8 +722,10 @@ func (c *Chat) agOver(failed string, stopped bool) {
 	switch {
 	case failed == agSignedOut, strings.HasPrefix(failed, agClosedText):
 		agHalted.Store(true)
+		agClosed.Store(failed != agSignedOut)
 	case failed == "" && !stopped:
 		agHalted.Store(false)
+		agClosed.Store(false)
 	}
 	c.ag.turn, c.ag.stopping, c.ag.waiting, c.ag.compacts, c.ag.refused = 0, false, false, false, ""
 	c.ag.asks = map[string]agAsk{}

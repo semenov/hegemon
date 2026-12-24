@@ -507,6 +507,13 @@ struct Limits: Codable, Equatable, Sendable {
     var week: Double? { unifiedWindows?["seven_day"]?.utilization }
     var weekResets: Date? { unifiedWindows?["seven_day"]?.resetsAt.map { Date(timeIntervalSince1970: $0) } }
 
+    /// A week of one model's own, where the plan counts one apart ("seven_day_opus"): its name and how much.
+    var modelWeeks: [(name: String, used: Double, resets: Date?)] {
+        (unifiedWindows ?? [:]).filter { $0.key.hasPrefix("seven_day_") }.sorted { $0.key < $1.key }.compactMap { k, w in
+            w.utilization.map { (k.dropFirst("seven_day_".count).capitalized, $0, w.resetsAt.map { Date(timeIntervalSince1970: $0) }) }
+        }
+    }
+
     /// Without the windows that have reset since: their numbers are the old window's, and the new
     /// ones come only with Claude's next answer.
     func current(at now: Date = .now) -> Limits {
@@ -556,7 +563,7 @@ struct CodexLimits: Codable, Equatable, Sendable {
 
 /// Pushed by the Mac.
 struct PushHeader: Decodable { let t: String; let chat: String? }
-struct ListPush: Decodable { let chats: [ChatSummary]; let limits: Limits?; let balance: Balance?; let codex: CodexLimits?; let go: CodexLimits?; let antigravity: CodexLimits?; let models: String?; let settings: ServerSettings?; let tasks: [TaskRow]? }
+struct ListPush: Decodable { let chats: [ChatSummary]; let limits: Limits?; let balance: Balance?; let codex: CodexLimits?; let go: CodexLimits?; let antigravity: CodexLimits?; let agents: [AgentInfo]?; let models: String?; let settings: ServerSettings?; let tasks: [TaskRow]? }
 
 /// A task of any project, for the screen of all of them (backend: allTasks): the task, clipped, and whose.
 struct TaskRow: Decodable, Identifiable, Equatable, Sendable {
@@ -761,6 +768,9 @@ enum Engine: CaseIterable, Identifiable {
         case .antigravity: "Antigravity"
         }
     }
+
+    /// The program's own name, where it's about the program.
+    var program: String { self == .claude ? "Claude Code" : name }
 
     /// Said wherever Antigravity can be picked: its terms let Google keep the conversations and use them
     /// (docs/engines.md).

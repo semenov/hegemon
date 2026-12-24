@@ -51,8 +51,10 @@ func callAPI(req rpcRequest) (status int, body any) {
 	case "GET version":
 		return 200, map[string]any{"api": apiVersion, "name": conf().MacName}
 	case "GET models":
-		go antigravityAnew(5 * time.Minute) // the app has just been opened: a new plan is seen soon after
+		go agentsAnew(every(5 * time.Minute)) // the app has just been opened: a new login or plan is seen soon after
 		return 200, allModels()
+	case "POST agents":
+		return refreshAgents()
 	case "GET projects":
 		return 200, listProjects()
 	case "POST projects :id pin":
@@ -838,6 +840,7 @@ func setLimits(raw json.RawMessage) {
 		return
 	}
 	limitsMu.Lock()
+	raw = keepWeeks(limits, raw)
 	changed := !bytes.Equal(limits, raw)
 	limits = raw
 	limitsMu.Unlock()

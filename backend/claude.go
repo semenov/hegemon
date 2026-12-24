@@ -8,6 +8,7 @@ import (
 	"log"
 	"os"
 	"os/exec"
+	"regexp"
 	"strings"
 	"sync"
 	"syscall"
@@ -632,6 +633,9 @@ func resultText(raw json.RawMessage) string {
 	return strings.Join(out, "\n")
 }
 
+// "Login expired · Please run /login"
+var claudeLoginRe = regexp.MustCompile(`(?i)please run /login|login expired|not logged in`)
+
 func (c *Chat) onResult(d *streamLine) {
 	// total_cost_usd is the session's running total, restored on --resume (the user saw $9.96
 	// under an answer that cost $0.16, and $28.10 under the first one after a restart): the
@@ -668,6 +672,12 @@ func (c *Chat) onResult(d *streamLine) {
 				turn.Error = d.Subtype
 			}
 		}
+	}
+	if !d.IsError {
+		claudeNoLogin.Store(false)
+	} else if claudeLoginRe.MatchString(turn.Error) {
+		claudeNoLogin.Store(true)
+		go listChanged()
 	}
 	c.finishOpenItems("interrupted")
 	// A turn Claude Code runs by itself when a background task ends may say nothing: it's kept

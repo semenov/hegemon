@@ -114,16 +114,23 @@
   `MovedLink` taps the link (`TEST_RUNNER_TOWER_CHAT=<a chat a task was moved from>`, `TEST_RUNNER_TOWER_TO=<the other's name>`). To see the offer for a long
   chat on a scratch server, set `meta.context_tokens` in its file (`docs/testing.md`).
 
-- The 5-hour limit over the list (`LimitLabel`; the user asked, Dec 24, for "what's left" of the session's limit): the
-  chat's `LimitRing` left of the gear, 32 pt (the bar's shared glass clips 44), with the word "used": it counts what's used,
-  as the chat's ring and the panel do, and a bare percent could be read either way. A tap opens `UsageSheet`, the same
-  meters (`LimitMeters`) as the chat's ring. After the window resets a dash without the word; no ring at all while the Mac
-  has never heard of a limit. On the Mac it's in the row with the Mac's name: in the bar it became a system button, "29%"
-  with no ring. `ListLimit` checks it (`TOWER_LIMIT="28% used"`, `"not known yet"` or `none`, staged by writing the scratch
-  server's `state/limits.json` while it's stopped); on the Mac `-demoUsage YES` opens the panel.
+- **The agents' panel and screen** (`Views/Agents.swift`, `backend/agents.go`; the user asked, Dec 24, in place of a ring with a bare percent left of the
+  gear, Claude's 5 hours, which they took for Codex's; friends are to use Hegemon too, so nothing may assume which agents there are):
+  - The panel (`AgentsPanel`) is under Today, in its shape: a column for each agent that's installed and signed in, the percent used of its
+    tightest window, a bar; Antigravity has two bars, Gemini's and Claude's, and the larger number. Pink from 80%; yellow from 50% only for the 5
+    hours, as everywhere. OpenCode without Go shows its OpenRouter balance, an agent with an API key "API". One agent: a line with a bar. None: an invitation.
+    It isn't there until the Mac has said what it has (`agentsKnown`).
+  - Four drafts were shot side by side: `tools/agents-panel-drafts` (rings, lines, a strip of capsules, with their source). Columns were our choice;
+    the user hasn't seen the others in use.
+  - The screen (`AgentsSheet`, "Agents", from the panel and from the settings' Mac section, where Claude's limits were): a card for each with its state, plan, all windows,
+    and where something is missing the command to run on the Mac (sign in, install; the install commands are from the programs' own pages, Dec 24). Opening it,
+    and coming back to the app with it open, has the Mac ask them all (`POST /api/agents`, up to about 5 s).
+  - How the Mac finds out: `docs/engines.md`, "What's installed and signed in". An older server sends no `agents`: those whose limits are known count as there.
+  - `AgentsPanel` (UI test) drives it; to stage any set: `TOWER_AGENTS=staged` for the scratch server, and `agents.json`
+    (`{"codex":{"id":"codex","state":"signed_out"},…}`, states in `agents.go`) and the limits' files in its state folder, written while it's stopped. On the Mac `-demoUsage YES` opens the screen.
 - Settings (`backend/settings.go`, `Views/SettingsSheet.swift`; the user asked, Dec 23: to switch themselves whether
   Claude asks about a new session when a new task comes up; what else is in it is our choice, not theirs yet): the gear over the
-  list, in place of the "…" menu, whose lines (the Mac, the limits, Forget this Mac, now confirmed) are at its end.
+  list, in place of the "…" menu, whose lines (the Mac, the agents, Forget this Mac, now confirmed) are at its end.
   One set for all devices, `settings.json` in the state folder, sent with the list (`settings`), changed one at a time by
   `PATCH /api/settings`; a server from before sends none, and the panel says so.
   - A new task in a long chat: ask, start fresh without asking, stay. The system prompt has Claude offer only when a

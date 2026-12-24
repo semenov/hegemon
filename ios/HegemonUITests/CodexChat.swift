@@ -81,7 +81,7 @@ final class CodexChat: XCTestCase {
         app.terminate()
         app.launchArguments = ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU"]
         app.launch()
-        let ring = app.buttons["list.limits"].firstMatch
+        let ring = app.buttons["list.agents"].firstMatch
         XCTAssertTrue(ring.waitForExistence(timeout: 15))
         ring.tap()
         shot("cx-ru-list")

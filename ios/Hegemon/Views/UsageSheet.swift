@@ -2,57 +2,6 @@ import SwiftUI
 
 // The limits and the OpenRouter balance: the bar's ring and coin, and the meters in the panels.
 
-/// The limits from the list's ring: the same as a chat's ring opens, and Codex's, Antigravity's and OpenCode Go's once they're known.
-struct UsageSheet: View {
-    @Environment(AppStore.self) private var store
-    @State private var height: CGFloat = 220
-
-    var body: some View {
-        // With several plans it's taller than the screen.
-        ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                Text(tr("Usage", "Лимиты")).font(.ui(20, .semibold)).foregroundStyle(Theme.text)
-                if store.codexLimits == nil, store.goLimits == nil, store.antigravityLimits == nil {
-                    LimitMeters(limits: store.limits)
-                } else {
-                    Text("Claude").font(.ui(15, .semibold)).foregroundStyle(Theme.muted)
-                    LimitMeters(limits: store.limits)
-                    if store.codexLimits != nil {
-                        Text("Codex").font(.ui(15, .semibold)).foregroundStyle(Theme.muted)
-                        CodexMeters(limits: store.codexLimits)
-                    }
-                    if store.goLimits != nil {
-                        Text("OpenCode Go").font(.ui(15, .semibold)).foregroundStyle(Theme.muted)
-                        CodexMeters(limits: store.goLimits, who: CodexMeters.go)
-                    }
-                    if let l = store.antigravityLimits {
-                        let others = l.group("others")
-                        if let g = l.group("gemini") {
-                            Text("Antigravity" + (others == nil ? "" : " · Gemini")).font(.ui(15, .semibold)).foregroundStyle(Theme.muted)
-                            CodexMeters(limits: g, who: "Antigravity")
-                        }
-                        if let others {
-                            Text("Antigravity · Claude").font(.ui(15, .semibold)).foregroundStyle(Theme.muted)
-                            CodexMeters(limits: others, who: "Antigravity")
-                        }
-                    }
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 22)
-            .padding(.top, 26)
-            .padding(.bottom, 12)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
-        }
-        .scrollBounceBehavior(.basedOnSize)
-        .macCloseButton()
-        .presentationDetents([.height(height)])
-        .presentationDragIndicator(.visible)
-        .presentationBackground(Theme.surface)
-        .presentationCornerRadius(28)
-    }
-}
-
 /// Claude's 5-hour and weekly limits, how much is used and when they reset: in a chat's panel and
 /// in the list's. A window that has reset since shows no number until Claude's next answer.
 struct LimitMeters: View {
@@ -72,6 +21,10 @@ struct LimitMeters: View {
                 if let l, let w = l.week {
                     Meter(title: tr("This week", "Эта неделя"), value: ChatView.percent(w) + tr(" used", " занято"), fraction: w,
                           note: l.weekResets.map { tr("Resets ", "Обновится: ") + Language.shared.dates("EEEEjmm").string(from: $0) }, tint: Theme.accent)
+                }
+                ForEach(l?.modelWeeks ?? [], id: \.name) { w in
+                    Meter(title: tr("This week, \(w.name)", "Эта неделя, \(w.name)"), value: ChatView.percent(w.used) + tr(" used", " занято"), fraction: w.used,
+                          note: w.resets.map { tr("Resets ", "Обновится: ") + Language.shared.dates("EEEEjmm").string(from: $0) }, tint: Theme.accent)
                 }
             }
         }
@@ -138,7 +91,7 @@ struct Meter: View {
             GeometryReader { g in
                 let f = min(1, max(0, fraction ?? 0))
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Theme.raised)
+                    Capsule().fill(Theme.text.opacity(0.07)) // on a card too
                     Capsule().fill(warns && f > 0.8 ? Theme.attention : tint)
                         .frame(width: f > 0 ? max(6, g.size.width * f) : 0)
                     ForEach(marks.filter { $0 > 0 && $0 < 1 }, id: \.self) { m in
@@ -149,7 +102,7 @@ struct Meter: View {
             }
             .frame(height: 6)
             if let note {
-                Text(note).font(.ui(12.5)).foregroundStyle(Theme.faint)
+                Text(note).font(.ui(12.5)).foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -159,8 +112,6 @@ struct Meter: View {
 /// The 5-hour limit as a ring with its percent inside: the session panel's round button.
 struct LimitRing: View {
     let fiveHour: Double?
-    /// Smaller over the list, where the bar's glass clips a 44-pt one.
-    var size: CGFloat = 44
     /// Whose it is, for VoiceOver, when it isn't Claude's.
     var whose: String?
 
@@ -168,8 +119,6 @@ struct LimitRing: View {
     static func limitColor(_ f: Double) -> Color {
         f >= 0.8 ? Theme.attention : f >= 0.5 ? Theme.yellow : Theme.accent
     }
-
-    private var small: Bool { size < 44 }
 
     var body: some View {
         let color = LimitRing.limitColor(fiveHour ?? 0)
@@ -184,19 +133,19 @@ struct LimitRing: View {
             // JetBrains Mono, the percent sign smaller (in Exo 2 it looked crooked, the user said).
             Group {
                 if let f = fiveHour {
-                    Text("\(Int((f * 100).rounded()))") + Text("%").font(.code(small ? 6.5 : 8, .semibold))
+                    Text("\(Int((f * 100).rounded()))") + Text("%").font(.code(8, .semibold))
                 } else {
                     Text("—")
                 }
             }
-                .font(.code(small ? 9.5 : 11, .semibold))
+                .font(.code(11, .semibold))
                 .foregroundStyle(fiveHour == nil ? Theme.muted : Theme.text)
                 .contentTransition(.numericText())
                 .minimumScaleFactor(0.7)
                 .lineLimit(1)
-                .padding(.horizontal, small ? 5 : 4)
+                .padding(.horizontal, 4)
         }
-        .frame(width: size, height: size) // the ring along the button's edge (the user asked)
+        .frame(width: 44, height: 44) // the ring along the button's edge (the user asked)
         .animation(.smooth(duration: 0.5), value: fiveHour)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel((whose ?? tr("5-hour limit ", "5-часовой лимит ")) + (fiveHour.map(ChatView.percent) ?? tr("unknown", "неизвестен")))

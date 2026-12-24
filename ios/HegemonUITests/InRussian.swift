@@ -53,10 +53,10 @@ final class InRussian: XCTestCase {
     func testLookList() throws {
         let app = try look()
         shot(app, "list")
-        let limits = app.buttons["list.limits"]
+        let limits = app.buttons["list.agents"]
         if limits.exists {
-            limits.tap(); shot(app, "limits")
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap(); sleep(1)
+            limits.tap(); shot(app, "agents")
+            app.swipeDown(velocity: .fast); sleep(1)
         }
         app.buttons["list.settings"].tap(); shot(app, "settings-1")
         app.swipeUp(); shot(app, "settings-2")

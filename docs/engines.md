@@ -49,7 +49,7 @@
     under "from the balance". A model OpenCode drops goes from the menu by itself, new ones are added by hand. Not to be added: DeepSeek V4 Pro and
     LongCat 2.5 (they want "Allow models hosted in China"), Beam Contributor (trains on the data). **Never turn those settings on, nor "Use balance".**
     DeepSeek V4.1 Flash is in the docs' list of such too, but answers without it (Dec 24).
-  - On Go: the ring (5 hours; 100% when the week or the month is used up) and its panel; on OpenRouter the coin. The list's limits have a Go section.
+  - On Go: the ring (5 hours; 100% when the week or the month is used up) and its panel; on OpenRouter the coin. The agents' screen has both.
   - OpenCode gives Go's cost as 0, so a session's cost is only what OpenRouter took. The gate of a chat on Go asks DeepSeek V4.1 Flash on Go (`goGate`,
     `/api/experimental/generate/text`, thinking "low", 1-3 s; 404 for the first 2 s of a server, tried again): until Dec 24 it took money at OpenRouter.
   - A used-up limit is `provider.go-limit`, at once and without retries: the turn's `error` names the limit, `until` is its reset, from the body's
@@ -116,6 +116,23 @@
   `TestBackgroundTasks` replays a real stream (`testdata/background.jsonl`); `BackgroundStop`
   drives the panel (`TEST_RUNNER_TOWER_CHAT=<a chat with a task running>`).
 
+## What's installed and signed in
+
+`backend/agents.go`, for the app's screen of agents (`docs/projects-list.md`). Each program is asked itself, no model is called, nothing is taken of the limits,
+no token is read, and the account's email and name aren't kept or sent. Asked at the start, every 6 hours (Antigravity every half hour), when the app
+connects (not oftener than every 5 minutes) and when that screen opens. Kept in `agents.json`, sent with the list as `agents`. No answer leaves what was known.
+
+- Claude: `claude auth status` (JSON; signed out it exits with 1), then **its limits by `get_usage`**, a control request on stream-json that gives what /usage shows
+  (1.4 s with the start). Until Dec 24 they came only with an answer, so a new user saw none, and after a reset a dash. `mergeLimits` puts the windows into
+  the last `rate_limit_event`, whose other fields the queue goes by; Opus's or Sonnet's own week, where a plan has one, stays through later events (`keepWeeks`).
+  `auth status` may still say yes when the login has run out: an answer with "Please run /login" marks it signed out (`claudeNoLogin`) until an answer or `get_usage` succeeds.
+- Codex: `account/read` says `chatgpt` for a login that has run out too, so the word is `account/rateLimits/read`'s, which asks OpenAI. After a lost login a new
+  app-server is asked, since one that runs keeps the login it began with.
+- OpenCode: connected with Go or with a key of OpenRouter's; signed in without either is `no_plan`.
+- Antigravity: `agy usage` signed out: "Please sign in…", 1 (`agy models` says it too, but exits with 0). Once Google has closed it (`agClosed`) it isn't asked again.
+- `TOWER_AGENTS=1 go test -v -run TestAgentsLive .` asks the real four (9 s). Signed out was seen with empty profiles (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `XDG_*_HOME`, for agy `HOME`);
+  a login that has run out was not seen with this code.
+
 ## Codex
 
 The third engine (Dec 24): chats (hgm-n6z849), then tasks (hgm-zhdx96, "Tasks on Codex" below). `backend/codex.go` (the server,
@@ -153,7 +170,7 @@ codex-cli 0.153.4, the tasks with 0.180.0, which the chats pass on too.
 - `hegemon secret` works in the sandbox (its folder is writable), the commands that ask the server too, over the socket now that the
   network is open; where it's closed the question goes by mail, as a file into `state/mail` (`HEGEMON_MAIL`, `askLocal`, `serveMail`).
 - Limits: `account/rateLimits/read` after each turn, `codex-limits.json`, sent with the list (`codex`): the ring in a Codex chat, its panel,
-  and a section of the list's limits. No money: Codex names no price.
+  and its card on the agents' screen. No money: Codex names no price.
 - Signed out: `codex login status` says "Logged in" even when the token can't be refreshed (Dec 24). A 401 becomes "Codex is
   signed out: run `codex login`…", and the server is started anew for the next message, since it keeps the login it began with.
 - **Work becomes tasks in Codex chats too** (the user, Dec 24: "Yes, do it as with Claude"; hgm-nydhu2): the same `tasksPart()`, so it files
@@ -287,7 +304,7 @@ models, limits, errors), `antigravity_items.go` (its events → items, cards, qu
 - One `agy acp` per chat (Agent Client Protocol: JSON-RPC, a line each, on stdio; ~230 MB), ended after 30 minutes idle. `meta.engine: "antigravity"`, `meta.session` its
   session, a model value is `ag:<id>`. Models from `agy models`, limits from `agy usage --json` (neither takes any of the limit), `antigravity-models.json`, `antigravity-limits.json`.
   **Its Gemini and its others (Claude) are counted apart**, `agy usage` gives a group for each: `codexWindow.Group`, `agGroup` by the model's name; `limitOf` takes a
-  model, not an engine, and `payer` tells one limit from another. A chat's ring and panel show its own model's, the list's limits both. The free plan has one window, a week; the paid one 5 hours and a week.
+  model, not an engine, and `payer` tells one limit from another. A chat's ring and panel show its own model's, the agents' screen both. The free plan has one window, a week; the paid one 5 hours and a week.
   **A plan bought or ended** shows by itself: models and limits are asked for every half hour, and when the app asks for the models (not oftener than every 5 minutes); the list's push carries
   `models` (`modelsRev`), and the app asks for the list anew when it changes, for every engine. A task that waited for the old limit goes on (`agRoom`).
 - **Instructions**: an append given at `session/new` stays in the session for good; one given at `session/resume` goes beside it and isn't stored, so it

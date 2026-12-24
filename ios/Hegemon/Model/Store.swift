@@ -23,6 +23,8 @@ final class AppStore {
     var balance: Balance?
     var codexLimits: CodexLimits?
     var antigravityLimits: CodexLimits?
+    /// Which agents the Mac has (Agents.swift); nil from a server from before it told.
+    var agents: [AgentInfo]?
     @ObservationIgnored private var modelsRev: String?
     /// OpenCode Go's; nil without the subscription.
     var goLimits: CodexLimits?
@@ -179,6 +181,18 @@ final class AppStore {
         guard let data = try? await call("GET", "/api/projects"),
               let ps = try? Coding.decoder.decode([Project].self, from: data) else { return }
         withAnimation(.snappy) { projects = ps }
+    }
+
+    /// Has the Mac ask every agent anew. What it finds comes with the list too.
+    func refreshAgents() async {
+        guard let data = try? await call("POST", "/api/agents", timeout: 60),
+              let a = try? Coding.decoder.decode([AgentInfo].self, from: data) else { return }
+        agents = a
+    }
+
+    /// Another Mac's plans aren't this one's.
+    private func forgetLimits() {
+        limits = nil; codexLimits = nil; goLimits = nil; antigravityLimits = nil; balance = nil; agents = nil
     }
 
     func loadModels() async {
@@ -448,6 +462,7 @@ final class AppStore {
         taskDays = nil
         foundTasks = []
         settings = nil
+        forgetLimits()
         listLoaded = false
         start()
     }
@@ -461,6 +476,7 @@ final class AppStore {
         listenTask?.cancel()
         self.mac = nil
         chats = []
+        forgetLimits()
         taskDays = nil
         foundTasks = []
     }
@@ -483,6 +499,7 @@ final class AppStore {
             if let b = l.balance { balance = b }
             if let c = l.codex { codexLimits = c }
             if let a = l.antigravity { antigravityLimits = a }
+            if l.agents != agents { withAnimation(listLoaded ? .snappy : nil) { agents = l.agents } }
             // A plan bought or ended on the Mac: other models. The first word of it goes with the list just loaded.
             if let m = l.models, m != modelsRev {
                 if modelsRev != nil { Task { await loadModels() } }

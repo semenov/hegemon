@@ -905,15 +905,11 @@ func setCodexLimits(l cxLimits) {
 }
 
 // refreshCodex asks for the models and the limits; without chats on it, of a server just for that.
-func refreshCodex() error {
-	if codexBin() == "" {
-		return nil
-	}
+func refreshCodex() (acc cxAccount, err error) {
 	s := cxRunning()
-	if s == nil {
-		var err error
+	if s == nil || cxNoLogin.Load() { // one that runs keeps the login it began with
 		if s, err = cxSpawn(nil); err != nil {
-			return err
+			return acc, err
 		}
 		defer s.stop()
 	}
@@ -927,7 +923,7 @@ func refreshCodex() error {
 		} `json:"data"`
 	}
 	if err := s.call("model/list", map[string]any{}, &list); err != nil {
-		return err
+		return acc, err
 	}
 	var ms []modelInfo
 	for _, m := range list.Data {
@@ -942,7 +938,31 @@ func refreshCodex() error {
 		data, _ := json.MarshalIndent(ms, "", "  ")
 		os.WriteFile(cxModelsPath(), data, 0o644)
 	}
-	return s.askLimits()
+	var who struct {
+		Account *cxAccount `json:"account"`
+		Needed  bool       `json:"requiresOpenaiAuth"`
+	}
+	if err := s.call("account/read", map[string]any{"refreshToken": false}, &who); err != nil {
+		return acc, err
+	}
+	if who.Account != nil {
+		acc = *who.Account
+	}
+	acc.Needed = who.Needed
+	if acc.Type != "chatgpt" { // no login, an API key, or a model from elsewhere: no plan, no limits
+		if acc.Type != "" || !acc.Needed {
+			cxNoLogin.Store(false)
+		}
+		return acc, nil
+	}
+	return acc, s.askLimits() // it says "chatgpt" for a login that has run out too; this one asks OpenAI
+}
+
+// cxAccount is what Codex says of its login: a ChatGPT plan, an API key, or nothing. Its email isn't read.
+type cxAccount struct {
+	Type   string `json:"type"`
+	Plan   string `json:"planType"`
+	Needed bool   `json:"-"` // it wants a login at all
 }
 
 func (s *cxServer) askLimits() error {
@@ -962,13 +982,4 @@ func cxName(s string) string {
 		return parts[0] + "-" + parts[1] + " " + parts[2]
 	}
 	return s
-}
-
-func codexLoop() {
-	for {
-		if err := refreshCodex(); err != nil {
-			log.Printf("codex: %v", err)
-		}
-		time.Sleep(6 * time.Hour)
-	}
 }

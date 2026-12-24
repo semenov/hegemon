@@ -65,19 +65,17 @@ final class AntigravityChat: XCTestCase {
         app.terminate() // and the list's, where each of its groups has its own
         app.launchArguments = ru ? ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU"] : []
         app.launch()
-        let all = app.buttons["list.limits"].firstMatch
+        let all = app.buttons["list.agents"].firstMatch
         XCTAssertTrue(all.waitForExistence(timeout: 15))
         sleep(3)
         all.tap()
-        XCTAssertTrue(text("Antigravity").waitForExistence(timeout: 5))
+        let card = app.descendants(matching: .any)["agent.Antigravity"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
         shot("list-limits")
-        let last = text("Antigravity · Claude") // only on a paid plan
-        if last.exists {
-            app.swipeUp()
-            sleep(1)
-            XCTAssertTrue(last.isHittable, "the limits don't scroll")
-            shot("list-limits-end")
-        }
+        for _ in 0..<4 { app.swipeUp() }
+        sleep(1)
+        XCTAssertTrue(card.isHittable, "the agents don't scroll")
+        shot("list-limits-end")
     }
 
     func testSwitch() throws {

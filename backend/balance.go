@@ -34,11 +34,10 @@ func currentBalance() *balanceInfo {
 }
 
 func watchBalance() {
-	if openrouterKey() == "" {
-		return
-	}
 	for {
-		refreshBalance()
+		if openrouterKey() != "" { // it may come later
+			refreshBalance()
+		}
 		time.Sleep(10 * time.Minute)
 	}
 }

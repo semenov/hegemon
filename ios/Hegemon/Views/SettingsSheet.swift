@@ -9,6 +9,7 @@ struct SettingsSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var error: String?
     @State private var confirmForget = false
+    @State private var agents = false
 
     var body: some View {
         ScrollView {
@@ -144,16 +145,20 @@ struct SettingsSheet: View {
                     .font(.ui(14)).foregroundStyle(store.connection == .online ? Theme.green : Theme.muted)
             }
             .padding(.horizontal, 16).frame(minHeight: 50)
-            if let l = store.limits?.current(), let f = l.fiveHour {
-                divider
+            divider
+            Button { Haptics.tap(); agents = true } label: {
                 HStack(spacing: 12) {
-                    Text(tr("Claude's limits", "Лимиты Claude")).font(.ui(15.5, .semibold)).foregroundStyle(Theme.text)
+                    Text(tr("Agents", "Агенты")).font(.ui(15.5, .semibold)).foregroundStyle(Theme.text)
                     Spacer(minLength: 8)
-                    Text(tr("5 hours", "5 часов") + " \(Int(f * 100))%" + (l.week.map { tr(" · week ", " · неделя ") + "\(Int($0 * 100))%" } ?? ""))
-                        .font(.ui(14).monospacedDigit()).foregroundStyle(Theme.muted)
+                    Text(store.agentsKnown ? store.agentsWord : "").font(.ui(14)).foregroundStyle(Theme.muted).lineLimit(1)
+                    Image(systemName: "chevron.right").font(.ui(12, .semibold)).foregroundStyle(Theme.faint)
                 }
                 .padding(.horizontal, 16).frame(minHeight: 50)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("settings.agents")
+            .sheet(isPresented: $agents) { AgentsSheet().environment(store) }
             divider
             Button { confirmForget = true } label: {
                 Text(tr("Forget this Mac", "Забыть этот Мак")).font(.ui(15.5, .semibold)).foregroundStyle(Theme.red)
