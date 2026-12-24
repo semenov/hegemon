@@ -242,7 +242,8 @@
   - Tests: `TestTask*`; `AutoModeTests` with real Claude, an answer included.
 
 - Today (`TodayBlock` in `Views/AllTasks.swift`), at the top of the main list, over all projects: counts of needs you, in progress,
-  open and done today, then a line for each task that needs the user or is running. A count opens all projects' tasks at that
+  open and done today, then a line for each task that needs the user. Those running are in their projects' rows (below), not here too
+  (until Dec 24 they were lines here). A count opens all projects' tasks at that
   section, a line opens the task's page. It replaced the "Tasks" row; the screen behind it stayed.
   - That screen: Needs you, In progress, Open (by project; the project's name opens its tasks), Done today, Done earlier. The list
     message carries the tasks (`allTasks`: open ones, everything finished in the last day, up to 150, older ones to 30).
@@ -256,6 +257,20 @@
     30 s; not needed, as updates don't change the order: a line moves only when a task starts, ends or needs the user.
   - It's a plain `ScrollView`, not a `List` nor lazy: those guess heights, and opened at a section they landed past it.
   - Adding a task there, with a choice of project, isn't done. `AllTasks/testAll` and `testDone` (the count and the section agree) on a staged server (`docs/testing.md`).
+
+- The running task in its project's row (`ChatRow.task`; the user, Dec 24: see it in the list and drop into its session; how was left to us):
+  its title with a card's mint edge takes the preview's second line, so the row keeps its height and place as a task begins and ends; the
+  chat's own words keep the first. Not the last step: it changes all the time. A tap on that line (and under it) opens the task's session,
+  the rest of the row the project's chat.
+  - The server calls a chat with a running task "working" on the task's title; `ChatRow.busy` tells that from the chat's own turn.
+  - The button lies over the row (`.overlay`), and the row's own button has `RowStyle` over the whole cell: with the list's default style
+    a tap above the line opened the session on the iPad. The row's test id goes before the overlay, or the line gets it too.
+  - `TaskOver(session: true)`: the session is the screen, its header leads to the task's page over it, and Session on that page back to it.
+    From the page it's the other way round: the session is over the page, the header leads back. So never a pile of the two. The session's
+    room stays open while the page covers it (`covered`), and is closed with the screen.
+  - The session's header is the task: title, state in its color, key (`Todo.stateName`); also "About the task" in its menu.
+  - A task running in a project folded under All projects shows only in Today's count: taking the row out would move the list.
+  - `RunningTask` (UI tests, phone and iPad; `testEnds` last, staging in `docs/testing.md`). On the Mac the header's tap wasn't tried.
 
 - The project's tasks and the page (`Views/TaskList.swift`): full screen on the phone (in a sheet a drag to reorder pulled the
   sheet down), a sheet on the Mac. Its composer (`draftID: "tasks:<chat>"`, tray icon; the edge and the button as in every

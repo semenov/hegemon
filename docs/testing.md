@@ -91,3 +91,10 @@ session behind them ("No conversation found" on a message): for real Claude star
 new `hegemon` first in PATH. The scratch server's `projects_dir` starts as the real `~/Dev`: set it in `$S/config.json` and restart
 before anything can run. For a card in progress for free: a `claude` that only sleeps, first in PATH, and `"go": true` in a new task's file. Find the scratch server with `pgrep -x hegemon` and its `TOWER_STATE` (`ps eww`): `pgrep -f` also
 finds your own shell, the kill fails, and two servers on one state answer "no such chat".
+
+`RunningTask` wants hegemon's hgm-uuzmj6 running: `"go": true` in its file after `stage-tasks.py` and the sleeping `claude`. For `testEnds`
+that `claude` waits for a file, then prints one line, `{"type":"result","subtype":"success","is_error":false,"result":"ok","session_id":"s"}`, and
+sleeps on; when `running-finish` appears in `TOWER_SHOTS`, run `hegemon task done` and make the file (the task closes 20 s later). From a Claude
+session `hegemon task ...` goes to the real server whatever `TOWER_STATE` says: set `HEGEMON_SOCKET=$S/state/local.sock` and `HEGEMON_CHAT=<the room>`.
+In iPad landscape `ListSearch` fails on its drag (it's over the open chat, not the list). `AllTasks/testAll` wants `stage-tasks.py` alone, nothing
+running; `ListSwipes` another archived project.

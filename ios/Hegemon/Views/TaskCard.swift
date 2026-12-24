@@ -97,22 +97,13 @@ struct TaskMeta: View {
         let color = gone == nil ? task.status.color : Theme.muted
         return HStack(spacing: 4) {
             if gone == nil { Image(systemName: task.status.icon).font(.ui(10.5, .semibold)).accessibilityHidden(true) }
-            Text(gone ?? state).font(.ui(12.5, .semibold)).accessibilityIdentifier("task.state")
+            Text(gone ?? task.stateName(later: later)).font(.ui(12.5, .semibold)).accessibilityIdentifier("task.state")
         }
         .foregroundStyle(color)
         .padding(.horizontal, 8).padding(.vertical, 3)
         .background(color.opacity(0.16), in: Capsule())
         .fixedSize()
         .padding(.trailing, 2)
-    }
-
-    private var state: String {
-        switch task.status {
-        case .needsYou: task.failed == true ? "Didn't go through" : "Needs you"
-        case .running: task.starting == true ? "Starting" : later ? "Goes on later" : "In progress"
-        case .done: "Done"
-        case .new: "Open"
-        }
     }
 
     /// What an open one waits for, if not just its turn.
@@ -155,6 +146,16 @@ extension Todo.Status {
 extension Todo {
     /// The card's edge.
     var edge: Color { status == .done ? status.color.opacity(0.4) : status.color }
+
+    /// Its state in words, the same on the badge and in its session's header. `later`: a limit is waited out.
+    func stateName(later: Bool = false) -> String {
+        switch status {
+        case .needsYou: failed == true ? "Didn't go through" : "Needs you"
+        case .running: starting == true ? "Starting" : later ? "Goes on later" : "In progress"
+        case .done: "Done"
+        case .new: "Open"
+        }
+    }
 }
 
 /// In the chat: a task Claude added here, as it is now (backend/tasks.go, showTasks). A tap opens

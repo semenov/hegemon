@@ -113,7 +113,8 @@ extension TaskRow {
 
 /// The top of the list (the user, Dec 23, step 3 of docs/tasks-plan.md: "see from the main screen what
 /// was done today, what is being done, what's ahead"): four counts, each opening all the tasks at its
-/// section, and the ones that matter now, those that need the user and those under way, a line each.
+/// section, and a line for each one that needs the user. Those under way are lines in their projects' rows
+/// (`ChatRow`), not here too.
 struct TodayBlock: View {
     let tasks: [TaskRow]
     let all: (Todo.Status) -> Void
@@ -122,29 +123,28 @@ struct TodayBlock: View {
     private static let most = 3
 
     var body: some View {
-        let need = tasks.filter { $0.todo.status == .needsYou }, running = tasks.filter { $0.todo.status == .running }
-        let now = need + running
+        let need = tasks.filter { $0.todo.status == .needsYou }
         VStack(alignment: .leading, spacing: 0) {
             Text("Today").font(.ui(13.5 * ChatRow.k, .medium)).foregroundStyle(Theme.muted)
                 .padding(.horizontal, 16).padding(.top, 12)
             HStack(alignment: .top, spacing: 0) {
                 count(need.count, "Needs you", .needsYou)
-                count(running.count, "In progress", .running)
+                count(tasks.count { $0.todo.status == .running }, "In progress", .running)
                 count(tasks.count { $0.todo.status == .new }, "Open", .new)
                 TimelineView(.everyMinute) { ctx in count(tasks.count { $0.today(at: ctx.date) }, "Done", .done) }
             }
             .padding(.horizontal, 6)
-            .padding(.bottom, now.isEmpty ? 6 : 2)
-            ForEach(now.prefix(Self.most)) { line($0) }
-            if now.count > Self.most {
-                Button { all(need.count > Self.most ? .needsYou : .running) } label: {
-                    Text("\(now.count - Self.most) more").font(.ui(13 * ChatRow.k)).foregroundStyle(Theme.muted)
+            .padding(.bottom, need.isEmpty ? 6 : 2)
+            ForEach(need.prefix(Self.most)) { line($0) }
+            if need.count > Self.most {
+                Button { all(.needsYou) } label: {
+                    Text("\(need.count - Self.most) more").font(.ui(13 * ChatRow.k)).foregroundStyle(Theme.muted)
                         .padding(.horizontal, 16).padding(.vertical, 6).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
         }
-        .padding(.bottom, now.isEmpty ? 0 : 8)
+        .padding(.bottom, need.isEmpty ? 0 : 8)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.raised, in: .rect(cornerRadius: 18, style: .continuous))
         .accessibilityElement(children: .contain)

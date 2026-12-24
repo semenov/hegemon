@@ -8,18 +8,20 @@ struct TaskOver: Identifiable {
     let chat: ChatModel
     /// nil: the project's list of tasks.
     var task: String?
+    /// The task's session first, its page a step further (a running one in the main list).
+    var session = false
     /// The chat wasn't open: it's closed with the page.
     var borrowed = false
     let id = UUID()
 
-    init(chat: ChatModel, task: String? = nil, borrowed: Bool = false) {
-        (self.chat, self.task, self.borrowed) = (chat, task, borrowed)
+    init(chat: ChatModel, task: String? = nil, session: Bool = false, borrowed: Bool = false) {
+        (self.chat, self.task, self.session, self.borrowed) = (chat, task, session, borrowed)
     }
 
     /// From outside the chat: it's opened for the page only, and what's unread in it stays so.
-    @MainActor init(_ store: AppStore, chat: String, task: String? = nil) {
+    @MainActor init(_ store: AppStore, chat: String, task: String? = nil, session: Bool = false) {
         let (m, new) = store.borrow(chat)
-        self.init(chat: m, task: task, borrowed: new)
+        self.init(chat: m, task: task, session: session, borrowed: new)
     }
 
     /// A notification's task, over whatever is open: by UIKit, as SwiftUI presents only from a screen
@@ -89,11 +91,13 @@ private struct TaskOverPage: View {
     let late: (String) -> Bool
 
     var body: some View {
-        TaskList(chat: over.chat, task: over.task, late: late)
+        TaskList(chat: over.chat, task: over.task, session: over.session, late: late)
             .environment(store)
             .onAppear { if let t = over.task { Push.shared.visibleTasks.append(t) } }
             .onDisappear {
                 if let i = Push.shared.visibleTasks.lastIndex(where: { $0 == over.task }) { Push.shared.visibleTasks.remove(at: i) }
+                // Closed from the task's page, the session under it had already gone off the screen.
+                if over.session, let t = over.task, let room = over.chat.todo(t)?.room { store.close(room) }
                 if over.borrowed { store.close(over.chat.id) }
             }
     }

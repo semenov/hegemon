@@ -358,10 +358,17 @@ struct ChatListView: View {
         } label: {
             if case .chat(let c, _) = e { ChatRow(chat: c) } else { PlanningRow() }
         }
+        .buttonStyle(RowStyle())
         .listRowBackground({ if case .chat(let c, _) = e, c.id == selected { Theme.raised } else { background } }())
         .listRowSeparatorTint(Theme.line)
-        .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
+        .listRowInsets(EdgeInsets())
         .accessibilityIdentifier("row.planning")
+    }
+
+    /// The task Claude is at in that chat's project.
+    private func running(_ e: ListEntry) -> TaskRow? {
+        guard case .chat(let c, _) = e else { return nil }
+        return store.allTasks.first { $0.chat == c.id && $0.todo.status == .running }
     }
 
     @ViewBuilder private func row(_ e: ListEntry) -> some View {
@@ -369,21 +376,41 @@ struct ChatListView: View {
     }
 
     private func projectRow(_ e: ListEntry) -> some View {
-        Button {
+        let task = running(e)
+        return Button {
             switch e {
             case .chat(let c, _): go(.chat(c.id))
             case .project(let p): go(.draft(p.name))
             }
         } label: {
             switch e {
-            case .chat(let c, _): ChatRow(chat: c)
+            case .chat(let c, _): ChatRow(chat: c, task: task?.todo)
             case .project(let p): ProjectRow(project: p)
+            }
+        }
+        .buttonStyle(RowStyle())
+        .accessibilityIdentifier("row." + e.name) // before the overlay, or its button gets it too
+        // Over the row's lower part, not in its label: a button there wouldn't get the tap.
+        .overlay(alignment: .bottom) {
+            if let task {
+                Button {
+                    Haptics.tap()
+                    hideKeyboard()
+                    over = TaskOver(store, chat: task.chat, task: task.todo.id, session: true)
+                } label: {
+                    Color.clear.frame(height: ChatRow.taskHit).contentShape(Rectangle())
+                }
+                .buttonStyle(TaskLineStyle())
+                .padding(.leading, 8 + 28 * ChatRow.k)
+                .padding(.trailing, 8)
+                .padding(.bottom, 2)
+                .accessibilityLabel("Session: " + (task.todo.title ?? task.todo.text))
+                .accessibilityIdentifier("row.task")
             }
         }
         .listRowBackground({ if case .chat(let c, _) = e, c.id == selected { Theme.raised } else { background } }())
         .listRowSeparatorTint(Theme.line)
-        .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
-        .accessibilityIdentifier("row." + e.name)
+        .listRowInsets(EdgeInsets())
         .contextMenu { menu(e) }
         // Swipes (the user asked): right to pin, left to archive (a full swipe does it) or More,
         // the project's panel (Delete is there, with what it would lose).
@@ -691,8 +718,33 @@ struct PlanningRow: View {
     }
 }
 
+/// A row's button, over all of its cell. With the list's own style a tap anywhere in the row could go to the
+/// button on its task line (on the iPad it did).
+private struct RowStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .padding(.horizontal, 16).padding(.vertical, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .background(Theme.text.opacity(configuration.isPressed ? 0.09 : 0))
+    }
+}
+
+/// The press on a row's task line; at rest there's nothing to see.
+private struct TaskLineStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(Theme.text.opacity(configuration.isPressed ? 0.09 : 0), in: .rect(cornerRadius: 10, style: .continuous))
+    }
+}
+
 struct ChatRow: View {
     let chat: ChatSummary
+    /// The project's task under way: a line of its own in place of the preview's second one, so the row
+    /// keeps its height as a task begins and ends. The list lays the button to its session over it.
+    var task: Todo?
+    /// That button's height: the line and the row's margin below, up to the preview's middle.
+    static let taskHit: CGFloat = 36 * k
     #if targetEnvironment(macCatalyst)
     /// The list's text a bit larger again on the Mac (the user asked), over Fonts.scale there:
     /// the same size as before the chat's text grew.
@@ -744,15 +796,39 @@ struct ChatRow: View {
                     }
                     RowTime(date: chat.updated)
                 }
-                LinkedText(subtitle, size: 14.5 * Self.k, links: false)
-                    .foregroundStyle(chat.waiting == true ? Theme.attention : unread ? Theme.text.opacity(0.85) : Theme.muted)
-                    // Always two lines' room: a step's description often takes two, "Thinking…"
-                    // one, and the row changing height as Claude works shook the list.
-                    .lineLimit(2, reservesSpace: true)
-                    .multilineTextAlignment(.leading) // a button's label centers it on the Mac
+                // Always two lines' room: a step's description often takes two, "Thinking…"
+                // one, and the row changing height as Claude works shook the list.
+                Text(" ").font(.ui(14.5 * Self.k)).lineLimit(2, reservesSpace: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityHidden(true)
+                    .overlay(alignment: .topLeading) { said.lineLimit(task == nil ? 2 : 1) }
+                    .overlay(alignment: .bottomLeading) { if let task { line(task).offset(y: 3) } } // a little apart from the preview
             }
         }
         .contentShape(Rectangle())
+    }
+
+    private var said: some View {
+        LinkedText(subtitle, size: 14.5 * Self.k, links: false)
+            .foregroundStyle(chat.waiting == true ? Theme.attention : unread ? Theme.text.opacity(0.85) : Theme.muted)
+            .multilineTextAlignment(.leading) // a button's label centers it on the Mac
+    }
+
+    /// The task by its title, with a task card's edge. Not its last step: that changes all the time.
+    private func line(_ t: Todo) -> some View {
+        HStack(spacing: 8) {
+            Capsule().fill(t.edge).frame(width: 3, height: 15 * Self.k)
+            LinkedText(t.title ?? t.text, size: 14.5 * Self.k, links: false).foregroundStyle(Theme.text).lineLimit(1)
+            Spacer(minLength: 4)
+            Image(systemName: "chevron.right").font(.ui(11 * Self.k, .semibold)).foregroundStyle(Theme.faint)
+        }
+        .accessibilityHidden(true) // the button over it says it
+    }
+
+    /// The chat's own turn, not the task's: the Mac calls a chat with a running task "working" on its title.
+    private var busy: Bool {
+        guard chat.busy, let task, let a = chat.activity, chat.status == "working" else { return chat.busy }
+        return a != task.title && !(task.title == nil && (task.text.isEmpty || a.hasPrefix(String(task.text.prefix(20)))))
     }
 
     static var bulb: some View {
@@ -771,12 +847,12 @@ struct ChatRow: View {
     }
 
     /// A finished answer nobody has read yet: a steady mint light, the preview brighter.
-    private var unread: Bool { chat.unread == true && !chat.busy && chat.waiting != true }
+    private var unread: Bool { chat.unread == true && !busy && chat.waiting != true }
 
     private var subtitle: String {
         if chat.waiting == true { return "Waiting for your answer" }
-        if chat.busy, let a = chat.activity, !a.isEmpty { return a }
-        if chat.busy { return chat.status == "thinking" ? "Thinking…" : "Working…" }
+        if busy, let a = chat.activity, !a.isEmpty { return a }
+        if busy { return chat.status == "thinking" ? "Thinking…" : "Working…" }
         var p = (chat.preview ?? "").replacingOccurrences(of: "`", with: "").replacingOccurrences(of: "**", with: "")
         for m in ["- ", "* ", "• ", "# ", "## ", "### "] where p.hasPrefix(m) { p.removeFirst(m.count) }
         return p

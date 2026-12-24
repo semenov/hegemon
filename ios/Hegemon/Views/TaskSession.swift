@@ -73,13 +73,21 @@ struct SessionRow: View {
 struct TaskSessionView: View {
     let chat: ChatModel
     let id: String
+    /// Without the task's page under it (opened from the main list): Back closes the screen.
+    var alone = false
+    /// The task's page is over it: the conversation stays open.
+    var covered = false
+    /// To the task's page: back to it, or over this.
+    let toTask: () -> Void
+    @Environment(\.dismiss) private var dismiss
     @State private var talk: ChatModel?
     @State private var room: String?
     @State private var position = ScrollPosition(edge: .bottom)
     @State private var follow = true
     @State private var window = ChatView.page
 
-    private var todo: Todo? { chat.todo(id) }
+    /// From the main list the chat is still on the way: as all projects' list has it meanwhile.
+    private var todo: Todo? { chat.todo(id) ?? chat.store?.allTasks.first { $0.todo.id == id }?.todo }
 
     var body: some View {
         ScrollView {
@@ -123,29 +131,18 @@ struct TaskSessionView: View {
                     } else {
                         talk?.send(s, images: [])
                     }
-                }, onStop: { talk?.interrupt() }, draftID: "session:" + id, placeholderText: "Write in this session", attachable: false)
+                }, onStop: { talk?.interrupt() }, covered: covered, draftID: "session:" + id, placeholderText: "Write in this session", attachable: false)
                     .readable()
             }
         }
         .ignoresSafeArea(.keyboard, edges: .bottom)
         .background(Theme.ground)
         .taskLinks(chat)
+        .edgeBack(alone)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .principal) {
-                VStack(spacing: 1) {
-                    Text(todo?.title ?? todo?.text ?? "Session").font(.ui(15, .semibold)).foregroundStyle(Theme.text)
-                    (Text("Session").foregroundStyle(Theme.muted)
-                        + (todo?.key.map { Text(" · ").foregroundStyle(Theme.muted) + TaskKey.label($0, size: 11.5) } ?? Text("")))
-                        .font(.ui(11))
-                }
-                .lineLimit(1)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 5)
-                .titleGlass()
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("session.title")
-            }
+            if alone { ToolbarItem(placement: .topBarLeading) { CloseBack() } }
+            ToolbarItem(placement: .principal) { header }
             ToolbarItem(placement: .topBarTrailing) { menu }
         }
         .task {
@@ -153,7 +150,7 @@ struct TaskSessionView: View {
             if let r = todo?.room {
                 room = r
                 talk = chat.openRoom(r)
-            } else {
+            } else if todo?.starting != true { // about to get its room: below
                 talk = chat.conversation(of: id)
                 await talk?.loadConversation()
             }
@@ -162,11 +159,52 @@ struct TaskSessionView: View {
         .onChange(of: todo?.room) { _, r in
             if let r, room == nil { room = r; talk = chat.openRoom(r) }
         }
-        .onDisappear { if let room { chat.closeRoom(room) } }
+        .onChange(of: todo == nil) { _, gone in if gone, alone { dismiss() } } // deleted
+        .onDisappear { if let room, !covered { chat.closeRoom(room) } }
+    }
+
+    /// What this is the session of: the task's title, its state and number, as the chat's bar has the
+    /// project's name. A tap opens the task's page, as the name opens the project's panel.
+    private var header: some View {
+        let label = VStack(spacing: 1) {
+            Text(todo?.title ?? todo?.text ?? "Session").font(.ui(15, .semibold)).foregroundStyle(Theme.text)
+            HStack(spacing: 4) {
+                if let t = todo {
+                    Image(systemName: t.status.icon).font(.ui(9, .semibold)).accessibilityHidden(true)
+                    Text(t.stateName(later: t.running == true && chat.meta.auto?.until != nil)).font(.ui(11, .medium))
+                    if let k = t.key {
+                        Text("·").font(.ui(11)).foregroundStyle(Theme.muted)
+                        TaskKey.label(k, size: 11.5)
+                    }
+                } else {
+                    Text("Session").font(.ui(11)).foregroundStyle(Theme.muted)
+                }
+            }
+            .foregroundStyle(todo?.status.color ?? Theme.muted)
+        }
+        .lineLimit(1)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 5)
+        .contentShape(Capsule())
+        .titleGlass()
+        .accessibilityElement(children: .combine)
+        #if targetEnvironment(macCatalyst)
+        // The Mac's bar draws a button of its own there; the menu has the same line.
+        return label.onTapGesture(perform: openTask).accessibilityAddTraits(.isButton).accessibilityIdentifier("session.title")
+        #else
+        return Button(action: openTask) { label }.buttonStyle(.plain).accessibilityIdentifier("session.title")
+        #endif
+    }
+
+    private func openTask() {
+        Haptics.tap()
+        hideKeyboard()
+        toTask()
     }
 
     private var menu: some View {
         Menu {
+            Button("About the task", systemImage: "info.circle", action: openTask)
             if todo?.running == true, talk?.state.busy == true {
                 Button("Stop Claude", systemImage: "stop.fill") { talk?.interrupt() }
             }

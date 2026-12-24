@@ -82,11 +82,15 @@ struct TaskList: View {
     let chat: ChatModel
     /// Only this task's page, without the list: Back has to lead to where it was tapped (`TaskOver`).
     var task: String?
+    /// That task's session, with the page a tap on its header away (the running task in the main list).
+    var session = false
     /// Takes an error that came once this screen was closed (an answer from the page closes it at once);
     /// false while it's open: it's shown here.
     var late: (String) -> Bool = { _ in false }
     /// The task whose page is open.
     @State private var shown: String?
+    /// The page over the session this screen began with.
+    @State private var onPage = false
     @Environment(\.dismiss) private var dismiss
     @State private var error: String?
 
@@ -121,7 +125,10 @@ struct TaskList: View {
     /// down too), each task a page in it; the box at the bottom adds one, with the microphone.
     var body: some View {
         NavigationStack {
-            if let task {
+            if let task, session {
+                TaskSessionView(chat: chat, id: task, alone: true, covered: onPage) { onPage = true }
+                    .navigationDestination(isPresented: $onPage) { page(task, toSession: { onPage = false }) }
+            } else if let task {
                 page(task)
             } else {
                 list
@@ -139,8 +146,8 @@ struct TaskList: View {
         .presentationCornerRadius(28)
     }
 
-    private func page(_ id: String) -> some View {
-        TaskDetails(chat: chat, id: id, alone: task != nil, canFollow: !openRouter && id != chat.todos.first { $0.status != .needsYou }?.id, canStart: chat.todos.first { $0.id == id }.map(canStart) ?? false,
+    private func page(_ id: String, toSession: (() -> Void)? = nil) -> some View {
+        TaskDetails(chat: chat, id: id, alone: task != nil && toSession == nil, toSession: toSession, canFollow: !openRouter && id != chat.todos.first { $0.status != .needsYou }?.id, canStart: chat.todos.first { $0.id == id }.map(canStart) ?? false,
                     start: { run { await chat.startTodo(id) } }, run: run)
     }
 
@@ -291,6 +298,8 @@ private struct TaskDetails: View {
     let id: String
     /// Without the list under it: Back closes the screen.
     let alone: Bool
+    /// Opened from the task's session: back to it, not another one over the page.
+    let toSession: (() -> Void)?
     /// Not the first one, nor in an OpenRouter chat: "continues the previous one" is for those that start by themselves.
     let canFollow: Bool
     let canStart: Bool
@@ -305,11 +314,12 @@ private struct TaskDetails: View {
     /// Why there's nothing to show.
     @State private var missing: String?
 
-    init(chat: ChatModel, id: String, alone: Bool, canFollow: Bool, canStart: Bool,
+    init(chat: ChatModel, id: String, alone: Bool, toSession: (() -> Void)?, canFollow: Bool, canStart: Bool,
          start: @escaping () -> Void, run: @escaping (@escaping () async -> String?) -> Void) {
         self.chat = chat
         self.id = id
         self.alone = alone
+        self.toSession = toSession
         self.canFollow = canFollow
         self.canStart = canStart
         self.start = start
@@ -334,7 +344,9 @@ private struct TaskDetails: View {
                     if !editing {
                         if t.status == .new, !apart, let on = t.auto, t.go != true, t.answer == nil { auto(on) }
                         TaskCommits(task: t)
-                        if t.work?.session == true { SessionRow(spent: t.work?.spent) { inSession = true } }
+                        if t.work?.session == true {
+                            SessionRow(spent: t.work?.spent) { if let toSession { toSession() } else { inSession = true } }
+                        }
                         TaskHistory(task: t)
                     }
                 }
@@ -380,9 +392,9 @@ private struct TaskDetails: View {
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(editing)
         .toolbar { bar }
-        .simultaneousGesture(edgeSwipe, isEnabled: alone && !editing)
+        .edgeBack(alone && !editing)
         .taskLinks(chat, current: id)
-        .navigationDestination(isPresented: $inSession) { TaskSessionView(chat: chat, id: id) }
+        .navigationDestination(isPresented: $inSession) { TaskSessionView(chat: chat, id: id) { inSession = false } }
         .onChange(of: locked) { _, now in if now { editing = false } }
         .onChange(of: todo == nil) { _, gone in if gone { dismiss() } }
         // Added to from the box, or changed on another device: what's shown follows, unless it's being edited.
@@ -458,13 +470,6 @@ private struct TaskDetails: View {
         editing = true
     }
 
-    /// The system's swipe back from the left edge, which a page with nothing under it doesn't get.
-    private var edgeSwipe: some Gesture {
-        DragGesture(minimumDistance: 15, coordinateSpace: .global).onEnded { g in
-            if g.startLocation.x < 30, g.translation.width > 70, g.translation.width > abs(g.translation.height) * 1.5 { dismiss() }
-        }
-    }
-
     /// Cancel and Save while the text is changed; else what can be done with the task.
     @ToolbarContentBuilder private var bar: some ToolbarContent {
         if editing {
@@ -485,14 +490,7 @@ private struct TaskDetails: View {
             }
         } else {
             if alone {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button { Haptics.tap(); hideKeyboard(); dismiss() } label: {
-                        Image(systemName: "chevron.backward").font(.ui(16, .semibold)).foregroundStyle(Theme.text)
-                    }
-                    .keyboardShortcut(.cancelAction)
-                    .accessibilityLabel("Back")
-                    .accessibilityIdentifier("task.back")
-                }
+                ToolbarItem(placement: .topBarLeading) { CloseBack() }
             }
             if let t = todo { ToolbarItem(placement: .topBarTrailing) { menu(t) } }
         }
@@ -580,7 +578,35 @@ private struct TaskDetails: View {
 
 }
 
+/// Back on a screen with nothing under it: closes it.
+struct CloseBack: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        Button { Haptics.tap(); hideKeyboard(); dismiss() } label: {
+            Image(systemName: "chevron.backward").font(.ui(16, .semibold)).foregroundStyle(Theme.text)
+        }
+        .keyboardShortcut(.cancelAction)
+        .accessibilityLabel("Back")
+        .accessibilityIdentifier("task.back")
+    }
+}
+
+/// The system's swipe back from the left edge, which a screen with nothing under it doesn't get.
+private struct EdgeBack: ViewModifier {
+    let on: Bool
+    @Environment(\.dismiss) private var dismiss
+
+    func body(content: Content) -> some View {
+        content.simultaneousGesture(DragGesture(minimumDistance: 15, coordinateSpace: .global).onEnded { g in
+            if g.startLocation.x < 30, g.translation.width > 70, g.translation.width > abs(g.translation.height) * 1.5 { dismiss() }
+        }, isEnabled: on)
+    }
+}
+
 extension View {
+    func edgeBack(_ on: Bool) -> some View { modifier(EdgeBack(on: on)) }
+
     /// The tasks: full screen on the phone, a sheet on the Mac (its window is the screen there).
     @ViewBuilder func taskScreen<T: Identifiable, C: View>(item: Binding<T?>, @ViewBuilder content: @escaping (T) -> C) -> some View {
         #if targetEnvironment(macCatalyst)
