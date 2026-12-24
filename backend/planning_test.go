@@ -36,7 +36,7 @@ func TestPlanning(t *testing.T) {
 		_, err := handleLocal(localRequest{Cmd: "handoff", Chat: chat, To: name, New: true, Text: "build it"})
 		return err
 	}
-	for _, n := range []string{"one", "../x", ""} {
+	for _, n := range []string{"one", "../x", "brand new"} {
 		if ask(s.ID, n) == nil {
 			t.Fatalf("%q was made", n)
 		}
@@ -55,9 +55,9 @@ func TestPlanning(t *testing.T) {
 		data, _ := os.ReadFile(sent)
 		return strings.Contains(string(data), "talked this over in the Planning chat")
 	})
-	// A project's chat doesn't.
-	if ask(b.meta.ID, "another") == nil {
-		t.Fatal("a project's chat made a project")
+	// So does a project's chat, for work that belongs to none.
+	if err := ask(b.meta.ID, "another"); err != nil || chatOf("another") == nil {
+		t.Fatal("no project from a project's chat:", err)
 	}
 	if status, _ := deleteChat(s.ID, true); status == 200 {
 		t.Fatal("the projects folder went to the Trash")

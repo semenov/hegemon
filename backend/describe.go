@@ -18,7 +18,7 @@ import (
 // dependency on hangar, which made them before): descriptions.json in the state folder, written
 // by `claude -p --model haiku` from each project's README and file list. The server describes
 // projects that have none an hour after it starts and every 6 hours after, so a new project or an
-// idea moved to ~/Dev gets one the same day; most runs call Claude for nothing. The first start
+// one made by New gets one the same day; most runs call Claude for nothing. The first start
 // takes hangar's file as it is, so the 135 there aren't made again. Ported from hangar's
 // describe.go.
 

@@ -19,7 +19,6 @@ struct ChatView: View {
     #endif
     @State private var resetError: String?
     @State private var actionError: ActionError?
-    @State private var promoteError: String?
     @State private var renameError: String?
     /// The tasks' screen or one's page, when it's open.
     @State private var tasks: TaskOver?
@@ -292,11 +291,6 @@ struct ChatView: View {
         } message: {
             Text(renameError ?? "")
         }
-        .alert(tr("Couldn't make it a project", "Не удалось сделать проектом"), isPresented: Binding(get: { promoteError != nil }, set: { if !$0 { promoteError = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(promoteError ?? "")
-        }
         .alert(tr("Couldn't start fresh", "Не удалось начать заново"), isPresented: Binding(get: { resetError != nil }, set: { if !$0 { resetError = nil } })) {
             Button("OK") {}
         } message: {
@@ -394,7 +388,6 @@ struct ChatView: View {
                 switch action {
                 case .compact: chat.compact()
                 case .reset: Task { resetError = await chat.reset() }
-                case .promote(let name): Task { promoteError = await chat.promote(to: name) }
                 case .rename(let name): Task { renameError = await chat.rename(to: name) }
                 case .delete:
                     Task {
@@ -2181,7 +2174,7 @@ struct BalanceCoin: View {
 /// The chat's session at a glance: how full the context is, the subscription's limits, and
 /// what to do when the context fills up.
 struct SessionSheet: View {
-    enum Action { case compact, reset, delete, archive(Bool), pin(Bool), promote(String), rename(String) }
+    enum Action { case compact, reset, delete, archive(Bool), pin(Bool), rename(String) }
     /// On the phone the name opens the session, the limit ring the limits; the Mac's pill both.
     enum Part: Identifiable { case all, session, limits; var id: Self { self } }
 
@@ -2198,7 +2191,6 @@ struct SessionSheet: View {
     /// The folder deleting would move to the Trash, asked from the Mac before confirming.
     @State private var folder: FolderInfo?
     @State private var askingFolder = false
-    @State private var naming = false
     @State private var renaming = false
     @State private var projectName = ""
 
@@ -2213,7 +2205,7 @@ struct SessionSheet: View {
                 if part != .limits, chat.meta.isPlanning {
                     Text(ChatMeta.planningAbout).font(.ui(14)).foregroundStyle(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)
-                } else if part != .limits, chat.meta.idea != true,
+                } else if part != .limits,
                    let d = store.projects.first(where: { $0.name == chat.meta.project })?.about, !d.isEmpty {
                     Text(d).font(.ui(14)).foregroundStyle(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)
@@ -2254,7 +2246,7 @@ struct SessionSheet: View {
 
             if part != .limits {
                 // What to do with the conversation: rows that say what each does (instead of a
-                // paragraph under buttons); ideas get Make it a project.
+                // paragraph under buttons).
                 VStack(spacing: 0) {
                     row(tr("Compact", "Сжать"), icon: "arrow.down.right.and.arrow.up.left", color: Theme.text,
                         note: chat.state.busy ? tr("Sums up the conversation once \(chat.meta.agent) is done", "Перескажет разговор, когда \(chat.meta.agent) закончит") : tr("Sums up the conversation so far", "Перескажет разговор до этого места")) {
@@ -2285,17 +2277,6 @@ struct SessionSheet: View {
                         .disabled(chat.state.busy)
                         .opacity(chat.state.busy ? 0.4 : 1)
                         .accessibilityIdentifier("session.rename")
-                    }
-                    if chat.meta.idea == true {
-                        divider
-                        row(tr("Make it a project", "Сделать проектом"), icon: "folder.badge.plus", color: Theme.accent,
-                            note: tr("Moves it from ~/Sketches to your projects", "Перенесёт из ~/Sketches к вашим проектам")) {
-                            projectName = chat.meta.project // its made-up name, to keep or replace
-                            naming = true
-                        }
-                        .disabled(chat.state.busy)
-                        .opacity(chat.state.busy ? 0.4 : 1)
-                        .accessibilityIdentifier("session.promote")
                     }
                 }
                 .background(Theme.raised, in: .rect(cornerRadius: 18, style: .continuous))
@@ -2370,16 +2351,6 @@ struct SessionSheet: View {
         .presentationDragIndicator(.visible)
         .presentationBackground(Theme.surface)
         .presentationCornerRadius(28)
-        .alert(tr("Make it a project", "Сделать проектом"), isPresented: $naming) {
-            TextField("name", text: $projectName)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-            Button(tr("Move", "Перенести")) { act(.promote(ProjectName.slug(projectName))) }
-                .disabled(!ProjectName.valid(ProjectName.slug(projectName)))
-            Button(tr("Cancel", "Отмена"), role: .cancel) {}
-        } message: {
-            Text(tr("The folder moves from ~/Sketches to your projects under this name. The conversation goes on there.", "Папка перейдёт из ~/Sketches к вашим проектам под этим именем. Разговор продолжится там."))
-        }
         .alert(tr("Rename", "Переименовать"), isPresented: $renaming) {
             TextField("name", text: $projectName)
                 .textInputAutocapitalization(.never)
@@ -2388,8 +2359,8 @@ struct SessionSheet: View {
                 .disabled(!ProjectName.valid(ProjectName.slug(projectName)))
             Button(tr("Cancel", "Отмена"), role: .cancel) {}
         } message: {
-            Text(tr("The folder " + (chat.meta.idea == true ? "in ~/Sketches" : "in your projects") + " gets the new name, and \(chat.meta.agent) goes on with the conversation there.",
-                    "Папка " + (chat.meta.idea == true ? "в ~/Sketches" : "среди ваших проектов") + " получит новое имя, и \(chat.meta.agent) продолжит разговор там."))
+            Text(tr("The folder in your projects gets the new name, and \(chat.meta.agent) goes on with the conversation there.",
+                    "Папка среди ваших проектов получит новое имя, и \(chat.meta.agent) продолжит разговор там."))
         }
     }
 

@@ -1,6 +1,6 @@
 import XCTest
 
-/// Puts a picture on the clipboard, pastes it into a new sketch's composer from the edit menu
+/// Puts a picture on the clipboard, pastes it into a new project's composer from the edit menu
 /// and checks it's attached. Needs no server. TOWER_SHOTS=<dir> saves a screenshot there.
 final class PasteImage: XCTestCase {
     func testPaste() throws {
@@ -10,7 +10,7 @@ final class PasteImage: XCTestCase {
         }
         UIPasteboard.general.image = img
         let app = XCUIApplication()
-        app.launchArguments = ["-openChat", "draft:*idea"]
+        app.launchArguments = ["-openChat", "draft:*new"]
         app.launch()
         _ = app.textFields.firstMatch.waitForExistence(timeout: 15)
         let field = app.textFields.firstMatch.exists ? app.textFields.firstMatch : app.textViews.firstMatch
@@ -34,7 +34,7 @@ final class PasteImage: XCTestCase {
     func testPasteText() throws {
         UIPasteboard.general.string = "pasted words"
         let app = XCUIApplication()
-        app.launchArguments = ["-openChat", "draft:*idea"]
+        app.launchArguments = ["-openChat", "draft:*new"]
         app.launch()
         _ = app.textFields.firstMatch.waitForExistence(timeout: 15)
         let field = app.textFields.firstMatch.exists ? app.textFields.firstMatch : app.textViews.firstMatch

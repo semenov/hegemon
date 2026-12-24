@@ -201,7 +201,7 @@ final class AppStore {
         let m = ChatModel(id: id, store: self)
         m.borrowed = borrowed
         if let s = chats.first(where: { $0.id == id }) {
-            m.meta = ChatMeta(id: id, project: s.project, title: s.title, idea: s.idea, model: s.model, modelId: s.modelId, auto: s.auto)
+            m.meta = ChatMeta(id: id, project: s.project, title: s.title, model: s.model, modelId: s.modelId, auto: s.auto)
         }
         open[id] = WeakChat(model: m)
         Task { try? await call("SUB", "/chats/\(id)", body: ["after": 0]) }
@@ -233,7 +233,7 @@ final class AppStore {
         let data = try await call("GET", "/api/tasks?key=\(key)")
         guard let f = try Coding.decoder.decode([Found].self, from: data).first else { return nil }
         // A server from before task links doesn't name the chat.
-        return (f.todo, f.chat ?? chats.first { ($0.idea == true ? "idea/" : "") + $0.project == f.project }?.id)
+        return (f.todo, f.chat ?? chats.first { $0.project == f.project }?.id)
     }
 
     /// How many tasks were done on each day, all of them, by this device's time zone; `q`: only those a search finds.
@@ -316,30 +316,6 @@ final class AppStore {
                 if pinned { chats[i].archived = false }
             }
             Haptics.tap()
-            return nil
-        } catch {
-            return error.localizedDescription
-        }
-    }
-
-    /// Renames a chat's folder (a sketch's from the list's panel); Claude's session moves along.
-    func renameChat(_ id: String, to name: String) async -> String? {
-        do {
-            _ = try await call("POST", "/api/chats/\(id)/rename", body: ["name": name], timeout: 40)
-            Haptics.done()
-            await loadProjects()
-            return nil
-        } catch {
-            return error.localizedDescription
-        }
-    }
-
-    /// A sketch becomes a project: its folder moves to the projects, the conversation goes on.
-    func promoteChat(_ id: String, to name: String) async -> String? {
-        do {
-            _ = try await call("POST", "/api/chats/\(id)/promote", body: ["name": name], timeout: 40)
-            Haptics.done()
-            await loadProjects()
             return nil
         } catch {
             return error.localizedDescription
@@ -477,7 +453,7 @@ final class AppStore {
                 Log.add("list: can't decode"); return
             }
             // The projects again when a chat came, went, moved or was pinned or archived.
-            let shape = { (cs: [ChatSummary]) in cs.map { "\($0.id) \($0.project) \($0.idea == true) \($0.pinned == true) \($0.archived == true)" }.sorted() }
+            let shape = { (cs: [ChatSummary]) in cs.map { "\($0.id) \($0.project) \($0.pinned == true) \($0.archived == true)" }.sorted() }
             let reload = shape(l.chats) != shape(chats) || projects.isEmpty
             withAnimation(.snappy) { chats = l.chats; allTasks = l.tasks ?? [] }
             if reload { Task { await loadProjects() } }
@@ -1168,18 +1144,7 @@ final class ChatModel: Identifiable {
         send("/compact", images: [])
     }
 
-    /// An idea becomes a project: its folder moves to the projects, the conversation goes on.
-    func promote(to name: String) async -> String? {
-        do {
-            _ = try await store?.call("POST", "/api/chats/\(id)/promote", body: ["name": name])
-            Haptics.done()
-            return nil
-        } catch {
-            return error.localizedDescription
-        }
-    }
-
-    /// Renames the chat's folder (~/Dev/<name>, or ~/Ideas/<name>); Claude's session moves along.
+    /// Renames the chat's folder (~/Dev/<name>); Claude's session moves along.
     func rename(to name: String) async -> String? {
         do {
             _ = try await store?.call("POST", "/api/chats/\(id)/rename", body: ["name": name])

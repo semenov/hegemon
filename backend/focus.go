@@ -24,13 +24,13 @@ import (
 
 const focusPrompt = `Each chat in Hegemon belongs to one project (its folder), and the user wants it to stay on that project: they drift into other work without noticing.
 
-Work for another project. When the user asks for something that belongs to another project, or to none, and it takes real work (research, building, a change in another folder), don't start on it: say in a sentence that it belongs elsewhere and ask whether to move it, with quick replies such as "Move it to <project>" and "Do it here". ` + "`hegemon projects`" + ` lists the projects and sketches (small chats that belong to no project). Answer quick questions here without asking, and so work that serves this project even if it looks at another one. If the user chooses to stay, do it here and don't ask again about that matter. Once they agree to move it, run
+Work for another project. When the user asks for something that belongs to another project, or to none, and it takes real work (research, building, a change in another folder), don't start on it: say in a sentence that it belongs elsewhere and ask whether to move it, with quick replies such as "Move it to <project>" and "Do it here". ` + "`hegemon projects`" + ` lists the projects. Answer quick questions here without asking, and so work that serves this project even if it looks at another one. If the user chooses to stay, do it here and don't ask again about that matter. Once they agree to move it, run
 
 hegemon handoff <project> <<'EOF'
 <the task>
 EOF
 
-(or ` + "`hegemon handoff --sketch`" + ` for something that belongs to no project: it starts a new sketch). The text goes to that project's chat as the user's message and Claude there starts on it at once, knowing nothing of this conversation. So write it in the user's language: what they want, what was found out and decided here that matters, paths and links, and what's still open. No passwords or keys. Then tell the user in a sentence that it moved, and leave that work to the other chat.
+(or ` + "`hegemon handoff --new`" + ` for something that belongs to none of them: it makes a new project, named after the task, and its chat). The text goes to that project's chat as the user's message and Claude there starts on it at once, knowing nothing of this conversation. So write it in the user's language: what they want, what was found out and decided here that matters, paths and links, and what's still open. No passwords or keys. Then tell the user in a sentence that it moved, and leave that work to the other chat.
 
 A new task in this project. When a message comes with a hegemon-note that the conversation is long, and it asks for a new task that doesn't need what was said before (not a follow-up, a fix or a question about the current one), first offer to start fresh, with quick replies such as "Start fresh" and "Continue here". If the user agrees: save to the project's notes (its CLAUDE.md, or where it keeps them) what a later session needs and isn't there yet, briefly, then run
 
@@ -68,14 +68,13 @@ const maxTask = 64 << 10
 // ---- the commands' side ----
 
 type localRequest struct {
-	Cmd    string `json:"cmd"` // projects | handoff | fresh | task
-	Chat   string `json:"chat"`
-	To     string `json:"to,omitempty"`
-	Sketch bool   `json:"sketch,omitempty"`
-	New    bool   `json:"new,omitempty"` // To is a project to make (planning.go)
-	Text   string `json:"text,omitempty"`
-	Key    string `json:"key,omitempty"`  // task: which one
-	Hold   bool   `json:"hold,omitempty"` // task add: it waits for Start
+	Cmd  string `json:"cmd"` // projects | handoff | fresh | task
+	Chat string `json:"chat"`
+	To   string `json:"to,omitempty"`
+	New  bool   `json:"new,omitempty"` // a project to make, named To, or after the task
+	Text string `json:"text,omitempty"`
+	Key  string `json:"key,omitempty"`  // task: which one
+	Hold bool   `json:"hold,omitempty"` // task add: it waits for Start
 
 	ReadOnly bool `json:"read_only,omitempty"` // task add: it changes nothing in the project
 	Alone    bool `json:"alone,omitempty"`     // task add: nothing that changes files goes beside it
@@ -136,21 +135,23 @@ func taskFromStdin() (string, error) {
 }
 
 func cmdHandoff(args []string) error {
-	isNew := len(args) == 2 && args[0] == "--new"
+	// --sketch: chats from before Dec 24 may still know it.
+	isNew := len(args) > 0 && (args[0] == "--new" || args[0] == "--sketch")
 	if isNew {
 		args = args[1:]
 	}
-	if len(args) != 1 || args[0] == "" || strings.HasPrefix(args[0], "-") && (isNew || args[0] != "--sketch") {
-		return errors.New("usage: hegemon handoff <project> (or --sketch, or --new <name> in the Planning chat), the task on standard input")
+	if len(args) > 1 || len(args) == 0 && !isNew || len(args) == 1 && (args[0] == "" || strings.HasPrefix(args[0], "-")) {
+		return errors.New("usage: hegemon handoff <project> (or --new [name]), the task on standard input")
+	}
+	to := ""
+	if len(args) == 1 {
+		to = args[0]
 	}
 	text, err := taskFromStdin()
 	if err != nil {
 		return err
 	}
-	if args[0] == "--sketch" {
-		return askServer(localRequest{Cmd: "handoff", Sketch: true, Text: text})
-	}
-	return askServer(localRequest{Cmd: "handoff", To: args[0], New: isNew, Text: text})
+	return askServer(localRequest{Cmd: "handoff", To: to, New: isNew, Text: text})
 }
 
 func cmdFresh(args []string) error {
@@ -247,16 +248,10 @@ func projectsText() string {
 		}
 		b.WriteString("\n")
 	}
-	b.WriteString("\nSketches:\n")
-	for _, s := range summaries() {
-		if s.Idea {
-			fmt.Fprintf(&b, "- %s\n", s.Project)
-		}
-	}
 	return strings.TrimSpace(b.String())
 }
 
-// handoffTask sends a task from one chat to another project's, or to a new sketch.
+// handoffTask sends a task from one chat to another project's, or to a new project.
 func handoffTask(c *Chat, r localRequest) (string, error) {
 	c.mu.Lock()
 	from, folder, planning := c.name(), c.projectDir(), c.isPlanning()
@@ -265,27 +260,13 @@ func handoffTask(c *Chat, r localRequest) (string, error) {
 	if planning {
 		in.From, in.note = "From "+from, plannedNote
 	}
-	if r.New && !planning {
-		return "", errors.New("only the Planning chat starts new projects: use --sketch, or ask the user to make it")
-	}
-	if !r.Sketch && r.To == "" {
+	if !r.New && r.To == "" {
 		return "", errors.New("which project?")
 	}
 
 	var target *Chat
-	if !r.Sketch && !r.New {
-		if target = chatOf(r.To); target == nil {
-			for _, s := range allChats() {
-				s.mu.Lock()
-				ok := s.meta.Idea && s.meta.Project == r.To
-				s.mu.Unlock()
-				if ok {
-					target = s
-					break
-				}
-			}
-		}
-		if target == c {
+	if !r.New {
+		if target = chatOf(r.To); target == c {
 			return "", errors.New("that's this chat")
 		}
 	}
@@ -300,17 +281,16 @@ func handoffTask(c *Chat, r localRequest) (string, error) {
 		busy = target.busy()
 		target.mu.Unlock()
 		status, resp = target.send(in)
-	case r.Sketch:
-		status, resp = createIdea(in, "")
+	case r.New && r.To == "":
+		status, resp = startNamed(in, "")
 	case r.New:
 		if err := newProjectFolder(r.To); err != nil {
 			return "", err
 		}
-		log.Printf("project %s made from the planning chat", r.To)
-		status, resp = startChat(ChatMeta{Project: r.To, Title: clip(oneLine(r.Text), 60)}, in, "")
+		status, resp = startNew(r.To, false, in, "")
 	default:
 		if _, err := projectDir(r.To); err != nil {
-			return "", fmt.Errorf("%v (`hegemon projects` lists them; a new project is the user's to make, a new sketch is --sketch)", err)
+			return "", fmt.Errorf("%v (`hegemon projects` lists them; --new makes a new one)", err)
 		}
 		status, resp = startChat(ChatMeta{Project: r.To, Title: clip(oneLine(r.Text), 60)}, in, "")
 	}

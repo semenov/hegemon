@@ -344,9 +344,7 @@ func TestCodexChatTasks(t *testing.T) {
 	s.WorkTasks = true
 	settingsMu.Unlock()
 	check("on again", c.cxNotes(off, c.cxChoices()), work, codex)
-	c.meta.Idea = true
-	check("a sketch", c.cxInstructions(c.cxChoices()), aside, codex)
-	c.meta.Idea, c.meta.Of = false, "x"
+	c.meta.Of = "x"
 	check("a task", c.cxInstructions(c.cxChoices()))
 	c.meta.Of, c.meta.Project = "", ""
 	check("Planning", c.cxInstructions(c.cxChoices()))

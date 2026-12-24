@@ -1,9 +1,9 @@
 import XCTest
 
-/// The New button opens a new sketch's draft straight away (no panel), on the phone with the
+/// The New button opens a new project's draft straight away (no panel), on the phone with the
 /// keyboard closed and the mic alone at the right edge; a tap on the field opens the keyboard.
 /// TOWER_SHOTS=<dir> saves screenshots there.
-final class NewSketch: XCTestCase {
+final class NewProject: XCTestCase {
     func testNew() throws {
         let env = ProcessInfo.processInfo.environment
         let app = XCUIApplication()
@@ -18,7 +18,7 @@ final class NewSketch: XCTestCase {
         sleep(1)
         shot("1-list")
         new.tap()
-        XCTAssertTrue(app.staticTexts["New sketch"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["New project"].waitForExistence(timeout: 5))
         sleep(1)
         shot("2-draft")
         guard UIDevice.current.userInterfaceIdiom == .phone else { return }

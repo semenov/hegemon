@@ -8,14 +8,12 @@ import (
 	"testing"
 )
 
-// After its folder moved, Claude hears of it once, with the next message; a sketch made a project
-// also gets a project's rules.
+// After its folder moved, Claude hears of it once, with the next message.
 func TestMovedNote(t *testing.T) {
 	sent := focusSetup(t)
-	sketch := filepath.Join(cfg.SketchesDir, "rough")
-	os.MkdirAll(sketch, 0o755)
+	folder := filepath.Join(cfg.ProjectsDir, "rough")
+	os.MkdirAll(folder, 0o755)
 	c := addChat("aaaaaaaa-moved", "rough")
-	c.meta.Idea = true
 	read := func() string { b, _ := os.ReadFile(sent); return string(b) }
 	say := func(text string) string {
 		before := len(read())
@@ -35,20 +33,17 @@ func TestMovedNote(t *testing.T) {
 	if status, resp := renameChat(c.meta.ID, name("rough2")); status != 200 {
 		t.Fatal(status, resp)
 	}
-	if status, resp := promoteIdea(c.meta.ID, name("grown")); status != 200 {
+	if status, resp := renameChat(c.meta.ID, name("grown")); status != 200 {
 		t.Fatal(status, resp)
 	}
 	if s := say("/context"); strings.Contains(s, "hegemon-note") {
 		t.Fatal("a command goes alone:", s)
 	}
 	s := say("second")
-	if !strings.Contains(s, "it was "+sketch+", now it's "+filepath.Join(cfg.ProjectsDir, "grown")+",") {
+	if !strings.Contains(s, "it was "+folder+", now it's "+filepath.Join(cfg.ProjectsDir, "grown")+",") {
 		t.Fatal("not told of the move, from where it knew the folder:", s)
 	}
-	if !strings.Contains(s, "The work itself is done as tasks") {
-		t.Fatal("not told a project's rules:", s)
-	}
-	if s := say("third"); strings.Contains(s, "moved this chat's folder") || strings.Contains(s, "The work itself") {
+	if s := say("third"); strings.Contains(s, "moved this chat's folder") {
 		t.Fatal("told twice:", s)
 	}
 

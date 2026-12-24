@@ -165,7 +165,7 @@ struct TaskList: View {
             .padding(.top, 8)
             .plainRow()
             if !noQueue { autoSwitch.plainRow() }
-            if !noQueue, chat.meta.idea != true, let two = auto?.two { twoSwitch(two).plainRow() }
+            if !noQueue, let two = auto?.two { twoSwitch(two).plainRow() }
             section(tr("Needs you", "Ждёт вас"), .needsYou)
             section(tr("In progress", "В работе"), .running)
             let next = chat.todos.filter { $0.status == .new }

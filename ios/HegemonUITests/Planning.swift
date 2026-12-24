@@ -22,7 +22,7 @@ final class Planning: XCTestCase {
         shot("2-open")
         guard let text = env["TOWER_SEND"] else { return }
         let field = app.textFields.firstMatch.exists ? app.textFields.firstMatch : app.textViews.firstMatch
-        XCTAssertFalse(app.buttons["composer.send"].exists, "a draft from another chat (a new sketch's) is in the composer")
+        XCTAssertFalse(app.buttons["composer.send"].exists, "a draft from another chat (a new project's) is in the composer")
         field.tap()
         field.typeText(text)
         app.buttons["composer.send"].firstMatch.tap()

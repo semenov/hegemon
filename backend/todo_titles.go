@@ -36,7 +36,7 @@ func cleanTodoTitle(s string) string {
 
 // askTodoTitle is a variable for the tests.
 var askTodoTitle = func(text string) (string, float64, error) {
-	return askOpenRouter(sketchNameModel, todoTitlePrompt, clip(text, 4000), 60, false, 15*time.Second)
+	return askOpenRouter(nameModel, todoTitlePrompt, clip(text, 4000), 60, false, 15*time.Second)
 }
 
 // titleTodo asks for a task's title and shows it, unless the text has changed meanwhile.

@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-// Archive and delete (the user asked: ideas and projects that are done or dead shouldn't stay
+// Archive and delete (the user asked: projects that are done or dead shouldn't stay
 // in the list). Archiving only hides the chat, under "Archived" at the end of the list, and
 // writing to it brings it back. Deleting moves the folder to the Mac's Trash (recoverable with
 // Put Back until it's emptied) and the chat to chats/deleted/.
@@ -50,7 +50,7 @@ func (c *Chat) unarchive() {
 }
 
 // trashable is whether a chat's folder may go to the Trash: only a folder of its own, right
-// under the projects or the ideas folder, never one of those themselves.
+// under the projects' folder or the old sketches', never one of those themselves.
 func trashable(dir string) error {
 	dir = filepath.Clean(dir)
 	for _, root := range []string{conf().ProjectsDir, conf().SketchesDir} {
@@ -58,7 +58,7 @@ func trashable(dir string) error {
 			return nil
 		}
 	}
-	return fmt.Errorf("%s isn't a project's or a sketch's own folder", tildePath(dir))
+	return fmt.Errorf("%s isn't a project's own folder", tildePath(dir))
 }
 
 func trashFolder(dir string) error {

@@ -96,7 +96,7 @@ const (
 // storedTask is a task's file.
 type storedTask struct {
 	Todo
-	Project string `json:"project"` // folderKey: "hegemon", "idea/<name>"; "" for Planning
+	Project string `json:"project"` // folderKey: "hegemon"; "" for Planning
 	Status  string `json:"status"`
 	Order   int    `json:"order"` // its place among the project's open ones
 	Updated int64  `json:"updated"`
@@ -269,7 +269,7 @@ func dropTask(id string) {
 	}
 }
 
-// moveTasks follows a project's folder: renamed, a sketch made a project, or put in the Trash
+// moveTasks follows a project's folder: renamed, or put in the Trash
 // (to: "" keeps them apart, under "trash/").
 func moveTasks(from, to string) {
 	taskStore.Lock()
@@ -427,9 +427,9 @@ func storedStatus(id string) string {
 	return ""
 }
 
-// tasksPrompt tells Claude in a project's chat that it can put work aside as a task (the user,
-// Dec 23: a task the chat makes should show there as a card). In sketches; projects' chats get
-// workPrompt.
+// tasksPrompt tells of the task list where work is done in the chat itself: a chat on Codex with "Work
+// becomes tasks" off (the user, Dec 23: a task the chat makes should show there as a card). All others
+// get workPrompt.
 const tasksPrompt = `The project has a task list in Hegemon, done one after another in sessions of their own. When the user asks to put something aside, to make a task of it or to do it later, or agrees to your offer to, add it, one command per task:
 
 hegemon task add <<'EOF'
@@ -463,7 +463,7 @@ The app shows the new task in the chat as a card with its text: don't repeat it,
 // workIsTasks: work asked for in this chat becomes tasks: in projects, with Claude or Codex, unless
 // the settings say otherwise. Caller holds c.mu.
 func (c *Chat) workIsTasks() bool {
-	return !c.isRoom() && !c.meta.Idea && !c.isPlanning() && c.meta.Engine != "opencode" && settings().WorkTasks
+	return !c.isRoom() && !c.isPlanning() && c.meta.Engine != "opencode" && settings().WorkTasks
 }
 
 // ownPrompt is the part of the system prompt on what this chat is for. A task's own session gets
@@ -487,7 +487,7 @@ func (c *Chat) tasksPart() string {
 	switch {
 	case c.isPlanning():
 		return ""
-	case c.meta.Idea, c.meta.Engine == engineCodex && !c.workIsTasks():
+	case c.meta.Engine == engineCodex && !c.workIsTasks():
 		return "\n\n" + tasksPrompt + who
 	}
 	return "\n\n" + workPrompt + who

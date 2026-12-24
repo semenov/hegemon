@@ -211,7 +211,7 @@ func (c *Chat) choices() choices {
 		return choices{Plain: !s.QuickReplies}
 	}
 	return choices{Here: s.OtherProject == "here" && !c.isPlanning(), Plain: !s.QuickReplies,
-		Work: !s.WorkTasks && !c.meta.Idea && !c.isPlanning()}
+		Work: !s.WorkTasks && !c.isPlanning()}
 }
 
 // choicesNote tells Claude what changed between what it was told and now.

@@ -62,6 +62,7 @@ const maxPicture = 2_500_000
 // preparePicture reads a picture for the phone: as it is when the phone can show it and it's
 // small enough, else as a JPEG at most 2560 pixels on a side (sips does HEIC, TIFF and the rest).
 func preparePicture(path string) ([]byte, error) {
+	path = nowAt(path)
 	st, err := os.Stat(path)
 	if err != nil || !st.Mode().IsRegular() {
 		return nil, fmt.Errorf("There's no picture at %s", path)

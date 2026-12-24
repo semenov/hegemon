@@ -133,6 +133,7 @@ func reportFile(src, main, branch string) string {
 
 // passFile puts the file in the relay's store for the phone.
 func passFile(path string) (int, any) {
+	path = nowAt(path)
 	st, err := os.Stat(path)
 	switch {
 	case err != nil:

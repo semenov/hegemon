@@ -279,16 +279,15 @@ func dialPhone(t *testing.T, relay, macID string, macKey []byte, phone *ecdh.Pri
 }
 
 // TestSend sends one message as a phone (for watching the app): TOWER_E2E_LINK, TOWER_SEND_CHAT
-// (or TOWER_SEND_PROJECT for a new chat, TOWER_SEND_IDEA=1 for a new idea), TOWER_SEND_TEXT.
-// TOWER_SEND_PROMOTE=<name> with TOWER_SEND_CHAT makes that idea a project instead;
-// TOWER_SEND_RENAME=<name> renames that chat's folder. TOWER_SEND_RESET=1 starts it fresh.
+// (or TOWER_SEND_PROJECT for a new chat, TOWER_SEND_IDEA=1 for one named after the message), TOWER_SEND_TEXT.
+// TOWER_SEND_RENAME=<name> with TOWER_SEND_CHAT renames that chat's folder instead. TOWER_SEND_RESET=1 starts it fresh.
 // TOWER_SEND_CALL='PATCH /api/chats/<id>/todos {"id": …}' makes any request.
 // TOWER_SEND_TWO=1|0 switches "Two at once" for its project's tasks.
 // TOWER_SEND_ARCHIVE=1|0 archives it or brings it back; TOWER_SEND_DELETE=1 deletes it, its
 // folder to the Trash.
 func TestSend(t *testing.T) {
 	link := os.Getenv("TOWER_E2E_LINK")
-	if link == "" || os.Getenv("TOWER_SEND_CALL") == "" && os.Getenv("TOWER_SEND_TEXT") == "" && os.Getenv("TOWER_SEND_PROMOTE") == "" && os.Getenv("TOWER_SEND_RENAME") == "" && os.Getenv("TOWER_SEND_RESET") == "" && os.Getenv("TOWER_SEND_TWO") == "" && os.Getenv("TOWER_SEND_ARCHIVE") == "" && os.Getenv("TOWER_SEND_DELETE") == "" {
+	if link == "" || os.Getenv("TOWER_SEND_CALL") == "" && os.Getenv("TOWER_SEND_TEXT") == "" && os.Getenv("TOWER_SEND_RENAME") == "" && os.Getenv("TOWER_SEND_RESET") == "" && os.Getenv("TOWER_SEND_TWO") == "" && os.Getenv("TOWER_SEND_ARCHIVE") == "" && os.Getenv("TOWER_SEND_DELETE") == "" {
 		t.Skip("not set")
 	}
 	u, _ := url.Parse(link)
@@ -299,11 +298,6 @@ func TestSend(t *testing.T) {
 	phone, _ := ecdh.X25519().GenerateKey(rand.Reader)
 	p := dialPhone(t, q.Get("relay"), q.Get("mac"), macKey, phone, secret)
 	text := os.Getenv("TOWER_SEND_TEXT")
-	if name := os.Getenv("TOWER_SEND_PROMOTE"); name != "" {
-		r := p.call(t, "POST", "/api/chats/"+os.Getenv("TOWER_SEND_CHAT")+"/promote", map[string]any{"name": name})
-		fmt.Println("PROMOTE", r["status"], r["body"])
-		return
-	}
 	if name := os.Getenv("TOWER_SEND_RENAME"); name != "" {
 		r := p.call(t, "POST", "/api/chats/"+os.Getenv("TOWER_SEND_CHAT")+"/rename", map[string]any{"name": name})
 		fmt.Println("RENAME", r["status"], r["body"])

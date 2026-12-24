@@ -134,7 +134,6 @@ enum ListEntry: Identifiable {
         }
     }
     var isPlanning: Bool { if case .chat(let c, _) = self { c.isPlanning } else { false } }
-    var isIdea: Bool { if case .chat(let c, _) = self { c.idea == true } else { false } }
 
     /// How well it matches a search, best first: 0 the name starts with it, 1 a word of the
     /// name does, 2 the name has it, 3 a word of the description starts with it, 4 a word of
@@ -163,16 +162,15 @@ enum ListEntry: Identifiable {
     }
 }
 
-/// What the list's panel is about: a project (by name), or a sketch (its chat).
+/// What the list's panel is about: a project, by name.
 struct About: Identifiable {
     let name: String
-    var sketch: String? = nil
-    var id: String { sketch ?? name }
+    var id: String { name }
 
     init?(_ e: ListEntry) {
         switch e {
-        case .chat(let c, _) where c.idea == true: name = c.name; sketch = c.id
         case .chat(_, let p?): name = p.name
+        case .chat(let c, _) where !c.isPlanning: name = c.project
         case .project(let p): name = p.name
         default: return nil
         }
@@ -206,8 +204,8 @@ struct ChatListView: View {
 
     private var entries: [ListEntry] {
         let byName = Dictionary(store.projects.map { ($0.name, $0) }, uniquingKeysWith: { a, _ in a })
-        var out: [ListEntry] = store.chats.map { c in .chat(c, c.idea == true ? nil : byName[c.project]) }
-        let talked = Set(store.chats.filter { $0.idea != true }.map(\.project))
+        var out: [ListEntry] = store.chats.map { c in .chat(c, byName[c.project]) }
+        let talked = Set(store.chats.map(\.project))
         out += store.projects.filter { !talked.contains($0.name) }.map { .project($0) }
         return out
     }
@@ -273,7 +271,7 @@ struct ChatListView: View {
         // Behind the keyboard too: as it went down, the stack's own black showed there.
         .containerBackground(background, for: .navigation)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            ListBar(query: $query) { go(.draft(DraftChatView.idea)) }
+            ListBar(query: $query) { go(.draft(DraftChatView.fresh)) }
         }
         #endif
         .toolbar { toolbar }
@@ -294,7 +292,7 @@ struct ChatListView: View {
         .sheet(isPresented: $settings) { SettingsSheet().environment(store) }
         .sheet(isPresented: $usage) { UsageSheet().environment(store) }
         .sheet(item: $about) { a in
-            ProjectSheet(name: a.name, sketch: a.sketch) { route in
+            ProjectSheet(name: a.name) { route in
                 about = nil
                 if let route { go(route) }
             }
@@ -312,7 +310,7 @@ struct ChatListView: View {
 
     /// Opens a project by name: its chat if it has one, a draft if not, a new folder if there's none.
     private func open(name: String) {
-        if let c = store.chats.first(where: { $0.project == name && $0.idea != true }) {
+        if let c = store.chats.first(where: { $0.project == name }) {
             go(.chat(c.id))
         } else if store.projects.contains(where: { $0.name == name }) {
             go(.draft(name))
@@ -465,7 +463,7 @@ struct ChatListView: View {
             Label(e.archived ? tr("Unarchive", "Вернуть из архива") : tr("Archive", "В архив"), systemImage: e.archived ? "tray.and.arrow.up" : "archivebox")
         }
         if let a = About(e) {
-            Button { about = a } label: { Label(a.sketch != nil ? tr("About the sketch", "О наброске") : tr("About the project", "О проекте"), systemImage: "info.circle") }
+            Button { about = a } label: { Label(tr("About the project", "О проекте"), systemImage: "info.circle") }
         }
     }
 
@@ -516,11 +514,11 @@ struct ChatListView: View {
             }
     }
 
-    /// New: a sketch, its own folder in ~/Sketches named from the first message (the user
-    /// asked, Dec 16: just the button, no panel). A new project comes from search, by its name.
+    /// New: a project whose folder is named from the first message (the user asked, Dec 16: just
+    /// the button, no panel). One with a name of the user's comes from search.
     /// The Mac's: elsewhere it's in `ListBar`.
     private var newButton: some View {
-        NewButton { go(.draft(DraftChatView.idea)) }
+        NewButton { go(.draft(DraftChatView.fresh)) }
             .padding(.bottom, 24) // no home indicator's margin below it on the Mac
     }
 
@@ -676,7 +674,7 @@ struct ListBar: View {
     }
 }
 
-/// The New button: a gradient capsule that starts a sketch.
+/// The New button: a gradient capsule that starts a project.
 struct NewButton: View {
     let action: () -> Void
 
@@ -856,12 +854,6 @@ struct ChatRow: View {
                         .font(.ui(16.5 * Self.k, .semibold))
                         .foregroundStyle(Theme.text)
                         .lineLimit(1)
-                    if chat.idea == true {
-                        Image(systemName: "scribble.variable")
-                            .font(.ui(13 * Self.k))
-                            .foregroundStyle(Theme.violet)
-                            .accessibilityLabel(tr("Sketch", "Набросок"))
-                    }
                     if chat.isPlanning { Self.bulb }
                     if chat.pinned == true { Self.pin }
                     Spacer(minLength: 8)
@@ -1023,27 +1015,27 @@ struct DraftChatView: View {
     @State private var error: String?
     @State private var about = false
 
-    /// The draft's project for a new idea (ideas.go on the Mac): no project, its own folder.
-    static let idea = "*idea"
-    private var isIdea: Bool { project == Self.idea }
+    /// The draft of a new project that isn't named yet: the Mac names it after the first message (names.go).
+    static let fresh = "*new"
+    private var isFresh: Bool { project == Self.fresh }
     /// The planning chat before its first message (planning.go on the Mac).
     static let planning = "*planning"
     private var isPlanning: Bool { project == Self.planning }
     private var create: Bool { project.hasPrefix("+") }
-    private var name: String { isIdea || isPlanning ? "" : create ? String(project.dropFirst()) : project }
+    private var name: String { isFresh || isPlanning ? "" : create ? String(project.dropFirst()) : project }
     private var info: Project? { store.projects.first { $0.name == name } }
-    /// On the phone a new sketch opens with the keyboard closed: the big mic is easy to hit, and a
-    /// sketch is often dictated. A project's draft, and the Mac and iPad, start in the field.
-    private var autofocus: Bool { !((isIdea || isPlanning) && UIDevice.current.userInterfaceIdiom == .phone) }
+    /// On the phone a new project opens with the keyboard closed: the big mic is easy to hit, and the
+    /// first message is often dictated. A named project's draft, and the Mac and iPad, start in the field.
+    private var autofocus: Bool { !((isFresh || isPlanning) && UIDevice.current.userInterfaceIdiom == .phone) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Spacer()
             Beacon(mode: sending ? .working : .idle, size: 12)
-            Text(isIdea ? tr("New sketch", "Новый набросок") : isPlanning ? ChatMeta.planning : name)
+            Text(isFresh ? tr("New project", "Новый проект") : isPlanning ? ChatMeta.planning : name)
                 .font(.ui(30, .bold))
                 .foregroundStyle(Theme.text)
-            Text(isIdea ? tr("Something to research or try. It gets its own folder in ~/\u{2060}Sketches, named from your first message, and can become a project later.", "Что-то исследовать или попробовать. Получит свою папку в ~/\u{2060}Sketches с именем по первому сообщению, а потом может стать проектом.")
+            Text(isFresh ? tr("Something to build, research or try. It gets a folder of its own, named from your first message; you can rename it later.", "Что-то сделать, исследовать или попробовать. Получит свою папку с именем по первому сообщению, потом его можно поменять.")
                  : isPlanning ? tr("Talk over an idea while the other chats work: is it worth doing, and how. Claude here knows your projects, and once you agree, it hands the task to one of them or starts a new one.", "Обсудить идею, пока другие чаты работают: стоит ли делать и как. Claude здесь знает ваши проекты и, когда договоритесь, передаст задачу в один из них или начнёт новый.")
                  : create ? tr("A new folder in your projects. Tell Claude what to build in it.", "Новая папка среди ваших проектов. Скажите Claude, что в ней сделать.")
                  : (info?.about ?? tr("What should Claude do here?", "Что здесь сделать Claude?")))
@@ -1096,7 +1088,7 @@ struct DraftChatView: View {
         error = nil
         Task {
             do {
-                var body: [String: Any] = ["project": isPlanning ? Self.planning : name, "create": create, "idea": isIdea, "text": text, "client_id": UUID().uuidString,
+                var body: [String: Any] = ["project": isPlanning ? Self.planning : name, "create": create, "idea": isFresh /* its name in the API since it was a sketch */, "text": text, "client_id": UUID().uuidString,
                                            "images": images.map(\.json), "secrets": secrets.map(\.value)]
                 var refs: [[String: Any]] = []
                 for f in files { refs.append(try await store.upload(f)) }

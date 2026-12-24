@@ -93,7 +93,7 @@ type ChatState struct {
 type ChatMeta struct {
 	ID      string    `json:"id"`
 	Project string    `json:"project"`        // folder name under ProjectsDir ("" = ProjectsDir itself, planning.go)
-	Idea    bool      `json:"idea,omitempty"` // Project is a folder under SketchesDir (ideas.go)
+	Idea    bool      `json:"idea,omitempty"` // an old sketch not moved to ProjectsDir yet: Project is under SketchesDir (sketches.go)
 	Title   string    `json:"title"`
 	Created time.Time `json:"created"`
 	Updated time.Time `json:"updated"`
@@ -131,6 +131,10 @@ type ChatMeta struct {
 	PromptRev int `json:"prompt_rev,omitempty"`
 	// Where the chat's folder was when Claude's session last heard of it, if it moved since (moved.go).
 	MovedFrom string `json:"moved_from,omitempty"`
+	// All the folders it was in before: what links there is looked for in this one (moved.go).
+	Was []string `json:"was,omitempty"`
+	// The project's name a sketch is getting, while its folder moves (sketches.go).
+	MovingTo string `json:"moving_to,omitempty"`
 	// The user's settings Claude's session was told of (settings.go).
 	Told choices `json:"told,omitzero"`
 	// Codex's: what its thread began with. All it was told since may be gone after a compact (codex_items.go).
@@ -231,9 +235,6 @@ func deletedDir() string { return filepath.Join(chatsDir(), "deleted") }
 // until a message is sent.
 func loadChats() {
 	readChats()
-	moveIdeasToSketches()
-	renameOldIdeas()
-	renameRandomSketches()
 	migrateFolderState()
 	backfillCompacts()
 	backfillFresh()
@@ -442,17 +443,14 @@ func (c *Chat) mainDir() string {
 
 // nameRu is name for a push in Russian.
 func (c *Chat) nameRu() string {
-	if !c.meta.Idea && c.isPlanning() {
+	if c.isPlanning() {
 		return russian(planningName)
 	}
 	return c.name()
 }
 
-// name is what the chat is called: an idea's title, a project's name, Planning (planning.go).
+// name is what the chat is called: the project's name, or Planning (planning.go).
 func (c *Chat) name() string {
-	if c.meta.Idea {
-		return c.meta.Title
-	}
 	if c.isPlanning() {
 		return planningName
 	}

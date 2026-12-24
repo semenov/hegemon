@@ -82,7 +82,7 @@ final class InRussian: XCTestCase {
     }
 
     func testLookDrafts() throws {
-        for (name, draft) in [("draft", "draft:showcase2"), ("sketch", "draft:*idea"), ("planning", "draft:*planning")] {
+        for (name, draft) in [("draft", "draft:showcase2"), ("new", "draft:*new"), ("planning", "draft:*planning")] {
             shot(try look(["-openChat", draft]), name)
         }
     }

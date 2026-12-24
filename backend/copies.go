@@ -84,7 +84,7 @@ func gitOK(dir string, args ...string) bool {
 
 // cantCopy says why the project's tasks can't work in copies, "" if they can.
 func (c *Chat) cantCopy() string {
-	if c.meta.Idea || c.meta.Project == "" || c.isRoom() {
+	if c.meta.Project == "" || c.isRoom() {
 		return "Two at once works only in projects"
 	}
 	return cantCopyDir(c.mainDir())

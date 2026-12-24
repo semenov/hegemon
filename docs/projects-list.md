@@ -1,43 +1,41 @@
-# Projects, sketches, the list, moving tasks between chats
+# Projects, the list, moving tasks between chats
 
 - One chat per project for now: the project name is the chat's name (no generated titles), and
   picking a project that has a chat opens it. Several chats per project would need git worktrees:
   offered on Dec 8 (tasks in worktrees, merged back) and declined by the user for now, too many
   assumptions: a project may have several git repositories, or none.
-- Sketches (`backend/ideas.go`; called ideas until Dec 8, when the user picked "sketch" over
-  scratch, errand, seed: something rough that may grow into a project. The code and the saved
-  chats still say idea: `meta.Idea`, `"idea"` in the API, `idea/<name>` in folders.json,
-  `draft:*idea`): chats for something to research or try before it has a name or a folder,
-  and tasks on the Mac that belong to no project. New in the list starts one. Each is its own
-  chat in its own folder named from the first message by DeepSeek Flash on OpenRouter
-  (`sketchName`, ~1 s, $0.00005; 1-3 English words, `~/Sketches/mac-cpu-usage`; the user
-  asked, Dec 11), the folder's name is the chat's (`sketches_dir`, `ideas_dir` read too;
-  `moveIdeasToSketches` moved ~/Ideas there once, with Claude's files). Before that, made-up
-  names (an adjective and an animal, purple-unicorn; Haiku's titles before those were long and
-  cut off in the header): still the fallback with no text or no answer, and
-  `renameRandomSketches` names those at startup (OpenRouter chats stay: opencode's session
-  lives in the folder). `TOWER_NAME_LIVE=1 go test -run TestSketchNameLive -v` asks for a few.
-  `~/Sketches/CLAUDE.md` tells Claude what these are. They're in the one list with the
-  projects, by recency, marked with a scribble (the user asked: a section of their own below
-  the projects put one in use under last week's project). "Make it a project"
-  in the session panel moves the folder to `~/Dev/<name>` and Claude's transcript folder with
-  it (`~/.claude/projects/<real path, non-alphanumerics as ->`), so the conversation goes on.
-  Any chat can be renamed from its panel (`POST /api/chats/:id/rename`, the user asked): its
-  folder in ~/Dev or ~/Sketches and Claude's files move the same way, so the conversation goes on
-  (checked: Claude still knew a word from before).
+- **There are only projects** (the user, Dec 24: "I don't like that sketches and projects behave differently... it's a complication").
+  New starts one from its first message, no name asked (`backend/names.go`, `startNamed`): the folder in ~/Dev is named by DeepSeek
+  Flash on OpenRouter (~1 s, $0.00005; 1-3 English words, `mac-cpu-usage`; the user asked, Dec 11), a taken name gets -2; with no text or
+  no answer an adjective and an animal, purple-unicorn. `TOWER_NAME_LIVE=1 go test -run TestNameLive -v` asks for a few. The first message
+  brings a note (`newProjectNote`): the folder is new and empty, findings go to NOTES.md, ask before killing things on the Mac; that's what
+  was worth keeping of `~/Sketches/CLAUDE.md`. In the API it's still `"idea": true` in `POST /api/chats` (older apps and servers).
+  Any chat can be renamed from its panel (`POST /api/chats/:id/rename`): its folder and Claude's files (`~/.claude/projects/<real path,
+  non-alphanumerics as ->`) move, so the conversation goes on. Not OpenRouter chats: opencode's session belongs to its folder.
+- Sketches, until Dec 24: chats with no project yet, in `~/Sketches/<name>`, where work was done in the chat instead of as tasks
+  (`meta.Idea`, `idea/<name>` in folders.json and the tasks). `moveSketches` (`backend/sketches.go`) makes what is left of them projects at each
+  start of the server, in `serve` only (`hegemon chats` may run beside the server):
+  - First a copy of the chats and tasks, `before-projects-<time>` in the state folder. A taken name gets -2, nothing is overwritten. A folder
+    without a chat goes too. A chat that something of its Claude's still runs for (`HEGEMON_CHAT` in a process) waits for the next start, and works meanwhile.
+  - `meta.MovingTo` is saved before the folder moves, so a start cut off in the middle is finished by the next.
+  - Where launchd runs something in the folder (homebase's dev servers), a link stays in `~/Sketches`: homebase refuses a server of the same name from
+    another folder, and forgetting it loses its env. Remove a link only once `homebase ls` shows none from there.
+  - The chat gets a project's rules with the next message (`sketchRev`), other chats a word that `--sketch` is `--new` now (`noSketchesRev`).
+  - An OpenRouter chat gets a new session with the conversation in it, as after a switch of engines. There was none in the real ones.
+  - Tried on a copy of the real data (31 of them), with `HOME` set to a scratch folder: every path of the server's follows it. Turn `auto` off and drop the
+    unfinished tasks in such a copy, or it does them.
+- A link in an old answer to a file at a folder's old path opens the file where it is now (`nowAt`, `meta.Was`), after a rename too; renames from before Dec 24 aren't known.
 - Claude is told of a moved folder (`backend/moved.go`, `meta.MovedFrom`; the user asked, Dec 23, if
-  it could matter): once, in a note with the next message (after a promote or a rename; tasks' own
+  it could matter): once, in a note with the next message (after a rename; tasks' own
   conversations too), not in a turn of its own. Claude Code itself says "Primary working directory: X
   (was Y)" on resume, but not that files may still have the old path in them, as a script in
   mac-mini-nsk did; the note has Claude look for it before relying on such a file. Several moves
-  in a row are one note; a new session gets none. A sketch made a project is also told a project's rules
-  (work becomes tasks): its session recorded a sketch's prompt, so `promoteIdea` lowers `PromptRev` to
-  `sketchRev`. Checked live with a script that had the path in it (Dec 24).
-  `TOWER_SEND_IDEA=1` / `TOWER_SEND_PROMOTE=<name>` / `TOWER_SEND_RENAME=<name>` in `TestSend`; `-openChat 'draft:*idea'`.
+  in a row are one note; a new session gets none. Checked live with a script that had the path in it (Dec 24).
+  `TOWER_SEND_IDEA=1` (as New) / `TOWER_SEND_RENAME=<name>` in `TestSend`; `-openChat 'draft:*new'`.
 - Project descriptions are Tower's own (`backend/describe.go`, ported from hangar;
   the user asked to drop the dependency): `descriptions.json` in the state folder, started once
   from hangar's file; the server describes projects without one with `claude -p --model haiku`
-  an hour after start and every 6 hours, and a promoted idea right away; `hegemon describe
+  an hour after start and every 6 hours, `hegemon describe
   [project...]` does it now. Folders with only dotfiles show "Empty project".
 - The list (the user asked, Dec 8: chats piled up, projects without a chat had no place but a
   picker): every folder, with a chat or not (`ListEntry`: a chat, or a `ProjectRow` with its
@@ -49,12 +47,12 @@
   files. The times are redrawn every minute (`RowTime`). Search in the list
   ranks (`ListEntry.rank`): name starts with it, a word of the name does, the name has it, a
   word of the description, a word of the last message (only at a word's start: "ho" found
-  "iPhone" everywhere); "New project <name>" last (`SearchOrder` checks it), the only way to a new project. New
-  (`NewButton`) starts a sketch at once (the user asked, Dec 16; before that it opened a panel
-  with New sketch and New project, and earlier a system menu); `NewSketch` drives it. A row's menu (press and hold): Pin, Archive, About the project (`ProjectSheet`:
+  "iPhone" everywhere); "New project <name>" last (`SearchOrder` checks it), for a new project with a name of the user's. New
+  (`NewButton`) opens a new project's draft at once (the user asked, Dec 16; before that a panel, and earlier a system menu);
+  `NewProject` drives it. A row's menu (press and hold): Pin, Archive, About the project (`ProjectSheet`:
   description, Describe again, folder, Start/Open the chat, Pin, Rename, Archive, Delete; also
   the draft's info button). Pin and archive are the folder's (`backend/projects.go`,
-  `folders.json`: the project's name or `idea/<name>`), copied into its chat's meta;
+  `folders.json`, by the project's name), copied into its chat's meta;
   `/api/projects/:name/{pin,archive,folder,rename,describe}`, `DELETE /api/projects/:name`
   (with a chat they act on it), `POST /api/chats/:id/pin`. `ProjectList` drives it
   (`TEST_RUNNER_TOWER_PROJECT=<chatless, unpinned project>`). A hangar-like "Running · N"
@@ -83,11 +81,10 @@
   on no remote) and says so in the confirmation; then `DELETE /api/chats/:id?trash=1` moves the
   folder to the Mac's Trash with `/usr/bin/trash` (Put Back works; the user chose the Trash over
   deleting for good) and the history to `chats/deleted/`; pictures, files and Claude's
-  transcript stay. Only a folder right under ~/Dev or ~/Sketches can go (`trashable`).
+  transcript stay. Only a folder right under ~/Dev can go (`trashable`).
   `ArchiveDelete` drives it (`TEST_RUNNER_TOWER_DELETE=1` deletes); `TOWER_SEND_ARCHIVE=1|0`,
   `TOWER_SEND_DELETE=1` in `TestSend`. ~/.Trash can't be listed from here (privacy), ask the user. Swipes on the list (the user
-  asked, Dec 8): right pins, left archives (full swipe) or More (the project's panel, a sketch's too: `ProjectSheet(sketch:)`
-  with Make it a project, `SketchMore` drives it; Delete stays there, with its confirmation); `ListSwipes` drives them (`TEST_RUNNER_TOWER_PROJECT=<a
+  asked, Dec 8): right pins, left archives (full swipe) or More (the project's panel; Delete stays there, with its confirmation); `ListSwipes` drives them (`TEST_RUNNER_TOWER_PROJECT=<a
   project with a chat in Recent>`; rows are `row.<name>`, buttons `swipe.pin|archive|more`).
   An earlier Stop swipe (shutting down an idle Claude) meant nothing to the user and was
   removed; a row shows a project's last message time instead of an "open" badge.
@@ -104,7 +101,7 @@
   X" / "Do it here"; quick questions it just answers), and in a long chat (over 100k tokens:
   `longNote` goes before each message then) to offer a fresh start for a new task, not for a follow-up.
   Both only after the user's tap, both by a command with the task on stdin: `hegemon handoff
-  <project>|--sketch` sends it to that chat (made if there's none) as a message with `from`, "Moved
+  <project>` sends it to that chat (made if there's none; `--new [name]`: to a new project) as a message with `from`, "Moved
   from X", and leaves a link here (a notice with `chat`); `hegemon fresh` starts a new session with the task when
   the turn ends (`freshTask`, `runFresh`; Stop or another message calls it off, running background tasks refuse it),
   after Claude has put what matters in the project's notes. The commands reach the server through
@@ -159,17 +156,16 @@
 - Planning (`backend/planning.go`; the user asked, Dec 23: while Claude works in a project's chat there was
   nowhere to talk over a new idea, whether it's worth doing and how): one lasting chat in ~/Dev itself
   (`meta.Project` is ""; `isPlanning`), always the list's first row, before its first message too
-  (`PlanningRow`), with a light bulb; no swipes, no menu, no Pin, Archive or Delete in its panel. A sketch
-  was the nearest thing, but each starts from nothing in its own folder. Its Claude has `planningPrompt` in
+  (`PlanningRow`), with a light bulb; no swipes, no menu, no Pin, Archive or Delete in its panel.  Its Claude has `planningPrompt` in
   place of `focusPrompt`: it looks at the projects, does no work in them, and once the user agrees moves
-  the task with `hegemon handoff`, where only this chat may use `--new <name>` (makes the project and
+  the task with `hegemon handoff`, `--new <name>` for a new one (makes the project and
   starts its chat, "From Planning"). Ideas that go nowhere yet are kept in `~/Dev/IDEAS.md`, never in
   a CLAUDE.md there: every project under it would read it. The app sends the project as `*planning`:
   a server from before refuses that name instead of starting the chat without its prompt. Both devices
   starting it get the same chat. A secret given there can be used from every project (`secretsFor`: the
   folder and all under it). It isn't the control chat below: it hands tasks out but gets no results back.
   The composer's unsent text is kept by project name, so the draft screen gives it `*planning`, not "":
-  with "" it shared a draft with New sketch.
+  with "" it shared a draft with New.
   Installed on the phone and the Mac on Dec 23, server restart asked for then; the user hasn't said yet what they
   think. The name "Planning" is ours, offered to change. Tried on a scratch server: an idea talked over, then
   a new project made with `--new`. Not tested: its look on the Mac, `hegemon fresh` and IDEAS.md there,
@@ -179,8 +175,7 @@
 - Tasks, in short (Dec 23; the plan and its reasons: `docs/tasks-plan.md`). A project's chat is where the user talks; work is
   done in tasks, each in a conversation of its own. Asked for work in the chat, Claude files a task and answers questions itself;
   the queue takes the tasks one after another, by itself, while the chat stays free. "Todo" in the code and the API: "task" was
-  taken by background tasks and `freshTask`. Sketches keep the old way (work is done in the chat, a task only when asked for),
-  the Planning chat and OpenRouter chats have none of this.
+  taken by background tasks and `freshTask`. The Planning chat and OpenRouter chats have none of this.
 
 - Rooms (`backend/rooms.go`): a task's conversation is a `Chat` too, with `meta.Of` (the project's chat) and `meta.Task`, kept in
   `<state>/rooms/<id>.json`, loaded when asked for (`getChat`), never in the list (`allChats`). It has a Claude process of its own
@@ -197,7 +192,7 @@
     any chat; once it's done or blocked, it counts as an answer and the task goes on.
   - Tasks from before rooms: `roomFor` adopts their session and copies their part of the chat. If the chat itself is still in that
     session, the chat gets a new one.
-  - A project renamed, promoted or deleted takes its rooms (`moveRooms`, `dropRoom`); refused while a task runs.
+  - A project renamed or deleted takes its rooms (`moveRooms`, `dropRoom`); refused while a task runs.
   - `TestRoomAdopts`, `TestAuto*`, `TestTaskPage`.
 
 - Several at once (`backend/lanes.go`, Dec 24, step 1 of the plan's "Several tasks at once"): a task that changes nothing in the project's files
@@ -448,7 +443,7 @@
     or up to two levels down: `findRepos`) the branch, HEAD at the start and the commits since. `blocked` is refused while any
     of them is on another branch than it began on (`offBranch`). None without git.
   - The status `chat` is only on old tasks: until rooms, one started by hand went into the conversation and left the list.
-    Delete removes its file. A project renamed or made from a sketch takes its tasks (`moveFolderState`); its folder put in
+    Delete removes its file. A project renamed takes its tasks (`moveFolderState`); its folder put in
     the Trash leaves them under `trash/<key>@<time>`; a chat deleted alone leaves them to the folder's next chat.
   - `GET /api/tasks?project=&status=&key=`: the store, whole, the latest first. With `key` alone (`findTask`): that task as the app
     shows it, and its project's `chat`; the app opens links with it.

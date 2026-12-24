@@ -14,7 +14,7 @@ import (
 type Config struct {
 	// Folder with one subfolder per project.
 	ProjectsDir string `json:"projects_dir"`
-	// Folder for sketches (ideas.go): chats that have no project yet, one subfolder each.
+	// Where sketches were until Dec 24: what is left there moves to ProjectsDir at startup (sketches.go).
 	SketchesDir string `json:"sketches_dir,omitempty"`
 	// Folder for the copies of projects that tasks work in, two at once (copies.go).
 	CopiesDir   string `json:"copies_dir,omitempty"`

@@ -94,8 +94,6 @@ func callAPI(req rpcRequest) (status int, body any) {
 		return chatFolder(id)
 	case "POST chats :id reset":
 		return resetChat(id)
-	case "POST chats :id promote":
-		return promoteIdea(id, req.Body)
 	case "POST chats :id rename":
 		return renameChat(id, req.Body)
 	case "POST uploads":
@@ -196,11 +194,12 @@ func listProjects() []Project {
 			p.Git = true
 		}
 		for _, c := range byProject[e.Name()] {
-			if !c.Idea {
-				p.Chats++
-				if p.Chat == "" {
-					p.Chat, p.LastChat = c.ID, c.Updated
-				}
+			if c.Idea {
+				continue
+			}
+			p.Chats++
+			if p.Chat == "" {
+				p.Chat, p.LastChat = c.ID, c.Updated
 			}
 		}
 		st := states[e.Name()]
@@ -262,13 +261,13 @@ func createChat(body json.RawMessage) (int, any) {
 		Project string `json:"project"`
 		Create  bool   `json:"create"`
 		Model   string `json:"model"`
-		Idea    bool   `json:"idea"`
+		Idea    bool   `json:"idea"` // New: a project named after the message (it was a sketch before Dec 24)
 	}
 	if err := json.Unmarshal(body, &in); err != nil {
 		return 400, errBody("bad request")
 	}
 	if in.Idea {
-		return createIdea(in.messageIn, in.Model)
+		return startNamed(in.messageIn, in.Model)
 	}
 	if in.Project == planningProject {
 		in.Project = ""
@@ -276,7 +275,7 @@ func createChat(body json.RawMessage) (int, any) {
 	if in.Project != "" && !nameRe.MatchString(in.Project) {
 		return 400, errBody("A project name is letters, digits, '.', '_' and '-'.")
 	}
-	dir := filepath.Join(conf().ProjectsDir, in.Project)
+	dir, made := filepath.Join(conf().ProjectsDir, in.Project), false
 	if _, err := os.Stat(dir); err != nil {
 		if !in.Create {
 			return 404, errBody("No project " + in.Project)
@@ -284,6 +283,7 @@ func createChat(body json.RawMessage) (int, any) {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			return 500, errBody(err.Error())
 		}
+		made = true
 	}
 	if in.empty() {
 		return 400, errBody("Empty message")
@@ -300,6 +300,9 @@ func createChat(body json.RawMessage) (int, any) {
 			defer c.mu.Unlock()
 			return 200, c.summary()
 		}
+	}
+	if made {
+		return startNew(in.Project, false, in.messageIn, in.Model)
 	}
 	return startChat(ChatMeta{Project: in.Project, Title: clip(oneLine(in.Text), 60)}, in.messageIn, in.Model)
 }

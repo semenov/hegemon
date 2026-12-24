@@ -16,9 +16,9 @@ const repliesPrompt = `The user reads your answers in Hegemon, a chat app on the
 // prompt with a conversation's first request and sends that record on every resume, whatever
 // --append-system-prompt says by then, until a compact (--system-prompt-snapshot; off would lose
 // the cache, so a resumed chat's whole context would be read anew at full price).
-const promptRev = 11
+const promptRev = 12
 
-// sketchRev is what a sketch made a project knows at most: its session has recorded a sketch's
+// sketchRev is what an old sketch, a project now, knows at most: its session has recorded a sketch's
 // prompt, whatever its number, so with the next message it's told that work becomes tasks (workPrompt).
 const sketchRev = 4
 
@@ -39,8 +39,6 @@ func (c *Chat) ownRev() int {
 		return 0
 	case c.isPlanning():
 		return 3
-	case c.meta.Idea:
-		return 4
 	}
 	return 6
 }
@@ -53,6 +51,16 @@ const stepsRev = 8
 
 // codexRev brought codexTasksPrompt, for the chats that add tasks.
 const codexRev = 9
+
+// noSketchesRev took the sketches out of placePrompt.
+const noSketchesRev = 12
+
+const noSketchesNote = "There are no sketches any more, only projects: each is a folder in the projects' folder with a chat of its own. Work that belongs to no project gets a new one: `hegemon handoff --new`, the task on standard input as before, makes it and names it after the task (`--new <name>` with a name agreed on). Where you were told of `hegemon handoff --sketch`, use that instead."
+
+// tellNoSketches: only those that heard of them; if older than placePrompt, they get it whole.
+func (c *Chat) tellNoSketches() bool {
+	return !c.isRoom() && c.meta.PromptRev >= 3 && c.meta.PromptRev < noSketchesRev
+}
 
 // accessRev changed what a chat on Codex may do without asking (cxAccessNote); Claude's have nothing new.
 const accessRev = 10
@@ -71,7 +79,7 @@ func (c *Chat) tellCodex() bool {
 
 // needsNote tells whether the chat's session has recorded an older prompt.
 func (c *Chat) needsNote() bool {
-	return c.meta.Started && (c.meta.PromptRev < max(c.ownRev(), foldersRev, stepsRev) || c.tellCodex())
+	return c.meta.Started && (c.meta.PromptRev < max(c.ownRev(), foldersRev, stepsRev) || c.tellCodex() || c.tellNoSketches())
 }
 
 // promptNote is what changed since the prompt the chat knows.
@@ -95,6 +103,9 @@ func (c *Chat) promptNote() string {
 	}
 	if c.tellCodex() && c.meta.PromptRev >= c.ownRev() { // else it's in tasksPart above
 		notes = append(notes, focusNote(codexTasksPrompt))
+	}
+	if c.tellNoSketches() {
+		notes = append(notes, focusNote(noSketchesNote))
 	}
 	return strings.Join(notes, "\n\n")
 }

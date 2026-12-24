@@ -332,7 +332,6 @@ struct ChatMeta: Codable, Equatable, Sendable {
     var id: String
     var project: String
     var title: String
-    var idea: Bool?
     var created: Date?
     var updated: Date?
     var model: String?
@@ -350,23 +349,20 @@ struct ChatMeta: Codable, Equatable, Sendable {
     var auto: AutoMode?
 
     enum CodingKeys: String, CodingKey {
-        case id, project, title, idea, created, updated, model, archived, pinned, auto
+        case id, project, title, created, updated, model, archived, pinned, auto
         case sessionCost = "session_cost", sessionTurns = "session_turns", sessionSince = "session_since"
         case modelId = "model_id", costUsd = "cost_usd"
         case contextTokens = "context_tokens", contextWindow = "context_window"
     }
 
-    /// An idea's title, a project's name.
-    var name: String { ChatMeta.name(project: project, title: title, idea: idea) }
+    var name: String { ChatMeta.name(project: project) }
 
     /// The chat in the projects folder itself, for talking over ideas (planning.go on the Mac).
     static var planning: String { tr("Planning", "Планирование") }
     static var planningAbout: String { tr("Talk over a new idea or a project: is it worth doing, and how", "Обсудить новую идею или проект: стоит ли делать и как") }
-    var isPlanning: Bool { idea != true && project.isEmpty }
+    var isPlanning: Bool { project.isEmpty }
 
-    static func name(project: String, title: String, idea: Bool?) -> String {
-        idea == true ? title : project.isEmpty ? planning : project
-    }
+    static func name(project: String) -> String { project.isEmpty ? planning : project }
 
     /// How full the context is, 0…1, once Claude has reported it.
     var contextUsed: Double? {
@@ -379,7 +375,6 @@ struct ChatSummary: Codable, Identifiable, Equatable, Sendable {
     var id: String
     var project: String
     var title: String
-    var idea: Bool?
     var updated: Date?
     var model: String?
     var modelId: String?
@@ -403,13 +398,13 @@ struct ChatSummary: Codable, Identifiable, Equatable, Sendable {
     var auto: AutoMode?
 
     enum CodingKeys: String, CodingKey {
-        case id, project, title, idea, updated, model, status, activity, preview, waiting, running, archived, pinned, unread, background, todos, auto
+        case id, project, title, updated, model, status, activity, preview, waiting, running, archived, pinned, unread, background, todos, auto
         case activityRu = "activity_ru", modelId = "model_id", needYou = "need_you"
     }
 
     var busy: Bool { status != "idle" }
-    var isPlanning: Bool { idea != true && project.isEmpty }
-    var name: String { ChatMeta.name(project: project, title: title, idea: idea) }
+    var isPlanning: Bool { project.isEmpty }
+    var name: String { ChatMeta.name(project: project) }
 }
 
 struct Project: Codable, Identifiable, Equatable, Sendable {
