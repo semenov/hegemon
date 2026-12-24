@@ -36,7 +36,7 @@ struct AgentGauge: Identifiable {
         /// The 5 hours, which turn yellow halfway, as everywhere; a week doesn't.
         var short = false
         /// Which window it is, "wk", and in full for VoiceOver, when it isn't the session.
-        var tag: String?, window: String?
+        var tag: String?, window: String?, resets: Date?
         var color: Color { let u = used ?? 0; return short || u >= 0.8 ? LimitRing.limitColor(u) : Theme.accent }
 
         init() {}
@@ -46,10 +46,11 @@ struct AgentGauge: Identifiable {
             let used = session?.current(at: now)
             if let (w, u) = long, session == nil || u >= 0.8 && u > (used ?? 0) {
                 self.used = u
-                (tag, window) = (w.tag, w.name)
+                (tag, window, resets) = (w.tag, w.name, w.resetsAt)
             } else {
                 self.used = used
                 short = true
+                resets = used == nil ? nil : session?.resetsAt
             }
         }
     }
@@ -152,6 +153,8 @@ extension AppStore {
 
 // MARK: The panel over the list
 
+/// Rings over the tasks' card, without a background (the user picked it, Dec 24, from four drafts: as a card under
+/// Today it looked the same as Today). Their title is in the row with the Mac's name.
 struct AgentsPanel: View {
     @Environment(AppStore.self) private var store
     let open: () -> Void
@@ -164,96 +167,66 @@ struct AgentsPanel: View {
             Button(action: open) {
                 Group {
                     if gauges.isEmpty { invitation(all) }
-                    else if gauges.count == 1 { one(gauges[0]) }
-                    else { columns(gauges) }
+                    else if gauges.count < 3 { wide(gauges) }
+                    else { rings(gauges) }
                 }
-                .contentShape(.rect(cornerRadius: 18, style: .continuous))
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(tr("Agents", "Агенты") + ". " + (gauges.isEmpty ? tr("None connected", "Не подключены") : gauges.map(\.spoken).joined(separator: ", ")))
+            .accessibilityLabel((gauges.isEmpty ? tr("Agents. None connected", "Агенты. Не подключены") : tr("Session limits. ", "Лимиты сессии. ") + gauges.map(\.spoken).joined(separator: ", ")))
             .accessibilityAddTraits(.isButton)
             .accessibilityIdentifier("list.agents")
         }
     }
 
-    private func card(_ v: some View) -> some View {
-        v.frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.raised, in: .rect(cornerRadius: 18, style: .continuous))
-    }
-    private func title(_ s: String) -> some View {
-        Text(s).font(.ui(13.5 * k, .medium)).foregroundStyle(Theme.muted)
-    }
-    private func number(_ g: AgentGauge, _ size: CGFloat) -> some View {
-        Text(g.text).font(.ui(size * k, .semibold).monospacedDigit()).foregroundStyle(g.color)
-            .contentTransition(.numericText()).lineLimit(1).minimumScaleFactor(0.7)
-    }
-    /// The number, and which window's it is when it isn't the session's.
-    private func reading(_ g: AgentGauge, _ size: CGFloat) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 3) {
-            number(g, size).fixedSize()
-            if let tag = g.worst?.tag, g.balance == nil, !g.metered {
-                Text(tag).font(.ui(11 * k)).foregroundStyle(g.color == Theme.text ? Theme.muted : g.color).lineLimit(1).minimumScaleFactor(0.7)
-            }
-        }
-    }
-
-    /// Under Today, in its shape: a column for each, the number and a bar, two where two limits are counted apart.
-    private func columns(_ gs: [AgentGauge]) -> some View {
-        card(VStack(alignment: .leading, spacing: 5) {
-            title(tr("Session limits used", "Занято лимитов сессии")).padding(.horizontal, 16)
-            HStack(alignment: .top, spacing: 0) {
-                ForEach(gs) { g in
-                    VStack(alignment: .leading, spacing: 3) {
-                        reading(g, 17)
-                        bars(g)
+    /// A ring for each, over the tasks' numbers.
+    private func rings(_ gs: [AgentGauge]) -> some View {
+        HStack(alignment: .top, spacing: 0) {
+            ForEach(gs) { g in
+                VStack(spacing: 4) {
+                    AgentRing(gauge: g, size: 42 * k)
+                    HStack(spacing: 3) {
                         Text(g.engine.name).font(.ui(12.5 * k)).foregroundStyle(Theme.muted).lineLimit(1).minimumScaleFactor(0.75)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 10)
-                }
-            }
-            .padding(.horizontal, 6)
-        }
-        .padding(.vertical, 12))
-    }
-
-    /// A single agent: a line of words with the number, and the bar under it.
-    private func one(_ g: AgentGauge) -> some View {
-        card(VStack(alignment: .leading, spacing: 7) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                title(g.balance != nil ? tr("\(g.engine.name), balance", "\(g.engine.name), баланс") : g.metered ? g.engine.name : g.worst?.tag != nil ? tr("\(g.engine.name), limit used", "\(g.engine.name), занято лимита") : tr("\(g.engine.name), session limit used", "\(g.engine.name), занято лимита сессии"))
-                Spacer(minLength: 8)
-                reading(g, 15)
-            }
-            if g.balance == nil, !g.metered { bars(g) }
-        }
-        .padding(.horizontal, 16).padding(.vertical, 12))
-    }
-
-    private func bars(_ g: AgentGauge) -> some View {
-        HStack(spacing: 3) {
-            if g.balance != nil || g.metered {
-                Color.clear.frame(height: 4)
-            } else {
-                ForEach(Array(g.parts.enumerated()), id: \.offset) { _, p in
-                    GeometryReader { r in
-                        ZStack(alignment: .leading) {
-                            Capsule().fill(Theme.text.opacity(0.12))
-                            if let u = p.used, u > 0 {
-                                Capsule().fill(p.color).frame(width: max(4, r.size.width * min(1, u)))
-                            }
+                        if let tag = g.worst?.tag {
+                            Text(tag).font(.ui(11 * k, .medium)).foregroundStyle(g.color == Theme.text ? Theme.muted : g.color).lineLimit(1).fixedSize()
                         }
                     }
-                    .frame(height: 4)
                 }
+                .frame(maxWidth: .infinity)
             }
         }
+    }
+
+    /// One or two: there's room beside the ring to say when it's back.
+    private func wide(_ gs: [AgentGauge]) -> some View {
+        HStack(spacing: 12) {
+            ForEach(gs) { g in
+                HStack(spacing: 11) {
+                    AgentRing(gauge: g, size: 42 * k)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(g.engine.name).font(.ui(15 * k, .medium)).foregroundStyle(Theme.text)
+                        if let w = words(g) { Text(w).font(.ui(12.5 * k)).foregroundStyle(Theme.muted) }
+                    }
+                    .lineLimit(1).minimumScaleFactor(0.75)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .padding(.leading, 4)
+    }
+
+    private func words(_ g: AgentGauge) -> String? {
+        if g.balance != nil { return tr("balance", "баланс") }
+        if g.metered { return tr("paid by use", "по расходу") }
+        guard let w = g.worst, w.used != nil else { return tr("not known yet", "пока неизвестно") }
+        guard let name = w.window else { return w.resets.map { tr("resets at ", "обновится в ") + TimeStamp.clock($0) } }
+        return name + (w.resets.map { tr(", till ", ", до ") + Language.shared.dates("dMMM").string(from: $0) } ?? "")
     }
 
     private func invitation(_ all: [Agent]) -> some View {
         let out = all.filter { $0.state != .absent && $0.state != .unknown }.map(\.engine.program)
-        return card(HStack(spacing: 12) {
+        return HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(tr("Connect an agent", "Подключите агента")).font(.ui(15.5 * k, .semibold)).foregroundStyle(Theme.text)
                 Text(out.isEmpty ? tr("Claude Code, Codex, OpenCode or Antigravity: it does the work on your Mac.", "Claude Code, Codex, OpenCode или Antigravity: он и работает на вашем Маке.")
@@ -264,7 +237,42 @@ struct AgentsPanel: View {
             Spacer(minLength: 4)
             Image(systemName: "chevron.right").font(.ui(13, .semibold)).foregroundStyle(Theme.accent)
         }
-        .padding(.horizontal, 16).padding(.vertical, 13))
+        .padding(.horizontal, 4).padding(.bottom, 2)
+    }
+}
+
+/// How much of an agent's session is used, as a ring with the percent in it; where two limits are counted apart
+/// (Antigravity's Gemini and Claude), two, one in the other, and the larger number.
+struct AgentRing: View {
+    let gauge: AgentGauge
+    let size: CGFloat
+
+    var body: some View {
+        let line = size * 0.085, two = gauge.parts.count > 1
+        ZStack {
+            if gauge.balance != nil || gauge.metered {
+                Circle().inset(by: line / 2).stroke(gauge.balance?.runwayColor ?? Theme.muted.opacity(0.5), lineWidth: line * 0.6)
+            } else {
+                ForEach(Array(gauge.parts.enumerated()), id: \.offset) { i, p in
+                    let inset = line / 2 + CGFloat(i) * (line + 1.2)
+                    Circle().inset(by: inset).stroke(Theme.text.opacity(0.13), lineWidth: line)
+                    Circle().inset(by: inset).trim(from: 0, to: min(1, max(p.used ?? 0, 0.02)))
+                        .stroke(p.color, style: StrokeStyle(lineWidth: line, lineCap: .round)).rotationEffect(.degrees(-90))
+                        .opacity((p.used ?? 0) > 0 ? 1 : 0)
+                }
+            }
+            Text(inside).font(.ui(size * (two ? 0.25 : 0.29), .semibold).monospacedDigit()).foregroundStyle(gauge.color)
+                .contentTransition(.numericText()).lineLimit(1).minimumScaleFactor(0.6)
+                .padding(.horizontal, line * (two ? 2 : 1) + 1)
+        }
+        .frame(width: size, height: size)
+        .animation(.smooth(duration: 0.5), value: gauge.parts.map(\.used))
+    }
+
+    private var inside: String {
+        if let b = gauge.balance { return "$\(Int(b.left))" }
+        if gauge.metered { return "API" }
+        return gauge.worst?.used.map { "\(Int(($0 * 100).rounded()))" } ?? "—"
     }
 }
 

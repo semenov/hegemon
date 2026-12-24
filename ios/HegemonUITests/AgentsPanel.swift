@@ -11,6 +11,10 @@ final class AgentsPanel: XCTestCase {
         let app = XCUIApplication()
         if ru { app.launchArguments = ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU"] }
         app.launch()
+        #if !targetEnvironment(macCatalyst)
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"] // a new simulator asks about notifications
+        if allow.waitForExistence(timeout: 3) { allow.tap() }
+        #endif
         func shot(_ n: String) {
             sleep(1)
             if let dir = env["TOWER_SHOTS"] {

@@ -220,7 +220,15 @@ struct ChatListView: View {
         let rest = live.filter { !recentIDs.contains($0.id) }.sorted { $0.active > $1.active }
         let archived = all.filter { $0.archived && !$0.isPlanning }.sorted { $0.active > $1.active }
         List {
-            ConnectionBadge()
+            HStack(spacing: 8) {
+                ConnectionBadge()
+                Spacer(minLength: 8)
+                // The rings' title, here so that it takes no line of its own.
+                if query.isEmpty, store.agentsKnown, store.agentList.contains(where: { $0.state == .ready }) {
+                    Text(tr("Session limits", "Лимиты сессии")).font(.ui(13, .medium)).foregroundStyle(Theme.muted).lineLimit(1)
+                        .accessibilityHidden(true) // the rings say it
+                }
+            }
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
                 .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 6, trailing: 16))
@@ -234,8 +242,8 @@ struct ChatListView: View {
                     empty.listRowBackground(Color.clear)
                 }
                 if store.listLoaded || !all.isEmpty {
-                    today
                     agents
+                    today
                     planning(all.first(where: \.isPlanning))
                 }
                 ForEach(recent) { row($0) }
@@ -341,7 +349,7 @@ struct ChatListView: View {
             .listRowInsets(EdgeInsets(top: 18, leading: 16, bottom: 10, trailing: 16))
     }
 
-    /// All projects' tasks today, above everything.
+    /// All projects' tasks today, above the chats.
     private var today: some View {
         TodayBlock(tasks: store.allTasks) { go(.tasks($0)) } task: { r in
             hideKeyboard()
@@ -358,7 +366,7 @@ struct ChatListView: View {
             AgentsPanel { Haptics.tap(); hideKeyboard(); usage = true }
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
-                .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 12, trailing: 16))
+                .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 10, trailing: 16))
         }
     }
 

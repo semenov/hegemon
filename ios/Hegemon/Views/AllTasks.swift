@@ -185,7 +185,7 @@ struct TodayBlock: View {
     var body: some View {
         let need = tasks.filter { $0.todo.status == .needsYou }
         VStack(alignment: .leading, spacing: 0) {
-            Text(tr("Today", "Сегодня")).font(.ui(13.5 * ChatRow.k, .medium)).foregroundStyle(Theme.muted)
+            Text(tr("Tasks today", "Задачи сегодня")).font(.ui(13.5 * ChatRow.k, .medium)).foregroundStyle(Theme.muted)
                 .padding(.horizontal, 16).padding(.top, 12)
             HStack(alignment: .top, spacing: 0) {
                 count(need.count, tr("Needs you", "Ждёт вас"), .needsYou)
@@ -193,7 +193,6 @@ struct TodayBlock: View {
                 count(tasks.count { $0.todo.status == .new }, tr("Open", "Открыты"), .new)
                 TimelineView(.everyMinute) { ctx in count(tasks.count { $0.today(at: ctx.date) }, tr("Done", "Готово"), .done) }
             }
-            .padding(.horizontal, 6)
             .padding(.bottom, need.isEmpty ? 6 : 2)
             ForEach(need.prefix(Self.most)) { line($0) }
             if need.count > Self.most {
@@ -213,13 +212,13 @@ struct TodayBlock: View {
 
     private func count(_ n: Int, _ name: String, _ s: Todo.Status) -> some View {
         Button { Haptics.tap(); all(s) } label: {
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(spacing: 1) { // in the middle, each under its ring (AgentsPanel)
                 Text("\(n)").font(.ui(22 * ChatRow.k, .semibold).monospacedDigit()).foregroundStyle(n == 0 ? Theme.faint : s.color)
                     .contentTransition(.numericText())
                 Text(name).font(.ui(12.5 * ChatRow.k)).foregroundStyle(Theme.muted).lineLimit(1).minimumScaleFactor(0.8)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 10).padding(.vertical, 7)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 4).padding(.vertical, 7)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

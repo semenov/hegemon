@@ -116,16 +116,15 @@
 
 - **The agents' panel and screen** (`Views/Agents.swift`, `backend/agents.go`; the user asked, Dec 24, in place of a ring with a bare percent left of the
   gear, Claude's 5 hours, which they took for Codex's; friends are to use Hegemon too, so nothing may assume which agents there are):
-  - The panel (`AgentsPanel`) is under Today, in its shape: a column for each agent that's installed and signed in, the percent used of its
-    session (5 hours; the user, Dec 24: by the tightest window it was mostly the week, and nobody could tell which), a bar. A longer window takes its
-    place, marked "wk", when 80% of it or more is used, or where the plan has no 5 hours ("mo" on Codex's free one); our addition. Antigravity has two bars, Gemini's and Claude's, and the larger number. Pink from 80%; yellow from 50% only for the 5
-    hours, as everywhere. OpenCode without Go shows its OpenRouter balance, an agent with an API key "API". One agent: a line with a bar. None: an invitation.
-    It isn't there until the Mac has said what it has (`agentsKnown`).
-  - Four drafts were shot side by side: `tools/agents-panel-drafts` (rings, lines, a strip of capsules, with their source). Columns were our choice;
-    the user hasn't seen the others in use.
-  - **The top is to change** (hgm-bwm8j6; the user, Dec 24: the two panels, Today and the limits, look the same, one under the other): four drafts were shown,
-    `tools/home-top-drafts` (`home.png`, `cases.png`, `ipad.png`, `mac.png`): 1 rings above the tasks without a background, 2 one card, 3 two tiles, 4 big task numbers
-    without a background over a card of rings. Their code is on the local branch `hgm-bwm8j6` (`Views/TopDrafts.swift`, `-topStyle above|card|tiles|open`). The user chooses.
+  - The panel (`AgentsPanel`, `AgentRing`) is above the tasks, without a background: a ring for each agent that's installed and signed in, the percent
+    used of its session in it (5 hours; the user, Dec 24: by the tightest window it was mostly the week, and nobody could tell which). The title, "Session limits",
+    is at the right of the row with the Mac's name, so it takes no line. A longer window takes the session's
+    place, marked "wk", when 80% of it or more is used, or where the plan has no 5 hours ("mo" on Codex's free one); our addition. Antigravity has two rings,
+    Gemini's outside, Claude's inside, and the larger number. Pink from 80%; yellow from 50% only for the 5
+    hours, as everywhere. OpenCode without Go shows its OpenRouter balance, an agent with an API key "API". One or two agents: when it resets, beside the ring.
+    None: an invitation, no title. It isn't there until the Mac has said what it has (`agentsKnown`).
+  - The user picked it (Dec 24) from four drafts, `tools/home-top-drafts` (`home.png`, `cases.png`, `ipad.png`, `mac.png`): 1 this, 2 one card, 3 two tiles, 4 big task
+    numbers without a background over a card of rings. Before, it was a card of columns with bars under Today, and the two looked the same (`tools/agents-panel-drafts`).
     The folder is only on this Mac (`.git/info/exclude`): the pictures show the user's chats and the repository is public. `home.py` and `stage.py` there, copied into a scratch server's folder, stage their home screen (one task needs a `claude` that sleeps, `docs/testing.md`) and the sets of agents.
   - The screen (`AgentsSheet`, "Agents", from the panel and from the settings' Mac section, where Claude's limits were): a card for each with its state, plan, all windows,
     and where something is missing the command to run on the Mac (sign in, install; the install commands are from the programs' own pages, Dec 24). Opening it,
@@ -368,7 +367,7 @@
     opens the task over what's on the screen (`TaskOver.show`; tried with `simctl push`). Not tried: a real push and its tap; a merge from a branch by real Claude.
   - Tests: `TestTask*`; `AutoModeTests` with real Claude, an answer included.
 
-- Today (`TodayBlock` in `Views/AllTasks.swift`), at the top of the main list, over all projects: counts of needs you, in progress,
+- Today (`TodayBlock` in `Views/AllTasks.swift`), titled "Tasks today" (the user, Dec 24: a bare "Today" didn't say of what), above the chats, over all projects: counts of needs you, in progress,
   open and done today, then a line for each task that needs the user. Those running are in their projects' rows (below), not here too
   (until Dec 24 they were lines here). A count opens all projects' tasks at that
   section, a line opens the task's page. It replaced the "Tasks" row; the screen behind it stayed.
