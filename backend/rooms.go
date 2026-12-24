@@ -90,7 +90,7 @@ func (c *Chat) roomFor(t *Todo) *Chat {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.meta.Project, r.meta.Idea, r.meta.Title = c.meta.Project, c.meta.Idea, t.name()
-	if r.meta.Model = c.meta.Model; c.meta.Engine == "opencode" {
+	if r.meta.Model = c.meta.Model; c.meta.Engine != "" {
 		r.meta.Model = newChatModel("")
 	}
 	r.scheduleSave()

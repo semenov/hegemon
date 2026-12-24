@@ -181,6 +181,6 @@ func listChanged() {
 }
 
 func listMessage() []byte {
-	msg, _ := json.Marshal(map[string]any{"t": "list", "chats": summaries(), "limits": currentLimits(), "balance": currentBalance(), "settings": settings(), "tasks": allTasks()})
+	msg, _ := json.Marshal(map[string]any{"t": "list", "chats": summaries(), "limits": currentLimits(), "balance": currentBalance(), "codex": currentCodexLimits(), "settings": settings(), "tasks": allTasks()})
 	return msg
 }

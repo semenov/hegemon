@@ -71,7 +71,8 @@ struct TaskList: View {
 
     private var busy: Bool { chat.state.busy }
     private var auto: AutoMode? { chat.meta.auto }
-    private var openRouter: Bool { ModelInfo.isOpenRouter(chat.meta.model ?? "") }
+    /// Tasks are Claude's: in the other engines' chats nothing starts by itself.
+    private var notClaude: Bool { chat.meta.engine != .claude }
     /// A server from before Dec 24 starts one only while Claude is idle; now it's simply the next.
     private func canStart(_ t: Todo) -> Bool {
         t.status == .new && t.waits == nil && (t.auto != nil ? t.go != true && t.answer == nil : !busy && auto?.now == nil)
@@ -135,7 +136,7 @@ struct TaskList: View {
     }
 
     private func page(_ id: String, toSession: (() -> Void)? = nil) -> some View {
-        TaskDetails(chat: chat, id: id, alone: task != nil && toSession == nil, toSession: toSession, canFollow: !openRouter && id != chat.todos.first { $0.status != .needsYou }?.id, canStart: chat.todos.first { $0.id == id }.map(canStart) ?? false,
+        TaskDetails(chat: chat, id: id, alone: task != nil && toSession == nil, toSession: toSession, canFollow: !notClaude && id != chat.todos.first { $0.status != .needsYou }?.id, canStart: chat.todos.first { $0.id == id }.map(canStart) ?? false,
                     start: { run { await chat.startTodo(id) } }, run: run)
     }
 
@@ -163,8 +164,8 @@ struct TaskList: View {
             }
             .padding(.top, 8)
             .plainRow()
-            if !openRouter { autoSwitch.plainRow() }
-            if !openRouter, chat.meta.idea != true, let two = auto?.two { twoSwitch(two).plainRow() }
+            if !notClaude { autoSwitch.plainRow() }
+            if !notClaude, chat.meta.idea != true, let two = auto?.two { twoSwitch(two).plainRow() }
             section(tr("Needs you", "Ждёт вас"), .needsYou)
             section(tr("In progress", "В работе"), .running)
             let next = chat.todos.filter { $0.status == .new }
@@ -205,7 +206,7 @@ struct TaskList: View {
     /// Where tasks come from: only Claude files them (`ownPrompt` on the Mac), and Planning's go to the projects.
     private var whence: String {
         if chat.meta.isPlanning { return tr("From Planning, tasks go to the projects' own lists.", "Из «Планирования» задачи уходят в списки самих проектов.") }
-        if openRouter { return tr("Only Claude makes tasks. Switch this chat to a Claude model and ask for one.", "Задачи заводит только Claude. Переключите чат на модель Claude и попросите.") }
+        if notClaude { return tr("Only Claude makes tasks. Switch this chat to a Claude model and ask for one.", "Задачи заводит только Claude. Переключите чат на модель Claude и попросите.") }
         return tr("Ask Claude for something in the chat, and it becomes a task here.", "Попросите о чём-нибудь Claude в чате, и здесь появится задача.")
     }
 
@@ -297,7 +298,7 @@ private struct TaskDetails: View {
     let alone: Bool
     /// Opened from the task's session: back to it, not another one over the page.
     let toSession: (() -> Void)?
-    /// Not the first one, nor in an OpenRouter chat: "continues the previous one" is for those that start by themselves.
+    /// Not the first one, nor in a chat that isn't Claude's: "continues the previous one" is for those that start by themselves.
     let canFollow: Bool
     let canStart: Bool
     let start: () -> Void

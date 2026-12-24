@@ -6,8 +6,8 @@ import (
 	"strings"
 )
 
-// Switching a chat between engines (the user asked, Dec 11): Claude Code and opencode each keep
-// their own history, so the new engine starts a session of its own in the same folder, and the
+// Switching a chat between engines (the user asked, Dec 11): Claude Code, opencode and Codex
+// each keep their own history, so the new engine starts a session of its own in the same folder, and the
 // conversation so far goes to it with the next message, as a block before the user's text
 // (Claude's echo is matched by the last text block, so that stays the user's). The chat on the
 // phone goes on as one: the switch is a notice in it.
@@ -84,7 +84,7 @@ This chat started with another AI model (%s), working in this same folder; you'r
 </conversation-so-far>`, from, conversation)
 }
 
-// switchEngine moves the chat to the other engine with model: a new session there, and the
+// switchEngine moves the chat to model's engine: a new session there, and the
 // conversation goes over with the next message. Called with the lock held.
 func (c *Chat) switchEngine(model, label string) (int, any) {
 	if c.busy() {
@@ -99,19 +99,21 @@ func (c *Chat) switchEngine(model, label string) (int, any) {
 	if conv := c.handoffText(); strings.TrimSpace(conv) != "" {
 		c.meta.Handoff = handoffNote(from, conv)
 	}
-	if isOC(model) {
-		c.meta.Engine, c.meta.Session = "opencode", "" // ocSend starts one
-	} else {
-		c.meta.Engine, c.meta.Session = "", newUUID()
+	c.cxClose()
+	where := "Claude Code"
+	c.meta.Session = "" // ocSend and cxSend start one
+	switch c.meta.Engine = engineOf(model); c.meta.Engine {
+	case "opencode":
+		where = "OpenRouter"
+	case engineCodex:
+		where = "Codex"
+	default:
+		c.meta.Session = newUUID()
 	}
 	c.meta.Model, c.meta.ModelID = model, ""
 	c.meta.Started = false
 	c.meta.Told, c.meta.TasksTold = choices{}, ""
 	c.meta.ContextTokens, c.meta.ContextWindow = 0, 0
-	where := "Claude Code"
-	if isOC(model) {
-		where = "OpenRouter"
-	}
 	text := "Switched to " + label + " on " + where + ": a new session, it gets this conversation with your next message"
 	if c.meta.Handoff == "" {
 		text = "Switched to " + label + " on " + where
@@ -125,7 +127,7 @@ func (c *Chat) switchEngine(model, label string) (int, any) {
 
 // modelLabel names a model as the menu does: "Sonnet 5.5", "DeepSeek Flash".
 func modelLabel(model, engine string) string {
-	for _, m := range append(availableModels(), ocModels...) {
+	for _, m := range append(append(append([]modelInfo{}, availableModels()...), codexModels()...), ocModels...) {
 		if m.Value == model && m.Value != "default" {
 			return m.Name
 		}
@@ -134,7 +136,10 @@ func modelLabel(model, engine string) string {
 		if engine == "opencode" {
 			return "a model on OpenRouter"
 		}
+		if engine == engineCodex {
+			return "Codex"
+		}
 		return "Claude"
 	}
-	return strings.TrimPrefix(model, ocPrefix)
+	return strings.TrimPrefix(strings.TrimPrefix(model, ocPrefix), cxPrefix)
 }

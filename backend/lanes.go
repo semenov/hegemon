@@ -77,7 +77,7 @@ func (c *Chat) nextIn(aside bool) int {
 			return alone(i)
 		}
 	}
-	if c.auto().Paused || c.meta.Engine == "opencode" {
+	if c.auto().Paused || c.meta.Engine != "" {
 		return -1
 	}
 	for i, t := range c.todos {

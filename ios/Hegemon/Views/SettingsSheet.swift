@@ -105,7 +105,7 @@ struct SettingsSheet: View {
     }
 
     private func newChats(_ s: ServerSettings) -> some View {
-        let all = (store.models.isEmpty ? Models.fallback : store.models).filter { !$0.openRouter }
+        let all = (store.models.isEmpty ? Models.fallback : store.models).filter { $0.on == .claude }
         var options = all.filter { $0.overflow != true }.map { m in
             m.value == "default"
                 ? Option("", tr("Default", "По умолчанию"), tr("Claude Code's own choice", "Выбор самого Claude Code") + (Composer.note(m).map { tr(", now \($0).", ", сейчас \($0).") } ?? "."))

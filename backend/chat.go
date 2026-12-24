@@ -119,7 +119,7 @@ type ChatMeta struct {
 	Archived bool `json:"archived,omitempty"`
 	Pinned   bool `json:"pinned,omitempty"` // stays in Recent however old
 	// "opencode" for a chat on an OpenRouter model (opencode.go; Session is its opencode
-	// session); "" is Claude Code.
+	// session); "codex" for one on Codex (codex.go; Session is its thread); "" is Claude Code.
 	Engine string `json:"engine,omitempty"`
 	// When the last answer ended, and when someone last read the chat on any device (unix ms;
 	// unread.go): a chat answered after it was read is unread.
@@ -198,6 +198,7 @@ type Chat struct {
 	ocInbox      map[string]string    // opencode: its message id → our user item, until delivered
 	ocCost       float64              // opencode: what the turn has cost so far
 	ocForms      map[string][]ocField // opencode: open questions (forms) by id, to map answers back
+	cx           cxChat               // Codex: what the chat's thread has going (codex.go)
 	lastSaved    time.Time
 	saveTimer    *time.Timer
 	deleted      bool // moved to chats/deleted; saves go there

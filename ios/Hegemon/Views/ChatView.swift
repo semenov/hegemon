@@ -366,7 +366,11 @@ struct ChatView: View {
                 BalanceCoin(balance: store.balance).titleGlass()
             } else {
                 TimelineView(.everyMinute) { t in // a window that resets meanwhile
-                    LimitRing(fiveHour: store.limits?.current(at: t.date).fiveHour)
+                    if chat.meta.engine == .codex {
+                        LimitRing(fiveHour: store.codexLimits?.windows.first?.current(at: t.date), codex: true)
+                    } else {
+                        LimitRing(fiveHour: store.limits?.current(at: t.date).fiveHour)
+                    }
                 }
                     .frame(width: 44, height: 44)
                     .circleGlass()
@@ -468,7 +472,7 @@ struct ItemRow: View {
             .environment(\.openMacFile) { [id = box.item.id, chat] src in MacFiles.open(chat: chat, item: id, src: src) }
         case "ask": AskCard(item: box.item, chat: chat)
         case "notice": NoticeRow(item: box.item)
-        case "compact": CompactCard(item: box.item)
+        case "compact": CompactCard(item: box.item, agent: chat.meta.agent)
         case "fresh": FreshRow(item: box.item)
         case "task": ChatTaskCard(item: box.item, chat: chat)
         case "turn" where box.item.state == "quiet": EmptyView() // a turn that said nothing (backend onResult)
@@ -555,7 +559,7 @@ struct UserBubble: View {
                         Image(systemName: "key.fill").font(.ui(17)).foregroundStyle(Theme.accent)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(tr("Secret", "Секрет")).font(.ui(15, .medium)).foregroundStyle(Theme.text)
-                            Text(tr("Hidden from Claude", "Скрыт от Claude")).font(.ui(12)).foregroundStyle(Theme.muted)
+                            Text(tr("Hidden from \(chat.meta.agent)", "Скрыт от \(chat.meta.agent)")).font(.ui(12)).foregroundStyle(Theme.muted)
                         }
                     }
                     .padding(.horizontal, 14)
@@ -572,7 +576,7 @@ struct UserBubble: View {
                 }
                 switch item.state {
                 case "sending", "queued":
-                    Text(item.state == "queued" ? tr("Queued, Claude will read it next", "В очереди, Claude прочтёт следующим") : tr("Sending…", "Отправляется…"))
+                    Text(item.state == "queued" ? tr("Queued, \(chat.meta.agent) will read it next", "В очереди, \(chat.meta.agent) прочтёт следующим") : tr("Sending…", "Отправляется…"))
                         .font(.ui(12)).foregroundStyle(Theme.faint)
                 case "failed":
                     Label(item.error.map(ServerText.show) ?? tr("Not sent", "Не отправлено"), systemImage: "exclamationmark.circle")
@@ -728,7 +732,8 @@ struct FreshRow: View {
                 .font(.ui(12)).foregroundStyle(Theme.faint)
             // What the session above cost: the count starts over here (the user asked).
             if let turns = item.turns, turns > 0 {
-                Text(tr("The session above: ", "Сессия выше: ") + SessionCost.money(item.costUsd ?? 0) + " · " + SessionCost.answers(turns))
+                // Codex doesn't say what its answers would cost.
+                Text(tr("The session above: ", "Сессия выше: ") + (item.costUsd.map { $0 > 0 ? SessionCost.money($0) + " · " : "" } ?? "") + SessionCost.answers(turns))
                     .font(.ui(12).monospacedDigit()).foregroundStyle(Theme.faint)
             }
         }
@@ -785,13 +790,15 @@ struct SessionCost: View {
     static func answers(_ n: Int) -> String { tr(n == 1 ? "1 answer" : "\(n) answers", many(n, "ответ", "ответа", "ответов")) }
 
     var body: some View {
-        let openRouter = ModelInfo.isOpenRouter(meta.model ?? "")
+        let openRouter = meta.engine == .openRouter
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
                 Text(tr("This session", "Эта сессия")).font(.ui(15, .medium)).foregroundStyle(Theme.text)
                 Spacer()
-                Text((openRouter ? "" : "≈ ") + Self.money(meta.sessionCost ?? 0))
-                    .font(.ui(15, .semibold).monospacedDigit()).foregroundStyle(Theme.text)
+                if meta.engine != .codex { // it names no price
+                    Text((openRouter ? "" : "≈ ") + Self.money(meta.sessionCost ?? 0))
+                        .font(.ui(15, .semibold).monospacedDigit()).foregroundStyle(Theme.text)
+                }
             }
             Text(note(openRouter: openRouter)).font(.ui(12.5)).foregroundStyle(Theme.faint)
                 .fixedSize(horizontal: false, vertical: true)
@@ -808,7 +815,7 @@ struct SessionCost: View {
             let day = cal.isDateInToday(d) ? "" : (cal.isDateInYesterday(d) ? tr("yesterday", "вчера") : TimeStamp.day(d)) + ", "
             parts.append(tr("since ", "начало: ") + (Language.shared.russian ? day.lowercasedFirst : day) + TimeStamp.clock(d))
         }
-        parts.append(openRouter ? tr("paid on OpenRouter", "оплачено в OpenRouter") : tr("at API prices, your plan covers it", "по ценам API, входит в вашу подписку"))
+        parts.append(meta.engine == .codex ? tr("your ChatGPT plan covers it", "входит в вашу подписку ChatGPT") : openRouter ? tr("paid on OpenRouter", "оплачено в OpenRouter") : tr("at API prices, your plan covers it", "по ценам API, входит в вашу подписку"))
         return parts.joined(separator: " · ")
     }
 }
@@ -854,6 +861,7 @@ struct EarlierRow: View {
 /// came before. A few lines of it, all on a tap.
 struct CompactCard: View {
     let item: Item
+    var agent = "Claude"
     @State private var open = false
 
     var body: some View {
@@ -861,7 +869,7 @@ struct CompactCard: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Image(systemName: "rectangle.compress.vertical").font(.ui(13)).foregroundStyle(Theme.violet)
-                    Text(tr("What Claude remembers", "Что помнит Claude")).font(.ui(15, .semibold)).foregroundStyle(Theme.text)
+                    Text(tr("What \(agent) remembers", "Что помнит \(agent)")).font(.ui(15, .semibold)).foregroundStyle(Theme.text)
                 }
                 if let t = item.text, let r = t.range(of: ": ") {
                     Text(tr("Compacted \(t[r.upperBound...])", "Сжат: " + t[r.upperBound...].replacingOccurrences(of: "tokens", with: "токенов"))).font(.ui(12).monospacedDigit()).foregroundStyle(Theme.faint)
@@ -883,7 +891,7 @@ struct CompactCard: View {
                 }
                 .buttonStyle(.plain)
             } else {
-                Text(tr("Claude compacted the conversation; its summary isn't on the Mac.", "Claude сжал разговор; пересказа на Маке нет."))
+                Text(tr("\(agent) compacted the conversation; its summary isn't on the Mac.", "\(agent) сжал разговор; пересказа на Маке нет."))
                     .font(.ui(14)).foregroundStyle(Theme.muted)
             }
         }
@@ -1103,15 +1111,16 @@ struct AskCard: View {
     private func permission(pending: Bool) -> some View {
         let info = ToolInfo(Item(id: item.id, kind: "ask", tool: item.tool, input: item.input))
         // An OpenRouter chat's question comes from our gate (gate.go), with its reason in text.
-        let openRouter = ModelInfo.isOpenRouter(chat.meta.model ?? "")
-        let who = openRouter ? Models.label((chat.meta.model, chat.meta.modelId), list: store.models) : "Claude"
+        // Codex's has its own reason.
+        let engine = chat.meta.engine
+        let who = engine == .openRouter ? Models.label((chat.meta.model, chat.meta.modelId), list: store.models) : engine.agent
         VStack(alignment: .leading, spacing: 10) {
             Text(who + tr(" wants to: ", " просит разрешения: ") + info.title.lowercasedFirst)
                 .font(.ui(16, .semibold)).foregroundStyle(Theme.text)
-            if let d = info.detail ?? (openRouter ? nil : item.text), !d.isEmpty {
+            if let d = info.detail ?? (engine == .claude ? item.text : nil), !d.isEmpty {
                 OutputBox(text: d, color: Theme.codeText, limit: 10)
             }
-            if openRouter, let why = item.text, !why.isEmpty {
+            if engine != .claude, let why = item.text, !why.isEmpty {
                 Label(ServerText.show(why), systemImage: "shield.lefthalf.filled")
                     .font(.ui(14)).foregroundStyle(Theme.muted)
             }
@@ -1358,36 +1367,27 @@ struct Composer: View {
                 if let d = Self.note(x) { Text(d) }
             }
         }
-        // OpenRouter models run in opencode, Claude's in Claude Code. A new chat offers both; a
-        // chat its own engine's, and the other's in a submenu: picking one is confirmed, since it
-        // starts a session there that gets the conversation so far (backend/handoff.go).
+        // Each engine has models of its own: Claude Code Claude's, Codex OpenAI's, opencode
+        // OpenRouter's. A new chat offers them all; a chat its own engine's, and the others' in
+        // submenus: picking one is confirmed, since it starts a session there that gets the
+        // conversation so far (backend/handoff.go).
         // Claude's current models only, without "More models" (the user asked, Dec 11).
-        let claude = list.filter { !$0.openRouter && $0.overflow != true }
-        let openRouter = list.filter(\.openRouter)
-        let onOpenRouter = ModelInfo.isOpenRouter(chosen)
-        @ViewBuilder func claudeItems() -> some View {
-            ForEach(claude) { item($0) }
-        }
+        let models = { (e: Engine) in list.filter { $0.on == e && $0.overflow != true } }
+        let now = Engine(chosen)
+        let offered = Engine.allCases.filter { !models($0).isEmpty }
         return Menu {
             if chatID == nil {
                 // A new chat: first the engine, then its model (the user asked for two items).
-                Menu("Claude") { claudeItems() }
-                if !openRouter.isEmpty {
-                    Menu("OpenRouter") { ForEach(openRouter) { item($0) } }
+                ForEach(offered) { e in
+                    Menu(e.name) { ForEach(models(e)) { item($0) } }
                 }
-            } else if onOpenRouter {
-                ForEach(openRouter) { item($0) }
-                Menu(busy ? tr("Claude · once it stops", "Claude · когда остановится") : "Claude") {
-                    ForEach(claude) { x in Button(x.value == "default" ? tr("Default", "По умолчанию") : x.displayName) { switchTo = x } }
-                }
-                .disabled(busy)
             } else {
-                claudeItems()
-                if !openRouter.isEmpty {
-                    Menu(busy ? tr("OpenRouter · once it stops", "OpenRouter · когда остановится") : "OpenRouter") {
-                        ForEach(openRouter) { x in Button { switchTo = x } label: {
-                            Text(x.displayName)
-                            if let d = Self.note(x) { Text(d) }
+                ForEach(models(now)) { item($0) }
+                ForEach(offered.filter { $0 != now }) { e in
+                    Menu(busy ? e.name + tr(" · once it stops", " · когда остановится") : e.name) {
+                        ForEach(models(e)) { x in Button { switchTo = x } label: {
+                            Text(x.value == "default" ? tr("Default", "По умолчанию") : x.displayName)
+                            if x.openRouter, let d = Self.note(x) { Text(d) }
                         } }
                     }
                     .disabled(busy)
@@ -1636,7 +1636,9 @@ struct Composer: View {
             }
             Button(tr("Cancel", "Отмена"), role: .cancel) { switchTo = nil }
         } message: {
-            Text(switchTo?.openRouter == true
+            Text(switchTo?.on == .codex
+                 ? tr("Codex starts its own session, in the same folder. This conversation goes to it with your next message; it uses your ChatGPT plan.", "Codex начнёт свою сессию в той же папке. Этот разговор перейдёт к нему со следующим сообщением; расходуется ваша подписка ChatGPT.")
+                 : switchTo?.openRouter == true
                  ? tr("It starts its own session on OpenRouter, in the same folder. This conversation goes to it with your next message; it's paid from your OpenRouter balance.", "Начнётся своя сессия на OpenRouter, в той же папке. Этот разговор перейдёт к ней со следующим сообщением; оплата с баланса OpenRouter.")
                  : tr("Claude starts its own session, in the same folder. This conversation goes to it with your next message.", "Claude начнёт свою сессию в той же папке. Этот разговор перейдёт к нему со следующим сообщением."))
         }
@@ -1839,7 +1841,7 @@ struct Composer: View {
     private var placeholder: String {
         if let placeholderText { return placeholderText }
         if busy { return tr("Queue a message", "Сообщение в очередь") }
-        return ModelInfo.isOpenRouter(model?.id ?? "") ? tr("Message ", "Сообщение ") + (model?.label ?? "") : tr("Message Claude", "Сообщение Claude")
+        return ModelInfo.isOpenRouter(model?.id ?? "") ? tr("Message ", "Сообщение ") + (model?.label ?? "") : tr("Message ", "Сообщение ") + Engine(model?.id ?? "").agent
     }
 
     /// The box's edge, the same everywhere, on the tasks' screen too.
@@ -2101,6 +2103,8 @@ struct LimitRing: View {
     let fiveHour: Double?
     /// Smaller over the list, where the bar's glass clips a 44-pt one.
     var size: CGFloat = 44
+    /// Codex's first window instead of Claude's.
+    var codex = false
 
     /// Mint, yellow from 50%, pink from 80%.
     static func limitColor(_ f: Double) -> Color {
@@ -2137,7 +2141,7 @@ struct LimitRing: View {
         .frame(width: size, height: size) // the ring along the button's edge (the user asked)
         .animation(.smooth(duration: 0.5), value: fiveHour)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(tr("5-hour limit ", "5-часовой лимит ") + (fiveHour.map(ChatView.percent) ?? tr("unknown", "неизвестен")))
+        .accessibilityLabel((codex ? tr("Codex limit ", "Лимит Codex ") : tr("5-hour limit ", "5-часовой лимит ")) + (fiveHour.map(ChatView.percent) ?? tr("unknown", "неизвестен")))
     }
 }
 
@@ -2202,7 +2206,7 @@ struct SessionSheet: View {
         VStack(alignment: .leading, spacing: 22) {
             // Named after the chat it opens from; no model here (the user asked).
             VStack(alignment: .leading, spacing: 6) {
-                Text(part == .limits ? tr("Usage", "Лимиты") : chat.meta.name)
+                Text(part != .limits ? chat.meta.name : chat.meta.engine == .codex ? tr("Codex usage", "Лимиты Codex") : tr("Usage", "Лимиты"))
                     .font(.ui(20, .semibold)).foregroundStyle(Theme.text)
                     .lineLimit(1)
                 // What the project is (describe.go), as the list shows it.
@@ -2223,7 +2227,7 @@ struct SessionSheet: View {
             VStack(spacing: 18) {
                 if part != .limits {
                     Meter(title: tr("Context", "Контекст"), value: contextValue, fraction: chat.meta.contextUsed,
-                          note: chat.meta.contextTokens.map { ContextLevel(tokens: $0).note } ?? tr("Known after Claude's next answer", "Станет известно после следующего ответа Claude"),
+                          note: chat.meta.contextTokens.map { ContextLevel(tokens: $0).note } ?? tr("Known after \(chat.meta.agent)'s next answer", "Станет известно после следующего ответа \(chat.meta.agent)"),
                           tint: ContextLevel(tokens: chat.meta.contextTokens ?? 0).color, warns: false,
                           marks: chat.meta.contextWindow.map { w in [100_000, 250_000, 500_000].map { Double($0) / Double(w) } } ?? [])
                     SessionCost(meta: chat.meta)
@@ -2231,7 +2235,9 @@ struct SessionSheet: View {
                 if part != .session, openRouter, let b = balance {
                     BalanceSummary(balance: b)
                 }
-                if part != .session, !openRouter { LimitMeters(limits: limits) }
+                if part != .session, !openRouter {
+                    if chat.meta.engine == .codex { CodexMeters(limits: store.codexLimits) } else { LimitMeters(limits: limits) }
+                }
             }
 
             if part == .limits, openRouter {
@@ -2251,13 +2257,13 @@ struct SessionSheet: View {
                 // paragraph under buttons); ideas get Make it a project.
                 VStack(spacing: 0) {
                     row(tr("Compact", "Сжать"), icon: "arrow.down.right.and.arrow.up.left", color: Theme.text,
-                        note: chat.state.busy ? tr("Sums up the conversation once Claude is done", "Перескажет разговор, когда Claude закончит") : tr("Sums up the conversation so far", "Перескажет разговор до этого места")) {
+                        note: chat.state.busy ? tr("Sums up the conversation once \(chat.meta.agent) is done", "Перескажет разговор, когда \(chat.meta.agent) закончит") : tr("Sums up the conversation so far", "Перескажет разговор до этого места")) {
                         act(.compact)
                     }
                     .accessibilityIdentifier("session.compact")
                     divider
                     row(tr("Start fresh", "Начать заново"), icon: "arrow.counterclockwise", color: Theme.red,
-                        note: chat.state.busy ? tr("Once Claude stops", "Когда Claude остановится") : tr("A new session; the history stays here", "Новая сессия; история останется здесь")) {
+                        note: chat.state.busy ? tr("Once \(chat.meta.agent) stops", "Когда \(chat.meta.agent) остановится") : tr("A new session; the history stays here", "Новая сессия; история останется здесь")) {
                         confirmReset = true
                     }
                     .disabled(chat.state.busy)
@@ -2267,12 +2273,12 @@ struct SessionSheet: View {
                     .confirmationDialog(tr("Start a new session?", "Начать новую сессию?"), isPresented: $confirmReset, titleVisibility: .visible) {
                         Button(tr("Start fresh", "Начать заново"), role: .destructive) { act(.reset) }
                     } message: {
-                        Text(tr("Claude forgets this conversation. The history stays here, and the old session stays on the Mac.", "Claude забудет этот разговор. История останется здесь, а старая сессия на Маке."))
+                        Text(tr("\(chat.meta.agent) forgets this conversation. The history stays here, and the old session stays on the Mac.", "\(chat.meta.agent) забудет этот разговор. История останется здесь, а старая сессия на Маке."))
                     }
                     if !chat.meta.project.isEmpty {
                         divider
                         row(tr("Rename", "Переименовать"), icon: "pencil", color: Theme.text,
-                            note: chat.state.busy ? tr("Once Claude stops", "Когда Claude остановится") : tr("Its folder too; the conversation goes on", "Вместе с папкой; разговор продолжится")) {
+                            note: chat.state.busy ? tr("Once \(chat.meta.agent) stops", "Когда \(chat.meta.agent) остановится") : tr("Its folder too; the conversation goes on", "Вместе с папкой; разговор продолжится")) {
                             projectName = chat.meta.project
                             renaming = true
                         }
@@ -2382,8 +2388,8 @@ struct SessionSheet: View {
                 .disabled(!ProjectName.valid(ProjectName.slug(projectName)))
             Button(tr("Cancel", "Отмена"), role: .cancel) {}
         } message: {
-            Text(tr("The folder " + (chat.meta.idea == true ? "in ~/Sketches" : "in your projects") + " gets the new name, and Claude goes on with the conversation there.",
-                    "Папка " + (chat.meta.idea == true ? "в ~/Sketches" : "среди ваших проектов") + " получит новое имя, и Claude продолжит разговор там."))
+            Text(tr("The folder " + (chat.meta.idea == true ? "in ~/Sketches" : "in your projects") + " gets the new name, and \(chat.meta.agent) goes on with the conversation there.",
+                    "Папка " + (chat.meta.idea == true ? "в ~/Sketches" : "среди ваших проектов") + " получит новое имя, и \(chat.meta.agent) продолжит разговор там."))
         }
     }
 
@@ -2471,7 +2477,36 @@ struct LimitMeters: View {
     }
 }
 
-/// The limits from the list's ring: the same as a chat's ring opens.
+/// Codex's limits, as Claude's above; the windows are what the plan has.
+struct CodexMeters: View {
+    let limits: CodexLimits?
+
+    var body: some View {
+        TimelineView(.everyMinute) { t in
+            VStack(alignment: .leading, spacing: 18) {
+                ForEach(Array((limits?.windows ?? []).enumerated()), id: \.offset) { _, w in
+                    if let f = w.current(at: t.date) {
+                        Meter(title: w.name, value: ChatView.percent(f) + tr(" used", " занято"), fraction: f,
+                              note: w.resetsAt.map { w.short ? tr("Resets at ", "Обновится в ") + TimeStamp.clock($0) + SessionSheet.inTime($0)
+                                  : tr("Resets ", "Обновится: ") + Language.shared.dates("EEEEjmm").string(from: $0) },
+                              tint: w.short ? LimitRing.limitColor(f) : Theme.accent)
+                    } else {
+                        Meter(title: w.name, value: "—", fraction: nil,
+                              note: tr("It has reset. Known after Codex's next answer", "Уже обновилась. Станет известно после следующего ответа Codex"), tint: Theme.accent)
+                    }
+                }
+                if limits?.windows.isEmpty != false {
+                    Meter(title: tr("Current session", "Текущая сессия"), value: "—", fraction: nil,
+                          note: tr("Known after Codex's next answer", "Станет известно после следующего ответа Codex"), tint: Theme.accent)
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("codex.limits")
+    }
+}
+
+/// The limits from the list's ring: the same as a chat's ring opens, and Codex's once they're known.
 struct UsageSheet: View {
     @Environment(AppStore.self) private var store
     @State private var height: CGFloat = 220
@@ -2479,7 +2514,14 @@ struct UsageSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
             Text(tr("Usage", "Лимиты")).font(.ui(20, .semibold)).foregroundStyle(Theme.text)
-            LimitMeters(limits: store.limits)
+            if store.codexLimits == nil {
+                LimitMeters(limits: store.limits)
+            } else {
+                Text("Claude").font(.ui(15, .semibold)).foregroundStyle(Theme.muted)
+                LimitMeters(limits: store.limits)
+                Text("Codex").font(.ui(15, .semibold)).foregroundStyle(Theme.muted)
+                CodexMeters(limits: store.codexLimits)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 22)

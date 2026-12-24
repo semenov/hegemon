@@ -1,0 +1,313 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestCodexCommand(t *testing.T) {
+	for _, k := range [][2]string{
+		{`/bin/zsh -lc 'ls -la'`, `ls -la`},
+		{`/bin/zsh -lc ls`, `ls`},
+		{`/bin/zsh -lc 'echo '"'"'it'"'"'; pwd'`, `echo 'it'; pwd`},
+		{`/bin/zsh -lc 'echo it'\''s'`, `echo it's`},
+		{`/bin/bash -c "echo \"a\" \$HOME"`, `echo "a" $HOME`},
+		{`git status`, `git status`},
+		{`/bin/zsh -lc 'a' b`, `/bin/zsh -lc 'a' b`},
+	} {
+		if got := cxCommand(k[0]); got != k[1] {
+			t.Errorf("%s: %q, want %q", k[0], got, k[1])
+		}
+	}
+}
+
+func TestCodexEdits(t *testing.T) {
+	e := cxEdits("@@ -1,2 +1,2 @@\n one\n-two\n+three\n@@ -9 +9,2 @@\n+x\n nine\n\\ No newline at end of file\n")
+	if len(e) != 2 || e[0]["old_string"] != "one\ntwo" || e[0]["new_string"] != "one\nthree" || e[1]["old_string"] != "nine" || e[1]["new_string"] != "x\nnine" {
+		t.Errorf("%q", e)
+	}
+}
+
+func TestCodexLimits(t *testing.T) {
+	emptyState(t)
+	defer func() { cxLimitsNow = nil }()
+	set := func(s string) {
+		var l cxLimits
+		if err := json.Unmarshal([]byte(s), &l); err != nil {
+			t.Fatal(err)
+		}
+		setCodexLimits(l)
+	}
+	set(`{"rateLimits":{"limitId":"codex","primary":{"usedPercent":12,"windowDurationMins":300,"resetsAt":1798100000},"secondary":{"usedPercent":40,"windowDurationMins":10080,"resetsAt":1798600000},"planType":"plus"}}`)
+	set(`{"rateLimits":{"limitId":"codex","primary":null,"secondary":null,"planType":null}}`) // an empty update keeps them
+	set(`{"rateLimits":{"limitId":"codex_other","primary":{"usedPercent":90,"windowDurationMins":300,"resetsAt":1}}}`)
+	l := currentCodexLimits()
+	if len(l.Windows) != 2 || l.Windows[0].Used != 0.12 || l.Windows[1].Minutes != 10080 || l.Plan != "plus" {
+		t.Errorf("%+v", l)
+	}
+	set(`{"rateLimits":{"primary":{"usedPercent":13,"windowDurationMins":300,"resetsAt":1798100000},"secondary":null,"planType":null}}`)
+	if l := currentCodexLimits(); l.Plan != "plus" || l.Windows[0].Used != 0.13 {
+		t.Errorf("the plan is lost: %+v", l)
+	}
+}
+
+func TestEngineOf(t *testing.T) {
+	for m, e := range map[string]string{"": "", "sonnet": "", "or:x/y": "opencode", "cx:gpt-5.6-sol": "codex"} {
+		if engineOf(m) != e {
+			t.Errorf("%q: %q", m, engineOf(m))
+		}
+	}
+	if (Settings{NewTask: "ask", LongFrom: 100_000, OtherProject: "ask", Language: "user", Model: "cx:a"}).wrong() != "model" {
+		t.Error("a Codex model can't be the default: tasks need Claude")
+	}
+}
+
+// TestCodex runs the real `codex app-server` with a stand-in for its model (tools/codex-mock.py), so it
+// needs no login and spends nothing: TOWER_CODEX=1 go test -run 'TestCodex$'
+func TestCodex(t *testing.T) {
+	if os.Getenv("TOWER_CODEX") == "" {
+		t.Skip("TOWER_CODEX=1 runs it")
+	}
+	emptyState(t)
+	dir := t.TempDir()
+	t.Setenv("CODEX_HOME", filepath.Join(dir, "codex"))
+	os.MkdirAll(filepath.Join(dir, "codex"), 0o700)
+	reqs := filepath.Join(dir, "requests.jsonl")
+	mock := exec.Command("python3", "-u", "../tools/codex-mock.py", "8798", reqs)
+	if err := mock.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer mock.Process.Kill()
+	t.Setenv("TOWER_CODEX_ARGS", `["-c","model_provider=\"mock\"","-c","model_providers.mock={name=\"mock\",base_url=\"http://127.0.0.1:8798/v1\",wire_api=\"responses\"}"]`)
+	// Not in a temporary folder: those the sandbox lets it write to.
+	home, _ := os.MkdirTemp(filepath.Join(homeDir, ".cache"), "hegemon-codex-test")
+	defer os.RemoveAll(home)
+	c := testChat(t, newUUID())
+	project := filepath.Join(home, "p")
+	os.MkdirAll(project, 0o755)
+	os.WriteFile(filepath.Join(project, "CLAUDE.md"), []byte("Code word: PELICAN"), 0o644)
+	was := conf()
+	cfg.ProjectsDir = home
+	defer func() { cfg = was }()
+	c.meta.Engine, c.meta.Model = engineCodex, "cx:gpt-5.6-sol"
+	chatsMu.Lock()
+	chats[c.meta.ID] = c
+	chatsMu.Unlock()
+	defer func() {
+		if s := cxRunning(); s != nil {
+			s.stop()
+			<-s.gone
+		}
+		chatsMu.Lock()
+		delete(chats, c.meta.ID)
+		chatsMu.Unlock()
+	}()
+
+	look := func(f func() bool) bool {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		return f()
+	}
+	dump := func() string {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		out := fmt.Sprintf("status %s queued %v bg %v\n", c.state.Status, c.queued, c.state.Background)
+		for _, it := range c.items {
+			out += clip(fmt.Sprintf("%s %s [%s] %q in=%s res=%q bg=%+v err=%s", it.Kind, it.Tool, it.State, it.Text, it.Input, it.Result, it.Bg, it.Error), 400) + "\n"
+		}
+		return out
+	}
+	until := func(what string, f func() bool) {
+		t.Helper()
+		for end := time.Now().Add(15 * time.Second); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
+			if look(f) {
+				return
+			}
+		}
+		t.Fatalf("no %s\n%s", what, dump())
+	}
+	n := 0
+	say := func(text string) string {
+		t.Helper()
+		n++
+		if st, r := c.send(messageIn{Text: text, ClientID: fmt.Sprint("m", n)}); st != 200 {
+			t.Fatalf("send: %d %v", st, r)
+		}
+		return fmt.Sprint("u-m", n)
+	}
+	do := func(steps ...map[string]any) string { t.Helper(); return say("<<<" + string(mustJSON(steps)) + ">>>") }
+	idle := func() bool { return c.state.Status == "idle" && len(c.queued) == 0 }
+	last := func(kind string) *Item {
+		for i := len(c.items) - 1; i >= 0; i-- {
+			if c.items[i].Kind == kind {
+				return c.items[i]
+			}
+		}
+		return &Item{}
+	}
+	pending := func() bool { return last("ask").State == "pending" }
+	reply := func(body map[string]any) {
+		t.Helper()
+		var req string
+		look(func() bool { req = last("ask").RequestID; return true })
+		body["request_id"] = req
+		if st, r := answer(c.meta.ID, mustJSON(body)); st != 200 {
+			t.Fatalf("answer: %d %v", st, r)
+		}
+	}
+	type m = map[string]any
+
+	// a command, in its sandbox: the chat's variables, no network, nothing written outside
+	do(m{"think": "Let me look"}, m{"cmd": "echo $HEGEMON_CHAT; echo hi > a.txt; echo no > ../out.txt; curl -m 2 -s 1.1.1.1 || echo offline"}, m{"say": "All **done**"})
+	until("answer", idle)
+	look(func() bool {
+		r := last("tool").Result
+		if !strings.Contains(r, c.meta.ID) || !strings.Contains(r, "not permitted") || !strings.Contains(r, "offline") || last("text").Text != "All **done**" ||
+			last("thinking").Text != "Let me look" || last("user").State != "sent" || last("turn").Error != "" || c.meta.ContextTokens == 0 || c.meta.ContextWindow == 0 {
+			t.Errorf("first turn: %s", r)
+		}
+		return true
+	})
+	data, _ := os.ReadFile(reqs)
+	for _, w := range []string{"PELICAN", "arrow", "macOS guards"} {
+		if !strings.Contains(string(data), w) {
+			t.Errorf("Codex isn't told %q", w)
+		}
+	}
+
+	// outside the sandbox: asked, allowed, then refused with a reason
+	do(m{"cmd": "echo yes > ../out.txt", "ask": "Write next to the project"}, m{"say": "ok"})
+	until("question", pending)
+	look(func() bool {
+		a := last("ask")
+		if a.Tool != "Bash" || a.Text != "Write next to the project" || !strings.Contains(string(a.Input), "echo yes") || strings.Contains(string(a.Input), "zsh") {
+			t.Errorf("ask: %+v", a)
+		}
+		return true
+	})
+	reply(m{"allow": true})
+	until("answer", idle)
+	if _, err := os.Stat(filepath.Join(home, "out.txt")); err != nil {
+		t.Error("allowed, and not done")
+	}
+	do(m{"cmd": "rm ../out.txt", "ask": "Delete it"}, m{"say": "ok"})
+	until("question", pending)
+	reply(m{"allow": false})
+	until("answer", idle)
+	if _, err := os.Stat(filepath.Join(home, "out.txt")); err != nil || look(func() bool { return last("tool").State != "denied" || last("ask").State != "denied" }) {
+		t.Errorf("refused, and yet\n%s", dump())
+	}
+
+	// patches: in the folder without a word, outside it with one
+	do(m{"patch": "*** Begin Patch\n*** Add File: b.txt\n+one\n+two\n*** End Patch"},
+		m{"patch": "*** Begin Patch\n*** Update File: b.txt\n@@\n one\n-two\n+three\n*** Add File: " + home + "/c.txt\n+hey\n*** End Patch"}, m{"say": "ok"})
+	until("question", pending)
+	look(func() bool {
+		if a := last("ask"); a.Tool != "ChangeFiles" || !strings.Contains(string(a.Input), "c.txt") {
+			t.Errorf("ask: %s %s", a.Tool, a.Input)
+		}
+		return true
+	})
+	reply(m{"allow": true})
+	until("answer", idle)
+	if b, _ := os.ReadFile(filepath.Join(project, "b.txt")); string(b) != "one\nthree\n" {
+		t.Errorf("b.txt: %q", b)
+	}
+	look(func() bool {
+		tools := ""
+		for _, it := range c.items {
+			if it.Kind == "tool" && it.Tool != "Bash" {
+				tools += it.Tool + ":" + it.State + " "
+			}
+		}
+		if tools != "Write:done Write:done Edit:done " && tools != "Write:done Edit:done Write:done " {
+			t.Errorf("patches: %s", tools)
+		}
+		return true
+	})
+
+	// a message while it works goes into the turn
+	do(m{"cmd": "sleep 1"}, m{"say": "first"})
+	until("command", func() bool { return last("tool").State == "running" })
+	turns := 0
+	look(func() bool { turns = c.meta.SessionTurns; return true })
+	second := say("and this")
+	until("answer", idle)
+	look(func() bool {
+		if c.item(second).State != "sent" || c.meta.SessionTurns != turns+1 || !strings.Contains(last("text").Text, "and this") {
+			t.Errorf("a message mid-turn: %+v, %d turns, was %d", c.item(second), c.meta.SessionTurns, turns)
+		}
+		return true
+	})
+
+	// Stop ends the command too, and what was queued is answered after it
+	do(m{"cmd": "sleep 43"}, m{"say": "never"})
+	until("command", func() bool { return last("tool").State == "running" })
+	say("queued behind")
+	interrupt(c.meta.ID)
+	until("answer to the queued one", func() bool { return idle() && strings.Contains(last("text").Text, "queued behind") })
+	if exec.Command("pgrep", "-f", "^sleep 43$").Run() == nil {
+		t.Error("Stop left the command running")
+	}
+
+	// left running: in the background, with its output, until it's stopped
+	do(m{"cmd": "for i in 1 2 3 4 5 6 7 8 9; do echo tick $i; sleep 0.4; done; sleep 41", "yield": 300}, m{"say": "started"})
+	until("background", func() bool { return idle() && len(c.state.Background) == 1 && last("tool").Bg != nil })
+	c.watchOnce()
+	until("its output", func() bool {
+		out, _ := readTail(c.bgOut[c.state.Background[0].Task], 1000)
+		return strings.Contains(out, "tick 5")
+	})
+	var task string
+	look(func() bool { task = c.state.Background[0].Task; return true })
+	if st, r := stopTask(c.meta.ID, mustJSON(m{"task": task})); st != 200 {
+		t.Errorf("stop: %d %v", st, r)
+	}
+	until("its end", func() bool { return len(c.state.Background) == 0 && last("tool").Bg.Status == "stopped" })
+
+	// compact
+	say("/compact")
+	until("compact", func() bool { return idle() && last("compact").Summary != "" })
+
+	// Codex gone and back: the same thread goes on, in the folder the chat has now
+	var thread string
+	look(func() bool { thread = c.meta.Session; return true })
+	s := cxRunning()
+	s.stop()
+	<-s.gone
+	until("the loss noticed", func() bool { return c.cx.srv == nil })
+	if st, r := renameChat(c.meta.ID, mustJSON(m{"name": "q"})); st != 200 {
+		t.Fatalf("rename: %d %v", st, r)
+	}
+	do(m{"cmd": "pwd; echo here > d.txt && echo wrote"}, m{"say": "back"})
+	until("answer", idle)
+	look(func() bool {
+		if r := last("tool").Result; c.meta.Session != thread || !strings.Contains(r, home+"/q") || !strings.Contains(r, "wrote") {
+			t.Errorf("after a restart: %s", r)
+		}
+		return true
+	})
+
+	// to Claude and back: a thread of its own, which gets the conversation
+	look(func() bool { c.switchEngine("sonnet", "Sonnet"); return true })
+	if look(func() bool {
+		return c.meta.Engine != "" || c.meta.Session == thread || !strings.Contains(c.meta.Handoff, "back")
+	}) {
+		t.Errorf("to Claude: %+v", c.meta)
+	}
+	look(func() bool { c.switchEngine("cx:gpt-5.6-sol", "GPT"); return true })
+	say("hello again")
+	until("answer", idle)
+	data, _ = os.ReadFile(reqs)
+	lines := strings.Split(strings.TrimSpace(string(data)), "\n")
+	if l := lines[len(lines)-1]; !strings.Contains(l, "conversation-so-far") || look(func() bool { return c.meta.Handoff != "" || c.meta.Session == thread }) {
+		t.Error("back to Codex: it doesn't get the conversation")
+	}
+	t.Log(dump())
+}

@@ -51,7 +51,7 @@ func callAPI(req rpcRequest) (status int, body any) {
 	case "GET version":
 		return 200, map[string]any{"api": apiVersion, "name": conf().MacName}
 	case "GET models":
-		return 200, append(append([]modelInfo{}, availableModels()...), ocModels...)
+		return 200, append(append([]modelInfo{}, availableModels()...), append(codexModels(), ocModels...)...)
 	case "GET projects":
 		return 200, listProjects()
 	case "POST projects :id pin":
@@ -317,9 +317,7 @@ func startChat(meta ChatMeta, in messageIn, model string) (int, any) {
 	model = newChatModel(model)
 	now := time.Now()
 	meta.ID, meta.Created, meta.Updated, meta.Model = newUUID(), now, now, model
-	if isOC(model) {
-		meta.Engine = "opencode"
-	}
+	meta.Engine = engineOf(model)
 	meta.TurnCosts = true // costs per turn from the start (fixTurnCosts leaves it)
 	meta.ResumedCosts = true
 	if meta.Title == "" {
@@ -406,6 +404,9 @@ func (c *Chat) send(in messageIn) (status int, resp any) {
 	}
 	if c.meta.Engine == "opencode" {
 		return c.ocSend(itemID, in, paths)
+	}
+	if c.meta.Engine == engineCodex {
+		return c.cxSend(itemID, in, paths)
 	}
 	starting := c.proc == nil
 	if err := c.ensureProc(); err != nil {
@@ -516,6 +517,11 @@ func interrupt(id string) (int, any) {
 		c.setStatus(c.state.Status, "Stopping…")
 		return 200, map[string]bool{"ok": true}
 	}
+	if c.meta.Engine == engineCodex && c.busy() {
+		c.cxInterrupt()
+		c.setStatus(c.state.Status, "Stopping…")
+		return 200, map[string]bool{"ok": true}
+	}
 	if of := getChat(c.meta.Of); of != nil && !c.busy() { // a task that waits: for its turn to merge, or after an error
 		go of.stopWaiting(c.meta.Task)
 	}
@@ -549,9 +555,11 @@ func answer(id string, body json.RawMessage) (int, any) {
 		return 200, map[string]bool{"ok": true} // answered already, or the turn ended
 	}
 	cp := *it
-	if c.meta.Engine == "opencode" {
+	if c.meta.Engine != "" {
 		var err error
-		if strings.HasPrefix(in.RequestID, "frm_") {
+		if c.meta.Engine == engineCodex {
+			err = c.cxAnswer(in.RequestID, in.Allow, in.Answers, in.Message)
+		} else if strings.HasPrefix(in.RequestID, "frm_") {
 			answers := in.Answers
 			if !in.Allow {
 				answers = nil
@@ -639,7 +647,7 @@ func patchChat(id string, body json.RawMessage) (int, any) {
 	}
 	if in.Model != nil && *in.Model != c.meta.Model {
 		// The history lives in each engine: the other one starts its own session (handoff.go).
-		if isOC(*in.Model) != (c.meta.Engine == "opencode") {
+		if engineOf(*in.Model) != c.meta.Engine {
 			return c.switchEngine(*in.Model, modelLabel(*in.Model, ""))
 		}
 		if c.meta.Engine == "opencode" {
@@ -692,8 +700,9 @@ func (c *Chat) startOver() {
 		c.endBackground()
 	}
 	c.meta.Session, c.meta.Started = newUUID(), false
-	if c.meta.Engine == "opencode" {
-		c.meta.Session = "" // the next message starts a new opencode session
+	if c.meta.Engine != "" {
+		c.cxClose()
+		c.meta.Session = "" // the next message starts a new one there
 	}
 	c.meta.Told, c.meta.TasksTold, c.meta.MovedFrom = choices{}, "", ""
 	c.meta.ContextTokens = 0
@@ -714,6 +723,7 @@ func deleteChat(id string, trash bool) (int, any) {
 	if c.proc != nil {
 		c.proc.stop()
 	}
+	c.cxClose()
 	if trash {
 		err := trashCopies(c.projectDir())
 		if err == nil {
@@ -826,6 +836,7 @@ func reapIdle() {
 			}
 			c.mu.Unlock()
 		}
+		reapCodex()
 	}
 }
 

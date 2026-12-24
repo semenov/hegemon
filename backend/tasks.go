@@ -461,7 +461,7 @@ The app shows the new task in the chat as a card with its text: don't repeat it,
 // workIsTasks: work asked for in this chat becomes tasks: in projects, with Claude, unless the
 // settings say otherwise. Caller holds c.mu.
 func (c *Chat) workIsTasks() bool {
-	return !c.isRoom() && !c.meta.Idea && !c.isPlanning() && c.meta.Engine != "opencode" && settings().WorkTasks
+	return !c.isRoom() && !c.meta.Idea && !c.isPlanning() && c.meta.Engine == "" && settings().WorkTasks
 }
 
 // ownPrompt is the part of the system prompt on what this chat is for. A task's own session gets

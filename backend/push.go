@@ -250,6 +250,9 @@ func (c *Chat) notifyAnswer(turn *Item) {
 	} else {
 		if _, replies := splitReplies(c.lastAnswer()); len(replies) > 0 {
 			short, asks = "Claude has a question", true
+			if c.meta.Engine == engineCodex {
+				short = "Codex has a question"
+			}
 		}
 		body = pushPreview(c.lastAnswer())
 		if body == "" {

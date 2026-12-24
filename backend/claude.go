@@ -909,6 +909,17 @@ func toolActivity(tool string, input json.RawMessage) titled {
 		return withArg("Agent:", "Агент:", clip(str("description"), 40))
 	case "TodoWrite":
 		return titled{"Updating the plan", "Обновление плана"}
+	case "Delete":
+		return withArg("Deleting", "Удаление", base(str("file_path")))
+	// what Codex asks about (cxAsked)
+	case "ChangeFiles":
+		return withArg("Changing", "Изменение", base(str("detail")))
+	case "Network":
+		return withArg("Connecting to", "Подключение к", str("detail"))
+	case "MoreAccess":
+		return titled{"Getting more access", "Расширение доступа"}
+	case "Confirm":
+		return withArg("Using", "Использование", str("server"))
 	}
 	return titled{"Using " + tool, "Инструмент " + tool}
 }

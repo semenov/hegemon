@@ -262,6 +262,7 @@ func promoteIdea(id string, body json.RawMessage) (int, any) {
 		c.proc = nil // it is idle; its exit has nothing to finish
 		c.endBackground()
 	}
+	c.cxClose() // its thread goes on in the new folder
 	from := c.projectDir()
 	if err := moveFolder(from, to); err != nil {
 		return 500, errBody(err.Error())
@@ -434,6 +435,7 @@ func renameChat(id string, body json.RawMessage) (int, any) {
 		c.proc = nil // it is idle; its exit has nothing to finish
 		c.endBackground()
 	}
+	c.cxClose() // its thread goes on in the new folder
 	if err := moveFolder(from, to); err != nil {
 		return 500, errBody(err.Error())
 	}

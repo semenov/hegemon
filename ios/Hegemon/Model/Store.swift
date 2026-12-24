@@ -19,6 +19,7 @@ final class AppStore {
     var listLoaded = false
     var limits: Limits?
     var balance: Balance?
+    var codexLimits: CodexLimits?
     /// The settings on the Mac; nil from a server that doesn't have them yet.
     var settings: ServerSettings?
     /// Changes on their way: a list sent before them would put the old value back for a moment.
@@ -457,6 +458,7 @@ final class AppStore {
             if reload { Task { await loadProjects() } }
             if let lim = l.limits { limits = lim }
             if let b = l.balance { balance = b }
+            if let c = l.codex { codexLimits = c }
             if settingsSaving == 0, l.settings != settings { settings = l.settings }
             listLoaded = true
         case "snap":

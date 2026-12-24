@@ -101,7 +101,7 @@ func (s Settings) wrong() string {
 		return "other_project"
 	case !one(s.Language, "user", "russian", "english", "claude"):
 		return "language"
-	case isOC(s.Model) || strings.HasPrefix(s.Model, "-"):
+	case engineOf(s.Model) != "" || strings.HasPrefix(s.Model, "-"):
 		return "model" // a task moved to a new chat needs Claude there
 	}
 	return ""
@@ -200,6 +200,8 @@ type choices struct {
 	Here  bool `json:"here,omitempty"`  // other projects' work is done here, without asking
 	Plain bool `json:"plain,omitempty"` // no quick replies
 	Work  bool `json:"work,omitempty"`  // work is done in the chat, not as tasks
+	// Codex's only (cxChoices): Claude Code has a setting of its own for it.
+	Language string `json:"language,omitempty"`
 }
 
 // choices for this chat. Caller holds c.mu.

@@ -475,9 +475,32 @@ struct Limits: Codable, Equatable, Sendable {
     }
 }
 
+/// How much of the ChatGPT plan's limits is used (codex.go): Codex chats show it where Claude's show
+/// Claude's. Usually two windows, 5 hours and a week; some plans have one.
+struct CodexLimits: Codable, Equatable, Sendable {
+    struct Window: Codable, Equatable, Sendable {
+        var used: Double
+        var minutes: Int?
+        var resets: Double?
+
+        /// nil once it has reset: the number was the old window's.
+        func current(at now: Date = .now) -> Double? {
+            (resets ?? .infinity) > now.timeIntervalSince1970 ? used : nil
+        }
+        var resetsAt: Date? { resets.map { Date(timeIntervalSince1970: $0) } }
+        var short: Bool { (minutes ?? 300) < 24 * 60 }
+        var name: String {
+            guard let m = minutes, !short else { return tr("Current session", "Текущая сессия") }
+            let days = m / (24 * 60)
+            return days == 7 ? tr("This week", "Эта неделя") : tr("\(days) days", many(days, "день", "дня", "дней"))
+        }
+    }
+    var windows: [Window]
+}
+
 /// Pushed by the Mac.
 struct PushHeader: Decodable { let t: String; let chat: String? }
-struct ListPush: Decodable { let chats: [ChatSummary]; let limits: Limits?; let balance: Balance?; let settings: ServerSettings?; let tasks: [TaskRow]? }
+struct ListPush: Decodable { let chats: [ChatSummary]; let limits: Limits?; let balance: Balance?; let codex: CodexLimits?; let settings: ServerSettings?; let tasks: [TaskRow]? }
 
 /// A task of any project, for the screen of all of them (backend: allTasks): the task, clipped, and whose.
 struct TaskRow: Decodable, Identifiable, Equatable, Sendable {
@@ -642,11 +665,38 @@ struct ModelInfo: Codable, Equatable, Sendable, Identifiable {
     var displayName: String     // Sonnet 5.5
     var description: String?
     var overflow: Bool?         // older ones, under "More models"
-    var engine: String?         // "opencode": an OpenRouter model, for a chat of its own
+    var engine: String?         // "opencode": an OpenRouter model; "codex": one of Codex's; nil: Claude's
     var id: String { value }
     var openRouter: Bool { engine == "opencode" }
+    var on: Engine { Engine(value) }
     /// An OpenRouter model's value ("or:~deepseek/deepseek-flash-latest").
     static func isOpenRouter(_ value: String) -> Bool { value.hasPrefix("or:") }
+}
+
+/// What runs a chat (backend: engineOf), told by its model's value.
+enum Engine: CaseIterable, Identifiable {
+    case claude, codex, openRouter
+    var id: Self { self }
+
+    init(_ model: String) {
+        self = model.hasPrefix("or:") ? .openRouter : model.hasPrefix("cx:") ? .codex : .claude
+    }
+
+    var name: String {
+        switch self {
+        case .claude: "Claude"
+        case .codex: "Codex"
+        case .openRouter: "OpenRouter"
+        }
+    }
+
+    /// Who answers there, for "… will read it next".
+    var agent: String { self == .codex ? "Codex" : "Claude" }
+}
+
+extension ChatMeta {
+    var engine: Engine { Engine(model ?? "") }
+    var agent: String { engine.agent }
 }
 
 /// Short model names for the UI.
@@ -661,6 +711,7 @@ enum Models {
         let named = list.filter { $0.value != "default" }
         if let id = meta.modelId, !id.isEmpty {
             if let m = named.first(where: { $0.resolvedModel == id }) { return m.displayName }
+            if Engine(meta.model ?? "") == .codex { return id }
             return parse(id)
         }
         let chosen = meta.model ?? ""
@@ -670,6 +721,7 @@ enum Models {
             return tr("Default", "По умолчанию")
         }
         if let m = list.first(where: { $0.value == chosen }) { return m.displayName }
+        if Engine(chosen) == .codex { return String(chosen.dropFirst(3)) }
         return chosen.hasPrefix("claude-") ? parse(chosen) : chosen.capitalized
     }
 

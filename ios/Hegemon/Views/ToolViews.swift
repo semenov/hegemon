@@ -48,6 +48,31 @@ struct ToolInfo {
             let streaming = item.state == "streaming"
             title = tr(streaming ? "Writing " : "Write ", "Запись ") + file(str("file_path"))
             detail = Self.withLines(streaming ? "" : Self.relative(str("file_path")), input?["content"]?.string)
+        case "Delete":
+            icon = "trash"
+            title = tr("Delete ", "Удаление ") + file(str("file_path"))
+            detail = Self.relative(str("file_path"))
+        // What Codex asks for (codex_items.go, cxAsked).
+        case "ChangeFiles":
+            icon = "pencil.line"
+            title = tr("Change files", "Изменить файлы")
+            detail = str("detail")
+        case "Network":
+            icon = "network"
+            title = tr("Connect to ", "Подключиться к ") + str("detail")
+            detail = nil
+        case "MoreAccess":
+            icon = "lock.open"
+            title = tr("Get more access", "Расширить доступ")
+            detail = str("detail").split(separator: "\n").map { l in
+                l == "network" ? tr("the network", "сеть")
+                    : l.hasPrefix("read ") ? tr("read ", "чтение: ") + l.dropFirst(5)
+                    : l.hasPrefix("write ") ? tr("write ", "запись: ") + l.dropFirst(6) : String(l)
+            }.joined(separator: "\n")
+        case "Confirm":
+            icon = "puzzlepiece.extension"
+            title = tr("Use ", "Использовать ") + str("server")
+            detail = str("detail")
         case "NotebookEdit":
             icon = "book"
             title = tr("Edit notebook ", "Правка блокнота ") + file(str("notebook_path"))

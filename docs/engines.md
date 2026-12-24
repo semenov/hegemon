@@ -1,4 +1,4 @@
-# Claude and OpenRouter: engines, models, compaction, queued messages, background tasks
+# Claude, OpenRouter and Codex: engines, models, compaction, queued messages, background tasks
 
 - OpenRouter chats (`backend/opencode.go`, `backend/gate.go`; the user asked, Dec 9: other
   models, the cheapest first; putting them into Claude Code through `ANTHROPIC_BASE_URL` was "a
@@ -92,3 +92,53 @@
   - `TestAutoBackground`, `TestAutoBehindChat`, `TestLastLine`, `TestHanging`; `BackgroundLive` drives the screens.
   `TestBackgroundTasks` replays a real stream (`testdata/background.jsonl`); `BackgroundStop`
   drives the panel (`TEST_RUNNER_TOWER_CHAT=<a chat with a task running>`).
+
+## Codex
+
+The third engine (task hgm-n6z849, Dec 24): chats only, the first step. `backend/codex.go` (the server, a chat's thread,
+sending, models, limits), `codex_items.go` (events → items, permission cards). Built with codex-cli 0.153.4.
+
+- One `codex app-server` for all Codex chats (JSON-RPC, a line each, on stdio), started when needed, ended after an hour
+  idle. A chat is a thread (`meta.engine: "codex"`, `meta.session` its id), a model value is `cx:<id>`. The models are
+  Codex's own list (`codex-models.json`, every 6 hours; it lists them signed out too). The app tells the three by `Engine`.
+- **Permissions are Codex's own sandbox, no gate**: it reads everywhere, writes in the project's folder and tmp, no
+  network. For more it asks (`on-request`, reviewer the user), and that is a card on the phone, "Codex wants to", with its reason.
+  `.git` is read-only in the sandbox, so every commit asks. No "always allow", and not its `auto_review`: a later decision.
+  A command the sandbox stopped ("operation not permitted") has no item from Codex, so no card in the chat either;
+  nor does one our hook refused.
+- **The hook against searches of `~`** (`hegemon guard`, `docs/mac-permissions.md`) runs there too, given on the command line
+  (`-c hooks.PreToolUse`). Codex wants it trusted: the first start asks `hooks/list` for its key and hash, the second gets
+  `hooks.state` with them. Only our hook is trusted this way; `--dangerously-bypass-hook-trust` would trust the user's others.
+- Instructions (language, quick replies, secrets, what's above) are `developerInstructions` at `thread/start`; they survive a
+  compact, but new ones on `thread/resume` are ignored, so later changes go as a note with the next message. CLAUDE.md is
+  read through `project_doc_fallback_filenames`, `~/.claude/CLAUDE.md` is put into the instructions.
+- `turn/start` during a turn steers it; taken is a `userMessage` with our `clientId`. One queued when the turn is interrupted is
+  lost, so `cxResend` sends it again. `turn/interrupt` leaves commands running: we end them. A command that outlives its turn goes on as a
+  background one with Stop, but **Codex isn't woken when it ends**.
+- `hegemon secret` works in the sandbox (its folder is writable), the commands that talk to the server's socket
+  (`hegemon projects`...) don't without a permission.
+- Limits: `account/rateLimits/read` after each turn, `codex-limits.json`, sent with the list (`codex`): the ring in a Codex chat, its panel,
+  and a section of the list's limits. No money: Codex names no price.
+- Signed out: `codex login status` says "Logged in" even when the token can't be refreshed (Dec 24). A 401 becomes "Codex is
+  signed out: run `codex login`…", and the server is started anew for the next message, since it keeps the login it began with.
+- Off, as for OpenRouter: tasks (queue, autostart, handing out work), the default model in the settings (Claude's only).
+  Not shown: subagents' steps. MCP forms and links are declined. The compact's summary is read from the rollout file, and may
+  be missing (OpenAI can encrypt it).
+- Codex writes each new folder into `~/.codex/config.toml` as trusted by itself.
+- **Not seen yet**: a real model's turn and real limits, the login on the Mac had run out. Everything was checked with a stand-in.
+
+### Codex, trying it
+
+The real app-server with a stand-in model, no login and nothing spent:
+
+```sh
+python3 -u tools/codex-mock.py 8797 $S/req.jsonl &      # what it can be told to do is in its header
+export CODEX_HOME=$S/codex                              # an empty folder: never the user's ~/.codex
+export TOWER_CODEX_ARGS='["-c","model_provider=\"mock\"","-c","model_providers.mock={name=\"mock\",base_url=\"http://127.0.0.1:8797/v1\",wire_api=\"responses\"}"]'
+# then the scratch server (docs/testing.md), and as a message, with TOWER_SEND_MODEL=cx:gpt-5.6-sol:
+#   Look <<<[{"cmd":"ls"},{"cmd":"git commit -am x","ask":"why"},{"say":"Done"}]>>>
+```
+
+`TOWER_CODEX=1 go test -race -run 'TestCodex$'` goes through commands, cards, Stop, background, compact, rename and switching
+(7 s). `CodexChat` (UI) has `testNewChat`, `testAsk`, `testSwitch`, `testRussian`; write `$S/state/codex-limits.json` before the
+start to see limits.

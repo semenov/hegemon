@@ -1,0 +1,909 @@
+package main
+
+// Chats on OpenAI's Codex (the user asked, Dec 24), on their ChatGPT subscription: the third engine,
+// beside Claude Code and opencode. `codex app-server` is Codex's mode for other apps: JSON-RPC, a line
+// each, on stdin and stdout. One for all Codex chats, started on first use, a thread per chat
+// (meta.Session). What the threads do becomes our items in Claude's shapes (codex_items.go).
+//
+// Each thread works in Codex's own sandbox: it reads anywhere, writes in the project's folder, has no
+// network; for anything more it asks, and that's a card on the phone. No model of ours in between, as
+// the gate is for opencode: a chat's commands would go to one more company.
+
+import (
+	"bufio"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+)
+
+const (
+	engineCodex = "codex"
+	cxPrefix    = "cx:" // a model value for a Codex chat: cx:<Codex's model id>
+	cxIdle      = time.Hour
+)
+
+func isCX(model string) bool { return strings.HasPrefix(model, cxPrefix) }
+
+// engineOf is the engine a model value belongs to; "" is Claude Code.
+func engineOf(model string) string {
+	switch {
+	case isOC(model):
+		return "opencode"
+	case isCX(model):
+		return engineCodex
+	}
+	return ""
+}
+
+func codexBin() string {
+	if p, err := exec.LookPath("codex"); err == nil {
+		return p
+	}
+	for _, p := range []string{filepath.Join(homeDir, ".local", "bin", "codex"), "/opt/homebrew/bin/codex"} {
+		if _, err := os.Stat(p); err == nil {
+			return p
+		}
+	}
+	return ""
+}
+
+type cxServer struct {
+	cmd   *exec.Cmd
+	stdin io.WriteCloser
+	wmu   sync.Mutex
+	out   *tailBuffer // stderr
+	gone  chan struct{}
+
+	mu      sync.Mutex
+	stopped bool // we ended it
+	next    int
+	calls   map[int]chan cxLine
+	threads map[string]*Chat // the threads loaded in this server, and their subagents'
+	inbox   []cxLine         // read, not handled yet
+	more    *sync.Cond
+}
+
+// cxLine is a message either way: a request, its answer, or a notification.
+type cxLine struct {
+	ID     json.RawMessage `json:"id,omitempty"`
+	Method string          `json:"method,omitempty"`
+	Params json.RawMessage `json:"params,omitempty"`
+	Result json.RawMessage `json:"result,omitempty"`
+	Error  *cxError        `json:"error,omitempty"`
+}
+
+type cxError struct {
+	Code    int    `json:"code"`
+	Message string `json:"message"`
+}
+
+var (
+	cxMu  sync.Mutex
+	cxSrv *cxServer
+	// What Codex calls our hook, once we've seen it: it runs a hook only with its hash among the trusted.
+	cxHook string
+)
+
+func cxUp() (*cxServer, error) {
+	cxMu.Lock()
+	defer cxMu.Unlock()
+	if cxSrv != nil {
+		return cxSrv, nil
+	}
+	s, err := cxStart()
+	if err != nil {
+		return nil, err
+	}
+	cxSrv = s
+	return s, nil
+}
+
+// cxRunning is the shared server if it's up.
+func cxRunning() *cxServer {
+	cxMu.Lock()
+	defer cxMu.Unlock()
+	return cxSrv
+}
+
+// cxStart starts a server and says hello. With our hook against searches of the whole home folder
+// (folders.go), as Claude's have: Codex gives hooks the same questions and takes the same answers.
+func cxStart() (*cxServer, error) {
+	s, err := cxSpawn(cxGuard())
+	if err != nil || cxGuard() == nil || cxHook != "" {
+		return s, err
+	}
+	var list struct {
+		Data []struct {
+			Hooks []struct {
+				Key    string `json:"key"`
+				Source string `json:"source"`
+				Hash   string `json:"currentHash"`
+				Trust  string `json:"trustStatus"`
+			} `json:"hooks"`
+		} `json:"data"`
+	}
+	if err := s.call("hooks/list", map[string]any{"cwds": []string{homeDir}}, &list); err != nil {
+		log.Printf("codex: hooks: %v", err)
+		return s, nil
+	}
+	for _, d := range list.Data {
+		for _, h := range d.Hooks {
+			if h.Source == "sessionFlags" && h.Trust == "untrusted" { // ours: nobody else sets flags here
+				cxHook = fmt.Sprintf("hooks.state={%s={trusted_hash=%s}}", mustJSON(h.Key), mustJSON(h.Hash))
+			}
+		}
+	}
+	if cxHook == "" {
+		return s, nil
+	}
+	s.stop()
+	return cxSpawn(cxGuard())
+}
+
+// cxGuard is the hook as command-line settings, trusted once we know how.
+func cxGuard() []string {
+	exe, err := os.Executable()
+	if err != nil || strings.HasSuffix(exe, ".test") { // it would run the tests again
+		return nil
+	}
+	cmd := "'" + strings.ReplaceAll(exe, "'", `'\''`) + "' guard"
+	args := []string{"-c", fmt.Sprintf(`hooks.PreToolUse=[{matcher="Bash",hooks=[{type="command",command=%s,timeout=10}]}]`, mustJSON(cmd))}
+	if cxHook != "" {
+		args = append(args, "-c", cxHook)
+	}
+	return args
+}
+
+func cxSpawn(args []string) (*cxServer, error) {
+	bin := codexBin()
+	if bin == "" {
+		return nil, errors.New("Codex isn't installed on this Mac")
+	}
+	var extra []string // a scratch server's: a stand-in for the model (tools/codex-mock.py)
+	json.Unmarshal([]byte(os.Getenv("TOWER_CODEX_ARGS")), &extra)
+	args = append([]string{"app-server"}, append(args, extra...)...)
+	cmd := exec.Command(bin, args...)
+	cmd.Dir = homeDir
+	cmd.Env = cleanEnv()
+	// In our process group, as opencode; and it ends with its input, its commands too.
+	s := &cxServer{cmd: cmd, out: &tailBuffer{}, gone: make(chan struct{}), calls: map[int]chan cxLine{}, threads: map[string]*Chat{}}
+	s.more = sync.NewCond(&s.mu)
+	cmd.Stderr = s.out
+	var err error
+	if s.stdin, err = cmd.StdinPipe(); err != nil {
+		return nil, err
+	}
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		return nil, err
+	}
+	if err := cmd.Start(); err != nil {
+		return nil, fmt.Errorf("couldn't start Codex: %v", err)
+	}
+	log.Printf("codex: started (pid %d)", cmd.Process.Pid)
+	go s.read(stdout)
+	go s.handle()
+	if err := s.call("initialize", map[string]any{
+		"clientInfo":   map[string]string{"name": "hegemon", "title": "Hegemon", "version": "1"},
+		"capabilities": map[string]any{"experimentalApi": true, "requestAttestation": false}}, nil); err != nil {
+		s.stop()
+		return nil, fmt.Errorf("Codex didn't start: %v", err)
+	}
+	return s, s.write(cxLine{Method: "initialized"})
+}
+
+func (s *cxServer) write(m any) error {
+	data, err := json.Marshal(m)
+	if err != nil {
+		return err
+	}
+	s.wmu.Lock()
+	defer s.wmu.Unlock()
+	_, err = s.stdin.Write(append(data, '\n'))
+	return err
+}
+
+// call asks and waits. A chat's lock may be held: answers come past the queue of events, whose
+// handling may wait for that lock.
+func (s *cxServer) call(method string, params, out any) error {
+	ch := make(chan cxLine, 1)
+	s.mu.Lock()
+	s.next++
+	id := s.next
+	s.calls[id] = ch
+	s.mu.Unlock()
+	defer func() {
+		s.mu.Lock()
+		delete(s.calls, id)
+		s.mu.Unlock()
+	}()
+	if err := s.write(map[string]any{"id": id, "method": method, "params": params}); err != nil {
+		return err
+	}
+	select {
+	case l := <-ch:
+		if l.Error != nil {
+			return errors.New(l.Error.Message)
+		}
+		if out != nil {
+			return json.Unmarshal(l.Result, out)
+		}
+		return nil
+	case <-s.gone:
+		return fmt.Errorf("Codex stopped: %s", clip(lastLines(plainOutput(s.out.String()), 2), 300))
+	case <-time.After(30 * time.Second):
+		return errors.New("Codex didn't answer in 30 s")
+	}
+}
+
+// reply answers a request of the server's.
+func (s *cxServer) reply(id json.RawMessage, result any) error {
+	return s.write(map[string]any{"id": id, "result": result})
+}
+
+func (s *cxServer) refuse(id json.RawMessage, why string) {
+	s.write(map[string]any{"id": id, "error": cxError{Code: -32601, Message: why}})
+}
+
+func (s *cxServer) read(stdout io.Reader) {
+	r := bufio.NewReaderSize(stdout, 1<<20)
+	for {
+		line, err := r.ReadBytes('\n')
+		var l cxLine
+		if len(line) > 1 && json.Unmarshal(line, &l) == nil {
+			s.mu.Lock()
+			if l.Method == "" {
+				var id int
+				json.Unmarshal(l.ID, &id)
+				if ch := s.calls[id]; ch != nil {
+					ch <- l
+					delete(s.calls, id)
+				}
+			} else {
+				s.inbox = append(s.inbox, l)
+				s.more.Signal()
+			}
+			s.mu.Unlock()
+		}
+		if err != nil {
+			break
+		}
+	}
+	err := s.cmd.Wait()
+	close(s.gone)
+	s.mu.Lock()
+	stopped := s.stopped
+	s.stopped = true
+	s.more.Signal()
+	s.mu.Unlock()
+	cxMu.Lock()
+	if cxSrv == s {
+		cxSrv = nil
+	}
+	cxMu.Unlock()
+	if !stopped {
+		log.Printf("codex: exited (%v): %s", err, clip(lastLines(plainOutput(s.out.String()), 4), 400))
+	}
+	s.lost()
+}
+
+// handle takes the events one after another.
+func (s *cxServer) handle() {
+	for {
+		s.mu.Lock()
+		for len(s.inbox) == 0 && !s.stopped {
+			s.more.Wait()
+		}
+		if len(s.inbox) == 0 {
+			s.mu.Unlock()
+			return
+		}
+		l := s.inbox[0]
+		s.inbox = s.inbox[1:]
+		s.mu.Unlock()
+		s.dispatch(l)
+	}
+}
+
+// stop ends the server: it exits when its input ends.
+func (s *cxServer) stop() {
+	s.mu.Lock()
+	s.stopped = true
+	s.more.Signal()
+	s.mu.Unlock()
+	s.stdin.Close()
+	go func() {
+		select {
+		case <-s.gone:
+		case <-time.After(5 * time.Second):
+			s.cmd.Process.Kill()
+		}
+	}()
+}
+
+// lost: the server is gone; the chats that were working stop there, and what they had running went too.
+func (s *cxServer) lost() {
+	s.mu.Lock()
+	list := map[*Chat]bool{}
+	for _, c := range s.threads {
+		list[c] = true
+	}
+	s.mu.Unlock()
+	for c := range list {
+		c.mu.Lock()
+		if c.cx.srv == s {
+			c.cxForget()
+			if c.busy() {
+				c.finishOpenItems("interrupted")
+				c.markSent(len(c.queued))
+				c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "Codex stopped unexpectedly", State: "error"})
+				c.state.TurnStart = nil
+				c.setStatus("idle", "")
+				c.emitState()
+			}
+		}
+		c.mu.Unlock()
+	}
+}
+
+// reapCodex stops the server once no Codex chat has been used for a while: each thread loaded keeps
+// MCP servers of its own up.
+func reapCodex() {
+	s := cxRunning()
+	if s == nil || !s.unused(cxIdle) {
+		return
+	}
+	log.Printf("codex: idle, stopping it")
+	cxMu.Lock()
+	if cxSrv == s {
+		cxSrv = nil
+	}
+	cxMu.Unlock()
+	s.stop()
+}
+
+// unused: none of its chats is at work, nor has been for so long.
+func (s *cxServer) unused(d time.Duration) bool {
+	s.mu.Lock()
+	var list []*Chat
+	for _, c := range s.threads {
+		list = append(list, c)
+	}
+	s.mu.Unlock()
+	for _, c := range list {
+		c.mu.Lock()
+		at := c.cx.srv == s && (c.busy() || c.busyInBackground() || time.Since(c.lastUse) < d)
+		c.mu.Unlock()
+		if at {
+			return false
+		}
+	}
+	return true
+}
+
+// ---- a chat's thread ----
+
+// cxChat is what a chat on Codex has going. Under c.mu.
+type cxChat struct {
+	srv    *cxServer // where its thread is loaded
+	turn   string    // the turn that goes on
+	path   string    // Codex's record of the thread
+	inputs map[string][]map[string]any
+	runs   map[string]*cxRun // commands that run, by our item
+	asks   map[string]cxAsk  // open questions, by request id
+	reason map[string]int    // which part of its reasoning an item is at
+	signed bool              // the turn failed for want of a login
+}
+
+// cxPrompt is what Codex is told beside what every engine is.
+const cxPrompt = `You work in Hegemon: the user reads the chat on a phone and is often away from the Mac. When a command needs approval, the question goes to that phone: write its justification in the language you write to the user in, one plain sentence on what it's for, clear to someone who doesn't read shell. Ask once for a whole step rather than for each piece of it. A command left running when your turn ends goes on, but nothing wakes you when it finishes: wait for what you need, and say so if you leave something running.`
+
+// cxInstructions are the thread's own instructions. Codex keeps a thread's first ones, also after a
+// resume or a compact; later changes go as notes with a message (cxNotes).
+func (c *Chat) cxInstructions(told choices) string {
+	parts := []string{cxPrompt, secretsPrompt, foldersPrompt}
+	if !told.Plain {
+		parts = append(parts, repliesPrompt)
+	}
+	if told.Language != "" {
+		parts = append(parts, "Always respond in "+told.Language+".")
+	}
+	// The user's rules for every project are Claude's file; Codex has its own, where there is one.
+	if _, err := os.Stat(filepath.Join(codexHome(), "AGENTS.md")); err != nil {
+		if rules, err := os.ReadFile(filepath.Join(homeDir, ".claude", "CLAUDE.md")); err == nil && len(rules) > 0 {
+			parts = append(parts, "The user's own instructions for all projects:\n\n"+string(rules))
+		}
+	}
+	return strings.Join(parts, "\n\n")
+}
+
+func codexHome() string { return envOr("CODEX_HOME", filepath.Join(homeDir, ".codex")) }
+
+// cxChoices are the settings a Codex chat is told of: the ones about how it writes.
+func cxChoices() choices {
+	s := settings()
+	return choices{Plain: !s.QuickReplies, Language: languageOf(s)}
+}
+
+func cxNotes(told, now choices) string {
+	var out []string
+	if told.Plain != now.Plain {
+		if now.Plain {
+			out = append(out, "Quick replies are off: don't end messages with the list of possible replies (the items with an arrow). Ask in plain text.")
+		} else {
+			out = append(out, repliesPrompt)
+		}
+	}
+	if told.Language != now.Language {
+		if now.Language == "" {
+			out = append(out, "No language is set for your answers any more.")
+		} else {
+			out = append(out, "From now on, always respond in "+now.Language+".")
+		}
+	}
+	if len(out) == 0 {
+		return ""
+	}
+	return "<hegemon-note>\nThe user changed settings in the app (don't mention this note):\n\n" + strings.Join(out, "\n\n") + "\n</hegemon-note>"
+}
+
+// cxThread is how the chat's thread works: where, and what it may do without asking.
+func (c *Chat) cxThread() map[string]any {
+	cfg := map[string]any{
+		"project_doc_fallback_filenames": []string{"CLAUDE.md"}, // the projects here have that, not AGENTS.md
+		// `hegemon secret` names the user's secrets there.
+		"sandbox_workspace_write.writable_roots": []string{secretsDir()},
+	}
+	for _, kv := range c.localEnv() {
+		k, v, _ := strings.Cut(kv, "=")
+		cfg["shell_environment_policy.set."+k] = v
+	}
+	return map[string]any{"cwd": c.projectDir(), "model": strings.TrimPrefix(c.meta.Model, cxPrefix),
+		"approvalPolicy": "on-request", "approvalsReviewer": "user", "sandbox": "workspace-write", "config": cfg}
+}
+
+// cxOpen has the chat's thread loaded in the running server: a new one, or its own again.
+func (c *Chat) cxOpen() (*cxServer, error) {
+	if st, err := os.Stat(c.projectDir()); err != nil || !st.IsDir() {
+		return nil, fmt.Errorf("the project folder %s is gone", c.projectDir())
+	}
+	s, err := cxUp()
+	if err != nil {
+		return nil, err
+	}
+	if c.cx.srv == s && c.meta.Session != "" {
+		return s, nil
+	}
+	os.MkdirAll(secretsDir(), 0o700)
+	var r struct {
+		Thread struct {
+			ID   string `json:"id"`
+			Path string `json:"path"`
+		} `json:"thread"`
+		Model string `json:"model"`
+	}
+	p := c.cxThread()
+	if c.meta.Session != "" {
+		p["threadId"], p["excludeTurns"] = c.meta.Session, true
+		err := s.call("thread/resume", p, &r)
+		if err != nil && strings.Contains(err.Error(), "no rollout found") {
+			// Codex has lost it: a new thread, which gets the conversation as after a switch.
+			log.Printf("chat %s: codex: %v", c.meta.ID[:8], err)
+			c.meta.Session, c.meta.Started = "", false
+			if conv := c.handoffText(); c.meta.Handoff == "" && strings.TrimSpace(conv) != "" {
+				c.meta.Handoff = handoffNote("an earlier Codex session", conv)
+			}
+			delete(p, "threadId")
+			delete(p, "excludeTurns")
+		} else if err != nil {
+			return nil, fmt.Errorf("Couldn't go on with the Codex session: %v", err)
+		}
+	}
+	if c.meta.Session == "" {
+		told := cxChoices()
+		p["developerInstructions"] = c.cxInstructions(told)
+		if err := s.call("thread/start", p, &r); err != nil || r.Thread.ID == "" {
+			return nil, fmt.Errorf("Couldn't start the Codex session: %v", err)
+		}
+		c.meta.Session, c.meta.Told, c.meta.PromptRev = r.Thread.ID, told, promptRev
+	}
+	c.cxForget()
+	c.cx = cxChat{srv: s, path: r.Thread.Path, inputs: c.cx.inputs, runs: map[string]*cxRun{}, asks: map[string]cxAsk{}, reason: map[string]int{}}
+	if c.cx.inputs == nil {
+		c.cx.inputs = map[string][]map[string]any{}
+	}
+	s.mu.Lock()
+	s.threads[c.meta.Session] = c
+	s.mu.Unlock()
+	c.meta.ModelID = r.Model
+	c.scheduleSave()
+	return s, nil
+}
+
+// cxForget: the thread isn't loaded any more, and nothing it started runs. Caller holds c.mu.
+func (c *Chat) cxForget() {
+	if c.cx.srv == nil {
+		return
+	}
+	for _, r := range c.cx.runs {
+		r.end()
+	}
+	c.cx.srv, c.cx.turn, c.cx.runs, c.cx.asks = nil, "", map[string]*cxRun{}, map[string]cxAsk{}
+	c.endBackground()
+}
+
+// cxClose lets go of the chat's thread: it stops, with what it runs. The thread stays in Codex's own
+// history, or is loaded again with the next message, in the folder the chat has then. Caller holds c.mu.
+func (c *Chat) cxClose() {
+	s, thread, turn := c.cx.srv, c.meta.Session, c.cx.turn
+	if s == nil {
+		return
+	}
+	c.cxForget()
+	s.mu.Lock()
+	for id, of := range s.threads {
+		if of == c {
+			delete(s.threads, id)
+		}
+	}
+	s.mu.Unlock()
+	go func() {
+		if turn != "" {
+			s.call("turn/interrupt", map[string]any{"threadId": thread, "turnId": turn}, nil)
+		}
+		s.call("thread/backgroundTerminals/clean", map[string]any{"threadId": thread}, nil)
+		s.call("thread/unsubscribe", map[string]any{"threadId": thread}, nil)
+	}()
+}
+
+func cxText(s string) map[string]any {
+	return map[string]any{"type": "text", "text": s, "text_elements": []any{}}
+}
+
+// cxSend sends a message to the chat's thread; into the turn that goes on, if one does. Caller holds c.mu.
+func (c *Chat) cxSend(itemID string, in messageIn, paths []string) (int, any) {
+	s, err := c.cxOpen()
+	if err != nil {
+		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: err.Error(), State: "error"})
+		return 500, errBody(err.Error())
+	}
+	var refs []FileRef
+	for i, f := range in.Files {
+		refs = append(refs, FileRef{Name: filepath.Base(paths[i]), Size: f.Size})
+	}
+	it := &Item{ID: itemID, Kind: "user", Text: in.Text, Files: refs, Secrets: in.secretIDs, From: in.From, State: "queued"}
+	if strings.TrimSpace(in.Text) == "/compact" {
+		if c.busy() {
+			return 409, errBody("It's working: stop it first, then compact")
+		}
+		it.State = "sent"
+		c.put(it)
+		if err := s.call("thread/compact/start", map[string]any{"threadId": c.meta.Session}, nil); err != nil {
+			return 500, errBody("couldn't reach Codex: " + err.Error())
+		}
+		c.lastUse = time.Now()
+		c.startTurnIfIdle()
+		c.setStatus("working", "Compacting the conversation")
+		return 200, map[string]any{"ok": true, "id": itemID}
+	}
+	var input []map[string]any
+	for n, im := range in.Images {
+		input = append(input, map[string]any{"type": "localImage", "path": imagePath(c.meta.ID, itemID, n)})
+		if im.Thumb != "" {
+			it.Images = append(it.Images, im.Thumb)
+		}
+	}
+	saveImages(c.meta.ID, itemID, in.Images)
+	if c.meta.Handoff != "" { // after a switch: the conversation so far (handoff.go)
+		input = append(input, cxText(c.meta.Handoff))
+	}
+	if len(paths) > 0 {
+		input = append(input, cxText(filesNote(paths, in.Files)))
+	}
+	if len(in.secretIDs) > 0 {
+		input = append(input, cxText(secretsNote(in.secretIDs)))
+	}
+	if in.note != "" {
+		input = append(input, cxText(in.note))
+	}
+	if c.meta.MovedFrom != "" {
+		input = append(input, cxText(folderMovedNote(c.meta.MovedFrom, c.projectDir())))
+	}
+	told := cxChoices()
+	if note := cxNotes(c.meta.Told, told); note != "" {
+		input = append(input, cxText(note))
+	}
+	if strings.TrimSpace(in.Text) != "" {
+		input = append(input, cxText(in.Text))
+	}
+	c.put(it)
+	c.queued = append(c.queued, itemID)
+	if err := c.cxPrompt(itemID, input); err != nil {
+		c.queued = c.queued[:len(c.queued)-1]
+		cp := *it
+		cp.State = "failed"
+		c.put(&cp)
+		if !c.meta.Started { // a thread nothing was said in isn't kept by Codex
+			c.meta.Session = ""
+		}
+		return 500, errBody("couldn't reach Codex: " + err.Error())
+	}
+	c.meta.Handoff, c.meta.MovedFrom, c.meta.Told, c.meta.Started = "", "", told, true
+	c.meta.Updated = time.Now()
+	c.lastUse = time.Now()
+	if !c.busy() {
+		c.startTurnIfIdle()
+		c.setStatus("thinking", "")
+	}
+	c.emitState()
+	c.emitMeta()
+	return 200, map[string]any{"ok": true, "id": itemID}
+}
+
+// cxPrompt gives the thread a message: a turn of its own, or part of the one that goes on (Codex
+// decides, in its own lock). It's kept until Codex says it took it. Caller holds c.mu.
+func (c *Chat) cxPrompt(itemID string, input []map[string]any) error {
+	var r struct {
+		Turn struct {
+			ID string `json:"id"`
+		} `json:"turn"`
+	}
+	c.cx.inputs[itemID] = input
+	err := c.cx.srv.call("turn/start", map[string]any{"threadId": c.meta.Session, "clientUserMessageId": itemID, "input": input,
+		"model": strings.TrimPrefix(c.meta.Model, cxPrefix), "summary": "auto"}, &r)
+	if err != nil {
+		delete(c.cx.inputs, itemID)
+		return err
+	}
+	c.cx.turn = r.Turn.ID
+	return nil
+}
+
+// cxResend: messages the last turn ended without taking (it was stopped) are sent again.
+func (c *Chat) cxResend() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.meta.Engine != engineCodex || c.cx.srv == nil || c.cx.turn != "" || len(c.queued) == 0 {
+		return
+	}
+	for _, id := range append([]string(nil), c.queued...) {
+		input := c.cx.inputs[id]
+		if input == nil {
+			c.cxTaken(id)
+		} else if err := c.cxPrompt(id, input); err != nil {
+			for _, q := range c.queued {
+				if it := c.item(q); it != nil {
+					cp := *it
+					cp.State = "failed"
+					c.put(&cp)
+				}
+			}
+			c.queued = nil
+			c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "couldn't reach Codex: " + err.Error(), State: "error"})
+			break
+		}
+	}
+	if len(c.queued) == 0 {
+		c.state.TurnStart = nil
+		c.setStatus("idle", "")
+	}
+	c.emitState()
+}
+
+// cxTaken: Codex has read the message. Caller holds c.mu.
+func (c *Chat) cxTaken(id string) {
+	delete(c.cx.inputs, id)
+	for i, q := range c.queued {
+		if q == id {
+			c.queued = append(c.queued[:i:i], c.queued[i+1:]...)
+			if it := c.item(id); it != nil {
+				cp := *it
+				cp.State = "sent"
+				c.put(&cp)
+			}
+			c.emitState()
+			return
+		}
+	}
+}
+
+// cxInterrupt: Stop. Caller holds c.mu.
+func (c *Chat) cxInterrupt() {
+	if c.cx.srv == nil || c.cx.turn == "" {
+		return
+	}
+	s, p := c.cx.srv, map[string]any{"threadId": c.meta.Session, "turnId": c.cx.turn}
+	go func() {
+		if err := s.call("turn/interrupt", p, nil); err != nil {
+			log.Printf("chat %s: codex: interrupt: %v", c.meta.ID[:8], err)
+		}
+	}()
+}
+
+// cxStopTask ends a command left running; its end comes as an event. Caller holds c.mu.
+func (c *Chat) cxStopTask(process string) (int, any) {
+	if c.cx.srv == nil {
+		return 409, errBody("Codex isn't running, and its commands went with it")
+	}
+	if err := c.cx.srv.call("thread/backgroundTerminals/terminate", map[string]any{"threadId": c.meta.Session, "processId": process}, nil); err != nil {
+		return 502, errBody("couldn't reach Codex: " + err.Error())
+	}
+	return 200, map[string]any{"ok": true}
+}
+
+// ---- models and limits ----
+
+var (
+	cxModelsMu   sync.Mutex
+	cxModelsList []modelInfo
+	cxLimitsNow  *codexLimits
+)
+
+func cxModelsPath() string { return filepath.Join(stateDir, "codex-models.json") }
+func cxLimitsPath() string { return filepath.Join(stateDir, "codex-limits.json") }
+
+// codexModels are the models Codex offers, as it lists them; none without Codex on this Mac.
+func codexModels() []modelInfo {
+	cxModelsMu.Lock()
+	defer cxModelsMu.Unlock()
+	if cxModelsList == nil {
+		if data, err := os.ReadFile(cxModelsPath()); err == nil {
+			json.Unmarshal(data, &cxModelsList)
+		}
+	}
+	return cxModelsList
+}
+
+// codexLimits is how much of the ChatGPT plan's limits is used: Codex chats show it where Claude's
+// show Claude's. Usually two windows, 5 hours and a week; what they are is Codex's word.
+type codexLimits struct {
+	Windows []codexWindow `json:"windows"`
+	Plan    string        `json:"plan,omitempty"`
+	At      int64         `json:"at"`
+}
+
+type codexWindow struct {
+	Used    float64 `json:"used"` // 0...1
+	Minutes int     `json:"minutes,omitempty"`
+	Resets  int64   `json:"resets,omitempty"` // unix seconds
+}
+
+type cxLimits struct {
+	RateLimits struct {
+		LimitID   *string   `json:"limitId"`
+		Primary   *cxWindow `json:"primary"`
+		Secondary *cxWindow `json:"secondary"`
+		Plan      *string   `json:"planType"`
+	} `json:"rateLimits"`
+}
+
+type cxWindow struct {
+	Used    float64 `json:"usedPercent"`
+	Minutes *int    `json:"windowDurationMins"`
+	Resets  *int64  `json:"resetsAt"`
+}
+
+func currentCodexLimits() *codexLimits {
+	cxModelsMu.Lock()
+	defer cxModelsMu.Unlock()
+	if cxLimitsNow == nil {
+		if data, err := os.ReadFile(cxLimitsPath()); err == nil {
+			json.Unmarshal(data, &cxLimitsNow)
+		}
+	}
+	return cxLimitsNow
+}
+
+func setCodexLimits(l cxLimits) {
+	r := l.RateLimits
+	if r.LimitID != nil && *r.LimitID != engineCodex { // a model with a limit of its own
+		return
+	}
+	n := &codexLimits{At: time.Now().Unix()}
+	for _, w := range []*cxWindow{r.Primary, r.Secondary} {
+		if w == nil {
+			continue
+		}
+		cw := codexWindow{Used: w.Used / 100}
+		if w.Minutes != nil {
+			cw.Minutes = *w.Minutes
+		}
+		if w.Resets != nil {
+			cw.Resets = *w.Resets
+		}
+		n.Windows = append(n.Windows, cw)
+	}
+	if len(n.Windows) == 0 {
+		return // an update with nothing new in it
+	}
+	was := currentCodexLimits()
+	if r.Plan != nil {
+		n.Plan = *r.Plan
+	} else if was != nil {
+		n.Plan = was.Plan
+	}
+	cxModelsMu.Lock()
+	cxLimitsNow = n
+	cxModelsMu.Unlock()
+	data, _ := json.Marshal(n)
+	os.WriteFile(cxLimitsPath(), data, 0o600)
+	if was == nil || string(mustJSON(was.Windows)) != string(mustJSON(n.Windows)) {
+		go listChanged()
+	}
+}
+
+// refreshCodex asks for the models and the limits; without chats on it, of a server just for that.
+func refreshCodex() error {
+	if codexBin() == "" {
+		return nil
+	}
+	s := cxRunning()
+	if s == nil {
+		var err error
+		if s, err = cxSpawn(nil); err != nil {
+			return err
+		}
+		defer s.stop()
+	}
+	var list struct {
+		Data []struct {
+			ID     string `json:"id"`
+			Model  string `json:"model"`
+			Name   string `json:"displayName"`
+			About  string `json:"description"`
+			Hidden bool   `json:"hidden"`
+		} `json:"data"`
+	}
+	if err := s.call("model/list", map[string]any{}, &list); err != nil {
+		return err
+	}
+	var ms []modelInfo
+	for _, m := range list.Data {
+		if !m.Hidden {
+			ms = append(ms, modelInfo{Value: cxPrefix + m.ID, Resolved: m.Model, Name: cxName(m.Name), Description: m.About, Engine: engineCodex})
+		}
+	}
+	if len(ms) > 0 {
+		cxModelsMu.Lock()
+		cxModelsList = ms
+		cxModelsMu.Unlock()
+		data, _ := json.MarshalIndent(ms, "", "  ")
+		os.WriteFile(cxModelsPath(), data, 0o644)
+	}
+	return s.askLimits()
+}
+
+func (s *cxServer) askLimits() error {
+	var l cxLimits
+	if err := s.call("account/rateLimits/read", nil, &l); err != nil {
+		return fmt.Errorf("limits: %s", clip(oneLine(err.Error()), 160))
+	}
+	setCodexLimits(l)
+	return nil
+}
+
+// cxName: "GPT-5.6-Sol" as the other models' names are, "GPT-5.6 Sol".
+func cxName(s string) string {
+	parts := strings.SplitN(s, "-", 3)
+	if len(parts) == 3 && parts[0] == "GPT" {
+		return parts[0] + "-" + parts[1] + " " + parts[2]
+	}
+	return s
+}
+
+func codexLoop() {
+	for {
+		if err := refreshCodex(); err != nil {
+			log.Printf("codex: %v", err)
+		}
+		time.Sleep(6 * time.Hour)
+	}
+}
