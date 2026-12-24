@@ -16,6 +16,8 @@ final class AppStore {
     var chats: [ChatSummary] = []
     /// Every project's tasks (AllTasksView).
     var allTasks: [TaskRow] = []
+    /// How many were done on each day (DoneChart), as last counted.
+    var taskDays: TaskDays?
     var listLoaded = false
     var limits: Limits?
     var balance: Balance?
@@ -234,6 +236,19 @@ final class AppStore {
         return (f.todo, f.chat ?? chats.first { ($0.idea == true ? "idea/" : "") + $0.project == f.project }?.id)
     }
 
+    /// How many tasks were done on each day, all of them, by this device's time zone.
+    func loadTaskDays() async throws -> TaskDays {
+        var zone = CharacterSet.alphanumerics
+        zone.insert(charactersIn: "/_-")
+        let tz = TimeZone.current.identifier.addingPercentEncoding(withAllowedCharacters: zone) ?? ""
+        do {
+            return try Coding.decoder.decode(TaskDays.self, from: try await call("GET", "/api/tasks/days?tz=\(tz)"))
+        } catch StoreError.server(let e) where e.hasPrefix("no such call") || e.hasPrefix(ServerText.show("no such call: *").dropLast()) { // a server from before Dec 24
+            throw StoreError.server(tr("The chart will be here once the server on the Mac goes over to its new version. It does that by itself, when nothing is running.",
+                                       "График появится, когда сервер на Маке перейдёт на новую версию. Он сделает это сам, когда ничего не будет работать."))
+        }
+    }
+
     /// Tells the Mac the chat was read: it's on the screen, the app in front. The list's mark
     /// goes at once here, without waiting for the Mac's list.
     func markRead(_ id: String) {
@@ -426,6 +441,7 @@ final class AppStore {
         listenTask?.cancel()
         mac = m
         chats = []
+        taskDays = nil
         settings = nil
         listLoaded = false
         start()
@@ -440,6 +456,7 @@ final class AppStore {
         listenTask?.cancel()
         self.mac = nil
         chats = []
+        taskDays = nil
     }
 
     // MARK: Pushes

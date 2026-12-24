@@ -8,6 +8,7 @@ struct AllTasksView: View {
     /// The section to begin at.
     var from: Todo.Status?
     @State private var over: TaskOver?
+    @State private var chart = false
 
     private func open(_ chat: String, _ task: String? = nil) {
         Haptics.tap()
@@ -51,8 +52,8 @@ struct AllTasksView: View {
                     TimelineView(.everyMinute) { ctx in
                         let today = done.filter { $0.today(at: ctx.date) }
                         VStack(alignment: .leading, spacing: 10) {
-                            section(tr("Done today", "Готово сегодня"), .done, today)
-                            section(tr("Done earlier", "Готово раньше"), today.isEmpty ? .done : nil, done.filter { !$0.today(at: ctx.date) })
+                            section(tr("Done today", "Готово сегодня"), .done, today, chart: true)
+                            section(tr("Done earlier", "Готово раньше"), today.isEmpty ? .done : nil, done.filter { !$0.today(at: ctx.date) }, chart: today.isEmpty)
                         }
                     }
                 }
@@ -63,7 +64,17 @@ struct AllTasksView: View {
         }
         .background(Theme.ground)
         .navigationTitle(tr("Tasks", "Задачи"))
+        .toolbar {
+            if store.allTasks.contains(where: { $0.todo.status == .done }) {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { Haptics.tap(); chart = true } label: { Image(systemName: "chart.bar.fill").foregroundStyle(Theme.muted) }
+                        .accessibilityLabel(tr("Done tasks by day", "Сделанные задачи по дням"))
+                        .accessibilityIdentifier("all.chartIcon")
+                }
+            }
+        }
         .taskOver($over)
+        .navigationDestination(isPresented: $chart) { DoneChart() }
         .overlay {
             if store.allTasks.isEmpty {
                 VStack(spacing: 10) {
@@ -76,11 +87,34 @@ struct AllTasksView: View {
         }
     }
 
-    @ViewBuilder private func section(_ name: String, _ s: Todo.Status?, _ list: [TaskRow]) -> some View {
+    @ViewBuilder private func section(_ name: String, _ s: Todo.Status?, _ list: [TaskRow], chart: Bool = false) -> some View {
         if !list.isEmpty {
-            if let s { title(name, s, list.count).id(s) } else { title(name, .done, list.count) }
+            HStack(alignment: .lastTextBaseline) {
+                title(name, s ?? .done, list.count)
+                if chart {
+                    Spacer()
+                    byDay
+                }
+            }
+            .id(s.map(AnyHashable.init) ?? AnyHashable(name))
             ForEach(list) { card($0, project: true) }
         }
+    }
+
+    /// To the chart of what was done by day (`DoneChart`), beside the first title of the finished ones.
+    private var byDay: some View {
+        Button { Haptics.tap(); chart = true } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "chart.bar.fill").font(.ui(11.5))
+                Text(tr("By day", "По дням")).font(.ui(13.5, .medium))
+                Image(systemName: "chevron.right").font(.ui(10.5, .semibold)).foregroundStyle(Theme.faint)
+            }
+            .foregroundStyle(Theme.text)
+            .padding(.leading, 12).padding(.trailing, 4).padding(.top, 12).padding(.bottom, 4)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("all.chart")
     }
 
     private func title(_ name: String, _ s: Todo.Status, _ n: Int) -> some View {

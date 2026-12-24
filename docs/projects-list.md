@@ -324,6 +324,17 @@
   - It's a plain `ScrollView`, not a `List` nor lazy: those guess heights, and opened at a section they landed past it.
   - Adding a task there, with a choice of project, isn't done. `AllTasks/testAll` and `testDone` (the count and the section agree) on a staged server (`docs/testing.md`).
 
+- The chart of done tasks (`Views/DoneChart.swift`, `backend/task_days.go`; the user, Dec 24: "how many were done today, yesterday and
+  so on, some visualization, probably on a separate screen"; which one they didn't say, all below is our choice). From all projects' tasks:
+  "By day" beside the first title of the finished ones (Today's Done lands there) and an icon at the top right.
+  - Bars by days, weeks or months, the latest at the right, slid back in time; each has its number, so no axis. One color, the picked one
+    bright; a tap shows its number, date and projects. Days before the first task are empty places, only to fill the width.
+  - `GET /api/tasks/days?tz=`: counted over the whole store, `{day, n, projects}` for days that have any, by the device's time zone. The 5:00
+    rule is there a second time (`dayOf`, `dayHour`): change it together with `TaskRow.dayStart`, today's bar must be Today's Done.
+    Projects in the Trash don't count, as in Today; those whose chat was deleted do. Today's count itself stops at `allToday` (150), the bar doesn't.
+  - Asked again when the finished ones in the app's list change. An older server: a line that the chart comes with its new version.
+  - `TestTaskDays`; `DoneCharts` in the simulator, staged by `tools/stage-days.py` (tried with 8,000 tasks over 420 days: 7 ms).
+
 - The running tasks in their project's row (`RunningLine`; the user, Dec 24: see it in the list and drop into its session): the project
   has its two lines of message as any other, and below them each running task is a small card of one line, 46 pt high, with a card's mint
   edge, the running icon and its title (not the last step: it changes all the time). A tap on it opens the task's session, on the rest the project's chat.

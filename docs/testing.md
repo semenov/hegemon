@@ -109,3 +109,4 @@ hgm-xtz35c, and in hegemon's chat `auto`: `{"paused":true,"two":true,"jobs":[{"t
 With an older server `TOWER_OLD=1`. `TestSend` with `TOWER_SEND_TWO=1` and `TOWER_SEND_CHAT` turns it on for a real project.
 In iPad landscape `ListSearch` fails on its drag (it's over the open chat, not the list). `AllTasks/testAll` wants `stage-tasks.py` alone, nothing
 running; `ListSwipes` another archived project.
+`DoneCharts` (the chart by day) wants `python3 tools/stage-days.py $S <days> [most a day]` after `stage-tasks.py`; `testOlder` (`TOWER_OLD=1`) a server from before it.
