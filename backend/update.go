@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -27,17 +28,24 @@ import (
 // restarted onto. Then it waits, as long as it takes, for a moment when no chat and no task is busy,
 // nothing runs in the background, and the user isn't writing or dictating.
 //
-// The queue would leave no such moment, so while a new version waits:
+// The queue would leave no such moment, so while a new version waits (holdTasks):
 //   - where a task has ended and nothing else is at work, the next one isn't started: the restart comes
-//     first, in seconds (holdTasks);
+//     first, in seconds (holdMoment at most);
 //   - after updateDrain also where other tasks still run (two at once, read-only ones), or one of them
-//     would always be running. What the user started or answered isn't held.
+//     would always be running: for drainHold at the start of every drainEvery, and not when one of them is
+//     at something long. What the user started or answered isn't held, nor what was added meanwhile.
+//
+// Always for a limited time: on Dec 24 one task's hours in the background held every project's queue, and
+// that task waited for another one, which was held.
 //
 // Only the server launchd runs does this; a scratch one with TOWER_SELF_RESTART=1 (its starting again is
 // up to whoever set that).
 
 const (
 	updateDrain = 30 * time.Minute
+	drainHold   = 10 * time.Minute
+	drainEvery  = time.Hour
+	holdMoment  = time.Minute      // over the 20-30 s that atWork's "soon" takes
 	updateRetry = 10 * time.Minute // a version that didn't pass is tried again, the Mac may have been busy
 	userQuiet   = 30 * time.Second // after anything the user did in the app
 	idleQuiet   = 5                // seconds in a row with nothing at work
@@ -46,6 +54,9 @@ const (
 
 // updateSince: when a checked new version was first waiting to be restarted onto (unix ns); 0: none is.
 var updateSince atomic.Int64
+
+// quietSince: since when nothing is at work but what's over in seconds (unix ns); 0: something is.
+var quietSince atomic.Int64
 
 // serving is held for reading while a request is answered or the queue takes a step, and for writing,
 // for good, once the server is to stop: what comes then waits, unanswered, and the app sends it again
@@ -77,13 +88,15 @@ const (
 type work struct {
 	what string
 	kind workKind
+	name string // the task's or the chat's, for the app
+	long bool   // something in its background has run for longer than the queue is ever held
 }
 
 // atWork is all that a restart would cut off. With no lock held.
 func atWork() []work {
 	var out []work
 	add := func(kind workKind, format string, args ...any) {
-		out = append(out, work{fmt.Sprintf(format, args...), kind})
+		out = append(out, work{what: fmt.Sprintf(format, args...), kind: kind})
 	}
 	now := time.Now()
 	if now.Sub(time.Unix(0, userAt.Load())) < userQuiet {
@@ -107,6 +120,7 @@ func atWork() []work {
 		if c.isRoom() {
 			name, kind = "the task "+c.meta.Title, workTask
 		}
+		n := len(out)
 		switch {
 		case c.busy() || len(c.queued) > 0 || c.freshTask != "":
 			add(kind, "%s", name)
@@ -117,6 +131,13 @@ func atWork() []work {
 		default:
 			idle[c.meta.ID] = c.isRoom()
 		}
+		if len(out) > n {
+			w := &out[n]
+			w.name = map[bool]string{true: c.meta.Title, false: c.name()}[c.isRoom()]
+			w.long = slices.ContainsFunc(c.state.Background, func(b BgTask) bool {
+				return b.Start > 0 && now.Sub(time.UnixMilli(b.Start)) > drainHold
+			})
+		}
 		if !c.isRoom() {
 			for _, j := range c.auto().Jobs {
 				i := c.todoAt(j.Task)
@@ -126,6 +147,7 @@ func atWork() []work {
 					continue
 				}
 				add(workTask, "the task %s", c.todos[i].name())
+				out[len(out)-1].name = c.todos[i].name()
 			}
 		}
 		c.mu.Unlock()
@@ -133,19 +155,63 @@ func atWork() []work {
 	return out
 }
 
-// holdTasks: a new version waits, and the queue is to leave it a moment. With no lock held.
-func holdTasks() bool {
+// Hold is why the queue waits for the restart, for the app. In the chat's meta (Auto), but it means
+// nothing to the next server (newChat).
+type Hold struct {
+	For   []string `json:"for"`   // the tasks being done that the restart waits for; none: it comes in a moment
+	Until int64    `json:"until"` // not held longer than this (unix ms)
+}
+
+func (h *Hold) same(o *Hold) bool {
+	return h == o || h != nil && o != nil && h.Until == o.Until && slices.Equal(h.For, o.For)
+}
+
+// noteQuiet keeps quietSince, given what's at work now, and returns it (0: something is at work).
+func noteQuiet(ws []work) int64 {
+	if slices.ContainsFunc(ws, func(w work) bool { return w.kind != workSoon }) {
+		quietSince.Store(0)
+		return 0
+	}
+	quietSince.CompareAndSwap(0, time.Now().UnixNano())
+	return quietSince.Load()
+}
+
+// holdTasks: a new version waits, and the queue is to leave it a moment; nil if not. With no lock held.
+func holdTasks() *Hold {
 	since := updateSince.Load()
 	if since == 0 {
-		return false
+		return nil
 	}
-	long := time.Since(time.Unix(0, since)) > updateDrain
-	for _, w := range atWork() {
-		if w.kind == workChat || w.kind == workTask && !long {
-			return false
+	ws := atWork()
+	if q := noteQuiet(ws); q != 0 {
+		// Something keeps the restart from coming (the user goes on in the app): the tasks go first then.
+		until := time.Unix(0, q).Add(holdMoment)
+		if time.Now().After(until) {
+			return nil
+		}
+		return &Hold{For: []string{}, Until: until.UnixMilli()}
+	}
+	waited := time.Since(time.Unix(0, since)) - updateDrain
+	if waited < 0 || waited%drainEvery >= drainHold {
+		return nil
+	}
+	h := &Hold{For: []string{}, Until: time.Unix(0, since).Add(updateDrain + waited.Truncate(drainEvery) + drainHold).UnixMilli()}
+	for _, w := range ws {
+		switch {
+		case w.kind == workChat || w.long: // no telling when it's over, and it may wait for a held task itself
+			return nil
+		case w.kind == workTask && !slices.Contains(h.For, w.name):
+			h.For = append(h.For, w.name)
 		}
 	}
-	return true
+	slices.Sort(h.For) // the conversations come in any order, and each change goes to the app
+	return h
+}
+
+// holds: whether this task is held too. While others run, one added since the new version came isn't: it may
+// be a server's breakdown, or what a running task waits for.
+func (h *Hold) holds(t Todo) bool {
+	return h != nil && !t.asked() && (len(h.For) == 0 || t.Created < updateSince.Load()/int64(time.Millisecond))
 }
 
 // ---- the new version ----
@@ -253,9 +319,12 @@ func (u *updater) look() {
 func (u *updater) ready() bool {
 	if updateSince.Load() == 0 || restarting.Load() { // or the script asked for it already
 		u.quiet = 0
+		quietSince.Store(0)
 		return false
 	}
-	if w := atWork(); len(w) > 0 {
+	w := atWork()
+	noteQuiet(w)
+	if len(w) > 0 {
 		u.quiet = 0
 		if time.Since(u.told) > 10*time.Minute {
 			u.told = time.Now()

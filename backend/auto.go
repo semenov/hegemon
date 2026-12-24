@@ -41,6 +41,7 @@ type Auto struct {
 	Until  int64  `json:"until,omitempty"`  // no other task starts by itself till then (unix ms): a limit
 	Behind string `json:"behind,omitempty"` // the next one waits for this, which the chat left running in the background
 	Fails  int    `json:"fails,omitempty"`  // tasks failed in a row
+	Hold   *Hold  `json:"hold,omitempty"`   // the next one waits for the server's restart onto a new version (update.go)
 	// Two tasks that change files at once, each in a copy of the project (copies.go). Always there: the
 	// app tells by it a server that can.
 	Two bool `json:"two"`
@@ -431,14 +432,21 @@ func (c *Chat) startNext() bool {
 		c.mu.Unlock()
 		return false
 	}
-	id := ""
+	id, held := "", (*Hold)(nil)
 	for _, aside := range []bool{true, false} {
-		if id = c.startable(aside); id != "" && hold && !c.todos[c.todoAt(id)].asked() {
-			id = ""
+		if id = c.startable(aside); id != "" && hold.holds(c.todos[c.todoAt(id)]) {
+			id, held = "", hold
 		}
 		if id != "" {
+			held = nil
 			break
 		}
+	}
+	if was := c.auto().Hold; !held.same(was) {
+		if was == nil {
+			log.Printf("update: the tasks of %s wait for the restart until %s at most", c.name(), time.UnixMilli(held.Until).Format("15:04:05"))
+		}
+		c.setAuto(func(a *Auto) { a.Hold = held })
 	}
 	c.mu.Unlock()
 	if id == "" {

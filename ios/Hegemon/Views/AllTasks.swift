@@ -23,6 +23,9 @@ struct AllTasksView: View {
             .sorted { $0.name.lowercased() < $1.name.lowercased() }
     }
 
+    /// The queues wait for the server's restart: the same in every project.
+    private var held: AutoMode.Hold? { store.chats.lazy.compactMap { $0.auto?.held }.first }
+
     var body: some View {
         let done = of(.done)
         ScrollViewReader { scroll in
@@ -32,6 +35,12 @@ struct AllTasksView: View {
                 section(tr("In progress", "В работе"), .running, of(.running))
                 if !of(.new).isEmpty {
                     title(tr("Open", "Открыты"), .new, of(.new).count).id(Todo.Status.new)
+                    if let held {
+                        Text(held.words).font(.ui(13)).foregroundStyle(Theme.muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.leading, 4)
+                            .accessibilityIdentifier("all.held")
+                    }
                     ForEach(projects, id: \.chat) { p in
                         Button { open(p.chat) } label: {
                             HStack(spacing: 5) {

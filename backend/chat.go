@@ -393,6 +393,7 @@ func newChat(meta ChatMeta) *Chat {
 		if meta.Auto != nil {
 			a = *meta.Auto
 		}
+		a.Hold = nil // the restart is behind us
 		a.settle()
 		meta.Auto = &a
 	}

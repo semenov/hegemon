@@ -168,8 +168,31 @@ struct AutoMode: Codable, Equatable, Sendable {
     var until: Double?
     /// The next one waits for this, which Claude left running in the background of the chat.
     var behind: String?
+    /// The next one waits for the Mac's server to restart onto a new version (backend/update.go).
+    var hold: Hold?
 
     var active: Bool { on || now != nil }
+
+    struct Hold: Codable, Equatable, Sendable {
+        /// The tasks being done that the restart waits for; none: it comes in a moment.
+        var `for`: [String]
+        /// They go on then (unix ms), restart or not.
+        var until: Double
+
+        /// What is waited for, and till when at most.
+        var words: String {
+            guard let first = `for`.first else {
+                return tr("Hegemon is restarting onto a new version. The next ones start right after, in a minute at most.",
+                          "Hegemon переходит на новую версию. Следующие начнутся сразу после этого, самое большее через минуту.")
+            }
+            let more = `for`.count - 1, by = TimeStamp.clock(Date(timeIntervalSince1970: until / 1000))
+            let what = more == 0 ? tr("“\(first)”", "«\(first)»") : tr("“\(first)” and \(more) more", "«\(first)» и ещё \(more)")
+            return tr("To restart onto its new version, Hegemon waits for \(what). The next ones start after that, at \(by) at the latest.",
+                      "Чтобы перейти на новую версию, Hegemon ждёт \(what). Следующие начнутся после этого, самое позднее в \(by).")
+        }
+    }
+    /// The hold, while it's on.
+    var held: Hold? { on ? hold.flatMap { $0.until / 1000 > Date().timeIntervalSince1970 ? $0 : nil } : nil }
 }
 
 /// A task put aside for later in a chat, "Tasks" (backend/todos.go): Claude doesn't see it until

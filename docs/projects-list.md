@@ -289,7 +289,7 @@
   - A limit is waited out, the week's too since it's no longer a night's run ("the tasks wait", a push); paid extra usage counts
     as used up, except for what the user started by hand. `caffeinate -i` holds the Mac awake while a task runs or a wait is under 12 h.
   - `autoLoop` looks every 10 s, which also covers a server restart mid-task (`TestAutoRestart`); while the server waits for idle
-    chats to restart, nothing more is started. Onto a new version it restarts by itself between two tasks (docs/restart.md).
+    chats to restart, nothing more is started. Onto a new version it restarts by itself between two tasks, and holds the queue for that only for minutes (docs/restart.md).
   - Risk told to the user: a mistake early on carries into later tasks (one folder).
 
 - A task's work (`backend/task_work.go`): status new, in progress, needs you (`skipped` in the code and the API: the question, or

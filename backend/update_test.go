@@ -13,7 +13,8 @@ import (
 func newVersion(t *testing.T, since time.Time) {
 	updateSince.Store(since.UnixNano())
 	userAt.Store(0)
-	t.Cleanup(func() { updateSince.Store(0); userAt.Store(0) })
+	quietSince.Store(0)
+	t.Cleanup(func() { updateSince.Store(0); userAt.Store(0); quietSince.Store(0) })
 }
 
 // testUpdater looks at a file of its own, whose new contents pass if they say "good".
@@ -172,7 +173,7 @@ func TestUpdateHangs(t *testing.T) {
 			t.Fatal("ready")
 		}
 	}
-	if updateSince.Load() != 0 || holdTasks() {
+	if updateSince.Load() != 0 || holdTasks() != nil {
 		t.Fatal("still waiting")
 	}
 	u.look()
@@ -219,7 +220,23 @@ func TestUpdateStart(t *testing.T) {
 	r.want("A|A|true")
 }
 
-// With tasks beside each other one is nearly always running: after a while no more are started.
+// hold is what the app is told of the queue's wait.
+func (r *autoRig) hold() *Hold {
+	r.c.mu.Lock()
+	defer r.c.mu.Unlock()
+	return r.c.auto().Hold
+}
+
+// before: the tasks were added before the new version came.
+func (r *autoRig) before(ids ...string) {
+	r.c.mu.Lock()
+	defer r.c.mu.Unlock()
+	for _, id := range ids {
+		r.c.todos[r.c.todoAt(id)].Created = time.Now().Add(-24 * time.Hour).UnixMilli()
+	}
+}
+
+// With tasks beside each other one is nearly always running: after a while no more are started, for a while.
 func TestUpdateDrain(t *testing.T) {
 	r := newAutoRig(t)
 	r.look("L", "M")
@@ -227,12 +244,35 @@ func TestUpdateDrain(t *testing.T) {
 	r.doing("L", "M", "A")
 	newVersion(t, time.Now())
 	r.look("N")
+	r.before("N")
 	r.reportIn("L", "done", "saw L")
 	r.doing("M", "A", "N") // others still run: it goes on as ever
-	updateSince.Store(time.Now().Add(-2 * updateDrain).UnixNano())
+	since := func(ago time.Duration) { updateSince.Store(time.Now().Add(-ago).UnixNano()); r.c.autoStep() }
+	since(updateDrain + time.Minute)
 	r.look("O")
+	r.before("O")
 	r.reportIn("M", "done", "saw M")
 	r.doing("A", "N")
+	r.c.autoStep()
+	r.doing("A", "N")
+	h := r.hold()
+	if h == nil || len(h.For) != 2 {
+		t.Fatalf("the app isn't told: %+v", h)
+	}
+	if left := time.Until(time.UnixMilli(h.Until)); left < 8*time.Minute || left > drainHold {
+		t.Fatal("held for another", left)
+	}
+	// Not for longer than that.
+	since(updateDrain + drainHold + time.Second)
+	r.doing("A", "N", "O")
+	if h := r.hold(); h != nil {
+		t.Fatalf("still held: %+v", h)
+	}
+	// An hour on, once more.
+	r.look("P")
+	r.before("P")
+	since(updateDrain + drainEvery + time.Minute)
+	r.reportIn("O", "done", "saw O")
 	r.c.autoStep()
 	r.doing("A", "N")
 	// A chat's own turn may take any time, and more come: tasks don't wait for those.
@@ -240,7 +280,68 @@ func TestUpdateDrain(t *testing.T) {
 	r.c.state.Status = "working"
 	r.c.mu.Unlock()
 	r.c.autoStep()
-	r.doing("A", "N", "O")
+	r.doing("A", "N", "P")
+}
+
+// Dec 24: a task ran in the background for hours, waiting for one that was held.
+func TestUpdateNoCircle(t *testing.T) {
+	r := newAutoRig(t)
+	r.look("L")
+	r.doing("L")
+	newVersion(t, time.Now().Add(-updateDrain-time.Minute))
+	r.look("new") // what L may have asked for
+	r.doing("L", "new")
+	r.reportIn("new", "done", "did it")
+	r.doing("L")
+
+	updateSince.Store(0)
+	r.c.mu.Lock()
+	r.c.setAuto(func(a *Auto) { a.Paused = true })
+	r.c.mu.Unlock()
+	r.look("old")
+	r.before("old")
+	room := r.room("L")
+	background := func(ago time.Duration) {
+		room.mu.Lock()
+		room.state.Status, room.queued = "idle", nil
+		room.state.Background = []BgTask{{Task: "b", Start: time.Now().Add(-ago).UnixMilli()}}
+		room.mu.Unlock()
+	}
+	background(time.Minute)
+	updateSince.Store(time.Now().Add(-updateDrain - time.Minute).UnixNano())
+	r.c.mu.Lock()
+	r.c.setAuto(func(a *Auto) { a.Paused = false })
+	r.c.mu.Unlock()
+	r.c.autoStep()
+	if r.hold() == nil {
+		t.Fatal("not held")
+	}
+	background(drainHold + time.Minute)
+	r.c.autoStep()
+	r.c.mu.Lock()
+	defer r.c.mu.Unlock()
+	if r.c.auto().at("old") < 0 {
+		t.Fatal("the task it may be waiting for is held")
+	}
+}
+
+// The moment between two tasks is a moment, also when the user goes on in the app all the while.
+func TestUpdateMomentEnds(t *testing.T) {
+	r := newAutoRig(t)
+	newVersion(t, time.Now())
+	r.add("A")
+	userAt.Store(time.Now().UnixNano())
+	r.c.autoStep()
+	r.want("|A|true")
+	if h := r.hold(); h == nil || len(h.For) != 0 {
+		t.Fatalf("the app isn't told: %+v", h)
+	}
+	quietSince.Store(time.Now().Add(-holdMoment - time.Second).UnixNano())
+	r.c.autoStep()
+	r.want("A|A|true")
+	if h := r.hold(); h != nil {
+		t.Fatalf("still held: %+v", h)
+	}
 }
 
 // A task waiting out a limit, or for its turn to merge, goes on after a restart: no need to wait for it.

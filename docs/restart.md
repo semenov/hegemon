@@ -17,9 +17,18 @@ starts working by itself once nothing is at work. `backend/update.go`; tests `Te
   of quiet. A task that waits out a limit or its turn to merge isn't at work: it goes on after a restart as well. A dev server
   left running in a chat, or a question nobody answers, puts it off for as long as it lasts: agreed ("waits as long as needed").
   The log names what it waits for every 10 min (`grep update: ~/Library/Logs/hegemon.log`).
-- **The queue** leaves it a moment (`holdTasks`): when a task ends and nothing else is at work, the next one starts after the
-  restart. With several going at once there's hardly ever such a moment, so after 30 min of waiting (our guess) no more are started until those
-  that run are over. What the user starts or answers isn't held, and while a chat is busy nothing is.
+- **The queue** leaves it a moment (`holdTasks`), always for a limited time. When a task ends and nothing else is at work, the next one
+  starts after the restart (seconds; a minute at most, `holdMoment`, if the user goes on in the app all the while). With several going
+  at once there's hardly ever such a moment, so after 30 min of waiting no more are started for 10 min, then for 10 min of every hour.
+  Not at all while a chat is busy, or while a task at work has something in its background for over 10 min: no telling when it's over.
+  Never held: what the user starts or answers, and, while others run, a task added after the new version came (a server's
+  breakdown, or what a running task asked for). The times are our guesses.
+  - Why (Dec 24): it held with no limit until all that ran was over. One gremlin task waited in the background for hours, and every project's
+    queue stood; that task waited for a roboops one, itself held: a circle. Such a circle can last 10 min now, and only if the
+    task waited for is older than the new version and the one waiting does so for less than 10 min at a time.
+  - The price: with long work always going, the restart comes later, at the first moment with nothing at work. Nothing is cut off for it.
+  - The app says so (`Auto.hold`: what it waits for, until when at most): under Auto in the project's tasks, on a waiting task's page, above
+    the open ones in all the tasks. Start goes at once.
 - **No message is lost**: requests hold `serving` until they're answered. The server stops only when none is under way; one that comes
   in that second is left unanswered, and the app sends it again 2 s later (the gap is 1-2 s). Messages have a `client_id`, so not twice.
 - **launchd refusing the new file** (docs/testing.md, Dec 23): `hegemon revive`, left behind by the old server, registers the job again if

@@ -85,6 +85,9 @@ struct TaskList: View {
             return tr("Waiting until \(day)\(TimeStamp.clock(d)), then they go on.", "Ждут до \(day)\(TimeStamp.clock(d)), потом пойдут дальше.")
         }
         if let b = auto?.behind { return tr("The next one waits for what runs in the chat: \(b)", "Следующая ждёт того, что работает в чате: \(ServerText.russian(b))") }
+        if let h = auto?.held {
+            return h.words + (h.for.isEmpty ? "" : tr(" To start one now, swipe it right.", " Чтобы начать задачу сейчас, смахните её вправо."))
+        }
         if auto?.on == true {
             if auto?.two == true { return tr("They start by themselves.", "Запускаются сами.") }
             return tr("They start by themselves, one after another.", "Запускаются сами, по одной.")
@@ -434,9 +437,14 @@ private struct TaskDetails: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 
+    private var heldNote: String {
+        guard let h = chat.meta.auto?.held else { return "" }
+        return h.words + (h.for.isEmpty || !canStart ? "" : tr(" You can start this one now from the ••• menu.", " Эту можно начать сейчас из меню •••."))
+    }
+
     /// The task's own switch.
     private func auto(_ on: Bool) -> some View {
-        AutoSwitch(on: on, note: !on ? tr("You start it yourself.", "Запускаете её вы.") : chat.meta.auto?.on == true ? tr("Starts by itself, in its turn.", "Начнётся сама, в свою очередь.")
+        AutoSwitch(on: on, note: !on ? tr("You start it yourself.", "Запускаете её вы.") : chat.meta.auto?.held != nil ? heldNote : chat.meta.auto?.on == true ? tr("Starts by itself, in its turn.", "Начнётся сама, в свою очередь.")
                    : tr("Starts by itself once Auto is on for the project.", "Начнётся сама, когда в проекте включено «Авто».")) { v in run { await chat.setTodoAuto(id, v) } }
         .pageCard()
         .accessibilityIdentifier("task.auto")
