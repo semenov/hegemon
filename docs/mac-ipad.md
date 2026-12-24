@@ -40,19 +40,18 @@ newly installed app hung at launch with no window (Dec 23). Don't read `~/Docume
 `-shot <path>.png` works while the app is behind others too. A sheet isn't among the scene's windows, so it isn't in the picture; the
 log says when it opens (`window: key _UIBridgedPresentationWindow`). The settings panel was checked only so: it opens and doesn't crash, its look there wasn't seen.
 
-## Mac audit, Dec 23 (nothing fixed yet)
+## Mac audit, Dec 23 (only point 1 fixed)
 
 The user asked for an analysis of how convenient the Mac app is, before any change to the interface. The list below
 was shown to them with the question whether to fix the six broken things first; **not answered yet: ask
 before changing the interface**.
 
 Broken (seen in a test copy, unless said otherwise):
-1. (The session panel and the limits: fixed Dec 24 with hgm-vs5vka, checked in a test copy; "About the project" isn't.) The session panel, the limits (ring) and "About the project" crash the Mac app: "No Observable object of type AppStore
-   found". Sheets there don't get the store from the environment. Also in a copy of the untouched code whose only
-   changes were the id, log and key paths, and a timer opening the panel; not tried by a real click in the installed app.
-   `.environment(store)` on the content of the two sheets (`SessionSheet` in ChatBar, `ProjectSheet` in
-   ListViews) cured it in the test copy. `DraftChatView` opens `ProjectSheet` too: not tried, likely the same.
-   The tasks' sheet and those opened by a task's key pass the store themselves since Dec 24 (checked in a test copy).
+1. (Fixed Dec 24: the session panel and the limits with hgm-vs5vka, "About the project" from the list and from a draft with
+   hgm-x4gx69; checked in a test copy, which without the fix went down in both places.) They crashed the Mac app: "No Observable
+   object of type AppStore found". A sheet there doesn't get the store from the environment: **the content of every new
+   `.sheet` or `.fullScreenCover` that reads `@Environment(AppStore.self)`, itself or in a view inside, needs `.environment(store)`**.
+   All of them were looked through on Dec 24: the others pass it or don't read it (attach, secret, background, rules, pictures).
 2. No model picker: the composer opens (`Composer.expanded`) only with the on-screen keyboard, which never comes on the Mac, and since Dec 24 after dictation.
 3. The field stops at 3 lines, for the same reason.
 4. A pasted file does nothing; with an icon on the clipboard too (Finder probably adds one, not checked) the icon
@@ -78,3 +77,6 @@ don't press SwiftUI buttons there (touches do focus the field), so hooks open th
 A smaller way for one screen (Dec 24, the field's colors): copy `ios/` (and `backend/russian.json` beside it) to a scratch folder, change the bundle
 id, `PRODUCT_NAME`, the URL scheme, the key folder and the log's name, and add a debug function that types with `insertText` into the text view and draws the window's
 layer to a PNG. Pairing with a scratch server takes about 40 s (point 6 above): wait for `currentMac` in its defaults.
+For a sheet's look (it isn't in `-shot`): on `UIWindow.didBecomeVisibleNotification` draw the notification's window to a PNG 3 s later. Such a copy
+builds without the user's signing (`CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=`, the HegemonNotify dependency taken
+out of project.yml) and opens behind the other windows with `open -g -n`.

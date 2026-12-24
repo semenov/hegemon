@@ -298,6 +298,7 @@ struct ChatListView: View {
                 about = nil
                 if let route { go(route) }
             }
+            .environment(store)
         }
     }
 
@@ -1067,6 +1068,7 @@ struct DraftChatView: View {
                 path.removeLast()
                 if let route { path.append(route) }
             }
+            .environment(store) // as in the list: the Mac's sheets don't get it by themselves
         }
     }
 
