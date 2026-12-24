@@ -389,19 +389,19 @@ func TestCodex(t *testing.T) {
 	}
 
 	// to Claude and back: a thread of its own, which gets the conversation
-	look(func() bool { c.switchEngine("sonnet", "Sonnet"); return true })
+	look(func() bool { c.changeModel("sonnet", false); return true })
 	if look(func() bool {
 		return c.meta.Engine != "" || c.meta.Session == thread || !strings.Contains(c.meta.Handoff, "back")
 	}) {
 		t.Errorf("to Claude: %+v", c.meta)
 	}
-	look(func() bool { c.switchEngine("cx:gpt-5.6-sol", "GPT"); return true })
+	look(func() bool { c.changeModel("cx:gpt-5.6-sol", false); return true })
 	say("hello again")
 	until("answer", idle)
-	data, _ = os.ReadFile(reqs)
-	lines := strings.Split(strings.TrimSpace(string(data)), "\n")
-	if l := lines[len(lines)-1]; !strings.Contains(l, "conversation-so-far") || look(func() bool { return c.meta.Handoff != "" || c.meta.Session == thread }) {
-		t.Error("back to Codex: it doesn't get the conversation")
+	if look(func() bool { return c.meta.Handoff != "" || c.meta.Session != thread }) {
+		t.Error("back to Codex: not its own thread")
+	} else if look(func() bool { return strings.Contains(last("text").Text, "conversation-so-far") }) { // nothing was said to Claude
+		t.Error("back to Codex: told of what it knows")
 	}
 	t.Log(dump())
 }

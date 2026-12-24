@@ -19,7 +19,7 @@ changing anything in it**, and search `docs/` when something looks odd: it may b
 - `docs/chat-ui.md`: the chat's bar and session panel, composer and keyboard, quick replies, attachments, pictures, answers, code, tables, times, scrolling.
 - `docs/projects-list.md`: projects, New and the old sketches, tasks in parallel (how many, the project's rules, copies of the project, several repositories), the Planning chat, the list and its search, archive, delete, unread, a chat's task list, moving a task to another chat or a fresh session, the settings.
 - `docs/tasks-plan.md`: where tasks are going (agreed Dec 23), in four steps, and which are done.
-- `docs/engines.md`: OpenCode chats (models paid through OpenRouter) and their gate, Codex chats and tasks, trying them without a login, Antigravity (Google: what its terms allow, what it must not be shown), switching engines, models, compaction, queued messages, background tasks.
+- `docs/engines.md`: OpenCode chats (models paid through OpenRouter) and their gate, Codex chats and tasks, trying them without a login, Antigravity (Google: what its terms allow, what it must not be shown), switching to another agent (with the tasks, after a limit), models, compaction, queued messages, background tasks.
 - `docs/parity.md`: what works with which of the four agents, how it was checked, and what can't be; a new feature gets a line there.
 - `docs/dictation.md`: steno (GigaAM), Whisper, the voice gate, how the text is typed in, voice ideas.
 - `docs/secrets-push.md`: secrets from the phone; push notifications.

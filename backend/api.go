@@ -698,6 +698,7 @@ func patchChat(id string, body json.RawMessage) (int, any) {
 	}
 	var in struct {
 		Model *string `json:"model"`
+		GoOn  bool    `json:"go_on"` // with Model: it takes up what's under way or broke off (switching.go)
 		Title *string `json:"title"`
 	}
 	json.Unmarshal(body, &in)
@@ -706,39 +707,8 @@ func patchChat(id string, body json.RawMessage) (int, any) {
 	if in.Title != nil && strings.TrimSpace(*in.Title) != "" {
 		c.meta.Title, c.meta.Titled = clip(oneLine(*in.Title), 80), true
 	}
-	if in.Model != nil && *in.Model != c.meta.Model {
-		// The history lives in each engine: the other one starts its own session (handoff.go).
-		if engineOf(*in.Model) != c.meta.Engine {
-			return c.switchEngine(*in.Model, modelLabel(*in.Model, ""))
-		}
-		if c.meta.Engine == "opencode" {
-			if err := c.ocSetModel(*in.Model); err != nil {
-				return 502, errBody(err.Error())
-			}
-		}
-		payer := isGo(*in.Model) != isGo(c.meta.Model)
-		c.meta.Model = *in.Model
-		c.meta.ModelID = "" // what Claude reported was the old one; the next answer says the new one
-		if c.proc != nil {
-			m := any(*in.Model)
-			if *in.Model == "" {
-				m = nil
-			}
-			c.proc.control(map[string]any{"subtype": "set_model", "model": m})
-		}
-		label := modelLabel(*in.Model, c.meta.Engine)
-		if *in.Model == "" {
-			label = "the default model"
-		}
-		text := "Switched to " + label
-		switch { // within OpenCode the bill may go elsewhere
-		case payer && isGo(*in.Model):
-			text = "Switched to " + label + ", on the OpenCode Go subscription"
-		case payer:
-			text = "Switched to " + label + ", paid from the OpenRouter balance"
-		}
-		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: text})
-		c.todosChanged() // those that go by the chat's model
+	if in.Model != nil {
+		return c.changeModel(*in.Model, in.GoOn)
 	}
 	c.emitMeta()
 	return 200, c.summary()

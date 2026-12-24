@@ -94,7 +94,7 @@ func (c *Chat) roomFor(t *Todo) *Chat {
 	switch engine := engineOf(model); {
 	case engine == r.meta.Engine:
 	case r.meta.Started: // to the other engine, with the conversation so far
-		r.switchEngine(model, modelLabel(model, ""))
+		r.switchEngine(model, nil)
 	default:
 		r.meta.Engine, r.meta.Session = engine, ""
 	}

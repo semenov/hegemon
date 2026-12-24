@@ -299,7 +299,7 @@ struct Composer: View {
         .alert(tr("Can't attach", "Нельзя прикрепить"), isPresented: Binding(get: { fileError != nil }, set: { if !$0 { fileError = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(fileError ?? "") }
-        .switchesEngine($switchTo) { model?.set($0) }
+        .switchesEngine($switchTo, words: { chatID.map { store.chat($0).switchWords } ?? "" }) { model?.set($0) }
         .onChange(of: picks) { load() }
         .onChange(of: dictation.phase) {
             if dictation.phase == .idle, sendAfterDictation {

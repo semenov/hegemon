@@ -732,6 +732,7 @@ func (c *Chat) ocTurnEnded(t string, d *ocData) {
 	case t == "session.execution.interrupted" && !stopped && c.isRoom():
 		turn.Error = "OpenCode stopped the work: " + d.Reason
 	}
+	c.noteLimit(turn)
 	if turn.Error == "" && c.ocCost > 0 && paid(c.meta.Model) {
 		orHalt("")
 	}

@@ -679,6 +679,7 @@ func (c *Chat) onResult(d *streamLine) {
 		claudeNoLogin.Store(true)
 		go listChanged()
 	}
+	c.noteLimit(turn)
 	c.finishOpenItems("interrupted")
 	// A turn Claude Code runs by itself when a background task ends may say nothing: it's kept
 	// "quiet", with no footer (an empty "11:06 · 0.0s" under the last answer), no push, and not

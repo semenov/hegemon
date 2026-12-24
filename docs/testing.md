@@ -146,3 +146,8 @@ simulators can run tests at once from one build: `build-for-testing`, then a `te
 `DefaultAgent` (UI; hgm-ez4vnk): `testPick` goes through the agents in the settings' "Agent and model" and puts Claude back, wants all four staged (`TOWER_AGENTS=staged`, the real `models.json`, `codex-models` and
 the like copied); `testLook` shoots New and the settings in a staged state (Codex picked and signed out, no Claude), `TOWER_NAME` names the pictures; `testPaid` goes through a paid chat's tasks (`TOWER_TASKS`).
 Tasks for money without money: `docs/engines.md`, "OpenRouter, trying it".
+`ContinueElsewhere` (UI; a used-up limit, hgm-g4z6fd): `testLook` (the buttons under the error, Antigravity's question, the question before a switch), `testTasks` (the list and the task's page), `testGo` (really goes on, with OpenCode Go; run it last).
+Wants `TOWER_AGENTS=staged`, `stage-tasks.py`, `limits.json` with Claude at 100% and the last turn of the chat with `"error": "You've hit your session limit · resets 3pm", "limit": true, "until": <ms>`; `TOWER_CHAT`, `TOWER_SHOTS`, `TOWER_RU=1`.
+On iOS 27 a question over a button has no Cancel: tap beside it.
+`TestSwitchLive` (`TOWER_SWITCH_LIVE=1`, `TOWER_PARITY_ONLY=long-1,mid`, `TOWER_PARITY_OUT=<dir>`; build it as `TestParity`, docs/parity.md) switches real agents on scratch projects, on cheap models: `long-*`, `tour-*`, `mid-*`, `task-*`, `back-*`, `models-*`. It spends the
+plans; `<dir>/result.txt` has a line for each check.

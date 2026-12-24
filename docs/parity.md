@@ -38,7 +38,9 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 | Web search | yes | yes | yes | yes |
 | Claude Code's skills, slash commands, hooks, MCP servers, plugins | yes, its own | no (11) | no (11) | no (11) |
 | Another model of the same agent | yes | yes | yes | yes |
-| To another agent and back, with the conversation | yes | yes | yes | yes |
+| To another agent and back, with the conversation (13) | yes | yes | yes | yes |
+| To another agent in the middle of an answer, and on from there (13) | yes | yes | yes | yes |
+| The limit runs out: another agent offered, goes on in one tap (13) | staged, to OpenCode | stand-in | stand-in | stand-in |
 | Project renamed, the conversation goes on | yes | yes | new | yes |
 | Work for another project: offered, moved | yes | new | new | new |
 | A new task in a long chat: a new session offered, started | yes | new | new | new |
@@ -68,6 +70,7 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 | The limit runs out in the middle | stand-in | stand-in | stand-in | stand-in |
 | Done by the chat's own model when nobody is named (12) | yes | stand-in | yes; paid: stand-in | stand-in |
 | What a paid task cost; the money runs out | - | - | stand-in (12) | - |
+| Begun by one agent, goes on with another from the same place (13) | yes | yes | yes | yes |
 | Signed out | not checked live | see `docs/engines.md` | see `docs/engines.md` | stand-in |
 
 ## Notes
@@ -88,6 +91,7 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 10. The code shows Codex's plan (`turn/plan/updated`) and the stand-in's tests pass; Luna, asked for a list, made none in two tries.
 11. They belong to Claude Code. The others have their own kinds, set up in their own programs; Hegemon neither gives nor hides them (MCP forms and links of Codex are declined). Not looked into further.
 12. hgm-ez4vnk: `docs/projects-list.md` (settings) and `docs/engines.md` ("Who does a task", "Tasks for money"). The real OpenCode against a stand-in of OpenRouter, no money spent; the default in a staged app and in unit tests, no real answer from each agent.
+13. hgm-g4z6fd: `docs/engines.md`, "Switching to another agent". `TestSwitchLive`, each agent both left and taken up at least once, but for a task begun by Antigravity (only taken up by it). A background command ends with the switch.
 
 Besides: **Google keeps Antigravity's conversations** (`docs/engines.md`), and since Planning and moving work are on for it too, `hegemon projects` there tells Google the names and descriptions of the user's projects.
 

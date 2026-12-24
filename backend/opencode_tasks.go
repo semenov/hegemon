@@ -162,10 +162,7 @@ func (c *Chat) ocOpen() (*ocServer, error) {
 		err := s.call("GET", "/api/session/"+c.meta.Session, nil, &ses)
 		if errors.As(err, &gone) && gone.code == 404 { // OpenCode has lost it: a new one, which gets the conversation as after a switch
 			log.Printf("chat %s: %v", c.meta.ID[:8], err)
-			c.meta.Session, c.meta.Started = "", false
-			if conv := c.handoffText(); c.meta.Handoff == "" && strings.TrimSpace(conv) != "" {
-				c.meta.Handoff = handoffNote("an earlier OpenCode session", conv)
-			}
+			c.sessionLost("OpenCode")
 		} else if err != nil {
 			return fail(fmt.Errorf("Couldn't go on with the OpenCode session: %v", err))
 		} else {

@@ -158,6 +158,19 @@ struct TaskList: View {
             .plainRow()
             autoSwitch.plainRow()
             if auto?.two != nil { AtOnce(chat: chat, run: run).plainRow() }
+            // All that wait for the chat's limit, and the chat with them.
+            if let store = chat.store, chat.todos.contains(where: { $0.limit == true && $0.chosen != true }), !store.moves(from: chat.meta.engine).isEmpty {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(tr("The \(chat.meta.agent) limit is used up. The chat and its tasks can go on with another agent, from where they are.", "Лимит \(chat.meta.agent) исчерпан. Чат и его задачи может продолжить другой агент, с того же места."))
+                        .font(.ui(14)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+                    ContinueOn(moves: store.moves(from: chat.meta.engine)) { chat.setModel($0.model) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .pageCard()
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("tasks.limit")
+                .plainRow()
+            }
             section(tr("Needs you", "Ждёт вас"), .needsYou)
             section(tr("In progress", "В работе"), .running)
             let next = chat.todos.filter { $0.status == .new }
@@ -334,8 +347,11 @@ private struct TaskDetails: View {
                     if let keys = t.with, !keys.isEmpty { TogetherTasks(chat: chat, keys: keys) }
                     if t.status == .needsYou || t.status == .done { worked(t) } else { words(t) }
                     if t.status == .new, !apart, let on = t.auto, t.go != true, t.answer == nil { auto(on) }
-                    // One that failed too: its limit or its money may be what's wrong.
-                    if t.status == .new || t.failed == true, !locked, let m = t.model, let store = chat.store { doer(t, m, store) }
+                    if let store = chat.store, let m = t.model {
+                        if t.limit == true, !apart { limited(t, store) }
+                        // One that failed too: its limit or its money may be what's wrong. One being done goes over from where it is.
+                        if t.status == .new || t.failed == true || t.running == true && store.moves != nil, !apart, t.starting != true { doer(t, m, store) }
+                    }
                     if t.status == .new, !apart, let on = t.readonly { readOnly(on, auto: t.auto != false, who: t.agent) }
                     if t.status == .new, !apart, t.readonly != true, (chat.meta.auto?.together ?? 1) > 1, let on = t.alone { goesAlone(on) }
                     TaskCommits(task: t)
@@ -445,6 +461,24 @@ private struct TaskDetails: View {
         .accessibilityIdentifier("task.readonly")
     }
 
+    /// Its agent's limit ran out: another can go on from the same place, with this task alone.
+    @ViewBuilder private func limited(_ t: Todo, _ store: AppStore) -> some View {
+        let others = store.moves(from: t.engine)
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(tr("The \(t.agent) limit is used up", "Лимит \(t.agent) исчерпан")).font(.ui(15.5, .semibold)).foregroundStyle(Theme.text)
+                Text(t.running == true ? tr("It goes on by itself once the limit is back. Or another agent goes on now: the steps, the files and the conversation stay.", "Продолжится сама, когда лимит обновится. Или сейчас продолжит другой агент: шаги, файлы и разговор сохранятся.")
+                     : tr("It starts by itself once the limit is back. Or another agent does it now.", "Начнётся сама, когда лимит обновится. Или сейчас её сделает другой агент."))
+                    .font(.ui(13)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+            }
+            ContinueOn(moves: others) { m in run { await chat.setTodoModel(id, m.model.isEmpty ? "default" : m.model) } }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .pageCard()
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("task.limit")
+    }
+
     /// Who does it, until it starts: the chat's model, unless another is named, by a word in the chat or here. One that was begun
     /// goes over with its conversation. OpenRouter's models are here too, marked: the user agreed to the money where they
     /// pick such a model themselves (Dec 24).
@@ -458,7 +492,8 @@ private struct TaskDetails: View {
         case .antigravity: tr("Antigravity, on your Google account.", "Antigravity, по вашему аккаунту Google.")
         case .claude: tr("Claude, on your Claude plan.", "Claude, по вашему плану Claude.")
         }
-        let note = !byChat ? who : t.chosen == true ? who + tr(" Picked for this task.", " Выбран для этой задачи.") : tr("As the chat. ", "Как в чате. ") + who
+        let moves = t.running == true ? tr(" Pick another, and it goes on from the same place.", " Выберите другого, и он продолжит с того же места.") : ""
+        let note = !byChat ? who : t.chosen == true ? who + tr(" Picked for this task.", " Выбран для этой задачи.") + moves : tr("As the chat. ", "Как в чате. ") + who + moves
         let now = !byChat ? model : t.chosen != true ? "chat" : t.engine == .claude ? "default" : model
         let set = { (m: String) in if m != now { run { await chat.setTodoModel(id, m) } } }
         let go = store.offered(.openCode).filter { ModelInfo.isGo($0.value) }

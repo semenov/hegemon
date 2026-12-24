@@ -157,7 +157,7 @@ func isFolder(path string) bool {
 // newOpencodeSession: opencode's session belongs to the folder it began in and can't follow it. A new
 // one gets the conversation, as after a switch of engines (handoff.go). Caller holds c.mu.
 func (c *Chat) newOpencodeSession(from string) {
-	if conv := c.handoffText(); c.meta.Handoff == "" && strings.TrimSpace(conv) != "" {
+	if conv := c.conversation(""); c.meta.Handoff == "" && conv != "" {
 		c.meta.Handoff = handoffNote("an earlier OpenCode session", conv)
 	}
 	if c.meta.Handoff != "" {

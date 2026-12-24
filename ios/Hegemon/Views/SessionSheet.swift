@@ -91,7 +91,7 @@ struct SessionSheet: View {
                     }
                     .menuOrder(.fixed)
                     .buttonStyle(.plain)
-                    .switchesEngine($switchTo) { chat.setModel($0) }
+                    .switchesEngine($switchTo, words: { chat.switchWords }) { chat.setModel($0) }
                     .accessibilityIdentifier("session.model")
                     divider
                     row(tr("Compact", "Сжать"), icon: "arrow.down.right.and.arrow.up.left", color: Theme.text,

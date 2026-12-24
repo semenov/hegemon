@@ -17,12 +17,7 @@
   Flash, GLM Flash, MiniMax Flash (opencode's most used on OpenRouter, Dec 9), DeepSeek Pro, Kimi Pro, appended to `GET /api/models` with `engine`): the history lives
   in each agent (a new chat's menu is two items, Claude › and OpenCode ›, the user asked). A
   chat's menu has its own engine's models and the other's in a submenu (the user asked, Dec 11;
-  `backend/handoff.go`): picking one is confirmed, then the other engine starts a session of its
-  own in the same folder, and the conversation since the last fresh start (from the last
-  compact's summary, the latest ~48k chars: messages, answers, a line per tool step) goes to it
-  as `meta.handoff`, a block before the next message (for Claude a separate text block, so its
-  echo still matches the user's text). Checked both ways: each knew a code word and a file the
-  other had made. `TOWER_SEND_SWITCH=<model>` in `TestSend`; `SwitchEngine` drives the menu (`testRussian`: in Russian, on a chat of its own, `TEST_RUNNER_TOWER_CHAT_RU`). opencode has no auto mode (fixed
+  `backend/handoff.go`): picking one is confirmed, then the other engine goes on, "Switching to another agent" below. `TOWER_SEND_SWITCH=<model>` in `TestSend`; `SwitchEngine` drives the menu (`testRussian`: in Russian, on a chat of its own, `TEST_RUNNER_TOWER_CHAT_RU`). opencode has no auto mode (fixed
   rules; out of the box `allow * *`), so sessions ask for shell and outside-the-folder steps and
   the gate decides as Claude's auto mode would: DeepSeek Flash on OpenRouter, ~0.8 s and
   $0.00005 a call, its cost added to the turn; what it won't allow, or can't decide, is an ask
@@ -197,16 +192,35 @@ codex-cli 0.153.4, the tasks with 0.180.0, which the chats pass on too.
   compact, to Claude and back with code words from both. The account is on ChatGPT's free plan: one window of 30 days instead of 5 hours and a
   week, so its ring counts that one. To try it again use a scratch project, then take its `[projects…]` lines out of `~/.codex/config.toml` and its threads out (`thread/delete`).
 
+### Switching to another agent
+
+hgm-g4z6fd (Dec 24, the user: "DeepSeek can't manage it and I want to switch, both the chat and the task"; "Claude's limit ran out, and the work should go on"). `backend/switching.go`, `backend/handoff.go`.
+
+- **What the new agent gets** (`handoffNote`, in `meta.Handoff`, a block before the next message): the latest compact's summary (up to 24k characters), the user's messages since then (16k) and the agent's answers in short (8k), the latest
+  80k whole: messages, answers, a line per tool step, the last results, what was chosen on cards, refused, planned, how turns ended, the tasks. **All of it** since the last fresh start is in `files/<chat>/conversation.md`, pictures in
+  `files/<chat>/pictures`, and the note says to look there. Before: 48k characters from the end, and the summary was the first to be dropped.
+- **Back to an agent the chat was on before** (`meta.Left`): its own session goes on, told only what was said since (`backNote`). Not after a fresh start, a moved folder or a transcript that's gone: then as a new one.
+- **In the middle of an answer** (`PATCH {model, go_on: true}`): what's being done is cut off and taken up by the new agent at once, with the message that was not answered and what was half done (`Cut`, as after a restart). Also after an answer
+  that ended on a limit. After the user's own Stop nothing goes on by itself. An older app sends no `go_on` and gets a switch as before.
+- **Background commands end** with the switch; the new agent is told right in the handoff which ones (told later, DeepSeek believed they still ran).
+- **Tasks**: those with no agent named go by the chat, the one being done too (`tasksFollow`, `moveRunning`): the same room, folder or copy, steps, and conversation (`meta.Handoff` of the room). Named ones stay, also when the name is the agent
+  the chat goes to. One that failed because the agent was signed out or had no money starts again. Another model of the same agent goes to them too, in the same session.
+- **One task alone**: "Who does it" on its page works while it's being done.
+- **A limit that ran out** (`Item.Limit`, `Todo.Limit`; `noteLimit`): the app offers the agents that are signed in and have limit left (`moves`, in the list push; `ContinueOn.swift`) under the error, over the task list and on the task's page. One tap; nothing
+  goes over by itself, and OpenRouter's paid models are never offered. Antigravity asks first, for Google keeps what it's told.
+- The question before a switch says all this in short with the counts (`ChatModel.switchWords`), the chat says it after (`tasksFollow`).
+- Tried live, both ways round all four (`TestSwitchLive`, `docs/testing.md`): a long chat with a compact, a picture and a file, the middle of work, a background command, tasks begun and waiting, models of one agent.
+
 ### Who does a task
 
 **The chat's model** (the user, Dec 24, hgm-ez4vnk: "yes, the same model everywhere"). Before that a chat on a paid OpenRouter model had its tasks done by
 DeepSeek on Go or by Claude, and a task without a model was Claude's; both silently. `modelFor` in `backend/codex_tasks.go` is the one place that decides.
 
 - **Stored** in `Todo.Model`: "" goes by the chat, whatever it's on when the task starts, so a chat switched meanwhile takes its waiting tasks along;
-  `default` is Claude named; anything else is that model named. Named ones stay when the chat is switched. A started or finished task keeps what it's really on ("" = Claude).
+  `default` is Claude named; anything else is that model named. Named ones stay when the chat is switched. One being done goes over too ("Switching to another agent"). A finished task keeps what it was really on ("" = Claude).
 - **Sent** to the app (`withDoer`): `model` is always the one it'll be done on, `chosen` says it was named, `cost` is dollars. `PATCH {model}` takes `chat` too. An older
   app sends "" for Claude, which in a chat on another agent is taken as Claude named.
-- Its agent signed out, or the limit is used up: the task waits or fails and says why; it never goes to another agent.
+- Its agent signed out, or the limit is used up: the task waits or fails and says why; it never goes to another agent by itself (after a limit the app offers others).
 - `--after` goes on as the one it continues; `--codex`, `--opencode`, `--claude`, `--antigravity` name an agent. No separate model for tasks, no model per project: the user turned both down.
 
 ### Tasks for money (OpenRouter)

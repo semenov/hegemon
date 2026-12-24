@@ -595,6 +595,7 @@ func (c *Chat) startTask(id string) {
 	aside, main := t.aside(), c.mainDir()
 	r.mu.Lock()
 	back := t.Sent && r.meta.Started
+	handed := t.Sent && !back && r.meta.Handoff != "" // begun by another agent, whose conversation it gets
 	opened, was := r.meta.ReadOnly && !aside, r.meta.Copy
 	r.meta.Task = id
 	r.mu.Unlock()
@@ -676,7 +677,10 @@ func (c *Chat) startTask(id string) {
 		}
 	}
 	if !strings.HasPrefix(in.Text, "/") { // nothing may go before a command
-		in.note = autoNote(now, back, opened, w, more, own)
+		in.note = autoNote(now, back, handed, opened, w, more, own)
+		if job.Merge == mergeNow && w != nil {
+			in.note += "\n\n<hegemon-note>\nIt's this task's turn to merge, and nobody else can until you report. " + mergeText(*w) + "\n</hegemon-note>"
+		}
 	}
 	if status, resp := r.send(in); status != 200 {
 		c.sendFailed(id, status, resp)
@@ -817,11 +821,12 @@ Only if no other task could go on here either (the project is broken and you can
 
 Then end your turn.`
 
-// autoNote goes with a task. back: into the session where it was worked on before; opened: that session
+// autoNote goes with a task. back: into the session where it was worked on before; handed: into a new one that takes
+// over from another agent, with its conversation; opened: that session
 // couldn't write to the project until now; w: the copy it works in, or nil; more: the other tasks it does or
 // may take along (together.go);
 // own: the project's rules.
-func autoNote(t Todo, back, opened bool, w *workplace, more string, own projectRules) string {
+func autoNote(t Todo, back, handed, opened bool, w *workplace, more string, own projectRules) string {
 	s := keyNote(t) + "The user put this task aside on " + time.UnixMilli(t.Created).Format("Jan 2, 15:04") + "; the project may have changed since then."
 	switch {
 	case t.Reopened && t.Answer != "" && back:
@@ -834,6 +839,17 @@ func autoNote(t Todo, back, opened bool, w *workplace, more string, own projectR
 		s += ". Go on with it from where it stopped."
 	case back:
 		s = "The task " + t.Key + " of this session was stopped and is taken up again now. Go on from where it stopped."
+	case handed && t.Reopened && t.Answer != "":
+		s = "The task " + t.Key + " was finished by another agent, whose conversation is above, and the user has something to add: the last part of the message below, after the task's text. Do that; the rest is done."
+	case handed && t.Answer != "":
+		s = "The task " + t.Key + " was begun by another agent, whose conversation is above; you take it over. Go on from where it stopped. The message below is the task as the user gave it"
+		if t.Asked != "" {
+			s += fmt.Sprintf(", and after it their answer to what was asked (%q).", clip(oneLine(theQuestion(t.Asked)), 600))
+		} else {
+			s += ", and after it what they add."
+		}
+	case handed:
+		s = "The task " + t.Key + " was begun by another agent, whose conversation is above; you take it over. Go on from where it stopped, don't begin anew: its commits, its files and the steps it logged stay (hegemon task show " + t.Key + "). The message below is the task as the user gave it, whole."
 	case t.Follows && t.Ready:
 		s += " It continues the work of this session."
 	case t.Answer != "" && t.Asked != "":
@@ -851,14 +867,14 @@ func autoNote(t Todo, back, opened bool, w *workplace, more string, own projectR
 	}
 	if w != nil && w.Dir != "" {
 		s += "\n\n" + w.note()
-		if back {
+		if back || handed {
 			s += " Meanwhile " + w.Base + " may have moved on (git log), and this may not be the folder you worked in before: use the paths given here."
 		}
 	} else if w != nil && w.Resumed {
 		s += "\n\nYou work in the project's folder itself now, not in a copy: " + w.Main + ". Your earlier work on this task is on the branch " + w.Branch + w.whereBranch() + ": bring it in from there (a commit \"" + wipSubject + "\" at its end is what wasn't committed; don't keep it as it is), and delete the branch once everything of it is in."
-	} else if back && t.ReadOnly {
+	} else if (back || handed) && t.ReadOnly {
 		s += " Meanwhile the project may have changed: look again before you rely on what you remember."
-	} else if back {
+	} else if back || handed {
 		s += " Meanwhile other tasks may have been done in this folder: look at what changed (git log, git status) before you rely on what you remember, take up your unfinished work from where you put it, and merge."
 	}
 	if t.Brief != "" {

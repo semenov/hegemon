@@ -24,6 +24,7 @@ type Cut struct {
 	Queued     []string `json:"queued,omitempty"`     // messages not taken yet
 	Background []string `json:"background,omitempty"` // what ran in the background, by name
 	Fresh      bool     `json:"fresh,omitempty"`      // a new session was to start after the turn
+	To         string   `json:"to,omitempty"`         // cut off not by a stop but by a switch to this model (switching.go)
 }
 
 // A server that comes back later than this (the Mac was off) leaves things as they are: the user has
@@ -43,43 +44,7 @@ func (c *Chat) noteCut() {
 	}
 	was := c.meta.Cut
 	c.meta.Cut = nil
-	cut := Cut{At: time.Now().UnixMilli()}
-	for _, id := range c.queued {
-		// In a task's conversation the queue says its own words again; the user's are only here.
-		if it := c.item(id); it != nil && (!c.isRoom() || it.From == "") {
-			cut.Queued = append(cut.Queued, id)
-		}
-	}
-	if c.busy() && c.state.Activity != "Stopping…" { // else the user has just stopped it
-		cut.Turn = len(c.queued) == 0
-		began := false
-		for i := len(c.items) - 1; i >= 0 && c.items[i].Kind != "turn" && c.items[i].Kind != "fresh"; i-- {
-			switch it := c.items[i]; it.Kind {
-			case "user":
-				if it.State != "sent" {
-					continue
-				}
-				if strings.TrimSpace(it.Text) == "/compact" { // nothing to go on with: done anew
-					cut.Turn, cut.Queued = false, append([]string{it.ID}, cut.Queued...)
-				} else {
-					cut.Turn, cut.Early = true, !began
-					if it.From == fromRestart && !began { // cut off again: what was there before the first time?
-						continue
-					}
-				}
-			case "text", "tool", "thinking":
-				cut.Turn, began = true, began || it.Kind != "thinking"
-				continue
-			default:
-				continue
-			}
-			break
-		}
-	}
-	cut.Fresh = c.freshTask != ""
-	for _, b := range c.state.Background {
-		cut.Background = append(cut.Background, b.name())
-	}
+	cut := c.underWay()
 	if was != nil && c.isRoom() { // stopped again before the queue took it up
 		cut.Turn = cut.Turn || was.Turn
 		cut.Background = append(was.Background, cut.Background...)
@@ -89,8 +54,66 @@ func (c *Chat) noteCut() {
 	}
 }
 
+// underWay is what the chat has going now. Caller holds c.mu.
+func (c *Chat) underWay() Cut {
+	cut := Cut{At: time.Now().UnixMilli()}
+	for _, id := range c.queued {
+		// In a task's conversation the queue says its own words again; the user's are only here.
+		if it := c.item(id); it != nil && (!c.isRoom() || it.From == "") {
+			cut.Queued = append(cut.Queued, id)
+		}
+	}
+	if c.busy() && c.state.Activity != "Stopping…" { // else the user has just stopped it
+		cut.Turn = len(c.queued) == 0
+		c.whatWasCut(&cut, len(c.items))
+	}
+	cut.Fresh = c.freshTask != ""
+	for _, b := range c.state.Background {
+		cut.Background = append(cut.Background, b.name())
+	}
+	return cut
+}
+
+// whatWasCut looks at the answer that ends before the item at end: whether anything was done yet about the
+// message. Caller holds c.mu.
+func (c *Chat) whatWasCut(cut *Cut, end int) {
+	failed := ""
+	if end < len(c.items) {
+		failed = c.items[end].Error
+	}
+	began := false
+	for i := end - 1; i >= 0 && c.items[i].Kind != "turn" && c.items[i].Kind != "fresh"; i-- {
+		switch it := c.items[i]; it.Kind {
+		case "user":
+			if it.State != "sent" {
+				continue
+			}
+			if strings.TrimSpace(it.Text) == "/compact" { // nothing to go on with: done anew
+				cut.Turn, cut.Queued = false, append([]string{it.ID}, cut.Queued...)
+			} else {
+				cut.Turn, cut.Early = true, !began
+				if (it.From == fromRestart || it.From == fromSwitch) && !began { // cut off again: what was there before the first time?
+					continue
+				}
+			}
+		case "text", "tool", "thinking":
+			if it.Kind == "text" && failed != "" && strings.TrimSpace(it.Text) == failed {
+				continue // Claude Code says a limit as an answer too
+			}
+			cut.Turn, began = true, began || it.Kind != "thinking"
+			continue
+		default:
+			continue
+		}
+		break
+	}
+}
+
 // note is for a chat; in a task's conversation (task) nobody is there to ask.
 func (k *Cut) note(task bool) string {
+	if k.To != "" {
+		return k.switchNote(task)
+	}
 	var s string
 	switch {
 	case k.Turn && k.Early && !task: // told it was cut off in its work, DeepSeek did by itself what belongs in a task
@@ -111,6 +134,26 @@ func (k *Cut) note(task bool) string {
 	}
 	if k.Fresh {
 		s += " The new session you asked for with `hegemon fresh` was called off by it: ask for it again if it's still right."
+	}
+	return "<hegemon-note>\nThis is from the app. " + s + "\n</hegemon-note>"
+}
+
+// switchNote is note for the model that takes over.
+func (k *Cut) switchNote(task bool) string {
+	var s string
+	switch {
+	case k.Turn && k.Early && !task:
+		s = "The user moved this chat to you before anything was done about their last message. Take that message as if it had just come, by the same rules as any other: work that belongs in a task goes into a task. Don't mention the switch."
+	case k.Turn:
+		s = "The user moved this work to you in the middle: the conversation above ends where it was cut off. Go on from there. A command that ran then was cut off too: look at what's there (git status, the files) and check what came of it before you run it again."
+		if !task {
+			s += " If the user was being asked something, ask again. Work they asked for that belongs in a task and isn't in one yet goes into a task now, as always."
+		}
+	case len(k.Background) == 0:
+		return ""
+	}
+	if len(k.Background) > 0 {
+		s += " This ran in the background and was ended: " + strings.Join(k.Background, "; ") + ". Look at what came of it, and start again what is still needed."
 	}
 	return "<hegemon-note>\nThis is from the app. " + s + "\n</hegemon-note>"
 }
@@ -164,8 +207,8 @@ func (c *Chat) goOn() {
 			}
 		}
 	}
-	if room && c.meta.Started && len(again) == 0 && cut.note(true) != "" {
-		c.meta.Cut = &Cut{At: cut.At, Turn: cut.Turn, Background: cut.Background} // told with the next message, the queue's (takeCut)
+	if room && (c.meta.Started || cut.To != "") && len(again) == 0 && cut.note(true) != "" {
+		c.meta.Cut = &Cut{At: cut.At, Turn: cut.Turn, Background: cut.Background, To: cut.To} // told with the next message, the queue's (takeCut)
 	}
 	c.writeLocked() // whatever comes of it, it isn't tried twice
 	c.mu.Unlock()
@@ -177,8 +220,11 @@ func (c *Chat) goOn() {
 			return
 		}
 		again = []messageIn{{Text: "Go on.", From: fromRestart, noLong: true}}
+		if cut.To != "" {
+			again[0].From = fromSwitch
+		}
 	}
-	log.Printf("chat %s: going on after the restart (cut off: %v, messages to send again: %d, in the background: %d)", c.meta.ID[:8], cut.Turn, len(cut.Queued), len(cut.Background))
+	log.Printf("chat %s: going on (cut off: %v, messages to send again: %d, in the background: %d)", c.meta.ID[:8], cut.Turn, len(cut.Queued), len(cut.Background))
 	for i, in := range again {
 		if i == 0 && !strings.HasPrefix(strings.TrimSpace(in.Text), "/") {
 			in.note = cut.note(room)
@@ -187,7 +233,7 @@ func (c *Chat) goOn() {
 			in.note = strings.TrimSpace(in.note + "\n\n" + userNote)
 		}
 		if status, resp := c.send(in); status != 200 {
-			log.Printf("chat %s: couldn't go on after the restart: %v", c.meta.ID[:8], resp)
+			log.Printf("chat %s: couldn't go on with what was cut off: %v", c.meta.ID[:8], resp)
 		}
 	}
 }

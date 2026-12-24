@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -36,77 +37,20 @@ func TestParity(t *testing.T) {
 	if model == "" {
 		t.Skip("TOWER_PARITY=<model> goes through the features with a real agent")
 	}
-	emptyState(t)
-	t.Setenv("OPENROUTER_API_KEY", "none")
-	t.Setenv("OPENCODE_CONFIG_CONTENT", `{"provider":{"openrouter":{"options":{"apiKey":"none","baseURL":"http://127.0.0.1:9/v1"}}}}`)
-	home, _ := os.MkdirTemp("", "hegemon-parity")
-	l := &lab{t: t, model: model, home: realPath(home), out: envOr("TOWER_PARITY_OUT", home+"-out")}
-	os.MkdirAll(l.out, 0o755)
-	bin := filepath.Join(l.home, ".bin")
-	os.MkdirAll(bin, 0o755)
-	if b, err := exec.Command("go", "build", "-o", filepath.Join(bin, "hegemon"), ".").CombinedOutput(); err != nil {
-		t.Fatalf("%s", b)
-	}
-	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
-	for _, f := range []string{".zprofile", ".zshrc"} { // Codex runs commands in a login shell
-		os.WriteFile(filepath.Join(bin, f), []byte("export PATH="+bin+":$PATH\n"), 0o644)
-	}
-	t.Setenv("ZDOTDIR", bin)
-	testCommand = filepath.Join(bin, "hegemon")
-	t.Setenv("TOWER_STATE", stateDir) // for `hegemon secret`, which reads it by itself
-	conf()
-	was := cfg
-	cfg.ProjectsDir = l.home
-	go serveLocal(socketPath())
-	go serveMail()
-	go autoLoop()
-	go watchBackground()
-	onNotify = func(n pushNote) {
-		l.mu.Lock()
-		l.pushes = append(l.pushes, n)
-		l.mu.Unlock()
-	}
-	switch engineOf(model) {
-	case engineCodex:
-		refreshCodex()
-	case engineOpenCode:
-		if err := refreshGo(true); err != nil {
-			t.Fatal(err)
-		}
-	case engineAntigravity:
-		if err := refreshAntigravity(); err != nil {
-			t.Fatal(err)
-		}
-	}
-	t.Cleanup(func() {
-		for _, c := range append(allChats(), openRooms()...) {
-			c.mu.Lock()
-			c.deleted = true
-			if c.proc != nil {
-				c.proc.stop()
-			}
-			c.letGo()
-			c.mu.Unlock()
-		}
-		time.Sleep(2 * time.Second)
-		if s := ocRunning(); s != nil {
-			s.stop()
-			<-s.gone
-		}
-		if s := cxRunning(); s != nil {
-			s.stop()
-		}
-		cfg, onNotify, testCommand = was, nil, ""
-		os.RemoveAll(home)
-	})
-
+	l := liveLab(t, os.Getenv("TOWER_PARITY_OUT"), model)
 	only := strings.FieldsFunc(os.Getenv("TOWER_PARITY_ONLY"), func(r rune) bool { return r == ',' })
-	room := make(chan struct{}, 3)
+	n := 3
 	if engineOf(model) == engineAntigravity {
-		room = make(chan struct{}, 2) // Google's terms: nothing in quick succession
+		n = 2 // Google's terms: nothing in quick succession
 	}
+	l.run(parityProbes, only, n)
+}
+
+// run goes through the probes, n at once, and writes what came of them.
+func (l *lab) run(probes []parityProbe, only []string, n int) {
+	room := make(chan struct{}, n)
 	var wg sync.WaitGroup
-	for _, p := range parityProbes {
+	for _, p := range probes {
 		if len(only) > 0 && !slices.Contains(only, p.name) {
 			continue
 		}
@@ -138,7 +82,77 @@ func TestParity(t *testing.T) {
 	slices.Sort(l.lines)
 	text := strings.Join(l.lines, "\n") + "\n"
 	os.WriteFile(filepath.Join(l.out, "result.txt"), []byte(text), 0o644)
-	t.Logf("%s\n%s", l.out, text)
+	l.t.Logf("%s\n%s", l.out, text)
+}
+
+// liveLab is a scratch state and a folder of projects for real agents.
+func liveLab(t *testing.T, out string, models ...string) *lab {
+	emptyState(t)
+	t.Setenv("OPENROUTER_API_KEY", "none")
+	t.Setenv("OPENCODE_CONFIG_CONTENT", `{"provider":{"openrouter":{"options":{"apiKey":"none","baseURL":"http://127.0.0.1:9/v1"}}}}`)
+	home, _ := os.MkdirTemp("", "hegemon-parity")
+	l := &lab{t: t, model: models[0], home: realPath(home), out: cmp.Or(out, home+"-out")}
+	os.MkdirAll(l.out, 0o755)
+	bin := filepath.Join(l.home, ".bin")
+	os.MkdirAll(bin, 0o755)
+	if b, err := exec.Command("go", "build", "-o", filepath.Join(bin, "hegemon"), ".").CombinedOutput(); err != nil {
+		t.Fatalf("%s", b)
+	}
+	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
+	for _, f := range []string{".zprofile", ".zshrc"} { // Codex runs commands in a login shell
+		os.WriteFile(filepath.Join(bin, f), []byte("export PATH="+bin+":$PATH\n"), 0o644)
+	}
+	t.Setenv("ZDOTDIR", bin)
+	testCommand = filepath.Join(bin, "hegemon")
+	t.Setenv("TOWER_STATE", stateDir) // for `hegemon secret`, which reads it by itself
+	conf()
+	was := cfg
+	cfg.ProjectsDir = l.home
+	go serveLocal(socketPath())
+	go serveMail()
+	go autoLoop()
+	go watchBackground()
+	onNotify = func(n pushNote) {
+		l.mu.Lock()
+		l.pushes = append(l.pushes, n)
+		l.mu.Unlock()
+	}
+	for _, model := range models {
+		switch engineOf(model) {
+		case engineCodex:
+			refreshCodex()
+		case engineOpenCode:
+			if err := refreshGo(true); err != nil {
+				t.Fatal(err)
+			}
+		case engineAntigravity:
+			if err := refreshAntigravity(); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	t.Cleanup(func() {
+		for _, c := range append(allChats(), openRooms()...) {
+			c.mu.Lock()
+			c.deleted = true
+			if c.proc != nil {
+				c.proc.stop()
+			}
+			c.letGo()
+			c.mu.Unlock()
+		}
+		time.Sleep(2 * time.Second)
+		if s := ocRunning(); s != nil {
+			s.stop()
+			<-s.gone
+		}
+		if s := cxRunning(); s != nil {
+			s.stop()
+		}
+		cfg, onNotify, testCommand = was, nil, ""
+		os.RemoveAll(home)
+	})
+	return l
 }
 
 type lab struct {
@@ -555,11 +569,13 @@ func about(t *Todo) string {
 
 var taskLine2 = regexp.MustCompile(`(?m)^Task: hgm-\w+`)
 
-var parityProbes = []struct {
+type parityProbe struct {
 	name  string
 	alone bool
 	run   func(x *probe)
-}{
+}
+
+var parityProbes = []parityProbe{
 	{"answer", false, func(x *probe) {
 		name, dir := x.project("")
 		c := x.start(name, "Посмотри app.py и в двух-трёх предложениях объясни, что делают его функции и верно ли считает discount. Ничего не меняй и не добавляй задач. В конце дай ссылку на этот файл.", messageIn{})

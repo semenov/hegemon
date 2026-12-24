@@ -56,7 +56,7 @@ final class SwitchEngine: XCTestCase {
         XCTAssertFalse(app.buttons["OpenRouter"].exists)
         app.buttons["OpenCode"].firstMatch.tap()
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'DeepSeek Flash'")).firstMatch.tap()
-        let ask = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'OpenCode начнёт свою сессию'")).firstMatch
+        let ask = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'получит этот разговор'")).firstMatch
         XCTAssertTrue(ask.waitForExistence(timeout: 5))
         shot("ru-switch2")
         app.buttons["Переключить"].tap()

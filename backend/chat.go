@@ -59,6 +59,7 @@ type Item struct {
 	Turns      int     `json:"turns,omitempty"`   // fresh: the answers of the session before it
 	Error      string  `json:"error,omitempty"`
 	Until      int64   `json:"until,omitempty"` // with Error: when the limit it ran into resets, unix seconds
+	Limit      bool    `json:"limit,omitempty"` // with Error: a limit is used up, another agent could go on (moves)
 }
 
 type Event struct {
@@ -129,6 +130,9 @@ type ChatMeta struct {
 	// unread.go): a chat answered after it was read is unread.
 	// The conversation so far for the next message, after a switch to the other engine (handoff.go).
 	Handoff string `json:"handoff,omitempty"`
+	// The sessions of the agents it was on before, by agent, and the notice of the last switch (switching.go).
+	Left   map[string]leftSession `json:"left,omitempty"`
+	Joined string                 `json:"joined,omitempty"`
 	// The revision of our system prompt Claude's session knows (promptRev, replies.go).
 	PromptRev int `json:"prompt_rev,omitempty"`
 	// Where the chat's folder was when Claude's session last heard of it, if it moved since (moved.go).
@@ -583,8 +587,15 @@ func (c *Chat) emitState() {
 	c.emit(Event{Op: "state", State: &st})
 }
 
-func (c *Chat) emitMeta() {
+// metaForApp is without what only the server needs, and may be long.
+func (c *Chat) metaForApp() ChatMeta {
 	m := c.meta
+	m.Handoff, m.Left, m.TasksTold = "", nil, ""
+	return m
+}
+
+func (c *Chat) emitMeta() {
+	m := c.metaForApp()
 	c.emit(Event{Op: "meta", Meta: &m})
 	listChanged()
 }
@@ -635,7 +646,7 @@ func (c *Chat) writeLocked() {
 }
 
 func (c *Chat) summary() Summary {
-	s := Summary{ChatMeta: c.meta, Status: c.state.Status, Activity: c.state.Activity, ActivityRu: c.state.ActivityRu, Running: c.proc != nil}
+	s := Summary{ChatMeta: c.metaForApp(), Status: c.state.Status, Activity: c.state.Activity, ActivityRu: c.state.ActivityRu, Running: c.proc != nil}
 	s.Unread = c.state.Status == "idle" && c.meta.AnsweredAt > c.meta.ReadAt
 	s.Background = len(c.state.Background)
 	s.Todos = len(c.todos)
@@ -721,7 +732,7 @@ func (c *Chat) snapshot() []byte {
 	for {
 		data, _ := json.Marshal(map[string]any{
 			"t": "snap", "chat": c.meta.ID, "seq": c.seq, "items": items,
-			"state": c.stateCopy(), "meta": c.meta, "todos": c.todoList(), "done_todos": c.doneList(),
+			"state": c.stateCopy(), "meta": c.metaForApp(), "todos": c.todoList(), "done_todos": c.doneList(),
 			"earlier": countMessages(c.items[:len(c.items)-len(items)]),
 		})
 		// Compressed it is far smaller, but stay well under the relay's 4 MB per frame anyway.

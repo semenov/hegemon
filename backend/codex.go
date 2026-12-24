@@ -550,10 +550,7 @@ func (c *Chat) cxOpen() (*cxServer, error) {
 		if err != nil && strings.Contains(err.Error(), "no rollout found") {
 			// Codex has lost it: a new thread, which gets the conversation as after a switch.
 			log.Printf("chat %s: codex: %v", c.meta.ID[:8], err)
-			c.meta.Session, c.meta.Started = "", false
-			if conv := c.handoffText(); c.meta.Handoff == "" && strings.TrimSpace(conv) != "" {
-				c.meta.Handoff = handoffNote("an earlier Codex session", conv)
-			}
+			c.sessionLost("Codex")
 			delete(p, "threadId")
 			delete(p, "excludeTurns")
 		} else if err != nil {

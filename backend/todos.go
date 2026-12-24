@@ -72,6 +72,8 @@ type Todo struct {
 	Runs    []TaskRun    `json:"runs,omitempty"`    // each go at it
 	// For the app, never saved: while it's being done, it waits till then (unix ms) for a limit or after an error.
 	Until int64 `json:"until,omitempty"`
+	// The same: what holds it is a used-up limit of the agent that does it.
+	Limit bool `json:"limit,omitempty"`
 	// The same: "waits" for its turn to merge, or has it, "now" (copies.go).
 	Merge string `json:"merge,omitempty"`
 	// What its conversation left running in the background, for the app; never saved.
@@ -127,10 +129,13 @@ func (c *Chat) todoList() []Todo {
 		if t.Running {
 			out[i].Background = roomBackground(t.Room)
 			j, _ := c.auto().lead(t.ID)
-			if j.Until > time.Now().UnixMilli() {
+			if j.Until > time.Now().UnixMilli() && (j.Sent || j.Err != "") { // else it's on its way to another agent
 				out[i].Until = j.Until
+				out[i].Limit = isLimit(j.Err)
 			}
 			out[i].Merge = j.Merge
+		} else if t.Skipped == "" && t.Waits == "" && (t.Auto || t.asked()) {
+			_, out[i].Limit = limitOf(out[i].Model)
 		}
 	}
 	return out
@@ -261,7 +266,7 @@ func editTodo(id string, body json.RawMessage) (int, any) {
 	if i < 0 {
 		return 404, errBody("No such task")
 	}
-	if c.todos[i].Running {
+	if c.todos[i].Running && (in.Model == nil || in.Text != nil || in.Follows != nil || in.Auto != nil || in.ReadOnly != nil || in.Alone != nil) {
 		return 409, errBody(c.withDoer(c.todos[i]).by() + " is working on this task")
 	}
 	if in.Model != nil && *in.Model != "" && *in.Model != claudeNamed && *in.Model != byChat && engineOf(*in.Model) == "" {
@@ -289,6 +294,22 @@ func editTodo(id string, body json.RawMessage) (int, any) {
 			m = ""
 		} else if m == "" && c.meta.Engine != "" { // "Claude", from an app that couldn't yet leave it to the chat
 			m = claudeNamed
+		}
+		t := c.todos[i]
+		t.Model = m
+		if t.Running { // it goes on from where it is, with what's done in the same session
+			if j, on := c.auto().lead(t.ID); on && j.Report != "" {
+				return 409, errBody("It has just reported: look again in a moment")
+			}
+			if err := c.moveRunning(t.ID, c.goesBy(t)); err != nil {
+				return 409, errBody(err.Error())
+			}
+			for _, id := range c.together(t.ID) {
+				c.todos[c.todoAt(id)].Model = m
+			}
+		} else if t.Failed && agentsFault(t.Skipped) && payer(c.goesBy(t)) != payer(c.modelFor(c.todos[i])) {
+			c.todos[i].Model = m
+			c.unblock(i) // what it lacked was its agent's
 		}
 		c.todos[i].Model = m
 	}

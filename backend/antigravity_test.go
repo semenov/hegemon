@@ -327,7 +327,7 @@ func TestAntigravity(t *testing.T) {
 	if status, resp := func() (int, any) {
 		c.mu.Lock()
 		defer c.mu.Unlock()
-		return c.switchEngine("sonnet", "Sonnet")
+		return c.changeModel("sonnet", false)
 	}(); status != 200 || c.ag.p != nil || !strings.Contains(c.meta.Handoff, "Once more") {
 		t.Errorf("the switch to Claude: %d %v", status, resp)
 	}

@@ -409,10 +409,7 @@ func (c *Chat) agOpen() (*agProc, error) {
 		if errors.As(err, &e) && (e.Code == -32002 || strings.Contains(e.Message, "Session not found")) && !made {
 			// Antigravity has lost it: a new one, which gets the conversation as after a switch.
 			log.Printf("chat %s: antigravity: %v", c.meta.ID[:8], err)
-			c.meta.Session, c.meta.Started = "", false
-			if conv := c.handoffText(); c.meta.Handoff == "" && strings.TrimSpace(conv) != "" {
-				c.meta.Handoff = handoffNote("an earlier Antigravity session", conv)
-			}
+			c.sessionLost("Antigravity")
 			continue
 		} else if err != nil {
 			return fail(cantGoOn, err)

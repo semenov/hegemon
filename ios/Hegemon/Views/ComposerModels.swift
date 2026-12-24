@@ -63,6 +63,7 @@ struct ModelChoices: View {
         // The default is no model ("" for the Mac).
         let chosen = model.isEmpty ? "default" : model
         let now = Engine(chosen)
+        let waits = busy && store.moves == nil // a server from before a chat at work could go over
         let offered = Engine.allCases.filter { !store.offered($0).isEmpty }
         if new {
             // First the engine, then its model (the user asked for two items).
@@ -72,13 +73,13 @@ struct ModelChoices: View {
         } else {
             EngineModels(models: store.offered(now)) { item($0, chosen) }
             ForEach(offered.filter { $0 != now }) { e in
-                Menu(busy ? e.name + tr(" · once it stops", " · когда остановится") : e.name) {
+                Menu(waits ? e.name + tr(" · once it stops", " · когда остановится") : e.name) {
                     EngineModels(models: store.offered(e)) { x in Button { ask(x) } label: {
                         Text(x.value == "default" ? tr("Default", "По умолчанию") : x.displayName)
                         if x.openCode, let d = Self.note(x) { Text(d) }
                     } }
                 }
-                .disabled(busy)
+                .disabled(waits)
             }
         }
     }
@@ -110,14 +111,28 @@ extension Composer {
 
 extension View {
     /// Asks before a chat goes over to another engine's model, then sets it.
-    func switchesEngine(_ to: Binding<ModelInfo?>, set: @escaping (String) -> Void) -> some View {
-        modifier(EngineSwitch(to: to, set: set))
+    /// `words`: what of the chat goes over (`ChatModel.switchWords`).
+    func switchesEngine(_ to: Binding<ModelInfo?>, words: @escaping () -> String, set: @escaping (String) -> Void) -> some View {
+        modifier(EngineSwitch(to: to, words: words, set: set))
     }
 }
 
 private struct EngineSwitch: ViewModifier {
     @Binding var to: ModelInfo?
+    let words: () -> String
     let set: (String) -> Void
+
+    /// Whose limits or money it takes.
+    private var plan: String {
+        guard let x = to else { return "" }
+        switch x.on {
+        case .codex: return tr("It uses your ChatGPT plan.", "Расходуются лимиты вашего плана ChatGPT.")
+        case .antigravity: return tr("It uses your Google account's limits. ", "Расходуются лимиты вашего аккаунта Google. ") + Engine.googleKeeps
+        case .openCode: return ModelInfo.isGo(x.value) ? tr("It uses your OpenCode Go plan.", "Расходуются лимиты подписки OpenCode Go.")
+            : tr("It's paid from your OpenRouter balance, the tasks too.", "Оплачивается с баланса OpenRouter, задачи тоже.")
+        case .claude: return tr("It uses your Claude plan.", "Расходуются лимиты вашего плана Claude.")
+        }
+    }
 
     private var title: String {
         guard let x = to else { return "" }
@@ -135,15 +150,7 @@ private struct EngineSwitch: ViewModifier {
             }
             Button(tr("Cancel", "Отмена"), role: .cancel) { to = nil }
         } message: {
-            Text(to?.on == .codex
-                 ? tr("Codex starts its own session, in the same folder. This conversation goes to it with your next message; it uses your ChatGPT plan.", "Codex начнёт свою сессию в той же папке. Этот разговор перейдёт к нему со следующим сообщением; расходуются лимиты вашего плана ChatGPT.")
-                 : to?.on == .antigravity
-                 ? tr("Antigravity starts its own session, in the same folder. This conversation goes to it with your next message; it uses your Google account's limits. ", "Antigravity начнёт свою сессию в той же папке. Этот разговор перейдёт к нему со следующим сообщением; расходуются лимиты вашего аккаунта Google. ") + Engine.googleKeeps
-                 : ModelInfo.isGo(to?.value ?? "")
-                 ? tr("OpenCode starts its own session, in the same folder. This conversation goes to it with your next message; it uses your OpenCode Go plan.", "OpenCode начнёт свою сессию в той же папке. Этот разговор перейдёт к нему со следующим сообщением; расходуются лимиты подписки OpenCode Go.")
-                 : to?.openCode == true
-                 ? tr("OpenCode starts its own session, in the same folder. This conversation goes to it with your next message; it's paid from your OpenRouter balance.", "OpenCode начнёт свою сессию в той же папке. Этот разговор перейдёт к нему со следующим сообщением; оплачивается с баланса OpenRouter.")
-                 : tr("Claude starts its own session, in the same folder. This conversation goes to it with your next message.", "Claude начнёт свою сессию в той же папке. Этот разговор перейдёт к нему со следующим сообщением."))
+            Text(to == nil ? "" : words() + "\n\n" + plan)
         }
     }
 }

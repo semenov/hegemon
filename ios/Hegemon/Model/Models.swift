@@ -93,6 +93,8 @@ struct Item: Codable, Identifiable, Equatable, Sendable {
     var error: String?
     /// turn, with an error: when the limit it ran into resets (OpenCode Go's), unix seconds.
     var until: Double?
+    /// turn, with an error: a used-up limit, so another agent could go on (ContinueOn.swift).
+    var limit: Bool?
     /// compact: what Claude remembers from before, its own summary.
     var summary: String?
     /// tool: run in the background (a command or an agent), and how that went.
@@ -103,7 +105,7 @@ struct Item: Codable, Identifiable, Equatable, Sendable {
     var todo: Todo?
 
     enum CodingKeys: String, CodingKey {
-        case id, kind, title, text, state, ts, images, files, secrets, from, chat, tool, input, result, pictures, parent, answer, error, until, summary, turns, bg, todo, session
+        case id, kind, title, text, state, ts, images, files, secrets, from, chat, tool, input, result, pictures, parent, answer, error, until, limit, summary, turns, bg, todo, session
         case titleRu = "title_ru", toolId = "tool_id", inputRaw = "input_raw", requestId = "request_id"
         case durationMs = "duration_ms", costUsd = "cost_usd"
     }
@@ -250,6 +252,8 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
     var running: Bool?
     /// Meanwhile it waits till then (unix ms) for a limit, or after an error.
     var until: Double?
+    /// It waits for a used-up limit of the agent that does it.
+    var limit: Bool?
     /// It changes nothing in the project's files: done beside the others, in a session that can't write
     /// there (backend/lanes.go). Nil from a server before Dec 24.
     var readonly: Bool?
@@ -583,7 +587,7 @@ struct CodexLimits: Codable, Equatable, Sendable {
 
 /// Pushed by the Mac.
 struct PushHeader: Decodable { let t: String; let chat: String? }
-struct ListPush: Decodable { let chats: [ChatSummary]; let limits: Limits?; let balance: Balance?; let codex: CodexLimits?; let go: CodexLimits?; let antigravity: CodexLimits?; let agents: [AgentInfo]?; let models: String?; let settings: ServerSettings?; let start: StartsOn?; let tasks: [TaskRow]? }
+struct ListPush: Decodable { let chats: [ChatSummary]; let limits: Limits?; let balance: Balance?; let codex: CodexLimits?; let go: CodexLimits?; let antigravity: CodexLimits?; let agents: [AgentInfo]?; let models: String?; let settings: ServerSettings?; let start: StartsOn?; let moves: [Move]?; let tasks: [TaskRow]? }
 
 /// A task of any project, for the screen of all of them (backend: allTasks): the task, clipped, and whose.
 struct TaskRow: Decodable, Identifiable, Equatable, Sendable {

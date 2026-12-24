@@ -715,11 +715,7 @@ func (c *Chat) agOver(failed string, stopped bool) {
 	if c.state.TurnStart != nil {
 		turn.DurationMS = time.Since(*c.state.TurnStart).Milliseconds()
 	}
-	if failed == agLimitText {
-		if until, hit := limitOf(c.meta.Model); hit {
-			turn.Until = until.Unix()
-		}
-	}
+	c.noteLimit(turn)
 	switch {
 	case failed == agSignedOut, strings.HasPrefix(failed, agClosedText):
 		agHalted.Store(true)

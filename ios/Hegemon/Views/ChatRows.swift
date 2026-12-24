@@ -42,7 +42,13 @@ struct ItemRow: View {
         case "fresh": FreshRow(item: box.item)
         case "task": ChatTaskCard(item: box.item, chat: chat)
         case "turn" where box.item.state == "quiet": EmptyView() // a turn that said nothing (backend onResult)
-        case "turn": TurnFooter(item: box.item, copy: { [chat] in chat.answerMarkdown(endingAt: box) })
+        case "turn": 
+            VStack(alignment: .leading, spacing: 12) {
+                TurnFooter(item: box.item, copy: { [chat] in chat.answerMarkdown(endingAt: box) })
+                if chat.canContinue(box), let store = chat.store {
+                    ContinueOn(moves: store.moves(from: chat.meta.engine)) { [chat] in chat.setModel($0.model) }
+                }
+            }
         default: EmptyView()
         }
     }
@@ -304,7 +310,7 @@ struct TurnFooter: View {
         if let e = item.error, !e.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
                 Label(ServerText.show(e), systemImage: "exclamationmark.triangle").font(.ui(13)).foregroundStyle(Theme.red)
-                if let until = item.until { // OpenCode Go's limit
+                if let until = item.until { // a limit
                     TimelineView(.everyMinute) { t in
                         Text(Self.back(Date(timeIntervalSince1970: until), now: t.date))
                             .font(.ui(13)).foregroundStyle(Theme.muted)
@@ -338,12 +344,11 @@ struct TurnFooter: View {
         }
     }
 
-    /// When the limit is back, and what works until then.
+    /// When the limit is back.
     static func back(_ d: Date, now: Date) -> String {
         guard d > now else { return tr("It has reset: send the message again", "Лимит уже обновился: отправьте сообщение ещё раз") }
-        let when = d.timeIntervalSince(now) < 86400 ? tr("Resets at ", "Обновится в ") + TimeStamp.clock(d) + SessionSheet.inTime(d)
+        return d.timeIntervalSince(now) < 86400 ? tr("Resets at ", "Обновится в ") + TimeStamp.clock(d) + SessionSheet.inTime(d)
             : tr("Resets ", "Обновится: ") + SessionSheet.day(d, now: now)
-        return when + tr(". Until then a model from OpenRouter can go on here", ". До тех пор здесь может продолжить модель с OpenRouter")
     }
 
     private func copyAnswer() {

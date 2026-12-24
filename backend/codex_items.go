@@ -587,6 +587,10 @@ func (c *Chat) cxTurnEnded(p *cxParams) {
 			turn.Error, c.cx.signed = cxSignedOut, true
 		}
 	}
+	c.noteLimit(turn)
+	if e := p.Turn.Error; e != nil && string(e.Info) == `"usageLimitExceeded"` {
+		turn.Limit = true
+	}
 	s, signed := c.cx.srv, c.cx.signed // cxClose and a fresh start below forget them
 	stopped := p.Turn.Status == "interrupted"
 	if stopped && !c.cx.stopping {
@@ -630,7 +634,14 @@ func (c *Chat) cxTurnEnded(p *cxParams) {
 		}
 		if of := getChat(c.meta.Of); c.isRoom() {
 			if of != nil {
-				go of.roomTurnEnded(c.meta.Task, turn.Error, stopped)
+				go func(task string) {
+					if s != nil && turn.Limit && turn.Until == 0 { // when it ends, for the queue (limitOf)
+						if err := s.askLimits(); err != nil {
+							log.Printf("codex: %v", err)
+						}
+					}
+					of.roomTurnEnded(task, turn.Error, stopped)
+				}(c.meta.Task)
 			}
 		} else {
 			c.turnOver(turn, stopped)
@@ -648,6 +659,14 @@ func (c *Chat) cxTurnEnded(p *cxParams) {
 		go func() {
 			if err := s.askLimits(); err != nil {
 				log.Printf("codex: %v", err)
+			}
+			if turn.Limit && turn.Until == 0 { // known only now
+				c.mu.Lock()
+				defer c.mu.Unlock()
+				cp := *turn
+				if c.noteLimit(&cp); cp.Until > 0 && c.item(cp.ID) != nil {
+					c.put(&cp)
+				}
 			}
 		}()
 	}

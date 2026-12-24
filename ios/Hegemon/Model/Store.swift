@@ -32,6 +32,8 @@ final class AppStore {
     var settings: ServerSettings?
     /// What new chats start on; nil from a server from before only Claude could be the default.
     var startsOn: StartsOn?
+    /// Who could take over a chat or a task whose limit ran out; nil from a server where a chat at work can't go over.
+    var moves: [Move]?
     /// Changes on their way: a list sent before them would put the old value back for a moment.
     @ObservationIgnored private var settingsSaving = 0
     var projects: [Project] = []
@@ -512,6 +514,7 @@ final class AppStore {
             goLimits = l.go
             if had != (l.go != nil) { Task { await loadModels() } }
             if l.start != startsOn { startsOn = l.start }
+            if l.moves != moves { moves = l.moves }
             if settingsSaving == 0, l.settings != settings { settings = l.settings }
             listLoaded = true
         case "snap":
@@ -1258,11 +1261,13 @@ final class ChatModel: Identifiable {
         Task { try? await store?.call("POST", "/api/chats/\(id)/answer", body: body) }
     }
 
+    /// Another agent takes up at once what's under way, or what an error broke off; the project's tasks that go by the
+    /// chat go along (backend/switching.go).
     func setModel(_ model: String) {
         Haptics.tap()
         meta.model = model
         meta.modelId = nil // the old model's; the composer shows the choice until Claude names the new one
-        Task { try? await store?.call("PATCH", "/api/chats/\(id)", body: ["model": model]) }
+        Task { try? await store?.call("PATCH", "/api/chats/\(id)", body: ["model": model, "go_on": true]) }
     }
 }
 

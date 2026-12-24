@@ -1,0 +1,74 @@
+import XCTest
+
+/// Claude's limit ran out: the chat's last answer, its tasks and the running task's page offer the agents that can go
+/// on (ContinueOn.swift), and the question before a switch says what goes over. A scratch server staged with a used-up
+/// limit (docs/testing.md). TOWER_CHAT, TOWER_SHOTS=<dir>, TOWER_RU=1. `testGo` really goes on, with OpenCode Go.
+final class ContinueElsewhere: XCTestCase {
+    private let env = ProcessInfo.processInfo.environment
+    private var ru: Bool { env["TOWER_RU"] != nil }
+
+    private func open() -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-openChat", env["TOWER_CHAT"] ?? ""] + (ru ? ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU"] : [])
+        app.launch()
+        return app
+    }
+
+    private func shot(_ name: String) {
+        sleep(1)
+        if let dir = env["TOWER_SHOTS"] {
+            try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir).appendingPathComponent((ru ? "ru-" : "") + name + ".png"))
+        }
+    }
+
+    /// A question over a button has no Cancel of its own: a tap beside it closes it.
+    private func dismiss(_ app: XCUIApplication) {
+        let cancel = app.buttons[ru ? "Отмена" : "Cancel"].firstMatch
+        if cancel.exists { cancel.tap() } else { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap() }
+        sleep(1)
+    }
+
+    func testLook() throws {
+        let app = open()
+        XCTAssertTrue(app.buttons["continue.Codex"].firstMatch.waitForExistence(timeout: 20))
+        XCTAssertFalse(app.buttons["continue.Claude"].exists)
+        shot("limit-1-chat")
+        app.buttons["continue.Antigravity"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Google'")).firstMatch.waitForExistence(timeout: 5))
+        shot("limit-2-antigravity")
+        dismiss(app)
+        // The menu: what goes over is said before a switch.
+        app.textFields["composer.field"].tap()
+        sleep(1)
+        app.buttons.matching(NSPredicate(format: "label MATCHES '(Opus|Sonnet|Haiku|Fable|Default|По умолчанию).*'")).firstMatch.tap()
+        app.buttons["Codex"].firstMatch.tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'GPT'")).firstMatch.tap()
+        XCTAssertTrue(app.buttons[ru ? "Переключить" : "Switch"].waitForExistence(timeout: 5))
+        shot("limit-3-question")
+        dismiss(app)
+    }
+
+    /// The chat's list of tasks and the page of the one that waits for the limit.
+    func testTasks() throws {
+        let app = open()
+        XCTAssertTrue(app.buttons["tasks.open"].firstMatch.waitForExistence(timeout: 20))
+        sleep(2)
+        app.buttons["tasks.open"].firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["tasks.limit"].firstMatch.waitForExistence(timeout: 5))
+        shot("limit-4-tasks")
+        app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Сообщать Claude'")).firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["task.limit"].firstMatch.waitForExistence(timeout: 5))
+        shot("limit-5-task")
+    }
+
+    func testGo() throws {
+        let app = open()
+        let go = app.buttons["continue.OpenCode"].firstMatch
+        XCTAssertTrue(go.waitForExistence(timeout: 20))
+        go.tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", ru ? "работа продолжается" : "goes on from here")).firstMatch.waitForExistence(timeout: 20))
+        sleep(12)
+        XCTAssertFalse(go.exists)
+        shot("go-1-chat")
+    }
+}
