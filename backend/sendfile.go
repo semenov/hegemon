@@ -81,24 +81,34 @@ func links(text, src string) bool {
 // sendTaskFile answers GET /api/tasks/:id/file?src=: a file linked in the task's text, report or question, from
 // the store, so for a task finished long ago too.
 func sendTaskFile(id, src string) (int, any) {
-	taskStore.Lock()
-	loadTasks()
-	var t storedTask
-	if s := taskStore.byID[id]; s != nil {
-		t = *s
-	}
-	taskStore.Unlock()
-	if t.ID == "" {
+	t, ok := storedByID(id)
+	if !ok {
 		return 404, errBody("No such task")
 	}
-	text := t.Result + "\n" + t.Skipped
-	if t.isMarkdown() {
-		text += "\n" + t.Text
-	}
-	if !links(text, src) {
+	if !links(strings.Join(t.shown(), "\n"), src) {
 		return 404, errBody("This file isn't linked in the task's report")
 	}
 	return passFile(reportFile(src, folderOf(t.Project), t.Key))
+}
+
+func storedByID(id string) (storedTask, bool) {
+	taskStore.Lock()
+	defer taskStore.Unlock()
+	loadTasks()
+	if s := taskStore.byID[id]; s != nil {
+		return *s, true
+	}
+	return storedTask{}, false
+}
+
+// shown is what the task's page shows as Markdown, with its links and pictures: the question, the report, and
+// the text if an agent wrote it.
+func (t *storedTask) shown() []string {
+	out := []string{t.Skipped, t.Result}
+	if t.isMarkdown() {
+		out = append(out, t.Text)
+	}
+	return out
 }
 
 // isMarkdown: Claude or Codex wrote the task's text, so the app shows it as Markdown, with its links (as

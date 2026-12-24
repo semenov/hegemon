@@ -154,7 +154,61 @@ func answerPicture(chatID, itemID, src string) (int, any) {
 		}
 		savePicture(chatID, dst, data)
 	}
-	return 200, map[string]string{"data": base64.StdEncoding.EncodeToString(data), "media_type": http.DetectContentType(data)}
+	return 200, pictureBody(data)
+}
+
+// Pictures in a task's text, question or report are kept too, in a folder of the task's own: it may have made
+// them in a copy of the project, which goes to the next task, or in a temporary folder.
+func taskPictures(id string) string { return "task-" + id }
+
+// taskPicturePath goes by the text around it as well: the next question may show a new picture at the same path.
+func taskPicturePath(id, text, src string) string {
+	return answerPicturePath(taskPictures(id), text, src)
+}
+
+// keepTaskPictures copies what the task shows now. Run outside taskStore.
+func keepTaskPictures(t storedTask) {
+	for _, text := range t.shown() {
+		for _, src := range answerPictures(text) {
+			dst := taskPicturePath(t.ID, text, src)
+			if isFile(dst) {
+				continue
+			}
+			if data, err := preparePicture(reportFile(src, folderOf(t.Project), t.Key)); err == nil {
+				savePicture(taskPictures(t.ID), dst, data)
+			}
+		}
+	}
+}
+
+// sendTaskPicture answers GET /api/tasks/:id/picture?src=, for a task finished long ago too. Only paths that the
+// task itself shows are read.
+func sendTaskPicture(id, src string) (int, any) {
+	t, ok := storedByID(id)
+	if !ok {
+		return 404, errBody("No such task")
+	}
+	for _, text := range t.shown() {
+		for _, s := range answerPictures(text) {
+			if !sameLink(s, src) {
+				continue
+			}
+			dst := taskPicturePath(id, text, s)
+			data, err := os.ReadFile(dst)
+			if err != nil {
+				if data, err = preparePicture(reportFile(s, folderOf(t.Project), t.Key)); err != nil {
+					return 404, errBody(err.Error())
+				}
+				savePicture(taskPictures(id), dst, data)
+			}
+			return 200, pictureBody(data)
+		}
+	}
+	return 404, errBody("This picture isn't in the task")
+}
+
+func pictureBody(data []byte) map[string]string {
+	return map[string]string{"data": base64.StdEncoding.EncodeToString(data), "media_type": http.DetectContentType(data)}
 }
 
 // resultImages picks the pictures out of a tool's result (Read of a picture, screenshots).

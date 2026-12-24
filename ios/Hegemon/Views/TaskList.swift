@@ -572,10 +572,10 @@ private struct TaskDetails: View {
         if let a = t.answer { said(tr("Your answer", "Ваш ответ"), a) }
     }
 
-    /// As answers in the chat look, the files it links opening from the Mac.
+    /// As answers in the chat look, the files it links and its pictures coming from the Mac.
     private func markdown(_ s: String) -> some View {
         MarkdownView(text: s)
-            .environment(\.openMacFile) { [id, chat] src in MacFiles.open(chat: chat, task: id, src: src) }
+            .taskFiles(chat, id, in: s)
             .accessibilityElement(children: .contain)
     }
 
@@ -669,7 +669,7 @@ private struct TaskDetails: View {
                 if !p.rest.isEmpty { MarkdownView(text: p.rest).padding(.top, 8) }
             }
         }
-        .environment(\.openMacFile) { [id, chat] src in MacFiles.open(chat: chat, task: id, src: src) }
+        .taskFiles(chat, id, in: words)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("task.words")
         if !t.text.isEmpty { said(t.talk == true ? tr("You wrote", "Вы написали") : tr("The task", "Задача"), t.text, markdown: t.isMarkdown) }

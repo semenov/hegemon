@@ -260,6 +260,9 @@ func writeTask(s *storedTask, now int64) {
 		return
 	}
 	taskStore.byID[s.ID], taskStore.written[s.ID] = s, cmp
+	if len(answerPictures(strings.Join(s.shown(), "\n"))) > 0 {
+		go keepTaskPictures(*s)
+	}
 }
 
 // dropTask deletes a task for good (the user's Delete).
@@ -269,6 +272,7 @@ func dropTask(id string) {
 	loadTasks()
 	if t := taskStore.byID[id]; t != nil {
 		os.Remove(taskFile(t.Key))
+		os.RemoveAll(imagesDir(taskPictures(id)))
 		delete(taskStore.byID, id)
 		delete(taskStore.written, id)
 	}

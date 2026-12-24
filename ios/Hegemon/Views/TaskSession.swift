@@ -360,7 +360,7 @@ struct TaskSessionView: View {
                 if box.item.kind == "fresh" { again(box.item) } else {
                     ItemRow(box: box, chat: talk)
                         .environment(\.taskMarkdown, box.item.kind == "user" && todo?.isMarkdown == true ? todo?.text : nil)
-                        .environment(\.openMacFile) { [id, chat] src in MacFiles.open(chat: chat, task: id, src: src) } // from the task's text; answers have their own
+                        .taskFiles(chat, id, in: todo?.text ?? "") // from the task's text; answers have their own
                 }
             }
             .padding(.top, ChatView.spacing(before: box, prev: i > 0 ? list[i - 1] : nil))

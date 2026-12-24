@@ -134,10 +134,15 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
   (MacFiles.swift) shows it as answers are, with soft line breaks (`MD.parse(softBreaks:)`;
   answers keep theirs, Claude puts them there on purpose).
   From a task's report or question too (Dec 24, hgm-mu5h7p): `GET /api/tasks/:id/file?src=` (`sendTaskFile`, sendfile.go) looks in the
-  task store, so also for tasks long done; only what the report or question itself links, not the task's text. A relative path is from the
+  task store, so also for tasks long done; only what the report, the question or the text (if an agent wrote it) links. A relative path is from the
   project's folder. The task may have worked in a copy another has by now: `reportFile` takes a path in a copy as the same file
   in the project, unless the copy is still on the task's branch. `QuestionBlock` draws a question with a link as `RichText`: a SwiftUI
   `Text` can't open a Mac file.
+  Pictures there, `![alt](path)`, are shown as in answers (Dec 24, hgm-nsdz8n; before it every one was "Not available here"):
+  `GET /api/tasks/:id/picture?src=` (`sendTaskPicture`, pictures.go). `writeTask` keeps a copy as the text is saved, in `images/task-<id>`,
+  as the copy of the project or `/tmp` it was made in goes away; the copy goes by the text too, so the next question can show a
+  new picture at the same path. Any view with a task's Markdown needs `.taskFiles(chat, id, in: text)` (MacFiles.swift): links and
+  pictures both.
   While an answer types itself out, a link shows as one from its first letter (`ItemBox.wholeLink`): its brackets and path flashed.
   In the list's preview a link is its name (`summary`, chat.go).
 

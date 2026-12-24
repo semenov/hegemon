@@ -89,6 +89,11 @@ func TestTaskCost(t *testing.T) {
 func TestWhoDoesIt(t *testing.T) {
 	emptyState(t)
 	c := addChat("aaaaaaaa-2222-4333-8444-555555555555", "one")
+	t.Cleanup(func() { // else TestPlanning, run after it, counts it
+		chatsMu.Lock()
+		delete(chats, c.meta.ID)
+		chatsMu.Unlock()
+	})
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	on := func(model string) { c.meta.Model, c.meta.Engine = model, engineOf(model) }

@@ -132,6 +132,14 @@ enum MacFiles {
     }
 }
 
+extension View {
+    /// The files that a task's Markdown (its text, question or report) links and the pictures it shows come from the Mac.
+    func taskFiles(_ chat: ChatModel, _ id: String, in text: String) -> some View {
+        environment(\.openMacFile) { src in MacFiles.open(chat: chat, task: id, src: src) }
+            .environment(\.loadPicture) { src in try await chat.taskPicture(id, text: text, src: src) }
+    }
+}
+
 /// A Markdown file from the Mac, shown as answers are (headings, lists, code in color) rather
 /// than as raw text in Quick Look. Share passes the file itself on.
 struct MarkdownDoc: View {

@@ -774,17 +774,21 @@ final class ChatModel: Identifiable {
     /// A picture an answer shows (`![alt](src)`): a file on the Mac, which keeps a copy beside the
     /// chat, or a web address, loaded by the phone itself.
     func answerPicture(item: String, src: String) async throws -> UIImage {
-        let key = "\(item)#\(src)"
+        try await picture("\(item)#\(src)", src: src, from: "/api/chats/\(id)/picture?item=\(Self.query(item))&src=\(Self.query(src))")
+    }
+
+    /// The same in a task's text, question or report; a new text may show another picture at the same path.
+    func taskPicture(_ task: String, text: String, src: String) async throws -> UIImage {
+        try await picture("task:\(task)#\(text.hashValue)#\(src)", src: src, from: "/api/tasks/\(Self.query(task))/picture?src=\(Self.query(src))")
+    }
+
+    private func picture(_ key: String, src: String, from path: String) async throws -> UIImage {
         if let img = fullImages[key] { return img }
         let bytes: Data
         if src.hasPrefix("https://") || src.hasPrefix("http://"), let url = URL(string: src) {
             bytes = try await URLSession.shared.data(from: url).0
         } else {
             guard let store else { throw AppStore.StoreError.server(tr("Not connected", "Нет соединения")) }
-            var q = CharacterSet.urlQueryAllowed
-            q.remove(charactersIn: "&=+?#")
-            let path = "/api/chats/\(id)/picture?item=\(item.addingPercentEncoding(withAllowedCharacters: q) ?? item)"
-                + "&src=\(src.addingPercentEncoding(withAllowedCharacters: q) ?? src)"
             let data = try await store.call("GET", path, timeout: 40)
             guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                   let b = (json["data"] as? String).flatMap({ Data(base64Encoded: $0) }) else {
