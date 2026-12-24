@@ -15,7 +15,7 @@
 - Sketches, until Dec 24: chats with no project yet, in `~/Sketches/<name>`, where work was done in the chat instead of as tasks
   (`meta.Idea`, `idea/<name>` in folders.json and the tasks). `moveSketches` (`backend/sketches.go`) makes what is left of them projects at each
   start of the server, in `serve` only (`hegemon chats` may run beside the server):
-  - First a copy of the chats and tasks, `before-projects-<time>` in the state folder. A taken name gets -2, nothing is overwritten. A folder
+  - First a copy of the chats and tasks, `before-projects-<time>` in the state folder (-2 when two starts fall in one second). A taken name gets -2, nothing is overwritten. A folder
     without a chat goes too. A chat that something of its Claude's still runs for (`HEGEMON_CHAT` in a process) waits for the next start, and works meanwhile.
   - `meta.MovingTo` is saved before the folder moves, so a start cut off in the middle is finished by the next.
   - Where launchd runs something in the folder (homebase's dev servers), a link stays in `~/Sketches`: homebase refuses a server of the same name from

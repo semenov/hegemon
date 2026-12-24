@@ -218,10 +218,16 @@ func chatsRunning() map[string]bool {
 }
 
 // backupState copies what the move changes, chats and tasks, as it was: before-projects-<time> in the
-// state folder. An APFS clone takes no room.
+// state folder, with -2 after it when two starts fall in one second. An APFS clone takes no room.
 func backupState() (string, error) {
-	dir := filepath.Join(stateDir, "before-projects-"+time.Now().Format("20060102-150405"))
-	if err := os.Mkdir(dir, 0o700); err != nil {
+	base := filepath.Join(stateDir, "before-projects-"+time.Now().Format("20060102-150405"))
+	dir := base
+	err := os.Mkdir(dir, 0o700)
+	for n := 2; os.IsExist(err); n++ {
+		dir = fmt.Sprintf("%s-%d", base, n)
+		err = os.Mkdir(dir, 0o700)
+	}
+	if err != nil {
 		return "", err
 	}
 	for _, f := range []string{"chats", "rooms", "tasks", "secrets", "folders.json", "descriptions.json"} {

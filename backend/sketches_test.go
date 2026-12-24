@@ -136,6 +136,19 @@ func TestSketchStillRunning(t *testing.T) {
 	}
 }
 
+// Starts within one second each make a copy of their own.
+func TestSketchBackupTwice(t *testing.T) {
+	focusSetup(t)
+	seen := map[string]bool{}
+	for range 3 {
+		dir, err := backupState()
+		if err != nil || seen[dir] || !isFolder(dir) {
+			t.Fatal(dir, err, seen)
+		}
+		seen[dir] = true
+	}
+}
+
 // New: a project at once, named after the message, with a word on what it is.
 func TestNewNamed(t *testing.T) {
 	sent := focusSetup(t)
