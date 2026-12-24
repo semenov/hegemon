@@ -301,3 +301,87 @@ func TestMail(t *testing.T) {
 		t.Error("a link was followed")
 	}
 }
+
+// A chat on Codex knows of tasks what one on Claude does, and its tasks are Codex's unless Claude is asked for.
+func TestCodexChatTasks(t *testing.T) {
+	emptyState(t)
+	const work, aside, codex, claude = "The work itself is done as tasks", "put something aside, to make a task of it", "A task you add is done by Codex", "A task is done by Claude"
+	c := newChat(ChatMeta{ID: newUUID(), Project: "one", Engine: engineCodex, Model: "cx:gpt-5.6-luna"})
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	check := func(what, s string, has ...string) {
+		t.Helper()
+		for _, x := range []string{work, aside, codex, claude} {
+			want := 0
+			for _, h := range has {
+				if h == x {
+					want = 1
+				}
+			}
+			if n := strings.Count(s, x); n != want {
+				t.Errorf("%s: %q is there %d times, not %d", what, x, n, want)
+			}
+		}
+	}
+	check("a project", c.cxInstructions(c.cxChoices()), work, codex)
+	on := c.cxChoices()
+	s := defaultSettings()
+	s.WorkTasks = false
+	settingsMu.Lock()
+	settingsNow = &s
+	settingsMu.Unlock()
+	defer func() {
+		settingsMu.Lock()
+		settingsNow = nil
+		settingsMu.Unlock()
+	}()
+	off := c.cxChoices()
+	check("the setting off", c.cxInstructions(off), aside, codex)
+	if n := c.cxNotes(on, off); !strings.Contains(n, "do it here yourself") {
+		t.Error(n)
+	}
+	settingsMu.Lock()
+	s.WorkTasks = true
+	settingsMu.Unlock()
+	check("on again", c.cxNotes(off, c.cxChoices()), work, codex)
+	c.meta.Idea = true
+	check("a sketch", c.cxInstructions(c.cxChoices()), aside, codex)
+	c.meta.Idea, c.meta.Of = false, "x"
+	check("a task", c.cxInstructions(c.cxChoices()))
+	c.meta.Of, c.meta.Project = "", ""
+	check("Planning", c.cxInstructions(c.cxChoices()))
+	c.meta.Project, c.meta.Engine = "one", ""
+	if p := c.ownPrompt(); strings.Contains(p, codex) || !strings.Contains(p, work) {
+		t.Error("back on Claude: " + p)
+	}
+
+	c.meta.Engine = engineCodex
+	model := func(req localRequest) string {
+		t.Helper()
+		n := len(c.todos)
+		req.Text = fmt.Sprint("task ", n)
+		if _, err := c.claudeAdds(req, "chat"); err != nil {
+			t.Fatal(err)
+		}
+		for _, x := range c.todos {
+			if x.Text == req.Text {
+				return x.Model
+			}
+		}
+		return "?"
+	}
+	c.meta.Auto = &Auto{Paused: true}
+	if m := model(localRequest{}); m != "cx:gpt-5.6-luna" {
+		t.Errorf("by default: %q", m)
+	}
+	if m := model(localRequest{Engine: "claude"}); m != "" {
+		t.Errorf("for Claude: %q", m)
+	}
+	if m := model(localRequest{Key: c.todos[1].Key}); m != "" {
+		t.Errorf("after Claude's: %q", m)
+	}
+	c.meta.Engine, c.meta.Model = "", ""
+	if m := model(localRequest{}); m != "" {
+		t.Errorf("back on Claude: %q", m)
+	}
+}

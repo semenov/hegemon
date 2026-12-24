@@ -203,11 +203,14 @@ struct TaskList: View {
         .accessibilityIdentifier("tasks.empty")
     }
 
-    /// Where tasks come from: only Claude files them (`ownPrompt` on the Mac), and Planning's go to the projects.
+    /// Where tasks come from: the chat files them, on Claude or Codex (`tasksPart` on the Mac), and Planning's go to the projects.
     private var whence: String {
         if chat.meta.isPlanning { return tr("From Planning, tasks go to the projects' own lists.", "Из «Планирования» задачи уходят в списки самих проектов.") }
-        if chat.meta.engine != .claude { return tr("Only Claude makes tasks. Switch this chat to a Claude model and ask for one.", "Задачи заводит только Claude. Переключите чат на модель Claude и попросите.") }
-        return tr("Ask Claude for something in the chat, and it becomes a task here.", "Попросите о чём-нибудь Claude в чате, и здесь появится задача.")
+        switch chat.meta.engine {
+        case .claude: return tr("Ask Claude for something in the chat, and it becomes a task here.", "Попросите о чём-нибудь Claude в чате, и здесь появится задача.")
+        case .codex: return tr("Ask Codex for something in the chat, and it becomes a task here.", "Попросите о чём-нибудь Codex в чате, и здесь появится задача.")
+        default: return tr("Only Claude and Codex make tasks. Switch this chat to one of their models and ask for one.", "Задачи заводят только Claude и Codex. Переключите чат на модель одного из них и попросите.")
+        }
     }
 
     @ViewBuilder private func section(_ name: String, _ status: Todo.Status) -> some View {
@@ -473,7 +476,7 @@ private struct TaskDetails: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(tr("Who does it", "Кто делает")).font(.ui(15.5, .semibold)).foregroundStyle(Theme.text)
                     Text(t.engine == .codex ? tr("Codex, on your ChatGPT plan. A review of its own allows what its sandbox doesn't.", "Codex, по вашему плану ChatGPT. То, что не пускает его песочница, решает его автоматическая проверка.")
-                         : tr("As all the tasks. Codex can do it too.", "Как все задачи. Может и Codex."))
+                         : tr("Claude, on your Claude plan. Codex can do it too.", "Claude, по вашему плану Claude. Может и Codex."))
                         .font(.ui(13)).foregroundStyle(Theme.muted).multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                 }

@@ -85,7 +85,7 @@ struct AllTasksView: View {
             if store.allTasks.isEmpty {
                 VStack(spacing: 10) {
                     Text(tr("No tasks", "Задач нет")).font(.ui(18, .semibold)).foregroundStyle(Theme.text)
-                    Text(tr("Ask Claude for something in a project's chat, and it becomes a task.", "Попросите о чём-нибудь Claude в чате проекта, и это станет задачей."))
+                    Text(tr("Ask for something in a project's chat, and it becomes a task.", "Попросите о чём-нибудь в чате проекта, и это станет задачей."))
                         .font(.ui(14.5)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
                 }
                 .padding(32)

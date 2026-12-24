@@ -277,7 +277,7 @@ func promoteIdea(id string, body json.RawMessage) (int, any) {
 	c.meta.Idea = false
 	c.meta.Project = in.Name
 	c.movedFrom(from)
-	c.meta.PromptRev = min(c.meta.PromptRev, sketchRev)
+	c.meta.PromptRev, c.meta.ThreadRev = min(c.meta.PromptRev, sketchRev), min(c.meta.ThreadRev, sketchRev)
 	c.moveRooms()
 	c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "Now the project " + in.Name + ", in " + strings.Replace(to, homeDir, "~", 1)})
 	c.emitMeta()

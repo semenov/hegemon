@@ -436,11 +436,13 @@ hegemon task add <<'EOF'
 <the task, in the user's language, with what a session that knows nothing of this conversation needs to know>
 EOF
 
+The task starts by itself in its turn. If the user wants it kept but not started yet, add --by-hand.
+
 The app shows the new task in the chat as a card with its text, so don't repeat it in your answer. Don't add tasks the user didn't ask for (in auto mode its own rules say when to). Each task has an ID like hgm-k7f3xq; use it when you mention one.`
 
 // workPrompt is a project's chat's (the last step of the plan, Dec 23): work asked for there becomes a
 // task by itself, and the chat stays free to talk in.
-const workPrompt = `This chat is where the user talks about the project. The work itself is done as tasks: each in a Claude session of its own in this folder, while the chat stays free: those that change files one after another, those that change nothing at once, beside them; the user sees each task's progress, result and history in the app.
+const workPrompt = `This chat is where the user talks about the project. The work itself is done as tasks: each in a session of its own in this folder, while the chat stays free: those that change files one after another, those that change nothing at once, beside them; the user sees each task's progress, result and history in the app.
 
 - When the user asks for work (a change, a fix, something to build or to look into at length), don't do it here: add it as a task. Don't ask whether to. One task per separate thing; what is one piece of work stays one task.
 - Questions, talking something over, a quick look into the code, the notes or a log: just answer here. If it isn't clear what they want, and a wrong guess would waste the work, ask first and add the task after.
@@ -458,10 +460,10 @@ Something that plainly continues a task (a fix to what it did, "now the same for
 
 The app shows the new task in the chat as a card with its text: don't repeat it, just say in a few words that it's in the list. Each task has an ID like hgm-k7f3xq; use it when you mention one. With a message you may get a hegemon-note on how the tasks stand: that's how you know what was done.`
 
-// workIsTasks: work asked for in this chat becomes tasks: in projects, with Claude, unless the
-// settings say otherwise. Caller holds c.mu.
+// workIsTasks: work asked for in this chat becomes tasks: in projects, with Claude or Codex, unless
+// the settings say otherwise. Caller holds c.mu.
 func (c *Chat) workIsTasks() bool {
-	return !c.isRoom() && !c.meta.Idea && !c.isPlanning() && c.meta.Engine == "" && settings().WorkTasks
+	return !c.isRoom() && !c.meta.Idea && !c.isPlanning() && c.meta.Engine != "opencode" && settings().WorkTasks
 }
 
 // ownPrompt is the part of the system prompt on what this chat is for. A task's own session gets
@@ -473,19 +475,22 @@ func (c *Chat) ownPrompt() string {
 	return "\n\n" + c.placePrompt() + c.tasksPart()
 }
 
-// tasksPart: not in Planning, which hands work to the projects' chats instead.
+// tasksPart: not in Planning, which hands work to the projects' chats instead. Codex is told of the setting
+// by the rules themselves, Claude by a note (choicesNote): its prompt always describes the defaults.
 func (c *Chat) tasksPart() string {
-	codex := ""
-	if codexModel() != "" {
-		codex = "\n\n" + codexTasksPrompt
+	who := ""
+	if c.meta.Engine == engineCodex {
+		who = "\n\n" + cxTasksPrompt
+	} else if codexModel() != "" {
+		who = "\n\n" + codexTasksPrompt
 	}
 	switch {
 	case c.isPlanning():
 		return ""
-	case c.meta.Idea:
-		return "\n\n" + tasksPrompt + codex
+	case c.meta.Idea, c.meta.Engine == engineCodex && !c.workIsTasks():
+		return "\n\n" + tasksPrompt + who
 	}
-	return "\n\n" + workPrompt + codex
+	return "\n\n" + workPrompt + who
 }
 
 // ---- moving the tasks out of the chats' files (Dec 23, once) ----

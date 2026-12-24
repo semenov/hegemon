@@ -132,7 +132,10 @@ type ChatMeta struct {
 	// Where the chat's folder was when Claude's session last heard of it, if it moved since (moved.go).
 	MovedFrom string `json:"moved_from,omitempty"`
 	// The user's settings Claude's session was told of (settings.go).
-	Told       choices `json:"told,omitzero"`
+	Told choices `json:"told,omitzero"`
+	// Codex's: what its thread began with. All it was told since may be gone after a compact (codex_items.go).
+	ThreadRev  int     `json:"thread_rev,omitempty"`
+	ThreadTold choices `json:"thread_told,omitzero"`
 	AnsweredAt int64   `json:"answered_at,omitempty"`
 	ReadAt     int64   `json:"read_at,omitempty"`
 	// The queue of the project's tasks (auto.go).

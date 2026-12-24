@@ -439,6 +439,8 @@ func (c *Chat) cxCompleted(x *cxItem, turn string) {
 		return
 	case "contextCompaction":
 		c.put(&Item{ID: c.newID("n"), Kind: "compact", Text: "Conversation compacted", Summary: cxSummary(c.cx.path)})
+		// The instructions stay, the notes may not be in the summary: said again if they still hold.
+		c.meta.PromptRev, c.meta.Told, c.meta.TasksTold = c.meta.ThreadRev, c.meta.ThreadTold, ""
 		c.meta.ContextTokens = 0
 		c.emitMeta()
 		return

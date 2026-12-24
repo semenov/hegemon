@@ -360,7 +360,11 @@ func (c *Chat) claudeAdds(req localRequest, by string) (string, error) {
 	}
 	t := Todo{ID: newUUID(), Text: req.Text, Created: time.Now().UnixMilli(), By: by, Auto: !req.Hold, ReadOnly: req.ReadOnly, Alone: req.Alone && !req.ReadOnly}
 	at := len(c.todos)
-	if req.Engine == "codex" {
+	onCodex := c.meta.Engine == engineCodex
+	switch {
+	case onCodex && req.Engine != "claude": // a chat on Codex has its tasks done by its own model
+		t.Model = c.meta.Model
+	case req.Engine == "codex":
 		if t.Model = codexModel(); t.Model == "" {
 			return "", errors.New("Codex isn't installed on this Mac: add the task without --codex")
 		}

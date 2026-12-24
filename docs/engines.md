@@ -133,7 +133,10 @@ codex-cli 0.153.4, the tasks with 0.180.0, which the chats pass on too.
   and a section of the list's limits. No money: Codex names no price.
 - Signed out: `codex login status` says "Logged in" even when the token can't be refreshed (Dec 24). A 401 becomes "Codex is
   signed out: run `codex login`…", and the server is started anew for the next message, since it keeps the login it began with.
-- Off, as for OpenRouter: handing out work as tasks from a Codex chat (not told of it), the default model in the settings (Claude's only).
+- **Work becomes tasks in Codex chats too** (the user, Dec 24: "Yes, do it as with Claude"; hgm-nydhu2): the same `tasksPart()`, so in projects it files
+  tasks and answers questions itself, in sketches it works in the chat and files one when asked. Below, "Tasks from a chat on Codex".
+- Off, as for OpenRouter: the default model in the settings (Claude's only). Not told either: `placePrompt` (work for another project and
+  `hegemon handoff`, a new task in a long chat and `hegemon fresh`, what the Planning chat is for); the user hasn't been asked about it.
   Not shown: subagents' steps. MCP forms and links are declined. The compact's summary isn't on the Mac with the real model (OpenAI
   encrypts it): the card says so, and a handoff then takes the messages from before that compact too.
 - **Marks for its desktop app** (`codex_text.go`, hgm-cjrax7): the skills Codex brings demand `:codex-file-citation{path="…" purpose="output"}`
@@ -175,6 +178,18 @@ The user asked for them on Dec 24. Claude stays the default; a task's `model` is
 - `TOWER_CODEX=1 go test -race -run TestCodexTask` with the stand-in (it answers as the reviewer: no to what has DENY, until the user approves it, and always with NEVER); without Codex `TestCodexLimitQueue`,
   `TestCodexGivesWay`, `TestCodexTaskSignedOut`, `TestTaskChangesEngine`, `TestMail`. `TaskEngine` (UI) picks it on a page (`stage-tasks.py`, `TOWER_RU=1`).
   `TOWER_SEND_CALL='POST /api/chats/<id>/answertodo {…}'` with `TestSend` makes any request.
+
+### Tasks from a chat on Codex
+
+- **Who does them**: Codex, on the chat's own model (`claudeAdds`), what its tasks find on the way too; `--claude` for Claude, `--after` as the one
+  it continues. It goes by the engine the chat is on now; each switch starts a session with that engine's rules (`cxTasksPrompt` or `codexTasksPrompt`).
+- The setting "Work becomes tasks" off: a new thread gets a sketch's rules (`tasksPrompt`); one that goes on gets a note, and the whole rules when it's on again (`cxNotes`).
+- How the tasks stand (`tasksNote`) goes with its messages as with Claude's; before, it didn't.
+- Threads from before get the rules once with the next message (`cxTasksRev`). **After a compact all notes are said again**: Codex keeps a thread's
+  instructions, but a note may not be in the summary. `meta.ThreadRev` and `ThreadTold` are what the thread began with; `PromptRev` and `Told` go back to them.
+- Checked with the real model (GPT-5.6 Luna): work and a question in one message, a question about a finished task, a sketch, a task for Claude, one not to be
+  started yet, the setting off. At first it put the question into the task too, hence the sentence on that in `cxTasksPrompt`.
+- `TestCodexChatTasks` (no Codex needed); `TestCodex` checks what goes with which message.
 
 ### Codex, trying it
 

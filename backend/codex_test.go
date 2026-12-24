@@ -317,8 +317,50 @@ func TestCodex(t *testing.T) {
 	until("its end", func() bool { return len(c.state.Background) == 0 && last("tool").Bg.Status == "stopped" })
 
 	// compact
+	// what the project's tasks are is told as it changes, and again after a compact; the rules only to a thread
+	// that began without them
+	told := func(what string, rules, tasks int) {
+		t.Helper()
+		say("tell me")
+		until("answer", idle)
+		data, _ := os.ReadFile(reqs)
+		var r struct {
+			Input []struct {
+				Role    string
+				Content []struct{ Text string }
+			}
+		}
+		lines := strings.Split(strings.TrimSpace(string(data)), "\n")
+		json.Unmarshal([]byte(lines[len(lines)-1]), &r)
+		got := ""
+		for _, x := range r.Input[max(0, len(r.Input)-1):] {
+			for _, p := range x.Content {
+				got += p.Text + "\n"
+			}
+		}
+		if a, b := strings.Count(got, "The work itself is done as tasks"), strings.Count(got, "The project's tasks now"); a != rules || b != tasks || !strings.Contains(got, "tell me") {
+			t.Errorf("%s: rules %d, tasks %d in %s", what, a, b, clip(got, 1500))
+		}
+	}
+	told("no tasks", 0, 0)
+	look(func() bool {
+		c.meta.Auto = &Auto{Paused: true}
+		c.todos = append(c.todos, Todo{ID: "T", Key: "hgm-tttttt", Text: "paint it"})
+		return true
+	})
+	told("a task", 0, 1)
+	told("the same", 0, 0)
+	look(func() bool { c.meta.PromptRev = cxTasksRev - 1; return true })
+	told("a thread from before", 1, 0)
+	told("told once", 0, 0)
+
 	say("/compact")
 	until("compact", func() bool { return idle() && last("compact").Summary != "" })
+	told("after a compact", 0, 1)
+	look(func() bool { c.meta.ThreadRev = cxTasksRev - 1; return true })
+	say("/compact")
+	until("compact", func() bool { return idle() && last("compact").Summary != "" && c.meta.PromptRev == cxTasksRev-1 })
+	told("a thread from before, after a compact", 1, 1)
 
 	// Codex gone and back: the same thread goes on, in the folder the chat has now. One that began under the
 	// rules from before Dec 24 is told of the new ones, once.

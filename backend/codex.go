@@ -423,6 +423,11 @@ func (c *Chat) cxInstructions(told choices) string {
 	if c.isRoom() {
 		parts[0] = cxTaskPrompt
 	}
+	if !c.isRoom() { // a task's rules come with it
+		if tasks := strings.TrimSpace(c.tasksPart()); tasks != "" {
+			parts = append(parts, tasks)
+		}
+	}
 	if !told.Plain {
 		parts = append(parts, repliesPrompt)
 	}
@@ -440,19 +445,26 @@ func (c *Chat) cxInstructions(told choices) string {
 
 func codexHome() string { return envOr("CODEX_HOME", filepath.Join(homeDir, ".codex")) }
 
-// cxChoices are the settings a Codex chat is told of: the ones about how it writes.
-func cxChoices() choices {
-	s := settings()
-	return choices{Plain: !s.QuickReplies, Language: languageOf(s)}
+// cxChoices are the settings a Codex chat is told of: how it writes, and whether work becomes tasks.
+// Caller holds c.mu.
+func (c *Chat) cxChoices() choices {
+	return choices{Plain: c.choices().Plain, Work: c.choices().Work, Language: languageOf(settings())}
 }
 
-func cxNotes(told, now choices) string {
+func (c *Chat) cxNotes(told, now choices) string {
 	var out []string
 	if told.Plain != now.Plain {
 		if now.Plain {
 			out = append(out, "Quick replies are off: don't end messages with the list of possible replies (the items with an arrow). Ask in plain text.")
 		} else {
 			out = append(out, repliesPrompt)
+		}
+	}
+	if told.Work != now.Work {
+		if now.Work {
+			out = append(out, "Work the user asks for in this chat: do it here yourself from now on, whatever you were told before. Add a task only when they ask to put something aside or make a task of it.")
+		} else { // whole: a thread begun with the setting off hasn't heard it
+			out = append(out, strings.TrimSpace(c.tasksPart()))
 		}
 	}
 	if told.Language != now.Language {
@@ -528,12 +540,13 @@ func (c *Chat) cxOpen() (*cxServer, error) {
 		}
 	}
 	if c.meta.Session == "" {
-		told := cxChoices()
+		told := c.cxChoices()
 		p["developerInstructions"] = c.cxInstructions(told)
 		if err := s.call("thread/start", p, &r); err != nil || r.Thread.ID == "" {
 			return nil, fmt.Errorf("Couldn't start the Codex session: %v", err)
 		}
-		c.meta.Session, c.meta.Told, c.meta.PromptRev = r.Thread.ID, told, promptRev
+		c.meta.Session, c.meta.Told, c.meta.PromptRev, c.meta.TasksTold = r.Thread.ID, told, promptRev, ""
+		c.meta.ThreadTold, c.meta.ThreadRev = told, promptRev
 	}
 	c.cxForget()
 	c.cx = cxChat{readOnly: c.meta.ReadOnly, copy: c.meta.Copy, srv: s, path: r.Thread.Path, inputs: c.cx.inputs, runs: map[string]*cxRun{}, asks: map[string]cxAsk{}, reason: map[string]int{}}
@@ -640,8 +653,16 @@ func (c *Chat) cxSend(itemID string, in messageIn, paths []string) (int, any) {
 	if !c.isRoom() && c.meta.PromptRev < accessRev {
 		input = append(input, cxText(cxAccessNote))
 	}
-	told := cxChoices()
-	if note := cxNotes(c.meta.Told, told); note != "" {
+	was, told := c.meta.Told, c.cxChoices()
+	if tasks := strings.TrimSpace(c.tasksPart()); tasks != "" && !c.isRoom() && c.meta.PromptRev < cxTasksRev {
+		input = append(input, cxText(focusNote(tasks)))
+		was.Work = told.Work // it's in what was just said
+	}
+	if note := c.cxNotes(was, told); note != "" {
+		input = append(input, cxText(note))
+	}
+	note, tasksTold := c.tasksNote()
+	if note != "" {
 		input = append(input, cxText(note))
 	}
 	if strings.TrimSpace(in.Text) != "" {
@@ -663,6 +684,7 @@ func (c *Chat) cxSend(itemID string, in messageIn, paths []string) (int, any) {
 		return 500, errBody("couldn't reach Codex: " + err.Error())
 	}
 	c.meta.Handoff, c.meta.MovedFrom, c.meta.Told, c.meta.Started, c.meta.PromptRev = "", "", told, true, promptRev
+	c.meta.TasksTold = tasksTold
 	c.meta.Updated = time.Now()
 	c.lastUse = time.Now()
 	if !c.busy() {

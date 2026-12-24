@@ -263,7 +263,7 @@
     what it waits for (`Auto.Behind`). Once it ends, Claude gets 20 s to go on with it first. Start and an answer don't wait.
   - The times are our guesses, not the user's. The server's own restart waits for background work (docs/restart.md); the script's doesn't, the task is nudged after it.
 
-- Work becomes tasks (`workPrompt` in `backend/tasks.go`): in a project's chat Claude files what takes real work with
+- Work becomes tasks (`workPrompt` in `backend/tasks.go`; chats on Codex too, `docs/engines.md`, "Tasks from a chat on Codex"): in a project's chat Claude files what takes real work with
   `hegemon task add`, several unrelated things as several tasks, a follow-up with `--after`, "later, I'll start it" with `--by-hand`;
   a question, or a look that changes nothing, it answers. Pictures and files of the user's last message go with the task
   (`attachLast`). Also `answer <key>`, `start <key>`, `list`. In a task's session: `done`, `blocked`, `stop`, `step`, and `add` for a
