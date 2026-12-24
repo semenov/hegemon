@@ -90,7 +90,8 @@ Over ssh, by the same user. All show an address to open on any device; the agent
 ## On a server that others use too (base, hgm-mr2buf, Dec 24)
 
 The user chose base.semenov.ai for the live trial; homebase's apps and their database are there. The role is `roles/hegemon` in `~/Dev/infra`, what it closes and why: `projects/hegemon.md` there.
-**Not on base yet**: written and tried in a virtual machine, waits for the user's yes. What was learned of our server on the way:
+On base since Dec 24 with the user's yes: the service runs, is called "base" (`mac_name`: the host's own name is "ubuntu-vm"), the simulator connects through the real relay. The letter was sent and Claude Code's sign-in waits
+for the user (`claude-login`, a unit of the user `hegemon`: `~/.login/out` has the link, the code goes into `~/.login/in`). Not tried there yet: a real agent, a new version. What was learned of our server on the way:
 
 - An ordinary user without any rights reaches more than one thinks: Postgres by its address in Docker's network, all that listens on 127.0.0.1. So a firewall for that user alone (nftables, `meta skuid`), without which their systemd doesn't start.
 - The program may be root's, `/usr/local/bin/hegemon`: `hegemon install` and going over to a new version work the same, and an agent can't replace it. `make linux HOST=...` isn't used then.
