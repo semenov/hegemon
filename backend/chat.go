@@ -145,6 +145,8 @@ type ChatMeta struct {
 	ReadAt     int64   `json:"read_at,omitempty"`
 	// The queue of the project's tasks (auto.go).
 	Auto *Auto `json:"auto,omitempty"`
+	// The project's own rules for them, set in its chat (parallel.go).
+	TaskRules string `json:"task_rules,omitempty"`
 	// What Claude was last told of them (rooms.go).
 	TasksTold string `json:"tasks_told,omitempty"`
 	// What the server's stop cut off, for the next one to take up (cut.go).

@@ -76,7 +76,7 @@ until `hegemon install` registered the job again. The script now does that itsel
 `~/.claude/...` folders out of the PATH it writes (a Claude session's rm-guard got in on Dec 23; the plist written then still has
 it until the next install).
 
-The backend's tests take minutes one after another; each has a state folder of its own, so they can be split over processes:
+The backend's tests: `tools/test.sh [-race]`, 6 processes at once, about 25 s (each has a state folder of its own). By hand:
 `go test -c -o /tmp/heg.test .` (a name without `.test` fails `TestLanguage`: `claudeSettings`), then `/tmp/heg.test -test.run '^(TestA|TestB)$'` for each part at once, from `backend/` (4 parts; also with `-race`).
 
 UI tests of tasks with real Claude want a git project whose queue isn't held: `Tasks/testWorkInChat`, `AutoModeTests/testAuto` (nothing
@@ -106,9 +106,10 @@ session `hegemon task ...` goes to the real server whatever `TOWER_STATE` says: 
 `AsideTasks` (several at once) wants the same with, in the tasks' files, `"go": true` for hgm-uuzmj6, `"go": true, "readonly": true` for hgm-xtz35c and for
 a new hgm-aa22bb titled "Why the list jumps", and a new hgm-cc33dd, "Compare speech models", only `readonly`. hgm-xtz35c shows "Goes on later": its
 staged file can't be fetched. An older server for the app: `git archive <commit> backend | tar x -C <dir>`, build there, a scratch state of its own.
-`TwoTasks` (two at once) wants `stage-tasks.py`, the sleeping `claude`, `projects/hegemon` a git repository with a commit, no pictures and files in
+`TwoTasks` (in parallel) wants `stage-tasks.py`, the sleeping `claude`, `projects/hegemon` a git repository with a commit, no pictures and files in
 hgm-xtz35c, and in hegemon's chat `auto`: `{"paused":true,"two":true,"jobs":[{"task":"T-uuzmj6","copy":1,"base":"main","merge":"now","merge_at":1},{"task":"T-xtz35c","copy":2,"base":"main","merge":"waits","merge_at":2}]}`.
-With an older server `TOWER_OLD=1`. `TestSend` with `TOWER_SEND_TWO=1` and `TOWER_SEND_CHAT` turns it on for a real project.
+For `testTwo` and `testRussian` also `"task_rules": "<Markdown>"` in the meta; `testCant` wants meds without git. With an older server `TOWER_OLD=1`, one that knows only two `=2`.
+`TOWER_SEND_CALL='POST /api/chats/<id>/auto {"at_once":3}'` with `TestSend` sets it for a real project.
 `TogetherTasks` (several in one session) wants `stage-tasks.py`, the sleeping `claude`, `projects/hegemon` a git repository, `"go": true` for hgm-uuzmj6,
 hegemon's `auto` `{}` and two new `"auto": true` tasks, hgm-tt22bb and hgm-tt33cc; once it runs, `hegemon task take hgm-tt22bb hgm-tt33cc` from its room
 (`HEGEMON_SOCKET`, `HEGEMON_CHAT` as above). `TOWER_RU=1` for Russian.

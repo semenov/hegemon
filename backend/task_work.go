@@ -240,7 +240,7 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 		return "", fmt.Errorf("commits of %s aren't in %s yet (%s): hegemon task merge, then hegemon task land; then report", t.Key, w.Base, strings.Join(unlanded, ", "))
 	}
 	if copied && how == "blocked" && !last {
-		if gitBranch(w.Dir) != w.Branch || underWay(w.Dir) != "" {
+		if op, _ := w.underWay(); op != "" || !w.onBranch() {
 			return "", fmt.Errorf("commit the unfinished work of %s to its branch and put %s back on %s for the other tasks; then report", t.Key, w.Dir, w.Branch)
 		}
 	}
@@ -250,13 +250,13 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 		}
 	}
 	if copied && how == "blocked" && last {
-		if op := underWay(w.Dir); op != "" {
-			return "", fmt.Errorf("a %s is under way in %s: finish it or undo it (git %s --abort), then report", op, w.Dir, op)
+		if op, dir := w.underWay(); op != "" {
+			return "", fmt.Errorf("a %s is under way in %s: finish it or undo it (git %s --abort), then report", op, dir, op)
 		}
-		if dirty, _ := git(w.Dir, "status", "--porcelain"); dirty != "" {
+		if dirty, _ := w.dirty(); dirty != "" {
 			return "", fmt.Errorf("commit the unfinished work on %s first (this copy is given to the next task), or remove what isn't needed; then report:\n%s", t.Key, clip(dirty, 800))
 		}
-		if t.Group != "" && aheadOf(w.Dir, w.Base) > 0 && gitBranch(w.Dir) == w.Branch && gitOK(w.Main, "rev-parse", "-q", "--verify", "refs/heads/"+t.Key) {
+		if t.Group != "" && w.ahead() > 0 && w.onBranch() && hasBranch(w.Repos, t.Key) {
 			return "", fmt.Errorf("%s has commits that aren't in %s: merge what's finished, and bring the unfinished to %s; then report", w.Branch, w.Base, t.Key)
 		}
 	}
@@ -469,7 +469,7 @@ func (c *Chat) claudeAdds(req localRequest, by string) (string, error) {
 	}
 	go c.autoStep()
 	when := "It starts by itself in its turn, not before this turn of yours ends."
-	if c.auto().Two {
+	if c.auto().copies() {
 		when = "It starts by itself as soon as there's room, in a copy of the project."
 		if req.Alone {
 			when = "It starts by itself once no other task changes files."

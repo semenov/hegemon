@@ -16,7 +16,7 @@ const repliesPrompt = `The user reads your answers in Hegemon, a chat app on the
 // prompt with a conversation's first request and sends that record on every resume, whatever
 // --append-system-prompt says by then, until a compact (--system-prompt-snapshot; off would lose
 // the cache, so a resumed chat's whole context would be read anew at full price).
-const promptRev = 14
+const promptRev = 15
 
 // sketchRev is what an old sketch, a project now, knows at most: its session has recorded a sketch's
 // prompt, whatever its number, so with the next message it's told that work becomes tasks (workPrompt).
@@ -79,7 +79,7 @@ func (c *Chat) tellCodex() bool {
 
 // needsNote tells whether the chat's session has recorded an older prompt.
 func (c *Chat) needsNote() bool {
-	return c.meta.Started && (c.meta.PromptRev < max(c.ownRev(), foldersRev, stepsRev) || c.tellCodex() || c.tellNoSketches() || c.tellEdits())
+	return c.meta.Started && (c.meta.PromptRev < max(c.ownRev(), foldersRev, stepsRev) || c.tellCodex() || c.tellNoSketches() || c.tellEdits() || c.tellParallel())
 }
 
 // promptNote is what changed since the prompt the chat knows.

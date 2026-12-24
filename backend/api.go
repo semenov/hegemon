@@ -126,6 +126,8 @@ func callAPI(req rpcRequest) (status int, body any) {
 		return answerTodo(id, req.Body)
 	case "POST chats :id auto":
 		return switchAuto(id, req.Body)
+	case "GET chats :id parallel":
+		return parallelState(id)
 	case "PATCH settings":
 		return patchSettings(req.Body)
 	case "GET tasks":

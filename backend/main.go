@@ -60,6 +60,8 @@ func main() {
 		err = cmdFresh(os.Args[2:])
 	case "task":
 		err = cmdTask(os.Args[2:])
+	case "parallel":
+		err = cmdParallel(os.Args[2:])
 	case "use":
 		err = cmdUse(os.Args[2:])
 	case "trial": // a new version, tried by the running server (update.go)
@@ -93,6 +95,7 @@ func main() {
   hegemon task       in a chat: add (on stdin), show, edit, answer, start, list; in a task's own session, on
                      that task: done, blocked or stop, with why (on stdin), step "<what>", add,
                      and in a copy of the project merge and land
+  hegemon parallel   in a chat: how many tasks go at once in this project, and its rules for them
   hegemon use        <name> -- <command>: runs it once nobody else uses that thing
   hegemon push-test  send a test notification to the paired phones`)
 	}

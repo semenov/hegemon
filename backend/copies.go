@@ -16,13 +16,16 @@ import (
 	"time"
 )
 
-// Two tasks that change files at once (the user, Dec 24; docs/tasks-plan.md, step 2 of "Several tasks at
-// once"). With Auto.Two on, each works in a copy of the project of its own: a git worktree, on a branch
-// named after the task. A project has two such copies for good, used in turn, so what a build leaves in them
+// Several tasks that change files at once (the user, Dec 24; docs/tasks-plan.md, step 2 of "Several tasks at
+// once"). With Auto.AtOnce over 1, each works in a copy of the project of its own: git worktrees, on a branch
+// named after the task. A project has as many such copies for good, used in turn, so what a build leaves in them
 // is there for the next task. Finished, a task asks for its turn to merge (one at a time), brings its branch
 // up to date with main in its own copy, checks it there, and only then main moves, forward to what was
 // checked (land): so main works at every moment, whatever is stopped or cut off on the way. It keeps the turn
 // until it reports: what it installs or deploys is main, and nobody replaces it meanwhile.
+//
+// A project may be several repositories in one folder: then the copy has a worktree of each, all on the
+// task's branch, and each is merged by itself, in the same turn. Files in none of them: loose.go.
 //
 // A copy belongs to whoever's branch it's on. A task that waits for the user or was stopped leaves its copy as
 // it is; the next one that needs the copy first commits what's unfinished there to that task's branch (park).
@@ -35,13 +38,143 @@ type workplace struct {
 	Main   string // the project's folder
 	Dir    string // the copy; "" when it's the project's folder itself
 	Copy   int
-	Base   string // the branch it's merged into
+	Base   string // the branch it's merged into, as told; the repositories may each have another
 	Branch string
+	Repos  []repoPlace // the project's repositories: the folder itself, some inside it, or both
 	// For the note to Claude.
 	Brought []string // files not in git, copied from the project's folder
 	Kept    []string // of them, those changed here: not replaced by the project's newer ones
+	Left    []string // in no repository and too large to copy
 	Resumed bool     // the branch has work from before
-	Cut     string   // a ref with a merge or rebase cut off in the middle, as it stood
+	Cut     []string // refs with a merge or rebase cut off in the middle, as it stood
+}
+
+// repoPlace is one repository of a workplace.
+type repoPlace struct {
+	Path string // in the project's folder; "." for the folder itself
+	Main string
+	Dir  string
+	Base string
+}
+
+// RepoBase is what's kept of it in a Job, for a project of several.
+type RepoBase struct {
+	Path string `json:"path"`
+	Base string `json:"base"`
+}
+
+// named says which repository it is, where there are several: " in api".
+func (r repoPlace) named() string {
+	if r.Path == "." {
+		return ""
+	}
+	return " in " + r.Path
+}
+
+// placeAt is the workplace in that copy, its repositories merged into these branches.
+func placeAt(main string, n int, branch string, bases []RepoBase) workplace {
+	w := workplace{Main: main, Dir: copyDir(main, n), Copy: n, Branch: branch}
+	var names []string
+	for _, b := range bases {
+		w.Repos = append(w.Repos, repoPlace{Path: b.Path, Main: filepath.Join(main, b.Path), Dir: filepath.Join(w.Dir, b.Path), Base: b.Base})
+		if !slices.Contains(names, b.Base) {
+			names = append(names, b.Base)
+		}
+	}
+	w.Base = strings.Join(names, "/")
+	return w
+}
+
+// basesOf is the project's repositories and the branches they're on.
+func basesOf(main string) (out []RepoBase) {
+	for _, p := range projectRepos(main) {
+		out = append(out, RepoBase{Path: p, Base: gitBranch(filepath.Join(main, p))})
+	}
+	return out
+}
+
+// several: more than the project's folder itself.
+func (w workplace) several() bool { return len(w.Repos) > 1 || w.loose() }
+
+// loose: the project's folder is in no repository, so there may be files that are in none (loose.go).
+func (w workplace) loose() bool { return len(w.Repos) > 0 && w.Repos[0].Path != "." }
+
+func (w workplace) bases() (out []RepoBase) {
+	for _, r := range w.Repos {
+		out = append(out, RepoBase{Path: r.Path, Base: r.Base})
+	}
+	return out
+}
+
+// marks is the workplace in a task's run.
+func (w workplace) marks() (out []RepoMark) {
+	for _, r := range w.Repos {
+		out = append(out, RepoMark{Path: r.Path, Copy: w.Copy, Branch: r.Base, Head: gitHead(r.Main)})
+	}
+	return out
+}
+
+func (w workplace) ahead() (n int) {
+	for _, r := range w.Repos {
+		n += aheadOf(r.Dir, r.Base)
+	}
+	return n
+}
+
+// onBranch: every repository of the copy is on the task's branch.
+func (w workplace) onBranch() bool {
+	return !slices.ContainsFunc(w.Repos, func(r repoPlace) bool { return gitBranch(r.Dir) != w.Branch })
+}
+
+// underWay is the merge, rebase or the like a repository of the copy is in the middle of, and which one.
+func (w workplace) underWay() (op, dir string) {
+	for _, r := range w.Repos {
+		if op := underWay(r.Dir); op != "" {
+			return op, r.Dir
+		}
+	}
+	return "", ""
+}
+
+// dirty is what isn't committed in the copy, as git status has it.
+func (w workplace) dirty() (string, error) {
+	var out []string
+	for _, r := range w.Repos {
+		s, err := git(r.Dir, "status", "--porcelain")
+		if err != nil {
+			return "", err
+		}
+		if s != "" && r.Path != "." {
+			s = r.Path + ":\n" + s
+		}
+		if s != "" {
+			out = append(out, s)
+		}
+	}
+	return strings.Join(out, "\n"), nil
+}
+
+// hasBranch: some repository of the project has a branch of that name.
+func hasBranch(repos []repoPlace, branch string) bool {
+	return slices.ContainsFunc(repos, func(r repoPlace) bool {
+		return gitOK(r.Main, "rev-parse", "-q", "--verify", "refs/heads/"+branch)
+	})
+}
+
+// renameBranch renames the task's branch in all of them, or in none.
+func (w workplace) renameBranch(to string) error {
+	for i, r := range w.Repos {
+		if _, err := git(r.Dir, "branch", "-m", w.Branch, to); err != nil {
+			for _, back := range w.Repos[:i] {
+				git(back.Dir, "branch", "-m", to, w.Branch)
+			}
+			return err
+		}
+	}
+	if w.loose() {
+		looseAt(w.Main, w.Copy).own(to)
+	}
+	return nil
 }
 
 func copiesRoot() string {
@@ -82,37 +215,90 @@ func gitOK(dir string, args ...string) bool {
 	return err == nil
 }
 
-// cantCopy says why the project's tasks can't work in copies, "" if they can.
+// cantCopy says why the project's tasks can't work in copies, "" if they can. No git without need: slow.
 func (c *Chat) cantCopy() string {
 	if c.meta.Project == "" || c.isRoom() {
-		return "Two at once works only in projects"
+		return "Several tasks at once work only in projects"
 	}
 	return cantCopyDir(c.mainDir())
 }
 
 func cantCopyDir(dir string) string {
-	if _, err := os.Stat(filepath.Join(dir, ".git")); err != nil {
-		return "Two at once needs the project to be one git repository"
+	repos := projectRepos(dir)
+	if len(repos) == 0 {
+		return "The project isn't in git. Tasks done at once each work in a copy of the project, and git brings their changes together. Without it they go one at a time."
 	}
-	if gitHead(dir) == "" {
-		return "Two at once needs a first commit in the project"
-	}
-	if gitBranch(dir) == "" {
-		return "The project's folder is on no branch: there's nothing to merge into"
-	}
-	if _, err := os.Stat(filepath.Join(dir, ".gitmodules")); err == nil {
-		return "Two at once doesn't work with submodules yet"
-	}
-	// Repositories inside this one wouldn't be in a copy.
-	for _, pat := range []string{"*/.git", "*/*/.git"} {
-		found, _ := filepath.Glob(filepath.Join(dir, pat))
-		for _, f := range found {
-			if !strings.Contains(f, "/node_modules/") && !strings.Contains(f, "/build/") {
-				return "Two at once needs one repository, and there's another in " + strings.TrimPrefix(filepath.Dir(f), dir+"/")
+	for i, p := range repos {
+		full, what := filepath.Join(dir, p), "The project"
+		if p != "." {
+			what = "The repository " + p
+		}
+		if gitHead(full) == "" {
+			return what + " has no commits yet: copies are made from the last one"
+		}
+		if gitBranch(full) == "" {
+			return what + " is on no branch: there's nothing to merge into"
+		}
+		if _, err := os.Stat(filepath.Join(full, ".gitmodules")); err == nil {
+			return what + " has submodules: they don't work in copies yet"
+		}
+		// One inside another: that one has to leave it alone, or it would be committed there.
+		for _, q := range slices.Backward(repos[:i]) {
+			if rel, in := inside(p, q); in {
+				if !gitOK(filepath.Join(dir, q), "check-ignore", "-q", rel) {
+					return what + " is inside another repository that doesn't ignore it: add it to that one's .gitignore"
+				}
+				break
 			}
 		}
 	}
 	return ""
+}
+
+// inside: the path p is in the folder q, and where there.
+func inside(p, q string) (string, bool) {
+	if q == "." {
+		return p, true
+	}
+	return strings.CutPrefix(p, q+"/")
+}
+
+// projectRepos is the paths of the git repositories of a project: its folder itself and those in it, up to
+// two levels down, outer ones first. Unlike findRepos also those inside others.
+func projectRepos(dir string) []string {
+	var out []string
+	var seen []string // two worktrees of one repository are that one
+	add := func(p string) {
+		full := filepath.Join(dir, p)
+		if _, err := os.Lstat(filepath.Join(full, ".git")); err != nil {
+			return
+		}
+		common, err := git(full, "rev-parse", "--path-format=absolute", "--git-common-dir")
+		if err != nil || slices.Contains(seen, realPath(common)) {
+			return
+		}
+		seen, out = append(seen, realPath(common)), append(out, p)
+	}
+	add(".")
+	top, _ := os.ReadDir(dir)
+	for _, e := range top {
+		if !e.IsDir() || skipFolder(e.Name()) {
+			continue
+		}
+		add(e.Name())
+		sub, _ := os.ReadDir(filepath.Join(dir, e.Name()))
+		for _, s := range sub {
+			if s.IsDir() && !skipFolder(s.Name()) {
+				add(filepath.Join(e.Name(), s.Name()))
+			}
+		}
+	}
+	return out
+}
+
+// skipFolder: nobody's own work is in there.
+func skipFolder(name string) bool {
+	return strings.HasPrefix(name, ".") || slices.Contains([]string{"node_modules", "build", "vendor", "Pods", "DerivedData"}, name)
 }
 
 // ---- which copy ----
@@ -130,7 +316,7 @@ func pickCopy(main, branch string, last int, used []int) int {
 		return 0
 	}
 	for _, n := range free {
-		if gitBranch(copyDir(main, n)) == branch {
+		if copyOn(main, n, branch) {
 			return n
 		}
 	}
@@ -145,56 +331,103 @@ func pickCopy(main, branch string, last int, used []int) int {
 	return free[0]
 }
 
+// copyOn: the copy is on the task's branch.
+func copyOn(main string, n int, branch string) bool {
+	return slices.ContainsFunc(projectRepos(main), func(p string) bool { return gitBranch(filepath.Join(copyDir(main, n), p)) == branch })
+}
+
 // openCopy makes the copy ready for the task: made if it isn't there, freed of what another task left in it,
 // on the task's branch.
 func openCopy(main string, n int, branch string) (workplace, error) {
-	w := workplace{Main: main, Dir: copyDir(main, n), Copy: n, Branch: branch, Base: gitBranch(main)}
-	if w.Base == "" || w.Base == branch {
-		return w, fmt.Errorf("the project's folder is on %q: put it back on the branch the tasks are merged into", w.Base)
+	w := placeAt(main, n, branch, basesOf(main))
+	if len(w.Repos) == 0 {
+		return w, errors.New("the project isn't in git any more: set the tasks to go one at a time")
 	}
-	if _, err := os.Stat(w.Dir); os.IsNotExist(err) {
-		git(main, "worktree", "prune")
-		if err := os.MkdirAll(copiesRoot(), 0o755); err != nil {
-			return w, err
-		}
-		if _, err := git(main, "worktree", "add", "-q", "--detach", w.Dir, w.Base); err != nil {
-			return w, err
-		}
-		log.Printf("copy %s made", w.Dir)
-	}
-	if !sameRepo(main, w.Dir) {
-		git(main, "worktree", "repair", w.Dir)
-		if !sameRepo(main, w.Dir) {
-			return w, fmt.Errorf("%s isn't a copy of this project: look what's there and move it away", w.Dir)
+	for _, r := range w.Repos {
+		if r.Base == "" || r.Base == branch {
+			return w, fmt.Errorf("the project's folder%s is on %q: put it back on the branch the tasks are merged into", r.named(), r.Base)
 		}
 	}
-	has := gitOK(main, "rev-parse", "-q", "--verify", "refs/heads/"+branch)
-	if gitBranch(w.Dir) != branch || !has {
-		if err := park(w.Dir); err != nil {
+	if err := os.MkdirAll(copiesRoot(), 0o755); err != nil {
+		return w, err
+	}
+	if w.loose() {
+		if err := looseAt(main, n).open(w); err != nil {
 			return w, err
+		}
+	}
+	for _, r := range w.Repos {
+		if err := w.openRepo(r); err != nil {
+			if r.Path != "." {
+				err = fmt.Errorf("%s: %w", r.Path, err)
+			}
+			return w, err
+		}
+	}
+	if w.loose() { // now that those made or moved by hand are out of the way
+		l := looseAt(main, n)
+		if err := l.take(); err != nil {
+			return w, err
+		}
+		brought, kept := bringFiles(l.locals(), main, w.Dir, filepath.Join(l.dir, "brought.json"))
+		w.Brought, w.Kept = append(w.Brought, brought...), append(w.Kept, kept...)
+		_, w.Left = looseFiles(main)
+		w.Resumed = w.Resumed || len(l.changes()) > 0
+	}
+	return w, nil
+}
+
+// openRepo is openCopy for one repository.
+func (w *workplace) openRepo(r repoPlace) error {
+	if _, err := os.Stat(r.Dir); os.IsNotExist(err) {
+		git(r.Main, "worktree", "prune")
+		if err := os.MkdirAll(filepath.Dir(r.Dir), 0o755); err != nil {
+			return err
+		}
+		if _, err := git(r.Main, "worktree", "add", "-q", "--detach", r.Dir, r.Base); err != nil {
+			return err
+		}
+		log.Printf("copy %s made", r.Dir)
+	}
+	if !sameRepo(r.Main, r.Dir) {
+		git(r.Main, "worktree", "repair", r.Dir)
+		if !sameRepo(r.Main, r.Dir) {
+			return fmt.Errorf("%s isn't a copy of this project: look what's there and move it away", r.Dir)
+		}
+	}
+	has := gitOK(r.Main, "rev-parse", "-q", "--verify", "refs/heads/"+w.Branch)
+	if gitBranch(r.Dir) != w.Branch || !has {
+		if err := park(r.Dir); err != nil {
+			return err
 		}
 		var err error
-		if has && !gitOK(main, "merge-base", "--is-ancestor", branch, w.Base) {
-			_, err = git(w.Dir, "switch", "-q", branch)
+		if has && !gitOK(r.Main, "merge-base", "--is-ancestor", w.Branch, r.Base) {
+			_, err = git(r.Dir, "switch", "-q", w.Branch)
 		} else { // a new one, or nothing in it that main doesn't have
-			_, err = git(w.Dir, "switch", "-q", "--no-track", "-C", branch, w.Base)
+			_, err = git(r.Dir, "switch", "-q", "--no-track", "-C", w.Branch, r.Base)
 		}
 		if err != nil {
-			return w, err
+			return err
 		}
 	}
-	if s, _ := git(w.Dir, "log", "-1", "--format=%s"); s == wipSubject {
-		if _, err := git(w.Dir, "reset", "-q", "--mixed", "HEAD~1"); err != nil {
-			return w, err
+	if s, _ := git(r.Dir, "log", "-1", "--format=%s"); s == wipSubject {
+		if _, err := git(r.Dir, "reset", "-q", "--mixed", "HEAD~1"); err != nil {
+			return err
 		}
 	}
-	if ref := cutRef(branch); gitOK(main, "rev-parse", "-q", "--verify", ref) {
-		w.Cut = ref
+	if ref := cutRef(w.Branch); gitOK(r.Main, "rev-parse", "-q", "--verify", ref) {
+		w.Cut = append(w.Cut, ref+r.named())
 	}
-	dirty, _ := git(w.Dir, "status", "--porcelain")
-	w.Resumed = dirty != "" || aheadOf(w.Dir, w.Base) > 0
-	w.Brought, w.Kept = bring(main, w.Dir)
-	return w, nil
+	dirty, _ := git(r.Dir, "status", "--porcelain")
+	w.Resumed = w.Resumed || dirty != "" || aheadOf(r.Dir, r.Base) > 0
+	brought, kept := bring(r.Main, r.Dir)
+	for _, f := range brought {
+		w.Brought = append(w.Brought, filepath.Join(r.Path, f))
+	}
+	for _, f := range kept {
+		w.Kept = append(w.Kept, filepath.Join(r.Path, f))
+	}
+	return nil
 }
 
 func sameRepo(a, b string) bool {
@@ -285,27 +518,49 @@ func park(dir string) error {
 	return nil
 }
 
-// leaveCopies: the task goes on in the project's folder (two at once was switched off): its branch is let go
+// leaveCopies: the task goes on in the project's folder (they go one at a time again): its branch is let go
 // by the copy, with what isn't committed there. nil when it has no branch with anything in it.
 func leaveCopies(main, branch string) (*workplace, error) {
-	if branch == "" || !gitOK(main, "rev-parse", "-q", "--verify", "refs/heads/"+branch) {
+	if branch == "" {
 		return nil, nil
 	}
-	for _, n := range copiesOf(main) {
-		dir := copyDir(main, n)
-		if gitBranch(dir) != branch && underWay(dir) == "" { // in a rebase it's on no branch
+	w := &workplace{Main: main, Branch: branch}
+	for _, p := range projectRepos(main) {
+		r := repoPlace{Path: p, Main: filepath.Join(main, p)}
+		if !gitOK(r.Main, "rev-parse", "-q", "--verify", "refs/heads/"+branch) {
 			continue
 		}
-		if err := park(dir); err != nil {
-			return nil, err
+		for n := 1; n <= maxTurns; n++ {
+			dir := filepath.Join(copyDir(main, n), p)
+			if !sameRepo(r.Main, dir) || gitBranch(dir) != branch && underWay(dir) == "" { // in a rebase it's on no branch
+				continue
+			}
+			if err := park(dir); err != nil {
+				return nil, err
+			}
+			if gitBranch(dir) == branch {
+				if _, err := git(dir, "switch", "-q", "--detach"); err != nil {
+					return nil, err
+				}
+			}
 		}
-		if gitBranch(dir) == branch {
-			if _, err := git(dir, "switch", "-q", "--detach"); err != nil {
+		w.Repos = append(w.Repos, r)
+		w.Resumed = w.Resumed || len(commitsIn(r.Main, "HEAD..refs/heads/"+branch)) > 0
+	}
+	for n := 1; n <= maxTurns; n++ {
+		if l := looseAt(main, n); l.owner() == branch {
+			if err := l.park(); err != nil {
 				return nil, err
 			}
 		}
 	}
-	return &workplace{Main: main, Branch: branch, Resumed: len(commitsIn(main, "HEAD..refs/heads/"+branch)) > 0}, nil
+	if d := parkedDir(main, branch); isDir(d) {
+		w.Left, w.Resumed = []string{d}, true
+	}
+	if len(w.Repos) == 0 && !w.Resumed {
+		return nil, nil
+	}
+	return w, nil
 }
 
 // tidyCopy: the task is done, all of it in main: its branch goes, the copy stays.
@@ -313,14 +568,19 @@ func tidyCopy(w workplace) {
 	if notLanded(w) != nil {
 		return
 	}
-	if gitBranch(w.Dir) == w.Branch {
-		if _, err := git(w.Dir, "switch", "-q", "--detach"); err != nil {
-			log.Printf("copy %s: %v", w.Dir, err)
-			return
+	for _, r := range w.Repos {
+		if gitBranch(r.Dir) == w.Branch {
+			if _, err := git(r.Dir, "switch", "-q", "--detach"); err != nil {
+				log.Printf("copy %s: %v", r.Dir, err)
+				return
+			}
 		}
+		git(r.Main, "branch", "-q", "-D", w.Branch)
+		git(r.Main, "update-ref", "-d", cutRef(w.Branch))
 	}
-	git(w.Main, "branch", "-q", "-D", w.Branch)
-	git(w.Main, "update-ref", "-d", cutRef(w.Branch))
+	if w.loose() {
+		looseAt(w.Main, w.Copy).own("")
+	}
 }
 
 // ---- files git doesn't have ----
@@ -368,7 +628,11 @@ func bring(main, dir string) (brought, kept []string) {
 	if err != nil {
 		return nil, nil
 	}
-	notes := filepath.Join(gd, "hegemon-brought.json") // when each was changed, as brought
+	return bringFiles(files, main, dir, filepath.Join(gd, "hegemon-brought.json"))
+}
+
+// bringFiles copies them where they aren't changed since; notes: when each was changed, as brought.
+func bringFiles(files []string, main, dir, notes string) (brought, kept []string) {
 	was := map[string]int64{}
 	if data, err := os.ReadFile(notes); err == nil {
 		json.Unmarshal(data, &was)
@@ -428,251 +692,13 @@ func copyFile(src, dst string, st os.FileInfo) error {
 	return os.Rename(tmp, dst)
 }
 
-// ---- merging ----
-
-// notLanded says what of the task isn't in main yet, nil if all is.
-func notLanded(w workplace) error {
-	if op := underWay(w.Dir); op != "" {
-		return fmt.Errorf("a %s is under way in %s", op, w.Dir)
-	}
-	dirty, err := git(w.Dir, "status", "--porcelain")
-	if err != nil {
-		return err
-	}
-	if dirty != "" {
-		return fmt.Errorf("not committed:\n%s", clip(dirty, 800))
-	}
-	for _, ref := range []string{"HEAD", "refs/heads/" + w.Branch} {
-		if !gitOK(w.Dir, "rev-parse", "-q", "--verify", ref) {
-			continue
-		}
-		if !gitOK(w.Dir, "merge-base", "--is-ancestor", ref, w.Base) {
-			return fmt.Errorf("the commits on %s aren't in %s", strings.TrimPrefix(ref, "refs/heads/"), w.Base)
-		}
-	}
-	return nil
-}
-
-// land moves main forward to what's checked in the copy, and the project's folder with it. The user's own
-// uncommitted changes there stay; where they're in the way, nothing moves. It returns the commits it brought,
-// the latest first.
-func land(w workplace) ([]Commit, error) {
-	if op := underWay(w.Dir); op != "" {
-		return nil, fmt.Errorf("a %s is under way here: finish it first", op)
-	}
-	if dirty, err := git(w.Dir, "status", "--porcelain"); err != nil {
-		return nil, err
-	} else if dirty != "" {
-		return nil, fmt.Errorf("commit first, or remove what isn't needed:\n%s", clip(dirty, 800))
-	}
-	head, base := gitHead(w.Dir), ""
-	if base, _ = git(w.Main, "rev-parse", "-q", "--verify", "refs/heads/"+w.Base); base == "" {
-		return nil, fmt.Errorf("the branch %s is gone", w.Base)
-	}
-	if gitBranch(w.Dir) != w.Branch {
-		return nil, fmt.Errorf("this folder isn't on %s: bring the work there", w.Branch)
-	}
-	if head == base || gitOK(w.Dir, "merge-base", "--is-ancestor", head, base) {
-		return nil, nil
-	}
-	if !gitOK(w.Dir, "merge-base", "--is-ancestor", base, head) {
-		return nil, fmt.Errorf("%s has moved on: git rebase %s, check again, then land", w.Base, w.Base)
-	}
-	if s, _ := git(w.Dir, "log", "--format=%s", base+".."+head); slices.Contains(strings.Split(s, "\n"), wipSubject) {
-		return nil, fmt.Errorf("there's a commit %q among yours: make proper commits of it", wipSubject)
-	}
-	commits, err := git(w.Dir, "log", "--no-merges", "-n", "100", "--format=%h%x09%s", base+".."+head)
-	if err != nil {
-		return nil, err
-	}
-	if gitBranch(w.Main) == w.Base {
-		// git takes care of changed and of new files, but writes over ignored ones.
-		added, _ := git(w.Dir, "diff", "--name-only", "--no-renames", "--diff-filter=A", "-z", base, head)
-		for _, f := range strings.FieldsFunc(added, func(r rune) bool { return r == 0 }) {
-			if _, err := os.Lstat(filepath.Join(w.Main, f)); err == nil {
-				return nil, fmt.Errorf("%s is new in your work, and the project's folder has a file of that name that isn't in git: %s stays where it was", f, w.Base)
-			}
-		}
-		for try := 0; ; try++ {
-			_, err = git(w.Main, "-c", "merge.autoStash=false", "merge", "-q", "--ff-only", "--no-autostash", head)
-			if err == nil || try == 5 || !strings.Contains(err.Error(), ".lock") {
-				break
-			}
-			time.Sleep(time.Second) // someone runs git there this moment
-		}
-		if err != nil {
-			return nil, fmt.Errorf("%s stays where it was. What's in the way is in the project's folder, uncommitted: it's the user's, or the chat's, so leave it and report the task as blocked, naming the files. %v", w.Base, err)
-		}
-	} else if _, err := git(w.Main, "update-ref", "-m", "hegemon: "+w.Branch, "refs/heads/"+w.Base, head, base); err != nil {
-		return nil, err // the folder is on another branch: only main moves
-	}
-	return parseCommits(commits), nil
-}
-
-func parseCommits(out string) []Commit {
-	var cs []Commit
-	for _, l := range strings.Split(out, "\n") {
-		if h, s, ok := strings.Cut(l, "\t"); ok {
-			cs = append(cs, Commit{Hash: h, Subject: s})
-		}
-	}
-	return cs
-}
-
-// workplaceOf is where the task being done works, false if that's the project's folder. Caller holds c.mu.
-func (c *Chat) workplaceOf(id string) (workplace, bool) {
-	j, on := c.auto().job(id)
-	i := c.todoAt(id)
-	if !on || i < 0 || j.Copy == 0 {
-		return workplace{}, false
-	}
-	return workplace{Main: c.mainDir(), Dir: copyDir(c.mainDir(), j.Copy), Copy: j.Copy, Base: j.Base, Branch: c.todos[i].branch()}, true
-}
-
-// The turn to merge (Job.Merge).
-const (
-	mergeWaits = "waits"
-	mergeNow   = "now"
-)
-
-// mergeFree: nobody has the turn, and nobody asked for it before this task. Caller holds c.mu.
-func (c *Chat) mergeFree(id string) bool {
-	jobs := c.auto().Jobs
-	mine, _ := c.auto().job(id)
-	for _, j := range jobs {
-		if j.Task != id && (j.Merge == mergeNow || j.Merge == mergeWaits && mine.Merge == mergeWaits && j.MergeAt < mine.MergeAt) {
-			return false
-		}
-	}
-	return true
-}
-
-// askMerge: `hegemon task merge`. No lock held.
-func (c *Chat) askMerge(id string) (string, error) {
-	c.mu.Lock()
-	w, ok := c.workplaceOf(id)
-	if !ok {
-		c.mu.Unlock()
-		return "", errors.New("this task works in the project's folder itself: there's nothing to merge")
-	}
-	j, _ := c.auto().job(id)
-	if j.Merge != mergeNow {
-		if j.Merge == "" {
-			j.Merge, j.MergeAt = mergeWaits, time.Now().UnixNano()
-			c.setJob(id, func(x *Job) { x.Merge, x.MergeAt = j.Merge, j.MergeAt })
-		}
-		if !c.mergeFree(id) {
-			c.todosChanged()
-			c.mu.Unlock()
-			return "Another task is merging now; you're in line. End your turn, without a report: a message comes when it's your turn.", nil
-		}
-		c.setJob(id, func(x *Job) { x.Merge = mergeNow })
-		c.todosChanged()
-	}
-	c.mu.Unlock()
-	return "It's your turn to merge. " + mergeText(w), nil
-}
-
-// mergeText is what to do with the turn.
-func mergeText(w workplace) string {
-	n, _ := git(w.Dir, "rev-list", "--count", "HEAD.."+w.Base)
-	if n == "0" {
-		return fmt.Sprintf("%s hasn't moved since you brought your branch up to date: with everything committed and checked, run `hegemon task land`.", w.Base)
-	}
-	news, _ := git(w.Dir, "log", "-n", "15", "--format=- %h %s", "HEAD.."+w.Base)
-	var short []string
-	for _, l := range strings.Split(news, "\n") {
-		short = append(short, clip(l, 160))
-	}
-	return fmt.Sprintf(`%[1]s has %[2]s commits you don't have:
-%[3]s
-1. Commit all your work, then `+"`git rebase %[1]s`"+` here. In a conflict keep what both changes were for: read the other one (git show; its message names its task). Look also for what git can't see: something you use that was renamed, two notes on the same thing.
-2. Build and run the checks again, on the result.
-3. `+"`hegemon task land`"+`: moves %[1]s to exactly what you have here.
-Nobody else merges until you report, so don't put it off.`, w.Base, n, strings.Join(short, "\n"))
-}
-
-// landTask: `hegemon task land`. No lock held.
-func (c *Chat) landTask(id string) (string, error) {
-	c.mu.Lock()
-	w, ok := c.workplaceOf(id)
-	j, _ := c.auto().job(id)
-	c.mu.Unlock()
-	switch {
-	case !ok:
-		return "", errors.New("this task works in the project's folder itself: there's nothing to merge")
-	case j.Merge != mergeNow:
-		return "", errors.New("ask for your turn first: hegemon task merge")
-	}
-	commits, err := land(w)
-	if err != nil {
-		return "", err
-	}
-	if len(commits) == 0 {
-		c.mu.Lock()
-		if i := c.todoAt(id); i >= 0 {
-			c.todos[i].adopt(w.Main)
-			c.todosChanged()
-		}
-		c.mu.Unlock()
-		return "Everything of yours is in " + w.Base + " already.", nil
-	}
-	tasks := commitTasks(w.Main, w.Base) // the last of them are these
-	log.Printf("chat %s: task %s: %d commits into %s", c.meta.ID[:8], w.Branch, len(commits), w.Base)
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.todoAt(id) >= 0 {
-		c.landedTogether(id, commits, tasks, w.Base)
-		c.todosChanged()
-	}
-	return fmt.Sprintf("Merged into %s: %s. This folder is now the same as %s: do from here what the project does with a finished change (push, install, deploy), if anything, then report.", w.Base, plural(len(commits), "commit"), w.Base), nil
-}
-
-func plural(n int, what string) string {
-	if n == 1 {
-		return "1 " + what
-	}
-	return fmt.Sprintf("%d %ss", n, what)
-}
-
-// landed notes the commits in the run under way.
-func (t *Todo) landed(commits []Commit) {
-	if p := t.copyMark(); p != nil {
-		p.Commits = append(slices.Clone(commits), p.Commits...)
-	}
-}
-
-func (t *Todo) copyMark() *RepoMark {
-	if len(t.Runs) > 0 {
-		for i := range t.Runs[len(t.Runs)-1].Repos {
-			if p := &t.Runs[len(t.Runs)-1].Repos[i]; p.Copy > 0 {
-				return p
-			}
-		}
-	}
-	return nil
-}
-
-// adopt finds the task's commits in main by the line they end with, when none were noted: the server went
-// down right as they were merged, or they came there another way.
-func (t *Todo) adopt(main string) {
-	p := t.copyMark()
-	if p == nil || len(p.Commits) > 0 || p.Head == "" || t.Key == "" {
-		return
-	}
-	out, _ := git(main, "log", "--no-merges", "-n", "100", "--fixed-strings", "--grep=Task: "+t.Key, "--format=%h%x09%s", p.Head+"..refs/heads/"+p.Branch)
-	p.Commits = parseCommits(out)
-}
-
 // ---- the project's folder moves or goes ----
 
 // copiesOf is which copies the project has: another's folder of that name may be there.
 func copiesOf(main string) (ns []int) {
-	if _, err := os.Stat(filepath.Join(main, ".git")); err != nil {
-		return nil
-	}
+	repos := projectRepos(main)
 	for n := 1; n <= maxTurns; n++ {
-		if _, err := os.Stat(copyDir(main, n)); err == nil && sameRepo(main, copyDir(main, n)) {
+		if slices.ContainsFunc(repos, func(p string) bool { return sameRepo(filepath.Join(main, p), filepath.Join(copyDir(main, n), p)) }) {
 			ns = append(ns, n)
 		}
 	}
@@ -684,26 +710,54 @@ func moveCopies(from, to string, ns []int) {
 	for _, n := range ns {
 		old, now := copyDir(from, n), copyDir(to, n)
 		claudeOld := claudeProjectDir(old)
-		git(to, "worktree", "repair", old)
-		if _, err := git(to, "worktree", "move", old, now); err != nil {
+		if _, err := os.Lstat(now); err == nil {
+			log.Printf("copy %s: %s is there already", old, now)
+			now = old
+		} else if err := os.Rename(old, now); err != nil {
 			log.Printf("copy %s: %v", old, err)
-			continue
+			now = old
 		}
-		moveClaudeFiles(claudeOld, claudeProjectDir(now))
+		for _, p := range projectRepos(to) { // both ends have moved
+			if _, err := git(filepath.Join(to, p), "worktree", "repair", filepath.Join(now, p)); err != nil {
+				log.Printf("copy %s: %v", now, err)
+			}
+		}
+		if now != old {
+			moveClaudeFiles(claudeOld, claudeProjectDir(now))
+		}
+	}
+	if _, err := os.Lstat(keptDir(to)); err != nil && isDir(keptDir(from)) {
+		if err := os.Rename(keptDir(from), keptDir(to)); err != nil {
+			log.Printf("copies of %s: %v", to, err)
+		}
 	}
 }
 
 // trashCopies: the project goes to the Trash, its copies too, what's unfinished in them committed in the
-// project's repository first.
+// project's repositories first.
 func trashCopies(main string) error {
-	for _, n := range copiesOf(main) {
-		dir := copyDir(main, n)
-		if err := park(dir); err != nil {
-			return err
-		}
+	repos := projectRepos(main)
+	trash := func(dir string) error {
 		if out, err := exec.Command("/usr/bin/trash", dir).CombinedOutput(); err != nil {
 			return fmt.Errorf("couldn't move %s to the Trash: %v %s", dir, err, out)
 		}
+		return nil
+	}
+	for _, n := range copiesOf(main) {
+		dir := copyDir(main, n)
+		for _, p := range repos {
+			if at := filepath.Join(dir, p); sameRepo(filepath.Join(main, p), at) {
+				if err := park(at); err != nil {
+					return err
+				}
+			}
+		}
+		if err := trash(dir); err != nil {
+			return err
+		}
+	}
+	if isDir(keptDir(main)) {
+		return trash(keptDir(main))
 	}
 	return nil
 }
@@ -739,11 +793,18 @@ func moveSession(session, from, to string) {
 // note is where the session works now, before the rules.
 func (w workplace) note() string {
 	s := fmt.Sprintf("You work in a copy of the project: %s, on the branch %s, begun from %s. The project's own folder is %s.", w.Dir, w.Branch, w.Base, w.Main)
+	if w.several() {
+		s = fmt.Sprintf("You work in a copy of the project: %s. The project's own folder is %s. It holds several git repositories, and here each is on the branch %s: %s.", w.Dir, w.Main, w.Branch, w.repoList())
+	}
 	if w.Resumed {
 		s += " Your earlier work on this task is on the branch; what wasn't committed is there too, uncommitted."
 	}
-	if w.Cut != "" {
-		s += fmt.Sprintf(" You were cut off in the middle of a rebase or merge, which is undone: start it over. How it stood, with what you had resolved: git show %s.", w.Cut)
+	for _, ref := range w.Cut {
+		ref, in, _ := strings.Cut(ref, " ")
+		if in != "" {
+			in = " (" + in + ")"
+		}
+		s += fmt.Sprintf(" You were cut off in the middle of a rebase or merge%s, which is undone: start it over. How it stood, with what you had resolved: git show %s.", in, ref)
 	}
 	if len(w.Brought) > 0 {
 		s += " Copied here from the project's folder, since git doesn't have them: " + clip(strings.Join(w.Brought, ", "), 600) + "."
@@ -751,16 +812,56 @@ func (w workplace) note() string {
 	if len(w.Kept) > 0 {
 		s += " Different here from the project's folder, left as they are: " + clip(strings.Join(w.Kept, ", "), 400) + "."
 	}
+	if len(w.Left) > 0 {
+		s += " In no repository and too large to copy, only in the project's folder: " + clip(strings.Join(w.Left, ", "), 400) + "."
+	}
 	return s
 }
 
-func copyRules(w workplace) string {
-	return strings.NewReplacer("{copy}", w.Dir, "{main}", w.Main, "{base}", w.Base, "{branch}", w.Branch).Replace(copyRulesText)
+// whereBranch says in which of the project's repositories the branch is, and where files in none were put.
+func (w workplace) whereBranch() string {
+	s := ""
+	if len(w.Repos) > 0 && (len(w.Repos) > 1 || w.Repos[0].Path != ".") {
+		var in []string
+		for _, r := range w.Repos {
+			in = append(in, r.Path)
+		}
+		s = " (in the repositories " + strings.Join(in, ", ") + ")"
+	}
+	if len(w.Left) > 0 {
+		s += "; what you changed in no repository is in " + w.Left[0] + " (files: yours, base: what they were made from)"
+	}
+	return s
 }
 
-const copyRulesText = `This session does one of the user's tasks. Up to two are done at once, each in a session and a copy of the project (a git worktree) of its own, while the user is busy with something else or asleep; then they come and check. The aim is that as much as possible gets done. Nobody answers questions or permission requests here while you work.
+// repoList: "api (merged into main), web (merged into master)".
+func (w workplace) repoList() string {
+	var out []string
+	for _, r := range w.Repos {
+		name := r.Path
+		if name == "." {
+			name = "the folder itself"
+		}
+		out = append(out, name+" (merged into "+r.Base+")")
+	}
+	return strings.Join(out, ", ")
+}
+
+func copyRules(w workplace, most int) string {
+	more := ""
+	if w.several() {
+		more = "\n- Of the repositories change those the task needs, and commit in each by itself. Merge and land are for all of them together: land checks them all, then moves each; the task is done only when everything it changed is in."
+		if w.loose() {
+			more += " Files in none of them (notes beside the repositories, common scripts) are copied here too: change them here, there's nothing to commit, and land puts your changes into the project's folder, together with what changed there meanwhile."
+		}
+	}
+	return strings.NewReplacer("{copy}", w.Dir, "{main}", w.Main, "{base}", w.Base, "{branch}", w.Branch,
+		"{n}", strconv.Itoa(w.Copy), "{most}", strconv.Itoa(max(most, 2)), "{several}", more).Replace(copyRulesText)
+}
+
+const copyRulesText = `This session does one of the user's tasks. Up to {most} are done at once, each in a session and a copy of the project (a git worktree) of its own, while the user is busy with something else or asleep; then they come and check. The aim is that as much as possible gets done. Nobody answers questions or permission requests here while you work.
 - Edit, build, run and commit only here, in {copy}, on the branch {branch}. Where the project's notes name its folder, {main}, take this one. Change nothing in {main} and don't switch its branch: the user and the project's chat work there, and what's uncommitted in it is theirs. What a build makes may be missing here at first: make it. A change to a file git doesn't have (.env and the like) stays in this copy: if the project needs it, make it in {main} too, and say so in the report.
-- Another task may be going on in the other copy. What there's only one of on this Mac (a simulator, the phone, an installed app, a port, a test server) is as the project's notes say; if they say nothing, take one of your own where that's possible (another port, another simulator; $HEGEMON_COPY is 1 or 2), else hold it while you use it: hegemon use <its name> -- <command> waits until it's free. Install, deploy, push and publish only after merging.
+- Other tasks may be going on in the other copies. What there's only one of on this Mac (a simulator, the phone, an installed app, a port, a test server) is as the project's notes say; if they say nothing, take one of your own where that's possible (another port, another simulator; this copy's number, {n}, is in $HEGEMON_COPY), else hold it while you use it: hegemon use <its name> -- <command> waits until it's free (minutes, perhaps: run it so that it isn't cut off meanwhile). Install, deploy, push and publish only after merging.{several}
 - Decide ordinary things yourself, the way the project's notes and code suggest, and name what you assumed in the report. No questions and no quick replies in your messages.
 - Log the main steps as you take them, a few per task, a short line each, in the user's language: hegemon task step "<what is done or found>"
 - A clear bug or a clearly needed piece of work you come across that isn't part of this task: don't ask whether to fix it and don't do it here, add it to the list (it's done in its turn, by a session that knows only this text; after add, --read-only if it only looks into something and changes no files, --alone if it would get in the way of most other work), unless it's there already (hegemon task list). What the user might not want: only mention it in the report.
@@ -770,7 +871,7 @@ EOF
 - Check the result as you would with the user there. Wait for your background commands; they wake you when they end. Save to the project's notes what a later session needs and isn't there yet: the next task knows nothing of this one. Commit your work here as you go.
 - When it's finished and checked, merge it: hegemon task merge. It says whether it's your turn, and what to do then; if another task is merging, end your turn, and a message comes when it's yours. Your work is in {base} only after hegemon task land. Then, from here, what the project does with a finished change (push, install, deploy), and the report. Never move {base} in another way (no merge, commit or push to it by hand); pushing it to the server after landing is fine.
 - The task is blocked if it can't be finished without the user: it needs a purchase or anything paid, a password or access you don't have, something irreversible or public that the task doesn't ask for by itself, work that belongs to another project, or a choice where a wrong guess would waste the whole work. Then first finish everything that doesn't depend on their answer. The user's standing rules hold as always.
-- A blocked task doesn't hold up the others: this copy is given to the next one, so stop what you left running here. Merge first what is finished and works by itself, if there is such; commit the unfinished on {branch}, where it stays. When the user answers, you go on in this same session, perhaps in the other copy.
+- A blocked task doesn't hold up the others: this copy is given to the next one, so stop what you left running here. Merge first what is finished and works by itself, if there is such; commit the unfinished on {branch}, where it stays. When the user answers, you go on in this same session, perhaps in another copy.
 - Last, exactly one of these, in the user's language. They read it on a phone, in the task and in a notification: the first sentence says the main thing.
 
 hegemon task done <<'EOF'

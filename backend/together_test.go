@@ -251,7 +251,7 @@ func TestTogetherLastAsks(t *testing.T) {
 	r.doing("A", "C")
 	r.reportIn("C", "done", "nothing to do")
 	r.c.mu.Lock()
-	r.c.setAuto(func(a *Auto) { a.Two = false }) // so that the next one waits
+	r.c.setAuto(func(a *Auto) { a.AtOnce = 1 }) // so that the next one waits
 	r.c.mu.Unlock()
 	r.add("D")
 	k := r.keys("A", "D")

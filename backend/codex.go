@@ -485,7 +485,7 @@ func (c *Chat) cxThread() map[string]any {
 	cfg := map[string]any{
 		"project_doc_fallback_filenames": []string{"CLAUDE.md"}, // the projects here have that, not AGENTS.md
 		// `hegemon secret` names the user's secrets there; the other commands may ask the server by mail.
-		"sandbox_workspace_write.writable_roots": append([]string{secretsDir(), mailDir()}, cxCaches()...),
+		"sandbox_workspace_write.writable_roots": append([]string{secretsDir(), mailDir(), locksDir()}, cxCaches()...),
 		// As Claude has it (the user, Dec 24: first for tasks, then for chats too).
 		"sandbox_workspace_write.network_access": true,
 	}
@@ -515,6 +515,7 @@ func (c *Chat) cxOpen() (*cxServer, error) {
 	}
 	os.MkdirAll(secretsDir(), 0o700)
 	os.MkdirAll(mailDir(), 0o700)
+	os.MkdirAll(locksDir(), 0o700)
 	var r struct {
 		Thread struct {
 			ID   string `json:"id"`

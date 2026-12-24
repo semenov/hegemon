@@ -129,7 +129,7 @@ func TestCopyParksRebase(t *testing.T) {
 		t.Fatal("the branch isn't where it was")
 	}
 	w = place(t, main, 1, "hgm-aaaaaa")
-	if w.Cut == "" || gitRun(t, w.Dir, "show", w.Cut+":a.txt") != "both" {
+	if len(w.Cut) != 1 || gitRun(t, w.Dir, "show", w.Cut[0]+":a.txt") != "both" {
 		t.Fatalf("the half-done rebase is lost: %q", w.Cut)
 	}
 }
@@ -142,7 +142,7 @@ func TestLand(t *testing.T) {
 	was := at()
 	stays := func(what, says string) {
 		t.Helper()
-		if _, err := land(w); err == nil || !strings.Contains(err.Error(), says) || at() != was {
+		if _, _, err := land(w); err == nil || !strings.Contains(err.Error(), says) || at() != was {
 			t.Fatalf("%s: %v", what, err)
 		}
 	}
@@ -162,7 +162,7 @@ func TestLand(t *testing.T) {
 
 	// The user's own changes in the project's folder stay, where they aren't in the way.
 	write(t, filepath.Join(main, "a.txt"), "the user's\n")
-	if cs, err := land(w); err != nil || len(cs) != 1 || cs[0].Subject != "b" {
+	if cs, _, err := land(w); err != nil || len(cs) != 1 || cs[0].Commits[0].Subject != "b" {
 		t.Fatal(cs, err)
 	}
 	if at() != gitHead(w.Dir) || read(filepath.Join(main, "b.txt")) != "b\n" || read(filepath.Join(main, "a.txt")) != "the user's\n" || gitRun(t, main, "status", "--porcelain") != " M a.txt" {
@@ -179,7 +179,7 @@ func TestLand(t *testing.T) {
 
 	// The folder on another branch: only main moves.
 	gitRun(t, main, "switch", "-q", "-c", "else")
-	if cs, err := land(w); err != nil || len(cs) != 1 || at() != gitHead(w.Dir) || gitBranch(main) != "else" || read(filepath.Join(main, "a.txt")) != "one\n" {
+	if cs, _, err := land(w); err != nil || len(cs) != 1 || at() != gitHead(w.Dir) || gitBranch(main) != "else" || read(filepath.Join(main, "a.txt")) != "one\n" {
 		t.Fatal(cs, err)
 	}
 	if notLanded(w) != nil {
@@ -198,7 +198,7 @@ func TestLandIgnoredInTheWay(t *testing.T) {
 	gitRun(t, w.Dir, "add", "-f", "keep.log")
 	gitRun(t, w.Dir, "commit", "-q", "-m", "log")
 	write(t, filepath.Join(main, "keep.log"), "the user's\n")
-	if _, err := land(w); err == nil || read(filepath.Join(main, "keep.log")) != "the user's\n" {
+	if _, _, err := land(w); err == nil || read(filepath.Join(main, "keep.log")) != "the user's\n" {
 		t.Fatal("an ignored file was written over", err)
 	}
 }
@@ -221,9 +221,9 @@ func TestCantCopy(t *testing.T) {
 	}
 	main := r.c.projectDir()
 	makeRepo(t, main)
-	os.MkdirAll(filepath.Join(main, "sub", "x", ".git"), 0o755)
+	makeRepo(t, filepath.Join(main, "sub", "x"))
 	if two(true) != 409 {
-		t.Fatal("on with a repository inside")
+		t.Fatal("on with a repository inside that would be committed")
 	}
 	os.RemoveAll(filepath.Join(main, "sub"))
 	if two(true) != 200 || !r.c.auto().Two || !r.c.auto().On {

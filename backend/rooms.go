@@ -268,9 +268,9 @@ func (c *Chat) tasksText(n int) string {
 	return strings.TrimSpace(b.String())
 }
 
-// twoAtOnce is what the chat has to know where two go at once (copies.go). Not in the system prompt: it's
+// severalAtOnce is what the chat has to know where they work in copies (copies.go). Not in the system prompt: it's
 // a switch of the project's, and a change there doesn't reach chats that go on.
-const twoAtOnce = `In this project two tasks that change files go at once, each in a copy of the project, and are merged one at a time into the branch this folder is on.
+const severalAtOnce = `In this project up to %d tasks that change files go at once, each in a copy of the project, and are merged one at a time into the branch this folder is on.
 - As you add a task, think whether it can go beside those on the list. If it will change the same places as most other work here (a rename all over, a big rework, an upgrade), add it with --alone: it waits till the others are done, and none starts beside it. If it touches the same places as one task only, it's best added with --after and that one's ID. Otherwise add it as it is: small overlaps are sorted out when merging.
 - A small thing the user wants done right here can be, also while tasks are being done: commit it at once, by itself, and stay on this branch. What lies uncommitted here in files a task has changed keeps that task from being merged.`
 
@@ -282,9 +282,14 @@ func (c *Chat) tasksNote() (note, text string) {
 		return "", c.meta.TasksTold
 	}
 	list := c.tasksText(5)
-	if text = list; c.auto().Two { // told also with no tasks: it's about how to add one
-		text += "\n" + twoAtOnce
+	about := "" // told also with no tasks: it's about how to add one
+	if c.auto().copies() {
+		about += "\n" + fmt.Sprintf(severalAtOnce, c.auto().atOnce())
 	}
+	if c.meta.TaskRules != "" {
+		about += "\nThe project's rules for tasks, which each of them gets (hegemon parallel):\n" + c.meta.TaskRules
+	}
+	text = list + about
 	if text == c.meta.TasksTold {
 		return "", text
 	}
@@ -293,9 +298,8 @@ func (c *Chat) tasksNote() (note, text string) {
 	} else {
 		note = "<hegemon-note>\nThe project's tasks now, for you to know (don't mention this note):\n" + list
 	}
-	if c.auto().Two {
-		note += "\n" + twoAtOnce
-	} else if c.doing(false) > 0 {
+	note += about
+	if !c.auto().copies() && c.doing(false) > 0 {
 		note += "\nWhile one is being done, change nothing in this folder yourself: its session works there."
 	}
 	return note + "\n</hegemon-note>", text

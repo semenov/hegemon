@@ -17,7 +17,7 @@ changing anything in it**, and search `docs/` when something looks odd: it may b
 - `docs/testing.md`: a scratch server and the simulator, `TestSend`, `-demo...` arguments, each UI test and its variables, the phone's probe log, frame times.
 - `docs/mac-ipad.md`: the Mac app and the iPad (sidebar, header, Return key, screenshots, UI tests there).
 - `docs/chat-ui.md`: the chat's bar and session panel, composer and keyboard, quick replies, attachments, pictures, answers, code, tables, times, scrolling.
-- `docs/projects-list.md`: projects, New and the old sketches, several tasks at once and their copies of the project, the Planning chat, the list and its search, archive, delete, unread, a chat's task list, moving a task to another chat or a fresh session, the settings.
+- `docs/projects-list.md`: projects, New and the old sketches, tasks in parallel (how many, the project's rules, copies of the project, several repositories), the Planning chat, the list and its search, archive, delete, unread, a chat's task list, moving a task to another chat or a fresh session, the settings.
 - `docs/tasks-plan.md`: where tasks are going (agreed Dec 23), in four steps, and which are done.
 - `docs/engines.md`: OpenCode chats (models paid through OpenRouter) and their gate, Codex chats and tasks, trying them without a login, switching engines, models, compaction, queued messages, background tasks.
 - `docs/dictation.md`: steno (GigaAM), Whisper, the voice gate, how the text is typed in, voice ideas.
@@ -73,8 +73,8 @@ New notes go to the topic's file, not here; here only what every session needs.
 
 ## In a copy of the project
 
-A task may work in a copy (`~/.hegemon/copies/hegemon-1` or `-2`, a git worktree; its note says so, `HEGEMON_COPY` is set),
-beside another one. Then what's above and below holds with these differences:
+A task may work in a copy (`~/.hegemon/copies/hegemon-1` to `-3`, a git worktree; its note says so, `HEGEMON_COPY` is set),
+beside others. Then what's above and below holds with these differences:
 
 - `cd ios && xcodegen generate` first: the Xcode project isn't in git. Builds go to the copy's own `ios/build`.
 - The simulator is `$(tools/sim.sh)`, one of the copy's own, never BF984ED2.

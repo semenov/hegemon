@@ -37,6 +37,9 @@ func (c *Chat) taskNotes() []string {
 	if c.tellEdits() {
 		out = append(out, focusNote(editPrompt))
 	}
+	if c.tellParallel() {
+		out = append(out, focusNote(parallelPrompt))
+	}
 	return out
 }
 

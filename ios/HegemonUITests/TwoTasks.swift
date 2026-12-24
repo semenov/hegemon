@@ -1,8 +1,8 @@
 import XCTest
 
-/// Two tasks that change files at once (backend/copies.go): the project's switch, the badges while one merges
-/// and the other waits, a task that goes alone. On a server staged as docs/testing.md says (Two at once).
-/// TOWER_SHOTS=<dir>; TOWER_OLD=1 for a server that can't yet: no such switches.
+/// Several tasks that change files at once (backend/copies.go): how many, the project's rules for them, the badges
+/// while one merges and the other waits, a task that goes alone. On a server staged as docs/testing.md says (`TwoTasks`).
+/// TOWER_SHOTS=<dir>; TOWER_OLD=1 for a server that can't yet: no such things; =2 for one that knows only two.
 final class TwoTasks: XCTestCase {
     private let app = XCUIApplication()
 
@@ -12,7 +12,8 @@ final class TwoTasks: XCTestCase {
     }
 
     private func project() {
-        let open = app.buttons["today.Open"].firstMatch
+        // Named by its words: "Open", «Открыты».
+        let open = app.buttons.matching(NSPredicate(format: "identifier IN {'today.Open', 'today.Открыты'}")).firstMatch
         XCTAssertTrue(open.waitForExistence(timeout: 20))
         sleep(1)
         open.tap()
@@ -32,18 +33,38 @@ final class TwoTasks: XCTestCase {
         app.staticTexts.matching(NSPredicate(format: "label == %@", words)).allElementsBoundByIndex.first { $0.isHittable }?.tap()
     }
 
+    private func number(_ n: Int) -> XCUIElement { app.buttons["tasks.atonce.\(n)"].firstMatch }
+
+    private func pick(_ n: Int) {
+        number(n).tap()
+        sleep(2)
+        XCTAssertTrue(number(n).isSelected)
+    }
+
     func testTwo() {
+        let old = ProcessInfo.processInfo.environment["TOWER_OLD"]
         project()
-        let two = app.switches["tasks.two"].firstMatch
-        if ProcessInfo.processInfo.environment["TOWER_OLD"] == "1" {
+        if old == "1" {
             Tasks.shot(app, "two-old")
-            XCTAssertFalse(two.exists)
+            XCTAssertFalse(number(1).exists)
             return
         }
-        XCTAssertEqual(two.value as? String, "1")
+        XCTAssertTrue(number(2).isSelected)
         Tasks.shot(app, "two-project")
         XCTAssertTrue(app.staticTexts["Merging"].exists)
         XCTAssertTrue(app.staticTexts["Waits to merge"].exists)
+        XCTAssertEqual(number(3).exists, old == nil)
+
+        if old == nil {
+            app.buttons["tasks.rules"].firstMatch.tap()
+            XCTAssertTrue(app.buttons["rules.close"].waitForExistence(timeout: 5))
+            sleep(1)
+            Tasks.shot(app, "two-rules")
+            app.buttons["rules.close"].tap()
+            sleep(1)
+            pick(3)
+            Tasks.shot(app, "two-three")
+        }
 
         tap("Fix the typo in the README")
         let alone = app.switches["task.alone"].firstMatch
@@ -65,8 +86,32 @@ final class TwoTasks: XCTestCase {
         Tasks.shot(app, "two-merging")
         app.navigationBars.buttons.firstMatch.tap()
         sleep(1)
-        flip(two, to: "0")
+        pick(1)
         Tasks.shot(app, "two-off")
-        flip(two, to: "1")
+        pick(2)
+    }
+
+    /// Another project, without git: only one at a time, and it says why.
+    func testCant() {
+        app.launchArguments = ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU", "-openChat", "bbbbbbbb-1111-4222-8333-444444444444"]
+        app.launch()
+        sleep(4)
+        Tasks.open(app)
+        XCTAssertTrue(number(1).waitForExistence(timeout: 15))
+        sleep(3)
+        Tasks.shot(app, "two-cant")
+        XCTAssertFalse(number(2).isEnabled)
+        XCTAssertTrue(app.staticTexts["tasks.atonce.note"].label.contains("git"))
+    }
+
+    func testRussian() {
+        app.launchArguments = ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU"]
+        app.launch()
+        project()
+        sleep(2)
+        Tasks.shot(app, "two-ru")
+        app.buttons["tasks.rules"].firstMatch.tap()
+        sleep(2)
+        Tasks.shot(app, "two-ru-rules")
     }
 }

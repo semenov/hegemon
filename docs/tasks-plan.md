@@ -54,8 +54,10 @@ The user: "let's think how to do it so that several tasks can work on a project 
    (`backend/lanes.go`; `docs/projects-list.md`, Several at once).
 2. ~~Two tasks that change files at once, each in a copy of the project of its own (a git worktree, its own branch), merged into main
    one at a time; turned on per project, off by default, tried on Hegemon first.~~ Built Dec 24 (`backend/copies.go`;
-   `docs/projects-list.md`, Two at once).
-3. More than two: later, if it proves useful (`maxTurns`; each copy of Hegemon takes about 1.3 GB, its simulator more).
+   `docs/projects-list.md`, In parallel).
+3. ~~A number per project, 1 to 3, also set through the project's chat with the project's rules; projects of several repositories.~~ Built Dec 24 (the user: "it depends on the
+   project what can be done in parallel there, what's shared"; "I don't think there'll be trouble if something gets merged"). Each copy of Hegemon takes about 1.3 GB, its simulator more.
+4. Projects without git: put off by the user, Dec 24. The screen says why only one goes there.
 
 Small tasks about one place are done in one session (built Dec 24, `backend/together.go`; `docs/projects-list.md`, Several small tasks in one session).
 

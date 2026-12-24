@@ -89,7 +89,7 @@ struct TaskList: View {
             return h.words + (h.for.isEmpty ? "" : tr(" To start one now, swipe it right.", " Чтобы начать задачу сейчас, смахните её вправо."))
         }
         if auto?.on == true {
-            if auto?.two == true { return tr("They start by themselves.", "Запускаются сами.") }
+            if (auto?.together ?? 1) > 1 { return tr("They start by themselves.", "Запускаются сами.") }
             return tr("They start by themselves, one after another.", "Запускаются сами, по одной.")
                 + (auto?.jobs == nil ? "" : tr(" Those that change no files go beside them.", " Те, что не меняют файлы, идут рядом."))
         }
@@ -102,15 +102,6 @@ struct TaskList: View {
             .disabled(auto == nil && !chat.loaded) // not known yet, not off
             .padding(.vertical, 4).padding(.trailing, 2)
             .accessibilityIdentifier("tasks.auto")
-    }
-
-    /// Off by default, for each project.
-    private func twoSwitch(_ on: Bool) -> some View {
-        AutoSwitch(title: tr("Two at once", "По две сразу"), on: on,
-                   note: on ? tr("Each in a copy of the project, merged one at a time. Those that change no files go beside them.", "Каждая в своей копии проекта, сливаются по очереди. Те, что не меняют файлы, идут рядом.")
-                       : tr("Tasks that change files go one after another. On, two go at once, each in a copy of the project.", "Задачи, которые меняют файлы, идут по одной. Если включить, пойдут по две, каждая в своей копии проекта.")) { v in run { await chat.setTwo(v) } }
-            .padding(.vertical, 4).padding(.trailing, 2)
-            .accessibilityIdentifier("tasks.two")
     }
 
     /// A screen of its own on the phone (in a sheet, dragging a task to its place pulled the sheet
@@ -168,7 +159,7 @@ struct TaskList: View {
             .padding(.top, 8)
             .plainRow()
             if !noQueue { autoSwitch.plainRow() }
-            if !noQueue, let two = auto?.two { twoSwitch(two).plainRow() }
+            if !noQueue, auto?.two != nil { AtOnce(chat: chat, run: run).plainRow() }
             section(tr("Needs you", "Ждёт вас"), .needsYou)
             section(tr("In progress", "В работе"), .running)
             let next = chat.todos.filter { $0.status == .new }
@@ -347,7 +338,7 @@ private struct TaskDetails: View {
                     if t.status == .new, !apart, let on = t.auto, t.go != true, t.answer == nil { auto(on) }
                     if t.status == .new, !locked, let m = t.model, !codex.isEmpty { doer(t, m) }
                     if t.status == .new, !apart, let on = t.readonly { readOnly(on, auto: t.auto != false, who: t.agent) }
-                    if t.status == .new, !apart, t.readonly != true, chat.meta.auto?.two == true, let on = t.alone { goesAlone(on) }
+                    if t.status == .new, !apart, t.readonly != true, (chat.meta.auto?.together ?? 1) > 1, let on = t.alone { goesAlone(on) }
                     TaskCommits(task: t)
                     TaskHistory(task: t)
                 }

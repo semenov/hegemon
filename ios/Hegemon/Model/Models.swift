@@ -160,9 +160,12 @@ struct AutoMode: Codable, Equatable, Sendable {
     /// Those being done, maybe several at once. Nil from a server before Dec 24, which does one at a time.
     var jobs: [Job]?
     struct Job: Codable, Equatable, Sendable { var task: String }
-    /// Two tasks that change files go at once, each in a copy of the project (backend/copies.go). Nil from a
-    /// server that can't yet.
+    /// How many tasks that change files go at once: over 1, each in a copy of the project (backend/copies.go).
+    /// Nil from a server that knows only `two`, or can't yet.
+    var atOnce: Int?
+    /// Two of them, from a server before `atOnce`; nil from one that can't yet.
     var two: Bool?
+    var together: Int { atOnce ?? (two == true ? 2 : 1) }
     /// No other starts by itself till then (unix ms): a limit used up. From a server without `jobs`,
     /// also what the task being done waits for.
     var until: Double?
@@ -170,6 +173,10 @@ struct AutoMode: Codable, Equatable, Sendable {
     var behind: String?
     /// The next one waits for the Mac's server to restart onto a new version (backend/update.go).
     var hold: Hold?
+
+    enum CodingKeys: String, CodingKey {
+        case on, why, now, jobs, atOnce = "at_once", two, until, behind, hold
+    }
 
     var active: Bool { on || now != nil }
 
@@ -375,12 +382,14 @@ struct ChatMeta: Codable, Equatable, Sendable {
     var sessionTurns: Int?
     var sessionSince: Double?
     var auto: AutoMode?
+    /// The project's own rules for tasks, set in its chat (backend/parallel.go).
+    var taskRules: String?
 
     enum CodingKeys: String, CodingKey {
         case id, project, title, created, updated, model, archived, pinned, auto
         case sessionCost = "session_cost", sessionTurns = "session_turns", sessionSince = "session_since"
         case modelId = "model_id", costUsd = "cost_usd"
-        case contextTokens = "context_tokens", contextWindow = "context_window"
+        case contextTokens = "context_tokens", contextWindow = "context_window", taskRules = "task_rules"
     }
 
     var name: String { ChatMeta.name(project: project) }
@@ -424,6 +433,8 @@ struct ChatSummary: Codable, Identifiable, Equatable, Sendable {
     /// Of them, those that need the user.
     var needYou: Int?
     var auto: AutoMode?
+    /// The project's own rules for tasks, set in its chat (backend/parallel.go).
+    var taskRules: String?
 
     enum CodingKeys: String, CodingKey {
         case id, project, title, updated, model, status, activity, preview, waiting, running, archived, pinned, unread, background, todos, auto

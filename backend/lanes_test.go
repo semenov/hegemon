@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -239,12 +240,12 @@ func TestAutoFromBefore(t *testing.T) {
 	if err := json.Unmarshal([]byte(`{"on":true,"now":"A","until":5,"sent":true,"tries":2,"nudges":1,"fails":1}`), &a); err != nil {
 		t.Fatal(err)
 	}
-	if len(a.Jobs) != 1 || a.Jobs[0] != (Job{Task: "A", Until: 5, Sent: true, Tries: 2, Nudges: 1}) || a.Until != 0 || a.Fails != 1 {
+	if len(a.Jobs) != 1 || !reflect.DeepEqual(a.Jobs[0], Job{Task: "A", Until: 5, Sent: true, Tries: 2, Nudges: 1}) || a.Until != 0 || a.Fails != 1 {
 		t.Fatalf("%+v", a)
 	}
 	data, _ := json.Marshal(a)
 	var b Auto
-	if err := json.Unmarshal(data, &b); err != nil || len(b.Jobs) != 1 || b.Jobs[0] != a.Jobs[0] {
+	if err := json.Unmarshal(data, &b); err != nil || len(b.Jobs) != 1 || !reflect.DeepEqual(b.Jobs[0], a.Jobs[0]) {
 		t.Fatalf("%s: %+v %v", data, b, err)
 	}
 }

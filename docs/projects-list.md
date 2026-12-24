@@ -218,15 +218,28 @@
     in its session. `TestAside*`, `TestGuard`, `TestAutoFromBefore`; `AsideTasks` in the simulator.
 
 - Who does a task (Dec 24): Claude, or a model of Codex's picked on its page (`Todo.Model`, `hegemon task add --codex`): `docs/engines.md`, "Tasks on Codex".
-- Two at once (`backend/copies.go`, Dec 24, step 2 of the same plan): with the switch "Two at once" in the project's tasks (`Auto.Two`, off by
-  default), tasks that change files go two at a time, each in a copy of the project. Agreed with the user: two copies for good, used in
-  turn, so builds stay warm; the task's own Claude merges, one at a time; installs only from main; not for projects without git
-  or with several repositories (`cantCopyDir` says why). The rest is ours:
-  - The copies are `~/.hegemon/copies/<project>-1` and `-2` (config `copies_dir`; under the state folder for a scratch server): not in `~/Dev`,
+- In parallel (`backend/copies.go`, `merging.go`, `loose.go`, `parallel.go`, Dec 24, steps 2 and 3 of the same plan): with 2 or 3 in "At once" in the project's
+  tasks (`Auto.AtOnce`, 1 by default; until that evening a switch, "Two at once", `Auto.Two`, which is read as 2 and still sent for older apps),
+  tasks that change files go so many at a time, each in a copy of the project. Agreed with the user: copies for good, used in
+  turn, so builds stay warm; the task's own Claude merges, one at a time; installs only from main; not for projects without git, put off
+  for later (`cantCopyDir` says why, and the screen shows it: `GET /api/chats/:id/parallel`). The rest is ours:
+  - The number is set on the tasks' screen or in the chat; the project's rules for tasks (`ChatMeta.TaskRules`) only in the chat: `hegemon parallel [1|2|3] [--rules | --no-rules]`.
+    `parallelPrompt` (`promptRev` 15) has Claude look at the project first, ask two questions at most, and write what's shared and under which name it's held (`hegemon use`),
+    what a copy takes of its own by `$HEGEMON_COPY`, what goes alone. The rules go to every task (`projectRules`, also read-only ones and with 1 at once), and to the
+    chat with the list of tasks. A task's session sees them, but can't set them. Kept by us, not in a file of the project: it may be several repositories.
+  - The copies are `~/.hegemon/copies/<project>-1` to `-3` (config `copies_dir`; under the state folder for a scratch server): not in `~/Dev`,
     where they'd be projects. Git worktrees, so branches and commits are the project's own. The task's branch is its key.
+  - Several repositories in one folder (`projectRepos`: the folder itself and two levels down; one inside another only if that one ignores it): a copy has a worktree of
+    each, all on the task's branch (`workplace.Repos`, `Job.Repos` with each one's main branch). One turn to merge for all; `land` checks every one before it moves
+    any, then moves each; should one fail all the same, landing again does the rest. `done` is refused until all of them are in.
+  - Files in none of the repositories (the notes beside them, a docker-compose; `loose.go`): git doesn't know them, and nearly every task writes into the notes. They're copied too, with
+    what they were brought as kept beside (`<copies>/.kept/<project>`), so `land` puts the changed ones into the project's folder, joined by `git merge-file` with what
+    changed there meanwhile; in the same lines, it stops and marks them. What it goes over is kept in `.kept/<project>/was`. Another task getting the copy: they're put aside
+    in `parked/<branch>`. Not `.env*` and `*.local*` (they stay each copy's own), not over 1 MB nor folders of over 1000 files (told of), not what tools make (`looseSkip`).
+    A repository the task made there has to be moved into the project by its session (`strays` tells how).
   - `openCopy` gets one ready before the task is sent; what's in it from another task is first committed to that one's branch (`park`), a merge or
     rebase cut in the middle kept under `refs/hegemon/cut/<key>` and undone. Taken up again, a task gets its work back as it was, maybe
-    in the other copy. Nothing not in main is ever deleted; a folder that isn't our copy is never touched. A deleted task's branch stays.
+    in another copy. Nothing not in main is ever deleted; a folder that isn't our copy is never touched. A deleted task's branch stays.
   - Files git doesn't have (`bring`): ignored single files up to 1 MB, not logs, `.claude`'s, and what `.worktreeinclude` names. Not
     ignored folders. Changed in the copy: kept, and Claude is told.
   - Claude keeps a session by its folder: `moveSession` moves the transcript when the task changes folders (`ChatMeta.Copy`, `projectDir`; `mainDir` is
@@ -237,16 +250,19 @@
     refused until everything is in main, `blocked` until the unfinished is committed.
   - The user's uncommitted changes in the project's folder aren't taken nor touched. In the way of a merge (the same files; also untracked and ignored
     ones), nothing moves and the task asks the user.
-  - The project's chat works in the main folder meanwhile, small things too, committed at once (`twoAtOnce`, a note rather than the
-    system prompt: it's a switch). So a task doesn't wait for the chat's turn or its background work.
+  - The project's chat works in the main folder meanwhile, small things too, committed at once (`severalAtOnce`, a note rather than the
+    system prompt: it's a setting). So a task doesn't wait for the chat's turn or its background work.
   - `hegemon task add --alone`, "Goes alone" on the page: waits till no other changes files, none starts beside it, none overtakes it. `--after` as before.
-  - Things there's one of: `hegemon use <name> -- <command>` (a file lock in `~/.hegemon/locks`, free when the command ends). Hegemon's
+  - Things there's one of: `hegemon use <name> -- <command>` (a file lock in `~/.hegemon/locks`, free when the command ends; for all projects of the Mac, so a project's own thing is named with its name; Codex's sandbox may write there). Hegemon's
     simulators: `tools/sim.sh`.
-  - Switched on or off while a task runs: that one ends as it began, by itself, before the new way begins. Off, a task with work on its branch is
+  - The number changed to or from 1 while a task runs: that one ends as it began, by itself, before the new way begins. With 1 again, a task with work on its branch is
     told where it is.
   - Stop works on a task that waits for its turn too. Renamed or trashed, a project takes its copies along. Secrets are found from a copy (`outOfCopy`).
   - Tried with real Claude (Dec 24): two apart, two changing the same line (both changes kept), a question in the middle, SIGTERM in the middle
-    of a merge. `TestCopy*`, `TestLand*`, `TestTwo*`, `TestAlone`, `TestUse`; `TwoTasks` in the simulator.
+    of a merge. `TestCopy*`, `TestLand*`, `TestTwo*`, `TestAlone`, `TestUse`; `TestSeveral*`, `TestThreeAtOnce`, `TestParallelCommand`; `TwoTasks` in the simulator.
+  - "Two at once" was never turned on in a real project before this. Tried here (Dec 24) on a toy shop of two repositories with notes beside them and a check that only one may run at
+    a time: real Claude and Codex, asked for "three at once", each found the check, wrote the rule with `hegemon use`; then 3 tasks at once changing the same lines of both
+    repositories and of the notes, all merged, the check never run by two; a question in the middle, its line in the notes waiting aside; a stop of the server midway. Without git Claude says why not and offers `git init`.
 
 - Several small tasks in one session (`backend/together.go`, Dec 24; the user: take a few small ones like it at once, "so we see the progress of each,
   and both are in progress, or both done". Adding small things as points of one common task was turned down: each is to be seen apart). The rest is ours:
@@ -264,7 +280,7 @@
     others (`rejoin`), but not after Stop: then each waits for its own Start. A failure counts once and pushes once.
   - Commits are told apart by their "Task:" line (`ofTask`, `TaskRun.With`); one that names none counts for all. A task's time is from its taking to its
     report, so the times of such tasks overlap: don't add them up.
-  - In a copy (Two at once) they share the branch `<lead>-together`, merged once; a task's own branch stays free for its unfinished work. The last one
+  - In a copy (In parallel) they share the branch `<lead>-together`, merged once; a task's own branch stays free for its unfinished work. The last one
     blocked with commits there gets that branch as its own (`keepBranch`).
   - The app: `Todo.with` (keys): "In the same session" on the page, "+2 more" in the session's header, a small stack on the card.
   - Measured with real Claude on a toy project with a 40 s install: two alike took 60 s together, and 54 s + 55 s apart (with an unrelated third 119 s against 166 s; one run each). What's saved is about one

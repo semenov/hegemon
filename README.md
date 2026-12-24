@@ -50,7 +50,9 @@ that project's chat (`hegemon handoff`), and in a long chat it offers a fresh se
 (`hegemon fresh`). Both happen only after you agree.
 
 Work asked for in a project's chat becomes tasks (`hegemon task`): each is done in a conversation of its own, one after
-another, while the chat stays free to talk in. The list shows what's done today, in progress, next, and what needs you.
+another, while the chat stays free to talk in. Say in the chat "I want this in parallel", and two or three go at once, each
+in a copy of the project (one git repository, or several in one folder), by the project's own rules on what they share
+(`hegemon parallel`). The list shows what's done today, in progress, next, and what needs you.
 
 ## App
 

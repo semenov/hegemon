@@ -1074,14 +1074,25 @@ final class ChatModel: Identifiable {
         return e
     }
 
-    /// Two of the project's tasks at once, or one after another.
-    func setTwo(_ on: Bool) async -> String? {
+    /// How many of the project's tasks that change files go at once.
+    func setAtOnce(_ n: Int) async -> String? {
         Haptics.tap()
         let was = meta.auto
-        meta.auto?.two = on
-        let e = await todoCall("POST", "auto", ["two": on])
+        var body: [String: Any] = ["two": n > 1]
+        if was?.atOnce != nil { body = ["at_once": n] }
+        meta.auto?.atOnce = was?.atOnce == nil ? nil : n
+        meta.auto?.two = n > 1
+        let e = await todoCall("POST", "auto", body)
         if e != nil { meta.auto = was }
         return e
+    }
+
+    /// Why no more than one can go at a time here, nil if more can (or the Mac doesn't say).
+    func whyOneAtATime() async -> String? {
+        struct Reply: Codable { var why: String }
+        guard let store, let data = try? await store.call("GET", "/api/chats/\(id)/parallel"),
+              let r = try? JSONDecoder().decode(Reply.self, from: data), !r.why.isEmpty else { return nil }
+        return ServerText.show(r.why)
     }
 
     /// Stops Claude at a task; it waits for Start then.

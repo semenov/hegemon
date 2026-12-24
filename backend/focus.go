@@ -68,7 +68,7 @@ const maxTask = 64 << 10
 // ---- the commands' side ----
 
 type localRequest struct {
-	Cmd   string `json:"cmd"` // projects | handoff | fresh | task
+	Cmd   string `json:"cmd"` // projects | handoff | fresh | task | parallel
 	Chat  string `json:"chat"`
 	To    string `json:"to,omitempty"`
 	New   bool   `json:"new,omitempty"` // a project to make, named To, or after the task
@@ -101,7 +101,7 @@ func socketPath() string {
 // localEnv tells the commands Claude runs which chat they're in and where the server is.
 func (c *Chat) localEnv() []string {
 	env := []string{"HEGEMON_CHAT=" + c.meta.ID, "HEGEMON_SOCKET=" + socketPath()}
-	if c.meta.Copy > 0 { // which of the two, for what each takes for its own (a simulator, a port)
+	if c.meta.Copy > 0 { // which one, for what each takes for its own (a simulator, a port)
 		env = append(env, fmt.Sprintf("HEGEMON_COPY=%d", c.meta.Copy))
 	}
 	return env
@@ -212,20 +212,25 @@ func handleLocal(r localRequest) (string, error) {
 	if c == nil {
 		return "", errors.New("no such chat")
 	}
-	if r.Text = strings.TrimSpace(r.Text); r.Text == "" && !slices.Contains([]string{"list", "show", "start", "merge", "land", "take", "leave"}, r.To) {
+	if r.Text = strings.TrimSpace(r.Text); r.Text == "" && r.Cmd != "parallel" && !slices.Contains([]string{"list", "show", "start", "merge", "land", "take", "leave"}, r.To) {
 		return "", errors.New("the task is empty")
 	}
 	if c.isRoom() {
-		if r.Cmd != "task" {
+		if r.Cmd != "task" && r.Cmd != "parallel" {
 			return "", errors.New("this session does one task: finish it, and mention the rest in your report (or `hegemon task add`)")
 		}
 		of := getChat(c.meta.Of)
 		if of == nil {
 			return "", errors.New("the project's chat was deleted")
 		}
+		if r.Cmd == "parallel" {
+			return of.parallelCommand(r, true)
+		}
 		return of.taskCommand(c, r)
 	}
 	switch r.Cmd {
+	case "parallel":
+		return c.parallelCommand(r, false)
 	case "handoff":
 		return handoffTask(c, r)
 	case "fresh":

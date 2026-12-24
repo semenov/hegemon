@@ -14,17 +14,17 @@ import (
 
 // Several tasks of a project at once (the user, Dec 24; docs/tasks-plan.md). Those that change the
 // project's files take turns: two Claudes in one folder break each other's builds and commit each
-// other's work; or two go at once, each in a copy of the project (Auto.Two, copies.go). One that changes nothing (Todo.ReadOnly: research, looking for a cause) goes aside: at
-// once, beside the one whose turn it is. Each task being done has a state of its own (Job, auto.go).
+// other's work; or two or three go at once, each in a copy of the project
+// (Auto.AtOnce, copies.go). One that changes nothing (Todo.ReadOnly: research, looking for a cause) goes aside: at once, beside the one whose turn it is. Each task being done has a state of its own (Job, auto.go).
 //
 // That it changes nothing is not left to words: its Claude, and all that it runs, is under macOS's own
 // sandbox with the project's folder closed for writing. Where that doesn't work, the task takes its turn
 // with the others.
 
 const (
-	// Not more than this at once in a project: they all draw on one subscription's limit.
+	// Not more than these at once in a project: they all draw on one subscription's limit.
 	maxAside = 2
-	maxTurns = 2 // of those that change files, each in a copy of the project (copies.go); without copies, one
+	maxTurns = 3 // of those that change files, each in a copy of the project (copies.go); without copies, one
 )
 
 // full: no other task can start now, aside or in the queue. Caller holds c.mu.
@@ -36,9 +36,9 @@ func (c *Chat) full(aside bool) bool {
 	case n == 0:
 		return false
 	}
-	return !c.auto().Two || n >= maxTurns || slices.ContainsFunc(c.auto().Jobs, func(j Job) bool {
+	return n >= c.auto().atOnce() || slices.ContainsFunc(c.auto().Jobs, func(j Job) bool {
 		i := c.todoAt(j.Task)
-		return !j.Aside && (j.Copy == 0 || i >= 0 && c.todos[i].Alone) // in the folder itself since before Two, or not to be joined
+		return !j.Aside && (j.Copy == 0 || i >= 0 && c.todos[i].Alone) // in the folder itself since before the copies, or not to be joined
 	})
 }
 
@@ -70,7 +70,7 @@ func (c *Chat) nextIn(aside bool) int {
 func (c *Chat) pick(aside bool, ok func(Todo) bool) int {
 	// One that goes alone waits for the others to end, and nothing overtakes it, or it might never start.
 	alone := func(i int) int {
-		if c.todos[i].Alone && !aside && c.auto().Two && c.doing(false) > 0 {
+		if c.todos[i].Alone && !aside && c.auto().copies() && c.doing(false) > 0 {
 			return -1
 		}
 		return i
@@ -310,10 +310,10 @@ func (c *Chat) openPlace(r *Chat, t Todo, j Job) (*workplace, error) {
 		if err != nil {
 			return nil, err
 		}
-		if w = &p; p.Base != j.Base {
+		if w = &p; !slices.Equal(p.bases(), j.place(main, "").bases()) {
 			c.mu.Lock()
 			for _, id := range c.together(t.ID) {
-				c.setJob(id, func(j *Job) { j.Base = p.Base })
+				c.setJob(id, func(j *Job) { j.placed(p.bases()) })
 			}
 			c.mu.Unlock()
 		}
@@ -336,14 +336,15 @@ func (c *Chat) openPlace(r *Chat, t Todo, j Job) (*workplace, error) {
 
 // ---- what its session is told ----
 
-// rulesFor is the rules that go with a task; w: the copy it works in.
-func rulesFor(t Todo, w *workplace) string {
+// rulesFor is the rules that go with a task; w: the copy it works in; own: the project's.
+func rulesFor(t Todo, w *workplace, own projectRules) string {
 	rules := autoRules
 	if t.ReadOnly {
 		rules = readRules
 	} else if w != nil && w.Dir != "" {
-		rules = copyRules(*w)
+		rules = copyRules(*w, own.most)
 	}
+	rules += own.note()
 	if isCX(t.Model) {
 		return cxRules(rules)
 	}

@@ -115,7 +115,7 @@ func reportFile(src, main, branch string) string {
 	for n := 1; n <= maxTurns; n++ {
 		dir := copyDir(main, n)
 		if rel, in := strings.CutPrefix(path, dir+"/"); in {
-			if own := filepath.Join(main, rel); there(own) && !(gitBranch(dir) == branch && there(path)) {
+			if own := filepath.Join(main, rel); there(own) && !(copyOn(main, n, branch) && there(path)) {
 				return own
 			}
 			return path
@@ -123,7 +123,7 @@ func reportFile(src, main, branch string) string {
 	}
 	if rel, in := strings.CutPrefix(path, main+"/"); in && !there(path) {
 		for n := 1; n <= maxTurns; n++ {
-			if dir := copyDir(main, n); there(filepath.Join(dir, rel)) && gitBranch(dir) == branch {
+			if dir := copyDir(main, n); there(filepath.Join(dir, rel)) && copyOn(main, n, branch) {
 				return filepath.Join(dir, rel)
 			}
 		}
