@@ -545,6 +545,11 @@ struct CodexLimits: Codable, Equatable, Sendable {
             let days = m / (24 * 60)
             return days == 7 ? tr("This week", "Эта неделя") : tr("\(days) days", many(days, "день", "дня", "дней"))
         }
+        /// For a small place.
+        var tag: String {
+            let days = (minutes ?? 0) / (24 * 60)
+            return days == 7 ? tr("wk", "нед.") : days >= 28 ? tr("mo", "мес.") : tr("\(days) d", "\(days) дн")
+        }
     }
     var windows: [Window]
 

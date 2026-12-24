@@ -117,7 +117,8 @@
 - **The agents' panel and screen** (`Views/Agents.swift`, `backend/agents.go`; the user asked, Dec 24, in place of a ring with a bare percent left of the
   gear, Claude's 5 hours, which they took for Codex's; friends are to use Hegemon too, so nothing may assume which agents there are):
   - The panel (`AgentsPanel`) is under Today, in its shape: a column for each agent that's installed and signed in, the percent used of its
-    tightest window, a bar; Antigravity has two bars, Gemini's and Claude's, and the larger number. Pink from 80%; yellow from 50% only for the 5
+    session (5 hours; the user, Dec 24: by the tightest window it was mostly the week, and nobody could tell which), a bar. A longer window takes its
+    place, marked "wk", when 80% of it or more is used, or where the plan has no 5 hours ("mo" on Codex's free one); our addition. Antigravity has two bars, Gemini's and Claude's, and the larger number. Pink from 80%; yellow from 50% only for the 5
     hours, as everywhere. OpenCode without Go shows its OpenRouter balance, an agent with an API key "API". One agent: a line with a bar. None: an invitation.
     It isn't there until the Mac has said what it has (`agentsKnown`).
   - Four drafts were shot side by side: `tools/agents-panel-drafts` (rings, lines, a strip of capsules, with their source). Columns were our choice;

@@ -27,13 +27,31 @@ struct Agent: Identifiable {
 }
 
 /// How much of an agent's limits is used, for the panel: a part for each limit of its own (Antigravity's
-/// Gemini and Claude), each by its tightest window.
+/// Gemini and Claude). It's the session's, the 5 hours (the user, Dec 24: by the tightest window it was mostly the
+/// week, and nobody could tell which). A longer one takes its place, named, when 80% of it is gone, more than of the
+/// session's: it would stop the agent unexpectedly; or where the plan has no 5 hours. A model's own week isn't here.
 struct AgentGauge: Identifiable {
     struct Part {
         var used: Double?
         /// The 5 hours, which turn yellow halfway, as everywhere; a week doesn't.
         var short = false
+        /// Which window it is, "wk", and in full for VoiceOver, when it isn't the session.
+        var tag: String?, window: String?
         var color: Color { let u = used ?? 0; return short || u >= 0.8 ? LimitRing.limitColor(u) : Theme.accent }
+
+        init() {}
+        init(_ windows: [CodexLimits.Window], at now: Date) {
+            let session = windows.first(where: \.short)
+            let long = windows.filter { !$0.short }.compactMap { w in w.current(at: now).map { (w, $0) } }.max { $0.1 < $1.1 }
+            let used = session?.current(at: now)
+            if let (w, u) = long, session == nil || u >= 0.8 && u > (used ?? 0) {
+                self.used = u
+                (tag, window) = (w.tag, w.name)
+            } else {
+                self.used = used
+                short = true
+            }
+        }
     }
     let engine: Engine
     var parts: [Part] = []
@@ -56,30 +74,25 @@ struct AgentGauge: Identifiable {
     var spoken: String {
         if balance != nil { return engine.name + ": " + tr("balance ", "баланс ") + text }
         if metered { return engine.name + ": " + tr("paid by use", "оплата по расходу") }
-        return engine.name + ": " + (worst?.used == nil ? tr("limits not known yet", "лимиты пока неизвестны") : tr("\(text) used", "занято \(text)"))
-    }
-
-    private static func part(_ ws: [(Double, Bool)]) -> Part {
-        ws.max { $0.0 < $1.0 }.map { Part(used: $0.0, short: $0.1) } ?? Part()
-    }
-    private static func part(_ l: CodexLimits?, at now: Date) -> Part {
-        part((l?.windows ?? []).compactMap { w in w.current(at: now).map { ($0, w.short) } })
+        return engine.name + ": " + (worst?.used == nil ? tr("limits not known yet", "лимиты пока неизвестны") : tr("\(text) used", "занято \(text)") + (worst?.window.map { ", " + $0 } ?? ""))
     }
 
     @MainActor init(_ a: Agent, _ store: AppStore, at now: Date) {
         engine = a.engine
         switch a.engine {
         case .openCode:
-            if let go = store.goLimits { parts = [Self.part(go, at: now)] }
+            if let go = store.goLimits { parts = [Part(go.windows, at: now)] }
             else if let b = store.balance { balance = b }
         case _ where a.metered: metered = true
         case .claude:
-            let ws = store.limits?.current(at: now).unifiedWindows ?? [:]
-            parts = [Self.part(ws.compactMap { name, w in w.utilization.map { ($0, name == "five_hour") } })]
-        case .codex: parts = [Self.part(store.codexLimits, at: now)]
+            let all = store.limits?.unifiedWindows ?? [:]
+            parts = [Part([("five_hour", 300), ("seven_day", 7 * 24 * 60)].compactMap { name, minutes in
+                all[name].flatMap { w in w.utilization.map { CodexLimits.Window(used: $0, minutes: minutes, resets: w.resetsAt) } }
+            }, at: now)]
+        case .codex: parts = [Part(store.codexLimits?.windows ?? [], at: now)]
         case .antigravity:
             let l = store.antigravityLimits
-            parts = [l?.group("gemini"), l?.group("others")].compactMap { $0 }.map { Self.part($0, at: now) }
+            parts = [l?.group("gemini"), l?.group("others")].compactMap { $0 }.map { Part($0.windows, at: now) }
         }
         if parts.isEmpty { parts = [Part()] }
     }
@@ -163,15 +176,24 @@ struct AgentsPanel: View {
         Text(g.text).font(.ui(size * k, .semibold).monospacedDigit()).foregroundStyle(g.color)
             .contentTransition(.numericText()).lineLimit(1).minimumScaleFactor(0.7)
     }
+    /// The number, and which window's it is when it isn't the session's.
+    private func reading(_ g: AgentGauge, _ size: CGFloat) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 3) {
+            number(g, size).fixedSize()
+            if let tag = g.worst?.tag, g.balance == nil, !g.metered {
+                Text(tag).font(.ui(11 * k)).foregroundStyle(g.color == Theme.text ? Theme.muted : g.color).lineLimit(1).minimumScaleFactor(0.7)
+            }
+        }
+    }
 
     /// Under Today, in its shape: a column for each, the number and a bar, two where two limits are counted apart.
     private func columns(_ gs: [AgentGauge]) -> some View {
         card(VStack(alignment: .leading, spacing: 5) {
-            title(tr("Limits used", "Занято лимитов")).padding(.horizontal, 16)
+            title(tr("Session limits used", "Занято лимитов сессии")).padding(.horizontal, 16)
             HStack(alignment: .top, spacing: 0) {
                 ForEach(gs) { g in
                     VStack(alignment: .leading, spacing: 3) {
-                        number(g, 17)
+                        reading(g, 17)
                         bars(g)
                         Text(g.engine.name).font(.ui(12.5 * k)).foregroundStyle(Theme.muted).lineLimit(1).minimumScaleFactor(0.75)
                     }
@@ -188,9 +210,9 @@ struct AgentsPanel: View {
     private func one(_ g: AgentGauge) -> some View {
         card(VStack(alignment: .leading, spacing: 7) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                title(g.balance != nil ? tr("\(g.engine.name), balance", "\(g.engine.name), баланс") : g.metered ? g.engine.name : tr("\(g.engine.name), limit used", "\(g.engine.name), занято лимита"))
+                title(g.balance != nil ? tr("\(g.engine.name), balance", "\(g.engine.name), баланс") : g.metered ? g.engine.name : g.worst?.tag != nil ? tr("\(g.engine.name), limit used", "\(g.engine.name), занято лимита") : tr("\(g.engine.name), session limit used", "\(g.engine.name), занято лимита сессии"))
                 Spacer(minLength: 8)
-                number(g, 15)
+                reading(g, 15)
             }
             if g.balance == nil, !g.metered { bars(g) }
         }

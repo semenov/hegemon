@@ -1,7 +1,7 @@
 import XCTest
 
 /// The agents' panel over the list and the screen it opens, from the list and from the settings. TOWER_SHOTS=<dir>
-/// saves screenshots there, TOWER_RU=1 in Russian. TOWER_PANEL=<what VoiceOver hears of the panel has this in it, "Claude: 48% used">.
+/// saves screenshots there, TOWER_RU=1 in Russian. TOWER_PANEL=<what VoiceOver hears of the panel has this in it, "Claude: 14% used">.
 /// TOWER_AGENTS="Claude=Connected|Codex=Not installed": the words on their cards. A scratch server with TOWER_AGENTS=staged
 /// takes them from state/agents.json (docs/testing.md).
 final class AgentsPanel: XCTestCase {
@@ -34,7 +34,7 @@ final class AgentsPanel: XCTestCase {
         app.swipeUp(); shot("3-sheet-down")
         app.swipeUp(); shot("4-sheet-end")
         for _ in 0..<4 where !check.isHittable { app.swipeDown() }
-        app.swipeDown(velocity: .fast)
+        for _ in 0..<3 where check.exists { app.swipeDown(velocity: .fast); sleep(1) } // the first may only finish the scroll
         XCTAssertTrue(check.waitForNonExistence(timeout: 5), "it doesn't close")
         app.buttons["list.settings"].tap()
         let row = app.buttons["settings.agents"]
