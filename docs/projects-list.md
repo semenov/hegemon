@@ -321,7 +321,13 @@
     the user picked sections, not commits as lines of the history): `work` in the app's task, made from `runs`: commits by repository
     (its name only if it isn't the folder itself), those left on a branch apart ("Unfinished", "Not merged" once done), the time of all runs.
     A branch counts if it was made or moved during the run, or was unfinished after the one before, and HEAD doesn't have it.
-  - "Session" opens the task's room as a chat, live, with a box also while Claude works. Old tasks without a room show their part of
+  - "Session" is a card right under the page's head (`SessionRow`; the user, Dec 24: an icon, whether it's going or finished, and higher,
+    to get to it fast; it was a gray line under the text, a long one hid it). An icon and the state in the state's color: Claude is
+    working (with the beacon), Waits for the limit, Waits for background work, Waits for your answer, Stopped, Finished, Goes on in its
+    turn; the time beside it is of this go while it runs, of all of them after. Not there before the first go. The task's Auto is a
+    card of the same look (`pageCard`). In the history a dot on a line for each event: Claude's mint, a question or failure pink, the
+    user's blue. No gradients and no big buttons, both turned down before. `TaskScreen/testPages`.
+  - It opens the task's room as a chat, live, with a box also while Claude works. Old tasks without a room show their part of
     the project's chat (`GET /api/chats/:id/session?todo=`; found by the session named in each `fresh` item).
     `TaskScreen/testSession`, staged by `tools/stage-task-page.py`.
 - The task store (`backend/tasks.go`; the user asked, Dec 23, step 1 of the plan's "Next"): a task belongs to its project

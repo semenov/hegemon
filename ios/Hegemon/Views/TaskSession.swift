@@ -35,35 +35,82 @@ struct TaskCommits: View {
     }
 }
 
-/// Opens the task's conversation.
+/// Opens the task's conversation, and says how it stands there: right under the page's head, so it's seen
+/// without scrolling past a long text (the user, Dec 24).
 struct SessionRow: View {
-    let spent: Double?
+    let task: Todo
+    /// A limit is waited out in the middle of it.
+    var later = false
     let open: () -> Void
 
+    /// Claude is at it this moment, not waiting for a limit or its background work.
+    private var working: Bool { task.status == .running && !later && task.background?.isEmpty != false }
+
     var body: some View {
+        let color = task.status.color
         Button {
             Haptics.tap()
             hideKeyboard()
             open()
         } label: {
-            HStack(spacing: 9) {
-                Text("Session").font(.ui(15)).foregroundStyle(Theme.text)
-                Spacer()
-                if let spent, spent > 0 { Text(Self.time(spent)).font(.ui(13)).foregroundStyle(Theme.faint) }
+            HStack(spacing: 12) {
+                Image(systemName: "bubble.left.and.text.bubble.right.fill").font(.ui(15, .semibold)).foregroundStyle(color)
+                    .frame(width: 38, height: 38)
+                    .background(color.opacity(0.16), in: .rect(cornerRadius: 11, style: .continuous))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Session").font(.ui(15.5, .semibold)).foregroundStyle(Theme.text)
+                    HStack(spacing: 5) {
+                        Text(state).foregroundStyle(color)
+                        time
+                    }
+                    .font(.ui(13)).lineLimit(1)
+                }
+                Spacer(minLength: 8)
+                if working { Beacon(mode: .working, size: 8).accessibilityHidden(true) }
                 Image(systemName: "chevron.right").font(.ui(12, .medium)).foregroundStyle(Theme.faint)
             }
-            .padding(.vertical, 13)
-            .overlay(alignment: .top) { Theme.line.frame(height: 1) }
-            .overlay(alignment: .bottom) { Theme.line.frame(height: 1) }
+            .pageCard()
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
         .accessibilityIdentifier("task.session")
+    }
+
+    private var state: String {
+        switch task.status {
+        case .running: task.starting == true ? "Starting" : later ? "Waits for the limit" : working ? "Claude is working" : "Waits for background work"
+        case .needsYou: task.failed == true ? "Stopped" : "Waits for your answer"
+        case .done: "Finished"
+        case .new: "Goes on in its turn"
+        }
+    }
+
+    /// Of this go while it's under way, else of all of them together.
+    @ViewBuilder private var time: some View {
+        if task.running == true {
+            if let from = task.events?.last(where: { $0.kind == "started" })?.at {
+                TimelineView(.periodic(from: .now, by: 20)) { c in
+                    Text("· " + Self.time(c.date.timeIntervalSince1970 * 1000 - from)).foregroundStyle(Theme.muted)
+                }
+            }
+        } else if let spent = task.work?.spent, spent > 0 {
+            Text("· " + Self.time(spent)).foregroundStyle(Theme.muted)
+        }
     }
 
     static func time(_ ms: Double) -> String {
         let m = max(1, Int((ms / 60000).rounded()))
         return m < 60 ? "\(m) min" : m % 60 == 0 ? "\(m / 60) h" : "\(m / 60) h \(m % 60) min"
+    }
+}
+
+extension View {
+    /// What can be pressed on a task's page, flat as the tasks' cards.
+    func pageCard() -> some View {
+        padding(.horizontal, 12).padding(.vertical, 10)
+            .background(Theme.raised, in: .rect(cornerRadius: 16, style: .continuous))
     }
 }
 

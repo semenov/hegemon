@@ -142,6 +142,42 @@ final class TaskScreen: XCTestCase {
         XCTAssertTrue(card.isHittable, "not in the chat")
     }
 
+    /// The pages of tasks in different states, their top and end: the session's card is seen at once, however long the
+    /// text, and says how it stands. TOWER_CHAT=<a chat>, TOWER_TASKS="<title>=<the card's words, or none>|...".
+    func testPages() throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let chat = env["TOWER_CHAT"], let tasks = env["TOWER_TASKS"] else { throw XCTSkip("TOWER_CHAT, TOWER_TASKS not set") }
+        let app = XCUIApplication()
+        app.launchArguments = ["-openChat", chat]
+        app.launch()
+        let open = app.buttons["tasks.open"]
+        XCTAssertTrue(open.waitForExistence(timeout: 20))
+        open.tap()
+        for (i, one) in tasks.split(separator: "|").enumerated() {
+            let parts = one.split(separator: "=").map(String.init)
+            XCTAssertTrue(app.staticTexts[parts[0]].firstMatch.waitForExistence(timeout: 5), parts[0])
+            sleep(1)
+            // The chat below may have its card too: the list's is the last one.
+            let titles = app.staticTexts.matching(identifier: "task.title").matching(NSPredicate(format: "label == %@", parts[0]))
+            if let t = titles.allElementsBoundByIndex.last, t.frame.maxY > app.frame.height * 0.8 { app.swipeUp(); sleep(1) } // under the box
+            Tasks.tapSeen(titles)
+            XCTAssertTrue(app.buttons["task.menu"].waitForExistence(timeout: 5))
+            sleep(1)
+            let session = app.buttons["task.session"]
+            if parts[1] == "none" {
+                XCTAssertFalse(session.exists, "a session before it began")
+            } else {
+                XCTAssertTrue(session.isHittable, "the session isn't seen at once: " + parts[0])
+                XCTAssertTrue(session.label.contains(parts[1]), session.label)
+            }
+            Tasks.shot(app, "pages-\(chat.prefix(1))\(i)-top")
+            for _ in 0..<4 { app.swipeUp(velocity: .fast) }
+            sleep(1)
+            Tasks.shot(app, "pages-\(chat.prefix(1))\(i)-end")
+            Tasks.back(app)
+        }
+    }
+
     /// A finished or blocked task's commits, and its conversation opened as a chat; TOWER_WRITE sends
     /// a message there and waits for TOWER_EXPECT in the answer. TOWER_CHAT=<a chat>, TOWER_TASK=<its title>.
     func testSession() throws {

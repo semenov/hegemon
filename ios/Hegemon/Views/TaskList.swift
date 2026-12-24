@@ -340,13 +340,13 @@ private struct TaskDetails: View {
             if let t = todo {
                 VStack(alignment: .leading, spacing: 18) {
                     head(t)
+                    if t.work?.session == true {
+                        SessionRow(task: t, later: later(t)) { if let toSession { toSession() } else { inSession = true } }
+                    }
                     if t.status == .needsYou || t.status == .done { worked(t) } else { words(t) }
                     if !editing {
                         if t.status == .new, !apart, let on = t.auto, t.go != true, t.answer == nil { auto(on) }
                         TaskCommits(task: t)
-                        if t.work?.session == true {
-                            SessionRow(spent: t.work?.spent) { if let toSession { toSession() } else { inSession = true } }
-                        }
                         TaskHistory(task: t)
                     }
                 }
@@ -415,6 +415,8 @@ private struct TaskDetails: View {
         }
     }
 
+    private func later(_ t: Todo) -> Bool { t.running == true && chat.meta.auto?.until != nil }
+
     /// The card's title and quiet line, larger, with its edge.
     private func head(_ t: Todo) -> some View {
         HStack(alignment: .top, spacing: 13) {
@@ -424,7 +426,7 @@ private struct TaskDetails: View {
                     LinkedText(title, size: 21, weight: .semibold).foregroundStyle(Theme.text)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                TaskMeta(task: t)
+                TaskMeta(task: t, later: later(t))
                 BackgroundNote(task: t)
             }
         }
@@ -435,9 +437,7 @@ private struct TaskDetails: View {
     private func auto(_ on: Bool) -> some View {
         AutoSwitch(on: on, note: !on ? "You start it yourself." : chat.meta.auto?.on == true ? "Starts by itself, in its turn."
                    : "Starts by itself once Auto is on for the project.") { v in run { await chat.setTodoAuto(id, v) } }
-        .padding(.vertical, 8).padding(.trailing, 2)
-        .overlay(alignment: .top) { Theme.line.frame(height: 1) }
-        .overlay(alignment: .bottom) { Theme.line.frame(height: 1) }
+        .pageCard()
         .accessibilityIdentifier("task.auto")
     }
 

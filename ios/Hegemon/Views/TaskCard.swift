@@ -180,11 +180,17 @@ struct ChatTaskCard: View {
     }
 }
 
+/// Where the history's dots are, for the line between them.
+private struct DotKey: PreferenceKey {
+    static let defaultValue: [Anchor<CGPoint>] = []
+    static func reduce(value: inout [Anchor<CGPoint>], nextValue: () -> [Anchor<CGPoint>]) { value += nextValue() }
+}
+
 /// What happened with a task, line by line.
 struct TaskHistory: View {
     let task: Todo
 
-    private struct Line: Identifiable { let id: Int; let date: Date; let text: String; let color: Color }
+    private struct Line: Identifiable { let id: Int; let date: Date; let text: String; let color: Color; let dot: Color }
 
     private var lines: [Line] {
         let ev = task.events ?? (task.steps ?? []).map { TaskEvent(at: $0.at, kind: "step", text: $0.text) }
@@ -203,23 +209,47 @@ struct TaskHistory: View {
             case "stopped": ("You stopped it", Theme.muted)
             default: (words, Theme.text)
             }
-            return Line(id: i, date: Date(timeIntervalSince1970: e.at / 1000), text: s, color: c)
+            let dot = switch e.kind {
+            case "started", "reopened", "step", "done": Theme.accent
+            case "asked", "failed": Theme.attention
+            case "added", "edited", "answered": Theme.link
+            default: Theme.faint
+            }
+            return Line(id: i, date: Date(timeIntervalSince1970: e.at / 1000), text: s, color: c, dot: dot)
         }
     }
 
     var body: some View {
         let list = lines
         if !list.isEmpty {
-            VStack(alignment: .leading, spacing: 9) {
-                Text("History").font(.ui(13.5, .medium)).foregroundStyle(Theme.muted)
+            VStack(alignment: .leading, spacing: 0) {
+                Text("History").font(.ui(13.5, .medium)).foregroundStyle(Theme.muted).padding(.bottom, 9)
                 ForEach(list) { l in
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        // In the state's color, as the cards' edges: Claude's part mint, a question pink, the user's blue.
+                        Circle().fill(l.dot).frame(width: 7, height: 7)
+                            .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }
+                            .anchorPreference(key: DotKey.self, value: .center) { [$0] }
+                            .accessibilityHidden(true)
                         Text(when(l, after: l.id > 0 ? list[l.id - 1].date : nil))
                             .font(.ui(12.5).monospacedDigit()).foregroundStyle(Theme.faint)
                             .frame(minWidth: 40, alignment: .leading)
                         LinkedText(l.text, size: 14.5).foregroundStyle(l.color).lineLimit(4)
                             .fixedSize(horizontal: false, vertical: true)
                     }
+                    .padding(.bottom, l.id == list.count - 1 ? 0 : 9)
+                }
+            }
+            .backgroundPreferenceValue(DotKey.self) { dots in
+                GeometryReader { g in
+                    // From dot to dot, not through them.
+                    Path { p in
+                        for (a, b) in zip(dots, dots.dropFirst()) where g[b].y - g[a].y > 14 && abs(g[b].x - g[a].x) < 1 {
+                            p.move(to: CGPoint(x: g[a].x, y: g[a].y + 7))
+                            p.addLine(to: CGPoint(x: g[b].x, y: g[b].y - 7))
+                        }
+                    }
+                    .stroke(Theme.line, lineWidth: 1.5)
                 }
             }
             .accessibilityElement(children: .contain)
