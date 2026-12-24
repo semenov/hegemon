@@ -10,7 +10,9 @@
   every step re-reads the whole context (from the cache, at 5% of the input price on Opus 5.5,
   which has no long-context price tier), so a step's cost to the limits grows with the size.
   The thresholds are our judgement, not Anthropic's. The 5-hour limit: mint, yellow from 50%,
-  pink from 80%.
+  pink from 80%. The ring is over the list too, with "used" beside it (`docs/projects-list.md`). A window whose
+  `resetsAt` has passed shows no number anywhere ("—", "It has reset. Known after Claude's next answer"):
+  always read limits through `Limits.current(at:)`; the raw `fiveHour` only says whether there ever was one.
 - The pill opens the session panel, `SessionSheet` (the user wanted it more serious than a
   system menu): the model, meters for the context (ticks at the level boundaries, a note per
   level), the 5-hour and the weekly limit with when they reset, Compact (sends `/compact`) and

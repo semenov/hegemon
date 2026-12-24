@@ -450,6 +450,14 @@ struct Limits: Codable, Equatable, Sendable {
     var fiveHourResets: Date? { unifiedWindows?["five_hour"]?.resetsAt.map { Date(timeIntervalSince1970: $0) } }
     var week: Double? { unifiedWindows?["seven_day"]?.utilization }
     var weekResets: Date? { unifiedWindows?["seven_day"]?.resetsAt.map { Date(timeIntervalSince1970: $0) } }
+
+    /// Without the windows that have reset since: their numbers are the old window's, and the new
+    /// ones come only with Claude's next answer.
+    func current(at now: Date = .now) -> Limits {
+        var l = self
+        l.unifiedWindows = unifiedWindows?.filter { ($0.value.resetsAt ?? .infinity) > now.timeIntervalSince1970 }
+        return l
+    }
 }
 
 /// Pushed by the Mac.

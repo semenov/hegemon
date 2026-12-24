@@ -194,6 +194,7 @@ struct ChatListView: View {
     /// A task opened from Today.
     @State private var over: TaskOver?
     @State private var settings = false
+    @State private var usage = false
     @State private var actionError: String?
     #if targetEnvironment(macCatalyst)
     private let background = Theme.sidebar
@@ -221,7 +222,14 @@ struct ChatListView: View {
         let rest = live.filter { !recentIDs.contains($0.id) }.sorted { $0.active > $1.active }
         let archived = all.filter { $0.archived && !$0.isPlanning }.sorted { $0.active > $1.active }
         List {
-            ConnectionBadge()
+            HStack(spacing: 8) {
+                ConnectionBadge()
+                #if targetEnvironment(macCatalyst)
+                // Not in the bar: the Mac makes a system button of it there, "28%" with no ring.
+                Spacer(minLength: 8)
+                if store.limits?.fiveHour != nil { limitButton }
+                #endif
+            }
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
                 .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 6, trailing: 16))
@@ -273,6 +281,7 @@ struct ChatListView: View {
         .task {
             #if DEBUG
             if UserDefaults.standard.bool(forKey: "demoSettings") { settings = true } // -demoSettings YES: for the Mac, where tests can't click
+            if UserDefaults.standard.bool(forKey: "demoUsage") { usage = true } // -demoUsage YES: the limits, for the same
             #endif
             if store.projects.isEmpty { await store.loadProjects() }
         }
@@ -283,6 +292,7 @@ struct ChatListView: View {
         }
         // The store by hand: a sheet doesn't get it from the environment on the Mac.
         .sheet(isPresented: $settings) { SettingsSheet().environment(store) }
+        .sheet(isPresented: $usage) { UsageSheet().environment(store) }
         .sheet(item: $about) { a in
             ProjectSheet(name: a.name, sketch: a.sketch) { route in
                 about = nil
@@ -476,7 +486,24 @@ struct ChatListView: View {
         }
     }
 
+    private var limitButton: some View {
+        Button {
+            Haptics.tap()
+            usage = true
+        } label: {
+            LimitLabel(limits: store.limits)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("list.limits")
+    }
+
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+            // Claude's 5-hour limit (the user asked, Dec 24); not there while the Mac has never heard of one.
+            #if !targetEnvironment(macCatalyst)
+            if store.limits?.fiveHour != nil {
+                ToolbarItem(placement: .topBarTrailing) { limitButton }
+            }
+            #endif
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
                     Haptics.tap()
@@ -507,6 +534,30 @@ struct ChatListView: View {
         .frame(maxWidth: .infinity)
         .padding(.top, 100)
         .padding(.horizontal, 24)
+    }
+}
+
+/// The chat's limit ring over the list, with the word that says which way it counts: a bare percent
+/// could as well be what's left.
+struct LimitLabel: View {
+    let limits: Limits?
+
+    var body: some View {
+        TimelineView(.everyMinute) { t in
+            let f = limits?.current(at: t.date).fiveHour
+            HStack(spacing: 6) {
+                LimitRing(fiveHour: f, size: 32)
+                if f != nil {
+                    Text("used").font(.ui(13, .medium)).foregroundStyle(Theme.muted)
+                }
+            }
+            .padding(.leading, 4)
+            .frame(minHeight: 44)
+            .fixedSize()
+            .contentShape(Rectangle())
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(f.map { "Claude's 5-hour limit, \(ChatView.percent($0)) used" } ?? "Claude's 5-hour limit, not known yet")
+        }
     }
 }
 

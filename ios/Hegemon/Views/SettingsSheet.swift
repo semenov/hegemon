@@ -127,7 +127,7 @@ struct SettingsSheet: View {
                     .font(.ui(14)).foregroundStyle(store.connection == .online ? Theme.green : Theme.muted)
             }
             .padding(.horizontal, 16).frame(minHeight: 50)
-            if let l = store.limits, let f = l.fiveHour {
+            if let l = store.limits?.current(), let f = l.fiveHour {
                 divider
                 HStack(spacing: 12) {
                     Text("Claude's limits").font(.ui(15.5, .semibold)).foregroundStyle(Theme.text)

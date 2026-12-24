@@ -365,7 +365,9 @@ struct ChatView: View {
             if openRouter {
                 BalanceCoin(balance: store.balance).titleGlass()
             } else {
-                LimitRing(fiveHour: store.limits?.fiveHour)
+                TimelineView(.everyMinute) { t in // a window that resets meanwhile
+                    LimitRing(fiveHour: store.limits?.current(at: t.date).fiveHour)
+                }
                     .frame(width: 44, height: 44)
                     .circleGlass()
             }
@@ -2069,11 +2071,15 @@ enum ContextLevel: Int, Comparable {
 /// The 5-hour limit as a ring with its percent inside: the session panel's round button.
 struct LimitRing: View {
     let fiveHour: Double?
+    /// Smaller over the list, where the bar's glass clips a 44-pt one.
+    var size: CGFloat = 44
 
     /// Mint, yellow from 50%, pink from 80%.
     static func limitColor(_ f: Double) -> Color {
         f >= 0.8 ? Theme.attention : f >= 0.5 ? Theme.yellow : Theme.accent
     }
+
+    private var small: Bool { size < 44 }
 
     var body: some View {
         let color = LimitRing.limitColor(fiveHour ?? 0)
@@ -2088,19 +2094,19 @@ struct LimitRing: View {
             // JetBrains Mono, the percent sign smaller (in Exo 2 it looked crooked, the user said).
             Group {
                 if let f = fiveHour {
-                    Text("\(Int((f * 100).rounded()))") + Text("%").font(.code(8, .semibold))
+                    Text("\(Int((f * 100).rounded()))") + Text("%").font(.code(small ? 6.5 : 8, .semibold))
                 } else {
                     Text("—")
                 }
             }
-                .font(.code(11, .semibold))
+                .font(.code(small ? 9.5 : 11, .semibold))
                 .foregroundStyle(fiveHour == nil ? Theme.muted : Theme.text)
                 .contentTransition(.numericText())
                 .minimumScaleFactor(0.7)
                 .lineLimit(1)
-                .padding(.horizontal, 4)
+                .padding(.horizontal, small ? 5 : 4)
         }
-        .frame(width: 44, height: 44) // the ring along the button's edge (the user asked)
+        .frame(width: size, height: size) // the ring along the button's edge (the user asked)
         .animation(.smooth(duration: 0.5), value: fiveHour)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("5-hour limit \(fiveHour.map(ChatView.percent) ?? "unknown")")
@@ -2197,19 +2203,9 @@ struct SessionSheet: View {
                 if part != .session, openRouter, let b = balance {
                     BalanceSummary(balance: b)
                 }
-                if part != .session, !openRouter, let l = limits, let f = l.fiveHour {
-                    Meter(title: "Current session", value: ChatView.percent(f) + " used", fraction: f,
-                          note: l.fiveHourResets.map { "Resets at " + TimeStamp.clock($0) + Self.inTime($0) }, tint: LimitRing.limitColor(f))
-                }
-                if part != .session, !openRouter, let l = limits, let w = l.week {
-                    Meter(title: "This week", value: ChatView.percent(w) + " used", fraction: w,
-                          note: l.weekResets.map { "Resets " + Self.weekday.string(from: $0) }, tint: Theme.accent)
-                }
+                if part != .session, !openRouter { LimitMeters(limits: limits) }
             }
 
-            if part == .limits, !openRouter, limits?.fiveHour == nil {
-                Text("Known after Claude's next answer").font(.ui(14)).foregroundStyle(Theme.muted)
-            }
             if part == .limits, openRouter {
                 if balance == nil {
                     Text("The Mac hasn't heard from OpenRouter yet").font(.ui(14)).foregroundStyle(Theme.muted)
@@ -2419,11 +2415,60 @@ struct SessionSheet: View {
         return m < 60 ? " · in \(m) min" : " · in \(m / 60) h \(m % 60) min"
     }
 
-    private static let weekday: DateFormatter = {
+    static let weekday: DateFormatter = {
         let f = DateFormatter()
         f.setLocalizedDateFormatFromTemplate("EEEEjmm")
         return f
     }()
+}
+
+/// Claude's 5-hour and weekly limits, how much is used and when they reset: in a chat's panel and
+/// in the list's. A window that has reset since shows no number until Claude's next answer.
+struct LimitMeters: View {
+    let limits: Limits?
+
+    var body: some View {
+        TimelineView(.everyMinute) { t in
+            let l = limits?.current(at: t.date)
+            VStack(alignment: .leading, spacing: 18) {
+                if let l, let f = l.fiveHour {
+                    Meter(title: "Current session", value: ChatView.percent(f) + " used", fraction: f,
+                          note: l.fiveHourResets.map { "Resets at " + TimeStamp.clock($0) + SessionSheet.inTime($0) }, tint: LimitRing.limitColor(f))
+                } else {
+                    Meter(title: "Current session", value: "—", fraction: nil,
+                          note: (limits?.fiveHour == nil ? "" : "It has reset. ") + "Known after Claude's next answer", tint: Theme.accent)
+                }
+                if let l, let w = l.week {
+                    Meter(title: "This week", value: ChatView.percent(w) + " used", fraction: w,
+                          note: l.weekResets.map { "Resets " + SessionSheet.weekday.string(from: $0) }, tint: Theme.accent)
+                }
+            }
+        }
+    }
+}
+
+/// The limits from the list's ring: the same as a chat's ring opens.
+struct UsageSheet: View {
+    @Environment(AppStore.self) private var store
+    @State private var height: CGFloat = 220
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            Text("Usage").font(.ui(20, .semibold)).foregroundStyle(Theme.text)
+            LimitMeters(limits: store.limits)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 22)
+        .padding(.top, 26)
+        .padding(.bottom, 12)
+        .macCloseButton()
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+        .frame(maxHeight: .infinity, alignment: .top)
+        .presentationDetents([.height(height)])
+        .presentationDragIndicator(.visible)
+        .presentationBackground(Theme.surface)
+        .presentationCornerRadius(28)
+    }
 }
 
 /// A labelled bar: what, how much, and a line under it.

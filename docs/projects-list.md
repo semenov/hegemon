@@ -114,6 +114,13 @@
   `MovedLink` taps the link (`TEST_RUNNER_TOWER_CHAT=<a chat a task was moved from>`, `TEST_RUNNER_TOWER_TO=<the other's name>`). To see the offer for a long
   chat on a scratch server, set `meta.context_tokens` in its file (`docs/testing.md`).
 
+- The 5-hour limit over the list (`LimitLabel`; the user asked, Dec 24, for "what's left" of the session's limit): the
+  chat's `LimitRing` left of the gear, 32 pt (the bar's shared glass clips 44), with the word "used": it counts what's used,
+  as the chat's ring and the panel do, and a bare percent could be read either way. A tap opens `UsageSheet`, the same
+  meters (`LimitMeters`) as the chat's ring. After the window resets a dash without the word; no ring at all while the Mac
+  has never heard of a limit. On the Mac it's in the row with the Mac's name: in the bar it became a system button, "29%"
+  with no ring. `ListLimit` checks it (`TOWER_LIMIT="28% used"`, `"not known yet"` or `none`, staged by writing the scratch
+  server's `state/limits.json` while it's stopped); on the Mac `-demoUsage YES` opens the panel.
 - Settings (`backend/settings.go`, `Views/SettingsSheet.swift`; the user asked, Dec 23: to switch themselves whether
   Claude asks about a new session when a new task comes up; what else is in it is our choice, not theirs yet): the gear over the
   list, in place of the "…" menu, whose lines (the Mac, the limits, Forget this Mac, now confirmed) are at its end.
