@@ -41,7 +41,7 @@ const (
 	computer       = "computer"
 	computerKind   = "linux" // for the relay's list and the app's icon
 	serviceManager = "systemd"
-	startsAt       = "from the computer's start"
+	startsAt       = "as a service of systemd's"
 	whisperInstall = "build whisper.cpp"
 )
 
@@ -552,7 +552,7 @@ func installService(self, path, logPath string) error {
 		fmt.Printf("! It ends when you log out, and doesn't start with the computer, until this is run once:\n\n      sudo loginctl enable-linger %s\n\n", u.Username)
 	}
 	if err := trySandbox(); err != nil {
-		fmt.Printf("! Tasks that only look into something take turns with the others: %v. What to do: docs/linux.md, Bubblewrap\n", err)
+		fmt.Printf("! Tasks that only look into something take turns with the others: %v. What to do: github.com/semenov/hegemon, docs/linux.md, Bubblewrap\n", err)
 	}
 	return nil
 }

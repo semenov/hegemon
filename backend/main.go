@@ -282,7 +282,7 @@ func install() error {
 	if err := installService(self, path, logPath()); err != nil {
 		return err
 	}
-	fmt.Println("✓ hegemon serve runs in the background now, and " + startsAt + ". Log: " + logPath())
+	fmt.Println("✓ hegemon serve runs in the background now, " + startsAt + ". Log: " + logPath())
 	if !term.IsTerminal(int(os.Stdin.Fd())) { // make, a script, the restart
 		return nil
 	}

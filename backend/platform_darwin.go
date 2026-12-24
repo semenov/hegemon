@@ -22,7 +22,7 @@ const (
 	computer       = "Mac"
 	computerKind   = "mac" // for the relay's list and the app's icon
 	serviceManager = "launchd"
-	startsAt       = "at login"
+	startsAt       = "and at login"
 	whisperInstall = "brew install whisper-cpp"
 )
 
