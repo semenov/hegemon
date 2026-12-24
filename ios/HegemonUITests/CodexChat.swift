@@ -26,7 +26,7 @@ final class CodexChat: XCTestCase {
     }
 
     private func openMenu() {
-        let field = app.textFields.firstMatch
+        let field = app.textFields["composer.field"]
         XCTAssertTrue(field.waitForExistence(timeout: 15))
         field.tap()
         let pill = app.buttons.matching(NSPredicate(format: "label MATCHES '(Opus|Sonnet|Haiku|Fable|Default|GPT).*'")).firstMatch
@@ -44,7 +44,7 @@ final class CodexChat: XCTestCase {
         button("GPT-5.6 Sol").tap()
         XCTAssertTrue(button("GPT-5.6 Sol").waitForExistence(timeout: 5), "the pill didn't change")
         shot("cx-draft")
-        let field = app.textFields.firstMatch
+        let field = app.textFields["composer.field"]
         field.tap()
         field.typeText("Say pong")
         app.buttons["composer.send"].firstMatch.tap()

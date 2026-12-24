@@ -16,7 +16,7 @@ final class SwitchEngine: XCTestCase {
             }
         }
         sleep(4)
-        app.textFields.firstMatch.tap()
+        app.textFields["composer.field"].tap()
         sleep(1)
         let pill = app.buttons.matching(NSPredicate(format: "label MATCHES '(Opus|Sonnet|Haiku|Fable|Default).*'")).firstMatch
         XCTAssertTrue(pill.waitForExistence(timeout: 10))
@@ -29,7 +29,7 @@ final class SwitchEngine: XCTestCase {
         shot("switch3")
         app.buttons["Switch"].tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Switched to DeepSeek Flash'")).firstMatch.waitForExistence(timeout: 10))
-        app.textFields.firstMatch.tap()
+        app.textFields["composer.field"].tap()
         sleep(1)
         shot("switch4")
     }
@@ -47,7 +47,7 @@ final class SwitchEngine: XCTestCase {
             }
         }
         sleep(4)
-        app.textFields.firstMatch.tap()
+        app.textFields["composer.field"].tap()
         sleep(1)
         let pill = app.buttons.matching(NSPredicate(format: "label MATCHES '(Opus|Sonnet|Haiku|Fable|По умолчанию).*'")).firstMatch
         XCTAssertTrue(pill.waitForExistence(timeout: 10))

@@ -11,7 +11,7 @@ final class DictationPanel: XCTestCase {
         app.launch()
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
         if allow.waitForExistence(timeout: 2) { allow.tap() }
-        let field = app.textFields.firstMatch
+        let field = app.textFields["composer.field"]
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.tap()
         sleep(1)
@@ -43,7 +43,7 @@ final class DictationPanel: XCTestCase {
                 try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir).appendingPathComponent(name + ".png"))
             }
         }
-        let field = app.textFields.firstMatch
+        let field = app.textFields["composer.field"]
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.tap()
         sleep(1)
@@ -80,7 +80,7 @@ final class DictationPanel: XCTestCase {
         if allow.waitForExistence(timeout: 2) { allow.tap() } // notifications, after a fresh install
         let mic = app.buttons["composer.mic"]
         XCTAssertTrue(mic.waitForExistence(timeout: 10))
-        let field = app.textFields.firstMatch
+        let field = app.textFields["composer.field"]
         let empty = field.value as? String
         let discard = app.buttons["dictation.discard"]
 

@@ -16,9 +16,15 @@ final class StatusBarTap: XCTestCase {
             for _ in 0..<5 { app.swipeUp(velocity: .fast) }
             sleep(2)
         }
-        let before = app.screenshot().pngRepresentation
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.005)).tap()
+        // The place of an answer on the screen, not the whole picture: on the iPad the list is beside the chat,
+        // and the light of a running task pulses there.
+        let screen = app.frame
+        let answers = app.textViews.allElementsBoundByIndex.map { ($0, $0.frame) }.filter { !$0.1.isEmpty }
+        XCTAssertTrue(answers.contains { $0.1.minY < 0 }, "the chat isn't longer than a screen: nowhere to jump")
+        let seen = answers.last { $0.1.intersects(screen) }
+        let (answer, before) = try XCTUnwrap(seen, "no answer on the screen")
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: before.midX, dy: screen.height * 0.005)).tap()
         sleep(2)
-        XCTAssertEqual(before, app.screenshot().pngRepresentation, "the chat moved")
+        XCTAssertEqual(before.minY, answer.frame.minY, accuracy: 1, "the chat moved")
     }
 }

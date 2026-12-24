@@ -3,6 +3,11 @@ import XCTest
 /// Puts a picture on the clipboard, pastes it into a new project's composer from the edit menu
 /// and checks it's attached. Needs no server. TOWER_SHOTS=<dir> saves a screenshot there.
 final class PasteImage: XCTestCase {
+    /// Paste in the edit menu. The bar over the iPad's keyboard has one too (`assistantPaste:forEvent:`).
+    private func paste(_ app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Paste' AND NOT identifier BEGINSWITH 'assistant' AND (elementType == %d OR elementType == %d)", XCUIElement.ElementType.menuItem.rawValue, XCUIElement.ElementType.button.rawValue)).firstMatch
+    }
+
     func testPaste() throws {
         let img = UIGraphicsImageRenderer(size: CGSize(width: 300, height: 200)).image { ctx in
             UIColor.systemTeal.setFill(); ctx.fill(CGRect(x: 0, y: 0, width: 300, height: 200))
@@ -10,15 +15,14 @@ final class PasteImage: XCTestCase {
         }
         UIPasteboard.general.image = img
         let app = XCUIApplication()
-        app.launchArguments = ["-openChat", "draft:*new"]
+        app.launchArguments = ["-openChat", "draft:*new", "-composerDrafts", "{}"] // nothing left from an earlier run
         app.launch()
-        _ = app.textFields.firstMatch.waitForExistence(timeout: 15)
-        let field = app.textFields.firstMatch.exists ? app.textFields.firstMatch : app.textViews.firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 5), app.debugDescription)
+        let field = app.textFields["composer.field"]
+        XCTAssertTrue(field.waitForExistence(timeout: 15), app.debugDescription)
         field.tap()
         sleep(1)
         field.tap() // a second tap on the focused field shows the edit menu
-        let paste = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Paste' AND (elementType == %d OR elementType == %d)", XCUIElement.ElementType.menuItem.rawValue, XCUIElement.ElementType.button.rawValue)).firstMatch
+        let paste = self.paste(app)
         if !paste.waitForExistence(timeout: 3) {
             field.press(forDuration: 1)
         }
@@ -34,14 +38,14 @@ final class PasteImage: XCTestCase {
     func testPasteText() throws {
         UIPasteboard.general.string = "pasted words"
         let app = XCUIApplication()
-        app.launchArguments = ["-openChat", "draft:*new"]
+        app.launchArguments = ["-openChat", "draft:*new", "-composerDrafts", "{}"] // nothing left from an earlier run
         app.launch()
-        _ = app.textFields.firstMatch.waitForExistence(timeout: 15)
-        let field = app.textFields.firstMatch.exists ? app.textFields.firstMatch : app.textViews.firstMatch
+        let field = app.textFields["composer.field"]
+        XCTAssertTrue(field.waitForExistence(timeout: 15))
         field.tap()
         sleep(1)
         field.tap()
-        let paste = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Paste' AND (elementType == %d OR elementType == %d)", XCUIElement.ElementType.menuItem.rawValue, XCUIElement.ElementType.button.rawValue)).firstMatch
+        let paste = self.paste(app)
         if !paste.waitForExistence(timeout: 3) { field.press(forDuration: 1) }
         XCTAssertTrue(paste.waitForExistence(timeout: 5))
         paste.tap()

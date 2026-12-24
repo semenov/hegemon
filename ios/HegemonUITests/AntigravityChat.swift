@@ -24,7 +24,7 @@ final class AntigravityChat: XCTestCase {
     }
 
     private func openMenu() {
-        let field = app.textFields.firstMatch
+        let field = app.textFields["composer.field"]
         XCTAssertTrue(field.waitForExistence(timeout: 15))
         field.tap()
         let pill = app.buttons.matching(NSPredicate(format: "label MATCHES '(Opus|Sonnet|Haiku|Fable|Default|По умолчанию|Gemini).*'")).firstMatch
@@ -37,7 +37,7 @@ final class AntigravityChat: XCTestCase {
     }
 
     private func send(_ words: String) {
-        let field = app.textFields.firstMatch
+        let field = app.textFields["composer.field"]
         field.tap()
         field.typeText(words)
         app.buttons["composer.send"].firstMatch.tap()

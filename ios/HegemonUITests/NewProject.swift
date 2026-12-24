@@ -23,7 +23,7 @@ final class NewProject: XCTestCase {
         shot("2-draft")
         guard UIDevice.current.userInterfaceIdiom == .phone else { return }
         XCTAssertFalse(app.keyboards.firstMatch.exists, "the keyboard opened by itself")
-        let field = app.textFields.firstMatch.exists ? app.textFields.firstMatch : app.textViews.firstMatch
+        let field = app.textFields["composer.field"]
         field.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "a tap on the field didn't open the keyboard")
         sleep(1)

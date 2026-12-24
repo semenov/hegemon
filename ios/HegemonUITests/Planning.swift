@@ -21,7 +21,7 @@ final class Planning: XCTestCase {
         sleep(2)
         shot("2-open")
         guard let text = env["TOWER_SEND"] else { return }
-        let field = app.textFields.firstMatch.exists ? app.textFields.firstMatch : app.textViews.firstMatch
+        let field = app.textFields["composer.field"]
         XCTAssertFalse(app.buttons["composer.send"].exists, "a draft from another chat (a new project's) is in the composer")
         field.tap()
         field.typeText(text)

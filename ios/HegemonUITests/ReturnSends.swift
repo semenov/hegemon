@@ -8,7 +8,7 @@ final class ReturnSends: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-openChat", chat]
         app.launch()
-        let field = app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.firstMatch
+        let field = app.descendants(matching: .any)["composer.field"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 15))
         field.click()
         let tag = String(Int.random(in: 1000...9999))

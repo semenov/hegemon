@@ -122,7 +122,7 @@ running; `ListSwipes` another archived project.
 looks at first); `testOlder` (`TOWER_OLD=1`) a server from before it (`git archive 153bcc8 backend`, from the root).
 `DictationStop` (the box after Stop, in the chat, a task's session and its page) wants `stage-tasks.py`, hgm-uuzmj6 running, the sleeping `claude`
 and `TOWER_WAVS`, a folder with `short.wav`, `long.wav`, `huge.wav` (what they need is in the test). `-composerDrafts "{}"` starts the app with no unsent
-text. `DictationPanel/testSelected` fails on the iPad: its double tap selects nothing there (Dec 24, before that change too).
+text.
 `HeldTasks` (the queue waits for the restart, docs/restart.md) wants a scratch server with `TOWER_SELF_RESTART=1`, built from a copy of `backend` with
 `updateDrain` 20 s; `stage-tasks.py`, the sleeping `claude`, hgm-uuzmj6 with `"go": true`, both chats' `auto` `{}` (meds: `{"paused":true}`), and a new
 task in meds (`"auto": true`, not `readonly`, made before the start). Once it runs, move another build (any constant changed) over the binary and wait
@@ -132,9 +132,11 @@ task in meds (`"auto": true`, not `readonly`, made before the start). Once it ru
 A move of code that must change nothing (ChatView's split, Dec 24): build the old commit apart (`git archive <commit> ios backend/russian.json`, the
 `ios/*.xcconfig` copied, `xcodegen generate`), then the same chat in both apps: `simctl io screenshot` compared with PIL, `-demoKeyboard YES` on video and
 the box's edge measured per frame. A test that fails is run on the old build too before it's looked into.
-`CompactFold` wants the compact within the chat's last 120 items. `ModelMenu` wants the model list in `$S/state/models.json` (a stand-in `claude` gives none)
-with "Sonnet 5.5" in it. On the iPad `PasteImage/testPaste` and `ModelMenu` fail (the first text field there is the list's search) and so does `StatusBarTap` while a task runs
-(it compares whole screenshots, the list's light pulses).
+`CompactFold` wants the compact within the chat's last 120 items. `ModelMenu` wants the model list in `$S/state/models.json` (a stand-in `claude` gives none;
+copy the real one), any version of Sonnet in it, and a chat on Claude (`AntigravityChat/testSwitch` moves its chat to Gemini).
+The message's box in a test is `app.textFields["composer.field"]`, never the first text field: on the iPad that's the list's search. "Paste" is on the iPad
+in the bar over the keyboard too, not only in the edit menu (`PasteImage`). Simulators share the clipboard through the Mac: run `PasteImage` on one at a time.
+`StatusBarTap` compares the place of an answer and wants a chat longer than a screen; with `scrollsToTop` on in `NoScrollToTop` it fails on both, as it should (Dec 24).
 `FieldKeys` (task numbers colored in the composer) wants `stage-tasks.py`, then `tools/stage-task-links.py`; `testDictated` also `TOWER_WAVS`.
 `DictationPanel` takes `TOWER_WAV`, one file of 25 s or more (`huge.wav` will do), not `TOWER_WAVS`: without it all three tests fail. Two
 simulators can run tests at once from one build: `build-for-testing`, then a `test-without-building` for each with its own `-resultBundlePath`.

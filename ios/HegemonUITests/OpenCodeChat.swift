@@ -14,7 +14,7 @@ final class OpenCodeChat: XCTestCase {
                 try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir).appendingPathComponent(name + ".png"))
             }
         }
-        let field = app.textFields.firstMatch
+        let field = app.textFields["composer.field"]
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.tap()
         let pill = app.buttons.matching(NSPredicate(format: "label MATCHES '(Opus|Sonnet|Haiku|Fable|Default).*'")).firstMatch

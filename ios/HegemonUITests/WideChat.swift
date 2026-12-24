@@ -13,7 +13,7 @@ final class WideChat: XCTestCase {
         if allow.waitForExistence(timeout: 5) { allow.tap() }
         sleep(12)
         shot(app, "wide-chat")
-        XCTAssertTrue(app.textViews.firstMatch.exists || app.textFields.firstMatch.exists, "no composer")
+        XCTAssertTrue(app.textFields["composer.field"].exists, "no composer")
         if ProcessInfo.processInfo.environment["TOWER_HOLD"] != nil { sleep(20) } // for `simctl io screenshot`
         XCUIDevice.shared.orientation = .portrait
     }
