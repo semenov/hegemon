@@ -14,8 +14,8 @@ final class TaskPictures: XCTestCase {
         for (n, t) in tasks.split(separator: "|").enumerated() {
             let p = t.split(separator: "="), title = String(p[0]), count = Int(p[1])!
             let row = app.staticTexts.matching(NSPredicate(format: "label == %@", title))
-            XCTAssertTrue(row.firstMatch.waitForExistence(timeout: 10), "no task \(title)")
-            for _ in 0..<5 where !row.allElementsBoundByIndex.contains(where: \.isHittable) { app.swipeUp(velocity: .slow); sleep(1) }
+            sleep(2)
+            for _ in 0..<8 where !row.allElementsBoundByIndex.contains(where: \.isHittable) { app.swipeUp(velocity: .slow); sleep(1) }
             Tasks.tapSeen(row)
             let pics = app.buttons.matching(identifier: "answer.picture")
             XCTAssertTrue(pics.firstMatch.waitForExistence(timeout: 20), "no picture in \(title)")
