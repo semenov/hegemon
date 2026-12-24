@@ -14,8 +14,7 @@ from reading the code on Dec 24; the line numbers are of that day (commit 073aa5
 - Begin with the code. TestFlight is too early.
 - Notifications and their keys on our server: now (hgm-bxu8rx; done Dec 24, `docs/secrets-push.md`).
 - ~~Everything tied to the Mac in the server gathered in one place, so that Linux is easy later (hgm-tgejxr).~~ Done.
-- ~~Devices: the computer signs in by email, the phone is tied to it by a code (hgm-m6v72z; the scenario is below).~~ Built Dec 24, `docs/devices.md`; letters wait for
-  Resend's key. "Let's make a simple version for now and improve it later, if we launch for a wide audience."
+- ~~Devices: the computer signs in by email, the phone is tied to it by a code (hgm-m6v72z; the scenario is below).~~ Built Dec 24, `docs/devices.md`; letters go. "Let's make a simple version for now and improve it later, if we launch for a wide audience."
 - Chats and tasks are not kept on our server ("keeping chats on our server would be quite wrong"): they stay on the person's computer.
   The end-to-end encryption stays.
 - Names of new projects are made by our server for now (done Dec 24, hgm-ea3jg2), "and then probably redo it with the agent" of the person's own.
@@ -193,7 +192,7 @@ and takes the code pasted back. `opencode auth login`'s help doesn't say how it 
 
 1. ~~The Mac's parts of the server in one place (hgm-tgejxr).~~ Done Dec 24, see Linux above.
 2. Notifications through the relay, with the kind of phone and the computer's ID (hgm-bxu8rx): done Dec 24.
-3. The sign-in by email, the code for a phone, the list of devices in the app, the relay's limits (hgm-m6v72z): built Dec 24 (`docs/devices.md`). Left: Resend's key, then a real letter, then perhaps `SIGNIN_REQUIRED`.
+3. The sign-in by email, the code for a phone, the list of devices in the app, the relay's limits (hgm-m6v72z): built Dec 24 (`docs/devices.md`). Left: the user signs their Mac in, then perhaps `SIGNIN_REQUIRED`.
 4. ~~Why there's no connection, and what to do about it (hgm-pzmmwz).~~ Done Dec 24.
 5. Versions: both sides say theirs and what they can do; "Update the computer" or "Update the app" instead of "once it restarts". Early, since it only helps the versions that come after it.
 6. Installing with one command: a signed, notarized build, the LaunchAgent, then the email. And a way to update: at the least the server says a newer one is out.

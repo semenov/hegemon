@@ -64,6 +64,11 @@ don't simplify it to that. Go and Swift are kept together by one vector (`code_t
 - Grouping digits while they're being deleted puts the space back, and Delete seems dead: grouped only when digits are added.
 - `ProcessInfo.hostName` on the Mac asks the network and froze the window for ~35 s: `gethostname` instead.
 
+## A trial through the real relay
+
+`hegemon login delivered@resend.dev` with a scratch `TOWER_STATE`: Resend's test address, and `GET /emails/<id>` with the master key gives the letter and its link back. Done on Dec 24: delivered, let in,
+the link refused the second time; then `hegemon logout`, which takes the trial computer off the relay.
+
 ## Not checked yet
 
-A real letter through Resend (the key isn't there: `docs/credentials.md`); the QR code by a real camera since the change; the "Add a device" panel in the Mac app (seen on the iPhone and the iPad).
+How the letter lands in an ordinary mailbox (inbox or spam; there's no DMARC record); the QR code by a real camera since the change; the "Add a device" panel in the Mac app (seen on the iPhone and the iPad).

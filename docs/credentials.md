@@ -21,8 +21,11 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   or upload. The team has no App Store Connect API keys (Team Keys: none on Dec 8); making one
   is App Store Connect → Users and Access → Integrations, with its Issuer ID for
   `-authenticationKeyIssuerID`.
-- Letters of the sign-in go through Resend: `RESEND_KEY` and `MAIL_FROM` in the relay's environment (`homebase env set ... --prod`, output to /dev/null). **Not put there yet** (Dec 24):
-  the user gives the key as a secret; Allo's isn't to be taken. The sender's domain has to be confirmed at Resend. Without them the relay answers "can't send letters yet".
+- Letters of the sign-in go through Resend, from `login@hegemon.semenov.ai` (the project's own domain: the user, Dec 24): `RESEND_KEY` and `MAIL_FROM` in the relay's
+  environment. The key, "hegemon" at Resend, can only send and only from that domain; it's nowhere else, a new one is made if it's lost. The user's master keys, `~/.resend_token` and
+  `~/.cloudflare-token` (the DNS of semenov.ai), are for setting up only and never go to a server. "allo-server" and `allo.semenov.ai` there are Allo's.
+- The domain's four records in Cloudflare (`resend._domainkey`, `send` twice, `rsend`, all under `hegemon`) have the comment "Resend: Hegemon sign-in letters". The relay's address has no record of
+  its own, it's `*.semenov.ai`; Cloudflare still answers with that though there are names under `hegemon` (by the DNS's rules it might not have: checked before and after).
 - OpenRouter's key, for the names of new projects: `OPENROUTER_KEY` in the relay's environment (since Dec 24), the same key as in `~/.openrouter_token`, which stays on the Mac for OpenCode's paid
   models and the gate. To put it: `homebase env set "OPENROUTER_KEY=$(cat ~/.openrouter_token)" --prod >/dev/null` from `relay/`. Without it the relay says "names of projects: off" at its start and answers 503, and names are made up.
 - The email the computer is signed in with: `account.json`, beside `identity.json`.
