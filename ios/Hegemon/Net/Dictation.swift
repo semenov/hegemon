@@ -59,7 +59,7 @@ final class Dictation {
         Haptics.tap()
         Task {
             guard await AVAudioApplication.requestRecordPermission() else {
-                fail("Hegemon can't use the microphone. Allow it in Settings → Hegemon.")
+                fail(tr("Hegemon can't use the microphone. Allow it in Settings → Hegemon.", "У Hegemon нет доступа к микрофону. Разрешите его в «Настройки → Hegemon»."))
                 return
             }
             do {
@@ -72,7 +72,7 @@ final class Dictation {
                 }
                 let d = try await store.call("POST", "/api/dictation", body: ["chat": chat ?? ""], timeout: 15)
                 guard let j = try JSONSerialization.jsonObject(with: d) as? [String: Any], let id = j["id"] as? String else {
-                    throw DictationError(errorDescription: "The Mac didn't start dictation")
+                    throw DictationError(errorDescription: tr("The Mac didn't start dictation", "Мак не начал диктовку"))
                 }
                 guard phase != .idle else { // cancelled meanwhile
                     Task { try? await store.call("DELETE", "/api/dictation/\(id)") }
@@ -159,7 +159,7 @@ final class Dictation {
         guard inFormat.sampleRate > 0,
               let outFormat = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 16000, channels: 1, interleaved: true),
               let converter = AVAudioConverter(from: inFormat, to: outFormat) else {
-            throw DictationError(errorDescription: "No microphone")
+            throw DictationError(errorDescription: tr("No microphone", "Нет микрофона"))
         }
         lock.withLock { captured = Data() }
         input.installTap(onBus: 0, bufferSize: 2048, format: inFormat) { [weak self] buf, _ in

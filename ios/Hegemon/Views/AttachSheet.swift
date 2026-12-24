@@ -22,10 +22,10 @@ struct AttachSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             HStack(alignment: .firstTextBaseline) {
-                Text("Attach").font(.ui(20, .semibold)).foregroundStyle(Theme.text)
+                Text(tr("Attach", "Прикрепить")).font(.ui(20, .semibold)).foregroundStyle(Theme.text)
                 Spacer()
                 if room < 4 {
-                    Text("Up to \(room) more").font(.ui(13.5)).foregroundStyle(Theme.faint)
+                    Text(tr("Up to \(room) more", "Ещё до \(room)")).font(.ui(13.5)).foregroundStyle(Theme.faint)
                 }
             }
             .padding(.horizontal, 22)
@@ -35,22 +35,22 @@ struct AttachSheet: View {
             VStack(spacing: 10) {
                 if picked.isEmpty {
                     HStack(spacing: 10) {
-                        action("Files", icon: "doc") { act(.files) }
+                        action(tr("Files", "Файлы"), icon: "doc") { act(.files) }
                             .accessibilityIdentifier("attach.files")
-                        action("Photos", icon: "photo.on.rectangle") { act(.library) }
+                        action(tr("Photos", "Фото"), icon: "photo.on.rectangle") { act(.library) }
                             .accessibilityIdentifier("attach.library")
                         if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                            action("Camera", icon: "camera") { act(.camera) }
+                            action(tr("Camera", "Камера"), icon: "camera") { act(.camera) }
                                 .accessibilityIdentifier("attach.camera")
                         }
-                        action("Secret", icon: "key") { act(.secret) }
+                        action(tr("Secret", "Секрет"), icon: "key") { act(.secret) }
                             .accessibilityIdentifier("attach.secret")
                     }
                 } else {
                     Button(action: add) {
                         HStack(spacing: 8) {
                             if adding { ProgressView().tint(Theme.ground) }
-                            Text(picked.count == 1 ? "Add 1 photo" : "Add \(picked.count) photos")
+                            Text(tr(picked.count == 1 ? "Add 1 photo" : "Add \(picked.count) photos", "Добавить \(picked.count) фото"))
                         }
                         .font(.ui(16, .semibold))
                         .foregroundStyle(Theme.ground)
@@ -86,7 +86,7 @@ struct AttachSheet: View {
         switch status {
         case .authorized, .limited:
             if assets.isEmpty {
-                placeholder("No photos yet", icon: "photo", button: nil)
+                placeholder(tr("No photos yet", "Фотографий пока нет"), icon: "photo", button: nil)
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(spacing: 6) {
@@ -103,10 +103,10 @@ struct AttachSheet: View {
                 .accessibilityIdentifier("attach.strip")
             }
         case .notDetermined:
-            placeholder("Your latest photos show here", icon: "photo.stack", button: ("Show", { Task { await ask() } }))
+            placeholder(tr("Your latest photos show here", "Здесь будут последние фото"), icon: "photo.stack", button: (tr("Show", "Показать"), { Task { await ask() } }))
         default:
-            placeholder("Hegemon can't see your photos", icon: "eye.slash",
-                        button: ("Settings", { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }))
+            placeholder(tr("Hegemon can't see your photos", "У Hegemon нет доступа к фото"), icon: "eye.slash",
+                        button: (tr("Settings", "Настройки"), { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }))
         }
     }
 

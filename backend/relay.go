@@ -406,12 +406,13 @@ func (m *macMux) serveRequest(ch uint32, pc *phoneChannel, plain []byte) {
 		var args struct {
 			Token string `json:"token"`
 			Env   string `json:"env"`
+			Lang  string `json:"lang"` // the app's language there; none from an app before Dec 24
 		}
 		json.Unmarshal(req.Body, &args)
 		if args.Env != "sandbox" {
 			args.Env = "production"
 		}
-		setPushToken(pc.phoneKey, args.Token, args.Env)
+		setPushToken(pc.phoneKey, args.Token, args.Env, args.Lang)
 		reply(200, map[string]bool{"ok": pushSender() != nil})
 		return
 	}

@@ -115,11 +115,11 @@ struct Beacon: View {
 
     private var label: String {
         switch mode {
-        case .idle: "Idle"
-        case .working: "Working"
-        case .waiting: "Waiting for you"
-        case .unread: "New answer"
-        case .offline: "Offline"
+        case .idle: tr("Idle", "Не занят")
+        case .working: tr("Working", "Работает")
+        case .waiting: tr("Waiting for you", "Ждёт вас")
+        case .unread: tr("New answer", "Новый ответ")
+        case .offline: tr("Offline", "Не в сети")
         }
     }
 
@@ -164,18 +164,16 @@ extension Date {
     /// "now", "4m", "2h", "Tue", "3 Dec"
     var short: String {
         let s = -timeIntervalSinceNow
-        if s < 60 { return "now" }
-        if s < 3600 { return "\(Int(s / 60))m" }
-        if s < 86400 { return "\(Int(s / 3600))h" }
-        let f = DateFormatter()
-        f.dateFormat = s < 6 * 86400 ? "EEE" : "d MMM"
-        return f.string(from: self)
+        if s < 60 { return tr("now", "сейчас") }
+        if s < 3600 { return tr("\(Int(s / 60))m", "\(Int(s / 60)) мин") }
+        if s < 86400 { return tr("\(Int(s / 3600))h", "\(Int(s / 3600)) ч") }
+        return Language.shared.dates(s < 6 * 86400 ? "EEE" : "dMMM").string(from: self)
     }
 }
 
 func formatDuration(_ ms: Int) -> String {
     let s = Double(ms) / 1000
-    if s < 60 { return s < 10 ? String(format: "%.1fs", s) : "\(Int(s))s" }
+    if s < 60 { return tr(s < 10 ? String(format: "%.1fs", s) : "\(Int(s))s", s < 10 ? String(format: "%.1f с", s).replacingOccurrences(of: ".", with: ",") : "\(Int(s)) с") }
     let m = Int(s) / 60
-    return "\(m)m \(Int(s) % 60)s"
+    return tr("\(m)m \(Int(s) % 60)s", "\(m) мин \(Int(s) % 60) с")
 }

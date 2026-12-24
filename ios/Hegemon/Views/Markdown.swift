@@ -455,7 +455,7 @@ final class PlainCopyTextView: UITextView, UIGestureRecognizerDelegate {
         }
         guard let first = rects.first else { return }
         let label = UILabel()
-        label.text = "Copied"
+        label.text = tr("Copied", "Скопировано")
         label.font = Fonts.ui(12, .medium)
         label.textColor = UIColor(Theme.ground)
         label.backgroundColor = UIColor(Theme.accent)
@@ -650,7 +650,7 @@ struct CodeBlock: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text(lang.isEmpty ? "code" : lang)
+                Text(lang.isEmpty ? tr("code", "код") : lang)
                     .font(.ui(12, .medium))
                     .foregroundStyle(Theme.muted)
                 Spacer()
@@ -660,7 +660,7 @@ struct CodeBlock: View {
                     withAnimation { copied = true }
                     Task { try? await Task.sleep(for: .seconds(1.5)); withAnimation { copied = false } }
                 } label: {
-                    Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
+                    Label(copied ? tr("Copied", "Скопировано") : tr("Copy", "Скопировать"), systemImage: copied ? "checkmark" : "doc.on.doc")
                         .font(.ui(12, .medium))
                         .foregroundStyle(copied ? Theme.green : Theme.muted)
                 }
@@ -699,8 +699,8 @@ final class LinkHandler: NSObject, UITextViewDelegate, UITextDragDelegate {
     func textView(_ textView: UITextView, menuConfigurationFor textItem: UITextItem, defaultMenu: UIMenu) -> UITextItem.MenuConfiguration? {
         guard case .link(let url) = textItem.content, let key = TaskKey.of(url) else { return UITextItem.MenuConfiguration(menu: defaultMenu) }
         return UITextItem.MenuConfiguration(preview: nil, menu: UIMenu(children: [
-            UIAction(title: "Open the task", image: UIImage(systemName: "checklist")) { [taskLinks] _ in taskLinks?.tapped = key },
-            UIAction(title: "Copy \(key)", image: UIImage(systemName: "doc.on.doc")) { _ in UIPasteboard.general.string = key },
+            UIAction(title: tr("Open the task", "Открыть задачу"), image: UIImage(systemName: "checklist")) { [taskLinks] _ in taskLinks?.tapped = key },
+            UIAction(title: tr("Copy \(key)", "Скопировать номер"), image: UIImage(systemName: "doc.on.doc")) { _ in UIPasteboard.general.string = key },
         ]))
     }
 
@@ -789,7 +789,7 @@ struct AnswerPicture: View {
     }
 
     private func fetch() async {
-        guard let load else { failure = "Not available here"; return }
+        guard let load else { failure = tr("Not available here", "Здесь недоступно"); return }
         failure = nil
         do {
             image = try await load(src)

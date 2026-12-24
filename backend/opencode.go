@@ -439,7 +439,7 @@ func (c *Chat) ocEvent(t string, d *ocData) {
 		id := "oc:" + d.ID
 		c.tools[d.ID] = id
 		c.put(&Item{ID: id, Kind: "tool", Tool: ocToolName(d.Name), ToolID: d.ID, State: "streaming"})
-		c.setStatus("working", toolActivity(ocToolName(d.Name), nil))
+		c.setTool(ocToolName(d.Name), nil)
 	case "session.tool.input.delta":
 		if id := c.tools[d.ID]; id != "" {
 			c.appendTo(id, "input_raw", d.Delta)
@@ -454,7 +454,7 @@ func (c *Chat) ocEvent(t string, d *ocData) {
 		cp.Input, cp.InputRaw = ocInput(d.Input), ""
 		cp.State, cp.TS = "running", time.Now()
 		c.put(&cp)
-		c.setStatus("working", toolActivity(cp.Tool, cp.Input))
+		c.setTool(cp.Tool, cp.Input)
 	case "session.tool.success", "session.tool.failed":
 		id := c.tools[d.ID]
 		it := c.item(id)

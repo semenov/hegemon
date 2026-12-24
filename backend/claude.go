@@ -199,7 +199,7 @@ func (c *Chat) procExited(p *claudeProc, err error) {
 		}
 		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: msg, State: "error"})
 		if wasBusy && !c.isRoom() { // a task goes on by itself (autoLoop)
-			notifyIf(true, pushNote{Chat: c.meta.ID, Title: c.name(), Body: msg}, "Claude stopped unexpectedly")
+			notifyIf(true, pushNote{Chat: c.meta.ID, Title: c.name(), TitleRu: c.nameRu(), Body: msg, BodyRu: russian(msg)}, "Claude stopped unexpectedly")
 		}
 	} else if wasBusy {
 		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "Stopped"})
@@ -420,7 +420,7 @@ func (c *Chat) onStreamEvent(ev *apiEvent, parent string) {
 		case "tool_use", "server_tool_use":
 			c.put(&Item{ID: id, Kind: "tool", Tool: cb.Name, ToolID: cb.ID, State: "streaming"})
 			c.tools[cb.ID] = id
-			c.setStatus("working", toolActivity(cb.Name, nil))
+			c.setTool(cb.Name, nil)
 		default:
 			return
 		}
@@ -460,7 +460,7 @@ func (c *Chat) onStreamEvent(ev *apiEvent, parent string) {
 			cp.InputRaw = ""
 			cp.State = "running"
 			cp.TS = time.Now() // the input is complete: the tool's run time counts from here
-			c.setStatus("working", toolActivity(it.Tool, cp.Input))
+			c.setTool(it.Tool, cp.Input)
 		}
 		c.put(&cp)
 	case "message_delta":
@@ -494,7 +494,7 @@ func (c *Chat) onAssistant(m *apiMessage, parent string) {
 						cp.TS = time.Now()
 					}
 					c.put(&cp)
-					c.setStatus("working", toolActivity(b.Name, b.Input))
+					c.setTool(b.Name, b.Input)
 				}
 				continue
 			}
@@ -502,7 +502,7 @@ func (c *Chat) onAssistant(m *apiMessage, parent string) {
 			c.tools[b.ID] = id
 			c.put(&Item{ID: id, Kind: "tool", Tool: b.Name, ToolID: b.ID, Input: b.Input, State: "running", Parent: parent})
 			if parent == "" {
-				c.setStatus("working", toolActivity(b.Name, b.Input))
+				c.setTool(b.Name, b.Input)
 			}
 		case "text":
 			if streamed || strings.TrimSpace(b.Text) == "" {
@@ -865,7 +865,7 @@ func (c *Chat) onControlResponse(raw json.RawMessage) {
 }
 
 // toolActivity is the status line while a tool runs.
-func toolActivity(tool string, input json.RawMessage) string {
+func toolActivity(tool string, input json.RawMessage) titled {
 	var in map[string]any
 	json.Unmarshal(input, &in)
 	str := func(k string) string {
@@ -881,42 +881,43 @@ func toolActivity(tool string, input json.RawMessage) string {
 	switch tool {
 	case "Bash":
 		if d := str("description"); d != "" {
-			return d
+			return titled{d, d}
 		}
-		if t := commandTitle(str("command")); t != "" {
+		if t := commandTitle(str("command")); t.en != "" {
 			return t
 		}
 		if cmd := str("command"); cmd != "" {
-			return "Running " + clip(oneLine(cmd), 40)
+			cmd = clip(oneLine(cmd), 40)
+			return titled{"Running " + cmd, "Запуск " + cmd}
 		}
-		return "Running a command"
+		return titled{"Running a command", "Запуск команды"}
 	case "Read":
-		return withArg("Reading", base(str("file_path")))
+		return withArg("Reading", "Чтение", base(str("file_path")))
 	case "Edit", "MultiEdit":
-		return withArg("Editing", base(str("file_path")))
+		return withArg("Editing", "Правка", base(str("file_path")))
 	case "Write":
-		return withArg("Writing", base(str("file_path")))
+		return withArg("Writing", "Запись", base(str("file_path")))
 	case "Grep":
-		return withArg("Searching for", clip(str("pattern"), 30))
+		return withArg("Searching for", "Поиск:", clip(str("pattern"), 30))
 	case "Glob":
-		return withArg("Finding", clip(str("pattern"), 30))
+		return withArg("Finding", "Поиск файлов:", clip(str("pattern"), 30))
 	case "WebSearch", "web_search":
-		return withArg("Searching the web for", clip(str("query"), 30))
+		return withArg("Searching the web for", "Поиск в интернете:", clip(str("query"), 30))
 	case "WebFetch":
-		return "Reading a web page"
+		return titled{"Reading a web page", "Чтение веб-страницы"}
 	case "Task", "Agent":
-		return withArg("Agent:", clip(str("description"), 40))
+		return withArg("Agent:", "Агент:", clip(str("description"), 40))
 	case "TodoWrite":
-		return "Updating the plan"
+		return titled{"Updating the plan", "Обновление плана"}
 	}
-	return "Using " + tool
+	return titled{"Using " + tool, "Инструмент " + tool}
 }
 
-func withArg(verb, arg string) string {
+func withArg(verb, ru, arg string) titled {
 	if arg == "" {
-		return verb + "…"
+		return titled{verb + "…", strings.TrimSuffix(ru, ":") + "…"}
 	}
-	return verb + " " + arg
+	return titled{verb + " " + arg, ru + " " + arg}
 }
 
 // setContext records how full the context is (tokens) and how big it is (window); 0 keeps a value.

@@ -267,7 +267,9 @@ func (c *Chat) tellWait(t time.Time) {
 	if time.Until(t) <= autoLongWait || a.Until > now || slices.ContainsFunc(a.Jobs, func(j Job) bool { return j.Until > now }) {
 		return
 	}
-	c.notifyTask("wait", Todo{}, "Claude's limit is used up until "+t.Format("Jan 2, 15:04")+". The tasks go on then.")
+	months := []string{"января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"}
+	c.notifyTask("wait", Todo{}, "Claude's limit is used up until "+t.Format("Jan 2, 15:04")+". The tasks go on then.",
+		fmt.Sprintf("Лимит Claude исчерпан до %d %s, %s. Потом задачи пойдут дальше.", t.Day(), months[t.Month()-1], t.Format("15:04")))
 }
 
 var limitError = regexp.MustCompile(`(?i)(hit|reached) your .*limit|(usage|session|weekly) limit`)
@@ -598,7 +600,7 @@ func (c *Chat) autoStop(why string) {
 	log.Printf("chat %s: tasks stopped: %s", c.meta.ID[:8], why)
 	c.setAuto(func(a *Auto) { a.Paused, a.Why, a.Fails = true, why, 0 })
 	c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "The tasks stopped: " + why})
-	c.notifyTask("stop", Todo{}, why)
+	c.notifyTask("stop", Todo{}, why, russian(why))
 }
 
 // taskOver: a running task is over: done (to the finished ones), blocked ("") or failed (it
@@ -621,12 +623,16 @@ func (c *Chat) taskOver(j Job, how, text string) {
 		if j.Copy > 0 {
 			tidyCopy(workplace{Main: c.mainDir(), Dir: copyDir(c.mainDir(), j.Copy), Copy: j.Copy, Base: j.Base, Branch: t.Key})
 		}
-		c.notifyTask("done", t, text)
+		c.notifyTask("done", t, text, text)
 	} else {
 		c.blockTask(i, text, how == "failed")
 		c.todosChanged()
 		if !stop { // that has a push of its own
-			c.notifyTask("blocked", t, text)
+			ru := text
+			if how == "failed" {
+				ru = russian(text)
+			}
+			c.notifyTask("blocked", t, text, ru)
 		}
 	}
 	c.showOutcome(t.ID)
@@ -644,6 +650,14 @@ func (t Todo) name() string {
 		return clip(oneLine(t.Text), 60)
 	}
 	return "A task without text"
+}
+
+// nameRu is name for a phone in Russian.
+func (t Todo) nameRu() string {
+	if t.Title == "" && t.Text == "" {
+		return russian(t.name())
+	}
+	return t.name()
 }
 
 const autoRules = `This session does one of the user's tasks. They're done one after another by themselves, each in a session of its own, while the user is busy with something else or asleep; then they come and check. The aim is that as much as possible gets done. Nobody answers questions or permission requests here while you work.

@@ -91,7 +91,7 @@ struct ChatView: View {
                             quiet = false
                         }
                     } label: {
-                        Text("Show earlier")
+                        Text(tr("Show earlier", "Показать раньше"))
                             .font(.ui(14, .medium))
                             .foregroundStyle(Theme.muted)
                             .padding(.horizontal, 16).padding(.vertical, 8)
@@ -262,7 +262,7 @@ struct ChatView: View {
                         }
                         .buttonStyle(.plain)
                         .keyboardShortcut("s", modifiers: [.command, .control])
-                        .accessibilityLabel("Show the chat list")
+                        .accessibilityLabel(tr("Show the chat list", "Показать список чатов"))
                     }
                     Spacer()
                     menu
@@ -287,17 +287,17 @@ struct ChatView: View {
         }
         .taskLinks(chat)
         .taskOver($tasks)
-        .alert("Couldn't rename", isPresented: Binding(get: { renameError != nil }, set: { if !$0 { renameError = nil } })) {
+        .alert(tr("Couldn't rename", "Не удалось переименовать"), isPresented: Binding(get: { renameError != nil }, set: { if !$0 { renameError = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
             Text(renameError ?? "")
         }
-        .alert("Couldn't make it a project", isPresented: Binding(get: { promoteError != nil }, set: { if !$0 { promoteError = nil } })) {
+        .alert(tr("Couldn't make it a project", "Не удалось сделать проектом"), isPresented: Binding(get: { promoteError != nil }, set: { if !$0 { promoteError = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
             Text(promoteError ?? "")
         }
-        .alert("Couldn't start fresh", isPresented: Binding(get: { resetError != nil }, set: { if !$0 { resetError = nil } })) {
+        .alert(tr("Couldn't start fresh", "Не удалось начать заново"), isPresented: Binding(get: { resetError != nil }, set: { if !$0 { resetError = nil } })) {
             Button("OK") {}
         } message: {
             Text(resetError ?? "")
@@ -322,10 +322,10 @@ struct ChatView: View {
                     .foregroundStyle(Theme.text)
                 let bg = state.background?.count ?? 0
                 HStack(spacing: 5) {
-                    Text(state.status == "waiting" ? "Waiting for you"
-                         : state.status == "thinking" ? "Thinking…"
-                         : state.busy ? "Working…"
-                         : chat.meta.contextTokens.map { "\(($0 + 500) / 1000)k context" } ?? "New context")
+                    Text(state.status == "waiting" ? tr("Waiting for you", "Ждёт вас")
+                         : state.status == "thinking" ? tr("Thinking…", "Думает…")
+                         : state.busy ? tr("Working…", "Работает…")
+                         : chat.meta.contextTokens.map { tr("\(($0 + 500) / 1000)k context", "\(($0 + 500) / 1000)k контекста") } ?? tr("New context", "Новый контекст"))
                         .foregroundStyle(state.status == "waiting" ? Theme.attention : state.busy ? Theme.accent
                                          : chat.meta.contextTokens.map { ContextLevel(tokens: $0).color } ?? Theme.muted)
                     // What runs in the background, beside the context (the user wanted to keep
@@ -337,7 +337,7 @@ struct ChatView: View {
                         }
                         .foregroundStyle(Theme.accent)
                         .accessibilityElement(children: .ignore)
-                        .accessibilityLabel("\(bg) in background")
+                        .accessibilityLabel(tr("\(bg) in background", "\(bg) в фоне"))
                     }
                 }
                     .font(.ui(11).monospacedDigit())
@@ -394,16 +394,16 @@ struct ChatView: View {
                 case .rename(let name): Task { renameError = await chat.rename(to: name) }
                 case .delete:
                     Task {
-                        if let e = await store.delete(chat.id) { actionError = ActionError(title: "Couldn't delete", message: e) } else { dismiss() }
+                        if let e = await store.delete(chat.id) { actionError = ActionError(title: tr("Couldn't delete", "Не удалось удалить"), message: e) } else { dismiss() }
                     }
                 case .pin(let pinned):
                     Task {
-                        if let e = await store.pin(chat.id, pinned) { actionError = ActionError(title: pinned ? "Couldn't pin" : "Couldn't unpin", message: e) }
+                        if let e = await store.pin(chat.id, pinned) { actionError = ActionError(title: pinned ? tr("Couldn't pin", "Не удалось закрепить") : tr("Couldn't unpin", "Не удалось открепить"), message: e) }
                     }
                 case .archive(let archived):
                     Task {
                         if let e = await store.archive(chat.id, archived) {
-                            actionError = ActionError(title: archived ? "Couldn't archive" : "Couldn't unarchive", message: e)
+                            actionError = ActionError(title: archived ? tr("Couldn't archive", "Не удалось убрать в архив") : tr("Couldn't unarchive", "Не удалось вернуть из архива"), message: e)
                         } else if archived {
                             dismiss() // it's out of the list now: back there
                         }
@@ -501,7 +501,7 @@ struct UserBubble: View {
             Spacer(minLength: 48)
             VStack(alignment: .trailing, spacing: 6) {
                 if let from = item.from, chat.task == nil { // in a task's own conversation it says nothing new
-                    Label(from, systemImage: "arrow.turn.down.right")
+                    Label(ServerText.show(from), systemImage: "arrow.turn.down.right")
                         .font(.ui(12.5, .medium)).foregroundStyle(Theme.violet)
                         .accessibilityIdentifier("message.from")
                 }
@@ -554,8 +554,8 @@ struct UserBubble: View {
                     HStack(spacing: 10) {
                         Image(systemName: "key.fill").font(.ui(17)).foregroundStyle(Theme.accent)
                         VStack(alignment: .leading, spacing: 1) {
-                            Text("Secret").font(.ui(15, .medium)).foregroundStyle(Theme.text)
-                            Text("Hidden from Claude").font(.ui(12)).foregroundStyle(Theme.muted)
+                            Text(tr("Secret", "Секрет")).font(.ui(15, .medium)).foregroundStyle(Theme.text)
+                            Text(tr("Hidden from Claude", "Скрыт от Claude")).font(.ui(12)).foregroundStyle(Theme.muted)
                         }
                     }
                     .padding(.horizontal, 14)
@@ -572,10 +572,10 @@ struct UserBubble: View {
                 }
                 switch item.state {
                 case "sending", "queued":
-                    Text(item.state == "queued" ? "Queued, Claude will read it next" : "Sending…")
+                    Text(item.state == "queued" ? tr("Queued, Claude will read it next", "В очереди, Claude прочтёт следующим") : tr("Sending…", "Отправляется…"))
                         .font(.ui(12)).foregroundStyle(Theme.faint)
                 case "failed":
-                    Label(item.error ?? "Not sent", systemImage: "exclamationmark.circle")
+                    Label(item.error.map(ServerText.show) ?? tr("Not sent", "Не отправлено"), systemImage: "exclamationmark.circle")
                         .font(.ui(12)).foregroundStyle(Theme.red)
                 default:
                     if let ts = item.ts {
@@ -623,7 +623,7 @@ struct ThinkingRow: View {
             if !streaming {
                 HStack(spacing: 8) {
                     icon
-                    Text("Thought for " + formatDuration(Self.duration(run))).font(.ui(14, .medium))
+                    Text(tr("Thought for ", "Думал ") + formatDuration(Self.duration(run))).font(.ui(14, .medium))
                 }
                 .foregroundStyle(Theme.muted)
             }
@@ -677,7 +677,7 @@ struct NoticeRow: View {
             } label: {
                 HStack(spacing: 8) {
                     Image(systemName: "arrow.turn.up.right").font(.ui(12))
-                    Text(item.text ?? "").font(.ui(14, .medium)).lineLimit(1).truncationMode(.middle)
+                    Text(ServerText.show(item.text ?? "")).font(.ui(14, .medium)).lineLimit(1).truncationMode(.middle)
                     Image(systemName: "chevron.right").font(.ui(10, .semibold)).foregroundStyle(Theme.muted)
                 }
                 .foregroundStyle(Theme.violet)
@@ -698,7 +698,7 @@ struct NoticeRow: View {
         let error = item.state == "error"
         return HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: error ? "exclamationmark.triangle" : "info.circle").font(.ui(12))
-            SelectableText(text: item.text ?? "", size: 13.5, color: error ? Theme.red : Theme.muted)
+            SelectableText(text: ServerText.show(item.text ?? ""), size: 13.5, color: error ? Theme.red : Theme.muted)
         }
         .foregroundStyle(error ? Theme.red : Theme.muted)
         .frame(maxWidth: .infinity, alignment: error ? .leading : .center)
@@ -719,16 +719,16 @@ struct FreshRow: View {
                 Rectangle().fill(Theme.violet.opacity(0.35)).frame(height: 1)
                 HStack(spacing: 6) {
                     Image(systemName: task == nil ? "sparkles" : "arrow.uturn.backward").font(.ui(12)).foregroundStyle(Theme.violet)
-                    Text(task == nil ? "New session" : "Back to a task").font(.ui(13.5, .semibold)).foregroundStyle(Theme.text)
+                    Text(task == nil ? tr("New session", "Новая сессия") : tr("Back to a task", "Назад к задаче")).font(.ui(13.5, .semibold)).foregroundStyle(Theme.text)
                 }
                 .fixedSize()
                 Rectangle().fill(Theme.violet.opacity(0.35)).frame(height: 1)
             }
-            Text(task ?? "It starts fresh, it remembers nothing above").lineLimit(2).multilineTextAlignment(.center)
+            Text(task ?? tr("It starts fresh, it remembers nothing above", "Начинает заново и не помнит того, что выше")).lineLimit(2).multilineTextAlignment(.center)
                 .font(.ui(12)).foregroundStyle(Theme.faint)
             // What the session above cost: the count starts over here (the user asked).
             if let turns = item.turns, turns > 0 {
-                Text("The session above: " + SessionCost.money(item.costUsd ?? 0) + " · " + SessionCost.answers(turns))
+                Text(tr("The session above: ", "Сессия выше: ") + SessionCost.money(item.costUsd ?? 0) + " · " + SessionCost.answers(turns))
                     .font(.ui(12).monospacedDigit()).foregroundStyle(Theme.faint)
             }
         }
@@ -744,19 +744,19 @@ struct BalanceSummary: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("OpenRouter balance").font(.ui(13, .medium)).foregroundStyle(Theme.muted)
+                Text(tr("OpenRouter balance", "Баланс OpenRouter")).font(.ui(13, .medium)).foregroundStyle(Theme.muted)
                 Text(BalanceCoin.dollars(balance.left))
                     .font(.ui(34, .semibold).monospacedDigit()).foregroundStyle(Theme.text)
                     .contentTransition(.numericText())
-                Text(balance.runwayDays == nil ? "Nothing spent lately" : "Lasts " + balance.runwayText + " at this week's pace")
+                Text(balance.runwayDays == nil ? tr("Nothing spent lately", "Трат в последнее время нет") : tr("Lasts \(balance.runwayText) at this week's pace", "Хватит при темпе этой недели: \(balance.runwayText)"))
                     .font(.ui(13)).foregroundStyle(balance.runwayColor)
             }
             HStack(spacing: 0) {
-                spent("Today", balance.today)
+                spent(tr("Today", "Сегодня"), balance.today)
                 Rectangle().fill(Theme.line).frame(width: 1, height: 34)
-                spent("This week", balance.week)
+                spent(tr("This week", "Эта неделя"), balance.week)
                 Rectangle().fill(Theme.line).frame(width: 1, height: 34)
-                spent("This month", balance.month)
+                spent(tr("This month", "Этот месяц"), balance.month)
             }
             .padding(.vertical, 12)
             .background(Theme.raised, in: .rect(cornerRadius: 16, style: .continuous))
@@ -782,13 +782,13 @@ struct SessionCost: View {
         v >= 0.01 || v == 0 ? String(format: "$%.2f", v) : String(format: "$%.4f", v)
     }
 
-    static func answers(_ n: Int) -> String { n == 1 ? "1 answer" : "\(n) answers" }
+    static func answers(_ n: Int) -> String { tr(n == 1 ? "1 answer" : "\(n) answers", many(n, "ответ", "ответа", "ответов")) }
 
     var body: some View {
         let openRouter = ModelInfo.isOpenRouter(meta.model ?? "")
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
-                Text("This session").font(.ui(15, .medium)).foregroundStyle(Theme.text)
+                Text(tr("This session", "Эта сессия")).font(.ui(15, .medium)).foregroundStyle(Theme.text)
                 Spacer()
                 Text((openRouter ? "" : "≈ ") + Self.money(meta.sessionCost ?? 0))
                     .font(.ui(15, .semibold).monospacedDigit()).foregroundStyle(Theme.text)
@@ -804,10 +804,11 @@ struct SessionCost: View {
         var parts = [Self.answers(meta.sessionTurns ?? 0)]
         if let s = meta.sessionSince {
             let d = Date(timeIntervalSince1970: s)
-            let day = TimeStamp.day(d)
-            parts.append("since " + (day == "Today" ? "" : (day == "Yesterday" ? "yesterday" : day) + ", ") + TimeStamp.clock(d))
+            let cal = Calendar.current
+            let day = cal.isDateInToday(d) ? "" : (cal.isDateInYesterday(d) ? tr("yesterday", "вчера") : TimeStamp.day(d)) + ", "
+            parts.append(tr("since ", "начало: ") + (Language.shared.russian ? day.lowercasedFirst : day) + TimeStamp.clock(d))
         }
-        parts.append(openRouter ? "paid on OpenRouter" : "at API prices, your plan covers it")
+        parts.append(openRouter ? tr("paid on OpenRouter", "оплачено в OpenRouter") : tr("at API prices, your plan covers it", "по ценам API, входит в вашу подписку"))
         return parts.joined(separator: " · ")
     }
 }
@@ -837,7 +838,7 @@ struct EarlierRow: View {
                 } else {
                     Image(systemName: "chevron.up").font(.ui(12, .semibold))
                 }
-                Text("Earlier conversation · \(count) messages")
+                Text(tr("Earlier conversation · \(count) messages", "Разговор раньше · " + many(count, "сообщение", "сообщения", "сообщений")))
                     .font(.ui(14, .medium))
             }
             .foregroundStyle(Theme.muted)
@@ -860,10 +861,10 @@ struct CompactCard: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Image(systemName: "rectangle.compress.vertical").font(.ui(13)).foregroundStyle(Theme.violet)
-                    Text("What Claude remembers").font(.ui(15, .semibold)).foregroundStyle(Theme.text)
+                    Text(tr("What Claude remembers", "Что помнит Claude")).font(.ui(15, .semibold)).foregroundStyle(Theme.text)
                 }
                 if let t = item.text, let r = t.range(of: ": ") {
-                    Text("Compacted " + t[r.upperBound...]).font(.ui(12).monospacedDigit()).foregroundStyle(Theme.faint)
+                    Text(tr("Compacted \(t[r.upperBound...])", "Сжат: " + t[r.upperBound...].replacingOccurrences(of: "tokens", with: "токенов"))).font(.ui(12).monospacedDigit()).foregroundStyle(Theme.faint)
                 }
             }
             if let summary = item.summary, !summary.isEmpty {
@@ -877,12 +878,12 @@ struct CompactCard: View {
                 Button {
                     withAnimation(.snappy) { open.toggle() }
                 } label: {
-                    Text(open ? "Hide" : "Show the summary")
+                    Text(open ? tr("Hide", "Скрыть") : tr("Show the summary", "Показать пересказ"))
                         .font(.ui(13.5, .medium)).foregroundStyle(Theme.violet)
                 }
                 .buttonStyle(.plain)
             } else {
-                Text("Claude compacted the conversation; its summary isn't on the Mac.")
+                Text(tr("Claude compacted the conversation; its summary isn't on the Mac.", "Claude сжал разговор; пересказа на Маке нет."))
                     .font(.ui(14)).foregroundStyle(Theme.muted)
             }
         }
@@ -911,7 +912,7 @@ struct TurnFooter: View {
 
     var body: some View {
         if let e = item.error, !e.isEmpty {
-            Label(e, systemImage: "exclamationmark.triangle").font(.ui(13)).foregroundStyle(Theme.red)
+            Label(ServerText.show(e), systemImage: "exclamationmark.triangle").font(.ui(13)).foregroundStyle(Theme.red)
         } else if let ms = item.durationMs, ms > 0 {
             // When the answer finished, then how long it took and what it cost, and a button that
             // copies the whole answer (a selection can't span its code blocks and quotes).
@@ -930,7 +931,7 @@ struct TurnFooter: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Copy answer")
+                .accessibilityLabel(tr("Copy answer", "Скопировать ответ"))
                 .padding(.vertical, -6)
             }
         }
@@ -975,13 +976,13 @@ struct WorkingLine: View {
     }
 
     private var label: String {
-        if let a = state.activity, !a.isEmpty { return a }
+        if let a = state.words { return a }
         switch state.status {
-        case "starting": return "Starting Claude"
-        case "thinking": return "Thinking"
-        case "writing": return "Writing"
-        case "waiting": return "Waiting for you"
-        default: return "Working"
+        case "starting": return tr("Starting Claude", "Запускаю Claude")
+        case "thinking": return tr("Thinking", "Думает")
+        case "writing": return tr("Writing", "Пишет")
+        case "waiting": return tr("Waiting for you", "Ждёт вас")
+        default: return tr("Working", "Работает")
         }
     }
 }
@@ -1004,7 +1005,7 @@ struct AskCard: View {
                 }
                 if pending && multi {
                     Button { submit() } label: {
-                        Text("Send answers").frame(maxWidth: .infinity)
+                        Text(tr("Send answers", "Отправить ответы")).frame(maxWidth: .infinity)
                     }
                     .buttonStyle(AmberButton())
                     .disabled(!complete)
@@ -1073,7 +1074,7 @@ struct AskCard: View {
                     .buttonStyle(.plain)
                 }
                 HStack {
-                    TextField("Something else…", text: Binding(get: { other[key] ?? "" }, set: { other[key] = $0; if !$0.isEmpty { picked[key] = nil } }))
+                    TextField(tr("Something else…", "Другое…"), text: Binding(get: { other[key] ?? "" }, set: { other[key] = $0; if !$0.isEmpty { picked[key] = nil } }))
                         .font(.ui(15))
                         .padding(10)
                         .background(Theme.raised, in: .rect(cornerRadius: 12, style: .continuous))
@@ -1105,20 +1106,20 @@ struct AskCard: View {
         let openRouter = ModelInfo.isOpenRouter(chat.meta.model ?? "")
         let who = openRouter ? Models.label((chat.meta.model, chat.meta.modelId), list: store.models) : "Claude"
         VStack(alignment: .leading, spacing: 10) {
-            Text(who + " wants to: " + info.title.lowercasedFirst)
+            Text(who + tr(" wants to: ", " просит разрешения: ") + info.title.lowercasedFirst)
                 .font(.ui(16, .semibold)).foregroundStyle(Theme.text)
             if let d = info.detail ?? (openRouter ? nil : item.text), !d.isEmpty {
                 OutputBox(text: d, color: Theme.codeText, limit: 10)
             }
             if openRouter, let why = item.text, !why.isEmpty {
-                Label(why, systemImage: "shield.lefthalf.filled")
+                Label(ServerText.show(why), systemImage: "shield.lefthalf.filled")
                     .font(.ui(14)).foregroundStyle(Theme.muted)
             }
             if pending {
                 HStack(spacing: 10) {
-                    Button { chat.answer(item, allow: false) } label: { Text("Don't allow").frame(maxWidth: .infinity) }
+                    Button { chat.answer(item, allow: false) } label: { Text(tr("Don't allow", "Не разрешать")).frame(maxWidth: .infinity) }
                         .buttonStyle(QuietButton())
-                    Button { chat.answer(item, allow: true) } label: { Text("Allow").frame(maxWidth: .infinity) }
+                    Button { chat.answer(item, allow: true) } label: { Text(tr("Allow", "Разрешить")).frame(maxWidth: .infinity) }
                         .buttonStyle(AmberButton())
                 }
             }
@@ -1127,10 +1128,10 @@ struct AskCard: View {
 
     @ViewBuilder private var outcome: some View {
         switch item.state {
-        case "answered": Label(item.answer ?? "Answered", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.green)
-        case "allowed": Label("Allowed", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.green)
-        case "denied": Label("Not allowed", systemImage: "hand.raised.fill").foregroundStyle(Theme.red)
-        default: Label("No longer needed", systemImage: "minus.circle").foregroundStyle(Theme.muted)
+        case "answered": Label(item.answer ?? tr("Answered", "Есть ответ"), systemImage: "checkmark.circle.fill").foregroundStyle(Theme.green)
+        case "allowed": Label(tr("Allowed", "Разрешено"), systemImage: "checkmark.circle.fill").foregroundStyle(Theme.green)
+        case "denied": Label(tr("Not allowed", "Не разрешено"), systemImage: "hand.raised.fill").foregroundStyle(Theme.red)
+        default: Label(tr("No longer needed", "Уже не нужно"), systemImage: "minus.circle").foregroundStyle(Theme.muted)
         }
     }
 }
@@ -1298,8 +1299,8 @@ struct Composer: View {
         #if targetEnvironment(macCatalyst)
         // The plus opens the file picker right away here: a secret is on its right click.
         .contextMenu {
-            Button("Files…", systemImage: "doc") { importing = true }
-            Button("Secret…", systemImage: "key") { addingSecret = true }
+            Button(tr("Files…", "Файлы…"), systemImage: "doc") { importing = true }
+            Button(tr("Secret…", "Секрет…"), systemImage: "key") { addingSecret = true }
         }
         #endif
     }
@@ -1308,9 +1309,9 @@ struct Composer: View {
         VStack(alignment: .leading, spacing: 2) {
             Image(systemName: "key.fill").font(.ui(13)).foregroundStyle(Theme.accent).frame(height: 18) // a tall symbol
             Spacer(minLength: 0)
-            Text("Secret").font(.ui(12.5, .medium)).foregroundStyle(Theme.text)
+            Text(tr("Secret", "Секрет")).font(.ui(12.5, .medium)).foregroundStyle(Theme.text)
             // Enough to notice that the wrong thing was pasted.
-            Text(s.value.count == 1 ? "1 character" : "\(s.value.count) characters").font(.ui(11)).foregroundStyle(Theme.muted)
+            Text(tr(s.value.count == 1 ? "1 character" : "\(s.value.count) characters", many(s.value.count, "символ", "символа", "символов"))).font(.ui(11)).foregroundStyle(Theme.muted)
         }
         .padding(8)
         .frame(width: 120, height: 64, alignment: .topLeading)
@@ -1339,7 +1340,7 @@ struct Composer: View {
         if x.openRouter {
             guard let d = x.description else { return nil }
             let prices = d.matches(of: /\$[0-9.]+/).map { String(d[$0.range]) }
-            return prices.count == 2 ? "\(prices[0]) in · \(prices[1]) out" : d
+            return prices.count == 2 ? tr("\(prices[0]) in · \(prices[1]) out", "\(prices[0]) вход · \(prices[1]) выход") : d
         }
         guard x.value == "default", let d = x.description else { return nil }
         return d.components(separatedBy: " · ").first
@@ -1353,7 +1354,7 @@ struct Composer: View {
         func item(_ x: ModelInfo) -> some View {
             // A toggle: the menu puts its check in its own column (an image pushed the text over).
             Toggle(isOn: Binding(get: { x.value == chosen }, set: { _ in m.set(x.value == "default" ? "" : x.value) })) {
-                Text(x.value == "default" ? "Default" : x.displayName) // "(recommended)" wrapped
+                Text(x.value == "default" ? tr("Default", "По умолчанию") : x.displayName) // "(recommended)" wrapped
                 if let d = Self.note(x) { Text(d) }
             }
         }
@@ -1376,14 +1377,14 @@ struct Composer: View {
                 }
             } else if onOpenRouter {
                 ForEach(openRouter) { item($0) }
-                Menu(busy ? "Claude · once it stops" : "Claude") {
-                    ForEach(claude) { x in Button(x.value == "default" ? "Default" : x.displayName) { switchTo = x } }
+                Menu(busy ? tr("Claude · once it stops", "Claude · когда остановится") : "Claude") {
+                    ForEach(claude) { x in Button(x.value == "default" ? tr("Default", "По умолчанию") : x.displayName) { switchTo = x } }
                 }
                 .disabled(busy)
             } else {
                 claudeItems()
                 if !openRouter.isEmpty {
-                    Menu(busy ? "OpenRouter · once it stops" : "OpenRouter") {
+                    Menu(busy ? tr("OpenRouter · once it stops", "OpenRouter · когда остановится") : "OpenRouter") {
                         ForEach(openRouter) { x in Button { switchTo = x } label: {
                             Text(x.displayName)
                             if let d = Self.note(x) { Text(d) }
@@ -1623,21 +1624,21 @@ struct Composer: View {
             guard case .success(let urls) = result else { return }
             addFiles(urls)
         }
-        .alert("Can't attach", isPresented: Binding(get: { fileError != nil }, set: { if !$0 { fileError = nil } })) {
+        .alert(tr("Can't attach", "Нельзя прикрепить"), isPresented: Binding(get: { fileError != nil }, set: { if !$0 { fileError = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(fileError ?? "") }
-        .confirmationDialog(switchTo.map { "Switch to \($0.value == "default" ? "Claude" : $0.displayName)?" } ?? "",
+        .confirmationDialog(switchTitle,
                             isPresented: Binding(get: { switchTo != nil }, set: { if !$0 { switchTo = nil } }),
                             titleVisibility: .visible) {
-            Button("Switch") {
+            Button(tr("Switch", "Переключить")) {
                 if let x = switchTo { model?.set(x.value == "default" ? "" : x.value) }
                 switchTo = nil
             }
-            Button("Cancel", role: .cancel) { switchTo = nil }
+            Button(tr("Cancel", "Отмена"), role: .cancel) { switchTo = nil }
         } message: {
             Text(switchTo?.openRouter == true
-                 ? "It starts its own session on OpenRouter, in the same folder. This conversation goes to it with your next message; it's paid from your OpenRouter balance."
-                 : "Claude starts its own session, in the same folder. This conversation goes to it with your next message.")
+                 ? tr("It starts its own session on OpenRouter, in the same folder. This conversation goes to it with your next message; it's paid from your OpenRouter balance.", "Начнётся своя сессия на OpenRouter, в той же папке. Этот разговор перейдёт к ней со следующим сообщением; оплата с баланса OpenRouter.")
+                 : tr("Claude starts its own session, in the same folder. This conversation goes to it with your next message.", "Claude начнёт свою сессию в той же папке. Этот разговор перейдёт к нему со следующим сообщением."))
         }
         .onChange(of: picks) { load() }
         .onChange(of: dictation.phase) {
@@ -1660,7 +1661,7 @@ struct Composer: View {
             dictation.cancel()
             Drafts.keep(text, for: draftKey)
         }
-        .alert("Dictation", isPresented: Binding(get: { dictation.error != nil }, set: { if !$0 { dictation.error = nil } })) {
+        .alert(tr("Dictation", "Диктовка"), isPresented: Binding(get: { dictation.error != nil }, set: { if !$0 { dictation.error = nil } })) {
             Button("OK", role: .cancel) { sendAfterDictation = false }
         } message: { Text(dictation.error ?? "") }
         .onAppear {
@@ -1672,11 +1673,11 @@ struct Composer: View {
             // Pictures pasted into this composer's field (the focused one: a draft and a chat
             // can both be alive in the stack).
             guard focused, let imgs = n.userInfo?["images"] as? [UIImage] else { return }
-            guard room > 0 else { fileError = "Up to 4 pictures in a message."; return }
+            guard room > 0 else { fileError = tr("Up to 4 pictures in a message.", "В сообщении до 4 картинок."); return }
             let added = imgs.prefix(room).compactMap { Attachment(image: $0) }
             Haptics.tap()
             withAnimation(.snappy) { images += added }
-            if imgs.count > added.count { fileError = "Up to 4 pictures in a message: \(added.count) of \(imgs.count) added." }
+            if imgs.count > added.count { fileError = Self.someAdded(added.count, imgs.count) }
         }
         #if DEBUG
         .task {
@@ -1782,7 +1783,7 @@ struct Composer: View {
         .buttonStyle(.plain)
         .transition(.opacity)
         .accessibilityIdentifier("dictation.discard")
-        .accessibilityLabel("Discard dictation")
+        .accessibilityLabel(tr("Discard dictation", "Отменить диктовку"))
     }
 
     /// Resting with nothing to send, the composer has the mic alone at its right edge, easier to
@@ -1819,7 +1820,7 @@ struct Composer: View {
         }
         withAnimation(.snappy) { files += added; images += pictures }
         if !tooBig.isEmpty {
-            fileError = "Files up to \(FileAttachment.maxSize >> 20) MB: " + tooBig.joined(separator: ", ")
+            fileError = tr("Files up to \(FileAttachment.maxSize >> 20) MB: ", "Файлы до \(FileAttachment.maxSize >> 20) МБ: ") + tooBig.joined(separator: ", ")
         }
     }
 
@@ -1837,8 +1838,8 @@ struct Composer: View {
 
     private var placeholder: String {
         if let placeholderText { return placeholderText }
-        if busy { return "Queue a message" }
-        return ModelInfo.isOpenRouter(model?.id ?? "") ? "Message " + (model?.label ?? "") : "Message Claude"
+        if busy { return tr("Queue a message", "Сообщение в очередь") }
+        return ModelInfo.isOpenRouter(model?.id ?? "") ? tr("Message ", "Сообщение ") + (model?.label ?? "") : tr("Message Claude", "Сообщение Claude")
     }
 
     /// The box's edge, the same everywhere, on the tasks' screen too.
@@ -1912,7 +1913,7 @@ struct Composer: View {
             .frame(width: side, height: side)
         }
         .accessibilityIdentifier("composer.mic" + idSuffix)
-        .accessibilityLabel(dictation.phase == .recording ? "Stop dictation" : "Dictate")
+        .accessibilityLabel(dictation.phase == .recording ? tr("Stop dictation", "Закончить диктовку") : tr("Dictate", "Диктовать"))
     }
 
     @ViewBuilder private var sendButton: some View {
@@ -1928,7 +1929,7 @@ struct Composer: View {
         } else {
             Button(action: send) { sendFace }
             .disabled(!canSend)
-            .accessibilityLabel(sendAs?.label ?? "Send")
+            .accessibilityLabel(sendAs?.label ?? tr("Send", "Отправить"))
             .accessibilityIdentifier("composer.send" + idSuffix)
             .transition(.scale.combined(with: .opacity))
         }
@@ -1942,6 +1943,15 @@ struct Composer: View {
                 Circle().fill(canSend ? AnyShapeStyle(Theme.aurora) : AnyShapeStyle(Theme.raised))
             }
             .shadow(color: canSend ? Theme.violet.opacity(0.45) : .clear, radius: 10, y: 2)
+    }
+
+    // Apart from the body: the compiler gives up on it otherwise.
+    private var switchTitle: String {
+        guard let x = switchTo else { return "" }
+        return tr("Switch to ", "Переключить на ") + (x.value == "default" ? "Claude" : x.displayName) + "?"
+    }
+    private static func someAdded(_ n: Int, _ of: Int) -> String {
+        tr("Up to 4 pictures in a message: \(n) of \(of) added.", "В сообщении до 4 картинок: добавлено \(n) из \(of).")
     }
 
     private var suggestions: [SlashCommand] {
@@ -2028,26 +2038,22 @@ struct TimeStamp: View {
             .accessibilityIdentifier("chat.timestamp")
     }
 
-    private static func formatter(_ template: String) -> DateFormatter {
-        let f = DateFormatter()
-        f.setLocalizedDateFormatFromTemplate(template)
-        return f
+    /// "Wednesday", "Wed, 3 December": a label of its own, so with a capital in Russian too.
+    private static func label(_ template: String, _ d: Date) -> String {
+        let t = Language.shared.dates(template).string(from: d)
+        return t.prefix(1).uppercased() + t.dropFirst()
     }
-    private static let time = formatter("jmm")
-    private static let weekday = formatter("EEEE")
-    private static let dayMonth = formatter("EEEdMMMM")
-    private static let dayYear = formatter("dMMMMy")
 
-    static func clock(_ d: Date) -> String { time.string(from: d) }
+    static func clock(_ d: Date) -> String { Language.shared.dates("jmm").string(from: d) }
 
     static func day(_ d: Date, now: Date = .now) -> String {
         let cal = Calendar.current
-        if cal.isDateInToday(d) { return "Today" }
-        if cal.isDateInYesterday(d) { return "Yesterday" }
+        if cal.isDateInToday(d) { return tr("Today", "Сегодня") }
+        if cal.isDateInYesterday(d) { return tr("Yesterday", "Вчера") }
         if let days = cal.dateComponents([.day], from: cal.startOfDay(for: d), to: cal.startOfDay(for: now)).day, days < 7 {
-            return weekday.string(from: d)
+            return label("EEEE", d)
         }
-        return cal.isDate(d, equalTo: now, toGranularity: .year) ? dayMonth.string(from: d) : dayYear.string(from: d)
+        return cal.isDate(d, equalTo: now, toGranularity: .year) ? label("EEEdMMMM", d) : label("dMMMMy", d)
     }
 }
 
@@ -2082,10 +2088,10 @@ enum ContextLevel: Int, Comparable {
 
     var note: String {
         switch self {
-        case .light: "Light: each step is cheap"
-        case .medium: "Medium: each step reads it all again, so costs more of your limits"
-        case .heavy: "Heavy: steps eat into your limits fast. Compact soon"
-        case .huge: "Very heavy: each step costs several times more. Compact or start fresh"
+        case .light: tr("Light: each step is cheap", "Лёгкий: каждый шаг стоит мало")
+        case .medium: tr("Medium: each step reads it all again, so costs more of your limits", "Средний: каждый шаг перечитывает всё заново и тратит больше лимита")
+        case .heavy: tr("Heavy: steps eat into your limits fast. Compact soon", "Тяжёлый: шаги быстро съедают лимит. Скоро пора сжать")
+        case .huge: tr("Very heavy: each step costs several times more. Compact or start fresh", "Очень тяжёлый: каждый шаг стоит в разы больше. Сожмите или начните заново")
         }
     }
 }
@@ -2131,7 +2137,7 @@ struct LimitRing: View {
         .frame(width: size, height: size) // the ring along the button's edge (the user asked)
         .animation(.smooth(duration: 0.5), value: fiveHour)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("5-hour limit \(fiveHour.map(ChatView.percent) ?? "unknown")")
+        .accessibilityLabel(tr("5-hour limit ", "5-часовой лимит ") + (fiveHour.map(ChatView.percent) ?? tr("unknown", "неизвестен")))
     }
 }
 
@@ -2164,7 +2170,7 @@ struct BalanceCoin: View {
         .frame(height: 44)
         .animation(.smooth(duration: 0.5), value: balance?.left)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("OpenRouter balance \(balance.map { Self.dollars($0.left) } ?? "unknown")")
+        .accessibilityLabel(tr("OpenRouter balance ", "Баланс OpenRouter ") + (balance.map { Self.dollars($0.left) } ?? tr("unknown", "неизвестен")))
     }
 }
 
@@ -2196,7 +2202,7 @@ struct SessionSheet: View {
         VStack(alignment: .leading, spacing: 22) {
             // Named after the chat it opens from; no model here (the user asked).
             VStack(alignment: .leading, spacing: 6) {
-                Text(part == .limits ? "Usage" : chat.meta.name)
+                Text(part == .limits ? tr("Usage", "Лимиты") : chat.meta.name)
                     .font(.ui(20, .semibold)).foregroundStyle(Theme.text)
                     .lineLimit(1)
                 // What the project is (describe.go), as the list shows it.
@@ -2204,7 +2210,7 @@ struct SessionSheet: View {
                     Text(ChatMeta.planningAbout).font(.ui(14)).foregroundStyle(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)
                 } else if part != .limits, chat.meta.idea != true,
-                   let d = store.projects.first(where: { $0.name == chat.meta.project })?.description, !d.isEmpty {
+                   let d = store.projects.first(where: { $0.name == chat.meta.project })?.about, !d.isEmpty {
                     Text(d).font(.ui(14)).foregroundStyle(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -2216,8 +2222,8 @@ struct SessionSheet: View {
 
             VStack(spacing: 18) {
                 if part != .limits {
-                    Meter(title: "Context", value: contextValue, fraction: chat.meta.contextUsed,
-                          note: chat.meta.contextTokens.map { ContextLevel(tokens: $0).note } ?? "Known after Claude's next answer",
+                    Meter(title: tr("Context", "Контекст"), value: contextValue, fraction: chat.meta.contextUsed,
+                          note: chat.meta.contextTokens.map { ContextLevel(tokens: $0).note } ?? tr("Known after Claude's next answer", "Станет известно после следующего ответа Claude"),
                           tint: ContextLevel(tokens: chat.meta.contextTokens ?? 0).color, warns: false,
                           marks: chat.meta.contextWindow.map { w in [100_000, 250_000, 500_000].map { Double($0) / Double(w) } } ?? [])
                     SessionCost(meta: chat.meta)
@@ -2230,10 +2236,10 @@ struct SessionSheet: View {
 
             if part == .limits, openRouter {
                 if balance == nil {
-                    Text("The Mac hasn't heard from OpenRouter yet").font(.ui(14)).foregroundStyle(Theme.muted)
+                    Text(tr("The Mac hasn't heard from OpenRouter yet", "Мак ещё не получил ответа от OpenRouter")).font(.ui(14)).foregroundStyle(Theme.muted)
                 }
                 Link(destination: URL(string: "https://openrouter.ai/settings/credits")!) {
-                    Label("Add credits on OpenRouter", systemImage: "plus.circle")
+                    Label(tr("Add credits on OpenRouter", "Пополнить OpenRouter"), systemImage: "plus.circle")
                         .font(.ui(15, .medium))
                         .foregroundStyle(Theme.link)
                 }
@@ -2244,29 +2250,29 @@ struct SessionSheet: View {
                 // What to do with the conversation: rows that say what each does (instead of a
                 // paragraph under buttons); ideas get Make it a project.
                 VStack(spacing: 0) {
-                    row("Compact", icon: "arrow.down.right.and.arrow.up.left", color: Theme.text,
-                        note: chat.state.busy ? "Sums up the conversation once Claude is done" : "Sums up the conversation so far") {
+                    row(tr("Compact", "Сжать"), icon: "arrow.down.right.and.arrow.up.left", color: Theme.text,
+                        note: chat.state.busy ? tr("Sums up the conversation once Claude is done", "Перескажет разговор, когда Claude закончит") : tr("Sums up the conversation so far", "Перескажет разговор до этого места")) {
                         act(.compact)
                     }
                     .accessibilityIdentifier("session.compact")
                     divider
-                    row("Start fresh", icon: "arrow.counterclockwise", color: Theme.red,
-                        note: chat.state.busy ? "Once Claude stops" : "A new session; the history stays here") {
+                    row(tr("Start fresh", "Начать заново"), icon: "arrow.counterclockwise", color: Theme.red,
+                        note: chat.state.busy ? tr("Once Claude stops", "Когда Claude остановится") : tr("A new session; the history stays here", "Новая сессия; история останется здесь")) {
                         confirmReset = true
                     }
                     .disabled(chat.state.busy)
                     .opacity(chat.state.busy ? 0.4 : 1)
                     .accessibilityIdentifier("session.reset")
                     // On the button, not the panel: iOS 26 shows it as a popover pointing at what it's on.
-                    .confirmationDialog("Start a new session?", isPresented: $confirmReset, titleVisibility: .visible) {
-                        Button("Start fresh", role: .destructive) { act(.reset) }
+                    .confirmationDialog(tr("Start a new session?", "Начать новую сессию?"), isPresented: $confirmReset, titleVisibility: .visible) {
+                        Button(tr("Start fresh", "Начать заново"), role: .destructive) { act(.reset) }
                     } message: {
-                        Text("Claude forgets this conversation. The history stays here, and the old session stays on the Mac.")
+                        Text(tr("Claude forgets this conversation. The history stays here, and the old session stays on the Mac.", "Claude забудет этот разговор. История останется здесь, а старая сессия на Маке."))
                     }
                     if !chat.meta.project.isEmpty {
                         divider
-                        row("Rename", icon: "pencil", color: Theme.text,
-                            note: chat.state.busy ? "Once Claude stops" : "Its folder too; the conversation goes on") {
+                        row(tr("Rename", "Переименовать"), icon: "pencil", color: Theme.text,
+                            note: chat.state.busy ? tr("Once Claude stops", "Когда Claude остановится") : tr("Its folder too; the conversation goes on", "Вместе с папкой; разговор продолжится")) {
                             projectName = chat.meta.project
                             renaming = true
                         }
@@ -2276,8 +2282,8 @@ struct SessionSheet: View {
                     }
                     if chat.meta.idea == true {
                         divider
-                        row("Make it a project", icon: "folder.badge.plus", color: Theme.accent,
-                            note: "Moves it from ~/Sketches to your projects") {
+                        row(tr("Make it a project", "Сделать проектом"), icon: "folder.badge.plus", color: Theme.accent,
+                            note: tr("Moves it from ~/Sketches to your projects", "Перенесёт из ~/Sketches к вашим проектам")) {
                             projectName = chat.meta.project // its made-up name, to keep or replace
                             naming = true
                         }
@@ -2296,7 +2302,7 @@ struct SessionSheet: View {
                         Button {
                             act(.pin(!pinned))
                         } label: {
-                            Label(pinned ? "Unpin" : "Pin", systemImage: pinned ? "pin.slash" : "pin")
+                            Label(pinned ? tr("Unpin", "Открепить") : tr("Pin", "Закрепить"), systemImage: pinned ? "pin.slash" : "pin")
                                 .font(.ui(14, .medium))
                                 .foregroundStyle(Theme.muted)
                                 .frame(maxWidth: .infinity)
@@ -2309,7 +2315,7 @@ struct SessionSheet: View {
                         Button {
                             act(.archive(!archived))
                         } label: {
-                            Label(archived ? "Unarchive" : "Archive", systemImage: archived ? "tray.and.arrow.up" : "archivebox")
+                            Label(archived ? tr("Unarchive", "Вернуть из архива") : tr("Archive", "В архив"), systemImage: archived ? "tray.and.arrow.up" : "archivebox")
                                 .font(.ui(14, .medium))
                                 .foregroundStyle(Theme.muted)
                                 .frame(maxWidth: .infinity)
@@ -2328,7 +2334,7 @@ struct SessionSheet: View {
                         } label: {
                             HStack(spacing: 6) {
                                 if askingFolder { ProgressView().controlSize(.mini).tint(Theme.muted) }
-                                Label("Delete", systemImage: "trash")
+                                Label(tr("Delete", "Удалить"), systemImage: "trash")
                             }
                             .font(.ui(14, .medium))
                             .foregroundStyle(Theme.muted)
@@ -2339,8 +2345,8 @@ struct SessionSheet: View {
                         .disabled(askingFolder || chat.state.busy)
                         .opacity(chat.state.busy ? 0.4 : 1)
                         .accessibilityIdentifier("session.delete")
-                        .confirmationDialog("Delete \(chat.meta.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
-                            Button(folder?.exists == true && folder?.deletable == true ? "Move to Trash" : "Delete", role: .destructive) { act(.delete) }
+                        .confirmationDialog(tr("Delete \(chat.meta.name)?", "Удалить \(chat.meta.name)?"), isPresented: $confirmDelete, titleVisibility: .visible) {
+                            Button(folder?.exists == true && folder?.deletable == true ? tr("Move to Trash", "В Корзину") : tr("Delete", "Удалить"), role: .destructive) { act(.delete) }
                         } message: {
                             Text(Self.deleteNote(folder, chat: true))
                         }
@@ -2358,50 +2364,51 @@ struct SessionSheet: View {
         .presentationDragIndicator(.visible)
         .presentationBackground(Theme.surface)
         .presentationCornerRadius(28)
-        .alert("Make it a project", isPresented: $naming) {
+        .alert(tr("Make it a project", "Сделать проектом"), isPresented: $naming) {
             TextField("name", text: $projectName)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
-            Button("Move") { act(.promote(ProjectName.slug(projectName))) }
+            Button(tr("Move", "Перенести")) { act(.promote(ProjectName.slug(projectName))) }
                 .disabled(!ProjectName.valid(ProjectName.slug(projectName)))
-            Button("Cancel", role: .cancel) {}
+            Button(tr("Cancel", "Отмена"), role: .cancel) {}
         } message: {
-            Text("The folder moves from ~/Sketches to your projects under this name. The conversation goes on there.")
+            Text(tr("The folder moves from ~/Sketches to your projects under this name. The conversation goes on there.", "Папка перейдёт из ~/Sketches к вашим проектам под этим именем. Разговор продолжится там."))
         }
-        .alert("Rename", isPresented: $renaming) {
+        .alert(tr("Rename", "Переименовать"), isPresented: $renaming) {
             TextField("name", text: $projectName)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
-            Button("Rename") { act(.rename(ProjectName.slug(projectName))) }
+            Button(tr("Rename", "Переименовать")) { act(.rename(ProjectName.slug(projectName))) }
                 .disabled(!ProjectName.valid(ProjectName.slug(projectName)))
-            Button("Cancel", role: .cancel) {}
+            Button(tr("Cancel", "Отмена"), role: .cancel) {}
         } message: {
-            Text("The folder " + (chat.meta.idea == true ? "in ~/Sketches" : "in your projects") + " gets the new name, and Claude goes on with the conversation there.")
+            Text(tr("The folder " + (chat.meta.idea == true ? "in ~/Sketches" : "in your projects") + " gets the new name, and Claude goes on with the conversation there.",
+                    "Папка " + (chat.meta.idea == true ? "в ~/Sketches" : "среди ваших проектов") + " получит новое имя, и Claude продолжит разговор там."))
         }
     }
 
     /// What deleting does, from what the Mac says about the folder: where it goes, how big it
     /// is, and what only exists there (changes git hasn't committed or pushed).
     static func deleteNote(_ f: FolderInfo?, chat: Bool) -> String {
-        let leaves = chat ? "The chat leaves the list." : "The project leaves the list."
-        guard let f else { return leaves + " Couldn't ask the Mac about its folder, so it stays." }
-        guard f.exists else { return leaves + " Its folder, \(f.path), is gone already." }
-        guard f.deletable else { return leaves + " Its folder, \(f.path), isn't its own and stays." }
+        let leaves = chat ? tr("The chat leaves the list.", "Чат уйдёт из списка.") : tr("The project leaves the list.", "Проект уйдёт из списка.")
+        guard let f else { return leaves + tr(" Couldn't ask the Mac about its folder, so it stays.", " Узнать у Мака о папке не удалось, поэтому она останется.") }
+        guard f.exists else { return leaves + tr(" Its folder, \(f.path), is gone already.", " Его папки \(f.path) уже нет.") }
+        guard f.deletable else { return leaves + tr(" Its folder, \(f.path), isn't its own and stays.", " Папка \(f.path) не только его, поэтому останется.") }
         var s = "\(f.path)"
-        if f.bytes > 0 { s += " (" + ByteCountFormatter.string(fromByteCount: f.bytes, countStyle: .file) + ")" }
-        s += " goes to the Mac's Trash, where Put Back restores it until the Trash is emptied. " + leaves
+        if f.bytes > 0 { s += " (" + Int64(f.bytes).formatted(.byteCount(style: .file).locale(Language.shared.locale)) + ")" }
+        s += tr(" goes to the Mac's Trash, where Put Back restores it until the Trash is emptied. ", " отправится в Корзину Мака: пока её не очистили, папку вернёт «Возвратить на место». ") + leaves
         var lost: [String] = []
-        if f.changed > 0 { lost.append("\(f.changed) uncommitted " + (f.changed == 1 ? "change" : "changes")) }
-        if f.noRemote == true { lost.append("no remote: its whole history is only here") }
-        else if f.unpushed > 0 { lost.append("\(f.unpushed) " + (f.unpushed == 1 ? "commit" : "commits") + " not pushed anywhere") }
-        if !lost.isEmpty { s += "\n\nThe git repo has " + lost.joined(separator: ", ") + "." }
+        if f.changed > 0 { lost.append(tr("\(f.changed) uncommitted " + (f.changed == 1 ? "change" : "changes"), many(f.changed, "незакоммиченное изменение", "незакоммиченных изменения", "незакоммиченных изменений"))) }
+        if f.noRemote == true { lost.append(tr("no remote: its whole history is only here", "нет удалённого репозитория: вся история только здесь")) }
+        else if f.unpushed > 0 { lost.append(tr("\(f.unpushed) " + (f.unpushed == 1 ? "commit" : "commits") + " not pushed anywhere", many(f.unpushed, "коммит", "коммита", "коммитов") + ", которых больше нигде нет")) }
+        if !lost.isEmpty { s += tr("\n\nThe git repo has ", "\n\nВ репозитории git: ") + lost.joined(separator: ", ") + "." }
         return s
     }
 
     private var contextValue: String {
         guard let t = chat.meta.contextTokens, t > 0 else { return "—" }
-        guard let w = chat.meta.contextWindow, w > 0 else { return ChatView.tokens(t) + " tokens" }
-        return ChatView.tokens(t) + " of " + ChatView.tokens(w)
+        guard let w = chat.meta.contextWindow, w > 0 else { return ChatView.tokens(t) + tr(" tokens", " токенов") }
+        return ChatView.tokens(t) + tr(" of ", " из ") + ChatView.tokens(w)
     }
 
     private var divider: some View {
@@ -2434,14 +2441,9 @@ struct SessionSheet: View {
     static func inTime(_ d: Date) -> String {
         let m = Int(d.timeIntervalSinceNow / 60)
         guard m > 0 else { return "" }
-        return m < 60 ? " · in \(m) min" : " · in \(m / 60) h \(m % 60) min"
+        return m < 60 ? tr(" · in \(m) min", " · через \(m) мин") : tr(" · in \(m / 60) h \(m % 60) min", " · через \(m / 60) ч \(m % 60) мин")
     }
 
-    static let weekday: DateFormatter = {
-        let f = DateFormatter()
-        f.setLocalizedDateFormatFromTemplate("EEEEjmm")
-        return f
-    }()
 }
 
 /// Claude's 5-hour and weekly limits, how much is used and when they reset: in a chat's panel and
@@ -2454,15 +2456,15 @@ struct LimitMeters: View {
             let l = limits?.current(at: t.date)
             VStack(alignment: .leading, spacing: 18) {
                 if let l, let f = l.fiveHour {
-                    Meter(title: "Current session", value: ChatView.percent(f) + " used", fraction: f,
-                          note: l.fiveHourResets.map { "Resets at " + TimeStamp.clock($0) + SessionSheet.inTime($0) }, tint: LimitRing.limitColor(f))
+                    Meter(title: tr("Current session", "Текущая сессия"), value: ChatView.percent(f) + tr(" used", " занято"), fraction: f,
+                          note: l.fiveHourResets.map { tr("Resets at ", "Обновится в ") + TimeStamp.clock($0) + SessionSheet.inTime($0) }, tint: LimitRing.limitColor(f))
                 } else {
-                    Meter(title: "Current session", value: "—", fraction: nil,
-                          note: (limits?.fiveHour == nil ? "" : "It has reset. ") + "Known after Claude's next answer", tint: Theme.accent)
+                    Meter(title: tr("Current session", "Текущая сессия"), value: "—", fraction: nil,
+                          note: (limits?.fiveHour == nil ? "" : tr("It has reset. ", "Уже обновилась. ")) + tr("Known after Claude's next answer", "Станет известно после следующего ответа Claude"), tint: Theme.accent)
                 }
                 if let l, let w = l.week {
-                    Meter(title: "This week", value: ChatView.percent(w) + " used", fraction: w,
-                          note: l.weekResets.map { "Resets " + SessionSheet.weekday.string(from: $0) }, tint: Theme.accent)
+                    Meter(title: tr("This week", "Эта неделя"), value: ChatView.percent(w) + tr(" used", " занято"), fraction: w,
+                          note: l.weekResets.map { tr("Resets ", "Обновится: ") + Language.shared.dates("EEEEjmm").string(from: $0) }, tint: Theme.accent)
                 }
             }
         }
@@ -2476,7 +2478,7 @@ struct UsageSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
-            Text("Usage").font(.ui(20, .semibold)).foregroundStyle(Theme.text)
+            Text(tr("Usage", "Лимиты")).font(.ui(20, .semibold)).foregroundStyle(Theme.text)
             LimitMeters(limits: store.limits)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

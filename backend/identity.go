@@ -38,6 +38,7 @@ type pairedDevice struct {
 	// APNs device token and "sandbox" (development builds) or "production"
 	PushToken string `json:"push_token,omitempty"`
 	PushEnv   string `json:"push_env,omitempty"`
+	PushLang  string `json:"push_lang,omitempty"` // "ru", else English
 }
 
 type pendingPairing struct {

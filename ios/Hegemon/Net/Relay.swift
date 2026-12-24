@@ -44,12 +44,12 @@ actor RelayConnection {
 
         var errorDescription: String? {
             switch self {
-            case .offline: "The Mac is offline: it's asleep, or `hegemon serve` isn't running."
-            case .notPaired: "This phone isn't paired with the Mac any more. Pair it again with `hegemon pair`."
-            case .refused(let why): why
-            case .protocolError(let why): "Connection error: \(why)"
-            case .timeout: "The Mac didn't answer in time."
-            case .connectionLost: "Lost the connection to the Mac."
+            case .offline: tr("The Mac is offline: it's asleep, or `hegemon serve` isn't running.", "Мак не в сети: он спит, или не запущен `hegemon serve`.")
+            case .notPaired: tr("This phone isn't paired with the Mac any more. Pair it again with `hegemon pair`.", "Телефон больше не подключён к Маку. Подключите снова через `hegemon pair`.")
+            case .refused(let why): ServerText.show(why)
+            case .protocolError(let why): tr("Connection error: \(why)", "Ошибка соединения: \(ServerText.russian(why))")
+            case .timeout: tr("The Mac didn't answer in time.", "Мак не ответил вовремя.")
+            case .connectionLost: tr("Lost the connection to the Mac.", "Соединение с Маком потеряно.")
             }
         }
     }
@@ -464,7 +464,7 @@ actor RelayConnection {
         opened.socket.close()
         let mac = PairedMac(id: link.macID, name: link.name, kind: .relay, relay: link.relay, macKey: link.macKey)
         guard Keychain.set(phone.rawRepresentation, for: mac.keyAccount) else {
-            throw RelayError.refused("Couldn't save this phone's key in the keychain.")
+            throw RelayError.refused(tr("Couldn't save this phone's key in the keychain.", "Не удалось сохранить ключ телефона в связке ключей."))
         }
         drop(mac.id)
         Macs.add(mac)

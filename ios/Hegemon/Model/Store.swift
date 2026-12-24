@@ -123,9 +123,9 @@ final class AppStore {
         sendPushToken()
     }
 
-    private func sendPushToken() {
+    func sendPushToken() {
         guard let token = Push.shared.token else { return }
-        Task { try? await call("POST", "/api/push", body: ["token": token, "env": Push.env]) }
+        Task { try? await call("POST", "/api/push", body: ["token": token, "env": Push.env, "lang": Language.shared.code]) }
     }
 
     // MARK: Requests
@@ -137,7 +137,7 @@ final class AppStore {
         let d = try await call("POST", "/api/uploads", body: ["size": file.data.count], timeout: 20)
         guard let up = try JSONSerialization.jsonObject(with: d) as? [String: Any],
               let id = up["id"] as? String, let url = (up["url"] as? String).flatMap(URL.init(string:)),
-              let token = up["token"] as? String else { throw UploadError(message: "The Mac didn't give a place to upload \(file.name)") }
+              let token = up["token"] as? String else { throw UploadError(message: tr("The Mac didn't give a place to upload \(file.name)", "Мак не дал места для \(file.name)")) }
         let key = SymmetricKey(size: .bits256)
         let sealed = try ChaChaPoly.seal(file.data, using: key).combined
         var req = URLRequest(url: url, timeoutInterval: 300)
@@ -146,7 +146,7 @@ final class AppStore {
         let (body, resp) = try await URLSession.shared.upload(for: req, from: sealed)
         guard (resp as? HTTPURLResponse)?.statusCode == 200 else {
             let why = (try? JSONSerialization.jsonObject(with: body) as? [String: Any])?["error"] as? String
-            throw UploadError(message: "Couldn't upload \(file.name)" + (why.map { ": " + $0 } ?? ""))
+            throw UploadError(message: tr("Couldn't upload \(file.name)", "Не удалось загрузить \(file.name)") + (why.map { ": " + $0 } ?? ""))
         }
         return ["blob": id, "key": key.withUnsafeBytes { Data($0) }.base64EncodedString(),
                 "name": file.name, "size": file.data.count]
@@ -158,7 +158,7 @@ final class AppStore {
         let (status, resp) = try await conn.request(method, path, body: data, timeout: timeout)
         guard (200..<300).contains(status) else {
             let msg = (try? JSONSerialization.jsonObject(with: resp) as? [String: Any])?["error"] as? String
-            throw StoreError.server(msg ?? "The Mac answered \(status).")
+            throw StoreError.server(msg.map(ServerText.show) ?? tr("The Mac answered \(status).", "Мак ответил \(status)."))
         }
         return resp
     }
@@ -703,7 +703,7 @@ final class ChatModel: Identifiable {
         if src.hasPrefix("https://") || src.hasPrefix("http://"), let url = URL(string: src) {
             bytes = try await URLSession.shared.data(from: url).0
         } else {
-            guard let store else { throw AppStore.StoreError.server("Not connected") }
+            guard let store else { throw AppStore.StoreError.server(tr("Not connected", "Нет соединения")) }
             var q = CharacterSet.urlQueryAllowed
             q.remove(charactersIn: "&=+?#")
             let path = "/api/chats/\(id)/picture?item=\(item.addingPercentEncoding(withAllowedCharacters: q) ?? item)"
@@ -711,11 +711,11 @@ final class ChatModel: Identifiable {
             let data = try await store.call("GET", path, timeout: 40)
             guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                   let b = (json["data"] as? String).flatMap({ Data(base64Encoded: $0) }) else {
-                throw AppStore.StoreError.server("The Mac sent no picture")
+                throw AppStore.StoreError.server(tr("The Mac sent no picture", "Мак не прислал картинку"))
             }
             bytes = b
         }
-        guard let img = UIImage(data: bytes) else { throw AppStore.StoreError.server("This isn't a picture the phone can show") }
+        guard let img = UIImage(data: bytes) else { throw AppStore.StoreError.server(tr("This isn't a picture the phone can show", "Такую картинку телефон показать не может")) }
         fullImages[key] = img
         return img
     }
@@ -723,7 +723,7 @@ final class ChatModel: Identifiable {
     /// A file an answer links, `[name](path)`, from the Mac: it comes through the relay's file
     /// store encrypted, is saved in a temporary folder of its own and deleted from the relay.
     func macFile(item: String, src: String) async throws -> URL {
-        guard let store else { throw AppStore.StoreError.server("Not connected") }
+        guard let store else { throw AppStore.StoreError.server(tr("Not connected", "Нет соединения")) }
         var q = CharacterSet.urlQueryAllowed
         q.remove(charactersIn: "&=+?#")
         let d = try await store.call("GET", "/api/chats/\(id)/file?item=\(item.addingPercentEncoding(withAllowedCharacters: q) ?? item)"
@@ -732,11 +732,11 @@ final class ChatModel: Identifiable {
               let url = (ref["url"] as? String).flatMap(URL.init(string:)),
               let token = ref["token"] as? String,
               let key = (ref["key"] as? String).flatMap({ Data(base64Encoded: $0) }),
-              let name = ref["name"] as? String else { throw AppStore.StoreError.server("The Mac sent no file") }
+              let name = ref["name"] as? String else { throw AppStore.StoreError.server(tr("The Mac sent no file", "Мак не прислал файл")) }
         var req = URLRequest(url: url, timeoutInterval: 300)
         req.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
         let (sealed, resp) = try await URLSession.shared.data(for: req)
-        guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw AppStore.StoreError.server("The relay didn't give the file") }
+        guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw AppStore.StoreError.server(tr("The relay didn't give the file", "Реле не отдало файл")) }
         if let del = ref["del_token"] as? String {
             var r = URLRequest(url: url)
             r.httpMethod = "DELETE"
@@ -989,7 +989,7 @@ final class ChatModel: Identifiable {
     #endif
 
     private func todoCall(_ method: String, _ path: String, _ body: [String: Any]? = nil) async -> String? {
-        guard let store else { return "Not connected" }
+        guard let store else { return tr("Not connected", "Нет соединения") }
         do {
             try await store.call(method, "/api/chats/\(id)/" + path, body: body, timeout: 40)
             return nil

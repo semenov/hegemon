@@ -3,7 +3,7 @@ import SwiftUI
 /// The settings (the user asked, Dec 23): what Claude asks about and what it does by itself, new
 /// chats, notifications, the Mac. Kept on the Mac (settings.go), the same for every device, and in
 /// effect from the next message. Opened by the gear over the list, in place of the "…" menu, whose
-/// lines are at the end here.
+/// lines are at the end here. The interface's language is this device's own (Language.swift).
 struct SettingsSheet: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -13,15 +13,16 @@ struct SettingsSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 26) {
-                Text("Settings").font(.ui(22, .semibold)).foregroundStyle(Theme.text)
+                Text(tr("Settings", "Настройки")).font(.ui(22, .semibold)).foregroundStyle(Theme.text)
+                app
                 if let s = store.settings {
                     conversations(s)
                     newChats(s)
                     notifications(s)
                 } else {
                     Text(store.connection == .online && store.listLoaded
-                         ? "The server on your Mac is from before the settings. They show up here once it restarts."
-                         : "The settings are kept on your Mac. They show up here once it's connected.")
+                         ? tr("The server on your Mac is from before the settings. They show up here once it restarts.", "На Маке сервер ещё без настроек. Они появятся здесь, когда он перезапустится.")
+                         : tr("The settings are kept on your Mac. They show up here once it's connected.", "Настройки хранятся на Маке. Они появятся здесь, когда он подключится."))
                         .font(.ui(15)).foregroundStyle(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("settings.none")
@@ -38,7 +39,7 @@ struct SettingsSheet: View {
         .presentationDragIndicator(.visible)
         .presentationBackground(Theme.surface)
         .presentationCornerRadius(28)
-        .alert("Couldn't save it", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+        .alert(tr("Couldn't save it", "Не удалось сохранить"), isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
             Button("OK") {}
         } message: {
             Text(error ?? "")
@@ -47,43 +48,59 @@ struct SettingsSheet: View {
 
     // MARK: Sections
 
+    private var app: some View {
+        let device = UIDevice.current.userInterfaceIdiom == .phone ? tr("iPhone", "айфоне") : ProcessInfo.processInfo.isMacCatalystApp ? tr("Mac", "Маке") : tr("iPad", "айпаде")
+        let system = Language.systemRussian ? tr("Russian", "русский") : tr("English", "английский")
+        return section(tr("App", "Приложение")) {
+            picker(tr("Language", "Язык"), id: "appLanguage", now: Language.shared.choice, [
+                Option(Language.Choice.system, tr("System", "Как в системе"), tr("As on this \(device), now \(system).", "Как на этом \(device), сейчас \(system).")),
+                Option(.english, "English", tr("Only here. Claude's language is set apart, below.", "Только здесь. Язык Claude настраивается отдельно, ниже.")),
+                Option(.russian, "Русский", tr("Only here. Claude's language is set apart, below.", "Только здесь. Язык Claude настраивается отдельно, ниже.")),
+            ]) { c in
+                Haptics.tap()
+                Language.shared.pick(c)
+                store.sendPushToken() // the pushes' language too
+            }
+        }
+    }
+
     private func conversations(_ s: ServerSettings) -> some View {
-        section("Conversations") {
+        section(tr("Conversations", "Разговоры")) {
             if s.language != nil {
-                choice("Claude's language", id: "language", \.language, .language, [
-                    Option("user", "The one I write in", "Claude answers in the language of your messages, in chats and tasks."),
-                    Option("russian", "Always Russian", "Whatever language you write in, in chats and tasks."),
-                    Option("english", "Always English", "Whatever language you write in, in chats and tasks."),
-                    Option("claude", "As in Claude Code", "What's set for Claude Code on your Mac, the same as in the terminal."),
+                choice(tr("Claude's language", "Язык Claude"), id: "language", \.language, .language, [
+                    Option("user", tr("The one I write in", "На котором пишу"), tr("Claude answers in the language of your messages, in chats and tasks.", "Claude отвечает на языке ваших сообщений, в чатах и задачах.")),
+                    Option("russian", tr("Always Russian", "Всегда русский"), tr("Whatever language you write in, in chats and tasks.", "На каком бы языке вы ни писали, в чатах и задачах.")),
+                    Option("english", tr("Always English", "Всегда английский"), tr("Whatever language you write in, in chats and tasks.", "На каком бы языке вы ни писали, в чатах и задачах.")),
+                    Option("claude", tr("As in Claude Code", "Как в Claude Code"), tr("What's set for Claude Code on your Mac, the same as in the terminal.", "Что задано для Claude Code на Маке, как в терминале.")),
                 ])
                 divider
             }
-            choice("A new task in a long chat", id: "newTask", \.newTask, .newTask, [
-                Option("ask", "Ask me", "Claude offers a new session, and you pick: start fresh or continue here."),
-                Option("fresh", "Start fresh", "Claude saves its notes and starts a new session by itself, without asking."),
-                Option("stay", "Stay here", "Claude goes on in the same conversation and doesn't ask."),
+            choice(tr("A new task in a long chat", "Новая задача в длинном чате"), id: "newTask", \.newTask, .newTask, [
+                Option("ask", tr("Ask me", "Спросить"), tr("Claude offers a new session, and you pick: start fresh or continue here.", "Claude предложит новую сессию, а вы выберете: начать заново или продолжить здесь.")),
+                Option("fresh", tr("Start fresh", "Начать заново"), tr("Claude saves its notes and starts a new session by itself, without asking.", "Claude сохранит заметки и сам начнёт новую сессию, не спрашивая.")),
+                Option("stay", tr("Stay here", "Остаться здесь"), tr("Claude goes on in the same conversation and doesn't ask.", "Claude продолжит в том же разговоре и не спросит.")),
             ])
             if s.newTask != "stay" {
                 divider
-                choice("A chat is long from", id: "longFrom", \.longFrom, .longFrom,
-                       lengths(s.longFrom).map { Option($0, "\($0 / 1000)k tokens", "The size of the conversation, the number under the chat's name.") })
+                choice(tr("A chat is long from", "Чат длинный от"), id: "longFrom", \.longFrom, .longFrom,
+                       lengths(s.longFrom).map { Option($0, tr("\($0 / 1000)k tokens", "\($0 / 1000)k токенов"), tr("The size of the conversation, the number under the chat's name.", "Размер разговора, число под именем чата.")) })
             }
             divider
-            choice("Work for another project", id: "otherProject", \.otherProject, .otherProject, [
-                Option("ask", "Ask me", "Claude offers to move it to that project's chat before starting."),
-                Option("here", "Do it here", "Claude does it in the chat where you asked."),
+            choice(tr("Work for another project", "Работа для другого проекта"), id: "otherProject", \.otherProject, .otherProject, [
+                Option("ask", tr("Ask me", "Спросить"), tr("Claude offers to move it to that project's chat before starting.", "Claude сначала предложит перенести её в чат того проекта.")),
+                Option("here", tr("Do it here", "Делать здесь"), tr("Claude does it in the chat where you asked.", "Claude сделает её в том чате, где попросили.")),
             ])
             if let on = s.workTasks {
                 divider
                 Toggle(isOn: Binding(get: { on }, set: { save(\.workTasks, .workTasks, $0) })) {
-                    texts("Work becomes tasks", "What you ask for in a project's chat is done as a task, in a session of its own. Off: right in the chat.")
+                    texts(tr("Work becomes tasks", "Работа становится задачами"), tr("What you ask for in a project's chat is done as a task, in a session of its own. Off: right in the chat.", "То, о чём просите в чате проекта, делается задачей, в своей сессии. Если выключить: прямо в чате."))
                 }
                 .tint(Theme.accent.opacity(0.7))
                 .padding(.horizontal, 16).padding(.vertical, 12)
                 .accessibilityIdentifier("settings.workTasks")
             }
             divider
-            toggle("Quick replies", "Buttons with possible answers under Claude's questions.", id: "quickReplies", \.quickReplies, .quickReplies)
+            toggle(tr("Quick replies", "Быстрые ответы"), tr("Buttons with possible answers under Claude's questions.", "Кнопки с вариантами ответа под вопросами Claude."), id: "quickReplies", \.quickReplies, .quickReplies)
         }
     }
 
@@ -91,68 +108,69 @@ struct SettingsSheet: View {
         let all = (store.models.isEmpty ? Models.fallback : store.models).filter { !$0.openRouter }
         var options = all.filter { $0.overflow != true }.map { m in
             m.value == "default"
-                ? Option("", "Default", "Claude Code's own choice" + (Composer.note(m).map { ", now \($0)." } ?? "."))
-                : Option(m.value, m.displayName, "Every new chat starts with it. Each chat's own is in its composer.")
+                ? Option("", tr("Default", "По умолчанию"), tr("Claude Code's own choice", "Выбор самого Claude Code") + (Composer.note(m).map { tr(", now \($0).", ", сейчас \($0).") } ?? "."))
+                : Option(m.value, m.displayName, tr("Every new chat starts with it. Each chat's own is in its composer.", "С ней начинается каждый новый чат. У каждого чата своя, рядом с полем ввода."))
         }
         if !options.contains(where: { $0.value == s.model }) {
-            options.append(Option(s.model, s.model.isEmpty ? "Default" : Models.label((s.model, nil), list: all), "Every new chat starts with it."))
+            options.append(Option(s.model, s.model.isEmpty ? tr("Default", "По умолчанию") : Models.label((s.model, nil), list: all), tr("Every new chat starts with it.", "С ней начинается каждый новый чат.")))
         }
-        return section("New chats") { choice("Model", id: "model", \.model, .model, options) }
+        return section(tr("New chats", "Новые чаты")) { choice(tr("Model", "Модель"), id: "model", \.model, .model, options) }
     }
 
     private func notifications(_ s: ServerSettings) -> some View {
-        section("Notifications") {
-            toggle("Claude needs you", "It asks something, or stopped unexpectedly.", id: "pushWaiting", \.pushWaiting, .pushWaiting)
+        section(tr("Notifications", "Уведомления")) {
+            toggle(tr("Claude needs you", "Claude ждёт вас"), tr("It asks something, or stopped unexpectedly.", "Он что-то спрашивает или неожиданно остановился."), id: "pushWaiting", \.pushWaiting, .pushWaiting)
             divider
-            toggle("Answers", "Claude is done.", id: "pushAnswers", \.pushAnswers, .pushAnswers)
+            toggle(tr("Answers", "Ответы"), tr("Claude is done.", "Claude закончил."), id: "pushAnswers", \.pushAnswers, .pushAnswers)
             divider
-            toggle("A task is done", "Without a sound, with what came of it.", id: "pushTaskDone", \.pushTaskDone, .pushTaskDone)
+            toggle(tr("A task is done", "Задача готова"), tr("Without a sound, with what came of it.", "Без звука, с тем, что получилось."), id: "pushTaskDone", \.pushTaskDone, .pushTaskDone)
             divider
-            toggle("A task needs you", "With its question. The other tasks go on meanwhile.", id: "pushTaskBlocked", \.pushTaskBlocked, .pushTaskBlocked)
+            toggle(tr("A task needs you", "Задача ждёт вас"), tr("With its question. The other tasks go on meanwhile.", "С вопросом. Другие задачи пока идут дальше."), id: "pushTaskBlocked", \.pushTaskBlocked, .pushTaskBlocked)
             divider
-            toggle("The tasks stopped", "None of them can go on, and why.", id: "pushTaskStop", \.pushTaskStop, .pushTaskStop)
+            toggle(tr("The tasks stopped", "Задачи остановились"), tr("None of them can go on, and why.", "Ни одна не может идти дальше, и почему."), id: "pushTaskStop", \.pushTaskStop, .pushTaskStop)
             if s.pushAnswers || s.pushWaiting || s.pushTaskDone || s.pushTaskBlocked || s.pushTaskStop {
                 divider
-                toggle("Show the text", "Off: only the chat's name on the lock screen.", id: "pushText", \.pushText, .pushText)
+                toggle(tr("Show the text", "Показывать текст"), tr("Off: only the chat's name on the lock screen.", "Если выключить: на экране блокировки только имя чата."), id: "pushText", \.pushText, .pushText)
             }
         }
     }
 
     private var mac: some View {
-        section("Mac") {
+        section(tr("Mac", "Мак")) {
             HStack(spacing: 12) {
                 Text(store.mac?.name ?? "").font(.ui(15.5, .semibold)).foregroundStyle(Theme.text).lineLimit(1)
                 Spacer(minLength: 8)
-                Text(store.connection == .online ? "Connected" : store.connection == .connecting ? "Connecting" : "Offline")
+                Text(store.connection == .online ? tr("Connected", "На связи") : store.connection == .connecting ? tr("Connecting", "Подключение") : tr("Offline", "Не в сети"))
                     .font(.ui(14)).foregroundStyle(store.connection == .online ? Theme.green : Theme.muted)
             }
             .padding(.horizontal, 16).frame(minHeight: 50)
             if let l = store.limits?.current(), let f = l.fiveHour {
                 divider
                 HStack(spacing: 12) {
-                    Text("Claude's limits").font(.ui(15.5, .semibold)).foregroundStyle(Theme.text)
+                    Text(tr("Claude's limits", "Лимиты Claude")).font(.ui(15.5, .semibold)).foregroundStyle(Theme.text)
                     Spacer(minLength: 8)
-                    Text("5 hours \(Int(f * 100))%" + (l.week.map { " · week \(Int($0 * 100))%" } ?? ""))
+                    Text(tr("5 hours", "5 часов") + " \(Int(f * 100))%" + (l.week.map { tr(" · week ", " · неделя ") + "\(Int($0 * 100))%" } ?? ""))
                         .font(.ui(14).monospacedDigit()).foregroundStyle(Theme.muted)
                 }
                 .padding(.horizontal, 16).frame(minHeight: 50)
             }
             divider
             Button { confirmForget = true } label: {
-                Text("Forget this Mac").font(.ui(15.5, .semibold)).foregroundStyle(Theme.red)
+                Text(tr("Forget this Mac", "Забыть этот Мак")).font(.ui(15.5, .semibold)).foregroundStyle(Theme.red)
                     .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
                     .padding(.horizontal, 16)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("settings.forget")
-            .confirmationDialog("Forget this Mac?", isPresented: $confirmForget, titleVisibility: .visible) {
-                Button("Forget", role: .destructive) {
+            .confirmationDialog(tr("Forget this Mac?", "Забыть этот Мак?"), isPresented: $confirmForget, titleVisibility: .visible) {
+                Button(tr("Forget", "Забыть"), role: .destructive) {
                     dismiss()
                     store.unpair()
                 }
             } message: {
-                Text("The chats stay on the Mac. To see them here again, pair with a new link from `hegemon pair`.")
+                Text(LocalizedStringKey(tr("The chats stay on the Mac. To see them here again, pair with a new link from `hegemon pair`.",
+                                           "Чаты останутся на Маке. Чтобы снова видеть их здесь, подключитесь по новой ссылке из `hegemon pair`.")))
             }
         }
     }
@@ -194,11 +212,14 @@ struct SettingsSheet: View {
     /// The setting, what the chosen value means under it, and the value, which opens the others.
     private func choice<V: Hashable>(_ title: String, id: String, _ key: WritableKeyPath<ServerSettings, V>,
                                      _ name: ServerSettings.CodingKeys, _ options: [Option<V>]) -> some View {
-        let now = store.settings?[keyPath: key]
+        picker(title, id: id, now: store.settings?[keyPath: key], options) { save(key, name, $0) }
+    }
+
+    private func picker<V: Hashable>(_ title: String, id: String, now: V?, _ options: [Option<V>], _ set: @escaping (V) -> Void) -> some View {
         let chosen = options.first { $0.value == now }
         return Menu {
             ForEach(options) { o in
-                Toggle(o.name, isOn: Binding(get: { o.value == now }, set: { _ in save(key, name, o.value) }))
+                Toggle(o.name, isOn: Binding(get: { o.value == now }, set: { _ in set(o.value) }))
             }
         } label: {
             VStack(alignment: .leading, spacing: 3) {

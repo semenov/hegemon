@@ -9,7 +9,7 @@ struct TasksLine: View {
     let open: () -> Void
 
     /// Without open ones it stays, as the way to the list and the finished ones.
-    private var words: String { todos.isEmpty ? "Tasks" : todos.count == 1 ? "1 task" : "\(todos.count) tasks" }
+    private var words: String { todos.isEmpty ? tr("Tasks", "Задачи") : tr(todos.count == 1 ? "1 task" : "\(todos.count) tasks", many(todos.count, "задача", "задачи", "задач")) }
     private var needsYou: Bool { todos.contains { $0.status == .needsYou } }
     /// Mint while one is being done.
     private var iconColor: Color { needsYou ? Theme.attention : todos.contains { $0.status == .running } ? Theme.accent : Theme.violet }
@@ -80,16 +80,17 @@ struct TaskList: View {
     private var autoNote: String {
         if let u = auto?.until, u / 1000 > Date().timeIntervalSince1970 {
             let d = Date(timeIntervalSince1970: u / 1000)
-            let day = Calendar.current.isDateInToday(d) ? "" : d.formatted(.dateTime.day().month(.abbreviated)) + ", "
-            return "Waiting until \(day)\(TimeStamp.clock(d)), then they go on."
+            let day = Calendar.current.isDateInToday(d) ? "" : Language.shared.dates("dMMM").string(from: d) + ", "
+            return tr("Waiting until \(day)\(TimeStamp.clock(d)), then they go on.", "Ждут до \(day)\(TimeStamp.clock(d)), потом пойдут дальше.")
         }
-        if let b = auto?.behind { return "The next one waits for what runs in the chat: \(b)" }
+        if let b = auto?.behind { return tr("The next one waits for what runs in the chat: \(b)", "Следующая ждёт того, что работает в чате: \(ServerText.russian(b))") }
         if auto?.on == true {
-            if auto?.two == true { return "They start by themselves." }
-            return "They start by themselves, one after another." + (auto?.jobs == nil ? "" : " Those that change no files go beside them.")
+            if auto?.two == true { return tr("They start by themselves.", "Запускаются сами.") }
+            return tr("They start by themselves, one after another.", "Запускаются сами, по одной.")
+                + (auto?.jobs == nil ? "" : tr(" Those that change no files go beside them.", " Те, что не меняют файлы, идут рядом."))
         }
-        if let w = auto?.why { return "Stopped: \(w)" }
-        return "On hold. You start each one yourself."
+        if let w = auto?.why { return tr("Stopped: \(w)", "Остановлены: \(ServerText.russian(w))") }
+        return tr("On hold. You start each one yourself.", "На паузе. Каждую запускаете вы.")
     }
 
     private var autoSwitch: some View {
@@ -101,9 +102,9 @@ struct TaskList: View {
 
     /// Off by default, for each project.
     private func twoSwitch(_ on: Bool) -> some View {
-        AutoSwitch(title: "Two at once", on: on,
-                   note: on ? "Each in a copy of the project, merged one at a time. Those that change no files go beside them."
-                       : "Tasks that change files go one after another. On, two go at once, each in a copy of the project.") { v in run { await chat.setTwo(v) } }
+        AutoSwitch(title: tr("Two at once", "По две сразу"), on: on,
+                   note: on ? tr("Each in a copy of the project, merged one at a time. Those that change no files go beside them.", "Каждая в своей копии проекта, сливаются по очереди. Те, что не меняют файлы, идут рядом.")
+                       : tr("Tasks that change files go one after another. On, two go at once, each in a copy of the project.", "Задачи, которые меняют файлы, идут по одной. Если включить, пойдут по две, каждая в своей копии проекта.")) { v in run { await chat.setTwo(v) } }
             .padding(.vertical, 4).padding(.trailing, 2)
             .accessibilityIdentifier("tasks.two")
     }
@@ -123,7 +124,7 @@ struct TaskList: View {
                     .toolbar(.hidden, for: .navigationBar)
             }
         }
-        .alert("Couldn't do that", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+        .alert(tr("Couldn't do that", "Не получилось"), isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
             Button("OK") {}
         } message: {
             Text(error ?? "")
@@ -142,7 +143,7 @@ struct TaskList: View {
         List {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    Text("Tasks").font(.ui(22, .semibold)).foregroundStyle(Theme.text)
+                    Text(tr("Tasks", "Задачи")).font(.ui(22, .semibold)).foregroundStyle(Theme.text)
                     Spacer()
                     #if !targetEnvironment(macCatalyst)
                     Button { dismiss() } label: {
@@ -150,12 +151,12 @@ struct TaskList: View {
                             .frame(width: 38, height: 38).background(Theme.raised, in: Circle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("Close")
+                    .accessibilityLabel(tr("Close", "Закрыть"))
                     .accessibilityIdentifier("tasks.close")
                     #endif
                 }
                 if chat.todos.contains(where: { canStart($0) && ($0.auto == false || auto?.on != true) }) {
-                    Text("To start one yourself, swipe it right.")
+                    Text(tr("To start one yourself, swipe it right.", "Чтобы запустить самому, смахните вправо."))
                         .font(.ui(14)).foregroundStyle(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -164,16 +165,16 @@ struct TaskList: View {
             .plainRow()
             if !openRouter { autoSwitch.plainRow() }
             if !openRouter, chat.meta.idea != true, let two = auto?.two { twoSwitch(two).plainRow() }
-            section("Needs you", .needsYou)
-            section("In progress", .running)
+            section(tr("Needs you", "Ждёт вас"), .needsYou)
+            section(tr("In progress", "В работе"), .running)
             let next = chat.todos.filter { $0.status == .new }
             if !next.isEmpty {
-                title("Open", .new, next.count).plainRow()
+                title(tr("Open", "Открыты"), .new, next.count).plainRow()
                 ForEach(next) { item($0) }
                     .onMove { from, to in run { await chat.moveTodos(from: from, to: to) } }
             }
             if !chat.doneTodos.isEmpty {
-                title("Done", .done, chat.doneTodos.count).plainRow()
+                title(tr("Done", "Готово"), .done, chat.doneTodos.count).plainRow()
                 ForEach(chat.doneTodos) { item($0) }
             }
         }
@@ -192,7 +193,7 @@ struct TaskList: View {
 
     private var empty: some View {
         VStack(spacing: 10) {
-            Text("No tasks").font(.ui(18, .semibold)).foregroundStyle(Theme.text)
+            Text(tr("No tasks", "Задач нет")).font(.ui(18, .semibold)).foregroundStyle(Theme.text)
             Text(whence).font(.ui(14.5)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
         }
         .padding(32)
@@ -203,9 +204,9 @@ struct TaskList: View {
 
     /// Where tasks come from: only Claude files them (`ownPrompt` on the Mac), and Planning's go to the projects.
     private var whence: String {
-        if chat.meta.isPlanning { return "From Planning, tasks go to the projects' own lists." }
-        if openRouter { return "Only Claude makes tasks. Switch this chat to a Claude model and ask for one." }
-        return "Ask Claude for something in the chat, and it becomes a task here."
+        if chat.meta.isPlanning { return tr("From Planning, tasks go to the projects' own lists.", "Из «Планирования» задачи уходят в списки самих проектов.") }
+        if openRouter { return tr("Only Claude makes tasks. Switch this chat to a Claude model and ask for one.", "Задачи заводит только Claude. Переключите чат на модель Claude и попросите.") }
+        return tr("Ask Claude for something in the chat, and it becomes a task here.", "Попросите о чём-нибудь Claude в чате, и здесь появится задача.")
     }
 
     @ViewBuilder private func section(_ name: String, _ status: Todo.Status) -> some View {
@@ -228,12 +229,12 @@ struct TaskList: View {
             .plainRow()
             .swipeActions(edge: .leading) {
                 if canStart(t) {
-                    Button("Start", systemImage: "play.fill") { start(t) }.tint(Theme.violet)
+                    Button(tr("Start", "Начать"), systemImage: "play.fill") { start(t) }.tint(Theme.violet)
                 }
             }
             .swipeActions(edge: .trailing) {
                 if t.running != true {
-                    Button("Delete", systemImage: "trash", role: .destructive) { run { await chat.deleteTodo(t.id) } }
+                    Button(tr("Delete", "Удалить"), systemImage: "trash", role: .destructive) { run { await chat.deleteTodo(t.id) } }
                 }
             }
     }
@@ -262,7 +263,7 @@ struct TaskList: View {
 /// Auto, the project's and a task's own. The name stays and the note under it says what happens now: with only
 /// "Waits for you to start it" as the label, it read as if waiting had to be turned on (the user, Dec 23).
 private struct AutoSwitch: View {
-    var title = "Auto"
+    var title = tr("Auto", "Авто")
     let on: Bool
     let note: String
     let set: (Bool) -> Void
@@ -377,10 +378,10 @@ private struct TaskDetails: View {
                 Composer(project: chat.meta.project, chatID: chat.id, busy: false, onSend: { s, _, _, _ in add(s, to: t) },
                          covered: inSession,
                          draftID: "task:" + id,
-                         placeholderText: t.status == .new ? "Add to the task" : t.status == .done ? "Something to add" : t.status == .running ? "Tell Claude" : "Your answer",
+                         placeholderText: t.status == .new ? tr("Add to the task", "Дополнить задачу") : t.status == .done ? tr("Something to add", "Что добавить") : t.status == .running ? tr("Tell Claude", "Сказать Claude") : tr("Your answer", "Ваш ответ"),
                          attachable: false,
                          // Into the task's text, not to Claude: a plus, not Send (the user, Dec 23).
-                         sendAs: t.status == .new ? ("plus", "Add to the task") : nil)
+                         sendAs: t.status == .new ? ("plus", tr("Add to the task", "Дополнить задачу")) : nil)
                     .readable()
             }
         }
@@ -405,11 +406,11 @@ private struct TaskDetails: View {
     /// The chat has only its last finished tasks: an older one comes from the Mac by its key.
     private func find() async {
         guard chat.loaded, todo == nil, let store = chat.store else { return }
-        guard let key = row?.key else { missing = "This task was deleted."; return }
+        guard let key = row?.key else { missing = tr("This task was deleted.", "Эту задачу удалили."); return }
         do {
-            if let t = try await store.findTask(key) { chat.found[id] = t.todo } else { missing = "This task was deleted." }
+            if let t = try await store.findTask(key) { chat.found[id] = t.todo } else { missing = tr("This task was deleted.", "Эту задачу удалили.") }
         } catch {
-            if !Task.isCancelled { missing = "Couldn't open it: \(error.localizedDescription)" }
+            if !Task.isCancelled { missing = tr("Couldn't open it: \(error.localizedDescription)", "Не удалось открыть: \(error.localizedDescription)") }
         }
     }
 
@@ -437,8 +438,8 @@ private struct TaskDetails: View {
 
     /// The task's own switch.
     private func auto(_ on: Bool) -> some View {
-        AutoSwitch(on: on, note: !on ? "You start it yourself." : chat.meta.auto?.on == true ? "Starts by itself, in its turn."
-                   : "Starts by itself once Auto is on for the project.") { v in run { await chat.setTodoAuto(id, v) } }
+        AutoSwitch(on: on, note: !on ? tr("You start it yourself.", "Запускаете её вы.") : chat.meta.auto?.on == true ? tr("Starts by itself, in its turn.", "Начнётся сама, в свою очередь.")
+                   : tr("Starts by itself once Auto is on for the project.", "Начнётся сама, когда в проекте включено «Авто».")) { v in run { await chat.setTodoAuto(id, v) } }
         .pageCard()
         .accessibilityIdentifier("task.auto")
     }
@@ -446,17 +447,17 @@ private struct TaskDetails: View {
     /// Claude marks it when it adds the task; the user can change that until it starts.
     private func readOnly(_ on: Bool, auto: Bool) -> some View {
         AutoSwitch(title: Todo.readOnlyName, on: on,
-                   note: !on ? "It may change the project, so it takes its turn." : auto ? "Goes beside the others, without waiting. Claude can't write in the project."
-                   : "Goes beside the others once you start it. Claude can't write in the project.") { v in run { await chat.setTodoReadOnly(id, v) } }
+                   note: !on ? tr("It may change the project, so it takes its turn.", "Может менять проект, поэтому идёт в свою очередь.") : auto ? tr("Goes beside the others, without waiting. Claude can't write in the project.", "Идёт рядом с другими, не дожидаясь. Писать в проект Claude не может.")
+                   : tr("Goes beside the others once you start it. Claude can't write in the project.", "Пойдёт рядом с другими, когда запустите. Писать в проект Claude не может.")) { v in run { await chat.setTodoReadOnly(id, v) } }
         .pageCard()
         .accessibilityIdentifier("task.readonly")
     }
 
     /// Where two go at once. Claude marks it too.
     private func goesAlone(_ on: Bool) -> some View {
-        AutoSwitch(title: "Goes alone", on: on,
-                   note: on ? "Waits for the others to end; none that changes files starts beside it."
-                       : "Another may go beside it. For work all over the project, better alone.") { v in run { await chat.setTodoAlone(id, v) } }
+        AutoSwitch(title: tr("Goes alone", "Идёт одна"), on: on,
+                   note: on ? tr("Waits for the others to end; none that changes files starts beside it.", "Ждёт, пока закончатся другие; рядом не начнётся ни одна, что меняет файлы.")
+                       : tr("Another may go beside it. For work all over the project, better alone.", "Рядом может идти другая. Для работы по всему проекту лучше одна.")) { v in run { await chat.setTodoAlone(id, v) } }
         .pageCard()
         .accessibilityIdentifier("task.alone")
     }
@@ -464,7 +465,7 @@ private struct TaskDetails: View {
     /// One not done yet: its text, a field once it's tapped.
     @ViewBuilder private func words(_ t: Todo) -> some View {
         if editing {
-            TextField("What to do", text: $text, axis: .vertical)
+            TextField(tr("What to do", "Что сделать"), text: $text, axis: .vertical)
                 .font(.ui(16.5)).foregroundStyle(Theme.text).tint(Theme.accent)
                 .focused($focused)
                 .padding(14)
@@ -481,7 +482,7 @@ private struct TaskDetails: View {
                 .accessibilityIdentifier("task.text")
         }
         if let a = t.attached { Text(a).font(.ui(13)).foregroundStyle(Theme.muted) }
-        if let a = t.answer { said("Your answer", a) }
+        if let a = t.answer { said(tr("Your answer", "Ваш ответ"), a) }
     }
 
     private func edit() {
@@ -494,11 +495,11 @@ private struct TaskDetails: View {
     @ToolbarContentBuilder private var bar: some ToolbarContent {
         if editing {
             ToolbarItem(placement: .topBarLeading) {
-                Button("Cancel") { focused = false; editing = false }
+                Button(tr("Cancel", "Отмена")) { focused = false; editing = false }
                     .font(.ui(16)).tint(Theme.muted).accessibilityIdentifier("task.cancel")
             }
             ToolbarItem(placement: .topBarTrailing) {
-                Button("Save") {
+                Button(tr("Save", "Сохранить")) {
                     let new = trimmed, was = todo?.text
                     focused = false
                     editing = false
@@ -520,24 +521,24 @@ private struct TaskDetails: View {
         Menu {
             if t.status == .new, !apart {
                 if canStart {
-                    Button(t.readonly != true && chat.todos.contains { $0.status == .running && $0.readonly != true } ? "Do it next" : "Start now", systemImage: "play") { start() }
+                    Button(t.readonly != true && chat.todos.contains { $0.status == .running && $0.readonly != true } ? tr("Do it next", "Сделать следующей") : tr("Start now", "Начать сейчас"), systemImage: "play") { start() }
                     Divider()
                 }
                 if canFollow || t.follows == true {
-                    Toggle("Continues the previous one", systemImage: "arrow.turn.down.right",
+                    Toggle(tr("Continues the previous one", "Продолжает предыдущую"), systemImage: "arrow.turn.down.right",
                            isOn: Binding(get: { t.follows == true }, set: { on in run { await chat.setTodoFollows(id, on) } }))
                 }
-                Button("Edit", systemImage: "pencil") { edit() }
+                Button(tr("Edit", "Изменить"), systemImage: "pencil") { edit() }
             }
             if t.running == true, let room = t.room {
-                Button("Stop Claude", systemImage: "stop.fill") { run { await chat.stopTodo(room: room) } }
+                Button(tr("Stop Claude", "Остановить Claude"), systemImage: "stop.fill") { run { await chat.stopTodo(room: room) } }
             }
             if let k = t.key {
-                Button("Copy \(k)", systemImage: "doc.on.doc") { UIPasteboard.general.string = k; Haptics.done() }
+                Button(tr("Copy \(k)", "Скопировать номер"), systemImage: "doc.on.doc") { UIPasteboard.general.string = k; Haptics.done() }
             }
             if !locked {
                 Divider()
-                Button("Delete", systemImage: "trash", role: .destructive) {
+                Button(tr("Delete", "Удалить"), systemImage: "trash", role: .destructive) {
                     dismiss()
                     run { await chat.deleteTodo(id) }
                 }
@@ -545,13 +546,13 @@ private struct TaskDetails: View {
         } label: {
             Image(systemName: "ellipsis").font(.ui(16, .semibold)).foregroundStyle(Theme.text)
         }
-        .accessibilityLabel("More")
+        .accessibilityLabel(tr("More", "Ещё"))
         .accessibilityIdentifier("task.menu")
     }
 
     /// One that needs the user, or is done: what Claude says, and the field to answer or add.
     @ViewBuilder private func worked(_ t: Todo) -> some View {
-        let words = t.skipped ?? t.result ?? ""
+        let words = t.skippedWords ?? t.result ?? ""
         let parts = QuickReplies.question(words)
         VStack(alignment: .leading, spacing: 12) {
             if t.status == .done || t.failed == true || parts == nil {
@@ -559,7 +560,7 @@ private struct TaskDetails: View {
             } else if let p = parts {
                 // The question first, what led to it under it: at the end of a long report nobody saw it (the user, Dec 24).
                 QuestionBlock(question: p.question, replies: t.replies ?? []) { send($0) }
-                Text(t.replies?.isEmpty == false ? "Tap an answer, or write your own below." : "Write your answer below.")
+                Text(t.replies?.isEmpty == false ? tr("Tap an answer, or write your own below.", "Нажмите на ответ или напишите свой ниже.") : tr("Write your answer below.", "Напишите ответ ниже."))
                     .font(.ui(13.5)).foregroundStyle(Theme.muted)
                     .accessibilityIdentifier("task.how")
                 if !p.rest.isEmpty { MarkdownView(text: p.rest).padding(.top, 8) }
@@ -567,7 +568,7 @@ private struct TaskDetails: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("task.words")
-        if !t.text.isEmpty { said(t.talk == true ? "You wrote" : "The task", t.text) }
+        if !t.text.isEmpty { said(t.talk == true ? tr("You wrote", "Вы написали") : tr("The task", "Задача"), t.text) }
         if let a = t.attached { Text(a).font(.ui(13)).foregroundStyle(Theme.muted) }
     }
 
@@ -611,7 +612,7 @@ struct CloseBack: View {
             Image(systemName: "chevron.backward").font(.ui(16, .semibold)).foregroundStyle(Theme.text)
         }
         .keyboardShortcut(.cancelAction)
-        .accessibilityLabel("Back")
+        .accessibilityLabel(tr("Back", "Назад"))
         .accessibilityIdentifier("task.back")
     }
 }

@@ -38,7 +38,7 @@ struct TaskOver: Identifiable {
         weak var shown: UIViewController?
         let page = UIHostingController(rootView: TaskOverPage(over: TaskOver(store, chat: chat, task: task), store: store) { e in
             if shown?.viewIfLoaded?.window != nil { return false }
-            let alert = UIAlertController(title: "Couldn't do that", message: e, preferredStyle: .alert)
+            let alert = UIAlertController(title: tr("Couldn't do that", "Не получилось"), message: e, preferredStyle: .alert)
             alert.addAction(UIAlertAction(title: "OK", style: .cancel))
             MacFiles.topController()?.present(alert, animated: true)
             return true
@@ -76,7 +76,7 @@ private struct TaskOverOpener: ViewModifier {
                 }
                 // A chat opens (a notification): it would come under the page.
                 .onChange(of: Push.shared.chatsOpened) { over = nil }
-                .alert("Couldn't do that", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
+                .alert(tr("Couldn't do that", "Не получилось"), isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
                     Button("OK") {}
                 } message: {
                     Text(problem ?? "")

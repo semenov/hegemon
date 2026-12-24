@@ -12,12 +12,13 @@ struct SecretSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Secret").font(.ui(20, .semibold)).foregroundStyle(Theme.text)
-            Text("Claude can use it but doesn't see it. Say in your message what it is, like \u{201C}the token from Telegram\u{201D}.")
+            Text(tr("Secret", "Секрет")).font(.ui(20, .semibold)).foregroundStyle(Theme.text)
+            Text(tr("Claude can use it but doesn't see it. Say in your message what it is, like \u{201C}the token from Telegram\u{201D}.",
+                    "Claude может им пользоваться, но не видит его. Напишите в сообщении, что это, например «токен из Телеграма»."))
                 .font(.ui(14.5)).foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 10) {
-                SecureField("Token, key or password", text: $value)
+                SecureField(tr("Token, key or password", "Токен, ключ или пароль"), text: $value)
                     .font(.ui(16))
                     .foregroundStyle(Theme.text)
                     .tint(Theme.accent)
@@ -46,7 +47,7 @@ struct SecretSheet: View {
             .frame(height: 54)
             .background(Theme.raised, in: .rect(cornerRadius: 16, style: .continuous))
             Button(action: done) {
-                Text("Add")
+                Text(tr("Add", "Добавить"))
                     .font(.ui(16, .semibold))
                     .foregroundStyle(trimmed.isEmpty ? Theme.faint : Theme.ground)
                     .frame(maxWidth: .infinity)

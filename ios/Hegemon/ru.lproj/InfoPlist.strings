@@ -1,0 +1,4 @@
+"NSCameraUsageDescription" = "Чтобы сканировать код, который `hegemon pair` показывает на Маке, и снимать картинки для Claude.";
+"NSPhotoLibraryUsageDescription" = "Чтобы отправлять картинки Claude.";
+"NSPhotoLibraryAddUsageDescription" = "Чтобы сохранять картинки из чата в медиатеку.";
+"NSMicrophoneUsageDescription" = "Чтобы диктовать сообщения; Мак превращает голос в текст.";

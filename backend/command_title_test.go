@@ -35,7 +35,7 @@ func TestCommandTitle(t *testing.T) {
 		{"echo \"a $(b", ""},
 		{"git commit -m 'x", ""},
 	} {
-		if got := commandTitle(k[0]); got != k[1] {
+		if got := commandTitle(k[0]).en; got != k[1] {
 			t.Errorf("%q: %q, want %q", k[0], got, k[1])
 		}
 	}

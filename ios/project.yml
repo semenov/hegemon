@@ -4,6 +4,7 @@ options:
   deploymentTarget:
     iOS: "18.0"
   createIntermediateGroups: true
+  developmentLanguage: en
 
 configFiles:
   Debug: Local.xcconfig
@@ -22,6 +23,9 @@ targets:
     platform: iOS
     sources:
       - path: Hegemon
+      # The server's texts in Russian, one table for both (Language.swift, russian.go).
+      - path: ../backend/russian.json
+        buildPhase: resources
     info:
       path: Hegemon/Info.plist
       properties:
@@ -85,5 +89,6 @@ schemes:
       config: Debug
     test:
       config: Debug
+      language: en   # the tests find things by their English names; InRussian asks for Russian itself
       targets:
         - HegemonUITests

@@ -24,17 +24,20 @@ import (
 
 const stepsPrompt = `Commands in the app. The user follows your work as a list of steps, and a Bash call shows there under its "description" alone; without one they see only a cut-off piece of shell. So fill in "description" in every Bash call without exception, however short, long or routine the command (reading files, a script in a heredoc, several commands in one): 3 to 10 words on what it does and what for, in the language you write to the user in, plain to someone who doesn't read shell, no file paths or flags. For example: "Look for where the list is sorted", "Fix the date format and run the tests". Write "description" before "command". Tell subagents the same.`
 
+// titled is a command's name in the app's two languages; both "" when nothing is recognized.
+type titled struct{ en, ru string }
+
 // titleOf is the name for a Bash item without a description, else "".
-func titleOf(it *Item) string {
+func titleOf(it *Item) titled {
 	if it.Kind != "tool" || it.Tool != "Bash" || len(it.Input) == 0 {
-		return ""
+		return titled{}
 	}
 	var in struct {
 		Command     string `json:"command"`
 		Description string `json:"description"`
 	}
 	if json.Unmarshal(it.Input, &in) != nil || strings.TrimSpace(in.Description) != "" {
-		return ""
+		return titled{}
 	}
 	return commandTitle(in.Command)
 }
@@ -47,6 +50,7 @@ type step struct {
 	objects []string
 	in      string // "in backend", "on the server": after the objects
 	kind    string
+	ru      string // the verb in Russian, when it's made of another command's name; else ruTitle's
 }
 
 // Ranks: what changes something comes before what looks at something, and that before the small
@@ -58,11 +62,11 @@ const (
 
 const maxTitle = 60 // two lines on the phone
 
-func commandTitle(script string) string { return titleIn(script, 0) }
+func commandTitle(script string) titled { return titleIn(script, 0) }
 
-func titleIn(script string, depth int) string {
+func titleIn(script string, depth int) titled {
 	if len(script) > 200<<10 || depth > 3 {
-		return ""
+		return titled{}
 	}
 	n := namer{vars: map[string]string{}, funcs: map[string]bool{}, depth: depth}
 	var steps []*step
@@ -98,7 +102,7 @@ func titleIn(script string, depth int) string {
 		}
 	}
 	if len(steps) == 0 {
-		return ""
+		return titled{}
 	}
 	level := func(s *step) int {
 		switch {
@@ -113,17 +117,20 @@ func titleIn(script string, depth int) string {
 	best := slices.Clone(steps)
 	slices.SortStableFunc(best, func(a, b *step) int { return b.rank - a.rank })
 	first := best[0]
-	title := first.text()
+	title := titled{first.text(), first.russian()}
 	if len(best) > 1 && level(best[1]) == level(first) && level(first) > 0 {
 		a, b := first, best[1]
 		if slices.Index(steps, a) > slices.Index(steps, b) {
 			a, b = b, a
 		}
 		if both := a.text() + ", " + lowerFirst(b.text()); utf8.RuneCountInString(both) <= maxTitle {
-			title = both
+			title.en = both
+		}
+		if both := a.russian() + ", " + lowerFirst(b.russian()); utf8.RuneCountInString(both) <= maxTitle {
+			title.ru = both
 		}
 	}
-	return clip(title, maxTitle)
+	return titled{clip(title.en, maxTitle), clip(title.ru, maxTitle)}
 }
 
 func (s *step) text() string {
@@ -138,6 +145,26 @@ func (s *step) text() string {
 		t += fmt.Sprintf(" %s and %d more", s.objects[0], n-1)
 	}
 	return t + s.in
+}
+
+// russian is text in Russian, made of the same pieces.
+func (s *step) russian() string {
+	t := s.ru
+	if t == "" {
+		t = ruTitle(s.verb)
+	}
+	if len(s.objects) == 0 {
+		t = strings.TrimSuffix(t, " в")
+	}
+	switch n := len(s.objects); {
+	case n == 1 && s.objects[0] == "files": // orFiles
+		t += " файлов"
+	case n == 1 || n == 2:
+		t += " " + strings.Join(s.objects, ", ")
+	case n > 2:
+		t += fmt.Sprintf(" %s и ещё %d", s.objects[0], n-1)
+	}
+	return t + ruTitle(s.in)
 }
 
 func lowerFirst(s string) string {
@@ -442,8 +469,8 @@ func (n *namer) name(c shellCommand) *step {
 			if code == "" {
 				code = c.heredoc
 			}
-			if t := titleIn(code, n.depth+1); t != "" {
-				return one(66, t)
+			if t := titleIn(code, n.depth+1); t.en != "" {
+				return &step{rank: 66, verb: t.en, ru: t.ru}
 			}
 			return nil
 		}
@@ -688,10 +715,10 @@ func (n *namer) remote(args []string, heredoc string) *step {
 		code = heredoc
 	}
 	t := titleIn(code, n.depth+1)
-	if t == "" {
-		t = "Run a command"
+	if t.en == "" {
+		t = titled{"Run a command", ruTitle("Run a command")}
 	}
-	return one(70, t+on)
+	return &step{rank: 70, verb: t.en + on, ru: t.ru + ruTitle(on)}
 }
 
 // script is code given to an interpreter: a file, or in the command itself.

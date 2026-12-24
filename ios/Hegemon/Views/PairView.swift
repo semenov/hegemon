@@ -19,12 +19,14 @@ struct PairView: View {
                 .font(.ui(40, .bold))
                 .foregroundStyle(Theme.text)
             #if targetEnvironment(macCatalyst)
-            Text("Chat with Claude Code on your Mac. Run `hegemon pair` in a terminal and paste the link it shows.")
+            Text(LocalizedStringKey(tr("Chat with Claude Code on your Mac. Run `hegemon pair` in a terminal and paste the link it shows.",
+                                       "Чат с Claude Code на вашем Маке. Запустите `hegemon pair` в терминале и вставьте ссылку, которую он покажет.")))
                 .font(.ui(17))
                 .foregroundStyle(Theme.muted)
                 .lineSpacing(3)
             #else
-            Text("Chat with Claude Code on your Mac. On the Mac, run `hegemon pair` and scan the code it shows.")
+            Text(LocalizedStringKey(tr("Chat with Claude Code on your Mac. On the Mac, run `hegemon pair` and scan the code it shows.",
+                                       "Чат с Claude Code на вашем Маке. Запустите на Маке `hegemon pair` и отсканируйте код, который он покажет.")))
                 .font(.ui(17))
                 .foregroundStyle(Theme.muted)
                 .lineSpacing(3)
@@ -42,7 +44,7 @@ struct PairView: View {
                     Haptics.tap()
                     scanning = true
                 } label: {
-                    Label("Scan the code", systemImage: "qrcode.viewfinder").frame(maxWidth: .infinity)
+                    Label(tr("Scan the code", "Сканировать код"), systemImage: "qrcode.viewfinder").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(AmberButton())
                 .padding(.top, 8)
@@ -52,12 +54,12 @@ struct PairView: View {
             if let pairing, error == nil {
                 HStack(spacing: 10) {
                     ProgressView().tint(Theme.accent)
-                    Text("Connecting to \(pairing.name)…").foregroundStyle(Theme.text)
+                    Text(tr("Connecting to \(pairing.name)…", "Подключаюсь к \(pairing.name)…")).foregroundStyle(Theme.text)
                 }
             }
 
             HStack(spacing: 8) {
-                TextField("Or paste the hegemon:// link", text: $pasted)
+                TextField(tr("Or paste the hegemon:// link", "Или вставьте ссылку hegemon://"), text: $pasted)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .font(.code(14))
@@ -68,7 +70,7 @@ struct PairView: View {
                     // As tall as the field, with room around the word (the style's background
                     // hugged the text inside a wider frame).
                     Button(action: pastePair) {
-                        Text("Pair")
+                        Text(tr("Pair", "Подключить"))
                             .font(.ui(16, .semibold))
                             .foregroundStyle(Theme.ground)
                             .padding(.horizontal, 20)
@@ -97,7 +99,7 @@ struct PairView: View {
     }
 
     private func pastePair() {
-        if let l = PairLink(pasted) { start(l) } else { error = "That isn't a link from `hegemon pair`." }
+        if let l = PairLink(pasted) { start(l) } else { error = tr("That isn't a link from `hegemon pair`.", "Это не ссылка из `hegemon pair`.") }
     }
 
     private func start(_ l: PairLink) {

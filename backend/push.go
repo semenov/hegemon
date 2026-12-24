@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"crypto/ecdsa"
 	"crypto/rand"
 	"crypto/sha256"
@@ -132,8 +133,10 @@ type pushNote struct {
 	Chat  string
 	Title string
 	Body  string
-	Task  string // a tap opens it in the chat's list
-	Quiet bool   // no sound
+	// The same for a phone whose app is in Russian; "": no different.
+	TitleRu, BodyRu string
+	Task            string // a tap opens it in the chat's list
+	Quiet           bool   // no sound
 }
 
 // send delivers to one device; gone is true when Apple says the token is no longer valid.
@@ -186,42 +189,50 @@ func (s *apnsSender) send(token, env string, n pushNote) (gone bool, err error) 
 	return gone, fmt.Errorf("apns %d %s", resp.StatusCode, e.Reason)
 }
 
+// in is the note in the phone's language.
+func (n pushNote) in(lang string) pushNote {
+	if lang == "ru" {
+		n.Title, n.Body = cmp.Or(n.TitleRu, n.Title), cmp.Or(n.BodyRu, n.Body)
+	}
+	return n
+}
+
 // notify sends to every phone with a token, in the background.
 func notify(n pushNote) {
 	s := pushSender()
 	if s == nil {
 		return
 	}
-	n.Body = clip(n.Body, 300)
+	n.Body, n.BodyRu = clip(n.Body, 300), clip(n.BodyRu, 300)
 	go func() {
 		for _, d := range loadDevices() {
 			if d.PushToken == "" {
 				continue
 			}
-			gone, err := s.send(d.PushToken, d.PushEnv, n)
+			gone, err := s.send(d.PushToken, d.PushEnv, n.in(d.PushLang))
 			if err != nil {
 				log.Printf("push to %s: %v", d.Name, err)
 			} else if os.Getenv("TOWER_DEBUG") != "" {
 				log.Printf("push to %s: %q", d.Name, n.Body)
 			}
 			if gone {
-				setPushToken(d.Key, "", "")
+				setPushToken(d.Key, "", "", "")
 			}
 		}
 	}()
 }
 
 // setPushToken records a phone's device token ("" turns pushes off for it).
-func setPushToken(pub []byte, token, env string) {
+func setPushToken(pub []byte, token, env, lang string) {
 	idMu.Lock()
 	defer idMu.Unlock()
 	ds := loadDevices()
 	for i := range ds {
 		if bytes.Equal(ds[i].Key, pub) {
-			if ds[i].PushToken == token && ds[i].PushEnv == env {
+			if ds[i].PushToken == token && ds[i].PushEnv == env && ds[i].PushLang == lang {
 				return
 			}
-			ds[i].PushToken, ds[i].PushEnv = token, env
+			ds[i].PushToken, ds[i].PushEnv, ds[i].PushLang = token, env, lang
 			saveDevices(ds)
 			log.Printf("push: %s token %s", ds[i].Name, map[bool]string{true: "set", false: "cleared"}[token != ""])
 		}
@@ -245,7 +256,11 @@ func (c *Chat) notifyAnswer(turn *Item) {
 			body = "Done"
 		}
 	}
-	notifyIf(asks, pushNote{Chat: c.meta.ID, Title: c.name(), Body: body}, short)
+	ru := body // Claude's own words stay as they are
+	if turn.Error != "" || body == "Done" {
+		ru = russian(body)
+	}
+	notifyIf(asks, pushNote{Chat: c.meta.ID, Title: c.name(), TitleRu: c.nameRu(), Body: body, BodyRu: ru}, short)
 }
 
 // notifyIf sends what the settings let through. asks: Claude can't go on without the user (a
@@ -257,23 +272,24 @@ func notifyIf(asks bool, n pushNote, short string) {
 		return
 	}
 	if !s.PushText {
-		n.Body = short
+		n.Body, n.BodyRu = short, russian(short)
 	}
 	notify(n)
 }
 
 func notifyWaiting(c *Chat, it *Item) {
-	body := strings.TrimSpace(it.Text)
-	if body == "" {
+	body := titled{strings.TrimSpace(it.Text), strings.TrimSpace(it.Text)}
+	if body.en == "" {
 		body = toolActivity(it.Tool, it.Input)
 		if cp := *it; it.Tool == "Bash" {
 			// A name made up from the command mustn't stand for what is being allowed.
-			if cp.Kind = "tool"; titleOf(&cp) != "" {
-				body = "Run a command"
+			if cp.Kind = "tool"; titleOf(&cp).en != "" {
+				body = titled{"Run a command", ruTitle("Run a command")}
 			}
 		}
 	}
-	notifyIf(true, pushNote{Chat: c.meta.ID, Title: c.name(), Body: "Waiting for you: " + body}, "Waiting for you")
+	notifyIf(true, pushNote{Chat: c.meta.ID, Title: c.name(), TitleRu: c.nameRu(),
+		Body: "Waiting for you: " + body.en, BodyRu: "Ждёт вас: " + body.ru}, "Waiting for you")
 }
 
 // lastAnswer is the last text of the main conversation since the last user message.

@@ -463,7 +463,8 @@ func gitBranch(dir string) string {
 
 // notifyTask tells the phones about a task: how is done, blocked or stop (the whole queue).
 // Caller holds c.mu.
-func (c *Chat) notifyTask(how string, t Todo, text string) {
+// textRu is what a phone in Russian gets: Claude's own words are the same in both.
+func (c *Chat) notifyTask(how string, t Todo, text, textRu string) {
 	s := settings()
 	n := pushNote{Chat: c.meta.ID, Task: t.ID}
 	short := ""
@@ -472,29 +473,29 @@ func (c *Chat) notifyTask(how string, t Todo, text string) {
 		if !s.PushTaskDone {
 			return
 		}
-		n.Title, n.Quiet, short = c.name()+": done", true, "A task is done"
-		n.Body = t.name() + "\n" + pushPreview(text)
+		n.Title, n.TitleRu, n.Quiet, short = c.name()+": done", c.nameRu()+": готово", true, "A task is done"
+		n.Body, n.BodyRu = t.name()+"\n"+pushPreview(text), t.nameRu()+"\n"+pushPreview(textRu)
 	case "blocked":
 		if !s.PushTaskBlocked {
 			return
 		}
-		n.Title, short = c.name()+" needs you", "A task needs you"
-		n.Body = t.name() + "\n" + pushPreview(theQuestion(text))
+		n.Title, n.TitleRu, short = c.name()+" needs you", c.nameRu()+": нужны вы", "A task needs you"
+		n.Body, n.BodyRu = t.name()+"\n"+pushPreview(theQuestion(text)), t.nameRu()+"\n"+pushPreview(theQuestion(textRu))
 	case "wait":
 		if !s.PushTaskStop {
 			return
 		}
-		n.Title, short = c.name()+": the tasks wait", "The tasks wait"
-		n.Body = pushPreview(text)
+		n.Title, n.TitleRu, short = c.name()+": the tasks wait", c.nameRu()+": задачи ждут", "The tasks wait"
+		n.Body, n.BodyRu = pushPreview(text), pushPreview(textRu)
 	default:
 		if !s.PushTaskStop {
 			return
 		}
-		n.Title, short = c.name()+": the tasks stopped", "The tasks stopped"
-		n.Body = pushPreview(text)
+		n.Title, n.TitleRu, short = c.name()+": the tasks stopped", c.nameRu()+": задачи остановились", "The tasks stopped"
+		n.Body, n.BodyRu = pushPreview(text), pushPreview(textRu)
 	}
 	if !s.PushText {
-		n.Body = short
+		n.Body, n.BodyRu = short, russian(short)
 	}
 	log.Printf("chat %s: task push: %s", c.meta.ID[:8], how)
 	notify(n)

@@ -50,7 +50,7 @@ struct TaskCard: View {
 
     /// What matters now: the question, what came of it, what Claude is at, or the task's own text.
     private var detail: String? {
-        if let why = task.skipped {
+        if let why = task.skippedWords {
             return task.failed == true ? why : MD.plain(QuickReplies.question(why)?.question ?? why)
         }
         if let r = task.result, !r.isEmpty { return MD.plain(r) }
@@ -110,7 +110,7 @@ struct TaskMeta: View {
         .padding(.leading, 3)
         .fixedSize()
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Attached: \(what)")
+        .accessibilityLabel(tr("Attached: \(what)", "Прикреплено: \(what)"))
         .accessibilityIdentifier("task.attached")
     }
 
@@ -130,15 +130,15 @@ struct TaskMeta: View {
     /// What an open one waits for, if not just its turn.
     private var waiting: String? {
         guard task.status == .new, gone == nil else { return nil }
-        return task.answer != nil ? "answered, goes next" : task.waits != nil ? "after the one before"
-            : task.go == true ? "starts next" : task.auto == false ? "you start it" : nil
+        return task.answer != nil ? tr("answered, goes next", "с ответом, следующая") : task.waits != nil ? tr("after the one before", "после предыдущей")
+            : task.go == true ? tr("starts next", "следующая") : task.auto == false ? tr("you start it", "вручную") : nil
     }
 
     private var rest: String {
         var parts = [waiting].compactMap { $0 }
-        if task.status == .new, task.waits == nil, task.follows == true { parts.append("continues") }
+        if task.status == .new, task.waits == nil, task.follows == true { parts.append(tr("continues", "продолжение")) }
         if let d = task.done.map({ Date(timeIntervalSince1970: $0 / 1000) }) ?? task.date { parts.append(d.short) }
-        if task.by == "claude", task.status == .new { parts.append("by Claude") }
+        if task.by == "claude", task.status == .new { parts.append(tr("by Claude", "от Claude")) }
         return parts.joined(separator: " · ")
     }
 }
@@ -155,7 +155,7 @@ private struct CopiedKey: View {
             UIPasteboard.general.string = key
             Haptics.tap()
             taps += 1
-            UIAccessibility.post(notification: .announcement, argument: "Copied")
+            UIAccessibility.post(notification: .announcement, argument: tr("Copied", "Скопировано"))
         } label: {
             TaskKey.label(key, size: 12.75).fixedSize()
                 .background(Theme.accent.opacity(copied ? 0.35 : 0), in: .rect(cornerRadius: 4))
@@ -167,7 +167,7 @@ private struct CopiedKey: View {
         .padding(EdgeInsets(top: -9, leading: -10, bottom: -19, trailing: -10))
         .overlay(alignment: .top) {
             if copied {
-                Text("Copied").font(.ui(12, .medium)).foregroundStyle(Theme.ground)
+                Text(tr("Copied", "Скопировано")).font(.ui(12, .medium)).foregroundStyle(Theme.ground)
                     .padding(.horizontal, 8).frame(height: 18 * Fonts.scale)
                     .background(Theme.accent, in: .rect(cornerRadius: 9))
                     .fixedSize()
@@ -208,8 +208,11 @@ extension Todo.Status {
 }
 
 extension Todo {
+    /// Its question; what the Mac itself says (why it failed) in the interface's language.
+    var skippedWords: String? { skipped.map { failed == true || $0 == "It needs you" ? ServerText.show($0) : $0 } }
+
     /// The mark of a task done beside the others.
-    static let readOnlyName = "Changes no files"
+    static var readOnlyName: String { tr("Changes no files", "Не меняет файлы") }
 
     /// The card's edge.
     var edge: Color { status == .done ? status.color.opacity(0.4) : status.color }
@@ -217,11 +220,11 @@ extension Todo {
     /// Its state in words, the same on the badge and in its session's header. `later`: a limit is waited out.
     func stateName(later: Bool = false) -> String {
         switch status {
-        case .needsYou: failed == true ? "Didn't go through" : "Needs you"
-        case .running: starting == true ? "Starting" : later ? "Goes on later"
-            : merge == "waits" ? "Waits to merge" : merge == "now" ? "Merging" : "In progress"
-        case .done: "Done"
-        case .new: "Open"
+        case .needsYou: failed == true ? tr("Didn't go through", "Не получилось") : tr("Needs you", "Ждёт вас")
+        case .running: starting == true ? tr("Starting", "Запускается") : later ? tr("Goes on later", "Продолжится позже")
+            : merge == "waits" ? tr("Waits to merge", "Ждёт слияния") : merge == "now" ? tr("Merging", "Сливается") : tr("In progress", "В работе")
+        case .done: tr("Done", "Готово")
+        case .new: tr("Open", "Открыта")
         }
     }
 }
@@ -239,7 +242,7 @@ struct ChatTaskCard: View {
                 Haptics.tap()
                 chat.tappedTask = was.id
             } label: {
-                TaskCard(task: live ?? was, later: live?.isLater(chat.meta.auto) == true, gone: item.state == "deleted" ? "Deleted" : item.state == "chat" ? "Started in the chat" : nil)
+                TaskCard(task: live ?? was, later: live?.isLater(chat.meta.auto) == true, gone: item.state == "deleted" ? tr("Deleted", "Удалена") : item.state == "chat" ? tr("Started in the chat", "Начата в чате") : nil)
             }
             .buttonStyle(.plain)
             .disabled(live == nil)
@@ -263,19 +266,20 @@ struct TaskHistory: View {
     private var lines: [Line] {
         let ev = task.events ?? (task.steps ?? []).map { TaskEvent(at: $0.at, kind: "step", text: $0.text) }
         return ev.enumerated().map { i, e in
-            let words = MD.plain(e.text ?? "")
+            let words = MD.plain(["merged", "failed"].contains(e.kind) ? ServerText.show(e.text ?? "") : e.text ?? "")
             let (s, c): (String, Color) = switch e.kind {
-            case "added": (e.text == "claude" ? "Added by Claude" : e.text == "talk" ? "From the conversation" : e.text == "chat" ? "From the chat" : "You added it", Theme.muted)
-            case "edited": ("You changed the text", Theme.muted)
-            case "started": ("Claude started", Theme.muted)
-            case "asked": ("Claude asked: \(words)", Theme.attention)
-            case "failed": ("Didn't go through: \(words)", Theme.attention)
-            case "answered": ("You: \(words)", Theme.text)
+            case "added": (e.text == "claude" ? tr("Added by Claude", "Добавил Claude") : e.text == "talk" ? tr("From the conversation", "Из разговора")
+                             : e.text == "chat" ? tr("From the chat", "Из чата") : tr("You added it", "Вы добавили"), Theme.muted)
+            case "edited": (tr("You changed the text", "Вы изменили текст"), Theme.muted)
+            case "started": (tr("Claude started", "Claude начал"), Theme.muted)
+            case "asked": (tr("Claude asked: \(words)", "Claude спросил: \(words)"), Theme.attention)
+            case "failed": (tr("Didn't go through: \(words)", "Не получилось: \(words)"), Theme.attention)
+            case "answered": (tr("You: \(words)", "Вы: \(words)"), Theme.text)
             case "merged": (words, Theme.accent)
-            case "done": ("Done", Theme.accent)
-            case "reopened": ("Taken up again", Theme.muted)
-            case "chat": ("Started in the chat", Theme.muted)
-            case "stopped": ("You stopped it", Theme.muted)
+            case "done": (tr("Done", "Готово"), Theme.accent)
+            case "reopened": (tr("Taken up again", "Снова в работе"), Theme.muted)
+            case "chat": (tr("Started in the chat", "Начата в чате"), Theme.muted)
+            case "stopped": (tr("You stopped it", "Вы остановили"), Theme.muted)
             default: (words, Theme.text)
             }
             let dot = switch e.kind {
@@ -292,7 +296,7 @@ struct TaskHistory: View {
         let list = lines
         if !list.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
-                Text("History").font(.ui(13.5, .medium)).foregroundStyle(Theme.muted).padding(.bottom, 9)
+                Text(tr("History", "История")).font(.ui(13.5, .medium)).foregroundStyle(Theme.muted).padding(.bottom, 9)
                 ForEach(list) { l in
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
                         // In the state's color, as the cards' edges: Claude's part mint, a question pink, the user's blue.
@@ -330,6 +334,6 @@ struct TaskHistory: View {
     private func when(_ l: Line, after last: Date?) -> String {
         let clock = TimeStamp.clock(l.date), cal = Calendar.current
         if cal.isDate(l.date, inSameDayAs: last ?? Date()) { return clock }
-        return l.date.formatted(.dateTime.day().month(.abbreviated)) + " " + clock
+        return Language.shared.dates("dMMM").string(from: l.date) + " " + clock
     }
 }

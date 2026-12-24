@@ -40,6 +40,7 @@ type Item struct {
 	Input    json.RawMessage `json:"input,omitempty"`
 	InputRaw string          `json:"input_raw,omitempty"` // partial JSON while it streams
 	Title    string          `json:"title,omitempty"`     // a command's name when Claude gave it none (command_title.go)
+	TitleRu  string          `json:"title_ru,omitempty"`
 	Result   string          `json:"result,omitempty"`
 	Pictures int             `json:"pictures,omitempty"` // in the result, kept as images/<chat>/<item>-<n>
 	Parent   string          `json:"parent,omitempty"`   // tool_use id of the subagent this belongs to
@@ -75,8 +76,9 @@ type ChatState struct {
 	// idle | starting | thinking | writing | working | waiting
 	Status string `json:"status"`
 	// What it is doing, in a few words: "Running npm test", "Editing main.go".
-	Activity string    `json:"activity,omitempty"`
-	Since    time.Time `json:"since"`
+	Activity   string    `json:"activity,omitempty"`
+	ActivityRu string    `json:"activity_ru,omitempty"`
+	Since      time.Time `json:"since"`
 	// Turn started at, for the elapsed timer.
 	TurnStart      *time.Time `json:"turn_start,omitempty"`
 	ThinkingTokens int        `json:"thinking_tokens,omitempty"`
@@ -155,12 +157,13 @@ func (c *Chat) session() string {
 // Summary is a chat's row in the list.
 type Summary struct {
 	ChatMeta
-	Status   string `json:"status"`
-	Activity string `json:"activity,omitempty"`
-	Preview  string `json:"preview,omitempty"`
-	Waiting  bool   `json:"waiting,omitempty"`
-	Running  bool   `json:"running"` // a claude process is up for this chat
-	Unread   bool   `json:"unread,omitempty"`
+	Status     string `json:"status"`
+	Activity   string `json:"activity,omitempty"`
+	ActivityRu string `json:"activity_ru,omitempty"`
+	Preview    string `json:"preview,omitempty"`
+	Waiting    bool   `json:"waiting,omitempty"`
+	Running    bool   `json:"running"` // a claude process is up for this chat
+	Unread     bool   `json:"unread,omitempty"`
 	// What runs in the background (background.go)
 	Background int `json:"background,omitempty"`
 	Todos      int `json:"todos,omitempty"`    // tasks waiting (todos.go)
@@ -292,7 +295,7 @@ func (c *Chat) restore(items []*Item) {
 		}
 	}
 	for i, it := range items {
-		it.Title = titleOf(it) // again each time: the names get better
+		it.nameCommand() // again each time: the names get better
 		// Whatever was in flight when tower stopped is over now.
 		switch {
 		case it.Kind == "user" && it.State == "queued" && i < answered:
@@ -428,6 +431,14 @@ func (c *Chat) mainDir() string {
 	return filepath.Join(conf().ProjectsDir, c.meta.Project)
 }
 
+// nameRu is name for a push in Russian.
+func (c *Chat) nameRu() string {
+	if !c.meta.Idea && c.isPlanning() {
+		return russian(planningName)
+	}
+	return c.name()
+}
+
 // name is what the chat is called: an idea's title, a project's name, Planning (planning.go).
 func (c *Chat) name() string {
 	if c.meta.Idea {
@@ -456,11 +467,16 @@ func (c *Chat) emit(ev Event) {
 	}
 }
 
+func (it *Item) nameCommand() {
+	t := titleOf(it)
+	it.Title, it.TitleRu = t.en, ifRussian(t.en, t.ru)
+}
+
 func (c *Chat) put(it *Item) {
 	if it.TS.IsZero() {
 		it.TS = time.Now()
 	}
-	it.Title = titleOf(it)
+	it.nameCommand()
 	if i, ok := c.index[it.ID]; ok {
 		c.items[i] = it
 	} else {
@@ -522,13 +538,23 @@ func (c *Chat) del(id string) {
 }
 
 func (c *Chat) setStatus(status, activity string) {
+	c.setActivity(status, titled{activity, russian(activity)})
+}
+
+// setTool: a tool runs.
+func (c *Chat) setTool(tool string, input json.RawMessage) {
+	c.setActivity("working", toolActivity(tool, input))
+}
+
+func (c *Chat) setActivity(status string, what titled) {
+	activity := what.en
 	if c.state.Status == status && c.state.Activity == activity {
 		return
 	}
 	if c.state.Status != status {
 		c.state.Since = time.Now()
 	}
-	c.state.Status, c.state.Activity = status, activity
+	c.state.Status, c.state.Activity, c.state.ActivityRu = status, activity, ifRussian(activity, what.ru)
 	c.emitState()
 	listChanged()
 }
@@ -589,7 +615,7 @@ func (c *Chat) writeLocked() {
 }
 
 func (c *Chat) summary() Summary {
-	s := Summary{ChatMeta: c.meta, Status: c.state.Status, Activity: c.state.Activity, Running: c.proc != nil}
+	s := Summary{ChatMeta: c.meta, Status: c.state.Status, Activity: c.state.Activity, ActivityRu: c.state.ActivityRu, Running: c.proc != nil}
 	s.Unread = c.state.Status == "idle" && c.meta.AnsweredAt > c.meta.ReadAt
 	s.Background = len(c.state.Background)
 	s.Todos = len(c.todos)
@@ -599,7 +625,7 @@ func (c *Chat) summary() Summary {
 		}
 		if t.Running && !c.busy() && s.Status != "working" { // the row shows the project at work
 			if j, _ := c.auto().job(t.ID); j.Until < time.Now().UnixMilli() {
-				s.Status, s.Activity = "working", t.name()
+				s.Status, s.Activity, s.ActivityRu = "working", t.name(), ifRussian(t.name(), t.nameRu())
 			}
 		}
 	}

@@ -6,7 +6,8 @@ import SwiftUI
 /// How long since then: "45s", "12m 3s", "3h 12m".
 private func clock(_ ms: Double) -> String {
     let s = max(0, Int(Date().timeIntervalSince1970 - ms / 1000))
-    return s < 60 ? "\(s)s" : s < 3600 ? "\(s / 60)m \(s % 60)s" : "\(s / 3600)h \(s / 60 % 60)m"
+    return tr(s < 60 ? "\(s)s" : s < 3600 ? "\(s / 60)m \(s % 60)s" : "\(s / 3600)h \(s / 60 % 60)m",
+              s < 60 ? "\(s) с" : s < 3600 ? "\(s / 60) мин \(s % 60) с" : "\(s / 3600) ч \(s / 60 % 60) мин")
 }
 
 /// At the end of a conversation, where "Working…" is while a turn runs: the turn is over, the work isn't.
@@ -57,7 +58,7 @@ struct BackgroundLines: View {
                     }
                 }
                 // Always there, or the chat's end would move with the first output.
-                Text(t.last?.isEmpty == false ? t.last! : t.type == "agent" ? "Started" : "No output yet")
+                Text(t.last?.isEmpty == false ? t.last! : t.type == "agent" ? tr("Started", "Запущен") : tr("No output yet", "Вывода пока нет"))
                     .font(t.type == "agent" ? .ui(12.5) : .code(11.5)).foregroundStyle(Theme.muted)
                     .lineLimit(1).truncationMode(.tail)
             }
@@ -74,7 +75,7 @@ struct BackgroundSheet: View {
         let tasks = chat.state.background ?? []
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Text("In the background").font(.ui(20, .semibold)).foregroundStyle(Theme.text)
+                Text(tr("In the background", "В фоне")).font(.ui(20, .semibold)).foregroundStyle(Theme.text)
                 ForEach(tasks) { t in
                     VStack(alignment: .leading, spacing: 10) {
                         BackgroundTasks(tasks: [t], chat: chat, title: false)
@@ -107,7 +108,7 @@ struct LiveOutput: View {
     var body: some View {
         Group {
             if text.isEmpty {
-                Text(unknown ? "Runs in the background; its output comes here when it ends." : "No output yet")
+                Text(unknown ? tr("Runs in the background; its output comes here when it ends.", "Работает в фоне; вывод появится здесь, когда закончится.") : tr("No output yet", "Вывода пока нет"))
                     .font(.ui(13.5)).foregroundStyle(Theme.faint)
             } else {
                 OutputBox(text: text, color: Theme.text.opacity(0.85), limit: limit, tail: true)
@@ -141,7 +142,7 @@ struct BackgroundTasks: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if title { Text("In the background").font(.ui(13, .medium)).foregroundStyle(Theme.muted) }
+            if title { Text(tr("In the background", "В фоне")).font(.ui(13, .medium)).foregroundStyle(Theme.muted) }
             VStack(spacing: 0) {
                 ForEach(Array(tasks.enumerated()), id: \.element.id) { i, t in
                     if i > 0 { Rectangle().fill(Theme.line).frame(height: 1).padding(.leading, 50) }
@@ -169,7 +170,7 @@ struct BackgroundTasks: View {
                                 if stopping.contains(t.task) {
                                     ProgressView().controlSize(.mini).tint(Theme.muted)
                                 } else {
-                                    Text("Stop").font(.ui(14, .medium)).foregroundStyle(Theme.red)
+                                    Text(tr("Stop", "Стоп")).font(.ui(14, .medium)).foregroundStyle(Theme.red)
                                 }
                             }
                             .frame(width: 58, height: 30)
@@ -189,8 +190,8 @@ struct BackgroundTasks: View {
 
     /// "Command · 12m 3s · quiet for 8m": one that says nothing for long may hang.
     private func state(_ t: BgTask, _ start: Double) -> String {
-        var s = (t.type == "agent" ? "Agent · " : "Command · ") + clock(start)
-        if let w = t.wrote, Date().timeIntervalSince1970 * 1000 - w > 120_000 { s += " · quiet for " + clock(w) }
+        var s = (t.type == "agent" ? tr("Agent", "Агент") : tr("Command", "Команда")) + " · " + clock(start)
+        if let w = t.wrote, Date().timeIntervalSince1970 * 1000 - w > 120_000 { s += tr(" · quiet for ", " · молчит ") + clock(w) }
         return s
     }
 }
@@ -203,7 +204,7 @@ struct BackgroundNote: View {
         if task.status == .running, let first = task.background?.first {
             HStack(spacing: 6) {
                 Image(systemName: "timer").font(.ui(12, .semibold)).foregroundStyle(Theme.accent)
-                Text(first.name + (task.background!.count > 1 ? " and \(task.background!.count - 1) more" : ""))
+                Text(first.name + (task.background!.count > 1 ? tr(" and \(task.background!.count - 1) more", " и ещё \(task.background!.count - 1)") : ""))
                     .lineLimit(1)
                 if let start = first.start {
                     TimelineView(.periodic(from: .now, by: 1)) { _ in

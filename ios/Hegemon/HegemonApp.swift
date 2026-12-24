@@ -41,6 +41,7 @@ struct HegemonApp: App {
                 #endif
             }
                 .environment(store)
+                .environment(\.locale, Language.shared.locale)
                 #if targetEnvironment(macCatalyst)
                 .buttonStyle(.borderless) // the Mac's default draws a bezel behind every button
                 .onAppear(perform: MacWindow.setUp)

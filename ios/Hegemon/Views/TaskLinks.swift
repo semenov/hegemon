@@ -218,7 +218,7 @@ private struct TaskLinkOpener: ViewModifier {
         // Another project's, or finished long ago: the Mac has them all. It's quick, so the pill is for when it isn't.
         let hud = Task {
             try await Task.sleep(for: .milliseconds(500))
-            return MacFiles.wait("Getting \(key)")
+            return MacFiles.wait(tr("Getting \(key)", "Получаю \(key)"))
         }
         Task {
             defer { busy = false }
@@ -228,13 +228,13 @@ private struct TaskLinkOpener: ViewModifier {
             if let done = try? await hud.value { done() }
             switch found {
             case .failure(let e):
-                problem = ActionError(title: "Couldn't open \(key)", message: e.localizedDescription)
+                problem = ActionError(title: tr("Couldn't open \(key)", "Не удалось открыть \(key)"), message: e.localizedDescription)
             case .success(nil):
-                problem = ActionError(title: "No task \(key)", message: "It was deleted, or it's from another Mac.")
+                problem = ActionError(title: tr("No task \(key)", "Задачи \(key) нет"), message: tr("It was deleted, or it's from another Mac.", "Её удалили, или она с другого Мака."))
             case .success(let t?):
                 guard t.todo.id != current else { return }
                 guard let id = t.chat else {
-                    problem = ActionError(title: "Couldn't open \(key)", message: "Its project's chat is gone.")
+                    problem = ActionError(title: tr("Couldn't open \(key)", "Не удалось открыть \(key)"), message: tr("Its project's chat is gone.", "Чата её проекта больше нет."))
                     return
                 }
                 let (m, borrowed) = id == chat.id ? (chat, false) : store.borrow(id)

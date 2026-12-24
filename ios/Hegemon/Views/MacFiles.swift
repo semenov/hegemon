@@ -14,7 +14,7 @@ enum MacFiles {
         Haptics.tap()
         let name = (src.components(separatedBy: "#").first.map { ($0 as NSString).lastPathComponent } ?? src)
             .removingPercentEncoding ?? src
-        let hud = Hud(text: "Getting \(name)")
+        let hud = Hud(text: tr("Getting \(name)", "Получаю \(name)"))
         hud.show(in: top.view.window ?? top.view)
         Task {
             defer { busy = false }
@@ -41,7 +41,7 @@ enum MacFiles {
                 top.present(ql, animated: true)
             } catch {
                 hud.dismiss()
-                let alert = UIAlertController(title: "Couldn't open \(name)", message: error.localizedDescription, preferredStyle: .alert)
+                let alert = UIAlertController(title: tr("Couldn't open \(name)", "Не удалось открыть \(name)"), message: error.localizedDescription, preferredStyle: .alert)
                 alert.addAction(UIAlertAction(title: "OK", style: .cancel))
                 topController()?.present(alert, animated: true)
             }

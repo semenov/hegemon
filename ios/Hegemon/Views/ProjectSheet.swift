@@ -45,12 +45,12 @@ struct ProjectSheet: View {
             }
 
             if sketch != nil {
-                Text("A sketch: no project yet. Make it one when it grows into one; the conversation goes along.")
+                Text(tr("A sketch: no project yet. Make it one when it grows into one; the conversation goes along.", "Это набросок, ещё не проект. Когда дорастёт, сделайте его проектом: разговор перейдёт вместе с ним."))
                     .font(.ui(15)).foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
             VStack(alignment: .leading, spacing: 10) {
-                Text(p?.description.flatMap { $0.isEmpty ? nil : $0 } ?? "No description yet")
+                Text(p?.about.flatMap { $0.isEmpty ? nil : $0 } ?? tr("No description yet", "Описания пока нет"))
                     .font(.ui(16))
                     .foregroundStyle(p?.description?.isEmpty == false ? Theme.text : Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
@@ -65,7 +65,7 @@ struct ProjectSheet: View {
                     HStack(spacing: 6) {
                         if describing { ProgressView().controlSize(.mini).tint(Theme.muted) }
                         else { Image(systemName: "sparkles") }
-                        Text(describing ? "Reading the project…" : "Describe again")
+                        Text(describing ? tr("Reading the project…", "Читаю проект…") : tr("Describe again", "Описать заново"))
                     }
                     .font(.ui(13.5, .medium))
                     .foregroundStyle(Theme.violet)
@@ -80,7 +80,7 @@ struct ProjectSheet: View {
                 Haptics.tap()
                 done(chatID.map { .chat($0) } ?? .draft(name))
             } label: {
-                Text(chatID != nil ? "Open the chat" : "Start a chat")
+                Text(chatID != nil ? tr("Open the chat", "Открыть чат") : tr("Start a chat", "Начать чат"))
                     .font(.ui(16, .semibold))
                     .foregroundStyle(Theme.ground)
                     .frame(maxWidth: .infinity)
@@ -91,8 +91,8 @@ struct ProjectSheet: View {
             .accessibilityIdentifier("project.open")
 
             VStack(spacing: 0) {
-                row(pinned ? "Unpin" : "Pin", icon: pinned ? "pin.slash" : "pin",
-                    note: pinned ? "Back to Recent only while it's in use" : "Stays at the top of Recent") {
+                row(pinned ? tr("Unpin", "Открепить") : tr("Pin", "Закрепить"), icon: pinned ? "pin.slash" : "pin",
+                    note: pinned ? tr("Back to Recent only while it's in use", "Останется наверху, только пока в работе") : tr("Stays at the top of Recent", "Всегда наверху списка")) {
                     let v = !pinned
                     Task {
                         let e = if let sketch { await store.pin(sketch, v) } else { await store.pinProject(name, v) }
@@ -101,14 +101,14 @@ struct ProjectSheet: View {
                 }
                 .accessibilityIdentifier("project.pin")
                 Rectangle().fill(Theme.line).frame(height: 1).padding(.leading, 56)
-                row("Rename", icon: "pencil", note: chatID != nil ? "Its folder too; the conversation goes on" : "Its folder in your projects") {
+                row(tr("Rename", "Переименовать"), icon: "pencil", note: chatID != nil ? tr("Its folder too; the conversation goes on", "Вместе с папкой; разговор продолжится") : tr("Its folder in your projects", "Папку среди ваших проектов")) {
                     newName = name
                     renaming = true
                 }
                 .accessibilityIdentifier("project.rename")
                 if sketch != nil {
                     Rectangle().fill(Theme.line).frame(height: 1).padding(.leading, 56)
-                    row("Make it a project", icon: "folder.badge.plus", note: "Moves it from ~/Sketches to your projects") {
+                    row(tr("Make it a project", "Сделать проектом"), icon: "folder.badge.plus", note: tr("Moves it from ~/Sketches to your projects", "Перенесёт из ~/Sketches к вашим проектам")) {
                         newName = name
                         promoting = true
                     }
@@ -125,7 +125,7 @@ struct ProjectSheet: View {
                         if let e { error = e } else if !archived { done(nil) }
                     }
                 } label: {
-                    Label(archived ? "Unarchive" : "Archive", systemImage: archived ? "tray.and.arrow.up" : "archivebox")
+                    Label(archived ? tr("Unarchive", "Вернуть из архива") : tr("Archive", "В архив"), systemImage: archived ? "tray.and.arrow.up" : "archivebox")
                         .font(.ui(14, .medium)).foregroundStyle(Theme.muted)
                         .frame(maxWidth: .infinity).frame(height: 36)
                 }
@@ -133,7 +133,7 @@ struct ProjectSheet: View {
                 .accessibilityIdentifier("project.archive")
                 Rectangle().fill(Theme.line).frame(width: 1, height: 18)
                 Button { confirmDelete = true } label: {
-                    Label("Delete", systemImage: "trash")
+                    Label(tr("Delete", "Удалить"), systemImage: "trash")
                         .font(.ui(14, .medium)).foregroundStyle(Theme.muted)
                         .frame(maxWidth: .infinity).frame(height: 36)
                 }
@@ -141,8 +141,8 @@ struct ProjectSheet: View {
                 .disabled(folder == nil)
                 .accessibilityIdentifier("project.delete")
                 // On the button, not the panel: iOS 26 shows it as a popover pointing at what it's on.
-                .confirmationDialog("Delete \(name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
-                    Button(folder?.exists == true && folder?.deletable == true ? "Move to Trash" : "Delete", role: .destructive) {
+                .confirmationDialog(tr("Delete \(name)?", "Удалить \(name)?"), isPresented: $confirmDelete, titleVisibility: .visible) {
+                    Button(folder?.exists == true && folder?.deletable == true ? tr("Move to Trash", "В Корзину") : tr("Delete", "Удалить"), role: .destructive) {
                         Task {
                             let e = if let sketch { await store.delete(sketch) } else { await store.deleteProject(name) }
                             if let e { error = e } else { done(nil) }
@@ -164,11 +164,11 @@ struct ProjectSheet: View {
         .presentationBackground(Theme.surface)
         .presentationCornerRadius(28)
         .task { folder = if let sketch { await store.folder(sketch) } else { await store.projectFolder(name) } }
-        .alert("Rename", isPresented: $renaming) {
+        .alert(tr("Rename", "Переименовать"), isPresented: $renaming) {
             TextField("name", text: $newName)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
-            Button("Rename") {
+            Button(tr("Rename", "Переименовать")) {
                 let to = ProjectName.slug(newName)
                 Task {
                     let e = if let sketch { await store.renameChat(sketch, to: to) } else { await store.renameProject(name, to: to) }
@@ -176,24 +176,25 @@ struct ProjectSheet: View {
                 }
             }
             .disabled(!ProjectName.valid(ProjectName.slug(newName)))
-            Button("Cancel", role: .cancel) {}
+            Button(tr("Cancel", "Отмена"), role: .cancel) {}
         } message: {
-            Text("The folder " + (sketch != nil ? "in ~/Sketches" : "in your projects") + " gets the new name" + (chatID != nil ? ", and Claude goes on with the conversation there." : "."))
+            Text(tr("The folder " + (sketch != nil ? "in ~/Sketches" : "in your projects") + " gets the new name" + (chatID != nil ? ", and Claude goes on with the conversation there." : "."),
+                    "Папка " + (sketch != nil ? "в ~/Sketches" : "среди ваших проектов") + " получит новое имя" + (chatID != nil ? ", и Claude продолжит разговор там." : ".")))
         }
-        .alert("Make it a project", isPresented: $promoting) {
+        .alert(tr("Make it a project", "Сделать проектом"), isPresented: $promoting) {
             TextField("name", text: $newName)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
-            Button("Move") {
+            Button(tr("Move", "Перенести")) {
                 let to = ProjectName.slug(newName)
                 Task { if let sketch, let e = await store.promoteChat(sketch, to: to) { error = e } else { done(nil) } }
             }
             .disabled(!ProjectName.valid(ProjectName.slug(newName)))
-            Button("Cancel", role: .cancel) {}
+            Button(tr("Cancel", "Отмена"), role: .cancel) {}
         } message: {
-            Text("The folder moves from ~/Sketches to your projects under this name. The conversation goes on there.")
+            Text(tr("The folder moves from ~/Sketches to your projects under this name. The conversation goes on there.", "Папка перейдёт из ~/Sketches к вашим проектам под этим именем. Разговор продолжится там."))
         }
-        .alert("Couldn't do that", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+        .alert(tr("Couldn't do that", "Не получилось"), isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
             Button("OK") {}
         } message: {
             Text(error ?? "")
@@ -207,8 +208,8 @@ struct ProjectSheet: View {
         if f.bytes > 0 { parts.append(ByteCountFormatter.string(fromByteCount: f.bytes, countStyle: .file)) }
         if f.git {
             var g = "git"
-            if f.changed > 0 { g += ", \(f.changed) uncommitted" }
-            if f.noRemote == true { g += ", no remote" } else if f.unpushed > 0 { g += ", \(f.unpushed) unpushed" }
+            if f.changed > 0 { g += tr(", \(f.changed) uncommitted", ", не закоммичено: \(f.changed)") }
+            if f.noRemote == true { g += tr(", no remote", ", без удалённого репозитория") } else if f.unpushed > 0 { g += tr(", \(f.unpushed) unpushed", ", не отправлено: \(f.unpushed)") }
             parts.append(g)
         }
         return parts.joined(separator: " · ")

@@ -248,13 +248,13 @@ struct ChatListView: View {
                 }
                 ForEach(recent) { row($0) }
                 if !rest.isEmpty {
-                    fold(FoldRow(title: "All projects", icon: "folder", count: rest.count, open: showAll, id: "list.all") {
+                    fold(FoldRow(title: tr("All projects", "Все проекты"), icon: "folder", count: rest.count, open: showAll, id: "list.all") {
                         withAnimation(.snappy) { showAll.toggle() }
                     })
                     if showAll { ForEach(rest) { row($0) } }
                 }
                 if !archived.isEmpty {
-                    fold(FoldRow(title: "Archived", icon: "archivebox", count: archived.count, open: showArchived, id: "list.archived") {
+                    fold(FoldRow(title: tr("Archived", "Архив"), icon: "archivebox", count: archived.count, open: showArchived, id: "list.archived") {
                         withAnimation(.snappy) { showArchived.toggle() }
                     })
                     if showArchived { ForEach(archived) { row($0) } }
@@ -266,7 +266,7 @@ struct ChatListView: View {
         .background(background)
         .navigationTitle("Hegemon")
         #if targetEnvironment(macCatalyst)
-        .searchable(text: $query, prompt: "Find or name a project")
+        .searchable(text: $query, prompt: tr("Find or name a project", "Найти или назвать проект"))
         .safeAreaInset(edge: .bottom) { if query.isEmpty { newButton } }
         #else
         .scrollDismissesKeyboard(.immediately)
@@ -285,7 +285,7 @@ struct ChatListView: View {
             #endif
             if store.projects.isEmpty { await store.loadProjects() }
         }
-        .alert("Couldn't do that", isPresented: Binding(get: { actionError != nil }, set: { if !$0 { actionError = nil } })) {
+        .alert(tr("Couldn't do that", "Не получилось"), isPresented: Binding(get: { actionError != nil }, set: { if !$0 { actionError = nil } })) {
             Button("OK") {}
         } message: {
             Text(actionError ?? "")
@@ -333,7 +333,7 @@ struct ChatListView: View {
         ForEach(found) { row($0) }
         if ProjectName.valid(slug), !all.contains(where: { $0.name.lowercased() == slug }) {
             Button { open(name: slug) } label: {
-                Label("New project \u{201C}\(slug)\u{201D}", systemImage: "folder.badge.plus")
+                Label(tr("New project \u{201C}\(slug)\u{201D}", "Новый проект «\(slug)»"), systemImage: "folder.badge.plus")
                     .font(.ui(16, .semibold)).foregroundStyle(Theme.accent)
             }
             .listRowBackground(background)
@@ -412,7 +412,7 @@ struct ChatListView: View {
                         RunningLine(task: task.todo)
                     }
                     .buttonStyle(RunningLineStyle())
-                    .accessibilityLabel("Session: " + (task.todo.title ?? task.todo.text))
+                    .accessibilityLabel(tr("Session: ", "Сессия: ") + (task.todo.title ?? task.todo.text))
                     .accessibilityIdentifier("row.task")
                     .transition(.opacity)
                 }
@@ -431,7 +431,7 @@ struct ChatListView: View {
             Button {
                 Task { actionError = await pin(e, !e.pinned) }
             } label: {
-                Label(e.pinned ? "Unpin" : "Pin", systemImage: e.pinned ? "pin.slash.fill" : "pin.fill")
+                Label(e.pinned ? tr("Unpin", "Открепить") : tr("Pin", "Закрепить"), systemImage: e.pinned ? "pin.slash.fill" : "pin.fill")
             }
             .tint(Theme.violet)
             .accessibilityIdentifier("swipe.pin")
@@ -440,12 +440,12 @@ struct ChatListView: View {
             Button {
                 Task { actionError = await archive(e, !e.archived) }
             } label: {
-                Label(e.archived ? "Unarchive" : "Archive", systemImage: e.archived ? "tray.and.arrow.up.fill" : "archivebox.fill")
+                Label(e.archived ? tr("Unarchive", "Вернуть из архива") : tr("Archive", "В архив"), systemImage: e.archived ? "tray.and.arrow.up.fill" : "archivebox.fill")
             }
             .tint(Color(white: 0.38))
             .accessibilityIdentifier("swipe.archive")
             if let a = About(e) {
-                Button { about = a } label: { Label("More", systemImage: "ellipsis.circle.fill") }
+                Button { about = a } label: { Label(tr("More", "Ещё"), systemImage: "ellipsis.circle.fill") }
                     .tint(Theme.link)
                     .accessibilityIdentifier("swipe.more")
             }
@@ -457,15 +457,15 @@ struct ChatListView: View {
         Button {
             Task { actionError = await pin(e, !e.pinned) }
         } label: {
-            Label(e.pinned ? "Unpin" : "Pin", systemImage: e.pinned ? "pin.slash" : "pin")
+            Label(e.pinned ? tr("Unpin", "Открепить") : tr("Pin", "Закрепить"), systemImage: e.pinned ? "pin.slash" : "pin")
         }
         Button {
             Task { actionError = await archive(e, !e.archived) }
         } label: {
-            Label(e.archived ? "Unarchive" : "Archive", systemImage: e.archived ? "tray.and.arrow.up" : "archivebox")
+            Label(e.archived ? tr("Unarchive", "Вернуть из архива") : tr("Archive", "В архив"), systemImage: e.archived ? "tray.and.arrow.up" : "archivebox")
         }
         if let a = About(e) {
-            Button { about = a } label: { Label(a.sketch != nil ? "About the sketch" : "About the project", systemImage: "info.circle") }
+            Button { about = a } label: { Label(a.sketch != nil ? tr("About the sketch", "О наброске") : tr("About the project", "О проекте"), systemImage: "info.circle") }
         }
     }
 
@@ -511,7 +511,7 @@ struct ChatListView: View {
                 } label: {
                     Image(systemName: "gearshape").foregroundStyle(Theme.muted)
                 }
-                .accessibilityLabel("Settings")
+                .accessibilityLabel(tr("Settings", "Настройки"))
                 .accessibilityIdentifier("list.settings")
             }
     }
@@ -527,8 +527,9 @@ struct ChatListView: View {
     private var empty: some View {
         VStack(spacing: 14) {
             Beacon(mode: .idle, size: 14)
-            Text("No chats yet").font(.ui(20, .semibold)).foregroundStyle(Theme.text)
-            Text("Start one in any project on \(store.mac?.name ?? "your Mac"). Claude works there in auto mode, and you follow along here.")
+            Text(tr("No chats yet", "Чатов пока нет")).font(.ui(20, .semibold)).foregroundStyle(Theme.text)
+            Text(tr("Start one in any project on \(store.mac?.name ?? "your Mac"). Claude works there in auto mode, and you follow along here.",
+                    "Начните чат в любом проекте на \(store.mac?.name ?? "вашем Маке"). Claude работает там сам, а вы следите за ним здесь."))
                 .font(.ui(15)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
@@ -548,7 +549,7 @@ struct LimitLabel: View {
             HStack(spacing: 6) {
                 LimitRing(fiveHour: f, size: 32)
                 if f != nil {
-                    Text("used").font(.ui(13, .medium)).foregroundStyle(Theme.muted)
+                    Text(tr("used", "занято")).font(.ui(13, .medium)).foregroundStyle(Theme.muted)
                 }
             }
             .padding(.leading, 4)
@@ -556,7 +557,7 @@ struct LimitLabel: View {
             .fixedSize()
             .contentShape(Rectangle())
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(f.map { "Claude's 5-hour limit, \(ChatView.percent($0)) used" } ?? "Claude's 5-hour limit, not known yet")
+            .accessibilityLabel(f.map { tr("Claude's 5-hour limit, \(ChatView.percent($0)) used", "5-часовой лимит Claude, занято \(ChatView.percent($0))") } ?? tr("Claude's 5-hour limit, not known yet", "5-часовой лимит Claude, пока неизвестен"))
         }
     }
 }
@@ -581,7 +582,7 @@ struct ListBar: View {
                     .font(.ui(18, .semibold))
                     .foregroundStyle(searching ? Theme.muted : Theme.text)
                     .frame(width: 24)
-                TextField("Find or name a project", text: $query)
+                TextField(tr("Find or name a project", "Найти или назвать проект"), text: $query)
                     .font(.ui(17))
                     .foregroundStyle(Theme.text)
                     .focused($focused)
@@ -603,7 +604,7 @@ struct ListBar: View {
                 if !searching {
                     Button(action: open) { Color.clear.contentShape(Capsule()) }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("Search")
+                        .accessibilityLabel(tr("Search", "Поиск"))
                         .accessibilityIdentifier("list.search")
                 }
             }
@@ -627,7 +628,7 @@ struct ListBar: View {
                 .opacity(searching ? 1 : 0)
                 .allowsHitTesting(searching)
                 .accessibilityHidden(!searching)
-                .accessibilityLabel("Close search")
+                .accessibilityLabel(tr("Close search", "Закрыть поиск"))
                 .accessibilityIdentifier("list.search.close")
             }
             .frame(width: searching ? Self.h : nil)
@@ -686,7 +687,7 @@ struct NewButton: View {
             Haptics.tap()
             action()
         } label: {
-            Label("New", systemImage: "plus")
+            Label(tr("New", "Новый"), systemImage: "plus")
                 .font(.ui(17, .semibold))
                 .foregroundStyle(Theme.ground)
                 .padding(.horizontal, 22)
@@ -734,7 +735,7 @@ struct ProjectRow: View {
                     Spacer(minLength: 8)
                     RowTime(date: project.modified)
                 }
-                if let d = project.description, !d.isEmpty {
+                if let d = project.about, !d.isEmpty {
                     Text(d)
                         .font(.ui(14.5 * ChatRow.k))
                         .foregroundStyle(Theme.muted)
@@ -859,7 +860,7 @@ struct ChatRow: View {
                         Image(systemName: "scribble.variable")
                             .font(.ui(13 * Self.k))
                             .foregroundStyle(Theme.violet)
-                            .accessibilityLabel("Sketch")
+                            .accessibilityLabel(tr("Sketch", "Набросок"))
                     }
                     if chat.isPlanning { Self.bulb }
                     if chat.pinned == true { Self.pin }
@@ -873,7 +874,7 @@ struct ChatRow: View {
                             .font(.ui(12.5 * Self.k, .medium).monospacedDigit())
                             .foregroundStyle((chat.needYou ?? 0) > 0 ? Theme.attention : Theme.muted)
                             .accessibilityElement(children: .ignore)
-                            .accessibilityLabel((n == 1 ? "1 task" : "\(n) tasks") + ((chat.needYou ?? 0) > 0 ? ", needs you" : ""))
+                            .accessibilityLabel(tr(n == 1 ? "1 task" : "\(n) tasks", many(n, "задача", "задачи", "задач")) + ((chat.needYou ?? 0) > 0 ? tr(", needs you", ", ждёт вас") : ""))
                     }
                     if let n = chat.background, n > 0 {
                         // Something still runs in the background (backend/background.go).
@@ -883,7 +884,7 @@ struct ChatRow: View {
                         }
                             .font(.ui(12.5 * Self.k, .medium).monospacedDigit())
                             .foregroundStyle(Theme.accent.opacity(0.85))
-                            .accessibilityLabel("\(n) in the background")
+                            .accessibilityLabel(tr("\(n) in the background", "\(n) в фоне"))
                     }
                     RowTime(date: chat.updated)
                 }
@@ -918,17 +919,18 @@ struct ChatRow: View {
             .font(.ui(11 * k))
             .foregroundStyle(Theme.faint)
             .rotationEffect(.degrees(45))
-            .accessibilityLabel("Pinned")
+            .accessibilityLabel(tr("Pinned", "Закреплён"))
     }
 
     /// A finished answer nobody has read yet: a steady mint light, the preview brighter.
     private var unread: Bool { chat.unread == true && !busy && chat.waiting != true }
 
     private var subtitle: String {
-        if chat.waiting == true { return "Waiting for your answer" }
-        if busy, let a = chat.activity, !a.isEmpty { return a }
-        if busy { return chat.status == "thinking" ? "Thinking…" : "Working…" }
+        if chat.waiting == true { return tr("Waiting for your answer", "Ждёт вашего ответа") }
+        if busy, let a = chat.words { return a }
+        if busy { return chat.status == "thinking" ? tr("Thinking…", "Думает…") : tr("Working…", "Работает…") }
         var p = (chat.preview ?? "").replacingOccurrences(of: "`", with: "").replacingOccurrences(of: "**", with: "")
+        if Language.shared.russian, p.hasPrefix("You: ") { p = "Вы: " + p.dropFirst(5) } // the Mac's (summary, chat.go)
         for m in ["- ", "* ", "• ", "# ", "## ", "### "] where p.hasPrefix(m) { p.removeFirst(m.count) }
         return p
     }
@@ -971,10 +973,10 @@ struct ConnectionBadge: View {
                 Text(store.mac?.name ?? "").lineLimit(1)
             case .connecting:
                 ProgressView().controlSize(.mini).tint(Theme.muted)
-                Text("Connecting")
+                Text(tr("Connecting", "Подключение"))
             case .offline:
                 Circle().fill(Theme.red).frame(width: 7, height: 7)
-                Text("Offline")
+                Text(tr("Offline", "Не в сети"))
             }
         }
         .font(.ui(13, .medium))
@@ -1038,13 +1040,13 @@ struct DraftChatView: View {
         VStack(alignment: .leading, spacing: 10) {
             Spacer()
             Beacon(mode: sending ? .working : .idle, size: 12)
-            Text(isIdea ? "New sketch" : isPlanning ? ChatMeta.planning : name)
+            Text(isIdea ? tr("New sketch", "Новый набросок") : isPlanning ? ChatMeta.planning : name)
                 .font(.ui(30, .bold))
                 .foregroundStyle(Theme.text)
-            Text(isIdea ? "Something to research or try. It gets its own folder in ~/\u{2060}Sketches, named from your first message, and can become a project later."
-                 : isPlanning ? "Talk over an idea while the other chats work: is it worth doing, and how. Claude here knows your projects, and once you agree, it hands the task to one of them or starts a new one."
-                 : create ? "A new folder in your projects. Tell Claude what to build in it."
-                 : (info?.description ?? "What should Claude do here?"))
+            Text(isIdea ? tr("Something to research or try. It gets its own folder in ~/\u{2060}Sketches, named from your first message, and can become a project later.", "Что-то исследовать или попробовать. Получит свою папку в ~/\u{2060}Sketches с именем по первому сообщению, а потом может стать проектом.")
+                 : isPlanning ? tr("Talk over an idea while the other chats work: is it worth doing, and how. Claude here knows your projects, and once you agree, it hands the task to one of them or starts a new one.", "Обсудить идею, пока другие чаты работают: стоит ли делать и как. Claude здесь знает ваши проекты и, когда договоритесь, передаст задачу в один из них или начнёт новый.")
+                 : create ? tr("A new folder in your projects. Tell Claude what to build in it.", "Новая папка среди ваших проектов. Скажите Claude, что в ней сделать.")
+                 : (info?.about ?? tr("What should Claude do here?", "Что здесь сделать Claude?")))
                 .font(.ui(16))
                 .foregroundStyle(Theme.muted)
             if let error { Text(error).font(.ui(14)).foregroundStyle(Theme.red).padding(.top, 6) }
@@ -1146,7 +1148,7 @@ struct WideSplit: View {
                 case nil:
                     VStack(spacing: 14) {
                         Beacon(mode: .idle, size: 14)
-                        Text("Pick a chat, or start a new one").font(.ui(16)).foregroundStyle(Theme.muted)
+                        Text(tr("Pick a chat, or start a new one", "Выберите чат или начните новый")).font(.ui(16)).foregroundStyle(Theme.muted)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(Theme.ground)

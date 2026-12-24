@@ -27,10 +27,10 @@ struct AllTasksView: View {
         ScrollViewReader { scroll in
             // Not a List, nor lazy: those guess the heights, and opened at a section they missed it.
             ScrollView { VStack(alignment: .leading, spacing: 10) {
-                section("Needs you", .needsYou, of(.needsYou))
-                section("In progress", .running, of(.running))
+                section(tr("Needs you", "Ждёт вас"), .needsYou, of(.needsYou))
+                section(tr("In progress", "В работе"), .running, of(.running))
                 if !of(.new).isEmpty {
-                    title("Open", .new, of(.new).count).id(Todo.Status.new)
+                    title(tr("Open", "Открыты"), .new, of(.new).count).id(Todo.Status.new)
                     ForEach(projects, id: \.chat) { p in
                         Button { open(p.chat) } label: {
                             HStack(spacing: 5) {
@@ -51,8 +51,8 @@ struct AllTasksView: View {
                     TimelineView(.everyMinute) { ctx in
                         let today = done.filter { $0.today(at: ctx.date) }
                         VStack(alignment: .leading, spacing: 10) {
-                            section("Done today", .done, today)
-                            section("Done earlier", today.isEmpty ? .done : nil, done.filter { !$0.today(at: ctx.date) })
+                            section(tr("Done today", "Готово сегодня"), .done, today)
+                            section(tr("Done earlier", "Готово раньше"), today.isEmpty ? .done : nil, done.filter { !$0.today(at: ctx.date) })
                         }
                     }
                 }
@@ -62,13 +62,13 @@ struct AllTasksView: View {
             .onAppear { if let from, from != .needsYou { scroll.scrollTo(from, anchor: .top) } }
         }
         .background(Theme.ground)
-        .navigationTitle("Tasks")
+        .navigationTitle(tr("Tasks", "Задачи"))
         .taskOver($over)
         .overlay {
             if store.allTasks.isEmpty {
                 VStack(spacing: 10) {
-                    Text("No tasks").font(.ui(18, .semibold)).foregroundStyle(Theme.text)
-                    Text("Ask Claude for something in a project's chat, and it becomes a task.")
+                    Text(tr("No tasks", "Задач нет")).font(.ui(18, .semibold)).foregroundStyle(Theme.text)
+                    Text(tr("Ask Claude for something in a project's chat, and it becomes a task.", "Попросите о чём-нибудь Claude в чате проекта, и это станет задачей."))
                         .font(.ui(14.5)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
                 }
                 .padding(32)
@@ -125,20 +125,20 @@ struct TodayBlock: View {
     var body: some View {
         let need = tasks.filter { $0.todo.status == .needsYou }
         VStack(alignment: .leading, spacing: 0) {
-            Text("Today").font(.ui(13.5 * ChatRow.k, .medium)).foregroundStyle(Theme.muted)
+            Text(tr("Today", "Сегодня")).font(.ui(13.5 * ChatRow.k, .medium)).foregroundStyle(Theme.muted)
                 .padding(.horizontal, 16).padding(.top, 12)
             HStack(alignment: .top, spacing: 0) {
-                count(need.count, "Needs you", .needsYou)
-                count(tasks.count { $0.todo.status == .running }, "In progress", .running)
-                count(tasks.count { $0.todo.status == .new }, "Open", .new)
-                TimelineView(.everyMinute) { ctx in count(tasks.count { $0.today(at: ctx.date) }, "Done", .done) }
+                count(need.count, tr("Needs you", "Ждёт вас"), .needsYou)
+                count(tasks.count { $0.todo.status == .running }, tr("In progress", "В работе"), .running)
+                count(tasks.count { $0.todo.status == .new }, tr("Open", "Открыты"), .new)
+                TimelineView(.everyMinute) { ctx in count(tasks.count { $0.today(at: ctx.date) }, tr("Done", "Готово"), .done) }
             }
             .padding(.horizontal, 6)
             .padding(.bottom, need.isEmpty ? 6 : 2)
             ForEach(need.prefix(Self.most)) { line($0) }
             if need.count > Self.most {
                 Button { all(.needsYou) } label: {
-                    Text("\(need.count - Self.most) more").font(.ui(13 * ChatRow.k)).foregroundStyle(Theme.muted)
+                    Text(tr("\(need.count - Self.most) more", "и ещё \(need.count - Self.most)")).font(.ui(13 * ChatRow.k)).foregroundStyle(Theme.muted)
                         .padding(.horizontal, 16).padding(.vertical, 6).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)

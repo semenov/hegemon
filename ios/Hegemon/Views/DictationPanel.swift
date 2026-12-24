@@ -47,7 +47,7 @@ struct DictationText: View {
             .frame(height: min(max(textHeight, 32), Self.maxText))
             .overlay(alignment: .top) {
                 TimelineView(.animation(paused: !typing.running)) { ctx in
-                    (lead + (typing.isEmpty ? Text("Speak…").foregroundStyle(Theme.faint) : Text(typing.text(at: ctx.date))) + tail)
+                    (lead + (typing.isEmpty ? Text(tr("Speak…", "Говорите…")).foregroundStyle(Theme.faint) : Text(typing.text(at: ctx.date))) + tail)
                         .font(.ui(20))
                         .lineSpacing(3)
                         .contentTransition(.identity)
@@ -107,7 +107,7 @@ struct DictationStatus: View {
         HStack(spacing: 10) {
             VoiceBars(dictation: dictation)
             if finishing {
-                Text("Finishing").font(.ui(14, .medium)).foregroundStyle(Theme.muted).shimmer(true)
+                Text(tr("Finishing", "Заканчиваю")).font(.ui(14, .medium)).foregroundStyle(Theme.muted).shimmer(true)
             } else {
                 Text(dictation.startedAt, style: .timer)
                     .font(.ui(15, .medium)).monospacedDigit()
@@ -116,7 +116,7 @@ struct DictationStatus: View {
         }
         .fixedSize()
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(finishing ? "Finishing" : "Listening")
+        .accessibilityLabel(finishing ? tr("Finishing", "Заканчиваю") : tr("Listening", "Слушаю"))
     }
 }
 

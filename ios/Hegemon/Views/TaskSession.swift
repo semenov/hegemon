@@ -11,7 +11,7 @@ struct TaskCommits: View {
                 ForEach(Array(parts.enumerated()), id: \.offset) { _, p in
                     VStack(alignment: .leading, spacing: 9) {
                         title(p).font(.ui(13.5, .medium))
-                        if let n = p.more { Text("\(n) earlier").font(.ui(12.5)).foregroundStyle(Theme.faint) }
+                        if let n = p.more { Text(tr("\(n) earlier", "Раньше: \(n)")).font(.ui(12.5)).foregroundStyle(Theme.faint) }
                         ForEach(Array(p.commits.enumerated()), id: \.offset) { _, c in
                             HStack(alignment: .firstTextBaseline, spacing: 10) {
                                 Text(c.hash).font(.code(11.5)).foregroundStyle(Theme.faint).fixedSize()
@@ -29,8 +29,8 @@ struct TaskCommits: View {
     }
 
     private func title(_ p: TaskWork.Part) -> Text {
-        let what = p.branch == nil ? "Commits" : task.status == .done ? "Not merged" : "Unfinished"
-        let place = [p.repo, p.branch.map { "branch " + $0 }].compactMap { $0 }.joined(separator: ", ")
+        let what = p.branch == nil ? tr("Commits", "Коммиты") : task.status == .done ? tr("Not merged", "Не слито") : tr("Unfinished", "Не закончено")
+        let place = [p.repo, p.branch.map { tr("branch ", "ветка ") + $0 }].compactMap { $0 }.joined(separator: ", ")
         return Text(what).foregroundStyle(Theme.muted) + Text(place.isEmpty ? "" : " · " + place).foregroundStyle(Theme.faint)
     }
 }
@@ -59,7 +59,7 @@ struct SessionRow: View {
                     .background(color.opacity(0.16), in: .rect(cornerRadius: 11, style: .continuous))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Session").font(.ui(15.5, .semibold)).foregroundStyle(Theme.text)
+                    Text(tr("Session", "Сессия")).font(.ui(15.5, .semibold)).foregroundStyle(Theme.text)
                     HStack(spacing: 5) {
                         Text(state).foregroundStyle(color)
                         time
@@ -80,11 +80,11 @@ struct SessionRow: View {
 
     private var state: String {
         switch task.status {
-        case .running: task.starting == true ? "Starting" : later ? "Waits for the limit" : working ? "Claude is working"
-            : task.merge == "waits" ? "Waits for another task to merge" : "Waits for background work"
-        case .needsYou: task.failed == true ? "Stopped" : "Waits for your answer"
-        case .done: "Finished"
-        case .new: "Goes on in its turn"
+        case .running: task.starting == true ? tr("Starting", "Запускается") : later ? tr("Waits for the limit", "Ждёт лимита") : working ? tr("Claude is working", "Claude работает")
+            : task.merge == "waits" ? tr("Waits for another task to merge", "Ждёт слияния другой задачи") : tr("Waits for background work", "Ждёт фоновую работу")
+        case .needsYou: task.failed == true ? tr("Stopped", "Остановлена") : tr("Waits for your answer", "Ждёт вашего ответа")
+        case .done: tr("Finished", "Закончена")
+        case .new: tr("Goes on in its turn", "Продолжится в свою очередь")
         }
     }
 
@@ -103,7 +103,8 @@ struct SessionRow: View {
 
     static func time(_ ms: Double) -> String {
         let m = max(1, Int((ms / 60000).rounded()))
-        return m < 60 ? "\(m) min" : m % 60 == 0 ? "\(m / 60) h" : "\(m / 60) h \(m % 60) min"
+        return tr(m < 60 ? "\(m) min" : m % 60 == 0 ? "\(m / 60) h" : "\(m / 60) h \(m % 60) min",
+                  m < 60 ? "\(m) мин" : m % 60 == 0 ? "\(m / 60) ч" : "\(m / 60) ч \(m % 60) мин")
     }
 }
 
@@ -179,7 +180,7 @@ struct TaskSessionView: View {
                     } else {
                         talk?.send(s, images: [])
                     }
-                }, onStop: { talk?.interrupt() }, covered: covered, draftID: "session:" + id, placeholderText: "Write in this session", attachable: false)
+                }, onStop: { talk?.interrupt() }, covered: covered, draftID: "session:" + id, placeholderText: tr("Write in this session", "Написать в эту сессию"), attachable: false)
                     .readable()
             }
         }
@@ -215,7 +216,7 @@ struct TaskSessionView: View {
     /// project's name. A tap opens the task's page, as the name opens the project's panel.
     private var header: some View {
         let label = VStack(spacing: 1) {
-            Text(todo?.title ?? todo?.text ?? "Session").font(.ui(15, .semibold)).foregroundStyle(Theme.text)
+            Text(todo?.title ?? todo?.text ?? tr("Session", "Сессия")).font(.ui(15, .semibold)).foregroundStyle(Theme.text)
             HStack(spacing: 4) {
                 if let t = todo {
                     Image(systemName: t.status.icon).font(.ui(9, .semibold)).accessibilityHidden(true)
@@ -225,7 +226,7 @@ struct TaskSessionView: View {
                         TaskKey.label(k, size: 11.5)
                     }
                 } else {
-                    Text("Session").font(.ui(11)).foregroundStyle(Theme.muted)
+                    Text(tr("Session", "Сессия")).font(.ui(11)).foregroundStyle(Theme.muted)
                 }
             }
             .foregroundStyle(todo?.status.color ?? Theme.muted)
@@ -252,24 +253,24 @@ struct TaskSessionView: View {
 
     private var menu: some View {
         Menu {
-            Button("About the task", systemImage: "info.circle", action: openTask)
+            Button(tr("About the task", "О задаче"), systemImage: "info.circle", action: openTask)
             if todo?.running == true, talk?.state.busy == true || todo?.merge == "waits" {
-                Button("Stop Claude", systemImage: "stop.fill") { talk?.interrupt() }
+                Button(tr("Stop Claude", "Остановить Claude"), systemImage: "stop.fill") { talk?.interrupt() }
             }
             if let k = todo?.key {
-                Button("Copy \(k)", systemImage: "doc.on.doc") { UIPasteboard.general.string = k; Haptics.done() }
+                Button(tr("Copy \(k)", "Скопировать номер"), systemImage: "doc.on.doc") { UIPasteboard.general.string = k; Haptics.done() }
             }
         } label: {
             Image(systemName: "ellipsis").font(.ui(16, .semibold)).foregroundStyle(Theme.text)
         }
-        .accessibilityLabel("More")
+        .accessibilityLabel(tr("More", "Ещё"))
     }
 
     @ViewBuilder private func items(_ talk: ChatModel) -> some View {
         let all = talk.visible
         let list = Array(all.suffix(window))
         if all.isEmpty, !talk.state.busy {
-            Text("The conversation isn't in the project's chat any more.")
+            Text(tr("The conversation isn't in the project's chat any more.", "В чате проекта этого разговора больше нет."))
                 .font(.ui(15)).foregroundStyle(Theme.faint)
                 .frame(maxWidth: .infinity).padding(.top, 60)
         }
@@ -279,7 +280,7 @@ struct TaskSessionView: View {
                 window += ChatView.page
                 if all.count <= window { Task { await talk.loadEarlier() } }
             } label: {
-                Text("Show earlier").font(.ui(14, .medium)).foregroundStyle(Theme.muted)
+                Text(tr("Show earlier", "Показать раньше")).font(.ui(14, .medium)).foregroundStyle(Theme.muted)
                     .padding(.horizontal, 16).padding(.vertical, 8)
                     .background(Theme.surface, in: Capsule())
             }
@@ -305,7 +306,7 @@ struct TaskSessionView: View {
     private func again(_ it: Item) -> some View {
         HStack(spacing: 10) {
             Theme.line.frame(height: 1)
-            Text("Taken up again" + (it.ts.map { ", " + TimeStamp.clock($0) } ?? "")).font(.ui(12.5)).foregroundStyle(Theme.faint).fixedSize()
+            Text(tr("Taken up again", "Снова в работе") + (it.ts.map { ", " + TimeStamp.clock($0) } ?? "")).font(.ui(12.5)).foregroundStyle(Theme.faint).fixedSize()
             Theme.line.frame(height: 1)
         }
         .padding(.top, 12)

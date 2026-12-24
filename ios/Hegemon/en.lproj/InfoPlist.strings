@@ -1,0 +1,4 @@
+"NSCameraUsageDescription" = "Scan the code `hegemon pair` shows on your Mac, and take pictures to send to Claude.";
+"NSPhotoLibraryUsageDescription" = "Send pictures to Claude.";
+"NSPhotoLibraryAddUsageDescription" = "Save pictures from the chat to your library.";
+"NSMicrophoneUsageDescription" = "Dictate messages; the Mac turns your voice into text.";

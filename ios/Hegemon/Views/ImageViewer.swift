@@ -80,7 +80,7 @@ struct ImageViewer: View {
             .padding(.top, 6)
             .opacity(pulling ? 0 : 1)
         }
-        .alert("Couldn't save", isPresented: Binding(get: { saveError != nil }, set: { if !$0 { saveError = nil } })) {
+        .alert(tr("Couldn't save", "Не удалось сохранить"), isPresented: Binding(get: { saveError != nil }, set: { if !$0 { saveError = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
             Text(saveError ?? "")
@@ -96,7 +96,7 @@ struct ImageViewer: View {
         let image = loaded[n] ?? thumbs[n]
         let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
         guard status == .authorized || status == .limited else {
-            saveError = "Hegemon can't add to your photos. Allow it in Settings › Privacy › Photos."
+            saveError = tr("Hegemon can't add to your photos. Allow it in Settings › Privacy › Photos.", "Hegemon не может добавлять фото. Разрешите это в «Настройки › Конфиденциальность › Фото».")
             return
         }
         do {

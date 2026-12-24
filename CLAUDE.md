@@ -25,10 +25,12 @@ changing anything in it**, and search `docs/` when something looks odd: it may b
 - `docs/mac-permissions.md`: macOS's questions about Photos, Documents...: the command's signature, what agents are told, the hook that stops searches of `~`.
 - `docs/restart.md`: how the server restarts by itself onto a new version, what it waits for, how to try that.
 - `docs/credentials.md`: signing, app ids, keys and where they live.
+- `docs/language.md`: the interface in English and Russian: how every new text is written, in the app and on the server.
 - `docs/history.md`: the rename from Tower.
 
 A few that are easy to break without knowing:
 
+- Every text the user sees is in two languages: `tr("English", "Русский")` in the app, `backend/russian.json` for the server's (`docs/language.md`).
 - Don't list or search `~/Desktop`, `~/Documents`, `~/Downloads`, Photos or all of `~`: macOS asks the user and the command hangs (`docs/mac-permissions.md`).
 - Never kill the real `hegemon serve`; it goes over to a new version by itself (below).
 - Dictation stays on this Mac, for free: no paid speech services, in tests either (`docs/dictation.md`).

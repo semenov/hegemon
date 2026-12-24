@@ -79,6 +79,7 @@ struct Item: Codable, Identifiable, Equatable, Sendable {
     var inputRaw: String?
     /// tool: a command's name made up from what it runs, when Claude gave it none (backend/command_title.go).
     var title: String?
+    var titleRu: String?
     var result: String?
     /// Pictures in a tool's result, kept on the Mac (fetched with `fullImage`).
     var pictures: Int?
@@ -101,7 +102,7 @@ struct Item: Codable, Identifiable, Equatable, Sendable {
 
     enum CodingKeys: String, CodingKey {
         case id, kind, title, text, state, ts, images, files, secrets, from, chat, tool, input, result, pictures, parent, answer, error, summary, turns, bg, todo, session
-        case toolId = "tool_id", inputRaw = "input_raw", requestId = "request_id"
+        case titleRu = "title_ru", toolId = "tool_id", inputRaw = "input_raw", requestId = "request_id"
         case durationMs = "duration_ms", costUsd = "cost_usd"
     }
 }
@@ -143,7 +144,7 @@ struct BgTask: Codable, Equatable, Sendable, Identifiable {
     var wrote: Double?
 
     var id: String { task }
-    var name: String { description?.isEmpty == false ? description! : type == "agent" ? "Agent" : "Command" }
+    var name: String { description?.isEmpty == false ? description! : type == "agent" ? tr("Agent", "Агент") : tr("Command", "Команда") }
     var started: Date? { start.map { Date(timeIntervalSince1970: $0 / 1000) } }
 }
 
@@ -278,9 +279,9 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
     /// "2 pictures · notes.txt"
     var attached: String? {
         var parts: [String] = []
-        if let n = pictures, n > 0 { parts.append(n == 1 ? "1 picture" : "\(n) pictures") }
+        if let n = pictures, n > 0 { parts.append(tr(n == 1 ? "1 picture" : "\(n) pictures", many(n, "картинка", "картинки", "картинок"))) }
         parts += (files ?? []).map(\.name)
-        if let n = secrets, n > 0 { parts.append(n == 1 ? "a secret" : "\(n) secrets") }
+        if let n = secrets, n > 0 { parts.append(tr(n == 1 ? "a secret" : "\(n) secrets", many(n, "секрет", "секрета", "секретов"))) }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 }
@@ -290,12 +291,20 @@ struct FileRef: Codable, Equatable, Sendable, Hashable {
     var name: String
     var size: Int
 
-    var sizeText: String { ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file) }
+    var sizeText: String { Int64(size).formatted(.byteCount(style: .file).locale(Language.shared.locale)) }
+}
+
+private func spoken(_ english: String?, _ russian: String?) -> String? {
+    guard let e = english, !e.isEmpty else { return nil }
+    return Language.shared.russian ? russian ?? e : e
 }
 
 struct ChatState: Codable, Equatable, Sendable {
     var status: String = "idle"
     var activity: String?
+    var activityRu: String?
+    /// What it's doing, in the interface's language where the Mac has it.
+    var words: String? { spoken(activity, activityRu) }
     var since: Date?
     var turnStart: Date?
     var thinkingTokens: Int?
@@ -306,7 +315,7 @@ struct ChatState: Codable, Equatable, Sendable {
 
     enum CodingKeys: String, CodingKey {
         case status, activity, since, running, queued, background
-        case turnStart = "turn_start", thinkingTokens = "thinking_tokens", outputTokens = "output_tokens"
+        case activityRu = "activity_ru", turnStart = "turn_start", thinkingTokens = "thinking_tokens", outputTokens = "output_tokens"
     }
 
     var busy: Bool { status != "idle" }
@@ -344,8 +353,8 @@ struct ChatMeta: Codable, Equatable, Sendable {
     var name: String { ChatMeta.name(project: project, title: title, idea: idea) }
 
     /// The chat in the projects folder itself, for talking over ideas (planning.go on the Mac).
-    static let planning = "Planning"
-    static let planningAbout = "Talk over a new idea or a project: is it worth doing, and how"
+    static var planning: String { tr("Planning", "Планирование") }
+    static var planningAbout: String { tr("Talk over a new idea or a project: is it worth doing, and how", "Обсудить новую идею или проект: стоит ли делать и как") }
     var isPlanning: Bool { idea != true && project.isEmpty }
 
     static func name(project: String, title: String, idea: Bool?) -> String {
@@ -369,6 +378,8 @@ struct ChatSummary: Codable, Identifiable, Equatable, Sendable {
     var modelId: String?
     var status: String
     var activity: String?
+    var activityRu: String?
+    var words: String? { spoken(activity, activityRu) }
     var preview: String?
     var waiting: Bool?
     var running: Bool?
@@ -386,7 +397,7 @@ struct ChatSummary: Codable, Identifiable, Equatable, Sendable {
 
     enum CodingKeys: String, CodingKey {
         case id, project, title, idea, updated, model, status, activity, preview, waiting, running, archived, pinned, unread, background, todos, auto
-        case modelId = "model_id", needYou = "need_you"
+        case activityRu = "activity_ru", modelId = "model_id", needYou = "need_you"
     }
 
     var busy: Bool { status != "idle" }
@@ -406,6 +417,8 @@ struct Project: Codable, Identifiable, Equatable, Sendable {
     /// Its chat's id, if it has one.
     var chat: String?
     var id: String { name }
+    /// The description to show; "Empty project" is the Mac's word, not Claude's.
+    var about: String? { description == "Empty project" ? tr("Empty project", "Пустой проект") : description }
 
     enum CodingKeys: String, CodingKey {
         case name, description, modified, chats, git, archived, pinned, chat
@@ -547,12 +560,12 @@ struct Balance: Codable, Equatable, Sendable {
     var runwayFill: Double { min(1, (runwayDays ?? 30) / 30) }
 
     var runwayText: String {
-        guard let d = runwayDays else { return "nothing spent lately" }
-        if d < 1 { return "under a day" }
-        if d < 14 { return "≈ \(Int(d.rounded())) days" }
-        if d < 60 { return "≈ \(Int((d / 7).rounded())) weeks" }
-        if d >= 365 { return "over a year" }
-        return "≈ \(Int((d / 30).rounded())) months"
+        guard let d = runwayDays else { return tr("nothing spent lately", "трат в последнее время нет") }
+        if d < 1 { return tr("under a day", "меньше дня") }
+        if d < 14 { return tr("≈ \(Int(d.rounded())) days", "≈ " + many(Int(d.rounded()), "день", "дня", "дней")) }
+        if d < 60 { return tr("≈ \(Int((d / 7).rounded())) weeks", "≈ " + many(Int((d / 7).rounded()), "неделя", "недели", "недель")) }
+        if d >= 365 { return tr("over a year", "больше года") }
+        return tr("≈ \(Int((d / 30).rounded())) months", "≈ " + many(Int((d / 30).rounded()), "месяц", "месяца", "месяцев"))
     }
 
     /// Mint while it lasts two weeks or more, yellow from that, pink under three days.
@@ -654,7 +667,7 @@ enum Models {
         if chosen.isEmpty || chosen == "default" {
             if let d = list.first(where: { $0.value == "default" }),
                let m = named.first(where: { $0.resolvedModel == d.resolvedModel }) { return m.displayName }
-            return "Default"
+            return tr("Default", "По умолчанию")
         }
         if let m = list.first(where: { $0.value == chosen }) { return m.displayName }
         return chosen.hasPrefix("claude-") ? parse(chosen) : chosen.capitalized

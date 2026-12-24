@@ -21,71 +21,71 @@ struct ToolInfo {
             if !d.isEmpty {
                 title = d
             } else if item.state == "streaming" {
-                title = "Writing a command" // its name comes with its end
-            } else if let t = item.title, !t.isEmpty {
+                title = tr("Writing a command", "Пишет команду") // its name comes with its end
+            } else if let t = Language.shared.russian ? item.titleRu ?? item.title : item.title, !t.isEmpty {
                 title = t
             } else if item.kind == "tool", !command.isEmpty {
                 title = String(command.prefix { $0 != "\n" }.prefix(90))
                 code = true
             } else {
-                title = "Run a command"
+                title = tr("Run a command", "Запуск команды")
             }
             // A question about a command shows all of it.
             detail = item.kind != "tool" ? str("command") : command.isEmpty || code ? nil : command
         case "Read":
             icon = "doc.text"
-            title = "Read " + file(str("file_path"))
+            title = tr("Read ", "Чтение ") + file(str("file_path"))
             detail = Self.relative(str("file_path"))
         case "Edit", "MultiEdit":
             // The file's text isn't shown as it streams, only how many lines it has come to.
             icon = "pencil.line"
             let streaming = item.state == "streaming"
-            title = (streaming ? "Editing " : "Edit ") + file(str("file_path"))
+            title = tr(streaming ? "Editing " : "Edit ", "Правка ") + file(str("file_path"))
             let new = input?["new_string"]?.string ?? input?["edits"]?.array.compactMap { $0["new_string"]?.string }.joined(separator: "\n")
             detail = Self.withLines(streaming ? "" : Self.relative(str("file_path")), new)
         case "Write":
             icon = "square.and.pencil"
             let streaming = item.state == "streaming"
-            title = (streaming ? "Writing " : "Write ") + file(str("file_path"))
+            title = tr(streaming ? "Writing " : "Write ", "Запись ") + file(str("file_path"))
             detail = Self.withLines(streaming ? "" : Self.relative(str("file_path")), input?["content"]?.string)
         case "NotebookEdit":
             icon = "book"
-            title = "Edit notebook " + file(str("notebook_path"))
+            title = tr("Edit notebook ", "Правка блокнота ") + file(str("notebook_path"))
             detail = nil
         case "Grep":
             icon = "magnifyingglass"
-            title = "Search for " + str("pattern")
+            title = tr("Search for ", "Поиск: ") + str("pattern")
             detail = str("path").isEmpty ? nil : Self.relative(str("path"))
         case "Glob":
             icon = "folder.badge.questionmark"
-            title = "Find " + str("pattern")
+            title = tr("Find ", "Поиск файлов: ") + str("pattern")
             detail = nil
         case "WebSearch", "web_search":
             icon = "globe"
-            title = "Search the web"
+            title = tr("Search the web", "Поиск в интернете")
             detail = str("query")
         case "WebFetch":
             icon = "globe"
-            title = "Read " + (URL(string: str("url"))?.host() ?? "a web page")
+            title = tr("Read ", "Чтение ") + (URL(string: str("url"))?.host() ?? tr("a web page", "веб-страницы"))
             detail = str("url")
         case "Task", "Agent":
             icon = "person.2"
-            title = str("description").isEmpty ? "Agent" : str("description")
+            title = str("description").isEmpty ? tr("Agent", "Агент") : str("description")
             detail = str("subagent_type").isEmpty ? nil : str("subagent_type")
         case "TodoWrite":
             icon = "checklist"
-            title = "Plan"
+            title = tr("Plan", "План")
             detail = nil
         case "AskUserQuestion":
             icon = "questionmark.bubble"
-            title = "Question for you"
+            title = tr("Question for you", "Вопрос вам")
             detail = nil
         case "ExitPlanMode":
             icon = "map"
-            title = "Plan ready"
+            title = tr("Plan ready", "План готов")
             detail = nil
         default:
-            let name = item.tool ?? "Tool"
+            let name = item.tool.map(ServerText.show) ?? tr("Tool", "Инструмент")
             icon = name.hasPrefix("mcp__") ? "puzzlepiece.extension" : "wrench.and.screwdriver"
             title = name.hasPrefix("mcp__") ? name.split(separator: "__").dropFirst().joined(separator: " · ") : name
             detail = nil
@@ -114,7 +114,7 @@ struct ToolInfo {
         guard let text, !text.isEmpty else { return path.isEmpty ? nil : path }
         var n = text.reduce(0) { $1 == "\n" ? $0 + 1 : $0 }
         if !text.hasSuffix("\n") { n += 1 }
-        let lines = n == 1 ? "1 line" : "\(n) lines"
+        let lines = tr(n == 1 ? "1 line" : "\(n) lines", many(n, "строка", "строки", "строк"))
         return path.isEmpty ? lines : path + " · " + lines
     }
 
@@ -261,8 +261,8 @@ struct ToolCard: View {
     @ViewBuilder private func bgLabel(_ bg: Background) -> some View {
         let text: String? = switch bg.status {
         case "running": nil
-        case "killed", "stopped": "stopped"
-        default: bgFailed ? (bg.exitCode.map { "exit \($0)" } ?? "failed") : nil
+        case "killed", "stopped": tr("stopped", "остановлено")
+        default: bgFailed ? (bg.exitCode.map { tr("exit \($0)", "код \($0)") } ?? tr("failed", "ошибка")) : nil
         }
         if bg.running || text != nil {
             Group {
@@ -273,7 +273,7 @@ struct ToolCard: View {
                         .fixedSize()
                 } else {
                     Image(systemName: "timer").font(.ui(12, .semibold)).foregroundStyle(Theme.accent.opacity(0.85))
-                        .accessibilityLabel("In the background")
+                        .accessibilityLabel(tr("In the background", "В фоне"))
                 }
             }
             .padding(.horizontal, 7)
@@ -296,7 +296,7 @@ struct ToolCard: View {
     }
 
     private func durationText(_ ms: Int) -> some View {
-        Text(ms < 60_000 ? "\(ms / 1000)s" : formatDuration(ms))
+        Text(ms < 60_000 ? tr("\(ms / 1000)s", "\(ms / 1000) с") : formatDuration(ms))
             .font(.ui(12.5, .medium))
             .monospacedDigit()
             .foregroundStyle(Theme.faint)
@@ -386,8 +386,8 @@ struct ToolCard: View {
     /// "12 steps · 48k tokens"
     private func agentProgress(_ bg: Background) -> String {
         var parts: [String] = []
-        if let n = bg.steps, n > 0 { parts.append(n == 1 ? "1 step" : "\(n) steps") }
-        if let t = bg.tokens, t > 0 { parts.append(t >= 1000 ? "\(t / 1000)k tokens" : "\(t) tokens") }
+        if let n = bg.steps, n > 0 { parts.append(tr(n == 1 ? "1 step" : "\(n) steps", many(n, "шаг", "шага", "шагов"))) }
+        if let t = bg.tokens, t > 0 { parts.append((t >= 1000 ? "\(t / 1000)k" : "\(t)") + tr(" tokens", " токенов")) }
         return parts.joined(separator: " · ")
     }
 }
@@ -427,7 +427,7 @@ struct OutputBox: View {
                 .padding(10)
             }
             if cut && !streaming {
-                Button("Show all \(lines.count) lines") { withAnimation(.snappy) { all = true } }
+                Button(tr("Show all \(lines.count) lines", "Показать все строки: \(lines.count)")) { withAnimation(.snappy) { all = true } }
                     .font(.ui(13, .medium))
                     .foregroundStyle(Theme.accent)
                     .padding(.leading, 10)
@@ -522,7 +522,7 @@ struct AgentSteps: View {
         if !children.isEmpty {
             VStack(alignment: .leading, spacing: 5) {
                 if children.count > 6 {
-                    Text("\(children.count - 6) earlier steps").font(.ui(12)).foregroundStyle(Theme.faint)
+                    Text(tr("\(children.count - 6) earlier steps", "Шагов раньше: \(children.count - 6)")).font(.ui(12)).foregroundStyle(Theme.faint)
                 }
                 ForEach(children.suffix(6)) { c in
                     let info = ToolInfo(c.item)
