@@ -418,6 +418,10 @@ func TestAlone(t *testing.T) {
 	r.add("C")
 	time.Sleep(200 * time.Millisecond)
 	r.doing("A") // the one that goes alone waits, and C doesn't overtake it
+	r.c.mu.Lock()
+	next := r.c.todos[1].ID
+	r.c.mu.Unlock()
+	r.few("next", next)
 	r.reportIn("A", "done", "ok")
 	var alone string
 	waitFor(t, "alone", func() bool {
@@ -435,8 +439,24 @@ func TestAlone(t *testing.T) {
 	}
 	time.Sleep(200 * time.Millisecond)
 	r.doing(alone)
+	r.few("alone", alone)
 	r.reportIn(alone, "done", "ok")
 	r.doing("C")
+	r.few("", "") // nothing else waits
+}
+
+// few: the app is told why fewer go than the user set.
+func (r *autoRig) few(why, task string) {
+	r.t.Helper()
+	var f *Few
+	waitFor(r.t, "why fewer go: "+why, func() bool {
+		r.c.mu.Lock()
+		defer r.c.mu.Unlock()
+		if f = r.c.auto().Few; why == "" {
+			return f == nil
+		}
+		return f != nil && *f == Few{why, task}
+	})
 }
 
 // Switched on or off while a task is being done: that one ends as it began, by itself.
@@ -446,11 +466,18 @@ func TestTwoSwitched(t *testing.T) {
 	makeRepo(t, main)
 	r.add("A", "B", "C", "D")
 	r.doing("A")
+	r.few("", "")
 	r.call("POST", "auto", map[string]any{"two": true})
+	r.few("folder", "A")
 	time.Sleep(200 * time.Millisecond)
 	r.doing("A")
+	r.call("POST", "auto", map[string]any{"at_once": 1})
+	r.few("", "")
+	r.call("POST", "auto", map[string]any{"two": true})
+	r.few("folder", "A")
 	r.reportIn("A", "done", "ok")
 	r.doing("B", "C")
+	r.few("", "")
 	r.call("POST", "auto", map[string]any{"two": false})
 	c := r.room("C").projectDir()
 	commit(t, c, "half.txt", "half\n", "half of C")

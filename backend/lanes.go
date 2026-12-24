@@ -35,10 +35,51 @@ func (c *Chat) full(aside bool) bool {
 	case n == 0:
 		return false
 	}
-	return n >= c.auto().atOnce() || slices.ContainsFunc(c.auto().Jobs, func(j Job) bool {
+	return n >= c.auto().atOnce() || c.unjoined() != nil
+}
+
+// Few is why fewer tasks that change files go at once than the user set, for the app: it looked as if the
+// setting did nothing (the user, Dec 24). A limit and the server's restart are told by Until and Hold.
+type Few struct {
+	Why  string `json:"why"`  // folder: Task began in the project's own folder; alone: it goes alone; next: it's to go alone, and waits for the others to end
+	Task string `json:"task"` // its ID
+}
+
+func (f *Few) same(o *Few) bool { return f == o || f != nil && o != nil && *f == *o }
+
+// few: caller holds c.mu.
+func (c *Chat) few() *Few {
+	n := c.doing(false)
+	if !c.auto().copies() || n == 0 || n >= c.auto().atOnce() {
+		return nil
+	}
+	next := c.first(false, nil)
+	if next < 0 { // nothing waits for it
+		return nil
+	}
+	if f := c.unjoined(); f != nil {
+		return f
+	}
+	if c.todos[next].Alone {
+		return &Few{"next", c.todos[next].ID}
+	}
+	return nil
+}
+
+// unjoined is a task being done that no other changing files may start beside, nil if there's none.
+// Caller holds c.mu.
+func (c *Chat) unjoined() *Few {
+	for _, j := range c.auto().Jobs {
 		i := c.todoAt(j.Task)
-		return !j.Aside && (j.Copy == 0 || i >= 0 && c.todos[i].Alone) // in the folder itself since before the copies, or not to be joined
-	})
+		switch {
+		case j.Aside:
+		case j.Copy == 0: // in the folder itself since before the copies
+			return &Few{"folder", j.Task}
+		case i >= 0 && c.todos[i].Alone:
+			return &Few{"alone", j.Task}
+		}
+	}
+	return nil
 }
 
 // aside: it's done beside the queue.
@@ -67,20 +108,23 @@ func (c *Chat) nextIn(aside bool) int {
 // pick is nextIn without asking whether there's room; ok, if given, says which of those that start by
 // themselves can. Caller holds c.mu.
 func (c *Chat) pick(aside bool, ok func(Todo) bool) int {
+	i := c.first(aside, ok)
 	// One that goes alone waits for the others to end, and nothing overtakes it, or it might never start.
-	alone := func(i int) int {
-		if c.todos[i].Alone && !aside && c.auto().copies() && c.doing(false) > 0 {
-			return -1
-		}
-		return i
+	if i >= 0 && c.todos[i].Alone && !aside && c.auto().copies() && c.doing(false) > 0 {
+		return -1
 	}
+	return i
+}
+
+// first is pick, also where that one goes alone and has to wait for the others. Caller holds c.mu.
+func (c *Chat) first(aside bool, ok func(Todo) bool) int {
 	free := func(i int) bool {
 		t := c.todos[i]
 		return t.Skipped == "" && t.Waits == "" && !t.Running && t.aside() == aside && !c.held(i)
 	}
 	for i, t := range c.todos {
 		if t.asked() && free(i) {
-			return alone(i)
+			return i
 		}
 	}
 	if c.auto().Paused {
@@ -89,7 +133,7 @@ func (c *Chat) pick(aside bool, ok func(Todo) bool) int {
 	for i, t := range c.todos {
 		// One that continues the task before it waits for that, also where that one waits for Start.
 		if t.Auto && (!t.Follows || t.Ready || i == 0 && t.After == "") && free(i) && (ok == nil || ok(t)) {
-			return alone(i)
+			return i
 		}
 	}
 	return -1

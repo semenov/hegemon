@@ -74,6 +74,23 @@ struct TaskMeta: View {
     var copies = false
 
     var body: some View {
+        if let waiting {
+            // What it waits for is there whole ("answered, goe…", the user's screenshot of Dec 24): without the
+            // time if there's no room for both, else on a line of its own.
+            ViewThatFits(in: .horizontal) {
+                line(rest)
+                line(waiting)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(waiting).font(.ui(13)).foregroundStyle(Theme.faint)
+                    line(when)
+                }
+            }
+        } else {
+            line(rest)
+        }
+    }
+
+    private func line(_ rest: String) -> some View {
         HStack(spacing: 5) {
             badge
             if !rest.isEmpty { Text(rest).foregroundStyle(Theme.faint) }
@@ -164,8 +181,10 @@ struct TaskMeta: View {
             : task.go == true ? tr("starts next", "следующая") : task.auto == false ? tr("you start it", "вручную") : nil
     }
 
-    private var rest: String {
-        var parts = [waiting].compactMap { $0 }
+    private var rest: String { [waiting, when].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ") }
+
+    private var when: String {
+        var parts: [String] = []
         if task.status == .new, task.waits == nil, task.follows == true { parts.append(tr("continues", "продолжение")) }
         if let d = task.done.map({ Date(timeIntervalSince1970: $0 / 1000) }) ?? task.date { parts.append(d.short) }
         if task.status == .new, let who = Engine(by: task.by)?.name {

@@ -117,6 +117,7 @@ staged file can't be fetched. An older server for the app: `git archive <commit>
 hgm-xtz35c, and in hegemon's chat `auto`: `{"paused":true,"two":true,"jobs":[{"task":"T-uuzmj6","copy":1,"base":"main","merge":"now","merge_at":1},{"task":"T-xtz35c","copy":2,"base":"main","merge":"waits","merge_at":2}]}`.
 For `testTwo` and `testRussian` also `"task_rules": "<Markdown>"` in the meta; `testCant` wants meds without git. With an older server `TOWER_OLD=1`, one that knows only two `=2`.
 `TOWER_SEND_CALL='POST /api/chats/<id>/auto {"at_once":3}'` with `TestSend` sets it for a real project.
+`TwoTasks/testFew` (why fewer go than set) wants only `python3 tools/stage-few.py $S`, `projects_dir` `$S/projects`, and the server started with `$S/bin` first in PATH.
 `TogetherTasks` (several in one session) wants `stage-tasks.py`, the sleeping `claude`, `projects/hegemon` a git repository, `"go": true` for hgm-uuzmj6,
 hegemon's `auto` `{}` and two new `"auto": true` tasks, hgm-tt22bb and hgm-tt33cc; once it runs, `hegemon task take hgm-tt22bb hgm-tt33cc` from its room
 (`HEGEMON_SOCKET`, `HEGEMON_CHAT` as above). `TOWER_RU=1` for Russian.

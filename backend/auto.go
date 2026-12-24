@@ -45,6 +45,7 @@ type Auto struct {
 	// for apps from then.
 	AtOnce int  `json:"at_once"`
 	Two    bool `json:"two"`
+	Few    *Few `json:"few,omitempty"` // why fewer go than that, though others wait (lanes.go)
 	// The tasks being done, each with a state of its own. Never null: the app tells by it a server
 	// that does several at once.
 	Jobs []Job  `json:"jobs"`
@@ -502,6 +503,11 @@ func (c *Chat) startNext() bool {
 			log.Printf("update: the tasks of %s wait for the restart until %s at most", c.name(), time.UnixMilli(held.Until).Format("15:04:05"))
 		}
 		c.setAuto(func(a *Auto) { a.Hold = held })
+	}
+	if id == "" { // else it's asked again right after
+		if few := c.few(); !few.same(c.auto().Few) {
+			c.setAuto(func(a *Auto) { a.Few = few })
+		}
 	}
 	c.mu.Unlock()
 	if id == "" {

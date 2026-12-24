@@ -170,6 +170,31 @@ struct AutoMode: Codable, Equatable, Sendable {
     /// Two of them, from a server before `atOnce`; nil from one that can't yet.
     var two: Bool?
     var together: Int { atOnce ?? (two == true ? 2 : 1) }
+    /// Why fewer go than that, though others wait (backend/lanes.go).
+    var few: Few?
+    struct Few: Codable, Equatable, Sendable {
+        /// folder | alone | next
+        var why: String
+        /// The ID of the task it's about.
+        var task: String
+    }
+
+    /// The same in words, for the app; nil if there's nothing to say. A limit and a restart are said under Auto.
+    func fewWords(_ todos: [Todo]) -> String? {
+        guard together > 1, let few, let t = todos.first(where: { $0.id == few.task }) else { return nil }
+        let it = t.key ?? tr("“\(t.name)”", "«\(t.name)»")
+        switch few.why {
+        case "folder":
+            return together == 2
+                ? tr("Two at once will go when \(it) is done: it began in the project's own folder.", "Две сразу пойдут, когда закончится \(it): она началась в самой папке проекта.")
+                : tr("Three at once will go when \(it) is done: it began in the project's own folder.", "Три сразу пойдут, когда закончится \(it): она началась в самой папке проекта.")
+        case "alone":
+            return tr("\(it) goes alone. The others start after it.", "\(it) идёт одна. Остальные начнутся после неё.")
+        case "next":
+            return tr("Next is \(it), and it goes alone: it starts when nothing else is being done.", "Следующая \(it), она идёт одна: начнётся, когда закончатся те, что в работе.")
+        default: return nil
+        }
+    }
     /// No other starts by itself till then (unix ms): a limit used up. From a server without `jobs`,
     /// also what the task being done waits for.
     var until: Double?
@@ -179,7 +204,7 @@ struct AutoMode: Codable, Equatable, Sendable {
     var hold: Hold?
 
     enum CodingKeys: String, CodingKey {
-        case on, why, now, jobs, atOnce = "at_once", two, until, behind, hold
+        case on, why, now, jobs, atOnce = "at_once", two, few, until, behind, hold
     }
 
     var active: Bool { on || now != nil }

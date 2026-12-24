@@ -275,6 +275,10 @@
     simulators: `tools/sim.sh`.
   - The number changed to or from 1 while a task runs: that one ends as it began, by itself, before the new way begins. With 1 again, a task with work on its branch is
     told where it is.
+  - Why fewer go than set (`Auto.few`, `few()` in lanes.go; the app's `fewWords`): the user turned on 2 while a task was being done in the folder, and
+    "nothing happened" (Dec 24). Said under "At once" and on a waiting task's page: that task began in the folder itself, one goes alone, or the next one is to.
+    Only when something waits for it. A limit and the restart are said under Auto, just above. On a card what an open task waits for is never cut: the time goes
+    first, then it takes a line of its own (`TaskMeta`). `TestAlone`, `TestTwoSwitched`; `TwoTasks/testFew`.
   - Stop works on a task that waits for its turn too. Renamed or trashed, a project takes its copies along. Secrets are found from a copy (`outOfCopy`).
   - Tried with real Claude (Dec 24): two apart, two changing the same line (both changes kept), a question in the middle, SIGTERM in the middle
     of a merge. `TestCopy*`, `TestLand*`, `TestTwo*`, `TestAlone`, `TestUse`; `TestSeveral*`, `TestThreeAtOnce`, `TestParallelCommand`; `TwoTasks` in the simulator.

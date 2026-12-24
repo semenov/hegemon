@@ -6,6 +6,8 @@ import SwiftUI
 struct AtOnce: View {
     let chat: ChatModel
     let run: (@escaping () async -> String?) -> Void
+    /// Opens a task's page in the list this is in.
+    let open: (String) -> Void
     /// Why it can't be more than one, once the Mac has looked.
     @State private var why: String?
     @State private var rulesShown = false
@@ -25,6 +27,7 @@ struct AtOnce: View {
                   "Каждая в своей копии проекта, сливаются по очереди. Те, что не меняют файлы, идут рядом.")
     }
 
+    private var few: String? { auto?.fewWords(chat.todos) }
     private var rules: String { chat.meta.taskRules ?? "" }
 
     var body: some View {
@@ -33,6 +36,17 @@ struct AtOnce: View {
                 Text(tr("At once", "Сколько сразу")).font(.ui(15.5, .semibold)).foregroundStyle(Theme.text)
                 Spacer(minLength: 8)
                 picker
+            }
+            if why == nil, let few { // first: else it looks as if the number did nothing (the user, Dec 24)
+                LinkedText(few, size: 13.5).foregroundStyle(Theme.text)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("tasks.atonce.few")
+                    .environment(\.openURL, OpenURLAction { url in
+                        guard TaskKey.of(url) != nil, let id = auto?.few?.task else { return .systemAction }
+                        Haptics.tap()
+                        open(id)
+                        return .handled
+                    })
             }
             Text(note).font(.ui(13)).foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)

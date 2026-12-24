@@ -77,9 +77,12 @@ struct TaskList: View {
     }
 
     private var autoNote: String {
-        if let u = auto?.until, u / 1000 > Date().timeIntervalSince1970 {
+        if auto?.on == true, let u = auto?.until, u / 1000 > Date().timeIntervalSince1970 {
             let d = Date(timeIntervalSince1970: u / 1000)
             let day = Calendar.current.isDateInToday(d) ? "" : Language.shared.dates("dMMM").string(from: d) + ", "
+            if auto?.jobs != nil { // else it may be another wait
+                return tr("The agent's limit is used up. They go on by themselves at \(day)\(TimeStamp.clock(d)).", "Лимит агента исчерпан. Пойдут дальше сами: \(day)\(TimeStamp.clock(d)).")
+            }
             return tr("Waiting until \(day)\(TimeStamp.clock(d)), then they go on.", "Ждут до \(day)\(TimeStamp.clock(d)), потом пойдут дальше.")
         }
         if let b = auto?.behind { return tr("The next one waits for what runs in the chat: \(b)", "Следующая ждёт того, что работает в чате: \(ServerText.russian(b))") }
@@ -157,7 +160,7 @@ struct TaskList: View {
             .padding(.top, 8)
             .plainRow()
             autoSwitch.plainRow()
-            if auto?.two != nil { AtOnce(chat: chat, run: run).plainRow() }
+            if auto?.two != nil { AtOnce(chat: chat, run: run, open: { shown = $0 }).plainRow() }
             // All that wait for the chat's limit, and the chat with them.
             if let store = chat.store, chat.todos.contains(where: { $0.limit == true && $0.chosen != true }), !store.moves(from: chat.meta.engine).isEmpty {
                 VStack(alignment: .leading, spacing: 12) {
@@ -444,9 +447,17 @@ private struct TaskDetails: View {
         return h.words + (h.for.isEmpty || !canStart ? "" : tr(" You can start this one now from the ••• menu.", " Эту можно начать сейчас из меню •••."))
     }
 
+    /// With the reason, where fewer go than the user set; not for one that goes beside them, nor for the one it's about.
+    private var inTurn: String {
+        let turn = tr("Starts by itself, in its turn.", "Начнётся сама, в свою очередь.")
+        guard let a = chat.meta.auto, a.few?.task != id, chat.todos.first(where: { $0.id == id })?.readonly != true,
+              let few = a.fewWords(chat.todos) else { return turn }
+        return turn + " " + few.replacingOccurrences(of: "-", with: "\u{2011}") // the key in one piece
+    }
+
     /// The task's own switch.
     private func auto(_ on: Bool) -> some View {
-        AutoSwitch(on: on, note: !on ? tr("You start it yourself.", "Запускаете её вы.") : chat.meta.auto?.held != nil ? heldNote : chat.meta.auto?.on == true ? tr("Starts by itself, in its turn.", "Начнётся сама, в свою очередь.")
+        AutoSwitch(on: on, note: !on ? tr("You start it yourself.", "Запускаете её вы.") : chat.meta.auto?.held != nil ? heldNote : chat.meta.auto?.on == true ? inTurn
                    : tr("Starts by itself once Auto is on for the project.", "Начнётся сама, когда в проекте включено «Авто».")) { v in run { await chat.setTodoAuto(id, v) } }
         .pageCard()
         .accessibilityIdentifier("task.auto")

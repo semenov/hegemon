@@ -104,6 +104,46 @@ final class TwoTasks: XCTestCase {
         XCTAssertTrue(app.staticTexts["tasks.atonce.note"].label.contains("git"))
     }
 
+    /// Why fewer go than the number says: `tools/stage-few.py`, a chat for each reason. TOWER_RU=1 for Russian.
+    func testFew() {
+        let ru = ProcessInfo.processInfo.environment["TOWER_RU"] == "1"
+        for (chat, words) in [("f0", "hgm-aa11aa"), ("a0", "hgm-bb11bb"), ("e0", "hgm-cc22cc"), ("d0", "")] {
+            app.launchArguments = (ru ? ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU"] : []) + ["-openChat", "\(chat)000000-1111-4222-8333-444444444444"]
+            app.launch()
+            sleep(3)
+            Tasks.open(app)
+            XCTAssertTrue(number(1).waitForExistence(timeout: 15))
+            sleep(1)
+            let few = app.descendants(matching: .any)["tasks.atonce.few"].firstMatch
+            if chat == "f0" { // turned on while one is being done
+                if !number(1).isSelected { pick(1) } // from a run before
+                XCTAssertFalse(few.exists)
+                number(2).tap()
+            }
+            if !words.isEmpty {
+                XCTAssertTrue(few.waitForExistence(timeout: 5))
+                XCTAssertTrue(few.label.replacingOccurrences(of: "\u{2011}", with: "-").contains(words), few.label) // keys are drawn with a hyphen that does not break
+            }
+            Tasks.shot(app, "few-\(chat)")
+            if chat == "f0" {
+                number(3).tap()
+                sleep(1)
+                Tasks.shot(app, "few-three")
+                few.links.firstMatch.tap() // the number leads to its task
+                XCTAssertTrue(app.buttons["task.session"].waitForExistence(timeout: 10))
+                Tasks.shot(app, "few-link")
+                app.navigationBars.buttons.firstMatch.tap()
+                sleep(1)
+                app.swipeUp()
+                sleep(1)
+                tap("Проверить поиск по старым чатам")
+                XCTAssertTrue(app.switches["task.auto"].waitForExistence(timeout: 5))
+                sleep(1)
+                Tasks.shot(app, "few-page")
+            }
+        }
+    }
+
     func testRussian() {
         app.launchArguments = ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU"]
         app.launch()
