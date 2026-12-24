@@ -91,11 +91,12 @@ type agChat struct {
 	model    string
 	readOnly bool // how it was opened: a task's may next need another folder, or to write there (openPlace)
 	copy     int
-	text     string           // the item of the answer being written
-	message  string           // and what Antigravity calls it
-	raw      string           // that answer as Antigravity writes it
-	asks     map[string]agAsk // open questions, by request id
-	refused  string           // what was turned down in this turn, to be told of when it ends (agTurnEnded)
+	text     string              // the item of the answer being written
+	message  string              // and what Antigravity calls it
+	raw      string              // that answer as Antigravity writes it
+	asks     map[string]agAsk    // open questions, by request id
+	agents   map[string]*agAgent // subagents, by conversation (subagents.go)
+	refused  string              // what was turned down in this turn, to be told of when it ends (agTurnEnded)
 	refusals int
 	// steps not run because the review itself couldn't (agReviewOver)
 	unreviewed int
@@ -439,6 +440,7 @@ func (c *Chat) agOpen() (*agProc, error) {
 		c.ag = agChat{p: p, readOnly: c.meta.ReadOnly, copy: c.meta.Copy, asks: map[string]agAsk{}, remind: c.ag.remind}
 		go p.handle(c)
 		go c.agWatch(p)
+		go c.agAgentsWatch(p)
 	}
 	fail := func(what string, err error) (*agProc, error) {
 		if fresh {

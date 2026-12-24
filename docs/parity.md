@@ -33,7 +33,8 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 | Background: goes on after the turn, output, Stop, says how it ended | yes | new (7) | yes | **no** (7) |
 | Search of all of `~` stopped | yes | yes | yes | yes (8) |
 | `~/.claude/CLAUDE.md` and the project's CLAUDE.md | yes | yes | yes | yes |
-| Subagents: a card; its steps | yes; yes | yes; no (9) | yes; no (9) | yes; no (9) |
+| Subagents: a card at work while they are; its steps; the answer in it (9) | yes | new | new | new |
+| A subagent the turn doesn't wait for: goes on in the background; wakes the agent; Stop | yes | new (9) | yes | part (9) |
 | The agent's own list of steps | no such tool there | not seen (10) | no such tool there | yes |
 | Web search | yes | yes | yes | yes |
 | Claude Code's skills, slash commands, hooks, MCP servers, plugins | yes, its own | no (11) | no (11) | no (11) |
@@ -88,7 +89,9 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 7. Antigravity keeps its turn open until its background commands end: the chat looks busy, a message sent meanwhile is taken at once, and it does say how it ended. No separate row, output or Stop for the command, only Stop for the whole turn.
    That's how the program is; nothing for us to turn on was found in 1.6.4.
 8. hgm-srqprw: through its own hooks, in the sandbox and outside it; `docs/engines.md`, Antigravity.
-9. hgm-te57j2.
+9. hgm-te57j2: `docs/engines.md`, "Subagents". What they don't give: **Codex's newer models** (GPT-6 Sol; Luna 5.6 does) don't say what the subagent was told, only a short name for it, so the card has no assignment. **Antigravity**
+   says nothing of subagents in its protocol; the steps are read from its journal on the disk, so an update may take them away (then the card is at work till the turn ends, without steps or an answer). Its turn lasts as long as its subagents:
+   no row in the background and no Stop for one alone. Codex itself isn't woken by one that ends after the turn (seen with Luna), our server tells it. Of a subagent's own subagents only a row is seen, not their steps (Claude's too).
 10. The code shows Codex's plan (`turn/plan/updated`) and the stand-in's tests pass; Luna, asked for a list, made none in two tries.
 11. They belong to Claude Code. The others have their own kinds, set up in their own programs; Hegemon neither gives nor hides them (MCP forms and links of Codex are declined). Not looked into further.
 12. hgm-ez4vnk: `docs/projects-list.md` (settings) and `docs/engines.md` ("Who does a task", "Tasks for money"). The real OpenCode against a stand-in of OpenRouter, no money spent; the default in a staged app and in unit tests, no real answer from each agent.

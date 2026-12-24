@@ -400,11 +400,12 @@ type cxChat struct {
 	turn   string    // the turn that goes on
 	path   string    // Codex's record of the thread
 	inputs map[string][]map[string]any
-	runs   map[string]*cxRun // commands that run, by our item
-	asks   map[string]cxAsk  // open questions, by request id
-	reason map[string]int    // which part of its reasoning an item is at
-	raw    map[string]string // answers that are coming, as Codex writes them (codex_text.go)
-	signed bool              // the turn failed for want of a login
+	runs   map[string]*cxRun   // commands that run, by our item
+	asks   map[string]cxAsk    // open questions, by request id
+	reason map[string]int      // which part of its reasoning an item is at
+	raw    map[string]string   // answers that are coming, as Codex writes them (codex_text.go)
+	agents map[string]*cxAgent // subagents, by thread (subagents.go)
+	signed bool                // the turn failed for want of a login
 	// How the thread was opened: a task's may next need another folder, or to write there (openPlace).
 	readOnly bool
 	copy     int
@@ -588,7 +589,7 @@ func (c *Chat) cxForget() {
 	for _, r := range c.cx.runs {
 		r.end()
 	}
-	c.cx.srv, c.cx.turn, c.cx.runs, c.cx.asks = nil, "", map[string]*cxRun{}, map[string]cxAsk{}
+	c.cx.srv, c.cx.turn, c.cx.runs, c.cx.asks, c.cx.agents = nil, "", map[string]*cxRun{}, map[string]cxAsk{}, nil
 	c.endBackground()
 }
 
@@ -598,6 +599,9 @@ func (c *Chat) cxClose() {
 	s, thread, turn := c.cx.srv, c.meta.Session, c.cx.turn
 	if s == nil {
 		return
+	}
+	for id, a := range c.cx.agents {
+		c.cxStopAgent(id, a)
 	}
 	c.cxForget()
 	s.mu.Lock()
@@ -821,10 +825,14 @@ func (c *Chat) cxInterrupt() {
 	}()
 }
 
-// cxStopTask ends a command left running; its end comes as an event. Caller holds c.mu.
+// cxStopTask ends a command or a subagent left running; its end comes as an event. Caller holds c.mu.
 func (c *Chat) cxStopTask(process string) (int, any) {
 	if c.cx.srv == nil {
 		return 409, errBody("Codex isn't running, and its commands went with it")
+	}
+	if a := c.cx.agents[process]; a != nil {
+		c.cxStopAgent(process, a)
+		return 200, map[string]any{"ok": true}
 	}
 	if err := c.cx.srv.call("thread/backgroundTerminals/terminate", map[string]any{"threadId": c.meta.Session, "processId": process}, nil); err != nil {
 		return 502, errBody("couldn't reach Codex: " + err.Error())

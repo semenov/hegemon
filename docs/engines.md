@@ -192,7 +192,7 @@ codex-cli 0.153.4, the tasks with 0.180.0, which the chats pass on too.
   Antigravity are told since hgm-u5tgxu (`chatRules`); a thread from before gets it once as a note (`placeRev`). A turn's end goes
   through `turnOver` on all. A change in the settings is said to OpenCode and Antigravity in words too (`changedWord`): with the new instructions alone DeepSeek went on with quick replies after they were turned off.
 - **The server went down with a Codex chat** whose turn failed with "load workspace requirements": the chat lets the app-server go there, and the limits were then asked of nothing (Dec 24, seen in `TestParity`; `TestCodexTurnEndsWithoutServer`).
-- Not shown: subagents' steps. MCP forms and links are declined. The compact's summary isn't on the Mac with the real model (OpenAI
+- MCP forms and links are declined. The compact's summary isn't on the Mac with the real model (OpenAI
   encrypts it): the card says so, and a handoff then takes the messages from before that compact too.
 - **Marks for its desktop app** (`codex_text.go`, hgm-cjrax7): the skills Codex brings demand `:codex-file-citation{path="…" purpose="output"}`
   for a file it made (`source` with `page_number`, `slide_number`, `sheet`, `range`, `label` for a place in one). `cxShown` makes it an
@@ -278,7 +278,7 @@ The user asked for them on Dec 24. Who does a task when nobody is named is in "W
 - Checked with the real model (GPT-5.6 Luna): steps and a report; a question, the answer, on in the same session; no files changed; commit and push to a
   git server; pip and npm; two at once in copies with merge, land and push; the server stopped midway; Stop. GitHub with the Mac's login
   from the same sandbox: `git push --dry-run`.
-- Worse than with Claude: the review's seconds, and it may refuse; no descriptions on commands, so steps read as shell; subagents' steps not shown.
+- Worse than with Claude: the review's seconds, and it may refuse; no descriptions on commands, so steps read as shell.
 - `TOWER_CODEX=1 go test -race -run TestCodexTask` with the stand-in (it answers as the reviewer: no to what has DENY, until the user approves it, and always with NEVER); without Codex `TestCodexLimitQueue`,
   `TestCodexGivesWay`, `TestCodexTaskSignedOut`, `TestTaskChangesEngine`, `TestMail`. `TaskEngine` (UI) picks it on a page (`stage-tasks.py`, `TOWER_RU=1`).
   `TOWER_SEND_CALL='POST /api/chats/<id>/answertodo {…}'` with `TestSend` makes any request.
@@ -330,6 +330,22 @@ The user asked for them on Dec 24, "the same as for Codex", on the subscription 
 - `TestPlay` (`opencode_live_test.go`) plays a script of messages, tasks, answers, Stop and compacts with a real model and writes down everything:
   `TOWER_PLAY=script.json go test -run TestPlay -count=1 -timeout 40m .`, the steps are in its header. OpenRouter is cut off in it; several can go at once.
   Without a model: `TestOwnCommand`, `TestOpenCodeChatTasks`, `TestGoLimitOfTasks`, `TestOpenCodeBackground`.
+
+### Subagents
+
+What a subagent does is in its card, with every agent (hgm-te57j2; `backend/subagents.go`; before, only Claude's): items with `Parent`, the card's ToolID, only tool calls. The app needed no change.
+
+- **Codex**: a subagent is a thread of its own, and all it does comes to us, but nothing says it began (`thread/started` doesn't come in 0.180.0), so its events, and its questions, were dropped. The thread's id is in the step that
+  starts it (`cxAgentOf`). Two kinds of tools, by the model: GPT-5.6 Luna gives `collabAgentToolCall` (`spawnAgent`, with the assignment), GPT-6 Sol `subAgentActivity` (only `agentPath`, "/root/fix_discount"; there was no card at all).
+  - The turn may end before them: then they are in the background (`cxAgentsStay`), and `cxWake` tells Codex how one ended.
+  - **Stop didn't stop them**: Codex interrupts only the thread it's told to. We interrupt theirs too, and clean up their commands (`cxStopAgent`).
+- **OpenCode**: a subagent is a session, always in the background; `session.tool.progress` says whose card it is (`ocOwn.agents`).
+- **Antigravity**: nothing in the protocol, `invoke_subagent` is "completed" at once. But it keeps a journal of every conversation, `~/.gemini/antigravity-cli/brain/<id>/.system_generated/logs/transcript_full.jsonl`, and names that file
+  to the model itself; `subagents/<id>.json` beside the main one's lists those it started. We read them on while the turn lasts (`agAgentsWatch`, every 0.7 s), only read, and tie a subagent to its card by the assignment's words.
+  A call at step n gives its result at n+1, n+2... in the order of the calls; RUNNING is a command that goes on by itself, its end comes as a message. The answer is its last `send_message` to the one that started it.
+  The file isn't documented: if the steps stop coming after an update of agy, look there first.
+- Steps of an agent in the background go on when the turn ends (`finishOpenItems` leaves them), and end with it (`endSteps`); Claude's too.
+- `TestCodexSubagents`, `TestOpenCodeSubagents`, `TestAntigravitySubagents` (events and journals as recorded); live: `TOWER_PARITY=<model> TOWER_PARITY_ONLY=subagents`.
 
 ### Codex, trying it
 

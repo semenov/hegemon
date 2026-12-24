@@ -34,6 +34,7 @@ type ocOwn struct {
 	asks     map[string]string // the session that asked, by request: a subagent has its own
 	cmds     map[string]string // a subagent's commands, by call
 	shells   map[string]ocShell
+	agents   map[string]string // a subagent's card, by its session
 }
 
 // ocShell is a command that runs, or has just ended.
@@ -394,7 +395,11 @@ func (c *Chat) ocJobUpdated(j ocJob) {
 			}
 		} else {
 			b.Type, b.Description = "agent", clip(oneLine(j.Description), 80)
+			item = c.oc.agents[j.ID]
 			for _, it := range slices.Backward(c.items) {
+				if item != "" {
+					break
+				}
 				if it.Kind == "tool" && it.Tool == "Task" && it.State == "running" && it.Bg == nil && strings.Contains(string(it.Input), string(mustJSON(j.Description))) {
 					item = it.ID
 					break

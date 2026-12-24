@@ -247,11 +247,10 @@ func cxRules(rules string) string {
 	return strings.ReplaceAll(rules, "they wake you when they end.", "don't end your turn while one you need still runs.")
 }
 
-// cxWake tells Codex that a command left running has ended: nothing else would, and a task would stand
+// cxWake tells Codex that a command or a subagent left running has ended: nothing else would, and a task would stand
 // until it's asked how it goes. No lock held.
-func (c *Chat) cxWake(name, status, out string) {
-	ended := fmt.Sprintf("<hegemon-note>\nThis message is from the app. A command you left running has ended (%s): %s\nThe end of its output:\n%s\n",
-		status, name, clip(lastLines(plainOutput(out), 40), 4000))
+func (c *Chat) cxWake(what, name, status, outIs, out string) {
+	ended := fmt.Sprintf("<hegemon-note>\nThis message is from the app. %s you left running has ended (%s): %s\n%s:\n%s\n", what, status, name, outIs, out)
 	c.mu.Lock()
 	of, task := getChat(c.meta.Of), c.meta.Task
 	if !c.isRoom() {
@@ -271,7 +270,7 @@ func (c *Chat) cxWake(name, status, out string) {
 		return
 	}
 	note := ended + "Go on with the task; it still ends with `hegemon task done` or `hegemon task blocked`.\n</hegemon-note>"
-	if status, resp := c.send(messageIn{Text: "The background command has ended.", From: "Tasks", note: note}); status != 200 {
+	if status, resp := c.send(messageIn{Text: map[bool]string{true: "The background command has ended.", false: "The subagent has ended."}[what == "A command"], From: "Tasks", note: note}); status != 200 {
 		log.Printf("chat %s: codex: couldn't tell of a command's end: %v", c.meta.ID[:8], resp)
 	}
 }

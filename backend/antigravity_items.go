@@ -365,6 +365,11 @@ func (c *Chat) agStep(u *agUpdate) {
 		tool, in := u.tool()
 		cp.Tool, cp.Input = tool, mustJSON(in)
 	}
+	if cp.Tool == "Task" && u.Status == "completed" { // begun: what it does is in its journal (subagents.go)
+		c.put(&cp)
+		c.setStatus("thinking", "")
+		return
+	}
 	switch u.Status {
 	case "completed", "failed":
 		cp.State, cp.Result = "done", u.result()
@@ -724,6 +729,7 @@ func (c *Chat) agOver(failed string, stopped bool) {
 		agHalted.Store(false)
 		agClosed.Store(false)
 	}
+	c.agAgentsOver(stopped)
 	c.ag.turn, c.ag.stopping, c.ag.waiting, c.ag.compacts, c.ag.refused = 0, false, false, false, ""
 	c.ag.asks = map[string]agAsk{}
 	c.finishOpenItems("interrupted")

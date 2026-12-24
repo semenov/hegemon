@@ -46,8 +46,12 @@ type cxItem struct {
 	// imageView, imageGeneration
 	Path  string `json:"path"`
 	Saved string `json:"savedPath"`
-	// collabAgentToolCall
-	Prompt *string `json:"prompt"`
+	// collabAgentToolCall, subAgentActivity (subagents.go)
+	Prompt      *string  `json:"prompt"`
+	Receivers   []string `json:"receiverThreadIds"`
+	Kind        string   `json:"kind"` // started | interacted | interrupted | completed
+	AgentThread string   `json:"agentThreadId"`
+	AgentPath   string   `json:"agentPath"`
 }
 
 type cxChange struct {
@@ -157,8 +161,10 @@ func (s *cxServer) dispatch(l cxLine) {
 		c.cxAsked(l, &p)
 	case l.Method == "item/autoApprovalReview/completed":
 		c.cxReviewed(l.Params)
-	case p.ThreadID == c.meta.Session: // a subagent's own steps aren't shown
+	case p.ThreadID == c.meta.Session:
 		c.cxEvent(l.Method, &p)
+	default:
+		c.cxAgentEvent(l.Method, &p)
 	}
 }
 
@@ -275,11 +281,10 @@ func cxTools(x *cxItem) []*Item {
 		return []*Item{tool("Read", map[string]any{"file_path": x.Path})}
 	case "imageGeneration":
 		return []*Item{tool("Write", map[string]any{"file_path": x.Saved})}
-	case "collabAgentToolCall":
-		if x.Prompt == nil || *x.Prompt == "" { // waiting for one, closing it
-			return nil
+	case "collabAgentToolCall", "subAgentActivity":
+		if _, description, prompt, ok := x.agentTask(); ok { // else waiting for one, closing it
+			return []*Item{tool("Task", map[string]any{"description": description, "prompt": prompt})}
 		}
-		return []*Item{tool("Task", map[string]any{"description": clip(oneLine(*x.Prompt), 80), "prompt": *x.Prompt})}
 	}
 	return nil
 }
@@ -446,6 +451,20 @@ func (c *Chat) cxCompleted(x *cxItem, turn string) {
 		return
 	}
 	result, state := x.outcome()
+	if thread, _, _, ok := x.agentTask(); ok && state != "error" { // begun: its end comes from its own thread
+		if c.item(id) == nil {
+			c.cxStarted(x, turn)
+		}
+		c.cxAgentOf(thread, id)
+		return
+	}
+	if x.Type == "collabAgentToolCall" && x.Tool == "closeAgent" { // no more of it is wanted
+		for _, thread := range x.Receivers {
+			if a := c.cx.agents[thread]; a != nil && c.item(a.card) != nil && c.item(a.card).State == "running" {
+				c.endAgent(a.card, "done", a.said)
+			}
+		}
+	}
 	run := c.cx.runs[id]
 	for _, it := range cxTools(x) {
 		old := c.item(it.ID)
@@ -484,7 +503,7 @@ func (c *Chat) cxCompleted(x *cxItem, turn string) {
 				if x.Exit != nil {
 					how = fmt.Sprintf("exit code %d", *x.Exit)
 				}
-				go c.cxWake(clip(in.Command, 500), how, result)
+				go c.cxWake("A command", clip(in.Command, 500), how, "The end of its output", clip(lastLines(plainOutput(result), 40), 4000))
 			}
 			c.cxBackgroundEnded(cp.Bg.Task, x.Exit)
 		}
@@ -722,6 +741,15 @@ func (c *Chat) cxLeave(turn string, stopped bool) {
 		c.put(&cp)
 		c.bgItems[r.process], c.bgOut[r.process] = id, f.Name()
 		c.bgList = append(c.bgList, BgTask{Task: r.process, Type: "bash", Description: name, Start: it.TS.UnixMilli()})
+	}
+	if stopped {
+		for thread, a := range c.cx.agents {
+			if it := c.item(a.card); it != nil && it.State == "running" {
+				c.cxStopAgent(thread, a)
+			}
+		}
+	} else {
+		c.cxAgentsStay()
 	}
 	c.showBackground()
 }

@@ -274,6 +274,9 @@ func (c *Chat) updateBg(task string, f func(*Item)) {
 	}
 	f(&cp)
 	c.put(&cp)
+	if it.Bg != nil && it.Bg.Status == "running" && cp.Bg.Status != "running" {
+		c.endSteps(cp.ToolID)
+	}
 	c.scheduleSave()
 }
 

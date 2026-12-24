@@ -926,6 +926,44 @@ var parityProbes = []parityProbe{
 		items := x.ask(c, "Какое слово я просил запомнить? Только слово.")
 		x.check(has(said(items), "тюльпан"), "its program dies: goes on after", said(items))
 	}},
+	{"subagents", false, func(x *probe) {
+		name, _ := x.project("")
+		c := x.start(name, "Прямо здесь, в чате: поручи работу двум отдельным субагентам (инструментом для субагентов), обоим сразу. Первый пусть прочитает README.md и скажет, о чём он. Второй пусть выполнит команду `sleep 8; wc -l app.py`, прочитает app.py и скажет, что он делает. Сам ничего из этого не делай, дождись обоих и передай мне оба ответа, по фразе на каждый.", messageIn{})
+		busy := x.until(3*time.Minute, func() bool { // a step seen while its card is at work
+			items := x.since(c, 0)
+			return pickItem(items, func(it *Item) bool {
+				return it.Parent != "" && pickItem(items, func(p *Item) bool {
+					return p.ToolID == it.Parent && (p.State == "running" || p.Bg != nil && p.Bg.Status == "running")
+				}) != nil
+			}) != nil
+		})
+		x.check(busy, "subagents: steps while the card is at work", "")
+		x.idle(c)
+		if x.until(2*time.Minute, func() bool { c.mu.Lock(); defer c.mu.Unlock(); return len(c.state.Background) == 0 }) {
+			x.idle(c)
+		}
+		items := x.since(c, 0)
+		cards, steps, said2, open := 0, 0, 0, 0
+		for _, it := range items {
+			if it.State == "running" || it.State == "streaming" || it.Bg != nil && it.Bg.Status == "running" {
+				open++
+			}
+			if it.Kind != "tool" || it.Tool != "Task" && it.Tool != "Agent" {
+				continue
+			}
+			cards++
+			if strings.TrimSpace(it.Result) != "" {
+				said2++
+			}
+			if pickItem(items, func(s *Item) bool { return s.Parent == it.ToolID && s.ToolID != it.ToolID }) != nil {
+				steps++
+			}
+		}
+		x.check(cards == 2, "subagents: a card each", fmt.Sprint(cards)+" "+said(items))
+		x.check(steps == 2, "subagents: steps in each", fmt.Sprint(steps))
+		x.check(said2 == 2, "subagents: an answer in each", fmt.Sprint(said2))
+		x.check(open == 0, "subagents: nothing left at work", fmt.Sprint(open))
+	}},
 	{"tools", false, func(x *probe) {
 		name, _ := x.project("")
 		c := x.start(name, "Прямо здесь, в чате: поручи отдельному субагенту (инструментом для субагентов) прочитать README.md и сказать, о чём он, и передай мне его ответ одной фразой. Если такого инструмента нет, ответь: НЕТ ИНСТРУМЕНТА.", messageIn{})

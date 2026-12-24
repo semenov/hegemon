@@ -212,8 +212,13 @@ func (c *Chat) procExited(p *claudeProc, err error) {
 
 // finishOpenItems ends whatever was still streaming or waiting when a turn ended abruptly.
 func (c *Chat) finishOpenItems(toolState string) {
+	still := map[string]bool{} // agents at work in the background: their steps go on
 	for _, it := range c.items {
+		if it.Kind == "tool" && it.ToolID != "" && (it.Bg != nil && it.Bg.Status == "running" || still[it.Parent]) {
+			still[it.ToolID] = true
+		}
 		switch {
+		case still[it.Parent]:
 		case it.Kind == "tool" && (it.State == "running" || it.State == "streaming"):
 			cp := *it
 			cp.State, cp.InputRaw = toolState, ""

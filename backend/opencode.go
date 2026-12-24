@@ -389,7 +389,10 @@ type ocData struct {
 		} `json:"payload"`
 	} `json:"item"`
 	ParentID string `json:"parentID"`
-	Tokens   *struct {
+	Metadata struct {
+		Session string `json:"sessionID"` // the subagent's that a step has started
+	} `json:"metadata"`
+	Tokens *struct {
 		Input  int `json:"input"`
 		Output int `json:"output"`
 		Cache  struct {
@@ -500,12 +503,15 @@ func (s *ocServer) dispatch(raw []byte) {
 		return
 	}
 	with(d.SessionID, func(c *Chat) {
+		if card := c.oc.agents[d.SessionID]; card != "" && strings.HasPrefix(ev.Type, "session.tool.") {
+			c.ocTool(ev.Type, &d, card)
+		}
 		switch {
 		case ev.Type == "permission.asked":
 			go c.ocPermission(s, d.SessionID, ev.Data)
 		case d.SessionID == c.meta.Session:
 			c.ocEvent(ev.Type, &d)
-		case ev.Type == "session.tool.called": // a subagent's own steps aren't shown
+		case ev.Type == "session.tool.called": // a subagent's
 			c.oc.cmds[d.ID] = ocShellCommand(d.Input)
 		case ev.Type == "session.tool.success", ev.Type == "session.tool.failed":
 			delete(c.oc.cmds, d.ID)
@@ -632,54 +638,8 @@ func (c *Chat) ocEvent(t string, d *ocData) {
 		c.appendTo(block("text"), "text", d.Delta)
 	case "session.text.ended":
 		finish(block("text"), d.Text)
-	case "session.tool.input.started":
-		id := "oc:" + d.ID
-		c.tools[d.ID] = id
-		c.put(&Item{ID: id, Kind: "tool", Tool: ocToolName(d.Name), ToolID: d.ID, State: "streaming"})
-		c.setTool(ocToolName(d.Name), nil)
-	case "session.tool.input.delta":
-		if id := c.tools[d.ID]; id != "" {
-			c.appendTo(id, "input_raw", d.Delta)
-		}
-	case "session.tool.called":
-		id := c.tools[d.ID]
-		it := c.item(id)
-		if it == nil {
-			return
-		}
-		cp := *it
-		cp.Input, cp.InputRaw = ocInput(d.Input), ""
-		cp.State, cp.TS = "running", time.Now()
-		c.put(&cp)
-		c.setTool(cp.Tool, cp.Input)
-	case "session.tool.success", "session.tool.failed":
-		id := c.tools[d.ID]
-		it := c.item(id)
-		if it == nil {
-			return
-		}
-		cp := *it
-		var parts []string
-		for _, p := range d.Content {
-			if p.Type == "text" {
-				parts = append(parts, p.Text)
-			}
-		}
-		cp.Result = clip(strings.Join(parts, "\n"), maxResult)
-		cp.InputRaw = ""
-		cp.DurationMS = time.Since(it.TS).Milliseconds()
-		cp.State = "done"
-		if t == "session.tool.failed" {
-			cp.State = "error"
-			if cp.Result == "" {
-				cp.Result = ocError(d.Error)
-			}
-			if strings.Contains(strings.ToLower(cp.Result), "rejected") {
-				cp.State = "denied"
-			}
-		}
-		c.put(&cp)
-		c.showPicture(&cp)
+	case "session.tool.input.started", "session.tool.input.delta", "session.tool.called", "session.tool.progress", "session.tool.success", "session.tool.failed":
+		c.ocTool(t, d, "")
 	case "session.step.ended":
 		c.ocCost += d.Cost // nothing for the Go subscription
 		if d.Tokens != nil {
@@ -700,6 +660,78 @@ func (c *Chat) ocEvent(t string, d *ocData) {
 		c.emitMeta()
 	case "session.execution.succeeded", "session.execution.failed", "session.execution.interrupted":
 		c.ocTurnEnded(t, d)
+	}
+}
+
+// ocTool: a step begins, goes on or is over; with card it's a subagent's, shown there. Caller holds c.mu.
+func (c *Chat) ocTool(t string, d *ocData, card string) {
+	put := func(it *Item) {
+		if card != "" {
+			c.putStep(card, it)
+			return
+		}
+		c.put(it)
+		if it.State == "streaming" || it.State == "running" {
+			c.setTool(it.Tool, it.Input)
+		}
+	}
+	switch t {
+	case "session.tool.input.started":
+		id := "oc:" + d.ID
+		c.tools[d.ID] = id
+		put(&Item{ID: id, Kind: "tool", Tool: ocToolName(d.Name), ToolID: d.ID, State: "streaming"})
+	case "session.tool.input.delta":
+		if id := c.tools[d.ID]; id != "" {
+			c.appendTo(id, "input_raw", d.Delta)
+		}
+	case "session.tool.called":
+		id := c.tools[d.ID]
+		it := c.item(id)
+		if it == nil {
+			return
+		}
+		cp := *it
+		cp.Input, cp.InputRaw = ocInput(d.Input), ""
+		cp.State, cp.TS = "running", time.Now()
+		put(&cp)
+	case "session.tool.progress":
+		if it := c.item(c.tools[d.ID]); it != nil && it.Tool == "Task" && d.Metadata.Session != "" {
+			if c.oc.agents == nil {
+				c.oc.agents = map[string]string{}
+			}
+			c.oc.agents[d.Metadata.Session] = it.ID
+		}
+	case "session.tool.success", "session.tool.failed":
+		id := c.tools[d.ID]
+		it := c.item(id)
+		if it == nil {
+			return
+		}
+		cp := *it
+		var parts []string
+		for _, p := range d.Content {
+			if p.Type == "text" {
+				parts = append(parts, p.Text)
+			}
+		}
+		cp.Result = clip(strings.Join(parts, "\n"), maxResult)
+		cp.InputRaw = ""
+		cp.DurationMS = time.Since(it.TS).Milliseconds()
+		cp.State = "done"
+		if cp.Tool == "Task" && cp.Bg != nil && cp.Bg.Status == "running" {
+			cp.Result = "" // what OpenCode tells the model about it; the answer comes when there is one (ocHeard)
+		}
+		if t == "session.tool.failed" {
+			cp.State = "error"
+			if cp.Result == "" {
+				cp.Result = ocError(d.Error)
+			}
+			if strings.Contains(strings.ToLower(cp.Result), "rejected") {
+				cp.State = "denied"
+			}
+		}
+		put(&cp)
+		c.showPicture(&cp)
 	}
 }
 
