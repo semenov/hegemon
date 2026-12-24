@@ -41,10 +41,15 @@ enum TaskKey {
         return (icon, key, text * 0.25 * Fonts.scale, (Fonts.code(key).capHeight - Fonts.code(icon).capHeight) / 2)
     }
 
+    /// A hyphen a line can't end at (the user, Dec 24: a key was split in two); in both fonts it looks as the plain one.
+    /// Only in what's shown: `.taskMark` has the plain one for what's copied.
+    private static let hyphen = "\u{2011}"
+    private static func whole(_ key: String) -> String { key.replacingOccurrences(of: "-", with: hyphen) }
+
     /// The key by itself: a card's last line, a header.
     static func label(_ key: String, size: CGFloat) -> Text {
         let l = look(size)
-        return (Text(symbol).font(.code(l.icon)).kerning(l.gap).baselineOffset(l.lift) + Text(key).font(.code(l.key))).foregroundStyle(color)
+        return (Text(symbol).font(.code(l.icon)).kerning(l.gap).baselineOffset(l.lift) + Text(whole(key)).font(.code(l.key))).foregroundStyle(color)
     }
 
     /// Links the keys in a text for a text view. Not those in another link, nor inside a longer `code`
@@ -53,17 +58,20 @@ enum TaskKey {
         let all = NSRange(location: 0, length: s.length), l = look(size)
         for r in ranges(in: s.string).reversed() {
             var span = NSRange()
+            let key = (s.string as NSString).substring(with: r), dash = NSRange(location: r.location + 3, length: 1)
+            s.replaceCharacters(in: dash, with: hyphen)
+            s.addAttribute(.taskMark, value: "-", range: dash)
             if s.attribute(.link, at: r.location, effectiveRange: nil) != nil { continue }
             if s.attribute(.inlineCode, at: r.location, longestEffectiveRange: &span, in: all) != nil, span != r { continue }
             s.removeAttribute(.inlineCode, range: r)
             s.removeAttribute(.backgroundColor, range: r)
-            s.addAttributes([.link: url((s.string as NSString).substring(with: r)), .foregroundColor: UIColor(color),
+            s.addAttributes([.link: url(key), .foregroundColor: UIColor(color),
                              .font: Fonts.code(l.key)], range: r)
             var at = s.attributes(at: r.location, effectiveRange: nil)
             at[.font] = Fonts.code(l.icon)
             at[.kern] = l.gap
             at[.baselineOffset] = l.lift
-            at[.taskMark] = true
+            at[.taskMark] = ""
             s.insert(NSAttributedString(string: symbol, attributes: at), at: r.location)
         }
     }
@@ -82,7 +90,7 @@ enum TaskKey {
             let key = String(s[r])
             out = out + Text(AttributedString(a[done..<from]))
             if links {
-                var k = AttributedString(key)
+                var k = AttributedString(whole(key))
                 k.link = url(key)
                 k.foregroundColor = color
                 k.font = .code(look(size).key)
@@ -97,7 +105,7 @@ enum TaskKey {
 }
 
 extension NSAttributedString.Key {
-    /// The diamond before a task's key in a text view.
+    /// What's in a text view only to be seen, in a task's key; its value is the text it stands for.
     static let taskMark = NSAttributedString.Key("hegemon.taskMark")
 }
 

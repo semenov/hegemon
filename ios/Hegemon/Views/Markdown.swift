@@ -441,7 +441,7 @@ final class PlainCopyTextView: UITextView, UIGestureRecognizerDelegate {
 
     @objc private func tapCode(_ g: UITapGestureRecognizer) {
         guard let (range, rects) = codeSpan(at: g.location(in: self)), let text = attributedText else { return }
-        let code = (text.string as NSString).substring(with: range)
+        let code = Clipboard.clean(text.attributedSubstring(from: range)).string
         UIPasteboard.general.string = code
         Haptics.tap()
         Log.add("copied inline code, \(code.count) chars")
@@ -472,6 +472,13 @@ final class PlainCopyTextView: UITextView, UIGestureRecognizerDelegate {
         UIView.animate(withDuration: 0.3, delay: 0.7, options: []) { label.alpha = 0 } completion: { _ in label.removeFromSuperview() }
     }
 
+    /// The selection as the system takes it for Share, Look Up and Translate.
+    override func text(in range: UITextRange) -> String? {
+        guard selectedRange.length > 0, range == selectedTextRange, let full = attributedText,
+              NSMaxRange(selectedRange) <= full.length else { return super.text(in: range) }
+        return Clipboard.clean(full.attributedSubstring(from: selectedRange)).string
+    }
+
     override func copy(_ sender: Any?) {
         guard selectedRange.length > 0, let full = attributedText else { return super.copy(sender) }
         let (plain, html) = Clipboard.render(full.attributedSubstring(from: selectedRange))
@@ -488,12 +495,17 @@ extension NSAttributedString.Key {
 enum Clipboard {
     private enum Kind: Equatable { case para, bullet, number, heading(Int) }
 
-    static func render(_ marked: NSAttributedString) -> (plain: String, html: String) {
-        // Without the diamonds of the task keys.
+    /// Task keys as they're written: no diamond, a plain hyphen.
+    static func clean(_ marked: NSAttributedString) -> NSAttributedString {
         let s = NSMutableAttributedString(attributedString: marked)
         s.enumerateAttribute(.taskMark, in: NSRange(location: 0, length: s.length), options: .reverse) { v, r, _ in
-            if v != nil { s.deleteCharacters(in: r) }
+            if let plain = v as? String { s.replaceCharacters(in: r, with: plain) }
         }
+        return s
+    }
+
+    static func render(_ marked: NSAttributedString) -> (plain: String, html: String) {
+        let s = clean(marked)
         let ns = s.string as NSString
         var plain: [String] = []
         var html = "<meta charset=\"utf-8\">"
@@ -590,6 +602,7 @@ struct RichText: UIViewRepresentable {
     func makeUIView(context: Context) -> UITextView {
         let v = PlainCopyTextView()
         v.delegate = context.coordinator
+        v.textDragDelegate = context.coordinator
         v.isEditable = false
         v.isSelectable = true
         v.isScrollEnabled = false
@@ -669,7 +682,7 @@ struct CodeBlock: View {
 
 /// Links in prose: web addresses open as usual; a path (no scheme, or file://) is a file on the
 /// Mac, which comes over and opens in Quick Look; a task's key opens the task (TaskLinks.swift).
-final class LinkHandler: NSObject, UITextViewDelegate {
+final class LinkHandler: NSObject, UITextViewDelegate, UITextDragDelegate {
     var openMacFile: ((String) -> Void)?
     var taskLinks: TaskLinks?
     /// Sizes measured for the text shown, by the width offered (`RichText.hugs`).
@@ -689,6 +702,16 @@ final class LinkHandler: NSObject, UITextViewDelegate {
             UIAction(title: "Open the task", image: UIImage(systemName: "checklist")) { [taskLinks] _ in taskLinks?.tapped = key },
             UIAction(title: "Copy \(key)", image: UIImage(systemName: "doc.on.doc")) { _ in UIPasteboard.general.string = key },
         ]))
+    }
+
+    /// Text with a task's key in it is dragged as it's copied.
+    func textDraggableView(_ view: UIView & UITextDraggable, itemsForDrag request: UITextDragRequest) -> [UIDragItem] {
+        guard let v = view as? UITextView, let full = v.attributedText else { return request.suggestedItems }
+        let from = v.offset(from: v.beginningOfDocument, to: request.dragRange.start)
+        let r = NSRange(location: from, length: v.offset(from: request.dragRange.start, to: request.dragRange.end))
+        guard r.length > 0, NSMaxRange(r) <= full.length else { return request.suggestedItems }
+        let marked = full.attributedSubstring(from: r), plain = Clipboard.clean(marked).string
+        return plain == marked.string ? request.suggestedItems : [UIDragItem(itemProvider: NSItemProvider(object: plain as NSString))]
     }
 
     static func isMacFile(_ url: URL) -> Bool {

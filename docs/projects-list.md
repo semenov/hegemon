@@ -368,6 +368,10 @@
       the app icon's. Compared with ◇ and # in `tools/task-key-drafts/icons.jpg` (`-demoKeyIcon <character>`, Debug).
       The icon must be a character of the font: a picture (`NSTextAttachment`) in a text view crashed the app when a key was held (UIKit's drag
       code), and SwiftUI's Copy then left no plain text. The diamond carries `.taskMark`, and `Clipboard` leaves it out.
+      A key is never split between lines (the user, Dec 24): it's shown with U+2011 for its hyphen, also inside a longer `code`. `.taskMark`'s
+      value is what a character stands for ("" the diamond, "-" the hyphen), and `Clipboard.clean` puts it back for Copy, a tap on
+      code, Share, Look Up (`text(in:)`) and dragging. Anything new that reads a text view's text must go through it, and a UI test looks for
+      the key with U+2011 (`TaskLinks.shown`). `testWhole`, `testShare`.
     - `code` that is only the key is a link; a key inside a longer one (a command) isn't, a tap still copies it whole. Held: Open, Copy.
       Not links: tool cards' output, code blocks, thinking, cards.
     - Not in the chat's lists (another project's, or past the last 30 done): fetched, kept in `ChatModel.found`; an unfinished one is

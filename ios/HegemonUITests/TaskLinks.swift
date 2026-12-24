@@ -7,9 +7,12 @@ final class TaskLinks: XCTestCase {
 
     override func setUp() { continueAfterFailure = false }
 
+    /// With the hyphen a line can't end at.
+    private static func shown(_ key: String) -> String { key.replacingOccurrences(of: "-", with: "\u{2011}") }
+
     /// The lowest on the screen: one higher up may be under the header.
     private func link(_ key: String) -> XCUIElement {
-        let all = app.links.matching(NSPredicate(format: "label CONTAINS[c] %@", key))
+        let all = app.links.matching(NSPredicate(format: "label CONTAINS[c] %@", Self.shown(key)))
         _ = all.firstMatch.waitForExistence(timeout: 8)
         return all.allElementsBoundByIndex.max { $0.frame.minY < $1.frame.minY } ?? all.firstMatch
     }
@@ -45,7 +48,7 @@ final class TaskLinks: XCTestCase {
         XCTAssertTrue(app.buttons["tasks.open"].isHittable, "not in the chat")
         // One the app doesn't have; from its page on to others, and back step by step.
         open(link("hgm-oldabc"), "hgm-oldabc", "The oldest task")
-        let onPage = app.links.matching(NSPredicate(format: "label CONTAINS 'hgm-m2xf7c'"))
+        let onPage = app.links.matching(NSPredicate(format: "label CONTAINS %@", Self.shown("hgm-m2xf7c")))
         open(onPage.allElementsBoundByIndex.last { $0.isHittable } ?? onPage.firstMatch, "hgm-m2xf7c", "Своё хранилище", depth: 2)
         back()
         XCTAssertTrue(app.staticTexts["The oldest task"].firstMatch.isHittable, "not back on the page")
@@ -66,6 +69,62 @@ final class TaskLinks: XCTestCase {
         sleep(1)
         Tasks.shot(app, "link-menu")
         XCTAssertTrue(app.buttons["Copy hgm-r4wq8n"].waitForExistence(timeout: 3), "no menu")
+    }
+
+    /// No key is split between two lines: rows of growing length, in an answer, a table, a message and a task's text.
+    func testWhole() throws {
+        guard let chat = ProcessInfo.processInfo.environment["TOWER_CHAT"] else { throw XCTSkip("TOWER_CHAT not set") }
+        app = XCUIApplication()
+        app.launchArguments = ["-openChat", chat]
+        app.launch()
+        XCTAssertTrue(app.buttons["tasks.open"].waitForExistence(timeout: 20))
+        sleep(2)
+        func whole(_ least: Int) {
+            let keys = app.links.matching(NSPredicate(format: "label CONTAINS[c] %@", Self.shown("hgm-"))).allElementsBoundByIndex.map { ($0.label, $0.frame) }
+            print("KEYS", keys.map { "\($0.0) \(Int($0.1.width))x\(Int($0.1.height))" })
+            XCTAssertGreaterThanOrEqual(keys.count, least)
+            for (l, f) in keys { XCTAssertLessThan(f.height, 38, "\(l) is on two lines") }
+        }
+        whole(25)
+        app.swipeDown(velocity: .slow)
+        sleep(1)
+        Tasks.shot(app, "whole-message")
+        app.swipeDown()
+        sleep(1)
+        Tasks.shot(app, "whole-answer")
+        app.buttons["tasks.open"].tap()
+        let row = app.descendants(matching: .any).matching(identifier: "task.row").element(boundBy: 2)
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        sleep(1)
+        row.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["task.text"].waitForExistence(timeout: 5))
+        sleep(1)
+        Tasks.shot(app, "whole-text")
+    }
+
+    /// The selection holding a key goes to Share clean: TOWER_CHAT as above; `simctl pbpaste` then has what Share's Copy gave.
+    func testShare() throws {
+        guard let chat = ProcessInfo.processInfo.environment["TOWER_CHAT"] else { throw XCTSkip("TOWER_CHAT not set") }
+        app = XCUIApplication()
+        app.launchArguments = ["-openChat", chat]
+        app.launch()
+        XCTAssertTrue(app.buttons["tasks.open"].waitForExistence(timeout: 20))
+        sleep(2)
+        let mine = app.textViews.matching(NSPredicate(format: "value BEGINSWITH 'What about'")).firstMatch
+        let start = mine.coordinate(withNormalizedOffset: .zero)
+        start.withOffset(CGVector(dx: 70, dy: 12)).press(forDuration: 1.2)
+        sleep(1)
+        // The end handle, just after "about", to the end of the line.
+        start.withOffset(CGVector(dx: 101, dy: 24)).press(forDuration: 0.3, thenDragTo: start.withOffset(CGVector(dx: 290, dy: 14)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        sleep(1)
+        Tasks.shot(app, "share-selected")
+        let share = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Share'")).firstMatch
+        for _ in 0..<3 where !share.exists { app.descendants(matching: .any).matching(NSPredicate(format: "label IN {'Forward', 'Show more items'}")).firstMatch.tap(); sleep(1) }
+        share.tap()
+        sleep(3)
+        Tasks.shot(app, "share")
+        app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Copy'")).firstMatch.tap()
+        sleep(1)
     }
 
     /// The keys look the same everywhere: screenshots of the list, all tasks, a project's, a page and the chat;
@@ -116,11 +175,11 @@ final class TaskLinks: XCTestCase {
         app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 260, dy: site.midY - 61)).tap()
         Tasks.shot(app, "link-command")
         XCTAssertFalse(app.buttons["task.back"].waitForExistence(timeout: 1), "the command opened a task")
-        let mine = app.links.matching(NSPredicate(format: "label CONTAINS 'hgm-uuzmj6'")).allElementsBoundByIndex.min { $0.frame.minY < $1.frame.minY }!
+        let mine = app.links.matching(NSPredicate(format: "label CONTAINS %@", Self.shown("hgm-uuzmj6"))).allElementsBoundByIndex.min { $0.frame.minY < $1.frame.minY }!
         open(mine, "hgm-uuzmj6", "Сообщать Claude", depth: 3)
         back()
         open(link("hgm-oldabc"), "hgm-oldabc", "The oldest task")
-        let history = app.links.matching(NSPredicate(format: "label CONTAINS 'hgm-r4wq8n'")).allElementsBoundByIndex.max { $0.frame.minY < $1.frame.minY }!
+        let history = app.links.matching(NSPredicate(format: "label CONTAINS %@", Self.shown("hgm-r4wq8n"))).allElementsBoundByIndex.max { $0.frame.minY < $1.frame.minY }!
         open(history, "hgm-r4wq8n", "Напоминания на часах", depth: 2)
         back(); back()
         app.buttons["tasks.open"].tap()
