@@ -589,7 +589,24 @@ final class ItemBox: Identifiable {
 
     var visibleText: String {
         guard let t = item.text else { return "" }
-        return shown >= count ? t : String(t.prefix(shown))
+        return shown >= count ? t : Self.wholeLink(t, upTo: shown)
+    }
+
+    /// The first `n` characters, a link among the last of them drawn as one from its first letter:
+    /// `[report.pdf](/Users/…` would flash its brackets and path until the reveal is past them.
+    static func wholeLink(_ t: String, upTo n: Int) -> String {
+        let end = t.index(t.startIndex, offsetBy: n, limitedBy: t.endIndex) ?? t.endIndex
+        let head = t[..<end]
+        let line = head.lastIndex(of: "\n").map(head.index(after:)) ?? head.startIndex
+        guard let open = head[line...].lastIndex(of: "["),
+              let link = t[open...].prefixMatch(of: /\[([^\[\]\n]+)\]\((<[^>\n]*>|[^)\s]*)\)/), link.range.upperBound > end,
+              head[line..<open].filter({ $0 == "`" }).count % 2 == 0,
+              head[..<line].split(separator: "\n").filter({ $0.drop { $0 == " " }.hasPrefix("```") }).count % 2 == 0
+        else { return String(head) }
+        let before = head[..<open]
+        if before.hasSuffix("!") { return String(before.dropLast()) } // a picture: when it's whole
+        let label = link.output.1.prefix(n - t.distance(from: t.startIndex, to: open))
+        return before + "[" + label + "](" + link.output.2 + ")"
     }
 
     var revealing: Bool { shown < count }

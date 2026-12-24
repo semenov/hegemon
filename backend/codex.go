@@ -400,6 +400,7 @@ type cxChat struct {
 	runs   map[string]*cxRun // commands that run, by our item
 	asks   map[string]cxAsk  // open questions, by request id
 	reason map[string]int    // which part of its reasoning an item is at
+	raw    map[string]string // answers that are coming, as Codex writes them (codex_text.go)
 	signed bool              // the turn failed for want of a login
 	// How the thread was opened: a task's may next need another folder, or to write there (openPlace).
 	readOnly bool

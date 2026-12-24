@@ -14,7 +14,7 @@ final class MacFileLink: XCTestCase {
                 try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir).appendingPathComponent(name + ".png"))
             }
         }
-        let link = app.links.firstMatch
+        let link = env["TOWER_LINK"].map { app.links[$0].firstMatch } ?? app.links.firstMatch // TOWER_LINK: by its words
         XCTAssertTrue(link.waitForExistence(timeout: 20), app.debugDescription)
         sleep(3)
         shot("link0")

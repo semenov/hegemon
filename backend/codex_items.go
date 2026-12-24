@@ -183,7 +183,7 @@ func (c *Chat) cxEvent(method string, p *cxParams) {
 			c.cxCompleted(p.Item, p.TurnID)
 		}
 	case "item/agentMessage/delta":
-		c.appendTo(id, "text", p.Delta)
+		c.cxWrite(id, p.Delta)
 	case "item/reasoning/summaryTextDelta":
 		it := c.item(id)
 		if it == nil {
@@ -377,7 +377,8 @@ func (c *Chat) cxStarted(x *cxItem, turn string) {
 			c.cxTaken(*x.ClientID)
 		}
 	case "agentMessage":
-		c.put(&Item{ID: id, Kind: "text", State: "streaming", Text: x.Text})
+		c.put(&Item{ID: id, Kind: "text", State: "streaming"})
+		c.cxWrite(id, x.Text)
 		c.setStatus("writing", "")
 	case "reasoning":
 		c.put(&Item{ID: id, Kind: "thinking", State: "streaming"})
@@ -414,13 +415,19 @@ func (c *Chat) cxCompleted(x *cxItem, turn string) {
 		if x.Type == "reasoning" {
 			text = strings.Join(x.Summary, "\n\n")
 			delete(c.cx.reason, id)
+		} else {
+			if text == "" {
+				text = c.cx.raw[id]
+			}
+			text = cxShown(text, false)
+			delete(c.cx.raw, id)
 		}
 		it := c.item(id)
 		if it == nil {
 			it = &Item{ID: id, Kind: map[bool]string{true: "thinking", false: "text"}[x.Type == "reasoning"], TS: time.Now()}
 		}
 		cp := *it
-		if text != "" {
+		if text != "" || x.Type == "agentMessage" {
 			cp.Text = text
 		}
 		if strings.TrimSpace(cp.Text) == "" {
@@ -590,6 +597,7 @@ func (c *Chat) cxTurnEnded(p *cxParams) {
 		c.cx.turn = "" // else a message has begun the next one already
 	}
 	c.cxLeave(p.Turn.ID, stopped)
+	c.cxCutShort()
 	c.finishOpenItems("interrupted")
 	c.cx.asks = map[string]cxAsk{}
 	if stopped {

@@ -100,6 +100,8 @@
 - Files linked in answers (`[name](path)`) open in Quick Look, except Markdown: `MarkdownDoc`
   (MacFiles.swift) shows it as answers are, with soft line breaks (`MD.parse(softBreaks:)`;
   answers keep theirs, Claude puts them there on purpose).
+  While an answer types itself out, a link shows as one from its first letter (`ItemBox.wholeLink`): its brackets and path flashed.
+  In the list's preview a link is its name (`summary`, chat.go).
 
 ## Things that bit us (don't undo them)
 

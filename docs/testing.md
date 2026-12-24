@@ -39,7 +39,7 @@ adds them), `ChatMenu` (on the phone opens the limits from the ring, then the se
 chat's Claude session; `TEST_RUNNER_TOWER_NO_RESET=1` stops after the panel), `ComposerMenu`
 (the panel's Files button opens the file picker), `ViewerGestures`, `SavePicture` (opens the first picture in an answer, `![alt](path)`, and saves it to the
 library), `MacFileLink` (opens a tool card's picture, then taps the last answer's first link to a
-file on the Mac, `[name](path)`, and waits for Quick Look, or Tower's own `MarkdownDoc` for `.md`), `WriteCard` (opens the last Write card and
+file on the Mac, `[name](path)`, and waits for Quick Look, or Tower's own `MarkdownDoc` for `.md`; `TEST_RUNNER_TOWER_LINK=<its words>` taps that link instead), `WriteCard` (opens the last Write card and
 scrolls it into view), `PushTap` (with `TEST_RUNNER_TOWER_SHOTS`: writes `push-a|b|c` there, and the shell answers each
 with `xcrun simctl push`: the open chat's push hidden, another's shown, a tap from the home
 screen opens the chat), `StatusBarTap` (taps the status bar: the chat must not jump to its first message; `NoScrollToTop` turns that off, the user asked), `ModelMenu` (opens the composer's model menu, picks Sonnet, checks there is no "More models"), `CompactFold` (scrolls a compacted chat to the top, opens the summary, unfolds the earlier

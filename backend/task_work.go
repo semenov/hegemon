@@ -255,6 +255,9 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 	if bg > 0 {
 		return "", fmt.Errorf("%d background task(s) of this session still run, and it closes after the report: wait for them, or stop what isn't needed, then report", bg)
 	}
+	if isCX(c.todos[i].Model) {
+		req.Text = cxShown(req.Text, false)
+	}
 	c.setJob(id, func(j *Job) { j.Report, j.Said = how, clipReport(req.Text, maxReport) })
 	return "Noted. End your turn now with one short sentence.", nil
 }

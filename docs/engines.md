@@ -126,6 +126,13 @@ codex-cli 0.153.4, the tasks with 0.180.0, which the chats pass on too.
 - Off, as for OpenRouter: handing out work as tasks from a Codex chat (not told of it), the default model in the settings (Claude's only).
   Not shown: subagents' steps. MCP forms and links are declined. The compact's summary isn't on the Mac with the real model (OpenAI
   encrypts it): the card says so, and a handoff then takes the messages from before that compact too.
+- **Marks for its desktop app** (`codex_text.go`, hgm-cjrax7): the skills Codex brings demand `:codex-file-citation{path="…" purpose="output"}`
+  for a file it made (`source` with `page_number`, `slide_number`, `sheet`, `range`, `label` for a place in one). `cxShown` makes it an
+  ordinary link, `[deck.pptx (slide 3)](/path)`, as the text comes in, so the app, previews, pushes, Copy and a handoff know nothing of it; a mark
+  not yet whole is held back (`c.cx.raw` keeps what Codex wrote). Saved answers are redone on load (`restore`), a Codex task's report when it's given.
+  Also: `::codex-inline-vis{file=…}` → a link, any other `codex-*` with a path too, `::code-comment` → its text and place, `【F:a.go†L3】`, the desktop's
+  buttons (`::git-commit{…}`, `cxHidden`) → nothing. In code, and as `{...}`, they stay: there they're talked about. The names are from
+  `/Applications/ChatGPT.app/Contents/Resources/app.asar` (search it for `codex-file-citation`): look there again when a new one shows up.
 - Codex writes each new folder into `~/.codex/config.toml` as trusted by itself.
 - Checked with the real model (GPT-5.6 Luna, Dec 24, after a new login): an edit, a commit through the card, a picture, a secret,
   compact, to Claude and back with code words from both. The account is on ChatGPT's free plan: one window of 30 days instead of 5 hours and a

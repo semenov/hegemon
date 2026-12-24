@@ -297,6 +297,9 @@ func (c *Chat) restore(items []*Item) {
 	}
 	for i, it := range items {
 		it.nameCommand() // again each time: the names get better
+		if it.Kind == "text" && strings.HasPrefix(it.ID, cxItemID("")) {
+			it.Text = cxShown(it.Text, false) // saved before Dec 24 as Codex wrote it
+		}
 		// Whatever was in flight when tower stopped is over now.
 		switch {
 		case it.Kind == "user" && it.State == "queued" && i < answered:
@@ -639,6 +642,7 @@ func (c *Chat) summary() Summary {
 			p := it.Text
 			if it.Kind == "text" {
 				p, _ = splitReplies(p)
+				p = mdLink.ReplaceAllString(p, "$1") // a link is its name, not a path
 			}
 			if it.Kind == "user" {
 				p = "You: " + p
