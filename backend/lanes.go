@@ -61,6 +61,12 @@ func (c *Chat) nextIn(aside bool) int {
 	if c.full(aside) {
 		return -1
 	}
+	return c.pick(aside, nil)
+}
+
+// pick is nextIn without asking whether there's room; ok, if given, says which of those that start by
+// themselves can. Caller holds c.mu.
+func (c *Chat) pick(aside bool, ok func(Todo) bool) int {
 	// One that goes alone waits for the others to end, and nothing overtakes it, or it might never start.
 	alone := func(i int) int {
 		if c.todos[i].Alone && !aside && c.auto().Two && c.doing(false) > 0 {
@@ -77,12 +83,12 @@ func (c *Chat) nextIn(aside bool) int {
 			return alone(i)
 		}
 	}
-	if c.auto().Paused || c.meta.Engine != "" {
+	if c.auto().Paused || c.meta.Engine == "opencode" {
 		return -1
 	}
 	for i, t := range c.todos {
 		// One that continues the task before it waits for that, also where that one waits for Start.
-		if t.Auto && (!t.Follows || t.Ready || i == 0 && t.After == "") && free(i) {
+		if t.Auto && (!t.Follows || t.Ready || i == 0 && t.After == "") && free(i) && (ok == nil || ok(t)) {
 			return alone(i)
 		}
 	}
@@ -160,6 +166,13 @@ func (c *Chat) bindNext(i int) {
 	}
 }
 
+func byCodex(t Todo) string {
+	if isCX(t.Model) {
+		return " (done by Codex)"
+	}
+	return ""
+}
+
 // reads is how a task that changes nothing is marked for Claude.
 func reads(t Todo) string {
 	if t.ReadOnly {
@@ -216,6 +229,10 @@ func guarded(dir, bin string, args []string) (string, []string, error) {
 // as needed: able to write to the project or not, in that copy or folder. No lock held.
 func (r *Chat) endRoom(needed func(p *claudeProc) bool) {
 	r.mu.Lock()
+	if r.cx.srv != nil && !needed(&claudeProc{readOnly: r.cx.readOnly, copy: r.cx.copy}) {
+		r.cxClose()
+		r.emitState()
+	}
 	p := r.proc
 	if p == nil || needed(p) {
 		r.mu.Unlock()
@@ -267,7 +284,7 @@ func (c *Chat) openPlace(r *Chat, t Todo, j Job) (*workplace, error) {
 	defer r.mu.Unlock()
 	from := r.projectDir()
 	r.meta.ReadOnly, r.meta.Copy = j.Aside, j.Copy
-	if r.meta.Started {
+	if r.meta.Started && r.meta.Engine == "" { // Codex takes the new folder with the thread
 		moveSession(r.session(), from, r.projectDir())
 	}
 	r.scheduleSave()
@@ -278,13 +295,16 @@ func (c *Chat) openPlace(r *Chat, t Todo, j Job) (*workplace, error) {
 
 // rulesFor is the rules that go with a task; w: the copy it works in.
 func rulesFor(t Todo, w *workplace) string {
+	rules := autoRules
 	if t.ReadOnly {
-		return readRules
+		rules = readRules
+	} else if w != nil && w.Dir != "" {
+		rules = copyRules(*w)
 	}
-	if w != nil && w.Dir != "" {
-		return copyRules(*w)
+	if isCX(t.Model) {
+		return cxRules(rules)
 	}
-	return autoRules
+	return rules
 }
 
 const readRules = `This session does one of the user's tasks, one that changes nothing in the project: to look into something, find a cause, compare, work out a plan. It's done by itself, beside other tasks, while the user is busy with something else or asleep; then they come and read. Nobody answers questions or permission requests here while you work.

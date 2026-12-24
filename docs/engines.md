@@ -95,15 +95,16 @@
 
 ## Codex
 
-The third engine (task hgm-n6z849, Dec 24): chats only, the first step. `backend/codex.go` (the server, a chat's thread,
-sending, models, limits), `codex_items.go` (events → items, permission cards). Built with codex-cli 0.153.4.
+The third engine (Dec 24): chats (hgm-n6z849), then tasks (hgm-zhdx96, "Tasks on Codex" below). `backend/codex.go` (the server,
+a chat's thread, sending, models, limits), `codex_items.go` (events → items, permission cards), `codex_tasks.go`. Built with
+codex-cli 0.153.4, the tasks with 0.180.0, which the chats pass on too.
 
 - One `codex app-server` for all Codex chats (JSON-RPC, a line each, on stdio), started when needed, ended after an hour
   idle. A chat is a thread (`meta.engine: "codex"`, `meta.session` its id), a model value is `cx:<id>`. The models are
   Codex's own list (`codex-models.json`, every 6 hours; it lists them signed out too). The app tells the three by `Engine`.
-- **Permissions are Codex's own sandbox, no gate**: it reads everywhere, writes in the project's folder and tmp, no
+- **Permissions in a chat are Codex's own sandbox, no gate** (a task's are below): it reads everywhere, writes in the project's folder and tmp, no
   network. For more it asks (`on-request`, reviewer the user), and that is a card on the phone, "Codex wants to", with its reason.
-  `.git` is read-only in the sandbox, so every commit asks. No "always allow", and not its `auto_review`: a later decision.
+  `.git` is read-only in the sandbox, so every commit asks. No "always allow", and not its `auto_review`, which is for tasks.
   The real model first tried a commit without asking, so the instructions tell it to ask at once. A command the
   sandbox stopped may have no item from Codex, so no card in the chat (seen with the stand-in; with the real model it came as
   "Command denied by sandbox"); one our hook refused has none.
@@ -115,20 +116,48 @@ sending, models, limits), `codex_items.go` (events → items, permission cards).
   read through `project_doc_fallback_filenames`, `~/.claude/CLAUDE.md` is put into the instructions.
 - `turn/start` during a turn steers it; taken is a `userMessage` with our `clientId`. One queued when the turn is interrupted is
   lost, so `cxResend` sends it again. `turn/interrupt` leaves commands running: we end them. A command that outlives its turn goes on as a
-  background one with Stop, but **Codex isn't woken when it ends**.
-- `hegemon secret` works in the sandbox (its folder is writable), the commands that talk to the server's socket
-  (`hegemon projects`...) don't without a permission.
+  background one with Stop, but **Codex isn't woken when it ends** (in a task our server tells it, `cxWake`).
+- `hegemon secret` works in the sandbox (its folder is writable), the commands that ask the server too, by mail: the
+  sandbox closes our socket with the network, so the question goes as a file into `state/mail` (`HEGEMON_MAIL`, `askLocal`, `serveMail`).
 - Limits: `account/rateLimits/read` after each turn, `codex-limits.json`, sent with the list (`codex`): the ring in a Codex chat, its panel,
   and a section of the list's limits. No money: Codex names no price.
 - Signed out: `codex login status` says "Logged in" even when the token can't be refreshed (Dec 24). A 401 becomes "Codex is
   signed out: run `codex login`…", and the server is started anew for the next message, since it keeps the login it began with.
-- Off, as for OpenRouter: tasks (queue, autostart, handing out work), the default model in the settings (Claude's only).
+- Off, as for OpenRouter: handing out work as tasks from a Codex chat (not told of it), the default model in the settings (Claude's only).
   Not shown: subagents' steps. MCP forms and links are declined. The compact's summary isn't on the Mac with the real model (OpenAI
   encrypts it): the card says so, and a handoff then takes the messages from before that compact too.
 - Codex writes each new folder into `~/.codex/config.toml` as trusted by itself.
 - Checked with the real model (GPT-5.6 Luna, Dec 24, after a new login): an edit, a commit through the card, a picture, a secret,
   compact, to Claude and back with code words from both. The account is on ChatGPT's free plan: one window of 30 days instead of 5 hours and a
   week, so its ring counts that one. To try it again use a scratch project, then take its `[projects…]` lines out of `~/.codex/config.toml` and its threads out (`thread/delete`).
+
+### Tasks on Codex
+
+The user asked for them on Dec 24. Claude stays the default; a task's `model` is "" or `cx:<id>`.
+
+- **Choosing**: "Who does it" on the task's page until it starts (`PATCH todos {id, model}`), or by a word in the project's chat: Claude
+  adds with `hegemon task add --codex` (`--claude`; the first model of Codex's list). `--after` takes the engine of the one it continues.
+  A task begun on one engine goes to the other with its conversation, as a chat does. Cards say "Codex".
+- **The network is open in tasks** (the user, Dec 24: "of course it's needed"), as Claude's have it; in chats it's closed. So a direct
+  call to a service isn't reviewed by anyone: what holds it is the rules of every task (nothing paid, irreversible or public that it
+  doesn't ask for), as with Claude.
+- **What the sandbox doesn't allow, Codex's `auto_review` decides**: a second model of OpenAI's looks at the step. `.git` stays closed for writing
+  (hooks in it would run outside), so each commit and push goes through it, 2-4 s; tools with a sandbox of their own (xcodebuild), too.
+  It isn't counted in the limits. A refusal is a card in the task's session with its reason; after three in a row Codex ends the turn, which
+  is an error for us. Its policy is OpenAI's, we don't replace it. The caches of the build tools are writable (`cxCaches`).
+- **"Changes no files"** is a permission profile of ours, `hegemon-read`: reads all, writes only tmp, caches, secrets and mail; asks for nothing.
+- **Limits are each engine's own** (`limitOf`): one used up holds only its tasks, and one that waits for it gives its place to the other's (`givesWay`),
+  with its uncommitted work left in the folder. Signed out, a Codex task fails at once with what to run, and the queue goes on.
+- The queue runs in a project whose chat is on Codex; only an OpenRouter chat still holds it.
+- After an error the first try again comes in 30 s, not 5 minutes. "failed to load workspace requirements" stayed with the loaded thread
+  (twice in one, while others in the same server went on), and was gone once it was loaded anew: so it's let go of before the next try.
+- Checked with the real model (GPT-5.6 Luna): steps and a report; a question, the answer, on in the same session; no files changed; commit and push to a
+  git server; pip and npm; two at once in copies with merge, land and push; the server stopped midway; Stop. GitHub with the Mac's login
+  from the same sandbox: `git push --dry-run`.
+- Worse than with Claude: the review's seconds, and it may refuse; no descriptions on commands, so steps read as shell; subagents' steps not shown.
+- `TOWER_CODEX=1 go test -race -run TestCodexTask` with the stand-in (it answers as the reviewer: no to a command with DENY); without Codex `TestCodexLimitQueue`,
+  `TestCodexGivesWay`, `TestCodexTaskSignedOut`, `TestTaskChangesEngine`, `TestMail`. `TaskEngine` (UI) picks it on a page (`stage-tasks.py`, `TOWER_RU=1`).
+  `TOWER_SEND_CALL='POST /api/chats/<id>/answertodo {…}'` with `TestSend` makes any request.
 
 ### Codex, trying it
 

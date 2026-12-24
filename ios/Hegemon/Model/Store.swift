@@ -1053,6 +1053,16 @@ final class ChatModel: Identifiable {
         return await todoCall("PATCH", "todos", ["id": todo, "alone": on])
     }
 
+    /// What does it: "" is Claude, or one of Codex's models.
+    func setTodoModel(_ todo: String, _ model: String) async -> String? {
+        Haptics.tap()
+        let i = todos.firstIndex { $0.id == todo }, was = i.flatMap { todos[$0].model }
+        if let i { todos[i].model = model }
+        let e = await todoCall("PATCH", "todos", ["id": todo, "model": model])
+        if e != nil, let i = todos.firstIndex(where: { $0.id == todo }) { todos[i].model = was }
+        return e
+    }
+
     /// Two of the project's tasks at once, or one after another.
     func setTwo(_ on: Bool) async -> String? {
         Haptics.tap()

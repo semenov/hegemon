@@ -222,6 +222,7 @@
   - The app: a line for each in the project's row (the row grows by a line for each beyond the first), each with a Stop of its own on its page and
     in its session. `TestAside*`, `TestGuard`, `TestAutoFromBefore`; `AsideTasks` in the simulator.
 
+- Who does a task (Dec 24): Claude, or a model of Codex's picked on its page (`Todo.Model`, `hegemon task add --codex`): `docs/engines.md`, "Tasks on Codex".
 - Two at once (`backend/copies.go`, Dec 24, step 2 of the same plan): with the switch "Two at once" in the project's tasks (`Auto.Two`, off by
   default), tasks that change files go two at a time, each in a copy of the project. Agreed with the user: two copies for good, used in
   turn, so builds stay warm; the task's own Claude merges, one at a time; installs only from main; not for projects without git

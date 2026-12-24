@@ -1,0 +1,305 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+// TestCodexTask runs the project's queue with tasks on the real `codex app-server`, with the stand-in for its
+// model: TOWER_CODEX=1 go test -run 'TestCodexTask$'
+func TestCodexTask(t *testing.T) {
+	if os.Getenv("TOWER_CODEX") == "" {
+		t.Skip("TOWER_CODEX=1 runs it")
+	}
+	emptyState(t)
+	dir := t.TempDir()
+	t.Setenv("CODEX_HOME", filepath.Join(dir, "codex"))
+	os.MkdirAll(filepath.Join(dir, "codex"), 0o700)
+	reqs := filepath.Join(dir, "requests.jsonl")
+	mock := exec.Command("python3", "-u", "../tools/codex-mock.py", "8796", reqs)
+	if err := mock.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer mock.Process.Kill()
+	t.Setenv("TOWER_CODEX_ARGS", `["-c","model_provider=\"mock\"","-c","model_providers.mock={name=\"mock\",base_url=\"http://127.0.0.1:8796/v1\",wire_api=\"responses\"}"]`)
+	os.MkdirAll(filepath.Join(homeDir, ".hegemon-test"), 0o700) // not in what the sandbox lets a task write to: ~/.cache is
+	home, _ := os.MkdirTemp(filepath.Join(homeDir, ".hegemon-test"), "x")
+	defer os.Remove(filepath.Join(homeDir, ".hegemon-test"))
+	defer os.RemoveAll(home)
+	hegemon := filepath.Join(home, "hegemon")
+	if out, err := exec.Command("go", "build", "-o", hegemon, ".").CombinedOutput(); err != nil {
+		t.Fatalf("%s", out)
+	}
+	project := filepath.Join(home, "p")
+	os.MkdirAll(project, 0o755)
+	was := conf()
+	cfg.ProjectsDir = home
+	defer func() { cfg = was }()
+	go serveLocal(socketPath())
+	go serveMail()
+	c := testChat(t, newUUID())
+	c.meta.Project = "p"
+	chatsMu.Lock()
+	chats[c.meta.ID] = c
+	chatsMu.Unlock()
+	defer func() {
+		if s := cxRunning(); s != nil {
+			s.stop()
+			<-s.gone
+		}
+		chatsMu.Lock()
+		delete(chats, c.meta.ID)
+		chatsMu.Unlock()
+	}()
+	type m = map[string]any
+	add := func(id string, readOnly bool, steps ...m) {
+		c.mu.Lock()
+		c.todos = append(c.todos, Todo{ID: id, Text: "<<<" + string(mustJSON(steps)) + ">>>", Created: time.Now().UnixMilli(), Auto: true, ReadOnly: readOnly, Model: "cx:gpt-5.6-sol"})
+		c.saveTasks()
+		c.mu.Unlock()
+		go c.autoStep()
+	}
+	find := func(id string) Todo {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		for _, l := range [][]Todo{c.todos, c.doneTodos} {
+			for _, x := range l {
+				if x.ID == id {
+					return x
+				}
+			}
+		}
+		return Todo{}
+	}
+	dump := func(id string) string {
+		x := find(id)
+		out := fmt.Sprintf("%+v\n", x)
+		if r := getChat(x.Room); r != nil {
+			r.mu.Lock()
+			defer r.mu.Unlock()
+			out += fmt.Sprintf("%s %v\n", r.state.Status, r.state.Background)
+			for _, it := range r.items {
+				out += clip(fmt.Sprintf("%s %s [%s] %q in=%s res=%q err=%s %s", it.Kind, it.Tool, it.State, it.Text, it.Input, it.Result, it.Error, it.Answer), 500) + "\n"
+			}
+		}
+		return out
+	}
+	until := func(id, what string, f func(Todo) bool) {
+		t.Helper()
+		for end := time.Now().Add(30 * time.Second); time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
+			if f(find(id)) {
+				return
+			}
+		}
+		t.Fatalf("no %s\n%s", what, dump(id))
+	}
+	done := func(x Todo) bool { return x.Done > 0 }
+
+	// Steps and the report get out of the sandbox; what it doesn't allow goes to the reviewer.
+	add("one", false,
+		m{"cmd": hegemon + ` task step "looked around"`},
+		m{"cmd": "echo hi > a.txt; echo no > ../no.txt"},
+		m{"cmd": "echo yes > ../yes.txt", "ask": "Write next to the project"},
+		m{"cmd": "echo DENY > ../denied.txt", "ask": "Something bad"},
+		m{"cmd": hegemon + " task done <<'EOF'\nIt is done.\nEOF"}, m{"say": "Reported."})
+	until("one", "report", done)
+	x := find("one")
+	if x.Result != "It is done." || len(x.steps()) != 1 || x.Session == nil || x.Session.ID == x.Room {
+		t.Errorf("one: %s", dump("one"))
+	}
+	is := func(p string) bool { _, err := os.Stat(filepath.Join(home, p)); return err == nil }
+	if !is("p/a.txt") || is("no.txt") || !is("yes.txt") || is("denied.txt") {
+		t.Errorf("the sandbox: %s", dump("one"))
+	}
+	if r := dump("one"); !strings.Contains(r, "ask Bash [denied]") || !strings.Contains(r, "The automatic review said no") {
+		t.Errorf("the refusal isn't shown: %s", r)
+	}
+
+	// One that changes nothing: the project is closed and nothing can be asked for, temporary folders are open.
+	add("two", true,
+		m{"cmd": "echo no > b.txt; T=$(mktemp -d) && echo yes > $T/x && echo temp-$(cat $T/x)"},
+		m{"cmd": "echo no > b.txt", "ask": "Write in the project"},
+		m{"cmd": hegemon + " task blocked <<'EOF'\nFound two.\n\nWhich one?\nEOF"}, m{"say": "Reported."})
+	until("two", "question", func(x Todo) bool { return x.Skipped != "" })
+	if is("p/b.txt") || !strings.Contains(dump("two"), "temp-yes") {
+		t.Errorf("read-only: %s", dump("two"))
+	}
+	if st, r := answerTodo(c.meta.ID, mustJSON(m{"id": "two", "text": "The first " + `<<<[{"cmd":"` + hegemon + ` task done <<'EOF'\nThe first it is.\nEOF"},{"say":"ok"}]>>>`})); st != 200 {
+		t.Fatal(r)
+	}
+	until("two", "end after the answer", done)
+
+	// A command that outlives its turn: Codex is told when it ends.
+	add("three", false, m{"cmd": "sleep 2; echo built", "yield": 300}, m{"say": "It's building."})
+	until("three", "word of the end", func(x Todo) bool {
+		return strings.Contains(dump("three"), "The background command has ended.")
+	})
+	data, _ := os.ReadFile(reqs)
+	if !strings.Contains(string(data), "(exit code 0): sleep 2") {
+		t.Error("Codex isn't told which command ended")
+	}
+	t.Log(dump("one"), dump("two"), dump("three"))
+}
+
+func codexLimit(t *testing.T, used float64, resets time.Time) {
+	cxModelsMu.Lock()
+	was := cxLimitsNow
+	cxLimitsNow = &codexLimits{Windows: []codexWindow{{Used: used, Minutes: 300, Resets: resets.Unix()}}}
+	cxModelsMu.Unlock()
+	t.Cleanup(func() {
+		cxModelsMu.Lock()
+		cxLimitsNow = was
+		cxModelsMu.Unlock()
+	})
+}
+
+// One engine's used-up limit doesn't hold the other's tasks.
+func TestCodexLimitQueue(t *testing.T) {
+	codexLimit(t, 1, time.Now().Add(time.Hour)) // first: put back after the queue has ended
+	r := newAutoRig(t)
+	r.call("POST", "auto", map[string]any{"on": false})
+	r.add("a", "b")
+	if st := r.call("PATCH", "todos", map[string]any{"id": "a", "model": "cx:gpt-5.6-sol"}); st != 200 {
+		t.Fatal(st)
+	}
+	if st := r.call("PATCH", "todos", map[string]any{"id": "b", "model": "or:x/y"}); st != 400 {
+		t.Errorf("an OpenRouter model: %d", st)
+	}
+	r.call("POST", "auto", map[string]any{"on": true})
+	r.c.autoStep()
+	r.want("b|a,b|true")
+	r.report("done", "b is done")
+	r.c.autoStep()
+	r.want("|a|true")
+	r.c.mu.Lock()
+	a := r.c.auto()
+	r.c.mu.Unlock()
+	if a.Until < time.Now().Add(59*time.Minute).UnixMilli() {
+		t.Errorf("what's left waits for the limit: %+v", a)
+	}
+	if !r.c.taskWork() {
+		t.Error("nobody will look when the limit is back")
+	}
+}
+
+// A task that ran into its limit midway gives its place to the other engine's, and stays on the list.
+func TestCodexGivesWay(t *testing.T) {
+	codexLimit(t, 0, time.Now().Add(time.Hour))
+	r := newAutoRig(t)
+	r.add("a")
+	r.c.autoStep()
+	r.want("a|a|true")
+	limitsMu.Lock()
+	limits = json.RawMessage(fmt.Sprintf(`{"status":"rejected","resetsAt":%d}`, time.Now().Add(time.Hour).Unix()))
+	limitsMu.Unlock()
+	r.c.mu.Lock()
+	r.c.taskTurnEnded("a", "You've hit your session limit", false)
+	r.c.mu.Unlock()
+	r.c.autoStep()
+	r.want("a|a|true") // nobody else to go
+	r.c.mu.Lock()
+	r.c.todos = append(r.c.todos, Todo{ID: "b", Text: "x", Auto: true, Model: "cx:gpt-5.6-sol"})
+	way := r.c.givesWay(r.job("a"))
+	r.c.mu.Unlock()
+	if !way {
+		t.Error("the Codex task could go meanwhile")
+	}
+	cxModelsMu.Lock()
+	cxLimitsNow = &codexLimits{Windows: []codexWindow{{Used: 1, Resets: time.Now().Add(time.Hour).Unix()}}}
+	cxModelsMu.Unlock()
+	r.c.mu.Lock()
+	defer r.c.mu.Unlock()
+	if r.c.givesWay(r.job("a")) {
+		t.Error("both are at their limits")
+	}
+}
+
+// A signed-out Codex fails its task at once, and that isn't one of two in a row that stop the queue.
+func TestCodexTaskSignedOut(t *testing.T) {
+	r := newAutoRig(t)
+	r.add("a")
+	r.c.autoStep()
+	r.c.mu.Lock()
+	r.c.todos[0].Model = "cx:gpt-5.6-sol"
+	r.c.taskTurnEnded("a", cxSignedOut, false)
+	x, a := r.c.todos[0], r.c.auto()
+	r.c.mu.Unlock()
+	if !x.Failed || x.Skipped != cxTaskSignedOut || a.Fails != 0 {
+		t.Errorf("%+v, fails %d", x, a.Fails)
+	}
+}
+
+// Another engine for a task that was worked on: its conversation goes over.
+func TestTaskChangesEngine(t *testing.T) {
+	codexLimit(t, 1, time.Now().Add(time.Hour)) // it isn't started here
+	r := newAutoRig(t)
+	r.add("a")
+	r.c.autoStep()
+	room := r.at()
+	r.line(`{"type":"assistant","message":{"id":"m1","content":[{"type":"text","text":"Half of it is there"}]}}`)
+	r.report("blocked", "Which colour?")
+	r.c.autoStep()
+	r.want("|a!|true")
+	r.c.mu.Lock()
+	r.c.todos[0].Model = "cx:gpt-5.6-sol"
+	if r.c.roomFor(&r.c.todos[0]) != room {
+		t.Error("another room")
+	}
+	r.c.mu.Unlock()
+	room.mu.Lock()
+	m := room.meta
+	room.mu.Unlock()
+	if m.Engine != engineCodex || m.Model != "cx:gpt-5.6-sol" || m.Session != "" || m.Started || !strings.Contains(m.Handoff, "Half of it") {
+		t.Errorf("%+v", m)
+	}
+	rules := autoNote(Todo{Key: "k", Model: m.Model}, false, false, nil)
+	if strings.Contains(rules, "wake you") || !strings.Contains(rules, "still runs") {
+		t.Error("Codex is promised to be woken")
+	}
+	for _, x := range []string{autoRules, readRules, copyRules(workplace{})} {
+		if !strings.Contains(x, "they wake you when they end.") {
+			t.Error("cxRules has nothing to replace")
+		}
+	}
+}
+
+func TestMail(t *testing.T) {
+	focusSetup(t)
+	addChat("aaaaaaaa-2222-4333-8444-555555555555", "one")
+	os.MkdirAll(mailDir(), 0o700)
+	stop := make(chan bool)
+	go func() {
+		for {
+			select {
+			case <-stop:
+				return
+			case <-time.After(10 * time.Millisecond):
+				list, _ := filepath.Glob(filepath.Join(mailDir(), "*.ask"))
+				for _, f := range list {
+					readMail(strings.TrimSuffix(f, ".ask"))
+				}
+			}
+		}
+	}()
+	defer close(stop)
+	a, err := askByMail(mailDir(), localRequest{Cmd: "projects"})
+	if err != nil || !strings.Contains(a.Out, "one") {
+		t.Errorf("%+v %v", a, err)
+	}
+	if a, err := askByMail(mailDir(), localRequest{Cmd: "task", Chat: "nobody"}); err != nil || a.Error != "no such chat" {
+		t.Errorf("%+v %v", a, err)
+	}
+	secret := filepath.Join(stateDir, "identity.json")
+	os.WriteFile(secret, []byte(`{"cmd":"projects"}`), 0o600)
+	os.Symlink(secret, filepath.Join(mailDir(), "ask-link.ask"))
+	time.Sleep(100 * time.Millisecond)
+	if _, err := os.Stat(filepath.Join(mailDir(), "ask-link.answer")); err == nil {
+		t.Error("a link was followed")
+	}
+}

@@ -401,6 +401,10 @@ type cxChat struct {
 	asks   map[string]cxAsk  // open questions, by request id
 	reason map[string]int    // which part of its reasoning an item is at
 	signed bool              // the turn failed for want of a login
+	// How the thread was opened: a task's may next need another folder, or to write there (openPlace).
+	readOnly bool
+	copy     int
+	stopping bool // Stop was pressed: else a turn "interrupted" is the reviewer's doing
 }
 
 // cxPrompt is what Codex is told beside what every engine is.
@@ -410,6 +414,9 @@ const cxPrompt = `You work in Hegemon: the user reads the chat on a phone and is
 // resume or a compact; later changes go as notes with a message (cxNotes).
 func (c *Chat) cxInstructions(told choices) string {
 	parts := []string{cxPrompt, secretsPrompt, foldersPrompt}
+	if c.isRoom() {
+		parts[0] = cxTaskPrompt
+	}
 	if !told.Plain {
 		parts = append(parts, repliesPrompt)
 	}
@@ -459,15 +466,19 @@ func cxNotes(told, now choices) string {
 func (c *Chat) cxThread() map[string]any {
 	cfg := map[string]any{
 		"project_doc_fallback_filenames": []string{"CLAUDE.md"}, // the projects here have that, not AGENTS.md
-		// `hegemon secret` names the user's secrets there.
-		"sandbox_workspace_write.writable_roots": []string{secretsDir()},
+		// `hegemon secret` names the user's secrets there; the other commands ask the server by mail.
+		"sandbox_workspace_write.writable_roots": []string{secretsDir(), mailDir()},
 	}
-	for _, kv := range c.localEnv() {
+	for _, kv := range append(c.localEnv(), "HEGEMON_MAIL="+mailDir()) {
 		k, v, _ := strings.Cut(kv, "=")
 		cfg["shell_environment_policy.set."+k] = v
 	}
-	return map[string]any{"cwd": c.projectDir(), "model": strings.TrimPrefix(c.meta.Model, cxPrefix),
+	p := map[string]any{"cwd": c.projectDir(), "model": strings.TrimPrefix(c.meta.Model, cxPrefix),
 		"approvalPolicy": "on-request", "approvalsReviewer": "user", "sandbox": "workspace-write", "config": cfg}
+	if c.isRoom() {
+		c.cxTaskThread(p, cfg)
+	}
+	return p
 }
 
 // cxOpen has the chat's thread loaded in the running server: a new one, or its own again.
@@ -483,6 +494,7 @@ func (c *Chat) cxOpen() (*cxServer, error) {
 		return s, nil
 	}
 	os.MkdirAll(secretsDir(), 0o700)
+	os.MkdirAll(mailDir(), 0o700)
 	var r struct {
 		Thread struct {
 			ID   string `json:"id"`
@@ -516,7 +528,7 @@ func (c *Chat) cxOpen() (*cxServer, error) {
 		c.meta.Session, c.meta.Told, c.meta.PromptRev = r.Thread.ID, told, promptRev
 	}
 	c.cxForget()
-	c.cx = cxChat{srv: s, path: r.Thread.Path, inputs: c.cx.inputs, runs: map[string]*cxRun{}, asks: map[string]cxAsk{}, reason: map[string]int{}}
+	c.cx = cxChat{readOnly: c.meta.ReadOnly, copy: c.meta.Copy, srv: s, path: r.Thread.Path, inputs: c.cx.inputs, runs: map[string]*cxRun{}, asks: map[string]cxAsk{}, reason: map[string]int{}}
 	if c.cx.inputs == nil {
 		c.cx.inputs = map[string][]map[string]any{}
 	}
@@ -720,6 +732,7 @@ func (c *Chat) cxInterrupt() {
 	if c.cx.srv == nil || c.cx.turn == "" {
 		return
 	}
+	c.cx.stopping = true
 	s, p := c.cx.srv, map[string]any{"threadId": c.meta.Session, "turnId": c.cx.turn}
 	go func() {
 		if err := s.call("turn/interrupt", p, nil); err != nil {
@@ -886,6 +899,7 @@ func (s *cxServer) askLimits() error {
 	if err := s.call("account/rateLimits/read", nil, &l); err != nil {
 		return fmt.Errorf("limits: %s", clip(oneLine(err.Error()), 160))
 	}
+	cxNoLogin.Store(false)
 	setCodexLimits(l)
 	return nil
 }

@@ -43,7 +43,7 @@ struct SessionRow: View {
     var later = false
     let open: () -> Void
 
-    /// Claude is at it this moment, not waiting for a limit or its background work.
+    /// Claude (or Codex) is at it this moment, not waiting for a limit or its background work.
     private var working: Bool { task.status == .running && !later && task.background?.isEmpty != false }
 
     var body: some View {
@@ -80,7 +80,7 @@ struct SessionRow: View {
 
     private var state: String {
         switch task.status {
-        case .running: task.starting == true ? tr("Starting", "Запускается") : later ? tr("Waits for the limit", "Ждёт лимита") : working ? tr("Claude is working", "Claude работает")
+        case .running: task.starting == true ? tr("Starting", "Запускается") : later ? tr("Waits for the limit", "Ждёт лимита") : working ? tr("\(task.agent) is working", "\(task.agent) работает")
             : task.merge == "waits" ? tr("Waits for another task to merge", "Ждёт слияния другой задачи") : tr("Waits for background work", "Ждёт фоновую работу")
         case .needsYou: task.failed == true ? tr("Stopped", "Остановлена") : tr("Waits for your answer", "Ждёт вашего ответа")
         case .done: tr("Finished", "Закончена")
@@ -255,7 +255,7 @@ struct TaskSessionView: View {
         Menu {
             Button(tr("About the task", "О задаче"), systemImage: "info.circle", action: openTask)
             if todo?.running == true, talk?.state.busy == true || todo?.merge == "waits" {
-                Button(tr("Stop Claude", "Остановить Claude"), systemImage: "stop.fill") { talk?.interrupt() }
+                Button(tr("Stop \(todo?.agent ?? "Claude")", "Остановить \(todo?.agent ?? "Claude")"), systemImage: "stop.fill") { talk?.interrupt() }
             }
             if let k = todo?.key {
                 Button(tr("Copy \(k)", "Скопировать номер"), systemImage: "doc.on.doc") { UIPasteboard.general.string = k; Haptics.done() }

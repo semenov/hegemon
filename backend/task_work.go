@@ -247,10 +247,13 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	i := c.todoAt(id)
 	if how == "add" {
+		if i >= 0 && isCX(c.todos[i].Model) {
+			return c.claudeAdds(req, "codex")
+		}
 		return c.claudeAdds(req, "claude")
 	}
-	i := c.todoAt(id)
 	if _, on := c.auto().job(id); i < 0 || !on {
 		return "This task isn't being done now: there's nothing to report on.", nil
 	}
@@ -350,22 +353,30 @@ func (c *Chat) findTask(key string) *Todo {
 	return nil
 }
 
-// claudeAdds: by is "chat" (the user asked for it there) or "claude" (found on the way). Caller
+// claudeAdds: by is "chat" (the user asked for it there), "claude" or "codex" (found on the way). Caller
 // holds c.mu.
 func (c *Chat) claudeAdds(req localRequest, by string) (string, error) {
-	n := 0
+	n, found := 0, by != "chat"
 	for _, t := range c.todos {
-		if t.By == "claude" {
+		if t.By == "claude" || t.By == "codex" {
 			n++
 		}
 	}
-	if by == "claude" && n >= maxClaudeTasks {
+	if found && n >= maxClaudeTasks {
 		return "", fmt.Errorf("%d tasks you added are waiting already: mention this one in your report instead", n)
 	}
 	t := Todo{ID: newUUID(), Text: req.Text, Created: time.Now().UnixMilli(), By: by, Auto: !req.Hold, ReadOnly: req.ReadOnly, Alone: req.Alone && !req.ReadOnly}
 	at := len(c.todos)
+	if req.Engine == "codex" {
+		if t.Model = codexModel(); t.Model == "" {
+			return "", errors.New("Codex isn't installed on this Mac: add the task without --codex")
+		}
+	}
 	if req.Key != "" {
 		last := c.findTask(req.Key)
+		if last != nil && req.Engine == "" { // it goes on in that one's conversation
+			t.Model = last.Model
+		}
 		switch {
 		case last == nil:
 			return "", fmt.Errorf("no task %q in this project (`hegemon task list`)", req.Key)
@@ -398,7 +409,7 @@ func (c *Chat) claudeAdds(req localRequest, by string) (string, error) {
 	if needsTitle(t.Text) {
 		go c.titleTodo(t.ID, t.Text)
 	}
-	if by == "claude" {
+	if found {
 		return "Added to the task list as " + t.Key + ". Go on with your own work.", nil
 	}
 	go c.autoStep()
@@ -502,7 +513,7 @@ func (c *Chat) notifyTask(how string, t Todo, text, textRu string) {
 }
 
 const taskUsage = `usage, the text on standard input:
-  hegemon task add [--read-only] [--alone] [--after <task>] [--by-hand]
+  hegemon task add [--read-only] [--alone] [--after <task>] [--by-hand] [--codex | --claude]
   hegemon task list
   in the project's chat: hegemon task answer <task>; hegemon task start <task>
   in a task's own session: hegemon task done, blocked or stop; hegemon task step "<text>";
@@ -532,6 +543,8 @@ func cmdTask(args []string) error {
 				r.ReadOnly = true
 			} else if args[0] == "--alone" {
 				r.Alone = true
+			} else if args[0] == "--codex" || args[0] == "--claude" {
+				r.Engine = args[0][2:]
 			} else if args[0] == "--after" && len(args) > 1 {
 				r.Key, args = args[1], args[1:]
 			} else {

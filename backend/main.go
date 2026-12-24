@@ -111,6 +111,7 @@ func serve() {
 	loadChats()
 	handleSignals()
 	go serveLocal(socketPath())
+	go serveMail()
 	go reapIdle()
 	go watchBalance()
 	go describeLoop()

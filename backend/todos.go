@@ -36,6 +36,7 @@ type Todo struct {
 	ReadOnly bool `json:"readonly"`
 	// Where two go at once (copies.go): no other that changes files beside it.
 	Alone bool   `json:"alone"`
+	Model string `json:"model"`          // what does it: a Codex model (cx:...), "" for Claude (codex_tasks.go); always there: the app tells by it a server that can
 	Room  string `json:"room,omitempty"` // its conversation (rooms.go)
 	Sent  bool   `json:"sent,omitempty"` // Claude in it has the text
 
@@ -71,7 +72,7 @@ type Todo struct {
 	Waits      string    `json:"waits,omitempty"`    // it continues this one, which is blocked
 	Result     string    `json:"result,omitempty"`   // what came of it
 	Done       int64     `json:"done,omitempty"`     // when (unix ms); it's in doneTodos then
-	By         string    `json:"by,omitempty"`       // "claude": found on the way; "chat": asked for in the chat
+	By         string    `json:"by,omitempty"`       // "claude", "codex": found on the way; "chat": asked for in the chat
 	Talk       bool      `json:"talk,omitempty"`     // before rooms: a conversation kept for its question
 	Reopened   bool      `json:"reopened,omitempty"` // the user had more to say after it was done
 }
@@ -225,7 +226,7 @@ func addTodo(id string, body json.RawMessage) (status int, resp any) {
 	return 200, ok
 }
 
-// editTodo: PATCH /api/chats/:id/todos {id, text}, {id, follows}, {id, auto}, {id, readonly} or {id, alone}.
+// editTodo: PATCH /api/chats/:id/todos {id, text}, {id, follows}, {id, auto}, {id, readonly}, {id, alone} or {id, model}.
 func editTodo(id string, body json.RawMessage) (int, any) {
 	var in struct {
 		ID      string  `json:"id"`
@@ -235,6 +236,8 @@ func editTodo(id string, body json.RawMessage) (int, any) {
 
 		ReadOnly *bool `json:"readonly"`
 		Alone    *bool `json:"alone"`
+
+		Model *string `json:"model"`
 	}
 	json.Unmarshal(body, &in)
 	c := getChat(id)
@@ -248,7 +251,10 @@ func editTodo(id string, body json.RawMessage) (int, any) {
 		return 404, errBody("No such task")
 	}
 	if c.todos[i].Running {
-		return 409, errBody("Claude is working on this task")
+		return 409, errBody(c.todos[i].by() + " is working on this task")
+	}
+	if in.Model != nil && *in.Model != "" && !isCX(*in.Model) {
+		return 400, errBody("A task is done by Claude or by Codex")
 	}
 	if in.Follows != nil {
 		c.todos[i].Follows, c.todos[i].Ready, c.todos[i].Waits = *in.Follows, false, ""
@@ -265,6 +271,9 @@ func editTodo(id string, body json.RawMessage) (int, any) {
 	}
 	if in.Alone != nil {
 		c.todos[i].Alone = *in.Alone
+	}
+	if in.Model != nil {
+		c.todos[i].Model = *in.Model
 	}
 	go c.autoStep()
 	if in.Text == nil {

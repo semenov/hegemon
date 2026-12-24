@@ -79,6 +79,8 @@ type localRequest struct {
 
 	ReadOnly bool `json:"read_only,omitempty"` // task add: it changes nothing in the project
 	Alone    bool `json:"alone,omitempty"`     // task add: nothing that changes files goes beside it
+
+	Engine string `json:"engine,omitempty"` // task add: "claude" or "codex", what does it
 }
 
 type localReply struct {
@@ -110,17 +112,8 @@ func askServer(r localRequest) error {
 	if r.Chat == "" && r.Cmd != "projects" {
 		return errors.New("this works only in a Hegemon chat (in one that was open before an update, after Claude restarts)")
 	}
-	conn, err := net.Dial("unix", envOr("HEGEMON_SOCKET", socketPath()))
+	a, err := askLocal(r) // codex_tasks.go
 	if err != nil {
-		return fmt.Errorf("the server doesn't answer: %v", err)
-	}
-	defer conn.Close()
-	conn.SetDeadline(time.Now().Add(time.Minute))
-	if err := json.NewEncoder(conn).Encode(r); err != nil {
-		return err
-	}
-	var a localReply
-	if err := json.NewDecoder(conn).Decode(&a); err != nil {
 		return err
 	}
 	if a.Error != "" {
@@ -194,16 +187,19 @@ func serveLocal(path string) {
 			if json.NewDecoder(io.LimitReader(conn, 1<<20)).Decode(&r) != nil {
 				return
 			}
-			serving.RLock() // update.go
-			defer serving.RUnlock()
-			var a localReply
-			out, err := handleLocal(r)
-			if a.Out = out; err != nil {
-				a.Error = err.Error()
-			}
-			json.NewEncoder(conn).Encode(a)
+			json.NewEncoder(conn).Encode(answerLocal(r))
 		}()
 	}
+}
+
+func answerLocal(r localRequest) (a localReply) {
+	serving.RLock() // update.go
+	defer serving.RUnlock()
+	out, err := handleLocal(r)
+	if a.Out = out; err != nil {
+		a.Error = err.Error()
+	}
+	return a
 }
 
 func handleLocal(r localRequest) (string, error) {

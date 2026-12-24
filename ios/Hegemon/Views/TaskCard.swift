@@ -77,6 +77,11 @@ struct TaskMeta: View {
         HStack(spacing: 5) {
             badge
             if !rest.isEmpty { Text(rest).foregroundStyle(Theme.faint) }
+            if task.engine == .codex, gone == nil {
+                Text("Codex").foregroundStyle(Theme.muted)
+                    .padding(.leading, 3)
+                    .accessibilityIdentifier("task.engine")
+            }
             if clip, task.readonly == true, gone == nil {
                 Image(systemName: "eye").font(.ui(12, .medium)).foregroundStyle(Theme.faint)
                     .padding(.leading, 3)
@@ -141,7 +146,10 @@ struct TaskMeta: View {
         var parts = [waiting].compactMap { $0 }
         if task.status == .new, task.waits == nil, task.follows == true { parts.append(tr("continues", "продолжение")) }
         if let d = task.done.map({ Date(timeIntervalSince1970: $0 / 1000) }) ?? task.date { parts.append(d.short) }
-        if task.by == "claude", task.status == .new { parts.append(tr("by Claude", "от Claude")) }
+        if task.by == "claude" || task.by == "codex", task.status == .new {
+            let who = task.by == "codex" ? "Codex" : "Claude"
+            parts.append(tr("by \(who)", "от \(who)"))
+        }
         return parts.joined(separator: " · ")
     }
 }
@@ -268,14 +276,16 @@ struct TaskHistory: View {
 
     private var lines: [Line] {
         let ev = task.events ?? (task.steps ?? []).map { TaskEvent(at: $0.at, kind: "step", text: $0.text) }
+        var who = "Claude" // it may have gone over to another engine
         return ev.enumerated().map { i, e in
+            if e.kind == "started" { who = e.text == "codex" ? "Codex" : "Claude" }
             let words = MD.plain(["merged", "failed"].contains(e.kind) ? ServerText.show(e.text ?? "") : e.text ?? "")
             let (s, c): (String, Color) = switch e.kind {
-            case "added": (e.text == "claude" ? tr("Added by Claude", "Добавил Claude") : e.text == "talk" ? tr("From the conversation", "Из разговора")
+            case "added": (e.text == "claude" ? tr("Added by Claude", "Добавил Claude") : e.text == "codex" ? tr("Added by Codex", "Добавил Codex") : e.text == "talk" ? tr("From the conversation", "Из разговора")
                              : e.text == "chat" ? tr("From the chat", "Из чата") : tr("You added it", "Вы добавили"), Theme.muted)
             case "edited": (tr("You changed the text", "Вы изменили текст"), Theme.muted)
-            case "started": (tr("Claude started", "Claude начал"), Theme.muted)
-            case "asked": (tr("Claude asked: \(words)", "Claude спросил: \(words)"), Theme.attention)
+            case "started": (tr("\(who) started", "\(who) начал"), Theme.muted)
+            case "asked": (tr("\(who) asked: \(words)", "\(who) спросил: \(words)"), Theme.attention)
             case "failed": (tr("Didn't go through: \(words)", "Не получилось: \(words)"), Theme.attention)
             case "answered": (tr("You: \(words)", "Вы: \(words)"), Theme.text)
             case "merged": (words, Theme.accent)

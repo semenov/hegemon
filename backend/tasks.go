@@ -39,9 +39,9 @@ type TaskEvent struct {
 
 // The kinds of TaskEvent.
 const (
-	evAdded    = "added"    // by the user; Text "chat" when asked for there, "claude" when Claude found it
+	evAdded    = "added"    // by the user; Text "chat" when asked for there, "claude" or "codex" when it found it
 	evEdited   = "edited"   // the text changed
-	evStarted  = "started"  // a run began (Text: "here", in the conversation that was there)
+	evStarted  = "started"  // a run began (Text: "here", in the conversation that was there; "codex", by Codex)
 	evStep     = "step"     // Claude's
 	evAsked    = "asked"    // it needs the user: the question
 	evFailed   = "failed"   // what broke
@@ -475,13 +475,17 @@ func (c *Chat) ownPrompt() string {
 
 // tasksPart: not in Planning, which hands work to the projects' chats instead.
 func (c *Chat) tasksPart() string {
+	codex := ""
+	if codexModel() != "" {
+		codex = "\n\n" + codexTasksPrompt
+	}
 	switch {
 	case c.isPlanning():
 		return ""
 	case c.meta.Idea:
-		return "\n\n" + tasksPrompt
+		return "\n\n" + tasksPrompt + codex
 	}
-	return "\n\n" + workPrompt
+	return "\n\n" + workPrompt + codex
 }
 
 // ---- moving the tasks out of the chats' files (Dec 23, once) ----

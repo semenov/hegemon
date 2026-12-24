@@ -90,9 +90,15 @@ func (c *Chat) roomFor(t *Todo) *Chat {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.meta.Project, r.meta.Idea, r.meta.Title = c.meta.Project, c.meta.Idea, t.name()
-	if r.meta.Model = c.meta.Model; c.meta.Engine != "" {
-		r.meta.Model = newChatModel("")
+	model := c.modelFor(*t)
+	switch engine := engineOf(model); {
+	case engine == r.meta.Engine:
+	case r.meta.Started: // to the other engine, with the conversation so far
+		r.switchEngine(model, modelLabel(model, ""))
+	default:
+		r.meta.Engine, r.meta.Session = engine, ""
 	}
+	r.meta.Model = model
 	r.scheduleSave()
 	return r
 }
@@ -106,6 +112,9 @@ func closeRoom(id string) {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if !r.busy() {
+		r.cxClose()
+	}
 	if r.proc != nil && !r.busy() {
 		r.proc.stop()
 		r.proc = nil // it is idle; its exit has nothing to finish
@@ -222,17 +231,17 @@ func (c *Chat) tasksText(n int) string {
 	for _, t := range c.todos {
 		switch {
 		case t.Running:
-			line("being done now"+reads(t)+c.mergeStage(t.ID), t, "")
+			line("being done now"+reads(t)+byCodex(t)+c.mergeStage(t.ID), t, "")
 		case t.Skipped != "":
 			line("needs the user", t, theQuestion(t.Skipped))
 		case left >= n:
 			left++
 		case t.Auto:
 			left++
-			line("next"+reads(t), t, "")
+			line("next"+reads(t)+byCodex(t), t, "")
 		default:
 			left++
-			line("waits for the user to start it"+reads(t), t, "")
+			line("waits for the user to start it"+reads(t)+byCodex(t), t, "")
 		}
 	}
 	if left > n {

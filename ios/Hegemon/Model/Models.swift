@@ -223,6 +223,9 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
     var readonly: Bool?
     /// Where two go at once: no other that changes files beside this one.
     var alone: Bool?
+    /// What does it: "" is Claude, "cx:…" one of Codex's models (backend/codex_tasks.go). Nil from a server
+    /// before Dec 24, which has only Claude for tasks.
+    var model: String?
     /// While it's being done: "waits" for its turn to be merged into the project, or "now".
     var merge: String?
     /// What Claude left running in the background in its conversation: its turn is over, the task isn't.
@@ -246,12 +249,16 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
     /// What came of it, and when (unix ms).
     var result: String?
     var done: Double?
-    /// "claude": it found this on the way; "chat": the user asked for it there.
+    /// "claude" or "codex": it found this on the way; "chat": the user asked for it there.
     var by: String?
     /// A conversation of the user's own, kept for the question it ended with.
     var talk: Bool?
     /// It continues the task before it, in auto mode in the same session.
     var follows: Bool?
+
+    var engine: Engine { Engine(model ?? "") }
+    /// Who does it, for "Stop …" and the like.
+    var agent: String { engine.agent }
 
     struct TaskStep: Codable, Equatable, Sendable {
         var at: Double

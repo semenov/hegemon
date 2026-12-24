@@ -155,6 +155,8 @@ func (s *cxServer) dispatch(l cxLine) {
 		}
 	case len(l.ID) > 0:
 		c.cxAsked(l, &p)
+	case l.Method == "item/autoApprovalReview/completed":
+		c.cxReviewed(l.Params)
 	case p.ThreadID == c.meta.Session: // a subagent's own steps aren't shown
 		c.cxEvent(l.Method, &p)
 	}
@@ -167,7 +169,7 @@ func (c *Chat) cxEvent(method string, p *cxParams) {
 	id := cxItemID(p.ItemID)
 	switch method {
 	case "turn/started":
-		c.cx.turn, c.cx.signed = p.Turn.ID, false
+		c.cx.turn, c.cx.signed, c.cx.stopping = p.Turn.ID, false, false
 		c.startTurnIfIdle()
 		if c.state.Status == "idle" || c.state.Status == "starting" {
 			c.setStatus("thinking", "")
@@ -462,6 +464,18 @@ func (c *Chat) cxCompleted(x *cxItem, turn string) {
 		}
 		c.put(&cp)
 		if cp.Bg != nil {
+			c.lastUse = time.Now()
+			if c.isRoom() {
+				var in struct {
+					Command string `json:"command"`
+				}
+				json.Unmarshal(cp.Input, &in)
+				how := "finished"
+				if x.Exit != nil {
+					how = fmt.Sprintf("exit code %d", *x.Exit)
+				}
+				go c.cxWake(clip(in.Command, 500), how, result)
+			}
 			c.cxBackgroundEnded(cp.Bg.Task, x.Exit)
 		}
 	}
@@ -564,6 +578,14 @@ func (c *Chat) cxTurnEnded(p *cxParams) {
 		}
 	}
 	stopped := p.Turn.Status == "interrupted"
+	if stopped && c.isRoom() && !c.cx.stopping {
+		stopped, turn.Error = false, "Codex's automatic review turned down several steps in a row"
+	}
+	if turn.Error == "" {
+		cxNoLogin.Store(false)
+	} else if c.cx.signed {
+		cxNoLogin.Store(true)
+	}
 	if c.cx.turn == p.Turn.ID {
 		c.cx.turn = "" // else a message has begun the next one already
 	}
@@ -587,10 +609,20 @@ func (c *Chat) cxTurnEnded(p *cxParams) {
 		time.AfterFunc(2*time.Second, c.cxResend) // unless a turn that takes them starts by itself
 	} else {
 		c.setStatus("idle", "")
-		if !stopped && !empty {
-			c.notifyAnswer(turn)
+		if strings.Contains(turn.Error, "load workspace requirements") {
+			// It stays with the loaded thread: the next turn failed the same way, and one loaded anew didn't.
+			c.cxClose()
 		}
-		go c.autoStep()
+		if of := getChat(c.meta.Of); c.isRoom() {
+			if of != nil {
+				go of.roomTurnEnded(c.meta.Task, turn.Error, stopped)
+			}
+		} else {
+			if !stopped && !empty {
+				c.notifyAnswer(turn)
+			}
+			go c.autoStep()
+		}
 	}
 	c.emitMeta()
 	c.emitState()
@@ -803,6 +835,15 @@ func (c *Chat) cxAsked(l cxLine, p *cxParams) {
 	ask.RequestID, ask.ID = req, c.newID("ask")
 	c.asks[req] = ask.ID
 	c.cx.asks[req] = cxAsk{id: l.ID, method: l.Method, params: l.Params, questions: r.Questions}
+	if c.isRoom() { // what doesn't go to the reviewer: nobody is there
+		ask.State, ask.Answer = "denied", "Nobody is here to answer"
+		if err := c.cxAnswer(req, false, nil, autoDenied); err != nil {
+			log.Printf("chat %s: codex: %v", c.meta.ID[:8], err)
+		}
+		delete(c.asks, req)
+		c.put(ask)
+		return
+	}
 	c.put(ask)
 	c.setStatus("waiting", "Waiting for you")
 	notifyWaiting(c, ask)

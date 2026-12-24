@@ -187,9 +187,6 @@ func switchAuto(id string, body json.RawMessage) (int, any) {
 	if in.On && c.meta.Engine == "opencode" {
 		return 409, errBody("In an OpenRouter chat tasks don't start by themselves: start each by hand")
 	}
-	if in.On && c.meta.Engine == engineCodex {
-		return 409, errBody("In a Codex chat tasks don't start by themselves: start each by hand")
-	}
 	if in.On {
 		if c.auto().Paused { // another go at what failed; what Claude asked needs the user's word
 			for i := range c.todos {
@@ -238,7 +235,13 @@ func (c *Chat) taskTurnEnded(id, failed string, stopped bool) {
 	if !ok {
 		return
 	}
+	engine := ""
+	if i := c.todoAt(id); i >= 0 {
+		engine = engineOf(c.modelFor(c.todos[i]))
+	}
 	switch {
+	case failed == cxSignedOut: // trying again won't help
+		c.taskOver(j, "failed", cxTaskSignedOut)
 	case stopped && j.Report == "": // it waits for Start now, or it would begin again at once
 		if i := c.todoAt(id); i >= 0 {
 			c.todos[i].Auto = false
@@ -247,15 +250,17 @@ func (c *Chat) taskTurnEnded(id, failed string, stopped bool) {
 		c.releaseTask(id)
 	case failed != "":
 		wait, tries := autoRetry, j.Tries+1
-		if until, hit := limitHit(); hit {
+		if until, hit := limitOf(engine); hit {
 			wait, tries = time.Until(until)+time.Minute, j.Tries
 		} else if limitError.MatchString(failed) {
 			wait = 30 * time.Minute
 			tries = j.Tries // the reset isn't known: look again
+		} else if engine == "codex" && tries == 1 {
+			wait = min(wait, 30*time.Second) // its one-off errors, as "failed to load workspace requirements", are gone at once
 		}
 		log.Printf("chat %s: task: %s; waiting %s", c.meta.ID[:8], failed, wait.Round(time.Second))
 		until := time.Now().Add(wait)
-		c.tellWait(until)
+		c.tellWait(engine, until)
 		c.setJob(id, func(j *Job) { j.Err, j.Tries, j.Until = failed, tries, until.UnixMilli() })
 		c.emitTodos()
 	case j.Err != "" || j.Tries > 0:
@@ -265,14 +270,15 @@ func (c *Chat) taskTurnEnded(id, failed string, stopped bool) {
 }
 
 // tellWait tells the user of a long wait, once however many tasks run into it. Caller holds c.mu.
-func (c *Chat) tellWait(t time.Time) {
+func (c *Chat) tellWait(engine string, t time.Time) {
 	a, now := c.auto(), time.Now().UnixMilli()
 	if time.Until(t) <= autoLongWait || a.Until > now || slices.ContainsFunc(a.Jobs, func(j Job) bool { return j.Until > now }) {
 		return
 	}
 	months := []string{"января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"}
-	c.notifyTask("wait", Todo{}, "Claude's limit is used up until "+t.Format("Jan 2, 15:04")+". The tasks go on then.",
-		fmt.Sprintf("Лимит Claude исчерпан до %d %s, %s. Потом задачи пойдут дальше.", t.Day(), months[t.Month()-1], t.Format("15:04")))
+	who := map[bool]string{true: "Codex", false: "Claude"}[engine == engineCodex]
+	c.notifyTask("wait", Todo{}, who+"'s limit is used up until "+t.Format("Jan 2, 15:04")+". The tasks go on then.",
+		fmt.Sprintf("Лимит %s исчерпан до %d %s, %s. Потом задачи пойдут дальше.", who, t.Day(), months[t.Month()-1], t.Format("15:04")))
 }
 
 var limitError = regexp.MustCompile(`(?i)(hit|reached) your .*limit|(usage|session|weekly) limit`)
@@ -360,9 +366,13 @@ func (c *Chat) stepJob(id string) {
 	case j.Report != "":
 		c.taskOver(j, map[string]string{"done": "done"}[j.Report], j.Said)
 		if j.Report == "stop" {
-			c.autoStop("Claude stopped the tasks: " + j.Said)
+			c.autoStop(now.by() + " stopped the tasks: " + j.Said)
 		}
 	case j.Until > time.Now().UnixMilli():
+		if c.givesWay(j) { // it's taken up again when its limit is back
+			log.Printf("chat %s: task %s waits for its limit, another engine's goes first", c.meta.ID[:8], now.Key)
+			c.releaseTask(id)
+		}
 	case j.Tries > autoTries:
 		c.taskOver(j, "failed", j.Err)
 	case !j.Sent:
@@ -386,7 +396,7 @@ func (c *Chat) stepJob(id string) {
 			c.sendFailed(id, status, resp)
 		}
 	case j.Err == "" && j.Nudges >= autoNudges:
-		c.taskOver(j, "failed", "Claude ended it without saying what came of it")
+		c.taskOver(j, "failed", now.by()+" ended it without saying what came of it")
 	default:
 		c.setJob(id, func(j *Job) {
 			if j.Err == "" {
@@ -435,7 +445,14 @@ func (c *Chat) startNext() bool {
 
 // startable is the next task, aside or in the queue, if it may start now, else "". Caller holds c.mu.
 func (c *Chat) startable(aside bool) string {
-	next := c.nextIn(aside)
+	next, limited := c.nextIn(aside), false
+	if next >= 0 && !c.todos[next].asked() { // past those whose engine is at its limit
+		if i := c.pick(aside, c.canRun); i >= 0 {
+			next = i
+		} else {
+			limited = true
+		}
+	}
 	if c.auto().Two { // in a copy: what goes on in the project's folder doesn't matter to it
 		if c.auto().Behind != "" {
 			c.setAuto(func(a *Auto) { a.Behind = "" })
@@ -466,17 +483,17 @@ func (c *Chat) startable(aside bool) string {
 	}
 	t, a := c.todos[next], c.auto()
 	if !t.asked() { // the user isn't here: paid extra usage isn't for that either
-		if a.Until > time.Now().UnixMilli() {
-			return ""
-		}
 		if a.Fails >= autoFails {
 			c.autoStop("two tasks in a row failed")
 			return ""
 		}
-		if until, hit := limitHit(); hit {
-			until = until.Add(time.Minute)
-			c.tellWait(until)
-			c.setAuto(func(a *Auto) { a.Until = until.UnixMilli() })
+		if limited {
+			engine := engineOf(c.modelFor(t))
+			if until, hit := limitOf(engine); hit && until.Add(time.Minute).UnixMilli() != a.Until {
+				until = until.Add(time.Minute)
+				c.tellWait(engine, until)
+				c.setAuto(func(a *Auto) { a.Until = until.UnixMilli() })
+			}
 			return ""
 		}
 		if a.Until > 0 {
@@ -527,7 +544,11 @@ func (c *Chat) startTask(id string) {
 		default:
 			t.runStart(main)
 		}
-		t.event(evStarted, "")
+		who := ""
+		if isCX(t.Model) {
+			who = "codex"
+		}
+		t.event(evStarted, who)
 	}
 	r.mu.Lock()
 	t.Session = &TaskSession{ID: r.session()}
@@ -575,10 +596,14 @@ func (c *Chat) startTask(id string) {
 		c.sendFailed(id, status, resp)
 		return
 	}
+	r.mu.Lock()
+	session := r.session() // Codex gives a new one its name only now
+	r.mu.Unlock()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.setJob(id, func(j *Job) { j.Sent = true })
 	if i := c.todoAt(id); i >= 0 {
+		c.todos[i].Session = &TaskSession{ID: session}
 		c.todos[i].Sent = true
 		if now.Answer != "" && c.todos[i].Answer == now.Answer {
 			c.todos[i].Answer, c.todos[i].Asked = "", ""
@@ -612,8 +637,10 @@ func (c *Chat) taskOver(j Job, how, text string) {
 	i, stop := c.todoAt(j.Task), j.Report == "stop"
 	c.setAuto(func(a *Auto) {
 		a.dropJob(j.Task)
-		if a.Fails++; how != "failed" {
+		if how != "failed" {
 			a.Fails = 0
+		} else if text != cxTaskSignedOut { // that says nothing of the others
+			a.Fails++
 		}
 	})
 	if i < 0 {

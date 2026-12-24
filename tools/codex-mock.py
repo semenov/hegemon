@@ -7,7 +7,7 @@ It does what the last user message says, a JSON list of steps between <<< and >>
   {"say": "text"}  {"think": "text"}  {"sleep": 2}
   {"cmd": "ls", "ask": "why it needs approval", "yield": 1000}   ask: outside the sandbox; yield: ms it waits
   {"patch": "*** Begin Patch\\n..."}  {"plan": [["step", "in_progress"], ...]}  {"custom": "exec", "input": "<js>"}
-Anything else it repeats back.
+Anything else it repeats back. As the automatic reviewer of a task's commands it allows all but those with DENY in them.
 """
 import json,sys,time,re
 PORT=int(sys.argv[1]) if len(sys.argv)>1 else 8799
@@ -51,6 +51,9 @@ class H(BaseHTTPRequestHandler):
                 c+=1
                 if c>done: break
         if "CONTEXT CHECKPOINT" in json.dumps(inp[-1:]): todo=[{"say":"SUMMARY of the talk"}]
+        if (b.get("text") or {}).get("format"): # the automatic reviewer's question (tasks)
+            no="DENY" in json.dumps(inp[-1:]).split("APPROVAL REQUEST START")[-1]
+            todo=[{"say":json.dumps({"outcome":"deny","risk_level":"high","user_authorization":"low","rationale":"The stand-in refuses."} if no else {"outcome":"allow"})}]
         for n,st in enumerate(todo):
             iid="it_%d_%d"%(time.time_ns(),n)
             if "sleep" in st: time.sleep(st["sleep"]); continue

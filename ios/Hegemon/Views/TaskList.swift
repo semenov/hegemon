@@ -71,8 +71,8 @@ struct TaskList: View {
 
     private var busy: Bool { chat.state.busy }
     private var auto: AutoMode? { chat.meta.auto }
-    /// Tasks are Claude's: in the other engines' chats nothing starts by itself.
-    private var notClaude: Bool { chat.meta.engine != .claude }
+    /// In an OpenRouter chat nothing starts by itself. In Codex's the project's tasks go on, whoever does them.
+    private var noQueue: Bool { chat.meta.engine == .openRouter }
     /// A server from before Dec 24 starts one only while Claude is idle; now it's simply the next.
     private func canStart(_ t: Todo) -> Bool {
         t.status == .new && t.waits == nil && (t.auto != nil ? t.go != true && t.answer == nil : !busy && auto?.now == nil)
@@ -136,7 +136,7 @@ struct TaskList: View {
     }
 
     private func page(_ id: String, toSession: (() -> Void)? = nil) -> some View {
-        TaskDetails(chat: chat, id: id, alone: task != nil && toSession == nil, toSession: toSession, canFollow: !notClaude && id != chat.todos.first { $0.status != .needsYou }?.id, canStart: chat.todos.first { $0.id == id }.map(canStart) ?? false,
+        TaskDetails(chat: chat, id: id, alone: task != nil && toSession == nil, toSession: toSession, canFollow: !noQueue && id != chat.todos.first { $0.status != .needsYou }?.id, canStart: chat.todos.first { $0.id == id }.map(canStart) ?? false,
                     start: { run { await chat.startTodo(id) } }, run: run)
     }
 
@@ -164,8 +164,8 @@ struct TaskList: View {
             }
             .padding(.top, 8)
             .plainRow()
-            if !notClaude { autoSwitch.plainRow() }
-            if !notClaude, chat.meta.idea != true, let two = auto?.two { twoSwitch(two).plainRow() }
+            if !noQueue { autoSwitch.plainRow() }
+            if !noQueue, chat.meta.idea != true, let two = auto?.two { twoSwitch(two).plainRow() }
             section(tr("Needs you", "Ждёт вас"), .needsYou)
             section(tr("In progress", "В работе"), .running)
             let next = chat.todos.filter { $0.status == .new }
@@ -206,7 +206,7 @@ struct TaskList: View {
     /// Where tasks come from: only Claude files them (`ownPrompt` on the Mac), and Planning's go to the projects.
     private var whence: String {
         if chat.meta.isPlanning { return tr("From Planning, tasks go to the projects' own lists.", "Из «Планирования» задачи уходят в списки самих проектов.") }
-        if notClaude { return tr("Only Claude makes tasks. Switch this chat to a Claude model and ask for one.", "Задачи заводит только Claude. Переключите чат на модель Claude и попросите.") }
+        if chat.meta.engine != .claude { return tr("Only Claude makes tasks. Switch this chat to a Claude model and ask for one.", "Задачи заводит только Claude. Переключите чат на модель Claude и попросите.") }
         return tr("Ask Claude for something in the chat, and it becomes a task here.", "Попросите о чём-нибудь Claude в чате, и здесь появится задача.")
     }
 
@@ -298,7 +298,7 @@ private struct TaskDetails: View {
     let alone: Bool
     /// Opened from the task's session: back to it, not another one over the page.
     let toSession: (() -> Void)?
-    /// Not the first one, nor in a chat that isn't Claude's: "continues the previous one" is for those that start by themselves.
+    /// Not the first one, nor in an OpenRouter chat: "continues the previous one" is for those that start by themselves.
     let canFollow: Bool
     let canStart: Bool
     let start: () -> Void
@@ -344,7 +344,8 @@ private struct TaskDetails: View {
                     if t.status == .needsYou || t.status == .done { worked(t) } else { words(t) }
                     if !editing {
                         if t.status == .new, !apart, let on = t.auto, t.go != true, t.answer == nil { auto(on) }
-                        if t.status == .new, !apart, let on = t.readonly { readOnly(on, auto: t.auto != false) }
+                        if t.status == .new, !locked, let m = t.model, !codex.isEmpty { doer(t, m) }
+                        if t.status == .new, !apart, let on = t.readonly { readOnly(on, auto: t.auto != false, who: t.agent) }
                         if t.status == .new, !apart, t.readonly != true, chat.meta.auto?.two == true, let on = t.alone { goesAlone(on) }
                         TaskCommits(task: t)
                         TaskHistory(task: t)
@@ -379,7 +380,7 @@ private struct TaskDetails: View {
                 Composer(project: chat.meta.project, chatID: chat.id, busy: false, onSend: { s, _, _, _ in add(s, to: t) },
                          covered: inSession,
                          draftID: "task:" + id,
-                         placeholderText: t.status == .new ? tr("Add to the task", "Дополнить задачу") : t.status == .done ? tr("Something to add", "Что добавить") : t.status == .running ? tr("Tell Claude", "Сказать Claude") : tr("Your answer", "Ваш ответ"),
+                         placeholderText: t.status == .new ? tr("Add to the task", "Дополнить задачу") : t.status == .done ? tr("Something to add", "Что добавить") : t.status == .running ? tr("Tell \(t.agent)", "Сказать \(t.agent)") : tr("Your answer", "Ваш ответ"),
                          attachable: false,
                          // Into the task's text, not to Claude: a plus, not Send (the user, Dec 23).
                          sendAs: t.status == .new ? ("plus", tr("Add to the task", "Дополнить задачу")) : nil)
@@ -446,12 +447,47 @@ private struct TaskDetails: View {
     }
 
     /// Claude marks it when it adds the task; the user can change that until it starts.
-    private func readOnly(_ on: Bool, auto: Bool) -> some View {
+    private func readOnly(_ on: Bool, auto: Bool, who: String) -> some View {
         AutoSwitch(title: Todo.readOnlyName, on: on,
-                   note: !on ? tr("It may change the project, so it takes its turn.", "Может менять проект, поэтому идёт в свою очередь.") : auto ? tr("Goes beside the others, without waiting. Claude can't write in the project.", "Идёт рядом с другими, не дожидаясь. Писать в проект Claude не может.")
-                   : tr("Goes beside the others once you start it. Claude can't write in the project.", "Пойдёт рядом с другими, когда запустите. Писать в проект Claude не может.")) { v in run { await chat.setTodoReadOnly(id, v) } }
+                   note: !on ? tr("It may change the project, so it takes its turn.", "Может менять проект, поэтому идёт в свою очередь.") : auto ? tr("Goes beside the others, without waiting. \(who) can't write in the project.", "Идёт рядом с другими, не дожидаясь. Писать в проект \(who) не может.")
+                   : tr("Goes beside the others once you start it. \(who) can't write in the project.", "Пойдёт рядом с другими, когда запустите. Писать в проект \(who) не может.")) { v in run { await chat.setTodoReadOnly(id, v) } }
         .pageCard()
         .accessibilityIdentifier("task.readonly")
+    }
+
+    /// Codex's models, for a task: none without Codex on the Mac.
+    private var codex: [ModelInfo] { (chat.store?.models ?? []).filter { $0.on == .codex && $0.overflow != true } }
+
+    /// Who does it, until it starts: Claude, unless the user picks one of Codex's models. One that was begun
+    /// goes over with its conversation.
+    private func doer(_ t: Todo, _ model: String) -> some View {
+        let name = t.engine == .codex ? codex.first { $0.value == model }?.displayName ?? String(model.dropFirst(3)) : "Claude"
+        return Menu {
+            Picker("", selection: Binding(get: { model }, set: { m in if m != model { run { await chat.setTodoModel(id, m) } } })) {
+                Text("Claude").tag("")
+                ForEach(codex) { Text("Codex · " + $0.displayName).tag($0.value) }
+            }
+            .pickerStyle(.inline)
+        } label: {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(tr("Who does it", "Кто делает")).font(.ui(15.5, .semibold)).foregroundStyle(Theme.text)
+                    Text(t.engine == .codex ? tr("Codex, on your ChatGPT plan. A review of its own allows what its sandbox doesn't.", "Codex, по вашему плану ChatGPT. То, что не пускает его песочница, решает его автоматическая проверка.")
+                         : tr("As all the tasks. Codex can do it too.", "Как все задачи. Может и Codex."))
+                        .font(.ui(13)).foregroundStyle(Theme.muted).multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 8)
+                Text(name).font(.ui(15, .medium)).foregroundStyle(Theme.accent).lineLimit(1).fixedSize()
+                Image(systemName: "chevron.up.chevron.down").font(.ui(11, .medium)).foregroundStyle(Theme.faint).accessibilityHidden(true)
+            }
+            .pageCard()
+            .contentShape(Rectangle())
+        }
+        .menuOrder(.fixed)
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("task.model")
+        .accessibilityValue(name)
     }
 
     /// Where two go at once. Claude marks it too.
@@ -532,7 +568,7 @@ private struct TaskDetails: View {
                 Button(tr("Edit", "Изменить"), systemImage: "pencil") { edit() }
             }
             if t.running == true, let room = t.room {
-                Button(tr("Stop Claude", "Остановить Claude"), systemImage: "stop.fill") { run { await chat.stopTodo(room: room) } }
+                Button(tr("Stop \(t.agent)", "Остановить \(t.agent)"), systemImage: "stop.fill") { run { await chat.stopTodo(room: room) } }
             }
             if let k = t.key {
                 Button(tr("Copy \(k)", "Скопировать номер"), systemImage: "doc.on.doc") { UIPasteboard.general.string = k; Haptics.done() }

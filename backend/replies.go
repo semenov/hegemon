@@ -16,7 +16,7 @@ const repliesPrompt = `The user reads your answers in Hegemon, a chat app on the
 // prompt with a conversation's first request and sends that record on every resume, whatever
 // --append-system-prompt says by then, until a compact (--system-prompt-snapshot; off would lose
 // the cache, so a resumed chat's whole context would be read anew at full price).
-const promptRev = 8
+const promptRev = 9
 
 // sketchRev is what a sketch made a project knows at most: its session has recorded a sketch's
 // prompt, whatever its number, so with the next message it's told that work becomes tasks (workPrompt).
@@ -51,9 +51,18 @@ const foldersRev = 7
 // stepsRev brought stepsPrompt, for every kind of chat too.
 const stepsRev = 8
 
+// codexRev brought codexTasksPrompt, for the chats that add tasks.
+const codexRev = 9
+
+const codexTasksPrompt = "A task is done by Claude. Only when the user asks for Codex to do it: hegemon task add --codex, with the other options as usual. One added with --after goes to what did the task it continues, unless it says --codex or --claude. The user can also change it on the task's page."
+
+func (c *Chat) tellCodex() bool {
+	return !c.isRoom() && !c.isPlanning() && c.meta.PromptRev < codexRev && codexModel() != ""
+}
+
 // needsNote tells whether the chat's session has recorded an older prompt.
 func (c *Chat) needsNote() bool {
-	return c.meta.Started && c.meta.PromptRev < max(c.ownRev(), foldersRev, stepsRev)
+	return c.meta.Started && (c.meta.PromptRev < max(c.ownRev(), foldersRev, stepsRev) || c.tellCodex())
 }
 
 // promptNote is what changed since the prompt the chat knows.
@@ -74,6 +83,9 @@ func (c *Chat) promptNote() string {
 	}
 	if c.meta.PromptRev < stepsRev {
 		notes = append(notes, focusNote(stepsPrompt))
+	}
+	if c.tellCodex() && c.meta.PromptRev >= c.ownRev() { // else it's in tasksPart above
+		notes = append(notes, focusNote(codexTasksPrompt))
 	}
 	return strings.Join(notes, "\n\n")
 }
