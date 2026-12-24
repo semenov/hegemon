@@ -14,6 +14,8 @@ struct TaskCard: View {
     var later = false
     /// Instead of its state: a card in the chat of a task no longer in the list.
     var gone: String?
+    /// Where a search found it, instead of the detail below the title.
+    var found: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -50,6 +52,7 @@ struct TaskCard: View {
 
     /// What matters now: the question, what came of it, what Claude is at, or the task's own text.
     private var detail: String? {
+        if let found { return MD.plain(found) }
         if let why = task.skippedWords {
             return task.failed == true ? why : MD.plain(QuickReplies.question(why)?.question ?? why)
         }

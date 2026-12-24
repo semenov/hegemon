@@ -311,11 +311,12 @@
   open and done today, then a line for each task that needs the user. Those running are in their projects' rows (below), not here too
   (until Dec 24 they were lines here). A count opens all projects' tasks at that
   section, a line opens the task's page. It replaced the "Tasks" row; the screen behind it stayed.
-  - That screen: Needs you, In progress, Open (by project; the project's name opens its tasks), Done today, Done earlier. The list
+  - That screen: Needs you, In progress, Open (by project; the project's name opens its tasks), Done today. It's about now and stays short (the user, Dec 24);
+    those done earlier are in the history (below), a row at the end leads there. The list
     message carries the tasks (`allTasks`: open ones, everything finished in the last day, up to 150, older ones to 30).
   - The day starts at 5:00 by the device's clock, not at midnight (the user, Dec 24, over the last 24 hours or midnight: at 00:06
     "Done 0" after an evening's work looked like a bug). Before 5:00 what was done since 5:00 yesterday is still today's. One rule,
-    `TaskRow.today(at:)`, for the count and Done today / Done earlier, so they agree; both look again each minute, so the day also
+    `TaskRow.today(at:)`, for the count and Done today, so they agree; both look again each minute, so the day also
     turns with the app left open. The server's last 24 hours always cover it (but for an hour on the night clocks go back, and
     then only past 30 finished tasks).
   - Order: by project name, then the project's own order, the same in every message (`allTasks` sorts; `allChats` comes from a map,
@@ -324,16 +325,28 @@
   - It's a plain `ScrollView`, not a `List` nor lazy: those guess heights, and opened at a section they landed past it.
   - Adding a task there, with a choice of project, isn't done. `AllTasks/testAll` and `testDone` (the count and the section agree) on a staged server (`docs/testing.md`).
 
-- The chart of done tasks (`Views/DoneChart.swift`, `backend/task_days.go`; the user, Dec 24: "how many were done today, yesterday and
-  so on, some visualization, probably on a separate screen"; which one they didn't say, all below is our choice). From all projects' tasks:
-  "By day" beside the first title of the finished ones (Today's Done lands there) and an icon at the top right.
-  - Bars by days, weeks or months, the latest at the right, slid back in time; each has its number, so no axis. One color, the picked one
-    bright; a tap shows its number, date and projects. Days before the first task are empty places, only to fill the width.
-  - `GET /api/tasks/days?tz=`: counted over the whole store, `{day, n, projects}` for days that have any, by the device's time zone. The 5:00
-    rule is there a second time (`dayOf`, `dayHour`): change it together with `TaskRow.dayStart`, today's bar must be Today's Done.
-    Projects in the Trash don't count, as in Today; those whose chat was deleted do. Today's count itself stops at `allToday` (150), the bar doesn't.
-  - Asked again when the finished ones in the app's list change. An older server: a line that the chart comes with its new version.
-  - `TestTaskDays`; `DoneCharts` in the simulator, staged by `tools/stage-days.py` (tried with 8,000 tasks over 420 days: 7 ms).
+- The history of done tasks (`Views/DoneHistory.swift`, the chart in `DoneChart.swift`; `backend/task_history.go`, `task_days.go`; Dec 24). The user
+  asked for a chart of how many were done "today, yesterday and so on", then how to show the tasks themselves when there are "hundreds, thousands". Of what
+  was offered they took "only the history with a search": chart on top, tasks by day with counts below, older ones fetched on the way down, a
+  bar leads to its day, a search by title, text, report and key, a filter by project. Not taken now: a mark for reports not looked at yet,
+  and tasks' importance. Opened by "History" beside Done today, the row at its end, and the icon at the top right.
+  - A bar doesn't scroll the list: the list begins at the end of that bar's day, week or month (`before`) and goes on down from there, so a
+    day a year back opens at once. "To today" brings it back. Our choice, as the bars' looks: days, weeks or months, each with its
+    number, so no axis; days before the first task are empty places that fill the width.
+  - The projects are chips with the picked bar's numbers (or the search's), in place of the chart's card "By project" and tiles, which would have
+    pushed the tasks off the screen. The chart follows the project; a search hides it.
+  - Both calls go over the whole store: `GET /api/tasks/days?tz=&q=` (`{day, n, projects}`) and `GET /api/tasks/history?q=&project=&before=&after=`
+    (40 at a time, `next` is the next one's `after`; `project` is the shown name). Search: every word, anywhere, ё as е; `found` is the piece of
+    the text around it when the title and key don't have it, shown on the card. The lowercased texts are kept (`searchTexts`): 10,000 tasks
+    with long reports take 0.4 s the first time, then 7 ms.
+  - The 5:00 rule is on the server a second time (`dayOf`, `dayHour`): change it together with `TaskRow.dayStart`; the bar, the day's title and Today's
+    Done must say the same. Projects in the Trash don't count, as in Today; those whose chat was deleted do, but their tasks can't be
+    opened (an alert). Today's count itself stops at `allToday` (150), the bar doesn't.
+  - Asked again when the finished ones in the app's list change, but only at the top of the list: further down the rows would move under the finger.
+  - A horizontal strip on this screen needs `.scrollBounceBehavior(.always)`: iOS 26 takes a drag it doesn't use for Back.
+  - `chat.rows`: the clipped card a task's page shows until the whole task comes by its key (`find`).
+  - A project's own list still shows its last 30 finished ones, with no way from there to the history.
+  - `TestTaskDays`, `TestHistory*`; `DoneHistory` in the simulator, tried with 8,700 tasks over 420 days.
 
 - The running tasks in their project's row (`RunningLine`; the user, Dec 24: see it in the list and drop into its session): the project
   has its two lines of message as any other, and below them each running task is a small card of one line, 46 pt high, with a card's mint

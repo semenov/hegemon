@@ -8,7 +8,7 @@ struct AllTasksView: View {
     /// The section to begin at.
     var from: Todo.Status?
     @State private var over: TaskOver?
-    @State private var chart = false
+    @State private var history = false
 
     private func open(_ chat: String, _ task: String? = nil) {
         Haptics.tap()
@@ -52,8 +52,14 @@ struct AllTasksView: View {
                     TimelineView(.everyMinute) { ctx in
                         let today = done.filter { $0.today(at: ctx.date) }
                         VStack(alignment: .leading, spacing: 10) {
-                            section(tr("Done today", "Готово сегодня"), .done, today, chart: true)
-                            section(tr("Done earlier", "Готово раньше"), today.isEmpty ? .done : nil, done.filter { !$0.today(at: ctx.date) }, chart: today.isEmpty)
+                            HStack(alignment: .lastTextBaseline) {
+                                title(tr("Done today", "Готово сегодня"), .done, today.count)
+                                Spacer()
+                                toHistory
+                            }
+                            .id(Todo.Status.done)
+                            ForEach(today) { card($0, project: true) }
+                            earlier
                         }
                     }
                 }
@@ -67,14 +73,14 @@ struct AllTasksView: View {
         .toolbar {
             if store.allTasks.contains(where: { $0.todo.status == .done }) {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { Haptics.tap(); chart = true } label: { Image(systemName: "chart.bar.fill").foregroundStyle(Theme.muted) }
-                        .accessibilityLabel(tr("Done tasks by day", "Сделанные задачи по дням"))
-                        .accessibilityIdentifier("all.chartIcon")
+                    Button { Haptics.tap(); history = true } label: { Image(systemName: "chart.bar.fill").foregroundStyle(Theme.muted) }
+                        .accessibilityLabel(tr("History of done tasks", "История сделанных задач"))
+                        .accessibilityIdentifier("all.historyIcon")
                 }
             }
         }
         .taskOver($over)
-        .navigationDestination(isPresented: $chart) { DoneChart() }
+        .navigationDestination(isPresented: $history) { DoneHistory() }
         .overlay {
             if store.allTasks.isEmpty {
                 VStack(spacing: 10) {
@@ -87,26 +93,19 @@ struct AllTasksView: View {
         }
     }
 
-    @ViewBuilder private func section(_ name: String, _ s: Todo.Status?, _ list: [TaskRow], chart: Bool = false) -> some View {
+    @ViewBuilder private func section(_ name: String, _ s: Todo.Status, _ list: [TaskRow]) -> some View {
         if !list.isEmpty {
-            HStack(alignment: .lastTextBaseline) {
-                title(name, s ?? .done, list.count)
-                if chart {
-                    Spacer()
-                    byDay
-                }
-            }
-            .id(s.map(AnyHashable.init) ?? AnyHashable(name))
+            title(name, s, list.count).id(s)
             ForEach(list) { card($0, project: true) }
         }
     }
 
-    /// To the chart of what was done by day (`DoneChart`), beside the first title of the finished ones.
-    private var byDay: some View {
-        Button { Haptics.tap(); chart = true } label: {
+    /// To the history of the finished ones (`DoneHistory`), beside their title.
+    private var toHistory: some View {
+        Button { Haptics.tap(); history = true } label: {
             HStack(spacing: 5) {
                 Image(systemName: "chart.bar.fill").font(.ui(11.5))
-                Text(tr("By day", "По дням")).font(.ui(13.5, .medium))
+                Text(tr("History", "История")).font(.ui(13.5, .medium))
                 Image(systemName: "chevron.right").font(.ui(10.5, .semibold)).foregroundStyle(Theme.faint)
             }
             .foregroundStyle(Theme.text)
@@ -114,7 +113,25 @@ struct AllTasksView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityIdentifier("all.chart")
+        .accessibilityIdentifier("all.history")
+    }
+
+    /// Where the older ones went, at the end of today's.
+    private var earlier: some View {
+        Button { Haptics.tap(); history = true } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "magnifyingglass").font(.ui(15, .medium)).foregroundStyle(Theme.muted)
+                Text(tr("Done earlier: history and search", "Сделанные раньше: история и поиск")).font(.ui(15)).foregroundStyle(Theme.text)
+                    .lineLimit(1).minimumScaleFactor(0.8)
+                Spacer(minLength: 6)
+                Image(systemName: "chevron.right").font(.ui(12, .semibold)).foregroundStyle(Theme.faint)
+            }
+            .padding(.horizontal, 16).frame(minHeight: 50)
+            .background(Theme.raised, in: .rect(cornerRadius: 18, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("all.earlier")
     }
 
     private func title(_ name: String, _ s: Todo.Status, _ n: Int) -> some View {

@@ -16,7 +16,7 @@ final class AppStore {
     var chats: [ChatSummary] = []
     /// Every project's tasks (AllTasksView).
     var allTasks: [TaskRow] = []
-    /// How many were done on each day (DoneChart), as last counted.
+    /// How many were done on each day (DoneHistory), as last counted.
     var taskDays: TaskDays?
     var listLoaded = false
     var limits: Limits?
@@ -236,16 +236,24 @@ final class AppStore {
         return (f.todo, f.chat ?? chats.first { ($0.idea == true ? "idea/" : "") + $0.project == f.project }?.id)
     }
 
-    /// How many tasks were done on each day, all of them, by this device's time zone.
-    func loadTaskDays() async throws -> TaskDays {
-        var zone = CharacterSet.alphanumerics
-        zone.insert(charactersIn: "/_-")
-        let tz = TimeZone.current.identifier.addingPercentEncoding(withAllowedCharacters: zone) ?? ""
+    /// How many tasks were done on each day, all of them, by this device's time zone; `q`: only those a search finds.
+    func loadTaskDays(_ q: String = "") async throws -> TaskDays {
+        try await history("days", ["tz": TimeZone.current.identifier, "q": q])
+    }
+
+    /// A page of the finished tasks, the latest first (DoneHistory).
+    func loadHistory(_ a: DoneHistory.Ask, after: String = "") async throws -> DoneList.Page {
+        try await history("history", ["q": a.q, "project": a.project ?? "", "after": after,
+                                      "before": a.before.map { String(Int($0.timeIntervalSince1970 * 1000)) } ?? ""])
+    }
+
+    private func history<T: Decodable>(_ what: String, _ args: [String: String]) async throws -> T {
+        let query = args.filter { !$0.value.isEmpty }.map { "\($0.key)=\($0.value.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "")" }
         do {
-            return try Coding.decoder.decode(TaskDays.self, from: try await call("GET", "/api/tasks/days?tz=\(tz)"))
+            return try Coding.decoder.decode(T.self, from: try await call("GET", "/api/tasks/\(what)?" + query.joined(separator: "&")))
         } catch StoreError.server(let e) where e.hasPrefix("no such call") || e.hasPrefix(ServerText.show("no such call: *").dropLast()) { // a server from before Dec 24
-            throw StoreError.server(tr("The chart will be here once the server on the Mac goes over to its new version. It does that by itself, when nothing is running.",
-                                       "График появится, когда сервер на Маке перейдёт на новую версию. Он сделает это сам, когда ничего не будет работать."))
+            throw StoreError.server(tr("The history will be here once the server on the Mac goes over to its new version. It does that by itself, when nothing is running.",
+                                       "История появится, когда сервер на Маке перейдёт на новую версию. Он сделает это сам, когда ничего не будет работать."))
         }
     }
 
@@ -609,6 +617,8 @@ final class ChatModel: Identifiable {
     /// Tasks opened by their key which the lists above may not have: finished long ago, or the chat
     /// is still loading.
     var found: [String: Todo] = [:]
+    /// Those opened from the history, clipped as its cards: what the page shows until it has the whole.
+    @ObservationIgnored var rows: [String: Todo] = [:]
     /// Open only for a page of its task: it isn't read by that.
     @ObservationIgnored var borrowed = false
     func todo(_ id: String) -> Todo? { (todos + doneTodos).first { $0.id == id } ?? found[id] }

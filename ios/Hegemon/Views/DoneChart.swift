@@ -10,14 +10,12 @@ struct TaskDays: Decodable, Equatable {
     let days: [Day]
 }
 
-/// How many tasks were done today, yesterday and before (the user, Dec 24), from the screen of all the
-/// tasks: a bar a day, week or month, the latest at the right, and the picked one's number and projects.
-struct DoneChart: View {
-    @Environment(AppStore.self) private var store
-    @State private var scale = Scale.days
-    /// The picked bar; nil: the one going on now, also once the next day begins.
-    @State private var picked: Date?
-    @State private var problem: String?
+/// A bar of the chart: a day, a week or a month.
+struct DoneBar: Identifiable {
+    let start: Date
+    var n = 0
+    var projects: [String: Int] = [:]
+    var id: Date { start }
 
     enum Scale: CaseIterable {
         case days, weeks, months
@@ -30,103 +28,73 @@ struct DoneChart: View {
         }
         var unit: Calendar.Component { self == .days ? .day : self == .weeks ? .weekOfYear : .month }
     }
+}
 
-    struct Bar: Identifiable {
-        let start: Date
-        var n = 0
-        var projects: [String: Int] = [:]
-        var id: Date { start }
-    }
+/// How many tasks were done today, yesterday and before (the user, Dec 24), at the top of their history: a bar a
+/// day, week or month, the latest at the right, and the picked one's number.
+struct DoneChart: View {
+    let days: DoneDays
+    @Binding var scale: DoneBar.Scale
+    /// The picked bar; nil: the one going on now, also once the next day begins.
+    @Binding var picked: Date?
 
     var body: some View {
-        Group {
-            if let all = store.taskDays, !all.days.isEmpty {
-                // By the minute: the day turns at 5:00 here as in Today's count.
-                TimelineView(.everyMinute) { ctx in
-                    ScrollView { content(History(all, now: ctx.date)).padding(.horizontal, 16).padding(.vertical, 12).readable() }
-                }
-            } else {
-                empty
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Theme.ground)
-        .navigationTitle(tr("Done tasks", "Сделанные задачи"))
-        .navigationBarTitleDisplayMode(.inline)
-        .task(id: Wants(done: store.allTasks.filter { $0.todo.status == .done }.map(\.id), online: store.connection == .online)) { await load() }
-    }
-
-    /// Counted again when a task is finished, reopened or deleted, and once the Mac is back.
-    private struct Wants: Equatable { let done: [String]; let online: Bool }
-
-    private func load() async {
-        do {
-            let days = try await store.loadTaskDays()
-            problem = nil
-            withAnimation(.snappy) { store.taskDays = days }
-        } catch {
-            if !Task.isCancelled { problem = error.localizedDescription }
-        }
-    }
-
-    @ViewBuilder private var empty: some View {
-        if let problem {
-            Text(problem).font(.ui(14.5)).foregroundStyle(Theme.muted).multilineTextAlignment(.center).padding(32)
-        } else if store.taskDays == nil {
-            ProgressView().tint(Theme.muted)
-        } else {
-            VStack(spacing: 10) {
-                Text(tr("Nothing done yet", "Сделанных задач пока нет")).font(.ui(18, .semibold)).foregroundStyle(Theme.text)
-                Text(tr("Once a task is done, it's counted here.", "Когда задача будет сделана, она появится на графике."))
-                    .font(.ui(14.5)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
-            }
-            .padding(32)
-        }
-    }
-
-    // MARK: The screen
-
-    @ViewBuilder private func content(_ h: History) -> some View {
-        let bars = h.bars(scale)
+        let bars = days.bars(scale)
         let bar = bars.first { $0.start == picked } ?? bars[bars.count - 1]
-        VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 16) {
-                scales
+        VStack(alignment: .leading, spacing: 12) {
+            scales
+            HStack(alignment: .bottom) { // no taller with the button
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("\(bar.n)").font(.ui(44, .semibold)).foregroundStyle(Theme.text)
+                    Text("\(bar.n)").font(.ui(38, .semibold)).foregroundStyle(Theme.text)
                         .contentTransition(.numericText())
                         .accessibilityIdentifier("done.count")
-                    Text(h.name(bar.start, scale)).font(.ui(15)).foregroundStyle(Theme.muted)
+                    Text(days.name(bar.start, scale)).font(.ui(14.5)).foregroundStyle(Theme.muted)
+                        .lineLimit(1).minimumScaleFactor(0.8)
                         .accessibilityIdentifier("done.period")
                 }
-                .padding(.horizontal, 16)
-                DoneBars(bars: bars, picked: bar.start, first: h.first(scale), label: { h.label($0, scale) }, name: { h.name($0, scale) }) { b in
-                    Haptics.tap()
-                    withAnimation(.snappy(duration: 0.25)) { picked = b == bars.last?.start ? nil : b }
+                Spacer(minLength: 12)
+                if picked != nil {
+                    // The latest bar may have slid far away.
+                    Button { pick(nil) } label: {
+                        Text(tr("To today", "К сегодня")).font(.ui(13.5, .medium)).foregroundStyle(Theme.text)
+                            .padding(.horizontal, 13).frame(height: 32)
+                            .background(Color.white.opacity(0.1), in: .capsule)
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("done.today")
+                } else {
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text(tr("\(days.week) in 7 days", "\(days.week) за 7 дней"))
+                        Text(tr("\(days.total) in all", "\(days.total) всего"))
+                    }
+                    .font(.ui(13).monospacedDigit()).foregroundStyle(Theme.muted)
                 }
-                .id(scale) // each scale begins at its latest
             }
-            .padding(.vertical, 14)
-            .background(Theme.raised, in: .rect(cornerRadius: 18, style: .continuous))
-
-            HStack(spacing: 10) {
-                tile(h.yesterday, tr("Yesterday", "Вчера"))
-                tile(h.week, tr("Last 7 days", "За 7 дней"))
-                tile(h.total, tr("In all", "Всего"))
+            .padding(.horizontal, 16)
+            DoneBars(bars: bars, picked: bar.start, first: days.first(scale), label: { days.label($0, scale) }, name: { days.name($0, scale) }) { b in
+                pick(b == bars.last?.start ? nil : b)
             }
-            if !bar.projects.isEmpty { projects(bar) }
+            .id(scale) // each scale begins at its latest
         }
+        .padding(.vertical, 12)
+        .background(Theme.raised, in: .rect(cornerRadius: 18, style: .continuous))
+    }
+
+    private func pick(_ d: Date?) {
+        Haptics.tap()
+        withAnimation(.snappy(duration: 0.25)) { picked = d }
     }
 
     private var scales: some View {
         HStack(spacing: 4) {
-            ForEach(Scale.allCases, id: \.self) { s in
+            ForEach(DoneBar.Scale.allCases, id: \.self) { s in
                 Button {
                     Haptics.tap()
                     withAnimation(.snappy(duration: 0.25)) { scale = s; picked = nil }
                 } label: {
                     Text(s.name).font(.ui(14, .medium)).foregroundStyle(s == scale ? Theme.text : Theme.muted)
-                        .frame(maxWidth: .infinity).frame(height: 34)
+                        .frame(maxWidth: .infinity).frame(height: 32)
                         .background(s == scale ? Color.white.opacity(0.12) : .clear, in: .capsule)
                         .contentShape(Capsule())
                 }
@@ -137,54 +105,13 @@ struct DoneChart: View {
         }
         .padding(3)
         .background(Theme.ground.opacity(0.6), in: .capsule)
-        .padding(.horizontal, 14)
-    }
-
-    private func tile(_ n: Int, _ name: String) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text("\(n)").font(.ui(22, .semibold)).foregroundStyle(n == 0 ? Theme.faint : Theme.text).contentTransition(.numericText())
-            Text(name).font(.ui(12.5)).foregroundStyle(Theme.muted).lineLimit(1).minimumScaleFactor(0.8)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 14).padding(.vertical, 10)
-        .background(Theme.raised, in: .rect(cornerRadius: 14, style: .continuous))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(name): \(n)")
-    }
-
-    /// The picked bar's projects, the most first.
-    private func projects(_ bar: Bar) -> some View {
-        let list = bar.projects.sorted { ($1.value, $0.key.lowercased()) < ($0.value, $1.key.lowercased()) }
-        let most = CGFloat(list.first?.value ?? 1)
-        return VStack(alignment: .leading, spacing: 14) {
-            Text(tr("By project", "По проектам")).font(.ui(13.5, .medium)).foregroundStyle(Theme.muted)
-            ForEach(list, id: \.key) { p in
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack {
-                        Text(p.key).font(.ui(15, .medium)).foregroundStyle(Theme.violet).lineLimit(1)
-                        Spacer(minLength: 8)
-                        Text("\(p.value)").font(.ui(15).monospacedDigit()).foregroundStyle(Theme.text)
-                    }
-                    GeometryReader { g in
-                        Capsule().fill(Theme.accent.opacity(0.75)).frame(width: max(6, g.size.width * CGFloat(p.value) / most))
-                    }
-                    .frame(height: 6)
-                }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(p.key): \(p.value)")
-            }
-        }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.raised, in: .rect(cornerRadius: 18, style: .continuous))
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("done.projects")
+        .padding(.horizontal, 12)
     }
 }
 
 /// The bars: they fill the width, and slide when there are more. Each has its number, so there's no axis.
 private struct DoneBars: View {
-    let bars: [DoneChart.Bar]
+    let bars: [DoneBar]
     let picked: Date
     /// The bar with the first task: what's before it is only there to fill the width.
     let first: Date
@@ -192,7 +119,7 @@ private struct DoneBars: View {
     let name: (Date) -> String
     let pick: (Date) -> Void
 
-    private static let height: CGFloat = 150
+    private static let height: CGFloat = 96
     private static let slot: CGFloat = 46
 
     var body: some View {
@@ -201,6 +128,7 @@ private struct DoneBars: View {
             let inner = g.size.width - 20
             let fit = max(1, Int(inner / Self.slot)) // whole ones, so none is cut at the left
             let shown = bars.suffix(max(fit, bars.count - (bars.firstIndex { $0.start >= first } ?? 0)))
+            ScrollViewReader { scroll in
             ScrollView(.horizontal) {
                 LazyHStack(alignment: .bottom, spacing: 0) {
                     ForEach(shown) { b in bar(b, most).frame(width: inner / CGFloat(fit)) }
@@ -211,11 +139,14 @@ private struct DoneBars: View {
             // Also with nothing to slide: iOS 26 takes such a drag for Back.
             .scrollBounceBehavior(.always, axes: .horizontal)
             .defaultScrollAnchor(.trailing)
+            // "To today".
+            .onChange(of: picked) { _, d in if d == bars.last?.start { withAnimation(.snappy) { scroll.scrollTo(d, anchor: .trailing) } } }
+            }
         }
         .frame(height: Self.height + 66)
     }
 
-    private func bar(_ b: DoneChart.Bar, _ most: CGFloat) -> some View {
+    private func bar(_ b: DoneBar, _ most: CGFloat) -> some View {
         let on = b.start == picked, words = label(b.start)
         return Button { pick(b.start) } label: {
             VStack(spacing: 0) {
@@ -244,8 +175,9 @@ private struct DoneBars: View {
 }
 
 /// The Mac's days on this device's calendar: every day has its place, those with nothing done too.
-private struct History {
+struct DoneDays {
     private var counts: [Date: TaskDays.Day] = [:]
+    private var every: [Date: [String: Int]] = [:]
     private let today: Date
     private let earliest: Date
     private let cal: Calendar
@@ -253,7 +185,8 @@ private struct History {
     /// More than any screen fits: the empty ones before the first task fill the width.
     private static let least = 40
 
-    init(_ all: TaskDays, now: Date) {
+    /// `project`: only its tasks.
+    init(_ all: TaskDays, project: String? = nil, now: Date) {
         // The Mac's dates are Gregorian whatever the device's calendar is; the week begins as on the device.
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = .current
@@ -263,48 +196,65 @@ private struct History {
         for d in all.days {
             let p = d.day.split(separator: "-").compactMap { Int($0) }
             guard p.count == 3, let date = cal.date(from: DateComponents(year: p[0], month: p[1], day: p[2])) else { continue }
-            counts[cal.startOfDay(for: date)] = d
+            let day = cal.startOfDay(for: date), n = project.map { d.projects[$0] ?? 0 } ?? d.n
+            every[day] = d.projects
+            if n > 0 { counts[day] = TaskDays.Day(day: d.day, n: n, projects: d.projects) }
         }
         earliest = counts.keys.min() ?? today
     }
 
-    private func start(_ d: Date, _ s: DoneChart.Scale) -> Date { cal.dateInterval(of: s.unit, for: d)?.start ?? d }
+    private func start(_ d: Date, _ s: DoneBar.Scale) -> Date { cal.dateInterval(of: s.unit, for: d)?.start ?? d }
     private func back(_ days: Int) -> Date { cal.startOfDay(for: cal.date(byAdding: .day, value: -days, to: today) ?? today) }
 
-    func first(_ s: DoneChart.Scale) -> Date { start(earliest, s) }
+    func first(_ s: DoneBar.Scale) -> Date { start(earliest, s) }
 
     /// From the first task, or further back to fill the screen, up to now.
-    func bars(_ s: DoneChart.Scale) -> [DoneChart.Bar] {
-        var sums: [Date: DoneChart.Bar] = [:]
+    func bars(_ s: DoneBar.Scale) -> [DoneBar] {
+        var sums: [Date: DoneBar] = [:]
         for (day, d) in counts {
             let at = start(day, s)
-            var b = sums[at] ?? DoneChart.Bar(start: at)
+            var b = sums[at] ?? DoneBar(start: at)
             b.n += d.n
             b.projects.merge(d.projects, uniquingKeysWith: +)
             sums[at] = b
         }
         let from = first(s), now = start(today, s)
-        var out: [DoneChart.Bar] = [], i = 0
+        var out: [DoneBar] = [], i = 0
         while true {
             guard let d = cal.date(byAdding: s.unit, value: -i, to: now) else { break }
             let at = start(d, s)
             if at < from, out.count >= Self.least { break }
-            out.append(sums[at] ?? DoneChart.Bar(start: at))
+            out.append(sums[at] ?? DoneBar(start: at))
             i += 1
         }
         return out.reversed()
     }
 
-    var yesterday: Int { counts[back(1)]?.n ?? 0 }
+    /// The day a task was finished on, and how many were.
+    func day(_ done: Date) -> Date { cal.startOfDay(for: TaskRow.dayStart(done, cal)) }
+    func count(_ day: Date) -> Int { counts[day]?.n ?? 0 }
+
+    /// When a bar's time ends: at 5:00 after its last day.
+    func end(_ d: Date, _ s: DoneBar.Scale) -> Date {
+        let next = cal.date(byAdding: s.unit, value: 1, to: d) ?? d
+        return cal.date(bySettingHour: 5, minute: 0, second: 0, of: next) ?? next
+    }
+
     var week: Int { (0..<7).reduce(0) { $0 + (counts[back($1)]?.n ?? 0) } }
     var total: Int { counts.values.reduce(0) { $0 + $1.n } }
+
+    /// A bar's projects; nil: the one going on now. Of all projects, also when only one is shown.
+    func projects(_ d: Date?, _ s: DoneBar.Scale) -> [String: Int] {
+        let at = d ?? start(today, s)
+        return every.reduce(into: [:]) { if start($1.key, s) == at { $0.merge($1.value, uniquingKeysWith: +) } }
+    }
 
     // MARK: Words
 
     private func date(_ template: String, _ d: Date) -> String { Language.shared.dates(template).string(from: d) }
 
     /// Below a bar: "Thu" and "24"; a week's first day, "21" and "Dec"; "Dec" and the year.
-    func label(_ d: Date, _ s: DoneChart.Scale) -> (String, String) {
+    func label(_ d: Date, _ s: DoneBar.Scale) -> (String, String) {
         switch s {
         case .days: (date("EEE", d), "\(cal.component(.day, from: d))")
         case .weeks: ("\(cal.component(.day, from: d))", date("LLL", d))
@@ -312,7 +262,14 @@ private struct History {
         }
     }
 
-    func name(_ d: Date, _ s: DoneChart.Scale) -> String {
+    /// A day in the list: "Today", "Yesterday", "Tuesday, 22 December", with the year if it's another.
+    func title(_ d: Date) -> String {
+        if d == today { return tr("Today", "Сегодня") }
+        if d == back(1) { return tr("Yesterday", "Вчера") }
+        return capital(date(cal.component(.year, from: d) == cal.component(.year, from: today) ? "EEEEdMMMM" : "dMMMMy", d))
+    }
+
+    func name(_ d: Date, _ s: DoneBar.Scale) -> String {
         let now = d == start(today, s)
         switch s {
         case .days:

@@ -411,7 +411,7 @@ func cmdTrial() error {
 		c.snapshot()
 		c.mu.Unlock()
 	}
-	for _, path := range []string{"/api/chats", "/api/tasks", "/api/tasks/days", "/api/projects"} {
+	for _, path := range []string{"/api/chats", "/api/tasks", "/api/tasks/days", "/api/tasks/history", "/api/projects"} {
 		if status, resp := callAPI(rpcRequest{Method: "GET", Path: path}); status != 200 {
 			return fmt.Errorf("%s: %d %v", path, status, resp)
 		}

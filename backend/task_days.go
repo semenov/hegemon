@@ -1,7 +1,6 @@
 package main
 
 import (
-	"path"
 	"slices"
 	"strings"
 	"time"
@@ -30,44 +29,23 @@ type taskDay struct {
 	Projects map[string]int `json:"projects"`
 }
 
-// taskDays: GET /api/tasks/days?tz=Europe/Moscow: the days with finished tasks, the earliest first, in
-// the device's time zone. Tasks of a project in the Trash don't count: the main screen has none of them.
-func taskDays(tz string) (int, any) {
+// taskDays: GET /api/tasks/days?tz=Europe/Moscow&q=: the days with finished tasks, the earliest first, in
+// the device's time zone; with q only those a search finds.
+func taskDays(tz, q string) (int, any) {
 	loc, err := time.LoadLocation(tz)
 	if err != nil || tz == "" {
 		loc = time.Local
 	}
-	names := map[string]string{}
-	for _, c := range allChats() {
-		c.mu.Lock()
-		if !c.isRoom() {
-			names[c.folderKey()] = c.name()
-		}
-		c.mu.Unlock()
-	}
 	byDay := map[string]*taskDay{}
-	taskStore.Lock()
-	defer taskStore.Unlock()
-	loadTasks()
-	for _, t := range taskStore.byID {
-		if t.Status != stDone || t.Done == 0 || strings.HasPrefix(t.Project, "trash/") {
-			continue
-		}
+	for _, t := range doneTasks(q) {
 		day := dayOf(t.Done, loc)
 		d := byDay[day]
 		if d == nil {
 			d = &taskDay{Day: day, Projects: map[string]int{}}
 			byDay[day] = d
 		}
-		name := names[t.Project]
-		if name == "" { // its chat was deleted
-			name = path.Base(t.Project)
-			if t.Project == "" {
-				name = planningName
-			}
-		}
 		d.N++
-		d.Projects[name]++
+		d.Projects[t.name]++
 	}
 	out := make([]taskDay, 0, len(byDay))
 	for _, d := range byDay {

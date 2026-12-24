@@ -401,8 +401,8 @@ private struct TaskDetails: View {
         .onChange(of: todo?.text) { _, new in if let new, !editing { text = new } }
     }
 
-    /// As all projects' list has it: clipped.
-    private var row: Todo? { chat.store?.allTasks.first { $0.todo.id == id }?.todo }
+    /// As all projects' list or the history has it: clipped.
+    private var row: Todo? { chat.store?.allTasks.first { $0.todo.id == id }?.todo ?? chat.rows[id] }
 
     /// The chat has only its last finished tasks: an older one comes from the Mac by its key.
     private func find() async {

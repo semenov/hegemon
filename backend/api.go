@@ -134,8 +134,12 @@ func callAPI(req rpcRequest) (status int, body any) {
 		q := u.Query()
 		return listTasks(q.Get("project"), q.Get("status"), q.Get("key"))
 	case "GET tasks :id":
-		if id == "days" {
-			return taskDays(u.Query().Get("tz"))
+		q := u.Query()
+		switch id {
+		case "days":
+			return taskDays(q.Get("tz"), q.Get("q"))
+		case "history":
+			return taskHistory(q.Get("q"), q.Get("project"), q.Get("before"), q.Get("after"))
 		}
 	case "GET chats :id session":
 		return taskConversation(id, u.Query().Get("todo"), u.Query().Get("before"))
