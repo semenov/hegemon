@@ -165,7 +165,7 @@ struct DevicesSheet: View {
         let day = Language.shared.dates("dMMM")
         let added = tr("added \(day.string(from: d.added))", "добавлено \(day.string(from: d.added))")
         guard let seen = d.lastSeen, seen.timeIntervalSince1970 > 0 else { return added }
-        return tr("Last here \(day.string(from: seen)), \(added)", "Был на связи \(day.string(from: seen)), \(added)")
+        return tr("Last here \(day.string(from: seen)), \(added)", "Последний раз \(day.string(from: seen)), \(added)")
     }
 
     private func load() async {
@@ -274,6 +274,7 @@ struct AccountSheet: View {
     @State private var list: DeviceList?
     @State private var mail = ""
     @State private var error: String?
+    @State private var trouble: String? // nothing to show at all
     @State private var busy = false
     @State private var another = false // signed in or waiting, and asks for another address
     @State private var leaving = false
@@ -290,8 +291,8 @@ struct AccountSheet: View {
                 if let error {
                     Text(error).font(.ui(14)).foregroundStyle(Theme.red).fixedSize(horizontal: false, vertical: true)
                 }
-            } else if let error {
-                note(error)
+            } else if let trouble {
+                note(trouble)
             } else {
                 ProgressView().tint(Theme.accent).frame(maxWidth: .infinity)
             }
@@ -394,7 +395,7 @@ struct AccountSheet: View {
             let l = try await store.deviceList()
             if l != list { withAnimation(list == nil ? nil : .snappy) { list = l } }
         } catch {
-            if list == nil { self.error = store.connection == .online ? tr("The server on the computer is from before this. The email shows up here once it's updated.", "Сервер на компьютере ещё без этого. Почта появится здесь, когда он обновится.") : error.localizedDescription }
+            if list == nil { trouble = store.connection == .online ? tr("The server on the computer is from before this. The email shows up here once it's updated.", "Сервер на компьютере ещё без этого. Почта появится здесь, когда он обновится.") : error.localizedDescription }
         }
     }
 }

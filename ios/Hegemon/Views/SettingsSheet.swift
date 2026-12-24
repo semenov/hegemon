@@ -233,7 +233,16 @@ struct SettingsSheet: View {
                                            "Чаты останутся на компьютере. Чтобы снова видеть их здесь, подключитесь по новому коду: с другого устройства или из `hegemon pair` на компьютере.")))
             }
         }
-        .onAppear(perform: look)
+        .onAppear {
+            look()
+            #if DEBUG
+            switch UserDefaults.standard.string(forKey: "demoPanel") { // with -demoSettings YES
+            case "devices": devices = true
+            case "account": account = true
+            default: break
+            }
+            #endif
+        }
     }
 
     private func look() { Task { if let l = try? await store.deviceList() { tied = l } } }

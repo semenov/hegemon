@@ -13,6 +13,19 @@ TOWER_E2E_LINK="$LINK" TOWER_SEND_CHAT=<id> TOWER_SEND_TEXT="..." go test -run T
 # TOWER_SEND_FILE=<path> (with TOWER_STATE) sends a file through the relay and checks the Mac saved it
 ```
 
+**With a relay of its own** (signing in, codes, limits: `docs/devices.md`), no real letters and nothing on the real relay:
+
+```sh
+cd relay && go build -o $S/relayd . && mkdir -p $S/data
+PORT=18471 DATA_DIR=$S/data MAIL_FILE=$S/letter.txt PUBLIC_URL=http://127.0.0.1:18471 $S/relayd > $S/relay.log 2>&1 &   # letters are written to MAIL_FILE
+# in the server's config.json: "relay": "ws://127.0.0.1:18471"; in the app: -relay ws://127.0.0.1:18471
+```
+
+`Connecting` (`testFirst`, `testDigits`, `testDevices`, `testEmail`) goes through it, with `TOWER_RELAY`, `TOWER_DIGITS` (from `hegemon pair --no-wait`), `TOWER_OTHER`, `TOWER_RU`, `TOWER_SHOTS`.
+Debug arguments: `-demoScreen devices|add|account` opens that screen alone, `-demoPanel devices|account` with `-demoSettings YES` from the settings, `-demoCode YES` logs the check of the exchange.
+The Mac app on the same Mac ties itself to the *real* server: try it in a copy with another bundle id. `CFFIXED_USER_HOME` moves its files but not its settings, they land in the real
+`~/Library/Preferences` under that id: `defaults delete <id>` afterwards.
+
 After `-pairLink`, wait about 10 s (until `currentMac` in the app's preferences plist is the new
 Mac) before a UI test: the test installs the app again, and a pairing not yet on disk is lost
 (the app then shows Offline, on an older "Scratch").

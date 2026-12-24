@@ -1,6 +1,6 @@
 # The Mac app and the iPad
 
-The Mac app pairs by pasting the link (no QR scanner there); it keeps its key in a file
+The Mac app connects by itself to the server on the same Mac, and to another computer by digits or a pasted link (no QR scanner there; `docs/devices.md`); it keeps its key in a file
 (`~/Library/Application Support/ai.semenov.hegemon/keys`, 0600): a development build has no keychain
 entitlement (-34018). There's no screen-recording or accessibility permission here, so to look
 at it launch it with `-shot <png>` (Debug): it writes its window every 2 s (glass backgrounds

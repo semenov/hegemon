@@ -14,8 +14,8 @@ from reading the code on Dec 24; the line numbers are of that day (commit 073aa5
 - Begin with the code. TestFlight is too early.
 - Notifications and their keys on our server: now (hgm-bxu8rx; done Dec 24, `docs/secrets-push.md`).
 - ~~Everything tied to the Mac in the server gathered in one place, so that Linux is easy later (hgm-tgejxr).~~ Done.
-- Devices: the computer signs in by email, the phone is tied to it by a code (hgm-m6v72z; the scenario is below). "Let's make a simple version for
-  now and improve it later, if we launch for a wide audience."
+- ~~Devices: the computer signs in by email, the phone is tied to it by a code (hgm-m6v72z; the scenario is below).~~ Built Dec 24, `docs/devices.md`; letters wait for
+  Resend's key. "Let's make a simple version for now and improve it later, if we launch for a wide audience."
 - Chats and tasks are not kept on our server ("keeping chats on our server would be quite wrong"): they stay on the person's computer.
   The end-to-end encryption stays.
 
@@ -43,8 +43,8 @@ merit of its own: someone who gets into the email still can't reach the computer
 
 The user: "on the server we'll keep, for a user, the tied servers and the tied clients". So: an email, its computers, and each computer's devices.
 
-Proposed: who may come in is still decided by the computer alone, by its own list of keys (`devices.json`). The relay's list is for the record and
-for notifications: name, kind, last seen, the address for notifications. Then whoever breaks into the relay can't add a device of theirs. A device
+Built so (Dec 24), but without addresses for notifications, which the relay has no need to keep. Who may come in is decided by the computer alone, by its own list of keys (`devices.json`). The relay's list is for the record and
+says the name, the kind and when it was last seen. Then whoever breaks into the relay can't add a device of theirs. A device
 removed on the computer or on the phone goes from both lists.
 
 ## What was talked over (proposed by Claude)
@@ -59,7 +59,7 @@ removed on the computer or on the phone goes from both lists.
 5. Dictation goes through the user's steno, and the Whisper that stands in for it is installed apart too. Download a model with a button, and hide the microphone while there's none.
 6. Versions: the friends' apps and servers will be updated at different times. The server says what it can do and the app hides the rest; a clear "update the
    computer" when it's too old. Now there's only `apiVersion`.
-7. Guarding the relay: any Mac can connect now (the relay doesn't see what's said). It needs the sign-in, invitations or limits on load.
+7. Guarding the relay: the limits are there since Dec 24; the sign-in is asked of nobody until `SIGNIN_REQUIRED` is on (`docs/devices.md`).
 8. "Report a problem": a log without the conversations.
 9. A description of the contract between phone and server (connection, encryption, requests, events): it's only in the code. Android will be written from it, as an app
    of its own: ours is Swift, about 16,600 lines.
@@ -71,10 +71,8 @@ removed on the computer or on the phone goes from both lists.
 
 ### Before there's a connection, and when it's lost
 
-- `Views/PairView.swift:22-29`: the first screen says to run `hegemon pair` and doesn't say what that is, where to get it, or that something has to be installed. No
-  link. The Mac app (line 22) sends the person to the terminal too, on the very Mac.
-- `Views/ListViews.swift:46-50`: a `hegemon://` link opened while a computer is connected ties the app to the new one at once: no question, and a failure is
-  swallowed (`try?`).
+- The first screen says to install Hegemon on a computer (since Dec 24), but there's nothing to install yet: no page with a download. The Mac app connects by itself when the server runs there.
+- ~~A `hegemon://` link opened while a computer is connected switched at once, without a question.~~ Asks since Dec 24.
 - **The list and the settings don't say why there's no connection.** `Store.connection` carries the text ("The Mac is offline: it's asleep…", "This phone isn't paired any more",
   `Net/Relay.swift:47-52`), but `ConnectionBadge` (`Views/ListViews.swift:947`) and `SettingsSheet.swift:190` say only "Offline". A phone that
   was removed on the computer stays so for good, with no way on but Settings, Forget this Mac. (On the task list: hgm-pzmmwz.)
@@ -86,11 +84,7 @@ removed on the computer or on the phone goes from both lists.
 
 ### Devices
 
-- `hegemon pair`, `hegemon devices`, `hegemon devices revoke` are only commands (`backend/main.go`); the app has no list and no "Add a device".
-- `Model/Store.swift:471`: iOS gives every app the name "iPhone", not the person's own, so two phones are told apart only by ID and date, and `revokeDevice`
-  (`identity.go:151`) by name takes the first. The list needs the model, when it was last seen, and a name one can change.
-- `Model/Store.swift:469`: on the Mac `hostName` froze the window for ~35 s at pairing once (`docs/mac-ipad.md`, Mac audit, 6). It'll meet everyone who starts on a Mac.
-- One pairing at a time: a new code cancels the one before (`pairing.json`).
+~~Only commands, no list in the app; two iPhones with one name; the Mac's window frozen at pairing; one code at a time.~~ Done Dec 24, `docs/devices.md`.
 
 ### Installing and updating the computer's part
 
@@ -143,12 +137,12 @@ removed on the computer or on the phone goes from both lists.
 
 ### The relay
 
-- `serveMac` lets in anybody who makes a key; there are no limits by address, on new connections or on traffic, only 32 phones per Mac (`relay/main.go:45`) and 4 MB a frame. It has 128 MB of memory (`homebase.toml`).
-- 2 GB of files for everyone together (`relay/blobs.go:30`): one person can fill it, and then nobody can send files. The room is checked before an upload, not held, so uploads at once can go over it. Needs a share each.
+- `serveMac` lets in anybody who makes a key, until `SIGNIN_REQUIRED` is on. New connections are limited by address since Dec 24, traffic isn't; 32 phones per Mac and 4 MB a frame. It has 128 MB of memory (`homebase.toml`).
+- ~~2 GB of files for everyone together, so one person can fill it.~~ A share for each computer since Dec 24.
 - `/healthz` tells anyone how many computers and phones are connected.
-- It sees no conversations, but does see computers' IDs, addresses, times and sizes. With emails these become a person's: say so in a few lines about privacy, and keep emails out of the log.
+- It sees no conversations, but does see computers' IDs, addresses, times and sizes. With emails these are a person's: a few lines about privacy are still to be written (emails are kept out of the log).
 - Its address is fixed in three places: `config.go:45`, `Net/Macs.swift:23`, and in every phone already paired. It's the user's own domain; a move means keeping the old one alive, as was done with tower's and hangar's.
-- Its pages are English only and speak of Claude Code on your Mac (`relay/pages.go`).
+- ~~Its pages are English only and speak of Claude Code on your Mac.~~ In both languages since Dec 24.
 
 ### Reporting a problem
 
@@ -173,7 +167,7 @@ policy, and for outside testers something to look at without a computer.
 
 Since Dec 24 all that ties the server to macOS is in one file, `backend/platform_darwin.go`; `platform_linux.go` has the same names, `platform.go` says what each is
 for (hgm-tgejxr). The user asked for this only, so Linux is a base, not a version: it builds, its tests pass in a container but for two unsteady ones (`tools/test-linux.sh`, `docs/testing.md`), the server starts there,
-answers `hegemon projects` and `chats`, and stops as it should. **Not tried on Linux: the relay and the app with it, any real agent.** What a new
+answers `hegemon projects` and `chats`, and stops as it should. The relay was tried from there on Dec 24: `hegemon login`, `pair` with digits. **Not tried on Linux: the app with it, any real agent.** What a new
 version needs is to fill in `platform_linux.go`:
 
 - **`installService` and the rest of the service**: a systemd user unit (`~/.config/systemd/user`, `Restart=always`, `loginctl enable-linger` so that it lives without a login),
@@ -199,7 +193,7 @@ and takes the code pasted back. `opencode auth login`'s help doesn't say how it 
 
 1. ~~The Mac's parts of the server in one place (hgm-tgejxr).~~ Done Dec 24, see Linux above.
 2. Notifications through the relay, with the kind of phone and the computer's ID (hgm-bxu8rx): done Dec 24.
-3. The sign-in by email, the code for a phone, the list of devices in the app (hgm-m6v72z); with it the relay's limits: a share of files each, a cap on connections and attempts.
+3. The sign-in by email, the code for a phone, the list of devices in the app, the relay's limits (hgm-m6v72z): built Dec 24 (`docs/devices.md`). Left: Resend's key, then a real letter, then perhaps `SIGNIN_REQUIRED`.
 4. Why there's no connection, and what to do about it (hgm-pzmmwz).
 5. Versions: both sides say theirs and what they can do; "Update the computer" or "Update the app" instead of "once it restarts". Early, since it only helps the versions that come after it.
 6. Installing with one command: a signed, notarized build, the LaunchAgent, then the email. And a way to update: at the least the server says a newer one is out.

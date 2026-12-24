@@ -35,6 +35,10 @@ struct HegemonApp: App {
                 #if DEBUG
                 if UserDefaults.standard.bool(forKey: "demoTables") { TableGallery() }
                 else if UserDefaults.standard.bool(forKey: "demoQuestion") { QuestionGallery() } // -demoQuestion YES
+                else if let p = UserDefaults.standard.string(forKey: "demoScreen") { // -demoScreen devices|add|account: in place of the list (a sheet isn't in -shot's picture)
+                    Group { if p == "devices" { DevicesSheet() } else if p == "add" { AddDeviceSheet(known: []) } else { AccountSheet() } }
+                        .background(Theme.surface).preferredColorScheme(.dark).onAppear { store.start() }
+                }
                 else { RootView() }
                 #else
                 RootView()

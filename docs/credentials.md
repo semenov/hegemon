@@ -21,6 +21,9 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   or upload. The team has no App Store Connect API keys (Team Keys: none on Dec 8); making one
   is App Store Connect → Users and Access → Integrations, with its Issuer ID for
   `-authenticationKeyIssuerID`.
+- Letters of the sign-in go through Resend: `RESEND_KEY` and `MAIL_FROM` in the relay's environment (`homebase env set ... --prod`, output to /dev/null). **Not put there yet** (Dec 24):
+  the user gives the key as a secret; Allo's isn't to be taken. The sender's domain has to be confirmed at Resend. Without them the relay answers "can't send letters yet".
+- The email the computer is signed in with: `account.json`, beside `identity.json`.
 - The Mac's identity (its key pair for the relay) and the paired devices: `identity.json`,
   `devices.json` in `~/Library/Application Support/hegemon` (0600). `hegemon devices` lists
   them, `hegemon devices revoke <name|id>` removes one.
