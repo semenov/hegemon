@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -128,20 +129,20 @@ func answerTask(id, todo string, in messageIn) (status int, resp any) {
 	}
 
 	// Files first, outside the lock: fetching them from the relay takes a while.
-	x := todoExtra{Images: in.Images}
+	x := todoExtra{Images: in.Images, Paths: in.paths, Lent: in.secretIDs}
 	var with *Attached
-	if len(in.Images)+len(in.Files)+len(in.Secrets) > 0 {
-		with = &Attached{Pictures: len(in.Images), Secrets: len(in.Secrets)}
+	if len(in.Images)+len(in.Files)+len(in.Secrets)+len(in.secretIDs) > 0 {
+		with = &Attached{Pictures: len(in.Images), Secrets: len(in.Secrets) + len(in.secretIDs)}
 	}
-	if len(in.Files) > 0 {
+	if len(in.Files) > 0 && in.paths == nil {
 		var err error
 		if x.Paths, err = fetchFiles(filepath.Join(filesDir(id), safeName("u-"+todo), safeName("a-"+in.ClientID)), in.Files); err != nil {
 			log.Printf("chat %s: an answer's files: %v", id[:8], err)
 			return 502, errBody("Couldn't get the file: " + err.Error())
 		}
-		for i, p := range x.Paths {
-			with.Files = append(with.Files, FileRef{Name: filepath.Base(p), Size: in.Files[i].Size})
-		}
+	}
+	for i, p := range x.Paths {
+		with.Files = append(with.Files, FileRef{Name: filepath.Base(p), Size: in.Files[i].Size})
 	}
 	if len(in.Secrets) > 0 {
 		var err error
@@ -165,7 +166,7 @@ func answerTask(id, todo string, in messageIn) (status int, resp any) {
 	if i >= 0 && c.todos[i].Running { // into the work under way
 		t := &c.todos[i]
 		r := getChat(t.Room)
-		m := messageIn{Text: in.Text, ClientID: in.ClientID, Images: x.Images, secretIDs: x.Secrets, note: c.aboutTask(todo, userNote)}
+		m := messageIn{Text: in.Text, ClientID: in.ClientID, Images: x.Images, secretIDs: slices.Concat(x.Secrets, x.Lent), note: c.aboutTask(todo, userNote)}
 		if with != nil {
 			m.Files = x.files(with.Files)
 		}
@@ -191,6 +192,7 @@ func answerTask(id, todo string, in messageIn) (status int, resp any) {
 			had = todoExtra{}
 		}
 		had.Images, had.Paths, had.Secrets = append(had.Images, x.Images...), append(had.Paths, x.Paths...), append(had.Secrets, x.Secrets...)
+		had.Lent = append(had.Lent, x.Lent...)
 		if err := writeExtra(answerPath(todo), had); err != nil {
 			return 500, errBody(err.Error())
 		}
@@ -224,6 +226,44 @@ func answerTask(id, todo string, in messageIn) (status int, resp any) {
 	return 200, ok
 }
 
+// answerFromChat: `hegemon task answer` in the project's chat: Claude's words there, with what's attached to the
+// user's message it answers. A second answer from the same message doesn't take it along again. Caller holds c.mu.
+func (c *Chat) answerFromChat(t *Todo, text string) (string, error) {
+	id, key, had := t.ID, t.Key, t.AnswerFrom
+	in := messageIn{Text: text}
+	var from []string
+	var with Attached
+	for _, w := range c.lastAttached() {
+		from = append(from, w.item)
+		if slices.Contains(had, w.item) {
+			continue
+		}
+		in.Images, in.paths, in.secretIDs = append(in.Images, w.images...), append(in.paths, w.paths...), append(in.secretIDs, w.secrets...)
+		for _, f := range w.files {
+			in.Files = append(in.Files, fileIn{Name: f.Name, Size: f.Size})
+		}
+		with.Pictures, with.Files, with.Secrets = len(in.Images), append(with.Files, w.files...), len(in.secretIDs)
+	}
+	c.mu.Unlock()
+	status, resp := answerTask(c.meta.ID, id, in)
+	c.mu.Lock()
+	if status != 200 {
+		if e, ok := resp.(map[string]string); ok {
+			return "", errors.New(e["error"])
+		}
+		return "", fmt.Errorf("%v", resp)
+	}
+	if t := c.findTask(key); t != nil && len(from) > 0 {
+		t.AnswerFrom = from
+		c.todosChanged()
+	}
+	along := ""
+	if w := with.words(); w != "" {
+		along = ", with what the user attached (" + w + ")"
+	}
+	return "Passed on" + along + ": the session of " + key + " goes on with it in its turn. Leave the work to it.", nil
+}
+
 func (t *Todo) answeredWith(said string, with *Attached) {
 	t.event(evAnswered, said)
 	t.Events[len(t.Events)-1].With = with
@@ -251,7 +291,7 @@ func (t Todo) withAnswer(in messageIn, back bool) (messageIn, error) {
 		in.Images = slices.Concat(in.Images, x.Images)
 		in.Files = slices.Concat(in.Files, x.files(t.AnswerWith.Files))
 		in.paths = slices.Concat(in.paths, x.Paths)
-		in.secretIDs = slices.Concat(in.secretIDs, x.Secrets)
+		in.secretIDs = slices.Concat(in.secretIDs, x.Secrets, x.Lent)
 	}
 	return in, nil
 }

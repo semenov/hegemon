@@ -328,7 +328,7 @@
 - Work becomes tasks (`workPrompt` in `backend/tasks.go`; chats on Codex and OpenCode too, `docs/engines.md`): in a project's chat Claude files what takes real work with
   `hegemon task add`, several unrelated things as several tasks, a follow-up with `--after`, "later, I'll start it" with `--by-hand`;
   a question, or a look that changes nothing, it answers. Pictures and files of the user's last message go with the task
-  (`attachLast`). Also `show <key>`, `edit <key>`, `answer <key>`, `start <key>`, `list`. In a task's session: `take`, `leave`, `show`, `done`, `blocked`, `stop`, `step`, and `add` for a
+  (`attachLast`), and with `answer` too, the secrets as well (below, hgm-vnnr5x). Also `show <key>`, `edit <key>`, `answer <key>`, `start <key>`, `list`. In a task's session: `take`, `leave`, `show`, `done`, `blocked`, `stop`, `step`, and `add` for a
   bug found on the way (at most 10 waiting).
   - Claude in the chat didn't see the work, so a note with the tasks' states goes before the user's message when they changed
     (`tasksNote`, `meta.TasksTold`).
@@ -449,6 +449,10 @@
     or another agent finds them. The secret is the project's. The app sends these to `answerwith`, not `answertodo`: an older server would drop them without a word, this way it refuses.
     A ready answer takes along what's attached in the box, with the words there (they say what a secret is), since the page closes; words alone stay in the box.
     With files the page stays until they're uploaded. If it fails, everything is back in the box. `TestAnswerAttached`, `TestAnswerWithTask`, `TaskAnswer` (UI).
+  - Answered in the project's chat (hgm-vnnr5x, Dec 25): `hegemon task answer` takes along the pictures, files and secrets of the user's last message (`answerFromChat`,
+    `lastAttached`) and says so to the chat's agent. Once per message: a second answer to the task from the same message goes without them (`Todo.AnswerFrom`). Such a secret is
+    the chat message's: the session gets its ID, and deleting the task before the answer went leaves it (`todoExtra.Lent`). Chats already going hear of it by `promptRev` 20
+    (`answerNote`). `TestAnswerFromChat`.
   - A page's box (`draftID: "task:<id>"`) answers one that needs the user, talks to a running one, adds more to a finished one. A new
     one has Change in its place, no box.
   - A tap or a drag on a task's page puts the keyboard away (`.interactively` never did: the box follows the keyboard itself). A lifted row

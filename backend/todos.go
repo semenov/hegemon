@@ -78,18 +78,19 @@ type Todo struct {
 	Merge string `json:"merge,omitempty"`
 	// What its conversation left running in the background, for the app; never saved.
 	Background []BgTask  `json:"background,omitempty"`
-	Work       *TaskWork `json:"work,omitempty"`      // what the runs came to, for the app (task_session.go)
-	Replies    []string  `json:"replies,omitempty"`   // possible answers to Skipped
-	Answer     string    `json:"answer,omitempty"`    // the user's, not sent to Claude yet
-	AnswerWith *Attached `json:"enclosed,omitempty"`  // what came with it (answer.go)
-	AnswerID   string    `json:"answer_id,omitempty"` // of the last request that brought one
-	Asked      string    `json:"asked,omitempty"`     // what it answers
-	Waits      string    `json:"waits,omitempty"`     // it continues this one, which is blocked
-	Result     string    `json:"result,omitempty"`    // what came of it
-	Done       int64     `json:"done,omitempty"`      // when (unix ms); it's in doneTodos then
-	By         string    `json:"by,omitempty"`        // "claude", "codex": found on the way; "chat": asked for in the chat
-	Talk       bool      `json:"talk,omitempty"`      // before rooms: a conversation kept for its question
-	Reopened   bool      `json:"reopened,omitempty"`  // the user had more to say after it was done
+	Work       *TaskWork `json:"work,omitempty"`        // what the runs came to, for the app (task_session.go)
+	Replies    []string  `json:"replies,omitempty"`     // possible answers to Skipped
+	Answer     string    `json:"answer,omitempty"`      // the user's, not sent to Claude yet
+	AnswerWith *Attached `json:"enclosed,omitempty"`    // what came with it (answer.go)
+	AnswerID   string    `json:"answer_id,omitempty"`   // of the last request that brought one
+	AnswerFrom []string  `json:"answer_from,omitempty"` // the chat's messages whose attachments went with one
+	Asked      string    `json:"asked,omitempty"`       // what it answers
+	Waits      string    `json:"waits,omitempty"`       // it continues this one, which is blocked
+	Result     string    `json:"result,omitempty"`      // what came of it
+	Done       int64     `json:"done,omitempty"`        // when (unix ms); it's in doneTodos then
+	By         string    `json:"by,omitempty"`          // "claude", "codex": found on the way; "chat": asked for in the chat
+	Talk       bool      `json:"talk,omitempty"`        // before rooms: a conversation kept for its question
+	Reopened   bool      `json:"reopened,omitempty"`    // the user had more to say after it was done
 }
 
 // todoExtra is what's attached to a task, kept in a file of its own: too big for the app's list.
@@ -97,6 +98,7 @@ type todoExtra struct {
 	Images  []imageIn `json:"images,omitempty"`
 	Paths   []string  `json:"paths,omitempty"` // the files, saved on this Mac
 	Secrets []string  `json:"secrets,omitempty"`
+	Lent    []string  `json:"lent,omitempty"` // secrets of a message in the chat: not deleted with the task
 }
 
 func todoPath(id string) string { return filepath.Join(stateDir, "todos", safeName(id)+".json") }
@@ -117,7 +119,7 @@ func readExtra(path string) (x todoExtra, err error) {
 func writeTodoExtra(id string, x todoExtra) error { return writeExtra(todoPath(id), x) }
 
 func writeExtra(path string, x todoExtra) error {
-	if len(x.Images)+len(x.Paths)+len(x.Secrets) == 0 {
+	if len(x.Images)+len(x.Paths)+len(x.Secrets)+len(x.Lent) == 0 {
 		return nil
 	}
 	data, _ := json.Marshal(x)

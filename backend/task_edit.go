@@ -19,10 +19,19 @@ hegemon task edit <its ID> ` + titleArg + ` <<'EOF'
 <the whole new text>
 EOF
 
-What's attached to it stays, and what's attached to the user's last message is added. If it starts meanwhile, the new text reaches its session by itself. One that is being done, needs the user or is done isn't rewritten: pass on the user's words with hegemon task answer <its ID>. The app shows a card of the changed task: just say in a few words what changed.`
+What's attached to it stays, and what's attached to the user's last message is added. If it starts meanwhile, the new text reaches its session by itself. One that is being done, needs the user or is done isn't rewritten: pass on the user's words with hegemon task answer <its ID>; the pictures, files and secrets of their last message go along by themselves. The app shows a card of the changed task: just say in a few words what changed.`
 
 // editRev brought it, for the chats that add tasks.
 const editRev = 14
+
+// answerRev: what's attached goes with `hegemon task answer` too (Dec 25). Those that hear of editPrompt now get it there.
+const answerRev = 20
+
+const answerNote = "From now on hegemon task answer, too, takes along what's attached to the user's last message, by itself: pictures, files and secrets. In the text only say what they are for."
+
+func (c *Chat) tellAnswers() bool {
+	return !c.isRoom() && !c.isPlanning() && c.meta.PromptRev >= editRev && c.meta.PromptRev < answerRev
+}
 
 func (c *Chat) tellEdits() bool {
 	return !c.isRoom() && !c.isPlanning() && c.meta.PromptRev < editRev
@@ -36,6 +45,9 @@ func (c *Chat) taskNotes() []string {
 	}
 	if c.tellEdits() {
 		out = append(out, focusNote(editPrompt))
+	}
+	if c.tellAnswers() {
+		out = append(out, focusNote(answerNote))
 	}
 	if c.tellParallel() {
 		out = append(out, focusNote(parallelPrompt))

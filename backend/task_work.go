@@ -317,12 +317,11 @@ func (c *Chat) chatCommand(req localRequest) (string, error) {
 		return showTask(t), nil
 	}
 	id, key := t.ID, t.Key
-	path, body := startTodo, mustJSON(map[string]string{"id": id})
 	if req.To == "answer" {
-		path, body = answerTodo, mustJSON(map[string]string{"id": id, "text": req.Text})
+		return c.answerFromChat(t, req.Text)
 	}
 	c.mu.Unlock()
-	status, resp := path(c.meta.ID, body)
+	status, resp := startTodo(c.meta.ID, mustJSON(map[string]string{"id": id}))
 	c.mu.Lock()
 	if e, ok := resp.(map[string]string); status != 200 && ok {
 		return "", errors.New(e["error"])
@@ -437,13 +436,9 @@ func (c *Chat) claudeAdds(req localRequest, by string) (string, error) {
 	return "Added as " + t.Key + ". " + when + " Leave the work to it." + hint, nil
 }
 
-// attachLast gives the task the pictures and files of the message Claude is answering: its session
-// sees only the task. Added to what it has, each once. Caller holds c.mu.
-func (c *Chat) attachLast(t *Todo) error {
-	x, err := readTodoExtra(t.ID)
-	if err != nil {
-		return err
-	}
+// lastAttached is what's attached to the message Claude is answering, by the message's ID: the user may have written
+// more than one meanwhile. A task's session is another one and wouldn't see it. The secrets are their IDs. Caller holds c.mu.
+func (c *Chat) lastAttached() (out []sentWith) {
 	for _, it := range slices.Backward(c.items) {
 		if it.Kind == "turn" || it.Kind == "fresh" {
 			break
@@ -451,24 +446,52 @@ func (c *Chat) attachLast(t *Todo) error {
 		if it.Kind != "user" {
 			continue
 		}
+		w := sentWith{item: it.ID, secrets: it.Secrets}
 		for n, thumb := range it.Images {
-			data, err := os.ReadFile(imagePath(c.meta.ID, it.ID, n))
-			if err != nil {
-				continue
+			if data, err := os.ReadFile(imagePath(c.meta.ID, it.ID, n)); err == nil {
+				w.images = append(w.images, imageIn{Data: base64.StdEncoding.EncodeToString(data), MediaType: http.DetectContentType(data), Thumb: thumb})
 			}
-			pic := base64.StdEncoding.EncodeToString(data)
-			if slices.ContainsFunc(x.Images, func(im imageIn) bool { return im.Data == pic }) {
-				continue
-			}
-			if t.Thumb == "" {
-				t.Thumb = thumb
-			}
-			x.Images = append(x.Images, imageIn{Data: pic, MediaType: http.DetectContentType(data), Thumb: thumb})
 		}
 		for _, f := range it.Files {
 			p := filepath.Join(filesDir(c.meta.ID), safeName(it.ID), f.Name)
-			if _, err := os.Stat(p); err == nil && !slices.Contains(x.Paths, p) {
-				x.Paths, t.Files = append(x.Paths, p), append(t.Files, f)
+			if _, err := os.Stat(p); err == nil {
+				w.paths, w.files = append(w.paths, p), append(w.files, f)
+			}
+		}
+		if len(w.images)+len(w.paths)+len(w.secrets) > 0 {
+			out = append(out, w)
+		}
+	}
+	return out
+}
+
+type sentWith struct {
+	item    string
+	images  []imageIn
+	paths   []string
+	files   []FileRef // of the paths
+	secrets []string
+}
+
+// attachLast gives the task the pictures and files of the message Claude is answering. Caller holds c.mu.
+func (c *Chat) attachLast(t *Todo) error {
+	x, err := readTodoExtra(t.ID)
+	if err != nil {
+		return err
+	}
+	for _, w := range c.lastAttached() {
+		for _, pic := range w.images {
+			if slices.ContainsFunc(x.Images, func(im imageIn) bool { return im.Data == pic.Data }) {
+				continue
+			}
+			if t.Thumb == "" {
+				t.Thumb = pic.Thumb
+			}
+			x.Images = append(x.Images, pic)
+		}
+		for i, p := range w.paths {
+			if !slices.Contains(x.Paths, p) {
+				x.Paths, t.Files = append(x.Paths, p), append(t.Files, w.files[i])
 			}
 		}
 	}
