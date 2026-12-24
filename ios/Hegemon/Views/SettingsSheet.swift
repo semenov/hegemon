@@ -110,7 +110,7 @@ struct SettingsSheet: View {
         // Nothing chosen: what the Mac takes then, Claude where there is one.
         let model = s.model.isEmpty ? store.startsOn?.model ?? "" : s.model
         let engine = Engine(model)
-        let name = model.isEmpty ? tr("Default", "По умолчанию") + (store.models.first { $0.value == "default" }.flatMap(Composer.note).map { tr(", now \($0)", ", сейчас \($0)") } ?? "")
+        let name = model.isEmpty ? tr("Default", "По умолчанию") + (store.models.first { $0.value == "default" }.flatMap(ModelChoices.note).map { tr(", now \($0)", ", сейчас \($0)") } ?? "")
             : Models.label((model, nil), list: store.models)
         return section(tr("New chats", "Новые чаты")) {
             Menu {
@@ -166,7 +166,7 @@ struct SettingsSheet: View {
         let value = x.value == "default" ? "" : x.value
         return Toggle(isOn: Binding(get: { value == now }, set: { _ in save(\.model, .model, value) })) {
             Text(x.value == "default" ? tr("Default", "По умолчанию") : x.displayName)
-            if let d = Composer.note(x) { Text(d) }
+            if let d = ModelChoices.note(x) { Text(d) }
         }
     }
 

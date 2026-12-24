@@ -112,7 +112,7 @@ struct Meter: View {
 /// The 5-hour limit as a ring with its percent inside: the session panel's round button.
 struct LimitRing: View {
     let fiveHour: Double?
-    /// Whose it is, for VoiceOver, when it isn't Claude's.
+    /// Whose it is, for VoiceOver.
     var whose: String?
 
     /// Mint, yellow from 50%, pink from 80%.
@@ -173,6 +173,7 @@ struct BalanceCoin: View {
             }
             .frame(width: 16, height: 16)
             Text(balance.map { String(format: "%.2f", $0.left) } ?? "—")
+                .lineLimit(1).fixedSize()
                 .font(.code(12, .semibold))
                 .foregroundStyle(balance == nil ? Theme.muted : Theme.text)
                 .contentTransition(.numericText())

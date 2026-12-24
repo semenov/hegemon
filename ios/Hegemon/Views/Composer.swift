@@ -299,25 +299,7 @@ struct Composer: View {
         .alert(tr("Can't attach", "Нельзя прикрепить"), isPresented: Binding(get: { fileError != nil }, set: { if !$0 { fileError = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(fileError ?? "") }
-        .confirmationDialog(switchTitle,
-                            isPresented: Binding(get: { switchTo != nil }, set: { if !$0 { switchTo = nil } }),
-                            titleVisibility: .visible) {
-            Button(tr("Switch", "Переключить")) {
-                if let x = switchTo { model?.set(x.value == "default" ? "" : x.value) }
-                switchTo = nil
-            }
-            Button(tr("Cancel", "Отмена"), role: .cancel) { switchTo = nil }
-        } message: {
-            Text(switchTo?.on == .codex
-                 ? tr("Codex starts its own session, in the same folder. This conversation goes to it with your next message; it uses your ChatGPT plan.", "Codex начнёт свою сессию в той же папке. Этот разговор перейдёт к нему со следующим сообщением; расходуются лимиты вашего плана ChatGPT.")
-                 : switchTo?.on == .antigravity
-                 ? tr("Antigravity starts its own session, in the same folder. This conversation goes to it with your next message; it uses your Google account's limits. ", "Antigravity начнёт свою сессию в той же папке. Этот разговор перейдёт к нему со следующим сообщением; расходуются лимиты вашего аккаунта Google. ") + Engine.googleKeeps
-                 : ModelInfo.isGo(switchTo?.value ?? "")
-                 ? tr("OpenCode starts its own session, in the same folder. This conversation goes to it with your next message; it uses your OpenCode Go plan.", "OpenCode начнёт свою сессию в той же папке. Этот разговор перейдёт к нему со следующим сообщением; расходуются лимиты подписки OpenCode Go.")
-                 : switchTo?.openCode == true
-                 ? tr("OpenCode starts its own session, in the same folder. This conversation goes to it with your next message; it's paid from your OpenRouter balance.", "OpenCode начнёт свою сессию в той же папке. Этот разговор перейдёт к нему со следующим сообщением; оплачивается с баланса OpenRouter.")
-                 : tr("Claude starts its own session, in the same folder. This conversation goes to it with your next message.", "Claude начнёт свою сессию в той же папке. Этот разговор перейдёт к нему со следующим сообщением."))
-        }
+        .switchesEngine($switchTo) { model?.set($0) }
         .onChange(of: picks) { load() }
         .onChange(of: dictation.phase) {
             if dictation.phase == .idle, sendAfterDictation {

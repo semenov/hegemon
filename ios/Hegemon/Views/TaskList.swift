@@ -475,7 +475,7 @@ private struct TaskDetails: View {
             let row = { (x: ModelInfo) in
                 Toggle(isOn: Binding(get: { x.value == now }, set: { _ in set(x.value) })) {
                     Text(x.displayName)
-                    if let d = Composer.note(x) { Text(d) }
+                    if let d = ModelChoices.note(x) { Text(d) }
                 }
             }
             // For money, so not among the others; and Antigravity's are over twenty on a paid plan.

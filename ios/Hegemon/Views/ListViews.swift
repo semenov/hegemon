@@ -795,6 +795,7 @@ private struct RunningLineStyle: ButtonStyle {
 }
 
 struct ChatRow: View {
+    @Environment(AppStore.self) private var store
     let chat: ChatSummary
     /// The project's tasks under way: the list shows them below, here they only tell the chat's own turn from theirs.
     var tasks: [Todo] = []
@@ -819,6 +820,7 @@ struct ChatRow: View {
                         .lineLimit(1)
                     if chat.isPlanning { Self.bulb }
                     if chat.pinned == true { Self.pin }
+                    agentTag
                     Spacer(minLength: 8)
                     if let n = chat.todos, n > 0 {
                         // Tasks put aside there (TaskList.swift).
@@ -859,6 +861,18 @@ struct ChatRow: View {
         guard chat.busy, let a = chat.activity, chat.status == "working" else { return chat.busy }
         return !tasks.contains { t in
             a == t.title || t.title == nil && (t.text.isEmpty || a.hasPrefix(String(t.text.prefix(20))))
+        }
+    }
+
+    /// The agent, only where it isn't the one new projects start on: said in every row, it's noise.
+    @ViewBuilder private var agentTag: some View {
+        let e = Engine(chat.model ?? "")
+        if e != Engine(store.startsOn?.model ?? "") {
+            Text(e.name)
+                .font(.ui(12.5 * Self.k))
+                .foregroundStyle(Theme.muted)
+                .lineLimit(1)
+                .fixedSize()
         }
     }
 

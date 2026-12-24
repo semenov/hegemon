@@ -23,12 +23,12 @@ final class ChatMenu: XCTestCase {
         let menu = title.exists ? title : app.buttons["chat.menu"]
         if title.exists {
             app.buttons["chat.menu"].tap()
-            XCTAssertTrue(app.staticTexts["Usage"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.staticTexts["Claude usage"].waitForExistence(timeout: 5))
             XCTAssertFalse(app.buttons["session.compact"].exists)
             XCTAssertFalse(app.staticTexts["Context"].exists)
             shot("limits")
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).tap() // above the panel
-            XCTAssertTrue(app.staticTexts["Usage"].waitForNonExistence(timeout: 5))
+            XCTAssertTrue(app.staticTexts["Claude usage"].waitForNonExistence(timeout: 5))
             sleep(1)
         }
         shot("menu0")

@@ -845,6 +845,12 @@ enum Models {
         return chosen.hasPrefix("claude-") ? parse(chosen) : chosen.capitalized
     }
 
+    /// "Gemini Neon (High)" → "Gemini Neon", where there's no room for the level.
+    static func withoutLevel(_ name: String) -> String {
+        guard name.hasSuffix(")"), let i = name.range(of: " (", options: .backwards) else { return name }
+        return String(name[..<i.lowerBound])
+    }
+
     /// claude-opus-5-5 → Opus 5.5
     static func parse(_ id: String) -> String {
         let parts = id.replacingOccurrences(of: "claude-", with: "").split(separator: "-")

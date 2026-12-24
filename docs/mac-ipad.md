@@ -47,7 +47,7 @@ was shown to them with the question whether to fix the six broken things first; 
 before changing the interface**.
 
 Broken (seen in a test copy, unless said otherwise):
-1. The session panel, the limits (ring) and "About the project" crash the Mac app: "No Observable object of type AppStore
+1. (The session panel and the limits: fixed Dec 24 with hgm-vs5vka, checked in a test copy; "About the project" isn't.) The session panel, the limits (ring) and "About the project" crash the Mac app: "No Observable object of type AppStore
    found". Sheets there don't get the store from the environment. Also in a copy of the untouched code whose only
    changes were the id, log and key paths, and a timer opening the panel; not tried by a real click in the installed app.
    `.environment(store)` on the content of the two sheets (`SessionSheet` in ChatBar, `ProjectSheet` in

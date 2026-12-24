@@ -22,13 +22,15 @@ struct SessionSheet: View {
     @State private var folder: FolderInfo?
     @State private var askingFolder = false
     @State private var renaming = false
+    /// Another engine's model, picked in the Model row: asked before switching.
+    @State private var switchTo: ModelInfo?
     @State private var projectName = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
-            // Named after the chat it opens from; no model here (the user asked).
+            // Named after the chat it opens from; no model in the title (the user asked): it has a row below.
             VStack(alignment: .leading, spacing: 6) {
-                Text(part != .limits ? chat.meta.name : chat.meta.onGo ? tr("OpenCode Go usage", "Лимиты OpenCode Go") : chat.meta.engine == .codex ? tr("Codex usage", "Лимиты Codex") : chat.meta.engine == .antigravity ? tr("Antigravity usage", "Лимиты Antigravity") : tr("Usage", "Лимиты"))
+                Text(part != .limits ? chat.meta.name : chat.meta.onGo ? tr("OpenCode Go usage", "Лимиты OpenCode Go") : chat.meta.engine == .codex ? tr("Codex usage", "Лимиты Codex") : chat.meta.engine == .antigravity ? tr("Antigravity usage", "Лимиты Antigravity") : tr("Claude usage", "Лимиты Claude"))
                     .font(.ui(20, .semibold)).foregroundStyle(Theme.text)
                     .lineLimit(1)
                 // What the project is (describe.go), as the list shows it.
@@ -80,6 +82,18 @@ struct SessionSheet: View {
                 // What to do with the conversation: rows that say what each does (instead of a
                 // paragraph under buttons).
                 VStack(spacing: 0) {
+                    // The bar's name leads here, and under it are the agent and the model: this changes them.
+                    Menu {
+                        ModelChoices(store: store, model: chat.meta.model ?? "", busy: chat.state.busy, set: { chat.setModel($0) }) { switchTo = $0 }
+                    } label: {
+                        rowLabel(tr("Model", "Модель"), icon: "cpu", color: Theme.text,
+                                 note: chat.meta.engine.name + " · " + Models.label((chat.meta.model, chat.meta.modelId), list: store.models), opens: true)
+                    }
+                    .menuOrder(.fixed)
+                    .buttonStyle(.plain)
+                    .switchesEngine($switchTo) { chat.setModel($0) }
+                    .accessibilityIdentifier("session.model")
+                    divider
                     row(tr("Compact", "Сжать"), icon: "arrow.down.right.and.arrow.up.left", color: Theme.text,
                         note: chat.state.busy ? tr("Sums up the conversation once \(chat.meta.agent) is done", "Перескажет разговор, когда \(chat.meta.agent) закончит") : tr("Sums up the conversation so far", "Перескажет разговор до этого места")) {
                         act(.compact)
@@ -229,22 +243,27 @@ struct SessionSheet: View {
             Haptics.tap()
             run()
         } label: {
-            HStack(spacing: 14) {
-                Image(systemName: icon)
-                    .font(.ui(16, .semibold))
-                    .foregroundStyle(color)
-                    .frame(width: 26)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.ui(15.5, .semibold)).foregroundStyle(color)
-                    Text(note).font(.ui(12.5)).foregroundStyle(Theme.muted)
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .contentShape(Rectangle())
+            rowLabel(title, icon: icon, color: color, note: note)
         }
         .buttonStyle(.plain)
+    }
+
+    private func rowLabel(_ title: String, icon: String, color: Color, note: String, opens: Bool = false) -> some View {
+        HStack(spacing: 14) {
+            Image(systemName: icon)
+                .font(.ui(16, .semibold))
+                .foregroundStyle(color)
+                .frame(width: 26)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.ui(15.5, .semibold)).foregroundStyle(color)
+                Text(note).font(.ui(12.5)).foregroundStyle(Theme.muted)
+            }
+            Spacer(minLength: 0)
+            if opens { Image(systemName: "chevron.up.chevron.down").font(.ui(12, .semibold)).foregroundStyle(Theme.muted) }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .contentShape(Rectangle())
     }
 
     /// "Monday at 03:00"; a date when it's further than that weekday.

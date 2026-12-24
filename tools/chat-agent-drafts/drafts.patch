@@ -1,0 +1,239 @@
+diff --git a/ios/Hegemon/Model/Models.swift b/ios/Hegemon/Model/Models.swift
+index 9e428c6..613b7d9 100644
+--- a/ios/Hegemon/Model/Models.swift
++++ b/ios/Hegemon/Model/Models.swift
+@@ -845,6 +845,12 @@ enum Models {
+         return chosen.hasPrefix("claude-") ? parse(chosen) : chosen.capitalized
+     }
+ 
++    /// "Gemini Neon (High)" → "Gemini Neon", where there's no room for the level.
++    static func withoutLevel(_ name: String) -> String {
++        guard name.hasSuffix(")"), let i = name.range(of: " (", options: .backwards) else { return name }
++        return String(name[..<i.lowerBound])
++    }
++
+     /// claude-opus-5-5 → Opus 5.5
+     static func parse(_ id: String) -> String {
+         let parts = id.replacingOccurrences(of: "claude-", with: "").split(separator: "-")
+diff --git a/ios/Hegemon/Views/ChatBar.swift b/ios/Hegemon/Views/ChatBar.swift
+index e8e4f0c..a76a061 100644
+--- a/ios/Hegemon/Views/ChatBar.swift
++++ b/ios/Hegemon/Views/ChatBar.swift
+@@ -18,30 +18,7 @@ extension ChatView {
+                 Text(chat.meta.name)
+                     .font(.ui(15, .semibold))
+                     .foregroundStyle(Theme.text)
+-                let bg = state.background?.count ?? 0
+-                HStack(spacing: 5) {
+-                    Text(state.status == "waiting" ? tr("Waiting for you", "Ждёт вас")
+-                         : state.status == "thinking" ? tr("Thinking…", "Думает…")
+-                         : state.busy ? tr("Working…", "Работает…")
+-                         : chat.meta.contextTokens.map { tr("\(($0 + 500) / 1000)k context", "\(($0 + 500) / 1000)k контекста") } ?? tr("New context", "Новый контекст"))
+-                        .foregroundStyle(state.status == "waiting" ? Theme.attention : state.busy ? Theme.accent
+-                                         : chat.meta.contextTokens.map { ContextLevel(tokens: $0).color } ?? Theme.muted)
+-                    // What runs in the background, beside the context (the user wanted to keep
+-                    // seeing it): the list row's timer, with the count.
+-                    if bg > 0 {
+-                        HStack(spacing: 2) {
+-                            Image(systemName: "timer")
+-                            Text("\(bg)")
+-                        }
+-                        .foregroundStyle(Theme.accent)
+-                        .accessibilityElement(children: .ignore)
+-                        .accessibilityLabel(tr("\(bg) in background", "\(bg) в фоне"))
+-                    }
+-                }
+-                    .font(.ui(11).monospacedDigit())
+-                    .contentTransition(.opacity)
+-                    .animation(.smooth, value: state.status)
+-                    .animation(.smooth, value: bg)
++                AgentLine(meta: chat.meta, state: state, models: store.models)
+             }
+             .lineLimit(1)
+             .padding(.horizontal, 16)
+@@ -58,6 +35,7 @@ extension ChatView {
+             Haptics.tap()
+             panel = .limits
+         } label: {
++            Group {
+             // The context is under the name now; the button is the 5-hour limit (the user asked),
+             // or what is left on OpenRouter in OpenCode's chats.
+             if openCode, !chat.meta.onGo {
+@@ -77,6 +55,8 @@ extension ChatView {
+                     .frame(width: 44, height: 44)
+                     .circleGlass()
+             }
++            }
++            .limitOwner(openCode && !chat.meta.onGo ? "OpenRouter" : chat.meta.engine.name)
+         }
+         .buttonStyle(.plain)
+         .accessibilityIdentifier("chat.menu")
+@@ -122,3 +102,87 @@ extension ChatView {
+ private extension View {
+     func sessionSheet(_ chat: ChatView) -> some View { chat.sessionPanel(self) }
+ }
++
++/// Drafts, to compare: line | side | strip | field.
++enum HeadStyle { static var now: String { UserDefaults.standard.string(forKey: "headStyle") ?? "line" } }
++
++/// Under the chat's name: which agent and model work here, always, and beside them what the agent is doing or
++/// the context's size. What doesn't fit gives way in turn: the state's words (a dot of its color stays), the
++/// model's level in brackets, the end of the model's name. Never the agent.
++struct AgentLine: View {
++    let meta: ChatMeta
++    let state: ChatState
++    let models: [ModelInfo]
++
++    private var model: String { Models.label((meta.model, meta.modelId), list: models) }
++    private var color: Color {
++        state.status == "waiting" ? Theme.attention : state.busy ? Theme.accent : meta.contextTokens.map { ContextLevel(tokens: $0).color } ?? Theme.muted
++    }
++    private var words: String {
++        state.status == "waiting" ? tr("Waiting for you", "Ждёт вас")
++            : state.status == "thinking" ? tr("Thinking…", "Думает…")
++            : state.busy ? tr("Working…", "Работает…")
++            : meta.contextTokens.map { "\(($0 + 500) / 1000)k" } ?? tr("new context", "новый контекст")
++    }
++
++    var body: some View {
++        let style = HeadStyle.now
++        let short = Models.withoutLevel(model)
++        ViewThatFits(in: .horizontal) {
++            line(model, words: true)
++            if short != model { line(short, words: true) }
++            line(short, words: false)
++        }
++        .font(.ui(11).monospacedDigit())
++        .contentTransition(.opacity)
++        .animation(.smooth, value: state.status)
++        .animation(.smooth, value: state.background?.count ?? 0)
++        .id(style)
++    }
++
++    private func line(_ model: String, words long: Bool) -> some View {
++        let style = HeadStyle.now
++        let bg = state.background?.count ?? 0
++        return HStack(spacing: 4) {
++            if style == "line" { Text(meta.engine.name).foregroundStyle(Theme.text.opacity(0.85)).layoutPriority(1); dot }
++            if style == "line" || style == "side" { Text(model).foregroundStyle(Theme.muted) }
++            if long || !state.busy && meta.contextTokens != nil {
++                if style == "line" || style == "side" { dot }
++                Text(words).foregroundStyle(color).layoutPriority(1)
++            } else if state.busy {
++                Circle().fill(color).frame(width: 6, height: 6).padding(.leading, 2)
++            }
++            // What runs in the background (the user wanted to keep seeing it): the list row's timer, with the count.
++            if bg > 0 {
++                HStack(spacing: 2) {
++                    Image(systemName: "timer")
++                    Text("\(bg)")
++                }
++                .foregroundStyle(Theme.accent)
++                .layoutPriority(1)
++            }
++        }
++    }
++    private var dot: some View { Text("·").foregroundStyle(Theme.muted) }
++}
++
++private extension View {
++    @ViewBuilder func limitOwner(_ name: String) -> some View {
++        switch HeadStyle.now {
++        case "side":
++            HStack(spacing: 6) {
++                Text(name).font(.ui(13, .medium)).foregroundStyle(Theme.text).fixedSize()
++                self
++            }
++        case "strip", "field": self
++        default:
++            overlay(alignment: .bottom) {
++                Text(name).font(.ui(9.5, .medium)).foregroundStyle(Theme.text.opacity(0.85)).fixedSize()
++                    .padding(.horizontal, 6).padding(.vertical, 1.5)
++                    .background(Theme.raised, in: Capsule())
++                    .overlay(Capsule().strokeBorder(Theme.line))
++                    .offset(y: 9)
++            }
++        }
++    }
++}
+diff --git a/ios/Hegemon/Views/ChatView.swift b/ios/Hegemon/Views/ChatView.swift
+index 4609271..7da2763 100644
+--- a/ios/Hegemon/Views/ChatView.swift
++++ b/ios/Hegemon/Views/ChatView.swift
+@@ -233,6 +233,18 @@ struct ChatView: View {
+             .padding(.bottom, 16) // no home indicator's margin below it on the Mac, as New
+             #endif
+         }
++        .safeAreaInset(edge: .top, spacing: 0) {
++            if HeadStyle.now == "strip" {
++                HStack(spacing: 5) {
++                    Text(chat.meta.engine.name).foregroundStyle(Theme.text)
++                    Text(Models.label((chat.meta.model, chat.meta.modelId), list: store.models)).foregroundStyle(Theme.muted)
++                    Spacer()
++                    Text(tr("5-hour limit", "лимит на 5 часов")).foregroundStyle(Theme.muted)
++                }
++                .font(.ui(12.5)).lineLimit(1).padding(.horizontal, 18).padding(.vertical, 7)
++                .background(Theme.surface)
++            }
++        }
+         // The composer follows the keyboard itself (see Composer.keyboard), not the system.
+         .ignoresSafeArea(.keyboard, edges: .bottom)
+         .background(Theme.ground)
+diff --git a/ios/Hegemon/Views/Composer.swift b/ios/Hegemon/Views/Composer.swift
+index daae061..1b7a928 100644
+--- a/ios/Hegemon/Views/Composer.swift
++++ b/ios/Hegemon/Views/Composer.swift
+@@ -77,6 +77,14 @@ struct Composer: View {
+ 
+     var body: some View {
+         VStack(spacing: 8) {
++            if HeadStyle.now == "field", let model, chatID != nil {
++                HStack(spacing: 5) {
++                    Text(Engine(model.id).name).foregroundStyle(Theme.text)
++                    Text(model.label).foregroundStyle(Theme.muted)
++                    Image(systemName: "chevron.up.chevron.down").font(.ui(9)).foregroundStyle(Theme.muted)
++                    Spacer()
++                }.font(.ui(13)).padding(.leading, 18)
++            }
+             if !suggestions.isEmpty {
+                 ScrollView {
+                     VStack(alignment: .leading, spacing: 0) {
+diff --git a/ios/Hegemon/Views/ListViews.swift b/ios/Hegemon/Views/ListViews.swift
+index 13acf4a..53bf7cc 100644
+--- a/ios/Hegemon/Views/ListViews.swift
++++ b/ios/Hegemon/Views/ListViews.swift
+@@ -795,6 +795,7 @@ private struct RunningLineStyle: ButtonStyle {
+ }
+ 
+ struct ChatRow: View {
++    @Environment(AppStore.self) private var store
+     let chat: ChatSummary
+     /// The project's tasks under way: the list shows them below, here they only tell the chat's own turn from theirs.
+     var tasks: [Todo] = []
+@@ -819,6 +820,7 @@ struct ChatRow: View {
+                         .lineLimit(1)
+                     if chat.isPlanning { Self.bulb }
+                     if chat.pinned == true { Self.pin }
++                    agentTag
+                     Spacer(minLength: 8)
+                     if let n = chat.todos, n > 0 {
+                         // Tasks put aside there (TaskList.swift).
+@@ -862,6 +864,18 @@ struct ChatRow: View {
+         }
+     }
+ 
++    /// The agent, only where it isn't the one new projects start on: said in every row, it's noise.
++    @ViewBuilder private var agentTag: some View {
++        let e = Engine(chat.model ?? "")
++        if e != Engine(store.startsOn?.model ?? "") || UserDefaults.standard.string(forKey: "listStyle") == "all" {
++            Text(e.name)
++                .font(.ui(12.5 * Self.k))
++                .foregroundStyle(Theme.muted)
++                .lineLimit(1)
++                .fixedSize()
++        }
++    }
++
+     static var bulb: some View {
+         Image(systemName: "lightbulb")
+             .font(.ui(13 * k))
