@@ -40,6 +40,9 @@ func (c *Chat) taskNotes() []string {
 	if c.tellParallel() {
 		out = append(out, focusNote(parallelPrompt))
 	}
+	if c.tellOpenCode() {
+		out = append(out, focusNote(openCodeTasksPrompt))
+	}
 	return out
 }
 

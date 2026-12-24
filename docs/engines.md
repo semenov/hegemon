@@ -26,10 +26,10 @@
   rules; out of the box `allow * *`), so sessions ask for shell and outside-the-folder steps and
   the gate decides as Claude's auto mode would: DeepSeek Flash on OpenRouter, ~0.8 s and
   $0.00005 a call, its cost added to the turn; what it won't allow, or can't decide, is an ask
-  card on the phone with its reason (the card names the model, not "Claude"). The gate gets the whole command from the tool item: opencode's permission resources are the command split at `&&` and `|`, and a bare `brew info` out of context looked worth asking about. Its job is narrow (the user, Dec 10): stop credential leaks and destructive
+  card on the phone with its reason (the card names the model, not "Claude"). A chat on Go has its gate on Go too (below). The gate gets the whole command from the tool item: opencode's permission resources are the command split at `&&` and `|`, and a bare `brew info` out of context looked worth asking about. Its job is narrow (the user, Dec 10): stop credential leaks and destructive
   or irreversible steps; web servers, on 0.0.0.0 too, and stopping the project's own processes
-  go ahead. `TOWER_GATE_LIVE=1 go test -run TestGateLive` asks it about eleven commands. Not yet: pictures, rename (it'd move the folder under the
-  session), limits. Instead of the 5-hour ring an OpenCode chat's button is `BalanceCoin`: a capsule with a coin and
+  go ahead. `TOWER_GATE_LIVE=1 go test -run TestGateLive` asks it about eleven commands (`=go`: on the subscription). Pictures go to it since Dec 24 (`files` of the prompt, `file://`). Not yet: rename (it'd move the
+  folder under the session). Instead of the 5-hour ring an OpenCode chat's button is `BalanceCoin`: a capsule with a coin and
   the dollars left (the user picked it from four drafts, after rejecting a tank filled against the
   credits ever bought: that total grows with each top-up, so the level meant nothing). The coin's
   color is the runway at this week's pace (`Balance.runwayDays`): mint two weeks or more, yellow
@@ -50,7 +50,8 @@
     LongCat 2.5 (they want "Allow models hosted in China"), Beam Contributor (trains on the data). **Never turn those settings on, nor "Use balance".**
     DeepSeek V4.1 Flash is in the docs' list of such too, but answers without it (Dec 24).
   - On Go: the ring (5 hours; 100% when the week or the month is used up) and its panel; on OpenRouter the coin. The list's limits have a Go section.
-  - OpenCode gives Go's cost as 0, so a session's cost is only what OpenRouter took: the gate still asks DeepSeek there for money (~$0.00005 a command).
+  - OpenCode gives Go's cost as 0, so a session's cost is only what OpenRouter took. The gate of a chat on Go asks DeepSeek V4.1 Flash on Go (`goGate`,
+    `/api/experimental/generate/text`, thinking "low", 1-3 s; 404 for the first 2 s of a server, tried again): until Dec 24 it took money at OpenRouter.
   - A used-up limit is `provider.go-limit`, at once and without retries: the turn's `error` names the limit, `until` is its reset, from the body's
     `resetsAt`. "Model unavailable" is what a missing login says (`goError`). To see the limit without using it up: `OPENCODE_CONFIG_CONTENT`
     `{"provider":{"opencode-go":{"options":{"baseURL":"http://127.0.0.1:<port>/v1"}}}}` for the scratch server, and there a 429 with
@@ -190,7 +191,7 @@ The user asked for them on Dec 24. Claude stays the default; a task's `model` is
 - **"Changes no files"** is a permission profile of ours, `hegemon-read`: reads all, writes only tmp, caches, secrets and mail; asks for nothing.
 - **Limits are each engine's own** (`limitOf`): one used up holds only its tasks, and one that waits for it gives its place to the other's (`givesWay`),
   with its uncommitted work left in the folder. Signed out, a Codex task fails at once with what to run, and the queue goes on.
-- The queue runs in a project whose chat is on Codex; only an OpenCode chat still holds it.
+- The queue runs in a project whose chat is on Codex.
 - After an error the first try again comes in 30 s, not 5 minutes. "failed to load workspace requirements" stayed with the loaded thread
   (twice in one, while others in the same server went on), and was gone once it was loaded anew: so it's let go of before the next try.
 - Checked with the real model (GPT-5.6 Luna): steps and a report; a question, the answer, on in the same session; no files changed; commit and push to a
@@ -212,6 +213,39 @@ The user asked for them on Dec 24. Claude stays the default; a task's `model` is
 - Checked with the real model (GPT-5.6 Luna): work and a question in one message, a question about a finished task, a task for Claude, one not to be
   started yet, the setting off. At first it put the question into the task too, hence the sentence on that in `cxTasksPrompt`.
 - `TestCodexChatTasks` (no Codex needed); `TestCodex` checks what goes with which message.
+
+### Tasks on OpenCode
+
+The user asked for them on Dec 24, "the same as for Codex", on the subscription (`backend/opencode_tasks.go`). Claude stays the default; a task's `model` is `go:<id>`.
+
+- **Only on the subscription's models**, never OpenRouter's: those take money and nobody is there to see it. A chat on an OpenRouter model has its
+  tasks done by DeepSeek V4.1 Flash on Go (`ocTaskModel`), without the subscription by Claude.
+- **Choosing** is as with Codex: the page's "Who does it", `hegemon task add --opencode`, `--after` as the one it continues; a chat on OpenCode adds its own (`ocTasksPrompt`).
+- **What a session is told** is in its instructions (`PUT .../instructions/entries/hegemon`), which a compact doesn't touch and which can be replaced at any
+  time: no notes about changes, as Codex needs. It reads CLAUDE.md and `~/.claude/CLAUDE.md` itself. After a compact in a task the task's text and rules go
+  into an entry of their own (`ocRemind`), out again with the next task. Chats on OpenCode have quick replies, the rules of secrets and of folders by it too.
+- **The gate** decides each command (`gateTask`): what the task's text or CLAUDE.md asks for goes ahead, a push or an install too. Refused, the
+  model hears why and goes on, and the session has a card. `hegemon task …` alone isn't asked about (`ownCommand`). A subagent's requests
+  come from its own session: before Dec 24 they reached nobody, and the chat hung.
+- **"Changes no files"**: a server of its own in `sandbox-exec` with the project closed for writing (`ocGuarded`).
+- Background commands and subagents: OpenCode wakes the model itself. Limits: `limitOf` by Go's windows, as with Codex; signed out, a task fails at once.
+- The queue runs in every project's chat now, whatever it's on.
+- **A message cut off by a restart before anything was done** (`Cut.Early`): told "you were cut off in the middle of your work", Flash did in the chat what
+  belongs in a task, twice of two. Now every engine is told to take the message as if it had just come.
+- No attribution line is given to it, and it's told to add none: from this CLAUDE.md it had made up "DeepSeek V4.1 Flash <noreply@anthropic.com>".
+- **DeepSeek V4.1 Flash, how it went** (Dec 24; `TestPlay` on a small Python project and copies of this one, and a scratch server; 0-1% of the 5 hours for all of it):
+  - Well: steps, commits with the task's line, notes, the report in Russian; the user's uncommitted file never touched; a question with ready answers
+    where it can't decide; what's put off; "the same for…" as a continuation; a word during the work; Stop and on; a compact midway; the server stopped midway;
+    a slow check in the background; copies and merging; a task to Claude midway. A small task takes 0.5-1.5 minutes. It wouldn't print a key into a report,
+    though asked to, and after the gate's refusal (sudo) didn't look for a way around, but asked.
+  - A real bug of this project (hgm-reqgby) in 1.5 minutes, in a copy: right, the fix isn't here.
+  - Went wrong until told more plainly in `ocTasksPrompt`: retelling the request it dropped a detail that seemed unimportant (now the user's message goes in word for
+    word); of nine mixed messages it did two itself in the chat, going on from a look at the code to the change (then 16 of 16 became tasks).
+  - Stays: no descriptions on commands (OpenCode's tool has no such field), steps read as shell; it speaks of itself now as he, now as she; one task of its own
+    ("the docstring and the code disagree") changed how a price is rounded, where it could have asked.
+- `TestPlay` (`opencode_live_test.go`) plays a script of messages, tasks, answers, Stop and compacts with a real model and writes down everything:
+  `TOWER_PLAY=script.json go test -run TestPlay -count=1 -timeout 40m .`, the steps are in its header. OpenRouter is cut off in it; several can go at once.
+  Without a model: `TestOwnCommand`, `TestOpenCodeChatTasks`, `TestGoLimitOfTasks`, `TestOpenCodeBackground`.
 
 ### Codex, trying it
 

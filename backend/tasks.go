@@ -39,9 +39,9 @@ type TaskEvent struct {
 
 // The kinds of TaskEvent.
 const (
-	evAdded    = "added"    // by the user; Text "chat" when asked for there, "claude" or "codex" when it found it
+	evAdded    = "added"    // by the user; Text "chat" when asked for there, "claude", "codex" or "opencode" when it found it
 	evEdited   = "edited"   // the text changed
-	evStarted  = "started"  // a run began (Text: "here", in the conversation that was there; "codex", by Codex)
+	evStarted  = "started"  // a run began (Text: "here", in the conversation that was there; "codex", "opencode": by it)
 	evStep     = "step"     // Claude's
 	evAsked    = "asked"    // it needs the user: the question
 	evFailed   = "failed"   // what broke
@@ -466,10 +466,10 @@ Something that plainly continues a task (a fix to what it did, "now the same for
 
 The app shows the new task in the chat as a card with its title and text: don't repeat it, just say in a few words that it's in the list. Each task has an ID like hgm-k7f3xq; use it when you mention one. With a message you may get a hegemon-note on how the tasks stand: that's how you know what was done.`
 
-// workIsTasks: work asked for in this chat becomes tasks: in projects, with Claude or Codex, unless
+// workIsTasks: work asked for in this chat becomes tasks: in projects, unless
 // the settings say otherwise. Caller holds c.mu.
 func (c *Chat) workIsTasks() bool {
-	return !c.isRoom() && !c.isPlanning() && c.meta.Engine != "opencode" && settings().WorkTasks
+	return !c.isRoom() && !c.isPlanning() && settings().WorkTasks
 }
 
 // ownPrompt is the part of the system prompt on what this chat is for. A task's own session gets
@@ -481,19 +481,14 @@ func (c *Chat) ownPrompt() string {
 	return "\n\n" + c.placePrompt() + c.tasksPart()
 }
 
-// tasksPart: not in Planning, which hands work to the projects' chats instead. Codex is told of the setting
+// tasksPart: not in Planning, which hands work to the projects' chats instead. Codex and OpenCode are told of the setting
 // by the rules themselves, Claude by a note (choicesNote): its prompt always describes the defaults.
 func (c *Chat) tasksPart() string {
-	who := ""
-	if c.meta.Engine == engineCodex {
-		who = "\n\n" + cxTasksPrompt
-	} else if codexModel() != "" {
-		who = "\n\n" + codexTasksPrompt
-	}
+	who := after(c.whoPrompt())
 	switch {
 	case c.isPlanning():
 		return ""
-	case c.meta.Engine == engineCodex && !c.workIsTasks():
+	case c.meta.Engine != "" && !c.workIsTasks():
 		return "\n\n" + tasksPrompt + "\n\n" + parallelPrompt + who
 	}
 	return "\n\n" + workPrompt + "\n\n" + parallelPrompt + who

@@ -729,7 +729,7 @@ func (c *Chat) startOver() {
 	c.dropReviews()
 	c.meta.Session, c.meta.Started = newUUID(), false
 	if c.meta.Engine != "" {
-		c.cxClose()
+		c.letGo()
 		c.meta.Session = "" // the next message starts a new one there
 	}
 	c.meta.Told, c.meta.TasksTold, c.meta.MovedFrom = choices{}, "", ""
@@ -751,7 +751,7 @@ func deleteChat(id string, trash bool) (int, any) {
 	if c.proc != nil {
 		c.proc.stop()
 	}
-	c.cxClose()
+	c.letGo()
 	if trash {
 		err := trashCopies(c.projectDir())
 		if err == nil {
@@ -770,6 +770,7 @@ func deleteChat(id string, trash bool) (int, any) {
 				if r.proc != nil {
 					r.proc.stop()
 				}
+				r.letGo()
 				r.mu.Unlock()
 			}
 		}

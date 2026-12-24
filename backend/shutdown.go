@@ -122,6 +122,9 @@ func shutdown(why string) {
 		if ocSrv != nil {
 			ocSrv.stop()
 		}
+		for s := range ocGuards {
+			s.stop()
+		}
 		ocMu.Unlock()
 	}
 	deadline, over := context.WithTimeout(context.Background(), 3*time.Second)

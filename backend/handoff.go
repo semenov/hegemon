@@ -102,7 +102,7 @@ func (c *Chat) switchEngine(model, label string) (int, any) {
 	if conv := c.handoffText(); strings.TrimSpace(conv) != "" {
 		c.meta.Handoff = handoffNote(from, conv)
 	}
-	c.cxClose()
+	c.letGo()
 	c.dropReviews()
 	where := "Claude Code"
 	c.meta.Session = "" // ocSend and cxSend start one

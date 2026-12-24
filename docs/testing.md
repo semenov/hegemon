@@ -79,6 +79,8 @@ it until the next install).
 The backend's tests: `tools/test.sh [-race]`, 6 processes at once, about 25 s (each has a state folder of its own). By hand:
 `go test -c -o /tmp/heg.test .` (a name without `.test` fails `TestLanguage`: `claudeSettings`), then `/tmp/heg.test -test.run '^(TestA|TestB)$'` for each part at once, from `backend/` (4 parts; also with `-race`).
 
+How well a model follows our rules: `TestPlay` with `TOWER_PLAY=<script>` (`docs/engines.md`, "Tasks on OpenCode"), run from `backend/`.
+
 UI tests of tasks with real Claude want a git project whose queue isn't held: `Tasks/testWorkInChat`, `AutoModeTests/testAuto` (nothing
 waiting in its list). `Tasks/testTasks` holds the queue itself. To put the keyboard away drag, don't tap: a tap opens a card, even one a little beside it.
 

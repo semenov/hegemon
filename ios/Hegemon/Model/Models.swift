@@ -255,7 +255,7 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
     var readonly: Bool?
     /// Where two go at once: no other that changes files beside this one.
     var alone: Bool?
-    /// What does it: "" is Claude, "cx:…" one of Codex's models (backend/codex_tasks.go). Nil from a server
+    /// What does it: "" is Claude, "cx:…" one of Codex's models, "go:…" one of OpenCode Go's (backend/codex_tasks.go). Nil from a server
     /// before Dec 24, which has only Claude for tasks.
     var model: String?
     /// While it's being done: "waits" for its turn to be merged into the project, or "now".
@@ -281,7 +281,7 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
     /// What came of it, and when (unix ms).
     var result: String?
     var done: Double?
-    /// "claude" or "codex": it found this on the way; "chat": the user asked for it there.
+    /// "claude", "codex" or "opencode": it found this on the way; "chat": the user asked for it there.
     var by: String?
     /// A conversation of the user's own, kept for the question it ended with.
     var talk: Bool?
@@ -729,6 +729,16 @@ enum Engine: CaseIterable, Identifiable {
 
     init(_ model: String) {
         self = ModelInfo.isOpenCode(model) ? .openCode : model.hasPrefix("cx:") ? .codex : .claude
+    }
+
+    /// As the Mac names who added or started a task.
+    init?(by: String?) {
+        switch by {
+        case "claude": self = .claude
+        case "codex": self = .codex
+        case "opencode": self = .openCode
+        default: return nil
+        }
     }
 
     var name: String {

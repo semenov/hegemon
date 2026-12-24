@@ -348,6 +348,9 @@ func stopTask(id string, body json.RawMessage) (int, any) {
 	if c.meta.Engine == engineCodex {
 		return c.cxStopTask(req.Task)
 	}
+	if c.meta.Engine == engineOpenCode {
+		return c.ocStopTask(req.Task)
+	}
 	if c.proc == nil {
 		return 409, errBody("Claude isn't running, and its tasks went with it")
 	}

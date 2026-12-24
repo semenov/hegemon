@@ -1,7 +1,7 @@
 import XCTest
 
-/// Who does a task: Claude, or one of Codex's models, picked on its page. TOWER_CHAT=<hegemon's chat of
-/// tools/stage-tasks.py>, on a server that sees Codex; TOWER_SHOTS=<dir>; TOWER_RU=1 looks in Russian.
+/// Who does a task: Claude, or one of Codex's or OpenCode Go's models, picked on its page. TOWER_CHAT=<hegemon's
+/// chat of tools/stage-tasks.py>, on a server that sees Codex and has the subscription; TOWER_SHOTS=<dir>; TOWER_RU=1 looks in Russian.
 final class TaskEngine: XCTestCase {
     func testPick() throws {
         let env = ProcessInfo.processInfo.environment
@@ -34,6 +34,21 @@ final class TaskEngine: XCTestCase {
         XCTAssertTrue(app.staticTexts["task.engine"].firstMatch.waitForExistence(timeout: 5), "the card doesn't say it")
         sleep(1)
         Tasks.shot(app, pre + "engine-list")
+        // OpenCode's, on the subscription: its models and not OpenRouter's.
+        Tasks.tapSeen(title)
+        XCTAssertTrue(who.waitForExistence(timeout: 5))
+        who.tap()
+        let flash = app.buttons.matching(NSPredicate(format: "label == 'OpenCode · DeepSeek V4.1 Flash'")).firstMatch
+        XCTAssertTrue(flash.waitForExistence(timeout: 5), "the subscription's models aren't in the menu")
+        XCTAssertFalse(app.buttons["OpenCode · Kimi Pro"].exists, "a model that takes money is offered")
+        flash.tap()
+        sleep(2)
+        XCTAssertEqual(who.value as? String, "DeepSeek V4.1 Flash")
+        Tasks.shot(app, pre + "engine-opencode")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "identifier == 'task.engine' AND label == 'OpenCode'")).firstMatch.waitForExistence(timeout: 5), "the card doesn't say it")
+        sleep(1)
+        Tasks.shot(app, pre + "engine-opencode-list")
         // Back to Claude: as it was.
         Tasks.tapSeen(title)
         XCTAssertTrue(who.waitForExistence(timeout: 5))

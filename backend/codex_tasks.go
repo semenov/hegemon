@@ -34,9 +34,14 @@ func (c *Chat) modelFor(t Todo) string {
 }
 
 // by names what does the task.
-func (t Todo) by() string {
-	if isCX(t.Model) {
+func (t Todo) by() string { return agentName(engineOf(t.Model)) }
+
+func agentName(engine string) string {
+	switch engine {
+	case engineCodex:
 		return "Codex"
+	case engineOpenCode:
+		return "OpenCode"
 	}
 	return "Claude"
 }
@@ -52,15 +57,23 @@ func codexModel() string {
 // limitOf: the engine's limit is used up, until when. Codex goes on over its limit on paid credits
 // where there are any, so there too a used-up window is the end.
 func limitOf(engine string) (time.Time, bool) {
-	if engine != engineCodex {
+	var windows []codexWindow
+	switch engine {
+	case engineCodex:
+		if l := currentCodexLimits(); l != nil {
+			windows = l.Windows
+		}
+	case engineOpenCode: // tasks go only on the subscription
+		if p := currentGo(); p != nil {
+			windows = p.Windows
+		}
+	default:
 		return limitHit()
 	}
 	var until time.Time
-	if l := currentCodexLimits(); l != nil {
-		for _, w := range l.Windows {
-			if t := time.Unix(w.Resets, 0); w.Used >= 1 && t.After(time.Now()) && t.After(until) {
-				until = t
-			}
+	for _, w := range windows {
+		if t := time.Unix(w.Resets, 0); w.Used >= 1 && t.After(time.Now()) && t.After(until) {
+			until = t
 		}
 	}
 	return until, !until.IsZero()
@@ -71,11 +84,26 @@ var cxNoLogin atomic.Bool
 
 const cxTaskSignedOut = "Codex is signed out: run `codex login` in a terminal on the Mac, then start the task again"
 
+const goTaskSignedOut = "OpenCode Go isn't connected on the Mac: run `opencode auth login` in a terminal there, then start the task again"
+
+// noUseTrying: the turn's error stays until the user does something about it: what to tell them.
+func noUseTrying(failed string) string {
+	switch failed {
+	case cxSignedOut:
+		return cxTaskSignedOut
+	case goSignedOut:
+		return goTaskSignedOut
+	case goNoModel:
+		return goNoModel
+	}
+	return ""
+}
+
 // canRun: the task's engine has a login and something left of its limit. Caller holds c.mu.
 func (c *Chat) canRun(t Todo) bool {
 	engine := engineOf(c.modelFor(t))
 	_, hit := limitOf(engine)
-	return !hit && !(engine == engineCodex && cxNoLogin.Load())
+	return !hit && !(engine == engineCodex && cxNoLogin.Load()) && !(engine == engineOpenCode && currentGo() == nil)
 }
 
 // givesWay: the task waits for its engine's limit, and one of the other engine could go in its place.

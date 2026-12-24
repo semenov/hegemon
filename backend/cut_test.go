@@ -91,6 +91,29 @@ func TestCutChat(t *testing.T) {
 		t.Fatal("finished: ", got)
 	}
 
+	// taken, and cut off before anything was done: no talk of work under way, a second time neither
+	r.sayTo(r.c, "make it", "m")
+	r.c.mu.Lock()
+	r.c.queued = nil
+	r.c.item("u-m").State = "sent"
+	r.c.noteCut()
+	early := *r.c.meta.Cut
+	r.c.meta.Cut = nil
+	r.c.put(&Item{ID: "go-on", Kind: "user", Text: "Go on.", From: fromRestart, State: "sent"})
+	r.c.noteCut()
+	again := *r.c.meta.Cut
+	r.c.put(&Item{ID: "read", Kind: "tool", Tool: "Read", State: "done"})
+	r.c.noteCut()
+	begun := *r.c.meta.Cut
+	r.c.meta.Cut = nil
+	r.c.items = r.c.items[:len(r.c.items)-2]
+	r.c.mu.Unlock()
+	if !early.Turn || !early.Early || !again.Turn || !again.Early || !begun.Turn || begun.Early ||
+		!strings.Contains(early.note(false), "as if it had just come") || strings.Contains(early.note(true), "as if it had just come") {
+		t.Fatalf("%+v %+v %+v", early, again, begun)
+	}
+	r.lineIn(r.c, turnDone)
+
 	// a message not taken: sent again whole, and nothing said of a cut
 	was := len(r.sentText())
 	pic := "data-of-the-picture"
@@ -99,7 +122,7 @@ func TestCutChat(t *testing.T) {
 		t.Fatal(status, resp)
 	}
 	r.restart()
-	if got := users(r.c); got != "tell me:sent|Go on.:sent|look:queued" {
+	if got := users(r.c); got != "tell me:sent|Go on.:sent|make it:sent|look:queued" {
 		t.Fatal(got)
 	}
 	waitFor(t, "sent twice", func() bool { return strings.Count(r.sentText()[was:], `"look"`) == 2 })
@@ -112,7 +135,7 @@ func TestCutChat(t *testing.T) {
 
 	// a message written into an answer under way: one turn with both
 	was = len(r.sentText())
-	r.lineIn(r.c, cutText)
+	r.lineIn(r.c, strings.Replace(cutText, `"m1"`, `"m2"`, 1))
 	r.sayTo(r.c, "and this", "c")
 	r.restart()
 	waitFor(t, "sent twice", func() bool { return strings.Count(r.sentText()[was:], `"and this"`) == 2 })

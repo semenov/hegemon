@@ -36,7 +36,7 @@ func isCX(model string) bool { return strings.HasPrefix(model, cxPrefix) }
 func engineOf(model string) string {
 	switch {
 	case isOC(model):
-		return "opencode"
+		return engineOpenCode
 	case isCX(model):
 		return engineCodex
 	}

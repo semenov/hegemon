@@ -71,8 +71,6 @@ struct TaskList: View {
 
     private var busy: Bool { chat.state.busy }
     private var auto: AutoMode? { chat.meta.auto }
-    /// In an OpenCode chat nothing starts by itself. In Codex's the project's tasks go on, whoever does them.
-    private var noQueue: Bool { chat.meta.engine == .openCode }
     /// A server from before Dec 24 starts one only while Claude is idle; now it's simply the next.
     private func canStart(_ t: Todo) -> Bool {
         t.status == .new && t.waits == nil && (t.auto != nil ? t.go != true && t.answer == nil : !busy && auto?.now == nil)
@@ -130,7 +128,7 @@ struct TaskList: View {
     }
 
     private func page(_ id: String, toSession: (() -> Void)? = nil) -> some View {
-        TaskDetails(chat: chat, id: id, alone: task != nil && toSession == nil, toSession: toSession, canFollow: !noQueue && id != chat.todos.first { $0.status != .needsYou }?.id, canStart: chat.todos.first { $0.id == id }.map(canStart) ?? false,
+        TaskDetails(chat: chat, id: id, alone: task != nil && toSession == nil, toSession: toSession, canFollow: id != chat.todos.first { $0.status != .needsYou }?.id, canStart: chat.todos.first { $0.id == id }.map(canStart) ?? false,
                     start: { run { await chat.startTodo(id) } }, run: run)
     }
 
@@ -158,8 +156,8 @@ struct TaskList: View {
             }
             .padding(.top, 8)
             .plainRow()
-            if !noQueue { autoSwitch.plainRow() }
-            if !noQueue, auto?.two != nil { AtOnce(chat: chat, run: run).plainRow() }
+            autoSwitch.plainRow()
+            if auto?.two != nil { AtOnce(chat: chat, run: run).plainRow() }
             section(tr("Needs you", "Ждёт вас"), .needsYou)
             section(tr("In progress", "В работе"), .running)
             let next = chat.todos.filter { $0.status == .new }
@@ -197,13 +195,13 @@ struct TaskList: View {
         .accessibilityIdentifier("tasks.empty")
     }
 
-    /// Where tasks come from: the chat files them, on Claude or Codex (`tasksPart` on the Mac), and Planning's go to the projects.
+    /// Where tasks come from: the chat files them (`tasksPart` on the Mac), and Planning's go to the projects.
     private var whence: String {
         if chat.meta.isPlanning { return tr("From Planning, tasks go to the projects' own lists.", "Из «Планирования» задачи уходят в списки самих проектов.") }
         switch chat.meta.engine {
         case .claude: return tr("Ask Claude for something in the chat, and it becomes a task here.", "Попросите о чём-нибудь Claude в чате, и здесь появится задача.")
         case .codex: return tr("Ask Codex for something in the chat, and it becomes a task here.", "Попросите о чём-нибудь Codex в чате, и здесь появится задача.")
-        default: return tr("Only Claude and Codex make tasks. Switch this chat to one of their models and ask for one.", "Задачи заводят только Claude и Codex. Переключите чат на модель одного из них и попросите.")
+        case .openCode: return tr("Ask OpenCode for something in the chat, and it becomes a task here.", "Попросите о чём-нибудь OpenCode в чате, и здесь появится задача.")
         }
     }
 
@@ -295,7 +293,7 @@ private struct TaskDetails: View {
     let alone: Bool
     /// Opened from the task's session: back to it, not another one over the page.
     let toSession: (() -> Void)?
-    /// Not the first one, nor in an OpenCode chat: "continues the previous one" is for those that start by themselves.
+    /// Not the first one: "continues the previous one" is for those that start by themselves.
     let canFollow: Bool
     let canStart: Bool
     let start: () -> Void
@@ -304,7 +302,6 @@ private struct TaskDetails: View {
     @State private var inSession = false
     /// Why there's nothing to show.
     @State private var missing: String?
-    @State private var cantChange = false
 
     init(chat: ChatModel, id: String, alone: Bool, toSession: (() -> Void)?, canFollow: Bool, canStart: Bool,
          start: @escaping () -> Void, run: @escaping (@escaping () async -> String?) -> Void) {
@@ -336,7 +333,7 @@ private struct TaskDetails: View {
                     if let keys = t.with, !keys.isEmpty { TogetherTasks(chat: chat, keys: keys) }
                     if t.status == .needsYou || t.status == .done { worked(t) } else { words(t) }
                     if t.status == .new, !apart, let on = t.auto, t.go != true, t.answer == nil { auto(on) }
-                    if t.status == .new, !locked, let m = t.model, !codex.isEmpty { doer(t, m) }
+                    if t.status == .new, !locked, let m = t.model, !others.isEmpty { doer(t, m) }
                     if t.status == .new, !apart, let on = t.readonly { readOnly(on, auto: t.auto != false, who: t.agent) }
                     if t.status == .new, !apart, t.readonly != true, (chat.meta.auto?.together ?? 1) > 1, let on = t.alone { goesAlone(on) }
                     TaskCommits(task: t)
@@ -383,11 +380,6 @@ private struct TaskDetails: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { bar }
         .edgeBack(alone)
-        .alert(tr("Only Claude and Codex change tasks", "Задачи меняют только Claude и Codex"), isPresented: $cantChange) {
-            Button("OK") {}
-        } message: {
-            Text(tr("Switch the project's chat to one of their models, then change the task there.", "Переключите чат проекта на модель одного из них и измените задачу там."))
-        }
         .taskLinks(chat, current: id)
         .navigationDestination(isPresented: $inSession) { TaskSessionView(chat: chat, id: id) { inSession = false } }
         .onChange(of: todo == nil) { _, gone in if gone { dismiss() } }
@@ -451,25 +443,33 @@ private struct TaskDetails: View {
         .accessibilityIdentifier("task.readonly")
     }
 
-    /// Codex's models, for a task: none without Codex on the Mac.
-    private var codex: [ModelInfo] { (chat.store?.models ?? []).filter { $0.on == .codex && $0.overflow != true } }
+    /// The models a task may have beside Claude's: Codex's, and those of the OpenCode Go subscription. Not
+    /// OpenRouter's, which take money: nobody is there to see it.
+    private var others: [ModelInfo] {
+        (chat.store?.models ?? []).filter { ($0.on == .codex || ModelInfo.isGo($0.value)) && $0.overflow != true }
+    }
 
-    /// Who does it, until it starts: Claude, unless the user picks one of Codex's models. One that was begun
-    /// goes over with its conversation.
+    /// Who does it, until it starts: Claude, unless the user picks another. One that was begun goes over with
+    /// its conversation.
     private func doer(_ t: Todo, _ model: String) -> some View {
-        let name = t.engine == .codex ? codex.first { $0.value == model }?.displayName ?? String(model.dropFirst(3)) : "Claude"
+        let name = t.engine == .claude ? "Claude" : others.first { $0.value == model }?.displayName ?? String(model.dropFirst(3))
+        let note = switch t.engine {
+        case .codex: tr("Codex, on your ChatGPT plan. A review of its own allows what its sandbox doesn't.", "Codex, по вашему плану ChatGPT. То, что не пускает его песочница, решает его автоматическая проверка.")
+        case .openCode: tr("OpenCode, on your Go subscription.", "OpenCode, по вашей подписке Go.")
+        case .claude: tr("Claude, on your Claude plan. You can pick another.", "Claude, по вашему плану Claude. Можно выбрать другого.")
+        }
         return Menu {
             Picker("", selection: Binding(get: { model }, set: { m in if m != model { run { await chat.setTodoModel(id, m) } } })) {
                 Text("Claude").tag("")
-                ForEach(codex) { Text("Codex · " + $0.displayName).tag($0.value) }
+                ForEach(others.filter { $0.on == .codex }) { Text("Codex · " + $0.displayName).tag($0.value) }
+                Section { ForEach(others.filter(\.openCode)) { Text("OpenCode · " + $0.displayName).tag($0.value) } }
             }
             .pickerStyle(.inline)
         } label: {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(tr("Who does it", "Кто делает")).font(.ui(15.5, .semibold)).foregroundStyle(Theme.text)
-                    Text(t.engine == .codex ? tr("Codex, on your ChatGPT plan. A review of its own allows what its sandbox doesn't.", "Codex, по вашему плану ChatGPT. То, что не пускает его песочница, решает его автоматическая проверка.")
-                         : tr("Claude, on your Claude plan. Codex can do it too.", "Claude, по вашему плану Claude. Может и Codex."))
+                    Text(note)
                         .font(.ui(13)).foregroundStyle(Theme.muted).multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -546,7 +546,6 @@ private struct TaskDetails: View {
     private func change() {
         guard let key = todo?.key else { return }
         Haptics.tap()
-        if chat.meta.engine == .openCode { cantChange = true; return }
         Push.shared.mention = (chat.id, key)
         Push.shared.opened = chat.id
     }

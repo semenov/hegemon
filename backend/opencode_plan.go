@@ -96,6 +96,24 @@ func goModels() []modelInfo {
 	return ms
 }
 
+// goUsedUp: OpenCode has just said so; the limits it gives when asked come later. The shortest window that
+// ends then is the one.
+func goUsedUp(until time.Time) {
+	p := currentGo()
+	if p == nil {
+		return
+	}
+	next := *p
+	next.Windows = slices.Clone(p.Windows)
+	for i := range next.Windows {
+		if w := &next.Windows[i]; !time.Unix(w.Resets, 0).Before(until.Add(-time.Minute)) || i == len(next.Windows)-1 {
+			w.Used, w.Resets = 1, until.Unix()
+			break
+		}
+	}
+	setGo(&next)
+}
+
 type ocMeter struct {
 	Percent  float64 `json:"percent"`
 	Limited  bool    `json:"limited"`
@@ -201,7 +219,7 @@ func refreshGo(models bool) error {
 			return nil
 		}
 		var err error
-		if s, err = ocSpawn(nil); err != nil {
+		if s, err = ocSpawn(nil, ""); err != nil {
 			return err
 		}
 		defer s.stop()

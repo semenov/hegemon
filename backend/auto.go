@@ -210,9 +210,6 @@ func switchAuto(id string, body json.RawMessage) (int, any) {
 		}
 		return 200, map[string]bool{"ok": true}
 	}
-	if in.On && c.meta.Engine == "opencode" {
-		return 409, errBody("In an OpenCode chat tasks don't start by themselves: start each by hand")
-	}
 	if in.On {
 		if c.auto().Paused { // another go at what failed; what Claude asked needs the user's word
 			for i := range c.todos {
@@ -269,8 +266,8 @@ func (c *Chat) taskTurnEnded(id, failed string, stopped bool) {
 		engine = engineOf(c.modelFor(c.todos[i]))
 	}
 	switch {
-	case failed == cxSignedOut: // trying again won't help
-		c.taskOver(j, "failed", cxTaskSignedOut)
+	case noUseTrying(failed) != "":
+		c.taskOver(j, "failed", noUseTrying(failed))
 	case stopped && j.Report == "": // it waits for Start now, or it would begin again at once
 		for _, id := range c.together(id) {
 			if i := c.todoAt(id); i >= 0 {
@@ -306,7 +303,7 @@ func (c *Chat) tellWait(engine string, t time.Time) {
 	if time.Until(t) <= autoLongWait || a.Until > now || slices.ContainsFunc(a.Jobs, func(j Job) bool { return j.Until > now }) {
 		return
 	}
-	who := map[bool]string{true: "Codex", false: "Claude"}[engine == engineCodex]
+	who := agentName(engine)
 	c.notifyTask("wait", Todo{}, who+"'s limit is used up until "+t.Format("Jan 2, 15:04")+". The tasks go on then.",
 		fmt.Sprintf("Лимит %s исчерпан до %s. Потом задачи пойдут дальше.", who, ruMoment(t)))
 }
@@ -317,7 +314,7 @@ func ruMoment(t time.Time) string {
 	return fmt.Sprintf("%d %s, %s", t.Day(), months[t.Month()-1], t.Format("15:04"))
 }
 
-var limitError = regexp.MustCompile(`(?i)(hit|reached) your .*limit|(usage|session|weekly) limit`)
+var limitError = regexp.MustCompile(`(?i)(hit|reached) your .*limit|(usage|session|weekly) limit|OpenCode Go limit is used up`)
 
 // limitHit: the subscription's limit is used up, or Claude runs on paid extra usage, which
 // nobody agreed to for the night; until when.
@@ -617,11 +614,7 @@ func (c *Chat) startTask(id string) {
 		default:
 			t.runStart(main)
 		}
-		who := ""
-		if isCX(t.Model) {
-			who = "codex"
-		}
-		t.event(evStarted, who)
+		t.event(evStarted, engineOf(t.Model))
 	}
 	r.mu.Lock()
 	t.Session = &TaskSession{ID: r.session()}
@@ -734,7 +727,7 @@ func (c *Chat) taskOver(j Job, how, text string) {
 		a.dropJob(j.Task)
 		if how != "failed" {
 			a.Fails = 0
-		} else if text != cxTaskSignedOut { // that says nothing of the others
+		} else if text != cxTaskSignedOut && text != goTaskSignedOut && text != goNoModel { // these say nothing of the others
 			a.Fails++
 		}
 	})

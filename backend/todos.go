@@ -256,8 +256,8 @@ func editTodo(id string, body json.RawMessage) (int, any) {
 	if c.todos[i].Running {
 		return 409, errBody(c.todos[i].by() + " is working on this task")
 	}
-	if in.Model != nil && *in.Model != "" && !isCX(*in.Model) {
-		return 400, errBody("A task is done by Claude or by Codex")
+	if in.Model != nil && *in.Model != "" && !isCX(*in.Model) && !isGo(*in.Model) {
+		return 400, errBody("A task is done by Claude, by Codex or on the OpenCode Go subscription")
 	}
 	if in.Follows != nil {
 		c.todos[i].Follows, c.todos[i].Ready, c.todos[i].Waits = *in.Follows, false, ""

@@ -713,6 +713,12 @@ func (c *Chat) cxBackgroundEnded(task string, exit *int) {
 			c.updateBg(task, func(it *Item) { it.Bg.Status = "stopped" })
 		}
 	}
+	c.bgEnded(t)
+}
+
+// bgEnded takes a task off the background's list, for the engines that name each end by itself.
+func (c *Chat) bgEnded(t taskLine) {
+	task := t.TaskID
 	c.noteEnd(t)
 	for i, b := range c.bgList {
 		if b.Task == task {

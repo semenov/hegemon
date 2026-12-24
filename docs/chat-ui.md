@@ -69,8 +69,8 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
   request last, right before the replies (once a remark came after it and got set apart); a "?"
   check was tried and dropped, since requests have none. When the last block isn't a paragraph
   the buttons go under the answer alone.
-  `splitReplies` keeps it out of the list's preview and pushes. Claude chats only: OpenCode's
-  prompt API has no system text. Claude Code records the
+  `splitReplies` keeps it out of the list's preview and pushes. OpenCode's chats have them since
+  Dec 24, through the session's instructions (`docs/engines.md`). Claude Code records the
   system prompt with a conversation's first request and resumes with that record until a compact,
   so a changed `--append-system-prompt` doesn't reach old chats: `promptRev` and `repliesNote`
   send the change once before their next message. `TestSplitReplies`, `TestSplitArrows`; `QuickReply` taps one

@@ -113,7 +113,7 @@ func closeRoom(id string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if !r.busy() {
-		r.cxClose()
+		r.letGo()
 	}
 	if r.proc != nil && !r.busy() {
 		r.proc.stop()
@@ -242,17 +242,17 @@ func (c *Chat) tasksText(n int) string {
 	for _, t := range c.todos {
 		switch {
 		case t.Running:
-			line("being done now"+reads(t)+byCodex(t)+c.mergeStage(t.ID)+c.inSessionOf(t.ID), t, "")
+			line("being done now"+reads(t)+doneBy(t)+c.mergeStage(t.ID)+c.inSessionOf(t.ID), t, "")
 		case t.Skipped != "":
 			line("needs the user", t, theQuestion(t.Skipped))
 		case left >= n:
 			left++
 		case t.Auto || t.asked():
 			left++
-			line("next"+reads(t)+byCodex(t), t, "")
+			line("next"+reads(t)+doneBy(t), t, "")
 		default:
 			left++
-			line("waits for the user to start it"+reads(t)+byCodex(t), t, "")
+			line("waits for the user to start it"+reads(t)+doneBy(t), t, "")
 		}
 	}
 	if left > n {

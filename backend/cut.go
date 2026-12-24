@@ -20,6 +20,7 @@ import (
 type Cut struct {
 	At         int64    `json:"at"`                   // unix ms
 	Turn       bool     `json:"turn,omitempty"`       // an answer, or work, was under way
+	Early      bool     `json:"early,omitempty"`      // nothing had been done yet about the user's message
 	Queued     []string `json:"queued,omitempty"`     // messages not taken yet
 	Background []string `json:"background,omitempty"` // what ran in the background, by name
 	Fresh      bool     `json:"fresh,omitempty"`      // a new session was to start after the turn
@@ -51,6 +52,7 @@ func (c *Chat) noteCut() {
 	}
 	if c.busy() && c.state.Activity != "Stopping…" { // else the user has just stopped it
 		cut.Turn = len(c.queued) == 0
+		began := false
 		for i := len(c.items) - 1; i >= 0 && c.items[i].Kind != "turn" && c.items[i].Kind != "fresh"; i-- {
 			switch it := c.items[i]; it.Kind {
 			case "user":
@@ -60,10 +62,13 @@ func (c *Chat) noteCut() {
 				if strings.TrimSpace(it.Text) == "/compact" { // nothing to go on with: done anew
 					cut.Turn, cut.Queued = false, append([]string{it.ID}, cut.Queued...)
 				} else {
-					cut.Turn = true
+					cut.Turn, cut.Early = true, !began
+					if it.From == fromRestart && !began { // cut off again: what was there before the first time?
+						continue
+					}
 				}
 			case "text", "tool", "thinking":
-				cut.Turn = true
+				cut.Turn, began = true, began || it.Kind != "thinking"
 				continue
 			default:
 				continue
@@ -72,7 +77,7 @@ func (c *Chat) noteCut() {
 		}
 	}
 	cut.Fresh = c.freshTask != ""
-	if c.meta.Engine == "" || cut.Turn || c.isRoom() { // nothing wakes Codex in a chat when a command ends, so it wasn't waiting for one
+	if c.meta.Engine != engineCodex || cut.Turn || c.isRoom() { // nothing wakes Codex in a chat when a command ends, so it wasn't waiting for one
 		for _, b := range c.state.Background {
 			cut.Background = append(cut.Background, b.name())
 		}
@@ -90,10 +95,12 @@ func (c *Chat) noteCut() {
 func (k *Cut) note(task bool) string {
 	var s string
 	switch {
+	case k.Turn && k.Early && !task: // told it was cut off in its work, DeepSeek did by itself what belongs in a task
+		s = "The server was restarted before you did anything about the user's last message; the user didn't stop you. Take that message as if it had just come, by the same rules as any other: work that belongs in a task goes into a task. Don't mention the restart."
 	case k.Turn:
 		s = "The server was restarted and cut you off in the middle of your work; the user didn't stop you. Go on from where it stopped. A command that ran then was cut off too: check what came of it before you run it again."
 		if !task {
-			s += " If you were asking the user something, ask again."
+			s += " If you were asking the user something, ask again. Work they asked for that belongs in a task and isn't in one yet goes into a task now, as always: being cut off is no reason to do it here."
 		}
 		s += " Don't mention the restart unless it matters to them."
 	case len(k.Background) > 0:

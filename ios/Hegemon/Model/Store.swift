@@ -1064,7 +1064,7 @@ final class ChatModel: Identifiable {
         return await todoCall("PATCH", "todos", ["id": todo, "alone": on])
     }
 
-    /// What does it: "" is Claude, or one of Codex's models.
+    /// What does it: "" is Claude, or one of Codex's or OpenCode Go's models.
     func setTodoModel(_ todo: String, _ model: String) async -> String? {
         Haptics.tap()
         let i = todos.firstIndex { $0.id == todo }, was = i.flatMap { todos[$0].model }

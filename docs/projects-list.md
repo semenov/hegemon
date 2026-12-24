@@ -139,7 +139,7 @@
     writes in" works as a value (`languageOf`). No `promptRev` or note: a resumed session is told of the new language by Claude Code
     itself, and one that runs gets `apply_flag_settings` before the next message (`setLanguage`; null is back to the file's).
     With a language picked by name the tasks' rules name it too (`inLanguage`). Code comments and commits stayed in the project's
-    English with Russian messages. Not for OpenCode chats, nor the projects' descriptions. Tried with real Claude (2.1.354): Russian and
+    English with Russian messages. OpenCode chats are told in their instructions. Not for the projects' descriptions. Tried with real Claude (2.1.354): Russian and
     English messages, a task from Russian text, a resumed session, a switch while it runs. `TestLanguage`; `SettingsScreen` with
     `TEST_RUNNER_TOWER_LANGUAGE="Always Russian"` only picks it.
   - The model for new chats (Claude's only: a task moved to a new chat needs `hegemon` there). The draft's pill shows
@@ -169,13 +169,13 @@
   Installed on the phone and the Mac on Dec 23, server restart asked for then; the user hasn't said yet what they
   think. The name "Planning" is ours, offered to change. Tried on a scratch server: an idea talked over, then
   a new project made with `--new`. Not tested: its look on the Mac, `hegemon fresh` and IDEAS.md there,
-  an OpenCode chat (gets no prompt). The iPad hasn't got this build.
+  an OpenCode chat. The iPad hasn't got this build.
   `TestPlanning`; `Planning` drives it (`TEST_RUNNER_TOWER_SEND=<text>` on a scratch server without the chat).
 
 - Tasks, in short (Dec 23; the plan and its reasons: `docs/tasks-plan.md`). A project's chat is where the user talks; work is
   done in tasks, each in a conversation of its own. Asked for work in the chat, Claude files a task and answers questions itself;
   the queue takes the tasks one after another, by itself, while the chat stays free. "Todo" in the code and the API: "task" was
-  taken by background tasks and `freshTask`. The Planning chat and OpenCode chats have none of this.
+  taken by background tasks and `freshTask`. The Planning chat has none of this; chats on Codex and OpenCode have it too.
 
 - Rooms (`backend/rooms.go`): a task's conversation is a `Chat` too, with `meta.Of` (the project's chat) and `meta.Task`, kept in
   `<state>/rooms/<id>.json`, loaded when asked for (`getChat`), never in the list (`allChats`). It has a Claude process of its own
@@ -217,7 +217,7 @@
   - The app: a line for each in the project's row (the row grows by a line for each beyond the first), each with a Stop of its own on its page and
     in its session. `TestAside*`, `TestGuard`, `TestAutoFromBefore`; `AsideTasks` in the simulator.
 
-- Who does a task (Dec 24): Claude, or a model of Codex's picked on its page (`Todo.Model`, `hegemon task add --codex`): `docs/engines.md`, "Tasks on Codex".
+- Who does a task (Dec 24): Claude, or a model of Codex's picked on its page (`Todo.Model`, `hegemon task add --codex`) or of OpenCode Go's (`--opencode`): `docs/engines.md`, "Tasks on Codex", "Tasks on OpenCode".
 - In parallel (`backend/copies.go`, `merging.go`, `loose.go`, `parallel.go`, Dec 24, steps 2 and 3 of the same plan): with 2 or 3 in "At once" in the project's
   tasks (`Auto.AtOnce`, 1 by default; until that evening a switch, "Two at once", `Auto.Two`, which is read as 2 and still sent for older apps),
   tasks that change files go so many at a time, each in a copy of the project. Agreed with the user: copies for good, used in
@@ -297,7 +297,7 @@
     what it waits for (`Auto.Behind`). Once it ends, Claude gets 20 s to go on with it first. Start and an answer don't wait.
   - The times are our guesses, not the user's. The server's own restart waits for background work (docs/restart.md); the script's doesn't (a minute at most), the task is nudged after it.
 
-- Work becomes tasks (`workPrompt` in `backend/tasks.go`; chats on Codex too, `docs/engines.md`, "Tasks from a chat on Codex"): in a project's chat Claude files what takes real work with
+- Work becomes tasks (`workPrompt` in `backend/tasks.go`; chats on Codex and OpenCode too, `docs/engines.md`): in a project's chat Claude files what takes real work with
   `hegemon task add`, several unrelated things as several tasks, a follow-up with `--after`, "later, I'll start it" with `--by-hand`;
   a question, or a look that changes nothing, it answers. Pictures and files of the user's last message go with the task
   (`attachLast`). Also `show <key>`, `edit <key>`, `answer <key>`, `start <key>`, `list`. In a task's session: `take`, `leave`, `show`, `done`, `blocked`, `stop`, `step`, and `add` for a
@@ -412,8 +412,7 @@
 - The project's tasks and the page (`Views/TaskList.swift`): full screen on the phone (in a sheet a drag to reorder pulled the
   sheet down), a sheet on the Mac. It only lists: its box for a new task went on Dec 24 (the user: "we'll create all new tasks
   through the chat"), and with it the composer's task mode (`asTask`, `onTask`) and the capsule lighting up. An empty list says where
-  tasks come from (`whence`). In an OpenCode chat nothing makes tasks now (`workIsTasks` is Claude's only), nor in Planning, whose
-  tasks go to the projects: the hint says so. `POST todos` stays on the server; the app calls it only in Debug, `-demoTasks "<text>|<text>"`,
+  tasks come from (`whence`). In Planning nothing makes tasks, its tasks go to the projects: the hint says so. `POST todos` stays on the server; the app calls it only in Debug, `-demoTasks "<text>|<text>"`,
   which is how UI tests add them (`Tasks.add`). The capsule over the chat's box opens it, at
   the right end: the icon in the state's color and "3 tasks" ("Tasks" with none open, our choice: it's the way to the finished ones).
   Until Dec 24 it had the count and "+ Task", which opened the same screen; the user had "+ Task" removed. The capsule was picked by them of three looks; a tab of the box, two capsules and press-and-hold on Send were tried before.
@@ -450,8 +449,8 @@
   - Only a task that waits is rewritten. For one being done, asking or done, `edit` isn't the way: the user's words go with `task answer`. If it starts
     while the chat writes, `edit` still works and the new text goes to its session: at once, or by `startTask` after the first message
     (`Todo.Changed`, `tellChanged`). `TestEditTask`, `TestEditAsItStarts` (the two at the same moment, 25 times).
-  - In an OpenCode chat, which knows nothing of tasks, Change says to switch the chat to Claude or Codex. In Planning there's no Change.
-  - `PATCH todos {text}` stays for apps from before. `TaskChange` (UI tests): `testDraft`, `testOpenCode` staged by `stage-tasks.py`, `testChange` with a real model.
+  - In Planning there's no Change.
+  - `PATCH todos {text}` stays for apps from before. `TaskChange` (UI tests): `testDraft` staged by `stage-tasks.py`, `testChange` with a real model.
 
 - The task's card (`Views/TaskCard.swift`; the user, Dec 23, evening: one look everywhere): the same in all projects' list, a
   project's, and the chat. Of three (`tools/task-card-drafts`) they picked the colored edge: title and text on top, to scan;

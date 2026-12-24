@@ -71,20 +71,4 @@ final class TaskChange: XCTestCase {
         sleep(3)
         Tasks.shot(app, "change-card")
     }
-
-    /// An OpenCode chat can't: it says so, and the page stays.
-    func testOpenCode() throws {
-        guard !chat.isEmpty else { throw XCTSkip("TOWER_CHAT not set") }
-        let app = XCUIApplication()
-        app.launchArguments = ["-openChat", chat]
-        app.launch()
-        XCTAssertTrue(app.textFields["composer.field"].waitForExistence(timeout: 20))
-        sleep(1)
-        _ = page(app)
-        app.buttons["task.change"].tap()
-        XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 5))
-        Tasks.shot(app, "change-opencode")
-        app.alerts.buttons["OK"].tap()
-        XCTAssertTrue(app.buttons["task.change"].isHittable)
-    }
 }

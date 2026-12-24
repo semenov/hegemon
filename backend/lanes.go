@@ -84,7 +84,7 @@ func (c *Chat) pick(aside bool, ok func(Todo) bool) int {
 			return alone(i)
 		}
 	}
-	if c.auto().Paused || c.meta.Engine == "opencode" {
+	if c.auto().Paused {
 		return -1
 	}
 	for i, t := range c.todos {
@@ -207,11 +207,12 @@ func (c *Chat) bindNext(i int) {
 	}
 }
 
-func byCodex(t Todo) string {
-	if isCX(t.Model) {
-		return " (done by Codex)"
+// doneBy marks a task that isn't Claude's.
+func doneBy(t Todo) string {
+	if engineOf(t.Model) == "" {
+		return ""
 	}
-	return ""
+	return " (done by " + t.by() + ")"
 }
 
 // reads is how a task that changes nothing is marked for Claude.
@@ -274,6 +275,10 @@ func (r *Chat) endRoom(needed func(p *claudeProc) bool) {
 		r.cxClose()
 		r.emitState()
 	}
+	if r.oc.srv != nil && !needed(&claudeProc{readOnly: r.oc.readOnly, copy: r.oc.copy}) {
+		r.ocClose()
+		r.emitState()
+	}
 	p := r.proc
 	if p == nil || needed(p) {
 		r.mu.Unlock()
@@ -327,7 +332,7 @@ func (c *Chat) openPlace(r *Chat, t Todo, j Job) (*workplace, error) {
 	defer r.mu.Unlock()
 	from := r.projectDir()
 	r.meta.ReadOnly, r.meta.Copy = j.Aside, j.Copy
-	if r.meta.Started && r.meta.Engine == "" { // Codex takes the new folder with the thread
+	if r.meta.Started && r.meta.Engine == "" { // Codex and OpenCode take the new folder when it's opened
 		moveSession(r.session(), from, r.projectDir())
 	}
 	r.scheduleSave()

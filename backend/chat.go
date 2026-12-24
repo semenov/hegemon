@@ -212,6 +212,7 @@ type Chat struct {
 	ocInbox      map[string]string    // opencode: its message id → our user item, until delivered
 	ocCost       float64              // opencode: what the turn has cost so far
 	ocForms      map[string][]ocField // opencode: open questions (forms) by id, to map answers back
+	oc           ocOwn                // OpenCode: where its session is open (opencode_tasks.go)
 	cx           cxChat               // Codex: what the chat's thread has going (codex.go)
 	lastSaved    time.Time
 	saveTimer    *time.Timer

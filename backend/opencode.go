@@ -4,8 +4,8 @@ package main
 // cheapest first; putting them into Claude Code was a hack to them). opencode is an agent of its
 // own with an HTTP server: one `opencode serve` for all such chats, started on first use, each
 // chat an opencode session in its folder. Its event stream (SSE) becomes our items, as Claude's
-// stream-json does in claude.go. A chat's engine is chosen when it starts (a model "or:..."):
-// the history lives in each agent, so Claude and opencode chats don't switch into each other.
+// stream-json does in claude.go. The history lives in each agent: to another engine a chat goes with
+// a new session (handoff.go). What a chat is told, its tasks and its background work: opencode_tasks.go.
 
 import (
 	"bufio"
@@ -94,11 +94,15 @@ type ocServer struct {
 	out        *tailBuffer
 	connected  chan struct{}
 	once       sync.Once
+	gone       chan struct{} // closed when it has ended
+	mu         sync.Mutex
+	chats      map[string]*Chat // by session; a subagent's session is its chat's
 }
 
 var (
-	ocMu  sync.Mutex
-	ocSrv *ocServer
+	ocMu     sync.Mutex
+	ocSrv    *ocServer
+	ocGuards = map[*ocServer]bool{} // those of single tasks (ocGuarded)
 )
 
 // ocUp starts opencode's server if it isn't running and waits until its event stream is open.
@@ -108,16 +112,33 @@ func ocUp() (*ocServer, error) {
 	if ocSrv != nil {
 		return ocSrv, nil
 	}
+	s, err := ocStart("")
+	if err != nil {
+		return nil, err
+	}
+	ocSrv = s
+	return s, nil
+}
+
+// ocStart starts a server for chats and waits until its event stream is open. With closed, nothing in that
+// folder can be written by it.
+func ocStart(closed string) (*ocServer, error) {
 	s, err := ocSpawn(func(s *ocServer) {
 		ocMu.Lock()
 		if ocSrv == s {
 			ocSrv = nil
 		}
+		delete(ocGuards, s)
 		ocMu.Unlock()
-		ocLost()
-	})
+		s.lost()
+	}, closed)
 	if err != nil {
 		return nil, err
+	}
+	if closed != "" {
+		ocMu.Lock()
+		ocGuards[s] = true
+		ocMu.Unlock()
 	}
 	go s.events()
 	select {
@@ -126,12 +147,11 @@ func ocUp() (*ocServer, error) {
 		s.stop()
 		return nil, errors.New("OpenCode's event stream didn't open")
 	}
-	ocSrv = s
 	return s, nil
 }
 
 // ocSpawn starts a server and waits until it answers; gone (or nil) hears of its end.
-func ocSpawn(gone func(*ocServer)) (*ocServer, error) {
+func ocSpawn(gone func(*ocServer), closed string) (*ocServer, error) {
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		return nil, err
@@ -141,8 +161,14 @@ func ocSpawn(gone func(*ocServer)) (*ocServer, error) {
 	b := make([]byte, 16)
 	rand.Read(b)
 	s := &ocServer{base: fmt.Sprintf("http://127.0.0.1:%d", port), pass: hex.EncodeToString(b),
-		out: &tailBuffer{}, connected: make(chan struct{})}
-	cmd := exec.Command(opencodeBin(), "serve", "--hostname", "127.0.0.1", "--port", fmt.Sprint(port))
+		out: &tailBuffer{}, connected: make(chan struct{}), gone: make(chan struct{}), chats: map[string]*Chat{}}
+	bin, args := opencodeBin(), []string{"serve", "--hostname", "127.0.0.1", "--port", fmt.Sprint(port)}
+	if closed != "" {
+		if bin, args, err = guarded(closed, bin, args); err != nil {
+			return nil, err
+		}
+	}
+	cmd := exec.Command(bin, args...)
 	cmd.Dir = homeDir
 	cmd.Env = append(cleanEnv(), "OPENCODE_SERVER_PASSWORD="+s.pass)
 	if k := openrouterKey(); k != "" {
@@ -159,6 +185,7 @@ func ocSpawn(gone func(*ocServer)) (*ocServer, error) {
 	go func() {
 		err := cmd.Wait()
 		log.Printf("opencode: exited (%v): %s", err, clip(lastLines(s.out.String(), 4), 400))
+		close(s.gone)
 		if gone != nil {
 			gone(s)
 		}
@@ -178,6 +205,14 @@ func ocSpawn(gone func(*ocServer)) (*ocServer, error) {
 }
 
 func (s *ocServer) stop() { s.cmd.Process.Signal(syscall.SIGTERM) }
+
+// ocStatus is an answer that isn't a good one.
+type ocStatus struct {
+	code int
+	text string
+}
+
+func (e ocStatus) Error() string { return fmt.Sprintf("OpenCode: %s (%d)", e.text, e.code) }
 
 func (s *ocServer) call(method, path string, body, out any) error {
 	var rd io.Reader
@@ -208,7 +243,7 @@ func (s *ocServer) call(method, path string, body, out any) error {
 		if e.Message == "" {
 			e.Message = clip(string(data), 200)
 		}
-		return fmt.Errorf("OpenCode: %s (%d)", e.Message, resp.StatusCode)
+		return ocStatus{resp.StatusCode, e.Message}
 	}
 	if out != nil {
 		var env struct {
@@ -234,7 +269,7 @@ func (s *ocServer) events() {
 			for {
 				line, err := r.ReadBytes('\n')
 				if bytes.HasPrefix(line, []byte("data:")) {
-					ocDispatch(bytes.TrimSpace(line[5:]))
+					s.dispatch(bytes.TrimSpace(line[5:]))
 				}
 				if err != nil {
 					break
@@ -244,50 +279,60 @@ func (s *ocServer) events() {
 		} else if resp != nil {
 			resp.Body.Close()
 		}
-		ocMu.Lock()
-		gone := ocSrv != s && ocSrv != nil
-		ocMu.Unlock()
-		if gone || s.cmd.ProcessState != nil {
+		select {
+		case <-s.gone:
 			return
+		case <-time.After(time.Second):
 		}
-		time.Sleep(time.Second)
 	}
 }
 
-// ocChat is the chat of an opencode session.
-func ocChat(sid string) *Chat {
-	if sid == "" {
-		return nil
-	}
-	chatsMu.Lock()
-	defer chatsMu.Unlock()
-	for _, c := range chats {
-		if c.meta.Engine == "opencode" && c.meta.Session == sid {
-			return c
-		}
-	}
-	return nil
+// chat is the one a session belongs to; a subagent's session is its chat's.
+func (s *ocServer) chat(sid string) *Chat {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.chats[sid]
 }
 
-// ocLost: the server died; the chats that were working stop there.
-func ocLost() {
-	chatsMu.Lock()
-	var list []*Chat
-	for _, c := range chats {
-		if c.meta.Engine == "opencode" {
-			list = append(list, c)
+func (s *ocServer) forget(c *Chat) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for id, of := range s.chats {
+		if of == c {
+			delete(s.chats, id)
 		}
 	}
-	chatsMu.Unlock()
-	for _, c := range list {
+}
+
+// lost: the server died; the chats that were working stop there.
+func (s *ocServer) lost() {
+	s.mu.Lock()
+	seen := map[*Chat]bool{}
+	for _, c := range s.chats {
+		seen[c] = true
+	}
+	s.mu.Unlock()
+	for c := range seen {
 		c.mu.Lock()
+		if c.oc.srv != s {
+			c.mu.Unlock()
+			continue
+		}
+		c.oc = ocOwn{}
+		if !c.down {
+			c.endBackground()
+		}
 		if c.busy() && !c.down {
+			const why = "OpenCode stopped unexpectedly"
 			c.finishOpenItems("interrupted")
 			c.markSent(len(c.queued))
-			c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "OpenCode stopped unexpectedly", State: "error"})
+			c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: why, State: "error"})
 			c.state.TurnStart = nil
 			c.setStatus("idle", "")
 			c.emitState()
+			if of := getChat(c.meta.Of); of != nil {
+				go of.roomTurnEnded(c.meta.Task, why, false)
+			}
 		}
 		c.mu.Unlock()
 	}
@@ -308,7 +353,14 @@ type ocData struct {
 	} `json:"content"`
 	Error   json.RawMessage `json:"error"`
 	InboxID string          `json:"inboxID"`
-	Tokens  *struct {
+	Item    struct {
+		Type    string `json:"type"`
+		Payload struct {
+			Text string `json:"text"`
+		} `json:"payload"`
+	} `json:"item"`
+	ParentID string `json:"parentID"`
+	Tokens   *struct {
 		Input  int `json:"input"`
 		Output int `json:"output"`
 		Cache  struct {
@@ -320,39 +372,124 @@ type ocData struct {
 	Reason string  `json:"reason"`
 }
 
-func ocDispatch(raw []byte) {
+func (s *ocServer) dispatch(raw []byte) {
 	var ev struct {
 		Type string          `json:"type"`
 		Data json.RawMessage `json:"data"`
 	}
-	if json.Unmarshal(raw, &ev) != nil || !strings.HasPrefix(ev.Type, "session.") && ev.Type != "permission.asked" && ev.Type != "form.created" {
+	if json.Unmarshal(raw, &ev) != nil {
 		return
 	}
-	var d ocData
-	json.Unmarshal(ev.Data, &d)
-	if ev.Type == "form.created" {
+	defer func() {
+		if p := recover(); p != nil {
+			log.Printf("opencode: %s panicked: %v", ev.Type, p)
+		}
+	}()
+	with := func(sid string, f func(*Chat)) {
+		if c := s.chat(sid); c != nil {
+			c.mu.Lock()
+			defer c.mu.Unlock()
+			if c.oc.srv == s {
+				f(c)
+			}
+		}
+	}
+	switch ev.Type {
+	case "form.created":
 		var f struct {
 			Form ocForm `json:"form"`
 		}
 		json.Unmarshal(ev.Data, &f)
-		if c := ocChat(f.Form.SessionID); c != nil {
+		with(f.Form.SessionID, func(c *Chat) { c.ocQuestion(f.Form) })
+		return
+	case "shell.created":
+		var d struct {
+			Info struct {
+				ID       string `json:"id"`
+				File     string `json:"file"`
+				Metadata struct {
+					Session string `json:"sessionID"`
+					Call    string `json:"callID"`
+				} `json:"metadata"`
+			} `json:"info"`
+		}
+		json.Unmarshal(ev.Data, &d)
+		m := d.Info.Metadata
+		with(m.Session, func(c *Chat) {
+			if m.Session == c.meta.Session {
+				c.ocShellStarted(d.Info.ID, ocShell{call: m.Call, file: d.Info.File})
+			}
+		})
+		return
+	case "shell.exited": // names no session
+		var d struct {
+			ID   string `json:"id"`
+			Exit *int   `json:"exit"`
+		}
+		json.Unmarshal(ev.Data, &d)
+		s.mu.Lock()
+		of := map[*Chat]bool{}
+		for _, c := range s.chats {
+			of[c] = true
+		}
+		s.mu.Unlock()
+		for c := range of {
 			c.mu.Lock()
-			c.ocQuestion(f.Form)
+			c.ocShellEnded(d.ID, d.Exit)
 			c.mu.Unlock()
 		}
 		return
-	}
-	c := ocChat(d.SessionID)
-	if c == nil {
+	case "experimental.job.updated":
+		var d struct {
+			Info ocJob `json:"info"`
+		}
+		json.Unmarshal(ev.Data, &d)
+		with(d.Info.Session, func(c *Chat) {
+			if d.Info.Session == c.meta.Session { // not what a subagent runs
+				c.ocJobUpdated(d.Info)
+			}
+		})
 		return
 	}
-	if ev.Type == "permission.asked" {
-		go c.ocPermission(ev.Data)
+	if !strings.HasPrefix(ev.Type, "session.") && ev.Type != "permission.asked" {
 		return
 	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.ocEvent(ev.Type, &d)
+	var d ocData
+	json.Unmarshal(ev.Data, &d)
+	if ev.Type == "session.created" { // a subagent's: what it asks is the chat's
+		if c := s.chat(d.ParentID); c != nil {
+			s.mu.Lock()
+			s.chats[d.SessionID] = c
+			s.mu.Unlock()
+			go func() {
+				c.mu.Lock()
+				env := c.ocEnv()
+				c.mu.Unlock()
+				s.call("PUT", "/api/session/"+d.SessionID+"/environment", map[string]any{"variables": env}, nil)
+			}()
+		}
+		return
+	}
+	with(d.SessionID, func(c *Chat) {
+		switch {
+		case ev.Type == "permission.asked":
+			go c.ocPermission(s, d.SessionID, ev.Data)
+		case d.SessionID == c.meta.Session:
+			c.ocEvent(ev.Type, &d)
+		case ev.Type == "session.tool.called": // a subagent's own steps aren't shown
+			c.oc.cmds[d.ID] = ocShellCommand(d.Input)
+		case ev.Type == "session.tool.success", ev.Type == "session.tool.failed":
+			delete(c.oc.cmds, d.ID)
+		}
+	})
+}
+
+func ocShellCommand(input json.RawMessage) string {
+	var in struct {
+		Command string `json:"command"`
+	}
+	json.Unmarshal(input, &in)
+	return in.Command
 }
 
 // ocTools: opencode's tool names and input keys as Claude Code's, so the app draws them as it
@@ -425,6 +562,10 @@ func (c *Chat) ocEvent(t string, d *ocData) {
 		c.put(&cp)
 	}
 	switch t {
+	case "session.inbox.enqueued":
+		if d.Item.Type == "synthetic" {
+			c.ocHeard(d.Item.Payload.Text)
+		}
 	case "session.inbox.delivered":
 		if id := c.ocInbox[d.InboxID]; id != "" {
 			delete(c.ocInbox, d.InboxID)
@@ -519,62 +660,97 @@ func (c *Chat) ocEvent(t string, d *ocData) {
 	case "session.compaction.ended":
 		c.put(&Item{ID: c.newID("n"), Kind: "compact", Text: "Conversation compacted", Summary: d.Text})
 		c.meta.ContextTokens = 0
+		c.meta.TasksTold = "" // how the tasks stand may not be in the summary: said again
+		if c.isRoom() {
+			go c.ocRemind()
+		}
+		c.setStatus("thinking", "")
 		c.emitMeta()
 	case "session.execution.succeeded", "session.execution.failed", "session.execution.interrupted":
-		turn := &Item{ID: c.newID("turn"), Kind: "turn", CostUSD: c.ocCost}
-		balanceSoon()
+		c.ocTurnEnded(t, d)
+	}
+}
+
+// ocTurnEnded: caller holds c.mu.
+func (c *Chat) ocTurnEnded(t string, d *ocData) {
+	turn := &Item{ID: c.newID("turn"), Kind: "turn", CostUSD: c.ocCost}
+	balanceSoon()
+	if isGo(c.meta.Model) {
+		goSoon(5 * time.Second)
+	}
+	if c.state.TurnStart != nil {
+		turn.DurationMS = time.Since(*c.state.TurnStart).Milliseconds()
+	}
+	stopped := t == "session.execution.interrupted" && d.Reason == "user"
+	switch {
+	case t == "session.execution.failed":
+		turn.Error = ocError(d.Error)
 		if isGo(c.meta.Model) {
-			goSoon(5 * time.Second)
+			turn.Error = goError(d.Error, turn.Error)
 		}
-		if c.state.TurnStart != nil {
-			turn.DurationMS = time.Since(*c.state.TurnStart).Milliseconds()
-		}
-		if t == "session.execution.failed" {
-			turn.Error = ocError(d.Error)
-			if isGo(c.meta.Model) {
-				turn.Error = goError(d.Error, turn.Error)
-			}
-			if text, until, hit := goLimitError(d.Error); hit {
-				turn.Error = text
-				if !until.IsZero() {
-					turn.Until = until.Unix()
-				}
+		if text, until, hit := goLimitError(d.Error); hit {
+			turn.Error = text
+			if !until.IsZero() {
+				turn.Until = until.Unix()
+				goUsedUp(until)
 			}
 		}
-		c.finishOpenItems("interrupted")
-		if t == "session.execution.interrupted" && d.Reason == "user" {
-			c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "Interrupted"})
+	case t == "session.execution.interrupted" && !stopped && c.isRoom():
+		turn.Error = "OpenCode stopped the work: " + d.Reason
+	}
+	c.finishOpenItems("interrupted")
+	if stopped {
+		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "Interrupted"})
+		if jobs := c.ocJobs(); c.isRoom() && len(jobs) > 0 { // else their end would wake it, and it would go on
+			go ocCancel(c.oc.srv, jobs)
 		}
-		c.put(turn)
-		c.meta.CostUSD += c.ocCost
-		c.ocCost = 0
-		c.meta.Updated = time.Now()
-		c.state.TurnStart = nil
-		if len(c.queued) > 0 {
-			c.setStatus("thinking", "")
+	}
+	empty := turn.Error == "" && !stopped && c.emptyTurn()
+	if empty {
+		turn.State = "quiet"
+	}
+	c.put(turn)
+	c.meta.CostUSD += c.ocCost
+	c.ocCost = 0
+	c.meta.Updated = time.Now()
+	c.lastUse = time.Now()
+	c.state.TurnStart = nil
+	if len(c.queued) > 0 {
+		c.setStatus("thinking", "")
+	} else {
+		c.setStatus("idle", "")
+		if turn.Error != "" || t == "session.execution.interrupted" {
+			c.dropFresh()
+		}
+		if c.isRoom() {
+			if of := getChat(c.meta.Of); of != nil {
+				go of.roomTurnEnded(c.meta.Task, turn.Error, stopped)
+			}
 		} else {
-			c.setStatus("idle", "")
-			if turn.Error != "" || t == "session.execution.interrupted" {
-				c.dropFresh()
-			}
-			if t != "session.execution.interrupted" {
+			if t != "session.execution.interrupted" && !empty {
 				c.notifyAnswer(turn)
 			}
 			go c.autoStep()
 		}
-		c.emitMeta()
-		c.emitState()
-		c.scheduleSave()
 	}
+	c.emitMeta()
+	c.emitState()
+	c.scheduleSave()
 }
 
 // ocSend sends a message to the chat's opencode session, starting the server and the session
 // if need be. Caller holds c.mu.
 func (c *Chat) ocSend(itemID string, in messageIn, paths []string) (int, any) {
-	if len(in.Images) > 0 {
-		return 400, errBody("Pictures don't go to OpenCode chats yet")
+	s, err := c.ocOpen()
+	if err != nil {
+		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: err.Error(), State: "error"})
+		return 500, errBody(err.Error())
 	}
 	text := in.Text
+	note, tasksTold := c.tasksNote()
+	if note != "" {
+		text = note + "\n\n" + text
+	}
 	if len(paths) > 0 {
 		text = filesNote(paths, in.Files) + "\n\n" + text
 	}
@@ -584,32 +760,18 @@ func (c *Chat) ocSend(itemID string, in messageIn, paths []string) (int, any) {
 	if in.note != "" {
 		text = in.note + "\n\n" + text
 	}
-	s, err := ocUp()
-	if err != nil {
-		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: err.Error(), State: "error"})
-		return 500, errBody(err.Error())
-	}
-	if c.meta.Session == "" {
-		var ses struct {
-			ID string `json:"id"`
-		}
-		err := s.call("POST", "/api/session", map[string]any{
-			"location": map[string]string{"directory": c.projectDir()}, "model": ocModelRef(c.meta.Model),
-			"permissions": ocRules, "title": c.meta.Title}, &ses)
-		if err != nil || ses.ID == "" {
-			msg := fmt.Sprintf("Couldn't start the OpenCode session: %v", err)
-			c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: msg, State: "error"})
-			return 500, errBody(msg)
-		}
-		c.meta.Session, c.meta.Started = ses.ID, true
-		c.meta.ModelID = ocModelID(c.meta.Model)
-		c.scheduleSave()
-	}
+	c.ocForget()
 	var refs []FileRef
 	for i, f := range in.Files {
 		refs = append(refs, FileRef{Name: filepath.Base(paths[i]), Size: f.Size})
 	}
 	it := &Item{ID: itemID, Kind: "user", Text: in.Text, Files: refs, Secrets: in.secretIDs, From: in.From, State: "queued"}
+	for _, im := range in.Images {
+		if im.Thumb != "" {
+			it.Images = append(it.Images, im.Thumb)
+		}
+	}
+	saveImages(c.meta.ID, itemID, in.Images)
 	c.put(it)
 	if strings.TrimSpace(in.Text) == "/compact" {
 		it.State = "sent"
@@ -626,14 +788,18 @@ func (c *Chat) ocSend(itemID string, in messageIn, paths []string) (int, any) {
 	if c.meta.Handoff != "" { // after a switch from Claude: the conversation so far (handoff.go)
 		text = c.meta.Handoff + "\n\n" + text
 	}
-	if err := s.call("POST", "/api/session/"+c.meta.Session+"/prompt", map[string]any{"text": text}, &msg); err != nil {
+	prompt := map[string]any{"text": text}
+	if len(in.Images) > 0 {
+		prompt["files"] = ocPictures(c.meta.ID, itemID, in.Images)
+	}
+	if err := s.call("POST", "/api/session/"+c.meta.Session+"/prompt", prompt, &msg); err != nil {
 		c.queued = c.queued[:len(c.queued)-1]
 		it.State = "failed"
 		c.put(it)
 		return 500, errBody("couldn't reach OpenCode: " + err.Error())
 	}
 	c.ocInbox[msg.ID] = itemID
-	c.meta.Handoff = ""
+	c.meta.Handoff, c.meta.TasksTold = "", tasksTold
 	c.meta.Updated = time.Now()
 	c.lastUse = time.Now()
 	if !c.busy() {
@@ -646,7 +812,7 @@ func (c *Chat) ocSend(itemID string, in messageIn, paths []string) (int, any) {
 }
 
 func (c *Chat) ocInterrupt() {
-	if s, err := ocUp(); err == nil && c.meta.Session != "" {
+	if s := c.oc.srv; s != nil && c.meta.Session != "" {
 		if err := s.call("POST", "/api/session/"+c.meta.Session+"/interrupt", nil, nil); err != nil {
 			log.Printf("chat %s: interrupt: %v", c.meta.ID[:8], err)
 		}
@@ -654,21 +820,29 @@ func (c *Chat) ocInterrupt() {
 }
 
 func (c *Chat) ocSetModel(model string) error {
-	if c.meta.Session == "" {
-		return nil // the session starts with it
+	if c.oc.srv == nil {
+		return nil // set when the session is opened
 	}
-	s, err := ocUp()
-	if err != nil {
+	if err := c.oc.srv.call("POST", "/api/session/"+c.meta.Session+"/model", map[string]any{"model": ocModelRef(model)}, nil); err != nil {
 		return err
 	}
-	return s.call("POST", "/api/session/"+c.meta.Session+"/model", map[string]any{"model": ocModelRef(model)}, nil)
+	c.oc.model = model
+	return nil
 }
 
 // ocReply answers a permission request: once or reject.
 func (c *Chat) ocReply(reqID string, allow bool, message string) error {
-	s, err := ocUp()
-	if err != nil {
-		return err
+	session := c.oc.asks[reqID]
+	delete(c.oc.asks, reqID)
+	return c.ocReplyTo(session, reqID, allow, message)
+}
+
+func (c *Chat) ocReplyTo(session, reqID string, allow bool, message string) error {
+	if c.oc.srv == nil {
+		return errors.New("OpenCode isn't running any more")
+	}
+	if session == "" {
+		session = c.meta.Session
 	}
 	body := map[string]any{"decision": "reject"}
 	if allow {
@@ -676,12 +850,12 @@ func (c *Chat) ocReply(reqID string, allow bool, message string) error {
 	} else if message != "" {
 		body["message"] = message
 	}
-	return s.call("POST", "/api/session/"+c.meta.Session+"/permission/"+reqID+"/reply", body, nil)
+	return c.oc.srv.call("POST", "/api/session/"+session+"/permission/"+reqID+"/reply", body, nil)
 }
 
 // ocPermission: opencode asks before a shell command or a step outside the folder. The gate
 // decides as Claude's auto mode would; what it won't allow becomes a question on the phone.
-func (c *Chat) ocPermission(raw json.RawMessage) {
+func (c *Chat) ocPermission(s *ocServer, session string, raw json.RawMessage) {
 	var r struct {
 		ID        string   `json:"id"`
 		Action    string   `json:"action"`
@@ -697,17 +871,31 @@ func (c *Chat) ocPermission(raw json.RawMessage) {
 		} `json:"source"`
 	}
 	json.Unmarshal(raw, &r)
+	request, rules, task := c.ocRequest()
 	c.mu.Lock()
-	request, dir := c.lastRequest(), c.projectDir()
+	dir, model := c.projectDir(), c.meta.Model
 	// The whole command as the model wrote it: the request's resources are its pieces without
 	// the && and | between them, and the gate took "brew info ... | head" for an install.
 	command := ""
-	if it := c.item(c.tools[r.Source.ID]); it != nil && r.Action == "shell" {
-		var in struct {
-			Command string `json:"command"`
+	if r.Action == "shell" {
+		if it := c.item(c.tools[r.Source.ID]); it != nil {
+			command = ocShellCommand(it.Input)
+		} else {
+			command = c.oc.cmds[r.Source.ID] // a subagent's
 		}
-		json.Unmarshal(it.Input, &in)
-		command = in.Command
+	}
+	reply := func(allow bool, message string) { // under c.mu
+		if c.oc.srv != s {
+			return // it has been closed meanwhile
+		}
+		if err := c.ocReplyTo(session, r.ID, allow, message); err != nil {
+			log.Printf("chat %s: permission reply: %v", c.meta.ID[:8], err)
+		}
+	}
+	if ownCommand(command) {
+		reply(true, "")
+		c.mu.Unlock()
+		return
 	}
 	c.mu.Unlock()
 	if command != "" {
@@ -717,24 +905,20 @@ func (c *Chat) ocPermission(raw json.RawMessage) {
 		log.Printf("chat %s: a search of the home folder stopped: %s", c.meta.ID[:8], clip(what, 80))
 		c.mu.Lock()
 		defer c.mu.Unlock()
-		if err := c.ocReply(r.ID, false, searchRefusal(what)); err != nil {
-			log.Printf("chat %s: permission reply: %v", c.meta.ID[:8], err)
-		}
+		reply(false, searchRefusal(what))
 		return
 	}
-	g := gateAction{Dir: dir, Request: request, Action: r.Action, Resources: r.Resources}
+	g := gateAction{Dir: dir, Request: request, Rules: rules, Task: task, Action: r.Action, Resources: r.Resources}
 	for _, f := range r.Metadata.Files {
 		g.Patch += f.Patch
 	}
-	allow, why, cost := gate(g)
+	allow, why, cost := gate(g, gateBy(s, model))
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.ocCost += cost
 	if allow {
 		log.Printf("chat %s: gate allowed %s %s (%s)", c.meta.ID[:8], r.Action, clip(strings.Join(r.Resources, " "), 80), why)
-		if err := c.ocReply(r.ID, true, ""); err != nil {
-			log.Printf("chat %s: permission reply: %v", c.meta.ID[:8], err)
-		}
+		reply(true, "")
 		return
 	}
 	log.Printf("chat %s: gate asks about %s %s (%s)", c.meta.ID[:8], r.Action, clip(strings.Join(r.Resources, " "), 80), why)
@@ -745,9 +929,16 @@ func (c *Chat) ocPermission(raw json.RawMessage) {
 			tool = "Outside the folder"
 		}
 	}
+	if c.oc.srv != s {
+		return
+	}
+	if task {
+		c.ocRefused(session, r.ID, r.Source.ID, tool, input, why)
+		return
+	}
 	in, _ := json.Marshal(input)
 	id := "ask-" + r.ID
-	c.asks[r.ID] = id
+	c.asks[r.ID], c.oc.asks[r.ID] = id, session
 	ask := &Item{ID: id, Kind: "ask", Tool: tool, ToolID: r.Source.ID, Input: in, RequestID: r.ID,
 		Text: why, State: "pending"}
 	c.put(ask)
@@ -806,6 +997,12 @@ func (f ocField) question() string {
 
 // ocQuestion puts a form up as a question card. Caller holds c.mu.
 func (c *Chat) ocQuestion(f ocForm) {
+	if c.isRoom() { // its rules leave it no such tool; a plugin may still ask
+		if err := c.oc.srv.call("DELETE", "/api/session/"+f.SessionID+"/form/"+f.ID, nil, nil); err != nil {
+			log.Printf("chat %s: a question refused: %v", c.meta.ID[:8], err)
+		}
+		return
+	}
 	var qs []map[string]any
 	for _, fl := range f.Fields {
 		var opts []map[string]string
@@ -831,9 +1028,9 @@ func (c *Chat) ocQuestion(f ocForm) {
 // ocAnswer sends the card's answers (question text → chosen labels, ", "-joined, or typed text)
 // as the form's values; no answer cancels it. Caller holds c.mu.
 func (c *Chat) ocAnswer(formID string, answers map[string]string, message string) error {
-	s, err := ocUp()
-	if err != nil {
-		return err
+	s := c.oc.srv
+	if s == nil {
+		return errors.New("OpenCode isn't running any more")
 	}
 	fields := c.ocForms[formID]
 	delete(c.ocForms, formID)

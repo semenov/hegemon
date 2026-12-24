@@ -276,10 +276,11 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 	defer c.mu.Unlock()
 	i := c.todoAt(id)
 	if how == "add" {
-		if i >= 0 && isCX(c.todos[i].Model) {
-			return c.claudeAdds(req, "codex")
+		by := "claude"
+		if i >= 0 && c.todos[i].Model != "" {
+			by = engineOf(c.todos[i].Model)
 		}
-		return c.claudeAdds(req, "claude")
+		return c.claudeAdds(req, by)
 	}
 	if _, on := c.auto().job(id); i < 0 || !on {
 		return "This task isn't being done now: there's nothing to report on.", nil
@@ -400,12 +401,12 @@ func (c *Chat) findTask(key string) *Todo {
 	return nil
 }
 
-// claudeAdds: by is "chat" (the user asked for it there), "claude" or "codex" (found on the way). Caller
+// claudeAdds: by is "chat" (the user asked for it there), "claude", "codex" or "opencode" (found on the way). Caller
 // holds c.mu.
 func (c *Chat) claudeAdds(req localRequest, by string) (string, error) {
 	n, found := 0, by != "chat"
 	for _, t := range c.todos {
-		if t.By == "claude" || t.By == "codex" {
+		if t.By == "claude" || t.By == "codex" || t.By == engineOpenCode {
 			n++
 		}
 	}
@@ -414,13 +415,16 @@ func (c *Chat) claudeAdds(req localRequest, by string) (string, error) {
 	}
 	t := Todo{ID: newUUID(), Text: req.Text, Title: taskTitle(req.Title), Created: time.Now().UnixMilli(), By: by, Auto: !req.Hold, ReadOnly: req.ReadOnly, Alone: req.Alone && !req.ReadOnly}
 	at := len(c.todos)
-	onCodex := c.meta.Engine == engineCodex
-	switch {
-	case onCodex && req.Engine != "claude": // a chat on Codex has its tasks done by its own model
+	switch engine := cmp.Or(req.Engine, c.meta.Engine); { // a chat on Codex or OpenCode has its tasks done there too
+	case engine == engineCodex && c.meta.Engine == engineCodex:
 		t.Model = c.meta.Model
-	case req.Engine == "codex":
+	case engine == engineCodex:
 		if t.Model = codexModel(); t.Model == "" {
 			return "", errors.New("Codex isn't installed on this Mac: add the task without --codex")
+		}
+	case engine == engineOpenCode:
+		if t.Model = c.ocTaskModel(); t.Model == "" && req.Engine != "" {
+			return "", errors.New("There's no OpenCode Go subscription on this Mac: add the task without --opencode")
 		}
 	}
 	if req.Key != "" {
@@ -573,7 +577,7 @@ func (c *Chat) notifyTask(how string, t Todo, text, textRu string) {
 }
 
 const taskUsage = `usage, the text on standard input:
-  hegemon task add --title "<title>" [--read-only] [--alone] [--after <task>] [--by-hand] [--codex | --claude]
+  hegemon task add --title "<title>" [--read-only] [--alone] [--after <task>] [--by-hand] [--claude | --codex | --opencode]
   hegemon task list
   in the project's chat: hegemon task show <task>; hegemon task edit <task> [--title "<title>"], the whole new text;
     hegemon task answer <task>; hegemon task start <task>
@@ -628,7 +632,7 @@ func cmdTask(args []string) error {
 				r.ReadOnly = true
 			} else if args[0] == "--alone" {
 				r.Alone = true
-			} else if args[0] == "--codex" || args[0] == "--claude" {
+			} else if slices.Contains([]string{"--claude", "--codex", "--opencode"}, args[0]) {
 				r.Engine = args[0][2:]
 			} else if args[0] == "--title" && len(args) > 1 {
 				r.Title, args = args[1], args[1:]

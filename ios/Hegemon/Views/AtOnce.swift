@@ -49,7 +49,7 @@ struct AtOnce: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("tasks.rules")
-            } else if auto?.atOnce != nil, why == nil, chat.meta.engine != .openCode {
+            } else if auto?.atOnce != nil, why == nil {
                 Text(tr("What they share here and what must go alone, say in the chat.", "Что у них здесь общее и что делать только по одной, скажите в чате."))
                     .font(.ui(13)).foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)

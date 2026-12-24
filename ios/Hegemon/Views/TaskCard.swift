@@ -77,8 +77,8 @@ struct TaskMeta: View {
         HStack(spacing: 5) {
             badge
             if !rest.isEmpty { Text(rest).foregroundStyle(Theme.faint) }
-            if task.engine == .codex, gone == nil {
-                Text("Codex").foregroundStyle(Theme.muted)
+            if task.engine != .claude, gone == nil {
+                Text(task.agent).foregroundStyle(Theme.muted)
                     .padding(.leading, 3)
                     .accessibilityIdentifier("task.engine")
             }
@@ -161,8 +161,7 @@ struct TaskMeta: View {
         var parts = [waiting].compactMap { $0 }
         if task.status == .new, task.waits == nil, task.follows == true { parts.append(tr("continues", "продолжение")) }
         if let d = task.done.map({ Date(timeIntervalSince1970: $0 / 1000) }) ?? task.date { parts.append(d.short) }
-        if task.by == "claude" || task.by == "codex", task.status == .new {
-            let who = task.by == "codex" ? "Codex" : "Claude"
+        if task.status == .new, let who = Engine(by: task.by)?.name {
             parts.append(tr("by \(who)", "от \(who)"))
         }
         return parts.joined(separator: " · ")
@@ -234,7 +233,7 @@ extension Todo.Status {
 }
 
 extension Todo {
-    /// Claude or Codex wrote its text, so it's Markdown, as their answers are. The user's own is shown as typed.
+    /// Claude, Codex or OpenCode wrote its text, so it's Markdown, as their answers are. The user's own is shown as typed.
     var isMarkdown: Bool { by?.isEmpty == false || events?.contains { $0.kind == "edited" } == true }
     /// Its text for a card or a row.
     var plainText: String { isMarkdown ? MD.plain(text) : text }
@@ -300,12 +299,12 @@ struct TaskHistory: View {
         let ev = task.events ?? (task.steps ?? []).map { TaskEvent(at: $0.at, kind: "step", text: $0.text) }
         var who = "Claude" // it may have gone over to another engine
         return ev.enumerated().map { i, e in
-            if e.kind == "started" { who = e.text == "codex" ? "Codex" : "Claude" }
+            if e.kind == "started" { who = (Engine(by: e.text) ?? .claude).name }
             // The user's own words stay as they are.
             let words = e.kind == "answered" ? e.text ?? "" : MD.plain(["merged", "failed", "joined"].contains(e.kind) ? ServerText.show(e.text ?? "") : e.text ?? "")
             let (s, c): (String, Color) = switch e.kind {
-            case "added": (e.text == "claude" ? tr("Added by Claude", "Добавил Claude") : e.text == "codex" ? tr("Added by Codex", "Добавил Codex") : e.text == "talk" ? tr("From the conversation", "Из разговора")
-                             : e.text == "chat" ? tr("From the chat", "Из чата") : tr("You added it", "Вы добавили"), Theme.muted)
+            case "added": (Engine(by: e.text).map { tr("Added by \($0.name)", "Добавил \($0.name)") } ?? (e.text == "talk" ? tr("From the conversation", "Из разговора")
+                             : e.text == "chat" ? tr("From the chat", "Из чата") : tr("You added it", "Вы добавили")), Theme.muted)
             case "edited": (tr("The text was changed", "Текст изменён"), Theme.muted)
             case "started": (tr("\(who) started", "\(who) начал"), Theme.muted)
             case "asked": (tr("\(who) asked: \(words)", "\(who) спросил: \(words)"), Theme.attention)

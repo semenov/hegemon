@@ -200,7 +200,7 @@ type choices struct {
 	Here  bool `json:"here,omitempty"`  // other projects' work is done here, without asking
 	Plain bool `json:"plain,omitempty"` // no quick replies
 	Work  bool `json:"work,omitempty"`  // work is done in the chat, not as tasks
-	// Codex's only (cxChoices): Claude Code has a setting of its own for it.
+	// Codex's and OpenCode's only (cxChoices): Claude Code has a setting of its own for it.
 	Language string `json:"language,omitempty"`
 }
 
