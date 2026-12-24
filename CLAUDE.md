@@ -31,6 +31,7 @@ changing anything in it**, and search `docs/` when something looks odd: it may b
 - `docs/credentials.md`: signing, app ids, keys and where they live.
 - `docs/language.md`: the interface in English and Russian: how every new text is written, in the app and on the server.
 - `docs/traffic.md`: what goes through the relay and how much, the list and the tasks sent as changes, how to measure.
+- `docs/similar-apps.md`: other apps in the same niche, for comparison (Dec 24).
 - `docs/history.md`: the rename from Tower.
 
 A few that are easy to break without knowing:
