@@ -65,7 +65,7 @@ struct TaskMeta: View {
     var later = false
     var gone: String?
     var grip = false
-    /// A paperclip if something is attached; the page says it in words.
+    /// A paperclip if something is attached, an eye if it changes no files; the page says it in words.
     var clip = false
     /// On the task's page a tap on the number copies it; on a card it opens the task, as all of the card.
     var copies = false
@@ -74,6 +74,12 @@ struct TaskMeta: View {
         HStack(spacing: 5) {
             badge
             if !rest.isEmpty { Text(rest).foregroundStyle(Theme.faint) }
+            if clip, task.readonly == true, gone == nil {
+                Image(systemName: "eye").font(.ui(12, .medium)).foregroundStyle(Theme.faint)
+                    .padding(.leading, 3)
+                    .accessibilityLabel(Todo.readOnlyName)
+                    .accessibilityIdentifier("task.readonly")
+            }
             if clip, let a = task.attached { paperclip(a) }
             Spacer(minLength: 8)
             if let k = task.key {
@@ -202,6 +208,9 @@ extension Todo.Status {
 }
 
 extension Todo {
+    /// The mark of a task done beside the others.
+    static let readOnlyName = "Changes no files"
+
     /// The card's edge.
     var edge: Color { status == .done ? status.color.opacity(0.4) : status.color }
 
@@ -229,7 +238,7 @@ struct ChatTaskCard: View {
                 Haptics.tap()
                 chat.tappedTask = was.id
             } label: {
-                TaskCard(task: live ?? was, gone: item.state == "deleted" ? "Deleted" : item.state == "chat" ? "Started in the chat" : nil)
+                TaskCard(task: live ?? was, later: live?.isLater(chat.meta.auto) == true, gone: item.state == "deleted" ? "Deleted" : item.state == "chat" ? "Started in the chat" : nil)
             }
             .buttonStyle(.plain)
             .disabled(live == nil)

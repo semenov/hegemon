@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -19,6 +20,9 @@ import (
 // project's switch holds them all (Paused). Claude decides ordinary things itself, and ends each
 // task with `hegemon task done` or `hegemon task blocked`; a blocked one waits for the user's answer
 // while the others go on (task_work.go).
+//
+// A task that changes nothing in the project's files (Todo.ReadOnly) doesn't take a turn in the queue:
+// it goes at once, beside the one being done, at most maxAside of them (lanes.go).
 //
 // The queue stops by itself when two tasks in a row fail or Claude says that none can go on. A
 // used-up limit is waited out.
@@ -33,18 +37,57 @@ type Auto struct {
 	On     bool   `json:"on"`               // !Paused, for the app
 	Paused bool   `json:"paused,omitempty"` // by the user, or by itself (Why)
 	Why    string `json:"why,omitempty"`
-	Now    string `json:"now,omitempty"`    // the task being done
-	Until  int64  `json:"until,omitempty"`  // waiting till then (unix ms): a limit, or an error
+	Until  int64  `json:"until,omitempty"`  // no other task starts by itself till then (unix ms): a limit
 	Behind string `json:"behind,omitempty"` // the next one waits for this, which the chat left running in the background
-	// The rest is for the server.
-	Sent   bool   `json:"sent,omitempty"`   // Claude has Now's text
+	Fails  int    `json:"fails,omitempty"`  // tasks failed in a row
+	// The tasks being done, each with a state of its own. Never null: the app tells by it a server
+	// that does several at once.
+	Jobs []Job  `json:"jobs"`
+	Now  string `json:"now,omitempty"` // the first of them, for apps from before Jobs
+}
+
+// Job is a task being done. Except for Task and Until, it's for the server.
+type Job struct {
+	Task   string `json:"task"`
+	Aside  bool   `json:"aside,omitempty"`  // it changes nothing: beside the queue (lanes.go)
+	Until  int64  `json:"until,omitempty"`  // waiting till then (unix ms): a limit, or an error
+	Sent   bool   `json:"sent,omitempty"`   // Claude has the task's text
 	Report string `json:"report,omitempty"` // done | blocked | stop, said by Claude in this turn
 	Said   string `json:"said,omitempty"`
 	Err    string `json:"err,omitempty"` // the last turn ended with it
 	Tries  int    `json:"tries,omitempty"`
 	Nudges int    `json:"nudges,omitempty"`
-	Checks int    `json:"checks,omitempty"` // times asked about what hangs in the background, per task
-	Fails  int    `json:"fails,omitempty"`  // tasks failed in a row
+	Checks int    `json:"checks,omitempty"` // times asked about what hangs in the background
+}
+
+// UnmarshalJSON also reads what was saved before Jobs, with the one task's state in Auto itself.
+func (a *Auto) UnmarshalJSON(data []byte) error {
+	type plain Auto
+	if err := json.Unmarshal(data, (*plain)(a)); err != nil {
+		return err
+	}
+	if a.Jobs == nil && a.Now != "" {
+		var j Job
+		if err := json.Unmarshal(data, &j); err != nil {
+			return err
+		}
+		j.Task, a.Until = a.Now, 0
+		a.Jobs = []Job{j}
+	}
+	return nil
+}
+
+// job is the state of a task being done, false if it isn't.
+func (a Auto) job(task string) (Job, bool) {
+	i := a.at(task)
+	if i < 0 {
+		return Job{}, false
+	}
+	return a.Jobs[i], true
+}
+
+func (a Auto) at(task string) int {
+	return slices.IndexFunc(a.Jobs, func(j Job) bool { return j.Task == task })
 }
 
 const (
@@ -63,7 +106,7 @@ var (
 // auto is the queue's state. Caller holds c.mu.
 func (c *Chat) auto() Auto {
 	if c.meta.Auto == nil {
-		return Auto{On: true}
+		return Auto{On: true, Jobs: []Job{}}
 	}
 	return *c.meta.Auto
 }
@@ -71,20 +114,41 @@ func (c *Chat) auto() Auto {
 // setAuto changes it. Caller holds c.mu.
 func (c *Chat) setAuto(f func(*Auto)) {
 	a := c.auto()
+	a.Jobs = append([]Job{}, a.Jobs...)
 	f(&a)
-	a.On = !a.Paused
+	a.settle()
 	c.meta.Auto = &a
 	c.emitMeta()
 	c.scheduleSave()
 	go keepAwake()
 }
 
-// clearNow: no task is being done.
-func (a *Auto) clearNow() {
-	a.Now, a.Report, a.Said, a.Err, a.Until, a.Tries, a.Nudges, a.Checks, a.Sent = "", "", "", "", 0, 0, 0, 0, false
+// settle works out what's there for the app.
+func (a *Auto) settle() {
+	a.On, a.Now = !a.Paused, ""
+	if a.Jobs == nil {
+		a.Jobs = []Job{}
+	}
+	if len(a.Jobs) > 0 {
+		a.Now = a.Jobs[0].Task
+	}
 }
 
-// switchAuto: POST /api/chats/:id/auto {on}: the project's whole queue. Off, the running task is
+// setJob changes the state of a task being done; nothing if it isn't. Caller holds c.mu.
+func (c *Chat) setJob(task string, f func(*Job)) {
+	c.setAuto(func(a *Auto) {
+		if i := a.at(task); i >= 0 {
+			f(&a.Jobs[i])
+		}
+	})
+}
+
+// dropJob: the task isn't being done any more.
+func (a *Auto) dropJob(task string) {
+	a.Jobs = slices.DeleteFunc(a.Jobs, func(j Job) bool { return j.Task == task })
+}
+
+// switchAuto: POST /api/chats/:id/auto {on}: the project's whole queue. Off, the running tasks are
 // finished first.
 func switchAuto(id string, body json.RawMessage) (int, any) {
 	var in struct {
@@ -114,20 +178,21 @@ func switchAuto(id string, body json.RawMessage) (int, any) {
 		c.setAuto(func(a *Auto) { a.Paused, a.Why, a.Fails = false, "", 0 })
 	} else {
 		c.setAuto(func(a *Auto) { a.Paused, a.Why = true, "" })
-		if a := c.auto(); a.Now != "" && a.Until > 0 { // between tries: over at once
-			c.releaseTask()
+		for _, j := range c.auto().Jobs {
+			if j.Until > 0 { // between tries: over at once
+				c.releaseTask(j.Task)
+			}
 		}
 	}
 	go c.autoStep()
 	return 200, map[string]bool{"ok": true}
 }
 
-// releaseTask lets go of the running task: back to waiting, to go on from where it was. Caller
+// releaseTask lets go of a running task: back to waiting, to go on from where it was. Caller
 // holds c.mu.
-func (c *Chat) releaseTask() {
-	now := c.auto().Now
-	c.setAuto((*Auto).clearNow)
-	if i := c.todoAt(now); i >= 0 {
+func (c *Chat) releaseTask(id string) {
+	c.setAuto(func(a *Auto) { a.dropJob(id) })
+	if i := c.todoAt(id); i >= 0 {
 		t := &c.todos[i]
 		t.Running = false
 		t.runEnd(c.projectDir(), "stopped", c.sessionOf(t))
@@ -138,45 +203,50 @@ func (c *Chat) releaseTask() {
 // roomTurnEnded: a turn in a task's conversation ended, with an error or by Stop perhaps. No lock held.
 func (c *Chat) roomTurnEnded(task, failed string, stopped bool) {
 	c.mu.Lock()
-	if c.auto().Now == task {
-		c.taskTurnEnded(failed, stopped)
-	}
+	c.taskTurnEnded(task, failed, stopped)
 	c.mu.Unlock()
 	c.autoStep()
 }
 
 // taskTurnEnded: caller holds c.mu.
-func (c *Chat) taskTurnEnded(failed string, stopped bool) {
-	a := c.auto()
+func (c *Chat) taskTurnEnded(id, failed string, stopped bool) {
+	j, ok := c.auto().job(id)
+	if !ok {
+		return
+	}
 	switch {
-	case stopped && a.Report == "": // it waits for Start now, or it would begin again at once
-		if i := c.todoAt(a.Now); i >= 0 {
+	case stopped && j.Report == "": // it waits for Start now, or it would begin again at once
+		if i := c.todoAt(id); i >= 0 {
 			c.todos[i].Auto = false
 			c.todos[i].event("stopped", "Stopped")
 		}
-		c.releaseTask()
+		c.releaseTask(id)
 	case failed != "":
-		wait, tries := autoRetry, a.Tries+1
+		wait, tries := autoRetry, j.Tries+1
 		if until, hit := limitHit(); hit {
-			wait, tries = time.Until(until)+time.Minute, a.Tries
+			wait, tries = time.Until(until)+time.Minute, j.Tries
 		} else if limitError.MatchString(failed) {
 			wait = 30 * time.Minute
-			tries = a.Tries // the reset isn't known: look again
+			tries = j.Tries // the reset isn't known: look again
 		}
 		log.Printf("chat %s: task: %s; waiting %s", c.meta.ID[:8], failed, wait.Round(time.Second))
-		c.setAuto(func(a *Auto) { a.Err, a.Tries = failed, tries })
-		c.waitUntil(time.Now().Add(wait))
-	case a.Err != "" || a.Tries > 0:
-		c.setAuto(func(a *Auto) { a.Err, a.Tries, a.Until = "", 0, 0 })
+		until := time.Now().Add(wait)
+		c.tellWait(until)
+		c.setJob(id, func(j *Job) { j.Err, j.Tries, j.Until = failed, tries, until.UnixMilli() })
+		c.emitTodos()
+	case j.Err != "" || j.Tries > 0:
+		c.setJob(id, func(j *Job) { j.Err, j.Tries, j.Until = "", 0, 0 })
+		c.emitTodos()
 	}
 }
 
-// waitUntil: nothing starts by itself before that. Caller holds c.mu.
-func (c *Chat) waitUntil(t time.Time) {
-	if time.Until(t) > autoLongWait && c.auto().Until < time.Now().UnixMilli() {
-		c.notifyTask("wait", Todo{}, "Claude's limit is used up until "+t.Format("Jan 2, 15:04")+". The tasks go on then.")
+// tellWait tells the user of a long wait, once however many tasks run into it. Caller holds c.mu.
+func (c *Chat) tellWait(t time.Time) {
+	a, now := c.auto(), time.Now().UnixMilli()
+	if time.Until(t) <= autoLongWait || a.Until > now || slices.ContainsFunc(a.Jobs, func(j Job) bool { return j.Until > now }) {
+		return
 	}
-	c.setAuto(func(a *Auto) { a.Until = t.UnixMilli() })
+	c.notifyTask("wait", Todo{}, "Claude's limit is used up until "+t.Format("Jan 2, 15:04")+". The tasks go on then.")
 }
 
 var limitError = regexp.MustCompile(`(?i)(hit|reached) your .*limit|(usage|session|weekly) limit`)
@@ -194,16 +264,23 @@ func limitHit() (time.Time, bool) {
 	return until, (l.Status == "rejected" || l.Overage) && until.After(time.Now())
 }
 
-// autoStep does the next thing, if there is one. With no chat's lock held.
+// autoStep does the next thing for each task being done, then starts what can start. With no chat's
+// lock held.
 func (c *Chat) autoStep() {
 	c.autoMu.Lock() // one at a time: it lets go of c.mu to send
 	defer c.autoMu.Unlock()
-	for c.autoOne() {
+	c.mu.Lock()
+	jobs := c.auto().Jobs
+	c.mu.Unlock()
+	for _, j := range jobs {
+		c.stepJob(j.Task)
+	}
+	for c.startNext() {
 	}
 }
 
-// autoOne is one step; true to look again at once.
-func (c *Chat) autoOne() bool {
+// stepJob: what's next for a task being done.
+func (c *Chat) stepJob(id string) {
 	c.mu.Lock()
 	locked := true
 	unlock := func() {
@@ -213,128 +290,152 @@ func (c *Chat) autoOne() bool {
 		}
 	}
 	defer unlock()
-	if c.deleted || c.isRoom() || restarting.Load() || !c.taskWork() {
-		return false
+	j, ok := c.auto().job(id)
+	if !ok || c.deleted || restarting.Load() {
+		return
 	}
-	a := c.auto()
-	if a.Now == "" {
-		return c.nextOne(unlock)
-	}
-
-	i := c.todoAt(a.Now)
+	i := c.todoAt(id)
 	if i < 0 {
-		c.setAuto((*Auto).clearNow)
-		return true
+		c.setAuto(func(a *Auto) { a.dropJob(id) })
+		return
 	}
-	r := getChat(c.todos[i].Room)
+	now := c.todos[i]
+	r := getChat(now.Room)
 	var hangs []BgTask // still running, and nothing heard of it for long
 	if r == nil {      // none yet, or its file is gone
-		a.Sent = false
+		j.Sent = false
 	} else {
 		r.mu.Lock()
 		busy, bg, last := r.busy() || len(r.queued) > 0, r.state.Background, r.lastUse
 		if !r.meta.Started {
-			a.Sent = false
+			j.Sent = false
 		}
 		r.mu.Unlock()
 		if busy {
-			return false
+			return
 		}
-		if a.Report == "" && a.Err == "" && a.Sent {
-			if time.Since(last) < autoQuiet || len(bg) > 0 && !hanging(bg, last, a.Checks) {
-				return false // Claude goes on by itself when what runs in the background ends
+		if j.Report == "" && j.Err == "" && j.Sent {
+			if time.Since(last) < autoQuiet || len(bg) > 0 && !hanging(bg, last, j.Checks) {
+				return // Claude goes on by itself when what runs in the background ends
 			}
 			hangs = bg
 		}
 	}
 	switch {
-	case a.Report != "":
-		c.taskOver(map[string]string{"done": "done"}[a.Report], a.Said)
-		if a.Report == "stop" {
-			c.autoStop("Claude stopped the tasks: " + a.Said)
+	case j.Report != "":
+		c.taskOver(j, map[string]string{"done": "done"}[j.Report], j.Said)
+		if j.Report == "stop" {
+			c.autoStop("Claude stopped the tasks: " + j.Said)
 		}
-		return true
-	case a.Until > time.Now().UnixMilli():
-		return false
-	case a.Tries > autoTries:
-		c.taskOver("failed", a.Err)
-		return true
-	case !a.Sent:
+	case j.Until > time.Now().UnixMilli():
+	case j.Tries > autoTries:
+		c.taskOver(j, "failed", j.Err)
+	case !j.Sent:
 		unlock()
-		c.startTask(a.Now)
-		return false
+		c.startTask(id)
 	case len(hangs) > 0:
-		c.setAuto(func(a *Auto) { a.Checks++ })
+		c.setJob(id, func(j *Job) { j.Checks++ })
 		unlock()
 		if status, resp := r.send(messageIn{Text: "How is it going in the background?", From: "Tasks", note: hangNote(hangs), noLong: true}); status != 200 {
-			c.sendFailed(status, resp)
+			c.sendFailed(id, status, resp)
 		}
-		return false
-	case a.Err == "" && a.Nudges >= autoNudges:
-		c.taskOver("failed", "Claude ended it without saying what came of it")
-		return true
-	}
-	var now Todo
-	if i := c.todoAt(a.Now); i >= 0 {
-		now = c.todos[i]
-	}
-	c.setAuto(func(a *Auto) {
-		if a.Err == "" {
-			a.Nudges++
+	case j.Err == "" && j.Nudges >= autoNudges:
+		c.taskOver(j, "failed", "Claude ended it without saying what came of it")
+	default:
+		c.setJob(id, func(j *Job) {
+			if j.Err == "" {
+				j.Nudges++
+			}
+			j.Err, j.Until = "", 0
+		})
+		if j.Until > 0 {
+			c.emitTodos()
 		}
-		a.Err, a.Until = "", 0
-	})
-	unlock()
-	if status, resp := r.send(messageIn{Text: "Go on with the task.", From: "Tasks", note: autoNudge(now), noLong: true}); status != 200 {
-		c.sendFailed(status, resp)
+		unlock()
+		if status, resp := r.send(messageIn{Text: "Go on with the task.", From: "Tasks", note: autoNudge(now), noLong: true}); status != 200 {
+			c.sendFailed(id, status, resp)
+		}
 	}
-	return false
 }
 
-// nextOne starts the next task, if one may start now. Caller holds c.mu, which unlock lets go of.
-func (c *Chat) nextOne(unlock func()) bool {
-	// After the chat's own turn: Claude may be about to add to the task, or finishing something in
-	// the folder. One that waits for the user's answer holds nothing up.
-	if c.busy() && c.state.Status != "waiting" || len(c.queued) > 0 {
+// startNext starts a task, if one may start now; true if it did: there may be room for another.
+func (c *Chat) startNext() bool {
+	c.mu.Lock()
+	if c.deleted || c.isRoom() || restarting.Load() {
+		c.mu.Unlock()
 		return false
 	}
-	next, behind := c.nextTask(), ""
-	if next >= 0 && !c.todos[next].asked() {
-		// The turn is over, the work may not be: a build in this folder, an agent at the files.
-		behind = c.worksOn()
-		if was := c.auto().Behind; behind == "" && was != "" && time.Since(c.lastUse) < autoQuiet {
-			behind = was // it has just ended: Claude is about to go on with what came of it
+	id := c.startable(true)
+	if id == "" {
+		id = c.startable(false)
+	}
+	c.mu.Unlock()
+	if id == "" {
+		return false
+	}
+	c.startTask(id)
+	return true
+}
+
+// startable is the next task, aside or in the queue, if it may start now, else "". Caller holds c.mu.
+func (c *Chat) startable(aside bool) string {
+	next := c.nextIn(aside)
+	if !aside {
+		// After the chat's own turn: Claude may be about to add to the task, or finishing something in
+		// the folder. One that waits for the user's answer holds nothing up.
+		if c.busy() && c.state.Status != "waiting" || len(c.queued) > 0 {
+			return ""
+		}
+		behind := ""
+		if next >= 0 && !c.todos[next].asked() {
+			// The turn is over, the work may not be: a build in this folder, an agent at the files.
+			behind = c.worksOn()
+			if was := c.auto().Behind; behind == "" && was != "" && time.Since(c.lastUse) < autoQuiet {
+				behind = was // it has just ended: Claude is about to go on with what came of it
+			}
+		}
+		if behind != c.auto().Behind {
+			c.setAuto(func(a *Auto) { a.Behind = behind })
+		}
+		if behind != "" {
+			return ""
 		}
 	}
-	if behind != c.auto().Behind {
-		c.setAuto(func(a *Auto) { a.Behind = behind })
-	}
-	if next < 0 || behind != "" {
-		return false
+	if next < 0 {
+		return ""
 	}
 	t, a := c.todos[next], c.auto()
 	if !t.asked() { // the user isn't here: paid extra usage isn't for that either
 		if a.Until > time.Now().UnixMilli() {
-			return false
+			return ""
 		}
 		if a.Fails >= autoFails {
 			c.autoStop("two tasks in a row failed")
-			return true
+			return ""
 		}
 		if until, hit := limitHit(); hit {
-			c.waitUntil(until.Add(time.Minute))
-			return false
+			until = until.Add(time.Minute)
+			c.tellWait(until)
+			c.setAuto(func(a *Auto) { a.Until = until.UnixMilli() })
+			return ""
+		}
+		if a.Until > 0 {
+			c.setAuto(func(a *Auto) { a.Until = 0 })
 		}
 	}
-	unlock()
-	c.startTask(t.ID)
-	return false
+	return t.ID
 }
 
 // startTask sends the task to its conversation; it's the one being done from here on. Also again,
 // when the first time didn't go through. With no chat's lock held.
 func (c *Chat) startTask(id string) {
 	c.mu.Lock()
+	if i := c.todoAt(id); i >= 0 {
+		room, aside := c.todos[i].Room, c.todos[i].aside()
+		c.mu.Unlock()
+		openRoomAs(room, aside)
+		c.mu.Lock()
+	}
 	i := c.todoAt(id)
 	if i < 0 {
 		c.mu.Unlock()
@@ -345,23 +446,37 @@ func (c *Chat) startTask(id string) {
 	t.Tries++
 	t.Running, t.Go = true, false
 	c.unblock(i)
-	if c.auto().Now != id {
-		t.runStart(c.projectDir())
+	c.bindNext(i)
+	aside := t.aside()
+	if _, on := c.auto().job(id); !on {
+		if aside {
+			t.runStart("") // what's committed meanwhile is another's
+		} else {
+			t.runStart(c.projectDir())
+		}
 		t.event(evStarted, "")
 	}
 	r.mu.Lock()
 	back := t.Sent && r.meta.Started
+	opened := r.meta.ReadOnly && !aside
 	r.meta.Task = id
+	r.meta.ReadOnly = aside
 	t.Session = &TaskSession{ID: r.session()}
 	r.mu.Unlock()
 	now := *t
-	c.setAuto(func(a *Auto) { a.Now, a.Sent, a.Err, a.Until, a.Report, a.Said = id, false, "", 0, "", "" })
+	c.setAuto(func(a *Auto) {
+		if a.at(id) < 0 {
+			a.Jobs = append(a.Jobs, Job{Task: id, Aside: aside})
+		}
+		j := &a.Jobs[a.at(id)]
+		j.Sent, j.Err, j.Until, j.Report, j.Said = false, "", 0, "", ""
+	})
 	c.todosChanged()
 	c.mu.Unlock()
 
 	x, err := readTodoExtra(id)
 	if err != nil {
-		c.sendFailed(500, errBody("Couldn't read what's attached to the task: "+err.Error()))
+		c.sendFailed(id, 500, errBody("Couldn't read what's attached to the task: "+err.Error()))
 		return
 	}
 	in := now.message(x)
@@ -373,15 +488,15 @@ func (c *Chat) startTask(id string) {
 		}
 	}
 	if !strings.HasPrefix(in.Text, "/") { // nothing may go before a command
-		in.note = autoNote(now, back)
+		in.note = autoNote(now, back, opened)
 	}
 	if status, resp := r.send(in); status != 200 {
-		c.sendFailed(status, resp)
+		c.sendFailed(id, status, resp)
 		return
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.setAuto(func(a *Auto) { a.Sent = true })
+	c.setJob(id, func(j *Job) { j.Sent = true })
 	if i := c.todoAt(id); i >= 0 {
 		c.todos[i].Sent = true
 		if now.Answer != "" && c.todos[i].Answer == now.Answer {
@@ -392,13 +507,13 @@ func (c *Chat) startTask(id string) {
 }
 
 // sendFailed: counted as a turn that failed, so it isn't tried forever.
-func (c *Chat) sendFailed(status int, resp any) {
+func (c *Chat) sendFailed(id string, status int, resp any) {
 	why := fmt.Sprint(status)
 	if e, ok := resp.(map[string]string); ok {
 		why = e["error"]
 	}
 	c.mu.Lock()
-	c.taskTurnEnded(why, false)
+	c.taskTurnEnded(id, why, false)
 	c.mu.Unlock()
 }
 
@@ -410,13 +525,12 @@ func (c *Chat) autoStop(why string) {
 	c.notifyTask("stop", Todo{}, why)
 }
 
-// taskOver: the running task is over: done (to the finished ones), blocked ("") or failed (it
+// taskOver: a running task is over: done (to the finished ones), blocked ("") or failed (it
 // stays, with why). Caller holds c.mu.
-func (c *Chat) taskOver(how, text string) {
-	a := c.auto()
-	i, stop := c.todoAt(a.Now), a.Report == "stop"
+func (c *Chat) taskOver(j Job, how, text string) {
+	i, stop := c.todoAt(j.Task), j.Report == "stop"
 	c.setAuto(func(a *Auto) {
-		a.clearNow()
+		a.dropJob(j.Task)
 		if a.Fails++; how != "failed" {
 			a.Fails = 0
 		}
@@ -437,7 +551,7 @@ func (c *Chat) taskOver(how, text string) {
 		}
 	}
 	c.showOutcome(t.ID)
-	if n := c.nextTask(); n < 0 || c.todos[n].Room != t.Room {
+	if !c.goesOnIn(t.Room) {
 		closeRoom(t.Room)
 	}
 }
@@ -456,7 +570,7 @@ func (t Todo) name() string {
 const autoRules = `This session does one of the user's tasks. They're done one after another by themselves, each in a session of its own, while the user is busy with something else or asleep; then they come and check. The aim is that as much as possible gets done. Nobody answers questions or permission requests here while you work.
 - Decide ordinary things yourself, the way the project's notes and code suggest, and name what you assumed in the report. No questions and no quick replies in your messages.
 - Log the main steps as you take them, a few per task, a short line each, in the user's language: hegemon task step "<what is done or found>"
-- A clear bug or a clearly needed piece of work you come across that isn't part of this task: don't ask whether to fix it and don't do it here, add it to the list (it's done in its turn, by a session that knows only this text). What the user might not want: only mention it in the report.
+- A clear bug or a clearly needed piece of work you come across that isn't part of this task: don't ask whether to fix it and don't do it here, add it to the list (it's done in its turn, by a session that knows only this text; with --read-only after add if it only looks into something and changes no files), unless it's there already (hegemon task list). What the user might not want: only mention it in the report.
 hegemon task add <<'EOF'
 <the task, with what's needed to know>
 EOF
@@ -479,8 +593,9 @@ Only if no other task could go on here either (the project is broken and you can
 
 Then end your turn.`
 
-// autoNote goes with a task. back: into the session where it was worked on before.
-func autoNote(t Todo, back bool) string {
+// autoNote goes with a task. back: into the session where it was worked on before; opened: that session
+// couldn't write to the project until now.
+func autoNote(t Todo, back, opened bool) string {
 	s := keyNote(t) + "The user put this task aside on " + time.UnixMilli(t.Created).Format("Jan 2, 15:04") + "; the project may have changed since then."
 	switch {
 	case t.Reopened && t.Answer != "" && back:
@@ -498,13 +613,18 @@ func autoNote(t Todo, back bool) string {
 	case t.Answer != "" && t.Asked != "":
 		s += fmt.Sprintf(" It was tried before and stopped with this: %q. The last part of the message below is the user's answer to that.", clip(oneLine(theQuestion(t.Asked)), 600))
 	}
-	if back {
+	if opened {
+		s += " Until now this session could change nothing in the project's folder; for this task it can."
+	}
+	if back && t.ReadOnly {
+		s += " Meanwhile the project may have changed: look again before you rely on what you remember."
+	} else if back {
 		s += " Meanwhile other tasks may have been done in this folder: look at what changed (git log, git status) before you rely on what you remember, take up your unfinished work from where you put it, and merge."
 	}
 	if t.Brief != "" {
 		s += "\n\nWhat it needs from the previous session, written by Claude there:\n" + t.Brief
 	}
-	return "<hegemon-note>\n" + s + "\n\n" + inLanguage(autoRules, settings()) + "\n</hegemon-note>"
+	return "<hegemon-note>\n" + s + "\n\n" + inLanguage(rulesFor(t), settings()) + "\n</hegemon-note>"
 }
 
 // userNote goes with what the user writes into a task's conversation while Claude is at it.
@@ -515,7 +635,7 @@ The user writes this while you work on the task: take it into account and go on.
 // autoNudge names the task again: one short enough to be done in a word was taken for talk, and
 // "the task" for something Claude had never been given.
 func autoNudge(t Todo) string {
-	return "<hegemon-note>\nThis message is from the app. The last turn ended, or was cut off, before you reported on the task. If it's finished, report now; if not, go on with it from where it stopped.\nThe task, " + t.Key + ", as the user gave it earlier in this session:\n" + clip(t.Text, 2000) + "\n\n" + inLanguage(autoRules, settings()) + "\n</hegemon-note>"
+	return "<hegemon-note>\nThis message is from the app. The last turn ended, or was cut off, before you reported on the task. If it's finished, report now; if not, go on with it from where it stopped.\nThe task, " + t.Key + ", as the user gave it earlier in this session:\n" + clip(t.Text, 2000) + "\n\n" + inLanguage(rulesFor(t), settings()) + "\n</hegemon-note>"
 }
 
 const autoDenied = "Nobody is here to answer. Decide it yourself or do it another way; if the task can't go on without the user, report it with `hegemon task blocked`."
@@ -567,7 +687,7 @@ func keepAwake() {
 	want := false
 	for _, c := range allChats() {
 		c.mu.Lock()
-		if !c.deleted && c.taskWork() && time.Until(time.UnixMilli(c.auto().Until)) < autoLongWait {
+		if !c.deleted && c.workSoon() {
 			want = true
 		}
 		c.mu.Unlock()

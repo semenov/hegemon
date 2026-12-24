@@ -145,14 +145,18 @@ struct BgTask: Codable, Equatable, Sendable, Identifiable {
     var started: Date? { start.map { Date(timeIntervalSince1970: $0 / 1000) } }
 }
 
-/// The tasks done one after another with nobody asked (backend/auto.go).
+/// The project's queue of tasks, done with nobody asked (backend/auto.go).
 struct AutoMode: Codable, Equatable, Sendable {
     var on: Bool
     /// Why it was held by itself.
     var why: String?
-    /// The task being done. It can be there with `on` false: switched off, this one is finished.
+    /// The task being done, the first of them. It can be there with `on` false: switched off, this one is finished.
     var now: String?
-    /// Waiting till then (unix ms): a limit used up, or an error.
+    /// Those being done, maybe several at once. Nil from a server before Dec 24, which does one at a time.
+    var jobs: [Job]?
+    struct Job: Codable, Equatable, Sendable { var task: String }
+    /// No other starts by itself till then (unix ms): a limit used up. From a server without `jobs`,
+    /// also what the task being done waits for.
     var until: Double?
     /// The next one waits for this, which Claude left running in the background of the chat.
     var behind: String?
@@ -206,6 +210,11 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
     var room: String?
     /// Claude is doing it.
     var running: Bool?
+    /// Meanwhile it waits till then (unix ms) for a limit, or after an error.
+    var until: Double?
+    /// It changes nothing in the project's files: done beside the others, in a session that can't write
+    /// there (backend/lanes.go). Nil from a server before Dec 24.
+    var readonly: Bool?
     /// What Claude left running in the background in its conversation: its turn is over, the task isn't.
     var background: [BgTask]?
     /// It needs the user: the question (or, `failed`, what broke). The other tasks go on meanwhile
@@ -238,6 +247,13 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
         var at: Double
         var text: String
         var date: Date { Date(timeIntervalSince1970: at / 1000) }
+    }
+
+    /// It's being done, but waits for a limit or after an error. `auto` for a server that has it only there.
+    func isLater(_ auto: AutoMode? = nil) -> Bool {
+        guard running == true else { return false }
+        if let until { return until / 1000 > Date().timeIntervalSince1970 }
+        return auto?.jobs == nil && auto?.until != nil
     }
 
     enum Status { case new, running, needsYou, done }

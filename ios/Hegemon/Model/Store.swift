@@ -1010,6 +1010,13 @@ final class ChatModel: Identifiable {
         return await todoCall("PATCH", "todos", ["id": todo, "auto": on])
     }
 
+    /// Whether it changes nothing in the project's files, and so goes beside the others.
+    func setTodoReadOnly(_ todo: String, _ on: Bool) async -> String? {
+        Haptics.tap()
+        if let i = todos.firstIndex(where: { $0.id == todo }) { todos[i].readonly = on }
+        return await todoCall("PATCH", "todos", ["id": todo, "readonly": on])
+    }
+
     /// Stops Claude at a task; it waits for Start then.
     func stopTodo(room: String) async -> String? {
         Haptics.tap()

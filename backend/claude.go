@@ -28,6 +28,7 @@ type claudeProc struct {
 	spent float64
 	// The language it was told to write in (languageOf).
 	language string
+	readOnly bool // started so that it can't write to the project (lanes.go)
 }
 
 func (p *claudeProc) write(v any) error {
@@ -123,7 +124,14 @@ func (c *Chat) ensureProc() error {
 	} else {
 		args = append(args, "--session-id", c.session())
 	}
-	cmd := exec.Command(claudeBin(), args...)
+	bin := claudeBin()
+	if c.meta.ReadOnly {
+		var err error
+		if bin, args, err = guarded(dir, bin, args); err != nil {
+			return err
+		}
+	}
+	cmd := exec.Command(bin, args...)
 	cmd.Dir = dir
 	cmd.Env = append(cleanEnv(), c.localEnv()...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
@@ -135,7 +143,7 @@ func (c *Chat) ensureProc() error {
 	if err != nil {
 		return err
 	}
-	p := &claudeProc{cmd: cmd, stdin: stdin, done: make(chan struct{}), stderr: &tailBuffer{}, language: language}
+	p := &claudeProc{cmd: cmd, stdin: stdin, done: make(chan struct{}), stderr: &tailBuffer{}, language: language, readOnly: c.meta.ReadOnly}
 	cmd.Stderr = p.stderr
 	if err := cmd.Start(); err != nil {
 		return fmt.Errorf("couldn't start claude: %v", err)

@@ -69,7 +69,7 @@ func TestTodos(t *testing.T) {
 	}
 
 	// Start: in a conversation of its own, with what's attached; it stays in the list until it's done.
-	waitFor(t, "a by itself", func() bool { c.mu.Lock(); defer c.mu.Unlock(); return c.auto().Now == "A" && c.auto().Sent })
+	waitFor(t, "a by itself", func() bool { c.mu.Lock(); defer c.mu.Unlock(); j, _ := c.auto().job("A"); return j.Sent })
 	want("a,bb")
 	c.mu.Lock()
 	room, last := getChat(c.todos[0].Room), c.items[len(c.items)-1]

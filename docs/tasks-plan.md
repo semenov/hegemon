@@ -44,8 +44,22 @@ on the same code is what "Continues the previous one" is for.
    one before stays in its session.~~ Built Dec 23, night (`docs/projects-list.md`, Rooms).
 Step 4 of the earlier plan (messages become tasks, auto by default) was built with these: the user wanted all at once.
 
-Left for later: several tasks at once in a project (worktrees; each task already has a conversation and a process of its own),
-adding a task from the all-tasks screen with a choice of project.
+Left for later: adding a task from the all-tasks screen with a choice of project.
+
+## Several tasks at once (agreed Dec 24)
+
+The user: "let's think how to do it so that several tasks can work on a project in parallel". They chose steps 1 and 2 together, as two tasks.
+
+1. ~~Tasks that change nothing in the files (research, finding a cause) go at once, beside the one being done.~~ Built Dec 24
+   (`backend/lanes.go`; `docs/projects-list.md`, Several at once).
+2. Two tasks that change files at once, each in a copy of the project of its own (a git worktree, its own branch), merged into main
+   one at a time; turned on per project, tried on Hegemon first. What step 1 left for it: every task being done has its own state
+   (`Auto.Jobs`), `most()` says how many of each kind, `startNext` fills the room there is, `Todo.After` keeps what continues a task
+   with it, the app shows any number. Still one per project: the folder (`projectDir` of a room), `offBranch` and `runStart`
+   (they look at the project's folder), `held` (one conversation, one task), the rules sent with a task (`autoRules`).
+3. More than two: later, if it proves useful.
+
+Turned down: several tasks in one folder without copies. They break each other's builds and commit each other's work.
 
 The id (the user, Dec 23): it must be found in any text, log or commit and be ours beyond doubt, typed on a keyboard,
 copied and said aloud, short. Turned down: `#17` (GitHub's), `HG-17` (a project could be called so; Jira's form; `hg` is

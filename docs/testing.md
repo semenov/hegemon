@@ -100,5 +100,8 @@ finds your own shell, the kill fails, and two servers on one state answer "no su
 that `claude` waits for a file, then prints one line, `{"type":"result","subtype":"success","is_error":false,"result":"ok","session_id":"s"}`, and
 sleeps on; when `running-finish` appears in `TOWER_SHOTS`, run `hegemon task done` and make the file (the task closes 20 s later). From a Claude
 session `hegemon task ...` goes to the real server whatever `TOWER_STATE` says: set `HEGEMON_SOCKET=$S/state/local.sock` and `HEGEMON_CHAT=<the room>`.
+`AsideTasks` (several at once) wants the same with, in the tasks' files, `"go": true` for hgm-uuzmj6, `"go": true, "readonly": true` for hgm-xtz35c and for
+a new hgm-aa22bb titled "Why the list jumps", and a new hgm-cc33dd, "Compare speech models", only `readonly`. hgm-xtz35c shows "Goes on later": its
+staged file can't be fetched. An older server for the app: `git archive <commit> backend | tar x -C <dir>`, build there, a scratch state of its own.
 In iPad landscape `ListSearch` fails on its drag (it's over the open chat, not the list). `AllTasks/testAll` wants `stage-tasks.py` alone, nothing
 running; `ListSwipes` another archived project.

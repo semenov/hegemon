@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -29,10 +30,12 @@ type Todo struct {
 	Files    []FileRef `json:"files,omitempty"`
 	Secrets  int       `json:"secrets,omitempty"`
 	// It starts by itself in its turn; false (also for those from before Dec 23) and it waits for Start.
-	Auto bool   `json:"auto"`
-	Go   bool   `json:"go,omitempty"`   // the user pressed Start: it's next
-	Room string `json:"room,omitempty"` // its conversation (rooms.go)
-	Sent bool   `json:"sent,omitempty"` // Claude in it has the text
+	Auto bool `json:"auto"`
+	Go   bool `json:"go,omitempty"` // the user pressed Start: it's next
+	// It changes nothing in the project's files: beside the queue, in a session that can't write there (lanes.go).
+	ReadOnly bool   `json:"readonly"`
+	Room     string `json:"room,omitempty"` // its conversation (rooms.go)
+	Sent     bool   `json:"sent,omitempty"` // Claude in it has the text
 
 	// Claude works on the task now; why it wasn't done, and whether something
 	// broke rather than Claude deciding so (then it's tried again when the queue is let go).
@@ -42,6 +45,8 @@ type Todo struct {
 	// It continues the task before it: the same session; Ready once that one is done.
 	Follows bool `json:"follows,omitempty"`
 	Ready   bool `json:"ready,omitempty"`
+	// The task it follows, once that has started: others may come between them on the list.
+	After string `json:"after,omitempty"`
 	// What it needs from the conversation it was moved out of, written by Claude there.
 	Brief string `json:"brief,omitempty"`
 	Tries int    `json:"tries,omitempty"` // times sent: each message needs an ID of its own
@@ -51,6 +56,8 @@ type Todo struct {
 	Steps   []TaskStep   `json:"steps,omitempty"`   // what Claude logged, for the app (from Events)
 	Events  []TaskEvent  `json:"events,omitempty"`  // the whole timeline (tasks.go)
 	Runs    []TaskRun    `json:"runs,omitempty"`    // each go at it
+	// For the app, never saved: while it's being done, it waits till then (unix ms) for a limit or after an error.
+	Until int64 `json:"until,omitempty"`
 	// What its conversation left running in the background, for the app; never saved.
 	Background []BgTask  `json:"background,omitempty"`
 	Work       *TaskWork `json:"work,omitempty"`     // what the runs came to, for the app (task_session.go)
@@ -103,6 +110,9 @@ func (c *Chat) todoList() []Todo {
 		out[i] = t.forApp()
 		if t.Running {
 			out[i].Background = roomBackground(t.Room)
+			if j, _ := c.auto().job(t.ID); j.Until > time.Now().UnixMilli() {
+				out[i].Until = j.Until
+			}
 		}
 	}
 	return out
@@ -148,7 +158,8 @@ func addTodo(id string, body json.RawMessage) (status int, resp any) {
 	}
 	var in struct {
 		messageIn
-		Auto *bool `json:"auto"`
+		Auto     *bool `json:"auto"`
+		ReadOnly bool  `json:"readonly"`
 	}
 	if err := json.Unmarshal(body, &in); err != nil {
 		return 400, errBody("bad request")
@@ -160,7 +171,7 @@ func addTodo(id string, body json.RawMessage) (status int, resp any) {
 		in.ClientID = newUUID()
 	}
 	t := Todo{ID: in.ClientID, Text: strings.TrimSpace(in.Text), Created: time.Now().UnixMilli(), Pictures: len(in.Images), Secrets: len(in.Secrets),
-		Auto: in.Auto == nil || *in.Auto}
+		Auto: in.Auto == nil || *in.Auto, ReadOnly: in.ReadOnly}
 	t.event(evAdded, "")
 	ok := map[string]any{"ok": true, "id": t.ID}
 	c.mu.Lock()
@@ -208,13 +219,15 @@ func addTodo(id string, body json.RawMessage) (status int, resp any) {
 	return 200, ok
 }
 
-// editTodo: PATCH /api/chats/:id/todos {id, text}, {id, follows} or {id, auto}.
+// editTodo: PATCH /api/chats/:id/todos {id, text}, {id, follows}, {id, auto} or {id, readonly}.
 func editTodo(id string, body json.RawMessage) (int, any) {
 	var in struct {
 		ID      string  `json:"id"`
 		Text    *string `json:"text"`
 		Follows *bool   `json:"follows"`
 		Auto    *bool   `json:"auto"`
+
+		ReadOnly *bool `json:"readonly"`
 	}
 	json.Unmarshal(body, &in)
 	c := getChat(id)
@@ -232,9 +245,16 @@ func editTodo(id string, body json.RawMessage) (int, any) {
 	}
 	if in.Follows != nil {
 		c.todos[i].Follows, c.todos[i].Ready, c.todos[i].Waits = *in.Follows, false, ""
+		c.todos[i].After = ""
+		if *in.Follows && i > 0 && c.todos[i-1].Running {
+			c.todos[i].After = c.todos[i-1].ID
+		}
 	}
 	if in.Auto != nil {
 		c.todos[i].Auto, c.todos[i].Go = *in.Auto, false
+	}
+	if in.ReadOnly != nil {
+		c.todos[i].ReadOnly = *in.ReadOnly
 	}
 	go c.autoStep()
 	if in.Text == nil {
@@ -280,12 +300,14 @@ func orderTodos(id string, body json.RawMessage) (int, any) {
 			}
 		}
 	}
-	// The one being done stays first: what continues it is found by its place.
 	c.todos = append(out, rest...)
-	for i, t := range c.todos {
-		if t.Running && i > 0 {
-			c.todos = append(append([]Todo{t}, c.todos[:i]...), c.todos[i+1:]...)
-			break
+	// Those being done come first.
+	slices.SortStableFunc(c.todos, func(a, b Todo) int {
+		return cmp.Compare(btoi(b.Running), btoi(a.Running))
+	})
+	for i, t := range c.todos { // what follows one that isn't being done goes by its place again
+		if j := c.todoAt(t.After); t.After != "" && (j < 0 || !c.todos[j].Running) {
+			c.todos[i].After = ""
 		}
 	}
 	c.todosChanged()
@@ -328,6 +350,11 @@ func deleteTodo(id, todo string) (int, any) {
 
 // removeTodo takes a task off the list. Caller holds c.mu.
 func (c *Chat) removeTodo(todo string) {
+	for i := range c.todos {
+		if c.todos[i].After == todo {
+			c.todos[i].After = ""
+		}
+	}
 	if i := c.todoAt(todo); i >= 0 {
 		c.todos = append(append([]Todo{}, c.todos[:i]...), c.todos[i+1:]...)
 		os.Remove(todoPath(todo))
@@ -383,4 +410,11 @@ func startTodo(id string, body json.RawMessage) (int, any) {
 
 func (c *Chat) isDone(id string) bool {
 	return slices.ContainsFunc(c.doneTodos, func(t Todo) bool { return t.ID == id })
+}
+
+func btoi(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
 }

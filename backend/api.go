@@ -718,13 +718,15 @@ func deleteChat(id string, trash bool) (int, any) {
 		}
 		dropFolderState(c.folderKey())
 	}
-	if i := c.todoAt(c.auto().Now); i >= 0 {
-		if r := getChat(c.todos[i].Room); r != nil {
-			r.mu.Lock()
-			if r.proc != nil {
-				r.proc.stop()
+	for _, j := range c.auto().Jobs {
+		if i := c.todoAt(j.Task); i >= 0 {
+			if r := getChat(c.todos[i].Room); r != nil {
+				r.mu.Lock()
+				if r.proc != nil {
+					r.proc.stop()
+				}
+				r.mu.Unlock()
 			}
-			r.mu.Unlock()
 		}
 	}
 	c.deleted = true

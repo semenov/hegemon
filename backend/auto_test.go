@@ -100,6 +100,12 @@ func (r *autoRig) state() string {
 	return fmt.Sprintf("%s|%s|%v", a.Now, strings.Join(l, ","), a.On)
 }
 
+// job is a task's state in the queue. Caller holds the chat's mu.
+func (r *autoRig) job(id string) Job {
+	j, _ := r.c.auto().job(id)
+	return j
+}
+
 func (r *autoRig) want(s string) {
 	r.t.Helper()
 	for i := 0; i < 150; i++ {
@@ -305,7 +311,9 @@ func TestAutoErrors(t *testing.T) {
 		waitFor(t, "a wait", func() bool {
 			r.c.mu.Lock()
 			defer r.c.mu.Unlock()
-			until = time.UnixMilli(r.c.auto().Until)
+			for _, j := range r.c.auto().Jobs {
+				until = time.UnixMilli(j.Until)
+			}
 			return until.After(time.Now())
 		})
 		return until
@@ -313,7 +321,11 @@ func TestAutoErrors(t *testing.T) {
 	over := func() {
 		limit("allowed", time.Now().Add(5*time.Hour))
 		r.c.mu.Lock()
-		r.c.setAuto(func(a *Auto) { a.Until = 1 })
+		r.c.setAuto(func(a *Auto) {
+			for i := range a.Jobs {
+				a.Jobs[i].Until = 1
+			}
+		})
 		r.c.mu.Unlock()
 		step()
 	}
@@ -368,7 +380,7 @@ func TestAutoRestart(t *testing.T) {
 	r := newAutoRig(t)
 	r.add("A")
 	r.want("A|A|true")
-	waitFor(t, "sent", func() bool { r.c.mu.Lock(); defer r.c.mu.Unlock(); return r.c.auto().Sent })
+	waitFor(t, "sent", func() bool { r.c.mu.Lock(); defer r.c.mu.Unlock(); return r.job("A").Sent })
 	room := r.at()
 	os.MkdirAll(chatsDir(), 0o755)
 	for _, c := range []*Chat{room, r.c} {

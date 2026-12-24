@@ -91,7 +91,7 @@ struct AllTasksView: View {
     }
 
     private func card(_ r: TaskRow, project: Bool) -> some View {
-        Button { open(r.chat, r.todo.id) } label: { TaskCard(task: r.todo, project: project ? r.project : nil) }
+        Button { open(r.chat, r.todo.id) } label: { TaskCard(task: r.todo, project: project ? r.project : nil, later: r.todo.isLater()) }
             .buttonStyle(.plain)
             .accessibilityIdentifier("all.task")
     }

@@ -250,7 +250,7 @@ func promoteIdea(id string, body json.RawMessage) (int, any) {
 	if c.busy() {
 		return 409, errBody("Claude is working: stop it first")
 	}
-	if c.auto().Now != "" {
+	if len(c.auto().Jobs) > 0 {
 		return 409, errBody("A task is being done there: stop it first")
 	}
 	to := filepath.Join(conf().ProjectsDir, in.Name)
@@ -418,7 +418,7 @@ func renameChat(id string, body json.RawMessage) (int, any) {
 	if c.busy() {
 		return 409, errBody("Claude is working: stop it first")
 	}
-	if c.auto().Now != "" {
+	if len(c.auto().Jobs) > 0 {
 		return 409, errBody("A task is being done there: stop it first")
 	}
 	from := c.projectDir()

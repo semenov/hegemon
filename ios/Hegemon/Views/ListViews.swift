@@ -365,10 +365,10 @@ struct ChatListView: View {
         .accessibilityIdentifier("row.planning")
     }
 
-    /// The task Claude is at in that chat's project.
-    private func running(_ e: ListEntry) -> TaskRow? {
-        guard case .chat(let c, _) = e else { return nil }
-        return store.allTasks.first { $0.chat == c.id && $0.todo.status == .running }
+    /// The tasks Claude is at in that chat's project.
+    private func running(_ e: ListEntry) -> [TaskRow] {
+        guard case .chat(let c, _) = e else { return [] }
+        return store.allTasks.filter { $0.chat == c.id && $0.todo.status == .running }
     }
 
     @ViewBuilder private func row(_ e: ListEntry) -> some View {
@@ -376,7 +376,7 @@ struct ChatListView: View {
     }
 
     private func projectRow(_ e: ListEntry) -> some View {
-        let task = running(e)
+        let tasks = running(e)
         return Button {
             switch e {
             case .chat(let c, _): go(.chat(c.id))
@@ -384,7 +384,7 @@ struct ChatListView: View {
             }
         } label: {
             switch e {
-            case .chat(let c, _): ChatRow(chat: c, task: task?.todo)
+            case .chat(let c, _): ChatRow(chat: c, tasks: tasks.map(\.todo))
             case .project(let p): ProjectRow(project: p)
             }
         }
@@ -392,21 +392,24 @@ struct ChatListView: View {
         .accessibilityIdentifier("row." + e.name) // before the overlay, or its button gets it too
         // Over the row's lower part, not in its label: a button there wouldn't get the tap.
         .overlay(alignment: .bottom) {
-            if let task {
-                Button {
-                    Haptics.tap()
-                    hideKeyboard()
-                    over = TaskOver(store, chat: task.chat, task: task.todo.id, session: true)
-                } label: {
-                    Color.clear.frame(height: ChatRow.taskHit).contentShape(Rectangle())
+            VStack(spacing: 0) {
+                ForEach(tasks, id: \.todo.id) { task in
+                    Button {
+                        Haptics.tap()
+                        hideKeyboard()
+                        over = TaskOver(store, chat: task.chat, task: task.todo.id, session: true)
+                    } label: {
+                        Color.clear.frame(height: ChatRow.taskLine + (task.todo.id == tasks.last?.todo.id ? ChatRow.taskMargin : 0))
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(TaskLineStyle())
+                    .accessibilityLabel("Session: " + (task.todo.title ?? task.todo.text))
+                    .accessibilityIdentifier("row.task")
                 }
-                .buttonStyle(TaskLineStyle())
-                .padding(.leading, 8 + 28 * ChatRow.k)
-                .padding(.trailing, 8)
-                .padding(.bottom, 2)
-                .accessibilityLabel("Session: " + (task.todo.title ?? task.todo.text))
-                .accessibilityIdentifier("row.task")
             }
+            .padding(.leading, 8 + 28 * ChatRow.k)
+            .padding(.trailing, 8)
+            .padding(.bottom, 2)
         }
         .listRowBackground({ if case .chat(let c, _) = e, c.id == selected { Theme.raised } else { background } }())
         .listRowSeparatorTint(Theme.line)
@@ -740,11 +743,13 @@ private struct TaskLineStyle: ButtonStyle {
 
 struct ChatRow: View {
     let chat: ChatSummary
-    /// The project's task under way: a line of its own in place of the preview's second one, so the row
-    /// keeps its height as a task begins and ends. The list lays the button to its session over it.
-    var task: Todo?
-    /// That button's height: the line and the row's margin below, up to the preview's middle.
-    static let taskHit: CGFloat = 36 * k
+    /// The project's tasks under way, a line each: the first in place of the preview's second one, so the row
+    /// keeps its height as a task begins and ends; those beside it make the row higher. The list lays the
+    /// buttons to their sessions over them.
+    var tasks: [Todo] = []
+    /// A button's height, up to the preview's middle; the last one has the row's margin below too.
+    static let taskLine: CGFloat = 26 * k
+    static let taskMargin: CGFloat = 10 * k
     #if targetEnvironment(macCatalyst)
     /// The list's text a bit larger again on the Mac (the user asked), over Fonts.scale there:
     /// the same size as before the chat's text grew.
@@ -801,8 +806,15 @@ struct ChatRow: View {
                 Text(" ").font(.ui(14.5 * Self.k)).lineLimit(2, reservesSpace: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityHidden(true)
-                    .overlay(alignment: .topLeading) { said.lineLimit(task == nil ? 2 : 1) }
-                    .overlay(alignment: .bottomLeading) { if let task { line(task).offset(y: 3) } } // a little apart from the preview
+                    .overlay(alignment: .topLeading) { said.lineLimit(tasks.isEmpty ? 2 : 1) }
+                    .overlay(alignment: .bottomLeading) { if let t = tasks.first { line(t).offset(y: 3) } } // a little apart from the preview
+                if tasks.count > 1 {
+                    VStack(spacing: 0) {
+                        ForEach(tasks.dropFirst()) { line($0).frame(height: Self.taskLine) }
+                    }
+                    // So that the lines are evenly apart, and the last as far from the row's end as one alone.
+                    .padding(.top, 2).padding(.bottom, -6)
+                }
             }
         }
         .contentShape(Rectangle())
@@ -827,8 +839,10 @@ struct ChatRow: View {
 
     /// The chat's own turn, not the task's: the Mac calls a chat with a running task "working" on its title.
     private var busy: Bool {
-        guard chat.busy, let task, let a = chat.activity, chat.status == "working" else { return chat.busy }
-        return a != task.title && !(task.title == nil && (task.text.isEmpty || a.hasPrefix(String(task.text.prefix(20)))))
+        guard chat.busy, let a = chat.activity, chat.status == "working" else { return chat.busy }
+        return !tasks.contains { t in
+            a == t.title || t.title == nil && (t.text.isEmpty || a.hasPrefix(String(t.text.prefix(20))))
+        }
     }
 
     static var bulb: some View {

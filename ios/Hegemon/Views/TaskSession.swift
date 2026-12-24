@@ -218,7 +218,7 @@ struct TaskSessionView: View {
             HStack(spacing: 4) {
                 if let t = todo {
                     Image(systemName: t.status.icon).font(.ui(9, .semibold)).accessibilityHidden(true)
-                    Text(t.stateName(later: t.running == true && chat.meta.auto?.until != nil)).font(.ui(11, .medium))
+                    Text(t.stateName(later: t.isLater(chat.meta.auto))).font(.ui(11, .medium))
                     if let k = t.key {
                         Text("·").font(.ui(11)).foregroundStyle(Theme.muted)
                         TaskKey.label(k, size: 11.5)

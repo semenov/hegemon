@@ -165,7 +165,7 @@ func sayInRoom(r *Chat, in messageIn) (int, any) {
 		return 404, errBody("The project's chat was deleted")
 	}
 	c.mu.Lock()
-	running := c.auto().Now == task
+	_, running := c.auto().job(task)
 	c.mu.Unlock()
 	if !running {
 		if len(in.Images)+len(in.Files)+len(in.Secrets) > 0 {
@@ -218,17 +218,17 @@ func (c *Chat) tasksText(n int) string {
 	for _, t := range c.todos {
 		switch {
 		case t.Running:
-			line("being done now", t, "")
+			line("being done now"+reads(t), t, "")
 		case t.Skipped != "":
 			line("needs the user", t, theQuestion(t.Skipped))
 		case left >= n:
 			left++
 		case t.Auto:
 			left++
-			line("next", t, "")
+			line("next"+reads(t), t, "")
 		default:
 			left++
-			line("waits for the user to start it", t, "")
+			line("waits for the user to start it"+reads(t), t, "")
 		}
 	}
 	if left > n {
@@ -259,7 +259,7 @@ func (c *Chat) tasksNote() (note, text string) {
 		return "<hegemon-note>\nThe project has no tasks now.\n</hegemon-note>", text
 	}
 	note = "<hegemon-note>\nThe project's tasks now, for you to know (don't mention this note):\n" + text
-	if c.auto().Now != "" {
+	if c.doing(false) > 0 {
 		note += "\nWhile one is being done, change nothing in this folder yourself: its session works there."
 	}
 	return note + "\n</hegemon-note>", text

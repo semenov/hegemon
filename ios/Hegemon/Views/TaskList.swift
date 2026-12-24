@@ -84,7 +84,9 @@ struct TaskList: View {
             return "Waiting until \(day)\(TimeStamp.clock(d)), then they go on."
         }
         if let b = auto?.behind { return "The next one waits for what runs in the chat: \(b)" }
-        if auto?.on == true { return "They start by themselves, one after another." }
+        if auto?.on == true {
+            return "They start by themselves, one after another." + (auto?.jobs == nil ? "" : " Those that change no files go beside them.")
+        }
         if let w = auto?.why { return "Stopped: \(w)" }
         return "On hold. You start each one yourself."
     }
@@ -239,7 +241,7 @@ struct TaskList: View {
 
     /// A tap opens it. Starting one alone is a swipe, or in its page's menu.
     private func row(_ t: Todo) -> some View {
-        TaskCard(task: t, grip: t.status == .new, later: t.running == true && auto?.until != nil)
+        TaskCard(task: t, grip: t.status == .new, later: t.isLater(auto))
             .onTapGesture { Haptics.tap(); shown = t.id }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("task.row")
@@ -249,6 +251,7 @@ struct TaskList: View {
 /// Auto, the project's and a task's own. The name stays and the note under it says what happens now: with only
 /// "Waits for you to start it" as the label, it read as if waiting had to be turned on (the user, Dec 23).
 private struct AutoSwitch: View {
+    var title = "Auto"
     let on: Bool
     let note: String
     let set: (Bool) -> Void
@@ -256,7 +259,7 @@ private struct AutoSwitch: View {
     var body: some View {
         Toggle(isOn: Binding(get: { on }, set: set)) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Auto").font(.ui(15.5, .semibold)).foregroundStyle(Theme.text)
+                Text(title).font(.ui(15.5, .semibold)).foregroundStyle(Theme.text)
                 Text(note).font(.ui(13)).foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -328,6 +331,7 @@ private struct TaskDetails: View {
                     if t.status == .needsYou || t.status == .done { worked(t) } else { words(t) }
                     if !editing {
                         if t.status == .new, !apart, let on = t.auto, t.go != true, t.answer == nil { auto(on) }
+                        if t.status == .new, !apart, let on = t.readonly { readOnly(on, auto: t.auto != false) }
                         TaskCommits(task: t)
                         TaskHistory(task: t)
                     }
@@ -397,7 +401,7 @@ private struct TaskDetails: View {
         }
     }
 
-    private func later(_ t: Todo) -> Bool { t.running == true && chat.meta.auto?.until != nil }
+    private func later(_ t: Todo) -> Bool { t.isLater(chat.meta.auto) }
 
     /// The card's title and quiet line, larger, with its edge.
     private func head(_ t: Todo) -> some View {
@@ -409,6 +413,10 @@ private struct TaskDetails: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 TaskMeta(task: t, later: later(t), copies: true)
+                if t.readonly == true, t.status != .new { // a new one has the switch
+                    Label(Todo.readOnlyName, systemImage: "eye").font(.ui(13)).foregroundStyle(Theme.muted)
+                        .accessibilityIdentifier("task.readonly")
+                }
                 BackgroundNote(task: t)
             }
         }
@@ -421,6 +429,15 @@ private struct TaskDetails: View {
                    : "Starts by itself once Auto is on for the project.") { v in run { await chat.setTodoAuto(id, v) } }
         .pageCard()
         .accessibilityIdentifier("task.auto")
+    }
+
+    /// Claude marks it when it adds the task; the user can change that until it starts.
+    private func readOnly(_ on: Bool, auto: Bool) -> some View {
+        AutoSwitch(title: Todo.readOnlyName, on: on,
+                   note: !on ? "It may change the project, so it takes its turn." : auto ? "Goes beside the others, without waiting. Claude can't write in the project."
+                   : "Goes beside the others once you start it. Claude can't write in the project.") { v in run { await chat.setTodoReadOnly(id, v) } }
+        .pageCard()
+        .accessibilityIdentifier("task.readonly")
     }
 
     /// One not done yet: its text, a field once it's tapped.
@@ -482,7 +499,7 @@ private struct TaskDetails: View {
         Menu {
             if t.status == .new, !apart {
                 if canStart {
-                    Button(chat.todos.contains { $0.status == .running } ? "Do it next" : "Start now", systemImage: "play") { start() }
+                    Button(t.readonly != true && chat.todos.contains { $0.status == .running && $0.readonly != true } ? "Do it next" : "Start now", systemImage: "play") { start() }
                     Divider()
                 }
                 if canFollow || t.follows == true {

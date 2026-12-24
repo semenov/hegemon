@@ -57,7 +57,7 @@ func TestTranscriptContext(t *testing.T) {
 
 // A chat nobody has written in yet opens in the app too.
 func TestEmptySnapshot(t *testing.T) {
-	if s := string(newChat(ChatMeta{ID: "empty", Project: "p"}).snapshot()); !strings.Contains(s, `"items":[]`) || !strings.Contains(s, `"auto":{"on":true}`) {
+	if s := string(newChat(ChatMeta{ID: "empty", Project: "p"}).snapshot()); !strings.Contains(s, `"items":[]`) || !strings.Contains(s, `"auto":{"on":true,"jobs":[]}`) {
 		t.Fatal(s)
 	}
 }

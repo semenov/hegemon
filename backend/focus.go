@@ -75,6 +75,8 @@ type localRequest struct {
 	Text   string `json:"text,omitempty"`
 	Key    string `json:"key,omitempty"`  // task: which one
 	Hold   bool   `json:"hold,omitempty"` // task add: it waits for Start
+
+	ReadOnly bool `json:"read_only,omitempty"` // task add: it changes nothing in the project
 }
 
 type localReply struct {

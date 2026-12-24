@@ -137,6 +137,8 @@ type ChatMeta struct {
 	// A task's own conversation (rooms.go): the project's chat, and the task.
 	Of   string `json:"of,omitempty"`
 	Task string `json:"task,omitempty"`
+	// It may write nothing in the project's folder (lanes.go).
+	ReadOnly bool `json:"read_only,omitempty"`
 }
 
 // session is the Claude session this chat talks to.
@@ -233,8 +235,10 @@ func loadChats() {
 		c := newChat(saved.Meta)
 		migrateTasks(c, f, saved.Todos, saved.Done) // the chat's file had them before Dec 23
 		c.todos, c.doneTodos = projectTasks(c.folderKey())
-		if i := c.todoAt(c.auto().Now); i >= 0 {
-			c.todos[i].Running = true // it goes on (auto.go)
+		for _, j := range c.auto().Jobs {
+			if i := c.todoAt(j.Task); i >= 0 {
+				c.todos[i].Running = true // it goes on (auto.go)
+			}
 		}
 		c.restore(saved.Items)
 		chats[c.meta.ID] = c
@@ -363,7 +367,7 @@ func newChat(meta ChatMeta) *Chat {
 		if meta.Auto != nil {
 			a = *meta.Auto
 		}
-		a.On = !a.Paused
+		a.settle()
 		meta.Auto = &a
 	}
 	return &Chat{
@@ -571,8 +575,10 @@ func (c *Chat) summary() Summary {
 		if t.Skipped != "" {
 			s.NeedYou++
 		}
-		if t.Running && !c.busy() && c.auto().Until < time.Now().UnixMilli() { // the row shows the project at work
-			s.Status, s.Activity = "working", t.name()
+		if t.Running && !c.busy() && s.Status != "working" { // the row shows the project at work
+			if j, _ := c.auto().job(t.ID); j.Until < time.Now().UnixMilli() {
+				s.Status, s.Activity = "working", t.name()
+			}
 		}
 	}
 	for i := len(c.items) - 1; i >= 0; i-- {

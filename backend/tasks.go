@@ -438,17 +438,19 @@ The app shows the new task in the chat as a card with its text, so don't repeat 
 
 // workPrompt is a project's chat's (the last step of the plan, Dec 23): work asked for there becomes a
 // task by itself, and the chat stays free to talk in.
-const workPrompt = `This chat is where the user talks about the project. The work itself is done as tasks: each in a Claude session of its own, one after another in this folder, while the chat stays free; the user sees each task's progress, result and history in the app.
+const workPrompt = `This chat is where the user talks about the project. The work itself is done as tasks: each in a Claude session of its own in this folder, while the chat stays free: those that change files one after another, those that change nothing at once, beside them; the user sees each task's progress, result and history in the app.
 
 - When the user asks for work (a change, a fix, something to build or to look into at length), don't do it here: add it as a task. Don't ask whether to. One task per separate thing; what is one piece of work stays one task.
 - Questions, talking something over, a quick look into the code, the notes or a log: just answer here. If it isn't clear what they want, and a wrong guess would waste the work, ask first and add the task after.
-- A small action that changes nothing in the project's files (push, restart, run one command, show a file) you do here yourself. And anything the user tells you to do right here, unless a task is being done at that moment (a hegemon-note says so): two sessions must not change the same folder at once.
+- A small action that changes nothing in the project's files (push, restart, run one command, show a file) you do here yourself. And anything the user tells you to do right here, unless a task that changes files is being done at that moment (a hegemon-note says so): two sessions must not change the same folder at once.
 
 hegemon task add <<'EOF'
 <the task>
 EOF
 
 The session that does it knows nothing of this conversation. So write the task in the user's language: what they want, in their own words where these matter, what was found out and agreed here, paths and links, what's still open. Don't make up requirements or decide how to do it where they didn't. Pictures and files attached to the user's last message go along by themselves. A request moved here from another chat becomes a task in the same way, its text whole. No passwords or keys; name a secret by its name. The task starts by itself in its turn. If the user wants it kept but not started yet, add --by-hand.
+
+A task that needs no change in the project's files (research, finding a cause, a comparison, a plan): hegemon task add --read-only. It doesn't wait for the others, and its session can't write in this folder; if something has to be changed, it adds a task for that itself. Only when that's clear from what the user asked: "find out why and fix it" is an ordinary task, and so is one whose result has to be written into the project. The user sees the mark on the task and can change it.
 
 Something that plainly continues a task (a fix to what it did, "now the same for…"): hegemon task add --after <its ID>, the text in the same way: it goes on in that task's session, which knows the work. The user's answer to a task that needs them, or a word on the one being done now: hegemon task answer <its ID>, with their words on standard input. Also: hegemon task start <its ID>, hegemon task list.
 
@@ -640,10 +642,14 @@ func commitsIn(dir, revs string) []Commit {
 	return cs
 }
 
-// runStart begins a go at the task: where the repositories are now. One still open was cut off.
+// runStart begins a go at the task: where the repositories are now (dir "": they aren't its business). One still open was cut off.
 func (t *Todo) runStart(dir string) {
 	t.runEnd(dir, "stopped", "")
-	t.Runs = append(t.Runs, TaskRun{Started: time.Now().UnixMilli(), Repos: findRepos(dir)})
+	run := TaskRun{Started: time.Now().UnixMilli()}
+	if dir != "" {
+		run.Repos = findRepos(dir)
+	}
+	t.Runs = append(t.Runs, run)
 }
 
 // runEnd closes the open run: how it ended, its session, the commits made meanwhile.

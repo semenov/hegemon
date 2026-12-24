@@ -89,7 +89,7 @@ func TestAutoBackground(t *testing.T) {
 	r.c.autoStep()
 	r.got("isn't reported on, and this still runs")
 	r.c.mu.Lock()
-	if a := r.c.auto(); a.Checks != 1 || a.Nudges != 0 || a.Now != "a" {
+	if a := r.job("a"); a.Checks != 1 || a.Nudges != 0 {
 		t.Fatalf("%+v", a)
 	}
 	r.c.mu.Unlock()

@@ -45,30 +45,6 @@ const (
 // asked: the user has just asked for this one, by Start or an answer.
 func (t Todo) asked() bool { return t.Go || t.Answer != "" }
 
-// nextTask is the one to do next, -1 for none: those the user asked for, held queue or not, then the
-// others in their order. Caller holds c.mu.
-func (c *Chat) nextTask() int {
-	free := func(t Todo) bool { return t.Skipped == "" && t.Waits == "" && !t.Running }
-	for i, t := range c.todos {
-		if free(t) && t.asked() {
-			return i
-		}
-	}
-	if c.auto().Paused || c.meta.Engine == "opencode" {
-		return -1
-	}
-	for i, t := range c.todos {
-		// One that continues the task before it waits for that, also where that one waits for Start.
-		if free(t) && t.Auto && (!t.Follows || t.Ready || i == 0) {
-			return i
-		}
-	}
-	return -1
-}
-
-// taskWork: a task is being done, or one is to be. Caller holds c.mu.
-func (c *Chat) taskWork() bool { return c.auto().Now != "" || c.nextTask() >= 0 }
-
 // blockTask leaves the task until the user answers. What continues it waits with it; the rest
 // goes on. Caller holds c.mu.
 func (c *Chat) blockTask(i int, question string, failed bool) {
@@ -84,7 +60,7 @@ func (c *Chat) blockTask(i int, question string, failed bool) {
 	}
 	t.event(kind, t.Skipped)
 	t.runEnd(c.projectDir(), how, c.sessionOf(t))
-	for j := i + 1; j < len(c.todos) && c.todos[j].Follows && !c.todos[j].Ready; j++ {
+	for _, j := range c.chain(i) {
 		c.todos[j].Waits = t.ID
 	}
 }
@@ -115,9 +91,10 @@ func (c *Chat) finishTask(id, result string) {
 	t.Result, t.Done = result, time.Now().UnixMilli()
 	t.event(evDone, result)
 	t.runEnd(c.projectDir(), "done", c.sessionOf(&t))
+	next := c.chain(i)
 	for j := range c.todos { // what continues it goes on in this conversation, whatever comes between
-		if n := &c.todos[j]; n.Waits == id || j == i+1 && n.Follows && !n.Ready {
-			n.Ready, n.Room, n.Session = true, t.Room, t.Session
+		if n := &c.todos[j]; n.Waits == id || len(next) > 0 && j == next[0] {
+			n.Ready, n.Room, n.Session, n.After = true, t.Room, t.Session, ""
 		}
 	}
 	c.doneTodos = append([]Todo{t}, c.doneTodos...)
@@ -214,18 +191,27 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 	case "skip": // sessions started before there was "blocked"
 		how = "blocked"
 	case "done", "blocked", "stop", "step", "add":
+	case "list": // two at once found the same bug, and each added a task for it
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		return c.tasksText(50), nil
 	default:
-		return "", errors.New("in a task's own session there are only done, blocked, stop, step and add")
+		return "", errors.New("in a task's own session there are only done, blocked, stop, step, add and list")
 	}
 	r.mu.Lock()
 	id, bg := r.meta.Task, len(r.state.Background)
 	r.mu.Unlock()
 	c.mu.Lock()
 	dir, t := c.projectDir(), Todo{}
-	if i := c.todoAt(id); i >= 0 && c.auto().Now == id {
-		t = c.todos[i]
+	if _, on := c.auto().job(id); on {
+		if i := c.todoAt(id); i >= 0 {
+			t = c.todos[i]
+		}
 	}
 	c.mu.Unlock()
+	if how == "stop" && t.ReadOnly {
+		return "", errors.New("this task changes nothing in the project, so it can't stop the others: report it as done or blocked, and say in the report what's broken")
+	}
 	if how == "blocked" {
 		if !asksClearly(req.Text) {
 			return "", errors.New("the user sees no question to answer. End the report with one concrete question, a short paragraph of its own with a question mark, clear without the rest of the text; after it, if short answers will do, only the list of them (- → ...)")
@@ -241,7 +227,7 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 		return c.claudeAdds(req, "claude")
 	}
 	i := c.todoAt(id)
-	if i < 0 || c.auto().Now != id {
+	if _, on := c.auto().job(id); i < 0 || !on {
 		return "This task isn't being done now: there's nothing to report on.", nil
 	}
 	if how == "step" {
@@ -252,7 +238,7 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 	if bg > 0 {
 		return "", fmt.Errorf("%d background task(s) of this session still run, and it closes after the report: wait for them, or stop what isn't needed, then report", bg)
 	}
-	c.setAuto(func(a *Auto) { a.Report, a.Said = how, clipReport(req.Text, maxReport) })
+	c.setJob(id, func(j *Job) { j.Report, j.Said = how, clipReport(req.Text, maxReport) })
 	return "Noted. End your turn now with one short sentence.", nil
 }
 
@@ -352,7 +338,7 @@ func (c *Chat) claudeAdds(req localRequest, by string) (string, error) {
 	if by == "claude" && n >= maxClaudeTasks {
 		return "", fmt.Errorf("%d tasks you added are waiting already: mention this one in your report instead", n)
 	}
-	t := Todo{ID: newUUID(), Text: req.Text, Created: time.Now().UnixMilli(), By: by, Auto: !req.Hold}
+	t := Todo{ID: newUUID(), Text: req.Text, Created: time.Now().UnixMilli(), By: by, Auto: !req.Hold, ReadOnly: req.ReadOnly}
 	at := len(c.todos)
 	if req.Key != "" {
 		last := c.findTask(req.Key)
@@ -363,7 +349,12 @@ func (c *Chat) claudeAdds(req localRequest, by string) (string, error) {
 			t.Follows, t.Ready, t.Room, t.Session = true, true, last.Room, last.Session
 		default: // right after it and what else continues it
 			t.Follows = true
-			for at = c.todoAt(last.ID) + 1; at < len(c.todos) && c.todos[at].Follows && !c.todos[at].Ready; at++ {
+			i := c.todoAt(last.ID)
+			at = i + 1
+			if next := c.chain(i); len(next) > 0 {
+				at = next[len(next)-1] + 1
+			} else if last.Running {
+				t.After = last.ID
 			}
 			if last.Skipped != "" {
 				t.Waits = last.ID
@@ -388,6 +379,9 @@ func (c *Chat) claudeAdds(req localRequest, by string) (string, error) {
 	}
 	go c.autoStep()
 	when := "It starts by itself in its turn, not before this turn of yours ends."
+	if req.ReadOnly {
+		when = "It starts by itself right away, beside the others."
+	}
 	if req.Hold {
 		when = "It waits for the user to start it."
 	}
@@ -477,8 +471,9 @@ func (c *Chat) notifyTask(how string, t Todo, text string) {
 }
 
 const taskUsage = `usage, the text on standard input:
-  hegemon task add [--after <task>] [--by-hand]
-  in the project's chat: hegemon task answer <task>; hegemon task start <task>; hegemon task list
+  hegemon task add [--read-only] [--after <task>] [--by-hand]
+  hegemon task list
+  in the project's chat: hegemon task answer <task>; hegemon task start <task>
   in a task's own session: hegemon task done, blocked or stop; hegemon task step "<text>"`
 
 func cmdTask(args []string) error {
@@ -501,6 +496,8 @@ func cmdTask(args []string) error {
 		for ; len(args) > 0; args = args[1:] {
 			if args[0] == "--by-hand" {
 				r.Hold = true
+			} else if args[0] == "--read-only" {
+				r.ReadOnly = true
 			} else if args[0] == "--after" && len(args) > 1 {
 				r.Key, args = args[1], args[1:]
 			} else {

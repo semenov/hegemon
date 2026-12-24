@@ -180,7 +180,8 @@
   beside the chat's; `Todo.Room` names it.
   - A task that continues the previous one (`follows`; `hegemon task add --after <key>`) runs in that one's room, so it knows
     what was done, and waits for it if it isn't done.
-  - One at a time per project still, in one folder; parallel ones need worktrees, declined for now. A task starts only when the
+  - Of those that change files, one at a time per project, in one folder; several need worktrees (`docs/tasks-plan.md`, step 2 of
+    Several tasks at once). Those that change nothing go beside it (Several at once, below). A task that changes files starts only when the
     chat's own turn is over (or waits for the user), so the two don't begin on the files together. The chat may be written to while
     a task runs; Claude is told in `workPrompt` to answer there and leave the files to the task.
   - Locks: project chat's `mu`, then `chatsMu`; project chat's `mu`, then the room's; never from a room to its chat: that goes
@@ -192,6 +193,28 @@
   - A project renamed, promoted or deleted takes its rooms (`moveRooms`, `dropRoom`); refused while a task runs.
   - `TestRoomAdopts`, `TestAuto*`, `TestTaskPage`.
 
+- Several at once (`backend/lanes.go`, Dec 24, step 1 of the plan's "Several tasks at once"): a task that changes nothing in the project's files
+  (`Todo.ReadOnly`, `readonly` in the app's JSON; `hegemon task add --read-only`) doesn't wait for its turn nor take one. At most 2 at once
+  in a project (`maxAside`; ours: all tasks draw on one subscription's limit), beside the one that changes files (`maxTurns`).
+  - Claude in the chat marks it when the user's words make it clear (`workPrompt`, `promptRev` 6); on the task's page the switch "Changes no
+    files" shows it and changes it until the task starts (after Stop too). On cards an eye beside the time.
+  - Not only words: its Claude runs under `sandbox-exec` with the project's folder closed for writing (`guarded`), so all it starts is
+    too; also the repository a worktree belongs to. Nested sandboxes don't work: `swift build`, `xcodebuild` and browsers may fail there, the
+    rules say so (`readRules`). If macOS ever refuses the profile (`canGuard`), these tasks take their turn as the others.
+  - It starts at once, also in the middle of the chat's own turn. The project's Auto switch holds these too.
+  - If something has to be changed, it adds a task; with `--after <its own key>` that goes on in the same session, where Claude is
+    started anew without the guard (`openRoomAs`) and told so. It can't `hegemon task stop` the queue. Its runs have no commits: what's committed
+    meanwhile is another's.
+  - Each task being done has its state in `Auto.Jobs` (sent, report, error, tries, its own wait), before in `Auto` itself: `UnmarshalJSON` reads
+    that, so a restart onto the new server loses nothing. `Auto.Until` is the queue's wait only; a task's is `Todo.until`, computed for
+    the app. `Auto.now` stays for older apps: the first of them. `jobs` is never null: the app tells an older server by its absence.
+  - What continues a task is bound to it by name once it starts (`Todo.After`): with several running, "the one before on the list" is no
+    longer sure. Two tasks never run in one conversation (`held`).
+  - A task's session may `hegemon task list` and is told to before it adds one: two at once found the same bug and each filed it (real Claude, Dec 24).
+  - Two failed in a row hold the queue whichever kind they are.
+  - The app: a line for each in the project's row (the row grows by a line for each beyond the first), each with a Stop of its own on its page and
+    in its session. `TestAside*`, `TestGuard`, `TestAutoFromBefore`; `AsideTasks` in the simulator.
+
 - The queue and background work (Dec 24; the user: "a turn that came back doesn't mean the session is finished"):
   - In a task's session the queue waits while anything runs in the background, as before; the card and the page now say what and for how
     long (`Todo.background`, computed, never saved). If nothing is heard of it for 15 minutes after Claude's last word (then 30,
@@ -202,7 +225,7 @@
     what it waits for (`Auto.Behind`). Once it ends, Claude gets 20 s to go on with it first. Start and an answer don't wait.
   - The times are our guesses, not the user's. A restart of the server still doesn't wait for background work; the task is nudged after it.
 
-- Work becomes tasks (`workPrompt` in `backend/tasks.go`, `promptRev` 5): in a project's chat Claude files what takes real work with
+- Work becomes tasks (`workPrompt` in `backend/tasks.go`): in a project's chat Claude files what takes real work with
   `hegemon task add`, several unrelated things as several tasks, a follow-up with `--after`, "later, I'll start it" with `--by-hand`;
   a question, or a look that changes nothing, it answers. Pictures and files of the user's last message go with the task
   (`attachLast`). Also `answer <key>`, `start <key>`, `list`. In a task's session: `done`, `blocked`, `stop`, `step`, and `add` for a
@@ -264,7 +287,7 @@
   - It's a plain `ScrollView`, not a `List` nor lazy: those guess heights, and opened at a section they landed past it.
   - Adding a task there, with a choice of project, isn't done. `AllTasks/testAll` and `testDone` (the count and the section agree) on a staged server (`docs/testing.md`).
 
-- The running task in its project's row (`ChatRow.task`; the user, Dec 24: see it in the list and drop into its session; how was left to us):
+- The running tasks in their project's row (`ChatRow.tasks`; one line each since several can run, Dec 24; the user, Dec 24: see it in the list and drop into its session; how was left to us):
   its title with a card's mint edge takes the preview's second line, so the row keeps its height and place as a task begins and ends; the
   chat's own words keep the first. Not the last step: it changes all the time. A tap on that line (and under it) opens the task's session,
   the rest of the row the project's chat.
