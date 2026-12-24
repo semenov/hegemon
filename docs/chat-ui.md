@@ -61,8 +61,13 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
   across restarts).
 - Unsent text (`Views/Drafts.swift`; the user asked, Dec 11): what's typed in a composer
   is kept per chat (`new:<project>` for a new chat) in UserDefaults on every change, put back
-  when the chat opens, cleared on send. Text only, not pictures or files. `DraftKeeps` checks it
+  when the chat opens, cleared on send. Pictures, files and secrets stay too since Dec 25 (`Enclosed`), but only in memory, till
+  the app is closed: a secret isn't written on the phone. `Drafts.take` empties a box from outside, `Drafts.send` puts it all back if sending failed. `DraftKeeps` checks it
   (`TEST_RUNNER_TOWER_PROJECT=<the chat's name>`).
+- **One box everywhere a message is written** (the user, Dec 25: "why does a task have a different input from the chat's?"): the chat, a new
+  project, a task's page, a task's session all use `Composer` whole. There was an `attachable` switch that hid the plus for tasks; don't bring one back.
+  Not it, on purpose: a question card's "Something else…" (`AskCard`; the agents' question tools take only a text back, the chat's own box is right below), and the
+  fields for a name, a search, digits, an email. A new task and a change to one have no field at all: both are said in the chat (`docs/projects-list.md`).
 - Task numbers in the composer's field are violet (`Views/FieldKeys.swift`; the user asked, Dec 24): only the color, no
   diamond, and only those of tasks that exist (`AppStore.knowsTask`; others are asked of the Mac, `lookUpTasks`), so a mistyped
   one shows. The color is TextKit 2's rendering attribute, set in `renderingAttributesValidator` of the field's own text view:

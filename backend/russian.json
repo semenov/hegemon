@@ -82,7 +82,6 @@
  "No such value for *": "Нет такого значения для *",
  "Couldn't save the settings: *": "Не удалось сохранить настройки: *",
  "The project's chat was deleted": "Чат проекта удалён",
- "Only text can be added to a task nobody is working on yet": "К задаче, которая ещё не в работе, можно добавить только текст",
  "The work on it is just starting: try again in a moment": "Работа над задачей как раз начинается: попробуйте через минуту",
  "It's being worked on: stop it first": "Задача в работе: сначала остановите её",
  "It needs your answer first": "Сначала нужен ваш ответ",

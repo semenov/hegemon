@@ -5,6 +5,14 @@ import UniformTypeIdentifiers
 // The composer's plus, and what's attached: pictures, files, secrets.
 
 extension Composer {
+    var enclosed: Enclosed {
+        get { Enclosed(images: images, files: files, secrets: secrets) }
+        nonmutating set { (images, files, secrets) = (newValue.images, newValue.files, newValue.secrets) }
+    }
+
+    /// To see it change without comparing the files themselves.
+    var enclosedIDs: [UUID] { images.map(\.id) + files.map(\.id) + secrets.map(\.id) }
+
     var room: Int { max(0, 4 - images.count) }
 
     /// A picture in the composer: a 64 pt square on the phone; on the Mac, which draws the app
@@ -38,7 +46,7 @@ extension Composer {
                 .frame(width: side, height: side)
                 .background(Theme.raised, in: Circle())
         }
-        .accessibilityIdentifier("composer.plus")
+        .accessibilityIdentifier("composer.plus" + idSuffix)
         #if targetEnvironment(macCatalyst)
         // The plus opens the file picker right away here: a secret is on its right click.
         .contextMenu {

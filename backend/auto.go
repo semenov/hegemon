@@ -670,16 +670,12 @@ func (c *Chat) startTask(id string) {
 		c.sendFailed(id, 500, errBody("Couldn't read what's attached to the task: "+err.Error()))
 		return
 	}
-	in := now.message(x)
-	if now.Answer != "" {
-		if back {
-			if in.Text = now.Answer; !now.Changed { // else with what may have been attached since
-				in = messageIn{Text: now.Answer, ClientID: in.ClientID}
-			}
-		} else {
-			in.Text += "\n\n" + now.Answer
-		}
+	in, err := now.withAnswer(now.message(x), back)
+	if err != nil {
+		c.sendFailed(id, 500, errBody("Couldn't read what's attached to the task: "+err.Error()))
+		return
 	}
+	in.paths = lend(r.meta.ID, in.ClientID, in.paths)
 	if !strings.HasPrefix(in.Text, "/") { // nothing may go before a command
 		in.note = autoNote(now, back, handed, opened, w, more, own)
 		if job.Merge == mergeNow && w != nil {
@@ -699,8 +695,9 @@ func (c *Chat) startTask(id string) {
 	if i := c.todoAt(id); i >= 0 {
 		c.todos[i].Session = &TaskSession{ID: session}
 		c.todos[i].Sent = true
-		if now.Answer != "" && c.todos[i].Answer == now.Answer {
-			c.todos[i].Answer, c.todos[i].Asked = "", ""
+		if now.answered() && c.todos[i].AnswerID == now.AnswerID && c.todos[i].Answer == now.Answer {
+			c.todos[i].noAnswer()
+			c.todos[i].Asked = ""
 		}
 		untold := now.Changed && in.note == "" // a command, which no note goes with
 		c.todos[i].Changed = untold || c.todos[i].Text != now.Text || c.todos[i].Pictures+len(c.todos[i].Files) != now.Pictures+len(now.Files)
@@ -833,9 +830,9 @@ Then end your turn.`
 func autoNote(t Todo, back, handed, opened bool, w *workplace, more string, own projectRules) string {
 	s := keyNote(t) + "The user put this task aside on " + time.UnixMilli(t.Created).Format("Jan 2, 15:04") + "; the project may have changed since then."
 	switch {
-	case t.Reopened && t.Answer != "" && back:
+	case t.Reopened && t.answered() && back:
 		s = "You finished this task (" + t.Key + ") in this session, and the user has something to add: the message below."
-	case t.Answer != "" && back:
+	case t.answered() && back:
 		s = "The message below is the user's answer to what you asked here about the task " + t.Key
 		if t.Asked != "" {
 			s += fmt.Sprintf(" (%q)", clip(oneLine(theQuestion(t.Asked)), 600))
@@ -843,9 +840,9 @@ func autoNote(t Todo, back, handed, opened bool, w *workplace, more string, own 
 		s += ". Go on with it from where it stopped."
 	case back:
 		s = "The task " + t.Key + " of this session was stopped and is taken up again now. Go on from where it stopped."
-	case handed && t.Reopened && t.Answer != "":
+	case handed && t.Reopened && t.answered():
 		s = "The task " + t.Key + " was finished by another agent, whose conversation is above, and the user has something to add: the last part of the message below, after the task's text. Do that; the rest is done."
-	case handed && t.Answer != "":
+	case handed && t.answered():
 		s = "The task " + t.Key + " was begun by another agent, whose conversation is above; you take it over. Go on from where it stopped. The message below is the task as the user gave it"
 		if t.Asked != "" {
 			s += fmt.Sprintf(", and after it their answer to what was asked (%q).", clip(oneLine(theQuestion(t.Asked)), 600))
@@ -856,15 +853,18 @@ func autoNote(t Todo, back, handed, opened bool, w *workplace, more string, own 
 		s = "The task " + t.Key + " was begun by another agent, whose conversation is above; you take it over. Go on from where it stopped, don't begin anew: its commits, its files and the steps it logged stay (hegemon task show " + t.Key + "). The message below is the task as the user gave it, whole."
 	case t.Follows && t.Ready:
 		s += " It continues the work of this session."
-	case t.Answer != "" && t.Asked != "":
+	case t.answered() && t.Asked != "":
 		s += fmt.Sprintf(" It was tried before and stopped with this: %q. The last part of the message below is the user's answer to that.", clip(oneLine(theQuestion(t.Asked)), 600))
 	}
 	if back && t.Changed {
-		if t.Answer != "" {
+		if t.answered() {
 			s += " The user has also changed the task's text since you got it. It's now, whole:\n\n" + t.Text + "\n\n"
 		} else {
 			s += " The user has changed the task's text since you got it: the message below is the new one, whole."
 		}
+	}
+	if w := t.AnswerWith.words(); w != "" && (!back || t.Changed) && t.Pictures+len(t.Files)+t.Secrets > 0 {
+		s += " With the answer came: " + w + ". They are the last ones attached to the message below; those before them belong to the task's text."
 	}
 	if opened {
 		s += " Until now this session could change nothing in the project's folder; for this task it can."

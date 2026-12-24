@@ -201,6 +201,9 @@ copy the real one), any version of Sonnet in it, and a chat on Claude (`Antigrav
 The message's box in a test is `app.textFields["composer.field"]`, never the first text field: on the iPad that's the list's search. "Paste" is on the iPad
 in the bar over the keyboard too, not only in the edit menu (`PasteImage`). Simulators share the clipboard through the Mac: run `PasteImage` on one at a time.
 `StatusBarTap` compares the place of an answer and wants a chat longer than a screen; with `scrollsToTop` on in `NoScrollToTop` it fails on both, as it should (Dec 24).
+`TaskAnswer` (what's attached to an answer to a task) wants `tools/task-answer.sh <dir> <port> <sim>` beside it, as `two-computers.sh`: `<dir>` with `relayd` and `hegemon`, the app newly installed, `TOWER_SHOTS=<dir>/shots`;
+`testBack` last, it stops the server. What the sessions got is in `<dir>/sent`. In a copy of the Mac app give `-localSocket <dir>/state/local.sock` and clear its defaults first: only an app with no computer ties itself.
+Not with `-composerDrafts "{}"`: an argument stands over what's saved, so no draft is kept in that run.
 `FieldKeys` (task numbers colored in the composer) wants `stage-tasks.py`, then `tools/stage-task-links.py`; `testDictated` also `TOWER_WAVS`.
 `DictationPanel` takes `TOWER_WAV`, one file of 25 s or more (`huge.wav` will do), not `TOWER_WAVS`: without it all three tests fail. Two
 simulators can run tests at once from one build: `build-for-testing`, then a `test-without-building` for each with its own `-resultBundlePath`.

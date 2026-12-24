@@ -1255,7 +1255,7 @@ final class ChatModel: Identifiable {
 
     func send(_ text: String, images: [Attachment], files: [FileAttachment] = [], secrets: [SecretAttachment] = []) {
         if let task { // into the task's own session, as an answer to it
-            Task { partError = await parent?.answerTodo(task, text) }
+            Task { partError = await parent?.answerTodo(task, text, Enclosed(images: images, files: files, secrets: secrets)) }
             return
         }
         let clientID = UUID().uuidString
@@ -1406,9 +1406,22 @@ final class ChatModel: Identifiable {
 
     /// The user's word on a task that needs them, or something more on a finished one: it goes on
     /// in its own session, first in the queue.
-    func answerTodo(_ todo: String, _ text: String) async -> String? {
+    func answerTodo(_ todo: String, _ text: String, _ with: Enclosed = Enclosed()) async -> String? {
         Haptics.send()
-        return await todoCall("POST", "answertodo", ["id": todo, "text": text])
+        var body: [String: Any] = ["id": todo, "text": text, "client_id": UUID().uuidString]
+        if with.isEmpty { return await todoCall("POST", "answertodo", body) }
+        guard let store else { return tr("Not connected", "Нет соединения") }
+        do {
+            var refs: [[String: Any]] = []
+            for f in with.files { refs.append(try await store.upload(f)) }
+            (body["images"], body["files"], body["secrets"]) = (with.images.map(\.json), refs, with.secrets.map(\.value))
+            // Under a name of its own: a server from before Dec 25 would take the text and drop the rest.
+            try await store.call("POST", "/api/chats/\(id)/answerwith", body: body, timeout: with.files.isEmpty ? 40 : 300)
+            return nil
+        } catch {
+            let e = error.localizedDescription
+            return e.hasPrefix("no such call") || e.hasPrefix("нет такого вызова") ? trc("Hegemon on the Mac is still the old one, which takes only text here. It updates by itself once no agent is working.", "На Маке пока старая версия Hegemon, она принимает здесь только текст. Обновится сама, когда агенты закончат работу.") : e
+        }
     }
 
     /// Moves tasks at once here, then on the Mac. The indices are of the new ones.

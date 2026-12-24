@@ -237,6 +237,24 @@ struct TaskEvent: Codable, Equatable, Sendable {
     var at: Double
     var kind: String
     var text: String?
+    /// answered: what came with it.
+    var with: Attached?
+}
+
+/// Pictures, files and secrets by their number and names (backend/answer.go).
+struct Attached: Codable, Equatable, Sendable {
+    var pictures: Int?
+    var files: [FileRef]?
+    var secrets: Int?
+
+    /// "2 pictures · notes.txt"
+    var words: String? {
+        var parts: [String] = []
+        if let n = pictures, n > 0 { parts.append(tr(n == 1 ? "1 picture" : "\(n) pictures", many(n, "картинка", "картинки", "картинок"))) }
+        parts += (files ?? []).map(\.name)
+        if let n = secrets, n > 0 { parts.append(tr(n == 1 ? "a secret" : "\(n) secrets", many(n, "секрет", "секрета", "секретов"))) }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
 }
 
 /// What Claude's goes at a task came to (backend/task_session.go).
@@ -305,6 +323,8 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
     var replies: [String]?
     /// The user's answer, not with Claude yet.
     var answer: String?
+    /// What's attached to it. It may be all there is.
+    var enclosed: Attached?
     /// It continues the task with this id, which needs the user.
     var waits: String?
     /// What Claude logged on the way.
@@ -364,14 +384,9 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
     /// How many pictures, files and secrets it has.
     var attachments: Int { (pictures ?? 0) + (files?.count ?? 0) + (secrets ?? 0) }
 
-    /// "2 pictures · notes.txt"
-    var attached: String? {
-        var parts: [String] = []
-        if let n = pictures, n > 0 { parts.append(tr(n == 1 ? "1 picture" : "\(n) pictures", many(n, "картинка", "картинки", "картинок"))) }
-        parts += (files ?? []).map(\.name)
-        if let n = secrets, n > 0 { parts.append(tr(n == 1 ? "a secret" : "\(n) secrets", many(n, "секрет", "секрета", "секретов"))) }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
-    }
+    var attached: String? { Attached(pictures: pictures, files: files, secrets: secrets).words }
+    /// The user's answer waits to be passed on.
+    var answered: Bool { answer != nil || enclosed != nil }
 }
 
 /// A file attached to a message: saved on the Mac beside the chat.

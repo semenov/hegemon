@@ -78,16 +78,18 @@ type Todo struct {
 	Merge string `json:"merge,omitempty"`
 	// What its conversation left running in the background, for the app; never saved.
 	Background []BgTask  `json:"background,omitempty"`
-	Work       *TaskWork `json:"work,omitempty"`     // what the runs came to, for the app (task_session.go)
-	Replies    []string  `json:"replies,omitempty"`  // possible answers to Skipped
-	Answer     string    `json:"answer,omitempty"`   // the user's, not sent to Claude yet
-	Asked      string    `json:"asked,omitempty"`    // what it answers
-	Waits      string    `json:"waits,omitempty"`    // it continues this one, which is blocked
-	Result     string    `json:"result,omitempty"`   // what came of it
-	Done       int64     `json:"done,omitempty"`     // when (unix ms); it's in doneTodos then
-	By         string    `json:"by,omitempty"`       // "claude", "codex": found on the way; "chat": asked for in the chat
-	Talk       bool      `json:"talk,omitempty"`     // before rooms: a conversation kept for its question
-	Reopened   bool      `json:"reopened,omitempty"` // the user had more to say after it was done
+	Work       *TaskWork `json:"work,omitempty"`      // what the runs came to, for the app (task_session.go)
+	Replies    []string  `json:"replies,omitempty"`   // possible answers to Skipped
+	Answer     string    `json:"answer,omitempty"`    // the user's, not sent to Claude yet
+	AnswerWith *Attached `json:"enclosed,omitempty"`  // what came with it (answer.go)
+	AnswerID   string    `json:"answer_id,omitempty"` // of the last request that brought one
+	Asked      string    `json:"asked,omitempty"`     // what it answers
+	Waits      string    `json:"waits,omitempty"`     // it continues this one, which is blocked
+	Result     string    `json:"result,omitempty"`    // what came of it
+	Done       int64     `json:"done,omitempty"`      // when (unix ms); it's in doneTodos then
+	By         string    `json:"by,omitempty"`        // "claude", "codex": found on the way; "chat": asked for in the chat
+	Talk       bool      `json:"talk,omitempty"`      // before rooms: a conversation kept for its question
+	Reopened   bool      `json:"reopened,omitempty"`  // the user had more to say after it was done
 }
 
 // todoExtra is what's attached to a task, kept in a file of its own: too big for the app's list.
@@ -99,8 +101,10 @@ type todoExtra struct {
 
 func todoPath(id string) string { return filepath.Join(stateDir, "todos", safeName(id)+".json") }
 
-func readTodoExtra(id string) (x todoExtra, err error) {
-	data, err := os.ReadFile(todoPath(id))
+func readTodoExtra(id string) (todoExtra, error) { return readExtra(todoPath(id)) }
+
+func readExtra(path string) (x todoExtra, err error) {
+	data, err := os.ReadFile(path)
 	if os.IsNotExist(err) {
 		return x, nil // nothing attached
 	}
@@ -110,15 +114,17 @@ func readTodoExtra(id string) (x todoExtra, err error) {
 	return x, err
 }
 
-func writeTodoExtra(id string, x todoExtra) error {
+func writeTodoExtra(id string, x todoExtra) error { return writeExtra(todoPath(id), x) }
+
+func writeExtra(path string, x todoExtra) error {
 	if len(x.Images)+len(x.Paths)+len(x.Secrets) == 0 {
 		return nil
 	}
 	data, _ := json.Marshal(x)
-	if err := os.MkdirAll(filepath.Dir(todoPath(id)), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
-	return os.WriteFile(todoPath(id), data, 0o600)
+	return os.WriteFile(path, data, 0o600)
 }
 
 // todoList is the tasks as the app gets them. Caller holds c.mu.
@@ -397,6 +403,9 @@ func deleteTodo(id, todo string) (int, any) {
 		if x, err := readTodoExtra(todo); err == nil {
 			dropSecrets(x.Secrets)
 		}
+		if x, err := readExtra(answerPath(todo)); err == nil { // not passed on yet
+			dropSecrets(x.Secrets)
+		}
 		os.RemoveAll(filepath.Join(filesDir(id), safeName("u-"+todo)))
 		dropTask(todo)
 		c.removeTodo(todo)
@@ -414,6 +423,7 @@ func (c *Chat) removeTodo(todo string) {
 	if i := c.todoAt(todo); i >= 0 {
 		c.todos = append(append([]Todo{}, c.todos[:i]...), c.todos[i+1:]...)
 		os.Remove(todoPath(todo))
+		os.Remove(answerPath(todo))
 	}
 	c.todosChanged()
 }
@@ -424,11 +434,7 @@ func (t Todo) message(x todoExtra) messageIn {
 	if t.Tries > 1 {
 		id = fmt.Sprintf("%s-%d", t.ID, t.Tries)
 	}
-	in := messageIn{Text: t.Text, ClientID: id, Images: x.Images, paths: x.Paths, secretIDs: x.Secrets}
-	for _, f := range t.Files {
-		in.Files = append(in.Files, fileIn{Name: f.Name, Size: f.Size})
-	}
-	return in
+	return messageIn{Text: t.Text, ClientID: id, Images: x.Images, Files: x.files(t.Files), paths: x.Paths, secretIDs: x.Secrets}
 }
 
 // startTodo: POST /api/chats/:id/starttodo {id}: the user starts it by hand: it's next, whether the

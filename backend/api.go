@@ -144,7 +144,7 @@ func callAPI(req rpcRequest) (status int, body any) {
 		return orderTodos(id, req.Body)
 	case "POST chats :id starttodo":
 		return startTodo(id, req.Body)
-	case "POST chats :id answertodo":
+	case "POST chats :id answertodo", "POST chats :id answerwith":
 		return answerTodo(id, req.Body)
 	case "POST chats :id auto":
 		return switchAuto(id, req.Body)

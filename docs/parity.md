@@ -64,6 +64,7 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 | `--after`: on in the same session | yes | yes | yes | yes |
 | `--read-only`: project closed, done all the same | yes | yes | yes | yes |
 | A question to the user, and on with the answer | yes | yes | yes | yes |
+| A picture, a file, a secret with that answer (16) | yes | as in the chat | as in the chat | as in the chat |
 | A word to a running task; Stop, Continue; a background command | yes | yes | yes | yes |
 | A bug found on the way becomes a task | yes | yes | yes | yes |
 | Two at once in copies, a conflict merged, `hegemon parallel`, `hegemon use` | yes | yes | yes | yes |
@@ -98,6 +99,8 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 13. hgm-g4z6fd: `docs/engines.md`, "Switching to another agent". `TestSwitchLive`, each agent both left and taken up at least once, but for a task begun by Antigravity (only taken up by it). A background command ends with the switch.
 14. hgm-5t425q: Codex and OpenCode sent none, Antigravity's went under "Answers". Now "An agent needs you" for each; `TestStoppedNotified`, no real program killed for it.
 15. hgm-5ymbh7: `docs/engines.md`, "A chat compacts itself". `TestCompactLive`, one try each way, on small chats made to compact at 20k. With a background command running: Claude, Codex, OpenCode.
+
+16. hgm-dmf887: `backend/answer.go`. It reaches the session as a chat's message does, by the same code for each agent. Live only on Claude (Haiku), a picture and a secret; the rest by unit tests with a stand-in.
 
 Besides: **Google keeps Antigravity's conversations** (`docs/engines.md`), and since Planning and moving work are on for it too, `hegemon projects` there tells Google the names and descriptions of the user's projects.
 

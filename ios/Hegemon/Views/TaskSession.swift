@@ -192,6 +192,8 @@ struct TaskSessionView: View {
     @State private var position = ScrollPosition(edge: .bottom)
     @State private var follow = true
     @State private var window = ChatView.page
+    /// Files are on their way with an answer.
+    @State private var sending = false
 
     /// From the main list the chat is still on the way: as all projects' list has it meanwhile.
     private var todo: Todo? { chat.todo(id) ?? chat.store?.allTasks.first { $0.todo.id == id }?.todo }
@@ -202,9 +204,14 @@ struct TaskSessionView: View {
                 if let talk, talk.loaded { items(talk) } else if talk?.partError == nil {
                     ProgressView().tint(Theme.muted).frame(maxWidth: .infinity).padding(.top, 60)
                 }
-                if let a = todo?.answer, todo?.running != true {
-                    UserBubble(item: Item(id: "waiting", kind: "user", text: a, state: "queued"), chat: chat)
+                if let t = todo, t.answered, t.running != true {
+                    UserBubble(item: Item(id: "waiting", kind: "user", text: t.answer ?? "", state: "queued", files: t.enclosed?.files,
+                                          secrets: t.enclosed?.secrets.map { (0..<$0).map(String.init) }), chat: chat)
                         .padding(.top, 26)
+                    if let n = t.enclosed?.pictures, n > 0 {
+                        Text(Attached(pictures: n).words ?? "").font(.ui(13)).foregroundStyle(Theme.muted)
+                            .frame(maxWidth: .infinity, alignment: .trailing).padding(.top, 6)
+                    }
                 }
                 if let e = talk?.partError {
                     Text(e).font(.ui(13)).foregroundStyle(Theme.red).padding(.top, 14)
@@ -232,14 +239,20 @@ struct TaskSessionView: View {
         .staysAbove(follow && talk?.loaded == true, $position)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if let t = todo, room != nil || t.running != true && t.starting != true {
-                Composer(project: chat.meta.project, chatID: chat.id, busy: room != nil && talk?.state.busy == true, onSend: { s, _, _, _ in
+                Composer(project: chat.meta.project, chatID: chat.id, busy: room != nil && talk?.state.busy == true, onSend: { s, images, files, secrets in
                     follow = true
-                    if room != nil, t.running != true { // shown as waiting until its turn comes
-                        Task { talk?.partError = await chat.answerTodo(id, s) }
-                    } else {
-                        talk?.send(s, images: [])
+                    if room != nil, t.running == true {
+                        talk?.send(s, images: images, files: files, secrets: secrets)
+                    } else { // shown as waiting until its turn comes
+                        let with = Enclosed(images: images, files: files, secrets: secrets), key = Composer.draftKey(chat.store?.mac?.id, "session:" + id)
+                        sending = !files.isEmpty
+                        Task {
+                            talk?.partError = await Drafts.send(s, with, from: key) { await chat.answerTodo(id, s, with) }
+                            sending = false
+                        }
                     }
-                }, onStop: { talk?.interrupt() }, covered: covered, draftID: "session:" + id, placeholderText: tr("Write in this session", "Написать в эту сессию"), attachable: false)
+                }, onStop: { talk?.interrupt() }, covered: covered, draftID: "session:" + id, placeholderText: sending ? tr("Sending…", "Отправляется…") : tr("Write in this session", "Написать в эту сессию"))
+                    .disabled(sending)
                     .readable()
             }
         }

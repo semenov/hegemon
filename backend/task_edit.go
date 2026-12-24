@@ -70,7 +70,7 @@ func showTask(t *Todo) string {
 		fmt.Fprintf(&b, "Attached: %d pictures, %d files %s, %d secrets\n", t.Pictures, len(t.Files), strings.Join(names, ", "), t.Secrets)
 	}
 	b.WriteString("Its text:\n\n" + t.Text)
-	for _, x := range [][2]string{{"The user's answer, not passed on yet", t.Answer}, {"What it needs", t.Skipped}, {"What came of it", t.Result}} {
+	for _, x := range [][2]string{{"The user's answer, not passed on yet", t.answerWords()}, {"What it needs", t.Skipped}, {"What came of it", t.Result}} {
 		if x[1] != "" {
 			b.WriteString("\n\n" + x[0] + ":\n\n" + x[1])
 		}

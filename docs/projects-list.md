@@ -444,13 +444,18 @@
   which is how UI tests add them (`Tasks.add`). The capsule over the chat's box opens it, at
   the right end: the icon in the state's color and "3 tasks" ("Tasks" with none open, our choice: it's the way to the finished ones).
   Until Dec 24 it had the count and "+ Task", which opened the same screen; the user had "+ Task" removed. The capsule was picked by them of three looks; a tab of the box, two capsules and press-and-hold on Send were tried before.
-  - A page's box (`draftID: "task:<id>"`, no plus) answers one that needs the user, talks to a running one, adds more to a finished one. A new
+  - What's attached to an answer (hgm-dmf887, Dec 25; `backend/answer.go`): pictures, files, a secret, also with no words. To a running task it goes at once; else it waits
+    in `todos/<id>-answer.json` (`Todo.AnswerWith` is what the app shows) and goes with the answer. The files are hard-linked into the session's message (`lend`), so a restart
+    or another agent finds them. The secret is the project's. The app sends these to `answerwith`, not `answertodo`: an older server would drop them without a word, this way it refuses.
+    A ready answer takes along what's attached in the box, with the words there (they say what a secret is), since the page closes; words alone stay in the box.
+    With files the page stays until they're uploaded. If it fails, everything is back in the box. `TestAnswerAttached`, `TestAnswerWithTask`, `TaskAnswer` (UI).
+  - A page's box (`draftID: "task:<id>"`) answers one that needs the user, talks to a running one, adds more to a finished one. A new
     one has Change in its place, no box.
   - A tap or a drag on a task's page puts the keyboard away (`.interactively` never did: the box follows the keyboard itself). A lifted row
     is drawn by its own shape (`.contentShape(.dragPreview, ...)`). Don't fix the page's content to the screen's height
     (`containerRelativeFrame`): it squashed the text field to nothing.
   - In `TasksLine`, keep `.geometryGroup()` outside its animations: without it its words left the composer as the keyboard closed.
-  - Test ids: `composer.field|mic|send` + `.task` / `.session`; `tasks.close`, `tasks.empty`, `tasks.auto`, `task.auto`.
+  - Test ids: `composer.field|mic|send|plus` + `.task` / `.session`; `tasks.close`, `tasks.empty`, `tasks.auto`, `task.auto`.
     `Tasks/testTasks`, `testDictates`, `TaskScreen`, `AutoModeTests`. Not tried by hand on the Mac.
   - An empty chat's snapshot had `items: null`, which the app can't read: a project never talked in didn't load, and its Auto
     switch showed off while the queue was on (`TestEmptySnapshot`). Until a chat is loaded the switch is disabled.

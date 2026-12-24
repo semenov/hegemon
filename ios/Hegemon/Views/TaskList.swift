@@ -73,7 +73,7 @@ struct TaskList: View {
     private var auto: AutoMode? { chat.meta.auto }
     /// A server from before Dec 24 starts one only while Claude is idle; now it's simply the next.
     private func canStart(_ t: Todo) -> Bool {
-        t.status == .new && t.waits == nil && (t.auto != nil ? t.go != true && t.answer == nil : !busy && auto?.now == nil)
+        t.status == .new && t.waits == nil && (t.auto != nil ? t.go != true && !t.answered : !busy && auto?.now == nil)
     }
 
     private var autoNote: String {
@@ -317,6 +317,8 @@ private struct TaskDetails: View {
     let run: (@escaping () async -> String?) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var inSession = false
+    /// Files are on their way: the page stays till they're there.
+    @State private var sending = false
     /// Why there's nothing to show.
     @State private var missing: String?
 
@@ -349,7 +351,7 @@ private struct TaskDetails: View {
                     }
                     if let keys = t.with, !keys.isEmpty { TogetherTasks(chat: chat, keys: keys) }
                     if t.status == .needsYou || t.status == .done { worked(t) } else { words(t) }
-                    if t.status == .new, !apart, let on = t.auto, t.go != true, t.answer == nil { auto(on) }
+                    if t.status == .new, !apart, let on = t.auto, t.go != true, !t.answered { auto(on) }
                     if let store = chat.store, let m = t.model {
                         if t.limit == true, !apart { limited(t, store) }
                         // One that failed too: its limit or its money may be what's wrong. One being done goes over from where it is.
@@ -387,12 +389,12 @@ private struct TaskDetails: View {
             if changeable {
                 changeButton
             } else if let t = todo, !apart, t.status != .new, !locked || t.room != nil {
-                // The same box as the chat's, with the microphone: an answer, or more to the task.
-                Composer(project: chat.meta.project, chatID: chat.id, busy: false, onSend: { s, _, _, _ in add(s, to: t) },
+                // The chat's own box, whole: an answer, or more to the task.
+                Composer(project: chat.meta.project, chatID: chat.id, busy: false, onSend: { answer($0, Enclosed(images: $1, files: $2, secrets: $3)) },
                          covered: inSession,
                          draftID: "task:" + id,
-                         placeholderText: t.status == .done ? tr("Something to add", "Что добавить") : t.status == .running ? tr("Tell \(t.agent)", "Сказать \(t.agent)") : tr("Your answer", "Ваш ответ"),
-                         attachable: false)
+                         placeholderText: sending ? tr("Sending…", "Отправляется…") : t.status == .done ? tr("Something to add", "Что добавить") : t.status == .running ? tr("Tell \(t.agent)", "Сказать \(t.agent)") : tr("Your answer", "Ваш ответ"))
+                    .disabled(sending)
                     .readable()
             }
         }
@@ -580,7 +582,10 @@ private struct TaskDetails: View {
             .accessibilityIdentifier("task.text")
         }
         if let a = t.attached { Text(a).font(.ui(13)).foregroundStyle(Theme.muted) }
-        if let a = t.answer { said(tr("Your answer", "Ваш ответ"), a) }
+        if t.answered {
+            said(tr("Your answer", "Ваш ответ"), t.answer ?? "")
+            if let a = t.enclosed?.words { Text(a).font(.ui(13)).foregroundStyle(Theme.muted).accessibilityIdentifier("task.answerWith") }
+        }
     }
 
     /// As answers in the chat look, the files it links and its pictures coming from the Mac.
@@ -673,7 +678,8 @@ private struct TaskDetails: View {
                 if t.failed == true, !apart { goOnButton(t) }
             } else if let p = parts {
                 // The question first, what led to it under it: at the end of a long report nobody saw it (the user, Dec 24).
-                QuestionBlock(question: p.question, replies: t.replies ?? []) { send($0) }
+                QuestionBlock(question: p.question, replies: t.replies ?? []) { reply($0) }
+                    .disabled(sending)
                 Text(t.replies?.isEmpty == false ? tr("Tap an answer, or write your own below.", "Нажмите на ответ или напишите свой ниже.") : tr("Write your answer below.", "Напишите ответ ниже."))
                     .font(.ui(13.5)).foregroundStyle(Theme.muted)
                     .accessibilityIdentifier("task.how")
@@ -702,18 +708,34 @@ private struct TaskDetails: View {
         .padding(.top, 4)
     }
 
-    private func send(_ s: String) {
-        hideKeyboard()
-        dismiss()
-        let words = s.trimmingCharacters(in: .whitespacesAndNewlines)
-        run { await chat.answerTodo(id, words) }
+    private var boxKey: String { Composer.draftKey(chat.store?.mac?.id, "task:" + id) }
+
+    /// A ready answer. What's attached in the box goes with it, and the words there, which say what it is; the page
+    /// closes, and it would be left behind. Words alone stay in the box, as in the chat.
+    private func reply(_ s: String) {
+        guard !Drafts.enclosed(boxKey).isEmpty else { return answer(s, Enclosed()) }
+        let box = Drafts.take(boxKey)
+        let words = box.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        answer(words.isEmpty ? s : s + "\n\n" + words, box.enclosed)
     }
 
-    /// From the box: to the one being done at once; one that needs the user or is done goes on with it as the answer.
-    private func add(_ s: String, to t: Todo) {
-        let words = s.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !words.isEmpty else { return }
-        if t.status == .running { hideKeyboard(); run { await chat.answerTodo(id, words) } } else { send(words) }
+    /// To the one being done at once; one that needs the user or is done goes on with it, and its page closes.
+    private func answer(_ words: String, _ with: Enclosed) {
+        let closes = todo?.status != .running, key = boxKey
+        hideKeyboard()
+        if with.files.isEmpty {
+            if closes { dismiss() }
+        } else {
+            sending = true // a big one takes a while, and closed at once the page would look as if it was taken
+        }
+        run {
+            let e = await Drafts.send(words, with, from: key) { await chat.answerTodo(id, words, with) }
+            if sending {
+                sending = false
+                if e == nil, closes, !inSession { dismiss() }
+            }
+            return e
+        }
     }
 
     private func said(_ title: String, _ s: String, markdown: Bool = false) -> some View {

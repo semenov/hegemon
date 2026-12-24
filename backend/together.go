@@ -80,7 +80,7 @@ func (c *Chat) cantTake(t Todo, i int) string {
 	switch {
 	case o.Running:
 		return "it's being done already"
-	case o.Skipped != "" || o.Answer != "" || o.Room != "":
+	case o.Skipped != "" || o.answered() || o.Room != "":
 		return "it was begun in a session of its own"
 	case !o.Auto && !o.Go:
 		return "the user starts it by hand"
@@ -103,7 +103,7 @@ func (c *Chat) cantTake(t Todo, i int) string {
 // offer is what waits and could be taken along, for the session that starts on t; "" for nothing. Caller
 // holds c.mu.
 func (c *Chat) offer(t Todo) string {
-	if c.auto().Paused || t.ReadOnly || t.Alone || t.Group != "" || t.Answer != "" {
+	if c.auto().Paused || t.ReadOnly || t.Alone || t.Group != "" || t.answered() {
 		return ""
 	}
 	var b strings.Builder
@@ -259,7 +259,7 @@ func (c *Chat) rejoin(lead Job) {
 	var ids []string
 	for _, o := range c.todos {
 		if o.ID != t.ID && o.Group == t.Group && o.Room == t.Room && !o.Running && (o.Skipped == "" || o.Failed) && (o.Auto || o.Failed) &&
-			o.Waits == "" && o.Answer == "" && !o.Changed && !o.ReadOnly && !o.Alone && c.modelFor(o) == c.modelFor(t) {
+			o.Waits == "" && !o.answered() && !o.Changed && !o.ReadOnly && !o.Alone && c.modelFor(o) == c.modelFor(t) {
 			ids = append(ids, o.ID)
 		}
 	}

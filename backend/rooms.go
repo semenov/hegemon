@@ -187,10 +187,7 @@ func sayInRoom(r *Chat, in messageIn) (int, any) {
 		return 409, errBody(justStarting)
 	}
 	if !running {
-		if len(in.Images)+len(in.Files)+len(in.Secrets) > 0 {
-			return 400, errBody("Only text can be added to a task nobody is working on yet")
-		}
-		return answerTodo(of, mustJSON(map[string]string{"id": task, "text": in.Text}))
+		return answerTask(of, task, in)
 	}
 	if !strings.HasPrefix(strings.TrimSpace(in.Text), "/") {
 		in.note = userNote

@@ -3,7 +3,6 @@ package main
 import (
 	"cmp"
 	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
@@ -45,7 +44,7 @@ const (
 const justStarting = "The work on it is just starting: try again in a moment"
 
 // asked: the user has just asked for this one, by Start or an answer.
-func (t Todo) asked() bool { return t.Go || t.Answer != "" }
+func (t Todo) asked() bool { return t.Go || t.answered() }
 
 // blockTask leaves the task until the user answers. What continues it waits with it; the rest
 // goes on. Caller holds c.mu.
@@ -94,7 +93,8 @@ func (c *Chat) finishTask(id, result string) {
 	if t.Model = c.modelFor(t); engineOf(t.Model) == "" { // who did it, whatever the chat is on later
 		t.Model = ""
 	}
-	t.Running, t.Skipped, t.Failed, t.Replies, t.Answer = false, "", false, nil, ""
+	t.Running, t.Skipped, t.Failed, t.Replies = false, "", false, nil
+	t.noAnswer()
 	t.Result, t.Done = result, time.Now().UnixMilli()
 	t.Group = ""
 	t.event(evDone, result)
@@ -115,71 +115,6 @@ func (c *Chat) forgetDone(i int) {
 	id := c.doneTodos[i].ID
 	c.doneTodos = append(append([]Todo{}, c.doneTodos[:i]...), c.doneTodos[i+1:]...)
 	os.RemoveAll(filepath.Join(filesDir(c.meta.ID), safeName("u-"+id)))
-}
-
-// answerTodo: POST /api/chats/:id/answertodo {id, text}: the user's word on a task that waits for
-// them, or something more on a finished one. It's next in the queue, auto mode on or off.
-func answerTodo(id string, body json.RawMessage) (int, any) {
-	var in struct {
-		ID   string `json:"id"`
-		Text string `json:"text"`
-	}
-	json.Unmarshal(body, &in)
-	in.Text = strings.TrimSpace(in.Text)
-	said := in.Text
-	c := getChat(id)
-	switch {
-	case c == nil:
-		return 404, errBody("No such chat")
-	case in.Text == "":
-		return 400, errBody("Empty answer")
-	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	i := c.todoAt(in.ID)
-	if i < 0 {
-		for j, t := range c.doneTodos {
-			if t.ID == in.ID {
-				c.doneTodos = append(append([]Todo{}, c.doneTodos[:j]...), c.doneTodos[j+1:]...)
-				t.Done, t.Follows, t.Ready, t.Reopened = 0, false, false, true
-				t.Model = c.onceMore(t)
-				t.event(evReopened, "")
-				c.todos = append(c.todos, t)
-				i = len(c.todos) - 1
-				break
-			}
-		}
-	}
-	switch {
-	case i < 0:
-		return 404, errBody("No such task")
-	case c.todos[i].Running: // into the work under way
-		r := getChat(c.todos[i].Room)
-		if r == nil || c.openingOf(in.ID) {
-			return 409, errBody(justStarting)
-		}
-		c.todos[i].event(evAnswered, said)
-		c.todosChanged()
-		return r.send(messageIn{Text: in.Text, note: c.aboutTask(in.ID, userNote)})
-	case c.todos[i].Answer == in.Text: // the same request again, its answer lost
-		return 200, map[string]bool{"ok": true}
-	case c.todos[i].Answer != "":
-		in.Text = c.todos[i].Answer + "\n\n" + in.Text
-	}
-	asked := c.todos[i].asked() // it has its place already
-	c.todos[i].Answer = in.Text
-	c.todos[i].event(evAnswered, said)
-	if c.todos[i].Skipped != "" {
-		c.todos[i].Asked = c.todos[i].Skipped
-	}
-	// Next, with what continues it: after the one being done and those asked for before.
-	if !asked {
-		c.askedFirst(in.ID)
-	}
-	c.unblock(c.todoAt(in.ID))
-	c.todosChanged()
-	go c.autoStep()
-	return 200, map[string]bool{"ok": true}
 }
 
 // taskCommand: `hegemon task ...` from Claude: in a task's conversation (r) about that task, in the

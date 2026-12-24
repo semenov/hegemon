@@ -177,7 +177,7 @@ struct TaskMeta: View {
     /// What an open one waits for, if not just its turn.
     private var waiting: String? {
         guard task.status == .new, gone == nil else { return nil }
-        return task.answer != nil ? tr("answered, goes next", "с ответом, следующая") : task.waits != nil ? tr("after the one before", "после предыдущей")
+        return task.answered ? tr("answered, goes next", "с ответом, следующая") : task.waits != nil ? tr("after the one before", "после предыдущей")
             : task.go == true ? tr("starts next", "следующая") : task.auto == false ? tr("you start it", "вручную") : nil
     }
 
@@ -335,7 +335,7 @@ struct TaskHistory: View {
             case "started": (tr("\(who) started", "\(who) начал"), Theme.muted)
             case "asked": (tr("\(who) asked: \(words)", "\(who) спросил: \(words)"), Theme.attention)
             case "failed": (tr("Didn't go through: \(words)", "Не получилось: \(words)"), Theme.attention)
-            case "answered": (tr("You: \(words)", "Вы: \(words)"), Theme.text)
+            case "answered": (tr("You: ", "Вы: ") + [words.replacingOccurrences(of: "\n\n", with: "\n"), e.with?.words ?? ""].filter { !$0.isEmpty }.joined(separator: " · "), Theme.text)
             case "merged": (words, Theme.accent)
             case "joined": (words, Theme.muted)
             case "done": (tr("Done", "Готово"), Theme.accent)

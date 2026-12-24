@@ -32,9 +32,10 @@ import (
 
 // TaskEvent is a line of a task's timeline.
 type TaskEvent struct {
-	At   int64  `json:"at"` // unix ms
-	Kind string `json:"kind"`
-	Text string `json:"text,omitempty"`
+	At   int64     `json:"at"` // unix ms
+	Kind string    `json:"kind"`
+	Text string    `json:"text,omitempty"`
+	With *Attached `json:"with,omitempty"` // answered: what came with it
 }
 
 // The kinds of TaskEvent.

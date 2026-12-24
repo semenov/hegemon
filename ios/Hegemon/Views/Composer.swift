@@ -21,12 +21,11 @@ struct Composer: View {
     /// Where the unsent text is kept, when it isn't the chat's own (a task's page).
     var draftID: String? = nil
     var placeholderText: String? = nil
-    /// The plus, for pictures and files: not where only text goes.
-    var attachable = true
 
     @State var text = ""
     /// Where the unsent text is kept (`Drafts`).
-    var draftKey: String { computer + "|" + (draftID ?? chatID ?? "new:" + project) }
+    var draftKey: String { Self.draftKey(computer, draftID ?? chatID ?? "new:" + project) }
+    static func draftKey(_ computer: String?, _ id: String) -> String { (computer ?? "") + "|" + id }
     /// Whose chat it is. Kept: the box is still there for a moment once another computer is on the screen.
     @State private var computer = Computers.shared.current.mac?.id ?? ""
     /// For UI tests: a task's boxes apart from the chat's (".task", ".session").
@@ -41,7 +40,7 @@ struct Composer: View {
     @Environment(\.scenePhase) private var scenePhase
     @State var images: [Attachment] = []
     @State var files: [FileAttachment] = []
-    @State private var secrets: [SecretAttachment] = []
+    @State var secrets: [SecretAttachment] = []
     @State var addingSecret = false
     @State var importing = false
     @State var fileError: String?
@@ -112,7 +111,7 @@ struct Composer: View {
             // up the buttons move to a row of their own under the text.
             VStack(alignment: .leading, spacing: 0) {
                 // Attached pictures and files sit in the box, above the text.
-                if !images.isEmpty || !files.isEmpty || !secrets.isEmpty {
+                if !enclosed.isEmpty {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 6) {
                             ForEach(secrets) { s in
@@ -173,7 +172,7 @@ struct Composer: View {
                                                 removal: .opacity.animation(.easeOut(duration: 0.1))))
                 }
                 HStack(alignment: .bottom, spacing: 8) {
-                    if !rows && attachable {
+                    if !rows {
                         plusButton.matchedGeometryEffect(id: "plus", in: ns)
                     }
                     TextField(placeholder, text: $text, axis: .vertical)
@@ -221,7 +220,7 @@ struct Composer: View {
                     if dictation.active {
                         discardButton
                         DictationStatus(dictation: dictation).padding(.leading, 4)
-                    } else if expanded && attachable {
+                    } else if expanded {
                         plusButton.matchedGeometryEffect(id: "plus", in: ns)
                     }
                     if let model, !dictation.active {
@@ -328,12 +327,19 @@ struct Composer: View {
         } message: { Text(dictation.error ?? "") }
         .onAppear {
             if text.isEmpty, let d = Drafts.text(draftKey) { text = d } // what was typed before leaving
+            if enclosed.isEmpty { enclosed = Drafts.enclosed(draftKey) }
             if autofocus { focused = true }
         }
         .onChange(of: Push.shared.mention?.key, initial: true) { mention() }
         .onChange(of: text) {
             Drafts.keep(text, for: draftKey)
             if text.isEmpty { spoken = false }
+        }
+        .onChange(of: enclosedIDs) { Drafts.keep(enclosed, for: draftKey) }
+        .onReceive(NotificationCenter.default.publisher(for: Drafts.changed)) { n in
+            guard n.object as? String == draftKey else { return }
+            text = Drafts.text(draftKey) ?? ""
+            withAnimation(.snappy) { enclosed = Drafts.enclosed(draftKey) }
         }
         .onReceive(NotificationCenter.default.publisher(for: PasteImages.note)) { n in
             // Pictures pasted into this composer's field (the focused one: a draft and a chat
@@ -442,7 +448,7 @@ struct Composer: View {
     /// send, Send has them.
     var micBright: Bool { !expanded && !canSend }
 
-    private var canSend: Bool { dictation.phase == .recording || !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !images.isEmpty || !files.isEmpty || !secrets.isEmpty }
+    private var canSend: Bool { dictation.phase == .recording || !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !enclosed.isEmpty }
 
     private func send() {
         if dictation.active {
@@ -496,8 +502,11 @@ struct Composer: View {
         #endif
         text = ""
         spoken = false // here, not left to the text's onChange: one motion with the text going
-        withAnimation(.snappy) { images = []; files = []; secrets = [] }
+        withAnimation(.snappy) { enclosed = Enclosed() }
         picks = []
+        // At once: if it can't be sent, it's put back there.
+        Drafts.keep("", for: draftKey)
+        Drafts.keep(Enclosed(), for: draftKey)
     }
 
     @ViewBuilder private var sendButton: some View {
