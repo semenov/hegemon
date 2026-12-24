@@ -213,7 +213,7 @@ server with `compact_at` 20000 and a real chat on Haiku that has just asked some
 
 ## Linux
 
-`tools/test-linux.sh [<regexp>]` runs the backend's tests on Linux in a container (Docker; about a minute, the first time more), 4 processes at once. What needs macOS is skipped there.
+`tools/test-linux.sh [<regexp>]` runs the backend's tests on Linux in a container (Docker; about a minute, the first time more), 4 processes at once. What needs macOS is skipped there, and what needs systemd or bubblewrap: for those a virtual machine, `docs/linux.md`, "Trying it".
 Two are unsteady on Linux and were so before the split (Dec 24, run alone, 6 at a time): `TestStenoLost` some 40%, `TestCutTaskManyTimes` some 10%; on the Mac 0 of 40. A dictation left over by the first can
 fail `TestUpdateHangs` or another after it. So look at what fails, run it again by name. By itself `go test` only checks
 that it builds (`TestLinuxBuilds`: `go vet` for amd64 and arm64, tests included). `TestPlatformKept` fails when something of macOS's, or the word "Mac" in a text, turns up outside `platform_darwin.go`

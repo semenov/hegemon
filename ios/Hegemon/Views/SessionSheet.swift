@@ -68,7 +68,7 @@ struct SessionSheet: View {
 
             if part == .limits, paid {
                 if balance == nil {
-                    Text(tr("The Mac hasn't heard from OpenRouter yet", "Мак ещё не получил ответа от OpenRouter")).font(.ui(14)).foregroundStyle(Theme.muted)
+                    Text(trc("The Mac hasn't heard from OpenRouter yet", "Мак ещё не получил ответа от OpenRouter")).font(.ui(14)).foregroundStyle(Theme.muted)
                 }
                 Link(destination: URL(string: "https://openrouter.ai/settings/credits")!) {
                     Label(tr("Add credits on OpenRouter", "Пополнить OpenRouter"), systemImage: "plus.circle")
@@ -111,7 +111,7 @@ struct SessionSheet: View {
                     .confirmationDialog(tr("Start a new session?", "Начать новую сессию?"), isPresented: $confirmReset, titleVisibility: .visible) {
                         Button(tr("Start fresh", "Начать заново"), role: .destructive) { act(.reset) }
                     } message: {
-                        Text(tr("\(chat.meta.agent) forgets this conversation. The history stays here, and the old session stays on the Mac.", "\(chat.meta.agent) забудет этот разговор. История останется здесь, а старая сессия на Маке."))
+                        Text(trc("\(chat.meta.agent) forgets this conversation. The history stays here, and the old session stays on the Mac.", "\(chat.meta.agent) забудет этот разговор. История останется здесь, а старая сессия на Маке."))
                     }
                     if !chat.meta.project.isEmpty {
                         divider
@@ -179,7 +179,7 @@ struct SessionSheet: View {
                         .opacity(chat.state.busy ? 0.4 : 1)
                         .accessibilityIdentifier("session.delete")
                         .confirmationDialog(tr("Delete \(chat.meta.name)?", "Удалить \(chat.meta.name)?"), isPresented: $confirmDelete, titleVisibility: .visible) {
-                            Button(folder?.exists == true && folder?.deletable == true ? tr("Move to Trash", "В Корзину") : tr("Delete", "Удалить"), role: .destructive) { act(.delete) }
+                            Button(folder?.exists == true && folder?.deletable == true ? SessionSheet.trashWord(folder) : tr("Delete", "Удалить"), role: .destructive) { act(.delete) }
                         } message: {
                             Text(Self.deleteNote(folder, chat: true))
                         }
@@ -210,16 +210,24 @@ struct SessionSheet: View {
         }
     }
 
+    static func trashWord(_ f: FolderInfo?) -> String { f?.trash == nil ? tr("Move to Trash", "В Корзину") : tr("Delete", "Удалить") }
+
     /// What deleting does, from what the Mac says about the folder: where it goes, how big it
     /// is, and what only exists there (changes git hasn't committed or pushed).
     static func deleteNote(_ f: FolderInfo?, chat: Bool) -> String {
         let leaves = chat ? tr("The chat leaves the list.", "Чат уйдёт из списка.") : tr("The project leaves the list.", "Проект уйдёт из списка.")
-        guard let f else { return leaves + tr(" Couldn't ask the Mac about its folder, so it stays.", " Узнать у Мака о папке не удалось, поэтому она останется.") }
+        guard let f else { return leaves + trc(" Couldn't ask the Mac about its folder, so it stays.", " Узнать у Мака о папке не удалось, поэтому она останется.") }
         guard f.exists else { return leaves + tr(" Its folder, \(f.path), is gone already.", " Его папки \(f.path) уже нет.") }
         guard f.deletable else { return leaves + tr(" Its folder, \(f.path), isn't its own and stays.", " Папка \(f.path) не только его, поэтому останется.") }
         var s = "\(f.path)"
         if f.bytes > 0 { s += " (" + Int64(f.bytes).formatted(.byteCount(style: .file).locale(Language.shared.locale)) + ")" }
-        s += tr(" goes to the Mac's Trash, where Put Back restores it until the Trash is emptied. ", " отправится в Корзину Мака: пока её не очистили, папку вернёт «Возвратить на место». ") + leaves
+        if let t = f.trash {
+            s += tr(" moves to \(t) on that computer, and stays there until somebody deletes it. ", " переедет в \(t) на том же компьютере и останется там, пока её не удалят. ") + leaves
+        } else if Computer.shared.linux {
+            s += tr(" goes to the computer's Trash, from where it can be restored until the Trash is emptied. ", " отправится в Корзину компьютера: пока её не очистили, папку можно вернуть. ") + leaves
+        } else {
+            s += tr(" goes to the Mac's Trash, where Put Back restores it until the Trash is emptied. ", " отправится в Корзину Мака: пока её не очистили, папку вернёт «Возвратить на место». ") + leaves
+        }
         var lost: [String] = []
         if f.changed > 0 { lost.append(tr("\(f.changed) uncommitted " + (f.changed == 1 ? "change" : "changes"), many(f.changed, "незакоммиченное изменение", "незакоммиченных изменения", "незакоммиченных изменений"))) }
         if f.noRemote == true { lost.append(tr("no remote: its whole history is only here", "нет удалённого репозитория: вся история только здесь")) }

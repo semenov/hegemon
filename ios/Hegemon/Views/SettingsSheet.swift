@@ -26,7 +26,7 @@ struct SettingsSheet: View {
                     notifications(s)
                 } else {
                     Text(store.connection == .online && store.listLoaded
-                         ? tr("The server on your Mac is from before the settings. They show up here once it restarts.", "На Маке сервер ещё без настроек. Они появятся здесь, когда он перезапустится.")
+                         ? trc("The server on your Mac is from before the settings. They show up here once it restarts.", "На Маке сервер ещё без настроек. Они появятся здесь, когда он перезапустится.")
                          : tr("The settings are kept on \(store.mac?.name ?? ""). They show up here once there's a connection.", "Настройки хранятся на \(store.mac?.name ?? ""). Они появятся здесь, когда будет связь."))
                         .font(.ui(15)).foregroundStyle(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)
@@ -78,7 +78,7 @@ struct SettingsSheet: View {
                     Option("russian", tr("Always Russian", "Всегда русский"), tr("Whatever language you write in, in chats and tasks.", "На каком бы языке вы ни писали, в чатах и задачах.")),
                     Option("english", tr("Always English", "Всегда английский"), tr("Whatever language you write in, in chats and tasks.", "На каком бы языке вы ни писали, в чатах и задачах.")),
                 ] + (s.language == "claude" ? [ // means nothing to the others: only where it was picked before
-                    Option("claude", tr("As in Claude Code", "Как в Claude Code"), tr("For Claude, what's set for Claude Code on your Mac. The other agents choose for themselves.", "Для Claude то, что задано в Claude Code на Маке. Остальные агенты выбирают сами.")),
+                    Option("claude", tr("As in Claude Code", "Как в Claude Code"), trc("For Claude, what's set for Claude Code on your Mac. The other agents choose for themselves.", "Для Claude то, что задано в Claude Code на Маке. Остальные агенты выбирают сами.")),
                 ] : []))
                 divider
             }
@@ -188,7 +188,7 @@ struct SettingsSheet: View {
     }
 
     private var mac: some View {
-        section(tr("Mac", "Мак")) {
+        section(trc("Mac", "Мак")) {
             HStack(spacing: 12) {
                 Text(store.mac?.name ?? "").font(.ui(15.5, .semibold)).foregroundStyle(Theme.text).lineLimit(1)
                 Spacer(minLength: 8)
@@ -222,14 +222,14 @@ struct SettingsSheet: View {
                 .sheet(isPresented: $account, onDismiss: look) { AccountSheet().environment(store) }
             divider
             Button { confirmForget = true } label: {
-                Text(tr("Forget this Mac", "Забыть этот Мак")).font(.ui(15.5, .semibold)).foregroundStyle(Theme.red)
+                Text(trc("Forget this Mac", "Забыть этот Мак")).font(.ui(15.5, .semibold)).foregroundStyle(Theme.red)
                     .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
                     .padding(.horizontal, 16)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("settings.forget")
-            .confirmationDialog(tr("Forget this Mac?", "Забыть этот Мак?"), isPresented: $confirmForget, titleVisibility: .visible) {
+            .confirmationDialog(trc("Forget this Mac?", "Забыть этот Мак?"), isPresented: $confirmForget, titleVisibility: .visible) {
                 Button(tr("Forget", "Забыть"), role: .destructive) {
                     dismiss()
                     store.unpair()

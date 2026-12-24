@@ -93,7 +93,7 @@ func TestAside(t *testing.T) {
 	for id, want := range map[string]bool{"R": true, "A": false} {
 		c := r.room(id)
 		c.mu.Lock()
-		if c.proc.readOnly != want || c.meta.ReadOnly != want || strings.Contains(c.proc.cmd.Path, "sandbox-exec") != want {
+		if c.proc.readOnly != want || c.meta.ReadOnly != want || strings.Contains(c.proc.cmd.Path, sandboxProgram) != want {
 			t.Fatalf("%s: read only %v", id, c.proc.readOnly)
 		}
 		c.mu.Unlock()

@@ -8,6 +8,7 @@ language (`docs/projects-list.md`, Settings), which it doesn't touch.
   `static let` (it would freeze): `static var`. `tr` gives a String, so Markdown in it needs `LocalizedStringKey(tr(...))`. Dates go
   through `Language.shared.dates("dMMM")` or `.locale`, not a formatter of their own. In a big `body` a `tr` with interpolation can
   be too much for the compiler ("unable to type-check"): move it to a property (`Composer.switchTitle`).
+- A text of the app that names the Mac is `trc(...)`: tied to a Linux machine it says "computer" (`Computer`, by `system` in the list). Write "Mac"/"Мак" in it, in any case but the instrumental.
 - The switch is live: `Language` is observed, the views redraw. The choice is the app's own `AppleLanguages`, the same place iOS
   Settings › Hegemon › Language writes, so there's one truth, per device; "System" removes it. What iOS draws itself (Copy, Paste,
   permission questions from `ru.lproj/InfoPlist.strings`) follows from the next launch.

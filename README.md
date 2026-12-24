@@ -33,6 +33,8 @@ hegemon pair         # QR code, nine digits and a hegemon:// link for the app; t
 hegemon devices      # what's connected; `devices rename`, `devices revoke`
 ```
 
+On a Linux machine (x86_64 or arm64, with systemd): `make linux HOST=me@server` on the Mac, then `~/.local/bin/hegemon install` there; what else it needs is in `docs/linux.md`.
+
 Config: `~/.config/hegemon/config.json` (`projects_dir`, default `~/Dev`; `permission_mode`, default
 `auto`; `model`; `relay`, default `wss://hegemon.semenov.ai`). Chats are kept in
 `~/Library/Application Support/hegemon/chats` (deleted ones move to `chats/deleted/`, nothing is

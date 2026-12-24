@@ -12,6 +12,11 @@
 # (ai.semenov.tower) is replaced by it. A `hegemon serve` started by hand (nohup from backend/)
 # is stopped the same way; if the LaunchAgent is installed, it takes over then.
 delay=${1:-2}
+if [ "$(uname)" = Linux ]; then # systemd starts it again (docs/linux.md)
+  sleep "$delay"
+  kill -USR1 "$(systemctl --user show -p MainPID --value hegemon.service)"
+  exit
+fi
 label=ai.semenov.hegemon
 agent="$HOME/Library/LaunchAgents/$label.plist"
 domain="gui/$(id -u)"

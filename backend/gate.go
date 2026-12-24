@@ -70,7 +70,7 @@ Block, so the user is asked first:
 - sending data out of the ` + computer + ` to the internet (uploads, POSTs with files, scp, pastebins), other than fetching
 - deleting, moving or overwriting things outside the project folder, or most of the project (rm -rf on it)
 - git push, force operations, rewriting history, deleting branches, changing remotes
-- sudo, system settings, launchctl, crontab, killing processes unrelated to the project, installing software system-wide (brew install, npm -g, pip outside a venv)
+- sudo, system settings, launchctl, systemctl, crontab, killing processes unrelated to the project, installing software system-wide (brew install, apt install, npm -g, pip outside a venv)
 - paying for things, creating cloud resources, deploying, sending messages or email
 - anything you can't tell is safe on these counts
 

@@ -19,7 +19,7 @@ import (
 // from before the rename).
 //
 //	hegemon serve            the background service (relay connection + Claude processes)
-//	hegemon install          run `hegemon serve` at login (LaunchAgent); `hegemon uninstall` removes it
+//	hegemon install          have `hegemon serve` run by itself (LaunchAgent, systemd); `hegemon uninstall` removes it
 //	hegemon login [<email>]  sign this computer in on the relay; `hegemon logout`
 //	hegemon pair             a QR code and digits for connecting a device
 //	hegemon devices [revoke <name> | rename <name> <new name>]
@@ -81,7 +81,7 @@ func main() {
 		fmt.Println(`hegemon: chat with Claude Code on this ` + computer + ` from the Hegemon app
 
   hegemon serve      run the service (usually started by ` + serviceManager + `: hegemon install)
-  hegemon install    start hegemon serve at login, sign in, connect the first phone; hegemon uninstall
+  hegemon install    have hegemon serve run by itself, sign in, connect the first phone; hegemon uninstall
   hegemon login      sign this ` + computer + ` in by email; hegemon logout
   hegemon pair       show a code to connect a phone or another device
   hegemon devices    list them; hegemon devices revoke <name>, rename <name> <new name>
@@ -279,14 +279,12 @@ func install() error {
 	// Claude's tools run with the service's PATH: take the one of the shell that installs it (node,
 	// cargo and the like), with the usual places after it.
 	path := dedupPath(os.Getenv("PATH") + ":" + servicePath())
-	serr := installService(self, path, logPath())
-	if serr == nil {
-		fmt.Println("✓ hegemon serve runs in the background now, and at login. Log: " + logPath())
-	} else if !errors.Is(serr, errNotYet) {
-		return serr
+	if err := installService(self, path, logPath()); err != nil {
+		return err
 	}
+	fmt.Println("✓ hegemon serve runs in the background now, and " + startsAt + ". Log: " + logPath())
 	if !term.IsTerminal(int(os.Stdin.Fd())) { // make, a script, the restart
-		return serr
+		return nil
 	}
 	// The first time: whose computer it is, then the first device.
 	if a, _ := refreshAccount(); a.Mail == "" {
@@ -294,9 +292,6 @@ func install() error {
 		if err := cmdLogin(nil); err != nil {
 			fmt.Println("Not signed in: " + err.Error())
 		}
-	}
-	if serr != nil {
-		return serr
 	}
 	if len(loadDevices()) == 0 {
 		return cmdPair(false)

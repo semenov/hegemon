@@ -229,8 +229,8 @@ struct AgentsPanel: View {
         return HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(tr("Connect an agent", "Подключите агента")).font(.ui(15.5 * k, .semibold)).foregroundStyle(Theme.text)
-                Text(out.isEmpty ? tr("Claude Code, Codex, OpenCode or Antigravity: it does the work on your Mac.", "Claude Code, Codex, OpenCode или Antigravity: он и работает на вашем Маке.")
-                     : tr("On your Mac, but can't work yet: ", "Есть на Маке, но пока не работает: ") + out.joined(separator: ", "))
+                Text(out.isEmpty ? trc("Claude Code, Codex, OpenCode or Antigravity: it does the work on your Mac.", "Claude Code, Codex, OpenCode или Antigravity: он и работает на вашем Маке.")
+                     : trc("On your Mac, but can't work yet: ", "Есть на Маке, но пока не работает: ") + out.joined(separator: ", "))
                     .font(.ui(13 * k)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
                     .multilineTextAlignment(.leading)
             }
@@ -302,7 +302,7 @@ struct AgentsSheet: View {
                         .accessibilityIdentifier("agents.check")
                     }
                 }
-                Text(here.isEmpty ? tr("They do the work on your Mac. One is enough to begin.", "Они работают на вашем Маке. Для начала хватит одного.")
+                Text(here.isEmpty ? trc("They do the work on your Mac. One is enough to begin.", "Они работают на вашем Маке. Для начала хватит одного.")
                      : tr("They do the work on \(store.mac?.name ?? "your Mac").", "Они работают на \(store.mac?.name ?? "вашем Маке")."))
                     .font(.ui(14)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
                     .padding(.bottom, 4)
@@ -356,7 +356,9 @@ private struct AgentCard: View {
             switch agent.state {
             case .ready: limits
             case .signedOut:
-                step(tr("Sign in: run this in Terminal on the Mac.", "Войдите: выполните это в Терминале на Маке."), signIn)
+                step(linux ? tr("Sign in: run this in a terminal on the computer.", "Войдите: выполните это в терминале на компьютере.")
+                     : tr("Sign in: run this in Terminal on the Mac.", "Войдите: выполните это в Терминале на Маке."), signIn)
+                if linux { note(signInHow) }
                 if agent.engine == .openCode { key }
             case .noPlan:
                 note(tr("Signed in, but without the OpenCode Go subscription, which Hegemon works through.", "Вход есть, но нет подписки OpenCode Go, через которую работает Hegemon."))
@@ -365,14 +367,15 @@ private struct AgentCard: View {
                 note(tr("Google has closed Antigravity to this account. Its words are in the chat where it happened.", "Google закрыл этому аккаунту доступ к Antigravity. Его слова есть в том чате, где это случилось."))
             case .absent:
                 note(about)
-                step(tr("Install: run this in Terminal on the Mac.", "Установите: выполните это в Терминале на Маке."), install.0)
+                step(linux ? tr("Install: run this in a terminal on the computer.", "Установите: выполните это в терминале на компьютере.")
+                     : tr("Install: run this in Terminal on the Mac.", "Установите: выполните это в Терминале на Маке."), install.0)
                 Link(destination: install.1) {
                     Text(tr("How to install", "Как установить")).font(.ui(14, .medium)).foregroundStyle(Theme.link)
                 }
                 if agent.engine == .antigravity { note(Engine.googleKeeps) }
             case .unknown:
                 note(store.agents == nil && store.listLoaded
-                     ? tr("The server on your Mac is from before this check. It shows up here once it restarts.", "На Маке сервер ещё без этой проверки. Она появится здесь, когда он перезапустится.")
+                     ? trc("The server on your Mac is from before this check. It shows up here once it restarts.", "На Маке сервер ещё без этой проверки. Она появится здесь, когда он перезапустится.")
                      : tr("It hasn't answered yet.", "Пока не ответил."))
             }
         }
@@ -437,7 +440,7 @@ private struct AgentCard: View {
     }
 
     private var key: some View {
-        note(tr("Or without the subscription, from an OpenRouter balance: put its key into the file .openrouter_token in your home folder on the Mac.",
+        note(trc("Or without the subscription, from an OpenRouter balance: put its key into the file .openrouter_token in your home folder on the Mac.",
                 "Или без подписки, с баланса OpenRouter: положите его ключ в файл .openrouter_token в домашней папке на Маке."))
     }
 
@@ -463,9 +466,21 @@ private struct AgentCard: View {
     private var signIn: String {
         switch agent.engine {
         case .claude: "claude auth login"
-        case .codex: "codex login"
-        case .openCode: "opencode auth login"
-        case .antigravity: "agy"
+        case .codex: linux ? "codex login --device-auth" : "codex login"
+        case .openCode: linux ? "opencode auth login opencode" : "opencode auth login"
+        case .antigravity: linux ? "agy login --no-browser" : "agy"
+        }
+    }
+
+    private var linux: Bool { Computer.shared.linux }
+
+    /// Without a browser there (docs/linux.md, "Signing the agents in").
+    private var signInHow: String {
+        switch agent.engine {
+        case .claude: tr("The command shows a link: open it on any device, sign in, and paste the code from the page back into the terminal.", "Команда покажет ссылку: откройте её на любом устройстве, войдите и вставьте код со страницы обратно в терминал.")
+        case .codex: tr("The command shows a link and a code: open the link on any device and type the code there. Sign-in by a code may first have to be allowed in ChatGPT's security settings.", "Команда покажет ссылку и код: откройте ссылку на любом устройстве и введите там код. Сначала вход по коду, возможно, придётся разрешить в настройках безопасности ChatGPT.")
+        case .openCode: tr("For the Go subscription pick OpenCode account: it shows a link, open it on any device and sign in.", "Для подписки Go выберите OpenCode account: команда покажет ссылку, откройте её на любом устройстве и войдите.")
+        case .antigravity: tr("The command shows a link: open it on any device, sign in with Google, and paste the code from the page back into the terminal.", "Команда покажет ссылку: откройте её на любом устройстве, войдите в Google и вставьте код со страницы обратно в терминал.")
         }
     }
 

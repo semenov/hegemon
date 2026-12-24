@@ -22,6 +22,7 @@ const (
 	computer       = "Mac"
 	computerKind   = "mac" // for the relay's list and the app's icon
 	serviceManager = "launchd"
+	startsAt       = "at login"
 	whisperInstall = "brew install whisper-cpp"
 )
 
@@ -51,6 +52,9 @@ func systemName() string {
 }
 
 // ---- small services ----
+
+// trashPlace is where a deleted project is to be looked for, "" for the Trash everybody knows.
+func trashPlace() string { return "" }
 
 func moveToTrash(path string) error {
 	if out, err := exec.Command("/usr/bin/trash", path).CombinedOutput(); err != nil {

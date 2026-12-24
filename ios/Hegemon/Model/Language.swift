@@ -74,6 +74,38 @@ func tr(_ english: @autoclosure () -> String, _ russian: @autoclosure () -> Stri
     Language.shared.russian ? russian() : english()
 }
 
+/// The kind of computer the app is tied to, as its server says it (`system` in the list, "mac" from one that doesn't):
+/// kept for the start without a connection.
+@Observable final class Computer {
+    nonisolated(unsafe) static let shared = Computer()
+    private(set) var linux: Bool
+    private static func key(_ mac: String) -> String { "system." + mac }
+
+    private init() { linux = Macs.current.map { Self.isLinux($0.id) } ?? false }
+    private static func isLinux(_ mac: String) -> Bool { UserDefaults.standard.string(forKey: key(mac)) == "linux" }
+
+    func turn(to mac: PairedMac?) { set(mac.map { Self.isLinux($0.id) } ?? false) }
+    func learn(_ system: String, of mac: PairedMac?) {
+        guard let mac else { return }
+        UserDefaults.standard.set(system, forKey: Self.key(mac.id))
+        set(system == "linux")
+    }
+    private func set(_ l: Bool) { if linux != l { linux = l } }
+
+    static func word(_ s: String) -> String {
+        [("Маке", "компьютере"), ("Мака", "компьютера"), ("Маку", "компьютеру"), ("Мак", "компьютер"), ("Mac", "computer")].reduce(s) { s, w in
+            let r = s.replacingOccurrences(of: "\\b\(w.0)\\b", with: w.1, options: .regularExpression)
+            return s.hasPrefix(w.0) ? r.prefix(1).uppercased() + r.dropFirst() : r
+        }
+    }
+}
+
+/// `tr` for a text that names the Mac: tied to a Linux machine it says "computer".
+func trc(_ english: @autoclosure () -> String, _ russian: @autoclosure () -> String) -> String {
+    let s = tr(english(), russian())
+    return Computer.shared.linux ? Computer.word(s) : s
+}
+
 /// "3 задачи": the number with the noun in its form.
 func many(_ n: Int, _ one: String, _ few: String, _ many: String) -> String {
     let d = abs(n) % 10, h = abs(n) % 100

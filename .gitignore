@@ -4,3 +4,4 @@ ios/build/
 ios/*.xcodeproj
 ios/Local.xcconfig
 .DS_Store
+/dist/

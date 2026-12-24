@@ -72,7 +72,7 @@ final class Dictation {
                 }
                 let d = try await store.call("POST", "/api/dictation", body: ["chat": chat ?? ""], timeout: 15)
                 guard let j = try JSONSerialization.jsonObject(with: d) as? [String: Any], let id = j["id"] as? String else {
-                    throw DictationError(errorDescription: tr("The Mac didn't start dictation", "Мак не начал диктовку"))
+                    throw DictationError(errorDescription: trc("The Mac didn't start dictation", "Мак не начал диктовку"))
                 }
                 guard phase != .idle else { // cancelled meanwhile
                     Task { try? await store.call("DELETE", "/api/dictation/\(id)") }

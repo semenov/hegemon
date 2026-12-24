@@ -140,7 +140,7 @@ struct CompactCard: View {
                 }
                 .buttonStyle(.plain)
             } else {
-                Text(tr("\(agent) compacted the conversation; its summary isn't on the Mac.", "\(agent) сжал разговор; пересказа на Маке нет."))
+                Text(trc("\(agent) compacted the conversation; its summary isn't on the Mac.", "\(agent) сжал разговор; пересказа на Маке нет."))
                     .font(.ui(14)).foregroundStyle(Theme.muted)
             }
         }

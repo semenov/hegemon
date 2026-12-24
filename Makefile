@@ -11,4 +11,13 @@ install:
 	ln -sf hegemon $(dir $(BIN))tower
 	@echo "installed $(BIN)"
 
-.PHONY: install
+# The server for Linux, one file with nothing else needed, for both kinds of processor: dist/hegemon-linux-amd64 and -arm64.
+# With HOST=me@server it's also put there, as ~/.local/bin/hegemon (docs/linux.md); a server at work goes over to it by itself.
+linux:
+	cd backend && for a in amd64 arm64; do CGO_ENABLED=0 GOOS=linux GOARCH=$$a go build -trimpath -ldflags="-s -w" -o ../dist/hegemon-linux-$$a . || exit 1; done
+	@ls -lh dist
+ifdef HOST
+	tools/to-linux.sh $(HOST)
+endif
+
+.PHONY: install linux

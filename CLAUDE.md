@@ -20,6 +20,7 @@ changing anything in it**, and search `docs/` when something looks odd: it may b
 - `docs/projects-list.md`: projects, New and the old sketches, tasks in parallel (how many, the project's rules, copies of the project, several repositories), the Planning chat, the list and its search, archive, delete, unread, a chat's task list, moving a task to another chat or a fresh session, the settings.
 - `docs/tasks-plan.md`: where tasks are going (agreed Dec 23), in four steps, and which are done.
 - `docs/friends-plan.md`: Hegemon for the user's friends (Dec 24): what's decided, the sign-in by email and code, what in the code is still tied to one person or the Mac, Linux, the steps, what the user has to decide.
+- `docs/linux.md`: the server on Linux: putting it on a machine, the systemd service, the Trash, pictures, bubblewrap, signing the agents in without a browser, trying it in a virtual machine.
 - `docs/devices.md`: the computer's email, tying a phone by QR code or digits, the list of devices, what the relay keeps, its limits.
 - `docs/engines.md`: OpenCode chats (models paid through OpenRouter) and their gate, Codex chats and tasks, trying them without a login, Antigravity (Google: what its terms allow, what it must not be shown), switching to another agent (with the tasks, after a limit), models, compaction, queued messages, background tasks.
 - `docs/parity.md`: what works with which of the four agents, how it was checked, and what can't be; a new feature gets a line there.
@@ -39,7 +40,7 @@ A few that are easy to break without knowing:
 - Never kill the real `hegemon serve`; it goes over to a new version by itself (below).
 - Live tests of agents and scratch servers take cheap models by themselves (`backend/cheap.go`): Claude Haiku, Codex GPT-6 Luna, OpenCode DeepSeek Flash, Antigravity Gemini Helium (Medium). Haiku doesn't file work as tasks: Sonnet for that. A dear one only for what can't be checked without it, and write why (the user, Dec 24; `docs/testing.md`).
 - Dictation stays on this Mac, for free: no paid speech services, in tests either (`docs/dictation.md`).
-- What only macOS has goes into `backend/platform_darwin.go`, with a stand-in in `platform_linux.go`; in the server's texts "Mac" is the const `computer` (`docs/testing.md`, Linux).
+- What only macOS has goes into `backend/platform_darwin.go`, what only Linux has into `platform_linux.go`, the same names in both; in the server's texts "Mac" is the const `computer` (`docs/testing.md`, Linux).
 - Changing what's appended to Claude's system prompt doesn't reach chats already going: raise `promptRev` (`docs/chat-ui.md`, Quick replies).
 - Keyboard, composer and scroll animations were tuned frame by frame: read `docs/chat-ui.md` first.
 

@@ -14,7 +14,7 @@ import (
 // Archive and delete (the user asked: projects that are done or dead shouldn't stay
 // in the list). Archiving only hides the chat, under "Archived" at the end of the list, and
 // writing to it brings it back. Deleting moves the folder to the Mac's Trash (recoverable with
-// Put Back until it's emptied) and the chat to chats/deleted/.
+// Put Back until it's emptied; Linux: docs/linux.md) and the chat to chats/deleted/.
 
 func archiveChat(id string, body json.RawMessage) (int, any) {
 	c := getChat(id)
@@ -78,6 +78,7 @@ func trashFolder(dir string) error {
 // lost with it (changes git hasn't committed or pushed anywhere).
 type folderInfo struct {
 	Path      string `json:"path"`
+	Trash     string `json:"trash,omitempty"` // where it goes, if not to the system's Trash (a Linux without a desktop)
 	Exists    bool   `json:"exists"`
 	Deletable bool   `json:"deletable"`
 	Bytes     int64  `json:"bytes"`
@@ -99,7 +100,7 @@ func chatFolder(id string) (int, any) {
 }
 
 func dirInfo(dir string) folderInfo {
-	info := folderInfo{Path: tildePath(dir), Deletable: trashable(dir) == nil}
+	info := folderInfo{Path: tildePath(dir), Trash: trashPlace(), Deletable: trashable(dir) == nil}
 	if _, err := os.Stat(dir); err != nil {
 		return info
 	}

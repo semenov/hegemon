@@ -176,7 +176,7 @@ final class AppStore {
         let d = try await call("POST", "/api/uploads", body: ["size": file.data.count], timeout: 20)
         guard let up = try JSONSerialization.jsonObject(with: d) as? [String: Any],
               let id = up["id"] as? String, let url = (up["url"] as? String).flatMap(URL.init(string:)),
-              let token = up["token"] as? String else { throw UploadError(message: tr("The Mac didn't give a place to upload \(file.name)", "Мак не дал места для \(file.name)")) }
+              let token = up["token"] as? String else { throw UploadError(message: trc("The Mac didn't give a place to upload \(file.name)", "Мак не дал места для \(file.name)")) }
         let key = SymmetricKey(size: .bits256)
         let sealed = try ChaChaPoly.seal(file.data, using: key).combined
         var req = URLRequest(url: url, timeoutInterval: 300)
@@ -197,7 +197,7 @@ final class AppStore {
         let (status, resp) = try await conn.request(method, path, body: data, timeout: timeout)
         guard (200..<300).contains(status) else {
             let msg = (try? JSONSerialization.jsonObject(with: resp) as? [String: Any])?["error"] as? String
-            throw StoreError.server(msg.map(ServerText.show) ?? tr("The Mac answered \(status).", "Мак ответил \(status)."))
+            throw StoreError.server(msg.map(ServerText.show) ?? trc("The Mac answered \(status).", "Мак ответил \(status)."))
         }
         return resp
     }
@@ -321,7 +321,7 @@ final class AppStore {
         do {
             return try Coding.decoder.decode(T.self, from: try await call("GET", "/api/tasks/\(what)?" + query.joined(separator: "&")))
         } catch StoreError.server(let e) where e.hasPrefix("no such call") || e.hasPrefix(ServerText.show("no such call: *").dropLast()) { // a server from before Dec 24
-            throw StoreError.server(tr("The history will be here once the server on the Mac goes over to its new version. It does that by itself, when nothing is running.",
+            throw StoreError.server(trc("The history will be here once the server on the Mac goes over to its new version. It does that by itself, when nothing is running.",
                                        "История появится, когда сервер на Маке перейдёт на новую версию. Он сделает это сам, когда ничего не будет работать."))
         }
     }
@@ -502,6 +502,7 @@ final class AppStore {
         stopReconnecting()
         connection = .connecting
         mac = m
+        Computer.shared.turn(to: m)
         chats = []
         macList = nil
         taskDays = nil
@@ -530,6 +531,7 @@ final class AppStore {
         listenTask?.cancel()
         stopReconnecting()
         self.mac = nil
+        Computer.shared.turn(to: nil)
         chats = []
         macList = nil
         forgetLimits()
@@ -555,6 +557,7 @@ final class AppStore {
             macList = (l.rev ?? 0, l.chats, l.tasks ?? [])
             show(chats: l.chats, tasks: l.tasks ?? [])
             show(limits: l.limits, balance: l.balance, codex: l.codex, antigravity: l.antigravity, models: l.models)
+            if let s = l.system { Computer.shared.learn(s, of: mac) }
             if l.agents != agents { withAnimation(listLoaded ? .snappy : nil) { agents = l.agents } }
             show(go: l.go)
             if l.start != startsOn { startsOn = l.start }
@@ -903,7 +906,7 @@ final class ChatModel: Identifiable {
             let data = try await store.call("GET", path, timeout: 40)
             guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                   let b = (json["data"] as? String).flatMap({ Data(base64Encoded: $0) }) else {
-                throw AppStore.StoreError.server(tr("The Mac sent no picture", "Мак не прислал картинку"))
+                throw AppStore.StoreError.server(trc("The Mac sent no picture", "Мак не прислал картинку"))
             }
             bytes = b
         }
@@ -936,7 +939,7 @@ final class ChatModel: Identifiable {
               let url = (ref["url"] as? String).flatMap(URL.init(string:)),
               let token = ref["token"] as? String,
               let key = (ref["key"] as? String).flatMap({ Data(base64Encoded: $0) }),
-              let name = ref["name"] as? String else { throw AppStore.StoreError.server(tr("The Mac sent no file", "Мак не прислал файл")) }
+              let name = ref["name"] as? String else { throw AppStore.StoreError.server(trc("The Mac sent no file", "Мак не прислал файл")) }
         var req = URLRequest(url: url, timeoutInterval: 300)
         req.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
         let (sealed, resp) = try await URLSession.shared.data(for: req)

@@ -521,6 +521,8 @@ struct Project: Codable, Identifiable, Equatable, Sendable {
 /// A chat's folder, for the delete confirmation (archive.go on the Mac).
 struct FolderInfo: Codable, Equatable, Sendable {
     var path: String
+    /// Where it goes on a computer without a Trash of the system's; nil: there's one.
+    var trash: String?
     var exists: Bool
     var deletable: Bool
     var bytes: Int64
@@ -530,7 +532,7 @@ struct FolderInfo: Codable, Equatable, Sendable {
     var noRemote: Bool?
 
     enum CodingKeys: String, CodingKey {
-        case path, exists, deletable, bytes, git, changed, unpushed
+        case path, trash, exists, deletable, bytes, git, changed, unpushed
         case noRemote = "no_remote"
     }
 }
@@ -616,7 +618,7 @@ struct CodexLimits: Codable, Equatable, Sendable {
 
 /// Pushed by the Mac.
 struct PushHeader: Decodable { let t: String; let chat: String? }
-struct ListPush: Decodable { let chats: [ChatSummary]; let limits: Limits?; let balance: Balance?; let codex: CodexLimits?; let go: CodexLimits?; let antigravity: CodexLimits?; let agents: [AgentInfo]?; let models: String?; let settings: ServerSettings?; let start: StartsOn?; let moves: [Move]?; let tasks: [TaskRow]?
+struct ListPush: Decodable { let chats: [ChatSummary]; let limits: Limits?; let balance: Balance?; let codex: CodexLimits?; let go: CodexLimits?; let antigravity: CodexLimits?; let agents: [AgentInfo]?; let system: String?; let models: String?; let settings: ServerSettings?; let start: StartsOn?; let moves: [Move]?; let tasks: [TaskRow]?
     /// Numbers what the Mac sent, for the changes that follow (`ListChange`); nil from a server before Dec 24.
     let rev: Int?
 }

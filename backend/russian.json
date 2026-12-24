@@ -45,8 +45,6 @@
  "the file doesn't decrypt": "файл не расшифровывается",
  "bad file reference": "неверная ссылка на файл",
  "couldn't move * to the Trash: *": "не удалось убрать * в Корзину: *",
- "Hegemon can't do that on Linux yet": "на Linux Hegemon этого пока не умеет",
- "* has to be converted to be shown: *": "* не показать без преобразования: *",
  "* isn't a picture the Mac can read (*)": "*: такую картинку Мак прочитать не может (*)",
  "* isn't a picture the computer can read (*)": "*: такую картинку компьютер прочитать не может (*)",
  "task needed": "не указана задача",

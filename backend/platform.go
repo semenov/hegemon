@@ -1,7 +1,6 @@
 package main
 
 import (
-	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -9,25 +8,21 @@ import (
 )
 
 // What the server needs of the operating system is in platform_darwin.go, and the same names again in
-// platform_linux.go (the user, Dec 24: "group the things tied to the Mac", so that a Linux version is easy
-// later). Linux isn't done: it builds, starts and answers, and what isn't there yet either says so
-// (errNotYet) or is switched off. What's left of it: docs/friends-plan.md. A file for one system only is
+// platform_linux.go (the user, Dec 24: "group the things tied to the Mac"; Linux: docs/linux.md). A file for one system only is
 // named _darwin or _linux; new code that needs macOS goes there too, TestPlatformKept looks after that.
 //
 // Each has:
 //
-//	computer, computerKind, serviceManager,
+//	computer, computerKind, serviceManager, startsAt,
 //	whisperInstall                               words for texts
 //	foldersPrompt, searchRefused                 the folders the system guards, "" if it doesn't
 //	usualPath, packagesBin, buildCaches          where programs and their files are
 //	stateHome, logsDir, systemName               the state, the log, the computer's name
-//	moveToTrash, stayAwake, toJPEG               small services
+//	moveToTrash, trashPlace, stayAwake, toJPEG   small services
 //	copyTree, processEnvs, codePrint             files and processes
 //	trySandbox, sandboxed                        a program that can't write in some folders
 //	installService, uninstallService, ownService,
 //	serviceJob, registerService, servicesNaming  who starts us, at login and after an update
-
-var errNotYet = errors.New("Hegemon can't do that on Linux yet")
 
 // foldersGuarded: a command that walks the home folder would have the system ask the user (folders.go).
 const foldersGuarded = foldersPrompt != ""

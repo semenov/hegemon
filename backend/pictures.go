@@ -4,7 +4,6 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -88,9 +87,7 @@ func preparePicture(path string) ([]byte, error) {
 	tmp.Close()
 	defer os.Remove(tmp.Name())
 	for _, side := range []string{"2560", "1600"} {
-		if err := toJPEG(path, tmp.Name(), side); errors.Is(err, errNotYet) {
-			return nil, fmt.Errorf("%s has to be converted to be shown: %w", filepath.Base(path), err)
-		} else if err != nil {
+		if err := toJPEG(path, tmp.Name(), side); err != nil {
 			return nil, fmt.Errorf("%s isn't a picture the "+computer+" can read (%w)", filepath.Base(path), err)
 		}
 		if data, err = os.ReadFile(tmp.Name()); err == nil && len(data) <= maxPicture {

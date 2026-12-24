@@ -1,15 +1,39 @@
 package main
 
 import (
+	"bufio"
+	"bytes"
 	"cmp"
+	"context"
+	"encoding/binary"
+	"errors"
 	"fmt"
+	"image"
+	"image/color"
+	_ "image/gif"
+	"image/jpeg"
+	_ "image/png"
+	"log"
+	"net/url"
 	"os"
 	"os/exec"
+	"os/user"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
+	"sync"
+	"syscall"
+	"time"
+
+	"github.com/gen2brain/h265/heic"
+	_ "golang.org/x/image/bmp"
+	"golang.org/x/image/draw"
+	_ "golang.org/x/image/tiff"
+	_ "golang.org/x/image/webp"
 )
 
-// Linux, as far as it goes: what each is for, platform.go; what's left, docs/friends-plan.md.
+// All that ties the server to Linux; what each is for: platform.go, why it's so: docs/linux.md.
 
 // ---- words ----
 
@@ -17,6 +41,7 @@ const (
 	computer       = "computer"
 	computerKind   = "linux" // for the relay's list and the app's icon
 	serviceManager = "systemd"
+	startsAt       = "from the computer's start"
 	whisperInstall = "build whisper.cpp"
 )
 
@@ -43,13 +68,335 @@ func logsDir() string { return stateHome() }
 
 func systemName() string { return "" } // the host's name does
 
-// ---- small services ----
+// ---- the Trash ----
 
-func moveToTrash(string) error { return errNotYet }
+func dataHome() string {
+	return cmp.Or(os.Getenv("XDG_DATA_HOME"), filepath.Join(homeDir, ".local", "share"))
+}
 
-func stayAwake() (stop func(), err error) { return func() {}, nil } // a server doesn't fall asleep; a laptop will
+// ownTrash is where deleted projects go on a machine without a desktop. Nothing empties it.
+func ownTrash() string { return filepath.Join(stateDir, "trash") }
 
-func toJPEG(from, to, side string) error { return errNotYet }
+// hasDesktop: there's a desktop, so somebody sees its Trash and can restore from it.
+func hasDesktop() bool {
+	if isDir(filepath.Join(dataHome(), "Trash")) {
+		return true
+	}
+	for _, d := range []string{"/usr/share/xsessions", "/usr/share/wayland-sessions"} {
+		if files, _ := os.ReadDir(d); len(files) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+func trashPlace() string {
+	if hasDesktop() {
+		return ""
+	}
+	return tildePath(ownTrash())
+}
+
+func moveToTrash(path string) error {
+	path, err := filepath.Abs(path)
+	if err != nil {
+		return err
+	}
+	if !hasDesktop() {
+		if err := os.MkdirAll(ownTrash(), 0o700); err != nil {
+			return err
+		}
+		// The time says when, and keeps two of one name apart.
+		base := filepath.Join(ownTrash(), filepath.Base(path)+"-"+time.Now().Format("20060102-150405"))
+		to := base
+		for n := 2; ; n++ {
+			if _, err := os.Lstat(to); os.IsNotExist(err) {
+				return moveAcross(path, to)
+			}
+			to = fmt.Sprintf("%s-%d", base, n)
+		}
+	}
+	// freedesktop.org's Trash: a note of where it was, then the thing itself under the same name.
+	files, info := filepath.Join(dataHome(), "Trash", "files"), filepath.Join(dataHome(), "Trash", "info")
+	for _, d := range []string{files, info} {
+		if err := os.MkdirAll(d, 0o700); err != nil {
+			return err
+		}
+	}
+	name := filepath.Base(path)
+	for n := 2; ; n++ {
+		note := filepath.Join(info, name+".trashinfo")
+		f, err := os.OpenFile(note, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+		if err != nil && !os.IsExist(err) {
+			return err
+		}
+		if err == nil {
+			_, err = fmt.Fprintf(f, "[Trash Info]\nPath=%s\nDeletionDate=%s\n", (&url.URL{Path: path}).EscapedPath(), time.Now().Format("2006-01-02T15:04:05"))
+			err = errors.Join(err, f.Close())
+			to := filepath.Join(files, name)
+			if _, there := os.Lstat(to); err == nil && os.IsNotExist(there) {
+				if err = moveAcross(path, to); err == nil {
+					return nil
+				}
+			}
+			if _, there := os.Lstat(to); err != nil {
+				if os.IsNotExist(there) {
+					os.Remove(note)
+				}
+				return err
+			}
+			os.Remove(note) // something without a note has that name
+		}
+		name = fmt.Sprintf("%s.%d", filepath.Base(path), n)
+	}
+}
+
+// moveAcross renames; to another disk mv copies it all first, and only then removes it here.
+func moveAcross(from, to string) error {
+	err := os.Rename(from, to)
+	if !errors.Is(err, syscall.EXDEV) {
+		return err
+	}
+	if out, err := exec.Command("mv", "-T", "--", from, to).CombinedOutput(); err != nil {
+		return fmt.Errorf("%v: %s", err, lastLines(strings.TrimSpace(string(out)), 1))
+	}
+	return nil
+}
+
+// ---- staying awake ----
+
+var awakeRefused sync.Once // said in the log once
+
+// stayAwake holds a laptop from falling asleep by itself until stop, or until we end (its stdin closes then). A closed
+// lid still puts it to sleep. The system may allow it only to somebody at the screen; a server doesn't sleep anyway.
+func stayAwake() (stop func(), err error) {
+	for _, what := range []string{"idle:sleep", "idle"} {
+		if stop, err = inhibit(what); err == nil {
+			return stop, nil
+		}
+	}
+	awakeRefused.Do(func() { log.Printf("the computer may fall asleep during work: %v", err) })
+	return func() {}, nil
+}
+
+func inhibit(what string) (stop func(), err error) {
+	cmd := exec.Command("systemd-inhibit", "--what="+what, "--who=Hegemon", "--why=Tasks are being done", "sh", "-c", "echo held; exec cat")
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	var said bytes.Buffer
+	cmd.Stderr = &said
+	in, err := cmd.StdinPipe()
+	if err != nil {
+		return nil, err
+	}
+	out, err := cmd.StdoutPipe()
+	if err != nil {
+		return nil, err
+	}
+	if err := cmd.Start(); err != nil {
+		return nil, err
+	}
+	end := func() { in.Close(); syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL); cmd.Wait() }
+	late := time.AfterFunc(10*time.Second, func() { syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) })
+	line, _ := bufio.NewReader(out).ReadString('\n')
+	if !late.Stop() || line != "held\n" {
+		end()
+		return nil, fmt.Errorf("systemd-inhibit: %s", cmp.Or(lastLines(strings.TrimSpace(said.String()), 1), "no answer"))
+	}
+	return end, nil
+}
+
+// ---- pictures ----
+
+// maxPixels: a decoded pixel takes 4 bytes and more, and a server may be small. A phone's largest photo has 48 million.
+const maxPixels = 120_000_000
+
+// The conversion runs in a process of its own, our program again: a broken picture may bring down only that, and its
+// memory goes back at once.
+const pictureCommand = "convert-picture"
+
+func init() {
+	if len(os.Args) == 5 && os.Args[1] == pictureCommand {
+		if err := convertPicture(os.Args[2], os.Args[3], os.Args[4]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		os.Exit(0)
+	}
+}
+
+var converting sync.Mutex // one at a time
+
+// toJPEG writes a picture as a JPEG at most side pixels on a side: HEIC, TIFF, BMP, WebP, PNG, GIF, JPEG.
+func toJPEG(from, to, side string) error {
+	converting.Lock()
+	defer converting.Unlock()
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	// Not by its path: a new version may be there already.
+	out, err := exec.CommandContext(ctx, "/proc/self/exe", pictureCommand, from, to, side).CombinedOutput()
+	if ctx.Err() != nil {
+		return errors.New("it took over a minute")
+	}
+	if err != nil {
+		first, _, _ := strings.Cut(strings.TrimSpace(string(out)), "\n")
+		return errors.New(cmp.Or(clip(first, 200), err.Error()))
+	}
+	return nil
+}
+
+func convertPicture(from, to, side string) error {
+	most, err := strconv.Atoi(side)
+	if err != nil {
+		return err
+	}
+	data, err := os.ReadFile(from)
+	if err != nil {
+		return err
+	}
+	size, kind, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil {
+		return err
+	}
+	if size.Width < 1 || size.Height < 1 || size.Width > maxPixels/size.Height {
+		return fmt.Errorf("%d×%d pixels are too many", size.Width, size.Height)
+	}
+	var img image.Image
+	var profile []byte
+	turn := 1
+	if kind == "heic" || kind == "heif" { // it turns them itself
+		var ci heic.ColorInfo
+		img, ci, err = heic.DecodeColor(bytes.NewReader(data), heic.Options{AutoRotate: true})
+		profile = ci.ICCP
+	} else {
+		img, _, err = image.Decode(bytes.NewReader(data))
+		turn, profile = pictureNotes(data)
+	}
+	if err != nil {
+		return err
+	}
+	b := img.Bounds()
+	w, h := b.Dx(), b.Dy()
+	if long := max(w, h); long > most {
+		w, h = max(1, w*most/long), max(1, h*most/long)
+	}
+	small := image.NewRGBA(image.Rect(0, 0, w, h))
+	draw.Draw(small, small.Bounds(), image.NewUniform(color.White), image.Point{}, draw.Src)
+	draw.BiLinear.Scale(small, small.Bounds(), img, b, draw.Over, nil)
+	var out bytes.Buffer
+	if err := jpeg.Encode(&out, turned(small, turn), &jpeg.Options{Quality: 80}); err != nil {
+		return err
+	}
+	return os.WriteFile(to, withProfile(out.Bytes(), profile), 0o600)
+}
+
+// turned is the picture as EXIF's orientation (1 to 8) says it's to be looked at.
+func turned(m *image.RGBA, how int) *image.RGBA {
+	if how < 2 || how > 8 {
+		return m
+	}
+	w, h := m.Rect.Dx(), m.Rect.Dy()
+	size := image.Rect(0, 0, w, h)
+	if how >= 5 {
+		size = image.Rect(0, 0, h, w)
+	}
+	out := image.NewRGBA(size)
+	for y := range h {
+		for x := range w {
+			tx, ty := x, y
+			switch how {
+			case 2:
+				tx = w - 1 - x
+			case 3:
+				tx, ty = w-1-x, h-1-y
+			case 4:
+				ty = h - 1 - y
+			case 5:
+				tx, ty = y, x
+			case 6:
+				tx, ty = h-1-y, x
+			case 7:
+				tx, ty = h-1-y, w-1-x
+			case 8:
+				tx, ty = y, w-1-x
+			}
+			out.SetRGBA(tx, ty, m.RGBAAt(x, y))
+		}
+	}
+	return out
+}
+
+const iccMark = "ICC_PROFILE\x00"
+
+// pictureNotes finds in a JPEG or a TIFF how it's turned and, in a JPEG, its colours' profile.
+func pictureNotes(data []byte) (turn int, profile []byte) {
+	if !bytes.HasPrefix(data, []byte{0xff, 0xd8}) {
+		return tiffTurn(data), nil
+	}
+	turn = 1
+	for at := 2; at+4 <= len(data) && data[at] == 0xff && data[at+1] != 0xda; {
+		n := int(binary.BigEndian.Uint16(data[at+2:]))
+		if n < 2 || at+2+n > len(data) {
+			break
+		}
+		part := data[at+4 : at+2+n]
+		switch {
+		case data[at+1] == 0xe1 && bytes.HasPrefix(part, []byte("Exif\x00\x00")):
+			turn = tiffTurn(part[6:])
+		case data[at+1] == 0xe2 && bytes.HasPrefix(part, []byte(iccMark)) && len(part) > len(iccMark)+2:
+			profile = append(profile, part[len(iccMark)+2:]...)
+		}
+		at += 2 + n
+	}
+	return turn, profile
+}
+
+// tiffTurn is the orientation in the first list of tags of a TIFF, which EXIF is too.
+func tiffTurn(data []byte) int {
+	var order binary.ByteOrder = binary.LittleEndian
+	switch {
+	case bytes.HasPrefix(data, []byte("MM\x00*")):
+		order = binary.BigEndian
+	case !bytes.HasPrefix(data, []byte("II*\x00")):
+		return 1
+	}
+	if len(data) < 8 {
+		return 1
+	}
+	at := int64(order.Uint32(data[4:]))
+	if at+2 > int64(len(data)) {
+		return 1
+	}
+	for n := range int64(order.Uint16(data[at:])) {
+		tag := at + 2 + n*12
+		if tag+12 > int64(len(data)) {
+			break
+		}
+		if order.Uint16(data[tag:]) == 0x112 {
+			return int(order.Uint16(data[tag+8:]))
+		}
+	}
+	return 1
+}
+
+// withProfile puts the colours' profile into a JPEG: an iPhone's photos have wider colours than are taken for granted.
+func withProfile(pic, profile []byte) []byte {
+	const most = 65000
+	parts := (len(profile) + most - 1) / most
+	if parts == 0 || parts > 255 {
+		return pic
+	}
+	out := bytes.NewBuffer(append([]byte{}, pic[:2]...))
+	for i := range parts {
+		p := profile[i*most : min(len(profile), (i+1)*most)]
+		out.Write([]byte{0xff, 0xe2})
+		binary.Write(out, binary.BigEndian, uint16(2+len(iccMark)+2+len(p)))
+		out.WriteString(iccMark)
+		out.Write([]byte{byte(i + 1), byte(parts)})
+		out.Write(p)
+	}
+	out.Write(pic[2:])
+	return out.Bytes()
+}
 
 // ---- files and processes ----
 
@@ -73,24 +420,213 @@ func processEnvs() (string, error) {
 
 func codePrint(path string) (string, error) { return fileHash(path) }
 
-// ---- the sandbox: without it tasks that change nothing take turns with the others ----
+// ---- the sandbox: bubblewrap (lanes.go) ----
 
-func trySandbox() error { return errNotYet }
-
-func sandboxed([]string, string, []string) (string, []string, error) { return "", nil, errNotYet }
-
-// ---- the service: started by hand, and not by itself onto a new version ----
-
-func installService(self, path, logPath string) error {
-	return fmt.Errorf("%w: have `%s serve` started some other way, by a systemd unit of your own for one", errNotYet, self)
+// trySandbox: whether bubblewrap is there, may work (Ubuntu since 24.04 forbids it by itself, docs/linux.md), and does
+// close a folder.
+func trySandbox() error {
+	dir, err := os.MkdirTemp("", "hegemon-sandbox")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(dir)
+	closed := filepath.Join(dir, "closed")
+	if err := os.Mkdir(closed, 0o700); err != nil {
+		return err
+	}
+	bin, args, err := sandboxed([]string{closed}, "/bin/sh", []string{"-c", `echo x > "$0/open" && ! (echo x > "$0/closed/f") 2>/dev/null`, dir})
+	if err != nil {
+		return err
+	}
+	if out, err := exec.Command(bin, args...).CombinedOutput(); err != nil {
+		return fmt.Errorf("bubblewrap: %v: %s", err, lastLines(strings.TrimSpace(string(out)), 1))
+	}
+	return nil
 }
 
-func uninstallService() error { return errNotYet }
+// sandboxed is the command run so that it can write nothing in these folders, given by their real paths: it sees the
+// whole system as it is, with them mounted read-only. Landlock wouldn't do: it can only allow folders, and a new file right in
+// the home folder, which Claude Code makes, can't be allowed without allowing all that's in it.
+func sandboxed(dirs []string, bin string, args []string) (string, []string, error) {
+	bwrap, err := exec.LookPath("bwrap")
+	if err != nil {
+		return "", nil, errors.New("bubblewrap isn't installed")
+	}
+	a := []string{"--dev-bind", "/", "/", "--die-with-parent"}
+	for _, d := range dirs {
+		if err := os.MkdirAll(d, 0o755); err != nil { // the copies' folder, before the first one: it can't be closed later
+			return "", nil, err
+		}
+		a = append(a, "--ro-bind", d, d)
+	}
+	return bwrap, append(append(a, "--", bin), args...), nil
+}
 
-func ownService() string { return "" }
+// ---- the service: systemd's, of the user's own ----
 
-func serviceJob(label string) (pid int, file string) { return 0, "" }
+const unitName = "hegemon.service"
 
-func registerService(label, file string) error { return errNotYet }
+func userUnits() string {
+	return filepath.Join(cmp.Or(os.Getenv("XDG_CONFIG_HOME"), filepath.Join(homeDir, ".config")), "systemd", "user")
+}
 
-func servicesNaming(dir string) string { return "" }
+func unitPath() string { return filepath.Join(userUnits(), unitName) }
+
+func runtimeDir() string {
+	return cmp.Or(os.Getenv("XDG_RUNTIME_DIR"), "/run/user/"+strconv.Itoa(os.Getuid()))
+}
+
+// userctl asks the user's own systemd; without a login of theirs (su, a script) its place isn't in the environment.
+func userctl(args ...string) (string, error) {
+	cmd := exec.Command("systemctl", append([]string{"--user"}, args...)...)
+	cmd.Env = append(os.Environ(), "XDG_RUNTIME_DIR="+runtimeDir())
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return string(out), fmt.Errorf("systemctl %s: %v %s", args[0], err, strings.TrimSpace(string(out)))
+	}
+	return string(out), nil
+}
+
+// unitText is the service. Why each line: docs/linux.md.
+func unitText(self, path, logPath string) string {
+	percent := strings.NewReplacer("%", "%%")
+	quote := strings.NewReplacer(`\`, `\\`, `"`, `\"`, "%", "%%")
+	return fmt.Sprintf(`# Written by "hegemon install".
+[Unit]
+Description=Hegemon: chats and tasks of coding agents
+StartLimitIntervalSec=0
+
+[Service]
+Type=exec
+ExecStart="%s" serve
+Environment="PATH=%s"
+StandardOutput=append:%s
+StandardError=inherit
+Restart=always
+RestartSec=1
+KillMode=process
+TimeoutStopSec=30
+OOMPolicy=continue
+TasksMax=infinity
+
+[Install]
+WantedBy=default.target
+`, strings.ReplaceAll(quote.Replace(self), "$", "$$"), quote.Replace(path), percent.Replace(logPath))
+}
+
+// installService has `<self> serve` run in the background now, from the computer's start, whether the user is logged in or
+// not, and again whenever it ends.
+func installService(self, path, logPath string) error {
+	if !isDir("/run/systemd/system") {
+		return errors.New("this system isn't run by systemd: have `hegemon serve` started some way of your own, then `hegemon login` and `hegemon pair`")
+	}
+	u, err := user.Current()
+	if err != nil {
+		return err
+	}
+	// The user's systemd starts with the computer, and doesn't end with the last login.
+	linger := isFile(filepath.Join("/var/lib/systemd/linger", u.Username))
+	if !linger {
+		out, err := exec.Command("loginctl", "--no-ask-password", "enable-linger").CombinedOutput()
+		if linger = err == nil; !linger {
+			log.Printf("loginctl enable-linger: %v %s", err, strings.TrimSpace(string(out)))
+		}
+	}
+	for range 50 { // it may be just starting
+		if _, err := os.Stat(filepath.Join(runtimeDir(), "systemd", "private")); err == nil {
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	os.MkdirAll(filepath.Dir(logPath), 0o755)
+	if err := os.MkdirAll(userUnits(), 0o755); err != nil {
+		return err
+	}
+	if err := os.WriteFile(unitPath(), []byte(unitText(self, path, logPath)), 0o644); err != nil {
+		return err
+	}
+	if err := registerService(unitName, unitPath()); err != nil {
+		return err
+	}
+	if !linger {
+		fmt.Printf("! It ends when you log out, and doesn't start with the computer, until this is run once:\n\n      sudo loginctl enable-linger %s\n\n", u.Username)
+	}
+	if err := trySandbox(); err != nil {
+		fmt.Printf("! Tasks that only look into something take turns with the others: %v. What to do: docs/linux.md, Bubblewrap\n", err)
+	}
+	return nil
+}
+
+func uninstallService() error {
+	if !isFile(unitPath()) {
+		return nil
+	}
+	if _, err := userctl("disable", "--now", unitName); err != nil {
+		return err
+	}
+	os.Remove(unitPath())
+	_, err := userctl("daemon-reload")
+	return err
+}
+
+// ownService is the unit this process is, "" if systemd doesn't run it: what a chat runs is in the same group of
+// processes, but isn't its main one.
+func ownService() string {
+	data, _ := os.ReadFile("/proc/self/cgroup")
+	unit := unitOf(string(data))
+	if unit == "" {
+		return ""
+	}
+	if pid, _ := serviceJob(unit); pid != os.Getpid() {
+		return ""
+	}
+	return unit
+}
+
+// unitOf is the innermost service in /proc/<pid>/cgroup, unless it's the user's systemd itself.
+func unitOf(cgroup string) string {
+	for _, l := range strings.Split(cgroup, "\n") {
+		if name := filepath.Base(l); strings.HasSuffix(name, ".service") && !strings.HasPrefix(name, "user@") {
+			return name
+		}
+	}
+	return ""
+}
+
+func serviceJob(label string) (pid int, file string) {
+	out, _ := userctl("show", "-p", "MainPID", "-p", "FragmentPath", label)
+	for _, l := range strings.Split(out, "\n") {
+		switch k, v, _ := strings.Cut(l, "="); k {
+		case "MainPID":
+			pid, _ = strconv.Atoi(v)
+		case "FragmentPath":
+			file = v
+		}
+	}
+	return pid, file
+}
+
+// registerService has systemd read the unit's file again and start it anew.
+func registerService(label, file string) error {
+	if _, err := userctl("daemon-reload"); err != nil {
+		return err
+	}
+	if _, err := userctl("enable", label); err != nil {
+		return err
+	}
+	userctl("reset-failed", label)
+	_, err := userctl("restart", label)
+	return err
+}
+
+// servicesNaming is the user's unit that names this folder or something in it, "" if none does.
+func servicesNaming(dir string) string {
+	names := regexp.MustCompile("(" + regexp.QuoteMeta(dir) + "|" + regexp.QuoteMeta(strings.Replace(dir, homeDir, "%h", 1)) + `)(/|\s|"|'|$)`)
+	units, _ := filepath.Glob(filepath.Join(userUnits(), "*.service"))
+	for _, u := range units {
+		if data, err := os.ReadFile(u); err == nil && names.Match(data) {
+			return strings.TrimSuffix(filepath.Base(u), ".service")
+		}
+	}
+	return ""
+}

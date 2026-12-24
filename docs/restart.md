@@ -33,6 +33,7 @@ starts working by itself once nothing is at work. `backend/update.go`; tests `Te
   in that second is left unanswered, and the app sends it again 2 s later (the gap is 1-2 s). Messages have a `client_id`, so not twice.
 - **launchd refusing the new file** (docs/testing.md, Dec 23): `hegemon revive`, left behind by the old server, registers the job again if
   no new server is there in 30 s.
+- **On Linux** the same, with systemd in launchd's place (`KillMode=process`, or the reviver would die with the old server): `docs/linux.md`. A new file comes by `make linux HOST=...`.
 - Scratch servers (`TOWER_STATE`) don't, unless `TOWER_SELF_RESTART=1`. To try it whole: a launchd job of its own label with those in
   its plist, `projects_dir` and `relay` of its own, a stand-in `claude` first in PATH, builds that differ by `go build -tags v2`.
 - By hand, when the user doesn't want to wait: `tools/restart-serve.sh`, detached. Below.

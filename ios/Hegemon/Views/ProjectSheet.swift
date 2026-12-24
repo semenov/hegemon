@@ -118,7 +118,7 @@ struct ProjectSheet: View {
                 .accessibilityIdentifier("project.delete")
                 // On the button, not the panel: iOS 26 shows it as a popover pointing at what it's on.
                 .confirmationDialog(tr("Delete \(name)?", "Удалить \(name)?"), isPresented: $confirmDelete, titleVisibility: .visible) {
-                    Button(folder?.exists == true && folder?.deletable == true ? tr("Move to Trash", "В Корзину") : tr("Delete", "Удалить"), role: .destructive) {
+                    Button(folder?.exists == true && folder?.deletable == true ? SessionSheet.trashWord(folder) : tr("Delete", "Удалить"), role: .destructive) {
                         Task {
                             if let e = await store.deleteProject(name) { error = e } else { done(nil) }
                         }

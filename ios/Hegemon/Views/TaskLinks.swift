@@ -234,7 +234,7 @@ private struct TaskLinkOpener: ViewModifier {
             case .failure(let e):
                 problem = ActionError(title: tr("Couldn't open \(key)", "Не удалось открыть \(key)"), message: e.localizedDescription)
             case .success(nil):
-                problem = ActionError(title: tr("No task \(key)", "Задачи \(key) нет"), message: tr("It was deleted, or it's from another Mac.", "Её удалили, или она с другого Мака."))
+                problem = ActionError(title: tr("No task \(key)", "Задачи \(key) нет"), message: trc("It was deleted, or it's from another Mac.", "Её удалили, или она с другого Мака."))
             case .success(let t?):
                 guard t.todo.id != current else { return }
                 guard let id = t.chat else {
