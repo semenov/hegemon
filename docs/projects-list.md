@@ -6,12 +6,18 @@
   assumptions: a project may have several git repositories, or none.
 - **There are only projects** (the user, Dec 24: "I don't like that sketches and projects behave differently... it's a complication").
   New starts one from its first message, no name asked (`backend/names.go`, `startNamed`): the folder in ~/Dev is named by DeepSeek
-  Flash on OpenRouter (~1 s, $0.00005; 1-3 English words, `mac-cpu-usage`; the user asked, Dec 11), a taken name gets -2; with no text or
-  no answer an adjective and an animal, purple-unicorn. `TOWER_NAME_LIVE=1 go test -run TestNameLive -v` asks for a few. The first message
+  Flash (~1 s; 1-3 English words, `mac-cpu-usage`; the user asked, Dec 11), a taken name gets -2; with no text, no connection or
+  no answer in 6 s an adjective and an animal, purple-unicorn. **Our server asks the model** (hgm-ea3jg2, below). The first message
   brings a note (`newProjectNote`): the folder is new and empty, findings go to NOTES.md, ask before killing things on the Mac; that's what
   was worth keeping of `~/Sketches/CLAUDE.md`. In the API it's still `"idea": true` in `POST /api/chats` (older apps and servers).
   Any chat can be renamed from its panel (`POST /api/chats/:id/rename`): its folder and Claude's files (`~/.claude/projects/<real path,
   non-alphanumerics as ->`) move, so the conversation goes on, on every engine (OpenCode since hgm-u5tgxu).
+- The name comes from the relay (the user, Dec 24: "for now let's move this to the server, and then probably redo it with the agent"): friends have no OpenRouter key.
+  `POST /v1/computer/name` (`relay/names.go`), signed as the computer's other requests, only for a computer connected at that moment. The prompt is the relay's, the answer is
+  cut to a folder's name, so it's no way to the model. **It's the one thing of a chat the relay sees in the clear**: at most 600 characters of the first message (2,000 before),
+  not kept, not logged, the name neither; OpenRouter is told `data_collection: deny`. Said on the relay's page, in the README and in the app's email screen: change those with it.
+  Limits: 20 and then one in 3 min for a computer, 40 and one in 2 min for a network, 200 and one in 10 s for all. Who is asked is one variable, `askForName` in `backend/names.go`: that's
+  what the agent will replace. The key: `docs/credentials.md`. The relay's `OPENROUTER_URL` is a stand-in's (`tools/openrouter-mock.py`); `NAME_LIVE=1 OPENROUTER_KEY=… go test -run TestNameLive -v` in `relay/` asks the real model.
 - Sketches, until Dec 24: chats with no project yet, in `~/Sketches/<name>`, where work was done in the chat instead of as tasks
   (`meta.Idea`, `idea/<name>` in folders.json and the tasks). `moveSketches` (`backend/sketches.go`) makes what is left of them projects at each
   start of the server, in `serve` only (`hegemon chats` may run beside the server):

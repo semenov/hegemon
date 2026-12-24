@@ -1,8 +1,11 @@
 package main
 
 import (
-	"os"
+	"errors"
+	"slices"
+	"strings"
 	"testing"
+	"time"
 )
 
 func TestCleanName(t *testing.T) {
@@ -19,17 +22,41 @@ func TestCleanName(t *testing.T) {
 	}
 }
 
-// TOWER_NAME_LIVE=1 go test -run TestNameLive -v asks DeepSeek for a few names.
-func TestNameLive(t *testing.T) {
-	if os.Getenv("TOWER_NAME_LIVE") == "" {
-		t.Skip("TOWER_NAME_LIVE=1")
+// What's asked for a name gets the start of the message and no more; any trouble gives a made-up name.
+func TestProjectName(t *testing.T) {
+	was := askForName
+	defer func() { askForName = was }()
+	var asked []string
+	answer, fails := "City Bike", error(nil)
+	askForName = func(text string) (string, error) {
+		asked = append(asked, text)
+		return answer, fails
 	}
-	for _, m := range []string{
-		"Хочу научиться печь хлеб на закваске, с чего начать?",
-		"Посмотри, почему вайфай на маке отваливается после сна",
-		"Есть идея: сервис, где соседи делятся инструментами. Прикинь, что уже существует",
-		"Что грузит процессор на маке?",
-	} {
-		t.Logf("%s ← %s", projectName(m), clip(m, 50))
+	if got := projectName("  Какой велосипед? " + strings.Repeat("ы", 5000)); got != "city-bike" {
+		t.Errorf("%q", got)
+	}
+	if n := len([]rune(asked[0])); n != maxNameText || !strings.HasPrefix(asked[0], "Какой велосипед?") {
+		t.Errorf("%d characters sent: %q", n, asked[0])
+	}
+	madeUp := func(what, got string) {
+		t.Helper()
+		a, b, _ := strings.Cut(got, "-")
+		if !slices.Contains(nameAdjectives, a) || !slices.Contains(nameAnimals, b) {
+			t.Errorf("%s: %q", what, got)
+		}
+	}
+	madeUp("no text", projectName(" \n"))
+	if len(asked) != 1 {
+		t.Error("asked about nothing")
+	}
+	fails = errors.New("too many")
+	madeUp("an error", projectName("x"))
+	answer, fails = "../..", nil
+	madeUp("no name in the answer", projectName("x"))
+	askForName = relayName
+	start := time.Now()
+	madeUp("no connection", projectName("x"))
+	if time.Since(start) > time.Second {
+		t.Error("waited with no connection")
 	}
 }

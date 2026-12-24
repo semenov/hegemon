@@ -18,6 +18,9 @@ from reading the code on Dec 24; the line numbers are of that day (commit 073aa5
   Resend's key. "Let's make a simple version for now and improve it later, if we launch for a wide audience."
 - Chats and tasks are not kept on our server ("keeping chats on our server would be quite wrong"): they stay on the person's computer.
   The end-to-end encryption stays.
+- Names of new projects are made by our server for now (done Dec 24, hgm-ea3jg2), "and then probably redo it with the agent" of the person's own.
+  **It's the one thing of a chat our server sees in the clear**: up to 600 characters of a new project's first message. It goes to DeepSeek through OpenRouter, on the user's money, and isn't
+  kept or logged (`docs/projects-list.md`). It belongs in the privacy policy when there is one. Once the agent does it, take the exception out of the relay's page, the README and the app's email screen.
 
 ## The scenario (agreed)
 
@@ -108,9 +111,8 @@ removed on the computer or on the phone goes from both lists.
 ### What quietly needs an account of the user's
 
 - **OpenRouter's key** (`~/.openrouter_token`, `opencode.go:71`; put there by hand, the app's text says so, `Views/Agents.swift:440`):
-  - the names of new projects (`names.go:113`): without it a friend's first project is called `purple-unicorn`. The agent that's there could name it;
+  - ~~the names of new projects~~: our server asks for them with its own key since Dec 24, a friend needs none;
   - the gate of OpenCode chats on OpenRouter's models (`gate.go:40`). On the Go subscription it isn't needed.
-  - With a key, the start of the first message goes to DeepSeek through OpenRouter for the name. The app doesn't say so.
 - **Claude**: the projects' descriptions are made only by it (`describe.go:218`). With Claude signed in, an hour after the first start the server describes *all* the projects, one
   request each, on the friend's limits, unasked and unsaid. Without Claude each try fails, and is made again every day.
 - **steno**, a service of the user's (`dictation_steno.go:30`), then Whisper: `brew install whisper-cpp` and a model put in place by hand. Without them the microphone is there all the same,
@@ -138,7 +140,7 @@ removed on the computer or on the phone goes from both lists.
 - `serveMac` lets in anybody who makes a key, until `SIGNIN_REQUIRED` is on. New connections are limited by address since Dec 24, traffic isn't; 32 phones per Mac and 4 MB a frame. It has 128 MB of memory (`homebase.toml`).
 - ~~2 GB of files for everyone together, so one person can fill it.~~ A share for each computer since Dec 24.
 - `/healthz` tells anyone how many computers and phones are connected.
-- It sees no conversations, but does see computers' IDs, addresses, times and sizes. With emails these are a person's: a few lines about privacy are still to be written (emails are kept out of the log).
+- It sees no conversations but the start of a new project's first message (above), and does see computers' IDs, addresses, times and sizes. With emails these are a person's: a few lines about privacy are still to be written (emails are kept out of the log).
 - Its address is fixed in three places: `config.go:45`, `Net/Macs.swift:23`, and in every phone already paired. It's the user's own domain; a move means keeping the old one alive, as was done with tower's and hangar's.
 - ~~Its pages are English only and speak of Claude Code on your Mac.~~ In both languages since Dec 24.
 
@@ -196,7 +198,7 @@ and takes the code pasted back. `opencode auth login`'s help doesn't say how it 
 5. Versions: both sides say theirs and what they can do; "Update the computer" or "Update the app" instead of "once it restarts". Early, since it only helps the versions that come after it.
 6. Installing with one command: a signed, notarized build, the LaunchAgent, then the email. And a way to update: at the least the server says a newer one is out.
 7. The first launch: the texts of the first screen, the agents, the folder of projects chosen (the guarded ones too), the first project.
-8. Without the user's accounts: names of projects by the agent that's there, descriptions not all at once and not without asking, no microphone where there's no recognition.
+8. Without the user's accounts: names of projects by the agent that's there (by our server since Dec 24, which will do till then), descriptions not all at once and not without asking, no microphone where there's no recognition.
 9. A trial on a clean account or another Mac, from nothing to the first answer. Everything marked "not checked" here is seen then.
 
 **Step 2, after the first friend**, by what they stumble on: one Mac app with the server inside, which updates itself; dictation's model by a button, languages other than Russian; "Report a problem"; the contract written down;

@@ -1,5 +1,5 @@
 """A stand-in for OpenRouter, to try OpenCode's paid models without spending: the real `opencode` runs, only what it (and
-our server: the gate, the names, the balance) asks OpenRouter for is answered here. How to use it: docs/engines.md, "OpenRouter, trying it".
+our servers: the gate, the balance, the relay's names) asks OpenRouter for is answered here. How to use it: docs/engines.md, "OpenRouter, trying it".
 
 usage: openrouter-mock.py [port] [requests.jsonl]
 

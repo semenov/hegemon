@@ -1,6 +1,7 @@
 // tower-relay connects the Tower iPhone app to Macs running `tower serve`, so neither side needs
 // an open port. Everything after the handshake's public keys is end-to-end encrypted between the
-// phone and the Mac; the relay moves frames and holds encrypted files it can't read.
+// phone and the Mac; the relay moves frames and holds encrypted files it can't read. One thing it is given
+// to read: the start of a new project's first message, for a name (names.go).
 //
 //	GET  /v1/mac?id=<mac id>    the Mac: signs a challenge with the key whose hash is its ID, then
 //	                            carries every phone's frames as channel (uint32) ‖ kind ‖ payload,
@@ -10,6 +11,7 @@
 //	GET  /v1/blobs/<id>         the Mac fetches it (blobs.go); DELETE when done, else gone in an hour
 //	POST /v1/push               a notification for a phone, encrypted, passed on to Apple (push.go)
 //	POST /v1/computer/<op>      a computer's own requests: signing in by email, its devices, a code (accounts.go)
+//	POST /v1/computer/name      a name for a new project, from the start of its first message (names.go)
 //	GET  /v1/code/<room>        which computer shows a code that begins so
 //	POST /v1/signin/<op>        the page behind the letter's link
 //	GET  /healthz, /, /pair, /signin
@@ -90,6 +92,7 @@ type relay struct {
 	blobs                *blobStore
 	push                 pusher
 	accounts             *accounts
+	names                namer
 }
 
 func write(ctx context.Context, c *websocket.Conn, data []byte) error {
@@ -325,6 +328,9 @@ func main() {
 	if rl.accounts.send = loadMail(); rl.accounts.send == nil {
 		log.Print("letters: off (no RESEND_KEY and MAIL_FROM)")
 	}
+	if rl.names = loadNamer(); rl.names.key == "" {
+		log.Print("names of projects: off (no OPENROUTER_KEY)")
+	}
 	if u := os.Getenv("PUBLIC_URL"); u != "" {
 		rl.accounts.base = strings.TrimSuffix(u, "/")
 	}
@@ -369,6 +375,7 @@ func (rl *relay) routes() *http.ServeMux {
 	mux.HandleFunc("DELETE /v1/blobs/{id}", rl.blobs.del)
 	mux.HandleFunc("POST /v1/push", rl.push.serve)
 	mux.HandleFunc("POST /v1/computer/{op}", rl.accounts.computer)
+	mux.HandleFunc("POST /v1/computer/name", rl.nameProject)
 	mux.HandleFunc("GET /v1/code/{room}", rl.accounts.whoseRoom)
 	mux.HandleFunc("POST /v1/signin/{op}", rl.accounts.page) // look, confirm
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {

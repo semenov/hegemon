@@ -23,6 +23,8 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   `-authenticationKeyIssuerID`.
 - Letters of the sign-in go through Resend: `RESEND_KEY` and `MAIL_FROM` in the relay's environment (`homebase env set ... --prod`, output to /dev/null). **Not put there yet** (Dec 24):
   the user gives the key as a secret; Allo's isn't to be taken. The sender's domain has to be confirmed at Resend. Without them the relay answers "can't send letters yet".
+- OpenRouter's key, for the names of new projects: `OPENROUTER_KEY` in the relay's environment (since Dec 24), the same key as in `~/.openrouter_token`, which stays on the Mac for OpenCode's paid
+  models and the gate. To put it: `homebase env set "OPENROUTER_KEY=$(cat ~/.openrouter_token)" --prod >/dev/null` from `relay/`. Without it the relay says "names of projects: off" at its start and answers 503, and names are made up.
 - The email the computer is signed in with: `account.json`, beside `identity.json`.
 - The Mac's identity (its key pair for the relay) and the paired devices: `identity.json`,
   `devices.json` in `~/Library/Application Support/hegemon` (0600). `hegemon devices` lists

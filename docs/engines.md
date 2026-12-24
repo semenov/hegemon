@@ -3,7 +3,7 @@
 - **The engine is OpenCode, not OpenRouter** (the user, Dec 24: drop the notion of OpenRouter, have OpenCode). Claude, Codex and
   OpenCode are the agents that do the work; OpenRouter is the service OpenCode gets its models from, and where they're paid for. So
   OpenRouter is named only where it's about the account: the balance, adding credits, its key. In the code: `Engine.openCode`,
-  `meta.engine: "opencode"`; the models' values keep `or:` (saved in chats). The gate and the names of new projects ask OpenRouter directly (`openrouter.go`).
+  `meta.engine: "opencode"`; the models' values keep `or:` (saved in chats). The gate asks OpenRouter directly (`openrouter.go`); the names of new projects are asked for by our server, with its own key (`docs/projects-list.md`).
 - OpenCode chats (`backend/opencode.go`, `backend/gate.go`; the user asked, Dec 9: other
   models, the cheapest first; putting them into Claude Code through `ANTHROPIC_BASE_URL` was "a
   hack" to them). They run in OpenCode (`opencode`, Homebrew, 2.4.6 when built), its own agent: one `opencode
@@ -249,7 +249,7 @@ DeepSeek on Go or by Claude, and a task without a model was Claude's; both silen
 ### OpenRouter, trying it
 
 Never on real credits: `python3 tools/openrouter-mock.py 8795 <requests.jsonl>` answers as OpenRouter does (models, credits, streaming, 402), $0.01 an answer. The model does the steps the message has in
-`<<<[...]>>>` (the header says how); the credits are in `<requests.jsonl>.credits`. Our server goes there by `TOWER_OPENROUTER=http://127.0.0.1:8795/v1/`, OpenCode by
+`<<<[...]>>>` (the header says how); the credits are in `<requests.jsonl>.credits`. Our server on the Mac goes there by `TOWER_OPENROUTER=http://127.0.0.1:8795/v1/`, OpenCode by
 `OPENCODE_CONFIG_CONTENT='{"provider":{"openrouter":{"options":{"baseURL":"http://127.0.0.1:8795/v1"}}}}'`, both with `OPENROUTER_API_KEY=stand-in` and OpenCode's `XDG_*_HOME` in a scratch
 folder. Start it before the server, or the balance comes only 10 minutes later. `TOWER_OPENROUTER_TASKS=1 go test -race -run TestOpenRouterTask` does all that by itself with the real `opencode` (25 s).
 OpenCode reads the model list from it: with an empty one it says "Model unavailable". Not tried: a real 402.

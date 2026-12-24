@@ -19,6 +19,7 @@ the Mac app is tied by a QR code or digits, and is never asked for an email. The
 `accounts.json` in its `/data` (0600): an email, its computers (ID, name, kind, when added and seen), each one's devices (the same). No keys of devices and no
 addresses for notifications: nothing there needs them, the computer sends an address with each notification (`docs/secrets-push.md`). The email goes with its last computer.
 **The list is for the record only**: who may come in is said by `devices.json` on the computer. So breaking into the relay adds nobody. Emails aren't written to the log.
+The relay is given one thing of a chat to read, and keeps none of it: the start of a new project's first message, for its name (`relay/names.go`, `docs/projects-list.md`).
 An email holds several computers already; the app has no screen for that yet.
 
 Limits (`relay/accounts.go`, `main.go`, `blobs.go`): letters to one address (one a minute, about four in six hours), for one computer (5), from one network (8), for all together

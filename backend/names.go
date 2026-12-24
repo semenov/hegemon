@@ -12,8 +12,8 @@ import (
 	"time"
 )
 
-// New in the app starts a project from its first message, with no name asked: DeepSeek Flash on
-// OpenRouter names its folder in ~/Dev, mac-cpu-usage, photo-renamer (the user asked, Dec 11: short,
+// New in the app starts a project from its first message, with no name asked: DeepSeek Flash, asked
+// by our server, names its folder in ~/Dev, mac-cpu-usage, photo-renamer (the user asked, Dec 11: short,
 // but saying what it's about). When the model can't be asked it's a made-up name, purple-unicorn.
 // Until Dec 24 New made a sketch, in ~/Sketches and with rules of its own; the user: "I don't like
 // that sketches and projects behave differently" (sketches.go moved the old ones here).
@@ -95,28 +95,47 @@ func freeName(base string) string {
 	return name
 }
 
-const nameModel = "~deepseek/deepseek-flash-latest"
+// askForName is who names a project from the start of its first message. Now it's our server, with its own key for the model
+// (relay/names.go); later perhaps the person's own agent (the user, Dec 24): then only this changes. What it answers is cleaned
+// here, and any error means a made-up name.
+var askForName = relayName
 
-const namePrompt = `You name folders for chats with an AI assistant. Given the user's first message (in any language), answer with a short name for what the chat is about: 1 to 3 English words, lowercase, joined with hyphens, like a project folder. Concrete and specific, no filler words like "help", "question", "idea", "chat".
+const (
+	// All that is sent of the message, in characters: our server reads it in the clear, the only thing of a chat it does.
+	// It takes no more either.
+	maxNameText = 600
+	nameWait    = 6 * time.Second // usually ~1 s; the person is waiting for the chat to open
+)
 
-Examples: "Как выбрать велосипед для города?" → city-bike-choice; "My Bluetooth keyboard keeps disconnecting" → bluetooth-keyboard; "Write a script that renames my photos by date" → photo-renamer.
-
-Answer with the name only.`
+func relayName(text string) (string, error) {
+	relayStatus.Lock()
+	connected := relayStatus.connected
+	relayStatus.Unlock()
+	if !connected { // it names only for those connected, and there's no waiting for a network that isn't there
+		return "", errors.New("no connection to Hegemon's server")
+	}
+	var out struct{ Name string }
+	err := askRelayFor(nameWait, "name", map[string]string{"text": text}, &out)
+	return out.Name, err
+}
 
 // projectName names a project from its first message (~1 s), or makes a name up if there's no text or
-// the model can't be asked. A taken name gets -2, -3.
+// nobody to ask. A taken name gets -2, -3.
 func projectName(text string) string {
 	text = strings.TrimSpace(text)
 	if text == "" {
 		return madeUpName()
 	}
-	answer, cost, err := askOpenRouter(nameModel, namePrompt, clip(text, 2000), 30, false, 15*time.Second)
+	if r := []rune(text); len(r) > maxNameText {
+		text = strings.TrimSpace(string(r[:maxNameText]))
+	}
+	answer, err := askForName(text)
 	name := cleanName(answer)
 	if err != nil || name == "" {
 		log.Printf("project name: %v %q", err, answer)
 		return madeUpName()
 	}
-	log.Printf("project name: %s ($%.5f)", name, cost)
+	log.Printf("project name: %s", name)
 	return freeName(name)
 }
 
