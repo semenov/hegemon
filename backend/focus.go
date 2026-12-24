@@ -68,13 +68,14 @@ const maxTask = 64 << 10
 // ---- the commands' side ----
 
 type localRequest struct {
-	Cmd  string `json:"cmd"` // projects | handoff | fresh | task
-	Chat string `json:"chat"`
-	To   string `json:"to,omitempty"`
-	New  bool   `json:"new,omitempty"` // a project to make, named To, or after the task
-	Text string `json:"text,omitempty"`
-	Key  string `json:"key,omitempty"`  // task: which one
-	Hold bool   `json:"hold,omitempty"` // task add: it waits for Start
+	Cmd   string `json:"cmd"` // projects | handoff | fresh | task
+	Chat  string `json:"chat"`
+	To    string `json:"to,omitempty"`
+	New   bool   `json:"new,omitempty"` // a project to make, named To, or after the task
+	Text  string `json:"text,omitempty"`
+	Key   string `json:"key,omitempty"`   // task: which one
+	Hold  bool   `json:"hold,omitempty"`  // task add: it waits for Start
+	Title string `json:"title,omitempty"` // task add: what it's called
 
 	ReadOnly bool `json:"read_only,omitempty"` // task add: it changes nothing in the project
 	Alone    bool `json:"alone,omitempty"`     // task add: nothing that changes files goes beside it

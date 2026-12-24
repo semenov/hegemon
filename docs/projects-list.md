@@ -386,10 +386,15 @@
     switch showed off while the queue was on (`TestEmptySnapshot`). Until a chat is loaded the switch is disabled.
   - The app works with a server from before this too (`todo.auto` is nil then).
 
-- Titles (`backend/todo_titles.go`; the user asked, Dec 23): a text over 60 characters or of several lines
-  gets one from DeepSeek Flash on OpenRouter, in its own language, about a second after it's added or
-  edited ($0.00002); at startup those without one get theirs. A short text, or no answer, is shown as it is. Claude gets only the text.
-  `TestTodoTitles`, `TestTodoTitleLive` (`TOWER_NAME_LIVE=1`), `Tasks/testTitle`.
+- Titles (`backend/todo_titles.go`; the user asked, Dec 24): whoever adds a task writes its title with it, `hegemon task add --title "..."`:
+  the chats on Claude and Codex, the tasks' own sessions. The rules ask for it always, 2 to 6 words (`titleArg`); chats already going
+  are told once (`titlesNote`, `promptRev` 13), the tasks' sessions get their rules with each task. For a day it was DeepSeek's work, from
+  the text alone: the chat knows what the talk was about, the title is there at once, and the text doesn't go to OpenRouter.
+  - Without `--title` a task is added all the same, and the command's answer asks for one next time. Nothing makes up a title then: the
+    text is shown in its place, as for a task added over the app's API. An edit of the text keeps the title.
+  - It's shown wherever a task is named (`Todo.name`, `title ?? text` in the app), and the task's session gets it too (`keyNote`).
+  - `TestTodoTitles`, `TestTitleRules`, `Tasks/testTitle`. On a scratch server Codex runs commands in the login shell's PATH, so it finds the
+    installed `hegemon`, not the one being tried: a new option is "usage" to it until `make install`.
 
 - The task's card (`Views/TaskCard.swift`; the user, Dec 23, evening: one look everywhere): the same in all projects' list, a
   project's, and the chat. Of three (`tools/task-card-drafts`) they picked the colored edge: title and text on top, to scan;

@@ -657,6 +657,8 @@ func (c *Chat) cxSend(itemID string, in messageIn, paths []string) (int, any) {
 	if tasks := strings.TrimSpace(c.tasksPart()); tasks != "" && !c.isRoom() && c.meta.PromptRev < cxTasksRev {
 		input = append(input, cxText(focusNote(tasks)))
 		was.Work = told.Work // it's in what was just said
+	} else if c.tellTitles() {
+		input = append(input, cxText(focusNote(titlesNote)))
 	}
 	if note := c.cxNotes(was, told); note != "" {
 		input = append(input, cxText(note))

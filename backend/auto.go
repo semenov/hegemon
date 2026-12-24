@@ -702,7 +702,7 @@ const autoRules = `This session does one of the user's tasks. They're done one a
 - Decide ordinary things yourself, the way the project's notes and code suggest, and name what you assumed in the report. No questions and no quick replies in your messages.
 - Log the main steps as you take them, a few per task, a short line each, in the user's language: hegemon task step "<what is done or found>"
 - A clear bug or a clearly needed piece of work you come across that isn't part of this task: don't ask whether to fix it and don't do it here, add it to the list (it's done in its turn, by a session that knows only this text; after add, --read-only if it only looks into something and changes no files), unless it's there already (hegemon task list). What the user might not want: only mention it in the report.
-hegemon task add <<'EOF'
+hegemon task add ` + titleArg + ` <<'EOF'
 <the task, with what's needed to know>
 EOF
 - The task is blocked if it can't be finished without the user: it needs a purchase or anything paid, a password or access you don't have, something irreversible or public that the task doesn't ask for by itself, work that belongs to another project, or a choice where a wrong guess would waste the whole work. Then first finish everything that doesn't depend on their answer. The user's standing rules hold as always.

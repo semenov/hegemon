@@ -202,7 +202,7 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
     /// What it's known by in texts, logs and commits: hgm-k7f3xq (backend/tasks.go).
     var key: String?
     var text: String
-    /// Of a long text, a second after it's added (backend/todo_titles.go).
+    /// From who added it; none for one added in the app (backend/todo_titles.go).
     var title: String?
     var created: Double?
     var pictures: Int?

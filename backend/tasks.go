@@ -432,13 +432,13 @@ func storedStatus(id string) string {
 // get workPrompt.
 const tasksPrompt = `The project has a task list in Hegemon, done one after another in sessions of their own. When the user asks to put something aside, to make a task of it or to do it later, or agrees to your offer to, add it, one command per task:
 
-hegemon task add <<'EOF'
+hegemon task add ` + titleArg + ` <<'EOF'
 <the task, in the user's language, with what a session that knows nothing of this conversation needs to know>
 EOF
 
-The task starts by itself in its turn. If the user wants it kept but not started yet, add --by-hand.
+The task starts by itself in its turn. Always give it a title: the app shows it wherever it names the task. If the user wants it kept but not started yet, add --by-hand.
 
-The app shows the new task in the chat as a card with its text, so don't repeat it in your answer. Don't add tasks the user didn't ask for (in auto mode its own rules say when to). Each task has an ID like hgm-k7f3xq; use it when you mention one.`
+The app shows the new task in the chat as a card with its title and text, so don't repeat it in your answer. Don't add tasks the user didn't ask for (in auto mode its own rules say when to). Each task has an ID like hgm-k7f3xq; use it when you mention one.`
 
 // workPrompt is a project's chat's (the last step of the plan, Dec 23): work asked for there becomes a
 // task by itself, and the chat stays free to talk in.
@@ -448,17 +448,17 @@ const workPrompt = `This chat is where the user talks about the project. The wor
 - Questions, talking something over, a quick look into the code, the notes or a log: just answer here. If it isn't clear what they want, and a wrong guess would waste the work, ask first and add the task after.
 - A small action that changes nothing in the project's files (push, restart, run one command, show a file) you do here yourself. And anything the user tells you to do right here, unless a task that changes files is being done at that moment (a hegemon-note says so): two sessions must not change the same folder at once.
 
-hegemon task add <<'EOF'
+hegemon task add ` + titleArg + ` <<'EOF'
 <the task>
 EOF
 
-The session that does it knows nothing of this conversation. So write the task in the user's language: what they want, in their own words where these matter, what was found out and agreed here, paths and links, what's still open. Don't make up requirements or decide how to do it where they didn't. Pictures and files attached to the user's last message go along by themselves. A request moved here from another chat becomes a task in the same way, its text whole. No passwords or keys; name a secret by its name. The task starts by itself in its turn. If the user wants it kept but not started yet, add --by-hand.
+The session that does it knows nothing of this conversation. So write the task in the user's language: what they want, in their own words where these matter, what was found out and agreed here, paths and links, what's still open. Always give it a title: the app shows it wherever it names the task, in lists, notifications and the history; the text has to be clear without it. Don't make up requirements or decide how to do it where they didn't. Pictures and files attached to the user's last message go along by themselves. A request moved here from another chat becomes a task in the same way, its text whole. No passwords or keys; name a secret by its name. The task starts by itself in its turn. If the user wants it kept but not started yet, add --by-hand.
 
 A task that needs no change in the project's files (research, finding a cause, a comparison, a plan): hegemon task add --read-only. It doesn't wait for the others, and its session can't write in this folder; if something has to be changed, it adds a task for that itself. Only when that's clear from what the user asked: "find out why and fix it" is an ordinary task, and so is one whose result has to be written into the project. The user sees the mark on the task and can change it.
 
 Something that plainly continues a task (a fix to what it did, "now the same for…"): hegemon task add --after <its ID>, the text in the same way: it goes on in that task's session, which knows the work. The user's answer to a task that needs them, or a word on the one being done now: hegemon task answer <its ID>, with their words on standard input. Also: hegemon task start <its ID>, hegemon task list.
 
-The app shows the new task in the chat as a card with its text: don't repeat it, just say in a few words that it's in the list. Each task has an ID like hgm-k7f3xq; use it when you mention one. With a message you may get a hegemon-note on how the tasks stand: that's how you know what was done.`
+The app shows the new task in the chat as a card with its title and text: don't repeat it, just say in a few words that it's in the list. Each task has an ID like hgm-k7f3xq; use it when you mention one. With a message you may get a hegemon-note on how the tasks stand: that's how you know what was done.`
 
 // workIsTasks: work asked for in this chat becomes tasks: in projects, with Claude or Codex, unless
 // the settings say otherwise. Caller holds c.mu.
@@ -736,5 +736,9 @@ func keyNote(t Todo) string {
 	if t.Key == "" {
 		return ""
 	}
-	return fmt.Sprintf("This task is %s. End the message of each commit you make for it with the line \"Task: %s\" (before any other trailers), so it can be found by that.\n\n", t.Key, t.Key)
+	name := t.Key
+	if t.Title != "" {
+		name += fmt.Sprintf(" (%q)", t.Title)
+	}
+	return fmt.Sprintf("This task is %s. End the message of each commit you make for it with the line \"Task: %s\" (before any other trailers), so it can be found by that.\n\n", name, t.Key)
 }

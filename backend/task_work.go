@@ -358,7 +358,7 @@ func (c *Chat) claudeAdds(req localRequest, by string) (string, error) {
 	if found && n >= maxClaudeTasks {
 		return "", fmt.Errorf("%d tasks you added are waiting already: mention this one in your report instead", n)
 	}
-	t := Todo{ID: newUUID(), Text: req.Text, Created: time.Now().UnixMilli(), By: by, Auto: !req.Hold, ReadOnly: req.ReadOnly, Alone: req.Alone && !req.ReadOnly}
+	t := Todo{ID: newUUID(), Text: req.Text, Title: taskTitle(req.Title), Created: time.Now().UnixMilli(), By: by, Auto: !req.Hold, ReadOnly: req.ReadOnly, Alone: req.Alone && !req.ReadOnly}
 	at := len(c.todos)
 	onCodex := c.meta.Engine == engineCodex
 	switch {
@@ -404,11 +404,12 @@ func (c *Chat) claudeAdds(req localRequest, by string) (string, error) {
 	card := t.short()
 	c.put(&Item{ID: "task-" + t.ID, Kind: "task", Todo: &card})
 	c.todosChanged()
-	if needsTitle(t.Text) {
-		go c.titleTodo(t.ID, t.Text)
+	hint := ""
+	if t.Title == "" {
+		hint = titleHint
 	}
 	if found {
-		return "Added to the task list as " + t.Key + ". Go on with your own work.", nil
+		return "Added to the task list as " + t.Key + ". Go on with your own work." + hint, nil
 	}
 	go c.autoStep()
 	when := "It starts by itself in its turn, not before this turn of yours ends."
@@ -424,7 +425,7 @@ func (c *Chat) claudeAdds(req localRequest, by string) (string, error) {
 	if req.Hold {
 		when = "It waits for the user to start it."
 	}
-	return "Added as " + t.Key + ". " + when + " Leave the work to it.", nil
+	return "Added as " + t.Key + ". " + when + " Leave the work to it." + hint, nil
 }
 
 // attachLast gives the task the pictures and files of the message Claude is answering: its session
@@ -511,7 +512,7 @@ func (c *Chat) notifyTask(how string, t Todo, text, textRu string) {
 }
 
 const taskUsage = `usage, the text on standard input:
-  hegemon task add [--read-only] [--alone] [--after <task>] [--by-hand] [--codex | --claude]
+  hegemon task add --title "<title>" [--read-only] [--alone] [--after <task>] [--by-hand] [--codex | --claude]
   hegemon task list
   in the project's chat: hegemon task answer <task>; hegemon task start <task>
   in a task's own session: hegemon task done, blocked or stop; hegemon task step "<text>";
@@ -543,6 +544,10 @@ func cmdTask(args []string) error {
 				r.Alone = true
 			} else if args[0] == "--codex" || args[0] == "--claude" {
 				r.Engine = args[0][2:]
+			} else if args[0] == "--title" && len(args) > 1 {
+				r.Title, args = args[1], args[1:]
+			} else if title, ok := strings.CutPrefix(args[0], "--title="); ok {
+				r.Title = title
 			} else if args[0] == "--after" && len(args) > 1 {
 				r.Key, args = args[1], args[1:]
 			} else {

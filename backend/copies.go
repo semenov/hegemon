@@ -765,7 +765,7 @@ const copyRulesText = `This session does one of the user's tasks. Up to two are 
 - Decide ordinary things yourself, the way the project's notes and code suggest, and name what you assumed in the report. No questions and no quick replies in your messages.
 - Log the main steps as you take them, a few per task, a short line each, in the user's language: hegemon task step "<what is done or found>"
 - A clear bug or a clearly needed piece of work you come across that isn't part of this task: don't ask whether to fix it and don't do it here, add it to the list (it's done in its turn, by a session that knows only this text; after add, --read-only if it only looks into something and changes no files, --alone if it would get in the way of most other work), unless it's there already (hegemon task list). What the user might not want: only mention it in the report.
-hegemon task add <<'EOF'
+hegemon task add ` + titleArg + ` <<'EOF'
 <the task, with what's needed to know>
 EOF
 - Check the result as you would with the user there. Wait for your background commands; they wake you when they end. Save to the project's notes what a later session needs and isn't there yet: the next task knows nothing of this one. Commit your work here as you go.

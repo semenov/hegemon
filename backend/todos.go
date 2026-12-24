@@ -23,7 +23,7 @@ type Todo struct {
 	ID       string    `json:"id"`
 	Key      string    `json:"key,omitempty"` // hgm-k7f3xq, what it's known by (tasks.go)
 	Text     string    `json:"text"`
-	Title    string    `json:"title,omitempty"` // of a long text (todo_titles.go)
+	Title    string    `json:"title,omitempty"` // from who added it (todo_titles.go)
 	Created  int64     `json:"created"`         // unix ms
 	Thumb    string    `json:"thumb,omitempty"` // the first picture's
 	Pictures int       `json:"pictures,omitempty"`
@@ -218,9 +218,6 @@ func addTodo(id string, body json.RawMessage) (status int, resp any) {
 	if c.todoAt(t.ID) < 0 {
 		c.todos = append(c.todos, t)
 		c.todosChanged()
-		if needsTitle(t.Text) {
-			go c.titleTodo(t.ID, t.Text)
-		}
 		go c.autoStep()
 	}
 	return 200, ok
@@ -285,12 +282,9 @@ func editTodo(id string, body json.RawMessage) (int, any) {
 		return 400, errBody("Empty task")
 	}
 	if text != c.todos[i].Text {
-		c.todos[i].Text, c.todos[i].Title = text, ""
+		c.todos[i].Text = text
 		c.todos[i].event(evEdited, text)
 		c.unblock(i) // the answer it was waiting for, likely
-		if needsTitle(text) {
-			go c.titleTodo(in.ID, text)
-		}
 	}
 	c.todosChanged()
 	return 200, map[string]bool{"ok": true}

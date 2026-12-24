@@ -116,7 +116,6 @@ func serve() {
 	go reapIdle()
 	go watchBalance()
 	go describeLoop()
-	go titleTodos()
 	go autoLoop()
 	go watchBackground()
 	go modelsLoop()

@@ -94,6 +94,8 @@ func TestPromptNotes(t *testing.T) {
 		{ChatMeta{PromptRev: 7, Project: "one"}, []string{"Commands in the app"}, []string{folders, work, place, blocks}},
 		{ChatMeta{PromptRev: 7, Of: "a"}, []string{"Commands in the app"}, []string{folders, work, place, blocks}},
 		{ChatMeta{PromptRev: 11, Project: "one"}, []string{"There are no sketches any more"}, []string{folders, work, place, blocks}},
+		{ChatMeta{PromptRev: 12, Project: "one"}, []string{"--title"}, []string{folders, work, place, blocks, "no sketches"}},
+		{ChatMeta{PromptRev: 4, Project: "one"}, []string{"--title"}, nil}, // in the rules, not once more
 		{ChatMeta{PromptRev: 0, Of: "a"}, []string{folders}, []string{work, place, blocks}},
 	} {
 		k.meta.Started = true

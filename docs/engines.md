@@ -3,7 +3,7 @@
 - **The engine is OpenCode, not OpenRouter** (the user, Dec 24: drop the notion of OpenRouter, have OpenCode). Claude, Codex and
   OpenCode are the agents that do the work; OpenRouter is the service OpenCode gets its models from, and where they're paid for. So
   OpenRouter is named only where it's about the account: the balance, adding credits, its key. In the code: `Engine.openCode`,
-  `meta.engine: "opencode"`; the models' values keep `or:` (saved in chats). The gate and the short titles ask OpenRouter directly (`openrouter.go`).
+  `meta.engine: "opencode"`; the models' values keep `or:` (saved in chats). The gate and the names of new projects ask OpenRouter directly (`openrouter.go`).
 - OpenCode chats (`backend/opencode.go`, `backend/gate.go`; the user asked, Dec 9: other
   models, the cheapest first; putting them into Claude Code through `ANTHROPIC_BASE_URL` was "a
   hack" to them). They run in OpenCode (`opencode`, Homebrew, 2.4.6 when built), its own agent: one `opencode

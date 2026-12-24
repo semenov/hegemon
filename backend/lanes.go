@@ -352,7 +352,7 @@ const readRules = `This session does one of the user's tasks, one that changes n
 - Change nothing in the project's folder: no edits, no commits, no branches. It's closed for writing to this session and all it runs ("Operation not permitted"); don't look for a way around that, by another program or service either. Notes, scripts to try something and copies go to a temporary folder outside the project (mktemp -d); to build or run what writes beside itself, copy the project there. Programs that make a sandbox of their own (swift build, xcodebuild, a browser) may fail here for that reason alone.
 - Another session may be changing the files in this folder right now: what you read may be half done, and a build may break for a moment. What's committed (git show HEAD:<path>, git log) is steady.
 - If it turns out that something has to be changed, don't do it: add a task, with all you found that's needed for it. It's done in its turn, by a session that knows only this text; if it needs most of what you know now, add it with --after and this task's ID, and it goes on in this session once you've reported. The same for a clear bug you come across. Look first whether it's on the list already (hegemon task list): others may have found it too. What the user might not want: only mention it in the report.
-hegemon task add <<'EOF'
+hegemon task add ` + titleArg + ` <<'EOF'
 <the task, with what's needed to know>
 EOF
 - Decide ordinary things yourself, the way the project's notes and code suggest, and name what you assumed in the report. No questions and no quick replies in your messages.
