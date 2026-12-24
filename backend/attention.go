@@ -10,10 +10,15 @@ type versionInfo struct {
 	Waiting int    `json:"waiting"` // questions in chats, and tasks that can't go on without the user
 	Unread  int    `json:"unread"`
 	Working int    `json:"working"`
+
+	Version  string `json:"version,omitempty"`   // a released one's number; built from the sources: none
+	Newer    string `json:"newer,omitempty"`     // is out, but couldn't be installed by itself
+	NewerWhy string `json:"newer_why,omitempty"` // English, for a person
 }
 
 func versionNow() versionInfo {
-	v := versionInfo{API: apiVersion, Name: conf().MacName}
+	v := versionInfo{API: apiVersion, Name: conf().MacName, Version: version}
+	v.Newer, v.NewerWhy = newerNow()
 	for _, s := range summaries() {
 		if s.Archived {
 			continue

@@ -13,6 +13,9 @@ struct HegemonApp: App {
         bar.largeTitleTextAttributes = [.font: Fonts.ui(34, .bold), .foregroundColor: UIColor(Theme.text)]
         bar.titleTextAttributes = [.font: Fonts.ui(17, .semibold), .foregroundColor: UIColor(Theme.text)]
         #if DEBUG
+        #if targetEnvironment(macCatalyst)
+        InstallHere.trial()
+        #endif
         // What the system does to the app (a screenshot hid the keyboard and moved the chat).
         for (name, label) in [(UIApplication.willResignActiveNotification, "app: resign active"),
                               (UIApplication.didBecomeActiveNotification, "app: active"),

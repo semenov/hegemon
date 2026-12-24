@@ -1,0 +1,82 @@
+#!/bin/sh
+# A release of the server, for others' computers (docs/release.md): builds it for Macs and Linux, signs, has Apple check it,
+# and publishes. From main, committed and pushed.
+#   tools/release.sh <version>            only builds, into dist/<version>, and says what's missing
+#   tools/release.sh <version> --publish  also publishes to GitHub Releases: only with the user's yes
+# For a trial: RELEASE_KEY (another key's file), OUT (another folder).
+set -eu
+cd "$(dirname "$0")/.."
+version=${1:-} publish=${2:-}
+echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "usage: tools/release.sh <1.2.3> [--publish]" >&2; exit 2; }
+[ -z "$publish" ] || [ "$publish" = --publish ] || { echo "release: unknown $publish" >&2; exit 2; }
+key=${RELEASE_KEY:-$HOME/.config/hegemon/release.key}
+out=${OUT:-dist/$version}
+commit=$(git rev-parse --short=12 HEAD)
+stop() { echo "release: $*" >&2; exit 1; }
+
+if [ -n "$publish" ]; then
+  [ -z "${RELEASE_KEY:-}" ] || stop "a trial key isn't for publishing"
+  [ -z "$(git status --porcelain -- backend tools relay | grep -v 'relay/homebase.toml')" ] || stop "something isn't committed"
+  git fetch -q origin main
+  [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || stop "HEAD isn't origin/main: publish what's in main and pushed"
+  last=$(gh release list -R semenov/hegemon --limit 1 --json tagName -q '.[].tagName')
+  [ -z "$last" ] || [ "$(printf '%s\nv%s\n' "$last" "$version" | sort -V | tail -1)" = "v$version" ] && [ "$last" != "v$version" ] || stop "$last is out already"
+fi
+
+[ -f "$key" ] || stop "no key $key (cd tools/release && go run . key <file> makes one; it has to be the one in backend/release.go)"
+public=$(cd tools/release && go run . key "$key")
+if [ -z "${RELEASE_KEY:-}" ]; then
+  grep -q "releaseKey = \"$public\"" backend/release.go || stop "$key isn't the key in backend/release.go: nobody's server would take it"
+fi
+
+rm -rf "$out"; mkdir -p "$out"; out=$(cd "$out" && pwd)
+echo "building"
+builds=
+for t in darwin-arm64 darwin-amd64 linux-amd64 linux-arm64; do
+  (cd backend && CGO_ENABLED=0 GOOS=${t%-*} GOARCH=${t#*-} go build -trimpath \
+    -ldflags="-s -w -X main.version=$version -X main.releaseKey=$public" -o "$out/hegemon-$t" .) &
+  builds="$builds $!"
+done
+for b in $builds; do wait "$b" || stop "it doesn't build"; done
+
+# Apple's part: without it macOS asks about Documents, Photos and so on again after each update, and calls the developer unknown.
+missing=
+cert=$(security find-identity -v -p codesigning | awk '/"Developer ID Application/ {print $2; exit}')
+macs="$out/hegemon-darwin-arm64 $out/hegemon-darwin-amd64"
+if [ -n "$cert" ]; then
+  for f in $macs; do
+    codesign --force --timestamp --options runtime --identifier ai.semenov.hegemon.server --sign "$cert" "$f"
+    codesign --verify --strict "$f"
+  done
+  if xcrun notarytool history --keychain-profile hegemon >/dev/null 2>&1; then
+    echo "Apple is checking it (minutes)"
+    zip -qj "$out/notarize.zip" $macs
+    xcrun notarytool submit "$out/notarize.zip" --keychain-profile hegemon --wait | tee "$out/notarize.log"
+    grep -q 'status: Accepted' "$out/notarize.log" || stop "Apple didn't accept it: xcrun notarytool log <id> --keychain-profile hegemon"
+    rm "$out/notarize.zip" "$out/notarize.log"
+  else
+    missing="no login for notarization in the keychain (profile hegemon)"
+  fi
+else
+  missing="no Developer ID Application certificate in the keychain"
+fi
+
+for f in "$out"/hegemon-*; do gzip -9n "$f"; done
+(cd tools/release && go run . list "$key" "$version" "$(date +%F)" "$commit" "$out")
+# The licenses of what's linked in ask to go along with it.
+(cd backend && for os in darwin linux; do GOOS=$os go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}}	{{.Dir}}{{end}}{{end}}' .; done) | sort -u |
+  while IFS='	' read -r name dir; do
+    printf '==== %s\n\n' "$name"; found=
+    for l in "$dir"/LICENSE* "$dir"/COPYING*; do [ -f "$l" ] && cat "$l" && found=1; done
+    [ -n "$found" ] || echo "release: no license found for $name" >&2
+    echo
+  done > "$out/THIRD-PARTY.txt"
+golicense=$(go env GOROOT)/LICENSE
+[ -f "$golicense" ] || golicense=$(go env GOROOT)/../LICENSE # Homebrew's
+{ printf '==== Go\n\n'; cat "$golicense"; } >> "$out/THIRD-PARTY.txt"
+ls -lh "$out"
+[ -z "$missing" ] || echo "NOT READY for others' Macs: $missing (docs/release.md)"
+[ -n "$publish" ] || { echo "built, not published"; exit; }
+[ -z "$missing" ] || stop "not published"
+gh release create "v$version" -R semenov/hegemon --target "$(git rev-parse HEAD)" --title "Hegemon $version" --generate-notes "$out"/*
+echo "published; servers go over to it by themselves within six hours"

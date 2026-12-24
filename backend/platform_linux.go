@@ -398,6 +398,10 @@ func withProfile(pic, profile []byte) []byte {
 	return out.Bytes()
 }
 
+const gitInstall = "sudo apt install git (or as your system does it)"
+
+func gitThere() bool { _, err := exec.LookPath("git"); return err == nil }
+
 // ---- files and processes ----
 
 func copyTree(from, into string) error {
@@ -464,7 +468,7 @@ func sandboxed(dirs []string, bin string, args []string) (string, []string, erro
 
 // ---- the service: systemd's, of the user's own ----
 
-const unitName = "hegemon.service"
+var unitName = envOr("TOWER_SERVICE", "hegemon") + ".service"
 
 func userUnits() string {
 	return filepath.Join(cmp.Or(os.Getenv("XDG_CONFIG_HOME"), filepath.Join(homeDir, ".config")), "systemd", "user")
@@ -491,6 +495,10 @@ func userctl(args ...string) (string, error) {
 func unitText(self, path, logPath string) string {
 	percent := strings.NewReplacer("%", "%%")
 	quote := strings.NewReplacer(`\`, `\\`, `"`, `\"`, "%", "%%")
+	env := `"PATH=` + quote.Replace(path) + `"`
+	for _, kv := range trialEnv() {
+		env += ` "` + quote.Replace(kv) + `"`
+	}
 	return fmt.Sprintf(`# Written by "hegemon install".
 [Unit]
 Description=Hegemon: chats and tasks of coding agents
@@ -499,7 +507,7 @@ StartLimitIntervalSec=0
 [Service]
 Type=exec
 ExecStart="%s" serve
-Environment="PATH=%s"
+Environment=%s
 StandardOutput=append:%s
 StandardError=inherit
 Restart=always
@@ -511,18 +519,18 @@ TasksMax=infinity
 
 [Install]
 WantedBy=default.target
-`, strings.ReplaceAll(quote.Replace(self), "$", "$$"), quote.Replace(path), percent.Replace(logPath))
+`, strings.ReplaceAll(quote.Replace(self), "$", "$$"), env, percent.Replace(logPath))
 }
 
 // installService has `<self> serve` run in the background now, from the computer's start, whether the user is logged in or
 // not, and again whenever it ends.
-func installService(self, path, logPath string) error {
+func installService(self, path, logPath string) (notes []serviceNote, err error) {
 	if !isDir("/run/systemd/system") {
-		return errors.New("this system isn't run by systemd: have `hegemon serve` started some way of your own, then `hegemon login` and `hegemon pair`")
+		return nil, errors.New("this system isn't run by systemd: have `hegemon serve` started some way of your own, then `hegemon login` and `hegemon pair`")
 	}
 	u, err := user.Current()
 	if err != nil {
-		return err
+		return nil, err
 	}
 	// The user's systemd starts with the computer, and doesn't end with the last login.
 	linger := isFile(filepath.Join("/var/lib/systemd/linger", u.Username))
@@ -540,21 +548,33 @@ func installService(self, path, logPath string) error {
 	}
 	os.MkdirAll(filepath.Dir(logPath), 0o755)
 	if err := os.MkdirAll(userUnits(), 0o755); err != nil {
-		return err
+		return nil, err
 	}
 	if err := os.WriteFile(unitPath(), []byte(unitText(self, path, logPath)), 0o644); err != nil {
-		return err
+		return nil, err
 	}
 	if err := registerService(unitName, unitPath()); err != nil {
-		return err
+		return nil, err
 	}
 	if !linger {
-		fmt.Printf("! It ends when you log out, and doesn't start with the computer, until this is run once:\n\n      sudo loginctl enable-linger %s\n\n", u.Username)
+		notes = append(notes, serviceNote{"linger", "It ends when you log out, and doesn't start with the computer, until this is run once: sudo loginctl enable-linger " + u.Username})
 	}
 	if err := trySandbox(); err != nil {
-		fmt.Printf("! Tasks that only look into something take turns with the others: %v. What to do: github.com/semenov/hegemon, docs/linux.md, Bubblewrap\n", err)
+		notes = append(notes, serviceNote{"bubblewrap", fmt.Sprintf("Tasks that only look into something take turns with the others: %v. What to do: github.com/semenov/hegemon, docs/linux.md, Bubblewrap", err)})
 	}
-	return nil
+	return notes, nil
+}
+
+// serviceName is what systemd knows us by; serviceProgram is the file it starts, "" if there's no such unit.
+func serviceName() string { return unitName }
+
+func serviceProgram() string {
+	data, _ := os.ReadFile(unitPath())
+	m := regexp.MustCompile(`(?m)^ExecStart="((?:[^"\\]|\\.)+)" serve$`).FindSubmatch(data)
+	if m == nil {
+		return ""
+	}
+	return strings.NewReplacer(`\\`, `\`, `\"`, `"`, "%%", "%", "$$", "$").Replace(string(m[1]))
 }
 
 func uninstallService() error {

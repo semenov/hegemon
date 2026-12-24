@@ -488,12 +488,16 @@ func cmdRevive(args []string) error {
 	}
 	label := args[1]
 	_, file := serviceJob(label)
-	return revive(old, 30*time.Second, func() int { pid, _ := serviceJob(label); return pid }, func() error {
+	err = revive(old, 30*time.Second, func() int { pid, _ := serviceJob(label); return pid }, func() error {
 		if file == "" {
 			return errors.New("the service's file isn't known")
 		}
 		return registerService(label, file)
 	})
+	if path, perr := os.Executable(); perr == nil && watchNew(path, 20*time.Second, 2*time.Minute, func() (int, string) { return serviceJob(label) }) {
+		return registerService(label, file)
+	}
+	return err
 }
 
 // revive waits for the old server to go and a new one to come, and registers the job again if none does.

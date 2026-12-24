@@ -1,7 +1,7 @@
 # The server on Linux (hgm-vspeck, Dec 24)
 
 What the user asked for: "let's do the Linux server", one that is really used, as on the Mac. All of it is in `backend/platform_linux.go`; what each function is for: `platform.go`.
-Not in it, by the user's word, to come apart: installing with one command from the internet, several computers in one app, dictation there, signing the agents in from the phone.
+Installing with one command from the internet is in `docs/release.md` (not published yet). Not in it, by the user's word, to come apart: several computers in one app, dictation there, signing the agents in from the phone.
 
 ## Putting it on a machine
 
@@ -15,7 +15,8 @@ Needed there: x86_64 or arm64, systemd (Ubuntu 20.04+, Debian 10+ for Claude Cod
 5. If wanted: `sudo apt install bubblewrap` (below).
 
 An update is step 1 again: the server goes over to the new file by itself once nothing is at work (`docs/restart.md`), as on the Mac.
-By hand: `systemctl --user status hegemon`, the log `~/.local/state/hegemon.log`, the state `~/.local/state/hegemon`. `hegemon uninstall` removes the service only; the lingering stays, other things of the user's may live by it.
+By hand: `systemctl --user status hegemon`, the log `~/.local/state/hegemon.log`, the state `~/.local/state/hegemon`. `hegemon uninstall` removes the service, and the program if it's a released one (`docs/release.md`); the lingering stays, other things of the user's may live by it.
+  With `--delete-chats` the trash folder below stays: what's in it are projects.
 
 ## The service
 

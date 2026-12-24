@@ -30,6 +30,7 @@ make install         # builds ~/.local/bin/hegemon, and tower as a link to it (a
 hegemon install      # runs `hegemon serve` now and at login (LaunchAgent), asks for your email and shows a code for the phone; log: ~/Library/Logs/hegemon.log
 hegemon login        # signs this computer in by email: open the link in the letter on any device (`logout` signs it out)
 hegemon pair         # QR code, nine digits and a hegemon:// link for the app; the Mac app on this Mac connects by itself
+hegemon uninstall    # removes the service; asks about the chats, the projects stay
 hegemon devices      # what's connected; `devices rename`, `devices revoke`
 ```
 

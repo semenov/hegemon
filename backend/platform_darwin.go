@@ -81,6 +81,14 @@ func toJPEG(from, to, side string) error {
 	return nil
 }
 
+const gitInstall = "xcode-select --install"
+
+// gitThere: /usr/bin/git alone is only a stub that offers Apple's tools in a window.
+func gitThere() bool {
+	p, err := exec.LookPath("git")
+	return err == nil && (p != "/usr/bin/git" || exec.Command("/usr/bin/xcode-select", "-p").Run() == nil)
+}
+
 // ---- files and processes ----
 
 // copyTree copies a file or a folder into a folder, dates kept. An APFS clone takes no time and no room.
@@ -151,7 +159,7 @@ func sandboxed(dirs []string, bin string, args []string) (string, []string, erro
 
 // ---- launchd ----
 
-const agentLabel = "ai.semenov.hegemon"
+var agentLabel = envOr("TOWER_SERVICE", "ai.semenov.hegemon")
 
 // oldAgentLabel is the LaunchAgent from before the rename: install replaces it.
 const oldAgentLabel = "ai.semenov.tower"
@@ -160,7 +168,12 @@ func launchAgents() string { return filepath.Join(homeDir, "Library", "LaunchAge
 func agentPath() string    { return filepath.Join(launchAgents(), agentLabel+".plist") }
 
 // installService has `<self> serve` run in the background now, at login, and again whenever it ends.
-func installService(self, path, logPath string) error {
+func installService(self, path, logPath string) (notes []serviceNote, err error) {
+	env := "<key>PATH</key><string>" + xmlEscape(path) + "</string>"
+	for _, kv := range trialEnv() {
+		k, v, _ := strings.Cut(kv, "=")
+		env += "<key>" + k + "</key><string>" + xmlEscape(v) + "</string>"
+	}
 	plist := fmt.Sprintf(`<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -170,22 +183,35 @@ func installService(self, path, logPath string) error {
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
   <key>ProcessType</key><string>Interactive</string>
-  <key>EnvironmentVariables</key><dict><key>PATH</key><string>%s</string></dict>
+  <key>EnvironmentVariables</key><dict>%s</dict>
   <key>StandardOutPath</key><string>%s</string>
   <key>StandardErrorPath</key><string>%s</string>
 </dict>
 </plist>
-`, agentLabel, xmlEscape(self), xmlEscape(path), xmlEscape(logPath), xmlEscape(logPath))
+`, agentLabel, xmlEscape(self), env, xmlEscape(logPath), xmlEscape(logPath))
 	os.MkdirAll(launchAgents(), 0o755)
+	os.MkdirAll(filepath.Dir(logPath), 0o755)
 	if err := os.WriteFile(agentPath(), []byte(plist), 0o644); err != nil {
-		return err
+		return nil, err
 	}
 	if out, err := exec.Command("plutil", "-lint", agentPath()).CombinedOutput(); err != nil {
-		return fmt.Errorf("plist doesn't validate: %s", out)
+		return nil, fmt.Errorf("plist doesn't validate: %s", out)
 	}
 	exec.Command("launchctl", "bootout", launchdDomain()+"/"+oldAgentLabel).Run()
 	os.Remove(filepath.Join(launchAgents(), oldAgentLabel+".plist"))
-	return registerService(agentLabel, agentPath())
+	return nil, registerService(agentLabel, agentPath())
+}
+
+// serviceName is what launchd knows us by; serviceProgram is the file it starts, "" if there's no such job.
+func serviceName() string { return agentLabel }
+
+func serviceProgram() string {
+	data, _ := os.ReadFile(agentPath())
+	m := regexp.MustCompile(`<array><string>([^<]+)</string><string>serve</string>`).FindSubmatch(data)
+	if m == nil {
+		return ""
+	}
+	return strings.NewReplacer("&lt;", "<", "&gt;", ">", "&amp;", "&").Replace(string(m[1]))
 }
 
 func uninstallService() error {

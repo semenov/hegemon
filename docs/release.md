@@ -1,0 +1,80 @@
+# Installing with one command, updates, releases (hgm-dw8y3b, Dec 24)
+
+The user: "perhaps we'll install it from the terminal, and the app will just run the terminal's command". So the server isn't built into the
+Mac app. For the user's own Mac nothing changes: `make install`, as before.
+
+```sh
+curl -fsSL https://hegemon.semenov.ai/install | sh                  # a Mac (13+, Apple or Intel) or Linux with systemd (amd64, arm64)
+curl -fsSL https://hegemon.semenov.ai/install | sh -s -- --json     # asks nothing, for the app
+~/.local/bin/hegemon uninstall                                      # asks about the chats; --keep-chats, --delete-chats
+```
+
+**Nothing is published yet**: the first release waits for the user's yes and for Apple's certificate (below). Until then `/install` finds nothing to download.
+After it: the relay's deploy, its landing page and README's Setup (both still speak of building from the sources).
+
+## How it goes
+
+- `relay/install.sh`, given out at `/install`: which system and processor (a shell under Rosetta too), `release.txt`, the file, its SHA-256; then `hegemon setup` of the
+  downloaded program does the rest (`backend/setup.go`). No root: `~/.local/bin/hegemon`, or where the service's file says it is. Everything is in a function called on the last line, so a script cut off on the way does nothing.
+- **Run again it updates.** A server at work isn't stopped: it goes over to the new file by itself (`docs/restart.md`). The same version: nothing happens; with no service, it's registered again.
+- **One built from the sources** (no number stamped in, `hegemon version` says so) is refused, code `built`; `--replace` puts the released one over it.
+- In a terminal it goes on with the email and the code for a phone (the script itself is the shell's input, so questions go to `/dev/tty`). With no terminal it says which commands are next.
+- PATH for the service: in a terminal the shell's. The app has only the system's bare one, so with `--json` the user's shell is asked, as in a new window (`shellPath`, 10 s at most).
+
+## For the app: `--json`
+
+A line of JSON each: `{"step":"download"}`, `check`, `place` (only when the program changes), `service` (only when the service isn't running), `running`; then
+`{"done":"0.1.0","was":"","later":false,"signed_in":false,"notes":[{"code":"git","text":"..."}],"program":"..."}`, exit 0. `done` comes once the server answers on its socket, so the app can tie itself at once.
+`later`: an update, and the server was at work. Notes, what's left to do: `git` (none there), on Linux `linger`, `bubblewrap`.
+Or `{"error":"<code>","text":"<English>"}`, exit 1: `system` (too old, another processor), `root`, `network`, `damaged`, `write`, `built`, `service`, `start` (it doesn't stay up), `other`.
+
+**The Mac app can run it** (checked in a Catalyst build of its own started by `open`): it's not in a sandbox; Catalyst has no `Process`, `posix_spawn` works. `InstallHere.run` (`ios/Hegemon/Net/InstallHere.swift`) does that and gives the steps; then
+`ThisMac.link()` ties the app, and the email is asked by `AccountSheet`. **No screen calls it yet**: that's the first launch's task (hgm-h4yjjq). `-installHere <address> -installLog <file>` runs it at a debug build's start.
+An app in a sandbox (the App Store) couldn't: then only the command to copy.
+
+## Updates (`backend/release.go`)
+
+- A released server looks every 6 hours (first 2 min after a start). A newer one is downloaded, its sum checked, tried on a copy of the chats (`tryNew`), put in place; the restart is `update.go`'s, once nothing is at work.
+  `hegemon update` does it now. `"updates": "off"` in `config.json` stops the looking.
+- What couldn't be installed (the folder isn't this user's, the trial failed) is in the log and in `GET /api/version`: `version`, `newer`, `newer_why`. The app doesn't show it yet.
+- **`release.txt` is signed** (Ed25519, `release.txt.sig`), and servers take only what's signed with the key whose public half is in `release.go`. So whoever gets into GitHub or the relay can't put a program on others' computers. The script at the
+  first installation can't check that (macOS's openssl doesn't know Ed25519): there it's HTTPS and the sum.
+- **A version that dies at its start is taken back** (`watchNew`): the one before stays beside it as `hegemon.old` for two minutes; if the new one doesn't stay up 20 s in a row within 2 min, the old one is put back and that number is never
+  tried again (`bad-release` in the state folder). What it did to the saved chats meanwhile isn't undone.
+- One built from the sources has no number: it doesn't look, and nothing is put over it, also when it was put over a released one.
+
+## Where the files are
+
+GitHub Releases of semenov/hegemon (public, free, no limit on traffic). Everybody asks `https://hegemon.semenov.ai/dl/<version or latest>/<file>`, which only redirects (`relay/releases.go`), so the relay gives out a few KB and
+the files can be moved without anybody's server noticing. Some 4-5 MB each. `RELEASES_URL` in the relay's environment: another place, for a trial.
+
+## Making a release
+
+1. In main, pushed: `tools/release.sh 0.1.0` builds into `dist/0.1.0`, says what's missing.
+2. **With the user's yes**: `tools/release.sh 0.1.0 --publish`. It refuses what isn't main, a number that isn't higher, or Macs' files not signed and checked by Apple.
+3. Servers go over within six hours. A bad one: release a higher number; deleting it from GitHub only stops new downloads.
+
+- **The key**: `~/.config/hegemon/release.key` (0600), on this Mac only, made Dec 24. Lost, no installed server takes an update any more, everybody has to run the command again. A copy belongs in the user's password manager. `HOME`'s other files there aren't ours to print.
+- `THIRD-PARTY.txt` in the release: licenses of what's linked in. The project itself has no license yet. HEIC on Linux: patents, `docs/linux.md`.
+
+## Apple's signature for others' Macs
+
+Downloaded by `curl` the program runs without it (no quarantine mark, so Gatekeeper isn't asked), but then every update is a new program to macOS: it asks about Documents, Photos and so on again (`docs/mac-permissions.md`),
+and "Background items" calls the developer unknown. So `--publish` insists on it. Dec 24: only "Apple Development" was in the keychain. Needed from the user, once, free with the paid membership they have:
+
+1. Xcode → Settings → Accounts → the team → Manage Certificates → + → **Developer ID Application**.
+2. account.apple.com → Sign-In and Security → App-Specific Passwords → one named "hegemon".
+3. In Terminal, the password typed when it asks: `xcrun notarytool store-credentials hegemon --apple-id <their Apple ID> --team-id 5453DCJL87`.
+
+The hardened runtime is on; a bare program can't have Apple's ticket stapled, macOS asks for it online.
+
+## Homebrew
+
+Not now: many don't have it. Later a formula of our own tap could give the same files; then updates are brew's, and `"updates": "off"`.
+
+## Trying it
+
+- **On a Mac without touching the real server**: a scratch `HOME` and `TOWER_SERVICE=<a label of its own>`, both (`trialKept` refuses one without the other: a trial with the real home would have deleted the real log). `env -i`, or a chat's
+  own variables go along. `config.json` there with the trial relay's address *first*. The relay with `RELEASES_URL` to a folder served over HTTP (`latest/download/`, `download/v0.0.1/`), `MAIL_FILE`; releases by `RELEASE_KEY=<a trial key> OUT=<folder> tools/release.sh 0.0.1`.
+  `HEGEMON_FROM` is the script's address; `TOWER_RELEASE_EVERY=20s` looks often. In that `HOME`, stand-ins for `claude`, `codex`, `agy`, `opencode` first in PATH (by `.zprofile`).
+- The app: a build with `PRODUCT_BUNDLE_IDENTIFIER` of its own, signed ad hoc, and `CFFIXED_USER_HOME` besides `HOME`, or it ties itself to the real server.

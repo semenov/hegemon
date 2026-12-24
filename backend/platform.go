@@ -19,10 +19,12 @@ import (
 //	usualPath, packagesBin, buildCaches          where programs and their files are
 //	stateHome, logsDir, systemName               the state, the log, the computer's name
 //	moveToTrash, trashPlace, stayAwake, toJPEG   small services
+//	gitThere, gitInstall                         whether git is there, and how to get it
 //	copyTree, processEnvs, codePrint             files and processes
 //	trySandbox, sandboxed                        a program that can't write in some folders
 //	installService, uninstallService, ownService,
-//	serviceJob, registerService, servicesNaming  who starts us, at login and after an update
+//	serviceJob, registerService, servicesNaming,
+//	serviceName, serviceProgram                  who starts us, at login and after an update
 
 // foldersGuarded: a command that walks the home folder would have the system ask the user (folders.go).
 const foldersGuarded = foldersPrompt != ""
@@ -38,6 +40,23 @@ func programAt(name string, places ...string) string {
 		}
 	}
 	return ""
+}
+
+// serviceNote is what's left to do after the service is installed, for the person: a word for programs, a sentence.
+type serviceNote struct{ code, text string }
+
+// trialEnv is what a trial service (TOWER_SERVICE, a name of its own) is given beside PATH: it has to live in the same scratch folders.
+func trialEnv() []string {
+	if os.Getenv("TOWER_SERVICE") == "" {
+		return nil
+	}
+	var out []string
+	for _, kv := range os.Environ() {
+		if strings.HasPrefix(kv, "TOWER_") || strings.HasPrefix(kv, "HOME=") {
+			out = append(out, kv)
+		}
+	}
+	return out
 }
 
 // servicePath is the PATH when what started us gave a bare one.

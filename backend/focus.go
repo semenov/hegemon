@@ -201,6 +201,9 @@ func handleLocal(r localRequest) (string, error) {
 	if r.Cmd == "projects" {
 		return projectsText(), nil
 	}
+	if r.Cmd == "hello" { // is it up (setup.go)
+		return versionText(), nil
+	}
 	if r.Cmd == "pair" { // the app on this very computer ties itself: whoever reads this socket is the user already
 		p, err := newPairing(false)
 		return p.Link, err

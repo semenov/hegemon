@@ -20,6 +20,7 @@ import (
 //
 //	hegemon serve            the background service (relay connection + Claude processes)
 //	hegemon install          have `hegemon serve` run by itself (LaunchAgent, systemd); `hegemon uninstall` removes it
+//	hegemon update           a newer released version, now (it also looks by itself); `hegemon version`
 //	hegemon login [<email>]  sign this computer in on the relay; `hegemon logout`
 //	hegemon pair             a QR code and digits for connecting a device
 //	hegemon devices [revoke <name> | rename <name> <new name>]
@@ -47,7 +48,13 @@ func main() {
 	case "install":
 		err = install()
 	case "uninstall":
-		err = uninstall()
+		err = uninstall(os.Args[2:])
+	case "setup": // the one command from the internet ends with it
+		err = cmdSetup(os.Args[2:])
+	case "update":
+		err = cmdUpdate()
+	case "version", "--version":
+		fmt.Println(versionText())
 	case "describe":
 		err = cmdDescribe(os.Args[2:])
 	case "dictations":
@@ -81,7 +88,10 @@ func main() {
 		fmt.Println(`hegemon: chat with Claude Code on this ` + computer + ` from the Hegemon app
 
   hegemon serve      run the service (usually started by ` + serviceManager + `: hegemon install)
-  hegemon install    have hegemon serve run by itself, sign in, connect the first phone; hegemon uninstall
+  hegemon install    have hegemon serve run by itself, sign in, connect the first phone
+  hegemon uninstall  remove the service and the program; asks about the chats, the projects stay
+                     (--delete-chats or --keep-chats: without asking)
+  hegemon update     install a newer version now, if there is one; hegemon version
   hegemon login      sign this ` + computer + ` in by email; hegemon logout
   hegemon pair       show a code to connect a phone or another device
   hegemon devices    list them; hegemon devices revoke <name>, rename <name> <new name>
@@ -131,6 +141,7 @@ func serve() {
 	go agentsLoop()
 	go goLoop()
 	go updateLoop()
+	go releaseLoop()
 	if useGiga() && os.Getenv("TOWER_STATE") == "" { // so the first dictation doesn't wait for the model; a scratch server loads it when asked
 		go ensureGiga()
 	}
@@ -270,7 +281,11 @@ func cmdLogout() error {
 	return nil
 }
 
+// install has this very program run as the service: one built from the sources. A released one comes by setup.go, which ends the same.
 func install() error {
+	if err := trialKept(); err != nil {
+		return err
+	}
 	self, err := os.Executable()
 	if err != nil {
 		return err
@@ -278,33 +293,15 @@ func install() error {
 	self, _ = filepath.EvalSymlinks(self)
 	// Claude's tools run with the service's PATH: take the one of the shell that installs it (node,
 	// cargo and the like), with the usual places after it.
-	path := dedupPath(os.Getenv("PATH") + ":" + servicePath())
-	if err := installService(self, path, logPath()); err != nil {
+	notes, err := installService(self, setupPath(false), logPath())
+	if err != nil {
 		return err
 	}
 	fmt.Println("✓ hegemon serve runs in the background now, " + startsAt + ". Log: " + logPath())
-	if !term.IsTerminal(int(os.Stdin.Fd())) { // make, a script, the restart
-		return nil
+	for _, n := range notes {
+		fmt.Println("! " + n.text)
 	}
-	// The first time: whose computer it is, then the first device.
-	if a, _ := refreshAccount(); a.Mail == "" {
-		fmt.Println("\nSign this " + computer + " in, so that it's clear whose it is.")
-		if err := cmdLogin(nil); err != nil {
-			fmt.Println("Not signed in: " + err.Error())
-		}
-	}
-	if len(loadDevices()) == 0 {
-		return cmdPair(false)
-	}
-	return nil
-}
-
-func uninstall() error {
-	if err := uninstallService(); err != nil {
-		return err
-	}
-	fmt.Println("✓ removed")
-	return nil
+	return firstSteps(self)
 }
 
 // dedupPath drops empty and repeated entries, keeping the first of each, and Claude Code's own

@@ -28,6 +28,7 @@ Where each key lives and what it can do (no secrets here; checked on Dec 8):
   its own, it's `*.semenov.ai`; Cloudflare still answers with that though there are names under `hegemon` (by the DNS's rules it might not have: checked before and after).
 - OpenRouter's key, for the names of new projects: `OPENROUTER_KEY` in the relay's environment (since Dec 24), the same key as in `~/.openrouter_token`, which stays on the Mac for OpenCode's paid
   models and the gate. To put it: `homebase env set "OPENROUTER_KEY=$(cat ~/.openrouter_token)" --prod >/dev/null` from `relay/`. Without it the relay says "names of projects: off" at its start and answers 503, and names are made up.
+- The key releases of the server are signed with: `~/.config/hegemon/release.key` (0600; Dec 24), here only; its public half is in `backend/release.go`. Lost, installed servers take no more updates (`docs/release.md`).
 - The email the computer is signed in with: `account.json`, beside `identity.json`.
 - The Mac's identity (its key pair for the relay) and the paired devices: `identity.json`,
   `devices.json` in `~/Library/Application Support/hegemon` (0600). `hegemon devices` lists

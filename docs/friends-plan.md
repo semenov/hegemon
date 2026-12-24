@@ -36,7 +36,7 @@ later Android). A Mac can be both at once.
 - **Lost the phone**: the new one is tied by a code, the old one removed in the list of devices.
 - **Once a computer is connected**: the app shows which agents are there and helps to install one and sign in (at least one is needed), then the
   folder of projects, then the first project and chat.
-- To begin with the Mac in one installation, the server has to be inside the Mac app. Now they're two parts, and the server is installed from a terminal.
+- To begin with the Mac in one installation, ~~the server has to be inside the Mac app~~ the app runs the terminal's command itself (the user, Dec 24; `docs/release.md`).
 
 Turned down: signing in by email on every device; "Let the new phone in?" on the other devices (the user finds it superfluous). What was chosen has a
 merit of its own: someone who gets into the email still can't reach the computer, that takes a code from it.
@@ -86,6 +86,7 @@ removed on the computer or on the phone goes from both lists.
 
 ### Installing and updating the computer's part
 
+- **One command, updates by themselves and removing: built Dec 24 (hgm-dw8y3b), `docs/release.md`; not published yet.** Till then:
 - It takes a clone of the repository, Go 1.27, `make install`, then `hegemon install` and `hegemon pair` (README, Setup). No ready build, nothing says there's a
   newer version; the server restarts onto a new file by itself (`update.go`), but somebody has to put the file there.
 - `tools/sign.sh` signs with an Apple Development certificate from Xcode. Without one macOS takes every build for a new program and asks about Documents, Photos
@@ -166,7 +167,7 @@ policy, and for outside testers something to look at without a computer.
 on a machine, why it's so, what was checked. Left:
 
 - **A real machine and real agents**: all was tried in a virtual machine on the Mac with a stand-in for Claude; nobody was signed in there. Where to try it live the user decides.
-- Installing with one command from the internet, and updates without a Mac to build them on.
+- ~~Installing with one command from the internet, and updates without a Mac to build them on.~~ Built, not published: `docs/release.md`.
 - Signing the agents in from the phone; now it's a terminal over ssh.
 - Several computers in one app: a Mac and a remote Linux.
 - Dictation: nothing in it is macOS's by itself, steno and Whisper are asked over HTTP; but steno and GigaAM there run on the Mac's graphics chip. Without them it says what's missing.
@@ -181,7 +182,7 @@ on a machine, why it's so, what was checked. Left:
 3. The sign-in by email, the code for a phone, the list of devices in the app, the relay's limits (hgm-m6v72z): built Dec 24 (`docs/devices.md`). Left: the user signs their Mac in, then perhaps `SIGNIN_REQUIRED`.
 4. ~~Why there's no connection, and what to do about it (hgm-pzmmwz).~~ Done Dec 24.
 5. Versions: both sides say theirs and what they can do; "Update the computer" or "Update the app" instead of "once it restarts". Early, since it only helps the versions that come after it.
-6. Installing with one command: a signed, notarized build, the LaunchAgent, then the email. And a way to update: at the least the server says a newer one is out.
+6. ~~Installing with one command, and a way to update.~~ Built Dec 24, `docs/release.md`. Left: Apple's certificate and the first release, both with the user.
 7. The first launch: the texts of the first screen, the agents, the folder of projects chosen (the guarded ones too), the first project.
 8. Without the user's accounts: names of projects by the agent that's there (by our server since Dec 24, which will do till then), descriptions not all at once and not without asking, no microphone where there's no recognition.
 9. A trial on a clean account or another Mac, from nothing to the first answer. Everything marked "not checked" here is seen then.

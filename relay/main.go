@@ -385,6 +385,8 @@ func (rl *relay) routes() *http.ServeMux {
 	mux.HandleFunc("GET /{$}", page(landingHTML))
 	mux.HandleFunc("GET /pair", page(pairHTML))
 	mux.HandleFunc("GET /signin", page(signInHTML))
+	mux.HandleFunc("GET /install", serveInstall)
+	mux.HandleFunc("GET /dl/{version}/{file}", serveRelease)
 	return mux
 }
 
