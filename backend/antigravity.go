@@ -42,15 +42,7 @@ const (
 func isAG(model string) bool { return strings.HasPrefix(model, agPrefix) }
 
 func agyBin() string {
-	if p, err := exec.LookPath("agy"); err == nil {
-		return p
-	}
-	for _, p := range []string{filepath.Join(homeDir, ".local", "bin", "agy"), "/opt/homebrew/bin/agy"} {
-		if _, err := os.Stat(p); err == nil {
-			return p
-		}
-	}
-	return ""
+	return programAt("agy", filepath.Join(homeDir, ".local", "bin", "agy"), packagesBin+"/agy")
 }
 
 // agProc is a chat's `agy acp`.
@@ -187,7 +179,7 @@ func linkAll(from, to, but string) error {
 func agStart(dir string, env []string, readOnly bool) (*agProc, error) {
 	bin := agyBin()
 	if bin == "" {
-		return nil, errors.New("Antigravity isn't installed on this Mac")
+		return nil, errors.New("Antigravity isn't installed on this " + computer)
 	}
 	f, err := os.CreateTemp("", "hegemon-agy-*.log")
 	if err != nil {
@@ -375,7 +367,7 @@ func (p *agProc) stop() {
 
 // agPrompt is what Antigravity is told beside what every engine is. Google's terms want no agent of another
 // make in its place: these are only the rules of where it works.
-const agPrompt = `You work in Hegemon: the user reads the chat on a phone and is often away from the Mac.
+const agPrompt = `You work in Hegemon: the user reads the chat on a phone and is often away from the ` + computer + `.
 
 - Before the first thing you do in a project, read the CLAUDE.md in its folder, if there is one: these are the project's instructions, and they hold for you too.
 - Your commands run in a sandbox: the network and .git are closed there, and outside the project and the temporary folders little can be seen. For a command that needs more (git add, git commit, git push, anything over the network, installing, a build tool with a sandbox of its own) set BypassSandbox at once instead of trying it without, for a whole step rather than each piece of it. An automatic review decides, not the user: don't ask for permission in words. What it doesn't let through the user sees as a card with Allow and Don't allow. An open way is no permission by itself: nothing paid, irreversible or public that the user didn't ask for.
@@ -418,7 +410,7 @@ func (c *Chat) agInstructions() string {
 	if rules, err := os.ReadFile(filepath.Join(homeDir, ".claude", "CLAUDE.md")); err == nil && len(rules) > 0 {
 		parts = append(parts, "The user's own instructions for all projects:\n\n"+string(rules))
 	}
-	return strings.Join(parts, "\n\n")
+	return paragraphs(parts...)
 }
 
 // agOpen has the chat's session open, in the folder the chat has now, with the model and the instructions of
@@ -737,7 +729,7 @@ func currentAntigravityLimits() *codexLimits {
 func agRun(args ...string) ([]byte, error) {
 	bin := agyBin()
 	if bin == "" {
-		return nil, errors.New("Antigravity isn't installed on this Mac")
+		return nil, errors.New("Antigravity isn't installed on this " + computer)
 	}
 	ctx, done := context.WithTimeout(context.Background(), 30*time.Second)
 	defer done()
@@ -911,8 +903,8 @@ func refreshAntigravity() error {
 // ---- what went wrong ----
 
 const (
-	agSignedOut     = "Antigravity is signed out: run `agy` in a terminal on the Mac and sign in, then send the message again"
-	agTaskSignedOut = "Antigravity is signed out: run `agy` in a terminal on the Mac and sign in, then start the task again"
+	agSignedOut     = "Antigravity is signed out: run `agy` in a terminal on the " + computer + " and sign in, then send the message again"
+	agTaskSignedOut = "Antigravity is signed out: run `agy` in a terminal on the " + computer + " and sign in, then start the task again"
 	agLimitText     = "The Antigravity limit is used up"
 	agClosedText    = "Google has closed Antigravity to this account. Nothing more is sent there by itself. Its words: "
 )

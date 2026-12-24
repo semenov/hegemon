@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"log"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -175,10 +174,10 @@ func moveSketchFolder(from, to string) error {
 	return nil
 }
 
-// leaveLink: if launchd runs something in the folder (homebase's dev servers do), a link stays in its
+// leaveLink: if launchd, say, runs something in the folder (homebase's dev servers do), a link stays in its
 // old place, or such a job would find nothing at its next start.
 func leaveLink(from, to string) {
-	job := launchdUses(from)
+	job := servicesNaming(from)
 	if job == "" {
 		return
 	}
@@ -189,36 +188,24 @@ func leaveLink(from, to string) {
 	log.Printf("sketches: a link stays at %s, %s runs there", tildePath(from), job)
 }
 
-// launchdUses is the user's launchd job that names this folder or something in it, "" if none does.
-func launchdUses(dir string) string {
-	names := regexp.MustCompile(regexp.QuoteMeta(xmlEscape(dir)) + `(/|<|\s|"|')`)
-	jobs, _ := filepath.Glob(filepath.Join(homeDir, "Library", "LaunchAgents", "*.plist"))
-	for _, j := range jobs {
-		if data, err := os.ReadFile(j); err == nil && names.Match(data) {
-			return strings.TrimSuffix(filepath.Base(j), ".plist")
-		}
-	}
-	return ""
-}
-
 var chatOfProcess = regexp.MustCompile(`\bHEGEMON_CHAT=([0-9a-f-]{36})\b`)
 
 // chatsRunning is the chats whose Claude, or something it started, outlived the last server: every
 // process of theirs has the chat in its environment (localEnv).
 func chatsRunning() map[string]bool {
-	out, err := exec.Command("/bin/ps", "-Eww", "-axo", "command=").Output()
+	out, err := processEnvs()
 	if err != nil {
 		log.Printf("sketches: ps: %v", err)
 	}
 	ids := map[string]bool{}
-	for _, m := range chatOfProcess.FindAllStringSubmatch(string(out), -1) {
+	for _, m := range chatOfProcess.FindAllStringSubmatch(out, -1) {
 		ids[m[1]] = true
 	}
 	return ids
 }
 
 // backupState copies what the move changes, chats and tasks, as it was: before-projects-<time> in the
-// state folder, with -2 after it when two starts fall in one second. An APFS clone takes no room.
+// state folder, with -2 after it when two starts fall in one second.
 func backupState() (string, error) {
 	base := filepath.Join(stateDir, "before-projects-"+time.Now().Format("20060102-150405"))
 	dir := base
@@ -235,11 +222,8 @@ func backupState() (string, error) {
 		if _, err := os.Stat(from); err != nil {
 			continue
 		}
-		if exec.Command("/bin/cp", "-cRp", from, dir).Run() == nil {
-			continue
-		}
-		if out, err := exec.Command("/bin/cp", "-Rp", from, dir).CombinedOutput(); err != nil {
-			return "", fmt.Errorf("%s: %s", f, lastLines(string(out), 2))
+		if err := copyTree(from, dir); err != nil {
+			return "", fmt.Errorf("%s: %w", f, err)
 		}
 	}
 	return dir, nil

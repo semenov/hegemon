@@ -13,7 +13,7 @@ from reading the code on Dec 24; the line numbers are of that day (commit 073aa5
   version is something "we'll need in the future in any case".
 - Begin with the code. TestFlight is too early.
 - Notifications and their keys on our server: now (hgm-bxu8rx).
-- Everything tied to the Mac in the server gathered in one place, so that Linux is easy later (hgm-tgejxr).
+- ~~Everything tied to the Mac in the server gathered in one place, so that Linux is easy later (hgm-tgejxr).~~ Done.
 - Devices: the computer signs in by email, the phone is tied to it by a code (hgm-m6v72z; the scenario is below). "Let's make a simple version for
   now and improve it later, if we launch for a wide audience."
 - Chats and tasks are not kept on our server ("keeping chats on our server would be quite wrong"): they stay on the person's computer.
@@ -171,15 +171,23 @@ policy, and for outside testers something to look at without a computer.
 
 ## Linux: what's left
 
-The server builds for linux/amd64 and linux/arm64 (`CGO_ENABLED=0`; checked again Dec 24); the relay runs on Linux already. **Only the build was checked, never a run.** Held by the Mac:
+Since Dec 24 all that ties the server to macOS is in one file, `backend/platform_darwin.go`; `platform_linux.go` has the same names, `platform.go` says what each is
+for (hgm-tgejxr). The user asked for this only, so Linux is a base, not a version: it builds, its tests pass in a container but for two unsteady ones (`tools/test-linux.sh`, `docs/testing.md`), the server starts there,
+answers `hegemon projects` and `chats`, and stops as it should. **Not tried on Linux: the relay and the app with it, any real agent.** What a new
+version needs is to fill in `platform_linux.go`:
 
-- starting at login and going over to a new version: launchd, plutil (`main.go`, `update.go`) → systemd;
-- the computer's name: scutil (`config.go:143`; falls back to the host name);
-- the Trash (`archive.go`, `copies.go`), sips for pictures (`pictures.go:91`), caffeinate (`auto.go:969`);
-- `cp -c`, a clone (`update.go:414`, `sketches.go:238`; falls back to a plain copy), `ps -E` (`sketches.go:209`);
-- sandbox-exec for tasks that change nothing (`lanes.go:228`; without it they take turns with the others);
-- codesign (`tools/sign.sh`), the folders macOS guards (`folders.go`), `~/Library/...` for the state and the log (`config.go`);
-- dictation: steno, GigaAM on the Mac's graphics chip.
+- **`installService` and the rest of the service**: a systemd user unit (`~/.config/systemd/user`, `Restart=always`, `loginctl enable-linger` so that it lives without a login),
+  `ownService` from `INVOCATION_ID` and the unit's MainPID. Now `hegemon install` says it can't, the server is started by hand and doesn't go over to a new version by itself.
+  Mind that systemd ends the unit's whole cgroup with it, the reviver (`startReviver`) and what the agents left running included, whatever session they're in: see `KillMode`.
+- **`moveToTrash`**: the freedesktop Trash (`~/.local/share/Trash`), or a folder of ours on a server with no desktop. Now deleting a project with its folder says it can't, and nothing is deleted.
+- **`toJPEG`**: HEIC, TIFF and pictures over 2.5 MB. Now they aren't shown, with the reason; ordinary PNG, JPEG, GIF and WebP are.
+- **`trySandbox`, `sandboxed`**: bubblewrap or Landlock. Now there's none, and tasks that change nothing take turns with the others.
+- **`stayAwake`**: does nothing; for a laptop, `systemd-inhibit`.
+- Done, being a line or two: the computer's name (the host's), the state and the log in `~/.local/state` (`XDG_STATE_HOME`), copying without clones, processes' environments from `/proc`,
+  no words about guarded folders and no hook against searches of `~`, "computer" for "Mac" in all the server's texts (`computer`), in Russian too.
+- Dictation: nothing in it is macOS's by itself, steno and Whisper are asked over HTTP; but steno and GigaAM there run on the Mac's graphics chip. Without them it says what's missing.
+- `tools/sign.sh` signs on a Mac only. The gate's prompt names `launchctl` and `brew`, not `systemctl` and `apt` (`gate.go`), the names of commands neither (`command_title.go`).
+- The app says "Mac" in some 35 texts of its own.
 
 On a remote server the agents also have to be signed in without a screen. Seen in their `--help` on Dec 24, **not tried**: `codex login --device-auth` and `--with-api-key`; `claude setup-token` (a long-lived
 token, for a subscription). `agy login --no-browser` prints an address
@@ -189,7 +197,7 @@ and takes the code pasted back. `opencode auth login`'s help doesn't say how it 
 
 **Step 1, before the first friend** (one who can be helped in person):
 
-1. The Mac's parts of the server in one place (hgm-tgejxr).
+1. ~~The Mac's parts of the server in one place (hgm-tgejxr).~~ Done Dec 24, see Linux above.
 2. Notifications through the relay, with the kind of phone and the computer's ID (hgm-bxu8rx).
 3. The sign-in by email, the code for a phone, the list of devices in the app (hgm-m6v72z); with it the relay's limits: a share of files each, a cap on connections and attempts.
 4. Why there's no connection, and what to do about it (hgm-pzmmwz).

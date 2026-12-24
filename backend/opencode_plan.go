@@ -313,7 +313,7 @@ func goLimitError(raw json.RawMessage) (string, time.Time, bool) {
 }
 
 const (
-	goSignedOut = "OpenCode Go isn't connected on the Mac: run `opencode auth login` in a terminal there, then send the message again"
+	goSignedOut = "OpenCode Go isn't connected on the " + computer + ": run `opencode auth login` in a terminal there, then send the message again"
 	goNoModel   = "OpenCode Go doesn't have this model any more: pick another one"
 )
 

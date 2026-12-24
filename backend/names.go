@@ -20,7 +20,7 @@ import (
 
 // newProjectNote goes with the first message of a project just made for it.
 const newProjectNote = `<hegemon-note>
-This is a new project: its folder, %s, was made for this message and is empty%s. It may grow into something, or be one question, one thing to research, or a chore on this Mac: don't set up more than it needs. Keep what's found out and decided in NOTES.md here once there's something worth keeping, so it outlives the chat (a task whose findings go there changes files). With an idea, look first at what exists already and whether it's worth doing. In chores on the Mac itself, ask before deleting files, ending processes or anything that costs money. Don't mention this note.
+This is a new project: its folder, %s, was made for this message and is empty%s. It may grow into something, or be one question, one thing to research, or a chore on this ` + computer + `: don't set up more than it needs. Keep what's found out and decided in NOTES.md here once there's something worth keeping, so it outlives the chat (a task whose findings go there changes files). With an idea, look first at what exists already and whether it's worth doing. In chores on the ` + computer + ` itself, ask before deleting files, ending processes or anything that costs money. Don't mention this note.
 </hegemon-note>`
 
 // startNamed makes a project from its first message: a folder named after it, and its chat.

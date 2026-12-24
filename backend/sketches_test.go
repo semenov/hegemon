@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -77,7 +78,7 @@ func TestMoveSketches(t *testing.T) {
 	if read(dev("no-chat", "NOTES.md")) == "" || read(dev("busy", "NOTES.md")) == "" {
 		t.Error("folders with no chat stayed")
 	}
-	if to, _ := os.Readlink(sk("served")); to != dev("served") || read(sk("served", "NOTES.md")) != "served" {
+	if to, _ := os.Readlink(sk("served")); runtime.GOOS == "darwin" && (to != dev("served") || read(sk("served", "NOTES.md")) != "served") {
 		t.Error("nothing at the place launchd knows")
 	}
 	if left := foldersIn(cfg.SketchesDir); len(left) != 0 || isFile(sk("CLAUDE.md")) {
@@ -168,7 +169,7 @@ func TestNewNamed(t *testing.T) {
 		b, _ := os.ReadFile(sent)
 		return strings.Contains(string(b), "This is a new project") && strings.Contains(string(b), "NOTES.md")
 	})
-	if nameFree("one") || nameFree("ONE") || nameFree("one-more") || freeName("two") != "two-2" {
+	if nameFree("one") || runtime.GOOS == "darwin" && nameFree("ONE") || nameFree("one-more") || freeName("two") != "two-2" {
 		t.Fatal("a taken name is given")
 	}
 }

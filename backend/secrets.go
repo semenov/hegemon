@@ -193,9 +193,9 @@ func secretsNote(ids []string) string {
 			bin = "'" + self + "'" // a test server's own
 		}
 	}
-	what := "a secret (a token, a key or a password), saved on this Mac as " + ids[0]
+	what := "a secret (a token, a key or a password), saved on this " + computer + " as " + ids[0]
 	if len(ids) > 1 {
-		what = fmt.Sprintf("%d secrets (tokens, keys or passwords), saved on this Mac, in the order I added them, as %s", len(ids), strings.Join(ids, ", "))
+		what = fmt.Sprintf("%d secrets (tokens, keys or passwords), saved on this "+computer+", in the order I added them, as %s", len(ids), strings.Join(ids, ", "))
 	}
 	return strings.ReplaceAll(`I attached `+what+`. The value isn't in this chat, on purpose: use it without seeing it.
 - First name it after what I say it is: HEGEMON secret name `+ids[0]+` TELEGRAM_BOT_TOKEN (if I don't say, ask me what it's for).

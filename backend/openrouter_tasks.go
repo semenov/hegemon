@@ -19,11 +19,11 @@ func paid(model string) bool { return strings.HasPrefix(model, ocPrefix) }
 const (
 	orNoMoney  = "There's no money left on OpenRouter: add credits at openrouter.ai/settings/credits, then send the message again"
 	orKeyLimit = "The OpenRouter key has reached its own limit: raise it at openrouter.ai/settings/keys, then send the message again"
-	orNoKey    = "OpenRouter doesn't take the key on the Mac: put one that works into the file .openrouter_token in the home folder there, then send the message again"
+	orNoKey    = "OpenRouter doesn't take the key on the " + computer + ": put one that works into the file .openrouter_token in the home folder there, then send the message again"
 
 	orTaskNoMoney  = "The money on OpenRouter ran out, and this task's model is paid from there. Nothing is lost: add credits at openrouter.ai/settings/credits and tap Continue, or pick another model for it"
 	orTaskKeyLimit = "The OpenRouter key has reached its own limit, and this task's model is paid through it. Nothing is lost: raise the limit at openrouter.ai/settings/keys and tap Continue, or pick another model for it"
-	orTaskNoKey    = "OpenRouter doesn't take the key on the Mac, and this task's model is paid through it. Put one that works into the file .openrouter_token in the home folder there and tap Continue, or pick another model for it"
+	orTaskNoKey    = "OpenRouter doesn't take the key on the " + computer + ", and this task's model is paid through it. Put one that works into the file .openrouter_token in the home folder there and tap Continue, or pick another model for it"
 )
 
 var (

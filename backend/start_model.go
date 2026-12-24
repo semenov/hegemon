@@ -88,22 +88,22 @@ func unfit(model string) (why string, gone bool) {
 	state := stateOf(engine)
 	switch state {
 	case agentAbsent:
-		return who + " isn't installed on the Mac", false
+		return who + " isn't installed on the " + computer, false
 	case agentOut:
-		return who + " is signed out on the Mac", false
+		return who + " is signed out on the " + computer, false
 	case agentClosed:
-		return "Google has closed Antigravity to the account on the Mac", false
+		return "Google has closed Antigravity to the account on the " + computer, false
 	}
 	var list []modelInfo
 	switch {
 	case paid(model) && openrouterKey() == "":
-		return "OpenRouter isn't connected on the Mac", false
+		return "OpenRouter isn't connected on the " + computer, false
 	case paid(model) && orHalted() == orNoKey:
-		return "OpenRouter's key on the Mac doesn't work", false
+		return "OpenRouter's key on the " + computer + " doesn't work", false
 	case paid(model) && orHalted() != "":
 		return "There's no money left on OpenRouter", false
 	case isGo(model) && currentGo() == nil && state != agentUnknown:
-		return "OpenCode Go isn't connected on the Mac", false
+		return "OpenCode Go isn't connected on the " + computer, false
 	case isGo(model):
 		list = goModels()
 	case engine == engineCodex:

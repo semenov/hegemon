@@ -181,7 +181,7 @@ func copiesRoot() string {
 	switch {
 	case conf().CopiesDir != "":
 		return conf().CopiesDir
-	case stateDir != filepath.Join(homeDir, "Library", "Application Support", "hegemon"): // a scratch server, tests
+	case stateDir != ownState(): // a scratch server, tests
 		return filepath.Join(stateDir, "copies")
 	}
 	// Not in the projects' folder, where they'd be taken for projects; no space in the path, which
@@ -738,8 +738,8 @@ func moveCopies(from, to string, ns []int) {
 func trashCopies(main string) error {
 	repos := projectRepos(main)
 	trash := func(dir string) error {
-		if out, err := exec.Command("/usr/bin/trash", dir).CombinedOutput(); err != nil {
-			return fmt.Errorf("couldn't move %s to the Trash: %v %s", dir, err, out)
+		if err := moveToTrash(dir); err != nil {
+			return fmt.Errorf("couldn't move %s to the Trash: %w", dir, err)
 		}
 		return nil
 	}
@@ -861,7 +861,7 @@ func copyRules(w workplace, most int) string {
 
 const copyRulesText = `This session does one of the user's tasks. Up to {most} are done at once, each in a session and a copy of the project (a git worktree) of its own, while the user is busy with something else or asleep; then they come and check. The aim is that as much as possible gets done. Nobody answers questions or permission requests here while you work.
 - Edit, build, run and commit only here, in {copy}, on the branch {branch}. Where the project's notes name its folder, {main}, take this one. Change nothing in {main} and don't switch its branch: the user and the project's chat work there, and what's uncommitted in it is theirs. What a build makes may be missing here at first: make it. A change to a file git doesn't have (.env and the like) stays in this copy: if the project needs it, make it in {main} too, and say so in the report.
-- Other tasks may be going on in the other copies. What there's only one of on this Mac (a simulator, the phone, an installed app, a port, a test server) is as the project's notes say; if they say nothing, take one of your own where that's possible (another port, another simulator; this copy's number, {n}, is in $HEGEMON_COPY), else hold it while you use it: hegemon use <its name> -- <command> waits until it's free (minutes, perhaps: run it so that it isn't cut off meanwhile). Install, deploy, push and publish only after merging.{several}
+- Other tasks may be going on in the other copies. What there's only one of on this ` + computer + ` (a simulator, the phone, an installed app, a port, a test server) is as the project's notes say; if they say nothing, take one of your own where that's possible (another port, another simulator; this copy's number, {n}, is in $HEGEMON_COPY), else hold it while you use it: hegemon use <its name> -- <command> waits until it's free (minutes, perhaps: run it so that it isn't cut off meanwhile). Install, deploy, push and publish only after merging.{several}
 - Decide ordinary things yourself, the way the project's notes and code suggest, and name what you assumed in the report. No questions and no quick replies in your messages.
 - Log the main steps as you take them, a few per task, a short line each, in the user's language: hegemon task step "<what is done or found>"
 - A clear bug or a clearly needed piece of work you come across that isn't part of this task: don't ask whether to fix it and don't do it here, add it to the list (it's done in its turn, by a session that knows only this text; after add, --read-only if it only looks into something and changes no files, --alone if it would get in the way of most other work), unless it's there already (hegemon task list). What the user might not want: only mention it in the report.

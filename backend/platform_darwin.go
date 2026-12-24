@@ -1,0 +1,256 @@
+package main
+
+import (
+	"crypto/sha256"
+	"debug/macho"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// All that ties the server to macOS; what each is for: platform.go.
+
+// ---- words ----
+
+const (
+	computer       = "Mac"
+	serviceManager = "launchd"
+	whisperInstall = "brew install whisper-cpp"
+)
+
+// ---- the folders macOS guards (folders.go) ----
+
+const foldersPrompt = `Folders macOS guards. When a command opens one of these, macOS puts a question on the Mac's screen in the user's way, and the command hangs until it's answered: ~/Desktop, ~/Documents, ~/Downloads, ~/Pictures (Photos), ~/Music, ~/Movies, iCloud Drive (~/Library/Mobile Documents), other apps' data (~/Library/Containers, ~/Library/Group Containers), removable and network disks (/Volumes). Keep out of them, listing included, unless the user asked for something that is there; then go straight to that path. So never search the whole home folder or the disk (find ~, grep -r or du on ~ or /): search the project's folder, ~/Dev, or the exact folders where the thing can be. Tell subagents the same.`
+
+const searchRefused = "` goes through the user's whole home folder, Documents, Photos and other guarded folders included; macOS would ask the user about each, and the command would hang until they answer. Search the folders where it can be, by name: the project's, ~/Dev, ~/.config, ~/Library/Logs. A guarded folder (Documents, Downloads...) only if the user asked for something in it, by its path."
+
+// ---- places ----
+
+const (
+	packagesBin = "/opt/homebrew/bin"
+	usualPath   = packagesBin + ":/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+)
+
+// buildCaches are the system's own, in the home folder, beside those that are the same everywhere (cxCaches).
+var buildCaches = []string{"Library/Caches"}
+
+func stateHome() string { return filepath.Join(homeDir, "Library", "Application Support") }
+func logsDir() string   { return filepath.Join(homeDir, "Library", "Logs") }
+
+// systemName is the computer's name as the user gave it, "" if unknown.
+func systemName() string {
+	out, _ := exec.Command("scutil", "--get", "ComputerName").Output()
+	return strings.TrimSpace(string(out))
+}
+
+// ---- small services ----
+
+func moveToTrash(path string) error {
+	if out, err := exec.Command("/usr/bin/trash", path).CombinedOutput(); err != nil {
+		return fmt.Errorf("%v %s", err, strings.TrimSpace(string(out)))
+	}
+	return nil
+}
+
+// stayAwake holds the Mac from idle sleep until stop, or until we end. A closed lid still puts a laptop to sleep.
+func stayAwake() (stop func(), err error) {
+	cmd := exec.Command("/usr/bin/caffeinate", "-i", "-w", fmt.Sprint(os.Getpid()))
+	if err := cmd.Start(); err != nil {
+		return nil, fmt.Errorf("caffeinate: %v", err)
+	}
+	return func() { cmd.Process.Kill(); cmd.Wait() }, nil
+}
+
+// toJPEG writes a picture as a JPEG at most side pixels on a side; sips reads HEIC, TIFF and the rest.
+func toJPEG(from, to, side string) error {
+	out, err := exec.Command("sips", "-s", "format", "jpeg", "-s", "formatOptions", "80", "-Z", side, from, "--out", to).CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("%s", strings.TrimSpace(lastLines(string(out), 1)))
+	}
+	return nil
+}
+
+// ---- files and processes ----
+
+// copyTree copies a file or a folder into a folder, dates kept. An APFS clone takes no time and no room.
+func copyTree(from, into string) error {
+	if exec.Command("/bin/cp", "-cRp", from, into).Run() == nil {
+		return nil
+	}
+	if out, err := exec.Command("/bin/cp", "-Rp", from, into).CombinedOutput(); err != nil {
+		return fmt.Errorf("%s", lastLines(string(out), 2))
+	}
+	return nil
+}
+
+// processEnvs is the environment of every process of the user's, in one text.
+func processEnvs() (string, error) {
+	out, err := exec.Command("/bin/ps", "-Eww", "-axo", "command=").Output()
+	return string(out), err
+}
+
+// codePrint is the program's own, without its signature, which has the time in it: the same code
+// installed again is no new version.
+func codePrint(path string) (string, error) {
+	f, err := macho.Open(path)
+	if err != nil {
+		return fileHash(path)
+	}
+	defer f.Close()
+	h := sha256.New()
+	for _, s := range f.Sections {
+		if s.Offset == 0 { // takes no place in the file
+			continue
+		}
+		if _, err := io.Copy(h, s.Open()); err != nil {
+			return "", err
+		}
+	}
+	return fmt.Sprintf("%x", h.Sum(nil)), nil
+}
+
+// ---- the sandbox (lanes.go) ----
+
+const sandboxExec = "/usr/bin/sandbox-exec"
+
+// trySandbox: whether this Mac runs a program under a profile of ours.
+func trySandbox() error {
+	out, err := exec.Command(sandboxExec, "-p", guardProfile([]string{"/nowhere"}), "/usr/bin/true").CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("%v: %s", err, strings.TrimSpace(string(out)))
+	}
+	return nil
+}
+
+func guardProfile(dirs []string) string {
+	var b strings.Builder
+	b.WriteString("(version 1)(allow default)(deny file-write*")
+	esc := strings.NewReplacer(`\`, `\\`, `"`, `\"`)
+	for _, d := range dirs {
+		fmt.Fprintf(&b, ` (subpath "%s")`, esc.Replace(d))
+	}
+	b.WriteString(")")
+	return b.String()
+}
+
+// sandboxed is the command run so that it can write nothing in these folders, given by their real paths.
+func sandboxed(dirs []string, bin string, args []string) (string, []string, error) {
+	return sandboxExec, append([]string{"-p", guardProfile(dirs), bin}, args...), nil
+}
+
+// ---- launchd ----
+
+const agentLabel = "ai.semenov.hegemon"
+
+// oldAgentLabel is the LaunchAgent from before the rename: install replaces it.
+const oldAgentLabel = "ai.semenov.tower"
+
+func launchAgents() string { return filepath.Join(homeDir, "Library", "LaunchAgents") }
+func agentPath() string    { return filepath.Join(launchAgents(), agentLabel+".plist") }
+
+// installService has `<self> serve` run in the background now, at login, and again whenever it ends.
+func installService(self, path, logPath string) error {
+	plist := fmt.Sprintf(`<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>%s</string>
+  <key>ProgramArguments</key><array><string>%s</string><string>serve</string></array>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ProcessType</key><string>Interactive</string>
+  <key>EnvironmentVariables</key><dict><key>PATH</key><string>%s</string></dict>
+  <key>StandardOutPath</key><string>%s</string>
+  <key>StandardErrorPath</key><string>%s</string>
+</dict>
+</plist>
+`, agentLabel, xmlEscape(self), xmlEscape(path), xmlEscape(logPath), xmlEscape(logPath))
+	os.MkdirAll(launchAgents(), 0o755)
+	if err := os.WriteFile(agentPath(), []byte(plist), 0o644); err != nil {
+		return err
+	}
+	if out, err := exec.Command("plutil", "-lint", agentPath()).CombinedOutput(); err != nil {
+		return fmt.Errorf("plist doesn't validate: %s", out)
+	}
+	exec.Command("launchctl", "bootout", launchdDomain()+"/"+oldAgentLabel).Run()
+	os.Remove(filepath.Join(launchAgents(), oldAgentLabel+".plist"))
+	return registerService(agentLabel, agentPath())
+}
+
+func uninstallService() error {
+	exec.Command("launchctl", "bootout", launchdDomain()+"/"+agentLabel).Run()
+	os.Remove(agentPath())
+	return nil
+}
+
+func launchdDomain() string { return "gui/" + strconv.Itoa(os.Getuid()) }
+
+// serviceJob is what launchd says of a job: its process (0: none now) and its plist.
+func serviceJob(label string) (pid int, plist string) {
+	out, _ := exec.Command("launchctl", "print", launchdDomain()+"/"+label).Output()
+	return parseJob(string(out))
+}
+
+func parseJob(out string) (pid int, plist string) {
+	for _, l := range strings.Split(out, "\n") {
+		if !strings.HasPrefix(l, "\t") || strings.HasPrefix(l, "\t\t") { // of the job itself
+			continue
+		}
+		switch k, v, _ := strings.Cut(strings.TrimSpace(l), " = "); k {
+		case "pid":
+			pid, _ = strconv.Atoi(v)
+		case "path":
+			plist = v
+		}
+	}
+	return pid, plist
+}
+
+// ownService is the job this process is, "" if launchd doesn't run it: children inherit the variable.
+func ownService() string {
+	label := os.Getenv("XPC_SERVICE_NAME")
+	if label == "" || label == "0" {
+		return ""
+	}
+	if pid, _ := serviceJob(label); pid != os.Getpid() {
+		return ""
+	}
+	return label
+}
+
+// registerService gives launchd the job anew, in place of what it has under that name.
+func registerService(label, plist string) error {
+	exec.Command("launchctl", "bootout", launchdDomain()+"/"+label).Run()
+	var err error
+	for range 5 { // right after the bootout it may refuse
+		var out []byte
+		if out, err = exec.Command("launchctl", "bootstrap", launchdDomain(), plist).CombinedOutput(); err == nil {
+			return nil
+		}
+		err = fmt.Errorf("launchctl: %v %s", err, out)
+		time.Sleep(time.Second)
+	}
+	return err
+}
+
+// servicesNaming is the user's launchd job that names this folder or something in it, "" if none does.
+func servicesNaming(dir string) string {
+	names := regexp.MustCompile(regexp.QuoteMeta(xmlEscape(dir)) + `(/|<|\s|"|')`)
+	jobs, _ := filepath.Glob(filepath.Join(launchAgents(), "*.plist"))
+	for _, j := range jobs {
+		if data, err := os.ReadFile(j); err == nil && names.Match(data) {
+			return strings.TrimSuffix(filepath.Base(j), ".plist")
+		}
+	}
+	return ""
+}
+
+func xmlEscape(s string) string {
+	return strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Replace(s)
+}

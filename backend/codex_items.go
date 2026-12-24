@@ -592,7 +592,7 @@ func cxSummary(path string) string {
 	return ""
 }
 
-const cxSignedOut = "Codex is signed out: run `codex login` in a terminal on the Mac, then send the message again"
+const cxSignedOut = "Codex is signed out: run `codex login` in a terminal on the " + computer + ", then send the message again"
 
 func (c *Chat) cxTurnEnded(p *cxParams) {
 	turn := &Item{ID: c.newID("turn"), Kind: "turn"}

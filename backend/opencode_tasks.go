@@ -70,7 +70,7 @@ func goTaskModel() string {
 
 // ---- its session ----
 
-const ocPrompt = `You work in Hegemon: the user reads the chat on a phone and is often away from the Mac.
+const ocPrompt = `You work in Hegemon: the user reads the chat on a phone and is often away from the ` + computer + `.
 
 - Each shell command, and work outside the project's folder, is looked at by an automatic reviewer before it runs. What it doesn't let through the user sees on the phone as a card with Allow and Don't allow, and the command waits for that. So never ask in words for permission to run something: run it.
 - A command you expect to take more than two minutes (a build, tests, a download) goes to the background ("background": true). Then do what doesn't depend on it, or end your turn: you're woken when it ends. Don't wait for it with sleep or by looking again and again.
@@ -99,13 +99,13 @@ func (c *Chat) ocInstructions() string {
 	if told.Language != "" {
 		parts = append(parts, "Always respond in "+told.Language+".")
 	}
-	return strings.Join(parts, "\n\n")
+	return paragraphs(parts...)
 }
 
 // ocPermissions are the session's rules on top of OpenCode's; the last that fits counts.
 func (c *Chat) ocPermissions() []map[string]string {
 	rules := slices.Clone(ocRules)
-	open := []string{"/tmp", "/private/tmp", strings.TrimSuffix(os.TempDir(), "/"), realPath(os.TempDir())}
+	open := []string{"/tmp", realPath("/tmp"), strings.TrimSuffix(os.TempDir(), "/"), realPath(os.TempDir())}
 	if c.isRoom() {
 		open = append(open, filesDir(c.meta.Of)) // what's attached to the task
 		rules = append(rules, map[string]string{"action": "question", "resource": "*", "effect": "deny"})

@@ -200,7 +200,7 @@ func humanSize(n int64) string {
 // filesNote tells Claude where the files are.
 func filesNote(paths []string, files []fileIn) string {
 	var b strings.Builder
-	b.WriteString("Files I attached, saved on this Mac:\n")
+	b.WriteString("Files I attached, saved on this " + computer + ":\n")
 	for i, p := range paths {
 		fmt.Fprintf(&b, "- %s (%s)\n", p, humanSize(files[i].Size))
 	}

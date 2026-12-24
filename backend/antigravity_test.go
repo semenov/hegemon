@@ -363,6 +363,7 @@ func TestAntigravityTasks(t *testing.T) {
 		data, _ := os.ReadFile(sent)
 		return strings.Contains(string(data), "This step wasn't allowed: curl example.com")
 	})
+	needSandbox(t)
 	c.mu.Lock() // one that changes nothing: the project is closed, and what the review leaves to the user isn't allowed there either
 	c.todos = append(c.todos, Todo{ID: "T-r", Text: `<<<[{"cmd":"echo no > b.txt; echo $(mktemp -d) | wc -l"},{"cmd":"rm -rf ../x","ask":1}]>>>`, Created: time.Now().UnixMilli(), Auto: true, ReadOnly: true, Model: "ag:gemini-helium-high"})
 	c.saveTasks()
@@ -463,6 +464,7 @@ func TestAntigravityNewPlan(t *testing.T) {
 
 // Our Antigravities' settings folder: the user's by links, their hooks beside ours, and theirs left as it was.
 func TestAntigravityHome(t *testing.T) {
+	needGuardedFolders(t)
 	emptyState(t)
 	was, command := homeDir, testCommand
 	homeDir, testCommand = t.TempDir(), "/opt/it's/hegemon"

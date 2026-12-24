@@ -46,15 +46,7 @@ func engineOf(model string) string {
 }
 
 func codexBin() string {
-	if p, err := exec.LookPath("codex"); err == nil {
-		return p
-	}
-	for _, p := range []string{filepath.Join(homeDir, ".local", "bin", "codex"), "/opt/homebrew/bin/codex"} {
-		if _, err := os.Stat(p); err == nil {
-			return p
-		}
-	}
-	return ""
+	return programAt("codex", filepath.Join(homeDir, ".local", "bin", "codex"), packagesBin+"/codex")
 }
 
 type cxServer struct {
@@ -167,7 +159,7 @@ func cxGuard() []string {
 func cxSpawn(args []string) (*cxServer, error) {
 	bin := codexBin()
 	if bin == "" {
-		return nil, errors.New("Codex isn't installed on this Mac")
+		return nil, errors.New("Codex isn't installed on this " + computer)
 	}
 	var extra []string // a scratch server's: a stand-in for the model (tools/codex-mock.py)
 	json.Unmarshal([]byte(os.Getenv("TOWER_CODEX_ARGS")), &extra)
@@ -413,7 +405,7 @@ type cxChat struct {
 }
 
 // cxPrompt is what Codex is told beside what every engine is.
-const cxPrompt = `You work in Hegemon: the user reads the chat on a phone and is often away from the Mac. ` + cxAccessPrompt + ` ` + cxBackgroundPrompt + ` ` + cxAskPrompt
+const cxPrompt = `You work in Hegemon: the user reads the chat on a phone and is often away from the ` + computer + `. ` + cxAccessPrompt + ` ` + cxBackgroundPrompt + ` ` + cxAskPrompt
 
 // cxBackgroundPrompt: only a command Codex itself still holds when its turn ends is seen by us (cxLeave): one
 // sent off with nohup shows nowhere, and nobody hears of its end.
@@ -452,7 +444,7 @@ func (c *Chat) cxInstructions(told choices) string {
 			parts = append(parts, "The user's own instructions for all projects:\n\n"+string(rules))
 		}
 	}
-	return strings.Join(parts, "\n\n")
+	return paragraphs(parts...)
 }
 
 func codexHome() string { return envOr("CODEX_HOME", filepath.Join(homeDir, ".codex")) }

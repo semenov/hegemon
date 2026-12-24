@@ -9,6 +9,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -134,9 +135,9 @@ func payer(model string) string {
 // cxNoLogin: the last Codex turn failed for want of a login. Its tasks wait, except one the user starts.
 var cxNoLogin atomic.Bool
 
-const cxTaskSignedOut = "Codex is signed out: run `codex login` in a terminal on the Mac, then start the task again"
+const cxTaskSignedOut = "Codex is signed out: run `codex login` in a terminal on the " + computer + ", then start the task again"
 
-const goTaskSignedOut = "OpenCode Go isn't connected on the Mac: run `opencode auth login` in a terminal there, then start the task again"
+const goTaskSignedOut = "OpenCode Go isn't connected on the " + computer + ": run `opencode auth login` in a terminal there, then start the task again"
 
 // noUseTrying: the turn's error stays until the user does something about it: what to tell them.
 func noUseTrying(failed string) string {
@@ -211,7 +212,7 @@ Don't end your turn while a command you need still runs: wait for it. If one goe
 // cxCaches are where build tools keep what they've made: without them every build would need a review.
 func cxCaches() []string {
 	var out []string
-	for _, p := range []string{"Library/Caches", ".cache", "go/pkg", ".npm", ".cargo/registry"} {
+	for _, p := range append(slices.Clone(buildCaches), ".cache", "go/pkg", ".npm", ".cargo/registry") {
 		if p = filepath.Join(homeDir, p); isDir(p) {
 			out = append(out, realPath(p))
 		}

@@ -38,6 +38,7 @@ A few that are easy to break without knowing:
 - Never kill the real `hegemon serve`; it goes over to a new version by itself (below).
 - Live tests of agents go on cheap models: Claude on Haiku, Codex on GPT-6 Luna, OpenCode on DeepSeek Flash, Antigravity on Gemini Helium (Medium or Low); a dear one only for what can't be checked without it (the user, Dec 24; `docs/testing.md`).
 - Dictation stays on this Mac, for free: no paid speech services, in tests either (`docs/dictation.md`).
+- What only macOS has goes into `backend/platform_darwin.go`, with a stand-in in `platform_linux.go`; in the server's texts "Mac" is the const `computer` (`docs/testing.md`, Linux).
 - Changing what's appended to Claude's system prompt doesn't reach chats already going: raise `promptRev` (`docs/chat-ui.md`, Quick replies).
 - Keyboard, composer and scroll animations were tuned frame by frame: read `docs/chat-ui.md` first.
 

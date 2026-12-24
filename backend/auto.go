@@ -4,8 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
-	"os"
-	"os/exec"
 	"regexp"
 	"slices"
 	"strings"
@@ -948,11 +946,11 @@ func autoLoop() {
 
 var (
 	awakeMu sync.Mutex
-	awake   *exec.Cmd
+	awake   func() // lets it sleep again; nil: it may
 )
 
-// keepAwake holds the Mac from idle sleep while any project has tasks to do, but not through a long
-// wait. A closed lid still puts a laptop to sleep.
+// keepAwake holds the computer from idle sleep while any project has tasks to do, but not through a long
+// wait.
 func keepAwake() {
 	awakeMu.Lock()
 	defer awakeMu.Unlock()
@@ -966,15 +964,14 @@ func keepAwake() {
 	}
 	switch {
 	case want && awake == nil:
-		cmd := exec.Command("/usr/bin/caffeinate", "-i", "-w", fmt.Sprint(os.Getpid()))
-		if err := cmd.Start(); err != nil {
-			log.Printf("caffeinate: %v", err)
+		stop, err := stayAwake()
+		if err != nil {
+			log.Print(err)
 			return
 		}
-		awake = cmd
+		awake = stop
 	case !want && awake != nil:
-		awake.Process.Kill()
-		awake.Wait()
+		awake()
 		awake = nil
 	}
 }

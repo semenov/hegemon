@@ -4,12 +4,12 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -61,7 +61,7 @@ func resolvePicture(src, projectDir string) string {
 const maxPicture = 2_500_000
 
 // preparePicture reads a picture for the phone: as it is when the phone can show it and it's
-// small enough, else as a JPEG at most 2560 pixels on a side (sips does HEIC, TIFF and the rest).
+// small enough, else as a JPEG at most 2560 pixels on a side (toJPEG: HEIC, TIFF and the rest).
 func preparePicture(path string) ([]byte, error) {
 	path = nowAt(path)
 	st, err := os.Stat(path)
@@ -88,9 +88,10 @@ func preparePicture(path string) ([]byte, error) {
 	tmp.Close()
 	defer os.Remove(tmp.Name())
 	for _, side := range []string{"2560", "1600"} {
-		out, err := exec.Command("sips", "-s", "format", "jpeg", "-s", "formatOptions", "80", "-Z", side, path, "--out", tmp.Name()).CombinedOutput()
-		if err != nil {
-			return nil, fmt.Errorf("%s isn't a picture the Mac can read (%s)", filepath.Base(path), strings.TrimSpace(lastLines(string(out), 1)))
+		if err := toJPEG(path, tmp.Name(), side); errors.Is(err, errNotYet) {
+			return nil, fmt.Errorf("%s has to be converted to be shown: %w", filepath.Base(path), err)
+		} else if err != nil {
+			return nil, fmt.Errorf("%s isn't a picture the "+computer+" can read (%w)", filepath.Base(path), err)
 		}
 		if data, err = os.ReadFile(tmp.Name()); err == nil && len(data) <= maxPicture {
 			return data, nil

@@ -4,9 +4,7 @@ import (
 	"fmt"
 	"log"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"time"
 
@@ -21,11 +19,6 @@ import (
 //	hegemon devices [revoke <name>]
 //	hegemon install          run `hegemon serve` at login (LaunchAgent); `hegemon uninstall` removes it
 //	hegemon chats            list chats
-
-const agentLabel = "ai.semenov.hegemon"
-
-// oldAgentLabel is the LaunchAgent from before the rename: install replaces it.
-const oldAgentLabel = "ai.semenov.tower"
 
 func main() {
 	log.SetFlags(log.LstdFlags)
@@ -76,9 +69,9 @@ func main() {
 			fmt.Printf("%s  %-20s %s\n", s.ID[:8], s.Project, s.Title)
 		}
 	default:
-		fmt.Println(`hegemon: chat with Claude Code on this Mac from the Hegemon app
+		fmt.Println(`hegemon: chat with Claude Code on this ` + computer + ` from the Hegemon app
 
-  hegemon serve      run the service (usually started by launchd: hegemon install)
+  hegemon serve      run the service (usually started by ` + serviceManager + `: hegemon install)
   hegemon pair       show a QR code to pair the phone
   hegemon devices    list paired phones; hegemon devices revoke <name>
   hegemon install    start hegemon serve at login; hegemon uninstall
@@ -168,7 +161,7 @@ func cmdDevices(args []string) error {
 		if err != nil {
 			return err
 		}
-		fmt.Println("✓ " + d.Name + " can no longer reach this Mac")
+		fmt.Println("✓ " + d.Name + " can no longer reach this " + computer)
 		return nil
 	}
 	ds := loadDevices()
@@ -181,10 +174,6 @@ func cmdDevices(args []string) error {
 	return nil
 }
 
-func agentPath() string {
-	return filepath.Join(homeDir, "Library", "LaunchAgents", agentLabel+".plist")
-}
-
 func install() error {
 	self, err := os.Executable()
 	if err != nil {
@@ -193,44 +182,18 @@ func install() error {
 	self, _ = filepath.EvalSymlinks(self)
 	// Claude's tools run with the service's PATH: take the one of the shell that installs it (node,
 	// cargo and the like), with the usual places after it.
-	path := os.Getenv("PATH") + ":" + filepath.Join(homeDir, ".local", "bin") + ":/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
-	logPath := logPath()
-	plist := fmt.Sprintf(`<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>Label</key><string>%s</string>
-  <key>ProgramArguments</key><array><string>%s</string><string>serve</string></array>
-  <key>RunAtLoad</key><true/>
-  <key>KeepAlive</key><true/>
-  <key>ProcessType</key><string>Interactive</string>
-  <key>EnvironmentVariables</key><dict><key>PATH</key><string>%s</string></dict>
-  <key>StandardOutPath</key><string>%s</string>
-  <key>StandardErrorPath</key><string>%s</string>
-</dict>
-</plist>
-`, agentLabel, xmlEscape(self), xmlEscape(dedupPath(path)), xmlEscape(logPath), xmlEscape(logPath))
-	os.MkdirAll(filepath.Dir(agentPath()), 0o755)
-	if err := os.WriteFile(agentPath(), []byte(plist), 0o644); err != nil {
+	path := dedupPath(os.Getenv("PATH") + ":" + servicePath())
+	if err := installService(self, path, logPath()); err != nil {
 		return err
 	}
-	if out, err := exec.Command("plutil", "-lint", agentPath()).CombinedOutput(); err != nil {
-		return fmt.Errorf("plist doesn't validate: %s", out)
-	}
-	uid := strconv.Itoa(os.Getuid())
-	exec.Command("launchctl", "bootout", "gui/"+uid+"/"+oldAgentLabel).Run()
-	os.Remove(filepath.Join(homeDir, "Library", "LaunchAgents", oldAgentLabel+".plist"))
-	if err := register(agentLabel, agentPath()); err != nil {
-		return err
-	}
-	fmt.Println("✓ hegemon serve runs in the background now, and at login. Log: " + logPath)
+	fmt.Println("✓ hegemon serve runs in the background now, and at login. Log: " + logPath())
 	return nil
 }
 
 func uninstall() error {
-	uid := strconv.Itoa(os.Getuid())
-	exec.Command("launchctl", "bootout", "gui/"+uid+"/"+agentLabel).Run()
-	os.Remove(agentPath())
+	if err := uninstallService(); err != nil {
+		return err
+	}
 	fmt.Println("✓ removed")
 	return nil
 }
@@ -248,21 +211,4 @@ func dedupPath(p string) string {
 		}
 	}
 	return strings.Join(out, ":")
-}
-
-func xmlEscape(s string) string {
-	var b strings.Builder
-	for _, r := range s {
-		switch r {
-		case '&':
-			b.WriteString("&amp;")
-		case '<':
-			b.WriteString("&lt;")
-		case '>':
-			b.WriteString("&gt;")
-		default:
-			b.WriteRune(r)
-		}
-	}
-	return b.String()
 }

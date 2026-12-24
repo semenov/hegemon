@@ -68,8 +68,8 @@ func trashFolder(dir string) error {
 	if _, err := os.Stat(dir); os.IsNotExist(err) {
 		return nil // gone already: only the chat is left to delete
 	}
-	if out, err := exec.Command("/usr/bin/trash", dir).CombinedOutput(); err != nil {
-		return fmt.Errorf("couldn't move %s to the Trash: %v %s", tildePath(dir), err, strings.TrimSpace(string(out)))
+	if err := moveToTrash(dir); err != nil {
+		return fmt.Errorf("couldn't move %s to the Trash: %w", tildePath(dir), err)
 	}
 	return nil
 }

@@ -5,6 +5,7 @@
 # microphone) and asked again (docs/credentials.md). The requirement names the team, not the
 # certificate, which is renewed every year. Without a certificate the build stays as it is.
 #   tools/sign.sh <file>
+[ "$(uname)" = Darwin ] || exit 0 # nothing to sign elsewhere
 file=$1
 id=ai.semenov.hegemon.server # not the app's, ai.semenov.hegemon
 

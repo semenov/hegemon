@@ -428,15 +428,15 @@ func (c *Chat) claudeAdds(req localRequest, by string) (string, error) {
 		t.Model = c.meta.Model
 	case engine == engineCodex:
 		if t.Model = codexModel(); t.Model == "" {
-			return "", errors.New("Codex isn't installed on this Mac: add the task without --codex")
+			return "", errors.New("Codex isn't installed on this " + computer + ": add the task without --codex")
 		}
 	case engine == engineOpenCode:
 		if t.Model = goTaskModel(); t.Model == "" { // never one that takes money by itself
-			return "", errors.New("There's no OpenCode Go subscription on this Mac: add the task without --opencode. A model paid from the OpenRouter balance only the user can pick, on the task's page")
+			return "", errors.New("There's no OpenCode Go subscription on this " + computer + ": add the task without --opencode. A model paid from the OpenRouter balance only the user can pick, on the task's page")
 		}
 	case engine == engineAntigravity:
 		if t.Model = antigravityModel(); t.Model == "" {
-			return "", errors.New("Antigravity isn't installed on this Mac: add the task without --antigravity")
+			return "", errors.New("Antigravity isn't installed on this " + computer + ": add the task without --antigravity")
 		}
 	}
 	if req.Key != "" {

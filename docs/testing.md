@@ -159,3 +159,11 @@ plans; `<dir>/result.txt` has a line for each check.
 what was agreed before it. About 3 minutes, all at once.
 `SelfCompact` (UI): `testStaged` wants a chat whose last items are a question with quick replies, its `turn` and `{"kind":"compact","auto":true,"text":"Conversation compacted: 212.0k → 9.1k tokens","summary":"…"}`; `testReal` a scratch
 server with `compact_at` 20000 and a real chat on Haiku that has just asked something with replies: it waits for the compact (2 minutes) and taps a reply in the middle.
+
+## Linux
+
+`tools/test-linux.sh [<regexp>]` runs the backend's tests on Linux in a container (Docker; about a minute, the first time more), 4 processes at once. What needs macOS is skipped there.
+Two are unsteady on Linux and were so before the split (Dec 24, run alone, 6 at a time): `TestStenoLost` some 40%, `TestCutTaskManyTimes` some 10%; on the Mac 0 of 40. A dictation left over by the first can
+fail `TestUpdateHangs` or another after it. So look at what fails, run it again by name. By itself `go test` only checks
+that it builds (`TestLinuxBuilds`: `go vet` for amd64 and arm64, tests included). `TestPlatformKept` fails when something of macOS's, or the word "Mac" in a text, turns up outside `platform_darwin.go`
+(use the const `computer`; `TestRussianComputer` wants the Russian for both).

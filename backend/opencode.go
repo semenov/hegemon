@@ -10,6 +10,7 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -77,15 +78,7 @@ func openrouterKey() string {
 }
 
 func opencodeBin() string {
-	if p, err := exec.LookPath("opencode"); err == nil {
-		return p
-	}
-	for _, p := range []string{"/opt/homebrew/bin/opencode", filepath.Join(homeDir, ".opencode", "bin", "opencode")} {
-		if _, err := os.Stat(p); err == nil {
-			return p
-		}
-	}
-	return "opencode"
+	return cmp.Or(programAt("opencode", packagesBin+"/opencode", filepath.Join(homeDir, ".opencode", "bin", "opencode")), "opencode")
 }
 
 type ocServer struct {

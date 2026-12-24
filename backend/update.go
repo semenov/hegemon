@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"crypto/sha256"
-	"debug/macho"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -227,27 +226,14 @@ func stampOf(path string) (fileStamp, error) {
 	return s, nil
 }
 
-// codePrint is the program's own, without its signature, which has the time in it: the same code
-// installed again is no new version.
-func codePrint(path string) (string, error) {
-	h := sha256.New()
-	if f, err := macho.Open(path); err == nil {
-		defer f.Close()
-		for _, s := range f.Sections {
-			if s.Offset == 0 { // takes no place in the file
-				continue
-			}
-			if _, err := io.Copy(h, s.Open()); err != nil {
-				return "", err
-			}
-		}
-		return fmt.Sprintf("%x", h.Sum(nil)), nil
-	}
+// fileHash is of the whole file; what tells one version from another is codePrint (platform_*.go).
+func fileHash(path string) (string, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return "", err
 	}
 	defer f.Close()
+	h := sha256.New()
 	if _, err := io.Copy(h, f); err != nil {
 		return "", err
 	}
@@ -350,9 +336,9 @@ func updateLoop() {
 	if os.Getenv("TOWER_STATE") != "" && !forced {
 		return
 	}
-	label := launchdLabel()
+	label := ownService()
 	if label == "" && !forced {
-		log.Printf("update: not started by launchd, so it won't restart by itself")
+		log.Printf("update: not started by %s, so it won't restart by itself", serviceManager)
 		return
 	}
 	u, err := newUpdater()
@@ -411,10 +397,8 @@ func tryNew(path string) error {
 		if _, err := os.Stat(from); err != nil {
 			continue
 		}
-		if exec.Command("/bin/cp", "-cR", from, state).Run() != nil { // a clone takes no time and no space
-			if out, err := exec.Command("/bin/cp", "-R", from, state).CombinedOutput(); err != nil {
-				return fmt.Errorf("copying %s to try it on: %s", f, lastLines(string(out), 2))
-			}
+		if err := copyTree(from, state); err != nil {
+			return fmt.Errorf("copying %s to try it on: %w", f, err)
 		}
 	}
 	want := 0
@@ -481,42 +465,7 @@ func cmdTrial() error {
 	return nil
 }
 
-// ---- launchd ----
-
-func launchdDomain() string { return "gui/" + strconv.Itoa(os.Getuid()) }
-
-// launchdJob is what launchd says of a job: its process (0: none now) and its plist.
-func launchdJob(label string) (pid int, plist string) {
-	out, _ := exec.Command("launchctl", "print", launchdDomain()+"/"+label).Output()
-	return parseJob(string(out))
-}
-
-func parseJob(out string) (pid int, plist string) {
-	for _, l := range strings.Split(out, "\n") {
-		if !strings.HasPrefix(l, "\t") || strings.HasPrefix(l, "\t\t") { // of the job itself
-			continue
-		}
-		switch k, v, _ := strings.Cut(strings.TrimSpace(l), " = "); k {
-		case "pid":
-			pid, _ = strconv.Atoi(v)
-		case "path":
-			plist = v
-		}
-	}
-	return pid, plist
-}
-
-// launchdLabel is the job this process is, "" if launchd doesn't run it: children inherit the variable.
-func launchdLabel() string {
-	label := os.Getenv("XPC_SERVICE_NAME")
-	if label == "" || label == "0" {
-		return ""
-	}
-	if pid, _ := launchdJob(label); pid != os.Getpid() {
-		return ""
-	}
-	return label
-}
+// ---- being started again ----
 
 // startReviver leaves behind a process that sees to it that launchd starts the new version: on Dec 23
 // it refused one, 70 times, until the job was registered again (tools/restart-serve.sh does the same).
@@ -538,12 +487,12 @@ func cmdRevive(args []string) error {
 		return err
 	}
 	label := args[1]
-	_, plist := launchdJob(label)
-	return revive(old, 30*time.Second, func() int { pid, _ := launchdJob(label); return pid }, func() error {
-		if plist == "" {
-			return errors.New("its plist isn't known")
+	_, file := serviceJob(label)
+	return revive(old, 30*time.Second, func() int { pid, _ := serviceJob(label); return pid }, func() error {
+		if file == "" {
+			return errors.New("the service's file isn't known")
 		}
-		return register(label, plist)
+		return registerService(label, file)
 	})
 }
 
@@ -557,21 +506,6 @@ func revive(old int, wait time.Duration, running func() int, again func() error)
 			return nil
 		}
 	}
-	log.Printf("update: launchd didn't start the new version; registering it again")
+	log.Printf("update: %s didn't start the new version; registering it again", serviceManager)
 	return again()
-}
-
-// register gives launchd the job anew, in place of what it has under that name.
-func register(label, plist string) error {
-	exec.Command("launchctl", "bootout", launchdDomain()+"/"+label).Run()
-	var err error
-	for range 5 { // right after the bootout it may refuse
-		var out []byte
-		if out, err = exec.Command("launchctl", "bootstrap", launchdDomain(), plist).CombinedOutput(); err == nil {
-			return nil
-		}
-		err = fmt.Errorf("launchctl: %v %s", err, out)
-		time.Sleep(time.Second)
-	}
-	return err
 }

@@ -50,7 +50,7 @@ var oldRelays = map[string]bool{"wss://hangar.semenov.ai": true, "wss://tower.se
 
 var (
 	homeDir, _ = os.UserHomeDir()
-	stateDir   = envOr("TOWER_STATE", filepath.Join(homeDir, "Library", "Application Support", "hegemon"))
+	stateDir   = envOr("TOWER_STATE", ownState())
 	cfgOnce    sync.Once
 	cfg        Config
 )
@@ -62,7 +62,10 @@ func configPath() string {
 	return filepath.Join(homeDir, ".config", "hegemon", "config.json")
 }
 
-func logPath() string { return filepath.Join(homeDir, "Library", "Logs", "hegemon.log") }
+func logPath() string { return filepath.Join(logsDir(), "hegemon.log") }
+
+// ownState is the state folder of the real server.
+func ownState() string { return filepath.Join(stateHome(), "hegemon") }
 
 // moveFromTower moves the folders and the log from before the rename (Tower → Hegemon, Dec 8)
 // to their new names, once, and leaves a symlink at each old path: chats, Claude's transcripts
@@ -73,8 +76,8 @@ func moveFromTower() {
 	}
 	for _, m := range [][2]string{
 		{filepath.Join(homeDir, ".config", "tower"), filepath.Dir(configPath())},
-		{filepath.Join(homeDir, "Library", "Application Support", "tower"), stateDir},
-		{filepath.Join(homeDir, "Library", "Logs", "tower.log"), logPath()},
+		{filepath.Join(stateHome(), "tower"), stateDir},
+		{filepath.Join(logsDir(), "tower.log"), logPath()},
 	} {
 		old, now := m[0], m[1]
 		fi, err := os.Lstat(old)
@@ -140,10 +143,8 @@ func expandHome(p string) string {
 }
 
 func computerName() string {
-	if out, err := exec.Command("scutil", "--get", "ComputerName").Output(); err == nil {
-		if s := strings.TrimSpace(string(out)); s != "" {
-			return s
-		}
+	if s := systemName(); s != "" {
+		return s
 	}
 	h, _ := os.Hostname()
 	return strings.TrimSuffix(h, ".local")
@@ -167,9 +168,9 @@ func cleanEnv() []string {
 		}
 		env = append(env, kv)
 	}
-	// launchd starts us with a bare PATH; Claude's tools want the usual one.
-	if !strings.Contains(os.Getenv("PATH"), "/opt/homebrew/bin") {
-		env = append(env, "PATH="+filepath.Join(homeDir, ".local", "bin")+":/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin")
+	// What starts us may give a bare PATH, as launchd does; Claude's tools want the usual one.
+	if !strings.Contains(os.Getenv("PATH"), packagesBin) {
+		env = append(env, "PATH="+servicePath())
 	}
 	return env
 }

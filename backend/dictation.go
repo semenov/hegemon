@@ -92,7 +92,7 @@ func installed(path ...string) string {
 	if _, err := os.Stat(p); err == nil {
 		return p
 	}
-	return filepath.Join(append([]string{homeDir, "Library", "Application Support", "hegemon"}, path...)...)
+	return filepath.Join(append([]string{ownState()}, path...)...)
 }
 
 func whisperURL() string { return fmt.Sprintf("http://127.0.0.1:%d", whisperPort()) }
@@ -128,7 +128,7 @@ func ensureWhisper() error {
 		}
 		bin, err := exec.LookPath("whisper-server")
 		if err != nil {
-			return errors.New("whisper-server isn't installed (brew install whisper-cpp)")
+			return errors.New("whisper-server isn't installed (" + whisperInstall + ")")
 		}
 		lang := conf().WhisperLang
 		if lang == "" {

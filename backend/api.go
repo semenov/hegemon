@@ -958,7 +958,7 @@ func chatImage(chatID, itemID, nStr string) (int, any) {
 	}
 	path := imagePath(chatID, itemID, n)
 	if _, err := os.Stat(path); err != nil {
-		return 404, errBody("This picture isn't kept on the Mac")
+		return 404, errBody("This picture isn't kept on the " + computer)
 	}
 	data, err := preparePicture(path) // a tool's screenshot can be big
 	if err != nil {

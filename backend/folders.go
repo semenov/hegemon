@@ -16,10 +16,8 @@ import (
 	"strings"
 )
 
-const foldersPrompt = `Folders macOS guards. When a command opens one of these, macOS puts a question on the Mac's screen in the user's way, and the command hangs until it's answered: ~/Desktop, ~/Documents, ~/Downloads, ~/Pictures (Photos), ~/Music, ~/Movies, iCloud Drive (~/Library/Mobile Documents), other apps' data (~/Library/Containers, ~/Library/Group Containers), removable and network disks (/Volumes). Keep out of them, listing included, unless the user asked for something that is there; then go straight to that path. So never search the whole home folder or the disk (find ~, grep -r or du on ~ or /): search the project's folder, ~/Dev, or the exact folders where the thing can be. Tell subagents the same.`
-
 func searchRefusal(what string) string {
-	return "Not run: `" + clip(what, 200) + "` goes through the user's whole home folder, Documents, Photos and other guarded folders included; macOS would ask the user about each, and the command would hang until they answer. Search the folders where it can be, by name: the project's, ~/Dev, ~/.config, ~/Library/Logs. A guarded folder (Documents, Downloads...) only if the user asked for something in it, by its path."
+	return "Not run: `" + clip(what, 200) + searchRefused
 }
 
 // testCommand is a built hegemon for a live test (TestParity).
@@ -49,10 +47,11 @@ func claudeSettings(language string) string {
 	return string(data)
 }
 
-// guardHooks has `hegemon guard` called before those tools; Antigravity's hooks have the same shape. nil in tests.
+// guardHooks has `hegemon guard` called before those tools; Antigravity's hooks have the same shape. nil in tests, and where
+// no folders are guarded.
 func guardHooks(matcher string) map[string]any {
 	exe := selfCommand()
-	if exe == "" {
+	if exe == "" || !foldersGuarded {
 		return nil
 	}
 	return map[string]any{"PreToolUse": []any{map[string]any{
@@ -80,7 +79,7 @@ func guardHook(in io.Reader, out io.Writer) {
 			} `json:"args"`
 		} `json:"toolCall"`
 	}
-	if json.NewDecoder(in).Decode(&d) != nil {
+	if !foldersGuarded || json.NewDecoder(in).Decode(&d) != nil {
 		return
 	}
 	if d.Call.Name == "run_command" {
@@ -128,6 +127,9 @@ func wholeHome(path, dir string) bool {
 
 // homeSearch finds a command that walks the whole home folder, "" if there's none.
 func homeSearch(command, dir string) string {
+	if !foldersGuarded {
+		return ""
+	}
 	for _, c := range shellCommands(command) {
 		w := c.words
 		for len(w) > 0 && (skipWord[w[0]] || assignRe.MatchString(w[0])) {

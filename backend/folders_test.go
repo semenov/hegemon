@@ -7,7 +7,14 @@ import (
 	"testing"
 )
 
+func needGuardedFolders(t *testing.T) {
+	if !foldersGuarded {
+		t.Skip("no folders are guarded here")
+	}
+}
+
 func TestHomeSearch(t *testing.T) {
+	needGuardedFolders(t)
 	old := homeDir
 	homeDir = "/Users/me"
 	defer func() { homeDir = old }()
@@ -86,6 +93,7 @@ func TestHomeSearch(t *testing.T) {
 }
 
 func TestPromptNotes(t *testing.T) {
+	needGuardedFolders(t)
 	const folders, work, place, blocks = "Folders macOS guards", "The work itself is done as tasks", "belongs to one project", "not as a \"replies\" code block"
 	for _, k := range []struct {
 		meta  ChatMeta

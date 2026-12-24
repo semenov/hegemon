@@ -104,7 +104,7 @@ func (c *Chat) ensureProc() error {
 		"--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
 		"--include-partial-messages", "--replay-user-messages",
 		"--permission-mode", conf().PermissionMode, "--permission-prompt-tool", "stdio",
-		"--append-system-prompt", repliesPrompt + "\n\n" + backgroundPrompt + "\n\n" + secretsPrompt + "\n\n" + foldersPrompt + "\n\n" + stepsPrompt + c.ownPrompt(),
+		"--append-system-prompt", paragraphs(repliesPrompt, backgroundPrompt, secretsPrompt, foldersPrompt, stepsPrompt) + c.ownPrompt(),
 	}
 	if c.meta.Model != "" {
 		args = append(args, "--model", c.meta.Model)

@@ -36,7 +36,7 @@ var (
 func descPath() string { return filepath.Join(stateDir, "descriptions.json") }
 
 func hangarDescPath() string {
-	return filepath.Join(homeDir, "Library", "Application Support", "claude-manager", "descriptions.json")
+	return filepath.Join(stateHome(), "claude-manager", "descriptions.json")
 }
 
 func loadDescriptions() map[string]description {

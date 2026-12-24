@@ -65,12 +65,12 @@ func TestStartModel(t *testing.T) {
 		{"only Codex here", "", map[string]string{"codex": ready}, "cx:gpt-5.6-sol", "", false},
 		{"only OpenCode here", "", map[string]string{"opencode": ready}, "go:deepseek-v4.1-flash", "", false},
 		{"only Antigravity here", "", map[string]string{"antigravity": ready}, "ag:gemini-4-neon", "", false},
-		{"Claude signed out", "", map[string]string{"claude": out, "codex": ready}, "cx:gpt-5.6-sol", "Claude is signed out on the Mac", false},
-		{"Google isn't taken by itself", "", map[string]string{"claude": out, "antigravity": ready}, "", "Claude is signed out on the Mac", true},
-		{"Codex signed out", "cx:gpt-5.6-sol", map[string]string{"claude": ready, "codex": out}, "", "Codex is signed out on the Mac", false},
-		{"Codex gone", "cx:gpt-5.6-sol", map[string]string{"claude": ready}, "", "Codex isn't installed on the Mac", false},
+		{"Claude signed out", "", map[string]string{"claude": out, "codex": ready}, "cx:gpt-5.6-sol", "Claude is signed out on the " + computer, false},
+		{"Google isn't taken by itself", "", map[string]string{"claude": out, "antigravity": ready}, "", "Claude is signed out on the " + computer, true},
+		{"Codex signed out", "cx:gpt-5.6-sol", map[string]string{"claude": ready, "codex": out}, "", "Codex is signed out on the " + computer, false},
+		{"Codex gone", "cx:gpt-5.6-sol", map[string]string{"claude": ready}, "", "Codex isn't installed on the " + computer, false},
 		{"its model gone", "cx:gpt-4", all, "cx:gpt-5.6-sol", "Codex doesn't have the model gpt-4 any more", false},
-		{"none", "", nil, "", "Claude isn't installed on the Mac", true},
+		{"none", "", nil, "", "Claude isn't installed on the " + computer, true},
 	} {
 		settingsMu.Lock()
 		s := defaultSettings()
@@ -130,7 +130,7 @@ func TestStartElsewhere(t *testing.T) {
 	c.mu.Lock()
 	first, engine := *c.items[0], c.meta.Engine
 	c.mu.Unlock()
-	if engine != "" || first.Text != "Codex is signed out on the Mac, so this chat is on Claude" {
+	if engine != "" || first.Text != "Codex is signed out on the "+computer+", so this chat is on Claude" {
 		t.Errorf("%q %+v", engine, first)
 	}
 	if s := russian(first.Text); !strings.Contains(s, "поэтому") {

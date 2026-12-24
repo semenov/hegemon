@@ -171,7 +171,7 @@ func (c *Chat) promptNote() string {
 			notes = append(notes, focusNote(strings.TrimSpace(c.tasksPart())))
 		}
 	}
-	if c.meta.PromptRev < foldersRev {
+	if c.meta.PromptRev < foldersRev && foldersGuarded {
 		notes = append(notes, focusNote(foldersPrompt))
 	}
 	if c.meta.PromptRev < stepsRev {

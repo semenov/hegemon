@@ -34,7 +34,7 @@ hegemon parallel 2 --rules <<'EOF'
 EOF
 
 The rules go to every task of this project, whose session knows nothing of this conversation; the user sees them in the app, on the tasks' screen. In the user's language, a short list, 10 lines at most, only what's particular to this project:
-- each shared thing, and the command that holds it while it's used: hegemon use <name> -- <command> runs the command once nobody else has that name, and others wait in line. Name what belongs to this project with its name (shop-db), what the whole Mac has one of plainly (phone);
+- each shared thing, and the command that holds it while it's used: hegemon use <name> -- <command> runs the command once nobody else has that name, and others wait in line. Name what belongs to this project with its name (shop-db), what the whole ` + computer + ` has one of plainly (phone);
 - what each copy takes of its own instead of waiting: by $HEGEMON_COPY, the copy's number, 1 to 3 (a port 3000 + it, a database of its own); in the project's own folder it isn't set;
 - what has to be done in a new copy first (npm ci);
 - what goes alone: add such tasks with --alone; a session that finds its task is one can't change that any more, so it holds what it needs.

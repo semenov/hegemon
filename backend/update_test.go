@@ -238,6 +238,7 @@ func (r *autoRig) before(ids ...string) {
 
 // With tasks beside each other one is nearly always running: after a while no more are started, for a while.
 func TestUpdateDrain(t *testing.T) {
+	needSandbox(t)
 	r := newAutoRig(t)
 	r.look("L", "M")
 	r.add("A")
@@ -285,6 +286,7 @@ func TestUpdateDrain(t *testing.T) {
 
 // Dec 24: a task ran in the background for hours, waiting for one that was held.
 func TestUpdateNoCircle(t *testing.T) {
+	needSandbox(t)
 	r := newAutoRig(t)
 	r.look("L")
 	r.doing("L")
@@ -407,9 +409,5 @@ func TestRevive(t *testing.T) {
 	revive(gone, 600*time.Millisecond, func() int { return 0 }, register)
 	if again != 1 {
 		t.Fatal("not registered again")
-	}
-	p, plist := parseJob("gui/501/x = {\n\tpath = /a b/x.plist\n\tstate = running\n\tpid = 42\n\tcoalition = {\n\t\tpid = 7\n\t}\n}\n")
-	if p != 42 || plist != "/a b/x.plist" {
-		t.Fatal(p, plist)
 	}
 }

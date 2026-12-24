@@ -55,6 +55,7 @@ func TestGoModelRef(t *testing.T) {
 // The events OpenCode 2.4.6 sends when a turn fails.
 func TestGoErrors(t *testing.T) {
 	emptyState(t)
+	t.Setenv("OPENROUTER_API_KEY", "x")
 	defer setGo(nil)
 	fail := func(model, err string) *Item {
 		c := testChat(t, "go-errors")

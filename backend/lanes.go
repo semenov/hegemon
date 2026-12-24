@@ -2,7 +2,6 @@ package main
 
 import (
 	"cmp"
-	"fmt"
 	"log"
 	"os/exec"
 	"path/filepath"
@@ -225,27 +224,14 @@ func reads(t Todo) string {
 
 // ---- the guard ----
 
-const sandboxExec = "/usr/bin/sandbox-exec"
-
-// canGuard: this Mac runs a program under a profile of ours. Tried once.
+// canGuard: this computer runs a program under a sandbox of ours. Tried once.
 var canGuard = sync.OnceValue(func() bool {
-	out, err := exec.Command(sandboxExec, "-p", guardProfile([]string{"/nowhere"}), "/usr/bin/true").CombinedOutput()
+	err := trySandbox()
 	if err != nil {
-		log.Printf("no sandbox (%v: %s): tasks that change nothing take turns with the others", err, strings.TrimSpace(string(out)))
+		log.Printf("no sandbox (%v): tasks that change nothing take turns with the others", err)
 	}
 	return err == nil
 })
-
-func guardProfile(dirs []string) string {
-	var b strings.Builder
-	b.WriteString("(version 1)(allow default)(deny file-write*")
-	esc := strings.NewReplacer(`\`, `\\`, `"`, `\"`)
-	for _, d := range dirs {
-		fmt.Fprintf(&b, ` (subpath "%s")`, esc.Replace(d))
-	}
-	b.WriteString(")")
-	return b.String()
-}
 
 // guarded is the command run so that nothing in the project's folder can be written, nor in its
 // repositories where those are kept elsewhere (a worktree's).
@@ -264,7 +250,7 @@ func guarded(dir, bin string, args []string) (string, []string, error) {
 			dirs = append(dirs, p)
 		}
 	}
-	return sandboxExec, append([]string{"-p", guardProfile(dirs), bin}, args...), nil
+	return sandboxed(dirs, bin, args)
 }
 
 // endRoom ends the room's Claude and waits for it to go: the next one takes up its session. Not if it's

@@ -147,6 +147,10 @@ func skeleton(e ast.Expr) string {
 	case *ast.BasicLit:
 		s, _ := strconv.Unquote(e.Value)
 		return s
+	case *ast.Ident:
+		if e.Name == "computer" {
+			return computer
+		}
 	case *ast.BinaryExpr:
 		return strings.ReplaceAll(skeleton(e.X)+skeleton(e.Y), "**", "*")
 	case *ast.CallExpr:
