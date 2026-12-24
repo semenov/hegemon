@@ -41,6 +41,8 @@ A turn that ended without a report is made old with `r.quiet()`.
 Nearly every call leaves a `go autoStep` and a `go keepAwake` behind. What such a step must not see half done (a new version, the
 queue switched on again) is changed in `r.between(...)`; a restart is played with `r.restart()` or `loadAgain()`, never a bare `loadChats()`,
 which takes no locks (flaky `TestUpdateNoCircle`, `TestAsideRestart`, Dec 24). To find such a race, put a `time.Sleep` in the suspected gap: it then fails every time.
+`fakeSteno` must do what steno's `docs/protocol.md` says, not only what a test needs: it kept quiet on a resumed session, where the real one
+says the text so far at once, so a word never came when a busy Mac had put the last pieces into one message (flaky `TestStenoLost`, Dec 24).
 
 `TestParity` (`backend/parity_live_test.go`) goes through what Hegemon can do with a real agent, on scratch projects: what works with which is in `docs/parity.md`, with how to run it.
 **Which models** (the user, Dec 24: "no need to run all tests on the most expensive model, this goes for all agents"): `haiku`, `cx:gpt-6-luna`, `go:deepseek-v4.1-flash`, `ag:gemini-helium-medium` or `-low`; a dearer one only when

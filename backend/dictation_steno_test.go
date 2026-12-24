@@ -77,6 +77,9 @@ func (f *fakeSteno) serve(w http.ResponseWriter, r *http.Request) {
 	f.mu.Unlock()
 	say(map[string]any{"session": id, "have": have})
 	text := func(n int) string { return strings.TrimSpace(strings.Repeat(" слово", n/(bytesPerSec/2))) }
+	if have > 0 { // the text so far comes at once, as from the real one
+		say(map[string]any{"text": text(have)})
+	}
 	told := have
 	for {
 		kind, b, err := c.Read(context.Background())
@@ -150,9 +153,11 @@ func TestSteno(t *testing.T) {
 }
 
 // A lost connection: the same session goes on. steno restarted: a new one hears it all, and the text
-// shown doesn't shrink meanwhile.
+// shown doesn't shrink meanwhile. together: the last two pieces before the end go as one message, as
+// happens on a busy Mac; the connection is lost with all of it there, and nothing is left to send.
 func TestStenoLost(t *testing.T) {
-	for _, forgets := range []bool{false, true} {
+	for n := range 4 {
+		forgets, together := n&1 != 0, n&2 != 0
 		f := startFakeSteno(t)
 		h := bytesPerSec / 2
 		f.on = func(f *fakeSteno, c *websocket.Conn, have, conn int) bool {
@@ -168,7 +173,13 @@ func TestStenoLost(t *testing.T) {
 		pcm := tone(6*h, 3000)
 		shown := 0
 		for i := range 5 {
-			piece(t, id, i*h, pcm[i*h:(i+1)*h], false)
+			from := i * h
+			if together && i == 3 {
+				continue
+			} else if together && i == 4 {
+				from = 3 * h
+			}
+			piece(t, id, from, pcm[from:(i+1)*h], false)
 			stenoWait(t, "the next word", func() bool {
 				n := len(piece(t, id, (i+1)*h, nil, false))
 				if n < shown {
