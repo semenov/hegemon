@@ -275,10 +275,15 @@ func (c *Chat) tellWait(engine string, t time.Time) {
 	if time.Until(t) <= autoLongWait || a.Until > now || slices.ContainsFunc(a.Jobs, func(j Job) bool { return j.Until > now }) {
 		return
 	}
-	months := []string{"января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"}
 	who := map[bool]string{true: "Codex", false: "Claude"}[engine == engineCodex]
 	c.notifyTask("wait", Todo{}, who+"'s limit is used up until "+t.Format("Jan 2, 15:04")+". The tasks go on then.",
-		fmt.Sprintf("Лимит %s исчерпан до %d %s, %s. Потом задачи пойдут дальше.", who, t.Day(), months[t.Month()-1], t.Format("15:04")))
+		fmt.Sprintf("Лимит %s исчерпан до %s. Потом задачи пойдут дальше.", who, ruMoment(t)))
+}
+
+// ruMoment: "24 декабря, 15:04".
+func ruMoment(t time.Time) string {
+	months := []string{"января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"}
+	return fmt.Sprintf("%d %s, %s", t.Day(), months[t.Month()-1], t.Format("15:04"))
 }
 
 var limitError = regexp.MustCompile(`(?i)(hit|reached) your .*limit|(usage|session|weekly) limit`)

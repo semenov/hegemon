@@ -22,6 +22,8 @@ final class AppStore {
     var limits: Limits?
     var balance: Balance?
     var codexLimits: CodexLimits?
+    /// OpenCode Go's; nil without the subscription.
+    var goLimits: CodexLimits?
     /// The settings on the Mac; nil from a server that doesn't have them yet.
     var settings: ServerSettings?
     /// Changes on their way: a list sent before them would put the old value back for a moment.
@@ -460,6 +462,10 @@ final class AppStore {
             if let lim = l.limits { limits = lim }
             if let b = l.balance { balance = b }
             if let c = l.codex { codexLimits = c }
+            // Bought or ended: its models come into the menu or leave it.
+            let had = goLimits != nil
+            goLimits = l.go
+            if had != (l.go != nil) { Task { await loadModels() } }
             if settingsSaving == 0, l.settings != settings { settings = l.settings }
             listLoaded = true
         case "snap":

@@ -91,6 +91,8 @@ struct Item: Codable, Identifiable, Equatable, Sendable {
     /// fresh: the answers of the session before it (its cost in costUsd).
     var turns: Int?
     var error: String?
+    /// turn, with an error: when the limit it ran into resets (OpenCode Go's), unix seconds.
+    var until: Double?
     /// compact: what Claude remembers from before, its own summary.
     var summary: String?
     /// tool: run in the background (a command or an agent), and how that went.
@@ -101,7 +103,7 @@ struct Item: Codable, Identifiable, Equatable, Sendable {
     var todo: Todo?
 
     enum CodingKeys: String, CodingKey {
-        case id, kind, title, text, state, ts, images, files, secrets, from, chat, tool, input, result, pictures, parent, answer, error, summary, turns, bg, todo, session
+        case id, kind, title, text, state, ts, images, files, secrets, from, chat, tool, input, result, pictures, parent, answer, error, until, summary, turns, bg, todo, session
         case titleRu = "title_ru", toolId = "tool_id", inputRaw = "input_raw", requestId = "request_id"
         case durationMs = "duration_ms", costUsd = "cost_usd"
     }
@@ -342,7 +344,7 @@ struct ChatMeta: Codable, Equatable, Sendable {
     var archived: Bool?
     var pinned: Bool?
     /// The current session's spending: since the last Start fresh, through compacts (at API
-    /// prices for Claude, real money in OpenCode's chats).
+    /// prices for Claude, real money in OpenCode's chats: nothing for the models of OpenCode Go).
     var sessionCost: Double?
     var sessionTurns: Int?
     var sessionSince: Double?
@@ -478,7 +480,8 @@ struct Limits: Codable, Equatable, Sendable {
 }
 
 /// How much of the ChatGPT plan's limits is used (codex.go): Codex chats show it where Claude's show
-/// Claude's. Usually two windows, 5 hours and a week; some plans have one.
+/// Claude's. Usually two windows, 5 hours and a week; some plans have one. OpenCode Go's limits come
+/// the same way (opencode_plan.go): 5 hours, a week and the billing month.
 struct CodexLimits: Codable, Equatable, Sendable {
     struct Window: Codable, Equatable, Sendable {
         var used: Double
@@ -498,11 +501,16 @@ struct CodexLimits: Codable, Equatable, Sendable {
         }
     }
     var windows: [Window]
+
+    /// OpenCode Go's ring: the 5 hours, unless the week or the month is used up, which stops it as well.
+    func goRing(at now: Date = .now) -> Double? {
+        windows.contains { ($0.current(at: now) ?? 0) >= 1 } ? 1 : windows.first?.current(at: now)
+    }
 }
 
 /// Pushed by the Mac.
 struct PushHeader: Decodable { let t: String; let chat: String? }
-struct ListPush: Decodable { let chats: [ChatSummary]; let limits: Limits?; let balance: Balance?; let codex: CodexLimits?; let settings: ServerSettings?; let tasks: [TaskRow]? }
+struct ListPush: Decodable { let chats: [ChatSummary]; let limits: Limits?; let balance: Balance?; let codex: CodexLimits?; let go: CodexLimits?; let settings: ServerSettings?; let tasks: [TaskRow]? }
 
 /// A task of any project, for the screen of all of them (backend: allTasks): the task, clipped, and whose.
 struct TaskRow: Decodable, Identifiable, Equatable, Sendable {
@@ -671,8 +679,10 @@ struct ModelInfo: Codable, Equatable, Sendable, Identifiable {
     var id: String { value }
     var openCode: Bool { engine == "opencode" }
     var on: Engine { Engine(value) }
-    /// A model of OpenCode's, by its value ("or:~deepseek/deepseek-flash-latest": from OpenRouter).
-    static func isOpenCode(_ value: String) -> Bool { value.hasPrefix("or:") }
+    /// A model of OpenCode's, by its value ("or:~deepseek/deepseek-flash-latest": from OpenRouter, for money;
+    /// "go:glm-5.3": on the OpenCode Go subscription).
+    static func isOpenCode(_ value: String) -> Bool { value.hasPrefix("or:") || isGo(value) }
+    static func isGo(_ value: String) -> Bool { value.hasPrefix("go:") }
 }
 
 /// What runs a chat (backend: engineOf), told by its model's value.
@@ -681,7 +691,7 @@ enum Engine: CaseIterable, Identifiable {
     var id: Self { self }
 
     init(_ model: String) {
-        self = model.hasPrefix("or:") ? .openCode : model.hasPrefix("cx:") ? .codex : .claude
+        self = ModelInfo.isOpenCode(model) ? .openCode : model.hasPrefix("cx:") ? .codex : .claude
     }
 
     var name: String {
@@ -698,6 +708,8 @@ enum Engine: CaseIterable, Identifiable {
 
 extension ChatMeta {
     var engine: Engine { Engine(model ?? "") }
+    /// Its model is on the OpenCode Go subscription.
+    var onGo: Bool { ModelInfo.isGo(model ?? "") }
     var agent: String { engine.agent }
 }
 

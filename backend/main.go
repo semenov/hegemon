@@ -121,6 +121,7 @@ func serve() {
 	go watchBackground()
 	go modelsLoop()
 	go codexLoop()
+	go goLoop()
 	go updateLoop()
 	if useGiga() && os.Getenv("TOWER_STATE") == "" { // so the first dictation doesn't wait for the model; a scratch server loads it when asked
 		go ensureGiga()

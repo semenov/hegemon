@@ -51,7 +51,7 @@ func callAPI(req rpcRequest) (status int, body any) {
 	case "GET version":
 		return 200, map[string]any{"api": apiVersion, "name": conf().MacName}
 	case "GET models":
-		return 200, append(append([]modelInfo{}, availableModels()...), append(codexModels(), ocModels...)...)
+		return 200, append(append([]modelInfo{}, availableModels()...), append(append(append([]modelInfo{}, codexModels()...), goModels()...), ocModels...)...)
 	case "GET projects":
 		return 200, listProjects()
 	case "POST projects :id pin":
@@ -671,6 +671,7 @@ func patchChat(id string, body json.RawMessage) (int, any) {
 				return 502, errBody(err.Error())
 			}
 		}
+		payer := isGo(*in.Model) != isGo(c.meta.Model)
 		c.meta.Model = *in.Model
 		c.meta.ModelID = "" // what Claude reported was the old one; the next answer says the new one
 		if c.proc != nil {
@@ -684,7 +685,14 @@ func patchChat(id string, body json.RawMessage) (int, any) {
 		if *in.Model == "" {
 			label = "the default model"
 		}
-		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "Switched to " + label})
+		text := "Switched to " + label
+		switch { // within OpenCode the bill may go elsewhere
+		case payer && isGo(*in.Model):
+			text = "Switched to " + label + ", on the OpenCode Go subscription"
+		case payer:
+			text = "Switched to " + label + ", paid from the OpenRouter balance"
+		}
+		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: text})
 	}
 	c.emitMeta()
 	return 200, c.summary()

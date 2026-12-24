@@ -38,6 +38,24 @@
   every 10 minutes and 5 s after an OpenCode turn, sent with the list (`balance`). `OpenCodeChat` drives a new chat from the
   menu (`TEST_RUNNER_TOWER_PROJECT=<chatless project>`), `AnswerQuestion` picks an option on an
   open question card (`TEST_RUNNER_TOWER_PICK=<label>`).
+- **OpenCode Go** (`backend/opencode_plan.go`; the user bought the subscription on Dec 24): a model value `go:<id>`, provider
+  `opencode-go`, in the same OpenCode sessions as OpenRouter's `or:`, so a chat goes from one to the other and keeps its session.
+  - The login is OpenCode's own (`opencode auth login` on the Mac), and we never read it: its server gives the limits,
+    `GET /api/experimental/usage/limits` (`data: null` signed out, no `go` without the subscription), and the models, `/api/model`
+    (empty for the first 1-2 s after a start). No separate API key is needed.
+  - Asked 5 s after a turn on Go, when a chat on it is opened, every 10 minutes while OpenCode's server is up, and at our start and every 6 hours by
+    a server just for that. Kept in `go-plan.json`, sent with the list as `go` in the shape of Codex's; without it no Go models in the menu.
+  - The menu has seven of its 34 (`goPicked`, ours to choose, those that use the least of the limit first), under "Go subscription"; OpenRouter's
+    under "from the balance". A model OpenCode drops goes from the menu by itself, new ones are added by hand. Not to be added: DeepSeek V4 Pro and
+    LongCat 2.5 (they want "Allow models hosted in China"), Beam Contributor (trains on the data). **Never turn those settings on, nor "Use balance".**
+    DeepSeek V4.1 Flash is in the docs' list of such too, but answers without it (Dec 24).
+  - On Go: the ring (5 hours; 100% when the week or the month is used up) and its panel; on OpenRouter the coin. The list's limits have a Go section.
+  - OpenCode gives Go's cost as 0, so a session's cost is only what OpenRouter took: the gate still asks DeepSeek there for money (~$0.00005 a command).
+  - A used-up limit is `provider.go-limit`, at once and without retries: the turn's `error` names the limit, `until` is its reset, from the body's
+    `resetsAt`. "Model unavailable" is what a missing login says (`goError`). To see the limit without using it up: `OPENCODE_CONFIG_CONTENT`
+    `{"provider":{"opencode-go":{"options":{"baseURL":"http://127.0.0.1:<port>/v1"}}}}` for the scratch server, and there a 429 with
+    `{"error":{"type":"GoUsageLimitError"},"metadata":{"limitName":"5-hour","resetsAt":"…"}}`. How the real one names its limits wasn't seen: an unknown name says just "the limit".
+  - `TestGoPlan`, `TestGoErrors`; `GoPlan` (UI) on the phone and the iPad, `TOWER_RU=1`.
 - Compaction (`backend/compact.go`; the user asked: after a compact, show the new context, the
   old history on a tap): Claude's `compact_boundary` becomes a `compact` item, and its summary
   (not on stdout: read from the transcript, the user message with `isCompactSummary`) goes into

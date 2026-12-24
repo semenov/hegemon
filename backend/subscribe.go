@@ -132,6 +132,9 @@ func subscribeChat(id string, after int64, send func([]byte) error) (*subscriber
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.lastUse = time.Now()
+	if isGo(c.meta.Model) {
+		goOpened()
+	}
 	switch {
 	case after > 0 && after == c.seq:
 		// up to date
@@ -181,6 +184,6 @@ func listChanged() {
 }
 
 func listMessage() []byte {
-	msg, _ := json.Marshal(map[string]any{"t": "list", "chats": summaries(), "limits": currentLimits(), "balance": currentBalance(), "codex": currentCodexLimits(), "settings": settings(), "tasks": allTasks()})
+	msg, _ := json.Marshal(map[string]any{"t": "list", "chats": summaries(), "limits": currentLimits(), "balance": currentBalance(), "codex": currentCodexLimits(), "go": currentGo(), "settings": settings(), "tasks": allTasks()})
 	return msg
 }

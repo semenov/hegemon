@@ -263,6 +263,10 @@ func (c *Chat) notifyAnswer(turn *Item) {
 	if turn.Error != "" || body == "Done" {
 		ru = russian(body)
 	}
+	if turn.Until > 0 { // a used-up limit: when it's back
+		t := time.Unix(turn.Until, 0)
+		body, ru = body+". It resets "+t.Format("Jan 2, 15:04"), ru+". Обновится "+ruMoment(t)
+	}
 	notifyIf(asks, pushNote{Chat: c.meta.ID, Title: c.name(), TitleRu: c.nameRu(), Body: body, BodyRu: ru}, short)
 }
 

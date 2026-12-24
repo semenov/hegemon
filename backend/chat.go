@@ -58,6 +58,7 @@ type Item struct {
 	Session    string  `json:"session,omitempty"` // fresh: Claude's, which begins or goes on here (task_session.go)
 	Turns      int     `json:"turns,omitempty"`   // fresh: the answers of the session before it
 	Error      string  `json:"error,omitempty"`
+	Until      int64   `json:"until,omitempty"` // with Error: when the limit it ran into resets, unix seconds
 }
 
 type Event struct {

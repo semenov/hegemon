@@ -28,9 +28,14 @@ import (
 	"time"
 )
 
-const ocPrefix = "or:" // a model value for an opencode chat: or:<OpenRouter model id>
+const ocPrefix = "or:" // a model value for an opencode chat: or:<OpenRouter model id>; or go:… (opencode_plan.go)
 
-func isOC(model string) bool { return strings.HasPrefix(model, ocPrefix) }
+func isOC(model string) bool { return strings.HasPrefix(model, ocPrefix) || isGo(model) }
+
+// ocModelID is the model's id at whoever serves it.
+func ocModelID(model string) string {
+	return strings.TrimPrefix(strings.TrimPrefix(model, ocPrefix), goPrefix)
+}
 
 // ocModels are the OpenRouter models offered, cheapest first (prices per million tokens, in/out).
 // Descriptions are the prices per million tokens, short (the user asked, Dec 11).
@@ -48,7 +53,11 @@ var ocModels = []modelInfo{
 }
 
 func ocModelRef(model string) map[string]any {
-	return map[string]any{"providerID": "openrouter", "id": strings.TrimPrefix(model, ocPrefix)}
+	provider := "openrouter"
+	if isGo(model) {
+		provider = "opencode-go"
+	}
+	return map[string]any{"providerID": provider, "id": ocModelID(model)}
 }
 
 // The session's own rules on top of opencode's (which allow everything): edits in the folder go,
@@ -99,6 +108,30 @@ func ocUp() (*ocServer, error) {
 	if ocSrv != nil {
 		return ocSrv, nil
 	}
+	s, err := ocSpawn(func(s *ocServer) {
+		ocMu.Lock()
+		if ocSrv == s {
+			ocSrv = nil
+		}
+		ocMu.Unlock()
+		ocLost()
+	})
+	if err != nil {
+		return nil, err
+	}
+	go s.events()
+	select {
+	case <-s.connected:
+	case <-time.After(10 * time.Second):
+		s.stop()
+		return nil, errors.New("OpenCode's event stream didn't open")
+	}
+	ocSrv = s
+	return s, nil
+}
+
+// ocSpawn starts a server and waits until it answers; gone (or nil) hears of its end.
+func ocSpawn(gone func(*ocServer)) (*ocServer, error) {
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		return nil, err
@@ -126,12 +159,9 @@ func ocUp() (*ocServer, error) {
 	go func() {
 		err := cmd.Wait()
 		log.Printf("opencode: exited (%v): %s", err, clip(lastLines(s.out.String(), 4), 400))
-		ocMu.Lock()
-		if ocSrv == s {
-			ocSrv = nil
+		if gone != nil {
+			gone(s)
 		}
-		ocMu.Unlock()
-		ocLost()
 	}()
 	deadline := time.Now().Add(30 * time.Second)
 	for {
@@ -144,15 +174,10 @@ func ocUp() (*ocServer, error) {
 		}
 		time.Sleep(300 * time.Millisecond)
 	}
-	go s.events()
-	select {
-	case <-s.connected:
-	case <-time.After(10 * time.Second):
-		return nil, errors.New("OpenCode's event stream didn't open")
-	}
-	ocSrv = s
 	return s, nil
 }
+
+func (s *ocServer) stop() { s.cmd.Process.Signal(syscall.SIGTERM) }
 
 func (s *ocServer) call(method, path string, body, out any) error {
 	var rd io.Reader
@@ -483,7 +508,7 @@ func (c *Chat) ocEvent(t string, d *ocData) {
 		}
 		c.put(&cp)
 	case "session.step.ended":
-		c.ocCost += d.Cost
+		c.ocCost += d.Cost // nothing for the Go subscription
 		if d.Tokens != nil {
 			c.setContext(d.Tokens.Input+d.Tokens.Cache.Read+d.Tokens.Cache.Write+d.Tokens.Output, 0)
 			c.state.OutputTokens += d.Tokens.Output
@@ -498,11 +523,23 @@ func (c *Chat) ocEvent(t string, d *ocData) {
 	case "session.execution.succeeded", "session.execution.failed", "session.execution.interrupted":
 		turn := &Item{ID: c.newID("turn"), Kind: "turn", CostUSD: c.ocCost}
 		balanceSoon()
+		if isGo(c.meta.Model) {
+			goSoon(5 * time.Second)
+		}
 		if c.state.TurnStart != nil {
 			turn.DurationMS = time.Since(*c.state.TurnStart).Milliseconds()
 		}
 		if t == "session.execution.failed" {
 			turn.Error = ocError(d.Error)
+			if isGo(c.meta.Model) {
+				turn.Error = goError(d.Error, turn.Error)
+			}
+			if text, until, hit := goLimitError(d.Error); hit {
+				turn.Error = text
+				if !until.IsZero() {
+					turn.Until = until.Unix()
+				}
+			}
 		}
 		c.finishOpenItems("interrupted")
 		if t == "session.execution.interrupted" && d.Reason == "user" {
@@ -565,7 +602,7 @@ func (c *Chat) ocSend(itemID string, in messageIn, paths []string) (int, any) {
 			return 500, errBody(msg)
 		}
 		c.meta.Session, c.meta.Started = ses.ID, true
-		c.meta.ModelID = strings.TrimPrefix(c.meta.Model, ocPrefix)
+		c.meta.ModelID = ocModelID(c.meta.Model)
 		c.scheduleSave()
 	}
 	var refs []FileRef

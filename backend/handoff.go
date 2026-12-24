@@ -131,7 +131,7 @@ func (c *Chat) switchEngine(model, label string) (int, any) {
 
 // modelLabel names a model as the menu does: "Sonnet 5.5", "DeepSeek Flash".
 func modelLabel(model, engine string) string {
-	for _, m := range append(append(append([]modelInfo{}, availableModels()...), codexModels()...), ocModels...) {
+	for _, m := range append(append(append([]modelInfo{}, availableModels()...), codexModels()...), append(goPicked, ocModels...)...) {
 		if m.Value == model && m.Value != "default" {
 			return m.Name
 		}
@@ -145,5 +145,5 @@ func modelLabel(model, engine string) string {
 		}
 		return "Claude"
 	}
-	return strings.TrimPrefix(strings.TrimPrefix(model, ocPrefix), cxPrefix)
+	return strings.TrimPrefix(ocModelID(model), cxPrefix)
 }

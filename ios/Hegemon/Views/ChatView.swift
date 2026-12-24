@@ -348,7 +348,7 @@ struct ChatView: View {
         .accessibilityIdentifier("chat.title")
     }
 
-    /// The 5-hour limit's ring, or the OpenRouter balance; it opens the usage panel.
+    /// The 5-hour limit's ring (Claude's, Codex's, OpenCode Go's), or the OpenRouter balance; it opens the usage panel.
     private var menu: some View {
         Button {
             Haptics.tap()
@@ -356,12 +356,14 @@ struct ChatView: View {
         } label: {
             // The context is under the name now; the button is the 5-hour limit (the user asked),
             // or what is left on OpenRouter in OpenCode's chats.
-            if openCode {
+            if openCode, !chat.meta.onGo {
                 BalanceCoin(balance: store.balance).titleGlass()
             } else {
                 TimelineView(.everyMinute) { t in // a window that resets meanwhile
-                    if chat.meta.engine == .codex {
-                        LimitRing(fiveHour: store.codexLimits?.windows.first?.current(at: t.date), codex: true)
+                    if chat.meta.onGo {
+                        LimitRing(fiveHour: store.goLimits?.goRing(at: t.date), whose: tr("OpenCode Go limit ", "Лимит OpenCode Go "))
+                    } else if chat.meta.engine == .codex {
+                        LimitRing(fiveHour: store.codexLimits?.windows.first?.current(at: t.date), whose: tr("Codex limit ", "Лимит Codex "))
                     } else {
                         LimitRing(fiveHour: store.limits?.current(at: t.date).fiveHour)
                     }
@@ -788,7 +790,7 @@ struct SessionCost: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(tr("This session", "Эта сессия")).font(.ui(15, .medium)).foregroundStyle(Theme.text)
                 Spacer()
-                if meta.engine != .codex { // it names no price
+                if meta.engine != .codex, !meta.onGo { // they name no price
                     Text((openCode ? "" : "≈ ") + Self.money(meta.sessionCost ?? 0))
                         .font(.ui(15, .semibold).monospacedDigit()).foregroundStyle(Theme.text)
                 }
@@ -800,6 +802,13 @@ struct SessionCost: View {
         .accessibilityIdentifier("session.cost")
     }
 
+    /// On the subscription; money goes only to the check of its commands, and to OpenRouter's models used before.
+    private var go: String {
+        let paid = meta.sessionCost ?? 0
+        return tr("your OpenCode Go plan covers it", "входит в подписку OpenCode Go")
+            + (paid >= 0.00005 ? tr(", and \(Self.money(paid)) was paid on OpenRouter", ", ещё \(Self.money(paid)) оплачено в OpenRouter") : "")
+    }
+
     private func note(openCode: Bool) -> String {
         var parts = [Self.answers(meta.sessionTurns ?? 0)]
         if let s = meta.sessionSince {
@@ -808,7 +817,7 @@ struct SessionCost: View {
             let day = cal.isDateInToday(d) ? "" : (cal.isDateInYesterday(d) ? tr("yesterday", "вчера") : TimeStamp.day(d)) + ", "
             parts.append(tr("since ", "начало: ") + (Language.shared.russian ? day.lowercasedFirst : day) + TimeStamp.clock(d))
         }
-        parts.append(meta.engine == .codex ? tr("your ChatGPT plan covers it", "входит в ваш план ChatGPT") : openCode ? tr("paid on OpenRouter", "оплачено в OpenRouter") : tr("at API prices, your plan covers it", "по ценам API, входит в вашу подписку"))
+        parts.append(meta.engine == .codex ? tr("your ChatGPT plan covers it", "входит в ваш план ChatGPT") : meta.onGo ? go : openCode ? tr("paid on OpenRouter", "оплачено в OpenRouter") : tr("at API prices, your plan covers it", "по ценам API, входит в вашу подписку"))
         return parts.joined(separator: " · ")
     }
 }
@@ -913,12 +922,23 @@ struct TurnFooter: View {
 
     var body: some View {
         if let e = item.error, !e.isEmpty {
-            Label(ServerText.show(e), systemImage: "exclamationmark.triangle").font(.ui(13)).foregroundStyle(Theme.red)
+            VStack(alignment: .leading, spacing: 4) {
+                Label(ServerText.show(e), systemImage: "exclamationmark.triangle").font(.ui(13)).foregroundStyle(Theme.red)
+                if let until = item.until { // OpenCode Go's limit
+                    TimelineView(.everyMinute) { t in
+                        Text(Self.back(Date(timeIntervalSince1970: until), now: t.date))
+                            .font(.ui(13)).foregroundStyle(Theme.muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("turn.error")
         } else if let ms = item.durationMs, ms > 0 {
             // When the answer finished, then how long it took and what it cost, and a button that
             // copies the whole answer (a selection can't span its code blocks and quotes).
             let parts = [item.ts.map(TimeStamp.clock), formatDuration(ms),
-                         item.costUsd.flatMap { $0 >= 0.01 ? String(format: "$%.2f", $0) : $0 > 0 ? String(format: "$%.4f", $0) : nil }]
+                         item.costUsd.flatMap { $0 >= 0.01 ? String(format: "$%.2f", $0) : $0 >= 0.00005 ? String(format: "$%.4f", $0) : nil }]
             HStack(spacing: 10) {
                 Text(parts.compactMap { $0 }.joined(separator: " · "))
                     .font(.ui(12).monospacedDigit())
@@ -936,6 +956,14 @@ struct TurnFooter: View {
                 .padding(.vertical, -6)
             }
         }
+    }
+
+    /// When the limit is back, and what works until then.
+    static func back(_ d: Date, now: Date) -> String {
+        guard d > now else { return tr("It has reset: send the message again", "Лимит уже обновился: отправьте сообщение ещё раз") }
+        let when = d.timeIntervalSince(now) < 86400 ? tr("Resets at ", "Обновится в ") + TimeStamp.clock(d) + SessionSheet.inTime(d)
+            : tr("Resets ", "Обновится: ") + SessionSheet.day(d, now: now)
+        return when + tr(". Until then a model from OpenRouter can go on here", ". До тех пор здесь может продолжить модель с OpenRouter")
     }
 
     private func copyAnswer() {
@@ -1361,24 +1389,34 @@ struct Composer: View {
             }
         }
         // Each engine has models of its own: Claude Code Claude's, Codex OpenAI's, OpenCode
-        // those of OpenRouter. A new chat offers them all; a chat its own engine's, and the others' in
+        // those of its Go subscription and of OpenRouter. A new chat offers them all; a chat its own engine's, and the others' in
         // submenus: picking one is confirmed, since it starts a session there that gets the
         // conversation so far (backend/handoff.go).
         // Claude's current models only, without "More models" (the user asked, Dec 11).
         let models = { (e: Engine) in list.filter { $0.on == e && $0.overflow != true } }
         let now = Engine(chosen)
+        // OpenCode's are in two parts, by who pays: the Go subscription, and the OpenRouter balance.
+        @ViewBuilder func byPayer<V: View>(_ e: Engine, @ViewBuilder _ row: @escaping (ModelInfo) -> V) -> some View {
+            let all = models(e), go = all.filter { ModelInfo.isGo($0.value) }
+            if go.isEmpty {
+                ForEach(all) { row($0) }
+            } else {
+                Section(tr("Go subscription", "Подписка Go")) { ForEach(go) { row($0) } }
+                Section(tr("OpenRouter, from the balance", "OpenRouter, с баланса")) { ForEach(all.filter { !go.contains($0) }) { row($0) } }
+            }
+        }
         let offered = Engine.allCases.filter { !models($0).isEmpty }
         return Menu {
             if chatID == nil {
                 // A new chat: first the engine, then its model (the user asked for two items).
                 ForEach(offered) { e in
-                    Menu(e.name) { ForEach(models(e)) { item($0) } }
+                    Menu(e.name) { byPayer(e) { item($0) } }
                 }
             } else {
-                ForEach(models(now)) { item($0) }
+                byPayer(now) { item($0) }
                 ForEach(offered.filter { $0 != now }) { e in
                     Menu(busy ? e.name + tr(" · once it stops", " · когда остановится") : e.name) {
-                        ForEach(models(e)) { x in Button { switchTo = x } label: {
+                        byPayer(e) { x in Button { switchTo = x } label: {
                             Text(x.value == "default" ? tr("Default", "По умолчанию") : x.displayName)
                             if x.openCode, let d = Self.note(x) { Text(d) }
                         } }
@@ -1631,6 +1669,8 @@ struct Composer: View {
         } message: {
             Text(switchTo?.on == .codex
                  ? tr("Codex starts its own session, in the same folder. This conversation goes to it with your next message; it uses your ChatGPT plan.", "Codex начнёт свою сессию в той же папке. Этот разговор перейдёт к нему со следующим сообщением; расходуются лимиты вашего плана ChatGPT.")
+                 : ModelInfo.isGo(switchTo?.value ?? "")
+                 ? tr("OpenCode starts its own session, in the same folder. This conversation goes to it with your next message; it uses your OpenCode Go plan.", "OpenCode начнёт свою сессию в той же папке. Этот разговор перейдёт к нему со следующим сообщением; расходуются лимиты подписки OpenCode Go.")
                  : switchTo?.openCode == true
                  ? tr("OpenCode starts its own session, in the same folder. This conversation goes to it with your next message; it's paid from your OpenRouter balance.", "OpenCode начнёт свою сессию в той же папке. Этот разговор перейдёт к нему со следующим сообщением; оплачивается с баланса OpenRouter.")
                  : tr("Claude starts its own session, in the same folder. This conversation goes to it with your next message.", "Claude начнёт свою сессию в той же папке. Этот разговор перейдёт к нему со следующим сообщением."))
@@ -2096,8 +2136,8 @@ struct LimitRing: View {
     let fiveHour: Double?
     /// Smaller over the list, where the bar's glass clips a 44-pt one.
     var size: CGFloat = 44
-    /// Codex's first window instead of Claude's.
-    var codex = false
+    /// Whose it is, for VoiceOver, when it isn't Claude's.
+    var whose: String?
 
     /// Mint, yellow from 50%, pink from 80%.
     static func limitColor(_ f: Double) -> Color {
@@ -2134,7 +2174,7 @@ struct LimitRing: View {
         .frame(width: size, height: size) // the ring along the button's edge (the user asked)
         .animation(.smooth(duration: 0.5), value: fiveHour)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel((codex ? tr("Codex limit ", "Лимит Codex ") : tr("5-hour limit ", "5-часовой лимит ")) + (fiveHour.map(ChatView.percent) ?? tr("unknown", "неизвестен")))
+        .accessibilityLabel((whose ?? tr("5-hour limit ", "5-часовой лимит ")) + (fiveHour.map(ChatView.percent) ?? tr("unknown", "неизвестен")))
     }
 }
 
@@ -2182,7 +2222,8 @@ struct SessionSheet: View {
     let limits: Limits?
     var balance: Balance? = nil
     var part = Part.all
-    private var openCode: Bool { ModelInfo.isOpenCode(chat.meta.model ?? "") }
+    /// Paid from the OpenRouter balance: the panel is about money, not limits.
+    private var paid: Bool { chat.meta.engine == .openCode && !chat.meta.onGo }
     let act: (Action) -> Void
     @Environment(AppStore.self) private var store
     @State private var height: CGFloat = 420
@@ -2198,7 +2239,7 @@ struct SessionSheet: View {
         VStack(alignment: .leading, spacing: 22) {
             // Named after the chat it opens from; no model here (the user asked).
             VStack(alignment: .leading, spacing: 6) {
-                Text(part != .limits ? chat.meta.name : chat.meta.engine == .codex ? tr("Codex usage", "Лимиты Codex") : tr("Usage", "Лимиты"))
+                Text(part != .limits ? chat.meta.name : chat.meta.onGo ? tr("OpenCode Go usage", "Лимиты OpenCode Go") : chat.meta.engine == .codex ? tr("Codex usage", "Лимиты Codex") : tr("Usage", "Лимиты"))
                     .font(.ui(20, .semibold)).foregroundStyle(Theme.text)
                     .lineLimit(1)
                 // What the project is (describe.go), as the list shows it.
@@ -2224,15 +2265,16 @@ struct SessionSheet: View {
                           marks: chat.meta.contextWindow.map { w in [100_000, 250_000, 500_000].map { Double($0) / Double(w) } } ?? [])
                     SessionCost(meta: chat.meta)
                 }
-                if part != .session, openCode, let b = balance {
+                if part != .session, paid, let b = balance {
                     BalanceSummary(balance: b)
                 }
-                if part != .session, !openCode {
-                    if chat.meta.engine == .codex { CodexMeters(limits: store.codexLimits) } else { LimitMeters(limits: limits) }
+                if part != .session, !paid {
+                    if chat.meta.onGo { CodexMeters(limits: store.goLimits, go: true) }
+                    else if chat.meta.engine == .codex { CodexMeters(limits: store.codexLimits) } else { LimitMeters(limits: limits) }
                 }
             }
 
-            if part == .limits, openCode {
+            if part == .limits, paid {
                 if balance == nil {
                     Text(tr("The Mac hasn't heard from OpenRouter yet", "Мак ещё не получил ответа от OpenRouter")).font(.ui(14)).foregroundStyle(Theme.muted)
                 }
@@ -2415,6 +2457,11 @@ struct SessionSheet: View {
         .buttonStyle(.plain)
     }
 
+    /// "Monday at 03:00"; a date when it's further than that weekday.
+    static func day(_ d: Date, now: Date) -> String {
+        Language.shared.dates(d.timeIntervalSince(now) < 6 * 86400 ? "EEEEjmm" : "dMMMMjmm").string(from: d)
+    }
+
     static func inTime(_ d: Date) -> String {
         let m = Int(d.timeIntervalSinceNow / 60)
         guard m > 0 else { return "" }
@@ -2448,37 +2495,44 @@ struct LimitMeters: View {
     }
 }
 
-/// Codex's limits, as Claude's above; the windows are what the plan has.
+/// Codex's limits, as Claude's above; the windows are what the plan has. OpenCode Go's too.
 struct CodexMeters: View {
     let limits: CodexLimits?
+    var go = false
+
+    private var who: String { go ? "OpenCode Go" : "Codex" }
+    /// Go's longest is the billing month, Codex's a plain number of days.
+    private func name(_ w: CodexLimits.Window) -> String {
+        go && (w.minutes ?? 0) > 7 * 24 * 60 ? tr("This month", "Этот месяц") : w.name
+    }
 
     var body: some View {
         TimelineView(.everyMinute) { t in
             VStack(alignment: .leading, spacing: 18) {
                 ForEach(Array((limits?.windows ?? []).enumerated()), id: \.offset) { _, w in
                     if let f = w.current(at: t.date) {
-                        Meter(title: w.name, value: ChatView.percent(f) + tr(" used", " занято"), fraction: f,
+                        Meter(title: name(w), value: ChatView.percent(f) + tr(" used", " занято"), fraction: f,
                               note: w.resetsAt.map { w.short ? tr("Resets at ", "Обновится в ") + TimeStamp.clock($0) + SessionSheet.inTime($0)
                                   // A free plan's window is 30 days: a weekday alone would be the wrong week's.
-                                  : tr("Resets ", "Обновится: ") + Language.shared.dates($0.timeIntervalSince(t.date) < 6 * 86400 ? "EEEEjmm" : "dMMMMjmm").string(from: $0) },
+                                  : tr("Resets ", "Обновится: ") + SessionSheet.day($0, now: t.date) },
                               tint: w.short ? LimitRing.limitColor(f) : Theme.accent)
                     } else {
-                        Meter(title: w.name, value: "—", fraction: nil,
-                              note: tr("It has reset. Known after Codex's next answer", "Уже обновилась. Станет известно после следующего ответа Codex"), tint: Theme.accent)
+                        Meter(title: name(w), value: "—", fraction: nil,
+                              note: tr("It has reset. Known after \(who)'s next answer", "Уже обновилась. Станет известно после следующего ответа \(who)"), tint: Theme.accent)
                     }
                 }
                 if limits?.windows.isEmpty != false {
                     Meter(title: tr("Current session", "Текущая сессия"), value: "—", fraction: nil,
-                          note: tr("Known after Codex's next answer", "Станет известно после следующего ответа Codex"), tint: Theme.accent)
+                          note: tr("Known after \(who)'s next answer", "Станет известно после следующего ответа \(who)"), tint: Theme.accent)
                 }
             }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("codex.limits")
+        .accessibilityIdentifier(go ? "go.limits" : "codex.limits")
     }
 }
 
-/// The limits from the list's ring: the same as a chat's ring opens, and Codex's once they're known.
+/// The limits from the list's ring: the same as a chat's ring opens, and Codex's and OpenCode Go's once they're known.
 struct UsageSheet: View {
     @Environment(AppStore.self) private var store
     @State private var height: CGFloat = 220
@@ -2486,13 +2540,19 @@ struct UsageSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
             Text(tr("Usage", "Лимиты")).font(.ui(20, .semibold)).foregroundStyle(Theme.text)
-            if store.codexLimits == nil {
+            if store.codexLimits == nil, store.goLimits == nil {
                 LimitMeters(limits: store.limits)
             } else {
                 Text("Claude").font(.ui(15, .semibold)).foregroundStyle(Theme.muted)
                 LimitMeters(limits: store.limits)
-                Text("Codex").font(.ui(15, .semibold)).foregroundStyle(Theme.muted)
-                CodexMeters(limits: store.codexLimits)
+                if store.codexLimits != nil {
+                    Text("Codex").font(.ui(15, .semibold)).foregroundStyle(Theme.muted)
+                    CodexMeters(limits: store.codexLimits)
+                }
+                if store.goLimits != nil {
+                    Text("OpenCode Go").font(.ui(15, .semibold)).foregroundStyle(Theme.muted)
+                    CodexMeters(limits: store.goLimits, go: true)
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
