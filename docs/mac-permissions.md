@@ -30,5 +30,6 @@ each time they allowed it, and the search that caused it hung meanwhile.
   `/usr/bin/log show --last 6h --info --style compact --predicate 'process == "tccd" AND eventMessage CONTAINS "hegemon"' | grep -E "PROMPTING|Failed to match"`.
   Never touch the TCC database or allow things for the user, and don't suggest Full Disk Access as the only way: every agent would get everything.
 - Codex chats have the same hook, given to `codex app-server` on its command line (`docs/engines.md`, Codex).
-- **Antigravity has the words but not the check** (seen live, Dec 24: `find ~` ran): only a command it asks to run outside its sandbox comes to us, and the sandbox doesn't close reading. It has hooks of its own
-  (`hooks.json`, `PreToolUse`): a task apart.
+- Antigravity has the same check since hgm-srqprw (Dec 24), through its own hooks: `docs/engines.md`, "The hook against searches of `~`". Its sandbox closes `~`, `/Volumes`, `~/Dev`
+  and Documents for reading by itself (`ls ~`: "Operation not permitted"; the opposite stood here before: `find ~ -prune` had got through, which only looks at the folder's own entry).
+  What did get through was a command outside the sandbox: once its review allows it, it never comes to us.

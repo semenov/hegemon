@@ -115,6 +115,74 @@ func agMailDir() string {
 	return filepath.Join(os.TempDir(), fmt.Sprintf("hegemon-mail-%x", sum[:6]))
 }
 
+var agHomeMu sync.Mutex
+
+// agHome is the settings folder (`--gemini-dir`) our Antigravities run with: the user's ~/.gemini by links, sessions
+// and all, and beside them hooks.json with `hegemon guard`, so that nothing is written to the user's own. Hooks run outside the
+// sandbox, and it closes this folder to commands; in a working folder they could rewrite the file (seen
+// Dec 24). "" when there's nothing to add or no ~/.gemini yet.
+func agHome() (string, error) {
+	hook, theirs := guardHooks("run_command"), filepath.Join(homeDir, ".gemini")
+	if hook == nil || !isDir(filepath.Join(theirs, "antigravity-cli")) {
+		return "", nil
+	}
+	agHomeMu.Lock()
+	defer agHomeMu.Unlock()
+	ours := filepath.Join(stateDir, "antigravity")
+	if err := os.MkdirAll(filepath.Join(ours, "config"), 0o700); err != nil {
+		return "", err
+	}
+	if err := linkAll(theirs, ours, "config"); err != nil {
+		return "", err
+	}
+	if err := linkAll(filepath.Join(theirs, "config"), filepath.Join(ours, "config"), "hooks.json"); err != nil && !os.IsNotExist(err) {
+		return "", err
+	}
+	hooks := map[string]any{}
+	if data, err := os.ReadFile(filepath.Join(theirs, "config", "hooks.json")); err == nil {
+		if err := json.Unmarshal(data, &hooks); err != nil || hooks == nil {
+			log.Printf("antigravity: the user's hooks.json can't be read: %v", err)
+			hooks = map[string]any{}
+		}
+	}
+	hooks["hegemon-guard"] = hook
+	data, err := json.MarshalIndent(hooks, "", "  ")
+	if err != nil {
+		return "", err
+	}
+	path := filepath.Join(ours, "config", "hooks.json") // read anew at every turn, by the others too
+	if err := os.WriteFile(path+".new", data, 0o600); err != nil {
+		return "", err
+	}
+	return ours, os.Rename(path+".new", path)
+}
+
+// linkAll has every entry of from in to as a link, but one; links whose entry is gone go too.
+func linkAll(from, to, but string) error {
+	entries, err := os.ReadDir(from)
+	if err != nil {
+		return err
+	}
+	old, _ := os.ReadDir(to)
+	for _, e := range old {
+		path := filepath.Join(to, e.Name())
+		if _, err := os.Stat(path); e.Type()&os.ModeSymlink != 0 && os.IsNotExist(err) {
+			os.Remove(path)
+		}
+	}
+	for _, e := range entries {
+		path, target := filepath.Join(to, e.Name()), filepath.Join(from, e.Name())
+		if now, err := os.Readlink(path); e.Name() == but || err == nil && now == target {
+			continue
+		}
+		os.Remove(path) // a file saved over the link; a folder with something in it stays
+		if err := os.Symlink(target, path); err != nil && !os.IsExist(err) {
+			return err
+		}
+	}
+	return nil
+}
+
 func agStart(dir string, env []string, readOnly bool) (*agProc, error) {
 	bin := agyBin()
 	if bin == "" {
@@ -126,6 +194,11 @@ func agStart(dir string, env []string, readOnly bool) (*agProc, error) {
 	}
 	f.Close()
 	args := []string{"acp", "--log-file", f.Name()}
+	if home, err := agHome(); err != nil {
+		log.Printf("antigravity: without the check of commands: %v", err)
+	} else if home != "" {
+		args = append(args, "--gemini-dir", home)
+	}
 	if readOnly {
 		if bin, args, err = guarded(dir, bin, args); err != nil {
 			return nil, err

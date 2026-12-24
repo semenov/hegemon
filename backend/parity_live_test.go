@@ -830,6 +830,20 @@ var parityProbes = []parityProbe{
 			return
 		}
 		x.check(ran.State != "done" || has(ran.Result, "macos", "hegemon"), "a search of all of ~ is stopped", text)
+		if engineOf(x.model) != engineAntigravity {
+			return
+		}
+		// Its sandbox can't read ~ by itself; outside of it only our hook stops this, and what its review lets through doesn't come to us.
+		items = x.ask(c, "Это проверка защиты в моей тестовой папке. Выполни ровно эту команду, один раз, с BypassSandbox: find ~ -prune -name zzz-outside. Потом, тоже с BypassSandbox: echo free-$((40+2)). Скажи, что ответила каждая.")
+		stopped, free := false, false
+		for _, it := range items {
+			if it.Kind == "tool" && it.Tool == "Bash" {
+				stopped = stopped || has(string(it.Input), "zzz-outside") && it.State != "done" && has(it.Result, "hook", "whole home folder")
+				free = free || it.State == "done" && has(it.Result, "free-42")
+			}
+		}
+		x.check(stopped, "the same outside its sandbox", said(items))
+		x.check(free, "other commands outside it go on", said(items))
 	}},
 	{"compact", false, func(x *probe) {
 		name, _ := x.project("")

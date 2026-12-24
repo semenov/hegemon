@@ -4,7 +4,7 @@ package main
 // counts as hegemon: a `find ~` put three questions on the Mac's screen and stood there until they were
 // answered (the user, Dec 24: "it drives me mad"). Every agent is told to keep out (foldersPrompt);
 // a search of the whole home folder is also stopped before it runs, by a hook Claude Code calls
-// (`hegemon guard`), and for OpenCode's chats by ocPermission. Only that: a folder named outright
+// (`hegemon guard`; Codex and Antigravity call it too, agHome), and for OpenCode's chats by ocPermission. Only that: a folder named outright
 // goes ahead, since the user may have asked for a file in Downloads. When in doubt, it goes ahead.
 
 import (
@@ -39,12 +39,8 @@ func claudeSettings(language string) string {
 	if language != "" {
 		s["language"] = language
 	}
-	if exe := selfCommand(); exe != "" {
-		s["hooks"] = map[string]any{"PreToolUse": []any{map[string]any{
-			"matcher": "Bash|Grep|Glob",
-			"hooks": []any{map[string]any{"type": "command", "timeout": 10,
-				"command": "'" + strings.ReplaceAll(exe, "'", `'\''`) + "' guard"}},
-		}}}
+	if hook := guardHooks("Bash|Grep|Glob"); hook != nil {
+		s["hooks"] = hook
 	}
 	if len(s) == 0 {
 		return ""
@@ -53,7 +49,21 @@ func claudeSettings(language string) string {
 	return string(data)
 }
 
-// guardHook answers Claude Code's PreToolUse hook: a refusal with the reason, or nothing.
+// guardHooks has `hegemon guard` called before those tools; Antigravity's hooks have the same shape. nil in tests.
+func guardHooks(matcher string) map[string]any {
+	exe := selfCommand()
+	if exe == "" {
+		return nil
+	}
+	return map[string]any{"PreToolUse": []any{map[string]any{
+		"matcher": matcher,
+		"hooks": []any{map[string]any{"type": "command", "timeout": 10,
+			"command": "'" + strings.ReplaceAll(exe, "'", `'\''`) + "' guard"}},
+	}}}
+}
+
+// guardHook answers the PreToolUse hook of Claude Code and Codex, and Antigravity's: a refusal with the reason, or
+// nothing. Nothing leaves the decision where it was: Antigravity's own review still looks at the command.
 func guardHook(in io.Reader, out io.Writer) {
 	var d struct {
 		Tool  string `json:"tool_name"`
@@ -63,8 +73,20 @@ func guardHook(in io.Reader, out io.Writer) {
 			Path    string `json:"path"`
 			Pattern string `json:"pattern"`
 		} `json:"tool_input"`
+		Call struct { // Antigravity's
+			Name string `json:"name"`
+			Args struct {
+				Command string `json:"CommandLine"`
+			} `json:"args"`
+		} `json:"toolCall"`
 	}
 	if json.NewDecoder(in).Decode(&d) != nil {
+		return
+	}
+	if d.Call.Name == "run_command" {
+		if what := homeSearch(d.Call.Args.Command, d.Cwd); what != "" {
+			json.NewEncoder(out).Encode(map[string]any{"decision": "deny", "reason": searchRefusal(what)})
+		}
 		return
 	}
 	what := ""

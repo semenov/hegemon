@@ -31,7 +31,7 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 | What was kept by the compact is shown | yes | no (6) | yes | no (6) |
 | Start fresh; `/clear` typed | yes | yes; new | yes; new | yes; new |
 | Background: goes on after the turn, output, Stop, says how it ended | yes | new (7) | yes | **no** (7) |
-| Search of all of `~` stopped | yes | yes | yes | **no** (8) |
+| Search of all of `~` stopped | yes | yes | yes | yes (8) |
 | `~/.claude/CLAUDE.md` and the project's CLAUDE.md | yes | yes | yes | yes |
 | Subagents: a card; its steps | yes; yes | yes; no (9) | yes; no (9) | yes; no (9) |
 | The agent's own list of steps | no such tool there | not seen (10) | no such tool there | yes |
@@ -87,7 +87,7 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 6. OpenAI encrypts the summary, Antigravity doesn't give it. The card says so. Way around: ask in the chat what it remembers.
 7. Antigravity keeps its turn open until its background commands end: the chat looks busy, a message sent meanwhile is taken at once, and it does say how it ended. No separate row, output or Stop for the command, only Stop for the whole turn.
    That's how the program is; nothing for us to turn on was found in 1.6.4.
-8. Its sandboxed commands don't come to us; it has hooks of its own: hgm-srqprw.
+8. hgm-srqprw: through its own hooks, in the sandbox and outside it; `docs/engines.md`, Antigravity.
 9. hgm-te57j2.
 10. The code shows Codex's plan (`turn/plan/updated`) and the stand-in's tests pass; Luna, asked for a list, made none in two tries.
 11. They belong to Claude Code. The others have their own kinds, set up in their own programs; Hegemon neither gives nor hides them (MCP forms and links of Codex are declined). Not looked into further.

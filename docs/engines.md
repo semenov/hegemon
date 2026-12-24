@@ -366,6 +366,13 @@ models, limits, errors), `antigravity_items.go` (its events → items, cards, qu
   the model is told to wait a minute and ask again, five times at most.
   **After Deny it ends the turn without a word**, so we send it the refusal as a message (`agRefuse`). In a task nobody can answer: refused at once, with the same message.
 - Since the sandbox lets nothing through to our server, `hegemon task …` goes by mail, as a file (`agMailDir`, `HEGEMON_MAIL`, `serveMail`).
+- **The hook against searches of `~`** (`hegemon guard`, hgm-srqprw): agy's documented `hooks.json`, `PreToolUse`, matcher `run_command` (the model has no search tool of its own). It runs before every
+  command, sandboxed or not. No output means no objection: agy's review still looks at the command (an `rm -rf` came as a card with the hook as without).
+  - The file is in a settings folder of ours, `<state>/antigravity`, given with `--gemini-dir` (`agHome`, at each start): links to all that's in `~/.gemini`, so the sessions, login and settings are the
+    user's own, and `config/hooks.json` with their hooks and ours. Nothing is written to `~/.gemini`. If it can't be made, agy starts without it, with a line in the log.
+  - **Not in a folder of the session** (`additionalDirectories` with `.agents/hooks.json`): it works, but the sandbox lets commands write there, and agy reads hooks anew at every turn, so a command could
+    put in its own, which runs outside the sandbox (tried: it did). The settings folder is closed to them: no read, write, rename or chflags.
+  - **agy has that hole itself**: a sandboxed command can make `.agents/hooks.json` in the project, and from the next message it runs outside the sandbox, with no review. Not ours, not closed.
 - **"Changes no files"**: the program itself runs in `sandbox-exec` with the project closed for writing (`guarded`), as OpenCode's.
   Its own sandbox can't start inside that (`sandbox_apply: Operation not permitted`, code 71), so such a task is told to set BypassSandbox on every command (`agReadOnlyPrompt`):
   its review still looks at each, and ours holds the project.

@@ -60,14 +60,18 @@ func TestHomeSearch(t *testing.T) {
 		}
 	}
 	for in, want := range map[string]bool{
-		`{"tool_name":"Bash","cwd":"/Users/me/Dev/one","tool_input":{"command":"find ~ -name x"}}`:         true,
-		`{"tool_name":"Bash","cwd":"/Users/me","tool_input":{"command":"find . -name x"}}`:                 true,
-		`{"tool_name":"Bash","cwd":"/Users/me/Dev/one","tool_input":{"command":"ls"}}`:                     false,
-		`{"tool_name":"Grep","cwd":"/Users/me/Dev/one","tool_input":{"pattern":"x","path":"/Users/me"}}`:   true,
-		`{"tool_name":"Grep","cwd":"/Users/me/Dev/one","tool_input":{"pattern":"x"}}`:                      false,
-		`{"tool_name":"Glob","cwd":"/Users/me/Dev/one","tool_input":{"pattern":"/Users/me/**/*.wav"}}`:     true,
-		`{"tool_name":"Glob","cwd":"/Users/me/Dev/one","tool_input":{"pattern":"/Users/me/Dev/**/*.wav"}}`: false,
-		`{"tool_name":"Glob","cwd":"/Users/me/Dev/one","tool_input":{"pattern":"~"}}`:                      false,
+		`{"tool_name":"Bash","cwd":"/Users/me/Dev/one","tool_input":{"command":"find ~ -name x"}}`:                                   true,
+		`{"tool_name":"Bash","cwd":"/Users/me","tool_input":{"command":"find . -name x"}}`:                                           true,
+		`{"tool_name":"Bash","cwd":"/Users/me/Dev/one","tool_input":{"command":"ls"}}`:                                               false,
+		`{"tool_name":"Grep","cwd":"/Users/me/Dev/one","tool_input":{"pattern":"x","path":"/Users/me"}}`:                             true,
+		`{"tool_name":"Grep","cwd":"/Users/me/Dev/one","tool_input":{"pattern":"x"}}`:                                                false,
+		`{"tool_name":"Glob","cwd":"/Users/me/Dev/one","tool_input":{"pattern":"/Users/me/**/*.wav"}}`:                               true,
+		`{"tool_name":"Glob","cwd":"/Users/me/Dev/one","tool_input":{"pattern":"/Users/me/Dev/**/*.wav"}}`:                           false,
+		`{"tool_name":"Glob","cwd":"/Users/me/Dev/one","tool_input":{"pattern":"~"}}`:                                                false,
+		`{"toolCall":{"name":"run_command","args":{"CommandLine":"find ~ -name x","BypassSandbox":true}},"cwd":"/Users/me/Dev/one"}`: true,
+		`{"toolCall":{"name":"run_command","args":{"CommandLine":"grep -r x ."}},"cwd":"/Users/me"}`:                                 true,
+		`{"toolCall":{"name":"run_command","args":{"CommandLine":"go test ./..."}},"cwd":"/Users/me/Dev/one"}`:                       false,
+		`{"toolCall":{"name":"read_file","args":{"Path":"/Users/me/x"}},"cwd":"/Users/me"}`:                                          false,
 		`nonsense`: false,
 	} {
 		var out bytes.Buffer

@@ -460,3 +460,66 @@ func TestAntigravityNewPlan(t *testing.T) {
 	go c.autoStep()
 	agWait(t, c, "the task done on the new plan", func() bool { return len(c.doneTodos) == 1 })
 }
+
+// Our Antigravities' settings folder: the user's by links, their hooks beside ours, and theirs left as it was.
+func TestAntigravityHome(t *testing.T) {
+	emptyState(t)
+	was, command := homeDir, testCommand
+	homeDir, testCommand = t.TempDir(), "/opt/it's/hegemon"
+	defer func() { homeDir, testCommand = was, command }()
+	if home, err := agHome(); home != "" || err != nil {
+		t.Fatal("without ~/.gemini:", home, err)
+	}
+	theirs := filepath.Join(homeDir, ".gemini")
+	os.MkdirAll(filepath.Join(theirs, "antigravity-cli", "conversations"), 0o755)
+	os.MkdirAll(filepath.Join(theirs, "config"), 0o755)
+	write := func(path, text string) {
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const own = `{"lint":{"PostToolUse":[]}}`
+	write(filepath.Join(theirs, "config", "config.json"), "one")
+	write(filepath.Join(theirs, "config", "gone.json"), "x")
+	write(filepath.Join(theirs, "config", "hooks.json"), own)
+	home, err := agHome()
+	if err != nil || home == "" {
+		t.Fatal(home, err)
+	}
+	// Antigravity saves over a link, the user adds and removes files: the next start sees to it
+	os.Remove(filepath.Join(home, "config", "config.json"))
+	write(filepath.Join(home, "config", "config.json"), "stale")
+	os.Remove(filepath.Join(theirs, "config", "gone.json"))
+	write(filepath.Join(theirs, "GEMINI.md"), "rules")
+	write(filepath.Join(home, "antigravity-cli", "conversations", "new"), "kept with theirs")
+	if _, err = agHome(); err != nil {
+		t.Fatal(err)
+	}
+	for path, want := range map[string]string{
+		filepath.Join(home, "config", "config.json"):                     "one",
+		filepath.Join(home, "GEMINI.md"):                                 "rules",
+		filepath.Join(theirs, "antigravity-cli", "conversations", "new"): "kept with theirs",
+		filepath.Join(theirs, "config", "hooks.json"):                    own,
+	} {
+		if data, _ := os.ReadFile(path); string(data) != want {
+			t.Errorf("%s: %q", path, data)
+		}
+	}
+	if _, err := os.Lstat(filepath.Join(home, "config", "gone.json")); err == nil {
+		t.Error("a link to nothing is left")
+	}
+	data, _ := os.ReadFile(filepath.Join(home, "config", "hooks.json"))
+	var hooks map[string]struct {
+		PreToolUse []struct {
+			Matcher string
+			Hooks   []struct{ Command string }
+		}
+	}
+	if err := json.Unmarshal(data, &hooks); err != nil {
+		t.Fatal(err)
+	}
+	g := hooks["hegemon-guard"].PreToolUse
+	if _, ok := hooks["lint"]; !ok || len(g) != 1 || g[0].Matcher != "run_command" || g[0].Hooks[0].Command != `'/opt/it'\''s/hegemon' guard` {
+		t.Errorf("%s", data)
+	}
+}
