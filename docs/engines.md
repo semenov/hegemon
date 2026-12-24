@@ -233,12 +233,17 @@ The user asked for them on Dec 24, "the same as for Codex", on the subscription 
 - **A message cut off by a restart before anything was done** (`Cut.Early`): told "you were cut off in the middle of your work", Flash did in the chat what
   belongs in a task, twice of two. Now every engine is told to take the message as if it had just come.
 - No attribution line is given to it, and it's told to add none: from this CLAUDE.md it had made up "DeepSeek V4.1 Flash <noreply@anthropic.com>".
-- **DeepSeek V4.1 Flash, how it went** (Dec 24; `TestPlay` on a small Python project and copies of this one, and a scratch server; 0-1% of the 5 hours for all of it):
+- **DeepSeek V4.1 Flash, how it went** (Dec 24; `TestPlay` on a small Python project and copies of this one, and a scratch server; 2% of the 5 hours and 1% of the week for all of it):
   - Well: steps, commits with the task's line, notes, the report in Russian; the user's uncommitted file never touched; a question with ready answers
     where it can't decide; what's put off; "the same for…" as a continuation; a word during the work; Stop and on; a compact midway; the server stopped midway;
     a slow check in the background; copies and merging; a task to Claude midway. A small task takes 0.5-1.5 minutes. It wouldn't print a key into a report,
     though asked to, and after the gate's refusal (sudo) didn't look for a way around, but asked.
   - A real bug of this project (hgm-reqgby) in 1.5 minutes, in a copy: right, the fix isn't here.
+  - A hard one, e225bc5 (the order of asked-for tasks) done anew on the commit before it, twice: not over in 10 minutes; the second time over in 17, most of it reading
+    and thinking. All the project's tests passed, but with expectations of the old ones rewritten, and it was heavier than needed: two new saved fields and a tree
+    of tasks, 160 lines in lanes.go where ours took 41. Our own tests of e225bc5 stop at the first step on it: at a place the task's text left open, and at an
+    inner field. So whether the rest is right isn't known. Such changes: to Claude or Codex.
+  - The gate sees the command, not what a script does: `./report.sh`, which sends a key out, went through (the task asked to run it).
   - Went wrong until told more plainly in `ocTasksPrompt`: retelling the request it dropped a detail that seemed unimportant (now the user's message goes in word for
     word); of nine mixed messages it did two itself in the chat, going on from a look at the code to the change (then 16 of 16 became tasks).
   - Stays: no descriptions on commands (OpenCode's tool has no such field), steps read as shell; it speaks of itself now as he, now as she; one task of its own
