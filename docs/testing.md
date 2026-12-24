@@ -43,7 +43,7 @@ The user, Dec 24: tests take a cheap model by default ("or they'll run Claude on
 | Sonnet 5.6 | 3 of 3 | 3 of 3 | 3 of 3 | 3 of 3 |
 | GPT-6 Luna | 5 of 5 | 4 of 5, once only the question | 5 of 5 | 5 of 5 |
 | DeepSeek V4.1 Flash | 3 of 3 | 3 of 3 | 3 of 3 | 3 of 3 |
-| Gemini Helium (Medium) | GOOGLE |
+| Gemini Helium (Medium) | 3 of 3 | 3 of 3 | 3 of 3 | 3 of 3; all of it 3% of the 5 hours, 2% of the week |
 
 **With a relay of its own** (signing in, codes, limits: `docs/devices.md`), no real letters and nothing on the real relay:
 
