@@ -32,6 +32,8 @@
 	</array>
 	<key>CFBundleVersion</key>
 	<string>1</string>
+	<key>PushKeychainGroup</key>
+	<string>$(AppIdentifierPrefix)ai.semenov.hegemon.push</string>
 	<key>UIAppFonts</key>
 	<array>
 		<string>Exo2-Regular.ttf</string>

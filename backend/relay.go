@@ -418,6 +418,7 @@ func (m *macMux) serveRequest(ch uint32, pc *phoneChannel, plain []byte) {
 	}
 	if req.Path == "/api/push" {
 		var args struct {
+			Kind  string `json:"kind"` // "apple"; none from an app before Dec 24
 			Token string `json:"token"`
 			Env   string `json:"env"`
 			Lang  string `json:"lang"` // the app's language there; none from an app before Dec 24
@@ -426,8 +427,8 @@ func (m *macMux) serveRequest(ch uint32, pc *phoneChannel, plain []byte) {
 		if args.Env != "sandbox" {
 			args.Env = "production"
 		}
-		setPushToken(pc.phoneKey, args.Token, args.Env, args.Lang)
-		reply(200, map[string]bool{"ok": pushSender() != nil})
+		setPushToken(pc.phoneKey, args.Kind, args.Token, args.Env, args.Lang)
+		reply(200, map[string]bool{"ok": true})
 		return
 	}
 	if req.Path == "/api/unpair" {

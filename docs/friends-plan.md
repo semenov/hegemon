@@ -12,7 +12,7 @@ from reading the code on Dec 24; the line numbers are of that day (commit 073aa5
 - Begin with the Mac and the iPhone, but build so that the phone may be an Android and the server a Linux machine, a remote one too. A Linux
   version is something "we'll need in the future in any case".
 - Begin with the code. TestFlight is too early.
-- Notifications and their keys on our server: now (hgm-bxu8rx).
+- Notifications and their keys on our server: now (hgm-bxu8rx; done Dec 24, `docs/secrets-push.md`).
 - ~~Everything tied to the Mac in the server gathered in one place, so that Linux is easy later (hgm-tgejxr).~~ Done.
 - Devices: the computer signs in by email, the phone is tied to it by a code (hgm-m6v72z; the scenario is below). "Let's make a simple version for
   now and improve it later, if we launch for a wide audience."
@@ -79,8 +79,8 @@ removed on the computer or on the phone goes from both lists.
   `Net/Relay.swift:47-52`), but `ConnectionBadge` (`Views/ListViews.swift:947`) and `SettingsSheet.swift:190` say only "Offline". A phone that
   was removed on the computer stays so for good, with no way on but Settings, Forget this Mac. (On the task list: hgm-pzmmwz.)
 - Several computers: the app already keeps a list and which one is current (`Macs.all`, `select`, `Net/Macs.swift`), but there's no screen for it, `AppStore.mac` is
-  one, and after `Forget` it doesn't go to the next. A notification names the chat, not the computer (`push.go:153`): put the computer's ID in when
-  notifications move to the relay, or a tap won't know where to go.
+  one, and after `Forget` it doesn't go to the next. A notification names its computer too since Dec 24 (`mac` in its `userInfo`), but a tap doesn't
+  look at it yet: it opens the chat on the current one.
 - No demo: `PairedMac.demo` (`Net/Macs.swift:14`) is a leftover nothing uses. Without a computer there's nothing to look at, which Apple's review of an outside
   TestFlight build will also run into.
 
@@ -124,7 +124,7 @@ removed on the computer or on the phone goes from both lists.
 - **steno**, a service of the user's (`dictation_steno.go:30`), then Whisper: `brew install whisper-cpp` and a model put in place by hand. Without them the microphone is there all the same,
   records, and then shows "whisper-server isn't installed" (`dictation.go:131`). Whisper is forced to Russian (`dictation.go:135`), GigaAM is for Russian: a friend who speaks another language can't dictate.
 - Every dictation is kept for good, with its sound (`dictation_log.go`; the user asked for that for themselves). For others: off, or said and with a term.
-- **The Apple key and team** for notifications (`push.go:72-104`): without them they're off, which only the log says. The app's settings offer all the switches anyway.
+- ~~The Apple key and team for notifications~~: on the relay since Dec 24; a friend's computer needs nothing.
 - Claude chats start in Claude Code's `auto` permission mode (`config.go:97`). Whether every plan and account has it: not checked.
 
 ### Agents
@@ -157,7 +157,7 @@ removed on the computer or on the phone goes from both lists.
 
 ### Names and leftovers
 
-- `ai.semenov.hegemon` is in the app's ID, the LaunchAgent, the keychain, the topic of notifications (`push.go:30`). A friend can't build the app under it with an Apple account of their own; under
+- `ai.semenov.hegemon` is in the app's ID, the LaunchAgent, the keychain, the topic of notifications (`relay/push.go`). A friend can't build the app under it with an Apple account of their own; under
   another ID there'd be no notifications. So friends need our builds.
 - Migrations only the user needs, harmless to others: Tower's folders, `~/Sketches`, claude-manager's descriptions, old relays, `hangar://`. The Planning chat is told that old notes on hangar are out of date (`planning.go:24`): nothing to a friend.
 - "Mac" stands in some 35 texts of the app, 17 of the server's (`backend/russian.json`), iOS's permission questions and the words to the agents. A change of the last doesn't reach chats already going without `promptRev`.
@@ -198,7 +198,7 @@ and takes the code pasted back. `opencode auth login`'s help doesn't say how it 
 **Step 1, before the first friend** (one who can be helped in person):
 
 1. ~~The Mac's parts of the server in one place (hgm-tgejxr).~~ Done Dec 24, see Linux above.
-2. Notifications through the relay, with the kind of phone and the computer's ID (hgm-bxu8rx).
+2. Notifications through the relay, with the kind of phone and the computer's ID (hgm-bxu8rx): done Dec 24.
 3. The sign-in by email, the code for a phone, the list of devices in the app (hgm-m6v72z); with it the relay's limits: a share of files each, a cap on connections and attempts.
 4. Why there's no connection, and what to do about it (hgm-pzmmwz).
 5. Versions: both sides say theirs and what they can do; "Update the computer" or "Update the app" instead of "once it restarts". Early, since it only helps the versions that come after it.

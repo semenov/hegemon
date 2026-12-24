@@ -60,6 +60,9 @@ enum Macs {
     static func remove(_ id: String) {
         all = all.filter { $0.id != id }
         Keychain.delete("phone-key." + id)
+        #if !targetEnvironment(macCatalyst)
+        PushKeys.delete(id)
+        #endif
         if defaults.string(forKey: currentKey) == id { defaults.removeObject(forKey: currentKey) }
     }
 

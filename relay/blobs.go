@@ -44,35 +44,41 @@ type blobToken struct {
 	Exp  int64  `json:"exp"` // unix seconds
 }
 
-// checkToken reads "Authorization: Bearer <payload>.<signature>" (both base64url).
-func checkToken(r *http.Request, blob, op string) (*blobToken, error) {
+// openToken reads "Authorization: Bearer <payload>.<signature>" (both base64url) into t and checks the
+// signature and the time; signer gives who signed it and until when it's good, out of t.
+func openToken(r *http.Request, context string, t any, signer func() (mac, key string, exp int64)) error {
 	raw, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 	if !ok {
-		return nil, errors.New("no token")
+		return errors.New("no token")
 	}
 	p64, s64, ok := strings.Cut(raw, ".")
 	if !ok {
-		return nil, errors.New("bad token")
+		return errors.New("bad token")
 	}
 	payload, err1 := base64.RawURLEncoding.DecodeString(p64)
 	sig, err2 := base64.RawURLEncoding.DecodeString(s64)
-	if err1 != nil || err2 != nil {
-		return nil, errors.New("bad token")
+	if err1 != nil || err2 != nil || json.Unmarshal(payload, t) != nil {
+		return errors.New("bad token")
 	}
+	mac, key64, exp := signer()
+	key, _ := base64.StdEncoding.DecodeString(key64)
+	if len(key) != ed25519.PublicKeySize || macID(key) != mac ||
+		!ed25519.Verify(key, append([]byte(context), payload...), sig) {
+		return errors.New("bad signature")
+	}
+	if time.Unix(exp, 0).Before(time.Now().Add(-tokenSlack)) {
+		return errors.New("token expired")
+	}
+	return nil
+}
+
+func checkToken(r *http.Request, blob, op string) (*blobToken, error) {
 	var t blobToken
-	if json.Unmarshal(payload, &t) != nil {
-		return nil, errors.New("bad token")
-	}
-	key, _ := base64.StdEncoding.DecodeString(t.Key)
-	if len(key) != ed25519.PublicKeySize || macID(key) != t.Mac ||
-		!ed25519.Verify(key, append([]byte(blobCtx), payload...), sig) {
-		return nil, errors.New("bad signature")
+	if err := openToken(r, blobCtx, &t, func() (string, string, int64) { return t.Mac, t.Key, t.Exp }); err != nil {
+		return nil, err
 	}
 	if t.Blob != blob || t.Op != op {
 		return nil, errors.New("token is for another call")
-	}
-	if time.Unix(t.Exp, 0).Before(time.Now().Add(-tokenSlack)) {
-		return nil, errors.New("token expired")
 	}
 	return &t, nil
 }

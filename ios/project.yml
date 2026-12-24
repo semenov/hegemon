@@ -23,6 +23,7 @@ targets:
     platform: iOS
     sources:
       - path: Hegemon
+      - path: Shared
       # The server's texts in Russian, one table for both (Language.swift, russian.go).
       - path: ../backend/russian.json
         buildPhase: resources
@@ -33,6 +34,7 @@ targets:
           - CFBundleURLName: ai.semenov.hegemon
             CFBundleURLSchemes: [hegemon, tower]  # tower:// from before the rename
         CADisableMinimumFrameDurationOnPhone: true
+        PushKeychainGroup: $(AppIdentifierPrefix)ai.semenov.hegemon.push
         UIAppFonts:
           - Exo2-Regular.ttf
           - Exo2-Italic.ttf
@@ -41,12 +43,17 @@ targets:
           - Exo2-Bold.ttf
           - JetBrainsMono-Regular.ttf
           - JetBrainsMono-Medium.ttf
+    dependencies:
+      - target: HegemonNotify
+        platformFilter: iOS
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: ai.semenov.hegemon
         PRODUCT_NAME: Hegemon
-        # Push (aps-environment) on the phone only; the Mac app doesn't register.
-        "CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]": Hegemon/Hegemon.entitlements
+        # Push (aps-environment) and the keychain group shared with HegemonNotify: on the phone and the
+        # simulator, which gets real pushes too; the Mac app doesn't register. The app's own group comes
+        # first: new items go there.
+        "CODE_SIGN_ENTITLEMENTS[sdk=iphone*]": Hegemon/Hegemon.entitlements
         # The Mac app runs with the hardened runtime: the microphone (dictation) needs this.
         "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": Hegemon/HegemonMac.entitlements
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
@@ -64,6 +71,31 @@ targets:
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
         # the iPad turns every way (the phone stays upright)
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+
+  # Decrypts the notifications (docs/secrets-push.md).
+  HegemonNotify:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: HegemonNotify
+      - path: Shared
+    info:
+      path: HegemonNotify/Info.plist
+      properties:
+        CFBundleDisplayName: Hegemon
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        PushKeychainGroup: $(AppIdentifierPrefix)ai.semenov.hegemon.push
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.usernotifications.service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).NotificationService
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ai.semenov.hegemon.notify
+        CODE_SIGN_ENTITLEMENTS: HegemonNotify/HegemonNotify.entitlements
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SUPPORTS_MACCATALYST: NO
+        SKIP_INSTALL: YES
 
   # Gestures the simulator can't otherwise make (drags, swipes), recorded on video while
   # they run. Not a test suite: each test drives one interaction for a look.

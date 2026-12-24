@@ -1,0 +1,323 @@
+package main
+
+import (
+	"bytes"
+	"crypto/ecdsa"
+	"crypto/rand"
+	"crypto/sha256"
+	"crypto/x509"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"encoding/pem"
+	"errors"
+	"fmt"
+	"io"
+	"log"
+	"net/http"
+	"os"
+	"regexp"
+	"sync"
+	"time"
+)
+
+// Notifications: Apple takes them only with the team's key, which can't be given to every computer, so they are sent
+// from here. POST /v1/push, with a token the computer signed for this very message, has the phone's address and a box
+// only that phone can open (backend/push.go, ios/Shared/PushBox.swift).
+//
+//   - What's in it isn't seen here: iOS gets a general text, which the phone replaces with the box's. The computer
+//     has no say in that text, so nobody can put words of theirs on a phone that wasn't paired with them.
+//   - Who may send to a phone: who knows its address (the device token, 32 random bytes from Apple), and the phone tells it
+//     only to the computers it's paired with, inside the encrypted channel. Nothing here lists or keeps addresses.
+//   - How many: limits for each computer, each phone and all together.
+
+const (
+	pushCtx   = "hegemon-push-v1"
+	pushTopic = "ai.semenov.hegemon"
+	// Apple takes 4 KB in all.
+	maxPushBox  = 3500
+	maxPushBody = 8 << 10
+)
+
+// The phone shows this if it can't open the box. Not a loc-key: iOS takes the phone's language for that, not the app's.
+func pushText(lang string) string {
+	if lang == "ru" {
+		return "Новое сообщение"
+	}
+	return "New message"
+}
+
+var (
+	appleTokenRe = regexp.MustCompile(`^[0-9a-f]{64,200}$`)
+	collapseRe   = regexp.MustCompile(`^[0-9a-f]{0,64}$`)
+)
+
+type pushToken struct {
+	Mac string `json:"mac"`
+	Key string `json:"key"` // the computer's Ed25519 public key, base64
+	Sum string `json:"sum"` // SHA-256 of the body, hex
+	Exp int64  `json:"exp"` // unix seconds
+}
+
+type pushRequest struct {
+	Kind     string `json:"kind"` // "apple"; "google" is to come
+	Env      string `json:"env"`  // Apple's: "sandbox" for development builds, "production" for TestFlight and the App Store
+	To       string `json:"to"`   // the device token
+	Box      []byte `json:"box"`
+	Collapse string `json:"collapse,omitempty"` // a later one with the same replaces it on the screen
+	Quiet    bool   `json:"quiet,omitempty"`
+	Lang     string `json:"lang,omitempty"` // the app's: "ru", else English
+}
+
+type pusher struct {
+	apple  *apple // nil: no key given
+	limits limits
+}
+
+func (p *pusher) serve(w http.ResponseWriter, r *http.Request) {
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxPushBody))
+	if err != nil {
+		fail(w, http.StatusRequestEntityTooLarge, errors.New("too large"))
+		return
+	}
+	var t pushToken
+	if err := openToken(r, pushCtx, &t, func() (string, string, int64) { return t.Mac, t.Key, t.Exp }); err != nil {
+		fail(w, http.StatusForbidden, err)
+		return
+	}
+	if sum := sha256.Sum256(body); t.Sum != hex.EncodeToString(sum[:]) {
+		fail(w, http.StatusForbidden, errors.New("token is for another message"))
+		return
+	}
+	var m pushRequest
+	if json.Unmarshal(body, &m) != nil {
+		fail(w, http.StatusBadRequest, errors.New("bad request"))
+		return
+	}
+	switch {
+	case m.Kind != "apple":
+		err = fmt.Errorf("can't send to %q yet", m.Kind)
+	case m.Env != "sandbox" && m.Env != "production":
+		err = errors.New("bad env")
+	case !appleTokenRe.MatchString(m.To):
+		err = errors.New("bad address")
+	case len(m.Box) == 0 || len(m.Box) > maxPushBox*3/4:
+		err = errors.New("bad box")
+	case !collapseRe.MatchString(m.Collapse):
+		err = errors.New("bad collapse")
+	}
+	if err != nil {
+		fail(w, http.StatusBadRequest, err)
+		return
+	}
+	if p.apple == nil {
+		fail(w, http.StatusServiceUnavailable, errors.New("the relay has no key for Apple"))
+		return
+	}
+	if who := p.limits.take(t.Mac, m.To); who != "" {
+		log.Printf("push from mac %s…: over the limit (%s)", t.Mac[:8], who)
+		w.Header().Set("Retry-After", "60")
+		fail(w, http.StatusTooManyRequests, errors.New("too many notifications, limit for "+who))
+		return
+	}
+	gone, err := p.apple.send(t.Mac, m)
+	if err != nil {
+		log.Printf("push from mac %s…: %v", t.Mac[:8], err)
+		status := http.StatusBadGateway
+		if gone {
+			status = http.StatusGone // the computer forgets this address
+		}
+		fail(w, status, err)
+		return
+	}
+	log.Printf("push from mac %s…: sent (%s, %d bytes)", t.Mac[:8], m.Env, len(m.Box))
+	w.Header().Set("Content-Type", "application/json")
+	w.Write([]byte(`{"ok":true}`))
+}
+
+// ---- limits ----
+
+// A bucket fills with one more every `every`, up to `most`.
+type rate struct {
+	most  float64
+	every time.Duration
+}
+
+// Far above what a day of many tasks sends, low enough that nobody is buried in them.
+var (
+	macRate   = rate{120, 5 * time.Second}
+	phoneRate = rate{60, 10 * time.Second}
+	// Apple closes the door on a sender it finds abusive, for everybody: a cap on what strangers' made-up keys can do.
+	allRate = rate{300, 100 * time.Millisecond}
+)
+
+type bucket struct {
+	left float64
+	at   time.Time
+	rate rate
+}
+
+type limits struct {
+	mu      sync.Mutex
+	buckets map[string]*bucket
+	swept   time.Time
+	now     func() time.Time // for tests
+}
+
+func (b *bucket) fill(now time.Time) {
+	b.left = min(b.rate.most, b.left+float64(now.Sub(b.at))/float64(b.rate.every))
+	b.at = now
+}
+
+// take counts one more from this computer to this phone; not "" is whose limit it's over, and then none is counted.
+func (l *limits) take(mac, phone string) string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	now := time.Now()
+	if l.now != nil {
+		now = l.now()
+	}
+	if l.buckets == nil {
+		l.buckets = map[string]*bucket{}
+	}
+	if now.Sub(l.swept) > 10*time.Minute { // the full ones say nothing
+		l.swept = now
+		for k, b := range l.buckets {
+			if b.fill(now); b.left >= b.rate.most {
+				delete(l.buckets, k)
+			}
+		}
+	}
+	var of []*bucket
+	for _, x := range []struct {
+		who, key string
+		rate     rate
+	}{{"this computer", "mac " + mac, macRate}, {"this phone", "phone " + phone, phoneRate}, {"all", "all", allRate}} {
+		b := l.buckets[x.key]
+		if b == nil {
+			b = &bucket{left: x.rate.most, at: now, rate: x.rate}
+		}
+		b.fill(now)
+		if b.left < 1 {
+			return x.who
+		}
+		l.buckets[x.key] = b
+		of = append(of, b)
+	}
+	for _, b := range of {
+		b.left--
+	}
+	return ""
+}
+
+// ---- Apple ----
+
+type apple struct {
+	key    *ecdsa.PrivateKey
+	keyID  string
+	team   string
+	client *http.Client
+	hosts  map[string]string // by env
+
+	mu     sync.Mutex
+	jwt    string
+	jwtAge time.Time
+}
+
+// loadApple takes the key from the environment, where `homebase env set --prod` puts it: APNS_KEY (the .p8 file in
+// base64), APNS_KEY_ID, APNS_TEAM. nil without them.
+func loadApple() (*apple, error) {
+	k64, id, team := os.Getenv("APNS_KEY"), os.Getenv("APNS_KEY_ID"), os.Getenv("APNS_TEAM")
+	if k64 == "" {
+		return nil, nil
+	}
+	if id == "" || team == "" {
+		return nil, errors.New("APNS_KEY without APNS_KEY_ID and APNS_TEAM")
+	}
+	raw, err := base64.StdEncoding.DecodeString(k64)
+	if err != nil {
+		return nil, errors.New("APNS_KEY isn't base64")
+	}
+	blk, _ := pem.Decode(raw)
+	if blk == nil {
+		return nil, errors.New("APNS_KEY isn't a PEM key")
+	}
+	k, err := x509.ParsePKCS8PrivateKey(blk.Bytes)
+	if err != nil {
+		return nil, errors.New("APNS_KEY can't be read")
+	}
+	ek, ok := k.(*ecdsa.PrivateKey)
+	if !ok {
+		return nil, errors.New("APNS_KEY isn't an EC key")
+	}
+	return newApple(ek, id, team), nil
+}
+
+func newApple(key *ecdsa.PrivateKey, keyID, team string) *apple {
+	return &apple{key: key, keyID: keyID, team: team, client: &http.Client{Timeout: 20 * time.Second},
+		hosts: map[string]string{"sandbox": "https://api.sandbox.push.apple.com", "production": "https://api.push.apple.com"}}
+}
+
+// token is the provider JWT; Apple wants it renewed between 20 and 60 minutes.
+func (s *apple) token() (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.jwt != "" && time.Since(s.jwtAge) < 40*time.Minute {
+		return s.jwt, nil
+	}
+	enc := base64.RawURLEncoding
+	head, _ := json.Marshal(map[string]string{"alg": "ES256", "kid": s.keyID})
+	now := time.Now()
+	claims, _ := json.Marshal(map[string]any{"iss": s.team, "iat": now.Unix()})
+	unsigned := enc.EncodeToString(head) + "." + enc.EncodeToString(claims)
+	sum := sha256.Sum256([]byte(unsigned))
+	r, sv, err := ecdsa.Sign(rand.Reader, s.key, sum[:])
+	if err != nil {
+		return "", err
+	}
+	sig := make([]byte, 64)
+	r.FillBytes(sig[:32])
+	sv.FillBytes(sig[32:])
+	s.jwt, s.jwtAge = unsigned+"."+enc.EncodeToString(sig), now
+	return s.jwt, nil
+}
+
+// send delivers to one device; gone is true when Apple says the token is no longer valid.
+func (s *apple) send(mac string, m pushRequest) (gone bool, err error) {
+	aps := map[string]any{"alert": map[string]string{"title": "Hegemon", "body": pushText(m.Lang)}, "mutable-content": 1}
+	if !m.Quiet {
+		aps["sound"] = "default"
+	}
+	payload, _ := json.Marshal(map[string]any{"aps": aps, "mac": mac, "box": m.Box})
+	jwt, err := s.token()
+	if err != nil {
+		return false, err
+	}
+	req, _ := http.NewRequest("POST", s.hosts[m.Env]+"/3/device/"+m.To, bytes.NewReader(payload))
+	req.Header.Set("authorization", "bearer "+jwt)
+	req.Header.Set("apns-topic", pushTopic)
+	req.Header.Set("apns-push-type", "alert")
+	req.Header.Set("apns-priority", "10")
+	if m.Collapse != "" {
+		req.Header.Set("apns-collapse-id", m.Collapse)
+	}
+	resp, err := s.client.Do(req)
+	if err != nil {
+		return false, errors.New("Apple can't be reached") // the error itself has the address in it
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode == 200 {
+		return false, nil
+	}
+	var e struct {
+		Reason string `json:"reason"`
+	}
+	json.NewDecoder(resp.Body).Decode(&e)
+	if e.Reason == "ExpiredProviderToken" {
+		s.mu.Lock()
+		s.jwt = ""
+		s.mu.Unlock()
+	}
+	gone = resp.StatusCode == 410 || e.Reason == "BadDeviceToken" || e.Reason == "Unregistered" || e.Reason == "DeviceTokenNotForTopic"
+	return gone, fmt.Errorf("apns %d %s", resp.StatusCode, e.Reason)
+}

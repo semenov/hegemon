@@ -21,10 +21,15 @@ import (
 )
 
 func newTestRelay(t *testing.T) (*httptest.Server, string) {
+	return serveRelay(t, nil)
+}
+
+func serveRelay(t *testing.T, a *apple) (*httptest.Server, string) {
 	rl, err := newRelay(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
+	rl.push.apple = a
 	srv := httptest.NewServer(rl.routes())
 	t.Cleanup(srv.Close)
 	return srv, "ws" + strings.TrimPrefix(srv.URL, "http")

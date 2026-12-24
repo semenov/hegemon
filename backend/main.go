@@ -120,7 +120,6 @@ func serve() {
 	if useGiga() && os.Getenv("TOWER_STATE") == "" { // so the first dictation doesn't wait for the model; a scratch server loads it when asked
 		go ensureGiga()
 	}
-	pushSender()
 	log.Printf("hegemon serve: projects in %s, permission mode %s", c.ProjectsDir, c.PermissionMode)
 	runRelay(c.Relay)
 }

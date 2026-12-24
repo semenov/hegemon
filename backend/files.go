@@ -54,15 +54,17 @@ func relayHTTP() string {
 	return strings.Replace(r, "ws://", "http://", 1)
 }
 
+// signToken signs what the relay is asked for: this computer's ID and key go in with it (relay/blobs.go: openToken).
+func signToken(id *identity, context string, claims map[string]any) string {
+	claims["mac"], claims["key"] = id.macID(), base64.StdEncoding.EncodeToString(id.SignKey.Public().(ed25519.PublicKey))
+	payload, _ := json.Marshal(claims)
+	sig := ed25519.Sign(id.SignKey, append([]byte(context), payload...))
+	return base64.RawURLEncoding.EncodeToString(payload) + "." + base64.RawURLEncoding.EncodeToString(sig)
+}
+
 // blobToken is a token for one call on one blob (relay/blobs.go checks it).
 func blobToken(id *identity, blob, op string, size int64, valid time.Duration) string {
-	pub := id.SignKey.Public().(ed25519.PublicKey)
-	payload, _ := json.Marshal(map[string]any{
-		"mac": id.macID(), "key": base64.StdEncoding.EncodeToString(pub),
-		"blob": blob, "op": op, "size": size, "exp": time.Now().Add(valid).Unix(),
-	})
-	sig := ed25519.Sign(id.SignKey, append([]byte(blobCtx), payload...))
-	return base64.RawURLEncoding.EncodeToString(payload) + "." + base64.RawURLEncoding.EncodeToString(sig)
+	return signToken(id, blobCtx, map[string]any{"blob": blob, "op": op, "size": size, "exp": time.Now().Add(valid).Unix()})
 }
 
 // newUpload: POST /api/uploads {"size": n} → where and with what token to upload n bytes of

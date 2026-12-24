@@ -1,10 +1,11 @@
+import CryptoKit
 import UIKit
 import UserNotifications
 import Observation
 
-/// Push notifications. The Mac sends them to Apple itself (backend/push.go) with the device
-/// token this registers (POST /api/push on each connect): when an answer is done, when Claude
-/// waits for you, when it stopped unexpectedly. Not on the Mac app.
+/// Push notifications: when an answer is done, when Claude waits for you, when it stopped unexpectedly.
+/// The Mac encrypts them (backend/push.go) and the relay passes them on to Apple with the device token this
+/// registers (POST /api/push on each connect); HegemonNotify decrypts them. Not on the Mac app.
 @MainActor @Observable
 final class Push: NSObject {
     static let shared = Push()
@@ -53,6 +54,19 @@ final class Push: NSObject {
         Task {
             _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
             UIApplication.shared.registerForRemoteNotifications()
+        }
+        #endif
+    }
+
+    /// What a notification from each paired Mac is opened with, left for the extension.
+    static func keepKeys() {
+        #if !targetEnvironment(macCatalyst)
+        for mac in Macs.all {
+            guard let macKey = mac.macKey, let raw = Keychain.get(mac.keyAccount),
+                  let phone = try? Curve25519.KeyAgreement.PrivateKey(rawRepresentation: raw),
+                  let key = PushBox.key(phone: phone, macKey: macKey) else { continue }
+            let status = PushKeys.set(key, for: mac.id)
+            if status != errSecSuccess { Log.add("push: couldn't keep the key (\(status))") }
         }
         #endif
     }

@@ -138,13 +138,14 @@ final class AppStore {
     private func registerPush() {
         let push = Push.shared
         push.onToken = { [weak self] _ in self?.sendPushToken() }
+        Push.keepKeys()
         push.enable()
         sendPushToken()
     }
 
     func sendPushToken() {
         guard let token = Push.shared.token else { return }
-        Task { try? await call("POST", "/api/push", body: ["token": token, "env": Push.env, "lang": Language.shared.code]) }
+        Task { try? await call("POST", "/api/push", body: ["kind": "apple", "token": token, "env": Push.env, "lang": Language.shared.code]) }
     }
 
     // MARK: Requests

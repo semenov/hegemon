@@ -3,130 +3,70 @@ package main
 import (
 	"bytes"
 	"cmp"
-	"crypto/ecdsa"
+	"crypto/ecdh"
+	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
-	"crypto/x509"
-	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
-	"encoding/pem"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
-	"sync"
 	"time"
+
+	"golang.org/x/crypto/chacha20poly1305"
+	"golang.org/x/crypto/hkdf"
 )
 
-// Push notifications: the Mac sends them to Apple (APNs) itself, with the team's APNs key
-// (~/.config/hegemon/AuthKey_<key id>.p8, or `apns_key` in the config), to each paired phone that
-// gave its device token (POST /api/push). The relay isn't involved. The text is a plain preview
-// (the user chose it): the project name and the start of the answer or the question.
+// Push notifications: Apple takes them only with the team's key, which is on the relay (relay/push.go). Here a note is
+// encrypted for the phone, signed with this computer's key and posted to the relay, for each paired phone that gave its
+// address (POST /api/push). The phone decrypts it before it's shown (ios/HegemonNotify); if it can't, it shows
+// a general text. The relay learns that a phone gets a notification, and how long it is, not what it's about.
 
-const apnsTopic = "ai.semenov.hegemon"
+const pushCtx = "hegemon-push-v1" // in the key's derivation and before what is signed
 
-type apnsSender struct {
-	key    *ecdsa.PrivateKey
-	keyID  string
-	team   string
-	client *http.Client
-
-	mu     sync.Mutex
-	jwt    string
-	jwtAge time.Time
-}
-
-var (
-	apnsMu    sync.Mutex
-	apns      *apnsSender
-	apnsTried time.Time
-	apnsErr   string
-)
-
-// pushSender is nil while there's no key or team; it looks again every minute, so a key put
-// in place later works without a restart.
-func pushSender() *apnsSender {
-	apnsMu.Lock()
-	defer apnsMu.Unlock()
-	if apns != nil || time.Since(apnsTried) < time.Minute {
-		return apns
-	}
-	apnsTried = time.Now()
-	s, err := loadAPNs()
-	if err != nil {
-		if err.Error() != apnsErr {
-			apnsErr = err.Error()
-			log.Printf("push: off (%v)", err)
-		}
-		return nil
-	}
-	log.Printf("push: on (key %s, team %s)", s.keyID, s.team)
-	apns = s
-	return apns
-}
-
-func loadAPNs() (*apnsSender, error) {
-	c := conf()
-	path := expandHome(c.APNsKey)
-	if path == "" {
-		m, _ := filepath.Glob(filepath.Join(filepath.Dir(configPath()), "AuthKey_*.p8"))
-		if len(m) == 0 {
-			return nil, errors.New("no APNs key: put AuthKey_<id>.p8 in " + filepath.Dir(configPath()))
-		}
-		path = m[0]
-	}
-	keyID := c.APNsKeyID
-	if keyID == "" {
-		keyID = strings.TrimSuffix(strings.TrimPrefix(filepath.Base(path), "AuthKey_"), ".p8")
-	}
-	if c.APNsTeam == "" {
-		return nil, errors.New("no apns_team in " + configPath())
-	}
-	raw, err := os.ReadFile(path)
+// pushKey is what a phone's notes are encrypted with: from the keys pairing left on both sides (ios/Shared/PushBox.swift).
+func pushKey(id *identity, phoneKey []byte) ([]byte, error) {
+	pk, err := ecdh.X25519().NewPublicKey(phoneKey)
 	if err != nil {
 		return nil, err
 	}
-	blk, _ := pem.Decode(raw)
-	if blk == nil {
-		return nil, fmt.Errorf("%s isn't a PEM key", path)
-	}
-	k, err := x509.ParsePKCS8PrivateKey(blk.Bytes)
+	shared, err := id.dhPrivate().ECDH(pk)
 	if err != nil {
 		return nil, err
 	}
-	ek, ok := k.(*ecdsa.PrivateKey)
-	if !ok {
-		return nil, fmt.Errorf("%s isn't an EC key", path)
-	}
-	return &apnsSender{key: ek, keyID: keyID, team: c.APNsTeam, client: &http.Client{Timeout: 20 * time.Second}}, nil
+	k := make([]byte, chacha20poly1305.KeySize)
+	_, err = io.ReadFull(hkdf.New(sha256.New, shared, nil, []byte(pushCtx)), k)
+	return k, err
 }
 
-// token is the provider JWT; Apple wants it renewed between 20 and 60 minutes.
-func (s *apnsSender) token() (string, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.jwt != "" && time.Since(s.jwtAge) < 40*time.Minute {
-		return s.jwt, nil
-	}
-	enc := base64.RawURLEncoding
-	head, _ := json.Marshal(map[string]string{"alg": "ES256", "kid": s.keyID})
-	now := time.Now()
-	claims, _ := json.Marshal(map[string]any{"iss": s.team, "iat": now.Unix()})
-	unsigned := enc.EncodeToString(head) + "." + enc.EncodeToString(claims)
-	sum := sha256.Sum256([]byte(unsigned))
-	r, sv, err := ecdsa.Sign(rand.Reader, s.key, sum[:])
+// pushBox is the note as only that phone reads it: nonce ‖ ciphertext ‖ tag, bound to this computer's ID.
+func pushBox(key []byte, macID string, n pushNote) ([]byte, error) {
+	plain, _ := json.Marshal(map[string]string{"title": clip(n.Title, 100), "body": clip(n.Body, 300), "chat": n.Chat, "task": n.Task})
+	aead, err := chacha20poly1305.New(key)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	sig := make([]byte, 64)
-	r.FillBytes(sig[:32])
-	sv.FillBytes(sig[32:])
-	s.jwt, s.jwtAge = unsigned+"."+enc.EncodeToString(sig), now
-	return s.jwt, nil
+	nonce := make([]byte, aead.NonceSize())
+	rand.Read(nonce)
+	return aead.Seal(nonce, nonce, plain, []byte(macID)), nil
+}
+
+// pushCollapse: a later note of the same chat, or task, replaces the one before on the screen. Said so
+// that the relay and Apple don't learn which chat.
+func pushCollapse(key []byte, n pushNote) string {
+	of := cmp.Or(n.Task, n.Chat) // each task's own: one mustn't replace another's
+	if of == "" {
+		return ""
+	}
+	m := hmac.New(sha256.New, key)
+	m.Write([]byte(of))
+	return hex.EncodeToString(m.Sum(nil)[:16])
 }
 
 type pushNote struct {
@@ -139,54 +79,66 @@ type pushNote struct {
 	Quiet           bool   // no sound
 }
 
-// send delivers to one device; gone is true when Apple says the token is no longer valid.
-func (s *apnsSender) send(token, env string, n pushNote) (gone bool, err error) {
-	host := "https://api.push.apple.com"
-	if env == "sandbox" {
-		host = "https://api.sandbox.push.apple.com"
-	}
-	alert := map[string]string{"title": n.Title, "body": n.Body}
-	aps := map[string]any{"alert": alert, "thread-id": n.Chat}
-	if !n.Quiet {
-		aps["sound"] = "default"
-	}
-	body := map[string]any{"aps": aps, "chat": n.Chat}
-	collapse := n.Chat
-	if n.Task != "" {
-		body["task"], collapse = n.Task, n.Task // each task's own: one mustn't replace another's
-	}
-	payload, _ := json.Marshal(body)
-	jwt, err := s.token()
+var pushClient = &http.Client{Timeout: 30 * time.Second}
+
+// sendPush hands a note for one phone to the relay. gone: Apple says the phone's address is no longer valid;
+// again: it may work a little later.
+func sendPush(d pairedDevice, n pushNote) (gone, again bool, err error) {
+	id, err := loadIdentity()
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
-	req, _ := http.NewRequest("POST", host+"/3/device/"+token, bytes.NewReader(payload))
-	req.Header.Set("authorization", "bearer "+jwt)
-	req.Header.Set("apns-topic", apnsTopic)
-	req.Header.Set("apns-push-type", "alert")
-	req.Header.Set("apns-priority", "10")
-	if collapse != "" {
-		req.Header.Set("apns-collapse-id", clip(collapse, 60))
-	}
-	resp, err := s.client.Do(req)
+	key, err := pushKey(id, d.Key)
 	if err != nil {
-		return false, err
+		return false, false, err
+	}
+	box, err := pushBox(key, id.macID(), n.in(d.PushLang))
+	if err != nil {
+		return false, false, err
+	}
+	body, _ := json.Marshal(map[string]any{"kind": cmp.Or(d.PushKind, "apple"), "env": d.PushEnv, "to": d.PushToken,
+		"box": box, "collapse": pushCollapse(key, n), "quiet": n.Quiet, "lang": d.PushLang})
+	sum := sha256.Sum256(body)
+	req, err := http.NewRequest("POST", relayHTTP()+"/v1/push", bytes.NewReader(body))
+	if err != nil {
+		return false, false, err
+	}
+	req.Header.Set("Authorization", "Bearer "+signToken(id, pushCtx, map[string]any{
+		"sum": hex.EncodeToString(sum[:]), "exp": time.Now().Add(2 * time.Minute).Unix()}))
+	resp, err := pushClient.Do(req)
+	if err != nil {
+		return false, true, err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == 200 {
-		return false, nil
+		return false, false, nil
 	}
-	var e struct {
-		Reason string `json:"reason"`
-	}
+	var e struct{ Error string }
 	json.NewDecoder(resp.Body).Decode(&e)
-	if e.Reason == "ExpiredProviderToken" {
-		s.mu.Lock()
-		s.jwt = ""
-		s.mu.Unlock()
+	return resp.StatusCode == http.StatusGone, resp.StatusCode >= 500, fmt.Errorf("relay %d %s", resp.StatusCode, e.Error)
+}
+
+// The relay restarts on a deploy, the network comes back after sleep. A note that did arrive is replaced by its repeat.
+var pushAgain = []time.Duration{2 * time.Second, 10 * time.Second, 30 * time.Second}
+
+func pushTo(d pairedDevice, n pushNote) {
+	for try := 0; ; try++ {
+		gone, again, err := sendPush(d, n)
+		if err == nil {
+			if os.Getenv("TOWER_DEBUG") != "" {
+				log.Printf("push to %s: %q", d.Name, n.Body)
+			}
+			return
+		}
+		log.Printf("push to %s: %v", d.Name, err)
+		if gone {
+			dropPushToken(d.Key, d.PushToken)
+		}
+		if !again || try >= len(pushAgain) {
+			return
+		}
+		time.Sleep(pushAgain[try])
 	}
-	gone = resp.StatusCode == 410 || e.Reason == "BadDeviceToken" || e.Reason == "Unregistered" || e.Reason == "DeviceTokenNotForTopic"
-	return gone, fmt.Errorf("apns %d %s", resp.StatusCode, e.Reason)
 }
 
 // in is the note in the phone's language.
@@ -204,40 +156,31 @@ func notify(n pushNote) {
 	if onNotify != nil {
 		onNotify(n)
 	}
-	s := pushSender()
-	if s == nil {
-		return
-	}
-	n.Body, n.BodyRu = clip(n.Body, 300), clip(n.BodyRu, 300)
-	go func() {
-		for _, d := range loadDevices() {
-			if d.PushToken == "" {
-				continue
-			}
-			gone, err := s.send(d.PushToken, d.PushEnv, n.in(d.PushLang))
-			if err != nil {
-				log.Printf("push to %s: %v", d.Name, err)
-			} else if os.Getenv("TOWER_DEBUG") != "" {
-				log.Printf("push to %s: %q", d.Name, n.Body)
-			}
-			if gone {
-				setPushToken(d.Key, "", "", "")
-			}
+	for _, d := range loadDevices() {
+		if d.PushToken != "" {
+			go pushTo(d, n)
 		}
-	}()
+	}
 }
 
-// setPushToken records a phone's device token ("" turns pushes off for it).
-func setPushToken(pub []byte, token, env, lang string) {
+// dropPushToken forgets an address that is no longer valid, unless the phone gave another meanwhile.
+func dropPushToken(pub []byte, token string) {
+	if d := findDevice(pub); d != nil && d.PushToken == token {
+		setPushToken(pub, "", "", "", "")
+	}
+}
+
+// setPushToken records a phone's address, Apple's device token ("" turns pushes off for it).
+func setPushToken(pub []byte, kind, token, env, lang string) {
 	idMu.Lock()
 	defer idMu.Unlock()
 	ds := loadDevices()
 	for i := range ds {
 		if bytes.Equal(ds[i].Key, pub) {
-			if ds[i].PushToken == token && ds[i].PushEnv == env && ds[i].PushLang == lang {
+			if ds[i].PushKind == kind && ds[i].PushToken == token && ds[i].PushEnv == env && ds[i].PushLang == lang {
 				return
 			}
-			ds[i].PushToken, ds[i].PushEnv, ds[i].PushLang = token, env, lang
+			ds[i].PushKind, ds[i].PushToken, ds[i].PushEnv, ds[i].PushLang = kind, token, env, lang
 			saveDevices(ds)
 			log.Printf("push: %s token %s", ds[i].Name, map[bool]string{true: "set", false: "cleared"}[token != ""])
 		}
@@ -365,22 +308,18 @@ func pushPreview(md string) string {
 	return strings.Join(out, "\n")
 }
 
-// pushTest: `tower push-test [text]` sends one notification and waits for Apple's answers.
+// pushTest: `hegemon push-test [text]` sends one notification to each phone and says what came of it.
 func pushTest(text string) error {
-	s := pushSender()
-	if s == nil {
-		return errors.New("push is off; see the log line above")
-	}
 	if text == "" {
 		text = "A test from " + conf().MacName
 	}
 	sent := 0
 	for _, d := range loadDevices() {
 		if d.PushToken == "" {
-			fmt.Printf("%s: no token yet (open Hegemon on it and allow notifications)\n", d.Name)
+			fmt.Printf("%s: no address yet (open Hegemon on it and allow notifications)\n", d.Name)
 			continue
 		}
-		if _, err := s.send(d.PushToken, d.PushEnv, pushNote{Title: "Hegemon", Body: text}); err != nil {
+		if _, _, err := sendPush(d, pushNote{Title: "Hegemon", Body: text, Chat: os.Getenv("TOWER_PUSH_CHAT")}); err != nil {
 			fmt.Printf("%s: %v\n", d.Name, err)
 			continue
 		}

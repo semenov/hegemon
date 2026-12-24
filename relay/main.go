@@ -8,6 +8,7 @@
 //	GET  /v1/phone?id=<mac id>  a phone: plain frames, forwarded on its own channel
 //	PUT  /v1/blobs/<id>         an encrypted file from the phone, with a token the Mac signed
 //	GET  /v1/blobs/<id>         the Mac fetches it (blobs.go); DELETE when done, else gone in an hour
+//	POST /v1/push               a notification for a phone, encrypted, passed on to Apple (push.go)
 //	GET  /healthz, /, /pair
 //
 // One goroutine per connection: Tower has a Mac and a phone or two per person, and plain
@@ -80,6 +81,7 @@ type relay struct {
 
 	macCount, phoneCount atomic.Int64
 	blobs                *blobStore
+	push                 pusher
 }
 
 func write(ctx context.Context, c *websocket.Conn, data []byte) error {
@@ -290,6 +292,13 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	if rl.push.apple, err = loadApple(); err != nil {
+		log.Printf("push: off (%v)", err)
+	} else if rl.push.apple == nil {
+		log.Print("push: off (no APNS_KEY)")
+	} else {
+		log.Printf("push: on (key %s)", rl.push.apple.keyID)
+	}
 	go rl.blobs.sweep()
 	mux := rl.routes()
 
@@ -323,6 +332,7 @@ func (rl *relay) routes() *http.ServeMux {
 	mux.HandleFunc("PUT /v1/blobs/{id}", rl.blobs.put)
 	mux.HandleFunc("GET /v1/blobs/{id}", rl.blobs.get)
 	mux.HandleFunc("DELETE /v1/blobs/{id}", rl.blobs.del)
+	mux.HandleFunc("POST /v1/push", rl.push.serve)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		n, size := rl.blobs.usage()
 		json.NewEncoder(w).Encode(map[string]int64{"macs": rl.macCount.Load(), "phones": rl.phoneCount.Load(), "blobs": int64(n), "blob_bytes": size})

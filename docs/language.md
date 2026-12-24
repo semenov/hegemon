@@ -18,7 +18,7 @@ language (`docs/projects-list.md`, Settings), which it doesn't touch.
   match a sentence. The app's own messages in a chat ("Go on.", with a `from`) go through `ServerText.message`, whole texts only.
 - Commands' made-up names and the status line are put together from pieces, so the server sends both: `title`/`title_ru`,
   `activity`/`activity_ru` (`command_title_ru.go`; nouns, so they fit "Claude просит разрешения: …"). Never compare them or use them as ids.
-- Pushes: each device tells its language with its token (`lang` in `POST /api/push`, `push_lang` in `devices.json`), again on a switch.
+- Pushes: each device tells its language with its token (`lang` in `POST /api/push`, `push_lang` in `devices.json`), again on a switch. The text for a push that can't be decrypted is in the relay (`pushText`).
 - Stays English: the projects' descriptions (Claude writes them so, `describePrompt`, shared with claude-manager), the slash commands'
   descriptions (Claude Code's own), errors of other programs, the `hegemon` command in the terminal.
 - UI tests find things by English names: the scheme runs them with `language: en`. `InRussian`: `testSwitch` picks Russian in the

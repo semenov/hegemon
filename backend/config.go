@@ -27,11 +27,6 @@ type Config struct {
 	Model string `json:"model,omitempty"`
 	// Permission mode for chats.
 	PermissionMode string `json:"permission_mode"`
-	// Push notifications (push.go): the APNs key (default: AuthKey_*.p8 beside the config), its
-	// id (default: from the file name) and the Apple team.
-	APNsKey   string `json:"apns_key,omitempty"`
-	APNsKeyID string `json:"apns_key_id,omitempty"`
-	APNsTeam  string `json:"apns_team,omitempty"`
 	// Dictation (dictation.go): whisper.cpp's model, language ("ru": Russian with English
 	// terms comes out best when forced) and the local port of its server.
 	WhisperModel string `json:"whisper_model,omitempty"`

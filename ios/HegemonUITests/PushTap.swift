@@ -49,5 +49,33 @@ final class PushTap: XCTestCase {
         sleep(1)
         shot("push-c-opened")
     }
+
+    /// A real one, through a relay with Apple's key, decrypted on the way (docs/testing.md): tools/push-check.sh sends
+    /// what this waits for. The app isn't running when they come.
+    func testReal() throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let link = env["TOWER_PAIR_LINK"], let dir = env["TOWER_SHOTS"] else { throw XCTSkip("TOWER_PAIR_LINK, TOWER_SHOTS") }
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let app = XCUIApplication()
+        app.launchArguments = ["-pairLink", link]
+        app.launch()
+        let allow = springboard.buttons["Allow"]
+        if allow.waitForExistence(timeout: 20) { allow.tap() }
+        sleep(12) // Apple gives the token, the computer hears of it
+        app.terminate()
+        for (step, text) in [("real", "Read only here"), ("sealed", "New message"), ("tap", "Tap here")] {
+            FileManager.default.createFile(atPath: dir + "/push-" + step, contents: nil)
+            let banner = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+            let came = banner.waitForExistence(timeout: 40)
+            sleep(1) // it slides in
+            try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir + "/" + step + ".png"))
+            XCTAssertTrue(came, "\(step): no banner with \(text)")
+            XCTAssertEqual(app.state, .notRunning)
+            if step == "tap" { banner.tap(); break }
+            sleep(7) // the banner goes away
+        }
+        XCTAssertTrue(app.staticTexts["The chat of the push"].waitForExistence(timeout: 20) || app.textViews["The chat of the push"].exists, "the chat didn't open")
+        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir + "/tapped.png"))
+    }
 }
 #endif

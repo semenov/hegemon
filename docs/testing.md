@@ -48,7 +48,7 @@ file on the Mac, `[name](path)`, and waits for Quick Look, or Tower's own `Markd
 from a task's page, from the project's list or the history), `WriteCard` (opens the last Write card and
 scrolls it into view), `PushTap` (with `TEST_RUNNER_TOWER_SHOTS`: writes `push-a|b|c` there, and the shell answers each
 with `xcrun simctl push`: the open chat's push hidden, another's shown, a tap from the home
-screen opens the chat), `StatusBarTap` (taps the status bar: the chat must not jump to its first message; `NoScrollToTop` turns that off, the user asked), `ModelMenu` (opens the composer's model menu, picks Sonnet, checks there is no "More models"), `CompactFold` (scrolls a compacted chat to the top, opens the summary, unfolds the earlier
+screen opens the chat; `testReal`: real pushes through Apple, run by `tools/push-check.sh`), `StatusBarTap` (taps the status bar: the chat must not jump to its first message; `NoScrollToTop` turns that off, the user asked), `ModelMenu` (opens the composer's model menu, picks Sonnet, checks there is no "More models"), `CompactFold` (scrolls a compacted chat to the top, opens the summary, unfolds the earlier
 history). The simulator's photo
 library has sample photos; give the app access with
 `xcrun simctl privacy <sim> grant photos ai.semenov.hegemon` (`reset` first if it was denied).

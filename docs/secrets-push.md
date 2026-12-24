@@ -15,13 +15,35 @@
   warning when a message looks like it has a key in it. `TestSecrets`, `TestRedactor`;
   `TOWER_SEND_SECRET=<value>` in `TestSend`; `SecretAttach` drives it (`TEST_RUNNER_TOWER_SECRET`).
 
-- Push notifications (`backend/push.go`, `Net/Push.swift`): the Mac sends them to APNs itself
-  (no relay) with the team's APNs key, `~/.config/hegemon/AuthKey_<key id>.p8` (picked up within a minute, no restart; the team key `Y7LQW83QTG` from `~/Downloads`; an APNs key, not an App Store Connect API key: the team has none, so signing a new App ID needs Xcode signed in to the Apple ID), and `apns_team` in the
-  config; `hegemon push-test` checks it. The phone gives its token on every connect
-  (`POST /api/push`, kept per device in `devices.json`; "sandbox" for Debug builds). Sent when an
-  answer ends (not after Stop), when Claude waits for you, and when it stopped unexpectedly; the
-  text is a plain preview, the project and the start of the answer (the user chose that over an
-  encrypted one). The open chat's own pushes don't show while the app is in front; a tap opens
-  the chat. The delegate uses the completion-handler methods: the async ones crashed on a tap.
-  Not on the Mac app; the entitlement is only for `iphoneos`, so the simulator gets no token
-  (`xcrun simctl push` still works, `PushTap` drives it).
+- Push notifications go **through the relay** (the user asked, Dec 24: friends' computers can't be given the team's Apple
+  key). The computer encrypts a note and signs the request (`backend/push.go`), the relay hands it to Apple with the key
+  (`relay/push.go`, `POST /v1/push`), the phone decrypts it before it's shown (`ios/HegemonNotify`, a notification
+  service extension; `ios/Shared/PushBox.swift`). It looks as before: the project and the start of the answer. When it can't be
+  decrypted, "New message" / "Новое сообщение", which the relay picks by the app's language the computer names (a `loc-key` goes by the phone's), e.g. after the phone restarted and before it's first unlocked,
+  or from an app older than Dec 24.
+  - **What the user chose**: at first plain text over an encrypted one, when the Mac wrote straight to Apple. With our server in
+    between Claude proposed encrypting it, and they didn't object.
+  - **The key** of a note: HKDF of the static X25519 keys that pairing left on both sides (`hegemon-push-v1`), so nothing was
+    added to the pairing and phones paired before have it. No forward secrecy, unlike the chat's channel. The app leaves it for the
+    extension in a keychain group of the two, `<team>.ai.semenov.hegemon.push` (`PushKeys`), on each connect; the phone's own key stays the app's.
+  - **What the relay sees**: which computer, which phone's address, when, how long, in which language, with sound or not. Not the chat: it's in the box, and the collapse ID
+    is an HMAC of it. The log has the start of the computer's ID, never an address. It keeps nothing on disk.
+  - **Who may send, and to whom**: the request is signed with the computer's key (its ID is the key's hash, as when it signs in) over the
+    body's hash, good for 2 minutes. The right to send to a phone is knowing its address (the device token, 32 random bytes): the phone gives it only to
+    computers it's paired with, inside the encrypted channel. And the relay takes no text from the computer, only a box, so
+    a stranger who did get an address could show "New message" and no words. Considered and left out: the
+    relay keeping which computer may write to which phone. That comes with the list of devices (hgm-m6v72z), if at all; now a computer
+    the phone forgot while it was offline can go on sending "New message" until it's told (as before).
+  - **Limits** (`relay/push.go`, in memory): 120 at once and then one in 5 s for a computer, 60 and one in 10 s for a phone, 300 and 10 a second
+    for all. Anyone can make a computer's key, so only the last one holds against made-up ones: they'd use it up for everybody. The sign-in by email will change that.
+  - **Kinds**: `kind` ("apple"; "google" is refused so far) goes with the address from the app (`POST /api/push`, on every connect), in
+    `devices.json` (`push_kind`) and in the request. `env`: "sandbox" for Debug builds, "production" for Release, which TestFlight is; each has its own Apple server.
+    TestFlight also needs `aps-environment` production, which Xcode puts in itself on export.
+  - The computer tries again after 2, 10 and 30 s if the relay or Apple doesn't answer; an address Apple calls dead (410) is dropped.
+  - `hegemon push-test [text]` sends one to every phone and says what came of it (no need for the server to run the same version).
+    `tools/push-check.sh <key.p8> <team>`: the whole way with real pushes to a simulator with the app closed, one readable and one not
+    (`PushTap/testReal`). Simulators on Apple silicon do get real pushes and run the extension.
+  - The key on the relay: `docs/credentials.md`. Without it the relay says "push: off" at its start and answers 503.
+  - Sent when an answer ends (not after Stop), when Claude waits for you, and when it stopped unexpectedly. The open chat's own pushes don't show while the app is in
+    front; a tap opens the chat. A note names its computer too (`mac` in `userInfo`), for when an app has several. The delegate uses the
+    completion-handler methods: the async ones crashed on a tap. Not on the Mac app, which has no extension either.
