@@ -10,6 +10,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 )
@@ -77,6 +78,7 @@ type localRequest struct {
 	Hold   bool   `json:"hold,omitempty"` // task add: it waits for Start
 
 	ReadOnly bool `json:"read_only,omitempty"` // task add: it changes nothing in the project
+	Alone    bool `json:"alone,omitempty"`     // task add: nothing that changes files goes beside it
 }
 
 type localReply struct {
@@ -96,7 +98,11 @@ func socketPath() string {
 
 // localEnv tells the commands Claude runs which chat they're in and where the server is.
 func (c *Chat) localEnv() []string {
-	return []string{"HEGEMON_CHAT=" + c.meta.ID, "HEGEMON_SOCKET=" + socketPath()}
+	env := []string{"HEGEMON_CHAT=" + c.meta.ID, "HEGEMON_SOCKET=" + socketPath()}
+	if c.meta.Copy > 0 { // which of the two, for what each takes for its own (a simulator, a port)
+		env = append(env, fmt.Sprintf("HEGEMON_COPY=%d", c.meta.Copy))
+	}
+	return env
 }
 
 func askServer(r localRequest) error {
@@ -206,7 +212,7 @@ func handleLocal(r localRequest) (string, error) {
 	if c == nil {
 		return "", errors.New("no such chat")
 	}
-	if r.Text = strings.TrimSpace(r.Text); r.Text == "" && r.To != "list" && r.To != "start" {
+	if r.Text = strings.TrimSpace(r.Text); r.Text == "" && !slices.Contains([]string{"list", "start", "merge", "land"}, r.To) {
 		return "", errors.New("the task is empty")
 	}
 	if c.isRoom() {

@@ -60,6 +60,8 @@ func main() {
 		err = cmdFresh(os.Args[2:])
 	case "task":
 		err = cmdTask(os.Args[2:])
+	case "use":
+		err = cmdUse(os.Args[2:])
 	case "push-test":
 		err = pushTest(strings.Join(os.Args[2:], " "))
 	case "chats":
@@ -83,7 +85,9 @@ func main() {
                      --sketch: to a new sketch; --new <name>: to a new project (Planning only)
   hegemon fresh      in a chat: start a new session with a task (on stdin) when the turn ends
   hegemon task       in a chat: add (on stdin), answer, start, list; in a task's own session, on
-                     that task: done, blocked or stop, with why (on stdin), step "<what>", add
+                     that task: done, blocked or stop, with why (on stdin), step "<what>", add,
+                     and in a copy of the project merge and land
+  hegemon use        <name> -- <command>: runs it once nobody else uses that thing
   hegemon push-test  send a test notification to the paired phones`)
 	}
 	if err != nil {

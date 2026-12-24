@@ -279,6 +279,9 @@ func deleteProject(name string) (int, any) {
 	if err != nil {
 		return 200, map[string]bool{"ok": true} // gone already
 	}
+	if err := trashCopies(dir); err != nil {
+		return 500, errBody(err.Error())
+	}
 	if err := trashFolder(dir); err != nil {
 		return 500, errBody(err.Error())
 	}

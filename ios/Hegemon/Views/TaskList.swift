@@ -85,6 +85,7 @@ struct TaskList: View {
         }
         if let b = auto?.behind { return "The next one waits for what runs in the chat: \(b)" }
         if auto?.on == true {
+            if auto?.two == true { return "They start by themselves." }
             return "They start by themselves, one after another." + (auto?.jobs == nil ? "" : " Those that change no files go beside them.")
         }
         if let w = auto?.why { return "Stopped: \(w)" }
@@ -96,6 +97,15 @@ struct TaskList: View {
             .disabled(auto == nil && !chat.loaded) // not known yet, not off
             .padding(.vertical, 4).padding(.trailing, 2)
             .accessibilityIdentifier("tasks.auto")
+    }
+
+    /// Off by default, for each project.
+    private func twoSwitch(_ on: Bool) -> some View {
+        AutoSwitch(title: "Two at once", on: on,
+                   note: on ? "Each in a copy of the project, merged one at a time. Those that change no files go beside them."
+                       : "Tasks that change files go one after another. On, two go at once, each in a copy of the project.") { v in run { await chat.setTwo(v) } }
+            .padding(.vertical, 4).padding(.trailing, 2)
+            .accessibilityIdentifier("tasks.two")
     }
 
     /// A screen of its own on the phone (in a sheet, dragging a task to its place pulled the sheet
@@ -153,6 +163,7 @@ struct TaskList: View {
             .padding(.top, 8)
             .plainRow()
             if !openRouter { autoSwitch.plainRow() }
+            if !openRouter, chat.meta.idea != true, let two = auto?.two { twoSwitch(two).plainRow() }
             section("Needs you", .needsYou)
             section("In progress", .running)
             let next = chat.todos.filter { $0.status == .new }
@@ -332,6 +343,7 @@ private struct TaskDetails: View {
                     if !editing {
                         if t.status == .new, !apart, let on = t.auto, t.go != true, t.answer == nil { auto(on) }
                         if t.status == .new, !apart, let on = t.readonly { readOnly(on, auto: t.auto != false) }
+                        if t.status == .new, !apart, t.readonly != true, chat.meta.auto?.two == true, let on = t.alone { goesAlone(on) }
                         TaskCommits(task: t)
                         TaskHistory(task: t)
                     }
@@ -438,6 +450,15 @@ private struct TaskDetails: View {
                    : "Goes beside the others once you start it. Claude can't write in the project.") { v in run { await chat.setTodoReadOnly(id, v) } }
         .pageCard()
         .accessibilityIdentifier("task.readonly")
+    }
+
+    /// Where two go at once. Claude marks it too.
+    private func goesAlone(_ on: Bool) -> some View {
+        AutoSwitch(title: "Goes alone", on: on,
+                   note: on ? "Waits for the others to end; none that changes files starts beside it."
+                       : "Another may go beside it. For work all over the project, better alone.") { v in run { await chat.setTodoAlone(id, v) } }
+        .pageCard()
+        .accessibilityIdentifier("task.alone")
     }
 
     /// One not done yet: its text, a field once it's tapped.

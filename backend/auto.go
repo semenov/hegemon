@@ -22,7 +22,8 @@ import (
 // while the others go on (task_work.go).
 //
 // A task that changes nothing in the project's files (Todo.ReadOnly) doesn't take a turn in the queue:
-// it goes at once, beside the one being done, at most maxAside of them (lanes.go).
+// it goes at once, beside the one being done, at most maxAside of them (lanes.go). Those that do take
+// turns, unless the project lets two go at once (Two), each in a copy of its own (copies.go).
 //
 // The queue stops by itself when two tasks in a row fail or Claude says that none can go on. A
 // used-up limit is waited out.
@@ -40,6 +41,9 @@ type Auto struct {
 	Until  int64  `json:"until,omitempty"`  // no other task starts by itself till then (unix ms): a limit
 	Behind string `json:"behind,omitempty"` // the next one waits for this, which the chat left running in the background
 	Fails  int    `json:"fails,omitempty"`  // tasks failed in a row
+	// Two tasks that change files at once, each in a copy of the project (copies.go). Always there: the
+	// app tells by it a server that can.
+	Two bool `json:"two"`
 	// The tasks being done, each with a state of its own. Never null: the app tells by it a server
 	// that does several at once.
 	Jobs []Job  `json:"jobs"`
@@ -58,6 +62,12 @@ type Job struct {
 	Tries  int    `json:"tries,omitempty"`
 	Nudges int    `json:"nudges,omitempty"`
 	Checks int    `json:"checks,omitempty"` // times asked about what hangs in the background
+	// In which copy of the project (copies.go; 0: in its folder), into which branch it's merged, and
+	// its turn for that: "" | waits | now, asked for at MergeAt (unix ns).
+	Copy    int    `json:"copy,omitempty"`
+	Base    string `json:"base,omitempty"`
+	Merge   string `json:"merge,omitempty"`
+	MergeAt int64  `json:"merge_at,omitempty"`
 }
 
 // UnmarshalJSON also reads what was saved before Jobs, with the one task's state in Auto itself.
@@ -149,10 +159,11 @@ func (a *Auto) dropJob(task string) {
 }
 
 // switchAuto: POST /api/chats/:id/auto {on}: the project's whole queue. Off, the running tasks are
-// finished first.
+// finished first. {two}: whether two that change files go at once.
 func switchAuto(id string, body json.RawMessage) (int, any) {
 	var in struct {
-		On bool `json:"on"`
+		On  bool  `json:"on"`
+		Two *bool `json:"two"`
 	}
 	if json.Unmarshal(body, &in) != nil {
 		return 400, errBody("bad request")
@@ -163,6 +174,16 @@ func switchAuto(id string, body json.RawMessage) (int, any) {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if in.Two != nil {
+		if *in.Two {
+			if why := c.cantCopy(); why != "" {
+				return 409, errBody(why)
+			}
+		}
+		c.setAuto(func(a *Auto) { a.Two = *in.Two })
+		go c.autoStep()
+		return 200, map[string]bool{"ok": true}
+	}
 	if in.On && c.meta.Engine == "opencode" {
 		return 409, errBody("In an OpenRouter chat tasks don't start by themselves: start each by hand")
 	}
@@ -275,6 +296,11 @@ func (c *Chat) autoStep() {
 	for _, j := range jobs {
 		c.stepJob(j.Task)
 	}
+	for _, j := range jobs { // one of them may have given up its turn to merge just now
+		if j.Merge == mergeWaits {
+			c.stepJob(j.Task)
+		}
+	}
 	for c.startNext() {
 	}
 }
@@ -315,7 +341,7 @@ func (c *Chat) stepJob(id string) {
 			return
 		}
 		if j.Report == "" && j.Err == "" && j.Sent {
-			if time.Since(last) < autoQuiet || len(bg) > 0 && !hanging(bg, last, j.Checks) {
+			if time.Since(last) < autoQuiet && j.Merge != mergeWaits || len(bg) > 0 && !hanging(bg, last, j.Checks) {
 				return // Claude goes on by itself when what runs in the background ends
 			}
 			hangs = bg
@@ -333,6 +359,17 @@ func (c *Chat) stepJob(id string) {
 	case !j.Sent:
 		unlock()
 		c.startTask(id)
+	case j.Merge == mergeWaits && j.Err == "":
+		if !c.mergeFree(id) {
+			return
+		}
+		w, _ := c.workplaceOf(id)
+		c.setJob(id, func(j *Job) { j.Merge = mergeNow })
+		c.todosChanged()
+		unlock()
+		if status, resp := r.send(messageIn{Text: "It's your turn to merge.", From: "Tasks", note: "<hegemon-note>\nThis message is from the app. " + mergeText(w) + "\n</hegemon-note>", noLong: true}); status != 200 {
+			c.sendFailed(id, status, resp)
+		}
 	case len(hangs) > 0:
 		c.setJob(id, func(j *Job) { j.Checks++ })
 		unlock()
@@ -351,8 +388,12 @@ func (c *Chat) stepJob(id string) {
 		if j.Until > 0 {
 			c.emitTodos()
 		}
+		var w *workplace
+		if p, ok := c.workplaceOf(id); ok {
+			w = &p
+		}
 		unlock()
-		if status, resp := r.send(messageIn{Text: "Go on with the task.", From: "Tasks", note: autoNudge(now), noLong: true}); status != 200 {
+		if status, resp := r.send(messageIn{Text: "Go on with the task.", From: "Tasks", note: autoNudge(now, w, j.Merge), noLong: true}); status != 200 {
 			c.sendFailed(id, status, resp)
 		}
 	}
@@ -380,7 +421,11 @@ func (c *Chat) startNext() bool {
 // startable is the next task, aside or in the queue, if it may start now, else "". Caller holds c.mu.
 func (c *Chat) startable(aside bool) string {
 	next := c.nextIn(aside)
-	if !aside {
+	if c.auto().Two { // in a copy: what goes on in the project's folder doesn't matter to it
+		if c.auto().Behind != "" {
+			c.setAuto(func(a *Auto) { a.Behind = "" })
+		}
+	} else if !aside {
 		// After the chat's own turn: Claude may be about to add to the task, or finishing something in
 		// the folder. One that waits for the user's answer holds nothing up.
 		if c.busy() && c.state.Status != "waiting" || len(c.queued) > 0 {
@@ -430,12 +475,6 @@ func (c *Chat) startable(aside bool) string {
 // when the first time didn't go through. With no chat's lock held.
 func (c *Chat) startTask(id string) {
 	c.mu.Lock()
-	if i := c.todoAt(id); i >= 0 {
-		room, aside := c.todos[i].Room, c.todos[i].aside()
-		c.mu.Unlock()
-		openRoomAs(room, aside)
-		c.mu.Lock()
-	}
 	i := c.todoAt(id)
 	if i < 0 {
 		c.mu.Unlock()
@@ -447,33 +486,60 @@ func (c *Chat) startTask(id string) {
 	t.Running, t.Go = true, false
 	c.unblock(i)
 	c.bindNext(i)
-	aside := t.aside()
-	if _, on := c.auto().job(id); !on {
-		if aside {
+	c.saveTasks() // gives it its key, if it has none: its branch is named so
+	aside, main := t.aside(), c.mainDir()
+	r.mu.Lock()
+	back := t.Sent && r.meta.Started
+	opened, was := r.meta.ReadOnly && !aside, r.meta.Copy
+	r.meta.Task = id
+	r.mu.Unlock()
+	job, on := c.auto().job(id)
+	if !on {
+		job = Job{Task: id, Aside: aside}
+		if c.auto().Two && !aside {
+			var used []int
+			for _, j := range c.auto().Jobs {
+				used = append(used, j.Copy)
+			}
+			job.Copy, job.Base = pickCopy(main, t.Key, was, used), gitBranch(main)
+		}
+		switch {
+		case aside:
 			t.runStart("") // what's committed meanwhile is another's
-		} else {
-			t.runStart(c.projectDir())
+		case job.Copy > 0:
+			t.runStart("")
+			t.Runs[len(t.Runs)-1].Repos = []RepoMark{{Path: ".", Copy: job.Copy, Branch: job.Base, Head: gitHead(main)}}
+		default:
+			t.runStart(main)
 		}
 		t.event(evStarted, "")
 	}
 	r.mu.Lock()
-	back := t.Sent && r.meta.Started
-	opened := r.meta.ReadOnly && !aside
-	r.meta.Task = id
-	r.meta.ReadOnly = aside
 	t.Session = &TaskSession{ID: r.session()}
 	r.mu.Unlock()
 	now := *t
 	c.setAuto(func(a *Auto) {
 		if a.at(id) < 0 {
-			a.Jobs = append(a.Jobs, Job{Task: id, Aside: aside})
+			a.Jobs = append(a.Jobs, job)
 		}
 		j := &a.Jobs[a.at(id)]
 		j.Sent, j.Err, j.Until, j.Report, j.Said = false, "", 0, "", ""
 	})
+	c.opening = id // nobody writes in its conversation until it's where it should be
 	c.todosChanged()
 	c.mu.Unlock()
+	defer func() {
+		c.mu.Lock()
+		c.opening = ""
+		c.mu.Unlock()
+	}()
 
+	w, err := c.openPlace(r, now, job)
+	if err != nil {
+		log.Printf("chat %s: task %s: no place to work: %v", c.meta.ID[:8], now.Key, err)
+		c.sendFailed(id, 500, errBody("Couldn't get a copy of the project ready: "+err.Error()))
+		return
+	}
 	x, err := readTodoExtra(id)
 	if err != nil {
 		c.sendFailed(id, 500, errBody("Couldn't read what's attached to the task: "+err.Error()))
@@ -488,7 +554,7 @@ func (c *Chat) startTask(id string) {
 		}
 	}
 	if !strings.HasPrefix(in.Text, "/") { // nothing may go before a command
-		in.note = autoNote(now, back, opened)
+		in.note = autoNote(now, back, opened, w)
 	}
 	if status, resp := r.send(in); status != 200 {
 		c.sendFailed(id, status, resp)
@@ -542,6 +608,9 @@ func (c *Chat) taskOver(j Job, how, text string) {
 	log.Printf("chat %s: task %s: %s", c.meta.ID[:8], t.Key, map[bool]string{true: "needs the user", false: how}[how == ""])
 	if how == "done" {
 		c.finishTask(t.ID, text)
+		if j.Copy > 0 {
+			tidyCopy(workplace{Main: c.mainDir(), Dir: copyDir(c.mainDir(), j.Copy), Copy: j.Copy, Base: j.Base, Branch: t.Key})
+		}
 		c.notifyTask("done", t, text)
 	} else {
 		c.blockTask(i, text, how == "failed")
@@ -570,7 +639,7 @@ func (t Todo) name() string {
 const autoRules = `This session does one of the user's tasks. They're done one after another by themselves, each in a session of its own, while the user is busy with something else or asleep; then they come and check. The aim is that as much as possible gets done. Nobody answers questions or permission requests here while you work.
 - Decide ordinary things yourself, the way the project's notes and code suggest, and name what you assumed in the report. No questions and no quick replies in your messages.
 - Log the main steps as you take them, a few per task, a short line each, in the user's language: hegemon task step "<what is done or found>"
-- A clear bug or a clearly needed piece of work you come across that isn't part of this task: don't ask whether to fix it and don't do it here, add it to the list (it's done in its turn, by a session that knows only this text; with --read-only after add if it only looks into something and changes no files), unless it's there already (hegemon task list). What the user might not want: only mention it in the report.
+- A clear bug or a clearly needed piece of work you come across that isn't part of this task: don't ask whether to fix it and don't do it here, add it to the list (it's done in its turn, by a session that knows only this text; after add, --read-only if it only looks into something and changes no files), unless it's there already (hegemon task list). What the user might not want: only mention it in the report.
 hegemon task add <<'EOF'
 <the task, with what's needed to know>
 EOF
@@ -594,8 +663,8 @@ Only if no other task could go on here either (the project is broken and you can
 Then end your turn.`
 
 // autoNote goes with a task. back: into the session where it was worked on before; opened: that session
-// couldn't write to the project until now.
-func autoNote(t Todo, back, opened bool) string {
+// couldn't write to the project until now; w: the copy it works in, or nil.
+func autoNote(t Todo, back, opened bool, w *workplace) string {
 	s := keyNote(t) + "The user put this task aside on " + time.UnixMilli(t.Created).Format("Jan 2, 15:04") + "; the project may have changed since then."
 	switch {
 	case t.Reopened && t.Answer != "" && back:
@@ -616,7 +685,14 @@ func autoNote(t Todo, back, opened bool) string {
 	if opened {
 		s += " Until now this session could change nothing in the project's folder; for this task it can."
 	}
-	if back && t.ReadOnly {
+	if w != nil && w.Dir != "" {
+		s += "\n\n" + w.note()
+		if back {
+			s += " Meanwhile " + w.Base + " may have moved on (git log), and this may not be the folder you worked in before: use the paths given here."
+		}
+	} else if w != nil && w.Resumed {
+		s += "\n\nYou work in the project's folder itself now, not in a copy: " + w.Main + ". Your earlier work on this task is on the branch " + w.Branch + ": bring it in from there (a commit \"" + wipSubject + "\" at its end is what wasn't committed; don't keep it as it is), and delete the branch once everything of it is in."
+	} else if back && t.ReadOnly {
 		s += " Meanwhile the project may have changed: look again before you rely on what you remember."
 	} else if back {
 		s += " Meanwhile other tasks may have been done in this folder: look at what changed (git log, git status) before you rely on what you remember, take up your unfinished work from where you put it, and merge."
@@ -624,7 +700,7 @@ func autoNote(t Todo, back, opened bool) string {
 	if t.Brief != "" {
 		s += "\n\nWhat it needs from the previous session, written by Claude there:\n" + t.Brief
 	}
-	return "<hegemon-note>\n" + s + "\n\n" + inLanguage(rulesFor(t), settings()) + "\n</hegemon-note>"
+	return "<hegemon-note>\n" + s + "\n\n" + inLanguage(rulesFor(t, w), settings()) + "\n</hegemon-note>"
 }
 
 // userNote goes with what the user writes into a task's conversation while Claude is at it.
@@ -634,8 +710,15 @@ The user writes this while you work on the task: take it into account and go on.
 
 // autoNudge names the task again: one short enough to be done in a word was taken for talk, and
 // "the task" for something Claude had never been given.
-func autoNudge(t Todo) string {
-	return "<hegemon-note>\nThis message is from the app. The last turn ended, or was cut off, before you reported on the task. If it's finished, report now; if not, go on with it from where it stopped.\nThe task, " + t.Key + ", as the user gave it earlier in this session:\n" + clip(t.Text, 2000) + "\n\n" + inLanguage(rulesFor(t), settings()) + "\n</hegemon-note>"
+func autoNudge(t Todo, w *workplace, merge string) string {
+	place := ""
+	if w != nil {
+		place = "\nYou work in " + w.Dir + ", on the branch " + w.Branch + "."
+		if merge == mergeNow {
+			place += " It's your turn to merge, and nobody else can until you report. " + mergeText(*w)
+		}
+	}
+	return "<hegemon-note>\nThis message is from the app. The last turn ended, or was cut off, before you reported on the task. If it's finished, report now; if not, go on with it from where it stopped." + place + "\nThe task, " + t.Key + ", as the user gave it earlier in this session:\n" + clip(t.Text, 2000) + "\n\n" + inLanguage(rulesFor(t, w), settings()) + "\n</hegemon-note>"
 }
 
 const autoDenied = "Nobody is here to answer. Decide it yourself or do it another way; if the task can't go on without the user, report it with `hegemon task blocked`."

@@ -394,7 +394,7 @@ func (c *Chat) send(in messageIn) (status int, resp any) {
 	c.dropFresh() // they wrote on in this session
 	if len(in.Secrets) > 0 {
 		var err error
-		if in.secretIDs, err = addSecrets(c.projectDir(), in.Secrets); err != nil {
+		if in.secretIDs, err = addSecrets(c.mainDir(), in.Secrets); err != nil {
 			return 400, errBody("Couldn't keep the secret: " + err.Error())
 		}
 		in.Secrets = nil
@@ -515,6 +515,9 @@ func interrupt(id string) (int, any) {
 		c.ocInterrupt()
 		c.setStatus(c.state.Status, "Stopping…")
 		return 200, map[string]bool{"ok": true}
+	}
+	if of := getChat(c.meta.Of); of != nil && !c.busy() { // a task that waits: for its turn to merge, or after an error
+		go of.stopWaiting(c.meta.Task)
 	}
 	if c.proc == nil || !c.busy() {
 		return 200, map[string]bool{"ok": true}
@@ -712,7 +715,11 @@ func deleteChat(id string, trash bool) (int, any) {
 		c.proc.stop()
 	}
 	if trash {
-		if err := trashFolder(c.projectDir()); err != nil {
+		err := trashCopies(c.projectDir())
+		if err == nil {
+			err = trashFolder(c.projectDir())
+		}
+		if err != nil {
 			c.mu.Unlock()
 			return 500, errBody(err.Error())
 		}

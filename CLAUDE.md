@@ -17,7 +17,7 @@ changing anything in it**, and search `docs/` when something looks odd: it may b
 - `docs/testing.md`: a scratch server and the simulator, `TestSend`, `-demo...` arguments, each UI test and its variables, the phone's probe log, frame times.
 - `docs/mac-ipad.md`: the Mac app and the iPad (sidebar, header, Return key, screenshots, UI tests there).
 - `docs/chat-ui.md`: the chat's bar and session panel, composer and keyboard, quick replies, attachments, pictures, answers, code, tables, times, scrolling.
-- `docs/projects-list.md`: projects and sketches, the Planning chat, the list and its search, archive, delete, unread, a chat's task list, moving a task to another chat or a fresh session, the settings.
+- `docs/projects-list.md`: projects and sketches, several tasks at once and their copies of the project, the Planning chat, the list and its search, archive, delete, unread, a chat's task list, moving a task to another chat or a fresh session, the settings.
 - `docs/tasks-plan.md`: where tasks are going (agreed Dec 23), in four steps, and which are done.
 - `docs/engines.md`: OpenRouter chats and their gate, switching engines, models, compaction, queued messages, background tasks.
 - `docs/dictation.md`: steno (GigaAM), Whisper, the voice gate, how the text is typed in, voice ideas.
@@ -63,6 +63,18 @@ New notes go to the topic's file, not here; here only what every session needs.
   own (Setsid), answered on into nothing. A message the server took and Claude never answered
   shows "Not answered: the server stopped" after a start. Only kill test servers started
   with a scratch `TOWER_STATE` (check `ps eww <pid> | grep scratch`).
+
+## In a copy of the project
+
+A task may work in a copy (`~/.hegemon/copies/hegemon-1` or `-2`, a git worktree; its note says so, `HEGEMON_COPY` is set),
+beside another one. Then what's above and below holds with these differences:
+
+- `cd ios && xcodegen generate` first: the Xcode project isn't in git. Builds go to the copy's own `ios/build`.
+- The simulator is `$(tools/sim.sh)`, one of the copy's own, never BF984ED2.
+- Scratch servers: state and config in a `mktemp -d` of your own, and stop only yours.
+- The phone, the Mac app, `make install`, `git push origin main` and the relay's deploy only after `hegemon task land`, before
+  the report: until then nobody else merges, so what you install is main. Never install from a branch.
+- The relay is deployed from the project's own folder (`~/Dev/hegemon/relay`): the user's uncommitted `homebase.toml` is there.
 
 ## Build and deploy
 

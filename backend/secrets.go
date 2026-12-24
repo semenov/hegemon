@@ -138,6 +138,17 @@ func secretsFor(dir string) []*secret {
 	return out
 }
 
+// outOfCopy is the same place in the project's own folder, for one in a copy of it (a git worktree,
+// copies.go): a project's secrets are kept by its folder.
+func outOfCopy(dir string) string {
+	top, err := git(dir, "rev-parse", "--show-toplevel")
+	common, err2 := git(dir, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	if err != nil || err2 != nil || filepath.Base(common) != ".git" || !inFolder(realPath(dir), realPath(top)) {
+		return dir
+	}
+	return filepath.Join(filepath.Dir(common), strings.TrimPrefix(realPath(dir), realPath(top)))
+}
+
 // findSecret looks one up by name in dir's project (the innermost folder wins), or by ID anywhere.
 func findSecret(dir, name string) (*secret, error) {
 	var best *secret
@@ -202,6 +213,7 @@ func cmdSecret(args []string) error {
 	if len(args) == 0 {
 		return errors.New(secretHelp)
 	}
+	dir = outOfCopy(dir)
 	cmd, args := args[0], args[1:]
 	if cmd == "run" {
 		return secretRun(dir, args)

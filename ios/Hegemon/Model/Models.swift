@@ -155,6 +155,9 @@ struct AutoMode: Codable, Equatable, Sendable {
     /// Those being done, maybe several at once. Nil from a server before Dec 24, which does one at a time.
     var jobs: [Job]?
     struct Job: Codable, Equatable, Sendable { var task: String }
+    /// Two tasks that change files go at once, each in a copy of the project (backend/copies.go). Nil from a
+    /// server that can't yet.
+    var two: Bool?
     /// No other starts by itself till then (unix ms): a limit used up. From a server without `jobs`,
     /// also what the task being done waits for.
     var until: Double?
@@ -215,6 +218,10 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
     /// It changes nothing in the project's files: done beside the others, in a session that can't write
     /// there (backend/lanes.go). Nil from a server before Dec 24.
     var readonly: Bool?
+    /// Where two go at once: no other that changes files beside this one.
+    var alone: Bool?
+    /// While it's being done: "waits" for its turn to be merged into the project, or "now".
+    var merge: String?
     /// What Claude left running in the background in its conversation: its turn is over, the task isn't.
     var background: [BgTask]?
     /// It needs the user: the question (or, `failed`, what broke). The other tasks go on meanwhile

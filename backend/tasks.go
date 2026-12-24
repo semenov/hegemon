@@ -46,6 +46,7 @@ const (
 	evAsked    = "asked"    // it needs the user: the question
 	evFailed   = "failed"   // what broke
 	evAnswered = "answered" // the user's word
+	evMerged   = "merged"   // its commits are in the project's main branch (copies.go)
 	evDone     = "done"     // the result
 	evReopened = "reopened" // more after it was done
 	evChat     = "chat"     // it left the list for the conversation, with no report expected
@@ -63,7 +64,8 @@ type TaskRun struct {
 // RepoMark is a git repository in the project's folder: where it was when the run began, and the
 // commits made since. A project may be one repository, several side by side, or none.
 type RepoMark struct {
-	Path    string   `json:"path"` // in the project's folder; "." for the folder itself
+	Path    string   `json:"path"`           // in the project's folder; "." for the folder itself
+	Copy    int      `json:"copy,omitempty"` // done in this copy of it, on a branch of its own, and merged into Branch (copies.go)
 	Branch  string   `json:"branch,omitempty"`
 	Head    string   `json:"head,omitempty"`
 	Commits []Commit `json:"commits,omitempty"`
@@ -669,6 +671,15 @@ func (t *Todo) runEnd(dir, how, session string) {
 	for i := range r.Repos {
 		p := &r.Repos[i]
 		full := filepath.Join(dir, p.Path)
+		if p.Copy > 0 { // its commits were noted as they were merged; the rest is on its branch
+			t.adopt(full)
+			if p.Unfinished = nil; how != "done" {
+				if cs := commitsIn(full, "refs/heads/"+p.Branch+"..refs/heads/"+t.Key); len(cs) > 0 {
+					p.Unfinished = []BranchWork{{Name: t.Key, Commits: cs}}
+				}
+			}
+			continue
+		}
 		if gitHead(full) != "" {
 			p.Commits = commitsSince(full, p.Head)
 			var before []BranchWork
@@ -689,7 +700,7 @@ func (t Todo) offBranch(dir string) string {
 	}
 	var bad []string
 	for _, r := range t.Runs[len(t.Runs)-1].Repos {
-		if r.Branch == "" {
+		if r.Branch == "" || r.Copy > 0 {
 			continue
 		}
 		if now := gitBranch(filepath.Join(dir, r.Path)); now != r.Branch {

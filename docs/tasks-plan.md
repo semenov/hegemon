@@ -52,12 +52,10 @@ The user: "let's think how to do it so that several tasks can work on a project 
 
 1. ~~Tasks that change nothing in the files (research, finding a cause) go at once, beside the one being done.~~ Built Dec 24
    (`backend/lanes.go`; `docs/projects-list.md`, Several at once).
-2. Two tasks that change files at once, each in a copy of the project of its own (a git worktree, its own branch), merged into main
-   one at a time; turned on per project, tried on Hegemon first. What step 1 left for it: every task being done has its own state
-   (`Auto.Jobs`), `most()` says how many of each kind, `startNext` fills the room there is, `Todo.After` keeps what continues a task
-   with it, the app shows any number. Still one per project: the folder (`projectDir` of a room), `offBranch` and `runStart`
-   (they look at the project's folder), `held` (one conversation, one task), the rules sent with a task (`autoRules`).
-3. More than two: later, if it proves useful.
+2. ~~Two tasks that change files at once, each in a copy of the project of its own (a git worktree, its own branch), merged into main
+   one at a time; turned on per project, off by default, tried on Hegemon first.~~ Built Dec 24 (`backend/copies.go`;
+   `docs/projects-list.md`, Two at once).
+3. More than two: later, if it proves useful (`maxTurns`; each copy of Hegemon takes about 1.3 GB, its simulator more).
 
 Turned down: several tasks in one folder without copies. They break each other's builds and commit each other's work.
 

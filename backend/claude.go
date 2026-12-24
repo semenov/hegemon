@@ -29,6 +29,7 @@ type claudeProc struct {
 	// The language it was told to write in (languageOf).
 	language string
 	readOnly bool // started so that it can't write to the project (lanes.go)
+	copy     int  // started in this copy of the project (copies.go)
 }
 
 func (p *claudeProc) write(v any) error {
@@ -143,7 +144,7 @@ func (c *Chat) ensureProc() error {
 	if err != nil {
 		return err
 	}
-	p := &claudeProc{cmd: cmd, stdin: stdin, done: make(chan struct{}), stderr: &tailBuffer{}, language: language, readOnly: c.meta.ReadOnly}
+	p := &claudeProc{cmd: cmd, stdin: stdin, done: make(chan struct{}), stderr: &tailBuffer{}, language: language, readOnly: c.meta.ReadOnly, copy: c.meta.Copy}
 	cmd.Stderr = p.stderr
 	if err := cmd.Start(); err != nil {
 		return fmt.Errorf("couldn't start claude: %v", err)

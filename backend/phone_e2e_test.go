@@ -282,11 +282,12 @@ func dialPhone(t *testing.T, relay, macID string, macKey []byte, phone *ecdh.Pri
 // (or TOWER_SEND_PROJECT for a new chat, TOWER_SEND_IDEA=1 for a new idea), TOWER_SEND_TEXT.
 // TOWER_SEND_PROMOTE=<name> with TOWER_SEND_CHAT makes that idea a project instead;
 // TOWER_SEND_RENAME=<name> renames that chat's folder. TOWER_SEND_RESET=1 starts it fresh.
+// TOWER_SEND_TWO=1|0 switches "Two at once" for its project's tasks.
 // TOWER_SEND_ARCHIVE=1|0 archives it or brings it back; TOWER_SEND_DELETE=1 deletes it, its
 // folder to the Trash.
 func TestSend(t *testing.T) {
 	link := os.Getenv("TOWER_E2E_LINK")
-	if link == "" || os.Getenv("TOWER_SEND_TEXT") == "" && os.Getenv("TOWER_SEND_PROMOTE") == "" && os.Getenv("TOWER_SEND_RENAME") == "" && os.Getenv("TOWER_SEND_RESET") == "" && os.Getenv("TOWER_SEND_ARCHIVE") == "" && os.Getenv("TOWER_SEND_DELETE") == "" {
+	if link == "" || os.Getenv("TOWER_SEND_TEXT") == "" && os.Getenv("TOWER_SEND_PROMOTE") == "" && os.Getenv("TOWER_SEND_RENAME") == "" && os.Getenv("TOWER_SEND_RESET") == "" && os.Getenv("TOWER_SEND_TWO") == "" && os.Getenv("TOWER_SEND_ARCHIVE") == "" && os.Getenv("TOWER_SEND_DELETE") == "" {
 		t.Skip("not set")
 	}
 	u, _ := url.Parse(link)
@@ -305,6 +306,11 @@ func TestSend(t *testing.T) {
 	if name := os.Getenv("TOWER_SEND_RENAME"); name != "" {
 		r := p.call(t, "POST", "/api/chats/"+os.Getenv("TOWER_SEND_CHAT")+"/rename", map[string]any{"name": name})
 		fmt.Println("RENAME", r["status"], r["body"])
+		return
+	}
+	if two := os.Getenv("TOWER_SEND_TWO"); two != "" {
+		r := p.call(t, "POST", "/api/chats/"+os.Getenv("TOWER_SEND_CHAT")+"/auto", map[string]any{"two": two == "1"})
+		t.Logf("two at once: %v %v", r["status"], r["body"])
 		return
 	}
 	if a := os.Getenv("TOWER_SEND_ARCHIVE"); a != "" {

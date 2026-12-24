@@ -218,7 +218,8 @@ extension Todo {
     func stateName(later: Bool = false) -> String {
         switch status {
         case .needsYou: failed == true ? "Didn't go through" : "Needs you"
-        case .running: starting == true ? "Starting" : later ? "Goes on later" : "In progress"
+        case .running: starting == true ? "Starting" : later ? "Goes on later"
+            : merge == "waits" ? "Waits to merge" : merge == "now" ? "Merging" : "In progress"
         case .done: "Done"
         case .new: "Open"
         }
@@ -270,6 +271,7 @@ struct TaskHistory: View {
             case "asked": ("Claude asked: \(words)", Theme.attention)
             case "failed": ("Didn't go through: \(words)", Theme.attention)
             case "answered": ("You: \(words)", Theme.text)
+            case "merged": (words, Theme.accent)
             case "done": ("Done", Theme.accent)
             case "reopened": ("Taken up again", Theme.muted)
             case "chat": ("Started in the chat", Theme.muted)
@@ -277,7 +279,7 @@ struct TaskHistory: View {
             default: (words, Theme.text)
             }
             let dot = switch e.kind {
-            case "started", "reopened", "step", "done": Theme.accent
+            case "started", "reopened", "step", "merged", "done": Theme.accent
             case "asked", "failed": Theme.attention
             case "added", "edited", "answered": Theme.link
             default: Theme.faint

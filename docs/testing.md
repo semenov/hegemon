@@ -103,5 +103,8 @@ session `hegemon task ...` goes to the real server whatever `TOWER_STATE` says: 
 `AsideTasks` (several at once) wants the same with, in the tasks' files, `"go": true` for hgm-uuzmj6, `"go": true, "readonly": true` for hgm-xtz35c and for
 a new hgm-aa22bb titled "Why the list jumps", and a new hgm-cc33dd, "Compare speech models", only `readonly`. hgm-xtz35c shows "Goes on later": its
 staged file can't be fetched. An older server for the app: `git archive <commit> backend | tar x -C <dir>`, build there, a scratch state of its own.
+`TwoTasks` (two at once) wants `stage-tasks.py`, the sleeping `claude`, `projects/hegemon` a git repository with a commit, no pictures and files in
+hgm-xtz35c, and in hegemon's chat `auto`: `{"paused":true,"two":true,"jobs":[{"task":"T-uuzmj6","copy":1,"base":"main","merge":"now","merge_at":1},{"task":"T-xtz35c","copy":2,"base":"main","merge":"waits","merge_at":2}]}`.
+With an older server `TOWER_OLD=1`. `TestSend` with `TOWER_SEND_TWO=1` and `TOWER_SEND_CHAT` turns it on for a real project.
 In iPad landscape `ListSearch` fails on its drag (it's over the open chat, not the list). `AllTasks/testAll` wants `stage-tasks.py` alone, nothing
 running; `ListSwipes` another archived project.

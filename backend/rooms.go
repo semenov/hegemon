@@ -166,7 +166,11 @@ func sayInRoom(r *Chat, in messageIn) (int, any) {
 	}
 	c.mu.Lock()
 	_, running := c.auto().job(task)
+	opening := c.opening == task
 	c.mu.Unlock()
+	if opening {
+		return 409, errBody(justStarting)
+	}
 	if !running {
 		if len(in.Images)+len(in.Files)+len(in.Secrets) > 0 {
 			return 400, errBody("Only text can be added to a task Claude isn't working on")
@@ -218,7 +222,7 @@ func (c *Chat) tasksText(n int) string {
 	for _, t := range c.todos {
 		switch {
 		case t.Running:
-			line("being done now"+reads(t), t, "")
+			line("being done now"+reads(t)+c.mergeStage(t.ID), t, "")
 		case t.Skipped != "":
 			line("needs the user", t, theQuestion(t.Skipped))
 		case left >= n:
@@ -244,6 +248,12 @@ func (c *Chat) tasksText(n int) string {
 	return strings.TrimSpace(b.String())
 }
 
+// twoAtOnce is what the chat has to know where two go at once (copies.go). Not in the system prompt: it's
+// a switch of the project's, and a change there doesn't reach chats that go on.
+const twoAtOnce = `In this project two tasks that change files go at once, each in a copy of the project, and are merged one at a time into the branch this folder is on.
+- As you add a task, think whether it can go beside those on the list. If it will change the same places as most other work here (a rename all over, a big rework, an upgrade), add it with --alone: it waits till the others are done, and none starts beside it. If it touches the same places as one task only, it's best added with --after and that one's ID. Otherwise add it as it is: small overlaps are sorted out when merging.
+- A small thing the user wants done right here can be, also while tasks are being done: commit it at once, by itself, and stay on this branch. What lies uncommitted here in files a task has changed keeps that task from being merged.`
+
 // tasksNote goes with a message to a project's chat when its tasks have changed since the last one:
 // they're done in sessions of their own, and Claude in the chat hears of them only here. "" for
 // nothing to say. Caller holds c.mu.
@@ -251,15 +261,21 @@ func (c *Chat) tasksNote() (note, text string) {
 	if c.isRoom() || c.isPlanning() {
 		return "", c.meta.TasksTold
 	}
-	text = c.tasksText(5)
+	list := c.tasksText(5)
+	if text = list; c.auto().Two { // told also with no tasks: it's about how to add one
+		text += "\n" + twoAtOnce
+	}
 	if text == c.meta.TasksTold {
 		return "", text
 	}
-	if text == "" {
-		return "<hegemon-note>\nThe project has no tasks now.\n</hegemon-note>", text
+	if list == "" {
+		note = "<hegemon-note>\nThe project has no tasks now."
+	} else {
+		note = "<hegemon-note>\nThe project's tasks now, for you to know (don't mention this note):\n" + list
 	}
-	note = "<hegemon-note>\nThe project's tasks now, for you to know (don't mention this note):\n" + text
-	if c.doing(false) > 0 {
+	if c.auto().Two {
+		note += "\n" + twoAtOnce
+	} else if c.doing(false) > 0 {
 		note += "\nWhile one is being done, change nothing in this folder yourself: its session works there."
 	}
 	return note + "\n</hegemon-note>", text

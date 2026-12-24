@@ -139,6 +139,8 @@ type ChatMeta struct {
 	Task string `json:"task,omitempty"`
 	// It may write nothing in the project's folder (lanes.go).
 	ReadOnly bool `json:"read_only,omitempty"`
+	// It works in this copy of the project (copies.go); 0: in the project's folder.
+	Copy int `json:"copy,omitempty"`
 }
 
 // session is the Claude session this chat talks to.
@@ -174,6 +176,8 @@ type Chat struct {
 	state ChatState
 	subs  map[*subscriber]struct{}
 	proc  *claudeProc
+
+	opening string // the task whose conversation is being got ready for work (openPlace)
 
 	// stream parsing
 	blocks       map[int]string // content block index → item id, for the message being streamed
@@ -397,7 +401,16 @@ func allChats() []*Chat {
 	return out
 }
 
+// projectDir is where the chat's Claude works.
 func (c *Chat) projectDir() string {
+	if c.meta.Copy > 0 {
+		return copyDir(c.mainDir(), c.meta.Copy)
+	}
+	return c.mainDir()
+}
+
+// mainDir is the project's own folder, also where the chat works in a copy of it.
+func (c *Chat) mainDir() string {
 	if c.meta.Idea {
 		return filepath.Join(conf().SketchesDir, c.meta.Project)
 	}

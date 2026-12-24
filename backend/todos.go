@@ -33,9 +33,11 @@ type Todo struct {
 	Auto bool `json:"auto"`
 	Go   bool `json:"go,omitempty"` // the user pressed Start: it's next
 	// It changes nothing in the project's files: beside the queue, in a session that can't write there (lanes.go).
-	ReadOnly bool   `json:"readonly"`
-	Room     string `json:"room,omitempty"` // its conversation (rooms.go)
-	Sent     bool   `json:"sent,omitempty"` // Claude in it has the text
+	ReadOnly bool `json:"readonly"`
+	// Where two go at once (copies.go): no other that changes files beside it.
+	Alone bool   `json:"alone"`
+	Room  string `json:"room,omitempty"` // its conversation (rooms.go)
+	Sent  bool   `json:"sent,omitempty"` // Claude in it has the text
 
 	// Claude works on the task now; why it wasn't done, and whether something
 	// broke rather than Claude deciding so (then it's tried again when the queue is let go).
@@ -58,6 +60,8 @@ type Todo struct {
 	Runs    []TaskRun    `json:"runs,omitempty"`    // each go at it
 	// For the app, never saved: while it's being done, it waits till then (unix ms) for a limit or after an error.
 	Until int64 `json:"until,omitempty"`
+	// The same: "waits" for its turn to merge, or has it, "now" (copies.go).
+	Merge string `json:"merge,omitempty"`
 	// What its conversation left running in the background, for the app; never saved.
 	Background []BgTask  `json:"background,omitempty"`
 	Work       *TaskWork `json:"work,omitempty"`     // what the runs came to, for the app (task_session.go)
@@ -110,9 +114,11 @@ func (c *Chat) todoList() []Todo {
 		out[i] = t.forApp()
 		if t.Running {
 			out[i].Background = roomBackground(t.Room)
-			if j, _ := c.auto().job(t.ID); j.Until > time.Now().UnixMilli() {
+			j, _ := c.auto().job(t.ID)
+			if j.Until > time.Now().UnixMilli() {
 				out[i].Until = j.Until
 			}
+			out[i].Merge = j.Merge
 		}
 	}
 	return out
@@ -219,7 +225,7 @@ func addTodo(id string, body json.RawMessage) (status int, resp any) {
 	return 200, ok
 }
 
-// editTodo: PATCH /api/chats/:id/todos {id, text}, {id, follows}, {id, auto} or {id, readonly}.
+// editTodo: PATCH /api/chats/:id/todos {id, text}, {id, follows}, {id, auto}, {id, readonly} or {id, alone}.
 func editTodo(id string, body json.RawMessage) (int, any) {
 	var in struct {
 		ID      string  `json:"id"`
@@ -228,6 +234,7 @@ func editTodo(id string, body json.RawMessage) (int, any) {
 		Auto    *bool   `json:"auto"`
 
 		ReadOnly *bool `json:"readonly"`
+		Alone    *bool `json:"alone"`
 	}
 	json.Unmarshal(body, &in)
 	c := getChat(id)
@@ -255,6 +262,9 @@ func editTodo(id string, body json.RawMessage) (int, any) {
 	}
 	if in.ReadOnly != nil {
 		c.todos[i].ReadOnly = *in.ReadOnly
+	}
+	if in.Alone != nil {
+		c.todos[i].Alone = *in.Alone
 	}
 	go c.autoStep()
 	if in.Text == nil {

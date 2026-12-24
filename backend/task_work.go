@@ -42,6 +42,8 @@ const (
 	maxClaudeTasks = 10
 )
 
+const justStarting = "Claude is just starting on this task: try again in a moment"
+
 // asked: the user has just asked for this one, by Start or an answer.
 func (t Todo) asked() bool { return t.Go || t.Answer != "" }
 
@@ -146,8 +148,8 @@ func answerTodo(id string, body json.RawMessage) (int, any) {
 		return 404, errBody("No such task")
 	case c.todos[i].Running: // into the work under way
 		r := getChat(c.todos[i].Room)
-		if r == nil {
-			return 409, errBody("Claude is just starting on this task: try again in a moment")
+		if r == nil || c.opening == in.ID {
+			return 409, errBody(justStarting)
 		}
 		c.todos[i].event(evAnswered, said)
 		c.todosChanged()
@@ -195,8 +197,16 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 		c.mu.Lock()
 		defer c.mu.Unlock()
 		return c.tasksText(50), nil
+	case "merge", "land": // copies.go
+		r.mu.Lock()
+		id := r.meta.Task
+		r.mu.Unlock()
+		if how == "merge" {
+			return c.askMerge(id)
+		}
+		return c.landTask(id)
 	default:
-		return "", errors.New("in a task's own session there are only done, blocked, stop, step, add and list")
+		return "", errors.New("in a task's own session there are only merge, land, done, blocked, stop, step, add and list")
 	}
 	r.mu.Lock()
 	id, bg := r.meta.Task, len(r.state.Background)
@@ -208,7 +218,21 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 			t = c.todos[i]
 		}
 	}
+	w, copied := c.workplaceOf(id)
 	c.mu.Unlock()
+	if copied && how == "done" {
+		if err := notLanded(w); err != nil {
+			return "", fmt.Errorf("the task isn't in %s yet: %v. Commit, then hegemon task merge, then hegemon task land; then report", w.Base, err)
+		}
+	}
+	if copied && how == "blocked" {
+		if op := underWay(w.Dir); op != "" {
+			return "", fmt.Errorf("a %s is under way in %s: finish it or undo it (git %s --abort), then report", op, w.Dir, op)
+		}
+		if dirty, _ := git(w.Dir, "status", "--porcelain"); dirty != "" {
+			return "", fmt.Errorf("commit the unfinished work on %s first (this copy is given to the next task), or remove what isn't needed; then report:\n%s", w.Branch, clip(dirty, 800))
+		}
+	}
 	if how == "stop" && t.ReadOnly {
 		return "", errors.New("this task changes nothing in the project, so it can't stop the others: report it as done or blocked, and say in the report what's broken")
 	}
@@ -338,7 +362,7 @@ func (c *Chat) claudeAdds(req localRequest, by string) (string, error) {
 	if by == "claude" && n >= maxClaudeTasks {
 		return "", fmt.Errorf("%d tasks you added are waiting already: mention this one in your report instead", n)
 	}
-	t := Todo{ID: newUUID(), Text: req.Text, Created: time.Now().UnixMilli(), By: by, Auto: !req.Hold, ReadOnly: req.ReadOnly}
+	t := Todo{ID: newUUID(), Text: req.Text, Created: time.Now().UnixMilli(), By: by, Auto: !req.Hold, ReadOnly: req.ReadOnly, Alone: req.Alone && !req.ReadOnly}
 	at := len(c.todos)
 	if req.Key != "" {
 		last := c.findTask(req.Key)
@@ -379,6 +403,12 @@ func (c *Chat) claudeAdds(req localRequest, by string) (string, error) {
 	}
 	go c.autoStep()
 	when := "It starts by itself in its turn, not before this turn of yours ends."
+	if c.auto().Two {
+		when = "It starts by itself as soon as there's room, in a copy of the project."
+		if req.Alone {
+			when = "It starts by itself once no other task changes files."
+		}
+	}
 	if req.ReadOnly {
 		when = "It starts by itself right away, beside the others."
 	}
@@ -471,10 +501,11 @@ func (c *Chat) notifyTask(how string, t Todo, text string) {
 }
 
 const taskUsage = `usage, the text on standard input:
-  hegemon task add [--read-only] [--after <task>] [--by-hand]
+  hegemon task add [--read-only] [--alone] [--after <task>] [--by-hand]
   hegemon task list
   in the project's chat: hegemon task answer <task>; hegemon task start <task>
-  in a task's own session: hegemon task done, blocked or stop; hegemon task step "<text>"`
+  in a task's own session: hegemon task done, blocked or stop; hegemon task step "<text>";
+    in a copy of the project: hegemon task merge, then hegemon task land`
 
 func cmdTask(args []string) error {
 	r := localRequest{Cmd: "task"}
@@ -486,7 +517,7 @@ func cmdTask(args []string) error {
 	switch {
 	case r.To == "step" && len(args) > 0:
 		r.Text, stdin = strings.Join(args, " "), false
-	case r.To == "list" && len(args) == 0:
+	case (r.To == "list" || r.To == "merge" || r.To == "land") && len(args) == 0:
 		stdin = false
 	case r.To == "start" && len(args) == 1:
 		r.Key, stdin = args[0], false
@@ -498,6 +529,8 @@ func cmdTask(args []string) error {
 				r.Hold = true
 			} else if args[0] == "--read-only" {
 				r.ReadOnly = true
+			} else if args[0] == "--alone" {
+				r.Alone = true
 			} else if args[0] == "--after" && len(args) > 1 {
 				r.Key, args = args[1], args[1:]
 			} else {

@@ -1017,6 +1017,22 @@ final class ChatModel: Identifiable {
         return await todoCall("PATCH", "todos", ["id": todo, "readonly": on])
     }
 
+    func setTodoAlone(_ todo: String, _ on: Bool) async -> String? {
+        Haptics.tap()
+        if let i = todos.firstIndex(where: { $0.id == todo }) { todos[i].alone = on }
+        return await todoCall("PATCH", "todos", ["id": todo, "alone": on])
+    }
+
+    /// Two of the project's tasks at once, or one after another.
+    func setTwo(_ on: Bool) async -> String? {
+        Haptics.tap()
+        let was = meta.auto
+        meta.auto?.two = on
+        let e = await todoCall("POST", "auto", ["two": on])
+        if e != nil { meta.auto = was }
+        return e
+    }
+
     /// Stops Claude at a task; it waits for Start then.
     func stopTodo(room: String) async -> String? {
         Haptics.tap()

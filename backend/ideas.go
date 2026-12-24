@@ -324,11 +324,13 @@ func moveIdeasToSketches() {
 func moveFolder(from, to string) error {
 	real := realPath(from)
 	claudeFrom := claudeProjectDir(from) // while it's there to resolve
+	copies := copiesOf(from)
 	if err := os.Rename(from, to); err != nil {
 		return err
 	}
 	moveClaudeFiles(claudeFrom, claudeProjectDir(to))
 	moveSecrets(real, realPath(to))
+	moveCopies(from, to, copies)
 	return nil
 }
 

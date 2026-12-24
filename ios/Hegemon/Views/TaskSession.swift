@@ -80,7 +80,8 @@ struct SessionRow: View {
 
     private var state: String {
         switch task.status {
-        case .running: task.starting == true ? "Starting" : later ? "Waits for the limit" : working ? "Claude is working" : "Waits for background work"
+        case .running: task.starting == true ? "Starting" : later ? "Waits for the limit" : working ? "Claude is working"
+            : task.merge == "waits" ? "Waits for another task to merge" : "Waits for background work"
         case .needsYou: task.failed == true ? "Stopped" : "Waits for your answer"
         case .done: "Finished"
         case .new: "Goes on in its turn"
@@ -252,7 +253,7 @@ struct TaskSessionView: View {
     private var menu: some View {
         Menu {
             Button("About the task", systemImage: "info.circle", action: openTask)
-            if todo?.running == true, talk?.state.busy == true {
+            if todo?.running == true, talk?.state.busy == true || todo?.merge == "waits" {
                 Button("Stop Claude", systemImage: "stop.fill") { talk?.interrupt() }
             }
             if let k = todo?.key {

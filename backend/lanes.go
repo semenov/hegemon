@@ -13,7 +13,7 @@ import (
 
 // Several tasks of a project at once (the user, Dec 24; docs/tasks-plan.md). Those that change the
 // project's files take turns: two Claudes in one folder break each other's builds and commit each
-// other's work. One that changes nothing (Todo.ReadOnly: research, looking for a cause) goes aside: at
+// other's work; or two go at once, each in a copy of the project (Auto.Two, copies.go). One that changes nothing (Todo.ReadOnly: research, looking for a cause) goes aside: at
 // once, beside the one whose turn it is. Each task being done has a state of its own (Job, auto.go).
 //
 // That it changes nothing is not left to words: its Claude, and all that it runs, is under macOS's own
@@ -23,14 +23,22 @@ import (
 const (
 	// Not more than this at once in a project: they all draw on one subscription's limit.
 	maxAside = 2
-	maxTurns = 1 // of those that change files; more once each has a copy of the project
+	maxTurns = 2 // of those that change files, each in a copy of the project (copies.go); without copies, one
 )
 
-func most(aside bool) int {
-	if aside {
-		return maxAside
+// full: no other task can start now, aside or in the queue. Caller holds c.mu.
+func (c *Chat) full(aside bool) bool {
+	n := c.doing(aside)
+	switch {
+	case aside:
+		return n >= maxAside
+	case n == 0:
+		return false
 	}
-	return maxTurns
+	return !c.auto().Two || n >= maxTurns || slices.ContainsFunc(c.auto().Jobs, func(j Job) bool {
+		i := c.todoAt(j.Task)
+		return !j.Aside && (j.Copy == 0 || i >= 0 && c.todos[i].Alone) // in the folder itself since before Two, or not to be joined
+	})
 }
 
 // aside: it's done beside the queue.
@@ -50,8 +58,15 @@ func (c *Chat) doing(aside bool) int {
 // nextIn is the one to do next, aside or in the queue, -1 for none or no room: those the user asked for,
 // held queue or not, then the others in their order. Caller holds c.mu.
 func (c *Chat) nextIn(aside bool) int {
-	if c.doing(aside) >= most(aside) {
+	if c.full(aside) {
 		return -1
+	}
+	// One that goes alone waits for the others to end, and nothing overtakes it, or it might never start.
+	alone := func(i int) int {
+		if c.todos[i].Alone && !aside && c.auto().Two && c.doing(false) > 0 {
+			return -1
+		}
+		return i
 	}
 	free := func(i int) bool {
 		t := c.todos[i]
@@ -59,7 +74,7 @@ func (c *Chat) nextIn(aside bool) int {
 	}
 	for i, t := range c.todos {
 		if t.asked() && free(i) {
-			return i
+			return alone(i)
 		}
 	}
 	if c.auto().Paused || c.meta.Engine == "opencode" {
@@ -68,7 +83,7 @@ func (c *Chat) nextIn(aside bool) int {
 	for i, t := range c.todos {
 		// One that continues the task before it waits for that, also where that one waits for Start.
 		if t.Auto && (!t.Follows || t.Ready || i == 0 && t.After == "") && free(i) {
-			return i
+			return alone(i)
 		}
 	}
 	return -1
@@ -184,7 +199,7 @@ func guarded(dir, bin string, args []string) (string, []string, error) {
 	if err != nil {
 		return "", nil, err
 	}
-	dirs := []string{real}
+	dirs := []string{real, realPath(copiesRoot())} // the copies too: other tasks work there
 	for _, r := range findRepos(real) {
 		out, err := exec.Command("git", "-C", filepath.Join(real, r.Path), "rev-parse", "--path-format=absolute", "--git-common-dir").Output()
 		if err != nil {
@@ -197,16 +212,12 @@ func guarded(dir, bin string, args []string) (string, []string, error) {
 	return sandboxExec, append([]string{"-p", guardProfile(dirs), bin}, args...), nil
 }
 
-// openRoomAs ends the room's Claude if it was started the other way (able to write to the project, or
-// not), and waits for it to go: the next one takes up its session. No lock held.
-func openRoomAs(id string, readOnly bool) {
-	r := getChat(id)
-	if r == nil {
-		return
-	}
+// endRoom ends the room's Claude and waits for it to go: the next one takes up its session. Not if it's
+// as needed: able to write to the project or not, in that copy or folder. No lock held.
+func (r *Chat) endRoom(needed func(p *claudeProc) bool) {
 	r.mu.Lock()
 	p := r.proc
-	if p == nil || p.readOnly == readOnly {
+	if p == nil || needed(p) {
 		r.mu.Unlock()
 		return
 	}
@@ -221,12 +232,57 @@ func openRoomAs(id string, readOnly bool) {
 	}
 }
 
+// openPlace gets the task's conversation where it works: in a copy of the project made ready for it, or in
+// the project's folder. The workplace is nil when there's nothing to tell of it. Under autoMu, no other lock.
+func (c *Chat) openPlace(r *Chat, t Todo, j Job) (*workplace, error) {
+	c.mu.Lock()
+	main := c.mainDir()
+	c.mu.Unlock()
+	needed := func(p *claudeProc) bool { return p.readOnly == j.Aside && p.copy == j.Copy }
+	r.endRoom(needed)
+	var w *workplace
+	if j.Copy > 0 {
+		// A conversation stopped in this copy may still have its Claude there.
+		for _, o := range openRooms() {
+			if o != r && o.meta.Of == c.meta.ID {
+				o.endRoom(func(p *claudeProc) bool { return p.copy != j.Copy })
+			}
+		}
+		p, err := openCopy(main, j.Copy, t.Key)
+		if err != nil {
+			return nil, err
+		}
+		if w = &p; p.Base != j.Base {
+			c.mu.Lock()
+			c.setJob(t.ID, func(j *Job) { j.Base = p.Base })
+			c.mu.Unlock()
+		}
+	} else if !j.Aside {
+		var err error
+		if w, err = leaveCopies(main, t.Key); err != nil {
+			return nil, err
+		}
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	from := r.projectDir()
+	r.meta.ReadOnly, r.meta.Copy = j.Aside, j.Copy
+	if r.meta.Started {
+		moveSession(r.session(), from, r.projectDir())
+	}
+	r.scheduleSave()
+	return w, nil
+}
+
 // ---- what its session is told ----
 
-// rulesFor is the rules that go with a task.
-func rulesFor(t Todo) string {
+// rulesFor is the rules that go with a task; w: the copy it works in.
+func rulesFor(t Todo, w *workplace) string {
 	if t.ReadOnly {
 		return readRules
+	}
+	if w != nil && w.Dir != "" {
+		return copyRules(*w)
 	}
 	return autoRules
 }

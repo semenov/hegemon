@@ -215,6 +215,36 @@
   - The app: a line for each in the project's row (the row grows by a line for each beyond the first), each with a Stop of its own on its page and
     in its session. `TestAside*`, `TestGuard`, `TestAutoFromBefore`; `AsideTasks` in the simulator.
 
+- Two at once (`backend/copies.go`, Dec 24, step 2 of the same plan): with the switch "Two at once" in the project's tasks (`Auto.Two`, off by
+  default), tasks that change files go two at a time, each in a copy of the project. Agreed with the user: two copies for good, used in
+  turn, so builds stay warm; the task's own Claude merges, one at a time; installs only from main; not for projects without git
+  or with several repositories (`cantCopyDir` says why). The rest is ours:
+  - The copies are `~/.hegemon/copies/<project>-1` and `-2` (config `copies_dir`; under the state folder for a scratch server): not in `~/Dev`,
+    where they'd be projects. Git worktrees, so branches and commits are the project's own. The task's branch is its key.
+  - `openCopy` gets one ready before the task is sent; what's in it from another task is first committed to that one's branch (`park`), a merge or
+    rebase cut in the middle kept under `refs/hegemon/cut/<key>` and undone. Taken up again, a task gets its work back as it was, maybe
+    in the other copy. Nothing not in main is ever deleted; a folder that isn't our copy is never touched. A deleted task's branch stays.
+  - Files git doesn't have (`bring`): ignored single files up to 1 MB, not logs, `.claude`'s, and what `.worktreeinclude` names. Not
+    ignored folders. Changed in the copy: kept, and Claude is told.
+  - Claude keeps a session by its folder: `moveSession` moves the transcript when the task changes folders (`ChatMeta.Copy`, `projectDir`; `mainDir` is
+    the project's own). While that goes on nobody can write in the conversation (`Chat.opening`).
+  - Merging: `hegemon task merge` asks for the turn (`Job.Merge`: waits, now). In line, Claude ends its turn and is written to when it's free.
+    It rebases onto main and checks in its copy; `hegemon task land` moves main forward only (`merge --ff-only`) to exactly that, so
+    main works at every moment, whatever is cut off. The turn is kept until the report: what it installs meanwhile is main. `done` is
+    refused until everything is in main, `blocked` until the unfinished is committed.
+  - The user's uncommitted changes in the project's folder aren't taken nor touched. In the way of a merge (the same files; also untracked and ignored
+    ones), nothing moves and the task asks the user.
+  - The project's chat works in the main folder meanwhile, small things too, committed at once (`twoAtOnce`, a note rather than the
+    system prompt: it's a switch). So a task doesn't wait for the chat's turn or its background work.
+  - `hegemon task add --alone`, "Goes alone" on the page: waits till no other changes files, none starts beside it, none overtakes it. `--after` as before.
+  - Things there's one of: `hegemon use <name> -- <command>` (a file lock in `~/.hegemon/locks`, free when the command ends). Hegemon's
+    simulators: `tools/sim.sh`.
+  - Switched on or off while a task runs: that one ends as it began, by itself, before the new way begins. Off, a task with work on its branch is
+    told where it is.
+  - Stop works on a task that waits for its turn too. Renamed or trashed, a project takes its copies along. Secrets are found from a copy (`outOfCopy`).
+  - Tried with real Claude (Dec 24): two apart, two changing the same line (both changes kept), a question in the middle, SIGTERM in the middle
+    of a merge. `TestCopy*`, `TestLand*`, `TestTwo*`, `TestAlone`, `TestUse`; `TwoTasks` in the simulator.
+
 - The queue and background work (Dec 24; the user: "a turn that came back doesn't mean the session is finished"):
   - In a task's session the queue waits while anything runs in the background, as before; the card and the page now say what and for how
     long (`Todo.background`, computed, never saved). If nothing is heard of it for 15 minutes after Claude's last word (then 30,
