@@ -1,0 +1,180 @@
+diff --git a/ios/Hegemon/Net/Push.swift b/ios/Hegemon/Net/Push.swift
+index e7a34b2..3293c55 100644
+--- a/ios/Hegemon/Net/Push.swift
++++ b/ios/Hegemon/Net/Push.swift
+@@ -49,7 +49,7 @@ final class Push: NSObject {
+     /// Asks once per launch for permission, then for a token (it can change between launches).
+     func enable() {
+         #if !targetEnvironment(macCatalyst)
+-        guard !asked else { return }
++        guard !asked, ComputersDraft.style == 0 else { return }
+         asked = true
+         Task {
+             _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
+diff --git a/ios/Hegemon/Views/ComputersDraft.swift b/ios/Hegemon/Views/ComputersDraft.swift
+new file mode 100644
+index 0000000..a01631b
+--- /dev/null
++++ b/ios/Hegemon/Views/ComputersDraft.swift
+@@ -0,0 +1,114 @@
++import SwiftUI
++
++/// Drafts of how several computers look (hgm-g6wtpm): -computers 1|2|3, -computersOpen YES for the other state. Not in the app.
++enum ComputersDraft {
++    static var style: Int { UserDefaults.standard.integer(forKey: "computers") }
++    static var open: Bool { UserDefaults.standard.bool(forKey: "computersOpen") }
++    struct Box: Identifiable { let id: String; let waiting: Int; let unread: Int; let last: String }
++    static let boxes = [Box(id: "Vlad’s MacBook Pro", waiting: 0, unread: 1, last: "hegemon, 4 мин назад"), Box(id: "base", waiting: 1, unread: 0, last: "site, 12 мин назад")]
++}
++
++struct PinkDot: View {
++    var body: some View { Circle().fill(Theme.attention).frame(width: 9, height: 9).shadow(color: Theme.attention.opacity(0.85), radius: 5) }
++}
++
++struct SwitchBadge: View { // 1
++    @Environment(AppStore.self) private var store
++    var body: some View {
++        HStack(spacing: 7) {
++            Circle().fill(Theme.green).frame(width: 7, height: 7)
++            Text(store.mac?.name ?? "").lineLimit(1).foregroundStyle(Theme.text)
++            Image(systemName: "chevron.up.chevron.down").font(.ui(10.5, .semibold)).foregroundStyle(Theme.muted)
++            PinkDot().padding(.leading, 2)
++        }
++        .font(.ui(14.5, .semibold))
++        .padding(.horizontal, 12).frame(height: 36)
++        .background(Theme.raised, in: .capsule)
++    }
++}
++
++struct SwitchPanel: View {
++    var body: some View {
++        VStack(alignment: .leading, spacing: 0) {
++            ForEach(ComputersDraft.boxes) { b in
++                HStack(spacing: 12) {
++                    Circle().fill(Theme.green).frame(width: 8, height: 8)
++                    VStack(alignment: .leading, spacing: 2) {
++                        Text(b.id).font(.ui(16.5, .semibold)).foregroundStyle(Theme.text)
++                        Text(b.waiting > 0 ? "1 чат ждёт вас" : "1 новый ответ").font(.ui(13.5)).foregroundStyle(b.waiting > 0 ? Theme.attention : Theme.muted)
++                    }
++                    Spacer()
++                    if b.waiting > 0 { PinkDot() } else { Image(systemName: "checkmark").font(.ui(15, .bold)).foregroundStyle(Theme.accent) }
++                }
++                .padding(.horizontal, 16).frame(height: 66)
++                Rectangle().fill(Theme.line).frame(height: 1).padding(.leading, 36)
++            }
++            HStack(spacing: 12) {
++                Image(systemName: "plus").font(.ui(13, .bold)).frame(width: 8)
++                Text("Добавить компьютер").font(.ui(16, .medium))
++                Spacer()
++            }
++            .foregroundStyle(Theme.muted).padding(.horizontal, 16).frame(height: 54)
++        }
++        .background(Theme.raised, in: .rect(cornerRadius: 22, style: .continuous))
++        .overlay { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Color.white.opacity(0.1)) }
++        .shadow(color: .black.opacity(0.6), radius: 30, y: 10)
++        .padding(.horizontal, 16)
++    }
++}
++
++struct ComputersFirst: View { // 2
++    var body: some View {
++        ScrollView {
++            VStack(spacing: 14) {
++                ForEach(ComputersDraft.boxes) { b in
++                    VStack(alignment: .leading, spacing: 12) {
++                        HStack(spacing: 10) {
++                            Image(systemName: b.id == "base" ? "server.rack" : "laptopcomputer").font(.ui(19)).foregroundStyle(Theme.violet).frame(width: 30)
++                            Text(b.id).font(.ui(19, .semibold)).foregroundStyle(Theme.text)
++                            Spacer()
++                            Image(systemName: "chevron.right").font(.ui(13, .semibold)).foregroundStyle(Theme.faint)
++                        }
++                        HStack(spacing: 8) {
++                            if b.waiting > 0 { PinkDot(); Text("1 чат ждёт вас").foregroundStyle(Theme.attention) }
++                            else { Circle().fill(Theme.accent).frame(width: 9, height: 9); Text("1 новый ответ").foregroundStyle(Theme.accent) }
++                            Spacer()
++                            Circle().fill(Theme.green).frame(width: 7, height: 7)
++                            Text("На связи").foregroundStyle(Theme.muted)
++                        }
++                        .font(.ui(14.5, .medium))
++                        Text(b.last).font(.ui(14)).foregroundStyle(Theme.muted)
++                    }
++                    .padding(18).background(Theme.surface, in: .rect(cornerRadius: 22, style: .continuous))
++                }
++                HStack(spacing: 10) { Image(systemName: "plus"); Text("Добавить компьютер") }
++                    .font(.ui(16, .semibold)).foregroundStyle(Theme.muted).frame(maxWidth: .infinity, minHeight: 56)
++                    .overlay { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Theme.line, lineWidth: 1.5) }
++            }
++            .padding(16)
++        }
++        .frame(maxWidth: .infinity, maxHeight: .infinity).background(Theme.ground)
++        .navigationTitle("Компьютеры")
++    }
++}
++
++struct SwitchPills: View { // 3
++    @Environment(AppStore.self) private var store
++    var body: some View {
++        HStack(spacing: 8) {
++            ForEach(ComputersDraft.boxes) { b in
++                let on = b.id == store.mac?.name
++                HStack(spacing: 7) {
++                    if on { Circle().fill(Theme.green).frame(width: 7, height: 7) }
++                    Text(b.id).lineLimit(1).foregroundStyle(on ? Theme.text : Theme.muted)
++                    if !on { if b.waiting > 0 { PinkDot() } else { Circle().fill(Theme.accent).frame(width: 8, height: 8) } }
++                }
++                .font(.ui(14.5, .semibold))
++                .padding(.horizontal, 14).frame(height: 38)
++                .background(on ? Theme.raised : .clear, in: .capsule)
++                .overlay { Capsule().strokeBorder(on ? Color.white.opacity(0.14) : Theme.line) }
++            }
++            Spacer(minLength: 0)
++        }
++    }
++}
+diff --git a/ios/Hegemon/Views/ListViews.swift b/ios/Hegemon/Views/ListViews.swift
+index 1134775..c18c670 100644
+--- a/ios/Hegemon/Views/ListViews.swift
++++ b/ios/Hegemon/Views/ListViews.swift
+@@ -266,10 +266,14 @@ struct ChatListView: View {
+         let archived = all.filter { $0.archived && !$0.isPlanning }.sorted { $0.active > $1.active }
+         List {
+             HStack(spacing: 8) {
+-                ConnectionBadge()
+-                Spacer(minLength: 8)
++                switch ComputersDraft.style {
++                case 1: SwitchBadge()
++                case 3: SwitchPills()
++                default: ConnectionBadge()
++                }
++                Spacer(minLength: 0)
+                 // The rings' title, here so that it takes no line of its own.
+-                if query.isEmpty, store.agentsKnown, store.agentList.contains(where: { $0.state == .ready }) {
++                if ComputersDraft.style != 3, query.isEmpty, store.agentsKnown, store.agentList.contains(where: { $0.state == .ready }) {
+                     Text(tr("Session limits", "Лимиты сессии")).font(.ui(13, .medium)).foregroundStyle(Theme.muted).lineLimit(1)
+                         .accessibilityHidden(true) // the rings say it
+                 }
+@@ -318,7 +322,7 @@ struct ChatListView: View {
+         .listStyle(.plain)
+         .scrollContentBackground(.hidden)
+         .background(background)
+-        .navigationTitle("Hegemon")
++        .navigationTitle(ComputersDraft.style == 2 && ComputersDraft.open ? "Компьютеры" : "Hegemon")
+         #if targetEnvironment(macCatalyst)
+         .searchable(text: $query, prompt: tr("Find or name a project", "Найти или назвать проект"))
+         .safeAreaInset(edge: .bottom) { if query.isEmpty { newButton } }
+@@ -331,6 +335,15 @@ struct ChatListView: View {
+         }
+         #endif
+         .toolbar { toolbar }
++        .toolbar {
++            if ComputersDraft.style == 2, !ComputersDraft.open {
++                ToolbarItem(placement: .topBarLeading) {
++                    HStack(spacing: 5) { Image(systemName: "chevron.left"); PinkDot() }.font(.ui(16, .semibold)).foregroundStyle(Theme.text).padding(.horizontal, 4)
++                }
++            }
++        }
++        .overlay(alignment: .top) { if ComputersDraft.style == 1, ComputersDraft.open { ZStack(alignment: .top) { Color.black.opacity(0.45).ignoresSafeArea(); SwitchPanel().padding(.top, 50) } } }
++        .overlay { if ComputersDraft.style == 2, ComputersDraft.open { ComputersFirst() } }
+         .taskOver($over)
+         .task {
+             #if DEBUG

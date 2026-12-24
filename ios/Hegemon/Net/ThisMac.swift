@@ -10,6 +10,15 @@ enum ThisMac {
         set { Macs.defaults.set(newValue, forKey: "forgotThisMac") }
     }
 
+    /// The ID of the server here, once it was met: with several computers, forgetting another one isn't about this Mac.
+    static var id: String? {
+        get { Macs.defaults.string(forKey: "thisMacID") }
+        set { Macs.defaults.set(newValue, forKey: "thisMacID") }
+    }
+
+    /// Asked once, by an app tied before it kept the ID.
+    static func learn() { if id == nil { Task { _ = await link() } } }
+
     private static var path: String {
         #if DEBUG
         if let p = Macs.defaults.string(forKey: "localSocket") { return p } // -localSocket <path>: a scratch server's
@@ -19,7 +28,9 @@ enum ThisMac {
 
     static func link() async -> PairLink? {
         let path = path
-        return await Task.detached { ask(path) }.value
+        let l = await Task.detached { ask(path) }.value
+        if let l, l.macID != id { id = l.macID }
+        return l
     }
 
     private static func ask(_ path: String) -> PairLink? {

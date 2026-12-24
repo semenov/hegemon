@@ -12,6 +12,8 @@ final class Push: NSObject {
 
     /// A chat whose notification was tapped; RootView opens it.
     var opened: String?
+    /// The computer a tapped notification came from: the app goes over to it first. nil: the one on the screen.
+    @ObservationIgnored var from: String?
     /// A task whose notification was tapped: RootView opens its page over what's on the screen.
     var openedTask: (chat: String, task: String)?
     /// A task to change: its number goes into that chat's box as it opens (`Composer.mention`).
@@ -93,10 +95,14 @@ extension Push: UNUserNotificationCenterDelegate {
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                             withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) {
         let info = notification.request.content.userInfo
-        let chat = info["chat"] as? String, task = info["task"] as? String
+        let chat = info["chat"] as? String, task = info["task"] as? String, mac = info["mac"] as? String
         DispatchQueue.main.async {
             let visible = MainActor.assumeIsolated {
-                chat != nil && chat == Push.shared.visibleChat || task != nil && task == Push.shared.visibleTasks.last
+                if let mac, mac != Computers.shared.current.mac?.id {
+                    Computers.shared.heard(from: mac)
+                    return false
+                }
+                return chat != nil && chat == Push.shared.visibleChat || task != nil && task == Push.shared.visibleTasks.last
             }
             done(visible ? [] : [.banner, .list, .sound])
         }
@@ -105,10 +111,11 @@ extension Push: UNUserNotificationCenterDelegate {
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                             withCompletionHandler done: @escaping () -> Void) {
         let info = response.notification.request.content.userInfo
-        let chat = info["chat"] as? String, task = info["task"] as? String
+        let chat = info["chat"] as? String, task = info["task"] as? String, mac = info["mac"] as? String
         DispatchQueue.main.async {
             if let chat, !chat.isEmpty {
                 MainActor.assumeIsolated {
+                    Push.shared.from = mac
                     if let task, !task.isEmpty { Push.shared.openedTask = (chat, task) } else { Push.shared.opened = chat }
                 }
             }

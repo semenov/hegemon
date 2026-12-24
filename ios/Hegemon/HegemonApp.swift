@@ -3,7 +3,8 @@ import SwiftUI
 @main
 struct HegemonApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-    @State private var store = AppStore()
+    /// The computer on the screen.
+    private var store: AppStore { Computers.shared.current }
 
     init() {
         PasteImages.install() // pictures pasted into the composer

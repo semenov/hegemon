@@ -76,9 +76,7 @@ removed on the computer or on the phone goes from both lists.
 - The first screen says to install Hegemon on a computer (since Dec 24), but there's nothing to install yet: no page with a download. The Mac app connects by itself when the server runs there.
 - ~~A `hegemon://` link opened while a computer is connected switched at once, without a question.~~ Asks since Dec 24.
 - ~~The list and the settings don't say why there's no connection.~~ They do since Dec 24, and a device taken off the computer's list can be connected again (`docs/devices.md`).
-- Several computers: the app already keeps a list and which one is current (`Macs.all`, `select`, `Net/Macs.swift`), but there's no screen for it, `AppStore.mac` is
-  one, and after `Forget` it doesn't go to the next. A notification names its computer too since Dec 24 (`mac` in its `userInfo`), but a tap doesn't
-  look at it yet: it opens the chat on the current one.
+- Several computers: all but the screen since Dec 24 (`docs/devices.md`, Several computers).
 - No demo: `PairedMac.demo` (`Net/Macs.swift:14`) is a leftover nothing uses. Without a computer there's nothing to look at, which Apple's review of an outside
   TestFlight build will also run into.
 

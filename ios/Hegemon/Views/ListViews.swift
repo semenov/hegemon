@@ -9,7 +9,8 @@ enum Route: Hashable {
 struct RootView: View {
     @Environment(AppStore.self) private var store
     @Environment(\.scenePhase) private var phase
-    @State private var path: [Route] = []
+    /// What's open on each computer, by its ID.
+    @State private var paths: [String: [Route]] = [:]
     @State private var pairLink: PairLink?
     @Environment(\.horizontalSizeClass) private var sizeClass
 
@@ -19,20 +20,20 @@ struct RootView: View {
                 PairView(link: pairLink)
             } else {
                 #if targetEnvironment(macCatalyst)
-                WideSplit(route: Binding(get: { path.last }, set: { path = $0.map { [$0] } ?? [] }))
+                WideSplit(route: route)
                 #else
                 // The iPad full screen (or a wide half) gets the Mac's layout, a narrow one the phone's.
                 if sizeClass == .regular {
-                    WideSplit(route: Binding(get: { path.last }, set: { path = $0.map { [$0] } ?? [] }))
+                    WideSplit(route: route)
                 } else {
-                    NavigationStack(path: $path) {
-                        ChatListView(path: $path)
+                    NavigationStack(path: pathBinding) {
+                        ChatListView(path: pathBinding)
                             .navigationDestination(for: Route.self) { r in
                                 switch r {
                                 // .id: a push or a link goes from one chat straight to another, and the
                                 // screen kept the first one's model.
                                 case .chat(let id): ChatScreen(id: id).id(id)
-                                case .draft(let project): DraftChatView(project: project, path: $path)
+                                case .draft(let project): DraftChatView(project: project, path: pathBinding)
                                 case .tasks(let from): AllTasksView(from: from)
                                 }
                             }
@@ -41,6 +42,7 @@ struct RootView: View {
                 #endif
             }
         }
+        .id(store.mac?.id) // another computer: other screens, nothing of the last one's stays in them
         .tint(Theme.accent)
         .preferredColorScheme(.dark)
         .onOpenURL { url in
@@ -48,16 +50,24 @@ struct RootView: View {
                 if store.mac == nil { pairLink = l } else { LinkOpened.show(l, store) }
             }
         }
-        .onChange(of: Push.shared.opened) {
+        .onChange(of: Push.shared.opened, initial: true) {
             guard let id = Push.shared.opened else { return }
             Push.shared.opened = nil
             Push.shared.clearPages()
+            let elsewhere = Push.shared.from.map { $0 != store.mac?.id } ?? false
+            guard arrive(.chat(id)), !elsewhere else { return }
             if path.last != .chat(id) { path = [.chat(id)] }
         }
         .onChange(of: Push.shared.openedTask?.task, initial: true) {
             guard let t = Push.shared.openedTask else { return }
             Push.shared.openedTask = nil
-            if store.mac != nil { TaskOver.show(store, chat: t.chat, task: t.task) }
+            let elsewhere = Push.shared.from.map { $0 != store.mac?.id } ?? false
+            if elsewhere { Push.shared.clearPages() }
+            guard arrive(nil), store.mac != nil else { return }
+            Task {
+                if elsewhere { try? await Task.sleep(for: .seconds(0.4)) } // what was open on the last computer goes first
+                TaskOver.show(Computers.shared.current, chat: t.chat, task: t.task)
+            }
         }
         .onChange(of: path, initial: true) {
             if case .chat(let id) = path.last { Push.shared.visibleChat = id } else { Push.shared.visibleChat = nil }
@@ -66,7 +76,7 @@ struct RootView: View {
             #if DEBUG
             Log.probe("scene: \(phase)")
             #endif
-            if phase == .active { store.start() } else if phase == .background { store.pause() }
+            if phase == .active { Computers.shared.start() } else if phase == .background { Computers.shared.pause() }
         }
         .task {
             #if DEBUG
@@ -79,6 +89,42 @@ struct RootView: View {
             }
             #endif
         }
+    }
+}
+
+extension RootView {
+    private var wide: Bool {
+        #if targetEnvironment(macCatalyst)
+        true
+        #else
+        sizeClass == .regular
+        #endif
+    }
+
+    private var path: [Route] {
+        get { paths[store.mac?.id ?? ""] ?? [] }
+        nonmutating set { paths[store.mac?.id ?? ""] = newValue }
+    }
+
+    /// This computer's: what was begun on it ends there, with another one on the screen by then.
+    private var pathBinding: Binding<[Route]> {
+        let id = store.mac?.id ?? ""
+        return Binding(get: { paths[id] ?? [] }, set: { paths[id] = $0 })
+    }
+
+    private var route: Binding<Route?> {
+        let p = pathBinding
+        return Binding(get: { p.wrappedValue.last }, set: { p.wrappedValue = $0.map { [$0] } ?? [] })
+    }
+
+    /// Goes over to the computer a tapped notification came from, to that place on it; false if this device isn't tied to it any more.
+    private func arrive(_ r: Route?) -> Bool {
+        defer { Push.shared.from = nil }
+        guard let mac = Push.shared.from, let was = store.mac?.id, mac != was else { return true }
+        guard Macs.all.contains(where: { $0.id == mac }) else { return false }
+        if let r { paths[mac] = [r] }
+        if !wide { paths[was] = [] } // on the phone the way back is by the list; beside it, the chat stays where it was
+        return Computers.shared.show(mac)
     }
 }
 
@@ -1029,7 +1075,7 @@ struct ChatScreen: View {
             if let model { ChatView(chat: model) } else { Theme.ground }
         }
         .onAppear { if model == nil { model = store.chat(id) } }
-        .onDisappear { store.close(id); model = nil }
+        .onDisappear { model?.store?.close(id); model = nil } // the model's: another computer's may be on the screen by now
     }
 }
 

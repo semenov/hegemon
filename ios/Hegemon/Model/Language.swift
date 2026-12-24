@@ -88,7 +88,7 @@ func tr(_ english: @autoclosure () -> String, _ russian: @autoclosure () -> Stri
     func learn(_ system: String, of mac: PairedMac?) {
         guard let mac else { return }
         UserDefaults.standard.set(system, forKey: Self.key(mac.id))
-        set(system == "linux")
+        if mac.id == Macs.current?.id { set(system == "linux") } // the last word of one that has just left the screen isn't about this one
     }
     private func set(_ l: Bool) { if linux != l { linux = l } }
 

@@ -39,6 +39,14 @@ actor RelayConnection {
         if let c { Task { await c.close() } }
     }
 
+    /// This very one, not one made since for the same computer (forgotten and tied again within seconds).
+    static func drop(_ macID: String, _ c: RelayConnection) {
+        poolLock.lock()
+        if pool[macID] === c { pool[macID] = nil }
+        poolLock.unlock()
+        Task { await c.close() }
+    }
+
     enum RelayError: LocalizedError, Equatable {
         case offline, notPaired, refused(String), protocolError(String), timeout, connectionLost, noInternet, noRelay
 
@@ -92,6 +100,9 @@ actor RelayConnection {
     private var etags: [String: (etag: String, body: Data)] = [:]
     private var pendingPath: [Int: String] = [:]
     private var connecting: Task<Void, Error>?
+    /// This device's key while it takes itself off the computer's list.
+    private var kept: Data?
+    func keep(_ key: Data?) { kept = key }
 
     /// What the Mac pushes without being asked (chat list, snapshots, events), and connection
     /// losses, in the order they happened. One consumer.
@@ -238,7 +249,7 @@ actor RelayConnection {
 
     private func connect() async throws {
         guard let relay = mac.relay, let macKey = mac.macKey,
-              let raw = Keychain.get(mac.keyAccount),
+              let raw = Keychain.get(mac.keyAccount) ?? kept,
               let phone = try? Curve25519.KeyAgreement.PrivateKey(rawRepresentation: raw) else {
             throw RelayError.notPaired
         }

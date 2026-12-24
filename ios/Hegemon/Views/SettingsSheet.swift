@@ -232,7 +232,7 @@ struct SettingsSheet: View {
             .confirmationDialog(trc("Forget this Mac?", "Забыть этот Мак?"), isPresented: $confirmForget, titleVisibility: .visible) {
                 Button(tr("Forget", "Забыть"), role: .destructive) {
                     dismiss()
-                    store.unpair()
+                    if let id = store.mac?.id { Computers.shared.forget(id) }
                 }
             } message: {
                 Text(LocalizedStringKey(tr("The chats stay on the computer. To see them here again, connect with a new code: from another device, or from `hegemon pair` on the computer.",

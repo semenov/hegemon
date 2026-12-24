@@ -26,7 +26,9 @@ struct Composer: View {
 
     @State var text = ""
     /// Where the unsent text is kept (`Drafts`).
-    var draftKey: String { draftID ?? chatID ?? "new:" + project }
+    var draftKey: String { computer + "|" + (draftID ?? chatID ?? "new:" + project) }
+    /// Whose chat it is. Kept: the box is still there for a moment once another computer is on the screen.
+    @State private var computer = Computers.shared.current.mac?.id ?? ""
     /// For UI tests: a task's boxes apart from the chat's (".task", ".session").
     var idSuffix: String { draftID.map { "." + $0.prefix { $0 != ":" } } ?? "" }
     @State var dictation = Dictation()

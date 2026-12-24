@@ -5,13 +5,13 @@ import QuartzCore
 import UIKit
 import CryptoKit
 
-/// The app's state: the paired Mac, the live connection to it, the chat list and open chats.
+/// One computer's state in the app (Computers has them all): the paired Mac, the live connection to it, the chat list and open chats.
 /// The Mac pushes everything (list, snapshots, events) over the encrypted channel; this applies it.
 @MainActor @Observable
 final class AppStore {
     enum Connection: Equatable { case online, connecting, offline(Trouble) }
 
-    var mac: PairedMac? = Macs.current
+    private(set) var mac: PairedMac?
     var connection: Connection = .connecting
     var chats: [ChatSummary] = []
     /// Every project's tasks (AllTasksView).
@@ -60,25 +60,58 @@ final class AppStore {
 
     private struct WeakChat { weak var model: ChatModel? }
 
+    init(mac: PairedMac?) { self.mac = mac }
+
+    // MARK: While another computer is on the screen
+
+    /// What it last said of itself then; nil if it doesn't answer.
+    private(set) var attention: Attention?
+    /// When it's to be asked next, and the pause after that.
+    @ObservationIgnored private(set) var askAt = Date.distantPast
+    @ObservationIgnored private var nextPause = 0.0
+    /// The address for notifications it was last given since the app started.
+    @ObservationIgnored private var pushSent: String?
+
+    func askAgainAfter(_ seconds: Double) {
+        askAt = .now + seconds
+        nextPause = 0
+    }
+
+    func askAttention(every: Double, atMost: Double) async {
+        attach()
+        askAt = .distantFuture // one at a time
+        do {
+            let a = try Coding.decoder.decode(Attention.self, from: try await call("GET", "/api/version", timeout: 10))
+            if a != attention { withAnimation(.snappy) { attention = a } }
+            nextPause = every
+            // The address may have changed since that computer was last on the screen, and its notifications would stop.
+            if let t = Push.shared.token, pushSent != t + Language.shared.code { sendPushToken() }
+        } catch {
+            if attention != nil { withAnimation(.snappy) { attention = nil } }
+            nextPause = min(max(every, nextPause * 2), atMost)
+        }
+        askAt = .now + nextPause
+    }
+
+    /// Another computer comes on the screen: nothing is sent here any more, but the connection stays, what's on its way ends, and the list
+    /// is kept for the way back.
+    func stepAside() {
+        pause()
+        stopReconnecting()
+        let chats = Array(open.keys)
+        open = [:]
+        guard connection == .online else { return }
+        Task {
+            _ = try? await call("UNSUB", "/chats")
+            for id in chats where !active { _ = try? await call("UNSUB", "/chats/\(id)") }
+        }
+    }
+
     // MARK: Lifecycle
 
     func start() {
-        guard let mac else { return }
-        if conn == nil {
-            let c = RelayConnection.shared(for: mac)
-            conn = c
-            listenTask = Task { [weak self] in
-                for await ev in c.events {
-                    guard let self else { return }
-                    switch ev {
-                    case .push(let data): self.handlePush(data)
-                    case .lost:
-                        if self.connection == .online { self.connection = .connecting }
-                        self.reconnect()
-                    }
-                }
-            }
-        }
+        guard mac != nil else { return }
+        attach()
         if !active { // back from the background: at once, not after the pause it was in, and what was wrong then may be over
             stopReconnecting()
             if case .offline(let t) = connection, t != .removed { connection = .connecting }
@@ -93,6 +126,23 @@ final class AppStore {
                 guard let self, self.active, self.connection == .online, let conn = self.conn else { continue }
                 // A request pings a connection that was quiet for a while; a dead one drops and reconnects.
                 _ = try? await conn.request("GET", "/api/version", body: nil, timeout: 8)
+            }
+        }
+    }
+
+    private func attach() {
+        guard let mac, conn == nil else { return }
+        let c = RelayConnection.shared(for: mac)
+        conn = c
+        listenTask = Task { [weak self] in
+            for await ev in c.events {
+                guard let self else { return }
+                switch ev {
+                case .push(let data): self.handlePush(data)
+                case .lost:
+                    if self.connection == .online { self.connection = .connecting }
+                    if self.active { self.reconnect() }
+                }
             }
         }
     }
@@ -156,7 +206,7 @@ final class AppStore {
     /// Gives the Mac this phone's push token (on every connect; the Mac keeps it per phone).
     private func registerPush() {
         let push = Push.shared
-        push.onToken = { [weak self] _ in self?.sendPushToken() }
+        push.onToken = { _ in Computers.shared.current.sendPushToken() } // the others get it when they're next asked
         Push.keepKeys()
         push.enable()
         sendPushToken()
@@ -164,7 +214,11 @@ final class AppStore {
 
     func sendPushToken() {
         guard let token = Push.shared.token else { return }
-        Task { try? await call("POST", "/api/push", body: ["kind": "apple", "token": token, "env": Push.env, "lang": Language.shared.code]) }
+        let lang = Language.shared.code
+        Task {
+            guard (try? await call("POST", "/api/push", body: ["kind": "apple", "token": token, "env": Push.env, "lang": lang])) != nil else { return }
+            pushSent = token + lang
+        }
     }
 
     // MARK: Requests
@@ -495,14 +549,18 @@ final class AppStore {
         #endif
         let m = try await RelayConnection.pair(link, phoneName: name)
         #if targetEnvironment(macCatalyst)
-        ThisMac.forgotten = false
+        if ThisMac.id == nil || ThisMac.id == m.id { ThisMac.forgotten = false }
         #endif
+        Computers.shared.paired(m)
+    }
+
+    /// Tied again: another connection, and everything anew.
+    func reattach(_ m: PairedMac) {
         conn = nil
         listenTask?.cancel()
         stopReconnecting()
         connection = .connecting
         mac = m
-        Computer.shared.turn(to: m)
         chats = []
         macList = nil
         taskDays = nil
@@ -510,33 +568,24 @@ final class AppStore {
         settings = nil
         forgetLimits()
         listLoaded = false
-        start()
+        attention = nil
+        pushSent = nil
     }
 
-    func unpair() {
+    /// Takes this device off the computer's list and lets the connection go (`Computers.forget`).
+    func leave() {
         guard let mac else { return }
-        #if targetEnvironment(macCatalyst)
-        ThisMac.forgotten = true
-        #endif
-        if let conn { // before it's dropped: else the computer keeps this device on its list
-            Task {
-                _ = try? await conn.request("POST", "/api/unpair", body: nil, timeout: 5)
-                RelayConnection.drop(mac.id)
-            }
-        } else {
-            RelayConnection.drop(mac.id)
-        }
-        Macs.remove(mac.id)
-        conn = nil
-        listenTask?.cancel()
+        pause()
         stopReconnecting()
-        self.mac = nil
-        Computer.shared.turn(to: nil)
-        chats = []
-        macList = nil
-        forgetLimits()
-        taskDays = nil
-        foundTasks = []
+        listenTask?.cancel()
+        let c = conn ?? RelayConnection.shared(for: mac)
+        let raw = Keychain.get(mac.keyAccount)
+        conn = nil
+        Task { // before it's dropped: else the computer keeps this device on its list
+            await c.keep(raw) // the keychain's is gone by then
+            _ = try? await c.request("POST", "/api/unpair", body: nil, timeout: 5)
+            RelayConnection.drop(mac.id, c)
+        }
     }
 
     // MARK: Pushes

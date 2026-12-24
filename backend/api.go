@@ -49,7 +49,7 @@ func callAPI(req rpcRequest) (status int, body any) {
 	}
 	switch route {
 	case "GET version":
-		return 200, map[string]any{"api": apiVersion, "name": conf().MacName}
+		return 200, versionNow()
 	case "GET devices":
 		return listDevices(req.from)
 	case "PATCH devices :id":
