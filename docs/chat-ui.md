@@ -62,6 +62,19 @@
   (`TEST_RUNNER_TOWER_CHAT=<a chat whose last answer has them>`; it can be a chat file written by hand,
   with a `task` item after the `turn`, and a `claude` that only sleeps first in the scratch server's PATH).
 
+- Names of commands (the user asked, Dec 24: rows of "Run a command" looked poor). A Bash card's title is
+  Claude's `description`, an optional field: Opus 5.6 left it out in 92% of the commands in tasks' sessions
+  on Dec 23-24. `stepsPrompt` (`backend/command_title.go`, `promptRev` 8) asks for it always, in the user's
+  language: on two tasks with real Claude 0 of 9 commands had one with the old prompt, 7 of 7 with the new,
+  4 of 4 in an old session after the note. For the rest, old ones too, the server names the command from what
+  it runs (`commandTitle`: "Edit chat.go with a script, run tests"; the one or two steps that matter most, no
+  model), in the item's `title`, made anew at each start and never for a command with a description. Of 5319
+  real commands about 40 stay unnamed: the card then shows the command itself, in the code font. The status
+  line and the list say the same (`toolActivity`). A permission question never uses a made-up name: a
+  guess mustn't stand for what is being allowed. The second line is the command without its leading `cd` and
+  comments (`ToolInfo.core`), all of it by a tap. `TestCommandTitle`, `FuzzCommandTitle`, `StepNames`.
+  To count the share again: Bash items in `chats/*.json` and `rooms/*.json` with an empty `input.description`.
+
 - Pictures pasted into the composer (`Views/PasteImages.swift`; the user asked, Dec 18): the
   TextField's UITextView pastes text only and offers no Paste for a picture alone, so its
   `paste:` and `canPerformAction` are swapped once at launch for every editable UITextView; with
@@ -147,8 +160,10 @@
   drawn again at every step (`-demoStream YES` prints the step times, ~6 ms for 25 rows in the
   simulator). `TableSelect` drives it; a UI test that reads the clipboard itself hangs on iOS's
   paste question, so the shell reads it (`simctl pbpaste`).
-- Thinking: while it streams the status line says "Thinking"; the thinking row only appears with
-  text, without its own header, and becomes "Thought for N s" after.
+- Thinking (`ThinkingRow`; changed Dec 24): its row shows Claude's own words, three lines and the rest by a
+  tap, since they often say where the work is and used to hide behind "Thought for 0.0s". Without words there's
+  a row, "Thought for 24s", only from 10 s; shorter ones aren't in `ChatModel.visible` at all, so tool cards
+  keep their tight spacing. While it streams without words only the status line says "Thinking".
 
 - Adding the earlier part above ("Earlier conversation", "Show earlier"): the scroll doesn't
   keep its bottom by itself (`defaultScrollAnchor(.bottom)` is only for the start), and

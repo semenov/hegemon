@@ -103,7 +103,7 @@ func (c *Chat) ensureProc() error {
 		"--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
 		"--include-partial-messages", "--replay-user-messages",
 		"--permission-mode", conf().PermissionMode, "--permission-prompt-tool", "stdio",
-		"--append-system-prompt", repliesPrompt + "\n\n" + backgroundPrompt + "\n\n" + secretsPrompt + "\n\n" + foldersPrompt + c.ownPrompt(),
+		"--append-system-prompt", repliesPrompt + "\n\n" + backgroundPrompt + "\n\n" + secretsPrompt + "\n\n" + foldersPrompt + "\n\n" + stepsPrompt + c.ownPrompt(),
 	}
 	if c.meta.Model != "" {
 		args = append(args, "--model", c.meta.Model)
@@ -882,6 +882,9 @@ func toolActivity(tool string, input json.RawMessage) string {
 	case "Bash":
 		if d := str("description"); d != "" {
 			return d
+		}
+		if t := commandTitle(str("command")); t != "" {
+			return t
 		}
 		if cmd := str("command"); cmd != "" {
 			return "Running " + clip(oneLine(cmd), 40)

@@ -463,14 +463,7 @@ struct ItemRow: View {
                 prose(streaming ? QuickReplies.withoutBareBullet(box.visibleText) : box.visibleText, streaming: streaming)
             }
         case "thinking":
-            // While it streams, the status line below already says "Thinking": show the row only
-            // when there is reasoning to read. Afterwards, skip blinks with nothing to show.
-            let run = chat.thinkingRun(box)
-            let streaming = run.last?.item.state == "streaming"
-            let hasText = run.contains { !($0.item.text ?? "").isEmpty }
-            if streaming ? hasText : (hasText || ThinkingRow.duration(run) >= 1000) {
-                ThinkingRow(run: run)
-            }
+            ThinkingRow(run: chat.thinkingRun(box))
         case "tool": ToolCard(box: box, chat: chat)
             .environment(\.openMacFile) { [id = box.item.id, chat] src in MacFiles.open(chat: chat, item: id, src: src) }
         case "ask": AskCard(item: box.item, chat: chat)
@@ -595,51 +588,80 @@ struct UserBubble: View {
     }
 }
 
+/// What Claude thought, in its own words: they say where the work is, so the row shows their start and
+/// a tap the rest. Without words only a long pause is worth a row, "Thought for 24s": "Thought for
+/// 1.1s" between all the steps said nothing (the user, Dec 24).
 struct ThinkingRow: View {
     /// Thinking blocks that came one after another, shown as one.
     let run: [ItemBox]
     @State private var open = false
+    /// The words don't fit in the closed row.
+    @State private var more = false
+
+    private static let lines = 3
+    /// A pause without words shorter than this has no row.
+    private static let pause = 10_000
 
     static func duration(_ run: [ItemBox]) -> Int { run.reduce(0) { $0 + ($1.item.durationMs ?? 0) } }
 
+    /// While it streams without words, the status line below already says "Thinking".
+    static func shows(_ run: [ItemBox]) -> Bool {
+        run.contains { !($0.item.text ?? "").isEmpty }
+            || run.last?.item.state != "streaming" && duration(run) >= pause
+    }
+
     private func joined(_ part: (ItemBox) -> String) -> String {
-        run.map(part).filter { !$0.isEmpty }.joined(separator: "\n\n")
+        run.map { part($0).trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }.joined(separator: "\n\n")
     }
 
     var body: some View {
         let streaming = run.last?.item.state == "streaming"
-        let text = joined { $0.item.text ?? "" }
-        VStack(alignment: .leading, spacing: 8) {
+        // A quiet line, not an answer: the marks of code and bold only get in the way.
+        let text = joined { streaming ? $0.visibleText : $0.item.text ?? "" }
+            .replacingOccurrences(of: "`", with: "").replacingOccurrences(of: "**", with: "")
+        if text.isEmpty {
             if !streaming {
+                HStack(spacing: 8) {
+                    icon
+                    Text("Thought for " + formatDuration(Self.duration(run))).font(.ui(14, .medium))
+                }
+                .foregroundStyle(Theme.muted)
+            }
+        } else {
             Button {
-                guard !text.isEmpty else { return }
+                guard more || open else { return }
                 Haptics.tap()
                 withAnimation(.spring(response: 0.35, dampingFraction: 0.86)) { open.toggle() }
             } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "sparkle").font(.ui(12))
-                    Text(streaming ? "Thinking" : "Thought for " + formatDuration(Self.duration(run)))
-                        .font(.ui(14, .medium))
-                        .shimmer(streaming)
-                    if !text.isEmpty {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    icon
+                    words(text)
+                        .lineLimit(open ? nil : Self.lines)
+                        .background {
+                            // The same words unlimited, to know whether a tap has anything to open.
+                            ViewThatFits(in: .vertical) {
+                                words(text).hidden().onAppear { more = false }
+                                Color.clear.onAppear { more = true }
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if more || open {
                         Image(systemName: "chevron.right").font(.ui(10, .semibold))
                             .rotationEffect(.degrees(open ? 90 : 0))
                     }
                 }
                 .foregroundStyle(Theme.muted)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            }
-            if open || (streaming && !text.isEmpty) {
-                Text(streaming ? joined(\.visibleText) : text)
-                    .font(.ui(14.5))
-                    .lineSpacing(3)
-                    .foregroundStyle(Theme.muted)
-                    .lineLimit(streaming && !open ? 4 : nil)
-                    .padding(.leading, 12)
-                    .overlay(alignment: .leading) { Capsule().fill(Theme.line).frame(width: 2) }
-            }
+            .accessibilityIdentifier("thinking")
         }
+    }
+
+    private var icon: some View { Image(systemName: "sparkle").font(.ui(12)) }
+
+    private func words(_ text: String) -> some View {
+        Text(text).font(.ui(14.5)).lineSpacing(3).multilineTextAlignment(.leading)
     }
 }
 
@@ -1078,7 +1100,7 @@ struct AskCard: View {
 
     @ViewBuilder
     private func permission(pending: Bool) -> some View {
-        let info = ToolInfo(Item(id: item.id, kind: "tool", tool: item.tool, input: item.input))
+        let info = ToolInfo(Item(id: item.id, kind: "ask", tool: item.tool, input: item.input))
         // An OpenRouter chat's question comes from our gate (gate.go), with its reason in text.
         let openRouter = ModelInfo.isOpenRouter(chat.meta.model ?? "")
         let who = openRouter ? Models.label((chat.meta.model, chat.meta.modelId), list: store.models) : "Claude"

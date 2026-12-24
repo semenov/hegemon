@@ -266,6 +266,12 @@ func notifyWaiting(c *Chat, it *Item) {
 	body := strings.TrimSpace(it.Text)
 	if body == "" {
 		body = toolActivity(it.Tool, it.Input)
+		if cp := *it; it.Tool == "Bash" {
+			// A name made up from the command mustn't stand for what is being allowed.
+			if cp.Kind = "tool"; titleOf(&cp) != "" {
+				body = "Run a command"
+			}
+		}
 	}
 	notifyIf(true, pushNote{Chat: c.meta.ID, Title: c.name(), Body: "Waiting for you: " + body}, "Waiting for you")
 }

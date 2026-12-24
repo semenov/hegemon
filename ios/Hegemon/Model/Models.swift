@@ -77,6 +77,8 @@ struct Item: Codable, Identifiable, Equatable, Sendable {
     var toolId: String?
     var input: JSONValue?
     var inputRaw: String?
+    /// tool: a command's name made up from what it runs, when Claude gave it none (backend/command_title.go).
+    var title: String?
     var result: String?
     /// Pictures in a tool's result, kept on the Mac (fetched with `fullImage`).
     var pictures: Int?
@@ -98,7 +100,7 @@ struct Item: Codable, Identifiable, Equatable, Sendable {
     var todo: Todo?
 
     enum CodingKeys: String, CodingKey {
-        case id, kind, text, state, ts, images, files, secrets, from, chat, tool, input, result, pictures, parent, answer, error, summary, turns, bg, todo, session
+        case id, kind, title, text, state, ts, images, files, secrets, from, chat, tool, input, result, pictures, parent, answer, error, summary, turns, bg, todo, session
         case toolId = "tool_id", inputRaw = "input_raw", requestId = "request_id"
         case durationMs = "duration_ms", costUsd = "cost_usd"
     }

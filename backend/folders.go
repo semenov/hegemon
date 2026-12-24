@@ -207,15 +207,22 @@ func searched(name string, args []string) (paths []string, walks bool) {
 type shellCommand struct {
 	words []string
 	piped bool // reads another's output
+	// for the command's name in the app (command_title.go)
+	inner   bool   // in a $(...) or `...` of another
+	heredoc string // the here-document it reads
+	target  string // the file its output goes to
+	doc     int    // which here-document, from 1
 }
 
-// shellCommands splits a shell script into its simple commands, enough for homeSearch: quotes, $(...) and
+// shellCommands splits a shell script into its simple commands, enough for homeSearch and commandTitle: quotes, $(...) and
 // `...` (theirs come first), ~ and $HOME, here-documents and comments left out. What's quoted for
 // another machine (ssh host 'find /') stays one word of ssh's.
 func shellCommands(s string) (out []shellCommand) {
 	var words []string
 	var word strings.Builder
 	var docs []string // here-documents that begin after this line
+	var bodies []string
+	target, doc := "", 0
 	inWord, piped := false, false
 	endWord := func() {
 		if inWord {
@@ -226,11 +233,24 @@ func shellCommands(s string) (out []shellCommand) {
 	}
 	endCommand := func(pipe bool) {
 		endWord()
-		if len(words) > 0 {
-			out = append(out, shellCommand{words, piped})
+		if len(words) > 0 || target != "" {
+			out = append(out, shellCommand{words: words, piped: piped, target: target, doc: doc})
 		}
-		words, piped = nil, pipe
+		words, piped, target, doc = nil, pipe, "", 0
 	}
+	inner := func(s string) {
+		for _, c := range shellCommands(s) {
+			c.inner, c.doc = true, 0
+			out = append(out, c)
+		}
+	}
+	defer func() {
+		for i, c := range out {
+			if c.doc > 0 && c.doc <= len(bodies) {
+				out[i].heredoc = bodies[c.doc-1]
+			}
+		}
+	}()
 	// expand handles $ and ` at i, in and out of double quotes; returns where it ends.
 	expand := func(i int) int {
 		inWord = true
@@ -243,13 +263,13 @@ func shellCommands(s string) (out []shellCommand) {
 		}
 		if rest[0] == '`' {
 			if end := strings.IndexByte(rest[1:], '`'); end >= 0 {
-				out = append(out, shellCommands(rest[1:1+end])...)
+				inner(rest[1 : 1+end])
 				word.WriteString("$()")
 				return i + end + 2
 			}
 		} else if strings.HasPrefix(rest, "$(") {
 			end := closing(rest)
-			out = append(out, shellCommands(rest[2:end])...)
+			inner(rest[2:end])
 			word.WriteString("$()")
 			return min(i+end+1, len(s))
 		}
@@ -309,31 +329,43 @@ func shellCommands(s string) (out []shellCommand) {
 				i++
 			}
 			docs = append(docs, strings.Trim(s[start:i], `'"\`))
+			doc = len(bodies) + len(docs)
 		case ch == '>' || ch == '<': // where the output goes is no operand
+			into := ch == '>'
 			if inWord && durationRe.MatchString(word.String()) { // 2>
+				into = into && word.String() == "1"
 				word.Reset()
 				inWord = false
 			}
 			endWord()
+			into = into && !strings.HasPrefix(s[i:], ">&")
 			for i++; i < len(s) && strings.IndexByte(">&| \t", s[i]) >= 0; i++ {
 			}
 			if i < len(s) && s[i] == '(' { // <(...)
 				continue
 			}
+			start := i
 			for i < len(s) && strings.IndexByte(" \t\n;&|<>)", s[i]) < 0 {
 				i++
+			}
+			if into {
+				target = strings.Trim(s[start:i], `'"`)
 			}
 		case ch == '\n':
 			endCommand(false)
 			i++
 			for _, end := range docs {
+				start, stop := i, len(s)
 				for i < len(s) {
 					line, _, _ := strings.Cut(s[i:], "\n")
+					stop = i
 					i = min(i+len(line)+1, len(s))
 					if strings.TrimLeft(line, "\t") == end {
 						break
 					}
+					stop = i
 				}
+				bodies = append(bodies, s[start:max(start, stop)])
 			}
 			docs = nil
 		case ch == '|':
@@ -343,6 +375,11 @@ func shellCommands(s string) (out []shellCommand) {
 			if !pipe || i < len(s) && s[i] == '&' {
 				i++
 			}
+		case inWord && strings.HasPrefix(s[i:], "()"): // name() {
+			endWord()
+			words = append(words, "()")
+			endCommand(false)
+			i += 2
 		case ch == ';' || ch == '&' || ch == '(' || ch == ')':
 			endCommand(false)
 			i++

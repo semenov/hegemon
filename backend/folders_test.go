@@ -91,6 +91,8 @@ func TestPromptNotes(t *testing.T) {
 		{ChatMeta{PromptRev: 0, Project: "one"}, []string{folders, work, place, blocks}, nil},
 		{ChatMeta{PromptRev: 4, Project: "one"}, []string{folders, work}, []string{place, blocks}},
 		{ChatMeta{PromptRev: 6, Project: "one"}, []string{folders}, []string{work, place, blocks}},
+		{ChatMeta{PromptRev: 7, Project: "one"}, []string{"Commands in the app"}, []string{folders, work, place, blocks}},
+		{ChatMeta{PromptRev: 7, Of: "a"}, []string{"Commands in the app"}, []string{folders, work, place, blocks}},
 		{ChatMeta{PromptRev: 4, Idea: true}, []string{folders}, []string{work, place, blocks}},
 		{ChatMeta{PromptRev: 0, Of: "a"}, []string{folders}, []string{work, place, blocks}},
 	} {

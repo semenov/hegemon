@@ -5,6 +5,8 @@ struct ToolInfo {
     let icon: String
     let title: String
     let detail: String?
+    /// The title is the command itself.
+    private(set) var code = false
 
     init(_ item: Item) {
         let input = item.input ?? PartialJSON.object(item.inputRaw)
@@ -13,9 +15,23 @@ struct ToolInfo {
         switch item.tool ?? "" {
         case "Bash":
             icon = "terminal"
-            let d = str("description")
-            title = d.isEmpty ? "Run a command" : d
-            detail = str("command").isEmpty ? nil : str("command")
+            // Its description, which Claude may leave out; then a name the Mac made up from the
+            // command; then the command itself.
+            let d = str("description"), command = Self.core(str("command"))
+            if !d.isEmpty {
+                title = d
+            } else if item.state == "streaming" {
+                title = "Writing a command" // its name comes with its end
+            } else if let t = item.title, !t.isEmpty {
+                title = t
+            } else if item.kind == "tool", !command.isEmpty {
+                title = String(command.prefix { $0 != "\n" }.prefix(90))
+                code = true
+            } else {
+                title = "Run a command"
+            }
+            // A question about a command shows all of it.
+            detail = item.kind != "tool" ? str("command") : command.isEmpty || code ? nil : command
         case "Read":
             icon = "doc.text"
             title = "Read " + file(str("file_path"))
@@ -74,6 +90,23 @@ struct ToolInfo {
             title = name.hasPrefix("mcp__") ? name.split(separator: "__").dropFirst().joined(separator: " · ") : name
             detail = nil
         }
+    }
+
+    /// The command without what it always starts with: comments, `cd` to the project. The whole of it is
+    /// a tap away.
+    static func core(_ command: String) -> String {
+        var s = Substring(command)
+        while true {
+            s = s.drop { $0.isWhitespace || $0 == ";" }
+            if s.hasPrefix("#") {
+                s = s.drop { $0 != "\n" }
+            } else if s.hasPrefix("cd "), let end = s.firstIndex(where: { "\n;&".contains($0) }), !s[..<end].contains("(") {
+                s = s[end...].drop { $0 == "&" }
+            } else {
+                break
+            }
+        }
+        return s.isEmpty ? command : String(s)
     }
 
     /// "path · 180 lines", or the count alone while the text streams in.
@@ -152,8 +185,9 @@ struct ToolCard: View {
                     .frame(width: 30, height: 30)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(info.title)
-                            .font(.ui(15, .medium))
+                            .font(info.code ? .code(13) : .ui(15, .medium))
                             .foregroundStyle(Theme.text)
+                            .lineLimit(info.code ? 2 : nil)
                             .fixedSize(horizontal: false, vertical: true)
                         if let d = info.detail, !d.isEmpty {
                             Text(d)

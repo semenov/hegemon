@@ -76,7 +76,7 @@ until `hegemon install` registered the job again. The script now does that itsel
 it until the next install).
 
 The backend's tests take minutes one after another; each has a state folder of its own, so they can be split over processes:
-`go test -c -o /tmp/hegtest .`, then `/tmp/hegtest -test.run '^(TestA|TestB)$'` for each part at once, from `backend/` (4 parts; also with `-race`).
+`go test -c -o /tmp/heg.test .` (a name without `.test` fails `TestLanguage`: `claudeSettings`), then `/tmp/heg.test -test.run '^(TestA|TestB)$'` for each part at once, from `backend/` (4 parts; also with `-race`).
 
 UI tests of tasks with real Claude want a git project whose queue isn't held: `Tasks/testWorkInChat`, `AutoModeTests/testAuto` (nothing
 waiting in its list). `Tasks/testTasks` holds the queue itself. To put the keyboard away drag, don't tap: a tap opens a card, even one a little beside it.
@@ -100,6 +100,7 @@ finds your own shell, the kill fails, and two servers on one state answer "no su
 that `claude` waits for a file, then prints one line, `{"type":"result","subtype":"success","is_error":false,"result":"ok","session_id":"s"}`, and
 sleeps on; when `running-finish` appears in `TOWER_SHOTS`, run `hegemon task done` and make the file (the task closes 20 s later). From a Claude
 session `hegemon task ...` goes to the real server whatever `TOWER_STATE` says: set `HEGEMON_SOCKET=$S/state/local.sock` and `HEGEMON_CHAT=<the room>`.
+`StepNames/testChat` wants a chat whose last screen has a long thinking row (a copy of a real room's items does), `testSession` a running task.
 `AsideTasks` (several at once) wants the same with, in the tasks' files, `"go": true` for hgm-uuzmj6, `"go": true, "readonly": true` for hgm-xtz35c and for
 a new hgm-aa22bb titled "Why the list jumps", and a new hgm-cc33dd, "Compare speech models", only `readonly`. hgm-xtz35c shows "Goes on later": its
 staged file can't be fetched. An older server for the app: `git archive <commit> backend | tar x -C <dir>`, build there, a scratch state of its own.

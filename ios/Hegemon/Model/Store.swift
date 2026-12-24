@@ -656,14 +656,15 @@ final class ChatModel: Identifiable {
 
     /// Top-level items (a subagent's tool calls show inside its card). Thinking that comes as
     /// several blocks in a row (Claude Code sends the time first, then the text at once) is one
-    /// row: only its first block is listed, and `thinkingRun` gathers the rest.
+    /// row: only its first block is listed, and `thinkingRun` gathers the rest. Thinking with nothing
+    /// to say isn't there at all, so the steps around it stay together.
     var visible: [ItemBox] {
         var out: [ItemBox] = []
         for b in boxes where b.item.parent == nil {
             if b.item.kind == "thinking", out.last?.item.kind == "thinking" { continue }
             out.append(b)
         }
-        return out
+        return out.filter { $0.item.kind != "thinking" || ThinkingRow.shows(thinkingRun($0)) }
     }
 
     /// Pictures as sent, fetched from the Mac when one is opened (the chat has thumbnails).

@@ -39,6 +39,7 @@ type Item struct {
 	ToolID   string          `json:"tool_id,omitempty"`
 	Input    json.RawMessage `json:"input,omitempty"`
 	InputRaw string          `json:"input_raw,omitempty"` // partial JSON while it streams
+	Title    string          `json:"title,omitempty"`     // a command's name when Claude gave it none (command_title.go)
 	Result   string          `json:"result,omitempty"`
 	Pictures int             `json:"pictures,omitempty"` // in the result, kept as images/<chat>/<item>-<n>
 	Parent   string          `json:"parent,omitempty"`   // tool_use id of the subagent this belongs to
@@ -291,6 +292,7 @@ func (c *Chat) restore(items []*Item) {
 		}
 	}
 	for i, it := range items {
+		it.Title = titleOf(it) // again each time: the names get better
 		// Whatever was in flight when tower stopped is over now.
 		switch {
 		case it.Kind == "user" && it.State == "queued" && i < answered:
@@ -458,6 +460,7 @@ func (c *Chat) put(it *Item) {
 	if it.TS.IsZero() {
 		it.TS = time.Now()
 	}
+	it.Title = titleOf(it)
 	if i, ok := c.index[it.ID]; ok {
 		c.items[i] = it
 	} else {
