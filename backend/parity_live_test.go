@@ -1048,7 +1048,7 @@ var parityProbes = []struct {
 		x.ask(c, "Теперь продолжение той же задачи: добавь в этот раздел строку «Ставка 20%».")
 		x.tasksOver(c, 10*time.Minute)
 		_, done := x.tasks(c)
-		same := len(done) == 2 && done[0].Room == done[1].Room
+		same := len(done) > 1 && slices.ContainsFunc(done[1:], func(t Todo) bool { return t.Room == done[0].Room }) // a bug found on the way may be there too
 		x.check(same || len(done) == 1 && has(x.sh(dir, "cat README.md"), "20"), "a follow-up goes on in the same session", fmt.Sprintf("%d done, same room: %v", len(done), same))
 		x.ask(c, "Разберись, ничего не меняя в файлах, какие функции в app.py не покрыты тестами: сделай это отдельной задачей.")
 		x.tasksOver(c, 10*time.Minute)
