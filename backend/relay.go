@@ -356,6 +356,9 @@ func (m *macMux) serveRequest(ch uint32, pc *phoneChannel, plain []byte) {
 			log.Printf("reply %s %s: %v", req.Method, req.Path, err)
 		}
 	}
+	serving.RLock() // until it's answered; for good once the server is stopping (update.go)
+	defer serving.RUnlock()
+	noteUser(req)
 	if os.Getenv("TOWER_DEBUG") != "" {
 		log.Printf("req %d %s %s", req.ID, req.Method, req.Path)
 	}

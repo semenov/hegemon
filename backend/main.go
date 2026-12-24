@@ -62,6 +62,10 @@ func main() {
 		err = cmdTask(os.Args[2:])
 	case "use":
 		err = cmdUse(os.Args[2:])
+	case "trial": // a new version, tried by the running server (update.go)
+		err = cmdTrial()
+	case "revive":
+		err = cmdRevive(os.Args[2:])
 	case "guard": // Claude Code runs it before a command (folders.go)
 		guardHook(os.Stdin, os.Stdout)
 	case "push-test":
@@ -114,6 +118,7 @@ func serve() {
 	go autoLoop()
 	go watchBackground()
 	go modelsLoop()
+	go updateLoop()
 	if useGiga() && os.Getenv("TOWER_STATE") == "" { // so the first dictation doesn't wait for the model; a scratch server loads it when asked
 		go ensureGiga()
 	}
@@ -210,9 +215,8 @@ func install() error {
 	uid := strconv.Itoa(os.Getuid())
 	exec.Command("launchctl", "bootout", "gui/"+uid+"/"+oldAgentLabel).Run()
 	os.Remove(filepath.Join(homeDir, "Library", "LaunchAgents", oldAgentLabel+".plist"))
-	exec.Command("launchctl", "bootout", "gui/"+uid+"/"+agentLabel).Run()
-	if out, err := exec.Command("launchctl", "bootstrap", "gui/"+uid, agentPath()).CombinedOutput(); err != nil {
-		return fmt.Errorf("launchctl: %v %s", err, out)
+	if err := register(agentLabel, agentPath()); err != nil {
+		return err
 	}
 	fmt.Println("✓ hegemon serve runs in the background now, and at login. Log: " + logPath)
 	return nil

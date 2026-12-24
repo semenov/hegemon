@@ -288,6 +288,10 @@ func limitHit() (time.Time, bool) {
 // autoStep does the next thing for each task being done, then starts what can start. With no chat's
 // lock held.
 func (c *Chat) autoStep() {
+	if !serving.TryRLock() { // the server is stopping: after the start (update.go)
+		return
+	}
+	defer serving.RUnlock()
 	c.autoMu.Lock() // one at a time: it lets go of c.mu to send
 	defer c.autoMu.Unlock()
 	c.mu.Lock()
@@ -401,14 +405,20 @@ func (c *Chat) stepJob(id string) {
 
 // startNext starts a task, if one may start now; true if it did: there may be room for another.
 func (c *Chat) startNext() bool {
+	hold := holdTasks() // the server is about to go over to a new version; not for what the user asked for
 	c.mu.Lock()
 	if c.deleted || c.isRoom() || restarting.Load() {
 		c.mu.Unlock()
 		return false
 	}
-	id := c.startable(true)
-	if id == "" {
-		id = c.startable(false)
+	id := ""
+	for _, aside := range []bool{true, false} {
+		if id = c.startable(aside); id != "" && hold && !c.todos[c.todoAt(id)].asked() {
+			id = ""
+		}
+		if id != "" {
+			break
+		}
 	}
 	c.mu.Unlock()
 	if id == "" {

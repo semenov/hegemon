@@ -24,7 +24,7 @@ button that opens the app.
 ## Setup
 
 ```sh
-make install         # builds ~/.local/bin/hegemon, and tower as a link to it (a running service keeps its copy until restarted)
+make install         # builds ~/.local/bin/hegemon, and tower as a link to it (a running service goes over to it by itself once idle)
 hegemon install      # runs `hegemon serve` now and at login (LaunchAgent); log: ~/Library/Logs/hegemon.log
 hegemon pair         # QR code / hegemon:// link for the app
 ```

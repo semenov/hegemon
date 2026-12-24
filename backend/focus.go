@@ -194,6 +194,8 @@ func serveLocal(path string) {
 			if json.NewDecoder(io.LimitReader(conn, 1<<20)).Decode(&r) != nil {
 				return
 			}
+			serving.RLock() // update.go
+			defer serving.RUnlock()
 			var a localReply
 			out, err := handleLocal(r)
 			if a.Out = out; err != nil {

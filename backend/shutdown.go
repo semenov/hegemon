@@ -4,6 +4,7 @@ import (
 	"log"
 	"os"
 	"os/signal"
+	"sync"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -17,6 +18,8 @@ import (
 // SIGTERM or SIGINT (launchctl kickstart -k, Ctrl-C): save every chat now, stop the Claudes, exit.
 // SIGUSR1 (tools/restart-serve.sh): the same once no chat has been busy for a few seconds (at
 // most restartWait), then launchd starts it again (KeepAlive).
+//
+// Onto a new version it restarts by itself, once nothing at all is at work (update.go).
 
 const restartWait = 10 * time.Minute
 
@@ -44,10 +47,10 @@ func handleSignals() {
 // waitIdle returns once no chat has been busy for 3 s in a row, or after restartWait.
 func waitIdle() {
 	log.Printf("restart asked: waiting for the chats to be idle")
-	restarting.Store(true)
 	deadline := time.Now().Add(restartWait)
 	quiet := 0
 	for time.Now().Before(deadline) && quiet < 3 {
+		restarting.Store(true)
 		busy := false
 		for _, c := range append(allChats(), openRooms()...) {
 			c.mu.Lock()
@@ -65,7 +68,10 @@ func waitIdle() {
 	}
 }
 
+var stopping sync.Mutex // the first to stop the server does it
+
 func shutdown(why string) {
+	stopping.Lock()
 	log.Printf("stopping (%s): saving chats", why)
 	var procs []*claudeProc
 	for _, c := range append(allChats(), openRooms()...) {

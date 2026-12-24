@@ -1,4 +1,6 @@
 #!/bin/sh
+# For when the user doesn't want to wait: onto a new version the server restarts by itself once nothing
+# is at work (docs/restart.md).
 # Restarts the real `hegemon serve` without losing anything: it gets SIGUSR1, waits until no chat
 # has been busy for a few seconds (at most 10 minutes), saves the chats, stops the Claudes and
 # exits; launchd (KeepAlive) starts it again. Sessions from the phone are its children, so run

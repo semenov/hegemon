@@ -217,8 +217,25 @@ func chatsDir() string { return filepath.Join(stateDir, "chats") }
 // Deleted chats move here, out of the list; nothing of theirs is removed from the Mac.
 func deletedDir() string { return filepath.Join(chatsDir(), "deleted") }
 
-// loadChats reads saved chats at startup. Nothing runs until a message is sent.
+// loadChats reads saved chats at startup, and brings what older versions left up to date. Nothing runs
+// until a message is sent.
 func loadChats() {
+	readChats()
+	moveIdeasToSketches()
+	renameOldIdeas()
+	renameRandomSketches()
+	migrateFolderState()
+	backfillCompacts()
+	backfillFresh()
+	backfillSessions()
+	backfillRead()
+	fixTurnCosts()
+	fixResumedCosts()
+	log.Printf("loaded %d chats", len(chats))
+}
+
+// readChats only reads them: a new version is tried with it (update.go).
+func readChats() {
 	loadLimits()
 	os.MkdirAll(chatsDir(), 0o755)
 	files, _ := filepath.Glob(filepath.Join(chatsDir(), "*.json"))
@@ -262,17 +279,6 @@ func loadChats() {
 			c.meta.ContextWindow = knownWindow(c.meta.ModelID)
 		}
 	}
-	moveIdeasToSketches()
-	renameOldIdeas()
-	renameRandomSketches()
-	migrateFolderState()
-	backfillCompacts()
-	backfillFresh()
-	backfillSessions()
-	backfillRead()
-	fixTurnCosts()
-	fixResumedCosts()
-	log.Printf("loaded %d chats", len(chats))
 }
 
 // restore gives the chat its saved items: whatever was in flight when the server stopped is over.

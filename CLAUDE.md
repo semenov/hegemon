@@ -23,13 +23,14 @@ changing anything in it**, and search `docs/` when something looks odd: it may b
 - `docs/dictation.md`: steno (GigaAM), Whisper, the voice gate, how the text is typed in, voice ideas.
 - `docs/secrets-push.md`: secrets from the phone; push notifications.
 - `docs/mac-permissions.md`: macOS's questions about Photos, Documents...: the command's signature, what agents are told, the hook that stops searches of `~`.
+- `docs/restart.md`: how the server restarts by itself onto a new version, what it waits for, how to try that.
 - `docs/credentials.md`: signing, app ids, keys and where they live.
 - `docs/history.md`: the rename from Tower.
 
 A few that are easy to break without knowing:
 
 - Don't list or search `~/Desktop`, `~/Documents`, `~/Downloads`, Photos or all of `~`: macOS asks the user and the command hangs (`docs/mac-permissions.md`).
-- Never kill the real `hegemon serve`; restart it only when the user asks (below).
+- Never kill the real `hegemon serve`; it goes over to a new version by itself (below).
 - Dictation stays on this Mac, for free: no paid speech services, in tests either (`docs/dictation.md`).
 - Changing what's appended to Claude's system prompt doesn't reach chats already going: raise `promptRev` (`docs/chat-ui.md`, Quick replies).
 - Keyboard, composer and scroll animations were tuned frame by frame: read `docs/chat-ui.md` first.
@@ -56,8 +57,10 @@ New notes go to the topic's file, not here; here only what every session needs.
   (KeepAlive, at login; PATH taken from the installing shell, so Claude's tools find node, cargo),
   log `~/Library/Logs/hegemon.log`, config `~/.config/hegemon`, state `~/Library/Application
   Support/hegemon`, projects `~/Dev`. Never kill it on your
-  own (sessions from the phone are its children, this one too); after a backend change run
-  `make install`, and when the user asks for a restart, run `tools/restart-serve.sh` detached: it
+  own (sessions from the phone are its children, this one too). After a backend change run
+  `make install`, only of finished, committed work: the server restarts onto it by itself once no chat
+  and no task is at work (`docs/restart.md`). Don't ask the user for a restart: write that it starts
+  working by itself. Only when they don't want to wait, run `tools/restart-serve.sh` detached: it
   sends SIGUSR1, and the server waits until no chat has been busy for 3 s (at most 10 minutes),
   saves every chat, ends the Claudes and exits; launchd starts it again (`backend/shutdown.go`).
   SIGTERM saves and ends them at once. Before Dec 18 the script killed it after a fixed 30 s: a
