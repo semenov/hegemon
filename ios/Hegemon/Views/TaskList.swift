@@ -342,6 +342,7 @@ private struct TaskDetails: View {
                     if t.work?.session == true {
                         SessionRow(task: t, later: later(t)) { if let toSession { toSession() } else { inSession = true } }
                     }
+                    if let keys = t.with, !keys.isEmpty { TogetherTasks(chat: chat, keys: keys) }
                     if t.status == .needsYou || t.status == .done { worked(t) } else { words(t) }
                     if t.status == .new, !apart, let on = t.auto, t.go != true, t.answer == nil { auto(on) }
                     if t.status == .new, !locked, let m = t.model, !codex.isEmpty { doer(t, m) }
@@ -567,7 +568,7 @@ private struct TaskDetails: View {
                 if changeable { Button(tr("Change", "Изменить"), systemImage: "pencil") { change() } }
             }
             if t.running == true, let room = t.room {
-                Button(tr("Stop \(t.agent)", "Остановить \(t.agent)"), systemImage: "stop.fill") { run { await chat.stopTodo(room: room) } }
+                Button(chat.stopTitle(t), systemImage: "stop.fill") { run { await chat.stopTodo(room: room) } }
             }
             if let k = t.key {
                 Button(tr("Copy \(k)", "Скопировать номер"), systemImage: "doc.on.doc") { UIPasteboard.general.string = k; Haptics.done() }

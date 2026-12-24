@@ -45,11 +45,11 @@ func (c *Chat) full(aside bool) bool {
 // aside: it's done beside the queue.
 func (t Todo) aside() bool { return t.ReadOnly && canGuard() }
 
-// doing is how many tasks are being done, aside or in the queue. Caller holds c.mu.
+// doing is how many sessions do tasks, aside or in the queue. Caller holds c.mu.
 func (c *Chat) doing(aside bool) int {
 	n := 0
 	for _, j := range c.auto().Jobs {
-		if j.Aside == aside {
+		if j.Aside == aside && j.Lead == "" { // several in one session are one
 			n++
 		}
 	}
@@ -306,18 +306,20 @@ func (c *Chat) openPlace(r *Chat, t Todo, j Job) (*workplace, error) {
 				o.endRoom(func(p *claudeProc) bool { return p.copy != j.Copy })
 			}
 		}
-		p, err := openCopy(main, j.Copy, t.Key)
+		p, err := openCopy(main, j.Copy, t.branch())
 		if err != nil {
 			return nil, err
 		}
 		if w = &p; p.Base != j.Base {
 			c.mu.Lock()
-			c.setJob(t.ID, func(j *Job) { j.Base = p.Base })
+			for _, id := range c.together(t.ID) {
+				c.setJob(id, func(j *Job) { j.Base = p.Base })
+			}
 			c.mu.Unlock()
 		}
 	} else if !j.Aside {
 		var err error
-		if w, err = leaveCopies(main, t.Key); err != nil {
+		if w, err = leaveCopies(main, t.branch()); err != nil {
 			return nil, err
 		}
 	}

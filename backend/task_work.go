@@ -91,6 +91,7 @@ func (c *Chat) finishTask(id, result string) {
 	t := c.todos[i]
 	t.Running, t.Skipped, t.Failed, t.Replies, t.Answer = false, "", false, nil, ""
 	t.Result, t.Done = result, time.Now().UnixMilli()
+	t.Group = ""
 	t.event(evDone, result)
 	t.runEnd(c.projectDir(), "done", c.sessionOf(&t))
 	next := c.chain(i)
@@ -148,12 +149,12 @@ func answerTodo(id string, body json.RawMessage) (int, any) {
 		return 404, errBody("No such task")
 	case c.todos[i].Running: // into the work under way
 		r := getChat(c.todos[i].Room)
-		if r == nil || c.opening == in.ID {
+		if r == nil || c.openingOf(in.ID) {
 			return 409, errBody(justStarting)
 		}
 		c.todos[i].event(evAnswered, said)
 		c.todosChanged()
-		return r.send(messageIn{Text: in.Text, note: userNote, noLong: true})
+		return r.send(messageIn{Text: in.Text, note: c.aboutTask(in.ID, userNote), noLong: true})
 	case c.todos[i].Answer == in.Text: // the same request again, its answer lost
 		return 200, map[string]bool{"ok": true}
 	case c.todos[i].Answer != "":
@@ -182,7 +183,16 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 	switch how {
 	case "skip": // sessions started before there was "blocked"
 		how = "blocked"
-	case "done", "blocked", "stop", "step", "add":
+	case "done", "blocked", "stop", "step", "add", "leave":
+	case "take":
+		return c.takeTasks(r, strings.Fields(req.Key))
+	case "show":
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		if t := c.findTask(req.Key); t != nil {
+			return showTask(t), nil
+		}
+		return "", fmt.Errorf("no task %q in this project (`hegemon task list`)", req.Key)
 	case "list": // two at once found the same bug, and each added a task for it
 		c.mu.Lock()
 		defer c.mu.Unlock()
@@ -196,12 +206,25 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 		}
 		return c.landTask(id)
 	default:
-		return "", errors.New("in a task's own session there are only merge, land, done, blocked, stop, step, add and list")
+		return "", errors.New("in a task's own session there are only take, leave, merge, land, done, blocked, stop, step, add, show and list")
 	}
 	r.mu.Lock()
 	id, bg := r.meta.Task, len(r.state.Background)
 	r.mu.Unlock()
 	c.mu.Lock()
+	if how != "add" && how != "step" && (how != "stop" || req.Key != "") || how == "step" && req.Key != "" {
+		var err error
+		if id, err = c.which(id, req.Key); err != nil {
+			c.mu.Unlock()
+			return "", err
+		}
+	}
+	if how == "leave" {
+		defer c.mu.Unlock()
+		return c.leaveTask(id)
+	}
+	last := len(c.together(id)) < 2 // the session ends with this report
+	unlanded := []string(nil)
 	dir, t := c.projectDir(), Todo{}
 	if _, on := c.auto().job(id); on {
 		if i := c.todoAt(id); i >= 0 {
@@ -209,18 +232,32 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 		}
 	}
 	w, copied := c.workplaceOf(id)
+	if copied && !last {
+		unlanded = c.ownCommits(t)
+	}
 	c.mu.Unlock()
-	if copied && how == "done" {
+	if len(unlanded) > 0 && how == "done" {
+		return "", fmt.Errorf("commits of %s aren't in %s yet (%s): hegemon task merge, then hegemon task land; then report", t.Key, w.Base, strings.Join(unlanded, ", "))
+	}
+	if copied && how == "blocked" && !last {
+		if gitBranch(w.Dir) != w.Branch || underWay(w.Dir) != "" {
+			return "", fmt.Errorf("commit the unfinished work of %s to its branch and put %s back on %s for the other tasks; then report", t.Key, w.Dir, w.Branch)
+		}
+	}
+	if copied && how == "done" && last {
 		if err := notLanded(w); err != nil {
 			return "", fmt.Errorf("the task isn't in %s yet: %v. Commit, then hegemon task merge, then hegemon task land; then report", w.Base, err)
 		}
 	}
-	if copied && how == "blocked" {
+	if copied && how == "blocked" && last {
 		if op := underWay(w.Dir); op != "" {
 			return "", fmt.Errorf("a %s is under way in %s: finish it or undo it (git %s --abort), then report", op, w.Dir, op)
 		}
 		if dirty, _ := git(w.Dir, "status", "--porcelain"); dirty != "" {
-			return "", fmt.Errorf("commit the unfinished work on %s first (this copy is given to the next task), or remove what isn't needed; then report:\n%s", w.Branch, clip(dirty, 800))
+			return "", fmt.Errorf("commit the unfinished work on %s first (this copy is given to the next task), or remove what isn't needed; then report:\n%s", t.Key, clip(dirty, 800))
+		}
+		if t.Group != "" && aheadOf(w.Dir, w.Base) > 0 && gitBranch(w.Dir) == w.Branch && gitOK(w.Main, "rev-parse", "-q", "--verify", "refs/heads/"+t.Key) {
+			return "", fmt.Errorf("%s has commits that aren't in %s: merge what's finished, and bring the unfinished to %s; then report", w.Branch, w.Base, t.Key)
 		}
 	}
 	if how == "stop" && t.ReadOnly {
@@ -248,15 +285,27 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 		return "This task isn't being done now: there's nothing to report on.", nil
 	}
 	if how == "step" {
-		c.todos[i].event(evStep, clip(oneLine(req.Text), 300))
+		ids := []string{id}
+		if req.Key == "" { // for all that the session does
+			ids = c.together(id)
+		}
+		for _, id := range ids {
+			c.todos[c.todoAt(id)].event(evStep, clip(oneLine(req.Text), 300))
+		}
 		c.todosChanged()
 		return "Logged. Go on.", nil
 	}
-	if bg > 0 {
+	if last = len(c.together(id)) < 2; bg > 0 && (last || how == "stop") {
 		return "", fmt.Errorf("%d background task(s) of this session still run, and it closes after the report: wait for them, or stop what isn't needed, then report", bg)
 	}
 	if isCX(c.todos[i].Model) {
 		req.Text = cxShown(req.Text, false)
+	}
+	if !last && how != "stop" {
+		return c.reportOne(r, id, how, clipReport(req.Text, maxReport)), nil
+	}
+	if how == "stop" {
+		c.passLeadTo(r, id) // it's said by the one named
 	}
 	c.setJob(id, func(j *Job) { j.Report, j.Said = how, clipReport(req.Text, maxReport) })
 	return "Noted. End your turn now with one short sentence.", nil
@@ -528,17 +577,32 @@ const taskUsage = `usage, the text on standard input:
   hegemon task list
   in the project's chat: hegemon task show <task>; hegemon task edit <task> [--title "<title>"], the whole new text;
     hegemon task answer <task>; hegemon task start <task>
-  in a task's own session: hegemon task done, blocked or stop; hegemon task step "<text>";
+  in a task's own session: hegemon task done, blocked or stop [<task>]; hegemon task step [<task>] "<text>";
+    hegemon task take <task>..., before the work begins, to do others along with it; hegemon task leave <task>;
     in a copy of the project: hegemon task merge, then hegemon task land`
+
+func isKey(s string) bool { return keyRe.FindString(s) == s && s != "" }
 
 func cmdTask(args []string) error {
 	r := localRequest{Cmd: "task"}
 	if len(args) == 0 {
 		return errors.New(taskUsage)
 	}
-	r.To, args = args[0], args[1:]
+	if r.To = args[0]; slices.Contains([]string{"help", "--help", "-h"}, args[len(args)-1]) { // not a step of that name
+		fmt.Println(taskUsage)
+		return nil
+	}
+	args = args[1:]
 	stdin := true
 	switch {
+	case r.To == "step" && len(args) > 1 && isKey(args[0]):
+		r.Key, r.Text, stdin = strings.ToLower(args[0]), strings.Join(args[1:], " "), false
+	case r.To == "take" && len(args) > 0:
+		r.Key, stdin = strings.Join(args, " "), false
+	case r.To == "leave" && len(args) == 1:
+		r.Key, stdin = args[0], false
+	case (r.To == "done" || r.To == "blocked" || r.To == "stop") && len(args) == 1:
+		r.Key = args[0]
 	case r.To == "step" && len(args) > 0:
 		r.Text, stdin = strings.Join(args, " "), false
 	case (r.To == "list" || r.To == "merge" || r.To == "land") && len(args) == 0:
@@ -576,7 +640,7 @@ func cmdTask(args []string) error {
 				return errors.New(taskUsage)
 			}
 		}
-	case len(args) > 0 || r.To == "step" || r.To == "start" || r.To == "answer" || r.To == "show" || r.To == "edit":
+	case len(args) > 0 || r.To == "take" || r.To == "leave" || r.To == "step" || r.To == "start" || r.To == "answer" || r.To == "show" || r.To == "edit":
 		return errors.New(taskUsage)
 	}
 	if stdin {
@@ -638,6 +702,9 @@ func allTasks() []TaskRow {
 // short is the task for a row: its texts clipped, nothing the row doesn't show.
 func (t Todo) short() Todo {
 	t.Text, t.Skipped, t.Result = clip(t.Text, 300), clipReport(t.Skipped, 600), clip(t.Result, 400)
+	if t.Runs != nil { // else forApp has done it
+		t.With = t.withKeys()
+	}
 	t.Steps = t.steps() // the last one: what it's at
 	t.Steps = t.Steps[max(0, len(t.Steps)-1):]
 	t.Events, t.Runs, t.Session, t.Brief, t.Thumb, t.Asked = nil, nil, nil, "", "", ""

@@ -281,6 +281,9 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
     /// It continues the task before it, in auto mode in the same session.
     var follows: Bool?
 
+    /// The keys of the tasks done in one session with it: small ones like it are taken along (backend/together.go).
+    var with: [String]?
+
     var engine: Engine { Engine(model ?? "") }
     /// Who does it, for "Stop …" and the like.
     var agent: String { engine.agent }

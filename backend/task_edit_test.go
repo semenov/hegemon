@@ -89,7 +89,7 @@ func TestEditTask(t *testing.T) {
 	i := r.c.todoAt(x.ID)
 	r.c.todos[i].Skipped, r.c.todos[i].Answer = "", "the warm one"
 	_, err := r.c.editTask(localRequest{Key: x.Key, Text: "make it cream"})
-	note := autoNote(r.c.todos[i], true, false, nil)
+	note := autoNote(r.c.todos[i], true, false, nil, "")
 	r.c.mu.Unlock()
 	if err != nil || !r.todo(x.ID).Changed || !strings.Contains(note, "make it cream") {
 		t.Fatal(err, note)

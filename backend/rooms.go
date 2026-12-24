@@ -176,6 +176,11 @@ func sayInRoom(r *Chat, in messageIn) (int, any) {
 	c.mu.Lock()
 	_, running := c.auto().job(task)
 	opening := c.opening == task
+	if i := c.todoAt(task); !running && (i < 0 || c.todos[i].Skipped == "") { // of several done there, the one that asks
+		if i := slices.IndexFunc(c.todos, func(t Todo) bool { return t.Room == r.meta.ID && t.Skipped != "" }); i >= 0 {
+			task = c.todos[i].ID
+		}
+	}
 	c.mu.Unlock()
 	if opening {
 		return 409, errBody(justStarting)
@@ -237,7 +242,7 @@ func (c *Chat) tasksText(n int) string {
 	for _, t := range c.todos {
 		switch {
 		case t.Running:
-			line("being done now"+reads(t)+byCodex(t)+c.mergeStage(t.ID), t, "")
+			line("being done now"+reads(t)+byCodex(t)+c.mergeStage(t.ID)+c.inSessionOf(t.ID), t, "")
 		case t.Skipped != "":
 			line("needs the user", t, theQuestion(t.Skipped))
 		case left >= n:

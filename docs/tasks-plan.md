@@ -57,6 +57,8 @@ The user: "let's think how to do it so that several tasks can work on a project 
    `docs/projects-list.md`, Two at once).
 3. More than two: later, if it proves useful (`maxTurns`; each copy of Hegemon takes about 1.3 GB, its simulator more).
 
+Small tasks about one place are done in one session (built Dec 24, `backend/together.go`; `docs/projects-list.md`, Several small tasks in one session).
+
 Turned down: several tasks in one folder without copies. They break each other's builds and commit each other's work.
 
 The id (the user, Dec 23): it must be found in any text, log or commit and be ours beyond doubt, typed on a keyboard,

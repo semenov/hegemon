@@ -526,7 +526,7 @@ func (c *Chat) workplaceOf(id string) (workplace, bool) {
 	if !on || i < 0 || j.Copy == 0 {
 		return workplace{}, false
 	}
-	return workplace{Main: c.mainDir(), Dir: copyDir(c.mainDir(), j.Copy), Copy: j.Copy, Base: j.Base, Branch: c.todos[i].Key}, true
+	return workplace{Main: c.mainDir(), Dir: copyDir(c.mainDir(), j.Copy), Copy: j.Copy, Base: j.Base, Branch: c.todos[i].branch()}, true
 }
 
 // The turn to merge (Job.Merge).
@@ -617,13 +617,12 @@ func (c *Chat) landTask(id string) (string, error) {
 		c.mu.Unlock()
 		return "Everything of yours is in " + w.Base + " already.", nil
 	}
+	tasks := commitTasks(w.Main, w.Base) // the last of them are these
 	log.Printf("chat %s: task %s: %d commits into %s", c.meta.ID[:8], w.Branch, len(commits), w.Base)
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if i := c.todoAt(id); i >= 0 {
-		t := &c.todos[i]
-		t.landed(commits)
-		t.event(evMerged, fmt.Sprintf("Merged into %s: %s", w.Base, plural(len(commits), "commit")))
+	if c.todoAt(id) >= 0 {
+		c.landedTogether(id, commits, tasks, w.Base)
 		c.todosChanged()
 	}
 	return fmt.Sprintf("Merged into %s: %s. This folder is now the same as %s: do from here what the project does with a finished change (push, install, deploy), if anything, then report.", w.Base, plural(len(commits), "commit"), w.Base), nil
@@ -788,7 +787,7 @@ Then end your turn.`
 
 // mergeStage is for the list the chats' Claudes get. Caller holds c.mu.
 func (c *Chat) mergeStage(id string) string {
-	switch j, _ := c.auto().job(id); j.Merge {
+	switch j, _ := c.auto().lead(id); j.Merge {
 	case mergeWaits:
 		return " (finished, waits for its turn to merge)"
 	case mergeNow:

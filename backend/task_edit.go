@@ -131,10 +131,10 @@ The user has changed the task you work on. The message below is its whole text a
 // task is only being got ready or is to be sent again, startTask does it. Caller holds c.mu.
 func (c *Chat) tellChanged(id string) error {
 	i := c.todoAt(id)
-	if i < 0 || !c.todos[i].Changed || !c.todos[i].Running || c.opening == id {
+	if i < 0 || !c.todos[i].Changed || !c.todos[i].Running || c.openingOf(id) {
 		return nil
 	}
-	if j, on := c.auto().job(id); !on || !j.Sent {
+	if j, on := c.auto().lead(id); !on || !j.Sent {
 		return nil
 	}
 	t := &c.todos[i]
@@ -145,7 +145,7 @@ func (c *Chat) tellChanged(id string) error {
 	}
 	if err == nil {
 		in := t.message(x)
-		in.ClientID, in.From, in.note, in.secretIDs = newUUID(), "Tasks", changedNote, nil
+		in.ClientID, in.From, in.note, in.secretIDs = newUUID(), "Tasks", c.aboutTask(id, changedNote), nil
 		if status, resp := r.send(in); status != 200 {
 			err = fmt.Errorf("%v", resp)
 			if e, ok := resp.(map[string]string); ok {

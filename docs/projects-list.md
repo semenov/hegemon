@@ -248,6 +248,29 @@
   - Tried with real Claude (Dec 24): two apart, two changing the same line (both changes kept), a question in the middle, SIGTERM in the middle
     of a merge. `TestCopy*`, `TestLand*`, `TestTwo*`, `TestAlone`, `TestUse`; `TwoTasks` in the simulator.
 
+- Several small tasks in one session (`backend/together.go`, Dec 24; the user: take a few small ones like it at once, "so we see the progress of each,
+  and both are in progress, or both done". Adding small things as points of one common task was turned down: each is to be seen apart). The rest is ours:
+  - A session that starts gets what waits on the list (`offer`: ID, title, 300 characters, 12 at most) and may take along those both small and about the
+    same place: `hegemon task take <ID>...`, 4 tasks in all (`maxTogether`). "Small and alike" alone wasn't enough: real Claude took an unrelated quick
+    one too, until the rule said that being small isn't enough. The size is its judgement; what the server refuses is in `cantTake`: by hand, `--after`,
+    read-only, alone, another model, begun before, with a secret, a command. Nor while the queue is held, or after the first commit or report
+    (`justBegun`). One that turns out large goes back: `hegemon task leave <ID>`.
+  - They share a room. One is its lead (`meta.Task`; its `Job` has the session's state), the others' jobs name it (`Job.Lead`); ask `Auto.lead` for errors,
+    waits and the merge, `together` for the IDs. `doing` counts sessions, not tasks.
+  - `done`, `blocked`, `step` take an ID. Without one a step goes to all, a report is refused while there are several. A report with others left ends
+    that task at once (`reportOne`), and the lead passes on (`passLead`); the last one ends with the turn, as always. So one with a question holds up nothing;
+    answered while the session still works, it waits for it (`held`) and goes on there.
+  - What ends the session is for all: Stop (the app says "Stop all 3 tasks"), errors, silence, a limit. They keep `Todo.Group`, and taking up one takes up the
+    others (`rejoin`), but not after Stop: then each waits for its own Start. A failure counts once and pushes once.
+  - Commits are told apart by their "Task:" line (`ofTask`, `TaskRun.With`); one that names none counts for all. A task's time is from its taking to its
+    report, so the times of such tasks overlap: don't add them up.
+  - In a copy (Two at once) they share the branch `<lead>-together`, merged once; a task's own branch stays free for its unfinished work. The last one
+    blocked with commits there gets that branch as its own (`keepBranch`).
+  - The app: `Todo.with` (keys): "In the same session" on the page, "+2 more" in the session's header, a small stack on the card.
+  - Measured with real Claude on a toy project with a 40 s install: two alike took 60 s together, and 54 s + 55 s apart (with an unrelated third 119 s against 166 s; one run each). What's saved is about one
+    session's reading, build and install for each one taken; in a real project more, as they're longer.
+  - `TestTogether*`; `TogetherTasks` in the simulator (docs/testing.md).
+
 - The queue and background work (Dec 24; the user: "a turn that came back doesn't mean the session is finished"):
   - In a task's session the queue waits while anything runs in the background, as before; the card and the page now say what and for how
     long (`Todo.background`, computed, never saved). If nothing is heard of it for 15 minutes after Claude's last word (then 30,
@@ -261,7 +284,7 @@
 - Work becomes tasks (`workPrompt` in `backend/tasks.go`; chats on Codex too, `docs/engines.md`, "Tasks from a chat on Codex"): in a project's chat Claude files what takes real work with
   `hegemon task add`, several unrelated things as several tasks, a follow-up with `--after`, "later, I'll start it" with `--by-hand`;
   a question, or a look that changes nothing, it answers. Pictures and files of the user's last message go with the task
-  (`attachLast`). Also `show <key>`, `edit <key>`, `answer <key>`, `start <key>`, `list`. In a task's session: `done`, `blocked`, `stop`, `step`, and `add` for a
+  (`attachLast`). Also `show <key>`, `edit <key>`, `answer <key>`, `start <key>`, `list`. In a task's session: `take`, `leave`, `show`, `done`, `blocked`, `stop`, `step`, and `add` for a
   bug found on the way (at most 10 waiting).
   - Claude in the chat didn't see the work, so a note with the tasks' states goes before the user's message when they changed
     (`tasksNote`, `meta.TasksTold`).

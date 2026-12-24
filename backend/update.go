@@ -143,7 +143,7 @@ func atWork() []work {
 				i := c.todoAt(j.Task)
 				// Waiting out a limit, or for its turn to merge, it isn't at work: it goes on after a
 				// restart just the same. Else it's between two turns.
-				if i < 0 || j.Until > now.UnixMilli() || j.Merge == mergeWaits || c.todos[i].Room != "" && !idle[c.todos[i].Room] && getChat(c.todos[i].Room) != nil {
+				if i < 0 || j.Lead != "" || j.Until > now.UnixMilli() || j.Merge == mergeWaits || c.todos[i].Room != "" && !idle[c.todos[i].Room] && getChat(c.todos[i].Room) != nil {
 					continue
 				}
 				add(workTask, "the task %s", c.todos[i].name())

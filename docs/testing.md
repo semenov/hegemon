@@ -109,6 +109,9 @@ staged file can't be fetched. An older server for the app: `git archive <commit>
 `TwoTasks` (two at once) wants `stage-tasks.py`, the sleeping `claude`, `projects/hegemon` a git repository with a commit, no pictures and files in
 hgm-xtz35c, and in hegemon's chat `auto`: `{"paused":true,"two":true,"jobs":[{"task":"T-uuzmj6","copy":1,"base":"main","merge":"now","merge_at":1},{"task":"T-xtz35c","copy":2,"base":"main","merge":"waits","merge_at":2}]}`.
 With an older server `TOWER_OLD=1`. `TestSend` with `TOWER_SEND_TWO=1` and `TOWER_SEND_CHAT` turns it on for a real project.
+`TogetherTasks` (several in one session) wants `stage-tasks.py`, the sleeping `claude`, `projects/hegemon` a git repository, `"go": true` for hgm-uuzmj6,
+hegemon's `auto` `{}` and two new `"auto": true` tasks, hgm-tt22bb and hgm-tt33cc; once it runs, `hegemon task take hgm-tt22bb hgm-tt33cc` from its room
+(`HEGEMON_SOCKET`, `HEGEMON_CHAT` as above). `TOWER_RU=1` for Russian.
 In iPad landscape `ListSearch` fails on its drag (it's over the open chat, not the list). `AllTasks/testAll` wants `stage-tasks.py` alone, nothing
 running; `ListSwipes` another archived project.
 `DoneHistory` wants `python3 tools/stage-days.py $S <days> [most a day]` after `stage-tasks.py` (420 days for `testSearch` and `testFar`, 2 for how it

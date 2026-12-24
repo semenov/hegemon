@@ -639,7 +639,7 @@ func (c *Chat) summary() Summary {
 			s.NeedYou++
 		}
 		if t.Running && !c.busy() && s.Status != "working" { // the row shows the project at work
-			if j, _ := c.auto().job(t.ID); j.Until < time.Now().UnixMilli() {
+			if j, _ := c.auto().lead(t.ID); j.Until < time.Now().UnixMilli() {
 				s.Status, s.Activity, s.ActivityRu = "working", t.name(), ifRussian(t.name(), t.nameRu())
 			}
 		}

@@ -108,6 +108,60 @@ struct SessionRow: View {
     }
 }
 
+/// The other tasks its session did, or does: each has a page of its own, and a tap opens it.
+struct TogetherTasks: View {
+    let chat: ChatModel
+    let keys: [String]
+    @Environment(\.taskLinks) private var links
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Text(tr("In the same session", "В той же сессии")).font(.ui(13.5, .medium)).foregroundStyle(Theme.muted)
+            VStack(spacing: 6) { ForEach(keys, id: \.self) { row($0) } }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("task.together")
+    }
+
+    private func row(_ key: String) -> some View {
+        let t = (chat.todos + chat.doneTodos).first { $0.key == key }
+        return Button { links?.tapped = key } label: {
+            HStack(spacing: 10) {
+                Image(systemName: t?.status.icon ?? "circle").font(.ui(12.5, .semibold)).foregroundStyle(t?.status.color ?? Theme.faint)
+                    .frame(width: 18)
+                    .accessibilityLabel(t?.stateName() ?? "") // the title needs the room
+                if let t {
+                    LinkedText(t.title ?? t.text, size: 15, links: false).foregroundStyle(Theme.text).lineLimit(1)
+                } else {
+                    TaskKey.label(key, size: 14)
+                }
+                Spacer(minLength: 6)
+                Image(systemName: "chevron.right").font(.ui(11, .medium)).foregroundStyle(Theme.faint)
+            }
+            .frame(minHeight: 24)
+            .pageCard()
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("task.together." + key)
+    }
+}
+
+extension ChatModel {
+    /// The tasks being done in this one's session now, itself among them.
+    func together(_ t: Todo) -> Int {
+        guard t.running == true, let room = t.room else { return 1 }
+        return max(1, todos.count { $0.running == true && $0.room == room })
+    }
+
+    /// Stop is for the session, so for all that it does.
+    func stopTitle(_ t: Todo) -> String {
+        let n = together(t)
+        return n > 1 ? tr("Stop all \(n) tasks", "Остановить все \(many(n, "задачу", "задачи", "задач"))") : tr("Stop \(t.agent)", "Остановить \(t.agent)")
+    }
+}
+
 extension View {
     /// What can be pressed on a task's page, flat as the tasks' cards.
     func pageCard() -> some View {
@@ -222,6 +276,10 @@ struct TaskSessionView: View {
                 if let t = todo {
                     Image(systemName: t.status.icon).font(.ui(9, .semibold)).accessibilityHidden(true)
                     Text(t.stateName(later: t.isLater(chat.meta.auto))).font(.ui(11, .medium))
+                    if chat.together(t) > 1 {
+                        Text(tr("+\(chat.together(t) - 1) more", "+ ещё \(chat.together(t) - 1)")).font(.ui(11)).foregroundStyle(Theme.muted)
+                            .accessibilityIdentifier("session.more")
+                    }
                     if let k = t.key {
                         Text("·").font(.ui(11)).foregroundStyle(Theme.muted)
                         TaskKey.label(k, size: 11.5)
@@ -256,7 +314,7 @@ struct TaskSessionView: View {
         Menu {
             Button(tr("About the task", "О задаче"), systemImage: "info.circle", action: openTask)
             if todo?.running == true, talk?.state.busy == true || todo?.merge == "waits" {
-                Button(tr("Stop \(todo?.agent ?? "Claude")", "Остановить \(todo?.agent ?? "Claude")"), systemImage: "stop.fill") { talk?.interrupt() }
+                Button(todo.map(chat.stopTitle) ?? "", systemImage: "stop.fill") { talk?.interrupt() }
             }
             if let k = todo?.key {
                 Button(tr("Copy \(k)", "Скопировать номер"), systemImage: "doc.on.doc") { UIPasteboard.general.string = k; Haptics.done() }

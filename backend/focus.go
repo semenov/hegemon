@@ -212,7 +212,7 @@ func handleLocal(r localRequest) (string, error) {
 	if c == nil {
 		return "", errors.New("no such chat")
 	}
-	if r.Text = strings.TrimSpace(r.Text); r.Text == "" && !slices.Contains([]string{"list", "show", "start", "merge", "land"}, r.To) {
+	if r.Text = strings.TrimSpace(r.Text); r.Text == "" && !slices.Contains([]string{"list", "show", "start", "merge", "land", "take", "leave"}, r.To) {
 		return "", errors.New("the task is empty")
 	}
 	if c.isRoom() {

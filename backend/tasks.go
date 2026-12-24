@@ -47,6 +47,7 @@ const (
 	evFailed   = "failed"   // what broke
 	evAnswered = "answered" // the user's word
 	evMerged   = "merged"   // its commits are in the project's main branch (copies.go)
+	evJoined   = "joined"   // done in one session with others: whose, or which (together.go)
 	evDone     = "done"     // the result
 	evReopened = "reopened" // more after it was done
 	evChat     = "chat"     // it left the list for the conversation, with no report expected
@@ -59,6 +60,7 @@ type TaskRun struct {
 	Session string     `json:"session,omitempty"`
 	How     string     `json:"how,omitempty"` // done, blocked, failed, stopped
 	Repos   []RepoMark `json:"repos,omitempty"`
+	With    []string   `json:"with,omitempty"` // the tasks done in the same session at once, by key (together.go)
 }
 
 // RepoMark is a git repository in the project's folder: where it was when the run began, and the
@@ -376,7 +378,7 @@ func (t Todo) steps() []TaskStep {
 
 // forApp is the task as the app's lists get it: the steps, not the whole timeline and runs.
 func (t Todo) forApp() Todo {
-	t.Work = t.work()
+	t.Work, t.With = t.work(), t.withKeys()
 	t.Steps, t.Runs, t.Session = t.steps(), nil, nil
 	ev := make([]TaskEvent, len(t.Events))
 	for i, e := range t.Events {
@@ -687,19 +689,23 @@ func (t *Todo) runEnd(dir, how, session string) {
 		if p.Copy > 0 { // its commits were noted as they were merged; the rest is on its branch
 			t.adopt(full)
 			if p.Unfinished = nil; how != "done" {
-				if cs := commitsIn(full, "refs/heads/"+p.Branch+"..refs/heads/"+t.Key); len(cs) > 0 {
-					p.Unfinished = []BranchWork{{Name: t.Key, Commits: cs}}
+				revs := "refs/heads/" + p.Branch + "..refs/heads/" + t.branch()
+				if cs := ofTask(commitsIn(full, revs), commitTasks(full, revs), t.Key, r.With); len(cs) > 0 {
+					p.Unfinished = []BranchWork{{Name: t.branch(), Commits: cs}}
 				}
 			}
 			continue
 		}
 		if gitHead(full) != "" {
 			p.Commits = commitsSince(full, p.Head)
+			if len(r.With) > 0 && p.Head != "" {
+				p.Commits = ofTask(p.Commits, commitTasks(full, p.Head+"..HEAD"), t.Key, r.With)
+			}
 			var before []BranchWork
 			if j := slices.IndexFunc(last, func(l RepoMark) bool { return l.Path == p.Path }); j >= 0 {
 				before = last[j].Unfinished
 			}
-			p.Unfinished = p.unfinished(full, before)
+			p.Unfinished = slices.DeleteFunc(p.unfinished(full, before), func(b BranchWork) bool { return slices.Contains(r.With, b.Name) })
 		}
 		p.Branches = nil
 	}

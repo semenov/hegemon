@@ -89,6 +89,7 @@ struct TaskMeta: View {
                     .accessibilityIdentifier("task.readonly")
             }
             if clip, let a = task.attached { paperclip(a) }
+            if clip, gone == nil, task.status == .running, let n = task.with?.count, n > 0 { together(n) }
             Spacer(minLength: 8)
             if let k = task.key {
                 Group {
@@ -120,6 +121,20 @@ struct TaskMeta: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(tr("Attached: \(what)", "Прикреплено: \(what)"))
         .accessibilityIdentifier("task.attached")
+    }
+
+    /// Its session does others too.
+    private func together(_ n: Int) -> some View {
+        HStack(spacing: 3) {
+            Image(systemName: "square.stack").font(.ui(12, .medium))
+            Text("+\(n)")
+        }
+        .foregroundStyle(Theme.faint)
+        .padding(.leading, 3)
+        .fixedSize()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(tr("In one session with \(n) more", "В одной сессии, ещё \(n)"))
+        .accessibilityIdentifier("task.with")
     }
 
     private var badge: some View {
@@ -279,7 +294,7 @@ struct TaskHistory: View {
         var who = "Claude" // it may have gone over to another engine
         return ev.enumerated().map { i, e in
             if e.kind == "started" { who = e.text == "codex" ? "Codex" : "Claude" }
-            let words = MD.plain(["merged", "failed"].contains(e.kind) ? ServerText.show(e.text ?? "") : e.text ?? "")
+            let words = MD.plain(["merged", "failed", "joined"].contains(e.kind) ? ServerText.show(e.text ?? "") : e.text ?? "")
             let (s, c): (String, Color) = switch e.kind {
             case "added": (e.text == "claude" ? tr("Added by Claude", "Добавил Claude") : e.text == "codex" ? tr("Added by Codex", "Добавил Codex") : e.text == "talk" ? tr("From the conversation", "Из разговора")
                              : e.text == "chat" ? tr("From the chat", "Из чата") : tr("You added it", "Вы добавили"), Theme.muted)
@@ -289,6 +304,7 @@ struct TaskHistory: View {
             case "failed": (tr("Didn't go through: \(words)", "Не получилось: \(words)"), Theme.attention)
             case "answered": (tr("You: \(words)", "Вы: \(words)"), Theme.text)
             case "merged": (words, Theme.accent)
+            case "joined": (words, Theme.muted)
             case "done": (tr("Done", "Готово"), Theme.accent)
             case "reopened": (tr("Taken up again", "Снова в работе"), Theme.muted)
             case "chat": (tr("Started in the chat", "Начата в чате"), Theme.muted)

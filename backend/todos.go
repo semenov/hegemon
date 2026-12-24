@@ -39,6 +39,10 @@ type Todo struct {
 	Model string `json:"model"`          // what does it: a Codex model (cx:...), "" for Claude (codex_tasks.go); always there: the app tells by it a server that can
 	Room  string `json:"room,omitempty"` // its conversation (rooms.go)
 	Sent  bool   `json:"sent,omitempty"` // Claude in it has the text
+	// The key of the task whose session does this one along with it, until it's reported on (together.go).
+	Group string `json:"group,omitempty"`
+	// For the app, never saved: the keys of those done in one session with it.
+	With []string `json:"with,omitempty"`
 	// The text was changed since Claude in it got it (task_edit.go).
 	Changed bool `json:"changed,omitempty"`
 
@@ -117,7 +121,7 @@ func (c *Chat) todoList() []Todo {
 		out[i] = t.forApp()
 		if t.Running {
 			out[i].Background = roomBackground(t.Room)
-			j, _ := c.auto().job(t.ID)
+			j, _ := c.auto().lead(t.ID)
 			if j.Until > time.Now().UnixMilli() {
 				out[i].Until = j.Until
 			}

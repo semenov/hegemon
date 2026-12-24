@@ -262,7 +262,7 @@ func TestTaskChangesEngine(t *testing.T) {
 	if m.Engine != engineCodex || m.Model != "cx:gpt-5.6-sol" || m.Session != "" || m.Started || !strings.Contains(m.Handoff, "Half of it") {
 		t.Errorf("%+v", m)
 	}
-	rules := autoNote(Todo{Key: "k", Model: m.Model}, false, false, nil)
+	rules := autoNote(Todo{Key: "k", Model: m.Model}, false, false, nil, "")
 	if strings.Contains(rules, "wake you") || !strings.Contains(rules, "still runs") {
 		t.Error("Codex is promised to be woken")
 	}
