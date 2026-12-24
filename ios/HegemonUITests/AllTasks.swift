@@ -1,7 +1,7 @@
 import XCTest
 
 /// The Today block at the top of the list: its counts open every project's tasks at their section, its
-/// lines a task on its own chat's task screen; there a project's name opens that project's tasks.
+/// lines a task's page; there a project's name opens that project's tasks.
 /// Needs a scratch server with tasks in a few chats (tools/stage-tasks.py), a finished one among them. TOWER_SHOTS=<dir>.
 final class AllTasks: XCTestCase {
     func testAll() throws {
@@ -15,8 +15,6 @@ final class AllTasks: XCTestCase {
         app.buttons["today.task"].firstMatch.tap()
         XCTAssertTrue(page.waitForExistence(timeout: 15), "not on the task's page")
         Tasks.back(app)
-        Tasks.close(app)
-        app.navigationBars.buttons.firstMatch.tap()
 
         XCTAssertTrue(app.buttons["today.Open"].waitForExistence(timeout: 5))
         app.buttons["today.Open"].tap()
@@ -29,8 +27,6 @@ final class AllTasks: XCTestCase {
         try XCTUnwrap(under, "no card under Open").tap()
         XCTAssertTrue(page.waitForExistence(timeout: 15), "not on the task's page")
         Tasks.back(app)
-        Tasks.close(app)
-        app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(next.waitForExistence(timeout: 5), "not back on all the tasks")
         app.buttons["all.project"].firstMatch.tap()
         XCTAssertTrue(app.switches["tasks.auto"].waitForExistence(timeout: 15), "not the project's tasks")

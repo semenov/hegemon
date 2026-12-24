@@ -1,14 +1,18 @@
 import SwiftUI
 
 /// Every project's tasks on one screen (the user asked, Dec 23), behind the Today block at the top of the
-/// list, whose counts open it at their section. A task opens in its own chat's task screen, where it's
-/// answered, added to or started; a project's name over its open ones, that screen itself.
+/// list, whose counts open it at their section. A task opens as a page over it, a project's name over its
+/// open ones that project's tasks, and Back is here again, at the same place (`TaskOver`).
 struct AllTasksView: View {
     @Environment(AppStore.self) private var store
     /// The section to begin at.
     var from: Todo.Status?
-    /// Opens a chat with one of its tasks (`Push.taskList`: with all of them).
-    let open: (_ chat: String, _ task: String) -> Void
+    @State private var over: TaskOver?
+
+    private func open(_ chat: String, _ task: String? = nil) {
+        Haptics.tap()
+        over = TaskOver(store, chat: chat, task: task)
+    }
 
     private func of(_ s: Todo.Status) -> [TaskRow] { store.allTasks.filter { $0.todo.status == s } }
 
@@ -28,7 +32,7 @@ struct AllTasksView: View {
                 if !of(.new).isEmpty {
                     title("Open", .new, of(.new).count).id(Todo.Status.new)
                     ForEach(projects, id: \.chat) { p in
-                        Button { Haptics.tap(); open(p.chat, Push.taskList) } label: {
+                        Button { open(p.chat) } label: {
                             HStack(spacing: 5) {
                                 Text(p.name).font(.ui(14, .semibold)).foregroundStyle(Theme.violet)
                                 Image(systemName: "chevron.right").font(.ui(10.5, .semibold)).foregroundStyle(Theme.faint)
@@ -59,6 +63,7 @@ struct AllTasksView: View {
         }
         .background(Theme.ground)
         .navigationTitle("Tasks")
+        .taskOver($over)
         .overlay {
             if store.allTasks.isEmpty {
                 VStack(spacing: 10) {
@@ -86,7 +91,7 @@ struct AllTasksView: View {
     }
 
     private func card(_ r: TaskRow, project: Bool) -> some View {
-        Button { Haptics.tap(); open(r.chat, r.todo.id) } label: { TaskCard(task: r.todo, project: project ? r.project : nil) }
+        Button { open(r.chat, r.todo.id) } label: { TaskCard(task: r.todo, project: project ? r.project : nil) }
             .buttonStyle(.plain)
             .accessibilityIdentifier("all.task")
     }

@@ -57,7 +57,7 @@ enum MacFiles {
 
     nonisolated(unsafe) private static var sourceKey: UInt8 = 0
 
-    private static func topController() -> UIViewController? {
+    static func topController() -> UIViewController? {
         let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
             .first { $0.activationState == .foregroundActive } ?? UIApplication.shared.connectedScenes.first as? UIWindowScene
         var vc = scene?.windows.first { $0.isKeyWindow }?.rootViewController

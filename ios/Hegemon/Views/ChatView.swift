@@ -21,8 +21,8 @@ struct ChatView: View {
     @State private var actionError: ActionError?
     @State private var promoteError: String?
     @State private var renameError: String?
-    /// The tasks' screen, when it's open, and at what.
-    @State private var tasks: TasksOpen?
+    /// The tasks' screen or one's page, when it's open.
+    @State private var tasks: TaskOver?
     /// "+ Task" is on: what's in the composer goes to the tasks.
     /// How many of the latest items are laid out. The chat is one plain VStack (a lazy one
     /// can't land exactly on the end), so a long chat would redraw all of it on every frame.
@@ -221,7 +221,7 @@ struct ChatView: View {
             // "+ Task" opens the tasks, where their own box adds one (the user, Dec 23: as a mode of this
             // box, they forgot to turn on the microphone after it, and listening at once was doubtful).
             tasksLine: TasksLine(todos: chat.todos, done: chat.doneTodos.count,
-                                 added: chat.todoAdded) { hideKeyboard(); tasks = TasksOpen() },
+                                 added: chat.todoAdded) { hideKeyboard(); tasks = TaskOver(chat: chat) },
             model: (chat.meta.model ?? "", Models.label((chat.meta.model, chat.meta.modelId), list: store.models), { chat.setModel($0) }))
             .readable()
             #if targetEnvironment(macCatalyst)
@@ -272,29 +272,14 @@ struct ChatView: View {
             ToolbarItem(placement: .topBarTrailing) { menu.padBarDrop() }.ownGlass()
         }
         #endif
-        // A notification about a task was tapped: the task, once the chat has its list.
-        .onChange(of: [Push.shared.openedTask, chat.loaded ? "loaded" : nil, Push.shared.opened], initial: true) {
-            guard let id = Push.shared.openedTask, Push.shared.opened == nil, chat.loaded,
-                  id == Push.taskList || (chat.todos + chat.doneTodos).contains(where: { $0.id == id }) else { return }
-            Push.shared.openedTask = nil
-            hideKeyboard()
-            tasks = TasksOpen(task: id == Push.taskList ? nil : id)
-        }
         .onChange(of: chat.tappedTask) { _, id in
             guard let id else { return }
             chat.tappedTask = nil
             hideKeyboard()
-            tasks = TasksOpen(task: id, fromCard: true)
+            tasks = TaskOver(chat: chat, task: id)
         }
         .taskLinks(chat)
-        .taskScreen(item: $tasks) { t in
-            TaskList(chat: chat, open: t.task, alone: t.fromCard) { e in
-                if tasks != nil { return false }
-                actionError = ActionError(title: "Couldn't do that", message: e)
-                return true
-            }
-            .environment(store) // the Mac's sheets don't get it by themselves, and the page's box needs it
-        }
+        .taskOver($tasks)
         .alert("Couldn't rename", isPresented: Binding(get: { renameError != nil }, set: { if !$0 { renameError = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {

@@ -11,10 +11,21 @@ final class Push: NSObject {
 
     /// A chat whose notification was tapped; RootView opens it.
     var opened: String?
-    /// The task it was about: the chat opens it (ChatView) and clears this.
-    var openedTask: String?
-    /// In `openedTask`: the chat's tasks, none of them in particular.
-    static let taskList = "*"
+    /// A task whose notification was tapped: RootView opens its page over what's on the screen.
+    var openedTask: (chat: String, task: String)?
+    /// Grows as a chat is opened from outside the list: the pages over the list go (`taskOver`).
+    private(set) var chatsOpened = 0
+    /// The task pages on screen, the top one last: their notifications don't show either.
+    @ObservationIgnored var visibleTasks: [String] = []
+    /// The page a notification opened.
+    @ObservationIgnored weak var page: UIViewController?
+
+    /// A chat is about to open: what's over the list goes.
+    func clearPages() {
+        page?.presentingViewController?.dismiss(animated: false)
+        chatsOpened += 1
+    }
+
     /// The chat on screen: its notifications don't show while the app is in front.
     @ObservationIgnored var visibleChat: String? {
         didSet { if let visibleChat { clearDelivered(visibleChat) } }
@@ -65,10 +76,13 @@ final class Push: NSObject {
 extension Push: UNUserNotificationCenterDelegate {
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                             withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) {
-        let chat = notification.request.content.userInfo["chat"] as? String
+        let info = notification.request.content.userInfo
+        let chat = info["chat"] as? String, task = info["task"] as? String
         DispatchQueue.main.async {
-            let visible = MainActor.assumeIsolated { Push.shared.visibleChat }
-            done(chat != nil && chat == visible ? [] : [.banner, .list, .sound])
+            let visible = MainActor.assumeIsolated {
+                chat != nil && chat == Push.shared.visibleChat || task != nil && task == Push.shared.visibleTasks.last
+            }
+            done(visible ? [] : [.banner, .list, .sound])
         }
     }
 
@@ -79,8 +93,7 @@ extension Push: UNUserNotificationCenterDelegate {
         DispatchQueue.main.async {
             if let chat, !chat.isEmpty {
                 MainActor.assumeIsolated {
-                    Push.shared.openedTask = task
-                    Push.shared.opened = chat
+                    if let task, !task.isEmpty { Push.shared.openedTask = (chat, task) } else { Push.shared.opened = chat }
                 }
             }
             done()

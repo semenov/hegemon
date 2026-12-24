@@ -80,11 +80,8 @@ struct TasksLine: View {
 /// The project's tasks: change their text, put them in order (press and drag), start one, delete.
 struct TaskList: View {
     let chat: ChatModel
-    /// The task to open at once.
-    var open: String?
-    /// Only that task's page, without the list: opened from its card in the chat, Back has to lead to the
-    /// chat (the user, Dec 23: it fell out into the list).
-    var alone = false
+    /// Only this task's page, without the list: Back has to lead to where it was tapped (`TaskOver`).
+    var task: String?
     /// Takes an error that came once this screen was closed (an answer from the page closes it at once);
     /// false while it's open: it's shown here.
     var late: (String) -> Bool = { _ in false }
@@ -124,8 +121,8 @@ struct TaskList: View {
     /// down too), each task a page in it; the box at the bottom adds one, with the microphone.
     var body: some View {
         NavigationStack {
-            if alone, let open {
-                page(open)
+            if let task {
+                page(task)
             } else {
                 list
                     .navigationDestination(item: $shown) { page($0) }
@@ -143,7 +140,7 @@ struct TaskList: View {
     }
 
     private func page(_ id: String) -> some View {
-        TaskDetails(chat: chat, id: id, alone: alone, canFollow: !openRouter && id != chat.todos.first { $0.status != .needsYou }?.id, canStart: chat.todos.first { $0.id == id }.map(canStart) ?? false,
+        TaskDetails(chat: chat, id: id, alone: task != nil, canFollow: !openRouter && id != chat.todos.first { $0.status != .needsYou }?.id, canStart: chat.todos.first { $0.id == id }.map(canStart) ?? false,
                     start: { run { await chat.startTodo(id) } }, run: run)
     }
 
@@ -204,11 +201,8 @@ struct TaskList: View {
         .background(Theme.surface)
         .overlay {
             if chat.todos.isEmpty && chat.doneTodos.isEmpty {
-                Text("No tasks").font(.ui(15)).foregroundStyle(Theme.faint)
+                if chat.loaded { Text("No tasks").font(.ui(15)).foregroundStyle(Theme.faint) } else { ProgressView().tint(Theme.muted) }
             }
-        }
-.onAppear {
-            if let open, chat.todo(open) != nil { shown = open }
         }
     }
 
@@ -308,6 +302,8 @@ private struct TaskDetails: View {
     @State private var editing = false
     @FocusState private var focused: Bool
     @State private var inSession = false
+    /// Why there's nothing to show.
+    @State private var missing: String?
 
     init(chat: ChatModel, id: String, alone: Bool, canFollow: Bool, canStart: Bool,
          start: @escaping () -> Void, run: @escaping (@escaping () async -> String?) -> Void) {
@@ -345,8 +341,23 @@ private struct TaskDetails: View {
                 .padding(.horizontal, 22)
                 .padding(.top, 12)
                 .padding(.bottom, 20)
+            } else {
+                // Opened over the list, its chat is still on the way: the card's head meanwhile.
+                VStack(alignment: .leading, spacing: 18) {
+                    if let row { head(row) }
+                    if let missing {
+                        Text(missing).font(.ui(15)).foregroundStyle(Theme.muted)
+                            .accessibilityIdentifier("task.missing")
+                    } else {
+                        ProgressView().tint(Theme.muted).frame(maxWidth: .infinity).padding(.top, 30)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 22)
+                .padding(.top, 12)
             }
         }
+        .task(id: chat.loaded) { await find() }
         // Outside the fields and buttons (theirs come first), a tap puts the keyboard away.
         .onTapGesture { hideKeyboard() }
         .scrollDismissesKeyboard(.immediately)
@@ -376,6 +387,20 @@ private struct TaskDetails: View {
         .onChange(of: todo == nil) { _, gone in if gone { dismiss() } }
         // Added to from the box, or changed on another device: what's shown follows, unless it's being edited.
         .onChange(of: todo?.text) { _, new in if let new, !editing { text = new } }
+    }
+
+    /// As all projects' list has it: clipped.
+    private var row: Todo? { chat.store?.allTasks.first { $0.todo.id == id }?.todo }
+
+    /// The chat has only its last finished tasks: an older one comes from the Mac by its key.
+    private func find() async {
+        guard chat.loaded, todo == nil, let store = chat.store else { return }
+        guard let key = row?.key else { missing = "This task was deleted."; return }
+        do {
+            if let t = try await store.findTask(key) { chat.found[id] = t.todo } else { missing = "This task was deleted." }
+        } catch {
+            if !Task.isCancelled { missing = "Couldn't open it: \(error.localizedDescription)" }
+        }
     }
 
     /// The card's title and quiet line, larger, with its edge.
@@ -564,13 +589,4 @@ extension View {
         fullScreenCover(item: item, content: content)
         #endif
     }
-}
-
-/// What the tasks' screen opens at.
-struct TasksOpen: Identifiable {
-    /// This task's page over the list; nil: the list.
-    var task: String?
-    /// From its card in the chat: the page alone, so Back is the chat again.
-    var fromCard = false
-    var id: String { (task ?? "") + (fromCard ? " card" : "") }
 }

@@ -238,7 +238,7 @@
   - Unfinished work goes to a branch by Claude's own hand (`autoRules`); the server refuses `blocked` while the folder is on another
     branch than the task began on (`offBranch`): the next one would be built on it.
   - A push for each (`notifyTask`): done without a sound, needs you, the queue stopped or waiting; switches in the settings. A tap
-    opens the task (`Push.openedTask`). Not tried: a real push and its tap; a merge from a branch by real Claude.
+    opens the task over what's on the screen (`TaskOver.show`; tried with `simctl push`). Not tried: a real push and its tap; a merge from a branch by real Claude.
   - Tests: `TestTask*`; `AutoModeTests` with real Claude, an answer included.
 
 - Today (`TodayBlock` in `Views/AllTasks.swift`), at the top of the main list, over all projects: counts of needs you, in progress,
@@ -290,10 +290,18 @@
     waits for ("starts next", "you start it", "after the one before") is in the quiet text beside the badge.
   - The page: the card's head larger, the text as plain text, a field only after a tap on it (Cancel, Save at the top), the
     history (`TaskHistory`, from `events`), all else in the ••• menu. No big Start: it took all the attention.
-  - Opened from its card in the chat, the page is alone, without the list under it (`TasksOpen.fromCard`, `TaskList.alone`): Back, a swipe
-    from the left edge, an answer or Delete lead to the chat (the user, Dec 23: Back fell out into the list). From the list, Today, all
-    projects' tasks or a notification Back is still the project's list. Not pushed on the chat's own stack: `ChatScreen` lets the
-    chat's model go once it's covered. An error that comes after the page closed shows in the chat (`late`). `TaskScreen/testChatCard`.
+  - One way to open a task from anywhere (`Views/TaskOver.swift`; the user, Dec 24: from the main screen Back fell out into the project's
+    chat, "make the task a separate screen"): its page alone, over the place where it was tapped, so Back, a swipe from the left edge, an
+    answer or Delete lead there. Today, all projects' tasks (at the same scroll), a chat's card, a key in a text, a notification. Only
+    from the project's own list is the page inside it. A project's name in all tasks opens its list the same way, over that screen.
+    - `.taskOver($over)` on a screen: a cover, a sheet on the Mac. Not pushed on the stack: `ChatScreen` lets the chat's model go once
+      covered. An error that comes after the page closed shows below it (`late`).
+    - From outside the chat it's opened `borrowed` for the page: it doesn't count as read, and closes with it. Until it has loaded, the
+      card's head shows (`TaskDetails.row`, clipped); a finished one past the chat's last 30 comes by its key (`find`).
+    - A notification (`TaskOver.show`) presents by UIKit from the top controller, over whatever is open, another task's page too: SwiftUI
+      can't present from a screen that's covered. `.overFullScreen`, or the chat below would close. A page on screen hides its own notifications (`Push.visibleTasks`).
+    - A chat opened from a notification first closes the pages over the list (`Push.clearPages`), or it came up under them.
+    - `TaskBack` (`testToday`, `testAll`, `testPush`, `testAnswer`), `TaskScreen/testChatCard`, `TaskLinks`.
   - The page's commits and session (`backend/task_session.go`, `Views/TaskSession.swift`; of two mockups, `tools/task-page-drafts`,
     the user picked sections, not commits as lines of the history): `work` in the app's task, made from `runs`: commits by repository
     (its name only if it isn't the folder itself), those left on a branch apart ("Unfinished", "Not merged" once done), the time of all runs.

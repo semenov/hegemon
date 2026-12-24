@@ -46,7 +46,7 @@ final class TaskLinks: XCTestCase {
         // One the app doesn't have; from its page on to others, and back step by step.
         open(link("hgm-oldabc"), "hgm-oldabc", "The oldest task")
         let onPage = app.links.matching(NSPredicate(format: "label CONTAINS 'hgm-m2xf7c'"))
-        open(onPage.element(boundBy: onPage.count - 1), "hgm-m2xf7c", "Своё хранилище", depth: 2)
+        open(onPage.allElementsBoundByIndex.last { $0.isHittable } ?? onPage.firstMatch, "hgm-m2xf7c", "Своё хранилище", depth: 2)
         back()
         XCTAssertTrue(app.staticTexts["The oldest task"].firstMatch.isHittable, "not back on the page")
         back()

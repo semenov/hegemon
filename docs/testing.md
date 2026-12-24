@@ -81,6 +81,10 @@ The backend's tests take minutes one after another; each has a state folder of i
 UI tests of tasks with real Claude want a git project whose queue isn't held: `Tasks/testWorkInChat`, `AutoModeTests/testAuto` (nothing
 waiting in its list). `Tasks/testTasks` holds the queue itself. To put the keyboard away drag, don't tap: a tap opens a card, even one a little beside it.
 
+`TaskBack/testPush` asks the shell for pushes: it writes `back-push-<step>` into `TOWER_SHOTS`; answer each with `xcrun simctl push` titled
+"Push <step>.", with `"chat"`, and `"task"` for the `task-*` steps (`T-m2xf7c` for `task-home` and `task-list`, `T-uuzmj6` for the rest). `stage-task-page.py` renames
+hgm-r4wq8n, and `TaskLinks` wants its first title (Напоминания на часах): put it back after. The iPad's simulator runs these too, at once with the phone's.
+
 Tasks in every state, in two projects, with a card in a chat: `python3 tools/stage-tasks.py $S` with the scratch server
 stopped (needs `$S/state/{chats,tasks}` and `$S/projects/{hegemon,meds}`; `tools/stage-task-page.py $S` after it adds commits and a session, `tools/stage-task-links.py $S` task keys in texts), then `TaskScreen`, `AllTasks`. Its chats have no Claude
 session behind them ("No conversation found" on a message): for real Claude start a chat with `TOWER_SEND_PROJECT`, the

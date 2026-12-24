@@ -170,16 +170,9 @@ private struct TaskLinkOpener: ViewModifier {
     /// Not from the environment: a sheet on the Mac doesn't have it, and reading it there crashes.
     private var store: AppStore? { chat.store }
     @State private var links = TaskLinks()
-    @State private var opened: Opened?
+    @State private var opened: TaskOver?
     @State private var problem: ActionError?
     @State private var busy = false
-
-    /// A task found, and its project's chat. `borrowed`: opened for this page only.
-    private struct Opened: Identifiable {
-        let id: String
-        let chat: ChatModel
-        let borrowed: Bool
-    }
 
     func body(content: Content) -> some View {
         content
@@ -196,17 +189,7 @@ private struct TaskLinkOpener: ViewModifier {
             }
             .background { // apart: the screen may have a cover and alerts of its own
                 Color.clear
-                    .taskScreen(item: $opened) { o in
-                        if let store {
-                            TaskList(chat: o.chat, open: o.id, alone: true) { e in
-                                if opened != nil { return false }
-                                problem = ActionError(title: "Couldn't do that", message: e)
-                                return true
-                            }
-                            .environment(store)
-                            .onDisappear { if o.borrowed { store.close(o.chat.id) } }
-                        }
-                    }
+                    .taskOver($opened)
                     .alert(problem?.title ?? "", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
                         Button("OK") {}
                     } message: {
@@ -220,7 +203,7 @@ private struct TaskLinkOpener: ViewModifier {
         Haptics.tap()
         hideKeyboard()
         if let t = (chat.todos + chat.doneTodos).first(where: { $0.key == key }) {
-            if t.id != current { opened = Opened(id: t.id, chat: chat, borrowed: false) }
+            if t.id != current { opened = TaskOver(chat: chat, task: t.id) }
             return
         }
         busy = true
@@ -248,7 +231,7 @@ private struct TaskLinkOpener: ViewModifier {
                 }
                 let (m, borrowed) = id == chat.id ? (chat, false) : store.borrow(id)
                 m.found[t.todo.id] = t.todo
-                opened = Opened(id: t.todo.id, chat: m, borrowed: borrowed)
+                opened = TaskOver(chat: m, task: t.todo.id, borrowed: borrowed)
             }
         }
     }

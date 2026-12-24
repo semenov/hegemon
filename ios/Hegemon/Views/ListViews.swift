@@ -33,10 +33,7 @@ struct RootView: View {
                                 // screen kept the first one's model.
                                 case .chat(let id): ChatScreen(id: id).id(id)
                                 case .draft(let project): DraftChatView(project: project, path: $path)
-                                case .tasks(let from): AllTasksView(from: from) { chat, task in
-                                    Push.shared.openedTask = task
-                                    path.append(.chat(chat))
-                                }
+                                case .tasks(let from): AllTasksView(from: from)
                                 }
                             }
                     }
@@ -55,7 +52,13 @@ struct RootView: View {
         .onChange(of: Push.shared.opened) {
             guard let id = Push.shared.opened else { return }
             Push.shared.opened = nil
+            Push.shared.clearPages()
             if path.last != .chat(id) { path = [.chat(id)] }
+        }
+        .onChange(of: Push.shared.openedTask?.task, initial: true) {
+            guard let t = Push.shared.openedTask else { return }
+            Push.shared.openedTask = nil
+            if store.mac != nil { TaskOver.show(store, chat: t.chat, task: t.task) }
         }
         .onChange(of: path, initial: true) {
             if case .chat(let id) = path.last { Push.shared.visibleChat = id } else { Push.shared.visibleChat = nil }
@@ -188,6 +191,8 @@ struct ChatListView: View {
     @AppStorage("showAllProjects") private var showAll = false
     @State private var query = ""
     @State private var about: About?
+    /// A task opened from Today.
+    @State private var over: TaskOver?
     @State private var settings = false
     @State private var actionError: String?
     #if targetEnvironment(macCatalyst)
@@ -264,6 +269,7 @@ struct ChatListView: View {
         }
         #endif
         .toolbar { toolbar }
+        .taskOver($over)
         .task {
             #if DEBUG
             if UserDefaults.standard.bool(forKey: "demoSettings") { settings = true } // -demoSettings YES: for the Mac, where tests can't click
@@ -336,8 +342,8 @@ struct ChatListView: View {
     /// All projects' tasks today, above everything.
     private var today: some View {
         TodayBlock(tasks: store.allTasks) { go(.tasks($0)) } task: { r in
-            Push.shared.openedTask = r.todo.id
-            go(.chat(r.chat))
+            hideKeyboard()
+            over = TaskOver(store, chat: r.chat, task: r.todo.id)
         }
         .listRowBackground(Color.clear)
         .listRowSeparator(.hidden)
@@ -985,11 +991,7 @@ struct WideSplit: View {
                     DraftChatView(project: project, path: Binding(get: { route.map { [$0] } ?? [] }, set: { route = $0.last }))
                         .id("draft:" + project)
                 case .tasks(let from):
-                    AllTasksView(from: from) { chat, task in
-                        Push.shared.openedTask = task
-                        route = .chat(chat)
-                    }
-                    .id(from)
+                    AllTasksView(from: from).id(from)
                 case nil:
                     VStack(spacing: 14) {
                         Beacon(mode: .idle, size: 14)

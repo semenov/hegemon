@@ -1,0 +1,100 @@
+import SwiftUI
+import UIKit
+
+/// The one way to a task from anywhere (the user, Dec 24: from the main screen, Back fell out into the
+/// project's chat): its page is a screen of its own over the place where it was tapped, so Back is there
+/// again. The same for a project's tasks. `.taskOver` opens it from a screen, `TaskOver.show` from a notification.
+struct TaskOver: Identifiable {
+    let chat: ChatModel
+    /// nil: the project's list of tasks.
+    var task: String?
+    /// The chat wasn't open: it's closed with the page.
+    var borrowed = false
+    let id = UUID()
+
+    init(chat: ChatModel, task: String? = nil, borrowed: Bool = false) {
+        (self.chat, self.task, self.borrowed) = (chat, task, borrowed)
+    }
+
+    /// From outside the chat: it's opened for the page only, and what's unread in it stays so.
+    @MainActor init(_ store: AppStore, chat: String, task: String? = nil) {
+        let (m, new) = store.borrow(chat)
+        self.init(chat: m, task: task, borrowed: new)
+    }
+
+    /// A notification's task, over whatever is open: by UIKit, as SwiftUI presents only from a screen
+    /// with nothing over it yet.
+    @MainActor static func show(_ store: AppStore, chat: String, task: String) {
+        if Push.shared.visibleTasks.last == task { return }
+        hideKeyboard()
+        guard let top = MacFiles.topController() else { return }
+        // An alert or a menu can't hold it: it goes, as it would by a tap beside it.
+        if let from = top.presentingViewController, top is UIAlertController {
+            from.dismiss(animated: false) { show(store, chat: chat, task: task) }
+            return
+        }
+        weak var shown: UIViewController?
+        let page = UIHostingController(rootView: TaskOverPage(over: TaskOver(store, chat: chat, task: task), store: store) { e in
+            if shown?.viewIfLoaded?.window != nil { return false }
+            let alert = UIAlertController(title: "Couldn't do that", message: e, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "OK", style: .cancel))
+            MacFiles.topController()?.present(alert, animated: true)
+            return true
+        })
+        shown = page
+        page.overrideUserInterfaceStyle = .dark
+        page.view.backgroundColor = UIColor(Theme.surface)
+        page.modalPresentationStyle = .overFullScreen // .fullScreen takes what's below away, and a chat closes then
+        page.modalPresentationCapturesStatusBarAppearance = true
+        top.present(page, animated: true)
+        Push.shared.page = page
+    }
+}
+
+extension View {
+    /// Opens a task or a project's tasks over this screen; an error that comes once it's closed shows here.
+    func taskOver(_ over: Binding<TaskOver?>) -> some View { modifier(TaskOverOpener(over: over)) }
+}
+
+private struct TaskOverOpener: ViewModifier {
+    @Binding var over: TaskOver?
+    @State private var problem: String?
+
+    func body(content: Content) -> some View {
+        content.background { // apart: the screen may have a cover and alerts of its own
+            Color.clear
+                .taskScreen(item: $over) { o in
+                    if let store = o.chat.store { // not from the environment: a sheet on the Mac doesn't have it
+                        TaskOverPage(over: o, store: store) { e in
+                            if over != nil { return false }
+                            problem = e
+                            return true
+                        }
+                    }
+                }
+                // A chat opens (a notification): it would come under the page.
+                .onChange(of: Push.shared.chatsOpened) { over = nil }
+                .alert("Couldn't do that", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
+                    Button("OK") {}
+                } message: {
+                    Text(problem ?? "")
+                }
+        }
+    }
+}
+
+private struct TaskOverPage: View {
+    let over: TaskOver
+    let store: AppStore
+    let late: (String) -> Bool
+
+    var body: some View {
+        TaskList(chat: over.chat, task: over.task, late: late)
+            .environment(store)
+            .onAppear { if let t = over.task { Push.shared.visibleTasks.append(t) } }
+            .onDisappear {
+                if let i = Push.shared.visibleTasks.lastIndex(where: { $0 == over.task }) { Push.shared.visibleTasks.remove(at: i) }
+                if over.borrowed { store.close(over.chat.id) }
+            }
+    }
+}
