@@ -238,6 +238,22 @@ final class AppStore {
         return (f.todo, f.chat ?? chats.first { $0.project == f.project }?.id)
     }
 
+    /// Tasks the Mac said there are (`lookUpTasks`), by key.
+    private var foundTasks: Set<String> = []
+
+    /// Whether the app knows a task by this key, of any project.
+    func knowsTask(_ key: String) -> Bool {
+        foundTasks.contains(key) || allTasks.contains { $0.todo.key == key }
+    }
+
+    /// Asks the Mac about those of these keys the app doesn't know. One that isn't there is asked about again
+    /// next time: it may have been added since.
+    func lookUpTasks(_ keys: Set<String>) async {
+        for k in keys where !knowsTask(k) {
+            if (try? await findTask(k)) != nil { foundTasks.insert(k) }
+        }
+    }
+
     /// How many tasks were done on each day, all of them, by this device's time zone; `q`: only those a search finds.
     func loadTaskDays(_ q: String = "") async throws -> TaskDays {
         try await history("days", ["tz": TimeZone.current.identifier, "q": q])
@@ -428,6 +444,7 @@ final class AppStore {
         mac = m
         chats = []
         taskDays = nil
+        foundTasks = []
         settings = nil
         listLoaded = false
         start()
@@ -443,6 +460,7 @@ final class AppStore {
         self.mac = nil
         chats = []
         taskDays = nil
+        foundTasks = []
     }
 
     // MARK: Pushes

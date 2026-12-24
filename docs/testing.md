@@ -135,3 +135,6 @@ the box's edge measured per frame. A test that fails is run on the old build too
 `CompactFold` wants the compact within the chat's last 120 items. `ModelMenu` wants the model list in `$S/state/models.json` (a stand-in `claude` gives none)
 with "Sonnet 5.5" in it. On the iPad `PasteImage/testPaste` and `ModelMenu` fail (the first text field there is the list's search) and so does `StatusBarTap` while a task runs
 (it compares whole screenshots, the list's light pulses).
+`FieldKeys` (task numbers colored in the composer) wants `stage-tasks.py`, then `tools/stage-task-links.py`; `testDictated` also `TOWER_WAVS`.
+`DictationPanel` takes `TOWER_WAV`, one file of 25 s or more (`huge.wav` will do), not `TOWER_WAVS`: without it all three tests fail. Two
+simulators can run tests at once from one build: `build-for-testing`, then a `test-without-building` for each with its own `-resultBundlePath`.

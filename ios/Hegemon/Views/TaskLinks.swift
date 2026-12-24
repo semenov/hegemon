@@ -15,6 +15,10 @@ enum TaskKey {
         return re.matches(in: s, range: NSRange(s.startIndex..., in: s)).map { $0.range(at: 1) }
     }
 
+    static func keys(in s: String) -> Set<String> {
+        Set(ranges(in: s).map { (s as NSString).substring(with: $0).lowercased() })
+    }
+
     static func url(_ key: String) -> URL { URL(string: scheme + ":" + key.lowercased())! }
 
     /// The key a link leads to; nil for any other link.

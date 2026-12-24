@@ -74,3 +74,7 @@ without it they time out and leave a password prompt on the screen. What worked:
 with a small driver inside it that takes commands from a file. It's in `/tmp/hgaudit` while that lasts (`ios/Hegemon/Driver.swift`,
 `Touch.swift`, `t.sh build`, `go.sh <chat>`, `d.sh`; its scratch server is stopped). Synthetic mouse events and touches
 don't press SwiftUI buttons there (touches do focus the field), so hooks open the panels; sheets are windows of their own, to be captured apart.
+
+A smaller way for one screen (Dec 24, the field's colors): copy `ios/` (and `backend/russian.json` beside it) to a scratch folder, change the bundle
+id, `PRODUCT_NAME`, the URL scheme, the key folder and the log's name, and add a debug function that types with `insertText` into the text view and draws the window's
+layer to a PNG. Pairing with a scratch server takes about 40 s (point 6 above): wait for `currentMac` in its defaults.

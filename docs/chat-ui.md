@@ -49,6 +49,14 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
   is kept per chat (`new:<project>` for a new chat) in UserDefaults on every change, put back
   when the chat opens, cleared on send. Text only, not pictures or files. `DraftKeeps` checks it
   (`TEST_RUNNER_TOWER_PROJECT=<the chat's name>`).
+- Task numbers in the composer's field are violet (`Views/FieldKeys.swift`; the user asked, Dec 24): only the color, no
+  diamond, and only those of tasks that exist (`AppStore.knowsTask`; others are asked of the Mac, `lookUpTasks`), so a mistyped
+  one shows. The color is TextKit 2's rendering attribute, set in `renderingAttributesValidator` of the field's own text view:
+  never in the text, so copying, undo, autocorrection and what's typed next don't know of it. `invalidateRenderingAttributes`
+  wipes the colors and the validator isn't asked again for a paragraph already laid out: `paint` puts them itself, and redraws the
+  views inside (a `setNeedsDisplay` on the text view does nothing). The modifier goes after the field's accessibility
+  identifier, or the identifier lands on its view too. Touching `UITextView.layoutManager` would turn TextKit 2 off, and the colors.
+  While dictating, the text around the new words has them too (`DictationText.dim`). `FieldKeys` in the UI tests checks it by pixels.
 - Quick replies (`backend/replies.go`, `Views/QuickReplies.swift`; the user asked, Dec 18:
   Claude's closing questions took typing): Claude gets `--append-system-prompt repliesPrompt`,
   so a message ending with a question that takes a short answer ends with a list whose items start

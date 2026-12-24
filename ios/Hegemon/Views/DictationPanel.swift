@@ -7,6 +7,7 @@ struct DictationText: View {
     let dictation: Dictation
     /// What the field already had, around the new words: shown dimmer.
     let splice: Splice
+    @Environment(AppStore.self) private var store
     @State private var typing = Typing()
     @State private var textHeight: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -25,14 +26,24 @@ struct DictationText: View {
     private var lead: Text {
         let t = splice.before + splice.gapBefore
         guard t.contains(where: { !$0.isWhitespace }) else { return Text(verbatim: "") }
-        return Text(verbatim: t.count > 300 ? "…" + t.suffix(300) : t).foregroundStyle(Theme.muted)
+        return dim(t.count > 300 ? "…" + t.suffix(300) : t)
     }
 
     /// Only the start of it: the box holds its bottom, and the new words are to be seen.
     private var tail: Text {
         let t = splice.gapAfter + splice.after
         guard t.contains(where: { !$0.isWhitespace }) else { return Text(verbatim: "") }
-        return Text(verbatim: t.count > 90 ? t.prefix(90) + "…" : t).foregroundStyle(Theme.muted)
+        return dim(t.count > 90 ? t.prefix(90) + "…" : t)
+    }
+
+    /// The numbers of tasks keep the color they have in the field (`FieldKeys`).
+    private func dim(_ s: String) -> Text {
+        var a = AttributedString(s)
+        a.foregroundColor = Theme.muted
+        for r in TaskKey.ranges(in: s) where store.knowsTask((s as NSString).substring(with: r).lowercased()) {
+            if let r = Range(r, in: a) { a[r].foregroundColor = TaskKey.color }
+        }
+        return Text(a)
     }
 
     private var said: String { splice.fit(dictation.heard, isWord: FieldCursor.isWord) }

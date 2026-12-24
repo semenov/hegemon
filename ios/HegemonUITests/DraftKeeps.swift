@@ -17,6 +17,7 @@ final class DraftKeeps: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         sleep(2)
         field.tap()
+        field.typeKey("a", modifierFlags: .command) // what an earlier run left
         field.typeText("half-written thought")
         shot("draft1")
         app.navigationBars.buttons.firstMatch.tap() // Back

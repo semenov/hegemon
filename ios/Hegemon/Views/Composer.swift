@@ -207,6 +207,7 @@ struct Composer: View {
                         .clipped()
                         .accessibilityHidden(dictation.active)
                         .accessibilityIdentifier("composer.field" + idSuffix)
+                        .taskKeysColored(text) // after the identifier, which would go to its view as well
                     if !rows {
                         micButton.matchedGeometryEffect(id: "mic", in: ns)
                         if showSend { sendButton.matchedGeometryEffect(id: "send", in: ns) }
