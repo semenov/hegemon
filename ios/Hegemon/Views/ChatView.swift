@@ -1244,8 +1244,6 @@ struct Composer: View {
     var placeholderText: String? = nil
     /// The plus, for pictures and files: not where only text goes.
     var attachable = true
-    /// Send's icon and label, where it doesn't send to Claude (a task's page adds to its text).
-    var sendAs: (icon: String, label: String)? = nil
 
     @State private var text = ""
     /// Where the unsent text is kept (`Drafts`).
@@ -1703,6 +1701,7 @@ struct Composer: View {
             if text.isEmpty, let d = Drafts.text(draftKey) { text = d } // what was typed before leaving
             if autofocus { focused = true }
         }
+        .onChange(of: Push.shared.mention?.key, initial: true) { mention() }
         .onChange(of: text) { Drafts.keep(text, for: draftKey) }
         .onReceive(NotificationCenter.default.publisher(for: PasteImages.note)) { n in
             // Pictures pasted into this composer's field (the focused one: a draft and a chat
@@ -1884,6 +1883,26 @@ struct Composer: View {
             .allowsHitTesting(false)
     }
 
+    /// Change on a task's page brought the user here: its number goes into the box, after what's typed there
+    /// already, and they say what to change.
+    private func mention() {
+        guard draftID == nil, let m = Push.shared.mention, m.chat == chatID else { return }
+        // Not in the middle of the screens' update; a page over the chat has to go first, or the field gets no focus.
+        Task {
+            guard Push.shared.mention?.key == m.key else { return }
+            Push.shared.mention = nil
+            let was = text.isEmpty ? Drafts.text(draftKey) ?? "" : text
+            if !was.contains(m.key) {
+                let typed = was.trimmingCharacters(in: .whitespacesAndNewlines)
+                text = (typed.isEmpty ? "" : typed + "\n\n") + m.key + ": "
+            }
+            for _ in 0..<20 where UIApplication.shared.connectedScenes.contains(where: { ($0 as? UIWindowScene)?.keyWindow?.rootViewController?.presentedViewController != nil }) {
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            focused = true
+        }
+    }
+
     private func dropDictation() {
         sendAfterDictation = false
         dictation.cancel()
@@ -1964,14 +1983,14 @@ struct Composer: View {
         } else {
             Button(action: send) { sendFace }
             .disabled(!canSend)
-            .accessibilityLabel(sendAs?.label ?? tr("Send", "Отправить"))
+            .accessibilityLabel(tr("Send", "Отправить"))
             .accessibilityIdentifier("composer.send" + idSuffix)
             .transition(.scale.combined(with: .opacity))
         }
     }
 
     private var sendFace: some View {
-        Image(systemName: sendAs?.icon ?? "arrow.up").font(.ui(small ? 16 : 19, .bold))
+        Image(systemName: "arrow.up").font(.ui(small ? 16 : 19, .bold))
             .foregroundStyle(canSend ? Theme.ground : Theme.faint)
             .frame(width: side, height: side)
             .background {

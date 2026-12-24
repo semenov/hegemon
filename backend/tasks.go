@@ -438,7 +438,9 @@ EOF
 
 The task starts by itself in its turn. Always give it a title: the app shows it wherever it names the task. If the user wants it kept but not started yet, add --by-hand.
 
-The app shows the new task in the chat as a card with its title and text, so don't repeat it in your answer. Don't add tasks the user didn't ask for (in auto mode its own rules say when to). Each task has an ID like hgm-k7f3xq; use it when you mention one.`
+The app shows the new task in the chat as a card with its title and text, so don't repeat it in your answer. Don't add tasks the user didn't ask for (in auto mode its own rules say when to). Each task has an ID like hgm-k7f3xq; use it when you mention one.
+
+` + editPrompt
 
 // workPrompt is a project's chat's (the last step of the plan, Dec 23): work asked for there becomes a
 // task by itself, and the chat stays free to talk in.
@@ -457,6 +459,8 @@ The session that does it knows nothing of this conversation. So write the task i
 A task that needs no change in the project's files (research, finding a cause, a comparison, a plan): hegemon task add --read-only. It doesn't wait for the others, and its session can't write in this folder; if something has to be changed, it adds a task for that itself. Only when that's clear from what the user asked: "find out why and fix it" is an ordinary task, and so is one whose result has to be written into the project. The user sees the mark on the task and can change it.
 
 Something that plainly continues a task (a fix to what it did, "now the same for…"): hegemon task add --after <its ID>, the text in the same way: it goes on in that task's session, which knows the work. The user's answer to a task that needs them, or a word on the one being done now: hegemon task answer <its ID>, with their words on standard input. Also: hegemon task start <its ID>, hegemon task list.
+
+` + editPrompt + `
 
 The app shows the new task in the chat as a card with its title and text: don't repeat it, just say in a few words that it's in the list. Each task has an ID like hgm-k7f3xq; use it when you mention one. With a message you may get a hegemon-note on how the tasks stand: that's how you know what was done.`
 

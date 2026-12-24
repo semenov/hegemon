@@ -1099,10 +1099,6 @@ final class ChatModel: Identifiable {
     func openRoom(_ id: String) -> ChatModel? { store?.chat(id) }
     func closeRoom(_ id: String) { store?.close(id) }
 
-    func editTodo(_ todo: String, text: String) async -> String? {
-        await todoCall("PATCH", "todos", ["id": todo, "text": text])
-    }
-
     /// The task continues the one before it.
     func setTodoFollows(_ todo: String, _ on: Bool) async -> String? {
         Haptics.tap()

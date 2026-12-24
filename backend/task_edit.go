@@ -1,0 +1,163 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"log"
+	"slices"
+	"strings"
+)
+
+// A task's text is changed in the project's chat, not by hand in the app (the user, Dec 24): the page's
+// Change button opens the chat with the task's ID in the box, and the chat rewrites the text and the title,
+// `hegemon task show` and `edit`. One being done gets the new text in its session; one that needs the user
+// or is done goes on with their words, `hegemon task answer`.
+
+const editPrompt = `When the user wants a task changed ("in hgm-k7f3xq add that…"; the app's Change button puts the task's ID at the start of their message), look at its whole text first: hegemon task show <its ID>. If it hasn't been started, write it anew, whole, with what they asked for worked in and the rest kept word for word, and with a title that still fits:
+
+hegemon task edit <its ID> ` + titleArg + ` <<'EOF'
+<the whole new text>
+EOF
+
+What's attached to it stays, and what's attached to the user's last message is added. If it starts meanwhile, the new text reaches its session by itself. One that is being done, needs the user or is done isn't rewritten: pass on the user's words with hegemon task answer <its ID>. The app shows a card of the changed task: just say in a few words what changed.`
+
+// editRev brought it, for the chats that add tasks.
+const editRev = 14
+
+func (c *Chat) tellEdits() bool {
+	return !c.isRoom() && !c.isPlanning() && c.meta.PromptRev < editRev
+}
+
+// taskNotes is what's new in the rules on tasks since those the chat has. Caller holds c.mu.
+func (c *Chat) taskNotes() []string {
+	var out []string
+	if c.tellTitles() {
+		out = append(out, focusNote(titlesNote))
+	}
+	if c.tellEdits() {
+		out = append(out, focusNote(editPrompt))
+	}
+	return out
+}
+
+// showTask is all of a task for the chat's Claude, and what can be done with it. Caller holds c.mu.
+func showTask(t *Todo) string {
+	var b strings.Builder
+	how := "not started yet: change it with hegemon task edit"
+	switch {
+	case t.Done > 0:
+		how = "done: it goes on with hegemon task answer"
+	case t.Running:
+		how = "being done now: pass on the user's words with hegemon task answer"
+	case t.Skipped != "":
+		how = "needs the user: pass on their words with hegemon task answer"
+	}
+	fmt.Fprintf(&b, "%s, %s\nTitle: %s\n", t.Key, how, t.name())
+	if t.Pictures+len(t.Files)+t.Secrets > 0 {
+		var names []string
+		for _, f := range t.Files {
+			names = append(names, f.Name)
+		}
+		fmt.Fprintf(&b, "Attached: %d pictures, %d files %s, %d secrets\n", t.Pictures, len(t.Files), strings.Join(names, ", "), t.Secrets)
+	}
+	b.WriteString("Its text:\n\n" + t.Text)
+	for _, x := range [][2]string{{"The user's answer, not passed on yet", t.Answer}, {"What it needs", t.Skipped}, {"What came of it", t.Result}} {
+		if x[1] != "" {
+			b.WriteString("\n\n" + x[0] + ":\n\n" + x[1])
+		}
+	}
+	return b.String()
+}
+
+// setText changes the task's text; what its session has is the old one from here on. Caller holds c.mu.
+func (t *Todo) setText(text string) {
+	if text == t.Text {
+		return
+	}
+	t.Text, t.Changed = text, t.Sent || t.Running
+	t.event(evEdited, text)
+}
+
+// editTask: `hegemon task edit` in the project's chat. Caller holds c.mu.
+func (c *Chat) editTask(req localRequest) (string, error) {
+	i := slices.IndexFunc(c.todos, func(t Todo) bool { return strings.EqualFold(t.Key, strings.TrimSpace(req.Key)) })
+	if i < 0 {
+		if c.findTask(req.Key) != nil {
+			return "", fmt.Errorf("%s is done already: pass on what the user wants with hegemon task answer %s, and it goes on in its session", req.Key, req.Key)
+		}
+		return "", fmt.Errorf("no task %q in this project (`hegemon task list`)", req.Key)
+	}
+	t := &c.todos[i]
+	if t.Skipped != "" {
+		return "", fmt.Errorf("%s was begun and needs the user: pass on what they want with hegemon task answer %s", t.Key, t.Key)
+	}
+	x, err := readTodoExtra(t.ID)
+	if err != nil {
+		return "", fmt.Errorf("couldn't read what's attached to it: %v", err)
+	}
+	had := len(x.Images) + len(x.Paths)
+	if err := c.attachLast(t); err != nil {
+		return "", fmt.Errorf("couldn't keep what's attached to the message: %v", err)
+	}
+	more := t.Pictures+len(t.Files) > had
+	if title := taskTitle(req.Title); title != "" {
+		t.Title = title
+	}
+	t.setText(req.Text)
+	if more && (t.Sent || t.Running) {
+		t.Changed = true
+	}
+	id, key, running := t.ID, t.Key, t.Running
+	hint := ""
+	if t.Title == "" {
+		hint = titleHint
+	}
+	c.todosChanged()
+	c.showCard(id)
+	if running {
+		if err := c.tellChanged(id); err != nil {
+			return "", err
+		}
+		return key + " is being done already: its session gets the new text. Leave the work to it." + hint, nil
+	}
+	return "Changed " + key + "." + hint, nil
+}
+
+const changedNote = `<hegemon-note>
+The user has changed the task you work on. The message below is its whole text as it is now: see what's different from the one you have, take it into account and go on. The task still ends with ` + "`hegemon task done`" + ` or ` + "`hegemon task blocked`" + `.
+</hegemon-note>`
+
+// tellChanged gives the session of a task being done its new text, if it has an older one. While the
+// task is only being got ready or is to be sent again, startTask does it. Caller holds c.mu.
+func (c *Chat) tellChanged(id string) error {
+	i := c.todoAt(id)
+	if i < 0 || !c.todos[i].Changed || !c.todos[i].Running || c.opening == id {
+		return nil
+	}
+	if j, on := c.auto().job(id); !on || !j.Sent {
+		return nil
+	}
+	t := &c.todos[i]
+	r := getChat(t.Room)
+	x, err := readTodoExtra(id)
+	if r == nil {
+		err = errors.New("its session is gone")
+	}
+	if err == nil {
+		in := t.message(x)
+		in.ClientID, in.From, in.note, in.secretIDs = newUUID(), "Tasks", changedNote, nil
+		if status, resp := r.send(in); status != 200 {
+			err = fmt.Errorf("%v", resp)
+			if e, ok := resp.(map[string]string); ok {
+				err = errors.New(e["error"])
+			}
+		}
+	}
+	if err != nil {
+		log.Printf("chat %s: task %s: its new text: %v", c.meta.ID[:8], t.Key, err)
+		return fmt.Errorf("the text is changed, but its session couldn't be told: %w. Pass on what the user wants with hegemon task answer %s", err, t.Key)
+	}
+	t.Changed = false
+	c.todosChanged()
+	return nil
+}

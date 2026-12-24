@@ -283,7 +283,7 @@ struct TaskHistory: View {
             let (s, c): (String, Color) = switch e.kind {
             case "added": (e.text == "claude" ? tr("Added by Claude", "Добавил Claude") : e.text == "codex" ? tr("Added by Codex", "Добавил Codex") : e.text == "talk" ? tr("From the conversation", "Из разговора")
                              : e.text == "chat" ? tr("From the chat", "Из чата") : tr("You added it", "Вы добавили"), Theme.muted)
-            case "edited": (tr("You changed the text", "Вы изменили текст"), Theme.muted)
+            case "edited": (tr("The text was changed", "Текст изменён"), Theme.muted)
             case "started": (tr("\(who) started", "\(who) начал"), Theme.muted)
             case "asked": (tr("\(who) asked: \(words)", "\(who) спросил: \(words)"), Theme.attention)
             case "failed": (tr("Didn't go through: \(words)", "Не получилось: \(words)"), Theme.attention)

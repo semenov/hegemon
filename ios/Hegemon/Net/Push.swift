@@ -13,6 +13,8 @@ final class Push: NSObject {
     var opened: String?
     /// A task whose notification was tapped: RootView opens its page over what's on the screen.
     var openedTask: (chat: String, task: String)?
+    /// A task to change: its number goes into that chat's box as it opens (`Composer.mention`).
+    var mention: (chat: String, key: String)?
     /// Grows as a chat is opened from outside the list: the pages over the list go (`taskOver`).
     private(set) var chatsOpened = 0
     /// The task pages on screen, the top one last: their notifications don't show either.

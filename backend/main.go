@@ -90,7 +90,7 @@ func main() {
   hegemon handoff    in a chat: move a task to another project's chat (the task on stdin);
                      --new [name]: to a new project, named after the task if you don't
   hegemon fresh      in a chat: start a new session with a task (on stdin) when the turn ends
-  hegemon task       in a chat: add (on stdin), answer, start, list; in a task's own session, on
+  hegemon task       in a chat: add (on stdin), show, edit, answer, start, list; in a task's own session, on
                      that task: done, blocked or stop, with why (on stdin), step "<what>", add,
                      and in a copy of the project merge and land
   hegemon use        <name> -- <command>: runs it once nobody else uses that thing

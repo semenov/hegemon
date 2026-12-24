@@ -39,6 +39,8 @@ type Todo struct {
 	Model string `json:"model"`          // what does it: a Codex model (cx:...), "" for Claude (codex_tasks.go); always there: the app tells by it a server that can
 	Room  string `json:"room,omitempty"` // its conversation (rooms.go)
 	Sent  bool   `json:"sent,omitempty"` // Claude in it has the text
+	// The text was changed since Claude in it got it (task_edit.go).
+	Changed bool `json:"changed,omitempty"`
 
 	// Claude works on the task now; why it wasn't done, and whether something
 	// broke rather than Claude deciding so (then it's tried again when the queue is let go).
@@ -223,7 +225,7 @@ func addTodo(id string, body json.RawMessage) (status int, resp any) {
 	return 200, ok
 }
 
-// editTodo: PATCH /api/chats/:id/todos {id, text}, {id, follows}, {id, auto}, {id, readonly}, {id, alone} or {id, model}.
+// editTodo: PATCH /api/chats/:id/todos {id, text} (only apps from before Dec 24: task_edit.go), {id, follows}, {id, auto}, {id, readonly}, {id, alone} or {id, model}.
 func editTodo(id string, body json.RawMessage) (int, any) {
 	var in struct {
 		ID      string  `json:"id"`
@@ -282,8 +284,7 @@ func editTodo(id string, body json.RawMessage) (int, any) {
 		return 400, errBody("Empty task")
 	}
 	if text != c.todos[i].Text {
-		c.todos[i].Text = text
-		c.todos[i].event(evEdited, text)
+		c.todos[i].setText(text)
 		c.unblock(i) // the answer it was waiting for, likely
 	}
 	c.todosChanged()

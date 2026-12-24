@@ -98,21 +98,9 @@ final class Tasks: XCTestCase {
         XCTAssertTrue(text.waitForExistence(timeout: 5))
         sleep(1)
         Self.shot(app, "page")
-        // More to it from the page's box.
-        let more = app.textFields["composer.field.task"]
-        XCTAssertTrue(more.exists, app.debugDescription)
-        more.tap()
-        app.typeText("in the second paragraph")
-        app.buttons["composer.send.task"].tap()
-        let both = NSPredicate(format: "label == %@", "Fix the typo in the README\n\nin the second paragraph")
-        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: both, object: text)], timeout: 10), .completed, text.label)
-        // And by hand in the text.
-        text.tap()
-        sleep(1)
-        app.typeText(", please")
-        Self.shot(app, "edit")
-        app.buttons["task.save"].tap()
-        XCTAssertTrue(app.buttons["task.menu"].waitForExistence(timeout: 5), "not saved")
+        // Its text isn't changed here, but in the chat (TaskChange).
+        XCTAssertTrue(app.buttons["task.change"].isHittable, app.debugDescription)
+        XCTAssertFalse(app.textFields["composer.field.task"].exists, "a box for a new task")
         Self.back(app)
         let first = app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "Fix the typo in the README")).firstMatch
         let second = app.staticTexts["Write the word \(word) to word.txt"]
@@ -137,37 +125,33 @@ final class Tasks: XCTestCase {
         Self.shot(app, "done")
     }
 
-    /// A task's page dictates more to it.
-    /// TOWER_CHAT=<an idle chat>, TOWER_WAV=<16 kHz mono wav, speech after 4 s of silence>; `simctl privacy <sim> grant microphone` first.
+    /// A finished task's page dictates what to add. TOWER_CHAT=<hegemon's chat of tools/stage-tasks.py>,
+    /// TOWER_WAV=<16 kHz mono wav, speech after 4 s of silence>; `simctl privacy <sim> grant microphone` first.
     func testDictates() throws {
         let env = ProcessInfo.processInfo.environment
         guard let chat = env["TOWER_CHAT"], let wav = env["TOWER_WAV"] else { throw XCTSkip("TOWER_CHAT, TOWER_WAV not set") }
         let app = XCUIApplication()
         app.launchArguments = ["-openChat", chat, "-demoDictateFile", wav]
         app.launch()
-        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
-        if allow.waitForExistence(timeout: 3) { allow.tap() }
-        Self.auto(app, false) // or it starts, and the page's box talks to Claude
-        Self.add(app, ["Fix the typo in the README"])
-        app.staticTexts["Fix the typo in the README"].tap()
-        let text = app.descendants(matching: .any)["task.text"].firstMatch
-        XCTAssertTrue(text.waitForExistence(timeout: 5))
+        Self.open(app)
+        app.swipeUp()
+        app.staticTexts["Поиск по чатам"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["composer.mic.task"].waitForExistence(timeout: 5))
         sleep(1)
         let discard = app.buttons["dictation.discard"]
         XCTAssertFalse(discard.exists, "it listens by itself")
-        let before = text.label.count
         app.buttons["composer.mic.task"].tap()
         XCTAssertTrue(discard.waitForExistence(timeout: 5))
         sleep(9)
         Self.shot(app, "heard")
-        app.buttons["composer.send.task"].tap()
-        let longer = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label.length > %d", before + 10), object: text)
-        XCTAssertEqual(XCTWaiter.wait(for: [longer], timeout: 30), .completed, "nothing added: \(text.label)")
-        sleep(1)
+        app.buttons["composer.mic.task"].tap() // stops
+        let field = app.textFields["composer.field.task"]
+        let said = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value.length > 10 AND value != placeholderValue"), object: field)
+        XCTAssertEqual(XCTWaiter.wait(for: [said], timeout: 30), .completed, "nothing heard")
         Self.shot(app, "more")
     }
 
-    /// A long task gets a title from DeepSeek; a tap shows its whole text. TOWER_CHAT=<a chat with a long task>.
+    /// A task's title on its card, and its whole text on the page. TOWER_CHAT=<a chat with a titled task>.
     func testTitle() throws {
         let env = ProcessInfo.processInfo.environment
         guard let chat = env["TOWER_CHAT"] else { throw XCTSkip("TOWER_CHAT not set") }

@@ -98,7 +98,8 @@ private struct TaskOverPage: View {
                 if let i = Push.shared.visibleTasks.lastIndex(where: { $0 == over.task }) { Push.shared.visibleTasks.remove(at: i) }
                 // Closed from the task's page, the session under it had already gone off the screen.
                 if over.session, let t = over.task, let room = over.chat.todo(t)?.room { store.close(room) }
-                if over.borrowed { store.close(over.chat.id) }
+                // Not if the chat itself has opened meanwhile (Change, a notification): it's its screen's now.
+                if over.borrowed, over.chat.borrowed { store.close(over.chat.id) }
             }
     }
 }

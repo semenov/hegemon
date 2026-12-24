@@ -293,7 +293,7 @@ private extension View {
     }
 }
 
-/// A task opened from the list: its whole text, to read or change, and what can be done with it.
+/// A task opened from the list: its whole text and what can be done with it.
 private struct TaskDetails: View {
     let chat: ChatModel
     let id: String
@@ -307,13 +307,10 @@ private struct TaskDetails: View {
     let start: () -> Void
     let run: (@escaping () async -> String?) -> Void
     @Environment(\.dismiss) private var dismiss
-    @State private var text: String
-    /// The text is a field only while it's being changed (the user, Dec 23: first just text).
-    @State private var editing = false
-    @FocusState private var focused: Bool
     @State private var inSession = false
     /// Why there's nothing to show.
     @State private var missing: String?
+    @State private var cantChange = false
 
     init(chat: ChatModel, id: String, alone: Bool, toSession: (() -> Void)?, canFollow: Bool, canStart: Bool,
          start: @escaping () -> Void, run: @escaping (@escaping () async -> String?) -> Void) {
@@ -325,12 +322,10 @@ private struct TaskDetails: View {
         self.canStart = canStart
         self.start = start
         self.run = run
-        _text = State(initialValue: chat.todo(id)?.text ?? "")
     }
 
     /// As it is now: gone once it's done.
     private var todo: Todo? { chat.todo(id) }
-    private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var locked: Bool { todo?.running == true || todo?.starting == true || apart }
     /// Not in the chat's lists and not finished: found by its key while the chat is still loading, or it
     /// left the list for the conversation long ago. Only to read.
@@ -345,14 +340,12 @@ private struct TaskDetails: View {
                         SessionRow(task: t, later: later(t)) { if let toSession { toSession() } else { inSession = true } }
                     }
                     if t.status == .needsYou || t.status == .done { worked(t) } else { words(t) }
-                    if !editing {
-                        if t.status == .new, !apart, let on = t.auto, t.go != true, t.answer == nil { auto(on) }
-                        if t.status == .new, !locked, let m = t.model, !codex.isEmpty { doer(t, m) }
-                        if t.status == .new, !apart, let on = t.readonly { readOnly(on, auto: t.auto != false, who: t.agent) }
-                        if t.status == .new, !apart, t.readonly != true, chat.meta.auto?.two == true, let on = t.alone { goesAlone(on) }
-                        TaskCommits(task: t)
-                        TaskHistory(task: t)
-                    }
+                    if t.status == .new, !apart, let on = t.auto, t.go != true, t.answer == nil { auto(on) }
+                    if t.status == .new, !locked, let m = t.model, !codex.isEmpty { doer(t, m) }
+                    if t.status == .new, !apart, let on = t.readonly { readOnly(on, auto: t.auto != false, who: t.agent) }
+                    if t.status == .new, !apart, t.readonly != true, chat.meta.auto?.two == true, let on = t.alone { goesAlone(on) }
+                    TaskCommits(task: t)
+                    TaskHistory(task: t)
                 }
                 .padding(.horizontal, 22)
                 .padding(.top, 12)
@@ -378,31 +371,31 @@ private struct TaskDetails: View {
         .onTapGesture { hideKeyboard() }
         .scrollDismissesKeyboard(.immediately)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            // The same box as the chat's, with the microphone: an answer, or more to the task.
-            if let t = todo, !apart, !locked || t.room != nil, !editing {
+            if changeable {
+                changeButton
+            } else if let t = todo, !apart, t.status != .new, !locked || t.room != nil {
+                // The same box as the chat's, with the microphone: an answer, or more to the task.
                 Composer(project: chat.meta.project, chatID: chat.id, busy: false, onSend: { s, _, _, _ in add(s, to: t) },
                          covered: inSession,
                          draftID: "task:" + id,
-                         placeholderText: t.status == .new ? tr("Add to the task", "Дополнить задачу") : t.status == .done ? tr("Something to add", "Что добавить") : t.status == .running ? tr("Tell \(t.agent)", "Сказать \(t.agent)") : tr("Your answer", "Ваш ответ"),
-                         attachable: false,
-                         // Into the task's text, not to Claude: a plus, not Send (the user, Dec 23).
-                         sendAs: t.status == .new ? ("plus", tr("Add to the task", "Дополнить задачу")) : nil)
+                         placeholderText: t.status == .done ? tr("Something to add", "Что добавить") : t.status == .running ? tr("Tell \(t.agent)", "Сказать \(t.agent)") : tr("Your answer", "Ваш ответ"),
+                         attachable: false)
                     .readable()
             }
         }
-        // The box follows the keyboard itself; a text being changed is kept over it by the system.
-        .ignoresSafeArea(editing ? [] : .keyboard, edges: .bottom)
+        .ignoresSafeArea(.keyboard, edges: .bottom) // the box follows the keyboard itself
         .background(Theme.surface)
         .navigationBarTitleDisplayMode(.inline)
-        .navigationBarBackButtonHidden(editing)
         .toolbar { bar }
-        .edgeBack(alone && !editing)
+        .edgeBack(alone)
+        .alert(tr("Only Claude and Codex change tasks", "Задачи меняют только Claude и Codex"), isPresented: $cantChange) {
+            Button("OK") {}
+        } message: {
+            Text(tr("Switch the project's chat to one of their models, then change the task there.", "Переключите чат проекта на модель одного из них и измените задачу там."))
+        }
         .taskLinks(chat, current: id)
         .navigationDestination(isPresented: $inSession) { TaskSessionView(chat: chat, id: id) { inSession = false } }
-        .onChange(of: locked) { _, now in if now { editing = false } }
         .onChange(of: todo == nil) { _, gone in if gone { dismiss() } }
-        // Added to from the box, or changed on another device: what's shown follows, unless it's being edited.
-        .onChange(of: todo?.text) { _, new in if let new, !editing { text = new } }
     }
 
     /// As all projects' list or the history has it: clipped.
@@ -502,59 +495,54 @@ private struct TaskDetails: View {
         .accessibilityIdentifier("task.alone")
     }
 
-    /// One not done yet: its text, a field once it's tapped.
+    /// One not done yet: its text.
     @ViewBuilder private func words(_ t: Todo) -> some View {
-        if editing {
-            TextField(tr("What to do", "Что сделать"), text: $text, axis: .vertical)
-                .font(.ui(16.5)).foregroundStyle(Theme.text).tint(Theme.accent)
-                .focused($focused)
-                .padding(14)
-                .background(Theme.raised, in: .rect(cornerRadius: 18, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Theme.violet.opacity(0.7)))
-                .accessibilityIdentifier("task.edit")
-                .onAppear { focused = true }
-        } else if !t.text.isEmpty {
+        if !t.text.isEmpty {
             LinkedText(t.text, size: 16.5).lineSpacing(3).foregroundStyle(Theme.text)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
-                .onTapGesture { edit() }
                 .accessibilityIdentifier("task.text")
         }
         if let a = t.attached { Text(a).font(.ui(13)).foregroundStyle(Theme.muted) }
         if let a = t.answer { said(tr("Your answer", "Ваш ответ"), a) }
     }
 
-    private func edit() {
-        guard !locked, let t = todo, t.status == .new else { return }
-        text = t.text
-        editing = true
+    /// It waits, so its text can still be changed. Not in Planning, whose chat knows nothing of tasks.
+    private var changeable: Bool { todo?.status == .new && !locked && todo?.key != nil && !chat.meta.isPlanning }
+
+    /// Where the box is on the other pages. The text isn't changed by hand but by the project's chat (the user,
+    /// Dec 24): this opens it with the task's number in its box, and they say there what to change.
+    private var changeButton: some View {
+        Button(action: change) {
+            HStack(spacing: 8) {
+                Image(systemName: "pencil").font(.ui(15, .semibold)).foregroundStyle(Theme.violet)
+                Text(tr("Change", "Изменить")).font(.ui(16, .medium)).foregroundStyle(Theme.text)
+            }
+            .padding(.horizontal, 20).frame(height: 46)
+            .background(Theme.raised, in: Capsule())
+            .overlay(Capsule().strokeBorder(Theme.line))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(tr("Opens the project's chat, to say what to change", "Откроет чат проекта, чтобы сказать, что изменить"))
+        .accessibilityIdentifier("task.change")
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity)
     }
 
-    /// Cancel and Save while the text is changed; else what can be done with the task.
+    private func change() {
+        guard let key = todo?.key else { return }
+        Haptics.tap()
+        if chat.meta.engine == .openCode { cantChange = true; return }
+        Push.shared.mention = (chat.id, key)
+        Push.shared.opened = chat.id
+    }
+
     @ToolbarContentBuilder private var bar: some ToolbarContent {
-        if editing {
-            ToolbarItem(placement: .topBarLeading) {
-                Button(tr("Cancel", "Отмена")) { focused = false; editing = false }
-                    .font(.ui(16)).tint(Theme.muted).accessibilityIdentifier("task.cancel")
-            }
-            ToolbarItem(placement: .topBarTrailing) {
-                Button(tr("Save", "Сохранить")) {
-                    let new = trimmed, was = todo?.text
-                    focused = false
-                    editing = false
-                    if new != was { run { await chat.editTodo(id, text: new) } }
-                }
-                .font(.ui(16, .semibold)).tint(Theme.accent)
-                .disabled(trimmed.isEmpty && todo?.attached == nil)
-                .accessibilityIdentifier("task.save")
-            }
-        } else {
-            if alone {
-                ToolbarItem(placement: .topBarLeading) { CloseBack() }
-            }
-            if let t = todo { ToolbarItem(placement: .topBarTrailing) { menu(t) } }
+        if alone {
+            ToolbarItem(placement: .topBarLeading) { CloseBack() }
         }
+        if let t = todo { ToolbarItem(placement: .topBarTrailing) { menu(t) } }
     }
 
     private func menu(_ t: Todo) -> some View {
@@ -568,7 +556,7 @@ private struct TaskDetails: View {
                     Toggle(tr("Continues the previous one", "Продолжает предыдущую"), systemImage: "arrow.turn.down.right",
                            isOn: Binding(get: { t.follows == true }, set: { on in run { await chat.setTodoFollows(id, on) } }))
                 }
-                Button(tr("Edit", "Изменить"), systemImage: "pencil") { edit() }
+                if changeable { Button(tr("Change", "Изменить"), systemImage: "pencil") { change() } }
             }
             if t.running == true, let room = t.room {
                 Button(tr("Stop \(t.agent)", "Остановить \(t.agent)"), systemImage: "stop.fill") { run { await chat.stopTodo(room: room) } }
@@ -614,24 +602,17 @@ private struct TaskDetails: View {
     }
 
     private func send(_ s: String) {
-        focused = false
+        hideKeyboard()
         dismiss()
         let words = s.trimmingCharacters(in: .whitespacesAndNewlines)
         run { await chat.answerTodo(id, words) }
     }
 
-    /// From the box: a new task gets it at the end of its text; one that needs the user or is
-    /// done goes on with it as the answer.
+    /// From the box: to the one being done at once; one that needs the user or is done goes on with it as the answer.
     private func add(_ s: String, to t: Todo) {
         let words = s.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !words.isEmpty else { return }
-        if t.status == .new {
-            let all = t.text.isEmpty ? words : t.text + "\n\n" + words
-            Haptics.done()
-            run { await chat.editTodo(id, text: all) }
-        } else {
-            if t.status == .running { focused = false; run { await chat.answerTodo(id, words) } } else { send(words) }
-        }
+        if t.status == .running { hideKeyboard(); run { await chat.answerTodo(id, words) } } else { send(words) }
     }
 
     private func said(_ title: String, _ s: String) -> some View {

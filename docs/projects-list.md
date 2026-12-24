@@ -261,7 +261,7 @@
 - Work becomes tasks (`workPrompt` in `backend/tasks.go`; chats on Codex too, `docs/engines.md`, "Tasks from a chat on Codex"): in a project's chat Claude files what takes real work with
   `hegemon task add`, several unrelated things as several tasks, a follow-up with `--after`, "later, I'll start it" with `--by-hand`;
   a question, or a look that changes nothing, it answers. Pictures and files of the user's last message go with the task
-  (`attachLast`). Also `answer <key>`, `start <key>`, `list`. In a task's session: `done`, `blocked`, `stop`, `step`, and `add` for a
+  (`attachLast`). Also `show <key>`, `edit <key>`, `answer <key>`, `start <key>`, `list`. In a task's session: `done`, `blocked`, `stop`, `step`, and `add` for a
   bug found on the way (at most 10 waiting).
   - Claude in the chat didn't see the work, so a note with the tasks' states goes before the user's message when they changed
     (`tasksNote`, `meta.TasksTold`).
@@ -374,8 +374,8 @@
   which is how UI tests add them (`Tasks.add`). The capsule over the chat's box opens it, at
   the right end: the icon in the state's color and "3 tasks" ("Tasks" with none open, our choice: it's the way to the finished ones).
   Until Dec 24 it had the count and "+ Task", which opened the same screen; the user had "+ Task" removed. The capsule was picked by them of three looks; a tab of the box, two capsules and press-and-hold on Send were tried before.
-  - A page's box (`draftID: "task:<id>"`, no plus) adds to a new task's text (a plus, not Send's arrow: `sendAs`), answers one that
-    needs the user, talks to a running one, adds more to a finished one.
+  - A page's box (`draftID: "task:<id>"`, no plus) answers one that needs the user, talks to a running one, adds more to a finished one. A new
+    one has Change in its place, no box.
   - A tap or a drag on a task's page puts the keyboard away (`.interactively` never did: the box follows the keyboard itself). A lifted row
     is drawn by its own shape (`.contentShape(.dragPreview, ...)`). Don't fix the page's content to the screen's height
     (`containerRelativeFrame`): it squashed the text field to nothing.
@@ -391,10 +391,24 @@
   are told once (`titlesNote`, `promptRev` 13), the tasks' sessions get their rules with each task. For a day it was DeepSeek's work, from
   the text alone: the chat knows what the talk was about, the title is there at once, and the text doesn't go to OpenRouter.
   - Without `--title` a task is added all the same, and the command's answer asks for one next time. Nothing makes up a title then: the
-    text is shown in its place, as for a task added over the app's API. An edit of the text keeps the title.
+    text is shown in its place, as for a task added over the app's API. A text changed without `--title` keeps the old one.
   - It's shown wherever a task is named (`Todo.name`, `title ?? text` in the app), and the task's session gets it too (`keyNote`).
   - `TestTodoTitles`, `TestTitleRules`, `Tasks/testTitle`. On a scratch server Codex runs commands in the login shell's PATH, so it finds the
-    installed `hegemon`, not the one being tried: a new option is "usage" to it until `make install`.
+    installed `hegemon`, not the one being tried (`ZDOTDIR` in `docs/testing.md`).
+
+- A task's text is changed by the project's chat, not by hand (`backend/task_edit.go`; the user, Dec 24: it's rare, the chat writes the text
+  anyway). Until then the page had a text field and a box that added to the text.
+  - Change on a new task's page (a capsule where the box is on the others, and in the menu) opens the chat with "hgm-…: " in its box, the keyboard
+    up (`Push.mention`, `Composer.mention`). What was typed there stays, before the number; a number that's there already isn't put twice.
+    The chat opens as from a notification (`Push.opened`), so the pages over it go; one borrowed for the page isn't closed with it then.
+  - The chat reads the task whole (`hegemon task show <key>`) and rewrites it (`hegemon task edit <key> --title "..."`, all the new text on
+    standard input): `editPrompt`, told to chats already going by `promptRev` 14. Attachments stay, those of the user's last message are added.
+    The card comes at the chat's end (`showCard`).
+  - Only a task that waits is rewritten. For one being done, asking or done, `edit` isn't the way: the user's words go with `task answer`. If it starts
+    while the chat writes, `edit` still works and the new text goes to its session: at once, or by `startTask` after the first message
+    (`Todo.Changed`, `tellChanged`). `TestEditTask`, `TestEditAsItStarts` (the two at the same moment, 25 times).
+  - In an OpenCode chat, which knows nothing of tasks, Change says to switch the chat to Claude or Codex. In Planning there's no Change.
+  - `PATCH todos {text}` stays for apps from before. `TaskChange` (UI tests): `testDraft`, `testOpenCode` staged by `stage-tasks.py`, `testChange` with a real model.
 
 - The task's card (`Views/TaskCard.swift`; the user, Dec 23, evening: one look everywhere): the same in all projects' list, a
   project's, and the chat. Of three (`tools/task-card-drafts`) they picked the colored edge: title and text on top, to scan;
@@ -408,7 +422,7 @@
     badge with an icon, in the edge's color, on a flat `Theme.raised` card (the color also washed in from the edge as a gradient until Dec 24, the user had it removed): Open link blue, In progress and Done mint (Done paler, with a check), Needs you
     pink. One place, `Todo.Status.color`, also for section titles and Today's counts. A new task is always "Open"; what it
     waits for ("starts next", "you start it", "after the one before") is in the quiet text beside the badge.
-  - The page: the card's head larger, the text as plain text, a field only after a tap on it (Cancel, Save at the top), the
+  - The page: the card's head larger, the text as plain text, only to read, the
     history (`TaskHistory`, from `events`), all else in the ••• menu. No big Start: it took all the attention.
   - One way to open a task from anywhere (`Views/TaskOver.swift`; the user, Dec 24: from the main screen Back fell out into the project's
     chat, "make the task a separate screen"): its page alone, over the place where it was tapped, so Back, a swipe from the left edge, an

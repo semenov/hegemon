@@ -592,7 +592,9 @@ func (c *Chat) startTask(id string) {
 	in := now.message(x)
 	if now.Answer != "" {
 		if back {
-			in = messageIn{Text: now.Answer, ClientID: in.ClientID, noLong: true}
+			if in.Text = now.Answer; !now.Changed { // else with what may have been attached since
+				in = messageIn{Text: now.Answer, ClientID: in.ClientID, noLong: true}
+			}
 		} else {
 			in.Text += "\n\n" + now.Answer
 		}
@@ -616,6 +618,10 @@ func (c *Chat) startTask(id string) {
 		if now.Answer != "" && c.todos[i].Answer == now.Answer {
 			c.todos[i].Answer, c.todos[i].Asked = "", ""
 		}
+		untold := now.Changed && in.note == "" // a command, which no note goes with
+		c.todos[i].Changed = untold || c.todos[i].Text != now.Text || c.todos[i].Pictures+len(c.todos[i].Files) != now.Pictures+len(now.Files)
+		c.opening = ""    // or a change that comes right now would find nobody to pass it on
+		c.tellChanged(id) // while it was being got ready
 		c.todosChanged()
 	}
 }
@@ -743,6 +749,13 @@ func autoNote(t Todo, back, opened bool, w *workplace) string {
 		s += " It continues the work of this session."
 	case t.Answer != "" && t.Asked != "":
 		s += fmt.Sprintf(" It was tried before and stopped with this: %q. The last part of the message below is the user's answer to that.", clip(oneLine(theQuestion(t.Asked)), 600))
+	}
+	if back && t.Changed {
+		if t.Answer != "" {
+			s += " The user has also changed the task's text since you got it. It's now, whole:\n\n" + t.Text + "\n\n"
+		} else {
+			s += " The user has changed the task's text since you got it: the message below is the new one, whole."
+		}
 	}
 	if opened {
 		s += " Until now this session could change nothing in the project's folder; for this task it can."

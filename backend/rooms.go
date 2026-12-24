@@ -199,6 +199,12 @@ func sayInRoom(r *Chat, in messageIn) (int, any) {
 // the one there is still in sight: nothing was said since. Caller holds c.mu.
 func (c *Chat) showOutcome(id string) {
 	c.meta.AnsweredAt = time.Now().UnixMilli() // something new to see in the project
+	c.showCard(id)
+}
+
+// showCard puts the task's card at the end of the chat, unless there's one since the last message.
+// Caller holds c.mu.
+func (c *Chat) showCard(id string) {
 	for _, it := range slices.Backward(c.items) {
 		if it.Kind == "task" && it.Todo != nil && it.Todo.ID == id {
 			return // showTasks keeps it up to date

@@ -312,13 +312,18 @@ func (c *Chat) chatCommand(req localRequest) (string, error) {
 			return s, nil
 		}
 		return "No tasks.", nil
-	case "start", "answer":
+	case "edit":
+		return c.editTask(req)
+	case "show", "start", "answer":
 	default:
-		return "", errors.New("in the project's chat there are add, answer, start and list; the rest is for a task's own session")
+		return "", errors.New("in the project's chat there are add, show, edit, answer, start and list; the rest is for a task's own session")
 	}
 	t := c.findTask(req.Key)
 	if t == nil {
 		return "", fmt.Errorf("no task %q in this project (`hegemon task list`)", req.Key)
+	}
+	if req.To == "show" {
+		return showTask(t), nil
 	}
 	id, key := t.ID, t.Key
 	path, body := startTodo, mustJSON(map[string]string{"id": id})
@@ -394,7 +399,9 @@ func (c *Chat) claudeAdds(req localRequest, by string) (string, error) {
 		}
 	}
 	if by == "chat" {
-		c.attachLast(&t)
+		if err := c.attachLast(&t); err != nil {
+			log.Printf("chat %s: a task's attachments: %v", c.meta.ID[:8], err)
+		}
 	}
 	t.event(evAdded, by)
 	c.todos = slices.Insert(c.todos, at, t)
@@ -429,9 +436,12 @@ func (c *Chat) claudeAdds(req localRequest, by string) (string, error) {
 }
 
 // attachLast gives the task the pictures and files of the message Claude is answering: its session
-// sees only the task. Caller holds c.mu.
-func (c *Chat) attachLast(t *Todo) {
-	var x todoExtra
+// sees only the task. Added to what it has, each once. Caller holds c.mu.
+func (c *Chat) attachLast(t *Todo) error {
+	x, err := readTodoExtra(t.ID)
+	if err != nil {
+		return err
+	}
 	for _, it := range slices.Backward(c.items) {
 		if it.Kind == "turn" || it.Kind == "fresh" {
 			break
@@ -444,22 +454,24 @@ func (c *Chat) attachLast(t *Todo) {
 			if err != nil {
 				continue
 			}
+			pic := base64.StdEncoding.EncodeToString(data)
+			if slices.ContainsFunc(x.Images, func(im imageIn) bool { return im.Data == pic }) {
+				continue
+			}
 			if t.Thumb == "" {
 				t.Thumb = thumb
 			}
-			x.Images = append(x.Images, imageIn{Data: base64.StdEncoding.EncodeToString(data), MediaType: http.DetectContentType(data), Thumb: thumb})
+			x.Images = append(x.Images, imageIn{Data: pic, MediaType: http.DetectContentType(data), Thumb: thumb})
 		}
 		for _, f := range it.Files {
 			p := filepath.Join(filesDir(c.meta.ID), safeName(it.ID), f.Name)
-			if _, err := os.Stat(p); err == nil {
+			if _, err := os.Stat(p); err == nil && !slices.Contains(x.Paths, p) {
 				x.Paths, t.Files = append(x.Paths, p), append(t.Files, f)
 			}
 		}
 	}
 	t.Pictures = len(x.Images)
-	if err := writeTodoExtra(t.ID, x); err != nil {
-		log.Printf("chat %s: a task's attachments: %v", c.meta.ID[:8], err)
-	}
+	return writeTodoExtra(t.ID, x)
 }
 
 // gitBranch is the branch the folder is on: "" without git or on no branch.
@@ -514,7 +526,8 @@ func (c *Chat) notifyTask(how string, t Todo, text, textRu string) {
 const taskUsage = `usage, the text on standard input:
   hegemon task add --title "<title>" [--read-only] [--alone] [--after <task>] [--by-hand] [--codex | --claude]
   hegemon task list
-  in the project's chat: hegemon task answer <task>; hegemon task start <task>
+  in the project's chat: hegemon task show <task>; hegemon task edit <task> [--title "<title>"], the whole new text;
+    hegemon task answer <task>; hegemon task start <task>
   in a task's own session: hegemon task done, blocked or stop; hegemon task step "<text>";
     in a copy of the project: hegemon task merge, then hegemon task land`
 
@@ -530,10 +543,19 @@ func cmdTask(args []string) error {
 		r.Text, stdin = strings.Join(args, " "), false
 	case (r.To == "list" || r.To == "merge" || r.To == "land") && len(args) == 0:
 		stdin = false
-	case r.To == "start" && len(args) == 1:
+	case (r.To == "start" || r.To == "show") && len(args) == 1:
 		r.Key, stdin = args[0], false
 	case r.To == "answer" && len(args) == 1:
 		r.Key = args[0]
+	case r.To == "edit" && len(args) > 0:
+		r.Key = args[0]
+		if args = args[1:]; len(args) == 2 && args[0] == "--title" {
+			r.Title = args[1]
+		} else if len(args) == 1 && strings.HasPrefix(args[0], "--title=") {
+			r.Title = args[0][len("--title="):]
+		} else if len(args) > 0 {
+			return errors.New(taskUsage)
+		}
 	case r.To == "add":
 		for ; len(args) > 0; args = args[1:] {
 			if args[0] == "--by-hand" {
@@ -554,7 +576,7 @@ func cmdTask(args []string) error {
 				return errors.New(taskUsage)
 			}
 		}
-	case len(args) > 0 || r.To == "step" || r.To == "start" || r.To == "answer":
+	case len(args) > 0 || r.To == "step" || r.To == "start" || r.To == "answer" || r.To == "show" || r.To == "edit":
 		return errors.New(taskUsage)
 	}
 	if stdin {

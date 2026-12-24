@@ -1,7 +1,7 @@
 import XCTest
 
 /// The tasks' screen by hand: a tap on the list puts its box's keyboard away; a task dragged in
-/// "Open" (record video for its look); a new task's page box adds with a plus, not Send.
+/// "Open" (record video for its look); a new task's page has Change instead of a box.
 /// TOWER_CHAT=<a chat with two new tasks>; TOWER_SHOTS=<dir>.
 final class TaskScreen: XCTestCase {
     /// A task's page shows its key (hgm-xxxxxx, backend/tasks.go). TOWER_CHAT=<a chat with a task>.
@@ -86,34 +86,11 @@ final class TaskScreen: XCTestCase {
         sleep(2)
 
         rows.element(boundBy: 0).tap()
-        let more = app.textFields["composer.field.task"]
-        XCTAssertTrue(more.waitForExistence(timeout: 5))
-        more.tap()
-        app.typeText("one more thing")
-        let add = app.buttons["composer.send.task"]
-        XCTAssertEqual(add.label, "Add to the task")
-        sleep(1)
-        Tasks.shot(app, "add")
-        // A drag on the page puts the keyboard away, and a tap off the field.
-        let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.19))
-        top.press(forDuration: 0.05, thenDragTo: top.withOffset(CGVector(dx: 0, dy: 200)))
-        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3), "a drag didn't put it away")
-        more.tap()
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 3))
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.19)).tap()
-        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3), "the page's keyboard stayed")
-        Tasks.shot(app, "page-down")
-        // Its text turns into a field on a tap; Cancel leaves it as it was.
-        let text = app.staticTexts["task.text"]
-        let was = text.label
-        text.tap()
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 3), "the text didn't take focus")
-        app.typeText("zzz")
-        sleep(1)
-        Tasks.shot(app, "edit")
-        app.buttons["task.cancel"].tap()
-        XCTAssertTrue(text.waitForExistence(timeout: 3))
-        XCTAssertEqual(text.label, was)
+        // A new one's text is only read here: no field, and a tap on it does nothing.
+        XCTAssertTrue(app.buttons["task.change"].waitForExistence(timeout: 5))
+        app.descendants(matching: .any)["task.text"].firstMatch.tap()
+        XCTAssertFalse(app.keyboards.firstMatch.waitForExistence(timeout: 2), "the text is a field")
+        XCTAssertFalse(app.textFields["composer.field.task"].exists)
         app.buttons["task.menu"].tap()
         sleep(1)
         Tasks.shot(app, "menu")
