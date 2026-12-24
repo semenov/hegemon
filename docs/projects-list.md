@@ -123,6 +123,10 @@
     It isn't there until the Mac has said what it has (`agentsKnown`).
   - Four drafts were shot side by side: `tools/agents-panel-drafts` (rings, lines, a strip of capsules, with their source). Columns were our choice;
     the user hasn't seen the others in use.
+  - **The top is to change** (hgm-bwm8j6; the user, Dec 24: the two panels, Today and the limits, look the same, one under the other): four drafts were shown,
+    `tools/home-top-drafts` (`home.png`, `cases.png`, `ipad.png`, `mac.png`): 1 rings above the tasks without a background, 2 one card, 3 two tiles, 4 big task numbers
+    without a background over a card of rings. Their code is on the local branch `hgm-bwm8j6` (`Views/TopDrafts.swift`, `-topStyle above|card|tiles|open`). The user chooses.
+    The folder is only on this Mac (`.git/info/exclude`): the pictures show the user's chats and the repository is public. `home.py` and `stage.py` there, copied into a scratch server's folder, stage their home screen (one task needs a `claude` that sleeps, `docs/testing.md`) and the sets of agents.
   - The screen (`AgentsSheet`, "Agents", from the panel and from the settings' Mac section, where Claude's limits were): a card for each with its state, plan, all windows,
     and where something is missing the command to run on the Mac (sign in, install; the install commands are from the programs' own pages, Dec 24). Opening it,
     and coming back to the app with it open, has the Mac ask them all (`POST /api/agents`, up to about 5 s).
