@@ -279,7 +279,21 @@ func (r *Chat) endRoom(needed func(p *claudeProc) bool) {
 		r.ocClose()
 		r.emitState()
 	}
+	var ag *agProc
+	if r.ag.p != nil && !needed(&claudeProc{readOnly: r.ag.readOnly, copy: r.ag.copy}) {
+		ag = r.ag.p
+		r.agClose()
+		r.emitState()
+	}
 	p := r.proc
+	if ag != nil {
+		r.mu.Unlock()
+		select { // the next one takes up its session
+		case <-ag.gone:
+		case <-time.After(6 * time.Second):
+		}
+		return
+	}
 	if p == nil || needed(p) {
 		r.mu.Unlock()
 		return
@@ -332,7 +346,7 @@ func (c *Chat) openPlace(r *Chat, t Todo, j Job) (*workplace, error) {
 	defer r.mu.Unlock()
 	from := r.projectDir()
 	r.meta.ReadOnly, r.meta.Copy = j.Aside, j.Copy
-	if r.meta.Started && r.meta.Engine == "" { // Codex and OpenCode take the new folder when it's opened
+	if r.meta.Started && r.meta.Engine == "" { // the others take the new folder when it's opened
 		moveSession(r.session(), from, r.projectDir())
 	}
 	r.scheduleSave()

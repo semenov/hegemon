@@ -22,6 +22,7 @@ final class AppStore {
     var limits: Limits?
     var balance: Balance?
     var codexLimits: CodexLimits?
+    var antigravityLimits: CodexLimits?
     /// OpenCode Go's; nil without the subscription.
     var goLimits: CodexLimits?
     /// The settings on the Mac; nil from a server that doesn't have them yet.
@@ -480,6 +481,7 @@ final class AppStore {
             if let lim = l.limits { limits = lim }
             if let b = l.balance { balance = b }
             if let c = l.codex { codexLimits = c }
+            if let a = l.antigravity { antigravityLimits = a }
             // Bought or ended: its models come into the menu or leave it.
             let had = goLimits != nil
             goLimits = l.go
@@ -1082,7 +1084,7 @@ final class ChatModel: Identifiable {
         return await todoCall("PATCH", "todos", ["id": todo, "alone": on])
     }
 
-    /// What does it: "" is Claude, or one of Codex's or OpenCode Go's models.
+    /// What does it: "" is Claude, or one of Codex's, OpenCode Go's or Antigravity's models.
     func setTodoModel(_ todo: String, _ model: String) async -> String? {
         Haptics.tap()
         let i = todos.firstIndex { $0.id == todo }, was = i.flatMap { todos[$0].model }

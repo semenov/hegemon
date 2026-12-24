@@ -28,7 +28,7 @@ struct SessionSheet: View {
         VStack(alignment: .leading, spacing: 22) {
             // Named after the chat it opens from; no model here (the user asked).
             VStack(alignment: .leading, spacing: 6) {
-                Text(part != .limits ? chat.meta.name : chat.meta.onGo ? tr("OpenCode Go usage", "Лимиты OpenCode Go") : chat.meta.engine == .codex ? tr("Codex usage", "Лимиты Codex") : tr("Usage", "Лимиты"))
+                Text(part != .limits ? chat.meta.name : chat.meta.onGo ? tr("OpenCode Go usage", "Лимиты OpenCode Go") : chat.meta.engine == .codex ? tr("Codex usage", "Лимиты Codex") : chat.meta.engine == .antigravity ? tr("Antigravity usage", "Лимиты Antigravity") : tr("Usage", "Лимиты"))
                     .font(.ui(20, .semibold)).foregroundStyle(Theme.text)
                     .lineLimit(1)
                 // What the project is (describe.go), as the list shows it.
@@ -58,8 +58,9 @@ struct SessionSheet: View {
                     BalanceSummary(balance: b)
                 }
                 if part != .session, !paid {
-                    if chat.meta.onGo { CodexMeters(limits: store.goLimits, go: true) }
-                    else if chat.meta.engine == .codex { CodexMeters(limits: store.codexLimits) } else { LimitMeters(limits: limits) }
+                    if chat.meta.onGo { CodexMeters(limits: store.goLimits, who: CodexMeters.go) }
+                    else if chat.meta.engine == .codex { CodexMeters(limits: store.codexLimits) }
+                    else if chat.meta.engine == .antigravity { CodexMeters(limits: store.antigravityLimits, who: "Antigravity") } else { LimitMeters(limits: limits) }
                 }
             }
 
@@ -276,7 +277,7 @@ struct SessionCost: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(tr("This session", "Эта сессия")).font(.ui(15, .medium)).foregroundStyle(Theme.text)
                 Spacer()
-                if meta.engine != .codex, !meta.onGo { // they name no price
+                if meta.engine != .codex, meta.engine != .antigravity, !meta.onGo { // they name no price
                     Text((openCode ? "" : "≈ ") + Self.money(meta.sessionCost ?? 0))
                         .font(.ui(15, .semibold).monospacedDigit()).foregroundStyle(Theme.text)
                 }
@@ -303,7 +304,7 @@ struct SessionCost: View {
             let day = cal.isDateInToday(d) ? "" : (cal.isDateInYesterday(d) ? tr("yesterday", "вчера") : TimeStamp.day(d)) + ", "
             parts.append(tr("since ", "начало: ") + (Language.shared.russian ? day.lowercasedFirst : day) + TimeStamp.clock(d))
         }
-        parts.append(meta.engine == .codex ? tr("your ChatGPT plan covers it", "входит в ваш план ChatGPT") : meta.onGo ? go : openCode ? tr("paid on OpenRouter", "оплачено в OpenRouter") : tr("at API prices, your plan covers it", "по ценам API, входит в вашу подписку"))
+        parts.append(meta.engine == .codex ? tr("your ChatGPT plan covers it", "входит в ваш план ChatGPT") : meta.engine == .antigravity ? tr("your Google account covers it", "входит в ваш аккаунт Google") : meta.onGo ? go : openCode ? tr("paid on OpenRouter", "оплачено в OpenRouter") : tr("at API prices, your plan covers it", "по ценам API, входит в вашу подписку"))
         return parts.joined(separator: " · ")
     }
 }

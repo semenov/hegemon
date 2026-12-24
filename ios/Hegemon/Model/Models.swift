@@ -255,7 +255,7 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
     var readonly: Bool?
     /// Where two go at once: no other that changes files beside this one.
     var alone: Bool?
-    /// What does it: "" is Claude, "cx:…" one of Codex's models, "go:…" one of OpenCode Go's (backend/codex_tasks.go). Nil from a server
+    /// What does it: "" is Claude, "cx:…" one of Codex's models, "go:…" one of OpenCode Go's, "ag:…" one of Antigravity's (backend/codex_tasks.go). Nil from a server
     /// before Dec 24, which has only Claude for tasks.
     var model: String?
     /// While it's being done: "waits" for its turn to be merged into the project, or "now".
@@ -281,7 +281,7 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
     /// What came of it, and when (unix ms).
     var result: String?
     var done: Double?
-    /// "claude", "codex" or "opencode": it found this on the way; "chat": the user asked for it there.
+    /// "claude", "codex", "opencode" or "antigravity": it found this on the way; "chat": the user asked for it there.
     var by: String?
     /// A conversation of the user's own, kept for the question it ended with.
     var talk: Bool?
@@ -518,7 +518,7 @@ struct Limits: Codable, Equatable, Sendable {
 
 /// How much of the ChatGPT plan's limits is used (codex.go): Codex chats show it where Claude's show
 /// Claude's. Usually two windows, 5 hours and a week; some plans have one. OpenCode Go's limits come
-/// the same way (opencode_plan.go): 5 hours, a week and the billing month.
+/// the same way (opencode_plan.go): 5 hours, a week and the billing month. So do Antigravity's (antigravity.go): a week.
 struct CodexLimits: Codable, Equatable, Sendable {
     struct Window: Codable, Equatable, Sendable {
         var used: Double
@@ -539,7 +539,7 @@ struct CodexLimits: Codable, Equatable, Sendable {
     }
     var windows: [Window]
 
-    /// OpenCode Go's ring: the 5 hours, unless the week or the month is used up, which stops it as well.
+    /// OpenCode Go's ring, and Antigravity's: the 5 hours, unless the week or the month is used up, which stops it as well.
     func goRing(at now: Date = .now) -> Double? {
         windows.contains { ($0.current(at: now) ?? 0) >= 1 } ? 1 : windows.first?.current(at: now)
     }
@@ -547,7 +547,7 @@ struct CodexLimits: Codable, Equatable, Sendable {
 
 /// Pushed by the Mac.
 struct PushHeader: Decodable { let t: String; let chat: String? }
-struct ListPush: Decodable { let chats: [ChatSummary]; let limits: Limits?; let balance: Balance?; let codex: CodexLimits?; let go: CodexLimits?; let settings: ServerSettings?; let tasks: [TaskRow]? }
+struct ListPush: Decodable { let chats: [ChatSummary]; let limits: Limits?; let balance: Balance?; let codex: CodexLimits?; let go: CodexLimits?; let antigravity: CodexLimits?; let settings: ServerSettings?; let tasks: [TaskRow]? }
 
 /// A task of any project, for the screen of all of them (backend: allTasks): the task, clipped, and whose.
 struct TaskRow: Decodable, Identifiable, Equatable, Sendable {
@@ -712,7 +712,7 @@ struct ModelInfo: Codable, Equatable, Sendable, Identifiable {
     var displayName: String     // Sonnet 5.5
     var description: String?
     var overflow: Bool?         // older ones, under "More models"
-    var engine: String?         // "opencode": one of OpenCode's models; "codex": one of Codex's; nil: Claude's
+    var engine: String?         // "opencode": one of OpenCode's models; "codex": one of Codex's; "antigravity": one of Antigravity's; nil: Claude's
     var id: String { value }
     var openCode: Bool { engine == "opencode" }
     var on: Engine { Engine(value) }
@@ -724,11 +724,11 @@ struct ModelInfo: Codable, Equatable, Sendable, Identifiable {
 
 /// What runs a chat (backend: engineOf), told by its model's value.
 enum Engine: CaseIterable, Identifiable {
-    case claude, codex, openCode
+    case claude, codex, openCode, antigravity
     var id: Self { self }
 
     init(_ model: String) {
-        self = ModelInfo.isOpenCode(model) ? .openCode : model.hasPrefix("cx:") ? .codex : .claude
+        self = ModelInfo.isOpenCode(model) ? .openCode : model.hasPrefix("cx:") ? .codex : model.hasPrefix("ag:") ? .antigravity : .claude
     }
 
     /// As the Mac names who added or started a task.
@@ -737,6 +737,7 @@ enum Engine: CaseIterable, Identifiable {
         case "claude": self = .claude
         case "codex": self = .codex
         case "opencode": self = .openCode
+        case "antigravity": self = .antigravity
         default: return nil
         }
     }
@@ -746,7 +747,15 @@ enum Engine: CaseIterable, Identifiable {
         case .claude: "Claude"
         case .codex: "Codex"
         case .openCode: "OpenCode"
+        case .antigravity: "Antigravity"
         }
+    }
+
+    /// Said wherever Antigravity can be picked: its terms let Google keep the conversations and use them
+    /// (docs/engines.md).
+    static var googleKeeps: String {
+        tr("Google keeps these conversations, its people may read them, and they're used to improve its products. Better not for private code.",
+           "Google хранит эти разговоры, их могут читать его сотрудники, и по ним улучшают его продукты. Для закрытого кода лучше не брать.")
     }
 
     /// Who answers there, for "… will read it next".
@@ -772,7 +781,7 @@ enum Models {
         let named = list.filter { $0.value != "default" }
         if let id = meta.modelId, !id.isEmpty {
             if let m = named.first(where: { $0.resolvedModel == id }) { return m.displayName }
-            if Engine(meta.model ?? "") == .codex { return id }
+            if [.codex, .antigravity].contains(Engine(meta.model ?? "")) { return id }
             return parse(id)
         }
         let chosen = meta.model ?? ""
@@ -782,7 +791,7 @@ enum Models {
             return tr("Default", "По умолчанию")
         }
         if let m = list.first(where: { $0.value == chosen }) { return m.displayName }
-        if Engine(chosen) == .codex { return String(chosen.dropFirst(3)) }
+        if [.codex, .antigravity].contains(Engine(chosen)) { return String(chosen.dropFirst(3)) }
         return chosen.hasPrefix("claude-") ? parse(chosen) : chosen.capitalized
     }
 

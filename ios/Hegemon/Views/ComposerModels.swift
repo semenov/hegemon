@@ -28,7 +28,7 @@ extension Composer {
                 if let d = Self.note(x) { Text(d) }
             }
         }
-        // Each engine has models of its own: Claude Code Claude's, Codex OpenAI's, OpenCode
+        // Each engine has models of its own: Claude Code Claude's, Codex OpenAI's, Antigravity Google's, OpenCode
         // those of its Go subscription and of OpenRouter. A new chat offers them all; a chat its own engine's, and the others' in
         // submenus: picking one is confirmed, since it starts a session there that gets the
         // conversation so far (backend/handoff.go).
@@ -38,7 +38,9 @@ extension Composer {
         // OpenCode's are in two parts, by who pays: the Go subscription, and the OpenRouter balance.
         @ViewBuilder func byPayer<V: View>(_ e: Engine, @ViewBuilder _ row: @escaping (ModelInfo) -> V) -> some View {
             let all = models(e), go = all.filter { ModelInfo.isGo($0.value) }
-            if go.isEmpty {
+            if e == .antigravity {
+                Section(tr("Google keeps the conversations", "Google хранит разговоры")) { ForEach(all) { row($0) } }
+            } else if go.isEmpty {
                 ForEach(all) { row($0) }
             } else {
                 Section(tr("Go subscription", "Подписка Go")) { ForEach(go) { row($0) } }

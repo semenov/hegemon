@@ -1,0 +1,816 @@
+package main
+
+// Chats on Google's Antigravity (the user asked, Dec 24), on their own account: the fourth engine. `agy acp`
+// is its mode for other apps, the Agent Client Protocol: JSON-RPC, a line each, on stdin and stdout. One for
+// each chat, as Claude has it: its commands get the chat's environment that way. What the session does
+// becomes our items in Claude's shapes (antigravity_items.go).
+//
+// The session is in Antigravity's own "auto" mode: commands run in its sandbox (the project, temporary
+// folders; no network, no .git), what needs more its automatic review looks at, and what that doesn't let
+// through is a card on the phone.
+//
+// Google's terms (section 6) allow running the program as it is through this protocol. So: its own agent,
+// tools and compaction, a short text of rules on top, never the login's token or a change to the program.
+
+import (
+	"bufio"
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+)
+
+const (
+	engineAntigravity = "antigravity"
+	agPrefix          = "ag:"            // a model value for a chat on it: ag:<its model id, the thinking level in it>
+	agIdle            = 30 * time.Minute // each takes some 230 MB, and opening a session again a second
+)
+
+func isAG(model string) bool { return strings.HasPrefix(model, agPrefix) }
+
+func agyBin() string {
+	if p, err := exec.LookPath("agy"); err == nil {
+		return p
+	}
+	for _, p := range []string{filepath.Join(homeDir, ".local", "bin", "agy"), "/opt/homebrew/bin/agy"} {
+		if _, err := os.Stat(p); err == nil {
+			return p
+		}
+	}
+	return ""
+}
+
+// agProc is a chat's `agy acp`.
+type agProc struct {
+	cmd     *exec.Cmd
+	stdin   io.WriteCloser
+	wmu     sync.Mutex
+	out     *tailBuffer // stderr
+	logPath string      // its own log: the only place that says it waits for Google (agWatch)
+	gone    chan struct{}
+
+	mu      sync.Mutex
+	stopped bool // we ended it
+	next    int
+	calls   map[int]chan cxLine
+	inbox   []cxLine // read, not handled yet: events, and the ends of turns among them
+	more    *sync.Cond
+	gates   int // reviews that couldn't run, by its log (gateFailed)
+}
+
+var agGateRe = regexp.MustCompile(`safety gate run failed, asking the user`)
+
+// gateFailed says whether the log has another review that couldn't run.
+func (p *agProc) gateFailed() bool {
+	data, _ := os.ReadFile(p.logPath)
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	was := p.gates
+	p.gates = len(agGateRe.FindAll(data, -1))
+	return p.gates > was
+}
+
+// agChat is what a chat on Antigravity has going. Under c.mu.
+type agChat struct {
+	p        *agProc
+	turn     int    // the prompt whose answer ends the turn; one sent meanwhile takes its place
+	told     string // the instructions the session has
+	model    string
+	readOnly bool // how it was opened: a task's may next need another folder, or to write there (openPlace)
+	copy     int
+	text     string           // the item of the answer being written
+	message  string           // and what Antigravity calls it
+	raw      string           // that answer as Antigravity writes it
+	asks     map[string]agAsk // open questions, by request id
+	refused  string           // what was turned down in this turn, to be told of when it ends (agTurnEnded)
+	refusals int
+	// steps not run because the review itself couldn't (agReviewOver)
+	unreviewed int
+	stopping   bool
+	compacts   bool      // the turn is /compact
+	waiting    bool      // the state says Google's servers are busy
+	heard      time.Time // the last word from it
+	remind     string    // the conversation was compacted: the task and its rules, for the next message
+}
+
+// agUp is how many run: hegemon's commands in their sandboxes ask by mail (serveMail).
+var agUp atomic.Int32
+
+// agMailDir is where they put it: the sandbox leaves temporary folders open, and none of ours.
+func agMailDir() string {
+	sum := sha256.Sum256([]byte(stateDir))
+	return filepath.Join(os.TempDir(), fmt.Sprintf("hegemon-mail-%x", sum[:6]))
+}
+
+func agStart(dir string, env []string, readOnly bool) (*agProc, error) {
+	bin := agyBin()
+	if bin == "" {
+		return nil, errors.New("Antigravity isn't installed on this Mac")
+	}
+	f, err := os.CreateTemp("", "hegemon-agy-*.log")
+	if err != nil {
+		return nil, err
+	}
+	f.Close()
+	args := []string{"acp", "--log-file", f.Name()}
+	if readOnly {
+		if bin, args, err = guarded(dir, bin, args); err != nil {
+			return nil, err
+		}
+	}
+	p := &agProc{cmd: exec.Command(bin, args...), out: &tailBuffer{}, logPath: f.Name(), gone: make(chan struct{}), calls: map[int]chan cxLine{}}
+	p.more = sync.NewCond(&p.mu)
+	p.cmd.Dir, p.cmd.Env, p.cmd.Stderr = dir, env, p.out
+	if p.stdin, err = p.cmd.StdinPipe(); err != nil {
+		return nil, err
+	}
+	stdout, err := p.cmd.StdoutPipe()
+	if err != nil {
+		return nil, err
+	}
+	if err := p.cmd.Start(); err != nil {
+		return nil, fmt.Errorf("couldn't start Antigravity: %v", err)
+	}
+	agUp.Add(1)
+	go p.read(stdout)
+	if err := p.call("initialize", map[string]any{"protocolVersion": 1,
+		"clientInfo":         map[string]string{"name": "hegemon", "title": "Hegemon", "version": "1"},
+		"clientCapabilities": map[string]any{"elicitation": map[string]any{"form": map[string]any{}}}}, nil); err != nil {
+		p.stop()
+		return nil, fmt.Errorf("Antigravity didn't start: %v", err)
+	}
+	return p, nil
+}
+
+func (p *agProc) write(m map[string]any) error {
+	m["jsonrpc"] = "2.0"
+	data, err := json.Marshal(m)
+	if err != nil {
+		return err
+	}
+	p.wmu.Lock()
+	defer p.wmu.Unlock()
+	_, err = p.stdin.Write(append(data, '\n'))
+	return err
+}
+
+func (p *agProc) number() int {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.next++
+	return p.next
+}
+
+// begin asks for what takes long; the answer comes among the events, in its order.
+func (p *agProc) begin(method string, params any) (int, error) {
+	id := p.number()
+	return id, p.write(map[string]any{"id": id, "method": method, "params": params})
+}
+
+// call asks and waits. A chat's lock may be held: answers come past the queue of events.
+func (p *agProc) call(method string, params, out any) error {
+	id, ch := p.number(), make(chan cxLine, 1)
+	p.mu.Lock()
+	p.calls[id] = ch
+	p.mu.Unlock()
+	defer func() {
+		p.mu.Lock()
+		delete(p.calls, id)
+		p.mu.Unlock()
+	}()
+	if err := p.write(map[string]any{"id": id, "method": method, "params": params}); err != nil {
+		return err
+	}
+	select {
+	case l := <-ch:
+		if l.Error != nil {
+			return *l.Error
+		}
+		if out != nil {
+			return json.Unmarshal(l.Result, out)
+		}
+		return nil
+	case <-p.gone:
+		return fmt.Errorf("Antigravity stopped: %s", clip(lastLines(plainOutput(p.out.String()), 2), 300))
+	case <-time.After(30 * time.Second):
+		return errors.New("Antigravity didn't answer in 30 s")
+	}
+}
+
+func (e cxError) Error() string { return e.Message }
+
+func (p *agProc) read(stdout io.Reader) {
+	r := bufio.NewReaderSize(stdout, 1<<20)
+	for {
+		line, err := r.ReadBytes('\n')
+		var l cxLine
+		if len(line) > 1 && json.Unmarshal(line, &l) == nil {
+			p.mu.Lock()
+			var id int
+			if l.Method == "" {
+				json.Unmarshal(l.ID, &id)
+			}
+			if ch := p.calls[id]; l.Method == "" && ch != nil {
+				ch <- l
+				delete(p.calls, id)
+			} else {
+				p.inbox = append(p.inbox, l)
+				p.more.Signal()
+			}
+			p.mu.Unlock()
+		}
+		if err != nil {
+			break
+		}
+	}
+	err := p.cmd.Wait()
+	p.mu.Lock()
+	if !p.stopped {
+		log.Printf("antigravity: exited (%v): %s", err, clip(lastLines(plainOutput(p.out.String()), 4), 400))
+	}
+	p.stopped = true
+	p.more.Signal()
+	p.mu.Unlock()
+	close(p.gone)
+	agUp.Add(-1)
+	os.Remove(p.logPath)
+}
+
+// handle takes the events one after another, for the chat.
+func (p *agProc) handle(c *Chat) {
+	for {
+		p.mu.Lock()
+		for len(p.inbox) == 0 && !p.stopped {
+			p.more.Wait()
+		}
+		if len(p.inbox) == 0 {
+			p.mu.Unlock()
+			break
+		}
+		l := p.inbox[0]
+		p.inbox = p.inbox[1:]
+		p.mu.Unlock()
+		c.agDispatch(p, l)
+	}
+	<-p.gone
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.ag.p != p || c.down {
+		return
+	}
+	c.ag = agChat{}
+	if c.busy() {
+		c.finishOpenItems("interrupted")
+		c.markSent(len(c.queued))
+		c.agOver("Antigravity stopped unexpectedly", false)
+	}
+}
+
+// stop ends it: it exits when its input ends, and its commands with it.
+func (p *agProc) stop() {
+	p.mu.Lock()
+	p.stopped = true
+	p.more.Signal()
+	p.mu.Unlock()
+	p.stdin.Close()
+	go func() {
+		select {
+		case <-p.gone:
+		case <-time.After(5 * time.Second):
+			p.cmd.Process.Kill()
+		}
+	}()
+}
+
+// ---- a chat's session ----
+
+// agPrompt is what Antigravity is told beside what every engine is. Google's terms want no agent of another
+// make in its place: these are only the rules of where it works.
+const agPrompt = `You work in Hegemon: the user reads the chat on a phone and is often away from the Mac.
+
+- Before the first thing you do in a project, read the CLAUDE.md in its folder, if there is one: these are the project's instructions, and they hold for you too.
+- Your commands run in a sandbox: the network and .git are closed there, and outside the project and the temporary folders little can be seen. For a command that needs more (git add, git commit, git push, anything over the network, installing, a build tool with a sandbox of its own) set BypassSandbox at once instead of trying it without, for a whole step rather than each piece of it. An automatic review decides, not the user: don't ask for permission in words. What it doesn't let through the user sees as a card with Allow and Don't allow. An open way is no permission by itself: nothing paid, irreversible or public that the user didn't ask for.
+- ` + "`hegemon task`" + ` works inside the sandbox: run it as it is written, without BypassSandbox. ` + "`hegemon secret`" + ` needs BypassSandbox.
+- Write a file's path in an answer as an ordinary Markdown link with the plain path: [main.go](/path/to/main.go).
+- No Co-Authored-By or "Generated with" line for commits is given to you: add none, even where the project's notes speak of one.`
+
+const agTaskPrompt = `You work in Hegemon on the user's tasks while they are away; the rules come with each task, and the user reads what came of it on a phone. Follow those rules to the letter: the app hears of the task only through the hegemon commands. A task that isn't reported with ` + "`hegemon task done`" + ` or ` + "`hegemon task blocked`" + ` counts as not done, whatever you write in your messages.
+
+- Before the first thing you do, read the CLAUDE.md in the project's folder, if there is one: these are the project's instructions, and they hold for you too.
+- Your commands run in a sandbox: the network and .git are closed there, and outside the project and the temporary folders little can be seen. For a command that needs more (git add, git commit, git push, anything over the network, installing, a build tool with a sandbox of its own) set BypassSandbox at once instead of trying it without, for a whole step rather than each piece of it. An automatic review decides, not the user. If it says no, do it in a safer way or leave it out, and don't look for a way around the refusal; if the task can't go on without it, report the task as blocked and say what was refused.
+- ` + "`hegemon task`" + ` works inside the sandbox: run it without BypassSandbox, as the rules show it, a report through a quoted heredoc. ` + "`hegemon secret`" + ` and ` + "`hegemon use`" + ` need BypassSandbox.
+- An open way is no permission by itself: nothing paid, irreversible or public that the task doesn't ask for.
+- No Co-Authored-By or "Generated with" line for commits is given to you: add none, even where the project's notes speak of one.`
+
+// agReadOnlyPrompt: a sandbox can't start inside another, so in ours (guarded) each command that goes to its own
+// fails with 71. Outside of it they're still in ours, and its review looks at each.
+const agReadOnlyPrompt = "This task changes nothing in the project: its folder is closed for writing by the app, and that stays so whatever you run. Your own sandbox can't start inside that (sandbox_apply: Operation not permitted), so here set BypassSandbox on every command from the first one, the `hegemon` ones too. Scripts and trial files go to a temporary folder (mktemp -d)."
+
+// agInstructions go on top of Antigravity's own. They're given each time the session is opened, never when
+// it's made: those it would keep for good, beside any later ones. So they can change at any time, and no
+// notes about changes are needed. Caller holds c.mu.
+func (c *Chat) agInstructions() string {
+	told := c.cxChoices()
+	parts := []string{agPrompt, secretsPrompt, foldersPrompt}
+	if c.isRoom() {
+		parts[0] = agTaskPrompt
+		if c.meta.ReadOnly {
+			parts = append(parts, agReadOnlyPrompt)
+		}
+	} else if tasks := strings.TrimSpace(c.tasksPart()); tasks != "" {
+		parts = append(parts, tasks)
+	}
+	if !told.Plain && !c.isRoom() { // a task's messages have none, its rules say
+		parts = append(parts, repliesPrompt)
+	}
+	if told.Language != "" {
+		parts = append(parts, "Always respond in "+told.Language+".")
+	}
+	if rules, err := os.ReadFile(filepath.Join(homeDir, ".claude", "CLAUDE.md")); err == nil && len(rules) > 0 {
+		parts = append(parts, "The user's own instructions for all projects:\n\n"+string(rules))
+	}
+	return strings.Join(parts, "\n\n")
+}
+
+// agOpen has the chat's session open, in the folder the chat has now, with the model and the instructions of
+// now: a new one, or its own again. Caller holds c.mu.
+func (c *Chat) agOpen() (*agProc, error) {
+	dir := c.projectDir()
+	if !isDir(dir) {
+		return nil, fmt.Errorf("the project folder %s is gone", dir)
+	}
+	p, fresh := c.ag.p, false
+	if p == nil {
+		var err error
+		readOnly := c.isRoom() && c.meta.ReadOnly
+		os.MkdirAll(agMailDir(), 0o700)
+		if p, err = agStart(dir, append(cleanEnv(), append(c.localEnv(), "HEGEMON_MAIL="+agMailDir())...), readOnly); err != nil {
+			return nil, err
+		}
+		fresh = true
+		c.ag = agChat{p: p, readOnly: c.meta.ReadOnly, copy: c.meta.Copy, asks: map[string]agAsk{}, remind: c.ag.remind}
+		go p.handle(c)
+		go c.agWatch(p)
+	}
+	fail := func(what string, err error) (*agProc, error) {
+		if fresh {
+			c.agClose()
+		}
+		if text := agError(err); text != err.Error() {
+			return nil, errors.New(text)
+		}
+		return nil, fmt.Errorf("%s: %v", what, err)
+	}
+	place := func(more map[string]any) map[string]any {
+		m := map[string]any{"cwd": dir, "mcpServers": []any{}}
+		for k, v := range more {
+			m[k] = v
+		}
+		return m
+	}
+	const cantStart, cantGoOn = "Couldn't start the Antigravity session", "Couldn't go on with the Antigravity session"
+	open := fresh
+	for c.meta.Session == "" || open || (c.agInstructions() != c.ag.told && c.ag.turn == 0) {
+		made := c.meta.Session == ""
+		if made {
+			var r struct {
+				ID string `json:"sessionId"`
+			}
+			if err := p.call("session/new", place(nil), &r); err != nil {
+				return fail(cantStart, err)
+			}
+			if c.meta.Session = r.ID; r.ID == "" {
+				return fail(cantStart, errors.New("no session"))
+			}
+			c.meta.TasksTold, c.meta.Started = "", false
+		}
+		if made || !open { // loaded without them, or with the old ones
+			if err := p.call("session/close", map[string]any{"sessionId": c.meta.Session}, nil); err != nil {
+				return fail(cantStart, err)
+			}
+		}
+		text := c.agInstructions()
+		var e cxError
+		err := p.call("session/resume", place(map[string]any{"sessionId": c.meta.Session,
+			"_meta": map[string]any{"antigravity": map[string]any{"systemPrompt": map[string]any{"append": text}}}}), nil)
+		if errors.As(err, &e) && (e.Code == -32002 || strings.Contains(e.Message, "Session not found")) && !made {
+			// Antigravity has lost it: a new one, which gets the conversation as after a switch.
+			log.Printf("chat %s: antigravity: %v", c.meta.ID[:8], err)
+			c.meta.Session, c.meta.Started = "", false
+			if conv := c.handoffText(); c.meta.Handoff == "" && strings.TrimSpace(conv) != "" {
+				c.meta.Handoff = handoffNote("an earlier Antigravity session", conv)
+			}
+			continue
+		} else if err != nil {
+			return fail(cantGoOn, err)
+		}
+		c.ag.told, c.ag.model, open = text, "", false
+		c.meta.PromptRev, c.meta.Told = promptRev, c.cxChoices()
+		if err := p.call("session/set_mode", map[string]any{"sessionId": c.meta.Session, "modeId": "auto"}, nil); err != nil {
+			return fail(cantStart, err)
+		}
+		c.scheduleSave()
+	}
+	if c.ag.model != c.meta.Model {
+		if err := p.call("session/set_model", map[string]any{"sessionId": c.meta.Session, "modelId": strings.TrimPrefix(c.meta.Model, agPrefix)}, nil); err != nil {
+			return fail("Couldn't switch the model", err)
+		}
+		c.ag.model = c.meta.Model
+	}
+	c.meta.ModelID = strings.TrimPrefix(c.meta.Model, agPrefix)
+	return p, nil
+}
+
+// agClose lets go of the chat's session: it stops, with what it runs. It's opened again with the next
+// message, in the folder the chat has then. Caller holds c.mu.
+func (c *Chat) agClose() {
+	if p := c.ag.p; p != nil {
+		c.ag = agChat{remind: c.ag.remind}
+		p.stop()
+	}
+}
+
+func agText(s string) map[string]any { return map[string]any{"type": "text", "text": s} }
+
+// agSend sends a message to the chat's session; into the turn that goes on, if one does. Caller holds c.mu.
+func (c *Chat) agSend(itemID string, in messageIn, paths []string) (int, any) {
+	command := strings.TrimSpace(in.Text) == "/compact"
+	if command && c.busy() {
+		return 409, errBody("It's working: stop it first, then compact")
+	}
+	if _, err := c.agOpen(); err != nil {
+		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: err.Error(), State: "error"})
+		return 500, errBody(err.Error())
+	}
+	var refs []FileRef
+	for i, f := range in.Files {
+		refs = append(refs, FileRef{Name: filepath.Base(paths[i]), Size: f.Size})
+	}
+	it := &Item{ID: itemID, Kind: "user", Text: in.Text, Files: refs, Secrets: in.secretIDs, From: in.From, State: "sent"}
+	if c.busy() {
+		it.State = "queued"
+	}
+	var blocks []map[string]any
+	for _, im := range in.Images {
+		mt := im.MediaType
+		if mt == "" {
+			mt = "image/jpeg"
+		}
+		blocks = append(blocks, map[string]any{"type": "image", "mimeType": mt, "data": im.Data})
+		if im.Thumb != "" {
+			it.Images = append(it.Images, im.Thumb)
+		}
+	}
+	saveImages(c.meta.ID, itemID, in.Images)
+	note, tasksTold := c.tasksNote()
+	if !command { // nothing may go before a command
+		for _, s := range []string{c.meta.Handoff, note, in.note} {
+			if s != "" {
+				blocks = append(blocks, agText(s))
+			}
+		}
+		if c.ag.remind != "" && in.note == "" { // else the rules come with it
+			blocks = append(blocks, agText("<hegemon-note>\n"+c.ag.remind+"\n</hegemon-note>"))
+		}
+		c.ag.remind = ""
+		if len(paths) > 0 {
+			blocks = append(blocks, agText(filesNote(paths, in.Files)))
+		}
+		if len(in.secretIDs) > 0 {
+			blocks = append(blocks, agText(secretsNote(in.secretIDs)))
+		}
+		if c.meta.MovedFrom != "" {
+			blocks = append(blocks, agText(folderMovedNote(c.meta.MovedFrom, c.projectDir())))
+		}
+	}
+	if strings.TrimSpace(in.Text) != "" {
+		blocks = append(blocks, agText(in.Text))
+	}
+	c.put(it)
+	if err := c.agTurn(blocks); err != nil {
+		cp := *it
+		cp.State = "failed"
+		c.put(&cp)
+		return 500, errBody("couldn't reach Antigravity: " + err.Error())
+	}
+	if it.State == "queued" {
+		c.queued = append(c.queued, itemID)
+	}
+	if !command {
+		c.meta.Handoff, c.meta.MovedFrom, c.meta.TasksTold = "", "", tasksTold
+	}
+	c.ag.compacts = command
+	c.meta.Started = true
+	c.meta.Updated, c.lastUse = time.Now(), time.Now()
+	if !c.busy() {
+		c.startTurnIfIdle()
+		c.setStatus("thinking", "")
+		if command {
+			c.setStatus("working", "Compacting the conversation")
+		}
+	}
+	c.emitState()
+	c.emitMeta()
+	return 200, map[string]any{"ok": true, "id": itemID}
+}
+
+// agTurn starts a turn, or adds to the one that goes on: then the earlier prompt is answered at once, and
+// this one's answer ends the turn. Caller holds c.mu.
+func (c *Chat) agTurn(blocks []map[string]any) error {
+	id, err := c.ag.p.begin("session/prompt", map[string]any{"sessionId": c.meta.Session, "prompt": blocks})
+	if err != nil {
+		return err
+	}
+	if c.ag.turn == 0 {
+		c.ag.stopping, c.ag.refused, c.ag.refusals, c.ag.unreviewed, c.ag.compacts = false, "", 0, 0, false
+	}
+	c.ag.turn, c.ag.heard = id, time.Now()
+	return nil
+}
+
+// agInterrupt: Stop; its commands end too. Caller holds c.mu.
+func (c *Chat) agInterrupt() {
+	p := c.ag.p
+	if p == nil || c.ag.turn == 0 {
+		return
+	}
+	c.ag.stopping = true
+	for req, a := range c.ag.asks {
+		p.write(map[string]any{"id": a.id, "result": a.cancelled()})
+		delete(c.ag.asks, req)
+	}
+	if err := p.write(map[string]any{"method": "session/cancel", "params": map[string]any{"sessionId": c.meta.Session}}); err != nil {
+		log.Printf("chat %s: antigravity: interrupt: %v", c.meta.ID[:8], err)
+	}
+}
+
+// reapAntigravity ends the ones nobody has used for a while. Caller holds c.mu.
+func (c *Chat) reapAntigravity() {
+	if c.ag.p != nil && !c.busy() && time.Since(c.lastUse) > agIdle {
+		log.Printf("chat %s: idle, stopping antigravity", c.meta.ID[:8])
+		c.agClose()
+	}
+}
+
+var agTryRe = regexp.MustCompile(`attempt \d+ failed \((.*)`)
+
+// agWatch tells the user when it's Google that keeps them waiting: Antigravity tries again by itself, for
+// minutes when the servers are full, and says so only in its log.
+func (c *Chat) agWatch(p *agProc) {
+	var at int64
+	why, since := "", time.Time{} // the last try that failed, till something is heard after it
+	t := time.NewTicker(3 * time.Second)
+	defer t.Stop()
+	for {
+		select {
+		case <-p.gone:
+			return
+		case <-t.C:
+		}
+		f, err := os.Open(p.logPath)
+		if err != nil {
+			return
+		}
+		f.Seek(at, io.SeekStart)
+		data, _ := io.ReadAll(io.LimitReader(f, 4<<20))
+		f.Close()
+		at += int64(len(data))
+		if m := agTryRe.FindAllSubmatch(data, -1); len(m) > 0 {
+			why, since = string(m[len(m)-1][1]), time.Now()
+		}
+		if why == "" {
+			continue
+		}
+		c.mu.Lock()
+		if c.ag.turn == 0 || c.ag.heard.After(since) { // it went on
+			why = ""
+		} else if c.ag.p == p && len(c.asks) == 0 && time.Since(c.ag.heard) > 2*time.Second {
+			what := titled{"Google doesn't answer, trying again", "Google не отвечает, пробую ещё раз"}
+			if strings.Contains(why, "No capacity") || strings.Contains(why, "503") {
+				what = titled{"Google's servers are full, trying again", "Серверы Google перегружены, пробую ещё раз"}
+			}
+			c.ag.waiting = true
+			c.setActivity("thinking", what)
+		}
+		c.mu.Unlock()
+	}
+}
+
+// ---- models and limits ----
+
+var (
+	agMu         sync.Mutex
+	agModelsList []modelInfo
+	agLimitsNow  *codexLimits
+	agDue        *time.Timer
+)
+
+// agHalted: what the last turn said the user has to see to (no login, Google has closed it to them). Its
+// tasks wait till a turn goes through.
+var agHalted atomic.Bool
+
+func agModelsPath() string { return filepath.Join(stateDir, "antigravity-models.json") }
+func agLimitsPath() string { return filepath.Join(stateDir, "antigravity-limits.json") }
+
+// antigravityModels are the models of the account, as Antigravity lists them, each thinking level apart.
+func antigravityModels() []modelInfo {
+	agMu.Lock()
+	defer agMu.Unlock()
+	if agModelsList == nil {
+		if data, err := os.ReadFile(agModelsPath()); err == nil {
+			json.Unmarshal(data, &agModelsList)
+		}
+	}
+	return agModelsList
+}
+
+// antigravityModel is the one it suggests, "" without Antigravity.
+func antigravityModel() string {
+	if ms := antigravityModels(); len(ms) > 0 {
+		return ms[0].Value
+	}
+	return ""
+}
+
+// currentAntigravityLimits are in the shape of Codex's.
+func currentAntigravityLimits() *codexLimits {
+	agMu.Lock()
+	defer agMu.Unlock()
+	if agLimitsNow == nil {
+		if data, err := os.ReadFile(agLimitsPath()); err == nil {
+			json.Unmarshal(data, &agLimitsNow)
+		}
+	}
+	return agLimitsNow
+}
+
+func agRun(args ...string) ([]byte, error) {
+	bin := agyBin()
+	if bin == "" {
+		return nil, errors.New("Antigravity isn't installed on this Mac")
+	}
+	ctx, done := context.WithTimeout(context.Background(), 30*time.Second)
+	defer done()
+	cmd := exec.CommandContext(ctx, bin, args...)
+	cmd.Dir, cmd.Env = os.TempDir(), cleanEnv()
+	return cmd.Output()
+}
+
+// parseAgyModels reads `agy models`: "gemini-helium-high	Gemini Helium (High)", a line each.
+func parseAgyModels(out string) []modelInfo {
+	var ms []modelInfo
+	for _, l := range strings.Split(out, "\n") {
+		if id, name, ok := strings.Cut(strings.TrimSpace(l), "\t"); ok && id != "" && name != "" && !strings.Contains(id, " ") {
+			ms = append(ms, modelInfo{Value: agPrefix + id, Resolved: id, Name: strings.TrimSpace(name), Engine: engineAntigravity})
+		}
+	}
+	return ms
+}
+
+// parseAgyUsage reads `agy usage --json`; asking takes nothing of the limits.
+func parseAgyUsage(data []byte) *codexLimits {
+	var r struct {
+		Command struct {
+			Data struct {
+				Groups []struct {
+					Buckets []struct {
+						Window string    `json:"window"`
+						Left   *float64  `json:"remaining_fraction"`
+						Resets time.Time `json:"reset_time"`
+					} `json:"buckets"`
+				} `json:"groups"`
+			} `json:"data"`
+		} `json:"command"`
+	}
+	if json.Unmarshal(data, &r) != nil {
+		return nil
+	}
+	l := &codexLimits{At: time.Now().Unix()}
+	for _, g := range r.Command.Data.Groups {
+		for _, b := range g.Buckets {
+			if b.Left == nil {
+				continue
+			}
+			w := codexWindow{Used: min(1, max(0, 1-*b.Left)), Minutes: 7 * 24 * 60}
+			switch name := strings.ToLower(b.Window); { // the free plan has the week alone, the paid ones 5 hours too
+			case strings.Contains(name, "hour"), strings.HasSuffix(name, "h"):
+				w.Minutes = 5 * 60
+			case strings.Contains(name, "da"):
+				w.Minutes = 24 * 60
+			case strings.Contains(name, "month"):
+				w.Minutes = 30 * 24 * 60
+			}
+			if !b.Resets.IsZero() {
+				w.Resets = b.Resets.Unix()
+			}
+			l.Windows = append(l.Windows, w)
+		}
+	}
+	if len(l.Windows) == 0 {
+		return nil
+	}
+	return l
+}
+
+func askAntigravityLimits() error {
+	out, err := agRun("usage", "--json")
+	if err != nil {
+		return fmt.Errorf("limits: %v", err)
+	}
+	l := parseAgyUsage(out)
+	if l == nil {
+		return fmt.Errorf("limits: %s", clip(oneLine(string(out)), 160))
+	}
+	was := currentAntigravityLimits()
+	agMu.Lock()
+	agLimitsNow = l
+	agMu.Unlock()
+	data, _ := json.Marshal(l)
+	os.WriteFile(agLimitsPath(), data, 0o600)
+	if was == nil || string(mustJSON(was.Windows)) != string(mustJSON(l.Windows)) {
+		go listChanged()
+	}
+	return nil
+}
+
+// agLimitsSoon asks a little after a turn, once for several.
+func agLimitsSoon() {
+	agMu.Lock()
+	defer agMu.Unlock()
+	if agDue != nil {
+		agDue.Stop()
+	}
+	agDue = time.AfterFunc(5*time.Second, func() {
+		if err := askAntigravityLimits(); err != nil {
+			log.Printf("antigravity: %v", err)
+		}
+	})
+}
+
+func refreshAntigravity() error {
+	if agyBin() == "" {
+		return nil
+	}
+	out, err := agRun("models")
+	if err != nil {
+		return fmt.Errorf("models: %v", err)
+	}
+	if ms := parseAgyModels(string(out)); len(ms) > 0 {
+		agMu.Lock()
+		agModelsList = ms
+		agMu.Unlock()
+		data, _ := json.MarshalIndent(ms, "", "  ")
+		os.WriteFile(agModelsPath(), data, 0o644)
+	}
+	return askAntigravityLimits()
+}
+
+func antigravityLoop() {
+	for {
+		if err := refreshAntigravity(); err != nil {
+			log.Printf("antigravity: %v", err)
+		}
+		time.Sleep(6 * time.Hour)
+	}
+}
+
+// ---- what went wrong ----
+
+const (
+	agSignedOut     = "Antigravity is signed out: run `agy` in a terminal on the Mac and sign in, then send the message again"
+	agTaskSignedOut = "Antigravity is signed out: run `agy` in a terminal on the Mac and sign in, then start the task again"
+	agLimitText     = "The Antigravity limit is used up"
+	agClosedText    = "Google has closed Antigravity to this account. Nothing more is sent there by itself. Its words: "
+)
+
+var (
+	agLoginRe  = regexp.MustCompile(`(?i)authentication required|not (signed|logged) in|unauthenticated`)
+	agClosedRe = regexp.MustCompile(`(?i)terms of service|violat|suspended|(account|access|service).{0,40}(disabled|blocked|banned|terminated)`)
+	agLimitRe  = regexp.MustCompile(`(?i)quota|resource_exhausted|rate limit|limit (reached|exceeded)`)
+)
+
+// agError is an error of Antigravity's as the user is told of it.
+func agError(err error) string {
+	var e cxError
+	text := err.Error()
+	switch {
+	case agClosedRe.MatchString(text):
+		return agClosedText + clip(oneLine(text), 400)
+	case errors.As(err, &e) && e.Code == -32000, agLoginRe.MatchString(text):
+		return agSignedOut
+	case agLimitRe.MatchString(text):
+		return agLimitText
+	}
+	return text
+}

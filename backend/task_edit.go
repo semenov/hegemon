@@ -43,6 +43,9 @@ func (c *Chat) taskNotes() []string {
 	if c.tellOpenCode() {
 		out = append(out, focusNote(openCodeTasksPrompt))
 	}
+	if c.tellAntigravity() {
+		out = append(out, focusNote(antigravityTasksPrompt))
+	}
 	return out
 }
 

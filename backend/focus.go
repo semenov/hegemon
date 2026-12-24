@@ -80,7 +80,7 @@ type localRequest struct {
 	ReadOnly bool `json:"read_only,omitempty"` // task add: it changes nothing in the project
 	Alone    bool `json:"alone,omitempty"`     // task add: nothing that changes files goes beside it
 
-	Engine string `json:"engine,omitempty"` // task add: "claude" or "codex", what does it
+	Engine string `json:"engine,omitempty"` // task add: what does it, "claude", "codex", "opencode" or "antigravity"
 }
 
 type localReply struct {

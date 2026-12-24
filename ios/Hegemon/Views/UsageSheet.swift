@@ -2,7 +2,7 @@ import SwiftUI
 
 // The limits and the OpenRouter balance: the bar's ring and coin, and the meters in the panels.
 
-/// The limits from the list's ring: the same as a chat's ring opens, and Codex's and OpenCode Go's once they're known.
+/// The limits from the list's ring: the same as a chat's ring opens, and Codex's, Antigravity's and OpenCode Go's once they're known.
 struct UsageSheet: View {
     @Environment(AppStore.self) private var store
     @State private var height: CGFloat = 220
@@ -10,7 +10,7 @@ struct UsageSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
             Text(tr("Usage", "Лимиты")).font(.ui(20, .semibold)).foregroundStyle(Theme.text)
-            if store.codexLimits == nil, store.goLimits == nil {
+            if store.codexLimits == nil, store.goLimits == nil, store.antigravityLimits == nil {
                 LimitMeters(limits: store.limits)
             } else {
                 Text("Claude").font(.ui(15, .semibold)).foregroundStyle(Theme.muted)
@@ -21,7 +21,11 @@ struct UsageSheet: View {
                 }
                 if store.goLimits != nil {
                     Text("OpenCode Go").font(.ui(15, .semibold)).foregroundStyle(Theme.muted)
-                    CodexMeters(limits: store.goLimits, go: true)
+                    CodexMeters(limits: store.goLimits, who: CodexMeters.go)
+                }
+                if store.antigravityLimits != nil {
+                    Text("Antigravity").font(.ui(15, .semibold)).foregroundStyle(Theme.muted)
+                    CodexMeters(limits: store.antigravityLimits, who: "Antigravity")
                 }
             }
         }
@@ -64,12 +68,13 @@ struct LimitMeters: View {
     }
 }
 
-/// Codex's limits, as Claude's above; the windows are what the plan has. OpenCode Go's too.
+/// Codex's limits, as Claude's above; the windows are what the plan has. OpenCode Go's and Antigravity's too.
 struct CodexMeters: View {
     let limits: CodexLimits?
-    var go = false
+    var who = "Codex"
 
-    private var who: String { go ? "OpenCode Go" : "Codex" }
+    static let go = "OpenCode Go"
+    private var go: Bool { who == Self.go }
     /// Go's longest is the billing month, Codex's a plain number of days.
     private func name(_ w: CodexLimits.Window) -> String {
         go && (w.minutes ?? 0) > 7 * 24 * 60 ? tr("This month", "Этот месяц") : w.name
@@ -91,13 +96,13 @@ struct CodexMeters: View {
                     }
                 }
                 if limits?.windows.isEmpty != false {
-                    Meter(title: tr("Current session", "Текущая сессия"), value: "—", fraction: nil,
+                    Meter(title: who == "Antigravity" ? tr("This week", "Эта неделя") : tr("Current session", "Текущая сессия"), value: "—", fraction: nil,
                           note: tr("Known after \(who)'s next answer", "Станет известно после следующего ответа \(who)"), tint: Theme.accent)
                 }
             }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier(go ? "go.limits" : "codex.limits")
+        .accessibilityIdentifier(go ? "go.limits" : who.lowercased() + ".limits")
     }
 }
 

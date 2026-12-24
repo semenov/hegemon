@@ -122,7 +122,8 @@ type ChatMeta struct {
 	Archived bool `json:"archived,omitempty"`
 	Pinned   bool `json:"pinned,omitempty"` // stays in Recent however old
 	// "opencode" for a chat on OpenCode (opencode.go; Session is its opencode
-	// session); "codex" for one on Codex (codex.go; Session is its thread); "" is Claude Code.
+	// session); "codex" for one on Codex (codex.go; Session is its thread); "antigravity" for one on
+	// Antigravity (antigravity.go); "" is Claude Code.
 	Engine string `json:"engine,omitempty"`
 	// When the last answer ended, and when someone last read the chat on any device (unix ms;
 	// unread.go): a chat answered after it was read is unread.
@@ -214,6 +215,7 @@ type Chat struct {
 	ocForms      map[string][]ocField // opencode: open questions (forms) by id, to map answers back
 	oc           ocOwn                // OpenCode: where its session is open (opencode_tasks.go)
 	cx           cxChat               // Codex: what the chat's thread has going (codex.go)
+	ag           agChat               // Antigravity: the same of its session (antigravity.go)
 	lastSaved    time.Time
 	saveTimer    *time.Timer
 	down         bool // the server stops, and it's saved for the last time

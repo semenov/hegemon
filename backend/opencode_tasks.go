@@ -44,11 +44,12 @@ type ocShell struct {
 
 const engineOpenCode = "opencode"
 
-// letGo ends what the chat has open in Codex or OpenCode; the session is opened again with the next message.
+// letGo ends what the chat has open in Codex, OpenCode or Antigravity; the session is opened again with the next message.
 // Caller holds c.mu.
 func (c *Chat) letGo() {
 	c.cxClose()
 	c.ocClose()
+	c.agClose()
 }
 
 // goTaskModel is the subscription's model for tasks when none is named: the one they were tried on.
@@ -311,26 +312,10 @@ func (c *Chat) ocRemind() {
 	c.mu.Lock()
 	of, task := getChat(c.meta.Of), c.meta.Task
 	c.mu.Unlock()
-	if of == nil {
+	text := of.taskReminder(task)
+	if text == "" {
 		return
 	}
-	of.mu.Lock()
-	i := of.todoAt(task)
-	if i < 0 || !of.todos[i].Running {
-		of.mu.Unlock()
-		return
-	}
-	t, more, own := of.todos[i], of.togetherNote(task, 1<<16), of.ownRules()
-	var w *workplace
-	if p, ok := of.workplaceOf(task); ok {
-		w = &p
-	}
-	of.mu.Unlock()
-	text := "The conversation was compacted. The task you're on, " + t.Key + ", as the user gave it:\n\n" + t.Text
-	if w != nil && w.Dir != "" {
-		text += "\n\n" + w.note()
-	}
-	text += "\n\nIts rules, whole:\n\n" + inLanguage(rulesFor(t, w, own), settings()) + after(more)
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.oc.srv == nil || c.meta.Session == "" || c.meta.Task != task {
@@ -341,6 +326,31 @@ func (c *Chat) ocRemind() {
 		return
 	}
 	c.oc.reminded = true
+}
+
+// taskReminder is the task being done, whole, with its rules, for a session that may have lost them; "" when it
+// isn't being done now. No lock held; c is the project's chat, or nil.
+func (c *Chat) taskReminder(task string) string {
+	if c == nil {
+		return ""
+	}
+	c.mu.Lock()
+	i := c.todoAt(task)
+	if i < 0 || !c.todos[i].Running {
+		c.mu.Unlock()
+		return ""
+	}
+	t, more, own := c.todos[i], c.togetherNote(task, 1<<16), c.ownRules()
+	var w *workplace
+	if p, ok := c.workplaceOf(task); ok {
+		w = &p
+	}
+	c.mu.Unlock()
+	text := "The conversation was compacted. The task you're on, " + t.Key + ", as the user gave it:\n\n" + t.Text
+	if w != nil && w.Dir != "" {
+		text += "\n\n" + w.note()
+	}
+	return text + "\n\nIts rules, whole:\n\n" + inLanguage(rulesFor(t, w, own), settings()) + after(more)
 }
 
 // ocForget takes them out again: the next message brings its own. Caller holds c.mu.

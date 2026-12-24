@@ -253,6 +253,9 @@ func (c *Chat) notifyAnswer(turn *Item) {
 			if c.meta.Engine == engineCodex {
 				short = "Codex has a question"
 			}
+			if c.meta.Engine == engineAntigravity {
+				short = "Antigravity has a question"
+			}
 		}
 		body = pushPreview(c.lastAnswer())
 		if body == "" {

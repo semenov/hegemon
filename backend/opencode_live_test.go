@@ -17,7 +17,7 @@ import (
 //
 //	TOWER_PLAY=script.json TOWER_PLAY_OUT=out.txt go test -run TestPlay -count=1 -timeout 30m .
 //
-// {"model": "go:…", "setup": "<shell, in the project's folder>", "steps": [
+// {"model": "go:…" or "ag:…", "setup": "<shell, in the project's folder>", "steps": [
 //
 //	{"say": "…"}                       a message to the project's chat, and all that follows from it
 //	{"task": "…", "readonly": true}    a task added by hand, till it's done or blocked
@@ -25,6 +25,7 @@ import (
 //	{"during": "…"}                    to the task that's being done, a moment after it began: a word from the user
 //	{"compact": true}                  the chat's conversation; with "task" set, that of its session, midway
 //	{"stop": true}                     Stop in the task's session, once it's at work
+//	{"allow": true}                    the card that waits in the project's chat (a message there refuses it)
 //	{"wait": 20}                       seconds, before the next one, with a task under way
 //	{"run": "<shell>"}                 its output goes into the record
 //	{"at_once": 2}]}
@@ -35,7 +36,7 @@ func TestPlay(t *testing.T) {
 	}
 	type step struct {
 		Say, Task, Answer, During, Run string
-		Readonly, Compact, Stop        bool
+		Readonly, Compact, Stop, Allow bool
 		AtOnce                         int `json:"at_once"`
 		Wait                           int
 	}
@@ -88,10 +89,16 @@ func TestPlay(t *testing.T) {
 	cfg.ProjectsDir = home
 	t.Cleanup(func() { cfg = was })
 	go serveLocal(socketPath())
-	if err := refreshGo(true); err != nil {
+	limits := func() string { return string(mustJSON(currentGo().Windows)) }
+	if engineOf(play.Model) == engineAntigravity {
+		go serveMail()
+		limits = func() string {
+			askAntigravityLimits()
+			return string(mustJSON(currentAntigravityLimits()))
+		}
+	} else if err := refreshGo(true); err != nil {
 		t.Fatal(err)
 	}
-	limits := func() string { return string(mustJSON(currentGo().Windows)) }
 	say("limits before: %s", limits())
 	c := testChat(t, newUUID())
 	c.meta.Project, c.meta.Model, c.meta.Engine = "shop", play.Model, engineOf(play.Model)
@@ -99,6 +106,11 @@ func TestPlay(t *testing.T) {
 	chats[c.meta.ID] = c
 	chatsMu.Unlock()
 	t.Cleanup(func() {
+		for _, x := range append(openRooms(), c) {
+			x.mu.Lock()
+			x.agClose()
+			x.mu.Unlock()
+		}
 		if s := ocRunning(); s != nil {
 			s.stop()
 			<-s.gone
@@ -214,6 +226,16 @@ func TestPlay(t *testing.T) {
 		}
 		return nil
 	}
+	card := func() (req string) { // the one that waits in the project's chat
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		for id, item := range c.asks {
+			if it := c.item(item); it != nil && it.State == "pending" {
+				req = id
+			}
+		}
+		return req
+	}
 	last := ""
 	for i, s := range play.Steps {
 		say("\n======== %d. %s", i+1, mustJSON(s))
@@ -222,16 +244,11 @@ func TestPlay(t *testing.T) {
 		case s.AtOnce > 0:
 			status, resp := switchAuto(c.meta.ID, mustJSON(map[string]int{"at_once": s.AtOnce}))
 			say("%d %v", status, resp)
+		case s.Allow:
+			status, resp := answer(c.meta.ID, mustJSON(map[string]any{"request_id": card(), "allow": true}))
+			say("%d %v", status, resp)
 		case s.Say != "":
-			c.mu.Lock()
-			req := ""
-			for id, item := range c.asks { // a card that waits: the user allows nothing here
-				if it := c.item(item); it != nil && it.State == "pending" {
-					req = id
-				}
-			}
-			c.mu.Unlock()
-			if req != "" {
+			if req := card(); req != "" { // a card that waits: allowed only by a step of its own
 				answer(c.meta.ID, mustJSON(map[string]any{"request_id": req, "allow": false}))
 			}
 			if status, resp := c.send(messageIn{Text: s.Say}); status != 200 {

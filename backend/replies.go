@@ -16,7 +16,7 @@ const repliesPrompt = `The user reads your answers in Hegemon, a chat app on the
 // prompt with a conversation's first request and sends that record on every resume, whatever
 // --append-system-prompt says by then, until a compact (--system-prompt-snapshot; off would lose
 // the cache, so a resumed chat's whole context would be read anew at full price).
-const promptRev = 16
+const promptRev = 17
 
 // sketchRev is what an old sketch, a project now, knows at most: its session has recorded a sketch's
 // prompt, whatever its number, so with the next message it's told that work becomes tasks (workPrompt).
@@ -78,16 +78,27 @@ const openCodeRev = 16
 
 const openCodeTasksPrompt = "OpenCode can do a task too, on the user's OpenCode Go subscription. Only when they ask for OpenCode to do it, or for a model of its (DeepSeek, GLM, Kimi): hegemon task add --opencode, with the other options as usual."
 
+// antigravityRev brought antigravityTasksPrompt, for the chats on Claude and Codex.
+const antigravityRev = 17
+
+const antigravityTasksPrompt = "Google's Antigravity can do a task too. Only when the user asks for Antigravity or Gemini to do it: hegemon task add --antigravity, with the other options as usual."
+
 // ocTasksPrompt is for a chat on OpenCode, whose tasks are OpenCode's.
 const ocTasksPrompt = "A task you add is done by OpenCode, as this chat is. Only when the user asks for Claude or Codex to do it: hegemon task add --claude or --codex, with the other options as usual. One added with --after goes to what did the task it continues, unless it says who. The user can also change it on the task's page. When a message has both work and a question, only the work goes into the task: look the question up and answer it here, in the same turn. The text of a task starts with the user's message about it copied word for word, every detail and remark in it, also what seems unimportant or odd: the session that does the task sees nothing else of this chat. What you found out goes after it. You may read the code here to answer or to write the task well, but never go on from that to the change itself, however small and clear it is: the moment you're about to edit a file or commit in this chat, add the task instead. The one exception is when the user says to do it right here, in the chat."
+
+// agTasksPrompt is for a chat on Antigravity, whose tasks are Antigravity's.
+var agTasksPrompt = strings.Replace(strings.Replace(ocTasksPrompt, "done by OpenCode", "done by Antigravity", 1),
+	"asks for Claude or Codex to do it: hegemon task add --claude or --codex", "asks for another to do it: hegemon task add --claude, --codex or --opencode", 1)
 
 // whoPrompt tells who does the tasks the chat adds, and how to have another do one.
 func (c *Chat) whoPrompt() string {
 	open := goTaskModel() != ""
 	var parts []string
 	switch {
+	case c.meta.Engine == engineAntigravity:
+		return agTasksPrompt
 	case c.meta.Engine == engineOpenCode && open:
-		return ocTasksPrompt
+		parts, open = append(parts, ocTasksPrompt), false
 	case c.meta.Engine == engineCodex:
 		parts = append(parts, cxTasksPrompt)
 	case codexModel() != "":
@@ -96,11 +107,18 @@ func (c *Chat) whoPrompt() string {
 	if open {
 		parts = append(parts, openCodeTasksPrompt)
 	}
+	if antigravityModel() != "" {
+		parts = append(parts, antigravityTasksPrompt)
+	}
 	return strings.Join(parts, " ")
 }
 
 func (c *Chat) tellOpenCode() bool {
 	return !c.isRoom() && !c.isPlanning() && c.meta.PromptRev < openCodeRev && goTaskModel() != ""
+}
+
+func (c *Chat) tellAntigravity() bool {
+	return !c.isRoom() && !c.isPlanning() && c.meta.PromptRev < antigravityRev && antigravityModel() != ""
 }
 
 func (c *Chat) tellCodex() bool {
@@ -109,7 +127,7 @@ func (c *Chat) tellCodex() bool {
 
 // needsNote tells whether the chat's session has recorded an older prompt.
 func (c *Chat) needsNote() bool {
-	return c.meta.Started && (c.meta.PromptRev < max(c.ownRev(), foldersRev, stepsRev) || c.tellCodex() || c.tellNoSketches() || c.tellEdits() || c.tellParallel() || c.tellOpenCode())
+	return c.meta.Started && (c.meta.PromptRev < max(c.ownRev(), foldersRev, stepsRev) || c.tellCodex() || c.tellNoSketches() || c.tellEdits() || c.tellParallel() || c.tellOpenCode() || c.tellAntigravity())
 }
 
 // promptNote is what changed since the prompt the chat knows.

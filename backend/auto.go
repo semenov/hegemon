@@ -314,7 +314,7 @@ func ruMoment(t time.Time) string {
 	return fmt.Sprintf("%d %s, %s", t.Day(), months[t.Month()-1], t.Format("15:04"))
 }
 
-var limitError = regexp.MustCompile(`(?i)(hit|reached) your .*limit|(usage|session|weekly) limit|OpenCode Go limit is used up`)
+var limitError = regexp.MustCompile(`(?i)(hit|reached) your .*limit|(usage|session|weekly) limit|(OpenCode Go|Antigravity) limit is used up`)
 
 // limitHit: the subscription's limit is used up, or Claude runs on paid extra usage, which
 // nobody agreed to for the night; until when.

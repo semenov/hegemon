@@ -202,6 +202,7 @@ struct TaskList: View {
         case .claude: return tr("Ask Claude for something in the chat, and it becomes a task here.", "Попросите о чём-нибудь Claude в чате, и здесь появится задача.")
         case .codex: return tr("Ask Codex for something in the chat, and it becomes a task here.", "Попросите о чём-нибудь Codex в чате, и здесь появится задача.")
         case .openCode: return tr("Ask OpenCode for something in the chat, and it becomes a task here.", "Попросите о чём-нибудь OpenCode в чате, и здесь появится задача.")
+        case .antigravity: return tr("Ask Antigravity for something in the chat, and it becomes a task here.", "Попросите о чём-нибудь Antigravity в чате, и здесь появится задача.")
         }
     }
 
@@ -443,10 +444,10 @@ private struct TaskDetails: View {
         .accessibilityIdentifier("task.readonly")
     }
 
-    /// The models a task may have beside Claude's: Codex's, and those of the OpenCode Go subscription. Not
+    /// The models a task may have beside Claude's: Codex's, Antigravity's, and those of the OpenCode Go subscription. Not
     /// OpenRouter's, which take money: nobody is there to see it.
     private var others: [ModelInfo] {
-        (chat.store?.models ?? []).filter { ($0.on == .codex || ModelInfo.isGo($0.value)) && $0.overflow != true }
+        (chat.store?.models ?? []).filter { ($0.on == .codex || $0.on == .antigravity || ModelInfo.isGo($0.value)) && $0.overflow != true }
     }
 
     /// Who does it, until it starts: Claude, unless the user picks another. One that was begun goes over with
@@ -456,6 +457,7 @@ private struct TaskDetails: View {
         let note = switch t.engine {
         case .codex: tr("Codex, on your ChatGPT plan. A review of its own allows what its sandbox doesn't.", "Codex, по вашему плану ChatGPT. То, что не пускает его песочница, решает его автоматическая проверка.")
         case .openCode: tr("OpenCode, on your Go subscription.", "OpenCode, по вашей подписке Go.")
+        case .antigravity: tr("Antigravity, on your Google account.", "Antigravity, по вашему аккаунту Google.")
         case .claude: tr("Claude, on your Claude plan. You can pick another.", "Claude, по вашему плану Claude. Можно выбрать другого.")
         }
         return Menu {
@@ -463,19 +465,32 @@ private struct TaskDetails: View {
                 Text("Claude").tag("")
                 ForEach(others.filter { $0.on == .codex }) { Text("Codex · " + $0.displayName).tag($0.value) }
                 Section { ForEach(others.filter(\.openCode)) { Text("OpenCode · " + $0.displayName).tag($0.value) } }
+                let gemini = others.filter { $0.on == .antigravity }
+                if !gemini.isEmpty {
+                    Section(tr("Google keeps the conversations", "Google хранит разговоры")) {
+                        ForEach(gemini) { Text("Antigravity · " + $0.displayName).tag($0.value) }
+                    }
+                }
             }
             .pickerStyle(.inline)
         } label: {
-            HStack(spacing: 10) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(tr("Who does it", "Кто делает")).font(.ui(15.5, .semibold)).foregroundStyle(Theme.text)
-                    Text(note)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(tr("Who does it", "Кто делает")).font(.ui(15.5, .semibold)).foregroundStyle(Theme.text)
+                        Text(note)
+                            .font(.ui(13)).foregroundStyle(Theme.muted).multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 8)
+                    Text(name).font(.ui(15, .medium)).foregroundStyle(Theme.accent).lineLimit(1).fixedSize()
+                    Image(systemName: "chevron.up.chevron.down").font(.ui(11, .medium)).foregroundStyle(Theme.faint).accessibilityHidden(true)
+                }
+                if t.engine == .antigravity {
+                    Text(Engine.googleKeeps)
                         .font(.ui(13)).foregroundStyle(Theme.muted).multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                Spacer(minLength: 8)
-                Text(name).font(.ui(15, .medium)).foregroundStyle(Theme.accent).lineLimit(1).fixedSize()
-                Image(systemName: "chevron.up.chevron.down").font(.ui(11, .medium)).foregroundStyle(Theme.faint).accessibilityHidden(true)
             }
             .pageCard()
             .contentShape(Rectangle())

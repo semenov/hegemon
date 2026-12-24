@@ -42,6 +42,8 @@ func agentName(engine string) string {
 		return "Codex"
 	case engineOpenCode:
 		return "OpenCode"
+	case engineAntigravity:
+		return "Antigravity"
 	}
 	return "Claude"
 }
@@ -67,6 +69,10 @@ func limitOf(engine string) (time.Time, bool) {
 		if p := currentGo(); p != nil {
 			windows = p.Windows
 		}
+	case engineAntigravity:
+		if l := currentAntigravityLimits(); l != nil {
+			windows = l.Windows
+		}
 	default:
 		return limitHit()
 	}
@@ -88,9 +94,14 @@ const goTaskSignedOut = "OpenCode Go isn't connected on the Mac: run `opencode a
 
 // noUseTrying: the turn's error stays until the user does something about it: what to tell them.
 func noUseTrying(failed string) string {
+	if strings.HasPrefix(failed, agClosedText) {
+		return failed
+	}
 	switch failed {
 	case cxSignedOut:
 		return cxTaskSignedOut
+	case agSignedOut:
+		return agTaskSignedOut
 	case goSignedOut:
 		return goTaskSignedOut
 	case goNoModel:
@@ -103,7 +114,7 @@ func noUseTrying(failed string) string {
 func (c *Chat) canRun(t Todo) bool {
 	engine := engineOf(c.modelFor(t))
 	_, hit := limitOf(engine)
-	return !hit && !(engine == engineCodex && cxNoLogin.Load()) && !(engine == engineOpenCode && currentGo() == nil)
+	return !hit && !(engine == engineCodex && cxNoLogin.Load()) && !(engine == engineOpenCode && currentGo() == nil) && !(engine == engineAntigravity && agHalted.Load())
 }
 
 // givesWay: the task waits for its engine's limit, and one of the other engine could go in its place.
@@ -230,23 +241,28 @@ func askByMail(dir string, r localRequest) (a localReply, err error) {
 	return a, errors.New("no answer in a minute")
 }
 
-// serveMail answers them while Codex runs: nothing else asks this way.
+// serveMail answers them while Codex or Antigravity runs: nothing else asks this way.
 func serveMail() {
-	os.MkdirAll(mailDir(), 0o700)
-	old, _ := filepath.Glob(filepath.Join(mailDir(), "ask-*"))
-	for _, f := range old { // the last server's
-		os.Remove(f)
+	dirs := []string{mailDir(), agMailDir()}
+	for _, dir := range dirs {
+		os.MkdirAll(dir, 0o700)
+		old, _ := filepath.Glob(filepath.Join(dir, "ask-*"))
+		for _, f := range old { // the last server's
+			os.Remove(f)
+		}
 	}
 	for {
 		time.Sleep(100 * time.Millisecond)
-		if cxRunning() == nil {
+		if cxRunning() == nil && agUp.Load() == 0 {
 			time.Sleep(time.Second)
 			continue
 		}
-		list, _ := os.ReadDir(mailDir())
-		for _, e := range list {
-			if name, ok := strings.CutSuffix(e.Name(), ".ask"); ok {
-				readMail(filepath.Join(mailDir(), name))
+		for _, dir := range dirs {
+			list, _ := os.ReadDir(dir)
+			for _, e := range list {
+				if name, ok := strings.CutSuffix(e.Name(), ".ask"); ok {
+					readMail(filepath.Join(dir, name))
+				}
 			}
 		}
 	}

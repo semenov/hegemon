@@ -401,12 +401,12 @@ func (c *Chat) findTask(key string) *Todo {
 	return nil
 }
 
-// claudeAdds: by is "chat" (the user asked for it there), "claude", "codex" or "opencode" (found on the way). Caller
+// claudeAdds: by is "chat" (the user asked for it there), "claude" or another engine (found on the way). Caller
 // holds c.mu.
 func (c *Chat) claudeAdds(req localRequest, by string) (string, error) {
 	n, found := 0, by != "chat"
 	for _, t := range c.todos {
-		if t.By == "claude" || t.By == "codex" || t.By == engineOpenCode {
+		if t.By == "claude" || t.By == "codex" || t.By == engineOpenCode || t.By == engineAntigravity {
 			n++
 		}
 	}
@@ -415,7 +415,7 @@ func (c *Chat) claudeAdds(req localRequest, by string) (string, error) {
 	}
 	t := Todo{ID: newUUID(), Text: req.Text, Title: taskTitle(req.Title), Created: time.Now().UnixMilli(), By: by, Auto: !req.Hold, ReadOnly: req.ReadOnly, Alone: req.Alone && !req.ReadOnly}
 	at := len(c.todos)
-	switch engine := cmp.Or(req.Engine, c.meta.Engine); { // a chat on Codex or OpenCode has its tasks done there too
+	switch engine := cmp.Or(req.Engine, c.meta.Engine); { // a chat on another engine than Claude has its tasks done there too
 	case engine == engineCodex && c.meta.Engine == engineCodex:
 		t.Model = c.meta.Model
 	case engine == engineCodex:
@@ -425,6 +425,12 @@ func (c *Chat) claudeAdds(req localRequest, by string) (string, error) {
 	case engine == engineOpenCode:
 		if t.Model = c.ocTaskModel(); t.Model == "" && req.Engine != "" {
 			return "", errors.New("There's no OpenCode Go subscription on this Mac: add the task without --opencode")
+		}
+	case engine == engineAntigravity && c.meta.Engine == engineAntigravity:
+		t.Model = c.meta.Model
+	case engine == engineAntigravity:
+		if t.Model = antigravityModel(); t.Model == "" {
+			return "", errors.New("Antigravity isn't installed on this Mac: add the task without --antigravity")
 		}
 	}
 	if req.Key != "" {
@@ -577,7 +583,7 @@ func (c *Chat) notifyTask(how string, t Todo, text, textRu string) {
 }
 
 const taskUsage = `usage, the text on standard input:
-  hegemon task add --title "<title>" [--read-only] [--alone] [--after <task>] [--by-hand] [--claude | --codex | --opencode]
+  hegemon task add --title "<title>" [--read-only] [--alone] [--after <task>] [--by-hand] [--claude | --codex | --opencode | --antigravity]
   hegemon task list
   in the project's chat: hegemon task show <task>; hegemon task edit <task> [--title "<title>"], the whole new text;
     hegemon task answer <task>; hegemon task start <task>
@@ -632,7 +638,7 @@ func cmdTask(args []string) error {
 				r.ReadOnly = true
 			} else if args[0] == "--alone" {
 				r.Alone = true
-			} else if slices.Contains([]string{"--claude", "--codex", "--opencode"}, args[0]) {
+			} else if slices.Contains([]string{"--claude", "--codex", "--opencode", "--antigravity"}, args[0]) {
 				r.Engine = args[0][2:]
 			} else if args[0] == "--title" && len(args) > 1 {
 				r.Title, args = args[1], args[1:]

@@ -310,6 +310,8 @@ struct Composer: View {
         } message: {
             Text(switchTo?.on == .codex
                  ? tr("Codex starts its own session, in the same folder. This conversation goes to it with your next message; it uses your ChatGPT plan.", "Codex начнёт свою сессию в той же папке. Этот разговор перейдёт к нему со следующим сообщением; расходуются лимиты вашего плана ChatGPT.")
+                 : switchTo?.on == .antigravity
+                 ? tr("Antigravity starts its own session, in the same folder. This conversation goes to it with your next message; it uses your Google account's limits. ", "Antigravity начнёт свою сессию в той же папке. Этот разговор перейдёт к нему со следующим сообщением; расходуются лимиты вашего аккаунта Google. ") + Engine.googleKeeps
                  : ModelInfo.isGo(switchTo?.value ?? "")
                  ? tr("OpenCode starts its own session, in the same folder. This conversation goes to it with your next message; it uses your OpenCode Go plan.", "OpenCode начнёт свою сессию в той же папке. Этот разговор перейдёт к нему со следующим сообщением; расходуются лимиты подписки OpenCode Go.")
                  : switchTo?.openCode == true

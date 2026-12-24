@@ -39,6 +39,8 @@ func engineOf(model string) string {
 		return engineOpenCode
 	case isCX(model):
 		return engineCodex
+	case isAG(model):
+		return engineAntigravity
 	}
 	return ""
 }

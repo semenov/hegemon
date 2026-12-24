@@ -89,6 +89,7 @@ func shutdown(why string) {
 	stopping.Lock()
 	log.Printf("stopping (%s): saving chats", why)
 	var procs []*claudeProc
+	var ags []*agProc
 	for _, c := range append(allChats(), openRooms()...) {
 		c.mu.Lock()
 		if c.saveTimer != nil {
@@ -102,6 +103,9 @@ func shutdown(why string) {
 			c.proc.stopped = true
 			procs = append(procs, c.proc)
 		}
+		if c.ag.p != nil {
+			ags = append(ags, c.ag.p)
+		}
 		c.mu.Unlock()
 	}
 	// Claude runs in a session of its own, so it doesn't go with us: end it, or it answers on
@@ -109,6 +113,9 @@ func shutdown(why string) {
 	for _, p := range procs {
 		p.stdin.Close()
 		syscall.Kill(-p.cmd.Process.Pid, syscall.SIGTERM)
+	}
+	for _, p := range ags {
+		p.stop()
 	}
 	// Codex's and OpenCode's end what they run when they end.
 	var cx *cxServer
@@ -133,6 +140,13 @@ func shutdown(why string) {
 		select {
 		case <-p.done:
 		case <-deadline.Done():
+		}
+	}
+	for _, p := range ags {
+		select {
+		case <-p.gone:
+		case <-deadline.Done():
+			p.cmd.Process.Kill()
 		}
 	}
 	if cx != nil {

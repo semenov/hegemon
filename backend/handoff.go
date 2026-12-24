@@ -3,11 +3,12 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 )
 
-// Switching a chat between engines (the user asked, Dec 11): Claude Code, opencode and Codex
-// each keep their own history, so the new engine starts a session of its own in the same folder, and the
+// Switching a chat between engines (the user asked, Dec 11): Claude Code, opencode, Codex and
+// Antigravity each keep their own history, so the new engine starts a session of its own in the same folder, and the
 // conversation so far goes to it with the next message, as a block before the user's text
 // (Claude's echo is matched by the last text block, so that stays the user's). The chat on the
 // phone goes on as one: the switch is a notice in it.
@@ -105,12 +106,14 @@ func (c *Chat) switchEngine(model, label string) (int, any) {
 	c.letGo()
 	c.dropReviews()
 	where := "Claude Code"
-	c.meta.Session = "" // ocSend and cxSend start one
+	c.meta.Session = "" // ocSend, cxSend and agSend start one
 	switch c.meta.Engine = engineOf(model); c.meta.Engine {
 	case "opencode":
 		where = "OpenCode"
 	case engineCodex:
 		where = "Codex"
+	case engineAntigravity:
+		where = "Antigravity"
 	default:
 		c.meta.Session = newUUID()
 	}
@@ -131,7 +134,7 @@ func (c *Chat) switchEngine(model, label string) (int, any) {
 
 // modelLabel names a model as the menu does: "Sonnet 5.5", "DeepSeek Flash".
 func modelLabel(model, engine string) string {
-	for _, m := range append(append(append([]modelInfo{}, availableModels()...), codexModels()...), append(goPicked, ocModels...)...) {
+	for _, m := range slices.Concat(availableModels(), codexModels(), antigravityModels(), goPicked, ocModels) {
 		if m.Value == model && m.Value != "default" {
 			return m.Name
 		}
@@ -143,7 +146,10 @@ func modelLabel(model, engine string) string {
 		if engine == engineCodex {
 			return "Codex"
 		}
+		if engine == engineAntigravity {
+			return "Antigravity"
+		}
 		return "Claude"
 	}
-	return strings.TrimPrefix(ocModelID(model), cxPrefix)
+	return strings.TrimPrefix(strings.TrimPrefix(ocModelID(model), cxPrefix), agPrefix)
 }

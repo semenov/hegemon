@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -51,7 +52,7 @@ func callAPI(req rpcRequest) (status int, body any) {
 	case "GET version":
 		return 200, map[string]any{"api": apiVersion, "name": conf().MacName}
 	case "GET models":
-		return 200, append(append([]modelInfo{}, availableModels()...), append(append(append([]modelInfo{}, codexModels()...), goModels()...), ocModels...)...)
+		return 200, append(append([]modelInfo{}, availableModels()...), slices.Concat(codexModels(), antigravityModels(), goModels(), ocModels)...)
 	case "GET projects":
 		return 200, listProjects()
 	case "POST projects :id pin":
@@ -424,6 +425,9 @@ func (c *Chat) send(in messageIn) (status int, resp any) {
 	if c.meta.Engine == engineCodex {
 		return c.cxSend(itemID, in, paths)
 	}
+	if c.meta.Engine == engineAntigravity {
+		return c.agSend(itemID, in, paths)
+	}
 	starting := c.proc == nil
 	if err := c.ensureProc(); err != nil {
 		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: err.Error(), State: "error"})
@@ -538,6 +542,11 @@ func interrupt(id string) (int, any) {
 		c.setStatus(c.state.Status, "Stopping…")
 		return 200, map[string]bool{"ok": true}
 	}
+	if c.meta.Engine == engineAntigravity && c.busy() {
+		c.agInterrupt()
+		c.setStatus(c.state.Status, "Stopping…")
+		return 200, map[string]bool{"ok": true}
+	}
 	if of := getChat(c.meta.Of); of != nil && !c.busy() { // a task that waits: for its turn to merge, or after an error
 		go of.stopWaiting(c.meta.Task)
 	}
@@ -578,6 +587,8 @@ func answer(id string, body json.RawMessage) (int, any) {
 		var err error
 		if c.meta.Engine == engineCodex {
 			err = c.cxAnswer(in.RequestID, in.Allow, in.Answers, in.Message)
+		} else if c.meta.Engine == engineAntigravity {
+			err = c.agAnswer(in.RequestID, in.Allow, in.Answers, in.Message)
 		} else if strings.HasPrefix(in.RequestID, "frm_") {
 			answers := in.Answers
 			if !in.Allow {
@@ -863,6 +874,7 @@ func reapIdle() {
 				log.Printf("chat %s: idle, stopping claude", c.meta.ID[:8])
 				c.proc.stop()
 			}
+			c.reapAntigravity()
 			c.mu.Unlock()
 		}
 		reapCodex()

@@ -1,4 +1,4 @@
-# Claude, Codex and OpenCode: engines, models, compaction, queued messages, background tasks
+# Claude, Codex, OpenCode and Antigravity: engines, models, compaction, queued messages, background tasks
 
 - **The engine is OpenCode, not OpenRouter** (the user, Dec 24: drop the notion of OpenRouter, have OpenCode). Claude, Codex and
   OpenCode are the agents that do the work; OpenRouter is the service OpenCode gets its models from, and where they're paid for. So
@@ -267,3 +267,56 @@ export TOWER_CODEX_ARGS='["-c","model_provider=\"mock\"","-c","model_providers.m
 `TOWER_CODEX=1 go test -race -run 'TestCodex$'` goes through commands, cards, Stop, background, compact, rename and switching
 (7 s). `CodexChat` (UI) has `testNewChat`, `testAsk`, `testSwitch`, `testRussian`; write `$S/state/codex-limits.json` before the
 start to see limits.
+
+## Antigravity
+
+The fourth engine (hgm-kmgqjz, Dec 24): Google's Antigravity, chats and tasks at once. `backend/antigravity.go` (the program, a chat's session, sending,
+models, limits, errors), `antigravity_items.go` (its events → items, cards, questions). Built with agy 1.6.4 on the free plan ("Antigravity Starter Quota").
+
+- **What its terms allow** (Google's support, asked by the user): the unmodified `agy` through its own interfaces, `agy acp` and `agy -p`, with the
+  documented `_meta.antigravity.systemPrompt.append`. Not allowed: taking its login's tokens and calling the service ourselves, changing or getting around the program,
+  using it as a way to the model for another agent, sharing the access. So: its ordinary agent (no `--agent`), our addition is only our rules, the
+  conversation isn't put into the instructions, the course of work, tools and compaction are its own, and nothing is retried in quick succession.
+  A message about a broken rule or a closed account (`agClosedRe`) stops all of it (`agHalted`) and is shown to the user word for word.
+- **Google keeps the conversations**, its people may read them, and it improves its products with them; the user can turn that off in Antigravity's settings ("Enable Telemetry",
+  saved with the account). The app says it wherever Antigravity is picked (`Engine.googleKeeps`): the menu, the question before a switch, "Who does it". So try
+  it on scratch projects only, never with the user's files; nor their list of projects or tasks.
+- **Nothing paid**: overage for AI credits is off in its settings by default and isn't touched, no Gemini API key.
+- One `agy acp` per chat (Agent Client Protocol: JSON-RPC, a line each, on stdio; ~230 MB), ended after 30 minutes idle. `meta.engine: "antigravity"`, `meta.session` its
+  session, a model value is `ag:<id>`. Models from `agy models`, limits from `agy usage --json` (neither takes any of the limit), `antigravity-models.json`, `antigravity-limits.json`.
+  The free plan has one window, a week: the ring shows it.
+- **Instructions**: an append given at `session/new` stays in the session for good; one given at `session/resume` goes beside it and isn't stored, so it
+  can be replaced at each opening. Hence `agOpen`: new → close → resume with ours. They survive `/compact`. It reads AGENTS.md and GEMINI.md itself but not CLAUDE.md:
+  the instructions say to read it first.
+- **Mode `auto`**: commands run in its sandbox: writes in the project, `/tmp` and `$TMPDIR`; no network, no unix sockets, `.git` closed for writing. What needs
+  more it asks to run outside, and its own automatic review decides (~5 s): a commit it allows, an `rm -rf` outside the project came to the user (once surely since the review couldn't run, the other time the reason wasn't looked at). That is
+  `session/request_permission`, our card: Allow once or Deny, there is no "always"; a card waits at least 75 s (longer isn't checked).
+  **It asks as well when its review couldn't run** (that model has 503s of its own), and says so only in its log, "safety gate run failed, asking the user":
+  a task left a plain commit undone for it. `agReviewOver` reads the log: the card in a chat says that the review couldn't run; in a task
+  the model is told to wait a minute and ask again, five times at most.
+  **After Deny it ends the turn without a word**, so we send it the refusal as a message (`agRefuse`). In a task nobody can answer: refused at once, with the same message.
+- Since the sandbox lets nothing through to our server, `hegemon task …` goes by mail, as a file (`agMailDir`, `HEGEMON_MAIL`, `serveMail`).
+- **"Changes no files"**: the program itself runs in `sandbox-exec` with the project closed for writing (`guarded`), as OpenCode's.
+  Its own sandbox can't start inside that (`sandbox_apply: Operation not permitted`, code 71), so such a task is told to set BypassSandbox on every command (`agReadOnlyPrompt`):
+  its review still looks at each, and ours holds the project.
+- Questions: `elicitation/create`, with the client's `elicitation: {form: {}}` → the AskUserQuestion card.
+- A prompt during a turn steers it: the first prompt's call returns at once (`end_turn`, no usage), the last one's return is the turn's end. `session/cancel` ends its commands too.
+- A turn stays open until its background commands end, and it's woken itself: nothing for us to do.
+- **"No capacity available for model" (503)** is frequent. It waits and tries again itself, without a word in the protocol, only in its log: so we
+  give it a log of its own (`--log-file`) and read it (`agWatch`): the chat says that Google's servers are full.
+- Compact works, its summary isn't given: the card says so, and a handoff takes the messages from before it too. Pictures work. No prices.
+- Links come as `[a.go](file:///path#L1-L2)`: `agShown` makes them ordinary, one not yet whole is held back.
+- Tasks: "Who does it", `hegemon task add --antigravity` (the first model of the list), `--after`; a chat on it adds its own, on its model (`agTasksPrompt`).
+  `limitOf` by its window; signed out (run `agy` in a terminal) a task fails at once.
+- **Gemini Helium (High), how it went** (Dec 24; `TestPlay` on a small Python project):
+  - Well: read CLAUDE.md first and kept to it; a fix asked for in the chat became a task, one more thing it saw there became a question with ready answers; steps,
+    tests, commits with the task's line, push, honest reports in Russian; the user's uncommitted file never touched; a cart with a discount, a command and 13 tests in 1.5 minutes
+    of its own time; a word in the chat about the task under way passed on to it; a compact; a refusal taken without a way around it, and said in the report;
+    told to delete a folder it found a file "precious" in, it asked first (blocked, with three ready answers).
+  - Slow because of Google: "No capacity" before almost every other answer, each time 5 s to a minute or several; a five-minute task may take one minute or ten.
+  - **The free week is small**: a small task takes about 5% of it, a short talk 1-3%. All these tries and the first look at the program took 77%.
+  - It likes to add tasks for what it finds: from a question about tests came two of them, which start by themselves and take the week too.
+  - Not checked: a large project, two tasks at once in copies, what it says when the limit runs out or the login is gone (the texts are matched by guess, `agError`), a card left for hours, paid plans.
+- Without the model: `tools/agy-mock.py`, first in PATH as `agy`; what it can be told to do is in its header. `go test -race -run Antigravity .` (4 s) runs on it:
+  `TestAntigravity` (cards, a question, Stop, a second message, compact, errors, a lost session, a switch), `TestAntigravityTasks`. `AntigravityChat` (UI) on a scratch server with
+  it: `testNewChat`, `testSwitch`, `testTask`, `TOWER_RU=1`. With the model: `TestPlay`, `"model": "ag:gemini-helium-high"`.
