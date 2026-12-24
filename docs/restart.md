@@ -27,3 +27,5 @@ starts working by itself once nothing is at work. `backend/update.go`; tests `Te
 - Scratch servers (`TOWER_STATE`) don't, unless `TOWER_SELF_RESTART=1`. To try it whole: a launchd job of its own label with those in
   its plist, `projects_dir` and `relay` of its own, a stand-in `claude` first in PATH, builds that differ by `go build -tags v2`.
 - By hand, not waiting for background work and 10 minutes at most: `tools/restart-serve.sh`, detached, when the user doesn't want to wait.
+- The first time (Dec 24): the server running then couldn't do this yet, nor leave a moment between tasks, so a one-off
+  script waits outside for it to be idle, then runs `restart-serve.sh`; it says how it went in `/tmp/hegemon-first-restart.log`.
