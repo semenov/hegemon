@@ -73,6 +73,9 @@ A turn that ended without a report is made old with `r.quiet()`.
 Nearly every call leaves a `go autoStep` and a `go keepAwake` behind. What such a step must not see half done (a new version, the
 queue switched on again) is changed in `r.between(...)`; a restart is played with `r.restart()` or `loadAgain()`, never a bare `loadChats()`,
 which takes no locks (flaky `TestUpdateNoCircle`, `TestAsideRestart`, Dec 24). To find such a race, put a `time.Sleep` in the suspected gap: it then fails every time.
+A chat made in a test without `focusSetup` mustn't get items by `put`: it's saved a second later, into the state of whichever test runs then, over a chat with the same ID (Dec 24); `restore` saves nothing.
+`TestCutTaskManyTimes` failed on Linux up to half the time (Dec 24) for a fault of the server's: an item's ID is the millisecond and a count that begins anew with each start, so a restart within one millisecond gave a new
+message an old one's ID, and `put` laid it in the old one's place. `newID` skips the taken ones now (`TestNewIDAfterRestart`).
 `fakeSteno` must do what steno's `docs/protocol.md` says, not only what a test needs: it kept quiet on a resumed session, where the real one
 says the text so far at once, so a word never came when a busy Mac had put the last pieces into one message (flaky `TestStenoLost`, Dec 24).
 
@@ -214,7 +217,7 @@ server with `compact_at` 20000 and a real chat on Haiku that has just asked some
 ## Linux
 
 `tools/test-linux.sh [<regexp>]` runs the backend's tests on Linux in a container (Docker; about a minute, the first time more), 4 processes at once. What needs macOS is skipped there, and what needs systemd or bubblewrap: for those a virtual machine, `docs/linux.md`, "Trying it".
-Two are unsteady on Linux and were so before the split (Dec 24, run alone, 6 at a time): `TestStenoLost` some 40%, `TestCutTaskManyTimes` some 10%; on the Mac 0 of 40. A dictation left over by the first can
+One is unsteady on Linux and was so before the split (Dec 24, run alone, 6 at a time): `TestStenoLost` some 40%; on the Mac 0 of 40. A dictation left over by it can
 fail `TestUpdateHangs` or another after it. So look at what fails, run it again by name. By itself `go test` only checks
 that it builds (`TestLinuxBuilds`: `go vet` for amd64 and arm64, tests included). `TestPlatformKept` fails when something of macOS's, or the word "Mac" in a text, turns up outside `platform_darwin.go`
 (use the const `computer`; `TestRussianComputer` wants the Russian for both).

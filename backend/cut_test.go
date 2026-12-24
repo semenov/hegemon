@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -264,6 +265,21 @@ func TestWaitIdle(t *testing.T) {
 	set("working", tool("running"))
 	time.AfterFunc(500*time.Millisecond, func() { r.lineIn(r.c, turnDone) })
 	took("a turn that ends in time", 700*time.Millisecond, 1500*time.Millisecond)
+}
+
+// After a start the count of new items begins anew: one that comes to a number given before the restart, in the
+// same millisecond, isn't laid over the old item.
+func TestNewIDAfterRestart(t *testing.T) {
+	c := newChat(ChatMeta{ID: "aaaaaaaa-2222-4333-8444-555555555555"})
+	var old []*Item
+	from := time.Now().UnixMilli()
+	for ms := range int64(5000) { // whichever millisecond it is asked in
+		old = append(old, &Item{ID: fmt.Sprintf("u-%d-1", from+ms), Kind: "user", Text: "old", State: "sent"})
+	}
+	c.restore(old) // not put: that saves the chat a second later, into the state of the test that runs then
+	if id := c.newID("u"); c.item(id) != nil || !strings.HasSuffix(id, "-2") {
+		t.Fatal("given before: ", id)
+	}
 }
 
 // Restarts in the middle of a task aren't its silence (Dec 24: the third one failed a task that waited in the

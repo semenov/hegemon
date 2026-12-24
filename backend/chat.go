@@ -618,9 +618,17 @@ func (c *Chat) emitMeta() {
 	listChanged()
 }
 
+// newID is one no item has. The count begins anew with each start of the server, so within the same millisecond,
+// or with the clock set back, it can come to a number given before: put would lay the new item over the old one,
+// in its place (TestCutTaskManyTimes, Dec 24). Caller holds c.mu.
 func (c *Chat) newID(prefix string) string {
-	c.nextLocal++
-	return fmt.Sprintf("%s-%d-%d", prefix, time.Now().UnixMilli(), c.nextLocal)
+	for {
+		c.nextLocal++
+		id := fmt.Sprintf("%s-%d-%d", prefix, time.Now().UnixMilli(), c.nextLocal)
+		if c.item(id) == nil {
+			return id
+		}
+	}
 }
 
 func (c *Chat) busy() bool { return c.state.Status != "idle" }
