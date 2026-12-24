@@ -1,0 +1,36 @@
+# What goes through the relay
+
+The user asked on Dec 24 (hgm-3qj24s) how to spend less: the relay's container had 2.1 GB in and out in 19.5 hours. Measured then:
+the real server sent 6.3 MB in a minute of ordinary work (`nettop -P -x -L 1 -p <pid> -J bytes_in,bytes_out`, twice, no root needed), about 370 MB an hour to three apps.
+
+One app's hour of real work (Dec 24, 19:46–20:46, two tasks going; the list, the project's chat and a task's conversation open), played again by `TestTraffic`, packed as on the wire:
+
+| | before | now | an app from before Dec 24, with the new server |
+|---|---|---|---|
+| the list | 152.3 MB, 1799 × 85 KB | 0.20 MB, 146 × 1.4 KB | 12.4 MB |
+| the project's tasks in its open chat | 6.3 MB, 41 × 155 KB | 0.32 MB | 6.3 MB |
+| the chats' events | 1.25 MB | 1.25 MB | 1.25 MB |
+| the chat whole, when opened | 0.24 MB | 0.24 MB | 0.24 MB |
+| all | 160 MB | 2.0 MB | 20 MB |
+
+So it was the list: any change anywhere (each tool of each task) sent all of it, mostly the week's finished tasks (67 KB of the 85 packed).
+
+## How it goes now (`backend/changes.go`, `subscribe.go`; `ListChange`, `RowsChange` in the app)
+
+- The app says `{"changes": true}` in SUB, for the list and for a chat. A server from before ignores it and sends all of it, as it did; an app from before doesn't say it and gets the list and the tasks whole.
+- First comes the whole `list` (with `rev`), then `list+`: the rows gone, the new and changed ones with their place, how many there are then, and of the rest (limits, settings, agents...) what changed. No word means "as it was", `"go": null` that Go ended. Nothing changed: nothing is sent, to old apps neither.
+- `from` is the `rev` a change follows. The app: older than what it has, it's from a subscription since replaced, dropped; anything else that doesn't fit (or a count that's off), it subscribes again and gets the whole. After a lost connection it always gets the whole list.
+- The app puts changes on top of what the Mac last sent (`macList`, `macTodos`), not of what it shows: that has the user's own changes, made at once.
+- The list goes at once, then at most every 0.5 s (`listEvery`) while it keeps changing. Answers' text goes every 40 ms as before.
+- A chat's `todos` event (the project's whole tasks) goes as `todos+` to such an app. Several on their way are one: a catch-up after a lost connection sent each of them.
+- One SUB at a time on a connection (`subbing`), the old subscription stopped first: its messages can't come after the new one's.
+
+A new field in the list: into `listNow`, and in the app into both `ListPush` and `ListChange.Rest`, with `handlePush` for each.
+
+## Watching it
+
+- The log says once an hour what went by kind: `grep "traffic, last hour" ~/Library/Logs/hegemon.log`. Files and pictures sent through the relay's store aren't in it. Scratch servers go through the real relay too.
+- `TestTraffic` (its comment says how) plays an hour of a copy of the state folder again, in a pretend time, in 10 s. Copy only `chats rooms tasks todos` and the `*.json` of limits, models, agents and settings, into a `mktemp -d`; delete it after. Never start a server on such a copy: it would go on with the user's tasks.
+- `-demoCheckList YES` (Debug): 1.5 s after each change the app asks for the whole and writes in `probe.log` whether it had the same ("list check", "tasks check"). One APART right at a server's restart is no error: the new server's list is compared with the old one's.
+
+Left as it is: what `GET /api/projects` (15 KB) and `models` weigh on each connect, the check every 15 s (`GET version`, some 60 KB an hour), and sending to an app in the background (little now, and iOS closes it soon). A direct connection of the phone and the Mac (WebRTC): talked over, put off.

@@ -1,10 +1,10 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
 	"log"
 	"os"
+	"slices"
 	"sync"
 	"time"
 )
@@ -15,16 +15,25 @@ import (
 
 const flushEvery = 40 * time.Millisecond
 
+// The list goes at once when it changes, but no more often than this while it keeps changing.
+const listEvery = 500 * time.Millisecond
+
 type subscriber struct {
 	mu      sync.Mutex
 	chatID  string // "" for the list
 	pending []Event
 	first   []byte // sent before anything else (the snapshot or the list)
+	changes bool   // the app takes changes instead of the whole (changes.go)
 	kick    chan struct{}
 	done    chan struct{}
 	once    sync.Once
 	send    func([]byte) error
 	chat    *Chat
+
+	// What this app has, to send only what's new. Used by the sending goroutine alone once it's started.
+	list         *listState
+	todos, ended []row
+	hasTodos     bool
 }
 
 func newSubscriber(chatID string, send func([]byte) error) *subscriber {
@@ -43,9 +52,18 @@ func (s *subscriber) push(ev Event) {
 			return
 		}
 	}
-	s.pending = append(s.pending, ev)
+	s.queue(ev)
 	s.mu.Unlock()
 	s.poke()
+}
+
+// queue adds an event to those on their way. The project's tasks go whole into it: only the last ones count.
+// Caller holds s.mu, or has the subscriber to itself.
+func (s *subscriber) queue(ev Event) {
+	if ev.Op == "todos" {
+		s.pending = slices.DeleteFunc(s.pending, func(e Event) bool { return e.Op == "todos" })
+	}
+	s.pending = append(s.pending, ev)
 }
 
 func (s *subscriber) poke() {
@@ -55,53 +73,84 @@ func (s *subscriber) poke() {
 	}
 }
 
-// start begins sending, after the answer to the SUB request went out.
+// start sends the snapshot or the list, and begins sending what changes, after the answer to the SUB request went out.
 func (s *subscriber) start() {
-	go func() {
+	first := s.first
+	s.first = nil
+	if first != nil && s.send(first) != nil {
+		s.stop()
+		return
+	}
+	go s.run()
+}
+
+func (s *subscriber) run() {
+	var last time.Time // the list's
+	for {
+		select {
+		case <-s.done:
+			return
+		case <-s.kick:
+		}
+		wait := flushEvery
+		if s.chatID == "" {
+			wait = max(wait, listEvery-time.Since(last))
+		}
+		select {
+		case <-s.done:
+			return
+		case <-time.After(wait):
+		}
 		s.mu.Lock()
-		first := s.first
-		s.first = nil
+		evs := s.pending
+		s.pending = nil
 		s.mu.Unlock()
-		if first != nil {
-			if s.send(first) != nil {
-				s.stop()
-				return
-			}
+		if len(evs) == 0 {
+			continue
 		}
-		for {
-			select {
-			case <-s.done:
-				return
-			case <-s.kick:
-			}
-			select {
-			case <-s.done:
-				return
-			case <-time.After(flushEvery):
-			}
-			s.mu.Lock()
-			evs := s.pending
-			s.pending = nil
-			s.mu.Unlock()
-			if len(evs) == 0 {
-				continue
-			}
-			var msg []byte
-			if s.chatID == "" {
-				msg = listMessage()
-			} else {
-				msg, _ = json.Marshal(map[string]any{"t": "evs", "chat": s.chatID, "events": evs})
-			}
-			if err := s.send(msg); err != nil {
-				log.Printf("push to phone failed: %v", err)
-				s.stop()
-				return
-			}
-			if os.Getenv("TOWER_DEBUG") != "" {
-				log.Printf("push %s: %d events, %d bytes", s.chatID, len(evs), len(msg))
-			}
+		var msg []byte
+		if s.chatID == "" {
+			msg = s.listNews()
+		} else {
+			msg = s.chatNews(evs)
 		}
-	}()
+		last = time.Now()
+		if msg == nil {
+			continue
+		}
+		if err := s.send(msg); err != nil {
+			log.Printf("push to phone failed: %v", err)
+			s.stop()
+			return
+		}
+		if os.Getenv("TOWER_DEBUG") != "" {
+			log.Printf("push %s: %d events, %d bytes", s.chatID, len(evs), len(msg))
+		}
+	}
+}
+
+// listNews is the list for this app: what changed in it, or all of it if the app is from before; nil if nothing did.
+func (s *subscriber) listNews() []byte {
+	was, now := s.list, listNow()
+	msg := now.since(was)
+	s.list = now
+	if msg != nil && !s.changes {
+		return now.whole()
+	}
+	return msg
+}
+
+func (s *subscriber) chatNews(evs []Event) []byte {
+	out := make([]Event, 0, len(evs))
+	for _, ev := range evs {
+		if ev, ok := s.todosChange(ev); ok {
+			out = append(out, ev)
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return mustJSON(map[string]any{"t": "evs", "chat": s.chatID, "events": out})
 }
 
 func (s *subscriber) stop() {
@@ -122,13 +171,13 @@ func (s *subscriber) stop() {
 
 // subscribeChat sends the events after `after` if they are still in memory, or else a snapshot,
 // and then every new event.
-func subscribeChat(id string, after int64, send func([]byte) error) (*subscriber, error) {
+func subscribeChat(id string, after int64, changes bool, send func([]byte) error) (*subscriber, error) {
 	c := getChat(id)
 	if c == nil {
 		return nil, fmt.Errorf("no chat %s", id)
 	}
 	s := newSubscriber(id, send)
-	s.chat = c
+	s.chat, s.changes = c, changes
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.lastUse = time.Now()
@@ -141,12 +190,13 @@ func subscribeChat(id string, after int64, send func([]byte) error) (*subscriber
 	case after > 0 && len(c.ring) > 0 && c.ring[0].Seq <= after+1 && after < c.seq:
 		for _, ev := range c.ring {
 			if ev.Seq > after {
-				s.pending = append(s.pending, ev)
+				s.queue(ev)
 			}
 		}
 		s.poke()
 	default:
 		s.first = c.snapshot()
+		s.todos, s.ended, s.hasTodos = todoRows(c.todoList()), todoRows(c.doneList()), true
 	}
 	c.subs[s] = struct{}{}
 	return s, nil
@@ -159,16 +209,18 @@ var (
 	listSubs = map[*subscriber]struct{}{}
 )
 
-func subscribeList(send func([]byte) error) *subscriber {
+func subscribeList(changes bool, send func([]byte) error) *subscriber {
 	s := newSubscriber("", send)
-	s.first = listMessage()
+	s.changes = changes
 	listMu.Lock()
-	listSubs[s] = struct{}{}
+	listSubs[s] = struct{}{} // first: what changes while the list is made is sent after it
 	listMu.Unlock()
+	s.list = listNow()
+	s.first = s.list.whole()
 	return s
 }
 
-// listChanged tells list subscribers to send the list again (at most every flushEvery).
+// listChanged tells list subscribers to look what changed in the list, and send that (at most every listEvery).
 // Safe to call with a chat's lock held: the list is built later, in the subscriber's goroutine.
 func listChanged() {
 	listMu.Lock()
@@ -181,9 +233,4 @@ func listChanged() {
 		s.mu.Unlock()
 		s.poke()
 	}
-}
-
-func listMessage() []byte {
-	msg, _ := json.Marshal(map[string]any{"t": "list", "chats": summaries(), "limits": currentLimits(), "balance": currentBalance(), "codex": currentCodexLimits(), "go": currentGo(), "antigravity": currentAntigravityLimits(), "agents": currentAgents(), "models": modelsRev(), "settings": settings(), "start": startNow(), "moves": moves(), "tasks": allTasks()})
-	return msg
 }

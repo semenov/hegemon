@@ -75,6 +75,9 @@ type Event struct {
 	Todos *[]Todo    `json:"todos,omitempty"` // op todos: the whole list
 	// and the finished ones, the latest first
 	DoneTodos *[]Todo `json:"done_todos,omitempty"`
+	// op todos+: what changed in them, for an app that takes that (changes.go)
+	TodosNew *rowsChange `json:"todos_new,omitempty"`
+	DoneNew  *rowsChange `json:"done_new,omitempty"`
 }
 
 type ChatState struct {
@@ -703,7 +706,12 @@ func summaries() []Summary {
 		out = append(out, c.summary())
 		c.mu.Unlock()
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Updated.After(out[j].Updated) })
+	sort.Slice(out, func(i, j int) bool {
+		if !out[i].Updated.Equal(out[j].Updated) {
+			return out[i].Updated.After(out[j].Updated)
+		}
+		return out[i].ID < out[j].ID // they come from a map, in another order each time
+	})
 	return out
 }
 

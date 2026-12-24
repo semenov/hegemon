@@ -116,6 +116,7 @@ func serve() {
 	go serveMail()
 	go reapIdle()
 	go watchBalance()
+	go watchTraffic()
 	go describeLoop()
 	go autoLoop()
 	go watchBackground()

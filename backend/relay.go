@@ -154,6 +154,7 @@ func relaySession(relay string, id *identity) error {
 		if err != nil {
 			return err
 		}
+		countReceived(len(frame))
 		if len(frame) < 5 {
 			continue
 		}
@@ -177,11 +178,14 @@ type phoneChannel struct {
 	deflate  bool
 	subMu    sync.Mutex
 	subs     map[string]*subscriber // by path
+	closed   bool
+	subbing  sync.Mutex // one SUB at a time: what the one before sent is on its way before this one's list or snapshot
 }
 
 func (pc *phoneChannel) stopSubs() {
 	pc.subMu.Lock()
 	defer pc.subMu.Unlock()
+	pc.closed = true
 	for k, s := range pc.subs {
 		s.stop()
 		delete(pc.subs, k)
@@ -197,7 +201,7 @@ func (m *macMux) closeAll() {
 	}
 }
 
-func (m *macMux) send(ch uint32, pc *phoneChannel, plain []byte) error {
+func (m *macMux) send(ch uint32, pc *phoneChannel, kind string, plain []byte) error {
 	pc.mu.Lock()
 	defer pc.mu.Unlock()
 	if pc.sc == nil {
@@ -206,7 +210,9 @@ func (m *macMux) send(ch uint32, pc *phoneChannel, plain []byte) error {
 	if pc.deflate {
 		plain = packMessage(plain)
 	}
-	return m.write(ch, frameData, pc.sc.seal(plain))
+	sealed := pc.sc.seal(plain)
+	countSent(kind, len(sealed))
+	return m.write(ch, frameData, sealed)
 }
 
 func (m *macMux) write(ch uint32, kind byte, payload []byte) error {
@@ -352,7 +358,7 @@ func (m *macMux) serveRequest(ch uint32, pc *phoneChannel, plain []byte) {
 	reply := func(status int, body any) {
 		b, _ := json.Marshal(body)
 		resp, _ := json.Marshal(rpcResponse{ID: req.ID, Status: status, Body: b})
-		if err := m.send(ch, pc, resp); err != nil {
+		if err := m.send(ch, pc, callKind(req.Method, req.Path), resp); err != nil {
 			log.Printf("reply %s %s: %v", req.Method, req.Path, err)
 		}
 	}
@@ -365,16 +371,24 @@ func (m *macMux) serveRequest(ch uint32, pc *phoneChannel, plain []byte) {
 	switch req.Method {
 	case "SUB":
 		var args struct {
-			After int64 `json:"after"`
+			After   int64 `json:"after"`
+			Changes bool  `json:"changes"` // the app takes what changed instead of the whole (changes.go)
 		}
 		json.Unmarshal(req.Body, &args)
-		push := func(msg []byte) error { return m.send(ch, pc, msg) }
+		pc.subbing.Lock()
+		defer pc.subbing.Unlock()
+		pc.subMu.Lock()
+		if old := pc.subs[req.Path]; old != nil {
+			old.stop() // before the new one: it sends nothing later than what the new one begins with
+			delete(pc.subs, req.Path)
+		}
+		pc.subMu.Unlock()
 		var s *subscriber
 		var err error
 		if req.Path == "/chats" {
-			s = subscribeList(push)
+			s = subscribeList(args.Changes, func(msg []byte) error { return m.send(ch, pc, "list", msg) })
 		} else if id, ok := strings.CutPrefix(req.Path, "/chats/"); ok {
-			s, err = subscribeChat(id, args.After, push)
+			s, err = subscribeChat(id, args.After, args.Changes, func(msg []byte) error { return m.send(ch, pc, pushKind(msg), msg) })
 		} else {
 			err = fmt.Errorf("can't subscribe to %s", req.Path)
 		}
@@ -383,12 +397,12 @@ func (m *macMux) serveRequest(ch uint32, pc *phoneChannel, plain []byte) {
 			return
 		}
 		pc.subMu.Lock()
-		if old := pc.subs[req.Path]; old != nil {
-			old.stop()
-		}
 		pc.subs[req.Path] = s
+		if pc.closed { // meanwhile: nobody would stop it, and it would send to nobody
+			s.stop()
+		}
 		pc.subMu.Unlock()
-		// The answer goes first; the subscriber's first push (list or snapshot) waits for it.
+		// The answer goes first, then the list or the snapshot.
 		reply(200, map[string]bool{"ok": true})
 		s.start()
 		return

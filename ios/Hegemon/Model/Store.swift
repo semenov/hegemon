@@ -19,6 +19,12 @@ final class AppStore {
     /// How many were done on each day (DoneHistory), as last counted.
     var taskDays: TaskDays?
     var listLoaded = false
+    /// The list as the Mac last sent it: `chats` has what was changed here meanwhile too. Changes go on top of it.
+    @ObservationIgnored private var macList: (rev: Int, chats: [ChatSummary], tasks: [TaskRow])?
+    @ObservationIgnored private var listAgain: Task<Void, Never>?
+    #if DEBUG
+    @ObservationIgnored private var checking: (chats: [ChatSummary], tasks: [TaskRow])?
+    #endif
     var limits: Limits?
     var balance: Balance?
     var codexLimits: CodexLimits?
@@ -116,11 +122,11 @@ final class AppStore {
     private func subscribeAll() async throws {
         guard let conn else { throw RelayConnection.RelayError.notPaired }
         try await conn.connectIfNeeded()
-        try await call("SUB", "/chats", timeout: 15)
+        try await call("SUB", "/chats", body: ["changes": true], timeout: 15)
         registerPush()
         for (id, w) in open {
             guard let m = w.model else { open[id] = nil; continue }
-            try await call("SUB", "/chats/\(id)", body: ["after": m.seq], timeout: 15)
+            try await call("SUB", "/chats/\(id)", body: ["after": m.seq, "changes": true], timeout: 15)
         }
         Task { await loadProjects() }
         Task { await loadModels() }
@@ -226,9 +232,14 @@ final class AppStore {
             m.meta = ChatMeta(id: id, project: s.project, title: s.title, model: s.model, modelId: s.modelId, auto: s.auto)
         }
         open[id] = WeakChat(model: m)
-        Task { try? await call("SUB", "/chats/\(id)", body: ["after": 0]) }
+        askWhole(id)
         markRead(id)
         return m
+    }
+
+    /// The chat whole, and then what changes in it.
+    func askWhole(_ id: String) {
+        Task { try? await call("SUB", "/chats/\(id)", body: ["after": 0, "changes": true]) }
     }
 
     /// Another project's chat, for a page of its task: what's unread in it stays so. True if it wasn't
@@ -445,6 +456,7 @@ final class AppStore {
             return nil
         } catch {
             settings?[keyPath: key] = old
+            askList() // what another device set meanwhile was passed over
             return error.localizedDescription
         }
     }
@@ -463,6 +475,7 @@ final class AppStore {
         listenTask?.cancel()
         mac = m
         chats = []
+        macList = nil
         taskDays = nil
         foundTasks = []
         settings = nil
@@ -480,6 +493,7 @@ final class AppStore {
         listenTask?.cancel()
         self.mac = nil
         chats = []
+        macList = nil
         forgetLimits()
         taskDays = nil
         foundTasks = []
@@ -494,29 +508,50 @@ final class AppStore {
             guard let l = try? Coding.decoder.decode(ListPush.self, from: data) else {
                 Log.add("list: can't decode"); return
             }
-            // The projects again when a chat came, went, moved or was pinned or archived.
-            let shape = { (cs: [ChatSummary]) in cs.map { "\($0.id) \($0.project) \($0.pinned == true) \($0.archived == true)" }.sorted() }
-            let reload = shape(l.chats) != shape(chats) || projects.isEmpty
-            withAnimation(.snappy) { chats = l.chats; allTasks = l.tasks ?? [] }
-            if reload { Task { await loadProjects() } }
-            if let lim = l.limits { limits = lim }
-            if let b = l.balance { balance = b }
-            if let c = l.codex { codexLimits = c }
-            if let a = l.antigravity { antigravityLimits = a }
-            if l.agents != agents { withAnimation(listLoaded ? .snappy : nil) { agents = l.agents } }
-            // A plan bought or ended on the Mac: other models. The first word of it goes with the list just loaded.
-            if let m = l.models, m != modelsRev {
-                if modelsRev != nil { Task { await loadModels() } }
-                modelsRev = m
+            #if DEBUG
+            if let was = checking { // -demoCheckList: what came as changes against the whole
+                checking = nil
+                Log.add("list check: \(was.chats == l.chats && was.tasks == (l.tasks ?? []) ? "same" : "APART"), \(l.chats.count) chats, \(l.tasks?.count ?? 0) tasks")
             }
-            // Bought or ended: its models come into the menu or leave it.
-            let had = goLimits != nil
-            goLimits = l.go
-            if had != (l.go != nil) { Task { await loadModels() } }
+            #endif
+            macList = (l.rev ?? 0, l.chats, l.tasks ?? [])
+            show(chats: l.chats, tasks: l.tasks ?? [])
+            show(limits: l.limits, balance: l.balance, codex: l.codex, antigravity: l.antigravity, models: l.models)
+            if l.agents != agents { withAnimation(listLoaded ? .snappy : nil) { agents = l.agents } }
+            show(go: l.go)
             if l.start != startsOn { startsOn = l.start }
             if l.moves != moves { moves = l.moves }
             if settingsSaving == 0, l.settings != settings { settings = l.settings }
             listLoaded = true
+        case "list+":
+            let l = try? Coding.decoder.decode(ListChange.self, from: data)
+            // One of a subscription since replaced: the list that came after has it.
+            if let l, let m = macList, l.from < m.rev { return }
+            guard let l, let m = macList, l.from == m.rev,
+                  let cs = l.chats.map({ $0.applied(to: m.chats) }) ?? m.chats,
+                  let ts = l.tasks.map({ $0.applied(to: m.tasks) }) ?? m.tasks else {
+                Log.add("list: a change doesn't fit; asking for all of it")
+                askList()
+                return
+            }
+            macList = (l.rev, cs, ts)
+            #if DEBUG
+            if UserDefaults.standard.bool(forKey: "demoCheckList") {
+                Log.add("list: \(l.chats?.set?.count ?? 0) chats and \(l.tasks?.set?.count ?? 0) tasks changed, \(data.count) bytes")
+                Task {
+                    try? await Task.sleep(for: .seconds(1.5)) // nothing newer by then
+                    if macList?.rev == l.rev { checking = (cs, ts); askList() }
+                }
+            }
+            #endif
+            show(chats: cs, tasks: ts)
+            let r = l.rest
+            show(limits: r.limits, balance: r.balance, codex: r.codex, antigravity: r.antigravity, models: r.models)
+            if let a = r.agents, a != agents { withAnimation(.snappy) { agents = a } }
+            if let go = r.go { show(go: go) }
+            if let s = r.start, s != startsOn { startsOn = s }
+            if let m = r.moves, m != moves { moves = m }
+            if settingsSaving == 0, let s = r.settings, s != settings { settings = s }
         case "snap":
             do {
                 let s = try Coding.decoder.decode(SnapPush.self, from: data)
@@ -532,6 +567,42 @@ final class AppStore {
         default:
             break
         }
+    }
+
+    /// The whole list again.
+    private func askList() {
+        guard listAgain == nil else { return }
+        listAgain = Task {
+            _ = try? await call("SUB", "/chats", body: ["changes": true])
+            listAgain = nil
+        }
+    }
+
+    private func show(chats cs: [ChatSummary], tasks: [TaskRow]) {
+        // The projects again when a chat came, went, moved or was pinned or archived.
+        let shape = { (cs: [ChatSummary]) in cs.map { "\($0.id) \($0.project) \($0.pinned == true) \($0.archived == true)" }.sorted() }
+        let reload = shape(cs) != shape(chats) || projects.isEmpty
+        if cs != chats || tasks != allTasks { withAnimation(.snappy) { chats = cs; allTasks = tasks } }
+        if reload { Task { await loadProjects() } }
+    }
+
+    private func show(limits l: Limits?, balance b: Balance?, codex: CodexLimits?, antigravity: CodexLimits?, models m: String?) {
+        if let l { limits = l }
+        if let b { balance = b }
+        if let codex { codexLimits = codex }
+        if let antigravity { antigravityLimits = antigravity }
+        // A plan bought or ended on the Mac: other models. The first word of it goes with the list just loaded.
+        if let m, m != modelsRev {
+            if modelsRev != nil { Task { await loadModels() } }
+            modelsRev = m
+        }
+    }
+
+    /// Bought or ended: its models come into the menu or leave it.
+    private func show(go: CodexLimits?) {
+        let had = goLimits != nil
+        goLimits = go
+        if had != (go != nil) { Task { await loadModels() } }
     }
 }
 
@@ -662,6 +733,8 @@ final class ChatModel: Identifiable {
     var todos: [Todo] = []
     /// The finished ones, the latest first.
     var doneTodos: [Todo] = []
+    /// Both as the Mac last sent them, without what was changed here meanwhile: changes go on top of these.
+    @ObservationIgnored private var macTodos: (open: [Todo], done: [Todo])?
     /// Tasks opened by their key which the lists above may not have: finished long ago, or the chat
     /// is still loading.
     var found: [String: Todo] = [:]
@@ -911,6 +984,12 @@ final class ChatModel: Identifiable {
         earlier = s.earlier ?? 0
         todos = s.todos ?? []
         doneTodos = s.doneTodos ?? []
+        #if DEBUG
+        if let m = macTodos, UserDefaults.standard.bool(forKey: "demoCheckList") {
+            Log.add("tasks check: \(m.open == todos && m.done == doneTodos ? "same" : "APART"), \(todos.count) and \(doneTodos.count) done")
+        }
+        #endif
+        macTodos = (todos, doneTodos)
         loaded = true
         tick += 1
         if let part { Task { await part.loadConversation() } }
@@ -947,7 +1026,26 @@ final class ChatModel: Identifiable {
             case "meta":
                 if let m = ev.meta { meta = m }
             case "todos":
-                if let t = ev.todos { withAnimation(.snappy) { todos = t; doneTodos = ev.doneTodos ?? [] } }
+                if let t = ev.todos { showTodos(t, ev.doneTodos ?? []) }
+            case "todos+":
+                if let parent { showTodos(parent.todos, parent.doneTodos); continue } // it has them already
+                guard let m = macTodos, let t = ev.todosNew.map({ $0.applied(to: m.open) }) ?? m.open,
+                      let d = ev.doneNew.map({ $0.applied(to: m.done) }) ?? m.done else {
+                    Log.add("tasks: a change doesn't fit; asking for the chat again")
+                    store?.askWhole(id)
+                    continue
+                }
+                showTodos(t, d)
+                #if DEBUG
+                if UserDefaults.standard.bool(forKey: "demoCheckList") {
+                    Log.add("tasks: \(ev.todosNew?.set?.count ?? 0) and \(ev.doneNew?.set?.count ?? 0) done changed")
+                    let at = seq
+                    Task {
+                        try? await Task.sleep(for: .seconds(1.5))
+                        if seq == at { store?.askWhole(id) }
+                    }
+                }
+                #endif
             default:
                 break
             }
@@ -955,6 +1053,11 @@ final class ChatModel: Identifiable {
         if task == nil { loaded = true }
         tick += 1
         part?.applyPart(events)
+    }
+
+    private func showTodos(_ open: [Todo], _ done: [Todo]) {
+        macTodos = (open, done)
+        withAnimation(.snappy) { todos = open; doneTodos = done }
     }
 
     /// The chat's events, once the conversation is there (it's loaded as of an event).

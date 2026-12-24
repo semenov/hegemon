@@ -591,7 +591,63 @@ struct CodexLimits: Codable, Equatable, Sendable {
 
 /// Pushed by the Mac.
 struct PushHeader: Decodable { let t: String; let chat: String? }
-struct ListPush: Decodable { let chats: [ChatSummary]; let limits: Limits?; let balance: Balance?; let codex: CodexLimits?; let go: CodexLimits?; let antigravity: CodexLimits?; let agents: [AgentInfo]?; let models: String?; let settings: ServerSettings?; let start: StartsOn?; let moves: [Move]?; let tasks: [TaskRow]? }
+struct ListPush: Decodable { let chats: [ChatSummary]; let limits: Limits?; let balance: Balance?; let codex: CodexLimits?; let go: CodexLimits?; let antigravity: CodexLimits?; let agents: [AgentInfo]?; let models: String?; let settings: ServerSettings?; let start: StartsOn?; let moves: [Move]?; let tasks: [TaskRow]?
+    /// Numbers what the Mac sent, for the changes that follow (`ListChange`); nil from a server before Dec 24.
+    let rev: Int?
+}
+
+/// What changed in a list since the Mac last sent it (backend/changes.go): the rows gone, and the new or changed ones with their place.
+struct RowsChange<Row: Decodable & Identifiable & Sendable>: Decodable, Sendable where Row.ID == String {
+    struct Placed: Decodable, Sendable { let at: Int; let row: Row }
+    let gone: [String]?
+    let set: [Placed]?
+    /// How many there are then.
+    let n: Int
+
+    /// The rows with the change made; nil if it doesn't fit them: the whole list has to come again.
+    func applied(to rows: [Row]) -> [Row]? {
+        let out = Set(gone ?? []).union((set ?? []).map(\.row.id))
+        var now = rows.filter { !out.contains($0.id) }
+        for s in set ?? [] {
+            guard s.at <= now.count else { return nil }
+            now.insert(s.row, at: s.at)
+        }
+        return now.count == n ? now : nil
+    }
+}
+
+/// The list's changes, after the message numbered `from`; what isn't in it is as it was.
+struct ListChange: Decodable {
+    let from: Int
+    let rev: Int
+    let chats: RowsChange<ChatSummary>?
+    let tasks: RowsChange<TaskRow>?
+    /// The limits, the settings and so on.
+    let rest: Rest
+    struct Rest: Decodable {
+        let limits: Limits?; let balance: Balance?; let codex: CodexLimits?; let antigravity: CodexLimits?
+        let agents: [AgentInfo]?; let models: String?; let settings: ServerSettings?; let start: StartsOn?; let moves: [Move]?
+        /// Go ended is a null, unlike no word about it.
+        let go: CodexLimits??
+        enum Keys: String, CodingKey { case limits, balance, codex, antigravity, agents, models, settings, start, moves, go }
+        init(from d: Decoder) throws {
+            let c = try d.container(keyedBy: Keys.self)
+            func get<T: Decodable>(_ k: Keys) throws -> T? { try c.decodeIfPresent(T.self, forKey: k) }
+            limits = try get(.limits); balance = try get(.balance); codex = try get(.codex); antigravity = try get(.antigravity)
+            agents = try get(.agents); models = try get(.models); settings = try get(.settings); start = try get(.start); moves = try get(.moves)
+            go = c.contains(.go) ? .some(try get(.go)) : .none
+        }
+    }
+    private enum Keys: String, CodingKey { case from, rev, chats, tasks }
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: Keys.self)
+        from = try c.decode(Int.self, forKey: .from)
+        rev = try c.decode(Int.self, forKey: .rev)
+        chats = try c.decodeIfPresent(RowsChange<ChatSummary>.self, forKey: .chats)
+        tasks = try c.decodeIfPresent(RowsChange<TaskRow>.self, forKey: .tasks)
+        rest = try Rest(from: d)
+    }
+}
 
 /// A task of any project, for the screen of all of them (backend: allTasks): the task, clipped, and whose.
 struct TaskRow: Decodable, Identifiable, Equatable, Sendable {
@@ -730,9 +786,12 @@ struct ChatEvent: Decodable {
     let meta: ChatMeta?
     let todos: [Todo]?
     let doneTodos: [Todo]?
+    /// op todos+: what changed in them.
+    let todosNew: RowsChange<Todo>?
+    let doneNew: RowsChange<Todo>?
 
     enum CodingKeys: String, CodingKey {
-        case seq, op, item, id, field, s, state, meta, todos, doneTodos = "done_todos"
+        case seq, op, item, id, field, s, state, meta, todos, doneTodos = "done_todos", todosNew = "todos_new", doneNew = "done_new"
     }
 }
 

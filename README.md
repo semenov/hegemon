@@ -81,7 +81,8 @@ drive the app by themselves for recording (see docs/testing.md). Gestures are dr
   `meta.session`; `POST /api/chats/<id>/reset` starts a new one, keeping the history on screen).
   Context size and limits come from the stream (`usage`, `contextWindow`, `rate_limit_event`).
 - `backend/subscribe.go`: the phone subscribes (`SUB /chats`, `SUB /chats/<id> {after}`); events
-  are pushed every 40 ms with text deltas merged. A reconnect catches up from its sequence number,
+  are pushed every 40 ms with text deltas merged; of the list and the tasks only what changed
+  (`backend/changes.go`, `docs/traffic.md`). A reconnect catches up from its sequence number,
   or gets a snapshot.
 - `ios/Hegemon/Model/Store.swift`: applies pushes, reveals streamed text smoothly, reconnects and
   resubscribes on its own.
