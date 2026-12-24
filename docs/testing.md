@@ -124,3 +124,10 @@ text. `DictationPanel/testSelected` fails on the iPad: its double tap selects no
 task in meds (`"auto": true`, not `readonly`, made before the start). Once it runs, move another build (any constant changed) over the binary and wait
 40 s: the test turns meds' Auto on and has 10 min. To see the restart after it: `hegemon task done` in each room, then kill its `sleep`
 (children of the server: macOS hides their environment); the server stops in seconds and has to be started again by hand.
+
+A move of code that must change nothing (ChatView's split, Dec 24): build the old commit apart (`git archive <commit> ios backend/russian.json`, the
+`ios/*.xcconfig` copied, `xcodegen generate`), then the same chat in both apps: `simctl io screenshot` compared with PIL, `-demoKeyboard YES` on video and
+the box's edge measured per frame. A test that fails is run on the old build too before it's looked into.
+`CompactFold` wants the compact within the chat's last 120 items. `ModelMenu` wants the model list in `$S/state/models.json` (a stand-in `claude` gives none)
+with "Sonnet 5.5" in it. On the iPad `PasteImage/testPaste` and `ModelMenu` fail (the first text field there is the list's search) and so does `StatusBarTap` while a task runs
+(it compares whole screenshots, the list's light pulses).

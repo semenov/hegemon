@@ -1,0 +1,553 @@
+import PhotosUI
+import SwiftUI
+import UniformTypeIdentifiers
+
+// The box itself, its keyboard and sending. The rest of it is in ComposerAttachments, ComposerModels and
+// ComposerDictation: what they use here isn't private.
+
+struct Composer: View {
+    @Environment(AppStore.self) var store
+    let project: String
+    /// The open chat (none in a draft): dictation takes its words as a hint.
+    var chatID: String? = nil
+    let busy: Bool
+    var autofocus = false
+    let onSend: (String, [Attachment], [FileAttachment], [SecretAttachment]) -> Void
+    var onStop: () -> Void = {}
+    /// A sheet of the chat with a field of its own is up.
+    var covered = false
+    /// The chat's tasks, a capsule over the box.
+    var tasksLine: TasksLine? = nil
+    /// Where the unsent text is kept, when it isn't the chat's own (a task's page).
+    var draftID: String? = nil
+    var placeholderText: String? = nil
+    /// The plus, for pictures and files: not where only text goes.
+    var attachable = true
+
+    @State var text = ""
+    /// Where the unsent text is kept (`Drafts`).
+    var draftKey: String { draftID ?? chatID ?? "new:" + project }
+    /// For UI tests: a task's boxes apart from the chat's (".task", ".session").
+    var idSuffix: String { draftID.map { "." + $0.prefix { $0 != ":" } } ?? "" }
+    @State var dictation = Dictation()
+    /// Where the dictated words go: the cursor when the microphone was tapped.
+    @State var splice = Splice("")
+    /// Send pressed while dictating: send once the final text is in.
+    @State var sendAfterDictation = false
+    /// The field had the focus when dictation began: it gets it back after, unless the words were sent.
+    @State var refocus = false
+    @Environment(\.scenePhase) private var scenePhase
+    @State var images: [Attachment] = []
+    @State var files: [FileAttachment] = []
+    @State private var secrets: [SecretAttachment] = []
+    @State var addingSecret = false
+    @State var importing = false
+    @State var fileError: String?
+    /// A model of the other engine, picked in a chat: asked before switching.
+    @State var switchTo: ModelInfo?
+    @State var picks: [PhotosPickerItem] = []
+    @FocusState var focused: Bool
+    /// `focused` for the Send button: goes off together with the keyboard, on its curve.
+    @State private var focusShown = false
+    @Namespace private var ns
+    /// The model picker in the button row: current id, its label, and what to do on a change.
+    var model: (id: String, label: String, set: (String) -> Void)? = nil
+
+    /// The keyboard is up for this field. Changed in the same animation as `keyboard`, so the
+    /// box's height and position move as one.
+    @State private var typing = false
+    /// What's in the field was dictated: the box stays open to read it, keyboard or not, until
+    /// it's sent or the field is empty (the user asked).
+    @State var spoken = false
+    /// Two rows, as high as the text.
+    private var expanded: Bool { typing || spoken }
+    /// How far the keyboard reaches above the home indicator. The composer lifts itself by
+    /// this (its screen ignores the keyboard), so it and the chat above move on our curves:
+    /// the keyboard's own ease-out going up, the same curve reversed coming down.
+    @State private var keyboard: CGFloat = 0
+
+    /// The photo picker hangs off the whole composer, not the plus button: the button moves
+    /// between the two rows when the keyboard goes down, which happens as the picker opens,
+    /// and a picker owned by it would be torn away mid-presentation.
+    @State private var picking = false
+    @State var attaching = false
+    @State private var shooting = false
+    /// What the attach panel asked for, done once it has gone (one sheet at a time).
+    @State private var afterAttach: AttachSheet.Action?
+
+    var body: some View {
+        VStack(spacing: 8) {
+            if !suggestions.isEmpty {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(suggestions) { c in
+                            Button {
+                                Haptics.tap()
+                                text = "/" + c.name + " "
+                            } label: {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("/" + c.name).font(.code(15, .semibold)).foregroundStyle(Theme.accent)
+                                    if let d = c.description, !d.isEmpty {
+                                        Text(d).font(.ui(13)).foregroundStyle(Theme.muted).lineLimit(1)
+                                    }
+                                }
+                                .padding(.horizontal, 14).padding(.vertical, 8)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                .frame(maxHeight: 220)
+                .background(Theme.surface, in: .rect(cornerRadius: 16, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.line))
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+            VStack(spacing: 0) {
+            tasksLine
+            // One text field in a fixed place, so focus survives the switch: with the keyboard
+            // up the buttons move to a row of their own under the text.
+            VStack(alignment: .leading, spacing: 0) {
+                // Attached pictures and files sit in the box, above the text.
+                if !images.isEmpty || !files.isEmpty || !secrets.isEmpty {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            ForEach(secrets) { s in
+                                secretChip(s)
+                                    .overlay(alignment: .topTrailing) {
+                                        Button { withAnimation(.snappy) { secrets.removeAll { $0.id == s.id } } } label: {
+                                            Image(systemName: "xmark.circle.fill")
+                                                .font(.ui(17))
+                                                .symbolRenderingMode(.palette)
+                                                .foregroundStyle(.white, .black.opacity(0.6))
+                                                .padding(4)
+                                        }
+                                    }
+                                    .transition(.scale(scale: 0.8).combined(with: .opacity))
+                            }
+                            ForEach(files) { f in
+                                fileChip(f)
+                                    .overlay(alignment: .topTrailing) {
+                                        Button { withAnimation(.snappy) { files.removeAll { $0.id == f.id } } } label: {
+                                            Image(systemName: "xmark.circle.fill")
+                                                .font(.ui(17))
+                                                .symbolRenderingMode(.palette)
+                                                .foregroundStyle(.white, .black.opacity(0.6))
+                                                .padding(4)
+                                        }
+                                    }
+                                    .transition(.scale(scale: 0.8).combined(with: .opacity))
+                            }
+                            ForEach(images) { a in
+                                Image(uiImage: a.preview).resizable().scaledToFill()
+                                    .frame(width: thumbSize(a.preview).width, height: thumbSize(a.preview).height)
+                                    // Concentric with the box: its radius less the 6 pt margin.
+                                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                                    .accessibilityIdentifier("composer.image")
+                                    .overlay(alignment: .topTrailing) {
+                                        Button { withAnimation(.snappy) { images.removeAll { $0.id == a.id } } } label: {
+                                            Image(systemName: "xmark.circle.fill")
+                                                .font(.ui(17))
+                                                .symbolRenderingMode(.palette)
+                                                .foregroundStyle(.white, .black.opacity(0.6))
+                                                .padding(4)
+                                        }
+                                    }
+                                    .transition(.scale(scale: 0.8).combined(with: .opacity))
+                            }
+                        }
+                    }
+                    .scrollClipDisabled()
+                    .padding(.bottom, 6)
+                    .transition(.opacity)
+                }
+                // Dictating, the box shows the words being heard instead of the field.
+                if dictation.active {
+                    DictationText(dictation: dictation, splice: splice)
+                        .padding(.horizontal, 10).padding(.top, 6)
+                        // One text goes before the other comes: together they were a tangle.
+                        .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.1)),
+                                                removal: .opacity.animation(.easeOut(duration: 0.1))))
+                }
+                HStack(alignment: .bottom, spacing: 8) {
+                    if !rows && attachable {
+                        plusButton.matchedGeometryEffect(id: "plus", in: ns)
+                    }
+                    TextField(placeholder, text: $text, axis: .vertical)
+                        .font(.ui(17))
+                        .foregroundStyle(Theme.text)
+                        .lineLimit(expanded ? 1...10 : 1...3)
+                        .focused($focused)
+                        #if targetEnvironment(macCatalyst)
+                        // Return sends, Shift- or Option-Return starts a new line. The text view
+                        // takes Return before any key command or onKeyPress, so the new line is
+                        // caught once it's in: one "\n" more, typed without those keys (MacKeys).
+                        .onChange(of: text) { old, new in
+                            guard new.count == old.count + 1, !MacKeys.newlineHeld else { return }
+                            let i = zip(old, new).prefix { $0 == $1 }.count
+                            let at = new.index(new.startIndex, offsetBy: i)
+                            guard new[at] == "\n" else { return }
+                            var t = new
+                            t.remove(at: at)
+                            text = t
+                            send()
+                        }
+                        #endif
+                        // Collapsed, one line is exactly as tall as the buttons beside it, so
+                        // the box's margin is the same above, below and around them.
+                        .padding(.vertical, expanded ? 8 : max(2, (side - Fonts.ui(17).lineHeight) / 2))
+                        .padding(.leading, expanded ? 8 : 0)
+                        .tint(Theme.accent)
+                        .disabled(dictation.active) // what's dictated goes into its text (`splice`)
+                        // Folded, not removed: it's the same field after.
+                        .opacity(dictation.active ? 0 : 1)
+                        .animation(dictation.active ? .easeOut(duration: 0.1) : .easeOut(duration: 0.2).delay(0.12), value: dictation.active)
+                        .frame(height: dictation.active ? 0 : nil, alignment: .top)
+                        .clipped()
+                        .accessibilityHidden(dictation.active)
+                        .accessibilityIdentifier("composer.field" + idSuffix)
+                    if !rows {
+                        micButton.matchedGeometryEffect(id: "mic", in: ns)
+                        if showSend { sendButton.matchedGeometryEffect(id: "send", in: ns) }
+                    }
+                }
+                // Always in the box, folded to nothing when collapsed: a view that is removed
+                // fades where it was, while one that stays moves with the box.
+                HStack(spacing: 8) {
+                    if dictation.active {
+                        discardButton
+                        DictationStatus(dictation: dictation).padding(.leading, 4)
+                    } else if expanded && attachable {
+                        plusButton.matchedGeometryEffect(id: "plus", in: ns)
+                    }
+                    if let model, !dictation.active {
+                        modelPill(model)
+                            .opacity(expanded ? 1 : 0)
+                            .scaleEffect(expanded ? 1 : 0.9, anchor: .leading)
+                            .allowsHitTesting(expanded)
+                    }
+                    Spacer(minLength: 0)
+                    if rows {
+                        micButton.matchedGeometryEffect(id: "mic", in: ns)
+                        sendButton.matchedGeometryEffect(id: "send", in: ns)
+                    }
+                }
+                .frame(height: rows ? nil : 0, alignment: .top)
+                .padding(.top, rows ? 8 : 0)
+            }
+            .padding(6)
+            .background(Theme.surface, in: .rect(cornerRadius: small ? 26 : 28, style: .continuous))
+            .clipShape(.rect(cornerRadius: small ? 26 : 28, style: .continuous))
+            .overlay { outline }
+            .shadow(color: dictation.active ? Theme.violet.opacity(0.18) : .clear, radius: 18, y: 4)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.top, 8)
+        .padding(.bottom, 8)
+        .padding(.bottom, keyboard)
+        .background(
+            LinearGradient(colors: [Theme.ground.opacity(0), Theme.ground, Theme.ground], startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea()
+        )
+        .animation(.snappy(duration: 0.25), value: suggestions.map(\.name))
+        .animation(.snappy(duration: 0.25), value: canSend)
+        // Not on `showSend`: it changes with the keyboard too, and an animation on it took the whole
+        // composer off the keyboard's curve (it fell at once, the Tasks line above it hung behind).
+        .animation(.snappy(duration: 0.25), value: busy)
+        .animation(.smooth(duration: 0.35), value: dictation.active)
+        .sheet(isPresented: $attaching, onDismiss: {
+            switch afterAttach {
+            case .library: picking = true
+            case .files: importing = true
+            case .camera: shooting = true
+            case .secret: addingSecret = true
+            case .add, nil: break
+            }
+            afterAttach = nil
+        }) {
+            AttachSheet(room: room) { a in
+                if case .add(let imgs) = a {
+                    let added = imgs.compactMap { Attachment(image: $0) }
+                    withAnimation(.snappy) { images += added.prefix(room) }
+                } else {
+                    afterAttach = a
+                }
+                attaching = false
+            }
+        }
+        .sheet(isPresented: $addingSecret) {
+            SecretSheet { v in
+                addingSecret = false
+                withAnimation(.snappy) { secrets.append(SecretAttachment(value: v)) }
+            }
+        }
+        .fullScreenCover(isPresented: $shooting) {
+            CameraPicker { img in
+                shooting = false
+                if let img, let a = Attachment(image: img), room > 0 { withAnimation(.snappy) { images.append(a) } }
+            }
+            .ignoresSafeArea()
+        }
+        .photosPicker(isPresented: $picking, selection: $picks, maxSelectionCount: max(1, room), matching: .images)
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
+            guard case .success(let urls) = result else { return }
+            addFiles(urls)
+        }
+        .alert(tr("Can't attach", "Нельзя прикрепить"), isPresented: Binding(get: { fileError != nil }, set: { if !$0 { fileError = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: { Text(fileError ?? "") }
+        .confirmationDialog(switchTitle,
+                            isPresented: Binding(get: { switchTo != nil }, set: { if !$0 { switchTo = nil } }),
+                            titleVisibility: .visible) {
+            Button(tr("Switch", "Переключить")) {
+                if let x = switchTo { model?.set(x.value == "default" ? "" : x.value) }
+                switchTo = nil
+            }
+            Button(tr("Cancel", "Отмена"), role: .cancel) { switchTo = nil }
+        } message: {
+            Text(switchTo?.on == .codex
+                 ? tr("Codex starts its own session, in the same folder. This conversation goes to it with your next message; it uses your ChatGPT plan.", "Codex начнёт свою сессию в той же папке. Этот разговор перейдёт к нему со следующим сообщением; расходуются лимиты вашего плана ChatGPT.")
+                 : ModelInfo.isGo(switchTo?.value ?? "")
+                 ? tr("OpenCode starts its own session, in the same folder. This conversation goes to it with your next message; it uses your OpenCode Go plan.", "OpenCode начнёт свою сессию в той же папке. Этот разговор перейдёт к нему со следующим сообщением; расходуются лимиты подписки OpenCode Go.")
+                 : switchTo?.openCode == true
+                 ? tr("OpenCode starts its own session, in the same folder. This conversation goes to it with your next message; it's paid from your OpenRouter balance.", "OpenCode начнёт свою сессию в той же папке. Этот разговор перейдёт к нему со следующим сообщением; оплачивается с баланса OpenRouter.")
+                 : tr("Claude starts its own session, in the same folder. This conversation goes to it with your next message.", "Claude начнёт свою сессию в той же папке. Этот разговор перейдёт к нему со следующим сообщением."))
+        }
+        .onChange(of: picks) { load() }
+        .onChange(of: dictation.phase) {
+            if dictation.phase == .idle, sendAfterDictation {
+                sendAfterDictation = false
+                if dictation.error == nil { send() } // cut short by an error: look at it first
+            }
+            if dictation.phase == .idle, refocus {
+                refocus = false
+                if !covered { focused = true }
+            }
+        }
+        .onChange(of: scenePhase) { if scenePhase == .background { dictation.finish() } }
+        // What's heard is kept with the unsent text, in case the app goes before Stop.
+        .onChange(of: dictation.heard) { if dictation.active { Drafts.keep(with(dictation.heard), for: draftKey) } }
+        .onDisappear {
+            guard dictation.active else { return }
+            refocus = false
+            text = with(dictation.heard)
+            dictation.cancel()
+            Drafts.keep(text, for: draftKey)
+        }
+        .alert(tr("Dictation", "Диктовка"), isPresented: Binding(get: { dictation.error != nil }, set: { if !$0 { dictation.error = nil } })) {
+            Button("OK", role: .cancel) { sendAfterDictation = false }
+        } message: { Text(dictation.error ?? "") }
+        .onAppear {
+            if text.isEmpty, let d = Drafts.text(draftKey) { text = d } // what was typed before leaving
+            if autofocus { focused = true }
+        }
+        .onChange(of: Push.shared.mention?.key, initial: true) { mention() }
+        .onChange(of: text) {
+            Drafts.keep(text, for: draftKey)
+            if text.isEmpty { spoken = false }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: PasteImages.note)) { n in
+            // Pictures pasted into this composer's field (the focused one: a draft and a chat
+            // can both be alive in the stack).
+            guard focused, let imgs = n.userInfo?["images"] as? [UIImage] else { return }
+            guard room > 0 else { fileError = tr("Up to 4 pictures in a message.", "В сообщении до 4 картинок."); return }
+            let added = imgs.prefix(room).compactMap { Attachment(image: $0) }
+            Haptics.tap()
+            withAnimation(.snappy) { images += added }
+            if imgs.count > added.count { fileError = Self.someAdded(added.count, imgs.count) }
+        }
+        #if DEBUG
+        .task {
+            // -demoDictate <seconds>: tap the mic after 3 s, stop after that many seconds.
+            let secs = UserDefaults.standard.double(forKey: "demoDictate")
+            guard secs > 0 else { return }
+            try? await Task.sleep(for: .seconds(3))
+            if dictation.phase == .idle { dictate() }
+            try? await Task.sleep(for: .seconds(secs))
+            dictation.finish()
+        }
+        .task {
+            // -demoKeyboard: open the keyboard, then close it, to check the motion on video.
+            guard UserDefaults.standard.bool(forKey: "demoKeyboard") else { return }
+            try? await Task.sleep(for: .seconds(2.5)); focused = true
+            try? await Task.sleep(for: .seconds(2.5)); hideKeyboard()
+        }
+        .task {
+            // -demoPicker: open the keyboard, tap the plus, then close the panel, for video.
+            guard UserDefaults.standard.bool(forKey: "demoPicker") else { return }
+            try? await Task.sleep(for: .seconds(2)); focused = true
+            try? await Task.sleep(for: .seconds(2)); attaching = true
+            try? await Task.sleep(for: .seconds(3)); attaching = false
+        }
+        .task {
+            // -demoAttach: two generated pictures in the composer, to check the layout.
+            guard UserDefaults.standard.bool(forKey: "demoAttach") else { return }
+            try? await Task.sleep(for: .seconds(1))
+            let colors: [(UIColor, UIColor)] = [(.systemPink, .systemPurple), (.systemTeal, .systemBlue)]
+            images = colors.compactMap { c in
+                let img = UIGraphicsImageRenderer(size: CGSize(width: 400, height: 300)).image { ctx in
+                    c.0.setFill(); ctx.fill(CGRect(x: 0, y: 0, width: 400, height: 300))
+                    c.1.setFill(); ctx.cgContext.fillEllipse(in: CGRect(x: 120, y: 60, width: 180, height: 180))
+                }
+                return Attachment(image: img)
+            }
+            // -demoSend: and send them, with no text.
+            // -demoFile: and a text file.
+            if UserDefaults.standard.bool(forKey: "demoFile") {
+                let note = "Notes from the simulator.\nThe secret word is: harbour-7\n"
+                files = [FileAttachment(name: "simulator notes.txt", data: Data(note.utf8))]
+            }
+            if UserDefaults.standard.bool(forKey: "demoSend") {
+                try? await Task.sleep(for: .seconds(1.5))
+                onSend(UserDefaults.standard.string(forKey: "demoText") ?? "", images, files, secrets)
+                images = []
+                files = []
+            }
+        }
+        #endif
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { n in
+            guard let end = n.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
+            let window = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
+            let screen = window?.bounds.height ?? end.maxY
+            // The secret sheet's keyboard, or the task editor's, isn't ours to rise with.
+            let h = addingSecret || covered ? 0 : max(0, screen - end.minY - (window?.safeAreaInsets.bottom ?? 0))
+            // Next turn of the run loop: inside the keyboard's animation block UIKit would take
+            // the change over and move it on the keyboard's curve instead of ours.
+            DispatchQueue.main.async {
+                #if DEBUG
+                Log.probe("composer keyboard \(Int(keyboard)) → \(Int(h)) (frame \(Int(end.minY))..\(Int(end.maxY)), screen \(Int(screen)))")
+                #endif
+                guard abs(h - keyboard) > 0.5 else { return }
+                withAnimation(h > keyboard ? .keyboardOpen : .keyboardClose) {
+                    keyboard = h
+                    typing = h > 0 && focused
+                    focusShown = focused
+                }
+            }
+        }
+        .onChange(of: focused) { _, f in
+            #if DEBUG
+            Log.probe("composer focused \(f)")
+            #endif
+            // Focus moving while the keyboard stays up (the keyboard's own changes are above).
+            DispatchQueue.main.async {
+                if f || keyboard == 0 { withAnimation(.snappy(duration: 0.25)) { focusShown = f } }
+                guard keyboard > 0, typing != f else { return }
+                withAnimation(.keyboardOpen) { typing = f }
+            }
+        }
+    }
+
+    /// The round buttons: larger while the keyboard is down (the user asked).
+    var side: CGFloat { small ? 36 : 44 }
+    var small: Bool { typing && !dictation.active }
+
+    /// The buttons in a row of their own: typing, or dictating.
+    private var rows: Bool { expanded || dictation.active }
+
+    /// Resting with nothing to send, the composer has the mic alone at its right edge, easier to
+    /// hit (the user asked); Send (or Stop, while Claude works) comes in and moves it left.
+    private var showSend: Bool { expanded || focusShown || busy || canSend || dictation.active }
+
+    /// At rest the mic is the main button and has its colors (the user asked); with something to
+    /// send, Send has them.
+    var micBright: Bool { !expanded && !canSend }
+
+    private var canSend: Bool { dictation.phase == .recording || !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !images.isEmpty || !files.isEmpty || !secrets.isEmpty }
+
+    private func send() {
+        if dictation.active {
+            sendAfterDictation = true
+            dictation.finish()
+            return
+        }
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard canSend else { return }
+        onSend(t, images, files, secrets)
+        clear()
+    }
+
+    private var placeholder: String {
+        if let placeholderText { return placeholderText }
+        if busy { return tr("Queue a message", "Сообщение в очередь") }
+        return ModelInfo.isOpenCode(model?.id ?? "") ? tr("Message ", "Сообщение ") + (model?.label ?? "") : tr("Message ", "Сообщение ") + Engine(model?.id ?? "").agent
+    }
+
+    /// The box's edge, the same everywhere, on the tasks' screen too.
+    private var outline: some View {
+        RoundedRectangle(cornerRadius: small ? 26 : 28, style: .continuous)
+            .strokeBorder(dictation.active ? AnyShapeStyle(Theme.aurora.opacity(0.5)) : AnyShapeStyle(Theme.line))
+            .allowsHitTesting(false)
+    }
+
+    /// Change on a task's page brought the user here: its number goes into the box, after what's typed there
+    /// already, and they say what to change.
+    private func mention() {
+        guard draftID == nil, let m = Push.shared.mention, m.chat == chatID else { return }
+        // Not in the middle of the screens' update; a page over the chat has to go first, or the field gets no focus.
+        Task {
+            guard Push.shared.mention?.key == m.key else { return }
+            Push.shared.mention = nil
+            let was = text.isEmpty ? Drafts.text(draftKey) ?? "" : text
+            if !was.contains(m.key) {
+                let typed = was.trimmingCharacters(in: .whitespacesAndNewlines)
+                text = (typed.isEmpty ? "" : typed + "\n\n") + m.key + ": "
+            }
+            for _ in 0..<20 where UIApplication.shared.connectedScenes.contains(where: { ($0 as? UIWindowScene)?.keyWindow?.rootViewController?.presentedViewController != nil }) {
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            focused = true
+        }
+    }
+
+    private func clear() {
+        #if !targetEnvironment(macCatalyst)
+        focused = false // on the Mac the field stays ready for the next message
+        refocus = false
+        #endif
+        text = ""
+        spoken = false // here, not left to the text's onChange: one motion with the text going
+        withAnimation(.snappy) { images = []; files = []; secrets = [] }
+        picks = []
+    }
+
+    @ViewBuilder private var sendButton: some View {
+        if busy && !canSend {
+            Button(action: onStop) {
+                Image(systemName: "stop.fill").font(.ui(small ? 13 : 15, .bold))
+                    .foregroundStyle(Theme.text)
+                    .frame(width: side, height: side)
+                    .background(Theme.raised, in: Circle())
+                    .overlay(Circle().strokeBorder(Theme.accent.opacity(0.5)))
+            }
+            .transition(.scale.combined(with: .opacity))
+        } else {
+            Button(action: send) { sendFace }
+            .disabled(!canSend)
+            .accessibilityLabel(tr("Send", "Отправить"))
+            .accessibilityIdentifier("composer.send" + idSuffix)
+            .transition(.scale.combined(with: .opacity))
+        }
+    }
+
+    private var sendFace: some View {
+        Image(systemName: "arrow.up").font(.ui(small ? 16 : 19, .bold))
+            .foregroundStyle(canSend ? Theme.ground : Theme.faint)
+            .frame(width: side, height: side)
+            .background {
+                Circle().fill(canSend ? AnyShapeStyle(Theme.aurora) : AnyShapeStyle(Theme.raised))
+            }
+            .shadow(color: canSend ? Theme.violet.opacity(0.45) : .clear, radius: 10, y: 2)
+    }
+
+    private var suggestions: [SlashCommand] {
+        guard !dictation.active, text.hasPrefix("/"), !text.contains(" ") else { return [] }
+        let q = text.dropFirst().lowercased()
+        let all = store.commands[project] ?? store.commands.values.first ?? []
+        return Array(all.filter { q.isEmpty || $0.name.lowercased().contains(q) }
+            .sorted { ($0.name.lowercased().hasPrefix(q) ? 0 : 1, $0.name) < ($1.name.lowercased().hasPrefix(q) ? 0 : 1, $1.name) }
+            .prefix(30))
+    }
+}

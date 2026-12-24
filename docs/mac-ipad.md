@@ -50,7 +50,7 @@ Broken (seen in a test copy, unless said otherwise):
 1. The session panel, the limits (ring) and "About the project" crash the Mac app: "No Observable object of type AppStore
    found". Sheets there don't get the store from the environment. Also in a copy of the untouched code whose only
    changes were the id, log and key paths, and a timer opening the panel; not tried by a real click in the installed app.
-   `.environment(store)` on the content of the two sheets (`SessionSheet` in ChatView, `ProjectSheet` in
+   `.environment(store)` on the content of the two sheets (`SessionSheet` in ChatBar, `ProjectSheet` in
    ListViews) cured it in the test copy. `DraftChatView` opens `ProjectSheet` too: not tried, likely the same.
    The tasks' sheet and those opened by a task's key pass the store themselves since Dec 24 (checked in a test copy).
 2. No model picker: the composer opens (`Composer.expanded`) only with the on-screen keyboard, which never comes on the Mac, and since Dec 24 after dictation.

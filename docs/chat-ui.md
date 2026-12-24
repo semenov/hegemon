@@ -1,5 +1,20 @@
 # The chat's screen: bar, panel, composer, replies, answers, scrolling
 
+## Where the code is
+
+`ChatView.swift` was 2790 lines until Dec 24; it was split so that tasks going side by side seldom meet in one file.
+Put new things in the file of their topic, not back into ChatView or Composer. In `ios/Hegemon/Views`:
+
+- `ChatView`: the conversation's layout and its scrolling, the screen's sheets and alerts. `ChatScroll`: `staysAbove`, `ScrollGeo`, `NoScrollToTop`.
+- `ChatBar`: the name's capsule, the ring's button, the session panel's actions (an extension of `ChatView`).
+- `ChatRows`: `ItemRow` and the rows: your bubble, thinking, notices, the answer's footer, the working line, times. `SessionBreaks`:
+  a new session, a compact, the earlier history. `AskCard`: questions and permissions. Tool cards: `ToolViews`; answers' text: `Markdown`.
+- `Composer`: the box, the field, the keyboard, sending. Its extensions: `ComposerAttachments` (the plus, pictures, files, secrets),
+  `ComposerModels` (the model menu), `ComposerDictation` (the mic). `Drafts`: unsent text. `Keyboard`: `hideKeyboard`, the
+  keyboard's curves, `MacKeys`. State stays in `Composer` itself, not private when an extension uses it.
+- `SessionSheet`: the session panel, its cost, `ContextLevel`. `UsageSheet`: the limits' ring and meters, the OpenRouter balance.
+- `Chrome`: glass, `readable`, the Mac's header and close button. `Buttons`: button styles.
+
 ## Features
 
 - The chat's bar on the phone (the user asked, after Telegram): the name in a glass capsule with
@@ -30,7 +45,7 @@
   `contextWindow` (remembered per model; at startup the context is read from Claude's
   transcript, `backend/context.go`), the limits from `rate_limit_event` (kept in `limits.json`
   across restarts).
-- Unsent text (`Drafts` in ChatView.swift; the user asked, Dec 11): what's typed in a composer
+- Unsent text (`Views/Drafts.swift`; the user asked, Dec 11): what's typed in a composer
   is kept per chat (`new:<project>` for a new chat) in UserDefaults on every change, put back
   when the chat opens, cleared on send. Text only, not pictures or files. `DraftKeeps` checks it
   (`TEST_RUNNER_TOWER_PROJECT=<the chat's name>`).
@@ -156,7 +171,7 @@
   the answer's footer: time · duration · cost; the cost is that answer's own, from the result's
   `model_usage_since_last_result`: `total_cost_usd` is the session's running total, restored on
   `--resume`; `fixTurnCosts` and `fixResumedCosts` redid the saved chats once), and a quiet day label ("Today", "Yesterday",
-  a weekday, a date) sits above the first message of each day (`TimeStamp` in ChatView.swift). Inside an answer,
+  a weekday, a date) sits above the first message of each day (`TimeStamp` in ChatRows.swift). Inside an answer,
   a step that ends a minute or more after the last time shown gets its end time under it. Times
   are always under what they belong to (the user asked for one place).
 - Code colors (`Syntax.swift`): our own small tokenizer per language family, no grammars; unknown

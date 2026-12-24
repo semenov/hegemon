@@ -1,0 +1,441 @@
+import SwiftUI
+
+// The rows of a conversation. Tool cards are in ToolViews.swift, questions and permissions in AskCard.swift.
+
+struct ItemRow: View {
+    let box: ItemBox
+    let chat: ChatModel
+
+    var body: some View {
+        switch box.item.kind {
+        case "user": UserBubble(item: box.item, chat: chat)
+        case "text":
+            // An answer ending with quick replies: its question set apart, the replies under it,
+            // until the next message: then it's ordinary text.
+            let split = QuickReplies.split(box.visibleText)
+            let streaming = box.item.state == "streaming" || box.revealing
+            if box.item.parent == nil, split.found, !chat.isLastWord(box) {
+                prose(split.text, streaming: streaming)
+            } else if box.item.parent == nil, split.found, let q = QuickReplies.question(split.text) {
+                VStack(alignment: .leading, spacing: 14) {
+                    if !q.rest.isEmpty { prose(q.rest, streaming: streaming) }
+                    QuestionBlock(question: q.question, replies: chat.repliesLive(box) ? split.replies : []) { [chat] in
+                        chat.send($0, images: [])
+                    }
+                }
+            } else if box.item.parent == nil, chat.repliesLive(box), !split.replies.isEmpty {
+                // Replies after an answer that doesn't end with its question: the buttons alone.
+                VStack(alignment: .leading, spacing: 14) {
+                    prose(split.text, streaming: streaming)
+                    QuickReplies(replies: split.replies) { [chat] in chat.send($0, images: []) }
+                }
+            } else {
+                prose(streaming ? QuickReplies.withoutBareBullet(box.visibleText) : box.visibleText, streaming: streaming)
+            }
+        case "thinking":
+            ThinkingRow(run: chat.thinkingRun(box))
+        case "tool": ToolCard(box: box, chat: chat)
+            .environment(\.openMacFile) { [id = box.item.id, chat] src in MacFiles.open(chat: chat, item: id, src: src) }
+        case "ask": AskCard(item: box.item, chat: chat)
+        case "notice": NoticeRow(item: box.item)
+        case "compact": CompactCard(item: box.item, agent: chat.meta.agent)
+        case "fresh": FreshRow(item: box.item)
+        case "task": ChatTaskCard(item: box.item, chat: chat)
+        case "turn" where box.item.state == "quiet": EmptyView() // a turn that said nothing (backend onResult)
+        case "turn": TurnFooter(item: box.item, copy: { [chat] in chat.answerMarkdown(endingAt: box) })
+        default: EmptyView()
+        }
+    }
+
+    private func prose(_ text: String, streaming: Bool) -> some View {
+        MarkdownView(text: text, streaming: streaming, fade: box.fade)
+            .environment(\.loadPicture) { [id = box.item.id, chat] src in try await chat.answerPicture(item: id, src: src) }
+            .environment(\.openMacFile) { [id = box.item.id, chat] src in MacFiles.open(chat: chat, item: id, src: src) }
+    }
+}
+
+struct UserBubble: View {
+    let item: Item
+    let chat: ChatModel
+    /// The picture open full screen, if any; the zoom goes back to the one shown last.
+    @State private var viewing = false
+    @State private var page = 0
+    @Namespace private var ns
+
+    private var thumbs: [UIImage] {
+        (item.images ?? []).compactMap { Data(base64Encoded: $0).flatMap(UIImage.init(data:)) }
+    }
+
+    var body: some View {
+        HStack {
+            Spacer(minLength: 48)
+            VStack(alignment: .trailing, spacing: 6) {
+                if let from = item.from, chat.task == nil { // in a task's own conversation it says nothing new
+                    Label(ServerText.show(from), systemImage: "arrow.turn.down.right")
+                        .font(.ui(12.5, .medium)).foregroundStyle(Theme.violet)
+                        .accessibilityIdentifier("message.from")
+                }
+                let thumbs = thumbs
+                if !thumbs.isEmpty {
+                    HStack(spacing: 6) {
+                        ForEach(thumbs.indices, id: \.self) { n in
+                            Button {
+                                Haptics.tap()
+                                page = n
+                                viewing = true
+                            } label: {
+                                Image(uiImage: thumbs[n]).resizable().scaledToFill()
+                                    .frame(width: 88, height: 88)
+                                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            }
+                            .buttonStyle(.plain)
+                            .matchedTransitionSource(id: n, in: ns) {
+                                $0.clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            }
+                        }
+                    }
+                    .fullScreenCover(isPresented: $viewing) {
+                        ImageViewer(thumbs: thumbs, page: $page) { n in await chat.fullImage(item: item.id, n: n) }
+                            .navigationTransition(.zoom(sourceID: page, in: ns))
+                    }
+                    #if DEBUG
+                    .task {
+                        // -demoViewer: open the first message's picture full screen.
+                        guard UserDefaults.standard.bool(forKey: "demoViewer") else { return }
+                        try? await Task.sleep(for: .seconds(1.5))
+                        viewing = true
+                    }
+                    #endif
+                }
+                ForEach(item.files ?? [], id: \.self) { f in
+                    HStack(spacing: 10) {
+                        Image(systemName: "doc.fill").font(.ui(17)).foregroundStyle(Theme.violet)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(f.name).font(.ui(15, .medium)).foregroundStyle(Theme.text)
+                                .lineLimit(1).truncationMode(.middle)
+                            Text(f.sizeText).font(.ui(12)).foregroundStyle(Theme.muted)
+                        }
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .background(Theme.userBubble, in: .rect(cornerRadius: 20, style: .continuous))
+                }
+                ForEach(item.secrets ?? [], id: \.self) { _ in
+                    HStack(spacing: 10) {
+                        Image(systemName: "key.fill").font(.ui(17)).foregroundStyle(Theme.accent)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(tr("Secret", "Секрет")).font(.ui(15, .medium)).foregroundStyle(Theme.text)
+                            Text(tr("Hidden from \(chat.meta.agent)", "Скрыт от \(chat.meta.agent)")).font(.ui(12)).foregroundStyle(Theme.muted)
+                        }
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .background(Theme.userBubble, in: .rect(cornerRadius: 20, style: .continuous))
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("message.secret")
+                }
+                if let t = item.text, !t.isEmpty {
+                    SelectableText(text: item.from == nil ? t : ServerText.message(t), size: 16.5, spacing: 3)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                        .background(Theme.userBubble, in: .rect(cornerRadius: 20, style: .continuous))
+                }
+                switch item.state {
+                case "sending", "queued":
+                    Text(item.state == "queued" ? tr("Queued, \(chat.meta.agent) will read it next", "В очереди, \(chat.meta.agent) прочтёт следующим") : tr("Sending…", "Отправляется…"))
+                        .font(.ui(12)).foregroundStyle(Theme.faint)
+                case "failed":
+                    Label(item.error.map(ServerText.show) ?? tr("Not sent", "Не отправлено"), systemImage: "exclamationmark.circle")
+                        .font(.ui(12)).foregroundStyle(Theme.red)
+                default:
+                    if let ts = item.ts {
+                        Text(TimeStamp.clock(ts)).font(.ui(12).monospacedDigit()).foregroundStyle(Theme.faint)
+                    }
+                }
+            }
+        }
+        .opacity(item.state == "sending" ? 0.75 : 1)
+    }
+}
+
+/// What Claude thought, in its own words: they say where the work is, so the row shows their start and
+/// a tap the rest. Without words only a long pause is worth a row, "Thought for 24s": "Thought for
+/// 1.1s" between all the steps said nothing (the user, Dec 24).
+struct ThinkingRow: View {
+    /// Thinking blocks that came one after another, shown as one.
+    let run: [ItemBox]
+    @State private var open = false
+    /// The words don't fit in the closed row.
+    @State private var more = false
+
+    private static let lines = 3
+    /// A pause without words shorter than this has no row.
+    private static let pause = 10_000
+
+    static func duration(_ run: [ItemBox]) -> Int { run.reduce(0) { $0 + ($1.item.durationMs ?? 0) } }
+
+    /// While it streams without words, the status line below already says "Thinking".
+    static func shows(_ run: [ItemBox]) -> Bool {
+        run.contains { !($0.item.text ?? "").isEmpty }
+            || run.last?.item.state != "streaming" && duration(run) >= pause
+    }
+
+    private func joined(_ part: (ItemBox) -> String) -> String {
+        run.map { part($0).trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }.joined(separator: "\n\n")
+    }
+
+    var body: some View {
+        let streaming = run.last?.item.state == "streaming"
+        // A quiet line, not an answer: the marks of code and bold only get in the way.
+        let text = joined { streaming ? $0.visibleText : $0.item.text ?? "" }
+            .replacingOccurrences(of: "`", with: "").replacingOccurrences(of: "**", with: "")
+        if text.isEmpty {
+            if !streaming {
+                HStack(spacing: 8) {
+                    icon
+                    Text(tr("Thought for ", "Думал ") + formatDuration(Self.duration(run))).font(.ui(14, .medium))
+                }
+                .foregroundStyle(Theme.muted)
+            }
+        } else {
+            Button {
+                guard more || open else { return }
+                Haptics.tap()
+                withAnimation(.spring(response: 0.35, dampingFraction: 0.86)) { open.toggle() }
+            } label: {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    icon
+                    words(text)
+                        .lineLimit(open ? nil : Self.lines)
+                        .background {
+                            // The same words unlimited, to know whether a tap has anything to open.
+                            ViewThatFits(in: .vertical) {
+                                words(text).hidden().onAppear { more = false }
+                                Color.clear.onAppear { more = true }
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if more || open {
+                        Image(systemName: "chevron.right").font(.ui(10, .semibold))
+                            .rotationEffect(.degrees(open ? 90 : 0))
+                    }
+                }
+                .foregroundStyle(Theme.muted)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("thinking")
+        }
+    }
+
+    private var icon: some View { Image(systemName: "sparkle").font(.ui(12)) }
+
+    private func words(_ text: String) -> some View {
+        Text(text).font(.ui(14.5)).lineSpacing(3).multilineTextAlignment(.leading)
+    }
+}
+
+struct NoticeRow: View {
+    let item: Item
+
+    var body: some View {
+        if let chat = item.chat {
+            // A task moved to another project's chat: a tap opens it.
+            Button {
+                Haptics.tap()
+                Push.shared.opened = chat
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "arrow.turn.up.right").font(.ui(12))
+                    Text(ServerText.show(item.text ?? "")).font(.ui(14, .medium)).lineLimit(1).truncationMode(.middle)
+                    Image(systemName: "chevron.right").font(.ui(10, .semibold)).foregroundStyle(Theme.muted)
+                }
+                .foregroundStyle(Theme.violet)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 9)
+                .background(Theme.surface, in: .capsule)
+                .contentShape(.capsule)
+            }
+            .buttonStyle(.plain)
+            .frame(maxWidth: .infinity)
+            .accessibilityIdentifier("notice.chat")
+        } else {
+            notice
+        }
+    }
+
+    private var notice: some View {
+        let error = item.state == "error"
+        return HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: error ? "exclamationmark.triangle" : "info.circle").font(.ui(12))
+            SelectableText(text: ServerText.show(item.text ?? ""), size: 13.5, color: error ? Theme.red : Theme.muted)
+        }
+        .foregroundStyle(error ? Theme.red : Theme.muted)
+        .frame(maxWidth: .infinity, alignment: error ? .leading : .center)
+    }
+}
+
+struct TurnFooter: View {
+    let item: Item
+    /// The answer's text as Markdown, read when the copy button is pressed.
+    let copy: () -> String
+    @State private var copied = false
+
+    var body: some View {
+        if let e = item.error, !e.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                Label(ServerText.show(e), systemImage: "exclamationmark.triangle").font(.ui(13)).foregroundStyle(Theme.red)
+                if let until = item.until { // OpenCode Go's limit
+                    TimelineView(.everyMinute) { t in
+                        Text(Self.back(Date(timeIntervalSince1970: until), now: t.date))
+                            .font(.ui(13)).foregroundStyle(Theme.muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("turn.error")
+        } else if let ms = item.durationMs, ms > 0 {
+            // When the answer finished, then how long it took and what it cost, and a button that
+            // copies the whole answer (a selection can't span its code blocks and quotes).
+            let parts = [item.ts.map(TimeStamp.clock), formatDuration(ms),
+                         item.costUsd.flatMap { $0 >= 0.01 ? String(format: "$%.2f", $0) : $0 >= 0.00005 ? String(format: "$%.4f", $0) : nil }]
+            HStack(spacing: 10) {
+                Text(parts.compactMap { $0 }.joined(separator: " · "))
+                    .font(.ui(12).monospacedDigit())
+                    .foregroundStyle(Theme.faint)
+                Button(action: copyAnswer) {
+                    Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                        .font(.ui(12, .medium))
+                        .foregroundStyle(copied ? Theme.accent : Theme.faint)
+                        .contentTransition(.symbolEffect(.replace))
+                        .frame(width: 32, height: 28)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(tr("Copy answer", "Скопировать ответ"))
+                .padding(.vertical, -6)
+            }
+        }
+    }
+
+    /// When the limit is back, and what works until then.
+    static func back(_ d: Date, now: Date) -> String {
+        guard d > now else { return tr("It has reset: send the message again", "Лимит уже обновился: отправьте сообщение ещё раз") }
+        let when = d.timeIntervalSince(now) < 86400 ? tr("Resets at ", "Обновится в ") + TimeStamp.clock(d) + SessionSheet.inTime(d)
+            : tr("Resets ", "Обновится: ") + SessionSheet.day(d, now: now)
+        return when + tr(". Until then a model from OpenRouter can go on here", ". До тех пор здесь может продолжить модель с OpenRouter")
+    }
+
+    private func copyAnswer() {
+        let text = copy()
+        guard !text.isEmpty else { return }
+        // Markdown as it came: code keeps its fences, so it pastes whole into another chat.
+        UIPasteboard.general.string = text
+        Haptics.tap()
+        withAnimation { copied = true }
+        Task {
+            try? await Task.sleep(for: .seconds(1.5))
+            withAnimation { copied = false }
+        }
+    }
+}
+
+/// The light at the end of the conversation while Claude works.
+struct WorkingLine: View {
+    let state: ChatState
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Beacon(mode: state.status == "waiting" ? .waiting : .working, size: 8)
+            Text(label)
+                .font(.ui(14, .medium))
+                .foregroundStyle(Theme.muted)
+                .lineLimit(1)
+                .contentTransition(.opacity)
+                .animation(.easeInOut(duration: 0.2), value: label)
+            Spacer()
+            if let start = state.turnStart {
+                TimelineView(.periodic(from: .now, by: 1)) { ctx in
+                    Text(formatDuration(Int(ctx.date.timeIntervalSince(start) * 1000) / 1000 * 1000))
+                        .font(.ui(12).monospacedDigit())
+                        .foregroundStyle(Theme.faint)
+                }
+            }
+        }
+    }
+
+    private var label: String {
+        if let a = state.words { return a }
+        switch state.status {
+        case "starting": return tr("Starting Claude", "Запускаю Claude")
+        case "thinking": return tr("Thinking", "Думает")
+        case "writing": return tr("Writing", "Пишет")
+        case "waiting": return tr("Waiting for you", "Ждёт вас")
+        default: return tr("Working", "Работает")
+        }
+    }
+}
+
+/// Every message has its time under it; a quiet label names the day above the first message
+/// of each day, as messengers do.
+struct TimeStamp: View {
+    let date: Date
+
+    /// A step of an answer that ends a minute or more after the last time shown gets its own.
+    static let stepGap: TimeInterval = 60
+
+    /// For each item: the day label above it, and the time under a step that ended a minute or
+    /// more after the last time on screen (the answer's last step has the footer instead).
+    static func marks(_ items: [Item]) -> [(day: Date?, step: Date?)] {
+        var last: Date?   // the last item's time, for days
+        var shown: Date?  // the last time on screen: a message, an answer's footer, a step
+        return items.indices.map { i in
+            let it = items[i]
+            guard let ts = it.ts else { return (nil, nil) }
+            defer { last = ts }
+            var day: Date? = ts
+            if let last, Calendar.current.isDate(ts, inSameDayAs: last) { day = nil }
+            var step: Date?
+            switch it.kind {
+            case "user", "turn":
+                shown = ts
+            default:
+                let end = ts.addingTimeInterval(Double(it.durationMs ?? 0) / 1000)
+                let last = i + 1 == items.count || items[i + 1].kind == "turn" || items[i + 1].kind == "user"
+                if !last, it.state != "running", it.state != "streaming",
+                   let s = shown, end.timeIntervalSince(s) >= stepGap {
+                    step = end
+                    shown = end
+                }
+            }
+            return (day, step)
+        }
+    }
+
+    var body: some View {
+        Text(Self.day(date))
+            .font(.ui(12.5, .medium))
+            .foregroundStyle(Theme.faint)
+            .frame(maxWidth: .infinity)
+            .accessibilityIdentifier("chat.timestamp")
+    }
+
+    /// "Wednesday", "Wed, 3 December": a label of its own, so with a capital in Russian too.
+    private static func label(_ template: String, _ d: Date) -> String {
+        let t = Language.shared.dates(template).string(from: d)
+        return t.prefix(1).uppercased() + t.dropFirst()
+    }
+
+    static func clock(_ d: Date) -> String { Language.shared.dates("jmm").string(from: d) }
+
+    static func day(_ d: Date, now: Date = .now) -> String {
+        let cal = Calendar.current
+        if cal.isDateInToday(d) { return tr("Today", "Сегодня") }
+        if cal.isDateInYesterday(d) { return tr("Yesterday", "Вчера") }
+        if let days = cal.dateComponents([.day], from: cal.startOfDay(for: d), to: cal.startOfDay(for: now)).day, days < 7 {
+            return label("EEEE", d)
+        }
+        return cal.isDate(d, equalTo: now, toGranularity: .year) ? label("EEEdMMMM", d) : label("dMMMMy", d)
+    }
+}

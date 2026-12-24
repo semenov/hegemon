@@ -1,0 +1,358 @@
+import SwiftUI
+
+/// The chat's session at a glance: how full the context is, the subscription's limits, and
+/// what to do when the context fills up.
+struct SessionSheet: View {
+    enum Action { case compact, reset, delete, archive(Bool), pin(Bool), rename(String) }
+    /// On the phone the name opens the session, the limit ring the limits; the Mac's pill both.
+    enum Part: Identifiable { case all, session, limits; var id: Self { self } }
+
+    let chat: ChatModel
+    let limits: Limits?
+    var balance: Balance? = nil
+    var part = Part.all
+    /// Paid from the OpenRouter balance: the panel is about money, not limits.
+    private var paid: Bool { chat.meta.engine == .openCode && !chat.meta.onGo }
+    let act: (Action) -> Void
+    @Environment(AppStore.self) private var store
+    @State private var height: CGFloat = 420
+    @State private var confirmReset = false
+    @State private var confirmDelete = false
+    /// The folder deleting would move to the Trash, asked from the Mac before confirming.
+    @State private var folder: FolderInfo?
+    @State private var askingFolder = false
+    @State private var renaming = false
+    @State private var projectName = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            // Named after the chat it opens from; no model here (the user asked).
+            VStack(alignment: .leading, spacing: 6) {
+                Text(part != .limits ? chat.meta.name : chat.meta.onGo ? tr("OpenCode Go usage", "Лимиты OpenCode Go") : chat.meta.engine == .codex ? tr("Codex usage", "Лимиты Codex") : tr("Usage", "Лимиты"))
+                    .font(.ui(20, .semibold)).foregroundStyle(Theme.text)
+                    .lineLimit(1)
+                // What the project is (describe.go), as the list shows it.
+                if part != .limits, chat.meta.isPlanning {
+                    Text(ChatMeta.planningAbout).font(.ui(14)).foregroundStyle(Theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if part != .limits,
+                   let d = store.projects.first(where: { $0.name == chat.meta.project })?.about, !d.isEmpty {
+                    Text(d).font(.ui(14)).foregroundStyle(Theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+
+            if part != .limits, let tasks = chat.state.background, !tasks.isEmpty {
+                BackgroundTasks(tasks: tasks, chat: chat)
+            }
+
+            VStack(spacing: 18) {
+                if part != .limits {
+                    Meter(title: tr("Context", "Контекст"), value: contextValue, fraction: chat.meta.contextUsed,
+                          note: chat.meta.contextTokens.map { ContextLevel(tokens: $0).note } ?? tr("Known after \(chat.meta.agent)'s next answer", "Станет известно после следующего ответа \(chat.meta.agent)"),
+                          tint: ContextLevel(tokens: chat.meta.contextTokens ?? 0).color, warns: false,
+                          marks: chat.meta.contextWindow.map { w in [100_000, 250_000, 500_000].map { Double($0) / Double(w) } } ?? [])
+                    SessionCost(meta: chat.meta)
+                }
+                if part != .session, paid, let b = balance {
+                    BalanceSummary(balance: b)
+                }
+                if part != .session, !paid {
+                    if chat.meta.onGo { CodexMeters(limits: store.goLimits, go: true) }
+                    else if chat.meta.engine == .codex { CodexMeters(limits: store.codexLimits) } else { LimitMeters(limits: limits) }
+                }
+            }
+
+            if part == .limits, paid {
+                if balance == nil {
+                    Text(tr("The Mac hasn't heard from OpenRouter yet", "Мак ещё не получил ответа от OpenRouter")).font(.ui(14)).foregroundStyle(Theme.muted)
+                }
+                Link(destination: URL(string: "https://openrouter.ai/settings/credits")!) {
+                    Label(tr("Add credits on OpenRouter", "Пополнить OpenRouter"), systemImage: "plus.circle")
+                        .font(.ui(15, .medium))
+                        .foregroundStyle(Theme.link)
+                }
+                .accessibilityIdentifier("balance.topup")
+            }
+
+            if part != .limits {
+                // What to do with the conversation: rows that say what each does (instead of a
+                // paragraph under buttons).
+                VStack(spacing: 0) {
+                    row(tr("Compact", "Сжать"), icon: "arrow.down.right.and.arrow.up.left", color: Theme.text,
+                        note: chat.state.busy ? tr("Sums up the conversation once \(chat.meta.agent) is done", "Перескажет разговор, когда \(chat.meta.agent) закончит") : tr("Sums up the conversation so far", "Перескажет разговор до этого места")) {
+                        act(.compact)
+                    }
+                    .accessibilityIdentifier("session.compact")
+                    divider
+                    row(tr("Start fresh", "Начать заново"), icon: "arrow.counterclockwise", color: Theme.red,
+                        note: chat.state.busy ? tr("Once \(chat.meta.agent) stops", "Когда \(chat.meta.agent) остановится") : tr("A new session; the history stays here", "Новая сессия; история останется здесь")) {
+                        confirmReset = true
+                    }
+                    .disabled(chat.state.busy)
+                    .opacity(chat.state.busy ? 0.4 : 1)
+                    .accessibilityIdentifier("session.reset")
+                    // On the button, not the panel: iOS 26 shows it as a popover pointing at what it's on.
+                    .confirmationDialog(tr("Start a new session?", "Начать новую сессию?"), isPresented: $confirmReset, titleVisibility: .visible) {
+                        Button(tr("Start fresh", "Начать заново"), role: .destructive) { act(.reset) }
+                    } message: {
+                        Text(tr("\(chat.meta.agent) forgets this conversation. The history stays here, and the old session stays on the Mac.", "\(chat.meta.agent) забудет этот разговор. История останется здесь, а старая сессия на Маке."))
+                    }
+                    if !chat.meta.project.isEmpty {
+                        divider
+                        row(tr("Rename", "Переименовать"), icon: "pencil", color: Theme.text,
+                            note: chat.state.busy ? tr("Once \(chat.meta.agent) stops", "Когда \(chat.meta.agent) остановится") : tr("Its folder too; the conversation goes on", "Вместе с папкой; разговор продолжится")) {
+                            projectName = chat.meta.project
+                            renaming = true
+                        }
+                        .disabled(chat.state.busy)
+                        .opacity(chat.state.busy ? 0.4 : 1)
+                        .accessibilityIdentifier("session.rename")
+                    }
+                }
+                .background(Theme.raised, in: .rect(cornerRadius: 18, style: .continuous))
+
+                // Archive hides it under "Archived" at the end of the list (a message brings it
+                // back); Delete moves its folder to the Mac's Trash too (the user asked).
+                if !chat.meta.isPlanning { // that one always stays
+                    HStack(spacing: 0) {
+                        let pinned = chat.meta.pinned == true
+                        Button {
+                            act(.pin(!pinned))
+                        } label: {
+                            Label(pinned ? tr("Unpin", "Открепить") : tr("Pin", "Закрепить"), systemImage: pinned ? "pin.slash" : "pin")
+                                .font(.ui(14, .medium))
+                                .foregroundStyle(Theme.muted)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 36)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("session.pin")
+                        Rectangle().fill(Theme.line).frame(width: 1, height: 18)
+                        let archived = chat.meta.archived == true
+                        Button {
+                            act(.archive(!archived))
+                        } label: {
+                            Label(archived ? tr("Unarchive", "Вернуть из архива") : tr("Archive", "В архив"), systemImage: archived ? "tray.and.arrow.up" : "archivebox")
+                                .font(.ui(14, .medium))
+                                .foregroundStyle(Theme.muted)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 36)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("session.archive")
+                        Rectangle().fill(Theme.line).frame(width: 1, height: 18)
+                        Button {
+                            askingFolder = true
+                            Task {
+                                folder = await store.folder(chat.id)
+                                askingFolder = false
+                                confirmDelete = true
+                            }
+                        } label: {
+                            HStack(spacing: 6) {
+                                if askingFolder { ProgressView().controlSize(.mini).tint(Theme.muted) }
+                                Label(tr("Delete", "Удалить"), systemImage: "trash")
+                            }
+                            .font(.ui(14, .medium))
+                            .foregroundStyle(Theme.muted)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 36)
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(askingFolder || chat.state.busy)
+                        .opacity(chat.state.busy ? 0.4 : 1)
+                        .accessibilityIdentifier("session.delete")
+                        .confirmationDialog(tr("Delete \(chat.meta.name)?", "Удалить \(chat.meta.name)?"), isPresented: $confirmDelete, titleVisibility: .visible) {
+                            Button(folder?.exists == true && folder?.deletable == true ? tr("Move to Trash", "В Корзину") : tr("Delete", "Удалить"), role: .destructive) { act(.delete) }
+                        } message: {
+                            Text(Self.deleteNote(folder, chat: true))
+                        }
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 22)
+        .padding(.top, 26)
+        .padding(.bottom, 12)
+        .macCloseButton()
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+        .frame(maxHeight: .infinity, alignment: .top)
+        .presentationDetents([.height(height)])
+        .presentationDragIndicator(.visible)
+        .presentationBackground(Theme.surface)
+        .presentationCornerRadius(28)
+        .alert(tr("Rename", "Переименовать"), isPresented: $renaming) {
+            TextField("name", text: $projectName)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            Button(tr("Rename", "Переименовать")) { act(.rename(ProjectName.slug(projectName))) }
+                .disabled(!ProjectName.valid(ProjectName.slug(projectName)))
+            Button(tr("Cancel", "Отмена"), role: .cancel) {}
+        } message: {
+            Text(tr("The folder in your projects gets the new name, and \(chat.meta.agent) goes on with the conversation there.",
+                    "Папка среди ваших проектов получит новое имя, и \(chat.meta.agent) продолжит разговор там."))
+        }
+    }
+
+    /// What deleting does, from what the Mac says about the folder: where it goes, how big it
+    /// is, and what only exists there (changes git hasn't committed or pushed).
+    static func deleteNote(_ f: FolderInfo?, chat: Bool) -> String {
+        let leaves = chat ? tr("The chat leaves the list.", "Чат уйдёт из списка.") : tr("The project leaves the list.", "Проект уйдёт из списка.")
+        guard let f else { return leaves + tr(" Couldn't ask the Mac about its folder, so it stays.", " Узнать у Мака о папке не удалось, поэтому она останется.") }
+        guard f.exists else { return leaves + tr(" Its folder, \(f.path), is gone already.", " Его папки \(f.path) уже нет.") }
+        guard f.deletable else { return leaves + tr(" Its folder, \(f.path), isn't its own and stays.", " Папка \(f.path) не только его, поэтому останется.") }
+        var s = "\(f.path)"
+        if f.bytes > 0 { s += " (" + Int64(f.bytes).formatted(.byteCount(style: .file).locale(Language.shared.locale)) + ")" }
+        s += tr(" goes to the Mac's Trash, where Put Back restores it until the Trash is emptied. ", " отправится в Корзину Мака: пока её не очистили, папку вернёт «Возвратить на место». ") + leaves
+        var lost: [String] = []
+        if f.changed > 0 { lost.append(tr("\(f.changed) uncommitted " + (f.changed == 1 ? "change" : "changes"), many(f.changed, "незакоммиченное изменение", "незакоммиченных изменения", "незакоммиченных изменений"))) }
+        if f.noRemote == true { lost.append(tr("no remote: its whole history is only here", "нет удалённого репозитория: вся история только здесь")) }
+        else if f.unpushed > 0 { lost.append(tr("\(f.unpushed) " + (f.unpushed == 1 ? "commit" : "commits") + " not pushed anywhere", many(f.unpushed, "коммит", "коммита", "коммитов") + ", которых больше нигде нет")) }
+        if !lost.isEmpty { s += tr("\n\nThe git repo has ", "\n\nВ репозитории git: ") + lost.joined(separator: ", ") + "." }
+        return s
+    }
+
+    private var contextValue: String {
+        guard let t = chat.meta.contextTokens, t > 0 else { return "—" }
+        guard let w = chat.meta.contextWindow, w > 0 else { return ChatView.tokens(t) + tr(" tokens", " токенов") }
+        return ChatView.tokens(t) + tr(" of ", " из ") + ChatView.tokens(w)
+    }
+
+    private var divider: some View {
+        Rectangle().fill(Theme.line).frame(height: 1).padding(.leading, 56)
+    }
+
+    private func row(_ title: String, icon: String, color: Color, note: String, _ run: @escaping () -> Void) -> some View {
+        Button {
+            Haptics.tap()
+            run()
+        } label: {
+            HStack(spacing: 14) {
+                Image(systemName: icon)
+                    .font(.ui(16, .semibold))
+                    .foregroundStyle(color)
+                    .frame(width: 26)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.ui(15.5, .semibold)).foregroundStyle(color)
+                    Text(note).font(.ui(12.5)).foregroundStyle(Theme.muted)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// "Monday at 03:00"; a date when it's further than that weekday.
+    static func day(_ d: Date, now: Date) -> String {
+        Language.shared.dates(d.timeIntervalSince(now) < 6 * 86400 ? "EEEEjmm" : "dMMMMjmm").string(from: d)
+    }
+
+    static func inTime(_ d: Date) -> String {
+        let m = Int(d.timeIntervalSinceNow / 60)
+        guard m > 0 else { return "" }
+        return m < 60 ? tr(" · in \(m) min", " · через \(m) мин") : tr(" · in \(m / 60) h \(m % 60) min", " · через \(m / 60) ч \(m % 60) мин")
+    }
+
+}
+
+/// What the current session has cost, in the session panel: since the last Start fresh, through
+/// compacts (the user asked). Claude's is at API prices (the subscription pays), OpenCode's real.
+struct SessionCost: View {
+    let meta: ChatMeta
+
+    static func money(_ v: Double) -> String {
+        v >= 0.01 || v == 0 ? String(format: "$%.2f", v) : String(format: "$%.4f", v)
+    }
+
+    static func answers(_ n: Int) -> String { tr(n == 1 ? "1 answer" : "\(n) answers", many(n, "ответ", "ответа", "ответов")) }
+
+    var body: some View {
+        let openCode = meta.engine == .openCode
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(tr("This session", "Эта сессия")).font(.ui(15, .medium)).foregroundStyle(Theme.text)
+                Spacer()
+                if meta.engine != .codex, !meta.onGo { // they name no price
+                    Text((openCode ? "" : "≈ ") + Self.money(meta.sessionCost ?? 0))
+                        .font(.ui(15, .semibold).monospacedDigit()).foregroundStyle(Theme.text)
+                }
+            }
+            Text(note(openCode: openCode)).font(.ui(12.5)).foregroundStyle(Theme.faint)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("session.cost")
+    }
+
+    /// On the subscription; money goes only to the check of its commands, and to OpenRouter's models used before.
+    private var go: String {
+        let paid = meta.sessionCost ?? 0
+        return tr("your OpenCode Go plan covers it", "входит в подписку OpenCode Go")
+            + (paid >= 0.00005 ? tr(", and \(Self.money(paid)) was paid on OpenRouter", ", ещё \(Self.money(paid)) оплачено в OpenRouter") : "")
+    }
+
+    private func note(openCode: Bool) -> String {
+        var parts = [Self.answers(meta.sessionTurns ?? 0)]
+        if let s = meta.sessionSince {
+            let d = Date(timeIntervalSince1970: s)
+            let cal = Calendar.current
+            let day = cal.isDateInToday(d) ? "" : (cal.isDateInYesterday(d) ? tr("yesterday", "вчера") : TimeStamp.day(d)) + ", "
+            parts.append(tr("since ", "начало: ") + (Language.shared.russian ? day.lowercasedFirst : day) + TimeStamp.clock(d))
+        }
+        parts.append(meta.engine == .codex ? tr("your ChatGPT plan covers it", "входит в ваш план ChatGPT") : meta.onGo ? go : openCode ? tr("paid on OpenRouter", "оплачено в OpenRouter") : tr("at API prices, your plan covers it", "по ценам API, входит в вашу подписку"))
+        return parts.joined(separator: " · ")
+    }
+}
+
+/// The chat menu's button: three dots in a ring that fills as the context does. Violet, pink
+/// when it is nearly full.
+/// How heavy the context is, by its size in tokens rather than its share of the window: every
+/// step of an answer reads the whole context again (from the cache, at a twentieth of the
+/// input price on Opus 5.5), so a step at 400k uses about eight times as much of the limits as
+/// one at 50k, whatever the window. A long context also makes Claude less sharp.
+enum ContextLevel: Int, Comparable {
+    case light, medium, heavy, huge
+
+    init(tokens: Int) {
+        switch tokens {
+        case ..<100_000: self = .light
+        case ..<250_000: self = .medium
+        case ..<500_000: self = .heavy
+        default: self = .huge
+        }
+    }
+
+    static func < (a: Self, b: Self) -> Bool { a.rawValue < b.rawValue }
+
+    var color: Color {
+        switch self {
+        case .light: Theme.green
+        case .medium: Theme.link
+        case .heavy: Theme.yellow
+        case .huge: Theme.red
+        }
+    }
+
+    var note: String {
+        switch self {
+        case .light: tr("Light: each step is cheap", "Лёгкий: каждый шаг стоит мало")
+        case .medium: tr("Medium: each step reads it all again, so costs more of your limits", "Средний: каждый шаг перечитывает всё заново и тратит больше лимита")
+        case .heavy: tr("Heavy: steps eat into your limits fast. Compact soon", "Тяжёлый: шаги быстро съедают лимит. Скоро пора сжать")
+        case .huge: tr("Very heavy: each step costs several times more. Compact or start fresh", "Очень тяжёлый: каждый шаг стоит в разы больше. Сожмите или начните заново")
+        }
+    }
+}
+
+/// What went wrong with an action from the session panel, for an alert.
+struct ActionError: Equatable {
+    var title: String
+    var message: String
+}
+
+extension String {
+    var lowercasedFirst: String { prefix(1).lowercased() + dropFirst() }
+}
