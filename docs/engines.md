@@ -271,7 +271,7 @@ start to see limits.
 ## Antigravity
 
 The fourth engine (hgm-kmgqjz, Dec 24): Google's Antigravity, chats and tasks at once. `backend/antigravity.go` (the program, a chat's session, sending,
-models, limits, errors), `antigravity_items.go` (its events → items, cards, questions). Built with agy 1.6.4 on the free plan ("Antigravity Starter Quota").
+models, limits, errors), `antigravity_items.go` (its events → items, cards, questions). Built with agy 1.6.4 on the free plan ("Antigravity Starter Quota"); the user bought a paid one the same evening (hgm-fesyt4).
 
 - **What its terms allow** (Google's support, asked by the user): the unmodified `agy` through its own interfaces, `agy acp` and `agy -p`, with the
   documented `_meta.antigravity.systemPrompt.append`. Not allowed: taking its login's tokens and calling the service ourselves, changing or getting around the program,
@@ -279,12 +279,17 @@ models, limits, errors), `antigravity_items.go` (its events → items, cards, qu
   conversation isn't put into the instructions, the course of work, tools and compaction are its own, and nothing is retried in quick succession.
   A message about a broken rule or a closed account (`agClosedRe`) stops all of it (`agHalted`) and is shown to the user word for word.
 - **Google keeps the conversations**, its people may read them, and it improves its products with them; the user can turn that off in Antigravity's settings ("Enable Telemetry",
-  saved with the account). The app says it wherever Antigravity is picked (`Engine.googleKeeps`): the menu, the question before a switch, "Who does it". So try
+  saved with the account). The same on a paid personal plan (antigravity.google/terms, section 5, read Dec 24); only the plans for organizations are different.
+  The app says it wherever Antigravity is picked (`Engine.googleKeeps`): the menu, the question before a switch, "Who does it". So try
   it on scratch projects only, never with the user's files; nor their list of projects or tasks.
-- **Nothing paid**: overage for AI credits is off in its settings by default and isn't touched, no Gemini API key.
+- **Nothing paid beyond the plan**: overage for AI credits (`useG1Credits`, `/config`) isn't touched, no Gemini API key. `agy -p "/credits"` says how many credits there are, at no cost: none on Dec 24, so nothing
+  could be spent. The docs don't name the default: look there first if the user ever has credits.
 - One `agy acp` per chat (Agent Client Protocol: JSON-RPC, a line each, on stdio; ~230 MB), ended after 30 minutes idle. `meta.engine: "antigravity"`, `meta.session` its
   session, a model value is `ag:<id>`. Models from `agy models`, limits from `agy usage --json` (neither takes any of the limit), `antigravity-models.json`, `antigravity-limits.json`.
-  The free plan has one window, a week: the ring shows it.
+  **Its Gemini and its others (Claude) are counted apart**, `agy usage` gives a group for each: `codexWindow.Group`, `agGroup` by the model's name; `limitOf` takes a
+  model, not an engine, and `payer` tells one limit from another. A chat's ring and panel show its own model's, the list's limits both. The free plan has one window, a week; the paid one 5 hours and a week.
+  **A plan bought or ended** shows by itself: models and limits are asked for every half hour, and when the app asks for the models (not oftener than every 5 minutes); the list's push carries
+  `models` (`modelsRev`), and the app asks for the list anew when it changes, for every engine. A task that waited for the old limit goes on (`agRoom`).
 - **Instructions**: an append given at `session/new` stays in the session for good; one given at `session/resume` goes beside it and isn't stored, so it
   can be replaced at each opening. Hence `agOpen`: new → close → resume with ours. They survive `/compact`. It reads AGENTS.md and GEMINI.md itself but not CLAUDE.md:
   the instructions say to read it first.
@@ -306,9 +311,9 @@ models, limits, errors), `antigravity_items.go` (its events → items, cards, qu
   give it a log of its own (`--log-file`) and read it (`agWatch`): the chat says that Google's servers are full.
 - Compact works, its summary isn't given: the card says so, and a handoff takes the messages from before it too. Pictures work. No prices.
 - Links come as `[a.go](file:///path#L1-L2)`: `agShown` makes them ordinary, one not yet whole is held back.
-- Tasks: "Who does it", `hegemon task add --antigravity` (the first model of the list), `--after`; a chat on it adds its own, on its model (`agTasksPrompt`).
+- Tasks: "Who does it" (its models in a menu of their own, over twenty on a paid plan), `hegemon task add --antigravity` (the first model of the list), `--after`; a chat on it adds its own, on its model (`agTasksPrompt`).
   `limitOf` by its window; signed out (run `agy` in a terminal) a task fails at once.
-- **Gemini Helium (High), how it went** (Dec 24; `TestPlay` on a small Python project):
+- **Gemini Helium (High) on the free plan, how it went** (Dec 24; `TestPlay` on a small Python project):
   - Well: read CLAUDE.md first and kept to it; a fix asked for in the chat became a task, one more thing it saw there became a question with ready answers; steps,
     tests, commits with the task's line, push, honest reports in Russian; the user's uncommitted file never touched; a cart with a discount, a command and 13 tests in 1.5 minutes
     of its own time; a word in the chat about the task under way passed on to it; a compact; a refusal taken without a way around it, and said in the report;
@@ -316,7 +321,19 @@ models, limits, errors), `antigravity_items.go` (its events → items, cards, qu
   - Slow because of Google: "No capacity" before almost every other answer, each time 5 s to a minute or several; a five-minute task may take one minute or ten.
   - **The free week is small**: a small task takes about 5% of it, a short talk 1-3%. All these tries and the first look at the program took 77%.
   - It likes to add tasks for what it finds: from a question about tests came two of them, which start by themselves and take the week too.
-  - Not checked: a large project, two tasks at once in copies, what it says when the limit runs out or the login is gone (the texts are matched by guess, `agError`), a card left for hours, paid plans.
+  - Not checked: a large project, two tasks at once in copies, what it says when the limit runs out or the login is gone (the texts are matched by guess, `agError`), a card left for hours.
+- **The paid plan, how it went** (hgm-fesyt4, Dec 24, 17:40-17:55, fifteen minutes of one evening; `TestPlay` on the same small project: one play each on Neon and Sonnet from a chat, the cart
+  on Carbon and on Neon, two at once on Neon; 8% of Gemini's week and 4% of Claude's by the end of the day):
+  - "No capacity": not once, for the model or for the review (`TestPlay` writes both out as "google: …"); every commit and push went through. So the retry of a review that
+    couldn't run still hasn't been seen with the real program.
+  - What a task takes, of the week / of the 5 hours: Neon (High) about 0.4-0.6% / 1-2%; Carbon (High) 2.4% / 10% for the cart, which Neon did for 0.6% / 2%, no worse; Claude Sonnet 5.5 (Medium)
+    2.3% / 4.5% of its own group for a small fix with the chat's part. With Carbon the 5 hours run out first.
+  - Time: a small fix 1-1.5 minutes on Neon, 21 s on Sonnet; the cart 3.5 minutes on Neon, 4.5 on Carbon, which thinks for two minutes at a stretch without a word.
+  - Two at once: each in its copy, `hegemon task merge` and `land` by mail from the sandbox; the second resolved a real conflict and kept both changes. A remote with a relative path isn't
+    found from a copy; one of them worked around it with `-c url.….insteadOf`, for a folder of the same project.
+  - Neon is the first in agy's list, so `--antigravity` takes it. The Orchestrators, Opus and Helium on this plan weren't tried through Hegemon.
+  - agy shows commands' output with CRLF: Sonnet took the project's files for CRLF ones and looked again when its edit didn't match.
+  - Carbon keeps a list of steps (`update_steps`), shown as TodoWrite.
 - Without the model: `tools/agy-mock.py`, first in PATH as `agy`; what it can be told to do is in its header. `go test -race -run Antigravity .` (4 s) runs on it:
-  `TestAntigravity` (cards, a question, Stop, a second message, compact, errors, a lost session, a switch), `TestAntigravityTasks`. `AntigravityChat` (UI) on a scratch server with
-  it: `testNewChat`, `testSwitch`, `testTask`, `TOWER_RU=1`. With the model: `TestPlay`, `"model": "ag:gemini-helium-high"`.
+  `TestAntigravity` (cards, a question, Stop, a second message, compact, errors, a lost session, a switch), `TestAntigravityTasks`, `TestAntigravityReviewFull`, `TestAntigravityNewPlan`. `AntigravityChat` (UI) on a scratch server with
+  it: `testNewChat`, `testSwitch`, `testTask`, `TOWER_RU=1`; a file `paid` beside the stand-in makes the plan a paid one. With the model: `TestPlay`, `"model": "ag:gemini-helium-high"`.

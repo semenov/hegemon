@@ -28,7 +28,7 @@ func TestGoPlan(t *testing.T) {
 	}
 	setGo(parse(`{"go":{"rolling":{"percent":30,"limited":false,"resetsAt":1798117051045},"weekly":{"percent":99,"limited":true,"resetsAt":1798416000000},"monthly":{"percent":50,"limited":false,"resetsAt":1800772401000}}}`))
 	w := currentGo().Windows
-	if len(w) != 3 || w[0] != (codexWindow{0.3, 300, 1798117051}) || w[1].Used != 1 || w[2] != (codexWindow{0.5, 43200, 1800772401}) {
+	if len(w) != 3 || w[0] != (codexWindow{Used: 0.3, Minutes: 300, Resets: 1798117051}) || w[1].Used != 1 || w[2] != (codexWindow{Used: 0.5, Minutes: 43200, Resets: 1800772401}) {
 		t.Errorf("windows: %+v", w)
 	}
 	var names []string

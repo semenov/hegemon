@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -122,9 +123,15 @@ func TestPlay(t *testing.T) {
 	})
 
 	seen := map[string]string{}
+	full := map[string][]string{}         // Antigravity's logs: each time Google had no room for the model or for the review
 	record := func(who string, r *Chat) { // what's new in it
 		r.mu.Lock()
 		defer r.mu.Unlock()
+		if r.ag.p != nil {
+			if data, err := os.ReadFile(r.ag.p.logPath); err == nil {
+				full[r.ag.p.logPath] = regexp.MustCompile(`(?m)^.*(attempt \d+ failed|safety gate run failed).*$`).FindAllString(string(data), -1)
+			}
+		}
 		for _, it := range r.items {
 			if it.State == "streaming" || it.State == "running" || it.Kind == "thinking" {
 				continue
@@ -326,6 +333,11 @@ func TestPlay(t *testing.T) {
 		r.mu.Unlock()
 	}
 	say("output %d tokens", n)
+	for _, lines := range full {
+		for _, l := range lines {
+			say("google: %s", clip(l, 300))
+		}
+	}
 }
 
 func stepsOf(t Todo) string {

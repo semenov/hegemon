@@ -465,14 +465,20 @@ private struct TaskDetails: View {
                 Text("Claude").tag("")
                 ForEach(others.filter { $0.on == .codex }) { Text("Codex · " + $0.displayName).tag($0.value) }
                 Section { ForEach(others.filter(\.openCode)) { Text("OpenCode · " + $0.displayName).tag($0.value) } }
-                let gemini = others.filter { $0.on == .antigravity }
-                if !gemini.isEmpty {
-                    Section(tr("Google keeps the conversations", "Google хранит разговоры")) {
-                        ForEach(gemini) { Text("Antigravity · " + $0.displayName).tag($0.value) }
-                    }
-                }
             }
             .pickerStyle(.inline)
+            // Over twenty on a paid plan: a menu of their own.
+            let google = others.filter { $0.on == .antigravity }
+            if !google.isEmpty {
+                Menu("Antigravity") {
+                    // Toggles, not a Picker: inside a Section it swallows the title.
+                    let row = { (x: ModelInfo) in
+                        Toggle(x.displayName, isOn: Binding(get: { x.value == model }, set: { _ in if x.value != model { run { await chat.setTodoModel(id, x.value) } } }))
+                    }
+                    Section(tr("Google keeps the conversations", "Google хранит разговоры")) { ForEach(google.filter { ModelInfo.isGemini($0.value) }) { row($0) } }
+                    Section { ForEach(google.filter { !ModelInfo.isGemini($0.value) }) { row($0) } }
+                }
+            }
         } label: {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 10) {

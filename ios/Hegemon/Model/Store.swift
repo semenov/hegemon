@@ -23,6 +23,7 @@ final class AppStore {
     var balance: Balance?
     var codexLimits: CodexLimits?
     var antigravityLimits: CodexLimits?
+    @ObservationIgnored private var modelsRev: String?
     /// OpenCode Go's; nil without the subscription.
     var goLimits: CodexLimits?
     /// The settings on the Mac; nil from a server that doesn't have them yet.
@@ -482,6 +483,11 @@ final class AppStore {
             if let b = l.balance { balance = b }
             if let c = l.codex { codexLimits = c }
             if let a = l.antigravity { antigravityLimits = a }
+            // A plan bought or ended on the Mac: other models. The first word of it goes with the list just loaded.
+            if let m = l.models, m != modelsRev {
+                if modelsRev != nil { Task { await loadModels() } }
+                modelsRev = m
+            }
             // Bought or ended: its models come into the menu or leave it.
             let had = goLimits != nil
             goLimits = l.go

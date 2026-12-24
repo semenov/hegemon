@@ -56,11 +56,11 @@ func codexModel() string {
 	return ""
 }
 
-// limitOf: the engine's limit is used up, until when. Codex goes on over its limit on paid credits
+// limitOf: the limit the model goes by is used up, until when. Codex goes on over its limit on paid credits
 // where there are any, so there too a used-up window is the end.
-func limitOf(engine string) (time.Time, bool) {
+func limitOf(model string) (time.Time, bool) {
 	var windows []codexWindow
-	switch engine {
+	switch engineOf(model) {
 	case engineCodex:
 		if l := currentCodexLimits(); l != nil {
 			windows = l.Windows
@@ -70,9 +70,7 @@ func limitOf(engine string) (time.Time, bool) {
 			windows = p.Windows
 		}
 	case engineAntigravity:
-		if l := currentAntigravityLimits(); l != nil {
-			windows = l.Windows
-		}
+		windows = agWindows(model)
 	default:
 		return limitHit()
 	}
@@ -83,6 +81,15 @@ func limitOf(engine string) (time.Time, bool) {
 		}
 	}
 	return until, !until.IsZero()
+}
+
+// payer is what the model's limit is counted in, its engine but for Antigravity: its Gemini and its others have
+// a limit each.
+func payer(model string) string {
+	if engine := engineOf(model); engine != engineAntigravity {
+		return engine
+	}
+	return engineAntigravity + "/" + agGroup(model)
 }
 
 // cxNoLogin: the last Codex turn failed for want of a login. Its tasks wait, except one the user starts.
@@ -113,22 +120,22 @@ func noUseTrying(failed string) string {
 // canRun: the task's engine has a login and something left of its limit. Caller holds c.mu.
 func (c *Chat) canRun(t Todo) bool {
 	engine := engineOf(c.modelFor(t))
-	_, hit := limitOf(engine)
+	_, hit := limitOf(c.modelFor(t))
 	return !hit && !(engine == engineCodex && cxNoLogin.Load()) && !(engine == engineOpenCode && currentGo() == nil) && !(engine == engineAntigravity && agHalted.Load())
 }
 
-// givesWay: the task waits for its engine's limit, and one of the other engine could go in its place.
+// givesWay: the task waits for its engine's limit, and one on another limit could go in its place.
 // Caller holds c.mu.
 func (c *Chat) givesWay(j Job) bool {
 	i := c.todoAt(j.Task)
 	if i < 0 || j.Until <= time.Now().UnixMilli() {
 		return false
 	}
-	mine := engineOf(c.modelFor(c.todos[i]))
+	mine := c.modelFor(c.todos[i])
 	if _, hit := limitOf(mine); !hit {
 		return false
 	}
-	next := c.pick(j.Aside, func(t Todo) bool { return c.canRun(t) && engineOf(c.modelFor(t)) != mine })
+	next := c.pick(j.Aside, func(t Todo) bool { return c.canRun(t) && payer(c.modelFor(t)) != payer(mine) })
 	return next >= 0
 }
 

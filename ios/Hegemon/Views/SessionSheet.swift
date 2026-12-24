@@ -60,7 +60,7 @@ struct SessionSheet: View {
                 if part != .session, !paid {
                     if chat.meta.onGo { CodexMeters(limits: store.goLimits, who: CodexMeters.go) }
                     else if chat.meta.engine == .codex { CodexMeters(limits: store.codexLimits) }
-                    else if chat.meta.engine == .antigravity { CodexMeters(limits: store.antigravityLimits, who: "Antigravity") } else { LimitMeters(limits: limits) }
+                    else if chat.meta.engine == .antigravity { CodexMeters(limits: store.antigravityLimits?.of(chat.meta.model), who: "Antigravity") } else { LimitMeters(limits: limits) }
                 }
             }
 

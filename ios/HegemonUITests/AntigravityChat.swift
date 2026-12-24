@@ -62,6 +62,22 @@ final class AntigravityChat: XCTestCase {
         ring.tap()
         XCTAssertTrue(app.descendants(matching: .any)["antigravity.limits"].waitForExistence(timeout: 5))
         shot("limits")
+        app.terminate() // and the list's, where each of its groups has its own
+        app.launchArguments = ru ? ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU"] : []
+        app.launch()
+        let all = app.buttons["list.limits"].firstMatch
+        XCTAssertTrue(all.waitForExistence(timeout: 15))
+        sleep(3)
+        all.tap()
+        XCTAssertTrue(text("Antigravity").waitForExistence(timeout: 5))
+        shot("list-limits")
+        let last = text("Antigravity · Claude") // only on a paid plan
+        if last.exists {
+            app.swipeUp()
+            sleep(1)
+            XCTAssertTrue(last.isHittable, "the limits don't scroll")
+            shot("list-limits-end")
+        }
     }
 
     func testSwitch() throws {
@@ -86,8 +102,13 @@ final class AntigravityChat: XCTestCase {
         let who = app.buttons["task.model"]
         XCTAssertTrue(who.waitForExistence(timeout: 10))
         who.tap()
-        let gemini = app.buttons["Antigravity · Gemini Helium (High)"].firstMatch
+        let menu = app.buttons["Antigravity"].firstMatch
+        XCTAssertTrue(menu.waitForExistence(timeout: 5))
+        for _ in 0..<4 where !menu.isHittable { app.collectionViews.firstMatch.swipeUp() }
+        menu.tap()
+        let gemini = app.buttons["Gemini Helium (High)"].firstMatch
         XCTAssertTrue(gemini.waitForExistence(timeout: 5), "its models aren't in the menu")
+        XCTAssertTrue(text(ru ? "Google хранит разговоры" : "Google keeps the conversations").exists, "no warning in the menu")
         shot("task-menu")
         gemini.tap()
         sleep(2)

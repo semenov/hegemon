@@ -11,7 +11,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -52,7 +51,8 @@ func callAPI(req rpcRequest) (status int, body any) {
 	case "GET version":
 		return 200, map[string]any{"api": apiVersion, "name": conf().MacName}
 	case "GET models":
-		return 200, append(append([]modelInfo{}, availableModels()...), slices.Concat(codexModels(), antigravityModels(), goModels(), ocModels)...)
+		go antigravityAnew(5 * time.Minute) // the app has just been opened: a new plan is seen soon after
+		return 200, allModels()
 	case "GET projects":
 		return 200, listProjects()
 	case "POST projects :id pin":

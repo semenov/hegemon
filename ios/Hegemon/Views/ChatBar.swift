@@ -52,7 +52,7 @@ extension ChatView {
         .accessibilityIdentifier("chat.title")
     }
 
-    /// The 5-hour limit's ring (Claude's, Codex's, OpenCode Go's; Antigravity's is a week), or the OpenRouter balance; it opens the usage panel.
+    /// The 5-hour limit's ring (Claude's, Codex's, OpenCode Go's; the free Antigravity's is a week), or the OpenRouter balance; it opens the usage panel.
     var menu: some View {
         Button {
             Haptics.tap()
@@ -69,7 +69,7 @@ extension ChatView {
                     } else if chat.meta.engine == .codex {
                         LimitRing(fiveHour: store.codexLimits?.windows.first?.current(at: t.date), whose: tr("Codex limit ", "Лимит Codex "))
                     } else if chat.meta.engine == .antigravity {
-                        LimitRing(fiveHour: store.antigravityLimits?.goRing(at: t.date), whose: tr("Antigravity limit ", "Лимит Antigravity "))
+                        LimitRing(fiveHour: store.antigravityLimits?.of(chat.meta.model)?.goRing(at: t.date), whose: tr("Antigravity limit ", "Лимит Antigravity "))
                     } else {
                         LimitRing(fiveHour: store.limits?.current(at: t.date).fiveHour)
                     }

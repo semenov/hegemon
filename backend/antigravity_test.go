@@ -46,6 +46,7 @@ func TestAntigravitySteps(t *testing.T) {
 		{`{"kind":"edit","rawInput":{"Path":"/p/a","Target":"x","Replacement":"y"}}`, "Edit", `{"file_path":"/p/a","new_string":"y","old_string":"x"}`},
 		{`{"kind":"edit","content":[{"type":"diff","path":"/p/a","oldText":"1\n2\n3\n4\n5\n","newText":"1\n2\nx\n4\n5\n"}]}`, "Edit", `{"file_path":"/p/a","new_string":"2\nx\n4","old_string":"2\n3\n4"}`},
 		{`{"kind":"edit","content":[{"type":"diff","path":"/p/a","newText":"new\n"}]}`, "Write", `{"content":"new\n","file_path":"/p/a"}`},
+		{`{"name":"update_steps","kind":"other","rawInput":{"steps":[{"status":"done","title":"Look"},{"status":"in_progress","title":"Do"}]}}`, "TodoWrite", `{"todos":[{"content":"Look","status":"completed"},{"content":"Do","status":"in_progress"}]}`},
 		{`{"kind":"read","locations":[{"path":"/p/a"}]}`, "Read", `{"file_path":"/p/a"}`},
 	} {
 		tool, in := step(k[0]).tool()
@@ -92,6 +93,17 @@ func TestAntigravityLimits(t *testing.T) {
 	l := parseAgyUsage([]byte(`{"status":"SUCCESS","command":{"name":"usage","data":{"groups":[{"name":"Gemini Models","buckets":[{"id":"gemini-weekly","name":"Weekly Limit Remaining","window":"weekly","remaining_fraction":0.75,"reset_time":"2026-12-31T14:46:40Z"}]}]}}}`))
 	if l == nil || len(l.Windows) != 1 || l.Windows[0].Used != 0.25 || l.Windows[0].Minutes != 10080 || l.Windows[0].Resets != 1798728400 {
 		t.Errorf("%+v", l)
+	}
+	// a paid plan
+	l = parseAgyUsage([]byte(`{"command":{"data":{"groups":[
+		{"name":"Claude and GPT models","buckets":[{"id":"3p-weekly","window":"weekly","remaining_fraction":0.98},{"id":"3p-5h","window":"5h","remaining_fraction":0.96}]},
+		{"name":"Gemini Models","buckets":[{"id":"gemini-weekly","window":"weekly","remaining_fraction":0.5},{"id":"gemini-5h","window":"5h","remaining_fraction":0.25}]}]}}}`))
+	got := ""
+	for _, w := range l.Windows {
+		got += fmt.Sprintf("%s %d %.2f, ", w.Group, w.Minutes, w.Used)
+	}
+	if got != "gemini 300 0.75, gemini 10080 0.50, others 300 0.04, others 10080 0.02, " {
+		t.Error(got)
 	}
 	if parseAgyUsage([]byte("Not signed in")) != nil {
 		t.Error("limits out of nothing")
@@ -382,9 +394,19 @@ func TestAntigravityTasks(t *testing.T) {
 		t.Errorf("a chat on Antigravity adds a task for %q (%s, %v)", model, id, err)
 	}
 	c.mu.Lock()
-	agLimitsNow = &codexLimits{Windows: []codexWindow{{Used: 1, Resets: time.Now().Add(time.Hour).Unix()}}}
-	if c.canRun(Todo{Model: "ag:x"}) || !c.canRun(Todo{Model: "cx:x"}) {
-		t.Error("the limit of one engine holds the other's tasks")
+	for _, k := range []struct{ out, goes string }{{agGemini, "ag:claude-opus-5-5-high"}, {agOthers, "ag:gemini-4-neon-high"}} {
+		used := map[string]float64{agGemini: 0.3, agOthers: 0.3}
+		used[k.out] = 1
+		reset := time.Now().Add(time.Hour).Unix()
+		agLimitsNow = &codexLimits{Windows: []codexWindow{{Used: used[agGemini], Resets: reset, Group: agGemini}, {Used: used[agOthers], Resets: reset, Group: agOthers}}}
+		for _, model := range []string{"ag:gemini-4-neon-high", "ag:claude-opus-5-5-high"} {
+			if c.canRun(Todo{Model: model}) != (model == k.goes) || agRoom(model) != (model == k.goes) {
+				t.Errorf("%s is used up: %s", k.out, model)
+			}
+		}
+		if !c.canRun(Todo{Model: "cx:x"}) {
+			t.Error("Antigravity's limit holds Codex's tasks")
+		}
 	}
 	c.mu.Unlock()
 }
@@ -410,4 +432,30 @@ func TestAntigravityReviewFull(t *testing.T) {
 	if d := agDump(room); !strings.Contains(d, "It asks again in a minute") {
 		t.Errorf("the card doesn't say it:\n%s", d)
 	}
+}
+
+// A plan is bought: the models and the limits come by themselves, and a task that waited for the old limit goes on.
+func TestAntigravityNewPlan(t *testing.T) {
+	c, _, _ := agRig(t)
+	agModelsList = []modelInfo{{Value: "ag:gemini-old", Name: "Old"}}
+	agAsked = time.Time{}
+	was := modelsRev()
+	reset := time.Now().Add(time.Hour)
+	agLimitsNow = &codexLimits{Windows: []codexWindow{{Used: 1, Minutes: 10080, Resets: reset.Unix()}}}
+	c.mu.Lock()
+	c.todos = append(c.todos, Todo{ID: "T-w", Text: `<<<[{"cmd":"echo Done | hegemon task done"}]>>>`, Created: time.Now().UnixMilli(), Auto: true, Model: "ag:gemini-helium-high"})
+	c.saveTasks()
+	c.mu.Unlock()
+	c.autoStep()
+	c.mu.Lock()
+	if c.todos[0].Running || c.auto().Until == 0 {
+		t.Errorf("it doesn't wait for the limit: %+v", c.auto())
+	}
+	c.mu.Unlock()
+	antigravityAnew(time.Minute)
+	if modelsRev() == was || antigravityModel() != "ag:gemini-helium-high" {
+		t.Error("the models are still the old ones")
+	}
+	go c.autoStep()
+	agWait(t, c, "the task done on the new plan", func() bool { return len(c.doneTodos) == 1 })
 }

@@ -39,7 +39,9 @@ extension Composer {
         @ViewBuilder func byPayer<V: View>(_ e: Engine, @ViewBuilder _ row: @escaping (ModelInfo) -> V) -> some View {
             let all = models(e), go = all.filter { ModelInfo.isGo($0.value) }
             if e == .antigravity {
-                Section(tr("Google keeps the conversations", "Google хранит разговоры")) { ForEach(all) { row($0) } }
+                // Its Gemini and its Claude have a limit each.
+                Section(tr("Google keeps the conversations", "Google хранит разговоры")) { ForEach(all.filter { ModelInfo.isGemini($0.value) }) { row($0) } }
+                Section { ForEach(all.filter { !ModelInfo.isGemini($0.value) }) { row($0) } }
             } else if go.isEmpty {
                 ForEach(all) { row($0) }
             } else {

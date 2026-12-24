@@ -2,12 +2,14 @@ package main
 
 import (
 	"bufio"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 )
@@ -113,4 +115,15 @@ func fetchModels() ([]modelInfo, error) {
 	case <-time.After(30 * time.Second):
 		return nil, fmt.Errorf("claude didn't answer in 30 s")
 	}
+}
+
+// allModels are those of every engine, for the app.
+func allModels() []modelInfo {
+	return append([]modelInfo{}, slices.Concat(availableModels(), codexModels(), antigravityModels(), goModels(), ocModels)...)
+}
+
+// modelsRev changes with them: the app has the list from its start, and asks for it anew when this does.
+func modelsRev() string {
+	sum := sha256.Sum256(mustJSON(allModels()))
+	return fmt.Sprintf("%x", sum[:6])
 }

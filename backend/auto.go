@@ -261,10 +261,11 @@ func (c *Chat) taskTurnEnded(id, failed string, stopped bool) {
 		return
 	}
 	id = j.Task
-	engine := ""
+	model := ""
 	if i := c.todoAt(id); i >= 0 {
-		engine = engineOf(c.modelFor(c.todos[i]))
+		model = c.modelFor(c.todos[i])
 	}
+	engine := engineOf(model)
 	switch {
 	case noUseTrying(failed) != "":
 		c.taskOver(j, "failed", noUseTrying(failed))
@@ -278,7 +279,7 @@ func (c *Chat) taskTurnEnded(id, failed string, stopped bool) {
 		c.releaseTask(id)
 	case failed != "":
 		wait, tries := autoRetry, j.Tries+1
-		if until, hit := limitOf(engine); hit {
+		if until, hit := limitOf(model); hit {
 			wait, tries = time.Until(until)+time.Minute, j.Tries
 		} else if limitError.MatchString(failed) {
 			wait = 30 * time.Minute
@@ -411,6 +412,8 @@ func (c *Chat) stepJob(id string) {
 		if j.Report == "stop" {
 			c.autoStop(now.by() + " stopped the tasks: " + j.Said)
 		}
+	case j.Until > time.Now().UnixMilli() && j.Err == agLimitText && agRoom(c.modelFor(now)): // a better plan, say: no need to wait for the old one's reset
+		c.setJob(id, func(j *Job) { j.Until = 0 })
 	case j.Until > time.Now().UnixMilli():
 		if c.givesWay(j) { // it's taken up again when its limit is back
 			log.Printf("chat %s: task %s waits for its limit, another engine's goes first", c.meta.ID[:8], now.Key)
@@ -554,10 +557,10 @@ func (c *Chat) startable(aside bool) string {
 			return ""
 		}
 		if limited {
-			engine := engineOf(c.modelFor(t))
-			if until, hit := limitOf(engine); hit && until.Add(time.Minute).UnixMilli() != a.Until {
+			model := c.modelFor(t)
+			if until, hit := limitOf(model); hit && until.Add(time.Minute).UnixMilli() != a.Until {
 				until = until.Add(time.Minute)
-				c.tellWait(engine, until)
+				c.tellWait(engineOf(model), until)
 				c.setAuto(func(a *Auto) { a.Until = until.UnixMilli() })
 			}
 			return ""

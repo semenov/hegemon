@@ -11,18 +11,29 @@ What it does in a turn is in the message, a list of steps in <<<[...]>>>:
   {"sleep": 2}           waits; Stop and a further message come through meanwhile
   {"busy": 6}            Google's servers are full for so long: said in its log only
   {"error": "text", "code": -32603}   the turn ends with it
-Without steps it answers "You said: ...". AGY_MOCK_LOG=<file> keeps all that comes in, AGY_MOCK_USED=0.4 is the limit's use."""
+Without steps it answers "You said: ...". AGY_MOCK_LOG=<file> keeps all that comes in, AGY_MOCK_USED=0.4 is the limit's use, AGY_MOCK_PAID=1 (or a file
+`paid` beside it, which may come later) a paid plan: Claude too, two groups of limits."""
 import json, os, re, subprocess, sys, threading, time, uuid
 
+PAID = "AGY_MOCK_PAID" in os.environ or os.path.exists(os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), "paid"))
 if sys.argv[1:2] == ["models"]:
     print("Fetching available models...", file=sys.stderr)
     print("gemini-helium-high\tGemini Helium (High)\ngemini-4-hydrogen-low\tGemini Hydrogen (Low)")
+    if PAID:
+        print("claude-sonnet-5-5-medium\tClaude Sonnet 5.5 (Medium)")
     sys.exit()
 if sys.argv[1:2] == ["usage"]:
     left = 1 - float(os.environ.get("AGY_MOCK_USED", "0.4"))
     bucket = {"id": "gemini-weekly", "name": "Weekly Limit Remaining", "window": "weekly", "remaining_fraction": left,
               "reset_time": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + 5 * 86400))}
-    print(json.dumps({"status": "SUCCESS", "command": {"name": "usage", "data": {"groups": [{"name": "Gemini Models", "buckets": [bucket]}]}}}))
+    groups = [{"name": "Gemini Models", "buckets": [bucket]}]
+    if PAID:
+        soon = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + 3 * 3600))
+        bucket["remaining_fraction"] = 0.9
+        groups[0]["buckets"].append({**bucket, "id": "gemini-5h", "window": "5h", "remaining_fraction": left, "reset_time": soon})
+        groups.append({"name": "Claude and GPT models", "buckets": [{**bucket, "id": "3p-weekly", "remaining_fraction": 0.8},
+                                                                    {**bucket, "id": "3p-5h", "window": "5h", "remaining_fraction": 0.35, "reset_time": soon}]})
+    print(json.dumps({"status": "SUCCESS", "command": {"name": "usage", "data": {"groups": groups}}}))
     sys.exit()
 
 lock = threading.Lock()

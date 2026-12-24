@@ -518,12 +518,14 @@ struct Limits: Codable, Equatable, Sendable {
 
 /// How much of the ChatGPT plan's limits is used (codex.go): Codex chats show it where Claude's show
 /// Claude's. Usually two windows, 5 hours and a week; some plans have one. OpenCode Go's limits come
-/// the same way (opencode_plan.go): 5 hours, a week and the billing month. So do Antigravity's (antigravity.go): a week.
+/// the same way (opencode_plan.go): 5 hours, a week and the billing month. So do Antigravity's (antigravity.go): 5 hours and a week,
+/// the free plan a week alone; its Gemini and its other models have each their own (`of`).
 struct CodexLimits: Codable, Equatable, Sendable {
     struct Window: Codable, Equatable, Sendable {
         var used: Double
         var minutes: Int?
         var resets: Double?
+        var group: String? // Antigravity's: "gemini" or "others"
 
         /// nil once it has reset: the number was the old window's.
         func current(at now: Date = .now) -> Double? {
@@ -539,6 +541,13 @@ struct CodexLimits: Codable, Equatable, Sendable {
     }
     var windows: [Window]
 
+    /// Those that this model of Antigravity's goes by (agGroup on the Mac); nil when there are none.
+    func of(_ model: String?) -> CodexLimits? { group(ModelInfo.isGemini(model ?? "") ? "gemini" : "others") }
+    func group(_ g: String) -> CodexLimits? {
+        let ws = windows.filter { ($0.group ?? "gemini") == g }
+        return ws.isEmpty ? nil : CodexLimits(windows: ws)
+    }
+
     /// OpenCode Go's ring, and Antigravity's: the 5 hours, unless the week or the month is used up, which stops it as well.
     func goRing(at now: Date = .now) -> Double? {
         windows.contains { ($0.current(at: now) ?? 0) >= 1 } ? 1 : windows.first?.current(at: now)
@@ -547,7 +556,7 @@ struct CodexLimits: Codable, Equatable, Sendable {
 
 /// Pushed by the Mac.
 struct PushHeader: Decodable { let t: String; let chat: String? }
-struct ListPush: Decodable { let chats: [ChatSummary]; let limits: Limits?; let balance: Balance?; let codex: CodexLimits?; let go: CodexLimits?; let antigravity: CodexLimits?; let settings: ServerSettings?; let tasks: [TaskRow]? }
+struct ListPush: Decodable { let chats: [ChatSummary]; let limits: Limits?; let balance: Balance?; let codex: CodexLimits?; let go: CodexLimits?; let antigravity: CodexLimits?; let models: String?; let settings: ServerSettings?; let tasks: [TaskRow]? }
 
 /// A task of any project, for the screen of all of them (backend: allTasks): the task, clipped, and whose.
 struct TaskRow: Decodable, Identifiable, Equatable, Sendable {
@@ -719,6 +728,8 @@ struct ModelInfo: Codable, Equatable, Sendable, Identifiable {
     /// A model of OpenCode's, by its value ("or:~deepseek/deepseek-flash-latest": from OpenRouter, for money;
     /// "go:glm-5.3": on the OpenCode Go subscription).
     static func isOpenCode(_ value: String) -> Bool { value.hasPrefix("or:") || isGo(value) }
+    /// Antigravity has others' models too, Claude's, with a limit of their own.
+    static func isGemini(_ value: String) -> Bool { value.hasPrefix("ag:gemini") }
     static func isGo(_ value: String) -> Bool { value.hasPrefix("go:") }
 }
 

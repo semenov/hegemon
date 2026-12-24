@@ -8,34 +8,44 @@ struct UsageSheet: View {
     @State private var height: CGFloat = 220
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 22) {
-            Text(tr("Usage", "Лимиты")).font(.ui(20, .semibold)).foregroundStyle(Theme.text)
-            if store.codexLimits == nil, store.goLimits == nil, store.antigravityLimits == nil {
-                LimitMeters(limits: store.limits)
-            } else {
-                Text("Claude").font(.ui(15, .semibold)).foregroundStyle(Theme.muted)
-                LimitMeters(limits: store.limits)
-                if store.codexLimits != nil {
-                    Text("Codex").font(.ui(15, .semibold)).foregroundStyle(Theme.muted)
-                    CodexMeters(limits: store.codexLimits)
-                }
-                if store.goLimits != nil {
-                    Text("OpenCode Go").font(.ui(15, .semibold)).foregroundStyle(Theme.muted)
-                    CodexMeters(limits: store.goLimits, who: CodexMeters.go)
-                }
-                if store.antigravityLimits != nil {
-                    Text("Antigravity").font(.ui(15, .semibold)).foregroundStyle(Theme.muted)
-                    CodexMeters(limits: store.antigravityLimits, who: "Antigravity")
+        // With several plans it's taller than the screen.
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                Text(tr("Usage", "Лимиты")).font(.ui(20, .semibold)).foregroundStyle(Theme.text)
+                if store.codexLimits == nil, store.goLimits == nil, store.antigravityLimits == nil {
+                    LimitMeters(limits: store.limits)
+                } else {
+                    Text("Claude").font(.ui(15, .semibold)).foregroundStyle(Theme.muted)
+                    LimitMeters(limits: store.limits)
+                    if store.codexLimits != nil {
+                        Text("Codex").font(.ui(15, .semibold)).foregroundStyle(Theme.muted)
+                        CodexMeters(limits: store.codexLimits)
+                    }
+                    if store.goLimits != nil {
+                        Text("OpenCode Go").font(.ui(15, .semibold)).foregroundStyle(Theme.muted)
+                        CodexMeters(limits: store.goLimits, who: CodexMeters.go)
+                    }
+                    if let l = store.antigravityLimits {
+                        let others = l.group("others")
+                        if let g = l.group("gemini") {
+                            Text("Antigravity" + (others == nil ? "" : " · Gemini")).font(.ui(15, .semibold)).foregroundStyle(Theme.muted)
+                            CodexMeters(limits: g, who: "Antigravity")
+                        }
+                        if let others {
+                            Text("Antigravity · Claude").font(.ui(15, .semibold)).foregroundStyle(Theme.muted)
+                            CodexMeters(limits: others, who: "Antigravity")
+                        }
+                    }
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 22)
+            .padding(.top, 26)
+            .padding(.bottom, 12)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 22)
-        .padding(.top, 26)
-        .padding(.bottom, 12)
+        .scrollBounceBehavior(.basedOnSize)
         .macCloseButton()
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
-        .frame(maxHeight: .infinity, alignment: .top)
         .presentationDetents([.height(height)])
         .presentationDragIndicator(.visible)
         .presentationBackground(Theme.surface)
@@ -96,7 +106,7 @@ struct CodexMeters: View {
                     }
                 }
                 if limits?.windows.isEmpty != false {
-                    Meter(title: who == "Antigravity" ? tr("This week", "Эта неделя") : tr("Current session", "Текущая сессия"), value: "—", fraction: nil,
+                    Meter(title: who == "Antigravity" ? tr("Limit", "Лимит") : tr("Current session", "Текущая сессия"), value: "—", fraction: nil,
                           note: tr("Known after \(who)'s next answer", "Станет известно после следующего ответа \(who)"), tint: Theme.accent)
                 }
             }

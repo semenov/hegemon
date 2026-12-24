@@ -124,18 +124,18 @@ func TestOpenCodeChatTasks(t *testing.T) {
 func TestGoLimitOfTasks(t *testing.T) {
 	emptyState(t)
 	withGo(t, 0.4, 0.2, 0.1)
-	if _, hit := limitOf(engineOpenCode); hit {
+	if _, hit := limitOf("go:x"); hit {
 		t.Error("nothing is used up")
 	}
 	weekly := time.Now().Add(2 * time.Hour)
 	goUsedUp(weekly) // as an answer says, before the limits do
-	if until, hit := limitOf(engineOpenCode); !hit || until.Unix() != weekly.Unix() {
+	if until, hit := limitOf("go:x"); !hit || until.Unix() != weekly.Unix() {
 		t.Errorf("%v %v", until, hit)
 	}
 	if w := currentGo().Windows; w[0].Used != 0.4 || w[1].Used != 1 {
 		t.Errorf("%+v", w)
 	}
-	if _, hit := limitOf(engineCodex); hit {
+	if _, hit := limitOf("cx:x"); hit {
 		t.Error("Codex's limit is its own")
 	}
 	if !limitError.MatchString("The weekly OpenCode Go limit is used up") {

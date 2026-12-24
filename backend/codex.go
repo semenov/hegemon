@@ -837,6 +837,7 @@ type codexWindow struct {
 	Used    float64 `json:"used"` // 0...1
 	Minutes int     `json:"minutes,omitempty"`
 	Resets  int64   `json:"resets,omitempty"` // unix seconds
+	Group   string  `json:"group,omitempty"`  // Antigravity's: whose models it counts (agGroup)
 }
 
 type cxLimits struct {

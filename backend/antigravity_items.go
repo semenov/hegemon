@@ -243,6 +243,19 @@ func (u *agUpdate) tool() (string, map[string]any) {
 	case strings.Contains(u.Name, "subagent") || strings.Contains(u.Name, "invoke_agent"):
 		return "Task", map[string]any{"description": clip(oneLine(cmp.Or(u.arg("toolSummary", "TaskName"), u.Title)), 80), "prompt": u.arg("Prompt", "Task", "prompt")}
 	}
+	if steps, ok := u.Input["steps"].([]any); ok && u.Name == "update_steps" { // Carbon keeps such a list
+		todos := []map[string]any{}
+		for _, s := range steps {
+			if s, ok := s.(map[string]any); ok {
+				status, _ := s["status"].(string)
+				if status == "done" {
+					status = "completed"
+				}
+				todos = append(todos, map[string]any{"content": s["title"], "status": status})
+			}
+		}
+		return "TodoWrite", map[string]any{"todos": todos}
+	}
 	in := map[string]any{}
 	for k, v := range u.Input {
 		in[k] = v
@@ -702,7 +715,7 @@ func (c *Chat) agOver(failed string, stopped bool) {
 		turn.DurationMS = time.Since(*c.state.TurnStart).Milliseconds()
 	}
 	if failed == agLimitText {
-		if until, hit := limitOf(engineAntigravity); hit {
+		if until, hit := limitOf(c.meta.Model); hit {
 			turn.Until = until.Unix()
 		}
 	}

@@ -14,6 +14,7 @@ package main
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
@@ -25,6 +26,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -614,6 +616,7 @@ var (
 	agModelsList []modelInfo
 	agLimitsNow  *codexLimits
 	agDue        *time.Timer
+	agAsked      time.Time // when the models and limits were last asked for
 )
 
 // agHalted: what the last turn said the user has to see to (no login, Google has closed it to them). Its
@@ -678,13 +681,49 @@ func parseAgyModels(out string) []modelInfo {
 	return ms
 }
 
-// parseAgyUsage reads `agy usage --json`; asking takes nothing of the limits.
+// Antigravity counts Gemini's models and the others it has (Claude, GPT) apart, each with limits of its own.
+const (
+	agGemini = "gemini"
+	agOthers = "others"
+)
+
+func agGroup(model string) string {
+	if model == "" || strings.HasPrefix(strings.TrimPrefix(model, agPrefix), "gemini") {
+		return agGemini
+	}
+	return agOthers
+}
+
+// agWindows are the limits the model goes by.
+func agWindows(model string) (ws []codexWindow) {
+	if l := currentAntigravityLimits(); l != nil {
+		for _, w := range l.Windows {
+			if cmp.Or(w.Group, agGemini) == agGroup(model) {
+				ws = append(ws, w)
+			}
+		}
+	}
+	return ws
+}
+
+// agRoom: there's plenty left of the model's limits.
+func agRoom(model string) bool {
+	ws := agWindows(model)
+	return len(ws) > 0 && !slices.ContainsFunc(ws, func(w codexWindow) bool {
+		return w.Used > 0.9 && time.Unix(w.Resets, 0).After(time.Now())
+	})
+}
+
+// parseAgyUsage reads `agy usage --json`; asking takes nothing of the limits. Gemini's come first, the shorter
+// window before the longer.
 func parseAgyUsage(data []byte) *codexLimits {
 	var r struct {
 		Command struct {
 			Data struct {
 				Groups []struct {
+					Name    string `json:"name"`
 					Buckets []struct {
+						ID     string    `json:"id"`
 						Window string    `json:"window"`
 						Left   *float64  `json:"remaining_fraction"`
 						Resets time.Time `json:"reset_time"`
@@ -702,7 +741,10 @@ func parseAgyUsage(data []byte) *codexLimits {
 			if b.Left == nil {
 				continue
 			}
-			w := codexWindow{Used: min(1, max(0, 1-*b.Left)), Minutes: 7 * 24 * 60}
+			w := codexWindow{Used: min(1, max(0, 1-*b.Left)), Minutes: 7 * 24 * 60, Group: agOthers}
+			if strings.HasPrefix(b.ID, "gemini") || strings.HasPrefix(g.Name, "Gemini") {
+				w.Group = agGemini
+			}
 			switch name := strings.ToLower(b.Window); { // the free plan has the week alone, the paid ones 5 hours too
 			case strings.Contains(name, "hour"), strings.HasSuffix(name, "h"):
 				w.Minutes = 5 * 60
@@ -720,6 +762,9 @@ func parseAgyUsage(data []byte) *codexLimits {
 	if len(l.Windows) == 0 {
 		return nil
 	}
+	slices.SortStableFunc(l.Windows, func(a, b codexWindow) int {
+		return cmp.Or(cmp.Compare(a.Group, b.Group), cmp.Compare(a.Minutes, b.Minutes))
+	})
 	return l
 }
 
@@ -758,30 +803,50 @@ func agLimitsSoon() {
 	})
 }
 
+// refreshAntigravity asks for the account's models and limits: a plan bought or ended changes both, and nobody
+// tells us of it.
 func refreshAntigravity() error {
 	if agyBin() == "" {
 		return nil
 	}
+	agMu.Lock()
+	agAsked = time.Now()
+	agMu.Unlock()
 	out, err := agRun("models")
 	if err != nil {
 		return fmt.Errorf("models: %v", err)
 	}
 	if ms := parseAgyModels(string(out)); len(ms) > 0 {
+		was := antigravityModels()
 		agMu.Lock()
 		agModelsList = ms
 		agMu.Unlock()
 		data, _ := json.MarshalIndent(ms, "", "  ")
 		os.WriteFile(agModelsPath(), data, 0o644)
+		if !slices.Equal(was, ms) {
+			go listChanged() // the app asks for the models anew (modelsRev)
+		}
 	}
 	return askAntigravityLimits()
 }
 
 func antigravityLoop() {
 	for {
-		if err := refreshAntigravity(); err != nil {
-			log.Printf("antigravity: %v", err)
-		}
-		time.Sleep(6 * time.Hour)
+		antigravityAnew(time.Minute)
+		time.Sleep(30 * time.Minute)
+	}
+}
+
+// antigravityAnew refreshes them unless that was done just now.
+func antigravityAnew(least time.Duration) {
+	agMu.Lock()
+	recent := time.Since(agAsked) < least
+	agMu.Unlock()
+	if recent {
+		return
+	}
+	if err := refreshAntigravity(); err != nil {
+		log.Printf("antigravity: %v", err)
 	}
 }
 
