@@ -17,11 +17,19 @@ final class TaskScreen: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         Tasks.shot(app, "key-list")
         row.tap()
-        let key = app.staticTexts.matching(identifier: "task.key").firstMatch
+        let key = app.buttons.matching(identifier: "task.key").firstMatch
         XCTAssertTrue(key.waitForExistence(timeout: 5))
         XCTAssertTrue(key.label.hasPrefix("hgm-") && key.label.count == 10, key.label)
         sleep(1)
         Tasks.shot(app, "key-page")
+        // A tap copies it (`simctl pbpaste`), near its edge too, and moves nothing.
+        let was = key.frame, text = app.descendants(matching: .any)["task.text"], place = text.frame
+        key.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)).tap()
+        Tasks.shot(app, "key-copied")
+        XCTAssertEqual(text.frame.minY, place.minY, accuracy: 0.5) // the key's own frame takes in the label over it
+        sleep(2)
+        Tasks.shot(app, "key-copied-after")
+        XCTAssertGreaterThanOrEqual(was.height, 43)
     }
 
     /// What's attached is a paperclip on the card, read aloud in words, and the IDs stay in one column.

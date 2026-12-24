@@ -21,7 +21,7 @@ final class TaskLinks: XCTestCase {
     private func open(_ l: XCUIElement, _ key: String, _ words: String, depth: Int = 1) {
         XCTAssertTrue(l.waitForExistence(timeout: 8), "no link \(key)")
         l.tap()
-        let shown = app.staticTexts.matching(NSPredicate(format: "identifier == 'task.key' AND label == %@", key)).firstMatch
+        let shown = app.buttons.matching(NSPredicate(format: "identifier == 'task.key' AND label == %@", key)).firstMatch
         XCTAssertTrue(shown.waitForExistence(timeout: 8), "\(key) didn't open")
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", words)).firstMatch.waitForExistence(timeout: 5), "not its page")
         sleep(1)

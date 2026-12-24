@@ -67,6 +67,8 @@ struct TaskMeta: View {
     var grip = false
     /// A paperclip if something is attached; the page says it in words.
     var clip = false
+    /// On the task's page a tap on the number copies it; on a card it opens the task, as all of the card.
+    var copies = false
 
     var body: some View {
         HStack(spacing: 5) {
@@ -75,9 +77,11 @@ struct TaskMeta: View {
             if clip, let a = task.attached { paperclip(a) }
             Spacer(minLength: 8)
             if let k = task.key {
-                TaskKey.label(k, size: 12.75).fixedSize()
-                    .accessibilityLabel(k)
-                    .accessibilityIdentifier("task.key")
+                Group {
+                    if copies { CopiedKey(key: k) } else { TaskKey.label(k, size: 12.75).fixedSize() }
+                }
+                .accessibilityLabel(k)
+                .accessibilityIdentifier("task.key")
             }
             if grip {
                 // Press and hold, then drag: the list's own move. Nothing showed it could be done.
@@ -130,6 +134,50 @@ struct TaskMeta: View {
         if let d = task.done.map({ Date(timeIntervalSince1970: $0 / 1000) }) ?? task.date { parts.append(d.short) }
         if task.by == "claude", task.status == .new { parts.append("by Claude") }
         return parts.joined(separator: " · ")
+    }
+}
+
+/// A task's number that a tap copies, "Copied" over it for a moment: as `inline code` does (PlainCopyTextView).
+private struct CopiedKey: View {
+    let key: String
+    /// Counts the taps, so another one keeps the label up.
+    @State private var taps = 0
+    @State private var copied = false
+
+    var body: some View {
+        Button {
+            UIPasteboard.general.string = key
+            Haptics.tap()
+            taps += 1
+            UIAccessibility.post(notification: .announcement, argument: "Copied")
+        } label: {
+            TaskKey.label(key, size: 12.75).fixedSize()
+                .background(Theme.accent.opacity(copied ? 0.35 : 0), in: .rect(cornerRadius: 4))
+                // 44 pt to tap, more of it below: the title is right above, with links of its own.
+                .padding(EdgeInsets(top: 9, leading: 10, bottom: 19, trailing: 10))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(EdgeInsets(top: -9, leading: -10, bottom: -19, trailing: -10))
+        .overlay(alignment: .top) {
+            if copied {
+                Text("Copied").font(.ui(12, .medium)).foregroundStyle(Theme.ground)
+                    .padding(.horizontal, 8).frame(height: 18 * Fonts.scale)
+                    .background(Theme.accent, in: .rect(cornerRadius: 9))
+                    .fixedSize()
+                    .offset(y: -18 * Fonts.scale - 4)
+                    .transition(.opacity)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
+        .task(id: taps) {
+            guard taps > 0 else { return }
+            copied = true
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeOut(duration: 0.3)) { copied = false }
+        }
     }
 }
 

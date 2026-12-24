@@ -408,7 +408,7 @@ private struct TaskDetails: View {
                     LinkedText(title, size: 21, weight: .semibold).foregroundStyle(Theme.text)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                TaskMeta(task: t, later: later(t))
+                TaskMeta(task: t, later: later(t), copies: true)
                 BackgroundNote(task: t)
             }
         }
