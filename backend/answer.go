@@ -63,7 +63,7 @@ func answerPath(id string) string {
 
 // noAnswer: it was passed on, or isn't needed any more.
 func (t *Todo) noAnswer() {
-	t.Answer, t.AnswerWith = "", nil
+	t.Answer, t.AnswerWith, t.AnswerBy = "", nil, ""
 	os.Remove(answerPath(t.ID))
 }
 
@@ -167,6 +167,9 @@ func answerTask(id, todo string, in messageIn) (status int, resp any) {
 		t := &c.todos[i]
 		r := getChat(t.Room)
 		m := messageIn{Text: in.Text, ClientID: in.ClientID, Images: x.Images, secretIDs: slices.Concat(x.Secrets, x.Lent), note: c.aboutTask(todo, userNote)}
+		if in.by != "" {
+			m.note = c.aboutTask(todo, agentNote(in.by, *t))
+		}
 		if with != nil {
 			m.Files = x.files(with.Files)
 		}
@@ -176,7 +179,7 @@ func answerTask(id, todo string, in messageIn) (status int, resp any) {
 		}
 		taken = true
 		t.AnswerID = in.ClientID
-		t.answeredWith(said, with)
+		t.answeredBy(in, said, with)
 		c.todosChanged()
 		return status, resp
 	}
@@ -210,9 +213,19 @@ func answerTask(id, todo string, in messageIn) (status int, resp any) {
 	}
 	t := &c.todos[i]
 	asked := t.asked() // it has its place already
+	if text := in.Text; !t.answered() {
+		t.AnswerBy = in.by
+	} else if t.AnswerBy != in.by { // of two, each has to be told whose it is
+		if in.by != "" {
+			text = "[From another agent, " + in.by + ", not from the user:] " + text
+		} else {
+			t.Answer, text = "[From another agent, "+t.AnswerBy+", not from the user:] "+t.Answer, "[From the user:] "+text
+		}
+		in.Text, t.AnswerBy = text, ""
+	}
 	t.Answer = strings.TrimSpace(t.Answer + "\n\n" + in.Text)
 	t.AnswerWith, t.AnswerID = t.AnswerWith.with(with), in.ClientID
-	t.answeredWith(said, with)
+	t.answeredBy(in, said, with)
 	if t.Skipped != "" {
 		t.Asked = t.Skipped
 	}
@@ -231,6 +244,9 @@ func answerTask(id, todo string, in messageIn) (status int, resp any) {
 func (c *Chat) answerFromChat(t *Todo, text string) (string, error) {
 	id, key, had := t.ID, t.Key, t.AnswerFrom
 	in := messageIn{Text: text}
+	if c.turnBy(nil) != "" { // it goes on from another project's news: these are the chat's words, not the user's
+		in.by, in.who = "the one in this project's chat, which heard from another project", c.name()
+	}
 	var from []string
 	var with Attached
 	for _, w := range c.lastAttached() {
@@ -264,9 +280,14 @@ func (c *Chat) answerFromChat(t *Todo, text string) (string, error) {
 	return "Passed on" + along + ": the session of " + key + " goes on with it in its turn. Leave the work to it.", nil
 }
 
-func (t *Todo) answeredWith(said string, with *Attached) {
-	t.event(evAnswered, said)
-	t.Events[len(t.Events)-1].With = with
+func (t *Todo) answeredBy(in messageIn, said string, with *Attached) {
+	kind := evAnswered
+	if in.by != "" {
+		kind = evPassed
+	}
+	t.event(kind, said)
+	e := &t.Events[len(t.Events)-1]
+	e.With, e.Who = with, in.who
 }
 
 // withAnswer puts the waiting answer into the message that takes the task to its session. back: into the one that

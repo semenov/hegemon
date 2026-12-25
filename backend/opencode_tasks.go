@@ -340,7 +340,7 @@ func (c *Chat) taskReminder(task string) string {
 	if w != nil && w.Dir != "" {
 		text += "\n\n" + w.note()
 	}
-	return text + "\n\nIts rules, whole:\n\n" + inLanguage(rulesFor(t, w, own), settings()) + after(more)
+	return text + after(matterNote(t)) + "\n\nIts rules, whole:\n\n" + inLanguage(rulesFor(t, w, own), settings()) + after(more)
 }
 
 // ocForget takes them out again: the next message brings its own. Caller holds c.mu.
@@ -507,9 +507,12 @@ func (c *Chat) ocRefused(session, req, call, tool string, input any, why string)
 // A word of a command that the shell takes as it is.
 const plainWord = `(?:[\w./:=@,+-]+|'[^']*'|"[^"$` + "`" + `\\]*")`
 
+// One command of ours, or a few in a row ("hegemon task step … && hegemon task ask …").
+const ownTask = `hegemon task(?: ` + plainWord + `)+(?:(?: &&|;) hegemon task(?: ` + plainWord + `)+)*`
+
 var (
-	taskLineRe = regexp.MustCompile(`^hegemon task(?: ` + plainWord + `)+$`)
-	taskHereRe = regexp.MustCompile(`^(hegemon task(?: ` + plainWord + `)+) <<-? ?'(\w+)'$`)
+	taskLineRe = regexp.MustCompile(`^` + ownTask + `$`)
+	taskHereRe = regexp.MustCompile(`^(` + ownTask + `) <<-? ?'(\w+)'$`)
 )
 
 // ownCommand: the command is one of ours about tasks and nothing else, so there's nothing to review. A

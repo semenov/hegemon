@@ -73,3 +73,8 @@ random tag per machine plus a counter (hidden state). Taken: `hgm-` and 6 random
 Also from the user, for what comes later: each project gets a control session (its chat: where the user talks and
 tasks come from), and each task a session of its own; later several at once (worktrees or the like), so a task keeps
 a list of runs, not one session. Projects are mostly one git repository, but a folder may hold several, or none.
+
+## Projects that work for one another (agreed Dec 25)
+
+~~A matter that takes several projects is finished by itself: moved work reports back, a task asks another project's chat, asks for a task there and waits for it.~~ Built Dec 25
+(`docs/projects-list.md`, Work for one another).

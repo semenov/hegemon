@@ -45,6 +45,7 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 | The limit runs out: another agent offered, goes on in one tap (13) | staged, to OpenCode | stand-in | stand-in | stand-in |
 | Project renamed, the conversation goes on | yes | yes | new | yes |
 | Work for another project: offered, moved | yes | new | new | new |
+| Moved work reports back to the chat it came from (18) | yes | yes | yes | yes |
 | A long chat compacts itself between answers; what was agreed, the open question, a message sent meanwhile (15) | yes | yes | yes | yes |
 | Planning: knows what it's for, starts a project | yes | new | new | yes |
 | Settings: language, quick replies, work as tasks, other project | yes | yes | yes | yes (work as tasks off: new) |
@@ -75,6 +76,8 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 | Done by the chat's own model when nobody is named (12) | yes | stand-in | yes; paid: stand-in | stand-in |
 | What a paid task cost; the money runs out | - | - | stand-in (12) | - |
 | Begun by one agent, goes on with another from the same place (13) | yes | yes | yes | yes |
+| Asks another project's chat and goes on with the answer (18) | yes | yes | yes | yes |
+| Asks two other projects for tasks, waits giving its place up, finishes; one notification (18) | yes | yes | yes | yes |
 | Signed out | not checked live | see `docs/engines.md` | see `docs/engines.md` | stand-in |
 
 ## Notes
@@ -105,6 +108,9 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
     From the project's chat with `hegemon task answer` (hgm-vnnr5x): the same code for each, only by unit tests with a stand-in.
 17. hgm-umwx5z, Dec 25: `docs/engines.md`, "Effort". Probe `effort`, low then high (Antigravity: low then medium) in one session, on Haiku, GPT-6 Luna, DeepSeek V4.1 Flash on Go and Gemini Helium; seen in the agents' own data. A task's level: unit tests only.
     OpenCode doesn't say which level is its usual one, so the button doesn't either.
+18. hgm-37gxkd, Dec 25: `docs/projects-list.md`, "Work for one another". Probes `links` and `asks`, once each, on Haiku, GPT-6 Luna, DeepSeek V4.1 Flash on Go and Gemini Helium. Found by them: OpenCode looked at the other project's task with
+    `hegemon task show`, and the server locked itself up for good (fixed, `TestLinksSite`); Antigravity's review stopped `hegemon task step … && hegemon task ask …` in a task that changes nothing, where its sandbox can't be used: a chain of only our
+    task commands is let through now, as one alone was (`ownCommand`, OpenCode's gate too). A failure in the middle, a circle and the limits: only by unit tests with a stand-in.
 
 Besides: **Google keeps Antigravity's conversations** (`docs/engines.md`), and since Planning and moving work are on for it too, `hegemon projects` there tells Google the names and descriptions of the user's projects.
 

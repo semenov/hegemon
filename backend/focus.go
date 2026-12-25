@@ -32,7 +32,9 @@ EOF
 
 (or ` + "`hegemon handoff --new`" + ` for something that belongs to none of them: it makes a new project, named after the task, and its chat). The text goes to that project's chat as the user's message and the agent there starts on it at once, knowing nothing of this conversation. So write it in the user's language: what they want, what was found out and decided here that matters, paths and links, and what's still open. No passwords or keys. Then tell the user in a sentence that it moved, and leave that work to the other chat.
 
-Run this only after the user agreed to it in this chat.`
+Run this only after the user agreed to it in this chat.
+
+` + linksNote
 
 // focusNote brings the above to chats that already go on (promptRev).
 func focusNote(prompt string) string {
@@ -85,6 +87,9 @@ type localRequest struct {
 	Alone    bool `json:"alone,omitempty"`     // task add: nothing that changes files goes beside it
 
 	Engine string `json:"engine,omitempty"` // task add: what does it, "claude", "codex", "opencode" or "antigravity"
+	Agreed string `json:"agreed,omitempty"` // task add: what the user said yes to for the whole matter
+
+	need, needBy string // task add for another project's task: the link, and that project's name (links_say.go)
 }
 
 type localReply struct {
@@ -212,7 +217,7 @@ func handleLocal(r localRequest) (string, error) {
 	if c == nil {
 		return "", errors.New("no such chat")
 	}
-	if r.Text = strings.TrimSpace(r.Text); r.Text == "" && r.Cmd != "parallel" && !slices.Contains([]string{"list", "show", "start", "merge", "land", "take", "leave"}, r.To) {
+	if r.Text = strings.TrimSpace(r.Text); r.Text == "" && r.Cmd != "parallel" && !slices.Contains([]string{"list", "show", "start", "merge", "land", "take", "leave", "wait", "drop"}, r.To) {
 		return "", errors.New("the task is empty")
 	}
 	if c.isRoom() {
@@ -227,6 +232,12 @@ func handleLocal(r localRequest) (string, error) {
 			return of.parallelCommand(r, true)
 		}
 		return of.taskCommand(c, r)
+	}
+	c.mu.Lock()
+	err := c.forAgents(r)
+	c.mu.Unlock()
+	if err != nil {
+		return "", err
 	}
 	switch r.Cmd {
 	case "parallel":
@@ -260,10 +271,14 @@ func handoffTask(c *Chat, r localRequest) (string, error) {
 	c.mu.Lock()
 	from, folder, planning, by := c.name(), c.projectDir(), c.isPlanning(), agentName(c.meta.Engine)
 	c.mu.Unlock()
-	in := messageIn{Text: r.Text, ClientID: newUUID(), From: "Moved from " + from, note: movedNote(from, folder, by)}
+	c.mu.Lock()
+	l := Link{ID: linkName(), Kind: linkHandoff, Created: time.Now().UnixMilli(), From: LinkSide{Chat: c.meta.ID, Project: c.folderKey(), Name: from}, Text: clip(r.Text, 2000)}
+	c.mu.Unlock()
+	in := messageIn{Text: r.Text, ClientID: askItem + l.ID, From: "Moved from " + from, note: movedNote(from, folder, by)}
 	if planning {
 		in.From, in.note = "From "+from, plannedNote
 	}
+	l.Note = in.note
 	if !r.New && r.To == "" {
 		return "", errors.New("which project?")
 	}
@@ -275,6 +290,13 @@ func handoffTask(c *Chat, r localRequest) (string, error) {
 		}
 	}
 
+	addLink(l) // what comes of it goes back (links.go)
+	sent := false
+	defer func() {
+		if !sent {
+			dropLink(l.ID)
+		}
+	}()
 	var status int
 	var resp any
 	id, busy := "", false
@@ -313,7 +335,10 @@ func handoffTask(c *Chat, r localRequest) (string, error) {
 	target = getChat(id)
 	target.mu.Lock()
 	name, agent := target.name(), agentName(target.meta.Engine)
+	side := LinkSide{Chat: id, Project: target.folderKey(), Name: name}
 	target.mu.Unlock()
+	sent = true
+	editLink(l.ID, func(l *Link) { l.To = side })
 	c.mu.Lock()
 	c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "Moved to " + name, Chat: id})
 	c.mu.Unlock()
@@ -322,7 +347,7 @@ func handoffTask(c *Chat, r localRequest) (string, error) {
 	if busy {
 		out = "Moved to " + name + ": " + agent + " there is busy and will take it next."
 	}
-	return out + " The user has a link to that chat here.", nil
+	return out + " The user has a link to that chat here. What comes of it comes here as a message.", nil
 }
 
 func movedNote(from, folder, by string) string {
@@ -341,7 +366,7 @@ func (c *Chat) turnOver(turn *Item, stopped bool) {
 	if turn.Error == "" {
 		c.compactDue = time.Now()
 	}
-	if !stopped && turn.State != "quiet" {
+	if !stopped && turn.State != "quiet" && c.turnBy(turn) != "ask" { // another project's task asked, not the user
 		c.notifyAnswer(turn)
 	}
 	go c.autoStep()

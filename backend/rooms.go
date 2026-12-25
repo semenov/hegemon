@@ -240,6 +240,8 @@ func (c *Chat) tasksText(n int) string {
 		switch {
 		case t.Running:
 			line("being done now"+reads(t)+c.doneBy(t)+c.mergeStage(t.ID)+c.inSessionOf(t.ID), t, "")
+		case t.Relay != "" || t.Parked && !t.asked():
+			line("waits for "+t.waitsFor(), t, "")
 		case t.Skipped != "":
 			line("needs the user", t, theQuestion(t.Skipped))
 		case left >= n:

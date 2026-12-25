@@ -239,6 +239,17 @@ struct TaskEvent: Codable, Equatable, Sendable {
     var text: String?
     /// answered: what came with it.
     var with: Attached?
+    /// The other project, where it's about one (backend/links.go).
+    var who: String?
+}
+
+/// The other end of a link between tasks and chats of projects (backend/links.go).
+struct LinkedTask: Codable, Equatable, Sendable {
+    /// need, wait: a task; ask: a question to a chat; handoff: work moved from one.
+    var kind: String
+    var project: String
+    var key: String?
+    var title: String?
 }
 
 /// Pictures, files and secrets by their number and names (backend/answer.go).
@@ -347,6 +358,15 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
 
     /// The keys of the tasks done in one session with it: small ones like it are taken along (backend/together.go).
     var with: [String]?
+
+    /// Put aside until others' work is there (backend/links.go).
+    var parked: Bool?
+    /// It has asked the task it's done for, and waits for the answer.
+    var relay: String?
+    /// What it waits for, and what goes on after it.
+    var awaits: [LinkedTask]?
+    var next: [LinkedTask]?
+    var isParked: Bool { parked == true && status == .new && go != true && !answered }
 
     var engine: Engine { Engine(model ?? "") }
     /// Who does it, for "Stop …" and the like.

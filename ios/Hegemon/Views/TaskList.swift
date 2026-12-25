@@ -352,8 +352,9 @@ private struct TaskDetails: View {
                         SessionRow(task: t, later: later(t)) { if let toSession { toSession() } else { inSession = true } }
                     }
                     if let keys = t.with, !keys.isEmpty { TogetherTasks(chat: chat, keys: keys) }
+                    LinkedTasks(task: t)
                     if t.status == .needsYou || t.status == .done { worked(t) } else { words(t) }
-                    if t.status == .new, !apart, let on = t.auto, t.go != true, !t.answered { auto(on) }
+                    if t.status == .new, !t.isParked, !apart, let on = t.auto, t.go != true, !t.answered { auto(on) }
                     if let store = chat.store, let m = t.model {
                         if t.limit == true, !apart { limited(t, store) }
                         // One that failed too: its limit or its money may be what's wrong. One being done goes over from where it is.

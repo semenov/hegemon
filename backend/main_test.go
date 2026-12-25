@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 // Tests never write to the real server's state folder: they share one of their own, and a test that
@@ -20,6 +21,7 @@ func TestMain(m *testing.M) {
 		log.Fatal(err)
 	}
 	realStateDir, stateDir = stateDir, dir
+	agLimitsAfter = time.Hour
 	code := m.Run()
 	os.RemoveAll(dir)
 	os.Exit(code)
@@ -41,6 +43,9 @@ func emptyState(t *testing.T) {
 		taskStore.Lock()
 		taskStore.byID = nil
 		taskStore.Unlock()
+		linkStore.Lock()
+		linkStore.byID = nil
+		linkStore.Unlock()
 	}
 	clean()
 	t.Cleanup(clean)

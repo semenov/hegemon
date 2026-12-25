@@ -93,6 +93,17 @@ type Todo struct {
 	By         string    `json:"by,omitempty"`          // "claude", "codex": found on the way; "chat": asked for in the chat
 	Talk       bool      `json:"talk,omitempty"`        // before rooms: a conversation kept for its question
 	Reopened   bool      `json:"reopened,omitempty"`    // the user had more to say after it was done
+
+	// Between projects (links.go): the links it's done for; put aside until others' work is there; the link by which
+	// it asked the one it's done for (the question is in Asked); what the user agreed to; who said Answer, if not the user.
+	For      []string `json:"for,omitempty"`
+	Parked   bool     `json:"parked,omitempty"`
+	Relay    string   `json:"relay,omitempty"`
+	Agreed   string   `json:"agreed,omitempty"`
+	AnswerBy string   `json:"answer_by,omitempty"`
+	// For the app, never saved: what it waits for, and what goes on after it.
+	Awaits []Linked `json:"awaits,omitempty"`
+	Next   []Linked `json:"next,omitempty"`
 }
 
 // todoExtra is what's attached to a task, kept in a file of its own: too big for the app's list.

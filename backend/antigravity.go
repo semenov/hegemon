@@ -859,6 +859,9 @@ func askAntigravityLimits() error {
 	return nil
 }
 
+// Tests put it off: it came in the middle of another one, in a synctest bubble, which ends them all.
+var agLimitsAfter = 5 * time.Second
+
 // agLimitsSoon asks a little after a turn, once for several.
 func agLimitsSoon() {
 	agMu.Lock()
@@ -866,7 +869,7 @@ func agLimitsSoon() {
 	if agDue != nil {
 		agDue.Stop()
 	}
-	agDue = time.AfterFunc(5*time.Second, func() {
+	agDue = time.AfterFunc(agLimitsAfter, func() {
 		if err := askAntigravityLimits(); err != nil {
 			log.Printf("antigravity: %v", err)
 		}

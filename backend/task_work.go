@@ -70,7 +70,7 @@ func (c *Chat) blockTask(i int, question string, failed bool) {
 // unblock lets the task be taken again, and what waits for it. Caller holds c.mu.
 func (c *Chat) unblock(i int) {
 	t := &c.todos[i]
-	t.Skipped, t.Failed, t.Replies = "", false, nil
+	t.Skipped, t.Failed, t.Replies, t.Parked, t.Relay = "", false, nil, false, ""
 	c.releaseWaiting(t.ID)
 }
 
@@ -93,7 +93,7 @@ func (c *Chat) finishTask(id, result string) {
 	if t.Model, t.Effort = c.doer(t); engineOf(t.Model) == "" { // who did it, whatever the chat is on later
 		t.Model = ""
 	}
-	t.Running, t.Skipped, t.Failed, t.Replies = false, "", false, nil
+	t.Running, t.Skipped, t.Failed, t.Replies, t.Parked, t.Relay = false, "", false, nil, false, ""
 	t.noAnswer()
 	t.Result, t.Done = result, time.Now().UnixMilli()
 	t.Group = ""
@@ -125,13 +125,31 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 	case "skip": // sessions started before there was "blocked"
 		how = "blocked"
 	case "done", "blocked", "stop", "step", "add", "leave":
+	case "ask", "need", "answer", "drop", "agreed": // links_say.go
+		return c.linkCommand(r, req)
+	case "wait":
+		r.mu.Lock()
+		id := r.meta.Task
+		r.mu.Unlock()
+		if err := c.mayWait(id, req.Key); err != nil {
+			return "", err
+		}
+		req.Key = ""
 	case "take":
 		return c.takeTasks(r, strings.Fields(req.Key))
 	case "show":
 		c.mu.Lock()
-		defer c.mu.Unlock()
-		if t := c.findTask(req.Key); t != nil {
-			return showTask(t), nil
+		t := c.findTask(req.Key)
+		text := ""
+		if t != nil {
+			text = showTask(t)
+		}
+		c.mu.Unlock()
+		if t != nil {
+			return text, nil
+		}
+		for _, f := range findTask(req.Key) { // another project's, which it waits for; it locks each chat in turn
+			return "In " + f.Project + ", to read only.\n" + showTask(&f.Todo), nil
 		}
 		return "", fmt.Errorf("no task %q in this project (`hegemon task list`)", req.Key)
 	case "list": // two at once found the same bug, and each added a task for it
@@ -147,7 +165,7 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 		}
 		return c.landTask(id)
 	default:
-		return "", errors.New("in a task's own session there are only take, leave, merge, land, done, blocked, stop, step, add, show and list")
+		return "", errors.New("in a task's own session there are only take, leave, merge, land, done, blocked, stop, step, add, show, list, and for other projects ask, need, wait, answer, drop and agreed")
 	}
 	r.mu.Lock()
 	id, bg := r.meta.Task, len(r.state.Background)
@@ -190,7 +208,7 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 			return "", fmt.Errorf("the task isn't in %s yet: %v. Commit, then hegemon task merge, then hegemon task land; then report", w.Base, err)
 		}
 	}
-	if copied && how == "blocked" && last {
+	if copied && (how == "blocked" || how == "wait") && last {
 		if op, dir := w.underWay(); op != "" {
 			return "", fmt.Errorf("a %s is under way in %s: finish it or undo it (git %s --abort), then report", op, dir, op)
 		}
@@ -201,6 +219,11 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 			return "", fmt.Errorf("%s has commits that aren't in %s: merge what's finished, and bring the unfinished to %s; then report", w.Branch, w.Base, t.Key)
 		}
 	}
+	if how == "done" {
+		if err := unmet(id); err != nil {
+			return "", err
+		}
+	}
 	if how == "stop" && t.ReadOnly {
 		return "", errors.New("this task changes nothing in the project, so it can't stop the others: report it as done or blocked, and say in the report what's broken")
 	}
@@ -208,6 +231,8 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 		if !asksClearly(req.Text) {
 			return "", errors.New("the user sees no question to answer. End the report with one concrete question, a short paragraph of its own with a question mark, clear without the rest of the text; after it, if short answers will do, only the list of them (- → ...)")
 		}
+	}
+	if how == "blocked" || how == "wait" {
 		// The next task would be built on this one's unfinished work.
 		if bad := t.offBranch(dir); bad != "" {
 			return "", fmt.Errorf("the next task starts in this folder, and %s; then report", bad)
@@ -250,6 +275,9 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 		c.passLeadTo(r, id) // it's said by the one named
 	}
 	c.setJob(id, func(j *Job) { j.Report, j.Said = how, clipReport(req.Text, maxReport) })
+	if how == "wait" {
+		return "Noted. End your turn now with one short sentence: this session goes on by itself when there's news.", nil
+	}
 	return "Noted. End your turn now with one short sentence.", nil
 }
 
@@ -317,6 +345,7 @@ func (c *Chat) chatCommand(req localRequest) (string, error) {
 		return showTask(t), nil
 	}
 	id, key := t.ID, t.Key
+	c.linkMoved(t)
 	if req.To == "answer" {
 		return c.answerFromChat(t, req.Text)
 	}
@@ -353,7 +382,10 @@ func (c *Chat) claudeAdds(req localRequest, by string) (string, error) {
 	if found && n >= maxClaudeTasks {
 		return "", fmt.Errorf("%d tasks you added are waiting already: mention this one in your report instead", n)
 	}
-	t := Todo{ID: newUUID(), Text: req.Text, Title: taskTitle(req.Title), Created: time.Now().UnixMilli(), By: by, Auto: !req.Hold, ReadOnly: req.ReadOnly, Alone: req.Alone && !req.ReadOnly}
+	t := Todo{ID: newUUID(), Text: req.Text, Title: taskTitle(req.Title), Created: time.Now().UnixMilli(), By: by, Auto: !req.Hold, ReadOnly: req.ReadOnly, Alone: req.Alone && !req.ReadOnly, Agreed: clip(req.Agreed, 2000)}
+	if req.need != "" {
+		t.For = []string{req.need}
+	}
 	at := len(c.todos)
 	switch engine := req.Engine; { // named; else it goes by the chat's model (modelFor)
 	case engine == agentClaude:
@@ -405,9 +437,17 @@ func (c *Chat) claudeAdds(req localRequest, by string) (string, error) {
 		}
 	}
 	t.event(evAdded, by)
+	t.Events[0].Who = req.needBy
+	if t.Agreed != "" {
+		t.event(evAgreed, t.Agreed)
+	}
 	c.todos = slices.Insert(c.todos, at, t)
 	c.askedFirst("")
 	c.saveTasks() // gives it its key
+	if by == "chat" {
+		c.linkMoved(&c.todos[c.todoAt(t.ID)])
+		c.saveTasks()
+	}
 	t = c.todos[c.todoAt(t.ID)]
 	card := c.withDoer(t).short()
 	c.put(&Item{ID: "task-" + t.ID, Kind: "task", Todo: &card})
@@ -550,12 +590,15 @@ func (c *Chat) notifyTask(how string, t Todo, text, textRu string) {
 
 const taskUsage = `usage, the text on standard input:
   hegemon task add --title "<title>" [--read-only] [--alone] [--after <task>] [--by-hand] [--claude | --codex | --opencode | --antigravity]
+    [--agreed "<what the user said yes to>"]
   hegemon task list
   in the project's chat: hegemon task show <task>; hegemon task edit <task> [--title "<title>"], the whole new text;
     hegemon task answer <task>; hegemon task start <task>
   in a task's own session: hegemon task done, blocked or stop [<task>]; hegemon task step [<task>] "<text>";
     hegemon task take <task>..., before the work begins, to do others along with it; hegemon task leave <task>;
-    in a copy of the project: hegemon task merge, then hegemon task land`
+    in a copy of the project: hegemon task merge, then hegemon task land;
+    other projects: hegemon task ask [<project>]; hegemon task need <project> --title "<title>" [--read-only]; hegemon task wait [<task>];
+    hegemon task answer <task>; hegemon task drop <task>; hegemon task agreed`
 
 func isKey(s string) bool { return keyRe.FindString(s) == s && s != "" }
 
@@ -575,16 +618,37 @@ func cmdTask(args []string) error {
 		r.Key, r.Text, stdin = strings.ToLower(args[0]), strings.Join(args[1:], " "), false
 	case r.To == "take" && len(args) > 0:
 		r.Key, stdin = strings.Join(args, " "), false
-	case r.To == "leave" && len(args) == 1:
+	case (r.To == "leave" || r.To == "drop" || r.To == "wait") && len(args) == 1:
 		r.Key, stdin = args[0], false
 	case (r.To == "done" || r.To == "blocked" || r.To == "stop") && len(args) == 1:
 		r.Key = args[0]
 	case r.To == "step" && len(args) > 0:
 		r.Text, stdin = strings.Join(args, " "), false
-	case (r.To == "list" || r.To == "merge" || r.To == "land") && len(args) == 0:
+	case (r.To == "list" || r.To == "merge" || r.To == "land" || r.To == "wait") && len(args) == 0:
 		stdin = false
 	case (r.To == "start" || r.To == "show") && len(args) == 1:
 		r.Key, stdin = args[0], false
+	case r.To == "ask" && len(args) < 2:
+		if len(args) == 1 {
+			r.Key = args[0]
+		}
+	case r.To == "need" && len(args) > 0:
+		for ; len(args) > 0; args = args[1:] {
+			if args[0] == "--read-only" {
+				r.ReadOnly = true
+			} else if args[0] == "--title" && len(args) > 1 {
+				r.Title, args = args[1], args[1:]
+			} else if title, ok := strings.CutPrefix(args[0], "--title="); ok {
+				r.Title = title
+			} else if r.Key == "" && !strings.HasPrefix(args[0], "-") {
+				r.Key = args[0]
+			} else {
+				return errors.New(taskUsage)
+			}
+		}
+		if r.Key == "" {
+			return errors.New(taskUsage)
+		}
 	case r.To == "answer" && len(args) == 1:
 		r.Key = args[0]
 	case r.To == "edit" && len(args) > 0:
@@ -610,13 +674,17 @@ func cmdTask(args []string) error {
 				r.Title, args = args[1], args[1:]
 			} else if title, ok := strings.CutPrefix(args[0], "--title="); ok {
 				r.Title = title
+			} else if args[0] == "--agreed" && len(args) > 1 {
+				r.Agreed, args = args[1], args[1:]
+			} else if agreed, ok := strings.CutPrefix(args[0], "--agreed="); ok {
+				r.Agreed = agreed
 			} else if args[0] == "--after" && len(args) > 1 {
 				r.Key, args = args[1], args[1:]
 			} else {
 				return errors.New(taskUsage)
 			}
 		}
-	case len(args) > 0 || r.To == "take" || r.To == "leave" || r.To == "step" || r.To == "start" || r.To == "answer" || r.To == "show" || r.To == "edit":
+	case len(args) > 0 || r.To == "drop" || r.To == "take" || r.To == "leave" || r.To == "step" || r.To == "start" || r.To == "answer" || r.To == "show" || r.To == "edit":
 		return errors.New(taskUsage)
 	}
 	if stdin {
@@ -688,5 +756,9 @@ func (t Todo) short() Todo {
 	t.Steps = t.Steps[max(0, len(t.Steps)-1):]
 	t.Events, t.Runs, t.Session, t.Brief, t.Thumb, t.Asked = nil, nil, nil, "", "", ""
 	t.Work = nil
+	if t.Awaits == nil && t.Next == nil {
+		t.Awaits, t.Next = t.linked()
+	}
+	t.For, t.Agreed = nil, ""
 	return t
 }

@@ -120,7 +120,7 @@ func (c *Chat) pick(aside bool, ok func(Todo) bool) int {
 func (c *Chat) first(aside bool, ok func(Todo) bool) int {
 	free := func(i int) bool {
 		t := c.todos[i]
-		return t.Skipped == "" && t.Waits == "" && !t.Running && t.aside() == aside && !c.held(i)
+		return t.Skipped == "" && t.Waits == "" && (!t.Parked || t.asked()) && !t.Running && t.aside() == aside && !c.held(i)
 	}
 	for i, t := range c.todos {
 		if t.asked() && free(i) {
@@ -148,7 +148,7 @@ func (c *Chat) held(i int) bool {
 			continue
 		}
 		same := t.Room != "" && o.Room == t.Room
-		if o.Running && (same || t.After == o.ID) || same && j < i && o.Skipped == "" && !t.asked() {
+		if o.Running && (same || t.After == o.ID) || same && j < i && o.Skipped == "" && !o.Parked && !t.asked() {
 			return true
 		}
 	}
@@ -410,6 +410,7 @@ EOF
 - Decide ordinary things yourself, the way the project's notes and code suggest, and name what you assumed in the report. No questions and no quick replies in your messages.
 - Log the main steps as you take them, a few per task, a short line each, in the user's language: hegemon task step "<what is done or found>"
 - The task is blocked if it can't be finished without the user: it needs anything paid, a password or access you don't have, or a choice where a wrong guess would waste the whole work. Then first finish everything that doesn't depend on their answer. When the user answers, you go on in this same session. The user's standing rules hold as always.
+` + linksPrompt + `
 - Wait for your background commands; they wake you when they end.
 - What came of it is your report: put all that was found in it, with files and lines where they matter. What later sessions should know belongs in the project's notes: if it's worth that, name it in the task you add, or in the report.
 - Last, exactly one of these, in the user's language. They read it on a phone, in the task and in a notification: the first sentence says the main thing.

@@ -88,7 +88,7 @@ struct SessionRow: View {
             : task.merge == "waits" ? tr("Waits for another task to merge", "Ждёт слияния другой задачи") : tr("Waits for background work", "Ждёт фоновую работу")
         case .needsYou: task.failed == true ? tr("Stopped", "Остановлена") : tr("Waits for your answer", "Ждёт вашего ответа")
         case .done: tr("Finished", "Закончена")
-        case .new: tr("Goes on in its turn", "Продолжится в свою очередь")
+        case .new: task.isParked ? task.waitsFor ?? tr("Waits", "Ждёт") : tr("Goes on in its turn", "Продолжится в свою очередь")
         }
     }
 

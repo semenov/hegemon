@@ -104,7 +104,7 @@ func main() {
                      --new [name]: to a new project, named after the task if you don't
   hegemon task       in a chat: add (on stdin), show, edit, answer, start, list; in a task's own session, on
                      that task: done, blocked or stop, with why (on stdin), step "<what>", add,
-                     and in a copy of the project merge and land
+                     and in a copy of the project merge and land; with other projects ask, need, wait
   hegemon parallel   in a chat: how many tasks go at once in this project, and its rules for them
   hegemon use        <name> -- <command>: runs it once nobody else uses that thing
   hegemon push-test  send a test notification to the paired phones`)

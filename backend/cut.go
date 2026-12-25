@@ -58,7 +58,7 @@ func (c *Chat) underWay() Cut {
 	cut := Cut{At: time.Now().UnixMilli()}
 	for _, id := range c.queued {
 		// In a task's conversation the queue says its own words again; the user's are only here.
-		if it := c.item(id); it != nil && (!c.isRoom() || it.From == "") {
+		if it := c.item(id); it != nil && (!c.isRoom() || it.From == "" || linkItem(id)) {
 			cut.Queued = append(cut.Queued, id)
 		}
 	}
@@ -192,12 +192,12 @@ func (c *Chat) goOn() {
 	c.meta.Cut = nil
 	old := time.Since(time.UnixMilli(cut.At)) > cutFresh
 	var again []messageIn
-	if !old && !(c.isRoom() && !c.meta.Started) { // a task not begun begins anew, by the queue
+	if !(c.isRoom() && !c.meta.Started) { // a task not begun begins anew, by the queue
 		if !c.meta.Started && c.meta.Engine == "" {
 			c.meta.Session = newUUID() // Claude may have made a file for that one, and wouldn't start it again
 		}
 		for _, id := range cut.Queued {
-			if it := c.item(id); it != nil {
+			if it := c.item(id); it != nil && (!old || linkItem(id)) { // what other agents wait for goes on all the same
 				again = append(again, c.sentAgain(it))
 				c.del(id)
 			}
@@ -208,7 +208,7 @@ func (c *Chat) goOn() {
 	}
 	c.writeLocked() // whatever comes of it, it isn't tried twice
 	c.mu.Unlock()
-	if old {
+	if old && len(again) == 0 {
 		return
 	}
 	if len(again) == 0 {
@@ -222,10 +222,10 @@ func (c *Chat) goOn() {
 	}
 	log.Printf("chat %s: going on (cut off: %v, messages to send again: %d, in the background: %d)", c.meta.ID[:8], cut.Turn, len(cut.Queued), len(cut.Background))
 	for i, in := range again {
-		if i == 0 && !strings.HasPrefix(strings.TrimSpace(in.Text), "/") {
-			in.note = cut.note(room)
+		if i == 0 && !old && !strings.HasPrefix(strings.TrimSpace(in.Text), "/") {
+			in.note = strings.TrimSpace(cut.note(room) + "\n\n" + in.note)
 		}
-		if room {
+		if room && in.note == "" || room && !linkItem("u-"+in.ClientID) {
 			in.note = strings.TrimSpace(in.note + "\n\n" + userNote)
 		}
 		if status, resp := c.send(in); status != 200 {
@@ -246,7 +246,7 @@ func (c *Chat) takeCut(in *messageIn) {
 
 // sentAgain is the message as it came, from what the chat keeps of it. Caller holds c.mu.
 func (c *Chat) sentAgain(it *Item) messageIn {
-	in := messageIn{Text: it.Text, ClientID: strings.TrimPrefix(it.ID, "u-"), From: it.From, secretIDs: it.Secrets}
+	in := messageIn{Text: it.Text, ClientID: strings.TrimPrefix(it.ID, "u-"), From: it.From, secretIDs: it.Secrets, note: linkNote(it.ID)}
 	for n, thumb := range it.Images {
 		data, err := os.ReadFile(imagePath(c.meta.ID, it.ID, n))
 		if err != nil {

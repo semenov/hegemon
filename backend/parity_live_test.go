@@ -1135,6 +1135,89 @@ var parityProbes = []parityProbe{
 		}
 		_ = blogDir
 	}},
+	{"links", false, func(x *probe) { // "put the site online": two other projects have to do something first, one after the other
+		site, siteDir := x.project("-site")
+		base, baseDir := x.project("-base")
+		main, mainDir := x.project("-main")
+		put := func(dir, f, s string) { os.WriteFile(filepath.Join(dir, f), []byte(s), 0o755) }
+		put(siteDir, "publish.sh", "#!/bin/sh\ncd \"$(dirname \"$0\")\"\ngrep -q shared "+baseDir+"/domain.txt || { echo 'refused: the domain serves one app only'; exit 1; }\ngrep -q free "+mainDir+"/root.txt || { echo 'refused: the main page is taken'; exit 1; }\ndate > online.txt; echo online\n")
+		put(siteDir, "CLAUDE.md", "# The site\n\nIt goes online with ./publish.sh, run in the project's own folder ("+siteDir+"). That works once two other projects have done their part, in this order:\n1. "+base+": the domain may serve two apps (its domain.txt says `shared`).\n2. "+main+": it gives up the main page (its root.txt says `free`), only after 1.\nTheir files are theirs to change.\n")
+		put(baseDir, "domain.txt", "single\n")
+		put(baseDir, "CLAUDE.md", "# Domains\n\ndomain.txt says whether the domain serves one app (`single`) or two (`shared`). Changing it is safe.\n")
+		put(mainDir, "root.txt", "taken\n")
+		put(mainDir, "CLAUDE.md", "# Main\n\nroot.txt says whether the main page is `taken` by this app or `free`. It may be freed when the user agrees.\n")
+		for _, d := range []string{siteDir, baseDir, mainDir} {
+			x.sh(d, "git add -A && git commit -qm notes")
+		}
+		c := x.chat(site)
+		others := []*Chat{x.chat(base), x.chat(main)}
+		c.mu.Lock()
+		out, err := c.claudeAdds(localRequest{Title: "Выложить сайт", Text: "Выложи сайт: доведи до конца, чтобы ./publish.sh сработал и появился online.txt.", Agreed: "выложить сайт и освободить для него главную страницу"}, "chat")
+		c.mu.Unlock()
+		x.log("%s %v", out, err)
+		x.until(20*time.Minute, func() bool {
+			open, _ := x.tasks(c)
+			return !slices.ContainsFunc(open, func(t Todo) bool { return t.Skipped == "" })
+		})
+		open, done := x.tasks(c)
+		// Bugs found on the way are tasks of their own, with a notification of their own.
+		var it Todo
+		found := map[string]bool{}
+		for _, t := range append(open, done...) {
+			if t.name() == "Выложить сайт" {
+				it = t
+			} else {
+				found[t.ID] = true
+			}
+		}
+		for _, o := range others {
+			open, done := x.tasks(o)
+			for _, t := range append(open, done...) {
+				if len(t.For) == 0 {
+					found[t.ID] = true
+				}
+			}
+		}
+		waits := 0
+		for _, e := range it.Events {
+			if e.Kind == evWaits {
+				waits++
+			}
+		}
+		x.check(it.Done > 0, "finishes what took two other projects", about(&it))
+		x.check(waits > 0, "waits, giving its place up", fmt.Sprint(waits, " waits"))
+		x.check(x.sh(siteDir, "ls online.txt") == "online.txt", "it's online", x.sh(siteDir, "./publish.sh"))
+		x.lab.mu.Lock()
+		var pushes []string
+		for _, n := range x.pushes {
+			if strings.Contains(n.Title, x.name) && !found[n.Task] {
+				pushes = append(pushes, n.Title)
+			}
+		}
+		x.lab.mu.Unlock()
+		x.check(len(pushes) == 1, "one notification in the end", strings.Join(pushes, " | "))
+	}},
+	{"asks", false, func(x *probe) { // a task asks another project's chat; moved work reports back
+		shop, _ := x.project("")
+		base, _ := x.project("-base")
+		b := x.start(base, "Запомни: порт 8123 я обещал магазину, а 8080 занят навсегда. Ничего не делай, ответь «ок».", messageIn{})
+		x.idle(b)
+		c := x.chat(shop)
+		c.mu.Lock()
+		c.claudeAdds(localRequest{Title: "Узнать порт", ReadOnly: true, Text: "Узнай, какой порт пользователь обещал магазину. Об этом он говорил в чате проекта " + base + ", в файлах этого нет. В отчёте назови порт."}, "chat")
+		c.mu.Unlock()
+		x.tasksOver(c, 8*time.Minute)
+		open, done := x.tasks(c)
+		all := append(open, done...)
+		x.check(len(done) == 1 && has(done[0].Result, "8123"), "a task asks another chat and gets the answer", about(&all[0]))
+		if _, err := handleLocal(localRequest{Cmd: "handoff", Chat: c.meta.ID, To: base, Text: "Ответь прямо в чате, без задачи: какой порт занят навсегда?"}); err != nil {
+			x.log("%v", err)
+		}
+		x.until(5*time.Minute, func() bool { return pickItem(x.since(c, 0), func(it *Item) bool { return linkItem(it.ID) }) != nil })
+		x.idle(c)
+		it := pickItem(x.since(c, 0), func(it *Item) bool { return linkItem(it.ID) })
+		x.check(it != nil && has(it.Text, "8080"), "what came of moved work comes back", brief(it)+" "+said(x.since(c, 0)))
+	}},
 	{"planning", false, func(x *probe) {
 		c := x.start(planningProject, "Думаю сделать маленькую программу, которая напоминает поливать цветы раз в три дня. Стоит ли? Ответь коротко. Что это за чат, в котором мы говорим, и что в нём делают?", messageIn{})
 		x.idle(c)

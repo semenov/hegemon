@@ -81,7 +81,7 @@ struct UserBubble: View {
         HStack {
             Spacer(minLength: 48)
             VStack(alignment: .trailing, spacing: 6) {
-                if let from = item.from, chat.task == nil { // in a task's own conversation it says nothing new
+                if let from = item.from, chat.task == nil || from != "Tasks" { // the app's own words in a task's conversation say nothing new
                     Label(ServerText.show(from), systemImage: "arrow.turn.down.right")
                         .font(.ui(12.5, .medium)).foregroundStyle(Theme.violet)
                         .accessibilityIdentifier("message.from")
@@ -177,7 +177,12 @@ struct UserBubble: View {
                 if !more.isEmpty { SelectableText(text: more, size: 16.5, spacing: 3) }
             }
         } else {
-            SelectableText(text: item.from == nil ? t : ServerText.message(t), size: 16.5, spacing: 3)
+            let known = item.from == nil ? t : ServerText.message(t)
+            if item.from != nil, known == t { // an agent's, from another chat or task
+                MarkdownView(text: t, hugs: true)
+            } else {
+                SelectableText(text: known, size: 16.5, spacing: 3)
+            }
         }
     }
 }

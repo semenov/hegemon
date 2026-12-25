@@ -27,7 +27,7 @@ var ruVerbs = map[string]string{
 	"Run test": "Запуск теста", kindTests: "Запуск тестов", "Read": "Чтение", "Read files": "Чтение файлов", "Write": "Запись", "Write a file": "Запись файла",
 	"Search": "Поиск", kindSearch: "Поиск в", kindBuild: "Сборка", "Git commit": "Коммит", "Push to git": "Отправка в git", "Check git status": "Проверка состояния git",
 	"Look at git history": "Просмотр истории git", "Look at changes": "Просмотр изменений", "Log a step": "Запись шага", "Report on the task": "Отчёт о задаче",
-	"Add a task": "Новая задача", "Look at the tasks": "Просмотр задач", "Move the task to another chat": "Перенос задачи в другой чат", "Start a new session": "Новая сессия",
+	"Add a task": "Новая задача", "Look at the tasks": "Просмотр задач", "Ask another chat": "Вопрос другому чату", "Ask another project for a task": "Задача для другого проекта", "Wait for another task": "Ожидание другой задачи", "Answer a task": "Ответ задаче", "Note what was agreed": "Запись, на что есть согласие", "Move the task to another chat": "Перенос задачи в другой чат", "Start a new session": "Новая сессия",
 	"List the projects": "Список проектов", "Use a secret": "Использование секрета", "Call": "Запрос к", "Download from": "Загрузка с", "Make a web request": "Веб-запрос",
 	"Manage Python packages": "Управление пакетами Python", "Run UI test": "Запуск UI-теста", "Run the app's tests": "Запуск тестов приложения",
 	"Check the Xcode project": "Проверка проекта Xcode", "Build the app": "Сборка приложения", "Install the app on the device": "Установка приложения на устройство",

@@ -376,12 +376,14 @@ func (c *Chat) stepJob(id string) {
 	}
 	now := c.withDoer(c.todos[i])
 	r := getChat(now.Room)
+	cut := false
 	var hangs []BgTask // still running, and nothing heard of it for long
 	if r == nil {      // none yet, or its file is gone
 		j.Sent = false
 	} else {
 		r.mu.Lock()
 		busy, bg, last := r.busy() || len(r.queued) > 0, r.state.Background, r.lastUse
+		cut = r.meta.Cut != nil
 		if !r.meta.Started {
 			j.Sent = false
 		}
@@ -408,7 +410,7 @@ func (c *Chat) stepJob(id string) {
 				c.releaseTask(o)
 			}
 		}
-		c.taskOver(j, map[string]string{"done": "done"}[j.Report], j.Said)
+		c.taskOver(j, map[string]string{"done": "done", "wait": "wait"}[j.Report], j.Said)
 		if j.Report == "stop" {
 			c.autoStop(now.by() + " stopped the tasks: " + j.Said)
 		}
@@ -435,6 +437,7 @@ func (c *Chat) stepJob(id string) {
 		if status, resp := r.send(messageIn{Text: "It's your turn to merge.", From: "Tasks", note: "<hegemon-note>\nThis message is from the app. " + mergeText(w) + "\n</hegemon-note>"}); status != 200 {
 			c.sendFailed(id, status, resp)
 		}
+	case j.Err == "" && (!j.Cut || !cut) && c.expects(id): // an answer from another chat, in minutes: it keeps its place
 	case len(hangs) > 0:
 		c.setJob(id, func(j *Job) { j.Checks++ })
 		unlock()
@@ -682,9 +685,24 @@ func (c *Chat) startTask(id string) {
 			in.note += "\n\n<hegemon-note>\nIt's this task's turn to merge, and nobody else can until you report. " + mergeText(*w) + "\n</hegemon-note>"
 		}
 	}
+	got, any := takeNews(id) // what it waited for, or what came while it lay
+	if any {
+		if back && !now.answered() && !now.Changed {
+			in.Text, in.From = got.text, got.from
+			in.note = strings.TrimSpace(in.note + "\n\n" + got.note)
+		} else if !strings.HasPrefix(in.Text, "/") {
+			in.note = strings.TrimSpace(in.note + "\n\n" + strings.Replace(got.note, "\n</hegemon-note>", "\n\nWhat they wrote:\n"+got.text+"\n</hegemon-note>", 1))
+		} else {
+			any = false
+		}
+	}
 	if status, resp := r.send(in); status != 200 {
 		c.sendFailed(id, status, resp)
 		return
+	}
+	if any {
+		got.told()
+		c.heard(id, got)
 	}
 	r.mu.Lock()
 	session := r.session() // Codex gives a new one its name only now
@@ -747,7 +765,7 @@ func (c *Chat) taskOver(j Job, how, text string) {
 	}
 	t := c.todos[i]
 	w := j.place(c.mainDir(), t.branch())
-	if how == "" && !stop && t.Group != "" { // asked, it goes on by itself, on a branch of its own
+	if (how == "" || how == "wait") && !stop && t.Group != "" { // asked, it goes on by itself, on a branch of its own
 		c.todos[i].Group = ""
 		if j.Copy > 0 && alone {
 			keepBranch(w, t.Key)
@@ -755,15 +773,28 @@ func (c *Chat) taskOver(j Job, how, text string) {
 	}
 	log.Printf("chat %s: task %s: %s", c.meta.ID[:8], t.Key, map[bool]string{true: "needs the user", false: how}[how == ""])
 	if how == "done" {
+		mute := len(neededBy(t.ID)) > 0
 		c.finishTask(t.ID, text)
 		if j.Copy > 0 && alone {
 			tidyCopy(w)
 		}
-		c.notifyTask("done", t, text, text)
+		if !mute { // one word at the end of the whole matter, from where it began
+			c.notifyTask("done", t, text, text)
+		}
+	} else if how == "wait" {
+		c.parkTask(i)
+		go stepLinks()
+		if !c.goesOnIn(t.Room) {
+			closeRoom(t.Room)
+		}
+		return
+	} else if l, ok := relayTo(t.ID); ok && how == "" && !stop {
+		c.relayTask(i, text, l)
 	} else {
+		mute := how == "failed" && len(neededBy(t.ID)) > 0 // the one it's done for hears of it, and tells the user if need be
 		c.blockTask(i, text, how == "failed")
 		c.todosChanged()
-		if !stop { // that has a push of its own
+		if !stop && !mute { // that has a push of its own
 			ru := text
 			if how == "failed" {
 				ru = russian(text)
@@ -772,6 +803,7 @@ func (c *Chat) taskOver(j Job, how, text string) {
 		}
 	}
 	c.showOutcome(t.ID)
+	go stepLinks()
 	if alone && !c.goesOnIn(t.Room) {
 		closeRoom(t.Room)
 	}
@@ -803,7 +835,8 @@ const autoRules = `This session does one of the user's tasks. They're done one a
 hegemon task add ` + titleArg + ` <<'EOF'
 <the task, with what's needed to know>
 EOF
-- The task is blocked if it can't be finished without the user: it needs a purchase or anything paid, a password or access you don't have, something irreversible or public that the task doesn't ask for by itself, work that belongs to another project, or a choice where a wrong guess would waste the whole work. Then first finish everything that doesn't depend on their answer. The user's standing rules hold as always.
+- The task is blocked if it can't be finished without the user: it needs a purchase or anything paid, a password or access you don't have, something irreversible or public that the task doesn't ask for by itself, or a choice where a wrong guess would waste the whole work. Then first finish everything that doesn't depend on their answer. The user's standing rules hold as always.
+` + linksPrompt + `
 - A blocked task doesn't hold up the others: the next one starts in this folder right after your report. So commit what is finished and works as usual; put unfinished work on a branch of its own (named after the task), and go back to the branch you started on, with the project working. Without git, put the unfinished files in a separate folder next to the originals, and restore the originals. Say in the report where it is. When the user answers, you go on in this same session.
 - Uncommitted changes that aren't yours stay as they are. Commit your work by itself, apart from other tasks, if the project is in git.
 - Check the result as you would with the user there. Wait for your background commands; they wake you when they end.
@@ -829,7 +862,16 @@ Then end your turn.`
 // own: the project's rules.
 func autoNote(t Todo, back, handed, opened bool, w *workplace, more string, own projectRules) string {
 	s := keyNote(t) + "The user put this task aside on " + time.UnixMilli(t.Created).Format("Jan 2, 15:04") + "; the project may have changed since then."
+	if t.answered() && t.AnswerBy != "" { // the cases below are for the user's word
+		if back {
+			s = "The message below, about the task " + t.Key
+		} else {
+			s += " It was begun before. The last part of the message below, after the task's text,"
+		}
+		s += " is from another agent, " + t.AnswerBy + ": its answer to what you asked, or what it has to say to how it went. " + notUser + " Go on from where it stopped."
+	}
 	switch {
+	case t.AnswerBy != "" && t.answered():
 	case t.Reopened && t.answered() && back:
 		s = "You finished this task (" + t.Key + ") in this session, and the user has something to add: the message below."
 	case t.answered() && back:
@@ -840,6 +882,9 @@ func autoNote(t Todo, back, handed, opened bool, w *workplace, more string, own 
 		s += ". Go on with it from where it stopped."
 	case back:
 		s = "The task " + t.Key + " of this session was stopped and is taken up again now. Go on from where it stopped."
+		if t.waited() {
+			s = "The task " + t.Key + " of this session was put aside to wait for others, and goes on now."
+		}
 	case handed && t.Reopened && t.answered():
 		s = "The task " + t.Key + " was finished by another agent, whose conversation is above, and the user has something to add: the last part of the message below, after the task's text. Do that; the rest is done."
 	case handed && t.answered():
@@ -884,7 +929,7 @@ func autoNote(t Todo, back, handed, opened bool, w *workplace, more string, own 
 	if t.Brief != "" {
 		s += "\n\nWhat it needs from the previous session, written by Claude there:\n" + t.Brief
 	}
-	return "<hegemon-note>\n" + s + "\n\n" + inLanguage(rulesFor(t, w, own), settings()) + after(more) + "\n</hegemon-note>"
+	return "<hegemon-note>\n" + s + after(matterNote(t)) + "\n\n" + inLanguage(rulesFor(t, w, own), settings()) + after(more) + "\n</hegemon-note>"
 }
 
 // after puts a part at the end, if there's one.
@@ -895,22 +940,44 @@ func after(s string) string {
 	return "\n\n" + s
 }
 
+// waited: the last go at it ended with hegemon task wait.
+func (t Todo) waited() bool {
+	for _, r := range slices.Backward(t.Runs) {
+		if r.Ended > 0 {
+			return r.How == "waiting"
+		}
+	}
+	return false
+}
+
 // userNote goes with what the user writes into a task's conversation while Claude is at it.
 const userNote = `<hegemon-note>
 The user writes this while you work on the task: take it into account and go on. You can answer them in your messages. The task still ends with ` + "`hegemon task done`" + ` or ` + "`hegemon task blocked`" + `.
 </hegemon-note>`
 
+// agentNote is userNote for what another agent says to it.
+func agentNote(by string, t Todo) string {
+	s := "This message is from another agent, " + by + ". " + notUser
+	if a := agreedOf(t); a != "" {
+		s += " What the user has agreed to for the whole matter: “" + a + "”, and nothing else."
+	}
+	return "<hegemon-note>\n" + s + "\nTake it into account and go on. The task still ends with `hegemon task done` or `hegemon task blocked`.\n</hegemon-note>"
+}
+
 // autoNudge names the task again: one short enough to be done in a word was taken for talk, and
 // "the task" for something Claude had never been given.
 func autoNudge(t Todo, w *workplace, merge, more string, own projectRules) string {
-	place := ""
+	place, waits := "", ""
+	if len(awaited(t.ID)) > 0 {
+		waits = " If only waiting for what you asked of others is left: hegemon task wait."
+	}
 	if w != nil {
 		place = "\nYou work in " + w.Dir + ", on the branch " + w.Branch + "."
 		if merge == mergeNow {
 			place += " It's your turn to merge, and nobody else can until you report. " + mergeText(*w)
 		}
 	}
-	return "<hegemon-note>\nThis message is from the app. The last turn ended, or was cut off, before you reported on the task. If it's finished, report now; if not, go on with it from where it stopped." + place + "\nThe task, " + t.Key + ", as the user gave it earlier in this session:\n" + clip(t.Text, 2000) + "\n\n" + inLanguage(rulesFor(t, w, own), settings()) + after(more) + "\n</hegemon-note>"
+	return "<hegemon-note>\nThis message is from the app. The last turn ended, or was cut off, before you reported on the task. If it's finished, report now; if not, go on with it from where it stopped." + waits + place + "\nThe task, " + t.Key + ", as the user gave it earlier in this session:\n" + clip(t.Text, 2000) + "\n\n" + inLanguage(rulesFor(t, w, own), settings()) + after(more) + "\n</hegemon-note>"
 }
 
 const autoDenied = "Nobody is here to answer. Decide it yourself or do it another way; if the task can't go on without the user, report it with `hegemon task blocked`."
@@ -946,6 +1013,7 @@ func autoLoop() {
 			}
 			c.compactIfDue()
 		}
+		go stepLinks()
 		keepAwake()
 	}
 }

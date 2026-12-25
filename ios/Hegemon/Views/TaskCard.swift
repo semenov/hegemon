@@ -60,6 +60,7 @@ struct TaskCard: View {
             return MD.plain(task.failed == true ? why : QuickReplies.question(why)?.question ?? why)
         }
         if let r = task.result, !r.isEmpty { return MD.plain(r) }
+        if task.isParked, let w = task.waitsFor { return w }
         if task.status == .running, let s = task.steps?.last { return MD.plain(s.text) }
         return task.title == nil || task.text.isEmpty ? nil : task.plainText
     }
@@ -167,7 +168,7 @@ struct TaskMeta: View {
     private var badge: some View {
         let color = gone == nil ? task.status.color : Theme.muted
         return HStack(spacing: 4) {
-            if gone == nil { Image(systemName: task.status.icon).font(.ui(10.5, .semibold)).accessibilityHidden(true) }
+            if gone == nil { Image(systemName: task.isParked ? "hourglass" : task.status.icon).font(.ui(10.5, .semibold)).accessibilityHidden(true) }
             Text(gone ?? task.stateName(later: later)).font(.ui(12.5, .semibold)).accessibilityIdentifier("task.state")
         }
         .foregroundStyle(color)
@@ -180,6 +181,7 @@ struct TaskMeta: View {
     /// What an open one waits for, if not just its turn.
     private var waiting: String? {
         guard task.status == .new, gone == nil else { return nil }
+        if task.isParked { return nil }
         return task.answered ? tr("answered, goes next", "с ответом, следующая") : task.waits != nil ? tr("after the one before", "после предыдущей")
             : task.go == true ? tr("starts next", "следующая") : task.auto == false ? tr("you start it", "вручную") : nil
     }
@@ -262,6 +264,13 @@ extension Todo.Status {
 }
 
 extension Todo {
+    /// "Waits for homebase: Split the domain", for the card.
+    var waitsFor: String? {
+        if relay != nil, let n = next?.first { return tr("Waits for an answer from \(n.project)", "Ждёт ответа: \(n.project)") }
+        guard let list = awaits, !list.isEmpty else { return nil }
+        return tr("Waits for ", "Ждёт ") + list.map { [$0.project, $0.title].compactMap { $0 }.joined(separator: ": ") }.joined(separator: "; ")
+    }
+
     /// Claude, Codex or OpenCode wrote its text, so it's Markdown, as their answers are. The user's own is shown as typed.
     var isMarkdown: Bool { by?.isEmpty == false || events?.contains { $0.kind == "edited" } == true }
     /// Its text for a card or a row.
@@ -285,7 +294,7 @@ extension Todo {
         case .running: starting == true ? tr("Starting", "Запускается") : later ? tr("Goes on later", "Продолжится позже")
             : merge == "waits" ? tr("Waits to merge", "Ждёт слияния") : merge == "now" ? tr("Merging", "Сливается") : tr("In progress", "В работе")
         case .done: tr("Done", "Готово")
-        case .new: tr("Open", "Открыта")
+        case .new: isParked ? tr("Waits", "Ждёт") : tr("Open", "Открыта")
         }
     }
 }
@@ -359,6 +368,42 @@ private struct HistoryText: View {
     }
 }
 
+/// On the task's page: what it waits for in other projects, and what goes on by itself after it. A tap on the
+/// number opens that task.
+struct LinkedTasks: View {
+    let task: Todo
+
+    var body: some View {
+        let waits = task.awaits ?? [], next = task.next ?? []
+        if !waits.isEmpty || !next.isEmpty {
+            VStack(alignment: .leading, spacing: 14) {
+                if !waits.isEmpty { part(tr("Waits for", "Ждёт"), "hourglass", waits) }
+                if !next.isEmpty { part(tr("Goes on after it", "После неё продолжится"), "arrow.turn.down.right", next) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .pageCard()
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("task.linked")
+        }
+    }
+
+    private func part(_ name: String, _ icon: String, _ list: [LinkedTask]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label(name, systemImage: icon).font(.ui(13.5, .medium)).foregroundStyle(Theme.muted)
+            ForEach(list.indices, id: \.self) { i in
+                let l = list[i]
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(l.project).font(.ui(13, .semibold)).foregroundStyle(Theme.violet)
+                    LinkedText(l.title ?? (l.kind == "ask" ? tr("an answer to a question", "ответ на вопрос") : tr("the project's chat", "чат проекта")), size: 15.5)
+                        .foregroundStyle(Theme.text)
+                    if let k = l.key { LinkedText(k, size: 13) }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+}
+
 /// What happened with a task, line by line.
 struct TaskHistory: View {
     let task: Todo
@@ -371,8 +416,10 @@ struct TaskHistory: View {
         return ev.enumerated().map { i, e in
             if e.kind == "started" { who = (Engine(by: e.text) ?? .claude).name }
             // The user's own words stay as they are.
-            let words = e.kind == "answered" ? e.text ?? "" : MD.plain(["merged", "failed", "joined"].contains(e.kind) ? ServerText.show(e.text ?? "") : e.text ?? "")
+            let words = e.kind == "answered" ? e.text ?? "" : MD.plain(["merged", "failed", "joined", "heard"].contains(e.kind) ? ServerText.show(e.text ?? "") : e.text ?? "")
+            let there = tr("“\(e.who ?? "")”", "«\(e.who ?? "")»")
             let (s, c): (String, Color) = switch e.kind {
+            case "added" where e.who != nil: (tr("Asked for by a task of \(there)", "Попросила задача из \(there)"), Theme.muted)
             case "added": (Engine(by: e.text).map { tr("Added by \($0.name)", "Добавил \($0.name)") } ?? (e.text == "talk" ? tr("From the conversation", "Из разговора")
                              : e.text == "chat" ? tr("From the chat", "Из чата") : tr("You added it", "Вы добавили")), Theme.muted)
             case "edited": (tr("The text was changed", "Текст изменён"), Theme.muted)
@@ -380,6 +427,12 @@ struct TaskHistory: View {
             case "asked": (tr("\(who) asked: \(words)", "\(who) спросил: \(words)"), Theme.attention)
             case "failed": (tr("Didn't go through: \(words)", "Не получилось: \(words)"), Theme.attention)
             case "answered": (tr("You: ", "Вы: ") + [words.replacingOccurrences(of: "\n\n", with: "\n"), e.with?.words ?? ""].filter { !$0.isEmpty }.joined(separator: " · "), Theme.text)
+            case "needs": (tr("\(who) asked \(there) for a task: \(words)", "\(who) попросил \(there) о задаче: \(words)"), Theme.text)
+            case "inquired": (tr("\(who) to \(there): \(words)", "\(who) для \(there): \(words)"), Theme.text)
+            case "heard": (tr("From \(there): \(words)", "Из \(there): \(words)"), Theme.text)
+            case "passed": (tr("From the agent in \(there): \(words)", "От агента из \(there): \(words)"), Theme.text)
+            case "waits": (words.isEmpty ? tr("Waits for an answer from \(there)", "Ждёт ответа: \(there)") : tr("Waits for \(there): \(words)", "Ждёт \(there): \(words)"), Theme.muted)
+            case "agreed": (tr("You agreed to: \(words)", "Вы согласились: \(words)"), Theme.text)
             case "merged": (words, Theme.accent)
             case "joined": (words, Theme.muted)
             case "done": (tr("Done", "Готово"), Theme.accent)
@@ -389,9 +442,10 @@ struct TaskHistory: View {
             default: (words, Theme.text)
             }
             let dot = switch e.kind {
-            case "started", "reopened", "step", "merged", "done": Theme.accent
+            case "started", "reopened", "step", "merged", "done", "needs", "inquired": Theme.accent
             case "asked", "failed": Theme.attention
-            case "added", "edited", "answered": Theme.link
+            case "added", "edited", "answered", "agreed": Theme.link
+            case "heard", "passed": Theme.violet
             default: Theme.faint
             }
             return Line(id: i, date: Date(timeIntervalSince1970: e.at / 1000), text: s, color: c, dot: dot)

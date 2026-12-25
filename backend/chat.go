@@ -516,7 +516,9 @@ func (c *Chat) put(it *Item) {
 		it.TS = time.Now()
 	}
 	it.nameCommand()
-	if i, ok := c.index[it.ID]; ok {
+	i, had := c.index[it.ID]
+	fresh := !had
+	if had {
 		c.items[i] = it
 	} else {
 		c.index[it.ID] = len(c.items)
@@ -531,6 +533,9 @@ func (c *Chat) put(it *Item) {
 	}
 	cp := *it
 	c.emit(Event{Op: "put", Item: &cp})
+	if it.Kind == "turn" && fresh {
+		c.linkTurn(it)
+	}
 	if tally {
 		c.emitMeta()
 	}

@@ -651,6 +651,16 @@ func (n *namer) hegemon(args []string) *step {
 			return one(91, "Report on the task")
 		case "add":
 			return one(70, "Add a task")
+		case "ask":
+			return one(91, "Ask another chat")
+		case "need":
+			return one(91, "Ask another project for a task")
+		case "wait":
+			return one(91, "Wait for another task")
+		case "answer":
+			return one(91, "Answer a task")
+		case "agreed":
+			return one(60, "Note what was agreed")
 		case "list", "help", "--help", "-h":
 			return one(21, "Look at the tasks")
 		}

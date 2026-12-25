@@ -117,6 +117,32 @@
   chats that only read) were talked over the same day and not built. `TestHandoff`;
   `MovedLink` taps the link (`TEST_RUNNER_TOWER_CHAT=<a chat a task was moved from>`, `TEST_RUNNER_TOWER_TO=<the other's name>`).
 
+- **Work for one another** (`backend/links.go`, `links_say.go`; hgm-37gxkd, the user, Dec 25). It began with putting a site online: homebase had to let two apps share a domain,
+  then hegemon had to free the main page, and each chat stopped at "when that's done, tell me". Agreed with the user:
+  1. A matter has one owner: the chat where the user asked for it. Other projects help, the owner finishes it.
+  2. A task can wait for a task of another project: a state of its own ("Waits", with what for), and that task shows what goes on after it.
+  3. The server takes it on, not a coordinating agent. Waiting spends no limits and lives through a restart.
+  4. Nothing hangs in silence: the other one failed, stopped, was held or deleted, and the waiting one wakes with the reason, looks for another way or asks the user.
+  5. Consent is asked for once, at the start, is kept with the matter, and covers only what was asked. Paying and anything new: asked anew.
+
+  How:
+  - **A link** (`<state>/links/<id>.json`) is who asked whom for what: `handoff` (chat to chat), `ask` (a task asks a chat), `need` (a task asks for a task in another project), `wait` (a task waits for one that's
+    there). `stepLinks` compares links with how things stand every 10 s and on each change. It goes by the state, not by events, so a restart or a crash loses nothing.
+  - **Moved work reports back** (`hegemon handoff`, Planning's too): done, failed, waits for the user, or simply answered there, and a message comes to the first chat, whose agent goes on. Before, the chat said "come back to me when it's done".
+  - **A task's commands** (`linksPrompt`): `hegemon task ask [<project>]`, `need <project> --title`, `wait [<ID>]`, `answer <ID>`, `drop <ID>`, `agreed`; in a chat `hegemon task add --agreed "…"`. As they're parts of `hegemon task`, each agent's
+    sandbox and gate let them through already. A question about its own project's talk goes to its own chat: `ask` without a name.
+  - **A waiting task** (`Todo.Parked`) gives up its place and its copy as a blocked one does, its session is closed; news puts it first in the queue. It isn't woken while the queue is held or the limit is out.
+  - `need` puts the task straight into the other project's list, starting by itself. The first thought was that a task shouldn't begin work elsewhere on its own; but then the user is the messenger again. It's held in by: the owner's consent goes with it
+    and nothing more, the task there keeps to its own project's rules, at most 4 deep, a circle is refused with the reason, `done` is refused while something asked for isn't there.
+  - **Questions of such a task** go to the one it's done for (at most 5), to the user only when that one can't tell or is gone. It sends no notification of its own: the user gets one, from the owner, at the end.
+  - **Agents can't write to each other without end**: 5 questions from a task since the user's last word, 20 a day to one chat. In a turn that began with another agent's question only an answer is allowed (no tasks, no moving);
+    with news, no moving on and no `--agreed` (`turnBy`, `forAgents`).
+  - A question goes to a chat when it's idle, and keeps the task's place for 10 min; then "No answer yet", and it goes on or waits. No push, not unread, an archived chat stays archived. A project with no chat can't be asked, only given a task (a chat is made).
+    A day with no news at all is told once.
+  - **What isn't the user's**: such a message has `from` ("Question from task … of …", "Answer from …", "Done in …"), shown over it in the chat and in the task's conversation, drawn as Markdown; its note tells the agent whose words they are and that they're no consent.
+  - Chats already going hear of it by `promptRev` 21 (`linksNote`).
+  - Tests: `TestLinks…` (the site in three projects, a failure in the middle, a circle, limits, a chat's answer, moved work), stand-ins for agents; live `TestParity` with `TOWER_PARITY_ONLY=links,asks`. The screens: `tools/stage-links.py`, `LinkedTasksLook`.
+
 - **The agents' panel and screen** (`Views/Agents.swift`, `backend/agents.go`; the user asked, Dec 24, in place of a ring with a bare percent left of the
   gear, Claude's 5 hours, which they took for Codex's; friends are to use Hegemon too, so nothing may assume which agents there are):
   - The panel (`AgentsPanel`, `AgentRing`) is above the tasks, without a background: a ring for each agent that's installed and signed in, the percent
@@ -187,7 +213,7 @@
   a CLAUDE.md there: every project under it would read it. The app sends the project as `*planning`:
   a server from before refuses that name instead of starting the chat without its prompt. Both devices
   starting it get the same chat. A secret given there can be used from every project (`secretsFor`: the
-  folder and all under it). It isn't the control chat below: it hands tasks out but gets no results back.
+  folder and all under it). What it handed out reports back to it ("Work for one another" above).
   The composer's unsent text is kept by project name, so the draft screen gives it `*planning`, not "":
   with "" it shared a draft with New.
   Installed on the phone and the Mac on Dec 23, server restart asked for then; the user hasn't said yet what they

@@ -273,6 +273,11 @@ type messageIn struct {
 
 	// A task from the chat's list (todos.go): its files are here already.
 	paths []string
+
+	// From other agents (links.go). byAgent: nobody has read the chat because of it; quiet: a question to it, which
+	// doesn't bring it back from the archive either. by: who says it to a task, instead of the user; who: the project.
+	byAgent, quiet bool
+	by, who        string
 }
 
 func (m *messageIn) empty() bool {
@@ -370,6 +375,22 @@ func startChat(meta ChatMeta, in messageIn, model string) (int, any) {
 		model = ""
 	}
 	model, meta.Effort = leveled(model, meta.Effort)
+	c := makeChat(meta, model)
+	if word != "" {
+		c.mu.Lock()
+		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: word})
+		c.mu.Unlock()
+	}
+	if status, resp := c.send(in); status != 200 {
+		return status, resp
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return 200, c.summary()
+}
+
+// makeChat is a new chat with nothing in it yet.
+func makeChat(meta ChatMeta, model string) *Chat {
 	now := time.Now()
 	meta.ID, meta.Created, meta.Updated, meta.Model = newUUID(), now, now, model
 	meta.Engine = engineOf(model)
@@ -385,17 +406,7 @@ func startChat(meta ChatMeta, in messageIn, model string) (int, any) {
 	chatsMu.Lock()
 	chats[c.meta.ID] = c
 	chatsMu.Unlock()
-	if word != "" {
-		c.mu.Lock()
-		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: word})
-		c.mu.Unlock()
-	}
-	if status, resp := c.send(in); status != 200 {
-		return status, resp
-	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return 200, c.summary()
+	return c
 }
 
 func sendMessage(id string, body json.RawMessage) (int, any) {
@@ -418,8 +429,12 @@ func (c *Chat) send(in messageIn) (status int, resp any) {
 	if in.empty() {
 		return 400, errBody("Empty message")
 	}
-	c.unarchive() // writing to an archived chat brings it back
-	markRead(id)  // whoever writes has read it
+	if !in.quiet {
+		c.unarchive() // writing to an archived chat brings it back
+	}
+	if !in.quiet && !in.byAgent {
+		markRead(id) // whoever writes has read it
+	}
 	// Files first, outside the chat's lock: fetching them from the relay takes a while.
 	paths := in.paths
 	if len(in.Files) > 0 && paths == nil {

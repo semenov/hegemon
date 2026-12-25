@@ -36,6 +36,7 @@ type TaskEvent struct {
 	Kind string    `json:"kind"`
 	Text string    `json:"text,omitempty"`
 	With *Attached `json:"with,omitempty"` // answered: what came with it
+	Who  string    `json:"who,omitempty"`  // the other project, in the kinds from links.go; added: whose task asked for it
 }
 
 // The kinds of TaskEvent.
@@ -51,6 +52,12 @@ const (
 	evJoined   = "joined"   // done in one session with others: whose, or which (together.go)
 	evDone     = "done"     // the result
 	evReopened = "reopened" // more after it was done
+	evNeeds    = "needs"    // it asked for a task in another project (links.go)
+	evInquired = "inquired" // it asked another project's agent something, or answered one
+	evHeard    = "heard"    // what came from there
+	evWaits    = "waits"    // it was put aside until that comes
+	evPassed   = "passed"   // another agent's word on it, not the user's
+	evAgreed   = "agreed"   // what the user said yes to for the whole matter
 	evChat     = "chat"     // it left the list for the conversation, with no report expected
 )
 
@@ -393,6 +400,7 @@ func (t Todo) steps() []TaskStep {
 func (t Todo) forApp() Todo {
 	t.Work, t.With, t.Cost = t.work(), t.withKeys(), t.cost()
 	t.Steps, t.Runs, t.Session, t.AnswerFrom = t.steps(), nil, nil, nil
+	t.Awaits, t.Next = t.linked()
 	ev := make([]TaskEvent, len(t.Events))
 	for i, e := range t.Events {
 		if e.Kind == evEdited { // the whole text each time; the page shows it once
@@ -473,6 +481,8 @@ hegemon task add ` + titleArg + ` <<'EOF'
 EOF
 
 The session that does it knows nothing of this conversation. So write the task in the user's language: what they want, in their own words where these matter, what was found out and agreed here, paths and links, what's still open. Always give it a title: the app shows it wherever it names the task, in lists, notifications and the history; the text has to be clear without it. Don't make up requirements or decide how to do it where they didn't. Pictures and files attached to the user's last message go along by themselves. A request moved here from another chat becomes a task in the same way, its text whole. No passwords or keys; name a secret by its name. The task starts by itself in its turn. If the user wants it kept but not started yet, add --by-hand.
+
+` + agreedPrompt + `
 
 A task that needs no change in the project's files (research, finding a cause, a comparison, a plan): hegemon task add --read-only. It doesn't wait for the others, and its session can't write in this folder; if something has to be changed, it adds a task for that itself. Only when that's clear from what the user asked: "find out why and fix it" is an ordinary task, and so is one whose result has to be written into the project. The user sees the mark on the task and can change it.
 
