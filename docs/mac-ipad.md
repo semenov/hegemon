@@ -52,7 +52,7 @@ Broken (seen in a test copy, unless said otherwise):
    object of type AppStore found". A sheet there doesn't get the store from the environment: **the content of every new
    `.sheet` or `.fullScreenCover` that reads `@Environment(AppStore.self)`, itself or in a view inside, needs `.environment(store)`**.
    All of them were looked through on Dec 24: the others pass it or don't read it (attach, secret, background, rules, pictures).
-2. No model picker: the composer opens (`Composer.expanded`) only with the on-screen keyboard, which never comes on the Mac, and since Dec 24 after dictation.
+2. No model picker by the box (the session panel's Model row has it): the composer opens (`Composer.expanded`) only with the on-screen keyboard, which never comes on the Mac, and since Dec 24 after dictation.
 3. The field stops at 3 lines, for the same reason.
 4. A pasted file does nothing; with an icon on the clipboard too (Finder probably adds one, not checked) the icon
    is attached as a picture.

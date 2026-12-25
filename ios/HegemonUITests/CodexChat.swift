@@ -39,16 +39,16 @@ final class CodexChat: XCTestCase {
         open("draft:" + (env["TOWER_PROJECT"] ?? ""))
         openMenu()
         shot("cx-menu")
-        ModelPanel.pick(app, "Codex", "GPT-5.6 Sol", close: false)
+        ModelPanel.pick(app, "Codex", "GPT-6 Luna", close: false)
         shot("cx-submenu")
         app.buttons["model.done"].tap()
-        XCTAssertTrue(button("GPT-5.6 Sol").waitForExistence(timeout: 5), "the pill didn't change")
+        XCTAssertTrue(button("GPT-6 Luna").waitForExistence(timeout: 5), "the pill didn't change")
         shot("cx-draft")
         let field = app.textFields["composer.field"]
         field.tap()
         field.typeText("Say pong")
         app.buttons["composer.send"].firstMatch.tap()
-        let answer = app.textViews.matching(NSPredicate(format: "value CONTAINS 'Heard:'")).firstMatch
+        let answer = app.textViews.matching(NSPredicate(format: "value CONTAINS 'Heard:' OR value ==[c] 'pong' OR value ==[c] 'pong.'")).firstMatch
         XCTAssertTrue(answer.waitForExistence(timeout: 30), "no answer")
         shot("cx-answer")
     }
@@ -98,11 +98,11 @@ final class CodexChat: XCTestCase {
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Switched to'")).firstMatch.waitForExistence(timeout: 10))
         sleep(1)
         openMenu()
-        ModelPanel.pick(app, "Codex", "GPT-5.6 Terra")
+        ModelPanel.pick(app, "Codex", "GPT-6.1 Terra")
         XCTAssertTrue(app.buttons["Switch"].waitForExistence(timeout: 5))
         shot("cx-to-codex")
         app.buttons["Switch"].tap()
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Switched to GPT-5.6 Terra'")).firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Switched to GPT-6.1 Terra'")).firstMatch.waitForExistence(timeout: 10))
         shot("cx-switched")
     }
 }

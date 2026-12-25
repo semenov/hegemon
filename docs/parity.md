@@ -39,6 +39,7 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 | Web search | yes | yes | yes | yes |
 | Claude Code's skills, slash commands, hooks, MCP servers, plugins | yes, its own | no (11) | no (11) | no (11) |
 | Another model of the same agent | yes | yes | yes | yes |
+| The effort chosen, changed in the middle of a session (17) | yes | yes | yes | yes |
 | To another agent and back, with the conversation (13) | yes | yes | yes | yes |
 | To another agent in the middle of an answer, and on from there (13) | yes | yes | yes | yes |
 | The limit runs out: another agent offered, goes on in one tap (13) | staged, to OpenCode | stand-in | stand-in | stand-in |
@@ -102,6 +103,8 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 
 16. hgm-dmf887: `backend/answer.go`. It reaches the session as a chat's message does, by the same code for each agent. Live only on Claude (Haiku), a picture and a secret; the rest by unit tests with a stand-in.
     From the project's chat with `hegemon task answer` (hgm-vnnr5x): the same code for each, only by unit tests with a stand-in.
+17. hgm-umwx5z, Dec 25: `docs/engines.md`, "Effort". Probe `effort`, low then high (Antigravity: low then medium) in one session, on Haiku, GPT-6 Luna, DeepSeek V4.1 Flash on Go and Gemini Helium; seen in the agents' own data. A task's level: unit tests only.
+    OpenCode doesn't say which level is its usual one, so the button doesn't either.
 
 Besides: **Google keeps Antigravity's conversations** (`docs/engines.md`), and since Planning and moving work are on for it too, `hegemon projects` there tells Google the names and descriptions of the user's projects.
 

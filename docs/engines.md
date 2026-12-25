@@ -15,9 +15,8 @@
   queue is explicit there (`inbox.delivered` with the id the prompt returned). The engine is
   chosen when the chat starts, by a model value `or:<OpenRouter id>` (`ocModels`: DeepSeek
   Flash, GLM Flash, MiniMax Flash (opencode's most used on OpenRouter, Dec 9), DeepSeek Pro, Kimi Pro, appended to `GET /api/models` with `engine`): the history lives
-  in each agent (a new chat's menu is two items, Claude › and OpenCode ›, the user asked). A
-  chat's menu has its own engine's models and the other's in a submenu (the user asked, Dec 11;
-  `backend/handoff.go`): picking one is confirmed, then the other engine goes on, "Switching to another agent" below. `TOWER_SEND_SWITCH=<model>` in `TestSend`; `SwitchEngine` drives the menu (`testRussian`: in Russian, on a chat of its own, `TEST_RUNNER_TOWER_CHAT_RU`). opencode has no auto mode (fixed
+  in each agent. The panel where a model is picked has the agents on top and each one's models under it (`ModelSheet`, `docs/chat-ui.md`; until Dec 25 a menu with a submenu
+  for each agent): another agent's (`backend/handoff.go`) is confirmed, then the other engine goes on, "Switching to another agent" below. `TOWER_SEND_SWITCH=<model>` in `TestSend`; `SwitchEngine` drives it (`testRussian`: in Russian, on a chat of its own, `TEST_RUNNER_TOWER_CHAT_RU`). opencode has no auto mode (fixed
   rules; out of the box `allow * *`), so sessions ask for shell and outside-the-folder steps and
   the gate decides as Claude's auto mode would: DeepSeek Flash on OpenRouter, ~0.8 s and
   $0.00005 a call, its cost added to the turn; what it won't allow, or can't decide, is an ask
@@ -77,11 +76,22 @@
   - `TestCompact*`, `TestNoFreshTold`; `TestCompactLive` (`docs/testing.md`) with the real agents.
 - Models (`backend/models.go`; the user asked): the list is Claude Code's own, from its answer to
   `initialize` on stream-json (as the Agent SDK's supportedModels(); no model call), asked at
-  startup and every 6 hours, kept in `models.json`, `GET /api/models`. The composer's menu shows
-  it in Claude Code's order (`.menuOrder(.fixed)`): Claude's by name only (Default with
+  startup and every 6 hours, kept in `models.json`, `GET /api/models`. The panel (`ModelSheet`) shows
+  it in Claude Code's order: Claude's by name only (Default with
   "Opus 5.5" under it), the older ones left out (the user asked, Dec 11: no descriptions, no
   "More models"); OpenCode's show only their prices, "$0.02 in · $0.20 out". The pill names the chosen model from it at once ("Sonnet 5.5"), then what
   Claude reports (`model_id`, cleared on a switch). `ModelMenu` drives it.
+- **Effort** (`backend/effort.go`; hgm-umwx5z, the user, Dec 25): how hard the model thinks, beside the model everywhere: `ChatMeta.Effort`, `Settings.Effort`, `Todo.Effort`, `effort` next to
+  `model` in the API, `modelInfo.Levels` (what it has, from the agent itself) and `Level` (its usual one). **"" is that nobody chose**: nothing is sent, the agent goes by its own usual level, as before there was a
+  choice, so an update raises nobody's use of a limit. Another model of the same agent keeps the chosen level if it has it (`keepsLevel`); another agent starts on its usual one, unless one was picked with it. A task without a model of its own has the chat's.
+  - **Claude**: `initialize` gives the levels (Haiku 4.5 has none, Opus 4.6 no Extra high), `get_settings` the usual one, `applied.effort`, asked for each model apart. Given by `--effort` at the start and
+    in the session by the control request `apply_flag_settings {settings: {effortLevel}}`, null for its usual. A command sees it as `$CLAUDE_EFFORT`.
+  - **Codex**: `model/list`; `turn/start` takes `effort` and it holds for the turns after, so going back to the usual one has to be said (`cxEffort`, `meta.EffortSaid`). The usual one is `model_reasoning_effort` of the user's config, then the model's.
+    **Ultra** is Max plus several subagents at once: the panel says it takes the most. **Persistent** isn't a level but a mode, it works on by itself through stages: hidden.
+  - **OpenCode**: `/api/model` has `variants`, the chosen one goes in the model's reference; without it the session is back on its usual. Which one that is isn't said, so the button has the model alone until one is
+    chosen, and the panel a "Usual" of its own. Kept in `opencode-levels.json`.
+  - **Antigravity**: the level is in the model's id, a model for each. The list has them merged (`agMerged`), but what's kept is still the whole id (`ag:gemini-4-neon-high`): old chats, settings and tasks need no moving, nor would an older server.
+  - Checked live by the agents' own data, not their words: the probe `effort` of `TestParity`.
 
 - Queued messages (`c.queued`, the "queued" label): Claude echoes a message back when it takes
   it (`--replay-user-messages`), but one folded into a running turn (the transcript's
@@ -218,7 +228,7 @@ hgm-g4z6fd (Dec 24, the user: "DeepSeek can't manage it and I want to switch, bo
 - **Background commands end** with the switch; the new agent is told right in the handoff which ones (told later, DeepSeek believed they still ran).
 - **Tasks**: those with no agent named go by the chat, the one being done too (`tasksFollow`, `moveRunning`): the same room, folder or copy, steps, and conversation (`meta.Handoff` of the room). Named ones stay, also when the name is the agent
   the chat goes to. One that failed because the agent was signed out or had no money starts again. Another model of the same agent goes to them too, in the same session.
-- **One task alone**: "Who does it" on its page works while it's being done.
+- **One task alone**: "Who does it" on its page works while it's being done. The same panel as a chat's, with "As the chat" on top; Claude's models by name are there too since Dec 25 (before: only "Claude", with the chat's).
 - **A limit that ran out** (`Item.Limit`, `Todo.Limit`; `noteLimit`): the app offers the agents that are signed in and have limit left (`moves`, in the list push; `ContinueOn.swift`) under the error, over the task list and on the task's page. One tap; nothing
   goes over by itself, and OpenRouter's paid models are never offered. Antigravity asks first, for Google keeps what it's told.
 - The question before a switch says all this in short with the counts (`ChatModel.switchLines`), the chat says it after (`tasksFollow`). It's a panel from the bottom, `SwitchSheet` (`docs/chat-ui.md`), the same for the
@@ -239,7 +249,7 @@ DeepSeek on Go or by Claude, and a task without a model was Claude's; both silen
 
 ### Tasks for money (OpenRouter)
 
-- Only where the user picked a paid model themselves, in the chat or in "Who does it" (its own submenu, "OpenCode, for money"): they agreed to that spending.
+- Only where the user picked a paid model themselves, in the chat or in "Who does it" (its own part of the list, "OpenRouter, from the balance"): they agreed to that spending.
   `--opencode` never picks one, nor does anything else by itself.
 - The card, the list and the page say "paid", and once there's a sum the dollars: `TaskRun.Cost` is the room's cost less `CostFrom`, subagents' too (`session.step.ended`),
   with the gate's few cents of a cent.
@@ -259,7 +269,7 @@ OpenCode reads the model list from it: with an empty one it says "Model unavaila
 
 The user asked for them on Dec 24. Who does a task when nobody is named is in "Who does a task" above; here a task's `model` is `cx:<id>`.
 
-- **Choosing**: "Who does it" on the task's page until it starts (`PATCH todos {id, model}`), or by a word in the project's chat: its agent
+- **Choosing**: "Who does it" on the task's page until it starts (`PATCH todos {id, model, effort}`), or by a word in the project's chat: its agent
   adds with `hegemon task add --codex` (`--claude`; the first model of Codex's list). `--after` takes the engine of the one it continues.
   A task begun on one engine goes to the other with its conversation, as a chat does. Cards say "Codex".
 - **The network is open** (the user, Dec 24: "of course it's needed"), as Claude's have it. So a direct
@@ -375,7 +385,7 @@ models, limits, errors), `antigravity_items.go` (its events → items, cards, qu
   A message about a broken rule or a closed account (`agClosedRe`) stops all of it (`agHalted`) and is shown to the user word for word.
 - **Google keeps the conversations**, its people may read them, and it improves its products with them; the user can turn that off in Antigravity's settings ("Enable Telemetry",
   saved with the account). The same on a paid personal plan (antigravity.google/terms, section 5, read Dec 24); only the plans for organizations are different.
-  The app says it wherever Antigravity is picked (`Engine.googleKeeps`): the menu, the question before a switch, "Who does it". So try
+  The app says it wherever Antigravity is picked (`Engine.googleKeeps`): the models' panel, the question before a switch, "Who does it". So try
   it on scratch projects only, never with the user's files; nor their list of projects or tasks.
 - **Nothing paid beyond the plan**: overage for AI credits (`useG1Credits`, `/config`) isn't touched, no Gemini API key. `agy -p "/credits"` says how many credits there are, at no cost: none on Dec 24, so nothing
   could be spent. The docs don't name the default: look there first if the user ever has credits.
@@ -413,7 +423,7 @@ models, limits, errors), `antigravity_items.go` (its events → items, cards, qu
   give it a log of its own (`--log-file`) and read it (`agWatch`): the chat says that Google's servers are full.
 - Compact works, its summary isn't given: the card says so, and a handoff takes the messages from before it too. Pictures work. No prices.
 - Links come as `[a.go](file:///path#L1-L2)`: `agShown` makes them ordinary, one not yet whole is held back.
-- Tasks: "Who does it" (its models in a menu of their own, over twenty on a paid plan), `hegemon task add --antigravity` (the first model of the list), `--after`; a chat on it adds its own, on its model (`agTasksPrompt`).
+- Tasks: "Who does it" (each model once, its levels apart), `hegemon task add --antigravity` (the first model of the list), `--after`; a chat on it adds its own, on its model (`agTasksPrompt`).
   `limitOf` by its window; signed out (run `agy` in a terminal) a task fails at once.
 - **Gemini Helium (High) on the free plan, how it went** (Dec 24; `TestPlay` on a small Python project):
   - Well: read CLAUDE.md first and kept to it; a fix asked for in the chat became a task, one more thing it saw there became a question with ready answers; steps,

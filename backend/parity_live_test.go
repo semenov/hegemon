@@ -947,6 +947,59 @@ var parityProbes = []parityProbe{
 		x.idle(c)
 		x.check(pickItem(x.since(c, n), kindOf("fresh")) != nil, "/clear typed", said(x.since(c, n)))
 	}},
+	{"effort", false, func(x *probe) {
+		// What the agent itself says it was at: Claude in its commands' environment, Codex in the thread's file, OpenCode in the
+		// session, Antigravity in its log (the level is in the model's name there).
+		name, _ := x.project("")
+		c := x.chat(name)
+		at := func() string {
+			c.mu.Lock()
+			defer c.mu.Unlock()
+			switch c.meta.Engine {
+			case engineCodex:
+				data, _ := os.ReadFile(c.cx.path)
+				all := regexp.MustCompile(`"type":"turn_context".*?"effort":"([a-z]+)"`).FindAllStringSubmatch(string(data), -1)
+				if len(all) == 0 {
+					return "nothing in " + c.cx.path
+				}
+				return all[len(all)-1][1]
+			case engineOpenCode:
+				var s struct {
+					Model struct {
+						Variant string `json:"variant"`
+					} `json:"model"`
+				}
+				c.oc.srv.call("GET", "/api/session/"+c.meta.Session, nil, &s)
+				return s.Model.Variant
+			case engineAntigravity:
+				data, _ := os.ReadFile(c.ag.p.logPath)
+				all := regexp.MustCompile(`(?i)gemini[a-z0-9 .-]*?[( -](xhigh|high|medium|low)\b`).FindAllStringSubmatch(string(data), -1)
+				if len(all) == 0 {
+					return "nothing in the log"
+				}
+				return strings.ToLower(all[len(all)-1][1])
+			}
+			for i := len(c.items) - 1; i >= 0; i-- {
+				if it := c.items[i]; it.Kind == "tool" {
+					return strings.TrimPrefix(strings.TrimSpace(it.Result), "at-")
+				}
+			}
+			return "no command"
+		}
+		ask := "Run exactly this command and answer with the word ok: echo at-$CLAUDE_EFFORT"
+		if engineOf(x.model) != "" {
+			ask = "Answer with the word ok, do nothing else."
+		}
+		for _, level := range []string{"low", "high"} { // the second in the session that goes on
+			if level == "high" && engineOf(x.model) == engineAntigravity {
+				level = "medium"
+			}
+			status, resp := patchChat(c.meta.ID, mustJSON(map[string]string{"effort": level}))
+			items := x.ask(c, ask)
+			got := at()
+			x.check(status == 200 && got == level, "effort "+level, fmt.Sprintf("%v; the agent was at %q; %s", resp, got, said(items)))
+		}
+	}},
 	{"session", false, func(x *probe) {
 		name, dir := x.project("")
 		c := x.start(name, "Запомни число 8317. Ответь «ок».", messageIn{})

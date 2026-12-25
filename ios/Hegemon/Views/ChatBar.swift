@@ -103,7 +103,7 @@ private extension View {
 
 /// Under the chat's name: the agent (grey), its model (lavender), the context's size, and always just these (the user asked): what the agent
 /// is doing is said at the chat's end, and here it made the capsule jump in width. What doesn't fit gives way in
-/// turn: the model's level in brackets, the end of its name. Never the agent, nor the context's number.
+/// turn: a level in brackets, if the model's name has one, the end of the name. Never the agent, nor the context's number.
 struct AgentLine: View {
     let meta: ChatMeta
     /// For VoiceOver only.

@@ -10,7 +10,7 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
 - `ChatRows`: `ItemRow` and the rows: your bubble, thinking, notices, the answer's footer, the working line, times. `SessionBreaks`:
   a new session, a compact, the earlier history. `AskCard`: questions and permissions. Tool cards: `ToolViews`; answers' text: `Markdown`.
 - `Composer`: the box, the field, the keyboard, sending. Its extensions: `ComposerAttachments` (the plus, pictures, files, secrets),
-  `ComposerModels` (the model menu), `ComposerDictation` (the mic). `Drafts`: unsent text. `Keyboard`: `hideKeyboard`, the
+  `ComposerModels` (the model's button; its panel is `ModelSheet`), `ComposerDictation` (the mic). `Drafts`: unsent text. `Keyboard`: `hideKeyboard`, the
   keyboard's curves, `MacKeys`. State stays in `Composer` itself, not private when an extension uses it.
 - `SessionSheet`: the session panel, its cost, `ContextLevel`. `UsageSheet`: the limits' ring and meters, the OpenRouter balance. `Agents`: the agents' panel over the list and their screen.
 - `Chrome`: glass, `readable`, the Mac's header and close button. `Buttons`: button styles.
@@ -34,14 +34,14 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
   background timer went with it (`BackgroundLines`, the session panel and the list have it). VoiceOver still hears both. The model is
   lavender (`Theme.codeText`) and medium weight, the agent grey, the tokens mint under 100k, then blue, yellow, red (hgm-xf27na; the user picked it from four drafts,
   `tools/capsule-color-drafts`): all grey read badly, and a mint model ran into the green tokens. So the model never gets a color the tokens can have. Mint
-  in place of `ContextLevel`'s green is only here, the user's wish ("a nicer green"); the session panel's meter keeps the green. What doesn't fit gives way in turn (`ViewThatFits`): the level in brackets, "(Medium)", then the end of the
-  model's name; never the agent. The ring had the agent's name on a plate too, for a few hours: said twice it was odd (the user). The ring is always of
+  in place of `ContextLevel`'s green is only here, the user's wish ("a nicer green"); the session panel's meter keeps the green. What doesn't fit gives way (`ViewThatFits`): the end of the
+  model's name (the level isn't here since Dec 25, it's on the box's button and in the session panel); never the agent. The ring had the agent's name on a plate too, for a few hours: said twice it was odd (the user). The ring is always of
   the agent named in the line, Antigravity's Claude too (Google's limit), so only the OpenRouter balance has a plate (`owner`): the line says OpenCode there.
   The place was our choice, of four drafts (`tools/chat-agent-drafts`): the agent beside the ring took the
   name's room, a strip under the bar and a line over the box took the chat's.
   In the list an agent is named only where it isn't the one new projects start on (`ChatRow.agentTag`): in every row it was noise.
-  The model changes from the capsule too: the session panel's first row, Model, has the composer's menu (`ModelChoices`, the confirmation is
-  `SwitchSheet`); it's the only model menu the Mac has (`docs/mac-ipad.md`, 2). `ChatAgent` (UI test) goes through it. A new simulator doesn't connect until its question about notifications is answered: run any UI test on it once.
+  The model changes from the capsule too: the session panel's first row, Model, opens the composer's panel (`ModelSheet`);
+  it's the only way to the model on the Mac (`docs/mac-ipad.md`, 2). `ChatAgent` (UI test) goes through it. A new simulator doesn't connect until its question about notifications is answered: run any UI test on it once.
 - The pill opens the session panel, `SessionSheet` (the user wanted it more serious than a
   system menu): the model, meters for the context (ticks at the level boundaries, a note per
   level), the 5-hour and the weekly limit with when they reset, Compact (sends `/compact`) and
@@ -139,6 +139,10 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
   the arrow points at nothing, the menu has gone ("it looks like a broken app", the user). So **no `confirmationDialog` for what is picked in a menu**; from a button that stays on the screen it's all right.
   What it shows is taken when it opens (`SwitchAsk`), so it doesn't change under the finger. No `macCloseButton`: Cancel has Escape, Switch has Return.
   On the Mac a sheet ignores `.height` detents and is of one size, so a short panel has an empty third below: `.presentationSizing(.fitted)` with a width fits it (here only; the other panels there are as they were).
+- **The model and its effort** are picked in `ModelSheet`, a panel from the bottom (the user, Dec 25, hgm-umwx5z: "not a menu, a thing that comes up from below"), the same from the composer's button ("Opus 5.6 · High"), New, the session panel, the
+  settings and "Who does it"; no menu of models is left. What's picked takes effect **once, when the panel closes**, however it does (Done, a swipe, a tap above): each change would leave a notice in the chat and go to its tasks. Another agent is only
+  by "Switch to …" and the question, which comes as the second page of the same panel (`SwitchQuestion`; two sheets in a row looked odd), Cancel there leads back. The list's height is set when it opens and stays, so the agents don't
+  move under the finger; the levels take their room from the list, which then scrolls the picked row back into view. Over five levels the font is smaller (`Segments`). Only the levels the model has are shown; none, no row. Level names stay English, as in the agents.
 - The picture viewer (`ImageViewer`) closes with a swipe down or up. Down is the system's zoom
   transition's own gesture; it has none for up, so `ZoomView.lift` is ours (the user asked,
   Dec 20): the picture follows the finger, and past 120 pt or with a flick `dismiss()` takes it

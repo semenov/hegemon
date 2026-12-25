@@ -101,7 +101,7 @@ struct ModelSheet: View {
     private func measure() {
         guard topHeight > 0, bottomHeight > 0, listHeight > 0, opened == nil else { return }
         chrome = topHeight + bottomHeight
-        opened = min(max(listHeight, 250), 400)
+        opened = min(max(listHeight, asChat == nil ? 250 : 300), 400)
     }
 
     // MARK: The agents
@@ -167,7 +167,7 @@ struct ModelSheet: View {
             .onAppear { if let c = chosen { scroll.scrollTo(c.value) } }
             .onChange(of: tab) { scroll.scrollTo(chosen?.value ?? parts.first?.models.first?.value, anchor: chosen == nil ? .top : nil) }
             // The levels have come up and taken room: the one just picked mustn't go behind them.
-            .onChange(of: chosen?.value) { _, v in if let v { withAnimation(.smooth(duration: 0.2)) { scroll.scrollTo(v) } } }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { _ in if let c = chosen { scroll.scrollTo(c.value) } }
         }
     }
 
