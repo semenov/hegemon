@@ -1,8 +1,8 @@
 package main
 
 import (
-	"bytes"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -127,7 +127,7 @@ var taskStore struct {
 	sync.Mutex
 	dir     string                 // the folder it was read from: tests change stateDir
 	byID    map[string]*storedTask // by Todo.ID
-	written map[string][]byte      // what each file has
+	written map[string][32]byte    // the sum of what each file has
 }
 
 func tasksDir() string { return filepath.Join(stateDir, "tasks") }
@@ -140,7 +140,7 @@ func loadTasks() {
 		return
 	}
 	taskStore.dir = tasksDir()
-	taskStore.byID, taskStore.written = map[string]*storedTask{}, map[string][]byte{}
+	taskStore.byID, taskStore.written = map[string]*storedTask{}, map[string][32]byte{}
 	files, _ := filepath.Glob(filepath.Join(tasksDir(), keyPrefix+"*.json"))
 	for _, f := range files {
 		data, err := os.ReadFile(f)
@@ -162,7 +162,7 @@ func loadTasks() {
 		taskStore.byID[t.ID] = &t
 		cmp := t
 		cmp.Updated = 0
-		taskStore.written[t.ID], _ = json.Marshal(cmp)
+		taskStore.written[t.ID] = sha256.Sum256(mustJSON(cmp))
 	}
 }
 
@@ -266,8 +266,8 @@ func (c *Chat) saveTasks() {
 // writeTask saves the task if anything in it changed. Caller holds taskStore.
 func writeTask(s *storedTask, now int64) {
 	s.Updated = 0
-	cmp, _ := json.Marshal(s)
-	if bytes.Equal(cmp, taskStore.written[s.ID]) {
+	sum := sha256.Sum256(mustJSON(s))
+	if sum == taskStore.written[s.ID] {
 		return
 	}
 	s.Updated = now
@@ -278,7 +278,7 @@ func writeTask(s *storedTask, now int64) {
 		return
 	}
 	s.Todo = s.Todo.own()
-	taskStore.byID[s.ID], taskStore.written[s.ID] = s, cmp
+	taskStore.byID[s.ID], taskStore.written[s.ID] = s, sum
 	if len(answerPictures(strings.Join(s.shown(), "\n"))) > 0 {
 		t := *s
 		keeping.Go(func() { keepTaskPictures(t) })
@@ -436,23 +436,31 @@ func (t Todo) forApp() Todo {
 // by hand in the conversation) or "deleted". Caller holds c.mu.
 func (c *Chat) showTasks() {
 	for _, it := range slices.Clone(c.items) {
-		if it.Kind != "task" || it.Todo == nil {
-			continue
-		}
-		now, state := *it.Todo, ""
-		if i := c.todoAt(it.Todo.ID); i >= 0 {
-			now = c.withDoer(c.todos[i]).short()
-		} else if i := slices.IndexFunc(c.doneTodos, func(t Todo) bool { return t.ID == it.Todo.ID }); i >= 0 {
-			now = c.doneTodos[i].short()
-		} else if state = "deleted"; storedStatus(now.ID) == stChat {
-			state = "chat"
-		}
-		if state != it.State || !reflect.DeepEqual(now, *it.Todo) {
-			next := *it
-			next.Todo, next.State = &now, state
-			c.put(&next)
+		if now := c.cardNow(it); now != it {
+			c.put(now)
 		}
 	}
+}
+
+// cardNow is the item, or for a card whose task has changed another one with the task as it is now. Caller holds c.mu.
+func (c *Chat) cardNow(it *Item) *Item {
+	if it.Kind != "task" || it.Todo == nil {
+		return it
+	}
+	now, state := *it.Todo, ""
+	if i := c.todoAt(it.Todo.ID); i >= 0 {
+		now = c.withDoer(c.todos[i]).short()
+	} else if i := slices.IndexFunc(c.doneTodos, func(t Todo) bool { return t.ID == it.Todo.ID }); i >= 0 {
+		now = c.doneTodos[i].short()
+	} else if state = "deleted"; storedStatus(now.ID) == stChat {
+		state = "chat"
+	}
+	if state == it.State && reflect.DeepEqual(now, *it.Todo) {
+		return it
+	}
+	next := *it
+	next.Todo, next.State = &now, state
+	return &next
 }
 
 func storedStatus(id string) string {

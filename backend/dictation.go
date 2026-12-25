@@ -278,8 +278,11 @@ func chatTerms(chatID string) string {
 	c.mu.Lock()
 	add(c.meta.Project)
 	var texts []string
-	for i := len(c.items) - 1; i >= 0 && len(texts) < 12; i-- {
-		if it := c.items[i]; (it.Kind == "text" || it.Kind == "user") && it.Parent == "" {
+	for it := range c.backward() {
+		if len(texts) == 12 {
+			break
+		}
+		if (it.Kind == "text" || it.Kind == "user") && it.Parent == "" {
 			texts = append(texts, it.Text)
 		}
 	}

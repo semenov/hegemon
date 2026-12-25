@@ -479,7 +479,7 @@ func (c *Chat) stepJob(id string) {
 func (c *Chat) workedLast() bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	for _, it := range slices.Backward(c.items) {
+	for it := range c.backward() {
 		switch it.Kind {
 		case "user":
 			return false

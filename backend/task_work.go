@@ -474,7 +474,7 @@ func (c *Chat) claudeAdds(req localRequest, by string) (string, error) {
 // lastAttached is what's attached to the message Claude is answering, by the message's ID: the user may have written
 // more than one meanwhile. A task's session is another one and wouldn't see it. The secrets are their IDs. Caller holds c.mu.
 func (c *Chat) lastAttached() (out []sentWith) {
-	for _, it := range slices.Backward(c.items) {
+	for it := range c.backward() {
 		if it.Kind == "turn" || it.Kind == "fresh" {
 			break
 		}

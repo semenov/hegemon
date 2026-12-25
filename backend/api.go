@@ -351,7 +351,7 @@ func chatMadeBy(clientID string) (Summary, bool) {
 	}
 	for _, c := range allChats() {
 		c.mu.Lock()
-		found := c.item("u-"+clientID) != nil
+		found := c.find("u-"+clientID) != nil
 		s := c.summary()
 		c.mu.Unlock()
 		if found {
@@ -440,7 +440,7 @@ func (c *Chat) send(in messageIn) (status int, resp any) {
 	paths := in.paths
 	if len(in.Files) > 0 && paths == nil {
 		c.mu.Lock()
-		sent := in.ClientID != "" && c.item("u-"+in.ClientID) != nil
+		sent := in.ClientID != "" && c.find("u-"+in.ClientID) != nil
 		c.mu.Unlock()
 		if sent {
 			return 200, map[string]any{"ok": true, "id": "u-" + in.ClientID}
@@ -462,7 +462,7 @@ func (c *Chat) send(in messageIn) (status int, resp any) {
 	itemID := "u-" + in.ClientID
 	if in.ClientID == "" {
 		itemID = c.newID("u")
-	} else if c.item(itemID) != nil {
+	} else if c.find(itemID) != nil {
 		return 200, map[string]any{"ok": true, "id": itemID} // sent before
 	}
 	c.takeCut(&in)
@@ -858,7 +858,15 @@ func deleteChat(id string, trash bool) (int, any) {
 		}
 	}
 	c.deleted = true
-	if err := c.writeLocked(); err != nil { // the only one is in chats/
+	err := c.writeLocked() // the only one is in chats/
+	if err == nil && len(c.pages) > 0 {
+		if err = os.Rename(filepath.Join(chatsDir(), id), filepath.Join(deletedDir(), id)); err == nil {
+			for _, p := range c.pages {
+				p.path = pagePath(deletedDir(), id, p.Page)
+			}
+		}
+	}
+	if err != nil {
 		c.deleted = false
 		c.mu.Unlock()
 		return 500, errBody("The chat can't be moved to the deleted ones: " + diskTrouble(err))

@@ -160,12 +160,7 @@ type chatFile struct {
 // handOver queues the chat as it is now, if anything changed. Caller holds c.mu.
 func (c *Chat) handOver(fold bool) {
 	f := &c.file
-	dir := chatsDir()
-	if c.isRoom() {
-		dir = roomsDir()
-	} else if c.deleted {
-		dir = deletedDir()
-	}
+	dir := c.savedIn()
 	meta := savedJSON(c.meta)
 	job := saveJob{dir: dir, meta: meta, fold: fold}
 	line, whole := tailLine{}, f.kept == nil || f.keptDir != dir || len(c.index) != len(c.items)
@@ -387,6 +382,9 @@ func newGen() string {
 func (c *Chat) scheduleSave() { c.saveIn(time.Second) }
 
 func (c *Chat) saveIn(wait time.Duration) {
+	if c.released {
+		c.comeBack()
+	}
 	if c.saveTimer != nil {
 		return
 	}
@@ -408,12 +406,15 @@ func (c *Chat) saveIn(wait time.Duration) {
 
 // saves: a chat is saved where it belongs: chats/, or chats/deleted/ once deleted; a task's conversation in rooms/, and
 // none once it's deleted.
-func (c *Chat) saves() bool { return !c.down && !(c.isRoom() && c.deleted) }
+func (c *Chat) saves() bool { return !c.down && !c.released && !(c.isRoom() && c.deleted) }
 
 // writeLocked saves the chat before it returns. Caller holds c.mu.
 func (c *Chat) writeLocked() error { return c.writeNow(false) }
 
 func (c *Chat) writeNow(fold bool) error {
+	if c.released {
+		c.comeBack()
+	}
 	if !c.saves() {
 		return nil
 	}

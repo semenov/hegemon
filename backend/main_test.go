@@ -24,6 +24,7 @@ func TestMain(m *testing.M) {
 	agLimitsAfter = time.Hour
 	syncWrites, ownsState = false, true
 	tailsReady.Store(true)
+	pagesReady.Store(true)
 	checkKept, checkSaved = keptIsChat, diskIsKept // every save in every test (saving_test.go)
 	code := m.Run()
 	os.RemoveAll(dir)

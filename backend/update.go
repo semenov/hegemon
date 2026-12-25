@@ -449,14 +449,20 @@ func cmdTrial() error {
 		return err
 	}
 	readChats()
-	rooms, _ := filepath.Glob(filepath.Join(roomsDir(), "*.json"))
-	for _, f := range rooms {
-		getChat(strings.TrimSuffix(filepath.Base(f), ".json"))
+	files, _ := filepath.Glob(filepath.Join(roomsDir(), "*.json"))
+	for _, f := range files {
+		id := strings.TrimSuffix(filepath.Base(f), ".json")
+		if err := tryChat(getChat(id)); err != nil {
+			return err
+		}
+		chatsMu.Lock()
+		delete(rooms, id) // one at a time in memory
+		chatsMu.Unlock()
 	}
-	for _, c := range append(allChats(), openRooms()...) {
-		c.mu.Lock()
-		c.snapshot()
-		c.mu.Unlock()
+	for _, c := range allChats() {
+		if err := tryChat(c); err != nil {
+			return err
+		}
 	}
 	for _, path := range []string{"/api/chats", "/api/tasks", "/api/tasks/days", "/api/tasks/history", "/api/projects"} {
 		if status, resp := callAPI(rpcRequest{Method: "GET", Path: path}); status != 200 {
@@ -464,6 +470,24 @@ func cmdTrial() error {
 		}
 	}
 	fmt.Printf("trial ok: %d chats\n", len(allChats()))
+	return nil
+}
+
+// tryChat: the chat can be shown, and its latest page read.
+func tryChat(c *Chat) error {
+	if c == nil {
+		return nil // it couldn't be read, and that's in the log
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.snapshot()
+	if n := len(c.pages); n > 0 && !c.pages[n-1].lost {
+		if data, err := os.ReadFile(c.pages[n-1].path); err != nil {
+			return err
+		} else if _, err := parsePage(data); err != nil {
+			return fmt.Errorf("%s: %w", c.pages[n-1].path, err)
+		}
+	}
 	return nil
 }
 

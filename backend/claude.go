@@ -751,8 +751,8 @@ func (c *Chat) onResult(d *streamLine) {
 
 // emptyTurn: nothing of the answer since the last one ended or the last message was sent.
 func (c *Chat) emptyTurn() bool {
-	for i := len(c.items) - 1; i >= 0; i-- {
-		switch it := c.items[i]; it.Kind {
+	for it := range c.backward() {
+		switch it.Kind {
 		case "turn", "user", "fresh":
 			return true
 		case "compact":

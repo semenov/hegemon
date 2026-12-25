@@ -131,7 +131,7 @@ func answerPicture(chatID, itemID, src string) (int, any) {
 		return 404, errBody("no such chat")
 	}
 	c.mu.Lock()
-	it := c.item(itemID)
+	it := c.find(itemID)
 	var text string
 	if it != nil && it.Kind == "text" {
 		text = it.Text

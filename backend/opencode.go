@@ -1099,8 +1099,8 @@ func (c *Chat) ocPermission(s *ocServer, session string, raw json.RawMessage) {
 
 // lastRequest is the user's latest message, for the gate. Caller holds c.mu.
 func (c *Chat) lastRequest() string {
-	for i := len(c.items) - 1; i >= 0; i-- {
-		if it := c.items[i]; it.Kind == "user" && it.From != fromRestart && strings.TrimSpace(it.Text) != "" {
+	for it := range c.backward() {
+		if it.Kind == "user" && it.From != fromRestart && strings.TrimSpace(it.Text) != "" {
 			return it.Text
 		}
 	}

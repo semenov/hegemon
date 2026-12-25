@@ -58,8 +58,11 @@ func (c *Chat) keepLeft() {
 	}
 	// Up to its last answer that went well: whether it kept what came after isn't sure, so that's told again.
 	upto := ""
-	for i := len(c.items) - 1; i >= 0 && c.items[i].Kind != "fresh" && c.items[i].ID != c.meta.Joined; i-- {
-		if it := c.items[i]; it.Kind == "turn" && it.Error == "" {
+	for it := range c.backward() {
+		if it.Kind == "fresh" || it.ID == c.meta.Joined {
+			break
+		}
+		if it.Kind == "turn" && it.Error == "" {
 			upto = it.ID
 			break
 		}
@@ -79,11 +82,14 @@ func (c *Chat) keepLeft() {
 // moved since. Caller holds c.mu.
 func (c *Chat) leftOf(engine string) (leftSession, bool) {
 	l, ok := c.meta.Left[agentID(engine)]
-	if !ok || l.Dir != c.projectDir() || c.item(l.Upto) == nil {
+	if !ok || l.Dir != c.projectDir() || c.find(l.Upto) == nil {
 		return l, false
 	}
-	for i := len(c.items) - 1; c.items[i].ID != l.Upto; i-- {
-		if c.items[i].Kind == "fresh" {
+	for it := range c.backward() {
+		if it.ID == l.Upto {
+			break
+		}
+		if it.Kind == "fresh" {
 			return l, false
 		}
 	}
@@ -129,7 +135,7 @@ func (c *Chat) unfinished() *Cut {
 
 // lastMessage is the last one taken. Caller holds c.mu.
 func (c *Chat) lastMessage() *Item {
-	for _, it := range slices.Backward(c.items) {
+	for it := range c.backward() {
 		if it.Kind == "user" && it.State == "sent" {
 			return it
 		}

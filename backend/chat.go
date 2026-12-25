@@ -6,6 +6,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -183,6 +184,8 @@ type ChatMeta struct {
 	ReadOnly bool `json:"read_only,omitempty"`
 	// It works in this copy of the project (copies.go); 0: in the project's folder.
 	Copy int `json:"copy,omitempty"`
+	// How many pages its old part is in (pages.go).
+	Pages int `json:"pages,omitempty"`
 }
 
 // session is the Claude session this chat talks to.
@@ -212,7 +215,8 @@ type Summary struct {
 type Chat struct {
 	mu    sync.Mutex
 	meta  ChatMeta
-	items []*Item
+	items []*Item // the end of it; what's older is in the pages (pages.go)
+	pages []*page
 	index map[string]int
 	seq   int64
 	ring  []Event
@@ -245,6 +249,8 @@ type Chat struct {
 	saveFails    *saveTrouble // the disk doesn't take it
 	down         bool         // the server stops, and it's saved for the last time
 	deleted      bool         // moved to chats/deleted; saves go there
+	released     bool         // a room out of memory (restRoom): another Chat has its file, or none
+	asked        time.Time    // when a room was last got, with chatsMu
 	lastUse      time.Time
 	nextLocal    int
 	// compacting by itself (autocompact.go)
@@ -310,7 +316,7 @@ func readChats() {
 				c.todos[i].Running = true // it goes on (auto.go)
 			}
 		}
-		c.restore(saved.Items)
+		c.restore(c.takePages(chatsDir(), saved.Items))
 		chatsMu.Lock()
 		chats[c.meta.ID] = c
 		chatsMu.Unlock()
@@ -454,7 +460,11 @@ func getChat(id string) *Chat {
 	if c := chats[id]; c != nil {
 		return c
 	}
-	return loadRoom(id)
+	r := loadRoom(id)
+	if r != nil {
+		r.asked = time.Now()
+	}
+	return r
 }
 
 func allChats() []*Chat {
@@ -507,7 +517,11 @@ func (c *Chat) name() string {
 func (c *Chat) emit(ev Event) {
 	c.seq++
 	ev.Seq = c.seq
-	c.ring = append(c.ring, ev)
+	if ev.Op == "todos" { // whole lists: whoever comes back gets them as they are then (subscribeChat)
+		c.ring = append(c.ring, Event{Seq: ev.Seq, Op: ev.Op})
+	} else {
+		c.ring = append(c.ring, ev)
+	}
 	if len(c.ring) > ringSize {
 		c.ring = append([]Event(nil), c.ring[len(c.ring)-ringSize/2:]...)
 	}
@@ -529,6 +543,10 @@ func (c *Chat) put(it *Item) {
 		it.TS = time.Now()
 	}
 	it.nameCommand()
+	if c.item(it.ID) == nil && len(c.pagesWith(it.ID)) > 0 && c.find(it.ID) != nil {
+		log.Printf("chat %s: %s is in a page already, and stays as it is there", c.meta.ID, it.ID)
+		return
+	}
 	if it.Kind == "turn" && c.item(it.ID) == nil {
 		c.newsTurn(it)
 	}
@@ -647,7 +665,7 @@ func (c *Chat) emitState() {
 func (c *Chat) metaForApp() ChatMeta {
 	m := c.meta
 	m.Handoff, m.Left, m.TasksTold, m.AfterCompact = "", nil, "", ""
-	m.News, m.Telling, m.TellingID = nil, nil, ""
+	m.News, m.Telling, m.TellingID, m.Pages = nil, nil, "", 0
 	return m
 }
 
@@ -732,9 +750,8 @@ func summaries() []Summary {
 // tallySession counts what the current session has cost: the answers' own costs after the last
 // "fresh" item. Each "fresh" item keeps what the session before it cost (its cost and turns).
 func (c *Chat) tallySession() {
-	cost, turns := 0.0, 0
-	var since time.Time
-	if len(c.items) > 0 {
+	cost, turns, since := c.pagedTally()
+	if since.IsZero() && len(c.items) > 0 {
 		since = c.items[0].TS
 	}
 	for _, it := range c.items {
@@ -769,7 +786,7 @@ func (c *Chat) snapshot() []byte {
 		data, _ := json.Marshal(map[string]any{
 			"t": "snap", "chat": c.meta.ID, "seq": c.seq, "items": items,
 			"state": c.stateCopy(), "meta": c.metaForApp(), "todos": c.todoList(), "done_todos": c.doneList(),
-			"earlier": countMessages(all[:len(all)-len(items)]),
+			"earlier": c.pagedMessages(len(c.pages)) + countMessages(all[:len(all)-len(items)]),
 		})
 		// Compressed it is far smaller, but stay well under the relay's 4 MB per frame anyway.
 		if len(data) < 6<<20 || len(items) <= 20 {
@@ -823,11 +840,34 @@ func earlierItems(id, before string) (int, any) {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	end, ok := c.index[before]
-	if !ok {
-		return 404, errBody("No such message")
+	var all []*Item
+	left := len(c.pages)
+	if end, ok := c.index[before]; ok {
+		all = shownItems(c.items[:end])
+	} else {
+		for _, p := range c.pagesWith(before) {
+			items := p.items()
+			if i := slices.IndexFunc(items, func(it *Item) bool { return it.ID == before }); i >= 0 {
+				all, left, ok = shownItems(items[:i]), p.Page-1, true
+				break
+			}
+		}
+		if !ok {
+			return 404, errBody("No such message")
+		}
 	}
-	all := shownItems(c.items[:end])
+	size := 0
+	for _, it := range all {
+		size += roughSize(it)
+	}
+	for left > 0 && size < pageLeast() {
+		left--
+		more := shownItems(c.pages[left].items())
+		for _, it := range more {
+			size += roughSize(it)
+		}
+		all = append(more, all...)
+	}
 	items := all
 	for {
 		data, _ := json.Marshal(items)
@@ -836,7 +876,11 @@ func earlierItems(id, before string) (int, any) {
 		}
 		items = items[len(items)/3:]
 	}
-	return 200, map[string]any{"items": items, "earlier": countMessages(all[:len(all)-len(items)])}
+	out := make([]*Item, len(items)) // copies: a card is shown as its task is now
+	for i, it := range items {
+		out[i] = c.cardNow(it)
+	}
+	return 200, map[string]any{"items": out, "earlier": c.pagedMessages(left) + countMessages(all[:len(all)-len(items)])}
 }
 
 func (c *Chat) stateCopy() ChatState {

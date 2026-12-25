@@ -97,7 +97,12 @@ func (c *Chat) tell(what string, t Todo, text string) {
 
 // talkedIn: the user has said something here, so there's somebody to tell. Caller holds c.mu.
 func (c *Chat) talkedIn() bool {
-	return slices.ContainsFunc(c.items, func(it *Item) bool { return it.Kind == "user" && !newsItem(it.ID) })
+	for it := range c.backward() {
+		if it.Kind == "user" && !newsItem(it.ID) {
+			return true
+		}
+	}
+	return false
 }
 
 // newsWait says why the news can't be taken to the agent now, "" if they can. Caller holds c.mu.

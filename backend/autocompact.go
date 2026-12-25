@@ -273,10 +273,11 @@ func (c *Chat) sayHeld() {
 // compactNote goes with the first message after it, for what the summary may have lost: Codex's and Antigravity's
 // can't be told what to keep, nor read. Caller holds c.mu.
 func (c *Chat) compactNote() string {
-	items := c.items
-	for i, it := range items {
+	whole := c.itemsFrom(isFresh)
+	items := whole
+	for i, it := range whole {
 		if it.Kind == "fresh" {
-			items = c.items[i+1:]
+			items = whole[i+1:]
 		}
 	}
 	parts := c.saidParts(items, c.heldIDs(), false)
@@ -296,7 +297,7 @@ func (c *Chat) compactNote() string {
 	if last != "" {
 		b.WriteString("\n\nYour last answer, whole; the user's next message may be a reply to it:\n\n" + last)
 	}
-	if path := c.keepConversation(c.items, c.heldIDs()); path != "" {
+	if path := c.keepConversation(whole, c.heldIDs()); path != "" {
 		fmt.Fprintf(&b, "\n\nThe whole conversation, with what the commands gave, is in %s. It may be long: search it when something said earlier matters and isn't here.", path)
 	}
 	return b.String() + "\n</hegemon-note>"

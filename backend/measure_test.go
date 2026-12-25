@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -17,6 +18,7 @@ import (
 //
 //	TOWER_STATE=<the copy> TOWER_MEASURE=1 go test -count=1 -v -run 'TestMeasure$' .
 //
+// TestMeasurePages, the same way, first puts the old parts into pages, and sees to it that nothing is lost or changed.
 // It writes into the copy (saves, backups).
 func TestMeasure(t *testing.T) {
 	if os.Getenv("TOWER_MEASURE") == "" || os.Getenv("TOWER_STATE") == "" {
@@ -100,9 +102,14 @@ func TestMeasure(t *testing.T) {
 		}
 	})
 	slices.Sort(times)
+	stay := len(openRooms())
+	for _, r := range openRooms() {
+		r.lastUse, r.asked = time.Time{}, time.Time{}
+		restRoom(r)
+	}
 	withRooms := live()
 	if len(times) > 0 {
-		say("open every task's conversation once", total, "median", times[len(times)/2], "most", times[len(times)-1], "live more:", mb(withRooms-kept))
+		say("open every task's conversation once", total, "median", times[len(times)/2], "most", times[len(times)-1], "live more, once they're left:", mb(withRooms-kept), "of", stay, "stay:", len(openRooms()))
 	}
 
 	for i := range 2 {
@@ -178,4 +185,70 @@ func TestMeasure(t *testing.T) {
 	}
 	say("  of it the tasks", mb(now-live()))
 	runtime.KeepAlive(everyone)
+}
+
+func TestMeasurePages(t *testing.T) {
+	if os.Getenv("TOWER_MEASURE") == "" || os.Getenv("TOWER_STATE") == "" {
+		t.Skip("changes a copy of a state folder")
+	}
+	syncWrites, ownsState = true, true
+	tailsReady.Store(true)
+	pagesReady.Store(true)
+	type sum struct {
+		items int
+		hash  [32]byte
+	}
+	sums := func(c *Chat) sum {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		h := sha256.New()
+		all := c.whole()
+		for _, it := range all {
+			h.Write(mustJSON(it))
+		}
+		return sum{len(all), [32]byte(h.Sum(nil))}
+	}
+	load := func() (all []*Chat) {
+		chats, rooms = map[string]*Chat{}, map[string]*Chat{}
+		readChats()
+		files, _ := filepath.Glob(filepath.Join(roomsDir(), "*.json"))
+		for _, f := range files {
+			getChat(strings.TrimSuffix(filepath.Base(f), ".json"))
+		}
+		return append(allChats(), openRooms()...)
+	}
+	before := map[string]sum{}
+	items := 0
+	for _, c := range load() {
+		before[c.meta.ID] = sums(c)
+		items += before[c.meta.ID].items
+	}
+	start, pages := time.Now(), 0
+	var most time.Duration
+	for _, c := range append(allChats(), openRooms()...) {
+		for {
+			s := time.Now()
+			made, err := c.makePage()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !made {
+				break
+			}
+			pages++
+			most = max(most, time.Since(s))
+		}
+		c.foldTail()
+	}
+	fmt.Printf("%d pages in %s, one at most %s\n", pages, time.Since(start).Round(time.Millisecond), most.Round(time.Millisecond))
+	again := load()
+	if len(again) != len(before) {
+		t.Fatalf("%d chats of %d", len(again), len(before))
+	}
+	for _, c := range again {
+		if now := sums(c); now != before[c.meta.ID] {
+			t.Errorf("chat %s: %d items, had %d, or they differ", c.meta.ID, now.items, before[c.meta.ID].items)
+		}
+	}
+	fmt.Printf("%d chats, %d items compared\n", len(again), items)
 }

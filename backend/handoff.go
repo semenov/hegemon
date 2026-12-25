@@ -41,13 +41,14 @@ type saidPart struct {
 // conversation is what was said since the last fresh start, or after the item named; skip: messages that
 // will be sent again. "" when there's nothing. Caller holds c.mu.
 func (c *Chat) conversation(after string, skip ...string) string {
-	start := 0
-	for i, it := range c.items {
-		if it.Kind == "fresh" || after != "" && it.ID == after {
+	is := func(it *Item) bool { return it.Kind == "fresh" || after != "" && it.ID == after }
+	items, start := c.itemsFrom(is), 0
+	for i, it := range items {
+		if is(it) {
 			start = i + 1
 		}
 	}
-	all := c.items[start:]
+	all := items[start:]
 	summary, from := "", 0
 	for i, it := range all {
 		// Codex's and Antigravity's may come without one: then what was before goes over itself.
@@ -87,7 +88,7 @@ func (c *Chat) conversation(after string, skip ...string) string {
 		b.WriteString(p.text)
 	}
 	if cut > 0 || summary != "" { // there's more than what's here
-		if path := c.keepConversation(c.items, skip); path != "" {
+		if path := c.keepConversation(c.itemsFrom(isFresh), skip); path != "" {
 			fmt.Fprintf(&b, "\n\n(The whole conversation, with what the commands gave, is in %s. It may be long: search it for what you need when something said earlier matters and isn't above.)", path)
 		}
 	}

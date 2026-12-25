@@ -188,8 +188,15 @@ func subscribeChat(id string, after int64, changes bool, send func([]byte) error
 	case after > 0 && after == c.seq:
 		// up to date
 	case after > 0 && len(c.ring) > 0 && c.ring[0].Seq <= after+1 && after < c.seq:
+		var list, done []Todo
 		for _, ev := range c.ring {
 			if ev.Seq > after {
+				if ev.Op == "todos" {
+					if list == nil {
+						list, done = c.todoList(), c.doneList()
+					}
+					ev.Todos, ev.DoneTodos = &list, &done
+				}
 				s.queue(ev)
 			}
 		}

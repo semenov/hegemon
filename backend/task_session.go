@@ -101,7 +101,7 @@ func (t Todo) sessions() []string {
 // sessionItems is what was said in these sessions, and whether the chat is in one now. Caller holds c.mu.
 func (c *Chat) sessionItems(ids []string) (out []*Item, active bool) {
 	in := slices.Contains(ids, c.meta.ID) // the first session has the chat's own id
-	for _, it := range c.items {
+	for _, it := range c.whole() {
 		if it.Kind == "fresh" {
 			if in = it.Session != "" && slices.Contains(ids, it.Session); !in || len(out) == 0 {
 				continue // where the whole of it begins needs no mark

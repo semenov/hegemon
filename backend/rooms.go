@@ -19,7 +19,7 @@ import (
 // that one's room. Before, tasks took turns in the project's chat, one Claude session after another,
 // and nobody could talk there meanwhile.
 //
-// Rooms are read from disk when they're needed: every task ever done has one.
+// Rooms are read from disk when they're needed, and leave the memory again (restRoom): every task ever done has one.
 
 var rooms = map[string]*Chat{} // with chatsMu
 
@@ -41,7 +41,9 @@ func loadRoom(id string) *Chat {
 		return nil
 	}
 	r := newChat(saved.Meta)
-	r.restore(saved.Items)
+	r.restore(r.takePages(roomsDir(), saved.Items))
+	r.seq = roomSeq[id]
+	delete(roomSeq, id)
 	rooms[id] = r
 	return r
 }
@@ -136,6 +138,7 @@ func (c *Chat) dropRoom(id string) {
 		r = &Chat{file: chatFile{id: id}}
 	}
 	r.file.remove(roomsDir(), true)
+	os.RemoveAll(filepath.Join(roomsDir(), safeName(id)))
 }
 
 // moveRooms follows the project's folder. Caller holds c.mu.
@@ -214,7 +217,7 @@ func (c *Chat) showOutcome(id string) {
 // showCard puts the task's card at the end of the chat, unless there's one since the last message.
 // Caller holds c.mu.
 func (c *Chat) showCard(id string) {
-	for _, it := range slices.Backward(c.items) {
+	for it := range c.backward() {
 		if it.Kind == "task" && it.Todo != nil && it.Todo.ID == id {
 			return // showTasks keeps it up to date
 		}

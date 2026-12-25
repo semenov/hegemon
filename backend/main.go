@@ -88,6 +88,13 @@ func main() {
 	case "backup":
 		err = cmdBackup(os.Args[2:])
 	case "chats":
+		if len(os.Args) == 3 && os.Args[2] == "whole" {
+			err = cmdWhole()
+			break
+		} else if len(os.Args) == 3 && os.Args[2] == "pages" {
+			err = cmdPages()
+			break
+		}
 		readChats() // writes nothing: the server may be at work
 		for _, s := range summaries() {
 			fmt.Printf("%s  %-20s %s\n", s.ID[:8], s.Project, s.Title)
@@ -103,7 +110,7 @@ func main() {
   hegemon login      sign this ` + computer + ` in by email; hegemon logout
   hegemon pair       show a code to connect a phone or another device
   hegemon devices    list them; hegemon devices revoke <name>, rename <name> <new name>
-  hegemon chats      list chats
+  hegemon chats      list chats; hegemon chats whole: put their old parts back into their files, for an older server
   hegemon backup     the daily copies of the chats, tasks and keys; make one now, take something back
   hegemon describe   describe projects for the picker (those without one, or the named ones)
   hegemon dictations how much was dictated and what it cost, by day; hegemon dictations <days>
@@ -135,6 +142,7 @@ func serve() {
 	}
 	mendDevices()
 	copyBeforeTails()
+	copyBeforePages()
 	loadChats()
 	if onCheap() {
 		log.Printf("not the real server: where no model is named, a cheap one (cheap.go; TOWER_MODELS=app for the app's own)")
@@ -148,6 +156,7 @@ func serve() {
 	go watchBalance()
 	go watchTraffic()
 	go backupLoop()
+	go restLoop()
 	go watchLog()
 	go watchDevices()
 	go describeLoop()

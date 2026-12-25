@@ -478,7 +478,7 @@ func (c *Chat) ocRequest() (request, rules string, task bool) {
 	}
 	of.mu.Unlock()
 	c.mu.Lock()
-	for _, it := range c.items { // the user's own words in it: their answers
+	for _, it := range c.whole() { // the user's own words in it: their answers
 		if it.Kind == "user" && it.From == "" && !strings.Contains(b.String(), strings.TrimSpace(it.Text)) {
 			fmt.Fprintf(&b, "The user added later: %s\n\n", clip(it.Text, 800))
 		}

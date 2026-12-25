@@ -798,8 +798,7 @@ func (c *Chat) linkTurn(turn *Item) {
 		return
 	}
 	text, stopped := "", false
-	for i := len(c.items) - 1; i >= 0; i-- {
-		it := c.items[i]
+	for it := range c.backward() {
 		if it.ID == turn.ID {
 			continue
 		}
@@ -817,7 +816,7 @@ func (c *Chat) linkTurn(turn *Item) {
 		return
 	}
 	for _, l := range open {
-		it := c.item("u-" + askItem + l.ID)
+		it := c.find("u-" + askItem + l.ID)
 		if it == nil || l.Kind == linkHandoff && it.State != "sent" {
 			continue
 		}
@@ -862,7 +861,7 @@ func (c *Chat) linkMoved(t *Todo) {
 		if l.Kind != linkHandoff || l.Closed > 0 || l.Settled || l.To.Chat != c.meta.ID && l.To.Chat != "" {
 			return false
 		}
-		it := c.item("u-" + askItem + l.ID)
+		it := c.find("u-" + askItem + l.ID)
 		return it != nil && it.State == "sent"
 	})
 	if len(open) == 0 {
@@ -885,8 +884,7 @@ func (c *Chat) linkMoved(t *Todo) {
 // it. Caller holds c.mu.
 func (c *Chat) turnBy(over *Item) string {
 	by, next := "", false
-	for i := len(c.items) - 1; i >= 0; i-- {
-		it := c.items[i]
+	for it := range c.backward() {
 		if over != nil && it.ID == over.ID {
 			continue
 		}

@@ -258,8 +258,7 @@ func notifyWaiting(c *Chat, it *Item) {
 
 // lastAnswer is the last text of the main conversation since the last user message.
 func (c *Chat) lastAnswer() string {
-	for i := len(c.items) - 1; i >= 0; i-- {
-		it := c.items[i]
+	for it := range c.backward() {
 		if it.Kind == "user" {
 			break
 		}

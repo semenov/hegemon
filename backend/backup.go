@@ -39,7 +39,16 @@ const (
 
 // backedUp is what goes in, of the state folder.
 var backedUp = []string{"identity.json", "devices.json", "account.json", "settings.json", "folders.json", "tasks/*.json", "links/*.json", "todos/*.json",
-	"chats/*.json", "chats/*.tail", "chats/deleted/*.json", "chats/deleted/*.tail", "rooms/*.json", "rooms/*.tail"}
+	"chats/*.json", "chats/*.tail", "chats/deleted/*.json", "chats/deleted/*.tail", "rooms/*.json", "rooms/*.tail",
+	"chats/*/*.page", "chats/deleted/*/*.page", "rooms/*/*.page"} // last: what leaves a .json meanwhile is in one of these
+
+// packedAs is a file's name in the copy. A page is packed already.
+func packedAs(rel string) string {
+	if strings.HasSuffix(rel, pageExt) {
+		return rel
+	}
+	return rel + ".gz"
+}
 
 type backedFile struct {
 	Size  int64 `json:"size"`
@@ -56,7 +65,7 @@ func backupsDir() string { return filepath.Join(stateDir, "backups") }
 
 var backupMu sync.Mutex // one is made, thinned out or changed at a time
 
-var backupName = regexp.MustCompile(`^\d{4}-\d\d-\d\d(` + firstEnd + `|-\d{6})?$`)
+var backupName = regexp.MustCompile(`^\d{4}-\d\d-\d\d(` + firstEnd + `|` + pagesFirst + `|-\d{6})?$`)
 
 // backups is the finished copies, the newest first.
 func backups() []backup {
@@ -79,6 +88,13 @@ func backups() []backup {
 }
 
 func (b backup) read(rel string) ([]byte, error) {
+	if strings.HasSuffix(rel, pageExt) {
+		data, err := os.ReadFile(filepath.Join(b.dir, rel))
+		if err == nil {
+			_, err = pageLines(data)
+		}
+		return data, err
+	}
 	f, err := os.Open(filepath.Join(b.dir, rel+".gz"))
 	if err != nil {
 		return nil, err
@@ -114,13 +130,13 @@ func makeBackup(name string) (b backup, err error) {
 		files, _ := filepath.Glob(filepath.Join(stateDir, what))
 		for _, f := range files {
 			rel, _ := filepath.Rel(stateDir, f)
-			to := filepath.Join(making, rel+".gz")
+			to := filepath.Join(making, packedAs(rel))
 			if err := os.MkdirAll(filepath.Dir(to), 0o700); err != nil {
 				return b, err
 			}
 			was, had := last.Files[rel]
 			now, err := packFile(f, to, func(now backedFile) bool {
-				return had && now == was && os.Link(filepath.Join(last.dir, rel+".gz"), to) == nil
+				return had && now == was && os.Link(filepath.Join(last.dir, packedAs(rel)), to) == nil
 			})
 			if errors.Is(err, os.ErrNotExist) {
 				continue // deleted meanwhile, or folded
@@ -164,6 +180,10 @@ func packFile(from, to string, linked func(backedFile) bool) (was backedFile, er
 	if err != nil {
 		return was, err
 	}
+	if strings.HasSuffix(from, pageExt) {
+		_, err = io.Copy(out, in)
+		return was, cmp.Or(err, syncFile(out), out.Close())
+	}
 	z, _ := gzip.NewWriterLevel(out, gzip.BestSpeed)
 	_, err = io.Copy(z, in)
 	return was, cmp.Or(err, z.Close(), syncFile(out), out.Close())
@@ -196,7 +216,7 @@ func thinBackups(now time.Time, room int64) {
 			}
 			return nil
 		})
-		first := strings.HasSuffix(b.name, firstEnd)
+		first := firstCopy.MatchString(b.name)
 		if !first {
 			days[b.name[:len("2006-01-02")]] = true
 		}
@@ -246,27 +266,28 @@ func tailsMark() string { return filepath.Join(stateDir, "tails") }
 // copyBeforeTails: before the first tail is ever written, everything is copied as it is. Without that copy the chats go on
 // being written whole.
 func copyBeforeTails() {
-	if isFile(tailsMark()) {
-		tailsReady.Store(true)
-		return
-	}
+	tailsReady.Store(isFile(tailsMark()) || copyFirst(firstEnd, tailsMark(), "The chats' changes since they were last written whole are in the .tail files: docs/storage.md\n"))
+}
+
+// copyFirst copies everything as it is before the chats are kept in a new way, and leaves the mark that it's done.
+func copyFirst(end, mark, says string) bool {
 	if files, _ := filepath.Glob(filepath.Join(chatsDir(), "*.json")); len(files) > 0 {
 		start := time.Now()
-		name := start.Format("2006-01-02") + firstEnd
+		name := start.Format("2006-01-02") + end
 		if _, err := os.Stat(filepath.Join(backupsDir(), name)); err != nil {
 			b, err := makeBackup(name)
 			if err != nil {
-				log.Printf("no copy could be made of the chats, so they're written whole each time as before: %v", err)
-				return
+				log.Printf("no copy could be made of the chats, so they're kept as before: %v", err)
+				return false
 			}
 			log.Printf("the chats are saved in a new way from now on; as they were, they're in %s (%d files, %s)", b.dir, len(b.Files), time.Since(start).Round(time.Millisecond))
 		}
 	}
-	if err := writeAside(tailsMark(), []byte("The chats' changes since they were last written whole are in the .tail files: docs/storage.md\n")); err != nil {
+	if err := writeAside(mark, []byte(says)); err != nil {
 		log.Printf("%v", err)
-		return
+		return false
 	}
-	tailsReady.Store(true)
+	return true
 }
 
 // dailyBackup makes today's, if there's none yet.
@@ -376,22 +397,9 @@ func cmdRestore(name, what string) error {
 			return errors.New("nothing was changed")
 		}
 	}
-	job := ""
-	if os.Getenv("TOWER_STATE") == "" { // a scratch server is its owner's to stop
-		var pid int
-		if pid, job = serviceJob(serviceName()); job != "" {
-			if err := stopService(); err != nil {
-				return err
-			}
-			for end := time.Now().Add(time.Minute); pid != 0 && syscall.Kill(pid, 0) == nil; time.Sleep(200 * time.Millisecond) {
-				if time.Now().After(end) {
-					return fmt.Errorf("the server (%d) doesn't end; nothing was changed", pid)
-				}
-			}
-		}
-	}
-	if _, err := askLocal(localRequest{Cmd: "hello"}); err == nil {
-		return errors.New("a server is still running on these chats: stop it first; nothing was changed")
+	job, err := stopForFiles()
+	if err != nil {
+		return err
 	}
 	aside, err := all[i].restore(files)
 	if aside != "" {
@@ -406,6 +414,30 @@ func cmdRestore(name, what string) error {
 	return err
 }
 
+// stopForFiles stops the service, so that the files can be changed by hand; job is what starts it again.
+func stopForFiles() (job string, err error) {
+	if os.Getenv("HEGEMON_CHAT") != "" {
+		return "", errors.New("this stops the server, and this chat with it: run it in Terminal")
+	}
+	if os.Getenv("TOWER_STATE") == "" { // a scratch server is its owner's to stop
+		var pid int
+		if pid, job = serviceJob(serviceName()); job != "" {
+			if err := stopService(); err != nil {
+				return "", err
+			}
+			for end := time.Now().Add(time.Minute); pid != 0 && syscall.Kill(pid, 0) == nil; time.Sleep(200 * time.Millisecond) {
+				if time.Now().After(end) {
+					return "", fmt.Errorf("the server (%d) doesn't end; nothing was changed", pid)
+				}
+			}
+		}
+	}
+	if _, err := askLocal(localRequest{Cmd: "hello"}); err == nil {
+		return "", errors.New("a server is still running on these chats: stop it first; nothing was changed")
+	}
+	return job, nil
+}
+
 // pick is the copy's files that what means.
 func (b backup) pick(what string) ([]string, error) {
 	var want []string
@@ -417,14 +449,15 @@ func (b backup) pick(what string) ([]string, error) {
 	case "devices":
 		want = []string{"devices.json", "account.json"}
 	case "tasks": // with their conversations
-		want = []string{"tasks/*.json", "links/*.json", "todos/*.json", "rooms/*.json", "rooms/*.tail"}
+		want = []string{"tasks/*.json", "links/*.json", "todos/*.json", "rooms/*.json", "rooms/*.tail", "rooms/*/*.page"}
 	case "chats":
-		want = []string{"chats/*.json", "chats/*.tail", "folders.json"}
+		want = []string{"chats/*.json", "chats/*.tail", "chats/*/*.page", "folders.json"}
 	default:
 		if len(what) < 4 || safeName(what) != what {
 			return nil, errors.New(backupUsage)
 		}
-		want = []string{"chats/" + what + "*", "rooms/" + what + "*", "chats/deleted/" + what + "*"}
+		want = []string{"chats/" + what + "*", "rooms/" + what + "*", "chats/deleted/" + what + "*",
+			"chats/" + what + "*/*.page", "rooms/" + what + "*/*.page", "chats/deleted/" + what + "*/*.page"}
 	}
 	var out []string
 	for f := range b.Files {
