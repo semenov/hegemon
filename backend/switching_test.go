@@ -25,14 +25,14 @@ func TestSwitchInTheMiddle(t *testing.T) {
 	r.lineIn(r.c, claudeSays)
 	r.c.mu.Lock()
 	p := r.c.proc
-	if st, _ := r.c.changeModel("cx:gpt-5.6-sol", false); st != 409 {
+	if st, _ := r.c.changeModel("cx:gpt-5.6-sol", "", false); st != 409 {
 		t.Error("an older app's switch in the middle of an answer went through")
 	}
 	cut := r.c.unfinished()
 	if cut == nil || !cut.Turn || cut.Early || len(cut.Queued) > 0 {
 		t.Fatalf("%+v", cut)
 	}
-	gone := r.c.switchEngine("cx:gpt-5.6-sol", cut)
+	gone := r.c.switchEngine("cx:gpt-5.6-sol", "", cut)
 	m := r.c.meta
 	if r.c.busy() || r.c.proc != nil || m.Engine != engineCodex || m.Cut == nil || m.Cut.To == "" || !strings.Contains(m.Handoff, "Half of it") || !strings.Contains(m.Handoff, "paint it") {
 		t.Errorf("%+v", m)
@@ -106,25 +106,25 @@ func TestSwitchBack(t *testing.T) {
 	c.put(&Item{ID: "t1", Kind: "turn"})
 	c.put(&Item{ID: "u2", Kind: "user", Text: "at the limit", State: "sent"})
 	c.put(&Item{ID: "t2", Kind: "turn", Error: "You've hit your limit"})
-	c.changeModel("cx:gpt-5.6-sol", false)
+	c.changeModel("cx:gpt-5.6-sol", "", false)
 	if c.meta.Session != "" || !strings.Contains(c.meta.Handoff, "first") {
 		t.Fatalf("%+v", c.meta)
 	}
-	c.changeModel("", false) // nothing was said to Codex
+	c.changeModel("", "", false) // nothing was said to Codex
 	if c.meta.Session != "claudes" || !c.meta.Started || strings.Contains(c.meta.Handoff, "first") || !strings.Contains(c.meta.Handoff, "at the limit") {
 		t.Fatalf("back at once: %+v", c.meta)
 	}
-	c.changeModel("cx:gpt-5.6-sol", false)
+	c.changeModel("cx:gpt-5.6-sol", "", false)
 	c.meta.Handoff, c.meta.Session, c.meta.Started = "", "codexs", true
 	c.put(&Item{ID: "u3", Kind: "user", Text: "to codex", State: "sent"})
 	c.put(&Item{ID: "t3", Kind: "turn"})
-	c.changeModel("sonnet", false)
+	c.changeModel("sonnet", "", false)
 	if c.meta.Session != "claudes" || !strings.Contains(c.meta.Handoff, "to codex") || !strings.Contains(c.meta.Handoff, "now back to you") || strings.Contains(c.meta.Handoff, "first") {
 		t.Fatalf("back: %+v", c.meta)
 	}
 	c.meta.Handoff = "" // told
 	c.put(&Item{ID: "f", Kind: "fresh"})
-	c.changeModel("cx:gpt-5.6-sol", false)
+	c.changeModel("cx:gpt-5.6-sol", "", false)
 	if c.meta.Session != "" || c.meta.Started {
 		t.Fatalf("a session from before a fresh start: %+v", c.meta)
 	}
@@ -152,7 +152,7 @@ func TestTasksFollowTheChat(t *testing.T) {
 	}
 	r.c.mu.Lock()
 	r.c.setAuto(func(a *Auto) { a.Paused = true }) // the next stays where it is
-	r.c.changeModel("cx:gpt-5.6-sol", true)
+	r.c.changeModel("cx:gpt-5.6-sol", "", true)
 	models := map[string]string{}
 	for _, x := range r.c.todoList() {
 		models[x.ID] = x.Model

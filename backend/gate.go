@@ -48,8 +48,7 @@ func (s *ocServer) goGate(system, user string) (string, float64, error) {
 	var out struct {
 		Text string `json:"text"`
 	}
-	ref := ocModelRef(goGateModel)
-	ref["variant"] = "low" // of thinking: 1-2 s instead of up to 7
+	ref := ocModelRef(goGateModel, "low") // of thinking: 1-2 s instead of up to 7
 	body := map[string]any{"model": ref, "prompt": system + "\n\n=====\n\n" + user}
 	err := s.call("POST", "/api/experimental/generate/text", body, &out)
 	if e := (ocStatus{}); errors.As(err, &e) && e.code == 404 { // a server just started hasn't its models yet

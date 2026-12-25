@@ -166,7 +166,7 @@ struct TaskList: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Text(tr("The \(chat.meta.agent) limit is used up. The chat and its tasks can go on with another agent, from where they are.", "Лимит \(chat.meta.agent) исчерпан. Чат и его задачи может продолжить другой агент, с того же места."))
                         .font(.ui(14)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
-                    ContinueOn(moves: store.moves(from: chat.meta.engine), from: chat.side, lines: chat.switchLines) { chat.setModel($0.model) }
+                    ContinueOn(moves: store.moves(from: chat.meta.engine), from: chat.side, lines: chat.switchLines) { chat.setModel(ModelPick($0.model)) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .pageCard()
@@ -319,6 +319,8 @@ private struct TaskDetails: View {
     @State private var inSession = false
     /// Files are on their way: the page stays till they're there.
     @State private var sending = false
+    /// The panel of who does it.
+    @State private var choosing = false
     /// Why there's nothing to show.
     @State private var missing: String?
 
@@ -498,7 +500,8 @@ private struct TaskDetails: View {
     /// pick such a model themselves (Dec 24).
     private func doer(_ t: Todo, _ model: String, _ store: AppStore) -> some View {
         let byChat = store.startsOn != nil // a server that knows "the chat's"
-        let name = t.engine == .claude ? "Claude" : Models.label((model, nil), list: store.models)
+        let pick = ModelPick(model, t.effort ?? "")
+        let name = store.models.named(pick)
         let who = switch t.engine {
         case .codex: tr("Codex, on your ChatGPT plan. A review of its own allows what its sandbox doesn't.", "Codex, по вашему плану ChatGPT. То, что не пускает его песочница, решает его автоматическая проверка.")
         case .openCode where t.isPaid: tr("Paid from OpenRouter", "За деньги с OpenRouter") + (store.balance.map { tr(", \(BalanceCoin.dollars($0.left)) left.", ", там \(BalanceCoin.dollars($0.left)).") } ?? ".")
@@ -508,30 +511,7 @@ private struct TaskDetails: View {
         }
         let moves = t.running == true ? tr(" Pick another, and it goes on from the same place.", " Выберите другого, и он продолжит с того же места.") : ""
         let note = !byChat ? who : t.chosen == true ? who + tr(" Picked for this task.", " Выбран для этой задачи.") + moves : tr("As the chat. ", "Как в чате. ") + who + moves
-        let now = !byChat ? model : t.chosen != true ? "chat" : t.engine == .claude ? "default" : model
-        let set = { (m: String) in if m != now { run { await chat.setTodoModel(id, m) } } }
-        let go = store.offered(.openCode).filter { ModelInfo.isGo($0.value) }
-        let own = Models.label((chat.meta.model, nil), list: store.models)
-        return Menu {
-            Picker("", selection: Binding(get: { now }, set: set)) {
-                if byChat { Text(tr("As the chat · ", "Как в чате · ") + own).tag("chat") }
-                if !store.offered(.claude).isEmpty || t.engine == .claude { Text("Claude").tag(byChat ? "default" : "") }
-                ForEach(store.offered(.codex)) { Text("Codex · " + $0.displayName).tag($0.value) }
-                Section { ForEach(go) { Text("OpenCode · " + $0.displayName).tag($0.value) } }
-            }
-            .pickerStyle(.inline)
-            // Toggles, not a Picker: inside a Section it swallows the title.
-            let row = { (x: ModelInfo) in
-                Toggle(isOn: Binding(get: { x.value == now }, set: { _ in set(x.value) })) {
-                    Text(x.displayName)
-                    if let d = ModelChoices.note(x) { Text(d) }
-                }
-            }
-            // For money, so not among the others; and Antigravity's are over twenty on a paid plan.
-            let paid = store.offered(.openCode).filter { ModelInfo.isPaid($0.value) }, google = store.offered(.antigravity)
-            if byChat, !paid.isEmpty { Menu(tr("OpenCode, for money", "OpenCode, за деньги")) { EngineModels(models: paid, row: row) } }
-            if !google.isEmpty { Menu("Antigravity") { EngineModels(models: google, row: row) } }
-        } label: {
+        return Button { Haptics.tap(); choosing = true } label: {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -542,7 +522,7 @@ private struct TaskDetails: View {
                     }
                     Spacer(minLength: 8)
                     Text(name).font(.ui(15, .medium)).foregroundStyle(Theme.accent).lineLimit(1).fixedSize()
-                    Image(systemName: "chevron.up.chevron.down").font(.ui(11, .medium)).foregroundStyle(Theme.faint).accessibilityHidden(true)
+                    Image(systemName: "chevron.right").font(.ui(11, .medium)).foregroundStyle(Theme.faint).accessibilityHidden(true)
                 }
                 if t.engine == .antigravity {
                     Text(Engine.googleKeeps)
@@ -553,8 +533,12 @@ private struct TaskDetails: View {
             .pageCard()
             .contentShape(Rectangle())
         }
-        .menuOrder(.fixed)
         .buttonStyle(.plain)
+        .sheet(isPresented: $choosing) {
+            ModelSheet(store: store, now: byChat && t.chosen != true ? nil : pick, asChat: byChat ? chat.meta.engine.name + " · " + store.models.named(chat.pick) : nil, startsAt: t.engine) { p in
+                run { await chat.setTodoModel(id, p.map { $0.model.isEmpty ? "default" : $0.model } ?? "chat", p?.effort ?? "") }
+            }
+        }
         .accessibilityIdentifier("task.model")
         .accessibilityValue(name)
     }

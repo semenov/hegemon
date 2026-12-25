@@ -24,7 +24,7 @@ This is a new project: its folder, %s, was made for this message and is empty%s.
 </hegemon-note>`
 
 // startNamed makes a project from its first message: a folder named after it, and its chat.
-func startNamed(in messageIn, model string) (int, any) {
+func startNamed(in messageIn, model, effort string) (int, any) {
 	if in.empty() {
 		return 400, errBody("Empty message")
 	}
@@ -40,11 +40,11 @@ func startNamed(in messageIn, model string) (int, any) {
 	if err := newProjectFolder(name); err != nil {
 		return 500, errBody(err.Error())
 	}
-	return startNew(name, true, in, model)
+	return startNew(name, true, in, model, effort)
 }
 
 // startNew starts the chat of a project whose folder was just made; named: we chose the name.
-func startNew(name string, named bool, in messageIn, model string) (int, any) {
+func startNew(name string, named bool, in messageIn, model, effort string) (int, any) {
 	how := ""
 	if named {
 		how = "; its name was made from the message, and the user can change it in the app"
@@ -54,7 +54,7 @@ func startNew(name string, named bool, in messageIn, model string) (int, any) {
 		note = in.note + "\n\n" + note
 	}
 	in.note = note
-	return startChat(ChatMeta{Project: name, Title: clip(oneLine(in.Text), 60)}, in, model)
+	return startChat(ChatMeta{Project: name, Effort: effort, Title: clip(oneLine(in.Text), 60)}, in, model)
 }
 
 // newProjectFolder makes a new project's folder, never one that's there.

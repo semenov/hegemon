@@ -28,6 +28,11 @@ final class ContinueElsewhere: XCTestCase {
         app.buttons["switch.cancel"].firstMatch.tap()
         XCTAssertTrue(app.buttons["switch.cancel"].waitForNonExistence(timeout: 5))
         sleep(1)
+        if app.buttons["model.done"].exists { // the question came in the panel of models: nothing is changed there
+            app.buttons["model.agent.Claude"].tap()
+            app.buttons["model.done"].tap()
+            sleep(1)
+        }
     }
 
     func testLook() throws {
@@ -43,8 +48,7 @@ final class ContinueElsewhere: XCTestCase {
         app.textFields["composer.field"].tap()
         sleep(1)
         app.buttons.matching(NSPredicate(format: "label MATCHES '(Opus|Sonnet|Haiku|Fable|Default|По умолчанию).*'")).firstMatch.tap()
-        app.buttons["Codex"].firstMatch.tap()
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'GPT'")).firstMatch.tap()
+        ModelPanel.pick(app, "Codex", "GPT")
         XCTAssertTrue(app.buttons[ru ? "Переключить" : "Switch"].waitForExistence(timeout: 5))
         shot("limit-3-question")
         dismiss(app)
@@ -54,8 +58,7 @@ final class ContinueElsewhere: XCTestCase {
         let row = app.buttons["session.model"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         row.tap()
-        app.buttons["Antigravity"].firstMatch.tap()
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Gemini'")).firstMatch.tap()
+        ModelPanel.pick(app, "Antigravity", "Gemini")
         XCTAssertTrue(app.buttons["switch.go"].waitForExistence(timeout: 5))
         shot("limit-3-panel")
         dismiss(app)

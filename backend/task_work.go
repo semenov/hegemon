@@ -90,7 +90,7 @@ func (c *Chat) finishTask(id, result string) {
 	}
 	t := c.todos[i]
 	c.countCost(&t)
-	if t.Model = c.modelFor(t); engineOf(t.Model) == "" { // who did it, whatever the chat is on later
+	if t.Model, t.Effort = c.doer(t); engineOf(t.Model) == "" { // who did it, whatever the chat is on later
 		t.Model = ""
 	}
 	t.Running, t.Skipped, t.Failed, t.Replies = false, "", false, nil
@@ -359,7 +359,7 @@ func (c *Chat) claudeAdds(req localRequest, by string) (string, error) {
 	case engine == agentClaude:
 		t.Model = claudeNamed
 	case engine != "" && engine == c.meta.Engine:
-		t.Model = c.meta.Model
+		t.Model, t.Effort = c.meta.Model, c.meta.Effort
 	case engine == engineCodex:
 		if t.Model = codexModel(); t.Model == "" {
 			return "", errors.New("Codex isn't installed on this " + computer + ": add the task without --codex")
@@ -376,8 +376,8 @@ func (c *Chat) claudeAdds(req localRequest, by string) (string, error) {
 	if req.Key != "" {
 		last := c.findTask(req.Key)
 		if last != nil && req.Engine == "" { // it goes on in that one's conversation
-			if t.Model = last.Model; last.Done > 0 {
-				t.Model = c.onceMore(*last)
+			if t.Model, t.Effort = last.Model, last.Effort; last.Done > 0 {
+				t.Model, t.Effort = c.onceMore(*last)
 			}
 		}
 		switch {

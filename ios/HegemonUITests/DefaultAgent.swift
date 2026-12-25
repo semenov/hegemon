@@ -42,14 +42,9 @@ final class DefaultAgent: XCTestCase {
         let app = start(), row = row(app)
         func pick(_ agent: String, _ model: String, _ name: String) {
             row.tap()
-            let a = app.buttons[agent].firstMatch
-            XCTAssertTrue(a.waitForExistence(timeout: 5), agent)
-            if name == "codex" { shot(app, "default-menu") }
-            a.tap()
-            let m = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", model)).firstMatch
-            XCTAssertTrue(m.waitForExistence(timeout: 5), model)
+            ModelPanel.pick(app, agent, model, close: false)
             shot(app, "default-menu-" + name)
-            m.tap()
+            app.buttons["model.done"].tap()
             sleep(2)
             XCTAssertTrue((row.value as? String ?? "").hasPrefix(agent + ", " + model), "\(row.value ?? "")")
             shot(app, "default-" + name)
@@ -73,7 +68,7 @@ final class DefaultAgent: XCTestCase {
         shot(app, "start-" + name)
         app.buttons["settings.model"].tap()
         shot(app, "start-" + name + "-menu")
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.02)).tap()
+        app.buttons["model.done"].tap()
         sleep(1)
         close(app)
         app.buttons["list.new"].firstMatch.tap()

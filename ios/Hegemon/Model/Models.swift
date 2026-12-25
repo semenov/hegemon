@@ -307,6 +307,8 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
     /// The model that does it, one of Claude's or "cx:…" Codex's, "go:…" OpenCode Go's, "or:…" OpenRouter's, "ag:…" Antigravity's
     /// (backend/codex_tasks.go). Nil from a server before Dec 24, which has only Claude for tasks.
     var model: String?
+    /// The level it thinks at, if that was chosen, for the task or in the chat.
+    var effort: String?
     /// It was named for this task; else it's the chat's.
     var chosen: Bool?
     /// What it has taken from the OpenRouter balance, in dollars.
@@ -433,6 +435,7 @@ struct ChatMeta: Codable, Equatable, Sendable {
     var created: Date?
     var updated: Date?
     var model: String?
+    var effort: String?         // how hard it thinks, if that was chosen
     var modelId: String?
     var costUsd: Double?
     var contextTokens: Int?
@@ -449,7 +452,7 @@ struct ChatMeta: Codable, Equatable, Sendable {
     var taskRules: String?
 
     enum CodingKeys: String, CodingKey {
-        case id, project, title, created, updated, model, archived, pinned, auto
+        case id, project, title, created, updated, model, effort, archived, pinned, auto
         case sessionCost = "session_cost", sessionTurns = "session_turns", sessionSince = "session_since"
         case modelId = "model_id", costUsd = "cost_usd"
         case contextTokens = "context_tokens", contextWindow = "context_window", taskRules = "task_rules"
@@ -477,6 +480,7 @@ struct ChatSummary: Codable, Identifiable, Equatable, Sendable {
     var title: String
     var updated: Date?
     var model: String?
+    var effort: String?
     var modelId: String?
     var status: String
     var activity: String?
@@ -500,7 +504,7 @@ struct ChatSummary: Codable, Identifiable, Equatable, Sendable {
     var taskRules: String?
 
     enum CodingKeys: String, CodingKey {
-        case id, project, title, updated, model, status, activity, preview, waiting, running, archived, pinned, unread, background, todos, auto
+        case id, project, title, updated, model, effort, status, activity, preview, waiting, running, archived, pinned, unread, background, todos, auto
         case activityRu = "activity_ru", modelId = "model_id", needYou = "need_you"
     }
 
@@ -714,6 +718,7 @@ struct TaskRow: Decodable, Identifiable, Equatable, Sendable {
 /// what can be had instead; `why` says then what's wrong with the choice.
 struct StartsOn: Codable, Equatable, Sendable {
     var model: String
+    var effort: String?
     var why: String?
 }
 
@@ -726,6 +731,7 @@ struct ServerSettings: Codable, Equatable, Sendable {
     var quickReplies = true
     var language: String?      // user | russian | english | claude; nil from a server before Dec 24
     var model = ""             // for new chats, of any agent; "" is Claude Code's default
+    var effort: String?        // how hard it thinks there; nil from a server before Dec 25
     var pushAnswers = true
     var pushWaiting = true
     var pushText = true
@@ -735,7 +741,7 @@ struct ServerSettings: Codable, Equatable, Sendable {
 
     enum CodingKeys: String, CodingKey {
         case compactAt = "compact_at", otherProject = "other_project", workTasks = "work_tasks"
-        case quickReplies = "quick_replies", language, model, pushAnswers = "push_answers", pushWaiting = "push_waiting", pushText = "push_text"
+        case quickReplies = "quick_replies", language, model, effort, pushAnswers = "push_answers", pushWaiting = "push_waiting", pushText = "push_text"
         case pushTaskDone = "push_task_done", pushTaskBlocked = "push_task_blocked", pushTaskStop = "push_task_stop"
     }
 
@@ -749,6 +755,7 @@ struct ServerSettings: Codable, Equatable, Sendable {
         quickReplies = get(.quickReplies, quickReplies)
         language = get(.language, language)
         model = get(.model, model)
+        effort = get(.effort, effort)
         pushAnswers = get(.pushAnswers, pushAnswers)
         pushWaiting = get(.pushWaiting, pushWaiting)
         pushText = get(.pushText, pushText)
@@ -866,7 +873,45 @@ struct ModelInfo: Codable, Equatable, Sendable, Identifiable {
     var description: String?
     var overflow: Bool?         // older ones, under "More models"
     var engine: String?         // "opencode": one of OpenCode's models; "codex": one of Codex's; "antigravity": one of Antigravity's; nil: Claude's
+    /// How hard it can think, from the least, and which it does when nobody chose; nil where the agent doesn't say (backend/effort.go).
+    var levels: [Level]?
+    var level: String?
     var id: String { value }
+
+    struct Level: Codable, Equatable, Sendable, Identifiable {
+        var id: String      // low, high…
+        var model: String?  // Antigravity's: it has a model for each, and this is its value
+    }
+
+    /// A chat's or a task's model value is this one ("" is the default).
+    func holds(_ model: String) -> Bool {
+        value == (model.isEmpty ? "default" : model) || levels?.contains { $0.model == model } == true
+    }
+    /// The level it's at with that choice: the one chosen, else its usual; nil: not known.
+    func effort(_ p: ModelPick) -> String {
+        if let l = levels?.first(where: { $0.model == p.model }) { return l.id }
+        return levels?.contains { $0.id == p.effort } == true ? p.effort : level ?? ""
+    }
+    /// The choice of it at a level, "" for its usual; one it hasn't is its usual too.
+    func pick(_ effort: String) -> ModelPick {
+        let l = levels?.first { $0.id == effort }
+        if let m = l?.model { return ModelPick(m) }
+        return ModelPick(value == "default" ? "" : value, l?.id ?? "")
+    }
+    /// The agents' own words for the levels, the same in both languages.
+    static func effortName(_ id: String) -> String {
+        id == "none" ? tr("Off", "Выкл") : id == "xhigh" ? "XHigh" : id.capitalized
+    }
+    /// A line under its name: OpenCode's prices, "$0.02 in · $0.20 out" per million; for Claude only what Default is
+    /// ("Opus 5.5"), the rest go by name (the user found the descriptions too long).
+    var note: String? {
+        guard let d = description else { return nil }
+        if openCode {
+            let prices = d.matches(of: /\$[0-9.]+/).map { String(d[$0.range]) }
+            return prices.count == 2 ? tr("\(prices[0]) in · \(prices[1]) out", "\(prices[0]) вход · \(prices[1]) выход") : d
+        }
+        return value == "default" ? d.components(separatedBy: " · ").first : nil
+    }
     var openCode: Bool { engine == "opencode" }
     var on: Engine { Engine(value) }
     /// A model of OpenCode's, by its value ("or:~deepseek/deepseek-flash-latest": from OpenRouter, for money;
@@ -877,6 +922,26 @@ struct ModelInfo: Codable, Equatable, Sendable, Identifiable {
     static func isGo(_ value: String) -> Bool { value.hasPrefix("go:") }
     /// It takes money, from the OpenRouter balance.
     static func isPaid(_ value: String) -> Bool { value.hasPrefix("or:") }
+}
+
+/// A model and how hard it thinks, as chosen: "" is the default model, and the model's usual level.
+struct ModelPick: Equatable, Hashable, Sendable {
+    var model: String
+    var effort: String
+    init(_ model: String, _ effort: String = "") { (self.model, self.effort) = (model, effort) }
+}
+
+extension [ModelInfo] {
+    func of(_ model: String) -> ModelInfo? { first { $0.holds(model) } }
+    /// The level to show with a choice, nil where it isn't known.
+    func level(_ p: ModelPick) -> String? {
+        let l = of(p.model)?.effort(p) ?? p.effort
+        return l.isEmpty ? nil : l
+    }
+    /// "Opus 5.6 · High"; `id` is the model the agent said it runs.
+    func named(_ p: ModelPick, id: String? = nil) -> String {
+        Models.label((p.model, id), list: self) + (level(p).map { " · " + ModelInfo.effortName($0) } ?? "")
+    }
 }
 
 /// What runs a chat (backend: engineOf), told by its model's value.
@@ -940,7 +1005,7 @@ enum Models {
     static func label(_ meta: (model: String?, modelId: String?), list: [ModelInfo]) -> String {
         let named = list.filter { $0.value != "default" }
         if let id = meta.modelId, !id.isEmpty {
-            if let m = named.first(where: { $0.resolvedModel == id }) { return m.displayName }
+            if let m = named.first(where: { $0.resolvedModel == id || $0.holds("ag:" + id) }) { return m.displayName }
             if [.codex, .antigravity].contains(Engine(meta.model ?? "")) { return id }
             return parse(id)
         }
@@ -950,7 +1015,7 @@ enum Models {
                let m = named.first(where: { $0.resolvedModel == d.resolvedModel }) { return m.displayName }
             return tr("Default", "По умолчанию")
         }
-        if let m = list.first(where: { $0.value == chosen }) { return m.displayName }
+        if let m = list.of(chosen) { return m.displayName }
         if [.codex, .antigravity].contains(Engine(chosen)) { return String(chosen.dropFirst(3)) }
         return chosen.hasPrefix("claude-") ? parse(chosen) : chosen.capitalized
     }

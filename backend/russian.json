@@ -112,6 +112,8 @@
  "OpenCode stopped unexpectedly": "OpenCode неожиданно остановился",
  "Codex stopped unexpectedly": "Codex неожиданно остановился",
  "Switched to *": "Теперь *",
+ "Effort: *": "Уровень размышления: *",
+ "Effort: the model's usual": "Уровень размышления: обычный для модели",
  "Switched to *, on the OpenCode Go subscription": "Теперь *, по подписке OpenCode Go",
  "Switched to *, paid from the OpenRouter balance": "Теперь *, с оплатой с баланса OpenRouter",
  "OpenCode Go isn't connected on the Mac: run `opencode auth login` in a terminal there, then send the message again": "OpenCode Go на Маке не подключён: запустите там `opencode auth login` в терминале и отправьте сообщение ещё раз",

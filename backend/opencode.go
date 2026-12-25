@@ -53,12 +53,17 @@ var ocModels = []modelInfo{
 		Description: "$0.24 in · $8.15 out", Engine: "opencode"},
 }
 
-func ocModelRef(model string) map[string]any {
+// ocModelRef names the model to OpenCode, with the level it thinks at if one is given ("" is its usual).
+func ocModelRef(model, effort string) map[string]any {
 	provider := "openrouter"
 	if isGo(model) {
 		provider = "opencode-go"
 	}
-	return map[string]any{"providerID": provider, "id": ocModelID(model)}
+	ref := map[string]any{"providerID": provider, "id": ocModelID(model)}
+	if effort != "" {
+		ref["variant"] = effort
+	}
+	return ref
 }
 
 // The session's own rules on top of opencode's (which allow everything): edits in the folder go,
@@ -295,7 +300,7 @@ func (s *ocServer) window(model string) int {
 	if s == nil {
 		return 0
 	}
-	ref := ocModelRef(model)
+	ref := ocModelRef(model, "")
 	key := fmt.Sprint(ref["providerID"], "/", ref["id"])
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -886,14 +891,14 @@ func (c *Chat) ocInterrupt() {
 	}
 }
 
-func (c *Chat) ocSetModel(model string) error {
+func (c *Chat) ocSetModel(model, effort string) error {
 	if c.oc.srv == nil {
 		return nil // set when the session is opened
 	}
-	if err := c.oc.srv.call("POST", "/api/session/"+c.meta.Session+"/model", map[string]any{"model": ocModelRef(model)}, nil); err != nil {
+	if err := c.oc.srv.call("POST", "/api/session/"+c.meta.Session+"/model", map[string]any{"model": ocModelRef(model, effort)}, nil); err != nil {
 		return err
 	}
-	c.oc.model = model
+	c.oc.model = model + "#" + effort
 	return nil
 }
 

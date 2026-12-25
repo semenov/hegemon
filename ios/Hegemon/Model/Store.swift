@@ -306,7 +306,7 @@ final class AppStore {
         let m = ChatModel(id: id, store: self)
         m.borrowed = borrowed
         if let s = chats.first(where: { $0.id == id }) {
-            m.meta = ChatMeta(id: id, project: s.project, title: s.title, model: s.model, modelId: s.modelId, auto: s.auto)
+            m.meta = ChatMeta(id: id, project: s.project, title: s.title, model: s.model, effort: s.effort, modelId: s.modelId, auto: s.auto)
         }
         open[id] = WeakChat(model: m)
         askWhole(id)
@@ -534,6 +534,24 @@ final class AppStore {
         } catch {
             settings?[keyPath: key] = old
             askList() // what another device set meanwhile was passed over
+            return error.localizedDescription
+        }
+    }
+
+    /// The model of new chats and its level, together.
+    func setStart(_ p: ModelPick) async -> String? {
+        let old = settings
+        settings?.model = p.model
+        settings?.effort = p.effort
+        settingsSaving += 1
+        defer { settingsSaving -= 1 }
+        do {
+            let data = try await call("PATCH", "/api/settings", body: ["model": p.model, "effort": p.effort])
+            if settingsSaving == 1, let s = try? JSONDecoder().decode(ServerSettings.self, from: data) { settings = s }
+            return nil
+        } catch {
+            if let old { settings?.model = old.model; settings?.effort = old.effort }
+            askList()
             return error.localizedDescription
         }
     }
@@ -1341,15 +1359,16 @@ final class ChatModel: Identifiable {
     }
 
     /// What does it: a model, "default" for Claude (`claudeNamed` on the Mac; "" for a server from before), or "chat", the chat's.
-    func setTodoModel(_ todo: String, _ model: String) async -> String? {
+    func setTodoModel(_ todo: String, _ model: String, _ effort: String = "") async -> String? {
         Haptics.tap()
-        let i = todos.firstIndex { $0.id == todo }, was = i.map { (todos[$0].model, todos[$0].chosen) }
+        let i = todos.firstIndex { $0.id == todo }, was = i.map { (todos[$0].model, todos[$0].effort, todos[$0].chosen) }
         if let i {
             todos[i].chosen = model != "chat"
             todos[i].model = model == "chat" ? meta.model ?? "" : model == "default" ? "" : model
+            todos[i].effort = model == "chat" ? meta.effort : effort
         }
-        let e = await todoCall("PATCH", "todos", ["id": todo, "model": model])
-        if e != nil, let was, let i = todos.firstIndex(where: { $0.id == todo }) { (todos[i].model, todos[i].chosen) = was }
+        let e = await todoCall("PATCH", "todos", ["id": todo, "model": model, "effort": effort])
+        if e != nil, let was, let i = todos.firstIndex(where: { $0.id == todo }) { (todos[i].model, todos[i].effort, todos[i].chosen) = was }
         return e
     }
 
@@ -1503,11 +1522,15 @@ final class ChatModel: Identifiable {
 
     /// Another agent takes up at once what's under way, or what an error broke off; the project's tasks that go by the
     /// chat go along (backend/switching.go).
-    func setModel(_ model: String) {
+    func setModel(_ p: ModelPick) {
         Haptics.tap()
-        meta.model = model
-        meta.modelId = nil // the old model's; the composer shows the choice until Claude names the new one
-        Task { try? await store?.call("PATCH", "/api/chats/\(id)", body: ["model": model, "go_on": true]) }
+        let list = store?.models ?? []
+        // Only another level: what an error broke off isn't taken up for that.
+        let other = p.model != meta.model ?? "" && (list.of(p.model) == nil || list.of(p.model) != list.of(meta.model ?? ""))
+        if p.model != meta.model ?? "" { meta.modelId = nil } // the old model's; the composer shows the choice until Claude names the new one
+        meta.model = p.model
+        meta.effort = p.effort
+        Task { try? await store?.call("PATCH", "/api/chats/\(id)", body: ["model": p.model, "effort": p.effort, "go_on": other]) }
     }
 }
 

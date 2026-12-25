@@ -50,8 +50,8 @@ func TestAgentClaude(t *testing.T) {
 		t.Errorf("an old Claude Code was understood: %+v", a)
 	}
 	standIn(t, "claude", `if [ "$1" = auth ]; then echo '{"loggedIn": true, "email": "someone@example.com", "subscriptionType": "max"}'; exit; fi
-read a; echo '{"type":"control_response","response":{"request_id":"first","response":{"models":[]}}}'
-read b; echo '{"type":"control_response","response":{"request_id":"asked","response":{"rate_limits":{"five_hour":{"utilization":12,"utilization_precise":11.5,"resets_at":"2036-12-24T20:00:00+00:00"},"seven_day":{"utilization":48,"resets_at":"2036-12-26T15:00:00+00:00"},"seven_day_opus":{"utilization":70,"resets_at":"2036-12-26T15:00:00+00:00"},"seven_day_sonnet":null,"tangelo":null}}}}'
+read a; echo '{"type":"control_response","response":{"request_id":"asked-1","response":{"models":[]}}}'
+read b; echo '{"type":"control_response","response":{"request_id":"asked-2","response":{"rate_limits":{"five_hour":{"utilization":12,"utilization_precise":11.5,"resets_at":"2036-12-24T20:00:00+00:00"},"seven_day":{"utilization":48,"resets_at":"2036-12-26T15:00:00+00:00"},"seven_day_opus":{"utilization":70,"resets_at":"2036-12-26T15:00:00+00:00"},"seven_day_sonnet":null,"tangelo":null}}}}'
 sleep 5`)
 	limits = json.RawMessage(`{"status":"allowed","unifiedWindows":{"five_hour":{"utilization":0.9,"resetsAt":5}}}`)
 	claudeNoLogin.Store(true)

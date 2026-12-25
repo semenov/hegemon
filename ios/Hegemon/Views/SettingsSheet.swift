@@ -8,6 +8,7 @@ struct SettingsSheet: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var error: String?
+    @State private var choosing = false
     @State private var confirmForget = false
     @State private var agents = false
     @State private var devices = false
@@ -117,27 +118,19 @@ struct SettingsSheet: View {
         // Nothing chosen: what the Mac takes then, Claude where there is one.
         let model = s.model.isEmpty ? store.startsOn?.model ?? "" : s.model
         let engine = Engine(model)
-        let name = model.isEmpty ? tr("Default", "По умолчанию") + (store.models.first { $0.value == "default" }.flatMap(ModelChoices.note).map { tr(", now \($0)", ", сейчас \($0)") } ?? "")
-            : Models.label((model, nil), list: store.models)
+        let pick = ModelPick(model, (s.model.isEmpty ? s.effort ?? store.startsOn?.effort : s.effort) ?? "")
+        let level = store.models.level(pick).map { " · " + ModelInfo.effortName($0) } ?? ""
+        let name = (model.isEmpty ? tr("Default", "По умолчанию") + (store.models.of("")?.note.map { tr(", now \($0)", ", сейчас \($0)") } ?? "")
+            : Models.label((model, nil), list: store.models)) + level
         return section(tr("New chats", "Новые чаты")) {
-            Menu {
-                // A server from before knows only Claude here.
-                ForEach(store.startsOn == nil ? [.claude] : Engine.allCases) { e in
-                    let agent = store.agentList.first { $0.engine == e }
-                    if let word = agent?.missing {
-                        Button(e.name + " · " + word) {}.disabled(true)
-                    } else if case let models = store.offered(e), !models.isEmpty {
-                        Menu(e.name) { EngineModels(models: models) { x in startOn(x, now: model) } }
-                    }
-                }
-            } label: {
+            Button { Haptics.tap(); choosing = true } label: {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text(tr("Agent and model", "Агент и модель")).font(.ui(15.5, .semibold)).foregroundStyle(Theme.text)
                         Spacer(minLength: 8)
                         HStack(spacing: 5) {
                             Text(engine.name)
-                            Image(systemName: "chevron.up.chevron.down").font(.ui(10.5, .semibold))
+                            Image(systemName: "chevron.right").font(.ui(10.5, .semibold))
                         }
                         .font(.ui(14.5, .medium)).foregroundStyle(Theme.accent)
                         .fixedSize()
@@ -161,19 +154,15 @@ struct SettingsSheet: View {
                 .padding(.horizontal, 16).padding(.vertical, 12)
                 .contentShape(Rectangle())
             }
-            .menuOrder(.fixed)
             .buttonStyle(.plain)
+            .sheet(isPresented: $choosing) {
+                ModelSheet(store: store, now: pick) { p in
+                    if let p { Task { if let e = await store.setStart(p) { error = e } } }
+                }
+            }
             .accessibilityLabel(tr("Agent and model", "Агент и модель"))
             .accessibilityValue(engine.name + ", " + name)
             .accessibilityIdentifier("settings.model")
-        }
-    }
-
-    private func startOn(_ x: ModelInfo, now: String) -> some View {
-        let value = x.value == "default" ? "" : x.value
-        return Toggle(isOn: Binding(get: { value == now }, set: { _ in save(\.model, .model, value) })) {
-            Text(x.value == "default" ? tr("Default", "По умолчанию") : x.displayName)
-            if let d = ModelChoices.note(x) { Text(d) }
         }
     }
 

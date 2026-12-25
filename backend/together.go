@@ -94,7 +94,7 @@ func (c *Chat) cantTake(t Todo, i int) string {
 		return "it has a secret attached, for its own session"
 	case strings.HasPrefix(strings.TrimSpace(o.Text), "/"):
 		return "it's a command, for a session of its own"
-	case c.modelFor(o) != c.modelFor(t):
+	case !c.sameDoer(o, t):
 		return "another model is to do it"
 	}
 	return ""
@@ -259,7 +259,7 @@ func (c *Chat) rejoin(lead Job) {
 	var ids []string
 	for _, o := range c.todos {
 		if o.ID != t.ID && o.Group == t.Group && o.Room == t.Room && !o.Running && (o.Skipped == "" || o.Failed) && (o.Auto || o.Failed) &&
-			o.Waits == "" && !o.answered() && !o.Changed && !o.ReadOnly && !o.Alone && c.modelFor(o) == c.modelFor(t) {
+			o.Waits == "" && !o.answered() && !o.Changed && !o.ReadOnly && !o.Alone && c.sameDoer(o, t) {
 			ids = append(ids, o.ID)
 		}
 	}

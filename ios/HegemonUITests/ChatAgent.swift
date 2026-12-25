@@ -29,11 +29,10 @@ final class ChatAgent: XCTestCase {
         shot("agent-panel")
         row.tap()
         shot("agent-menu")
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sonnet'")).firstMatch.tap()
+        ModelPanel.pick(app, nil, "Sonnet")
         says("Claude, Sonnet") // the panel stays, the bar behind it changes
         row.tap()
-        app.buttons["OpenCode"].firstMatch.tap()
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'DeepSeek Flash'")).firstMatch.tap()
+        ModelPanel.pick(app, "OpenCode", "DeepSeek Flash")
         XCTAssertTrue(app.buttons["Switch"].waitForExistence(timeout: 5))
         shot("agent-ask")
         app.buttons["Switch"].tap()

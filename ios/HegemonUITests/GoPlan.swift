@@ -41,14 +41,10 @@ final class GoPlan: XCTestCase {
         XCTAssertTrue(pill.waitForExistence(timeout: 10))
         sleep(1) // the keyboard comes up under it
         pill.tap()
-        let engine = app.buttons["OpenCode"].firstMatch
-        if !engine.waitForExistence(timeout: 3) { shot(app, "go-no-menu"); pill.tap() }
-        engine.tap()
-        let model = app.buttons["DeepSeek V4.1 Flash"].firstMatch
-        XCTAssertTrue(model.waitForExistence(timeout: 5), "no Go models")
-        sleep(1)
+        ModelPanel.pick(app, "OpenCode", "DeepSeek V4.1 Flash", close: false)
         shot(app, "go-menu")
-        model.tap()
+        app.buttons["model.done"].tap()
+        sleep(1)
         field.tap()
         field.typeText("Reply with one word: pong")
         app.buttons["composer.send"].firstMatch.tap()
@@ -71,12 +67,10 @@ final class GoPlan: XCTestCase {
         // The same session on a paid model: the coin instead of the ring.
         message(app).tap() // the pill is there while writing
         sleep(1)
-        app.buttons["DeepSeek V4.1 Flash"].firstMatch.tap()
-        let paid = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'DeepSeek Flash'")).firstMatch
-        XCTAssertTrue(paid.waitForExistence(timeout: 5))
-        sleep(1)
-        shot(app, "go-menu-chat")
-        paid.tap()
+        app.buttons["composer.model"].tap()
+        ModelPanel.pick(app, "OpenCode", "DeepSeek Flash", close: false)
+        shot(app, "go-menu-own")
+        app.buttons["model.done"].tap()
         let coin = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", russian ? "Баланс OpenRouter" : "OpenRouter balance")).firstMatch
         XCTAssertTrue(coin.waitForExistence(timeout: 10), "no coin")
         sleep(1)

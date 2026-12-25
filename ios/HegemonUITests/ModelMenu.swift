@@ -1,36 +1,82 @@
 import XCTest
 
-/// Opens the composer's model menu (names and descriptions from the Mac's list), picks Sonnet:
-/// the pill has its name at once, whatever the version; there is no "More models". Needs TOWER_CHAT=<id>;
-/// TOWER_SHOTS=<dir> saves screenshots there.
-final class ModelMenu: XCTestCase {
-    func testMenu() throws {
-        let env = ProcessInfo.processInfo.environment
-        let app = XCUIApplication()
-        app.launchArguments += ["-openChat", env["TOWER_CHAT"] ?? ""]
-        app.launch()
-        func shot(_ name: String) {
-            sleep(1)
-            if let dir = env["TOWER_SHOTS"] {
-                try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir).appendingPathComponent(name + ".png"))
-            }
+/// The panel where a model and its effort are picked (ModelSheet), for the tests that go through it.
+enum ModelPanel {
+    static func row(_ app: XCUIApplication, _ model: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "identifier == 'model.row' AND label BEGINSWITH %@", model)).firstMatch
+    }
+
+    /// With the panel open: the agent's tab, the model, then its button, Done or Switch.
+    static func pick(_ app: XCUIApplication, _ agent: String?, _ model: String, effort: String? = nil, close: Bool = true) {
+        XCTAssertTrue(app.buttons["model.done"].waitForExistence(timeout: 5), "no panel of models")
+        if let agent, app.buttons["model.agent." + agent].exists { app.buttons["model.agent." + agent].tap() }
+        let r = row(app, model)
+        XCTAssertTrue(r.waitForExistence(timeout: 5), "no \(model) in the panel")
+        for _ in 0..<4 where !r.isHittable || r.frame.maxY > app.buttons["model.done"].frame.minY - 20 {
+            let from = app.buttons.matching(identifier: "model.row").element(boundBy: 2).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -150)))
         }
-        sleep(4)
-        app.textFields["composer.field"].tap() // the model pill shows in the open composer
-        sleep(1)
-        let pill = app.buttons.matching(NSPredicate(format: "label MATCHES '(Opus|Sonnet|Haiku|Fable|Default).*'")).firstMatch
+        r.tap()
+        if let effort { app.buttons["model.effort." + effort].tap() }
+        if close { sleep(1); app.buttons["model.done"].tap() }
+    }
+}
+
+/// The composer's button says the model and its effort; the panel it opens: the model, the effort, the agents' models, a model
+/// without the effort chosen before, and the question before a switch in the same panel. No model is called. TOWER_CHAT=<a Claude
+/// chat that isn't at work>, on a scratch server that has asked all four agents; TOWER_SHOTS=<dir>, TOWER_RU=1.
+final class ModelMenu: XCTestCase {
+    func testPanel() throws {
+        let env = ProcessInfo.processInfo.environment, ru = env["TOWER_RU"] != nil, pre = ru ? "ru-" : ""
+        let app = XCUIApplication()
+        app.launchArguments = ["-openChat", env["TOWER_CHAT"] ?? ""] + (ru ? ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU"] : [])
+        app.launch()
+        func shot(_ n: String) { sleep(1); Tasks.shot(app, pre + "models-" + n) }
+        let pill = app.buttons["composer.model"], field = app.textFields["composer.field"]
+        XCTAssertTrue(field.waitForExistence(timeout: 20))
+        sleep(3)
+        field.tap()
         XCTAssertTrue(pill.waitForExistence(timeout: 10))
+        shot("pill")
         pill.tap()
-        shot("menu1")
-        let item = app.buttons.matching(NSPredicate(format: "label MATCHES 'Sonnet [0-9.]+'")).firstMatch // the open menu comes before the pill
-        XCTAssertTrue(item.waitForExistence(timeout: 5), "no Sonnet in the menu")
-        let name = item.label
-        item.tap()
-        XCTAssertTrue(app.buttons["Default"].waitForNonExistence(timeout: 5), "the menu stayed open") // so what's left is the pill
-        XCTAssertTrue(app.buttons[name].waitForExistence(timeout: 5), "the pill doesn't say \(name)")
-        shot("menu2")
-        app.buttons[name].tap()
-        XCTAssertTrue(app.buttons["Default"].waitForExistence(timeout: 5), "the menu didn't open again")
+        shot("claude")
         XCTAssertFalse(app.buttons["More models"].exists)
+        ModelPanel.pick(app, "Claude", "Sonnet", effort: "high")
+        XCTAssertTrue(app.buttons["model.done"].waitForNonExistence(timeout: 5))
+        sleep(1)
+        XCTAssertTrue(pill.label.hasPrefix("Sonnet") && pill.label.hasSuffix("· High"), pill.label)
+        shot("picked")
+        // Kept for another model of Claude's, and a swipe down is as good as Done.
+        pill.tap()
+        ModelPanel.pick(app, nil, "Haiku", close: false)
+        XCTAssertTrue(app.buttons["model.effort.high"].isSelected, "the effort is lost with the model")
+        app.buttons["model.effort.max"].tap()
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
+        XCTAssertTrue(app.buttons["model.done"].waitForNonExistence(timeout: 5))
+        sleep(1)
+        XCTAssertTrue(pill.label.hasPrefix("Haiku") && pill.label.hasSuffix("· Max"), pill.label)
+        pill.tap()
+        for a in ["Codex", "OpenCode", "Antigravity"] {
+            app.buttons["model.agent." + a].tap()
+            shot(a.lowercased())
+        }
+        // Each once.
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier == 'model.row' AND label BEGINSWITH 'Gemini Neon'")).count, 1)
+        ModelPanel.pick(app, "Codex", "GPT-6.2 Astra", effort: "ultra", close: false)
+        shot("codex-ultra")
+        app.buttons["model.done"].tap()
+        XCTAssertTrue(app.buttons["switch.go"].waitForExistence(timeout: 5))
+        shot("ask")
+        app.buttons["switch.cancel"].tap()
+        XCTAssertTrue(app.buttons["model.done"].waitForExistence(timeout: 5), "Cancel doesn't lead back")
+        shot("back")
+        ModelPanel.pick(app, "Antigravity", "Gemini Neon", effort: "low")
+        XCTAssertTrue(app.buttons["switch.go"].waitForExistence(timeout: 5))
+        shot("ask-google")
+        app.buttons["switch.go"].tap()
+        XCTAssertTrue(app.buttons["switch.go"].waitForNonExistence(timeout: 5))
+        sleep(2)
+        XCTAssertEqual(pill.label, "Gemini Neon · Low")
+        shot("google")
     }
 }

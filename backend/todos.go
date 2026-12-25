@@ -38,7 +38,9 @@ type Todo struct {
 	Alone bool `json:"alone"`
 	// What does it, if that was named: a model, or claudeNamed; "" and it goes by the chat's (codex_tasks.go). A finished
 	// one's is who did it, "" for Claude. To the app always the model that does it, and Chosen, never saved: it was named.
-	Model  string `json:"model"`
+	Model string `json:"model"`
+	// The level it thinks at, chosen with the model ("" is the usual one): the chat's when Model is "" (effort.go).
+	Effort string `json:"effort,omitempty"`
 	Chosen bool   `json:"chosen,omitempty"`
 	// For the app, never saved: what it has taken from the OpenRouter balance, in dollars.
 	Cost float64 `json:"cost,omitempty"`
@@ -261,7 +263,8 @@ func editTodo(id string, body json.RawMessage) (int, any) {
 		ReadOnly *bool `json:"readonly"`
 		Alone    *bool `json:"alone"`
 
-		Model *string `json:"model"`
+		Model  *string `json:"model"`
+		Effort string  `json:"effort"` // with Model
 	}
 	json.Unmarshal(body, &in)
 	c := getChat(id)
@@ -277,7 +280,8 @@ func editTodo(id string, body json.RawMessage) (int, any) {
 	if c.todos[i].Running && (in.Model == nil || in.Text != nil || in.Follows != nil || in.Auto != nil || in.ReadOnly != nil || in.Alone != nil) {
 		return 409, errBody(c.withDoer(c.todos[i]).by() + " is working on this task")
 	}
-	if in.Model != nil && *in.Model != "" && *in.Model != claudeNamed && *in.Model != byChat && engineOf(*in.Model) == "" {
+	if in.Model != nil && *in.Model != "" && *in.Model != claudeNamed && *in.Model != byChat && engineOf(*in.Model) == "" &&
+		!slices.ContainsFunc(availableModels(), func(m modelInfo) bool { return m.Value == *in.Model }) {
 		return 400, errBody("A task is done by Claude, Codex, OpenCode or Antigravity")
 	}
 	if in.Follows != nil {
@@ -303,23 +307,31 @@ func editTodo(id string, body json.RawMessage) (int, any) {
 		} else if m == "" && c.meta.Engine != "" { // "Claude", from an app that couldn't yet leave it to the chat
 			m = claudeNamed
 		}
+		effort := in.Effort
+		if m == "" {
+			effort = ""
+		} else if m != claudeNamed {
+			m, effort = leveled(m, effort)
+		}
 		t := c.todos[i]
-		t.Model = m
+		t.Model, t.Effort = m, effort
 		if t.Running { // it goes on from where it is, with what's done in the same session
 			if j, on := c.auto().lead(t.ID); on && j.Report != "" {
 				return 409, errBody("It has just reported: look again in a moment")
 			}
-			if err := c.moveRunning(t.ID, c.goesBy(t)); err != nil {
+			model, level := c.goesBy(t)
+			if err := c.moveRunning(t.ID, model, level); err != nil {
 				return 409, errBody(err.Error())
 			}
 			for _, id := range c.together(t.ID) {
-				c.todos[c.todoAt(id)].Model = m
+				o := &c.todos[c.todoAt(id)]
+				o.Model, o.Effort = m, effort
 			}
-		} else if t.Failed && agentsFault(t.Skipped) && payer(c.goesBy(t)) != payer(c.modelFor(c.todos[i])) {
-			c.todos[i].Model = m
+		} else if t.Failed && agentsFault(t.Skipped) && payer(c.modelFor(t)) != payer(c.modelFor(c.todos[i])) {
+			c.todos[i].Model, c.todos[i].Effort = m, effort
 			c.unblock(i) // what it lacked was its agent's
 		}
-		c.todos[i].Model = m
+		c.todos[i].Model, c.todos[i].Effort = m, effort
 	}
 	go c.autoStep()
 	if in.Text == nil {

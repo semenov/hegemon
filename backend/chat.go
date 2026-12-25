@@ -106,9 +106,12 @@ type ChatMeta struct {
 	Updated time.Time `json:"updated"`
 	Model   string    `json:"model,omitempty"`    // what was asked for ("" = default)
 	ModelID string    `json:"model_id,omitempty"` // what Claude reported
-	Started bool      `json:"started"`            // Claude saved a transcript: start with --resume
-	Titled  bool      `json:"titled,omitempty"`   // the title was written by Claude
-	CostUSD float64   `json:"cost_usd,omitempty"`
+	// How hard it thinks, if that was chosen (effort.go); Antigravity's is in Model. And that Codex was told a level once.
+	Effort     string  `json:"effort,omitempty"`
+	EffortSaid bool    `json:"effort_said,omitempty"`
+	Started    bool    `json:"started"`          // Claude saved a transcript: start with --resume
+	Titled     bool    `json:"titled,omitempty"` // the title was written by Claude
+	CostUSD    float64 `json:"cost_usd,omitempty"`
 	// The current session's spending (tallySession): from the last Start fresh or /clear, or the
 	// chat's start; a compact doesn't end it (the user asked). For Claude it's at API prices.
 	SessionCost  float64 `json:"session_cost,omitempty"`

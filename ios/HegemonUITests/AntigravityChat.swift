@@ -30,7 +30,7 @@ final class AntigravityChat: XCTestCase {
         let pill = app.buttons.matching(NSPredicate(format: "label MATCHES '(Opus|Sonnet|Haiku|Fable|Default|По умолчанию|Gemini).*'")).firstMatch
         XCTAssertTrue(pill.waitForExistence(timeout: 10))
         pill.tap()
-        let ag = app.buttons["Antigravity"].firstMatch
+        let ag = app.buttons["model.agent.Antigravity"]
         XCTAssertTrue(ag.waitForExistence(timeout: 5), "Antigravity isn't in the menu")
         ag.tap()
         XCTAssertTrue(text(ru ? "Google хранит разговоры" : "Google keeps the conversations").waitForExistence(timeout: 5), "no warning in the menu")
@@ -47,7 +47,7 @@ final class AntigravityChat: XCTestCase {
         open("draft:" + (env["TOWER_PROJECT"] ?? ""))
         openMenu()
         shot("menu")
-        app.buttons["Gemini Helium (High)"].firstMatch.tap()
+        ModelPanel.pick(app, nil, "Gemini Helium", effort: "high")
         send("Hi")
         XCTAssertTrue(text("You said: Hi").waitForExistence(timeout: 30), "no answer")
         shot("answer")
@@ -81,11 +81,11 @@ final class AntigravityChat: XCTestCase {
     func testSwitch() throws {
         open(env["TOWER_CHAT"] ?? "")
         openMenu()
-        app.buttons["Gemini Helium (High)"].firstMatch.tap()
+        ModelPanel.pick(app, nil, "Gemini Helium", effort: "high")
         XCTAssertTrue(text(ru ? "Google хранит эти разговоры" : "Google keeps these conversations").waitForExistence(timeout: 5), "no warning before the switch")
         shot("switch")
         app.buttons[ru ? "Переключить" : "Switch"].firstMatch.tap()
-        XCTAssertTrue(text("Gemini Helium (High)").waitForExistence(timeout: 10))
+        XCTAssertTrue(text("Gemini Helium · High").waitForExistence(timeout: 10))
         shot("switched")
     }
 
@@ -100,17 +100,12 @@ final class AntigravityChat: XCTestCase {
         let who = app.buttons["task.model"]
         XCTAssertTrue(who.waitForExistence(timeout: 10))
         who.tap()
-        let menu = app.buttons["Antigravity"].firstMatch
-        XCTAssertTrue(menu.waitForExistence(timeout: 5))
-        for _ in 0..<4 where !menu.isHittable { app.collectionViews.firstMatch.swipeUp() }
-        menu.tap()
-        let gemini = app.buttons["Gemini Helium (High)"].firstMatch
-        XCTAssertTrue(gemini.waitForExistence(timeout: 5), "its models aren't in the menu")
+        ModelPanel.pick(app, "Antigravity", "Gemini Helium", effort: "high", close: false)
         XCTAssertTrue(text(ru ? "Google хранит разговоры" : "Google keeps the conversations").exists, "no warning in the menu")
         shot("task-menu")
-        gemini.tap()
+        app.buttons["model.done"].tap()
         sleep(2)
-        XCTAssertEqual(who.value as? String, "Gemini Helium (High)")
+        XCTAssertEqual(who.value as? String, "Gemini Helium · High")
         XCTAssertTrue(who.label.contains("Google"), "no warning on the page: \(who.label)")
         shot("task")
         app.navigationBars.buttons.firstMatch.tap()
@@ -119,8 +114,9 @@ final class AntigravityChat: XCTestCase {
         Tasks.tapSeen(title) // as it was
         XCTAssertTrue(who.waitForExistence(timeout: 5))
         who.tap()
-        app.buttons["Claude"].firstMatch.tap()
+        app.buttons["model.asChat"].tap()
+        app.buttons["model.done"].tap()
         sleep(2)
-        XCTAssertEqual(who.value as? String, "Claude")
+        XCTAssertFalse((who.value as? String ?? "").contains("Gemini"))
     }
 }

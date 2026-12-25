@@ -160,7 +160,7 @@ func TestNewNamed(t *testing.T) {
 	if err := newProjectFolder("one-more"); err != nil {
 		t.Fatal(err)
 	}
-	status, resp = startNew("one-more", true, messageIn{Text: "what loads the CPU?"}, "")
+	status, resp = startNew("one-more", true, messageIn{Text: "what loads the CPU?"}, "", "")
 	s, ok := resp.(Summary)
 	if !ok || s.Idea || s.Project != "one-more" {
 		t.Fatalf("%d %+v", status, resp)

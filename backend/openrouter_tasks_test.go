@@ -120,12 +120,12 @@ func TestWhoDoesIt(t *testing.T) {
 	on("cx:y")
 	done := time.Now().UnixMilli()
 	for _, x := range [][2]string{{"", claudeNamed}, {"cx:y", ""}, {"cx:old", "cx:old"}} {
-		if got := c.onceMore(Todo{Done: done, Model: x[0]}); got != x[1] {
+		if got, _ := c.onceMore(Todo{Done: done, Model: x[0]}); got != x[1] {
 			t.Errorf("%q goes on as %q", x[0], got)
 		}
 	}
 	on("haiku")
-	if c.onceMore(Todo{Done: done}) != "" {
+	if m, _ := c.onceMore(Todo{Done: done}); m != "" {
 		t.Error("Claude's in a chat on Claude goes by the chat")
 	}
 	for sent, want := range map[string]string{"": "", "default": claudeNamed, "chat": "", "or:x/y": "or:x/y", "cx:x": "cx:x"} {

@@ -27,6 +27,9 @@ type modelInfo struct {
 	Description string `json:"description,omitempty"` // Most efficient for simpler tasks
 	More        bool   `json:"overflow,omitempty"`    // older ones, under "More"
 	Engine      string `json:"engine,omitempty"`      // "opencode" for OpenCode's models (opencode.go), "codex" for Codex's, "antigravity"
+	// How hard it can think, from the least, and which it does when nobody chose, "" where that isn't known (effort.go).
+	Levels []level `json:"levels,omitempty"`
+	Level  string  `json:"level,omitempty"`
 }
 
 var (
@@ -63,48 +66,100 @@ func modelsLoop() {
 }
 
 func fetchModels() ([]modelInfo, error) {
-	raw, err := askClaude("initialize")
-	if err != nil {
-		return nil, err
-	}
-	var r struct {
-		Models []modelInfo `json:"models"`
-	}
-	json.Unmarshal(raw, &r)
-	if r.Models == nil {
-		return nil, fmt.Errorf("claude gave no list")
-	}
-	return r.Models, nil
+	var ms []modelInfo
+	err := withClaude(func(ask func(request any) (json.RawMessage, error)) error {
+		raw, err := ask(map[string]any{"subtype": "initialize"})
+		if err != nil {
+			return err
+		}
+		var r struct {
+			Models []struct {
+				modelInfo
+				Levels []string `json:"supportedEffortLevels"`
+			} `json:"models"`
+		}
+		json.Unmarshal(raw, &r)
+		if r.Models == nil {
+			return fmt.Errorf("claude gave no list")
+		}
+		for _, m := range r.Models {
+			m.modelInfo.Levels = levelsOf(m.Levels)
+			ms = append(ms, m.modelInfo)
+		}
+		// Which level each is on by itself, by the user's settings too, shows only once it's set.
+		for i := range ms {
+			if len(ms[i].Levels) == 0 {
+				continue
+			}
+			model := any(ms[i].Value)
+			if model == "default" {
+				model = nil
+			}
+			if _, err := ask(map[string]any{"subtype": "set_model", "model": model}); err != nil {
+				log.Printf("models: the usual effort: %v", err)
+				return nil
+			}
+			raw, err := ask(map[string]any{"subtype": "get_settings"})
+			if err != nil {
+				log.Printf("models: the usual effort: %v", err)
+				return nil
+			}
+			var s struct {
+				Applied struct {
+					Effort string `json:"effort"`
+				} `json:"applied"`
+			}
+			json.Unmarshal(raw, &s)
+			ms[i].Level = s.Applied.Effort
+		}
+		return nil
+	})
+	return ms, err
 }
 
-// askClaude starts Claude Code just to ask it something about itself, and stops it.
-func askClaude(what string) (json.RawMessage, error) {
+// askClaude asks Claude Code something about itself.
+func askClaude(what string) (raw json.RawMessage, err error) {
+	err = withClaude(func(ask func(request any) (json.RawMessage, error)) error {
+		if what != "initialize" {
+			if _, err := ask(map[string]any{"subtype": "initialize"}); err != nil {
+				return err
+			}
+		}
+		raw, err = ask(map[string]any{"subtype": what})
+		return err
+	})
+	return raw, err
+}
+
+// withClaude starts Claude Code just for control requests, which call no model, and stops it.
+func withClaude(talk func(ask func(request any) (json.RawMessage, error)) error) error {
 	cmd := exec.Command(claudeBin(), "-p", "--input-format", "stream-json", "--output-format", "stream-json",
 		"--verbose", "--no-session-persistence")
 	cmd.Dir = os.TempDir()
 	cmd.Env = cleanEnv()
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
-		return nil, err
+		return err
 	}
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if err := cmd.Start(); err != nil {
-		return nil, err
+		return err
 	}
 	defer func() {
 		stdin.Close()
 		cmd.Process.Kill()
 		cmd.Wait()
 	}()
-	if what != "initialize" {
-		fmt.Fprintln(stdin, `{"type":"control_request","request_id":"first","request":{"subtype":"initialize"}}`)
+	type reply struct {
+		id  string
+		raw json.RawMessage
 	}
-	fmt.Fprintf(stdin, `{"type":"control_request","request_id":"asked","request":{"subtype":%q}}`+"\n", what)
-	found := make(chan json.RawMessage, 1)
+	replies := make(chan reply, 8)
 	go func() {
+		defer close(replies)
 		sc := bufio.NewScanner(stdout)
 		sc.Buffer(make([]byte, 1<<20), 16<<20)
 		for sc.Scan() {
@@ -115,27 +170,37 @@ func askClaude(what string) (json.RawMessage, error) {
 					Response  json.RawMessage `json:"response"`
 				} `json:"response"`
 			}
-			if json.Unmarshal(sc.Bytes(), &line) == nil && line.Type == "control_response" && line.Response.RequestID == "asked" {
-				found <- line.Response.Response
-				return
+			if json.Unmarshal(sc.Bytes(), &line) == nil && line.Type == "control_response" {
+				replies <- reply{line.Response.RequestID, line.Response.Response}
 			}
 		}
-		found <- nil
 	}()
-	select {
-	case raw := <-found:
-		if raw == nil {
-			return nil, fmt.Errorf("claude gave no answer to %s", what)
+	n := 0
+	return talk(func(request any) (json.RawMessage, error) {
+		n++
+		id := fmt.Sprintf("asked-%d", n)
+		data, _ := json.Marshal(map[string]any{"type": "control_request", "request_id": id, "request": request})
+		fmt.Fprintf(stdin, "%s\n", data)
+		late := time.After(30 * time.Second)
+		for {
+			select {
+			case r, ok := <-replies:
+				if !ok || r.id == id && r.raw == nil {
+					return nil, fmt.Errorf("claude gave no answer to %s", data)
+				}
+				if r.id == id {
+					return r.raw, nil
+				}
+			case <-late:
+				return nil, fmt.Errorf("claude didn't answer in 30 s")
+			}
 		}
-		return raw, nil
-	case <-time.After(30 * time.Second):
-		return nil, fmt.Errorf("claude didn't answer in 30 s")
-	}
+	})
 }
 
 // allModels are those of every engine, for the app.
 func allModels() []modelInfo {
-	return append([]modelInfo{}, slices.Concat(availableModels(), codexModels(), antigravityModels(), goModels(), ocModels)...)
+	return append([]modelInfo{}, slices.Concat(availableModels(), codexModels(), agMerged(antigravityModels()), withOCLevels(goModels()), withOCLevels(ocModels))...)
 }
 
 // modelsRev changes with them: the app has the list from its start, and asks for it anew when this does.

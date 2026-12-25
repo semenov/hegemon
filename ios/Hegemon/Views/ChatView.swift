@@ -274,7 +274,7 @@ struct ChatView: View {
             }, onStop: chat.interrupt,
             covered: tasks != nil,
             tasksLine: TasksLine(todos: chat.todos) { hideKeyboard(); tasks = TaskOver(chat: chat) },
-            model: (chat.meta.model ?? "", Models.label((chat.meta.model, chat.meta.modelId), list: store.models), { chat.setModel($0) }))
+            model: ComposerModel(pick: chat.pick, label: Models.label((chat.meta.model, chat.meta.modelId), list: store.models)) { chat.setModel($0) })
             .readable()
             #if targetEnvironment(macCatalyst)
             .padding(.bottom, 16) // no home indicator's margin below it on the Mac, as New

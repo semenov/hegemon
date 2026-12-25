@@ -50,7 +50,7 @@ struct ItemRow: View {
             VStack(alignment: .leading, spacing: 12) {
                 TurnFooter(item: box.item, copy: { [chat] in chat.answerMarkdown(endingAt: box) })
                 if chat.canContinue(box), let store = chat.store {
-                    ContinueOn(moves: store.moves(from: chat.meta.engine), from: chat.side, lines: chat.switchLines) { [chat] in chat.setModel($0.model) }
+                    ContinueOn(moves: store.moves(from: chat.meta.engine), from: chat.side, lines: chat.switchLines) { [chat] in chat.setModel(ModelPick($0.model)) }
                 }
             }
         default: EmptyView()

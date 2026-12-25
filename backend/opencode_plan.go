@@ -163,11 +163,14 @@ func (s *ocServer) askGo(models bool) error {
 	if was := currentGo(); was != nil {
 		ids = was.Models
 	}
-	if models && u.Go != nil {
+	if models {
 		for end := time.Now().Add(10 * time.Second); time.Now().Before(end); time.Sleep(500 * time.Millisecond) {
-			if got := s.goIDs(); len(got) > 0 {
-				ids = got
-				break
+			if list, _ := s.models(); len(list) > 0 {
+				setOCLevels(list)
+				if got := goIDs(list); len(got) > 0 || u.Go == nil {
+					ids = got
+					break
+				}
 			}
 		}
 	}
@@ -181,6 +184,9 @@ type ocModel struct {
 	Limit    struct {
 		Context int `json:"context"`
 	} `json:"limit"`
+	Variants []struct {
+		ID string `json:"id"`
+	} `json:"variants"`
 }
 
 // models are all that OpenCode knows; none for the first second or two after its start.
@@ -189,8 +195,7 @@ func (s *ocServer) models() (list []ocModel, err error) {
 	return list, err
 }
 
-func (s *ocServer) goIDs() []string {
-	list, _ := s.models()
+func goIDs(list []ocModel) []string {
 	var ids []string
 	for _, m := range list {
 		if m.Provider == "opencode-go" {

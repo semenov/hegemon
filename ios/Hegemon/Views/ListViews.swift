@@ -1127,9 +1127,12 @@ struct DraftChatView: View {
     @Environment(AppStore.self) private var store
     let project: String
     @Binding var path: [Route]
-    /// The model picked here ("" the default); nil: the one from the settings.
-    @State private var picked: String?
-    private var model: String { picked ?? store.startsOn?.model ?? store.settings?.model ?? "" }
+    /// The model picked here; nil: the one from the settings.
+    @State private var picked: ModelPick?
+    private var pick: ModelPick {
+        picked ?? store.startsOn.map { ModelPick($0.model, $0.effort ?? "") } ?? ModelPick(store.settings?.model ?? "", store.settings?.effort ?? "")
+    }
+    private var model: String { pick.model }
     private var agent: String { Engine(model).agent }
     @State private var sending = false
     @State private var error: String?
@@ -1175,7 +1178,7 @@ struct DraftChatView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             Composer(project: isPlanning ? Self.planning : name, busy: false, autofocus: autofocus, onSend: { text, images, files, secrets in
                 start(text, images, files, secrets)
-            }, model: (model, Models.label((model, nil), list: store.models), { picked = $0 }))
+            }, model: ComposerModel(pick: pick, label: Models.label((model, nil), list: store.models)) { picked = $0 })
             .disabled(sending)
             .readable()
             #if targetEnvironment(macCatalyst)
@@ -1233,8 +1236,10 @@ struct DraftChatView: View {
                 for f in files { refs.append(try await store.upload(f)) }
                 body["files"] = refs
                 // "default" is over the settings' model; a server without settings doesn't know the word.
-                if let picked, !picked.isEmpty { body["model"] = picked }
-                else if picked != nil, store.settings != nil { body["model"] = "default" }
+                if let picked, !picked.model.isEmpty || store.settings != nil {
+                    body["model"] = picked.model.isEmpty ? "default" : picked.model
+                    body["effort"] = picked.effort
+                }
                 let data = try await store.call("POST", "/api/chats", body: body, timeout: files.isEmpty ? 40 : 300)
                 let s = try Coding.decoder.decode(ChatSummary.self, from: data)
                 Haptics.send()

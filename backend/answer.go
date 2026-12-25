@@ -203,7 +203,7 @@ func answerTask(id, todo string, in messageIn) (status int, resp any) {
 		t := c.doneTodos[j]
 		c.doneTodos = append(append([]Todo{}, c.doneTodos[:j]...), c.doneTodos[j+1:]...)
 		t.Done, t.Follows, t.Ready, t.Reopened = 0, false, false, true
-		t.Model = c.onceMore(t)
+		t.Model, t.Effort = c.onceMore(t)
 		t.event(evReopened, "")
 		c.todos = append(c.todos, t)
 		i = len(c.todos) - 1

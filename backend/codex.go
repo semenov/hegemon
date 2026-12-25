@@ -748,6 +748,9 @@ func (c *Chat) cxTurn(input []map[string]any, p map[string]any) error {
 		} `json:"turn"`
 	}
 	p["threadId"], p["input"], p["model"], p["summary"] = c.meta.Session, input, strings.TrimPrefix(c.meta.Model, cxPrefix), "auto"
+	if e := c.cxEffort(); e != "" {
+		p["effort"] = e
+	}
 	if err := c.cx.srv.call("turn/start", p, &r); err != nil {
 		return err
 	}
@@ -950,15 +953,37 @@ func refreshCodex() (acc cxAccount, err error) {
 			Name   string `json:"displayName"`
 			About  string `json:"description"`
 			Hidden bool   `json:"hidden"`
+			Level  string `json:"defaultReasoningEffort"`
+			Levels []struct {
+				ID string `json:"reasoningEffort"`
+			} `json:"supportedReasoningEfforts"`
 		} `json:"data"`
 	}
 	if err := s.call("model/list", map[string]any{}, &list); err != nil {
 		return acc, err
 	}
+	// The user's config.toml has a word before the model's own.
+	var cfg struct {
+		Config struct {
+			Effort string `json:"model_reasoning_effort"`
+		} `json:"config"`
+	}
+	if err := s.call("config/read", map[string]any{"includeLayers": false}, &cfg); err != nil {
+		log.Printf("codex: its config: %v", err)
+	}
 	var ms []modelInfo
 	for _, m := range list.Data {
 		if !m.Hidden {
-			ms = append(ms, modelInfo{Value: cxPrefix + m.ID, Resolved: m.Model, Name: cxName(m.Name), Description: m.About, Engine: engineCodex})
+			x := modelInfo{Value: cxPrefix + m.ID, Resolved: m.Model, Name: cxName(m.Name), Description: m.About, Engine: engineCodex, Level: m.Level}
+			var ids []string
+			for _, l := range m.Levels {
+				ids = append(ids, l.ID)
+			}
+			x.Levels = levelsOf(ids)
+			if x.hasLevel(cfg.Config.Effort) {
+				x.Level = cfg.Config.Effort
+			}
+			ms = append(ms, x)
 		}
 	}
 	if len(ms) > 0 {

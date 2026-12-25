@@ -286,7 +286,7 @@ func handoffTask(c *Chat, r localRequest) (string, error) {
 		target.mu.Unlock()
 		status, resp = target.send(in)
 	case r.New && r.To == "":
-		status, resp = startNamed(in, "")
+		status, resp = startNamed(in, "", "")
 	case r.New:
 		if _, err := startingModel(); err != nil { // before anything is made
 			return "", err
@@ -294,7 +294,7 @@ func handoffTask(c *Chat, r localRequest) (string, error) {
 		if err := newProjectFolder(r.To); err != nil {
 			return "", err
 		}
-		status, resp = startNew(r.To, false, in, "")
+		status, resp = startNew(r.To, false, in, "", "")
 	default:
 		if _, err := projectDir(r.To); err != nil {
 			return "", fmt.Errorf("%v (`hegemon projects` lists them; --new makes a new one)", err)

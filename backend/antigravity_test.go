@@ -327,7 +327,7 @@ func TestAntigravity(t *testing.T) {
 	if status, resp := func() (int, any) {
 		c.mu.Lock()
 		defer c.mu.Unlock()
-		return c.changeModel("sonnet", false)
+		return c.changeModel("sonnet", "", false)
 	}(); status != 200 || c.ag.p != nil || !strings.Contains(c.meta.Handoff, "Once more") {
 		t.Errorf("the switch to Claude: %d %v", status, resp)
 	}
@@ -455,7 +455,7 @@ func TestAntigravityNewPlan(t *testing.T) {
 	if err := refreshAntigravity(); err != nil {
 		t.Fatal(err)
 	}
-	if modelsRev() == was || antigravityModel() != "ag:gemini-helium-high" {
+	if modelsRev() == was || antigravityModel() != "ag:gemini-helium-medium" {
 		t.Error("the models are still the old ones")
 	}
 	go c.autoStep()

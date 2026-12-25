@@ -285,13 +285,14 @@ func createChat(body json.RawMessage) (int, any) {
 		Project string `json:"project"`
 		Create  bool   `json:"create"`
 		Model   string `json:"model"`
-		Idea    bool   `json:"idea"` // New: a project named after the message (it was a sketch before Dec 24)
+		Effort  string `json:"effort"` // for that model; "" is its usual
+		Idea    bool   `json:"idea"`   // New: a project named after the message (it was a sketch before Dec 24)
 	}
 	if err := json.Unmarshal(body, &in); err != nil {
 		return 400, errBody("bad request")
 	}
 	if in.Idea {
-		return startNamed(in.messageIn, in.Model)
+		return startNamed(in.messageIn, in.Model, in.Effort)
 	}
 	if in.Project == planningProject {
 		in.Project = ""
@@ -331,9 +332,9 @@ func createChat(body json.RawMessage) (int, any) {
 		}
 	}
 	if made {
-		return startNew(in.Project, false, in.messageIn, in.Model)
+		return startNew(in.Project, false, in.messageIn, in.Model, in.Effort)
 	}
-	return startChat(ChatMeta{Project: in.Project, Title: clip(oneLine(in.Text), 60)}, in.messageIn, in.Model)
+	return startChat(ChatMeta{Project: in.Project, Effort: in.Effort, Title: clip(oneLine(in.Text), 60)}, in.messageIn, in.Model)
 }
 
 // chatMadeBy finds the chat a create request already made (the same request again, its
@@ -364,10 +365,11 @@ func startChat(meta ChatMeta, in messageIn, model string) (int, any) {
 		if err != nil {
 			return 409, errBody(err.Error())
 		}
-		model, word = s.Model, s.word()
+		model, meta.Effort, word = s.Model, s.Effort, s.word()
 	case "default":
 		model = ""
 	}
+	model, meta.Effort = leveled(model, meta.Effort)
 	now := time.Now()
 	meta.ID, meta.Created, meta.Updated, meta.Model = newUUID(), now, now, model
 	meta.Engine = engineOf(model)
@@ -731,9 +733,10 @@ func patchChat(id string, body json.RawMessage) (int, any) {
 		return 404, errBody("No such chat")
 	}
 	var in struct {
-		Model *string `json:"model"`
-		GoOn  bool    `json:"go_on"` // with Model: it takes up what's under way or broke off (switching.go)
-		Title *string `json:"title"`
+		Model  *string `json:"model"`
+		Effort *string `json:"effort"` // "" is the model's usual; not given, it stays if another model of the agent has it
+		GoOn   bool    `json:"go_on"`  // with Model: it takes up what's under way or broke off (switching.go)
+		Title  *string `json:"title"`
 	}
 	json.Unmarshal(body, &in)
 	c.mu.Lock()
@@ -741,8 +744,16 @@ func patchChat(id string, body json.RawMessage) (int, any) {
 	if in.Title != nil && strings.TrimSpace(*in.Title) != "" {
 		c.meta.Title, c.meta.Titled = clip(oneLine(*in.Title), 80), true
 	}
-	if in.Model != nil {
-		return c.changeModel(*in.Model, in.GoOn)
+	if in.Model != nil || in.Effort != nil {
+		model := c.meta.Model
+		if in.Model != nil {
+			model = *in.Model
+		}
+		effort := keepsLevel(c.meta.Effort, c.meta.Model, model)
+		if in.Effort != nil {
+			effort = *in.Effort
+		}
+		return c.changeModel(model, effort, in.GoOn)
 	}
 	c.emitMeta()
 	return 200, c.summary()

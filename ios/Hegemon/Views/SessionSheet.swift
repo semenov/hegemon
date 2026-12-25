@@ -22,8 +22,8 @@ struct SessionSheet: View {
     @State private var folder: FolderInfo?
     @State private var askingFolder = false
     @State private var renaming = false
-    /// Another engine's model, picked in the Model row: asked before switching.
-    @State private var switching: SwitchAsk?
+    /// The panel of models, from the Model row.
+    @State private var choosing = false
     @State private var projectName = ""
 
     var body: some View {
@@ -83,17 +83,12 @@ struct SessionSheet: View {
                 // paragraph under buttons).
                 VStack(spacing: 0) {
                     // The bar's name leads here, and under it are the agent and the model: this changes them.
-                    Menu {
-                        ModelChoices(store: store, model: chat.meta.model ?? "", busy: chat.state.busy, set: { chat.setModel($0) }) { x in
-                            switching = chat.asksSwitch(to: x) { chat.setModel($0) }
-                        }
-                    } label: {
+                    Button { Haptics.tap(); choosing = true } label: {
                         rowLabel(tr("Model", "Модель"), icon: "cpu", color: Theme.text,
-                                 note: chat.meta.engine.name + " · " + Models.label((chat.meta.model, chat.meta.modelId), list: store.models), opens: true)
+                                 note: chat.meta.engine.name + " · " + chat.modelAndLevel, opens: true)
                     }
-                    .menuOrder(.fixed)
                     .buttonStyle(.plain)
-                    .asksSwitch($switching)
+                    .sheet(isPresented: $choosing) { chat.modelSheet(store) }
                     .accessibilityIdentifier("session.model")
                     divider
                     row(tr("Compact", "Сжать"), icon: "arrow.down.right.and.arrow.up.left", color: Theme.text,

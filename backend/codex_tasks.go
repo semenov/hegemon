@@ -32,20 +32,33 @@ const claudeNamed = "default"
 
 // modelFor is the model that does the task. Caller holds c.mu.
 func (c *Chat) modelFor(t Todo) string {
+	model, _ := c.doer(t)
+	return model
+}
+
+// doer is the model that does the task and the level it thinks at, both the chat's or both the task's own
+// ("" is the model's usual level). Caller holds c.mu.
+func (c *Chat) doer(t Todo) (model, effort string) {
 	if t.Running { // on what it began with, whatever the chat is on by now
 		if r := getChat(t.Room); r != nil {
 			r.mu.Lock()
 			defer r.mu.Unlock()
-			return r.meta.Model
+			return r.meta.Model, r.meta.Effort
 		}
 	}
 	switch {
 	case t.Model == claudeNamed && c.meta.Engine != "":
-		return claudeModel()
-	case t.Model == "", t.Model == claudeNamed:
-		return c.meta.Model
+		if model = claudeModel(); t.Effort == "" && model == settings().Model {
+			_, effort = leveled(model, settings().Effort)
+			return model, effort
+		}
+		return model, t.Effort
+	case t.Model == "", t.Model == claudeNamed && t.Effort == "":
+		return c.meta.Model, c.meta.Effort
+	case t.Model == claudeNamed:
+		return c.meta.Model, t.Effort
 	}
-	return t.Model
+	return t.Model, t.Effort
 }
 
 // withDoer is the task as others see it: with the model that does it, and whether that was named for it. Not to be
@@ -53,21 +66,21 @@ func (c *Chat) modelFor(t Todo) string {
 func (c *Chat) withDoer(t Todo) Todo {
 	if t.Done == 0 {
 		t.Chosen = t.Model != ""
-		t.Model = c.modelFor(t)
+		t.Model, t.Effort = c.doer(t)
 	}
 	return t
 }
 
 // onceMore is Todo.Model for what goes on where a finished task ended: with who did that. "" there is Claude
-// (finishTask). Caller holds c.mu.
-func (c *Chat) onceMore(done Todo) string {
+// (finishTask). With it the task's own level. Caller holds c.mu.
+func (c *Chat) onceMore(done Todo) (model, effort string) {
 	switch {
 	case done.Model == "" && c.meta.Engine != "":
-		return claudeNamed
-	case done.Model == c.meta.Model:
-		return ""
+		return claudeNamed, done.Effort
+	case done.Model == c.meta.Model, done.Model == "":
+		return "", ""
 	}
-	return done.Model
+	return done.Model, done.Effort
 }
 
 // by names what does the task, as withDoer gives it.

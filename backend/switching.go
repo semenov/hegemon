@@ -184,8 +184,9 @@ func (c *Chat) cutOff() (gone func()) {
 
 // changeModel: the user picked another model for the chat. goOn: what's under way, or broke off with an error, is
 // taken up by it at once; else a chat at work can't go over to another agent. Caller holds c.mu.
-func (c *Chat) changeModel(model string, goOn bool) (int, any) {
-	if model == c.meta.Model {
+func (c *Chat) changeModel(model, effort string, goOn bool) (int, any) {
+	model, effort = leveled(model, effort)
+	if model == c.meta.Model && effort == c.meta.Effort {
 		c.emitMeta()
 		return 200, c.summary()
 	}
@@ -198,7 +199,7 @@ func (c *Chat) changeModel(model string, goOn bool) (int, any) {
 		if goOn {
 			cut = c.unfinished()
 		}
-		gone := c.switchEngine(model, cut)
+		gone := c.switchEngine(model, effort, cut)
 		c.tasksFollow(was)
 		go func() {
 			gone()
@@ -211,12 +212,12 @@ func (c *Chat) changeModel(model string, goOn bool) (int, any) {
 	if goOn && !c.busy() {
 		cut = c.unfinished()
 	}
-	if err := c.setModel(model); err != nil {
+	if err := c.setModel(model, effort); err != nil {
 		return 502, errBody(err.Error())
 	}
 	c.tasksFollow(was)
 	if cut != nil && (cut.Turn || len(cut.Queued) > 0) { // it broke off with an error: the new one goes on with it
-		cut.To = modelLabel(model, c.meta.Engine)
+		cut.To = doerLabel(model, effort, c.meta.Engine)
 		cut.Background = nil // it still runs
 		c.meta.Cut = cut
 		go c.goOn()
@@ -225,28 +226,41 @@ func (c *Chat) changeModel(model string, goOn bool) (int, any) {
 	return 200, c.summary()
 }
 
-// setModel is another model of the same agent, in the same session, for a turn that goes on too. Caller holds c.mu.
-func (c *Chat) setModel(model string) error {
+// setModel is another model of the same agent, or another level of it, in the same session, for a turn that goes on too. Caller holds c.mu.
+func (c *Chat) setModel(model, effort string) error {
 	if c.meta.Engine == engineOpenCode {
-		if err := c.ocSetModel(model); err != nil {
+		if err := c.ocSetModel(model, effort); err != nil {
 			return err
 		}
 	}
 	payer := isGo(model) != isGo(c.meta.Model)
-	c.meta.Model = model
-	c.meta.ModelID = "" // what Claude reported was the old one; the next answer says the new one
-	if c.proc != nil {
+	was, wasEffort := c.meta.Model, c.meta.Effort
+	c.meta.Model, c.meta.Effort = model, effort
+	if model != was {
+		c.meta.ModelID = "" // what Claude reported was the old one; the next answer says the new one
+	}
+	if c.proc != nil && effort != wasEffort {
+		c.proc.setEffort(effort)
+	}
+	if c.proc != nil && model != was {
 		m := any(claudeRuns(model))
 		if m == "" {
 			m = nil
 		}
 		c.proc.control(map[string]any{"subtype": "set_model", "model": m})
 	}
-	label := modelLabel(model, c.meta.Engine)
+	label := doerLabel(model, effort, c.meta.Engine)
 	if model == "" {
-		label = "the default model"
+		label = defaultLabel(effort)
 	}
 	text := "Switched to " + label
+	if effort != wasEffort && model == was || isAG(model) && modelLabel(model, "") == modelLabel(was, "") { // only the level
+		if _, name, ok := strings.Cut(label, " · "); ok {
+			text = "Effort: " + name
+		} else {
+			text = "Effort: the model's usual"
+		}
+	}
 	switch { // within OpenCode the bill may go elsewhere
 	case payer && isGo(model):
 		text = "Switched to " + label + ", on the OpenCode Go subscription"
@@ -260,8 +274,8 @@ func (c *Chat) setModel(model string) error {
 
 // switchEngine moves the chat to model's agent; the conversation goes over with the next message, or at once where
 // there's something to take up (cut, which goOn does once what it returns has come back). Called with the lock held.
-func (c *Chat) switchEngine(model string, cut *Cut) (gone func()) {
-	from := modelLabel(c.meta.Model, c.meta.Engine)
+func (c *Chat) switchEngine(model, effort string, cut *Cut) (gone func()) {
+	from := doerLabel(c.meta.Model, "", c.meta.Engine)
 	var ended []string
 	for _, b := range c.state.Background {
 		ended = append(ended, b.name())
@@ -288,7 +302,7 @@ func (c *Chat) switchEngine(model string, cut *Cut) (gone func()) {
 	default:
 		c.meta.Handoff = handoffNote(from, conv)
 	}
-	c.meta.Engine, c.meta.Model, c.meta.ModelID = engine, model, ""
+	c.meta.Engine, c.meta.Model, c.meta.Effort, c.meta.ModelID = engine, model, effort, ""
 	c.meta.TasksTold, c.meta.MovedFrom = "", ""
 	if back {
 		c.meta.Session, c.meta.Started = left.Session, true
@@ -307,7 +321,7 @@ func (c *Chat) switchEngine(model string, cut *Cut) (gone func()) {
 	if where == "" {
 		where = agentName(engine)
 	}
-	text := "Switched to " + modelLabel(model, "") + " on " + where
+	text := "Switched to " + doerLabel(model, effort, "") + " on " + where
 	switch {
 	case c.isRoom(): // the task goes on by itself
 	case takesUp:
@@ -322,7 +336,7 @@ func (c *Chat) switchEngine(model string, cut *Cut) (gone func()) {
 	c.put(it)
 	c.meta.Joined = it.ID
 	if takesUp {
-		cut.To = modelLabel(model, "")
+		cut.To = doerLabel(model, effort, "")
 		c.meta.Cut = cut
 	}
 	c.emitMeta()
@@ -334,9 +348,9 @@ func (c *Chat) switchEngine(model string, cut *Cut) (gone func()) {
 // ---- the project's tasks ----
 
 // goesBy is the model a task would start on now, whatever it's being done on. Caller holds c.mu.
-func (c *Chat) goesBy(t Todo) string {
+func (c *Chat) goesBy(t Todo) (model, effort string) {
 	t.Running = false
-	return c.modelFor(t)
+	return c.doer(t)
 }
 
 // tasksFollow: the chat went over from the model was, and its tasks go along, but those an agent was picked for.
@@ -349,14 +363,14 @@ func (c *Chat) tasksFollow(was string) {
 	other := engineOf(was) != c.meta.Engine
 	for i := range c.todos {
 		t := &c.todos[i]
-		want := c.goesBy(*t)
+		want, effort := c.goesBy(*t)
 		if t.Model != "" { // on the new agent already, maybe: it stays as it is all the same
 			stay = append(stay, t.Key+" ("+agentName(engineOf(want))+")")
 			continue
 		}
 		n++
 		if t.Running {
-			if err := c.moveRunning(t.ID, want); err != nil {
+			if err := c.moveRunning(t.ID, want, effort); err != nil {
 				log.Printf("chat %s: task %s stays on its model: %v", c.meta.ID[:8], t.Key, err)
 			}
 		} else if t.Failed && t.Model == "" && payer(was) != payer(want) && agentsFault(t.Skipped) {
@@ -383,7 +397,7 @@ func agentsFault(why string) bool {
 
 // moveRunning has a task under way go on with the model, from where it is: its folder or copy, its steps and its
 // conversation stay. Those done in the same session go along. Caller holds c.mu.
-func (c *Chat) moveRunning(id, model string) error {
+func (c *Chat) moveRunning(id, model, effort string) error {
 	j, on := c.auto().lead(id)
 	if !on {
 		return nil
@@ -403,15 +417,16 @@ func (c *Chat) moveRunning(id, model string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	switch {
-	case r.meta.Model == model:
+	case r.meta.Model == model && r.meta.Effort == effort:
 		return nil
 	case j.Report != "": // it has reported, the turn is about to end
 		return nil
 	case engineOf(model) == r.meta.Engine:
-		if err := r.setModel(model); err != nil {
+		other := r.meta.Model != model
+		if err := r.setModel(model, effort); err != nil {
 			return err
 		}
-		if j.Until > 0 { // on another limit, maybe
+		if j.Until > 0 && other { // on another limit, maybe
 			c.setJob(id, func(j *Job) { j.Until, j.Tries = 0, 0 })
 			go c.autoStep()
 		}
@@ -421,13 +436,13 @@ func (c *Chat) moveRunning(id, model string) error {
 	if cut != nil {
 		cut.Queued = nil // the user's words are in the conversation it gets
 	}
-	gone := r.switchEngine(model, cut)
+	gone := r.switchEngine(model, effort, cut)
 	// It gets the task again, whole, with its rules (startTask); not before the other has ended.
 	c.setJob(id, func(j *Job) {
 		j.Sent, j.Err, j.Tries, j.Nudges, j.Asks, j.Checks, j.Cut = false, "", 0, 0, 0, 0, false
 		j.Until = time.Now().Add(10 * time.Second).UnixMilli()
 	})
-	log.Printf("chat %s: task %s goes over to %s", c.meta.ID[:8], c.todos[i].Key, modelLabel(model, ""))
+	log.Printf("chat %s: task %s goes over to %s", c.meta.ID[:8], c.todos[i].Key, doerLabel(model, effort, ""))
 	go func() {
 		gone()
 		c.mu.Lock()
@@ -476,7 +491,7 @@ func moves() []move {
 			if _, hit := limitOf(m); hit {
 				continue
 			}
-			out = append(out, move{Engine: engine, Model: m, Name: modelLabel(m, engine)})
+			out = append(out, move{Engine: engine, Model: m, Name: doerLabel(m, "", engine)})
 			break
 		}
 	}
@@ -498,7 +513,7 @@ func (c *Chat) noteLimit(turn *Item) {
 
 // modelLabel names a model as the menu does: "Sonnet 5.5", "DeepSeek Flash".
 func modelLabel(model, engine string) string {
-	for _, m := range slices.Concat(availableModels(), codexModels(), antigravityModels(), goPicked, ocModels) {
+	for _, m := range slices.Concat(availableModels(), codexModels(), agNames(), goPicked, ocModels) {
 		if m.Value == model && m.Value != "default" {
 			return m.Name
 		}

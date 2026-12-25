@@ -258,7 +258,7 @@ func TestCompactSwitched(t *testing.T) {
 	}
 	c.hold("u-b", messageIn{Text: "жду", ClientID: "b"}, nil)
 	cut := c.unfinished()
-	c.switchEngine("cx:gpt-x", cut)
+	c.switchEngine("cx:gpt-x", "", cut)
 	if len(c.meta.Cut.Queued) != 1 || c.compacting != nil || len(c.heldBack) > 0 || c.busy() {
 		t.Fatalf("%+v", c.meta.Cut)
 	}

@@ -78,7 +78,7 @@ func TestStartModel(t *testing.T) {
 		settingsNow = &s
 		settingsMu.Unlock()
 		withAgents(t, x.agents)
-		if got := startNow(); got != (startsOn{x.model, x.why, x.none}) {
+		if got := startNow(); got != (startsOn{Model: x.model, Why: x.why, none: x.none}) {
 			t.Errorf("%s: %+v", x.name, got)
 		}
 		_, err := startingModel()
@@ -122,7 +122,7 @@ func TestStartElsewhere(t *testing.T) {
 	if err := newProjectFolder("elsewhere"); err != nil {
 		t.Fatal(err)
 	}
-	status, resp := startNew("elsewhere", false, messageIn{Text: "hi"}, "")
+	status, resp := startNew("elsewhere", false, messageIn{Text: "hi"}, "", "")
 	if status != 200 {
 		t.Fatal(resp)
 	}

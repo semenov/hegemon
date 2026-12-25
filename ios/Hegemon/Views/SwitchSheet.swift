@@ -6,6 +6,8 @@ struct SwitchAsk: Identifiable {
     struct Side {
         var agent: String
         var model: String
+        /// How hard it thinks.
+        var level: String? = nil
     }
 
     struct Line: Identifiable {
@@ -47,6 +49,31 @@ private struct SwitchSheet: View {
     @State private var height: CGFloat = 380
 
     var body: some View {
+        SwitchQuestion(ask: ask) { _ in dismiss() }
+        .imageScale(.medium) // opened from a menu's row it would take the menu's larger one
+        #if targetEnvironment(macCatalyst)
+        // The Mac ignores the detent, and its sheet left a third of the window empty under the buttons.
+        .frame(width: 580)
+        .fixedSize(horizontal: false, vertical: true)
+        .presentationSizing(.fitted)
+        #else
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+        .frame(maxHeight: .infinity, alignment: .top)
+        #endif
+        .presentationDetents([.height(height)])
+        .presentationDragIndicator(.visible)
+        .presentationBackground(Theme.surface)
+        .presentationCornerRadius(28)
+    }
+}
+
+/// The question itself: a panel of its own, or the second page of the model's (ModelSheet).
+struct SwitchQuestion: View {
+    let ask: SwitchAsk
+    /// After Cancel (false) or Switch, which has done it by then.
+    let close: (Bool) -> Void
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             Text(ask.title).font(.ui(20, .semibold)).foregroundStyle(Theme.text)
                 .fixedSize(horizontal: false, vertical: true)
@@ -68,10 +95,10 @@ private struct SwitchSheet: View {
                 }
             }
             HStack(spacing: 10) {
-                button(tr("Cancel", "Отмена"), color: Theme.text, ground: AnyShapeStyle(Theme.raised)) {}
+                button(tr("Cancel", "Отмена"), color: Theme.text, ground: AnyShapeStyle(Theme.raised)) { close(false) }
                     .keyboardShortcut(.cancelAction)
                     .accessibilityIdentifier("switch.cancel")
-                button(ask.button, color: Theme.ground, ground: AnyShapeStyle(Theme.aurora)) { Haptics.tap(); ask.go() }
+                button(ask.button, color: Theme.ground, ground: AnyShapeStyle(Theme.aurora)) { Haptics.tap(); ask.go(); close(true) }
                     .keyboardShortcut(.defaultAction)
                     .accessibilityIdentifier("switch.go")
             }
@@ -80,22 +107,9 @@ private struct SwitchSheet: View {
         .padding(.horizontal, 22)
         .padding(.top, 26)
         .padding(.bottom, 12)
-        .imageScale(.medium) // opened from a menu's row it would take the menu's larger one
-        // No macCloseButton: Cancel and Escape are here.
         #if targetEnvironment(macCatalyst)
-        // The Mac ignores the detent, and its sheet left a third of the window empty under the buttons.
-        .padding(.bottom, 10)
-        .frame(width: 580)
-        .fixedSize(horizontal: false, vertical: true)
-        .presentationSizing(.fitted)
-        #else
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
-        .frame(maxHeight: .infinity, alignment: .top)
+        .padding(.bottom, 10) // no macCloseButton: Cancel and Escape are here
         #endif
-        .presentationDetents([.height(height)])
-        .presentationDragIndicator(.visible)
-        .presentationBackground(Theme.surface)
-        .presentationCornerRadius(28)
     }
 
     private func side(_ s: SwitchAsk.Side, color: Color) -> some View {
@@ -103,6 +117,7 @@ private struct SwitchSheet: View {
             if s.agent != s.model { Text(s.agent).font(.ui(13)).foregroundStyle(Theme.muted) }
             Text(s.model).font(.ui(16, .semibold)).foregroundStyle(color)
                 .lineLimit(3).fixedSize(horizontal: false, vertical: true)
+            if let l = s.level { Text(ModelInfo.effortName(l)).font(.ui(13)).foregroundStyle(Theme.muted) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
@@ -110,7 +125,6 @@ private struct SwitchSheet: View {
 
     private func button(_ title: String, color: Color, ground: AnyShapeStyle, _ act: @escaping () -> Void) -> some View {
         Button {
-            dismiss()
             act()
         } label: {
             Text(title)
@@ -127,12 +141,12 @@ private struct SwitchSheet: View {
 
 extension ChatModel {
     /// The chat's agent and model now.
-    var side: SwitchAsk.Side { .init(agent: meta.engine.name, model: Models.label((meta.model, meta.modelId), list: store?.models ?? [])) }
+    var side: SwitchAsk.Side { .init(agent: meta.engine.name, model: Models.label((meta.model, meta.modelId), list: store?.models ?? []), level: store?.models.level(pick)) }
 
-    /// Before the chat goes over to another agent's model, picked in a menu.
-    func asksSwitch(to x: ModelInfo, set: @escaping (String) -> Void) -> SwitchAsk {
-        SwitchAsk(from: side, to: .init(agent: x.on.name, model: Models.label((x.value, nil), list: store?.models ?? [])),
-                  lines: switchLines + SwitchAsk.price(x.value)) { set(x.value == "default" ? "" : x.value) }
+    /// Before the chat goes over to another agent's model, picked in the panel.
+    func asksSwitch(to p: ModelPick, go: @escaping () -> Void) -> SwitchAsk {
+        SwitchAsk(from: side, to: .init(agent: Engine(p.model).name, model: Models.label((p.model, nil), list: store?.models ?? []), level: store?.models.level(p)),
+                  lines: switchLines + SwitchAsk.price(p.model), go: go)
     }
 
     /// What goes over with the chat to another agent and what doesn't.

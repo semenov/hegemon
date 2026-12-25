@@ -890,7 +890,7 @@ func refreshAntigravity() error {
 		agMu.Unlock()
 		data, _ := json.MarshalIndent(ms, "", "  ")
 		os.WriteFile(agModelsPath(), data, 0o644)
-		if !slices.Equal(was, ms) {
+		if string(mustJSON(was)) != string(mustJSON(ms)) {
 			go listChanged() // the app asks for the models anew (modelsRev)
 		}
 	}

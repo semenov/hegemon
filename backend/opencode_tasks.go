@@ -186,13 +186,13 @@ func (c *Chat) ocOpen() (*ocServer, error) {
 			title = c.name()
 		}
 		err := s.call("POST", "/api/session", map[string]any{
-			"location": map[string]string{"directory": dir}, "model": ocModelRef(c.meta.Model),
+			"location": map[string]string{"directory": dir}, "model": ocModelRef(c.meta.Model, c.meta.Effort),
 			"permissions": c.ocPermissions(), "title": title}, &ses)
 		if err != nil || ses.ID == "" {
 			return fail(fmt.Errorf("Couldn't start the OpenCode session: %v", err))
 		}
 		c.meta.Session, c.meta.Started = ses.ID, true
-		c.meta.TasksTold, c.oc.told, c.oc.model = "", "", c.meta.Model
+		c.meta.TasksTold, c.oc.told, c.oc.model = "", "", c.meta.Model+"#"+c.meta.Effort
 		fresh = true
 		c.scheduleSave()
 	}
@@ -205,11 +205,11 @@ func (c *Chat) ocOpen() (*ocServer, error) {
 			return fail(fmt.Errorf("Couldn't start the OpenCode session: %v", err))
 		}
 	}
-	if c.oc.model != c.meta.Model {
-		if err := s.call("POST", at+"/model", map[string]any{"model": ocModelRef(c.meta.Model)}, nil); err != nil {
+	if now := c.meta.Model + "#" + c.meta.Effort; c.oc.model != now {
+		if err := s.call("POST", at+"/model", map[string]any{"model": ocModelRef(c.meta.Model, c.meta.Effort)}, nil); err != nil {
 			return fail(err)
 		}
-		c.oc.model = c.meta.Model
+		c.oc.model = now
 	}
 	c.meta.ModelID = ocModelID(c.meta.Model)
 	if text := c.ocInstructions(); text != c.oc.told {

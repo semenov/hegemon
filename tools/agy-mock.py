@@ -18,9 +18,15 @@ import json, os, re, subprocess, sys, threading, time, uuid
 PAID = "AGY_MOCK_PAID" in os.environ or os.path.exists(os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), "paid"))
 if sys.argv[1:2] == ["models"]:
     print("Fetching available models...", file=sys.stderr)
-    print("gemini-helium-high\tGemini Helium (High)\ngemini-4-hydrogen-low\tGemini Hydrogen (Low)")
+    def levels(id, name, *of):
+        for l in of:
+            print(f"{id}-{l.lower()}\t{name} ({l})")
+    levels("gemini-helium", "Gemini Helium", "High", "XHigh", "Medium", "Low")
+    levels("gemini-4-hydrogen", "Gemini Hydrogen", "Low")
     if PAID:
-        print("claude-sonnet-5-5-medium\tClaude Sonnet 5.5 (Medium)")
+        levels("gemini-4-carbon", "Gemini Carbon", "Medium", "High", "Low")
+        print("gemini-pro-orchestrator\tOrchestrator (Carbon)")
+        levels("claude-sonnet-5-5", "Claude Sonnet 5.5", "Low", "Medium", "High")
     sys.exit()
 if sys.argv[1:2] == ["usage"]:
     left = 1 - float(os.environ.get("AGY_MOCK_USED", "0.4"))

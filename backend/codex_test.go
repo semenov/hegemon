@@ -389,13 +389,13 @@ func TestCodex(t *testing.T) {
 	}
 
 	// to Claude and back: a thread of its own, which gets the conversation
-	look(func() bool { c.changeModel("sonnet", false); return true })
+	look(func() bool { c.changeModel("sonnet", "", false); return true })
 	if look(func() bool {
 		return c.meta.Engine != "" || c.meta.Session == thread || !strings.Contains(c.meta.Handoff, "back")
 	}) {
 		t.Errorf("to Claude: %+v", c.meta)
 	}
-	look(func() bool { c.changeModel("cx:gpt-5.6-sol", false); return true })
+	look(func() bool { c.changeModel("cx:gpt-5.6-sol", "", false); return true })
 	say("hello again")
 	until("answer", idle)
 	if look(func() bool { return c.meta.Handoff != "" || c.meta.Session != thread }) {

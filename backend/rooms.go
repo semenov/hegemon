@@ -64,7 +64,7 @@ func openRooms() []*Chat {
 
 // roomFor is the task's conversation: the one it has, or a new one. Caller holds c.mu.
 func (c *Chat) roomFor(t *Todo) *Chat {
-	model := c.modelFor(*t) // before there's a new room, and its lock
+	model, effort := c.doer(*t) // before there's a new room, and its lock
 	r := getChat(t.Room)
 	if r == nil {
 		meta := ChatMeta{ID: newUUID(), Of: c.meta.ID, Created: time.Now(), TurnCosts: true, ResumedCosts: true}
@@ -94,11 +94,11 @@ func (c *Chat) roomFor(t *Todo) *Chat {
 	switch engine := engineOf(model); {
 	case engine == r.meta.Engine:
 	case r.meta.Started: // to the other engine, with the conversation so far
-		r.switchEngine(model, nil)
+		r.switchEngine(model, effort, nil)
 	default:
 		r.meta.Engine, r.meta.Session = engine, ""
 	}
-	r.meta.Model = model
+	r.meta.Model, r.meta.Effort = model, effort
 	r.scheduleSave()
 	return r
 }

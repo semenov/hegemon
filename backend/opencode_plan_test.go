@@ -42,7 +42,7 @@ func TestGoPlan(t *testing.T) {
 
 func TestGoModelRef(t *testing.T) {
 	for m, want := range map[string]string{"go:glm-5.3": "opencode-go glm-5.3", "or:~z-ai/glm-flash-latest": "openrouter ~z-ai/glm-flash-latest"} {
-		r := ocModelRef(m)
+		r := ocModelRef(m, "")
 		if got := r["providerID"].(string) + " " + r["id"].(string); got != want || engineOf(m) != "opencode" {
 			t.Errorf("%s: %s, engine %s", m, got, engineOf(m))
 		}

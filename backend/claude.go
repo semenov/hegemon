@@ -109,6 +109,9 @@ func (c *Chat) ensureProc() error {
 	if m := claudeRuns(c.meta.Model); m != "" {
 		args = append(args, "--model", m)
 	}
+	if c.meta.Effort != "" {
+		args = append(args, "--effort", c.meta.Effort)
+	}
 	language := languageOf(settings())
 	if s := claudeSettings(language); s != "" {
 		args = append(args, "--settings", s)

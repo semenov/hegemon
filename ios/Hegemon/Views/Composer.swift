@@ -44,15 +44,15 @@ struct Composer: View {
     @State var addingSecret = false
     @State var importing = false
     @State var fileError: String?
-    /// A model of the other engine, picked in a chat: asked before switching.
-    @State var switching: SwitchAsk?
+    /// The panel of models is up.
+    @State var choosing = false
     @State var picks: [PhotosPickerItem] = []
     @FocusState var focused: Bool
     /// `focused` for the Send button: goes off together with the keyboard, on its curve.
     @State private var focusShown = false
     @Namespace private var ns
-    /// The model picker in the button row: current id, its label, and what to do on a change.
-    var model: (id: String, label: String, set: (String) -> Void)? = nil
+    /// The model button in the button row.
+    var model: ComposerModel? = nil
 
     /// The keyboard is up for this field. Changed in the same animation as `keyboard`, so the
     /// box's height and position move as one.
@@ -300,7 +300,12 @@ struct Composer: View {
         .alert(tr("Can't attach", "Нельзя прикрепить"), isPresented: Binding(get: { fileError != nil }, set: { if !$0 { fileError = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(fileError ?? "") }
-        .asksSwitch($switching)
+        .sheet(isPresented: $choosing) {
+            if let model {
+                if let chatID { store.chat(chatID).modelSheet(store) }
+                else { ModelSheet(store: store, now: model.pick) { if let p = $0 { model.set(p) } } }
+            }
+        }
         .onChange(of: picks) { load() }
         .onChange(of: dictation.phase) {
             if dictation.phase == .idle, sendAfterDictation {
@@ -465,7 +470,7 @@ struct Composer: View {
     private var placeholder: String {
         if let placeholderText { return placeholderText }
         if busy { return tr("Queue a message", "Сообщение в очередь") }
-        return ModelInfo.isOpenCode(model?.id ?? "") ? tr("Message ", "Сообщение ") + (model?.label ?? "") : tr("Message ", "Сообщение ") + Engine(model?.id ?? "").agent
+        return ModelInfo.isOpenCode(model?.pick.model ?? "") ? tr("Message ", "Сообщение ") + (model?.label ?? "") : tr("Message ", "Сообщение ") + Engine(model?.pick.model ?? "").agent
     }
 
     /// The box's edge, the same everywhere, on the tasks' screen too.

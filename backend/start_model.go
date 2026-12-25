@@ -18,8 +18,10 @@ import (
 
 type startsOn struct {
 	Model string `json:"model"`
-	Why   string `json:"why,omitempty"` // it isn't what's chosen, or can't start: what's wrong with that
-	none  bool   // and there's nothing else to start on
+	// The level chosen with it, "" for the model's usual (effort.go).
+	Effort string `json:"effort,omitempty"`
+	Why    string `json:"why,omitempty"` // it isn't what's chosen, or can't start: what's wrong with that
+	none   bool   // and there's nothing else to start on
 }
 
 // startNow is what a chat started without a model is on, as far as is known now.
@@ -30,7 +32,8 @@ func startNow() startsOn {
 	}
 	why, gone := unfit(chosen)
 	if why == "" {
-		return startsOn{Model: chosen}
+		_, effort := leveled(chosen, settings().Effort)
+		return startsOn{Model: chosen, Effort: effort}
 	}
 	if gone { // only the model
 		return startsOn{Model: firstModel(engineOf(chosen)), Why: why}
@@ -154,7 +157,7 @@ func (s startsOn) word() string {
 	}
 	on := agentName(engine)
 	if s.Model != "" && engine == engineOf(cmp.Or(settings().Model, conf().Model)) {
-		on = modelLabel(s.Model, engine)
+		on = doerLabel(s.Model, "", engine)
 	}
 	return s.Why + ", so this chat is on " + on
 }

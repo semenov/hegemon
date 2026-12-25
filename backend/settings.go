@@ -33,6 +33,8 @@ type Settings struct {
 	Language string `json:"language"`
 	// The model of new chats, and with it their agent (start_model.go); "" is Claude Code's default (or config.json's).
 	Model string `json:"model"`
+	// How hard it thinks there; "" is the model's usual (effort.go).
+	Effort string `json:"effort"`
 	// Notifications: an answer is ready; an agent asks something or stopped; with the text, or only
 	// the chat's name.
 	PushAnswers bool `json:"push_answers"`
@@ -107,6 +109,7 @@ func (s Settings) wrong() string {
 func patchSettings(body json.RawMessage) (int, any) {
 	settingsMu.Lock()
 	s := loadSettings()
+	was := s
 	if err := json.Unmarshal(body, &s); err != nil {
 		settingsMu.Unlock()
 		return 400, errBody("bad request")
@@ -114,6 +117,13 @@ func patchSettings(body json.RawMessage) (int, any) {
 	if s.Model == "default" {
 		s.Model = ""
 	}
+	if s.Model != was.Model && s.Effort == was.Effort {
+		var in struct{ Effort *string }
+		if json.Unmarshal(body, &in); in.Effort == nil {
+			s.Effort = keepsLevel(s.Effort, was.Model, s.Model)
+		}
+	}
+	s.Model, s.Effort = leveled(s.Model, s.Effort)
 	if w := s.wrong(); w != "" {
 		settingsMu.Unlock()
 		return 400, errBody("No such value for " + w)
