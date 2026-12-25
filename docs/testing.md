@@ -243,6 +243,8 @@ server with `compact_at` 20000 and a real chat on Haiku that has just asked some
 `.github/workflows/check.yml` runs at each push to main (and for a pull request, or by hand: `gh workflow run check`): `go vet` and `go test -race` of the server and the relay on Linux and macOS, and the app's Release build for the
 simulator. `gh run list`, `gh run view <id> --log-failed`. GitHub's standard machines are free for a public repository (their billing page, Dec 25): never a `-large` or `-xlarge` one, which cost money there too. No secrets are in it, and
 none are needed: `ios/Local.xcconfig` is made from the example, nothing is signed. The app wants Xcode 27: the machine is `xcode-27`, `macos-latest` still has 26. The actions are named by commit, not by tag.
+**Don't wait for it** (the user, Dec 25): a task whose tests passed here, and which is merged and pushed, reports at once, so that the line to merge isn't held. If the check's end is known by then, it goes into the report; if a check failed, that's a task of
+its own. "Not acquired by Runner" or a job cancelled after 15 minutes isn't a failure of ours: GitHub had no free Mac (twice in the first three runs), `gh run rerun <id> --failed` when convenient.
 
 ## Linux
 
