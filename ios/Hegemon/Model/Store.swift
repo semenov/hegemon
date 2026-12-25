@@ -1237,7 +1237,10 @@ final class ChatModel: Identifiable {
         #if DEBUG
         Frames.note("tasks came")
         #endif
-        withAnimation(.snappy) { todos = open; doneTodos = done }
+        // No withAnimation: it first draws what else has changed in this batch, and a view drawn there, a new task's card, then
+        // doesn't hear of the change made inside (hgm-r9ggb5). The screens animate it themselves.
+        todos = open
+        doneTodos = done
     }
 
     /// The chat's events, once the conversation is there (it's loaded as of an event).

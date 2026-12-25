@@ -208,6 +208,8 @@ struct TaskList: View {
             }
         }
         .listStyle(.plain)
+        .animation(.snappy, value: chat.todos)
+        .animation(.snappy, value: chat.doneTodos)
         .scrollContentBackground(.hidden)
         .macCloseButton()
         .padding(.top, 14)
@@ -391,6 +393,7 @@ private struct TaskDetails: View {
                     TaskCommits(task: t)
                     TaskHistory(task: t)
                 }
+                .animation(.snappy, value: t)
                 .padding(.horizontal, 22)
                 .padding(.top, 12)
                 .padding(.bottom, 20)

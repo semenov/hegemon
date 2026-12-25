@@ -642,6 +642,9 @@
     - A notification (`TaskOver.show`) presents by UIKit from the top controller, over whatever is open, another task's page too: SwiftUI
       can't present from a screen that's covered. `.overFullScreen`, or the chat below would close. A page on screen hides its own notifications (`Push.visibleTasks`).
     - A chat opened from a notification first closes the pages over the list (`Push.clearPages`), or it came up under them.
+    - A chat's card opens always, one finished long ago too (found by its key); only a deleted one, or one started in the chat, is off. It was off and dim for as long as it was on the screen (hgm-r9ggb5, Dec 25): a new card and
+      the list with its task come in one batch, and `withAnimation` around the list first drew the card with the old list; SwiftUI then lost the change for a view it had only just drawn. So **no `withAnimation` in the model after another
+      change in the same turn**: set the values, and animate on the screen (`.animation(_:value:)`). A log line that reads another of the model's fields hides it. `ChatTaskLive`, staged by `tools/stage-talk.py $S card`.
     - `TaskBack` (`testToday`, `testAll`, `testPush`, `testAnswer`), `TaskScreen/testChatCard`, `TaskLinks`.
   - The page's commits and session (`backend/task_session.go`, `Views/TaskSession.swift`; of two mockups, `tools/task-page-drafts`,
     the user picked sections, not commits as lines of the history): `work` in the app's task, made from `runs`: commits by repository

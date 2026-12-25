@@ -383,7 +383,7 @@ extension Todo {
 }
 
 /// In the chat: a task Claude added here, as it is now (backend/tasks.go, showTasks). A tap opens
-/// its page, while it's in the chat's list.
+/// its page; one that isn't in the chat's lists (finished long ago) is found by its key there. Only one that's gone has none.
 struct ChatTaskCard: View {
     let item: Item
     let chat: ChatModel
@@ -393,13 +393,14 @@ struct ChatTaskCard: View {
             let live = (chat.todos + chat.doneTodos).first { $0.id == was.id }
             Button {
                 Haptics.tap()
+                chat.rows[was.id] = was
                 chat.tappedTask = was.id
             } label: {
                 TaskCard(task: live ?? was, later: live?.isLater(chat.meta.auto) == true, gone: item.state == "deleted" ? tr("Deleted", "Удалена") : item.state == "chat" ? tr("Started in the chat", "Начата в чате") : nil,
                          more: live.map { chat.together($0) - 1 } ?? 0)
             }
             .buttonStyle(.plain)
-            .disabled(live == nil)
+            .disabled(live == nil && item.state?.isEmpty == false)
             .accessibilityIdentifier("chat.task")
         }
     }

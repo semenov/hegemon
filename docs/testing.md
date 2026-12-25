@@ -177,6 +177,7 @@ bundle id (`docs/mac-ipad.md`) opened with `-localSocket $S/state/local.sock -sh
 
 `SettledLook` (a question answered in the task and in the chat) wants `python3 tools/stage-settled.py $S` before each run, the server started with `$S/bin` first in PATH (`claude-mock.py` as `claude`, the new `hegemon`), `TOWER_AGENTS=staged`; `TOWER_SHOTS`, `TOWER_RU=1`.
 
+`ChatTaskLive` (a card that comes into the open chat, tapped as the task goes on, and one of a task finished long ago): `python3 tools/stage-talk.py $S card`, the server as for `TaskTalk`; `TOWER_CARD=1`.
 `TaskTalk` (a task's page in every state, a talk on it, for free): `python3 tools/stage-talk.py $S [ru]` in an empty folder, its server with `$S/bin` first in PATH; `TOWER_TALK=1`, `TOWER_SHOTS`, `TOWER_RU=1` if staged with `ru`. What the agent was told is in `$S/heard.txt`.
 
 `TaskScreen/testHistory` (long entries of a task's history): `python3 tools/stage-task-history.py $S` with the scratch server stopped, `TOWER_CHAT=dddddddd-1111-4222-8333-444444444444`.
