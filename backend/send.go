@@ -92,21 +92,6 @@ func saveSent(now time.Time) {
 	}
 }
 
-// projectNamed is the project's folder as it's called on the disk: Homebase would be found there too, but not its chat.
-func projectNamed(name string) (string, error) {
-	entries, _ := os.ReadDir(conf().ProjectsDir)
-	for _, same := range []func(string) bool{func(s string) bool { return s == name }, func(s string) bool { return strings.EqualFold(s, name) }} {
-		for _, e := range entries {
-			if same(e.Name()) {
-				if _, err := projectDir(e.Name()); err == nil {
-					return e.Name(), nil
-				}
-			}
-		}
-	}
-	return "", fmt.Errorf("no project %q (hegemon projects lists them)", name)
-}
-
 var (
 	noteTags = regexp.MustCompile(`(?i)<(\s*/?\s*(?:hegemon-note|system-reminder))`)
 	ansiSeq  = regexp.MustCompile("\x1b\\[[0-9;?]*[ -/]*[@-~]")

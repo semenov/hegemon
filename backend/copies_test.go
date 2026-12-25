@@ -61,7 +61,7 @@ func gitRig(t *testing.T) (main string) {
 	return main
 }
 
-func place(t *testing.T, main string, n int, branch string) workplace {
+func workIn(t *testing.T, main string, n int, branch string) workplace {
 	t.Helper()
 	w, err := openCopy(main, n, branch)
 	if err != nil {
@@ -72,7 +72,7 @@ func place(t *testing.T, main string, n int, branch string) workplace {
 
 func TestCopyOpens(t *testing.T) {
 	main := gitRig(t)
-	w := place(t, main, 1, "hgm-aaaaaa")
+	w := workIn(t, main, 1, "hgm-aaaaaa")
 	if gitBranch(w.Dir) != "hgm-aaaaaa" || w.Base != "main" || w.Resumed || read(filepath.Join(w.Dir, "a.txt")) != "one\n" {
 		t.Fatalf("%+v on %s", w, gitBranch(w.Dir))
 	}
@@ -81,12 +81,12 @@ func TestCopyOpens(t *testing.T) {
 	}
 	// Newer in the project: brought again. Changed in the copy: kept.
 	write(t, filepath.Join(main, ".env"), "KEY=22\n")
-	if w = place(t, main, 1, "hgm-aaaaaa"); read(filepath.Join(w.Dir, ".env")) != "KEY=22\n" {
+	if w = workIn(t, main, 1, "hgm-aaaaaa"); read(filepath.Join(w.Dir, ".env")) != "KEY=22\n" {
 		t.Fatal("the newer .env didn't come")
 	}
 	write(t, filepath.Join(w.Dir, ".env"), "KEY=mine\n")
 	write(t, filepath.Join(main, ".env"), "KEY=333\n")
-	if w = place(t, main, 1, "hgm-aaaaaa"); !slices.Equal(w.Kept, []string{".env"}) || read(filepath.Join(w.Dir, ".env")) != "KEY=mine\n" {
+	if w = workIn(t, main, 1, "hgm-aaaaaa"); !slices.Equal(w.Kept, []string{".env"}) || read(filepath.Join(w.Dir, ".env")) != "KEY=mine\n" {
 		t.Fatalf("kept %q", w.Kept)
 	}
 	// Its folder is taken by something else: not touched.
@@ -99,16 +99,16 @@ func TestCopyOpens(t *testing.T) {
 // One task's unfinished work stays with it when another takes the copy.
 func TestCopyParks(t *testing.T) {
 	main := gitRig(t)
-	w := place(t, main, 1, "hgm-aaaaaa")
+	w := workIn(t, main, 1, "hgm-aaaaaa")
 	commit(t, w.Dir, "b.txt", "half\n", "half of it")
 	write(t, filepath.Join(w.Dir, "a.txt"), "one, changed\n")
 	write(t, filepath.Join(w.Dir, "new.txt"), "new\n")
 
-	o := place(t, main, 1, "hgm-bbbbbb")
+	o := workIn(t, main, 1, "hgm-bbbbbb")
 	if o.Resumed || read(filepath.Join(o.Dir, "a.txt")) != "one\n" || read(filepath.Join(o.Dir, "new.txt")) != "" {
 		t.Fatal("the other task sees unfinished work")
 	}
-	w = place(t, main, 2, "hgm-aaaaaa")
+	w = workIn(t, main, 2, "hgm-aaaaaa")
 	if s := gitRun(t, w.Dir, "status", "--porcelain"); !w.Resumed || !strings.Contains(s, "M a.txt") || !strings.Contains(s, "?? new.txt") || gitRun(t, w.Dir, "log", "-1", "--format=%s") != "half of it" {
 		t.Fatalf("not as it was: %q", s)
 	}
@@ -116,7 +116,7 @@ func TestCopyParks(t *testing.T) {
 
 func TestCopyParksRebase(t *testing.T) {
 	main := gitRig(t)
-	w := place(t, main, 1, "hgm-aaaaaa")
+	w := workIn(t, main, 1, "hgm-aaaaaa")
 	commit(t, w.Dir, "a.txt", "mine\n", "mine")
 	head := gitHead(w.Dir)
 	commit(t, main, "a.txt", "theirs\n", "theirs")
@@ -124,11 +124,11 @@ func TestCopyParksRebase(t *testing.T) {
 		t.Fatal("no conflict")
 	}
 	write(t, filepath.Join(w.Dir, "a.txt"), "both\n")
-	place(t, main, 1, "hgm-bbbbbb")
+	workIn(t, main, 1, "hgm-bbbbbb")
 	if gitRun(t, main, "rev-parse", "hgm-aaaaaa") != head {
 		t.Fatal("the branch isn't where it was")
 	}
-	w = place(t, main, 1, "hgm-aaaaaa")
+	w = workIn(t, main, 1, "hgm-aaaaaa")
 	if len(w.Cut) != 1 || gitRun(t, w.Dir, "show", w.Cut[0]+":a.txt") != "both" {
 		t.Fatalf("the half-done rebase is lost: %q", w.Cut)
 	}
@@ -136,7 +136,7 @@ func TestCopyParksRebase(t *testing.T) {
 
 func TestLand(t *testing.T) {
 	main := gitRig(t)
-	w := place(t, main, 1, "hgm-aaaaaa")
+	w := workIn(t, main, 1, "hgm-aaaaaa")
 	commit(t, w.Dir, "b.txt", "b\n", "b\n\nTask: hgm-aaaaaa")
 	at := func() string { return gitRun(t, main, "rev-parse", "main") }
 	was := at()
@@ -193,7 +193,7 @@ func TestLand(t *testing.T) {
 
 func TestLandIgnoredInTheWay(t *testing.T) {
 	main := gitRig(t)
-	w := place(t, main, 1, "hgm-aaaaaa")
+	w := workIn(t, main, 1, "hgm-aaaaaa")
 	write(t, filepath.Join(w.Dir, "keep.log"), "the task's\n")
 	gitRun(t, w.Dir, "add", "-f", "keep.log")
 	gitRun(t, w.Dir, "commit", "-q", "-m", "log")
@@ -205,7 +205,7 @@ func TestLandIgnoredInTheWay(t *testing.T) {
 
 func TestTidyKeepsWork(t *testing.T) {
 	main := gitRig(t)
-	w := place(t, main, 1, "hgm-aaaaaa")
+	w := workIn(t, main, 1, "hgm-aaaaaa")
 	commit(t, w.Dir, "b.txt", "b\n", "b")
 	tidyCopy(w)
 	if gitBranch(w.Dir) != "hgm-aaaaaa" {

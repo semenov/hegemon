@@ -138,7 +138,7 @@ func TestSeveralOpen(t *testing.T) {
 	if why := cantCopyDir(main); why != "" {
 		t.Fatal(why)
 	}
-	w := place(t, main, 1, "hgm-aaaaaa")
+	w := workIn(t, main, 1, "hgm-aaaaaa")
 	for _, p := range []string{"api", "apps/web"} {
 		if d := filepath.Join(w.Dir, p); gitBranch(d) != "hgm-aaaaaa" || read(filepath.Join(d, ".env")) == "" {
 			t.Fatal(p, gitBranch(d))
@@ -160,12 +160,12 @@ func TestSeveralOpen(t *testing.T) {
 	os.Remove(filepath.Join(w.Dir, "bin/run.sh"))
 	makeRepo(t, filepath.Join(w.Dir, "cli"))
 	write(t, filepath.Join(main, "later.md"), "later\n")
-	o := place(t, main, 1, "hgm-bbbbbb")
+	o := workIn(t, main, 1, "hgm-bbbbbb")
 	if o.Resumed || read(filepath.Join(o.Dir, "NOTES.md")) != read(filepath.Join(main, "NOTES.md")) || there(filepath.Join(o.Dir, "new.md")) || !there(filepath.Join(o.Dir, "bin/run.sh")) ||
 		there(filepath.Join(o.Dir, "cli")) || there(filepath.Join(o.Dir, "api/b.txt")) || read(filepath.Join(o.Dir, "later.md")) != "later\n" || notLanded(o) != nil {
 		t.Fatal("the other task sees unfinished work", notLanded(o))
 	}
-	w = place(t, main, 2, "hgm-aaaaaa")
+	w = workIn(t, main, 2, "hgm-aaaaaa")
 	if !w.Resumed || read(filepath.Join(w.Dir, "NOTES.md")) != "mine\n" || read(filepath.Join(w.Dir, "new.md")) != "new\n" || there(filepath.Join(w.Dir, "bin/run.sh")) ||
 		read(filepath.Join(w.Dir, "cli/a.txt")) != "one\n" || read(filepath.Join(w.Dir, "api/b.txt")) != "half\n" || read(filepath.Join(w.Dir, "apps/web/a.txt")) != "changed\n" {
 		t.Fatal("its work isn't back")
@@ -174,14 +174,14 @@ func TestSeveralOpen(t *testing.T) {
 		t.Fatal("it's still put aside too")
 	}
 	// Opened again as it is, nothing changes.
-	if w = place(t, main, 2, "hgm-aaaaaa"); read(filepath.Join(w.Dir, "NOTES.md")) != "mine\n" || there(filepath.Join(w.Dir, "bin/run.sh")) {
+	if w = workIn(t, main, 2, "hgm-aaaaaa"); read(filepath.Join(w.Dir, "NOTES.md")) != "mine\n" || there(filepath.Join(w.Dir, "bin/run.sh")) {
 		t.Fatal("lost by opening again")
 	}
 }
 
 func TestSeveralLand(t *testing.T) {
 	main := shopRig(t)
-	w := place(t, main, 1, "hgm-aaaaaa")
+	w := workIn(t, main, 1, "hgm-aaaaaa")
 	api, web := filepath.Join(w.Dir, "api"), filepath.Join(w.Dir, "apps/web")
 	commit(t, api, "b.txt", "b\n", "b")
 	commit(t, web, "c.txt", "c\n", "c")
@@ -258,7 +258,7 @@ func TestSeveralInside(t *testing.T) {
 	if why := cantCopyDir(main); why != "" {
 		t.Fatal(why)
 	}
-	w := place(t, main, 1, "hgm-aaaaaa")
+	w := workIn(t, main, 1, "hgm-aaaaaa")
 	commit(t, w.Dir, "b.txt", "b\n", "b")
 	commit(t, filepath.Join(w.Dir, "site"), "s.txt", "s\n", "s")
 	if done, _, err := land(w); err != nil || len(done) != 2 || read(filepath.Join(main, "site/s.txt")) != "s\n" || read(filepath.Join(main, "b.txt")) != "b\n" {

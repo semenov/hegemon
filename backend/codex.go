@@ -426,7 +426,7 @@ const cxAccessNote = "<hegemon-note>\nA change in the app, from now on, instead 
 // cxInstructions are the thread's own instructions. Codex keeps a thread's first ones, also after a
 // resume or a compact; later changes go as notes with a message (cxNotes).
 func (c *Chat) cxInstructions(told choices) string {
-	parts := []string{cxPrompt, secretsPrompt, foldersWords()}
+	parts := []string{cxPrompt, secretsPrompt, c.foldersWords()}
 	if c.isRoom() {
 		parts[0] = cxTaskPrompt
 	}
@@ -512,8 +512,8 @@ func (c *Chat) cxThread() map[string]any {
 
 // cxOpen has the chat's thread loaded in the running server: a new one, or its own again.
 func (c *Chat) cxOpen() (*cxServer, error) {
-	if st, err := os.Stat(c.projectDir()); err != nil || !st.IsDir() {
-		return nil, fmt.Errorf("the project folder %s is gone", c.projectDir())
+	if err := folderReady(c.projectDir()); err != nil {
+		return nil, err
 	}
 	s, err := cxUp()
 	if err != nil {

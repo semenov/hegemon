@@ -87,6 +87,25 @@ type folderInfo struct {
 	Changed   int    `json:"changed"`             // files with uncommitted changes
 	Unpushed  int    `json:"unpushed"`            // commits not on any remote
 	NoRemote  bool   `json:"no_remote,omitempty"` // a git repo with no remote at all
+	Connected bool   `json:"connected,omitempty"` // from elsewhere: removing the project leaves the folder
+	Closed    string `json:"closed,omitempty"`    // why it can't be opened
+}
+
+// projectInfo asks nothing of a folder the system keeps closed.
+func projectInfo(name, dir string) folderInfo {
+	info := folderInfo{Path: tildePath(dir)}
+	switch l := look(dir, 2*time.Second); l.State {
+	case lookClosed:
+		info.Closed, info.Exists = closedWord(dir), true
+	case lookAsking:
+		info.Closed, info.Exists = askingWord(dir), true
+	default:
+		info = dirInfo(dir)
+	}
+	if isConnected(name) {
+		info.Connected, info.Deletable = true, false
+	}
+	return info
 }
 
 func chatFolder(id string) (int, any) {
@@ -95,9 +114,9 @@ func chatFolder(id string) (int, any) {
 		return 404, errBody("No such chat")
 	}
 	c.mu.Lock()
-	dir := c.projectDir()
+	dir, name := c.projectDir(), c.meta.Project
 	c.mu.Unlock()
-	return 200, dirInfo(dir)
+	return 200, projectInfo(name, dir)
 }
 
 func dirInfo(dir string) folderInfo {
@@ -158,6 +177,9 @@ func lines(s string) []string {
 func tildePath(p string) string {
 	if rel, err := filepath.Rel(homeDir, p); err == nil && !strings.HasPrefix(rel, "..") {
 		return "~/" + rel
+	}
+	if home := realPath(homeDir); home != homeDir && strings.HasPrefix(p, home+"/") {
+		return "~" + p[len(home):]
 	}
 	return p
 }

@@ -100,7 +100,7 @@ func (t *tailBuffer) String() string {
 
 // claudeInstructions go to its system prompt; what changes for a session that goes on: promptRev, has.go. Caller holds c.mu.
 func (c *Chat) claudeInstructions() string {
-	return paragraphs(repliesPrompt, backgroundPrompt, secretsPrompt, foldersWords(), stepsPrompt) + c.ownPrompt()
+	return paragraphs(repliesPrompt, backgroundPrompt, secretsPrompt, c.foldersWords(), stepsPrompt) + c.ownPrompt()
 }
 
 // ensureProc starts Claude for the chat if it isn't running. Caller holds c.mu.
@@ -109,8 +109,8 @@ func (c *Chat) ensureProc() error {
 		return nil
 	}
 	dir := c.projectDir()
-	if st, err := os.Stat(dir); err != nil || !st.IsDir() {
-		return fmt.Errorf("the project folder %s is gone", dir)
+	if err := folderReady(dir); err != nil {
+		return err
 	}
 	heard := c.hasNow()
 	args := []string{"-p",

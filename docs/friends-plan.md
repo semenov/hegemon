@@ -104,7 +104,7 @@ removed on the computer or on the phone goes from both lists.
 - `~/Dev` is also in the words to the agents whatever the setting is (`folders.go:19, 22`), and on the project's screen until the real path comes (`Views/ProjectSheet.swift:167`).
 - Many keep projects in `~/Documents` or on the Desktop. macOS guards those: the server's very first look there puts a question on the screen, and it hangs until
   that's answered. The choice of the folder has to be made at the computer, or warn of it.
-- A project is one level under that folder. Somebody with `~/code/work/api` sees `work`.
+- ~~A project is one level under that folder. Somebody with `~/code/work/api` sees `work`.~~ Any folder can be connected since Dec 25: `docs/places.md`.
 
 ### What quietly needs an account of the user's
 

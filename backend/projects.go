@@ -149,11 +149,11 @@ func chatOf(project string) *Chat {
 }
 
 func projectDir(name string) (string, error) {
-	if !nameRe.MatchString(name) {
-		return "", fmt.Errorf("No project %s", name)
+	if p, ok := placeOf(name); ok { // on the list whether its folder is there or not
+		return p.Path, nil
 	}
 	dir := filepath.Join(conf().ProjectsDir, name)
-	if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
+	if !goodName(name) || !isDir(dir) {
 		return "", fmt.Errorf("No project %s", name)
 	}
 	return dir, nil
@@ -230,7 +230,7 @@ func projectFolder(name string) (int, any) {
 	if err != nil {
 		return 404, errBody(err.Error())
 	}
-	return 200, dirInfo(dir)
+	return 200, projectInfo(name, dir)
 }
 
 // renameProject renames a project's folder; one with a chat is renamed as the chat is.
@@ -245,20 +245,29 @@ func renameProject(name string, body json.RawMessage) (int, any) {
 	var in struct {
 		Name string `json:"name"`
 	}
-	if err := json.Unmarshal(body, &in); err != nil || !nameRe.MatchString(in.Name) {
+	_, placed := placeOf(name)
+	if err := json.Unmarshal(body, &in); err != nil || !nameRe.MatchString(in.Name) && !(placed && goodName(in.Name)) {
 		return 400, errBody("A name is letters, digits, '.', '_' and '-'.")
 	}
 	if in.Name == name {
 		return 200, map[string]bool{"ok": true}
 	}
+	if !strings.EqualFold(name, in.Name) && !nameFree(in.Name) {
+		return 409, errBody("There's a project " + in.Name + " already")
+	}
 	to := filepath.Join(conf().ProjectsDir, in.Name)
-	if _, err := os.Stat(to); err == nil && !strings.EqualFold(name, in.Name) {
+	if placed {
+		err = renamePlace(name, in.Name)
+	} else if _, err := os.Stat(to); err == nil && !strings.EqualFold(name, in.Name) {
 		return 409, errBody("There's a folder " + in.Name + " already")
 	}
-	if err := moveFolder(from, to); err != nil {
+	if !placed {
+		err = moveFolder(from, to)
+	}
+	if err != nil {
 		return 500, errBody(err.Error())
 	}
-	log.Printf("project %s renamed to %s", from, to)
+	log.Printf("project %s renamed to %s", name, in.Name)
 	if d, ok := loadDescriptions()[name]; ok {
 		setDescription(in.Name, d)
 	}
@@ -267,7 +276,22 @@ func renameProject(name string, body json.RawMessage) (int, any) {
 	return 200, map[string]bool{"ok": true}
 }
 
-// deleteProject moves a project's folder to the Trash; with a chat, the chat goes too.
+// removeProject: a project of the projects' folder goes to the Trash with its copies, a connected one is only forgotten.
+func removeProject(name, dir string) error {
+	if isConnected(name) {
+		return forgetPlace(name)
+	}
+	if err := trashCopies(dir); err != nil {
+		return err
+	}
+	if err := trashFolder(dir); err != nil {
+		return err
+	}
+	log.Printf("project %s moved to the Trash", dir)
+	return changeIfPlaced(name)
+}
+
+// deleteProject removes a project; with a chat, the chat goes too.
 func deleteProject(name string) (int, any) {
 	if c := chatOf(name); c != nil {
 		return deleteChat(c.meta.ID, true)
@@ -276,13 +300,9 @@ func deleteProject(name string) (int, any) {
 	if err != nil {
 		return 200, map[string]bool{"ok": true} // gone already
 	}
-	if err := trashCopies(dir); err != nil {
+	if err := removeProject(name, dir); err != nil {
 		return 500, errBody(err.Error())
 	}
-	if err := trashFolder(dir); err != nil {
-		return 500, errBody(err.Error())
-	}
-	log.Printf("project %s moved to the Trash", dir)
 	dropFolderState(folderKey(false, name))
 	listChanged()
 	return 200, map[string]bool{"ok": true}

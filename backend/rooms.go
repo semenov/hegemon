@@ -142,11 +142,17 @@ func (c *Chat) dropRoom(id string) {
 }
 
 // moveRooms follows the project's folder. Caller holds c.mu.
-func (c *Chat) moveRooms() {
+func (c *Chat) moveRooms() { c.moveRoomsFrom("") }
+
+// moveRoomsFrom: with was, only the folder has moved, from there. Caller holds c.mu.
+func (c *Chat) moveRoomsFrom(was string) {
 	for _, t := range append(slices.Clone(c.todos), c.doneTodos...) {
 		if r := getChat(t.Room); r != nil {
 			r.mu.Lock()
 			from := r.projectDir()
+			if was != "" && r.meta.Copy == 0 {
+				from = was
+			}
 			r.letGo() // opened again in the new folder
 			r.meta.Project, r.meta.Idea = c.meta.Project, c.meta.Idea
 			r.movedFrom(from)

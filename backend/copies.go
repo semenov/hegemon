@@ -190,7 +190,7 @@ func copiesRoot() string {
 }
 
 func copyDir(main string, n int) string {
-	return filepath.Join(copiesRoot(), filepath.Base(main)+"-"+strconv.Itoa(n))
+	return filepath.Join(copiesRoot(), copiesName(main)+"-"+strconv.Itoa(n))
 }
 
 func git(dir string, args ...string) (string, error) {

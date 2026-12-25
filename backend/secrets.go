@@ -144,7 +144,7 @@ func outOfCopy(dir string) string {
 		if rel, in := strings.CutPrefix(realPath(dir), realPath(copiesRoot())+"/"); in {
 			name, rest, _ := strings.Cut(rel, "/")
 			if m := copyName.FindStringSubmatch(name); m != nil {
-				return filepath.Join(conf().ProjectsDir, m[1], rest)
+				return filepath.Join(folderOfCopies(m[1]), rest)
 			}
 		}
 		return dir

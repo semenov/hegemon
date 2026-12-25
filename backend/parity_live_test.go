@@ -1721,6 +1721,38 @@ var parityProbes = []parityProbe{
 		}
 		x.check(used, "`hegemon use` in a task", "")
 	}},
+	{"place", false, func(x *probe) { // a project from another folder, its name with a space and in Russian (places.go)
+		_, dir := x.project("")
+		at := filepath.Join(x.home, ".elsewhere", "Мои сайты", "Мой магазин")
+		os.MkdirAll(filepath.Dir(at), 0o755)
+		os.Rename(dir, at)
+		p, err := addPlace(at, "", time.Second)
+		x.check(err == nil && p.Name == "Мой магазин", "connected", fmt.Sprint(p, err))
+		c := x.start(p.Name, "Что делает discount в app.py? Одной фразой, ничего не меняй и не добавляй задач.", messageIn{})
+		x.idle(c)
+		x.check(has(said(x.since(c, 0)), "скид", "цен"), "the chat works there", said(x.since(c, 0)))
+		c.mu.Lock()
+		c.setAuto(func(a *Auto) { a.AtOnce = 2 })
+		c.mu.Unlock()
+		id := x.addTask(c, Todo{Title: "Функция half", Text: "Добавь в конец app.py функцию half(price): половина цены. Проверь python3 test_app.py, закоммить."})
+		go c.autoStep()
+		x.tasksOver(c, 8*time.Minute)
+		t := x.todo(c, id)
+		copied := t != nil && len(t.Runs) > 0 && len(t.Runs[0].Repos) > 0 && t.Runs[0].Repos[0].Copy > 0
+		x.check(copied && has(x.sh(at, "cat app.py"), "def half") && x.sh(at, "git status --short") == "", "a task in a copy, merged", about(t)+" "+x.sh(at, "git log --oneline"))
+		now := filepath.Join(x.home, ".elsewhere", "moved shop")
+		os.Rename(at, now)
+		if _, err := putPlace(p.Name, now, time.Second); err != nil {
+			x.check(false, "the folder moved", err.Error())
+		}
+		items := x.ask(c, "О какой функции я спрашивал в начале, и в какой папке ты сейчас (pwd)? Коротко.")
+		x.check(has(said(items), "discount") && has(said(items), "moved shop"), "goes on in the new place", said(items))
+		if engineOf(x.model) != "" { // the copy goes to the real Trash: once is enough
+			return
+		}
+		status, _ := deleteProject(p.Name)
+		x.check(status == 200 && isFile(filepath.Join(now, "app.py")) && !isDir(copyDir(now, 1)), "forgotten, the folder stays", x.sh(now, "git worktree list"))
+	}},
 	{"together", false, func(x *probe) {
 		name, dir := x.project("")
 		c := x.chat(name)

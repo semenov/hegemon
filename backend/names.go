@@ -75,6 +75,11 @@ func nameFree(n string) bool {
 	if _, err := os.Lstat(filepath.Join(conf().ProjectsDir, n)); !os.IsNotExist(err) {
 		return false
 	}
+	for name := range allPlaces() {
+		if strings.EqualFold(name, n) {
+			return false
+		}
+	}
 	for _, c := range allChats() {
 		c.mu.Lock()
 		taken := !c.meta.Idea && strings.EqualFold(c.meta.Project, n)

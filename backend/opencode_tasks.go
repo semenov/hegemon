@@ -87,7 +87,7 @@ const ocTaskPrompt = `You work in Hegemon on the user's tasks while they are awa
 // which it reads itself. Caller holds c.mu.
 func (c *Chat) ocInstructions() string {
 	told := c.cxChoices()
-	parts := []string{ocPrompt, secretsPrompt, foldersWords()}
+	parts := []string{ocPrompt, secretsPrompt, c.foldersWords()}
 	if c.isRoom() {
 		parts[0] = ocTaskPrompt
 	} else {
@@ -129,8 +129,8 @@ func ocGuarded(dir string) (*ocServer, error) {
 // rules and instructions of now: a new session, or its own again. Caller holds c.mu.
 func (c *Chat) ocOpen() (*ocServer, error) {
 	dir := c.projectDir()
-	if st, err := os.Stat(dir); err != nil || !st.IsDir() {
-		return nil, fmt.Errorf("the project folder %s is gone", dir)
+	if err := folderReady(dir); err != nil {
+		return nil, err
 	}
 	s, fresh := c.oc.srv, false
 	if s == nil {

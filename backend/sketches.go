@@ -217,7 +217,7 @@ func backupState() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	for _, f := range []string{"chats", "rooms", "tasks", "secrets", "folders.json", "descriptions.json"} {
+	for _, f := range []string{"chats", "rooms", "tasks", "secrets", "folders.json", "places.json", "descriptions.json"} {
 		from := filepath.Join(stateDir, f)
 		if _, err := os.Stat(from); err != nil {
 			continue

@@ -37,7 +37,7 @@ var looseLocal = regexp.MustCompile(`(^|/)(\.env[^/]*|[^/]*\.local(\.[^/]*)?|\.c
 // Made by tools, in no repository as in one.
 var looseSkip = regexp.MustCompile(`^(\.git|node_modules|build|dist|target|vendor|Pods|DerivedData|venv|\.venv|__pycache__|\.build|\.cache|\.next|\.turbo|\.gradle|\.idea|\.pytest_cache|\.mypy_cache|\.ruff_cache|\.tox|\.playwright-mcp)$`)
 
-func keptDir(main string) string { return filepath.Join(copiesRoot(), ".kept", filepath.Base(main)) }
+func keptDir(main string) string { return filepath.Join(copiesRoot(), ".kept", copiesName(main)) }
 
 func parkedDir(main, branch string) string { return filepath.Join(keptDir(main), "parked", branch) }
 

@@ -55,6 +55,9 @@ func emptyState(t *testing.T) {
 		linkStore.Lock()
 		linkStore.byID = nil
 		linkStore.Unlock()
+		placesMu.Lock()
+		places = nil
+		placesMu.Unlock()
 	}
 	clean()
 	t.Cleanup(clean)

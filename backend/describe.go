@@ -58,6 +58,17 @@ func setDescription(name string, d description) error {
 	return os.Rename(tmp, descPath())
 }
 
+func dropDescription(name string) {
+	descMu.Lock()
+	defer descMu.Unlock()
+	m := readDescriptions()
+	if _, ok := m[name]; ok {
+		delete(m, name)
+		data, _ := json.MarshalIndent(m, "", "  ")
+		writeWhole(descPath(), data, 0o644)
+	}
+}
+
 // readDescriptions reads the file (descMu held); the first time, it starts from hangar's.
 func readDescriptions() map[string]description {
 	m := map[string]description{}
@@ -76,11 +87,11 @@ func readDescriptions() map[string]description {
 }
 
 // projectDescription is what the picker shows; empty projects say so, checked live.
-func projectDescription(name string, descs map[string]description) string {
+func projectDescription(name string, empty bool, descs map[string]description) string {
 	if d, ok := descs[name]; ok && d.Source == "manual" {
 		return d.Text
 	}
-	if isEmptyProject(filepath.Join(conf().ProjectsDir, name)) {
+	if empty {
 		return "Empty project"
 	}
 	return descs[name].Text
@@ -97,17 +108,15 @@ func describeLoop() {
 
 func describeMissing() {
 	descs := loadDescriptions()
-	entries, _ := os.ReadDir(conf().ProjectsDir)
-	for _, e := range entries {
-		name := e.Name()
-		if !e.IsDir() || strings.HasPrefix(name, ".") || descs[name].Text != "" {
+	for _, p := range allProjects() {
+		name, dir := p.Name, p.Dir
+		if descs[name].Text != "" {
 			continue
 		}
 		if t, ok := descFailed[name]; ok && time.Since(t) < 24*time.Hour {
 			continue
 		}
-		dir := filepath.Join(conf().ProjectsDir, name)
-		if isEmptyProject(dir) {
+		if l := look(dir, 0); l.State != lookThere || l.Empty {
 			continue
 		}
 		text, err := generateDescription(dir)
@@ -251,7 +260,7 @@ func cmdDescribe(names []string) error {
 		return nil
 	}
 	for _, n := range names {
-		text, err := generateDescription(filepath.Join(conf().ProjectsDir, n))
+		text, err := generateDescription(dirOf(n))
 		if err != nil {
 			fmt.Printf("%s: %v\n", n, err)
 			continue

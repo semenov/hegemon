@@ -39,7 +39,7 @@ func TestLinkedFile(t *testing.T) {
 // A file linked in a task's report: only what it links, from the project's folder, or the task's own copy.
 func TestReportFile(t *testing.T) {
 	main := gitRig(t)
-	w := place(t, main, 1, "hgm-aaaaaa")
+	w := workIn(t, main, 1, "hgm-aaaaaa")
 	write(t, filepath.Join(w.Dir, "draft.md"), "draft")
 	write(t, filepath.Join(w.Dir, "a.txt"), "two")
 	at := func(src, branch, want string) {

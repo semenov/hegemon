@@ -8,7 +8,7 @@ package main
 // out for an hour would be announced twice. What may be written into the instructions at all: docs/instructions.md.
 
 import (
-	"os"
+	"slices"
 	"strings"
 )
 
@@ -53,13 +53,7 @@ func agentHere(agent string) bool {
 
 // otherProjects: there's a project beside this one, not archived.
 func otherProjects(but string) bool {
-	entries, _ := os.ReadDir(conf().ProjectsDir)
-	for _, e := range entries {
-		if n := e.Name(); e.IsDir() && n != but && !strings.HasPrefix(n, ".") && !getFolder(n).Archived {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(allProjects(), func(p projectAt) bool { return p.Name != but && !getFolder(p.Name).Archived })
 }
 
 func (h having) several() bool {
@@ -186,6 +180,15 @@ func linksWords(alone bool) string {
 		return linksAlone
 	}
 	return linksPrompt
+}
+
+// foldersWords is foldersPrompt for this project's chat. Caller holds c.mu.
+func (c *Chat) foldersWords() string {
+	s := foldersWords()
+	if dir := c.mainDir(); s != "" && isConnected(c.meta.Project) && guardedFolder(dir) {
+		s += " This project itself is in one of these, " + tildePath(dir) + ": that folder is open to you."
+	}
+	return s
 }
 
 // foldersWords is foldersPrompt for where this user keeps the projects.

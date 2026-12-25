@@ -499,7 +499,7 @@ func (c *Chat) mainDir() string {
 	if c.meta.Project == "" {
 		return conf().ProjectsDir
 	}
-	return filepath.Join(conf().ProjectsDir, c.meta.Project)
+	return dirOf(c.meta.Project)
 }
 
 // nameRu is name for a push in Russian.

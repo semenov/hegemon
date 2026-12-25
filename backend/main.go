@@ -24,6 +24,7 @@ import (
 //	hegemon login [<email>]  sign this computer in on the relay; `hegemon logout`
 //	hegemon pair             a QR code and digits for connecting a device
 //	hegemon devices [revoke <name> | rename <name> <new name>]
+//	hegemon add [<folder>]   make a folder a project, wherever it lies
 //	hegemon chats            list chats
 //	hegemon send <project>   a program tells a project's chat something, or gives it a task
 
@@ -64,6 +65,8 @@ func main() {
 		err = cmdSecret(os.Args[2:])
 	case "projects":
 		err = askServer(localRequest{Cmd: "projects"})
+	case "add":
+		err = cmdAdd(os.Args[2:])
 	case "models":
 		r := localRequest{Cmd: "models"}
 		if len(os.Args) > 2 {
@@ -119,6 +122,8 @@ func main() {
   hegemon dictations how much was dictated and what it cost, by day; hegemon dictations <days>
   hegemon secret     secrets from the phone, for commands: list, name, run, write, rm
   hegemon projects   list projects
+  hegemon add        make this folder a project in the app, wherever it lies; hegemon add <folder> [--name <name>]
+                     (moved it? hegemon add <where it is now> --as <project>)
   hegemon models     the agents' models and their levels, for hegemon task; hegemon models <agent>
   hegemon handoff    in a chat: move a task to another project's chat (the task on stdin);
                      --new [name]: to a new project, named after the task if you don't

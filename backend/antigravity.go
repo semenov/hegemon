@@ -411,7 +411,7 @@ const agReadOnlyPrompt = "This task changes nothing in the project: its folder i
 // notes about changes are needed. Caller holds c.mu.
 func (c *Chat) agInstructions() string {
 	told := c.cxChoices()
-	parts := []string{agPrompt, secretsPrompt, foldersWords()}
+	parts := []string{agPrompt, secretsPrompt, c.foldersWords()}
 	if c.isRoom() {
 		parts[0] = agTaskPrompt
 		if c.meta.ReadOnly {
@@ -436,8 +436,8 @@ func (c *Chat) agInstructions() string {
 // now: a new one, or its own again. Caller holds c.mu.
 func (c *Chat) agOpen() (*agProc, error) {
 	dir := c.projectDir()
-	if !isDir(dir) {
-		return nil, fmt.Errorf("the project folder %s is gone", dir)
+	if err := folderReady(dir); err != nil {
+		return nil, err
 	}
 	p, fresh := c.ag.p, false
 	if p == nil {

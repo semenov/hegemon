@@ -122,7 +122,7 @@ func folderOf(key string) string {
 	if name, idea := strings.CutPrefix(key, "idea/"); idea {
 		return filepath.Join(conf().SketchesDir, name)
 	}
-	return filepath.Join(conf().ProjectsDir, key)
+	return dirOf(key)
 }
 
 // reportFile is the file a report's link means. A task may have worked in a copy of the project

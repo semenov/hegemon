@@ -76,6 +76,14 @@ func callAPI(req rpcRequest) (status int, body any) {
 		return refreshAgents()
 	case "GET projects":
 		return 200, listProjects()
+	case "GET places":
+		return 200, foundFolders()
+	case "POST places":
+		return addProject(req.Body)
+	case "GET folders":
+		return listFolders(u.Query().Get("path"), u.Query().Get("open") != "")
+	case "POST projects :id place":
+		return placeProject(id, req.Body)
 	case "POST projects :id pin":
 		return pinProject(id, req.Body)
 	case "POST projects :id archive":
@@ -193,12 +201,14 @@ type Project struct {
 	Archived    bool      `json:"archived,omitempty"` // under Archived (projects.go)
 	Pinned      bool      `json:"pinned,omitempty"`   // stays in Recent
 	Chat        string    `json:"chat,omitempty"`     // its chat's id
+	Path        string    `json:"path,omitempty"`     // of one connected from elsewhere (places.go)
+	Folder      string    `json:"folder,omitempty"`   // "gone", "closed", "asking"; "": it's there
 }
 
 var nameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
 
 func listProjects() []Project {
-	entries, _ := os.ReadDir(conf().ProjectsDir)
+	nameDoubles()
 	descs := loadDescriptions() // describe.go
 	foldersMu.Lock()
 	states := map[string]folderState{}
@@ -211,19 +221,16 @@ func listProjects() []Project {
 		byProject[s.Project] = append(byProject[s.Project], s)
 	}
 	out := []Project{}
-	for _, e := range entries {
-		if !e.IsDir() || strings.HasPrefix(e.Name(), ".") {
+	for _, at := range allProjects() {
+		l := look(at.Dir, 0)
+		if l.State == lookGone && !at.Connected {
 			continue
 		}
-		info, err := e.Info()
-		if err != nil {
-			continue
+		p := Project{Name: at.Name, Modified: l.Modified, Description: projectDescription(at.Name, l.Empty, descs), Git: l.Git, Folder: l.State}
+		if at.Connected {
+			p.Path = tildePath(at.Dir)
 		}
-		p := Project{Name: e.Name(), Modified: info.ModTime(), Description: projectDescription(e.Name(), descs)}
-		if _, err := os.Stat(filepath.Join(conf().ProjectsDir, e.Name(), ".git")); err == nil {
-			p.Git = true
-		}
-		for _, c := range byProject[e.Name()] {
+		for _, c := range byProject[at.Name] {
 			if c.Idea {
 				continue
 			}
@@ -232,7 +239,7 @@ func listProjects() []Project {
 				p.Chat, p.LastChat = c.ID, c.Updated
 			}
 		}
-		st := states[e.Name()]
+		st := states[at.Name]
 		p.Pinned, p.Archived = st.Pinned, st.Archived
 		out = append(out, p)
 	}
@@ -307,11 +314,16 @@ func createChat(body json.RawMessage) (int, any) {
 	if in.Project == planningProject {
 		in.Project = ""
 	}
-	if in.Project != "" && !nameRe.MatchString(in.Project) {
+	_, placed := placeOf(in.Project)
+	dir, made := dirOf(in.Project), false
+	if in.Project != "" && !nameRe.MatchString(in.Project) && !(goodName(in.Project) && (placed || isDir(dir))) {
 		return 400, errBody("A project name is letters, digits, '.', '_' and '-'.")
 	}
-	dir, made := filepath.Join(conf().ProjectsDir, in.Project), false
-	if _, err := os.Stat(dir); err != nil {
+	if placed {
+		if err := folderReady(dir); err != nil {
+			return 409, errBody(err.Error())
+		}
+	} else if _, err := os.Stat(dir); err != nil {
 		if !in.Create {
 			return 404, errBody("No project " + in.Project)
 		}
@@ -844,11 +856,7 @@ func deleteChat(id string, trash bool) (int, any) {
 	}
 	c.letGo()
 	if trash {
-		err := trashCopies(c.projectDir())
-		if err == nil {
-			err = trashFolder(c.projectDir())
-		}
-		if err != nil {
+		if err := removeProject(c.meta.Project, c.projectDir()); err != nil {
 			c.mu.Unlock()
 			return 500, errBody(err.Error())
 		}

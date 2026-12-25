@@ -81,8 +81,11 @@ func claudeProjectDir(dir string) string {
 	if real, err := filepath.EvalSymlinks(dir); err == nil {
 		dir = real // Claude goes by the real path (/tmp is /private/tmp)
 	}
-	enc := regexp.MustCompile(`[^A-Za-z0-9]`).ReplaceAllString(dir, "-")
-	return filepath.Join(homeDir, ".claude", "projects", enc)
+	return filepath.Join(homeDir, ".claude", "projects", claudeEncoded(dir))
+}
+
+func claudeEncoded(dir string) string {
+	return regexp.MustCompile(`[^A-Za-z0-9]`).ReplaceAllString(dir, "-")
 }
 
 // moveFolder moves a chat's folder and Claude's files for it (transcripts, memory), so
@@ -97,6 +100,7 @@ func moveFolder(from, to string) error {
 	moveClaudeFiles(claudeFrom, claudeProjectDir(to))
 	moveSecrets(real, realPath(to))
 	moveCopies(from, to, copies)
+	movePlacesIn(real, realPath(to))
 	return nil
 }
 
@@ -133,8 +137,15 @@ func renameChat(id string, body json.RawMessage) (int, any) {
 	var in struct {
 		Name string `json:"name"`
 	}
-	if err := json.Unmarshal(body, &in); err != nil || !nameRe.MatchString(in.Name) {
+	c.mu.Lock()
+	old := c.meta.Project
+	c.mu.Unlock()
+	_, placed := placeOf(old)
+	if err := json.Unmarshal(body, &in); err != nil || !nameRe.MatchString(in.Name) && !(placed && goodName(in.Name)) {
 		return 400, errBody("A name is letters, digits, '.', '_' and '-'.")
+	}
+	if placed && !strings.EqualFold(old, in.Name) && !nameFree(in.Name) {
+		return 409, errBody("There's a project " + in.Name + " already")
 	}
 	for _, s := range summaries() { // one chat per folder
 		if s.ID != id && s.Project == in.Name {
@@ -143,7 +154,9 @@ func renameChat(id string, body json.RawMessage) (int, any) {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	old := c.meta.Project
+	if c.meta.Project != old {
+		return 409, errBody("It has just been renamed")
+	}
 	if old == "" {
 		return 400, errBody("This chat has no folder of its own")
 	}
@@ -157,6 +170,18 @@ func renameChat(id string, body json.RawMessage) (int, any) {
 		return 409, errBody("A task is being done there: stop it first")
 	}
 	from := c.projectDir()
+	if placed { // the folder is as the user has it: only the name in Hegemon
+		if err := renamePlace(old, in.Name); err != nil {
+			return 500, errBody(err.Error())
+		}
+		c.renamed(old, in.Name)
+		c.moveRooms()
+		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "Renamed to " + in.Name})
+		c.emitMeta()
+		c.scheduleSave()
+		listChanged()
+		return 200, c.summary()
+	}
 	to := filepath.Join(filepath.Dir(from), in.Name)
 	// The Mac's disk ignores case: tower → Tower is the same folder, renamed in place.
 	if _, err := os.Stat(to); err == nil && !strings.EqualFold(old, in.Name) {
@@ -172,16 +197,21 @@ func renameChat(id string, body json.RawMessage) (int, any) {
 		return 500, errBody(err.Error())
 	}
 	log.Printf("chat %s: %s renamed to %s", id[:8], from, to)
-	moveFolderState(c.folderKey(), folderKey(c.meta.Idea, in.Name))
-	c.meta.Project = in.Name
+	c.renamed(old, in.Name)
 	c.movedFrom(from)
-	if d, ok := loadDescriptions()[old]; ok {
-		setDescription(in.Name, d)
-	}
 	c.moveRooms()
 	c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "Renamed to " + in.Name + ", in " + strings.Replace(to, homeDir, "~", 1)})
 	c.emitMeta()
 	c.scheduleSave()
 	listChanged()
 	return 200, c.summary()
+}
+
+// renamed has what goes by the project's name follow. Caller holds c.mu.
+func (c *Chat) renamed(old, name string) {
+	moveFolderState(c.folderKey(), folderKey(c.meta.Idea, name))
+	c.meta.Project = name
+	if d, ok := loadDescriptions()[old]; ok {
+		setDescription(name, d)
+	}
 }

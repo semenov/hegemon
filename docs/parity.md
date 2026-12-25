@@ -127,6 +127,7 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 24. hgm-jw4c25, Dec 25: `docs/projects-list.md`, "The same question in two places". Probe `settled`, twice each, on Haiku, GPT-6 Luna, DeepSeek V4.1 Flash on Go and Gemini Helium: the answer came during a `sleep 20`. Taken only after the turn, a question about something else: unit tests with a stand-in.
 25. hgm-hcpdp9, Dec 25: `docs/instructions.md`. Probes `one` (one project and this agent alone, then a second project comes), `unrelated` (projects with nothing in common), `parallel` (the setting alone) and `move`, once each, on Sonnet (it files tasks),
     GPT-6 Luna, DeepSeek V4.1 Flash on Go and Gemini Helium. What each hears, and that it hears of something new once: `TestOneProjectOneAgent`, `TestSeveralProjects`, `TestHasNote`.
+26. hgm-xq3u3c, Dec 25: `docs/places.md`. Probe `place`, once each, on Haiku, GPT-6 Luna, DeepSeek V4.1 Flash on Go and Gemini Helium: a connected folder with a space and Cyrillic in its name, a chat, a task in a copy, the folder moved.
 
 Besides: **Google keeps Antigravity's conversations** (`docs/engines.md`), and since Planning and moving work are on for it too, `hegemon projects` there tells Google the names and descriptions of the user's projects.
 

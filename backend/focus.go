@@ -85,7 +85,7 @@ const maxTask = 64 << 10
 // ---- the commands' side ----
 
 type localRequest struct {
-	Cmd   string `json:"cmd"` // projects | models | handoff | task | parallel | pair | send
+	Cmd   string `json:"cmd"` // projects | models | handoff | task | parallel | pair | send | add
 	Chat  string `json:"chat"`
 	To    string `json:"to,omitempty"`
 	New   bool   `json:"new,omitempty"` // a project to make, named To, or after the task
@@ -137,7 +137,7 @@ func (c *Chat) localEnv() []string {
 
 func askServer(r localRequest) error {
 	r.Chat = os.Getenv("HEGEMON_CHAT")
-	if r.Chat == "" && r.Cmd != "projects" && r.Cmd != "models" {
+	if r.Chat == "" && r.Cmd != "projects" && r.Cmd != "models" && r.Cmd != "add" {
 		return errors.New("this works only in a Hegemon chat (in one that was open before an update, after Claude restarts)")
 	}
 	a, err := askLocal(r) // codex_tasks.go
@@ -236,6 +236,9 @@ func handleLocal(r localRequest) (string, error) {
 	if r.Cmd == "hello" { // is it up (setup.go)
 		return versionText(), nil
 	}
+	if r.Cmd == "add" {
+		return addCommand(r)
+	}
 	if r.Cmd == "backup" {
 		b, err := backupNow(time.Now().Format("2006-01-02-150405"))
 		if err != nil {
@@ -298,8 +301,17 @@ func projectsText() string {
 	b.WriteString("Projects:\n")
 	for _, p := range listProjects() {
 		fmt.Fprintf(&b, "- %s", p.Name)
+		if p.Path != "" { // not in the projects' folder
+			b.WriteString(" (" + p.Path + ")")
+		}
 		if p.Archived {
 			b.WriteString(" (archived)")
+		}
+		switch p.Folder {
+		case lookGone:
+			b.WriteString(" (the folder is gone: moved or deleted)")
+		case lookClosed:
+			b.WriteString(" (the folder can't be opened)")
 		}
 		if p.Description != "" {
 			b.WriteString(": " + oneLine(p.Description))

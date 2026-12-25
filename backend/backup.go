@@ -38,7 +38,7 @@ const (
 )
 
 // backedUp is what goes in, of the state folder.
-var backedUp = []string{"identity.json", "devices.json", "account.json", "settings.json", "folders.json", "tasks/*.json", "links/*.json", "todos/*.json",
+var backedUp = []string{"identity.json", "devices.json", "account.json", "settings.json", "folders.json", "places.json", "tasks/*.json", "links/*.json", "todos/*.json",
 	"chats/*.json", "chats/*.tail", "chats/deleted/*.json", "chats/deleted/*.tail", "rooms/*.json", "rooms/*.tail",
 	"chats/*/*.page", "chats/deleted/*/*.page", "rooms/*/*.page"} // last: what leaves a .json meanwhile is in one of these
 
@@ -451,7 +451,7 @@ func (b backup) pick(what string) ([]string, error) {
 	case "tasks": // with their conversations
 		want = []string{"tasks/*.json", "links/*.json", "todos/*.json", "rooms/*.json", "rooms/*.tail", "rooms/*/*.page"}
 	case "chats":
-		want = []string{"chats/*.json", "chats/*.tail", "chats/*/*.page", "folders.json"}
+		want = []string{"chats/*.json", "chats/*.tail", "chats/*/*.page", "folders.json", "places.json"}
 	default:
 		if len(what) < 4 || safeName(what) != what {
 			return nil, errors.New(backupUsage)
