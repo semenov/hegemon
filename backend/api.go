@@ -74,6 +74,14 @@ func callAPI(req rpcRequest) (status int, body any) {
 		return 200, allModels()
 	case "POST agents":
 		return refreshAgents()
+	case "GET agents :id": // only "setup"
+		return 200, setupsNow()
+	case "POST agents :id install":
+		return setUpAgent(id, setupInstall, req.Body)
+	case "POST agents :id signin":
+		return setUpAgent(id, setupSignIn, req.Body)
+	case "DELETE agents :id setup":
+		return dropSetup(id)
 	case "GET projects":
 		return 200, listProjects()
 	case "GET places":

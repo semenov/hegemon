@@ -25,6 +25,7 @@ changing anything in it**, and search `docs/` when something looks odd: it may b
 - `docs/release.md`: the one command that installs the server on others' computers, its JSON for the app, updates by itself, taking a bad version back, removing, making a release (only with the user's yes), Apple's signature.
 - `docs/versions.md`: the app's and the server's versions, "Update the computer" and "Update the app", which numbers to raise when, a request sent twice.
 - `docs/first-launch.md`: the first launch (this Mac or another computer, voice input, email, agents), "This Mac" in the settings, trying it on a Mac without touching the real server.
+- `docs/agent-setup.md`: installing an agent and signing in from the app: the server's part (done), why Claude and Antigravity don't sign in from a phone, the drafts.
 - `docs/devices.md`: the computer's email, tying a phone by QR code or digits, the list of devices, what the relay keeps, its limits.
 - `docs/engines.md`: OpenCode chats (models paid through OpenRouter) and their gate, Codex chats and tasks, trying them without a login, Antigravity (Google: what its terms allow, what it must not be shown), switching to another agent (with the tasks, after a limit), models, compaction, queued messages, background tasks.
 - `docs/parity.md`: what works with which of the four agents, how it was checked, and what can't be; a new feature gets a line there.

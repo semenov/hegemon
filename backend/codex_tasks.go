@@ -151,6 +151,8 @@ var cxNoLogin atomic.Bool
 
 const cxTaskSignedOut = "Codex is signed out: run `codex login` in a terminal on the " + computer + ", then start the task again"
 
+const claudeTaskSignedOut = "Claude is signed out: run `claude auth login` in a terminal on the " + computer + ", then start the task again"
+
 const goTaskSignedOut = "OpenCode Go isn't connected on the " + computer + ": run `opencode auth login` in a terminal there, then start the task again"
 
 // noUseTrying: the turn's error stays until the user does something about it: what to tell them.
@@ -159,6 +161,8 @@ func noUseTrying(failed string) string {
 		return failed
 	}
 	switch failed {
+	case claudeSignedOut:
+		return claudeTaskSignedOut
 	case cxSignedOut:
 		return cxTaskSignedOut
 	case agSignedOut:
@@ -193,7 +197,7 @@ func (c *Chat) canRun(t Todo) bool {
 	case engine == engineAntigravity:
 		return !agHalted.Load()
 	}
-	return true
+	return !claudeNoLogin.Load()
 }
 
 // givesWay: the task waits for its engine's limit, and one on another limit could go in its place.

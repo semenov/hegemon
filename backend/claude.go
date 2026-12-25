@@ -668,6 +668,8 @@ func resultText(raw json.RawMessage) string {
 // "Login expired · Please run /login"
 var claudeLoginRe = regexp.MustCompile(`(?i)please run /login|login expired|not logged in`)
 
+const claudeSignedOut = "Claude is signed out: run `claude auth login` in a terminal on the " + computer + ", then send the message again"
+
 func (c *Chat) onResult(d *streamLine) {
 	// total_cost_usd is the session's running total, restored on --resume (the user saw $9.96
 	// under an answer that cost $0.16, and $28.10 under the first one after a restart): the
@@ -709,6 +711,7 @@ func (c *Chat) onResult(d *streamLine) {
 		claudeNoLogin.Store(false)
 	} else if claudeLoginRe.MatchString(turn.Error) {
 		claudeNoLogin.Store(true)
+		turn.Error = claudeSignedOut // its own words name a command of its terminal's
 		go listChanged()
 	}
 	c.noteLimit(turn)

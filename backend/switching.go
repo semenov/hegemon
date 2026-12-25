@@ -401,7 +401,7 @@ func (c *Chat) tasksFollow(was string) {
 // agentsFault: the task failed for what only its agent lacks.
 func agentsFault(why string) bool {
 	return strings.HasPrefix(why, agClosedText) ||
-		slices.Contains([]string{cxTaskSignedOut, agTaskSignedOut, goTaskSignedOut, goNoModel, orTaskNoMoney, orTaskKeyLimit, orTaskNoKey}, why)
+		slices.Contains([]string{claudeTaskSignedOut, cxTaskSignedOut, agTaskSignedOut, goTaskSignedOut, goNoModel, orTaskNoMoney, orTaskKeyLimit, orTaskNoKey}, why)
 }
 
 // moveRunning has a task under way go on with the model, from where it is: its folder or copy, its steps and its

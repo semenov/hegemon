@@ -94,6 +94,9 @@ func atWork() []work {
 	if dictating() {
 		add(true, "a dictation")
 	}
+	if settingUp() {
+		add(false, "an agent is being installed or signed in to")
+	}
 	idle := map[string]bool{} // tasks' conversations where nothing goes on
 	for _, c := range append(openRooms(), allChats()...) {
 		c.mu.Lock()

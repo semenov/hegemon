@@ -346,5 +346,20 @@
  "This chat's file was damaged. It's back from the copy of *: what came after that may be missing": "Файл этого чата был повреждён. Чат восстановлен из копии от *: того, что было позже, может не хватать",
  "The file with this computer's keys was damaged. It's back from the copy of *": "Файл с ключами этого компьютера был повреждён. Он восстановлен из копии от *",
  "The list of connected devices was damaged. It's back from the copy of *: a device connected after that has to be connected again": "Список подключённых устройств был повреждён. Он восстановлен из копии от *: устройство, подключённое позже, нужно подключить заново",
- "The daily copy of the chats on this computer hasn't worked for days: *": "Ежедневная копия чатов на этом компьютере не делается уже несколько дней: *"
+ "The daily copy of the chats on this computer hasn't worked for days: *": "Ежедневная копия чатов на этом компьютере не делается уже несколько дней: *",
+ "Claude is signed out: run `claude auth login` in a terminal on the Mac, then send the message again": "Claude вышел из аккаунта: запустите `claude auth login` в терминале на Маке и отправьте сообщение ещё раз",
+ "Claude is signed out: run `claude auth login` in a terminal on the Mac, then start the task again": "Claude вышел из аккаунта: запустите `claude auth login` в терминале на Маке и начните задачу ещё раз",
+ "No connection to where it's downloaded from. Check the internet on the Mac and try again": "Не удалось связаться с сайтом, откуда идёт загрузка. Проверьте интернет на Маке и попробуйте ещё раз",
+ "From here it's signed in only in a terminal on the Mac": "Отсюда войти можно только в терминале на Маке",
+ "Claude is signed out: run `claude auth login` in a terminal on the computer, then send the message again": "Claude вышел из аккаунта: запустите `claude auth login` в терминале на компьютере и отправьте сообщение ещё раз",
+ "Claude is signed out: run `claude auth login` in a terminal on the computer, then start the task again": "Claude вышел из аккаунта: запустите `claude auth login` в терминале на компьютере и начните задачу ещё раз",
+ "No connection to where it's downloaded from. Check the internet on the computer and try again": "Не удалось связаться с сайтом, откуда идёт загрузка. Проверьте интернет на компьютере и попробуйте ещё раз",
+ "From here it's signed in only in a terminal on the computer": "Отсюда войти можно только в терминале на компьютере",
+ "The installation didn't work": "Установить не получилось",
+ "It was installed, but Hegemon can't find it": "Установка прошла, но Hegemon не находит программу",
+ "The sign-in didn't work": "Войти не получилось",
+ "The time for signing in is over. Begin again": "Время на вход истекло. Начните заново",
+ "The browser is done, but the agent still says it's signed out. Try again": "В браузере всё готово, но агент по-прежнему говорит, что входа нет. Попробуйте ещё раз",
+ "It's being set up already": "Он уже настраивается",
+ "no such agent": "Нет такого агента"
 }

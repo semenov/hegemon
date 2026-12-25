@@ -121,34 +121,40 @@ func agentsAnew(least func(id string) time.Duration) {
 		return
 	}
 	var wg sync.WaitGroup
-	for i, c := range agentChecks {
+	for i := range agentChecks {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			agentsBusy[i].Lock()
-			defer agentsBusy[i].Unlock()
-			agentsMu.Lock()
-			recent := time.Since(agentsAsked[c.id]) < least(c.id)
-			if !recent {
-				agentsAsked[c.id] = time.Now()
-			}
-			agentsMu.Unlock()
-			if recent {
-				return
-			}
-			before := mustJSON(currentAgents())
-			if a, err := c.check(); err != nil {
-				log.Printf("%s: %v", c.id, err)
-			} else {
-				a.ID = c.id
-				setAgent(a)
-			}
-			if string(before) != string(mustJSON(currentAgents())) { // a turn's finding, cleared by the check
-				listChanged()
-			}
+			askAgent(i, least(agentChecks[i].id))
 		}()
 	}
 	wg.Wait()
+}
+
+// askAgent asks one of them, if it hasn't been for so long.
+func askAgent(i int, least time.Duration) {
+	c := agentChecks[i]
+	agentsBusy[i].Lock()
+	defer agentsBusy[i].Unlock()
+	agentsMu.Lock()
+	recent := time.Since(agentsAsked[c.id]) < least
+	if !recent {
+		agentsAsked[c.id] = time.Now()
+	}
+	agentsMu.Unlock()
+	if recent {
+		return
+	}
+	before := mustJSON(currentAgents())
+	if a, err := c.check(); err != nil {
+		log.Printf("%s: %v", c.id, err)
+	} else {
+		a.ID = c.id
+		setAgent(a)
+	}
+	if string(before) != string(mustJSON(currentAgents())) { // a turn's finding, cleared by the check
+		listChanged()
+	}
 }
 
 func every(d time.Duration) func(string) time.Duration {
