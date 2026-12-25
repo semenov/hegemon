@@ -9,7 +9,7 @@ curl -fsSL https://hegemon.semenov.ai/install | sh -s -- --json     # asks nothi
 ~/.local/bin/hegemon uninstall                                      # asks about the chats; --keep-chats, --delete-chats
 ```
 
-**0.1.0 is out since Dec 25**, with the user's yes for that one and for the relay's deploy. Each next release needs a yes of its own.
+**0.1.1 is out since Dec 25** (0.1.0 the same day, earlier), each with the user's yes for that one. Each next release needs a yes of its own.
 
 ## How it goes
 
@@ -50,10 +50,13 @@ the files can be moved without anybody's server noticing. Some 4-5 MB each. `REL
 ## Making a release
 
 1. In main, pushed: `tools/release.sh 0.1.0` builds into `dist/0.1.0`, says what's missing.
-2. The check on GitHub, by hand, on that same commit: `gh workflow run check.yml --ref main`, 5 to 20 minutes, in the background (`docs/testing.md`, GitHub). It costs nothing and publishes nothing, so it needs no yes. If main moves on
+2. The check on GitHub, by hand, on that same commit: `gh workflow run check.yml --ref main`, 5 to 20 minutes, in the background, longer when GitHub has no free Mac (0.1.1: twice not, then `gh run rerun <id> --failed`) (`docs/testing.md`, GitHub). It costs nothing and publishes nothing, so it needs no yes. If main moves on
    meanwhile, the check has to be run again: nothing is merged between it and the release.
 3. **With the user's yes**: `tools/release.sh 0.1.0 --publish`. It refuses what isn't main, a commit whose latest check hasn't passed (none, still going, failed), a number that isn't higher, or Macs' files not signed and checked by Apple.
-4. Servers go over within six hours. A bad one: release a higher number; deleting it from GitHub only stops new downloads.
+4. What changed, in words for people, nothing of the user's: `gh release edit v0.1.1 --notes-file <file>` right after; the script only writes the install command. English, a short Russian part at the end.
+5. Look at what's out: `tools/vm.sh test site` (a clean Mac), and an update of the version before. For that `tools/vm.sh up` and that version installed with a chat *before* publishing, then `hegemon update` there.
+   The site (`~/Dev/hegemon-site`) says what the command does: if that changed, `hegemon task need hegemon-site`.
+6. Servers go over within six hours. A bad one: release a higher number; deleting it from GitHub only stops new downloads.
 
 - **The key**: `~/.config/hegemon/release.key` (0600), on this Mac only, made Dec 24. Lost, no installed server takes an update any more, everybody has to run the command again. A copy belongs in the user's password manager. `HOME`'s other files there aren't ours to print.
 - `THIRD-PARTY.txt` in the release: licenses of what's linked in. The project itself has no license yet. HEIC on Linux: patents, `docs/linux.md`.
