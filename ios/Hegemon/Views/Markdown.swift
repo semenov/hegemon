@@ -242,6 +242,9 @@ struct MarkdownView: View {
     private enum Segment { case prose([MD.Block]), other(MD.Block) }
 
     var body: some View {
+        #if DEBUG
+        let _ = Frames.note("prose")
+        #endif
         let segs = Self.segments(blocks ?? MD.parse(text, softBreaks: softBreaks))
         VStack(alignment: .leading, spacing: 12) {
             ForEach(Array(segs.enumerated()), id: \.offset) { i, seg in
@@ -645,6 +648,9 @@ struct RichText: UIViewRepresentable {
     }
 
     func updateUIView(_ v: UITextView, context: Context) {
+        #if DEBUG
+        Frames.note("updated")
+        #endif
         context.coordinator.openMacFile = context.environment.openMacFile
         context.coordinator.taskLinks = context.environment.taskLinks
         if !(v.attributedText?.isEqual(to: attributed) ?? false) {
@@ -654,18 +660,16 @@ struct RichText: UIViewRepresentable {
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView v: UITextView, context: Context) -> CGSize? {
-        if hugs {
-            // The table's layout asks for several widths, again on every pass: measured once each.
-            let w = min(max(proposal.width ?? 10_000, 1), 10_000)
-            if let s = context.coordinator.sizes[w] { return s }
-            let s = v.sizeThatFits(CGSize(width: w, height: .greatestFiniteMagnitude))
-            let size = CGSize(width: min(ceil(s.width), w), height: ceil(s.height))
-            context.coordinator.sizes[w] = size
-            return size
-        }
-        let w = proposal.width ?? UIScreen.main.bounds.width - 32
+        // Asked for the same widths again on every pass of the layout: measured once each.
+        let w = hugs ? min(max(proposal.width ?? 10_000, 1), 10_000) : proposal.width ?? UIScreen.main.bounds.width - 32
+        if let s = context.coordinator.sizes[w] { return s }
+        #if DEBUG
+        Frames.note("measured")
+        #endif
         let s = v.sizeThatFits(CGSize(width: w, height: .greatestFiniteMagnitude))
-        return CGSize(width: w, height: ceil(s.height))
+        let size = CGSize(width: hugs ? min(ceil(s.width), w) : w, height: ceil(s.height))
+        context.coordinator.sizes[w] = size
+        return size
     }
 }
 
@@ -713,7 +717,7 @@ struct CodeBlock: View {
 final class LinkHandler: NSObject, UITextViewDelegate, UITextDragDelegate {
     var openMacFile: ((String) -> Void)?
     var taskLinks: TaskLinks?
-    /// Sizes measured for the text shown, by the width offered (`RichText.hugs`).
+    /// Sizes measured for the text shown, by the width offered (`RichText.sizeThatFits`).
     var sizes: [CGFloat: CGSize] = [:]
 
     func textView(_ textView: UITextView, primaryActionFor textItem: UITextItem, defaultAction: UIAction) -> UIAction? {

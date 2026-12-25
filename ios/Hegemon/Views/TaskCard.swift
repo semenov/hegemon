@@ -18,6 +18,9 @@ struct TaskCard: View {
     var found: String?
 
     var body: some View {
+        #if DEBUG
+        let _ = Frames.note("card")
+        #endif
         VStack(alignment: .leading, spacing: 4) {
             if let project {
                 Text(project).font(.ui(13, .semibold)).foregroundStyle(Theme.violet).lineLimit(1)

@@ -237,3 +237,11 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
   and when the content height changes the offset moves by as much (`keep`, `ScrollGeo`).
   `scrollTo(y:)` counts from under the bar, the geometry's offset from the screen's top: add
   `contentInsets.top`. `CompactFold` with a recording checks nothing moves.
+- Every row is held to the column's width (`ColumnRow`; the user, Dec 25: "one frame in 3 seconds", only in this project's chat, and not always).
+  Cards round their parts up to whole pixels and came out 0.33 pt wider than the column; the stack took that width and offered it
+  to all rows, a task's card with a certain time on it ("22m") went over that too, and SwiftUI, which keeps few sizes per view, measured all the
+  chat's texts again on each change: frames of 0.2–1 s while an answer streams or a task writes its steps. Now 0 texts and 67 ms at the most.
+  Without its task cards this chat never got the third width; one that's cut by a compact or Start fresh is short anyway, and since the automatic compact
+  doesn't cut (Dec 24) this chat always has all 120. `RichText` also keeps the sizes it measured, by width. A new stack of rows: put them in `ColumnRow`.
+- The chat lays out its last 120 items, so each new one took the oldest away. While you read above, all moved up by its height: `top` holds the first one
+  until you're back at the end (`ChatView.holdTop`), and then what's on screen is kept in place (`keep`). `ScrollStays`.

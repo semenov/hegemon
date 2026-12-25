@@ -41,3 +41,20 @@ struct NoScrollToTop: UIViewRepresentable {
         }
     }
 }
+
+/// A row of the conversation, exactly as wide as the column whatever is in it. A card's parts are rounded up to whole pixels, so
+/// some cards came out a third of a point wider than the column. The stack then took their width and offered it to all its rows, a
+/// card went over that one too, and with three widths going round SwiftUI's size cache missed each time: every text of the
+/// chat was measured again on every change, 0.2 to 1 s a frame. It came and went with a card's label ("22m", "23m"; the user, Dec 25).
+struct ColumnRow: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let v = subviews.first else { return .zero }
+        let s = v.sizeThatFits(proposal)
+        guard let w = proposal.width, w.isFinite, w > 0 else { return s }
+        return CGSize(width: w, height: s.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: proposal.height))
+    }
+}

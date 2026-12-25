@@ -7,6 +7,9 @@ struct ItemRow: View {
     let chat: ChatModel
 
     var body: some View {
+        #if DEBUG
+        let _ = Frames.note("row")
+        #endif
         switch box.item.kind {
         case "user": UserBubble(item: box.item, chat: chat)
         case "text":

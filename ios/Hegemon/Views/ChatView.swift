@@ -26,6 +26,8 @@ struct ChatView: View {
     /// How many of the latest items are laid out. The chat is one plain VStack (a lazy one
     /// can't land exactly on the end), so a long chat would redraw all of it on every frame.
     @State private var window = ChatView.page
+    /// The first item laid out while you read above: a new one at the end mustn't take it away, or everything under it jumps up.
+    @State private var top: String?
     /// The history from before the last compact or new session, folded until asked for.
     @State private var showEarlier = false
     @State private var loadingEarlier = false
@@ -41,7 +43,28 @@ struct ChatView: View {
     /// it by itself: nobody asked for it, and the last question may be right there.
     static func cuts(_ it: Item) -> Bool { it.kind == "compact" && it.auto != true || it.kind == "fresh" }
 
+    private func firstShown(_ from: [ItemBox]) -> Int {
+        let n = max(0, from.count - window)
+        guard let top, let i = from.firstIndex(where: { $0.id == top }) else { return n }
+        return min(i, n)
+    }
+
+    /// What isn't folded above the last compact or new session.
+    private func shownPart(_ all: [ItemBox]) -> [ItemBox] {
+        showEarlier ? all : all.lastIndex { Self.cuts($0.item) }.map { Array(all[$0...]) } ?? all
+    }
+
+    /// Holds what's laid out now as the first, until the chat follows its end again.
+    private func holdTop() {
+        guard !follow else { top = nil; return }
+        let from = shownPart(chat.visible)
+        top = from.isEmpty ? nil : from[firstShown(from)].id
+    }
+
     var body: some View {
+        #if DEBUG
+        let _ = Frames.note("chat")
+        #endif
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 NoScrollToTop().frame(width: 0, height: 0)
@@ -51,7 +74,7 @@ struct ChatView: View {
                 // user asked).
                 let cut = showEarlier ? nil : all.lastIndex { Self.cuts($0.item) }
                 let from = cut.map { Array(all[$0...]) } ?? all
-                let first = max(0, from.count - window)
+                let first = firstShown(from)
                 let items = Array(from[first...])
                 let stamps = Array(TimeStamp.marks(from.map(\.item))[first...])
                 let folded = cut.map { all[..<$0].filter { $0.item.kind == "user" || $0.item.kind == "text" }.count } ?? 0
@@ -100,18 +123,20 @@ struct ChatView: View {
                     .padding(.bottom, 20)
                 }
                 ForEach(Array(items.enumerated()), id: \.element.id) { i, box in
-                    VStack(alignment: .leading, spacing: 0) {
-                        if let date = stamps[i].day {
-                            TimeStamp(date: date)
-                                .padding(.top, i > 0 ? 12 : 0)
-                                .padding(.bottom, 14)
-                        }
-                        ItemRow(box: box, chat: chat)
-                        if let date = stamps[i].step {
-                            Text(TimeStamp.clock(date))
-                                .font(.ui(12).monospacedDigit())
-                                .foregroundStyle(Theme.faint)
-                                .padding(.top, 6)
+                    ColumnRow {
+                        VStack(alignment: .leading, spacing: 0) {
+                            if let date = stamps[i].day {
+                                TimeStamp(date: date)
+                                    .padding(.top, i > 0 ? 12 : 0)
+                                    .padding(.bottom, 14)
+                            }
+                            ItemRow(box: box, chat: chat)
+                            if let date = stamps[i].step {
+                                Text(TimeStamp.clock(date))
+                                    .font(.ui(12).monospacedDigit())
+                                    .foregroundStyle(Theme.faint)
+                                    .padding(.top, 6)
+                            }
                         }
                     }
                         .padding(.top, Self.spacing(before: box, prev: i > 0 ? items[i - 1] : nil))
@@ -146,10 +171,18 @@ struct ChatView: View {
         .onScrollPhaseChange { old, new in
             #if DEBUG
             Log.probe("scroll: \(old) → \(new), offset \(Int(geo.offset)) of \(Int(geo.height))")
+            if new == .idle { Frames.shared.stop() } else { Frames.shared.start() }
             #endif
             // Only your own scrolling decides; the app's animated scrolls don't count.
             if new == .interacting { follow = false }
-            if new == .idle && (old == .interacting || old == .decelerating) { follow = atBottom }
+            if new == .idle && (old == .interacting || old == .decelerating) {
+                // Back at the end: what came meanwhile lets go of as much at the top, what's on screen stays.
+                if atBottom, let top {
+                    let from = shownPart(chat.visible)
+                    if let i = from.firstIndex(where: { $0.id == top }), i < from.count - window { keep = (geo.offset, geo.height) }
+                }
+                follow = atBottom
+            }
         }
         .onScrollGeometryChange(for: CGPoint.self) { g in
             // scrollTo(y:) counts from under the bar, the offset from the screen's top
@@ -170,6 +203,8 @@ struct ChatView: View {
             // A spring picks up from the current motion, so line after line reads as one glide.
             withAnimation(.spring(response: 0.7, dampingFraction: 1)) { position.scrollTo(edge: .bottom) }
         }
+        .onChange(of: follow) { holdTop() }
+        .onChange(of: window) { holdTop() }
         .staysAbove(follow && chat.loaded, $position)
         #if DEBUG
         .task(id: chat.loaded) {

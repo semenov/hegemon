@@ -366,14 +366,16 @@ struct TaskSessionView: View {
         }
         let stamps = Array(TimeStamp.marks(all.map(\.item)).suffix(list.count))
         ForEach(Array(list.enumerated()), id: \.element.id) { i, box in
-            VStack(alignment: .leading, spacing: 0) {
-                if let day = stamps[i].day {
-                    TimeStamp(date: day).padding(.top, i > 0 ? 12 : 0).padding(.bottom, 14)
-                }
-                if box.item.kind == "fresh" { again(box.item) } else {
-                    ItemRow(box: box, chat: talk)
-                        .environment(\.taskMarkdown, box.item.kind == "user" && todo?.isMarkdown == true ? todo?.text : nil)
-                        .taskFiles(chat, id, in: todo?.text ?? "") // from the task's text; answers have their own
+            ColumnRow {
+                VStack(alignment: .leading, spacing: 0) {
+                    if let day = stamps[i].day {
+                        TimeStamp(date: day).padding(.top, i > 0 ? 12 : 0).padding(.bottom, 14)
+                    }
+                    if box.item.kind == "fresh" { again(box.item) } else {
+                        ItemRow(box: box, chat: talk)
+                            .environment(\.taskMarkdown, box.item.kind == "user" && todo?.isMarkdown == true ? todo?.text : nil)
+                            .taskFiles(chat, id, in: todo?.text ?? "") // from the task's text; answers have their own
+                    }
                 }
             }
             .padding(.top, ChatView.spacing(before: box, prev: i > 0 ? list[i - 1] : nil))

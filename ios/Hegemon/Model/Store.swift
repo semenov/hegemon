@@ -690,7 +690,12 @@ final class AppStore {
         // The projects again when a chat came, went, moved or was pinned or archived.
         let shape = { (cs: [ChatSummary]) in cs.map { "\($0.id) \($0.project) \($0.pinned == true) \($0.archived == true)" }.sorted() }
         let reload = shape(cs) != shape(chats) || projects.isEmpty
-        if cs != chats || tasks != allTasks { withAnimation(.snappy) { chats = cs; allTasks = tasks } }
+        if cs != chats || tasks != allTasks {
+            #if DEBUG
+            Frames.note("list came")
+            #endif
+            withAnimation(.snappy) { chats = cs; allTasks = tasks }
+        }
         if reload { Task { await loadProjects() } }
     }
 
@@ -1104,6 +1109,9 @@ final class ChatModel: Identifiable {
     }
 
     func apply(_ events: [ChatEvent]) {
+        #if DEBUG
+        Frames.note("events")
+        #endif
         for ev in events {
             if ev.seq <= seq { continue } // already applied (a catch-up overlapping a snapshot)
             seq = ev.seq
@@ -1165,6 +1173,9 @@ final class ChatModel: Identifiable {
 
     private func showTodos(_ open: [Todo], _ done: [Todo]) {
         macTodos = (open, done)
+        #if DEBUG
+        Frames.note("tasks came")
+        #endif
         withAnimation(.snappy) { todos = open; doneTodos = done }
     }
 

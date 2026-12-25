@@ -125,9 +125,16 @@ with its caller, scroll phases. The phone's own log needs root, so copy this one
 --domain-identifier ai.semenov.hegemon --source Documents/probe.log --destination /tmp/probe.log`.
 It showed a screenshot hiding the keyboard is iOS 26's full-screen preview taking focus (and
 giving it back), not Tower.
-`-demoScroll YES` (Debug, Mac) scrolls the chat by itself after 6 s and logs frame times
-(`log show --info --predicate 'subsystem == "ai.semenov.hegemon"' | grep probe`); run `sample <pid>`
-alongside for a profile. A chat lays out only its last `ChatView.page` items ("Show earlier"
+**How fast the chat scrolls** (hgm-367xp2, Dec 25). Debug builds measure frames while a chat is scrolled (`Net/Frames.swift`) and write into the probe log: each
+over 100 ms as it happens ("slow frame: 763 ms; chat 5, events 4, measured 756, ..."), and a line at the end of each scroll. The words are what was done meanwhile:
+`chat`, `row`, `card`, `prose` are bodies drawn again, `measured` a text measured anew (all the chat's at once is the sign of trouble), `updated` a text view
+updated, `events`, `tasks came`, `list came` what the Mac sent. `Frames.note("...")` counts another thing. `-demoScroll YES` (iPhone's simulator too) scrolls by itself after 6 s for 8 s
+(`-demoScrollAfter`, `-demoScrollFor <s>`), its line begins with "probe:"; while an answer streams the chat's own scrolls end it early, so read the "frames:" lines too. `sample <pid>` alongside for a profile (it stops the app for 0.3 s as it starts).
+On the user's own chat: `tools/stage-real-chat.py $S <chat id> [--to <time>] [--no-cards]` makes a scratch state of a copy with its project's tasks made harmless and one that
+writes a step each second; start the server with `$S/bin` first in PATH. An answer that streams: `TestSend` with `<<<[{"say": "..."}]>>>` (`tools/claude-mock.py`).
+One run says little: that lag came and went by the minute with the times on the cards. Shift the clock (`Date.short`) and compare several minutes, or a "fix" is luck.
+`ScrollStays` (UI): `testReading` (what's read above doesn't move while items come; send a chat of many small steps beside it), `testEarlier` (two pictures around "Show earlier").
+A chat lays out only its last `ChatView.page` items ("Show earlier"
 adds more): the stack isn't lazy, and an 83k-pt chat scrolled at ~40 fps with 1 s stalls.
 
 The restart (`tools/restart-serve.sh`) waits for the old server to go and for launchd to start the new one; on Dec 23 launchd
