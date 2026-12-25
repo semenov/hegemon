@@ -129,6 +129,7 @@ var taskStore struct {
 	dir     string                 // the folder it was read from: tests change stateDir
 	byID    map[string]*storedTask // by Todo.ID
 	written map[string][32]byte    // the sum of what each file has
+	usual   map[string][]int       // usualOf each project, until another of its tasks is done
 }
 
 func tasksDir() string { return filepath.Join(stateDir, "tasks") }
@@ -141,7 +142,7 @@ func loadTasks() {
 		return
 	}
 	taskStore.dir = tasksDir()
-	taskStore.byID, taskStore.written = map[string]*storedTask{}, map[string][32]byte{}
+	taskStore.byID, taskStore.written, taskStore.usual = map[string]*storedTask{}, map[string][32]byte{}, nil
 	files, _ := filepath.Glob(filepath.Join(tasksDir(), keyPrefix+"*.json"))
 	for _, f := range files {
 		data, err := os.ReadFile(f)
@@ -279,6 +280,9 @@ func writeTask(s *storedTask, now int64) {
 		return
 	}
 	s.Todo = s.Todo.own()
+	if was := taskStore.byID[s.ID]; s.Status == stDone || was != nil && was.Status == stDone {
+		delete(taskStore.usual, s.Project)
+	}
 	taskStore.byID[s.ID], taskStore.written[s.ID] = s, sum
 	if len(answerPictures(strings.Join(s.shown(), "\n"))) > 0 {
 		t := *s
@@ -294,6 +298,7 @@ func dropTask(id string) {
 	if t := taskStore.byID[id]; t != nil {
 		os.Remove(taskFile(t.Key))
 		os.RemoveAll(imagesDir(taskPictures(id)))
+		delete(taskStore.usual, t.Project)
 		delete(taskStore.byID, id)
 		delete(taskStore.written, id)
 	}
@@ -309,6 +314,7 @@ func moveTasks(from, to string) {
 		to = "trash/" + from + "@" + time.Now().Format("20060102-150405")
 	}
 	now := time.Now().UnixMilli()
+	taskStore.usual = nil
 	for _, t := range taskStore.byID {
 		if t.Project == from {
 			s := *t
@@ -344,13 +350,13 @@ func findTask(key string) []foundTask {
 		if !strings.EqualFold(t.Key, key) {
 			continue
 		}
-		t.Todo = t.forApp()
-		f := foundTask{storedTask: t}
+		f, whole := foundTask{storedTask: t}, t.Todo
+		f.Todo = whole.forApp()
 		for _, c := range allChats() {
 			c.mu.Lock()
 			if !c.isRoom() && c.folderKey() == t.Project {
 				f.Chat = c.meta.ID
-				f.Todo = c.withDoer(f.Todo)
+				f.Todo = c.withDoer(whole).forApp()
 			}
 			c.mu.Unlock()
 		}

@@ -70,6 +70,7 @@ func (c *Chat) withDoer(t Todo) Todo {
 	if t.Done == 0 {
 		t.Chosen = t.Model != ""
 		t.Model, t.Effort = c.doer(t)
+		t = c.foreseen(t)
 	}
 	return t
 }

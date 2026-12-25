@@ -92,7 +92,7 @@ func (c *Chat) finishTask(id, result string) {
 	t := c.todos[i]
 	c.countCost(&t)
 	if t.Model, t.Effort = c.doer(t); engineOf(t.Model) == "" { // who did it, whatever the chat is on later
-		t.Model = ""
+		t.Model, t.Ran = "", roomModel(t.Room)
 	}
 	t.Running, t.Skipped, t.Failed, t.Replies, t.Parked, t.Relay = false, "", false, nil, false, ""
 	t.noAnswer()

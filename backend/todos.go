@@ -94,6 +94,11 @@ type Todo struct {
 	By         string    `json:"by,omitempty"`          // "claude", "codex": found on the way; "chat": asked for in the chat; "script": sent by a program (send.go)
 	Talk       bool      `json:"talk,omitempty"`        // before rooms: a conversation kept for its question
 	Reopened   bool      `json:"reopened,omitempty"`    // the user had more to say after it was done
+	Ran        string    `json:"ran,omitempty"`         // the id of the Claude model that did it, noted once it's done (task_stats.go)
+	// For the app, never saved: a running one's work so far is the time since Began (unix ms), and most like it in the
+	// project take from Usual[0] to Usual[1] minutes (task_stats.go).
+	Began int64 `json:"began,omitempty"`
+	Usual []int `json:"usual,omitempty"`
 
 	// Between projects (links.go): the links it's done for; put aside until others' work is there; the link by which
 	// it asked the one it's done for (the question is in Asked); what the user agreed to; who said Answer, if not the user.
