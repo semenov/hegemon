@@ -11,7 +11,19 @@ import (
 
 // focusSetup: a state folder of its own, and a stand-in for Claude that keeps what it's sent.
 func focusSetup(t *testing.T) (sent string) {
-	dir := t.TempDir()
+	// Not t.TempDir: a stand-in that has only just started may still make its file while the folder is emptied, and the test failed for it.
+	dir, err := os.MkdirTemp("", "hegemon-focus")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		for range 50 {
+			if os.RemoveAll(dir) == nil {
+				return
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+	})
 	sent = filepath.Join(dir, "sent")
 	fake := filepath.Join(dir, "claude")
 	os.WriteFile(fake, []byte("#!/bin/sh\nexec cat >> '"+sent+"'\n"), 0o755)
