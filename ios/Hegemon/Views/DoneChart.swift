@@ -42,7 +42,10 @@ struct DoneChart: View {
         let bars = days.bars(scale)
         let bar = bars.first { $0.start == picked } ?? bars[bars.count - 1]
         VStack(alignment: .leading, spacing: 12) {
-            scales
+            ChoiceBar(all: DoneBar.Scale.allCases, name: \.name, id: "done.scale", picked: scale, fill: Theme.ground.opacity(0.6)) { s in
+                withAnimation(.snappy(duration: 0.25)) { scale = s; picked = nil }
+            }
+            .padding(.horizontal, 12)
             HStack(alignment: .bottom) { // no taller with the button
                 VStack(alignment: .leading, spacing: 0) {
                     Text("\(bar.n)").font(.ui(38, .semibold)).foregroundStyle(Theme.text)
@@ -86,26 +89,37 @@ struct DoneChart: View {
         withAnimation(.snappy(duration: 0.25)) { picked = d }
     }
 
-    private var scales: some View {
+}
+
+/// A few choices in a row, one picked.
+struct ChoiceBar<T: Hashable>: View {
+    let all: [T]
+    let name: (T) -> String
+    /// What each is called in the UI tests, before its own name.
+    let id: String
+    let picked: T
+    let fill: Color
+    let pick: (T) -> Void
+
+    var body: some View {
         HStack(spacing: 4) {
-            ForEach(DoneBar.Scale.allCases, id: \.self) { s in
+            ForEach(all, id: \.self) { s in
                 Button {
                     Haptics.tap()
-                    withAnimation(.snappy(duration: 0.25)) { scale = s; picked = nil }
+                    pick(s)
                 } label: {
-                    Text(s.name).font(.ui(14, .medium)).foregroundStyle(s == scale ? Theme.text : Theme.muted)
+                    Text(name(s)).font(.ui(14, .medium)).foregroundStyle(s == picked ? Theme.text : Theme.muted)
                         .frame(maxWidth: .infinity).frame(height: 32)
-                        .background(s == scale ? Color.white.opacity(0.12) : .clear, in: .capsule)
+                        .background(s == picked ? Color.white.opacity(0.12) : .clear, in: .capsule)
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
-                .accessibilityAddTraits(s == scale ? .isSelected : [])
-                .accessibilityIdentifier("done.scale.\(s)")
+                .accessibilityAddTraits(s == picked ? .isSelected : [])
+                .accessibilityIdentifier("\(id).\(s)")
             }
         }
         .padding(3)
-        .background(Theme.ground.opacity(0.6), in: .capsule)
-        .padding(.horizontal, 12)
+        .background(fill, in: .capsule)
     }
 }
 
@@ -188,19 +202,30 @@ struct DoneDays {
     /// `project`: only its tasks.
     init(_ all: TaskDays, project: String? = nil, now: Date) {
         // The Mac's dates are Gregorian whatever the device's calendar is; the week begins as on the device.
-        var cal = Calendar(identifier: .gregorian)
-        cal.timeZone = .current
-        cal.firstWeekday = Calendar.current.firstWeekday
+        let cal = Self.calendar
         self.cal = cal
         today = cal.startOfDay(for: TaskRow.dayStart(now, cal))
         for d in all.days {
-            let p = d.day.split(separator: "-").compactMap { Int($0) }
-            guard p.count == 3, let date = cal.date(from: DateComponents(year: p[0], month: p[1], day: p[2])) else { continue }
+            guard let date = Self.date(d.day) else { continue }
             let day = cal.startOfDay(for: date), n = project.map { d.projects[$0] ?? 0 } ?? d.n
             every[day] = d.projects
             if n > 0 { counts[day] = TaskDays.Day(day: d.day, n: n, projects: d.projects) }
         }
         earliest = counts.keys.min() ?? today
+    }
+
+    private static var calendar: Calendar {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = .current
+        cal.firstWeekday = Calendar.current.firstWeekday
+        return cal
+    }
+
+    /// The Mac's "2026-12-24".
+    static func date(_ day: String) -> Date? {
+        let p = day.split(separator: "-").compactMap { Int($0) }
+        guard p.count == 3 else { return nil }
+        return calendar.date(from: DateComponents(year: p[0], month: p[1], day: p[2]))
     }
 
     private func start(_ d: Date, _ s: DoneBar.Scale) -> Date { cal.dateInterval(of: s.unit, for: d)?.start ?? d }

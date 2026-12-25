@@ -1,10 +1,41 @@
 import SwiftUI
 
+/// Behind the screen of all the tasks: every finished one, and how they go (the user picked the tabs, Dec 25).
+struct DoneHistory: View {
+    @State var tab = Tab.tasks
+
+    enum Tab: CaseIterable {
+        case tasks, stats
+        var name: String { self == .tasks ? tr("Tasks", "Задачи") : tr("Statistics", "Статистика") }
+    }
+
+    var body: some View {
+        // The tasks stay below, with what was searched for and how far down they were.
+        ZStack {
+            DoneTasks(shown: tab == .tasks)
+                .opacity(tab == .tasks ? 1 : 0)
+                .allowsHitTesting(tab == .tasks)
+                .accessibilityHidden(tab != .tasks)
+            if tab == .stats { DoneStats() }
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            ChoiceBar(all: Tab.allCases, name: \.name, id: "history.tab", picked: tab, fill: Theme.raised) { tab = $0 }
+                .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 8)
+                .readable()
+                .background(Theme.ground)
+        }
+        .background(Theme.ground)
+        .navigationTitle(tr("Done tasks", "Сделанные задачи"))
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
 /// Every finished task (the user, Dec 24: how to show them when there are hundreds and thousands), behind the
 /// screen of all the tasks, which is about now: the chart on top, the tasks by day below, the older ones fetched
 /// on the way down, and a search over all of them with the projects beside it. A bar leads to its day: the list goes on
 /// from there, so nothing between has to be fetched.
-struct DoneHistory: View {
+struct DoneTasks: View {
+    let shown: Bool
     @Environment(AppStore.self) private var store
     @State private var list = DoneList()
     @State private var query = ""
@@ -49,8 +80,7 @@ struct DoneHistory: View {
             TaskSearchField(query: $query, hint: tr("Words or hgm-…", "Слова или hgm-…"), id: "history", typing: $typing)
         }
         .background(Theme.ground)
-        .navigationTitle(tr("Done tasks", "Сделанные задачи"))
-        .navigationBarTitleDisplayMode(.inline)
+        .onChange(of: shown) { typing = false }
         .taskOver($over)
         .alert(tr("Couldn't open it", "Не удалось открыть"), isPresented: $noChat) {
             Button("OK") {}
@@ -262,13 +292,13 @@ final class DoneList {
     /// The next page didn't come.
     private(set) var failed = false
     var stale = false
-    private var asked = DoneHistory.Ask()
+    private var asked = DoneTasks.Ask()
     @ObservationIgnored private var near: Set<String> = []
     @ObservationIgnored private var turn = 0
     /// The page on its way.
     @ObservationIgnored private var getting: String?
 
-    func ask(_ a: DoneHistory.Ask, _ store: AppStore) async {
+    func ask(_ a: DoneTasks.Ask, _ store: AppStore) async {
         // Typed on: only the last word counts.
         if a.q != asked.q, !a.q.isEmpty {
             try? await Task.sleep(for: .milliseconds(200))

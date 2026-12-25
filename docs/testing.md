@@ -201,6 +201,7 @@ running; `ListSwipes` another archived project.
 `"by": "chat"` and `![name](/a/path.png)` in `text`, `skipped` or `result`; `TOWER_LINK`, the words of a link to an .md; `testSession` (`TOWER_TASK`, one being done): the first message of its session.
 `AllTasks/testDone`, `testSearch` (without `stage-task-page.py`, which renames the task it looks for) and `DoneHistory` want `python3 tools/stage-days.py $S <days> [most a day]` after `stage-tasks.py` (420 days for `testSearch` and `testFar`, 2 for how it
 looks at first); `testOlder` (`TOWER_OLD=1`) a server from before it (`git archive 153bcc8 backend`, from the root).
+`DoneStats` wants `python3 tools/stage-stats.py $S 45` after `stage-tasks.py`, for `testCard` also hgm-uuzmj6 running (`"go": true`, the sleeping `claude`), for `testFew` days 1 and 4 at most, for `testOlder` (`TOWER_OLD=1`) a server of `f0678d4`.
 `DictationStop` (the box after Stop, in the chat, a task's session and its page) wants `stage-tasks.py`, hgm-uuzmj6 running, the sleeping `claude`
 and `TOWER_WAVS`, a folder with `short.wav`, `long.wav`, `huge.wav` (what they need is in the test). `-composerDrafts "{}"` starts the app with no unsent
 text.

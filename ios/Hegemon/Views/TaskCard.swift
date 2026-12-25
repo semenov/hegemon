@@ -89,9 +89,26 @@ struct TaskMeta: View {
                     line(when)
                 }
             }
+        } else if let forecast {
+            // On an iPhone there's no room beside the badge and the number.
+            ViewThatFits(in: .horizontal) {
+                line(forecast)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(forecast).font(.ui(13)).foregroundStyle(Theme.faint).lineLimit(1)
+                    line("")
+                }
+            }
         } else {
             line(rest)
         }
+    }
+
+    /// "7m · usually 5–20m": how long it has been worked on, and what's usual in its project.
+    private var forecast: String? {
+        guard task.status == .running, gone == nil, let u = task.usual, u.count == 2, let began = task.began else { return nil }
+        let usual = tr("usually \(TaskSpan.range(u[0], u[1]))", "обычно \(TaskSpan.range(u[0], u[1]))")
+        let ms = Date().timeIntervalSince1970 * 1000 - began
+        return ms < 60000 ? usual : TaskSpan.short(ms) + " · " + usual
     }
 
     private func line(_ rest: String) -> some View {

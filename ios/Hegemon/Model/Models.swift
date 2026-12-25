@@ -359,6 +359,11 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
     /// The keys of the tasks done in one session with it: small ones like it are taken along (backend/together.go).
     var with: [String]?
 
+    /// While it's being done, once enough are done in its project (backend/task_stats.go): the work so far is the time since
+    /// `began` (unix ms), and most take from `usual[0]` to `usual[1]` minutes of it.
+    var began: Double?
+    var usual: [Int]?
+
     /// Put aside until others' work is there (backend/links.go).
     var parked: Bool?
     /// It has asked the task it's done for, and waits for the answer.

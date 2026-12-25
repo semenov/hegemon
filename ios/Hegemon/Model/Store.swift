@@ -388,9 +388,14 @@ final class AppStore {
     }
 
     /// A page of the finished tasks, the latest first (DoneHistory).
-    func loadHistory(_ a: DoneHistory.Ask, after: String = "") async throws -> DoneList.Page {
+    func loadHistory(_ a: DoneTasks.Ask, after: String = "") async throws -> DoneList.Page {
         try await history("history", ["q": a.q, "open": a.open && !a.q.isEmpty ? "1" : "", "project": a.project ?? "", "after": after,
                                       "before": a.before.map { String(Int($0.timeIntervalSince1970 * 1000)) } ?? ""])
+    }
+
+    /// How the tasks finished in the last days went, 0 for all of them (DoneStats).
+    func loadTaskStats(days: Int) async throws -> TaskStats {
+        try await history("stats", ["tz": TimeZone.current.identifier, "days": "\(days)", "week": "\(Calendar.current.firstWeekday - 1)"])
     }
 
     private func history<T: Decodable>(_ what: String, _ args: [String: String]) async throws -> T {

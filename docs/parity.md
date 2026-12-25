@@ -75,6 +75,7 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 | The program dies in the middle: known at once, tried again after 30 s, done (21) | yes | yes | yes | yes |
 | The limit runs out in the middle | stand-in | stand-in | stand-in | stand-in |
 | Done by the chat's own model when nobody is named (12) | yes | stand-in | yes; paid: stand-in | stand-in |
+| In the statistics by its model's name; how long it takes, what's usual on a running card (stand-in data) | yes | yes | yes | yes |
 | What a paid task cost; the money runs out | - | - | stand-in (12) | - |
 | Model and level named in words in the chat, changed, started; nobody named: the chat's own (19) | yes | yes | yes | yes |
 | Begun by one agent, goes on with another from the same place (13) | yes | yes | yes | yes |

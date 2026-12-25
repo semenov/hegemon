@@ -498,6 +498,17 @@
   before the first and after an answer, waiting for the user from `asked` or `failed` to `answered`. Noted since Dec 25 (`backend/task_pauses.go`): `pauses` of a run, when it stood still (its turn to
   merge, a limit, the next try after an error), which are in the work's time for tasks from before; `queued`, since when it could start by itself, if that was later than `created` (its Auto was off, or it continued another).
   Every change of a task's state goes through `setAuto`, so that's where the pauses are noted. `TestPauses`.
+- The statistics of tasks (`Views/DoneStats.swift`, `backend/task_stats.go`, `GET /api/tasks/stats?tz=&days=&week=`; Dec 25). The user asked for all six: times and how they change by week, where the time goes, the agents'
+  hours and records, how many went without them, by project and model, and a forecast on a running card. Of three places (four numbers under the chart; a tab; one bar under the chart) they picked the tab:
+  `DoneHistory` is now "Tasks | Statistics", the old screen is `DoneTasks`. It stays in place under the statistics, so its search and scroll are kept.
+  - Medians. Nothing is said of what's usual with fewer than 10 tasks (`enough`): "—", no percent, no week's bar, no forecast. The weeks are of all the time, shown from two that have enough. No money, and no conclusions in words.
+  - A task that starts by hand or continues another has no queue before `queued`; one from before that was noted (no `queued`) isn't in the queue, the total or "Where the time goes", only its work is. The time between done and
+    reopened is nobody's. Tasks done in one session (`with`) are out of the usual work, and are one agent in the hours. The hours are of tasks not done yet too, without the pauses, split at 5:00.
+  - Broke off with no answer after it (tried again by hand): all of the wait is the user's. Runs from before there were runs (no `how`) don't count.
+  - The Claude model: `ran`, noted as the task is done. Older ones have it read from the last 8 KB of the conversation's file (`oldModel`), once each: the conversation itself is never loaded for this.
+  - The forecast is `usual` (20th to 80th percentile of the work of the project's last 200, rounded) and `began`, a moment so chosen that the time since is the work so far: the card shows that in place of its age, as the two are
+    compared. Kept per project in `taskStore.usual` until a task of it is done. On an iPhone it's a line of its own above the badge, there's no room beside it.
+  - 10,000 tasks take 25 ms. `TestTaskTimes`, `TestTaskStats`, `TestUsual`, `TestStatsFast`; `DoneStats` in the simulator; on the Mac `-demoScreen stats`. In a chart by week the unit is in its title: "48 мин 50 мин" ran together.
 
 - The running tasks in their project's row (`RunningLine`; the user, Dec 24: see it in the list and drop into its session): the project
   has its two lines of message as any other, and below them each running task is a small card of one line, 46 pt high, with a card's mint
