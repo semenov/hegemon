@@ -15,6 +15,7 @@ reasons, what the user chose or turned down, and what broke before. **Read the t
 changing anything in it**, and search `docs/` when something looks odd: it may be on purpose.
 
 - `docs/testing.md`: a scratch server and the simulator, the check on GitHub, `TestSend`, `-demo...` arguments, each UI test and its variables, the phone's probe log, frame times.
+- `docs/vm.md`: the virtual Mac, a clean macOS for trying the installation, updates, the Mac app's first launch and connecting devices: `tools/vm.sh test`, held by `hegemon use mac-vm`.
 - `docs/mac-ipad.md`: the Mac app and the iPad (sidebar, header, Return key, screenshots, UI tests there).
 - `docs/chat-ui.md`: the chat's bar and session panel, composer and keyboard, quick replies, attachments, pictures, answers, code, tables, times, scrolling.
 - `docs/projects-list.md`: projects, the chat as the project's manager, messages from scripts (`hegemon send`), New and the old sketches, tasks in parallel (how many, the project's rules, copies of the project, several repositories), the Planning chat, the list and its search, archive, delete, unread, a chat's task list, moving a task to another chat or a fresh session, the settings.

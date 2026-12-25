@@ -16,6 +16,8 @@ They picked the first of three drafts (`tools/first-launch-drafts`: two cards, t
 
 ## Trying it on a Mac
 
+On a clean one, with real clicks, a letter and macOS's questions: `tools/vm.sh test app other` (`docs/vm.md`). On this Mac, for one screen:
+
 A copy of `ios/` with its own bundle id, ad hoc signed (`docs/mac-ipad.md`), opened with `open -g -n <app> --env HOME=<h> --env CFFIXED_USER_HOME=<h> --env TOWER_SERVICE=<label> --env STENO_STATE=<dir> --env STENO_PORT=<port> --args
 -installFrom http://127.0.0.1:<relay> -relay ws://127.0.0.1:<relay> -demoLaunch here|voice|other -shot <png>`; `<h>` short, or the socket's path is too long. `-demoLaunch` presses the button; `-voiceFrom` is another install.sh. The trial release: `docs/release.md`.
 

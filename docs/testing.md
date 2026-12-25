@@ -237,6 +237,11 @@ what was agreed before it. About 3 minutes, all at once.
 `SelfCompact` (UI): `testStaged` wants a chat whose last items are a question with quick replies, its `turn` and `{"kind":"compact","auto":true,"text":"Conversation compacted: 212.0k → 9.1k tokens","summary":"…"}`; `testReal` a scratch
 server with `compact_at` 20000 and a real chat on Haiku that has just asked something with replies: it waits for the compact (2 minutes) and taps a reply in the middle.
 
+## A virtual Mac
+
+`tools/vm.sh test [terminal|app|other|site]` makes a clean macOS on this Mac, without a window, tries the installation, updates, removing, the Mac app's first launch and connecting devices in it, with real clicks, and throws it away. Run it in the background; there's one
+for everybody (`hegemon use mac-vm`, the script does it by itself). By hand: `tools/vm.sh up`. All about it: `docs/vm.md`.
+
 ## GitHub
 
 `.github/workflows/check.yml`: `go vet` and `go test -race` of the server and the relay on Linux, and the app's Release build for the simulator. **Nothing starts it by itself**, only by hand: `gh workflow run check.yml --ref main`, then

@@ -40,6 +40,11 @@ newly installed app hung at launch with no window (Dec 23). Don't read `~/Docume
 `-shot <path>.png` works while the app is behind others too. A sheet isn't among the scene's windows, so it isn't in the picture; the
 log says when it opens (`window: key _UIBridgedPresentationWindow`). The settings panel was checked only so: it opens and doesn't crash, its look there wasn't seen.
 
+**Animations aren't checked apart on the Mac** (the user, Dec 25): "I don't think we need to test animations on the Mac. If it works on the iPhone, it'll work fine on the Mac too." So motion is measured in the iPhone's simulator only;
+on the Mac what's checked is that things are there, in place and can be pressed.
+
+**Real clicks, typing, sheets and macOS's own windows** can be had in the virtual Mac without touching this one: `tools/vm.sh`, `docs/vm.md`.
+
 ## Mac audit, Dec 23 (only point 1 fixed)
 
 The user asked for an analysis of how convenient the Mac app is, before any change to the interface. The list below

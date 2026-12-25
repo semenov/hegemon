@@ -46,8 +46,11 @@ stand_in() { put "$here/vm/claude.pl" .local/bin && into 'mv ~/.local/bin/claude
 letter() { # opens the link of the last letter in Safari there and presses the button, for an app or a terminal that waits
   soon 15 test -s "$W/letter.txt" || return 1
   into "open '$(grep -oE 'http://127[^ ]*signin#[^ ]*' "$W/letter.txt" | tail -1)'"
-  screen click "Let it in" 60 && screen wait "It's in" 20 && shot letter
-  into 'pkill -x Safari; true'
+  # Not by the button's name alone: the terminal says "press Let it in" too, while Safari is still opening.
+  screen wait "It has to show this number" 60 && screen click "Let it in" 5 && screen wait "It's in" 20
+  local r=$?
+  shot letter; into 'pkill -x Safari; true'
+  return $r
 }
 
 app_opens() { into "open /Applications/Hegemon.app --args -relay ws://127.0.0.1:$RELAY -installFrom http://127.0.0.1:$RELAY"; }
@@ -96,6 +99,7 @@ checks() { # [part ...]
   local all=0
   for part; do
     echo "$part: $(date +%T)"
+    rm -f "${SHOTS:?}/$part"-*.png "$SHOTS/$part.log"
     latest 9.0.1; : > "$W/letter.txt"
     new; good=0 wrong=0
     "part_$part"

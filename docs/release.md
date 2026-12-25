@@ -78,6 +78,8 @@ Not now: many don't have it. Later a formula of our own tap could give the same 
 
 ## Trying it
 
+- **On a clean Mac**: `tools/vm.sh test` (`docs/vm.md`), a virtual one: the command, the service, restarts, an update, a bad version, removing. Before a release run all of it. What follows is for looking at one thing on this Mac.
+
 - **On a Mac without touching the real server**: a scratch `HOME` and `TOWER_SERVICE=<a label of its own>`, both (`trialKept` refuses one without the other: a trial with the real home would have deleted the real log). `env -i`, or a chat's
   own variables go along. `config.json` there with the trial relay's address *first*. The relay with `RELEASES_URL` to a folder served over HTTP (`latest/download/`, `download/v0.0.1/`), `MAIL_FILE`; releases by `RELEASE_KEY=<a trial key> OUT=<folder> tools/release.sh 0.0.1`.
   `HEGEMON_FROM` is the script's address; `TOWER_RELEASE_EVERY=20s` looks often. In that `HOME`, stand-ins for `claude`, `codex`, `agy`, `opencode` first in PATH (by `.zprofile`).

@@ -1,0 +1,39 @@
+# The virtual Mac: installing and connecting tried for real (hgm-rtuu43, Dec 25)
+
+The user: "make some virtual machine on the Mac and run the tests in it, at least installing, connecting clients and so on, so that it's realistic."
+A clean macOS 27 on this Mac, made from an image in a minute, thrown away after the checks. No window opens here: its screen is seen, and clicked with a real mouse and keyboard, over VNC on 127.0.0.1.
+
+```sh
+tools/vm.sh setup                  # once; done on this Mac since Dec 25
+tools/vm.sh test                   # all the parts; or: test terminal | app | other | site. In the background, some minutes a part
+tools/vm.sh up                     # in the background: a machine to try things by hand, until `tools/vm.sh down`
+tools/vm.sh screen click "Install" ; tools/vm.sh screen shot /tmp/a.png ; tools/vm.sh ssh 'hegemon devices'
+```
+
+- **One for everybody**: `test` and `up` hold it by themselves (`hegemon use mac-vm`), a second one waits. Other commands go to the one that's on.
+- **What's installed there is this folder's code**, uncommitted changes too: releases 9.0.1, 9.0.2 and 9.0.3 (which dies at every start) with a trial key, through a trial relay on this Mac (`tools/vm/world.sh`). The relay's ports are at the same 127.0.0.1 in the
+  machine (by ssh), so a link made there works in this Mac's simulator, which is the phone. Only the part `site` goes to hegemon.semenov.ai: with new keys of its own, no email, and it removes itself.
+- The parts and what they check: the top of `tools/vm/checks.sh`. A failed check leaves a picture of the screen and the server's log in `~/.hegemon/vm/shots`, beside those of the main steps: look at them, a text found by its letters says nothing of how it looks.
+- **Nothing of the user's goes in**: no keys, no agents' logins, no Apple ID. The agent is `tools/vm/claude.pl`, `claude-mock.py` in Perl: a clean Mac has no Python and no git.
+- **When to run it**: after a change to `relay/install.sh`, `setup.go`, `release.go`, `update.go`, the first launch, "This Mac", pairing or devices; and before a release.
+
+## What it takes
+
+- Tart 2.43.0 (openai/tart, was Cirrus Labs'; license FSL: free for anything but a competing product), taken from its GitHub release by its sum, signed and notarized. Not from Homebrew: its `softnet` isn't needed. UTM can't be driven so.
+- The image `ghcr.io/cirruslabs/macos-golden-gate-vanilla`: Apple's macOS with a user `admin` (password `admin`) logged in, ssh, no Xcode tools. Its Gatekeeper is off, `new` turns it on. Apple's license allows two such machines at once on a Mac.
+- **All of it is in `~/.hegemon/vm`**, DISK. `tools/vm.sh remove` deletes it. A machine is a copy-on-write clone: it takes only what it changes, some GB, until it's thrown away.
+- 4 processors, 6 GB of memory while it's on (`HEGEMON_VM_MEMORY`, in MB).
+- The server's restart cuts it off with everything in the background; the next run clears what's left. `setup` goes on from where it stopped.
+
+## The screen (`tools/vm/screen.swift`)
+
+- Texts are found by Apple's recognition, on this Mac. `click Remove`: a text that's just that goes before one with it inside; `click "Remove#2"` is the second from the top. Beware of the same words in another window: wait for something only the right one says.
+- Icons have no text: by place, in pixels of 2880x1800. Our app's window opens at the same place each time: the settings' gear is 927,170.
+- A wheel can't be turned over VNC: drag the scroll bar.
+
+## What can't be checked there
+
+- The microphone and voice input (it wants 8 GB of memory, and there's no sound), the camera on a QR code (the code is read off the screen, and its link opened in the simulator), notifications by Apple, an Apple ID and iCloud, an Intel Mac, an older macOS (images for 13 to 26 are there: `HEGEMON_VM_IMAGE`).
+- How the app downloaded by others will start: it's a development build signed for our devices, copied in without the quarantine mark. Gatekeeper refuses such a one (`spctl -a`: rejected), so the app for others needs Developer ID and notarization, as the server has.
+- Real agents and their logins.
+- Speed and animations: see the user's word in `docs/mac-ipad.md`.
