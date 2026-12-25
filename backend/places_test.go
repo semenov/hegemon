@@ -76,8 +76,12 @@ func TestPlaces(t *testing.T) {
 	if c := mustAdd(t, "~/work/client/api/web"); c.Inside == "" {
 		t.Fatalf("inside another: %+v", c)
 	}
-	for _, bad := range []string{"~", "/", filepath.Dir(home), "~/Dev", "~/nothing", "work", "~/Documents", stateDir, "~/Dev/shop/README.md"} {
-		if c, err := addPlace(bad, "", time.Second); err == nil && !(bad == "~/Documents" && len(guardedFolders) == 0) {
+	bads := []string{"~", "/", filepath.Dir(home), "~/Dev", "~/nothing", "work", stateDir, "~/Dev/shop/README.md"}
+	if foldersGuarded { // elsewhere it's a folder like any other
+		bads = append(bads, "~/Documents")
+	}
+	for _, bad := range bads {
+		if c, err := addPlace(bad, "", time.Second); err == nil {
 			t.Errorf("%s became %+v", bad, c)
 		}
 	}

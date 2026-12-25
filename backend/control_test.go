@@ -91,7 +91,11 @@ func TestMoveRoot(t *testing.T) {
 	os.MkdirAll(old, 0o755)
 	os.WriteFile(old+"/s.jsonl", nil, 0o644)
 
-	for _, bad := range []string{"~", "/", "~/Documents", "~/Documents/x", "~/no/such", "x", stateDir, "~/work/client/api/README.md"} {
+	bads := []string{"~", "/", "~/no/such", "x", stateDir, "~/work/client/api/README.md"}
+	if foldersGuarded {
+		bads = append(bads, "~/Documents", "~/Documents/x")
+	}
+	for _, bad := range bads {
 		if _, err := moveRoot(bad, false); err == nil {
 			t.Errorf("%s was taken", bad)
 		} else if e := err.Error(); russian(e) == e {
