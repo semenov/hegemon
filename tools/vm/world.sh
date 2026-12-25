@@ -1,0 +1,44 @@
+# What the virtual Mac installs from and connects through (tools/vm.sh reads this in): a relay and releases of our own, on this Mac's
+# 127.0.0.1, and at the same addresses in the virtual one by ssh. So a link made there works in this Mac's simulator too, and a debug
+# build of the app takes it (ws:// only to 127.0.0.1). Releases are built from this folder, signed with a key made for the occasion:
+#   9.0.1 and 9.0.2 work; 9.0.3 passes its trial and then dies at every start, to see it taken back.
+RELAY=18480 FILES=18481
+W=$RUN/world
+
+world() {
+  mkdir -p "$W/data" "$W/files/latest"
+  (cd "$root/relay" && go build -o "$W/relayd" .) || die "the relay doesn't build"
+  local public v to
+  public=$(cd "$root/tools/release" && go run . key "$W/key") || die "no trial key"
+  python3 -Ic 'import sys
+s = open(sys.argv[1]).read(); at = "\tcase \"serve\":\n"
+assert at in s, "main.go has no serve to break"
+open(sys.argv[2], "w").write(s.replace(at, at + "\t\tos.Exit(1)\n", 1))' "$root/backend/main.go" "$W/dies.go" || die "no version that dies"
+  echo "{\"Replace\": {\"$root/backend/main.go\": \"$W/dies.go\"}}" > "$W/dies.json"
+  for v in 9.0.1 9.0.2 9.0.3; do
+    to=$W/files/download/v$v
+    mkdir -p "$to"
+    (cd "$root/backend" && CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath $([ $v = 9.0.3 ] && echo "-overlay=$W/dies.json") \
+      -ldflags="-s -w -X main.version=$v -X main.releaseKey=$public" -o "$to/hegemon-darwin-arm64" .) || die "the server doesn't build"
+    "$root/tools/sign.sh" "$to/hegemon-darwin-arm64" || die "the server isn't signed"
+    gzip -9n "$to/hegemon-darwin-arm64"
+    (cd "$root/tools/release" && go run . list "$W/key" $v "$(date +%F)" trial "$to") || die "no list for $v"
+  done
+  latest 9.0.1
+  python3 -I -m http.server $FILES --bind 127.0.0.1 --directory "$W/files" > "$W/files.log" 2>&1 &
+  helpers=$!
+  PORT=$RELAY DATA_DIR=$W/data MAIL_FILE=$W/letter.txt PUBLIC_URL=http://127.0.0.1:$RELAY RELEASES_URL=http://127.0.0.1:$FILES "$W/relayd" > "$W/relay.log" 2>&1 &
+  helpers="$helpers $!"
+}
+
+latest() { ln -sfn "../download/v$1" "$W/files/latest/download"; } # the version that's out
+
+# The two ports in the virtual Mac; goes with each start of it, so again after `reboot`.
+tunnel() {
+  ssh "${opts[@]}" -f -N -o ExitOnForwardFailure=yes -R $RELAY:127.0.0.1:$RELAY -R $FILES:127.0.0.1:$FILES "admin@$(ip)" || die "no way from the virtual Mac to the trial relay"
+}
+
+world_ends() {
+  [ -n "${helpers:-}" ] && kill $helpers 2>/dev/null
+  helpers=
+}
