@@ -44,6 +44,8 @@ struct SessionSheet: View {
                 }
             }
 
+            if part != .limits, !chat.meta.isPlanning { FolderTrouble(project: chat.meta.project) }
+
             if part != .limits, let tasks = chat.state.background, !tasks.isEmpty {
                 BackgroundTasks(tasks: tasks, chat: chat)
             }
@@ -113,7 +115,8 @@ struct SessionSheet: View {
                     if !chat.meta.project.isEmpty {
                         divider
                         row(tr("Rename", "Переименовать"), icon: "pencil", color: Theme.text,
-                            note: chat.state.busy ? tr("Once \(chat.meta.agent) stops", "Когда \(chat.meta.agent) остановится") : tr("Its folder too; the conversation goes on", "Вместе с папкой; разговор продолжится")) {
+                            note: chat.state.busy ? tr("Once \(chat.meta.agent) stops", "Когда \(chat.meta.agent) остановится")
+                                : connected ? tr("Only in Hegemon, not the folder", "Только в Hegemon, не саму папку") : tr("Its folder too; the conversation goes on", "Вместе с папкой; разговор продолжится")) {
                             projectName = chat.meta.project
                             renaming = true
                         }
@@ -164,7 +167,7 @@ struct SessionSheet: View {
                         } label: {
                             HStack(spacing: 6) {
                                 if askingFolder { ProgressView().controlSize(.mini).tint(Theme.muted) }
-                                Label(tr("Delete", "Удалить"), systemImage: "trash")
+                                Label(connected ? tr("Remove", "Убрать") : tr("Delete", "Удалить"), systemImage: connected ? "minus.circle" : "trash")
                             }
                             .font(.ui(14, .medium))
                             .foregroundStyle(Theme.muted)
@@ -175,8 +178,8 @@ struct SessionSheet: View {
                         .disabled(askingFolder || chat.state.busy)
                         .opacity(chat.state.busy ? 0.4 : 1)
                         .accessibilityIdentifier("session.delete")
-                        .confirmationDialog(tr("Delete \(chat.meta.name)?", "Удалить \(chat.meta.name)?"), isPresented: $confirmDelete, titleVisibility: .visible) {
-                            Button(folder?.exists == true && folder?.deletable == true ? SessionSheet.trashWord(folder) : tr("Delete", "Удалить"), role: .destructive) { act(.delete) }
+                        .confirmationDialog(Self.deleteTitle(folder, chat.meta.name), isPresented: $confirmDelete, titleVisibility: .visible) {
+                            Button(Self.deleteWord(folder), role: .destructive) { act(.delete) }
                         } message: {
                             Text(Self.deleteNote(folder, chat: true))
                         }
@@ -198,15 +201,25 @@ struct SessionSheet: View {
             TextField("name", text: $projectName)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
-            Button(tr("Rename", "Переименовать")) { act(.rename(ProjectName.slug(projectName))) }
-                .disabled(!ProjectName.valid(ProjectName.slug(projectName)))
+            Button(tr("Rename", "Переименовать")) { act(.rename(connected ? ProjectName.free(projectName) : ProjectName.slug(projectName))) }
+                .disabled(!(connected ? ProjectName.validFree(projectName) : ProjectName.valid(ProjectName.slug(projectName))))
             Button(tr("Cancel", "Отмена"), role: .cancel) {}
         } message: {
-            Text(tr("The folder in your projects gets the new name, and \(chat.meta.agent) goes on with the conversation there.",
+            Text(connected ? tr("Only the name in Hegemon changes. The folder keeps its own and stays where it is.", "Поменяется только имя в Hegemon. Папка останется со своим именем и на своём месте.")
+                 : tr("The folder in your projects gets the new name, and \(chat.meta.agent) goes on with the conversation there.",
                     "Папка среди ваших проектов получит новое имя, и \(chat.meta.agent) продолжит разговор там."))
         }
     }
 
+    /// The chat's project lies outside the projects' folder.
+    private var connected: Bool { store.projects.first { $0.name == chat.meta.project }?.connected == true }
+
+    static func deleteTitle(_ f: FolderInfo?, _ name: String) -> String {
+        f?.connected == true ? tr("Remove “\(name)” from Hegemon?", "Убрать «\(name)» из Hegemon?") : tr("Delete \(name)?", "Удалить \(name)?")
+    }
+    static func deleteWord(_ f: FolderInfo?) -> String {
+        f?.connected == true ? tr("Remove from the list", "Убрать из списка") : f?.exists == true && f?.deletable == true ? trashWord(f) : tr("Delete", "Удалить")
+    }
     static func trashWord(_ f: FolderInfo?) -> String { f?.trash == nil ? tr("Move to Trash", "В Корзину") : tr("Delete", "Удалить") }
 
     /// What deleting does, from what the Mac says about the folder: where it goes, how big it
@@ -214,6 +227,11 @@ struct SessionSheet: View {
     static func deleteNote(_ f: FolderInfo?, chat: Bool) -> String {
         let leaves = chat ? tr("The chat leaves the list.", "Чат уйдёт из списка.") : tr("The project leaves the list.", "Проект уйдёт из списка.")
         guard let f else { return leaves + trc(" Couldn't ask the Mac about its folder, so it stays.", " Узнать у Мака о папке не удалось, поэтому она останется.") }
+        if f.connected == true {
+            return (f.exists ? tr("The folder \(f.path) stays where it is with everything in it. ", "Папка \(f.path) останется на месте со всем, что в ней есть. ")
+                    : tr("The folder \(f.path) isn't there any more. ", "Папки \(f.path) уже нет. "))
+                + (chat ? tr("The project's chat and tasks leave the app.", "Из приложения уйдут чат и задачи проекта.") : leaves)
+        }
         guard f.exists else { return leaves + tr(" Its folder, \(f.path), is gone already.", " Его папки \(f.path) уже нет.") }
         guard f.deletable else { return leaves + tr(" Its folder, \(f.path), isn't its own and stays.", " Папка \(f.path) не только его, поэтому останется.") }
         var s = "\(f.path)"

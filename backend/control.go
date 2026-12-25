@@ -480,7 +480,7 @@ func moveRoot(path string) (int, error) {
 		if inFolder(to, dir) && !chatted[name] { // the new folder was in it: a folder of projects, no project
 			continue
 		}
-		add[name] = place{Path: dir, Copies: copiesName(dir), File: fileNumber(dir), Added: time.Now().UnixMilli()}
+		add[name] = place{Path: dir, Copies: copiesName(dir), File: fileNumber(dir)} // no Added: these were on the list, not new
 	}
 	if err := changePlaces(func(m map[string]place) {
 		for n, p := range add {

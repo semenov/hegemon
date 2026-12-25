@@ -210,6 +210,7 @@ type Project struct {
 	Pinned      bool      `json:"pinned,omitempty"`   // stays in Recent
 	Chat        string    `json:"chat,omitempty"`     // its chat's id
 	Path        string    `json:"path,omitempty"`     // of one connected from elsewhere (places.go)
+	Connected   time.Time `json:"connected,omitzero"` // when: a fresh one is among the recent, chat or not
 	Folder      string    `json:"folder,omitempty"`   // "gone", "closed", "asking"; "": it's there
 }
 
@@ -237,6 +238,9 @@ func listProjects() []Project {
 		p := Project{Name: at.Name, Modified: l.Modified, Description: projectDescription(at.Name, l.Empty, descs), Git: l.Git, Folder: l.State}
 		if at.Connected {
 			p.Path = tildePath(at.Dir)
+			if pl, _ := placeOf(at.Name); pl.Added > 0 {
+				p.Connected = time.UnixMilli(pl.Added)
+			}
 		}
 		for _, c := range byProject[at.Name] {
 			if c.Idea {

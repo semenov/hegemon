@@ -551,17 +551,75 @@ struct Project: Codable, Identifiable, Equatable, Sendable {
     var pinned: Bool?
     /// Its chat's id, if it has one.
     var chat: String?
+    /// Where it lies, "~/work/api": only of one connected from elsewhere, not of those in the projects' folder.
+    var path: String?
+    /// What's wrong with its folder: "gone", "closed" (macOS doesn't let in), "asking" (its question is on the screen).
+    var folder: String?
     var id: String { name }
+    var connected: Bool { path != nil }
+    /// When it was connected.
+    var since: Date?
     /// The description to show; "Empty project" is the Mac's word, not Claude's.
     var about: String? { description == "Empty project" ? tr("Empty project", "Пустой проект") : description }
 
     enum CodingKeys: String, CodingKey {
-        case name, description, modified, chats, git, archived, pinned, chat
+        case name, description, modified, chats, git, archived, pinned, chat, path, folder
+        case since = "connected"
         case lastChat = "last_chat"
     }
 
     /// When anything last happened there: its chat, or its files.
-    var active: Date? { [modified, lastChat].compactMap { $0 }.max() }
+    var active: Date? { [modified, lastChat, since].compactMap { $0 }.max() }
+}
+
+/// A folder an agent worked in, offered as a project.
+struct Place: Codable, Identifiable, Equatable, Sendable {
+    var name: String
+    var path: String
+    var agents: [String]?
+    var last: Date?
+    var git: Bool?
+    /// Connecting it brings macOS's question.
+    var guarded: Bool?
+    var id: String { path }
+    var by: String { (agents ?? []).compactMap { Engine(by: $0)?.name }.joined(separator: ", ") }
+}
+
+/// What folders are in a folder of the computer's.
+struct FolderList: Codable, Equatable, Sendable {
+    struct Entry: Codable, Identifiable, Equatable, Sendable {
+        var name: String
+        var path: String
+        var git: Bool?
+        /// It's that project already.
+        var project: String?
+        var guarded: Bool?
+        /// The folder for new projects: all in it are on the list.
+        var root: Bool?
+        var id: String { path }
+    }
+    var path: String
+    /// Why it can't be a project itself.
+    var why: String?
+    var project: String?
+    /// It lies in that project's folder; those projects lie in it.
+    var inside: String?
+    var holds: [String]?
+    var guarded: Bool?
+    var asking: Bool?
+    var folders: [Entry]
+    var more: Int?
+    var name: String { path == "/" ? "/" : (path as NSString).lastPathComponent }
+}
+
+/// A folder made a project.
+struct Connected: Codable, Equatable, Sendable {
+    var name: String
+    var path: String
+    var already: Bool?
+    /// It lies in that project's folder; those projects lie in it.
+    var inside: String?
+    var holds: [String]?
 }
 
 /// A chat's folder, for the delete confirmation (archive.go on the Mac).
@@ -576,9 +634,13 @@ struct FolderInfo: Codable, Equatable, Sendable {
     var changed: Int
     var unpushed: Int
     var noRemote: Bool?
+    /// From outside the projects' folder: removing the project leaves it where it is.
+    var connected: Bool?
+    /// Why it can't be opened, in the server's words.
+    var closed: String?
 
     enum CodingKeys: String, CodingKey {
-        case path, trash, exists, deletable, bytes, git, changed, unpushed
+        case path, trash, exists, deletable, bytes, git, changed, unpushed, connected, closed
         case noRemote = "no_remote"
     }
 }

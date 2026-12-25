@@ -65,6 +65,8 @@ final class Connecting: XCTestCase {
         for _ in 0..<8 where !done.isHittable { app.swipeUp() }
         shot(app, "agents-end")
         done.tap()
+        let later = app.buttons["launch.later"] // the agents there know folders: ConnectFolder tries that step
+        if later.waitForExistence(timeout: 3) { shot(app, "folders"); later.tap() }
         XCTAssertTrue(app.buttons["list.settings"].waitForExistence(timeout: 20))
         shot(app, "in")
         app.terminate()

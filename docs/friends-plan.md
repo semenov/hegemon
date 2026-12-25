@@ -101,7 +101,7 @@ removed on the computer or on the phone goes from both lists.
 
 - `~/Dev` by default (`config.go:97`); another only by hand in `~/.config/hegemon/config.json`, and the server reads it once, at its start. If there's no such folder, the
   list is just empty (`api.go:178`), and it's made with the first project (`names.go:68`).
-- `~/Dev` is also in the words to the agents whatever the setting is (`folders.go:19, 22`), and on the project's screen until the real path comes (`Views/ProjectSheet.swift:167`).
+- `~/Dev` is also in the words to the agents whatever the setting is (`folders.go:19, 22`).
 - Many keep projects in `~/Documents` or on the Desktop. macOS guards those: the server's very first look there puts a question on the screen, and it hangs until
   that's answered. The choice of the folder has to be made at the computer, or warn of it.
 - ~~A project is one level under that folder. Somebody with `~/code/work/api` sees `work`.~~ Any folder can be connected since Dec 25: `docs/places.md`.
@@ -179,7 +179,7 @@ on a machine, why it's so, what was checked. Left:
 4. ~~Why there's no connection, and what to do about it (hgm-pzmmwz).~~ Done Dec 24.
 5. ~~Versions~~ Done Dec 25: both sides say theirs and what they can do; "Update the computer" or "Update the app" instead of "once it restarts". Early, since it only helps the versions that come after it.
 6. ~~Installing with one command, and a way to update.~~ Done, 0.1.0 on Dec 25, `docs/release.md`.
-7. ~~The first launch: the first screen, the agents~~ (Dec 25, `docs/first-launch.md`). Left of it: the folder of projects chosen (the guarded ones too), the first project.
+7. ~~The first launch: the first screen, the agents~~ (Dec 25, `docs/first-launch.md`). The projects are picked there too, wherever they lie, guarded ones as well (`docs/places.md`); the folder for new ones isn't asked (`~/Dev`; the user, Dec 25).
 8. Without the user's accounts: names of projects by the agent that's there (by our server since Dec 24, which will do till then), descriptions not all at once and not without asking, no microphone where there's no recognition.
 9. A trial on a clean account or another Mac, from nothing to the first answer. Everything marked "not checked" here is seen then.
 

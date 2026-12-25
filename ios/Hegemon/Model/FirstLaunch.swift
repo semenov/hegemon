@@ -9,14 +9,30 @@ final class FirstLaunch {
     /// What a person runs on the computer with the agents.
     static let command = "curl -fsSL https://hegemon.semenov.ai/install | sh"
 
-    enum Page { case choose, other, here, email, agents }
+    enum Page { case choose, other, here, email, agents, folders }
     var page = Page.choose
     /// Stays on the screen though there's a computer: there's something left to do.
     var going = false
 
     /// A computer was tied by a code: which agents it has.
     func tied() { page = .agents; going = true }
-    func end() { withAnimation(.snappy) { going = false }; page = .choose }
+    func end() { withAnimation(.snappy) { going = false }; page = .choose; offer = [] }
+
+    /// Folders the agents on this computer worked in, to be made projects (docs/places.md). Empty: the step isn't shown.
+    private(set) var offer: [Place] = []
+
+    /// Asked while the agents are on the screen. Not of a computer with chats: that's a second device of somebody who has settled in.
+    func look(_ store: AppStore) async {
+        while !Task.isCancelled {
+            do {
+                let found = try await store.places()
+                if store.listLoaded { offer = store.chats.isEmpty ? found : []; return }
+            } catch AppStore.StoreError.oldComputer { return } catch {}
+            try? await Task.sleep(for: .seconds(1))
+        }
+    }
+
+    func afterAgents() { if offer.isEmpty { end() } else { withAnimation(.snappy) { page = .folders } } }
 
     #if targetEnvironment(macCatalyst)
     var voice = false          // the box is ticked

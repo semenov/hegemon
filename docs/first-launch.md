@@ -9,6 +9,7 @@ They picked the first of three drafts (`tools/first-launch-drafts`: two cards, t
 - **A server that's here already ties the app by itself, without a question**, as before (the user's own Mac). After "Forget" the first card says it's here and connects.
 - The steps after tying go on though there's a computer: `FirstLaunch.going` keeps them on the screen, set *before* the pairing. `RootView`'s `.id` stays the same meanwhile, or the page would be made anew in the middle of it.
   Closed halfway, the app opens at the list: the email and the agents are in the settings. A debug build's `-pairLink` skips the agents' page.
+- **The last step, folders** (`FoldersPage`, asked for by `FirstLaunch.look` while the agents are on the screen): what the agents on that computer worked in, ticked, to be made projects. Skipped when nothing's found, the computer has chats, or its server is old: `docs/places.md`.
 - **Settings on the Mac, "This Mac"** (`ThisMacRows`, whichever computer is on the screen): the server's and the voice's rows, to install or remove. Removing keeps the chats (`uninstall --keep-chats`), takes the voice away too, and the app forgets this Mac.
   A server built from the sources and a steno set up by hand (or older than its `status`: the user's) have no button: the app leaves them alone.
 - **Voice** (`Net/VoiceHere.swift`): steno's own command (`~/Dev/steno/docs/install.md`), in the background whatever's on the screen. Closing the app stops it; the next time it goes on from the same byte. Used by other apps too, only Hegemon's

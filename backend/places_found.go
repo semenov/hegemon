@@ -215,6 +215,7 @@ type folderEntry struct {
 	Git     bool   `json:"git,omitempty"`
 	Project string `json:"project,omitempty"` // it's that project already
 	Guarded bool   `json:"guarded,omitempty"` // macOS asks before it's opened
+	Root    bool   `json:"root,omitempty"`    // the folder for new projects: all in it are on the list
 }
 
 type folderList struct {
@@ -222,6 +223,8 @@ type folderList struct {
 	Up      string        `json:"up,omitempty"`
 	Why     string        `json:"why,omitempty"` // it can't be a project itself
 	Project string        `json:"project,omitempty"`
+	Inside  string        `json:"inside,omitempty"`  // it's in that project's folder
+	Holds   []string      `json:"holds,omitempty"`   // those projects are in it
 	Guarded bool          `json:"guarded,omitempty"` // not opened: only with open=1, once the person has agreed
 	Asking  bool          `json:"asking,omitempty"`  // macOS's question is on the screen
 	Folders []folderEntry `json:"folders"`
@@ -237,10 +240,19 @@ func listFolders(path string, open bool) (int, any) {
 		return 400, errBody("The path has to begin with / or ~")
 	}
 	projects := map[string]string{}
+	out := folderList{Path: tildePath(dir), Why: notProject(dir), Folders: []folderEntry{}}
+	around := ""
 	for _, p := range allProjects() {
-		projects[realOf(p.Dir)] = p.Name
+		of := realOf(p.Dir)
+		projects[of] = p.Name
+		if of == dir {
+			out.Project = p.Name
+		} else if inFolder(dir, of) && len(of) > len(around) { // the innermost
+			out.Inside, around = p.Name, of
+		} else if out.Why == "" && inFolder(of, dir) {
+			out.Holds = append(out.Holds, p.Name)
+		}
 	}
-	out := folderList{Path: tildePath(dir), Why: notProject(dir), Project: projects[dir], Folders: []folderEntry{}}
 	if up := filepath.Dir(dir); up != dir {
 		out.Up = tildePath(up)
 	}
@@ -266,13 +278,14 @@ func listFolders(path string, open bool) (int, any) {
 	if err != nil {
 		return 409, errBody(closedWord(dir))
 	}
+	root := realPath(conf().ProjectsDir)
 	inside := guardedFolder(dir) // let in here, so in what's below too
 	for _, e := range entries {
 		n, at := e.Name(), filepath.Join(dir, e.Name())
 		if strings.HasPrefix(n, ".") || dir == realPath(homeDir) && n == homeOfPrograms {
 			continue
 		}
-		f := folderEntry{Name: n, Path: tildePath(at), Guarded: guardedFolder(at) && !inside, Project: projects[at]}
+		f := folderEntry{Name: n, Path: tildePath(at), Guarded: guardedFolder(at) && !inside, Project: projects[at], Root: at == root}
 		if e.Type()&os.ModeSymlink != 0 {
 			to, err := os.Readlink(at)
 			if err != nil || guardedFolder(absIn(to, dir)) || !isDir(at) {

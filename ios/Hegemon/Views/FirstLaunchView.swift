@@ -11,6 +11,7 @@ struct FirstLaunchView: View {
         Group {
             switch flow.page {
             case .agents: AgentsPage()
+            case .folders: FoldersPage()
             #if targetEnvironment(macCatalyst)
             case .choose:
                 if link != nil { PairView(link: link) } else { ChoosePage() }
@@ -90,12 +91,13 @@ private struct AgentsPage: View {
             #if targetEnvironment(macCatalyst)
             VoiceProgress()
             #endif
-            Button { Haptics.tap(); FirstLaunch.shared.end() } label: {
-                Text(ready ? tr("Done", "Готово") : tr("Later", "Позже")).frame(maxWidth: .infinity)
+            Button { Haptics.tap(); FirstLaunch.shared.afterAgents() } label: {
+                Text(ready ? FirstLaunch.shared.offer.isEmpty ? tr("Done", "Готово") : tr("Next", "Дальше") : tr("Later", "Позже")).frame(maxWidth: .infinity)
             }
             .buttonStyle(NextButton(loud: ready))
             .accessibilityIdentifier("launch.done")
         }
+        .task { await FirstLaunch.shared.look(store) }
     }
 }
 

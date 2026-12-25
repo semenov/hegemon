@@ -539,6 +539,41 @@ final class AppStore {
         return try? JSONDecoder().decode(FolderInfo.self, from: data)
     }
 
+    // MARK: Projects from any folder (places.go, docs/places.md)
+
+    /// The server can connect folders.
+    var connects: Bool { (server?.api ?? 1) >= 4 }
+
+    /// Folders the agents worked in, not projects yet; the latest first.
+    func places() async throws -> [Place] {
+        try Coding.decoder.decode([Place].self, from: try await call("GET", "/api/places", timeout: 30))
+    }
+
+    /// The folders in a folder of the computer's. One guarded by macOS is opened only with `open`: a question comes up on its screen,
+    /// `asking` is called, and this waits for the answer (till cancelled).
+    func folders(_ path: String, open: Bool = false, asking: () -> Void = {}) async throws -> FolderList {
+        let q = path.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(.init(charactersIn: "/~-._"))) ?? path
+        while true {
+            let l = try Coding.decoder.decode(FolderList.self, from: try await call("GET", "/api/folders?path=\(q)" + (open ? "&open=1" : "")))
+            guard open, l.asking == true else { return l }
+            asking()
+            try await Task.sleep(for: .seconds(1.5))
+        }
+    }
+
+    /// Makes the folder a project, or, with `moved`, tells where that project lies now. Waits for macOS's question as `folders`.
+    func connect(_ path: String, moved: String? = nil, asking: () -> Void = {}) async throws -> Connected {
+        while true {
+            let d = try await call("POST", moved.map { projectPath($0) + "/place" } ?? "/api/places", body: ["path": path], timeout: 40)
+            if let c = try? Coding.decoder.decode(Connected.self, from: d) {
+                await loadProjects()
+                return c
+            }
+            asking()
+            try await Task.sleep(for: .seconds(1.5))
+        }
+    }
+
     // MARK: Settings (settings.go)
 
     /// Changes one setting, here at once and on the Mac; put back if the Mac doesn't take it.

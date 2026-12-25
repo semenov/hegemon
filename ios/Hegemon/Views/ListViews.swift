@@ -34,7 +34,7 @@ struct RootView: View {
                                 // .id: a push or a link goes from one chat straight to another, and the
                                 // screen kept the first one's model.
                                 case .chat(let id): ChatScreen(id: id).id(id)
-                                case .draft(let project): DraftChatView(project: project, path: pathBinding)
+                                case .draft(let project): DraftChatView(project: project, path: pathBinding).id("draft:" + project)
                                 case .tasks(let from): AllTasksView(from: from)
                                 case .history: DoneHistory()
                                 }
@@ -234,10 +234,11 @@ enum ListEntry: Identifiable {
         }
     }
     /// When it last spoke; a project without a chat, when its files last changed.
+    /// One connected just now is wanted at hand before its first message too.
     var lastChat: Date? {
         switch self {
         case .chat(let c, _): c.updated
-        case .project: nil
+        case .project(let p): p.since
         }
     }
     /// What the list is sorted by, the time the row shows: a chat's last message (the folder's
@@ -844,9 +845,12 @@ struct ProjectRow: View {
                         .lineLimit(1)
                     if project.pinned == true { ChatRow.pin }
                     Spacer(minLength: 8)
-                    RowTime(date: project.modified)
+                    RowTime(date: [project.modified, project.since].compactMap { $0 }.max())
                 }
-                if let d = project.about, !d.isEmpty {
+                if project.folder == "gone" {
+                    Text(tr("The folder isn't there", "Папка не найдена"))
+                        .font(.ui(14.5 * ChatRow.k)).foregroundStyle(Theme.attention)
+                } else if let d = project.about, !d.isEmpty {
                     Text(d)
                         .font(.ui(14.5 * ChatRow.k))
                         .foregroundStyle(Theme.muted)
@@ -1165,6 +1169,13 @@ enum ProjectName {
             .filter { $0.isASCII && ($0.isLetter || $0.isNumber || "-_.".contains($0)) }
     }
 
+    /// Of a connected folder: only its name in Hegemon, so any words will do (goodName in places.go).
+    static func free(_ s: String) -> String { s.trimmingCharacters(in: .whitespacesAndNewlines) }
+    static func validFree(_ s: String) -> Bool {
+        let s = free(s)
+        return !s.isEmpty && s.count <= 64 && !s.contains("/") && !".-*~+".contains(s.first!)
+    }
+
     static func valid(_ s: String) -> Bool { s.range(of: #"^[a-z0-9][a-z0-9._-]{0,63}$"#, options: .regularExpression) != nil }
 }
 
@@ -1183,6 +1194,7 @@ struct DraftChatView: View {
     @State private var sending = false
     @State private var error: String?
     @State private var about = false
+    @State private var connecting = false
 
     /// The draft of a new project that isn't named yet: the Mac names it after the first message (names.go).
     static let fresh = "*new"
@@ -1210,6 +1222,18 @@ struct DraftChatView: View {
                  : (info?.about ?? tr("What should \(agent) do here?", "Что здесь сделать \(agent)?")))
                 .font(.ui(16))
                 .foregroundStyle(Theme.muted)
+            if isFresh, store.connects {
+                Button { hideKeyboard(); Haptics.tap(); connecting = true } label: {
+                    HStack(spacing: 9) {
+                        Image(systemName: "folder.badge.plus").foregroundStyle(Theme.violet)
+                        Text(tr("Connect an existing folder", "Подключить готовую папку"))
+                    }
+                    .padding(.horizontal, 18)
+                }
+                .buttonStyle(QuietButton())
+                .padding(.top, 10)
+                .accessibilityIdentifier("draft.connect")
+            }
             aboutStart
             if let error { Text(error).font(.ui(14)).foregroundStyle(Theme.red).padding(.top, 6) }
             Spacer()
@@ -1241,6 +1265,10 @@ struct DraftChatView: View {
                         .accessibilityIdentifier("draft.about")
                 }
             }
+        }
+        .connectFolder($connecting, store) { c in
+            guard !path.isEmpty else { return }
+            path = path.dropLast() + [store.projects.first { $0.name == c.name }?.chat.map { .chat($0) } ?? .draft(c.name)]
         }
         .sheet(isPresented: $about) {
             ProjectSheet(name: name) { route in

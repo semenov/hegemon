@@ -78,7 +78,7 @@ func TestVersions(t *testing.T) {
 		_, body := listDevices(nil)
 		return body.(map[string]any)["devices"].([]deviceRow)[0]
 	}
-	if w := hello(nil); w["t"] != "welcome" || w["api"] != 3.0 || w["run"] != serverRun {
+	if w := hello(nil); w["t"] != "welcome" || w["api"] != float64(apiVersion) || w["run"] != serverRun {
 		t.Fatalf("an app from before: %v", w)
 	}
 	if x := row(); x.App != "" || x.Old {

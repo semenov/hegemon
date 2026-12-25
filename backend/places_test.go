@@ -256,3 +256,31 @@ func TestFoundFolders(t *testing.T) {
 		t.Fatal("a project is offered again")
 	}
 }
+
+// What the app needs to say of a folder before it's connected: whose folder it's in, what's in it, the one for new projects.
+func TestFoldersAround(t *testing.T) {
+	placesHome(t)
+	mustAdd(t, "~/work/client/api")
+	list := func(path string) folderList {
+		code, v := listFolders(path, false)
+		if code != 200 {
+			t.Fatal(path, code, v)
+		}
+		return v.(folderList)
+	}
+	if l := list("~/work"); !slices.Equal(l.Holds, []string{"api"}) || l.Inside != "" || l.Project != "" {
+		t.Fatalf("%+v", l)
+	}
+	if l := list("~/work/client/api"); l.Project != "api" || l.Inside != "" {
+		t.Fatalf("%+v", l)
+	}
+	os.Mkdir(expandHome("~/work/client/api/docs"), 0o755)
+	if l := list("~/work/client/api/docs"); l.Inside != "api" || len(l.Holds) > 0 {
+		t.Fatalf("%+v", l)
+	}
+	for _, f := range list("~").Folders {
+		if f.Root != (f.Name == "Dev") {
+			t.Fatalf("%+v", f)
+		}
+	}
+}

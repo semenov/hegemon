@@ -29,14 +29,20 @@ The first look into one hangs until somebody answers at the computer. So `look(d
 2. **Folders from the phone** (`GET /folders?path=`): names of folders only; hidden ones, `~/Library` and links into guarded folders left out.
 3. **`hegemon add [<folder>] [--name <name>]`** (`places_add.go`). In Terminal macOS's question comes for hegemon, the command says so and waits 3 minutes. A task's session may not.
 
-## The app: waits for the user
+## The app (`Views/ConnectFolder.swift`)
 
-Drafts: `tools/places-drafts` (`draft.sh`). Proposed: a step of the first launch with the recent ones ticked; "Connect a folder" on the new project's screen, since New opens it at once by the user's wish and a menu there was turned down before;
-going through folders with one button for the open one; on the Mac the system's own window, when the server is there. Until then an older app shows such a project as any other, and says on Delete that the folder stays.
-Then also: rename's text (only the name), `~/Dev` in `ProjectSheet.swift`, a gone folder's row, `apiVersion`.
+The user saw the drafts (`tools/places-drafts`, `draft.sh`) and took what was advised: the first variant of `first.png` and `button.png`, all of `folders.png`, new projects always in `~/Dev`.
+
+- **First launch** (`FoldersPage`, `docs/first-launch.md`): after the agents, those of the last 30 days ticked. Only if something was found and the computer has no chats, so a second device of the same person isn't asked. The guarded ones go last; "Later" at any moment.
+- **"Connect an existing folder"** on the new project's screen: New still opens that screen at once (a menu there was turned down before). Not shown by a server below API 4. Then the project's chat, or its draft.
+- **Folders** (`ConnectFolder`): a tap opens, the one button connects the open one; found ones above. "Elsewhere on the disk" is `/`, for servers with projects in `/srv`. Under the button: it's inside a project, or holds some (`inside`, `holds`).
+- **The Mac whose own server it is** (`ThisMac.id`): the system's window instead (`fileImporter`), its path goes to the same call. The window lets the *app* in, not the server: macOS may still ask for hegemon.
+- `FolderWork`: one thing at a time; a guarded folder first shows "Go to the computer", then waits, asking every 1.5 s until cancelled.
+- **Just connected ones stand among the recent** for 14 days (`connected` in `GET /projects`); without a chat they'd be in the folded "All projects", and the first launch would end in an empty list (seen in the test). Not those connected by `hegemon folder`.
+- "Remove", "Remove from the list" for connected ones, "Delete", "Move to Trash" for the rest. Rename takes any words. Gone: said in the row and in the panels, with "Show where it is" (`FolderTrouble`).
 
 **Which folder is for new projects**: not asked at the first launch, `~/Dev`. Another one: `hegemon folder`, the old folder's projects are connected first (`docs/control.md`).
 
 ## Tried
 
-`places_test.go`; a scratch server with a `HOME` of made-up folders; live probe `place` (`docs/parity.md`).
+UI test `ConnectFolder` with `tools/stage-places.sh` (`docs/testing.md`); `places_test.go`; a scratch server with a `HOME` of made-up folders; live probe `place` (`docs/parity.md`).

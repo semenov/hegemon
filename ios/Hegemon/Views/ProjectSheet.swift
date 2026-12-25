@@ -18,6 +18,8 @@ struct ProjectSheet: View {
 
     private var project: Project? { store.projects.first { $0.name == name } }
     private var pinned: Bool { project?.pinned == true }
+    /// From outside the projects' folder.
+    private var connected: Bool { project?.connected == true || folder?.connected == true }
     private var archived: Bool { project?.archived == true }
     /// Its chat, if it has one.
     private var chatID: String? { project?.chat }
@@ -35,6 +37,8 @@ struct ProjectSheet: View {
                 }
                 Text(folderLine).font(.ui(13).monospacedDigit()).foregroundStyle(Theme.faint)
             }
+
+            FolderTrouble(project: name, closed: folder?.closed)
 
             VStack(alignment: .leading, spacing: 10) {
                 Text(p?.about.flatMap { $0.isEmpty ? nil : $0 } ?? tr("No description yet", "Описания пока нет"))
@@ -86,7 +90,8 @@ struct ProjectSheet: View {
                 }
                 .accessibilityIdentifier("project.pin")
                 Rectangle().fill(Theme.line).frame(height: 1).padding(.leading, 56)
-                row(tr("Rename", "Переименовать"), icon: "pencil", note: chatID != nil ? tr("Its folder too; the conversation goes on", "Вместе с папкой; разговор продолжится") : tr("Its folder in your projects", "Папку среди ваших проектов")) {
+                row(tr("Rename", "Переименовать"), icon: "pencil", note: connected ? tr("Only in Hegemon, not the folder", "Только в Hegemon, не саму папку")
+                    : chatID != nil ? tr("Its folder too; the conversation goes on", "Вместе с папкой; разговор продолжится") : tr("Its folder in your projects", "Папку среди ваших проектов")) {
                     newName = name
                     renaming = true
                 }
@@ -109,7 +114,7 @@ struct ProjectSheet: View {
                 .accessibilityIdentifier("project.archive")
                 Rectangle().fill(Theme.line).frame(width: 1, height: 18)
                 Button { confirmDelete = true } label: {
-                    Label(tr("Delete", "Удалить"), systemImage: "trash")
+                    Label(connected ? tr("Remove", "Убрать") : tr("Delete", "Удалить"), systemImage: connected ? "minus.circle" : "trash")
                         .font(.ui(14, .medium)).foregroundStyle(Theme.muted)
                         .frame(maxWidth: .infinity).frame(height: 36)
                 }
@@ -117,8 +122,8 @@ struct ProjectSheet: View {
                 .disabled(folder == nil)
                 .accessibilityIdentifier("project.delete")
                 // On the button, not the panel: iOS 26 shows it as a popover pointing at what it's on.
-                .confirmationDialog(tr("Delete \(name)?", "Удалить \(name)?"), isPresented: $confirmDelete, titleVisibility: .visible) {
-                    Button(folder?.exists == true && folder?.deletable == true ? SessionSheet.trashWord(folder) : tr("Delete", "Удалить"), role: .destructive) {
+                .confirmationDialog(SessionSheet.deleteTitle(folder, name), isPresented: $confirmDelete, titleVisibility: .visible) {
+                    Button(SessionSheet.deleteWord(folder), role: .destructive) {
                         Task {
                             if let e = await store.deleteProject(name) { error = e } else { done(nil) }
                         }
@@ -138,21 +143,22 @@ struct ProjectSheet: View {
         .presentationDragIndicator(.visible)
         .presentationBackground(Theme.surface)
         .presentationCornerRadius(28)
-        .task { folder = await store.projectFolder(name) }
+        .task(id: project?.path) { folder = await store.projectFolder(name) } // anew once it's found elsewhere
         .alert(tr("Rename", "Переименовать"), isPresented: $renaming) {
             TextField("name", text: $newName)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
             Button(tr("Rename", "Переименовать")) {
-                let to = ProjectName.slug(newName)
+                let to = connected ? ProjectName.free(newName) : ProjectName.slug(newName)
                 Task {
                     if let e = await store.renameProject(name, to: to) { error = e } else { done(nil) }
                 }
             }
-            .disabled(!ProjectName.valid(ProjectName.slug(newName)))
+            .disabled(!(connected ? ProjectName.validFree(newName) : ProjectName.valid(ProjectName.slug(newName))))
             Button(tr("Cancel", "Отмена"), role: .cancel) {}
         } message: {
-            Text(tr("The folder in your projects gets the new name" + (chatID != nil ? ", and the conversation goes on there." : "."),
+            Text(connected ? tr("Only the name in Hegemon changes. The folder keeps its own and stays where it is.", "Поменяется только имя в Hegemon. Папка останется со своим именем и на своём месте.")
+                 : tr("The folder in your projects gets the new name" + (chatID != nil ? ", and the conversation goes on there." : "."),
                     "Папка среди ваших проектов получит новое имя" + (chatID != nil ? ", и разговор продолжится там." : ".")))
         }
         .alert(tr("Couldn't do that", "Не получилось"), isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
@@ -164,7 +170,7 @@ struct ProjectSheet: View {
 
     /// ~/Dev/name · 12 MB · git, 2 uncommitted
     private var folderLine: String {
-        guard let f = folder else { return "~/Dev/" + name }
+        guard let f = folder else { return project?.path ?? " " }
         var parts = [f.path]
         if f.bytes > 0 { parts.append(ByteCountFormatter.string(fromByteCount: f.bytes, countStyle: .file)) }
         if f.git {
