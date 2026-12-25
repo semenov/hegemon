@@ -211,19 +211,26 @@ func cmdPair(noWait bool) error {
 	for _, d := range loadDevices() {
 		before[d.ID] = true
 	}
-	fmt.Print("\n  Open Hegemon on the phone and point it at this code (the camera does too).\n\n")
+	// The code goes last, with only the digits under it: it's some 30 lines high, and a new window of macOS's Terminal has 24.
+	fmt.Println("\n  On the phone, open Hegemon and point it at the code below (the camera does too), or open a link there:")
+	fmt.Println("  " + p.Link)
+	fmt.Println("  " + relayHTTP() + "/pair#" + strings.TrimPrefix(p.Link, "hegemon://pair?"))
+	fmt.Println()
+	var code strings.Builder
 	qrterminal.GenerateWithConfig(p.Link, qrterminal.Config{
-		Level: qrterminal.L, Writer: os.Stdout, HalfBlocks: true,
+		Level: qrterminal.L, Writer: &code, HalfBlocks: true,
 		BlackChar: qrterminal.BLACK_BLACK, WhiteChar: qrterminal.WHITE_WHITE,
 		BlackWhiteChar: qrterminal.BLACK_WHITE, WhiteBlackChar: qrterminal.WHITE_BLACK, QuietZone: 2,
 	})
+	fits := roomFor(strings.Count(code.String(), "\n") + 5)
+	fmt.Print(code.String())
 	if p.Digits != "" {
 		fmt.Println("\n  Or type these digits there:  " + inThrees(p.Digits))
 	}
-	fmt.Println("\n  Or open a link on it:")
-	fmt.Println("  " + p.Link)
-	fmt.Println("  " + relayHTTP() + "/pair#" + strings.TrimPrefix(p.Link, "hegemon://pair?"))
-	fmt.Println("\n  All of this works once, for 10 minutes.")
+	if !fits {
+		fmt.Println("  Is the top of the code cut off? Make the window taller, then `hegemon pair` again.")
+	}
+	fmt.Println("  All of this works once, for 10 minutes.")
 	if noWait {
 		return nil
 	}
@@ -237,6 +244,26 @@ func cmdPair(noWait bool) error {
 		}
 	}
 	return fmt.Errorf("the code expired; run `hegemon pair` again")
+}
+
+// roomFor has the terminal's window made at least so many lines high; false if it stays lower, and what's printed will be cut.
+func roomFor(lines int) bool {
+	out := int(os.Stdout.Fd())
+	if !term.IsTerminal(out) {
+		return true
+	}
+	w, h, err := term.GetSize(out)
+	if err != nil || h >= lines {
+		return true
+	}
+	fmt.Printf("\x1b[8;%d;%dt", lines, w) // xterm's; macOS's Terminal does it, others may not
+	for range 10 {
+		time.Sleep(50 * time.Millisecond)
+		if _, h, err = term.GetSize(out); err == nil && h >= lines {
+			return true
+		}
+	}
+	return false
 }
 
 func cmdDevices(args []string) error {
