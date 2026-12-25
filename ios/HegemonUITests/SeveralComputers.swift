@@ -86,7 +86,7 @@ final class SeveralComputers: XCTestCase {
         for _ in 0..<8 where !add.isHittable { app.swipeUp() }
         shot("menu-settings")
         add.tap()
-        let digits = app.textFields["pair.digits"]
+        let digits = app.digitsField()
         XCTAssert(digits.waitForExistence(timeout: 10))
         sleep(1); shot("menu-add")
         ask("code")
@@ -101,7 +101,7 @@ final class SeveralComputers: XCTestCase {
         XCTAssert(pick("MacBook Pro").waitForExistence(timeout: 5), "the first one is still there"); pick("MacBook Pro").tap()
         on("notes", "and works")
         badge.tap(); app.buttons["computers.add"].tap()
-        XCTAssert(digits.waitForExistence(timeout: 10), "adding from the menu")
+        XCTAssert(app.buttons["pair.byHand"].waitForExistence(timeout: 10), "adding from the menu")
     }
 
     /// The iPad: the list and the chat side by side change together, and the chat that was open is there on the way back.

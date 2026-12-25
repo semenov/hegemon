@@ -270,7 +270,16 @@ struct AddDeviceSheet: View {
 // MARK: The computer's email
 
 struct AccountSheet: View {
+    var body: some View {
+        Panel(title: tr("The computer's email", "Почта компьютера")) { AccountForm() }
+    }
+}
+
+struct AccountForm: View {
     @Environment(AppStore.self) private var store
+    /// At the first launch: nothing about signing out, and it tells when the computer is in.
+    var first = false
+    var signed: (Bool) -> Void = { _ in }
     @State private var list: DeviceList?
     @State private var mail = ""
     @State private var error: String?
@@ -283,7 +292,7 @@ struct AccountSheet: View {
     private var looksLikeMail: Bool { mail.contains("@") && mail.split(separator: "@").last?.contains(".") == true }
 
     var body: some View {
-        Panel(title: tr("The computer's email", "Почта компьютера")) {
+        VStack(alignment: .leading, spacing: 20) {
             if let list {
                 if let w = list.account.waiting, !another { waiting(w) }
                 else if let m = list.account.mail, !another { signedIn(m, list.computer) }
@@ -297,6 +306,7 @@ struct AccountSheet: View {
                 ProgressView().tint(Theme.accent).frame(maxWidth: .infinity)
             }
         }
+        .onChange(of: list?.account.mail != nil, initial: true) { signed(list?.account.mail != nil) }
         .task {
             while !Task.isCancelled {
                 await load()
@@ -353,13 +363,15 @@ struct AccountSheet: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(16).background(Theme.raised, in: .rect(cornerRadius: 18, style: .continuous))
-            Button { mail = ""; another = true } label: { Text(tr("Another address", "Другой адрес")).frame(maxWidth: .infinity) }.buttonStyle(QuietButton())
-            Button { leaving = true } label: { Text(tr("Sign out", "Выйти")).foregroundStyle(Theme.red).frame(maxWidth: .infinity) }.buttonStyle(QuietButton())
-                .confirmationDialog(tr("Sign the computer out?", "Вывести компьютер?"), isPresented: $leaving, titleVisibility: .visible) {
-                    Button(tr("Sign out", "Выйти"), role: .destructive) { change("DELETE", nil) }
-                } message: {
-                    Text(tr("Hegemon's server forgets the email and the names of the devices. They stay connected.", "Сервер Hegemon забудет почту и имена устройств. Сами они останутся подключены."))
-                }
+            if !first {
+                Button { mail = ""; another = true } label: { Text(tr("Another address", "Другой адрес")).frame(maxWidth: .infinity) }.buttonStyle(QuietButton())
+                Button { leaving = true } label: { Text(tr("Sign out", "Выйти")).foregroundStyle(Theme.red).frame(maxWidth: .infinity) }.buttonStyle(QuietButton())
+                    .confirmationDialog(tr("Sign the computer out?", "Вывести компьютер?"), isPresented: $leaving, titleVisibility: .visible) {
+                        Button(tr("Sign out", "Выйти"), role: .destructive) { change("DELETE", nil) }
+                    } message: {
+                        Text(tr("Hegemon's server forgets the email and the names of the devices. They stay connected.", "Сервер Hegemon забудет почту и имена устройств. Сами они останутся подключены."))
+                    }
+            }
             keeps
         }
     }

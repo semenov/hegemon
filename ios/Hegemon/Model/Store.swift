@@ -678,7 +678,7 @@ final class AppStore {
     }
 
     /// The whole list again.
-    private func askList() {
+    func askList() {
         guard listAgain == nil else { return }
         listAgain = Task {
             _ = try? await call("SUB", "/chats", body: ["changes": true])

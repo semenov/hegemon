@@ -279,46 +279,13 @@ struct AgentRing: View {
 // MARK: The screen
 
 struct AgentsSheet: View {
-    @Environment(AppStore.self) private var store
-    @Environment(\.scenePhase) private var phase
-    @State private var asking = false
-
     var body: some View {
-        let all = store.agentList
-        let here = all.filter { $0.state != .absent }, absent = all.filter { $0.state == .absent }
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(spacing: 10) {
-                    Text(tr("Agents", "Агенты")).font(.ui(22, .semibold)).foregroundStyle(Theme.text)
-                    Spacer()
-                    if asking {
-                        ProgressView().controlSize(.small).tint(Theme.muted)
-                    } else {
-                        Button { Haptics.tap(); ask() } label: {
-                            Text(tr("Check again", "Проверить снова")).font(.ui(14, .medium)).foregroundStyle(Theme.accent)
-                                .frame(minHeight: 32).contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("agents.check")
-                    }
-                }
-                Text(here.isEmpty ? trc("They do the work on your Mac. One is enough to begin.", "Они работают на вашем Маке. Для начала хватит одного.")
-                     : tr("They do the work on \(store.mac?.name ?? "your Mac").", "Они работают на \(store.mac?.name ?? "вашем Маке")."))
-                    .font(.ui(14)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
-                    .padding(.bottom, 4)
-                ForEach(here) { AgentCard(agent: $0) }
-                if !absent.isEmpty {
-                    if !here.isEmpty {
-                        Text(tr("Can be added", "Можно добавить")).font(.ui(13.5, .medium)).foregroundStyle(Theme.muted)
-                            .padding(.leading, 16).padding(.top, 8)
-                    }
-                    ForEach(absent) { AgentCard(agent: $0) }
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 22)
-            .padding(.top, 28)
-            .padding(.bottom, 24)
+            AgentsList()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 22)
+                .padding(.top, 28)
+                .padding(.bottom, 24)
         }
         .scrollBounceBehavior(.basedOnSize)
         .macCloseButton()
@@ -326,6 +293,46 @@ struct AgentsSheet: View {
         .presentationDragIndicator(.visible)
         .presentationBackground(Theme.surface)
         .presentationCornerRadius(28)
+    }
+}
+
+/// What's there and what to do where something is missing; asked again whenever the app comes back to the front.
+struct AgentsList: View {
+    @Environment(AppStore.self) private var store
+    @Environment(\.scenePhase) private var phase
+    @State private var asking = false
+
+    var body: some View {
+        let all = store.agentList
+        let here = all.filter { $0.state != .absent }, absent = all.filter { $0.state == .absent }
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 10) {
+                Text(tr("Agents", "Агенты")).font(.ui(22, .semibold)).foregroundStyle(Theme.text)
+                Spacer()
+                if asking {
+                    ProgressView().controlSize(.small).tint(Theme.muted)
+                } else {
+                    Button { Haptics.tap(); ask() } label: {
+                        Text(tr("Check again", "Проверить снова")).font(.ui(14, .medium)).foregroundStyle(Theme.accent)
+                            .frame(minHeight: 32).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("agents.check")
+                }
+            }
+            Text(here.isEmpty ? trc("They do the work on your Mac. One is enough to begin.", "Они работают на вашем Маке. Для начала хватит одного.")
+                 : tr("They do the work on \(store.mac?.name ?? "your Mac").", "Они работают на \(store.mac?.name ?? "вашем Маке")."))
+                .font(.ui(14)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+                .padding(.bottom, 4)
+            ForEach(here) { AgentCard(agent: $0) }
+            if !absent.isEmpty {
+                if !here.isEmpty {
+                    Text(tr("Can be added", "Можно добавить")).font(.ui(13.5, .medium)).foregroundStyle(Theme.muted)
+                        .padding(.leading, 16).padding(.top, 8)
+                }
+                ForEach(absent) { AgentCard(agent: $0) }
+            }
+        }
         .onChange(of: phase, initial: true) { if phase == .active { ask() } }
     }
 

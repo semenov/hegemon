@@ -38,6 +38,9 @@ struct SettingsSheet: View {
                     opens(tr("Add a computer", "Добавить компьютер"), "", id: "addComputer") { adding = true }
                 }
                 .addComputer($adding, store)
+                #if targetEnvironment(macCatalyst)
+                section(tr("This Mac", "Этот Мак")) { ThisMacRows(close: { dismiss() }) }
+                #endif
             }
             .padding(.horizontal, 22)
             .padding(.top, 28)

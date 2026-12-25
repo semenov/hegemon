@@ -29,7 +29,7 @@ A line of JSON each: `{"step":"download"}`, `check`, `place` (only when the prog
 Or `{"error":"<code>","text":"<English>"}`, exit 1: `system` (too old, another processor), `root`, `network`, `damaged`, `write`, `built`, `service`, `start` (it doesn't stay up), `other`.
 
 **The Mac app can run it** (checked in a Catalyst build of its own started by `open`): it's not in a sandbox; Catalyst has no `Process`, `posix_spawn` works. `InstallHere.run` (`ios/Hegemon/Net/InstallHere.swift`) does that and gives the steps; then
-`ThisMac.link()` ties the app, and the email is asked by `AccountSheet`. **No screen calls it yet**: that's the first launch's task (hgm-h4yjjq). `-installHere <address> -installLog <file>` runs it at a debug build's start.
+`ThisMac.link()` ties the app, and the email is asked by `AccountSheet`. The first launch and the settings call it (`docs/first-launch.md`). `-installHere <address> -installLog <file>` runs it at a debug build's start.
 An app in a sandbox (the App Store) couldn't: then only the command to copy.
 
 ## Updates (`backend/release.go`)

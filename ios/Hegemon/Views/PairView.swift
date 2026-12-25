@@ -2,8 +2,8 @@ import AVFoundation
 import SwiftUI
 import VisionKit
 
-/// No computer yet: says to install Hegemon on one, then the code it shows is scanned or typed (`hegemon pair`, or "Add a
-/// device" on a device tied already). The app on the Mac where the server runs ties itself (ThisMac).
+/// How to connect a computer: the command that puts Hegemon there, then the code it shows is scanned or typed (`hegemon pair`, or "Add a
+/// device" on a device tied already). At the first launch (FirstLaunchView), for one more, or for one this device was taken off.
 struct PairView: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -12,48 +12,55 @@ struct PairView: View {
     var again: PairedMac?
     /// One more computer: a panel over the list too.
     var adding = false
+    /// To the choice before it, at the Mac's first launch.
+    var back: (() -> Void)?
     @State private var typed = ""
     @State private var connecting: String? // the computer's name, "" while it isn't known
     @State private var error: String?
     @State private var scanning = false
+    @State private var byHand = false
+    @State private var copied = false
     @State private var thisMac: PairLink?
     @FocusState private var typing: Bool
 
     private var code: PairCode? { PairCode(typed) }
     private var canStart: Bool { code != nil || PairLink(typed) != nil }
+    private var mac: Bool { ProcessInfo.processInfo.isMacCatalystApp }
 
     var body: some View {
         GeometryReader { g in
           ScrollViewReader { reader in
           ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Beacon(mode: connecting != nil ? .working : .idle, size: 16)
+                if let back { LaunchBack(action: back).disabled(connecting != nil) } else { Beacon(mode: connecting != nil ? .working : .unread, size: 16) }
+                Text(title).font(.ui(28, .bold)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
                 if let again {
-                    Text(tr("Connect again", "Подключить заново"))
-                        .font(.ui(28, .bold)).foregroundStyle(Theme.text)
                     Text(LocalizedStringKey(newCode(again.name)))
                         .font(.ui(16)).foregroundStyle(Theme.muted).lineSpacing(3)
                         .fixedSize(horizontal: false, vertical: true)
-                } else if adding {
-                    Text(tr("Add a computer", "Добавить компьютер"))
-                        .font(.ui(28, .bold)).foregroundStyle(Theme.text)
-                    steps
                 } else {
-                    Text("Hegemon")
-                        .font(.ui(40, .bold))
-                        .foregroundStyle(Theme.text)
-                    Text(tr("Chat with the agents on your computer: Claude Code, Codex, OpenCode, Antigravity.",
-                            "Чат с агентами на вашем компьютере: Claude Code, Codex, OpenCode, Antigravity."))
-                        .font(.ui(17)).foregroundStyle(Theme.muted).lineSpacing(3)
-                    steps
+                    if !mac, !adding {
+                        Text(tr("Put Hegemon on it: your Mac, or a server with Linux.", "Поставьте на него Hegemon: на свой Мак или на сервер с Linux."))
+                            .font(.ui(16)).foregroundStyle(Theme.muted).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+                    }
+                    step(1, tr("Run this command on that computer", "Выполните команду на том компьютере"),
+                         tr("In a terminal, on a Mac or Linux. It installs Hegemon and asks for your email.", "В терминале, на Маке или Linux. Она поставит Hegemon и спросит вашу почту."))
+                        .padding(.top, 6)
+                    command
+                    step(2, mac ? tr("Type the digits it shows", "Введите цифры, которые она покажет") : tr("Connect this device", "Подключите это устройство"),
+                         mac ? tr("Hegemon is there already? `hegemon pair` gives new ones.", "Hegemon там уже стоит? Новые цифры даёт `hegemon pair`.")
+                         : tr("The command shows a code and digits. Hegemon is there already? `hegemon pair` gives new ones.",
+                              "Команда покажет код и цифры. Hegemon там уже стоит? Новые даёт `hegemon pair`."))
+                        .padding(.top, 10)
                 }
+                if UIDevice.current.userInterfaceIdiom == .phone { Spacer(minLength: 8) } // on the phone the buttons are below, by the thumb
 
                 #if targetEnvironment(macCatalyst)
                 if thisMac != nil, connecting == nil {
                     Button { if let l = thisMac { start(l) } } label: {
                         Text(tr("Connect to this Mac", "Подключиться к этому Маку")).frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(AmberButton())
+                    .buttonStyle(QuietButton())
                     .accessibilityIdentifier("pair.thisMac")
                 }
                 #else
@@ -63,7 +70,7 @@ struct PairView: View {
                     }
                     .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                     .frame(height: 300)
-                } else if connecting == nil {
+                } else if connecting == nil, !byHand {
                     Button {
                         Haptics.tap()
                         typing = false
@@ -84,7 +91,15 @@ struct PairView: View {
                     .font(.ui(16))
                     .frame(minHeight: 48)
                 }
-                field.padding(.bottom, typing ? 14 : 0).id("field").disabled(connecting != nil) // stays where it is: taken away and put back it lost what was typed next
+                if mac || byHand {
+                    digits.padding(.bottom, typing ? 14 : 0).id("field").disabled(connecting != nil) // stays where it is: taken away and put back it lost what was typed next
+                } else if connecting == nil {
+                    Button { Haptics.tap(); scanning = false; byHand = true; typing = true } label: {
+                        Text(tr("Type the digits", "Ввести цифры")).frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(QuietButton())
+                    .accessibilityIdentifier("pair.byHand")
+                }
                 if let error {
                     Text(error).font(.ui(14)).foregroundStyle(Theme.red)
                         .fixedSize(horizontal: false, vertical: true)
@@ -92,13 +107,14 @@ struct PairView: View {
                 }
             }
             .padding(24)
-            .padding(.top, 24)
-            .readable(560) // a column on the iPad and the Mac, not the whole width
+            .padding(.top, mac || again != nil || adding ? 24 : 0)
+            .readable(mac ? 820 : 560) // a column on the iPad and the Mac, not the whole width
             .frame(minHeight: g.size.height) // in the middle while there's room
           }
           .scrollBounceBehavior(.basedOnSize)
           .scrollDismissesKeyboard(.interactively)
-          .onChange(of: g.size.height) { // the keyboard came: the whole field over it, not only the line being typed
+          .mask { Rectangle().ignoresSafeArea(edges: .bottom) } // not under the clock
+          .onChange(of: g.size.height) { // the keyboard came: the digits and the button over it
               if typing { withAnimation(.snappy) { reader.scrollTo("field", anchor: .bottom) } }
           }
           }
@@ -107,56 +123,22 @@ struct PairView: View {
         .onAppear {
             if let link { start(link) }
             #if DEBUG
-            if let t = UserDefaults.standard.string(forKey: "demoPaste") { typed = t } // -demoPaste <text>: the field filled
+            if let t = UserDefaults.standard.string(forKey: "demoPaste") { typed = t; byHand = true } // -demoPaste <text>: the field filled
             #endif
         }
         .onChange(of: link) { if let link { start(link) } }
         #if targetEnvironment(macCatalyst)
         .task {
-            // Until there's one: the server may be installed while the app is open.
-            while !Task.isCancelled {
-                if adding { // only offered, and only if it isn't there yet
-                    if thisMac == nil, let l = await ThisMac.link(), !Computers.shared.all.contains(where: { $0.id == l.macID }) { thisMac = l }
-                    return
-                }
-                if connecting == nil, thisMac == nil || !ThisMac.forgotten, let l = await ThisMac.link() {
-                    thisMac = l
-                    if !ThisMac.forgotten, link == nil, error == nil, again == nil || again?.id == l.macID { start(l) }
-                }
-                try? await Task.sleep(for: .seconds(4))
-            }
+            // Only offered, and only if it isn't there yet. At the first launch the choice before this page looks for it.
+            if again?.id == ThisMac.id || adding, let l = await ThisMac.link(), again?.id == l.macID || !Computers.shared.all.contains(where: { $0.id == l.macID }) { thisMac = l }
         }
         #endif
     }
 
-    private var steps: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            step(1, install)
-            step(2, point)
-        }
-        .padding(.vertical, 4)
-        .fixedSize(horizontal: false, vertical: true)
-    }
-
-    private var install: String {
-        let site = "[hegemon.semenov.ai](https://hegemon.semenov.ai)"
-        if adding { return tr("Install Hegemon on that computer, a Mac or Linux. How: \(site)", "Поставьте Hegemon на тот компьютер, Мак или Linux. Как: \(site)") }
-        #if targetEnvironment(macCatalyst)
-        return tr("Install Hegemon's server on this Mac, and the app connects by itself. How: \(site). Or on another computer, a Mac or Linux.",
-                  "Поставьте сервер Hegemon на этот Мак, и приложение подключится само. Как: \(site). Или на другой компьютер, Мак или Linux.")
-        #else
-        return tr("Install Hegemon on your computer, a Mac or Linux. How: \(site)", "Поставьте Hegemon на компьютер, Мак или Linux. Как: \(site)")
-        #endif
-    }
-
-    private var point: String {
-        #if targetEnvironment(macCatalyst)
-        tr("For another computer type the digits it shows. `hegemon pair` there gives a new code.",
-           "Для другого компьютера введите цифры, которые он покажет. Новый код на нём даёт `hegemon pair`.")
-        #else
-        tr("Point the camera at the code it shows, or type its digits. `hegemon pair` there gives a new one, and so does a device that's connected already: Settings, Devices.",
-           "Наведите камеру на код, который он покажет, или введите цифры. Новый код даёт `hegemon pair` на нём или уже подключённое устройство: «Настройки», «Устройства».")
-        #endif
+    private var title: String {
+        if again != nil { return tr("Connect again", "Подключить заново") }
+        if adding { return tr("Add a computer", "Добавить компьютер") }
+        return mac ? tr("Connect another computer", "Подключите другой компьютер") : tr("The agents work on your computer", "Агенты работают на вашем компьютере")
     }
 
     private func newCode(_ name: String) -> String {
@@ -169,17 +151,67 @@ struct PairView: View {
         #endif
     }
 
-    private func step(_ n: Int, _ text: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text("\(n)").font(.ui(16, .bold)).foregroundStyle(Theme.accent)
-            Text(LocalizedStringKey(text)).font(.ui(16)).foregroundStyle(Theme.text).lineSpacing(3)
-                .tint(Theme.link)
+    private func step(_ n: Int, _ title: String, _ text: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 14) {
+            Text("\(n)").font(.ui(17, .bold)).foregroundStyle(Theme.accent)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.ui(17, .semibold)).foregroundStyle(Theme.text)
+                Text(LocalizedStringKey(text)).font(.ui(14.5)).foregroundStyle(Theme.muted).lineSpacing(2)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    // MARK: The command
+
+    private var copy: some View {
+        Button {
+            UIPasteboard.general.string = FirstLaunch.command
+            Haptics.done()
+            withAnimation(.snappy) { copied = true }
+            Task { try? await Task.sleep(for: .seconds(2)); withAnimation(.snappy) { copied = false } }
+        } label: {
+            Label(copied ? tr("Copied", "Скопировано") : tr("Copy", "Скопировать"), systemImage: copied ? "checkmark" : "doc.on.doc").frame(maxWidth: .infinity).lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .buttonStyle(QuietButton())
+        .accessibilityIdentifier("pair.copy")
+    }
+
+    private var command: some View {
+        let line = mac ? AnyLayout(HStackLayout(spacing: 10)) : AnyLayout(VStackLayout(spacing: 10))
+        return line {
+            Text(FirstLaunch.command).font(.code(mac ? 12.5 : 13.5)).foregroundStyle(Theme.text).textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(16).frame(maxWidth: .infinity, alignment: .leading)
+                .background(Theme.codeBg, in: .rect(cornerRadius: 14, style: .continuous))
+            HStack(spacing: 10) {
+                copy.frame(width: mac ? 190 : nil)
+                if !mac {
+                    ShareLink(item: FirstLaunch.command) { Label(tr("Send", "Отправить"), systemImage: "square.and.arrow.up").frame(maxWidth: .infinity).lineLimit(1).minimumScaleFactor(0.8) }
+                        .buttonStyle(QuietButton())
+                }
+            }
         }
     }
 
-    private var field: some View {
-        HStack(spacing: 8) {
-            TextField(tr("Digits, 000 000 000", "Цифры, 000 000 000"), text: $typed)
+    // MARK: The digits
+
+    private var digits: some View {
+        VStack(spacing: 14) {
+            boxes
+            Button(action: go) { Text(tr("Connect", "Подключить")).frame(maxWidth: .infinity) }
+                .buttonStyle(AmberButton())
+                .disabled(!canStart)
+                .accessibilityIdentifier("pair.go")
+        }
+    }
+
+    /// Nine boxes over the real field, which takes the keys and what's pasted but isn't seen. A pasted link is shown as it is.
+    private var boxes: some View {
+        let shown = Array(typed.filter { !$0.isWhitespace })
+        let link = shown.count > 9 || shown.contains { !($0.isASCII && $0.isNumber) }
+        return ZStack {
+            TextField("", text: $typed)
                 // A link can be pasted all the same. On the iPad the pad of digits is a bubble by the field, and the first tap
                 // on the button only closed it.
                 .keyboardType(UIDevice.current.userInterfaceIdiom == .phone ? .numberPad : .numbersAndPunctuation)
@@ -187,29 +219,35 @@ struct PairView: View {
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .font(.code(18))
-                .padding(.horizontal, 14).padding(.vertical, 13)
-                .background(Theme.surface, in: .rect(cornerRadius: 12, style: .continuous))
+                .foregroundStyle(link ? Theme.text : .clear)
+                .tint(link ? Theme.accent : .clear)
+                .padding(.horizontal, 14).frame(height: 52)
+                .background(link ? Theme.surface : .clear, in: .rect(cornerRadius: 12, style: .continuous))
                 .focused($typing)
-                .contentShape(Rectangle()).onTapGesture { typing = true } // the room around the text isn't the field's own
                 .onChange(of: typed) { old, now in type(now, after: old) }
                 .onSubmit(go)
+                .accessibilityLabel(tr("Digits, 000 000 000", "Цифры, 000 000 000"))
                 .accessibilityIdentifier("pair.digits")
-            if canStart {
-                // As tall as the field, with room around the word (the style's background
-                // hugged the text inside a wider frame).
-                Button(action: go) {
-                    Text(tr("Connect", "Подключить"))
-                        .font(.ui(16, .semibold))
-                        .foregroundStyle(Theme.ground)
-                        .padding(.horizontal, 18)
-                        .frame(maxHeight: .infinity)
-                        .background(Theme.aurora, in: .rect(cornerRadius: 12, style: .continuous))
+            if !link {
+                HStack(spacing: 12) {
+                    ForEach(0..<3, id: \.self) { g in
+                        HStack(spacing: 5) {
+                            ForEach(g * 3..<g * 3 + 3, id: \.self) { i in
+                                Text(i < shown.count ? String(shown[i]) : " ").font(.code(20)).foregroundStyle(Theme.text)
+                                    .frame(maxWidth: .infinity).frame(height: 52)
+                                    .background(Theme.surface, in: .rect(cornerRadius: 10, style: .continuous))
+                                    .overlay { if typing, i == shown.count { RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.accent, lineWidth: 1.5) } }
+                            }
+                        }
+                    }
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("pair.go")
+                // The field under them would put the unseen cursor in the middle.
+                .contentShape(Rectangle())
+                .onTapGesture { typing = true }
+                .contextMenu { Button(tr("Paste", "Вставить"), systemImage: "doc.on.clipboard") { if let s = UIPasteboard.general.string { typed = s; typing = true } } }
+                .accessibilityHidden(true)
             }
         }
-        .fixedSize(horizontal: false, vertical: true)
     }
 
     /// Groups only as digits are added: put back at once, a space that was erased couldn't be got past.
@@ -243,12 +281,15 @@ struct PairView: View {
         connecting = name
         error = nil
         typing = false
+        let first = again == nil && !adding
         Task {
+            if first { FirstLaunch.shared.going = true } // before there's a computer, or its list would show for a moment
             do {
                 try await work()
                 Haptics.done()
-                if again != nil || adding { dismiss() }
+                if first { FirstLaunch.shared.tied() } else { dismiss() }
             } catch {
+                if first { FirstLaunch.shared.going = false }
                 self.error = error.localizedDescription
             }
             connecting = nil

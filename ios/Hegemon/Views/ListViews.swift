@@ -16,8 +16,8 @@ struct RootView: View {
 
     var body: some View {
         Group {
-            if store.mac == nil {
-                PairView(link: pairLink)
+            if store.mac == nil || FirstLaunch.shared.going {
+                FirstLaunchView(link: pairLink)
             } else {
                 #if targetEnvironment(macCatalyst)
                 WideSplit(route: route)
@@ -42,7 +42,7 @@ struct RootView: View {
                 #endif
             }
         }
-        .id(store.mac?.id) // another computer: other screens, nothing of the last one's stays in them
+        .id(FirstLaunch.shared.going ? "" : store.mac?.id ?? "") // another computer: other screens, nothing of the last one's stays in them; the first launch goes on
         .tint(Theme.accent)
         .preferredColorScheme(.dark)
         .onOpenURL { url in

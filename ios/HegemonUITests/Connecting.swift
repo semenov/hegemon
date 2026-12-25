@@ -28,15 +28,17 @@ final class Connecting: XCTestCase {
     /// The first screen, as it is.
     func testFirst() {
         let app = start()
-        XCTAssertTrue(app.textFields["pair.digits"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["pair.scan"].waitForExistence(timeout: 15))
         shot(app, "first")
+        XCTAssertTrue(app.digitsField().waitForExistence(timeout: 5))
+        shot(app, "first-digits")
     }
 
     /// TOWER_DIGITS: a wrong code first, then the right one.
     func testDigits() throws {
         let digits = try XCTUnwrap(env["TOWER_DIGITS"])
         let app = start()
-        let field = app.textFields["pair.digits"]
+        let field = app.digitsField()
         XCTAssertTrue(field.waitForExistence(timeout: 15))
         field.tap()
         let wrong = String(digits.dropLast()) + (digits.last == "0" ? "1" : "0")
@@ -56,8 +58,19 @@ final class Connecting: XCTestCase {
         XCTAssertEqual((field.value as? String)?.filter { $0 != " " }, digits)
         app.buttons["pair.go"].tap()
         allow()
+        let done = app.buttons["launch.done"] // the agents there, then the list
+        XCTAssertTrue(done.waitForExistence(timeout: 20))
+        sleep(3)
+        shot(app, "agents")
+        for _ in 0..<8 where !done.isHittable { app.swipeUp() }
+        shot(app, "agents-end")
+        done.tap()
         XCTAssertTrue(app.buttons["list.settings"].waitForExistence(timeout: 20))
         shot(app, "in")
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.buttons["list.settings"].waitForExistence(timeout: 20), "only once")
+        XCTAssertFalse(done.exists)
     }
 
     private func settings(_ app: XCUIApplication) {
@@ -209,7 +222,7 @@ final class Connecting: XCTestCase {
         shot(app, "why-removed-settings")
         let inSettings = app.buttons.matching(identifier: "offline.again").allElementsBoundByIndex.last { $0.isHittable }
         try XCTUnwrap(inSettings).tap()
-        let field = app.textFields["pair.digits"]
+        let field = app.digitsField()
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         shot(app, "why-again")
         try ask("code")
@@ -226,5 +239,14 @@ final class Connecting: XCTestCase {
     private func open(_ app: XCUIApplication) {
         let b = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Open"]
         if b.waitForExistence(timeout: 4) { b.tap() }
+    }
+}
+
+/// The digits' field: on the iPhone and the iPad behind a button.
+extension XCUIApplication {
+    func digitsField() -> XCUIElement {
+        let by = buttons["pair.byHand"], field = textFields["pair.digits"]
+        if by.waitForExistence(timeout: 15) { by.tap() }
+        return field
     }
 }
