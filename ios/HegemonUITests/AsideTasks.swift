@@ -7,7 +7,7 @@ import XCTest
 final class AsideTasks: XCTestCase {
     private let app = XCUIApplication()
     private var lines: XCUIElementQuery { app.buttons.matching(identifier: "row.task") }
-    private var field: XCUIElement { app.textFields["composer.field.session"].firstMatch }
+    private var field: XCUIElement { app.buttons["session.write"].firstMatch }
     private var header: XCUIElement { app.buttons["session.title"].firstMatch }
 
     override func setUp() {

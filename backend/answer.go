@@ -63,7 +63,7 @@ func answerPath(id string) string {
 
 // noAnswer: it was passed on, or isn't needed any more.
 func (t *Todo) noAnswer() {
-	t.Answer, t.AnswerWith, t.AnswerBy = "", nil, ""
+	t.Answer, t.AnswerWith, t.AnswerBy, t.Talked = "", nil, "", false
 	os.Remove(answerPath(t.ID))
 }
 
@@ -181,11 +181,21 @@ func answerTask(id, todo string, in messageIn) (status int, resp any) {
 			return status, resp
 		}
 		taken = true
+		r.awaitReply("u-"+m.ClientID, todo)
 		t.AnswerID = in.ClientID
 		t.answeredBy(in, said, with)
 		c.tellAnswer(*t, in, said, with)
 		c.todosChanged()
 		return status, resp
+	}
+	if t := c.anyTask(todo); in.talk && t.talks() {
+		taken = true
+		m := messageIn{Text: in.Text, ClientID: in.ClientID, Images: x.Images, secretIDs: slices.Concat(x.Secrets, x.Lent), paths: x.Paths}
+		if with != nil {
+			m.Files = x.files(with.Files)
+		}
+		c.talkOn(t, m, with)
+		return 200, ok
 	}
 	if i >= 0 && with == nil && c.todos[i].Answer == in.Text { // the same again, from an app that doesn't number them
 		return 200, ok
@@ -218,7 +228,7 @@ func answerTask(id, todo string, in messageIn) (status int, resp any) {
 	t := &c.todos[i]
 	asked := t.asked() // it has its place already
 	if text := in.Text; !t.answered() {
-		t.AnswerBy = in.by
+		t.AnswerBy, t.Talked = in.by, in.decided
 	} else if t.AnswerBy != in.by { // of two, each has to be told whose it is
 		if in.by != "" {
 			text = "[From another agent, " + in.by + ", not from the user:] " + text
@@ -288,6 +298,14 @@ func (c *Chat) answerFromChat(t *Todo, text string) (string, error) {
 }
 
 func (t *Todo) answeredBy(in messageIn, said string, with *Attached) {
+	if in.decided { // in a talk: what they said is there already, and turns out to be the answer
+		for i := range slices.Backward(t.Events) {
+			if t.Events[i].Kind == evSaid {
+				t.Events[i].Kind = evAnswered
+				return
+			}
+		}
+	}
 	kind := evAnswered
 	if in.by != "" {
 		kind = evPassed

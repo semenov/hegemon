@@ -35,83 +35,6 @@ struct TaskCommits: View {
     }
 }
 
-/// Opens the task's conversation, and says how it stands there: right under the page's head, so it's seen
-/// without scrolling past a long text (the user, Dec 24).
-struct SessionRow: View {
-    let task: Todo
-    /// A limit is waited out in the middle of it.
-    var later = false
-    let open: () -> Void
-
-    /// Claude (or Codex) is at it this moment, not waiting for a limit or its background work.
-    private var working: Bool { task.status == .running && !later && task.background?.isEmpty != false }
-
-    var body: some View {
-        let color = task.status.color
-        Button {
-            Haptics.tap()
-            hideKeyboard()
-            open()
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "bubble.left.and.text.bubble.right.fill").font(.ui(15, .semibold)).foregroundStyle(color)
-                    .frame(width: 38, height: 38)
-                    .background(color.opacity(0.16), in: .rect(cornerRadius: 11, style: .continuous))
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(tr("Session", "Сессия")).font(.ui(15.5, .semibold)).foregroundStyle(Theme.text)
-                    HStack(spacing: 5) {
-                        Text(state).foregroundStyle(color)
-                        time
-                        if let c = task.cost, c > 0 {
-                            Text("· " + BalanceCoin.dollars(c) + (task.with?.isEmpty == false ? tr(" for all of them", " на все вместе") : "")).foregroundStyle(Theme.muted)
-                                .accessibilityIdentifier("task.cost")
-                        }
-                    }
-                    .font(.ui(13)).lineLimit(1)
-                }
-                Spacer(minLength: 8)
-                if working { Beacon(mode: .working, size: 8).accessibilityHidden(true) }
-                Image(systemName: "chevron.right").font(.ui(12, .medium)).foregroundStyle(Theme.faint)
-            }
-            .pageCard()
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("task.session")
-    }
-
-    private var state: String {
-        switch task.status {
-        case .running: task.starting == true ? tr("Starting", "Запускается") : later ? tr("Waits for the limit", "Ждёт лимита") : working ? tr("\(task.agent) is working", "\(task.agent) работает")
-            : task.merge == "waits" ? tr("Waits for another task to merge", "Ждёт слияния другой задачи") : tr("Waits for background work", "Ждёт фоновую работу")
-        case .needsYou: task.failed == true ? tr("Stopped", "Остановлена") : tr("Waits for your answer", "Ждёт вашего ответа")
-        case .done: tr("Finished", "Закончена")
-        case .new: task.isParked ? task.waitsFor ?? tr("Waits", "Ждёт") : tr("Goes on in its turn", "Продолжится в свою очередь")
-        }
-    }
-
-    /// Of this go while it's under way, else of all of them together.
-    @ViewBuilder private var time: some View {
-        if task.running == true {
-            if let from = task.events?.last(where: { $0.kind == "started" })?.at {
-                TimelineView(.periodic(from: .now, by: 20)) { c in
-                    Text("· " + Self.time(c.date.timeIntervalSince1970 * 1000 - from)).foregroundStyle(Theme.muted)
-                }
-            }
-        } else if let spent = task.work?.spent, spent > 0 {
-            Text("· " + Self.time(spent)).foregroundStyle(Theme.muted)
-        }
-    }
-
-    static func time(_ ms: Double) -> String {
-        let m = max(1, Int((ms / 60000).rounded()))
-        return tr(m < 60 ? "\(m) min" : m % 60 == 0 ? "\(m / 60) h" : "\(m / 60) h \(m % 60) min",
-                  m < 60 ? "\(m) мин" : m % 60 == 0 ? "\(m / 60) ч" : "\(m / 60) ч \(m % 60) мин")
-    }
-}
-
 /// The other tasks its session did, or does: each has a page of its own, and a tap opens it.
 struct TogetherTasks: View {
     let chat: ChatModel
@@ -173,9 +96,8 @@ extension View {
     }
 }
 
-/// A task's conversation as a chat, live while Claude is at it: its room (backend/rooms.go), or for a
-/// task from before those its part of the project's chat (`ChatModel.conversation`). What's written here
-/// goes into the work under way, or takes the task up again in its turn.
+/// A task's conversation as a chat, live while Claude is at it, only to read: its room (backend/rooms.go), or for a
+/// task from before those its part of the project's chat (`ChatModel.conversation`). To write to it, the task's page.
 struct TaskSessionView: View {
     let chat: ChatModel
     let id: String
@@ -198,8 +120,6 @@ struct TaskSessionView: View {
     @State private var geo = ScrollGeo()
     @State private var loadingEarlier = false
     private static let column = "session.column"
-    /// Files are on their way with an answer.
-    @State private var sending = false
 
     /// From the main list the chat is still on the way: as all projects' list has it meanwhile.
     private var todo: Todo? { chat.todo(id) ?? chat.store?.allTasks.first { $0.todo.id == id }?.todo }
@@ -261,23 +181,8 @@ struct TaskSessionView: View {
         .onChange(of: window) { holdTop() }
         .staysAbove(follow && talk?.loaded == true, $position)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if let t = todo, room != nil || t.running != true && t.starting != true {
-                Composer(project: chat.meta.project, chatID: chat.id, busy: room != nil && talk?.state.busy == true, onSend: { s, images, files, secrets in
-                    follow = true
-                    if room != nil, t.running == true {
-                        talk?.send(s, images: images, files: files, secrets: secrets)
-                    } else { // shown as waiting until its turn comes
-                        let with = Enclosed(images: images, files: files, secrets: secrets), key = Composer.draftKey(chat.store?.mac?.id, "session:" + id)
-                        sending = !files.isEmpty
-                        Task {
-                            talk?.partError = await Drafts.send(s, with, from: key) { await chat.answerTodo(id, s, with) }
-                            sending = false
-                        }
-                    }
-                }, onStop: { talk?.interrupt() }, covered: covered, draftID: "session:" + id, placeholderText: sending ? tr("Sending…", "Отправляется…") : tr("Write in this session", "Написать в эту сессию"))
-                    .disabled(sending)
-                    .readable()
-            }
+            // One place to write to the agent, the task's page, where its answers are too (the user, Dec 25).
+            if todo != nil { writeButton }
         }
         .ignoresSafeArea(.keyboard, edges: .bottom)
         .background(Theme.ground)
@@ -342,6 +247,24 @@ struct TaskSessionView: View {
         #else
         return Button(action: openTask) { label }.buttonStyle(.plain).accessibilityIdentifier("session.title")
         #endif
+    }
+
+    private var writeButton: some View {
+        Button(action: openTask) {
+            HStack(spacing: 8) {
+                Image(systemName: "bubble.left").font(.ui(15, .semibold)).foregroundStyle(Theme.violet)
+                Text(tr("Write to \(todo?.agent ?? "")", "Написать \(todo?.agent ?? "")")).font(.ui(16, .medium)).foregroundStyle(Theme.text)
+            }
+            .padding(.horizontal, 20).frame(height: 46)
+            .background(Theme.raised, in: Capsule())
+            .overlay(Capsule().strokeBorder(Theme.line))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(tr("Opens the task's page", "Откроет страницу задачи"))
+        .accessibilityIdentifier("session.write")
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity)
     }
 
     private func openTask() {

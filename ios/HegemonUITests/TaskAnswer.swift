@@ -76,7 +76,7 @@ final class TaskAnswer: XCTestCase {
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'The token from Telegram · a secret'")).firstMatch.exists, "not in the history")
     }
 
-    /// One being done: pictures and a file, and a pasted picture; then the same in its session.
+    /// One being done: pictures and a file, and a pasted picture; its session has no box, only the way back to the page; then a secret.
     func testRunning() throws {
         let title = "Сообщать Claude о смене рабочей папки"
         page(hegemon, title, ["-demoAttach", "YES", "-demoFile", "YES"])
@@ -92,15 +92,18 @@ final class TaskAnswer: XCTestCase {
         XCTAssertFalse(seen("composer.image"), "still in the box")
         Tasks.shot(app, "answer-files-sent")
         app.buttons["task.session"].tap()
-        XCTAssertTrue(app.buttons["composer.plus.session"].waitForExistence(timeout: 5), "no plus in the session")
+        XCTAssertTrue(app.buttons["session.write"].waitForExistence(timeout: 5), "no way to write")
+        XCTAssertFalse(seen("composer.plus.session"), "two places to write to it")
         sleep(3)
         Tasks.shot(app, "answer-session")
-        secret(".session", "session-token-1234")
-        app.textFields["composer.field.session"].tap()
+        app.buttons["session.write"].tap()
         sleep(1)
-        app.textFields["composer.field.session"].typeText("For the relay")
-        app.buttons["composer.send.session"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["message.secret"].waitForExistence(timeout: 10))
+        secret(".task", "session-token-1234")
+        app.textFields["composer.field.task"].tap()
+        sleep(1)
+        app.textFields["composer.field.task"].typeText("For the relay")
+        app.buttons["composer.send.task"].tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'For the relay'")).firstMatch.waitForExistence(timeout: 10))
         sleep(2)
         Tasks.shot(app, "answer-session-sent")
     }
@@ -123,12 +126,7 @@ final class TaskAnswer: XCTestCase {
         XCTAssertTrue(app.images["composer.image"].waitForExistence(timeout: 5), "the picture isn't in the box")
         Tasks.shot(app, "answer-pasted")
         app.buttons["composer.send.task"].tap()
-        XCTAssertTrue(app.buttons["task.menu"].waitForNonExistence(timeout: 5), "the page stays")
-        sleep(2)
-        app.swipeDown() // it's among the open ones now, at the top
-        sleep(2)
-        row("Своё хранилище для задач")
-        XCTAssertTrue(app.staticTexts["task.answerWith"].waitForExistence(timeout: 5), "the picture isn't on the page")
+        XCTAssertTrue(one("talk.said").waitForExistence(timeout: 10), "the picture isn't on the page")
         Tasks.shot(app, "answer-waits")
     }
 
@@ -148,7 +146,6 @@ final class TaskAnswer: XCTestCase {
         XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 60), "no word of it")
         Tasks.shot(app, "answer-failed")
         app.alerts.buttons.firstMatch.tap()
-        row("Поиск по чатам")
         XCTAssertTrue(one("composer.secret").waitForExistence(timeout: 5), "the secret is lost")
         XCTAssertEqual(field.value as? String, "And this")
         Tasks.shot(app, "answer-back")

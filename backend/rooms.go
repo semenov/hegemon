@@ -205,6 +205,12 @@ func sayInRoom(r *Chat, in messageIn) (int, any) {
 		c.meta.ByItself = 0
 		if i := c.todoAt(task); i >= 0 {
 			c.tellAnswer(c.todos[i], messageIn{}, said, nil)
+			t := &c.todos[i]
+			t.event(evAnswered, said)
+			if in.ClientID != "" {
+				r.awaitReply("u-"+in.ClientID, task)
+			}
+			c.todosChanged()
 		}
 		c.mu.Unlock()
 	}

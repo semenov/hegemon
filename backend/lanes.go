@@ -120,7 +120,7 @@ func (c *Chat) pick(aside bool, ok func(Todo) bool) int {
 func (c *Chat) first(aside bool, ok func(Todo) bool) int {
 	free := func(i int) bool {
 		t := c.todos[i]
-		return t.Skipped == "" && t.Waits == "" && (!t.Parked || t.asked()) && !t.Running && t.aside() == aside && !c.held(i)
+		return t.Skipped == "" && t.Waits == "" && (!t.Parked || t.asked()) && !t.Running && t.aside() == aside && !c.held(i) && !c.talkingIn(t.Room)
 	}
 	for i, t := range c.todos {
 		if t.asked() && free(i) {
@@ -372,14 +372,7 @@ func (c *Chat) openPlace(r *Chat, t Todo, j Job) (*workplace, error) {
 			return nil, err
 		}
 	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	from := r.projectDir()
-	r.meta.ReadOnly, r.meta.Copy = j.Aside, j.Copy
-	if r.meta.Started && r.meta.Engine == "" { // the others take the new folder when it's opened
-		moveSession(r.session(), from, r.projectDir())
-	}
-	r.scheduleSave()
+	r.settleIn(j.Aside, j.Copy)
 	return w, nil
 }
 
@@ -409,7 +402,7 @@ hegemon task add ` + titleArg + ` <<'EOF'
 EOF
 - Decide ordinary things yourself, the way the project's notes and code suggest, and name what you assumed in the report. No questions and no quick replies in your messages.
 - Log the main steps as you take them, a few per task, a short line each, in the user's language: hegemon task step "<what is done or found>"
-- The task is blocked if it can't be finished without the user: it needs anything paid, a password or access you don't have, or a choice where a wrong guess would waste the whole work. Then first finish everything that doesn't depend on their answer. When the user answers, you go on in this same session. The user's standing rules hold as always.
+- The task is blocked if it can't be finished without the user: it needs anything paid, a password or access you don't have, or a choice where a wrong guess would waste the whole work. Then first finish everything that doesn't depend on their answer. The user may ask you something before they decide, and you answer that here; once they have decided, you go on in this same session. The user's standing rules hold as always.
 {links}
 - Wait for your background commands; they wake you when they end.
 - What came of it is your report: put all that was found in it, with files and lines where they matter. What later sessions should know belongs in the project's notes: if it's worth that, name it in the task you add, or in the report.
@@ -420,7 +413,7 @@ hegemon task done <<'EOF'
 EOF
 
 hegemon task blocked <<'EOF'
-<what is found already; then, as the last paragraph, the one question they need to answer: concrete, ending with a question mark, clear without the text above, since the app and the notification show it first, apart from the rest. If short answers will do, end with a list of 2 to 4 of them, each item like "- → Yes, buy it">
+` + blockedWords + `
 EOF
 
 Then end your turn.`

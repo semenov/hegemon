@@ -6,7 +6,7 @@ import XCTest
 final class RunningTask: XCTestCase {
     private let app = XCUIApplication()
     private var line: XCUIElement { app.buttons["row.task"].firstMatch }
-    private var field: XCUIElement { app.textFields["composer.field.session"].firstMatch }
+    private var field: XCUIElement { app.buttons["session.write"].firstMatch }
     private var header: XCUIElement { app.buttons["session.title"].firstMatch }
     private var page: XCUIElement { app.buttons["task.menu"].firstMatch }
 

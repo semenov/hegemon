@@ -164,6 +164,8 @@ func callAPI(req rpcRequest) (status int, body any) {
 		return startTodo(id, req.Body)
 	case "POST chats :id answertodo", "POST chats :id answerwith":
 		return answerTodo(id, req.Body)
+	case "POST chats :id saytodo":
+		return sayTodo(id, req.Body)
 	case "POST chats :id auto":
 		return switchAuto(id, req.Body)
 	case "GET chats :id parallel":
@@ -305,6 +307,7 @@ type messageIn struct {
 	// doesn't bring it back from the archive either. by: who says it to a task, instead of the user; who: the project.
 	byAgent, quiet bool
 	by, who        string
+	talk, decided  bool // to a task: only a talk, if it isn't being done; what the agent took for the decision in one (task_talk.go)
 	inChat         bool // the user's word on a task, passed on by the project's chat, which knows it (manager.go)
 }
 

@@ -1479,17 +1479,19 @@ final class ChatModel: Identifiable {
 
     /// The user's word on a task that needs them, or something more on a finished one: it goes on
     /// in its own session, first in the queue.
-    func answerTodo(_ todo: String, _ text: String, _ with: Enclosed = Enclosed()) async -> String? {
+    /// `talk`: the user's words from the task's page. One that isn't being done stays as it is: its agent answers, and tells itself
+    /// whether they have decided (backend/task_talk.go).
+    func answerTodo(_ todo: String, _ text: String, _ with: Enclosed = Enclosed(), talk: Bool = false) async -> String? {
         Haptics.send()
         var body: [String: Any] = ["id": todo, "text": text, "client_id": UUID().uuidString]
-        if with.isEmpty { return await todoCall("POST", "answertodo", body) }
+        if with.isEmpty { return await todoCall("POST", talk ? "saytodo" : "answertodo", body) }
         guard let store else { return tr("Not connected", "Нет соединения") }
         do {
             var refs: [[String: Any]] = []
             for f in with.files { refs.append(try await store.upload(f)) }
             (body["images"], body["files"], body["secrets"]) = (with.images.map(\.json), refs, with.secrets.map(\.value))
             // Under a name of its own: a server from before Dec 25 would take the text and drop the rest.
-            try await store.call("POST", "/api/chats/\(id)/answerwith", body: body, timeout: with.files.isEmpty ? 40 : 300)
+            try await store.call("POST", "/api/chats/\(id)/" + (talk ? "saytodo" : "answerwith"), body: body, timeout: with.files.isEmpty ? 40 : 300)
             return nil
         } catch {
             return error.localizedDescription

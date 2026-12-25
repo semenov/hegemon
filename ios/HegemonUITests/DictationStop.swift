@@ -16,7 +16,7 @@ final class DictationStop: XCTestCase {
     private var value: String {
         let v = field.value as? String ?? ""
         // An empty field's value is its placeholder.
-        return ["Message ", "Queue ", "Tell ", "Write in ", "Something to ", "Your answer"].contains { v.hasPrefix($0) } ? "" : v
+        return ["Message ", "Queue ", "Tell ", "Write in ", "Something to ", "Your answer", "Ask or "].contains { v.hasPrefix($0) } ? "" : v
     }
 
     private func launch(_ wav: String, chat: Bool = true) {
@@ -145,20 +145,19 @@ final class DictationStop: XCTestCase {
         closed("sent")
     }
 
-    /// The same box in a task's session and on its page.
+    /// The same box on a task's page.
     func testTask() {
         launch("long", chat: false)
         let line = app.buttons["row.task"].firstMatch
         XCTAssertTrue(line.waitForExistence(timeout: 20))
         sleep(1)
         line.tap()
-        for (s, name) in [(".session", "session"), (".task", "page")] {
-            suffix = s
-            if s == ".task" { app.buttons["session.title"].firstMatch.tap() }
-            XCTAssertTrue(field.waitForExistence(timeout: 10))
-            sleep(2)
-            dictate(17)
-            open(name, lines: 7...10, keyboard: false)
-        }
+        XCTAssertTrue(app.buttons["session.title"].firstMatch.waitForExistence(timeout: 10))
+        app.buttons["session.title"].firstMatch.tap()
+        suffix = ".task"
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        sleep(2)
+        dictate(17)
+        open("page", lines: 7...10, keyboard: false)
     }
 }

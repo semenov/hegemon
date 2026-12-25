@@ -174,7 +174,10 @@ func serve() {
 	}
 	moveSketches()
 	handleSignals()
-	go goOnAfterRestart()
+	go func() {
+		goOnAfterRestart()
+		resumeTalks()
+	}()
 	go serveLocal(socketPath())
 	go serveMail()
 	go reapIdle()

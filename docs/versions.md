@@ -43,3 +43,5 @@ Since API 3 `backend/repeat.go` does it once and gives the first one's answer to
 A release build has to compile: `xcodebuild -configuration Release` now and then; `Log.probe` does nothing in it.
 
 API 5 (Dec 25; 4 is folders, `docs/places.md`): the computer installs agents and signs in to them (`docs/agent-setup.md`). The app hides those buttons with an older one and doesn't ask to update, so `AppVersion.server` is still 3.
+
+API 6 (Dec 25): a talk on a task's page (`saytodo`, `docs/projects-list.md`). With an older one the box answers at once, as it did; nobody is asked to update.

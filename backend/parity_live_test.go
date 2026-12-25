@@ -1552,6 +1552,37 @@ var parityProbes = []parityProbe{
 		x.tasksOver(c, 10*time.Minute)
 		x.check(x.todo(c, id).Done > 0 && has(x.sh(dir, "cat README.md"), "ромашка"), "goes on with the answer", about(x.todo(c, id)))
 	}},
+	// The user asks about the question before they decide, on the task's page (task_talk.go).
+	{"talk", false, func(x *probe) {
+		name, dir := x.project("")
+		c := x.chat(name)
+		id := x.addTask(c, Todo{Title: "Знак валюты", Text: "Функция discount в app.py считает цены. Добавь рядом функцию show(price), которая пишет цену со знаком валюты. Доллар или евро, решаю я: спроси меня до того, как что-то менять."})
+		x.tasksOver(c, 10*time.Minute)
+		d := x.todo(c, id)
+		x.check(d.Done == 0 && !d.Failed && d.Skipped != "", "asks so that it can be understood", d.Skipped+" replies: "+strings.Join(d.Replies, " | "))
+		say := func(text string) string {
+			x.log(">>>> on the page: %s", text)
+			sayTodo(c.meta.ID, mustJSON(map[string]string{"id": id, "text": text, "client_id": newUUID()}))
+			x.until(4*time.Minute, func() bool { return x.todo(c, id).Talking == nil })
+			t := x.todo(c, id)
+			for i := len(t.Events) - 1; i >= 0; i-- {
+				if k := t.Events[i].Kind; k == evReplied || k == evSilent || k == evSaid {
+					return k + ": " + t.Events[i].Text
+				}
+			}
+			return ""
+		}
+		was := x.sh(dir, "cat app.py; git status --short; git log --oneline")
+		got := say("А чем это отличается для меня? Знак в обоих случаях стоит перед числом?")
+		d = x.todo(c, id)
+		x.check(strings.HasPrefix(got, evReplied), "answers on the page", got)
+		x.check(d.Skipped != "" && !d.Running && !d.answered(), "and still waits", about(d))
+		x.check(x.sh(dir, "cat app.py; git status --short; git log --oneline") == was, "nothing changed meanwhile", "")
+		say("Понятно. Тогда пусть будет евро, делай.")
+		x.tasksOver(c, 10*time.Minute)
+		d = x.todo(c, id)
+		x.check(d.Done > 0 && has(x.sh(dir, "cat app.py"), "€", "eur", "u20ac"), "goes on once it's decided", about(d))
+	}},
 	{"during", false, func(x *probe) {
 		name, dir := x.project("")
 		os.WriteFile(filepath.Join(dir, "check.sh"), []byte("#!/bin/sh\nsleep 25\necho ПРОВЕРКА-ОК-55\n"), 0o755)

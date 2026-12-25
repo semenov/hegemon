@@ -245,6 +245,24 @@ struct TaskEvent: Codable, Equatable, Sendable {
     var who: String?
 }
 
+/// A part of what was said on a task since the agent's last report (backend/task_talk.go). No text for the last report:
+/// the task has it.
+struct TalkLine: Codable, Equatable, Sendable {
+    var at: Double
+    /// asked, failed, done: the agent's report; said, answered: the user's; replied, silent: what came back; passed: another agent's.
+    var kind: String
+    var text: String?
+    var with: Attached?
+    var who: String?
+
+    var reports: Bool { ["asked", "failed", "done"].contains(kind) }
+}
+
+/// The user's words the agent hasn't answered yet.
+struct TaskTalk: Codable, Equatable, Sendable {
+    var at: Double
+}
+
 /// The other end of a link between tasks and chats of projects (backend/links.go).
 struct LinkedTask: Codable, Equatable, Sendable {
     /// need, wait: a task; ask: a question to a chat; handoff: work moved from one.
@@ -340,6 +358,9 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
     var answer: String?
     /// What's attached to it. It may be all there is.
     var enclosed: Attached?
+    /// The user has written about it, and the agent hasn't answered yet; and all that was said since its last report.
+    var talking: TaskTalk?
+    var thread: [TalkLine]?
     /// It continues the task with this id, which needs the user.
     var waits: String?
     /// What Claude logged on the way.

@@ -16,7 +16,7 @@ final class SessionEarlier: XCTestCase {
         Tasks.tapSeen(row)
         XCTAssertTrue(app.buttons["task.session"].firstMatch.waitForExistence(timeout: 5))
         app.buttons["task.session"].firstMatch.tap()
-        XCTAssertTrue(app.textFields["composer.field.session"].waitForExistence(timeout: 10), "no session")
+        XCTAssertTrue(app.buttons["session.write"].waitForExistence(timeout: 10), "no session")
         sleep(3)
         return app
     }

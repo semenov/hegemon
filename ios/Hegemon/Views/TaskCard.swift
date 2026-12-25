@@ -34,8 +34,8 @@ struct TaskCard: View {
                 LinkedText(task.plainText, size: 16, weight: .medium, links: false).foregroundStyle(Theme.text).lineLimit(3)
             }
             if let d = detail {
-                LinkedText(d, size: 14, links: false).foregroundStyle(task.status == .needsYou ? Theme.attention : Theme.muted)
-                    .lineLimit(task.status == .needsYou ? 3 : 2)
+                line(d).foregroundStyle(task.status == .needsYou ? Theme.attention : Theme.muted)
+                    .lineLimit(task.status == .needsYou ? 2 : 1)
                     .accessibilityIdentifier(task.status == .needsYou ? "task.skipped" : "task.detail")
             }
             if gone == nil { BackgroundNote(task: task) }
@@ -55,17 +55,24 @@ struct TaskCard: View {
 
     private var tint: Color { gone == nil ? task.edge : Theme.faint }
 
-    /// What matters now: the question, what came of it, what Claude is at, or the task's own text.
-    private var detail: String? {
-        if let found { return MD.plain(found) }
-        if let e = Engine(signedOut: task.skipped) { return e.signedOutWords }
+    /// The one thing that matters now, and what it is: these are the agent's words, never the task's text in their place
+    /// (the user, Dec 25). One not begun has its title and its state.
+    private var detail: (name: String?, text: String)? {
+        if let found { return (nil, MD.plain(found)) }
+        if let e = Engine(signedOut: task.skipped) { return (nil, e.signedOutWords) }
         if let why = task.skippedWords {
-            return MD.plain(task.failed == true ? why : QuickReplies.question(why)?.question ?? why)
+            return task.failed == true ? (nil, MD.plain(why)) : (tr("Question", "Вопрос"), MD.plain(QuickReplies.question(why)?.question ?? why))
         }
-        if let r = task.result, !r.isEmpty { return MD.plain(r) }
-        if task.isParked, let w = task.waitsFor { return w }
-        if task.status == .running, let s = task.steps?.last { return MD.plain(s.text) }
-        return task.title == nil || task.text.isEmpty ? nil : task.plainText
+        if let r = task.result, !r.isEmpty { return (tr("Result", "Результат"), MD.plain(r)) }
+        if task.isParked, let w = task.waitsFor { return (nil, w) }
+        if task.status == .running, let s = task.steps?.last { return (tr("Now", "Сейчас"), MD.plain(s.text)) }
+        return nil
+    }
+
+    private func line(_ d: (name: String?, text: String)) -> Text {
+        let name = d.name.map { Text($0 + ": ").font(.ui(14, .semibold)) } ?? Text("")
+        let words = TaskKey.ranges(in: d.text).isEmpty ? Text(d.text) : TaskKey.text(AttributedString(d.text), size: 14, links: false)
+        return Text("\(name)\(words.font(.ui(14)))")
     }
 }
 
@@ -374,47 +381,6 @@ private struct DotKey: PreferenceKey {
     static func reduce(value: inout [Anchor<CGPoint>], nextValue: () -> [Anchor<CGPoint>]) { value += nextValue() }
 }
 
-/// An entry of the history, whole (the user asked, Dec 25: it's interesting to read). Only one longer than
-/// `most` lines is folded, to a few less, so that what's hidden is worth the tap.
-private struct HistoryText: View {
-    let text: String
-    let color: Color
-    private static let most = 12, folded = 9
-    /// Its height, all of it; known after the first layout, and only where the text may be too long.
-    @State private var height: CGFloat?
-    @State private var open = false
-
-    private var mayBeLong: Bool { text.count > 200 || text.count { $0 == "\n" } >= Self.most }
-    private var long: Bool { mayBeLong && (height ?? 0) > Fonts.ui(14.5).lineHeight * (CGFloat(Self.most) + 0.5) }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            LinkedText(text, size: 14.5).foregroundStyle(color)
-                .lineLimit(long && !open ? Self.folded : nil)
-                .fixedSize(horizontal: false, vertical: true)
-                .background(alignment: .top) {
-                    if mayBeLong {
-                        LinkedText(text, size: 14.5, links: false).fixedSize(horizontal: false, vertical: true).hidden()
-                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
-                            .accessibilityHidden(true)
-                    }
-                }
-                .accessibilityIdentifier("history.text")
-            if long {
-                Button { Haptics.tap(); withAnimation(.snappy) { open.toggle() } } label: {
-                    Text(open ? tr("Hide", "Скрыть") : tr("Show all", "Показать целиком"))
-                        .font(.ui(13, .medium)).foregroundStyle(Theme.accent)
-                        .padding(.vertical, 5).contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("history.more")
-            }
-        }
-        .contentShape(.rect)
-        .onTapGesture { if long, !open { Haptics.tap(); withAnimation(.snappy) { open = true } } }
-    }
-}
-
 /// On the task's page: what it waits for in other projects, and what goes on by itself after it. A tap on the
 /// number opens that task.
 struct LinkedTasks: View {
@@ -463,7 +429,7 @@ struct TaskHistory: View {
         return ev.enumerated().map { i, e in
             if e.kind == "started" { who = (Engine(by: e.text) ?? .claude).name }
             // The user's own words stay as they are.
-            let words = e.kind == "answered" ? e.text ?? "" : MD.plain(["merged", "failed", "joined", "heard"].contains(e.kind) ? ServerText.show(e.text ?? "") : e.text ?? "")
+            let words = e.kind == "answered" || e.kind == "said" ? e.text ?? "" : MD.plain(["merged", "failed", "joined", "heard", "silent"].contains(e.kind) ? ServerText.show(e.text ?? "") : e.text ?? "")
             let there = tr("“\(e.who ?? "")”", "«\(e.who ?? "")»")
             let (s, c): (String, Color) = switch e.kind {
             case "added" where e.text == "script": (tr("Sent by the program \(there)", "Прислала программа \(there)"), Theme.muted) // backend/send.go
@@ -474,7 +440,9 @@ struct TaskHistory: View {
             case "started": (tr("\(who) started", "\(who) начал"), Theme.muted)
             case "asked": (tr("\(who) asked: \(words)", "\(who) спросил: \(words)"), Theme.attention)
             case "failed": (tr("Didn't go through: \(words)", "Не получилось: \(words)"), Theme.attention)
-            case "answered": (tr("You: ", "Вы: ") + [words.replacingOccurrences(of: "\n\n", with: "\n"), e.with?.words ?? ""].filter { !$0.isEmpty }.joined(separator: " · "), Theme.text)
+            case "answered", "said": (tr("You: ", "Вы: ") + [words.replacingOccurrences(of: "\n\n", with: "\n"), e.with?.words ?? ""].filter { !$0.isEmpty }.joined(separator: " · "), Theme.text)
+            case "replied": (tr("\(who): \(words)", "\(who): \(words)"), Theme.text)
+            case "silent": (tr("\(who) didn't answer: \(words)", "\(who) не ответил: \(words)"), Theme.muted)
             case "needs": (tr("\(who) asked \(there) for a task: \(words)", "\(who) попросил \(there) о задаче: \(words)"), Theme.text)
             case "inquired": (tr("\(who) to \(there): \(words)", "\(who) для \(there): \(words)"), Theme.text)
             case "heard": (tr("From \(there): \(words)", "Из \(there): \(words)"), Theme.text)
@@ -490,9 +458,9 @@ struct TaskHistory: View {
             default: (words, Theme.text)
             }
             let dot = switch e.kind {
-            case "started", "reopened", "step", "merged", "done", "needs", "inquired": Theme.accent
+            case "started", "reopened", "step", "merged", "done", "needs", "inquired", "replied": Theme.accent
             case "asked", "failed": Theme.attention
-            case "added", "edited", "answered", "agreed": Theme.link
+            case "added", "edited", "answered", "said", "agreed": Theme.link
             case "heard", "passed": Theme.violet
             default: Theme.faint
             }
@@ -504,7 +472,13 @@ struct TaskHistory: View {
         let list = lines
         if !list.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
-                Text(tr("History", "История")).font(.ui(13.5, .medium)).foregroundStyle(Theme.muted).padding(.bottom, 9)
+                HStack(spacing: 5) {
+                    Text(tr("History", "История")).font(.ui(13.5, .medium)).foregroundStyle(Theme.muted)
+                    if task.status != .running, let spent = task.work?.spent, spent > 0 {
+                        Text("· " + TaskSpan.short(spent)).font(.ui(13.5)).foregroundStyle(Theme.faint)
+                    }
+                }
+                .padding(.bottom, 9)
                 ForEach(list) { l in
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
                         // In the state's color, as the cards' edges: Claude's part mint, a question pink, the user's blue.
@@ -515,7 +489,11 @@ struct TaskHistory: View {
                         Text(when(l, after: l.id > 0 ? list[l.id - 1].date : nil))
                             .font(.ui(12.5).monospacedDigit()).foregroundStyle(Theme.faint)
                             .frame(minWidth: 40, alignment: .leading)
-                        HistoryText(text: l.text, color: l.color)
+                        Folded(text: l.text, size: 14.5, color: l.color) {
+                            LinkedText(l.text, size: 14.5).foregroundStyle(l.color).fixedSize(horizontal: false, vertical: true)
+                        }
+                        .accessibilityElement(children: .contain)
+                        .accessibilityIdentifier("history.text")
                     }
                     .padding(.bottom, l.id == list.count - 1 ? 0 : 9)
                 }

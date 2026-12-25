@@ -45,7 +45,8 @@ const (
 	newsJoined   = "joined"   // in one session with another
 	newsLeft     = "left"
 	newsDone     = "done"
-	newsAsks     = "asks" // needs the user
+	newsAsks     = "asks"   // needs the user
+	newsTalked   = "talked" // it asks something else, after a talk with the user in the task
 	newsFailed   = "failed"
 	newsStopped  = "stopped" // by the user
 	newsWaits    = "waits"   // for another task
@@ -494,7 +495,7 @@ func (n TaskNews) label() string {
 		return "A task has started"
 	case newsDone:
 		return "A task is done"
-	case newsAsks:
+	case newsAsks, newsTalked:
 		return "A task needs you"
 	case newsAnswered:
 		return "You answered in a task"
@@ -554,6 +555,8 @@ func (n TaskNews) words() string {
 		return who + " is done." + by + " The user has got a notification and sees the report in the app" + more + ":" + body
 	case newsAsks:
 		return who + " needs the user, who has been asked by a notification and answers there; if you write to them about it, name it by its ID" + more + ":" + body
+	case newsTalked:
+		return who + " still needs the user, but asks something else now: they talked it over there with its agent and haven't decided. They see it there, so don't ask it here" + more + ":" + body
 	case newsFailed:
 		return who + " has failed, and waits for the user to let it go on." + by + " Why:" + body
 	case newsStopped:

@@ -100,6 +100,12 @@ type Todo struct {
 	Began int64 `json:"began,omitempty"`
 	Usual []int `json:"usual,omitempty"`
 
+	// What the user said about it in a talk, and the agent hasn't answered yet (task_talk.go); Thread is for the app, never
+	// saved: what was said since the last report. Talked: the answer came out of a talk, which the session knows.
+	Talking *TaskTalk  `json:"talking,omitempty"`
+	Thread  []TalkLine `json:"thread,omitempty"`
+	Talked  bool       `json:"talked,omitempty"`
+
 	// Between projects (links.go): the links it's done for; put aside until others' work is there; the link by which
 	// it asked the one it's done for (the question is in Asked); what the user agreed to; who said Answer, if not the user.
 	For      []string `json:"for,omitempty"`
@@ -420,6 +426,9 @@ func deleteTodo(id, todo string) (int, any) {
 	defer c.mu.Unlock()
 	if i := c.todoAt(todo); i >= 0 && c.todos[i].Running {
 		return 409, errBody("It's being worked on: stop it first")
+	}
+	if t := c.anyTask(todo); t != nil && t.Talking != nil {
+		return 409, errBody("Its agent is answering you: try again in a moment")
 	}
 	for i, t := range c.doneTodos {
 		if t.ID == todo {

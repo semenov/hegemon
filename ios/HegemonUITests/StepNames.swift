@@ -32,7 +32,7 @@ final class StepNames: XCTestCase {
         XCTAssertTrue(line.waitForExistence(timeout: 20), "no running task in the list")
         sleep(1)
         line.tap()
-        XCTAssertTrue(app.textFields["composer.field.session"].firstMatch.waitForExistence(timeout: 10), "no session")
+        XCTAssertTrue(app.buttons["session.write"].firstMatch.waitForExistence(timeout: 10), "no session")
         sleep(2)
         let row = app.buttons.matching(identifier: "thinking").firstMatch
         for _ in 0..<12 where !(row.exists && row.isHittable) { app.swipeDown() } // past the message that brought it here

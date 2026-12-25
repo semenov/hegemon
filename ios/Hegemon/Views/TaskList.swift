@@ -339,6 +339,10 @@ private struct TaskDetails: View {
     @State private var connecting: Engine?
     /// Why there's nothing to show.
     @State private var missing: String?
+    @State private var question = QuestionPlace.seen
+    /// Something was sent from here, and isn't on the page yet.
+    @State private var said = false
+    private var talks: Bool { chat.store?.talksOnTasks == true }
 
     init(chat: ChatModel, id: String, alone: Bool, toSession: (() -> Void)?, canFollow: Bool, canStart: Bool,
          start: @escaping () -> Void, run: @escaping (@escaping () async -> String?) -> Void) {
@@ -360,17 +364,16 @@ private struct TaskDetails: View {
     private var apart: Bool { todo?.status != .done && !chat.todos.contains { $0.id == id } }
 
     var body: some View {
+        ScrollViewReader { scroll in page(scroll) }
+    }
+
+    private func page(_ scroll: ScrollViewProxy) -> some View {
         ScrollView {
             if let t = todo {
                 VStack(alignment: .leading, spacing: 18) {
                     head(t)
-                    if t.work?.session == true {
-                        SessionRow(task: t, later: later(t)) { if let toSession { toSession() } else { inSession = true } }
-                    }
-                    if let keys = t.with, !keys.isEmpty { TogetherTasks(chat: chat, keys: keys) }
-                    LinkedTasks(task: t)
-                    if t.status == .needsYou || t.status == .done { worked(t) } else { words(t) }
-                    if t.status == .new, !t.isParked, !apart, let on = t.auto, t.go != true, !t.answered { auto(on) }
+                    assignment(t)
+                    place(t).id("place")
                     if let store = chat.store, let m = t.model {
                         if t.limit == true, !apart { limited(t, store) }
                         // One that failed too: its limit or its money may be what's wrong. One being done goes over from where it is.
@@ -378,6 +381,8 @@ private struct TaskDetails: View {
                     }
                     if t.status == .new, !apart, let on = t.readonly { readOnly(on, auto: t.auto != false, who: t.agent) }
                     if t.status == .new, !apart, t.readonly != true, (chat.meta.auto?.together ?? 1) > 1, let on = t.alone { goesAlone(on) }
+                    if let keys = t.with, !keys.isEmpty { TogetherTasks(chat: chat, keys: keys) }
+                    if !t.isParked { LinkedTasks(task: t) }
                     TaskCommits(task: t)
                     TaskHistory(task: t)
                 }
@@ -404,17 +409,32 @@ private struct TaskDetails: View {
         // Outside the fields and buttons (theirs come first), a tap puts the keyboard away.
         .onTapGesture { hideKeyboard() }
         .scrollDismissesKeyboard(.immediately)
+        // What was just said comes to the top, with the answer under it.
+        .onChange(of: todo?.thread?.last { $0.kind == "said" || $0.kind == "answered" }?.at) { _, at in
+            guard let at, said else { return } // else it has only now loaded: it opens from the top
+            said = false
+            withAnimation(.smooth(duration: 0.4)) { scroll.scrollTo("line-\(at)", anchor: .top) }
+        }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if changeable {
                 changeButton
-            } else if let t = todo, !apart, t.status != .new, !locked || t.room != nil {
-                // The chat's own box, whole: an answer, or more to the task.
-                Composer(project: chat.meta.project, chatID: chat.id, busy: false, onSend: { answer($0, Enclosed(images: $1, files: $2, secrets: $3)) },
+            } else if let t = todo, !apart, t.status != .new || talks && t.thread != nil, !locked || t.room != nil {
+                // The chat's own box, whole: to its agent, whatever the task's state.
+                Composer(project: chat.meta.project, chatID: chat.id, busy: false, onSend: { answer($0, Enclosed(images: $1, files: $2, secrets: $3), talk: true) },
                          covered: inSession,
                          draftID: "task:" + id,
-                         placeholderText: sending ? tr("Sending…", "Отправляется…") : t.status == .done ? tr("Something to add", "Что добавить") : t.status == .running ? tr("Tell \(t.agent)", "Сказать \(t.agent)") : tr("Your answer", "Ваш ответ"))
+                         placeholderText: sending ? tr("Sending…", "Отправляется…") : t.status == .done || talks && t.failed == true ? (talks ? tr("Ask or add something", "Спросить или добавить") : tr("Something to add", "Что добавить"))
+                             : t.status == .needsYou ? (talks ? tr("Ask or answer", "Спросить или ответить") : tr("Your answer", "Ваш ответ")) : tr("Tell \(t.agent)", "Сказать \(t.agent)"))
                     .disabled(sending)
                     .readable()
+                    // Over the page, not a part of the inset: it changed what's seen, and so hid and showed itself.
+                    .overlay(alignment: .top) {
+                        if t.status == .needsYou, t.failed != true, question != .seen {
+                            ToQuestion(place: question) { hideKeyboard(); withAnimation(.smooth(duration: 0.4)) { scroll.scrollTo("question", anchor: .center) } }
+                                .transition(.opacity)
+                        }
+                    }
+                    .animation(.snappy(duration: 0.2), value: question)
             }
         }
         .ignoresSafeArea(.keyboard, edges: .bottom) // the box follows the keyboard itself
@@ -586,24 +606,86 @@ private struct TaskDetails: View {
         .accessibilityIdentifier("task.alone")
     }
 
-    /// One not done yet: its text.
-    @ViewBuilder private func words(_ t: Todo) -> some View {
-        if !t.text.isEmpty {
-            Group {
-                if t.isMarkdown {
-                    markdown(t.text)
-                } else {
-                    LinkedText(t.text, size: 16.5).lineSpacing(3).foregroundStyle(Theme.text)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+    /// What was asked for, always here and never in place of anything: whole until the agent has written something, then its beginning.
+    @ViewBuilder private func assignment(_ t: Todo) -> some View {
+        if !t.text.isEmpty || t.attached != nil {
+            VStack(alignment: .leading, spacing: 8) {
+                if !t.text.isEmpty {
+                    Folded(text: t.plainText, size: 16.5, spacing: 3, folds: t.hasWords, id: "task.text") {
+                        if t.isMarkdown {
+                            markdown(t.text)
+                        } else {
+                            LinkedText(t.text, size: 16.5).lineSpacing(3).foregroundStyle(Theme.text)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("task.text")
                 }
+                if let a = t.attached { Text(a).font(.ui(13)).foregroundStyle(Theme.muted) }
             }
-            .accessibilityIdentifier("task.text")
         }
-        if let a = t.attached { Text(a).font(.ui(13)).foregroundStyle(Theme.muted) }
-        if t.answered {
-            said(tr("Your answer", "Ваш ответ"), t.answer ?? "")
-            if let a = t.enclosed?.words { Text(a).font(.ui(13)).foregroundStyle(Theme.muted).accessibilityIdentifier("task.answerWith") }
+    }
+
+    /// The agent's place: how it stands, or what it says. Read from top to bottom, its question last, then what was said about it.
+    @ViewBuilder private func place(_ t: Todo) -> some View {
+        let lines = t.lines, last = lines.lastIndex { $0.reports }
+        VStack(alignment: .leading, spacing: 14) {
+            PlaceHeading(task: t, working: t.status == .running && !later(t) && t.background?.isEmpty != false,
+                         log: t.work?.session != true ? nil : { if let toSession { toSession() } else { inSession = true } })
+            if t.status == .running { going(t) }
+            ForEach(Array(lines.enumerated()), id: \.offset) { i, l in
+                Group {
+                    if l.reports {
+                        if i > 0 { PlaceHeading(task: t, name: tr("Another question", "Новый вопрос"), log: nil) }
+                        report(t, l, current: i == last)
+                    } else {
+                        TalkRow(line: l, task: t, chat: chat).taskFiles(chat, id, in: l.text ?? "")
+                    }
+                }
+                .id("line-\(l.at)")
+            }
+            if t.talking != nil {
+                HStack(spacing: 9) {
+                    Beacon(mode: .working, size: 8)
+                    Text(tr("\(t.agent) is answering", "\(t.agent) отвечает")).font(.ui(14.5)).foregroundStyle(Theme.muted)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("task.talking")
+            }
+            if t.status == .new { waiting(t) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// One being done: the last step. All of them are in the history.
+    @ViewBuilder private func going(_ t: Todo) -> some View {
+        if let s = t.lastStep {
+            VStack(alignment: .leading, spacing: 4) {
+                LinkedText(MD.plain(s.text), size: 16).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+                Text(TimeStamp.clock(s.date)).font(.ui(12.5).monospacedDigit()).foregroundStyle(Theme.faint)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("task.now")
+        } else if t.thread == nil {
+            Text(tr("It has begun; its first step will show here.", "Начал; первый сделанный шаг появится здесь.")).font(.ui(15)).foregroundStyle(Theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// One that waits for its turn.
+    @ViewBuilder private func waiting(_ t: Todo) -> some View {
+        if t.isParked {
+            LinkedTasks(task: t)
+        } else if t.answered || t.go == true {
+            if t.answered, t.thread == nil {
+                TalkRow(line: TalkLine(at: 0, kind: "answered", text: t.answer, with: t.enclosed), task: t, chat: chat)
+                    .accessibilityIdentifier("task.answerWith")
+            }
+            Text(tr("It goes on by itself, next in turn.", "Продолжится сама, следующей в очереди.")).font(.ui(15)).foregroundStyle(Theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+        } else if !apart, let on = t.auto {
+            auto(on)
         }
     }
 
@@ -687,34 +769,52 @@ private struct TaskDetails: View {
         .accessibilityIdentifier("task.menu")
     }
 
-    /// One that needs the user, or is done: what Claude says, and the field to answer or add.
-    @ViewBuilder private func worked(_ t: Todo) -> some View {
+    /// What the agent reported: the result, what broke, or what led to its question and the question itself with the ready
+    /// answers. Not torn apart (the user, Dec 25: with the question on top "I read it and don't understand what it's about").
+    @ViewBuilder private func report(_ t: Todo, _ l: TalkLine, current: Bool) -> some View {
         let out = chat.store?.setsUpAgents == true ? Engine(signedOut: t.skipped) : nil
-        let words = out.map { tr("\($0.signedOutWords). Once you sign in, the task goes on by itself.", "\($0.signedOutWords). После входа задача продолжится сама.") } ?? t.skippedWords ?? t.result ?? ""
-        let parts = QuickReplies.question(words)
+        let own = current ? out.map { tr("\($0.signedOutWords). Once you sign in, the task goes on by itself.", "\($0.signedOutWords). После входа задача продолжится сама.") } ?? t.skippedWords ?? t.result : nil
+        let words = l.text.flatMap { $0.isEmpty ? nil : l.kind == "failed" ? ServerText.show($0) : $0 } ?? own ?? ""
+        let asks = l.kind == "asked" ? QuickReplies.question(words) : nil
         VStack(alignment: .leading, spacing: 12) {
-            if t.status == .done || t.failed == true || parts == nil {
+            if let p = asks {
+                if !p.rest.isEmpty { MarkdownView(text: p.rest) }
+                if current, t.status == .needsYou {
+                    QuestionBlock(question: p.question, replies: t.replies ?? []) { reply($0) }
+                        .disabled(sending)
+                        .id("question")
+                        .onGeometryChange(for: QuestionPlace.self) { g in
+                            guard let seen = g.bounds(of: .scrollView) else { return .seen }
+                            return seen.maxY < min(60, g.size.height) ? .below : seen.minY > g.size.height - 30 ? .above : .seen
+                        } action: { question = $0 }
+                        .onDisappear { question = .seen }
+                    if t.thread == nil {
+                        Text(how(t)).font(.ui(13.5)).foregroundStyle(Theme.muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("task.how")
+                    }
+                } else { // answered, or another one was asked since
+                    MarkdownView(text: p.question)
+                }
+            } else {
                 MarkdownView(text: words)
-                if let out, chat.store?.agent(out).state != .ready {
-                    Button { hideKeyboard(); connecting = out } label: { Text(tr("Sign in", "Войти")).frame(maxWidth: .infinity) }
-                        .buttonStyle(AmberButton())
-                        .accessibilityIdentifier("task.signin")
-                } else if t.failed == true, !apart { goOnButton(t) }
-            } else if let p = parts {
-                // The question first, what led to it under it: at the end of a long report nobody saw it (the user, Dec 24).
-                QuestionBlock(question: p.question, replies: t.replies ?? []) { reply($0) }
-                    .disabled(sending)
-                Text(t.replies?.isEmpty == false ? tr("Tap an answer, or write your own below.", "Нажмите на ответ или напишите свой ниже.") : tr("Write your answer below.", "Напишите ответ ниже."))
-                    .font(.ui(13.5)).foregroundStyle(Theme.muted)
-                    .accessibilityIdentifier("task.how")
-                if !p.rest.isEmpty { MarkdownView(text: p.rest).padding(.top, 8) }
             }
+            if current, t.status == .needsYou, let out, chat.store?.agent(out).state != .ready {
+                Button { hideKeyboard(); connecting = out } label: { Text(tr("Sign in", "Войти")).frame(maxWidth: .infinity) }
+                    .buttonStyle(AmberButton())
+                    .accessibilityIdentifier("task.signin")
+            } else if current, t.failed == true, !apart { goOnButton(t) }
         }
         .taskFiles(chat, id, in: words)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("task.words")
-        if !t.text.isEmpty { said(t.talk == true ? tr("You wrote", "Вы написали") : tr("The task", "Задача"), t.text, markdown: t.isMarkdown) }
-        if let a = t.attached { Text(a).font(.ui(13)).foregroundStyle(Theme.muted) }
+    }
+
+    private func how(_ t: Todo) -> String {
+        let ready = t.replies?.isEmpty == false
+        if !talks { return ready ? tr("Tap an answer, or write your own below.", "Нажмите на ответ или напишите свой ниже.") : tr("Write your answer below.", "Напишите ответ ниже.") }
+        return ready ? tr("Tap an answer, and the task goes on. To ask something first, write below.", "Нажмите на ответ, и задача пойдёт дальше. Чтобы сначала спросить, напишите ниже.")
+            : tr("Write your answer below, or ask something first.", "Напишите ответ ниже или сначала спросите.")
     }
 
     /// Something broke, and nothing is asked: one tap takes the task up again, in its own session.
@@ -743,9 +843,12 @@ private struct TaskDetails: View {
         answer(words.isEmpty ? s : s + "\n\n" + words, box.enclosed)
     }
 
-    /// To the one being done at once; one that needs the user or is done goes on with it, and its page closes.
-    private func answer(_ words: String, _ with: Enclosed) {
-        let closes = todo?.status != .running, key = boxKey
+    /// To the one being done at once; a ready answer sends the one that asked on, and its page closes; what's written is a talk, and
+    /// the page stays for the answer.
+    private func answer(_ words: String, _ with: Enclosed, talk: Bool = false) {
+        let talk = talk && talks
+        let closes = todo?.status != .running && !talk, key = boxKey
+        said = true
         hideKeyboard()
         if with.files.isEmpty {
             if closes { dismiss() }
@@ -753,27 +856,15 @@ private struct TaskDetails: View {
             sending = true // a big one takes a while, and closed at once the page would look as if it was taken
         }
         run {
-            let e = await Drafts.send(words, with, from: key) { await chat.answerTodo(id, words, with) }
+            let e = await Drafts.send(words, with, from: key) { await chat.answerTodo(id, words, with, talk: talk) }
             if sending {
                 sending = false
                 if e == nil, closes, !inSession { dismiss() }
             }
+            if e != nil { said = false }
             return e
         }
     }
-
-    private func said(_ title: String, _ s: String, markdown: Bool = false) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.ui(13.5, .medium)).foregroundStyle(Theme.muted)
-            if markdown {
-                self.markdown(s)
-            } else {
-                SelectableText(text: s, size: 15)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-    }
-
 }
 
 /// Back on a screen with nothing under it: closes it.

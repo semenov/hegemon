@@ -36,6 +36,9 @@ The names of private servers and projects it takes from the line `personal:` in 
 | How to work beside others in copies (`copyRules`, `severalAtOnce`) | where more than one goes at once |
 | Folders macOS guards | on a Mac; with the projects' own folder, and that it's open if it's itself in Documents or the like |
 
+A task's question to the user is read by somebody who has forgotten everything (hgm-x46w4m, Dec 25): one or two sentences on what the task is about, what's to be decided, how the answers differ for them, what the agent advises. `blockedWords`, one text for all the rules of tasks.
+What's told with the user's words on a task's page: `talkNote`, `sharedTalkNote`.
+
 The shortened texts are made from the whole ones by swapping pieces; change the whole one, and `TestInstructionsFit` says which piece isn't found any more.
 
 ## When it changes for a chat that goes on

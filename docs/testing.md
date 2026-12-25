@@ -177,9 +177,11 @@ bundle id (`docs/mac-ipad.md`) opened with `-localSocket $S/state/local.sock -sh
 
 `SettledLook` (a question answered in the task and in the chat) wants `python3 tools/stage-settled.py $S` before each run, the server started with `$S/bin` first in PATH (`claude-mock.py` as `claude`, the new `hegemon`), `TOWER_AGENTS=staged`; `TOWER_SHOTS`, `TOWER_RU=1`.
 
+`TaskTalk` (a task's page in every state, a talk on it, for free): `python3 tools/stage-talk.py $S [ru]` in an empty folder, its server with `$S/bin` first in PATH; `TOWER_TALK=1`, `TOWER_SHOTS`, `TOWER_RU=1` if staged with `ru`. What the agent was told is in `$S/heard.txt`.
+
 `TaskScreen/testHistory` (long entries of a task's history): `python3 tools/stage-task-history.py $S` with the scratch server stopped, `TOWER_CHAT=dddddddd-1111-4222-8333-444444444444`.
 
-`TaskScreen/testPages` shoots the pages of the tasks named in `TOWER_TASKS` ("<title>=<words on the session's card, or none>|...").
+`TaskScreen/testPages` shoots the pages of the tasks named in `TOWER_TASKS` ("<title>=<words in the heading of the agent's place, or none>|...").
 
 `RunningTask` wants hegemon's hgm-uuzmj6 running: `"go": true` in its file after `stage-tasks.py` and the sleeping `claude`. For `testEnds`
 that `claude` waits for a file, then prints one line, `{"type":"result","subtype":"success","is_error":false,"result":"ok","session_id":"s"}`, and
@@ -205,7 +207,7 @@ running; `ListSwipes` another archived project.
 looks at first); `testOlder` (`TOWER_OLD=1`) a server from before it (`git archive 153bcc8 backend`, from the root).
 `Feed` wants `python3 tools/stage-feed.py $S [tasks]` after `stage-tasks.py`; `testSeen` also `TOWER_MAC` (the computer's id) and `TOWER_SEEN` (unix ms, a while ago). `testLive`: `TOWER_LIVE`, a task added from another simulator meanwhile (its comment).
 `DoneStats` wants `python3 tools/stage-stats.py $S 45` after `stage-tasks.py`, for `testCard` also hgm-uuzmj6 running (`"go": true`, the sleeping `claude`), for `testFew` days 1 and 4 at most, for `testOlder` (`TOWER_OLD=1`) a server of `f0678d4`.
-`DictationStop` (the box after Stop, in the chat, a task's session and its page) wants `stage-tasks.py`, hgm-uuzmj6 running, the sleeping `claude`
+`DictationStop` (the box after Stop, in the chat and on a task's page) wants `stage-tasks.py`, hgm-uuzmj6 running, the sleeping `claude`
 and `TOWER_WAVS`, a folder with `short.wav`, `long.wav`, `huge.wav` (what they need is in the test). `-composerDrafts "{}"` starts the app with no unsent
 text.
 `PictureThenWords` (the mic and Send with only a picture) wants the same as `DictationStop`, but `short.wav` and `quiet.wav` (8 s of silence), and `TOWER_CHAT` a chat at rest; run `testSend` last, on its own.

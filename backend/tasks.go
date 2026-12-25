@@ -48,6 +48,9 @@ const (
 	evAsked    = "asked"    // it needs the user: the question
 	evFailed   = "failed"   // what broke
 	evAnswered = "answered" // the user's word
+	evSaid     = "said"     // the user's, in a talk: nothing is decided by it (task_talk.go)
+	evReplied  = "replied"  // the agent's answer to them, there or while at work
+	evSilent   = "silent"   // no answer came, and why
 	evMerged   = "merged"   // its commits are in the project's main branch (copies.go)
 	evJoined   = "joined"   // done in one session with others: whose, or which (together.go)
 	evDone     = "done"     // the result
@@ -420,8 +423,10 @@ func (t Todo) forApp() Todo {
 	t.Work, t.With, t.Cost = t.work(), t.withKeys(), t.cost()
 	t.Steps, t.Runs, t.Session, t.AnswerFrom = t.steps(), nil, nil, nil
 	t.Awaits, t.Next = t.linked()
-	ev := make([]TaskEvent, len(t.Events))
-	for i, e := range t.Events {
+	var events []TaskEvent
+	t.Thread, events = t.thread()
+	ev := make([]TaskEvent, len(events))
+	for i, e := range events {
 		if e.Kind == evEdited { // the whole text each time; the page shows it once
 			e.Text = ""
 		}

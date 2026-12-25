@@ -252,6 +252,7 @@ func (c *Chat) releaseTask(id string) {
 
 // roomTurnEnded: a turn in a task's conversation ended, with an error or by Stop perhaps. No lock held.
 func (c *Chat) roomTurnEnded(task, failed string, stopped bool) {
+	c.talkTurnEnded(task, failed, stopped)
 	c.mu.Lock()
 	c.taskTurnEnded(task, failed, stopped)
 	c.mu.Unlock()
@@ -845,6 +846,10 @@ func (t Todo) nameRu() string {
 	return t.name()
 }
 
+// blockedWords is what a report that asks the user has to say (the user, Dec 25: "the agent asks me something, and I don't
+// understand… I'm not in the context"). The page shows it top to bottom, the question last, so all of it has to be short.
+const blockedWords = `<a short report for someone who has forgotten this task and will read only this. In one or two sentences what it is about; what has to be decided, and why that is theirs to decide; how the options differ for them, in plain words, without names from the code; what you advise and why. Nothing else: what is done already, and where the rest of the work is, goes into a step (hegemon task step). Then, as the last paragraph, the one question they need to answer: concrete, ending with a question mark, clear also by itself, since a notification shows only that. If short answers will do, end with a list of 2 to 4 of them, each item like "- → Yes, buy it">`
+
 const autoRules = `This session does one of the user's tasks. They're done one after another by themselves, each in a session of its own, while the user is busy with something else or asleep; then they come and check. The aim is that as much as possible gets done. Nobody answers questions or permission requests here while you work.
 - Decide ordinary things yourself, the way the project's notes and code suggest, and name what you assumed in the report. No questions and no quick replies in your messages.
 - Log the main steps as you take them, a few per task, a short line each, in the user's language: hegemon task step "<what is done or found>"
@@ -854,7 +859,7 @@ hegemon task add ` + titleArg + ` <<'EOF'
 EOF
 - The task is blocked if it can't be finished without the user: it needs a purchase or anything paid, a password or access you don't have, something irreversible or public that the task doesn't ask for by itself, or a choice where a wrong guess would waste the whole work. Then first finish everything that doesn't depend on their answer. The user's standing rules hold as always.
 {links}
-- A blocked task doesn't hold up the others: the next one starts in this folder right after your report. So commit what is finished and works as usual; put unfinished work on a branch of its own (named after the task), and go back to the branch you started on, with the project working. Without git, put the unfinished files in a separate folder next to the originals, and restore the originals. Say in the report where it is. When the user answers, you go on in this same session.
+- A blocked task doesn't hold up the others: the next one starts in this folder right after your report. So commit what is finished and works as usual; put unfinished work on a branch of its own (named after the task), and go back to the branch you started on, with the project working. Without git, put the unfinished files in a separate folder next to the originals, and restore the originals. Log as a step where it is. The user may ask you something before they decide, and you answer that here; once they have decided, you go on in this same session.
 - Uncommitted changes that aren't yours stay as they are. Commit your work by itself, apart from other tasks, if the project is in git.
 - Check the result as you would with the user there. Wait for your background commands; they wake you when they end.
 - Then save to the project's notes what a later session needs and isn't there yet: the next task knows nothing of this one.
@@ -865,7 +870,7 @@ hegemon task done <<'EOF'
 EOF
 
 hegemon task blocked <<'EOF'
-<what is done already and where the rest is; then, as the last paragraph, the one question they need to answer: concrete, ending with a question mark, clear without the text above, since the app and the notification show it first, apart from the rest. If short answers will do, end with a list of 2 to 4 of them, each item like "- → Yes, buy it">
+` + blockedWords + `
 EOF
 
 Only if no other task could go on here either (the project is broken and you can't put it back into a working state), instead of these: hegemon task stop, with why on standard input in the same way. It stops the whole list.
@@ -889,8 +894,12 @@ func autoNote(t Todo, back, handed, opened bool, w *workplace, more string, own 
 	}
 	switch {
 	case t.AnswerBy != "" && t.answered():
+	case t.Reopened && t.answered() && back && t.Talked:
+		s = "You finished the task " + t.Key + ", and have just talked with the user about it here. They want more done, as you said: the message below is their words again. Do it now."
 	case t.Reopened && t.answered() && back:
 		s = "You finished this task (" + t.Key + ") in this session, and the user has something to add: the message below."
+	case t.answered() && back && t.Talked:
+		s = "You have just talked with the user here about the task " + t.Key + ", and as you said, they have decided: the message below is their words again. Go on with it from where it stopped."
 	case t.answered() && back:
 		s = "The message below is the user's answer to what you asked here about the task " + t.Key
 		if t.Asked != "" {
@@ -969,7 +978,7 @@ func (t Todo) waited() bool {
 
 // userNote goes with what the user writes into a task's conversation while Claude is at it.
 const userNote = `<hegemon-note>
-The user writes this while you work on the task: take it into account and go on. You can answer them in your messages. The task still ends with ` + "`hegemon task done`" + ` or ` + "`hegemon task blocked`" + `.
+The user writes this while you work on the task: take it into account and go on. If they ask something, answer that first, in one message of its own, short and plain: they read it on the task's page. The task still ends with ` + "`hegemon task done`" + ` or ` + "`hegemon task blocked`" + `.
 </hegemon-note>`
 
 // agentNote is userNote for what another agent says to it.
@@ -1030,6 +1039,7 @@ func autoLoop() {
 			}
 			c.compactIfDue()
 			c.tellNews()
+			c.watchTalks()
 		}
 		go stepLinks()
 		keepAwake()

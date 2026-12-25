@@ -434,8 +434,8 @@
   - The question has to be seen (the user, Dec 24: three tasks waited and it wasn't clear for what, nor how to answer). The report was
     cut at 1000 characters, and the question with its answers is at its end. Now `maxReport` is 12000 and `clipReport` cuts the middle;
     cards, the history, the push and the note to the project's chat take `theQuestion` (the last paragraph). `hegemon task blocked` without
-    a clear question at the end is refused, with why (`asksClearly`). On the page the question and its answers come first, with a line on how to
-    answer (`task.how`), then the report. Reports cut before this stay cut: the whole one is in the task's session.
+    a clear question at the end is refused, with why (`asksClearly`). On the page the report is read from top to bottom,
+    the question with its answers last (until hgm-x46w4m they came first: "I read it and don't understand what it's about"). Reports cut before this stay cut: the whole one is in the task's session.
     `TestBlockedQuestion`, `TaskScreen/testQuestion`.
   - A push for each (`notifyTask`): done without a sound, needs you, the queue stopped or waiting; switches in the settings. A tap
     opens the task over what's on the screen (`TaskOver.show`; tried with `simctl push`). Not tried: a real push and its tap; a merge from a branch by real Claude.
@@ -552,7 +552,7 @@
     `lastAttached`) and says so to the chat's agent. Once per message: a second answer to the task from the same message goes without them (`Todo.AnswerFrom`). Such a secret is
     the chat message's: the session gets its ID, and deleting the task before the answer went leaves it (`todoExtra.Lent`). Chats already going hear of it by `promptRev` 20
     (`answerNote`). `TestAnswerFromChat`.
-  - A page's box (`draftID: "task:<id>"`) answers one that needs the user, talks to a running one, adds more to a finished one. A new
+  - A page's box (`draftID: "task:<id>"`) talks to the task's agent, whatever the state ("A talk on the task's page", below). A new
     one has Change in its place, no box.
   - A tap or a drag on a task's page puts the keyboard away (`.interactively` never did: the box follows the keyboard itself). A lifted row
     is drawn by its own shape (`.contentShape(.dragPreview, ...)`). Don't fix the page's content to the screen's height
@@ -601,8 +601,23 @@
     badge with an icon, in the edge's color, on a flat `Theme.raised` card (the color also washed in from the edge as a gradient until Dec 24, the user had it removed): Open link blue, In progress and Done mint (Done paler, with a check), Needs you
     pink. One place, `Todo.Status.color`, also for section titles and Today's counts. A new task is always "Open"; what it
     waits for ("starts next", "you start it", "after the one before") is in the quiet text beside the badge.
-  - The page: the card's head larger, the text as plain text, only to read, the
-    history (`TaskHistory`, from `events`), all else in the ••• menu. No big Start: it took all the attention.
+  - The page (`TaskDetails`, `TaskPage.swift`; hgm-x46w4m, Dec 25: "in one place there's now the task's text, now the agent's words, and I can't tell whose they are"): the same parts in the same order in every state.
+    1. The card's head larger: title, state, number.
+    2. What was asked for, with no label. Always here and never in place of anything. Whole till the agent has written something, then folded.
+    3. The agent's place (`place`), under a line, with a heading in the state's color (`placeName`: Not started yet, How it's going, Question, What went wrong, Result) and who writes. What it says is read from top to bottom, its question and the answers
+       last: don't pull the question out of the text. Then what was said about it. That it asks is seen at once from the state and the heading; "To the question" over the box leads there while it's out of sight.
+    4. Who does it, tasks of the same session, links, commits, the history. All else is in the ••• menu. No big Start: it took all the attention.
+    - `Folded`: one rule for all long texts on the page: 4 lines and "Show all", only where at least 8 are (as much is hidden as is shown). The history folded 12 lines to 9, and "Show all" opened next to nothing.
+    - A card in a list or a chat: the title, the state and one line of what matters now with its name (Question, Result, Now). A new one has no line: its text there looked like the agent's words.
+    - `TaskTalk/testStates`, staged by `tools/stage-talk.py`.
+  - A talk on the task's page (`backend/task_talk.go`; the user, Dec 25: "I want to ask before I answer"). A tapped answer is the decision, the task goes on and the page closes. What's written in the box is a talk (`saytodo`, API 6): the task stays in "needs you" with its question and
+    buttons, its agent answers on the page. No switch between the two: the agent tells from the words, and says "they have decided" by `hegemon task go`; when in doubt it answers and goes on waiting. `hegemon task blocked` in a talk puts a new question in place of the old one.
+    - It doesn't wait for the queue nor count among the tasks at once. The session is opened read-only in the project's folder (`settleIn`), so nothing changes until it's decided; `done`, `step` and the like are refused. A session that's doing another task takes the words as they come.
+    - A finished task is talked to the same way: a question is answered, more work reopens it.
+    - Kept in `Todo.Talking` (a restart sends the words again, twice at most) and in the events `said`, `replied`, `silent`; the app gets the last report and what came after it as `thread`.
+    - A reply is a quiet notification of its own, not "needs you" again. The project's chat hears of a talk only when the question changed or it was decided: a talk is not an answer.
+    - With an older server the box answers as before.
+    - `TestTalk*`, `TestReplyAtWork`, `TaskTalk/testTalk` (UI), probe `talk` (`docs/parity.md`).
   - One way to open a task from anywhere (`Views/TaskOver.swift`; the user, Dec 24: from the main screen Back fell out into the project's
     chat, "make the task a separate screen"): its page alone, over the place where it was tapped, so Back, a swipe from the left edge, an
     answer or Delete lead there. Today, all projects' tasks (at the same scroll), a chat's card, a key in a text, a notification. Only
@@ -619,14 +634,10 @@
     the user picked sections, not commits as lines of the history): `work` in the app's task, made from `runs`: commits by repository
     (its name only if it isn't the folder itself), those left on a branch apart ("Unfinished", "Not merged" once done), the time of all runs.
     A branch counts if it was made or moved during the run, or was unfinished after the one before, and HEAD doesn't have it.
-  - "Session" is a card right under the page's head (`SessionRow`; the user, Dec 24: an icon, whether it's going or finished, and higher,
-    to get to it fast; it was a gray line under the text, a long one hid it). An icon and the state in the state's color: Claude is
-    working (with the beacon), Waits for the limit, Waits for background work, Waits for your answer, Stopped, Finished, Goes on in its
-    turn; the time beside it is of this go while it runs, of all of them after. Not there before the first go. The task's Auto is a
-    card of the same look (`pageCard`). In the history a dot on a line for each event: Claude's mint, a question or failure pink, the
-    user's blue. No gradients and no big buttons, both turned down before. `TaskScreen/testPages`.
-  - It opens the task's room as a chat, live, with a box also while Claude works. Old tasks without a room show their part of
-    the project's chat (`GET /api/chats/:id/session?todo=`; found by the session named in each `fresh` item).
+  - The session is "Full log" at the right of the agent's heading (`task.session`), seen without scrolling. It was a gray line under the text (a long one hid it), then a card under the head (`SessionRow`), whose words the heading says now.
+    Not there before the first go. In the history a dot on a line for each event: Claude's mint, a question or failure pink, the user's blue. No gradients and no big buttons, both turned down before. `TaskScreen/testPages`.
+  - It opens the task's room as a chat, live, only to read: "Write to Claude" at its end leads to the task's page. It had a box too until hgm-x46w4m: two places to write to one agent, and the answer to be looked for in both.
+    Old tasks without a room show their part of the project's chat (`GET /api/chats/:id/session?todo=`; found by the session named in each `fresh` item).
     `TaskScreen/testSession`, staged by `tools/stage-task-page.py`.
 - The task store (`backend/tasks.go`; the user asked, Dec 23, step 1 of the plan's "Next"): a task belongs to its project
   (`folderKey`: `hegemon`, `idea/<name>`, "" for Planning), one file each in `<state>/tasks/<key>.json`, kept with its whole
@@ -638,7 +649,7 @@
   - On the task's page a tap on its number copies it, with "Copied" over it as for `inline code` (the user, Dec 24; `CopiedKey`, `TaskScreen/testKey`).
   - Timeline (`events`): added (by `claude`, or `talk`), edited, started, step, asked, failed, answered, done, reopened, chat.
     Entries are kept and sent whole, up to `maxEntry` (2000 characters; steps were cut at 300 until Dec 25, and older ones stay cut); cards get the last step
-    at 300. The page shows them whole (the user: "it's interesting to read"), one over 12 lines folded to 9 with "Show all" (`HistoryText`). `TestLongStep`, `TaskScreen/testHistory`.
+    at 300. The page shows them whole (the user: "it's interesting to read"), a long one folded (`Folded`, the rule is at "The page"). `TestLongStep`, `TaskScreen/testHistory`.
   - Runs (`runs`): each go at the task, its session, how it ended, and per git repository in the folder (the folder itself,
     or up to two levels down: `findRepos`) the branch, HEAD at the start and the commits since. `blocked` is refused while any
     of them is on another branch than it began on (`offBranch`). None without git.

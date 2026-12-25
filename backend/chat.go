@@ -229,7 +229,8 @@ type Chat struct {
 	subs  map[*subscriber]struct{}
 	proc  *claudeProc
 
-	opening string // the task whose conversation is being got ready for work (openPlace)
+	awaiting []talkSay // messages of the user's to a session at work, and the tasks they're about: the next words answer them (task_talk.go)
+	opening  string    // the task whose conversation is being got ready for work (openPlace)
 
 	// stream parsing
 	blocks       map[int]string // content block index → item id, for the message being streamed
@@ -587,6 +588,9 @@ func (c *Chat) put(it *Item) {
 	}
 	if it.Kind == "text" && it.State == "done" && strings.Contains(it.Text, "![") {
 		go keepAnswerPictures(c.meta.ID, it.ID, it.Text, c.projectDir())
+	}
+	if len(c.awaiting) > 0 {
+		c.replied(it)
 	}
 	if it.Kind != "tool" || it.Parent == "" {
 		listChanged()

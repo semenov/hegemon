@@ -50,7 +50,7 @@ final class TaskBack: XCTestCase {
         line.tap()
         onPage("today-session")
         app.buttons["task.session"].tap()
-        XCTAssertTrue(app.textFields["composer.field.session"].waitForExistence(timeout: 8), "no session")
+        XCTAssertTrue(app.buttons["session.write"].waitForExistence(timeout: 8), "no session")
         sleep(1)
         Tasks.back(app)
         XCTAssertTrue(app.buttons["task.session"].isHittable, "Back from the session isn't the page")

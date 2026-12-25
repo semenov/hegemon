@@ -98,7 +98,7 @@ final class PictureThenWords: XCTestCase {
         checkEdge("dropped")
     }
 
-    /// The same box in a task's session (it works: the mic was beside Stop and stays there) and on its page.
+    /// The same box on a task's page.
     func testTask() {
         app.launchArguments = ["-demoAttach", "YES", "-composerDrafts", "{}"]
         app.launch()
@@ -106,12 +106,7 @@ final class PictureThenWords: XCTestCase {
         XCTAssertTrue(line.waitForExistence(timeout: 20))
         sleep(1)
         line.tap()
-        suffix = ".session"
-        XCTAssertTrue(field.waitForExistence(timeout: 10))
-        XCTAssertTrue(picture.waitForExistence(timeout: 10))
-        sleep(2)
-        shot("7-session")
-        XCTAssertGreaterThan(send.frame.minX, mic.frame.maxX)
+        XCTAssertTrue(app.buttons["session.title"].firstMatch.waitForExistence(timeout: 10))
         app.buttons["session.title"].firstMatch.tap()
         suffix = ".task"
         XCTAssertTrue(field.waitForExistence(timeout: 10))

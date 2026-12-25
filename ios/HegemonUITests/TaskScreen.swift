@@ -96,7 +96,7 @@ final class TaskScreen: XCTestCase {
         Tasks.shot(app, "menu")
     }
 
-    /// A task that needs the user: the question with its answers on top, over the report, and how to answer.
+    /// A task that needs the user: the question with its answers and how to answer.
     /// TOWER_CHAT=<a chat whose one open task asks, with replies>.
     func testQuestion() throws {
         guard let chat = ProcessInfo.processInfo.environment["TOWER_CHAT"] else { throw XCTSkip("TOWER_CHAT not set") }
@@ -112,7 +112,8 @@ final class TaskScreen: XCTestCase {
         let how = app.staticTexts["task.how"], reply = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'reply.'")).firstMatch
         XCTAssertTrue(how.waitForExistence(timeout: 5))
         sleep(1)
-        XCTAssertTrue(reply.isHittable && how.isHittable, "not on the first screen")
+        if !reply.isHittable || !how.isHittable { app.buttons["task.toQuestion"].firstMatch.tap(); sleep(1) }
+        XCTAssertTrue(reply.isHittable && how.isHittable, "can't be got to")
         XCTAssertTrue(app.textFields["composer.field.task"].isHittable, "no box to answer in")
         Tasks.shot(app, "question")
     }
@@ -214,7 +215,7 @@ final class TaskScreen: XCTestCase {
                 XCTAssertFalse(session.exists, "a session before it began")
             } else {
                 XCTAssertTrue(session.isHittable, "the session isn't seen at once: " + parts[0])
-                XCTAssertTrue(session.label.contains(parts[1]), session.label)
+                XCTAssertTrue(app.staticTexts["task.place"].firstMatch.label.contains(parts[1]), parts[0])
             }
             Tasks.shot(app, "pages-\(chat.prefix(1))\(i)-top")
             for _ in 0..<4 { app.swipeUp(velocity: .fast) }
@@ -224,7 +225,7 @@ final class TaskScreen: XCTestCase {
         }
     }
 
-    /// The history's entries are whole; one over a dozen lines is folded, and a tap opens it.
+    /// The history's entries are whole; one of eight lines or more is folded to four, and a tap opens it.
     /// TOWER_CHAT=<the chat of tools/stage-task-history.py>.
     func testHistory() throws {
         guard let chat = ProcessInfo.processInfo.environment["TOWER_CHAT"] else { throw XCTSkip("TOWER_CHAT not set") }
@@ -285,16 +286,20 @@ final class TaskScreen: XCTestCase {
         sleep(1)
         Tasks.shot(app, "page-\(chat.prefix(1))")
         row.tap()
-        let field = app.textFields["composer.field.session"]
+        let field = app.buttons["session.write"]
         XCTAssertTrue(field.waitForExistence(timeout: 8))
         sleep(2)
         Tasks.shot(app, "session-\(chat.prefix(1))")
         let other = app.staticTexts["Something else entirely"] // in the chat below, which is still there
         XCTAssertFalse(other.exists && other.isHittable, "the chat's other work shows")
         guard let words = env["TOWER_WRITE"], let expect = env["TOWER_EXPECT"] else { return }
-        field.tap()
+        field.tap() // to the page: what's said to the agent is written there, and answered
+        let box = app.textFields["composer.field.task"].firstMatch
+        XCTAssertTrue(box.waitForExistence(timeout: 5))
+        sleep(1)
+        box.tap()
         app.typeText(words)
-        app.buttons["composer.send.session"].tap()
+        app.buttons["composer.send.task"].tap()
         sleep(3)
         Tasks.shot(app, "session-live")
         let said = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", expect)).firstMatch

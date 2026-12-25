@@ -123,6 +123,9 @@ func (c *Chat) forgetDone(i int) {
 // project's chat about any of them (chatCommand).
 func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 	how := req.To
+	if answer, err, ours := c.talkCommand(r, how, req); ours {
+		return answer, err
+	}
 	switch how {
 	case "skip": // sessions started before there was "blocked"
 		how = "blocked"
@@ -167,7 +170,7 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 		}
 		return c.landTask(id)
 	default:
-		return "", errors.New("in a task's own session there are only take, leave, merge, land, done, blocked, stop, step, add, show, list, and for other projects ask, need, wait, answer, drop and agreed")
+		return "", errors.New("in a task's own session there are only go, take, leave, merge, land, done, blocked, stop, step, add, show, list, and for other projects ask, need, wait, answer, drop and agreed")
 	}
 	r.mu.Lock()
 	id, bg := r.meta.Task, len(r.state.Background)
@@ -231,7 +234,7 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 	}
 	if how == "blocked" {
 		if !asksClearly(req.Text) {
-			return "", errors.New("the user sees no question to answer. End the report with one concrete question, a short paragraph of its own with a question mark, clear without the rest of the text; after it, if short answers will do, only the list of them (- → ...)")
+			return "", errors.New(noQuestion)
 		}
 	}
 	if how == "blocked" || how == "wait" {
@@ -571,6 +574,9 @@ func (c *Chat) notifyTask(how string, t Todo, text, textRu string) {
 	case "blocked":
 		n.Title, n.TitleRu = c.name()+" needs you", c.nameRu()+": нужны вы"
 		n.Body, n.BodyRu = t.name()+"\n"+pushPreview(theQuestion(text)), t.nameRu()+"\n"+pushPreview(theQuestion(textRu))
+	case "reply": // the agent's own words, not "needs you" once more
+		n.Title, n.TitleRu, n.Quiet = c.name()+": answer", c.nameRu()+": ответ", true
+		n.Body, n.BodyRu = t.name()+"\n"+pushPreview(text), t.nameRu()+"\n"+pushPreview(textRu)
 	case "wait":
 		n.Title, n.TitleRu = c.name()+": the tasks wait", c.nameRu()+": задачи ждут"
 		n.Body, n.BodyRu = pushPreview(text), pushPreview(textRu)
@@ -590,7 +596,8 @@ const taskUsage = `usage, the text on standard input:
   in the project's chat: hegemon task show <task>; hegemon task edit <task> [--title "<title>"], the whole new text;
     hegemon task model <task> <who>, or --as-chat: who does it from now on, nothing on standard input;
     hegemon task answer <task>; hegemon task start <task>
-  in a task's own session: hegemon task done, blocked or stop [<task>]; hegemon task step [<task>] "<text>";
+  in a task's own session: hegemon task go [<task>], in a talk with the user, once they have decided;
+    hegemon task done, blocked or stop [<task>]; hegemon task step [<task>] "<text>";
     hegemon task take <task>..., before the work begins, to do others along with it; hegemon task leave <task>;
     in a copy of the project: hegemon task merge, then hegemon task land;
     other projects: hegemon task ask [<project>]; hegemon task need <project> --title "<title>" [--read-only]; hegemon task wait [<task>];
@@ -633,6 +640,8 @@ func cmdTask(args []string) error {
 		r.Key, r.Text, stdin = strings.ToLower(args[0]), strings.Join(args[1:], " "), false
 	case r.To == "take" && len(args) > 0:
 		r.Key, stdin = strings.Join(args, " "), false
+	case r.To == "go" && len(args) < 2:
+		r.Key, stdin = strings.Join(args, ""), false
 	case (r.To == "leave" || r.To == "drop" || r.To == "wait") && len(args) == 1:
 		r.Key, stdin = args[0], false
 	case (r.To == "done" || r.To == "blocked" || r.To == "stop") && len(args) == 1:
@@ -714,7 +723,7 @@ func cmdTask(args []string) error {
 				return errors.New(taskUsage)
 			}
 		}
-	case len(args) > 0 || r.To == "drop" || r.To == "take" || r.To == "leave" || r.To == "step" || r.To == "start" || r.To == "answer" || r.To == "show" || r.To == "edit" || r.To == "model":
+	case len(args) > 0 || r.To == "drop" || r.To == "take" || r.To == "leave" || r.To == "go" || r.To == "step" || r.To == "start" || r.To == "answer" || r.To == "show" || r.To == "edit" || r.To == "model":
 		return errors.New(taskUsage)
 	}
 	if stdin {
@@ -786,7 +795,10 @@ func (t Todo) short() Todo {
 	t.Steps = t.steps() // the last one: what it's at
 	t.Steps = t.Steps[max(0, len(t.Steps)-1):]
 	t.Events, t.Runs, t.Session, t.Brief, t.Thumb, t.Asked = nil, nil, nil, "", "", ""
-	t.Work = nil
+	t.Work, t.Thread = nil, nil
+	if t.Talking != nil {
+		t.Talking = &TaskTalk{At: t.Talking.At}
+	}
 	if t.Awaits == nil && t.Next == nil {
 		t.Awaits, t.Next = t.linked()
 	}
