@@ -195,7 +195,7 @@ struct TaskMeta: View {
         if task.status == .new, let who = Engine(by: task.by)?.name {
             parts.append(tr("by \(who)", "от \(who)"))
         } else if task.status == .new, task.by == "script" {
-            parts.append(tr("from a program", "от программы"))
+            parts.append(tr("script", "скрипт"))
         }
         return parts.joined(separator: " · ")
     }
