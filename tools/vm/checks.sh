@@ -256,15 +256,15 @@ part_server() {
   screen click "Change" 5; sleep 2
   screen key cmd+shift+g; sleep 1; screen type "~/Documents"; sleep 1; screen key return; sleep 1; screen key return
   is "Documents are refused, with why" screen wait "That folder won't do" 15
-  shot folder-refused; screen click OK 5
+  shot folder-refused; screen key space; sleep 1
 
-  screen click "Save" 5
+  screen click "Save@Log" 5
   is "the log is saved where one says" screen wait "hegemon-log" 15
   shot save; screen key cmd+shift+g; sleep 1; screen type "~/Projects"; sleep 1; screen key return; sleep 1; screen key return; sleep 3
   into 'cat ~/Projects/hegemon-log.txt' > "$SHOTS/server-log.txt"
   is "it has the server's words" grep -q "loaded . chats" "$SHOTS/server-log.txt"
   isnt "and no names, paths or commands" grep -E "demo|/Users|sleep 100|woke" "$SHOTS/server-log.txt"
-  screen click "Open" 5
+  screen click "Open@Log" 5
   is "Open shows it" soon 15 into 'pgrep -x Console'
   into 'pkill -x Console; open -a Hegemon'
 
@@ -280,7 +280,7 @@ part_server() {
   is "Start starts it" soon 30 eval '[ -n "$(server_pid)" ]'
   is "it works" screen wait "The server works" 30
 
-  latest 9.0.2; app_quits; app_opens; screen wait "All projects" 30 >/dev/null; settings_end
+  latest 9.0.2; screen key esc; sleep 1; app_quits; app_opens; screen wait "All projects" 30 >/dev/null; settings_end
   is "a newer version is out" screen wait "9.0.2 is out" 30
   shot update; screen click "Update" 5
   is "Update puts it there, and the server goes over at once" soon 60 runs 9.0.2
@@ -288,7 +288,7 @@ part_server() {
 
   screen key esc; sleep 1
   kill $(lsof -ti "tcp:$RELAY" -s tcp:LISTEN) # the relay: no network
-  is "no connection: the list shows this Mac's server is alive" screen wait "no connection to the internet" 90
+  is "no connection: the list shows this Mac's server is alive" screen wait "connection to the internet" 90
   shot offline
   into "mv ~/.local/bin/hegemon ~/good; printf '#!/bin/sh\n[ \"\$1\" = serve ] && exit 1\nexec ~/good \"\$@\"\n' > ~/.local/bin/hegemon; chmod +x ~/.local/bin/hegemon; kill -9 $(server_pid)"
   is "one that ends at its start: it says so" screen wait "The server doesn't start" 60

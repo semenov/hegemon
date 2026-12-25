@@ -25,7 +25,9 @@ struct OfflineNote: View {
         VStack(alignment: .leading, spacing: 5) {
             VStack(alignment: .leading, spacing: 5) {
                 Text(trouble.title(name)).font(.ui(15.5, .semibold)).foregroundStyle(Theme.text)
-                Text(LocalizedStringKey(trouble.advice)).font(.ui(14)).foregroundStyle(Theme.muted).lineSpacing(2)
+                if !here || trouble == .removed { // "check that it's on" isn't for the Mac one sits at: its row below says what's wrong
+                    Text(LocalizedStringKey(trouble.advice)).font(.ui(14)).foregroundStyle(Theme.muted).lineSpacing(2)
+                }
             }
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)
