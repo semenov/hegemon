@@ -190,6 +190,10 @@ func serveLocal(path string) {
 			if json.NewDecoder(io.LimitReader(conn, 1<<20)).Decode(&r) != nil {
 				return
 			}
+			if r.Cmd == "pair" { // not in handleLocal: agents ask that by mail too
+				json.NewEncoder(conn).Encode(pairLocal(conn))
+				return
+			}
 			json.NewEncoder(conn).Encode(answerLocal(r))
 		}()
 	}
@@ -221,10 +225,6 @@ func handleLocal(r localRequest) (string, error) {
 			return "", err
 		}
 		return "✓ " + b.dir, nil
-	}
-	if r.Cmd == "pair" { // the app on this very computer ties itself: whoever reads this socket is the user already
-		p, err := newPairing(false)
-		return p.Link, err
 	}
 	c := getChat(r.Chat)
 	if c == nil {

@@ -70,6 +70,7 @@ Block, so the user is asked first:
 - deleting, moving or overwriting things outside the project folder, or most of the project (rm -rf on it)
 - git push, force operations, rewriting history, deleting branches, changing remotes
 - sudo, system settings, launchctl, systemctl, crontab, killing processes unrelated to the project, installing software system-wide (brew install, apt install, npm -g, pip outside a venv)
+- connecting a device to Hegemon or taking one off (hegemon pair, hegemon devices), and reading or changing the app's own files (the hegemon folder with identity.json, pairing.json and devices.json)
 - paying for things, creating cloud resources, deploying, sending messages or email
 - anything you can't tell is safe on these counts
 

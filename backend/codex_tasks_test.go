@@ -276,22 +276,28 @@ func TestTaskChangesEngine(t *testing.T) {
 func TestMail(t *testing.T) {
 	focusSetup(t)
 	addChat("aaaaaaaa-2222-4333-8444-555555555555", "one")
-	os.MkdirAll(mailDir(), 0o700)
-	stop := make(chan bool)
+	os.MkdirAll(stateDir, 0o755)
+	box := &mailbox{dir: mailDir}
+	if err := box.open(); err != nil {
+		t.Fatal(err)
+	}
+	stop, ended := make(chan bool), make(chan bool)
 	go func() {
+		defer close(ended)
 		for {
 			select {
 			case <-stop:
 				return
 			case <-time.After(10 * time.Millisecond):
-				list, _ := filepath.Glob(filepath.Join(mailDir(), "*.ask"))
-				for _, f := range list {
-					readMail(strings.TrimSuffix(f, ".ask"))
+				if box.open() == nil {
+					for _, n := range box.names(".ask") {
+						readMail(box.root, strings.TrimSuffix(n, ".ask"))
+					}
 				}
 			}
 		}
 	}()
-	defer close(stop)
+	defer func() { close(stop); <-ended }()
 	a, err := askByMail(mailDir(), localRequest{Cmd: "projects"})
 	if err != nil || !strings.Contains(a.Out, "one") {
 		t.Errorf("%+v %v", a, err)
@@ -305,6 +311,19 @@ func TestMail(t *testing.T) {
 	time.Sleep(100 * time.Millisecond)
 	if _, err := os.Stat(filepath.Join(mailDir(), "ask-link.answer")); err == nil {
 		t.Error("a link was followed")
+	}
+	// The app's link isn't given here, whoever asks.
+	if a, err := askByMail(mailDir(), localRequest{Cmd: "pair"}); err != nil || a.Out != "" || a.Error == "" {
+		t.Errorf("a link by mail: %+v %v", a, err)
+	}
+	if _, err := os.Stat(pairingPath()); err == nil {
+		t.Error("a pairing was made")
+	}
+	// The folder is cleaned away: made anew.
+	os.RemoveAll(mailDir())
+	time.Sleep(50 * time.Millisecond)
+	if _, err := askByMail(mailDir(), localRequest{Cmd: "projects"}); err != nil {
+		t.Error(err)
 	}
 }
 

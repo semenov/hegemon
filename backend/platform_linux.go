@@ -14,12 +14,14 @@ import (
 	"image/jpeg"
 	_ "image/png"
 	"log"
+	"net"
 	"net/url"
 	"os"
 	"os/exec"
 	"os/user"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -451,12 +453,25 @@ func trySandbox() error {
 // sandboxed is the command run so that it can write nothing in these folders, given by their real paths: it sees the
 // whole system as it is, with them mounted read-only. Landlock wouldn't do: it can only allow folders, and a new file right in
 // the home folder, which Claude Code makes, can't be allowed without allowing all that's in it.
+// The keys (keyFiles) aren't there for it: our state folder is an empty one with all the rest put back. Not each key covered by itself:
+// the server puts those files in place anew, and the cover would go with the old one.
 func sandboxed(dirs []string, bin string, args []string) (string, []string, error) {
 	bwrap, err := exec.LookPath("bwrap")
 	if err != nil {
 		return "", nil, errors.New("bubblewrap isn't installed")
 	}
 	a := []string{"--dev-bind", "/", "/", "--die-with-parent"}
+	state := realPath(stateDir)
+	if list, err := os.ReadDir(state); err == nil {
+		a = append(a, "--tmpfs", state)
+		keys := keyFiles()
+		for _, e := range list {
+			p := filepath.Join(state, e.Name())
+			if key := slices.ContainsFunc(keys, func(k string) bool { return p == k || p == k+".tmp" }); !key && e.Type()&os.ModeSymlink == 0 {
+				a = append(a, "--bind-try", p, p)
+			}
+		}
+	}
 	for _, d := range dirs {
 		if err := os.MkdirAll(d, 0o755); err != nil { // the copies' folder, before the first one: it can't be closed later
 			return "", nil, err
@@ -465,6 +480,9 @@ func sandboxed(dirs []string, bin string, args []string) (string, []string, erro
 	}
 	return bwrap, append(append(a, "--", bin), args...), nil
 }
+
+// askedByApp: there's no app here to ask for a link on the socket (keys_closed.go).
+func askedByApp(net.Conn) error { return errors.New("there's no app on this " + computer) }
 
 // ---- the service: systemd's, of the user's own ----
 

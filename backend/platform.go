@@ -21,7 +21,8 @@ import (
 //	moveToTrash, trashPlace, stayAwake, toJPEG   small services
 //	gitThere, gitInstall                         whether git is there, and how to get it
 //	copyTree, processEnvs, codePrint             files and processes
-//	trySandbox, sandboxed                        a program that can't write in some folders
+//	trySandbox, sandboxed                        a program that can't write in some folders, nor see the keys
+//	askedByApp                                   who is at the other end of the local socket (keys_closed.go)
 //	serviceReady, installService,
 //	uninstallService, ownService,
 //	serviceJob, registerService, servicesNaming,

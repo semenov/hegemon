@@ -1,6 +1,8 @@
 package main
 
 import (
+	"cmp"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,6 +14,7 @@ import (
 	"slices"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"time"
 )
 
@@ -235,22 +238,33 @@ func isDir(p string) bool {
 	return err == nil && st.IsDir()
 }
 
-const cxReadProfile = "hegemon-read"
+const cxWorkProfile, cxReadProfile = "hegemon-work", "hegemon-read"
 
-// cxReadOnly changes a thread's settings to those of a task that changes nothing. Caller holds c.mu.
-func (c *Chat) cxReadOnly(p, cfg map[string]any) {
-	files := map[string]string{":tmpdir": "write", "/tmp": "write", realPath(secretsDir()): "write", realPath(mailDir()): "write"}
+// cxAccess is what the thread's sandbox lets it do: write in the project and where tools need to, or, for a task that changes
+// nothing, not in the project. A profile of ours for both: Codex's "workspace-write" can't close a file for reading, and with the
+// network open a thread could have sent the computer's keys anywhere. Caller holds c.mu.
+func (c *Chat) cxAccess(p, cfg map[string]any) {
+	// `hegemon secret` names the user's secrets there; the other commands may ask the server by mail.
+	files := map[string]string{realPath(secretsDir()): "write", realPath(mailDir()): "write"}
 	for _, d := range cxCaches() {
 		files[d] = "write"
 	}
-	// Named, as the project may itself be in one of those: the narrower rule wins.
-	files[realPath(c.projectDir())], files[realPath(copiesRoot())] = "read", "read"
-	cfg["permissions"] = map[string]any{cxReadProfile: map[string]any{
-		"extends": ":read-only", "filesystem": files, "network": map[string]any{"enabled": true}}}
-	delete(cfg, "sandbox_workspace_write.writable_roots")
-	delete(cfg, "sandbox_workspace_write.network_access")
-	delete(p, "sandbox")
-	p["permissions"], p["approvalPolicy"] = cxReadProfile, "never"
+	name, from := cxWorkProfile, ":workspace"
+	if c.isRoom() && c.meta.ReadOnly {
+		name, from = cxReadProfile, ":read-only"
+		files[":tmpdir"], files["/tmp"] = "write", "write"
+		// Named, as the project may itself be in one of those: the narrower rule wins.
+		files[realPath(c.projectDir())], files[realPath(copiesRoot())] = "read", "read"
+		p["approvalPolicy"] = "never"
+	} else {
+		files[realPath(locksDir())] = "write"
+	}
+	for _, f := range keyFiles() {
+		files[f] = "deny"
+	}
+	cfg["permissions"] = map[string]any{name: map[string]any{
+		"extends": from, "filesystem": files, "network": map[string]any{"enabled": true}}} // the network as Claude has it (the user, Dec 24: first for tasks, then for chats too)
+	p["permissions"] = name
 }
 
 // cxRules is a task's rules for Codex: they're written for Claude Code, which a background command wakes.
@@ -316,6 +330,9 @@ func mailDir() string { return filepath.Join(stateDir, "mail") }
 const mailWait = time.Minute
 
 func askByMail(dir string, r localRequest) (a localReply, err error) {
+	if err := ownFolder(dir); err != nil { // else whoever made it reads this, and answers
+		return a, err
+	}
 	f, err := os.CreateTemp(dir, "ask-*.tmp")
 	if err != nil {
 		return a, err
@@ -342,14 +359,74 @@ func askByMail(dir string, r localRequest) (a localReply, err error) {
 	return a, errors.New("no answer in a minute")
 }
 
+// A mailbox is such a folder. What's in the sandbox writes there too, and can put links or whole folders in place of ours, so all
+// goes by the folder as it was opened and never out of it: an answer written by its path went wherever a link led, outside the
+// sandbox (the audit, Dec 25).
+type mailbox struct {
+	dir  func() string
+	root *os.Root
+}
+
+// open has the folder itself open, made anew if it's gone: /tmp gets cleaned.
+func (b *mailbox) open() error {
+	dir := b.dir()
+	at, err := os.Lstat(dir)
+	if err == nil && b.root != nil {
+		if had, e := b.root.Stat("."); e == nil && os.SameFile(at, had) {
+			return nil
+		}
+	}
+	if b.root != nil {
+		b.root.Close()
+		b.root = nil
+	}
+	if err := ownFolder(dir); err != nil {
+		return err
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return err
+	}
+	at, err = os.Lstat(dir)
+	if had, e := root.Stat("."); err != nil || e != nil || !os.SameFile(at, had) {
+		root.Close()
+		return errors.New(dir + " was changed for another")
+	}
+	b.root = root
+	return nil
+}
+
+// names are the letters there that end in one of these.
+func (b *mailbox) names(ends ...string) []string {
+	d, err := b.root.Open(".")
+	if err != nil {
+		return nil
+	}
+	defer d.Close()
+	list, _ := d.Readdirnames(-1)
+	return slices.DeleteFunc(list, func(n string) bool {
+		return !strings.HasPrefix(n, "ask-") || !slices.ContainsFunc(ends, func(end string) bool { return strings.HasSuffix(n, end) })
+	})
+}
+
 // serveMail answers them while Codex or Antigravity runs: nothing else asks this way.
 func serveMail() {
-	dirs := []string{mailDir(), agMailDir()}
-	for _, dir := range dirs {
-		os.MkdirAll(dir, 0o700)
-		old, _ := filepath.Glob(filepath.Join(dir, "ask-*"))
-		for _, f := range old { // the last server's
-			os.Remove(f)
+	os.MkdirAll(stateDir, 0o755)
+	boxes := []*mailbox{{dir: mailDir}, {dir: agMailDir}}
+	said := map[*mailbox]string{}
+	open := func(b *mailbox) bool {
+		err := b.open()
+		if err != nil && said[b] != err.Error() {
+			said[b] = err.Error()
+			log.Printf("mail: %v", err)
+		}
+		return err == nil
+	}
+	for _, b := range boxes {
+		if open(b) {
+			for _, n := range b.names("") { // the last server's
+				b.root.Remove(n)
+			}
 		}
 	}
 	for {
@@ -358,41 +435,70 @@ func serveMail() {
 			time.Sleep(time.Second)
 			continue
 		}
-		for _, dir := range dirs {
-			list, _ := os.ReadDir(dir)
-			for _, e := range list {
-				if name, ok := strings.CutSuffix(e.Name(), ".ask"); ok {
-					readMail(filepath.Join(dir, name))
+		for _, b := range boxes {
+			if open(b) {
+				for _, n := range b.names(".ask") {
+					readMail(b.root, strings.TrimSuffix(n, ".ask"))
 				}
 			}
 		}
 	}
 }
 
-func readMail(name string) {
-	st, err := os.Lstat(name + ".ask")
-	if err != nil {
-		return
-	}
+func readMail(box *os.Root, name string) {
+	data, err := readLetter(box, name+".ask")
+	box.Remove(name + ".ask")
 	var r localRequest
-	err = errors.New("not a plain file")
-	if st.Mode().IsRegular() && st.Size() <= 1<<20 { // what's in the sandbox can put anything there, a link too
-		var data []byte
-		if data, err = os.ReadFile(name + ".ask"); err == nil {
-			err = json.Unmarshal(data, &r)
-		}
+	if err == nil {
+		err = json.Unmarshal(data, &r)
 	}
-	os.Remove(name + ".ask")
 	if err != nil {
 		log.Printf("mail: %v", err)
 		return
 	}
 	go func() {
-		if data, err := json.Marshal(answerLocal(r)); err == nil && os.WriteFile(name+".part", data, 0o600) == nil {
-			os.Rename(name+".part", name+".answer")
+		if data, err := json.Marshal(answerLocal(r)); err == nil {
+			err = writeLetter(box, name+".answer", data)
+			if err != nil {
+				log.Printf("mail: %v", err)
+			}
 		}
-		time.AfterFunc(2*mailWait, func() { os.Remove(name + ".answer") }) // nobody waited for it
+		time.AfterFunc(2*mailWait, func() { box.Remove(name + ".answer") }) // nobody waited for it
 	}()
+}
+
+const maxLetter = 1 << 20
+
+func readLetter(box *os.Root, name string) ([]byte, error) {
+	if st, err := box.Lstat(name); err != nil || !st.Mode().IsRegular() {
+		return nil, cmp.Or(err, errors.New("not a plain file"))
+	}
+	f, err := box.OpenFile(name, os.O_RDONLY|syscall.O_NONBLOCK, 0) // a pipe put there meanwhile must not hold us
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	if st, err := f.Stat(); err != nil || !st.Mode().IsRegular() || st.Size() > maxLetter {
+		return nil, cmp.Or(err, errors.New("not a plain file, or too big"))
+	}
+	return io.ReadAll(io.LimitReader(f, maxLetter))
+}
+
+// writeLetter puts the answer in place whole: a new file under a name nobody knows, then its real name, over whatever has that.
+func writeLetter(box *os.Root, name string, data []byte) error {
+	part := name + "." + rand.Text() + ".part"
+	f, err := box.OpenFile(part, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(data)
+	if err = cmp.Or(err, f.Close()); err == nil {
+		err = box.Rename(part, name)
+	}
+	if err != nil {
+		box.Remove(part)
+	}
+	return err
 }
 
 // askLocal asks the server, over the socket, or by mail where a sandbox is in between.

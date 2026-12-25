@@ -252,6 +252,9 @@ func (m *macMux) closeChan(ch uint32, why string) {
 	}
 	if why != "" {
 		msg, _ := json.Marshal(map[string]string{"t": "error", "error": why})
+		if pc != nil {
+			m.send(ch, pc, "other", msg) // sealed, if they got so far: anybody on the way can write the other, and since Dec 25 the app doesn't take its word
+		}
 		m.write(ch, frameData, msg)
 	}
 	m.write(ch, frameClose, nil)

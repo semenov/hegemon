@@ -1,16 +1,21 @@
 package main
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"debug/macho"
+	"errors"
 	"fmt"
 	"io"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -134,14 +139,16 @@ const sandboxExec = "/usr/bin/sandbox-exec"
 
 // trySandbox: whether this Mac runs a program under a profile of ours.
 func trySandbox() error {
-	out, err := exec.Command(sandboxExec, "-p", guardProfile([]string{"/nowhere"}), "/usr/bin/true").CombinedOutput()
+	out, err := exec.Command(sandboxExec, "-p", guardProfile([]string{"/nowhere"}, nil), "/usr/bin/true").CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("%v: %s", err, strings.TrimSpace(string(out)))
 	}
 	return nil
 }
 
-func guardProfile(dirs []string) string {
+// guardProfile closes folders for writing, and keys for anything. Nor can the folders the keys are in be moved, up to
+// the home folder: under another name they'd be open.
+func guardProfile(dirs, keys []string) string {
 	var b strings.Builder
 	b.WriteString("(version 1)(allow default)(deny file-write*")
 	esc := strings.NewReplacer(`\`, `\\`, `"`, `\"`)
@@ -149,12 +156,58 @@ func guardProfile(dirs []string) string {
 		fmt.Fprintf(&b, ` (subpath "%s")`, esc.Replace(d))
 	}
 	b.WriteString(")")
+	for _, k := range keys {
+		fmt.Fprintf(&b, `(deny file-read* file-write* (subpath "%s") (literal "%s.tmp"))`, esc.Replace(k), esc.Replace(k))
+		for d := filepath.Dir(k); len(d) > 1; d = filepath.Dir(d) {
+			fmt.Fprintf(&b, `(deny file-write-unlink (literal "%s"))`, esc.Replace(d))
+		}
+	}
 	return b.String()
 }
 
-// sandboxed is the command run so that it can write nothing in these folders, given by their real paths.
+// sandboxed is the command run so that it can write nothing in these folders, given by their real paths, nor get at the keys (keyFiles).
 func sandboxed(dirs []string, bin string, args []string) (string, []string, error) {
-	return sandboxExec, append([]string{"-p", guardProfile(dirs), bin}, args...), nil
+	return sandboxExec, append([]string{"-p", guardProfile(dirs, keyFiles()), bin}, args...), nil
+}
+
+// ---- who asks on the socket (keys_closed.go) ----
+
+const appID, appTeam = "ai.semenov.hegemon", "5453DCJL87"
+
+var appJob = regexp.MustCompile(`(?m)^(\d+)\s+\S+\s+application\.` + regexp.QuoteMeta(appID) + `\.[\d.]+$`)
+
+// askedByApp: at the other end is our Mac app. Its signature alone doesn't say so: a program can connect, leave the connection to
+// a child of its own and turn into the app (exec). So it's also the one that launchd started as the app.
+func askedByApp(conn net.Conn) error {
+	c, ok := conn.(*net.UnixConn)
+	if !ok {
+		return errors.New("not a local connection")
+	}
+	raw, err := c.SyscallConn()
+	if err != nil {
+		return err
+	}
+	var pid int
+	const solLocal, peerPID = 0, 2 // SOL_LOCAL, LOCAL_PEERPID of sys/un.h
+	if e := raw.Control(func(fd uintptr) { pid, err = syscall.GetsockoptInt(int(fd), solLocal, peerPID) }); e != nil || err != nil {
+		return cmp.Or(e, err)
+	}
+	return isApp(pid)
+}
+
+func isApp(pid int) error {
+	out, err := exec.Command("/bin/launchctl", "list").Output()
+	if err != nil {
+		return fmt.Errorf("launchctl: %v", err)
+	}
+	if !slices.ContainsFunc(appJob.FindAllSubmatch(out, -1), func(m [][]byte) bool { return string(m[1]) == strconv.Itoa(pid) }) {
+		return fmt.Errorf("process %d isn't the app", pid)
+	}
+	signed := `-R=anchor apple generic and identifier "` + appID + `" and certificate leaf[subject.OU] = "` + appTeam + `"`
+	if out, err := exec.Command("/usr/bin/codesign", "--verify", signed, strconv.Itoa(pid)).CombinedOutput(); err != nil {
+		return fmt.Errorf("process %d isn't signed as the app: %s", pid, strings.TrimSpace(string(out)))
+	}
+	return nil
 }
 
 // ---- launchd ----

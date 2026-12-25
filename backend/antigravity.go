@@ -103,9 +103,28 @@ type agChat struct {
 var agUp atomic.Int32
 
 // agMailDir is where they put it: the sandbox leaves temporary folders open, and none of ours.
+// On Linux those are everybody's: if somebody else has the name, or takes it later, it's another one that nobody can guess.
 func agMailDir() string {
+	agMail.Lock()
+	defer agMail.Unlock()
+	if agMail.of == stateDir && ownFolder(agMail.dir) == nil {
+		return agMail.dir
+	}
 	sum := sha256.Sum256([]byte(stateDir))
-	return filepath.Join(os.TempDir(), fmt.Sprintf("hegemon-mail-%x", sum[:6]))
+	dir := filepath.Join(os.TempDir(), fmt.Sprintf("hegemon-mail-%x", sum[:6]))
+	if err := ownFolder(dir); err != nil {
+		log.Printf("mail: %v", err)
+		if d, err := os.MkdirTemp("", "hegemon-mail-"); err == nil {
+			dir = d
+		}
+	}
+	agMail.of, agMail.dir = stateDir, dir
+	return dir
+}
+
+var agMail struct {
+	sync.Mutex
+	of, dir string // of which state
 }
 
 var agHomeMu sync.Mutex

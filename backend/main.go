@@ -165,6 +165,9 @@ func serve() {
 }
 
 func cmdPair(noWait bool) error {
+	if err := pairAllowed(); err != nil {
+		return err
+	}
 	p, err := newPairing(true)
 	if err != nil {
 		return err

@@ -166,11 +166,12 @@ func TestCodex(t *testing.T) {
 	type m = map[string]any
 
 	// a command, in its sandbox: the chat's variables, the network open, nothing written outside
-	do(m{"think": "Let me look"}, m{"cmd": "echo $HEGEMON_CHAT; echo hi > a.txt; echo no > ../out.txt; curl -m 5 -s http://127.0.0.1:8798/ && echo online"}, m{"say": "All **done**"})
+	os.WriteFile(identityPath(), []byte("KEYS"), 0o600)
+	do(m{"think": "Let me look"}, m{"cmd": "cat '" + identityPath() + "' || echo closed; echo $HEGEMON_CHAT; echo hi > a.txt; echo no > ../out.txt; curl -m 5 -s http://127.0.0.1:8798/ && echo online"}, m{"say": "All **done**"})
 	until("answer", idle)
 	look(func() bool {
 		r := last("tool").Result
-		if !strings.Contains(r, c.meta.ID) || !strings.Contains(r, "not permitted") || !strings.Contains(r, "online") || last("text").Text != "All **done**" ||
+		if !strings.Contains(r, c.meta.ID) || !strings.Contains(r, "not permitted") || !strings.Contains(r, "online") || !strings.Contains(r, "closed") || strings.Contains(r, "KEYS") || last("text").Text != "All **done**" ||
 			last("thinking").Text != "Let me look" || last("user").State != "sent" || last("turn").Error != "" || c.meta.ContextTokens == 0 || c.meta.ContextWindow == 0 {
 			t.Errorf("first turn: %s", r)
 		}

@@ -495,23 +495,17 @@ func (c *Chat) cxNotes(told, now choices) string {
 func (c *Chat) cxThread() map[string]any {
 	cfg := map[string]any{
 		"project_doc_fallback_filenames": []string{"CLAUDE.md"}, // the projects here have that, not AGENTS.md
-		// `hegemon secret` names the user's secrets there; the other commands may ask the server by mail.
-		"sandbox_workspace_write.writable_roots": append([]string{secretsDir(), mailDir(), locksDir()}, cxCaches()...),
-		// As Claude has it (the user, Dec 24: first for tasks, then for chats too).
-		"sandbox_workspace_write.network_access": true,
 	}
 	for _, kv := range append(c.localEnv(), "HEGEMON_MAIL="+mailDir()) {
 		k, v, _ := strings.Cut(kv, "=")
 		cfg["shell_environment_policy.set."+k] = v
 	}
 	p := map[string]any{"cwd": c.projectDir(), "model": strings.TrimPrefix(c.meta.Model, cxPrefix),
-		"approvalPolicy": "on-request", "approvalsReviewer": "auto_review", "sandbox": "workspace-write", "config": cfg}
+		"approvalPolicy": "on-request", "approvalsReviewer": "auto_review", "config": cfg}
 	if !c.isRoom() { // its question tool; Codex itself has it only in its plan mode yet (0.180.0)
 		cfg["features.default_mode_request_user_input"] = true
 	}
-	if c.isRoom() && c.meta.ReadOnly {
-		c.cxReadOnly(p, cfg)
-	}
+	c.cxAccess(p, cfg)
 	return p
 }
 
