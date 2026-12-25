@@ -3,15 +3,27 @@ import SwiftUI
 // What the chat's scroll needs beside its own modifiers in ChatView.
 
 final class ScrollGeo {
-    var offset: CGFloat = 0
-    var height: CGFloat = 0
+    private(set) var offset: CGFloat = 0
+    private(set) var height: CGFloat = 0
+    /// By how much what's above the screen grew since `offset` was read.
+    private var added: CGFloat = 0
+
+    func at(_ offset: CGFloat, of height: CGFloat) { (self.offset, self.height, added) = (offset, height, 0) }
+
+    /// A row that ended at `end` changed its height: where to scroll for what's on screen to stay, if the row is above it.
+    func grew(_ end: CGFloat, by d: CGFloat) -> CGFloat? {
+        guard end <= offset else { return nil }
+        added += d
+        return offset + added
+    }
 }
 
 extension View {
-    /// Tells when a row's height changes: where the row begins, how high it was and is.
-    func onHeightChange(in space: String, _ action: @escaping (_ y: CGFloat, _ was: CGFloat, _ now: CGFloat) -> Void) -> some View {
+    /// Tells when a row's height changes: where the row ended, and by how much. Where it ended before, not where it is now:
+    /// several pictures often come in one frame, and by then the rows above have already moved this one down, past the screen's top.
+    func onHeightChange(in space: String, _ action: @escaping (_ end: CGFloat, _ by: CGFloat) -> Void) -> some View {
         onGeometryChange(for: CGRect.self) { $0.frame(in: .named(space)) } action: { old, new in
-            if new.height != old.height, old.height > 0 { action(new.minY, old.height, new.height) }
+            if new.height != old.height, old.height > 0 { action(old.maxY, new.height - old.height) }
         }
     }
 

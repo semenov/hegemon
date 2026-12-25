@@ -240,6 +240,10 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
   A picture in an answer comes from the Mac after that (64 pt, then up to 360): what was on screen went down 320 pt
   0.2 s after "Show earlier" (Dec 25). So while you read above, a row wholly above the screen that changes its height
   moves the offset by as much (`onHeightChange`), whenever it comes; one that's partly on screen grows down as before.
+  Several pictures often come in one frame: each row then tells its new place, moved by the ones above it, and the one nearest the screen
+  seemed to be on it and wasn't counted (320 pt again). So a row is judged by where it ended before (`ScrollGeo.grew`).
+  A task's conversation (`TaskSession`) does all this too, and holds its first item while you read above (`holdTop`), as the chat; there "Show earlier" first shows what
+  the phone has, and only then loads from the computer: one change at a time. `SessionEarlier`. A new list like these: the same parts of ChatScroll.swift.
 - Every row is held to the column's width (`ColumnRow`; the user, Dec 25: "one frame in 3 seconds", only in this project's chat, and not always).
   Cards round their parts up to whole pixels and came out 0.33 pt wider than the column; the stack took that width and offered it
   to all rows, a task's card with a certain time on it ("22m") went over that too, and SwiftUI, which keeps few sizes per view, measured all the

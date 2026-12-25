@@ -192,6 +192,13 @@ struct TaskSessionView: View {
     @State private var position = ScrollPosition(edge: .bottom)
     @State private var follow = true
     @State private var window = ChatView.page
+    /// What's read above stays in place, as in the chat (`ChatView`): the first item laid out meanwhile, the offset and height
+    /// before something changed above, and the latest geometry.
+    @State private var top: String?
+    @State private var keep: (offset: CGFloat, height: CGFloat)?
+    @State private var geo = ScrollGeo()
+    @State private var loadingEarlier = false
+    private static let column = "session.column"
     /// Files are on their way with an answer.
     @State private var sending = false
 
@@ -221,6 +228,7 @@ struct TaskSessionView: View {
             .padding(.horizontal, 16)
             .padding(.top, 12)
             .readable()
+            .coordinateSpace(.named(Self.column))
         }
         .simultaneousGesture(TapGesture().onEnded { hideKeyboard() })
         .scrollPosition($position)
@@ -229,13 +237,29 @@ struct TaskSessionView: View {
         .onScrollPhaseChange { old, new, context in
             if new == .interacting { follow = false }
             if new == .idle, old == .interacting || old == .decelerating {
-                follow = context.geometry.visibleRect.maxY >= context.geometry.contentSize.height - 100
+                let end = context.geometry.visibleRect.maxY >= context.geometry.contentSize.height - 100
+                // Back at the end, what came meanwhile lets go of as much at the top.
+                if end, let all = talk?.visible, firstShown(all) < all.count - window { keep = (geo.offset, geo.height) }
+                follow = end
             }
         }
+        .onScrollGeometryChange(for: CGPoint.self) { g in
+            // scrollTo(y:) counts from under the bar, the offset from the screen's top
+            CGPoint(x: g.contentOffset.y + g.contentInsets.top, y: g.contentSize.height)
+        } action: { _, p in
+            geo.at(p.x, of: p.y)
+        }
         .onScrollGeometryChange(for: CGFloat.self) { $0.contentSize.height } action: { old, new in
+            if let k = keep, new != k.height {
+                keep = nil
+                jump(to: k.offset + new - k.height)
+                return
+            }
             guard follow, talk?.loaded == true, new > old else { return }
             withAnimation(.spring(response: 0.7, dampingFraction: 1)) { position.scrollTo(edge: .bottom) }
         }
+        .onChange(of: follow) { holdTop() }
+        .onChange(of: window) { holdTop() }
         .staysAbove(follow && talk?.loaded == true, $position)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if let t = todo, room != nil || t.running != true && t.starting != true {
@@ -342,20 +366,53 @@ struct TaskSessionView: View {
         .accessibilityLabel(tr("More", "Ещё"))
     }
 
+    private func firstShown(_ all: [ItemBox]) -> Int {
+        let n = max(0, all.count - window)
+        return top.flatMap { t in all.firstIndex { $0.id == t } }.map { min($0, n) } ?? n
+    }
+
+    /// While you read above, a new item at the end doesn't take the first one laid out away.
+    private func holdTop() {
+        guard !follow, let all = talk?.visible, !all.isEmpty else { top = nil; return }
+        top = all[firstShown(all)].id
+    }
+
+    private func jump(to y: CGFloat) {
+        var t = Transaction()
+        t.disablesAnimations = true
+        withTransaction(t) { position.scrollTo(y: y) }
+    }
+
+    /// A page more above: of what's here, or, when all of that is shown, from the computer first. So all of it goes in at once,
+    /// and what's on screen is moved back once.
+    private func showEarlier(_ talk: ChatModel) {
+        let all = talk.visible, first = firstShown(all)
+        guard !loadingEarlier, !all.isEmpty else { return }
+        let anchor = all[first].id
+        follow = false
+        Task { @MainActor in
+            if first == 0 {
+                loadingEarlier = true
+                await talk.loadEarlier()
+                loadingEarlier = false
+            }
+            let all = talk.visible
+            guard let i = all.firstIndex(where: { $0.id == anchor }), i > 0 else { return } // nothing came
+            keep = (geo.offset, geo.height)
+            window = all.count - i + ChatView.page
+        }
+    }
+
     @ViewBuilder private func items(_ talk: ChatModel) -> some View {
         let all = talk.visible
-        let list = Array(all.suffix(window))
+        let list = Array(all[firstShown(all)...])
         if all.isEmpty, !talk.state.busy {
             Text(tr("The conversation isn't in the project's chat any more.", "В чате проекта этого разговора больше нет."))
                 .font(.ui(15)).foregroundStyle(Theme.faint)
                 .frame(maxWidth: .infinity).padding(.top, 60)
         }
         if all.count > list.count || talk.earlier > 0 {
-            Button {
-                follow = false
-                window += ChatView.page
-                if all.count <= window { Task { await talk.loadEarlier() } }
-            } label: {
+            Button { showEarlier(talk) } label: {
                 Text(tr("Show earlier", "Показать раньше")).font(.ui(14, .medium)).foregroundStyle(Theme.muted)
                     .padding(.horizontal, 16).padding(.vertical, 8)
                     .background(Theme.surface, in: Capsule())
@@ -379,6 +436,11 @@ struct TaskSessionView: View {
                 }
             }
             .padding(.top, ChatView.spacing(before: box, prev: i > 0 ? list[i - 1] : nil))
+            .onHeightChange(in: Self.column) { end, by in
+                // A picture above came from the computer: what you read below it stays in place.
+                guard !follow, keep == nil, let to = geo.grew(end, by: by) else { return }
+                jump(to: to)
+            }
         }
         if talk.state.busy { WorkingLine(state: talk.state).padding(.top, 14) }
         BackgroundLines(chat: talk)

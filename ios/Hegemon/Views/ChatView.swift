@@ -148,11 +148,10 @@ struct ChatView: View {
                         }
                     }
                         .padding(.top, Self.spacing(before: box, prev: i > 0 ? items[i - 1] : nil))
-                        .onHeightChange(in: Self.column) { y, was, now in
+                        .onHeightChange(in: Self.column) { end, by in
                             // A picture above came from the Mac: what you read below it stays in place.
-                            guard !follow, keep == nil, y + was <= geo.offset else { return }
-                            geo.offset += now - was // several may come at once
-                            jump(to: geo.offset)
+                            guard !follow, keep == nil, let to = geo.grew(end, by: by) else { return }
+                            jump(to: to)
                         }
                         .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 10)), removal: .opacity))
                 }
@@ -203,8 +202,7 @@ struct ChatView: View {
             // scrollTo(y:) counts from under the bar, the offset from the screen's top
             CGPoint(x: g.contentOffset.y + g.contentInsets.top, y: g.contentSize.height)
         } action: { _, p in
-            geo.offset = p.x
-            geo.height = p.y
+            geo.at(p.x, of: p.y)
         }
         .onScrollGeometryChange(for: CGFloat.self) { g in g.contentSize.height } action: { old, new in
             if let k = keep, new != k.height {

@@ -205,6 +205,7 @@ task in meds (`"auto": true`, not `readonly`, made before the start). Once it ru
 A move of code that must change nothing (ChatView's split, Dec 24): build the old commit apart (`git archive <commit> ios backend/russian.json`, the
 `ios/*.xcconfig` copied, `xcodegen generate`), then the same chat in both apps: `simctl io screenshot` compared with PIL, `-demoKeyboard YES` on video and
 the box's edge measured per frame. A test that fails is run on the old build too before it's looked into.
+`SessionEarlier` ("Show earlier" in a task's conversation) wants `python3 tools/stage-session.py $S`, run with the server stopped; `TOWER_CHAT` is the id it prints; `testReading` wants `--going` and `claude-mock.py` as `claude`. `CompactFold` works on the same chat, without `--going`.
 `CompactFold` wants the compact within the chat's last 120 items. `ModelMenu` wants the model list in `$S/state/models.json` (a stand-in `claude` gives none;
 copy the real one), any version of Sonnet in it, and a chat on Claude (`AntigravityChat/testSwitch` moves its chat to Gemini).
 The message's box in a test is `app.textFields["composer.field"]`, never the first text field: on the iPad that's the list's search. "Paste" is on the iPad
