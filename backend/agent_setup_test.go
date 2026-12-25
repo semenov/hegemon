@@ -249,6 +249,54 @@ func TestClaudeSignedOutInTask(t *testing.T) {
 	})
 }
 
+// The login ends in a chat: Claude's own words don't stand there as an answer, and after a sign-in the message is sent again, or
+// it's told to go on if it had begun.
+func TestChatGoesOnSignedIn(t *testing.T) {
+	r := newAutoRig(t)
+	t.Cleanup(func() { claudeNoLogin.Store(false) })
+	signedOut := `{"type":"result","subtype":"success","is_error":true,"result":"Login expired · Please run /login"}`
+	says := func(s string) {
+		r.lineIn(r.c, `{"type":"assistant","message":{"id":"m-`+s[:5]+`","content":[{"type":"text","text":"`+s+`"}]}}`)
+	}
+	last := func(kind string) string {
+		r.c.mu.Lock()
+		defer r.c.mu.Unlock()
+		for i := len(r.c.items) - 1; i >= 0; i-- {
+			if it := r.c.items[i]; it.Kind == kind {
+				return it.Text + it.Error
+			}
+		}
+		return ""
+	}
+	r.sayTo(r.c, "one", "a")
+	says("Login expired · Please run /login")
+	r.lineIn(r.c, signedOut)
+	if last("text") != "" || last("turn") != claudeSignedOut {
+		t.Fatalf("%q %q", last("text"), last("turn"))
+	}
+	if st := r.call("POST", "goon", nil); st != 200 {
+		t.Fatal(st)
+	}
+	waitFor(t, "the message is sent again", func() bool { r.c.mu.Lock(); defer r.c.mu.Unlock(); return r.c.busy() })
+	if got := users(r.c); !strings.HasPrefix(got, "one:") || strings.Contains(got, "|") {
+		t.Error("the message: ", got)
+	}
+	says("Half of it is done")
+	r.lineIn(r.c, signedOut)
+	r.call("POST", "goon", nil)
+	waitFor(t, "it's told to go on", func() bool { return strings.Contains(users(r.c), "|Go on.:") })
+	if it := lastOf(r.c, "user"); it.From != fromSignIn {
+		t.Error(it.From)
+	}
+	r.lineIn(r.c, turnDone)
+	was := users(r.c)
+	r.call("POST", "goon", nil) // nothing broke off
+	time.Sleep(100 * time.Millisecond)
+	if users(r.c) != was {
+		t.Error("asked for nothing: ", users(r.c))
+	}
+}
+
 // The real installers and the real beginnings of a sign-in, in a home folder of its own; nobody is signed in, and no browser opens (on
 // the Mac: put it under sandbox-exec too). HOME=<an empty folder> TOWER_SETUP_LIVE=all PATH=/usr/bin:/bin:/usr/sbin:/sbin <the test's binary> -test.v -test.run TestSetupLive
 func TestSetupLive(t *testing.T) {

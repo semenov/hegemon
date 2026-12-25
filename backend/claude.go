@@ -711,7 +711,14 @@ func (c *Chat) onResult(d *streamLine) {
 		claudeNoLogin.Store(false)
 	} else if claudeLoginRe.MatchString(turn.Error) {
 		claudeNoLogin.Store(true)
-		turn.Error = claudeSignedOut // its own words name a command of its terminal's
+		// Its own words name a command of its terminal's, and come as an answer too.
+		for i := len(c.items) - 1; i >= 0 && c.items[i].Kind != "user" && c.items[i].Kind != "turn"; i-- {
+			if it := c.items[i]; it.Kind == "text" && strings.TrimSpace(it.Text) == turn.Error {
+				c.del(it.ID)
+				break
+			}
+		}
+		turn.Error = claudeSignedOut
 		go listChanged()
 	}
 	c.noteLimit(turn)

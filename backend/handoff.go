@@ -147,7 +147,7 @@ func (c *Chat) saidParts(items []*Item, skip []string, results bool) []saidPart 
 		}
 		switch it.Kind {
 		case "user":
-			if it.From == fromRestart || it.From == fromSwitch {
+			if appSaid(it.From) {
 				continue // the app's own "Go on."
 			}
 			who := "User: "

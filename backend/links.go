@@ -891,7 +891,7 @@ func (c *Chat) turnBy(over *Item) string {
 		if it.Kind == "turn" && it.State != "quiet" {
 			break
 		}
-		if it.Kind != "user" || it.From == fromRestart || it.From == fromSwitch {
+		if it.Kind != "user" || appSaid(it.From) {
 			continue
 		}
 		id, asked := strings.CutPrefix(it.ID, "u-"+askItem)

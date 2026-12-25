@@ -119,7 +119,7 @@ func (c *Chat) unfinished() *Cut {
 		}
 	}
 	if !c.isRoom() && cut.Turn && cut.Early { // nothing was done about the message: it's sent again, whole
-		if it := c.lastMessage(); it != nil && it.From != fromRestart && it.From != fromSwitch && !slices.Contains(cut.Queued, it.ID) {
+		if it := c.lastMessage(); it != nil && !appSaid(it.From) && !slices.Contains(cut.Queued, it.ID) {
 			cut.Turn, cut.Early = false, false
 			cut.Queued = append([]string{it.ID}, cut.Queued...)
 		}

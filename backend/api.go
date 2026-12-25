@@ -114,6 +114,8 @@ func callAPI(req rpcRequest) (status int, body any) {
 		return createChat(req.Body)
 	case "POST chats :id messages":
 		return sendMessage(id, req.Body)
+	case "POST chats :id goon":
+		return goOnAfterSignIn(id)
 	case "POST chats :id interrupt":
 		return interrupt(id)
 	case "POST chats :id stoptask":
@@ -494,7 +496,7 @@ func (c *Chat) send(in messageIn) (status int, resp any) {
 		return 200, map[string]any{"ok": true, "id": itemID} // sent before
 	}
 	c.takeCut(&in)
-	if !in.quiet && !in.byAgent && in.From != fromRestart && in.From != fromSwitch {
+	if !in.quiet && !in.byAgent && !appSaid(in.From) {
 		c.meta.ByItself, c.newsUpdated = 0, time.Time{} // the user's word
 	}
 	if len(in.Secrets) > 0 {

@@ -24,6 +24,7 @@ type Cut struct {
 	Queued     []string `json:"queued,omitempty"`     // messages not taken yet
 	Background []string `json:"background,omitempty"` // what ran in the background, by name
 	To         string   `json:"to,omitempty"`         // cut off not by a stop but by a switch to this model (switching.go)
+	SignedIn   bool     `json:"signed_in,omitempty"`  // it broke off for want of a sign-in, and that's over (agent_setup.go)
 }
 
 // A server that comes back later than this (the Mac was off) leaves things as they are: the user has
@@ -31,6 +32,11 @@ type Cut struct {
 const cutFresh = 10 * time.Minute
 
 const fromRestart = "After a restart"
+
+// appSaid: "Go on." from the app itself, not a message of the user's.
+func appSaid(from string) bool {
+	return from == fromRestart || from == fromSwitch || from == fromSignIn
+}
 
 // noteCut keeps what's under way for the next server. Caller holds c.mu, before the last save.
 func (c *Chat) noteCut() {
@@ -91,7 +97,7 @@ func (c *Chat) whatWasCut(cut *Cut, end int) {
 				cut.Turn, cut.Queued = false, append([]string{it.ID}, cut.Queued...)
 			} else {
 				cut.Turn, cut.Early = true, !began
-				if (it.From == fromRestart || it.From == fromSwitch) && !began { // cut off again: what was there before the first time?
+				if appSaid(it.From) && !began { // cut off again: what was there before the first time?
 					continue
 				}
 			}
@@ -112,6 +118,12 @@ func (c *Chat) whatWasCut(cut *Cut, end int) {
 func (k *Cut) note(task bool) string {
 	if k.To != "" {
 		return k.switchNote(task)
+	}
+	if k.SignedIn {
+		if !k.Turn {
+			return ""
+		}
+		return "<hegemon-note>\nThis is from the app. Your sign-in ended in the middle of your work, and the user has just signed you in again. Go on from where it stopped: check what came of the last command before you run it again. Don't mention the sign-in.\n</hegemon-note>"
 	}
 	var s string
 	switch {
@@ -218,6 +230,8 @@ func (c *Chat) goOn() {
 		again = []messageIn{{Text: "Go on.", From: fromRestart}}
 		if cut.To != "" {
 			again[0].From = fromSwitch
+		} else if cut.SignedIn {
+			again[0].From = fromSignIn
 		}
 	}
 	log.Printf("chat %s: going on (cut off: %v, messages to send again: %d, in the background: %d)", c.meta.ID[:8], cut.Turn, len(cut.Queued), len(cut.Background))

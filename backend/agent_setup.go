@@ -92,7 +92,7 @@ func setupsNow() any {
 			list = append(list, *s)
 		}
 	}
-	return map[string]any{"setups": list, "signin": ways}
+	return map[string]any{"setups": list, "signin": ways, "agents": currentAgents()}
 }
 
 func settingUp() bool {
@@ -505,4 +505,42 @@ func goOnSignedIn(id string) {
 		c.mu.Unlock()
 		c.autoStep()
 	}
+}
+
+const fromSignIn = "After signing in"
+
+// goOnAfterSignIn takes up what the chat's last answer broke off for want of a sign-in: the person signed in from this chat.
+func goOnAfterSignIn(id string) (int, any) {
+	c := getChat(id)
+	if c == nil {
+		return 404, errBody("No such chat")
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.busy() && c.meta.Cut == nil && c.brokeOffSignedOut() {
+		if cut := c.unfinished(); cut != nil {
+			cut.SignedIn, cut.Background = true, nil
+			c.meta.Cut = cut
+			if c.proc != nil && len(c.state.Background) == 0 { // whether one that runs takes the new login isn't known
+				c.proc.stop()
+				c.proc = nil
+			}
+			go c.goOn()
+		}
+	}
+	return 200, map[string]bool{"ok": true}
+}
+
+// Caller holds c.mu.
+func (c *Chat) brokeOffSignedOut() bool {
+	for i := len(c.items) - 1; i >= 0; i-- {
+		switch it := c.items[i]; it.Kind {
+		case "notice", "task":
+		case "turn":
+			return slices.Contains([]string{claudeSignedOut, cxSignedOut, goSignedOut, agSignedOut}, it.Error)
+		default:
+			return false
+		}
+	}
+	return false
 }
