@@ -101,7 +101,7 @@ private extension View {
     func sessionSheet(_ chat: ChatView) -> some View { chat.sessionPanel(self) }
 }
 
-/// Under the chat's name: the agent (grey), its model (lavender), the context's size, and always just these (the user asked): what the agent
+/// Under the chat's name: the agent (grey), its model (lavender), the context's size once it's known, and always just these (the user asked): what the agent
 /// is doing is said at the chat's end, and here it made the capsule jump in width. What doesn't fit gives way in
 /// turn: a level in brackets, if the model's name has one, the end of the name. Never the agent, nor the context's number.
 struct AgentLine: View {
@@ -129,10 +129,11 @@ struct AgentLine: View {
             dot
             // Not a color the tokens can have: mint ran into them (the user picked lavender).
             Text(model).font(.ui(11, .medium).monospacedDigit()).foregroundStyle(Theme.codeText)
-            dot
-            Text(context ?? tr("new context", "новый контекст"))
-                .foregroundStyle(tokens)
-                .layoutPriority(1)
+            // Nothing until the first answer tells the size: "new context" made the capsule wide, and a dash said nothing (the user).
+            if let context {
+                dot
+                Text(context).foregroundStyle(tokens).layoutPriority(1)
+            }
         }
     }
 

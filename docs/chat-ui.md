@@ -34,7 +34,7 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
   background timer went with it (`BackgroundLines`, the session panel and the list have it). VoiceOver still hears both. The model is
   lavender (`Theme.codeText`) and medium weight, the agent grey, the tokens mint under 100k, then blue, yellow, red (hgm-xf27na; the user picked it from four drafts,
   `tools/capsule-color-drafts`): all grey read badly, and a mint model ran into the green tokens. So the model never gets a color the tokens can have. Mint
-  in place of `ContextLevel`'s green is only here, the user's wish ("a nicer green"); the session panel's meter keeps the green. What doesn't fit gives way (`ViewThatFits`): the end of the
+  in place of `ContextLevel`'s green is only here, the user's wish ("a nicer green"); the session panel's meter keeps the green. Until the size is known (a new chat, another agent just taken) the line ends with the model (hgm-cufjsm; the user: "new context" made the capsule much wider, and a dash was turned down, "it won't be clear what it is"); VoiceOver still says "new context". What doesn't fit gives way (`ViewThatFits`): the end of the
   model's name (the level isn't here since Dec 25, it's on the box's button and in the session panel); never the agent. The ring had the agent's name on a plate too, for a few hours: said twice it was odd (the user). The ring is always of
   the agent named in the line, Antigravity's Claude too (Google's limit), so only the OpenRouter balance has a plate (`owner`): the line says OpenCode there.
   The place was our choice, of four drafts (`tools/chat-agent-drafts`): the agent beside the ring took the
