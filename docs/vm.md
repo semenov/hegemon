@@ -5,7 +5,7 @@ A clean macOS 27 on this Mac, made from an image in a minute, thrown away after 
 
 ```sh
 tools/vm.sh setup                  # once; done on this Mac since Dec 25
-tools/vm.sh test                   # all the parts; or: test terminal | app | other | site. In the background, some minutes a part
+tools/vm.sh test                   # all the parts; or: test terminal | app | other | site. In the background, 13 minutes for all, 2 to 5 a part
 tools/vm.sh up                     # in the background: a machine to try things by hand, until `tools/vm.sh down`
 tools/vm.sh screen click "Install" ; tools/vm.sh screen shot /tmp/a.png ; tools/vm.sh ssh 'hegemon devices'
 ```

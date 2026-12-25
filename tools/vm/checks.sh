@@ -57,8 +57,8 @@ letter() { # opens the link of the last letter in Safari there and presses the b
 
 app_opens() { into "open /Applications/Hegemon.app --args -relay ws://127.0.0.1:$RELAY -installFrom http://127.0.0.1:$RELAY"; }
 app_quits() { into 'osascript -e "quit app \"Hegemon\""' ; soon 10 into '! pgrep -qx Hegemon'; }
-to_later() { # the agents' page: Later is under them, and a wheel can't be turned there
-  screen drag 2604,600 2604,1500; screen click Later 8
+past_agents() { # <Later|Done>: the button is under the agents, Done once one is ready; a wheel can't be turned there
+  screen drag 2604,600 2604,1500; screen click "$1" 8
 }
 settings_end() { screen click 927,170; screen wait "Answer language" 15 && screen drag 1952,560 1952,1290 && screen wait "Hegemon's server" 10; }
 
@@ -121,7 +121,7 @@ part_terminal() {
 "
   need "the one command in Terminal installs it and asks for the email" screen wait "Your email" 60 || return
   shot installed
-  screen type "vera@example.com
+  screen type "boris@example.com
 "
   is "the letter's page lets the computer in" letter
   is "then it shows a QR code that can be read whole" soon 15 screen qr
@@ -158,11 +158,11 @@ part_terminal() {
   is "the chats are" chats_say lighthouse
   latest 9.0.2
   is "installed again, as the app does it" eval "into 'curl -fsSL http://127.0.0.1:$RELAY/install | HEGEMON_FROM=http://127.0.0.1:$RELAY sh -s -- --json' | grep '\"done\":\"9.0.2\"'"
-  is "with the chat, the phone and the email" eval 'chats_say lighthouse && has_device iphone && into "grep -q vera@example.com '"$STATE"'/account.json"'
+  is "with the chat, the phone and the email" eval 'chats_say lighthouse && has_device iphone && into "grep -q boris@example.com '"$STATE"'/account.json"'
   is "removing it with the chats" into "$HG uninstall --delete-chats"
   into 'pgrep -x hegemon; ls -d ~/.local/bin/hegemon ~/.local/bin/hegemon.old ~/Library/LaunchAgents/ai.semenov.hegemon.plist ~/Library/Logs/hegemon.log ~/Library/Logs/hegemon.log.1 ~/.config/hegemon '"$STATE"' 2>/dev/null' > "$RUN/left"
   is "leaves nothing: $(tr '\n' ' ' < "$RUN/left")" test ! -s "$RUN/left"
-  is "and the relay has forgotten the computer" eval "! grep -q vera@example.com '$W/data/accounts.json'"
+  is "and the relay has forgotten the computer" eval "! grep -q boris@example.com '$W/data/accounts.json'"
 }
 
 put_app() {
@@ -183,7 +183,7 @@ part_app() {
   is "the app says so" screen click Next 20
   is "the agents' page, with a word about git" screen wait "no git on this Mac" 20
   shot agents
-  to_later
+  past_agents Later
   is "then the list" screen wait "No chats yet" 15
   shot list
   is "the app is in the list of devices" has_device mac
@@ -216,11 +216,13 @@ part_app() {
 part_other() {
   # Another computer: a server of its own on this Mac, on the same trial relay.
   local o=$W/other d
-  mkdir -p "$o/state" "$o/projects"
+  mkdir -p "$o/state" "$o/projects" "$o/home/.local/bin"
+  cp "$here/vm/claude.pl" "$o/home/.local/bin/claude" # not this Mac's agents, with their logins and limits
   echo "{\"relay\": \"ws://127.0.0.1:$RELAY\", \"projects_dir\": \"$o/projects\", \"mac_name\": \"Lighthouse\"}" > "$o/config.json"
   gzip -dc "$W/files/download/v9.0.2/hegemon-darwin-arm64.gz" > "$o/hegemon"; chmod +x "$o/hegemon"
-  there() { TOWER_STATE=$o/state TOWER_CONFIG=$o/config.json "$o/hegemon" "$@"; }
-  TOWER_STATE=$o/state TOWER_CONFIG=$o/config.json "$o/hegemon" serve > "$o/log" 2>&1 & helpers="$helpers $!"
+  local alone=(env -i HOME="$o/home" PATH="$o/home/.local/bin:/usr/bin:/bin:/usr/sbin:/sbin" TOWER_STATE="$o/state" TOWER_CONFIG="$o/config.json" "$o/hegemon")
+  there() { "${alone[@]}" "$@"; }
+  "${alone[@]}" serve > "$o/log" 2>&1 & helpers="$helpers $!"
   put_app
   need "a new app asks where the agents will work" screen wait "Where will the agents work" 60 || return
   screen click "Show how to connect"
@@ -230,7 +232,7 @@ part_other() {
   screen click 1513,1101; sleep 1; screen type "$d"; sleep 1; shot digits
   screen click "Connect" 5
   is "the digits connect it to the other computer" screen wait "Agents" 30
-  to_later
+  past_agents Done
   is "whose name is over the list" screen wait Lighthouse 15
   shot lighthouse
   isnt "nothing was put on this Mac" into 'ls ~/.local/bin/hegemon'
