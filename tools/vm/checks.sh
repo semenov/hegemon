@@ -229,7 +229,7 @@ part_server() {
   into "curl -fsSL http://127.0.0.1:$RELAY/install | HEGEMON_FROM=http://127.0.0.1:$RELAY sh -s -- --json" >/dev/null
   stand_in
   put_app
-  is "the app connects by itself" screen wait "All projects" 60
+  is "the app connects by itself" screen wait "Planning" 60 # nobody has talked yet: the projects are there, not folded into "All projects"
   need "the settings say the server works" settings_end || return
   shot works
   p=$(server_pid); screen click "Restart" 5
