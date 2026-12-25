@@ -270,7 +270,7 @@ struct FeedRow: Decodable, Identifiable, Equatable, Sendable {
         switch kind {
         case "added":
             let new = Engine(by: text).map { tr("New task from \($0.name)", "Новая задача от \($0.name)") }
-                ?? who.map { tr("New task from “\($0)”", "Новая задача от «\($0)»") } ?? tr("New task", "Новая задача")
+                ?? who.map { tr("New task from “\($0)”", "Новая задача от «\($0)»") } ?? (text == "hq" ? tr("New task from \(ChatMeta.planning)", "Новая задача из чата «\(ChatMeta.planning)»") : tr("New task", "Новая задача"))
             return began == true ? new + tr(", begun at once", ", сразу в работе") : new
         case "started": return again == true ? tr("At work again", "Снова в работе") : tr("Begun", "Началась")
         case "asked": return waits ? tr("Needs you", "Ждёт вас") : tr("Asked you", "Спросила вас")

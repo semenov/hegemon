@@ -48,12 +48,12 @@ func TestPlanning(t *testing.T) {
 		t.Fatal(err)
 	}
 	b := chatOf("brand-new")
-	if b == nil || b.items[0].From != "From Planning" || b.placePrompt() != focusPrompt {
+	if b == nil || b.items[0].From != "From "+planningName || b.placePrompt() != focusPrompt {
 		t.Fatal("the new project's chat")
 	}
 	waitFor(t, "Claude told it was planned", func() bool {
 		data, _ := os.ReadFile(sent)
-		return strings.Contains(string(data), "talked this over in the Planning chat")
+		return strings.Contains(string(data), "talked this over in "+planningName)
 	})
 	// So does a project's chat, for work that belongs to none.
 	if err := ask(b.meta.ID, "another"); err != nil || chatOf("another") == nil {

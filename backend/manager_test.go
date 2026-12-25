@@ -427,20 +427,20 @@ func TestManagerTold(t *testing.T) {
 	newNewsRig(t)
 	for _, engine := range []string{"", engineCodex, engineOpenCode, engineAntigravity} {
 		c := newChat(ChatMeta{Project: "one", Engine: engine, Started: true, PromptRev: managerRev - 1})
-		if !strings.Contains(c.ownPrompt(), "You are the manager") {
+		if !strings.Contains(c.ownPrompt(), "You are the manager of this project") {
 			t.Error(engine, "isn't told what it is")
 		}
-		if !c.needsNote() || strings.Count(c.promptNote(), "You are the manager") != 1 {
+		if !c.needsNote() || strings.Count(c.promptNote(), "You are the manager of this project") != 1 {
 			t.Error(engine, "going already, isn't told")
 		}
 		c.meta.PromptRev = 2
-		if n := strings.Count(c.promptNote(), "You are the manager"); n != 1 {
+		if n := strings.Count(c.promptNote(), "You are the manager of this project"); n != 1 {
 			t.Error(engine, "an old one is told", n, "times")
 		}
 	}
 	for _, c := range []*Chat{newChat(ChatMeta{Of: "x"}), newChat(ChatMeta{})} {
-		if strings.Contains(c.ownPrompt(), "You are the manager") || c.tellManager() {
-			t.Error("a task or Planning is no manager")
+		if strings.Contains(c.ownPrompt(), "You are the manager of this project") || c.tellManager() {
+			t.Error("a task, or the chat over all projects, is no project's manager")
 		}
 	}
 	if !strings.Contains(managerPrompt, fmt.Sprintf("at most %d tasks", maxByItself)) {

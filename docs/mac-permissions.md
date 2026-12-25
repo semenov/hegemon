@@ -16,7 +16,7 @@ each time they allowed it, and the search that caused it hung meanwhile.
 - **What asked**, Dec 23-24: two `find ~ -maxdepth 5` (chats of two other projects), each Desktop,
   Documents and the media library (Music) at once. A plain `ls ~/Desktop` asks and hangs too. Listing `~` itself doesn't.
 - **What agents are told**: `foldersPrompt` (`backend/platform_darwin.go`; `foldersWords` puts in the folder the projects are in), in the system prompt of every Claude (chats, tasks,
-  Planning); sessions already going get it once with the next message (`promptRev` 7). A guarded folder is
+  HQ); sessions already going get it once with the next message (`promptRev` 7). A guarded folder is
   fine when the user asked for something in it.
 - **What stops them**: words weren't trusted to be enough. Claude Code calls `hegemon guard` before Bash, Grep and
   Glob (a PreToolUse hook in `--settings`, beside the user's own hooks): a command that walks all of `~`

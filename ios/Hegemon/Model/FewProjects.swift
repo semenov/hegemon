@@ -1,7 +1,7 @@
 import Foundation
 
 /// How many projects a computer has. Somebody with one doesn't choose among them, so the app opens in its chat, and the
-/// list has no Planning, no search and no project's name on every task (the user, Dec 25: docs/few-projects.md). Saved for each
+/// list has no chat over all projects, no search and no project's name on every task (the user, Dec 25: docs/few-projects.md). Saved for each
 /// computer: it's needed at launch, before the list has come.
 struct FewProjects: Codable, Equatable {
     /// All, archived ones too: what came with the second project doesn't go when one is archived.

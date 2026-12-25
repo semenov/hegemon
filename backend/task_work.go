@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -324,6 +325,14 @@ func clipReport(s string, n int) string {
 // chatCommand: the project's chat adds tasks, starts them and passes on what the user says.
 func (c *Chat) chatCommand(req localRequest) (string, error) {
 	c.mu.Lock()
+	if c.isPlanning() {
+		c.mu.Unlock()
+		return c.planningCommand(req)
+	}
+	if req.above == nil && (req.Project != "" && req.Project != c.meta.Project || req.To == "list" && req.Key != "" && req.Key != c.meta.Project) {
+		c.mu.Unlock()
+		return "", errors.New("this chat has only its own project's tasks. Work for another project: hegemon handoff <project>, once the user agreed")
+	}
 	defer c.mu.Unlock()
 	switch req.To {
 	case "add":
@@ -349,9 +358,11 @@ func (c *Chat) chatCommand(req localRequest) (string, error) {
 		return c.showTask(t), nil
 	}
 	id, key := t.ID, t.Key
-	c.linkMoved(t)
+	if req.above == nil {
+		c.linkMoved(t)
+	}
 	if req.To == "answer" {
-		return c.answerFromChat(t, req.Text)
+		return c.answerFromChat(t, req)
 	}
 	c.mu.Unlock()
 	status, resp := startTodo(c.meta.ID, mustJSON(map[string]string{"id": id}))
@@ -390,6 +401,9 @@ func (c *Chat) claudeAdds(req localRequest, by string) (string, error) {
 	if req.need != "" {
 		t.For = []string{req.need}
 	}
+	if req.above != nil {
+		t.For = []string{req.above.link}
+	}
 	at := len(c.todos)
 	if req.Key != "" {
 		last := c.findTask(req.Key)
@@ -421,19 +435,22 @@ func (c *Chat) claudeAdds(req localRequest, by string) (string, error) {
 		return "", err
 	}
 	if by == "chat" {
-		if err := c.attachLast(&t); err != nil {
+		if err := t.attach(req.attached(c)); err != nil {
 			log.Printf("chat %s: a task's attachments: %v", c.meta.ID[:8], err)
 		}
 	}
 	t.event(evAdded, by)
 	t.Events[0].Who = cmp.Or(req.needBy, req.sender)
+	if req.above != nil {
+		t.Events[0].Text = byPlanning
+	}
 	if t.Agreed != "" {
 		t.event(evAgreed, t.Agreed)
 	}
 	c.todos = slices.Insert(c.todos, at, t)
 	c.askedFirst("")
 	c.saveTasks() // gives it its key
-	if by == "chat" {
+	if by == "chat" && req.above == nil {
 		c.linkMoved(&c.todos[c.todoAt(t.ID)])
 		c.saveTasks()
 	}
@@ -469,6 +486,10 @@ func (c *Chat) claudeAdds(req localRequest, by string) (string, error) {
 	}
 	go c.autoStep()
 	when := "It starts by itself in its turn, not before this turn of yours ends."
+	if req.above != nil {
+		c.tell(newsAdded, t, givenTo+". Its text: "+clip(t.Text, 1500))
+		when = "It starts by itself in its turn."
+	}
 	if c.auto().copies() {
 		when = "It starts by itself as soon as there's room, in a copy of the project."
 		if req.Alone {
@@ -521,13 +542,22 @@ type sentWith struct {
 	secrets []string
 }
 
-// attachLast gives the task the pictures and files of the message Claude is answering. Caller holds c.mu.
-func (c *Chat) attachLast(t *Todo) error {
+// attached is what goes along with a command about a task: from the user's message in this chat, or in the one over all
+// the projects if it's given there. Caller holds c.mu.
+func (r localRequest) attached(c *Chat) []sentWith {
+	if r.above != nil {
+		return r.above.with
+	}
+	return c.lastAttached()
+}
+
+// attach gives the task these pictures and files. Caller holds the chat's mu.
+func (t *Todo) attach(with []sentWith) error {
 	x, err := readTodoExtra(t.ID)
 	if err != nil {
 		return err
 	}
-	for _, w := range c.lastAttached() {
+	for _, w := range with {
 		for _, pic := range w.images {
 			if slices.ContainsFunc(x.Images, func(im imageIn) bool { return im.Data == pic.Data }) {
 				continue
@@ -587,6 +617,8 @@ const taskUsage = `usage, the text on standard input:
     <who>, only if the user named it: [--claude | --codex | --opencode | --antigravity] [--model "<name>"] [--effort <level>];
     hegemon models lists the names and the levels
   hegemon task list
+  in the chat over all projects: hegemon task list [<project>] [--days <n>]; hegemon task add --project <project>, the rest as above;
+    show, edit, model, answer and start as below, for a task of any project
   in the project's chat: hegemon task show <task>; hegemon task edit <task> [--title "<title>"], the whole new text;
     hegemon task model <task> <who>, or --as-chat: who does it from now on, nothing on standard input;
     hegemon task answer <task>; hegemon task start <task>
@@ -639,7 +671,26 @@ func cmdTask(args []string) error {
 		r.Key = args[0]
 	case r.To == "step" && len(args) > 0:
 		r.Text, stdin = strings.Join(args, " "), false
-	case (r.To == "list" || r.To == "merge" || r.To == "land" || r.To == "wait") && len(args) == 0:
+	case r.To == "list":
+		for ; len(args) > 0; args = args[1:] {
+			days, ok := strings.CutPrefix(args[0], "--days=")
+			if args[0] == "--days" && len(args) > 1 {
+				days, ok, args = args[1], true, args[1:]
+			}
+			if ok {
+				n, err := strconv.Atoi(days)
+				if err != nil || n < 1 {
+					return errors.New(taskUsage)
+				}
+				r.Days = n
+			} else if r.Key == "" && !strings.HasPrefix(args[0], "-") {
+				r.Key = args[0]
+			} else {
+				return errors.New(taskUsage)
+			}
+		}
+		stdin = false
+	case (r.To == "merge" || r.To == "land" || r.To == "wait") && len(args) == 0:
 		stdin = false
 	case (r.To == "start" || r.To == "show") && len(args) == 1:
 		r.Key, stdin = args[0], false
@@ -708,6 +759,10 @@ func cmdTask(args []string) error {
 				r.Agreed, args = args[1], args[1:]
 			} else if agreed, ok := strings.CutPrefix(args[0], "--agreed="); ok {
 				r.Agreed = agreed
+			} else if args[0] == "--project" && len(args) > 1 {
+				r.Project, args = args[1], args[1:]
+			} else if project, ok := strings.CutPrefix(args[0], "--project="); ok {
+				r.Project = project
 			} else if args[0] == "--after" && len(args) > 1 {
 				r.Key, args = args[1], args[1:]
 			} else {

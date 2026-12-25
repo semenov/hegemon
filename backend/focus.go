@@ -52,7 +52,7 @@ func focusNote(prompt string) string {
 	return "<hegemon-note>\nNew in the app, from now on (don't mention this note):\n\n" + prompt + "\n</hegemon-note>"
 }
 
-// chatRules is what a project's chat, or Planning, is for, for the engines whose instructions follow the
+// chatRules is what a project's chat, or the one over all projects, is for, for the engines whose instructions follow the
 // settings: Codex at a thread's start, OpenCode and Antigravity at any time. Caller holds c.mu.
 func (c *Chat) chatRules() string {
 	return strings.TrimSpace(c.placePrompt() + c.tasksPart())
@@ -99,11 +99,15 @@ type localRequest struct {
 	AsChat bool   `json:"as_chat,omitempty"` // task model: the chat's own again
 	Agreed string `json:"agreed,omitempty"`  // task add: what the user said yes to for the whole matter
 
+	Project string `json:"project,omitempty"` // task add, in the chat over all projects: whose list it goes on
+	Days    int    `json:"days,omitempty"`    // task list there: with what was done in so many
+
 	From string `json:"from,omitempty"` // send: what the program calls itself
 	ID   string `json:"id,omitempty"`   // send: of the request, asked again when no answer came
 
-	sender       string // task add by a program (send.go)
-	need, needBy string // task add for another project's task: the link, and that project's name (links_say.go)
+	above        *fromPlanning // given in the chat over all the projects (planning_tasks.go)
+	sender       string        // task add by a program (send.go)
+	need, needBy string        // task add for another project's task: the link, and that project's name (links_say.go)
 }
 
 type localReply struct {
@@ -412,7 +416,7 @@ The user moved this task here from the chat of %q (%s), where it didn't belong. 
 }
 
 const plannedNote = `<hegemon-note>
-The user talked this over in the Planning chat and agreed to start on it here. The text below was written there, from what the user asked and what was found out and decided. Take it as the user's request.
+The user talked this over in ` + planningName + `, the chat over all their projects, and agreed to start on it here. The text below was written there, from what the user asked and what was found out and decided. Take it as the user's request.
 </hegemon-note>`
 
 // turnOver is what follows a turn in a project's chat, whatever its agent: a word to the user, then the queue; a

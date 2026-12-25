@@ -51,10 +51,10 @@ func (c *Chat) sideOf(project string) (*Chat, error) {
 	if project == "" {
 		return c, nil
 	}
-	if project == planningName {
-		return nil, errors.New("Planning belongs to the user: nobody there can answer")
-	}
 	if _, err := projectDir(project); err != nil {
+		if strings.EqualFold(project, planningName) { // a project may be called that
+			return nil, errors.New(planningName + " is the user's chat over all the projects, not a project: what was agreed there is in the task's text, and what isn't, only the user can tell")
+		}
 		return nil, fmt.Errorf("%v (`hegemon projects` lists them)", err)
 	}
 	return chatOf(project), nil
@@ -591,6 +591,7 @@ func (l Link) explainMoved(r Reply) string {
 // matterNote tells a task whom it's done for, and what the user has agreed to.
 func matterNote(t Todo) string {
 	var out []string
+	given := false
 	for _, id := range t.For {
 		l, ok := linkByID(id)
 		if !ok {
@@ -600,6 +601,9 @@ func matterNote(t Todo) string {
 			out = append(out, fmt.Sprintf("This task was asked for by another agent, not by the user: by the task %s (%q) of the project %s, which can't be finished without it and goes on by itself with your report. Do what it asks for as this project's own rules and notes would have it, no more; if it would harm this project or can't be done so, say that rather than do it. Put into the report what that task needs to know. A question (hegemon task blocked) goes to that agent first, and to the user only if it can't tell. The user hears of the whole matter from there, so leave nothing for them to do here if it can be helped.", l.From.Key, l.From.Title, l.From.Name))
 		} else if l.Kind == linkHandoff {
 			out = append(out, "The user moved this work here from the chat of "+l.From.Name+". Your report goes to the agent there too, which goes on with what waited for it: say in it what's needed for that.")
+		} else if l.Kind == linkGiven && !given {
+			given = true
+			out = append(out, "The user gave this task in "+planningName+", the chat over all their projects. It may be a part of something that other projects do too. Your report goes to the agent there as well, which puts it all together: say in it what's needed for that.")
 		}
 	}
 	if s := t.sender(); s != "" {
@@ -632,13 +636,10 @@ const linksNote = `Work you move to another project with hegemon handoff now rep
 const agreedPrompt = `A task can have work done in other projects by itself: it asks for a task there, waits, and goes on. So what the user wants finished (say, a site put online, for which two other projects have to change something) is one task here, whole, up to the end, not one for each step and not "the rest later". If it plainly takes their yes on the way (publishing, changing what others use), ask for all of that once, before you add the task, in one question, and give their answer along: hegemon task add --agreed "<exactly what they agreed to>". If what they asked for says it already ("put it online"), that's their yes to that: write it there. Never more than they said; paying is asked about each time.`
 
 func (c *Chat) tellLinks() bool {
-	return !c.isRoom() && c.meta.PromptRev < linksRev
+	return !c.isRoom() && !c.isPlanning() && c.meta.PromptRev < linksRev
 }
 
 // linksNews is what's new since the prompt the chat knows. Caller holds c.mu.
 func (c *Chat) linksNews() string {
-	if c.isPlanning() {
-		return focusNote(linksNote)
-	}
 	return focusNote(linksNote + "\n\n" + agreedWords(c.hasNow()))
 }

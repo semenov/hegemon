@@ -47,7 +47,8 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 | Work for another project: offered, moved | yes | new | new | new |
 | Moved work reports back to the chat it came from (18) | yes | yes | yes | yes |
 | A long chat compacts itself between answers; what was agreed, the open question, a message sent meanwhile (15) | yes | yes | yes | yes |
-| Planning: knows what it's for, starts a project | yes | new | new | yes |
+| HQ (was Planning): knows what it's for, starts a project | yes | new | new | yes |
+| HQ: how all projects stand, one matter in two projects and one word when both are done, an answer to a waiting task (27) | yes | yes | yes | yes |
 | Language, quick replies, work as tasks, other project (fixed, no settings since Dec 25) | yes | yes | yes | yes |
 | The program dies in the middle: said, and on after it | yes | yes | yes | yes |
 | ... and a notification of it (14) | yes | unit test | unit test | unit test |
@@ -128,8 +129,10 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 25. hgm-hcpdp9, Dec 25: `docs/instructions.md`. Probes `one` (one project and this agent alone, then a second project comes), `unrelated` (projects with nothing in common), `parallel` (the setting alone) and `move`, once each, on Sonnet (it files tasks),
     GPT-6 Luna, DeepSeek V4.1 Flash on Go and Gemini Helium. What each hears, and that it hears of something new once: `TestOneProjectOneAgent`, `TestSeveralProjects`, `TestHasNote`.
 26. hgm-xq3u3c, Dec 25: `docs/places.md`. Probe `place`, once each, on Haiku, GPT-6 Luna, DeepSeek V4.1 Flash on Go and Gemini Helium: a connected folder with a space and Cyrillic in its name, a chat, a task in a copy, the folder moved.
+27. hgm-s66cx4, Dec 25: `docs/projects-list.md`, "HQ". Probe `hq`, once each, on Haiku, GPT-6 Luna, DeepSeek V4.1 Flash on Go and Gemini Helium. There's one such chat, so run `hq` and `planning` one at a time: together they talk into each other.
+    What wakes it, silence, the limit of 5, one gone on from: unit tests with a stand-in.
 
-Besides: **Google keeps Antigravity's conversations** (`docs/engines.md`), and since Planning and moving work are on for it too, `hegemon projects` there tells Google the names and descriptions of the user's projects.
+Besides: **Google keeps Antigravity's conversations** (`docs/engines.md`), and since HQ and moving work are on for it too, `hegemon projects` there tells Google the names and descriptions of the user's projects, and `hegemon task list` in HQ the titles and reports of their tasks.
 
 ## How to run it
 

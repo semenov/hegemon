@@ -243,6 +243,11 @@ func (c *Chat) showCard(id string) {
 // tasksText is the project's tasks for its chat's Claude, at most n of the waiting ones. Caller
 // holds c.mu.
 func (c *Chat) tasksText(n int) string {
+	return c.tasksSince(n, time.Now().Add(-24*time.Hour).UnixMilli(), 5, 300)
+}
+
+// tasksSince is that with at most `most` of those finished since then, and so much of their reports. Caller holds c.mu.
+func (c *Chat) tasksSince(n int, since int64, most, result int) string {
 	var b strings.Builder
 	if a := c.auto(); a.Paused && len(c.todos) > 0 {
 		b.WriteString("- the whole list is on hold, by the user: none starts\n")
@@ -280,14 +285,21 @@ func (c *Chat) tasksText(n int) string {
 	if left > n {
 		fmt.Fprintf(&b, "- and %d more waiting\n", left-n)
 	}
-	day := time.Now().Add(-24 * time.Hour).UnixMilli()
 	for i, t := range c.doneTodos {
-		if i >= 5 || t.Done < day {
+		if i >= most || t.Done < since {
 			break
 		}
-		line("done", t, t.Result)
+		line("done"+onDay(t.Done, since), t, clip(oneLine(t.Result), result))
 	}
 	return strings.TrimSpace(b.String())
+}
+
+// onDay names the day a task was finished, where the list goes back further than one.
+func onDay(at, since int64) string {
+	if time.Since(time.UnixMilli(since)) < 25*time.Hour {
+		return ""
+	}
+	return " " + time.UnixMilli(at).Format("Mon, Jan 2")
 }
 
 // severalAtOnce is what the chat has to know where they work in copies (copies.go). Not in the system prompt: it's

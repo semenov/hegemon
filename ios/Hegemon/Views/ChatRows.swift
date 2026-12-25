@@ -282,7 +282,7 @@ struct NoticeRow: View {
             } label: {
                 HStack(spacing: 8) {
                     Image(systemName: "arrow.turn.up.right").font(.ui(12))
-                    Text(ServerText.show(item.text ?? "")).font(.ui(14, .medium)).lineLimit(1).truncationMode(.middle)
+                    Text(ServerText.show(item.text ?? "")).font(.ui(14, .medium)).lineLimit(2).multilineTextAlignment(.leading)
                     Image(systemName: "chevron.right").font(.ui(10, .semibold)).foregroundStyle(Theme.muted)
                 }
                 .foregroundStyle(Theme.violet)

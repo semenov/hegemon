@@ -16,8 +16,8 @@ Commands of the program itself, which the app starts as it does `version` and `u
 
 ## Another folder for new projects
 
-**What was a project stays one, where it lies**: those of the old folder become connected ones (`docs/places.md`) with the same names, chats and copies; nothing is moved. What's in the new folder becomes projects too. Back again works the same. Planning goes along, and its agent is told.
-Refused: `~`, `/`, programs' folders, a git repository, and all that macOS guards (Documents, the Desktop, iCloud, other disks): the list reads that folder all the time, each new build would ask again. While Planning works: refused too.
+**What was a project stays one, where it lies**: those of the old folder become connected ones (`docs/places.md`) with the same names, chats and copies; nothing is moved. What's in the new folder becomes projects too. Back again works the same. HQ goes along, and its agent is told.
+Refused: `~`, `/`, programs' folders, a git repository, and all that macOS guards (Documents, the Desktop, iCloud, other disks): the list reads that folder all the time, each new build would ask again. While HQ works: refused too.
 
 ## The log to give away
 

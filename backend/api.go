@@ -305,6 +305,7 @@ type messageIn struct {
 	// doesn't bring it back from the archive either. by: who says it to a task, instead of the user; who: the project.
 	byAgent, quiet bool
 	by, who        string
+	through        bool // the user's word on a task, passed on by the chat over all projects
 	inChat         bool // the user's word on a task, passed on by the project's chat, which knows it (manager.go)
 }
 

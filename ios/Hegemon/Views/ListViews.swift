@@ -518,18 +518,18 @@ struct ChatListView: View {
         }
     }
 
-    /// Always first, before its first message too (the user asked for a pinned chat to talk over
-    /// ideas in, while the projects' chats are busy): no swipes or menu, it can't go.
+    /// The chat over all the projects: always first, before its first message too; no swipes or menu, it can't go. A card
+    /// of its own, violet, so that it doesn't look like one more project (the user, Dec 25: the manager of the managers).
     private func planning(_ e: ListEntry?) -> some View {
         Button {
             if case .chat(let c, _) = e { go(.chat(c.id)) } else { go(.draft(DraftChatView.planning)) }
         } label: {
             if case .chat(let c, _) = e { ChatRow(chat: c) } else { PlanningRow() }
         }
-        .buttonStyle(RowStyle())
-        .listRowBackground({ if case .chat(let c, _) = e, c.id == selected { Theme.raised } else { background } }())
-        .listRowSeparatorTint(Theme.line)
-        .listRowInsets(EdgeInsets())
+        .buttonStyle(PlanningStyle(selected: { if case .chat(let c, _) = e { c.id == selected } else { false } }()))
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
+        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 10, trailing: 16))
         .accessibilityIdentifier("row.planning")
     }
 
@@ -883,7 +883,7 @@ struct ProjectRow: View {
     }
 }
 
-/// The planning chat before its first message.
+/// The chat over all the projects before its first message.
 struct PlanningRow: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
@@ -894,7 +894,7 @@ struct PlanningRow: View {
                     Text(ChatMeta.planning)
                         .font(.ui(16.5 * ChatRow.k, .semibold))
                         .foregroundStyle(Theme.text)
-                    ChatRow.bulb
+                    ChatRow.over
                     Spacer(minLength: 8)
                 }
                 Text(ChatMeta.planningAbout)
@@ -905,6 +905,26 @@ struct PlanningRow: View {
             }
         }
         .contentShape(Rectangle())
+    }
+}
+
+/// The mark of the chat over all the projects: one above several.
+struct PlanningMark: View {
+    let size: CGFloat
+    var body: some View {
+        Image(systemName: "square.stack.3d.up.fill").font(.ui(size)).foregroundStyle(Theme.violet).accessibilityHidden(true)
+    }
+}
+
+/// Its row, a card.
+private struct PlanningStyle: ButtonStyle {
+    let selected: Bool
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .padding(.horizontal, 14).padding(.vertical, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.violet.opacity(configuration.isPressed ? 0.24 : selected ? 0.2 : 0.11), in: .rect(cornerRadius: 18, style: .continuous))
+            .contentShape(.rect(cornerRadius: 18, style: .continuous))
     }
 }
 
@@ -1000,7 +1020,7 @@ struct ChatRow: View {
                         .foregroundStyle(Theme.text)
                         .lineLimit(1)
                         .layoutPriority(1) // what doesn't fit is taken from the model's name
-                    if chat.isPlanning { Self.bulb }
+                    if chat.isPlanning { Self.over }
                     if chat.pinned == true { Self.pin }
                     modelTag
                     Spacer(minLength: 8)
@@ -1065,11 +1085,13 @@ struct ChatRow: View {
         }
     }
 
-    static var bulb: some View {
-        Image(systemName: "lightbulb")
-            .font(.ui(13 * k))
-            .foregroundStyle(Theme.violet)
-            .accessibilityHidden(true)
+    /// What it's over, beside its name.
+    static var over: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 5) {
+            PlanningMark(size: 12.5 * k)
+            Text(ChatMeta.planningOf).font(.ui(13 * k, .medium)).foregroundStyle(Theme.violet)
+        }
+        .fixedSize()
     }
 
     static var pin: some View {
@@ -1220,7 +1242,7 @@ struct DraftChatView: View {
     /// The draft of a new project that isn't named yet: the Mac names it after the first message (names.go).
     static let fresh = "*new"
     private var isFresh: Bool { project == Self.fresh }
-    /// The planning chat before its first message (planning.go on the Mac).
+    /// The chat over all the projects before its first message (planning.go on the Mac).
     static let planning = "*planning"
     private var isPlanning: Bool { project == Self.planning }
     private var create: Bool { project.hasPrefix("+") }
@@ -1237,8 +1259,14 @@ struct DraftChatView: View {
             Text(isFresh ? tr("New project", "Новый проект") : isPlanning ? ChatMeta.planning : name)
                 .font(.ui(30, .bold))
                 .foregroundStyle(Theme.text)
+            if isPlanning {
+                HStack(spacing: 7) {
+                    PlanningMark(size: 15)
+                    Text(ChatMeta.planningOf).font(.ui(16, .medium)).foregroundStyle(Theme.violet)
+                }
+            }
             Text(isFresh ? tr("Something to build, research or try. It gets a folder of its own, named from your first message; you can rename it later.", "Что-то сделать, исследовать или попробовать. Получит свою папку с именем по первому сообщению, потом его можно поменять.")
-                 : isPlanning ? tr("Talk over an idea while the other chats work: is it worth doing, and how. \(agent) here knows your projects, and once you agree, it hands the task to one of them or starts a new one.", "Обсудить идею, пока другие чаты работают: стоит ли делать и как. \(agent) здесь знает ваши проекты и, когда договоритесь, передаст задачу в один из них или начнёт новый.")
+                 : isPlanning ? tr("Ask what's going on and what waits for you, give work to any project or to several at once, talk over an idea. \(agent) here sees the tasks of all projects, hands work out and sees it through.", "Спросите, что сейчас идёт и что ждёт вас, дайте дело любому проекту или сразу нескольким, обсудите идею. \(agent) здесь видит задачи всех проектов, раздаёт работу и доводит её до конца.")
                  : create ? tr("A new folder in your projects. Tell \(agent) what to build in it.", "Новая папка среди ваших проектов. Скажите \(agent), что в ней сделать.")
                  : (info?.about ?? tr("What should \(agent) do here?", "Что здесь сделать \(agent)?")))
                 .font(.ui(16))

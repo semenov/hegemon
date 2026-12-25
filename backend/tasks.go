@@ -41,7 +41,7 @@ type TaskEvent struct {
 
 // The kinds of TaskEvent.
 const (
-	evAdded    = "added"    // by the user; Text "chat" when asked for there, "claude", "codex" or "opencode" when it found it, "script" from a program, Who (send.go)
+	evAdded    = "added"    // by the user; Text "chat" when asked for there, "hq" in the chat over all projects (byPlanning), "claude", "codex" or "opencode" when it found it, "script" from a program, Who (send.go)
 	evEdited   = "edited"   // the text changed
 	evStarted  = "started"  // a run began (Text: "here", in the conversation that was there; "codex", "opencode": by it)
 	evStep     = "step"     // Claude's
@@ -513,7 +513,7 @@ func (c *Chat) ownPrompt() string {
 	return "\n\n" + c.placePrompt() + c.tasksPart()
 }
 
-// tasksPart: not in Planning, which hands work to the projects' chats instead.
+// tasksPart: not in the chat over all projects, which has its own (planningPrompt).
 func (c *Chat) tasksPart() string {
 	if c.isPlanning() {
 		return ""

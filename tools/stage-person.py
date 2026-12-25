@@ -3,9 +3,12 @@ Usage: stage-person.py <scratch dir> <case>, its server stopped. Cases:
   empty  Claude, no projects at all      fresh  Claude, one folder, nothing said yet
   one    Claude, one project             three  Claude, three unrelated projects
   two    Claude and Codex, two projects  many   all four, eleven projects
+  hq     many, with the chat over all projects begun
 Makes the state's folders, the projects (git) and a `claude` that sleeps. Start the server with TOWER_AGENTS=staged, <dir>/bin first in PATH."""
 import json, os, shutil, subprocess, sys, time
 S, case = os.path.abspath(sys.argv[1]), sys.argv[2]
+hq = case == 'hq'
+if hq: case = 'many'
 now = int(time.time() * 1000); m = 60000; H = 3600; D = 24 * H
 iso = lambda t: time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(t / 1000))
 for d in ('state/chats', 'state/tasks', 'projects'): shutil.rmtree(f'{S}/{d}', ignore_errors=True) # its keys stay, so the app stays tied
@@ -62,3 +65,15 @@ elif case != 'empty':
     if case == 'many':
         for i, n in enumerate(('meds', 'garden-planner', 'weather-station', 'home-inventory', 'recipes', 'invoices', 'running-log', 'old-blog')): project(n, 'Ещё один проект', ('Привет', 'Готово, проверил на телефоне.'), 300 + i * 500)
 write('descriptions', {k: dict(text=v, source='manual', updated_at=iso(now)) for k, v in about.items()})
+
+if hq: # one matter given to two projects, and what came of it
+    id, t = '00aaaaaa-1111-4222-8333-444444444444', now - 9 * m
+    rows = [dict(kind='user', text='Во всех сайтах поменяй телефон в подвале, новый: 555-01-23. Когда будет везде, скажи.', state='sent'),
+            dict(kind='notice', text='Task for flower-shop: Новый телефон в подвале', chat='01aaaaaa-1111-4222-8333-444444444444'),
+            dict(kind='notice', text='Task for thesis: Новый телефон в подвале', chat='02aaaaaa-1111-4222-8333-444444444444'),
+            dict(kind='text', text='Дал по задаче обоим проектам. Скажу, когда телефон поменяется везде.', state='done'), dict(kind='turn', duration_ms=21000),
+            dict(kind='user', text='**thesis**: Новый телефон в подвале', state='sent', **{'from': 'Done in thesis'}),
+            dict(kind='text', text='Телефон поменян на обоих сайтах, старого нигде не осталось.', state='done'), dict(kind='turn', duration_ms=9000)]
+    items = [dict(id=f'q{i}', ts=iso(t + i * 1000), **r) for i, r in enumerate(rows)]
+    json.dump(dict(meta=dict(id=id, project='', title='HQ', created=iso(now - 9e8), updated=iso(t + 9000), started=True, prompt_rev=99, model='haiku', model_id='claude-haiku-5-5', context_tokens=31000,
+                             answered_at=t, read_at=0, auto={}), items=items), open(f'{S}/state/chats/{id}.json', 'w'), ensure_ascii=False)

@@ -222,7 +222,7 @@ part_server() {
   into "curl -fsSL http://127.0.0.1:$RELAY/install | HEGEMON_FROM=http://127.0.0.1:$RELAY sh -s -- --json" >/dev/null
   stand_in
   put_app
-  is "the app connects by itself" screen wait "Planning" 60 # nobody has talked yet: the projects are there, not folded
+  is "the app connects by itself" screen wait "Runs all projects" 60 # nobody has talked yet: the projects are there, not folded
   need "the settings say the server works" settings_end || return
   shot works
   p=$(server_pid); screen click "Restart" 5
@@ -261,7 +261,7 @@ part_server() {
 
   latest 9.0.2; screen key cmd+q
   is "Cmd-Q quits with the settings open" soon 10 into '! pgrep -qx Hegemon'
-  app_quits; app_opens; screen wait "Planning" 30 >/dev/null; settings_end
+  app_quits; app_opens; screen wait "Runs all projects" 30 >/dev/null; settings_end
   is "a newer version is out" screen wait "9.0.2 is out" 30
   shot update; screen click "Update" 5
   is "Update puts it there, and the server goes over at once" soon 60 runs 9.0.2

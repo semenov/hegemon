@@ -127,8 +127,8 @@
 
   How:
   - **A link** (`<state>/links/<id>.json`) is who asked whom for what: `handoff` (chat to chat), `ask` (a task asks a chat), `need` (a task asks for a task in another project), `wait` (a task waits for one that's
-    there). `stepLinks` compares links with how things stand every 10 s and on each change. It goes by the state, not by events, so a restart or a crash loses nothing.
-  - **Moved work reports back** (`hegemon handoff`, Planning's too): done, failed, waits for the user, or simply answered there, and a message comes to the first chat, whose agent goes on. Before, the chat said "come back to me when it's done".
+    there), `given` (HQ put a task on a project's list). `stepLinks` compares links with how things stand every 10 s and on each change. It goes by the state, not by events, so a restart or a crash loses nothing.
+  - **Moved work reports back** (`hegemon handoff`; to HQ as news, below): done, failed, waits for the user, or simply answered there, and a message comes to the first chat, whose agent goes on. Before, the chat said "come back to me when it's done".
   - **A task's commands** (`linksPrompt`): `hegemon task ask [<project>]`, `need <project> --title`, `wait [<ID>]`, `answer <ID>`, `drop <ID>`, `agreed`; in a chat `hegemon task add --agreed "…"`. As they're parts of `hegemon task`, each agent's
     sandbox and gate let them through already. A question about its own project's talk goes to its own chat: `ask` without a name.
   - **A waiting task** (`Todo.Parked`) gives up its place and its copy as a blocked one does, its session is closed; news puts it first in the queue. It isn't woken while the queue is held or the limit is out.
@@ -175,7 +175,7 @@
   - The language: the user writes in Russian and got English, from `"language": "English"` in `~/.claude/settings.json`, which stays as it is for the terminal. Ours is Claude Code's own `language`, passed in `--settings`, which wins over that file; its value goes
     into "Always respond in <it>.", so "the language the user writes in" works. The others have the same sentence in their instructions. Code comments and commits stay in the project's language. Not for the projects' descriptions.
   - **The agent and model of new chats** (`backend/start_model.go`; hgm-ez4vnk, Dec 24), of any agent; it was Claude's only while the others had no `hegemon` in their chats, which they've had
-    since hgm-u5tgxu. However the project is made: New, `hegemon handoff --new`, Planning. The server says what it comes to (`start: {model, why}` in the list), the draft's pill shows it, and
+    since hgm-u5tgxu. However the project is made: New, `hegemon handoff --new`, HQ. The server says what it comes to (`start: {model, why}` in the list), the draft's pill shows it, and
     `Default` picked by hand goes as `default`. Nobody chose: Claude Code's default, and without Claude on the Mac the agent that's there (friends may have only Codex).
     **The chosen one is gone or signed out**: the chat starts on another that's ready, and New, the settings and a notice in the chat say why; just before that the chosen one is asked again,
     the user may have signed in. By itself it never goes to OpenRouter (money), nor to Antigravity (Google keeps the conversations) unless that's the only one here. A model that's
@@ -183,30 +183,30 @@
   `TestSettingsKept`, `TestGoneSettings`, `TestPushDone`, `TestChoicesTold`; `SettingsScreen` drives it on a scratch server (`TEST_RUNNER_TOWER_LOOK=1` only
   looks); `-demoSettings YES` opens it at launch (the Mac).
 
-- With one project or none the list is another: no Planning, no search (`docs/few-projects.md`).
-- Planning (`backend/planning.go`; the user asked, Dec 23: while Claude works in a project's chat there was
-  nowhere to talk over a new idea, whether it's worth doing and how): one lasting chat in ~/Dev itself
-  (`meta.Project` is ""; `isPlanning`), always the list's first row, before its first message too
-  (`PlanningRow`), with a light bulb; no swipes, no menu, no Pin, Archive or Delete in its panel.  Its Claude has `planningPrompt` in
-  place of `focusPrompt`: it looks at the projects, does no work in them, and once the user agrees moves
-  the task with `hegemon handoff`, `--new <name>` for a new one (makes the project and
-  starts its chat, "From Planning"). Ideas that go nowhere yet are kept in `~/Dev/IDEAS.md`, never in
-  a CLAUDE.md there: every project under it would read it. The app sends the project as `*planning`:
-  a server from before refuses that name instead of starting the chat without its prompt. Both devices
-  starting it get the same chat. A secret given there can be used from every project (`secretsFor`: the
-  folder and all under it). What it handed out reports back to it ("Work for one another" above).
-  The composer's unsent text is kept by project name, so the draft screen gives it `*planning`, not "":
-  with "" it shared a draft with New.
-  Installed on the phone and the Mac on Dec 23, server restart asked for then; the user hasn't said yet what they
-  think. The name "Planning" is ours, offered to change. Tried on a scratch server: an idea talked over, then
-  a new project made with `--new`. Not tested: its look on the Mac, IDEAS.md there,
-  an OpenCode chat. The iPad hasn't got this build.
-  `TestPlanning`; `Planning` drives it (`TEST_RUNNER_TOWER_SEND=<text>` on a scratch server without the chat).
+- With one project or none the list is another: no HQ, no search (`docs/few-projects.md`).
+- **HQ, the chat over all the projects** (`backend/planning.go`, `planning_tasks.go`; hgm-s66cx4, the user, Dec 25: "the project's chat is the manager of the agents that work on it, and this one is really the manager of all the projects").
+  It began on Dec 23 as Planning, for talking over ideas while the projects' chats are busy; it's that still, the same chat with its talk.
+  - **The name is for the time being** ("Штаб" in Russian; the user first said Hegemon, then "call it something ordinary for now"). It stands in two places: `planningName` with its line in `russian.json`, and `ChatMeta.planning` in the app. In the code and the
+    API it's "planning" as before (`isPlanning`, `*planning`), so older apps and servers go on. "Planning" in what was said before is shown as Штаб in Russian.
+  - One chat in `~/Dev` itself (`meta.Project` is ""), always the list's first row, before its first message too (`PlanningRow`): a violet card with "Runs all projects" beside the name in the list, its panel and its draft, in the chat's bar the mark alone (not "All projects": the folded list below is called that), so that it isn't taken for a project's.
+    No swipes, no menu, no Pin, Archive or Delete. Not there with one project (`docs/few-projects.md`). The app sends the project as `*planning`, and keeps the composer's unsent text under that, not "": with "" it shared a draft with New.
+  - **What it can do** (`planningCommand`; only from this chat): `hegemon task list [<project>] [--days <n>]`, the tasks of all projects or one; `show`, `answer`, `start`, `edit`, `model` for a task of any project, found by its ID;
+    `hegemon task add --project <project> --title …` right onto the project's list, with what's attached to the user's message here; a new project by `hegemon handoff --new`. `handoff <project>` stays for what's to be worked out with the user in that chat.
+    A project called `hq` or `hegemon` is still a project in every command.
+  - **Who answers for what**: the project's chat is its tasks' manager as ever, and is told of a task given from here as such (`givenTo`): it watches over it, the next steps of the matter are HQ's. The task's session knows its report goes to both (`matterNote`).
+    The same title twice on one project's list is refused.
+  - **What wakes it** (to spare the limits): only what it gave out (a link of the kind `given`, or moved work): done, needs the user, failed, held up, deleted, nothing in a day; and a task of one project that has waited a day for another's (`tellApart`). Everything else it
+    looks up when asked. It comes the way of a project's news (`TaskNews`, What `given`): several at once, `SILENT` leaves no trace, a restart loses nothing, 5 tasks at most with no word of the user's.
+    A finished task the user has go on from here is followed again (`follow`).
+  - The user's words passed on from here count as theirs, and the project's chat hears that they came through HQ; in a turn with no word of theirs, as an agent's.
+  - Ideas that go nowhere yet are kept in `~/Dev/IDEAS.md`, never in a CLAUDE.md there: every project under it would read it. A secret given here can be used from every project (`secretsFor`).
+  - Chats going already hear of the new role once, by `promptRev` 25 (`tellPlanning`).
+  - Tests: `TestPlanning…`; live `TestParity` with `TOWER_PARITY_ONLY=hq,planning`; the look: `tools/person.sh` with the case `hq` or `many`, then `Planning/testLook` (`TOWER_CASE`, `TOWER_SHOTS`, `TOWER_RU=1`).
 
 - Tasks, in short (Dec 23; the plan and its reasons: `docs/tasks-plan.md`). A project's chat is where the user talks; work is
   done in tasks, each in a conversation of its own. Asked for work in the chat, Claude files a task and answers questions itself;
   the queue takes the tasks one after another, by itself, while the chat stays free. "Todo" in the code and the API: "task" was
-  taken by background tasks. The Planning chat has none of this; chats on Codex and OpenCode have it too.
+  taken by background tasks. HQ has none of its own; chats on Codex and OpenCode have it too.
 
 - **The project's chat is its manager** (`backend/manager.go`; hgm-xnkn7d, the user, Dec 25: "these project chats are the managers of the project: they answer for all the tasks, watch over them, and answer for the dealings
   with other projects"). It began with a promise, "when these four are done, I'll ask about the release", that never came: the user got the notification, the agent knew nothing until the user's next message.
@@ -221,7 +221,7 @@
   - A second notification comes only if the chat asks the user something (`asksUser`); else the chat is only unread.
   - Not lost, not told twice: `Telling` is what the agent has now. A restart, a crash or an error before its first word or step puts it back; after that it goes on as any answer.
   - Not without end: with no word of the user's in between, the chat may add, start or answer 5 tasks (`maxByItself`); no moving work elsewhere, no `--agreed` (`forAgents`, `turnBy` "tasks"). Its words to a task then count as an agent's, not the user's.
-  - The role is in `managerPrompt`, for every project's chat and agent, not Planning; chats going already get it by `promptRev` 23. It changes nothing in "one owner of a matter" (below): tasks still ask other projects directly, the chat only hears of it.
+  - The role is in `managerPrompt`, for every project's chat and agent, not HQ, which has its own; chats going already get it by `promptRev` 23. It changes nothing in "one owner of a matter" (below): tasks still ask other projects directly, the chat only hears of it.
   - **The same question in two places** (`backend/settled.go`; hgm-jw4c25, from hgm-cphcum: the user answered in the task while the chat was writing them the same question).
     - Answered in the task: the chat's last question about it is marked (`Item.Settled`) and its buttons go dim. Only when it's plain what it was about, else they stay: the task is the last one the question's text names, and the only one named that
       waited for the user; or, with no ID there, its title is in the text or the replies are the same as the task's (more than a yes and a no). `newsAsks` asks the agent to name the ID. The news then say the buttons are out, so that it can ask again if it meant more.
@@ -539,7 +539,7 @@
 - The project's tasks and the page (`Views/TaskList.swift`): full screen on the phone (in a sheet a drag to reorder pulled the
   sheet down), a sheet on the Mac. It only lists: its box for a new task went on Dec 24 (the user: "we'll create all new tasks
   through the chat"), and with it the composer's task mode (`asTask`, `onTask`) and the capsule lighting up. An empty list says where
-  tasks come from (`whence`). In Planning nothing makes tasks, its tasks go to the projects: the hint says so. `POST todos` stays on the server; the app calls it only in Debug, `-demoTasks "<text>|<text>"`,
+  tasks come from (`whence`). HQ has no tasks of its own: its capsule counts and opens those of all projects (`countedTodos`, `TaskOverPage`). `POST todos` stays on the server; the app calls it only in Debug, `-demoTasks "<text>|<text>"`,
   which is how UI tests add them (`Tasks.add`). The capsule over the chat's box opens it, at
   the right end: the icon in the state's color and "3 tasks" ("Tasks" with none open, our choice: it's the way to the finished ones).
   Until Dec 24 it had the count and "+ Task", which opened the same screen; the user had "+ Task" removed. The capsule was picked by them of three looks; a tab of the box, two capsules and press-and-hold on Send were tried before.
@@ -586,7 +586,7 @@
     while the chat writes, `edit` still works and the new text goes to its session: at once, or by `startTask` after the first message
     (`Todo.Changed`, `tellChanged`). `TestEditTask`, `TestEditAsItStarts` (the two at the same moment, 25 times).
   - Who does it, its model and level: `hegemon task model <key>`, for a task under way too (`docs/engines.md`, "Who does a task").
-  - In Planning there's no Change.
+  - In HQ there's no Change.
   - `PATCH todos {text}` stays for apps from before. `TaskChange` (UI tests): `testDraft` staged by `stage-tasks.py`, `testChange` with a real model.
 
 - The task's card (`Views/TaskCard.swift`; the user, Dec 23, evening: one look everywhere): the same in all projects' list, a
@@ -629,7 +629,7 @@
     the project's chat (`GET /api/chats/:id/session?todo=`; found by the session named in each `fresh` item).
     `TaskScreen/testSession`, staged by `tools/stage-task-page.py`.
 - The task store (`backend/tasks.go`; the user asked, Dec 23, step 1 of the plan's "Next"): a task belongs to its project
-  (`folderKey`: `hegemon`, `idea/<name>`, "" for Planning), one file each in `<state>/tasks/<key>.json`, kept with its whole
+  (`folderKey`: `hegemon`, `idea/<name>`, "" for HQ), one file each in `<state>/tasks/<key>.json`, kept with its whole
   history: no limit of 30 done or 40 steps. The chat still holds its project's open and done tasks in memory
   (`c.todos`, `c.doneTodos`) and works on them as before; `todosChanged` writes them (`saveTasks`, only what changed), the
   chat's file no longer has them. The app's list still gets the last 30 done (`doneList`), and steps made from the timeline (`forApp`).

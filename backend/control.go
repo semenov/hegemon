@@ -468,7 +468,7 @@ func moveRoot(path string, only bool) (int, error) {
 		planning.mu.Lock()
 		defer planning.mu.Unlock()
 		if planning.busy() {
-			return 0, errors.New("Planning is at work in that folder: wait for it, or stop it first")
+			return 0, errors.New(planningName + " is at work in that folder: wait for it, or stop it first")
 		}
 	}
 	stay := map[string]string{}

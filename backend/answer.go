@@ -246,17 +246,22 @@ func answerTask(id, todo string, in messageIn) (status int, resp any) {
 
 // answerFromChat: `hegemon task answer` in the project's chat: Claude's words there, with what's attached to the
 // user's message it answers. A second answer from the same message doesn't take it along again. Caller holds c.mu.
-func (c *Chat) answerFromChat(t *Todo, text string) (string, error) {
+func (c *Chat) answerFromChat(t *Todo, req localRequest) (string, error) {
 	id, key, had := t.ID, t.Key, t.AnswerFrom
-	in := messageIn{Text: text, inChat: true}
-	if by := c.turnBy(nil); by == "tasks" { // it goes on from news: these are the chat's words, not the user's
+	in := messageIn{Text: req.Text, inChat: true}
+	if req.above != nil { // the project's chat hears of it, and through whom it came
+		in.inChat, in.through = false, true
+		if req.above.by != "" {
+			in.by, in.who = "the one in "+planningName+", the chat over all the projects, which knows what was agreed with the user there", planningName
+		}
+	} else if by := c.turnBy(nil); by == "tasks" { // it goes on from news: these are the chat's words, not the user's
 		in.by, in.who = "the one in this project's chat, its manager, which knows what was agreed with the user there", c.name()
 	} else if by != "" {
 		in.by, in.who = "the one in this project's chat, which heard from another project", c.name()
 	}
 	var from []string
 	var with Attached
-	for _, w := range c.lastAttached() {
+	for _, w := range req.attached(c) {
 		from = append(from, w.item)
 		if slices.Contains(had, w.item) {
 			continue
@@ -373,6 +378,9 @@ func (c *Chat) tellAnswer(t Todo, in messageIn, said string, with *Attached) {
 	}
 	if w := with.words(); w != "" {
 		said = strings.TrimSpace(said + " (attached: " + w + ")")
+	}
+	if in.through {
+		text = "They wrote it in " + planningName + ", the chat over all the projects, which passed it on. " + text
 	}
 	c.tell(newsAnswered, t, text+"Their words: "+clip(said, 1500))
 	c.noteAnswered(t)

@@ -14,9 +14,12 @@ extension ChatView {
             panel = .session
         } label: {
             VStack(spacing: 1) {
-                Text(chat.meta.name)
-                    .font(.ui(15, .semibold))
-                    .foregroundStyle(Theme.text)
+                HStack(spacing: 5) {
+                    if chat.meta.isPlanning { PlanningMark(size: 12.5) }
+                    Text(chat.meta.name)
+                        .font(.ui(15, .semibold))
+                        .foregroundStyle(Theme.text)
+                }
                 AgentLine(meta: chat.meta, state: chat.state, models: store.models)
             }
             .lineLimit(1)
