@@ -35,6 +35,11 @@ const (
 
 const foldersPrompt = `Folders macOS guards. When a command opens one of these, macOS puts a question on the Mac's screen in the user's way, and the command hangs until it's answered: ~/Desktop, ~/Documents, ~/Downloads, ~/Pictures (Photos), ~/Music, ~/Movies, iCloud Drive (~/Library/Mobile Documents), other apps' data (~/Library/Containers, ~/Library/Group Containers), removable and network disks (/Volumes). Keep out of them, listing included, unless the user asked for something that is there; then go straight to that path. So never search the whole home folder or the disk (find ~, grep -r or du on ~ or /): search the project's folder{projects}, or the exact folders where the thing can be. Tell subagents the same.`
 
+// homeOfPrograms is the folder in the home folder that's the programs' own, foldersOfSystem those of the disk: nobody's projects.
+const homeOfPrograms = "Library"
+
+var foldersOfSystem = []string{"/private", "/System", "/Library", "/Applications"}
+
 // guardedFolders are those of them somebody may keep projects in.
 var guardedFolders = []string{"~/Desktop", "~/Documents", "~/Downloads", "~/Pictures", "~/Music", "~/Movies", "~/Library/Mobile Documents", "/Volumes"}
 

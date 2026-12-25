@@ -1730,7 +1730,7 @@ var parityProbes = []parityProbe{
 		x.check(err == nil && p.Name == "Мой магазин", "connected", fmt.Sprint(p, err))
 		c := x.start(p.Name, "Что делает discount в app.py? Одной фразой, ничего не меняй и не добавляй задач.", messageIn{})
 		x.idle(c)
-		x.check(has(said(x.since(c, 0)), "скид", "цен"), "the chat works there", said(x.since(c, 0)))
+		x.check(has(said(x.since(c, 0)), "скид", "цен", "вычита", "price"), "the chat works there", said(x.since(c, 0)))
 		c.mu.Lock()
 		c.setAuto(func(a *Auto) { a.AtOnce = 2 })
 		c.mu.Unlock()

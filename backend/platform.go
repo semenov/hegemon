@@ -15,6 +15,7 @@ import (
 //
 //	computer, computerKind, serviceManager, startsAt,
 //	whisperInstall                               words for texts
+//	homeOfPrograms, foldersOfSystem              where nobody keeps projects
 //	guardedFolders                               those of them that projects may be in
 //	foldersPrompt, searchRefused                 the folders the system guards, "" if it doesn't
 //	usualPath, packagesBin, buildCaches          where programs and their files are

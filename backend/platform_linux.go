@@ -54,6 +54,10 @@ const (
 	searchRefused = ""
 )
 
+const homeOfPrograms = "snap"
+
+var foldersOfSystem = []string{"/proc", "/sys", "/run", "/snap", "/boot"}
+
 var guardedFolders []string
 
 // ---- places ----

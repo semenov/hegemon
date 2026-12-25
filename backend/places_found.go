@@ -189,10 +189,10 @@ func worthOffering(dir string) bool {
 	}
 	for _, home := range []string{homeDir, realPath(homeDir)} {
 		if rest, in := strings.CutPrefix(dir, home+"/"); in {
-			return !strings.Contains("/"+rest, "/.") && (!inFolder(rest, "Library") || guardedFolder(dir))
+			return !strings.Contains("/"+rest, "/.") && (rest != homeOfPrograms && !strings.HasPrefix(rest, homeOfPrograms+"/") || guardedFolder(dir))
 		}
 	}
-	return !strings.Contains(dir, "/.") && !slices.ContainsFunc([]string{"/tmp", "/private", "/var", "/usr", "/opt", "/etc", "/System", "/Library", "/Applications"},
+	return !strings.Contains(dir, "/.") && !slices.ContainsFunc(append([]string{"/tmp", "/var", "/usr", "/opt", "/etc"}, foldersOfSystem...),
 		func(t string) bool { return inFolder(dir, t) })
 }
 
@@ -269,7 +269,7 @@ func listFolders(path string, open bool) (int, any) {
 	inside := guardedFolder(dir) // let in here, so in what's below too
 	for _, e := range entries {
 		n, at := e.Name(), filepath.Join(dir, e.Name())
-		if strings.HasPrefix(n, ".") || dir == realPath(homeDir) && n == "Library" {
+		if strings.HasPrefix(n, ".") || dir == realPath(homeDir) && n == homeOfPrograms {
 			continue
 		}
 		f := folderEntry{Name: n, Path: tildePath(at), Guarded: guardedFolder(at) && !inside, Project: projects[at]}
