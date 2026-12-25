@@ -227,15 +227,14 @@ part_other() {
   is "the other card: a command and nine boxes" screen wait "Type the digits" 10
   shot other
   d=$(there pair --no-wait | grep -oE '[0-9]{3} [0-9]{3} [0-9]{3}' | head -1 | tr -d ' ')
-  screen click "000 000 000" 5 >/dev/null 2>&1; screen type "$d"; shot digits
+  screen click 1513,1101; sleep 1; screen type "$d"; sleep 1; shot digits
   screen click "Connect" 5
   is "the digits connect it to the other computer" screen wait "Agents" 30
   to_later
   is "whose name is over the list" screen wait Lighthouse 15
   shot lighthouse
   isnt "nothing was put on this Mac" into 'ls ~/.local/bin/hegemon'
-  local me; me=$(there devices | awk '/ mac /{print $(NF-6)}' | head -1)
-  me=$(there devices | grep -oE '[0-9a-f]{16}' | head -1)
+  local me; me=$(there devices | grep -oE '[0-9a-f]{16}' | head -1)
   is "taken off there" there devices revoke "$me"
   is "the app says so" screen wait "no longer connected" 30
   shot removed

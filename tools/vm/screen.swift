@@ -19,12 +19,15 @@ import Vision
 func die(_ s: String) -> Never { FileHandle.standardError.write(Data("screen: \(s)\n".utf8)); exit(1) }
 
 final class Screen {
-    private let fd: Int32
+    private let url: String
+    private var fd: Int32 = -1
     private(set) var width = 0, height = 0
     private var pixels: [UInt8] = []
-    private var at = (0, 0) // the pointer
 
-    init(_ url: String) {
+    init(_ url: String) { self.url = url; join() }
+
+    private func join() {
+        if fd >= 0 { close(fd) }
         guard let u = URLComponents(string: url), let port = u.port else { die("not a VNC address: \(url)") }
         fd = socket(AF_INET, SOCK_STREAM, 0)
         var to = sockaddr_in()
@@ -83,12 +86,12 @@ final class Screen {
         send([3, 0] + be(0, 4) + be(width, 2) + be(height, 2))
         var whole = false, asked = 1
         while !whole {
-            // Now and then a request gets no answer while nothing moves there: ask again.
+            // While nothing moves there, a connection is answered only once: then a new one is.
             var there = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
-            if poll(&there, 1, 3000) == 0 {
-                guard asked < 5 else { die("the screen doesn't answer") }
+            if poll(&there, 1, 700) == 0 {
+                guard asked < 20 else { die("the screen doesn't answer") }
                 asked += 1
-                pointer(at.0 + asked % 2, at.1, 0)
+                join()
                 send([3, 0] + be(0, 4) + be(width, 2) + be(height, 2))
                 continue
             }
@@ -120,7 +123,7 @@ final class Screen {
                        bitmapInfo: CGBitmapInfo(rawValue: info), provider: CGDataProvider(data: Data(pixels) as CFData)!, decode: nil, shouldInterpolate: false, intent: .defaultIntent)!
     }
 
-    func pointer(_ x: Int, _ y: Int, _ buttons: UInt8) { at = (x, y); send([5, buttons] + be(x, 2) + be(y, 2)); usleep(60_000) }
+    func pointer(_ x: Int, _ y: Int, _ buttons: UInt8) { send([5, buttons] + be(x, 2) + be(y, 2)); usleep(60_000) }
 
     func click(_ x: Int, _ y: Int) {
         pointer(x - 1, y, 0); pointer(x, y, 0); usleep(150_000)
