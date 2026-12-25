@@ -47,7 +47,7 @@ From the sources on a Linux machine (x86_64 or arm64, with systemd): `make linux
 Config: `~/.config/hegemon/config.json` (`projects_dir`, default `~/Dev`; `permission_mode`, default
 `auto`; `model`; `relay`, default `wss://hegemon.semenov.ai`). Chats are kept in
 `~/Library/Application Support/hegemon/chats` (deleted ones move to `chats/deleted/`, nothing is
-removed), the last known usage limits in `limits.json`, pictures as sent in `images/`, files from the phone in
+removed; a daily copy is in `backups/`, `hegemon backup` lists them and restores: `docs/storage.md`), the last known usage limits in `limits.json`, pictures as sent in `images/`, files from the phone in
 `files/<chat>/<message>/` (Claude gets their paths and may read that folder); Claude's own
 transcripts stay where Claude keeps them, so `claude --resume <chat id>` works too.
 
