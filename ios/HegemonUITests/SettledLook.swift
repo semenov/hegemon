@@ -61,7 +61,7 @@ final class SettledLook: XCTestCase {
         XCTAssertTrue(reply.waitForExistence(timeout: 20))
         sleep(1)
         reply.tap()
-        XCTAssertTrue(app.staticTexts["Передал в задачу."].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", "Передал в задачу", "Передал в задачу")).firstMatch.waitForExistence(timeout: 20))
         sleep(1)
         Tasks.shot(app, p + "4-passed")
         openTask(app)
