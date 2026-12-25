@@ -134,6 +134,8 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
     What wakes it, silence, the limit of 5, one gone on from: unit tests with a stand-in.
 28. hgm-x46w4m, Dec 25: `docs/projects-list.md`, "A talk on the task's page". Probe `talk`, once each, on Haiku, GPT-6 Luna, DeepSeek V4.1 Flash on Go and Gemini Helium: a question about the question, then the decision in words. A new question after a talk, a word to a finished task,
     a restart in the middle, a session busy with another task: unit tests with a stand-in.
+29. hgm-wyuscv, Dec 25: `docs/projects-list.md`, "A question is answered out of turn". Probe `asked`, once each, on Haiku, GPT-6 Luna, DeepSeek V4.1 Flash on Go and Gemini Helium: a waiting task answers another's question with the only place taken, then goes on with the result.
+    An answer that takes work or the user, silence, a restart in the middle: unit tests with a stand-in.
 
 Besides: **Google keeps Antigravity's conversations** (`docs/engines.md`), and since HQ and moving work are on for it too, `hegemon projects` there tells Google the names and descriptions of the user's projects, and `hegemon task list` in HQ the titles and reports of their tasks.
 
