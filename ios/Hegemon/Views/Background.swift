@@ -122,7 +122,7 @@ struct LiveOutput: View {
                     let data = try await chat.backgroundOutput(task)
                     let now = try JSONDecoder().decode(Answer.self, from: data).output
                     if now != text { text = now }
-                } catch AppStore.StoreError.server(_) {
+                } catch is AppStore.StoreError {
                     unknown = true
                     return
                 } catch {} // offline for a moment

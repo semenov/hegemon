@@ -14,7 +14,8 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     CODE_SIGN_STYLE: Automatic
-    MARKETING_VERSION: "0.1"
+    # The app's version, the one place: the app, its extension, Settings, and what the server is told (docs/versions.md).
+    MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
 
 targets:
@@ -30,6 +31,8 @@ targets:
     info:
       path: Hegemon/Info.plist
       properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)  # xcodegen puts 1.0 there otherwise
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleURLTypes:
           - CFBundleURLName: ai.semenov.hegemon
             CFBundleURLSchemes: [hegemon, tower]  # tower:// from before the rename

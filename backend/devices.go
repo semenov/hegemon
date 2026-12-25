@@ -54,7 +54,9 @@ type deviceRow struct {
 	Added    time.Time `json:"added"`
 	LastSeen time.Time `json:"last_seen,omitzero"`
 	Online   bool      `json:"online,omitempty"`
-	Me       bool      `json:"me,omitempty"` // the one that asks
+	Me       bool      `json:"me,omitempty"`  // the one that asks
+	App      string    `json:"app,omitempty"` // the app's version there
+	Old      bool      `json:"old,omitempty"` // and it's to be updated
 }
 
 // listDevices: GET /api/devices.
@@ -65,7 +67,8 @@ func listDevices(from []byte) (int, any) {
 	}
 	rows := []deviceRow{}
 	for _, d := range loadDevices() {
-		rows = append(rows, deviceRow{d.ID, d.Name, d.Kind, d.AddedAt, d.LastSeen, on[string(d.Key)], string(d.Key) == string(from)})
+		rows = append(rows, deviceRow{d.ID, d.Name, d.Kind, d.AddedAt, d.LastSeen, on[string(d.Key)], string(d.Key) == string(from),
+			d.App, d.App != "" && d.AppAPI < appWanted})
 	}
 	return 200, map[string]any{"computer": conf().MacName, "kind": computerKind, "account": accountNow(), "devices": rows}
 }

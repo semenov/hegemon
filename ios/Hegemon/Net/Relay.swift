@@ -48,7 +48,7 @@ actor RelayConnection {
     }
 
     enum RelayError: LocalizedError, Equatable {
-        case offline, notPaired, refused(String), protocolError(String), timeout, connectionLost, noInternet, noRelay
+        case offline, notPaired, refused(String), protocolError(String), timeout, connectionLost, noInternet, noRelay, oldApp
 
         var errorDescription: String? {
             switch self {
@@ -60,6 +60,7 @@ actor RelayConnection {
             case .connectionLost: tr("Lost the connection to the computer.", "Соединение с компьютером потеряно.")
             case .noInternet: tr("There's no internet on this device.", "На этом устройстве нет интернета.")
             case .noRelay: tr("Hegemon's server doesn't answer. Check the internet on this device, and the VPN if there is one.", "Сервер Hegemon не отвечает. Проверьте интернет на этом устройстве и VPN, если он включён.")
+            case .oldApp: tr("This app is too old for the computer. ", "Приложение слишком старое для этого компьютера. ") + Update.appTitle + ". " + Update.appHow
             }
         }
     }
@@ -92,9 +93,10 @@ actor RelayConnection {
     private var timers: [Int: Task<Void, Never>] = [:]
     /// Agreed in the handshake: messages carry a flag byte and the Mac may compress them.
     private var deflate = false
-    /// The Mac remembers answers by request key (API 2), so a start, stop or rename whose answer
-    /// was lost can be sent again without happening twice.
-    private var replaySafe = false
+    /// Which start of the server this is; it remembers its answers by request key until it ends, so a start, stop or
+    /// rename whose answer was lost can be sent again to the same one without happening twice (backend/repeat.go). Nil from a
+    /// server before Dec 25, 0.1.0 too: it said API 2, "I remember", and did it twice.
+    private var run: String?
     private var lastHeard = Date.distantPast
     /// Last response per GET path, so the Mac can answer 304 instead of resending it.
     private var etags: [String: (etag: String, body: Data)] = [:]
@@ -128,33 +130,48 @@ actor RelayConnection {
 
     /// Sends a request and waits for the Mac's answer. When the connection turns out to be dead
     /// (the relay's proxy reloaded, iOS killed the socket in the background, the network changed),
-    /// the request goes out once more over a new one: GETs always, anything else when the Mac
+    /// the request goes out once more over a new one: what can't be done twice always, anything else when the Mac
     /// recognises a repeated request by its key.
     func request(_ method: String, _ path: String, body: Data?, timeout: TimeInterval) async throws -> (Int, Data) {
         let key = method == "GET" ? nil : UUID().uuidString
+        let harmless = Self.harmless(method, path, body)
         var attempt = 0
+        var lost: (error: Error, run: String)? // sent once, and it isn't known whether it was done
         while true {
             attempt += 1
             do {
                 try await ensureConnected()
             } catch {
                 // Nothing was sent yet, so another try is always safe.
-                guard attempt == 1, Self.isConnectionError(error) else { throw Self.plain(error) }
+                guard attempt == 1, Self.isConnectionError(error) else { throw Self.plain(lost?.error ?? error) }
                 Log.add("connect failed (\(Self.brief(error))); trying once more")
                 if case RelayError.offline = error { try? await Task.sleep(for: .seconds(timing.offlinePause)) }
                 continue
             }
+            if let lost, lost.run != run { throw Self.plain(lost.error) } // the server was started anew and remembers nothing
+            let sentTo = run
             do {
                 return try await exchange(method, path, body: body, key: key, timeout: timeout)
             } catch {
                 guard attempt == 1, Self.isConnectionError(error) else { throw Self.plain(error) }
                 // No answer in time: the Mac may just be slow, and then asking again doesn't help.
                 if case RelayError.timeout = error, await alive() { throw error }
-                guard method == "GET" || replaySafe else { throw Self.plain(error) }
+                if !harmless {
+                    guard let sentTo else { throw Self.plain(error) }
+                    lost = (error, sentTo)
+                }
                 Log.add("\(method) \(path) failed (\(Self.brief(error))); sending it again")
                 if case RelayError.offline = error { try? await Task.sleep(for: .seconds(timing.offlinePause)) }
             }
         }
+    }
+
+    /// Whether it may be sent twice to any server: it only asks, sets something to a value, or carries a client_id, which the
+    /// server looks for among what's saved.
+    private static func harmless(_ method: String, _ path: String, _ body: Data?) -> Bool {
+        if ["GET", "SUB", "UNSUB"].contains(method) || path.hasSuffix("/read") || ["/api/push", "/api/device"].contains(path) { return true }
+        guard method == "POST", let body, let o = try? JSONSerialization.jsonObject(with: body) as? [String: Any] else { return false }
+        return o["client_id"] != nil
     }
 
     private static func isConnectionError(_ error: Error) -> Bool {
@@ -260,7 +277,7 @@ actor RelayConnection {
             socket = opened.socket
             (sendKey, recvKey) = (opened.send, opened.receive)
             deflate = opened.deflate
-            replaySafe = opened.api >= 2
+            run = opened.run
             sendN = 0
             recvN = 0
             lastHeard = .now
@@ -301,7 +318,7 @@ actor RelayConnection {
             if let obj = try? JSONSerialization.jsonObject(with: frame) as? [String: Any],
                let why = obj["error"] as? String {
                 Log.add("the Mac closed the connection: \(why)")
-                reset(why == "not paired" ? RelayError.notPaired : RelayError.refused(why))
+                reset(Self.refusal(why))
             }
             return
         }
@@ -378,6 +395,11 @@ actor RelayConnection {
         let deflate: Bool
         /// The Mac's API version; 1 for Macs that don't say.
         let api: Int
+        let run: String?
+    }
+
+    private static func refusal(_ why: String) -> RelayError {
+        why == "not paired" ? .notPaired : why.hasPrefix("This app is too old") ? .oldApp : .refused(why)
     }
 
     /// Runs `op`, closing the socket if it takes longer than `seconds`. Closing is what ends the
@@ -421,7 +443,7 @@ actor RelayConnection {
         let eph = Curve25519.KeyAgreement.PrivateKey()
         let phoneKey = phone.publicKey.rawRepresentation, ephKey = eph.publicKey.rawRepresentation
         var hello: [String: Any] = ["t": "hello", "key": phoneKey.base64EncodedString(), "eph": ephKey.base64EncodedString(),
-                                    "compress": ["deflate"]]
+                                    "compress": ["deflate"], "app": AppVersion.number, "api": AppVersion.api]
         if let pairing {
             var mac = HMAC<SHA256>(key: SymmetricKey(data: pairing.secret))
             mac.update(data: Data("hangar-pair-v1".utf8))
@@ -446,7 +468,7 @@ actor RelayConnection {
                 throw RelayError.protocolError("unexpected reply")
             }
             if let why = obj["error"] as? String {
-                throw why == "not paired" ? RelayError.notPaired : RelayError.refused(why)
+                throw refusal(why)
             }
             guard obj["t"] as? String == "welcome", let e = (obj["eph"] as? String).flatMap({ Data(base64Encoded: $0) }) else {
                 throw RelayError.protocolError("unexpected reply")
@@ -470,7 +492,7 @@ actor RelayConnection {
                                        info: Data(info.utf8), outputByteCount: 32)
             }
             return Opened(socket: socket, send: key("phone→mac"), receive: key("mac→phone"),
-                          deflate: obj["compress"] as? String == "deflate", api: obj["api"] as? Int ?? 1)
+                          deflate: obj["compress"] as? String == "deflate", api: obj["api"] as? Int ?? 1, run: obj["run"] as? String)
         } catch {
             let code = socket.closeCode
             socket.close()

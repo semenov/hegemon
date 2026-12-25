@@ -12,8 +12,11 @@ struct DeviceRow: Decodable, Identifiable, Equatable {
     var lastSeen: Date?
     var online: Bool?
     var me: Bool?
+    /// The app's version there, and whether it's too old to show everything; nil until it has connected since Dec 25.
+    var app: String?
+    var old: Bool?
 
-    enum CodingKeys: String, CodingKey { case id, name, kind, added, online, me, lastSeen = "last_seen" }
+    enum CodingKeys: String, CodingKey { case id, name, kind, added, online, me, app, old, lastSeen = "last_seen" }
 
     var icon: String {
         switch kind {
@@ -141,6 +144,10 @@ struct DevicesSheet: View {
                 Text(d.name).font(.ui(15.5, .semibold)).foregroundStyle(Theme.text).lineLimit(1)
                 Text(when(d)).font(.ui(13)).foregroundStyle(d.me == true || d.online == true ? Theme.green : Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
+                if d.old == true, let v = d.app {
+                    Text(tr("Hegemon \(v): update the app there", "Hegemon \(v): обновите там приложение")).font(.ui(13)).foregroundStyle(Theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             Spacer(minLength: 8)
             Menu {
@@ -173,7 +180,7 @@ struct DevicesSheet: View {
             let l = try await store.deviceList()
             if l != list { withAnimation(list == nil ? nil : .snappy) { list = l } }
         } catch {
-            if list == nil { self.error = store.connection == .online ? tr("The server on the computer is from before this. The devices show up here once it's updated.", "Сервер на компьютере ещё без этого. Устройства появятся здесь, когда он обновится.") : error.localizedDescription }
+            if list == nil { self.error = error.localizedDescription }
         }
     }
 
@@ -407,7 +414,7 @@ struct AccountForm: View {
             let l = try await store.deviceList()
             if l != list { withAnimation(list == nil ? nil : .snappy) { list = l } }
         } catch {
-            if list == nil { trouble = store.connection == .online ? tr("The server on the computer is from before this. The email shows up here once it's updated.", "Сервер на компьютере ещё без этого. Почта появится здесь, когда он обновится.") : error.localizedDescription }
+            if list == nil { trouble = error.localizedDescription }
         }
     }
 }

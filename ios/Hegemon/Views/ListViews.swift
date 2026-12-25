@@ -614,6 +614,11 @@ struct ChatListView: View {
                     settings = true
                 } label: {
                     Image(systemName: "gearshape").foregroundStyle(Theme.muted)
+                        .overlay(alignment: .topTrailing) { // something in there is to be updated
+                            if store.server?.old == true || store.server?.wantsNewerApp == true {
+                                Circle().fill(Theme.accent).frame(width: 7, height: 7).offset(x: 2, y: -1)
+                            }
+                        }
                 }
                 .accessibilityLabel(tr("Settings", "Настройки"))
                 .accessibilityIdentifier("list.settings")

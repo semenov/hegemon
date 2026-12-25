@@ -36,6 +36,8 @@ final class AppStore {
     var goLimits: CodexLimits?
     /// The settings on the Mac; nil from a server that doesn't have them yet.
     var settings: ServerSettings?
+    /// The server's version and what it can do; nil until it has said.
+    private(set) var server: ServerInfo?
     /// What new chats start on; nil from a server from before only Claude could be the default.
     var startsOn: StartsOn?
     /// Who could take over a chat or a task whose limit ran out; nil from a server where a chat at work can't go over.
@@ -128,9 +130,14 @@ final class AppStore {
                 try? await Task.sleep(for: .seconds(15))
                 guard let self, self.active, self.connection == .online, let conn = self.conn else { continue }
                 // A request pings a connection that was quiet for a while; a dead one drops and reconnects.
-                _ = try? await conn.request("GET", "/api/version", body: nil, timeout: 8)
+                if let (status, data) = try? await conn.request("GET", "/api/version", body: nil, timeout: 8), status == 200 { self.learn(version: data) }
             }
         }
+    }
+
+    private func learn(version data: Data) {
+        guard let v = try? Coding.decoder.decode(ServerInfo.self, from: data), v != server else { return }
+        withAnimation(.snappy) { server = v }
     }
 
     private func attach() {
@@ -171,7 +178,7 @@ final class AppStore {
                 } catch {
                     guard !Task.isCancelled else { return } // another connection by now
                     let trouble = Trouble(error)
-                    if trouble == .removed || Date.now.timeIntervalSince(self.lostAt ?? .now) >= Self.patience {
+                    if trouble == .removed || trouble == .oldApp || Date.now.timeIntervalSince(self.lostAt ?? .now) >= Self.patience {
                         withAnimation(.snappy) { self.connection = .offline(trouble) } // stays while it goes on trying
                     }
                     if trouble == .removed { break }
@@ -200,6 +207,7 @@ final class AppStore {
             guard let m = w.model else { open[id] = nil; continue }
             try await call("SUB", "/chats/\(id)", body: ["after": m.seq, "changes": true], timeout: 15)
         }
+        Task { if let d = try? await call("GET", "/api/version") { learn(version: d) } }
         Task { await loadProjects() }
         Task { await loadModels() }
     }
@@ -254,6 +262,7 @@ final class AppStore {
         let (status, resp) = try await conn.request(method, path, body: data, timeout: timeout)
         guard (200..<300).contains(status) else {
             let msg = (try? JSONSerialization.jsonObject(with: resp) as? [String: Any])?["error"] as? String
+            if let msg, msg.hasPrefix("no such call: ") { throw StoreError.oldComputer(Update.cannot(server)) }
             throw StoreError.server(msg.map(ServerText.show) ?? trc("The Mac answered \(status).", "Мак ответил \(status)."))
         }
         return resp
@@ -261,7 +270,11 @@ final class AppStore {
 
     enum StoreError: LocalizedError {
         case server(String)
-        var errorDescription: String? { if case .server(let s) = self { s } else { nil } }
+        /// Its server is from before this call. The text says to update it, and how.
+        case oldComputer(String)
+        var errorDescription: String? {
+            switch self { case .server(let s), .oldComputer(let s): s }
+        }
     }
 
     func loadProjects() async {
@@ -375,12 +388,7 @@ final class AppStore {
 
     private func history<T: Decodable>(_ what: String, _ args: [String: String]) async throws -> T {
         let query = args.filter { !$0.value.isEmpty }.map { "\($0.key)=\($0.value.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "")" }
-        do {
-            return try Coding.decoder.decode(T.self, from: try await call("GET", "/api/tasks/\(what)?" + query.joined(separator: "&")))
-        } catch StoreError.server(let e) where e.hasPrefix("no such call") || e.hasPrefix(ServerText.show("no such call: *").dropLast()) { // a server from before Dec 24
-            throw StoreError.server(trc("The history will be here once the server on the Mac goes over to its new version. It does that by itself, when nothing is running.",
-                                       "История появится, когда сервер на Маке перейдёт на новую версию. Он сделает это сам, когда ничего не будет работать."))
-        }
+        return try Coding.decoder.decode(T.self, from: try await call("GET", "/api/tasks/\(what)?" + query.joined(separator: "&")))
     }
 
     /// Tells the Mac the chat was read: it's on the screen, the app in front. The list's mark
@@ -1449,8 +1457,7 @@ final class ChatModel: Identifiable {
             try await store.call("POST", "/api/chats/\(id)/answerwith", body: body, timeout: with.files.isEmpty ? 40 : 300)
             return nil
         } catch {
-            let e = error.localizedDescription
-            return e.hasPrefix("no such call") || e.hasPrefix("нет такого вызова") ? trc("Hegemon on the Mac is still the old one, which takes only text here. It updates by itself once no agent is working.", "На Маке пока старая версия Hegemon, она принимает здесь только текст. Обновится сама, когда агенты закончат работу.") : e
+            return error.localizedDescription
         }
     }
 

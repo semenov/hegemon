@@ -27,12 +27,16 @@ struct SettingsSheet: View {
                     newChats(s)
                     notifications(s)
                 } else {
-                    Text(store.connection == .online && store.listLoaded
-                         ? trc("The server on your Mac is from before the settings. They show up here once it restarts.", "На Маке сервер ещё без настроек. Они появятся здесь, когда он перезапустится.")
-                         : tr("The settings are kept on \(store.mac?.name ?? ""). They show up here once there's a connection.", "Настройки хранятся на \(store.mac?.name ?? ""). Они появятся здесь, когда будет связь."))
-                        .font(.ui(15)).foregroundStyle(Theme.muted)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("settings.none")
+                    Group {
+                        if store.connection == .online && store.listLoaded {
+                            UpdateComputerNote(why: tr("The Hegemon there is from before the settings.", "Hegemon там ещё без настроек."))
+                        } else {
+                            Text(tr("The settings are kept on \(store.mac?.name ?? ""). They show up here once there's a connection.", "Настройки хранятся на \(store.mac?.name ?? ""). Они появятся здесь, когда будет связь."))
+                                .font(.ui(15)).foregroundStyle(Theme.muted)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .accessibilityIdentifier("settings.none")
                 }
                 mac
                 section(tr("Another computer", "Другой компьютер")) {
@@ -75,6 +79,14 @@ struct SettingsSheet: View {
                 Haptics.tap()
                 Language.shared.pick(c)
                 store.sendPushToken() // the pushes' language too
+            }
+            divider
+            says(tr("Version", "Версия"), AppVersion.number, id: "appVersion")
+            if store.server?.wantsNewerApp == true {
+                divider
+                UpdateText(title: Update.appTitle, text: tr("The computer has a newer Hegemon, and this app doesn't show all it can do. ", "На компьютере Hegemon новее, и это приложение показывает не всё, что он умеет. ") + Update.appHow)
+                    .padding(.horizontal, 16).padding(.vertical, 13)
+                    .accessibilityIdentifier("update.app")
             }
         }
     }
@@ -197,6 +209,15 @@ struct SettingsSheet: View {
                 divider
                 OfflineNote(trouble: trouble, name: store.mac?.name ?? "") { again = true }
             }
+            if let v = store.server {
+                divider
+                says(tr("Hegemon's version", "Версия Hegemon"), v.version.flatMap { $0.isEmpty ? nil : $0 } ?? tr("From the sources", "Из исходников"), id: "computerVersion")
+                if v.old, store.settings != nil { // without the settings it's said in their place
+                    divider
+                    UpdateComputerNote(why: tr("The Hegemon there is older than this app, and some things don't work.", "Hegemon там старее этого приложения, и кое-что не работает."))
+                        .padding(.horizontal, 16).padding(.vertical, 13)
+                }
+            }
             divider
             Button { Haptics.tap(); agents = true } label: {
                 HStack(spacing: 12) {
@@ -253,6 +274,17 @@ struct SettingsSheet: View {
     }
 
     private func look() { Task { if let l = try? await store.deviceList() { tied = l } } }
+
+    private func says(_ title: String, _ value: String, id: String) -> some View {
+        HStack(spacing: 12) {
+            Text(title).font(.ui(15.5, .semibold)).foregroundStyle(Theme.text)
+            Spacer(minLength: 8)
+            Text(value).font(.ui(14)).foregroundStyle(Theme.muted).lineLimit(1)
+        }
+        .padding(.horizontal, 16).frame(minHeight: 50)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("settings." + id)
+    }
 
     private func opens(_ title: String, _ now: String, id: String, _ open: @escaping () -> Void) -> some View {
         Button { Haptics.tap(); open() } label: {

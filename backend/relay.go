@@ -35,7 +35,17 @@ const (
 	frameClose = 3
 )
 
-const apiVersion = 2
+// What this server can do, one number for the app to compare (ios: Versions.swift): 3, a repeated request is recognised (repeat.go).
+// Raise it when the app is to say "Update the computer" to those with an older one.
+const apiVersion = 3
+
+// The same number of the app's, said in its hello (0: from before Dec 25): below appWanted it doesn't show all there is here and says
+// "Update the app"; below oldestApp it can't work with this server and isn't let in.
+const appWanted = 1
+
+var oldestApp = 0 // a test raises it
+
+const errOldApp = "This app is too old for the computer it connects to. Update the app"
 
 // What the Mac signs, with the relay's challenge, to sign in (relay/main.go: authContext).
 const relayAuthContext = "tower-relay-v1"
@@ -296,6 +306,8 @@ type handshakeMsg struct {
 	Proof    []byte   `json:"proof,omitempty"`
 	Room     string   `json:"room,omitempty"`  // code.go
 	Share    []byte   `json:"share,omitempty"` // code.go
+	App      string   `json:"app,omitempty"`   // its version, "0.1.0"
+	API      int      `json:"api,omitempty"`   // appWanted
 }
 
 func (m *macMux) handshake(ch uint32, pc *phoneChannel, payload []byte) {
@@ -307,6 +319,10 @@ func (m *macMux) handshake(ch uint32, pc *phoneChannel, payload []byte) {
 	}
 	if err != nil || len(h.Key) != 32 || len(h.Eph) != 32 {
 		m.closeChan(ch, "bad handshake")
+		return
+	}
+	if h.API < oldestApp {
+		m.closeChan(ch, errOldApp)
 		return
 	}
 	switch h.T {
@@ -344,7 +360,7 @@ func (m *macMux) handshake(ch uint32, pc *phoneChannel, payload []byte) {
 		m.closeChan(ch, "bad keys")
 		return
 	}
-	w := map[string]any{"t": "welcome", "eph": eph.PublicKey().Bytes(), "name": conf().MacName, "api": apiVersion}
+	w := map[string]any{"t": "welcome", "eph": eph.PublicKey().Bytes(), "name": conf().MacName, "api": apiVersion, "run": serverRun}
 	for _, c := range h.Compress {
 		if c == "deflate" {
 			pc.deflate = true
@@ -356,7 +372,7 @@ func (m *macMux) handshake(ch uint32, pc *phoneChannel, payload []byte) {
 	pc.sc, pc.phoneKey = sc, h.Key
 	pc.mu.Unlock()
 	m.write(ch, frameData, welcome)
-	touchDevice(h.Key)
+	touchDevice(h.Key, h.App, h.API)
 }
 
 func (m *macMux) serveRequest(ch uint32, pc *phoneChannel, plain []byte) {
@@ -455,7 +471,7 @@ func (m *macMux) serveRequest(ch uint32, pc *phoneChannel, plain []byte) {
 		return
 	}
 	start := time.Now()
-	status, body := callAPI(req)
+	status, body := answerOnce(req, callAPI)
 	if !strings.HasPrefix(req.Path, "/api/dictation/") || status != 200 { // pieces come twice a second
 		log.Printf("api: %s %s → %d (%s)", req.Method, req.Path, status, time.Since(start).Round(time.Millisecond))
 	}

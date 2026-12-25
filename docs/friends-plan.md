@@ -59,8 +59,8 @@ removed on the computer or on the phone goes from both lists.
 4. The first launch: a guide through installing on the computer, connecting, checking the agents (the Agents screen is there already) and choosing the
    folder of projects (now `~/Dev`).
 5. Dictation goes through the user's steno, and the Whisper that stands in for it is installed apart too. Download a model with a button, and ~~hide the microphone while there's none~~ (done Dec 25, `docs/dictation.md`).
-6. Versions: the friends' apps and servers will be updated at different times. The server says what it can do and the app hides the rest; a clear "update the
-   computer" when it's too old. Now there's only `apiVersion`.
+6. ~~Versions~~ (done Dec 25, `docs/versions.md`): the friends' apps and servers will be updated at different times. The server says what it can do and the app hides the rest; a clear "update the
+   computer" when it's too old. 
 7. Guarding the relay: the limits are there since Dec 24; the sign-in is asked of nobody until `SIGNIN_REQUIRED` is on (`docs/devices.md`).
 8. "Report a problem": a log without the conversations.
 9. A description of the contract between phone and server (connection, encryption, requests, events): it's only in the code. Android will be written from it, as an app
@@ -127,11 +127,7 @@ removed on the computer or on the phone goes from both lists.
 
 ### Versions
 
-- The handshake gives the server's `api` number, 2 (`relay.go:38, 334`); the app uses it for one thing, whether a request may be repeated (`Net/Relay.swift:241`). The app doesn't tell its own version
-  at all (`hello`, `Net/Relay.swift:401`), so the server can't say "update the app".
-- What a server lacks the app guesses by missing fields (`s.language != nil`, `store.startsOn == nil`), and the texts say "it shows up once it restarts" (`SettingsSheet.swift:25`, `Agents.swift:375`,
-  `Store.swift:304`). That's true only for the user, whose new version is already installed; a friend would wait forever.
-- The app's version is never raised (`project.yml:17-18`: 0.1, build 1) and isn't shown anywhere.
+Done Dec 25 (hgm-bhsbu9): `docs/versions.md`.
 
 ### The relay
 
@@ -181,7 +177,7 @@ on a machine, why it's so, what was checked. Left:
 2. Notifications through the relay, with the kind of phone and the computer's ID (hgm-bxu8rx): done Dec 24.
 3. The sign-in by email, the code for a phone, the list of devices in the app, the relay's limits (hgm-m6v72z): built Dec 24 (`docs/devices.md`). Left: the user signs their Mac in, then perhaps `SIGNIN_REQUIRED`.
 4. ~~Why there's no connection, and what to do about it (hgm-pzmmwz).~~ Done Dec 24.
-5. Versions: both sides say theirs and what they can do; "Update the computer" or "Update the app" instead of "once it restarts". Early, since it only helps the versions that come after it.
+5. ~~Versions~~ Done Dec 25: both sides say theirs and what they can do; "Update the computer" or "Update the app" instead of "once it restarts". Early, since it only helps the versions that come after it.
 6. ~~Installing with one command, and a way to update.~~ Done, 0.1.0 on Dec 25, `docs/release.md`.
 7. ~~The first launch: the first screen, the agents~~ (Dec 25, `docs/first-launch.md`). Left of it: the folder of projects chosen (the guarded ones too), the first project.
 8. Without the user's accounts: names of projects by the agent that's there (by our server since Dec 24, which will do till then), descriptions not all at once and not without asking, no microphone where there's no recognition.

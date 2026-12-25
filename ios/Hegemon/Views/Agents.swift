@@ -381,9 +381,11 @@ private struct AgentCard: View {
                 }
                 if agent.engine == .antigravity { note(Engine.googleKeeps) }
             case .unknown:
-                note(store.agents == nil && store.listLoaded
-                     ? trc("The server on your Mac is from before this check. It shows up here once it restarts.", "На Маке сервер ещё без этой проверки. Она появится здесь, когда он перезапустится.")
-                     : tr("It hasn't answered yet.", "Пока не ответил."))
+                if store.agents == nil && store.listLoaded {
+                    UpdateComputerNote(why: tr("The Hegemon there is from before this check.", "Hegemon там ещё без этой проверки."))
+                } else {
+                    note(tr("It hasn't answered yet.", "Пока не ответил."))
+                }
             }
         }
         .padding(16)
@@ -454,19 +456,7 @@ private struct AgentCard: View {
     private func step(_ s: String, _ command: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             note(s)
-            Button { UIPasteboard.general.string = command; Haptics.done() } label: {
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Text(command).font(.code(13)).foregroundStyle(Theme.text)
-                        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 4)
-                    Image(systemName: "doc.on.doc").font(.ui(13)).foregroundStyle(Theme.muted)
-                }
-                .padding(.horizontal, 12).padding(.vertical, 10)
-                .background(Theme.codeBg, in: .rect(cornerRadius: 10, style: .continuous))
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(tr("Copy \(command)", "Скопировать \(command)"))
+            CommandBox(command: command)
         }
     }
 

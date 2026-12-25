@@ -63,5 +63,8 @@ enum Log {
         let line = f.string(from: .now) + "  " + text + "\n"
         file.withLock { _ = try? $0?.write(contentsOf: Data(line.utf8)) }
     }
+    #else
+    /// Nothing in a release. It's there so that a forgotten `#if DEBUG` around a call doesn't break its build.
+    static func probe(_ text: @autoclosure () -> String) {}
     #endif
 }

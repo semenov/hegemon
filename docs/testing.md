@@ -57,6 +57,7 @@ PORT=18471 DATA_DIR=$S/data MAIL_FILE=$S/letter.txt PUBLIC_URL=http://127.0.0.1:
 `Connecting/testWhy` (why there's no connection, connecting a removed device again) needs `tools/break-connection.sh <dir> <port> <sim>` beside it, with `relayd` and `hegemon` built into `<dir>`:
 it starts both, ties the simulator, and stops, starts and revokes what the test asks for; `TOWER_SHOTS=<dir>/shots`, `TOWER_RELAY=ws://127.0.0.1:<port>`; `touch <dir>/stop` ends it.
 `SeveralComputers` (`testTwo`, and `testMenu` with `TOWER_RELAY=ws://127.0.0.1:<port>`, on the iPhone, `testWide` on the iPad) goes through two: `tools/two-computers.sh <dir> <port> <sim>` beside it, as `break-connection.sh`, with `TOWER_SHOTS=<dir>/shots`; the app newly installed. Its chats come from `tools/stage-two.py`.
+`Versions` (an old server, a change whose answer is lost): `tools/versions.sh`, `docs/versions.md`.
 `NoDictation` (the microphone goes and comes): a scratch server started with `HOME` of its own that has `~/.local/bin/steno` (any file) and no key; `TOWER_KEY=<its config's folder>/steno.key`, `TOWER_CHAT`, `TOWER_SHOTS`.
 A question about notifications left on a simulator's screen stays there for the next runs, and the app never becomes active: restart the simulator.
 Debug arguments: `-demoScreen devices|add|account` opens that screen alone, `-demoPanel devices|account` with `-demoSettings YES` from the settings, `-demoCode YES` logs the check of the exchange.

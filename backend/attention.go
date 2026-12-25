@@ -1,8 +1,8 @@
 package main
 
 // An app tied to several computers shows the chats of one of them. Of the others it asks only this, by GET /api/version as it opens
-// and while its menu with the computers is open: how many chats and tasks there wait for the user, and how many answers are unread. Unchanged, it's a 304
-// (docs/devices.md, Several computers).
+// and while its menu with the computers is open: how many chats and tasks there wait for the user, and how many answers are unread
+// (docs/devices.md, Several computers). The app on the screen asks it too, for the versions (docs/versions.md).
 
 type versionInfo struct {
 	API     int    `json:"api"`
@@ -14,10 +14,12 @@ type versionInfo struct {
 	Version  string `json:"version,omitempty"`   // a released one's number; built from the sources: none
 	Newer    string `json:"newer,omitempty"`     // is out, but couldn't be installed by itself
 	NewerWhy string `json:"newer_why,omitempty"` // English, for a person
+	Ready    bool   `json:"ready,omitempty"`     // a new version is here and waits until nothing is at work (update.go)
+	AppAPI   int    `json:"app_api"`             // appWanted
 }
 
 func versionNow() versionInfo {
-	v := versionInfo{API: apiVersion, Name: conf().MacName, Version: version}
+	v := versionInfo{API: apiVersion, Name: conf().MacName, Version: version, Ready: updateSince.Load() != 0, AppAPI: appWanted}
 	v.Newer, v.NewerWhy = newerNow()
 	for _, s := range summaries() {
 		if s.Archived {

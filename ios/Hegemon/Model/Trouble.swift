@@ -2,7 +2,7 @@ import Foundation
 
 /// Why there's no connection to the computer, as the list and the settings say it (`OfflineNote`).
 enum Trouble: Equatable {
-    case noInternet, noRelay, computer, silent, removed, other(String)
+    case noInternet, noRelay, computer, silent, removed, oldApp, other(String)
 
     init(_ error: Error) {
         self = switch error {
@@ -11,6 +11,7 @@ enum Trouble: Equatable {
         case RelayConnection.RelayError.offline: .computer
         case RelayConnection.RelayError.timeout, RelayConnection.RelayError.connectionLost: .silent
         case RelayConnection.RelayError.notPaired: .removed
+        case RelayConnection.RelayError.oldApp: .oldApp
         default: .other(error.localizedDescription)
         }
     }
@@ -22,6 +23,7 @@ enum Trouble: Equatable {
         case .computer: tr("\(name) is offline", "Компьютер \(name) не в сети")
         case .silent: tr("\(name) doesn't answer", "Компьютер \(name) не отвечает")
         case .removed: tr("This device is no longer connected to \(name)", "Это устройство больше не подключено к \(name)")
+        case .oldApp: Update.appTitle
         case .other: tr("No connection to \(name)", "Нет связи с \(name)")
         }
     }
@@ -38,6 +40,7 @@ enum Trouble: Equatable {
                          "Возможно, интернет медленный, здесь или у него. Приложение само пробует снова.")
         case .removed: tr("The chats are still on the computer. To see them here again, connect with a new code.",
                           "Чаты остались на компьютере. Чтобы снова видеть их здесь, подключитесь по новому коду.")
+        case .oldApp: tr("It's too old for this computer. ", "Оно слишком старое для этого компьютера. ") + Update.appHow
         case .other(let why): why + (why.hasSuffix(".") ? " " : ". ") + tr("The app keeps trying by itself.", "Приложение само пробует снова.")
         }
     }

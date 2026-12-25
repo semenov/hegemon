@@ -1,0 +1,54 @@
+import XCTest
+
+/// The versions of the app and of the server in the settings, what's said where one of them is old, and a change whose answer is lost on the way.
+/// Beside tools/versions.sh <dir> <port> <sim>, with TOWER_SHOTS=<dir>/shots; TOWER_RU=1 in Russian; TOWER_OLD=1 for a server from before
+/// API 3 (0.1.0): it's to be updated, and a change isn't sent to it twice.
+/// TOWER_LOOK=1 only takes pictures: for a server built with a higher appWanted or oldestApp.
+final class Versions: XCTestCase {
+    func testVersions() throws {
+        let env = ProcessInfo.processInfo.environment
+        let dir = URL(fileURLWithPath: try XCTUnwrap(env["TOWER_SHOTS"])), ru = env["TOWER_RU"] != nil, old = env["TOWER_OLD"] != nil
+        let app = XCUIApplication()
+        if ru { app.launchArguments = ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU"] }
+        app.launch()
+        func shot(_ n: String) {
+            sleep(1)
+            try? app.screenshot().pngRepresentation.write(to: dir.appendingPathComponent("versions-\(n)\(old ? "-old" : "")\(ru ? "-ru" : "").png"))
+        }
+        func see(_ e: XCUIElement) { for _ in 0..<8 where !e.isHittable { app.swipeUp(velocity: 600) } }
+        let gear = app.buttons["list.settings"]
+        XCTAssertTrue(gear.waitForExistence(timeout: 20))
+        sleep(6) // the list, and the version
+        shot("0-list")
+        gear.tap()
+        sleep(1)
+        shot("1-app")
+
+        if env["TOWER_LOOK"] != nil {
+            let devices = app.buttons["settings.devices"]
+            see(devices)
+            shot("2-computer")
+            devices.tap()
+            sleep(2)
+            shot("3-devices")
+            return
+        }
+
+        // The change is made, its answer is lost, the connection breaks.
+        let text = app.switches["settings.pushTaskDone"]
+        see(text)
+        let was = text.value as? String
+        FileManager.default.createFile(atPath: dir.appendingPathComponent("ask-lose").path, contents: nil)
+        text.switches.firstMatch.tap()
+        sleep(5)
+        shot("2-lost")
+        let ok = app.alerts.buttons["OK"]
+        XCTAssertEqual(ok.exists, old, "an old server isn't asked twice, a new one answers the second time")
+        if ok.exists { ok.tap() } else { XCTAssertNotEqual(text.value as? String, was) }
+
+        let forget = app.buttons["settings.forget"]
+        see(forget)
+        shot("3-computer")
+        XCTAssertEqual(app.descendants(matching: .any)["update.computer"].exists, old)
+    }
+}
