@@ -280,7 +280,8 @@ func writeTask(s *storedTask, now int64) {
 	s.Todo = s.Todo.own()
 	taskStore.byID[s.ID], taskStore.written[s.ID] = s, cmp
 	if len(answerPictures(strings.Join(s.shown(), "\n"))) > 0 {
-		go keepTaskPictures(*s)
+		t := *s
+		keeping.Go(func() { keepTaskPictures(t) })
 	}
 }
 

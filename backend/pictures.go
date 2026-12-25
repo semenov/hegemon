@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 )
 
 // Pictures in Claude's answers: markdown images, ![alt](path), where the path is a file on the
@@ -163,6 +164,8 @@ func taskPictures(id string) string { return "task-" + id }
 func taskPicturePath(id, text, src string) string {
 	return answerPicturePath(taskPictures(id), text, src)
 }
+
+var keeping sync.WaitGroup // those at it now: the tests wait for them
 
 // keepTaskPictures copies what the task shows now. Run outside taskStore.
 func keepTaskPictures(t storedTask) {

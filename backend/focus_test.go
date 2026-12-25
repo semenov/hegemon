@@ -32,6 +32,7 @@ func focusSetup(t *testing.T) (sent string) {
 		}
 		serving.Lock() // one under way (`go autoStep`) ends first: it reads cfg, and may still start a Claude
 		defer serving.Unlock()
+		keeping.Wait() // it reads cfg too
 		for _, c := range append(allChats(), openRooms()...) {
 			c.mu.Lock()
 			c.deleted = true // a room it has just made
