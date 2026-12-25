@@ -182,6 +182,8 @@ func callAPI(req rpcRequest) (status int, body any) {
 			days, _ := strconv.Atoi(q.Get("days"))
 			week, _ := strconv.Atoi(q.Get("week"))
 			return 200, taskStats(q.Get("tz"), days, week, time.Now())
+		case "feed":
+			return feed(q.Get("after"))
 		case "history":
 			return taskHistory(q.Get("q"), q.Get("project"), q.Get("before"), q.Get("after"), q.Get("open") != "")
 		}

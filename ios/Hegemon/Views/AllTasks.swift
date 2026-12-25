@@ -341,6 +341,7 @@ struct TodayBlock: View {
     let tasks: [TaskRow]
     let all: (Todo.Status?) -> Void
     let history: () -> Void
+    let feed: () -> Void
     let task: (TaskRow) -> Void
 
     private static let most = 3
@@ -381,6 +382,10 @@ struct TodayBlock: View {
             TimelineView(.everyMinute) { ctx in
                 done(tasks.count { $0.today(at: ctx.date) }, ctx.date)
                     .task(id: DaysAsked(ctx.date, store)) { await store.refreshTaskDays(for: TaskRow.dayStart(ctx.date)) }
+            }
+            if let last = store.latest {
+                Rectangle().fill(Theme.line).frame(height: 1).padding(.horizontal, 16)
+                FeedLine(row: last, open: feed)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

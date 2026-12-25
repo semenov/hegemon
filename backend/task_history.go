@@ -3,7 +3,6 @@ package main
 import (
 	"cmp"
 	"fmt"
-	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -29,15 +28,7 @@ type doneTask struct {
 // in the Trash: the main screen has none of them. The tasks are only to read: the store puts
 // a new one in place of one that changed (writeTask).
 func doneTasks(q string) []doneTask {
-	type project struct{ name, chat string }
-	projects := map[string]project{}
-	for _, c := range allChats() {
-		c.mu.Lock()
-		if !c.isRoom() {
-			projects[c.folderKey()] = project{c.name(), c.meta.ID}
-		}
-		c.mu.Unlock()
-	}
+	projects := shownProjects()
 	var out []doneTask
 	taskStore.Lock()
 	loadTasks()
@@ -45,13 +36,7 @@ func doneTasks(q string) []doneTask {
 		if t.Status != stDone || t.Done == 0 || strings.HasPrefix(t.Project, "trash/") {
 			continue
 		}
-		p, ok := projects[t.Project]
-		if !ok { // its chat was deleted
-			p.name = path.Base(t.Project)
-			if t.Project == "" {
-				p.name = planningName
-			}
-		}
+		p := projectOf(t, projects)
 		out = append(out, doneTask{t, p.name, p.chat})
 	}
 	taskStore.Unlock()

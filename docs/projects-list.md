@@ -487,6 +487,18 @@
     then the app looks through what it has of them. The history's own search stays over the done ones. A search on the main screen that finds tasks too: left for later (the user, Dec 25).
   - Adding a task there, with a choice of project, isn't done. `AllTasks/testAll`, `testDone` (the numbers agree) and `testSearch` on a staged server (`docs/testing.md`); `TestSearchOpen`.
 
+- The feed, "Activity" / "Лента" (`Views/Feed.swift`, `backend/feed.go`; hgm-3uv5rf, Dec 25). The user: "we lack a feed of updates... what tasks were created, what happened. For all projects at once", and
+  "everything else has to be super simple", so no settings, filters or search; where and how it looks was left to us. The last line of the tasks' block is the latest thing that happened, live, and opens it.
+  - The other screens say how things are (all tasks: now; the history: each done task once, with search and counts); this one is the order of events, so rows on the ground, not cards. A done task and one
+    that needs the user have a filled mark and their words; added, begun, answered are quiet. A question is pink only while it still waits.
+  - Nothing is kept for it: it's read out of the tasks' `events`, so the past was there at once. `feedOf` says what's news: added, started, asked, failed, answered, done, reopened, and new projects (the chat's `created`).
+    Not the steps, merges, agents' talk between projects, a question passed to another agent (`askedAgent`), a word to a task at work. A start within 2 minutes of being added or answered is one row with it.
+    A real day had 476 such events (Dec 24), hence the folding. Deleted tasks and projects in the Trash aren't in it.
+  - `GET /api/tasks/feed?after=`: 50 at a time. The latest goes with the list as `feed`, without its words; a server from before sends none, and the line isn't there.
+  - A tap: the task's page over the feed (one the app doesn't have is asked for by its key), a new project's chat.
+  - "New since last time is above": a line under what came since the feed was last open on this device (`feedSeen.<computer>`). Something new comes in at the top only while the top is on the screen.
+  - `TestFeed*`; `Feed` in the simulator.
+
 - The history of done tasks (`Views/DoneHistory.swift`, the chart in `DoneChart.swift`; `backend/task_history.go`, `task_days.go`; Dec 24). The user
   asked for a chart of how many were done "today, yesterday and so on", then how to show the tasks themselves when there are "hundreds, thousands". Of what
   was offered they took "only the history with a search": chart on top, tasks by day with counts below, older ones fetched on the way down, a

@@ -16,6 +16,8 @@ final class AppStore {
     var chats: [ChatSummary] = [] { didSet { countProjects() } }
     /// Every project's tasks (AllTasksView).
     var allTasks: [TaskRow] = []
+    /// The last thing that happened in any project; the rest is behind it (FeedView).
+    var latest: FeedRow?
     /// How many were done on each day (DoneHistory), as last counted.
     var taskDays: TaskDays?
     @ObservationIgnored private var taskDaysOf: Date?
@@ -403,6 +405,9 @@ final class AppStore {
                                       "before": a.before.map { String(Int($0.timeIntervalSince1970 * 1000)) } ?? ""])
     }
 
+    /// A page of what happened, the latest first (FeedView).
+    func loadFeed(after: String = "") async throws -> FeedList.Page { try await history("feed", ["after": after]) }
+
     /// How the tasks finished in the last days went, 0 for all of them (DoneStats).
     func loadTaskStats(days: Int) async throws -> TaskStats {
         try await history("stats", ["tz": TimeZone.current.identifier, "days": "\(days)", "week": "\(Calendar.current.firstWeekday - 1)"])
@@ -653,6 +658,7 @@ final class AppStore {
         chats = []
         macList = nil
         taskDays = nil
+        latest = nil
         foundTasks = []
         settings = nil
         forgetLimits()
@@ -714,6 +720,7 @@ final class AppStore {
             if l.start != startsOn { startsOn = l.start }
             if l.moves != moves { moves = l.moves }
             learn(dictation: l.dictation ?? true)
+            if l.feed != latest { latest = l.feed }
             if settingsSaving == 0, l.settings != settings { settings = l.settings }
             listLoaded = true
         case "list+":
@@ -745,6 +752,7 @@ final class AppStore {
             if let s = r.start, s != startsOn { startsOn = s }
             if let m = r.moves, m != moves { moves = m }
             if let d = r.dictation { learn(dictation: d) }
+            if let f = r.feed { withAnimation(.snappy) { latest = f } }
             if settingsSaving == 0, let s = r.settings, s != settings { settings = s }
         case "snap":
             do {

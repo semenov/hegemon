@@ -492,7 +492,7 @@ func cmdTrial() error {
 			return err
 		}
 	}
-	for _, path := range []string{"/api/chats", "/api/tasks", "/api/tasks/days", "/api/tasks/history", "/api/projects"} {
+	for _, path := range []string{"/api/chats", "/api/tasks", "/api/tasks/days", "/api/tasks/history", "/api/tasks/feed", "/api/projects"} {
 		if status, resp := callAPI(rpcRequest{Method: "GET", Path: path}); status != 200 {
 			return fmt.Errorf("%s: %d %v", path, status, resp)
 		}
