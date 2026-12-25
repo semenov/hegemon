@@ -18,3 +18,8 @@ The relay moved to `hegemon.semenov.ai` on Dec 8 (`homebase rename`, homebase 0.
 one) and was removed the same night (`homebase alias rm`); the Mac's config and the apps' saved
 Macs move to the new address by themselves (`oldRelays`). Only this Mac deploys with homebase. Prose below still
 says "Tower" for the whole thing.
+
+On Dec 25 the relay gave up the root of `hegemon.semenov.ai` and all paths outside
+`[deploy].paths` in `relay/homebase.toml` for `hegemon-site`. Keep that list in sync with
+`relay/main.go` when adding routes. The old landing page is still served by Go directly.
+Homebase returns 404 at the root until the site is deployed.
