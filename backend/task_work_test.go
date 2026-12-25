@@ -30,6 +30,30 @@ func (r *autoRig) held(ids ...string) {
 	r.add(ids...)
 }
 
+// A long entry is kept whole for the task's page, and is short on the cards.
+func TestLongStep(t *testing.T) {
+	r := newAutoRig(t)
+	r.held("A")
+	r.call("POST", "auto", map[string]any{"on": true})
+	r.want("A|A|true")
+	long := strings.TrimSpace(strings.Repeat("found it ", 180))
+	r.command("step", long)
+	r.command("step", strings.Repeat("a log ", 5000))
+	a := r.todo("A").forApp()
+	var got []string
+	for _, e := range a.Events {
+		if e.Kind == evStep {
+			got = append(got, e.Text)
+		}
+	}
+	if len(got) != 2 || got[0] != long || utf8.RuneCountInString(got[1]) != maxEntry+1 {
+		t.Fatalf("%q", got)
+	}
+	if n := utf8.RuneCountInString(a.Steps[0].Text); n != 301 {
+		t.Fatal(n)
+	}
+}
+
 // A blocked task doesn't hold up the next; the answer brings it back in its own session.
 func TestTaskBlocked(t *testing.T) {
 	r := newAutoRig(t)

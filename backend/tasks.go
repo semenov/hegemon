@@ -374,12 +374,16 @@ func (t *Todo) event(kind, text string) {
 	t.Events = append(t.Events, TaskEvent{At: time.Now().UnixMilli(), Kind: kind, Text: text})
 }
 
-// steps is what Claude logged, as the app shows them for now.
+// maxEntry is how long an entry of the history may be: the task's page shows it whole (the user asked,
+// Dec 25; steps were cut at 300). A bound only so that a log put there by mistake doesn't go to the phone.
+const maxEntry = 2000
+
+// steps is what Claude logged, briefly, for the cards; the page has them whole from Events.
 func (t Todo) steps() []TaskStep {
 	var out []TaskStep
 	for _, e := range t.Events {
 		if e.Kind == evStep {
-			out = append(out, TaskStep{At: e.At, Text: e.Text})
+			out = append(out, TaskStep{At: e.At, Text: clip(e.Text, 300)})
 		}
 	}
 	return out
@@ -397,7 +401,10 @@ func (t Todo) forApp() Todo {
 		if e.Kind == evAsked {
 			e.Text = theQuestion(e.Text)
 		}
-		e.Text = clip(e.Text, 600)
+		if e.Kind == evDone { // the page has the result itself
+			e.Text = clip(e.Text, 600)
+		}
+		e.Text = clip(e.Text, maxEntry)
 		ev[i] = e
 	}
 	t.Events = ev

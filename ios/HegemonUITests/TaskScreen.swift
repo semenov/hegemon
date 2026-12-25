@@ -224,6 +224,46 @@ final class TaskScreen: XCTestCase {
         }
     }
 
+    /// The history's entries are whole; one over a dozen lines is folded, and a tap opens it.
+    /// TOWER_CHAT=<the chat of tools/stage-task-history.py>.
+    func testHistory() throws {
+        guard let chat = ProcessInfo.processInfo.environment["TOWER_CHAT"] else { throw XCTSkip("TOWER_CHAT not set") }
+        let app = XCUIApplication()
+        app.launchArguments = ["-openChat", chat]
+        app.launch()
+        let open = app.buttons["tasks.open"]
+        XCTAssertTrue(open.waitForExistence(timeout: 20))
+        open.tap()
+        let row = app.descendants(matching: .any).matching(identifier: "task.row").firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        sleep(1)
+        Tasks.shot(app, "history-list")
+        row.tap()
+        let more = app.buttons.matching(identifier: "history.more")
+        XCTAssertTrue(more.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(more.count, 1, "only the long one is folded")
+        sleep(1)
+        Tasks.shot(app, "history-top")
+        for _ in 0..<4 where !more.firstMatch.isHittable { app.swipeUp(velocity: .slow) }
+        let long = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Long:'")).firstMatch
+        let folded = long.frame.height
+        Tasks.shot(app, "history-folded")
+        more.firstMatch.tap()
+        sleep(1)
+        Tasks.shot(app, "history-open")
+        XCTAssertGreaterThan(long.frame.height, folded * 1.4)
+        for _ in 0..<4 where !more.firstMatch.isHittable { app.swipeUp(velocity: .slow) }
+        more.firstMatch.tap()
+        sleep(1)
+        XCTAssertEqual(long.frame.height, folded, accuracy: 1)
+        Tasks.shot(app, "history-again")
+        // The text itself opens it too.
+        for _ in 0..<4 where !long.isHittable { app.swipeDown(velocity: .slow) }
+        long.tap()
+        sleep(1)
+        XCTAssertGreaterThan(long.frame.height, folded * 1.4)
+    }
+
     /// A finished or blocked task's commits, and its conversation opened as a chat; TOWER_WRITE sends
     /// a message there and waits for TOWER_EXPECT in the answer. TOWER_CHAT=<a chat>, TOWER_TASK=<its title>.
     func testSession() throws {

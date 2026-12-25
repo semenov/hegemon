@@ -350,7 +350,7 @@ func (c *Chat) landTask(id string) (string, error) {
 	if len(files) > 0 {
 		c.mu.Lock()
 		if i := c.todoAt(id); i >= 0 {
-			c.todos[i].event(evMerged, "Put into the project's folder: "+clip(strings.Join(files, ", "), 300))
+			c.todos[i].event(evMerged, "Put into the project's folder: "+clip(strings.Join(files, ", "), maxEntry-100))
 			c.todosChanged()
 		}
 		c.mu.Unlock()

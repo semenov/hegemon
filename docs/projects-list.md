@@ -537,6 +537,8 @@
     and puts `Task: <key>` in its commits (`keyNote`). `findKeys` finds them in text, not inside base64.
   - On the task's page a tap on its number copies it, with "Copied" over it as for `inline code` (the user, Dec 24; `CopiedKey`, `TaskScreen/testKey`).
   - Timeline (`events`): added (by `claude`, or `talk`), edited, started, step, asked, failed, answered, done, reopened, chat.
+    Entries are kept and sent whole, up to `maxEntry` (2000 characters; steps were cut at 300 until Dec 25, and older ones stay cut); cards get the last step
+    at 300. The page shows them whole (the user: "it's interesting to read"), one over 12 lines folded to 9 with "Show all" (`HistoryText`). `TestLongStep`, `TaskScreen/testHistory`.
   - Runs (`runs`): each go at the task, its session, how it ended, and per git repository in the folder (the folder itself,
     or up to two levels down: `findRepos`) the branch, HEAD at the start and the commits since. `blocked` is refused while any
     of them is on another branch than it began on (`offBranch`). None without git.

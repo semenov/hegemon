@@ -318,6 +318,47 @@ private struct DotKey: PreferenceKey {
     static func reduce(value: inout [Anchor<CGPoint>], nextValue: () -> [Anchor<CGPoint>]) { value += nextValue() }
 }
 
+/// An entry of the history, whole (the user asked, Dec 25: it's interesting to read). Only one longer than
+/// `most` lines is folded, to a few less, so that what's hidden is worth the tap.
+private struct HistoryText: View {
+    let text: String
+    let color: Color
+    private static let most = 12, folded = 9
+    /// Its height, all of it; known after the first layout, and only where the text may be too long.
+    @State private var height: CGFloat?
+    @State private var open = false
+
+    private var mayBeLong: Bool { text.count > 200 || text.count { $0 == "\n" } >= Self.most }
+    private var long: Bool { mayBeLong && (height ?? 0) > Fonts.ui(14.5).lineHeight * (CGFloat(Self.most) + 0.5) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            LinkedText(text, size: 14.5).foregroundStyle(color)
+                .lineLimit(long && !open ? Self.folded : nil)
+                .fixedSize(horizontal: false, vertical: true)
+                .background(alignment: .top) {
+                    if mayBeLong {
+                        LinkedText(text, size: 14.5, links: false).fixedSize(horizontal: false, vertical: true).hidden()
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+                            .accessibilityHidden(true)
+                    }
+                }
+                .accessibilityIdentifier("history.text")
+            if long {
+                Button { Haptics.tap(); withAnimation(.snappy) { open.toggle() } } label: {
+                    Text(open ? tr("Hide", "Скрыть") : tr("Show all", "Показать целиком"))
+                        .font(.ui(13, .medium)).foregroundStyle(Theme.accent)
+                        .padding(.vertical, 5).contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("history.more")
+            }
+        }
+        .contentShape(.rect)
+        .onTapGesture { if long, !open { Haptics.tap(); withAnimation(.snappy) { open = true } } }
+    }
+}
+
 /// What happened with a task, line by line.
 struct TaskHistory: View {
     let task: Todo
@@ -372,8 +413,7 @@ struct TaskHistory: View {
                         Text(when(l, after: l.id > 0 ? list[l.id - 1].date : nil))
                             .font(.ui(12.5).monospacedDigit()).foregroundStyle(Theme.faint)
                             .frame(minWidth: 40, alignment: .leading)
-                        LinkedText(l.text, size: 14.5).foregroundStyle(l.color).lineLimit(4)
-                            .fixedSize(horizontal: false, vertical: true)
+                        HistoryText(text: l.text, color: l.color)
                     }
                     .padding(.bottom, l.id == list.count - 1 ? 0 : 9)
                 }

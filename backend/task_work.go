@@ -232,7 +232,7 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 			ids = c.together(id)
 		}
 		for _, id := range ids {
-			c.todos[c.todoAt(id)].event(evStep, clip(oneLine(req.Text), 300))
+			c.todos[c.todoAt(id)].event(evStep, clip(oneLine(req.Text), maxEntry))
 		}
 		c.todosChanged()
 		return "Logged. Go on.", nil

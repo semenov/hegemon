@@ -166,6 +166,8 @@ finds your own shell, the kill fails, and two servers on one state answer "no su
 
 `TaskScreen/testAttached` (`TOWER_CHAT`: hegemon's chat of `stage-tasks.py`) checks the paperclip on cards and that the IDs line up.
 
+`TaskScreen/testHistory` (long entries of a task's history): `python3 tools/stage-task-history.py $S` with the scratch server stopped, `TOWER_CHAT=dddddddd-1111-4222-8333-444444444444`.
+
 `TaskScreen/testPages` shoots the pages of the tasks named in `TOWER_TASKS` ("<title>=<words on the session's card, or none>|...").
 
 `RunningTask` wants hegemon's hgm-uuzmj6 running: `"go": true` in its file after `stage-tasks.py` and the sleeping `claude`. For `testEnds`
