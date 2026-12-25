@@ -104,7 +104,7 @@ checks() { # [part ...]
     echo "$part: $(date +%T)"
     rm -f "${SHOTS:?}/$part"-*.png "$SHOTS/$part.log"
     latest 9.0.1; : > "$W/letter.txt"
-    new; good=0 wrong=0
+    relay_on; new; good=0 wrong=0
     "part_$part"
     all=$((all + wrong))
     [ $wrong = 0 ] || into "cat ~/Library/Logs/hegemon.log" > "$SHOTS/$part.log" 2>/dev/null
@@ -240,7 +240,7 @@ part_server() {
   p=$(server_pid); sleep 4; screen click "Restart" 5
   is "with an agent at work it asks, and says who" screen wait "At work now" 10
   shot asks
-  screen click "Restart@Cancel" 5; sleep 3; shot restarting
+  screen click "Restart @ Cancel" 5; sleep 3; shot restarting
   is "then restarts within a minute" soon 80 moved "$p"
   is "and works again" screen wait "The server works" 30
 
@@ -249,7 +249,7 @@ part_server() {
   is "another folder: it says what becomes of the projects" screen wait "New projects in" 15
   shot folder-asks
   is "and nothing has changed yet" eval "into '$HG folder' | grep -qx '~/Dev'"
-  screen click "Change@Cancel" 5
+  screen click "Change @ Cancel" 5
   is "changed" screen wait "Go to ~/Projects" 15
   into "$HG projects" > "$RUN/projects"
   is "all the projects are on the list" eval 'grep -q "demo (~/Dev/demo)" "$RUN/projects" && grep -q "^- shop" "$RUN/projects" && grep -q "^- old" "$RUN/projects"'
@@ -258,25 +258,25 @@ part_server() {
   is "Documents are refused, with why" screen wait "That folder won't do" 15
   shot folder-refused; screen key space; sleep 1
 
-  screen click "Save@Log" 5
+  screen click "Save @ Log" 5
   is "the log is saved where one says" screen wait "hegemon-log" 15
   shot save; screen key cmd+shift+g; sleep 1; screen type "~/Projects"; sleep 1; screen key return; sleep 1; screen key return; sleep 3
   into 'cat ~/Projects/hegemon-log.txt' > "$SHOTS/server-log.txt"
   is "it has the server's words" grep -q "loaded . chats" "$SHOTS/server-log.txt"
   isnt "and no names, paths or commands" grep -E "demo|/Users|sleep 100|woke" "$SHOTS/server-log.txt"
-  screen click "Open@Log" 5
+  screen click "Open @ Log" 5
   is "Open shows it" soon 15 into 'pgrep -x Console'
   into 'pkill -x Console; open -a Hegemon'
 
   soon 70 eval '[ $(into "ps -o etime= -p $(server_pid)" | tr -d " :" | sed "s/^0*//") -gt 100 ]' # over a minute old, or it's "starting"
   p=$(server_pid); into "kill -STOP $p"
   is "hung: it says so" screen wait "The server doesn't answer" 30
-  shot hangs; screen click "Restart@The server doesn't answer" 5
+  shot hangs; screen click "Restart @ The server doesn't answer" 5
   is "Restart ends it and starts another" soon 60 moved "$p"
   is "that works" screen wait "The server works" 30
   into 'launchctl bootout gui/$(id -u)/ai.semenov.hegemon'
   is "stopped: it says so" screen wait "The server is stopped" 30
-  shot stopped; screen click "Start@The server is stopped" 5
+  shot stopped; screen click "Start @ The server is stopped" 5
   is "Start starts it" soon 30 eval '[ -n "$(server_pid)" ]'
   is "it works" screen wait "The server works" 30
 
@@ -287,7 +287,7 @@ part_server() {
   is "it says the version" screen wait "Version 9.0.2" 40
 
   screen key esc; sleep 1
-  kill $(lsof -ti "tcp:$RELAY" -s tcp:LISTEN) # the relay: no network
+  kill $relay # no network
   is "no connection: the list shows this Mac's server is alive" screen wait "connection to the internet" 90
   shot offline
   into "mv ~/.local/bin/hegemon ~/good; printf '#!/bin/sh\n[ \"\$1\" = serve ] && exit 1\nexec ~/good \"\$@\"\n' > ~/.local/bin/hegemon; chmod +x ~/.local/bin/hegemon; kill -9 $(server_pid)"
@@ -295,6 +295,11 @@ part_server() {
   shot fails
   into 'mv ~/good ~/.local/bin/hegemon'; screen click "Try again" 5
   is "mended, it starts" screen wait "The server works" 60
+
+  relay_on; app_quits; into "open /Applications/Hegemon.app --args -relay ws://127.0.0.1:$RELAY -AppleLanguages '(ru)'" # to look at
+  screen wait "Все проекты" 40 >/dev/null; screen click 927,170; screen wait "Язык ответов" 15 >/dev/null; screen drag 1952,560 1952,1500
+  is "in Russian too" screen wait "Сервер работает" 15
+  shot russian
 }
 
 part_other() {

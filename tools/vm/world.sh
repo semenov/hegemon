@@ -27,8 +27,14 @@ open(sys.argv[2], "w").write(s.replace(at, at + "\t\tos.Exit(1)\n", 1))' "$root/
   latest 9.0.1
   python3 -I -m http.server $FILES --bind 127.0.0.1 --directory "$W/files" > "$W/files.log" 2>&1 &
   helpers=$!
-  PORT=$RELAY DATA_DIR=$W/data MAIL_FILE=$W/letter.txt PUBLIC_URL=http://127.0.0.1:$RELAY RELEASES_URL=http://127.0.0.1:$FILES "$W/relayd" > "$W/relay.log" 2>&1 &
-  helpers="$helpers $!"
+  relay_on
+}
+
+relay_on() { # again too, after a part that ended it to be without a network
+  curl -s -o /dev/null "http://127.0.0.1:$RELAY/healthz" && return
+  PORT=$RELAY DATA_DIR=$W/data MAIL_FILE=$W/letter.txt PUBLIC_URL=http://127.0.0.1:$RELAY RELEASES_URL=http://127.0.0.1:$FILES "$W/relayd" >> "$W/relay.log" 2>&1 &
+  relay=$!
+  helpers="$helpers $relay"
 }
 
 latest() { ln -sfn "../download/v$1" "$W/files/latest/download"; } # the version that's out

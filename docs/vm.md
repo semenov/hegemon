@@ -5,7 +5,7 @@ A clean macOS 27 on this Mac, made from an image in a minute, thrown away after 
 
 ```sh
 tools/vm.sh setup                  # once; done on this Mac since Dec 25
-tools/vm.sh test                   # all the parts; or: test terminal | app | other | site. In the background, 13 minutes for all, 2 to 5 a part
+tools/vm.sh test                   # all the parts; or: test terminal | app | server | other | site. In the background, 13 minutes for all, 2 to 5 a part
 tools/vm.sh up                     # in the background: a machine to try things by hand, until `tools/vm.sh down`
 tools/vm.sh screen click "Install" ; tools/vm.sh screen shot /tmp/a.png ; tools/vm.sh ssh 'hegemon devices'
 ```
@@ -27,7 +27,7 @@ tools/vm.sh screen click "Install" ; tools/vm.sh screen shot /tmp/a.png ; tools/
 
 ## The screen (`tools/vm/screen.swift`)
 
-- Texts are found by Apple's recognition, on this Mac. `click Remove`: a text that's just that goes before one with it inside; `click "Remove#2"` is the second from the top. Beware of the same words in another window: wait for something only the right one says.
+- Texts are found by Apple's recognition, on this Mac. `click Remove`: a text that's just that goes before one with it inside; `click "Remove#2"` is the second from the top; `click Restart @ Cancel` the one in line with the lowest "Cancel", so a dialog's button and not the same word behind it. An alert's only button: `key space`, Return doesn't press it there. An open settings window keeps the app from quitting: `key esc` first (hgm-d9ge86). Beware of the same words in another window: wait for something only the right one says.
 - Icons have no text: by place, in pixels of 2880x1800. Our app's window opens at the same place each time: the settings' gear is 927,170.
 - A wheel can't be turned over VNC: drag the scroll bar.
 - While nothing moves there, Apple's VNC answers a connection once and then keeps quiet: `look` takes a new one. The first recognition after the tool is built anew takes half a minute.
