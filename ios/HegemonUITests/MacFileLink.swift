@@ -57,9 +57,6 @@ final class MacFileLink: XCTestCase {
             XCTAssertTrue(done.waitForExistence(timeout: 20), app.debugDescription)
             sleep(2)
             done.tap()
-            let icon = app.buttons["all.historyIcon"]
-            XCTAssertTrue(icon.waitForExistence(timeout: 5))
-            icon.tap()
             let query = app.textFields["history.query"]
             XCTAssertTrue(query.waitForExistence(timeout: 10))
             query.tap()

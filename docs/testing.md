@@ -199,7 +199,7 @@ running; `ListSwipes` another archived project.
 `TaskMarkdown` wants `stage-tasks.py` (its five tasks push rows off the screen for `TaskScreen/testAttached`), then `tools/stage-task-markdown.py`, and the sleeping `claude`; `TOWER_CHAT` is hegemon's.
 `TaskPictures` (UI) opens every picture on the pages of the tasks in `TOWER_TASKS` ("<title>=<how many>|...") full screen: tasks with
 `"by": "chat"` and `![name](/a/path.png)` in `text`, `skipped` or `result`; `TOWER_LINK`, the words of a link to an .md; `testSession` (`TOWER_TASK`, one being done): the first message of its session.
-`DoneHistory` wants `python3 tools/stage-days.py $S <days> [most a day]` after `stage-tasks.py` (420 days for `testSearch` and `testFar`, 2 for how it
+`AllTasks/testDone`, `testSearch` and `DoneHistory` want `python3 tools/stage-days.py $S <days> [most a day]` after `stage-tasks.py` (420 days for `testSearch` and `testFar`, 2 for how it
 looks at first); `testOlder` (`TOWER_OLD=1`) a server from before it (`git archive 153bcc8 backend`, from the root).
 `DictationStop` (the box after Stop, in the chat, a task's session and its page) wants `stage-tasks.py`, hgm-uuzmj6 running, the sleeping `claude`
 and `TOWER_WAVS`, a folder with `short.wav`, `long.wav`, `huge.wav` (what they need is in the test). `-composerDrafts "{}"` starts the app with no unsent

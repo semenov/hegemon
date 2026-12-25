@@ -85,20 +85,43 @@ func findTasks(tasks []doneTask, words []string) []doneTask {
 		searchTexts.of = make(map[*storedTask]string, len(tasks))
 	}
 	out := []doneTask{}
-next:
 	for _, t := range tasks {
 		text, ok := searchTexts.of[t.storedTask]
 		if !ok {
 			text = plainText(t.Key + "\n" + t.Title + "\n" + t.Text + "\n" + t.Result)
 			searchTexts.of[t.storedTask] = text
 		}
-		for _, w := range words {
-			if !strings.Contains(text, w) {
-				continue next
+		if hasWords(text, words) {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+func hasWords(text string, words []string) bool {
+	return !slices.ContainsFunc(words, func(w string) bool { return !strings.Contains(text, w) })
+}
+
+// foundOpen is the tasks not done yet that a search finds, in allTasks' order: for the search on the screen of
+// all the tasks. By the whole texts, which the app has only clipped.
+func foundOpen(q, project string) []historyRow {
+	words, out := searchWords(q), []historyRow{}
+	if len(words) == 0 {
+		return out
+	}
+	for _, c := range allChats() {
+		c.mu.Lock()
+		name := c.name()
+		if project == "" || name == project {
+			for _, t := range c.todoList() {
+				if hasWords(plainText(t.Key+"\n"+t.Title+"\n"+t.Text+"\n"+t.Skipped), words) {
+					out = append(out, historyRow{TaskRow{Todo: c.withDoer(t).short(), Chat: c.meta.ID, Project: name}, foundIn(t, words)})
+				}
 			}
 		}
-		out = append(out, t)
+		c.mu.Unlock()
 	}
+	slices.SortStableFunc(out, func(a, b historyRow) int { return byProject(a.TaskRow, b.TaskRow) })
 	return out
 }
 
@@ -108,9 +131,10 @@ type historyRow struct {
 	Found string `json:"found,omitempty"` // where a search found it, if not in what its card shows first
 }
 
-// taskHistory: GET /api/tasks/history?q=&project=&before=&after=: finished tasks, the latest first, a page of
+// taskHistory: GET /api/tasks/history?q=&project=&before=&after=&open=1: finished tasks, the latest first, a page of
 // them. project is the shown name; before (unix ms) leaves out the later ones; after is the last page's "next".
-func taskHistory(q, project, before, after string) (int, any) {
+// open: the first page of a search has those not done yet too, all of them, apart.
+func taskHistory(q, project, before, after string, open bool) (int, any) {
 	order := func(a, b doneTask) int { return cmp.Or(cmp.Compare(b.Done, a.Done), strings.Compare(a.Key, b.Key)) }
 	from, _ := strconv.ParseInt(before, 10, 64)
 	var last *doneTask
@@ -137,20 +161,24 @@ func taskHistory(q, project, before, after string) (int, any) {
 		}
 		rows = append(rows, historyRow{TaskRow{Todo: t.short(), Chat: t.chat, Project: t.name}, foundIn(t.Todo, words)})
 	}
-	return 200, map[string]any{"tasks": rows, "next": next}
+	out := map[string]any{"tasks": rows, "next": next}
+	if open && after == "" {
+		out["open"] = foundOpen(q, project)
+	}
+	return 200, out
 }
 
 // foundIn is a piece of the task's text or report around what was searched for, "" if the title or key has it all.
 func foundIn(t Todo, words []string) string {
 	head := plainText(t.Key + "\n" + t.Title)
 	if t.Title == "" {
-		head += "\n" + plainText(t.Text) // the card shows it as the title
+		head += "\n" + plainText(clip(t.Text, 120)) // the card shows its beginning as the title
 	}
 	for _, w := range words {
 		if strings.Contains(head, w) {
 			continue
 		}
-		for _, s := range []string{t.Result, t.Text} {
+		for _, s := range []string{t.Result, t.Skipped, t.Text} {
 			if p := around(s, w); p != "" {
 				return p
 			}

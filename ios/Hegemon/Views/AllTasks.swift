@@ -2,16 +2,28 @@ import SwiftUI
 
 /// Every project's tasks on one screen (the user asked, Dec 23), behind the Today block at the top of the
 /// list, whose counts open it at their section. A task opens as a page over it, a project's name over its
-/// open ones that project's tasks, and Back is here again, at the same place (`TaskOver`).
+/// open ones that project's tasks, and Back is here again, at the same place (`TaskOver`). On top a search over
+/// all of them, done ones too, whenever that was; the way to those is the chart over Done today (the user picked it
+/// from three, Dec 25: tools/tasks-entry-drafts).
 struct AllTasksView: View {
     @Environment(AppStore.self) private var store
     /// The section to begin at.
     var from: Todo.Status?
     @State private var over: TaskOver?
     @State private var history = false
+    @State private var query = ""
+    @State private var placed = false
+    @State private var found = DoneList()
+    @FocusState private var typing: Bool
+
+    /// The screen is about now and stays short: of a hundred done today the latest, the rest are in the history.
+    private static let latest = 5
+
+    private var words: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     private func open(_ chat: String, _ task: String? = nil) {
         Haptics.tap()
+        typing = false
         over = TaskOver(store, chat: chat, task: task)
     }
 
@@ -27,8 +39,45 @@ struct AllTasksView: View {
     private var held: AutoMode.Hold? { store.chats.lazy.compactMap { $0.auto?.held }.first }
 
     var body: some View {
+        // Not a Group: it gives each branch a search box of its own, and the first letter took the keyboard away.
+        ZStack {
+            if words.isEmpty { now } else { TasksFound(list: found, words: words, open: openFound) }
+        }
+        .scrollDismissesKeyboard(.immediately)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if !store.allTasks.isEmpty {
+                TaskSearchField(query: $query, hint: tr("Search all tasks", "Искать по всем задачам"), id: "all", typing: $typing)
+            }
+        }
+        .task(id: words) { if !words.isEmpty { await found.ask(.init(q: words, open: true), store) } }
+        // Something changed, or the Mac is back: what's found is asked again, at the top of the list.
+        .onChange(of: store.allTasks) { if !words.isEmpty { found.stale = true } }
+        .onChange(of: store.connection == .online) { if !words.isEmpty { found.stale = true } }
+        .background(Theme.ground)
+        .navigationTitle(tr("Tasks", "Задачи"))
+        .navigationBarTitleDisplayMode(.inline)
+        .taskOver($over)
+        .navigationDestination(isPresented: $history) { DoneHistory() }
+        .overlay {
+            if store.allTasks.isEmpty {
+                VStack(spacing: 10) {
+                    Text(tr("No tasks", "Задач нет")).font(.ui(18, .semibold)).foregroundStyle(Theme.text)
+                    Text(tr("Ask for something in a project's chat, and it becomes a task.", "Попросите о чём-нибудь в чате проекта, и это станет задачей."))
+                        .font(.ui(14.5)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
+                }
+                .padding(32)
+            }
+        }
+    }
+
+    private func openFound(_ r: TaskRow) {
+        open(r.chat, r.todo.id)
+        over?.chat.rows[r.todo.id] = r.todo
+    }
+
+    private var now: some View {
         let done = of(.done)
-        ScrollViewReader { scroll in
+        return ScrollViewReader { scroll in
             // Not a List, nor lazy: those guess the heights, and opened at a section they missed it.
             ScrollView { VStack(alignment: .leading, spacing: 10) {
                 section(tr("Needs you", "Ждёт вас"), .needsYou, of(.needsYou))
@@ -57,47 +106,31 @@ struct AllTasksView: View {
                     }
                 }
                 if !done.isEmpty {
-                    // By the minute: left open over 5:00, the day starts anew here as in Today's count.
+                    // By the minute: left open over 5:00, the day starts anew here as in the main screen's count.
                     TimelineView(.everyMinute) { ctx in
                         let today = done.filter { $0.today(at: ctx.date) }
                         VStack(alignment: .leading, spacing: 10) {
-                            HStack(alignment: .lastTextBaseline) {
-                                title(tr("Done today", "Готово сегодня"), .done, today.count)
-                                Spacer()
-                                toHistory
-                            }
-                            .id(Todo.Status.done)
-                            ForEach(today) { card($0, project: true) }
-                            earlier
+                            toHistory(today.count, ctx.date)
+                            ForEach(today.prefix(Self.latest)) { card($0, project: true) }
+                            if today.count > Self.latest { rest(today.count) }
                         }
+                        .task(id: DaysAsked(ctx.date, store)) { await store.refreshTaskDays(for: TaskRow.dayStart(ctx.date)) }
                     }
+                    .padding(.top, 12)
+                    .id(Todo.Status.done)
                 }
             }
             .padding(.horizontal, 16).padding(.bottom, 24)
+            .readable()
             }
-            .onAppear { if let from, from != .needsYou { scroll.scrollTo(from, anchor: .top) } }
-        }
-        .background(Theme.ground)
-        .navigationTitle(tr("Tasks", "Задачи"))
-        .toolbar {
-            if store.allTasks.contains(where: { $0.todo.status == .done }) {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { Haptics.tap(); history = true } label: { ChartIcon().foregroundStyle(Theme.muted) }
-                        .accessibilityLabel(tr("History of done tasks", "История сделанных задач"))
-                        .accessibilityIdentifier("all.historyIcon")
-                }
-            }
-        }
-        .taskOver($over)
-        .navigationDestination(isPresented: $history) { DoneHistory() }
-        .overlay {
-            if store.allTasks.isEmpty {
-                VStack(spacing: 10) {
-                    Text(tr("No tasks", "Задач нет")).font(.ui(18, .semibold)).foregroundStyle(Theme.text)
-                    Text(tr("Ask for something in a project's chat, and it becomes a task.", "Попросите о чём-нибудь в чате проекта, и это станет задачей."))
-                        .font(.ui(14.5)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
-                }
-                .padding(32)
+            // A moment later: with the search box over it, the scroll was still at no height as it appeared. Once only: also
+            // back from a search or a task this appears again.
+            .task {
+                guard !placed else { return }
+                placed = true
+                guard let from, from != .needsYou else { return }
+                try? await Task.sleep(for: .milliseconds(20))
+                scroll.scrollTo(from, anchor: .top)
             }
         }
     }
@@ -109,29 +142,34 @@ struct AllTasksView: View {
         }
     }
 
-    /// To the history of the finished ones (`DoneHistory`), beside their title.
-    private var toHistory: some View {
-        Button { Haptics.tap(); history = true } label: {
-            HStack(spacing: 5) {
-                ChartIcon(size: 14, line: 1.3)
-                Text(tr("History", "История")).font(.ui(13.5, .medium))
-                Image(systemName: "chevron.right").font(.ui(10.5, .semibold)).foregroundStyle(Theme.faint)
+    /// Done today, with the last two weeks: the way to the history of the finished ones (`DoneHistory`).
+    private func toHistory(_ today: Int, _ now: Date) -> some View {
+        Button { Haptics.tap(); typing = false; history = true } label: {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 5) {
+                    Text(tr("Done today", "Готово сегодня") + " · \(today)").font(.ui(14, .semibold).monospacedDigit()).foregroundStyle(Theme.accent)
+                    Spacer(minLength: 8)
+                    Text(tr("History", "История")).font(.ui(13.5, .medium)).foregroundStyle(Theme.text)
+                    Image(systemName: "chevron.right").font(.ui(11, .semibold)).foregroundStyle(Theme.muted)
+                }
+                if let d = store.taskDays { LatelyBars(days: d.lately(today, now: now), height: 40, spacing: 5) }
             }
-            .foregroundStyle(Theme.text)
-            .padding(.leading, 12).padding(.trailing, 4).padding(.top, 12).padding(.bottom, 4)
+            .padding(.leading, 16).padding(.trailing, 14).padding(.vertical, 12)
+            .background(Theme.raised, in: .rect(cornerRadius: 18, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(tr("Done today: \(today). History", "Готово сегодня: \(today). История"))
+        .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("all.history")
     }
 
-    /// Where the older ones went, at the end of today's.
-    private var earlier: some View {
-        Button { Haptics.tap(); history = true } label: {
+    /// Where the others done today are.
+    private func rest(_ n: Int) -> some View {
+        Button { Haptics.tap(); typing = false; history = true } label: {
             HStack(spacing: 10) {
-                Image(systemName: "magnifyingglass").font(.ui(15, .medium)).foregroundStyle(Theme.muted)
-                Text(tr("Done earlier: history and search", "Сделанные раньше: история и поиск")).font(.ui(15)).foregroundStyle(Theme.text)
-                    .lineLimit(1).minimumScaleFactor(0.8)
+                Text(tr("All \(n) done today", "Все \(n) за сегодня")).font(.ui(15)).foregroundStyle(Theme.text)
                 Spacer(minLength: 6)
                 Image(systemName: "chevron.right").font(.ui(12, .semibold)).foregroundStyle(Theme.faint)
             }
@@ -157,6 +195,115 @@ struct AllTasksView: View {
     }
 }
 
+/// When the small charts' days are asked for: the Mac is there, a new day.
+private struct DaysAsked: Equatable {
+    let day: Date, online: Bool
+    @MainActor init(_ now: Date, _ store: AppStore) { (day, online) = (TaskRow.dayStart(now), store.connection == .online) }
+}
+
+/// What a search over all the tasks found: those going on by state, as on the screen under it, then the done ones, the
+/// latest first, the older fetched on the way down.
+private struct TasksFound: View {
+    @Environment(AppStore.self) private var store
+    let list: DoneList
+    let words: String
+    let open: (TaskRow) -> Void
+    @State private var atTop = true
+    @State private var noChat = false
+
+    private struct Hit: Identifiable { let row: TaskRow, found: String?; var id: String { row.todo.id } }
+
+    /// A server from before the search over open ones: those here, by what the app has of them.
+    private var going: [Hit] {
+        if let o = list.open { return o.map { Hit(row: $0.row, found: $0.found) } }
+        guard list.loaded || list.problem != nil else { return [] }
+        let parts = Self.plain(words).split(separator: " ")
+        return store.allTasks.filter { r in
+            let t = Self.plain([r.todo.key, r.todo.title, r.todo.text, r.todo.skipped].compactMap { $0 }.joined(separator: "\n"))
+            return r.todo.status != .done && parts.allSatisfy { t.contains($0) }
+        }.map { Hit(row: $0, found: nil) }
+    }
+
+    private static func plain(_ s: String) -> String {
+        s.lowercased().replacingOccurrences(of: "ё", with: "е").replacingOccurrences(of: "\u{2011}", with: "-")
+    }
+
+    var body: some View {
+        let going = going
+        ScrollViewReader { scroll in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 10) {
+                    Color.clear.frame(height: 0).id("top")
+                    section(tr("Needs you", "Ждёт вас"), .needsYou, going)
+                    section(tr("In progress", "В работе"), .running, going)
+                    section(tr("Open", "Открыты"), .new, going)
+                    if !list.rows.isEmpty {
+                        title(tr("Done", "Готово"), .done, max(list.rows.count, list.days?.days.reduce(0) { $0 + $1.n } ?? 0))
+                        ForEach(list.rows) { r in
+                            card(Hit(row: r.row, found: r.found))
+                                .onAppear { if list.isNearEnd(r) { Task { await list.more(store) } } }
+                        }
+                        OlderRows(list: list)
+                    }
+                }
+                .padding(.horizontal, 16).padding(.bottom, 24)
+                .readable()
+            }
+            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top < 60 } action: { _, top in atTop = top }
+            .onChange(of: words) { scroll.scrollTo("top", anchor: .top) }
+        }
+        // Not while the user reads further down: the rows would move under the finger.
+        .onChange(of: list.stale && atTop) { _, now in if now { Task { await list.load(store) } } }
+        .overlay { if going.isEmpty && list.rows.isEmpty { empty } }
+        .alert(tr("Couldn't open it", "Не удалось открыть"), isPresented: $noChat) {
+            Button("OK") {}
+        } message: {
+            Text(tr("Its project's chat is gone.", "Чата её проекта больше нет."))
+        }
+    }
+
+    @ViewBuilder private func section(_ name: String, _ s: Todo.Status, _ all: [Hit]) -> some View {
+        let some = all.filter { $0.row.todo.status == s }
+        if !some.isEmpty {
+            title(name, s, some.count)
+            ForEach(some) { card($0) }
+        }
+    }
+
+    private func title(_ name: String, _ s: Todo.Status, _ n: Int) -> some View {
+        Text("\(name) · \(n)").font(.ui(13.5, .medium).monospacedDigit()).foregroundStyle(s.color)
+            .padding(.leading, 4).padding(.top, 12)
+            .accessibilityIdentifier("found.section.\(name)")
+    }
+
+    private func card(_ h: Hit) -> some View {
+        Button { if h.row.chat.isEmpty { Haptics.tap(); noChat = true } else { open(h.row) } } label: {
+            TaskCard(task: h.row.todo, project: h.row.project, later: h.row.todo.isLater(), found: h.found)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("found.task")
+    }
+
+    @ViewBuilder private var empty: some View {
+        Group {
+            if let problem = list.problem {
+                Text(problem).font(.ui(14.5)).foregroundStyle(Theme.muted)
+            } else if !list.loaded {
+                ProgressView().tint(Theme.muted)
+            } else {
+                VStack(spacing: 10) {
+                    Text(tr("Nothing found", "Ничего не нашлось")).font(.ui(18, .semibold)).foregroundStyle(Theme.text)
+                    Text(tr("It looks in the names, texts, reports and numbers of all tasks.", "Поиск идёт по названиям, текстам, отчётам и номерам всех задач."))
+                        .font(.ui(14.5)).foregroundStyle(Theme.muted)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("found.empty")
+            }
+        }
+        .multilineTextAlignment(.center).padding(32)
+    }
+}
+
 extension TaskRow {
     /// Finished today, by this device's clock and a day that starts at 5:00.
     func today(at now: Date) -> Bool {
@@ -171,13 +318,15 @@ extension TaskRow {
     }
 }
 
-/// The top of the list (the user, Dec 23, step 3 of docs/tasks-plan.md: "see from the main screen what
-/// was done today, what is being done, what's ahead"): four counts, each opening all the tasks at its
-/// section, and a line for each one that needs the user. Those under way are lines in their projects' rows
-/// (`ChatRow`), not here too.
+/// The way into the tasks, at the top of the list (the user, Dec 23: "see from the main screen what was done today, what
+/// is being done, what's ahead"; Dec 25: "it isn't even obvious it can be tapped", and picked this of three): the
+/// title opens all of them, a count its section, the line of done ones their history, and there's a line for each one
+/// that needs the user. Those under way are lines in their projects' rows (`ChatRow`), not here too.
 struct TodayBlock: View {
+    @Environment(AppStore.self) private var store
     let tasks: [TaskRow]
-    let all: (Todo.Status) -> Void
+    let all: (Todo.Status?) -> Void
+    let history: () -> Void
     let task: (TaskRow) -> Void
 
     private static let most = 3
@@ -185,15 +334,27 @@ struct TodayBlock: View {
     var body: some View {
         let need = tasks.filter { $0.todo.status == .needsYou }
         VStack(alignment: .leading, spacing: 0) {
-            Text(tr("Tasks today", "Задачи сегодня")).font(.ui(13.5 * ChatRow.k, .medium)).foregroundStyle(Theme.muted)
-                .padding(.horizontal, 16).padding(.top, 12)
+            Button { Haptics.tap(); all(nil) } label: {
+                HStack(spacing: 5) {
+                    Text(tr("Tasks", "Задачи")).font(.ui(17 * ChatRow.k, .semibold)).foregroundStyle(Theme.text)
+                    Spacer(minLength: 8)
+                    Text(tr("All", "Все")).font(.ui(13.5 * ChatRow.k, .medium)).foregroundStyle(Theme.text)
+                    Image(systemName: "chevron.right").font(.ui(11 * ChatRow.k, .semibold)).foregroundStyle(Theme.muted)
+                }
+                .padding(.leading, 16).padding(.trailing, 14).padding(.top, 12).padding(.bottom, 4)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(tr("All tasks", "Все задачи"))
+            .accessibilityAddTraits(.isButton)
+            .accessibilityIdentifier("today.all")
             HStack(alignment: .top, spacing: 0) {
                 count(need.count, tr("Needs you", "Ждёт вас"), .needsYou)
                 count(tasks.count { $0.todo.status == .running }, tr("In progress", "В работе"), .running)
                 count(tasks.count { $0.todo.status == .new }, tr("Open", "Открыты"), .new)
-                TimelineView(.everyMinute) { ctx in count(tasks.count { $0.today(at: ctx.date) }, tr("Done", "Готово"), .done) }
             }
-            .padding(.bottom, need.isEmpty ? 6 : 2)
+            .padding(.bottom, 2)
             ForEach(need.prefix(Self.most)) { line($0) }
             if need.count > Self.most {
                 Button { all(.needsYou) } label: {
@@ -202,17 +363,43 @@ struct TodayBlock: View {
                 }
                 .buttonStyle(.plain)
             }
+            Rectangle().fill(Theme.line).frame(height: 1).padding(.horizontal, 16).padding(.top, 4)
+            TimelineView(.everyMinute) { ctx in
+                done(tasks.count { $0.today(at: ctx.date) }, ctx.date)
+                    .task(id: DaysAsked(ctx.date, store)) { await store.refreshTaskDays(for: TaskRow.dayStart(ctx.date)) }
+            }
         }
-        .padding(.bottom, need.isEmpty ? 0 : 8)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.raised, in: .rect(cornerRadius: 18, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("today")
     }
 
+    /// Only this counts a day; the bars are the last two weeks.
+    private func done(_ n: Int, _ now: Date) -> some View {
+        Button { Haptics.tap(); history() } label: {
+            HStack(spacing: 7) {
+                Text("\(n)").font(.ui(18 * ChatRow.k, .semibold).monospacedDigit()).foregroundStyle(n == 0 ? Theme.faint : Theme.accent)
+                    .contentTransition(.numericText())
+                Text(tr("done today", "готово сегодня")).font(.ui(13.5 * ChatRow.k)).foregroundStyle(Theme.muted).lineLimit(1)
+                Spacer(minLength: 8)
+                if let d = store.taskDays { LatelyBars(days: d.lately(n, now: now)).frame(width: 118) }
+                Image(systemName: "chevron.right").font(.ui(11 * ChatRow.k, .semibold)).foregroundStyle(Theme.muted)
+            }
+            .padding(.leading, 16).padding(.trailing, 14)
+            .frame(minHeight: 46)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(tr("Done today: \(n)", "Готово сегодня: \(n)"))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityIdentifier("today.Done")
+    }
+
     private func count(_ n: Int, _ name: String, _ s: Todo.Status) -> some View {
         Button { Haptics.tap(); all(s) } label: {
-            VStack(spacing: 1) { // in the middle, each under its ring (AgentsPanel)
+            VStack(spacing: 1) { // in the middle
                 Text("\(n)").font(.ui(22 * ChatRow.k, .semibold).monospacedDigit()).foregroundStyle(n == 0 ? Theme.faint : s.color)
                     .contentTransition(.numericText())
                 Text(name).font(.ui(12.5 * ChatRow.k)).foregroundStyle(Theme.muted).lineLimit(1).minimumScaleFactor(0.8)

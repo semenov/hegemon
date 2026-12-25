@@ -45,7 +45,9 @@ struct DoneHistory: View {
             .overlay { if list.rows.isEmpty { empty } }
             .task(id: asked(days)) { await list.ask(asked(days), store) }
         }
-        .safeAreaInset(edge: .top, spacing: 0) { search }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            TaskSearchField(query: $query, hint: tr("Words or hgm-…", "Слова или hgm-…"), id: "history", typing: $typing)
+        }
         .background(Theme.ground)
         .navigationTitle(tr("Done tasks", "Сделанные задачи"))
         .navigationBarTitleDisplayMode(.inline)
@@ -67,40 +69,10 @@ struct DoneHistory: View {
         Ask(q: words, project: project, before: words.isEmpty ? picked.map { days.end($0, scale) } : nil)
     }
 
-    struct Ask: Equatable { var q = "", project: String?, before: Date? }
+    /// `open`: a search has those not done yet too.
+    struct Ask: Equatable { var q = "", project: String?, before: Date?, open = false }
 
-    // MARK: The search and the projects
-
-    /// Stays while the list slides: with thousands the way back up is long.
-    private var search: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "magnifyingglass").font(.ui(15, .semibold)).foregroundStyle(Theme.muted)
-            TextField(tr("Words or hgm-…", "Слова или hgm-…"), text: $query)
-                .font(.ui(16)).foregroundStyle(Theme.text).tint(Theme.accent)
-                .focused($typing)
-                .submitLabel(.search)
-                .autocorrectionDisabled()
-                .textInputAutocapitalization(.never)
-                .accessibilityIdentifier("history.query")
-            if !query.isEmpty {
-                Button { Haptics.tap(); query = "" } label: {
-                    Image(systemName: "xmark.circle.fill").font(.ui(15)).foregroundStyle(Theme.muted)
-                        .frame(width: 40, height: 44).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(tr("Clear", "Очистить"))
-                .accessibilityIdentifier("history.clear")
-            }
-        }
-        .padding(.leading, 14).padding(.trailing, query.isEmpty ? 14 : 2)
-        .frame(height: 44)
-        .background(Theme.raised, in: .capsule)
-        .contentShape(Capsule())
-        .onTapGesture { typing = true }
-        .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 8)
-        .readable()
-        .background(Theme.ground)
-    }
+    // MARK: The projects
 
     /// Every project with finished tasks, the most first, always in the same order; the numbers are the picked bar's, or
     /// what the search found.
@@ -164,21 +136,7 @@ struct DoneHistory: View {
                     .accessibilityIdentifier("history.day")
             }
         }
-        if list.next != nil {
-            Group {
-                if list.failed {
-                    Button { Task { await list.more(store) } } label: {
-                        Text(tr("Couldn't get the older ones. Try again", "Не удалось получить более старые. Повторить")).font(.ui(14)).foregroundStyle(Theme.muted)
-                    }
-                    .buttonStyle(.plain)
-                } else {
-                    ProgressView().tint(Theme.muted)
-                        .onAppear { Task { await list.more(store) } }
-                }
-            }
-            .id(list.next)
-            .frame(maxWidth: .infinity).frame(height: 60)
-        }
+        OlderRows(list: list)
     }
 
     private func open(_ r: DoneList.Row) {
@@ -213,6 +171,69 @@ struct DoneHistory: View {
     }
 }
 
+/// At the end of the finished ones here: the older are on their way, or didn't come.
+struct OlderRows: View {
+    @Environment(AppStore.self) private var store
+    let list: DoneList
+
+    var body: some View {
+        if list.next != nil {
+            Group {
+                if list.failed {
+                    Button { Task { await list.more(store) } } label: {
+                        Text(tr("Couldn't get the older ones. Try again", "Не удалось получить более старые. Повторить")).font(.ui(14)).foregroundStyle(Theme.muted)
+                    }
+                    .buttonStyle(.plain)
+                } else {
+                    ProgressView().tint(Theme.muted)
+                        .onAppear { Task { await list.more(store) } }
+                }
+            }
+            .id(list.next)
+            .frame(maxWidth: .infinity).frame(height: 60)
+        }
+    }
+}
+
+/// The box over the history and over all the tasks. Stays while the list slides: with thousands the way back up is long.
+struct TaskSearchField: View {
+    @Binding var query: String
+    let hint: String
+    /// What its parts are called in the UI tests.
+    let id: String
+    var typing: FocusState<Bool>.Binding
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "magnifyingglass").font(.ui(15, .semibold)).foregroundStyle(Theme.muted)
+            TextField(hint, text: $query)
+                .font(.ui(16)).foregroundStyle(Theme.text).tint(Theme.accent)
+                .focused(typing)
+                .submitLabel(.search)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+                .accessibilityIdentifier("\(id).query")
+            if !query.isEmpty {
+                Button { Haptics.tap(); query = "" } label: {
+                    Image(systemName: "xmark.circle.fill").font(.ui(15)).foregroundStyle(Theme.muted)
+                        .frame(width: 40, height: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(tr("Clear", "Очистить"))
+                .accessibilityIdentifier("\(id).clear")
+            }
+        }
+        .padding(.leading, 14).padding(.trailing, query.isEmpty ? 14 : 2)
+        .frame(height: 44)
+        .background(Theme.raised, in: .capsule)
+        .contentShape(Capsule())
+        .onTapGesture { typing.wrappedValue = true }
+        .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 8)
+        .readable()
+        .background(Theme.ground)
+    }
+}
+
 /// The part of the history that's here: from the latest asked for, a page after a page.
 @MainActor @Observable
 final class DoneList {
@@ -227,11 +248,13 @@ final class DoneList {
             found = try d.container(keyedBy: Keys.self).decodeIfPresent(String.self, forKey: .found)
         }
     }
-    struct Page: Decodable { let tasks: [Row]; let next: String }
+    struct Page: Decodable { let tasks: [Row]; let next: String; let open: [Row]? }
     struct Group: Identifiable { let day: Date; var rows: [Row]; var id: Date { day } }
 
     private(set) var rows: [Row] = []
     private(set) var next: String?
+    /// Those not done yet that a search found, if asked for; nil: the Mac's server is from before that.
+    private(set) var open: [Row]?
     /// The days with what the search finds; nil without one: the store has them all.
     private(set) var days: TaskDays?
     private(set) var loaded = false
@@ -269,6 +292,7 @@ final class DoneList {
             withAnimation(rows.isEmpty ? nil : .snappy(duration: 0.25)) {
                 store.taskDays = d
                 days = f
+                open = p.open
                 put(p, over: [])
             }
             (loaded, problem) = (true, nil)

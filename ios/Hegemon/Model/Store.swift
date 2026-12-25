@@ -18,6 +18,7 @@ final class AppStore {
     var allTasks: [TaskRow] = []
     /// How many were done on each day (DoneHistory), as last counted.
     var taskDays: TaskDays?
+    @ObservationIgnored private var taskDaysOf: Date?
     var listLoaded = false
     /// The list as the Mac last sent it: `chats` has what was changed here meanwhile too. Changes go on top of it.
     @ObservationIgnored private var macList: (rev: Int, chats: [ChatSummary], tasks: [TaskRow])?
@@ -380,9 +381,15 @@ final class AppStore {
         try await history("days", ["tz": TimeZone.current.identifier, "q": q])
     }
 
+    /// The days for the small charts (LatelyBars), once a day: in between only today changes, and that the list tells.
+    func refreshTaskDays(for day: Date) async {
+        guard connection == .online, taskDays == nil || taskDaysOf != day else { return }
+        if let d = try? await loadTaskDays() { (taskDays, taskDaysOf) = (d, day) }
+    }
+
     /// A page of the finished tasks, the latest first (DoneHistory).
     func loadHistory(_ a: DoneHistory.Ask, after: String = "") async throws -> DoneList.Page {
-        try await history("history", ["q": a.q, "project": a.project ?? "", "after": after,
+        try await history("history", ["q": a.q, "open": a.open && !a.q.isEmpty ? "1" : "", "project": a.project ?? "", "after": after,
                                       "before": a.before.map { String(Int($0.timeIntervalSince1970 * 1000)) } ?? ""])
     }
 

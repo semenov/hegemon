@@ -293,28 +293,31 @@ struct DoneDays {
     private func capital(_ s: String) -> String { s.prefix(1).uppercased() + s.dropFirst() }
 }
 
-/// The way to the history of done tasks: a chart of four thin lines, as thick as the app's other outline
-/// icons. The system's `chart.bar.fill` filled the round button with three fat blocks (the user, Dec 24:
-/// "something more graceful, thin").
-struct ChartIcon: View {
-    var size: CGFloat = 22
-    var line: CGFloat = 1.7
+/// The last two weeks in small bars, today's the bright one, on the main screen's block and over Done today: the way to
+/// the history, no numbers. Today's is the count beside it, not the Mac's days, which are asked for once a day.
+struct LatelyBars: View {
+    let days: [Int]
+    var height: CGFloat = 24
+    var spacing: CGFloat = 3
 
     var body: some View {
-        Bars().stroke(style: .init(lineWidth: line, lineCap: .round))
-            .frame(width: size, height: size)
-            .accessibilityHidden(true)
-    }
-
-    private struct Bars: Shape {
-        func path(in r: CGRect) -> Path {
-            Path { p in
-                for (i, top) in [0.6, 0.3, 0.47, 0.12].enumerated() {
-                    let x = r.minX + r.width * (0.14 + 0.24 * CGFloat(i))
-                    p.move(to: .init(x: x, y: r.minY + r.height * 0.88))
-                    p.addLine(to: .init(x: x, y: r.minY + r.height * top))
-                }
+        let most = CGFloat(max(1, days.max() ?? 1))
+        HStack(alignment: .bottom, spacing: spacing) {
+            ForEach(Array(days.enumerated()), id: \.offset) { i, n in
+                RoundedRectangle(cornerRadius: min(3, height / 10), style: .continuous)
+                    .fill(n == 0 ? Theme.faint.opacity(0.6) : Theme.accent.opacity(i == days.count - 1 ? 1 : 0.45))
+                    .frame(height: n == 0 ? 2 : max(3, height * CGFloat(n) / most))
+                    .frame(maxWidth: .infinity)
             }
         }
+        .frame(height: height, alignment: .bottom)
+        .accessibilityHidden(true)
+    }
+}
+
+extension TaskDays {
+    /// The last 14 days, `today` finished in the one going on.
+    func lately(_ today: Int, now: Date) -> [Int] {
+        DoneDays(self, now: now).bars(.days).suffix(14).dropLast().map(\.n) + [today]
     }
 }

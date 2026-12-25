@@ -761,9 +761,6 @@ func allTasks() []TaskRow {
 		}
 		c.mu.Unlock()
 	}
-	byProject := func(a, b TaskRow) int {
-		return cmp.Or(strings.Compare(strings.ToLower(a.Project), strings.ToLower(b.Project)), strings.Compare(a.Chat, b.Chat))
-	}
 	slices.SortStableFunc(out, byProject)
 	slices.SortStableFunc(done, func(a, b TaskRow) int { return cmp.Or(cmp.Compare(b.Done, a.Done), byProject(a, b)) })
 	day := time.Now().Add(-24 * time.Hour).UnixMilli()
@@ -772,6 +769,10 @@ func allTasks() []TaskRow {
 		n++
 	}
 	return append(out, done[:n]...)
+}
+
+func byProject(a, b TaskRow) int {
+	return cmp.Or(strings.Compare(strings.ToLower(a.Project), strings.ToLower(b.Project)), strings.Compare(a.Chat, b.Chat))
 }
 
 // short is the task for a row: its texts clipped, nothing the row doesn't show.
