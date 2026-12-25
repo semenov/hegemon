@@ -270,6 +270,10 @@ struct LinkedTask: Codable, Equatable, Sendable {
     var project: String
     var key: String?
     var title: String?
+    /// How it stands: running, answering, waits, you, failed, held, queued, or as `Todo.stands` (backend/links_asked.go).
+    var now: String?
+    /// Its question to this one: it waits for the answer.
+    var asks: String?
 }
 
 /// Pictures, files and secrets by their number and names (backend/answer.go).
@@ -394,6 +398,15 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
     /// What it waits for, and what goes on after it.
     var awaits: [LinkedTask]?
     var next: [LinkedTask]?
+    /// It answers another task's question now, out of turn (backend/links_asked.go).
+    var answering: Answering?
+    /// Why it doesn't start yet: place, alone, one, hold.
+    var stands: String?
+    /// It was worked on already.
+    var sent: Bool?
+    struct Answering: Codable, Equatable, Sendable { var at: Double }
+    /// The one whose question it has to answer.
+    var asker: LinkedTask? { awaits?.first { $0.asks?.isEmpty == false } }
     var isParked: Bool { parked == true && status == .new && go != true && !answered }
 
     var engine: Engine { Engine(model ?? "") }

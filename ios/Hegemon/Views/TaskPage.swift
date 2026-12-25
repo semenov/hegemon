@@ -83,7 +83,7 @@ extension Todo {
         default: break
         }
         switch status {
-        case .new: return isParked ? tr("Waits for others", "Ждёт других") : answered ? tr("Goes on", "Продолжится") : tr("Not started yet", "Ещё не начата")
+        case .new: return asker != nil ? tr("It's asked", "Её спрашивают") : relay != nil && isParked ? tr("Waits for an answer", "Ждёт ответа") : isParked ? tr("Waits for others", "Ждёт других") : answered || goesOn ? tr("Goes on", "Продолжится") : tr("Not started yet", "Ещё не начата")
         case .running: return tr("How it's going", "Как идёт")
         case .needsYou: return failed == true ? tr("What went wrong", "Что пошло не так") : tr("Question", "Вопрос")
         case .done: return tr("Result", "Результат")

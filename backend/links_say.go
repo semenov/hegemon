@@ -175,6 +175,7 @@ func (c *Chat) needTask(t Todo, me LinkSide, req localRequest, by string) (strin
 		return "", err
 	}
 	editLink(l.ID, func(l *Link) { l.Tasks = []LinkTask{{ID: made.ID, Key: made.Key, Title: title}} })
+	side.goesAhead()
 	l.show()
 	c.linkEvent(t.ID, evNeeds, side.Name, made.Key+" "+title)
 	go to.autoStep()
@@ -339,6 +340,7 @@ func (c *Chat) mayWait(task, key string) error {
 			return fmt.Errorf("%s of %s itself waits for this task, so both would wait forever. One has to go first: do here what can be done without it and report on that, or, if that's no use, ask the user which goes first with hegemon task blocked", x.Key, side.Name)
 		}
 		addLink(Link{ID: linkName(), Kind: linkWait, Created: time.Now().UnixMilli(), From: me, To: side, Tasks: []LinkTask{x}, Up: t.For})
+		side.goesAhead()
 		open = awaited(task)
 	}
 	var bad []string

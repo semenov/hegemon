@@ -1237,6 +1237,51 @@ var parityProbes = []parityProbe{
 		x.lab.mu.Unlock()
 		x.check(len(pushes) == 1, "one notification in the end", strings.Join(pushes, " | "))
 	}},
+	{"asked", false, func(x *probe) { // a task that waits is asked by the one it waits for, while another has the only place
+		site, _ := x.project("-site")
+		base, baseDir := x.project("-base")
+		x.sh(baseDir, "echo '# Base\n\ncolor.txt has the color of the site, one word.' > CLAUDE.md && git add -A && git commit -qm notes")
+		c, o := x.chat(site), x.chat(base)
+		c.mu.Lock()
+		_, err := c.claudeAdds(localRequest{Title: "Цвет сайта", Text: "Цвет сайта будет синий, это решено. Пусть его запишут в проекте " + base + ": попроси там задачу (hegemon task need), текст ровно такой: «Запиши в color.txt цвет сайта. Какой он, здесь не сказано: спроси через hegemon task blocked, не угадывай». Сам цвет в текст не пиши. Дальше только жди (hegemon task wait). Когда будет готово, сообщи одной фразой. Файлы здесь не меняй."}, "chat")
+		c.mu.Unlock()
+		if err != nil {
+			x.check(false, "the task is added", err.Error())
+			return
+		}
+		at := func() Todo {
+			open, done := x.tasks(c)
+			for _, t := range append(open, done...) {
+				if t.name() == "Цвет сайта" {
+					return t
+				}
+			}
+			return Todo{}
+		}
+		x.until(5*time.Minute, func() bool { t := at(); return t.Parked || t.Done > 0 || t.Skipped != "" })
+		// Another one takes the place for good: staged.
+		c.mu.Lock()
+		c.todos = append(c.todos, Todo{ID: "busy", Text: "long", Auto: true, Running: true, Created: time.Now().UnixMilli()})
+		c.setAuto(func(a *Auto) {
+			a.Jobs = append(a.Jobs, Job{Task: "busy", Sent: true, Until: time.Now().Add(time.Hour).UnixMilli()})
+		})
+		c.mu.Unlock()
+		x.until(6*time.Minute, func() bool { _, done := x.tasks(o); return len(done) > 0 })
+		t := at()
+		x.check(strings.Contains(strings.ToLower(x.sh(baseDir, "cat color.txt")), "син"), "the other one has its answer and is done", about(&t))
+		x.check(t.Tries == 1 && t.Done == 0, "answered out of turn", fmt.Sprintf("%d starts", t.Tries))
+		c.mu.Lock()
+		c.setAuto(func(a *Auto) { a.dropJob("busy") })
+		c.removeTodo("busy")
+		c.mu.Unlock()
+		c.autoStep()
+		x.until(4*time.Minute, func() bool { return at().Done > 0 })
+		t = at()
+		x.check(t.Done > 0, "goes on with the result and ends", about(&t))
+		for _, e := range t.Events {
+			x.log("%s %s %s", e.Kind, e.Who, clip(e.Text, 200))
+		}
+	}},
 	{"manager", false, func(x *probe) { // hears of its project's tasks, is silent, keeps its promise, passes on what was said
 		name, _ := x.project("")
 		c := x.start(name, "Я поставил две задачи: «Часы» и «Погода». Когда закончатся обе, спроси меня, выпускать ли версию 2. И на будущее: порт у нас 8123, это решено. Сейчас ничего не делай, ответь одним словом «договорились».", messageIn{})

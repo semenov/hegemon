@@ -58,6 +58,8 @@ type LinkTask struct {
 	Title string `json:"title"`
 	Told  string `json:"told,omitempty"` // its state as last told of; "" while it goes well
 	Over  bool   `json:"over,omitempty"` // done or gone
+	Now   string `json:"now,omitempty"`  // how it stands, and what it asks of the one that waits: for the app (noteEnds)
+	Asks  string `json:"asks,omitempty"`
 }
 
 // Reply is a piece of news for whoever asked.
@@ -68,6 +70,7 @@ type Reply struct {
 	Title string `json:"title,omitempty"`
 	Text  string `json:"text"`
 	Sent  bool   `json:"sent,omitempty"`
+	Quick int    `json:"quick,omitempty"` // times asked out of turn (links_asked.go)
 }
 
 type Link struct {
@@ -85,11 +88,12 @@ type Link struct {
 	Told    string     `json:"told,omitempty"` // handoff: how the chat's own turn ended badly, once
 	Tasks   []LinkTask `json:"tasks,omitempty"`
 	Replies []Reply    `json:"replies,omitempty"`
-	Late    int        `json:"late,omitempty"`    // times told that nothing comes
-	Answers int        `json:"answers,omitempty"` // need: given by the one that asked to the questions of the one that does it
-	Tries   int        `json:"tries,omitempty"`   // of taking a reply
-	Next    int64      `json:"next,omitempty"`    // not before then
-	Closed  int64      `json:"closed,omitempty"`  // nothing more is expected
+	Late    int        `json:"late,omitempty"`     // times told that nothing comes
+	Answers int        `json:"answers,omitempty"`  // need: given by the one that asked to the questions of the one that does it
+	Tries   int        `json:"tries,omitempty"`    // of taking a reply
+	Next    int64      `json:"next,omitempty"`     // not before then
+	Closed  int64      `json:"closed,omitempty"`   // nothing more is expected
+	FromNow string     `json:"from_now,omitempty"` // how the one that asked stands (noteEnds)
 }
 
 var (
@@ -236,6 +240,27 @@ func neededBy(task string) []Link {
 	return linksWhere(func(l *Link) bool { return l.Closed == 0 && l.Kind == linkNeed && l.does(task) })
 }
 
+// neededTasks is those that another one waits for.
+func neededTasks() map[string]bool {
+	out := map[string]bool{}
+	for _, l := range linksWhere(func(l *Link) bool { return l.Closed == 0 && (l.Kind == linkNeed || l.Kind == linkWait) }) {
+		for _, t := range l.Tasks {
+			out[t.ID] = out[t.ID] || !t.Over
+		}
+	}
+	return out
+}
+
+// goesAhead: something waits for the task now, so it's done before those not begun. No lock held.
+func (s LinkSide) goesAhead() {
+	if c := s.chat(); c != nil {
+		c.mu.Lock()
+		c.askedFirst("")
+		c.todosChanged()
+		c.mu.Unlock()
+	}
+}
+
 // A link's messages are told by their IDs, which stay when one is sent again (cut.go).
 const (
 	askItem   = "ln-" // + the link's ID: what's asked, to the chat
@@ -266,7 +291,8 @@ func (s LinkSide) chat() *Chat {
 // taskAt is how a task stands, for whoever waits for it. How is "" while it goes its way.
 type taskAt struct {
 	how, text, key, title, relay string
-	running, parked              bool
+	stands                       string
+	running, parked, answering   bool
 }
 
 func (a taskAt) over() bool { return a.how == "done" || a.how == "gone" }
@@ -293,7 +319,7 @@ func (s LinkSide) stateOf(task string) taskAt {
 		return taskAt{how: "gone", text: "The task was deleted"}
 	}
 	t := c.todos[i]
-	a := taskAt{key: t.Key, title: t.name(), running: t.Running, parked: t.Parked, relay: t.Relay}
+	a := taskAt{key: t.Key, title: t.name(), running: t.Running, parked: t.Parked, relay: t.Relay, answering: t.Answering != nil, stands: c.stands(t)}
 	switch {
 	case t.Running:
 	case t.Relay != "":
@@ -480,8 +506,10 @@ func stepTasks(l Link) {
 		return
 	}
 	over := len(l.Tasks) > 0
+	ends := make([]taskAt, len(l.Tasks))
 	for i, t := range l.Tasks {
 		if t.Over {
+			ends[i].how = "done"
 			continue
 		}
 		at := l.To.stateOf(t.ID)
@@ -489,6 +517,7 @@ func stepTasks(l Link) {
 			l.To.askUser(t.ID)
 			at = l.To.stateOf(t.ID)
 		}
+		ends[i] = at
 		told := at.how
 		if at.how == "asks" && at.relay != l.ID { // it asked another that waits for it
 			told, at.how = "", ""
@@ -524,6 +553,8 @@ func stepTasks(l Link) {
 	}
 	if over && (l.Kind != linkHandoff || l.Settled) {
 		l.close(nil)
+	} else if l.From.Task != "" {
+		l.noteEnds(from, ends)
 	}
 }
 
@@ -591,6 +622,9 @@ func tellTask(s LinkSide) {
 		return
 	}
 	t := &c.todos[i]
+	if c.answersNow(t, links) {
+		return
+	}
 	switch {
 	case t.Running:
 		j, on := c.auto().lead(t.ID)
@@ -623,11 +657,7 @@ func tellTask(s LinkSide) {
 			return // it's asked again in a moment
 		}
 		log.Printf("chat %s: task %s: what it waited for has come", c.meta.ID[:8], t.Key)
-		c.askedFirst(t.ID)
-		c.unblock(c.todoAt(t.ID))
-		c.todos[c.todoAt(t.ID)].Go = true
-		c.todosChanged()
-		go c.autoStep()
+		c.wake(s.Task)
 	}
 }
 
@@ -761,6 +791,8 @@ type Linked struct {
 	Project string `json:"project"`
 	Key     string `json:"key,omitempty"`
 	Title   string `json:"title,omitempty"`
+	Now     string `json:"now,omitempty"`  // how that one stands (taskAt.now)
+	Asks    string `json:"asks,omitempty"` // the question between them: of that one if this one waits for it, else of this one
 }
 
 // linked is what the task waits for, and what goes on after it.
@@ -774,12 +806,15 @@ func (t Todo) linked() (awaits, next []Linked) {
 			if kind == linkGiven {
 				kind = linkHandoff // which the apps know
 			}
-			next = append(next, Linked{kind, l.From.Name, l.From.Key, l.From.Title})
+			next = append(next, Linked{Kind: kind, Project: l.From.Name, Key: l.From.Key, Title: l.From.Title, Now: l.FromNow})
+			if t.Relay == l.ID {
+				next[len(next)-1].Asks = clip(theQuestion(t.Asked), 400)
+			}
 			continue
 		}
 		o := Linked{Kind: l.Kind, Project: l.To.Name}
 		if len(l.Tasks) > 0 {
-			o.Key, o.Title = l.Tasks[0].Key, l.Tasks[0].Title
+			o.Key, o.Title, o.Now, o.Asks = l.Tasks[0].Key, l.Tasks[0].Title, l.Tasks[0].Now, l.Tasks[0].Asks
 		}
 		awaits = append(awaits, o)
 	}
@@ -794,7 +829,11 @@ func (t Todo) waitsFor() string {
 	}
 	var out []string
 	for _, a := range aw {
-		out = append(out, strings.TrimSpace(a.Key+" of "+a.Project))
+		s := strings.TrimSpace(a.Key + " of " + a.Project)
+		if a.Asks != "" {
+			s += " (which has asked it something)"
+		}
+		out = append(out, s)
 	}
 	return cmp.Or(strings.Join(out, ", "), "other projects' work")
 }

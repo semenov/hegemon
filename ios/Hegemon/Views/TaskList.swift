@@ -387,7 +387,7 @@ private struct TaskDetails: View {
                     if t.status == .new, !apart, let on = t.readonly { readOnly(on, auto: t.auto != false, who: t.agent) }
                     if t.status == .new, !apart, t.readonly != true, (chat.meta.auto?.together ?? 1) > 1, let on = t.alone { goesAlone(on) }
                     if let keys = t.with, !keys.isEmpty { TogetherTasks(chat: chat, keys: keys) }
-                    if !t.isParked { LinkedTasks(task: t) }
+                    if !t.isParked, !(t.status == .new && t.asker != nil) { LinkedTasks(task: t) }
                     TaskCommits(task: t)
                     TaskHistory(task: t)
                 }
@@ -680,14 +680,14 @@ private struct TaskDetails: View {
 
     /// One that waits for its turn.
     @ViewBuilder private func waiting(_ t: Todo) -> some View {
+        if t.isParked || t.asker != nil { LinkedTasks(task: t) }
         if t.isParked {
-            LinkedTasks(task: t)
-        } else if t.answered || t.go == true {
+        } else if t.answered || t.go == true || t.goesOn {
             if t.answered, t.thread == nil {
                 TalkRow(line: TalkLine(at: 0, kind: "answered", text: t.answer, with: t.enclosed), task: t, chat: chat)
                     .accessibilityIdentifier("task.answerWith")
             }
-            Text(tr("It goes on by itself, next in turn.", "Продолжится сама, следующей в очереди.")).font(.ui(15)).foregroundStyle(Theme.muted)
+            Text(t.standsLine).font(.ui(15)).foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
         } else if !apart, let on = t.auto {
             auto(on)

@@ -64,6 +64,7 @@ struct TaskCard: View {
             return task.failed == true ? (nil, MD.plain(why)) : (tr("Question", "Вопрос"), MD.plain(QuickReplies.question(why)?.question ?? why))
         }
         if let r = task.result, !r.isEmpty { return (tr("Result", "Результат"), MD.plain(r)) }
+        if task.status == .new, let a = task.asker { return (tr("\(a.project) asks", "\(a.project) спрашивает"), MD.plain(a.asks ?? "")) }
         if task.isParked, let w = task.waitsFor { return (nil, w) }
         if task.status == .running, let s = task.steps?.last { return (tr("Now", "Сейчас"), MD.plain(s.text)) }
         return nil
@@ -229,7 +230,9 @@ struct TaskMeta: View {
     /// What an open one waits for, if not just its turn.
     private var waiting: String? {
         guard task.status == .new, gone == nil else { return nil }
+        if task.answering != nil { return tr("answers now", "отвечает сейчас") }
         if task.isParked { return nil }
+        if let s = task.standsWords { return s }
         return task.answered ? tr("answered, goes next", "с ответом, следующая") : task.waits != nil ? tr("after the one before", "после предыдущей")
             : task.go == true ? tr("starts next", "следующая") : task.auto == false ? tr("you start it", "вручную") : nil
     }
@@ -319,9 +322,36 @@ extension Todo.Status {
 extension Todo {
     /// "Waits for homebase: Split the domain", for the card.
     var waitsFor: String? {
-        if relay != nil, let n = next?.first { return tr("Waits for an answer from \(n.project)", "Ждёт ответа: \(n.project)") }
+        if relay != nil, let n = next?.first {
+            return tr("Waits for an answer from \(n.project)", "Ждёт ответа от \(n.project)") + (n.answers.map { ": " + $0 } ?? "")
+        }
         guard let list = awaits, !list.isEmpty else { return nil }
         return tr("Waits for ", "Ждёт ") + list.map { [$0.project, $0.title].compactMap { $0 }.joined(separator: ": ") }.joined(separator: "; ")
+    }
+
+    /// It was begun, and goes on in its turn: not "Open", as if nothing had been done.
+    var goesOn: Bool { status == .new && !isParked && sent == true && (go == true || answered || auto == true) && waits == nil }
+
+    /// Why it doesn't start yet, beside the badge.
+    var standsWords: String? {
+        switch stands {
+        case "place": tr("once a place is free", "когда освободится место")
+        case "alone": tr("goes alone, once the others are done", "идёт одна, когда закончатся другие")
+        case "one": tr("after the one that goes alone", "после той, что идёт одна")
+        case "hold": tr("the tasks are on hold", "задачи на паузе")
+        default: nil
+        }
+    }
+
+    /// The same on its page, whole.
+    var standsLine: String {
+        switch stands {
+        case "place": tr("It goes on by itself as soon as a place is free: before those not begun yet.", "Продолжится сама, как только освободится место: раньше ещё не начатых.")
+        case "alone": tr("It goes alone: it goes on by itself as soon as the tasks being done now end.", "Она идёт одна: продолжится сама, как только закончатся те, что сейчас в работе.")
+        case "one": tr("It goes on by itself after the task that is being done now and goes alone.", "Продолжится сама после задачи, которая сейчас в работе и идёт одна.")
+        case "hold": tr("The project's tasks are on hold. It goes on once you let them go.", "Задачи проекта на паузе. Продолжится, когда вы их отпустите.")
+        default: tr("It goes on by itself, next in turn.", "Продолжится сама, следующей в очереди.")
+        }
     }
 
     /// Claude, Codex or OpenCode wrote its text, so it's Markdown, as their answers are. The user's own is shown as typed.
@@ -347,7 +377,7 @@ extension Todo {
         case .running: starting == true ? tr("Starting", "Запускается") : later ? tr("Goes on later", "Продолжится позже")
             : merge == "waits" ? tr("Waits to merge", "Ждёт слияния") : merge == "now" ? tr("Merging", "Сливается") : tr("In progress", "В работе")
         case .done: tr("Done", "Готово")
-        case .new: isParked ? tr("Waits", "Ждёт") : tr("Open", "Открыта")
+        case .new: isParked ? tr("Waits", "Ждёт") : goesOn ? tr("In line", "В очереди") : tr("Open", "Открыта")
         }
     }
 }
@@ -381,17 +411,60 @@ private struct DotKey: PreferenceKey {
     static func reduce(value: inout [Anchor<CGPoint>], nextValue: () -> [Anchor<CGPoint>]) { value += nextValue() }
 }
 
-/// On the task's page: what it waits for in other projects, and what goes on by itself after it. A tap on the
-/// number opens that task.
+extension LinkedTask {
+    /// When it answers this one's question.
+    var answers: String? {
+        switch now {
+        case "answering", "waits": tr("answers now", "отвечает сейчас")
+        case "running": tr("it's being done and answers as it goes", "она в работе, ответит по ходу дела")
+        case "you": tr("answers once you've answered it", "ответит, как только вы ответите ей")
+        case "place": tr("answers as soon as a place is free there", "ответит, как только там освободится место")
+        case "alone": tr("answers as soon as the other tasks there end", "ответит, как только там закончатся другие задачи")
+        case "one": tr("answers after the task that goes alone there", "ответит после задачи, которая идёт там одна")
+        case "hold", "held": tr("answers once you let the tasks there go", "ответит, когда вы отпустите задачи там")
+        case "queued": tr("answers in its turn", "ответит в свою очередь")
+        default: nil
+        }
+    }
+
+    /// How it stands, for the one that waits for it.
+    var standing: String? {
+        switch now {
+        case "running", "answering": tr("Being done now", "Сейчас в работе")
+        case "waits": tr("Waits for others itself", "Сама ждёт других")
+        case "you": tr("Waits for your answer", "Ждёт вашего ответа")
+        case "failed": tr("Didn't go through", "Не получилось")
+        case "place": tr("Goes on as soon as a place is free there", "Продолжится, как только там освободится место")
+        case "alone": tr("Goes on as soon as the other tasks there end", "Продолжится, как только там закончатся другие задачи")
+        case "one": tr("Goes on after the task that goes alone there", "Продолжится после задачи, которая идёт там одна")
+        case "hold", "held": tr("On hold there, until you let it go", "Стоит там, пока вы её не отпустите")
+        case "queued": tr("In line there", "Там в очереди")
+        default: nil
+        }
+    }
+    var needsYou: Bool { ["you", "failed", "hold", "held"].contains(now ?? "") }
+}
+
+/// On the task's page: who asks it something, what it waits for in other projects, and what goes on by itself after it, each
+/// with how it stands now (the user, Dec 25, of two that waited for each other: "is it a deadlock? I don't quite understand").
+/// A tap on the number opens that task.
 struct LinkedTasks: View {
     let task: Todo
 
     var body: some View {
-        let waits = task.awaits ?? [], next = task.next ?? []
-        if !waits.isEmpty || !next.isEmpty {
+        let asks = (task.awaits ?? []).filter { $0.asks?.isEmpty == false }
+        let waits = (task.awaits ?? []).filter { $0.asks?.isEmpty != false }, next = task.next ?? []
+        if !asks.isEmpty || !waits.isEmpty || !next.isEmpty {
             VStack(alignment: .leading, spacing: 14) {
-                if !waits.isEmpty { part(tr("Waits for", "Ждёт"), "hourglass", waits) }
-                if !next.isEmpty { part(tr("Goes on after it", "После неё продолжится"), "arrow.turn.down.right", next) }
+                if !asks.isEmpty { part(tr("Asks this task", "Спрашивает эту задачу"), "questionmark.bubble", asks) { _ in (answer, false) } }
+                if !waits.isEmpty { part(tr("Waits for", "Ждёт"), "hourglass", waits) { ($0.standing, $0.needsYou) } }
+                if !next.isEmpty {
+                    if task.relay != nil {
+                        part(tr("Waits for an answer from", "Ждёт ответа от"), "hourglass", next) { ($0.answers.map(Self.capital), $0.needsYou) }
+                    } else {
+                        part(tr("Goes on after it", "После неё продолжится"), "arrow.turn.down.right", next) { _ in (nil, false) }
+                    }
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .pageCard()
@@ -400,15 +473,38 @@ struct LinkedTasks: View {
         }
     }
 
-    private func part(_ name: String, _ icon: String, _ list: [LinkedTask]) -> some View {
+    private static func capital(_ s: String) -> String { s.prefix(1).uppercased() + s.dropFirst() }
+
+    /// When this one answers.
+    private var answer: String {
+        if task.answering != nil { return tr("\(task.agent) is answering it now", "\(task.agent) отвечает сейчас") }
+        if task.status == .running { return tr("Being done now, and answers as it goes", "Сейчас в работе, ответит по ходу дела") }
+        if task.status == .needsYou { return tr("Answers once you've answered above", "Ответит, как только вы ответите выше") }
+        switch task.stands {
+        case "place": return tr("Answers as soon as a place is free", "Ответит, как только освободится место")
+        case "alone": return tr("Answers as soon as the other tasks end", "Ответит, как только закончатся другие задачи")
+        case "one": return tr("Answers after the task that goes alone", "Ответит после задачи, которая идёт одна")
+        default: return tr("Answers in a moment", "Сейчас ответит")
+        }
+    }
+
+    private func part(_ name: String, _ icon: String, _ list: [LinkedTask], _ stands: @escaping (LinkedTask) -> (String?, Bool)) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Label(name, systemImage: icon).font(.ui(13.5, .medium)).foregroundStyle(Theme.muted)
             ForEach(list.indices, id: \.self) { i in
-                let l = list[i]
+                let l = list[i], (how, pink) = stands(l)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(l.project).font(.ui(13, .semibold)).foregroundStyle(Theme.violet)
                     LinkedText(l.title ?? (l.kind == "ask" ? tr("an answer to a question", "ответ на вопрос") : tr("the project's chat", "чат проекта")), size: 15.5)
                         .foregroundStyle(Theme.text)
+                    if let q = l.asks, !q.isEmpty {
+                        LinkedText(tr("“\(MD.plain(q))”", "«\(MD.plain(q))»"), size: 15).foregroundStyle(Theme.text).padding(.vertical, 4)
+                            .accessibilityIdentifier("linked.asks")
+                    }
+                    if let how {
+                        Text(how).font(.ui(14)).foregroundStyle(pink ? Theme.attention : Theme.muted)
+                            .accessibilityIdentifier("linked.stands")
+                    }
                     if let k = l.key { LinkedText(k, size: 13) }
                 }
                 .fixedSize(horizontal: false, vertical: true)

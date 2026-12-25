@@ -122,6 +122,7 @@
  "unexpected reply": "неожиданный ответ",
  "pairing code expired or already used; run `hegemon pair` for a new one": "код устарел или уже использован; запустите `hegemon pair`, чтобы получить новый",
  "Not answered: the server stopped. Send it again": "Без ответа: сервер остановился. Отправьте ещё раз",
+    "Its agent is answering another task: try again in a moment": "Агент сейчас отвечает другой задаче: попробуйте через минуту",
     "Its agent is answering you: try again in a moment": "Агент сейчас отвечает вам: попробуйте через минуту",
     "No answer came": "Ответ не пришёл",
  "Reached the turn limit": "Достигнут предел шагов",

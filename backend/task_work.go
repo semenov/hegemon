@@ -124,6 +124,9 @@ func (c *Chat) forgetDone(i int) {
 // project's chat about any of them (chatCommand).
 func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 	how := req.To
+	if answer, err, ours := c.answeringCommand(r, how, req); ours {
+		return answer, err
+	}
 	if answer, err, ours := c.talkCommand(r, how, req); ours {
 		return answer, err
 	}
@@ -851,6 +854,9 @@ func (t Todo) short() Todo {
 	t.Steps = t.Steps[max(0, len(t.Steps)-1):]
 	t.Events, t.Runs, t.Session, t.Brief, t.Thumb, t.Asked = nil, nil, nil, "", "", ""
 	t.Work, t.Thread = nil, nil
+	if t.Answering != nil {
+		t.Answering = &Answering{At: t.Answering.At}
+	}
 	if t.Talking != nil {
 		t.Talking = &TaskTalk{At: t.Talking.At}
 	}

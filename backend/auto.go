@@ -252,6 +252,7 @@ func (c *Chat) releaseTask(id string) {
 
 // roomTurnEnded: a turn in a task's conversation ended, with an error or by Stop perhaps. No lock held.
 func (c *Chat) roomTurnEnded(task, failed string, stopped bool) {
+	c.answerTurnEnded(task, failed)
 	c.talkTurnEnded(task, failed, stopped)
 	c.mu.Lock()
 	c.taskTurnEnded(task, failed, stopped)

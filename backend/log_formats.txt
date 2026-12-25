@@ -83,10 +83,13 @@ chat %s: pictures: %v
 chat %s: read with its tail, after a stop that wasn't orderly
 chat %s: saved again, after %s
 chat %s: signed in to %s again: %d tasks go on
+chat %s: task %s answers a question of another project, out of turn
+chat %s: task %s didn't get the question: %v
 chat %s: task %s goes over to %s
 chat %s: task %s stays on its model: %v
 chat %s: task %s takes along %s
 chat %s: task %s waits for its limit, another engine's goes first
+chat %s: task %s, asked by another project: %s
 chat %s: task %s: %d commits into %s%s
 chat %s: task %s: %s
 chat %s: task %s: its new text: %v

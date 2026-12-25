@@ -203,7 +203,7 @@ func (c *Chat) chain(i int) []int {
 }
 
 // askedFirst puts the list in the order the tasks really go (pick): those being done, those the user asked
-// for, the rest. The one asked for just now (id, "" for none) goes after the others asked for, and what
+// for or that have what they waited for, begun ones before the others; then those begun and those another task waits for, the rest. The one asked for just now (id, "" for none) goes after the others asked for, and what
 // continues it comes along. What continued the task before it still does, whatever came between: it's told
 // by name where its place no longer says so. Caller holds c.mu.
 func (c *Chat) askedFirst(id string) {
@@ -214,18 +214,25 @@ func (c *Chat) askedFirst(id string) {
 			with[old[j].ID] = true
 		}
 	}
+	needed := neededTasks()
 	rank := func(t Todo) int {
+		fresh := 0
+		if !t.begun() {
+			fresh = 2
+		}
 		switch {
 		case t.Running:
 			return 0
 		case t.ID == id:
-			return 2
+			return 2 + fresh
 		case t.asked():
-			return 1
+			return 1 + fresh
 		case id != "" && (with[t.ID] || t.Waits == id):
-			return 3
+			return 5
+		case t.Auto && t.Skipped == "" && !t.Parked && t.Waits == "" && (!t.Follows || t.Ready) && (t.begun() || needed[t.ID]):
+			return 6
 		}
-		return 4
+		return 7
 	}
 	slices.SortStableFunc(c.todos, func(a, b Todo) int { return cmp.Compare(rank(a), rank(b)) })
 	for j, t := range old {

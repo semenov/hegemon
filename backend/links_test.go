@@ -264,7 +264,7 @@ func TestLinksAsks(t *testing.T) {
 	r.must(s, localRequest{To: "need", Key: "two", Title: "H", Text: "x"})
 	r.ends(s, localRequest{To: "wait"})
 	r.ends(r.room(r.home, "H"), localRequest{To: "blocked", Text: "May I publish it?"})
-	s = r.room(r.site, "S")
+	s = r.question("May I publish it?") // out of turn (links_asked.go)
 	if it := r.lastIn(s); it.From != "Question from two" || !strings.Contains(it.Text, "May I publish it?") {
 		t.Fatalf("%+v", it)
 	}
@@ -272,7 +272,7 @@ func TestLinksAsks(t *testing.T) {
 		t.Fatalf("the user was asked: %+v %s", x, r.pushed())
 	}
 	key := r.task(r.home, "H").Key
-	if err := r.says(s, localRequest{To: "wait"}); err == nil || !strings.Contains(err.Error(), "waits for hegemon task answer") {
+	if err := r.says(s, localRequest{To: "wait"}); err == nil || !strings.Contains(err.Error(), "waits for your answer first") {
 		t.Fatal(err)
 	}
 	r.ends(s, localRequest{To: "blocked", Text: "Put it online?"})

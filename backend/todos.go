@@ -113,6 +113,10 @@ type Todo struct {
 	Relay    string   `json:"relay,omitempty"`
 	Agreed   string   `json:"agreed,omitempty"`
 	AnswerBy string   `json:"answer_by,omitempty"`
+	// Another task's question that it answers now, out of turn (links_asked.go).
+	Answering *Answering `json:"answering,omitempty"`
+	// For the app, never saved: why it doesn't start yet (Chat.stands).
+	Stands string `json:"stands,omitempty"`
 	// For the app, never saved: what it waits for, and what goes on after it.
 	Awaits []Linked `json:"awaits,omitempty"`
 	Next   []Linked `json:"next,omitempty"`
@@ -169,6 +173,7 @@ func (c *Chat) todoList() []Todo {
 			out[i].Merge = j.Merge
 		} else if t.Skipped == "" && t.Waits == "" && (t.Auto || t.asked()) {
 			_, out[i].Limit = limitOf(out[i].Model)
+			out[i].Stands = c.stands(t)
 		}
 	}
 	return out
@@ -429,6 +434,8 @@ func deleteTodo(id, todo string) (int, any) {
 	}
 	if t := c.anyTask(todo); t != nil && t.Talking != nil {
 		return 409, errBody("Its agent is answering you: try again in a moment")
+	} else if t != nil && t.Answering != nil {
+		return 409, errBody("Its agent is answering another task: try again in a moment")
 	}
 	for i, t := range c.doneTodos {
 		if t.ID == todo {

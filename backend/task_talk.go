@@ -77,7 +77,7 @@ func (t *Todo) talks() bool {
 
 // talkingIn: somebody is being answered in this conversation, which can't write to the project meanwhile. Caller holds c.mu.
 func (c *Chat) talkingIn(room string) bool {
-	has := func(t Todo) bool { return t.Talking != nil && t.Room == room }
+	has := func(t Todo) bool { return (t.Talking != nil || t.Answering != nil) && t.Room == room }
 	return room != "" && (slices.ContainsFunc(c.todos, has) || slices.ContainsFunc(c.doneTodos, has))
 }
 
@@ -155,7 +155,7 @@ func (c *Chat) takeWord(id string, m messageIn) {
 			c.talkOver(t, "", why)
 		}
 		c.mu.Unlock()
-		c.afterTalk(id)
+		go c.afterTalk(id) // it takes autoMu
 	}
 }
 
@@ -259,11 +259,7 @@ func (c *Chat) talkOver(t *Todo, text, why string) {
 		return
 	}
 	t.Talking = nil
-	if n := len(t.Runs) - 1; n >= 0 {
-		if cost, ok := roomCost(t.Room); ok {
-			t.Runs[n].Cost = max(t.Runs[n].Cost, cost-t.Runs[n].CostFrom)
-		}
-	}
+	c.countTalk(t)
 	asks := talk.Ask != "" && t.Skipped != ""
 	decided := talk.Go && t.talks()
 	switch {
@@ -289,6 +285,15 @@ func (c *Chat) talkOver(t *Todo, text, why string) {
 	}
 	log.Printf("chat %s: task %s: talked with the user (answered: %v, asks anew: %v, decided: %v)", c.meta.ID[:8], t.Key, text != "", asks, decided)
 	c.todosChanged()
+}
+
+// countTalk adds what a talk has taken to the last run. Caller holds c.mu.
+func (c *Chat) countTalk(t *Todo) {
+	if n := len(t.Runs) - 1; n >= 0 {
+		if cost, ok := roomCost(t.Room); ok {
+			t.Runs[n].Cost = max(t.Runs[n].Cost, cost-t.Runs[n].CostFrom)
+		}
+	}
 }
 
 // afterTalk: the user has decided, so the agent said: their words are the answer. No lock held.
@@ -547,7 +552,13 @@ func (c *Chat) watchTalks() {
 	c.mu.Lock()
 	var stuck []string
 	for _, t := range slices.Concat(c.todos, c.doneTodos) {
-		if t.Talking == nil || time.Since(time.UnixMilli(t.Talking.At)) < talkStuck {
+		since := int64(0)
+		if t.Talking != nil {
+			since = t.Talking.At
+		} else if t.Answering != nil {
+			since = t.Answering.At
+		}
+		if since == 0 || time.Since(time.UnixMilli(since)) < talkStuck {
 			continue
 		}
 		if r := getChat(t.Room); r != nil {
@@ -560,6 +571,7 @@ func (c *Chat) watchTalks() {
 	}
 	c.mu.Unlock()
 	for _, id := range stuck {
+		c.answerTurnEnded(id, "")
 		c.talkTurnEnded(id, "", false)
 	}
 }

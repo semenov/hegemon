@@ -177,6 +177,7 @@ func serve() {
 	go func() {
 		goOnAfterRestart()
 		resumeTalks()
+		resumeAnswering()
 	}()
 	go serveLocal(socketPath())
 	go serveMail()
