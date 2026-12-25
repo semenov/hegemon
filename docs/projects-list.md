@@ -386,7 +386,7 @@
     report, so the times of such tasks overlap: don't add them up.
   - In a copy (In parallel) they share the branch `<lead>-together`, merged once; a task's own branch stays free for its unfinished work. The last one
     blocked with commits there gets that branch as its own (`keepBranch`).
-  - The app: `Todo.with` (keys): "In the same session" on the page, "+2 more" in the session's header.
+  - The app: `Todo.with` (keys): "In the same session" on the page. "+2 more" in the session's header and the small stack count those running now (`Todo.mates`): `with` keeps the ones already done too.
   - One card for them (`Views/SharedCard.swift`; the user, Dec 25, with 2 at once set and "In progress · 3" on the screen: "what kind of joke is this"; they agreed to one card, "together, one agent",
     counted as one). `Todo.works` groups those running in one room, and everything about "In progress" goes by it: the main screen's count, all tasks, the project's list. So it's the number "At once" limits. The rest is ours:
     - Each task has a row of its own with its number, which opens its page. The step (the latest of any), the state and the time are there once, and a tap on them opens the session.

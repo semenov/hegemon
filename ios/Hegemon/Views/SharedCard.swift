@@ -16,6 +16,12 @@ extension Todo {
         }
         return out
     }
+
+    /// How many others of these its session does now. Not `with`: that has those already done too.
+    func mates(_ all: some Sequence<Todo>) -> Int {
+        guard running == true, let room else { return 0 }
+        return all.count { $0.running == true && $0.room == room && $0.id != id }
+    }
 }
 
 /// Tasks one agent does together in one session, as one card (the user, Dec 25). Each has a row of its own, which opens

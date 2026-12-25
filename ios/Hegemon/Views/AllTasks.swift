@@ -292,7 +292,7 @@ private struct TasksFound: View {
 
     private func card(_ h: Hit) -> some View {
         Button { if h.row.chat.isEmpty { Haptics.tap(); noChat = true } else { open(h.row) } } label: {
-            TaskCard(task: h.row.todo, project: h.row.project, later: h.row.todo.isLater(), found: h.found)
+            TaskCard(task: h.row.todo, project: h.row.project, later: h.row.todo.isLater(), found: h.found, more: h.row.todo.mates(store.allTasks.lazy.map(\.todo)))
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("found.task")

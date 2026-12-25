@@ -155,8 +155,7 @@ struct TogetherTasks: View {
 extension ChatModel {
     /// The tasks being done in this one's session now, itself among them.
     func together(_ t: Todo) -> Int {
-        guard t.running == true, let room = t.room else { return 1 }
-        return max(1, todos.count { $0.running == true && $0.room == room })
+        1 + t.mates(todos)
     }
 
     /// Stop is for the session, so for all that it does.

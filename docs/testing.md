@@ -193,7 +193,7 @@ hgm-xtz35c, and in hegemon's chat `auto`: `{"paused":true,"two":true,"jobs":[{"t
 For `testTwo` and `testRussian` also `"task_rules": "<Markdown>"` in the meta; `testCant` wants meds without git. With an older server `TOWER_OLD=1`, one that knows only two `=2`.
 `TOWER_SEND_CALL='POST /api/chats/<id>/auto {"at_once":3}'` with `TestSend` sets it for a real project.
 `TwoTasks/testFew` (why fewer go than set) wants only `python3 tools/stage-few.py $S`, `projects_dir` `$S/projects`, and the server started with `$S/bin` first in PATH.
-`TogetherTasks` (several in one session) wants only `tools/stage-together.sh <empty dir> <sim>` running beside it (the app installed first: it ties the simulator), `TOWER_SHOTS=<dir>/shots`;
+`TogetherTasks` (several in one session) wants only `tools/stage-together.sh <empty dir> <sim>` running beside it (the app newly installed first, `simctl uninstall` before it: the script ties the simulator, and one tied to an earlier scratch server stays on that), `TOWER_SHOTS=<dir>/shots`;
 `testEnds` last, it ends two of the three. `touch <dir>/stop` ends it. `TOWER_RU=1` for Russian.
 In iPad landscape `ListSearch` fails on its drag (it's over the open chat, not the list). `AllTasks/testAll` wants `stage-tasks.py` alone, nothing
 running; `ListSwipes` another archived project.

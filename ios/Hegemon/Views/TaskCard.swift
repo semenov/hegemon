@@ -16,6 +16,8 @@ struct TaskCard: View {
     var gone: String?
     /// Where a search found it, instead of the detail below the title.
     var found: String?
+    /// How many others its session does now, where they aren't one card with it.
+    var more = 0
 
     var body: some View {
         #if DEBUG
@@ -37,7 +39,7 @@ struct TaskCard: View {
                     .accessibilityIdentifier(task.status == .needsYou ? "task.skipped" : "task.detail")
             }
             if gone == nil { BackgroundNote(task: task) }
-            TaskMeta(task: task, later: later, gone: gone, grip: grip, clip: true).padding(.top, 3)
+            TaskMeta(task: task, later: later, gone: gone, grip: grip, clip: true, more: more).padding(.top, 3)
         }
         .multilineTextAlignment(.leading)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -74,6 +76,8 @@ struct TaskMeta: View {
     var grip = false
     /// A paperclip if something is attached, an eye if it changes no files; the page says it in words.
     var clip = false
+    /// How many others its session does now.
+    var more = 0
     /// On the task's page a tap on the number copies it; on a card it opens the task, as all of the card.
     var copies = false
     /// Of several done in one session (`SharedCard`): it leads there, in the number's place.
@@ -146,7 +150,7 @@ struct TaskMeta: View {
                     .accessibilityIdentifier("task.readonly")
             }
             if clip, let a = task.attached { paperclip(a) }
-            if clip, gone == nil, task.status == .running, let n = task.with?.count, n > 0 { together(n) }
+            if gone == nil, task.status == .running, more > 0 { together(more) }
             Spacer(minLength: 8)
             if let k = task.key {
                 Group {
@@ -353,7 +357,8 @@ struct ChatTaskCard: View {
                 Haptics.tap()
                 chat.tappedTask = was.id
             } label: {
-                TaskCard(task: live ?? was, later: live?.isLater(chat.meta.auto) == true, gone: item.state == "deleted" ? tr("Deleted", "Удалена") : item.state == "chat" ? tr("Started in the chat", "Начата в чате") : nil)
+                TaskCard(task: live ?? was, later: live?.isLater(chat.meta.auto) == true, gone: item.state == "deleted" ? tr("Deleted", "Удалена") : item.state == "chat" ? tr("Started in the chat", "Начата в чате") : nil,
+                         more: live.map { chat.together($0) - 1 } ?? 0)
             }
             .buttonStyle(.plain)
             .disabled(live == nil)

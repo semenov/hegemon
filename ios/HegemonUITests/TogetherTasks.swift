@@ -67,6 +67,21 @@ final class TogetherTasks: XCTestCase {
         XCTAssertTrue(app.buttons["session.title"].firstMatch.waitForExistence(timeout: 10), "their session didn't open")
     }
 
+    /// A search shows each apart, marked as one of three.
+    func testSearch() {
+        XCTAssertTrue(count.waitForExistence(timeout: 20))
+        sleep(1)
+        count.tap()
+        let field = app.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("TestMove")
+        let hit = app.buttons.matching(identifier: "found.task").firstMatch
+        XCTAssertTrue(hit.waitForExistence(timeout: 10))
+        XCTAssertTrue(hit.label.contains(ru ? "В одной сессии, ещё 2" : "In one session with 2 more"), hit.label)
+        shot("search")
+    }
+
     /// The project's own list: the same card and count, a page and the session with the way back.
     func testProject() {
         openProject()
@@ -106,6 +121,7 @@ final class TogetherTasks: XCTestCase {
         let alone = expectation(for: NSPredicate(format: "count == 0"), evaluatedWith: rows)
         wait(for: [alone], timeout: 20)
         XCTAssertTrue(title("all", 2).exists, "the last one is still a work")
+        XCTAssertFalse(app.buttons.matching(identifier: "all.task").matching(NSPredicate(format: "label CONTAINS %@", ru ? "В одной сессии" : "In one session")).firstMatch.exists, "it's alone now")
         shot("ends-one")
     }
 
