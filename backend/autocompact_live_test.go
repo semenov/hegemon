@@ -20,7 +20,8 @@ func TestCompactLive(t *testing.T) {
 	was := compactQuiet
 	compactQuiet = 3 * time.Second
 	defer func() { compactQuiet = was }()
-	patchSettings([]byte(`{"compact_at":20000}`))
+	compactAt = 20_000
+	defer func() { compactAt = 200_000 }()
 	only := strings.FieldsFunc(os.Getenv("TOWER_PARITY_ONLY"), func(r rune) bool { return r == ',' })
 	l.run(compactProbes, only, 8)
 }

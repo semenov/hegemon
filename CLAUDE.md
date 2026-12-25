@@ -8,6 +8,16 @@ working the way we have been.
 Was called Tower until Dec 7: "Tower" and "tower" in the notes, `TOWER_*` variables, the Go module and
 the relay's volume mean this project (`docs/history.md`).
 
+## One way of working
+
+Convention over configuration (the user, Dec 25: "we simply have projects… one working folder, and all the rest super simple: started it and off we go. Most settings
+should be predefined, we'll change them for everybody at once, so that one can't tune them"). Every task keeps to this:
+
+- One working folder, `~/Dev`; what's in it are the projects. A project has one chat, which is its manager; the work goes by tasks.
+- Circumstances (no agent, a sign-in that ran out, one project only) the app finds out itself, and shows them only to those who have them.
+- **No setting for taste, no question "what if it's otherwise for somebody", no step at the first launch that one can begin without.** Choose the behavior, put it in the code; it changes for all at once.
+  What the settings have, and what's fixed with which value: `docs/projects-list.md`, Settings.
+
 ## Notes by topic
 
 This file is read at the start of every session, so it's kept short. The rest is in `docs/`, with the
@@ -19,14 +29,14 @@ changing anything in it**, and search `docs/` when something looks odd: it may b
 - `docs/mac-ipad.md`: the Mac app and the iPad (sidebar, header, Return key, screenshots, UI tests there).
 - `docs/chat-ui.md`: the chat's bar and session panel, composer and keyboard, quick replies, attachments, pictures, answers, code, tables, times, scrolling.
 - `docs/projects-list.md`: projects, the chat as the project's manager, messages from scripts (`hegemon send`), New and the old sketches, tasks in parallel (how many, the project's rules, copies of the project, several repositories), the Planning chat, the list and its search, archive, delete, unread, a chat's task list, moving a task to another chat or a fresh session, the settings.
-- `docs/places.md`: projects from any folder of the computer: how it's kept, `hegemon add`, folders macOS guards, what the app still needs. A project's path is `dirOf(name)`, not `~/Dev` + name.
+- `docs/places.md`: projects from other folders, only by `hegemon add` in a terminal (the app connects none): how it's kept, folders macOS guards. A project's path is `dirOf(name)`, not `~/Dev` + name.
 - `docs/tasks-plan.md`: where tasks are going (agreed Dec 23), in four steps, and which are done.
 - `docs/friends-plan.md`: Hegemon for the user's friends (Dec 24): what's decided, the sign-in by email and code, what in the code is still tied to one person or the Mac, Linux, the steps, what the user has to decide.
 - `docs/linux.md`: the server on Linux: putting it on a machine, the systemd service, the Trash, pictures, bubblewrap, signing the agents in without a browser, trying it in a virtual machine.
 - `docs/release.md`: the one command that installs the server on others' computers, its JSON for the app, updates by itself, taking a bad version back, removing, making a release (only with the user's yes), Apple's signature.
 - `docs/versions.md`: the app's and the server's versions, "Update the computer" and "Update the app", which numbers to raise when, a request sent twice.
-- `docs/first-launch.md`: the first launch (this Mac or another computer, voice input, email, agents), "This Mac" in the settings, trying it on a Mac without touching the real server.
-- `docs/control.md`: the server run from the Mac app: its state, restart, the folder for new projects, the log to give to somebody (a new `log.Printf` goes into `log_formats.txt`).
+- `docs/first-launch.md`: the first launch (this Mac or another computer, an agent if none is ready), "This Mac" in the settings, trying it on a Mac without touching the real server.
+- `docs/control.md`: the server run from the Mac app: its state, restart, the log to give to somebody (a new `log.Printf` goes into `log_formats.txt`).
 - `docs/agent-setup.md`: installing an agent and signing in from the app, the card in a chat whose agent can't work, going on after the sign-in, why Claude and Antigravity don't sign in from a phone.
 - `docs/few-projects.md`: the app for somebody with one project and an agent or two: it begins in the chat, what shows only with the second project, how to look at it.
 - `docs/devices.md`: the computer's email, tying a phone by QR code or digits, the list of devices, what the relay keeps, its limits.

@@ -29,7 +29,7 @@ func TestCodexTurnEndsWithoutServer(t *testing.T) {
 func TestEnginesRules(t *testing.T) {
 	emptyState(t)
 	for engine, rules := range map[string]func(*Chat) string{
-		engineCodex: func(c *Chat) string { return c.cxInstructions(c.cxChoices()) }, engineOpenCode: (*Chat).ocInstructions, engineAntigravity: (*Chat).agInstructions,
+		engineCodex: func(c *Chat) string { return c.cxInstructions() }, engineOpenCode: (*Chat).ocInstructions, engineAntigravity: (*Chat).agInstructions,
 	} {
 		c := testChat(t, "rules-"+engine)
 		c.meta.Engine = engine
@@ -47,26 +47,12 @@ func TestEnginesRules(t *testing.T) {
 		if text := rules(p); !strings.Contains(text, "--new") {
 			t.Errorf("%s doesn't know what Planning is", engine)
 		}
-		c.meta.Session, c.meta.Told = "s", choices{Plain: true}
-		if s := c.changedWord("s", choices{}); !strings.Contains(s, "Quick replies are off") {
+		c.meta.Session, c.meta.Told = "s", cxTold
+		if s := c.changedWord("s", choices{Plain: true, Language: answersIn}); !strings.Contains(s, repliesPrompt) {
 			t.Errorf("%s: %q", engine, s)
 		}
-		if s := c.changedWord("old", choices{}); s != "" { // a new session has the new rules alone
+		if s := c.changedWord("old", choices{Plain: true}); s != "" { // a new session has the new rules alone
 			t.Errorf("%s: %q", engine, s)
 		}
-	}
-}
-
-// Work that stays in the chat: no word of "never change it yourself".
-func TestWorkRuleOff(t *testing.T) {
-	emptyState(t)
-	c := testChat(t, "work-off")
-	c.meta.Engine = engineAntigravity
-	if !strings.Contains(c.agInstructions(), ocWorkPrompt) {
-		t.Fatal("work becomes tasks by default")
-	}
-	patchSettings(json.RawMessage(`{"work_tasks":false}`))
-	if s := c.agInstructions(); strings.Contains(s, ocWorkPrompt) || !strings.Contains(s, "hegemon task add") {
-		t.Fatal(s)
 	}
 }

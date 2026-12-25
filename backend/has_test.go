@@ -75,7 +75,7 @@ func havingAgents(t *testing.T, agents ...string) {
 func (c *Chat) instructions() string {
 	switch c.meta.Engine {
 	case engineCodex:
-		return c.cxInstructions(c.cxChoices())
+		return c.cxInstructions()
 	case engineOpenCode:
 		return c.ocInstructions()
 	case engineAntigravity:
@@ -212,17 +212,6 @@ func TestPlanningHearsNoNews(t *testing.T) {
 	c := newChat(ChatMeta{Started: true, PromptRev: promptRev, Heard: &having{Claude: true}})
 	havingAgents(t, agentClaude, engineCodex)
 	if s := c.hasNote(); s != "" {
-		t.Error(s)
-	}
-}
-
-// Work for other projects set to be done here: the news of them doesn't take that back.
-func TestHasNoteHere(t *testing.T) {
-	person(t, []string{"one"}, agentClaude)
-	c := newChat(ChatMeta{Project: "one", Started: true, PromptRev: promptRev, Heard: &having{Claude: true}})
-	patchSettings(json.RawMessage(`{"other_project":"here"}`))
-	addProjects("two")
-	if s := c.hasNote(); !strings.Contains(s, hereChoice) {
 		t.Error(s)
 	}
 }

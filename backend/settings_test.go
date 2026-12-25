@@ -22,16 +22,15 @@ func TestSettingsKept(t *testing.T) {
 	if settings() != defaultSettings() {
 		t.Fatalf("%+v", settings())
 	}
-	patch(t, `{"compact_at":400000}`)
-	s := patch(t, `{"push_text":false,"model":"default"}`)
-	if s.CompactAt != 400_000 || s.PushText || !s.PushAnswers || s.Model != "" {
+	s := patch(t, `{"push_done":false,"model":"default"}`)
+	if s.PushDone || s.Model != "" {
 		t.Fatalf("%+v", s)
 	}
 	settingsNow = nil // a restart
 	if settings() != s {
 		t.Fatalf("%+v", settings())
 	}
-	for _, bad := range []string{`{"compact_at":1}`, `{"compact_at":-5}`, `{"model":"cx:"}`, `{"model":"--x"}`, `[`} {
+	for _, bad := range []string{`{"model":"cx:"}`, `{"model":"--x"}`, `[`} {
 		if status, _ := patchSettings(json.RawMessage(bad)); status != 400 {
 			t.Fatalf("%s: %d", bad, status)
 		}
@@ -39,21 +38,75 @@ func TestSettingsKept(t *testing.T) {
 	if settings() != s {
 		t.Fatal("a refused change stayed")
 	}
-	os.WriteFile(settingsPath(), []byte(`{"other_project":"x"}`), 0o600)
+	os.WriteFile(settingsPath(), []byte(`{"model":"--x"}`), 0o600)
 	settingsNow = nil
 	if settings() != defaultSettings() {
 		t.Fatal("a broken file is used")
 	}
-	// one from before the chat compacted itself
-	os.WriteFile(settingsPath(), []byte(`{"new_task":"ask","long_from":200000,"push_text":false}`), 0o600)
+}
+
+// Settings that are gone, all of them switched away from what holds now: nothing comes of them, neither in an old file nor from an
+// app of before, and the next change leaves none in the file.
+func TestGoneSettings(t *testing.T) {
+	emptyState(t)
+	const gone = `"new_task":"ask","long_from":1,"compact_at":0,"other_project":"here","work_tasks":false,"quick_replies":false,"language":"english",
+		"push_answers":false,"push_waiting":false,"push_text":false,"push_task_done":false,"push_task_blocked":false,"push_task_stop":false`
+	os.WriteFile(settingsPath(), []byte(`{`+gone+`,"model":"cx:gpt-6-luna"}`), 0o600)
 	settingsNow = nil
-	if s := settings(); s.CompactAt != 200_000 || s.PushText {
+	want := defaultSettings()
+	want.Model = "cx:gpt-6-luna"
+	if s := settings(); s != want {
 		t.Fatalf("%+v", s)
+	}
+	if s := patch(t, `{`+gone+`}`); s != want {
+		t.Fatalf("%+v", s)
+	}
+	data, _ := os.ReadFile(settingsPath())
+	if strings.Contains(string(data), "work_tasks") || strings.Contains(string(data), "push_text") {
+		t.Fatal(string(data))
+	}
+	c := testChat(t, "gone")
+	c.meta.Engine = engineCodex
+	if s := c.cxInstructions(); !strings.Contains(s, workPrompt[:60]) || !strings.Contains(s, "→ Yes, restart it") || !strings.Contains(s, "Always respond in the language the user writes in.") {
+		t.Fatal(s)
+	}
+	if c.compactFrom() != 200_000 {
+		t.Fatal(c.compactFrom())
 	}
 }
 
-// What Claude is told of the settings: once, in a chat that already goes on, again after a new
-// session, and back when they're switched back.
+// The one about notifications: what's finished may be left out, what waits for the user or went wrong never.
+func TestPushDone(t *testing.T) {
+	emptyState(t)
+	var got []pushNote
+	onNotify.Store(new(func(n pushNote) { got = append(got, n) }))
+	t.Cleanup(func() { onNotify.Store(nil) })
+	c := testChat(t, "push-done")
+	all := func() string {
+		got = nil
+		notifyIf(false, pushNote{Chat: c.meta.ID, Title: "answer"})
+		notifyIf(true, pushNote{Chat: c.meta.ID, Title: "question"})
+		for _, how := range []string{"done", "blocked", "wait", "stop"} {
+			c.notifyTask(how, Todo{ID: how, Title: "a"}, how, how)
+		}
+		var out []string
+		for _, n := range got {
+			out = append(out, lastWord(n.Title))
+		}
+		return strings.Join(out, " ")
+	}
+	if s := all(); s != "answer question done you wait stopped" {
+		t.Fatal(s)
+	}
+	patch(t, `{"push_done":false}`)
+	if s := all(); s != "question you wait stopped" {
+		t.Fatal(s)
+	}
+}
+
+func lastWord(s string) string { w := strings.Fields(s); return w[len(w)-1] }
+
+// A chat that was told otherwise by the settings of before hears once that the rules hold again, and not before a command.
 func TestChoicesTold(t *testing.T) {
 	sent := focusSetup(t)
 	c := addChat("aaaaaaaa-2222-4333-8444-555555555555", "one")
@@ -72,82 +125,35 @@ func TestChoicesTold(t *testing.T) {
 		seen = len(data)
 		return out
 	}
-	if s := say("first"); strings.Contains(s, "settings") {
-		t.Fatal(s)
-	}
-	patch(t, `{"other_project":"here","quick_replies":false}`)
-	if s := say("/context"); strings.Contains(s, "settings") {
-		t.Fatal("before a command: " + s)
-	}
-	if s := say("second"); !strings.Contains(s, "do it here without asking") || !strings.Contains(s, "Quick replies are off") {
-		t.Fatal(s)
-	}
-	if s := say("third"); strings.Contains(s, "settings") {
-		t.Fatal("told twice: " + s)
-	}
-	patch(t, `{"quick_replies":true}`)
-	if s := say("fourth"); !strings.Contains(s, "on again") || strings.Contains(s, "without asking") {
+	const note = "Changed in the app"
+	if s := say("first"); strings.Contains(s, note) {
 		t.Fatal(s)
 	}
 	c.mu.Lock()
-	c.queued = nil
-	c.startOver()
+	c.meta.Told = choices{Here: true, Plain: true, Work: true}
 	c.mu.Unlock()
-	if s := say("fifth"); !strings.Contains(s, "do it here without asking") {
-		t.Fatal("a new session isn't told: " + s)
+	if s := say("/context"); strings.Contains(s, note) {
+		t.Fatal("before a command: " + s)
 	}
-	planning := addChat("bbbbbbbb-2222-4333-8444-555555555555", "")
-	if planning.choices().Here {
-		t.Fatal("the planning chat does no work of its own")
+	if s := say("second"); !strings.Contains(s, "offer to move it again") || !strings.Contains(s, "becomes tasks again") || !strings.Contains(s, "Quick replies are on again") {
+		t.Fatal(s)
+	}
+	if s := say("third"); strings.Contains(s, note) {
+		t.Fatal("told twice: " + s)
 	}
 }
 
-// The language goes to Claude at its start and, changed, to one that runs already.
+// Claude is told the language at its start.
 func TestLanguage(t *testing.T) {
 	sent := focusSetup(t)
 	dir := filepath.Dir(sent)
 	os.WriteFile(filepath.Join(dir, "claude"), []byte("#!/bin/sh\necho \"$@\" >> '"+dir+"/args'\nexec cat >> '"+sent+"'\n"), 0o755)
 	c := addChat("aaaaaaaa-2222-4333-8444-666666666666", "one")
-	seen := 0
-	say := func(text string) string {
-		t.Helper()
-		if status, resp := c.send(messageIn{Text: text}); status != 200 {
-			t.Fatal(resp)
-		}
-		var data []byte
-		waitFor(t, text, func() bool {
-			data, _ = os.ReadFile(sent)
-			return strings.Contains(string(data[seen:]), text) && data[len(data)-1] == '\n'
-		})
-		out := string(data[seen:])
-		seen = len(data)
-		return out
+	if status, resp := c.send(messageIn{Text: "first"}); status != 200 {
+		t.Fatal(resp)
 	}
-	if s := say("first"); strings.Contains(s, "apply_flag_settings") {
-		t.Fatal(s)
-	}
-	if args, _ := os.ReadFile(filepath.Join(dir, "args")); !strings.Contains(string(args), `--settings {"language":"the language the user writes in"}`) {
-		t.Fatal(string(args))
-	}
-	for _, x := range [][2]string{{"russian", `"language":"Russian"`}, {"english", `"language":"English"`}, {"claude", `"language":null`}} {
-		patch(t, `{"language":"`+x[0]+`"}`)
-		if s := say("now " + x[0]); !strings.Contains(s, "apply_flag_settings") || !strings.Contains(s, x[1]) ||
-			strings.Index(s, x[1]) > strings.Index(s, "now "+x[0]) {
-			t.Fatal(s)
-		}
-		if s := say("again " + x[0]); strings.Contains(s, "apply_flag_settings") {
-			t.Fatal("told twice: " + s)
-		}
-	}
-	if status, _ := patchSettings(json.RawMessage(`{"language":"klingon"}`)); status != 400 {
-		t.Fatal(status)
-	}
-	s := defaultSettings()
-	if n := inLanguage(autoRules, s); n != autoRules {
-		t.Fatal(n)
-	}
-	s.Language = "russian"
-	if n := inLanguage(autoRules, s); strings.Contains(n, "user's language") || !strings.Contains(n, "in Russian") {
-		t.Fatal(n)
-	}
+	waitFor(t, "its arguments", func() bool {
+		args, _ := os.ReadFile(filepath.Join(dir, "args"))
+		return strings.Contains(string(args), `--settings {"language":"the language the user writes in"}`)
+	})
 }

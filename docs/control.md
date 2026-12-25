@@ -11,7 +11,7 @@ Commands of the program itself, which the app starts as it does `version` and `u
   A server from before answers without `server`.
 - **`hegemon restart --json`**: SIGUSR1, so all of `docs/restart.md` holds. No answer: SIGTERM, 15 s, SIGKILL. Not running: the service is registered again. Steps `waiting`, `ending`, `starting`, `running`; errors `none`, `service`, `start`, `back` (a new version that didn't start was taken back), `other`.
 - **Updating** is `InstallHere.run`, there already: it works without a server too. `hegemon update` needs nothing new.
-- **`hegemon folder [<folder>] [--check] --json`**: `folder`, `kept`, with `--check` only what would come of it, or `error` with an English `text`. The server does it, at once, without a restart (`moveRoot`). Not from an agent's session.
+- **`hegemon folder [<folder>] [--check] --json`** (only in a terminal since hgm-vjbxzc: one working folder, the app doesn't offer another): `folder`, `kept`, with `--check` only what would come of it, or `error` with an English `text`. The server does it, at once, without a restart (`moveRoot`). Not from an agent's session.
 - **`hegemon log --share <file>`**: the log to give to somebody. `hegemon log` says where the real one is.
 
 ## Another folder for new projects
@@ -30,14 +30,13 @@ Restart, folder and log are the same for it. Not updating and removing: those st
 
 ## The app (the user picked, Dec 25: "Yes, variant 1", all of it in the section at once; drafts in `tools/server-drafts`)
 
-- `Views/ThisMacRows.swift`, `Net/ServerHere.swift` (one shared state, asked every 3 s while it's on the screen; what's out, every 10 min, since that takes the network). Rows: the server, New projects, Log, voice, Remove. On a Mac that's only a screen: one row, Install.
+- `Views/ThisMacRows.swift`, `Net/ServerHere.swift` (one shared state, asked every 3 s while it's on the screen; what's out, every 10 min, since that takes the network). Rows: the server, Log, voice, Remove. On a Mac that's only a screen: one row, Install.
 - **Restart asks only when somebody is at work**, and names them, as of that moment. Update: with nobody at work the server goes over at once, else by itself in ten minutes, and the row says by when.
 - **The same server's row is under "No connection"** in the list when it's this Mac's (`OfflineNote`, `here`), so there's no looking for the settings when it's down. The note's advice ("check that it's on, awake…") is left out there: one sits at it.
-- The folder: the system's window, `hegemon folder <it> --check` says whether it will do and how many projects stay, then the question. Only with the server running.
 - A server from before `status` (0.1.0): the row as it was, with its version and Remove, nothing else.
 - `folder`'s errors are in `russian.json`; `TestMoveRoot` looks after that.
 
 ## Tried
 
 `control_test.go`; a trial service with a scratch `HOME` and `TOWER_SERVICE`, its relay out of reach: restart, a server stopped with SIGSTOP, booted out, a broken new version with and without `hegemon.old`. Not tried: the server switched off in System Settings, Login Items; `ps` and systemd on Linux (only built).
-The app: `tools/vm.sh test server`, the whole section in the virtual Mac with real clicks: a restart with nobody at work and with an agent at work, another folder, Documents refused, the log saved and opened, the server hung, stopped, with a new version out, without a network, ending at its start.
+The app: `tools/vm.sh test server`, the whole section in the virtual Mac with real clicks: a restart with nobody at work and with an agent at work, the log saved and opened, the server hung, stopped, with a new version out, without a network, ending at its start.

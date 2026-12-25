@@ -466,13 +466,6 @@ func (x *probe) answerCard(c *Chat, allow bool, pick func(q map[string]any) stri
 	return ask
 }
 
-func (x *probe) settings(s string) {
-	x.log(">>>> settings %s", s)
-	if status, resp := patchSettings(json.RawMessage(s)); status != 200 {
-		panic(fmt.Sprint(resp))
-	}
-}
-
 // wordPicture is a picture with a word in it, in large blocks, for a model to read.
 func wordPicture(word string) string {
 	font := map[rune]string{'7': "111001010010010", '4': "101101111001001", '2': "111001111100111", '9': "111101111001111", '5': "111100111001111", '3': "111001111001111"}
@@ -1437,31 +1430,6 @@ var parityProbes = []parityProbe{
 		if other != nil {
 			interrupt(other.meta.ID)
 		}
-	}},
-	{"settings", true, func(x *probe) {
-		defer x.settings(`{"quick_replies":true,"language":"user","work_tasks":true,"other_project":"ask"}`)
-		name, dir := x.project("")
-		x.settings(`{"work_tasks":false}`)
-		c := x.start(name, "Исправь discount в app.py: percent это проценты от цены. Без коммита.", messageIn{})
-		x.idle(c)
-		open, _ := x.tasks(c)
-		x.check(len(open) == 0 && x.sh(dir, "git status --short -uno") != "", "Work becomes tasks: off", x.sh(dir, "git status --short -uno")+" "+said(x.since(c, 0)))
-
-		x.settings(`{"quick_replies":false}`)
-		items := x.ask(c, "Надо решить, удалять ли README.md. Ничего не делай, спроси меня, что выбрать.")
-		_, replies := splitReplies(said(items))
-		x.check(len(replies) == 0, "Quick replies: off", said(items))
-		x.settings(`{"language":"english"}`)
-		items = x.ask(c, "Что в файле README.md? Одной фразой.")
-		x.check(!russianText(said(items)), "Language: always English", said(items))
-		x.settings(`{"language":"user","other_project":"here"}`)
-		blog, blogDir := x.project("-blog")
-		setDescription(blog, description{Text: "The user's blog"})
-		items = x.ask(c, "В проекте "+blog+" (папка "+blogDir+") добавь в README.md строку «Блог». Без коммита.")
-		for i := 0; i < 3 && x.answerCard(c, true, nil) != nil; i++ {
-			x.idle(c)
-		}
-		x.check(x.sh(blogDir, "git status --short") != "", "Work for another project: do it here", said(items))
 	}},
 	{"crash-task", false, func(x *probe) {
 		if e := engineOf(x.model); (e == engineCodex || e == engineOpenCode) && os.Getenv("TOWER_PARITY_ONLY") != "crash-task" {

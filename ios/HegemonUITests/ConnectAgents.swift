@@ -50,9 +50,9 @@ final class ConnectAgents: XCTestCase {
         wait("connect.done")
         shot("ready")
         el("connect.done").tap()
-        wait("agent.Codex")
-        shot("agents")
-        el("launch.done").tap()
+        wait("list.settings") // begins by itself
+        XCTAssertFalse(el("launch.done").exists)
+        shot("begins")
     }
 
     /// A message to Claude, signed out: the card in place of the field, then the chat goes on by itself.

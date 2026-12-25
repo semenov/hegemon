@@ -76,15 +76,6 @@ func TestOpenCodeChatTasks(t *testing.T) {
 		}
 	}
 	has("a project", c.ocInstructions(), "The work itself is done as tasks", "done by OpenCode, as this chat is", "→ Yes, restart it", "!A task is done by Claude")
-	s := defaultSettings()
-	s.WorkTasks = false
-	settingsMu.Lock()
-	settingsNow = &s
-	settingsMu.Unlock()
-	has("the setting off", c.ocInstructions(), "!The work itself is done as tasks", "to make a task of it")
-	settingsMu.Lock()
-	settingsNow = nil
-	settingsMu.Unlock()
 	c.meta.Of = "x"
 	has("a task", c.ocInstructions(), "while they are away", "!The work itself is done as tasks", "!→ Yes, restart it")
 	c.meta.Of = ""

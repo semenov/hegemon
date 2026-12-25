@@ -480,21 +480,6 @@ func storedStatus(id string) string {
 	return ""
 }
 
-// tasksPrompt tells of the task list where work is done in the chat itself: a chat on Codex with "Work
-// becomes tasks" off (the user, Dec 23: a task the chat makes should show there as a card). All others
-// get workPrompt.
-const tasksPrompt = `The project has a task list in Hegemon, done one after another in sessions of their own. When the user asks to put something aside, to make a task of it or to do it later, or agrees to your offer to, add it, one command per task:
-
-hegemon task add ` + titleArg + ` <<'EOF'
-<the task, in the user's language, with what a session that knows nothing of this conversation needs to know>
-EOF
-
-The task starts by itself in its turn. Always give it a title: the app shows it wherever it names the task. If the user wants it kept but not started yet, add --by-hand.
-
-The app shows the new task in the chat as a card with its title and text, so don't repeat it in your answer. Don't add tasks the user didn't ask for (in auto mode its own rules say when to). Each task has an ID like hgm-k7f3xq; use it when you mention one.
-
-` + editPrompt
-
 // workPrompt is a project's chat's (the last step of the plan, Dec 23): work asked for there becomes a
 // task by itself, and the chat stays free to talk in.
 const workPrompt = `This chat is where the user talks about the project. The work itself is done as tasks: each in a session of its own in this folder, while the chat stays free: those that change files one after another, those that change nothing at once, beside them; the user sees each task's progress, result and history in the app.
@@ -519,12 +504,6 @@ Something that plainly continues a task (a fix to what it did, "now the same for
 
 The app shows the new task in the chat as a card with its title and text: don't repeat it, just say in a few words that it's in the list. Each task has an ID like hgm-k7f3xq; use it when you mention one. With a message you may get a hegemon-note on how the tasks stand: that's how you know what was done.`
 
-// workIsTasks: work asked for in this chat becomes tasks: in projects, unless
-// the settings say otherwise. Caller holds c.mu.
-func (c *Chat) workIsTasks() bool {
-	return !c.isRoom() && !c.isPlanning() && settings().WorkTasks
-}
-
 // ownPrompt is the part of the system prompt on what this chat is for. A task's own session gets
 // its rules with the task (autoNote).
 func (c *Chat) ownPrompt() string {
@@ -534,17 +513,13 @@ func (c *Chat) ownPrompt() string {
 	return "\n\n" + c.placePrompt() + c.tasksPart()
 }
 
-// tasksPart: not in Planning, which hands work to the projects' chats instead. Codex and OpenCode are told of the setting
-// by the rules themselves, Claude by a note (choicesNote): its prompt always describes the defaults.
+// tasksPart: not in Planning, which hands work to the projects' chats instead.
 func (c *Chat) tasksPart() string {
 	if c.isPlanning() {
 		return ""
 	}
 	h := c.hasNow()
 	rest := "\n\n" + parallelPrompt + after(c.whoPrompt()) + after(managerWords(h)+"\n\n"+sendPrompt)
-	if c.meta.Engine != "" && !c.workIsTasks() {
-		return "\n\n" + tasksPrompt + rest
-	}
 	return "\n\n" + strings.Replace(workPrompt, "{agreed}", agreedWords(h), 1) + rest
 }
 

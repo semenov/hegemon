@@ -84,7 +84,9 @@ final class FromOutside: XCTestCase {
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
         if allow.waitForExistence(timeout: 8) { allow.tap() }
         XCTAssertFalse(app.alerts.firstMatch.exists)
-        XCTAssertTrue(app.buttons["launch.done"].waitForExistence(timeout: 20))
+        let done = app.buttons["launch.done"], gear = app.buttons["list.settings"] // with no agent there, and with one
+        for _ in 0..<40 where !done.exists && !gear.exists { usleep(500_000) }
+        XCTAssertTrue(done.exists || gear.exists)
     }
 
     /// The chat of tools/stage-web.py, which writes what it was asked for into TOWER_SHOTS/asked.txt.

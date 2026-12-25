@@ -1,9 +1,8 @@
 import SwiftUI
 
-/// The settings (the user asked, Dec 23): what the agents ask about and what they do by themselves, new
-/// chats, notifications, the Mac. Kept on the Mac (settings.go), the same for every device, and in
-/// effect from the next message. Opened by the gear over the list, in place of the "…" menu, whose
-/// lines are at the end here. The interface's language is this device's own (Language.swift).
+/// The settings: only what differs between people and can't be found out; the rest has one way of working, in the code (the user, Dec
+/// 25; docs/projects-list.md, Settings). The model and the notifications are kept on the computer (settings.go), the same for every
+/// device; the interface's language is this device's own (Language.swift). Opened by the gear over the list.
 struct SettingsSheet: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -23,9 +22,8 @@ struct SettingsSheet: View {
                 Text(tr("Settings", "Настройки")).font(.ui(22, .semibold)).foregroundStyle(Theme.text)
                 app
                 if let s = store.settings {
-                    conversations(s)
                     newChats(s)
-                    notifications(s)
+                    if let on = s.pushDone { notifications(on) }
                 } else {
                     Group {
                         if store.connection == .online && store.listLoaded {
@@ -73,8 +71,8 @@ struct SettingsSheet: View {
         return section(tr("App", "Приложение")) {
             picker(tr("Language", "Язык"), id: "appLanguage", now: Language.shared.choice, [
                 Option(Language.Choice.system, tr("System", "Как в системе"), tr("As on this \(device), now \(system).", "Как на этом \(device), сейчас \(system).")),
-                Option(.english, "English", tr("Only here. The language of answers is set apart, below.", "Только здесь. Язык ответов настраивается отдельно, ниже.")),
-                Option(.russian, "Русский", tr("Only here. The language of answers is set apart, below.", "Только здесь. Язык ответов настраивается отдельно, ниже.")),
+                Option(.english, "English", tr("On this device only. The agents answer in the language you write in.", "Только на этом устройстве. Агенты отвечают на языке, на котором пишете вы.")),
+                Option(.russian, "Русский", tr("On this device only. The agents answer in the language you write in.", "Только на этом устройстве. Агенты отвечают на языке, на котором пишете вы.")),
             ]) { c in
                 Haptics.tap()
                 Language.shared.pick(c)
@@ -88,40 +86,6 @@ struct SettingsSheet: View {
                     .padding(.horizontal, 16).padding(.vertical, 13)
                     .accessibilityIdentifier("update.app")
             }
-        }
-    }
-
-    private func conversations(_ s: ServerSettings) -> some View {
-        section(tr("Conversations", "Разговоры")) {
-            if s.language != nil {
-                choice(tr("Answer language", "Язык ответов"), id: "language", \.language, .language, [
-                    Option("user", tr("The one I write in", "На котором пишу"), tr("Agents answer in the language of your messages, in chats and tasks.", "Агенты отвечают на языке ваших сообщений, в чатах и задачах.")),
-                    Option("russian", tr("Always Russian", "Всегда русский"), tr("Whatever language you write in, in chats and tasks.", "На каком бы языке вы ни писали, в чатах и задачах.")),
-                    Option("english", tr("Always English", "Всегда английский"), tr("Whatever language you write in, in chats and tasks.", "На каком бы языке вы ни писали, в чатах и задачах.")),
-                ] + (s.language == "claude" ? [ // means nothing to the others: only where it was picked before
-                    Option("claude", tr("As in Claude Code", "Как в Claude Code"), trc("For Claude, what's set for Claude Code on your Mac. The other agents choose for themselves.", "Для Claude то, что задано в Claude Code на Маке. Остальные агенты выбирают сами.")),
-                ] : []))
-                divider
-            }
-            if let at = s.compactAt { // a server from before had another setting here
-                choice(tr("Compact a project's chat", "Сжимать чат проекта"), id: "compactAt", \.compactAt, .compactAt, compactSizes(at))
-                divider
-            }
-            choice(tr("Work for another project", "Работа для другого проекта"), id: "otherProject", \.otherProject, .otherProject, [
-                Option("ask", tr("Ask me", "Спросить"), tr("The agent offers to move it to that project's chat before starting.", "Агент сначала предложит перенести её в чат того проекта.")),
-                Option("here", tr("Do it here", "Делать здесь"), tr("The agent does it in the chat where you asked.", "Агент сделает её в том чате, где попросили.")),
-            ])
-            if let on = s.workTasks {
-                divider
-                Toggle(isOn: Binding(get: { on }, set: { save(\.workTasks, .workTasks, $0) })) {
-                    texts(tr("Work becomes tasks", "Работа становится задачами"), tr("What you ask for in a project's chat is done as a task, in a session of its own. Off: right in the chat.", "То, о чём просите в чате проекта, делается задачей, в своей сессии. Если выключить: прямо в чате."))
-                }
-                .tint(Theme.accent.opacity(0.7))
-                .padding(.horizontal, 16).padding(.vertical, 12)
-                .accessibilityIdentifier("settings.workTasks")
-            }
-            divider
-            toggle(tr("Quick replies", "Быстрые ответы"), tr("Buttons with possible answers under an agent's questions.", "Кнопки с вариантами ответа под вопросами агента."), id: "quickReplies", \.quickReplies, .quickReplies)
         }
     }
 
@@ -178,21 +142,16 @@ struct SettingsSheet: View {
         }
     }
 
-    private func notifications(_ s: ServerSettings) -> some View {
+    /// That an agent waits, or that the work stopped, is always told; what's finished may be too much for some.
+    private func notifications(_ on: Bool) -> some View {
         section(tr("Notifications", "Уведомления")) {
-            toggle(tr("An agent needs you", "Агент ждёт вас"), tr("It asks something, or stopped unexpectedly.", "Он что-то спрашивает или неожиданно остановился."), id: "pushWaiting", \.pushWaiting, .pushWaiting)
-            divider
-            toggle(tr("Answers", "Ответы"), tr("The agent is done.", "Агент закончил."), id: "pushAnswers", \.pushAnswers, .pushAnswers)
-            divider
-            toggle(tr("A task is done", "Задача готова"), tr("Without a sound, with what came of it.", "Без звука, с тем, что получилось."), id: "pushTaskDone", \.pushTaskDone, .pushTaskDone)
-            divider
-            toggle(tr("A task needs you", "Задача ждёт вас"), tr("With its question. The other tasks go on meanwhile.", "С вопросом. Другие задачи пока идут дальше."), id: "pushTaskBlocked", \.pushTaskBlocked, .pushTaskBlocked)
-            divider
-            toggle(tr("The tasks stopped", "Задачи остановились"), tr("None of them can go on, and why.", "Ни одна не может идти дальше, и почему."), id: "pushTaskStop", \.pushTaskStop, .pushTaskStop)
-            if s.pushAnswers || s.pushWaiting || s.pushTaskDone || s.pushTaskBlocked || s.pushTaskStop {
-                divider
-                toggle(tr("Show the text", "Показывать текст"), tr("Off: only the chat's name on the lock screen.", "Если выключить: на экране блокировки только имя чата."), id: "pushText", \.pushText, .pushText)
+            Toggle(isOn: Binding(get: { on }, set: { save(\.pushDone, .pushDone, $0) })) {
+                texts(tr("When it's done", "Когда готово"), tr("An answer is ready, a task is done. Off: only when an agent waits for you or the work stopped.",
+                                                              "Ответ готов, задача сделана. Если выключить: только когда агент ждёт вас или работа остановилась."))
             }
+            .tint(Theme.accent.opacity(0.7))
+            .padding(.horizontal, 16).padding(.vertical, 12)
+            .accessibilityIdentifier("settings.pushDone")
         }
     }
 
@@ -309,16 +268,6 @@ struct SettingsSheet: View {
         init(_ value: V, _ name: String, _ note: String) { self.value = value; self.name = name; self.note = note }
     }
 
-    private func compactSizes(_ now: Int) -> [Option<Int?>] {
-        let usual = [100_000, 200_000, 400_000]
-        let sizes = usual.contains(now) || now == 0 ? usual : (usual + [now]).sorted()
-        return sizes.map { n in
-            Option(n, tr("From \(n / 1000)k tokens", "От \(n / 1000)k токенов"),
-                   tr("Once it's that long, the agent sums it up for itself between answers, while you aren't writing. All of it stays on the screen. Sooner with models that hold less.",
-                      "Когда чат дорастёт, агент между ответами сделает себе пересказ, пока вы не пишете. Вся переписка останется на экране. У моделей с меньшей памятью раньше."))
-        } + [Option(0, tr("Never", "Никогда"), tr("Only when you press Compact in the chat, or when the model has no room left.", "Только когда вы нажмёте «Сжать» в чате или когда у модели кончится место."))]
-    }
-
     private func section(_ title: String, @ViewBuilder _ rows: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(title).font(.ui(13.5, .medium)).foregroundStyle(Theme.muted).padding(.leading, 16)
@@ -341,11 +290,6 @@ struct SettingsSheet: View {
     }
 
     /// The setting, what the chosen value means under it, and the value, which opens the others.
-    private func choice<V: Hashable>(_ title: String, id: String, _ key: WritableKeyPath<ServerSettings, V>,
-                                     _ name: ServerSettings.CodingKeys, _ options: [Option<V>]) -> some View {
-        picker(title, id: id, now: store.settings?[keyPath: key], options) { save(key, name, $0) }
-    }
-
     private func picker<V: Hashable>(_ title: String, id: String, now: V?, _ options: [Option<V>], _ set: @escaping (V) -> Void) -> some View {
         let chosen = options.first { $0.value == now }
         return Menu {
@@ -376,16 +320,6 @@ struct SettingsSheet: View {
         .buttonStyle(.plain)
         .accessibilityLabel(title)
         .accessibilityValue(chosen?.name ?? "")
-        .accessibilityIdentifier("settings." + id)
-    }
-
-    private func toggle(_ title: String, _ note: String, id: String, _ key: WritableKeyPath<ServerSettings, Bool>,
-                        _ name: ServerSettings.CodingKeys) -> some View {
-        Toggle(isOn: Binding(get: { store.settings?[keyPath: key] ?? true }, set: { save(key, name, $0) })) {
-            texts(title, note)
-        }
-        .tint(Theme.accent.opacity(0.7))
-        .padding(.horizontal, 16).padding(.vertical, 12)
         .accessibilityIdentifier("settings." + id)
     }
 

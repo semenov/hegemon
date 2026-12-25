@@ -410,7 +410,6 @@ const agReadOnlyPrompt = "This task changes nothing in the project: its folder i
 // it's made: those it would keep for good, beside any later ones. So they can change at any time, and no
 // notes about changes are needed. Caller holds c.mu.
 func (c *Chat) agInstructions() string {
-	told := c.cxChoices()
 	parts := []string{agPrompt, secretsPrompt, c.foldersWords()}
 	if c.isRoom() {
 		parts[0] = agTaskPrompt
@@ -418,14 +417,12 @@ func (c *Chat) agInstructions() string {
 			parts = append(parts, agReadOnlyPrompt)
 		}
 	} else {
-		parts = append(parts, c.chatRules(told))
+		parts = append(parts, c.chatRules())
 	}
-	if !told.Plain && !c.isRoom() { // a task's messages have none, its rules say
+	if !c.isRoom() { // a task's messages have none, its rules say
 		parts = append(parts, repliesPrompt)
 	}
-	if told.Language != "" {
-		parts = append(parts, "Always respond in "+told.Language+".")
-	}
+	parts = append(parts, "Always respond in "+answersIn+".")
 	if rules, err := os.ReadFile(filepath.Join(homeDir, ".claude", "CLAUDE.md")); err == nil && len(rules) > 0 {
 		parts = append(parts, "The user's own instructions for all projects:\n\n"+string(rules))
 	}
@@ -503,7 +500,7 @@ func (c *Chat) agOpen() (*agProc, error) {
 			return fail(cantGoOn, err)
 		}
 		c.ag.told, c.ag.model, open = text, "", false
-		c.meta.PromptRev, c.meta.Told = promptRev, c.cxChoices()
+		c.meta.PromptRev, c.meta.Told = promptRev, cxTold
 		if err := p.call("session/set_mode", map[string]any{"sessionId": c.meta.Session, "modeId": "auto"}, nil); err != nil {
 			return fail(cantStart, err)
 		}

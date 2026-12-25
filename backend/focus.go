@@ -54,12 +54,8 @@ func focusNote(prompt string) string {
 
 // chatRules is what a project's chat, or Planning, is for, for the engines whose instructions follow the
 // settings: Codex at a thread's start, OpenCode and Antigravity at any time. Caller holds c.mu.
-func (c *Chat) chatRules(told choices) string {
-	s := c.placePrompt()
-	if told.Here {
-		s += "\n\n" + hereChoice
-	}
-	return strings.TrimSpace(s + c.tasksPart())
+func (c *Chat) chatRules() string {
+	return strings.TrimSpace(c.placePrompt() + c.tasksPart())
 }
 
 // changedWord tells OpenCode and Antigravity what changed in the settings since the session heard them: the
@@ -69,7 +65,7 @@ func (c *Chat) changedWord(session string, was choices) string {
 	if session == "" || session != c.meta.Session || c.isRoom() {
 		return ""
 	}
-	return c.cxNotes(was, c.meta.Told)
+	return c.cxNotes(was)
 }
 
 // movedWord tells of the folder's new place. Caller holds c.mu.

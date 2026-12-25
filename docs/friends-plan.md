@@ -26,7 +26,7 @@ from reading the code on Dec 24; the line numbers are of that day (commit 073aa5
 Two roles. A **computer** (a Mac or Linux) is the base: projects, chats, tasks and agents are there. A **screen** is what it's steered from (iPhone, iPad, Mac,
 later Android). A Mac can be both at once.
 
-- **Only the computer signs in by email.** At installation the person types an email and taps the link in the letter, on any device of theirs; the computer
+- **Only the computer signs in by email.** (Since Dec 25 it isn't asked at the installation, only in the settings or by `hegemon login`: `docs/first-launch.md`.) The person types an email and taps the link in the letter, on any device of theirs; the computer
   is in. The user: "the server is the base, so to speak". On Linux the same, in the terminal.
 - **The phone isn't asked for an email.** It's tied to a computer by a QR code or a short number the computer shows.
 - **Begun with the Mac**: installed, typed the email, it works; no phone is needed at all. Wants the phone too: points it at the code.

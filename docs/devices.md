@@ -5,7 +5,7 @@ the Mac app is tied by a QR code or digits, and is never asked for an email. The
 
 ## Signing the computer in
 
-- `hegemon login [email]`, `hegemon install` in a terminal, or Settings, Email in the app (`AccountSheet`). The computer asks the relay
+- Asked for nowhere by itself since hgm-vjbxzc (Dec 25): everything works without it. `hegemon login [email]`, or Settings, Email in the app (`AccountSheet`). The computer asks the relay
   (`POST /v1/computer/signin`, signed with the computer's own key: `hegemon-computer-v1`, `relay/push.go` `signedBody`), the relay sends a letter.
 - The link is `/signin#<token>`: after the `#`, so it's in no log. The page names the computer, shows four digits, the same as the computer does, and
   lets it in by a **button**: mail programs open links by themselves, and that alone must not sign anybody in. 15 minutes, once.

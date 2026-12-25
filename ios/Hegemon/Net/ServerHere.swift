@@ -21,13 +21,13 @@ final class ServerHere {
         let state: Life
         let version: String
         let built: Bool
-        let folder, log: String
+        let log: String
         let latest: String?
         let update: Bool
         let server: Server?
     }
 
-    enum Doing: Equatable { case restarting(String), updating(String), folder, log }
+    enum Doing: Equatable { case restarting(String), updating(String), log }
 
     private(set) var status: Status?
     /// Looked, and the program there is none or doesn't know `status`: `InstallHere.here` says what's known.
@@ -71,7 +71,7 @@ final class ServerHere {
         }.value
     }
 
-    private struct Line: Decodable, Sendable { let step, error, text, folder: String?; let kept: Int? }
+    private struct Line: Decodable, Sendable { let step, error, text: String? }
 
     /// Its last line that isn't a step.
     private nonisolated static func run(_ words: [String], step: @escaping @Sendable (String) -> Void = { _ in }) async -> (Line?, RunHere.Result) {
@@ -122,22 +122,6 @@ final class ServerHere {
             trouble = (f?.text ?? tr("The update didn't work.", "Обновить не получилось."), f?.detail ?? error.localizedDescription)
             await look()
         }
-    }
-
-    struct Refused: Error { let text: String }
-
-    /// Whether new projects could go there, and how many of those there are would stay where they lie.
-    func tryFolder(_ path: String) async throws -> (name: String, kept: Int) { try await folder(path, ["--check"]) }
-    func setFolder(_ path: String) async throws { _ = try await folder(path, []) }
-
-    private func folder(_ path: String, _ more: [String]) async throws -> (name: String, kept: Int) {
-        guard doing == nil else { throw Refused(text: tr("Something else is being done. Try again in a moment.", "Сейчас делается другое. Попробуйте чуть позже.")) }
-        doing = .folder
-        let (said, _) = await Self.run(["folder", path, "--json"] + more)
-        doing = nil
-        await look()
-        guard let name = said?.folder else { throw Refused(text: said?.text.map(ServerText.show) ?? tr("The folder couldn't be changed.", "Сменить папку не получилось.")) }
-        return (name, said?.kept ?? 0)
     }
 
     /// The log as it can be given to somebody: no names, paths, commands or messages in it.

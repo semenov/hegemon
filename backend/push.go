@@ -193,23 +193,23 @@ func setPushToken(pub []byte, kind, token, env, lang string) {
 
 // notifyStopped: the agent's program went away in the middle of an answer; short is msg without the details.
 // A task goes on by itself (autoLoop), and a compact the app began is nobody's answer.
-func (c *Chat) notifyStopped(msg, short string) {
+func (c *Chat) notifyStopped(msg string) {
 	if !c.isRoom() && c.compacting == nil && !c.newsVeiled() {
-		notifyIf(true, pushNote{Chat: c.meta.ID, Title: c.name(), TitleRu: c.nameRu(), Body: msg, BodyRu: russian(msg)}, short)
+		notifyIf(true, pushNote{Chat: c.meta.ID, Title: c.name(), TitleRu: c.nameRu(), Body: msg, BodyRu: russian(msg)})
 	}
 }
 
 func (c *Chat) notifyAnswer(turn *Item) {
 	if turn.Error == agDied {
-		c.notifyStopped(agDied, agDied)
+		c.notifyStopped(agDied)
 		return
 	}
-	body, short, asks := "", "The answer is ready", false
+	body, asks := "", turn.Error != ""
 	if turn.Error != "" {
-		body, short = "Error: "+turn.Error, "An error"
+		body = "Error: " + turn.Error
 	} else {
 		if _, replies := splitReplies(c.lastAnswer()); len(replies) > 0 && c.lastAnswerItem().Settled == "" {
-			short, asks = agentName(c.meta.Engine)+" has a question", true
+			asks = true
 		}
 		body = pushPreview(c.lastAnswer())
 		if body == "" {
@@ -224,21 +224,15 @@ func (c *Chat) notifyAnswer(turn *Item) {
 		t := time.Unix(turn.Until, 0)
 		body, ru = body+". It resets "+t.Format("Jan 2, 15:04"), ru+". Обновится "+ruMoment(t)
 	}
-	notifyIf(asks, pushNote{Chat: c.meta.ID, Title: c.name(), TitleRu: c.nameRu(), Body: body, BodyRu: ru}, short)
+	notifyIf(asks, pushNote{Chat: c.meta.ID, Title: c.name(), TitleRu: c.nameRu(), Body: body, BodyRu: ru})
 }
 
-// notifyIf sends what the settings let through. asks: the agent can't go on without the user (a
-// question, also one at the end of an answer, or it stopped); else it's an answer. short is said
-// instead of the text when the user wants none on the lock screen.
-func notifyIf(asks bool, n pushNote, short string) {
-	s := settings()
-	if !(asks && s.PushWaiting || !asks && s.PushAnswers) {
-		return
+// notifyIf: asks is that the agent can't go on without the user (a question, also one at the end of an answer, or it stopped),
+// else it's an answer, which the user may not want to be told of.
+func notifyIf(asks bool, n pushNote) {
+	if asks || settings().PushDone {
+		notify(n)
 	}
-	if !s.PushText {
-		n.Body, n.BodyRu = short, russian(short)
-	}
-	notify(n)
 }
 
 func notifyWaiting(c *Chat, it *Item) {
@@ -254,7 +248,7 @@ func notifyWaiting(c *Chat, it *Item) {
 		}
 	}
 	notifyIf(true, pushNote{Chat: c.meta.ID, Title: c.name(), TitleRu: c.nameRu(),
-		Body: "Waiting for you: " + body.en, BodyRu: "Ждёт вас: " + body.ru}, "Waiting for you")
+		Body: "Waiting for you: " + body.en, BodyRu: "Ждёт вас: " + body.ru})
 }
 
 // lastAnswer is the last text of the main conversation since the last user message.

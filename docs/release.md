@@ -17,7 +17,7 @@ curl -fsSL https://hegemon.semenov.ai/install | sh -s -- --json     # asks nothi
   downloaded program does the rest (`backend/setup.go`). No root: `~/.local/bin/hegemon`, or where the service's file says it is. Everything is in a function called on the last line, so a script cut off on the way does nothing.
 - **Run again it updates.** A server at work isn't stopped: it goes over to the new file by itself (`docs/restart.md`). The same version: nothing happens; with no service, it's registered again.
 - **One built from the sources** (no number stamped in, `hegemon version` says so) is refused, code `built`; `--replace` puts the released one over it.
-- In a terminal it goes on with the email and the code for a phone (the script itself is the shell's input, so questions go to `/dev/tty`). With no terminal it says which commands are next.
+- In a terminal it goes on with the code for a phone (the script itself is the shell's input, so questions go to `/dev/tty`). With no terminal it says which commands are next.
 - PATH for the service: in a terminal the shell's. The app has only the system's bare one, so with `--json` the user's shell is asked, as in a new window (`shellPath`, 10 s at most).
 
 ## For the app: `--json`
@@ -28,7 +28,7 @@ A line of JSON each: `{"step":"download"}`, `check`, `place` (only when the prog
 Or `{"error":"<code>","text":"<English>"}`, exit 1: `system` (too old, another processor), `root`, `network`, `damaged`, `write`, `built`, `login` (Linux, after su or sudo: the user's systemd doesn't run, nothing was put in place; `docs/linux.md`), `service`, `start` (it doesn't stay up), `other`.
 
 **The Mac app can run it** (checked in a Catalyst build of its own started by `open`): it's not in a sandbox; Catalyst has no `Process`, `posix_spawn` works. `InstallHere.run` (`ios/Hegemon/Net/InstallHere.swift`) does that and gives the steps; then
-`ThisMac.link()` ties the app, and the email is asked by `AccountSheet`. The first launch and the settings call it (`docs/first-launch.md`). `-installHere <address> -installLog <file>` runs it at a debug build's start.
+`ThisMac.link()` ties the app. The first launch and the settings call it (`docs/first-launch.md`). `-installHere <address> -installLog <file>` runs it at a debug build's start.
 An app in a sandbox (the App Store) couldn't: then only the command to copy.
 
 ## Updates (`backend/release.go`)

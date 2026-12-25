@@ -126,20 +126,11 @@ const antigravityRev = 17
 const antigravityTasksPrompt = "Google's Antigravity can do a task too. Only when the user asks for Antigravity or Gemini to do it: hegemon task add --antigravity, with the other options as usual."
 
 // ocTasksPrompt goes on from tasksOf for a chat on OpenCode or Antigravity.
-const ocTasksPrompt = "When a message has both work and a question, only the work goes into the task: look the question up and answer it here, in the same turn. The text of a task starts with the user's message about it copied word for word, every detail and remark in it, also what seems unimportant or odd: the session that does the task sees nothing else of this chat. What you found out goes after it." + ocWorkPrompt
-
-// ocWorkPrompt only holds while work becomes tasks: with that turned off Gemini read it and filed a task all the same (Dec 24).
-const ocWorkPrompt = " You may read the code here to answer or to write the task well, but never go on from that to the change itself, however small and clear it is: the moment you're about to edit a file or commit in this chat, add the task instead. The one exception is when the user says to do it right here, in the chat."
+const ocTasksPrompt = "When a message has both work and a question, only the work goes into the task: look the question up and answer it here, in the same turn. The text of a task starts with the user's message about it copied word for word, every detail and remark in it, also what seems unimportant or odd: the session that does the task sees nothing else of this chat. What you found out goes after it." +
+	" You may read the code here to answer or to write the task well, but never go on from that to the change itself, however small and clear it is: the moment you're about to edit a file or commit in this chat, add the task instead. The one exception is when the user says to do it right here, in the chat."
 
 // whoPrompt tells who does the tasks the chat adds, and how to have another do one.
 func (c *Chat) whoPrompt() string {
-	if !c.workIsTasks() {
-		return strings.Replace(c.whoDoes(), ocWorkPrompt, "", 1)
-	}
-	return c.whoDoes()
-}
-
-func (c *Chat) whoDoes() string {
 	h := c.hasNow()
 	return strings.TrimSpace(c.whichAgent(h) + "\n\n" + modelsWords(h))
 }

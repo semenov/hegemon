@@ -2,7 +2,7 @@ import XCTest
 
 /// A chat that compacted itself (backend/autocompact.go): it isn't folded, the last question keeps its buttons, the summary
 /// opens on a tap. TOWER_CHAT=<id> is a staged one (docs/testing.md); TOWER_SHOTS=<dir>, TOWER_RU=1.
-/// testReal: TOWER_CHAT is a real one with a question, about to compact itself (compact_at 20000): its reply is tapped in the
+/// testReal: TOWER_CHAT is a real one with a question, about to compact itself (TOWER_COMPACT_AT=20000): its reply is tapped in the
 /// middle and answered after.
 final class SelfCompact: XCTestCase {
     private let env = ProcessInfo.processInfo.environment

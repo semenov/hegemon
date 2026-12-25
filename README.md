@@ -31,11 +31,11 @@ On the computer, a Mac (macOS 13 or later) or Linux with systemd:
 curl -fsSL https://hegemon.semenov.ai/install | sh
 ```
 
-It asks for your email and shows a code for the phone; updates come by themselves (`docs/release.md`). From the sources (Go 1.27):
+It shows a code for the phone; updates come by themselves (`docs/release.md`). From the sources (Go 1.27):
 
 ```sh
 make install         # builds ~/.local/bin/hegemon, and tower as a link to it (a running service goes over to it by itself once idle)
-hegemon install      # runs `hegemon serve` now and at login (LaunchAgent), asks for your email and shows a code for the phone; log: ~/Library/Logs/hegemon.log
+hegemon install      # runs `hegemon serve` now and at login (LaunchAgent), shows a code for the phone; log: ~/Library/Logs/hegemon.log
 hegemon login        # signs this computer in by email: open the link in the letter on any device (`logout` signs it out)
 hegemon pair         # QR code, nine digits and a hegemon:// link for the app; the Mac app on this Mac connects by itself
 hegemon uninstall    # removes the service; asks about the chats, the projects stay
@@ -62,7 +62,7 @@ you; Claude gets a name, not the value. `hegemon secret` lists them and runs com
 
 Each chat keeps to its project: asked for work that belongs to another one, Claude offers to move it to
 that project's chat (`hegemon handoff`), once you agree. A chat that has grown long compacts itself between answers
-(from 200k tokens, or as set in the settings); all of it stays on the screen.
+(from 200k tokens); all of it stays on the screen.
 
 Work asked for in a project's chat becomes tasks (`hegemon task`): each is done in a conversation of its own, one after
 another, while the chat stays free to talk in. Say in the chat "I want this in parallel", and two or three go at once, each

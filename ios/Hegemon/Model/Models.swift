@@ -572,56 +572,6 @@ struct Project: Codable, Identifiable, Equatable, Sendable {
     var active: Date? { [modified, lastChat, since].compactMap { $0 }.max() }
 }
 
-/// A folder an agent worked in, offered as a project.
-struct Place: Codable, Identifiable, Equatable, Sendable {
-    var name: String
-    var path: String
-    var agents: [String]?
-    var last: Date?
-    var git: Bool?
-    /// Connecting it brings macOS's question.
-    var guarded: Bool?
-    var id: String { path }
-    var by: String { (agents ?? []).compactMap { Engine(by: $0)?.name }.joined(separator: ", ") }
-}
-
-/// What folders are in a folder of the computer's.
-struct FolderList: Codable, Equatable, Sendable {
-    struct Entry: Codable, Identifiable, Equatable, Sendable {
-        var name: String
-        var path: String
-        var git: Bool?
-        /// It's that project already.
-        var project: String?
-        var guarded: Bool?
-        /// The folder for new projects: all in it are on the list.
-        var root: Bool?
-        var id: String { path }
-    }
-    var path: String
-    /// Why it can't be a project itself.
-    var why: String?
-    var project: String?
-    /// It lies in that project's folder; those projects lie in it.
-    var inside: String?
-    var holds: [String]?
-    var guarded: Bool?
-    var asking: Bool?
-    var folders: [Entry]
-    var more: Int?
-    var name: String { path == "/" ? "/" : (path as NSString).lastPathComponent }
-}
-
-/// A folder made a project.
-struct Connected: Codable, Equatable, Sendable {
-    var name: String
-    var path: String
-    var already: Bool?
-    /// It lies in that project's folder; those projects lie in it.
-    var inside: String?
-    var holds: [String]?
-}
-
 /// A chat's folder, for the delete confirmation (archive.go on the Mac).
 struct FolderInfo: Codable, Equatable, Sendable {
     var path: String
@@ -816,43 +766,19 @@ struct StartsOn: Codable, Equatable, Sendable {
 /// The settings kept on the Mac, the same for every device (settings.go there says what each does).
 /// What's missing or unknown takes its default: the list they come with must not fail over them.
 struct ServerSettings: Codable, Equatable, Sendable {
-    var compactAt: Int?        // tokens, 0 is never; nil from a server before Dec 24
-    var otherProject = "ask"   // ask | here
-    var workTasks: Bool?       // nil from a server before Dec 24
-    var quickReplies = true
-    var language: String?      // user | russian | english | claude; nil from a server before Dec 24
     var model = ""             // for new chats, of any agent; "" is Claude Code's default
     var effort: String?        // how hard it thinks there; nil from a server before Dec 25
-    var pushAnswers = true
-    var pushWaiting = true
-    var pushText = true
-    var pushTaskDone = true
-    var pushTaskBlocked = true
-    var pushTaskStop = true
+    var pushDone: Bool?        // told of what's finished too; nil from a server before Dec 26
 
-    enum CodingKeys: String, CodingKey {
-        case compactAt = "compact_at", otherProject = "other_project", workTasks = "work_tasks"
-        case quickReplies = "quick_replies", language, model, effort, pushAnswers = "push_answers", pushWaiting = "push_waiting", pushText = "push_text"
-        case pushTaskDone = "push_task_done", pushTaskBlocked = "push_task_blocked", pushTaskStop = "push_task_stop"
-    }
+    enum CodingKeys: String, CodingKey { case model, effort, pushDone = "push_done" }
 
     init() {}
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         func get<T: Decodable>(_ k: CodingKeys, _ d: T) -> T { (try? c.decodeIfPresent(T.self, forKey: k)) ?? d }
-        compactAt = get(.compactAt, compactAt)
-        otherProject = get(.otherProject, otherProject)
-        workTasks = get(.workTasks, workTasks)
-        quickReplies = get(.quickReplies, quickReplies)
-        language = get(.language, language)
         model = get(.model, model)
         effort = get(.effort, effort)
-        pushAnswers = get(.pushAnswers, pushAnswers)
-        pushWaiting = get(.pushWaiting, pushWaiting)
-        pushText = get(.pushText, pushText)
-        pushTaskDone = get(.pushTaskDone, pushTaskDone)
-        pushTaskBlocked = get(.pushTaskBlocked, pushTaskBlocked)
-        pushTaskStop = get(.pushTaskStop, pushTaskStop)
+        pushDone = get(.pushDone, pushDone)
     }
 }
 

@@ -3,12 +3,14 @@ package main
 import (
 	"fmt"
 	"log"
+	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 )
 
-// A project's chat compacts itself once it has grown to the size in the settings (the user, Dec 24: "yes, compact
+// A project's chat compacts itself once it has grown to compactAt (the user, Dec 24: "yes, compact
 // from 200 thousand"). It took the place of the offer of a new session for a new task, from before there were tasks.
 //
 //   - Between answers only: the answer is over and nobody has written for a while (compactQuiet); while something of
@@ -50,11 +52,20 @@ type heldMessage struct {
 // compactPrompt goes with Claude's /compact; the others take no words of ours, and have compactNote alone.
 const compactPrompt = `The app does this by itself between two answers, and the user goes on as if nothing had happened. So keep, in the user's language and as exactly as it was said: every question to the user that's still open, with the answers offered; every decision and agreement, with why, and what was turned down; the user's standing requests and preferences; the tasks talked about, by their keys (abc-123456) and how they stand; names, paths, links, numbers and commands that may be needed again; what was promised and not done yet. Leave out how the finished work went.`
 
-// compactFrom is how long the chat may grow, 0 for as long as it likes: the setting, or less where the model holds
+// compactAt: a project's chat is compacted by itself from so many tokens (the user, Dec 24: "yes, compact from 200 thousand").
+// TOWER_COMPACT_AT is for a scratch server, to have it soon.
+var compactAt = func() int {
+	if n, err := strconv.Atoi(os.Getenv("TOWER_COMPACT_AT")); err == nil {
+		return n
+	}
+	return 200_000
+}()
+
+// compactFrom is how long the chat may grow: that, or less where the model holds
 // less. By then the agent itself hasn't begun to compact yet, which it would do in the middle of an answer.
 // Caller holds c.mu.
 func (c *Chat) compactFrom() int {
-	from := settings().CompactAt
+	from := compactAt
 	window := c.meta.ContextWindow
 	if window == 0 {
 		window = knownWindow(c.meta.ModelID)
@@ -77,7 +88,7 @@ func (c *Chat) compactIfDue() {
 		return
 	}
 	from, tokens := c.compactFrom(), c.meta.ContextTokens
-	if c.deleted || c.isRoom() || from == 0 || tokens < from || c.meta.NextCompact < 0 || tokens < c.meta.NextCompact {
+	if c.deleted || c.isRoom() || tokens < from || c.meta.NextCompact < 0 || tokens < c.meta.NextCompact {
 		c.compactDue = time.Time{}
 		return
 	}

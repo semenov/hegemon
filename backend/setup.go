@@ -22,7 +22,7 @@ import (
 )
 
 // `hegemon setup` is the second half of the one command that installs Hegemon (relay/install.sh downloads and checks, then runs it
-// from the downloaded file): it puts the program in place, has the service run, and goes on with the email and the code. Run again it
+// from the downloaded file): it puts the program in place, has the service run, and goes on with the code. Run again it
 // updates. With --json it asks nothing and prints a line of JSON for each step, for the app (docs/release.md).
 
 // setupError carries a word a program can go by; the words are in docs/release.md.
@@ -161,7 +161,8 @@ func setup(say setupSay, replace bool) error {
 	return firstSteps(path)
 }
 
-// firstSteps is for the first time: whose computer it is, then the first device. Asks only in a terminal.
+// firstSteps is for the first time: the first device. The email isn't asked for, everything works without it (the user, Dec 25:
+// "started it and off we go"): `hegemon login`, or Settings, Email.
 func firstSteps(path string) error {
 	name := path
 	if p, err := exec.LookPath("hegemon"); err == nil {
@@ -170,23 +171,10 @@ func firstSteps(path string) error {
 		}
 	}
 	if !term.IsTerminal(int(os.Stdin.Fd())) {
-		var next []string
-		if !signedIn() {
-			next = append(next, name+" login")
-		}
 		if len(loadDevices()) == 0 {
-			next = append(next, name+" pair")
-		}
-		if len(next) > 0 {
-			fmt.Println("\nNext, in a terminal: " + strings.Join(next, ", then "))
+			fmt.Println("\nNext, in a terminal: " + name + " pair")
 		}
 		return nil
-	}
-	if a, _ := refreshAccount(); a.Mail == "" {
-		fmt.Println("\nSign this " + computer + " in, so that it's clear whose it is.")
-		if err := cmdLogin(nil); err != nil {
-			fmt.Printf("Not signed in: %v. Later: %s login\n", err, name)
-		}
 	}
 	if len(loadDevices()) == 0 {
 		if err := cmdPair(false); err != nil {

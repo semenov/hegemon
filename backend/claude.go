@@ -26,9 +26,7 @@ type claudeProc struct {
 	stderr  *tailBuffer
 	nextReq int
 	// What Claude has spent so far: its results carry this running total, not the turn's own.
-	spent float64
-	// The language it was told to write in (languageOf).
-	language string
+	spent    float64
 	readOnly bool    // started so that it can't write to the project (lanes.go)
 	copy     int     // started in this copy of the project (copies.go)
 	heard    *having // what its system prompt speaks of (has.go): what a session begun or compacted in it knows
@@ -125,8 +123,7 @@ func (c *Chat) ensureProc() error {
 	if c.meta.Effort != "" {
 		args = append(args, "--effort", c.meta.Effort)
 	}
-	language := languageOf(settings())
-	if s := claudeSettings(language); s != "" {
+	if s := claudeSettings(answersIn); s != "" {
 		args = append(args, "--settings", s)
 	}
 	// Files sent from the phone are saved there (files.go): Claude may read them.
@@ -160,7 +157,7 @@ func (c *Chat) ensureProc() error {
 	if err != nil {
 		return err
 	}
-	p := &claudeProc{cmd: cmd, stdin: stdin, done: make(chan struct{}), stderr: &tailBuffer{}, language: language, readOnly: c.meta.ReadOnly, copy: c.meta.Copy, heard: &heard}
+	p := &claudeProc{cmd: cmd, stdin: stdin, done: make(chan struct{}), stderr: &tailBuffer{}, readOnly: c.meta.ReadOnly, copy: c.meta.Copy, heard: &heard}
 	cmd.Stderr = p.stderr
 	if err := cmd.Start(); err != nil {
 		return fmt.Errorf("couldn't start claude: %v", err)
@@ -215,7 +212,7 @@ func (c *Chat) procExited(p *claudeProc, err error) {
 		}
 		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: msg, State: "error"})
 		if wasBusy {
-			c.notifyStopped(msg, "Claude stopped unexpectedly")
+			c.notifyStopped(msg)
 			c.roomBroke(msg)
 		}
 	} else if wasBusy {

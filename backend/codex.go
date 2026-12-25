@@ -339,7 +339,7 @@ func (s *cxServer) lost() {
 				c.finishOpenItems("interrupted")
 				c.markSent(len(c.queued))
 				c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "Codex stopped unexpectedly", State: "error"})
-				c.notifyStopped("Codex stopped unexpectedly", "Codex stopped unexpectedly")
+				c.notifyStopped("Codex stopped unexpectedly")
 				c.state.TurnStart = nil
 				c.setStatus("idle", "")
 				c.emitState()
@@ -425,20 +425,15 @@ const cxAccessNote = "<hegemon-note>\nA change in the app, from now on, instead 
 
 // cxInstructions are the thread's own instructions. Codex keeps a thread's first ones, also after a
 // resume or a compact; later changes go as notes with a message (cxNotes).
-func (c *Chat) cxInstructions(told choices) string {
+func (c *Chat) cxInstructions() string {
 	parts := []string{cxPrompt, secretsPrompt, c.foldersWords()}
 	if c.isRoom() {
 		parts[0] = cxTaskPrompt
 	}
 	if !c.isRoom() { // a task's rules come with it
-		parts = append(parts, c.chatRules(told))
+		parts = append(parts, c.chatRules())
 	}
-	if !told.Plain {
-		parts = append(parts, repliesPrompt)
-	}
-	if told.Language != "" {
-		parts = append(parts, "Always respond in "+told.Language+".")
-	}
+	parts = append(parts, repliesPrompt, "Always respond in "+answersIn+".")
 	// The user's rules for every project are Claude's file; Codex has its own, where there is one.
 	if _, err := os.Stat(filepath.Join(codexHome(), "AGENTS.md")); err != nil {
 		if rules, err := os.ReadFile(filepath.Join(homeDir, ".claude", "CLAUDE.md")); err == nil && len(rules) > 0 {
@@ -450,46 +445,29 @@ func (c *Chat) cxInstructions(told choices) string {
 
 func codexHome() string { return envOr("CODEX_HOME", filepath.Join(homeDir, ".codex")) }
 
-// cxChoices are the settings a chat on another engine than Claude is told of.
-// Caller holds c.mu.
-func (c *Chat) cxChoices() choices {
-	return choices{Here: c.choices().Here, Plain: c.choices().Plain, Work: c.choices().Work, Language: languageOf(settings())}
-}
+// cxTold is what a session on another agent than Claude has been told once it has our instructions.
+var cxTold = choices{Language: answersIn}
 
-func (c *Chat) cxNotes(told, now choices) string {
+// cxNotes takes back what a session from before was told of settings that are gone. Whole: it may not have heard the rules
+// at all. Caller holds c.mu.
+func (c *Chat) cxNotes(told choices) string {
 	var out []string
-	if told.Here != now.Here {
-		if now.Here {
-			out = append(out, hereChoice)
-		} else {
-			out = append(out, "Work that belongs to another project: offer to move it to that project's chat before you start on it, as you were told at first.")
-		}
+	if told.Here {
+		out = append(out, "Work that belongs to another project: offer to move it to that project's chat before you start on it, as you were told at first.")
 	}
-	if told.Plain != now.Plain {
-		if now.Plain {
-			out = append(out, "Quick replies are off: don't end messages with the list of possible replies (the items with an arrow). Ask in plain text.")
-		} else {
-			out = append(out, repliesPrompt)
-		}
+	if told.Plain {
+		out = append(out, repliesPrompt)
 	}
-	if told.Work != now.Work {
-		if now.Work {
-			out = append(out, "Work the user asks for in this chat: do it here yourself from now on, whatever you were told before. Add a task only when they ask to put something aside or make a task of it.")
-		} else { // whole: a thread begun with the setting off hasn't heard it
-			out = append(out, strings.TrimSpace(c.tasksPart()))
-		}
+	if told.Work {
+		out = append(out, strings.TrimSpace(c.tasksPart()))
 	}
-	if told.Language != now.Language {
-		if now.Language == "" {
-			out = append(out, "No language is set for your answers any more.")
-		} else {
-			out = append(out, "From now on, always respond in "+now.Language+".")
-		}
+	if told.Language != answersIn {
+		out = append(out, "From now on, always respond in "+answersIn+".")
 	}
 	if len(out) == 0 {
 		return ""
 	}
-	return "<hegemon-note>\nThe user changed settings in the app (don't mention this note):\n\n" + strings.Join(out, "\n\n") + "\n</hegemon-note>"
+	return "<hegemon-note>\nChanged in the app, from now on (don't mention this note):\n\n" + strings.Join(out, "\n\n") + "\n</hegemon-note>"
 }
 
 // cxThread is how the chat's thread works: where, and what it may do without asking.
@@ -547,13 +525,12 @@ func (c *Chat) cxOpen() (*cxServer, error) {
 		}
 	}
 	if c.meta.Session == "" {
-		told := c.cxChoices()
-		p["developerInstructions"] = c.cxInstructions(told)
+		p["developerInstructions"] = c.cxInstructions()
 		if err := s.call("thread/start", p, &r); err != nil || r.Thread.ID == "" {
 			return nil, fmt.Errorf("Couldn't start the Codex session: %v", err)
 		}
-		c.meta.Session, c.meta.Told, c.meta.PromptRev, c.meta.TasksTold = r.Thread.ID, told, promptRev, ""
-		c.meta.ThreadTold, c.meta.ThreadRev = told, promptRev
+		c.meta.Session, c.meta.Told, c.meta.PromptRev, c.meta.TasksTold = r.Thread.ID, cxTold, promptRev, ""
+		c.meta.ThreadTold, c.meta.ThreadRev = cxTold, promptRev
 		heard := c.hasNow()
 		c.meta.Heard, c.meta.ThreadHeard = &heard, &heard
 	}
@@ -677,10 +654,10 @@ func (c *Chat) cxSend(itemID string, in messageIn, paths []string) (int, any) {
 	if c.tellLinks() {
 		input = append(input, cxText(c.linksNews()))
 	}
-	was, told := c.meta.Told, c.cxChoices()
+	was := c.meta.Told
 	if tasks := strings.TrimSpace(c.tasksPart()); tasks != "" && !c.isRoom() && c.meta.PromptRev < cxTasksRev {
 		input = append(input, cxText(focusNote(tasks)))
-		was.Work = told.Work // it's in what was just said
+		was.Work = false // it's in what was just said
 	} else {
 		for _, n := range c.taskNotes() {
 			input = append(input, cxText(n))
@@ -689,7 +666,7 @@ func (c *Chat) cxSend(itemID string, in messageIn, paths []string) (int, any) {
 	if note := c.hasNote(); note != "" {
 		input = append(input, cxText(note))
 	}
-	if note := c.cxNotes(was, told); note != "" {
+	if note := c.cxNotes(was); note != "" {
 		input = append(input, cxText(note))
 	}
 	note, tasksTold := c.tasksNote()
@@ -714,7 +691,7 @@ func (c *Chat) cxSend(itemID string, in messageIn, paths []string) (int, any) {
 		}
 		return 500, errBody("couldn't reach Codex: " + err.Error())
 	}
-	c.meta.Handoff, c.meta.AfterCompact, c.meta.MovedFrom, c.meta.Told, c.meta.Started, c.meta.PromptRev = "", "", "", told, true, promptRev
+	c.meta.Handoff, c.meta.AfterCompact, c.meta.MovedFrom, c.meta.Told, c.meta.Started, c.meta.PromptRev = "", "", "", cxTold, true, promptRev
 	c.meta.TasksTold, c.meta.Heard = tasksTold, c.hears()
 	c.meta.Updated = time.Now()
 	c.lastUse = time.Now()

@@ -86,19 +86,16 @@ const ocTaskPrompt = `You work in Hegemon on the user's tasks while they are awa
 // ocInstructions is what the chat's session is told beside OpenCode's own prompt and the CLAUDE.md files,
 // which it reads itself. Caller holds c.mu.
 func (c *Chat) ocInstructions() string {
-	told := c.cxChoices()
 	parts := []string{ocPrompt, secretsPrompt, c.foldersWords()}
 	if c.isRoom() {
 		parts[0] = ocTaskPrompt
 	} else {
-		parts = append(parts, c.chatRules(told))
+		parts = append(parts, c.chatRules())
 	}
-	if !told.Plain && !c.isRoom() { // a task's messages have none, its rules say
+	if !c.isRoom() { // a task's messages have none, its rules say
 		parts = append(parts, repliesPrompt)
 	}
-	if told.Language != "" {
-		parts = append(parts, "Always respond in "+told.Language+".")
-	}
+	parts = append(parts, "Always respond in "+answersIn+".")
 	return paragraphs(parts...)
 }
 
@@ -217,7 +214,7 @@ func (c *Chat) ocOpen() (*ocServer, error) {
 			return fail(fmt.Errorf("Couldn't start the OpenCode session: %v", err))
 		}
 		c.oc.told = text
-		c.meta.PromptRev, c.meta.Told = promptRev, c.cxChoices()
+		c.meta.PromptRev, c.meta.Told = promptRev, cxTold
 	}
 	return s, nil
 }
@@ -340,7 +337,7 @@ func (c *Chat) taskReminder(task string) string {
 	if w != nil && w.Dir != "" {
 		text += "\n\n" + w.note()
 	}
-	return text + after(matterNote(t)) + "\n\nIts rules, whole:\n\n" + inLanguage(rulesFor(t, w, own), settings()) + after(more)
+	return text + after(matterNote(t)) + "\n\nIts rules, whole:\n\n" + rulesFor(t, w, own) + after(more)
 }
 
 // ocForget takes them out again: the next message brings its own. Caller holds c.mu.

@@ -60,11 +60,11 @@
   The snapshot starts at the last compact too (the tower chat: 35 KB instead of 930 KB
   compressed), with `earlier`, the messages left on the Mac; the row fetches them,
   `GET /api/chats/:id/earlier?before=<item>`, as much as fits a frame.
-- **A chat compacts itself** (`backend/autocompact.go`, setting `compact_at`; hgm-5ymbh7, Dec 24): a project's chat and Planning, on all four agents; not the tasks' own sessions.
+- **A chat compacts itself** (`backend/autocompact.go`, from `compactAt`, 200 thousand tokens; hgm-5ymbh7, Dec 24): a project's chat and Planning, on all four agents; not the tasks' own sessions.
   - When: an answer has ended (`turnOver` sets `compactDue`), and for 2 minutes nobody wrote, dictated or opened the chat; 15 minutes if something runs in the background (a dev
     server mustn't hold it up for good, and a build's end is worth waiting for); no card waits. So old long chats aren't touched after an update, only once somebody writes there.
-  - From: the setting, but at most 70% of the model's window (`compactFrom`): the agents compact by themselves nearer to its end, in the middle of an answer.
-  - Not when the limit is used up or the agent signed out. Not again and again: after one the chat has to grow by half of the setting over what was left (`meta.next_compact`, -1 until
+  - From: that, but at most 70% of the model's window (`compactFrom`): the agents compact by themselves nearer to its end, in the middle of an answer.
+  - Not when the limit is used up or the agent signed out. Not again and again: after one the chat has to grow by half of that over what was left (`meta.next_compact`, -1 until
     the next answer tells the size: what Claude reports after a compact is without its own 30k), after a failure by an eighth. Codex keeps the user's messages whole through a compact, so little may go there.
   - **What the user sends meanwhile is held by our server** (`heldBack`, `hold`, `sayHeld`) and goes to the agent after it, in order.
     A restart or a switch of the agent in the middle takes the held ones along (`underWay`); the compact itself isn't taken up. One that lasts over 10 minutes is ended.
@@ -72,7 +72,6 @@
     the next message is often a reply to its question, and the path of `conversation.md` with everything.
   - In the app the chat isn't folded there (`Item.auto`): a line "Compacted" with the summary on a tap; the question above keeps its buttons, during it too (`state.compacting`). `snapshotFrom`: a phone
     gets 150 items above the last such compact, the rest by "Earlier conversation". Its turn is "quiet": no footer, push, unread mark or move up the list; an error goes to the log only.
-  - With "Work becomes tasks" off it's the same: between answers, and what works in the background is waited for.
   - `TestCompact*`, `TestNoFreshTold`; `TestCompactLive` (`docs/testing.md`) with the real agents.
 - Models (`backend/models.go`; the user asked): the list is Claude Code's own, from its answer to
   `initialize` on stream-json (as the Agent SDK's supportedModels(); no model call), asked at
@@ -214,7 +213,7 @@ codex-cli 0.153.4, the tasks with 0.180.0, which the chats pass on too.
   Codex calls the feature "under development" (0.180.0): if the cards stop coming after an update, look there first (`TOWER_PARITY=codex TOWER_PARITY_ONLY=question`).
 - **What a chat's place is** (`placePrompt`: work for another project and `hegemon handoff`, what Planning is for) Codex, OpenCode and
   Antigravity are told since hgm-u5tgxu (`chatRules`); a thread from before gets it once as a note (`placeRev`). A turn's end goes
-  through `turnOver` on all. A change in the settings is said to OpenCode and Antigravity in words too (`changedWord`): with the new instructions alone DeepSeek went on with quick replies after they were turned off.
+  through `turnOver` on all. What a session was told otherwise before is taken back in words too (`changedWord`): with the new instructions alone DeepSeek went on as before.
 - **The server went down with a Codex chat** whose turn failed with "load workspace requirements": the chat lets the app-server go there, and the limits were then asked of nothing (Dec 24, seen in `TestParity`; `TestCodexTurnEndsWithoutServer`).
 - MCP forms and links are declined. The compact's summary isn't on the Mac with the real model (OpenAI
   encrypts it): the card says so, and a handoff then takes the messages from before that compact too.
@@ -324,12 +323,11 @@ The user asked for them on Dec 24. Who does a task when nobody is named is in "W
 
 - **Who does them**: Codex, on the chat's own model, what its tasks find on the way too; `--claude` for Claude, `--after` as the one
   it continues. It goes by the engine the chat is on now; each switch starts a session with that engine's rules (`cxTasksPrompt` or `codexTasksPrompt`).
-- The setting "Work becomes tasks" off: a new thread gets rules of its own (`tasksPrompt`: work is done in the chat, a task when asked); one that goes on gets a note, and the whole rules when it's on again (`cxNotes`).
 - How the tasks stand (`tasksNote`) goes with its messages as with Claude's; before, it didn't.
 - Threads from before get the rules once with the next message (`cxTasksRev`). **After a compact all notes are said again**: Codex keeps a thread's
   instructions, but a note may not be in the summary. `meta.ThreadRev` and `ThreadTold` are what the thread began with; `PromptRev` and `Told` go back to them.
 - Checked with the real model (GPT-5.6 Luna): work and a question in one message, a question about a finished task, a task for Claude, one not to be
-  started yet, the setting off. At first it put the question into the task too, hence the sentence on that in `cxTasksPrompt`.
+  started yet. At first it put the question into the task too, hence the sentence on that in `cxTasksPrompt`.
 - `TestCodexChatTasks` (no Codex needed); `TestCodex` checks what goes with which message.
 
 ### Tasks on OpenCode

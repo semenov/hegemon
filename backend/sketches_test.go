@@ -129,7 +129,7 @@ func TestSketchStillRunning(t *testing.T) {
 	p := startSleeper(t, c.meta.ID)
 	waitFor(t, "the process", func() bool { return chatsRunning()[c.meta.ID] })
 	moveSketches()
-	if !c.meta.Idea || !isFolder(c.projectDir()) || !c.workIsTasks() {
+	if !c.meta.Idea || !isFolder(c.projectDir()) {
 		t.Fatalf("moved from under it: %+v", c.meta)
 	}
 	p()

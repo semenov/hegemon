@@ -100,8 +100,8 @@ func TestRussianComplete(t *testing.T) {
 					text(n.Args[2])
 				case name == "setStatus" && len(n.Args) == 2:
 					text(n.Args[1])
-				case name == "notifyIf":
-					text(n.Args[2])
+				case name == "notifyStopped":
+					text(n.Args[0])
 				case name == "one" && len(n.Args) == 2:
 					title(n.Args[1])
 				case name == "with" && len(n.Args) == 4:

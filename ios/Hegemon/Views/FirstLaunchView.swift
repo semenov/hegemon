@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The first launch (Model/FirstLaunch.swift). On the Mac it begins with where the agents work; the iPhone and the iPad can't run
-/// them, so there it's at once how to connect a computer. Then what agents that one has.
+/// them, so there it's at once how to connect a computer. Then an agent, if none is ready there.
 struct FirstLaunchView: View {
     @Environment(AppStore.self) private var store
     var link: PairLink?
@@ -11,12 +11,10 @@ struct FirstLaunchView: View {
         Group {
             switch flow.page {
             case .agents: AgentsPage()
-            case .folders: FoldersPage()
             #if targetEnvironment(macCatalyst)
             case .choose:
                 if link != nil { PairView(link: link) } else { ChoosePage() }
             case .here: HerePage()
-            case .email: EmailPage()
             case .other: PairView(link: link, back: { withAnimation(.snappy) { flow.page = .choose } })
             #else
             default: PairView(link: link)
@@ -63,50 +61,62 @@ struct LaunchBack: View {
     }
 }
 
-/// Goes on: bright once the page's own thing is done, quiet while it only puts it off.
-private struct NextButton: ButtonStyle {
-    let loud: Bool
-    func makeBody(configuration: Configuration) -> some View {
-        if loud { AmberButton().makeBody(configuration: configuration) } else { QuietButton().makeBody(configuration: configuration) }
-    }
-}
-
-/// The agents on the computer just tied, with what to do where one is missing.
+/// The computer is tied: is there an agent to work? If so the app begins at once, and this is seen only for a moment. If not, one is set up
+/// here, and the app begins by itself after that.
 private struct AgentsPage: View {
     @Environment(AppStore.self) private var store
-
     @State private var connecting: Engine?
+    @State private var looked = false
+
+    private var noGit: Bool {
+        #if targetEnvironment(macCatalyst)
+        FirstLaunch.shared.noGit
+        #else
+        false
+        #endif
+    }
+    private var begins: Bool { store.anyAgentReady && !noGit && connecting == nil }
 
     var body: some View {
         let ready = store.anyAgentReady
         LaunchPage(width: 620) {
-            #if targetEnvironment(macCatalyst)
-            if FirstLaunch.shared.noGit {
-                Text(LocalizedStringKey(tr("There's no git on this Mac, and the agents work with it. To install it run `xcode-select --install` in Terminal.",
-                                           "На этом Маке нет git, а агенты работают с ним. Чтобы его поставить, выполните в Терминале `xcode-select --install`.")))
-                    .font(.ui(15)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
-                    .padding(16).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Theme.surface, in: .rect(cornerRadius: 18, style: .continuous))
+            if !looked && !ready || begins {
+                VStack(spacing: 18) {
+                    Beacon(mode: .working, size: 16)
+                    Text(tr("Looking what agents are there", "Смотрю, какие там есть агенты")).font(.ui(17)).foregroundStyle(Theme.muted)
+                }
+                .frame(maxWidth: .infinity)
+            } else {
+                if noGit {
+                    Text(LocalizedStringKey(tr("There's no git on this Mac, and the agents work with it. To install it run `xcode-select --install` in Terminal.",
+                                               "На этом Маке нет git, а агенты работают с ним. Чтобы его поставить, выполните в Терминале `xcode-select --install`.")))
+                        .font(.ui(15)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+                        .padding(16).frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Theme.surface, in: .rect(cornerRadius: 18, style: .continuous))
+                }
+                // By what one pays for, not by the agents' names (the user, Dec 25). A server from before can't set them up: only how.
+                if !ready { if store.setsUpAgents { PickSubscription(chosen: $connecting) } else { AgentsList() } }
+                Group {
+                    if ready { done(tr("Start", "Начать")).buttonStyle(AmberButton()) } else { done(tr("Later", "Позже")).buttonStyle(QuietButton()) }
+                }
+                .accessibilityIdentifier("launch.done")
             }
-            #endif
-            // Nothing works yet: by what one pays for, not by the agents' names (the user, Dec 25).
-            if store.setsUpAgents && !ready { PickSubscription(chosen: $connecting) } else { AgentsList() }
-            #if targetEnvironment(macCatalyst)
-            VoiceProgress()
-            #endif
-            Button { Haptics.tap(); FirstLaunch.shared.afterAgents() } label: {
-                Text(ready ? FirstLaunch.shared.offer.isEmpty ? tr("Done", "Готово") : tr("Next", "Дальше") : tr("Later", "Позже")).frame(maxWidth: .infinity)
-            }
-            .buttonStyle(NextButton(loud: ready))
-            .accessibilityIdentifier("launch.done")
         }
-        .task { await FirstLaunch.shared.look(store) }
+        .task {
+            for _ in 0..<40 where !store.agentsKnown { try? await Task.sleep(for: .seconds(0.25)) } // the list says it; what it doesn't know, the page asks
+            withAnimation(.snappy) { looked = true }
+        }
+        .onChange(of: begins, initial: true) { if begins { FirstLaunch.shared.end() } }
         .connects($connecting, store)
+    }
+
+    private func done(_ s: String) -> some View {
+        Button { Haptics.tap(); FirstLaunch.shared.end() } label: { Text(s).frame(maxWidth: .infinity) }
     }
 }
 
 #if targetEnvironment(macCatalyst)
-/// Two cards: this Mac, or another computer. Nothing is started before the choice. A server that's here already ties the app by itself.
+/// One button puts the server on this Mac; under it, a way to another computer. Nothing is started before the press. A server that's here already ties the app by itself.
 private struct ChoosePage: View {
     @Environment(AppStore.self) private var store
     @State private var flow = FirstLaunch.shared
@@ -116,10 +126,10 @@ private struct ChoosePage: View {
     var body: some View {
         GeometryReader { g in
             ScrollView {
-                VStack(spacing: 34) {
-                    if asked { choice(wide: g.size.width > 880) } else { ProgressView().tint(Theme.accent) }
+                VStack(spacing: 16) {
+                    if asked { choice } else { ProgressView().tint(Theme.accent) }
                 }
-                .frame(maxWidth: 1060)
+                .frame(maxWidth: 460)
                 .padding(36)
                 .frame(maxWidth: .infinity, minHeight: g.size.height)
             }
@@ -127,10 +137,9 @@ private struct ChoosePage: View {
         }
         .task {
             #if DEBUG
-            // -demoLaunch here|voice|other: the button pressed (clicks can't be made on the Mac, docs/mac-ipad.md)
+            // -demoLaunch here|other: the button pressed (clicks can't be made on the Mac, docs/mac-ipad.md)
             if let p = UserDefaults.standard.string(forKey: "demoLaunch"), store.mac == nil {
                 asked = true
-                flow.voice = p == "voice"
                 try? await Task.sleep(for: .seconds(5))
                 if p == "other" { flow.page = .other } else { flow.installHere() }
                 return
@@ -148,103 +157,37 @@ private struct ChoosePage: View {
         }
     }
 
-    @ViewBuilder private func choice(wide: Bool) -> some View {
-        VStack(spacing: 12) {
-            Beacon(mode: .unread, size: 16)
-            Text(store.mac == nil ? tr("Where will the agents work?", "Где будут работать агенты?") : tr("Agents on this Mac", "Агенты на этом Маке"))
-                .font(.ui(34, .bold)).foregroundStyle(Theme.text).multilineTextAlignment(.center)
-            Text(tr("You can change it later in the settings.", "Это можно поменять потом в настройках."))
-                .font(.ui(16.5)).foregroundStyle(Theme.muted)
+    @ViewBuilder private var choice: some View {
+        Beacon(mode: .unread, size: 16)
+        Text(store.mac == nil ? "Hegemon" : tr("Agents on this Mac", "Агенты на этом Маке"))
+            .font(.ui(34, .bold)).foregroundStyle(Theme.text).multilineTextAlignment(.center)
+        Text(found != nil ? tr("The server is on this Mac already. It's enough to connect to it.", "Сервер на этом Маке уже есть. Осталось к нему подключиться.")
+             : tr("You say what to do, and agents do it on this Mac. For that the app installs a server, 5 MB, which works in the background. The projects are in the folder ~/Dev.",
+                  "Вы говорите, что сделать, а агенты делают это на этом Маке. Для этого приложение поставит сервер, 5 МБ, он работает в фоне. Проекты лежат в папке ~/Dev."))
+            .font(.ui(16.5)).foregroundStyle(Theme.muted).lineSpacing(3).multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+        Button {
+            if let l = found { connect(l) } else { withAnimation(.snappy) { flow.installHere() } }
+        } label: {
+            Text(found != nil ? tr("Connect", "Подключиться") : tr("Install on this Mac", "Установить на этот Мак")).frame(maxWidth: .infinity)
         }
-        let row = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 22)) : AnyLayout(VStackLayout(spacing: 22))
-        row {
-            here
-            if store.mac == nil { other }
-        }
-        .fixedSize(horizontal: false, vertical: true)
-        .frame(maxWidth: store.mac == nil ? nil : 520)
-        if store.mac != nil {
-            Button { flow.end() } label: { Text(tr("Cancel", "Отмена")).font(.ui(15.5, .medium)).foregroundStyle(Theme.muted).padding(8) }
-                .buttonStyle(.plain)
-        }
-    }
-
-    private var here: some View {
-        card("laptopcomputer", tr("On this Mac", "На этом Маке"),
-             found != nil ? tr("The server is here already. It's enough to connect to it.", "Сервер здесь уже есть. Осталось к нему подключиться.")
-             : tr("The easiest. The app installs a server, 5 MB, and it works in the background. The agents see the projects on this Mac.",
-                  "Проще всего. Приложение само поставит сервер, 5 МБ, и он будет работать в фоне. Агенты увидят проекты на этом Маке.")) {
-            if found == nil {
-                Rectangle().fill(Theme.line).frame(height: 1)
-                VoiceBox(on: $flow.voice)
-            }
-            Spacer(minLength: 0)
-            Button {
-                if let l = found { connect(l) } else { withAnimation(.snappy) { flow.installHere() } }
-            } label: {
-                Text(found != nil ? tr("Connect", "Подключиться") : tr("Install", "Установить")).frame(maxWidth: .infinity)
-            }
-            .buttonStyle(AmberButton())
-            .accessibilityIdentifier("launch.here")
+        .buttonStyle(AmberButton())
+        .padding(.top, 14)
+        .accessibilityIdentifier("launch.here")
+        if store.mac == nil {
+            quiet(tr("The agents are on another computer", "Агенты на другом компьютере")) { flow.page = .other }
+                .accessibilityIdentifier("launch.other")
+        } else {
+            quiet(tr("Cancel", "Отмена")) { flow.end() }
         }
     }
 
-    private var other: some View {
-        card("server.rack", tr("On another computer or a server", "На другом компьютере или сервере"),
-             tr("Nothing starts on this Mac: the app is only a screen. Another Mac or Linux will do.",
-                "На этом Маке ничего не запустится: приложение будет только экраном. Подойдёт другой Мак или Linux.")) {
-            Spacer(minLength: 0)
-            Button { withAnimation(.snappy) { flow.page = .other } } label: {
-                Text(tr("Show how to connect", "Показать, как подключить")).frame(maxWidth: .infinity)
-            }
-            .buttonStyle(QuietButton())
-            .accessibilityIdentifier("launch.other")
-        }
+    private func quiet(_ s: String, _ act: @escaping () -> Void) -> some View {
+        Button { withAnimation(.snappy, act) } label: { Text(s).font(.ui(15.5, .medium)).foregroundStyle(Theme.muted).padding(8).contentShape(Rectangle()) }
+            .buttonStyle(.plain)
     }
 
     private func connect(_ l: PairLink) { Task { ThisMac.forgotten = false; try? await Computers.shared.current.pair(l); flow.end() } }
-
-    private func card(_ icon: String, _ title: String, _ text: String, @ViewBuilder _ rest: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 18) {
-            Image(systemName: icon).font(.ui(27)).foregroundStyle(Theme.violet).frame(height: 40)
-            Text(title).font(.ui(21, .semibold)).foregroundStyle(Theme.text)
-            Text(text).font(.ui(15.5)).foregroundStyle(Theme.muted).lineSpacing(3)
-            rest()
-        }
-        .fixedSize(horizontal: false, vertical: false)
-        .padding(26)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Theme.surface, in: .rect(cornerRadius: 24, style: .continuous))
-    }
-}
-
-/// The voice input's box, off at first, with what it takes.
-private struct VoiceBox: View {
-    @Binding var on: Bool
-
-    var body: some View {
-        let cannot = VoiceHere.cannot
-        Button { on.toggle() } label: {
-            HStack(alignment: .top, spacing: 12) {
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(on ? Theme.accent : .clear)
-                    .overlay { RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(on ? .clear : Theme.muted, lineWidth: 1.5) }
-                    .overlay { if on { Image(systemName: "checkmark").font(.ui(12, .bold)).foregroundStyle(Theme.ground) } }
-                    .frame(width: 22, height: 22).padding(.top, 1)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(tr("Voice input", "Голосовой ввод")).font(.ui(16, .semibold)).foregroundStyle(Theme.text)
-                    Text(cannot ?? VoiceHere.takes).font(.ui(14)).foregroundStyle(Theme.muted).lineSpacing(2)
-                }
-                .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled(cannot != nil).opacity(cannot == nil ? 1 : 0.6)
-        .accessibilityAddTraits(on ? .isSelected : [])
-        .accessibilityIdentifier("launch.voice")
-    }
 }
 
 /// The installation as it goes.
@@ -291,40 +234,7 @@ private struct HerePage: View {
                     Button { withAnimation(.snappy) { flow.page = .choose } } label: { Text(tr("Back", "Назад")).frame(maxWidth: .infinity) }.buttonStyle(QuietButton())
                     Button { flow.installHere() } label: { Text(tr("Try again", "Попробовать снова")).frame(maxWidth: .infinity) }.buttonStyle(AmberButton())
                 }
-            } else if flow.voice {
-                Text(tr("Voice input comes after that, in the background.", "Голосовой ввод поставлю после этого, в фоне.")).font(.ui(14.5)).foregroundStyle(Theme.muted)
             }
-        }
-    }
-}
-
-private struct EmailPage: View {
-    @State private var signedIn = false
-
-    var body: some View {
-        LaunchPage(width: 520) {
-            Beacon(mode: .unread, size: 16)
-            Text(tr("The computer's email", "Почта компьютера")).font(.ui(28, .bold)).foregroundStyle(Theme.text)
-            AccountForm(first: true) { signedIn = $0 }
-            Button { withAnimation(.snappy) { FirstLaunch.shared.page = .agents } } label: {
-                Text(signedIn ? tr("Next", "Дальше") : tr("Later", "Позже")).frame(maxWidth: .infinity)
-            }
-            .buttonStyle(NextButton(loud: signedIn))
-            .accessibilityIdentifier("launch.next")
-            VoiceProgress()
-        }
-    }
-}
-
-/// How the voice input is getting on, while there's something to say about it.
-struct VoiceProgress: View {
-    @State private var voice = VoiceHere.shared
-
-    var body: some View {
-        switch voice.state {
-        case .installing, .failed:
-            VoiceRow().background(Theme.surface, in: .rect(cornerRadius: 18, style: .continuous))
-        default: EmptyView()
         }
     }
 }

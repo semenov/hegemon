@@ -560,37 +560,23 @@ func gitBranch(dir string) string {
 // Caller holds c.mu.
 // textRu is what a phone in Russian gets: Claude's own words are the same in both.
 func (c *Chat) notifyTask(how string, t Todo, text, textRu string) {
-	s := settings()
 	n := pushNote{Chat: c.meta.ID, Task: t.ID}
-	short := ""
 	switch how {
 	case "done":
-		if !s.PushTaskDone {
+		if !settings().PushDone {
 			return
 		}
-		n.Title, n.TitleRu, n.Quiet, short = c.name()+": done", c.nameRu()+": готово", true, "A task is done"
+		n.Title, n.TitleRu, n.Quiet = c.name()+": done", c.nameRu()+": готово", true
 		n.Body, n.BodyRu = t.name()+"\n"+pushPreview(text), t.nameRu()+"\n"+pushPreview(textRu)
 	case "blocked":
-		if !s.PushTaskBlocked {
-			return
-		}
-		n.Title, n.TitleRu, short = c.name()+" needs you", c.nameRu()+": нужны вы", "A task needs you"
+		n.Title, n.TitleRu = c.name()+" needs you", c.nameRu()+": нужны вы"
 		n.Body, n.BodyRu = t.name()+"\n"+pushPreview(theQuestion(text)), t.nameRu()+"\n"+pushPreview(theQuestion(textRu))
 	case "wait":
-		if !s.PushTaskStop {
-			return
-		}
-		n.Title, n.TitleRu, short = c.name()+": the tasks wait", c.nameRu()+": задачи ждут", "The tasks wait"
+		n.Title, n.TitleRu = c.name()+": the tasks wait", c.nameRu()+": задачи ждут"
 		n.Body, n.BodyRu = pushPreview(text), pushPreview(textRu)
 	default:
-		if !s.PushTaskStop {
-			return
-		}
-		n.Title, n.TitleRu, short = c.name()+": the tasks stopped", c.nameRu()+": задачи остановились", "The tasks stopped"
+		n.Title, n.TitleRu = c.name()+": the tasks stopped", c.nameRu()+": задачи остановились"
 		n.Body, n.BodyRu = pushPreview(text), pushPreview(textRu)
-	}
-	if !s.PushText {
-		n.Body, n.BodyRu = short, russian(short)
 	}
 	log.Printf("chat %s: task push: %s", c.meta.ID[:8], how)
 	notify(n)

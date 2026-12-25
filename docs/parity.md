@@ -48,7 +48,7 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 | Moved work reports back to the chat it came from (18) | yes | yes | yes | yes |
 | A long chat compacts itself between answers; what was agreed, the open question, a message sent meanwhile (15) | yes | yes | yes | yes |
 | Planning: knows what it's for, starts a project | yes | new | new | yes |
-| Settings: language, quick replies, work as tasks, other project | yes | yes | yes | yes (work as tasks off: new) |
+| Language, quick replies, work as tasks, other project (fixed, no settings since Dec 25) | yes | yes | yes | yes |
 | The program dies in the middle: said, and on after it | yes | yes | yes | yes |
 | ... and a notification of it (14) | yes | unit test | unit test | unit test |
 | Server restarted in the middle of an answer | yes | yes | yes | yes |

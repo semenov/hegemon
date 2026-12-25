@@ -3,7 +3,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// This Mac in the settings, whichever computer is on the screen (docs/control.md; the user picked the first of tools/server-drafts): the
-/// server here, where new projects go, its log, the voice input. On a Mac that's only a screen there's one row, to install it.
+/// server here, its log, the voice input. On a Mac that's only a screen there's one row, to install it.
 struct ThisMacRows: View {
     let close: () -> Void
     @State private var server = ServerHere.shared
@@ -12,8 +12,6 @@ struct ThisMacRows: View {
         VStack(spacing: 0) {
             ServerRow(install: { close(); FirstLaunch.shared.addHere() })
             if let s = server.status, s.state != .none {
-                HereLine()
-                FolderRow(status: s)
                 HereLine()
                 LogRow()
             }
@@ -203,48 +201,6 @@ struct ServerRow: View {
         }
         if s.server?.online == false { out.append(tr("It has no connection to the internet: the phone doesn't reach it now.", "У него нет связи с интернетом: с телефона сюда сейчас не попасть.")) }
         return out.joined(separator: " ")
-    }
-}
-
-/// Where new projects go.
-private struct FolderRow: View {
-    let status: ServerHere.Status
-    @State private var server = ServerHere.shared
-    @State private var picking = false
-    @State private var picked: Picked?
-    @State private var error: String?
-
-    private struct Picked { let path, name: String; let kept: Int }
-
-    var body: some View {
-        HereRow(title: tr("New projects", "Новые проекты"), note: tr("Go to \(status.folder)", "Появляются в \(status.folder)")) {
-            if server.doing == .folder { HereSpinner() }
-            else if status.state == .running, status.server != nil { HereButton(title: tr("Change", "Изменить")) { picking = true } } // it's the server that does it
-        }
-        .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { r in
-            guard case .success(let url) = r else { return }
-            act {
-                let f = try await server.tryFolder(url.path)
-                picked = Picked(path: url.path, name: f.name, kept: f.kept)
-            }
-        }
-        .fileDialogDefaultDirectory(URL(fileURLWithPath: NSHomeDirectory()))
-        .confirmationDialog(tr("New projects in \(picked?.name ?? "")?", "Новые проекты в \(picked?.name ?? "")?"), isPresented: Binding(get: { picked != nil }, set: { if !$0 { picked = nil } }), titleVisibility: .visible, presenting: picked) { p in
-            Button(tr("Change", "Изменить")) { act { try await server.setFolder(p.path) } }
-        } message: { p in
-            Text((p.kept == 0 ? "" : tr("The projects there are (\(p.kept)) stay on the list and where they lie, nothing is moved. ", "Прежние проекты (\(p.kept)) останутся в списке и на своих местах, ничего не переезжает. "))
-                 + tr("Folders that are in \(p.name) already become projects too.", "Папки, которые уже есть в \(p.name), тоже станут проектами."))
-        }
-        .alert(tr("That folder won't do", "Эта папка не подойдёт"), isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
-            Button("OK") {}
-        } message: { Text(error ?? "") }
-    }
-
-    private func act(_ run: @escaping () async throws -> Void) {
-        Task {
-            try? await Task.sleep(for: .seconds(0.4)) // the window before is on its way out
-            do { try await run() } catch { self.error = (error as? ServerHere.Refused)?.text ?? error.localizedDescription }
-        }
     }
 }
 

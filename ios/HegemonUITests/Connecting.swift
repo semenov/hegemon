@@ -58,15 +58,14 @@ final class Connecting: XCTestCase {
         XCTAssertEqual((field.value as? String)?.filter { $0 != " " }, digits)
         app.buttons["pair.go"].tap()
         allow()
-        let done = app.buttons["launch.done"] // the agents there, then the list
-        XCTAssertTrue(done.waitForExistence(timeout: 20))
-        sleep(3)
-        shot(app, "agents")
-        for _ in 0..<8 where !done.isHittable { app.swipeUp() }
-        shot(app, "agents-end")
-        done.tap()
-        let later = app.buttons["launch.later"] // the agents there know folders: ConnectFolder tries that step
-        if later.waitForExistence(timeout: 3) { shot(app, "folders"); later.tap() }
+        // An agent is ready there: the app begins by itself. None (the virtual Mac's): it's put off.
+        let done = app.buttons["launch.done"], gear = app.buttons["list.settings"]
+        for _ in 0..<40 where !done.exists && !gear.exists { usleep(500_000) }
+        if done.exists {
+            shot(app, "agents")
+            for _ in 0..<8 where !done.isHittable { app.swipeUp() }
+            done.tap()
+        }
         XCTAssertTrue(app.buttons["list.settings"].waitForExistence(timeout: 20))
         shot(app, "in")
         app.terminate()

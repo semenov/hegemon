@@ -168,18 +168,16 @@ func TestCompactNot(t *testing.T) {
 	c.meta.ContextTokens = 900_000
 	no("an old chat")
 
-	patch(t, `{"compact_at":0}`)
-	long()
-	no("never")
-	patch(t, `{"compact_at":400000}`)
+	compactAt = 400_000
+	defer func() { compactAt = 200_000 }()
 	long()
 	no("from 400")
-	c.meta.ContextWindow = 200_000 // less than the setting
+	c.meta.ContextWindow = 200_000 // less than that
 	if from := c.compactFrom(); from != 140_000 {
 		t.Fatal(from)
 	}
 	c.meta.ContextWindow = 1_000_000
-	patch(t, `{"compact_at":200000}`)
+	compactAt = 200_000
 
 	setLimits(json.RawMessage(`{"status":"rejected","resetsAt":99999999999}`))
 	long()

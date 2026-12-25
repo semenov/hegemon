@@ -100,9 +100,6 @@ func (c *Chat) hasNote() string {
 	var parts []string
 	if now.Others && !was.Others {
 		parts = append(parts, "This isn't the user's only project any more.", focusPrompt)
-		if c.choices().Here {
-			parts = append(parts, hereChoice)
-		}
 		parts = append(parts, agreedPrompt, managerOthers)
 	}
 	for _, a := range []struct {

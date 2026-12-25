@@ -1,7 +1,9 @@
 # Projects from any folder (hgm-xq3u3c, Dec 25)
 
-The user: "a person may have it somewhere else, not in a flat structure, those 2 projects they work on"; "not right from GitHub"; "let's have all 3 ways". So: what's in the projects' folder (`~/Dev`) is a project by itself, as ever; any other
-folder can be **connected**, and stays where it is. Connecting by a link from GitHub: turned down.
+**There's one working folder, `~/Dev`, and what's in it are the projects** (the user, Dec 25, the same day: "we have one working folder, and all the rest is super simple"). Any other folder can be connected only in a terminal, `hegemon add`: it stays where it lies.
+The app had three ways to do it for some hours (a step of the first launch, "Connect an existing folder" in New and on an empty list, another folder for new projects in "This Mac"); all were taken out by hgm-vjbxzc, on purpose: don't bring them back.
+The server's part is left whole, with `GET /places`, `GET /folders`, `POST /places` that no app calls now, and connected projects work in the app as any.
+Connecting by a link from GitHub: turned down.
 
 ## How it's kept (`backend/places.go`)
 
@@ -22,29 +24,22 @@ folder can be **connected**, and stays where it is. Connecting by a link from Gi
 The first look into one hangs until somebody answers at the computer. So `look(dir, wait)`: in a guarded one the looking is done apart, one at a time, and nobody waits longer than `wait`; the list takes what was seen last (`folder: "asking"`, `"closed"`).
 `POST /places` and `GET /folders?open=1` answer `{"asking": true}`: ask again every second or two. Without `open=1` a guarded folder is never opened. Whoever adds a call that reads a project's folder: through `look` first.
 
-## The three ways
+## The ways in the server
 
-1. **Found** (`GET /places`, `places_found.go`), from the agents' records, nothing searched for: Claude `~/.claude.json`, Codex `config.toml` and its newest 300 sessions, OpenCode's database through the system's `sqlite3` (without it, nothing).
+1. **Found** (called by nothing now) (`GET /places`, `places_found.go`), from the agents' records, nothing searched for: Claude `~/.claude.json`, Codex `config.toml` and its newest 300 sessions, OpenCode's database through the system's `sqlite3` (without it, nothing).
    Folded to the git repository's folder; without temporary, hidden and gone ones, and what's a project already. **Antigravity: nothing.** Its terms allow only its own interfaces, and they don't tell.
-2. **Folders from the phone** (`GET /folders?path=`): names of folders only; hidden ones, `~/Library` and links into guarded folders left out.
+2. **Folders gone through from afar** (called by nothing now) (`GET /folders?path=`): names of folders only; hidden ones, `~/Library` and links into guarded folders left out.
 3. **`hegemon add [<folder>] [--name <name>]`** (`places_add.go`). In Terminal macOS's question comes for hegemon, the command says so and waits 3 minutes. A task's session may not.
 
-## The app (`Views/ConnectFolder.swift`)
+## The app
 
-The user saw the drafts (`tools/places-drafts`, `draft.sh`) and took what was advised: the first variant of `first.png` and `button.png`, all of `folders.png`, new projects always in `~/Dev`.
+- **Just connected ones stand among the recent** for 14 days (`connected` in `GET /projects`); without a chat they'd be in the folded "All projects". Not those connected by `hegemon folder`.
+- "Remove", "Remove from the list" for connected ones, "Delete", "Move to Trash" for the rest. Rename takes any words.
+- Gone: said in the row and in the panels, with the command that says where it is now, `hegemon add <the new place> --as "<project>"` (`Views/FolderTrouble.swift`). Closed by macOS: with where to allow it.
 
-- **First launch** (`FoldersPage`, `docs/first-launch.md`): after the agents, those of the last 30 days ticked. Only if something was found and the computer has no chats, so a second device of the same person isn't asked. The guarded ones go last; "Later" at any moment.
-- **"Connect an existing folder"** on the new project's screen: New still opens that screen at once (a menu there was turned down before). Not shown by a server below API 4. Then the project's chat, or its draft.
-- **Folders** (`ConnectFolder`): a tap opens, the one button connects the open one; found ones above. "Elsewhere on the disk" is `/`, for servers with projects in `/srv`. Under the button: it's inside a project, or holds some (`inside`, `holds`).
-- **The Mac whose own server it is** (`ThisMac.id`): the system's window instead (`fileImporter`), its path goes to the same call. The window lets the *app* in, not the server: macOS may still ask for hegemon.
-- `FolderWork`: one thing at a time; a guarded folder first shows "Go to the computer", then waits, asking every 1.5 s until cancelled.
-- **Just connected ones stand among the recent** for 14 days (`connected` in `GET /projects`); without a chat they'd be in the folded "All projects", and the first launch would end in an empty list (seen in the test). Not those connected by `hegemon folder`.
-- "Remove", "Remove from the list" for connected ones, "Delete", "Move to Trash" for the rest. Rename takes any words. Gone: said in the row and in the panels, with "Show where it is" (`FolderTrouble`).
-
-**Which folder is for new projects**: not asked at the first launch, `~/Dev`. Another one: `hegemon folder`, the old folder's projects are connected first (`docs/control.md`).
+**The folder for new projects** is `~/Dev`; the server's code can have another: `hegemon folder` in a terminal, the old folder's projects are connected first (`docs/control.md`).
 
 ## Tried
 
-In the virtual Mac (`docs/vm.md`), with real clicks: the whole first launch with folders of Claude's, one on the Desktop: macOS's question comes in hegemon's name, the app waits and goes on after Allow; the system's window from the home folder; one from Downloads, Don't Allow.
-To see it: `tools/vm.sh test --keep app`, then in the machine a `~/.claude.json` with `projects`, the state folder removed, and Install once more. The window's button stays "Open": Catalyst takes no other word.
-UI test `ConnectFolder` with `tools/stage-places.sh` (`docs/testing.md`); `places_test.go`; a scratch server with a `HOME` of made-up folders; live probe `place` (`docs/parity.md`).
+In the virtual Mac, before the app's part was taken out: macOS's question comes in hegemon's name for a folder on the Desktop, and the server goes on after Allow; Don't Allow for one in Downloads.
+UI test `ConnectedProject` with `tools/stage-places.sh` (`docs/testing.md`); `places_test.go`; a scratch server with a `HOME` of made-up folders; live probe `place` (`docs/parity.md`).

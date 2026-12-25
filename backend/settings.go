@@ -9,49 +9,30 @@ import (
 	"sync"
 )
 
-// Settings (the user asked, Dec 23): what they'd like to switch themselves, first of all what
-// happens to a long chat. One set for all devices,
-// kept in settings.json in the state folder, sent with the list; the app changes them one at a time
-// (PATCH /api/settings). config.json stays what is set up once, by hand.
+// Settings: what differs between people and can't be guessed. Everything else has one way of working, the same for all, in
+// the code (the user, Dec 25: "most settings should be predefined, we'll change them for everybody at once, so that one can't
+// tune them"; docs/projects-list.md). So before adding one: can the app find it out itself, or can we choose for everybody?
 //
-// They take effect at the next message, in chats that already go on too. Claude's system prompt
-// can't change there (promptRev, replies.go), so it always describes the defaults, and what
-// differs is said in a note with a message (choicesNote).
+// One set for all devices, kept in settings.json in the state folder, sent with the list; the app changes them one at a time
+// (PATCH /api/settings). config.json stays what is set up once, by hand. The settings there were until Dec 25 are passed over in
+// an old file, and in what an older app sends.
 
 type Settings struct {
-	// A project's chat is compacted by itself from so many tokens; 0: never (autocompact.go). Until Dec 24 there were
-	// new_task and long_from here, about offering a new session; in an old file they're passed over.
-	CompactAt int `json:"compact_at"`
-	// Work that belongs to another project: "ask" offers to move it, "here" does it where it was asked.
-	OtherProject string `json:"other_project"`
-	// Work asked for in a project's chat becomes tasks (workPrompt); off, it's done in the chat.
-	WorkTasks bool `json:"work_tasks"`
-	// Buttons with possible answers under a question (replies.go).
-	QuickReplies bool `json:"quick_replies"`
-	// The language the agents write in (languageOf): "user" is the one the user writes in, "russian",
-	// "english"; "claude" as set in Claude Code, which says nothing to the others: the app offers it no more.
-	Language string `json:"language"`
 	// The model of new chats, and with it their agent (start_model.go); "" is Claude Code's default (or config.json's).
 	Model string `json:"model"`
 	// How hard it thinks there; "" is the model's usual (effort.go).
 	Effort string `json:"effort"`
-	// Notifications: an answer is ready; an agent asks something or stopped; with the text, or only
-	// the chat's name.
-	PushAnswers bool `json:"push_answers"`
-	PushWaiting bool `json:"push_waiting"`
-	PushText    bool `json:"push_text"`
-	// The task list working by itself (task_work.go): a task is done, one needs the user, the
-	// whole queue stopped.
-	PushTaskDone    bool `json:"push_task_done"`
-	PushTaskBlocked bool `json:"push_task_blocked"`
-	PushTaskStop    bool `json:"push_task_stop"`
+	// A notification also when something is finished: an answer, a task. That somebody waits for the user, or that the
+	// work stopped, is always told. Whether the text shows on a locked screen is the phone's own setting.
+	PushDone bool `json:"push_done"`
 }
 
-func defaultSettings() Settings {
-	return Settings{CompactAt: 200_000, OtherProject: "ask", WorkTasks: true,
-		QuickReplies: true, Language: "user", PushAnswers: true, PushWaiting: true, PushText: true,
-		PushTaskDone: true, PushTaskBlocked: true, PushTaskStop: true}
-}
+func defaultSettings() Settings { return Settings{PushDone: true} }
+
+// answersIn is Claude Code's own "language", a part of its system prompt, "Always respond in <it>." It goes in --settings,
+// which wins over ~/.claude/settings.json, whose language is for the terminal (the user has English there and writes to us in
+// Russian, Dec 23). The other agents get the same sentence in their instructions.
+const answersIn = "the language the user writes in"
 
 var (
 	settingsMu  sync.Mutex
@@ -84,22 +65,7 @@ func loadSettings() Settings {
 
 // wrong names the first setting with a value that isn't one of its own.
 func (s Settings) wrong() string {
-	one := func(v string, of ...string) bool {
-		for _, o := range of {
-			if v == o {
-				return true
-			}
-		}
-		return false
-	}
-	switch {
-	case s.CompactAt != 0 && (s.CompactAt < 20_000 || s.CompactAt > 1_000_000):
-		return "compact_at"
-	case !one(s.OtherProject, "ask", "here"):
-		return "other_project"
-	case !one(s.Language, "user", "russian", "english", "claude"):
-		return "language"
-	case strings.HasPrefix(s.Model, "-") || strings.HasSuffix(s.Model, ":"):
+	if strings.HasPrefix(s.Model, "-") || strings.HasSuffix(s.Model, ":") {
 		return "model"
 	}
 	return ""
@@ -151,88 +117,27 @@ func claudeModel() string {
 	return ""
 }
 
-// languageOf is the setting as Claude Code's own "language", which makes a part of its system prompt,
-// "Always respond in <it>."; "" leaves what ~/.claude/settings.json says, for the terminal too (the
-// user has English there and writes to us in Russian, Dec 23). It goes in --settings, which wins over
-// that file, and to a Claude that runs already with apply_flag_settings (setLanguage). A resumed
-// session is told of the new one by Claude Code itself, so this needs neither promptRev nor a note.
-func languageOf(s Settings) string {
-	switch s.Language {
-	case "russian":
-		return "Russian"
-	case "english":
-		return "English"
-	case "claude":
-		return ""
-	}
-	return "the language the user writes in"
-}
-
-// setLanguage tells a running Claude when the setting changed since it was last told; it holds from
-// the next message.
-func (p *claudeProc) setLanguage(l string) {
-	if p.language == l {
-		return
-	}
-	v := any(l)
-	if l == "" {
-		v = nil // back to Claude Code's own
-	}
-	if _, err := p.control(map[string]any{"subtype": "apply_flag_settings", "settings": map[string]any{"language": v}}); err == nil {
-		p.language = l
-	}
-}
-
-// inLanguage makes our notes that say "in the user's language" agree with a language picked by name.
-func inLanguage(note string, s Settings) string {
-	if s.Language != "russian" && s.Language != "english" {
-		return note
-	}
-	return strings.ReplaceAll(note, "in the user's language", "in "+languageOf(s))
-}
-
-// choices are the settings Claude has to be told, as differences from its system prompt. A chat
-// remembers which its session was told (meta.Told); the zero value is the prompt as it is.
+// choices are what a session was told of settings that are gone since Dec 25 (meta.Told): where they weren't the defaults, a
+// chat from before is told once, with its next message, that the rules hold again.
 type choices struct {
-	Here  bool `json:"here,omitempty"`  // other projects' work is done here, without asking
+	Here  bool `json:"here,omitempty"`  // other projects' work was done here, without asking
 	Plain bool `json:"plain,omitempty"` // no quick replies
-	Work  bool `json:"work,omitempty"`  // work is done in the chat, not as tasks
-	// Codex's and OpenCode's only (cxChoices): Claude Code has a setting of its own for it.
+	Work  bool `json:"work,omitempty"`  // work was done in the chat, not as tasks
+	// Codex's, OpenCode's and Antigravity's only: Claude Code has a setting of its own for it.
 	Language string `json:"language,omitempty"`
 }
 
-// choices for this chat. Caller holds c.mu.
-func (c *Chat) choices() choices {
-	s := settings()
-	if c.isRoom() {
-		return choices{Plain: !s.QuickReplies}
-	}
-	return choices{Here: s.OtherProject == "here" && !c.isPlanning(), Plain: !s.QuickReplies,
-		Work: !s.WorkTasks && !c.isPlanning()}
-}
-
-const hereChoice = "Work that belongs to another project: don't offer to move it to that project's chat any more, do it here without asking. Move it with `hegemon handoff` only when the user asks for that themselves."
-
-// choicesNote tells Claude what changed between what it was told and now.
-func choicesNote(told, now choices) string {
+// choicesNote takes back what Claude was told; its system prompt has the rules.
+func choicesNote(told choices) string {
 	var out []string
-	switch {
-	case now.Here && !told.Here:
-		out = append(out, hereChoice)
-	case !now.Here && told.Here:
+	if told.Here {
 		out = append(out, "Work that belongs to another project: offer to move it again before you start on it, as the system prompt says.")
 	}
-	switch {
-	case now.Work && !told.Work:
-		out = append(out, "Work the user asks for in this chat: do it here yourself from now on, whatever the system prompt says. Add a task only when they ask to put something aside or make a task of it.")
-	case !now.Work && told.Work:
+	if told.Work {
 		out = append(out, "Work the user asks for in this chat becomes tasks again, as the system prompt says.")
 	}
-	switch {
-	case now.Plain && !told.Plain:
-		out = append(out, "Quick replies are off: don't end messages with the list of possible replies (the items with an arrow), whatever the system prompt says. Ask in plain text.")
-	case !now.Plain && told.Plain:
+	if told.Plain {
 		out = append(out, "Quick replies are on again: end a message that asks something with the list of possible replies, as the system prompt says.")
 	}
-	return "<hegemon-note>\nThe user's settings in the app, from now on (don't mention this note):\n\n- " + strings.Join(out, "\n- ") + "\n</hegemon-note>"
+	return "<hegemon-note>\nChanged in the app, from now on (don't mention this note):\n\n- " + strings.Join(out, "\n- ") + "\n</hegemon-note>"
 }

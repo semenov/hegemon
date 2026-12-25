@@ -35,7 +35,7 @@ final class Versions: XCTestCase {
         }
 
         // The change is made, its answer is lost, the connection breaks.
-        let text = app.switches["settings.pushTaskDone"]
+        let text = app.switches["settings.pushDone"]
         see(text)
         let was = text.value as? String
         FileManager.default.createFile(atPath: dir.appendingPathComponent("ask-lose").path, contents: nil)

@@ -1,10 +1,10 @@
 # What's tried in the virtual Mac (tools/vm.sh test [part ...]; docs/vm.md). Each part gets a new machine:
-#   terminal  the one command in Terminal: the email, the QR code read from its screen by "a phone" (this folder's simulator); the server
+#   terminal  the one command in Terminal: the QR code read from its screen by "a phone" (this folder's simulator); the server
 #             killed and the Mac restarted; an update, one that's bad and is taken back; removing, with the chats kept and without
-#   app       the Mac app from nothing: "On this Mac", the email, the agents (the real Claude Code installed, its sign-in begun); macOS's question about Documents, and that an update
+#   app       the Mac app from nothing: Install, the agents (the real Claude Code installed, its sign-in begun); macOS's question about Documents, and that an update
 #             doesn't bring it back; the app quit and opened; "This Mac" in the settings, Remove
 #   server    "This Mac" in the settings with real clicks: Restart, also with an agent at work; the server hung, stopped, failing, with no
-#             network; another folder for new projects; the log; an update
+#             network; the log; an update
 #   other     the Mac app as a screen for another computer (a server on this Mac), by digits; then a phone to the virtual Mac by digits,
 #             the devices, one taken off and connected again
 #   site      what's out now, from hegemon.semenov.ai through the real relay, with keys of its own and no email; then this folder's over it
@@ -62,7 +62,7 @@ app_quits() { into 'osascript -e "quit app \"Hegemon\""' ; soon 10 into '! pgrep
 past_agents() { # <Later|Done>: the button is under the agents, Done once one is ready; a wheel can't be turned there
   screen drag 2604,600 2604,1500; screen click "$1" 8
 }
-settings_end() { screen click 927,170; screen wait "Answer language" 15 && screen drag 1952,560 1952,1500 && screen wait "The server works" 10; }
+settings_end() { screen click 927,170; screen wait "Agent and model" 15 && screen drag 1952,560 1952,1500 && screen wait "The server works" 10; }
 
 phone() { # <test> [VAR=value ...]: one of the UI tests on this folder's simulator
   local name=$1 v; shift
@@ -120,12 +120,7 @@ part_terminal() {
   screen wait "admin@" 30 >/dev/null
   screen type "curl -fsSL http://127.0.0.1:$RELAY/install | HEGEMON_FROM=http://127.0.0.1:$RELAY sh
 "
-  need "the one command in Terminal installs it and asks for the email" screen wait "Your email" 60 || return
-  shot installed
-  screen type "boris@example.com
-"
-  is "the letter's page lets the computer in" letter
-  is "then it shows a QR code that can be read whole" soon 15 screen qr
+  need "the one command in Terminal installs it and shows a QR code that can be read whole" soon 60 screen qr || return
   shot qr
   local l; l=$(screen qr 2>/dev/null) || l=$(link)
   phone_new
@@ -133,6 +128,9 @@ part_terminal() {
   is "and it's in the list of devices" has_device iphone
 
   is "the service runs, of version 9.0.1" runs 9.0.1
+  screen type "$HG login boris@example.com
+"
+  is "signing in by email: the letter's page lets the computer in" letter
   local p; p=$(server_pid); into "kill -9 $p"
   is "killed, it's started again" soon 30 moved "$p"
   is "a new agent is found" stand_in
@@ -174,15 +172,10 @@ put_app() {
 
 part_app() {
   put_app
-  need "a new app asks where the agents will work" screen wait "Where will the agents work" 60 || return
+  need "a new app offers to install the server" screen wait "Install on this Mac" 60 || return
   shot first
-  screen click Install 5
-  need "Install puts the server on this Mac and connects to it" screen wait "The computer's email" 60 || return
-  screen click "you@example.com"; screen type "vera@example.com"; screen click "Send the letter"
-  is "the letter's page lets the computer in" letter
-  into 'open -a Hegemon'
-  is "the app says so" screen click Next 20
-  is "the agents' page, with a word about git" screen wait "no git on this Mac" 20
+  screen click "Install on this Mac" 5
+  need "Install puts the server on this Mac, connects to it and asks for an agent, with a word about git" screen wait "no git on this Mac" 60 || return
   shot agents
   # The real Claude Code by its own installer, and its own sign-in as far as its page: nobody signs in.
   screen click "Claude Code, Anthropic" 5
@@ -194,13 +187,13 @@ part_app() {
   is "back to the subscriptions" screen wait "left to sign in" 20
   shot signin-off
   past_agents Later
-  is "then the list" screen wait "No chats yet" 15
+  is "then the list" screen wait "Your first project" 15
   shot list
   is "the app is in the list of devices" has_device mac
   app_quits; sleep 15
   is "the app quit, the server runs on" runs 9.0.1
   app_opens
-  is "opened again, it's connected at once" screen wait "No chats yet" 30
+  is "opened again, it's connected at once" screen wait "Your first project" 30
 
   is "a new agent is found" stand_in
   into 'echo hello > ~/Documents/lighthouse.txt'
@@ -218,18 +211,18 @@ part_app() {
   shot settings
   screen click Remove 5; screen wait "Remove the server from this Mac" 10 >/dev/null; shot remove
   screen click "Remove" 5
-  is "Remove there: the app begins from the start" screen wait "Where will the agents work" 60
+  is "Remove there: the app begins from the start" screen wait "Install on this Mac" 60
   isnt "the server is gone" into 'pgrep -x hegemon || ls ~/.local/bin/hegemon'
   is "the chats aren't" chats_say lighthouse.txt
 }
 
 part_server() {
   local p
-  into "mkdir -p ~/.config/hegemon ~/Dev/demo ~/Dev/shop ~/Projects/old; echo '{\"relay\": \"ws://127.0.0.1:$RELAY\"}' > ~/.config/hegemon/config.json"
+  into "mkdir -p ~/.config/hegemon ~/Dev/demo ~/Dev/shop; echo '{\"relay\": \"ws://127.0.0.1:$RELAY\"}' > ~/.config/hegemon/config.json"
   into "curl -fsSL http://127.0.0.1:$RELAY/install | HEGEMON_FROM=http://127.0.0.1:$RELAY sh -s -- --json" >/dev/null
   stand_in
   put_app
-  is "the app connects by itself" screen wait "Planning" 60 # nobody has talked yet: the projects are there, not folded into "All projects"
+  is "the app connects by itself" screen wait "Planning" 60 # nobody has talked yet: the projects are there, not folded
   need "the settings say the server works" settings_end || return
   shot works
   p=$(server_pid); screen click "Restart" 5
@@ -244,24 +237,10 @@ part_server() {
   is "then restarts within a minute" soon 80 moved "$p"
   is "and works again" screen wait "The server works" 30
 
-  screen click "Change" 5; sleep 2
-  screen key cmd+shift+g; sleep 1; screen type "~/Projects"; sleep 1; screen key return; sleep 1; shot folder; screen key return
-  is "another folder: it says what becomes of the projects" screen wait "New projects in" 15
-  shot folder-asks
-  is "and nothing has changed yet" eval "into '$HG folder' | grep -qx '~/Dev'"
-  screen click "Change @ Cancel" 5
-  is "changed" screen wait "Go to ~/Projects" 15
-  into "$HG projects" > "$RUN/projects"
-  is "all the projects are on the list" eval 'grep -q "demo (~/Dev/demo)" "$RUN/projects" && grep -q "^- shop" "$RUN/projects" && grep -q "^- old" "$RUN/projects"'
-  screen click "Change" 5; sleep 2
-  screen key cmd+shift+g; sleep 1; screen type "~/Documents"; sleep 1; screen key return; sleep 1; screen key return
-  is "Documents are refused, with why" screen wait "That folder won't do" 15
-  shot folder-refused; screen key space; sleep 1
-
   screen click "Save @ Log" 5
   is "the log is saved where one says" screen wait "hegemon-log" 15
-  shot save; screen key cmd+shift+g; sleep 1; screen type "~/Projects"; sleep 1; screen key return; sleep 1; screen key return; sleep 3
-  into 'cat ~/Projects/hegemon-log.txt' > "$SHOTS/server-log.txt"
+  shot save; screen key cmd+shift+g; sleep 1; screen type "~/Dev"; sleep 1; screen key return; sleep 1; screen key return; sleep 3
+  into 'cat ~/Dev/hegemon-log.txt' > "$SHOTS/server-log.txt"
   is "it has the server's words" grep -q "loaded . chats" "$SHOTS/server-log.txt"
   isnt "and no names, paths or commands" grep -E "demo|/Users|sleep 100|woke" "$SHOTS/server-log.txt"
   screen click "Open @ Log" 5
@@ -282,7 +261,7 @@ part_server() {
 
   latest 9.0.2; screen key cmd+q
   is "Cmd-Q quits with the settings open" soon 10 into '! pgrep -qx Hegemon'
-  app_quits; app_opens; screen wait "All projects" 30 >/dev/null; settings_end
+  app_quits; app_opens; screen wait "Planning" 30 >/dev/null; settings_end
   is "a newer version is out" screen wait "9.0.2 is out" 30
   shot update; screen click "Update" 5
   is "Update puts it there, and the server goes over at once" soon 60 runs 9.0.2
@@ -299,7 +278,7 @@ part_server() {
   is "mended, it starts" screen wait "The server works" 60
 
   relay_on; app_quits; into "open /Applications/Hegemon.app --args -relay ws://127.0.0.1:$RELAY -AppleLanguages '(ru)'" # to look at
-  screen wait "Все проекты" 40 >/dev/null; screen click 927,170; screen wait "Язык ответов" 15 >/dev/null; screen drag 1952,560 1952,1500
+  screen wait "Лимиты сессии" 40 >/dev/null; screen click 927,170; screen wait "Агент и модель" 15 >/dev/null; screen drag 1952,560 1952,1500
   is "in Russian too" screen wait "Сервер работает" 15
   shot russian
 }
@@ -315,19 +294,18 @@ part_other() {
   there() { "${alone[@]}" "$@"; }
   "${alone[@]}" serve > "$o/log" 2>&1 & helpers="$helpers $!"
   put_app
-  need "a new app asks where the agents will work" screen wait "Where will the agents work" 60 || return
-  screen click "Show how to connect"
-  is "the other card: a command and nine boxes" screen wait "Type the digits" 10
+  need "a new app offers to install the server" screen wait "Install on this Mac" 60 || return
+  screen click "The agents are on another computer"
+  is "the other way: a command and nine boxes" screen wait "Type the digits" 10
   shot other
   d=$(there pair --no-wait | grep -oE '[0-9]{3} [0-9]{3} [0-9]{3}' | head -1 | tr -d ' ')
   screen click 1513,1101; sleep 1; screen type "$d"; sleep 1; shot digits
   screen click "Connect" 5
-  is "the digits connect it to the other computer" screen wait "Agents" 30
-  past_agents Done
+  is "the digits connect it to the other computer, whose agent is ready: it begins at once" screen wait "Session limits" 40
   is "whose name is over the list" screen wait Lighthouse 15
   shot lighthouse
   isnt "nothing was put on this Mac" into 'ls ~/.local/bin/hegemon'
-  screen click 927,170; screen wait "Answer language" 15 >/dev/null; screen drag 1952,560 1952,1500
+  screen click 927,170; screen wait "Agent and model" 15 >/dev/null; screen drag 1952,560 1952,1500
   is "This Mac in the settings: no server, Install" screen wait "No server here" 15
   shot only-a-screen; screen key esc; sleep 1
   local me; me=$(there devices | grep -oE '[0-9a-f]{16}' | head -1)

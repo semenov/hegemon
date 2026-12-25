@@ -44,13 +44,13 @@ struct PairView: View {
                             .font(.ui(16)).foregroundStyle(Theme.muted).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
                     }
                     step(1, tr("Run this command on that computer", "Выполните команду на том компьютере"),
-                         tr("In a terminal, on a Mac or Linux. It installs Hegemon and asks for your email.", "В терминале, на Маке или Linux. Она поставит Hegemon и спросит вашу почту."))
+                         tr("In a terminal, on a Mac or Linux. It installs Hegemon and shows a code.", "В терминале, на Маке или Linux. Она поставит Hegemon и покажет код."))
                         .padding(.top, 6)
                     command
                     step(2, mac ? tr("Type the digits it shows", "Введите цифры, которые она покажет") : tr("Connect this device", "Подключите это устройство"),
                          mac ? tr("Hegemon is there already? `hegemon pair` gives new ones.", "Hegemon там уже стоит? Новые цифры даёт `hegemon pair`.")
-                         : tr("The command shows a code and digits. Hegemon is there already? `hegemon pair` gives new ones.",
-                              "Команда покажет код и цифры. Hegemon там уже стоит? Новые даёт `hegemon pair`."))
+                         : tr("By the code or its digits. Hegemon is there already? `hegemon pair` gives new ones.",
+                              "По коду или по цифрам под ним. Hegemon там уже стоит? Новые даёт `hegemon pair`."))
                         .padding(.top, 10)
                 }
                 if UIDevice.current.userInterfaceIdiom == .phone { Spacer(minLength: 8) } // on the phone the buttons are below, by the thumb

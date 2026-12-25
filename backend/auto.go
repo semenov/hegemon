@@ -946,7 +946,7 @@ func autoNote(t Todo, back, handed, opened bool, w *workplace, more string, own 
 	if t.Brief != "" {
 		s += "\n\nWhat it needs from the previous session, written by Claude there:\n" + t.Brief
 	}
-	return "<hegemon-note>\n" + s + after(matterNote(t)) + "\n\n" + inLanguage(rulesFor(t, w, own), settings()) + after(more) + "\n</hegemon-note>"
+	return "<hegemon-note>\n" + s + after(matterNote(t)) + "\n\n" + rulesFor(t, w, own) + after(more) + "\n</hegemon-note>"
 }
 
 // after puts a part at the end, if there's one.
@@ -994,7 +994,7 @@ func autoNudge(t Todo, w *workplace, merge, more string, own projectRules) strin
 			place += " It's your turn to merge, and nobody else can until you report. " + mergeText(*w)
 		}
 	}
-	return "<hegemon-note>\nThis message is from the app. The last turn ended, or was cut off, before you reported on the task. If it's finished, report now; if not, go on with it from where it stopped." + waits + place + "\nThe task, " + t.Key + ", as the user gave it earlier in this session:\n" + clip(t.Text, 2000) + "\n\n" + inLanguage(rulesFor(t, w, own), settings()) + after(more) + "\n</hegemon-note>"
+	return "<hegemon-note>\nThis message is from the app. The last turn ended, or was cut off, before you reported on the task. If it's finished, report now; if not, go on with it from where it stopped." + waits + place + "\nThe task, " + t.Key + ", as the user gave it earlier in this session:\n" + clip(t.Text, 2000) + "\n\n" + rulesFor(t, w, own) + after(more) + "\n</hegemon-note>"
 }
 
 const autoDenied = "Nobody is here to answer. Decide it yourself or do it another way; if the task can't go on without the user, report it with `hegemon task blocked`."

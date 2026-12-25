@@ -241,7 +241,7 @@ enum ListEntry: Identifiable {
         }
     }
     /// When it last spoke; a project without a chat, when its files last changed.
-    /// One connected just now is wanted at hand before its first message too.
+    /// One connected just now (`hegemon add`) is wanted at hand before its first message too.
     var lastChat: Date? {
         switch self {
         case .chat(let c, _): c.updated
@@ -317,7 +317,6 @@ struct ChatListView: View {
     @State private var over: TaskOver?
     @State private var settings = false
     @State private var usage = false
-    @State private var connecting = false
     @State private var again = false
     /// The menu with the computers, its button's place on the screen, and the panel that adds one.
     @State private var computers = false
@@ -364,7 +363,7 @@ struct ChatListView: View {
                 .listRowSeparator(.hidden)
                 .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 6, trailing: 16))
             if case .offline(let trouble) = store.connection, query.isEmpty {
-                OfflineNote(trouble: trouble, name: store.mac?.name ?? "", here: ThisMacIs.on(store)) { again = true }
+                OfflineNote(trouble: trouble, name: store.mac?.name ?? "", here: store.isThisMac) { again = true }
                     .background(Theme.raised, in: .rect(cornerRadius: 18, style: .continuous))
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
@@ -441,7 +440,6 @@ struct ChatListView: View {
         .sheet(isPresented: $settings) { SettingsSheet().environment(store) }
         .sheet(isPresented: $usage) { AgentsSheet().environment(store) }
         .connectAgain($again, store)
-        .connectFolder($connecting, store) { c in go(store.projects.first { $0.name == c.name }?.chat.map { .chat($0) } ?? .draft(c.name)) }
         .sheet(item: $about) { a in
             ProjectSheet(name: a.name) { route in
                 about = nil
@@ -681,18 +679,6 @@ struct ChatListView: View {
             Text(tr("Say what to build, research or try. An agent does it on \(store.mac?.name ?? "your computer"), and you follow along here.",
                     "Скажите, что сделать, исследовать или попробовать. Агент сделает это на \(store.mac?.name ?? "вашем компьютере"), а вы следите за ним здесь."))
                 .font(.ui(15)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
-            if store.connects {
-                Button { Haptics.tap(); connecting = true } label: {
-                    HStack(spacing: 9) {
-                        Image(systemName: "folder.badge.plus").foregroundStyle(Theme.violet)
-                        Text(tr("Connect an existing folder", "Подключить готовую папку"))
-                    }
-                    .padding(.horizontal, 18)
-                }
-                .buttonStyle(QuietButton())
-                .padding(.top, 6)
-                .accessibilityIdentifier("list.connect")
-            }
         }
         .frame(maxWidth: .infinity)
         .padding(.top, 70)
@@ -1228,7 +1214,6 @@ struct DraftChatView: View {
     @State private var sending = false
     @State private var error: String?
     @State private var about = false
-    @State private var connecting = false
     @State private var signing: Engine?
     @State private var picking = false
 
@@ -1258,18 +1243,6 @@ struct DraftChatView: View {
                  : (info?.about ?? tr("What should \(agent) do here?", "Что здесь сделать \(agent)?")))
                 .font(.ui(16))
                 .foregroundStyle(Theme.muted)
-            if isFresh, store.connects {
-                Button { hideKeyboard(); Haptics.tap(); connecting = true } label: {
-                    HStack(spacing: 9) {
-                        Image(systemName: "folder.badge.plus").foregroundStyle(Theme.violet)
-                        Text(tr("Connect an existing folder", "Подключить готовую папку"))
-                    }
-                    .padding(.horizontal, 18)
-                }
-                .buttonStyle(QuietButton())
-                .padding(.top, 10)
-                .accessibilityIdentifier("draft.connect")
-            }
             aboutStart
             if let error { Text(error).font(.ui(14)).foregroundStyle(Theme.red).padding(.top, 6) }
             Spacer()
@@ -1309,10 +1282,6 @@ struct DraftChatView: View {
                         .accessibilityIdentifier("draft.about")
                 }
             }
-        }
-        .connectFolder($connecting, store) { c in
-            guard !path.isEmpty else { return }
-            path = path.dropLast() + [store.projects.first { $0.name == c.name }?.chat.map { .chat($0) } ?? .draft(c.name)]
         }
         .connects($signing, store)
         .sheet(isPresented: $picking) { PickSubscriptionSheet().environment(store) }

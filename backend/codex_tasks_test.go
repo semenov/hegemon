@@ -348,31 +348,12 @@ func TestCodexChatTasks(t *testing.T) {
 			}
 		}
 	}
-	check("a project", c.cxInstructions(c.cxChoices()), work, codex)
-	on := c.cxChoices()
-	s := defaultSettings()
-	s.WorkTasks = false
-	settingsMu.Lock()
-	settingsNow = &s
-	settingsMu.Unlock()
-	defer func() {
-		settingsMu.Lock()
-		settingsNow = nil
-		settingsMu.Unlock()
-	}()
-	off := c.cxChoices()
-	check("the setting off", c.cxInstructions(off), aside, codex)
-	if n := c.cxNotes(on, off); !strings.Contains(n, "do it here yourself") {
-		t.Error(n)
-	}
-	settingsMu.Lock()
-	s.WorkTasks = true
-	settingsMu.Unlock()
-	check("on again", c.cxNotes(off, c.cxChoices()), work, codex)
+	check("a project", c.cxInstructions(), work, codex)
+	check("a thread told otherwise before", c.cxNotes(choices{Work: true}), work, codex)
 	c.meta.Of = "x"
-	check("a task", c.cxInstructions(c.cxChoices()))
+	check("a task", c.cxInstructions())
 	c.meta.Of, c.meta.Project = "", ""
-	check("Planning", c.cxInstructions(c.cxChoices()))
+	check("Planning", c.cxInstructions())
 	c.meta.Project, c.meta.Engine = "one", ""
 	if p := c.ownPrompt(); strings.Contains(p, codex) || !strings.Contains(p, work) {
 		t.Error("back on Claude: " + p)

@@ -14,7 +14,7 @@ A text for an agent goes to everybody who has Hegemon, with every chat or task. 
    `~/.claude/CLAUDE.md` isn't changed without asking them.
 4. **Those who develop Hegemon**: CLAUDE.md and `docs/` here. They go to no user's agent, but the repository is open.
 
-A wish of the user's that everybody would want is 1 or a setting; the reason for it ("they drift into other work") is a comment in the code, not in the text.
+A wish of the user's that everybody would want is 1, not a setting (CLAUDE.md, "One way of working"); the reason for it ("they drift into other work") is a comment in the code, not in the text.
 Examples in the texts are made up (`shop`, `shop-db`), and so are those in a command's `--help`, which agents read too.
 
 What's said once or never in a project's life (how to set up tasks in parallel) goes into the answer of the command that does it, not into every chat: `parallelSteps`.
@@ -50,7 +50,7 @@ Tasks get their rules anew with each task (`rulesFor`), so nothing of this is ne
 
 ## What of the user's was in the texts, and where it is now
 
-- "They drift into other work without noticing" (`focusPrompt`): the reason, gone from the text; the setting "Work for another project: ask" stays.
+- "They drift into other work without noticing" (`focusPrompt`): the reason, gone from the text; the rule stays.
 - Old notes on hangar and Remote Control being out of date (`planningPrompt`): in the memory those notes are in, that of Claude in `~/Dev`.
 - "`homebase ls`" for finding a service that runs from a moved folder: "look for the job that names it".
 - `~/Dev`: the folder from the settings. `homebase` in the examples of `hegemon send --help`: `shop`.

@@ -573,10 +573,9 @@ func (c *Chat) dispatch(itemID string, in messageIn, paths []string) (int, any) 
 		content = append(content, map[string]any{"type": "text", "text": in.note})
 	}
 	told := c.meta.Told
-	if !command {
-		if told = c.choices(); told != c.meta.Told {
-			content = append(content, map[string]any{"type": "text", "text": choicesNote(c.meta.Told, told)})
-		}
+	if !command && told != (choices{}) {
+		content = append(content, map[string]any{"type": "text", "text": choicesNote(told)})
+		told = choices{}
 	}
 	tasksTold := c.meta.TasksTold
 	if !command {
@@ -607,7 +606,6 @@ func (c *Chat) dispatch(itemID string, in messageIn, paths []string) (int, any) 
 	it := &Item{ID: itemID, Kind: "user", Text: in.Text, Images: thumbs, Files: refs, Secrets: in.secretIDs, From: in.From, State: "queued"}
 	c.put(it)
 	c.queued = append(c.queued, itemID)
-	c.proc.setLanguage(languageOf(settings()))
 	if err := c.proc.write(map[string]any{"type": "user", "message": map[string]any{"role": "user", "content": content}}); err != nil {
 		// It has died, or is about to: the message isn't left waiting for it, and what's left of it goes.
 		c.queued = c.queued[:len(c.queued)-1]
