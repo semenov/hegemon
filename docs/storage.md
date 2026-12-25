@@ -75,3 +75,30 @@ What was there goes to `before-restore-<time>/`, nothing is deleted. Chats and t
   too. `TestStoreSharesNothing`, with `-race`.
 - `hegemon.log` past 10 MB is put aside as `hegemon.log.1`, over the one before (`backend/logsize.go`, looked at every minute): 20 MB at most, some 50 days. launchd and systemd open the file themselves, so our stdout and stderr are turned
   to the new one. Only when they do go to that file: a scratch server's output isn't touched. Looking for something older than today, `grep` in both.
+
+## How much it takes, and the plan (hgm-cphcum, Dec 25; the plan waits for the user's yes)
+
+`TestMeasure` (`backend/measure_test.go`) on a copy of the real state (65 chats, 138 rooms, 51,000 items, 135 MB), and on ten times that (`tools/grow-state.py`: each chat ten times as long, ten times the rooms and done tasks):
+
+| | Now | x10 |
+|---|---|---|
+| Live memory with every room opened once (they're never let go) | 190 MB | 1.9 GB |
+| The test's process at its peak | 427 MB | 3.8 GB |
+| Reading the chats at the start | 0.5 s | 4.5 s |
+| Opening the longest chat | 7 ms | 8 ms |
+| "Show earlier" in it (5 MB sent, the chat's lock held) | 0.1 s | 1.1 s |
+| Daily copy, first / nothing changed | 1-3 s / 0.1-0.3 s, 49 MB | 10 s / 0.9 s, 487 MB (of 1 GB for all days) |
+| `hegemon trial` (a minute at most) | 1.2 s, 294 MB | 8 s, 2.8 GB |
+
+The real server then: 433 MB footprint after 2 h (557 MB RSS): Go lets the heap grow to twice what's live. Of the 190 MB: commands' output 86, their input 31, the items themselves 33, the copies as last saved 21,
+tasks 7, texts 7, previews 4. Besides: the events kept for devices that come back (`c.ring`), 51 MB for 500 changes of a project's tasks. The audit was right on all of these.
+
+Compared (a trial in Python): only the end of each chat in memory (from the last cut, 300 items at least) is 21 MB of JSON; the other 112 MB, gzipped by 1 MB, is 34 MB on disk, 2 ms to read one. SQLite with a text index: 191 MB, search in 0.2 ms.
+
+The plan:
+- `chats/<id>.json` and `.tail` stay as they are, for the chat's end. What's older goes into pages, `<id>/<n>.gz`: about 1 MB of items each, written once, read back and compared before the items leave the `.json`, never changed after. The daily copy only links them.
+- In memory: the end of each chat, capped by size (some chats have no cut at all). "Show earlier" reads a page. What needs the whole conversation (`keepConversation`, `sessionItems`, `c.item` of an old ID, pictures and files of an old item) reads the pages.
+  An old task card (`showTasks` changes them in place) gets the task's state when it's read.
+- A room nobody looks at and nothing runs in leaves the memory. `taskStore.written` becomes a hash; a `todos` event in the ring no longer holds the whole lists.
+- Before it: a full copy, kept 30 days as `-before-tails` was. Back: a command that writes the whole `.json` again; an older server without it shows only the end, and loses nothing.
+- SQLite turned down for this: the memory needs the same work with it, the file is larger, the daily copy would take all of it each day, an older server can't read it, and it's a dependency. Its search is no reason: the texts are 6% of the data and are looked through quickly as they are.
