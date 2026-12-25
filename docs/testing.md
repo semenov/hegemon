@@ -164,6 +164,8 @@ before anything can run. For a card in progress for free: a `claude` that only s
 the new `hegemon`, start the server with `ZDOTDIR=<a folder>` whose `.zprofile` and `.zshrc` put it first in PATH. Find the scratch server with `pgrep -x hegemon` and its `TOWER_STATE` (`ps eww`): `pgrep -f` also
 finds your own shell, the kill fails, and two servers on one state answer "no such chat".
 
+`TaskEngine/testLooks` ("Who does it" with short and long names, in every state) wants only `python3 tools/stage-doer.py $S`, the server started with `$S/bin` first in PATH and `TOWER_AGENTS=staged`; `TOWER_DOER=1`, `TOWER_SHOTS`, `TOWER_RU=1`.
+
 `TaskScreen/testAttached` (`TOWER_CHAT`: hegemon's chat of `stage-tasks.py`) checks the paperclip on cards and that the IDs line up.
 
 `TaskScreen/testHistory` (long entries of a task's history): `python3 tools/stage-task-history.py $S` with the scratch server stopped, `TOWER_CHAT=dddddddd-1111-4222-8333-444444444444`.

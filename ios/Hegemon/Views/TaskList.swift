@@ -502,34 +502,50 @@ private struct TaskDetails: View {
         let byChat = store.startsOn != nil // a server that knows "the chat's"
         let pick = ModelPick(model, t.effort ?? "")
         let name = store.models.named(pick)
+        // Which agent, where the model's name doesn't tell, and whose limit or money.
         let who = switch t.engine {
-        case .codex: tr("Codex, on your ChatGPT plan. A review of its own allows what its sandbox doesn't.", "Codex, по вашему плану ChatGPT. То, что не пускает его песочница, решает его автоматическая проверка.")
-        case .openCode where t.isPaid: tr("Paid from OpenRouter", "За деньги с OpenRouter") + (store.balance.map { tr(", \(BalanceCoin.dollars($0.left)) left.", ", там \(BalanceCoin.dollars($0.left)).") } ?? ".")
-        case .openCode: tr("OpenCode, on your Go subscription.", "OpenCode, по вашей подписке Go.")
-        case .antigravity: tr("Antigravity, on your Google account.", "Antigravity, по вашему аккаунту Google.")
-        case .claude: tr("Claude, on your Claude plan.", "Claude, по вашему плану Claude.")
+        case .codex: tr("Codex, on your ChatGPT plan", "Codex, по вашему плану ChatGPT")
+        case .openCode where t.isPaid: tr("paid from OpenRouter", "за деньги с OpenRouter") + (store.balance.map { tr(", \(BalanceCoin.dollars($0.left)) left", ", там \(BalanceCoin.dollars($0.left))") } ?? "")
+        case .openCode: tr("OpenCode, on your Go subscription", "OpenCode, по вашей подписке Go")
+        case .antigravity: tr("Antigravity, on your Google account", "Antigravity, по вашему аккаунту Google")
+        case .claude: tr("on your Claude plan", "по вашему плану Claude")
         }
-        let moves = t.running == true ? tr(" Pick another, and it goes on from the same place.", " Выберите другого, и он продолжит с того же места.") : ""
-        let note = !byChat ? who : t.chosen == true ? who + tr(" Picked for this task.", " Выбран для этой задачи.") + moves : tr("As the chat. ", "Как в чате. ") + who + moves
+        let from = !byChat ? "" : (t.chosen == true ? tr("Picked for this task", "Выбрано для этой задачи") : tr("As in the chat", "Как в чате")) + (t.engine == .claude || t.isPaid ? ", " : ": ")
+        let note = (byChat ? from + who : who.prefix(1).uppercased() + who.dropFirst()) + "."
+            + (t.running == true ? tr(" Another would go on from the same place.", " Другой продолжит с того же места.") : "")
+        let title = Text(tr("Who does it", "Кто делает")).font(.ui(15.5, .semibold)).foregroundStyle(Theme.text)
+        let value = Text(name).font(.ui(15, .medium)).foregroundStyle(Theme.accent)
+        let chevron = Image(systemName: "chevron.right").font(.ui(11, .medium)).foregroundStyle(Theme.faint).accessibilityHidden(true)
         return Button { Haptics.tap(); choosing = true } label: {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 10) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(tr("Who does it", "Кто делает")).font(.ui(15.5, .semibold)).foregroundStyle(Theme.text)
-                        Text(note)
-                            .font(.ui(13)).foregroundStyle(Theme.muted).multilineTextAlignment(.leading)
-                            .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 4) {
+                // The model beside the title; one too long for that has a line of its own, whole.
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        title
+                        Spacer(minLength: 12)
+                        value
+                        chevron
                     }
-                    Spacer(minLength: 8)
-                    Text(name).font(.ui(15, .medium)).foregroundStyle(Theme.accent).lineLimit(1).fixedSize()
-                    Image(systemName: "chevron.right").font(.ui(11, .medium)).foregroundStyle(Theme.faint).accessibilityHidden(true)
+                    .lineLimit(1)
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            title
+                            Spacer(minLength: 12)
+                            chevron
+                        }
+                        value.multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                    }
                 }
+                Text(note)
+                    .font(.ui(13)).foregroundStyle(Theme.muted).multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
                 if t.engine == .antigravity {
                     Text(Engine.googleKeeps)
                         .font(.ui(13)).foregroundStyle(Theme.muted).multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .pageCard()
             .contentShape(Rectangle())
         }

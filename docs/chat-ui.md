@@ -143,6 +143,8 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
   settings and "Who does it"; no menu of models is left. What's picked takes effect **once, when the panel closes**, however it does (Done, a swipe, a tap above): each change would leave a notice in the chat and go to its tasks. Another agent is only
   by "Switch to …" and the question, which comes as the second page of the same panel (`SwitchQuestion`; two sheets in a row looked odd), Cancel there leads back. The list's height is set when it opens and stays, so the agents don't
   move under the finger; the levels take their room from the list, which then scrolls the picked row back into view. Over five levels the font is smaller (`Segments`). Only the levels the model has are shown; none, no row. Level names stay English, as in the agents.
+  The card "Who does it" (Dec 25, hgm-e5mkqf; with the level in it the note was squeezed into four short lines, "crooked", the user): the title and the model on one line, the note under them over the whole width, a line or two.
+  A name too long for that line stands whole under the title (`ViewThatFits`), as the model does in the settings; never cut, never beside a note. `TaskEngine/testLooks`, `tools/stage-doer.py`.
 - The picture viewer (`ImageViewer`) closes with a swipe down or up. Down is the system's zoom
   transition's own gesture; it has none for up, so `ZoomView.lift` is ours (the user asked,
   Dec 20): the picture follows the finger, and past 120 pt or with a flick `dismiss()` takes it

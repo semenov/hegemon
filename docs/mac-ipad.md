@@ -77,6 +77,8 @@ don't press SwiftUI buttons there (touches do focus the field), so hooks open th
 A smaller way for one screen (Dec 24, the field's colors): copy `ios/` (and `backend/russian.json` beside it) to a scratch folder, change the bundle
 id, `PRODUCT_NAME`, the URL scheme, the key folder and the log's name, and add a debug function that types with `insertText` into the text view and draws the window's
 layer to a PNG. Pairing with a scratch server takes about 40 s (point 6 above): wait for `currentMac` in its defaults.
+Such a copy ties itself to the real server even when started with `-pairLink` to a scratch one, and stays on it: set `currentMac` in its defaults to the scratch server's id and `forgotThisMac` to true, look at `hegemon devices`,
+and afterwards take its entry away by id (`hegemon devices revoke <id>`: its name differs from the user's Mac only in capitals).
 For a sheet's look (it isn't in `-shot`): on `UIWindow.didBecomeVisibleNotification` draw the notification's window to a PNG 3 s later. Such a copy
 builds without the user's signing (`CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=`, the HegemonNotify dependency taken
 out of project.yml) and opens behind the other windows with `open -g -n`.

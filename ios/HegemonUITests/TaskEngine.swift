@@ -3,6 +3,33 @@ import XCTest
 /// Who does a task: the chat's model, or another agent's, with an effort of its own, picked on its page. TOWER_CHAT=<hegemon's
 /// chat of tools/stage-tasks.py>, on a server that sees Codex and has the subscription; TOWER_SHOTS=<dir>; TOWER_RU=1 looks in Russian.
 final class TaskEngine: XCTestCase {
+    /// "Who does it" on the pages of tools/stage-doer.py: the title and the model on one line, or the model whole under it; the note
+    /// takes the card's width; no card where it's asked or done. TOWER_DOER=1, TOWER_SHOTS=<dir>; TOWER_RU=1 in Russian.
+    func testLooks() throws {
+        let env = ProcessInfo.processInfo.environment
+        guard env["TOWER_DOER"] != nil else { throw XCTSkip("TOWER_DOER not set") }
+        let ru = env["TOWER_RU"] != nil, pre = ru ? "ru-" : ""
+        let app = XCUIApplication()
+        app.launchArguments = ["-openChat", "d0e00000-1111-4222-8333-444444444444"] + (ru ? ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU"] : [])
+        app.launch()
+        let open = app.buttons["tasks.open"]
+        XCTAssertTrue(open.waitForExistence(timeout: 20))
+        open.tap()
+        for (name, shown) in [("Asks", false), ("Running", true), ("As the chat", true), ("Codex", true), ("Go", true), ("Paid", true), ("Google", true), ("Very long", true), ("Finished", false)] {
+            let titles = app.staticTexts.matching(identifier: "task.title").matching(NSPredicate(format: "label == %@", name))
+            XCTAssertTrue(titles.firstMatch.waitForExistence(timeout: 5), name)
+            for _ in 0..<4 where !titles.allElementsBoundByIndex.contains(where: { $0.isHittable && $0.frame.maxY < app.frame.height * 0.85 }) { app.swipeUp(velocity: .slow); sleep(1) }
+            Tasks.tapSeen(titles)
+            XCTAssertTrue(app.buttons["task.menu"].waitForExistence(timeout: 5))
+            sleep(1)
+            let who = app.buttons["task.model"]
+            XCTAssertEqual(who.exists, shown, name)
+            if shown { print("card: \(name): \(who.frame.height) pt, \(who.label)") }
+            Tasks.shot(app, pre + "doer-" + name)
+            Tasks.back(app)
+        }
+    }
+
     func testPick() throws {
         let env = ProcessInfo.processInfo.environment
         guard let chat = env["TOWER_CHAT"] else { throw XCTSkip("TOWER_CHAT not set") }
