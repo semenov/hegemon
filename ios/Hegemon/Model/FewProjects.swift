@@ -32,13 +32,13 @@ struct FewProjects: Codable, Equatable {
     }
 
     /// What's open as the app starts: the only project's chat. With several computers the list, it's the way to the others.
-    @MainActor static var start: [String: [Route]] {
+    @MainActor static let start: [String: [Route]] = {
         #if DEBUG
         if UserDefaults.standard.bool(forKey: "startAtList") { return [:] } // -startAtList YES: for the UI tests that begin there
         #endif
         guard Macs.all.count == 1, let mac = Macs.current?.id, let chat = saved(mac)?.chat else { return [:] }
         return [mac: [.chat(chat)]]
-    }
+    }()
 }
 
 extension AppStore {

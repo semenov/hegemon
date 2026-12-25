@@ -14,14 +14,23 @@ Theirs (four agents, many projects) has to stay as it is unless they pick otherw
 - One project: Planning, for choosing among projects, is above the only one; search has nothing to find; the project's name is on every task; one more tap to the only chat on each launch.
 - The iPad and the Mac with one project: "Pick a chat, or start a new one" beside a list of one (seen on the iPad's simulator; the Mac has the same `WideSplit`, not looked at).
 
-## The variants
+## What the user picked, and how it works
 
-`tools/few-drafts` (`draft.sh`): `start.png` what opens at launch, `home.png` the main screen, `limits.png` the limit of one agent. The user's answer: not yet (asked Dec 25).
-Proposed: launch 1 (the chat at once, Back to the list), main screen 2 (no Planning nor search till the second project, the order as with many, so nothing moves when it comes), the limit as it is.
-Along with it, whichever is picked: a project without a chat is never folded away when it's the only one; with no projects the screen begins with making the first; no project's name on tasks with one project;
-the iPad and the Mac open the only chat by themselves. Nothing of the app's look is changed before the answer.
+Three questions with pictures (`tools/few-drafts`: `start.png` what opens at launch, `home.png` the main screen, `limits.png` the limit of one agent); "Да, делай как советуешь", Dec 25:
+
+- **The app begins in the only project's chat**, Back is the list. Only at a cold start (`FewProjects.start`): from the background it's where it was. Which chat is kept on the device
+  (`fewProjects.<computer>`), so nothing waits for the list. Not with several computers: the list is the way to the others. The list's title came out small after
+  the first Back: the large one stays only if the chat was opened with the animation over a list already full (tried: a cover, a delay, a new list). So `TitleOpens` scrolls it open once, in 0.25 s after that Back.
+- **No Planning and no search till the second project**; New says "New project". The order on the screen is as with many, so nothing moves when the second comes. A Planning chat already begun stays.
+- **The limit as it was.** Turned down: a project's own screen in place of the list, the project over the tasks, the limit in the computer's row, two bars with the week.
+- Along with it: a project nobody has talked in is never folded away when there's nothing recent above it; no Tasks card till there's a chat or a task; with no projects the screen begins with
+  "Your first project"; no project's name on tasks (`store.among`); beside an empty right side the iPad and the Mac open the only chat.
+
+Two counts in `Model/FewProjects.swift`: `total` has the archived ones too, so Planning and search don't go when the second is archived; `chat` is of the only one that isn't archived.
+Until the projects have come (`few` is nil, a first launch only) it's taken for few, so that nothing shows and goes. Folders in the projects' folder count as projects: somebody with twenty in `~/Dev` has the usual list.
 
 ## Looking at it
 
 `tools/person.sh <dir with relayd and hegemon> <port> <simulator> <case>` stages and starts a relay and a server (`tools/stage-person.py`: empty, fresh, one, three, two, many) and ties the app;
-then `FewProjects` with `TOWER_CASE`, `TOWER_SHOTS`, `TOWER_RU=1`. With `-` for the simulator the next case comes to the app tied already.
+then `FewProjects` with `TOWER_CASE`, `TOWER_SHOTS`, `TOWER_RU=1`: `testLook` shoots, `testOne` (case one) goes from the launch in the chat to a second project.
+A UI test that begins at the list on a server with one project wants `-startAtList YES`. With `-` for the simulator the next case comes to the app tied already.

@@ -32,6 +32,12 @@ final class FewProjects: XCTestCase {
         guard row.waitForExistence(timeout: 3) else { return }
         row.tap()
         shot("chat")
+        guard app.buttons["chat.title"].exists else { return } // nothing said there yet: a draft
+        if !pad {
+            app.navigationBars.buttons.firstMatch.tap()
+            shot("back")
+            row.tap()
+        }
         app.buttons["chat.title"].tap() // not the composer's button: it wants the keyboard, which a simulator may keep down
         XCTAssertTrue(app.buttons["session.model"].waitForExistence(timeout: 5))
         app.buttons["session.model"].tap()

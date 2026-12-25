@@ -11,8 +11,7 @@ struct RootView: View {
     @Environment(AppStore.self) private var store
     @Environment(\.scenePhase) private var phase
     /// What's open on each computer, by its ID.
-    @State private var paths: [String: [Route]] = [:]
-    @State private var begun = false
+    @State private var paths = FewProjects.start
     @State private var pairLink: PairLink?
     @Environment(\.horizontalSizeClass) private var sizeClass
 
@@ -72,17 +71,6 @@ struct RootView: View {
             Task {
                 if elsewhere { try? await Task.sleep(for: .seconds(0.4)) } // what was open on the last computer goes first
                 TaskOver.show(Computers.shared.current, chat: t.chat, task: t.task)
-            }
-        }
-        .onAppear {
-            guard !begun else { return }
-            begun = true
-            // The list first, then the chat over it: with the chat there from the start, the list's title came out small after Back.
-            DispatchQueue.main.async {
-                guard paths.isEmpty else { return } // a notification's chat
-                var still = Transaction()
-                still.disablesAnimations = true
-                withTransaction(still) { paths = FewProjects.start }
             }
         }
         // Begun in the only project's chat (FewProjects), which has gone from the computer meanwhile.
@@ -416,6 +404,7 @@ struct ChatListView: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
+        .background { if !FewProjects.start.isEmpty { TitleOpens().allowsHitTesting(false) } }
         .background(background)
         .navigationTitle("Hegemon")
         #if targetEnvironment(macCatalyst)
@@ -1453,4 +1442,38 @@ private struct Searched: ViewModifier {
 
 extension EnvironmentValues {
     @Entry var macSidebar: Binding<NavigationSplitViewVisibility>? = nil
+}
+
+/// The app may begin in a chat over the list (FewProjects). A list that filled up under a chat keeps its title small after the first
+/// Back; this scrolls it up to the large one, as it is after any other Back.
+private struct TitleOpens: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> Opener { Opener() }
+    func updateUIViewController(_ c: Opener, context: Context) {}
+
+    final class Opener: UIViewController {
+        private var done = false
+
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            guard !done, let bar = navigationController?.navigationBar, navigationController?.viewControllers.count == 1 else { return }
+            done = true
+            var up: UIView? = view
+            while let v = up, Opener.list(in: v) == nil { up = v.superview }
+            guard let list = up.flatMap(Opener.list) else { return }
+            let top = -list.adjustedContentInset.top
+            guard bar.frame.height < 80, list.contentOffset.y <= top + 1 else { return }
+            UIView.animate(withDuration: 0.25) {
+                list.contentOffset.y = top - 60 // the bar grows, and the inset with it
+                self.navigationController?.view.layoutIfNeeded()
+                list.contentOffset.y = -list.adjustedContentInset.top
+                self.navigationController?.view.layoutIfNeeded()
+            }
+        }
+
+        private static func list(in v: UIView) -> UICollectionView? {
+            if let c = v as? UICollectionView { return c }
+            for s in v.subviews { if let c = list(in: s) { return c } }
+            return nil
+        }
+    }
 }

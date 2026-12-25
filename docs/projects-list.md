@@ -203,6 +203,7 @@
   `TestSettings*`, `TestChoicesTold`, `TestLongNote`; `SettingsScreen` drives it on a scratch server (`TEST_RUNNER_TOWER_LOOK=1` only
   looks); `-demoSettings YES` opens it at launch (the Mac).
 
+- With one project or none the list is another: no Planning, no search (`docs/few-projects.md`).
 - Planning (`backend/planning.go`; the user asked, Dec 23: while Claude works in a project's chat there was
   nowhere to talk over a new idea, whether it's worth doing and how): one lasting chat in ~/Dev itself
   (`meta.Project` is ""; `isPlanning`), always the list's first row, before its first message too
