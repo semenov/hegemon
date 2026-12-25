@@ -61,12 +61,14 @@ chat %s: files: %v
 chat %s: from the program %q: %d characters, %s
 chat %s: gate allowed %s %s (%s)
 chat %s: gate asks about %s %s (%s)
+chat %s: gave task %s to %s
 chat %s: going on (cut off: %v, messages to send again: %d, in the background: %d)
 chat %s: idle, stopping antigravity
 chat %s: idle, stopping claude
 chat %s: images: %v
 chat %s: interrupt: %v
 chat %s: its costs can't be saved: %v
+chat %s: its news weren't saved: %v
 chat %s: its old part stays where it is for now: %v
 chat %s: its pages are taken back from the deleted ones: %v
 chat %s: its question was answered in the task %s

@@ -67,6 +67,9 @@ func (c *Chat) taskNotes() []string {
 	if c.tellSend() {
 		out = append(out, focusNote(sendPrompt))
 	}
+	if c.tellPlanning() {
+		out = append(out, focusNote(planningNews+planningPrompt))
+	}
 	return out
 }
 
@@ -84,7 +87,7 @@ func (c *Chat) showTask(t *Todo) string {
 		by = defaultLabel(effort)
 	}
 	if t.Model == "" {
-		by += ", as this chat"
+		by += ", as the project's chat"
 	}
 	return showTaskBy(t, by)
 }
@@ -150,7 +153,7 @@ func (c *Chat) editTask(req localRequest) (string, error) {
 		return "", fmt.Errorf("couldn't read what's attached to it: %v", err)
 	}
 	had := len(x.Images) + len(x.Paths)
-	if err := c.attachLast(t); err != nil {
+	if err := t.attach(req.attached(c)); err != nil {
 		return "", fmt.Errorf("couldn't keep what's attached to the message: %v", err)
 	}
 	more := t.Pictures+len(t.Files) > had

@@ -176,7 +176,7 @@ func TestMoveRootBusy(t *testing.T) {
 	chatsMu.Lock()
 	chats["plan-1"] = plan
 	chatsMu.Unlock()
-	if _, err := moveRoot("~/code", false); err == nil || !strings.Contains(err.Error(), "Planning") {
+	if _, err := moveRoot("~/code", false); err == nil || !strings.Contains(err.Error(), planningName) {
 		t.Fatal(err)
 	}
 }

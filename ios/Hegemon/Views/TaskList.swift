@@ -52,6 +52,11 @@ struct TasksLine: View {
 
 }
 
+extension ChatModel {
+    /// What the capsule counts: the project's tasks, or everybody's in the chat over all the projects.
+    var countedTodos: [Todo] { meta.isPlanning ? store?.allTasks.map(\.todo).filter { $0.status != .done } ?? [] : todos }
+}
+
 /// The project's tasks: change their text, put them in order (press and drag), start one, delete.
 struct TaskList: View {
     let chat: ChatModel
@@ -226,9 +231,9 @@ struct TaskList: View {
         .accessibilityIdentifier("tasks.empty")
     }
 
-    /// Where tasks come from: the chat files them (`tasksPart` on the Mac), and Planning's go to the projects.
+    /// Where tasks come from: the chat files them (`tasksPart` on the Mac), and those of the chat over all projects go to theirs.
     private var whence: String {
-        if chat.meta.isPlanning { return tr("From Planning, tasks go to the projects' own lists.", "Из «Планирования» задачи уходят в списки самих проектов.") }
+        if chat.meta.isPlanning { return tr("From here, tasks go to the projects' own lists.", "Отсюда задачи уходят в списки самих проектов.") }
         switch chat.meta.engine {
         case .claude: return tr("Ask Claude for something in the chat, and it becomes a task here.", "Попросите о чём-нибудь Claude в чате, и здесь появится задача.")
         case .codex: return tr("Ask Codex for something in the chat, and it becomes a task here.", "Попросите о чём-нибудь Codex в чате, и здесь появится задача.")
@@ -696,7 +701,7 @@ private struct TaskDetails: View {
             .accessibilityElement(children: .contain)
     }
 
-    /// It waits, so its text can still be changed. Not in Planning, whose chat knows nothing of tasks.
+    /// It waits, so its text can still be changed. Not in the chat over all projects, which knows nothing of tasks.
     private var changeable: Bool { todo?.status == .new && !locked && todo?.key != nil && !chat.meta.isPlanning }
 
     /// Where the box is on the other pages. The text isn't changed by hand but by the project's chat (the user,

@@ -1,9 +1,36 @@
 import XCTest
 
-/// The planning chat: first in the list, opens a draft before its first message (and the chat after
+/// The chat over all the projects: first in the list, opens a draft before its first message (and the chat after
 /// it), and its panel has no Pin, Archive or Delete. TOWER_SEND=<text> sends a first message.
-/// TOWER_SHOTS=<dir> saves screenshots there.
+/// TOWER_SHOTS=<dir> saves screenshots there. `testLook`: before the first message or after it (cases many and hq of tools/person.sh), TOWER_RU=1.
 final class Planning: XCTestCase {
+    func testLook() throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let name = env["TOWER_CASE"] else { throw XCTSkip("TOWER_CASE not set") }
+        let app = XCUIApplication()
+        app.launchArguments = ["-startAtList", "YES"] + (env["TOWER_RU"] != nil ? ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU"] : [])
+        app.launch()
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
+        if allow.waitForExistence(timeout: 2) { allow.tap() }
+        func shot(_ n: String) { sleep(1); Tasks.shot(app, name + "-planning-" + n) }
+        let row = app.buttons["row.planning"]
+        XCTAssertTrue(row.waitForExistence(timeout: 20))
+        XCTAssertTrue(row.label.contains(env["TOWER_RU"] != nil ? "Управляет проектами" : "Runs all projects"), row.label)
+        shot("list")
+        row.tap()
+        shot("open")
+        guard name == "hq" else { return }
+        app.buttons["tasks.open"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["tasks.close"].waitForExistence(timeout: 5))
+        shot("tasks")
+        app.buttons["tasks.close"].tap()
+        app.buttons["chat.title"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["session.model"].waitForExistence(timeout: 5))
+        shot("panel")
+        XCTAssertFalse(app.buttons["session.delete"].exists)
+        XCTAssertFalse(app.buttons["session.archive"].exists)
+    }
+
     func testPlanning() throws {
         let env = ProcessInfo.processInfo.environment
         let app = XCUIApplication()

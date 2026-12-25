@@ -60,7 +60,7 @@
   The snapshot starts at the last compact too (the tower chat: 35 KB instead of 930 KB
   compressed), with `earlier`, the messages left on the Mac; the row fetches them,
   `GET /api/chats/:id/earlier?before=<item>`, as much as fits a frame.
-- **A chat compacts itself** (`backend/autocompact.go`, from `compactAt`, 200 thousand tokens; hgm-5ymbh7, Dec 24): a project's chat and Planning, on all four agents; not the tasks' own sessions.
+- **A chat compacts itself** (`backend/autocompact.go`, from `compactAt`, 200 thousand tokens; hgm-5ymbh7, Dec 24): a project's chat and HQ, on all four agents; not the tasks' own sessions.
   - When: an answer has ended (`turnOver` sets `compactDue`), and for 2 minutes nobody wrote, dictated or opened the chat; 15 minutes if something runs in the background (a dev
     server mustn't hold it up for good, and a build's end is worth waiting for); no card waits. So old long chats aren't touched after an update, only once somebody writes there.
   - From: that, but at most 70% of the model's window (`compactFrom`): the agents compact by themselves nearer to its end, in the middle of an answer.
@@ -211,7 +211,7 @@ codex-cli 0.153.4, the tasks with 0.180.0, which the chats pass on too.
   tasks and answers questions itself. Below, "Tasks from a chat on Codex".
 - **Its question tool** (`request_user_input` → the AskUserQuestion card) is in Codex's plan mode only, unless `features.default_mode_request_user_input` is on (`cxThread`, for chats; a task asks by its report).
   Codex calls the feature "under development" (0.180.0): if the cards stop coming after an update, look there first (`TOWER_PARITY=codex TOWER_PARITY_ONLY=question`).
-- **What a chat's place is** (`placePrompt`: work for another project and `hegemon handoff`, what Planning is for) Codex, OpenCode and
+- **What a chat's place is** (`placePrompt`: work for another project and `hegemon handoff`, what HQ is for) Codex, OpenCode and
   Antigravity are told since hgm-u5tgxu (`chatRules`); a thread from before gets it once as a note (`placeRev`). A turn's end goes
   through `turnOver` on all. What a session was told otherwise before is taken back in words too (`changedWord`): with the new instructions alone DeepSeek went on as before.
 - **The server went down with a Codex chat** whose turn failed with "load workspace requirements": the chat lets the app-server go there, and the limits were then asked of nothing (Dec 24, seen in `TestParity`; `TestCodexTurnEndsWithoutServer`).

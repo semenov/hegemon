@@ -434,7 +434,7 @@ struct TaskHistory: View {
             let (s, c): (String, Color) = switch e.kind {
             case "added" where e.text == "script": (tr("Sent by the program \(there)", "Прислала программа \(there)"), Theme.muted) // backend/send.go
             case "added" where e.who != nil: (tr("Asked for by a task of \(there)", "Попросила задача из \(there)"), Theme.muted)
-            case "added": (Engine(by: e.text).map { tr("Added by \($0.name)", "Добавил \($0.name)") } ?? (e.text == "talk" ? tr("From the conversation", "Из разговора")
+            case "added": (Engine(by: e.text).map { tr("Added by \($0.name)", "Добавил \($0.name)") } ?? (e.text == "hq" ? tr("From \(ChatMeta.planning)", "Из чата «\(ChatMeta.planning)»") /* byPlanning on the Mac */ : e.text == "talk" ? tr("From the conversation", "Из разговора")
                              : e.text == "chat" ? tr("From the chat", "Из чата") : tr("You added it", "Вы добавили")), Theme.muted)
             case "edited": (tr("The text was changed", "Текст изменён"), Theme.muted)
             case "started": (tr("\(who) started", "\(who) начал"), Theme.muted)

@@ -508,9 +508,11 @@ struct ChatMeta: Codable, Equatable, Sendable {
 
     var name: String { ChatMeta.name(project: project) }
 
-    /// The chat in the projects folder itself, for talking over ideas (planning.go on the Mac).
-    static var planning: String { tr("Planning", "Планирование") }
-    static var planningAbout: String { tr("Talk over a new idea or a project: is it worth doing, and how", "Обсудить новую идею или проект: стоит ли делать и как") }
+    /// The chat over all the projects, in the folder they're in (planning.go on the Mac). Its name, for the time being: the one place in the app.
+    static var planning: String { tr("HQ", "Штаб") }
+    /// Beside its name wherever that stands: it isn't a project's chat.
+    static var planningOf: String { tr("Runs all projects", "Управляет проектами") }
+    static var planningAbout: String { tr("What’s going on and what waits for you, work for any project, a new idea", "Что идёт и что ждёт вас, дело для любого проекта, новая идея") }
     var isPlanning: Bool { project.isEmpty }
 
     static func name(project: String) -> String { project.isEmpty ? planning : project }

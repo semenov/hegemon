@@ -308,6 +308,7 @@ type messageIn struct {
 	byAgent, quiet bool
 	by, who        string
 	talk, decided  bool // to a task: only a talk, if it isn't being done; what the agent took for the decision in one (task_talk.go)
+	through        bool // the user's word on a task, passed on by the chat over all projects
 	inChat         bool // the user's word on a task, passed on by the project's chat, which knows it (manager.go)
 }
 

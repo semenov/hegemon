@@ -43,9 +43,9 @@ func TestEnginesRules(t *testing.T) {
 			t.Errorf("%s: %s", engine, text)
 		}
 		p := testChat(t, "planning-"+engine)
-		p.meta.Engine, p.meta.Project = engine, planningProject
-		if text := rules(p); !strings.Contains(text, "--new") {
-			t.Errorf("%s doesn't know what Planning is", engine)
+		p.meta.Engine, p.meta.Project = engine, ""
+		if text := rules(p); !strings.Contains(text, "--new") || !strings.Contains(text, "hegemon task add --project") {
+			t.Errorf("%s doesn't know what the chat over all projects is", engine)
 		}
 		c.meta.Session, c.meta.Told = "s", cxTold
 		if s := c.changedWord("s", choices{Plain: true, Language: answersIn}); !strings.Contains(s, repliesPrompt) {

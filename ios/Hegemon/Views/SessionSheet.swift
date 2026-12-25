@@ -35,6 +35,10 @@ struct SessionSheet: View {
                     .lineLimit(1)
                 // What the project is (describe.go), as the list shows it.
                 if part != .limits, chat.meta.isPlanning {
+                    HStack(spacing: 5) {
+                        PlanningMark(size: 13)
+                        Text(ChatMeta.planningOf).font(.ui(14, .medium)).foregroundStyle(Theme.violet)
+                    }
                     Text(ChatMeta.planningAbout).font(.ui(14)).foregroundStyle(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)
                 } else if part != .limits,

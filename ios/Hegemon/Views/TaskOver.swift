@@ -89,9 +89,28 @@ private struct TaskOverPage: View {
     let over: TaskOver
     let store: AppStore
     let late: (String) -> Bool
+    @Environment(\.dismiss) private var dismiss
+
+    /// The chat over all the projects has no tasks of its own: its capsule opens everybody's.
+    @ViewBuilder private var screen: some View {
+        if over.chat.meta.isPlanning, over.task == nil {
+            NavigationStack {
+                AllTasksView()
+                    .toolbar {
+                        ToolbarItem(placement: .topBarLeading) {
+                            Button { dismiss() } label: { Image(systemName: "xmark").foregroundStyle(Theme.text) }
+                                .accessibilityLabel(tr("Close", "Закрыть"))
+                                .accessibilityIdentifier("tasks.close")
+                        }
+                    }
+            }
+        } else {
+            TaskList(chat: over.chat, task: over.task, session: over.session, late: late)
+        }
+    }
 
     var body: some View {
-        TaskList(chat: over.chat, task: over.task, session: over.session, late: late)
+        screen
             .environment(store)
             .onAppear { if let t = over.task { Push.shared.visibleTasks.append(t) } }
             .onDisappear {

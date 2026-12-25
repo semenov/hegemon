@@ -511,7 +511,7 @@ func (c *Chat) nameRu() string {
 	return c.name()
 }
 
-// name is what the chat is called: the project's name, or Planning (planning.go).
+// name is what the chat is called: the project's name, or planningName.
 func (c *Chat) name() string {
 	if c.isPlanning() {
 		return planningName

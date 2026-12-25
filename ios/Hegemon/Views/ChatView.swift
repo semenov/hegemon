@@ -272,7 +272,7 @@ struct ChatView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             Group {
                 if let store = chat.store, !chat.state.busy, chat.loaded, store.cannotWork(chat.meta.engine) || connecting == chat.meta.engine && store.agent(chat.meta.engine).state != .ready {
-                    NoAgentCard(engine: chat.meta.engine, resumes: chat.brokeOffSignedOut, tasksLine: TasksLine(todos: chat.todos) { hideKeyboard(); tasks = TaskOver(chat: chat) },
+                    NoAgentCard(engine: chat.meta.engine, resumes: chat.brokeOffSignedOut, tasksLine: TasksLine(todos: chat.countedTodos) { hideKeyboard(); tasks = TaskOver(chat: chat) },
                                 others: ContinueOn(moves: store.moves(from: chat.meta.engine), from: chat.side, lines: chat.switchLines) { chat.setModel(ModelPick($0.model)) },
                                 connecting: $connecting, picking: $picking)
                 } else {
@@ -282,7 +282,7 @@ struct ChatView: View {
                         chat.send(text, images: images, files: files, secrets: secrets)
                     }, onStop: chat.interrupt,
                     covered: tasks != nil,
-                    tasksLine: TasksLine(todos: chat.todos) { hideKeyboard(); tasks = TaskOver(chat: chat) },
+                    tasksLine: TasksLine(todos: chat.countedTodos) { hideKeyboard(); tasks = TaskOver(chat: chat) },
                     model: ComposerModel(pick: chat.pick, label: Models.label((chat.meta.model, chat.meta.modelId), list: store.models)) { chat.setModel($0) })
                 }
             }

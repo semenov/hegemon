@@ -21,6 +21,7 @@ import (
 //	ask      a task asked a chat something: its answer goes back to the task
 //	need     a task asked for work in another project: a task there, which it waits for
 //	wait     a task waits for one that was there already
+//	given    the chat over all the projects put a task on a project's list
 //
 // Nobody coordinates: the server does. stepLinks compares each link with how things stand (the task it's about,
 // the chat asked), and what's new it writes down as a Reply and takes to whoever asked, waking a task that waits
@@ -37,6 +38,7 @@ const (
 	linkAsk     = "ask"
 	linkNeed    = "need"
 	linkWait    = "wait"
+	linkGiven   = "given" // planning_tasks.go
 )
 
 // LinkSide is a chat, or a task of its project.
@@ -498,7 +500,7 @@ func stepTasks(l Link) {
 		if n := len(l.Replies); n > 0 {
 			news = l.Replies[n-1].At
 		}
-		late := at.how == "" && !at.running && l.Late < 1 && time.Since(time.UnixMilli(news)) > linkLong && l.From.Task != ""
+		late := at.how == "" && !at.running && l.Late < 1 && time.Since(time.UnixMilli(news)) > linkLong && (l.From.Task != "" || l.Kind == linkGiven)
 		if told != t.Told || late {
 			editLink(l.ID, func(l *Link) {
 				x := &l.Tasks[i]
@@ -513,6 +515,9 @@ func stepTasks(l Link) {
 					l.add(at.how, at.text, *x)
 				}
 			})
+			if late {
+				tellApart(l, t)
+			}
 			log.Printf("link %s (%s): %s is %q", l.ID, l.Kind, cmp.Or(at.key, t.Key), cmp.Or(at.how, "going on"))
 		}
 		over = over && at.over()
@@ -533,8 +538,15 @@ func tellChat(l Link) {
 		return
 	}
 	c.mu.Lock()
+	above := c.isPlanning()
 	free := !c.busy() && len(c.queued)+len(c.heldBack) == 0 && c.compacting == nil && !c.deleted
 	c.mu.Unlock()
+	if above {
+		if c.hearsOf(l) {
+			editLink(l.ID, (*Link).unheard)
+		}
+		return
+	}
 	if !free {
 		return
 	}
@@ -758,7 +770,11 @@ func (t Todo) linked() (awaits, next []Linked) {
 	}
 	for _, l := range linksWhere(func(l *Link) bool { return l.Closed == 0 && (l.From.Task == t.ID || l.does(t.ID)) }) {
 		if l.From.Task != t.ID {
-			next = append(next, Linked{l.Kind, l.From.Name, l.From.Key, l.From.Title})
+			kind := l.Kind
+			if kind == linkGiven {
+				kind = linkHandoff // which the apps know
+			}
+			next = append(next, Linked{kind, l.From.Name, l.From.Key, l.From.Title})
 			continue
 		}
 		o := Linked{Kind: l.Kind, Project: l.To.Name}

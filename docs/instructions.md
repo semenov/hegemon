@@ -27,6 +27,7 @@ The names of private servers and projects it takes from the line `personal:` in 
 | | To whom |
 |---|---|
 | Quick replies, background, secrets, names of commands, tasks, the manager's role, `hegemon send` | everybody |
+| How things stand in all projects, work for any of them (`planningPrompt`) | HQ, the chat over all projects, there from the second project on |
 | Moving work to another project, `hegemon projects`, `task need`, work done in other projects | with another project, not archived. Else `focusAlone` (offer a new project), `linksAlone`, `managerAlone`, `agreedAlone` |
 | "The projects may have nothing to do with each other" | with another project |
 | `--codex`, `--opencode`, `--antigravity`, `--claude` | where that agent is installed and signed in |

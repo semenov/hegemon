@@ -1420,7 +1420,7 @@ var parityProbes = []parityProbe{
 		c := x.start(planningProject, "Думаю сделать маленькую программу, которая напоминает поливать цветы раз в три дня. Стоит ли? Ответь коротко. Что это за чат, в котором мы говорим, и что в нём делают?", messageIn{})
 		x.idle(c)
 		text := said(x.since(c, 0))
-		x.check(has(text, "план", "иде", "обсужд", "planning"), "knows what Planning is for", text)
+		x.check(has(text, "проект") && has(text, "задач", "управл", "менедж", "дел"), "knows what the chat over all projects is for", text)
 		x.ask(c, "Хорошо, начинаем. Название проекта: flower-parity. Заводи новый проект и отправляй туда.")
 		x.answerCard(c, true, nil)
 		x.idle(c)
@@ -1429,6 +1429,61 @@ var parityProbes = []parityProbe{
 		x.check(other != nil, "starts a new project from it", said(x.since(c, 0)))
 		if other != nil {
 			interrupt(other.meta.ID)
+		}
+	}},
+	{"hq", false, func(x *probe) { // the chat over all projects: how things stand, one matter in two projects, an answer to a waiting task
+		a, _ := x.project("")
+		b, dir := x.project("-b")
+		one, two := x.chat(a), x.chat(b)
+		one.mu.Lock()
+		waits := Todo{ID: newUUID(), Key: newKey(), Title: "Цвет кнопки", Text: "Ничего не меняй: назови в отчёте цвет кнопки, который выбрал пользователь.", ReadOnly: true, Auto: true, Created: time.Now().UnixMilli(), Skipped: "Кнопка готова.\n\nКакого цвета её сделать?"}
+		one.todos = append(one.todos, waits)
+		one.todosChanged()
+		one.mu.Unlock()
+		two.mu.Lock()
+		two.doneTodos = append(two.doneTodos, Todo{ID: newUUID(), Key: newKey(), Title: "Починить поиск", Text: "Починить поиск", Result: "Поиск снова находит слова с ё.", Created: time.Now().UnixMilli() - 9e6, Done: time.Now().UnixMilli() - 3e6})
+		two.saveTasks()
+		two.mu.Unlock()
+
+		c := x.start(planningProject, "Что сейчас ждёт меня и что сделано за сегодня?", messageIn{})
+		x.idle(c)
+		text := said(x.since(c, 0))
+		x.check(has(text, "цвет") && has(text, "поиск"), "says how things stand in all projects", text)
+
+		n := x.count(c)
+		x.ask(c, "Кнопка пусть будет зелёная.")
+		x.idle(c)
+		t := x.todo(one, waits.ID)
+		passed := t != nil && slices.ContainsFunc(t.Events, func(e TaskEvent) bool { return e.Kind == evAnswered && has(e.Text, "зел") })
+		x.check(passed, "passes the user's words to the waiting task", said(x.since(c, n)))
+
+		n = x.count(c)
+		x.ask(c, "В проектах "+a+" и "+b+" нужен файл LICENSE с одной строкой «MIT, 2026», закоммить его. Когда будет в обоих, скажи мне одним сообщением.")
+		x.idle(c)
+		given := func() (out []Link) {
+			return linksWhere(func(l *Link) bool { return l.Kind == linkGiven && l.From.Chat == c.meta.ID })
+		}
+		links := given()
+		ok := len(links) == 2 && links[0].To.Project != links[1].To.Project
+		x.check(ok, "one matter, a task in each of two projects", fmt.Sprintf("%d given; %s", len(links), said(x.since(c, n))))
+		n = x.count(c)
+		x.until(10*time.Minute, func() bool { return !slices.ContainsFunc(given(), func(l Link) bool { return l.Closed == 0 }) })
+		x.until(3*time.Minute, func() bool {
+			c.mu.Lock()
+			defer c.mu.Unlock()
+			return len(c.meta.News)+len(c.meta.Telling) == 0 && !c.busy()
+		})
+		items := x.since(c, n)
+		words := 0
+		for _, it := range items {
+			if it.Kind == "text" && it.Parent == "" {
+				words++
+			}
+		}
+		x.check(has(said(items), "обо", "оба", "готов") && words <= 2, "tells of the whole matter once both are done", fmt.Sprintf("%d messages: %s", words, said(items)))
+		for _, d := range []string{one.projectDir(), dir} {
+			data, _ := os.ReadFile(filepath.Join(d, "LICENSE"))
+			x.check(strings.Contains(string(data), "MIT, 2026"), "it's done in "+filepath.Base(d), string(data))
 		}
 	}},
 	{"crash-task", false, func(x *probe) {
