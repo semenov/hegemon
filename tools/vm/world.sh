@@ -33,9 +33,9 @@ open(sys.argv[2], "w").write(s.replace(at, at + "\t\tos.Exit(1)\n", 1))' "$root/
 
 latest() { ln -sfn "../download/v$1" "$W/files/latest/download"; } # the version that's out
 
-# The two ports in the virtual Mac; made at each start of it, so again after `reboot`. Ends by itself within 15 s of the machine.
+# The two ports in the virtual Mac; made at each start of it, so again after `reboot`. Ends by itself within a minute of the machine.
 tunnel() {
-  ssh "${opts[@]}" -f -N -o ServerAliveInterval=5 -o ServerAliveCountMax=3 -o ExitOnForwardFailure=yes -R $RELAY:127.0.0.1:$RELAY -R $FILES:127.0.0.1:$FILES "admin@$(ip)" || die "no way from the virtual Mac to the trial relay"
+  ssh "${opts[@]}" -f -N -o ExitOnForwardFailure=yes -R $RELAY:127.0.0.1:$RELAY -R $FILES:127.0.0.1:$FILES "admin@$(ip)" || die "no way from the virtual Mac to the trial relay"
 }
 
 world_ends() {
