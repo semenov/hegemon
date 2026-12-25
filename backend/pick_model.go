@@ -379,6 +379,16 @@ func (c *Chat) pickDoer(t *Todo, req localRequest) error {
 
 // doerWords says who does the task, for the agent that has named it: the user hears it from there. Caller holds c.mu.
 func (c *Chat) doerWords(t Todo) string {
+	what := c.doerName(t)
+	model, _ := c.doer(t)
+	for _, w := range pickWarnings([]modelInfo{{Value: model}}) {
+		what += ". Tell the user: " + w
+	}
+	return what
+}
+
+// doerName is the agent, the model and the level. Caller holds c.mu.
+func (c *Chat) doerName(t Todo) string {
 	model, effort := c.doer(t)
 	what := doerLabel(model, effort, "")
 	if model == "" || model == claudeNamed {
@@ -386,9 +396,6 @@ func (c *Chat) doerWords(t Todo) string {
 	}
 	if engine := agentName(engineOf(model)); !strings.HasPrefix(what, engine) {
 		what += ", " + engine
-	}
-	for _, w := range pickWarnings([]modelInfo{{Value: model}}) {
-		what += ". Tell the user: " + w
 	}
 	return what
 }

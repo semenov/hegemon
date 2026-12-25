@@ -85,7 +85,7 @@ func (s *savedItem) same(b *Item) bool {
 		(a.Bg == nil) == (b.Bg == nil) && (a.Bg == nil || *a.Bg == *b.Bg) &&
 		a.RequestID == b.RequestID && a.Answer == b.Answer && a.Review == b.Review && a.Summary == b.Summary && a.Auto == b.Auto &&
 		a.DurationMS == b.DurationMS && a.CostUSD == b.CostUSD && a.Session == b.Session && a.Turns == b.Turns &&
-		a.Error == b.Error && a.Until == b.Until && a.Limit == b.Limit
+		a.Error == b.Error && a.Until == b.Until && a.Limit == b.Limit && a.Veiled == b.Veiled
 }
 
 // json is the item for the file. One that can't be written mustn't take the others with it.

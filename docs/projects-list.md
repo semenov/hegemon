@@ -227,6 +227,23 @@
   the queue takes the tasks one after another, by itself, while the chat stays free. "Todo" in the code and the API: "task" was
   taken by background tasks. The Planning chat has none of this; chats on Codex and OpenCode have it too.
 
+- **The project's chat is its manager** (`backend/manager.go`; hgm-xnkn7d, the user, Dec 25: "these project chats are the managers of the project: they answer for all the tasks, watch over them, and answer for the dealings
+  with other projects"). It began with a promise, "when these four are done, I'll ask about the release", that never came: the user got the notification, the agent knew nothing until the user's next message.
+  - What the user decided: the chat hears of **everything that happens to the tasks that they see**, always, not only where something was to follow; "started" too, at once and not with the next event (offered, turned down: "full control");
+    it looks on the surface (the right task, the right doer, what was asked for), and **says something only when there's something to say or do**. Also when the user answers in the task itself (Dec 25: the chat asked what they had just answered there).
+  - Events (`TaskNews`, `tell`): added by a task or another project, started, goes on, taken along, left, needs the user, answered by the user, waits, asked or heard from another project, done, failed, stopped, the list held, let go, halted, a long limit.
+    Each with the ID, title and who does it; the report, the question, the user's words. The user's own deleting isn't told: the list says it.
+  - They're noted in the chat's meta (`News`) where they happen, and taken to the agent by `tellNews` as a message with `from`, 3 s after the last one (`newsSettle`), several as one. Not while the chat is busy or compacts, a card waits for a tap,
+    the user is doing something in the app or dictates (2 min at most), the limit is used up or the agent signed out. Dropped for an archived chat and one where the user never said a word.
+  - **Silence leaves no trace.** The agent answers `SILENT`; the message, the thinking and that word are veiled (`Item.Veiled`: never sent to the apps, whole or in parts) and deleted at the turn's end, the turn is "quiet", the chat keeps its place in the
+    list. The first real word or step lifts the veil, and the message ("A task is done", its title) appears before it. `newsTurn` does it in `put`, one place for the four agents.
+  - A second notification comes only if the chat asks the user something (`asksUser`); else the chat is only unread.
+  - Not lost, not told twice: `Telling` is what the agent has now. A restart, a crash or an error before its first word or step puts it back; after that it goes on as any answer.
+  - Not without end: with no word of the user's in between, the chat may add, start or answer 5 tasks (`maxByItself`); no moving work elsewhere, no `--agreed` (`forAgents`, `turnBy` "tasks"). Its words to a task then count as an agent's, not the user's.
+  - The role is in `managerPrompt`, for every project's chat and agent, not Planning; chats going already get it by `promptRev` 23. It changes nothing in "one owner of a matter" (below): tasks still ask other projects directly, the chat only hears of it.
+  - Cost: `docs/engines.md`, "What waking the chat costs".
+  - Tests: `TestNews…`, `TestManagerTold`; live `TestParity` with `TOWER_PARITY_ONLY=manager`.
+
 - Rooms (`backend/rooms.go`): a task's conversation is a `Chat` too, with `meta.Of` (the project's chat) and `meta.Task`, kept in
   `<state>/rooms/<id>.json`, loaded when asked for (`getChat`), never in the list (`allChats`). It has a Claude process of its own
   beside the chat's; `Todo.Room` names it.

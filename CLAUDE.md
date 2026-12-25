@@ -17,7 +17,7 @@ changing anything in it**, and search `docs/` when something looks odd: it may b
 - `docs/testing.md`: a scratch server and the simulator, the check on GitHub, `TestSend`, `-demo...` arguments, each UI test and its variables, the phone's probe log, frame times.
 - `docs/mac-ipad.md`: the Mac app and the iPad (sidebar, header, Return key, screenshots, UI tests there).
 - `docs/chat-ui.md`: the chat's bar and session panel, composer and keyboard, quick replies, attachments, pictures, answers, code, tables, times, scrolling.
-- `docs/projects-list.md`: projects, New and the old sketches, tasks in parallel (how many, the project's rules, copies of the project, several repositories), the Planning chat, the list and its search, archive, delete, unread, a chat's task list, moving a task to another chat or a fresh session, the settings.
+- `docs/projects-list.md`: projects, the chat as the project's manager, New and the old sketches, tasks in parallel (how many, the project's rules, copies of the project, several repositories), the Planning chat, the list and its search, archive, delete, unread, a chat's task list, moving a task to another chat or a fresh session, the settings.
 - `docs/tasks-plan.md`: where tasks are going (agreed Dec 23), in four steps, and which are done.
 - `docs/friends-plan.md`: Hegemon for the user's friends (Dec 24): what's decided, the sign-in by email and code, what in the code is still tied to one person or the Mac, Linux, the steps, what the user has to decide.
 - `docs/linux.md`: the server on Linux: putting it on a machine, the systemd service, the Trash, pictures, bubblewrap, signing the agents in without a browser, trying it in a virtual machine.

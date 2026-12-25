@@ -58,12 +58,12 @@ func (c *Chat) underWay() Cut {
 	cut := Cut{At: time.Now().UnixMilli()}
 	for _, id := range c.queued {
 		// In a task's conversation the queue says its own words again; the user's are only here.
-		if it := c.item(id); it != nil && (!c.isRoom() || it.From == "" || linkItem(id)) {
+		if it := c.item(id); it != nil && !newsItem(id) && (!c.isRoom() || it.From == "" || linkItem(id)) {
 			cut.Queued = append(cut.Queued, id)
 		}
 	}
-	cut.Queued = append(cut.Queued, c.heldIDs()...)                         // they come after the compact
-	if c.busy() && c.compacting == nil && c.state.Activity != "Stopping…" { // else the user has just stopped it
+	cut.Queued = append(cut.Queued, c.heldIDs()...)                                            // they come after the compact
+	if c.busy() && c.compacting == nil && !c.newsVeiled() && c.state.Activity != "Stopping…" { // else the user has just stopped it
 		cut.Turn = len(c.queued) == 0
 		c.whatWasCut(&cut, len(c.items))
 	}
