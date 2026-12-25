@@ -236,7 +236,10 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
   scrolling to the old top item jerked (the user saw it). Now: no insert animation (`quiet`),
   and when the content height changes the offset moves by as much (`keep`, `ScrollGeo`).
   `scrollTo(y:)` counts from under the bar, the geometry's offset from the screen's top: add
-  `contentInsets.top`. `CompactFold` with a recording checks nothing moves.
+  `contentInsets.top`. `CompactFold` checks nothing moves (by how many pixels, up to 2/3 of the part it compares).
+  A picture in an answer comes from the Mac after that (64 pt, then up to 360): what was on screen went down 320 pt
+  0.2 s after "Show earlier" (Dec 25). So while you read above, a row wholly above the screen that changes its height
+  moves the offset by as much (`onHeightChange`), whenever it comes; one that's partly on screen grows down as before.
 - Every row is held to the column's width (`ColumnRow`; the user, Dec 25: "one frame in 3 seconds", only in this project's chat, and not always).
   Cards round their parts up to whole pixels and came out 0.33 pt wider than the column; the stack took that width and offered it
   to all rows, a task's card with a certain time on it ("22m") went over that too, and SwiftUI, which keeps few sizes per view, measured all the

@@ -38,6 +38,8 @@ struct ChatView: View {
     /// The latest scroll geometry, read without redrawing on every scroll.
     @State private var geo = ScrollGeo()
     static let page = 120
+    /// The coordinate space of the rows: 0 is where the scroll's offset is 0.
+    private static let column = "chat.column"
 
     /// The agent knows nothing from before these but a summary: the chat folds what's above. Not where the app compacted
     /// it by itself: nobody asked for it, and the last question may be right there.
@@ -59,6 +61,12 @@ struct ChatView: View {
         guard !follow else { top = nil; return }
         let from = shownPart(chat.visible)
         top = from.isEmpty ? nil : from[firstShown(from)].id
+    }
+
+    private func jump(to y: CGFloat) {
+        var t = Transaction()
+        t.disablesAnimations = true
+        withTransaction(t) { position.scrollTo(y: y) }
     }
 
     var body: some View {
@@ -140,6 +148,12 @@ struct ChatView: View {
                         }
                     }
                         .padding(.top, Self.spacing(before: box, prev: i > 0 ? items[i - 1] : nil))
+                        .onHeightChange(in: Self.column) { y, was, now in
+                            // A picture above came from the Mac: what you read below it stays in place.
+                            guard !follow, keep == nil, y + was <= geo.offset else { return }
+                            geo.offset += now - was // several may come at once
+                            jump(to: geo.offset)
+                        }
                         .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 10)), removal: .opacity))
                 }
                 if chat.state.busy {
@@ -156,6 +170,7 @@ struct ChatView: View {
             .padding(.horizontal, 16)
             .padding(.top, 12)
             .readable()
+            .coordinateSpace(.named(Self.column))
             .animation(.snappy(duration: 0.28), value: chat.state.busy)
             .animation(chat.loaded && !quiet ? .smooth(duration: 0.35) : nil, value: chat.boxes.count)
         }
@@ -194,9 +209,7 @@ struct ChatView: View {
         .onScrollGeometryChange(for: CGFloat.self) { g in g.contentSize.height } action: { old, new in
             if let k = keep, new != k.height {
                 keep = nil
-                var t = Transaction()
-                t.disablesAnimations = true
-                withTransaction(t) { position.scrollTo(y: k.offset + new - k.height) }
+                jump(to: k.offset + new - k.height)
                 return
             }
             guard follow, chat.loaded, new > old else { return }

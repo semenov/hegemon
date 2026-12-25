@@ -8,6 +8,13 @@ final class ScrollGeo {
 }
 
 extension View {
+    /// Tells when a row's height changes: where the row begins, how high it was and is.
+    func onHeightChange(in space: String, _ action: @escaping (_ y: CGFloat, _ was: CGFloat, _ now: CGFloat) -> Void) -> some View {
+        onGeometryChange(for: CGRect.self) { $0.frame(in: .named(space)) } action: { old, new in
+            if new.height != old.height, old.height > 0 { action(new.minY, old.height, new.height) }
+        }
+    }
+
     /// The end of the conversation stays above the composer as it grows. The scroll holds its bottom by
     /// itself once there's something to scroll; a conversation that fitted the screen it leaves
     /// under the box.
