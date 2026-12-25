@@ -25,6 +25,14 @@ button that opens the app.
 
 ## Setup
 
+On the computer, a Mac (macOS 13 or later) or Linux with systemd:
+
+```sh
+curl -fsSL https://hegemon.semenov.ai/install | sh
+```
+
+It asks for your email and shows a code for the phone; updates come by themselves (`docs/release.md`). From the sources (Go 1.27):
+
 ```sh
 make install         # builds ~/.local/bin/hegemon, and tower as a link to it (a running service goes over to it by itself once idle)
 hegemon install      # runs `hegemon serve` now and at login (LaunchAgent), asks for your email and shows a code for the phone; log: ~/Library/Logs/hegemon.log
@@ -34,7 +42,7 @@ hegemon uninstall    # removes the service; asks about the chats, the projects s
 hegemon devices      # what's connected; `devices rename`, `devices revoke`
 ```
 
-On a Linux machine (x86_64 or arm64, with systemd): `make linux HOST=me@server` on the Mac, then `~/.local/bin/hegemon install` there; what else it needs is in `docs/linux.md`.
+From the sources on a Linux machine (x86_64 or arm64, with systemd): `make linux HOST=me@server` on the Mac, then `~/.local/bin/hegemon install` there; what else it needs is in `docs/linux.md`.
 
 Config: `~/.config/hegemon/config.json` (`projects_dir`, default `~/Dev`; `permission_mode`, default
 `auto`; `model`; `relay`, default `wss://hegemon.semenov.ai`). Chats are kept in

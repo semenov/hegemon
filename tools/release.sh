@@ -78,5 +78,5 @@ ls -lh "$out"
 [ -z "$missing" ] || echo "NOT READY for others' Macs: $missing (docs/release.md)"
 [ -n "$publish" ] || { echo "built, not published"; exit; }
 [ -z "$missing" ] || stop "not published"
-gh release create "v$version" -R semenov/hegemon --target "$(git rev-parse HEAD)" --title "Hegemon $version" --generate-notes "$out"/*
+gh release create "v$version" -R semenov/hegemon --target "$(git rev-parse HEAD)" --title "Hegemon $version" --notes "On a Mac or Linux: \`curl -fsSL https://hegemon.semenov.ai/install | sh\`. An installed Hegemon updates by itself." "$out"/*
 echo "published; servers go over to it by themselves within six hours"

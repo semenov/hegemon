@@ -22,6 +22,8 @@ const pageStyle = `<meta name="viewport" content="width=device-width, initial-sc
             text-decoration: none; cursor: pointer; }
   .button:disabled { opacity: .5; }
   code { font: 15px ui-monospace, Menlo, monospace; color: #C9B8FF; }
+  pre { font: 15px/1.5 ui-monospace, Menlo, monospace; color: #ECECF1; background: #0F0F11; border-radius: 12px; padding: 14px 16px;
+        margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
   [hidden], html:not([lang=ru]) .ru, html[lang=ru] .en { display: none !important; }
 </style>
 <script>if ((navigator.language || "").toLowerCase().startsWith("ru")) document.documentElement.lang = "ru";</script>`
@@ -33,8 +35,10 @@ const landingHTML = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <div class="en">
 <p>Chat with the coding agents on your computer (Claude Code, Codex, OpenCode, Antigravity) from your iPhone, iPad or Mac.</p>
 <h2>On the computer</h2>
-<p>Install Hegemon as <a href="https://github.com/semenov/hegemon#setup">described here</a>. <code>hegemon install</code> asks for
-your email and then shows a code for the phone. <code>hegemon pair</code> shows a new one at any time.</p>
+<p>A Mac (macOS 13 or later) or Linux with systemd. In a terminal:</p>
+<pre>curl -fsSL https://hegemon.semenov.ai/install | sh</pre>
+<p>It installs Hegemon without root, asks for your email and shows a code for the phone. <code>hegemon pair</code> shows a new one at any
+time, <code>hegemon uninstall</code> removes it. Updates come by themselves. The sources are <a href="https://github.com/semenov/hegemon">on GitHub</a>.</p>
 <h2>On the phone</h2>
 <p>Open the app and point it at the code, or type its digits.</p>
 <h2>What this server knows</h2>
@@ -46,8 +50,10 @@ characters) comes here to be given a name. It's passed to a model through OpenRo
 <div class="ru">
 <p>Чат с агентами на вашем компьютере (Claude Code, Codex, OpenCode, Antigravity) с айфона, айпада или Мака.</p>
 <h2>На компьютере</h2>
-<p>Поставьте Hegemon, <a href="https://github.com/semenov/hegemon#setup">как описано здесь</a>. <code>hegemon install</code> спросит вашу
-почту и покажет код для телефона. Новый код в любой момент даёт <code>hegemon pair</code>.</p>
+<p>Мак (macOS 13 или новее) или Linux с systemd. В терминале:</p>
+<pre>curl -fsSL https://hegemon.semenov.ai/install | sh</pre>
+<p>Команда поставит Hegemon без прав администратора, спросит вашу почту и покажет код для телефона. Новый код в любой момент даёт
+<code>hegemon pair</code>, удаляет Hegemon <code>hegemon uninstall</code>. Обновляется он сам. Исходники <a href="https://github.com/semenov/hegemon">на GitHub</a>.</p>
 <h2>На телефоне</h2>
 <p>Откройте приложение и наведите его на код или введите цифры.</p>
 <h2>Что знает этот сервер</h2>

@@ -9,8 +9,7 @@ curl -fsSL https://hegemon.semenov.ai/install | sh -s -- --json     # asks nothi
 ~/.local/bin/hegemon uninstall                                      # asks about the chats; --keep-chats, --delete-chats
 ```
 
-**Nothing is published yet**: the first release waits for the user's yes and for Apple's certificate (below). Until then `/install` finds nothing to download.
-After it: the relay's deploy, its landing page and README's Setup (both still speak of building from the sources).
+**0.1.0 is out since Dec 25**, with the user's yes for that one and for the relay's deploy. Each next release needs a yes of its own.
 
 ## How it goes
 
@@ -60,7 +59,10 @@ the files can be moved without anybody's server noticing. Some 4-5 MB each. `REL
 ## Apple's signature for others' Macs
 
 Downloaded by `curl` the program runs without it (no quarantine mark, so Gatekeeper isn't asked), but then every update is a new program to macOS: it asks about Documents, Photos and so on again (`docs/mac-permissions.md`),
-and "Background items" calls the developer unknown. So `--publish` insists on it. Dec 24: only "Apple Development" was in the keychain. Needed from the user, once, free with the paid membership they have:
+and "Background items" calls the developer unknown. So `--publish` insists on it.
+
+There since Dec 25: the certificate "Developer ID Application: Vlad Semenov (5453DCJL87)" in the login keychain (its key and request: `~/.config/hegemon/developer-id`, `key.pem` is secret), and the login for notarization, profile `hegemon` of `notarytool`, also in the keychain. The first time `codesign` uses a new key macOS asks on the screen for the Mac's
+password and `codesign` hangs meanwhile: only the user can answer, "Always Allow" (Dec 25). Don't go round it with the key's file. If they have to be made anew, the user does:
 
 1. Xcode → Settings → Accounts → the team → Manage Certificates → + → **Developer ID Application**.
 2. account.apple.com → Sign-In and Security → App-Specific Passwords → one named "hegemon".

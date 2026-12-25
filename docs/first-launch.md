@@ -24,4 +24,4 @@ A copy of `ios/` with its own bundle id, ad hoc signed (`docs/mac-ipad.md`), ope
 - `tools/release.sh` signs with the Developer ID certificate (in the keychain since Dec 25). Here it waited at `codesign` for the keychain's question on the Mac's screen; the project's chat says that permission is permanent since. If it waits again: build the four files by hand with the same `-ldflags`, gzip them, `go run . list`.
 
 Checked: Connecting (`testFirst`, `testDigits`) on the iPhone and the iPad, `SeveralComputers/testMenu`; on the Mac the whole way with a trial release and the real steno from GitHub: installing, a letter, the agents, the network gone, removing the voice, removing the
-server and putting it back. Not checked: real clicks on the Mac, the installation from hegemon.semenov.ai (nothing is published yet), a Mac without git, an Intel one.
+server and putting it back. Not checked: real clicks on the Mac, the installation from hegemon.semenov.ai (0.1.0 is out since Dec 25: `docs/release.md`), a Mac without git, an Intel one.

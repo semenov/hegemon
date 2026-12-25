@@ -86,7 +86,7 @@ removed on the computer or on the phone goes from both lists.
 
 ### Installing and updating the computer's part
 
-- **One command, updates by themselves and removing: built Dec 24 (hgm-dw8y3b), `docs/release.md`; not published yet.** Till then:
+- **One command, updates by themselves and removing: built Dec 24 (hgm-dw8y3b), 0.1.0 is out since Dec 25, `docs/release.md`.** Before:
 - It takes a clone of the repository, Go 1.27, `make install`, then `hegemon install` and `hegemon pair` (README, Setup). No ready build, nothing says there's a
   newer version; the server restarts onto a new file by itself (`update.go`), but somebody has to put the file there.
 - `tools/sign.sh` signs with an Apple Development certificate from Xcode. Without one macOS takes every build for a new program and asks about Documents, Photos
@@ -167,7 +167,7 @@ policy, and for outside testers something to look at without a computer.
 on a machine, why it's so, what was checked. Left:
 
 - **A real machine and real agents**: all was tried in a virtual machine on the Mac with a stand-in for Claude; nobody was signed in there. Where to try it live the user decides.
-- ~~Installing with one command from the internet, and updates without a Mac to build them on.~~ Built, not published: `docs/release.md`.
+- ~~Installing with one command from the internet, and updates without a Mac to build them on.~~ Done: `docs/release.md`.
 - Signing the agents in from the phone; now it's a terminal over ssh.
 - ~~Several computers in one app: a Mac and a remote Linux.~~ Done Dec 25, `docs/devices.md`.
 - Dictation: nothing in it is macOS's by itself, steno and Whisper are asked over HTTP; but steno and GigaAM there run on the Mac's graphics chip. Without them it says what's missing.
@@ -182,7 +182,7 @@ on a machine, why it's so, what was checked. Left:
 3. The sign-in by email, the code for a phone, the list of devices in the app, the relay's limits (hgm-m6v72z): built Dec 24 (`docs/devices.md`). Left: the user signs their Mac in, then perhaps `SIGNIN_REQUIRED`.
 4. ~~Why there's no connection, and what to do about it (hgm-pzmmwz).~~ Done Dec 24.
 5. Versions: both sides say theirs and what they can do; "Update the computer" or "Update the app" instead of "once it restarts". Early, since it only helps the versions that come after it.
-6. ~~Installing with one command, and a way to update.~~ Built Dec 24, `docs/release.md`. Left: Apple's certificate and the first release, both with the user.
+6. ~~Installing with one command, and a way to update.~~ Done, 0.1.0 on Dec 25, `docs/release.md`.
 7. ~~The first launch: the first screen, the agents~~ (Dec 25, `docs/first-launch.md`). Left of it: the folder of projects chosen (the guarded ones too), the first project.
 8. Without the user's accounts: names of projects by the agent that's there (by our server since Dec 24, which will do till then), descriptions not all at once and not without asking, no microphone where there's no recognition.
 9. A trial on a clean account or another Mac, from nothing to the first answer. Everything marked "not checked" here is seen then.
@@ -201,7 +201,7 @@ The order inside step 1 is a proposal.
    Proposed: the last, then TestFlight.
 3. **Descriptions of projects** at a friend's: leave them out, make them for the projects opened, or ask at the first launch. Proposed: only for those opened.
 4. **Recordings of dictation** at a friend's: not kept, or kept for a few days. Proposed: not kept.
-5. **The repository**: it's public without a license, notes and the user's words included. Leave it so, add a license, or close it.
+5. **The repository**: it's public without a license, notes and the user's words included. **Decided, Dec 25: it stays open** ("Да, оставляй и выпускай"). The license is still open: don't add one without the user.
 6. **Who pays, if it grows**: the relay's traffic and letters (Resend's free plan is 100 letters a day). Nothing to buy now.
 
 ~~Whether the agents can sign in on Linux without a screen~~: all four offer it, by a link opened on another device (`docs/linux.md`; not tried to the end).

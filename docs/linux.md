@@ -1,7 +1,7 @@
 # The server on Linux (hgm-vspeck, Dec 24)
 
 What the user asked for: "let's do the Linux server", one that is really used, as on the Mac. All of it is in `backend/platform_linux.go`; what each function is for: `platform.go`.
-Installing with one command from the internet is in `docs/release.md` (not published yet). Not in it, by the user's word, to come apart: several computers in one app, dictation there, signing the agents in from the phone.
+Installing with one command from the internet is in `docs/release.md`. Not in it, by the user's word, to come apart: several computers in one app, dictation there, signing the agents in from the phone.
 
 ## Putting it on a machine
 
