@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -120,22 +121,18 @@ func dirInfo(dir string) folderInfo {
 	return info
 }
 
+var duTime = 5 * time.Second
+
 // folderSize is du's answer, or 0 if it takes too long (a big tree with node_modules).
 func folderSize(dir string) int64 {
-	cmd := exec.Command("du", "-sk", dir)
-	done := make(chan []byte, 1)
-	go func() { out, _ := cmd.Output(); done <- out }()
-	select {
-	case out := <-done:
-		f := strings.Fields(string(out))
-		if len(f) > 0 {
-			kb, _ := strconv.ParseInt(f[0], 10, 64)
-			return kb * 1024
-		}
-	case <-time.After(5 * time.Second):
-		if cmd.Process != nil {
-			cmd.Process.Kill()
-		}
+	ctx, cancel := context.WithTimeout(context.Background(), duTime)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "du", "-sk", dir)
+	cmd.WaitDelay = time.Second
+	out, _ := cmd.Output() // it complains of what it may not read, and counts the rest
+	if f := strings.Fields(string(out)); len(f) > 0 && ctx.Err() == nil {
+		kb, _ := strconv.ParseInt(f[0], 10, 64)
+		return kb * 1024
 	}
 	return 0
 }

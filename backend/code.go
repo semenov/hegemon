@@ -150,7 +150,7 @@ func (r *codeRun) seal(link string) []byte {
 func (m *macMux) codeStep(ch uint32, pc *phoneChannel, h handshakeMsg) {
 	say := func(v map[string]any) {
 		msg, _ := json.Marshal(v)
-		m.write(ch, frameData, msg)
+		m.later(ch, frameData, msg)
 	}
 	switch {
 	case h.T == "code" && pc.code == nil:

@@ -80,7 +80,7 @@ type mac struct {
 	ctx  context.Context
 
 	mu     sync.Mutex
-	phones map[uint32]*websocket.Conn
+	phones map[uint32]*phone
 	next   uint32
 }
 
@@ -181,13 +181,13 @@ func (rl *relay) serveMac(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	m := &mac{id: id, conn: c, ctx: ctx, phones: map[uint32]*websocket.Conn{}}
+	m := &mac{id: id, conn: c, ctx: ctx, phones: map[uint32]*phone{}}
 	rl.mu.Lock()
 	old := rl.macs[id]
 	rl.macs[id] = m
 	rl.mu.Unlock()
 	if old != nil { // the Mac reconnected; its phones reconnect too
-		old.conn.Close(websocket.StatusGoingAway, "replaced")
+		go old.conn.Close(websocket.StatusGoingAway, "replaced") // the old connection may be dead, and this waits for its answer
 	}
 	rl.macCount.Add(1)
 	log.Printf("mac %s… connected", id[:8])
@@ -202,10 +202,10 @@ func (rl *relay) serveMac(w http.ResponseWriter, r *http.Request) {
 		rl.macCount.Add(-1)
 		m.mu.Lock()
 		phones := m.phones
-		m.phones = map[uint32]*websocket.Conn{}
+		m.phones = map[uint32]*phone{}
 		m.mu.Unlock()
 		for _, p := range phones {
-			p.Close(codeOffline, "mac went offline")
+			p.close(codeOffline, "mac went offline")
 		}
 		log.Printf("mac %s… disconnected", id[:8])
 	}()
@@ -231,11 +231,9 @@ func (rl *relay) serveMac(w http.ResponseWriter, r *http.Request) {
 		}
 		switch kind {
 		case frameData:
-			if write(ctx, p, data[5:]) != nil {
-				p.CloseNow()
-			}
+			p.send(data[5:])
 		case frameClose:
-			p.Close(websocket.StatusNormalClosure, "closed by mac")
+			p.close(websocket.StatusNormalClosure, "closed by mac")
 		}
 	}
 }
@@ -274,7 +272,8 @@ func (rl *relay) servePhone(w http.ResponseWriter, r *http.Request) {
 	}
 	m.next++
 	ch := m.next
-	m.phones[ch] = c
+	p := newPhone(c)
+	m.phones[ch] = p
 	m.mu.Unlock()
 	rl.phoneCount.Add(1)
 	defer func() {
@@ -292,6 +291,7 @@ func (rl *relay) servePhone(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	go keepalive(ctx, c)
+	go p.run(ctx)
 
 	for {
 		_, data, err := c.Read(ctx)

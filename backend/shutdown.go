@@ -125,11 +125,15 @@ func shutdown(why string) {
 		}
 		cxMu.Unlock()
 	}
+	var ocs []*ocServer
 	if ocMu.TryLock() {
 		if ocSrv != nil {
-			ocSrv.stop()
+			ocs = append(ocs, ocSrv)
 		}
 		for s := range ocGuards {
+			ocs = append(ocs, s)
+		}
+		for _, s := range ocs {
 			s.stop()
 		}
 		ocMu.Unlock()
@@ -154,6 +158,13 @@ func shutdown(why string) {
 		case <-cx.gone:
 		case <-deadline.Done():
 			cx.cmd.Process.Kill()
+		}
+	}
+	for _, s := range ocs {
+		select {
+		case <-s.gone:
+		case <-deadline.Done():
+			s.cmd.Process.Kill()
 		}
 	}
 	for _, p := range procs {

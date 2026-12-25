@@ -343,6 +343,7 @@ func (s *cxServer) lost() {
 				c.state.TurnStart = nil
 				c.setStatus("idle", "")
 				c.emitState()
+				c.roomBroke("Codex stopped unexpectedly")
 			}
 		}
 		c.mu.Unlock()

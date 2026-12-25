@@ -97,6 +97,7 @@ type ocServer struct {
 	chats      map[string]*Chat // by session; a subagent's session is its chat's
 	windows    map[string]int   // how much context a model takes, by "provider/id" (window)
 	asked      time.Time        // when they were asked for
+	used       time.Time        // last wanted, by a chat or for the limits
 }
 
 var (
@@ -110,12 +111,14 @@ func ocUp() (*ocServer, error) {
 	ocMu.Lock()
 	defer ocMu.Unlock()
 	if ocSrv != nil {
+		ocSrv.wanted()
 		return ocSrv, nil
 	}
 	s, err := ocStart("")
 	if err != nil {
 		return nil, err
 	}
+	s.wanted()
 	ocSrv = s
 	return s, nil
 }
@@ -196,15 +199,82 @@ func ocSpawn(gone func(*ocServer), closed string) (*ocServer, error) {
 			break
 		}
 		if time.Now().After(deadline) {
-			cmd.Process.Signal(syscall.SIGTERM)
+			s.stop()
 			return nil, fmt.Errorf("OpenCode didn't start: %s", clip(lastLines(s.out.String(), 4), 300))
 		}
-		time.Sleep(300 * time.Millisecond)
+		select {
+		case <-s.gone:
+			return nil, fmt.Errorf("OpenCode didn't start: %s", clip(lastLines(s.out.String(), 4), 300))
+		case <-time.After(300 * time.Millisecond):
+		}
 	}
 	return s, nil
 }
 
-func (s *ocServer) stop() { s.cmd.Process.Signal(syscall.SIGTERM) }
+// stop ends the server, and kills it if it doesn't listen.
+func (s *ocServer) stop() {
+	s.cmd.Process.Signal(syscall.SIGTERM)
+	late := time.After(ocStopTime)
+	go func() {
+		select {
+		case <-s.gone:
+		case <-late:
+			log.Printf("opencode: pid %d doesn't end, killing it", s.cmd.Process.Pid)
+			s.cmd.Process.Kill()
+		}
+	}()
+}
+
+var ocStopTime = 5 * time.Second
+
+func (s *ocServer) wanted() {
+	s.mu.Lock()
+	s.used = time.Now()
+	s.mu.Unlock()
+}
+
+// reapOpenCode stops the common server once no chat has used it for as long as Codex's is kept: it was started for
+// whoever only opened a chat on the subscription, too (goOpened), and stayed for good.
+func reapOpenCode() {
+	s := ocRunning()
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	recent := time.Since(s.used) < cxIdle
+	list := map[*Chat]bool{}
+	for _, c := range s.chats {
+		list[c] = true
+	}
+	s.mu.Unlock()
+	if recent {
+		return
+	}
+	// Each chat is let go of on its own; the next message opens its session again (ocOpen), in this server while it's here.
+	for c := range list {
+		c.mu.Lock()
+		idle := c.oc.srv != s || !c.busy() && !c.busyInBackground() && len(c.queued) == 0 && time.Since(c.lastUse) > cxIdle
+		if idle && c.oc.srv == s {
+			c.ocClose()
+		}
+		c.mu.Unlock()
+		if !idle {
+			return
+		}
+	}
+	ocMu.Lock()
+	s.mu.Lock()
+	free := ocSrv == s && len(s.chats) == 0 && time.Since(s.used) >= cxIdle // else wanted again meanwhile
+	s.mu.Unlock()
+	if free {
+		ocSrv = nil
+	}
+	ocMu.Unlock()
+	if free {
+		log.Printf("opencode: idle, stopping it")
+		s.stop()
+	}
+}
 
 // ocStatus is an answer that isn't a good one.
 type ocStatus struct {
@@ -357,9 +427,7 @@ func (s *ocServer) lost() {
 			c.state.TurnStart = nil
 			c.setStatus("idle", "")
 			c.emitState()
-			if of := getChat(c.meta.Of); of != nil {
-				go of.roomTurnEnded(c.meta.Task, why, false)
-			}
+			c.roomBroke(why)
 		}
 		c.mu.Unlock()
 	}
@@ -805,11 +873,30 @@ func (c *Chat) ocTurnEnded(t string, d *ocData) {
 // ocSend sends a message to the chat's opencode session, starting the server and the session
 // if need be. Caller holds c.mu.
 func (c *Chat) ocSend(itemID string, in messageIn, paths []string) (int, any) {
+	compact := strings.TrimSpace(in.Text) == "/compact"
+	if compact && c.busy() {
+		return 409, errBody("It's working: stop it first, then compact")
+	}
 	session, was := c.meta.Session, c.meta.Told
 	s, err := c.ocOpen()
 	if err != nil {
 		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: err.Error(), State: "error"})
 		return 500, errBody(err.Error())
+	}
+	if compact { // before what goes with a message, and what one takes out (ocForget): the task's rules stay
+		it := &Item{ID: itemID, Kind: "user", Text: in.Text, From: in.From, State: "sent"}
+		c.put(it)
+		if err := c.ocCompact(s); err != nil {
+			cp := *it
+			cp.State = "failed"
+			c.put(&cp)
+			return 500, errBody("couldn't reach OpenCode: " + err.Error())
+		}
+		c.lastUse = time.Now()
+		c.startTurnIfIdle()
+		c.setStatus("working", compactingWord)
+		c.emitState()
+		return 200, map[string]any{"ok": true, "id": itemID}
 	}
 	text := in.Text
 	note, tasksTold := c.tasksNote()
@@ -840,14 +927,6 @@ func (c *Chat) ocSend(itemID string, in messageIn, paths []string) (int, any) {
 	}
 	saveImages(c.meta.ID, itemID, in.Images)
 	c.put(it)
-	if strings.TrimSpace(in.Text) == "/compact" {
-		it.State = "sent"
-		c.put(it)
-		if err := c.ocCompact(s); err != nil {
-			return 500, errBody(err.Error())
-		}
-		return 200, map[string]any{"ok": true, "id": itemID}
-	}
 	c.queued = append(c.queued, itemID)
 	var msg struct {
 		ID string `json:"id"`

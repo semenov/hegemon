@@ -52,9 +52,15 @@ func (p *claudeProc) control(req map[string]any) (string, error) {
 	return id, p.write(map[string]any{"type": "control_request", "request_id": id, "request": req})
 }
 
-// stop closes stdin (Claude exits when its input ends) and kills it if it lingers.
+// stop ends it because we want it to.
 func (p *claudeProc) stop() {
 	p.stopped = true
+	p.end()
+}
+
+// end closes stdin (Claude exits when its input ends) and kills it if it lingers. Without wmu: a pipe may be closed during a
+// write, which then fails; waiting for one that hangs on a Claude that doesn't read would hold the chat.
+func (p *claudeProc) end() {
 	p.stdin.Close()
 	go func() {
 		select {
@@ -203,6 +209,7 @@ func (c *Chat) procExited(p *claudeProc, err error) {
 		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: msg, State: "error"})
 		if wasBusy {
 			c.notifyStopped(msg, "Claude stopped unexpectedly")
+			c.roomBroke(msg)
 		}
 	} else if wasBusy {
 		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "Stopped"})
@@ -211,6 +218,14 @@ func (c *Chat) procExited(p *claudeProc, err error) {
 	c.setStatus("idle", "")
 	c.emitState()
 	listChanged()
+}
+
+// roomBroke tells the queue that the agent died in the middle of a task: else it takes it for a silence, and asks how it's
+// going 20 s later as if nothing had happened. Caller holds c.mu.
+func (c *Chat) roomBroke(why string) {
+	if of := getChat(c.meta.Of); c.isRoom() && of != nil {
+		go of.roomTurnEnded(c.meta.Task, why, false)
+	}
 }
 
 // finishOpenItems ends whatever was still streaming or waiting when a turn ended abruptly.

@@ -360,3 +360,6 @@ func servicesNaming(dir string) string {
 func xmlEscape(s string) string {
 	return strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Replace(s)
 }
+
+// dupTo makes the open file `to` the same as `from` (logsize.go).
+func dupTo(from, to int) error { return syscall.Dup2(from, to) }

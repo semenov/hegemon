@@ -148,6 +148,7 @@ func serve() {
 	go watchBalance()
 	go watchTraffic()
 	go backupLoop()
+	go watchLog()
 	go watchDevices()
 	go describeLoop()
 	go autoLoop()

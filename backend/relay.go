@@ -186,7 +186,7 @@ type macMux struct {
 }
 
 type phoneChannel struct {
-	mu       sync.Mutex // serializes sealing (the nonce counter)
+	mu       sync.Mutex // serializes sealing (the nonce counter); held while a message is written, so never by the reading loop
 	sc       *secureChannel
 	phoneKey []byte
 	code     *codeRun // a device that typed digits is halfway (code.go)
@@ -250,15 +250,21 @@ func (m *macMux) closeChan(ch uint32, why string) {
 	if pc != nil {
 		pc.stopSubs()
 	}
-	if why != "" {
-		msg, _ := json.Marshal(map[string]string{"t": "error", "error": why})
-		if pc != nil {
-			m.send(ch, pc, "other", msg) // sealed, if they got so far: anybody on the way can write the other, and since Dec 25 the app doesn't take its word
+	go func() { // as later: the reading loop closes channels too
+		if why != "" {
+			msg, _ := json.Marshal(map[string]string{"t": "error", "error": why})
+			if pc != nil {
+				m.send(ch, pc, "other", msg) // sealed, if they got so far: anybody on the way can write the other, and since Dec 25 the app doesn't take its word
+			}
+			m.write(ch, frameData, msg)
 		}
-		m.write(ch, frameData, msg)
-	}
-	m.write(ch, frameClose, nil)
+		m.write(ch, frameClose, nil)
+	}()
 }
+
+// later writes without waiting for it: for the reading loop. On a slow network a write takes up to 30 s, and all the
+// devices would wait with it (Dec 25).
+func (m *macMux) later(ch uint32, kind byte, payload []byte) { go m.write(ch, kind, payload) }
 
 func (m *macMux) handle(ch uint32, kind byte, payload []byte) {
 	switch kind {
@@ -285,12 +291,10 @@ func (m *macMux) handle(ch uint32, kind byte, payload []byte) {
 			m.handshake(ch, pc, payload)
 			return
 		}
-		pc.mu.Lock()
-		plain, err := pc.sc.open(payload)
+		plain, err := pc.sc.open(payload) // the receiving side is this loop's alone, so without pc.mu
 		if err == nil && pc.deflate {
 			plain, err = unpackMessage(plain)
 		}
-		pc.mu.Unlock()
 		if err != nil {
 			m.closeChan(ch, "bad frame")
 			return
@@ -374,7 +378,7 @@ func (m *macMux) handshake(ch uint32, pc *phoneChannel, payload []byte) {
 	pc.mu.Lock()
 	pc.sc, pc.phoneKey = sc, h.Key
 	pc.mu.Unlock()
-	m.write(ch, frameData, welcome)
+	m.later(ch, frameData, welcome) // nothing goes before it: the phone asks for something only once it has it
 	touchDevice(h.Key, h.App, h.API)
 }
 

@@ -573,6 +573,12 @@ func (c *Chat) dispatch(itemID string, in messageIn, paths []string) (int, any) 
 	c.queued = append(c.queued, itemID)
 	c.proc.setLanguage(languageOf(settings()))
 	if err := c.proc.write(map[string]any{"type": "user", "message": map[string]any{"role": "user", "content": content}}); err != nil {
+		// It has died, or is about to: the message isn't left waiting for it, and what's left of it goes.
+		c.queued = c.queued[:len(c.queued)-1]
+		cp := *it
+		cp.State = "failed"
+		c.put(&cp)
+		c.proc.end()
 		return 500, errBody("couldn't reach Claude: " + err.Error())
 	}
 	if handoff {
@@ -939,11 +945,16 @@ func reapIdle() {
 			if c.proc != nil && !c.busy() && !c.busyInBackground() && time.Since(c.lastUse) > idleFor {
 				log.Printf("chat %s: idle, stopping claude", c.meta.ID[:8])
 				c.proc.stop()
+				c.proc = nil // a message that comes before it has ended starts another
+				c.endBackground()
+				c.emitState()
+				listChanged()
 			}
 			c.reapAntigravity()
 			c.mu.Unlock()
 		}
 		reapCodex()
+		reapOpenCode()
 	}
 }
 

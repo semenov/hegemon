@@ -716,3 +716,6 @@ func servicesNaming(dir string) string {
 	}
 	return ""
 }
+
+// dupTo makes the open file `to` the same as `from` (logsize.go). Dup3: arm64 has no dup2.
+func dupTo(from, to int) error { return syscall.Dup3(from, to, 0) }

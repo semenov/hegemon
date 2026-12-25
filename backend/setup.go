@@ -357,5 +357,6 @@ func dropState(state, config, logFile string) (left string, err error) {
 	os.Remove(filepath.Join(filepath.Dir(config), "steno.key"))
 	os.Remove(filepath.Dir(config)) // if nothing else is there
 	os.Remove(logFile)
+	os.Remove(logFile + ".1") // logsize.go
 	return left, nil
 }

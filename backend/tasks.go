@@ -210,14 +210,22 @@ func projectTasks(project string) (open, done []Todo) {
 	})
 	sort.SliceStable(d, func(i, j int) bool { return d[i].Done > d[j].Done })
 	for _, t := range o {
-		x := t.Todo
+		x := t.Todo.own()
 		x.Running = false // nothing runs after a restart; auto mode takes it again
 		open = append(open, x)
 	}
 	for _, t := range d {
-		done = append(done, t.Todo)
+		done = append(done, t.Todo.own())
 	}
 	return open, done
+}
+
+// own is the task with lists of its own. The chat changes its tasks' runs and events in place, under its lock; what the store
+// has is read under the store's, or none (storedTasks): they share nothing (Dec 25).
+func (t Todo) own() Todo {
+	var out Todo
+	json.Unmarshal(mustJSON(t), &out)
+	return out
 }
 
 // saveTasks writes a project's tasks as the chat has them, and gives each a key it lacks. Caller
@@ -269,6 +277,7 @@ func writeTask(s *storedTask, now int64) {
 		log.Printf("tasks: %s: %v", s.Key, err)
 		return
 	}
+	s.Todo = s.Todo.own()
 	taskStore.byID[s.ID], taskStore.written[s.ID] = s, cmp
 	if len(answerPictures(strings.Join(s.shown(), "\n"))) > 0 {
 		go keepTaskPictures(*s)

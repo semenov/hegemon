@@ -286,6 +286,8 @@ func (c *Chat) taskTurnEnded(id, failed string, stopped bool) {
 			tries = j.Tries // the reset isn't known: look again
 		} else if engine == "codex" && tries == 1 {
 			wait = min(wait, 30*time.Second) // its one-off errors, as "failed to load workspace requirements", are gone at once
+		} else if tries == 1 && strings.Contains(failed, "stopped unexpectedly") {
+			wait = min(wait, 30*time.Second) // its program fell; if it does again, there's more to it
 		}
 		log.Printf("chat %s: task: %s; waiting %s", c.meta.ID[:8], failed, wait.Round(time.Second))
 		until := time.Now().Add(wait)
