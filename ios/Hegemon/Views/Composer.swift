@@ -45,7 +45,7 @@ struct Composer: View {
     @State var importing = false
     @State var fileError: String?
     /// A model of the other engine, picked in a chat: asked before switching.
-    @State var switchTo: ModelInfo?
+    @State var switching: SwitchAsk?
     @State var picks: [PhotosPickerItem] = []
     @FocusState var focused: Bool
     /// `focused` for the Send button: goes off together with the keyboard, on its curve.
@@ -300,7 +300,7 @@ struct Composer: View {
         .alert(tr("Can't attach", "Нельзя прикрепить"), isPresented: Binding(get: { fileError != nil }, set: { if !$0 { fileError = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(fileError ?? "") }
-        .switchesEngine($switchTo, words: { chatID.map { store.chat($0).switchWords } ?? "" }) { model?.set($0) }
+        .asksSwitch($switching)
         .onChange(of: picks) { load() }
         .onChange(of: dictation.phase) {
             if dictation.phase == .idle, sendAfterDictation {

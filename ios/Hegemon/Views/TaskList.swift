@@ -166,7 +166,7 @@ struct TaskList: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Text(tr("The \(chat.meta.agent) limit is used up. The chat and its tasks can go on with another agent, from where they are.", "Лимит \(chat.meta.agent) исчерпан. Чат и его задачи может продолжить другой агент, с того же места."))
                         .font(.ui(14)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
-                    ContinueOn(moves: store.moves(from: chat.meta.engine)) { chat.setModel($0.model) }
+                    ContinueOn(moves: store.moves(from: chat.meta.engine), from: chat.side, lines: chat.switchLines) { chat.setModel($0.model) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .pageCard()
@@ -484,7 +484,8 @@ private struct TaskDetails: View {
                      : tr("It starts by itself once the limit is back. Or another agent does it now.", "Начнётся сама, когда лимит обновится. Или сейчас её сделает другой агент."))
                     .font(.ui(13)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
             }
-            ContinueOn(moves: others) { m in run { await chat.setTodoModel(id, m.model.isEmpty ? "default" : m.model) } }
+            ContinueOn(moves: others, from: .init(agent: t.engine.name, model: t.engine == .claude ? "Claude" : Models.label((t.model, nil), list: store.models)),
+                       lines: t.running == true ? [.init(icon: "text.bubble", text: tr("It gets the steps, the files and the conversation of this task.", "Он получит шаги, файлы и разговор этой задачи."))] : []) { m in run { await chat.setTodoModel(id, m.model.isEmpty ? "default" : m.model) } }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .pageCard()

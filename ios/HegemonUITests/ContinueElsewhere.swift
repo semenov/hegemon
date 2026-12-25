@@ -11,6 +11,9 @@ final class ContinueElsewhere: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-openChat", env["TOWER_CHAT"] ?? ""] + (ru ? ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU"] : [])
         app.launch()
+        // A new simulator doesn't connect until this is answered.
+        let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons.element(boundBy: 0)
+        if ask.waitForExistence(timeout: 4) { ask.tap() }
         return app
     }
 
@@ -21,10 +24,9 @@ final class ContinueElsewhere: XCTestCase {
         }
     }
 
-    /// A question over a button has no Cancel of its own: a tap beside it closes it.
     private func dismiss(_ app: XCUIApplication) {
-        let cancel = app.buttons[ru ? "Отмена" : "Cancel"].firstMatch
-        if cancel.exists { cancel.tap() } else { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap() }
+        app.buttons["switch.cancel"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["switch.cancel"].waitForNonExistence(timeout: 5))
         sleep(1)
     }
 
@@ -45,6 +47,17 @@ final class ContinueElsewhere: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'GPT'")).firstMatch.tap()
         XCTAssertTrue(app.buttons[ru ? "Переключить" : "Switch"].waitForExistence(timeout: 5))
         shot("limit-3-question")
+        dismiss(app)
+        shot("limit-3-after")
+        // The same without the keyboard, over the session panel; Antigravity's is the longest.
+        app.buttons["chat.title"].firstMatch.tap()
+        let row = app.buttons["session.model"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+        app.buttons["Antigravity"].firstMatch.tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Gemini'")).firstMatch.tap()
+        XCTAssertTrue(app.buttons["switch.go"].waitForExistence(timeout: 5))
+        shot("limit-3-panel")
         dismiss(app)
     }
 

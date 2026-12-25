@@ -41,7 +41,7 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
   name's room, a strip under the bar and a line over the box took the chat's.
   In the list an agent is named only where it isn't the one new projects start on (`ChatRow.agentTag`): in every row it was noise.
   The model changes from the capsule too: the session panel's first row, Model, has the composer's menu (`ModelChoices`, the confirmation is
-  `switchesEngine`); it's the only model menu the Mac has (`docs/mac-ipad.md`, 2). `ChatAgent` (UI test) goes through it. A new simulator doesn't connect until its question about notifications is answered: run any UI test on it once.
+  `SwitchSheet`); it's the only model menu the Mac has (`docs/mac-ipad.md`, 2). `ChatAgent` (UI test) goes through it. A new simulator doesn't connect until its question about notifications is answered: run any UI test on it once.
 - The pill opens the session panel, `SessionSheet` (the user wanted it more serious than a
   system menu): the model, meters for the context (ticks at the level boundaries, a note per
   level), the 5-hour and the weekly limit with when they reset, Compact (sends `/compact`) and
@@ -134,6 +134,11 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
   the latest photos right there): a strip of the last 40 library photos (tap to pick, numbered in
   order, up to 4 per message), Files, Photos (the system picker) and Camera; press and hold a photo to see it whole only while the finger is down (`PeekArea`/`PeekOverlay`, UIKit over the window; the user didn't want a context menu). The panel goes
   first, then the picker it asked for opens (`afterAttach`, one sheet at a time).
+- Going over to another agent is asked in `SwitchSheet`, a panel from the bottom (Dec 25, hgm-m3hxqm): from whom to whom, a line each for what the new one gets, the tasks, whose limit or money it takes, then Cancel and Switch.
+  Before it was a `confirmationDialog`: since iOS 26 that's a popover with an arrow to the view it hangs on and no Cancel, and from a menu's item
+  the arrow points at nothing, the menu has gone ("it looks like a broken app", the user). So **no `confirmationDialog` for what is picked in a menu**; from a button that stays on the screen it's all right.
+  What it shows is taken when it opens (`SwitchAsk`), so it doesn't change under the finger. No `macCloseButton`: Cancel has Escape, Switch has Return.
+  On the Mac a sheet ignores `.height` detents and is of one size, so a short panel has an empty third below: `.presentationSizing(.fitted)` with a width fits it (here only; the other panels there are as they were).
 - The picture viewer (`ImageViewer`) closes with a swipe down or up. Down is the system's zoom
   transition's own gesture; it has none for up, so `ZoomView.lift` is ours (the user asked,
   Dec 20): the picture follows the finger, and past 120 pt or with a flick `dismiss()` takes it

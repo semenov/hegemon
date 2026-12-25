@@ -23,7 +23,7 @@ struct SessionSheet: View {
     @State private var askingFolder = false
     @State private var renaming = false
     /// Another engine's model, picked in the Model row: asked before switching.
-    @State private var switchTo: ModelInfo?
+    @State private var switching: SwitchAsk?
     @State private var projectName = ""
 
     var body: some View {
@@ -84,14 +84,16 @@ struct SessionSheet: View {
                 VStack(spacing: 0) {
                     // The bar's name leads here, and under it are the agent and the model: this changes them.
                     Menu {
-                        ModelChoices(store: store, model: chat.meta.model ?? "", busy: chat.state.busy, set: { chat.setModel($0) }) { switchTo = $0 }
+                        ModelChoices(store: store, model: chat.meta.model ?? "", busy: chat.state.busy, set: { chat.setModel($0) }) { x in
+                            switching = chat.asksSwitch(to: x) { chat.setModel($0) }
+                        }
                     } label: {
                         rowLabel(tr("Model", "Модель"), icon: "cpu", color: Theme.text,
                                  note: chat.meta.engine.name + " · " + Models.label((chat.meta.model, chat.meta.modelId), list: store.models), opens: true)
                     }
                     .menuOrder(.fixed)
                     .buttonStyle(.plain)
-                    .switchesEngine($switchTo, words: { chat.switchWords }) { chat.setModel($0) }
+                    .asksSwitch($switching)
                     .accessibilityIdentifier("session.model")
                     divider
                     row(tr("Compact", "Сжать"), icon: "arrow.down.right.and.arrow.up.left", color: Theme.text,

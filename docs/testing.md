@@ -212,7 +212,7 @@ the like copied); `testLook` shoots New and the settings in a staged state (Code
 Tasks for money without money: `docs/engines.md`, "OpenRouter, trying it".
 `ContinueElsewhere` (UI; a used-up limit, hgm-g4z6fd): `testLook` (the buttons under the error, Antigravity's question, the question before a switch), `testTasks` (the list and the task's page), `testGo` (really goes on, with OpenCode Go; run it last).
 Wants `TOWER_AGENTS=staged`, `stage-tasks.py`, `limits.json` with Claude at 100% and the last turn of the chat with `"error": "You've hit your session limit · resets 3pm", "limit": true, "until": <ms>`; `TOWER_CHAT`, `TOWER_SHOTS`, `TOWER_RU=1`.
-On iOS 27 a question over a button has no Cancel: tap beside it.
+`testLook` goes on the iPad too, and opens the question with the keyboard up (composer) and without (session panel).
 `TestSwitchLive` (`TOWER_SWITCH_LIVE=1`, `TOWER_PARITY_ONLY=long-1,mid`, `TOWER_PARITY_OUT=<dir>`; build it as `TestParity`, docs/parity.md) switches real agents on scratch projects: `long-*`, `tour-*`, `mid-*`, `task-*`, `back-*`, `models-*`. It spends the
 plans; `<dir>/result.txt` has a line for each check.
 `TestCompactLive` (`TOWER_COMPACT_LIVE=1`, `TOWER_PARITY_ONLY=claude,during-codex,back-open`, `TOWER_PARITY_OUT=<dir>`; build it as `TestParity`): chats of the four real agents compact themselves at 20k tokens, and are asked

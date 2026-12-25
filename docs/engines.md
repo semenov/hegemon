@@ -221,7 +221,8 @@ hgm-g4z6fd (Dec 24, the user: "DeepSeek can't manage it and I want to switch, bo
 - **One task alone**: "Who does it" on its page works while it's being done.
 - **A limit that ran out** (`Item.Limit`, `Todo.Limit`; `noteLimit`): the app offers the agents that are signed in and have limit left (`moves`, in the list push; `ContinueOn.swift`) under the error, over the task list and on the task's page. One tap; nothing
   goes over by itself, and OpenRouter's paid models are never offered. Antigravity asks first, for Google keeps what it's told.
-- The question before a switch says all this in short with the counts (`ChatModel.switchWords`), the chat says it after (`tasksFollow`).
+- The question before a switch says all this in short with the counts (`ChatModel.switchLines`), the chat says it after (`tasksFollow`). It's a panel from the bottom, `SwitchSheet` (`docs/chat-ui.md`), the same for the
+  composer's menu, the session panel's Model row and "Go on with Antigravity?".
 - Tried live, both ways round all four (`TestSwitchLive`, `docs/testing.md`): a long chat with a compact, a picture and a file, the middle of work, a background command, tasks begun and waiting, models of one agent.
 
 ### Who does a task
