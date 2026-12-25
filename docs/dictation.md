@@ -49,7 +49,7 @@
   `backend/dictation_live.go`. The rule from then stands: nothing from a chat (`chatTerms`) goes to
   an outside service, and tests don't spend money. `TOWER_DICT_ENGINE=whisper` with `TestDictation`
   tries Whisper alone; `TestGigaDies` checks it takes over.
-  Quiet isn't given to the live model (steno's `gate.go`, from `backend/dictation_gate.go`; the user asked, Dec 22): their TV was
+  Quiet isn't given to the live model (steno's `gate.go`, from `backend/dictation_gate.go`; the user asked, Dec 22): a TV in the room was
   written down as their words when they stopped to think. Their voice is at -30...-45 dB, the TV at
   -57...-68, the line at -50 (`"dictation_gate"` in the config); 0.3 s before a voice and 0.8 s
   after it go too, then 1 s of pure silence (the model writes a word ~1 s after it's said, and only
@@ -67,7 +67,7 @@
   The phone logs its round trips after each dictation (`probe.log`: "dictation: N pieces").
   Whisper: the Mac runs whisper.cpp's `whisper-server` (started on demand
   on port 8188, stopped after 15 idle minutes; the model, large-v3-turbo q5 as in
-  `~/Dev/voice-assistant`, in `~/Library/Application Support/hegemon/models`), forced to Russian.
+  another project of the user's, in `~/Library/Application Support/hegemon/models`), forced to Russian.
   Past 20 s it commits a part at the quietest moment, so a pass re-reads only the tail. The hint
   (`chatTerms`) is the chat's code words, written as a sentence: as a bare list, Whisper copied
   it and wrote everything in lowercase without full stops. The microphone starts before the Mac

@@ -36,7 +36,8 @@ changing anything in it**, and search `docs/` when something looks odd: it may b
 - `docs/mac-permissions.md`: macOS's questions about Photos, Documents...: the command's signature, what agents are told, the hook that stops searches of `~`.
 - `docs/storage.md`: how chats, tasks and keys are saved, the chats' tails, their old parts in pages, what's in memory and how much, damaged files, the daily copy and how to restore from it, going back to an older server, the log's size.
 - `docs/restart.md`: how the server restarts by itself onto a new version, what it waits for, how to try that.
-- `docs/credentials.md`: signing, app ids, keys and where they live.
+- `docs/mine.md`: the user's own, not in git: the ids of their phone and iPad, the install commands filled in, the servers, where each key lies. Read it before installing, deploying or touching a key. How it's kept: `docs/instructions.md`.
+- `docs/credentials.md`: signing, app ids, which keys there are.
 - `docs/instructions.md`: what the agents are told: what may go to everybody, what only to those who have it (another project, another agent), what never (the user's own setup).
 - `docs/language.md`: the interface in English and Russian: how every new text is written, in the app and on the server.
 - `docs/traffic.md`: what goes through the relay and how much, the list and the tasks sent as changes, how to measure, a device on a bad network.
@@ -97,7 +98,7 @@ A task may work in a copy (`~/.hegemon/copies/hegemon-1` to `-3`, a git worktree
 beside others. Then what's above and below holds with these differences:
 
 - `cd ios && xcodegen generate` first: the Xcode project isn't in git. Builds go to the copy's own `ios/build`.
-- The simulator is `$(tools/sim.sh)`, one of the copy's own, never BF984ED2.
+- The simulator is `$(tools/sim.sh)`, one of the copy's own, never the project folder's.
 - Scratch servers: state and config in a `mktemp -d` of your own, and stop only yours.
 - The phone, the Mac app, `make install`, `git push origin main` and the relay's deploy only after `hegemon task land`, before
   the report: until then nobody else merges, so what you install is main. Never install from a branch.
@@ -107,14 +108,14 @@ beside others. Then what's above and below holds with these differences:
 
 ```sh
 cd ios && xcodegen generate            # after adding files or changing project.yml
-# simulator (iPhone, iOS 18+): BF984ED2-4F94-481B-8814-49C17566C708
+# simulator (iPhone, iOS 18+): <sim> is what tools/sim.sh prints
 xcodebuild -scheme Hegemon -configuration Debug -destination 'platform=iOS Simulator,id=<sim>' -derivedDataPath build/sim build
-# the user's iPhone: 00008140-0011744E3EDB001C
-xcodebuild -scheme Hegemon -configuration Debug -destination 'id=00008140-0011744E3EDB001C' -derivedDataPath build/device -allowProvisioningUpdates build
-xcrun devicectl device install app --device 00008140-0011744E3EDB001C build/device/Build/Products/Debug-iphoneos/Hegemon.app
-xcrun devicectl device process launch --device 00008140-0011744E3EDB001C --terminate-existing ai.semenov.hegemon
-# the user's iPad (2018 iPad Pro 12.9"): 00008027-0018511C1E11002E, the same three commands with its id
-# (registered Dec 10; a new device needs -allowProvisioningDeviceRegistration on the first build)
+# the user's iPhone: <phone> is in docs/mine.md, with these commands filled in
+xcodebuild -scheme Hegemon -configuration Debug -destination 'id=<phone>' -derivedDataPath build/device -allowProvisioningUpdates build
+xcrun devicectl device install app --device <phone> build/device/Build/Products/Debug-iphoneos/Hegemon.app
+xcrun devicectl device process launch --device <phone> --terminate-existing ai.semenov.hegemon
+# the user's iPad: the same three commands with its id, from there too
+# (a new device needs -allowProvisioningDeviceRegistration on the first build)
 # the Mac app (Mac Catalyst, iPad idiom so the navigation bar stays in the window as on the phone)
 xcodebuild -scheme Hegemon -configuration Debug -destination 'platform=macOS,variant=Mac Catalyst' -derivedDataPath build/mac -allowProvisioningUpdates build
 pkill -f Applications/Hegemon.app; rm -rf /Applications/Hegemon.app && ditto build/mac/Build/Products/Debug-maccatalyst/Hegemon.app /Applications/Hegemon.app && touch /Applications/Hegemon.app && open /Applications/Hegemon.app
@@ -122,7 +123,7 @@ pkill -f Applications/Hegemon.app; rm -rf /Applications/Hegemon.app && ditto bui
 # (that pkill -f also kills background jobs of the same shell command, their command line has the
 # path in it: install on the phone in a separate command)
 cd backend && go build -o hegemon . && go vet ./...   # then `make install` from the root for the real one
-cd relay && go test -race ./... && homebase deploy      # the relay, to hegemon.semenov.ai on thor
+cd relay && go test -race ./... && homebase deploy      # the relay, to hegemon.semenov.ai
 ```
 
 The relay is deployed with homebase (`relay/homebase.toml`, files in the `/data` volume).

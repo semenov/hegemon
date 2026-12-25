@@ -20,7 +20,7 @@ func TestHomeSearch(t *testing.T) {
 	defer func() { homeDir = old }()
 	const dir = "/Users/me/Dev/one"
 	stopped := []string{
-		`find ~ -maxdepth 5 -iname '*semenov-ai*' -not -path '*/Library/*' 2>/dev/null; homebase status`,
+		`find ~ -maxdepth 5 -iname '*flower-shop*' -not -path '*/Library/*' 2>/dev/null; homebase status`,
 		`P=$(find ~ -maxdepth 5 -type d -name "models" 2>/dev/null | head -1); echo "$P"`,
 		`echo "at $(find "$HOME" -name x)"`,
 		"x=`find ${HOME}/ -name x`",

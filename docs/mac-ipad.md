@@ -13,8 +13,8 @@ there, and the chat is a column of 820 pt as on the Mac (`readable()`; the pairi
 `readable(560)`). The iPad turns every way, the phone stays upright
 (`UISupportedInterfaceOrientations_iPad`); `WideChat` opens a chat in landscape
 (`TEST_RUNNER_TOWER_HOLD=1` holds it 20 s for `simctl io screenshot`: XCUITest's own screenshot
-of landscape comes out sideways and cut). The user's iPad is a 2018 iPad Pro 12.9" (3rd gen, A12X) on iPadOS 26, its last; the
-simulator "iPad Pro 12.9 (3rd gen)" (iOS 26.5) is it. The app needs iOS 18 (ScrollPosition,
+of landscape comes out sideways and cut). The simulator "iPad Pro 12.9 (3rd gen)" (iOS 26.5) is
+the user's iPad. The app needs iOS 18 (ScrollPosition,
 zoom transitions); an iOS 17 port was started for a 2017 iPad and dropped when it turned out
 to be the 2018 one.
 On the Mac the chat has its own header (`macHeader`) instead of the navigation bar, which turned

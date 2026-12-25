@@ -13,7 +13,7 @@ each time they allowed it, and the search that caused it hung meanwhile.
   meet the same requirement (checked). It signs from a task's session with no keychain password.
   Without a certificate, or if the keychain is locked, it warns and leaves the ad hoc signature:
   the questions come back until the next signed install.
-- **What asked**, Dec 23-24: two `find ~ -maxdepth 5` (home-voice 23:14, roboops 03:10), each Desktop,
+- **What asked**, Dec 23-24: two `find ~ -maxdepth 5` (chats of two other projects), each Desktop,
   Documents and the media library (Music) at once. A plain `ls ~/Desktop` asks and hangs too. Listing `~` itself doesn't.
 - **What agents are told**: `foldersPrompt` (`backend/platform_darwin.go`; `foldersWords` puts in the folder the projects are in), in the system prompt of every Claude (chats, tasks,
   Planning); sessions already going get it once with the next message (`promptRev` 7). A guarded folder is

@@ -3,5 +3,6 @@
 ios/build/
 ios/*.xcodeproj
 ios/Local.xcconfig
+/docs/mine.md
 .DS_Store
 /dist/

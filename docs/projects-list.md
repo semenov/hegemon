@@ -17,7 +17,7 @@
   cut to a folder's name, so it's no way to the model. **It's the one thing of a chat the relay sees in the clear**: at most 600 characters of the first message (2,000 before),
   not kept, not logged, the name neither; OpenRouter is told `data_collection: deny`. Said on the relay's page, in the README and in the app's email screen: change those with it.
   Limits: 20 and then one in 3 min for a computer, 40 and one in 2 min for a network, 200 and one in 10 s for all. Who is asked is one variable, `askForName` in `backend/names.go`: that's
-  what the agent will replace. The key: `docs/credentials.md`. The relay's `OPENROUTER_URL` is a stand-in's (`tools/openrouter-mock.py`); `NAME_LIVE=1 OPENROUTER_KEY=… go test -run TestNameLive -v` in `relay/` asks the real model.
+  what the agent will replace. The key: `docs/mine.md`. The relay's `OPENROUTER_URL` is a stand-in's (`tools/openrouter-mock.py`); `NAME_LIVE=1 OPENROUTER_KEY=… go test -run TestNameLive -v` in `relay/` asks the real model.
 - Sketches, until Dec 24: chats with no project yet, in `~/Sketches/<name>`, where work was done in the chat instead of as tasks
   (`meta.Idea`, `idea/<name>` in folders.json and the tasks). `moveSketches` (`backend/sketches.go`) makes what is left of them projects at each
   start of the server, in `serve` only (`hegemon chats` may run beside the server):
@@ -26,8 +26,8 @@
   - `meta.MovingTo` is saved before the folder moves, so a start cut off in the middle is finished by the next.
   - Where launchd runs something in the folder (homebase's dev servers), a link stays in `~/Sketches`: homebase refuses a server of the same name from
     another folder, and forgetting it loses its env. Remove a link only once `homebase ls` shows none from there.
-  - The real move ran on Dec 24, 08:54: all 31 and `voice-samples`, none renamed. At 08:57, as the user asked, the four servers (atlas, voicets, ddns,
-    latchkey) were put on their new folders (`dir:` in `~/.config/homebase/servers.yaml`, then `homebase restart` there), and the links and `~/Sketches` removed.
+  - The real move ran on Dec 24, 08:54: all 31 and one without a chat, none renamed. At 08:57, as the user asked, the four servers
+    were put on their new folders (`dir:` in `~/.config/homebase/servers.yaml`, then `homebase restart` there), and the links and `~/Sketches` removed.
     The copy from before it: `~/.hegemon/backup-before-sketches-20261224` (its `check.py` compares; two projects miss only `build/`, cleaned later to free the disk).
   - The chat gets a project's rules with the next message (`sketchRev`), other chats a word that `--sketch` is `--new` now (`noSketchesRev`).
   - An OpenCode chat gets a new session with the conversation in it, as after a switch of engines. There was none in the real ones.
@@ -38,7 +38,7 @@
   it could matter): once, in a note with the next message (after a rename; tasks' own
   conversations too), not in a turn of its own. Claude Code itself says "Primary working directory: X
   (was Y)" on resume, but not that files may still have the old path in them, as a script in
-  mac-mini-nsk did; the note has Claude look for it before relying on such a file. Several moves
+  one project did; the note has Claude look for it before relying on such a file. Several moves
   in a row are one note; a new session gets none. Checked live with a script that had the path in it (Dec 24).
   `TOWER_SEND_IDEA=1` (as New) / `TOWER_SEND_RENAME=<name>` in `TestSend`; `-openChat 'draft:*new'`.
 - Project descriptions are Tower's own (`backend/describe.go`, ported from hangar;
@@ -262,7 +262,7 @@
   - Agreed with the user: the project by its name; the message is signed with who it's from; the chat, as the manager, decides (a task, a word to the user, nothing); a ready task goes the same way and shows that a program sent it; it's not the user's
     word nor their consent, since a log or a mail may carry a stranger's; repeats are put together, and there's a limit an hour. The rest is ours.
   - A message is one of the news (`newsSaid`), so silence, batching, waiting for a free chat and surviving a restart are as above. Unlike the others nobody else knows of it, so it's never dropped (`TaskNews.kept`): not after errors (tried again hourly), not
-    for a chat with no word of the user's. What the agent writes about it does send a notification (`ofProgram`). `programsNote` goes with each, so the role needs nothing on it. What the project's notes say of a program goes before it (roboops: an alert that's over is looked into too).
+    for a chat with no word of the user's. What the agent writes about it does send a notification (`ofProgram`). `programsNote` goes with each, so the role needs nothing on it. What the project's notes say of a program goes before it (a monitoring project's: an alert that's over is looked into too).
   - **Exit codes**: 0 taken, and saved on the disk before that's said; 75 not taken, try later (no server, a limit, no agent signed in for a new chat); 1 won't be taken (no such project, archived, no `--from`, sent from a chat). The command itself waits 15 s for a server
     that's restarting, and asks again with the same request ID, which isn't counted twice.
   - Repeats: the same text (or the same `--key`, whatever the text) from the same sender within an hour from the first is counted and said with the next one told; before the agent has taken it, the last text stands. We don't guess that texts with other
@@ -274,7 +274,7 @@
   - Not for agents: with `HEGEMON_CHAT` set, or by mail from a sandbox, it's refused, or it would go round the limits of "Work for one another". So a script started from a chat is refused too; to try one from an agent's session, start it as it really is (`launchctl kickstart`),
     or with `env -u HEGEMON_CHAT`, for a trial only.
   - The old way, `HEGEMON_CHAT=<id> hegemon task add`, still works: the task looks as if the chat had added it.
-  - Its first user is roboops' `tools/zor-watch.py` (Zor's alerts, since Dec 25; its NOTES.md): with a `--key`, so that a retry after a lost answer isn't told twice.
+  - Its first user is a script of the user's that watches their servers (since Dec 25): with a `--key`, so that a retry after a lost answer isn't told twice.
   - Chats learn of it by `promptRev` 24 (`sendPrompt`). Tests: `TestSend…`; live `TestParity` with `TOWER_PARITY_ONLY=send`.
 
 - Rooms (`backend/rooms.go`): a task's conversation is a `Chat` too, with `meta.Of` (the project's chat) and `meta.Task`, kept in

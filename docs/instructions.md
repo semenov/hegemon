@@ -20,7 +20,7 @@ Examples in the texts are made up (`shop`, `shop-db`), and so are those in a com
 What's said once or never in a project's life (how to set up tasks in parallel) goes into the answer of the command that does it, not into every chat: `parallelSteps`.
 
 `TestNothingPersonal` looks through all the program's texts for names, addresses and folders of the user's; `~/Dev` is said as the folder the projects are in (`{projects}`, `inProjects`).
-A new server or project of the user's isn't in its list: add it there when it's come up.
+The names of private servers and projects it takes from the line `personal:` in `docs/mine.md`, where that's there: add a new one when it's come up.
 
 ## What's said to whom
 
@@ -57,14 +57,11 @@ Tasks get their rules anew with each task (`rulesFor`), so nothing of this is ne
 
 A place in Hegemon's settings for one's own instructions was thought of and not made: `~/.claude/CLAUDE.md` does it already, for all four.
 
-## The project's own notes: what's personal in them (Dec 25; a proposal, nothing moved)
+## The project's own notes: what's personal in them
 
-They go to nobody's agent, but the repository is public, with all its history. No passwords or keys are in them. Purely the user's:
+They go to nobody's agent, but the repository is public. So what is purely the user's is in `docs/mine.md`, in `.gitignore` (the user, Dec 25; hgm-efsthr): the ids of their devices with the install commands, the servers, where each key lies,
+names of private projects. In a note that stays, "another project of the user's" instead of its name; public ones (homebase, hangar, steno) may be named. The user's words with dates stay: they say why things are as they are.
 
-- `CLAUDE.md`: the ids of their iPhone, iPad and simulator, the commands to install on them; `homebase deploy` and thor; how they want to be told of an install.
-- `docs/credentials.md`: nearly all of it: where each key and token lies on this Mac, the Apple team, the key's id, the DNS records, names of their other services.
-- `docs/dictation.md`: steno is their own service. `docs/mac-permissions.md`, `projects-list.md`, `friends-plan.md`, `history.md`: names of their other projects as examples (roboops, home-voice, hangar), `~/Dev`.
-- Their words, quoted with dates, all over `docs/`: that's why things are as they are, and useful to who develops this.
-
-Proposed: one file outside git, `docs/mine.md` in `.gitignore`, with the devices, the server, `credentials.md` and the install commands filled in; CLAUDE.md names it ("if it's there, read it") and keeps the commands with `<phone>` in place of
-the ids. Copies of the project get it by themselves, as other small ignored files. The names of other projects and the quotes stay. What's in git's history stays there in any case: nothing in it opens anything, so it isn't worth rewriting.
+- The one that counts is in the project's own folder. Copies of the project get it by themselves with each task, as other small ignored files (`bring`, `backend/copies.go`); a change made in a copy doesn't go back, so change it in the project's folder.
+- `tools/keep-mine.sh` keeps each version in `~/.config/hegemon/mine/`, on `make install` too. It isn't a feature of the app: Hegemon's daily copy knows nothing of it.
+- What it held before Dec 25 is in git's history and stays there: the user decided not to rewrite it ("no need to clean the history"). No passwords or keys were in it.

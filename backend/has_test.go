@@ -266,7 +266,20 @@ func TestInstructionsFit(t *testing.T) {
 
 // personal is what only the one who began Hegemon has: their servers, projects, folders, names. No text of the program's may say
 // it, to an agent or to a person (docs/instructions.md). Comments may.
-var personal = regexp.MustCompile(`(?i)homebase|hangar|roboops|\binfra\b|\bthor\b|voice-assistant|allo-server|vladislav|\bvlad\b|/Users/[a-z]|~/Dev\b|~/Sketches\b|\b192\.168\.\d|semenov`)
+var personal = regexp.MustCompile(`(?i)homebase|hangar|vladislav|\bvlad\b|/Users/[a-z]|~/Dev\b|~/Sketches\b|\b192\.168\.\d|semenov` + private())
+
+// private is the names of servers and projects that aren't public, from docs/mine.md, which isn't in git: none where it isn't there.
+func private() (more string) {
+	notes, _ := os.ReadFile("../docs/mine.md")
+	if m := regexp.MustCompile(`(?m)^personal: (.+)$`).FindSubmatch(notes); m != nil {
+		for _, name := range strings.Split(string(m[1]), ",") {
+			if name = strings.TrimSpace(name); name != "" {
+				more += `|\b` + regexp.QuoteMeta(name) + `\b`
+			}
+		}
+	}
+	return more
+}
 
 // personalMay are the places where such a word does something and is told to nobody, or is Hegemon's own address.
 var personalMay = map[string]string{

@@ -14,7 +14,7 @@ import (
 // A chat's folder moves when it's renamed (the old sketches' moved too, sketches.go). Claude
 // Code itself tells the resumed session of its new working directory ("Primary working directory: X
 // (was Y)", seen in transcripts, Dec 24), but not that the old folder is gone and that files may
-// still have its path in them (a script in mac-mini-nsk did; the user had to say that the project
+// still have its path in them (a script in one project did; the user had to say that the project
 // had moved). So Claude is told once, with the next message (the user asked, Dec 23).
 
 // movedFrom notes that the folder was at from until now. Several moves in a row are one, from where

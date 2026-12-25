@@ -9,6 +9,7 @@ install:
 	tools/sign.sh $(BIN).new
 	mv -f $(BIN).new $(BIN)
 	ln -sf hegemon $(dir $(BIN))tower
+	@tools/keep-mine.sh
 	@echo "installed $(BIN)"
 
 # The server for Linux, one file with nothing else needed, for both kinds of processor: dist/hegemon-linux-amd64 and -arm64.

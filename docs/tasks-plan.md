@@ -66,7 +66,7 @@ Turned down: several tasks in one folder without copies. They break each other's
 The id (the user, Dec 23): it must be found in any text, log or commit and be ours beyond doubt, typed on a keyboard,
 copied and said aloud, short. Turned down: `#17` (GitHub's), `HG-17` (a project could be called so; Jira's form; `hg` is
 Mercurial), `◆17` (no key for it), `hgm17` (two people's Macs both have a 17), `hgm-vs17` with the person's initials
-(has to be typed and agreed on, "Vladislav Semenov or Viktor Smirnov"; git's name isn't there on every machine), a
+(has to be typed and agreed on, two people may have the same ones; git's name isn't there on every machine), a
 random tag per machine plus a counter (hidden state). Taken: `hgm-` and 6 random characters without 0/o/1/l/i
 (887 million; on one Mac never twice). Order is by date. Commits carry a `Task: hgm-...` line.
 

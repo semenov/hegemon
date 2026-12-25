@@ -43,7 +43,7 @@
   - `hegemon push-test [text]` sends one to every phone and says what came of it (no need for the server to run the same version).
     `tools/push-check.sh <key.p8> <team>`: the whole way with real pushes to a simulator with the app closed, one readable and one not
     (`PushTap/testReal`). Simulators on Apple silicon do get real pushes and run the extension.
-  - The key on the relay: `docs/credentials.md`. Without it the relay says "push: off" at its start and answers 503.
+  - The key on the relay: `docs/mine.md`. Without it the relay says "push: off" at its start and answers 503.
   - Sent when an answer ends (not after Stop), when Claude waits for you, and when it stopped unexpectedly. The open chat's own pushes don't show while the app is in
     front; a tap opens the chat. A note names its computer too (`mac` in `userInfo`), and a tap goes over to it. The delegate uses the
     completion-handler methods: the async ones crashed on a tap. Not on the Mac app, which has no extension either.

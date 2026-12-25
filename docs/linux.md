@@ -90,12 +90,10 @@ Over ssh, by the same user. All show an address to open on any device; the agent
 - **Antigravity's keyring**: it keeps the login in the system's keyring, and in a file where there's none, over ssh, or without D-Bus. That's from the texts in its program, not its documentation. If it asks to sign in again and again, it's this: signed in over ssh (a file), then run by the service (D-Bus is there).
 - PATH: Claude Code, Codex and `agy` go to `~/.local/bin`, OpenCode to `~/.opencode/bin`; the server looks there itself.
 
-## On a server that others use too (base, hgm-mr2buf, Dec 24)
+## On a server that others use too (hgm-mr2buf, Dec 24)
 
-The user chose base.semenov.ai for the live trial; homebase's apps and their database are there. The role is `roles/hegemon` in `~/Dev/infra`, what it closes and why: `projects/hegemon.md` there.
-On base since Dec 24 with the user's yes: the service runs, is called "base" (`mac_name`: the host's own name is "ubuntu-vm"), the simulator connects through the real relay. Claude Code is signed in by the user.
+Hegemon has run on such a server of the user's since Dec 24, with their yes (which one, and how a new version gets there: `docs/mine.md`). The simulator connects through the real relay.
 Checked there on Haiku (Dec 25): a chat with a commit, a task with the service restarted in its middle (it went on and finished), a new build put there during an answer (it waited for the end, then went over in a second).
-A new version there: the build into `~/.hegemon/builds/hegemon-<sha256>`, the sha256 into the role's `defaults/main.yml`, `make apply HOST=base TAGS=hegemon` with the user's yes.
 What was learned of our server on the way:
 
 - An ordinary user without any rights reaches more than one thinks: Postgres by its address in Docker's network, all that listens on 127.0.0.1. So a firewall for that user alone (nftables, `meta skuid`), without which their systemd doesn't start.

@@ -12,7 +12,7 @@ a new app to iOS, so a new keychain key, push topic and Mac app settings), `hege
 old folders there (`moveFromTower`) and left symlinks at the old paths: chats and Claude's
 memory name files by them. The Mac app keeps its key in `Application Support/ai.semenov.hegemon/keys`
 (not `Hegemon/`: the disk ignores case, that's the server's folder). Still "tower": the relay's
-volume on thor (`ship-tower-data`), `TOWER_*` variables, the Go module.
+volume, `TOWER_*` variables, the Go module.
 The relay moved to `hegemon.semenov.ai` on Dec 8 (`homebase rename`, homebase 0.9.0);
 `tower.semenov.ai` was an alias of it for the switch (not a redirect: WebSockets don't follow
 one) and was removed the same night (`homebase alias rm`); the Mac's config and the apps' saved
@@ -20,6 +20,6 @@ Macs move to the new address by themselves (`oldRelays`). Only this Mac deploys 
 says "Tower" for the whole thing.
 
 On Dec 25 the relay gave up the root of `hegemon.semenov.ai` and all paths outside
-`[deploy].paths` in `relay/homebase.toml` for `hegemon-site`. Keep that list in sync with
+`[deploy].paths` in `relay/homebase.toml` for the site, a project of its own. Keep that list in sync with
 `relay/main.go` when adding routes. The old landing page is still served by Go directly.
 Homebase returns 404 at the root until the site is deployed.

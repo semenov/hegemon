@@ -54,7 +54,7 @@ Let's wait a minute, say". A task works for tens of minutes in one turn, so it w
   - the turn is over but it waited for a command in the background: told that the command is gone (Codex too since it's woken by one, hgm-u5tgxu);
   - `/compact` is done anew; after Stop nothing goes on; a question to the user is asked again.
 - A task is the queue's to go on with, as before ("Go on with the task.", some 20-30 s after the start); only the user's words to it that weren't taken are sent again here.
-  - **A restart is no silence** (Dec 24: after the third one in two hours a gremlin task that calmly waited in the background was failed, "ended it
+  - **A restart is no silence** (Dec 24: after the third one in two hours a task that calmly waited in the background was failed, "ended it
     without saying what came of it", and the user didn't know what to do with it). At the stop each job is marked (`Job.Cut`), and the message to go on
     after it isn't counted as a nudge, whether the turn was cut or had ended while its command ran. Not after a crash: a task that brings the
     server down every time has to end. What is counted, and what the failed task's page says: `docs/projects-list.md`, "The queue".
