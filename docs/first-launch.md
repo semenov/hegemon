@@ -21,7 +21,7 @@ A copy of `ios/` with its own bundle id, ad hoc signed (`docs/mac-ipad.md`), ope
 
 - **In such a trial macOS takes both services away seconds after the app quits.** It unloads the launchd jobs an app started that it doesn't know as background items ("quitsupport", loginwindow, `/usr/bin/log show`), and it doesn't know those from a scratch `HOME`.
   From the real `~/Library/LaunchAgents` they stay: tried with a dummy job there started by the app. `log` alone is a zsh builtin and shows nothing.
-- `tools/release.sh` now stops at `codesign`, which waits for an answer to the keychain's question on the Mac's screen: a Developer ID certificate is there since Dec 25. For a trial build the four files by hand with the same `-ldflags`, gzip them, `go run . list`.
+- `tools/release.sh` signs with the Developer ID certificate (in the keychain since Dec 25). Here it waited at `codesign` for the keychain's question on the Mac's screen; the project's chat says that permission is permanent since. If it waits again: build the four files by hand with the same `-ldflags`, gzip them, `go run . list`.
 
 Checked: Connecting (`testFirst`, `testDigits`) on the iPhone and the iPad, `SeveralComputers/testMenu`; on the Mac the whole way with a trial release and the real steno from GitHub: installing, a letter, the agents, the network gone, removing the voice, removing the
 server and putting it back. Not checked: real clicks on the Mac, the installation from hegemon.semenov.ai (nothing is published yet), a Mac without git, an Intel one.
