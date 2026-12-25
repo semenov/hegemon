@@ -254,7 +254,7 @@
   - Agreed with the user: the project by its name; the message is signed with who it's from; the chat, as the manager, decides (a task, a word to the user, nothing); a ready task goes the same way and shows that a program sent it; it's not the user's
     word nor their consent, since a log or a mail may carry a stranger's; repeats are put together, and there's a limit an hour. The rest is ours.
   - A message is one of the news (`newsSaid`), so silence, batching, waiting for a free chat and surviving a restart are as above. Unlike the others nobody else knows of it, so it's never dropped (`TaskNews.kept`): not after errors (tried again hourly), not
-    for a chat with no word of the user's. What the agent writes about it does send a notification (`ofProgram`). `programsNote` goes with each, so the role needs nothing on it.
+    for a chat with no word of the user's. What the agent writes about it does send a notification (`ofProgram`). `programsNote` goes with each, so the role needs nothing on it. What the project's notes say of a program goes before it (roboops: an alert that's over is looked into too).
   - **Exit codes**: 0 taken, and saved on the disk before that's said; 75 not taken, try later (no server, a limit, no agent signed in for a new chat); 1 won't be taken (no such project, archived, no `--from`, sent from a chat). The command itself waits 15 s for a server
     that's restarting, and asks again with the same request ID, which isn't counted twice.
   - Repeats: the same text (or the same `--key`, whatever the text) from the same sender within an hour from the first is counted and said with the next one told; before the agent has taken it, the last text stands. We don't guess that texts with other
@@ -266,6 +266,7 @@
   - Not for agents: with `HEGEMON_CHAT` set, or by mail from a sandbox, it's refused, or it would go round the limits of "Work for one another". So a script started from a chat is refused too; to try one from an agent's session, start it as it really is (`launchctl kickstart`),
     or with `env -u HEGEMON_CHAT`, for a trial only.
   - The old way, `HEGEMON_CHAT=<id> hegemon task add`, still works: the task looks as if the chat had added it.
+  - Its first user is roboops' `tools/zor-watch.py` (Zor's alerts, since Dec 25; its NOTES.md): with a `--key`, so that a retry after a lost answer isn't told twice.
   - Chats learn of it by `promptRev` 24 (`sendPrompt`). Tests: `TestSend…`; live `TestParity` with `TOWER_PARITY_ONLY=send`.
 
 - Rooms (`backend/rooms.go`): a task's conversation is a `Chat` too, with `meta.Of` (the project's chat) and `meta.Task`, kept in

@@ -46,6 +46,7 @@ func TestSendTold(t *testing.T) {
 		t.Fatalf("%+v", it)
 	}
 	r.got("never the user's word")
+	r.got("this project's notes")
 	r.says("SILENT")
 	if s := r.seen(from); strings.Trim(s, "|") != "turn:" || r.pushed() != "" {
 		t.Fatalf("the apps saw %q, %s", s, r.pushed())
