@@ -18,6 +18,9 @@ final class TogetherTasks: XCTestCase {
         continueAfterFailure = false
         if ru { app.launchArguments = ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU"] }
         app.launch()
+        // A newly installed app asks about notifications, and isn't active until it's answered.
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
+        if allow.waitForExistence(timeout: 3) { allow.tap() }
     }
 
     func testTogether() {
