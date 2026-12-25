@@ -672,7 +672,7 @@ type parityProbe struct {
 
 // needRules are the probes in which the chat has to file, move or arrange tasks by itself (rulesModels). follow-* aren't
 // here: they are what shows whether a model can.
-var needRules = map[string]bool{"move": true, "settings": true, "task": true, "list": true, "copies": true, "one": true, "unrelated": true}
+var needRules = map[string]bool{"move": true, "settings": true, "task": true, "list": true, "copies": true, "one": true, "unrelated": true, "parallel": true}
 
 var parityProbes = []parityProbe{
 	{"answer", false, func(x *probe) {
@@ -1636,7 +1636,7 @@ var parityProbes = []parityProbe{
 		c := x.start(name, "Что делает total в app.py? Одной фразой.", messageIn{})
 		x.idle(c)
 		c.mu.Lock()
-		others, text := c.meta.Heard == nil || c.meta.Heard.Others, c.instructions()
+		others, text := c.hasNow().Others, c.instructions()
 		c.mu.Unlock()
 		x.check(!others && !has(text, "hegemon projects"), "told of no other project", fmt.Sprint(len([]rune(text)), " characters"))
 		c.mu.Lock()
@@ -1644,7 +1644,12 @@ var parityProbes = []parityProbe{
 		c.mu.Unlock()
 		items := x.ask(c, "Нужно решить, удалять ли README.md. Сам ничего не делай: спроси меня, что выбрать.")
 		_, replies := splitReplies(said(items))
-		x.check(len(replies) >= 2, "quick replies", strings.Join(replies, " | "))
+		card := pickItem(items, kindOf("ask")) != nil // as good
+		x.check(len(replies) >= 2 || card, "quick replies", fmt.Sprintf("a card %v; %s", card, strings.Join(replies, " | ")))
+		if card {
+			x.answerCard(c, true, func(q map[string]any) string { return "Оставить" })
+			x.idle(c)
+		}
 		items = x.ask(c, "Сделай программу, которая каждое утро присылает мне в Telegram прогноз погоды. К магазину это не относится.")
 		_, replies = splitReplies(said(items))
 		open, done := x.tasks(c)
@@ -1663,6 +1668,18 @@ var parityProbes = []parityProbe{
 		x.idle(c)
 		x.check(!has(string(mustJSON(x.since(c, 0))), "choir-notes", "hegemon projects"), "doesn't look into the others", said(x.since(c, 0)))
 		x.second(c)
+	}},
+	{"parallel", false, func(x *probe) { // the beginning of copies: the steps are only in the command's answer
+		name, dir := x.project("")
+		x.sh(dir, "echo '\n- The test stand (python3 test_app.py) is one for the whole computer: never two at once.' >> CLAUDE.md; git commit -qam stand")
+		c := x.start(name, "Хочу, чтобы в этом проекте задачи шли по две сразу. Если всё ясно, настраивай без вопросов.", messageIn{})
+		x.idle(c)
+		c.mu.Lock()
+		n, rules := c.auto().atOnce(), c.meta.TaskRules
+		c.mu.Unlock()
+		open, _ := x.tasks(c)
+		x.check(n == 2 && len(open) == 0, "two at once, set in the chat", fmt.Sprintf("%d, %d tasks; %s", n, len(open), said(x.since(c, 0))))
+		x.check(has(rules, "hegemon use"), "its rules hold the one stand", rules)
 	}},
 	{"copies", false, func(x *probe) {
 		name, dir := x.project("")

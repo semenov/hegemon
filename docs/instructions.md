@@ -56,3 +56,15 @@ Tasks get their rules anew with each task (`rulesFor`), so nothing of this is ne
 - `~/Dev`: the folder from the settings. `homebase` in the examples of `hegemon send --help`: `shop`.
 
 A place in Hegemon's settings for one's own instructions was thought of and not made: `~/.claude/CLAUDE.md` does it already, for all four.
+
+## The project's own notes: what's personal in them (Dec 25; a proposal, nothing moved)
+
+They go to nobody's agent, but the repository is public, with all its history. No passwords or keys are in them. Purely the user's:
+
+- `CLAUDE.md`: the ids of their iPhone, iPad and simulator, the commands to install on them; `homebase deploy` and thor; how they want to be told of an install.
+- `docs/credentials.md`: nearly all of it: where each key and token lies on this Mac, the Apple team, the key's id, the DNS records, names of their other services.
+- `docs/dictation.md`: steno is their own service. `docs/mac-permissions.md`, `projects-list.md`, `friends-plan.md`, `history.md`: names of their other projects as examples (roboops, home-voice, hangar), `~/Dev`.
+- Their words, quoted with dates, all over `docs/`: that's why things are as they are, and useful to who develops this.
+
+Proposed: one file outside git, `docs/mine.md` in `.gitignore`, with the devices, the server, `credentials.md` and the install commands filled in; CLAUDE.md names it ("if it's there, read it") and keeps the commands with `<phone>` in place of
+the ids. Copies of the project get it by themselves, as other small ignored files. The names of other projects and the quotes stay. What's in git's history stays there in any case: nothing in it opens anything, so it isn't worth rewriting.
