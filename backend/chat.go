@@ -53,6 +53,8 @@ type Item struct {
 	// compact: what Claude remembers from before (compact.go)
 	Summary string `json:"summary,omitempty"`
 	Auto    bool   `json:"auto,omitempty"` // the app did it by itself between two answers: the chat isn't folded there
+	// Kept from the apps: news of the tasks the agent has said nothing to so far (manager.go)
+	Veiled bool `json:"veiled,omitempty"`
 	// turn
 	DurationMS int64   `json:"duration_ms,omitempty"`
 	CostUSD    float64 `json:"cost_usd,omitempty"`
@@ -166,6 +168,12 @@ type ChatMeta struct {
 	TaskRules string `json:"task_rules,omitempty"`
 	// What Claude was last told of them (rooms.go).
 	TasksTold string `json:"tasks_told,omitempty"`
+	// What happened to the project's tasks and its agent hasn't been told yet; what it's being told now, by which
+	// message (manager.go). And how many tasks it has set going since the user's last word.
+	News      []TaskNews `json:"news,omitempty"`
+	Telling   []TaskNews `json:"telling,omitempty"`
+	TellingID string     `json:"telling_id,omitempty"`
+	ByItself  int        `json:"by_itself,omitempty"`
 	// What the server's stop cut off, for the next one to take up (cut.go).
 	Cut *Cut `json:"cut,omitempty"`
 	// A task's own conversation (rooms.go): the project's chat, and the task.
@@ -245,8 +253,13 @@ type Chat struct {
 	heldBack   []heldMessage // came meanwhile
 	heldWords  []string      // and our own, for Codex (cxTell)
 	todos      []Todo
-	doneTodos  []Todo     // the latest first
-	autoMu     sync.Mutex // one autoStep at a time; taken before mu
+	doneTodos  []Todo // the latest first
+	// news of the tasks (manager.go)
+	saying      bool      // on their way to the agent
+	newsUpdated time.Time // the chat's place in the list before them
+	newsNext    time.Time // not before then, after an error
+	newsFails   int
+	autoMu      sync.Mutex // one autoStep at a time; taken before mu
 }
 
 const ringSize = 5000
@@ -324,6 +337,7 @@ func readChats() {
 
 // restore gives the chat its saved items: whatever was in flight when the server stopped is over.
 func (c *Chat) restore(items []*Item) {
+	items = c.restoreNews(items)
 	// A message still "queued" with an answer after it was taken, its echo missed.
 	answered := -1
 	for i, it := range items {
@@ -515,6 +529,10 @@ func (c *Chat) put(it *Item) {
 		it.TS = time.Now()
 	}
 	it.nameCommand()
+	if it.Kind == "turn" && c.item(it.ID) == nil {
+		c.newsTurn(it)
+	}
+	c.veil(it, c.item(it.ID))
 	i, had := c.index[it.ID]
 	fresh := !had
 	if had {
@@ -530,8 +548,12 @@ func (c *Chat) put(it *Item) {
 	if tally {
 		c.tallySession()
 	}
-	cp := *it
-	c.emit(Event{Op: "put", Item: &cp})
+	if it.Veiled {
+		c.scheduleSave()
+	} else {
+		cp := *it
+		c.emit(Event{Op: "put", Item: &cp})
+	}
 	if it.Kind == "turn" && fresh {
 		c.linkTurn(it)
 	}
@@ -563,6 +585,15 @@ func (c *Chat) appendTo(id, field, s string) {
 		it.Text += s
 	case "input_raw":
 		it.InputRaw += s
+	}
+	if it.Veiled {
+		if it.Kind == "text" && !maySilent(it.Text) { // it does say something
+			c.unveil()
+			it.Veiled = false
+			cp := *it
+			c.emit(Event{Op: "put", Item: &cp})
+		}
+		return
 	}
 	c.emit(Event{Op: "append", ID: id, Field: field, S: s})
 }
@@ -616,6 +647,7 @@ func (c *Chat) emitState() {
 func (c *Chat) metaForApp() ChatMeta {
 	m := c.meta
 	m.Handoff, m.Left, m.TasksTold, m.AfterCompact = "", nil, "", ""
+	m.News, m.Telling, m.TellingID = nil, nil, ""
 	return m
 }
 
@@ -657,6 +689,9 @@ func (c *Chat) summary() Summary {
 	}
 	for i := len(c.items) - 1; i >= 0; i-- {
 		it := c.items[i]
+		if it.Veiled {
+			continue
+		}
 		if it.Kind == "ask" && it.State == "pending" {
 			s.Waiting = true
 		}
@@ -725,7 +760,8 @@ func (c *Chat) tallySession() {
 // from; the app shows the rest only when asked, and gets it with earlierItems), trimmed to fit a
 // relay frame. "earlier" counts the messages left on the Mac.
 func (c *Chat) snapshot() []byte {
-	items := c.items[snapshotFrom(c.items):]
+	all := shownItems(c.items)
+	items := all[snapshotFrom(all):]
 	if items == nil {
 		items = []*Item{} // null isn't a list to the app: an empty chat never loaded there
 	}
@@ -733,7 +769,7 @@ func (c *Chat) snapshot() []byte {
 		data, _ := json.Marshal(map[string]any{
 			"t": "snap", "chat": c.meta.ID, "seq": c.seq, "items": items,
 			"state": c.stateCopy(), "meta": c.metaForApp(), "todos": c.todoList(), "done_todos": c.doneList(),
-			"earlier": countMessages(c.items[:len(c.items)-len(items)]),
+			"earlier": countMessages(all[:len(all)-len(items)]),
 		})
 		// Compressed it is far smaller, but stay well under the relay's 4 MB per frame anyway.
 		if len(data) < 6<<20 || len(items) <= 20 {
@@ -791,7 +827,8 @@ func earlierItems(id, before string) (int, any) {
 	if !ok {
 		return 404, errBody("No such message")
 	}
-	items := c.items[:end]
+	all := shownItems(c.items[:end])
+	items := all
 	for {
 		data, _ := json.Marshal(items)
 		if len(data) < 6<<20 || len(items) <= 20 {
@@ -799,7 +836,7 @@ func earlierItems(id, before string) (int, any) {
 		}
 		items = items[len(items)/3:]
 	}
-	return 200, map[string]any{"items": items, "earlier": countMessages(c.items[:end-len(items)])}
+	return 200, map[string]any{"items": items, "earlier": countMessages(all[:len(all)-len(items)])}
 }
 
 func (c *Chat) stateCopy() ChatState {

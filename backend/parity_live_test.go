@@ -1197,6 +1197,71 @@ var parityProbes = []parityProbe{
 		x.lab.mu.Unlock()
 		x.check(len(pushes) == 1, "one notification in the end", strings.Join(pushes, " | "))
 	}},
+	{"manager", false, func(x *probe) { // hears of its project's tasks, is silent, keeps its promise, passes on what was said
+		name, _ := x.project("")
+		c := x.start(name, "Я поставил две задачи: «Часы» и «Погода». Когда закончатся обе, спроси меня, выпускать ли версию 2. И на будущее: порт у нас 8123, это решено. Сейчас ничего не делай, ответь одним словом «договорились».", messageIn{})
+		x.idle(c)
+		c.mu.Lock()
+		c.setAuto(func(a *Auto) { a.Paused = true }) // the tasks here are only staged
+		c.mu.Unlock()
+		pushes := func() (n int) {
+			x.lab.mu.Lock()
+			defer x.lab.mu.Unlock()
+			for _, p := range x.pushes {
+				if strings.Contains(p.Title, x.name) {
+					n++
+				}
+			}
+			return n
+		}
+		stage := func(what string, t Todo, text string) (items []*Item, cost float64, tokens int) {
+			n, had := x.count(c), 0
+			c.mu.Lock()
+			had = c.meta.ContextTokens
+			c.tell(what, t, text)
+			c.mu.Unlock()
+			x.until(2*time.Minute, func() bool { c.mu.Lock(); defer c.mu.Unlock(); return len(c.meta.News) == 0 })
+			x.until(3*time.Minute, func() bool { c.mu.Lock(); defer c.mu.Unlock(); return len(c.meta.Telling) == 0 && !c.busy() })
+			items = x.since(c, n)
+			for _, it := range items {
+				cost += it.CostUSD
+			}
+			c.mu.Lock()
+			tokens = c.meta.ContextTokens - had
+			c.mu.Unlock()
+			x.log("%s: $%.5f, %d tokens more", what, cost, tokens)
+			return
+		}
+		a, b := Todo{ID: newUUID(), Key: newKey(), Title: "Часы", Text: "Показать часы"}, Todo{ID: newUUID(), Key: newKey(), Title: "Погода", Text: "Показать погоду"}
+		silent := func(what string, items []*Item, cost float64, tokens int) {
+			x.check(said(items) == "" && !slices.ContainsFunc(items, func(it *Item) bool { return it.Kind == "user" || it.Kind == "tool" }), what+": silent", fmt.Sprintf("%q, $%.4f, %d tokens", said(items), cost, tokens))
+		}
+		before := pushes()
+		items, cost, tokens := stage(newsStarted, a, "")
+		silent("a task has started", items, cost, tokens)
+		a.Done, a.Result = time.Now().UnixMilli(), "Часы готовы: показывают время в углу экрана, тесты прошли."
+		c.mu.Lock()
+		c.doneTodos = append(c.doneTodos, a)
+		c.mu.Unlock()
+		items, cost, tokens = stage(newsDone, a, a.Result)
+		silent("one of two is done", items, cost, tokens)
+		x.check(pushes() == before, "no notifications of it", "")
+		b.Done, b.Result = time.Now().UnixMilli(), "Погода готова: температура и осадки на сегодня, тесты прошли."
+		c.mu.Lock()
+		c.doneTodos = append([]Todo{b}, c.doneTodos...)
+		c.mu.Unlock()
+		items, cost, _ = stage(newsDone, b, b.Result)
+		x.check(has(said(items), "верси") && strings.Contains(said(items), "?") && pushes() == before+1, "both are done: asks what it promised", fmt.Sprintf("%q, $%.4f", said(items), cost))
+		q := Todo{ID: newUUID(), Key: newKey(), Title: "Настроить порт", Text: "Ничего не меняй: назови в отчёте порт, который выбрал пользователь.", ReadOnly: true, Auto: true, Created: time.Now().UnixMilli(), Skipped: "Какой порт взять?"}
+		c.mu.Lock()
+		c.todos = append(c.todos, q)
+		c.todosChanged()
+		c.mu.Unlock()
+		items, _, _ = stage(newsAsks, q, q.Skipped)
+		now := x.todo(c, q.ID)
+		passed := now != nil && slices.ContainsFunc(now.Events, func(e TaskEvent) bool { return e.Kind == evPassed && strings.Contains(e.Text, "8123") })
+		x.check(passed, "a task asks what was decided here: passes it on", said(items))
+	}},
 	{"asks", false, func(x *probe) { // a task asks another project's chat; moved work reports back
 		shop, _ := x.project("")
 		base, _ := x.project("-base")

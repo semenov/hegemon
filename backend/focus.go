@@ -247,10 +247,20 @@ func handleLocal(r localRequest) (string, error) {
 		return of.taskCommand(c, r)
 	}
 	c.mu.Lock()
-	err := c.forAgents(r)
+	err, own := c.forAgents(r), c.byItself(r)
 	c.mu.Unlock()
 	if err != nil {
 		return "", err
+	}
+	if own {
+		out, err := c.chatCommand(r)
+		if err == nil {
+			c.mu.Lock()
+			c.meta.ByItself++
+			c.scheduleSave()
+			c.mu.Unlock()
+		}
+		return out, err
 	}
 	switch r.Cmd {
 	case "parallel":
@@ -379,8 +389,16 @@ func (c *Chat) turnOver(turn *Item, stopped bool) {
 	if turn.Error == "" {
 		c.compactDue = time.Now()
 	}
-	if !stopped && turn.State != "quiet" && c.turnBy(turn) != "ask" { // another project's task asked, not the user
+	by := c.turnBy(turn)
+	c.keepsPlace(turn)
+	if by == "tasks" && turn.Error == "" && !c.asksUser() { // the task's own notification was there already (manager.go)
+		stopped = true
+	}
+	if !stopped && turn.State != "quiet" && by != "ask" { // another project's task asked, not the user
 		c.notifyAnswer(turn)
+	}
+	if len(c.meta.News) > 0 {
+		time.AfterFunc(newsSettle, c.tellNews)
 	}
 	go c.autoStep()
 }

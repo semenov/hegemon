@@ -162,6 +162,9 @@ func answerTask(id, todo string, in messageIn) (status int, resp any) {
 	if status, resp = refuses(); status != 0 { // it may have started meanwhile
 		return status, resp
 	}
+	if in.by == "" {
+		c.meta.ByItself = 0 // the user's word
+	}
 	i := c.todoAt(todo)
 	if i >= 0 && c.todos[i].Running { // into the work under way
 		t := &c.todos[i]
@@ -180,6 +183,7 @@ func answerTask(id, todo string, in messageIn) (status int, resp any) {
 		taken = true
 		t.AnswerID = in.ClientID
 		t.answeredBy(in, said, with)
+		c.tellAnswer(*t, in, said, with)
 		c.todosChanged()
 		return status, resp
 	}
@@ -226,6 +230,7 @@ func answerTask(id, todo string, in messageIn) (status int, resp any) {
 	t.Answer = strings.TrimSpace(t.Answer + "\n\n" + in.Text)
 	t.AnswerWith, t.AnswerID = t.AnswerWith.with(with), in.ClientID
 	t.answeredBy(in, said, with)
+	c.tellAnswer(*t, in, said, with)
 	if t.Skipped != "" {
 		t.Asked = t.Skipped
 	}
@@ -243,8 +248,10 @@ func answerTask(id, todo string, in messageIn) (status int, resp any) {
 // user's message it answers. A second answer from the same message doesn't take it along again. Caller holds c.mu.
 func (c *Chat) answerFromChat(t *Todo, text string) (string, error) {
 	id, key, had := t.ID, t.Key, t.AnswerFrom
-	in := messageIn{Text: text}
-	if c.turnBy(nil) != "" { // it goes on from another project's news: these are the chat's words, not the user's
+	in := messageIn{Text: text, inChat: true}
+	if by := c.turnBy(nil); by == "tasks" { // it goes on from news: these are the chat's words, not the user's
+		in.by, in.who = "the one in this project's chat, its manager, which knows what was agreed with the user there", c.name()
+	} else if by != "" {
 		in.by, in.who = "the one in this project's chat, which heard from another project", c.name()
 	}
 	var from []string
@@ -352,4 +359,20 @@ func (t Todo) answerWords() string {
 		return strings.TrimSpace(t.Answer + "\n(attached: " + w + ")")
 	}
 	return t.Answer
+}
+
+// tellAnswer: the user has written in the task itself, not through the chat, which may be about to ask them the same.
+// Caller holds c.mu.
+func (c *Chat) tellAnswer(t Todo, in messageIn, said string, with *Attached) {
+	if in.by != "" || in.inChat {
+		return
+	}
+	text := ""
+	if t.Skipped != "" && !t.Failed {
+		text = "It had asked: " + clip(oneLine(theQuestion(t.Skipped)), 600) + "\n"
+	}
+	if w := with.words(); w != "" {
+		said = strings.TrimSpace(said + " (attached: " + w + ")")
+	}
+	c.tell(newsAnswered, t, text+"Their words: "+clip(said, 1500))
 }

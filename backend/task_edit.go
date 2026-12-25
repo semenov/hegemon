@@ -61,6 +61,9 @@ func (c *Chat) taskNotes() []string {
 	if c.tellModels() {
 		out = append(out, focusNote(modelsPrompt))
 	}
+	if c.tellManager() {
+		out = append(out, focusNote(managerPrompt))
+	}
 	return out
 }
 

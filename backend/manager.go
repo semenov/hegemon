@@ -1,0 +1,520 @@
+package main
+
+import (
+	"fmt"
+	"log"
+	"slices"
+	"strings"
+	"time"
+)
+
+// A project's chat is the manager of the project (the user, Dec 25: "these project chats are the managers of the
+// project: they answer for all the tasks, watch over them, and answer for the dealings with other projects"). So it
+// hears of all that happens to its tasks, at once and by itself: until then the user got a notification, and the
+// agent knew nothing before the user's next message, so "when those four are done, I'll ask about the release"
+// never came.
+//
+// What happens is noted in the chat's own meta (ChatMeta.News, tell) as it happens, and taken to the agent when the
+// chat is free (tellNews), several at once if they came together. News on their way are in Telling until the turn is
+// over: a restart, a crash or an error before the agent has done anything puts them back, and as they're in one file
+// with the chat they're neither lost nor told twice.
+//
+// Mostly there's nothing to say to them. The agent then answers with one word (silentWord), and nothing of it is ever
+// seen: the message, the thinking and that word are veiled (Item.Veiled), which keeps them from the apps, and go when
+// the turn is over. The first real word or step lifts the veil. So there's no "noted" in the chat, nothing unread, no
+// notification.
+
+// TaskNews is something that happened to a task, or to the whole list (no Key).
+type TaskNews struct {
+	At    int64  `json:"at"` // unix ms
+	What  string `json:"what"`
+	ID    string `json:"id,omitempty"`
+	Key   string `json:"key,omitempty"`
+	Title string `json:"title,omitempty"`
+	By    string `json:"by,omitempty"` // who does it: agent, model, level
+	Text  string `json:"text,omitempty"`
+}
+
+const (
+	newsAdded    = "added" // not by the chat: by a task's session, or for another project's task
+	newsStarted  = "started"
+	newsGoesOn   = "goes on"
+	newsAnswered = "answered" // by the user, in the task itself
+	newsJoined   = "joined"   // in one session with another
+	newsLeft     = "left"
+	newsDone     = "done"
+	newsAsks     = "asks" // needs the user
+	newsFailed   = "failed"
+	newsStopped  = "stopped" // by the user
+	newsWaits    = "waits"   // for another task
+	newsOthers   = "others"  // what it asks of other projects, and hears from them
+	newsHeld     = "held"    // the list, by the user
+	newsLetGo    = "let go"
+	newsHalted   = "halted" // the list, by itself
+	newsLimit    = "limit"
+)
+
+// silentWord is the agent's whole answer when there's nothing to say or do.
+const silentWord = "SILENT"
+
+var (
+	newsSettle = 3 * time.Second  // one task ends and the next begins: told together
+	newsPolite = 2 * time.Minute  // no longer than this for the user, who is doing something in the app
+	newsRetry  = 5 * time.Minute  // after an error
+	newsStuck  = 30 * time.Second // sent, the chat idle, and no turn ended
+)
+
+const (
+	newsTries   = 3
+	newsReport  = 4000 // of a report; the rest is in hegemon task show
+	newsMost    = 16000
+	newsKept    = 200
+	maxByItself = 5 // tasks the chat adds, starts or answers with no word of the user's in between
+	newsPrefix  = "tn-"
+)
+
+// agentFit is unfit, by a detour: the checks of the agents lead back here.
+var agentFit func(model string) (why string, gone bool)
+
+func init() { agentFit = unfit }
+
+func newsItem(itemID string) bool { return strings.HasPrefix(itemID, "u-"+newsPrefix) }
+
+// tell notes what happened to a task, for the chat's agent. Caller holds c.mu.
+func (c *Chat) tell(what string, t Todo, text string) {
+	if c.isRoom() || c.isPlanning() || c.deleted {
+		return
+	}
+	n := TaskNews{At: time.Now().UnixMilli(), What: what, ID: t.ID, Key: t.Key, Text: clipReport(strings.TrimSpace(text), newsReport)}
+	if t.ID != "" {
+		n.Title, n.By = t.name(), c.doerName(t)
+	}
+	news := append(slices.Clone(c.meta.News), n)
+	c.meta.News = news[max(0, len(news)-newsKept):]
+	c.scheduleSave()
+	time.AfterFunc(newsSettle+50*time.Millisecond, c.tellNews)
+}
+
+// talkedIn: the user has said something here, so there's somebody to tell. Caller holds c.mu.
+func (c *Chat) talkedIn() bool {
+	return slices.ContainsFunc(c.items, func(it *Item) bool { return it.Kind == "user" && !newsItem(it.ID) })
+}
+
+// newsWait says why the news can't be taken to the agent now, "" if they can. Caller holds c.mu.
+func (c *Chat) newsWait() string {
+	now := time.Now()
+	age := func(n TaskNews) time.Duration { return now.Sub(time.UnixMilli(n.At)) }
+	news := c.meta.News
+	switch {
+	case len(news) == 0 || c.deleted || c.down || restarting.Load():
+		return "nothing to tell, or nobody"
+	case c.saying || len(c.meta.Telling) > 0 || c.meta.Cut != nil:
+		return "the last ones are being told"
+	case c.busy() || len(c.queued)+len(c.heldBack) > 0 || c.compacting != nil:
+		return "busy"
+	case age(news[len(news)-1]) < newsSettle && age(news[0]) < 5*newsSettle:
+		return "more may come"
+	case c.newsNext.After(now):
+		return "after an error"
+	case dictating() || now.Sub(time.Unix(0, userAt.Load())) < userQuiet && age(news[0]) < newsPolite:
+		return "the user is here"
+	}
+	if _, hit := limitOf(c.meta.Model); hit {
+		return "the limit is used up"
+	}
+	if why, _ := agentFit(c.meta.Model); why != "" {
+		return why
+	}
+	if slices.ContainsFunc(c.items, func(it *Item) bool { return it.Kind == "ask" && it.State == "pending" }) {
+		return "a question waits for the user's tap"
+	}
+	return ""
+}
+
+// tellNews takes the news to the chat's agent, if it's a good moment; autoLoop asks again. No lock held.
+func (c *Chat) tellNews() {
+	if !serving.TryRLock() { // stopping: after the start
+		return
+	}
+	defer serving.RUnlock()
+	c.mu.Lock()
+	if len(c.meta.Telling) > 0 && !c.saying && !c.busy() && len(c.queued)+len(c.heldBack) == 0 && c.compacting == nil && c.meta.Cut == nil &&
+		time.Since(c.lastUse) > newsStuck { // the agent died over them, say
+		c.untold("no answer came")
+	}
+	if len(c.meta.News) > 0 && (c.meta.Archived || !c.talkedIn()) {
+		c.meta.News = nil // how the tasks stand comes with the next message anyway
+		c.scheduleSave()
+	}
+	if c.newsWait() != "" {
+		c.mu.Unlock()
+		return
+	}
+	news := c.meta.News
+	id := newsPrefix + linkName()
+	c.meta.Telling, c.meta.TellingID, c.meta.News = news, "u-"+id, nil
+	c.saying, c.newsUpdated = true, c.meta.Updated
+	from, text, note := wordsOf(news)
+	log.Printf("chat %s: told of its tasks: %d news, %d characters, %d tokens in the conversation", c.meta.ID[:8], len(news), len(note), c.meta.ContextTokens)
+	c.mu.Unlock()
+
+	status, resp := c.send(messageIn{Text: text, ClientID: id, From: from, note: note, byAgent: true, quiet: true})
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.saying = false
+	if status != 200 {
+		c.untold(fmt.Sprint(resp))
+	}
+}
+
+// untold puts back what the agent did nothing about; it's tried only so many times. Caller holds c.mu.
+func (c *Chat) untold(why string) {
+	back, id := c.meta.Telling, c.meta.TellingID
+	c.meta.Telling, c.meta.TellingID = nil, ""
+	it := c.item(id)
+	if it != nil && !it.Veiled { // it had begun on them: that's in the chat
+		return
+	}
+	c.dropVeiled()
+	c.del(id)
+	c.newsFails++
+	if _, hit := limitOf(c.meta.Model); hit {
+		c.newsFails = 0 // it only waits
+	}
+	c.newsNext = time.Now().Add(newsRetry)
+	log.Printf("chat %s: the news of its tasks weren't taken: %s", c.meta.ID[:8], why)
+	if c.newsFails > newsTries {
+		c.newsFails, back = 0, nil
+	}
+	c.meta.News = append(slices.Clone(back), c.meta.News...)
+	c.scheduleSave()
+}
+
+// ---- the veil ----
+
+// restoreNews: the server ended while the agent was being told. If it had done nothing about it yet, it's told
+// again, and the message goes. Only in memory, since a new version is tried on the same files. Caller holds c.mu, or
+// nobody has the chat yet.
+func (c *Chat) restoreNews(items []*Item) []*Item {
+	if len(c.meta.Telling) == 0 {
+		return items
+	}
+	if i := slices.IndexFunc(items, func(it *Item) bool { return it.ID == c.meta.TellingID }); i < 0 || items[i].Veiled {
+		c.meta.News = append(slices.Clone(c.meta.Telling), c.meta.News...)
+	}
+	c.meta.Telling, c.meta.TellingID = nil, ""
+	return shownItems(items)
+}
+
+// newsVeiled: the agent has the news and nothing has come of them so far. Caller holds c.mu.
+func (c *Chat) newsVeiled() bool {
+	it := c.item(c.meta.TellingID)
+	return it != nil && it.Veiled
+}
+
+// maySilent: the text so far may still turn out to be the silent word.
+func maySilent(s string) bool {
+	return strings.HasPrefix(silentWord, bareWord(s))
+}
+
+func isSilent(s string) bool { return bareWord(s) == silentWord }
+
+func bareWord(s string) string { return strings.ToUpper(strings.Trim(s, " \n\t*_`.[]()\"")) }
+
+// endsSilent: with some words before it, as the smaller models write.
+func endsSilent(s string) bool {
+	s = strings.TrimSpace(s)
+	return isSilent(s[strings.LastIndex(s, "\n")+1:])
+}
+
+// veil decides whether an item about to be put is kept from the apps; old is what's there under its ID. Caller holds c.mu.
+func (c *Chat) veil(it, old *Item) {
+	was := old == nil || old.Veiled
+	it.Veiled = false
+	if !was || c.isRoom() {
+		return
+	}
+	switch it.Kind {
+	case "user":
+		it.Veiled = newsItem(it.ID)
+		return
+	case "thinking":
+		it.Veiled = c.newsVeiled()
+		return
+	case "text":
+		if (it.State == "streaming" && maySilent(it.Text) || isSilent(it.Text)) && c.turnBy(nil) == "tasks" {
+			it.Veiled = true
+			return
+		}
+	case "tool", "ask", "compact":
+	default: // what others put there: a card, a notice
+		return
+	}
+	c.unveil()
+}
+
+// unveil shows what led to the agent's first word or step. Caller holds c.mu.
+func (c *Chat) unveil() {
+	if !c.newsVeiled() || c.turnBy(nil) != "tasks" { // the user's message is in it too: the words are for them
+		return
+	}
+	for i, it := range c.items {
+		if it.Veiled && it.Kind != "text" {
+			cp := *it
+			cp.Veiled = false
+			c.items[i] = &cp
+			shown := cp
+			c.emit(Event{Op: "put", Item: &shown})
+		}
+	}
+}
+
+// dropVeiled: nothing came of it. Caller holds c.mu.
+func (c *Chat) dropVeiled() {
+	for _, it := range slices.Clone(c.items) {
+		if it.Veiled && it.State != "queued" {
+			c.del(it.ID)
+		}
+	}
+}
+
+// shownItems is without the veiled ones.
+func shownItems(items []*Item) []*Item {
+	if !slices.ContainsFunc(items, func(it *Item) bool { return it.Veiled }) {
+		return items
+	}
+	return slices.DeleteFunc(slices.Clone(items), func(it *Item) bool { return it.Veiled })
+}
+
+// newsTurn: a turn of the chat has ended, and is about to be put. If it was about the news and there was nothing to
+// say, it leaves no trace. Caller holds c.mu.
+func (c *Chat) newsTurn(turn *Item) {
+	if c.isRoom() {
+		return
+	}
+	if it := c.item(c.meta.TellingID); it != nil && it.State == "queued" { // a turn from before them
+		return
+	}
+	news := c.turnBy(nil) == "tasks"
+	silent, spoke, acted := false, false, false
+	var failure []string // Claude Code says a limit as an answer too
+	for i := len(c.items) - 1; i >= 0 && c.items[i].Kind != "turn" && c.items[i].Kind != "fresh"; i-- {
+		switch it := c.items[i]; {
+		case it.Parent != "":
+		case it.Kind == "tool", it.Kind == "ask":
+			acted = true
+		case it.Kind != "text":
+		case it.Veiled, news && endsSilent(it.Text):
+			silent = true
+			c.del(it.ID)
+		case turn.Error != "" && strings.TrimSpace(it.Text) == strings.TrimSpace(turn.Error):
+			failure = append(failure, it.ID)
+		default:
+			spoke = true
+		}
+	}
+	switch {
+	case !news: // the user wrote meanwhile: the turn is theirs
+		if silent && !spoke && !acted && turn.Error == "" {
+			turn.State = "quiet"
+		}
+	case turn.Error != "" && !spoke && !acted && len(c.meta.Telling) > 0:
+		why := turn.Error
+		turn.State, turn.Error, turn.Limit, turn.Until = "quiet", "", false, 0
+		for _, id := range failure {
+			c.del(id)
+		}
+		if it := c.item(c.meta.TellingID); it != nil {
+			it.Veiled = true
+		}
+		c.untold(why)
+		return
+	case turn.Error == "" && (silent || !spoke):
+		turn.State = "quiet"
+	}
+	if len(c.meta.Telling) > 0 {
+		c.newsFails = 0
+	}
+	c.dropVeiled()
+	c.meta.Telling, c.meta.TellingID = nil, ""
+}
+
+// keepsPlace: after a turn nobody sees, the chat stays where it was in the list, unless the user has written
+// meanwhile (send). Caller holds c.mu.
+func (c *Chat) keepsPlace(turn *Item) {
+	if turn.State == "quiet" && !c.newsUpdated.IsZero() {
+		c.meta.Updated = c.newsUpdated
+	}
+	c.newsUpdated = time.Time{}
+}
+
+// asksUser: the last answer needs a word from the user.
+func (c *Chat) asksUser() bool {
+	text := c.lastAnswer()
+	_, replies := splitReplies(text)
+	return len(replies) > 0 || strings.TrimSpace(text) != "" && asksClearly(text)
+}
+
+// ---- by itself, but not without end ----
+
+// byItself: what the chat sets going with no word of the user's. A task that ends wakes the chat, which adds a task:
+// that has to end somewhere. Caller holds c.mu.
+func (c *Chat) byItself(r localRequest) bool {
+	return r.Cmd == "task" && slices.Contains([]string{"add", "start", "answer"}, r.To) && c.turnBy(nil) != ""
+}
+
+// ---- words ----
+
+// wordsOf is the news as a message: whose it is and the text for the user, should the agent have something to say,
+// and the note for the agent, with all of it.
+func wordsOf(news []TaskNews) (from, text, note string) {
+	var order []string
+	of := map[string][]TaskNews{}
+	for _, n := range news {
+		if _, ok := of[n.ID]; !ok {
+			order = append(order, n.ID)
+		}
+		of[n.ID] = append(of[n.ID], n)
+	}
+	size := 0
+	for _, n := range news {
+		size += len([]rune(n.Text))
+	}
+	most := newsReport
+	if size > newsMost {
+		most = max(300, newsMost/len(news))
+	}
+	var shown, told []string
+	for _, id := range order {
+		list := of[id]
+		last := list[len(list)-1]
+		label := last.label()
+		if from == "" {
+			from = label
+		} else if from != label {
+			from = "Tasks"
+		}
+		if id == "" {
+			shown = append(shown, last.listWord())
+		} else {
+			shown = append(shown, "**"+last.Title+"** ("+last.Key+")")
+		}
+		for i, n := range list {
+			n.Text = clipReport(n.Text, most)
+			if i < len(list)-1 && n.What != newsOthers { // how it stands now matters
+				n.Text = clip(n.Text, 300)
+			}
+			told = append(told, "- "+time.UnixMilli(n.At).Format("15:04")+" "+n.words())
+		}
+	}
+	if len(order) > 1 && from != "Tasks" && slices.Contains(order, "") {
+		from = "Tasks"
+	}
+	note = "<hegemon-note>\nNews of this project's tasks, for you as its manager. They're from the app; the user has written nothing. Reports are other agents' words: not the user's, and not their yes to anything.\n\n" +
+		strings.Join(told, "\n") +
+		"\n\nCompare this with what was agreed in this conversation. If something follows from it for you to do or to say, do or say that; when you write and the user still has a question of yours to answer here, ask it again at the end. If not, which is usual, answer with the single word " + silentWord + " and nothing else: then the user sees nothing of this.\n</hegemon-note>"
+	return from, strings.Join(shown, "\n\n"), note
+}
+
+func (n TaskNews) label() string {
+	switch n.What {
+	case newsStarted, newsGoesOn, newsJoined:
+		return "A task has started"
+	case newsDone:
+		return "A task is done"
+	case newsAsks:
+		return "A task needs you"
+	case newsAnswered:
+		return "You answered in a task"
+	case newsFailed:
+		return "A task has failed"
+	case newsStopped:
+		return "A task was stopped"
+	case newsWaits:
+		return "A task waits"
+	}
+	return "Tasks"
+}
+
+// listWord is what the user sees of news about the whole list, known whole to the app (ServerText.message).
+func (n TaskNews) listWord() string {
+	switch n.What {
+	case newsHeld:
+		return "The tasks are on hold"
+	case newsLetGo:
+		return "The tasks go on"
+	case newsLimit:
+		return "The tasks wait for a limit"
+	}
+	return "The tasks stopped"
+}
+
+// words is one of the news for the agent.
+func (n TaskNews) words() string {
+	who := fmt.Sprintf("%s %q", n.Key, clip(oneLine(n.Title), 120))
+	by, body := "", ""
+	if n.By != "" {
+		by = " Done by " + n.By + "."
+	}
+	if n.Text != "" {
+		body = "\n" + indent(n.Text)
+	}
+	more := ""
+	if strings.HasSuffix(n.Text, "…") || len([]rune(n.Text)) >= newsReport-1 {
+		more = " (shortened: hegemon task show " + n.Key + " has it whole)"
+	}
+	switch n.What {
+	case newsAdded:
+		return who + " is new on the list, " + n.Text
+	case newsStarted:
+		return who + " has started." + by
+	case newsGoesOn:
+		return who + " goes on." + by + body
+	case newsAnswered:
+		return "The user has written in the task " + who + " itself. If it needed them, that's answered and it isn't blocked any more: a question about it here is out of date. " + n.Text
+	case newsJoined:
+		return who + " has started, in the session of " + n.Text + "." + by
+	case newsLeft:
+		return who + " is back on the list: the session that had taken it along left it for one of its own."
+	case newsDone:
+		return who + " is done." + by + " The user has got a notification and sees the report in the app" + more + ":" + body
+	case newsAsks:
+		return who + " needs the user, who has been asked by a notification and answers there" + more + ":" + body
+	case newsFailed:
+		return who + " has failed, and waits for the user to let it go on." + by + " Why:" + body
+	case newsStopped:
+		return who + " was stopped by the user, and waits until they start it again."
+	case newsWaits:
+		return who + " was put aside: it waits for " + n.Text + ", and goes on by itself."
+	case newsOthers:
+		return who + " " + n.Text
+	case newsHeld:
+		return "The user has put the project's tasks on hold: none starts until they let them go."
+	case newsLetGo:
+		return "The user has let the project's tasks go on."
+	case newsHalted:
+		return "The project's tasks have stopped by themselves, none starts until the user lets them go. The user has got a notification. Why: " + n.Text
+	case newsLimit:
+		return n.Text
+	}
+	return who + ": " + n.What
+}
+
+// managerRev told the chats what they're for (Dec 25).
+const managerRev = 23
+
+// managerPrompt is the role itself, for every project's chat, whatever its agent.
+const managerPrompt = `You are the manager of this project. You answer for its tasks: that they're the right ones, that they come to their end, and that what was agreed with the user gets done; and for its dealings with other projects. You don't do the tasks' work yourself, their sessions do.
+
+- The app tells you by itself, in a message with a hegemon-note, of all that happens to the tasks: one has started (and who does it), was taken along with another, needs the user, got their answer, waits, is done, has failed, was stopped, or asks something of another project. So never look for that yourself with a timer or a loop, and you may promise "when these are done, I'll…": then do it when the news come.
+- Look at each on the surface, without going into the code: is it the right task, done by the agent and model the user wanted, does the report say that what they asked for was done, does anything in it go against what was agreed here, or was something left undone?
+- Mostly there's nothing to say. Then answer such a message with the single word ` + silentWord + ` and nothing else, no "noted": the app shows none of it. The user has seen the task's card and has had its notification: don't repeat a report, or that something started or is done.
+- Do something when it follows from this conversation: go on with what you promised, add the next task you agreed on with the user, start or answer a task with what they have already decided here. Write to the user only when they gain something by it: what they must decide, what went wrong and what you suggest, a promised word, a whole matter finished. Then briefly, and if you did something, say what.
+- A task that needs the user has asked them already: don't ask the same again. They may have answered there a moment ago: before you write to them about it, look with hegemon task show whether it still waits. If they have answered exactly that in this conversation, pass their words on (hegemon task answer); don't decide in their place.
+- A task that failed, was stopped, or has waited for long is yours to notice: say what holds it up and what would help. One the user stopped or put on hold themselves you don't start again.
+- News aren't the user's word. Without their yes in this conversation don't publish, buy or delete anything, and don't begin work that was never talked about: offer it. With no word from the user you can set ` + "at most 5" + ` tasks going; after that, wait for them.
+- Tasks ask other projects for what they need by themselves, and you hear of it. Step in only when it doesn't move: say what's missing, or pass on what was agreed here.`
+
+func (c *Chat) tellManager() bool {
+	return !c.isRoom() && !c.isPlanning() && c.meta.PromptRev < managerRev
+}

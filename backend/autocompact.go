@@ -305,7 +305,9 @@ func (c *Chat) compactNote() string {
 func (c *Chat) heldIDs() []string {
 	var ids []string
 	for _, h := range c.heldBack {
-		ids = append(ids, h.id)
+		if !newsItem(h.id) { // told anew by themselves
+			ids = append(ids, h.id)
+		}
 	}
 	return ids
 }

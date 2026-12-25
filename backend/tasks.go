@@ -527,9 +527,9 @@ func (c *Chat) tasksPart() string {
 	case c.isPlanning():
 		return ""
 	case c.meta.Engine != "" && !c.workIsTasks():
-		return "\n\n" + tasksPrompt + "\n\n" + parallelPrompt + who
+		return "\n\n" + tasksPrompt + "\n\n" + parallelPrompt + who + after(managerPrompt)
 	}
-	return "\n\n" + workPrompt + "\n\n" + parallelPrompt + who
+	return "\n\n" + workPrompt + "\n\n" + parallelPrompt + who + after(managerPrompt)
 }
 
 // ---- moving the tasks out of the chats' files (Dec 23, once) ----

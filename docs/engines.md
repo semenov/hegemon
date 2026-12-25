@@ -160,6 +160,12 @@ connects (not oftener than every 5 minutes) and when that screen opens. Kept in 
 - `/compact` with a busy chat is refused for all but Claude, which queues it itself.
 - OpenCode's common server ends after an hour without a chat using it, as Codex's (`reapOpenCode`); before, it stayed from the first look at a chat on Go. Told to end, it's killed after 5 s if it doesn't.
 
+## What waking the chat costs (hgm-xnkn7d, Dec 25)
+
+News of the tasks (`docs/projects-list.md`, "The project's chat is its manager") wake the project's chat at least twice per task. What one adds to the conversation: 300-1100 tokens with a one-line report, up to 2-3 thousand with a long one
+(cut at 4000 characters). On Haiku in a new chat $0.0005. In a long one it's the reading of the whole conversation that counts: in this project's own chat on Opus 5.6 (100-200 thousand tokens) a short answer took $0.03-0.15 at API prices while the
+last one was less than an hour ago, and $0.4-2.3 after more, when nothing is cached any more (941 answers looked at). So one wake is about a dime, and about a dollar if the chat had slept. The user knows and wants all of them at once.
+
 ## Codex
 
 The third engine (Dec 24): chats (hgm-n6z849), then tasks (hgm-zhdx96, "Tasks on Codex" below). `backend/codex.go` (the server,

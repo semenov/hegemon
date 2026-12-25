@@ -638,6 +638,7 @@ func (c *Chat) cxTurnEnded(p *cxParams) {
 		turn.State = "quiet"
 	}
 	c.compactTurn(turn)
+	failed := turn.Error // put may take it off (newsTurn)
 	c.put(turn)
 	c.meta.Updated = time.Now()
 	c.lastUse = time.Now()
@@ -648,7 +649,7 @@ func (c *Chat) cxTurnEnded(p *cxParams) {
 		time.AfterFunc(2*time.Second, c.cxResend) // unless a turn that takes them starts by itself
 	} else {
 		c.setStatus("idle", "")
-		if strings.Contains(turn.Error, "load workspace requirements") {
+		if strings.Contains(failed, "load workspace requirements") {
 			// It stays with the loaded thread: the next turn failed the same way, and one loaded anew didn't.
 			c.cxClose()
 		}

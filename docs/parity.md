@@ -80,6 +80,7 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 | Begun by one agent, goes on with another from the same place (13) | yes | yes | yes | yes |
 | Asks another project's chat and goes on with the answer (18) | yes | yes | yes | yes |
 | Asks two other projects for tasks, waits giving its place up, finishes; one notification (18) | yes | yes | yes | yes |
+| The project's chat hears of its tasks by itself, is silent when there's nothing to say, keeps its promise, passes on what was decided (22) | yes | yes | yes | yes |
 | Signed out | not checked live | see `docs/engines.md` | see `docs/engines.md` | stand-in |
 
 ## Notes
@@ -117,6 +118,8 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 20. hgm-jbhfj2, Dec 25: `docs/devices.md`, "What agents can't get". Probe `readonly` on Haiku, GPT-6 Luna, DeepSeek V4.1 Flash on Go and Gemini Helium after the keys were closed; `task`, `card`, `attach` on Luna under the new profile, `task` on Helium.
    `task`'s "done by the same agent" says NO on Luna before the change too.
 21. hgm-3rzpf8, Dec 25: probe `crash-task`, on Haiku, GPT-6 Luna, DeepSeek V4.1 Flash on Go and Gemini Helium. `docs/engines.md`, "When an agent's program dies".
+22. hgm-xnkn7d, Dec 25: `docs/projects-list.md`, "The project's chat is its manager". Probe `manager`, once each, on Haiku, GPT-6 Luna, DeepSeek V4.1 Flash on Go and Gemini Helium: four staged events, no real tasks but the last.
+    Holding back, errors, a restart, the limit of 5: unit tests with a stand-in.
 
 Besides: **Google keeps Antigravity's conversations** (`docs/engines.md`), and since Planning and moving work are on for it too, `hegemon projects` there tells Google the names and descriptions of the user's projects.
 

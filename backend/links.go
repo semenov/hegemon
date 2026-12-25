@@ -625,6 +625,9 @@ func (c *Chat) heard(task string, n news) {
 	defer c.mu.Unlock()
 	if i := c.todoAt(task); i >= 0 {
 		c.todos[i].Events = append(c.todos[i].Events, n.events...)
+		for _, e := range n.events {
+			c.tell(newsOthers, c.todos[i], "has heard from "+e.Who+": "+e.Text)
+		}
 		c.todosChanged()
 	}
 }
@@ -664,6 +667,7 @@ func (s LinkSide) askUser(task string) {
 	t.Skipped, t.Replies = splitReplies(t.Asked)
 	c.todosChanged()
 	c.notifyTask("blocked", *t, t.Asked, t.Asked)
+	c.tell(newsAsks, *t, t.Asked)
 	c.showOutcome(task)
 }
 
@@ -694,6 +698,7 @@ func (c *Chat) relayTask(i int, question string, l Link) {
 	t.Parked, t.Relay, t.Asked = true, l.ID, question
 	t.event(evAsked, question)
 	t.runEnd(c.projectDir(), "blocked", c.sessionOf(t))
+	c.tell(newsWaits, *t, "an answer from "+l.From.Key+" of "+l.From.Name+", which it's done for, to this: "+theQuestion(question))
 	c.chainWaits(i)
 	c.todosChanged()
 }
@@ -726,6 +731,7 @@ func (c *Chat) parkTask(i int) {
 	t.event(evWaits, strings.Join(what, "; "))
 	t.Events[len(t.Events)-1].Who = strings.Join(who, ", ")
 	t.runEnd(c.projectDir(), "waiting", c.sessionOf(t))
+	c.tell(newsWaits, *t, cmp.Or(strings.Join(what, "; "), "an answer")+" of "+strings.Join(who, ", "))
 	c.chainWaits(i)
 	c.todosChanged()
 }
@@ -788,7 +794,7 @@ func (c *Chat) linkTurn(turn *Item) {
 	open := linksWhere(func(l *Link) bool {
 		return l.Closed == 0 && !l.Settled && (l.Kind == linkAsk || l.Kind == linkHandoff) && (l.To.Chat == c.meta.ID || l.To.Chat == "")
 	})
-	if len(open) == 0 {
+	if len(open) == 0 || c.turnBy(turn) == "tasks" {
 		return
 	}
 	text, stopped := "", false
@@ -874,10 +880,11 @@ func (c *Chat) linkMoved(t *Todo) {
 }
 
 // turnBy tells whose words a turn of the chat is about, the one under way or (over) the one that has just ended:
-// "ask" when only a task's question, "news" when only what came back from others, "" when the user has a part in
+// "ask" when only a task's question, "news" when only what came back from others, "tasks" when only what happened to
+// the project's own (manager.go), "" when the user has a part in
 // it. Caller holds c.mu.
 func (c *Chat) turnBy(over *Item) string {
-	by := ""
+	by, next := "", false
 	for i := len(c.items) - 1; i >= 0; i-- {
 		it := c.items[i]
 		if over != nil && it.ID == over.ID {
@@ -894,9 +901,16 @@ func (c *Chat) turnBy(over *Item) string {
 			by = cmp.Or(by, "ask")
 		} else if strings.HasPrefix(it.ID, "u-"+replyItem) {
 			by = "news"
+		} else if newsItem(it.ID) {
+			by = cmp.Or(by, "tasks")
+		} else if it.State == "queued" { // not taken yet: the turn may still be about the news alone
+			next = true
 		} else {
 			return ""
 		}
+	}
+	if next && by != "tasks" {
+		return ""
 	}
 	return by
 }
@@ -910,6 +924,8 @@ func (c *Chat) forAgents(r localRequest) error {
 		return errors.New("the user has said nothing here since: another agent's message doesn't move work to other projects. If it's needed, offer it to the user")
 	case r.Cmd == "task" && r.Agreed != "":
 		return errors.New("the user has said nothing here since: only they can agree to something")
+	case by != "ask" && c.byItself(r) && c.meta.ByItself >= maxByItself:
+		return fmt.Errorf("you've set %d tasks going since the user's last word: that's the limit. Tell them what you would do next, and wait for their answer", maxByItself)
 	case by == "ask" && (r.Cmd == "parallel" || r.Cmd == "task" && r.To != "list" && r.To != "show"):
 		return errors.New("this is a question from another agent: only answer it. Say in the answer what work it would take; that task tells the user, or asks for it by hegemon task need")
 	}

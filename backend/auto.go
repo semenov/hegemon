@@ -209,6 +209,9 @@ func switchAuto(id string, body json.RawMessage) (int, any) {
 		}
 		return 200, map[string]bool{"ok": true}
 	}
+	if on := !c.auto().Paused; on != in.On {
+		c.tell(map[bool]string{true: newsLetGo, false: newsHeld}[in.On], Todo{}, "")
+	}
 	if in.On {
 		if c.auto().Paused { // another go at what failed; what Claude asked needs the user's word
 			for i := range c.todos {
@@ -274,6 +277,7 @@ func (c *Chat) taskTurnEnded(id, failed string, stopped bool) {
 			if i := c.todoAt(id); i >= 0 {
 				c.todos[i].Auto = false
 				c.todos[i].event("stopped", "Stopped")
+				c.tell(newsStopped, c.todos[i], "")
 			}
 		}
 		c.releaseTask(id)
@@ -307,6 +311,7 @@ func (c *Chat) tellWait(engine string, t time.Time) {
 		return
 	}
 	who := agentName(engine)
+	c.tell(newsLimit, Todo{}, who+"'s limit is used up until "+t.Format("Jan 2, 15:04")+". The tasks it does wait till then, and go on by themselves. The user has got a notification.")
 	c.notifyTask("wait", Todo{}, who+"'s limit is used up until "+t.Format("Jan 2, 15:04")+". The tasks go on then.",
 		fmt.Sprintf("Лимит %s исчерпан до %s. Потом задачи пойдут дальше.", who, ruMoment(t)))
 }
@@ -631,6 +636,12 @@ func (c *Chat) startTask(id string) {
 		}
 		c.costFrom(t)
 		t.event(evStarted, engineOf(c.modelFor(*t)))
+		switch {
+		case len(t.Runs) > 1: // what the user said was told as they said it (tellAnswer)
+			c.tell(newsGoesOn, *t, "")
+		default:
+			c.tell(newsStarted, *t, "")
+		}
 	}
 	r.mu.Lock()
 	t.Session = &TaskSession{ID: r.session()}
@@ -743,6 +754,7 @@ func (c *Chat) autoStop(why string) {
 	log.Printf("chat %s: tasks stopped: %s", c.meta.ID[:8], why)
 	c.setAuto(func(a *Auto) { a.Paused, a.Why, a.Fails = true, why, 0 })
 	c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "The tasks stopped: " + why})
+	c.tell(newsHalted, Todo{}, clip(why, 600))
 	c.notifyTask("stop", Todo{}, why, russian(why))
 }
 
@@ -776,6 +788,7 @@ func (c *Chat) taskOver(j Job, how, text string) {
 	log.Printf("chat %s: task %s: %s", c.meta.ID[:8], t.Key, map[bool]string{true: "needs the user", false: how}[how == ""])
 	if how == "done" {
 		mute := len(neededBy(t.ID)) > 0
+		c.tell(newsDone, t, text)
 		c.finishTask(t.ID, text)
 		if j.Copy > 0 && alone {
 			tidyCopy(w)
@@ -794,6 +807,7 @@ func (c *Chat) taskOver(j Job, how, text string) {
 		c.relayTask(i, text, l)
 	} else {
 		mute := how == "failed" && len(neededBy(t.ID)) > 0 // the one it's done for hears of it, and tells the user if need be
+		c.tell(map[bool]string{true: newsFailed, false: newsAsks}[how == "failed"], t, text)
 		c.blockTask(i, text, how == "failed")
 		c.todosChanged()
 		if !stop && !mute { // that has a push of its own
@@ -1014,6 +1028,7 @@ func autoLoop() {
 				go c.autoStep()
 			}
 			c.compactIfDue()
+			c.tellNews()
 		}
 		go stepLinks()
 		keepAwake()

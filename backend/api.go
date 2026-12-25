@@ -278,6 +278,7 @@ type messageIn struct {
 	// doesn't bring it back from the archive either. by: who says it to a task, instead of the user; who: the project.
 	byAgent, quiet bool
 	by, who        string
+	inChat         bool // the user's word on a task, passed on by the project's chat, which knows it (manager.go)
 }
 
 func (m *messageIn) empty() bool {
@@ -465,6 +466,9 @@ func (c *Chat) send(in messageIn) (status int, resp any) {
 		return 200, map[string]any{"ok": true, "id": itemID} // sent before
 	}
 	c.takeCut(&in)
+	if !in.quiet && !in.byAgent && in.From != fromRestart && in.From != fromSwitch {
+		c.meta.ByItself, c.newsUpdated = 0, time.Time{} // the user's word
+	}
 	if len(in.Secrets) > 0 {
 		var err error
 		if in.secretIDs, err = addSecrets(c.mainDir(), in.Secrets); err != nil {

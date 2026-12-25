@@ -447,6 +447,11 @@ func (c *Chat) claudeAdds(req localRequest, by string) (string, error) {
 		hint += titleHint
 	}
 	if found {
+		by := "found and added by the session of another task"
+		if req.needBy != "" {
+			by = "asked for by a task of the project " + req.needBy
+		}
+		c.tell(newsAdded, t, by+". Its text: "+clip(t.Text, 1500))
 		return "Added to the task list as " + t.Key + ". Go on with your own work." + hint, nil
 	}
 	go c.autoStep()

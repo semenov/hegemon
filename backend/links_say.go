@@ -118,6 +118,11 @@ func (c *Chat) linkEvent(task, kind, who, text string) {
 	if i := c.todoAt(task); i >= 0 {
 		c.todos[i].event(kind, clip(text, maxEntry))
 		c.todos[i].Events[len(c.todos[i].Events)-1].Who = who
+		if kind == evNeeds {
+			c.tell(newsOthers, c.todos[i], "has asked for a task in "+who+": "+clip(text, 600))
+		} else if who != c.name() { // its own chat gets the question itself
+			c.tell(newsOthers, c.todos[i], "has written to "+who+": "+clip(text, 600))
+		}
 		c.todosChanged()
 	}
 }

@@ -186,10 +186,20 @@ func sayInRoom(r *Chat, in messageIn) (int, any) {
 	if !running {
 		return answerTask(of, task, in)
 	}
+	said := in.Text
 	if !strings.HasPrefix(strings.TrimSpace(in.Text), "/") {
 		in.note = userNote
 	}
-	return r.send(in)
+	status, resp := r.send(in)
+	if status == 200 && strings.TrimSpace(said) != "" {
+		c.mu.Lock()
+		c.meta.ByItself = 0
+		if i := c.todoAt(task); i >= 0 {
+			c.tellAnswer(c.todos[i], messageIn{}, said, nil)
+		}
+		c.mu.Unlock()
+	}
+	return status, resp
 }
 
 // ---- what the project's chat knows of its tasks ----
@@ -225,6 +235,13 @@ func (c *Chat) showCard(id string) {
 // holds c.mu.
 func (c *Chat) tasksText(n int) string {
 	var b strings.Builder
+	if a := c.auto(); a.Paused && len(c.todos) > 0 {
+		b.WriteString("- the whole list is on hold, by the user: none starts\n")
+		if a.Why != "" {
+			b.Reset()
+			b.WriteString("- the whole list has stopped, none starts until the user lets it go: " + clip(oneLine(a.Why), 300) + "\n")
+		}
+	}
 	line := func(what string, t Todo, more string) {
 		fmt.Fprintf(&b, "- %s: %s %q", what, t.Key, clip(oneLine(t.name()), 100))
 		if more = clip(oneLine(more), 300); more != "" {
@@ -293,6 +310,18 @@ func (c *Chat) tasksNote() (note, text string) {
 		note = "<hegemon-note>\nThe project has no tasks now."
 	} else {
 		note = "<hegemon-note>\nThe project's tasks now, for you to know (don't mention this note):\n" + list
+	}
+	if len(c.meta.Telling) > 0 && list != "" { // with the news of them: only how the list stands
+		short := []string{}
+		for _, l := range strings.Split(list, "\n") {
+			if !strings.HasPrefix(l, "- done: ") {
+				short = append(short, clip(l, 200))
+			}
+		}
+		if note = ""; len(short) > 0 {
+			note = "\nThe rest of the list now:\n" + strings.Join(short, "\n")
+		}
+		note = "<hegemon-note>" + note
 	}
 	note += about
 	if !c.auto().copies() && c.doing(false) > 0 {
