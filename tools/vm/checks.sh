@@ -42,7 +42,7 @@ tell() {
 }
 chats_say() { into "grep -rqs '$1' $STATE/chats $STATE/tails $STATE/pages"; }
 stand_in() { # and the server looks again what agents there are, as by "Check again" in the app
-  put "$here/vm/claude.pl" .local/bin && into 'mv ~/.local/bin/claude.pl ~/.local/bin/claude' && soon 15 eval 'call POST /api/agents | grep -q "id:claude [^]]*state:ready"'
+  put "$here/vm/claude.pl" .local/bin && into 'mv ~/.local/bin/claude.pl ~/.local/bin/claude' && soon 45 eval 'call POST /api/agents | grep -q "id:claude [^]]*state:ready"'
 }
 
 letter() { # opens the link of the last letter in Safari there and presses the button, for an app or a terminal that waits

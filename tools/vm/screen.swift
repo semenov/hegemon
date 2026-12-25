@@ -92,6 +92,7 @@ final class Screen {
                 guard asked < 20 else { die("the screen doesn't answer") }
                 asked += 1
                 join()
+                pixels = [UInt8](repeating: 0, count: width * height * 4) // it may have another size by now
                 send([3, 0] + be(0, 4) + be(width, 2) + be(height, 2))
                 continue
             }

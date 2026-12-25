@@ -21,7 +21,7 @@ tools/vm.sh screen click "Install" ; tools/vm.sh screen shot /tmp/a.png ; tools/
 
 - Tart 2.43.0 (openai/tart, was Cirrus Labs'; license FSL: free for anything but a competing product), taken from its GitHub release by its sum, signed and notarized. Not from Homebrew: its `softnet` isn't needed. UTM can't be driven so.
 - The image `ghcr.io/cirruslabs/macos-golden-gate-vanilla`: Apple's macOS with a user `admin` (password `admin`) logged in, ssh, no Xcode tools. Its Gatekeeper is off, `new` turns it on. Apple's license allows two such machines at once on a Mac.
-- **All of it is in `~/.hegemon/vm`**, DISK. `tools/vm.sh remove` deletes it. A machine is a copy-on-write clone: it takes only what it changes, some GB, until it's thrown away.
+- **All of it is in `~/.hegemon/vm`**, 33 GB (the download is 31). `tools/vm.sh remove` deletes it. A machine is a copy-on-write clone: it takes only what it changes, some GB, until it's thrown away.
 - 4 processors, 6 GB of memory while it's on (`HEGEMON_VM_MEMORY`, in MB).
 - The server's restart cuts it off with everything in the background; the next run clears what's left. `setup` goes on from where it stopped.
 
@@ -30,6 +30,13 @@ tools/vm.sh screen click "Install" ; tools/vm.sh screen shot /tmp/a.png ; tools/
 - Texts are found by Apple's recognition, on this Mac. `click Remove`: a text that's just that goes before one with it inside; `click "Remove#2"` is the second from the top. Beware of the same words in another window: wait for something only the right one says.
 - Icons have no text: by place, in pixels of 2880x1800. Our app's window opens at the same place each time: the settings' gear is 927,170.
 - A wheel can't be turned over VNC: drag the scroll bar.
+- While nothing moves there, Apple's VNC answers a connection once and then keeps quiet: `look` takes a new one. The first recognition after the tool is built anew takes half a minute.
+
+## What it found on its first day
+
+- The QR code of `hegemon pair` was cut at the top in macOS's Terminal as it opens: 120x30 there, 80x24 by default, and the code is 29 lines with text under it. Now it's the last thing printed, and a lower window is asked to be taller (`roomFor`).
+- Panels in the Mac app: what was scrolled up showed beside the close button and was cut by it (`macCloseButton`).
+- An agent installed while the server runs isn't there for it until somebody presses "Check again" (`POST /api/agents`): a new chat meanwhile gets a 409.
 
 ## What can't be checked there
 
