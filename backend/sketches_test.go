@@ -121,7 +121,7 @@ func TestMoveSketches(t *testing.T) {
 // A chat whose Claude outlived the last server stays where it is, and works on.
 func TestSketchStillRunning(t *testing.T) {
 	focusSetup(t)
-	c := addChat("bbbbbbbb-1111-4222-8333-000000000001", "busy")
+	c := addChat(newUUID(), "busy") // its own: these tests may run in two copies of the project at once, and it looks at all processes
 	c.meta.Idea, c.meta.Title = true, "busy"
 	os.MkdirAll(filepath.Join(cfg.SketchesDir, "busy"), 0o755)
 	p := startSleeper(t, c.meta.ID)

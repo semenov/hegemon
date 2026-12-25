@@ -42,6 +42,8 @@ func watchBalance() {
 	}
 }
 
+var balanceAfter = 5 * time.Second // never in the tests (TestMain)
+
 // balanceSoon asks again shortly, once however many turns end meanwhile.
 func balanceSoon() {
 	balanceMu.Lock()
@@ -49,7 +51,7 @@ func balanceSoon() {
 	if balanceDue != nil {
 		balanceDue.Stop()
 	}
-	balanceDue = time.AfterFunc(5*time.Second, refreshBalance)
+	balanceDue = time.AfterFunc(balanceAfter, refreshBalance)
 }
 
 func refreshBalance() {

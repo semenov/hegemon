@@ -22,6 +22,7 @@ func TestMain(m *testing.M) {
 	}
 	realStateDir, stateDir = stateDir, dir
 	agLimitsAfter = time.Hour
+	balanceAfter = time.Hour // its timer outlived its test, read what the next one was replacing (homeDir), and asked the real OpenRouter
 	syncWrites, ownsState = false, true
 	tailsReady.Store(true)
 	pagesReady.Store(true)
