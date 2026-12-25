@@ -13,13 +13,13 @@ final class AppStore {
 
     private(set) var mac: PairedMac?
     var connection: Connection = .connecting
-    var chats: [ChatSummary] = []
+    var chats: [ChatSummary] = [] { didSet { countProjects() } }
     /// Every project's tasks (AllTasksView).
     var allTasks: [TaskRow] = []
     /// How many were done on each day (DoneHistory), as last counted.
     var taskDays: TaskDays?
     @ObservationIgnored private var taskDaysOf: Date?
-    var listLoaded = false
+    var listLoaded = false { didSet { countProjects() } }
     /// The list as the Mac last sent it: `chats` has what was changed here meanwhile too. Changes go on top of it.
     @ObservationIgnored private var macList: (rev: Int, chats: [ChatSummary], tasks: [TaskRow])?
     @ObservationIgnored private var listAgain: Task<Void, Never>?
@@ -46,7 +46,12 @@ final class AppStore {
     private var dictation: Bool?
     /// Changes on their way: a list sent before them would put the old value back for a moment.
     @ObservationIgnored private var settingsSaving = 0
-    var projects: [Project] = []
+    var projects: [Project] = [] { didSet { countProjects() } }
+    /// Whether `projects` has come, or couldn't be got.
+    @ObservationIgnored private(set) var projectsLoaded = false
+    private(set) var projectsFailed = false
+    /// How many projects there are (FewProjects.swift); until they've come, as it was the last time.
+    var few: FewProjects?
     /// The models Claude Code offers on the Mac.
     var models: [ModelInfo] = []
     var commands: [String: [SlashCommand]] = [:]
@@ -64,7 +69,10 @@ final class AppStore {
 
     private struct WeakChat { weak var model: ChatModel? }
 
-    init(mac: PairedMac?) { self.mac = mac }
+    init(mac: PairedMac?) {
+        self.mac = mac
+        few = FewProjects.saved(mac?.id)
+    }
 
     // MARK: While another computer is on the screen
 
@@ -280,8 +288,10 @@ final class AppStore {
 
     func loadProjects() async {
         guard let data = try? await call("GET", "/api/projects"),
-              let ps = try? Coding.decoder.decode([Project].self, from: data) else { return }
-        withAnimation(.snappy) { projects = ps }
+              let ps = try? Coding.decoder.decode([Project].self, from: data) else { projectsFailed = true; return }
+        projectsLoaded = true
+        projectsFailed = false
+        withAnimation(few == nil ? nil : .snappy) { projects = ps }
     }
 
     /// Has the Mac ask every agent anew. What it finds comes with the list too.
@@ -639,6 +649,7 @@ final class AppStore {
         stopReconnecting()
         connection = .connecting
         mac = m
+        projectsLoaded = false
         chats = []
         macList = nil
         taskDays = nil

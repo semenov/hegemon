@@ -152,7 +152,7 @@ struct DoneTasks: View {
         ForEach(list.groups(days)) { g in
             Section {
                 ForEach(g.rows) { r in
-                    Button { open(r) } label: { TaskCard(task: r.row.todo, project: project == nil ? r.row.project : nil, found: r.found) }
+                    Button { open(r) } label: { TaskCard(task: r.row.todo, project: project == nil ? store.among(r.row.project) : nil, found: r.found) }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("history.task")
                         .onAppear { if list.isNearEnd(r) { Task { await list.more(store) } } }

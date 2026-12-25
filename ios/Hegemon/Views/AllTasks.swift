@@ -97,7 +97,7 @@ struct AllTasksView: View {
                             .accessibilityIdentifier("all.held")
                     }
                     ForEach(projects, id: \.chat) { p in
-                        Button { open(p.chat) } label: {
+                        if store.among(p.name) != nil { Button { open(p.chat) } label: {
                             HStack(spacing: 5) {
                                 Text(p.name).font(.ui(14, .semibold)).foregroundStyle(Theme.violet)
                                 Image(systemName: "chevron.right").font(.ui(10.5, .semibold)).foregroundStyle(Theme.faint)
@@ -107,7 +107,7 @@ struct AllTasksView: View {
                         }
                         .buttonStyle(.plain)
                         .padding(.leading, 4).padding(.top, 4)
-                        .accessibilityIdentifier("all.project")
+                        .accessibilityIdentifier("all.project") }
                         ForEach(p.tasks) { card($0, project: false) }
                     }
                 }
@@ -195,7 +195,7 @@ struct AllTasksView: View {
     }
 
     private func shared(_ w: [TaskRow]) -> some View {
-        SharedCard(tasks: w.map(\.todo), project: w[0].project, later: w[0].todo.isLater()) { open(w[0].chat, $0.id) } session: {
+        SharedCard(tasks: w.map(\.todo), project: store.among(w[0].project), later: w[0].todo.isLater()) { open(w[0].chat, $0.id) } session: {
             Haptics.tap()
             typing = false
             over = TaskOver(store, chat: w[0].chat, task: w[0].todo.id, session: true)
@@ -203,7 +203,7 @@ struct AllTasksView: View {
     }
 
     private func card(_ r: TaskRow, project: Bool) -> some View {
-        Button { open(r.chat, r.todo.id) } label: { TaskCard(task: r.todo, project: project ? r.project : nil, later: r.todo.isLater()) }
+        Button { open(r.chat, r.todo.id) } label: { TaskCard(task: r.todo, project: project ? store.among(r.project) : nil, later: r.todo.isLater()) }
             .buttonStyle(.plain)
             .accessibilityIdentifier("all.task")
     }
@@ -292,7 +292,7 @@ private struct TasksFound: View {
 
     private func card(_ h: Hit) -> some View {
         Button { if h.row.chat.isEmpty { Haptics.tap(); noChat = true } else { open(h.row) } } label: {
-            TaskCard(task: h.row.todo, project: h.row.project, later: h.row.todo.isLater(), found: h.found, more: h.row.todo.mates(store.allTasks.lazy.map(\.todo)))
+            TaskCard(task: h.row.todo, project: store.among(h.row.project), later: h.row.todo.isLater(), found: h.found, more: h.row.todo.mates(store.allTasks.lazy.map(\.todo)))
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("found.task")
@@ -435,7 +435,7 @@ struct TodayBlock: View {
                 Capsule().fill(r.todo.edge).frame(width: 3, height: 17 * ChatRow.k)
                 LinkedText(r.todo.name, size: 15 * ChatRow.k, links: false).foregroundStyle(Theme.text).lineLimit(1)
                 Spacer(minLength: 6)
-                Text(r.project).font(.ui(13 * ChatRow.k)).foregroundStyle(Theme.faint).lineLimit(1).layoutPriority(1)
+                Text(store.among(r.project) ?? "").font(.ui(13 * ChatRow.k)).foregroundStyle(Theme.faint).lineLimit(1).layoutPriority(1)
             }
             .padding(.horizontal, 16).padding(.vertical, 7)
             .contentShape(Rectangle())

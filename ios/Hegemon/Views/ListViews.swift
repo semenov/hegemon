@@ -12,6 +12,7 @@ struct RootView: View {
     @Environment(\.scenePhase) private var phase
     /// What's open on each computer, by its ID.
     @State private var paths: [String: [Route]] = [:]
+    @State private var begun = false
     @State private var pairLink: PairLink?
     @Environment(\.horizontalSizeClass) private var sizeClass
 
@@ -72,6 +73,21 @@ struct RootView: View {
                 if elsewhere { try? await Task.sleep(for: .seconds(0.4)) } // what was open on the last computer goes first
                 TaskOver.show(Computers.shared.current, chat: t.chat, task: t.task)
             }
+        }
+        .onAppear {
+            guard !begun else { return }
+            begun = true
+            // The list first, then the chat over it: with the chat there from the start, the list's title came out small after Back.
+            DispatchQueue.main.async {
+                guard paths.isEmpty else { return } // a notification's chat
+                var still = Transaction()
+                still.disablesAnimations = true
+                withTransaction(still) { paths = FewProjects.start }
+            }
+        }
+        // Begun in the only project's chat (FewProjects), which has gone from the computer meanwhile.
+        .onChange(of: store.listLoaded) { _, loaded in
+            if loaded, case .chat(let id) = path.first, !store.chats.contains(where: { $0.id == id }) { path = [] }
         }
         .onChange(of: path, initial: true) {
             if case .chat(let id) = path.last { Push.shared.visibleChat = id } else { Push.shared.visibleChat = nil }
@@ -311,6 +327,7 @@ struct ChatListView: View {
     @State private var over: TaskOver?
     @State private var settings = false
     @State private var usage = false
+    @State private var connecting = false
     @State private var again = false
     /// The menu with the computers, its button's place on the screen, and the panel that adds one.
     @State private var computers = false
@@ -371,16 +388,19 @@ struct ChatListView: View {
                 } else if !store.listLoaded && all.isEmpty {
                     HStack { Spacer(); ProgressView().tint(Theme.muted); Spacer() }
                         .listRowBackground(Color.clear).padding(.top, 80)
-                } else if all.isEmpty {
-                    empty.listRowBackground(Color.clear)
                 }
                 if store.listLoaded || !all.isEmpty {
+                    let few = store.fewProjects, plans = all.first(where: \.isPlanning)
                     agents
-                    today
-                    planning(all.first(where: \.isPlanning))
+                    // Nothing has been asked for yet with one project or none: a card of zeros says nothing.
+                    if !few || !store.allTasks.isEmpty || store.chats.contains(where: { !$0.isPlanning }) { today }
+                    if !few || plans != nil { planning(plans) }
+                    if store.few?.total == 0 { first }
                 }
                 ForEach(recent) { row($0) }
-                if !rest.isEmpty {
+                if recent.isEmpty { // folded away, there'd be no project on the screen at all
+                    ForEach(rest) { row($0) }
+                } else if !rest.isEmpty {
                     fold(FoldRow(title: tr("All projects", "Все проекты"), icon: "folder", count: rest.count, open: showAll, id: "list.all") {
                         withAnimation(.snappy) { showAll.toggle() }
                     })
@@ -399,14 +419,14 @@ struct ChatListView: View {
         .background(background)
         .navigationTitle("Hegemon")
         #if targetEnvironment(macCatalyst)
-        .searchable(text: $query, prompt: tr("Find or name a project", "Найти или назвать проект"))
+        .modifier(Searched(on: !store.fewProjects, query: $query))
         .safeAreaInset(edge: .bottom) { if query.isEmpty { newButton } }
         #else
         .scrollDismissesKeyboard(.immediately)
         // Behind the keyboard too: as it went down, the stack's own black showed there.
         .containerBackground(background, for: .navigation)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            ListBar(query: $query) { go(.draft(DraftChatView.fresh)) }
+            ListBar(query: $query, few: store.fewProjects) { go(.draft(DraftChatView.fresh)) }
         }
         #endif
         .toolbar { toolbar }
@@ -430,6 +450,7 @@ struct ChatListView: View {
         .sheet(isPresented: $settings) { SettingsSheet().environment(store) }
         .sheet(isPresented: $usage) { AgentsSheet().environment(store) }
         .connectAgain($again, store)
+        .connectFolder($connecting, store) { c in go(store.projects.first { $0.name == c.name }?.chat.map { .chat($0) } ?? .draft(c.name)) }
         .sheet(item: $about) { a in
             ProjectSheet(name: a.name) { route in
                 about = nil
@@ -657,21 +678,38 @@ struct ChatListView: View {
     /// the button, no panel). One with a name of the user's comes from search.
     /// The Mac's: elsewhere it's in `ListBar`.
     private var newButton: some View {
-        NewButton { go(.draft(DraftChatView.fresh)) }
+        NewButton(few: store.fewProjects) { go(.draft(DraftChatView.fresh)) }
             .padding(.bottom, 24) // no home indicator's margin below it on the Mac
     }
 
-    private var empty: some View {
+    /// No projects at all: what to begin with. New is right below.
+    private var first: some View {
         VStack(spacing: 14) {
             Beacon(mode: .idle, size: 14)
-            Text(tr("No chats yet", "Чатов пока нет")).font(.ui(20, .semibold)).foregroundStyle(Theme.text)
-            Text(tr("Start one in any project on \(store.mac?.name ?? "your Mac"). An agent works there by itself, and you follow along here.",
-                    "Начните чат в любом проекте на \(store.mac?.name ?? "вашем Маке"). Агент работает там сам, а вы следите за ним здесь."))
+            Text(tr("Your first project", "Первый проект")).font(.ui(20, .semibold)).foregroundStyle(Theme.text)
+            Text(tr("Say what to build, research or try. An agent does it on \(store.mac?.name ?? "your computer"), and you follow along here.",
+                    "Скажите, что сделать, исследовать или попробовать. Агент сделает это на \(store.mac?.name ?? "вашем компьютере"), а вы следите за ним здесь."))
                 .font(.ui(15)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
+            if store.connects {
+                Button { Haptics.tap(); connecting = true } label: {
+                    HStack(spacing: 9) {
+                        Image(systemName: "folder.badge.plus").foregroundStyle(Theme.violet)
+                        Text(tr("Connect an existing folder", "Подключить готовую папку"))
+                    }
+                    .padding(.horizontal, 18)
+                }
+                .buttonStyle(QuietButton())
+                .padding(.top, 6)
+                .accessibilityIdentifier("list.connect")
+            }
         }
         .frame(maxWidth: .infinity)
-        .padding(.top, 100)
+        .padding(.top, 70)
         .padding(.horizontal, 24)
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("list.first")
     }
 }
 
@@ -682,6 +720,8 @@ struct ChatListView: View {
 /// there to take the focus in the same tap.
 struct ListBar: View {
     @Binding var query: String
+    /// One project or none: nothing to look for, New alone.
+    var few = false
     let new: () -> Void
     @State private var searching = false
     @FocusState private var focused: Bool
@@ -690,7 +730,7 @@ struct ListBar: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            HStack(spacing: 10) {
+            if !few || searching { HStack(spacing: 10) {
                 Image(systemName: "magnifyingglass")
                     .font(.ui(18, .semibold))
                     .foregroundStyle(searching ? Theme.muted : Theme.text)
@@ -720,9 +760,9 @@ struct ListBar: View {
                         .accessibilityLabel(tr("Search", "Поиск"))
                         .accessibilityIdentifier("list.search")
                 }
-            }
+            } }
             ZStack {
-                NewButton(action: new)
+                NewButton(few: few, action: new)
                     .scaleEffect(searching ? 0.6 : 1)
                     .opacity(searching ? 0 : 1)
                     .allowsHitTesting(!searching)
@@ -791,6 +831,8 @@ struct ListBar: View {
 
 /// The New button: a gradient capsule that starts a project.
 struct NewButton: View {
+    /// With one project or none it says what is new: beside a list of many it's plain.
+    var few = false
     let action: () -> Void
 
     static let height: CGFloat = 52
@@ -800,7 +842,7 @@ struct NewButton: View {
             Haptics.tap()
             action()
         } label: {
-            Label(tr("New", "Новый"), systemImage: "plus")
+            Label(few ? tr("New project", "Новый проект") : tr("New", "Новый"), systemImage: "plus")
                 .font(.ui(17, .semibold))
                 .foregroundStyle(Theme.ground)
                 .padding(.horizontal, 22)
@@ -1373,7 +1415,8 @@ struct WideSplit: View {
                 case nil:
                     VStack(spacing: 14) {
                         Beacon(mode: .idle, size: 14)
-                        Text(tr("Pick a chat, or start a new one", "Выберите чат или начните новый")).font(.ui(16)).foregroundStyle(Theme.muted)
+                        Text(store.few?.total == 0 ? tr("Begin with your first project", "Начните с первого проекта") : store.few?.only != nil ? tr("Open the project, or start a new one", "Откройте проект или начните новый")
+                             : tr("Pick a chat, or start a new one", "Выберите чат или начните новый")).font(.ui(16)).foregroundStyle(Theme.muted)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(Theme.ground)
@@ -1384,12 +1427,30 @@ struct WideSplit: View {
         // The chat hides the bar the split view puts its "show the list" button in, so it
         // draws that button in its own header (ChatView).
         .environment(\.macSidebar, $columns)
+        // The only project's chat is there by itself (FewProjects).
+        .onChange(of: Only(chat: store.listLoaded ? store.few?.chat : nil, route: route), initial: true) { _, now in
+            if now.route == nil, let id = now.chat, store.chats.contains(where: { $0.id == id }) { route = .chat(id) }
+        }
         // A chat deleted from its session panel leaves the list: close it here too.
         .onChange(of: store.chats.map(\.id)) { _, ids in
             if case .chat(let id) = route, store.listLoaded, !ids.contains(id) { route = nil }
         }
     }
 }
+private struct Only: Equatable { let chat: String?, route: Route? }
+
+#if targetEnvironment(macCatalyst)
+/// The Mac's search field, where there's something to look for.
+private struct Searched: ViewModifier {
+    let on: Bool
+    @Binding var query: String
+
+    func body(content: Content) -> some View {
+        if on { content.searchable(text: $query, prompt: tr("Find or name a project", "Найти или назвать проект")) } else { content }
+    }
+}
+#endif
+
 extension EnvironmentValues {
     @Entry var macSidebar: Binding<NavigationSplitViewVisibility>? = nil
 }
