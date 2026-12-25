@@ -366,7 +366,7 @@
   - What the project's chat left running holds the next task back too: it may be a build in the same folder. Only while it's alive:
     heard of in the last 10 minutes, and for 2 hours at most, so a dev server doesn't stop the night's work. The tasks' screen says
     what it waits for (`Auto.Behind`). Once it ends, Claude gets 20 s to go on with it first. Start and an answer don't wait.
-  - The times are our guesses, not the user's. The server's own restart waits for background work (docs/restart.md); the script's doesn't (a minute at most), the task is nudged after it.
+  - The times are our guesses, not the user's. The server's own restart waits for background work ten minutes at most (docs/restart.md), the script's doesn't (a minute); the task is nudged after it.
 
 - Work becomes tasks (`workPrompt` in `backend/tasks.go`; chats on Codex and OpenCode too, `docs/engines.md`): in a project's chat Claude files what takes real work with
   `hegemon task add`, several unrelated things as several tasks, a follow-up with `--after`, "later, I'll start it" with `--by-hand`;
@@ -401,7 +401,7 @@
   - A limit is waited out, the week's too since it's no longer a night's run ("the tasks wait", a push); paid extra usage counts
     as used up, except for what the user started by hand. `caffeinate -i` holds the Mac awake while a task runs or a wait is under 12 h.
   - `autoLoop` looks every 10 s, which also covers a server restart mid-task (`TestAutoRestart`); while the server waits for idle
-    chats to restart, nothing more is started. Onto a new version it restarts by itself between two tasks, and holds the queue for that only for minutes (docs/restart.md).
+    chats to restart, nothing more is started. Onto a new version it restarts by itself in ten minutes at most, and holds the queue for that for a minute at most (docs/restart.md).
   - Risk told to the user: a mistake early on carries into later tasks (one folder).
 
 - A task's work (`backend/task_work.go`): status new, in progress, needs you (`skipped` in the code and the API: the question, or
@@ -420,12 +420,17 @@
     opens the task over what's on the screen (`TaskOver.show`; tried with `simctl push`). Not tried: a real push and its tap; a merge from a branch by real Claude.
   - Tests: `TestTask*`; `AutoModeTests` with real Claude, an answer included.
 
-- Today (`TodayBlock` in `Views/AllTasks.swift`), titled "Tasks today" (the user, Dec 24: a bare "Today" didn't say of what), above the chats, over all projects: counts of needs you, in progress,
-  open and done today, then a line for each task that needs the user. Those running are in their projects' rows (below), not here too
-  (until Dec 24 they were lines here). A count opens all projects' tasks at that
-  section, a line opens the task's page. It replaced the "Tasks" row; the screen behind it stayed.
-  - That screen: Needs you, In progress, Open (by project; the project's name opens its tasks), Done today. It's about now and stays short (the user, Dec 24);
-    those done earlier are in the history (below), a row at the end leads there. The list
+- The tasks' block on the main screen (`TodayBlock` in `Views/AllTasks.swift`), above the chats, over all projects. The user, Dec 25, of "Tasks today" with four counts: "it isn't
+  even obvious it can be tapped", nor how to see the tasks or search them. Of three drafts (`tools/tasks-entry-drafts`, on made-up tasks: `home.png`, `screens.png`; 1 the four counts
+  under a title, 2 four tiles and a screen with tabs) they picked 3: the title "Tasks" with "All ›" opens all the tasks; three counts, needs you, in progress, open, each its section;
+  a line for each task that needs the user, which opens its page; under a rule "38 done today" with the last 14 days in small bars, which opens the history at once (our reading: today's
+  are on top there, and before it was two taps away). Only that line counts a day, so only it says "today" (a bare "Today" for all of it was unclear, Dec 24).
+  Those running are in their projects' rows (below), not here too.
+  - The bars (`LatelyBars`) take `store.taskDays`, asked for when the Mac is there and once more when a new day begins (`refreshTaskDays`), not at each finished task: it's all the days there
+    are. Today's bar is the count beside it, from the list. A server without `tasks/days`: no bars, the rest works.
+  - The screen, "Tasks": a search on top, then Needs you, In progress, Open (by project; the project's name opens its tasks), and Done today under a card with the bars, which leads to the history.
+    It's about now and stays short (the user, Dec 24): of those done today the latest 5 (107 a day was 107 cards), then "All 107 done today" to the history;
+    those done earlier are only there. The icon at the top right and the row "Done earlier" went, Dec 25. The list
     message carries the tasks (`allTasks`: open ones, everything finished in the last day, up to 150, older ones to 30).
   - The day starts at 5:00 by the device's clock, not at midnight (the user, Dec 24, over the last 24 hours or midnight: at 00:06
     "Done 0" after an evening's work looked like a bug). Before 5:00 what was done since 5:00 yesterday is still today's. One rule,
@@ -436,15 +441,16 @@
     in random order). Until Dec 24 it didn't, and Today's lines jumped with each update. The user suggested re-sorting at most every
     30 s; not needed, as updates don't change the order: a line moves only when a task starts, ends or needs the user.
   - It's a plain `ScrollView`, not a `List` nor lazy: those guess heights, and opened at a section they landed past it.
-  - Adding a task there, with a choice of project, isn't done. `AllTasks/testAll` and `testDone` (the count and the section agree) on a staged server (`docs/testing.md`).
+  - The search there (`TasksFound`, Dec 25) is over all the tasks of all projects: those not done by state, then the done ones, the latest first, older pages on the way down. It's the
+    history's call with `open=1`: the first page then has `open`, those not done yet (`foundOpen`), found by their whole texts and questions, which the app has only clipped. An older server sends none:
+    then the app looks through what it has of them. The history's own search stays over the done ones. A search on the main screen that finds tasks too: left for later (the user, Dec 25).
+  - Adding a task there, with a choice of project, isn't done. `AllTasks/testAll`, `testDone` (the numbers agree) and `testSearch` on a staged server (`docs/testing.md`); `TestSearchOpen`.
 
 - The history of done tasks (`Views/DoneHistory.swift`, the chart in `DoneChart.swift`; `backend/task_history.go`, `task_days.go`; Dec 24). The user
   asked for a chart of how many were done "today, yesterday and so on", then how to show the tasks themselves when there are "hundreds, thousands". Of what
   was offered they took "only the history with a search": chart on top, tasks by day with counts below, older ones fetched on the way down, a
   bar leads to its day, a search by title, text, report and key, a filter by project. Not taken now: a mark for reports not looked at yet,
-  and tasks' importance. Opened by "History" beside Done today, the row at its end, and the icon at the top right.
-  - That icon, also beside "History", is `ChartIcon` (`DoneChart.swift`), four thin lines of our own: the user found the system's `chart.bar.fill` too
-    fat, "something more graceful, thin". The others tried in the button are in `tools/icon-drafts/history-icon.png`.
+  and tasks' importance. Opened by the main screen's line of done ones and by the card over Done today (above).
   - A bar doesn't scroll the list: the list begins at the end of that bar's day, week or month (`before`) and goes on down from there, so a
     day a year back opens at once. "To today" brings it back. Our choice, as the bars' looks: days, weeks or months, each with its
     number, so no axis; days before the first task are empty places that fill the width.

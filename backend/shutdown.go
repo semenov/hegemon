@@ -22,7 +22,8 @@ import (
 // start (cut.go, auto.go), so there's no use in waiting longer: it was 10 minutes, and a task works for
 // tens of minutes in one turn, so it was cut off all the same (the user, Dec 24).
 //
-// Onto a new version it restarts by itself, once nothing at all is at work (update.go).
+// Onto a new version it restarts by itself, once nothing at all is at work, and the same way as on SIGUSR1 when
+// that doesn't come within ten minutes (update.go).
 
 // With stopServing and the engines' own end it comes to a minute at most.
 var (
@@ -59,7 +60,7 @@ func handleSignals() {
 // waitIdle returns once no chat has been busy for restartQuiet; after restartLull, between two commands
 // too; after restartWait in any case.
 func waitIdle() {
-	log.Printf("restart asked: waiting for the chats to be idle, %s at most", restartWait)
+	log.Printf("restart: waiting for the chats to be idle, %s at most", restartWait)
 	start := time.Now()
 	last := start // when something was busy
 	for {

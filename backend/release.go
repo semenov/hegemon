@@ -338,7 +338,7 @@ func cmdUpdate() error {
 	case v == "":
 		fmt.Println("✓ " + version + " is the latest")
 	default:
-		fmt.Println("✓ " + v + " is installed. The server goes over to it by itself once nothing is at work")
+		fmt.Println("✓ " + v + " is installed. The server goes over to it by itself, in 10 minutes at most")
 	}
 	return nil
 }

@@ -28,6 +28,7 @@ func (r *autoRig) restart() {
 	r.t.Helper()
 	id := r.c.meta.ID
 	os.MkdirAll(chatsDir(), 0o755)
+	var ags []*agProc
 	for _, c := range append(allChats(), openRooms()...) {
 		c.mu.Lock()
 		if c.saveTimer != nil {
@@ -41,12 +42,23 @@ func (r *autoRig) restart() {
 		if p != nil {
 			p.stop()
 		}
+		if c.ag.p != nil {
+			c.ag.p.stop()
+			ags = append(ags, c.ag.p)
+		}
 		c.mu.Unlock()
 		if p != nil {
 			<-p.done
 		}
 	}
 	if s := cxRunning(); s != nil {
+		s.stop()
+		<-s.gone
+	}
+	for _, p := range ags {
+		<-p.gone
+	}
+	if s := ocRunning(); s != nil {
 		s.stop()
 		<-s.gone
 	}
@@ -224,14 +236,120 @@ func TestCutTask(t *testing.T) {
 	r.want("||true")
 }
 
-func TestWaitIdle(t *testing.T) {
-	r := newAutoRig(t)
+// quickCut: the minute in which the server cuts in takes three seconds.
+func quickCut(t *testing.T) {
 	was := []time.Duration{restartWait, restartLull, restartQuiet}
 	restartWait, restartLull, restartQuiet = 3*time.Second, time.Second, 300*time.Millisecond
 	t.Cleanup(func() {
 		restartWait, restartLull, restartQuiet = was[0], was[1], was[2]
 		restarting.Store(false)
 	})
+}
+
+// A question waits for the user as the server stops: the old card is closed, and Claude is told to ask again.
+func TestCutQuestion(t *testing.T) {
+	r := newAutoRig(t)
+	r.sayTo(r.c, "make it", "a")
+	r.lineIn(r.c, cutText)
+	r.lineIn(r.c, `{"type":"control_request","request_id":"q1","request":{"subtype":"can_use_tool","tool_name":"AskUserQuestion","input":{"questions":[{"question":"Which?"}]}}}`)
+	waitFor(t, "the question", func() bool { r.c.mu.Lock(); defer r.c.mu.Unlock(); return r.c.state.Status == "waiting" })
+	r.restart()
+	r.got("If you were asking the user something, ask again")
+	if it := lastOf(r.c, "ask"); it.State != "cancelled" {
+		t.Fatalf("%+v", it)
+	}
+	r.lineIn(r.c, `{"type":"control_request","request_id":"q2","request":{"subtype":"can_use_tool","tool_name":"AskUserQuestion","input":{"questions":[{"question":"Which?"}]}}}`)
+	waitFor(t, "the question again", func() bool { return lastOf(r.c, "ask").State == "pending" })
+}
+
+// The turn to merge and the line for it are kept, and the one that waits gets its turn after the restart.
+func TestCutMerging(t *testing.T) {
+	r, _ := twoRig(t)
+	r.add("A", "B")
+	r.doing("A", "B")
+	for _, id := range []string{"A", "B"} {
+		commit(t, r.room(id).projectDir(), id+".txt", id+"\n", "from "+id+"\n\nTask: "+r.todo(id).Key)
+		room := r.room(id)
+		room.mu.Lock()
+		room.meta.Started = true
+		room.mu.Unlock()
+	}
+	r.mustSay("A", "merge", "", "your turn")
+	r.mustSay("B", "merge", "", "in line")
+	r.idle("B")
+	r.restart()
+	if a, b := r.stage("A"), r.stage("B"); a != mergeNow || b != mergeWaits {
+		t.Fatalf("A %q, B %q", a, b)
+	}
+	r.c.autoStep()
+	if r.room("B").busy() {
+		t.Fatal("B is woken out of turn")
+	}
+	r.mustSay("A", "land", "", "Merged into main: 1 commit")
+	r.reportIn("A", "done", "did A")
+	waitFor(t, "B's turn", func() bool { r.c.autoStep(); return r.stage("B") == mergeNow })
+	r.got("It's your turn to merge")
+}
+
+// An agent on a stand-in (steps in <<<...>>>, all it hears in the file sent) is cut off by a restart: in an answer, over a
+// question, in a task. For Claude the tests above, for Codex TestCodexRestarts.
+func (r *autoRig) agentRestarts(sent, model string, asks bool) {
+	t := r.t
+	t.Helper()
+	wait := func(what string, ok func() bool) {
+		t.Helper()
+		for end := time.Now().Add(30 * time.Second); !ok(); time.Sleep(50 * time.Millisecond) {
+			if time.Now().After(end) {
+				t.Fatalf("%s never came: %s, last %+v, %+v", what, users(r.at()), r.last("user"), r.last("turn"))
+			}
+		}
+	}
+	since := func(from int) string { return readAll(sent)[from:] }
+	says := func(c *Chat, s string) bool { return strings.Contains(lastOf(c, "text").Text, s) }
+
+	r.sayTo(r.c, `<<<[{"say":"At it."},{"sleep":60}]>>>`, "a")
+	wait("the answer", func() bool { return r.busy() && says(r.c, "At it.") })
+	was := len(readAll(sent))
+	r.restart()
+	wait("going on", func() bool { return strings.Contains(since(was), "cut you off in the middle") })
+	if it := lastOf(r.c, "user"); it.Text != "Go on." || it.From != fromRestart {
+		t.Fatalf("%+v", it)
+	}
+	wait("its end", func() bool { return !r.busy() })
+
+	if asks {
+		r.sayTo(r.c, `<<<[{"say":"One thing."},{"question":"Which?","options":["red","green"]}]>>>`, "q")
+		wait("the question", func() bool { r.c.mu.Lock(); defer r.c.mu.Unlock(); return r.c.state.Status == "waiting" })
+		was = len(readAll(sent))
+		r.restart()
+		wait("asking again", func() bool { return strings.Contains(since(was), "asking the user something, ask again") })
+		if it := lastOf(r.c, "ask"); it.State != "cancelled" {
+			t.Fatalf("%+v", it)
+		}
+		wait("its end", func() bool { return !r.busy() })
+	}
+
+	r.c.mu.Lock()
+	r.c.todos = append(r.c.todos, Todo{ID: "T", Text: `<<<[{"say":"Task begun."},{"sleep":60}]>>>`, Created: time.Now().UnixMilli(), Auto: true, Model: model})
+	r.c.saveTasks()
+	r.c.mu.Unlock()
+	go r.c.autoStep()
+	wait("the task", func() bool { x := r.at(); return x != r.c && x.meta.Started && r.busy() && says(x, "Task begun.") })
+	was = len(readAll(sent))
+	r.restart()
+	r.quiet()
+	wait("the task going on", func() bool { return strings.Contains(since(was), "Go on with the task.") })
+	r.c.mu.Lock()
+	j := r.job("T")
+	r.c.mu.Unlock()
+	if s := since(was); !strings.Contains(s, "cut you off in the middle") || j.Task == "" || j.Nudges != 0 {
+		t.Fatalf("%+v %s", j, clip(s, 2000))
+	}
+}
+
+func TestWaitIdle(t *testing.T) {
+	r := newAutoRig(t)
+	quickCut(t)
 	took := func(what string, from, to time.Duration) {
 		t.Helper()
 		start := time.Now()

@@ -36,7 +36,7 @@ Before the first tail was ever written all was copied to `backups/<day>-before-t
 ## When the disk doesn't take it
 
 Every failed save is in the log (`NOT SAVED`). It's tried again after 5 s, later every minute; from the second time on the chat says so in a red line, the phones get one notification an hour at most, and the chat says when it's saved again.
-The server doesn't restart onto a new version while a chat isn't saved. A chat that can't be written to the deleted ones isn't deleted.
+While a chat isn't saved the server puts off its restart onto a new version, for 5 minutes past the usual ten at most (`losing`, `docs/restart.md`): after that what the disk didn't take is lost. A chat that can't be written to the deleted ones isn't deleted.
 
 ## Damaged files (`backend/keeping.go`)
 

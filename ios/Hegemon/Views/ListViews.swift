@@ -4,6 +4,7 @@ enum Route: Hashable {
     case chat(String)
     case draft(String) // a project, before the first message
     case tasks(Todo.Status?) // all projects' (AllTasksView), from that section on
+    case history // the finished ones (DoneHistory)
 }
 
 struct RootView: View {
@@ -35,6 +36,7 @@ struct RootView: View {
                                 case .chat(let id): ChatScreen(id: id).id(id)
                                 case .draft(let project): DraftChatView(project: project, path: pathBinding)
                                 case .tasks(let from): AllTasksView(from: from)
+                                case .history: DoneHistory()
                                 }
                             }
                     }
@@ -483,9 +485,9 @@ struct ChatListView: View {
             .listRowInsets(EdgeInsets(top: 18, leading: 16, bottom: 10, trailing: 16))
     }
 
-    /// All projects' tasks today, above the chats.
+    /// All projects' tasks, above the chats.
     private var today: some View {
-        TodayBlock(tasks: store.allTasks) { go(.tasks($0)) } task: { r in
+        TodayBlock(tasks: store.allTasks) { go(.tasks($0)) } history: { go(.history) } task: { r in
             hideKeyboard()
             over = TaskOver(store, chat: r.chat, task: r.todo.id)
         }
@@ -1317,6 +1319,8 @@ struct WideSplit: View {
                         .id("draft:" + project)
                 case .tasks(let from):
                     AllTasksView(from: from).id(from)
+                case .history:
+                    DoneHistory()
                 case nil:
                     VStack(spacing: 14) {
                         Beacon(mode: .idle, size: 14)

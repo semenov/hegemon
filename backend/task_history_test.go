@@ -21,6 +21,9 @@ type historyAnswer struct {
 		Key, Project, Found string
 	}
 	Next string
+	Open []struct {
+		Key, Project, Found, Text string
+	}
 }
 
 func askHistory(t *testing.T, args ...string) historyAnswer {
@@ -109,6 +112,38 @@ func TestHistorySearch(t *testing.T) {
 	_, body := callAPI(rpcRequest{Method: "GET", Path: "/api/tasks/days?tz=UTC&q=reworked"})
 	if d := body.(map[string]any)["days"].([]taskDay); len(d) != 1 || d[0].N != 1 {
 		t.Errorf("days: %+v", d)
+	}
+}
+
+// The search over all the tasks has those not done yet as well, once, with the first page.
+func TestSearchOpen(t *testing.T) {
+	emptyState(t)
+	c := testChat(t, "se-chat")
+	long := strings.Repeat("word ", 100)
+	c.todos = []Todo{{ID: "T-1", Key: "p-aaa222", Title: "The menu", Text: "Prices"}, {ID: "T-2", Key: "p-bbb222", Text: long + "the Menu, deep in the text"},
+		{ID: "T-3", Key: "p-ccc222", Title: "Logo", Skipped: "On the menu too?"}, {ID: "T-4", Key: "p-ddd222", Title: "Other"}}
+	chatsMu.Lock()
+	chats[c.meta.ID] = c
+	chatsMu.Unlock()
+	t.Cleanup(func() { chatsMu.Lock(); delete(chats, c.meta.ID); chatsMu.Unlock() })
+	for i := range historyPage + 5 {
+		putDone(fmt.Sprint("t", i), fmt.Sprintf("p-eee%03d", i), "p", "Old menu", "", "", int64(1000+i))
+	}
+	a := askHistory(t, "q", "MENU", "open", "1")
+	if len(a.Open) != 3 || a.Open[0].Key != "p-aaa222" || len(a.Tasks) != historyPage {
+		t.Fatalf("%d done, open: %+v", len(a.Tasks), a.Open)
+	}
+	if x := a.Open[1]; !strings.Contains(x.Found, "deep in the text") || len(x.Text) > 310 {
+		t.Errorf("found in the text: %+v", x)
+	}
+	if x := a.Open[2]; x.Found != "On the menu too?" {
+		t.Errorf("found in the question: %+v", x)
+	}
+	if b := askHistory(t, "q", "menu", "open", "1", "after", a.Next); b.Open != nil || len(b.Tasks) != 5 {
+		t.Errorf("second page: %d done, %d open", len(b.Tasks), len(b.Open))
+	}
+	if b := askHistory(t, "q", "menu"); b.Open != nil { // the history's own
+		t.Errorf("not asked for: %+v", b.Open)
 	}
 }
 

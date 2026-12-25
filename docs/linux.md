@@ -14,7 +14,7 @@ Needed there: x86_64 or arm64, systemd (Ubuntu 20.04+, Debian 10+ for Claude Cod
 4. In the app: Connect, the code. Projects are in `~/Dev` (`projects_dir` in `~/.config/hegemon/config.json`, read at the start).
 5. If wanted: `sudo apt install bubblewrap` (below).
 
-An update is step 1 again: the server goes over to the new file by itself once nothing is at work (`docs/restart.md`), as on the Mac.
+An update is step 1 again: the server goes over to the new file by itself, in ten minutes at most (`docs/restart.md`), as on the Mac.
 By hand: `systemctl --user status hegemon`, the log `~/.local/state/hegemon.log`, the state `~/.local/state/hegemon`. `hegemon uninstall` removes the service, and the program if it's a released one (`docs/release.md`); the lingering stays, other things of the user's may live by it.
   With `--delete-chats` the trash folder below stays: what's in it are projects.
 

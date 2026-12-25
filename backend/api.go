@@ -161,7 +161,7 @@ func callAPI(req rpcRequest) (status int, body any) {
 		case "days":
 			return taskDays(q.Get("tz"), q.Get("q"))
 		case "history":
-			return taskHistory(q.Get("q"), q.Get("project"), q.Get("before"), q.Get("after"))
+			return taskHistory(q.Get("q"), q.Get("project"), q.Get("before"), q.Get("after"), q.Get("open") != "")
 		}
 	case "GET tasks :id file":
 		return sendTaskFile(id, u.Query().Get("src"))

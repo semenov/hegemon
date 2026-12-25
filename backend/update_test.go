@@ -159,7 +159,7 @@ func TestUpdateWaits(t *testing.T) {
 	}
 }
 
-// A request that never ends must not hold the queue for good.
+// A request that never ends holds neither the queue nor, when the time is up, the restart.
 func TestUpdateHangs(t *testing.T) {
 	newAutoRig(t)
 	u, install := testUpdater(t)
@@ -168,23 +168,109 @@ func TestUpdateHangs(t *testing.T) {
 	u.look()
 	serving.RLock()
 	defer serving.RUnlock()
-	for range idleHangs + 1 {
+	for range 3 * idleQuiet {
 		if u.ready() {
 			t.Fatal("ready")
 		}
 	}
-	if updateSince.Load() != 0 || holdTasks() != nil {
-		t.Fatal("still waiting")
+	if holdTasks() == nil {
+		t.Fatal("no moment for it")
+	}
+	quietSince.Store(time.Now().Add(-holdMoment - time.Second).UnixNano())
+	if holdTasks() != nil {
+		t.Fatal("the queue is held for longer than a moment")
+	}
+	u.upSince(updateCut)
+	if !u.due() {
+		t.Fatal("it waits for good")
+	}
+}
+
+// upSince: the version has waited so long.
+func (u *updater) upSince(ago time.Duration) {
+	u.since = time.Now().Add(-ago)
+	updateSince.Store(u.since.UnixNano())
+}
+
+// Dec 25: a new version waited for hours, since some task always worked. Work is no reason to wait past the time.
+func TestUpdateDue(t *testing.T) {
+	r := newAutoRig(t)
+	u, install := testUpdater(t)
+	quickCut(t)
+	if u.due() {
+		t.Fatal("nothing new")
+	}
+	install("good")
+	u.look()
+	u.look()
+	r.sayTo(r.c, "work", "a")
+	r.lineIn(r.c, cutText)
+	r.c.mu.Lock()
+	r.c.state.Background = []BgTask{{Task: "b", Start: 1}}
+	r.c.mu.Unlock()
+	if u.due() || u.idle() {
+		t.Fatal("at once")
+	}
+	u.upSince(updateCut - 5*time.Second)
+	if u.due() {
+		t.Fatal("too early")
+	}
+	// Newer ones come meanwhile, one of them broken: the time doesn't begin anew.
+	for _, s := range []string{"good two", "broken", "good three"} {
+		install(s)
+		u.look()
+		u.look()
+	}
+	if left := time.Until(time.Unix(0, updateSince.Load()).Add(updateCut)); left > 6*time.Second {
+		t.Fatal("the wait began again: ", left)
+	}
+	u.upSince(updateCut)
+	noteUser(rpcRequest{Method: "POST", Path: "/api/chats/x/messages"})
+	if !u.due() {
+		t.Fatal("not due")
+	}
+
+	// Only what would be lost puts it off, and not for long.
+	dictMu.Lock()
+	dictations["d"] = &dictation{id: "d", lastUse: time.Now()}
+	dictMu.Unlock()
+	t.Cleanup(func() { dictMu.Lock(); delete(dictations, "d"); dictMu.Unlock() })
+	if u.due() {
+		t.Fatal("into a dictation")
+	}
+	u.upSince(updateCut + updateLate)
+	if !u.due() {
+		t.Fatal("a dictation holds it for good")
+	}
+	dictMu.Lock()
+	delete(dictations, "d")
+	dictMu.Unlock()
+	u.upSince(updateCut)
+	unsaved := func(f *saveTrouble) { r.c.mu.Lock(); r.c.saveFails = f; r.c.mu.Unlock() }
+	unsaved(&saveTrouble{since: time.Now()})
+	if u.due() {
+		t.Fatal("a chat isn't saved")
+	}
+	u.upSince(updateCut + updateLate)
+	if !u.due() {
+		t.Fatal("a chat that can't be saved holds it for good")
+	}
+	unsaved(nil)
+
+	// A file that came in the last minute isn't tried yet: not onto that one.
+	u.upSince(updateCut)
+	install("good four")
+	if u.cutIn() || restarting.Load() {
+		t.Fatal("onto a version that wasn't tried")
 	}
 	u.look()
 	u.look()
-	if updateSince.Load() != 0 {
-		t.Fatal("tried again at once")
+	if !u.due() || !u.cutIn() {
+		t.Fatal("it doesn't cut in")
 	}
-	u.failed = time.Now().Add(-2 * updateRetry)
-	u.look()
-	if updateSince.Load() == 0 {
-		t.Fatal("not tried again")
+	defer serving.Unlock()
+	if !restarting.Load() || serving.TryRLock() || u.due() {
+		t.Fatal("something may still begin")
 	}
 }
 
@@ -235,17 +321,9 @@ func (r *autoRig) between(f func()) {
 	f()
 }
 
-// before: the tasks were added before the new version came.
-func (r *autoRig) before(ids ...string) {
-	r.c.mu.Lock()
-	defer r.c.mu.Unlock()
-	for _, id := range ids {
-		r.c.todos[r.c.todoAt(id)].Created = time.Now().Add(-24 * time.Hour).UnixMilli()
-	}
-}
-
-// With tasks beside each other one is nearly always running: after a while no more are started, for a while.
-func TestUpdateDrain(t *testing.T) {
+// While others run there's no moment to keep: the queue goes on as ever, however long the version has waited (nights
+// of Dec 24 and 25, when it stood).
+func TestUpdateQueueGoesOn(t *testing.T) {
 	needSandbox(t)
 	r := newAutoRig(t)
 	r.look("L", "M")
@@ -253,90 +331,14 @@ func TestUpdateDrain(t *testing.T) {
 	r.doing("L", "M", "A")
 	newVersion(t, time.Now())
 	r.look("N")
-	r.before("N")
 	r.reportIn("L", "done", "saw L")
-	r.doing("M", "A", "N") // others still run: it goes on as ever
-	since := func(ago time.Duration) {
-		r.between(func() { updateSince.Store(time.Now().Add(-ago).UnixNano()) })
-		r.c.autoStep()
-	}
-	since(updateDrain + time.Minute)
+	r.doing("M", "A", "N")
+	r.between(func() { updateSince.Store(time.Now().Add(-updateCut).UnixNano()) })
 	r.look("O")
-	r.before("O")
 	r.reportIn("M", "done", "saw M")
-	r.doing("A", "N")
-	r.c.autoStep()
-	r.doing("A", "N")
-	h := r.hold()
-	if h == nil || len(h.For) != 2 {
-		t.Fatalf("the app isn't told: %+v", h)
-	}
-	if left := time.Until(time.UnixMilli(h.Until)); left < 8*time.Minute || left > drainHold {
-		t.Fatal("held for another", left)
-	}
-	// Not for longer than that.
-	since(updateDrain + drainHold + time.Second)
 	r.doing("A", "N", "O")
 	if h := r.hold(); h != nil {
-		t.Fatalf("still held: %+v", h)
-	}
-	// An hour on, once more.
-	r.look("P")
-	r.before("P")
-	since(updateDrain + drainEvery + time.Minute)
-	r.reportIn("O", "done", "saw O")
-	r.c.autoStep()
-	r.doing("A", "N")
-	// A chat's own turn may take any time, and more come: tasks don't wait for those.
-	r.c.mu.Lock()
-	r.c.state.Status = "working"
-	r.c.mu.Unlock()
-	r.c.autoStep()
-	r.doing("A", "N", "P")
-}
-
-// Dec 24: a task ran in the background for hours, waiting for one that was held.
-func TestUpdateNoCircle(t *testing.T) {
-	needSandbox(t)
-	r := newAutoRig(t)
-	r.look("L")
-	r.doing("L")
-	newVersion(t, time.Now().Add(-updateDrain-time.Minute))
-	r.look("new") // what L may have asked for
-	r.doing("L", "new")
-	r.reportIn("new", "done", "did it")
-	r.doing("L")
-
-	updateSince.Store(0)
-	r.c.mu.Lock()
-	r.c.setAuto(func(a *Auto) { a.Paused = true })
-	r.c.mu.Unlock()
-	r.look("old")
-	r.before("old")
-	room := r.room("L")
-	background := func(ago time.Duration) {
-		room.mu.Lock()
-		room.state.Status, room.queued = "idle", nil
-		room.state.Background = []BgTask{{Task: "b", Start: time.Now().Add(-ago).UnixMilli()}}
-		room.mu.Unlock()
-	}
-	r.between(func() {
-		background(time.Minute)
-		updateSince.Store(time.Now().Add(-updateDrain - time.Minute).UnixNano())
-		r.c.mu.Lock()
-		r.c.setAuto(func(a *Auto) { a.Paused = false })
-		r.c.mu.Unlock()
-	})
-	r.c.autoStep()
-	if r.hold() == nil {
-		t.Fatal("not held")
-	}
-	background(drainHold + time.Minute)
-	r.c.autoStep()
-	r.c.mu.Lock()
-	defer r.c.mu.Unlock()
-	if r.c.auto().at("old") < 0 {
-		t.Fatal("the task it may be waiting for is held")
+		t.Fatalf("held: %+v", h)
 	}
 }
 
@@ -368,7 +370,7 @@ func TestUpdateWaitingTask(t *testing.T) {
 	room.mu.Lock()
 	room.queued, room.state.Status, room.lastUse = nil, "idle", time.Now().Add(-time.Hour)
 	room.mu.Unlock()
-	if w := atWork(); len(w) != 1 || w[0].kind != workTask { // about to be told to go on
+	if w := atWork(); len(w) != 1 || w[0].soon { // about to be told to go on
 		t.Fatal(w)
 	}
 	r.c.mu.Lock()

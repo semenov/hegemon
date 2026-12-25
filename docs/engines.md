@@ -119,7 +119,7 @@
   Dec 20): anything it expects to run over two minutes goes to the background with readable
   progress (unbuffered, no `| tail`), the turn ends so the user can chat, and asked how it's
   going it reads the output. The other engines have words of their own for it (`cxBackgroundPrompt`; `docs/parity.md` says how each does). The server's own restart waits for
-  background tasks (docs/restart.md); the script's doesn't (`waitIdle` looks at turns): they're cut off, and Claude is told after the start (`cut.go`).
+  background tasks ten minutes at most (docs/restart.md), the script's doesn't (`waitIdle` looks at turns): they're cut off, and Claude is told after the start (`cut.go`).
   While they run (`backend/background_live.go`, `Views/Background.swift`; the user asked, Dec 23, for a better place for them, and
   that a returned turn not count as a finished session):
   - At the end of the chat, where "Working…" is during a turn, a block with each one's name, time and last line of output

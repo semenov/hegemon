@@ -42,7 +42,7 @@ A few that are easy to break without knowing:
 
 - Every text the user sees is in two languages: `tr("English", "Русский")` in the app, `backend/russian.json` for the server's (`docs/language.md`).
 - Don't list or search `~/Desktop`, `~/Documents`, `~/Downloads`, Photos or all of `~`: macOS asks the user and the command hangs (`docs/mac-permissions.md`).
-- Never kill the real `hegemon serve`; it goes over to a new version by itself (below).
+- Never kill the real `hegemon serve`; it goes over to a new version by itself, in ten minutes at most (below).
 - Live tests of agents and scratch servers take cheap models by themselves (`backend/cheap.go`): Claude Haiku, Codex GPT-6 Luna, OpenCode DeepSeek Flash, Antigravity Gemini Helium (Medium). Haiku doesn't file work as tasks: Sonnet for that. A dear one only for what can't be checked without it, and write why (the user, Dec 24; `docs/testing.md`).
 - Dictation stays on this Mac, for free: no paid speech services, in tests either (`docs/dictation.md`).
 - What only macOS has goes into `backend/platform_darwin.go`, what only Linux has into `platform_linux.go`, the same names in both; in the server's texts "Mac" is the const `computer` (`docs/testing.md`, Linux).
@@ -73,9 +73,10 @@ New notes go to the topic's file, not here; here only what every session needs.
   log `~/Library/Logs/hegemon.log`, config `~/.config/hegemon`, state `~/Library/Application
   Support/hegemon`, projects `~/Dev`. Never kill it on your
   own (sessions from the phone are its children, this one too). After a backend change run
-  `make install`, only of finished, committed work: the server restarts onto it by itself once no chat
-  and no task is at work (`docs/restart.md`). Don't ask the user for a restart: write that it starts
-  working by itself. Only when they don't want to wait, run `tools/restart-serve.sh` detached: it
+  `make install`, only of finished, committed work: the server restarts onto it by itself, at a
+  quiet moment or, if none comes, ten minutes after the install, and what that cuts off goes on by itself (`docs/restart.md`). The user, Dec 25, after a night when a version waited for hours
+  and the queue stood: "If it waits 10 minutes, all right. If it's going to wait for hours again, that's not." So don't ask them for a restart: write that it starts
+  working by itself, in ten minutes at most. If the log (`grep update:`) shows it waiting for longer, that's a bug: restart it yourself, and look why. For that, and when they don't want to wait at all, run `tools/restart-serve.sh` detached: it
   sends SIGUSR1, and the server waits until no chat has been busy for 3 s (a minute at most, then what it cuts off goes on by itself after the start),
   saves every chat, ends the Claudes and exits; launchd starts it again (`backend/shutdown.go`).
   SIGTERM saves and ends them at once; that goes on by itself too. Before Dec 18 the script killed it after a fixed 30 s: a

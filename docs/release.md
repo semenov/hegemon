@@ -33,7 +33,7 @@ An app in a sandbox (the App Store) couldn't: then only the command to copy.
 
 ## Updates (`backend/release.go`)
 
-- A released server looks every 6 hours (first 2 min after a start). A newer one is downloaded, its sum checked, tried on a copy of the chats (`tryNew`), put in place; the restart is `update.go`'s, once nothing is at work.
+- A released server looks every 6 hours (first 2 min after a start). A newer one is downloaded, its sum checked, tried on a copy of the chats (`tryNew`), put in place; the restart is `update.go`'s, within ten minutes.
   `hegemon update` does it now. `"updates": "off"` in `config.json` stops the looking.
 - What couldn't be installed (the folder isn't this user's, the trial failed) is in the log and in `GET /api/version`: `version`, `newer`, `newer_why`; the app shows it in the settings (`docs/versions.md`).
 - **`release.txt` is signed** (Ed25519, `release.txt.sig`), and servers take only what's signed with the key whose public half is in `release.go`. So whoever gets into GitHub or the relay can't put a program on others' computers. The script at the

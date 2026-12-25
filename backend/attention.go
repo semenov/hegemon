@@ -14,7 +14,7 @@ type versionInfo struct {
 	Version  string `json:"version,omitempty"`   // a released one's number; built from the sources: none
 	Newer    string `json:"newer,omitempty"`     // is out, but couldn't be installed by itself
 	NewerWhy string `json:"newer_why,omitempty"` // English, for a person
-	Ready    bool   `json:"ready,omitempty"`     // a new version is here and waits until nothing is at work (update.go)
+	Ready    bool   `json:"ready,omitempty"`     // a new version is here and the server goes over to it within ten minutes (update.go)
 	AppAPI   int    `json:"app_api"`             // appWanted
 }
 

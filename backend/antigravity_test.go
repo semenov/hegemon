@@ -157,7 +157,7 @@ func agRig(t *testing.T) (c *Chat, project, sent string) {
 	chatsMu.Unlock()
 	id := c.meta.ID
 	t.Cleanup(func() {
-		for _, x := range append(openRooms(), c) {
+		for _, x := range append(openRooms(), append(allChats(), c)...) { // after a restart c is another
 			x.mu.Lock()
 			p := x.ag.p
 			x.agClose()
@@ -410,6 +410,11 @@ func TestAntigravityTasks(t *testing.T) {
 		}
 	}
 	c.mu.Unlock()
+}
+
+func TestAntigravityRestarts(t *testing.T) {
+	c, _, sent := agRig(t)
+	(&autoRig{t: t, c: c}).agentRestarts(sent, c.meta.Model, true)
 }
 
 // The automatic review couldn't run, Google's servers being full: nobody said no, so the task asks again later.

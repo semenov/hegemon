@@ -15,21 +15,15 @@ final class DoneHistory: XCTestCase {
 
     private func shot(_ n: String) { sleep(1); Tasks.shot(app, (ru ? "ru-" : "") + "history-" + n) }
 
-    /// To the history, by Today's Done; its number.
+    /// To the history, by the block's line of done ones; its number.
     private func open(_ russian: Bool = false) throws -> String {
         if russian { app.launchArguments = ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU"] }
         app.launch()
-        let done = app.buttons[russian ? "today.Готово" : "today.Done"]
+        let done = app.buttons["today.Done"]
         XCTAssertTrue(done.waitForExistence(timeout: 20), "no Today")
         sleep(2)
         let n = try XCTUnwrap(done.label.split(separator: " ").last.map(String.init))
         done.tap()
-        let link = app.buttons["all.history"]
-        XCTAssertTrue(link.waitForExistence(timeout: 5), "no way to the history")
-        XCTAssertTrue(app.buttons["all.historyIcon"].exists)
-        XCTAssertFalse(app.staticTexts["all.section.Done earlier"].exists)
-        shot("link")
-        link.tap()
         return n
     }
 
@@ -74,7 +68,7 @@ final class DoneHistory: XCTestCase {
         sleep(1)
         XCTAssertEqual(count.label, n)
         app.navigationBars[ru ? "Сделанные задачи" : "Done tasks"].buttons.firstMatch.tap() // the iPad's list has a bar too
-        XCTAssertTrue(app.buttons["all.history"].waitForExistence(timeout: 5), "not back on the tasks")
+        XCTAssertTrue(app.buttons["today.Done"].waitForExistence(timeout: 5), "not back on the list")
     }
 
     func testSearch() throws {

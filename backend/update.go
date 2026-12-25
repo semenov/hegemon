@@ -21,34 +21,34 @@ import (
 	"time"
 )
 
-// The server goes over to a new version by itself once nothing is at work (the user agreed, Dec 24;
-// before, only when asked). `make install` needs to tell nobody: the server looks at the file it was
-// started from. A new one is first tried on a copy of the chats (tryNew), so a broken build is never
-// restarted onto. Then it waits, as long as it takes, for a moment when no chat and no task is busy,
-// nothing runs in the background, and the user isn't writing or dictating.
+// The server goes over to a new version by itself, within ten minutes of its being installed (updateMost; the
+// user, Dec 25, after a night when one waited for hours and the queue with it: "if it waits 10 minutes, all right.
+// If it's going to wait for hours again, that's not"). `make install` needs to tell nobody: the server looks at the
+// file it was started from. A new one is first tried on a copy of the chats (tryNew), so a broken build is never
+// restarted onto.
 //
-// The queue would leave no such moment, so while a new version waits (holdTasks):
-//   - where a task has ended and nothing else is at work, the next one isn't started: the restart comes
-//     first, in seconds (holdMoment at most);
-//   - after updateDrain also where other tasks still run (two at once, read-only ones), or one of them
-//     would always be running: for drainHold at the start of every drainEvery, and not when one of them is
-//     at something long. What the user started or answered isn't held, nor what was added meanwhile.
+//   - First it waits for a moment when nothing would be cut off: no chat and no task is busy, nothing runs in the
+//     background, the user isn't writing or dictating (atWork, ready).
+//   - If none comes, it cuts in (due, cutIn) as tools/restart-serve.sh does: between two commands if it can, and
+//     what's cut off goes on by itself after the start (cut.go, auto.go). That somebody works is no reason to wait
+//     longer, only what a restart would lose is (losing), and that for updateLate at most.
+//   - A newer version installed meanwhile goes along, and the time doesn't begin anew: so however many are installed,
+//     work is cut off once in about ten minutes at most.
 //
-// Always for a limited time: on Dec 24 one task's hours in the background held every project's queue, and
-// that task waited for another one, which was held.
+// The queue goes on meanwhile. Only where a task has ended and nothing else is at work, the next one isn't started: the
+// restart comes first, in seconds (holdTasks, holdMoment at most). A task that's just begun when the server cuts in goes on too.
 //
 // Only the server launchd runs does this; a scratch one with TOWER_SELF_RESTART=1 (its starting again is
 // up to whoever set that).
 
 const (
-	updateDrain = 30 * time.Minute
-	drainHold   = 10 * time.Minute
-	drainEvery  = time.Hour
-	holdMoment  = time.Minute      // over the 20-30 s that atWork's "soon" takes
-	updateRetry = 10 * time.Minute // a version that didn't pass is tried again, the Mac may have been busy
-	userQuiet   = 30 * time.Second // after anything the user did in the app
-	idleQuiet   = 5                // seconds in a row with nothing at work
-	idleHangs   = 120              // seconds idle, and still some request isn't over
+	updateMost  = 10 * time.Minute
+	updateCut   = updateMost - 70*time.Second // cutting in takes a minute (shutdown.go), finding the new file some seconds
+	updateLate  = 5 * time.Minute             // longer than updateCut, for what would be lost
+	holdMoment  = time.Minute                 // over the 20-30 s that atWork's "soon" takes
+	updateRetry = 10 * time.Minute            // a version that didn't pass is tried again, the Mac may have been busy
+	userQuiet   = 30 * time.Second            // after anything the user did in the app
+	idleQuiet   = 5                           // seconds in a row with nothing at work
 )
 
 // updateSince: when a checked new version was first waiting to be restarted onto (unix ns); 0: none is.
@@ -76,60 +76,42 @@ func noteUser(req rpcRequest) {
 
 // ---- what's at work ----
 
-type workKind int
-
-const (
-	workSoon workKind = iota // over in seconds
-	workTask                 // a task: it ends, in its time
-	workChat                 // a chat's turn, a question to the user, a server left running: who knows
-)
-
 type work struct {
 	what string
-	kind workKind
-	name string // the task's or the chat's, for the app
-	long bool   // something in its background has run for longer than the queue is ever held
+	soon bool // over in seconds
 }
 
-// atWork is all that a restart would cut off. With no lock held.
+// atWork is all that a restart now would cut off. With no lock held.
 func atWork() []work {
 	var out []work
-	add := func(kind workKind, format string, args ...any) {
-		out = append(out, work{what: fmt.Sprintf(format, args...), kind: kind})
+	add := func(soon bool, format string, args ...any) {
+		out = append(out, work{what: fmt.Sprintf(format, args...), soon: soon})
 	}
 	now := time.Now()
 	if now.Sub(time.Unix(0, userAt.Load())) < userQuiet {
-		add(workSoon, "the user has just written")
+		add(true, "the user has just written")
 	}
 	if dictating() {
-		add(workSoon, "a dictation")
+		add(true, "a dictation")
 	}
 	idle := map[string]bool{} // tasks' conversations where nothing goes on
 	for _, c := range append(openRooms(), allChats()...) {
 		c.mu.Lock()
-		name, kind := "the chat of "+c.name(), workChat
+		name := "the chat of " + c.name()
 		if c.isRoom() {
-			name, kind = "the task "+c.meta.Title, workTask
+			name = "the task " + c.meta.Title
 		}
-		n := len(out)
 		switch {
 		case c.busy() || len(c.queued) > 0:
-			add(kind, "%s", name)
+			add(false, "%s", name)
 		case c.busyInBackground():
-			add(kind, "%s, in the background: %s", name, c.state.Background[0].name())
+			add(false, "%s, in the background: %s", name, c.state.Background[0].name())
 		case c.saveFails != nil:
-			add(workSoon, "%s: it isn't saved yet", name) // a restart would lose it
+			add(true, "%s: it isn't saved yet", name) // a restart would lose it
 		case c.proc != nil && now.Sub(c.lastUse) < autoQuiet:
-			add(workSoon, "%s, just now", name) // it may go on by itself
+			add(true, "%s, just now", name) // it may go on by itself
 		default:
 			idle[c.meta.ID] = c.isRoom()
-		}
-		if len(out) > n {
-			w := &out[n]
-			w.name = map[bool]string{true: c.meta.Title, false: c.name()}[c.isRoom()]
-			w.long = slices.ContainsFunc(c.state.Background, func(b BgTask) bool {
-				return b.Start > 0 && now.Sub(time.UnixMilli(b.Start)) > drainHold
-			})
 		}
 		if !c.isRoom() {
 			for _, j := range c.auto().Jobs {
@@ -139,8 +121,7 @@ func atWork() []work {
 				if i < 0 || j.Lead != "" || j.Until > now.UnixMilli() || j.Merge == mergeWaits || c.todos[i].Room != "" && !idle[c.todos[i].Room] && getChat(c.todos[i].Room) != nil {
 					continue
 				}
-				add(workTask, "the task %s", c.todos[i].name())
-				out[len(out)-1].name = c.todos[i].name()
+				add(false, "the task %s", c.todos[i].name())
 			}
 		}
 		c.mu.Unlock()
@@ -148,20 +129,36 @@ func atWork() []work {
 	return out
 }
 
+// losing is what a restart would lose for good, "" if nothing: all else goes on after it. With no lock held.
+func losing() string {
+	if dictating() {
+		return "a dictation"
+	}
+	for _, c := range append(openRooms(), allChats()...) {
+		c.mu.Lock()
+		fails, name := c.saveFails != nil, c.name()
+		c.mu.Unlock()
+		if fails {
+			return "a chat of " + name + " that isn't saved yet"
+		}
+	}
+	return ""
+}
+
 // Hold is why the queue waits for the restart, for the app. In the chat's meta (Auto), but it means
 // nothing to the next server (newChat).
 type Hold struct {
-	For   []string `json:"for"`   // the tasks being done that the restart waits for; none: it comes in a moment
+	For   []string `json:"for"`   // always empty: until Dec 25 the queue also waited for tasks at work, named here. The app wants the field
 	Until int64    `json:"until"` // not held longer than this (unix ms)
 }
 
 func (h *Hold) same(o *Hold) bool {
-	return h == o || h != nil && o != nil && h.Until == o.Until && slices.Equal(h.For, o.For)
+	return h == o || h != nil && o != nil && h.Until == o.Until
 }
 
 // noteQuiet keeps quietSince, given what's at work now, and returns it (0: something is at work).
 func noteQuiet(ws []work) int64 {
-	if slices.ContainsFunc(ws, func(w work) bool { return w.kind != workSoon }) {
+	if slices.ContainsFunc(ws, func(w work) bool { return !w.soon }) {
 		quietSince.Store(0)
 		return 0
 	}
@@ -169,42 +166,21 @@ func noteQuiet(ws []work) int64 {
 	return quietSince.Load()
 }
 
-// holdTasks: a new version waits, and the queue is to leave it a moment; nil if not. With no lock held.
+// holdTasks: a new version waits, and nothing is at work: the queue leaves it that moment; nil if not. What the user
+// started or answered isn't held (startNext). With no lock held.
 func holdTasks() *Hold {
-	since := updateSince.Load()
-	if since == 0 {
+	if updateSince.Load() == 0 {
 		return nil
 	}
-	ws := atWork()
-	if q := noteQuiet(ws); q != 0 {
-		// Something keeps the restart from coming (the user goes on in the app): the tasks go first then.
-		until := time.Unix(0, q).Add(holdMoment)
-		if time.Now().After(until) {
-			return nil
-		}
-		return &Hold{For: []string{}, Until: until.UnixMilli()}
-	}
-	waited := time.Since(time.Unix(0, since)) - updateDrain
-	if waited < 0 || waited%drainEvery >= drainHold {
+	q := noteQuiet(atWork())
+	if q == 0 {
 		return nil
 	}
-	h := &Hold{For: []string{}, Until: time.Unix(0, since).Add(updateDrain + waited.Truncate(drainEvery) + drainHold).UnixMilli()}
-	for _, w := range ws {
-		switch {
-		case w.kind == workChat || w.long: // no telling when it's over, and it may wait for a held task itself
-			return nil
-		case w.kind == workTask && !slices.Contains(h.For, w.name):
-			h.For = append(h.For, w.name)
-		}
+	until := time.Unix(0, q).Add(holdMoment)
+	if time.Now().After(until) { // something keeps the restart from coming (the user goes on in the app): the tasks go first then
+		return nil
 	}
-	slices.Sort(h.For) // the conversations come in any order, and each change goes to the app
-	return h
-}
-
-// holds: whether this task is held too. While others run, one added since the new version came isn't: it may
-// be a server's breakdown, or what a running task waits for.
-func (h *Hold) holds(t Todo) bool {
-	return h != nil && !t.asked() && (len(h.For) == 0 || t.Created < updateSince.Load()/int64(time.Millisecond))
+	return &Hold{For: []string{}, Until: until.UnixMilli()}
 }
 
 // ---- the new version ----
@@ -249,8 +225,10 @@ type updater struct {
 	seen    fileStamp               // looked at already
 	last    fileStamp               // as of the last look: a file still being written changes
 	failed  time.Time               // when it didn't pass, or the restart didn't come off
+	since   time.Time               // when the version that waits, or one it has replaced, was found
 	quiet   int                     // seconds with nothing at work
 	told    time.Time               // when the log last said what's waited for
+	kept    string                  // what the log last said would be lost
 }
 
 // look finds out about a new version.
@@ -266,9 +244,10 @@ func (u *updater) look() {
 	if !settled || st == u.seen && (u.failed.IsZero() || time.Since(u.failed) < updateRetry) {
 		return
 	}
+	found := time.Now()
 	p, err := codePrint(u.path)
 	if err == nil && p == u.running {
-		u.seen, u.failed = st, time.Time{}
+		u.seen, u.failed, u.since = st, time.Time{}, time.Time{}
 		updateSince.Store(0)
 		return
 	}
@@ -289,12 +268,19 @@ func (u *updater) look() {
 		return
 	}
 	u.failed = time.Time{}
-	if updateSince.CompareAndSwap(0, time.Now().UnixNano()) {
-		log.Printf("update: a new version is installed and works; restarting once nothing is at work")
+	if updateSince.Load() != 0 {
+		log.Printf("update: a newer version is installed and works; it goes along")
+		return
 	}
+	if time.Since(u.since) > updateMost { // else a broken one came in between
+		u.since = found
+	}
+	updateSince.Store(u.since.UnixNano())
+	u.told, u.kept = time.Time{}, ""
+	log.Printf("update: a new version is installed and works; restarting once nothing is at work, by %s in any case", u.since.Add(updateMost).Format("15:04:05"))
 }
 
-// ready, asked every second: true when the server may stop now. Then nothing more is answered or
+// ready, asked every second: true when the server may stop now with nothing cut off. Then nothing more is answered or
 // started (serving).
 func (u *updater) ready() bool {
 	if updateSince.Load() == 0 || restarting.Load() { // or the script asked for it already
@@ -306,7 +292,7 @@ func (u *updater) ready() bool {
 	noteQuiet(w)
 	if len(w) > 0 {
 		u.quiet = 0
-		if time.Since(u.told) > 10*time.Minute {
+		if time.Since(u.told) > 3*time.Minute {
 			u.told = time.Now()
 			log.Printf("update: waiting for %s (%d at work)", w[0].what, len(w))
 		}
@@ -315,12 +301,7 @@ func (u *updater) ready() bool {
 	if u.quiet++; u.quiet < idleQuiet {
 		return false
 	}
-	if !serving.TryLock() {
-		if u.quiet > idleHangs { // or the queue would be held for good
-			log.Printf("update: some request doesn't end; trying again later")
-			u.quiet, u.failed = 0, time.Now()
-			updateSince.Store(0)
-		}
+	if !serving.TryLock() { // a request under way; one that never ends is cut off when the time is up
 		return false
 	}
 	restarting.Store(true)
@@ -331,6 +312,50 @@ func (u *updater) ready() bool {
 	serving.Unlock()
 	u.quiet = 0
 	return false
+}
+
+// due: no such moment came in time, so the server cuts in.
+func (u *updater) due() bool {
+	since := updateSince.Load()
+	if since == 0 || restarting.Load() {
+		return false
+	}
+	late := time.Since(time.Unix(0, since)) - updateCut
+	return late >= 0 && !u.keeps(late)
+}
+
+// keeps: something would be lost, and there's still time to wait for it.
+func (u *updater) keeps(late time.Duration) bool {
+	what := losing()
+	if what == "" {
+		return false
+	}
+	if late >= updateLate {
+		log.Printf("update: not waiting any longer for %s", what)
+		return false
+	}
+	if what != u.kept {
+		u.kept = what
+		log.Printf("update: the time is up, but a restart would lose %s: waiting for it, %s more at most", what, (updateLate - late).Round(time.Second))
+	}
+	return true
+}
+
+// cutIn stops what's at work, as the restart by hand does; true when the server may stop now.
+func (u *updater) cutIn() bool {
+	var ws []string
+	for _, w := range atWork() {
+		ws = append(ws, w.what)
+	}
+	log.Printf("update: the time is up, cutting in; it goes on after the start: %s", strings.Join(ws, "; "))
+	waitIdle()
+	// Another file came in that minute, and it isn't tried yet; or the user has begun to dictate.
+	if st, err := stampOf(u.path); err != nil || st != u.seen || u.keeps(time.Since(time.Unix(0, updateSince.Load()))-updateCut) {
+		restarting.Store(false)
+		return false
+	}
+	stopServing(5 * time.Second)
+	return true
 }
 
 func updateLoop() {
@@ -353,7 +378,7 @@ func updateLoop() {
 		if i%3 == 0 {
 			u.look()
 		}
-		if u.ready() {
+		if u.ready() || u.due() && u.cutIn() {
 			if label != "" {
 				startReviver(u.path, label)
 			}
