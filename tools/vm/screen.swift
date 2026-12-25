@@ -3,11 +3,12 @@
 //
 //   screen <vnc url> shot <file.png>
 //   screen <vnc url> texts                      every text on the screen, with its place
+//   screen <vnc url> qr                         what the QR code on the screen says
 //   screen <vnc url> wait <text> [seconds]      until it's there; exit 1 if it doesn't come (30 s)
 //   screen <vnc url> click <text>[#2] [seconds] waits for it, then clicks its middle; #2: the second from the top; or <x>,<y>
 //   screen <vnc url> type <text>                US keyboard
 //   screen <vnc url> key <cmd+q>                return, tab, esc, space, delete, up, down, left, right, f1..., a letter
-//   screen <vnc url> scroll <x>,<y> <lines>     down, or up with a minus
+//   screen <vnc url> drag <x>,<y> <x>,<y>       a wheel can't be turned there: a list is scrolled by its bar
 import CommonCrypto
 import CoreGraphics
 import Foundation
@@ -21,6 +22,7 @@ final class Screen {
     private let fd: Int32
     private(set) var width = 0, height = 0
     private var pixels: [UInt8] = []
+    private var at = (0, 0) // the pointer
 
     init(_ url: String) {
         guard let u = URLComponents(string: url), let port = u.port else { die("not a VNC address: \(url)") }
@@ -79,8 +81,17 @@ final class Screen {
     func look() -> CGImage {
         pixels = [UInt8](repeating: 0, count: width * height * 4)
         send([3, 0] + be(0, 4) + be(width, 2) + be(height, 2))
-        var whole = false
+        var whole = false, asked = 1
         while !whole {
+            // Now and then a request gets no answer while nothing moves there: ask again.
+            var there = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
+            if poll(&there, 1, 3000) == 0 {
+                guard asked < 5 else { die("the screen doesn't answer") }
+                asked += 1
+                pointer(at.0 + asked % 2, at.1, 0)
+                send([3, 0] + be(0, 4) + be(width, 2) + be(height, 2))
+                continue
+            }
             switch read(1)[0] {
             case 0:
                 _ = read(1)
@@ -109,7 +120,7 @@ final class Screen {
                        bitmapInfo: CGBitmapInfo(rawValue: info), provider: CGDataProvider(data: Data(pixels) as CFData)!, decode: nil, shouldInterpolate: false, intent: .defaultIntent)!
     }
 
-    func pointer(_ x: Int, _ y: Int, _ buttons: UInt8) { send([5, buttons] + be(x, 2) + be(y, 2)); usleep(60_000) }
+    func pointer(_ x: Int, _ y: Int, _ buttons: UInt8) { at = (x, y); send([5, buttons] + be(x, 2) + be(y, 2)); usleep(60_000) }
 
     func click(_ x: Int, _ y: Int) {
         pointer(x - 1, y, 0); pointer(x, y, 0); usleep(150_000)
@@ -142,7 +153,7 @@ func texts(_ image: CGImage, _ find: String? = nil) -> [Seen] {
 }
 
 let a = Array(CommandLine.arguments.dropFirst())
-guard a.count >= 2 else { die("screen <vnc url> shot|texts|wait|click|type|key|scroll ...") }
+guard a.count >= 2 else { die("screen <vnc url> shot|texts|qr|wait|click|type|key|drag ...") }
 let screen = Screen(a[0])
 func arg(_ i: Int) -> String { a.count > i ? a[i] : { die("\(a[1]): something is missing") }() }
 func point(_ s: String) -> (Int, Int)? { s.wholeMatch(of: /(\d+),(\d+)/).map { (Int($0.1)!, Int($0.2)!) } }
@@ -174,6 +185,12 @@ case "shot":
     if !CGImageDestinationFinalize(d) { die("can't write \(arg(2))") }
 case "texts":
     for t in texts(screen.look()) { print("\(Int(t.box.midX)),\(Int(t.box.midY))\t\(t.text)") }
+case "qr":
+    let r = VNDetectBarcodesRequest()
+    r.symbologies = [.qr]
+    try? VNImageRequestHandler(cgImage: screen.look()).perform([r])
+    guard let said = r.results?.compactMap(\.payloadStringValue).first else { die("no QR code on the screen") }
+    print(said)
 case "wait":
     print(appears(arg(2), a.count > 3 ? Double(a[3]) ?? 30 : 30).text)
 case "click":
@@ -198,10 +215,11 @@ case "key":
     }
     keys.forEach { screen.key($0, true) }
     keys.reversed().forEach { screen.key($0, false) }
-case "scroll":
-    guard let (x, y) = point(arg(2)), let n = Int(arg(3)) else { die("scroll <x>,<y> <lines>") }
-    screen.pointer(x, y, 0)
-    for _ in 0..<abs(n) { screen.pointer(x, y, n > 0 ? 16 : 8); screen.pointer(x, y, 0) }
+case "drag":
+    guard let (x, y) = point(arg(2)), let (x2, y2) = point(arg(3)) else { die("drag <x>,<y> <x>,<y>") }
+    screen.pointer(x, y, 0); screen.pointer(x, y, 1)
+    for i in 1...10 { screen.pointer(x + (x2 - x) * i / 10, y + (y2 - y) * i / 10, 1) }
+    screen.pointer(x2, y2, 0)
 default: die("unknown \(a[1])")
 }
 usleep(100_000) // the last of it on its way

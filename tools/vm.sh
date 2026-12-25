@@ -5,7 +5,7 @@
 #   tools/vm.sh up                a new Mac to try things by hand; on until `down`, run it in the background
 #   tools/vm.sh ssh [command]     in it, as its user (admin, password admin)
 #   tools/vm.sh put <file or folder>... <folder there>
-#   tools/vm.sh screen shot|texts|wait|click|type|key|scroll ...   its screen (tools/vm/screen.swift)
+#   tools/vm.sh screen shot|texts|qr|wait|click|type|key|drag ...   its screen (tools/vm/screen.swift)
 #   tools/vm.sh reboot | down
 #   tools/vm.sh remove            all of it, the image too
 # There's one for everybody: test and up hold it by `hegemon use mac-vm` themselves.
@@ -80,23 +80,31 @@ answers() {
   return 1
 }
 
-new() {
+new() { # the machine; what it installs from stays from the one before
   [ -x "$TART" ] && "$TART" list -q 2>/dev/null | grep -qF "${IMAGE%%:*}" || die "no image yet: tools/vm.sh setup"
-  throw
-  rm -rf "$RUN"; mkdir -p -m 700 "$RUN"
+  off
+  mkdir -p -m 700 "$RUN"; rm -f "$RUN/key" "$RUN/key.pub" "$RUN/key.in"
   ssh-keygen -q -t ed25519 -N '' -f "$RUN/key"
-  world
   "$TART" clone "$IMAGE" "$NAME" && "$TART" set "$NAME" --cpu 4 --memory "${HEGEMON_VM_MEMORY:-6144}" --display 1440x900 || die "the image can't be copied"
   boot
   # The image has Gatekeeper off; on a Mac of somebody's it's on.
   into 'sudo spctl --global-enable; sudo mdutil -a -i off >/dev/null 2>&1; true'
 }
 
-throw() {
-  world_ends
+off() {
   is_on && "$TART" stop "$NAME" --timeout 5 >/dev/null 2>&1
   "$TART" delete "$NAME" 2>/dev/null
-  rm -rf "$RUN"
+}
+
+put() { # <file or folder>... <folder there>
+  local to=${!#} f
+  for f in "${@:1:$#-1}"; do tar -C "$(dirname "$f")" -cf - "$(basename "$f")" | into "mkdir -p '$to' && tar -C '$to' -xf -" || return 1; done
+}
+
+throw() {
+  world_ends
+  off
+  rm -rf "${RUN:?}"
 }
 
 reboot() {
@@ -117,21 +125,20 @@ case $cmd in
   up)
     hold up "$@"
     trap throw EXIT; trap 'exit 130' INT TERM HUP
-    new; echo "on: tools/vm.sh ssh, screen, down"; wait $machine ;;
+    throw; world; new; echo "on: tools/vm.sh ssh, screen, down"; wait $machine ;;
   test)
     keep=; [ "${1:-}" = --keep ] && { keep=1; shift; }
     hold test ${keep:+--keep} "$@"
     trap throw EXIT; trap 'exit 130' INT TERM HUP
-    echo "starting a clean Mac"; new
-    . "$here/vm/checks.sh"
+    throw; . "$here/vm/checks.sh"
     checks "$@"; bad=$?
     [ -n "$keep" ] && is_on && { echo "left on until tools/vm.sh down"; wait $machine; }
     exit $bad ;;
   ssh) into "$@" ;;
-  put) to=${!#}; for f in "${@:1:$#-1}"; do tar -C "$(dirname "$f")" -cf - "$(basename "$f")" | into "mkdir -p '$to' && tar -C '$to' -xf -" || exit 1; done ;;
+  put) put "$@" ;;
   screen) screen "$@" ;;
   reboot) reboot ;;
   down) is_on && "$TART" stop "$NAME" ;; # `up` or `test` throws it away then
-  remove) [ -d "$V" ] && { [ -x "$TART" ] && throw; rm -rf "$V"; echo "removed $V"; } ;;
+  remove) [ -d "$V" ] && { [ -x "$TART" ] && throw; rm -rf "${V:?}"; echo "removed $V"; } ;;
   *) sed -n '2,13s/^# \{0,1\}//p' "$0"; [ "$cmd" = help ] ;;
 esac
