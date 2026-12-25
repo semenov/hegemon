@@ -35,7 +35,7 @@ Drafts: `tools/places-drafts` (`draft.sh`). Proposed: a step of the first launch
 going through folders with one button for the open one; on the Mac the system's own window, when the server is there. Until then an older app shows such a project as any other, and says on Delete that the folder stays.
 Then also: rename's text (only the name), `~/Dev` in `ProjectSheet.swift`, a gone folder's row, `apiVersion`.
 
-**Which folder is for new projects**: not asked, `~/Dev`; proposed to the user so. Changing it in the settings isn't there: chats would lose their folders unless the old folder's projects are connected first.
+**Which folder is for new projects**: not asked at the first launch, `~/Dev`. Another one: `hegemon folder`, the old folder's projects are connected first (`docs/control.md`).
 
 ## Tried
 
