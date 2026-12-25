@@ -20,6 +20,9 @@ struct ChatView: View {
     @State var renameError: String?
     /// The tasks' screen or one's page, when it's open.
     @State private var tasks: TaskOver?
+    /// The agent being signed in to over the chat, and the list of them all (AgentSetup.swift).
+    @State private var connecting: Engine?
+    @State private var picking = false
     #if DEBUG
     private static var demoAdded = false
     #endif
@@ -267,14 +270,22 @@ struct ChatView: View {
         }
         .animation(.snappy, value: atBottom)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            Composer(project: chat.meta.project, chatID: chat.id, busy: chat.state.busy, onSend: { text, images, files, secrets in
-                follow = true
-                withAnimation(.smooth(duration: 0.3)) { position.scrollTo(edge: .bottom) }
-                chat.send(text, images: images, files: files, secrets: secrets)
-            }, onStop: chat.interrupt,
-            covered: tasks != nil,
-            tasksLine: TasksLine(todos: chat.todos) { hideKeyboard(); tasks = TaskOver(chat: chat) },
-            model: ComposerModel(pick: chat.pick, label: Models.label((chat.meta.model, chat.meta.modelId), list: store.models)) { chat.setModel($0) })
+            Group {
+                if let store = chat.store, !chat.state.busy, chat.loaded, store.cannotWork(chat.meta.engine) || connecting == chat.meta.engine && store.agent(chat.meta.engine).state != .ready {
+                    NoAgentCard(engine: chat.meta.engine, resumes: chat.brokeOffSignedOut, tasksLine: TasksLine(todos: chat.todos) { hideKeyboard(); tasks = TaskOver(chat: chat) },
+                                others: ContinueOn(moves: store.moves(from: chat.meta.engine), from: chat.side, lines: chat.switchLines) { chat.setModel(ModelPick($0.model)) },
+                                connecting: $connecting, picking: $picking)
+                } else {
+                    Composer(project: chat.meta.project, chatID: chat.id, busy: chat.state.busy, onSend: { text, images, files, secrets in
+                        follow = true
+                        withAnimation(.smooth(duration: 0.3)) { position.scrollTo(edge: .bottom) }
+                        chat.send(text, images: images, files: files, secrets: secrets)
+                    }, onStop: chat.interrupt,
+                    covered: tasks != nil,
+                    tasksLine: TasksLine(todos: chat.todos) { hideKeyboard(); tasks = TaskOver(chat: chat) },
+                    model: ComposerModel(pick: chat.pick, label: Models.label((chat.meta.model, chat.meta.modelId), list: store.models)) { chat.setModel($0) })
+                }
+            }
             .readable()
             #if targetEnvironment(macCatalyst)
             .padding(.bottom, 16) // no home indicator's margin below it on the Mac, as New
@@ -343,6 +354,13 @@ struct ChatView: View {
             Text(resetError ?? "")
         }
         .task { await store.loadCommands(project: chat.meta.project) }
+        .connects($connecting, chat.store)
+        .sheet(isPresented: $picking) { PickSubscriptionSheet().environment(store) }
+        // Signed in, here or in a terminal: what broke off for want of it goes on, as the card has said.
+        .onChange(of: store.agents) {
+            guard store.setsUpAgents, store.agents != nil, chat.brokeOffSignedOut, store.agent(chat.meta.engine).state == .ready else { return }
+            chat.goOn()
+        }
     }
 
     static func tokens(_ n: Int) -> String {

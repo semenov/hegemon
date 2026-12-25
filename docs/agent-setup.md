@@ -1,7 +1,20 @@
 # Installing an agent and signing in from the app (hgm-65uzfd, Dec 25)
 
 The user: "we have to handle a user who has no agents at all, or who isn't signed in". Agreed: agents matter only on the computer with the server; the app has buttons to install and to sign in, from the phone too; without a ready agent the
-app isn't locked, but the chat says so in place of the message field. **The server's part is done; the app's waits for the user's choice of the drafts** (`tools/agent-setup-drafts`, `draft.sh`).
+app isn't locked, but the chat says so in place of the message field. The user approved the drafts (`tools/agent-setup-drafts`) on Dec 25: at the first launch
+"Which subscription do you have?", not the agents' names; in the settings the list by agents with buttons; in the chat a card in place of the field; Claude and Antigravity signed in only on the computer itself.
+
+## The app (`Views/AgentSetup.swift`)
+
+- Shown with a server of API 5 (`setsUpAgents`); with an older one the commands for the terminal, as before. `AppVersion.server` stays 3: nobody is told to update the computer for this.
+- `ConnectAgent` is the one sheet for all: it installs if the agent isn't there, goes on to the sign-in by itself (the press on the button was the consent), and ends with "connected". Swiped away it goes on on the computer; Cancel stops it.
+  It asks `GET /api/agents/setup` every 1.5 s while open; that answers with the agents too. From a phone, for Claude and Antigravity: "press Sign in in Hegemon there", or the command; every 16 s it has the agents asked, so it notices a sign-in made there.
+- The sheet hangs on the screen (`connects`), never on the card with the button: the card goes once the agent is ready and would take the sheet along.
+- `PickSubscription`: the first launch while no agent is ready, then the list by agents; the same from the chat's card when there's none.
+- `NoAgentCard`: in place of the field when the chat's agent is absent, signed out, without a subscription or closed, and the computer has said so (`cannotWork`); never while an answer goes. Under it the other agents that can take over (`ContinueOn`).
+  In a chat not begun it's seen only when no agent is ready or a missing one is picked: else the chat starts on a ready one.
+- After the sign-in, here or in a terminal, the open chat calls `POST /api/chats/<id>/goon`: the server sends the last message again, or "Go on." if the answer had begun (`goOnAfterSignIn`; the chat says "After signing in"). Twice does no harm.
+- The lost login is said shortly, "Claude is signed out", in the chat and on the task, whose page has "Sign in". `Engine(signedOut:)` knows it by the server's words (`claudeSignedOut` and the like): change them together.
 
 ## The server (`backend/agent_setup.go`)
 
@@ -12,7 +25,8 @@ app isn't locked, but the chat says so in place of the message field. **The serv
   Antigravity's scripts add their folder to `~/.zprofile` or `~/.zshrc` themselves.
 - **Signing in**: the agent's own program does it, no token is read. Codex: `codex login --device-auth`, a link and a code to type there. OpenCode: its server's `/api/integration/opencode/connect/oauth`, the same; for a second after its start it
   answers 500 (asked again). On this Mac: `codex login`, `claude auth login`, `agy login` open the browser and hear from it themselves.
-- After a sign-in through the app the tasks that stopped for want of it go on (`goOnSignedIn`). After one in a terminal they don't: the person starts them.
+- After a sign-in, through the app or in a terminal, the tasks that stopped for want of it go on (`goOnSignedIn`, when a check finds the agent ready that was signed out).
+- Claude Code's "Login expired · Please run /login" came as an answer of its own too: taken out of the chat, the error says it.
 - Claude's lost login in a task: before, tried again four times, five minutes apart, each task after the other, then failed with Claude's own words. Now said at once, as with the others, and its other tasks wait (`canRun`).
 - The server's own restart waits for a setup, as for other work.
 
@@ -24,12 +38,8 @@ credentials in other programs, and don't name the code either. Starting the prog
 (both take it without a terminal; a wrong code ends the program, and a new link is needed).
 OpenAI's app-server page says that signing in through the app-server isn't meant for commercial or hosted services: hence the command, not `account/login/start`.
 
-## What happens without an agent (from the code, Dec 25; not looked at in the app)
-
-- None installed: a first message is refused with "… isn't installed …, look at Agents in the settings". Installed but signed out: the chat starts, and the error is under the message, with a command for the terminal.
-- One ready, the chosen one not: the chat starts on the ready one and says so (`start_model.go`), never on Antigravity unless it's alone.
-
 ## Trying it
 
 `go test -run 'TestSetup|TestClaudeSignedOut' .` has stand-ins. `TestSetupLive` (its command is above it) runs the real installers in an empty `HOME`, and begins Codex's and OpenCode's sign-in. Before anything that may sign in: `sandbox-exec` with
 `/usr/bin/open` and `lsopen` denied, or a browser opens in the user's face. **Not tried: any sign-in to its end**, that takes the user; the browser opened by the server that launchd runs; Linux (it builds).
+The app: `tools/stage-agents.sh` and the UI test `ConnectAgents` (`docs/testing.md`).

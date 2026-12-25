@@ -35,9 +35,10 @@ const (
 	frameClose = 3
 )
 
-// What this server can do, one number for the app to compare (ios: Versions.swift): 3, a repeated request is recognised (repeat.go).
+// What this server can do, one number for the app to compare (ios: Versions.swift): 3, a repeated request is recognised (repeat.go);
+// 4, folders are connected (places.go); 5, agents are installed and signed in to (agent_setup.go).
 // Raise it when the app is to say "Update the computer" to those with an older one.
-const apiVersion = 4
+const apiVersion = 5
 
 // The same number of the app's, said in its hello (0: from before Dec 25): below appWanted it doesn't show all there is here and says
 // "Update the app"; below oldestApp it can't work with this server and isn't let in.

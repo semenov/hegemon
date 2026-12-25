@@ -75,8 +75,10 @@ private struct NextButton: ButtonStyle {
 private struct AgentsPage: View {
     @Environment(AppStore.self) private var store
 
+    @State private var connecting: Engine?
+
     var body: some View {
-        let ready = store.agentList.contains { $0.state == .ready }
+        let ready = store.anyAgentReady
         LaunchPage(width: 620) {
             #if targetEnvironment(macCatalyst)
             if FirstLaunch.shared.noGit {
@@ -87,7 +89,8 @@ private struct AgentsPage: View {
                     .background(Theme.surface, in: .rect(cornerRadius: 18, style: .continuous))
             }
             #endif
-            AgentsList()
+            // Nothing works yet: by what one pays for, not by the agents' names (the user, Dec 25).
+            if store.setsUpAgents && !ready { PickSubscription(chosen: $connecting) } else { AgentsList() }
             #if targetEnvironment(macCatalyst)
             VoiceProgress()
             #endif
@@ -98,6 +101,7 @@ private struct AgentsPage: View {
             .accessibilityIdentifier("launch.done")
         }
         .task { await FirstLaunch.shared.look(store) }
+        .connects($connecting, store)
     }
 }
 

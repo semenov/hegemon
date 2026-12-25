@@ -1,7 +1,7 @@
 # What's tried in the virtual Mac (tools/vm.sh test [part ...]; docs/vm.md). Each part gets a new machine:
 #   terminal  the one command in Terminal: the email, the QR code read from its screen by "a phone" (this folder's simulator); the server
 #             killed and the Mac restarted; an update, one that's bad and is taken back; removing, with the chats kept and without
-#   app       the Mac app from nothing: "On this Mac", the email, the agents; macOS's question about Documents, and that an update
+#   app       the Mac app from nothing: "On this Mac", the email, the agents (the real Claude Code installed, its sign-in begun); macOS's question about Documents, and that an update
 #             doesn't bring it back; the app quit and opened; "This Mac" in the settings, Remove
 #   other     the Mac app as a screen for another computer (a server on this Mac), by digits; then a phone to the virtual Mac by digits,
 #             the devices, one taken off and connected again
@@ -182,6 +182,15 @@ part_app() {
   is "the app says so" screen click Next 20
   is "the agents' page, with a word about git" screen wait "no git on this Mac" 20
   shot agents
+  # The real Claude Code by its own installer, and its own sign-in as far as its page: nobody signs in.
+  screen click "Claude Code, Anthropic" 5
+  is "Claude is installed from the page and its sign-in begins" screen wait "Signing in to Claude" 180
+  is "the browser opens on the agent's own page" soon 60 into 'pgrep -x Safari'
+  sleep 5; shot signin-page
+  into 'pkill -x Safari; open -a Hegemon'
+  is "the app waits, and can be told to stop" screen click Cancel 20
+  is "back to the subscriptions" screen wait "left to sign in" 20
+  shot signin-off
   past_agents Later
   is "then the list" screen wait "No chats yet" 15
   shot list

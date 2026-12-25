@@ -58,6 +58,7 @@ struct TaskCard: View {
     /// What matters now: the question, what came of it, what Claude is at, or the task's own text.
     private var detail: String? {
         if let found { return MD.plain(found) }
+        if let e = Engine(signedOut: task.skipped) { return e.signedOutWords }
         if let why = task.skippedWords {
             return MD.plain(task.failed == true ? why : QuickReplies.question(why)?.question ?? why)
         }

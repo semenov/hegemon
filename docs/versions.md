@@ -41,3 +41,5 @@ Since API 3 `backend/repeat.go` does it once and gives the first one's answer to
 `Versions` (UI test) beside `tools/versions.sh <dir> <port> <sim>`: `<dir>` has `relayd` and any version's `hegemon`; it loses the answer to one change on the way and breaks the connection. The released 0.1.0:
 `curl -fsSL https://hegemon.semenov.ai/dl/0.1.0/hegemon-darwin-arm64.gz | gunzip`, with `TOWER_OLD=1`. An app from before: `git archive <commit>` into a folder, build there. In `serve.log` the change is once, then "came again: the same answer".
 A release build has to compile: `xcodebuild -configuration Release` now and then; `Log.probe` does nothing in it.
+
+API 5 (Dec 25; 4 is folders, `docs/places.md`): the computer installs agents and signs in to them (`docs/agent-setup.md`). The app hides those buttons with an older one and doesn't ask to update, so `AppVersion.server` is still 3.

@@ -315,11 +315,14 @@ struct TurnFooter: View {
     /// The answer's text as Markdown, read when the copy button is pressed.
     let copy: () -> String
     @State private var copied = false
+    @Environment(AppStore.self) private var store: AppStore?
+    /// Broken off for want of a sign-in to this one: short, since the button is under the chat.
+    private var signedOut: Engine? { store?.setsUpAgents == true ? Engine(signedOut: item.error) : nil }
 
     var body: some View {
         if let e = item.error, !e.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
-                Label(ServerText.show(e), systemImage: "exclamationmark.triangle").font(.ui(13)).foregroundStyle(Theme.red)
+                Label(signedOut?.signedOutWords ?? ServerText.show(e), systemImage: "exclamationmark.triangle").font(.ui(13)).foregroundStyle(Theme.red)
                 if let until = item.until { // a limit
                     TimelineView(.everyMinute) { t in
                         Text(Self.back(Date(timeIntervalSince1970: until), now: t.date))

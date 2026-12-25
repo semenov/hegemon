@@ -14,12 +14,14 @@ struct AmberButton: ButtonStyle {
 }
 
 struct QuietButton: ButtonStyle {
+    var ground = Theme.raised
+    var ink = Theme.text
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.ui(16, .semibold))
-            .foregroundStyle(Theme.text)
+            .foregroundStyle(ink)
             .padding(.vertical, 12)
-            .background(Theme.raised, in: .rect(cornerRadius: 12, style: .continuous))
+            .background(ground, in: .rect(cornerRadius: 12, style: .continuous))
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(.snappy(duration: 0.15), value: configuration.isPressed)
     }

@@ -34,7 +34,7 @@ later Android). A Mac can be both at once.
 - **Only Linux**: a command installs Hegemon, asks for the email, then prints a code for the phone or for the app on a Mac. A Mac that is only the
   screen runs no agents itself.
 - **Lost the phone**: the new one is tied by a code, the old one removed in the list of devices.
-- **Once a computer is connected**: the app shows which agents are there and helps to install one and sign in (at least one is needed), then the
+- **Once a computer is connected**: the app shows which agents are there and helps to install one and sign in (at least one is needed; built Dec 25, `docs/agent-setup.md`), then the
   folder of projects, then the first project and chat.
 - To begin with the Mac in one installation, ~~the server has to be inside the Mac app~~ the app runs the terminal's command itself (the user, Dec 24; `docs/release.md`).
 
@@ -186,7 +186,7 @@ on a machine, why it's so, what was checked. Left:
 **Step 2, after the first friend**, by what they stumble on: one Mac app with the server inside, which updates itself; dictation's model by a button, languages other than Russian; "Report a problem"; the contract written down;
 "Mac" out of the old texts; several computers in one app; TestFlight.
 
-**Step 3**: Linux (~~systemd~~, signing the agents in from the phone), then Android from the contract, with Google's notifications.
+**Step 3**: Linux (~~systemd~~, ~~signing the agents in from the phone~~: Codex and OpenCode, the others by a command), then Android from the contract, with Google's notifications.
 
 The order inside step 1 is a proposal.
 

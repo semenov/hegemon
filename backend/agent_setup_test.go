@@ -239,8 +239,12 @@ func TestClaudeSignedOutInTask(t *testing.T) {
 		a, b := r.c.todos[r.c.todoAt("A")], r.c.todos[r.c.todoAt("B")]
 		return a.Failed && a.Skipped == claudeTaskSignedOut && !b.Running && !b.Failed
 	})
-	claudeNoLogin.Store(false)
-	goOnSignedIn(agentClaude)
+	// Signed in, in a terminal: the next check finds it.
+	was := agentChecks
+	agentChecks = []agentCheck{{agentClaude, func() (agentInfo, error) { claudeNoLogin.Store(false); return agentInfo{State: agentReady}, nil }}}
+	defer func() { agentChecks = was }()
+	setAgent(agentInfo{ID: agentClaude, State: agentReady})
+	checkAnew(agentClaude)
 	waitFor(t, "a task goes on", func() bool {
 		r.c.mu.Lock()
 		defer r.c.mu.Unlock()

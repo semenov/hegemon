@@ -87,6 +87,7 @@ struct RootView: View {
             if UserDefaults.standard.bool(forKey: "demoCode") { Log.add("pair code: \(PairCode.selfCheck ? "same as the server's" : "APART from the server's")") }
             if let s = UserDefaults.standard.string(forKey: "pairLink"), let l = PairLink(s), store.mac?.id != l.macID {
                 try? await store.pair(l)
+                if UserDefaults.standard.string(forKey: "demoLaunch") == "agents" { FirstLaunch.shared.tied() } // as after a code typed at the first launch
             }
             if let id = UserDefaults.standard.string(forKey: "openChat") {
                 path = [id.hasPrefix("draft:") ? .draft(String(id.dropFirst(6))) : .chat(id)]
@@ -1195,6 +1196,8 @@ struct DraftChatView: View {
     @State private var error: String?
     @State private var about = false
     @State private var connecting = false
+    @State private var signing: Engine?
+    @State private var picking = false
 
     /// The draft of a new project that isn't named yet: the Mac names it after the first message (names.go).
     static let fresh = "*new"
@@ -1246,9 +1249,17 @@ struct DraftChatView: View {
         .contentShape(Rectangle())
         .onTapGesture { hideKeyboard() }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            Composer(project: isPlanning ? Self.planning : name, busy: false, autofocus: autofocus, onSend: { text, images, files, secrets in
-                start(text, images, files, secrets)
-            }, model: ComposerModel(pick: pick, label: Models.label((model, nil), list: store.models)) { picked = $0 })
+            Group {
+                if store.cannotWork(Engine(model)) {
+                    NoAgentCard(engine: Engine(model), others: ContinueOn(moves: store.moves(from: Engine(model)), from: .init(agent: agent, model: ""), lines: [],
+                                                                          title: tr("Or begin with", "Или начать на"), asks: false) { picked = ModelPick($0.model) },
+                                connecting: $signing, picking: $picking)
+                } else {
+                    Composer(project: isPlanning ? Self.planning : name, busy: false, autofocus: autofocus, onSend: { text, images, files, secrets in
+                        start(text, images, files, secrets)
+                    }, model: ComposerModel(pick: pick, label: Models.label((model, nil), list: store.models)) { picked = $0 })
+                }
+            }
             .disabled(sending)
             .readable()
             #if targetEnvironment(macCatalyst)
@@ -1270,6 +1281,8 @@ struct DraftChatView: View {
             guard !path.isEmpty else { return }
             path = path.dropLast() + [store.projects.first { $0.name == c.name }?.chat.map { .chat($0) } ?? .draft(c.name)]
         }
+        .connects($signing, store)
+        .sheet(isPresented: $picking) { PickSubscriptionSheet().environment(store) }
         .sheet(isPresented: $about) {
             ProjectSheet(name: name) { route in
                 about = false
@@ -1284,7 +1297,7 @@ struct DraftChatView: View {
 
     /// What the user should know of the model it starts on: that it isn't the one they chose, and what Google does.
     @ViewBuilder private var aboutStart: some View {
-        if picked == nil, let on = store.startsOn, let why = on.why {
+        if picked == nil, let on = store.startsOn, let why = on.why, !store.cannotWork(Engine(model)) { // the card says it then
             // With nobody ready it's still on the chosen one, whose own words will come in the chat.
             let other = on.model != store.settings?.model
             let name = Engine(on.model) == Engine(store.settings?.model ?? "") ? Models.label((on.model, nil), list: store.models) : Engine(on.model).name

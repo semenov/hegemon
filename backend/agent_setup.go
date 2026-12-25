@@ -335,11 +335,8 @@ func (s *agentSetup) signIn(ctx context.Context, here bool) error {
 		cxNoLogin.Store(true) // so that a server that runs with the old login isn't asked
 	}
 	checkAnew(s.Agent)
-	switch stateOf(s.Agent) {
-	case agentOut:
+	if stateOf(s.Agent) == agentOut {
 		return agentSetupError{errSetupStill, ""}
-	case agentReady:
-		goOnSignedIn(s.Agent)
 	}
 	return nil
 }

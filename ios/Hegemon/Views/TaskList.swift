@@ -336,6 +336,7 @@ private struct TaskDetails: View {
     @State private var sending = false
     /// The panel of who does it.
     @State private var choosing = false
+    @State private var connecting: Engine?
     /// Why there's nothing to show.
     @State private var missing: String?
 
@@ -566,6 +567,7 @@ private struct TaskDetails: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .connects($connecting, chat.store)
         .sheet(isPresented: $choosing) {
             ModelSheet(store: store, now: byChat && t.chosen != true ? nil : pick, asChat: byChat ? chat.meta.engine.name + " · " + store.models.named(chat.pick) : nil, startsAt: t.engine) { p in
                 run { await chat.setTodoModel(id, p.map { $0.model.isEmpty ? "default" : $0.model } ?? "chat", p?.effort ?? "") }
@@ -687,12 +689,17 @@ private struct TaskDetails: View {
 
     /// One that needs the user, or is done: what Claude says, and the field to answer or add.
     @ViewBuilder private func worked(_ t: Todo) -> some View {
-        let words = t.skippedWords ?? t.result ?? ""
+        let out = chat.store?.setsUpAgents == true ? Engine(signedOut: t.skipped) : nil
+        let words = out.map { tr("\($0.signedOutWords). Once you sign in, the task goes on by itself.", "\($0.signedOutWords). После входа задача продолжится сама.") } ?? t.skippedWords ?? t.result ?? ""
         let parts = QuickReplies.question(words)
         VStack(alignment: .leading, spacing: 12) {
             if t.status == .done || t.failed == true || parts == nil {
                 MarkdownView(text: words)
-                if t.failed == true, !apart { goOnButton(t) }
+                if let out, chat.store?.agent(out).state != .ready {
+                    Button { hideKeyboard(); connecting = out } label: { Text(tr("Sign in", "Войти")).frame(maxWidth: .infinity) }
+                        .buttonStyle(AmberButton())
+                        .accessibilityIdentifier("task.signin")
+                } else if t.failed == true, !apart { goOnButton(t) }
             } else if let p = parts {
                 // The question first, what led to it under it: at the end of a long report nobody saw it (the user, Dec 24).
                 QuestionBlock(question: p.question, replies: t.replies ?? []) { reply($0) }

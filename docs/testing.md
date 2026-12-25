@@ -225,6 +225,10 @@ Not with `-composerDrafts "{}"`: an argument stands over what's saved, so no dra
 `FieldKeys` (task numbers colored in the composer) wants `stage-tasks.py`, then `tools/stage-task-links.py`; `testDictated` also `TOWER_WAVS`.
 `DictationPanel` takes `TOWER_WAV`, one file of 25 s or more (`huge.wav` will do), not `TOWER_WAVS`: without it all three tests fail. Two
 simulators can run tests at once from one build: `build-for-testing`, then a `test-without-building` for each with its own `-resultBundlePath`.
+`ConnectAgents` (UI): agents installed and signed in from the app, with `tools/stage-agents.sh <dir> "claude codex"` (stand-ins, `agent-mock.py`, signed in by a file) for `testFirst`, `testTask`, `testChat` in that order, and `""` for
+`testInstall` (Codex's real installer and a real code, nobody signs in; into the stage's own HOME) and `testDraft`. `TOWER_STAGE=<dir>`, pictures in its `shots`; `TOWER_LINK` for the first of each, with the app just removed; `TOWER_OPEN` (`draft:hegemon`,
+or the stage's chat `aaaaaaaa-1111-4222-8333-444444444444` for `testChat`), `TOWER_RU=1`. `-demoLaunch agents` with `-pairLink`: the first launch's page of agents.
+
 `DefaultAgent` (UI; hgm-ez4vnk): `testPick` goes through the agents in the settings' "Agent and model" and puts Claude back, wants all four staged (`TOWER_AGENTS=staged`, the real `models.json`, `codex-models` and
 the like copied); `testLook` shoots New and the settings in a staged state (Codex picked and signed out, no Claude), `TOWER_NAME` names the pictures; `testPaid` goes through a paid chat's tasks (`TOWER_TASKS`).
 Tasks for money without money: `docs/engines.md`, "OpenRouter, trying it".

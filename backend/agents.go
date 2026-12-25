@@ -145,12 +145,15 @@ func askAgent(i int, least time.Duration) {
 	if recent {
 		return
 	}
-	before := mustJSON(currentAgents())
+	before, was := mustJSON(currentAgents()), stateOf(c.id)
 	if a, err := c.check(); err != nil {
 		log.Printf("%s: %v", c.id, err)
 	} else {
 		a.ID = c.id
 		setAgent(a)
+		if was == agentOut && stateOf(c.id) == agentReady { // in a terminal too: the task's page says it goes on by itself
+			goOnSignedIn(c.id)
+		}
 	}
 	if string(before) != string(mustJSON(currentAgents())) { // a turn's finding, cleared by the check
 		listChanged()

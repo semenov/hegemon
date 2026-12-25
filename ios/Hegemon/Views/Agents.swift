@@ -301,6 +301,8 @@ struct AgentsList: View {
     @Environment(AppStore.self) private var store
     @Environment(\.scenePhase) private var phase
     @State private var asking = false
+    /// Here and not on its card: that one moves to the others' once it's installed, and would take the sheet away.
+    @State private var connecting: Engine?
 
     var body: some View {
         let all = store.agentList
@@ -324,16 +326,17 @@ struct AgentsList: View {
                  : tr("They do the work on \(store.mac?.name ?? "your Mac").", "Они работают на \(store.mac?.name ?? "вашем Маке")."))
                 .font(.ui(14)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
                 .padding(.bottom, 4)
-            ForEach(here) { AgentCard(agent: $0) }
+            ForEach(here) { AgentCard(agent: $0) { connecting = $0 } }
             if !absent.isEmpty {
                 if !here.isEmpty {
                     Text(tr("Can be added", "Можно добавить")).font(.ui(13.5, .medium)).foregroundStyle(Theme.muted)
                         .padding(.leading, 16).padding(.top, 8)
                 }
-                ForEach(absent) { AgentCard(agent: $0) }
+                ForEach(absent) { AgentCard(agent: $0) { connecting = $0 } }
             }
         }
         .onChange(of: phase, initial: true) { if phase == .active { ask() } }
+        .connects($connecting, store)
     }
 
     private func ask() {
@@ -349,6 +352,7 @@ struct AgentsList: View {
 private struct AgentCard: View {
     @Environment(AppStore.self) private var store
     let agent: Agent
+    let connect: (Engine) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -362,21 +366,27 @@ private struct AgentCard: View {
             }
             switch agent.state {
             case .ready: limits
+            case .signedOut where store.setsUpAgents: go(tr("Sign in", "Войти"))
             case .signedOut:
                 step(linux ? tr("Sign in: run this in a terminal on the computer.", "Войдите: выполните это в терминале на компьютере.")
-                     : tr("Sign in: run this in Terminal on the Mac.", "Войдите: выполните это в Терминале на Маке."), signIn)
+                     : tr("Sign in: run this in Terminal on the Mac.", "Войдите: выполните это в Терминале на Маке."), agent.engine.signInCommand)
                 if linux { note(signInHow) }
                 if agent.engine == .openCode { key }
+            case .noPlan where store.setsUpAgents: go(tr("What to do", "Что сделать"))
             case .noPlan:
                 note(tr("Signed in, but without the OpenCode Go subscription, which Hegemon works through.", "Вход есть, но нет подписки OpenCode Go, через которую работает Hegemon."))
                 key
             case .closed:
                 note(tr("Google has closed Antigravity to this account. Its words are in the chat where it happened.", "Google закрыл этому аккаунту доступ к Antigravity. Его слова есть в том чате, где это случилось."))
+            case .absent where store.setsUpAgents:
+                note(about)
+                if agent.engine == .antigravity { note(Engine.googleKeeps) }
+                go(tr("Install", "Установить"))
             case .absent:
                 note(about)
                 step(linux ? tr("Install: run this in a terminal on the computer.", "Установите: выполните это в терминале на компьютере.")
-                     : tr("Install: run this in Terminal on the Mac.", "Установите: выполните это в Терминале на Маке."), install.0)
-                Link(destination: install.1) {
+                     : tr("Install: run this in Terminal on the Mac.", "Установите: выполните это в Терминале на Маке."), agent.engine.install.0)
+                Link(destination: agent.engine.install.1) {
                     Text(tr("How to install", "Как установить")).font(.ui(14, .medium)).foregroundStyle(Theme.link)
                 }
                 if agent.engine == .antigravity { note(Engine.googleKeeps) }
@@ -393,6 +403,13 @@ private struct AgentCard: View {
         .background(Theme.raised, in: .rect(cornerRadius: 18, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("agent." + agent.engine.name)
+    }
+
+    /// The computer does the rest (AgentSetup.swift).
+    private func go(_ s: String) -> some View {
+        Button { Haptics.tap(); connect(agent.engine) } label: { Text(s).frame(maxWidth: .infinity) }
+            .buttonStyle(QuietButton(ground: Theme.accent.opacity(0.14), ink: Theme.accent))
+            .accessibilityIdentifier("agent.go." + agent.engine.name)
     }
 
     private var word: (String, Color) {
@@ -449,23 +466,13 @@ private struct AgentCard: View {
     }
 
     private var key: some View {
-        note(trc("Or without the subscription, from an OpenRouter balance: put its key into the file .openrouter_token in your home folder on the Mac.",
-                "Или без подписки, с баланса OpenRouter: положите его ключ в файл .openrouter_token в домашней папке на Маке."))
+        note(Engine.openRouterKey)
     }
 
     private func step(_ s: String, _ command: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             note(s)
             CommandBox(command: command)
-        }
-    }
-
-    private var signIn: String {
-        switch agent.engine {
-        case .claude: "claude auth login"
-        case .codex: linux ? "codex login --device-auth" : "codex login"
-        case .openCode: linux ? "opencode auth login opencode" : "opencode auth login"
-        case .antigravity: linux ? "agy login --no-browser" : "agy"
         }
     }
 
@@ -489,14 +496,30 @@ private struct AgentCard: View {
         case .antigravity: tr("Google's agent, with a Google account.", "Агент Google, с аккаунтом Google.")
         }
     }
+}
+
+extension Engine {
+    @MainActor var signInCommand: String {
+        switch self {
+        case .claude: "claude auth login"
+        case .codex: Computer.shared.linux ? "codex login --device-auth" : "codex login"
+        case .openCode: Computer.shared.linux ? "opencode auth login opencode" : "opencode auth login"
+        case .antigravity: Computer.shared.linux ? "agy login --no-browser" : "agy"
+        }
+    }
 
     /// From their own pages, Dec 24.
-    private var install: (String, URL) {
-        switch agent.engine {
+    var install: (String, URL) {
+        switch self {
         case .claude: ("curl -fsSL https://claude.ai/install.sh | bash", URL(string: "https://code.claude.com/docs/en/setup")!)
         case .codex: ("curl -fsSL https://chatgpt.com/codex/install.sh | sh", URL(string: "https://learn.chatgpt.com/docs/codex/cli")!)
         case .openCode: ("curl -fsSL https://opencode.ai/v2/install | bash", URL(string: "https://opencode.ai/docs/")!)
         case .antigravity: ("curl -fsSL https://antigravity.google/cli/install.sh | bash", URL(string: "https://antigravity.google/download")!)
         }
+    }
+
+    static var openRouterKey: String {
+        trc("Without the subscription it works from an OpenRouter balance: put its key into the file .openrouter_token in your home folder on the Mac.",
+            "Без подписки он работает с баланса OpenRouter: положите его ключ в файл .openrouter_token в домашней папке на Маке.")
     }
 }

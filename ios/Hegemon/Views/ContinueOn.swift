@@ -16,18 +16,21 @@ struct ContinueOn: View {
     /// Who has it now, and what the next one gets, for the question.
     let from: SwitchAsk.Side
     let lines: [SwitchAsk.Line]
+    var title = tr("Go on from here with", "Продолжить отсюда на")
+    /// Off where nothing has been said yet, and Google's word is on the screen anyway.
+    var asks = true
     let go: (Move) -> Void
     @State private var asking: SwitchAsk?
 
     var body: some View {
         if !moves.isEmpty {
             VStack(alignment: .leading, spacing: 9) {
-                Text(tr("Go on from here with", "Продолжить отсюда на")).font(.ui(13.5)).foregroundStyle(Theme.muted)
+                Text(title).font(.ui(13.5)).foregroundStyle(Theme.muted)
                 FlowLayout(spacing: 8) {
                     ForEach(moves) { m in
                         Button {
                             Haptics.tap()
-                            if m.on == .antigravity { asking = ask(m) } else { go(m) }
+                            if asks, m.on == .antigravity { asking = ask(m) } else { go(m) }
                         } label: {
                             HStack(spacing: 6) {
                                 Text(m.on.name).font(.ui(15, .semibold)).foregroundStyle(Theme.text)
@@ -65,4 +68,13 @@ extension ChatModel {
         guard box.item.limit == true, !state.busy, let last = boxes.last(where: { !["notice", "task"].contains($0.item.kind) }) else { return false }
         return last === box
     }
+
+    /// The chat's last answer broke off since its agent was signed out.
+    var brokeOffSignedOut: Bool {
+        guard !state.busy, let last = boxes.last(where: { !["notice", "task"].contains($0.item.kind) }), last.item.kind == "turn" else { return false }
+        return Engine(signedOut: last.item.error) != nil
+    }
+
+    /// Takes that up again. The computer sees by itself whether there's something to take up, so twice does no harm.
+    func goOn() { Task { [store, id] in _ = try? await store?.call("POST", "/api/chats/\(id)/goon") } }
 }
