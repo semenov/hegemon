@@ -3,12 +3,19 @@ package main
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 // The names people say, over a list like the real one.
 func pickModels(t *testing.T) {
 	effortModels(t)
 	withGo(t, 0, 0, 0)
+	pickLists(t)
+}
+
+func pickLists(t *testing.T) {
+	claude, codex := modelsList, cxModelsList
+	t.Cleanup(func() { modelsList, cxModelsList = claude, codex })
 	all := levelsOf([]string{"low", "medium", "high", "xhigh", "max"})
 	m := func(value, resolved, name, engine string, ls []level) modelInfo {
 		return modelInfo{Value: value, Resolved: resolved, Name: name, Engine: engine, Levels: ls, Level: "medium"}
@@ -205,5 +212,26 @@ func TestWhoFlags(t *testing.T) {
 		if ownCommand(s) {
 			t.Error(s)
 		}
+	}
+}
+
+// One under way goes over to the model named in the chat, in its own session.
+func TestModelOfRunningTask(t *testing.T) {
+	codexLimit(t, 1, time.Now().Add(time.Hour)) // Codex isn't started here
+	r := newAutoRig(t)
+	pickLists(t)
+	r.add("a")
+	r.c.autoStep()
+	room := r.at()
+	r.line(`{"type":"assistant","message":{"id":"m1","content":[{"type":"text","text":"Half of it is there"}]}}`)
+	r.c.mu.Lock()
+	key := r.c.todos[0].Key
+	r.c.mu.Unlock()
+	r.c.autoMu.Lock() // nor by the queue
+	defer r.c.autoMu.Unlock()
+	out, err := r.c.chatCommand(localRequest{Cmd: "task", To: "model", Key: key, Model: "astra", Effort: "low"})
+	if m := r.meta(room); err != nil || !strings.Contains(out, "GPT-6.3 Astra · Low, Codex. Tell the user: its limit is used up") || !strings.Contains(out, "It's being done") ||
+		m.Model != "cx:gpt-6.3-astra" || m.Effort != "low" || !strings.Contains(m.Handoff, "Half of it") {
+		t.Errorf("%q %v %+v", out, err, m)
 	}
 }
