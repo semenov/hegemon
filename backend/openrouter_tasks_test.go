@@ -139,8 +139,8 @@ func TestWhoDoesIt(t *testing.T) {
 }
 
 // Tasks of a chat on a paid model, with the real OpenCode and a stand-in for OpenRouter, so nothing is spent:
-// TOWER_OPENROUTER_TASKS=1 go test -run TestOpenRouterTask (10 s)
-func TestOpenRouterTask(t *testing.T) {
+// openrouterRig is a chat on the real `opencode` with a stand-in for OpenRouter; reqs is all that it was asked.
+func openrouterRig(t *testing.T, port string) (c *Chat, reqs string, credits func(string)) {
 	if os.Getenv("TOWER_OPENROUTER_TASKS") == "" {
 		t.Skip("TOWER_OPENROUTER_TASKS=1 runs it")
 	}
@@ -151,8 +151,8 @@ func TestOpenRouterTask(t *testing.T) {
 	for _, d := range []string{"DATA", "CONFIG", "STATE", "CACHE"} { // not the user's OpenCode: no login there
 		t.Setenv("XDG_"+d+"_HOME", filepath.Join(home, d))
 	}
-	reqs, port := filepath.Join(home, "requests.jsonl"), "8796"
-	credits := func(s string) { os.WriteFile(reqs+".credits", []byte(s), 0o600) }
+	reqs = filepath.Join(home, "requests.jsonl")
+	credits = func(s string) { os.WriteFile(reqs+".credits", []byte(s), 0o600) }
 	credits("10")
 	mock := exec.Command("python3", "-u", "../tools/openrouter-mock.py", port, reqs)
 	if err := mock.Start(); err != nil {
@@ -172,9 +172,8 @@ func TestOpenRouterTask(t *testing.T) {
 	cfg.ProjectsDir = home
 	t.Cleanup(func() { cfg = was; orHalt("") })
 	go serveLocal(socketPath())
-	const model = "or:~deepseek/deepseek-flash-latest"
-	c := testChat(t, newUUID())
-	c.meta.Project, c.meta.Model, c.meta.Engine = "p", model, engineOpenCode
+	c = testChat(t, newUUID())
+	c.meta.Project, c.meta.Model, c.meta.Engine = "p", standInModel, engineOpenCode
 	chatsMu.Lock()
 	chats[c.meta.ID] = c
 	chatsMu.Unlock()
@@ -193,7 +192,20 @@ func TestOpenRouterTask(t *testing.T) {
 		waitFor(t, "the models", func() bool { ms, _ := s.models(); return len(ms) > 0 })
 	}
 	refreshBalance()
+	return c, reqs, credits
+}
 
+const standInModel = "or:~deepseek/deepseek-flash-latest"
+
+// TOWER_OPENROUTER_TASKS=1 go test -run TestOpenCodeRestarts
+func TestOpenCodeRestarts(t *testing.T) {
+	c, reqs, _ := openrouterRig(t, "8794")
+	(&autoRig{t: t, c: c}).agentRestarts(reqs, standInModel, false) // the stand-in asks no questions
+}
+
+// TOWER_OPENROUTER_TASKS=1 go test -run TestOpenRouterTask (10 s)
+func TestOpenRouterTask(t *testing.T) {
+	c, _, credits := openrouterRig(t, "8796")
 	add := func(title, script string) string {
 		c.mu.Lock()
 		defer c.mu.Unlock()
@@ -226,7 +238,7 @@ func TestOpenRouterTask(t *testing.T) {
 
 	x := over(add("Paid", `[{"cmd":"hegemon task step 'Half way'"},{"cmd":"echo x > a.txt"},`+done+`]`))
 	// Four answers and the gate for the one command that isn't ours, a cent each.
-	if x.Result != "All right" || x.Model != model || x.Cost < 0.0499 || x.Cost > 0.0501 {
+	if x.Result != "All right" || x.Model != standInModel || x.Cost < 0.0499 || x.Cost > 0.0501 {
 		t.Errorf("%q on %q for $%.4f", x.Result, x.Model, x.Cost)
 	}
 

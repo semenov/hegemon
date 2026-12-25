@@ -25,7 +25,7 @@ Not for every new field: a nudge that's always there isn't read. Raise `AppVersi
 Settings: the app's version under App; the computer's under the computer, and there the note with the command (`UpdateComputerNote`). A mint dot on the gear when either is to be updated.
 In place of what an old server doesn't have: the settings, an agent's card, devices, email, history. Any call it doesn't know ("no such call") becomes `StoreError.oldComputer`, in one place (`AppStore.call`).
 The list of devices names those whose app is old. The command depends on the server (`Update.computerHow`): released, `~/.local/bin/hegemon update`; from the sources, `git pull && make install`; `ready` (a new version is there and
-waits until nothing is at work): nothing to do; `newer`, `newer_why`: it couldn't install itself, and why.
+the server goes over to it within ten minutes): nothing to do; `newer`, `newer_why`: it couldn't install itself, and why.
 
 ## A request sent twice
 

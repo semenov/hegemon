@@ -500,7 +500,7 @@ func (c *Chat) startNext() bool {
 	}
 	id, held := "", (*Hold)(nil)
 	for _, aside := range []bool{true, false} {
-		if id = c.startable(aside); id != "" && hold.holds(c.todos[c.todoAt(id)]) {
+		if id = c.startable(aside); id != "" && hold != nil && !c.todos[c.todoAt(id)].asked() {
 			id, held = "", hold
 		}
 		if id != "" {

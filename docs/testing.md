@@ -205,11 +205,6 @@ looks at first); `testOlder` (`TOWER_OLD=1`) a server from before it (`git archi
 and `TOWER_WAVS`, a folder with `short.wav`, `long.wav`, `huge.wav` (what they need is in the test). `-composerDrafts "{}"` starts the app with no unsent
 text.
 `PictureThenWords` (the mic and Send with only a picture) wants the same as `DictationStop`, but `short.wav` and `quiet.wav` (8 s of silence), and `TOWER_CHAT` a chat at rest; run `testSend` last, on its own.
-`HeldTasks` (the queue waits for the restart, docs/restart.md) wants a scratch server with `TOWER_SELF_RESTART=1`, built from a copy of `backend` with
-`updateDrain` 20 s; `stage-tasks.py`, the sleeping `claude`, hgm-uuzmj6 with `"go": true`, both chats' `auto` `{}` (meds: `{"paused":true}`), and a new
-task in meds (`"auto": true`, not `readonly`, made before the start). Once it runs, move another build (any constant changed) over the binary and wait
-40 s: the test turns meds' Auto on and has 10 min. To see the restart after it: `hegemon task done` in each room, then kill its `sleep`
-(children of the server: macOS hides their environment); the server stops in seconds and has to be started again by hand.
 
 A move of code that must change nothing (ChatView's split, Dec 24): build the old commit apart (`git archive <commit> ios backend/russian.json`, the
 `ios/*.xcconfig` copied, `xcodegen generate`), then the same chat in both apps: `simctl io screenshot` compared with PIL, `-demoKeyboard YES` on video and

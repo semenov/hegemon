@@ -366,7 +366,7 @@
   - What the project's chat left running holds the next task back too: it may be a build in the same folder. Only while it's alive:
     heard of in the last 10 minutes, and for 2 hours at most, so a dev server doesn't stop the night's work. The tasks' screen says
     what it waits for (`Auto.Behind`). Once it ends, Claude gets 20 s to go on with it first. Start and an answer don't wait.
-  - The times are our guesses, not the user's. The server's own restart waits for background work (docs/restart.md); the script's doesn't (a minute at most), the task is nudged after it.
+  - The times are our guesses, not the user's. The server's own restart waits for background work ten minutes at most (docs/restart.md), the script's doesn't (a minute); the task is nudged after it.
 
 - Work becomes tasks (`workPrompt` in `backend/tasks.go`; chats on Codex and OpenCode too, `docs/engines.md`): in a project's chat Claude files what takes real work with
   `hegemon task add`, several unrelated things as several tasks, a follow-up with `--after`, "later, I'll start it" with `--by-hand`;
@@ -401,7 +401,7 @@
   - A limit is waited out, the week's too since it's no longer a night's run ("the tasks wait", a push); paid extra usage counts
     as used up, except for what the user started by hand. `caffeinate -i` holds the Mac awake while a task runs or a wait is under 12 h.
   - `autoLoop` looks every 10 s, which also covers a server restart mid-task (`TestAutoRestart`); while the server waits for idle
-    chats to restart, nothing more is started. Onto a new version it restarts by itself between two tasks, and holds the queue for that only for minutes (docs/restart.md).
+    chats to restart, nothing more is started. Onto a new version it restarts by itself in ten minutes at most, and holds the queue for that for a minute at most (docs/restart.md).
   - Risk told to the user: a mistake early on carries into later tasks (one folder).
 
 - A task's work (`backend/task_work.go`): status new, in progress, needs you (`skipped` in the code and the API: the question, or

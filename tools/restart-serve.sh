@@ -1,6 +1,6 @@
 #!/bin/sh
-# For when the user doesn't want to wait: onto a new version the server restarts by itself once nothing
-# is at work (docs/restart.md).
+# For when the user doesn't want to wait: onto a new version the server restarts by itself, in ten
+# minutes at most (docs/restart.md).
 # Restarts the real `hegemon serve` without losing anything: it gets SIGUSR1, waits until no chat
 # has been busy for a few seconds (a minute at most: what is cut off goes on by itself after the
 # start), saves the chats, stops the Claudes and exits; launchd (KeepAlive) starts it again.

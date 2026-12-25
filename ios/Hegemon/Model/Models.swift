@@ -210,7 +210,7 @@ struct AutoMode: Codable, Equatable, Sendable {
     var active: Bool { on || now != nil }
 
     struct Hold: Codable, Equatable, Sendable {
-        /// The tasks being done that the restart waits for; none: it comes in a moment.
+        /// The tasks being done that the restart waits for, from a server before Dec 25; none: it comes in a moment.
         var `for`: [String]
         /// They go on then (unix ms), restart or not.
         var until: Double

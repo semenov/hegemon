@@ -18,7 +18,7 @@ struct ServerInfo: Decodable, Equatable {
     /// One that's out and couldn't be installed by itself, and why.
     var newer: String?
     var newerWhy: String?
-    /// A new version is there already and waits until nothing is at work.
+    /// A new version is there already: the server goes over to it within ten minutes.
     var ready: Bool?
     /// The app it wants, `AppVersion.api`. Nil from a server before Dec 25.
     var appApi: Int?
@@ -48,8 +48,8 @@ enum Update {
         let released = "~/.local/bin/hegemon update"
         guard let s else { return (tr("Its Hegemon needs a newer version.", "Там нужна более новая версия Hegemon."), nil) }
         if s.ready == true {
-            return (tr("The new version is there already. The computer goes over to it by itself once no agent is working.",
-                       "Новая версия там уже установлена. Компьютер перейдёт на неё сам, когда агенты закончат работу."), nil)
+            return (tr("The new version is there already. The computer goes over to it by itself, in ten minutes at most.",
+                       "Новая версия там уже установлена. Компьютер перейдёт на неё сам, самое большее через десять минут."), nil)
         }
         if let v = s.newer, !v.isEmpty {
             let why = s.newerWhy.map { ": " + ServerText.show($0) } ?? ""

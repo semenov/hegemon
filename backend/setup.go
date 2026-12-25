@@ -132,7 +132,7 @@ func setup(say setupSay, replace bool) error {
 		if was == installed {
 			say.step("running", "✓ Hegemon "+installed+" is installed already, and runs")
 		} else {
-			say.step("running", "✓ Hegemon "+installed+" is installed. The server goes over to it by itself once nothing is at work")
+			say.step("running", "✓ Hegemon "+installed+" is installed. The server goes over to it by itself, in 10 minutes at most")
 		}
 	} else {
 		say.step("service", "")
