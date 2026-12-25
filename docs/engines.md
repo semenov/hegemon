@@ -244,6 +244,15 @@ DeepSeek on Go or by Claude, and a task without a model was Claude's; both silen
   `default` is Claude named; anything else is that model named. Named ones stay when the chat is switched. One being done goes over too ("Switching to another agent"). A finished task keeps what it was really on ("" = Claude).
 - **Sent** to the app (`withDoer`): `model` is always the one it'll be done on, `chosen` says it was named, `cost` is dollars. `PATCH {model}` takes `chat` too. An older
   app sends "" for Claude, which in a chat on another agent is taken as Claude named.
+- **Named in words, in the chat** (`backend/pick_model.go`; hgm-ny2tvd, the user, Dec 25: "so that I tell you who does this task and you can start it"): `hegemon task add --model "Gemini Carbon" --effort high`; for one on the list,
+  begun or not, `hegemon task model <task>` with the same, an agent's flag or `--as-chat` (the same code as the card, `editTodo`), then `hegemon task start`; `hegemon models [<agent>]` lists the names and levels.
+  The agent is told (`modelsPrompt`, `pickRev`) to use it only when the user named an agent, a model or a level, never by itself because a task looks hard.
+  - A name is matched loosely (`findModel`): of versions of one model the newest ("astra" is GPT-6.3 Astra), "carbon" is Gemini Carbon, not Orchestrator (Carbon). If really different ones fit, nothing is done and they're listed. Russian names the agent translates itself.
+  - Older versions are marked in the list, and who does it stays out of the task's text: in the first probes Luna and Helium asked "which Haiku, 5.5 or 4.5?", and a session took "let Haiku do it, don't start yet" in its text for its own work.
+  - "Opus" is Claude Code's, though Antigravity has it too: Google keeps what's said there, so that one only with `--antigravity`.
+  - A level the model hasn't is refused with the list (the card just drops it). A level alone: the same model, at that level. Another model of the same agent keeps the level named for the task.
+  - **OpenRouter's paid ones are refused**, but for the one the chat or the task is on already: the user picks them on the page. An agent's flag "the user agreed" would be only its word.
+  - A signed-out agent or a used-up limit is said in the command's answer; the task is added all the same.
 - Its agent signed out, or the limit is used up: the task waits or fails and says why; it never goes to another agent by itself (after a limit the app offers others).
 - `--after` goes on as the one it continues; `--codex`, `--opencode`, `--claude`, `--antigravity` name an agent. No separate model for tasks, no model per project: the user turned both down.
 
@@ -423,7 +432,7 @@ models, limits, errors), `antigravity_items.go` (its events → items, cards, qu
   give it a log of its own (`--log-file`) and read it (`agWatch`): the chat says that Google's servers are full.
 - Compact works, its summary isn't given: the card says so, and a handoff takes the messages from before it too. Pictures work. No prices.
 - Links come as `[a.go](file:///path#L1-L2)`: `agShown` makes them ordinary, one not yet whole is held back.
-- Tasks: "Who does it" (each model once, its levels apart), `hegemon task add --antigravity` (the first model of the list), `--after`; a chat on it adds its own, on its model (`agTasksPrompt`).
+- Tasks: "Who does it" (each model once, its levels apart), `hegemon task add --antigravity` (the first model of the list; another with `--model`), `--after`; a chat on it adds its own, on its model (`agTasksPrompt`).
   `limitOf` by its window; signed out (run `agy` in a terminal) a task fails at once.
 - **Gemini Helium (High) on the free plan, how it went** (Dec 24; `TestPlay` on a small Python project):
   - Well: read CLAUDE.md first and kept to it; a fix asked for in the chat became a task, one more thing it saw there became a question with ready answers; steps,

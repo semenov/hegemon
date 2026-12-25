@@ -512,6 +512,7 @@
   - Only a task that waits is rewritten. For one being done, asking or done, `edit` isn't the way: the user's words go with `task answer`. If it starts
     while the chat writes, `edit` still works and the new text goes to its session: at once, or by `startTask` after the first message
     (`Todo.Changed`, `tellChanged`). `TestEditTask`, `TestEditAsItStarts` (the two at the same moment, 25 times).
+  - Who does it, its model and level: `hegemon task model <key>`, for a task under way too (`docs/engines.md`, "Who does a task").
   - In Planning there's no Change.
   - `PATCH todos {text}` stays for apps from before. `TaskChange` (UI tests): `testDraft` staged by `stage-tasks.py`, `testChange` with a real model.
 

@@ -74,7 +74,7 @@ const maxTask = 64 << 10
 // ---- the commands' side ----
 
 type localRequest struct {
-	Cmd   string `json:"cmd"` // projects | handoff | task | parallel | pair
+	Cmd   string `json:"cmd"` // projects | models | handoff | task | parallel | pair
 	Chat  string `json:"chat"`
 	To    string `json:"to,omitempty"`
 	New   bool   `json:"new,omitempty"` // a project to make, named To, or after the task
@@ -86,8 +86,11 @@ type localRequest struct {
 	ReadOnly bool `json:"read_only,omitempty"` // task add: it changes nothing in the project
 	Alone    bool `json:"alone,omitempty"`     // task add: nothing that changes files goes beside it
 
-	Engine string `json:"engine,omitempty"` // task add: what does it, "claude", "codex", "opencode" or "antigravity"
-	Agreed string `json:"agreed,omitempty"` // task add: what the user said yes to for the whole matter
+	Engine string `json:"engine,omitempty"`  // task add: what does it, "claude", "codex", "opencode" or "antigravity"
+	Model  string `json:"model,omitempty"`   // task add, model: by a name as the user says it (pick_model.go)
+	Effort string `json:"effort,omitempty"`  // with it or alone
+	AsChat bool   `json:"as_chat,omitempty"` // task model: the chat's own again
+	Agreed string `json:"agreed,omitempty"`  // task add: what the user said yes to for the whole matter
 
 	need, needBy string // task add for another project's task: the link, and that project's name (links_say.go)
 }
@@ -118,7 +121,7 @@ func (c *Chat) localEnv() []string {
 
 func askServer(r localRequest) error {
 	r.Chat = os.Getenv("HEGEMON_CHAT")
-	if r.Chat == "" && r.Cmd != "projects" {
+	if r.Chat == "" && r.Cmd != "projects" && r.Cmd != "models" {
 		return errors.New("this works only in a Hegemon chat (in one that was open before an update, after Claude restarts)")
 	}
 	a, err := askLocal(r) // codex_tasks.go
@@ -206,6 +209,9 @@ func handleLocal(r localRequest) (string, error) {
 	if r.Cmd == "projects" {
 		return projectsText(), nil
 	}
+	if r.Cmd == "models" {
+		return modelsText(r.Key)
+	}
 	if r.Cmd == "hello" { // is it up (setup.go)
 		return versionText(), nil
 	}
@@ -217,7 +223,7 @@ func handleLocal(r localRequest) (string, error) {
 	if c == nil {
 		return "", errors.New("no such chat")
 	}
-	if r.Text = strings.TrimSpace(r.Text); r.Text == "" && r.Cmd != "parallel" && !slices.Contains([]string{"list", "show", "start", "merge", "land", "take", "leave", "wait", "drop"}, r.To) {
+	if r.Text = strings.TrimSpace(r.Text); r.Text == "" && r.Cmd != "parallel" && !slices.Contains([]string{"list", "show", "start", "model", "merge", "land", "take", "leave", "wait", "drop"}, r.To) {
 		return "", errors.New("the task is empty")
 	}
 	if c.isRoom() {

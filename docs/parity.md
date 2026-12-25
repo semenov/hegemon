@@ -75,6 +75,7 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 | The limit runs out in the middle | stand-in | stand-in | stand-in | stand-in |
 | Done by the chat's own model when nobody is named (12) | yes | stand-in | yes; paid: stand-in | stand-in |
 | What a paid task cost; the money runs out | - | - | stand-in (12) | - |
+| Model and level named in words in the chat, changed, started; nobody named: the chat's own (19) | yes | yes | yes | yes |
 | Begun by one agent, goes on with another from the same place (13) | yes | yes | yes | yes |
 | Asks another project's chat and goes on with the answer (18) | yes | yes | yes | yes |
 | Asks two other projects for tasks, waits giving its place up, finishes; one notification (18) | yes | yes | yes | yes |
@@ -111,6 +112,7 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 18. hgm-37gxkd, Dec 25: `docs/projects-list.md`, "Work for one another". Probes `links` and `asks`, once each, on Haiku, GPT-6 Luna, DeepSeek V4.1 Flash on Go and Gemini Helium. Found by them: OpenCode looked at the other project's task with
     `hegemon task show`, and the server locked itself up for good (fixed, `TestLinksSite`); Antigravity's review stopped `hegemon task step … && hegemon task ask …` in a task that changes nothing, where its sandbox can't be used: a chain of only our
     task commands is let through now, as one alone was (`ownCommand`, OpenCode's gate too). A failure in the middle, a circle and the limits: only by unit tests with a stand-in.
+19. hgm-ny2tvd, Dec 25: `docs/engines.md`, "Who does a task". Probes `who-*` of `TestSwitchLive`, one short talk each on Haiku, GPT-6 Luna, DeepSeek V4.1 Flash and Gemini Helium; the names and refusals by unit tests (`pick_model_test.go`).
 
 Besides: **Google keeps Antigravity's conversations** (`docs/engines.md`), and since Planning and moving work are on for it too, `hegemon projects` there tells Google the names and descriptions of the user's projects.
 

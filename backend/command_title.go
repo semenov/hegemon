@@ -659,6 +659,8 @@ func (n *namer) hegemon(args []string) *step {
 			return one(91, "Wait for another task")
 		case "answer":
 			return one(91, "Answer a task")
+		case "model":
+			return one(70, "Choose who does the task")
 		case "agreed":
 			return one(60, "Note what was agreed")
 		case "list", "help", "--help", "-h":
@@ -674,6 +676,8 @@ func (n *namer) hegemon(args []string) *step {
 			return one(91, "Start a new session")
 		case "projects":
 			return one(21, "List the projects")
+		case "models":
+			return one(21, "Look at the models")
 		}
 	}
 	if len(args) > 1 && args[0] == "secret" {

@@ -63,6 +63,12 @@ func main() {
 		err = cmdSecret(os.Args[2:])
 	case "projects":
 		err = askServer(localRequest{Cmd: "projects"})
+	case "models":
+		r := localRequest{Cmd: "models"}
+		if len(os.Args) > 2 {
+			r.Key = os.Args[2]
+		}
+		err = askServer(r)
 	case "handoff":
 		err = cmdHandoff(os.Args[2:])
 	case "task":
@@ -100,9 +106,10 @@ func main() {
   hegemon dictations how much was dictated and what it cost, by day; hegemon dictations <days>
   hegemon secret     secrets from the phone, for commands: list, name, run, write, rm
   hegemon projects   list projects
+  hegemon models     the agents' models and their levels, for hegemon task; hegemon models <agent>
   hegemon handoff    in a chat: move a task to another project's chat (the task on stdin);
                      --new [name]: to a new project, named after the task if you don't
-  hegemon task       in a chat: add (on stdin), show, edit, answer, start, list; in a task's own session, on
+  hegemon task       in a chat: add (on stdin), show, edit, model, answer, start, list; in a task's own session, on
                      that task: done, blocked or stop, with why (on stdin), step "<what>", add,
                      and in a copy of the project merge and land; with other projects ask, need, wait
   hegemon parallel   in a chat: how many tasks go at once in this project, and its rules for them

@@ -142,7 +142,7 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 		t := c.findTask(req.Key)
 		text := ""
 		if t != nil {
-			text = showTask(t)
+			text = c.showTask(t)
 		}
 		c.mu.Unlock()
 		if t != nil {
@@ -333,16 +333,18 @@ func (c *Chat) chatCommand(req localRequest) (string, error) {
 		return "No tasks.", nil
 	case "edit":
 		return c.editTask(req)
+	case "model":
+		return c.modelOfTask(req)
 	case "show", "start", "answer":
 	default:
-		return "", errors.New("in the project's chat there are add, show, edit, answer, start and list; the rest is for a task's own session")
+		return "", errors.New("in the project's chat there are add, show, edit, model, answer, start and list; the rest is for a task's own session")
 	}
 	t := c.findTask(req.Key)
 	if t == nil {
 		return "", fmt.Errorf("no task %q in this project (`hegemon task list`)", req.Key)
 	}
 	if req.To == "show" {
-		return showTask(t), nil
+		return c.showTask(t), nil
 	}
 	id, key := t.ID, t.Key
 	c.linkMoved(t)
@@ -387,27 +389,9 @@ func (c *Chat) claudeAdds(req localRequest, by string) (string, error) {
 		t.For = []string{req.need}
 	}
 	at := len(c.todos)
-	switch engine := req.Engine; { // named; else it goes by the chat's model (modelFor)
-	case engine == agentClaude:
-		t.Model = claudeNamed
-	case engine != "" && engine == c.meta.Engine:
-		t.Model, t.Effort = c.meta.Model, c.meta.Effort
-	case engine == engineCodex:
-		if t.Model = codexModel(); t.Model == "" {
-			return "", errors.New("Codex isn't installed on this " + computer + ": add the task without --codex")
-		}
-	case engine == engineOpenCode:
-		if t.Model = goTaskModel(); t.Model == "" { // never one that takes money by itself
-			return "", errors.New("There's no OpenCode Go subscription on this " + computer + ": add the task without --opencode. A model paid from the OpenRouter balance only the user can pick, on the task's page")
-		}
-	case engine == engineAntigravity:
-		if t.Model = antigravityModel(); t.Model == "" {
-			return "", errors.New("Antigravity isn't installed on this " + computer + ": add the task without --antigravity")
-		}
-	}
 	if req.Key != "" {
 		last := c.findTask(req.Key)
-		if last != nil && req.Engine == "" { // it goes on in that one's conversation
+		if last != nil && req.Engine == "" && req.Model == "" { // it goes on in that one's conversation
 			if t.Model, t.Effort = last.Model, last.Effort; last.Done > 0 {
 				t.Model, t.Effort = c.onceMore(*last)
 			}
@@ -431,6 +415,9 @@ func (c *Chat) claudeAdds(req localRequest, by string) (string, error) {
 			}
 		}
 	}
+	if err := c.pickDoer(&t, req); err != nil { // not named, it goes by the chat's model (modelFor)
+		return "", err
+	}
 	if by == "chat" {
 		if err := c.attachLast(&t); err != nil {
 			log.Printf("chat %s: a task's attachments: %v", c.meta.ID[:8], err)
@@ -453,8 +440,11 @@ func (c *Chat) claudeAdds(req localRequest, by string) (string, error) {
 	c.put(&Item{ID: "task-" + t.ID, Kind: "task", Todo: &card})
 	c.todosChanged()
 	hint := ""
+	if req.named() {
+		hint = " It's done by " + c.doerWords(t) + "."
+	}
 	if t.Title == "" {
-		hint = titleHint
+		hint += titleHint
 	}
 	if found {
 		return "Added to the task list as " + t.Key + ". Go on with your own work." + hint, nil
@@ -589,10 +579,12 @@ func (c *Chat) notifyTask(how string, t Todo, text, textRu string) {
 }
 
 const taskUsage = `usage, the text on standard input:
-  hegemon task add --title "<title>" [--read-only] [--alone] [--after <task>] [--by-hand] [--claude | --codex | --opencode | --antigravity]
-    [--agreed "<what the user said yes to>"]
+  hegemon task add --title "<title>" [--read-only] [--alone] [--after <task>] [--by-hand] [<who>] [--agreed "<what the user said yes to>"]
+    <who>, only if the user named it: [--claude | --codex | --opencode | --antigravity] [--model "<name>"] [--effort <level>];
+    hegemon models lists the names and the levels
   hegemon task list
   in the project's chat: hegemon task show <task>; hegemon task edit <task> [--title "<title>"], the whole new text;
+    hegemon task model <task> <who>, or --as-chat: who does it from now on, nothing on standard input;
     hegemon task answer <task>; hegemon task start <task>
   in a task's own session: hegemon task done, blocked or stop [<task>]; hegemon task step [<task>] "<text>";
     hegemon task take <task>..., before the work begins, to do others along with it; hegemon task leave <task>;
@@ -601,6 +593,25 @@ const taskUsage = `usage, the text on standard input:
     hegemon task answer <task>; hegemon task drop <task>; hegemon task agreed`
 
 func isKey(s string) bool { return keyRe.FindString(s) == s && s != "" }
+
+// whoFlag takes what names who does the task off the arguments: how many of them it was, 0 for none.
+func (r *localRequest) whoFlag(args []string) int {
+	if slices.Contains([]string{"--claude", "--codex", "--opencode", "--antigravity"}, args[0]) {
+		r.Engine = args[0][2:]
+		return 1
+	}
+	for flag, to := range map[string]*string{"--model": &r.Model, "--effort": &r.Effort} {
+		if v, ok := strings.CutPrefix(args[0], flag+"="); ok && strings.TrimSpace(v) != "" {
+			*to = v
+			return 1
+		}
+		if args[0] == flag && len(args) > 1 && strings.TrimSpace(args[1]) != "" && !strings.HasPrefix(args[1], "--") {
+			*to = args[1]
+			return 2
+		}
+	}
+	return 0
+}
 
 func cmdTask(args []string) error {
 	r := localRequest{Cmd: "task"}
@@ -660,6 +671,21 @@ func cmdTask(args []string) error {
 		} else if len(args) > 0 {
 			return errors.New(taskUsage)
 		}
+	case r.To == "model" && len(args) > 1 && !strings.HasPrefix(args[0], "-"):
+		r.Key, stdin = args[0], false
+		for args = args[1:]; len(args) > 0; {
+			n := r.whoFlag(args)
+			if n == 0 && args[0] == "--as-chat" {
+				r.AsChat, n = true, 1
+			}
+			if n == 0 {
+				return errors.New(taskUsage)
+			}
+			args = args[n:]
+		}
+		if r.AsChat && r.named() {
+			return errors.New("--as-chat is the chat's own model and level: nothing goes with it")
+		}
 	case r.To == "add":
 		for ; len(args) > 0; args = args[1:] {
 			if args[0] == "--by-hand" {
@@ -668,8 +694,8 @@ func cmdTask(args []string) error {
 				r.ReadOnly = true
 			} else if args[0] == "--alone" {
 				r.Alone = true
-			} else if slices.Contains([]string{"--claude", "--codex", "--opencode", "--antigravity"}, args[0]) {
-				r.Engine = args[0][2:]
+			} else if n := r.whoFlag(args); n > 0 {
+				args = args[n-1:]
 			} else if args[0] == "--title" && len(args) > 1 {
 				r.Title, args = args[1], args[1:]
 			} else if title, ok := strings.CutPrefix(args[0], "--title="); ok {
@@ -684,7 +710,7 @@ func cmdTask(args []string) error {
 				return errors.New(taskUsage)
 			}
 		}
-	case len(args) > 0 || r.To == "drop" || r.To == "take" || r.To == "leave" || r.To == "step" || r.To == "start" || r.To == "answer" || r.To == "show" || r.To == "edit":
+	case len(args) > 0 || r.To == "drop" || r.To == "take" || r.To == "leave" || r.To == "step" || r.To == "start" || r.To == "answer" || r.To == "show" || r.To == "edit" || r.To == "model":
 		return errors.New(taskUsage)
 	}
 	if stdin {

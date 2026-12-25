@@ -1,12 +1,14 @@
 package main
 
 import (
+	"cmp"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -50,6 +52,10 @@ var switchProbes = []parityProbe{
 	{"back-1", false, func(x *probe) { x.background(swClaude, swOpen) }},
 	{"back-2", false, func(x *probe) { x.background(swOpen, swClaude) }},
 	{"models-claude", false, func(x *probe) { x.sameAgent(swClaude, cheapOther(swClaude)) }},
+	{"who-claude", false, func(x *probe) { x.whoDoesIt(swClaude, "Луна", swCodex, "Гелиум", swGoogle) }},
+	{"who-codex", false, func(x *probe) { x.whoDoesIt(swCodex, "Гелиум", swGoogle, "хайку", swClaude) }},
+	{"who-open", false, func(x *probe) { x.whoDoesIt(swOpen, "хайку", swClaude, "Луна", swCodex) }},
+	{"who-google", false, func(x *probe) { x.whoDoesIt(swGoogle, "Луна", swCodex, "дипсик флеш", swOpen) }},
 	{"models-open", false, func(x *probe) { x.sameAgent(swOpen, cheapOther(swOpen)) }},
 }
 
@@ -238,3 +244,43 @@ func (x *probe) sameAgent(a, b string) {
 	defer c.mu.Unlock()
 	x.check(n == 5 && c.session() == session, "switched in the middle, went on", fmt.Sprintf("%d files, session kept %v, model %s", n, c.session() == session, c.meta.ModelID))
 }
+
+// whoDoesIt: the user names a task's model and level in words, then another one, and has it started; a task they name
+// nobody for stays the chat's.
+func (x *probe) whoDoesIt(on, first, firstIs, then, thenIs string) {
+	haveClaudes.Do(func() {
+		ms, err := fetchModels()
+		if err != nil {
+			panic(err)
+		}
+		modelsMu.Lock()
+		modelsList = ms
+		modelsMu.Unlock()
+	})
+	name, dir := x.project("")
+	c := x.chatOn(name, on)
+	same := func(got, want string) bool { // Antigravity's has the level in it
+		m, _ := modelOf(want)
+		g, ok := modelOf(got)
+		return ok && g.Value == m.Value
+	}
+	x.ask(c, "Заведи задачу, но пока не запускай: создать файл who.txt со словом «привет» и закоммитить. Пусть её делает "+first+", думает по минимуму, на low.")
+	open, _ := x.tasks(c)
+	if x.check(len(open) == 1, "a task is there", fmt.Sprint(len(open))); len(open) != 1 {
+		return
+	}
+	id := open[0].ID
+	level := func(t Todo) string { return doerLabel(t.Model, t.Effort, "") }
+	x.check(same(open[0].Model, firstIs) && strings.HasSuffix(level(open[0]), "· Low"), "by "+first+" at low", level(open[0]))
+	x.ask(c, "Нет, пусть эту задачу делает "+then+". Запускай.")
+	x.check(x.tasksOver(c, 5*time.Minute), "started and over", "")
+	if t := x.todo(c, id); t != nil {
+		x.check(t.Done > 0 && same(cmp.Or(t.Model, "haiku"), thenIs), "done by "+then, t.Model)
+	}
+	x.check(strings.Contains(x.sh(dir, "cat who.txt"), "ривет"), "the work is there", x.sh(dir, "git log --oneline"))
+	x.ask(c, "Заведи ещё задачу, тоже пока не запускай: найти и исправить очень сложную, редкую гонку в работе с потоками, над которой придётся долго думать.")
+	open, _ = x.tasks(c)
+	x.check(len(open) == 1 && open[0].Model == "" && open[0].Effort == "", "nobody named: the chat's own", string(mustJSON(open)))
+}
+
+var haveClaudes sync.Once

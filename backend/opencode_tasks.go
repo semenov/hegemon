@@ -508,7 +508,9 @@ func (c *Chat) ocRefused(session, req, call, tool string, input any, why string)
 const plainWord = `(?:[\w./:=@,+-]+|'[^']*'|"[^"$` + "`" + `\\]*")`
 
 // One command of ours, or a few in a row ("hegemon task step … && hegemon task ask …").
-const ownTask = `hegemon task(?: ` + plainWord + `)+(?:(?: &&|;) hegemon task(?: ` + plainWord + `)+)*`
+const ownOne = `hegemon (?:task(?: ` + plainWord + `)+|models(?: [\w-]+)?)`
+
+const ownTask = ownOne + `(?:(?: &&|;) ` + ownOne + `)*`
 
 var (
 	taskLineRe = regexp.MustCompile(`^` + ownTask + `$`)

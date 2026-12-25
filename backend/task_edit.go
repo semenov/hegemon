@@ -58,11 +58,32 @@ func (c *Chat) taskNotes() []string {
 	if c.tellAntigravity() {
 		out = append(out, focusNote(antigravityTasksPrompt))
 	}
+	if c.tellModels() {
+		out = append(out, focusNote(modelsPrompt))
+	}
 	return out
 }
 
 // showTask is all of a task for the chat's Claude, and what can be done with it. Caller holds c.mu.
-func showTask(t *Todo) string {
+func showTask(t *Todo) string { return showTaskBy(t, "") }
+
+// showTask with who does it, for the project's own agents. Caller holds c.mu.
+func (c *Chat) showTask(t *Todo) string {
+	if t.Done > 0 {
+		return showTask(t)
+	}
+	model, effort := c.doer(*t)
+	by := doerLabel(model, effort, "")
+	if model == "" || model == claudeNamed {
+		by = defaultLabel(effort)
+	}
+	if t.Model == "" {
+		by += ", as this chat"
+	}
+	return showTaskBy(t, by)
+}
+
+func showTaskBy(t *Todo, by string) string {
 	var b strings.Builder
 	how := "not started yet: change it with hegemon task edit"
 	switch {
@@ -74,6 +95,9 @@ func showTask(t *Todo) string {
 		how = "needs the user: pass on their words with hegemon task answer"
 	}
 	fmt.Fprintf(&b, "%s, %s\nTitle: %s\n", t.Key, how, t.name())
+	if by != "" {
+		b.WriteString("Done by: " + by + "\n")
+	}
 	if t.Pictures+len(t.Files)+t.Secrets > 0 {
 		var names []string
 		for _, f := range t.Files {
