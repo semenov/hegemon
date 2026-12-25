@@ -1258,6 +1258,50 @@ var parityProbes = []parityProbe{
 		}
 		x.check(x.sh(blogDir, "git status --short") != "", "Work for another project: do it here", said(items))
 	}},
+	{"crash-task", false, func(x *probe) {
+		if e := engineOf(x.model); (e == engineCodex || e == engineOpenCode) && os.Getenv("TOWER_PARITY_ONLY") != "crash-task" {
+			x.log("one program serves all the chats: run this probe by itself")
+			return
+		}
+		name, dir := x.project("")
+		c := x.chat(name)
+		id := x.addTask(c, Todo{Text: "Выполни на переднем плане: sleep 25. Потом создай файл done.txt со словом ГОТОВО. Коммитить не нужно."})
+		var room *Chat
+		x.until(2*time.Minute, func() bool {
+			t := x.todo(c, id)
+			if t == nil {
+				return false
+			}
+			room = getChat(t.Room)
+			return room != nil && pickItem(x.since(room, 0), func(it *Item) bool {
+				return it.Kind == "tool" && it.State == "running" && strings.Contains(string(it.Input), "sleep")
+			}) != nil
+		})
+		time.Sleep(2 * time.Second)
+		pid := 0
+		if room != nil {
+			pid = enginePID(room)
+		}
+		if x.check(pid > 0, "the task is at work", fmt.Sprint(pid)); pid == 0 { // 0 would kill the test itself
+			return
+		}
+		syscall.Kill(pid, syscall.SIGKILL)
+		began := time.Now()
+		var j Job
+		known := x.until(20*time.Second, func() bool {
+			c.mu.Lock()
+			defer c.mu.Unlock()
+			j, _ = c.auto().job(id)
+			return j.Err != ""
+		})
+		x.check(known && time.Since(began) < 5*time.Second, "its program dies in a task: known at once", fmt.Sprint(time.Since(began).Round(time.Millisecond), " ", j.Err))
+		wait := time.Until(time.UnixMilli(j.Until))
+		x.check(j.Tries == 1 && wait <= 30*time.Second, "tried again soon", fmt.Sprint(j.Tries, " in ", wait.Round(time.Second)))
+		x.tasksOver(c, 6*time.Minute)
+		d := x.todo(c, id)
+		data, _ := os.ReadFile(filepath.Join(dir, "done.txt"))
+		x.check(d != nil && d.Done > 0 && has(string(data), "готово"), "and done after all", about(d))
+	}},
 	{"task", false, func(x *probe) {
 		name, dir := x.project("")
 		c := x.start(name, "Исправь discount в app.py: percent это проценты от цены, как на картинке. И скажи, какая команда запускает тесты?", messageIn{Images: []imageIn{{Data: wordPicture("25"), MediaType: "image/jpeg", Thumb: "eA=="}}})

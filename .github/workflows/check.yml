@@ -1,0 +1,57 @@
+# The tests of the server and the relay on Linux and macOS, and the app's release build for the simulator (docs/testing.md, GitHub).
+# The repository is public, so GitHub's standard machines are free: only those here, never a "-large" or "-xlarge" one, which cost
+# money for public ones too. No secrets: nothing here signs, deploys or asks a model.
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push makes the check of the one before useless.
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  go:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        part: [backend, relay]
+    name: ${{ matrix.part }}, ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: ${{ matrix.part }}/go.sum
+      - run: go vet ./...
+        working-directory: ${{ matrix.part }}
+      - run: go test -race -timeout 20m ./...
+        working-directory: ${{ matrix.part }}
+
+  app:
+    name: app, simulator
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: brew install xcodegen
+      - run: cp Local.xcconfig.example Local.xcconfig && xcodegen generate
+        working-directory: ios
+      - run: >
+          xcodebuild -scheme Hegemon -configuration Release -destination 'generic/platform=iOS Simulator'
+          -derivedDataPath build/check CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO build
+        working-directory: ios

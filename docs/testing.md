@@ -238,6 +238,12 @@ what was agreed before it. About 3 minutes, all at once.
 `SelfCompact` (UI): `testStaged` wants a chat whose last items are a question with quick replies, its `turn` and `{"kind":"compact","auto":true,"text":"Conversation compacted: 212.0k → 9.1k tokens","summary":"…"}`; `testReal` a scratch
 server with `compact_at` 20000 and a real chat on Haiku that has just asked something with replies: it waits for the compact (2 minutes) and taps a reply in the middle.
 
+## GitHub
+
+`.github/workflows/check.yml` runs at each push to main (and for a pull request, or by hand: `gh workflow run check`): `go vet` and `go test -race` of the server and the relay on Linux and macOS, and the app's Release build for the
+simulator. `gh run list`, `gh run view <id> --log-failed`. GitHub's standard machines are free for a public repository (their billing page, Dec 25): never a `-large` or `-xlarge` one, which cost money there too. No secrets are in it, and
+none are needed: `ios/Local.xcconfig` is made from the example, nothing is signed. The app wants Xcode 27: the machine is `xcode-27`, `macos-latest` still has 26. The actions are named by commit, not by tag.
+
 ## Linux
 
 `tools/test-linux.sh [<regexp>]` runs the backend's tests on Linux in a container (Docker; about a minute, the first time more), 4 processes at once. What needs macOS is skipped there, and what needs systemd or bubblewrap: for those a virtual machine, `docs/linux.md`, "Trying it".

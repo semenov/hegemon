@@ -68,3 +68,10 @@ What was there goes to `before-restore-<time>/`, nothing is deleted. Chats and t
 - `TestTailCutAnywhere` (cut at each byte), `TestKilledWhileWriting` (SIGKILL 25 times in the middle of writing), `TestSaveHalfWritten` (the disk takes half a line), `TestTailAndOlderServer`, `TestIdentityNeverAnew`, `TestBackup`.
 - On a copy of the real data (Dec 25, 195 files, 50,313 items): the first start, `kill -9`, 0.1.0 and the build before, a crash and then the older one, restoring all: nothing lost or changed. **A server on such a copy needs `env -i`, a `HOME` and `projects_dir` of its own,
   a relay that isn't there and stand-ins for all the agents first in PATH**: else it goes on with the real tasks in the real projects.
+
+## Shared lists, and the log (hgm-3rzpf8, Dec 25)
+
+- The chat changes its tasks' runs and events in place, under `c.mu`; the store is read under its own lock, and `storedTasks` gives copies read under none. So the store keeps lists of its own (`Todo.own`), and gives a new chat its own
+  too. `TestStoreSharesNothing`, with `-race`.
+- `hegemon.log` past 10 MB is put aside as `hegemon.log.1`, over the one before (`backend/logsize.go`, looked at every minute): 20 MB at most, some 50 days. launchd and systemd open the file themselves, so our stdout and stderr are turned
+  to the new one. Only when they do go to that file: a scratch server's output isn't touched. Looking for something older than today, `grep` in both.

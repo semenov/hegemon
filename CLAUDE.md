@@ -14,7 +14,7 @@ This file is read at the start of every session, so it's kept short. The rest is
 reasons, what the user chose or turned down, and what broke before. **Read the topic's file before
 changing anything in it**, and search `docs/` when something looks odd: it may be on purpose.
 
-- `docs/testing.md`: a scratch server and the simulator, `TestSend`, `-demo...` arguments, each UI test and its variables, the phone's probe log, frame times.
+- `docs/testing.md`: a scratch server and the simulator, the check on GitHub, `TestSend`, `-demo...` arguments, each UI test and its variables, the phone's probe log, frame times.
 - `docs/mac-ipad.md`: the Mac app and the iPad (sidebar, header, Return key, screenshots, UI tests there).
 - `docs/chat-ui.md`: the chat's bar and session panel, composer and keyboard, quick replies, attachments, pictures, answers, code, tables, times, scrolling.
 - `docs/projects-list.md`: projects, New and the old sketches, tasks in parallel (how many, the project's rules, copies of the project, several repositories), the Planning chat, the list and its search, archive, delete, unread, a chat's task list, moving a task to another chat or a fresh session, the settings.
@@ -30,11 +30,11 @@ changing anything in it**, and search `docs/` when something looks odd: it may b
 - `docs/dictation.md`: steno (GigaAM), Whisper, the voice gate, how the text is typed in, voice ideas.
 - `docs/secrets-push.md`: secrets from the phone; push notifications.
 - `docs/mac-permissions.md`: macOS's questions about Photos, Documents...: the command's signature, what agents are told, the hook that stops searches of `~`.
-- `docs/storage.md`: how chats, tasks and keys are saved, the chats' tails, damaged files, the daily copy and how to restore from it, going back to an older server.
+- `docs/storage.md`: how chats, tasks and keys are saved, the chats' tails, damaged files, the daily copy and how to restore from it, going back to an older server, the log's size.
 - `docs/restart.md`: how the server restarts by itself onto a new version, what it waits for, how to try that.
 - `docs/credentials.md`: signing, app ids, keys and where they live.
 - `docs/language.md`: the interface in English and Russian: how every new text is written, in the app and on the server.
-- `docs/traffic.md`: what goes through the relay and how much, the list and the tasks sent as changes, how to measure.
+- `docs/traffic.md`: what goes through the relay and how much, the list and the tasks sent as changes, how to measure, a device on a bad network.
 - `docs/similar-apps.md`: other apps in the same niche, for comparison (Dec 24).
 - `docs/history.md`: the rename from Tower.
 

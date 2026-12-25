@@ -151,6 +151,15 @@ connects (not oftener than every 5 minutes) and when that screen opens. Kept in 
 - `TOWER_AGENTS=1 go test -v -run TestAgentsLive .` asks the real four (9 s). Signed out was seen with empty profiles (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `XDG_*_HOME`, for agy `HOME`);
   a login that has run out was not seen with this code.
 
+## When an agent's program dies, and when nobody needs it (hgm-3rzpf8, Dec 25)
+
+- In a task the queue hears of it at once from all four (`roomBroke`; Antigravity through `agOver`): before, Claude's and Codex's death was taken for a silence, some 20 s later. The first try again comes after 30 s, not 5 minutes; if it
+  dies again, there's more to it. Probe `crash-task` in `TestParity`; `TestClaudeDiesInTask`, `TestCodexDiesInTask`.
+- A message that couldn't be written to Claude is "failed" and out of `queued`; what's left of that Claude is ended (`end`), and the next message starts another.
+- An agent's input may be closed during a write (`os.File` allows it, `TestCloseWhileWriting`). Don't take `wmu` for it: a write hanging on an agent that doesn't read would then hold the chat.
+- `/compact` with a busy chat is refused for all but Claude, which queues it itself.
+- OpenCode's common server ends after an hour without a chat using it, as Codex's (`reapOpenCode`); before, it stayed from the first look at a chat on Go. Told to end, it's killed after 5 s if it doesn't.
+
 ## Codex
 
 The third engine (Dec 24): chats (hgm-n6z849), then tasks (hgm-zhdx96, "Tasks on Codex" below). `backend/codex.go` (the server,

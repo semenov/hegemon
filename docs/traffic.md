@@ -36,3 +36,13 @@ A new field in the list: into `listNow`, and in the app into both `ListPush` and
 Each computer that isn't on the screen (`docs/devices.md`, Several computers) costs a connection and one `GET version` as the app opens, and one every 5 s while the menu with the computers is open.
 
 Left as it is: what `GET /api/projects` (15 KB) and `models` weigh on each connect, the check every 15 s (`GET version`, some 60 KB an hour), and sending to an app in the background (little now, and iOS closes it soon). A direct connection of the phone and the Mac (WebRTC): talked over, put off.
+
+## One device on a bad network (hgm-3rzpf8, Dec 25)
+
+A phone in a train held up the iPad and the Mac app for up to 30 s a frame: the relay wrote to it inside the loop that reads the Mac.
+
+- **The relay** (`relay/phone.go`): a queue and a writing goroutine for each phone. Frames can't be left out (the encryption counts them), so one with 16 MB waiting is disconnected, comes back by itself and asks for what's new, as after
+  any break; so is one with over 1 MB waiting when all the queues together pass 48 MB (the container has 128). What the Mac says before it closes a channel ("not paired") still arrives.
+- **The server** (`backend/relay.go`): the loop that reads the relay never writes by itself (`later`) and doesn't take `pc.mu`, which is held during a write. Keep it so.
+- What the Mac sends still goes through one connection: on a slow network *of the Mac's* the devices share it.
+- Tests: `TestSlowPhone` (fails on the relay before), `TestLastWords`, `TestAllBehind`; `TestSlowUplink`.
