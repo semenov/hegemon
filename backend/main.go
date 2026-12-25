@@ -97,6 +97,8 @@ func main() {
 		err = cmdRevive(os.Args[2:])
 	case "guard": // Claude Code runs it before a command (folders.go)
 		guardHook(os.Stdin, os.Stdout)
+	case "runner": // long_runner.go; hegemon task run starts it
+		err = cmdRunner(os.Args[2:])
 	case "push-test":
 		err = pushTest(strings.Join(os.Args[2:], " "))
 	case "backup":
@@ -161,6 +163,7 @@ func serve() {
 	c := conf()
 	os.MkdirAll(stateDir, 0o755)
 	ownsState = true
+	ownFolder(longDir()) // the sandboxes on Linux open only what's there when they start
 	if _, err := loadIdentity(); err != nil {
 		sayOnScreen(err.Error())
 		log.Fatal(err)
@@ -192,6 +195,7 @@ func serve() {
 	go autoLoop()
 	go copiesLoop()
 	go watchBackground()
+	go watchLong()
 	go modelsLoop()
 	go agentsLoop()
 	go goLoop()

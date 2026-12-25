@@ -82,6 +82,7 @@ extension Todo {
         case "done": return tr("Result", "Результат")
         default: break
         }
+        if waitsForRun { return tr("Waits for a run", "Ждёт проверку") }
         switch status {
         case .new: return toMerge ? tr("Finished", "Работа готова") : asker != nil ? tr("It's asked", "Её спрашивают") : relay != nil && isParked ? tr("Waits for an answer", "Ждёт ответа") : isParked ? tr("Waits for others", "Ждёт других") : answered || goesOn ? tr("Goes on", "Продолжится") : tr("Not started yet", "Ещё не начата")
         case .running: return tr("How it's going", "Как идёт")
@@ -115,7 +116,7 @@ struct PlaceHeading: View {
             Text(name ?? task.placeName).font(.ui(17, .semibold)).foregroundStyle(task.status.color)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("task.place")
-            if task.hasWords || task.status == .running {
+            if !task.waitsForRun, task.hasWords || task.status == .running {
                 Text("· " + task.agent).font(.ui(14)).foregroundStyle(Theme.muted)
                     .accessibilityIdentifier("task.writer")
             }

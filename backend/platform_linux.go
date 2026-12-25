@@ -727,3 +727,9 @@ func servicesNaming(dir string) string {
 
 // dupTo makes the open file `to` the same as `from` (logsize.go). Dup3: arm64 has no dup2.
 func dupTo(from, to int) error { return syscall.Dup3(from, to, 0) }
+
+// ownPids: a sandbox with process numbers of its own ends with its first process, and all in it does too.
+func ownPids() string {
+	s, _ := os.Readlink("/proc/self/ns/pid")
+	return s
+}

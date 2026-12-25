@@ -374,3 +374,5 @@ func xmlEscape(s string) string {
 
 // dupTo makes the open file `to` the same as `from` (logsize.go).
 func dupTo(from, to int) error { return syscall.Dup2(from, to) }
+
+func ownPids() string { return "" }

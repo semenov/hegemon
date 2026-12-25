@@ -97,7 +97,7 @@ func (t Todo) aside() bool { return t.ReadOnly && canGuard() }
 func (c *Chat) doing(aside bool) int {
 	n := 0
 	for _, j := range c.auto().Jobs {
-		if j.Aside == aside && j.Lead == "" { // several in one session are one
+		if j.Aside == aside && j.Lead == "" && !j.Away { // several in one session are one
 			n++
 		}
 	}
@@ -118,7 +118,7 @@ func (c *Chat) nextIn(aside bool) int {
 func (c *Chat) pick(aside bool, ok func(Todo) bool) int {
 	i := c.first(aside, ok)
 	// One that goes alone waits for the others to end, and nothing overtakes it, or it might never start.
-	if i >= 0 && c.todos[i].Alone && !aside && c.doing(false) > 0 {
+	if i >= 0 && c.todos[i].Alone && !aside && (c.doing(false) > 0 || c.away() > 0) {
 		return -1
 	}
 	return i
@@ -402,13 +402,14 @@ func (c *Chat) openPlace(r *Chat, t Todo, j Job) (*workplace, error) {
 
 // rulesFor is the rules that go with a task; w: the copy it works in; own: the project's.
 func rulesFor(t Todo, w *workplace, own projectRules) string {
-	rules := autoRules
+	rules, copied := autoRules, false
 	if t.ReadOnly {
 		rules = readRules
 	} else if w != nil && w.Dir != "" {
-		rules = copyRules(*w, own.most)
+		rules, copied = copyRules(*w, own.most), true
 	}
-	rules = strings.Replace(rules, "{links}", linksWords(own.alone), 1) + own.note()
+	rules = strings.Replace(rules, "{links}", linksWords(own.alone), 1)
+	rules = strings.Replace(rules, "{long}", longRules(copied, t.ReadOnly), 1) + own.note()
 	if isCX(t.Model) {
 		return cxRules(rules)
 	}
@@ -427,6 +428,7 @@ EOF
 - The task is blocked if it can't be finished without the user: it needs anything paid, a password or access you don't have, or a choice where a wrong guess would waste the whole work. Then first finish everything that doesn't depend on their answer. The user may ask you something before they decide, and you answer that here; once they have decided, you go on in this same session. The user's standing rules hold as always.
 {links}
 - Wait for your background commands; they wake you when they end.
+{long}
 - What came of it is your report: put all that was found in it, with files and lines where they matter. What later sessions should know belongs in the project's notes: if it's worth that, name it in the task you add, or in the report.
 - Last, exactly one of these, in the user's language. They read it in the app, often on a phone, and in a notification: the first sentence says the main thing.
 

@@ -22,6 +22,7 @@ import (
 //	need     a task asked for work in another project: a task there, which it waits for
 //	wait     a task waits for one that was there already
 //	given    the chat over all the projects put a task on a project's list
+//	run      a task waits for a long command of its own (long.go)
 //
 // Nobody coordinates: the server does. stepLinks compares each link with how things stand (the task it's about,
 // the chat asked), and what's new it writes down as a Reply and takes to whoever asked, waking a task that waits
@@ -94,6 +95,7 @@ type Link struct {
 	Next    int64      `json:"next,omitempty"`     // not before then
 	Closed  int64      `json:"closed,omitempty"`   // nothing more is expected
 	FromNow string     `json:"from_now,omitempty"` // how the one that asked stands (noteEnds)
+	Run     *LongRun   `json:"run,omitempty"`      // run
 }
 
 var (
@@ -188,6 +190,9 @@ func editLink(id string, f func(*Link)) Link {
 func (l *Link) copy() Link {
 	c := *l
 	c.Tasks, c.Replies = slices.Clone(l.Tasks), slices.Clone(l.Replies)
+	if l.Run != nil {
+		c.Run = new(*l.Run)
+	}
 	return c
 }
 
@@ -396,9 +401,12 @@ func stepLinks() {
 		return
 	}
 	for _, l := range linksWhere(func(l *Link) bool { return l.Closed == 0 }) {
-		if l.Kind == linkAsk {
+		switch l.Kind {
+		case linkAsk:
 			stepAsk(l)
-		} else {
+		case linkRun:
+			stepRun(l)
+		default:
 			stepTasks(l)
 		}
 	}
@@ -432,6 +440,9 @@ func (l Link) close(f func(*Link)) {
 // show sends the tasks of both sides to the apps again.
 func (l Link) show() {
 	for i, s := range []LinkSide{l.From, l.To} {
+		if i == 1 && l.Kind == linkRun {
+			break
+		}
 		if c := s.chat(); c != nil && (i == 0 || s.Project != l.From.Project) {
 			c.mu.Lock()
 			c.showTasks()
@@ -646,6 +657,12 @@ func tellTask(s LinkSide) {
 		}
 		n.told()
 		c.heard(s.Task, n)
+		if j.Waits != "" {
+			c.mu.Lock()
+			c.setJob(j.Task, func(j *Job) { j.Waits = "" })
+			c.todosChanged()
+			c.mu.Unlock()
+		}
 	case t.Parked && t.Relay == "":
 		bad := slices.ContainsFunc(links, func(l Link) bool {
 			return slices.ContainsFunc(l.Replies, func(r Reply) bool { return !r.Sent && r.How != "done" })
@@ -668,6 +685,9 @@ func (c *Chat) heard(task string, n news) {
 	if i := c.todoAt(task); i >= 0 {
 		c.todos[i].Events = append(c.todos[i].Events, n.events...)
 		for _, e := range n.events {
+			if e.Kind == evRan { // the chat hears that the task goes on
+				continue
+			}
 			c.tell(newsOthers, c.todos[i], "has heard from "+e.Who+": "+e.Text)
 		}
 		c.todosChanged()
@@ -761,8 +781,12 @@ func (c *Chat) parkTask(i int) {
 	t := &c.todos[i]
 	c.countCost(t)
 	t.Running, t.Parked, t.Failed = false, true, false
-	var what, who []string
+	var what, who, runs []string
 	for _, l := range awaited(t.ID) {
+		if l.Kind == linkRun {
+			runs = append(runs, l.Run.Title)
+			continue
+		}
 		if len(l.Tasks) > 0 {
 			what = append(what, l.Tasks[0].Key+" "+l.Tasks[0].Title)
 		}
@@ -770,10 +794,19 @@ func (c *Chat) parkTask(i int) {
 			who = append(who, l.To.Name)
 		}
 	}
-	t.event(evWaits, strings.Join(what, "; "))
-	t.Events[len(t.Events)-1].Who = strings.Join(who, ", ")
+	if len(who) > 0 || len(runs) == 0 {
+		t.event(evWaits, strings.Join(what, "; "))
+		t.Events[len(t.Events)-1].Who = strings.Join(who, ", ")
+	}
 	t.runEnd(c.projectDir(), "waiting", c.sessionOf(t))
-	c.tell(newsWaits, *t, cmp.Or(strings.Join(what, "; "), "an answer")+" of "+strings.Join(who, ", "))
+	var waits []string
+	if len(who) > 0 {
+		waits = append(waits, cmp.Or(strings.Join(what, "; "), "an answer")+" of "+strings.Join(who, ", "))
+	}
+	if len(runs) > 0 {
+		waits = append(waits, "a long command of its own: "+strings.Join(runs, "; "))
+	}
+	c.tell(newsWaits, *t, strings.Join(waits, "; and for "))
 	c.chainWaits(i)
 	c.todosChanged()
 }
@@ -800,7 +833,7 @@ func (t Todo) linked() (awaits, next []Linked) {
 	if t.Done > 0 {
 		return nil, nil
 	}
-	for _, l := range linksWhere(func(l *Link) bool { return l.Closed == 0 && (l.From.Task == t.ID || l.does(t.ID)) }) {
+	for _, l := range linksWhere(func(l *Link) bool { return l.Closed == 0 && l.Kind != linkRun && (l.From.Task == t.ID || l.does(t.ID)) }) {
 		if l.From.Task != t.ID {
 			kind := l.Kind
 			if kind == linkGiven {
@@ -834,6 +867,9 @@ func (t Todo) waitsFor() string {
 			s += " (which has asked it something)"
 		}
 		out = append(out, s)
+	}
+	for _, l := range longRuns(t.ID) {
+		out = append(out, "its long command: "+l.Run.Title)
 	}
 	return cmp.Or(strings.Join(out, ", "), "other projects' work")
 }

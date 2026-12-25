@@ -147,6 +147,8 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 			return "", err
 		}
 		req.Key = ""
+	case "run", "runs", "halt": // long.go
+		return c.longCommand(r, req)
 	case "take":
 		return c.takeTasks(r, strings.Fields(req.Key))
 	case "show":
@@ -177,12 +179,39 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 		}
 		return c.landTask(id)
 	default:
-		return "", errors.New("in a task's own session there are only go, take, leave, merge, land, done, blocked, stop, step, add, show, list, and for other projects ask, need, wait, answer, drop and agreed")
+		return "", errors.New("in a task's own session there are only run, runs, halt, go, take, leave, merge, land, done, blocked, stop, step, add, show, list, and for other projects ask, need, wait, answer, drop and agreed")
 	}
 	r.mu.Lock()
 	id, bg := r.meta.Task, len(r.state.Background)
 	r.mu.Unlock()
+	var runs []Link
+	if how == "wait" || how == "done" || how == "blocked" || how == "stop" {
+		runs = longRuns(id)
+	}
+	if len(runs) > 0 && how != "wait" {
+		return "", fmt.Errorf("%s of this task still runs (%s): hegemon task wait, and you go on when it ends; or stop it, if it isn't needed: hegemon task halt %s. Then report", longName(runs[0]), runs[0].Run.Title, longName(runs[0]))
+	}
 	c.mu.Lock()
+	if how == "wait" && needFiles(runs) { // as it is: nobody else gets into its files meanwhile
+		defer c.mu.Unlock()
+		if bg > 0 {
+			return "", fmt.Errorf("%d background task(s) of this session still run, and it closes meanwhile: wait for them, or stop what isn't needed", bg)
+		}
+		j, on := c.auto().job(id)
+		if !on {
+			return "This task isn't being done now.", nil
+		}
+		const end = " End your turn now with one short sentence: this session goes on by itself when there's news."
+		switch c.waitOnRuns(j) {
+		case "folder":
+			return "Noted. The command uses the project's own folder, so no other task that changes files starts till it ends." + end, nil
+		case "copies":
+			return "Noted. Other tasks that wait keep as many copies of the project as may be, so for now none starts in this one's place." + end, nil
+		case "disk":
+			return "Noted. The disk is nearly full, so no other copy of the project is made, and none starts in this one's place." + end, nil
+		}
+		return "Noted. This copy stays yours, as it is." + end, nil
+	}
 	if how != "add" && how != "step" && (how != "stop" || req.Key != "") || how == "step" && req.Key != "" {
 		var err error
 		if id, err = c.which(id, req.Key); err != nil {
@@ -260,12 +289,12 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 		}
 		return c.claudeAdds(req, by)
 	}
-	if _, on := c.auto().job(id); i < 0 || !on {
+	if _, on := c.auto().job(id); i < 0 || !on && (how != "step" || !c.todos[i].awaitsRun()) {
 		return "This task isn't being done now: there's nothing to report on.", nil
 	}
 	if how == "step" {
 		ids := []string{id}
-		if req.Key == "" { // for all that the session does
+		if req.Key == "" && len(c.together(id)) > 0 { // for all that the session does
 			ids = c.together(id)
 		}
 		for _, id := range ids {
@@ -637,6 +666,8 @@ const taskUsage = `usage, the text on standard input:
   in a task's own session: hegemon task go [<task>], in a talk with the user, once they have decided;
     hegemon task done, blocked or stop [<task>]; hegemon task step [<task>] "<text>";
     hegemon task take <task>..., before the work begins, to do others along with it; hegemon task leave <task>;
+    a command that takes longer than ten minutes: hegemon task run --title "<what runs>" --then "<what you do then>" [--no-files] -- <command>,
+    then hegemon task wait; hegemon task runs; hegemon task halt <r1>;
     in a copy of the project: hegemon task merge, then hegemon task land;
     other projects: hegemon task ask [<project>]; hegemon task need <project> --title "<title>" [--read-only]; hegemon task wait [<task>];
     hegemon task answer <task>; hegemon task drop <task>; hegemon task agreed`
@@ -672,6 +703,9 @@ func cmdTask(args []string) error {
 		return nil
 	}
 	args = args[1:]
+	if r.To == "run" {
+		return cmdTaskRun(args)
+	}
 	stdin := true
 	switch {
 	case r.To == "step" && len(args) > 1 && isKey(args[0]):
@@ -680,7 +714,7 @@ func cmdTask(args []string) error {
 		r.Key, stdin = strings.Join(args, " "), false
 	case r.To == "go" && len(args) < 2:
 		r.Key, stdin = strings.Join(args, ""), false
-	case (r.To == "leave" || r.To == "drop" || r.To == "wait") && len(args) == 1:
+	case (r.To == "leave" || r.To == "drop" || r.To == "wait" || r.To == "halt") && len(args) == 1:
 		r.Key, stdin = args[0], false
 	case (r.To == "done" || r.To == "blocked" || r.To == "stop") && len(args) == 1:
 		r.Key = args[0]
@@ -705,7 +739,7 @@ func cmdTask(args []string) error {
 			}
 		}
 		stdin = false
-	case (r.To == "merge" || r.To == "land" || r.To == "wait") && len(args) == 0:
+	case (r.To == "merge" || r.To == "land" || r.To == "wait" || r.To == "runs") && len(args) == 0:
 		stdin = false
 	case (r.To == "start" || r.To == "show") && len(args) == 1:
 		r.Key, stdin = args[0], false

@@ -517,9 +517,19 @@ var (
 	taskHereRe = regexp.MustCompile(`^(` + ownTask + `) <<-? ?'(\w+)'$`)
 )
 
+// startsOther: `hegemon task run` in it starts a command, and that's what is to be reviewed.
+func startsOther(cmd string) bool {
+	return slices.ContainsFunc(shellCommands(cmd), func(c shellCommand) bool {
+		return len(c.words) > 2 && c.words[0] == "hegemon" && c.words[1] == "task" && c.words[2] == "run"
+	})
+}
+
 // ownCommand: the command is one of ours about tasks and nothing else, so there's nothing to review. A
 // report judged by its words could be stopped, and the task would never end.
 func ownCommand(cmd string) bool {
+	if startsOther(cmd) {
+		return false
+	}
 	head, body, here := strings.Cut(strings.TrimSpace(cmd), "\n")
 	if !here {
 		return taskLineRe.MatchString(head)

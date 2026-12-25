@@ -218,7 +218,7 @@ struct TaskMeta: View {
     private var badge: some View {
         let color = gone == nil ? task.status.color : Theme.muted
         return HStack(spacing: 4) {
-            if gone == nil { Image(systemName: task.isParked || task.toMerge ? "hourglass" : task.status.icon).font(.ui(10.5, .semibold)).accessibilityHidden(true) }
+            if gone == nil { Image(systemName: task.isParked || task.toMerge || task.waitsForRun ? "hourglass" : task.status.icon).font(.ui(10.5, .semibold)).accessibilityHidden(true) }
             Text(gone ?? task.stateName(later: later)).font(.ui(12.5, .semibold)).accessibilityIdentifier("task.state")
         }
         .foregroundStyle(color)
@@ -393,7 +393,8 @@ extension Todo {
 
     /// Its state in words, the same on the badge and in its session's header. `later`: a limit is waited out.
     func stateName(later: Bool = false) -> String {
-        switch status {
+        if waitsForRun, status == .new || status == .running { return tr("Waits for a run", "Ждёт проверку") }
+        return switch status {
         case .needsYou: failed == true ? tr("Didn't go through", "Не получилось") : tr("Needs you", "Ждёт вас")
         case .running: starting == true ? tr("Starting", "Запускается") : later ? tr("Goes on later", "Продолжится позже")
             : merge == "waits" ? tr("Waits to merge", "Ждёт слияния") : merge == "now" ? tr("Merging", "Сливается") : tr("In progress", "В работе")
@@ -567,6 +568,8 @@ struct TaskHistory: View {
             case "heard": (tr("From \(there): \(words)", "Из \(there): \(words)"), Theme.text)
             case "passed": (tr("From the agent in \(there): \(words)", "От агента из \(there): \(words)"), Theme.text)
             case "waits": (words.isEmpty ? tr("Waits for an answer from \(there)", "Ждёт ответа: \(there)") : tr("Waits for \(there): \(words)", "Ждёт \(there): \(words)"), Theme.muted)
+            case "runs": (tr("Runs by itself: \(words)", "Запущено отдельно: \(words)"), Theme.text) // evRuns
+            case "ran": (Self.ran(e.who, words, who), Theme.text) // evRan
             case "ready": (tr("Finished, to be merged after \(words)", "Работа готова, вольётся после \(words)"), Theme.text) // evReady
             case "agreed": (tr("You agreed to: \(words)", "Вы согласились: \(words)"), Theme.text)
             case "merged": (words, Theme.accent)
@@ -578,13 +581,24 @@ struct TaskHistory: View {
             default: (words, Theme.text)
             }
             let dot = switch e.kind {
-            case "started", "reopened", "step", "ready", "merged", "done", "needs", "inquired", "replied": Theme.accent
+            case "started", "reopened", "step", "ready", "merged", "done", "needs", "inquired", "replied", "runs", "ran": Theme.accent
             case "asked", "failed": Theme.attention
             case "added", "edited", "answered", "said", "agreed": Theme.link
             case "heard", "passed": Theme.violet
             default: Theme.faint
             }
             return Line(id: i, date: Date(timeIntervalSince1970: e.at / 1000), text: s, color: c, dot: dot)
+        }
+    }
+
+    /// What came of a command of its own.
+    private static func ran(_ how: String?, _ words: String, _ who: String) -> String {
+        switch how {
+        case "done": tr("Ended: \(words)", "Закончилось: \(words)")
+        case "failed": tr("Failed: \(words)", "Упало: \(words)")
+        case "stopped": tr("Stopped: \(words)", "Остановлено: \(words)")
+        case "lost": tr("Cut off: \(words)", "Прервалось: \(words)")
+        default: tr("Still runs, \(who) looks at it: \(words)", "Ещё идёт, \(who) смотрит: \(words)")
         }
     }
 

@@ -426,7 +426,7 @@ private struct TaskDetails: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if changeable {
                 changeButton
-            } else if let t = todo, !apart, t.status != .new || talks && t.thread != nil, !locked || t.room != nil {
+            } else if let t = todo, !apart, t.status != .new || talks && (t.thread != nil || t.runsLong), !locked || t.room != nil {
                 // The chat's own box, whole: to its agent, whatever the task's state.
                 Composer(project: chat.meta.project, chatID: chat.id, busy: false, onSend: { answer($0, Enclosed(images: $1, files: $2, secrets: $3), talk: true) },
                          covered: inSession,
@@ -485,7 +485,7 @@ private struct TaskDetails: View {
                     Label(Todo.readOnlyName, systemImage: "eye").font(.ui(13)).foregroundStyle(Theme.muted)
                         .accessibilityIdentifier("task.readonly")
                 }
-                BackgroundNote(task: t)
+                if !t.runsLong { BackgroundNote(task: t) } // those have their place below, with the output
             }
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -639,9 +639,10 @@ private struct TaskDetails: View {
     @ViewBuilder private func place(_ t: Todo) -> some View {
         let lines = t.lines, last = lines.lastIndex { $0.reports }
         VStack(alignment: .leading, spacing: 14) {
-            PlaceHeading(task: t, working: t.status == .running && !later(t) && t.background?.isEmpty != false,
+            PlaceHeading(task: t, working: t.status == .running && !later(t) && !t.waitsForRun && t.background?.isEmpty != false,
                          log: t.work?.session != true ? nil : { if let toSession { toSession() } else { inSession = true } })
             if t.status == .running { going(t) }
+            if t.runsLong { LongRuns(task: t, chat: chat) }
             ForEach(Array(lines.enumerated()), id: \.offset) { i, l in
                 Group {
                     if l.reports {
@@ -709,7 +710,7 @@ private struct TaskDetails: View {
     }
 
     /// It waits, so its text can still be changed. Not in the chat over all projects, which knows nothing of tasks.
-    private var changeable: Bool { todo?.status == .new && !locked && todo?.key != nil && !chat.meta.isPlanning }
+    private var changeable: Bool { todo?.status == .new && todo?.runsLong != true && !locked && todo?.key != nil && !chat.meta.isPlanning }
 
     /// Where the box is on the other pages. The text isn't changed by hand but by the project's chat (the user,
     /// Dec 24): this opens it with the task's number in its box, and they say there what to change.

@@ -171,7 +171,7 @@ func renameChat(id string, body json.RawMessage) (int, any) {
 	if c.busy() {
 		return 409, errBody("It's working: stop it first")
 	}
-	if len(c.auto().Jobs) > 0 {
+	if len(c.auto().Jobs) > 0 || c.runsLong() {
 		return 409, errBody("A task is being done there: stop it first")
 	}
 	from := c.projectDir()

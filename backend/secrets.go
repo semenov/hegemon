@@ -329,7 +329,7 @@ func secretRun(dir string, args []string) error {
 		values = append(values, s.Value)
 	}
 	cmd := exec.Command(args[at+1], args[at+2:]...)
-	cmd.Env, cmd.Stdin = env, os.Stdin
+	cmd.Env, cmd.Stdin = append(env, secretsOpen+"=1"), os.Stdin
 	out, errOut := newRedactor(os.Stdout, values), newRedactor(os.Stderr, values)
 	cmd.Stdout, cmd.Stderr = out, errOut
 	if err := cmd.Start(); err != nil {

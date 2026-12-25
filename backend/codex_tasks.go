@@ -227,7 +227,7 @@ Your commands run in a sandbox: they read everywhere, write in the project's fol
 
 An open network is no permission by itself: nothing paid, irreversible or public that the task doesn't ask for, as its rules say.
 
-The hegemon commands (hegemon task, hegemon secret, hegemon use itself) work inside the sandbox: run them as they are, without asking.
+The hegemon commands (hegemon task, hegemon secret, hegemon use itself) work inside the sandbox: run them as they are, without asking. What hegemon task run starts stays in the sandbox too, for good: if that command needs more than the sandbox gives, ask for approval of the whole hegemon task run.
 
 Don't end your turn while a command you need still runs: wait for it. If one goes on after your turn all the same, the app tells you when it ends.`
 
@@ -254,7 +254,8 @@ const cxWorkProfile, cxReadProfile = "hegemon-work", "hegemon-read"
 // network open a thread could have sent the computer's keys anywhere. Caller holds c.mu.
 func (c *Chat) cxAccess(p, cfg map[string]any) {
 	// `hegemon secret` names the user's secrets there; the other commands may ask the server by mail.
-	files := map[string]string{realPath(secretsDir()): "write", realPath(mailDir()): "write"}
+	ownFolder(longDir()) // a long command's output (long.go)
+	files := map[string]string{realPath(secretsDir()): "write", realPath(mailDir()): "write", realPath(longDir()): "write"}
 	for _, d := range cxCaches() {
 		files[d] = "write"
 	}
@@ -278,9 +279,10 @@ func (c *Chat) cxAccess(p, cfg map[string]any) {
 	cfg["default_permissions"] = name
 }
 
-// cxRules is a task's rules for Codex: they're written for Claude Code, which a background command wakes.
+// cxRules is a task's rules for Codex: they're written for Claude Code, which a background command wakes, and
+// which writes to .git without asking: gone on after a wait, GPT-6 Luna took the sandbox's refusal for the end of it (Dec 25).
 func cxRules(rules string) string {
-	return strings.ReplaceAll(rules, "they wake you when they end.", "don't end your turn while one you need still runs.")
+	return strings.ReplaceAll(rules, "they wake you when they end.", "don't end your turn while one you need still runs. Where git is refused (index.lock, \"Operation not permitted\"), nothing is broken: the sandbox closes .git, so ask for approval in the same call, each time.")
 }
 
 // cxWake tells Codex that a command or a subagent left running has ended: nothing else would, and a task would stand
@@ -442,7 +444,7 @@ func serveMail() {
 	}
 	for {
 		time.Sleep(100 * time.Millisecond)
-		if cxRunning() == nil && agUp.Load() == 0 {
+		if cxRunning() == nil && agUp.Load() == 0 && len(linksWhere(func(l *Link) bool { return l.Kind == linkRun && l.Run.How == "" })) == 0 { // those may log steps
 			time.Sleep(time.Second)
 			continue
 		}

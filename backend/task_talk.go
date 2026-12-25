@@ -72,7 +72,7 @@ func (c *Chat) anyTask(id string) *Todo {
 
 // talks: the user's words to it are a talk, not an answer.
 func (t *Todo) talks() bool {
-	return t != nil && !t.Running && (t.Skipped != "" || t.Done > 0) && !t.answered()
+	return t != nil && !t.Running && (t.Skipped != "" || t.Done > 0 || t.awaitsRun()) && !t.answered()
 }
 
 // talkingIn: somebody is being answered in this conversation, which can't write to the project meanwhile. Caller holds c.mu.
@@ -459,10 +459,16 @@ func talkNote(t Todo, back bool, main string) string {
 			how, stays = "didn't go through and stands still", "It stays so"
 		}
 	}
+	if t.Skipped == "" && t.Done == 0 {
+		how, stays = "waits for a command that you left running", "It goes on waiting, and the command goes on running"
+	}
 	s := fmt.Sprintf("The user writes to you about the task %s (%q), which %s. This is a talk before anything is decided. %s until they decide, and they read your answer on the task's page, often on a phone. They may have forgotten what it was about.\n", t.Key, t.name(), how, stays)
 	s += "- Answer in one message, short and in plain words, in their language: what they ask, what it means for them, what you advise and why. No quick replies in it: your question and its ready answers stay on the page.\n"
 	s += "- Change nothing now: no edits, no commits, nothing installed, bought, sent or published. You're in the project's own folder, " + main + ", closed to you for writing; your unfinished work, if there is any, is where you left it (a branch can be read with git show). Read and look up what you need for the answer.\n"
 	s += "- If their words are the decision, or ask for work (\"the first one\", \"yes, go on\", \"then make it blue\"): hegemon task go. Then tell them in a sentence what you'll do, and end your turn; right after it the task is taken up again in this session, and you can write in the project. If you can't tell whether they have decided, don't guess: answer, and ask.\n"
+	if t.awaitsRun() {
+		s += "- How it goes: hegemon task runs, and the end of its output. Only if they want it stopped: hegemon task halt <r1>. The task then goes on by itself.\n"
+	}
 	if t.Skipped != "" {
 		s += "- If after what was said the question is another one, or the answers to it: hegemon task blocked, with the new report on standard input. The page then shows that one.\n"
 	}

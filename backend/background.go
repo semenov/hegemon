@@ -346,6 +346,10 @@ func stopTask(id string, body json.RawMessage) (int, any) {
 	if c == nil {
 		return 404, errBody("No such chat")
 	}
+	if l, ok := longOf(id, req.Task); ok {
+		stopLong(l, "user")
+		return 200, map[string]any{"ok": true}
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.meta.Engine == engineCodex {

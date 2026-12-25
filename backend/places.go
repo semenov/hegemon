@@ -505,7 +505,7 @@ func movePlace(name, to string) error {
 		if c.busy() {
 			return errors.New("It's working: stop it first")
 		}
-		if len(c.auto().Jobs) > 0 {
+		if len(c.auto().Jobs) > 0 || c.runsLong() {
 			return errors.New("A task is being done there: stop it first")
 		}
 		if c.proc != nil {

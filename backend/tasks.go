@@ -59,6 +59,8 @@ const (
 	evInquired = "inquired" // it asked another project's agent something, or answered one
 	evHeard    = "heard"    // what came from there
 	evWaits    = "waits"    // it was put aside until that comes
+	evRuns     = "runs"     // it has left a long command running: its title (long.go)
+	evRan      = "ran"      // that has ended, or was looked at: its title; Who is how (LongRun.How, or quiet)
 	evReady    = "ready"    // finished, put aside to be merged after another task: which (merging.go)
 	evPassed   = "passed"   // another agent's word on it, not the user's
 	evAgreed   = "agreed"   // what the user said yes to for the whole matter

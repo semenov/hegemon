@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -148,6 +149,17 @@ func homeSearch(command, dir string) string {
 				dir = homeDir
 			} else if args[0] != "-" {
 				dir = absIn(args[0], dir)
+			}
+			continue
+		case "hegemon": // what it starts: hegemon use … -- <command>
+			if i := slices.Index(args, "--"); i >= 0 && i+1 < len(args) {
+				inner := shellLine(args[i+1:])
+				if i+2 == len(args) {
+					inner = args[i+1]
+				}
+				if what := homeSearch(inner, dir); what != "" {
+					return what
+				}
 			}
 			continue
 		case "sh", "bash", "zsh":

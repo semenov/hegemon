@@ -13,6 +13,12 @@ import (
 // a change, so late saves went to the real folder, put back by then, and test chats showed in the
 // user's list (Dec 22). With TOWER_STATE (TestDictation, TestSend) that folder is used.
 func TestMain(m *testing.M) {
+	if len(os.Args) == 3 && os.Args[1] == "runner" { // long_test.go: the runner is this program
+		if cmdRunner(os.Args[2:]) != nil {
+			os.Exit(1)
+		}
+		os.Exit(0)
+	}
 	if os.Getenv("TOWER_STATE") != "" {
 		os.Exit(m.Run())
 	}

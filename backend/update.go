@@ -119,9 +119,9 @@ func atWork() []work {
 		if !c.isRoom() {
 			for _, j := range c.auto().Jobs {
 				i := c.todoAt(j.Task)
-				// Waiting out a limit, or for its turn to merge, it isn't at work: it goes on after a
+				// Waiting out a limit, for its turn to merge or for a long command, it isn't at work: it goes on after a
 				// restart just the same. Else it's between two turns.
-				if i < 0 || j.Lead != "" || j.Until > now.UnixMilli() || j.Merge == mergeWaits || c.todos[i].Room != "" && !idle[c.todos[i].Room] && getChat(c.todos[i].Room) != nil {
+				if i < 0 || j.Lead != "" || j.Until > now.UnixMilli() || j.Merge == mergeWaits || j.Waits != "" || c.todos[i].Room != "" && !idle[c.todos[i].Room] && getChat(c.todos[i].Room) != nil {
 					continue
 				}
 				add(false, "the task %s", c.todos[i].name())

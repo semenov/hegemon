@@ -196,26 +196,79 @@ struct BackgroundTasks: View {
     }
 }
 
-/// On a task's card and page: Claude's turn may be over, and this still runs.
+/// On a task's page: the commands it has handed over, each with a Stop, what the task does then, and its output as it's written.
+struct LongRuns: View {
+    let task: Todo
+    let chat: ChatModel
+
+    var body: some View {
+        let runs = task.long ?? []
+        VStack(alignment: .leading, spacing: 14) {
+            ForEach(runs) { r in
+                VStack(alignment: .leading, spacing: 10) {
+                    BackgroundTasks(tasks: [r], chat: chat, title: false)
+                    LiveOutput(task: r.task, chat: chat, limit: 8)
+                    if let then = r.then, !then.isEmpty {
+                        LinkedText(tr("Then: \(MD.plain(then))", "Потом: \(MD.plain(then))"), size: 15).foregroundStyle(Theme.muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("long.then")
+                    }
+                }
+            }
+            if task.waitsForRun {
+                Text(note).font(.ui(13.5)).foregroundStyle(Theme.faint)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("long.note")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("task.long")
+    }
+
+    private var note: String {
+        switch task.keeps {
+        case "folder": tr("It uses the project's own folder, so other tasks that change files wait too.", "Она работает прямо в папке проекта, поэтому другие задачи, которые меняют файлы, тоже ждут.")
+        case "copies": tr("Too many copies of the project are kept by waiting tasks, so the next one waits too.", "Копий проекта у ждущих задач уже много, поэтому следующая тоже ждёт.")
+        case "disk": tr("The disk is nearly full, so there's no copy of the project for the next task, and it waits too.", "На диске почти нет места на ещё одну копию проекта, поэтому следующая задача тоже ждёт.")
+        default: tr("Other tasks go on meanwhile. This one goes on by itself when the run ends.", "Другие задачи тем временем идут. Эта продолжится сама, когда проверка закончится.")
+        }
+    }
+}
+
+/// On a task's card and page: Claude's turn may be over, and this still runs. Of a long command also the last line it wrote.
 struct BackgroundNote: View {
     let task: Todo
 
     var body: some View {
-        if task.status == .running, let first = task.background?.first {
-            HStack(spacing: 6) {
-                Image(systemName: "timer").font(.ui(12, .semibold)).foregroundStyle(Theme.accent)
-                Text(first.name + (task.background!.count > 1 ? tr(" and \(task.background!.count - 1) more", " и ещё \(task.background!.count - 1)") : ""))
-                    .lineLimit(1)
-                if let start = first.start {
-                    TimelineView(.periodic(from: .now, by: 1)) { _ in
-                        Text(clock(start)).monospacedDigit().foregroundStyle(Theme.faint)
-                    }
-                    .fixedSize()
+        if let runs = task.long, let first = runs.first, task.status == .new || task.status == .running {
+            VStack(alignment: .leading, spacing: 3) {
+                line(first, of: runs.count)
+                if let last = first.last, !last.isEmpty {
+                    Text(last).font(.code(12)).foregroundStyle(Theme.muted).lineLimit(1).truncationMode(.tail)
+                        .padding(.leading, 20)
+                        .accessibilityIdentifier("task.lastLine")
                 }
             }
-            .font(.ui(13)).foregroundStyle(Theme.muted)
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("task.background")
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("task.longNote")
+        } else if task.status == .running, let all = task.background, let first = all.first {
+            line(first, of: all.count).accessibilityIdentifier("task.background")
         }
+    }
+
+    private func line(_ first: BgTask, of n: Int) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: "timer").font(.ui(12, .semibold)).foregroundStyle(Theme.accent)
+            Text(first.name + (n > 1 ? tr(" and \(n - 1) more", " и ещё \(n - 1)") : "")).lineLimit(1)
+            if let start = first.start {
+                TimelineView(.periodic(from: .now, by: 1)) { _ in
+                    Text(clock(start)).monospacedDigit().foregroundStyle(Theme.faint)
+                }
+                .fixedSize()
+            }
+        }
+        .font(.ui(13)).foregroundStyle(Theme.muted)
+        .accessibilityElement(children: .combine)
     }
 }

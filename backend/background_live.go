@@ -176,6 +176,9 @@ func backgroundOutput(id, task string) (int, any) {
 	if c == nil {
 		return 404, errBody("No such chat")
 	}
+	if l, ok := longOf(id, task); ok {
+		return 200, map[string]string{"output": longOutput(l)}
+	}
 	c.mu.Lock()
 	path := c.bgOut[task]
 	c.mu.Unlock()

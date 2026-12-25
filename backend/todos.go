@@ -113,6 +113,11 @@ type Todo struct {
 	Relay    string   `json:"relay,omitempty"`
 	Agreed   string   `json:"agreed,omitempty"`
 	AnswerBy string   `json:"answer_by,omitempty"`
+	// The copy of the project that stays its own while it waits for a long command (long.go).
+	Holds int `json:"holds,omitempty"`
+	// For the app, never saved: its long commands that run now, and why its place isn't given to another meanwhile (keepsPlaceFor).
+	Long  []LongTask `json:"long,omitempty"`
+	Keeps string     `json:"keeps,omitempty"`
 	// Finished, and put aside till it can be merged (merging.go): since when (unix ns).
 	MergeAt int64 `json:"finished,omitempty"`
 	// Why no copy of the project could be made for it: it's done in the project's folder itself, once that's free (noPlace).
@@ -175,6 +180,7 @@ func (c *Chat) todoList() []Todo {
 	out := make([]Todo, len(c.todos))
 	for i, t := range c.todos {
 		out[i] = c.withDoer(t).forApp()
+		out[i].Long = longList(t.ID)
 		if t.Running {
 			out[i].Background = roomBackground(t.Room)
 			j, _ := c.auto().lead(t.ID)
@@ -183,6 +189,7 @@ func (c *Chat) todoList() []Todo {
 				out[i].Limit = isLimit(j.Err)
 			}
 			out[i].Merge = j.Merge
+			out[i].Keeps = j.Waits
 		} else if t.Skipped == "" && t.Waits == "" && (t.Auto || t.asked()) {
 			_, out[i].Limit = limitOf(out[i].Model)
 			out[i].Stands = c.stands(t)
@@ -452,6 +459,7 @@ func deleteTodo(id, todo string) (int, any) {
 	} else if t != nil && t.Answering != nil {
 		return 409, errBody("Its agent is answering another task: try again in a moment")
 	}
+	stopRuns(todo, "gone")
 	for i, t := range c.doneTodos {
 		if t.ID == todo {
 			c.forgetDone(i)

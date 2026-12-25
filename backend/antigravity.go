@@ -398,7 +398,7 @@ const agTaskPrompt = `You work in Hegemon on the user's tasks while they are awa
 
 - Before the first thing you do, read the CLAUDE.md in the project's folder, if there is one: these are the project's instructions, and they hold for you too.
 - Your commands run in a sandbox: the network and .git are closed there, and outside the project and the temporary folders little can be seen. For a command that needs more (git add, git commit, git push, anything over the network, installing, a build tool with a sandbox of its own) set BypassSandbox at once instead of trying it without, for a whole step rather than each piece of it. An automatic review decides, not the user. If it says no, do it in a safer way or leave it out, and don't look for a way around the refusal; if the task can't go on without it, report the task as blocked and say what was refused.
-- ` + "`hegemon task`" + ` works inside the sandbox: run it without BypassSandbox, as the rules show it, a report through a quoted heredoc. ` + "`hegemon secret`" + ` and ` + "`hegemon use`" + ` need BypassSandbox.
+- ` + "`hegemon task`" + ` works inside the sandbox: run it without BypassSandbox, as the rules show it, a report through a quoted heredoc. ` + "`hegemon secret`" + ` and ` + "`hegemon use`" + ` need BypassSandbox. What ` + "`hegemon task run`" + ` starts stays in the sandbox it was started in, for good: if that command needs more, set BypassSandbox on the whole ` + "`hegemon task run`" + `.
 - An open way is no permission by itself: nothing paid, irreversible or public that the task doesn't ask for.
 - No Co-Authored-By or "Generated with" line for commits is given to you: add none, even where the project's notes speak of one.`
 

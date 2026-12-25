@@ -119,7 +119,7 @@ codex: stopping a subagent: %v
 copied for %s: %d files
 copies of %s: %v
 copy %s made
-copy %s removed: not needed for %d days
+copy %s removed: not needed for %v
 copy %s: %s is there already
 copy %s: %s: %v
 copy %s: %v
@@ -197,6 +197,8 @@ restart: not waiting any longer
 restart: waiting for the chats to be idle, %s at most
 room %s: %v
 room %s: changed after it left the memory, and read again since; what's new in it goes over
+run %s of task %s begins, files: %v
+run %s of task %s: %s
 sent.json: %v
 session %s is in %s already
 session %s: %v

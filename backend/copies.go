@@ -453,6 +453,9 @@ func tidyCopy(w workplace) {
 // One with a build in it takes a gigabyte and more. It's made again in seconds, and built in minutes.
 const copyIdle = 7 * 24 * time.Hour
 
+// spareIdle is how long one is kept that there are more of than tasks at once: made while others waited for a long command (long.go).
+const spareIdle = 24 * time.Hour
+
 // copyUsed is the file by whose date it's seen when the copy was last given to a task or freed by one.
 func copyUsed(dir string) string {
 	gd, err := git(dir, "rev-parse", "--absolute-git-dir")
@@ -483,10 +486,7 @@ func (c *Chat) dropOldCopies(now time.Time) {
 		c.mu.Unlock()
 		return
 	}
-	main, used := c.mainDir(), []int{}
-	for _, j := range c.auto().Jobs {
-		used = append(used, j.Copy)
-	}
+	main, used, most := c.mainDir(), c.usedCopies(""), c.atOnce()
 	c.mu.Unlock()
 	if len(copyNumbers(main)) == 0 || look(main, time.Second).State != lookThere {
 		return
@@ -498,7 +498,14 @@ func (c *Chat) dropOldCopies(now time.Time) {
 		}
 		r.mu.Unlock()
 	}
-	for _, n := range copiesOf(main) {
+	all := copiesOf(main)
+	for at, n := range all {
+		idle := copyIdle
+		if at >= most {
+			if idle = spareIdle; diskFree(homeDir) < diskLeft {
+				idle = time.Hour
+			}
+		}
 		dir := copyDir(main, n)
 		p := copyUsed(dir)
 		if p == "" || slices.Contains(used, n) {
@@ -507,7 +514,7 @@ func (c *Chat) dropOldCopies(now time.Time) {
 		if st, err := os.Stat(p); err != nil { // from before this was noted
 			touchCopy(dir)
 			continue
-		} else if now.Sub(st.ModTime()) < copyIdle {
+		} else if now.Sub(st.ModTime()) < idle {
 			continue
 		}
 		if err := dropCopy(main, dir); err != nil {
@@ -515,7 +522,7 @@ func (c *Chat) dropOldCopies(now time.Time) {
 			touchCopy(dir) // again in a week
 			continue
 		}
-		log.Printf("copy %s removed: not needed for %d days", dir, int(copyIdle.Hours()/24))
+		log.Printf("copy %s removed: not needed for %v", dir, idle)
 	}
 	dropOldKept(main, now)
 }
@@ -576,6 +583,7 @@ func copiesLoop() {
 		for _, c := range allChats() {
 			c.dropOldCopies(time.Now())
 		}
+		dropOldRuns(time.Now())
 	}
 }
 
@@ -857,7 +865,9 @@ const copyRulesText = `This session does one of the user's tasks. {how}, while t
 hegemon task add ` + titleArg + ` <<'EOF'
 <the task, with what's needed to know>
 EOF
-- Check the result as you would with the user there. Wait for your background commands; they wake you when they end. Save to the project's notes what a later session needs and isn't there yet: the next task knows nothing of this one. Commit your work here as you go.
+- Check the result as you would with the user there. Wait for your background commands; they wake you when they end.
+{long}
+- Save to the project's notes what a later session needs and isn't there yet: the next task knows nothing of this one. Commit your work here as you go.
 - When it's finished and checked, merge it: hegemon task merge. It says whether it's your turn, and what to do then; if another task is merging, end your turn, and a message comes when it's yours. Your work is in {base} only after hegemon task land. Then, from here, what the project does with a finished change (push, install, deploy), and the report. Never move {base} in another way (no merge, commit or push to it by hand); pushing it to the server after landing is fine.
 - The task is blocked if it can't be finished without the user: it needs a purchase or anything paid, a password or access you don't have, something irreversible or public that the task doesn't ask for by itself, or a choice where a wrong guess would waste the whole work. Then first finish everything that doesn't depend on their answer. The user's standing rules hold as always.
 {links}

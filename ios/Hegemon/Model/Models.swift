@@ -150,6 +150,8 @@ struct BgTask: Codable, Equatable, Sendable, Identifiable {
     /// and when it was last heard of (unix ms). Nil from a server before Dec 24.
     var last: String?
     var wrote: Double?
+    /// Of a task's long command (backend/long.go): what the task does when it's over.
+    var then: String?
 
     var id: String { task }
     var name: String { description?.isEmpty == false ? description! : type == "agent" ? tr("Agent", "Агент") : tr("Command", "Команда") }
@@ -351,6 +353,13 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
     var merge: String?
     /// What Claude left running in the background in its conversation: its turn is over, the task isn't.
     var background: [BgTask]?
+    /// Its long commands that run now, by themselves and not in its session (backend/long.go): it waits for them, and others go meanwhile.
+    var long: [BgTask]?
+    /// Why it keeps its place all the same: "folder", the command uses the project's own folder; "copies", "disk", there's no room for one copy more.
+    var keeps: String?
+    var runsLong: Bool { long?.isEmpty == false }
+    /// It does nothing now but wait for them.
+    var waitsForRun: Bool { runsLong && (isParked || running == true && keeps != nil) }
     /// It needs the user: the question (or, `failed`, what broke). The other tasks go on meanwhile
     /// (backend/task_work.go).
     var skipped: String?

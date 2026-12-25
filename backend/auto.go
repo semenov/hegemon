@@ -75,6 +75,10 @@ type Job struct {
 	Base    string `json:"base,omitempty"`
 	Merge   string `json:"merge,omitempty"`
 	MergeAt int64  `json:"merge_at,omitempty"`
+	// It waits for a long command, and why its place isn't given to another: folder, copies, disk (keepsPlaceFor).
+	Waits string `json:"waits,omitempty"`
+	// Its turn is over and something it left in the background has run for long: another task may begin meanwhile (away).
+	Away bool `json:"away,omitempty"`
 }
 
 // UnmarshalJSON also reads what was saved before Jobs, with the one task's state in Auto itself.
@@ -282,6 +286,7 @@ func (c *Chat) taskTurnEnded(id, failed string, stopped bool) {
 			if i := c.todoAt(id); i >= 0 {
 				c.todos[i].Auto = false
 				c.todos[i].event("stopped", "Stopped")
+				stopRuns(id, "user")
 				c.tell(newsStopped, c.todos[i], "")
 			}
 		}
@@ -388,7 +393,7 @@ func (c *Chat) stepJob(id string) {
 	}
 	now := c.withDoer(c.todos[i])
 	r := getChat(now.Room)
-	cut := false
+	cut, idle := false, false
 	var hangs []BgTask // still running, and nothing heard of it for long
 	if r == nil {      // none yet, or its file is gone
 		j.Sent = false
@@ -401,8 +406,11 @@ func (c *Chat) stepJob(id string) {
 		}
 		r.mu.Unlock()
 		if busy {
+			c.setAway(j, false)
 			return
 		}
+		idle = time.Since(last) >= autoQuiet
+		c.setAway(j, len(bg) > 0 && time.Since(last) >= bgAway && c.mayLeave(j))
 		if j.Report == "" && j.Err == "" && j.Sent {
 			if time.Since(last) < autoQuiet && j.Merge != mergeWaits || len(bg) > 0 && !hanging(bg, last, j.Checks) {
 				return // Claude goes on by itself when what runs in the background ends
@@ -420,6 +428,32 @@ func (c *Chat) stepJob(id string) {
 		}
 		c.setJob(id, func(j *Job) { j.Report = "" }) // the folder is free meanwhile: in line, as with copies only
 		j.Report = ""
+	}
+	if j.Report == "" && j.Err == "" && j.Sent && idle && len(hangs) == 0 && (!j.Cut || j.Waits != "") {
+		if runs := longRuns(id); len(runs) > 0 {
+			if c.expects(id) || j.Waits == "folder" { // there's news on its way; or nothing will change till then
+				return
+			}
+			free := false
+			if !needFiles(runs) { // git is slow: not under the lock
+				unlock()
+				free = c.leftFree(id)
+				c.mu.Lock()
+				locked = true
+				again, on := c.auto().job(id)
+				if !on || again != j && again.Away == j.Away {
+					return
+				}
+			}
+			if free {
+				c.setJob(id, func(j *Job) { j.Report, j.Said, j.Waits = "wait", "", "" })
+			} else if c.waitOnRuns(j) != "" {
+				return
+			}
+			j, _ = c.auto().job(id)
+		} else if j.Waits != "" && !c.expects(id) {
+			c.setJob(id, func(j *Job) { j.Waits = "" })
+		}
 	}
 	switch {
 	case j.Report != "":
@@ -645,11 +679,7 @@ func (c *Chat) startTask(id string) {
 		c.countCost(t) // of a go that was never ended
 		job = Job{Task: id, Aside: aside}
 		if c.inCopy(*t) && !aside {
-			var used []int
-			for _, j := range c.auto().Jobs {
-				used = append(used, j.Copy)
-			}
-			job.Copy = pickCopy(main, t.branch(), was, used)
+			job.Copy = pickCopy(main, t.branch(), was, c.usedCopies(id))
 			job.Base = c.folderBase()
 			if merges { // it goes where it was to go, whatever branch the folder is on now
 				job.Base = cmp.Or(t.Runs[len(t.Runs)-1].base(), job.Base)
@@ -659,7 +689,7 @@ func (c *Chat) startTask(id string) {
 				}
 			}
 		}
-		t.MergeAt = 0
+		t.MergeAt, t.Holds = 0, 0
 		if t.NoCopy != "" { // told, and next time a copy is tried again
 			t.event(evJoined, "Works in the project's folder itself, since a copy couldn't be made: "+t.NoCopy)
 			t.NoCopy = ""
@@ -691,7 +721,7 @@ func (c *Chat) startTask(id string) {
 			a.Jobs = append(a.Jobs, job)
 		}
 		j := &a.Jobs[a.at(id)]
-		j.Sent, j.Err, j.Until, j.Report, j.Said, j.Cut = false, "", 0, "", "", false
+		j.Sent, j.Err, j.Until, j.Report, j.Said, j.Cut, j.Waits, j.Away = false, "", 0, "", "", false, "", false
 	})
 	if !on {
 		c.rejoin(job)
@@ -927,6 +957,7 @@ EOF
 - A blocked task doesn't hold up the others: the next one starts in this folder right after your report. So commit what is finished and works as usual; put unfinished work on a branch of its own (named after the task), and go back to the branch you started on, with the project working. Without git, put the unfinished files in a separate folder next to the originals, and restore the originals. Log as a step where it is. The user may ask you something before they decide, and you answer that here; once they have decided, you go on in this same session.
 - Uncommitted changes that aren't yours stay as they are. Commit your work by itself, apart from other tasks, if the project is in git.
 - Check the result as you would with the user there. Wait for your background commands; they wake you when they end.
+{long}
 - Then save to the project's notes what a later session needs and isn't there yet: the next task knows nothing of this one.
 - Last, exactly one of these, in the user's language. They read it in the app, often on a phone, and in a notification: the first sentence says the main thing.
 
@@ -975,7 +1006,7 @@ func autoNote(t Todo, back, handed, opened bool, w *workplace, more string, own 
 		s = "The task " + t.Key + " of this session was stopped and is taken up again now. Go on from where it stopped."
 		switch t.lastHow() {
 		case "waiting":
-			s = "The task " + t.Key + " of this session was put aside to wait for others, and goes on now."
+			s = "The task " + t.Key + " of this session was put aside to wait, and goes on now."
 		case putAsideToMerge:
 			s = "You had finished the task " + t.Key + " in this session, and it was put aside until the one that worked in the project's folder itself ended. Now it has: bring your work in."
 		}
@@ -1063,7 +1094,7 @@ func agentNote(by string, t Todo) string {
 func autoNudge(t Todo, w *workplace, merge, more string, own projectRules) string {
 	place, waits := "", ""
 	if len(awaited(t.ID)) > 0 {
-		waits = " If only waiting for what you asked of others is left: hegemon task wait."
+		waits = " If only waiting is left, for what you asked of others or for a long command: hegemon task wait."
 	}
 	if w != nil {
 		place = "\nYou work in " + w.Dir + ", on the branch " + w.Branch + "."
@@ -1132,6 +1163,7 @@ func keepAwake() {
 		}
 		c.mu.Unlock()
 	}
+	want = want || len(linksWhere(func(l *Link) bool { return l.Kind == linkRun && l.Run.How == "" })) > 0
 	switch {
 	case want && awake == nil:
 		stop, err := stayAwake()

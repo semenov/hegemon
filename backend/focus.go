@@ -105,6 +105,8 @@ type localRequest struct {
 	From string `json:"from,omitempty"` // send: what the program calls itself
 	ID   string `json:"id,omitempty"`   // send: of the request, asked again when no answer came
 
+	Run *runAsk `json:"run,omitempty"` // task run (long.go)
+
 	above        *fromPlanning // given in the chat over all the projects (planning_tasks.go)
 	sender       string        // task add by a program (send.go)
 	need, needBy string        // task add for another project's task: the link, and that project's name (links_say.go)
@@ -257,7 +259,7 @@ func handleLocal(r localRequest) (string, error) {
 	if c == nil {
 		return "", errors.New("no such chat")
 	}
-	if r.Text = strings.TrimSpace(r.Text); r.Text == "" && r.Cmd != "parallel" && !slices.Contains([]string{"list", "show", "start", "model", "merge", "land", "take", "leave", "wait", "drop", "go"}, r.To) {
+	if r.Text = strings.TrimSpace(r.Text); r.Text == "" && r.Cmd != "parallel" && !slices.Contains([]string{"list", "show", "start", "model", "merge", "land", "take", "leave", "wait", "drop", "go", "run", "runs", "halt"}, r.To) {
 		return "", errors.New("the task is empty")
 	}
 	if c.isRoom() {

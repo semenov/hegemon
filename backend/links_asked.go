@@ -412,7 +412,7 @@ func (c *Chat) stands(t Todo) string {
 			return "place"
 		}
 		return ""
-	case t.Alone && c.doing(false) > 0:
+	case t.Alone && c.doing(false)+c.away() > 0:
 		return "alone"
 	}
 	if f := c.unjoined(); f != nil && f.Why == "alone" {
