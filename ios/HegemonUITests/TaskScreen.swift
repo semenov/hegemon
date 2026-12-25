@@ -240,21 +240,21 @@ final class TaskScreen: XCTestCase {
         sleep(1)
         Tasks.shot(app, "history-list")
         row.tap()
-        let more = app.buttons.matching(identifier: "history.more")
-        XCTAssertTrue(more.firstMatch.waitForExistence(timeout: 5))
-        XCTAssertEqual(more.count, 1, "only the long one is folded")
+        let all = app.buttons.matching(identifier: "history.more"), more = all.element(boundBy: 2) // the longest
+        XCTAssertTrue(more.waitForExistence(timeout: 5))
+        XCTAssertEqual(all.count, 3, "those of eight lines and more are folded")
         sleep(1)
         Tasks.shot(app, "history-top")
-        for _ in 0..<4 where !more.firstMatch.isHittable { app.swipeUp(velocity: .slow) }
+        for _ in 0..<4 where !more.isHittable || more.frame.maxY > app.frame.height * 0.85 { app.swipeUp(velocity: .slow); sleep(1) } // not under the box
         let long = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Long:'")).firstMatch
         let folded = long.frame.height
         Tasks.shot(app, "history-folded")
-        more.firstMatch.tap()
+        more.tap()
         sleep(1)
         Tasks.shot(app, "history-open")
         XCTAssertGreaterThan(long.frame.height, folded * 1.4)
-        for _ in 0..<4 where !more.firstMatch.isHittable { app.swipeUp(velocity: .slow) }
-        more.firstMatch.tap()
+        for _ in 0..<4 where !more.isHittable || more.frame.maxY > app.frame.height * 0.85 { app.swipeUp(velocity: .slow); sleep(1) } // not under the box
+        more.tap()
         sleep(1)
         XCTAssertEqual(long.frame.height, folded, accuracy: 1)
         Tasks.shot(app, "history-again")
