@@ -54,6 +54,8 @@ const (
 	searchRefused = ""
 )
 
+var guardedFolders []string
+
 // ---- places ----
 
 const (

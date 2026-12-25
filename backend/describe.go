@@ -66,7 +66,7 @@ func readDescriptions() map[string]description {
 		if data, err = os.ReadFile(hangarDescPath()); err == nil {
 			os.MkdirAll(stateDir, 0o755)
 			os.WriteFile(descPath(), data, 0o644)
-			log.Printf("descriptions: took hangar's")
+			log.Printf("descriptions: took the older program's")
 		}
 	}
 	if err == nil {
@@ -124,7 +124,7 @@ func describeMissing() {
 	}
 }
 
-const describePrompt = `You have no tools; answer from the text below only, even if it is thin. Write a one-line description (max 90 characters, English, no trailing period, don't start with the project's name) of this software project, for a list of projects. Say what it is or does, concretely. Reply with the description only.`
+const describePrompt = `You have no tools; answer from the text below only, even if it is thin. Write a one-line description (max 90 characters, English, no trailing period, don't start with the project's name) of this project, for a list of projects. Say what it is or does, concretely. Reply with the description only.`
 
 var errEmpty = fmt.Errorf("empty project")
 

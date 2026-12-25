@@ -127,7 +127,7 @@ func main() {
                      and in a copy of the project merge and land; with other projects ask, need, wait
   hegemon parallel   in a chat: how many tasks go at once in this project, and its rules for them
   hegemon send       for programs and scripts: tell a project's chat something, or give it a task (hegemon send --help):
-                     echo "The backup failed" | hegemon send homebase --from "Nightly backup"
+                     echo "The backup failed" | hegemon send shop --from "Nightly backup"
   hegemon use        <name> -- <command>: runs it once nobody else uses that thing
   hegemon push-test  send a test notification to the paired phones`)
 	}

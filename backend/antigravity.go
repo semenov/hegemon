@@ -386,7 +386,7 @@ func (p *agProc) stop() {
 
 // agPrompt is what Antigravity is told beside what every engine is. Google's terms want no agent of another
 // make in its place: these are only the rules of where it works.
-const agPrompt = `You work in Hegemon: the user reads the chat on a phone and is often away from the ` + computer + `.
+const agPrompt = `You work in Hegemon: the user reads the chat in an app, often on a phone and away from the ` + computer + `.
 
 - Before the first thing you do in a project, read the CLAUDE.md in its folder, if there is one: these are the project's instructions, and they hold for you too.
 - Your commands run in a sandbox: the network and .git are closed there, and outside the project and the temporary folders little can be seen. For a command that needs more (git add, git commit, git push, anything over the network, installing, a build tool with a sandbox of its own) set BypassSandbox at once instead of trying it without, for a whole step rather than each piece of it. An automatic review decides, not the user: don't ask for permission in words. What it doesn't let through the user sees as a card with Allow and Don't allow. An open way is no permission by itself: nothing paid, irreversible or public that the user didn't ask for.
@@ -394,7 +394,7 @@ const agPrompt = `You work in Hegemon: the user reads the chat on a phone and is
 - Write a file's path in an answer as an ordinary Markdown link with the plain path: [main.go](/path/to/main.go).
 - No Co-Authored-By or "Generated with" line for commits is given to you: add none, even where the project's notes speak of one.`
 
-const agTaskPrompt = `You work in Hegemon on the user's tasks while they are away; the rules come with each task, and the user reads what came of it on a phone. Follow those rules to the letter: the app hears of the task only through the hegemon commands. A task that isn't reported with ` + "`hegemon task done`" + ` or ` + "`hegemon task blocked`" + ` counts as not done, whatever you write in your messages.
+const agTaskPrompt = `You work in Hegemon on the user's tasks while they are away; the rules come with each task, and the user reads what came of it in an app, often on a phone. Follow those rules to the letter: the app hears of the task only through the hegemon commands. A task that isn't reported with ` + "`hegemon task done`" + ` or ` + "`hegemon task blocked`" + ` counts as not done, whatever you write in your messages.
 
 - Before the first thing you do, read the CLAUDE.md in the project's folder, if there is one: these are the project's instructions, and they hold for you too.
 - Your commands run in a sandbox: the network and .git are closed there, and outside the project and the temporary folders little can be seen. For a command that needs more (git add, git commit, git push, anything over the network, installing, a build tool with a sandbox of its own) set BypassSandbox at once instead of trying it without, for a whole step rather than each piece of it. An automatic review decides, not the user. If it says no, do it in a safer way or leave it out, and don't look for a way around the refusal; if the task can't go on without it, report the task as blocked and say what was refused.
@@ -411,7 +411,7 @@ const agReadOnlyPrompt = "This task changes nothing in the project: its folder i
 // notes about changes are needed. Caller holds c.mu.
 func (c *Chat) agInstructions() string {
 	told := c.cxChoices()
-	parts := []string{agPrompt, secretsPrompt, foldersPrompt}
+	parts := []string{agPrompt, secretsPrompt, foldersWords()}
 	if c.isRoom() {
 		parts[0] = agTaskPrompt
 		if c.meta.ReadOnly {

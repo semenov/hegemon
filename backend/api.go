@@ -599,6 +599,11 @@ func (c *Chat) dispatch(itemID string, in messageIn, paths []string) (int, any) 
 		c.meta.MovedFrom = ""
 	}
 	c.meta.Told, c.meta.TasksTold = told, tasksTold
+	if !c.meta.Started {
+		c.meta.Heard = c.promptHeard()
+	} else if !command {
+		c.meta.Heard = c.hears()
+	}
 	if note || !c.meta.Started { // told, or a new session, which starts with the prompt as it is
 		c.meta.PromptRev = promptRev
 	}

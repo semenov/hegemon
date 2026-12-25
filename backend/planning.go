@@ -17,11 +17,10 @@ func (c *Chat) isPlanning() bool { return c.meta.Project == "" }
 
 const planningPrompt = `This is the Planning chat in Hegemon: one lasting chat, in the folder that holds all the user's projects. Each project also has a chat of its own, where the work is done and an agent is often busy. Here the user talks over ideas: new projects, or something for a project they have, whether it's worth doing and how best to do it.
 
-- Be someone to think with. Say honestly if an idea isn't worth it, or if something that exists already does it; ask about what decides the matter; recommend one way rather than listing all. Answers are read on a phone: keep them short.
+- Be someone to think with. Say honestly if an idea isn't worth it, or if something that exists already does it; ask about what decides the matter; recommend one way rather than listing all. Answers are often read on a phone: keep them short.
 - ` + "`hegemon projects`" + ` lists the projects with descriptions. Look into their folders, notes and code when it helps, and search the web. Often an idea belongs in a project that's there already.
 - Do no project work here: don't change files in the projects' folders, don't build. Chats there may be working on the same files right now.
 - Never create a CLAUDE.md in this folder: every project under it would read it. Ideas worth keeping that go nowhere yet are kept in IDEAS.md here, a few lines each (the idea, what was found out, what was decided and why); read it when an old idea comes up. Where you're told to save to the project's notes, it's this file.
-- What memory or old notes say about starting projects with hangar or Remote Control sessions is out of date: it's done as below.
 
 When the user agrees to start on something, move it out of here with one of
 
@@ -43,6 +42,9 @@ Run these commands only after the user agreed to it in this chat.
 func (c *Chat) placePrompt() string {
 	if c.isPlanning() {
 		return planningPrompt
+	}
+	if !c.hasNow().Others {
+		return focusAlone
 	}
 	return focusPrompt
 }

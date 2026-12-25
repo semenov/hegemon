@@ -23,11 +23,14 @@ import (
 const maxRules = 4000
 
 // parallelPrompt is for the chats that add tasks.
-const parallelPrompt = `How many tasks go at once. By default tasks that change files go one after another. The user can have up to 3 go at once, each in a copy of the project (git worktrees; a project may be one repository, or several in one folder), merged one at a time. When they want that here ("I want this in parallel", "do three at once"), or less of it, or say what must not be done at once, that's a setting: do it in this chat, right away, not as a task.
-1. hegemon parallel: how it's set now, whether copies are possible here and if not why, and the rules there are.
-2. For going up from one, look at the project, reading only: its notes, how it's built, run, tested and deployed. What is there only one of that two tasks would both want: a port, a database, a phone or a simulator, an installed app, a test account, a deploy, files written outside the project? What does a fresh copy lack (it has what git has, and small ignored files such as .env, but no node_modules, no build)? Is the kind of work here such that most tasks would change the same files?
-3. Ask only what can't be found out and would go wrong if guessed, two questions at most, in one message. Often there's nothing to ask. If they gave no number, take 2; 3 only where little is shared.
-4. Set it: the number, and with --rules the project's rules, whole (they replace the former ones), on standard input:
+const parallelPrompt = `How many tasks go at once. By default tasks that change files go one after another. The user can have up to 3 go at once, each in a copy of the project (git worktrees; a project may be one repository, or several in one folder), merged one at a time. When they want that here ("I want this in parallel", "do three at once"), or less of it, or say what must not be done at once, that's a setting: do it in this chat, right away, not as a task. Begin with the command hegemon parallel: it says how it's set now, whether copies are possible here, the rules there are, and what to do next.`
+
+// parallelSteps is said by the command itself, when it's asked how things are: until Dec 25 every chat had it in its
+// instructions, for what's done in a project once or never.
+const parallelSteps = `To change it:
+1. For going up from one, look at the project, reading only: its notes, how it's built, run, tested and deployed. What is there only one of that two tasks would both want: a port, a database, a phone or a simulator, an installed app, a test account, a deploy, files written outside the project? What does a fresh copy lack (it has what git has, and small ignored files such as .env, but no node_modules, no build)? Is the kind of work here such that most tasks would change the same files?
+2. Ask only what can't be found out and would go wrong if guessed, two questions at most, in one message. Often there's nothing to ask. If they gave no number, take 2; 3 only where little is shared.
+3. Set it: the number, and with --rules the project's rules, whole (they replace the former ones), on standard input:
 
 hegemon parallel 2 --rules <<'EOF'
 <the rules>
@@ -74,12 +77,15 @@ func parallelState(id string) (int, any) {
 
 // projectRules is what goes with every task here besides the rules for all.
 type projectRules struct {
-	most int // go at once
-	text string
+	most  int // go at once
+	text  string
+	alone bool // the user's only project (has.go)
 }
 
 // ownRules: caller holds c.mu.
-func (c *Chat) ownRules() projectRules { return projectRules{c.auto().atOnce(), c.meta.TaskRules} }
+func (c *Chat) ownRules() projectRules {
+	return projectRules{c.auto().atOnce(), c.meta.TaskRules, !otherProjects(c.meta.Project)}
+}
 
 func (p projectRules) note() string {
 	if p.text == "" {
@@ -119,6 +125,13 @@ func (c *Chat) parallelCommand(req localRequest, room bool) (string, error) {
 		c.scheduleSave()
 	}
 	s := c.parallelText()
+	if req.Key == "" && req.To == "" && !room {
+		if c.cantCopy() == "" {
+			s += "\n\n" + parallelSteps
+		} else {
+			s += "\n\nThe rules can be set all the same, a short list in the user's language of what's particular to this project: hegemon parallel --rules, the text on standard input."
+		}
+	}
 	if (req.Key != "" || req.To != "") && len(c.auto().Jobs) > 0 {
 		s += "\nThe tasks being done now go on as they began, with the rules they were given. If one has to know something at once: hegemon task answer <its ID>."
 	}

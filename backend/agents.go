@@ -43,10 +43,17 @@ type agentInfo struct {
 const agentClaude = "claude"
 
 // A check says what the agent is now; an error is no answer, and what was known stays.
-var agentChecks = []struct {
+var agentChecks []agentCheck
+
+type agentCheck struct {
 	id    string
 	check func() (agentInfo, error)
-}{{agentClaude, checkClaude}, {engineCodex, checkCodex}, {engineOpenCode, checkOpenCode}, {engineAntigravity, checkAntigravity}}
+}
+
+// Not where it's declared: Codex's check leads to a chat's instructions, and these ask which agents there are (has.go).
+func init() {
+	agentChecks = []agentCheck{{agentClaude, checkClaude}, {engineCodex, checkCodex}, {engineOpenCode, checkOpenCode}, {engineAntigravity, checkAntigravity}}
+}
 
 var (
 	agentsMu    sync.Mutex

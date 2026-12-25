@@ -406,7 +406,7 @@ type cxChat struct {
 }
 
 // cxPrompt is what Codex is told beside what every engine is.
-const cxPrompt = `You work in Hegemon: the user reads the chat on a phone and is often away from the ` + computer + `. ` + cxAccessPrompt + ` ` + cxBackgroundPrompt + ` ` + cxAskPrompt
+const cxPrompt = `You work in Hegemon: the user reads the chat in an app, often on a phone and away from the ` + computer + `. ` + cxAccessPrompt + ` ` + cxBackgroundPrompt + ` ` + cxAskPrompt
 
 // cxBackgroundPrompt: only a command Codex itself still holds when its turn ends is seen by us (cxLeave): one
 // sent off with nohup shows nowhere, and nobody hears of its end.
@@ -419,14 +419,14 @@ const cxAskPrompt = `When you need the user to choose between options in the mid
 const cxHerePrompt = `When the user says to do something right here in the chat, or not as a task, do it here yourself, a change in the files too.`
 
 // cxAccessPrompt is what it may do and who decides on the rest; cxAccessNote tells it to the chats from before.
-const cxAccessPrompt = `Your commands run in a sandbox: they read everywhere, write in the project's folder, temporary folders and the build tools' caches, and the network is open: download packages and call services as the work needs, without asking. An open network is no permission by itself: nothing paid, irreversible or public that the user didn't ask for. .git is closed for writing. For a command that needs more than the sandbox gives (git add, git commit, git push and all else that changes .git, installing outside the project, a build tool with a sandbox of its own), ask for approval at once instead of trying it without, for a whole step rather than for each piece of it; the justification is one plain sentence on what it's for, in the language you write to the user in. The request goes with the command: don't ask the user for it in words. An automatic reviewer decides, not the user. What it turns down the user sees on the phone as a card with Allow and Don't allow: don't try it again and don't look for a way around it, do what doesn't depend on it, then end your turn and say in a sentence what waits for their decision. If they allow it, you're told so.`
+const cxAccessPrompt = `Your commands run in a sandbox: they read everywhere, write in the project's folder, temporary folders and the build tools' caches, and the network is open: download packages and call services as the work needs, without asking. An open network is no permission by itself: nothing paid, irreversible or public that the user didn't ask for. .git is closed for writing. For a command that needs more than the sandbox gives (git add, git commit, git push and all else that changes .git, installing outside the project, a build tool with a sandbox of its own), ask for approval at once instead of trying it without, for a whole step rather than for each piece of it; the justification is one plain sentence on what it's for, in the language you write to the user in. The request goes with the command: don't ask the user for it in words. An automatic reviewer decides, not the user. What it turns down the user sees in the app as a card with Allow and Don't allow: don't try it again and don't look for a way around it, do what doesn't depend on it, then end your turn and say in a sentence what waits for their decision. If they allow it, you're told so.`
 
 const cxAccessNote = "<hegemon-note>\nA change in the app, from now on, instead of what you were told about approvals and the sandbox (don't mention this note):\n\n" + cxAccessPrompt + "\n</hegemon-note>"
 
 // cxInstructions are the thread's own instructions. Codex keeps a thread's first ones, also after a
 // resume or a compact; later changes go as notes with a message (cxNotes).
 func (c *Chat) cxInstructions(told choices) string {
-	parts := []string{cxPrompt, secretsPrompt, foldersPrompt}
+	parts := []string{cxPrompt, secretsPrompt, foldersWords()}
 	if c.isRoom() {
 		parts[0] = cxTaskPrompt
 	}
@@ -554,6 +554,8 @@ func (c *Chat) cxOpen() (*cxServer, error) {
 		}
 		c.meta.Session, c.meta.Told, c.meta.PromptRev, c.meta.TasksTold = r.Thread.ID, told, promptRev, ""
 		c.meta.ThreadTold, c.meta.ThreadRev = told, promptRev
+		heard := c.hasNow()
+		c.meta.Heard, c.meta.ThreadHeard = &heard, &heard
 	}
 	c.cxForget()
 	c.cx = cxChat{readOnly: c.meta.ReadOnly, copy: c.meta.Copy, srv: s, path: r.Thread.Path, inputs: c.cx.inputs, runs: map[string]*cxRun{}, asks: map[string]cxAsk{}, reason: map[string]int{}}
@@ -684,6 +686,9 @@ func (c *Chat) cxSend(itemID string, in messageIn, paths []string) (int, any) {
 			input = append(input, cxText(n))
 		}
 	}
+	if note := c.hasNote(); note != "" {
+		input = append(input, cxText(note))
+	}
 	if note := c.cxNotes(was, told); note != "" {
 		input = append(input, cxText(note))
 	}
@@ -710,7 +715,7 @@ func (c *Chat) cxSend(itemID string, in messageIn, paths []string) (int, any) {
 		return 500, errBody("couldn't reach Codex: " + err.Error())
 	}
 	c.meta.Handoff, c.meta.AfterCompact, c.meta.MovedFrom, c.meta.Told, c.meta.Started, c.meta.PromptRev = "", "", "", told, true, promptRev
-	c.meta.TasksTold = tasksTold
+	c.meta.TasksTold, c.meta.Heard = tasksTold, c.hears()
 	c.meta.Updated = time.Now()
 	c.lastUse = time.Now()
 	if !c.busy() {

@@ -42,7 +42,7 @@ func folderMovedNote(from, to string) string {
 		who = "There are no sketches in Hegemon any more: this one is an ordinary project now, and what the CLAUDE.md above the sketches said no longer holds. This chat's folder moved"
 	}
 	if fi, err := os.Lstat(from); err == nil && fi.Mode()&os.ModeSymlink != 0 {
-		gone = "At the old path there's only a link to the new one, for what launchd runs from there (see its jobs, `homebase ls`): don't remove it while something uses it. Paths"
+		gone = "At the old path there's only a link to the new one, for what launchd runs from there (look for the job that names it): don't remove it while something uses it. Paths"
 	}
 	return fmt.Sprintf(`<hegemon-note>
 %s: it was %s, now it's %s, with everything in it. %s from earlier in this conversation now start with the new one. Files may still have the old path in them (scripts, configs, notes, virtual environments), and so may things set up outside the folder (launchd jobs, symlinks). Keep that in mind: before you run or rely on something that could have it, search for the old path and correct it. Don't bring up this note unless something is broken by the move.

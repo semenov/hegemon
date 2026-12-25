@@ -393,7 +393,7 @@ func rulesFor(t Todo, w *workplace, own projectRules) string {
 	} else if w != nil && w.Dir != "" {
 		rules = copyRules(*w, own.most)
 	}
-	rules += own.note()
+	rules = strings.Replace(rules, "{links}", linksWords(own.alone), 1) + own.note()
 	if isCX(t.Model) {
 		return cxRules(rules)
 	}
@@ -410,10 +410,10 @@ EOF
 - Decide ordinary things yourself, the way the project's notes and code suggest, and name what you assumed in the report. No questions and no quick replies in your messages.
 - Log the main steps as you take them, a few per task, a short line each, in the user's language: hegemon task step "<what is done or found>"
 - The task is blocked if it can't be finished without the user: it needs anything paid, a password or access you don't have, or a choice where a wrong guess would waste the whole work. Then first finish everything that doesn't depend on their answer. When the user answers, you go on in this same session. The user's standing rules hold as always.
-` + linksPrompt + `
+{links}
 - Wait for your background commands; they wake you when they end.
 - What came of it is your report: put all that was found in it, with files and lines where they matter. What later sessions should know belongs in the project's notes: if it's worth that, name it in the task you add, or in the report.
-- Last, exactly one of these, in the user's language. They read it on a phone, in the task and in a notification: the first sentence says the main thing.
+- Last, exactly one of these, in the user's language. They read it in the app, often on a phone, and in a notification: the first sentence says the main thing.
 
 hegemon task done <<'EOF'
 <what was found, what you assumed, the IDs of the tasks you added>

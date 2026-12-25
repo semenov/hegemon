@@ -17,7 +17,7 @@ import (
 )
 
 func searchRefusal(what string) string {
-	return "Not run: `" + clip(what, 200) + searchRefused
+	return "Not run: `" + clip(what, 200) + inProjects(searchRefused)
 }
 
 // testCommand is a built hegemon for a live test (TestParity).

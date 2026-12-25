@@ -31,12 +31,14 @@ type leftSession struct {
 	Upto    string `json:"upto"` // the last item it knows of
 	Dir     string `json:"dir"`
 
-	PromptRev  int     `json:"prompt_rev,omitempty"`
-	Told       choices `json:"told,omitzero"`
-	ThreadRev  int     `json:"thread_rev,omitempty"`
-	ThreadTold choices `json:"thread_told,omitzero"`
-	Tokens     int     `json:"tokens,omitempty"`
-	Window     int     `json:"window,omitempty"`
+	PromptRev   int     `json:"prompt_rev,omitempty"`
+	Told        choices `json:"told,omitzero"`
+	ThreadRev   int     `json:"thread_rev,omitempty"`
+	ThreadTold  choices `json:"thread_told,omitzero"`
+	Heard       *having `json:"heard,omitempty"`
+	ThreadHeard *having `json:"thread_heard,omitempty"`
+	Tokens      int     `json:"tokens,omitempty"`
+	Window      int     `json:"window,omitempty"`
 }
 
 func agentID(engine string) string {
@@ -73,7 +75,7 @@ func (c *Chat) keepLeft() {
 		}
 	} else {
 		left[id] = leftSession{Session: c.session(), Upto: upto, Dir: c.projectDir(), PromptRev: c.meta.PromptRev, Told: c.meta.Told,
-			ThreadRev: c.meta.ThreadRev, ThreadTold: c.meta.ThreadTold, Tokens: c.meta.ContextTokens, Window: c.meta.ContextWindow}
+			ThreadRev: c.meta.ThreadRev, ThreadTold: c.meta.ThreadTold, Heard: c.meta.Heard, ThreadHeard: c.meta.ThreadHeard, Tokens: c.meta.ContextTokens, Window: c.meta.ContextWindow}
 	}
 	c.meta.Left = left
 }
@@ -314,13 +316,14 @@ func (c *Chat) switchEngine(model, effort string, cut *Cut) (gone func()) {
 		c.meta.Session, c.meta.Started = left.Session, true
 		c.meta.Told, c.meta.PromptRev = left.Told, left.PromptRev
 		c.meta.ThreadTold, c.meta.ThreadRev = left.ThreadTold, left.ThreadRev
+		c.meta.Heard, c.meta.ThreadHeard = left.Heard, left.ThreadHeard
 		c.meta.ContextTokens, c.meta.ContextWindow = left.Tokens, left.Window
 	} else {
 		c.meta.Session = "" // ocSend, cxSend and agSend start one
 		if engine == "" {
 			c.meta.Session = newUUID()
 		}
-		c.meta.Started, c.meta.Told = false, choices{}
+		c.meta.Started, c.meta.Told, c.meta.Heard, c.meta.ThreadHeard = false, choices{}, nil, nil
 		c.meta.ContextTokens, c.meta.ContextWindow = 0, 0
 	}
 	where := map[string]string{"": "Claude Code"}[engine]

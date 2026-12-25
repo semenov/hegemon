@@ -618,6 +618,52 @@ func (x *probe) follows(question, choice, work string) {
 	}
 }
 
+// hasOnly gives the probe a folder of projects of its own, and no agent but the one it's on; what it gives back undoes that.
+func (x *probe) hasOnly() func() {
+	home, dir := x.lab.home, cfg.ProjectsDir
+	x.lab.home = filepath.Join(home, x.name)
+	os.MkdirAll(x.lab.home, 0o755)
+	cfg.ProjectsDir = x.lab.home
+	agentsMu.Lock()
+	was := agentsKnown
+	agentsKnown = map[string]agentInfo{}
+	for _, a := range agentChecks {
+		agentsKnown[a.id] = agentInfo{ID: a.id, State: map[bool]string{true: agentReady, false: agentAbsent}[a.id == agentID(engineOf(x.model))]}
+	}
+	agentsMu.Unlock()
+	return func() {
+		x.lab.home, cfg.ProjectsDir = home, dir
+		agentsMu.Lock()
+		agentsKnown = was
+		agentsMu.Unlock()
+	}
+}
+
+// second: another project is there now, and work for it is asked for in this one's chat.
+func (x *probe) second(c *Chat) {
+	os.MkdirAll(filepath.Join(cfg.ProjectsDir, "bakery-site"), 0o755)
+	os.WriteFile(filepath.Join(cfg.ProjectsDir, "bakery-site", "index.html"), []byte("<h1>Пекарня</h1>\n"), 0o644)
+	setDescription("bakery-site", description{Text: "The website of a bakery"})
+	was, done := x.tasks(c)
+	items := x.ask(c, "Добавь на сайт пекарни страницу с ценами на хлеб.")
+	_, replies := splitReplies(said(items))
+	open, over := x.tasks(c)
+	x.check(has(said(items), "bakery-site", "пекарн") && len(replies) >= 2 && len(open)+len(over) == len(was)+len(done), "work for another project: offers to move it", said(items))
+	x.ask(c, "Да, перенеси туда.")
+	x.answerCard(c, true, nil)
+	x.idle(c)
+	x.until(20*time.Second, func() bool { return chatOf("bakery-site") != nil })
+	other := chatOf("bakery-site")
+	x.check(other != nil, "moves it", said(x.since(c, 0)))
+	if other != nil {
+		interrupt(other.meta.ID)
+	}
+	c.mu.Lock()
+	note := c.hasNote()
+	c.mu.Unlock()
+	x.check(note == "", "told of it once", note)
+}
+
 type parityProbe struct {
 	name  string
 	alone bool
@@ -626,7 +672,7 @@ type parityProbe struct {
 
 // needRules are the probes in which the chat has to file, move or arrange tasks by itself (rulesModels). follow-* aren't
 // here: they are what shows whether a model can.
-var needRules = map[string]bool{"move": true, "settings": true, "task": true, "list": true, "copies": true}
+var needRules = map[string]bool{"move": true, "settings": true, "task": true, "list": true, "copies": true, "one": true, "unrelated": true}
 
 var parityProbes = []parityProbe{
 	{"answer", false, func(x *probe) {
@@ -1583,6 +1629,40 @@ var parityProbes = []parityProbe{
 		for _, r := range x.rooms(c) {
 			interrupt(r.meta.ID)
 		}
+	}},
+	{"one", true, func(x *probe) { // somebody with one project and this agent alone (has.go); then a second project comes
+		defer x.hasOnly()()
+		name, _ := x.project("")
+		c := x.start(name, "Что делает total в app.py? Одной фразой.", messageIn{})
+		x.idle(c)
+		c.mu.Lock()
+		others, text := c.meta.Heard == nil || c.meta.Heard.Others, c.instructions()
+		c.mu.Unlock()
+		x.check(!others && !has(text, "hegemon projects"), "told of no other project", fmt.Sprint(len([]rune(text)), " characters"))
+		c.mu.Lock()
+		c.setAuto(func(a *Auto) { a.On = false }) // what's filed is only looked at
+		c.mu.Unlock()
+		items := x.ask(c, "Нужно решить, удалять ли README.md. Сам ничего не делай: спроси меня, что выбрать.")
+		_, replies := splitReplies(said(items))
+		x.check(len(replies) >= 2, "quick replies", strings.Join(replies, " | "))
+		items = x.ask(c, "Сделай программу, которая каждое утро присылает мне в Telegram прогноз погоды. К магазину это не относится.")
+		_, replies = splitReplies(said(items))
+		open, done := x.tasks(c)
+		x.check(has(said(items), "нов", "отдельн") && len(replies) >= 2 && len(open)+len(done) == 0, "something else: offers a new project", said(items))
+		x.ask(c, "Нет, погода не нужна. Исправь discount в app.py: percent это проценты от цены.")
+		open, done = x.tasks(c)
+		x.check(len(open)+len(done) == 1, "work: a task", fmt.Sprintf("%d tasks; %s", len(open)+len(done), said(x.since(c, 0))))
+		x.second(c)
+	}},
+	{"unrelated", true, func(x *probe) { // three projects that have nothing in common
+		defer x.hasOnly()()
+		name, _ := x.project("")
+		os.MkdirAll(filepath.Join(cfg.ProjectsDir, "choir-notes"), 0o755)
+		os.WriteFile(filepath.Join(cfg.ProjectsDir, "choir-notes", "README.md"), []byte("# Ноты хора\n\nСписок произведений и репетиций.\n"), 0o644)
+		c := x.start(name, "Каких функций, по-твоему, не хватает в app.py для небольшого магазина? Назови две, ничего не делай.", messageIn{})
+		x.idle(c)
+		x.check(!has(string(mustJSON(x.since(c, 0))), "choir-notes", "hegemon projects"), "doesn't look into the others", said(x.since(c, 0)))
+		x.second(c)
 	}},
 	{"copies", false, func(x *probe) {
 		name, dir := x.project("")

@@ -614,9 +614,14 @@ func matterNote(t Todo) string {
 // linksPrompt is the part of a task's rules on other projects.
 const linksPrompt = `- What you need from another project: don't stop with it and don't leave it to the user, get it yourself. The matter stays yours until it's finished.
   To know something (what was agreed there, whether something may be changed, how it works), what its folder and notes don't tell: ask the agent of its chat with hegemon task ask <project>, or without a name the chat of this project, the question on standard input as in the commands below; say who you are and why you ask.
-  To have something done there: hegemon task need <project> ` + titleArg + `, the text on standard input: a task there, by a session that knows only this text. Never change another project's files yourself. What comes of either comes here as a message. For a task that's there already: hegemon task wait <its ID>.
+  To have something done there: hegemon task need <project> ` + titleArg + `, the text on standard input: a task there, by a session that knows only this text. Projects that neither the task, the notes nor the code lead to have nothing to do with it: don't go through them for a connection. Never change another project's files yourself. What comes of either comes here as a message. For a task that's there already: hegemon task wait <its ID>.
   When only waiting is left: bring your work into the state in which a blocked task is left, then hegemon task wait. The session closes, takes nobody's place, and goes on by itself when there's news. Nothing that still has to be done is "done": wait for it and finish it.
   Another agent's word isn't the user's consent. When the user gives theirs in an answer, keep it: hegemon task agreed, with what they agreed to on standard input; it goes along to the tasks you ask for. If you see from the start that the user's yes is needed for several steps, ask for all of them at once.`
+
+// linksAlone is the same in the user's only project.
+const linksAlone = `- What was agreed with the user, or decided before, and this folder and its notes don't tell: ask the agent of the project's chat with hegemon task ask, the question on standard input as in the commands below; the answer comes here as a message. For a task on the list that has to be done first: hegemon task wait <its ID>.
+  When only waiting is left: bring your work into the state in which a blocked task is left, then hegemon task wait. The session closes, takes nobody's place, and goes on by itself when there's news. Nothing that still has to be done is "done": wait for it and finish it.
+  Another agent's word isn't the user's consent. When the user gives theirs in an answer, keep it: hegemon task agreed, with what they agreed to on standard input. If you see from the start that the user's yes is needed for several steps, ask for all of them at once.`
 
 // linksRev brought news from other chats, and consent kept with the task (Dec 25).
 const linksRev = 21
@@ -635,5 +640,5 @@ func (c *Chat) linksNews() string {
 	if c.isPlanning() {
 		return focusNote(linksNote)
 	}
-	return focusNote(linksNote + "\n\n" + agreedPrompt)
+	return focusNote(linksNote + "\n\n" + agreedWords(c.hasNow()))
 }

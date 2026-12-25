@@ -107,7 +107,7 @@
 - Chats that keep to their project (`backend/focus.go`; the user asked, Dec 22: this chat drifted into
   another project's work unnoticed, and choosing between a compact and a reset was theirs to do).
   `focusPrompt` tells Claude, before real work that belongs elsewhere, to offer to move it ("Move it to
-  X" / "Do it here"; quick questions it just answers).
+  X" / "Do it here"; quick questions it just answers). In the user's only project it's `focusAlone`: to offer a new one (`docs/instructions.md`).
   Only after the user's tap, by a command with the task on stdin: `hegemon handoff
   <project>` sends it to that chat (made if there's none; `--new [name]`: to a new project) as a message with `from`, "Moved
   from X", and leaves a link here (a notice with `chat`). Until Dec 24 a long chat also offered
@@ -324,7 +324,7 @@
   turn, so builds stay warm; the task's own Claude merges, one at a time; installs only from main; not for projects without git, put off
   for later (`cantCopyDir` says why, and the screen shows it: `GET /api/chats/:id/parallel`). The rest is ours:
   - The number is set on the tasks' screen or in the chat; the project's rules for tasks (`ChatMeta.TaskRules`) only in the chat: `hegemon parallel [1|2|3] [--rules | --no-rules]`.
-    `parallelPrompt` (`promptRev` 15) has Claude look at the project first, ask two questions at most, and write what's shared and under which name it's held (`hegemon use`),
+    `parallelPrompt` (`promptRev` 15) sends Claude to `hegemon parallel`, whose answer (`parallelSteps`; until Dec 25 it was all in the prompt) has it look at the project first, ask two questions at most, and write what's shared and under which name it's held (`hegemon use`),
     what a copy takes of its own by `$HEGEMON_COPY`, what goes alone. The rules go to every task (`projectRules`, also read-only ones and with 1 at once), and to the
     chat with the list of tasks. A task's session sees them, but can't set them. Kept by us, not in a file of the project: it may be several repositories.
   - The copies are `~/.hegemon/copies/<project>-1` to `-3` (config `copies_dir`; under the state folder for a scratch server): not in `~/Dev`,

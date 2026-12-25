@@ -29,8 +29,9 @@ type claudeProc struct {
 	spent float64
 	// The language it was told to write in (languageOf).
 	language string
-	readOnly bool // started so that it can't write to the project (lanes.go)
-	copy     int  // started in this copy of the project (copies.go)
+	readOnly bool    // started so that it can't write to the project (lanes.go)
+	copy     int     // started in this copy of the project (copies.go)
+	heard    *having // what its system prompt speaks of (has.go): what a session begun or compacted in it knows
 }
 
 func (p *claudeProc) write(v any) error {
@@ -97,6 +98,11 @@ func (t *tailBuffer) String() string {
 	return strings.TrimSpace(string(t.buf))
 }
 
+// claudeInstructions go to its system prompt; what changes for a session that goes on: promptRev, has.go. Caller holds c.mu.
+func (c *Chat) claudeInstructions() string {
+	return paragraphs(repliesPrompt, backgroundPrompt, secretsPrompt, foldersWords(), stepsPrompt) + c.ownPrompt()
+}
+
 // ensureProc starts Claude for the chat if it isn't running. Caller holds c.mu.
 func (c *Chat) ensureProc() error {
 	if c.proc != nil {
@@ -106,11 +112,12 @@ func (c *Chat) ensureProc() error {
 	if st, err := os.Stat(dir); err != nil || !st.IsDir() {
 		return fmt.Errorf("the project folder %s is gone", dir)
 	}
+	heard := c.hasNow()
 	args := []string{"-p",
 		"--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
 		"--include-partial-messages", "--replay-user-messages",
 		"--permission-mode", conf().PermissionMode, "--permission-prompt-tool", "stdio",
-		"--append-system-prompt", paragraphs(repliesPrompt, backgroundPrompt, secretsPrompt, foldersPrompt, stepsPrompt) + c.ownPrompt(),
+		"--append-system-prompt", c.claudeInstructions(),
 	}
 	if m := claudeRuns(c.meta.Model); m != "" {
 		args = append(args, "--model", m)
@@ -153,7 +160,7 @@ func (c *Chat) ensureProc() error {
 	if err != nil {
 		return err
 	}
-	p := &claudeProc{cmd: cmd, stdin: stdin, done: make(chan struct{}), stderr: &tailBuffer{}, language: language, readOnly: c.meta.ReadOnly, copy: c.meta.Copy}
+	p := &claudeProc{cmd: cmd, stdin: stdin, done: make(chan struct{}), stderr: &tailBuffer{}, language: language, readOnly: c.meta.ReadOnly, copy: c.meta.Copy, heard: &heard}
 	cmd.Stderr = p.stderr
 	if err := cmd.Start(); err != nil {
 		return fmt.Errorf("couldn't start claude: %v", err)
@@ -831,7 +838,7 @@ func (c *Chat) onSystem(d *streamLine) {
 		// that one and not the conversation before it.
 		if d.SessionID != "" && d.SessionID != c.session() {
 			c.meta.Session = d.SessionID
-			c.meta.Told, c.meta.TasksTold, c.meta.MovedFrom = choices{}, "", ""
+			c.meta.Told, c.meta.TasksTold, c.meta.MovedFrom, c.meta.Heard = choices{}, "", "", c.promptHeard()
 			c.meta.ContextTokens, c.meta.NextCompact, c.meta.AfterCompact = 0, 0, ""
 			c.put(&Item{ID: c.newID("n"), Kind: "fresh", Text: freshText, Session: d.SessionID})
 			c.emitMeta()
@@ -850,6 +857,7 @@ func (c *Chat) onSystem(d *streamLine) {
 		c.state.ThinkingTokens = d.EstimatedTokens
 		c.emitState()
 	case "compact_boundary":
+		c.meta.Heard = c.promptHeard()
 		c.meta.Told, c.meta.TasksTold = choices{}, "" // the note may not be in the summary: said again if it still holds
 		text := "Conversation compacted"
 		if m := d.CompactMetadata; m != nil && m.PreTokens > 0 {

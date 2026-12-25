@@ -179,12 +179,12 @@ func TestModelsNote(t *testing.T) {
 	for rev, want := range map[int]bool{pickRev - 1: true, pickRev: false} {
 		r.c.mu.Lock()
 		r.c.meta.Started, r.c.meta.PromptRev = true, rev
-		if got := r.c.needsNote() && strings.Contains(r.c.promptNote(), modelsPrompt); got != want {
+		if got := r.c.needsNote() && strings.Contains(r.c.promptNote(), modelsWords(r.c.hasNow())); got != want {
 			t.Errorf("%d: %v", rev, got)
 		}
 		for _, engine := range []string{"", engineCodex, engineOpenCode, engineAntigravity} {
 			r.c.meta.Engine = engine
-			if strings.Count(r.c.tasksPart(), modelsPrompt) != 1 {
+			if strings.Count(r.c.tasksPart(), modelsWords(r.c.hasNow())) != 1 {
 				t.Errorf("%q isn't told", engine)
 			}
 		}

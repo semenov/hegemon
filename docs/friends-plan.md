@@ -147,7 +147,7 @@ Done Dec 25 (hgm-bhsbu9): `docs/versions.md`.
 
 - `ai.semenov.hegemon` is in the app's ID, the LaunchAgent, the keychain, the topic of notifications (`relay/push.go`). A friend can't build the app under it with an Apple account of their own; under
   another ID there'd be no notifications. So friends need our builds.
-- Migrations only the user needs, harmless to others: Tower's folders, `~/Sketches`, claude-manager's descriptions, old relays, `hangar://`. The Planning chat is told that old notes on hangar are out of date (`planning.go:24`): nothing to a friend.
+- Migrations only the user needs, harmless to others: Tower's folders, `~/Sketches`, claude-manager's descriptions, old relays, `hangar://`.
 - "Mac" stands in some 35 texts of the app, 17 of the server's (`backend/russian.json`), iOS's permission questions and the words to the agents. A change of the last doesn't reach chats already going without `promptRev`.
 - `docs/` and commit messages are public with the repository, and there's no license.
 - The interface is English and Russian; everything else gets English.

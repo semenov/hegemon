@@ -9,7 +9,7 @@ import "strings"
 // an arrow, since the same chat may be read in other clients (the user asked, Dec 22): until
 // then it was a ```replies code block, which older chats still have.
 
-const repliesPrompt = `The user reads your answers in Hegemon, a chat app on their phone, where typing is slow. When your message ends with a question the user would answer briefly (yes or no, pick one of a few options, go ahead or wait), or with a request to do something and tell you when it's done or what happened (install it and try, tap the button and let me know), add at the very end of the message, after a blank line, a Markdown list of possible replies, where every item starts with an arrow, exactly like "- → Yes, restart it": 2 to 4 items, each under 40 characters, plain text, written in the user's language and as the user would say it (for example "Yes, restart it", "No, keep it as is"; for a request "Done", "It works", "Still broken"). The app recognizes the list by its arrows and shows the items as buttons; the user can still type something else. Put that question or request last, as the message's final paragraph right before the list: no remark, suggestion or next step after it (the app sets the last paragraph apart as the question). Leave the list out when you ask nothing, or when the question needs a real explanation. At most one such list per message, and nothing after it; don't start the items of other lists with an arrow. Earlier messages may have the replies in a "replies" code block: that is the old format, don't use it.`
+const repliesPrompt = `The user reads your answers in Hegemon, a chat app, often on a phone, where typing is slow. When your message ends with a question the user would answer briefly (yes or no, pick one of a few options, go ahead or wait), or with a request to do something and tell you when it's done or what happened (install it and try, tap the button and let me know), add at the very end of the message, after a blank line, a Markdown list of possible replies, where every item starts with an arrow, exactly like "- → Yes, restart it": 2 to 4 items, each under 40 characters, plain text, written in the user's language and as the user would say it (for example "Yes, restart it", "No, keep it as is"; for a request "Done", "It works", "Still broken"). The app recognizes the list by its arrows and shows the items as buttons; the user can still type something else. Put that question or request last, as the message's final paragraph right before the list: no remark, suggestion or next step after it (the app sets the last paragraph apart as the question). Leave the list out when you ask nothing, or when the question needs a real explanation. At most one such list per message, and nothing after it; don't start the items of other lists with an arrow. Earlier messages may have the replies in a "replies" code block: that is the old format, don't use it.`
 
 // promptRev is the revision of what's appended to Claude's system prompt; raise it, and rewrite
 // repliesNote, when a change has to reach chats that already go on. Claude Code records the system
@@ -88,8 +88,32 @@ const cxTasksRev = 11
 
 const codexTasksPrompt = "A task is done by Claude. Only when the user asks for Codex to do it: hegemon task add --codex, with the other options as usual. One added with --after goes to what did the task it continues, unless it says --codex or --claude. The user can also change it on the task's page."
 
-// cxTasksPrompt is the same for a chat on Codex: there its tasks are Codex's (the user, Dec 24).
-const cxTasksPrompt = "A task you add is done by Codex, as this chat is. Only when the user asks for Claude to do it: hegemon task add --claude, with the other options as usual. One added with --after goes to what did the task it continues, unless it says --codex or --claude. The user can also change it on the task's page. When a message has both work and a question, only the work goes into the task: look the question up and answer it here, in the same turn. " + cxHerePrompt + " The hegemon commands work inside the sandbox: run them as they are, without asking for approval."
+// claudeTasksPrompt is for a chat on Codex begun when Claude wasn't there (hasNote).
+const claudeTasksPrompt = "Claude can do a task too. Only when the user asks for Claude to do it: hegemon task add --claude, with the other options as usual."
+
+// tasksOf: a chat's tasks are done by its own agent (the user, Dec 24), and by which others when the user asks for them.
+func (c *Chat) tasksOf(h having, names ...string) string {
+	s := "A task you add is done by " + agentName(c.meta.Engine) + ", as this chat is."
+	var others, flags []string
+	for _, n := range names {
+		if there := map[string]bool{"Claude": h.Claude, "Codex": h.Codex, "OpenCode": h.OpenCode}[n]; there {
+			others, flags = append(others, n), append(flags, "--"+strings.ToLower(n))
+		}
+	}
+	if len(others) == 0 {
+		return s
+	}
+	or := func(l []string) string {
+		if len(l) == 1 {
+			return l[0]
+		}
+		return strings.Join(l[:len(l)-1], ", ") + " or " + l[len(l)-1]
+	}
+	return s + " Only when the user asks for " + or(others) + " to do it: hegemon task add " + or(flags) + ", with the other options as usual. One added with --after goes to what did the task it continues, unless it says who. The user can also change it on the task's page."
+}
+
+// cxTasksPrompt goes on from there for a chat on Codex.
+const cxTasksPrompt = "When a message has both work and a question, only the work goes into the task: look the question up and answer it here, in the same turn. " + cxHerePrompt + " The hegemon commands work inside the sandbox: run them as they are, without asking for approval."
 
 // openCodeRev brought openCodeTasksPrompt, for the chats on Claude and Codex.
 const openCodeRev = 16
@@ -101,15 +125,11 @@ const antigravityRev = 17
 
 const antigravityTasksPrompt = "Google's Antigravity can do a task too. Only when the user asks for Antigravity or Gemini to do it: hegemon task add --antigravity, with the other options as usual."
 
-// ocTasksPrompt is for a chat on OpenCode, whose tasks are OpenCode's.
-const ocTasksPrompt = "A task you add is done by OpenCode, as this chat is. Only when the user asks for Claude or Codex to do it: hegemon task add --claude or --codex, with the other options as usual. One added with --after goes to what did the task it continues, unless it says who. The user can also change it on the task's page. When a message has both work and a question, only the work goes into the task: look the question up and answer it here, in the same turn. The text of a task starts with the user's message about it copied word for word, every detail and remark in it, also what seems unimportant or odd: the session that does the task sees nothing else of this chat. What you found out goes after it." + ocWorkPrompt
+// ocTasksPrompt goes on from tasksOf for a chat on OpenCode or Antigravity.
+const ocTasksPrompt = "When a message has both work and a question, only the work goes into the task: look the question up and answer it here, in the same turn. The text of a task starts with the user's message about it copied word for word, every detail and remark in it, also what seems unimportant or odd: the session that does the task sees nothing else of this chat. What you found out goes after it." + ocWorkPrompt
 
 // ocWorkPrompt only holds while work becomes tasks: with that turned off Gemini read it and filed a task all the same (Dec 24).
 const ocWorkPrompt = " You may read the code here to answer or to write the task well, but never go on from that to the change itself, however small and clear it is: the moment you're about to edit a file or commit in this chat, add the task instead. The one exception is when the user says to do it right here, in the chat."
-
-// agTasksPrompt is for a chat on Antigravity, whose tasks are Antigravity's.
-var agTasksPrompt = strings.Replace(strings.Replace(ocTasksPrompt, "done by OpenCode", "done by Antigravity", 1),
-	"asks for Claude or Codex to do it: hegemon task add --claude or --codex", "asks for another to do it: hegemon task add --claude, --codex or --opencode", 1)
 
 // whoPrompt tells who does the tasks the chat adds, and how to have another do one.
 func (c *Chat) whoPrompt() string {
@@ -119,25 +139,27 @@ func (c *Chat) whoPrompt() string {
 	return c.whoDoes()
 }
 
-func (c *Chat) whoDoes() string { return strings.TrimSpace(c.whichAgent() + "\n\n" + modelsPrompt) }
+func (c *Chat) whoDoes() string {
+	h := c.hasNow()
+	return strings.TrimSpace(c.whichAgent(h) + "\n\n" + modelsWords(h))
+}
 
-func (c *Chat) whichAgent() string {
-	open := goTaskModel() != "" && c.meta.Engine != engineOpenCode
+func (c *Chat) whichAgent(h having) string {
 	var parts []string
 	switch {
 	case c.meta.Engine == engineAntigravity:
-		return agTasksPrompt
+		return c.tasksOf(h, "Claude", "Codex", "OpenCode") + " " + ocTasksPrompt
 	case c.meta.Engine == engineOpenCode:
-		parts = append(parts, ocTasksPrompt)
+		parts = append(parts, c.tasksOf(h, "Claude", "Codex"), ocTasksPrompt)
 	case c.meta.Engine == engineCodex:
-		parts = append(parts, cxTasksPrompt)
-	case codexModel() != "":
+		parts = append(parts, c.tasksOf(h, "Claude"), cxTasksPrompt)
+	case h.Codex:
 		parts = append(parts, codexTasksPrompt)
 	}
-	if open {
+	if h.OpenCode && c.meta.Engine != engineOpenCode {
 		parts = append(parts, openCodeTasksPrompt)
 	}
-	if antigravityModel() != "" {
+	if h.Antigravity {
 		parts = append(parts, antigravityTasksPrompt)
 	}
 	return strings.Join(parts, " ")
@@ -157,7 +179,7 @@ func (c *Chat) tellCodex() bool {
 
 // needsNote tells whether the chat's session has recorded an older prompt.
 func (c *Chat) needsNote() bool {
-	return c.meta.Started && (c.meta.PromptRev < max(c.ownRev(), foldersRev, stepsRev) || c.tellCodex() || c.tellNoSketches() || c.tellNoFresh() || c.tellEdits() || c.tellAnswers() || c.tellParallel() || c.tellOpenCode() || c.tellAntigravity() || c.tellLinks() || c.tellModels() || c.tellManager() || c.tellSend())
+	return c.meta.Started && (c.meta.PromptRev < max(c.ownRev(), foldersRev, stepsRev) || c.tellCodex() || c.tellNoSketches() || c.tellNoFresh() || c.tellEdits() || c.tellAnswers() || c.tellParallel() || c.tellOpenCode() || c.tellAntigravity() || c.tellLinks() || c.tellModels() || c.tellManager() || c.tellSend() || c.hasNote() != "")
 }
 
 // promptNote is what changed since the prompt the chat knows.
@@ -193,6 +215,9 @@ func (c *Chat) promptNote() string {
 	}
 	if c.tellLinks() {
 		notes = append(notes, c.linksNews())
+	}
+	if s := c.hasNote(); s != "" {
+		notes = append(notes, s)
 	}
 	return strings.Join(notes, "\n\n")
 }

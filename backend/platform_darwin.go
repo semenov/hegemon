@@ -33,9 +33,12 @@ const (
 
 // ---- the folders macOS guards (folders.go) ----
 
-const foldersPrompt = `Folders macOS guards. When a command opens one of these, macOS puts a question on the Mac's screen in the user's way, and the command hangs until it's answered: ~/Desktop, ~/Documents, ~/Downloads, ~/Pictures (Photos), ~/Music, ~/Movies, iCloud Drive (~/Library/Mobile Documents), other apps' data (~/Library/Containers, ~/Library/Group Containers), removable and network disks (/Volumes). Keep out of them, listing included, unless the user asked for something that is there; then go straight to that path. So never search the whole home folder or the disk (find ~, grep -r or du on ~ or /): search the project's folder, ~/Dev, or the exact folders where the thing can be. Tell subagents the same.`
+const foldersPrompt = `Folders macOS guards. When a command opens one of these, macOS puts a question on the Mac's screen in the user's way, and the command hangs until it's answered: ~/Desktop, ~/Documents, ~/Downloads, ~/Pictures (Photos), ~/Music, ~/Movies, iCloud Drive (~/Library/Mobile Documents), other apps' data (~/Library/Containers, ~/Library/Group Containers), removable and network disks (/Volumes). Keep out of them, listing included, unless the user asked for something that is there; then go straight to that path. So never search the whole home folder or the disk (find ~, grep -r or du on ~ or /): search the project's folder{projects}, or the exact folders where the thing can be. Tell subagents the same.`
 
-const searchRefused = "` goes through the user's whole home folder, Documents, Photos and other guarded folders included; macOS would ask the user about each, and the command would hang until they answer. Search the folders where it can be, by name: the project's, ~/Dev, ~/.config, ~/Library/Logs. A guarded folder (Documents, Downloads...) only if the user asked for something in it, by its path."
+// guardedFolders are those of them somebody may keep projects in.
+var guardedFolders = []string{"~/Desktop", "~/Documents", "~/Downloads", "~/Pictures", "~/Music", "~/Movies", "~/Library/Mobile Documents", "/Volumes"}
+
+const searchRefused = "` goes through the user's whole home folder, Documents, Photos and other guarded folders included; macOS would ask the user about each, and the command would hang until they answer. Search the folders where it can be, by name: the project's{projects}, ~/.config, ~/Library/Logs. A guarded folder (Documents, Downloads...) only if the user asked for something in it, by its path."
 
 // ---- places ----
 

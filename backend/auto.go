@@ -853,12 +853,12 @@ hegemon task add ` + titleArg + ` <<'EOF'
 <the task, with what's needed to know>
 EOF
 - The task is blocked if it can't be finished without the user: it needs a purchase or anything paid, a password or access you don't have, something irreversible or public that the task doesn't ask for by itself, or a choice where a wrong guess would waste the whole work. Then first finish everything that doesn't depend on their answer. The user's standing rules hold as always.
-` + linksPrompt + `
+{links}
 - A blocked task doesn't hold up the others: the next one starts in this folder right after your report. So commit what is finished and works as usual; put unfinished work on a branch of its own (named after the task), and go back to the branch you started on, with the project working. Without git, put the unfinished files in a separate folder next to the originals, and restore the originals. Say in the report where it is. When the user answers, you go on in this same session.
 - Uncommitted changes that aren't yours stay as they are. Commit your work by itself, apart from other tasks, if the project is in git.
 - Check the result as you would with the user there. Wait for your background commands; they wake you when they end.
 - Then save to the project's notes what a later session needs and isn't there yet: the next task knows nothing of this one.
-- Last, exactly one of these, in the user's language. They read it on a phone, in the task and in a notification: the first sentence says the main thing.
+- Last, exactly one of these, in the user's language. They read it in the app, often on a phone, and in a notification: the first sentence says the main thing.
 
 hegemon task done <<'EOF'
 <what changed, what you assumed, what to check>

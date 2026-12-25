@@ -33,6 +33,7 @@ changing anything in it**, and search `docs/` when something looks odd: it may b
 - `docs/storage.md`: how chats, tasks and keys are saved, the chats' tails, their old parts in pages, what's in memory and how much, damaged files, the daily copy and how to restore from it, going back to an older server, the log's size.
 - `docs/restart.md`: how the server restarts by itself onto a new version, what it waits for, how to try that.
 - `docs/credentials.md`: signing, app ids, keys and where they live.
+- `docs/instructions.md`: what the agents are told: what may go to everybody, what only to those who have it (another project, another agent), what never (the user's own setup).
 - `docs/language.md`: the interface in English and Russian: how every new text is written, in the app and on the server.
 - `docs/traffic.md`: what goes through the relay and how much, the list and the tasks sent as changes, how to measure, a device on a bad network.
 - `docs/similar-apps.md`: other apps in the same niche, for comparison (Dec 24).
@@ -47,6 +48,7 @@ A few that are easy to break without knowing:
 - Dictation stays on this Mac, for free: no paid speech services, in tests either (`docs/dictation.md`).
 - What only macOS has goes into `backend/platform_darwin.go`, what only Linux has into `platform_linux.go`, the same names in both; in the server's texts "Mac" is the const `computer` (`docs/testing.md`, Linux).
 - A chat on disk is its `.json`, its `.tail` and, for its old part, `<id>/*.page`; `c.items` is only the end of it (`c.backward`, `c.whole`, `c.find` read further); files of ours are written with `writeAside`, never `os.WriteFile` (`docs/storage.md`).
+- In a text for the agents nothing of the user's own setup (servers, `~/Dev`, their other projects, habits), and of other projects or agents only to those who have them: `backend/has.go`, `docs/instructions.md`.
 - Changing what's appended to Claude's system prompt doesn't reach chats already going: raise `promptRev` (`docs/chat-ui.md`, Quick replies).
 - Keyboard, composer and scroll animations were tuned frame by frame: read `docs/chat-ui.md` first.
 

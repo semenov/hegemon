@@ -160,11 +160,14 @@ type ChatMeta struct {
 	MovingTo string `json:"moving_to,omitempty"`
 	// The user's settings Claude's session was told of (settings.go).
 	Told choices `json:"told,omitzero"`
+	// What of the user's its session knows of: other projects, agents (has.go). nil: from before that was counted.
+	Heard *having `json:"heard,omitempty"`
 	// Codex's: what its thread began with. All it was told since may be gone after a compact (codex_items.go).
-	ThreadRev  int     `json:"thread_rev,omitempty"`
-	ThreadTold choices `json:"thread_told,omitzero"`
-	AnsweredAt int64   `json:"answered_at,omitempty"`
-	ReadAt     int64   `json:"read_at,omitempty"`
+	ThreadRev   int     `json:"thread_rev,omitempty"`
+	ThreadTold  choices `json:"thread_told,omitzero"`
+	ThreadHeard *having `json:"thread_heard,omitempty"`
+	AnsweredAt  int64   `json:"answered_at,omitempty"`
+	ReadAt      int64   `json:"read_at,omitempty"`
 	// The queue of the project's tasks (auto.go).
 	Auto *Auto `json:"auto,omitempty"`
 	// The project's own rules for them, set in its chat (parallel.go).
@@ -670,6 +673,7 @@ func (c *Chat) metaForApp() ChatMeta {
 	m := c.meta
 	m.Handoff, m.Left, m.TasksTold, m.AfterCompact = "", nil, "", ""
 	m.News, m.Telling, m.TellingID, m.Pages = nil, nil, "", 0
+	m.Heard, m.ThreadHeard = nil, nil
 	return m
 }
 

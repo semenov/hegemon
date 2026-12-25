@@ -509,7 +509,7 @@ EOF
 
 The session that does it knows nothing of this conversation. So write the task in the user's language: what they want, in their own words where these matter, what was found out and agreed here, paths and links, what's still open. Always give it a title: the app shows it wherever it names the task, in lists, notifications and the history; the text has to be clear without it. Don't make up requirements or decide how to do it where they didn't. Pictures and files attached to the user's last message go along by themselves. A request moved here from another chat becomes a task in the same way, its text whole. No passwords or keys; name a secret by its name. The task starts by itself in its turn. If the user wants it kept but not started yet, add --by-hand.
 
-` + agreedPrompt + `
+{agreed}
 
 A task that needs no change in the project's files (research, finding a cause, a comparison, a plan): hegemon task add --read-only. It doesn't wait for the others, and its session can't write in this folder; if something has to be changed, it adds a task for that itself. Only when that's clear from what the user asked: "find out why and fix it" is an ordinary task, and so is one whose result has to be written into the project. The user sees the mark on the task and can change it.
 
@@ -537,14 +537,15 @@ func (c *Chat) ownPrompt() string {
 // tasksPart: not in Planning, which hands work to the projects' chats instead. Codex and OpenCode are told of the setting
 // by the rules themselves, Claude by a note (choicesNote): its prompt always describes the defaults.
 func (c *Chat) tasksPart() string {
-	who := after(c.whoPrompt())
-	switch {
-	case c.isPlanning():
+	if c.isPlanning() {
 		return ""
-	case c.meta.Engine != "" && !c.workIsTasks():
-		return "\n\n" + tasksPrompt + "\n\n" + parallelPrompt + who + after(managerPrompt+"\n\n"+sendPrompt)
 	}
-	return "\n\n" + workPrompt + "\n\n" + parallelPrompt + who + after(managerPrompt+"\n\n"+sendPrompt)
+	h := c.hasNow()
+	rest := "\n\n" + parallelPrompt + after(c.whoPrompt()) + after(managerWords(h)+"\n\n"+sendPrompt)
+	if c.meta.Engine != "" && !c.workIsTasks() {
+		return "\n\n" + tasksPrompt + rest
+	}
+	return "\n\n" + strings.Replace(workPrompt, "{agreed}", agreedWords(h), 1) + rest
 }
 
 // ---- moving the tasks out of the chats' files (Dec 23, once) ----

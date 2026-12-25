@@ -59,10 +59,10 @@ func (c *Chat) taskNotes() []string {
 		out = append(out, focusNote(antigravityTasksPrompt))
 	}
 	if c.tellModels() {
-		out = append(out, focusNote(modelsPrompt))
+		out = append(out, focusNote(modelsWords(c.hasNow())))
 	}
 	if c.tellManager() {
-		out = append(out, focusNote(managerPrompt+"\n\n"+sendPrompt))
+		out = append(out, focusNote(managerWords(c.hasNow())+"\n\n"+sendPrompt))
 	}
 	if c.tellSend() {
 		out = append(out, focusNote(sendPrompt))

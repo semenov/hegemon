@@ -426,9 +426,9 @@ func (c *Chat) tellSend() bool {
 
 const sendUsage = `hegemon send: a program or a script tells a project's chat something, or gives it a task
 
-  echo "The backup failed, log: /tmp/backup.log" | hegemon send homebase --from "Nightly backup"
-  hegemon send homebase --from "Nightly backup" "The backup failed"
-  hegemon send homebase --from "Nightly backup" --task "Find out why the backup fails" < what-to-do.txt
+  echo "The backup failed, log: /tmp/backup.log" | hegemon send shop --from "Nightly backup"
+  hegemon send shop --from "Nightly backup" "The backup failed"
+  hegemon send shop --from "Nightly backup" --task "Find out why the backup fails" < what-to-do.txt
 
   --from "<name>"    who it's from, as the chat and the user see it; always needed
   --task "<title>"   not a message but a task: it goes straight onto the project's list and starts in its turn.

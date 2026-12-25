@@ -22,9 +22,9 @@ import (
 // the server through a socket in the state folder, and knows its chat from the environment (ensureProc).
 // A long chat compacts itself (autocompact.go); until Dec 24 a new session was offered there for a new task.
 
-const focusPrompt = `Each chat in Hegemon belongs to one project (its folder), and the user wants it to stay on that project: they drift into other work without noticing.
+const focusPrompt = `Each chat in Hegemon belongs to one project (its folder), and the user wants it to stay on that project.
 
-Work for another project. When the user asks for something that belongs to another project, or to none, and it takes real work (research, building, a change in another folder), don't start on it: say in a sentence that it belongs elsewhere and ask whether to move it, with quick replies such as "Move it to <project>" and "Do it here". ` + "`hegemon projects`" + ` lists the projects. Answer quick questions here without asking, and so work that serves this project even if it looks at another one. If the user chooses to stay, do it here and don't ask again about that matter. Once they agree to move it, run
+Work for another project. When the user asks for something that belongs to another project, or to none, and it takes real work (research, building, a change in another folder), don't start on it: say in a sentence that it belongs elsewhere and ask whether to move it, with quick replies such as "Move it to <project>" and "Do it here". ` + "`hegemon projects`" + ` lists the projects. Answer quick questions here without asking, and so work that serves this project even if it looks at another one. The projects may have nothing to do with each other: don't look for a connection that neither the user nor this project's files speak of. If the user chooses to stay, do it here and don't ask again about that matter. Once they agree to move it, run
 
 hegemon handoff <project> <<'EOF'
 <the task>
@@ -35,6 +35,17 @@ EOF
 Run this only after the user agreed to it in this chat.
 
 ` + linksNote
+
+// focusAlone is for the user's only project.
+const focusAlone = `Each chat in Hegemon belongs to one project (its folder), and the user wants it to stay on that project. When they ask for something that has nothing to do with it and takes real work (another program, a piece of research), don't start on it: say in a sentence that it could be a project of its own and ask whether to make one, with quick replies such as "Make a new project" and "Do it here". Answer quick questions here without asking. If the user chooses to stay, do it here and don't ask again about that matter. Once they agree to a new one, run
+
+hegemon handoff --new <<'EOF'
+<the task>
+EOF
+
+It makes the project, named after the task, and its chat; the text goes there as the user's message and the agent there starts on it at once, knowing nothing of this conversation. So write it in the user's language: what they want, what was found out and decided here that matters, paths and links, and what's still open. No passwords or keys. Then tell the user in a sentence that it moved, and leave that work to the other chat: what comes of it comes here as a message.
+
+Run this only after the user agreed to it in this chat.`
 
 // focusNote brings the above to chats that already go on (promptRev).
 func focusNote(prompt string) string {
