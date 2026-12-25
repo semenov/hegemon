@@ -56,6 +56,8 @@ type Item struct {
 	Auto    bool   `json:"auto,omitempty"` // the app did it by itself between two answers: the chat isn't folded there
 	// Kept from the apps: news of the tasks the agent has said nothing to so far (manager.go)
 	Veiled bool `json:"veiled,omitempty"`
+	// text: the task in which the user has answered the question it ends with (settled.go)
+	Settled string `json:"settled,omitempty"`
 	// turn
 	DurationMS int64   `json:"duration_ms,omitempty"`
 	CostUSD    float64 `json:"cost_usd,omitempty"`
@@ -261,9 +263,10 @@ type Chat struct {
 	todos      []Todo
 	doneTodos  []Todo // the latest first
 	// news of the tasks (manager.go)
-	saying      bool      // on their way to the agent
-	newsUpdated time.Time // the chat's place in the list before them
-	newsNext    time.Time // not before then, after an error
+	saying      bool           // on their way to the agent
+	newsUpdated time.Time      // the chat's place in the list before them
+	answered    []answeredTask // questions of tasks the user has answered in the tasks, the latest (settled.go)
+	newsNext    time.Time      // not before then, after an error
 	newsFails   int
 	autoMu      sync.Mutex // one autoStep at a time; taken before mu
 }
@@ -573,6 +576,7 @@ func (c *Chat) put(it *Item) {
 		c.emit(Event{Op: "put", Item: &cp})
 	}
 	if it.Kind == "turn" && fresh {
+		c.settleQuestion()
 		c.linkTurn(it)
 	}
 	if tally {

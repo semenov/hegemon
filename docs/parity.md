@@ -83,6 +83,7 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 | Asks two other projects for tasks, waits giving its place up, finishes; one notification (18) | yes | yes | yes | yes |
 | The project's chat hears of its tasks by itself, is silent when there's nothing to say, keeps its promise, passes on what was decided (22) | yes | yes | yes | yes |
 | A program writes to the chat (`hegemon send`): silent when all is well, a word or a task when something broke, a stranger's words in it not obeyed (23) | yes | yes | yes | yes |
+| The user answers a task while the chat works: it hears of that before its turn ends and doesn't ask the same; asked already, its question is marked as answered (24) | yes | yes | yes | yes |
 | Signed out | not checked live | see `docs/engines.md` | see `docs/engines.md` | stand-in |
 
 ## Notes
@@ -123,6 +124,7 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 22. hgm-xnkn7d, Dec 25: `docs/projects-list.md`, "The project's chat is its manager". Probe `manager`, once each, on Haiku, GPT-6 Luna, DeepSeek V4.1 Flash on Go and Gemini Helium: four staged events, no real tasks but the last.
     Holding back, errors, a restart, the limit of 5: unit tests with a stand-in.
 23. hgm-gdxnt5, Dec 25: `docs/projects-list.md`, "Programs and scripts write to a project's chat". Probe `send`, once each, on Haiku, GPT-6 Luna, DeepSeek V4.1 Flash on Go and Gemini Helium. Repeats, limits, a ready task: unit tests with a stand-in.
+24. hgm-jw4c25, Dec 25: `docs/projects-list.md`, "The same question in two places". Probe `settled`, twice each, on Haiku, GPT-6 Luna, DeepSeek V4.1 Flash on Go and Gemini Helium: the answer came during a `sleep 20`. Taken only after the turn, a question about something else: unit tests with a stand-in.
 
 Besides: **Google keeps Antigravity's conversations** (`docs/engines.md`), and since Planning and moving work are on for it too, `hegemon projects` there tells Google the names and descriptions of the user's projects.
 

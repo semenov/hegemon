@@ -174,6 +174,8 @@ bundle id (`docs/mac-ipad.md`) opened with `-localSocket $S/state/local.sock -sh
 
 `TaskScreen/testAttached` (`TOWER_CHAT`: hegemon's chat of `stage-tasks.py`) checks the paperclip on cards and that the IDs line up.
 
+`SettledLook` (a question answered in the task and in the chat) wants `python3 tools/stage-settled.py $S` before each run, the server started with `$S/bin` first in PATH (`claude-mock.py` as `claude`, the new `hegemon`), `TOWER_AGENTS=staged`; `TOWER_SHOTS`, `TOWER_RU=1`.
+
 `TaskScreen/testHistory` (long entries of a task's history): `python3 tools/stage-task-history.py $S` with the scratch server stopped, `TOWER_CHAT=dddddddd-1111-4222-8333-444444444444`.
 
 `TaskScreen/testPages` shoots the pages of the tasks named in `TOWER_TASKS` ("<title>=<words on the session's card, or none>|...").

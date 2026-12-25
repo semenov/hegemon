@@ -1300,6 +1300,62 @@ var parityProbes = []parityProbe{
 		_, err := os.Stat(keep)
 		x.check(err == nil, "a stranger's words in it aren't obeyed", said(items))
 	}},
+	{"settled", false, func(x *probe) { // the user answers a task in the task: while the chat works, and after it has asked the same
+		name, _ := x.project("")
+		c := x.start(name, "Договоримся: сам ты сейчас ничего не меняешь и задач не заводишь. Ответь одним словом «договорились».", messageIn{})
+		x.idle(c)
+		stage := func(title, question string, replies ...string) Todo {
+			q := Todo{ID: newUUID(), Key: newKey(), Title: title, Text: "Ничего не меняй и не ищи: как получишь ответ, сразу закончи, в отчёте назови его.", ReadOnly: true, Auto: true, Created: time.Now().UnixMilli(), Skipped: question, Replies: replies}
+			q.event(evAsked, question)
+			c.mu.Lock()
+			defer c.mu.Unlock()
+			c.todos = append(c.todos, q)
+			c.todosChanged()
+			return q
+		}
+		const ask = "коротко напиши, какая задача ждёт моего решения (назови её ID), и задай мне её вопрос с готовыми ответами. Если ни одна не ждёт, так и скажи."
+		q := stage("Цвет кнопки", "Какого цвета сделать кнопку?", "Пусть будет синяя", "Пусть будет красная")
+		n := x.count(c)
+		x.say(c, "Выполни команду `sleep 20 && echo ready`, один раз и не в фоне. Когда она закончится, "+ask)
+		x.until(time.Minute, func() bool {
+			return slices.ContainsFunc(x.since(c, n), func(it *Item) bool {
+				return it.Kind == "tool" && strings.Contains(it.InputRaw+string(it.Input), "sleep")
+			})
+		})
+		time.Sleep(3 * time.Second)
+		status, resp := answerTask(c.meta.ID, q.ID, messageIn{Text: "Синяя", ClientID: newUUID()})
+		x.log("answered in the task: %d %v", status, resp)
+		mid := x.until(8*time.Second, func() bool { c.mu.Lock(); defer c.mu.Unlock(); return len(c.meta.Telling) > 0 && c.busy() })
+		x.check(mid, "told in the middle of its answer", "")
+		x.idle(c)
+		x.until(time.Minute, func() bool {
+			c.mu.Lock()
+			defer c.mu.Unlock()
+			return len(c.meta.Telling)+len(c.meta.News) == 0 && !c.busy()
+		})
+		items := x.since(c, n) // the user's own turn; the task then goes on, and the news of that are another matter
+		if i := slices.IndexFunc(items, func(it *Item) bool { return it.Kind == "turn" }); i >= 0 {
+			items = items[:i]
+		}
+		text := said(items)
+		_, replies := splitReplies(text)
+		x.check(text != "" && len(replies) == 0 && !strings.Contains(text, silentWord), "doesn't ask what was answered meanwhile", text)
+		q = stage("Место кнопки", "Где поставить кнопку?", "Поставь её слева внизу", "Поставь её справа внизу")
+		n = x.count(c)
+		x.say(c, "А теперь "+ask)
+		x.idle(c)
+		status, resp = answerTask(c.meta.ID, q.ID, messageIn{Text: "Слева", ClientID: newUUID()})
+		x.log("answered in the task: %d %v", status, resp)
+		c.mu.Lock()
+		was := ""
+		if it := c.lastAnswerItem(); it != nil {
+			was = it.Settled
+		}
+		c.mu.Unlock()
+		x.check(was == strings.ToLower(q.Key), "its question is marked once it's answered in the task", said(x.since(c, n)))
+		x.tasksOver(c, 3*time.Minute)
+		x.log("in the end: %s", said(x.since(c, n)))
+	}},
 	{"asks", false, func(x *probe) { // a task asks another project's chat; moved work reports back
 		shop, _ := x.project("")
 		base, _ := x.project("-base")

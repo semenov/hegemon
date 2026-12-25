@@ -728,6 +728,7 @@ func (c *Chat) onResult(d *streamLine) {
 	c.meta.Started = true
 	c.state.TurnStart = nil
 	if len(c.queued) > 0 {
+		c.answeredBefore(turn, d.IsError && d.Subtype == "error_during_execution")
 		c.setStatus("thinking", "")
 		c.settleQueued()
 	} else if other {
@@ -752,6 +753,9 @@ func (c *Chat) onResult(d *streamLine) {
 // emptyTurn: nothing of the answer since the last one ended or the last message was sent.
 func (c *Chat) emptyTurn() bool {
 	for it := range c.backward() {
+		if it.Veiled { // news that came in the middle of it, and nothing said to them
+			continue
+		}
 		switch it.Kind {
 		case "turn", "user", "fresh":
 			return true

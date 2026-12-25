@@ -241,6 +241,14 @@
   - Not lost, not told twice: `Telling` is what the agent has now. A restart, a crash or an error before its first word or step puts it back; after that it goes on as any answer.
   - Not without end: with no word of the user's in between, the chat may add, start or answer 5 tasks (`maxByItself`); no moving work elsewhere, no `--agreed` (`forAgents`, `turnBy` "tasks"). Its words to a task then count as an agent's, not the user's.
   - The role is in `managerPrompt`, for every project's chat and agent, not Planning; chats going already get it by `promptRev` 23. It changes nothing in "one owner of a matter" (below): tasks still ask other projects directly, the chat only hears of it.
+  - **The same question in two places** (`backend/settled.go`; hgm-jw4c25, from hgm-cphcum: the user answered in the task while the chat was writing them the same question).
+    - Answered in the task: the chat's last question about it is marked (`Item.Settled`) and its buttons go dim. Only when it's plain what it was about, else they stay: the task is the last one the question's text names, and the only one named that
+      waited for the user; or, with no ID there, its title is in the text or the replies are the same as the task's (more than a yes and a no). `newsAsks` asks the agent to name the ID. The news then say the buttons are out, so that it can ask again if it meant more.
+    - It's looked at twice: when the user answers, and when the chat's turn ends (`put` of a turn), for an answer that came while the question was being written. What was answered is only in memory (`c.answered`).
+    - Told in the middle (`midNews`, `midNote`): the user's answer, and only that, goes to a chat that's busy with **the user's own** message at once, between steps, not while words are being written; other news wait for the turn's end. The turn stays the
+      user's: its thinking is shown, its notification comes, and the note isn't seen. If the agent takes it only after the turn, `answeredBefore` sends that notification first, and a silent turn follows.
+    - Answered in the chat and passed on by `hegemon task answer`: the task's page stops asking by itself.
+    - Tests: `TestSettled…`, `TestMidNews…`; live `TOWER_PARITY_ONLY=settled`; `SettledLook` after `tools/stage-settled.py`.
   - Cost: `docs/engines.md`, "What waking the chat costs".
   - Tests: `TestNews…`, `TestManagerTold`; live `TestParity` with `TOWER_PARITY_ONLY=manager`.
 

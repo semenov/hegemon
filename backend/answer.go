@@ -375,4 +375,6 @@ func (c *Chat) tellAnswer(t Todo, in messageIn, said string, with *Attached) {
 		said = strings.TrimSpace(said + " (attached: " + w + ")")
 	}
 	c.tell(newsAnswered, t, text+"Their words: "+clip(said, 1500))
+	c.noteAnswered(t)
+	go c.tellNews() // now, if the chat is at work (midNews)
 }

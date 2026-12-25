@@ -98,6 +98,8 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
   request last, right before the replies (once a remark came after it and got set apart); a "?"
   check was tried and dropped, since requests have none. When the last block isn't a paragraph
   the buttons go under the answer alone.
+  **Answered in the task meanwhile** (`backend/settled.go`, `Item.settled`; hgm-jw4c25, the user, Dec 25, came from a task they had just answered and saw the chat ask the same): the buttons stay in their place, gray, not tappable, with
+  "Answered in the task" under them. Which question it was is told in `docs/projects-list.md`, "The same question in two places". Look: `SettledLook`.
   `splitReplies` keeps it out of the list's preview and pushes. OpenCode's chats have them since
   Dec 24, through the session's instructions (`docs/engines.md`). Claude Code records the
   system prompt with a conversation's first request and resumes with that record until a compact,

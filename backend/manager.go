@@ -167,18 +167,25 @@ func (c *Chat) tellNews() {
 			c.scheduleSave()
 		}
 	}
-	if c.meta.Archived || c.newsWait() != "" {
+	news, rest, mid := c.meta.News, []TaskNews(nil), false
+	if c.newsWait() != "" {
+		news, rest = c.midNews()
+		mid = true
+	}
+	if c.meta.Archived || len(news) == 0 {
 		c.mu.Unlock()
 		return
 	}
-	news := c.meta.News
 	id := newsPrefix + linkName()
 	if slices.ContainsFunc(news, TaskNews.kept) {
 		id = newsPrefix + saidMark + linkName()
 	}
-	c.meta.Telling, c.meta.TellingID, c.meta.News = news, "u-"+id, nil
+	c.meta.Telling, c.meta.TellingID, c.meta.News = news, "u-"+id, rest
 	c.saying, c.newsUpdated = true, c.meta.Updated
 	from, text, note := wordsOf(news)
+	if mid {
+		c.newsUpdated, note = time.Time{}, midNote(news)
+	}
 	log.Printf("chat %s: told of its tasks: %d news, %d characters, %d tokens in the conversation", c.meta.ID[:8], len(news), len(note), c.meta.ContextTokens)
 	c.mu.Unlock()
 
@@ -264,10 +271,10 @@ func (c *Chat) veil(it, old *Item) {
 		it.Veiled = newsItem(it.ID)
 		return
 	case "thinking":
-		it.Veiled = c.newsVeiled()
+		it.Veiled = c.newsVeiled() && c.turnBy(nil) == "tasks" // not the thoughts of an answer to the user
 		return
 	case "text":
-		if (it.State == "streaming" && maySilent(it.Text) || isSilent(it.Text)) && c.turnBy(nil) == "tasks" {
+		if (it.State == "streaming" && maySilent(it.Text) || isSilent(it.Text)) && (c.newsVeiled() || c.turnBy(nil) == "tasks") {
 			it.Veiled = true
 			return
 		}
@@ -334,6 +341,11 @@ func (c *Chat) newsTurn(turn *Item) {
 			c.del(it.ID)
 		case turn.Error != "" && strings.TrimSpace(it.Text) == strings.TrimSpace(turn.Error):
 			failure = append(failure, it.ID)
+		case !news && c.newsVeiled() && endsSilent(it.Text): // told in the middle, and it said both
+			cp := *it
+			cp.Text = strings.TrimSpace(cp.Text[:strings.LastIndex(strings.TrimSpace(cp.Text), "\n")])
+			c.put(&cp)
+			spoke = true
 		default:
 			spoke = true
 		}
@@ -375,6 +387,9 @@ func (c *Chat) keepsPlace(turn *Item) {
 
 // asksUser: the last answer needs a word from the user.
 func (c *Chat) asksUser() bool {
+	if it := c.lastAnswerItem(); it != nil && it.Settled != "" {
+		return false
+	}
 	text := c.lastAnswer()
 	_, replies := splitReplies(text)
 	return len(replies) > 0 || strings.TrimSpace(text) != "" && asksClearly(text)
@@ -538,7 +553,7 @@ func (n TaskNews) words() string {
 	case newsDone:
 		return who + " is done." + by + " The user has got a notification and sees the report in the app" + more + ":" + body
 	case newsAsks:
-		return who + " needs the user, who has been asked by a notification and answers there" + more + ":" + body
+		return who + " needs the user, who has been asked by a notification and answers there; if you write to them about it, name it by its ID" + more + ":" + body
 	case newsFailed:
 		return who + " has failed, and waits for the user to let it go on." + by + " Why:" + body
 	case newsStopped:

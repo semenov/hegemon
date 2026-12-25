@@ -644,6 +644,7 @@ func (c *Chat) cxTurnEnded(p *cxParams) {
 	c.lastUse = time.Now()
 	c.state.TurnStart = nil
 	if len(c.queued) > 0 {
+		c.answeredBefore(turn, stopped)
 		c.startTurnIfIdle()
 		c.setStatus("thinking", "")
 		time.AfterFunc(2*time.Second, c.cxResend) // unless a turn that takes them starts by itself

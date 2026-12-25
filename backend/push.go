@@ -208,7 +208,7 @@ func (c *Chat) notifyAnswer(turn *Item) {
 	if turn.Error != "" {
 		body, short = "Error: "+turn.Error, "An error"
 	} else {
-		if _, replies := splitReplies(c.lastAnswer()); len(replies) > 0 {
+		if _, replies := splitReplies(c.lastAnswer()); len(replies) > 0 && c.lastAnswerItem().Settled == "" {
 			short, asks = agentName(c.meta.Engine)+" has a question", true
 		}
 		body = pushPreview(c.lastAnswer())
@@ -259,15 +259,22 @@ func notifyWaiting(c *Chat, it *Item) {
 
 // lastAnswer is the last text of the main conversation since the last user message.
 func (c *Chat) lastAnswer() string {
-	for it := range c.backward() {
-		if it.Kind == "user" {
-			break
-		}
-		if it.Kind == "text" && it.Parent == "" && strings.TrimSpace(it.Text) != "" {
-			return it.Text
-		}
+	if it := c.lastAnswerItem(); it != nil {
+		return it.Text
 	}
 	return ""
+}
+
+func (c *Chat) lastAnswerItem() *Item {
+	for it := range c.backward() {
+		if it.Kind == "user" && !it.Veiled { // news that came in the middle of the answer don't end it
+			break
+		}
+		if it.Kind == "text" && it.Parent == "" && !it.Veiled && strings.TrimSpace(it.Text) != "" {
+			return it
+		}
+	}
+	return nil
 }
 
 var (

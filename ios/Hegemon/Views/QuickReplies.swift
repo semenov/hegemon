@@ -6,6 +6,8 @@ import SwiftUI
 /// tap sends that one. Until Dec 22 it was a ```replies block, ugly in other clients.
 struct QuickReplies: View {
     let replies: [String]
+    /// You've answered this in the task it was about: they're seen, but can't be sent (hgm-jw4c25).
+    var settled = false
     let send: (String) -> Void
 
     /// The answer without the replies at its end, and the replies; `found` once they've begun. A
@@ -89,20 +91,28 @@ struct QuickReplies: View {
                 } label: {
                     Text(reply)
                         .font(.ui(15, .semibold))
-                        .foregroundStyle(Theme.ground)
+                        .foregroundStyle(settled ? Theme.muted : Theme.ground)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 10)
-                        .background(Theme.aurora, in: .rect(cornerRadius: 18, style: .continuous))
-                        .shadow(color: Theme.violet.opacity(0.35), radius: 10, y: 3)
+                        .background(settled ? AnyShapeStyle(Theme.surface) : AnyShapeStyle(Theme.aurora), in: .rect(cornerRadius: 18, style: .continuous))
+                        .shadow(color: settled ? .clear : Theme.violet.opacity(0.35), radius: 10, y: 3)
                         .contentShape(.rect(cornerRadius: 18, style: .continuous))
                 }
                 .buttonStyle(.plain)
+                .allowsHitTesting(!settled) // not .disabled, which would dim them once more
+                .accessibilityRemoveTraits(settled ? .isButton : [])
                 .accessibilityIdentifier("reply.\(reply)")
+            }
+            if settled {
+                Label(tr("Answered in the task", "Отвечено в задаче"), systemImage: "checkmark")
+                    .font(.ui(13.5)).foregroundStyle(Theme.muted)
+                    .accessibilityIdentifier("reply.settled")
             }
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
+        .animation(.easeOut(duration: 0.25), value: settled)
         .transition(.opacity)
     }
 }
@@ -112,6 +122,7 @@ struct QuickReplies: View {
 struct QuestionBlock: View {
     let question: String
     let replies: [String]
+    var settled = false
     let send: (String) -> Void
 
     var body: some View {
@@ -127,7 +138,7 @@ struct QuestionBlock: View {
                 .padding(.leading, 14)
                 .overlay(alignment: .leading) { Capsule().fill(Theme.aurora).frame(width: 3) }
             if !replies.isEmpty {
-                QuickReplies(replies: replies, send: send)
+                QuickReplies(replies: replies, settled: settled, send: send)
             }
         }
         .padding(.top, 4)

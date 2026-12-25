@@ -17,20 +17,21 @@ struct ItemRow: View {
             // until the next message: then it's ordinary text.
             let split = QuickReplies.split(box.visibleText)
             let streaming = box.item.state == "streaming" || box.revealing
+            let settled = box.item.settled != nil
             if box.item.parent == nil, split.found, !chat.isLastWord(box) {
                 prose(split.text, streaming: streaming)
             } else if box.item.parent == nil, split.found, let q = QuickReplies.question(split.text) {
                 VStack(alignment: .leading, spacing: 14) {
                     if !q.rest.isEmpty { prose(q.rest, streaming: streaming) }
-                    QuestionBlock(question: q.question, replies: chat.repliesLive(box) ? split.replies : []) { [chat] in
+                    QuestionBlock(question: q.question, replies: chat.repliesLive(box) || settled ? split.replies : [], settled: settled) { [chat] in
                         chat.send($0, images: [])
                     }
                 }
-            } else if box.item.parent == nil, chat.repliesLive(box), !split.replies.isEmpty {
+            } else if box.item.parent == nil, chat.repliesLive(box) || settled && chat.isLastWord(box), !split.replies.isEmpty {
                 // Replies after an answer that doesn't end with its question: the buttons alone.
                 VStack(alignment: .leading, spacing: 14) {
                     prose(split.text, streaming: streaming)
-                    QuickReplies(replies: split.replies) { [chat] in chat.send($0, images: []) }
+                    QuickReplies(replies: split.replies, settled: settled) { [chat] in chat.send($0, images: []) }
                 }
             } else {
                 prose(streaming ? QuickReplies.withoutBareBullet(box.visibleText) : box.visibleText, streaming: streaming)

@@ -99,6 +99,8 @@ struct Item: Codable, Identifiable, Equatable, Sendable {
     var summary: String?
     /// compact: the app did it by itself between two answers, and the chat isn't folded there.
     var auto: Bool?
+    /// text: the task in which you've answered the question it ends with: its replies go dim (backend/settled.go).
+    var settled: String?
     /// tool: run in the background (a command or an agent), and how that went.
     var bg: Background?
     /// fresh: Claude's session that begins or goes on here.
@@ -107,7 +109,7 @@ struct Item: Codable, Identifiable, Equatable, Sendable {
     var todo: Todo?
 
     enum CodingKeys: String, CodingKey {
-        case id, kind, title, text, state, ts, images, files, secrets, from, chat, tool, input, result, pictures, parent, answer, error, until, limit, summary, auto, turns, bg, todo, session
+        case id, kind, title, text, state, ts, images, files, secrets, from, chat, tool, input, result, pictures, parent, answer, error, until, limit, summary, auto, turns, bg, todo, session, settled
         case titleRu = "title_ru", toolId = "tool_id", inputRaw = "input_raw", requestId = "request_id"
         case durationMs = "duration_ms", costUsd = "cost_usd"
     }

@@ -854,6 +854,7 @@ func (c *Chat) ocTurnEnded(t string, d *ocData) {
 	c.lastUse = time.Now()
 	c.state.TurnStart = nil
 	if len(c.queued) > 0 {
+		c.answeredBefore(turn, t == "session.execution.interrupted")
 		c.setStatus("thinking", "")
 	} else {
 		c.setStatus("idle", "")
