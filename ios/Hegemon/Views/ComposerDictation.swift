@@ -29,6 +29,7 @@ extension Composer {
     }
 
     func dictate() {
+        dictationBegan = .now
         splice = Splice(text, at: focused ? FieldCursor.range(in: text) : nil)
         #if !targetEnvironment(macCatalyst)
         // Given up here, not left to `disabled`: a field disabled with the focus takes it back by
@@ -54,11 +55,13 @@ extension Composer {
     /// the voice.
     var micButton: some View {
         Button {
+            guard !justBegan else { return }
             switch dictation.phase {
             case .idle:
                 dictate()
-            case .recording: dictation.finish()
-            case .starting: dictation.cancel()
+            // Tapped here, the mic stays here, also when nothing was heard: at the edge again, it would leave Send under the finger.
+            case .recording: micAlone = false; dictation.finish()
+            case .starting: micAlone = false; dictation.cancel()
             case .finishing: break
             }
         } label: {

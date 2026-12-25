@@ -204,6 +204,7 @@ looks at first); `testOlder` (`TOWER_OLD=1`) a server from before it (`git archi
 `DictationStop` (the box after Stop, in the chat, a task's session and its page) wants `stage-tasks.py`, hgm-uuzmj6 running, the sleeping `claude`
 and `TOWER_WAVS`, a folder with `short.wav`, `long.wav`, `huge.wav` (what they need is in the test). `-composerDrafts "{}"` starts the app with no unsent
 text.
+`PictureThenWords` (the mic and Send with only a picture) wants the same as `DictationStop`, but `short.wav` and `quiet.wav` (8 s of silence), and `TOWER_CHAT` a chat at rest; run `testSend` last, on its own.
 `HeldTasks` (the queue waits for the restart, docs/restart.md) wants a scratch server with `TOWER_SELF_RESTART=1`, built from a copy of `backend` with
 `updateDrain` 20 s; `stage-tasks.py`, the sleeping `claude`, hgm-uuzmj6 with `"go": true`, both chats' `auto` `{}` (meds: `{"paused":true}`), and a new
 task in meds (`"auto": true`, not `readonly`, made before the start). Once it runs, move another build (any constant changed) over the binary and wait

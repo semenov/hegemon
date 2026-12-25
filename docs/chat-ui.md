@@ -128,7 +128,12 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
 - The composer at rest (one row) has 44 pt buttons, 36 with the keyboard up, and while it's empty
   no Send: the mic is alone at the right edge, easier to hit (`showSend`; the user asked, Dec 22),
   in the gradient (`micBright`) until there's something to send.
-  Focus, text, attachments, dictation, or Claude working (Stop) bring it in, and the mic moves left.
+  Focus, text, dictation, or Claude working (Stop) bring it in, and the mic moves left.
+  **With only a picture or a file, no text, the mic stays at the edge**, bright, and Send comes in on its left, outlined (`micLast`; hgm-s2daud, Dec 25): Send took
+  the mic's place, and the user sent pictures without the words they were about to dictate, more than once. The rule behind it: Send never comes to where the mic just was.
+  So if the mic was not alone when the picture came (Claude working, the keyboard up), it stays on the left as it was, and Claude starting or ending a turn doesn't swap them (`micAlone`).
+  Dictating and with text the order is the usual one; that puts Send under the finger that tapped the mic, so neither button takes a tap for the first 0.7 s (`justBegan`). After Stop with
+  nothing heard the mic stays where Stop was; after the cross it goes back to the edge. `PictureThenWords` checks all of it.
 - A new project opens on the phone with the keyboard closed, so that mic can be hit at once (the user
   asked, Dec 22); a tap on the field opens it. A project's first chat, the iPad and the Mac still
   start in the field (`DraftChatView.autofocus`; not asked about). `NewProject` checks it.

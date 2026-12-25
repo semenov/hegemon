@@ -50,6 +50,11 @@ struct Composer: View {
     @FocusState var focused: Bool
     /// `focused` for the Send button: goes off together with the keyboard, on its curve.
     @State private var focusShown = false
+    /// The microphone was alone at the right edge when something was attached: it stays there (`micLast`).
+    /// Held while anything is attached, so that Claude starting or ending a turn doesn't swap the buttons under a finger.
+    @State var micAlone = true
+    /// When the microphone was tapped: Send comes to its place then (`justBegan`).
+    @State var dictationBegan = Date.distantPast
     @Namespace private var ns
     /// The model button in the button row.
     var model: ComposerModel? = nil
@@ -210,8 +215,9 @@ struct Composer: View {
                         .accessibilityIdentifier("composer.field" + idSuffix)
                         .taskKeysColored(text) // after the identifier, which would go to its view as well
                     if !rows {
+                        if micLast { sendButton.matchedGeometryEffect(id: "send", in: ns) }
                         if store.canDictate || dictation.active { micButton.matchedGeometryEffect(id: "mic", in: ns) }
-                        if showSend { sendButton.matchedGeometryEffect(id: "send", in: ns) }
+                        if showSend, !micLast { sendButton.matchedGeometryEffect(id: "send", in: ns) }
                     }
                 }
                 // Always in the box, folded to nothing when collapsed: a view that is removed
@@ -341,6 +347,9 @@ struct Composer: View {
             if text.isEmpty { spoken = false }
         }
         .onChange(of: enclosedIDs) { Drafts.keep(enclosed, for: draftKey) }
+        .onChange(of: [enclosed.isEmpty, busy, focusShown, expanded], initial: true) {
+            if enclosed.isEmpty { micAlone = !(busy || focusShown || expanded) }
+        }
         .onReceive(NotificationCenter.default.publisher(for: Drafts.changed)) { n in
             guard n.object as? String == draftKey else { return }
             text = Drafts.text(draftKey) ?? ""
@@ -449,11 +458,26 @@ struct Composer: View {
     /// hit (the user asked); Send (or Stop, while Claude works) comes in and moves it left.
     private var showSend: Bool { expanded || focusShown || busy || canSend || dictation.active }
 
-    /// At rest the mic is the main button and has its colors (the user asked); with something to
-    /// send, Send has them.
-    var micBright: Bool { !expanded && !canSend }
+    /// Only a picture or a file so far, at rest: the mic stays at the right edge, where it was, and Send comes in
+    /// on its left. Send used to take the mic's place, and the picture went without the words meant for it.
+    private var micLast: Bool { !rows && micAlone && store.canDictate && noText && !enclosed.isEmpty }
 
-    private var canSend: Bool { dictation.phase == .recording || !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !enclosed.isEmpty }
+    /// At rest the mic is the main button and has its colors (the user asked); with something to
+    /// send, Send has them, unless the mic kept its place.
+    var micBright: Bool { !expanded && (!canSend || micLast) }
+
+    private var noText: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+    private var canSend: Bool { dictation.phase == .recording || !noText || !enclosed.isEmpty }
+
+    /// Dictation has just begun and put Send where the microphone was tapped: a second quick tap there is meant
+    /// for neither, whichever of the two moving buttons it lands on.
+    var justBegan: Bool { dictation.active && Date.now.timeIntervalSince(dictationBegan) < 0.7 }
+
+    private func sendTapped() {
+        guard !justBegan else { return }
+        send()
+    }
 
     private func send() {
         if dictation.active {
@@ -525,7 +549,7 @@ struct Composer: View {
             }
             .transition(.scale.combined(with: .opacity))
         } else {
-            Button(action: send) { sendFace }
+            Button(action: sendTapped) { sendFace }
             .disabled(!canSend)
             .accessibilityLabel(tr("Send", "Отправить"))
             .accessibilityIdentifier("composer.send" + idSuffix)
@@ -535,12 +559,13 @@ struct Composer: View {
 
     private var sendFace: some View {
         Image(systemName: "arrow.up").font(.ui(small ? 16 : 19, .bold))
-            .foregroundStyle(canSend ? Theme.ground : Theme.faint)
+            .foregroundStyle(micLast ? Theme.accent : canSend ? Theme.ground : Theme.faint)
             .frame(width: side, height: side)
             .background {
-                Circle().fill(canSend ? AnyShapeStyle(Theme.aurora) : AnyShapeStyle(Theme.raised))
+                Circle().fill(canSend && !micLast ? AnyShapeStyle(Theme.aurora) : AnyShapeStyle(Theme.raised))
             }
-            .shadow(color: canSend ? Theme.violet.opacity(0.45) : .clear, radius: 10, y: 2)
+            .overlay { if micLast { Circle().strokeBorder(Theme.accent.opacity(0.5)) } } // one bright button, the mic
+            .shadow(color: canSend && !micLast ? Theme.violet.opacity(0.45) : .clear, radius: 10, y: 2)
     }
 
     private var suggestions: [SlashCommand] {
