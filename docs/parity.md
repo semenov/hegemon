@@ -142,6 +142,9 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
     `hegemon task wait` for the first one besides, which put it among those that wait for others' work: taken as said already now (`leftToMerge`). The first one stopped, failed, asking or waiting itself: unit tests with a stand-in.
 31. hgm-yfupc3, Dec 25: `docs/projects-list.md`, In copies: every task that changes files in a copy, where the project has git. Probe `over`, on Haiku, GPT-6 Luna, DeepSeek V4.1 Flash on Go and Gemini Helium: one task at a time, the user's
     uncommitted change in the same line of the project's folder. All four first copied that change into their commit: the note let them "bring it over if needed". It says now not to, and all four kept to it. After the change also `copies` on Haiku and `beside` on Luna.
+32. hgm-bfdg6r, Dec 25: `docs/projects-list.md`, Long commands. Probe `long`, on Haiku, GPT-6 Luna, DeepSeek V4.1 Flash on Go and Gemini Helium: a command "of two hours" handed over, another task done and merged meanwhile, then the first goes on by itself with the number from the output. It outlives the session
+    in the sandboxes of all four. Codex on Linux has process numbers of its own in its sandbox, which end with it: `hegemon task run` says so there and asks for approval to run outside (`ownPids`; not tried live). Luna first caught the output in `$(…)`, so no progress showed (the rules say now not to), and once took
+    the sandbox's refusal of `git add` for the end of the matter instead of asking for approval (`cxRules` says it each time).
 
 Besides: **Google keeps Antigravity's conversations** (`docs/engines.md`), and since HQ and moving work are on for it too, `hegemon projects` there tells Google the names and descriptions of the user's projects, and `hegemon task list` in HQ the titles and reports of their tasks.
 

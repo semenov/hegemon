@@ -406,7 +406,7 @@
   - `TestTogether*`; `TogetherTasks` in the simulator (docs/testing.md).
 
 - The queue and background work (Dec 24; the user: "a turn that came back doesn't mean the session is finished"):
-  - In a task's session the queue waits while anything runs in the background, as before; the card and the page now say what and for how
+  - In a task's session the queue waits while anything runs in the background, but ten minutes at most (Long commands, below); the card and the page now say what and for how
     long (`Todo.background`, computed, never saved). If nothing is heard of it for 15 minutes after Claude's last word (then 30,
     60...), or Claude has been silent for 8 times that while it writes on, Claude is asked to look (`hanging`, `hangNote`): a forgotten
     server held the queue for good. That's not a nudge and never fails the task.
@@ -414,6 +414,22 @@
     heard of in the last 10 minutes, and for 2 hours at most, so a dev server doesn't stop the night's work. The tasks' screen says
     what it waits for (`Auto.Behind`). Once it ends, Claude gets 20 s to go on with it first. Start and an answer don't wait.
   - The times are our guesses, not the user's. The server's own restart waits for background work ten minutes at most (docs/restart.md), the script's doesn't (a minute); the task is nudged after it.
+
+- Long commands (hgm-bfdg6r, `backend/long.go`, `long_runner.go`; the user, Dec 25: "the session does nothing, it just waits for a job in the background… it takes a lane in our queue, and if there's one lane, everybody stands in line".
+  Of three ways they picked "our own mechanism of running jobs, not tied to the session"):
+  - What takes longer than about ten minutes a task hands over: `hegemon task run --title … --then … [--no-files] -- <command>`, then `hegemon task wait`. No setting. `hegemon task runs`, `hegemon task halt r1`. Five at once in a task.
+  - **The server doesn't run it**: that would give it more rights than the session has. `hegemon task run` itself starts `hegemon runner <folder>`, in the session's sandbox and environment, in a session (setsid) of its own; so it outlives the agent, its program and the server.
+    The server only reads what the runner leaves in `<state>/runs/<link>/` (Antigravity's: in its mail folder, its sandbox lets it write only in temporary ones): `alive` (a lock held while it lives, so a crash or a reboot is seen as "cut off"),
+    `output` (128 MB, and one such before it), `state.json` (how it ended); `stop` asks it to end. Read with care, since the sandboxed command can write there: no links. The folder is kept for a week.
+  - What the agent's checks let through is judged by the command after `--` (`startsOther`, the gate's prompt, `homeSearch`). `hegemon secret run X -- hegemon task run …` is refused, the other way round is right: else the output would hold the secret.
+  - It's a link of the kind `run` (`links.go`), so waiting, news, waking before tasks not begun and a restart are the same as with other projects' work.
+  - **The place**: in a copy it goes to the next task at once, the copy stays with the one that waits, uncommitted work and all (`Todo.Holds`), and the next gets another. At most 3 kept so, and 20 GB free on the disk (`maxHeld`, `diskLeft`); else it keeps its place and gives it up
+    as soon as it can. Copies beyond how many go at once are removed after a day unused, an hour with the disk nearly full. In the project's folder itself the place is kept (`Job.Waits`), and the page says why; not with `--no-files`, then the folder is left as for a blocked task.
+  - Told: ended, failed (exit code), stopped (by whom), cut off, or quiet for 30 minutes (then 60, 120…; or once a day however much it writes), with its last 15 lines, what was noted for then, and how long the computer slept meanwhile. A turn that ends without `hegemon task wait` is taken as waiting.
+  - Stopping or deleting the task ends its commands. The computer is kept awake while one runs. The user can write to the task meanwhile (a talk, as with a blocked one).
+  - One that still waits the old way, for its own background work, counts as not at work after ten minutes (`Job.Away`): another starts beside it, in a copy only, and it may go on beside that.
+  - The app: "Waits for a run" on the card with the time and the last line; on the page its output, Stop and "Then: …" (`LongRuns`). The chat hears that the task waits, not of each command's end.
+  - `TestLong*`, `TestAwayInBackground`, `TestSpareCopies`; UI `LongRuns`; the probe `long`.
 
 - Work becomes tasks (`workPrompt` in `backend/tasks.go`; chats on Codex and OpenCode too, `docs/engines.md`): in a project's chat Claude files what takes real work with
   `hegemon task add`, several unrelated things as several tasks, a follow-up with `--after`, "later, I'll start it" with `--by-hand`;

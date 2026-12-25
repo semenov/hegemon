@@ -58,6 +58,7 @@ Let's wait a minute, say". A task works for tens of minutes in one turn, so it w
     without saying what came of it", and the user didn't know what to do with it). At the stop each job is marked (`Job.Cut`), and the message to go on
     after it isn't counted as a nudge, whether the turn was cut or had ended while its command ran. Not after a crash: a task that brings the
     server down every time has to end. What is counted, and what the failed task's page says: `docs/projects-list.md`, "The queue".
+  - A long command handed over with `hegemon task run` isn't cut off, whatever happens to the server (`docs/projects-list.md`, Long commands); only the computer's own restart ends it, and its task is told so.
   - The task's session is told of the restart, and what ran in its background, with the next message, whoever sends it (`takeCut`); kept over a second
     restart that comes first.
 - It holds for SIGTERM too, but not after a crash (nothing was noted), nor when the server was away for over 10 min (`cutFresh`): then "Not answered: the server stopped".

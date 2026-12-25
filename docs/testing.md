@@ -197,6 +197,8 @@ hgm-xtz35c, and in hegemon's chat `auto`: `{"paused":true,"two":true,"jobs":[{"t
 For `testTwo` and `testRussian` also `"task_rules": "<Markdown>"` in the meta; With an older server `TOWER_OLD=1`, one that knows only two `=2`.
 `TOWER_SEND_CALL='POST /api/chats/<id>/auto {"at_once":3}'` with `TestSend` sets it for a real project.
 `TwoTasks/testFew` (why fewer go than set), `testSerial` (without git no choice) and `testBeside` (work beside a task in the folder itself, finished ones that wait to be merged; on a fresh stage) want only `python3 tools/stage-few.py $S`, `projects_dir` `$S/projects`, and the server started with `$S/bin` first in PATH.
+`LongRuns` (tasks that wait for a long command) wants only `python3 tools/stage-long.py $S` with the new `hegemon` in `$S/bin`, `projects_dir` `$S/projects`, the server started with `$S/bin` first in PATH; `TOWER_LONG=1`, `TOWER_SHOTS`, `TOWER_RU=1`. For `testFolder` first say `hegemon task wait` from the room of
+hgm-bb11bb (`HEGEMON_SOCKET`, `HEGEMON_CHAT`, as below). The commands really run, some 25 minutes: end the stage's `hegemon runner` too.
 `TogetherTasks` (several in one session) wants only `tools/stage-together.sh <empty dir> <sim>` running beside it (the app newly installed first, `simctl uninstall` before it: the script ties the simulator, and one tied to an earlier scratch server stays on that), `TOWER_SHOTS=<dir>/shots`;
 `testEnds` last, it ends two of the three. `touch <dir>/stop` ends it. `TOWER_RU=1` for Russian.
 In iPad landscape `ListSearch` fails on its drag (it's over the open chat, not the list). `AllTasks/testAll` wants `stage-tasks.py` alone, nothing

@@ -41,10 +41,11 @@ func lookAll() {
 
 func (r *autoRig) ended(id, how string) {
 	r.t.Helper()
-	waitFor(r.t, id+"'s command is "+how, func() bool {
-		lookAll()
-		return len(longRuns(id)) == 0
-	})
+	for end := time.Now().Add(20 * time.Second); len(longRuns(id)) > 0; time.Sleep(50 * time.Millisecond) { // in a container nobody buries the dead, and the runner waits for them
+		if lookAll(); time.Now().After(end) {
+			r.t.Fatal(id + "'s command isn't " + how)
+		}
+	}
 	var last *LongRun
 	for _, l := range linksWhere(func(l *Link) bool { return l.Kind == linkRun && l.From.Task == id }) {
 		if last == nil || l.Run.No > last.No {

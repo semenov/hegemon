@@ -74,6 +74,10 @@ Also from the user, for what comes later: each project gets a control session (i
 tasks come from), and each task a session of its own; later several at once (worktrees or the like), so a task keeps
 a list of runs, not one session. Projects are mostly one git repository, but a folder may hold several, or none.
 
+## Commands of hours (agreed Dec 25)
+
+~~A task hands a long command to Hegemon, leaves the queue and goes on by itself when it ends.~~ Built Dec 25 (`docs/projects-list.md`, Long commands). Of the ways offered the user picked this one, not tied to the session.
+
 ## Projects that work for one another (agreed Dec 25)
 
 ~~A matter that takes several projects is finished by itself: moved work reports back, a task asks another project's chat, asks for a task there and waits for it.~~ Built Dec 25

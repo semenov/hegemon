@@ -128,7 +128,7 @@
     line into the chat's state (`last`, `wrote`), and sends it only while someone has the chat open: hours of state events
     would push the rest out of the ring. The whole tail is `GET /api/chats/:id/bgoutput?task=`, asked for every 2 s
     by what's on the screen. Agents have steps instead of output.
-  - How the queue of tasks goes by them: `docs/projects-list.md`, "The queue and background work".
+  - How the queue of tasks goes by them: `docs/projects-list.md`, "The queue and background work"; what takes longer than ten minutes, "Long commands" there.
   - `TestAutoBackground`, `TestAutoBehindChat`, `TestLastLine`, `TestHanging`; `BackgroundLive` drives the screens.
   `TestBackgroundTasks` replays a real stream (`testdata/background.jsonl`); `BackgroundStop`
   drives the panel (`TEST_RUNNER_TOWER_CHAT=<a chat with a task running>`).
