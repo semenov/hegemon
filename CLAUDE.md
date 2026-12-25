@@ -28,6 +28,7 @@ changing anything in it**, and search `docs/` when something looks odd: it may b
 - `docs/first-launch.md`: the first launch (this Mac or another computer, voice input, email, agents), "This Mac" in the settings, trying it on a Mac without touching the real server.
 - `docs/control.md`: the server run from the Mac app: its state, restart, the folder for new projects, the log to give to somebody (a new `log.Printf` goes into `log_formats.txt`).
 - `docs/agent-setup.md`: installing an agent and signing in from the app, the card in a chat whose agent can't work, going on after the sign-in, why Claude and Antigravity don't sign in from a phone.
+- `docs/few-projects.md`: the app for somebody with one project and an agent or two: what was wrong, the variants, how to look at it.
 - `docs/devices.md`: the computer's email, tying a phone by QR code or digits, the list of devices, what the relay keeps, its limits.
 - `docs/engines.md`: OpenCode chats (models paid through OpenRouter) and their gate, Codex chats and tasks, trying them without a login, Antigravity (Google: what its terms allow, what it must not be shown), switching to another agent (with the tasks, after a limit), models, compaction, queued messages, background tasks.
 - `docs/parity.md`: what works with which of the four agents, how it was checked, and what can't be; a new feature gets a line there.

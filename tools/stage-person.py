@@ -1,0 +1,64 @@
+"""Hegemon as somebody else has it: few projects, few agents (docs/testing.md).
+Usage: stage-person.py <scratch dir> <case>, its server stopped. Cases:
+  empty  Claude, no projects at all      fresh  Claude, one folder, nothing said yet
+  one    Claude, one project             three  Claude, three unrelated projects
+  two    Claude and Codex, two projects  many   all four, eleven projects
+Makes the state's folders, the projects (git) and a `claude` that sleeps. Start the server with TOWER_AGENTS=staged, <dir>/bin first in PATH."""
+import json, os, shutil, subprocess, sys, time
+S, case = os.path.abspath(sys.argv[1]), sys.argv[2]
+now = int(time.time() * 1000); m = 60000; H = 3600; D = 24 * H
+iso = lambda t: time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(t / 1000))
+for d in ('state/chats', 'state/tasks', 'projects'): shutil.rmtree(f'{S}/{d}', ignore_errors=True) # its keys stay, so the app stays tied
+for d in ('state/chats', 'state/tasks', 'projects', 'bin'): os.makedirs(f'{S}/{d}', exist_ok=True)
+open(f'{S}/bin/claude', 'w').write('#!/bin/sh\nexec sleep 100000\n'); os.chmod(f'{S}/bin/claude', 0o755)
+for f in ('limits', 'codex-limits', 'go-plan', 'antigravity-limits', 'folders'):
+    if os.path.exists(f'{S}/state/{f}.json'): os.remove(f'{S}/state/{f}.json')
+write = lambda name, v: json.dump(v, open(f'{S}/state/{name}.json', 'w'), ensure_ascii=False)
+# The lists of models as the real server has them: nothing private is in these files.
+real = os.path.expanduser('~/Library/Application Support/hegemon/')
+for f in ('models', 'codex-models', 'antigravity-models', 'opencode-levels'):
+    if os.path.exists(real + f + '.json'): shutil.copy(real + f + '.json', S + '/state/')
+
+on = dict(two=('claude', 'codex'), many=('claude', 'codex', 'opencode', 'antigravity')).get(case, ('claude',))
+plans = dict(claude='pro', codex='plus', opencode='go', antigravity='')
+write('agents', {a: dict(id=a, state='ready' if a in on else 'absent', plan=plans[a] if a in on else '', openrouter=a == 'opencode' and a in on) for a in plans})
+win = lambda used, minutes, left, group=None: dict(used=used, minutes=minutes, resets=now // 1000 + left, **(dict(group=group) if group else {}))
+write('limits', dict(status='allowed', unifiedWindows=dict(five_hour=dict(utilization=.38, resetsAt=now // 1000 + 2 * H + 1500), seven_day=dict(utilization=.21, resetsAt=now // 1000 + 3 * D))))
+if 'codex' in on: write('codex-limits', dict(windows=[win(.12, 300, 4 * H), win(.03, 10080, 6 * D)], plan='plus', at=now // 1000))
+if 'opencode' in on: write('go-plan', dict(windows=[win(.02, 300, H), win(.01, 10080, 3 * D), win(.05, 43200, 20 * D)], at=now // 1000))
+if 'antigravity' in on: write('antigravity-limits', dict(windows=[win(.21, 300, 4 * H, 'gemini'), win(.07, 10080, 6 * D, 'gemini'), win(.08, 300, 4 * H, 'others'), win(.04, 10080, 6 * D, 'others')], at=now // 1000))
+write('settings', dict(model='haiku'))
+
+about = {}
+def project(name, desc, said=None, ago=0, tasks=(), model='haiku', model_id='claude-haiku-5-5'):
+    d = f'{S}/projects/{name}'; os.makedirs(d)
+    git = lambda *a: subprocess.run(['git', '-C', d, '-c', 'user.name=t', '-c', 'user.email=t@t', *a], check=True, stdout=subprocess.DEVNULL)
+    git('init', '-q', '-b', 'main'); git('commit', '-q', '--allow-empty', '-m', 'first')
+    about[name] = desc
+    if said is None: return
+    t = now - ago * m; n = len(about); id = f'{n:02}aaaaaa-1111-4222-8333-444444444444'
+    items = [dict(id='u1', kind='user', text=said[0], ts=iso(t - 3 * m), state='sent'), dict(id='a1', kind='text', text=said[1], ts=iso(t), state='done'),
+             dict(id='n1', kind='turn', ts=iso(t), duration_ms=42000)]
+    json.dump(dict(meta=dict(id=id, project=name, title=name, created=iso(now - 9e8), updated=iso(t), started=True, prompt_rev=99, model=model, model_id=model_id,
+                             engine='codex' if model.startswith('cx:') else '', context_tokens=48000, answered_at=t, read_at=now, auto={}), items=items),
+              open(f'{S}/state/chats/{id}.json', 'w'), ensure_ascii=False)
+    for i, (title, status) in enumerate(tasks):
+        key = f't{n}{"abcdefgh"[i]}xyz'; done = dict(done=now - (i + 1) * 40 * m, result='Готово и проверено.') if status == 'done' else {}
+        if status == 'needs_you': done = dict(skipped='Экран готов.\n\nКакой звук поставить?')
+        json.dump(dict(id='T-' + key, key='hgm-' + key, title=title, text=title + '.', auto=status == 'running', go=status == 'running', created=now - 300 * m, project=name,
+                       status='new' if status == 'running' else status, order=i, updated=now - i * m, events=[dict(at=now - 300 * m, kind='added', text='')]) | done,
+                  open(f'{S}/state/tasks/hgm-{key}.json', 'w'), ensure_ascii=False)
+
+shop = ('flower-shop', 'Сайт цветочного магазина: каталог, корзина, доставка')
+said = ('Сделай, чтобы корзина не терялась после обновления страницы, и письмо покупателю после заказа', 'Добавил обе как задачи. Первая уже идёт: корзина будет храниться в браузере, а после входа в аккаунт переедет на сервер.')
+tasks = [('Корзина не теряется при обновлении', 'running'), ('Письмо покупателю после заказа', 'new'), ('Фильтр по цене в каталоге', 'new'), ('Кнопка «Купить» на телефоне', 'done'), ('Новые фото на главной', 'done')]
+if case == 'fresh': project(*shop)
+elif case != 'empty':
+    project(*shop, said, 4, tasks)
+    if case in ('two', 'three', 'many'):
+        project('thesis', 'Диплом: разбор данных опроса и графики', ('Построй графики по третьей главе', 'Готово, четыре графика лежат в figures. На третьем видно, что выборка до 25 лет маленькая.'), 190,
+                [('Подписи к графикам на английском', 'new')], *(('cx:gpt-6-luna', 'gpt-6-luna') if case == 'two' else ()))
+    if case in ('three', 'many'): project('home-lights', 'Свет дома по расписанию')
+    if case == 'many':
+        for i, n in enumerate(('meds', 'garden-planner', 'weather-station', 'home-inventory', 'recipes', 'invoices', 'running-log', 'old-blog')): project(n, 'Ещё один проект', ('Привет', 'Готово, проверил на телефоне.'), 300 + i * 500)
+write('descriptions', {k: dict(text=v, source='manual', updated_at=iso(now)) for k, v in about.items()})
