@@ -99,7 +99,10 @@ var deviceKinds = map[string]bool{"iphone": true, "ipad": true, "mac": true, "an
 // changeDevice saves the first device that change says it changed.
 func changeDevice(change func(*pairedDevice) bool) (bool, error) {
 	defer lockIdentity()()
-	ds := loadDevices()
+	ds, err := readDevices()
+	if err != nil {
+		return false, err
+	}
 	for i := range ds {
 		if change(&ds[i]) {
 			return true, saveDevices(ds)

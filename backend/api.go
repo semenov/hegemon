@@ -848,8 +848,12 @@ func deleteChat(id string, trash bool) (int, any) {
 		}
 	}
 	c.deleted = true
-	c.writeLocked()
-	os.Remove(filepath.Join(chatsDir(), id+".json"))
+	if err := c.writeLocked(); err != nil { // the only one is in chats/
+		c.deleted = false
+		c.mu.Unlock()
+		return 500, errBody("The chat can't be moved to the deleted ones: " + diskTrouble(err))
+	}
+	c.file.remove(chatsDir(), false)
 	c.mu.Unlock()
 	chatsMu.Lock()
 	delete(chats, id)

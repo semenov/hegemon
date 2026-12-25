@@ -39,7 +39,7 @@ An app in a sandbox (the App Store) couldn't: then only the command to copy.
 - **`release.txt` is signed** (Ed25519, `release.txt.sig`), and servers take only what's signed with the key whose public half is in `release.go`. So whoever gets into GitHub or the relay can't put a program on others' computers. The script at the
   first installation can't check that (macOS's openssl doesn't know Ed25519): there it's HTTPS and the sum.
 - **A version that dies at its start is taken back** (`watchNew`): the one before stays beside it as `hegemon.old` for two minutes; if the new one doesn't stay up 20 s in a row within 2 min, the old one is put back and that number is never
-  tried again (`bad-release` in the state folder). What it did to the saved chats meanwhile isn't undone.
+  tried again (`bad-release` in the state folder). What it did to the saved chats meanwhile isn't undone; it writes them so that the old one reads them (`docs/storage.md`).
 - One built from the sources has no number: it doesn't look, and nothing is put over it, also when it was put over a released one.
 
 ## Where the files are

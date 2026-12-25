@@ -129,12 +129,7 @@ func patchSettings(body json.RawMessage) (int, any) {
 		return 400, errBody("No such value for " + w)
 	}
 	data, _ := json.MarshalIndent(s, "", "  ")
-	tmp := settingsPath() + ".new"
-	err := os.WriteFile(tmp, data, 0o600)
-	if err == nil {
-		err = os.Rename(tmp, settingsPath())
-	}
-	if err != nil {
+	if err := writeAside(settingsPath(), data); err != nil {
 		settingsMu.Unlock()
 		return 500, errBody("Couldn't save the settings: " + err.Error())
 	}

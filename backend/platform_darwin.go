@@ -223,6 +223,25 @@ func uninstallService() error {
 	return nil
 }
 
+// stopService ends the server until registerService.
+func stopService() error {
+	exec.Command("launchctl", "bootout", launchdDomain()+"/"+agentLabel).Run()
+	return nil
+}
+
+// sayOnScreen is for when the server can't even start, so no phone can be told. Not from a scratch server.
+func sayOnScreen(text string) {
+	if os.Getenv("TOWER_STATE") != "" {
+		return
+	}
+	note := filepath.Join(stateDir, "said-on-screen") // launchd starts us again every ten seconds
+	if st, err := os.Stat(note); err == nil && time.Since(st.ModTime()) < 6*time.Hour {
+		return
+	}
+	os.WriteFile(note, []byte(text), 0o600)
+	exec.Command("osascript", "-e", "on run a", "-e", `display notification (item 1 of a) with title "Hegemon doesn't start"`, "-e", "end run", text).Run()
+}
+
 func launchdDomain() string { return "gui/" + strconv.Itoa(os.Getuid()) }
 
 // serviceJob is what launchd says of a job: its process (0: none now) and its plist.

@@ -2,7 +2,9 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -96,20 +98,24 @@ func conf() Config {
 	cfgOnce.Do(func() {
 		cfg = Config{ProjectsDir: filepath.Join(homeDir, "Dev"), Relay: defaultRelay, PermissionMode: "auto"}
 		if data, err := os.ReadFile(configPath()); err == nil {
-			json.Unmarshal(data, &cfg)
+			if err := json.Unmarshal(data, &cfg); err != nil {
+				log.Printf("%s can't be read, what it doesn't give is the default: %v", configPath(), err)
+			}
 			if oldRelays[cfg.Relay] {
 				cfg.Relay = defaultRelay
 				var raw map[string]any
 				if json.Unmarshal(data, &raw) == nil {
 					raw["relay"] = defaultRelay
 					data, _ := json.MarshalIndent(raw, "", "  ")
-					os.WriteFile(configPath(), data, 0o644)
+					writeWhole(configPath(), data, 0o644)
 				}
 			}
+		} else if !errors.Is(err, os.ErrNotExist) {
+			log.Printf("the settings file: %v", err)
 		} else {
 			os.MkdirAll(filepath.Dir(configPath()), 0o755)
 			data, _ := json.MarshalIndent(cfg, "", "  ")
-			os.WriteFile(configPath(), data, 0o644)
+			writeWhole(configPath(), data, 0o644)
 		}
 		cfg.ProjectsDir = expandHome(cfg.ProjectsDir)
 		if cfg.SketchesDir == "" {

@@ -10,7 +10,9 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"log"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -119,14 +121,37 @@ func identityPath() string { return filepath.Join(stateDir, "identity.json") }
 func devicesPath() string  { return filepath.Join(stateDir, "devices.json") }
 func pairingPath() string  { return filepath.Join(stateDir, "pairing.json") }
 
-// loadIdentity reads the Mac's keys, creating them on first use.
+func readIdentity(data []byte) *identity {
+	var id identity
+	if json.Unmarshal(data, &id) != nil || len(id.SignKey) != ed25519.PrivateKeySize || len(id.DHKey) != 32 {
+		return nil
+	}
+	return &id
+}
+
+// loadIdentity reads the Mac's keys. It makes new ones only where there's no file: with other keys every device has to be
+// connected again. A damaged file is replaced from the daily copy; without one it's an error, for the user to decide.
 func loadIdentity() (*identity, error) {
 	defer lockIdentity()()
-	var id identity
-	if data, err := os.ReadFile(identityPath()); err == nil {
-		if err := json.Unmarshal(data, &id); err == nil && len(id.SignKey) == ed25519.PrivateKeySize && len(id.DHKey) == 32 {
-			return &id, nil
+	path := identityPath()
+	data, err := os.ReadFile(path)
+	if err == nil {
+		id := readIdentity(data)
+		if id != nil {
+			return id, nil
 		}
+		data, from := mend(path, func(b []byte) bool { return readIdentity(b) != nil })
+		if data == nil {
+			return nil, fmt.Errorf("the keys in %s are damaged, and there's no copy of them. Put a good file there; or remove it, and Hegemon makes new keys, but then every device has to be connected again (docs/storage.md)", path)
+		}
+		tellTrouble("", "The file with this computer's keys was damaged. It's back from the copy of "+from)
+		return readIdentity(data), nil
+	}
+	if !errors.Is(err, os.ErrNotExist) {
+		return nil, fmt.Errorf("the keys can't be read: %w", err)
+	}
+	if ds, _ := readDevices(); len(ds) > 0 {
+		log.Printf("%s is GONE, though devices are connected: making new keys, so they all have to be connected again; the old keys may be in a copy: hegemon backup", path)
 	}
 	_, sk, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
@@ -136,12 +161,13 @@ func loadIdentity() (*identity, error) {
 	if err != nil {
 		return nil, err
 	}
-	id = identity{SignKey: sk, DHKey: dh.Bytes()}
-	data, _ := json.MarshalIndent(id, "", "  ")
+	id := identity{SignKey: sk, DHKey: dh.Bytes()}
+	data, _ = json.MarshalIndent(id, "", "  ")
 	os.MkdirAll(stateDir, 0o755)
-	if err := os.WriteFile(identityPath(), data, 0o600); err != nil {
+	if err := writeAside(path, data); err != nil {
 		return nil, err
 	}
+	syncDir(stateDir)
 	return &id, nil
 }
 
@@ -160,22 +186,53 @@ func deviceID(pub []byte) string {
 	return hex.EncodeToString(sum[:8])
 }
 
+// loadDevices is for who only looks; nobody, when the file can't be read. It's called without lockIdentity too.
 func loadDevices() []pairedDevice {
-	var ds []pairedDevice
-	if data, err := os.ReadFile(devicesPath()); err == nil {
-		json.Unmarshal(data, &ds)
+	ds, err := readDevices()
+	if err != nil {
+		devicesTold.Do(func() { log.Printf("devices: %v", err) })
 	}
 	return ds
+}
+
+var devicesTold sync.Once
+
+// readDevices: whoever writes them back stops at an error, or the devices that couldn't be read would be lost.
+func readDevices() ([]pairedDevice, error) {
+	data, err := os.ReadFile(devicesPath())
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var ds []pairedDevice
+	if err := json.Unmarshal(data, &ds); err != nil {
+		return nil, fmt.Errorf("%s is damaged: %w", devicesPath(), err)
+	}
+	return ds, nil
+}
+
+// mendDevices, at the server's start.
+func mendDevices() {
+	defer lockIdentity()()
+	if _, err := readDevices(); err == nil || errors.Is(err, os.ErrPermission) {
+		return
+	}
+	good := func(b []byte) bool { var ds []pairedDevice; return json.Unmarshal(b, &ds) == nil }
+	if data, from := mend(devicesPath(), good); data != nil {
+		tellTrouble("", "The list of connected devices was damaged. It's back from the copy of "+from+": a device connected after that has to be connected again")
+	}
 }
 
 func saveDevices(ds []pairedDevice) error {
 	sort.Slice(ds, func(i, j int) bool { return ds[i].AddedAt.Before(ds[j].AddedAt) })
 	data, _ := json.MarshalIndent(ds, "", "  ")
-	tmp := devicesPath() + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
-		return err
+	err := writeAside(devicesPath(), data)
+	if err != nil { // not everybody who saves looks
+		log.Printf("devices: NOT SAVED: %v", err)
 	}
-	return os.Rename(tmp, devicesPath())
+	return err
 }
 
 func findDevice(pub []byte) *pairedDevice {
@@ -190,7 +247,10 @@ func findDevice(pub []byte) *pairedDevice {
 
 func addDevice(name, kind string, pub []byte) (pairedDevice, error) {
 	defer lockIdentity()()
-	ds := loadDevices()
+	ds, err := readDevices()
+	if err != nil {
+		return pairedDevice{}, err
+	}
 	for _, d := range ds {
 		if hmac.Equal(d.Key, pub) {
 			return d, nil // tied again: it keeps the name it was given
@@ -228,10 +288,16 @@ func touchDevice(pub []byte, app string, api int) {
 
 func revokeDevice(nameOrID string) (pairedDevice, error) {
 	defer lockIdentity()()
-	ds := loadDevices()
+	ds, err := readDevices()
+	if err != nil {
+		return pairedDevice{}, err
+	}
 	for i, d := range ds {
 		if d.ID == nameOrID || d.Name == nameOrID {
-			return d, saveDevices(append(ds[:i], ds[i+1:]...))
+			if err := saveDevices(append(ds[:i], ds[i+1:]...)); err != nil {
+				return d, err
+			}
+			return d, forgetInBackups(d.ID) // or a copy would let it in again
 		}
 	}
 	return pairedDevice{}, fmt.Errorf("no paired device %q (see `hegemon devices`)", nameOrID)

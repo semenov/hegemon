@@ -22,6 +22,9 @@ func TestMain(m *testing.M) {
 	}
 	realStateDir, stateDir = stateDir, dir
 	agLimitsAfter = time.Hour
+	syncWrites, ownsState = false, true
+	tailsReady.Store(true)
+	checkKept, checkSaved = keptIsChat, diskIsKept // every save in every test (saving_test.go)
 	code := m.Run()
 	os.RemoveAll(dir)
 	os.Exit(code)
@@ -62,6 +65,7 @@ func testChat(t *testing.T, id string) *Chat {
 		if c.saveTimer != nil {
 			c.saveTimer.Stop()
 		}
+		c.file.flush() // one under way ends before the folder is emptied
 	})
 	return c
 }

@@ -52,12 +52,9 @@ func readFolders() map[string]folderState {
 
 func writeFolders() {
 	data, _ := json.MarshalIndent(folders, "", "  ")
-	tmp := foldersPath() + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
+	if err := writeWhole(foldersPath(), data, 0o644); err != nil {
 		log.Printf("folders: %v", err)
-		return
 	}
-	os.Rename(tmp, foldersPath())
 }
 
 func getFolder(key string) folderState {

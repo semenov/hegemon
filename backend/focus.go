@@ -215,6 +215,13 @@ func handleLocal(r localRequest) (string, error) {
 	if r.Cmd == "hello" { // is it up (setup.go)
 		return versionText(), nil
 	}
+	if r.Cmd == "backup" {
+		b, err := backupNow(time.Now().Format("2006-01-02-150405"))
+		if err != nil {
+			return "", err
+		}
+		return "✓ " + b.dir, nil
+	}
 	if r.Cmd == "pair" { // the app on this very computer ties itself: whoever reads this socket is the user already
 		p, err := newPairing(false)
 		return p.Link, err

@@ -97,8 +97,8 @@ func shutdown(why string) {
 			c.saveTimer = nil
 		}
 		c.noteCut()
-		c.writeLocked()
-		c.down = true // what its engine says as it ends isn't the chat's any more
+		c.writeNow(true) // whole, for an older server too
+		c.down = true    // what its engine says as it ends isn't the chat's any more
 		if c.proc != nil {
 			c.proc.stopped = true
 			procs = append(procs, c.proc)

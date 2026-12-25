@@ -628,6 +628,15 @@ func uninstallService() error {
 	return err
 }
 
+// stopService ends the server until registerService.
+func stopService() error {
+	_, err := userctl("stop", unitName)
+	return err
+}
+
+// sayOnScreen: nobody may be at the screen of a server; `hegemon` in the terminal and the log say it.
+func sayOnScreen(string) {}
+
 // ownService is the unit this process is, "" if systemd doesn't run it: what a chat runs is in the same group of
 // processes, but isn't its main one.
 func ownService() string {

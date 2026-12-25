@@ -139,7 +139,7 @@ func writeExtra(path string, x todoExtra) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
-	return os.WriteFile(path, data, 0o600)
+	return writeAside(path, data)
 }
 
 // todoList is the tasks as the app gets them. Caller holds c.mu.

@@ -35,6 +35,7 @@ func focusSetup(t *testing.T) (sent string) {
 			if c.saveTimer != nil {
 				c.saveTimer.Stop()
 			}
+			c.file.flush() // a save under way ends before the folder is emptied
 			c.mu.Unlock()
 		}
 		chatsMu.Lock()

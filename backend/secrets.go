@@ -68,11 +68,7 @@ func (s *secret) save() error {
 	if err := os.MkdirAll(secretsDir(), 0o700); err != nil {
 		return err
 	}
-	tmp := secretPath(s.ID) + ".tmp"
-	if err := os.WriteFile(tmp, mustJSON(s), 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, secretPath(s.ID))
+	return writeAside(secretPath(s.ID), mustJSON(s))
 }
 
 // addSecrets keeps a message's secrets for a folder and returns their IDs.

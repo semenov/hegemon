@@ -59,14 +59,6 @@ func keepAccount(a accountState) {
 	}
 }
 
-// writeAside replaces a file of ours whole; only the user reads it.
-func writeAside(path string, data []byte) error {
-	if err := os.WriteFile(path+".tmp", data, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(path+".tmp", path)
-}
-
 type relayError struct {
 	status int
 	text   string

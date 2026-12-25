@@ -144,11 +144,7 @@ func writeLink(l *Link) {
 	data, _ := json.MarshalIndent(l, "", " ")
 	os.MkdirAll(linksDir(), 0o700)
 	path := filepath.Join(linksDir(), l.ID+".json")
-	err := os.WriteFile(path+".tmp", data, 0o600)
-	if err == nil {
-		err = os.Rename(path+".tmp", path)
-	}
-	if err != nil {
+	if err := writeAside(path, data); err != nil {
 		log.Printf("links: %s: %v", l.ID, err)
 	}
 }

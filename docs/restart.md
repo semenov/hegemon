@@ -29,6 +29,7 @@ starts working by itself once nothing is at work. `backend/update.go`; tests `Te
   - The price: with long work always going, the restart comes later, at the first moment with nothing at work. Nothing is cut off for it.
   - The app says so (`Auto.hold`: what it waits for, until when at most): under Auto in the project's tasks, on a waiting task's page, above
     the open ones in all the tasks. Start goes at once.
+- **A chat that isn't saved** (a full disk) holds the restart too: `docs/storage.md`.
 - **No message is lost**: requests hold `serving` until they're answered. The server stops only when none is under way; one that comes
   in that second is left unanswered, and the app sends it again 2 s later (the gap is 1-2 s). Messages have a `client_id`, so not twice.
 - **launchd refusing the new file** (docs/testing.md, Dec 23): `hegemon revive`, left behind by the old server, registers the job again if

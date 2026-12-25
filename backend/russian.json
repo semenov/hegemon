@@ -309,5 +309,15 @@
  "Too many letters for now. Try again in a while": "Слишком много писем подряд. Попробуйте позже",
  "Hegemon's server can't send letters yet": "Сервер Hegemon пока не умеет слать письма",
  "The letter wasn't sent. Check the address and try again": "Письмо не отправилось. Проверьте адрес и попробуйте снова",
- "Hegemon's server can't be reached: *": "Нет связи с сервером Hegemon: *"
+ "Hegemon's server can't be reached: *": "Нет связи с сервером Hegemon: *",
+ "This chat is saved again": "Этот чат снова сохраняется",
+ "This chat isn't being saved: *. It goes on being tried; until it works, a restart would lose what is new here": "Этот чат не сохраняется: *. Попытки продолжаются; пока не выйдет, перезапуск сотрёт то, что здесь нового",
+ "no room is left on the disk": "диск заполнен",
+ "its folder can't be written to": "в его папку нельзя записать",
+ "The chat can't be moved to the deleted ones: *": "Чат не получается перенести в удалённые: *",
+ "Saved chats that can't be read: *. Their files are kept, and the log says which": "Сохранённых чатов, которые не читаются: *. Их файлы на месте, а какие это, написано в журнале",
+ "This chat's file was damaged. It's back from the copy of *: what came after that may be missing": "Файл этого чата был повреждён. Чат восстановлен из копии от *: того, что было позже, может не хватать",
+ "The file with this computer's keys was damaged. It's back from the copy of *": "Файл с ключами этого компьютера был повреждён. Он восстановлен из копии от *",
+ "The list of connected devices was damaged. It's back from the copy of *: a device connected after that has to be connected again": "Список подключённых устройств был повреждён. Он восстановлен из копии от *: устройство, подключённое позже, нужно подключить заново",
+ "The daily copy of the chats on this computer hasn't worked for days: *": "Ежедневная копия чатов на этом компьютере не делается уже несколько дней: *"
 }

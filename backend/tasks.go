@@ -145,12 +145,19 @@ func loadTasks() {
 	for _, f := range files {
 		data, err := os.ReadFile(f)
 		if err != nil {
+			log.Printf("tasks: %v", err)
 			continue
 		}
 		var t storedTask
-		if err := json.Unmarshal(data, &t); err != nil || t.ID == "" || t.Key == "" {
-			log.Printf("tasks: %s: %v", filepath.Base(f), err)
-			continue
+		good := func(b []byte) bool {
+			t = storedTask{}
+			return json.Unmarshal(b, &t) == nil && t.ID != "" && t.Key != ""
+		}
+		if !good(data) {
+			if data, _ = mend(f, good); data == nil {
+				log.Printf("tasks: %s can't be read, and stays where it is", filepath.Base(f))
+				continue
+			}
 		}
 		taskStore.byID[t.ID] = &t
 		cmp := t
@@ -258,12 +265,7 @@ func writeTask(s *storedTask, now int64) {
 	s.Updated = now
 	data, _ := json.MarshalIndent(s, "", " ")
 	os.MkdirAll(tasksDir(), 0o700)
-	tmp := taskFile(s.Key) + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
-		log.Printf("tasks: %s: %v", s.Key, err)
-		return
-	}
-	if err := os.Rename(tmp, taskFile(s.Key)); err != nil {
+	if err := writeAside(taskFile(s.Key), data); err != nil {
 		log.Printf("tasks: %s: %v", s.Key, err)
 		return
 	}

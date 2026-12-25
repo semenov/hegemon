@@ -1,7 +1,7 @@
 package main
 
 import (
-	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -33,16 +33,11 @@ func loadRoom(id string) *Chat {
 	if r := rooms[id]; r != nil || id == "" || safeName(id) != id {
 		return r
 	}
-	data, err := os.ReadFile(filepath.Join(roomsDir(), id+".json"))
-	if err != nil {
-		return nil
-	}
-	var saved struct {
-		Meta  ChatMeta `json:"meta"`
-		Items []*Item  `json:"items"`
-	}
-	if err := json.Unmarshal(data, &saved); err != nil || saved.Meta.ID != id {
-		log.Printf("room %s: %v", id, err)
+	saved, err := readChat(filepath.Join(roomsDir(), id+".json"))
+	if err != nil || saved.Meta.ID != id {
+		if !errors.Is(err, os.ErrNotExist) {
+			log.Printf("room %s: %v", id, err)
+		}
 		return nil
 	}
 	r := newChat(saved.Meta)
@@ -137,8 +132,10 @@ func (c *Chat) dropRoom(id string) {
 		r.mu.Lock()
 		r.deleted = true // a save still waiting writes nothing
 		r.mu.Unlock()
+	} else {
+		r = &Chat{file: chatFile{id: id}}
 	}
-	os.Remove(filepath.Join(roomsDir(), id+".json"))
+	r.file.remove(roomsDir(), true)
 }
 
 // moveRooms follows the project's folder. Caller holds c.mu.

@@ -117,6 +117,8 @@ func atWork() []work {
 			add(kind, "%s", name)
 		case c.busyInBackground():
 			add(kind, "%s, in the background: %s", name, c.state.Background[0].name())
+		case c.saveFails != nil:
+			add(workSoon, "%s: it isn't saved yet", name) // a restart would lose it
 		case c.proc != nil && now.Sub(c.lastUse) < autoQuiet:
 			add(workSoon, "%s, just now", name) // it may go on by itself
 		default:

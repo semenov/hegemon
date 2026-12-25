@@ -232,10 +232,11 @@ type Chat struct {
 	oc           ocOwn                // OpenCode: where its session is open (opencode_tasks.go)
 	cx           cxChat               // Codex: what the chat's thread has going (codex.go)
 	ag           agChat               // Antigravity: the same of its session (antigravity.go)
-	lastSaved    time.Time
+	file         chatFile             // saving.go
 	saveTimer    *time.Timer
-	down         bool // the server stops, and it's saved for the last time
-	deleted      bool // moved to chats/deleted; saves go there
+	saveFails    *saveTrouble // the disk doesn't take it
+	down         bool         // the server stops, and it's saved for the last time
+	deleted      bool         // moved to chats/deleted; saves go there
 	lastUse      time.Time
 	nextLocal    int
 	// compacting by itself (autocompact.go)
@@ -264,6 +265,7 @@ func deletedDir() string { return filepath.Join(chatsDir(), "deleted") }
 // until a message is sent.
 func loadChats() {
 	readChats()
+	foldTails()
 	migrateFolderState()
 	backfillCompacts()
 	backfillFresh()
@@ -279,18 +281,12 @@ func readChats() {
 	loadLimits()
 	os.MkdirAll(chatsDir(), 0o755)
 	files, _ := filepath.Glob(filepath.Join(chatsDir(), "*.json"))
+	var unread []string
 	for _, f := range files {
-		data, err := os.ReadFile(f)
+		saved, err := readChat(f)
 		if err != nil {
-			continue
-		}
-		var saved struct {
-			Meta  ChatMeta `json:"meta"`
-			Items []*Item  `json:"items"`
-			Todos []Todo   `json:"todos"`
-			Done  []Todo   `json:"done_todos"`
-		}
-		if json.Unmarshal(data, &saved) != nil || saved.Meta.ID == "" {
+			log.Printf("chat %s can't be read, and stays where it is: %v", f, err)
+			unread = append(unread, f)
 			continue
 		}
 		c := newChat(saved.Meta)
@@ -305,6 +301,9 @@ func readChats() {
 		chatsMu.Lock()
 		chats[c.meta.ID] = c
 		chatsMu.Unlock()
+	}
+	if ownsState && len(unread) > 0 {
+		tellTrouble("", fmt.Sprintf("Saved chats that can't be read: %d. Their files are kept, and the log says which", len(unread)))
 	}
 	// Chats saved before Tower kept the context: read it from Claude's transcript, and the
 	// window from another chat on the same model.
@@ -428,7 +427,7 @@ func newChat(meta ChatMeta) *Chat {
 		meta.Auto = &a
 	}
 	return &Chat{
-		meta: meta, index: map[string]int{}, subs: map[*subscriber]struct{}{},
+		meta: meta, file: chatFile{id: meta.ID}, index: map[string]int{}, subs: map[*subscriber]struct{}{},
 		streamed: map[string]bool{}, tools: map[string]string{}, asks: map[string]string{}, bgItems: map[string]string{}, bgOut: map[string]string{}, bgForeground: map[string]bool{}, ocInbox: map[string]string{},
 		ocForms: map[string][]ocField{},
 		state:   ChatState{Status: "idle", Since: time.Now()}, lastUse: time.Now(),
@@ -640,44 +639,6 @@ func (c *Chat) newID(prefix string) string {
 }
 
 func (c *Chat) busy() bool { return c.state.Status != "idle" }
-
-// ---- saving ----
-
-func (c *Chat) scheduleSave() {
-	if c.saveTimer != nil {
-		return
-	}
-	c.saveTimer = time.AfterFunc(time.Second, func() {
-		c.mu.Lock()
-		c.saveTimer = nil
-		c.writeLocked()
-		c.mu.Unlock()
-	})
-}
-
-// writeLocked saves the chat where it belongs: chats/, or chats/deleted/ once deleted; a task's
-// conversation in rooms/ (none once it's deleted).
-func (c *Chat) writeLocked() {
-	if c.down {
-		return
-	}
-	data, _ := json.Marshal(map[string]any{"meta": c.meta, "items": c.items}) // tasks: tasks.go
-	dir := chatsDir()
-	if c.isRoom() {
-		if c.deleted {
-			return
-		}
-		dir = roomsDir()
-		os.MkdirAll(dir, 0o700)
-	} else if c.deleted {
-		dir = deletedDir()
-		os.MkdirAll(dir, 0o755)
-	}
-	tmp := filepath.Join(dir, c.meta.ID+".json.tmp")
-	if os.WriteFile(tmp, data, 0o600) == nil {
-		os.Rename(tmp, filepath.Join(dir, c.meta.ID+".json"))
-	}
-}
 
 func (c *Chat) summary() Summary {
 	s := Summary{ChatMeta: c.metaForApp(), Status: c.state.Status, Activity: c.state.Activity, ActivityRu: c.state.ActivityRu, Running: c.proc != nil}

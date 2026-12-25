@@ -85,8 +85,10 @@ func main() {
 		guardHook(os.Stdin, os.Stdout)
 	case "push-test":
 		err = pushTest(strings.Join(os.Args[2:], " "))
+	case "backup":
+		err = cmdBackup(os.Args[2:])
 	case "chats":
-		loadChats()
+		readChats() // writes nothing: the server may be at work
 		for _, s := range summaries() {
 			fmt.Printf("%s  %-20s %s\n", s.ID[:8], s.Project, s.Title)
 		}
@@ -102,6 +104,7 @@ func main() {
   hegemon pair       show a code to connect a phone or another device
   hegemon devices    list them; hegemon devices revoke <name>, rename <name> <new name>
   hegemon chats      list chats
+  hegemon backup     the daily copies of the chats, tasks and keys; make one now, take something back
   hegemon describe   describe projects for the picker (those without one, or the named ones)
   hegemon dictations how much was dictated and what it cost, by day; hegemon dictations <days>
   hegemon secret     secrets from the phone, for commands: list, name, run, write, rm
@@ -125,9 +128,13 @@ func main() {
 func serve() {
 	c := conf()
 	os.MkdirAll(stateDir, 0o755)
+	ownsState = true
 	if _, err := loadIdentity(); err != nil {
+		sayOnScreen(err.Error())
 		log.Fatal(err)
 	}
+	mendDevices()
+	copyBeforeTails()
 	loadChats()
 	if onCheap() {
 		log.Printf("not the real server: where no model is named, a cheap one (cheap.go; TOWER_MODELS=app for the app's own)")
@@ -140,6 +147,7 @@ func serve() {
 	go reapIdle()
 	go watchBalance()
 	go watchTraffic()
+	go backupLoop()
 	go watchDevices()
 	go describeLoop()
 	go autoLoop()
