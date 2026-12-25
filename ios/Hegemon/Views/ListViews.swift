@@ -240,7 +240,7 @@ enum ListEntry: Identifiable {
         case .project(let p): p.archived == true
         }
     }
-    /// When it last spoke; a project without a chat, when its files last changed.
+    /// When it last spoke or a task of its began, asked or ended; a project without a chat, when its files last changed.
     /// One connected just now (`hegemon add`) is wanted at hand before its first message too.
     var lastChat: Date? {
         switch self {
@@ -248,8 +248,8 @@ enum ListEntry: Identifiable {
         case .project(let p): p.since
         }
     }
-    /// What the list is sorted by, the time the row shows: a chat's last message (the folder's
-    /// changes counted too, and a chat from last week sat above today's; the user asked), and
+    /// What the list is sorted by, the time the row shows: a chat's last message or its tasks' last
+    /// event, as the server has it (`Chat.place`; the folder's changes counted too, and a chat from last week sat above today's; the user asked), and
     /// for a project without a chat its files.
     var active: Date {
         switch self {
@@ -302,7 +302,7 @@ struct About: Identifiable {
 }
 
 /// The main list (the user asked, Dec 8): every folder, with a chat or not. Recent are the
-/// pinned and those that spoke in the last 14 days; the rest under "All projects", folded;
+/// pinned and those with something new in the last 14 days; the rest under "All projects", folded;
 /// archived ones under "Archived" (out of Recent too). Search covers all of them.
 struct ChatListView: View {
     @Environment(AppStore.self) private var store

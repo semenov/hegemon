@@ -707,6 +707,7 @@ func (c *Chat) summary() Summary {
 	s.Unread = c.state.Status == "idle" && c.meta.AnsweredAt > c.meta.ReadAt
 	s.Background = len(c.state.Background)
 	s.Todos = len(c.todos)
+	s.Updated = c.place()
 	for _, t := range c.todos {
 		if t.Skipped != "" {
 			s.NeedYou++

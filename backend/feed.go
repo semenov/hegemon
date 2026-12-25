@@ -137,7 +137,7 @@ func feedOf(t *storedTask, p shownProject) []feedRow {
 }
 
 // askedAgent: the question at i went to the task this one is done for (relayTask), not to the user.
-func (t *storedTask) askedAgent(i int) bool {
+func (t *Todo) askedAgent(i int) bool {
 	for _, e := range t.Events[i+1:] {
 		switch e.Kind {
 		case evPassed, evAsked: // the agent answered; or couldn't, and the user was asked
@@ -221,4 +221,38 @@ func feedLatest() *feedRow {
 		best.Text = ""
 	}
 	return best
+}
+
+// place is when the project last had something for the user, what the app's list goes by and shows (the user, Dec 25:
+// the work goes by tasks, and a project at work sank): the chat's last message, or a task that began, needs the user
+// or ended. Not the steps, else the rows would jump under the finger; nor the turn that hears of it, till it has
+// said something (keepsPlace). Caller holds c.mu.
+func (c *Chat) place() time.Time {
+	at := c.meta.Updated
+	if !c.newsUpdated.IsZero() && (c.saying || len(c.meta.Telling) > 0) {
+		at = c.newsUpdated
+	}
+	for _, list := range [][]Todo{c.todos, c.doneTodos} {
+		for i := range list {
+			if ms := list[i].moved(); ms > at.UnixMilli() {
+				at = time.UnixMilli(ms)
+			}
+		}
+	}
+	return at
+}
+
+// moved is when the task last moved its project up the list, unix ms; 0 if it never did.
+func (t *Todo) moved() int64 {
+	for i := len(t.Events) - 1; i >= 0; i-- {
+		switch t.Events[i].Kind {
+		case evStarted, evFailed, evDone:
+			return t.Events[i].At
+		case evAsked:
+			if !t.askedAgent(i) {
+				return t.Events[i].At
+			}
+		}
+	}
+	return 0
 }

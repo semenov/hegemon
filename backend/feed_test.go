@@ -147,3 +147,57 @@ func TestFeedProjects(t *testing.T) {
 		t.Fatalf("%+v", rows)
 	}
 }
+
+// What moves a project up the list, and what doesn't.
+func TestPlaceInList(t *testing.T) {
+	emptyState(t)
+	c := testChat(t, "place")
+	base := time.UnixMilli(100 * minute)
+	ev := func(min int64, kind string) TaskEvent { return TaskEvent{At: min * minute, Kind: kind, Text: "x"} }
+	for i, x := range []struct {
+		want   int64 // minutes
+		change func(*Todo)
+		events []TaskEvent
+	}{
+		{100, nil, nil},
+		{100, nil, []TaskEvent{ev(50, evStarted), ev(60, evDone)}}, // the chat spoke later
+		{100, nil, []TaskEvent{ev(200, evAdded)}},
+		{201, nil, []TaskEvent{ev(200, evAdded), ev(201, evStarted), ev(210, evStep), ev(220, evHeard), ev(230, evWaits)}},
+		{230, nil, []TaskEvent{ev(201, evStarted), ev(230, evAsked), ev(240, evSaid)}},
+		{230, nil, []TaskEvent{ev(201, evStarted), ev(230, evFailed)}},
+		{230, nil, []TaskEvent{ev(201, evStarted), ev(220, evMerged), ev(230, evDone)}},
+		{201, nil, []TaskEvent{ev(201, evStarted), ev(230, evAsked), ev(240, evPassed)}}, // an agent was asked
+		{201, func(t *Todo) { t.Relay = "l" }, []TaskEvent{ev(201, evStarted), ev(230, evAsked)}},
+	} {
+		todo := Todo{ID: "T-place", Key: "hgm-place2", Events: x.events}
+		if x.change != nil {
+			x.change(&todo)
+		}
+		for _, done := range []bool{false, true} {
+			c.mu.Lock()
+			c.meta.Updated, c.meta.ReadAt, c.meta.AnsweredAt = base, 2, 1
+			c.todos, c.doneTodos = []Todo{todo}, nil
+			if done {
+				c.todos, c.doneTodos = nil, []Todo{todo}
+			}
+			s := c.summary()
+			if got := s.Updated.UnixMilli() / minute; got != x.want || s.Unread || !c.meta.Updated.Equal(base) {
+				t.Errorf("%d: %d, want %d; unread %v", i, got, x.want, s.Unread)
+			}
+			c.mu.Unlock()
+		}
+	}
+	// The turn that hears of the tasks: the place is what it was, till the turn has ended with a word.
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.todos, c.doneTodos = nil, nil
+	c.newsUpdated, c.meta.Updated, c.saying = base, base.Add(time.Hour), true
+	if got := c.summary().Updated; !got.Equal(base) {
+		t.Errorf("moved while the chat was told: %v", got)
+	}
+	c.saying = false
+	c.keepsPlace(&Item{Kind: "turn", State: "done"})
+	if got := c.summary().Updated; !got.Equal(base.Add(time.Hour)) {
+		t.Errorf("it spoke: %v", got)
+	}
+}

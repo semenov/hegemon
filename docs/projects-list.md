@@ -48,12 +48,16 @@
   [project...]` does it now. Folders with only dotfiles show "Empty project".
 - The list (the user asked, Dec 8: chats piled up, projects without a chat had no place but a
   picker): every folder, with a chat or not (`ListEntry`: a chat, or a `ProjectRow` with its
-  description). Recent: the pinned (on top) and those whose chat spoke in the last 14 days;
+  description). Recent: the pinned (on top) and those where the chat spoke or a task moved in the last 14 days;
   the rest under "All projects · N", folded (`showAllProjects`); archived ones under
   "Archived · N" (archiving unpins: out of Recent too, the user asked). Sorted by the time the row
-  shows (`ListEntry.active`): a chat's last message, not its folder's changes (they put a chat
+  shows (`ListEntry.active`), not by its folder's changes (they put a chat
   from 12 Dec above today's; the user asked, Dec 20); only a project without a chat goes by its
-  files. The times are redrawn every minute (`RowTime`). Search in the list
+  files. That time is the summary's `updated`, which the server works out (`Chat.place`, `backend/feed.go`; hgm-8ubbav, Dec 25: the work goes by
+  tasks now, and a project at work stood at the bottom with "11h"): the chat's last message or, if later, a task that began, needs the user, failed
+  or was done. Not a task's steps, adding one, nor a question that went to another agent: the rows would jump under the finger. It's read out of the tasks'
+  `events`, so the past counted at once, and deleting a task takes its part away. `meta.Updated` stays the chat's own. While the manager is told
+  the news the row stays where the event put it, and moves again only if the chat has said something. "Recent" goes by the same time; unread doesn't. `TestPlaceInList`. The times are redrawn every minute (`RowTime`). Search in the list
   ranks (`ListEntry.rank`): name starts with it, a word of the name does, the name has it, a
   word of the description, a word of the last message (only at a word's start: "ho" found
   "iPhone" everywhere); "New project <name>" last (`SearchOrder` checks it), for a new project with a name of the user's. New

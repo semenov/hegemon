@@ -136,7 +136,11 @@ func TestNewsSilent(t *testing.T) {
 	if left != n || last.State != "quiet" { // the message has made way for the turn
 		t.Fatalf("%d items, %d before: %+v", left, n, last)
 	}
-	if now := r.summary(); now.Unread || !now.Updated.Equal(was.Updated) || r.pushed() != "" {
+	r.c.mu.Lock()
+	began, own := r.c.todos[0].moved(), r.c.meta.Updated
+	r.c.mu.Unlock()
+	// The task's beginning has moved the project, not the turn that heard of it.
+	if now := r.summary(); now.Unread || !own.Equal(was.Updated) || began == 0 || now.Updated.UnixMilli() != began || r.pushed() != "" {
 		t.Fatalf("%+v %s", now, r.pushed())
 	}
 	time.Sleep(3 * newsSettle)
