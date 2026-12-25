@@ -194,6 +194,8 @@ struct TaskMeta: View {
         if let d = task.done.map({ Date(timeIntervalSince1970: $0 / 1000) }) ?? task.date { parts.append(d.short) }
         if task.status == .new, let who = Engine(by: task.by)?.name {
             parts.append(tr("by \(who)", "от \(who)"))
+        } else if task.status == .new, task.by == "script" {
+            parts.append(tr("from a program", "от программы"))
         }
         return parts.joined(separator: " · ")
     }
@@ -419,6 +421,7 @@ struct TaskHistory: View {
             let words = e.kind == "answered" ? e.text ?? "" : MD.plain(["merged", "failed", "joined", "heard"].contains(e.kind) ? ServerText.show(e.text ?? "") : e.text ?? "")
             let there = tr("“\(e.who ?? "")”", "«\(e.who ?? "")»")
             let (s, c): (String, Color) = switch e.kind {
+            case "added" where e.text == "script": (tr("Sent by the program \(there)", "Прислала программа \(there)"), Theme.muted) // backend/send.go
             case "added" where e.who != nil: (tr("Asked for by a task of \(there)", "Попросила задача из \(there)"), Theme.muted)
             case "added": (Engine(by: e.text).map { tr("Added by \($0.name)", "Добавил \($0.name)") } ?? (e.text == "talk" ? tr("From the conversation", "Из разговора")
                              : e.text == "chat" ? tr("From the chat", "Из чата") : tr("You added it", "Вы добавили")), Theme.muted)

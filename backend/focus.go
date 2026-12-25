@@ -74,7 +74,7 @@ const maxTask = 64 << 10
 // ---- the commands' side ----
 
 type localRequest struct {
-	Cmd   string `json:"cmd"` // projects | models | handoff | task | parallel | pair
+	Cmd   string `json:"cmd"` // projects | models | handoff | task | parallel | pair | send
 	Chat  string `json:"chat"`
 	To    string `json:"to,omitempty"`
 	New   bool   `json:"new,omitempty"` // a project to make, named To, or after the task
@@ -92,12 +92,17 @@ type localRequest struct {
 	AsChat bool   `json:"as_chat,omitempty"` // task model: the chat's own again
 	Agreed string `json:"agreed,omitempty"`  // task add: what the user said yes to for the whole matter
 
+	From string `json:"from,omitempty"` // send: what the program calls itself
+	ID   string `json:"id,omitempty"`   // send: of the request, asked again when no answer came
+
+	sender       string // task add by a program (send.go)
 	need, needBy string // task add for another project's task: the link, and that project's name (links_say.go)
 }
 
 type localReply struct {
 	Out   string `json:"out,omitempty"`
 	Error string `json:"error,omitempty"`
+	Later bool   `json:"later,omitempty"` // send: worth trying again
 }
 
 // socketPath: a socket's path can't be over 104 bytes, a test server's state folder may be.
@@ -205,6 +210,7 @@ func answerLocal(r localRequest) (a localReply) {
 	out, err := handleLocal(r)
 	if a.Out = out; err != nil {
 		a.Error = err.Error()
+		a.Later = errors.As(err, new(tryLater))
 	}
 	return a
 }
@@ -225,6 +231,9 @@ func handleLocal(r localRequest) (string, error) {
 			return "", err
 		}
 		return "✓ " + b.dir, nil
+	}
+	if r.Cmd == "send" { // no chat's: a program's (send.go)
+		return sendCommand(r)
 	}
 	c := getChat(r.Chat)
 	if c == nil {
@@ -391,7 +400,7 @@ func (c *Chat) turnOver(turn *Item, stopped bool) {
 	}
 	by := c.turnBy(turn)
 	c.keepsPlace(turn)
-	if by == "tasks" && turn.Error == "" && !c.asksUser() { // the task's own notification was there already (manager.go)
+	if by == "tasks" && turn.Error == "" && !c.asksUser() && !c.ofProgram(turn) { // the task's own notification was there already (manager.go)
 		stopped = true
 	}
 	if !stopped && turn.State != "quiet" && by != "ask" { // another project's task asked, not the user

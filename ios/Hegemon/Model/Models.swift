@@ -349,7 +349,7 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
     /// What came of it, and when (unix ms).
     var result: String?
     var done: Double?
-    /// "claude", "codex", "opencode" or "antigravity": it found this on the way; "chat": the user asked for it there.
+    /// "claude", "codex", "opencode" or "antigravity": it found this on the way; "chat": the user asked for it there; "script": a program sent it.
     var by: String?
     /// A conversation of the user's own, kept for the question it ended with.
     var talk: Bool?

@@ -91,7 +91,7 @@ type Todo struct {
 	Waits      string    `json:"waits,omitempty"`       // it continues this one, which is blocked
 	Result     string    `json:"result,omitempty"`      // what came of it
 	Done       int64     `json:"done,omitempty"`        // when (unix ms); it's in doneTodos then
-	By         string    `json:"by,omitempty"`          // "claude", "codex": found on the way; "chat": asked for in the chat
+	By         string    `json:"by,omitempty"`          // "claude", "codex": found on the way; "chat": asked for in the chat; "script": sent by a program (send.go)
 	Talk       bool      `json:"talk,omitempty"`        // before rooms: a conversation kept for its question
 	Reopened   bool      `json:"reopened,omitempty"`    // the user had more to say after it was done
 

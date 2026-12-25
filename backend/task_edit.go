@@ -62,7 +62,10 @@ func (c *Chat) taskNotes() []string {
 		out = append(out, focusNote(modelsPrompt))
 	}
 	if c.tellManager() {
-		out = append(out, focusNote(managerPrompt))
+		out = append(out, focusNote(managerPrompt+"\n\n"+sendPrompt))
+	}
+	if c.tellSend() {
+		out = append(out, focusNote(sendPrompt))
 	}
 	return out
 }
@@ -107,6 +110,9 @@ func showTaskBy(t *Todo, by string) string {
 			names = append(names, f.Name)
 		}
 		fmt.Fprintf(&b, "Attached: %d pictures, %d files %s, %d secrets\n", t.Pictures, len(t.Files), strings.Join(names, ", "), t.Secrets)
+	}
+	if s := t.sender(); s != "" {
+		b.WriteString("Sent by the program " + s + ", not by the user\n")
 	}
 	b.WriteString("Its text:\n\n" + t.Text)
 	for _, x := range [][2]string{{"The user's answer, not passed on yet", t.answerWords()}, {"What it needs", t.Skipped}, {"What came of it", t.Result}} {

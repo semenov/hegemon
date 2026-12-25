@@ -21,12 +21,12 @@ func newLinkRig(t *testing.T) *linkRig {
 	os.MkdirAll(cfg.ProjectsDir+"/three", 0o755)
 	r.site, r.home = r.c, addChat("bbbbbbbb-2222-4333-8444-555555555555", "two")
 	r.heg = addChat("cccccccc-2222-4333-8444-555555555555", "three")
-	onNotify = func(n pushNote) {
+	onNotify.Store(new(func(n pushNote) {
 		r.mu.Lock()
 		r.pushes = append(r.pushes, n.Title)
 		r.mu.Unlock()
-	}
-	t.Cleanup(func() { onNotify = nil })
+	}))
+	t.Cleanup(func() { onNotify.Store(nil) })
 	return r
 }
 

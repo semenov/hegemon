@@ -20,14 +20,15 @@ func newNewsRig(t *testing.T) *newsRig {
 	settle, stuck := newsSettle, newsStuck
 	newsSettle, newsStuck = 60*time.Millisecond, 50*time.Millisecond
 	userAt.Store(0)
-	onNotify = func(n pushNote) {
+	onNotify.Store(new(func(n pushNote) {
 		r.mu.Lock()
 		r.pushes = append(r.pushes, n.Title+": "+n.Body)
 		r.mu.Unlock()
-	}
+	}))
 	t.Cleanup(func() {
 		serving.Lock() // a step under way reads them
-		newsSettle, newsStuck, onNotify = settle, stuck, nil
+		newsSettle, newsStuck = settle, stuck
+		onNotify.Store(nil)
 		serving.Unlock()
 	})
 	r.c.mu.Lock()
@@ -448,8 +449,8 @@ func TestManagerTold(t *testing.T) {
 }
 
 func TestNewsRussian(t *testing.T) {
-	for _, what := range []string{newsAdded, newsStarted, newsGoesOn, newsAnswered, newsJoined, newsLeft, newsDone, newsAsks, newsFailed, newsStopped, newsWaits, newsOthers, newsHeld, newsLetGo, newsHalted, newsLimit} {
-		for _, s := range []string{TaskNews{What: what}.label(), TaskNews{What: what}.listWord()} {
+	for _, what := range []string{newsAdded, newsStarted, newsGoesOn, newsAnswered, newsJoined, newsLeft, newsDone, newsAsks, newsFailed, newsStopped, newsWaits, newsOthers, newsHeld, newsLetGo, newsHalted, newsLimit, newsSaid, newsRefused} {
+		for _, s := range []string{TaskNews{What: what, By: "Xx7"}.label(), TaskNews{What: what}.listWord(), "Messages from programs", "Tasks and messages", "Too many messages: not all are taken"} {
 			if russian(s) == s {
 				t.Errorf("no Russian for %q", s)
 			}

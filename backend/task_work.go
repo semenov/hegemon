@@ -426,7 +426,7 @@ func (c *Chat) claudeAdds(req localRequest, by string) (string, error) {
 		}
 	}
 	t.event(evAdded, by)
-	t.Events[0].Who = req.needBy
+	t.Events[0].Who = cmp.Or(req.needBy, req.sender)
 	if t.Agreed != "" {
 		t.event(evAgreed, t.Agreed)
 	}
@@ -452,8 +452,19 @@ func (c *Chat) claudeAdds(req localRequest, by string) (string, error) {
 		by := "found and added by the session of another task"
 		if req.needBy != "" {
 			by = "asked for by a task of the project " + req.needBy
+		} else if req.sender != "" {
+			by = fmt.Sprintf("sent by the program %q, not by the user", req.sender)
 		}
 		c.tell(newsAdded, t, by+". Its text: "+clip(t.Text, 1500))
+		if req.sender != "" {
+			when := ". It starts by itself in its turn."
+			if req.Hold {
+				when = ". It waits for the user to start it."
+			} else if c.auto().Paused {
+				when = ". The tasks there are on hold now: it starts once the user lets them go."
+			}
+			return "Added to the tasks of " + c.name() + " as " + t.Key + when, nil
+		}
 		return "Added to the task list as " + t.Key + ". Go on with your own work." + hint, nil
 	}
 	go c.autoStep()

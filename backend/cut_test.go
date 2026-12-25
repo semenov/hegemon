@@ -334,7 +334,13 @@ func (r *autoRig) agentRestarts(sent, model string, asks bool) {
 	r.c.saveTasks()
 	r.c.mu.Unlock()
 	go r.c.autoStep()
-	wait("the task", func() bool { x := r.at(); return x != r.c && x.meta.Started && r.busy() && says(x, "Task begun.") })
+	wait("the task", func() bool {
+		x := r.at()
+		x.mu.Lock()
+		started := x.meta.Started
+		x.mu.Unlock()
+		return x != r.c && started && r.busy() && says(x, "Task begun.")
+	})
 	was = len(readAll(sent))
 	r.restart()
 	r.quiet()

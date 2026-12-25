@@ -7,6 +7,7 @@ import (
 	"log"
 	"os"
 	"os/exec"
+	"os/user"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -48,11 +49,22 @@ const defaultRelay = "wss://hegemon.semenov.ai"
 var oldRelays = map[string]bool{"wss://hangar.semenov.ai": true, "wss://tower.semenov.ai": true}
 
 var (
-	homeDir, _ = os.UserHomeDir()
-	stateDir   = envOr("TOWER_STATE", ownState())
-	cfgOnce    sync.Once
-	cfg        Config
+	homeDir  = home()
+	stateDir = envOr("TOWER_STATE", ownState())
+	cfgOnce  sync.Once
+	cfg      Config
 )
+
+// home is also known where $HOME isn't set, as in a systemd unit.
+func home() string {
+	dir, err := os.UserHomeDir()
+	if err != nil {
+		if u, err := user.Current(); err == nil {
+			return u.HomeDir
+		}
+	}
+	return dir
+}
 
 func configPath() string {
 	if p := os.Getenv("TOWER_CONFIG"); p != "" {

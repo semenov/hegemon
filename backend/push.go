@@ -17,6 +17,7 @@ import (
 	"os"
 	"regexp"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"golang.org/x/crypto/chacha20poly1305"
@@ -149,12 +150,12 @@ func (n pushNote) in(lang string) pushNote {
 	return n
 }
 
-var onNotify func(pushNote) // the live comparison of agents looks at what would be sent (parity_live_test.go)
+var onNotify atomic.Pointer[func(pushNote)] // the live comparison of agents looks at what would be sent (parity_live_test.go)
 
 // notify sends to every phone with a token, in the background.
 func notify(n pushNote) {
-	if onNotify != nil {
-		onNotify(n)
+	if f := onNotify.Load(); f != nil {
+		(*f)(n)
 	}
 	for _, d := range loadDevices() {
 		if d.PushToken != "" {

@@ -7,8 +7,8 @@ import "testing"
 func TestStoppedNotified(t *testing.T) {
 	emptyState(t)
 	var got []pushNote
-	onNotify = func(n pushNote) { got = append(got, n) }
-	t.Cleanup(func() { onNotify = nil; patch(t, `{"push_answers":true,"push_waiting":true}`) })
+	onNotify.Store(new(func(n pushNote) { got = append(got, n) }))
+	t.Cleanup(func() { onNotify.Store(nil); patch(t, `{"push_answers":true,"push_waiting":true}`) })
 	crash := map[string]func(*Chat){
 		"Codex": func(c *Chat) {
 			s := &cxServer{threads: map[string]*Chat{"t": c}}

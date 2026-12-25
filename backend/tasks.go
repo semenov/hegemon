@@ -36,12 +36,12 @@ type TaskEvent struct {
 	Kind string    `json:"kind"`
 	Text string    `json:"text,omitempty"`
 	With *Attached `json:"with,omitempty"` // answered: what came with it
-	Who  string    `json:"who,omitempty"`  // the other project, in the kinds from links.go; added: whose task asked for it
+	Who  string    `json:"who,omitempty"`  // the other project, in the kinds from links.go; added: whose task asked for it, or which program
 }
 
 // The kinds of TaskEvent.
 const (
-	evAdded    = "added"    // by the user; Text "chat" when asked for there, "claude", "codex" or "opencode" when it found it
+	evAdded    = "added"    // by the user; Text "chat" when asked for there, "claude", "codex" or "opencode" when it found it, "script" from a program, Who (send.go)
 	evEdited   = "edited"   // the text changed
 	evStarted  = "started"  // a run began (Text: "here", in the conversation that was there; "codex", "opencode": by it)
 	evStep     = "step"     // Claude's
@@ -536,9 +536,9 @@ func (c *Chat) tasksPart() string {
 	case c.isPlanning():
 		return ""
 	case c.meta.Engine != "" && !c.workIsTasks():
-		return "\n\n" + tasksPrompt + "\n\n" + parallelPrompt + who + after(managerPrompt)
+		return "\n\n" + tasksPrompt + "\n\n" + parallelPrompt + who + after(managerPrompt+"\n\n"+sendPrompt)
 	}
-	return "\n\n" + workPrompt + "\n\n" + parallelPrompt + who + after(managerPrompt)
+	return "\n\n" + workPrompt + "\n\n" + parallelPrompt + who + after(managerPrompt+"\n\n"+sendPrompt)
 }
 
 // ---- moving the tasks out of the chats' files (Dec 23, once) ----

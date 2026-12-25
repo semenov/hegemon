@@ -458,6 +458,9 @@ func readMail(box *os.Root, name string) {
 		log.Printf("mail: %v", err)
 		return
 	}
+	if r.Cmd == "send" && r.Chat == "" { // only agents write so
+		r.Chat = "mail"
+	}
 	go func() {
 		if data, err := json.Marshal(answerLocal(r)); err == nil {
 			err = writeLetter(box, name+".answer", data)

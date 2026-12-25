@@ -25,6 +25,7 @@ import (
 //	hegemon pair             a QR code and digits for connecting a device
 //	hegemon devices [revoke <name> | rename <name> <new name>]
 //	hegemon chats            list chats
+//	hegemon send <project>   a program tells a project's chat something, or gives it a task
 
 func main() {
 	log.SetFlags(log.LstdFlags)
@@ -73,6 +74,8 @@ func main() {
 		err = cmdHandoff(os.Args[2:])
 	case "task":
 		err = cmdTask(os.Args[2:])
+	case "send":
+		err = cmdSend(os.Args[2:])
 	case "parallel":
 		err = cmdParallel(os.Args[2:])
 	case "use":
@@ -123,11 +126,16 @@ func main() {
                      that task: done, blocked or stop, with why (on stdin), step "<what>", add,
                      and in a copy of the project merge and land; with other projects ask, need, wait
   hegemon parallel   in a chat: how many tasks go at once in this project, and its rules for them
+  hegemon send       for programs and scripts: tell a project's chat something, or give it a task (hegemon send --help):
+                     echo "The backup failed" | hegemon send homebase --from "Nightly backup"
   hegemon use        <name> -- <command>: runs it once nobody else uses that thing
   hegemon push-test  send a test notification to the paired phones`)
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "hegemon:", err)
+		if errors.As(err, new(tryLater)) {
+			os.Exit(75)
+		}
 		os.Exit(1)
 	}
 }

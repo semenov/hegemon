@@ -33,6 +33,10 @@ func TestMain(m *testing.M) {
 
 // emptyState gives the test an empty state folder, and empties it after.
 func emptyState(t *testing.T) {
+	sent.Lock()
+	sent.path = ""
+	sent.Unlock()
+	os.Remove(filepath.Join(stateDir, "sent.json"))
 	if realStateDir == "" {
 		t.Skip("empties the state folder: run it without TOWER_STATE")
 	}
