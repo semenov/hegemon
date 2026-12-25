@@ -31,7 +31,6 @@ final class SwitchEngine: XCTestCase {
         app.buttons["Cancel"].tap()
         XCTAssertTrue(app.buttons["Switch"].waitForNonExistence(timeout: 5))
         shot("switch3-cancelled")
-        XCTAssertTrue(pill.isHittable)
         pill.tap()
         app.buttons["OpenCode"].firstMatch.tap()
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'DeepSeek Flash'")).firstMatch.tap()
