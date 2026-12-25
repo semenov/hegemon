@@ -202,6 +202,9 @@ func installService(self, path, logPath string) (notes []serviceNote, err error)
 	return nil, registerService(agentLabel, agentPath())
 }
 
+// serviceReady: launchd is always there to ask.
+func serviceReady() error { return nil }
+
 // serviceName is what launchd knows us by; serviceProgram is the file it starts, "" if there's no such job.
 func serviceName() string { return agentLabel }
 

@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -191,6 +192,37 @@ func TestUnit(t *testing.T) {
 	} {
 		if got := unitOf(in); got != want {
 			t.Errorf("%s: %q", in, got)
+		}
+	}
+}
+
+// After su there's no systemd of the user's to ask: what an installation left goes all the same.
+func TestUninstallWithoutSystemd(t *testing.T) {
+	config, run := t.TempDir(), t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", config)
+	t.Setenv("XDG_RUNTIME_DIR", run)
+	if runtimeDir() != run {
+		t.Errorf("own folder: %s", runtimeDir())
+	}
+	link := filepath.Join(userUnits(), "default.target.wants", unitName)
+	os.MkdirAll(filepath.Dir(link), 0o755)
+	os.WriteFile(unitPath(), []byte(unitText("/bin/true", "/bin", "/tmp/x.log")), 0o644)
+	os.Symlink(unitPath(), link)
+	if err := uninstallService(); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{unitPath(), link} {
+		if _, err := os.Lstat(p); err == nil {
+			t.Errorf("%s is still there", p)
+		}
+	}
+	if err := uninstallService(); err != nil {
+		t.Errorf("again: %v", err)
+	}
+	if os.Getuid() != 0 { // su leaves the variable of whoever called it
+		t.Setenv("XDG_RUNTIME_DIR", "/")
+		if want := "/run/user/" + strconv.Itoa(os.Getuid()); runtimeDir() != want {
+			t.Errorf("somebody else's folder: %s", runtimeDir())
 		}
 	}
 }

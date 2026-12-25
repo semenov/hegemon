@@ -22,7 +22,8 @@ import (
 //	gitThere, gitInstall                         whether git is there, and how to get it
 //	copyTree, processEnvs, codePrint             files and processes
 //	trySandbox, sandboxed                        a program that can't write in some folders
-//	installService, uninstallService, ownService,
+//	serviceReady, installService,
+//	uninstallService, ownService,
 //	serviceJob, registerService, servicesNaming,
 //	serviceName, serviceProgram                  who starts us, at login and after an update
 

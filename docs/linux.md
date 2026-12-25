@@ -29,7 +29,9 @@ A unit of the user's own systemd, `~/.config/systemd/user/hegemon.service`; no r
 - **`Restart=always`, `RestartSec=1`, `StartLimitIntervalSec=0`**: started again after any end, however often. **`TasksMax=infinity`**: agents' builds make many processes. **`Type=exec`**: `install` hears it if the file can't be run.
 - PATH is the installing shell's, as on the Mac: an agent's program is found in its usual places all the same (`programAt`), node and the like installed later somewhere unusual only after `hegemon install` again.
 - `ownService` goes by the process's cgroup and the unit's MainPID: what a chat runs is in the same cgroup, but isn't the main process. A unit of the whole system (`/etc/systemd/system`) isn't recognised: it works, but doesn't restart by itself onto a new version.
-- `systemctl --user` needs `XDG_RUNTIME_DIR`, which `su` doesn't give: `userctl` sets it.
+- `systemctl --user` needs `XDG_RUNTIME_DIR`, which `su` doesn't give (`su me` even leaves the caller's): `userctl` sets it, `runtimeDir` takes only a folder of this user's.
+- **After `su - me` or `sudo -u me -i`** the user has no systemd of their own, unless they linger or are logged in elsewhere too. `serviceReady` finds that out before anything is put on the disk, and the text says what to do: sign in over ssh, or `sudo loginctl enable-linger me`, and run the command again.
+  `uninstall` works there too: no systemd of the user's means no service running, so the unit and its link are simply deleted. 0.1.0 has neither: it leaves the program and the unit, and its `uninstall` fails there; the newer command, or `uninstall` over ssh, clears that up.
 - No systemd (Alpine, a container, WSL with it off): `install` says to start `hegemon serve` some other way, then `hegemon login` and `hegemon pair`.
 
 ## Deleting a project
@@ -109,5 +111,6 @@ What was learned of our server on the way:
 - **A virtual machine** for the rest. Lima needs no installing: its release from GitHub unpacked into a scratch folder, `LIMA_HOME` in another, `limactl start --vm-type=vz --mount-none --containerd=none <template ubuntu-24.04>`; then a new user with an ssh key, as a person would have.
   Ports the machine listens on at 127.0.0.1 are the Mac's too, so a relay **inside** it (`relay/`, built for Linux, `MAIL_FILE`) is reached by both the server and the simulator at one address. The Mac's own ports aren't reached from there so simply.
 - **Write the relay's address into `config.json` before the first `hegemon install`**, and put `127.0.0.1 hegemon.semenov.ai` into the machine's `/etc/hosts`: without the config it goes to the real relay and asks it for a real letter (it happened once on Dec 24; the letter didn't go).
+- A machine where the user has never logged in (`useradd`, then `su - me -c`) shows what happens without a systemd of theirs; back to that: `loginctl disable-linger me; loginctl terminate-user me`, wait until `/run/user/<uid>` is gone.
 - `tools/claude-mock.py` as `~/.local/bin/claude`: a stand-in that does the steps in the message, no login.
 - Checked so on Ubuntu 24.04 (arm64), Dec 24: installing over ssh, the email, the code; a first project and its answer; a new version put there during an answer; a reboot in the middle of a task; what's killed and started again; a task under bubblewrap; the app from the simulator.

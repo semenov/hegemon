@@ -25,7 +25,7 @@ curl -fsSL https://hegemon.semenov.ai/install | sh -s -- --json     # asks nothi
 A line of JSON each: `{"step":"download"}`, `check`, `place` (only when the program changes), `service` (only when the service isn't running), `running`; then
 `{"done":"0.1.0","was":"","later":false,"signed_in":false,"notes":[{"code":"git","text":"..."}],"program":"..."}`, exit 0. `done` comes once the server answers on its socket, so the app can tie itself at once.
 `later`: an update, and the server was at work. Notes, what's left to do: `git` (none there), on Linux `linger`, `bubblewrap`.
-Or `{"error":"<code>","text":"<English>"}`, exit 1: `system` (too old, another processor), `root`, `network`, `damaged`, `write`, `built`, `service`, `start` (it doesn't stay up), `other`.
+Or `{"error":"<code>","text":"<English>"}`, exit 1: `system` (too old, another processor), `root`, `network`, `damaged`, `write`, `built`, `login` (Linux, after su or sudo: the user's systemd doesn't run, nothing was put in place; `docs/linux.md`), `service`, `start` (it doesn't stay up), `other`.
 
 **The Mac app can run it** (checked in a Catalyst build of its own started by `open`): it's not in a sandbox; Catalyst has no `Process`, `posix_spawn` works. `InstallHere.run` (`ios/Hegemon/Net/InstallHere.swift`) does that and gives the steps; then
 `ThisMac.link()` ties the app, and the email is asked by `AccountSheet`. The first launch and the settings call it (`docs/first-launch.md`). `-installHere <address> -installLog <file>` runs it at a debug build's start.
@@ -79,4 +79,5 @@ Not now: many don't have it. Later a formula of our own tap could give the same 
 - **On a Mac without touching the real server**: a scratch `HOME` and `TOWER_SERVICE=<a label of its own>`, both (`trialKept` refuses one without the other: a trial with the real home would have deleted the real log). `env -i`, or a chat's
   own variables go along. `config.json` there with the trial relay's address *first*. The relay with `RELEASES_URL` to a folder served over HTTP (`latest/download/`, `download/v0.0.1/`), `MAIL_FILE`; releases by `RELEASE_KEY=<a trial key> OUT=<folder> tools/release.sh 0.0.1`.
   `HEGEMON_FROM` is the script's address; `TOWER_RELEASE_EVERY=20s` looks often. In that `HOME`, stand-ins for `claude`, `codex`, `agy`, `opencode` first in PATH (by `.zprofile`).
+- For Linux alone don't use `tools/release.sh`: it signs the Macs' files and sends them to Apple. `go build` with its `-ldflags` for linux, `gzip -9n`, then `go run . list <key> <version> <date> <commit> <folder>` in `tools/release`.
 - The app: a build with `PRODUCT_BUNDLE_IDENTIFIER` of its own, signed ad hoc, and `CFFIXED_USER_HOME` besides `HOME`, or it ties itself to the real server.

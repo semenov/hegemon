@@ -476,8 +476,51 @@ func userUnits() string {
 
 func unitPath() string { return filepath.Join(userUnits(), unitName) }
 
+// runtimeDir is this user's own: `su me` leaves the variable of whoever called it.
 func runtimeDir() string {
-	return cmp.Or(os.Getenv("XDG_RUNTIME_DIR"), "/run/user/"+strconv.Itoa(os.Getuid()))
+	dir := os.Getenv("XDG_RUNTIME_DIR")
+	if s, err := os.Stat(dir); err == nil && int(s.Sys().(*syscall.Stat_t).Uid) == os.Getuid() {
+		return dir
+	}
+	return "/run/user/" + strconv.Itoa(os.Getuid())
+}
+
+// userSystemd: the user's own systemd runs and can be asked.
+func userSystemd() bool {
+	_, err := os.Stat(filepath.Join(runtimeDir(), "systemd", "private"))
+	return err == nil
+}
+
+func lingers(name string) bool { return isFile(filepath.Join("/var/lib/systemd/linger", name)) }
+
+// serviceReady is asked before anything is put on the disk: whether the user has a systemd of their own to run the service. After su
+// or sudo there's none, unless they linger or are logged in elsewhere too. No systemd at all is installService's to say.
+func serviceReady() error {
+	if !isDir("/run/systemd/system") {
+		return nil
+	}
+	u, err := user.Current()
+	if err != nil {
+		return err
+	}
+	// It starts with the computer then, and doesn't end with the last login. Not allowed to everybody: installService says what to do.
+	lingering := lingers(u.Username) || exec.Command("loginctl", "--no-ask-password", "enable-linger").Run() == nil
+	for range 50 { // it may be just starting
+		if userSystemd() {
+			return nil
+		}
+		if !lingering && !isDir(runtimeDir()) {
+			break // nothing is starting it
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	return noSystemd(u.Username)
+}
+
+func noSystemd(name string) error {
+	return fmt.Errorf(`the service can't be set up from here: systemd isn't running for the user %[1]s, as happens after su or sudo. Do one of these, then run the same command again:
+  - sign in to this computer as %[1]s, over ssh for example
+  - as an administrator, run: sudo loginctl enable-linger %[1]s`, name)
 }
 
 // userctl asks the user's own systemd; without a login of theirs (su, a script) its place isn't in the environment.
@@ -528,23 +571,12 @@ func installService(self, path, logPath string) (notes []serviceNote, err error)
 	if !isDir("/run/systemd/system") {
 		return nil, errors.New("this system isn't run by systemd: have `hegemon serve` started some way of your own, then `hegemon login` and `hegemon pair`")
 	}
+	if err := serviceReady(); err != nil {
+		return nil, err
+	}
 	u, err := user.Current()
 	if err != nil {
 		return nil, err
-	}
-	// The user's systemd starts with the computer, and doesn't end with the last login.
-	linger := isFile(filepath.Join("/var/lib/systemd/linger", u.Username))
-	if !linger {
-		out, err := exec.Command("loginctl", "--no-ask-password", "enable-linger").CombinedOutput()
-		if linger = err == nil; !linger {
-			log.Printf("loginctl enable-linger: %v %s", err, strings.TrimSpace(string(out)))
-		}
-	}
-	for range 50 { // it may be just starting
-		if _, err := os.Stat(filepath.Join(runtimeDir(), "systemd", "private")); err == nil {
-			break
-		}
-		time.Sleep(100 * time.Millisecond)
 	}
 	os.MkdirAll(filepath.Dir(logPath), 0o755)
 	if err := os.MkdirAll(userUnits(), 0o755); err != nil {
@@ -556,7 +588,7 @@ func installService(self, path, logPath string) (notes []serviceNote, err error)
 	if err := registerService(unitName, unitPath()); err != nil {
 		return nil, err
 	}
-	if !linger {
+	if !lingers(u.Username) {
 		notes = append(notes, serviceNote{"linger", "It ends when you log out, and doesn't start with the computer, until this is run once: sudo loginctl enable-linger " + u.Username})
 	}
 	if err := trySandbox(); err != nil {
@@ -580,6 +612,13 @@ func serviceProgram() string {
 func uninstallService() error {
 	if !isFile(unitPath()) {
 		return nil
+	}
+	if !userSystemd() { // so the service doesn't run either, and what "disable" does is done by hand
+		links, _ := filepath.Glob(filepath.Join(userUnits(), "*.wants", unitName))
+		for _, l := range links {
+			os.Remove(l)
+		}
+		return os.Remove(unitPath())
 	}
 	if _, err := userctl("disable", "--now", unitName); err != nil {
 		return err

@@ -102,6 +102,11 @@ func setup(say setupSay, replace bool) error {
 	}
 	was := programVersion(path)
 	pid, _ := serviceJob(serviceName())
+	if pid == 0 {
+		if err := serviceReady(); err != nil { // nothing is put in place then
+			return setupFails("login", "%v", err)
+		}
+	}
 	installed := version
 	switch {
 	case self == path:
