@@ -81,7 +81,13 @@ struct AllTasksView: View {
             // Not a List, nor lazy: those guess the heights, and opened at a section they missed it.
             ScrollView { VStack(alignment: .leading, spacing: 10) {
                 section(tr("Needs you", "Ждёт вас"), .needsYou, of(.needsYou))
-                section(tr("In progress", "В работе"), .running, of(.running))
+                let works = Todo.works(of(.running), \.todo)
+                if !works.isEmpty {
+                    title(tr("In progress", "В работе"), .running, works.count).id(Todo.Status.running)
+                    ForEach(works, id: \.[0].id) { w in
+                        if w.count == 1 { card(w[0], project: true) } else { shared(w) }
+                    }
+                }
                 if !of(.new).isEmpty {
                     title(tr("Open", "Открыты"), .new, of(.new).count).id(Todo.Status.new)
                     if let held {
@@ -186,6 +192,14 @@ struct AllTasksView: View {
             .foregroundStyle(s.color)
             .padding(.leading, 4).padding(.top, 12)
             .accessibilityIdentifier("all.section.\(name)")
+    }
+
+    private func shared(_ w: [TaskRow]) -> some View {
+        SharedCard(tasks: w.map(\.todo), project: w[0].project, later: w[0].todo.isLater()) { open(w[0].chat, $0.id) } session: {
+            Haptics.tap()
+            typing = false
+            over = TaskOver(store, chat: w[0].chat, task: w[0].todo.id, session: true)
+        }
     }
 
     private func card(_ r: TaskRow, project: Bool) -> some View {
@@ -351,7 +365,7 @@ struct TodayBlock: View {
             .accessibilityIdentifier("today.all")
             HStack(alignment: .top, spacing: 0) {
                 count(need.count, tr("Needs you", "Ждёт вас"), .needsYou)
-                count(tasks.count { $0.todo.status == .running }, tr("In progress", "В работе"), .running)
+                count(Todo.works(tasks.filter { $0.todo.status == .running }, \.todo).count, tr("In progress", "В работе"), .running)
                 count(tasks.count { $0.todo.status == .new }, tr("Open", "Открыты"), .new)
             }
             .padding(.bottom, 2)

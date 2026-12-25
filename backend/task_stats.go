@@ -508,17 +508,20 @@ func roundMinutes(ms int64) int {
 }
 
 // foreseen gives a running task what its card says of the time: Began, so that what has passed since is the work done
-// on it, and Usual. Caller holds c.mu.
+// on it, and Usual. Without Usual too: one of several in a session (its work isn't its own), or too few done. Caller holds c.mu.
 func (c *Chat) foreseen(t Todo) Todo {
 	n := len(t.Runs)
-	if !t.Running || n == 0 || t.Runs[n-1].Ended > 0 || !t.alone() {
+	if !t.Running || n == 0 || t.Runs[n-1].Ended > 0 {
 		return t
 	}
-	if t.Usual = usualOf(c.folderKey()); t.Usual == nil {
-		return t
+	if t.alone() {
+		t.Usual = usualOf(c.folderKey())
 	}
 	t.Began = t.Runs[n-1].Started
 	for _, r := range t.Runs[:n-1] {
+		if !r.timed() {
+			continue
+		}
 		for _, w := range r.worked(r.Ended) {
 			t.Began -= w[1] - w[0]
 		}

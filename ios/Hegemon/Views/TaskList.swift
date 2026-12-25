@@ -66,6 +66,8 @@ struct TaskList: View {
     @State private var shown: String?
     /// The page over the session this screen began with.
     @State private var onPage = false
+    /// From the list: the task whose session, shared with others, is open.
+    @State private var talk: String?
     @Environment(\.dismiss) private var dismiss
     @State private var error: String?
 
@@ -117,6 +119,10 @@ struct TaskList: View {
             } else {
                 list
                     .navigationDestination(item: $shown) { page($0) }
+                    .navigationDestination(item: $talk) { id in
+                        TaskSessionView(chat: chat, id: id, covered: onPage) { onPage = true }
+                            .navigationDestination(isPresented: $onPage) { page(id, toSession: { onPage = false }) }
+                    }
                     .toolbar(.hidden, for: .navigationBar)
             }
         }
@@ -175,7 +181,16 @@ struct TaskList: View {
                 .plainRow()
             }
             section(tr("Needs you", "Ждёт вас"), .needsYou)
-            section(tr("In progress", "В работе"), .running)
+            let works = Todo.works(chat.todos.filter { $0.status == .running }, \.self)
+            if !works.isEmpty {
+                title(tr("In progress", "В работе"), .running, works.count).plainRow()
+                ForEach(works, id: \.[0].id) { w in
+                    if w.count == 1 { item(w[0]) } else {
+                        SharedCard(tasks: w, later: w[0].isLater(auto)) { Haptics.tap(); shown = $0.id } session: { Haptics.tap(); talk = w[0].id }
+                            .plainRow()
+                    }
+                }
+            }
             let next = chat.todos.filter { $0.status == .new }
             if !next.isEmpty {
                 title(tr("Open", "Открыты"), .new, next.count).plainRow()

@@ -193,9 +193,8 @@ hgm-xtz35c, and in hegemon's chat `auto`: `{"paused":true,"two":true,"jobs":[{"t
 For `testTwo` and `testRussian` also `"task_rules": "<Markdown>"` in the meta; `testCant` wants meds without git. With an older server `TOWER_OLD=1`, one that knows only two `=2`.
 `TOWER_SEND_CALL='POST /api/chats/<id>/auto {"at_once":3}'` with `TestSend` sets it for a real project.
 `TwoTasks/testFew` (why fewer go than set) wants only `python3 tools/stage-few.py $S`, `projects_dir` `$S/projects`, and the server started with `$S/bin` first in PATH.
-`TogetherTasks` (several in one session) wants `stage-tasks.py`, the sleeping `claude`, `projects/hegemon` a git repository, `"go": true` for hgm-uuzmj6,
-hegemon's `auto` `{}` and two new `"auto": true` tasks, hgm-tt22bb and hgm-tt33cc; once it runs, `hegemon task take hgm-tt22bb hgm-tt33cc` from its room
-(`HEGEMON_SOCKET`, `HEGEMON_CHAT` as above). `TOWER_RU=1` for Russian.
+`TogetherTasks` (several in one session) wants only `tools/stage-together.sh <empty dir> <sim>` running beside it (the app installed first: it ties the simulator), `TOWER_SHOTS=<dir>/shots`;
+`testEnds` last, it ends two of the three. `touch <dir>/stop` ends it. `TOWER_RU=1` for Russian.
 In iPad landscape `ListSearch` fails on its drag (it's over the open chat, not the list). `AllTasks/testAll` wants `stage-tasks.py` alone, nothing
 running; `ListSwipes` another archived project.
 `TaskMarkdown` wants `stage-tasks.py` (its five tasks push rows off the screen for `TaskScreen/testAttached`), then `tools/stage-task-markdown.py`, and the sleeping `claude`; `TOWER_CHAT` is hegemon's.

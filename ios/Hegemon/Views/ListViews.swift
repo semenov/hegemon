@@ -532,7 +532,7 @@ struct ChatListView: View {
     }
 
     private func projectRow(_ e: ListEntry) -> some View {
-        let tasks = running(e)
+        let tasks = running(e), works = Todo.works(tasks, \.todo)
         return VStack(spacing: 0) {
             Button {
                 switch e {
@@ -549,23 +549,24 @@ struct ChatListView: View {
             .accessibilityIdentifier("row." + e.name)
             // Beside the row's button, not in its label: a button there wouldn't get the tap.
             VStack(spacing: RunningLine.gap) {
-                ForEach(tasks, id: \.todo.id) { task in
+                ForEach(works, id: \.[0].todo.id) { w in
+                    let task = w[0]
                     Button {
                         Haptics.tap()
                         hideKeyboard()
                         over = TaskOver(store, chat: task.chat, task: task.todo.id, session: true)
                     } label: {
-                        RunningLine(task: task.todo)
+                        RunningLine(tasks: w.map(\.todo))
                     }
                     .buttonStyle(RunningLineStyle())
-                    .accessibilityLabel(tr("Session: ", "Сессия: ") + task.todo.name)
+                    .accessibilityLabel(tr("Session: ", "Сессия: ") + w.map(\.todo.name).joined(separator: ", "))
                     .accessibilityIdentifier("row.task")
                     .transition(.opacity)
                 }
             }
             .padding(.leading, 16 + 28 * ChatRow.k) // under the project's words
             .padding(.trailing, 16)
-            .modifier(Unfold(height: RunningLine.room(tasks.count)))
+            .modifier(Unfold(height: RunningLine.room(works.map(\.count))))
         }
         .listRowBackground({ if case .chat(let c, _) = e, c.id == selected { Theme.raised } else { background } }())
         .listRowSeparatorTint(Theme.line)
@@ -897,25 +898,32 @@ private struct RowStyle: ButtonStyle {
 
 /// A task under way, below its project's message: a small task card of one line, a thing of its own to tap
 /// (as a line of the preview it was hard to hit, and nobody would guess it was a button; the user, Dec 24).
-/// Its title, not its last step: that changes all the time.
+/// Its title, not its last step: that changes all the time. Tasks done in one session are one card, a line for each:
+/// the tap opens the same session.
 private struct RunningLine: View {
-    let task: Todo
+    let tasks: [Todo]
 
     static let height: CGFloat = 46 * ChatRow.k
     static let gap: CGFloat = 6
     /// What so many take in the row, the margin below them too.
-    static func room(_ n: Int) -> CGFloat { n == 0 ? 0 : CGFloat(n) * (height + gap) - gap + 14 }
+    static func room(_ works: [Int]) -> CGFloat { works.isEmpty ? 0 : works.reduce(0) { $0 + height(of: $1) + gap } - gap + 14 }
+    private static func height(of n: Int) -> CGFloat { height + CGFloat(n - 1) * 25 * ChatRow.k }
 
     var body: some View {
         HStack(spacing: 9) {
-            Image(systemName: task.status.icon).font(.ui(12.5 * ChatRow.k, .semibold)).foregroundStyle(task.status.color)
-            LinkedText(task.name, size: 14.5 * ChatRow.k, links: false).foregroundStyle(Theme.text).lineLimit(1)
+            Image(systemName: tasks[0].status.icon).font(.ui(12.5 * ChatRow.k, .semibold)).foregroundStyle(tasks[0].status.color)
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(tasks) { t in
+                    LinkedText(t.name, size: 14.5 * ChatRow.k, links: false).foregroundStyle(Theme.text).lineLimit(1)
+                        .frame(height: 25 * ChatRow.k)
+                }
+            }
             Spacer(minLength: 4)
             Image(systemName: "chevron.right").font(.ui(11 * ChatRow.k, .semibold)).foregroundStyle(Theme.faint)
         }
         .padding(.leading, 15).padding(.trailing, 12)
-        .frame(height: Self.height)
-        .background(alignment: .leading) { task.edge.frame(width: 4) }
+        .frame(height: Self.height(of: tasks.count))
+        .background(alignment: .leading) { tasks[0].edge.frame(width: 4) }
     }
 }
 

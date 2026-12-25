@@ -160,7 +160,7 @@ func TestUsual(t *testing.T) {
 	run := Todo{ID: "R", Running: true, Runs: []TaskRun{
 		{Started: at(0), Ended: at(3), How: "blocked"},
 		{Started: at(10), Pauses: []Pause{{pauseMerge, at(12), at(16)}}}}}
-	if got := c.withDoer(run); got.Usual != nil || got.Began != 0 {
+	if got := c.withDoer(run); got.Usual != nil || got.Began != at(10-3+4) {
 		t.Errorf("after 9: %v", got.Usual)
 	}
 	put(9) // 2, 4 … 20 minutes
@@ -169,7 +169,7 @@ func TestUsual(t *testing.T) {
 		t.Errorf("%v, began %d", got.Usual, (got.Began-at(0))/minute)
 	}
 	run.Runs[1].With = []string{"other"}
-	if got := c.withDoer(run); got.Usual != nil {
+	if got := c.withDoer(run); got.Usual != nil || got.Began != at(10-3+4) {
 		t.Error("said of one of two in a session")
 	}
 	for ms, want := range map[int64]int{1000: 1, 4 * minute: 4, 18 * minute: 20, 52 * minute: 50, 100 * minute: 90} {

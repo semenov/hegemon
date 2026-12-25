@@ -386,7 +386,14 @@
     report, so the times of such tasks overlap: don't add them up.
   - In a copy (In parallel) they share the branch `<lead>-together`, merged once; a task's own branch stays free for its unfinished work. The last one
     blocked with commits there gets that branch as its own (`keepBranch`).
-  - The app: `Todo.with` (keys): "In the same session" on the page, "+2 more" in the session's header, a small stack on the card.
+  - The app: `Todo.with` (keys): "In the same session" on the page, "+2 more" in the session's header.
+  - One card for them (`Views/SharedCard.swift`; the user, Dec 25, with 2 at once set and "In progress · 3" on the screen: "what kind of joke is this"; they agreed to one card, "together, one agent",
+    counted as one). `Todo.works` groups those running in one room, and everything about "In progress" goes by it: the main screen's count, all tasks, the project's list. So it's the number "At once" limits. The rest is ours:
+    - Each task has a row of its own with its number, which opens its page. The step (the latest of any), the state and the time are there once, and a tap on them opens the session.
+    - In the project's row on the main screen they are one small card with a line for each title: the tap opened the same session from each.
+    - One that is done, stopped or needs the user leaves the card for its own section; the last one left has an ordinary card.
+    - Apart, with the small stack and "+2", they stay where it's about one task: a search's results, a card in the chat. "5 tasks" by the chat's box and Open, Needs you, Done count tasks.
+    - The time is of the one worked on the longest (`began`); no forecast, as what's usual is known of tasks done alone.
   - Measured with real Claude on a toy project with a 40 s install: two alike took 60 s together, and 54 s + 55 s apart (with an unrelated third 119 s against 166 s; one run each). What's saved is about one
     session's reading, build and install for each one taken; in a real project more, as they're longer.
   - `TestTogether*`; `TogetherTasks` in the simulator (docs/testing.md).
@@ -515,7 +522,8 @@
   - Broke off with no answer after it (tried again by hand): all of the wait is the user's. Runs from before there were runs (no `how`) don't count.
   - The Claude model: `ran`, noted as the task is done. Older ones have it read from the last 8 KB of the conversation's file (`oldModel`), once each: the conversation itself is never loaded for this.
   - The forecast is `usual` (20th to 80th percentile of the work of the project's last 200, rounded) and `began`, a moment so chosen that the time since is the work so far: the card shows that in place of its age, as the two are
-    compared. Kept per project in `taskStore.usual` until a task of it is done. On an iPhone it's a line of its own above the badge, there's no room beside it.
+    compared. `began` comes for every running task, `usual` only for one alone in its session with enough done: until Dec 25 those without a forecast showed their age as if it were work ("1h", six minutes
+    after the start). A running card shows no time at all rather than its age (just starting, an older server), and counts on by the minute. Kept per project in `taskStore.usual` until a task of it is done. On an iPhone it's a line of its own above the badge, there's no room beside it.
   - 10,000 tasks take 25 ms. `TestTaskTimes`, `TestTaskStats`, `TestUsual`, `TestStatsFast`; `DoneStats` in the simulator; on the Mac `-demoScreen stats`. In a chart by week the unit is in its title: "48 мин 50 мин" ran together.
 
 - The running tasks in their project's row (`RunningLine`; the user, Dec 24: see it in the list and drop into its session): the project

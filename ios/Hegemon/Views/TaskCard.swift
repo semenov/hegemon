@@ -76,8 +76,18 @@ struct TaskMeta: View {
     var clip = false
     /// On the task's page a tap on the number copies it; on a card it opens the task, as all of the card.
     var copies = false
+    /// Of several done in one session (`SharedCard`): it leads there, in the number's place.
+    var toSession = false
 
     var body: some View {
+        if task.status == .running, gone == nil {
+            TimelineView(.everyMinute) { _ in content } // the time goes on, also while nothing comes from the Mac
+        } else {
+            content
+        }
+    }
+
+    @ViewBuilder private var content: some View {
         if let waiting {
             // What it waits for is there whole ("answered, goe…", the user's screenshot of Dec 24): without the
             // time if there's no room for both, else on a line of its own.
@@ -107,9 +117,11 @@ struct TaskMeta: View {
     private var forecast: String? {
         guard task.status == .running, gone == nil, let u = task.usual, u.count == 2, let began = task.began else { return nil }
         let usual = tr("usually \(TaskSpan.range(u[0], u[1]))", "обычно \(TaskSpan.range(u[0], u[1]))")
-        let ms = Date().timeIntervalSince1970 * 1000 - began
+        let ms = Self.since(began)
         return ms < 60000 ? usual : TaskSpan.short(ms) + " · " + usual
     }
+
+    private static func since(_ ms: Double) -> Double { Date().timeIntervalSince1970 * 1000 - ms }
 
     private func line(_ rest: String) -> some View {
         HStack(spacing: 5) {
@@ -142,6 +154,13 @@ struct TaskMeta: View {
                 }
                 .accessibilityLabel(k)
                 .accessibilityIdentifier("task.key")
+            }
+            if toSession {
+                HStack(spacing: 5) {
+                    Text(tr("Session", "Сессия"))
+                    Image(systemName: "chevron.right").font(.ui(11, .semibold))
+                }
+                .foregroundStyle(Theme.muted).fixedSize()
             }
             if grip {
                 // Press and hold, then drag: the list's own move. Nothing showed it could be done.
@@ -205,7 +224,10 @@ struct TaskMeta: View {
 
     private var rest: String { [waiting, when].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ") }
 
+    /// How long it's worked on for one being done, not since it was added (the user, Dec 25: an hour, six minutes after
+    /// its start); nothing if the Mac doesn't say.
     private var when: String {
+        if task.status == .running, gone == nil { return task.began.map { TaskSpan.short(Self.since($0)) } ?? "" }
         var parts: [String] = []
         if task.status == .new, task.waits == nil, task.follows == true { parts.append(tr("continues", "продолжение")) }
         if let d = task.done.map({ Date(timeIntervalSince1970: $0 / 1000) }) ?? task.date { parts.append(d.short) }
