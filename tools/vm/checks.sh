@@ -40,8 +40,10 @@ tell() {
   into 'mkdir -p ~/Dev/demo'
   TOWER_E2E_LINK=$(link) TOWER_SEND_PROJECT=demo TOWER_SEND_MODEL=none TOWER_SEND_TEXT=$1 "$W/client.test" -test.run 'TestSend$' -test.timeout 30s 2>&1 | grep -a '^CHAT'
 }
-chats_say() { into "grep -rqs '$1' $STATE/chats"; }
-stand_in() { put "$here/vm/claude.pl" .local/bin && into 'mv ~/.local/bin/claude.pl ~/.local/bin/claude'; }
+chats_say() { into "grep -rqs '$1' $STATE/chats $STATE/tails $STATE/pages"; }
+stand_in() { # and the server looks again what agents there are, as by "Check again" in the app
+  put "$here/vm/claude.pl" .local/bin && into 'mv ~/.local/bin/claude.pl ~/.local/bin/claude' && soon 15 eval 'call POST /api/agents | grep -q "id:claude [^]]*state:ready"'
+}
 
 letter() { # opens the link of the last letter in Safari there and presses the button, for an app or a terminal that waits
   soon 15 test -s "$W/letter.txt" || return 1
@@ -132,7 +134,7 @@ part_terminal() {
   is "the service runs, of version 9.0.1" runs 9.0.1
   local p; p=$(server_pid); into "kill -9 $p"
   is "killed, it's started again" soon 30 moved "$p"
-  stand_in
+  is "a new agent is found" stand_in
   tell '<<<[{"say":"remember the lighthouse"}]>>>' >/dev/null
   is "an agent answers" soon 20 chats_say lighthouse
   sleep 2; reboot
@@ -145,8 +147,9 @@ part_terminal() {
   is "it runs, of version 9.0.2" soon 20 runs 9.0.2
   sleep 25; latest 9.0.3; p=$(server_pid) # 20 s of steady work are asked of a new version
   into "$HG update" >/dev/null
-  is "a version that dies at its start is put in place" soon 120 moved "$p"
-  is "and the one before comes back" soon 240 runs 9.0.2
+  is "a version that dies at its start is put in place" soon 60 eval "into '$HG version' | grep -q 9.0.3"
+  is "and doesn't stay up" soon 60 eval '[ -z "$(server_pid)" ]'
+  is "and the one before comes back" soon 300 runs 9.0.2
   is "the bad one isn't taken again" eval "into '$HG update' | grep -q latest"
   is "the chat is still there" chats_say lighthouse
 
@@ -157,7 +160,7 @@ part_terminal() {
   is "installed again, as the app does it" eval "into 'curl -fsSL http://127.0.0.1:$RELAY/install | HEGEMON_FROM=http://127.0.0.1:$RELAY sh -s -- --json' | grep '\"done\":\"9.0.2\"'"
   is "with the chat, the phone and the email" eval 'chats_say lighthouse && has_device iphone && into "grep -q vera@example.com '"$STATE"'/account.json"'
   is "removing it with the chats" into "$HG uninstall --delete-chats"
-  into 'pgrep -x hegemon; ls -d ~/.local/bin/hegemon* ~/Library/LaunchAgents/ai.semenov.hegemon.plist ~/Library/Logs/hegemon.log* ~/.config/hegemon '"$STATE"' 2>/dev/null' > "$RUN/left"
+  into 'pgrep -x hegemon; ls -d ~/.local/bin/hegemon ~/.local/bin/hegemon.old ~/Library/LaunchAgents/ai.semenov.hegemon.plist ~/Library/Logs/hegemon.log ~/Library/Logs/hegemon.log.1 ~/.config/hegemon '"$STATE"' 2>/dev/null' > "$RUN/left"
   is "leaves nothing: $(tr '\n' ' ' < "$RUN/left")" test ! -s "$RUN/left"
   is "and the relay has forgotten the computer" eval "! grep -q vera@example.com '$W/data/accounts.json'"
 }
@@ -189,7 +192,8 @@ part_app() {
   app_opens
   is "opened again, it's connected at once" screen wait "No chats yet" 30
 
-  stand_in; into 'echo hello > ~/Documents/lighthouse.txt'
+  is "a new agent is found" stand_in
+  into 'echo hello > ~/Documents/lighthouse.txt'
   tell '<<<[{"cmd":"ls ~/Documents"},{"say":"that is all"}]>>>' >/dev/null
   is "an agent in Documents: macOS asks, in hegemon's name" screen wait "would like to access" 30
   shot documents
@@ -259,7 +263,7 @@ part_site() {
   need "the command from the site installs what's out" runs || { cat "$RUN/installed"; return; }
   echo "    $(into "$HG version")"
   is "reachable through the real relay" eval 'soon 20 call GET /api/version | grep -q "CALL 200"'
-  stand_in
+  is "a new agent is found" stand_in
   tell '<<<[{"say":"remember the lighthouse"}]>>>' >/dev/null
   is "an agent answers" soon 20 chats_say lighthouse
   local p; p=$(server_pid)

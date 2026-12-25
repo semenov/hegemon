@@ -132,7 +132,7 @@ extension View {
     func addComputer(_ open: Binding<Bool>, _ store: AppStore) -> some View {
         sheet(isPresented: open) {
             PairView(adding: true)
-                .macCloseButton()
+                .macCloseButton(over: Theme.ground)
                 .presentationDragIndicator(.visible)
                 .presentationBackground(Theme.ground)
                 .presentationCornerRadius(28)

@@ -36,7 +36,7 @@ extension View {
     func connectAgain(_ open: Binding<Bool>, _ store: AppStore) -> some View {
         sheet(isPresented: open) {
             PairView(again: store.mac)
-                .macCloseButton()
+                .macCloseButton(over: Theme.ground)
                 .presentationDragIndicator(.visible)
                 .presentationBackground(Theme.ground)
                 .presentationCornerRadius(28)

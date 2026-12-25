@@ -61,9 +61,9 @@ extension View {
 
 extension View {
     /// Mac sheets don't close with a swipe: a close button at the top right, and Escape.
-    @ViewBuilder func macCloseButton() -> some View {
+    @ViewBuilder func macCloseButton(over ground: Color = Theme.surface) -> some View {
         #if targetEnvironment(macCatalyst)
-        modifier(MacClose())
+        modifier(MacClose(ground: ground))
         #else
         self
         #endif
@@ -72,6 +72,7 @@ extension View {
 
 #if targetEnvironment(macCatalyst)
 private struct MacClose: ViewModifier {
+    let ground: Color // the sheet's own: what's scrolled up went on beside the button, cut by it
     @Environment(\.dismiss) private var dismiss
 
     func body(content: Content) -> some View {
@@ -91,6 +92,8 @@ private struct MacClose: ViewModifier {
             }
             .padding(.top, 12)
             .padding(.trailing, 14)
+            .padding(.bottom, 6)
+            .background(ground)
         }
     }
 }
