@@ -30,7 +30,7 @@ changing anything in it**, and search `docs/` when something looks odd: it may b
 - `docs/dictation.md`: steno (GigaAM), Whisper, the voice gate, how the text is typed in, voice ideas.
 - `docs/secrets-push.md`: secrets from the phone; push notifications.
 - `docs/mac-permissions.md`: macOS's questions about Photos, Documents...: the command's signature, what agents are told, the hook that stops searches of `~`.
-- `docs/storage.md`: how chats, tasks and keys are saved, the chats' tails, damaged files, the daily copy and how to restore from it, going back to an older server, the log's size.
+- `docs/storage.md`: how chats, tasks and keys are saved, the chats' tails, their old parts in pages, what's in memory and how much, damaged files, the daily copy and how to restore from it, going back to an older server, the log's size.
 - `docs/restart.md`: how the server restarts by itself onto a new version, what it waits for, how to try that.
 - `docs/credentials.md`: signing, app ids, keys and where they live.
 - `docs/language.md`: the interface in English and Russian: how every new text is written, in the app and on the server.
@@ -46,7 +46,7 @@ A few that are easy to break without knowing:
 - Live tests of agents and scratch servers take cheap models by themselves (`backend/cheap.go`): Claude Haiku, Codex GPT-6 Luna, OpenCode DeepSeek Flash, Antigravity Gemini Helium (Medium). Haiku doesn't file work as tasks: Sonnet for that. A dear one only for what can't be checked without it, and write why (the user, Dec 24; `docs/testing.md`).
 - Dictation stays on this Mac, for free: no paid speech services, in tests either (`docs/dictation.md`).
 - What only macOS has goes into `backend/platform_darwin.go`, what only Linux has into `platform_linux.go`, the same names in both; in the server's texts "Mac" is the const `computer` (`docs/testing.md`, Linux).
-- A chat on disk is its `.json` and its `.tail`; files of ours are written with `writeAside`, never `os.WriteFile` (`docs/storage.md`).
+- A chat on disk is its `.json`, its `.tail` and, for its old part, `<id>/*.page`; `c.items` is only the end of it (`c.backward`, `c.whole`, `c.find` read further); files of ours are written with `writeAside`, never `os.WriteFile` (`docs/storage.md`).
 - Changing what's appended to Claude's system prompt doesn't reach chats already going: raise `promptRev` (`docs/chat-ui.md`, Quick replies).
 - Keyboard, composer and scroll animations were tuned frame by frame: read `docs/chat-ui.md` first.
 

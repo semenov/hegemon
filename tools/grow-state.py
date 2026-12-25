@@ -1,4 +1,5 @@
 # A copy of a state folder with N times the history, to measure on (docs/storage.md): python3 -I tools/grow-state.py <copy> <new> 10
+# The copy has to be without pages: one made by `hegemon chats whole`, with TOWER_STATE set to it.
 
 import json,glob,os,uuid,shutil,sys
 src,dst,N=sys.argv[1],sys.argv[2],int(sys.argv[3])

@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -204,6 +205,9 @@ func TestMeasurePages(t *testing.T) {
 		h := sha256.New()
 		all := c.whole()
 		for _, it := range all {
+			if it.Kind == "fresh" { // a sum, added up in another order: the last digit may differ
+				it.CostUSD = math.Round(it.CostUSD*1e6) / 1e6
+			}
 			h.Write(mustJSON(it))
 		}
 		return sum{len(all), [32]byte(h.Sum(nil))}

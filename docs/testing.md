@@ -136,7 +136,7 @@ updated, `events`, `tasks came`, `list came` what the Mac sent. `Frames.note("..
 On the user's own chat: `tools/stage-real-chat.py $S <chat id> [--to <time>] [--no-cards]` makes a scratch state of a copy with its project's tasks made harmless and one that
 writes a step each second; start the server with `$S/bin` first in PATH. An answer that streams: `TestSend` with `<<<[{"say": "..."}]>>>` (`tools/claude-mock.py`).
 One run says little: that lag came and went by the minute with the times on the cards. Shift the clock (`Date.short`) and compare several minutes, or a "fix" is luck.
-`ScrollStays` (UI): `testReading` (what's read above doesn't move while items come; send a chat of many small steps beside it), `testEarlier` (two pictures around "Show earlier").
+`ScrollStays` (UI): `testReading` (what's read above doesn't move while items come; send a chat of many small steps beside it), `testEarlier` (two pictures around "Show earlier"). `EarlierPages`: a chat with pages (docs/storage.md) read back to its first message.
 A chat lays out only its last `ChatView.page` items ("Show earlier"
 adds more): the stack isn't lazy, and an 83k-pt chat scrolled at ~40 fps with 1 s stalls.
 

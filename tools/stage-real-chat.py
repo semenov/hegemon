@@ -3,7 +3,7 @@
 the chat scrolls"). Nothing of it goes on by itself: its tasks are done or held, no agent's session is behind it, and the only `claude`
 in the scratch PATH is the stand-in. Reads the real state folder, changes nothing there.
 stage-real-chat.py <scratch dir with hegemon> <chat id> [--no-cards] [--to <RFC 3339 time>]"""
-import json, os, shutil, subprocess, sys
+import glob, gzip, json, os, shutil, subprocess, sys
 S, chat = sys.argv[1:3]
 cards = "--no-cards" not in sys.argv
 to = sys.argv[sys.argv.index("--to") + 1] if "--to" in sys.argv else None
@@ -17,6 +17,12 @@ shutil.copy(here + "/claude-mock.py", S + "/bin/claude"); os.chmod(S + "/bin/cla
 shutil.copy(S + "/hegemon", S + "/bin/hegemon")
 
 d = json.load(open(f"{real}/chats/{chat}.json"))
+old = []  # its old part is in pages (docs/storage.md)
+for p in sorted(glob.glob(f"{real}/chats/{chat}/*.page")):
+    old += [json.loads(l) for l in gzip.open(p, "rt", newline="\n").read().rstrip("\n").split("\n")[1:]]
+have = {i["id"] for i in old}
+d["items"] = old + [i for i in d["items"] if i["id"] not in have]
+d["meta"].pop("pages", None)
 m = d["meta"]
 for k in "session", "resumed_costs", "turn_costs", "next_compact", "tasks_told", "model", "model_id":
     m.pop(k, None)
