@@ -276,6 +276,10 @@ func TestPagesDamaged(t *testing.T) {
 	if i := slices.IndexFunc(all, func(it *Item) bool { return it.ID == "n-page-2" }); i < 1 || len(all) != 3000-c.pages[1].Count+1 {
 		t.Fatal("the lost page's place: ", i, len(all))
 	}
+	inList(t, d)
+	if status, resp := earlierItems("long-5", "n-page-2"); status != 200 || len(resp.(map[string]any)["items"].([]*Item)) != c.pages[0].Count {
+		t.Fatal("what's before the lost page can't be had", status)
+	}
 	if now, _ := os.ReadFile(path); string(now) != string(bad) {
 		t.Fatal("the damaged file isn't left as it is")
 	}

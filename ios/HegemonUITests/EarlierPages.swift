@@ -17,17 +17,19 @@ final class EarlierPages: XCTestCase {
         }
         var taps = 0
         for _ in 0..<150 {
-            if first.exists { break }
             if folded.exists && folded.isHittable {
                 if taps < 3 { try shot("before-\(taps)") }
                 folded.tap(); sleep(1); taps += 1
                 if taps < 4 { try shot("after-\(taps)") }
             } else if more.exists && more.isHittable {
-                more.tap(); usleep(500_000)
+                more.tap()
+            } else if !folded.exists && !more.exists { // nothing above any more
+                break
             } else {
-                app.swipeDown(velocity: 8000)
+                for _ in 0..<4 { app.swipeDown(velocity: 8000) }
             }
         }
+        for _ in 0..<12 where !(first.exists && first.isHittable) { app.swipeDown(velocity: 8000) }
         try shot("first")
         print("LOADED", taps, "times")
         XCTAssert(first.exists)

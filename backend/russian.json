@@ -318,6 +318,7 @@
  "Hegemon's server can't send letters yet": "Сервер Hegemon пока не умеет слать письма",
  "The letter wasn't sent. Check the address and try again": "Письмо не отправилось. Проверьте адрес и попробуйте снова",
  "Hegemon's server can't be reached: *": "Нет связи с сервером Hegemon: *",
+ "This part of the conversation can't be read from the disk. Its file is kept": "Эта часть разговора не читается с диска. Файл её сохранён",
  "This chat is saved again": "Этот чат снова сохраняется",
  "This chat isn't being saved: *. It goes on being tried; until it works, a restart would lose what is new here": "Этот чат не сохраняется: *. Попытки продолжаются; пока не выйдет, перезапуск сотрёт то, что здесь нового",
  "no room is left on the disk": "диск заполнен",

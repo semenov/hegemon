@@ -251,6 +251,9 @@ func openPage(path string, n int) *page {
 	return p
 }
 
+// lostID is the item's that stands for a page that can't be read; the app asks for what's before it.
+func (p *page) lostID() string { return fmt.Sprintf("n-page-%d", p.Page) }
+
 // items reads the page. One that can't be read says so in its place.
 func (p *page) items() []*Item {
 	data, err := os.ReadFile(p.path)
@@ -265,7 +268,7 @@ func (p *page) items() []*Item {
 	}
 	if err != nil {
 		log.Printf("%s can't be read: %v", p.path, err)
-		return []*Item{{ID: fmt.Sprintf("n-page-%d", p.Page), Kind: "notice", State: "error", TS: p.First,
+		return []*Item{{ID: p.lostID(), Kind: "notice", State: "error", TS: p.First,
 			Text: "This part of the conversation can't be read from the disk. Its file is kept"}}
 	}
 	for _, it := range items {
@@ -282,7 +285,7 @@ func (c *Chat) pagesWith(id string) []*page {
 	var out []*page
 	sum := idSum(id)
 	for _, p := range slices.Backward(c.pages) {
-		if _, ok := slices.BinarySearch(p.ids, sum); ok {
+		if _, ok := slices.BinarySearch(p.ids, sum); ok || id == p.lostID() {
 			out = append(out, p)
 		}
 	}

@@ -131,6 +131,7 @@ func TestSketchStillRunning(t *testing.T) {
 		t.Fatalf("moved from under it: %+v", c.meta)
 	}
 	p()
+	waitFor(t, "its end", func() bool { return !chatsRunning()[c.meta.ID] })
 	moveSketches()
 	if c.meta.Idea || !isFolder(filepath.Join(cfg.ProjectsDir, "busy")) {
 		t.Fatalf("still there: %+v", c.meta)
