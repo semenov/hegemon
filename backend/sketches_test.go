@@ -37,9 +37,11 @@ func TestMoveSketches(t *testing.T) {
 	write(filepath.Join(homeDir, "Library", "LaunchAgents", "x.plist"), "<string>"+sk("served", "server")+"</string>")
 	add := func(id, name string) *Chat {
 		c := addChat(id, name)
+		c.mu.Lock() // a save begun by the first of these runs beside the second
 		c.meta.Idea, c.meta.Title = true, name
 		c.put(&Item{ID: "u1", Kind: "user", Text: "remember walnut"})
 		c.put(&Item{ID: "a1", Kind: "text", State: "done", Text: "[notes](" + sk(name, "NOTES.md") + ")"})
+		c.mu.Unlock()
 		write(filepath.Join(claudeProjectDir(sk(name)), id+".jsonl"), "transcript")
 		return c
 	}
