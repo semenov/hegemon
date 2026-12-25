@@ -59,6 +59,7 @@ const (
 	evInquired = "inquired" // it asked another project's agent something, or answered one
 	evHeard    = "heard"    // what came from there
 	evWaits    = "waits"    // it was put aside until that comes
+	evReady    = "ready"    // finished, put aside to be merged after another task: which (merging.go)
 	evPassed   = "passed"   // another agent's word on it, not the user's
 	evAgreed   = "agreed"   // what the user said yes to for the whole matter
 	evChat     = "chat"     // it left the list for the conversation, with no report expected
@@ -69,7 +70,7 @@ type TaskRun struct {
 	Started int64      `json:"started"`
 	Ended   int64      `json:"ended,omitempty"`
 	Session string     `json:"session,omitempty"`
-	How     string     `json:"how,omitempty"`    // done, blocked, failed, stopped, waiting
+	How     string     `json:"how,omitempty"`    // done, blocked, failed, stopped, waiting, merge (putAsideToMerge)
 	Pauses  []Pause    `json:"pauses,omitempty"` // when it stood still (task_pauses.go); since Dec 25
 	Repos   []RepoMark `json:"repos,omitempty"`
 	With    []string   `json:"with,omitempty"` // the tasks done in the same session at once, by key (together.go)

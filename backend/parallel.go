@@ -134,6 +134,9 @@ func (c *Chat) parallelCommand(req localRequest, room bool) (string, error) {
 	}
 	if (req.Key != "" || req.To != "") && len(c.auto().Jobs) > 0 {
 		s += "\nThe tasks being done now go on as they began, with the rules they were given. If one has to know something at once: hegemon task answer <its ID>."
+		if f := c.inFolder(); f != nil && c.auto().copies() {
+			s += "\n" + f.Key + " works in the project's folder itself: the others start beside it at once, in copies, and what they finish is merged by itself once it ends."
+		}
 	}
 	return s, nil
 }

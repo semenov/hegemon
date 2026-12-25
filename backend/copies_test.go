@@ -468,16 +468,13 @@ func TestTwoSwitched(t *testing.T) {
 	r.doing("A")
 	r.few("", "")
 	r.call("POST", "auto", map[string]any{"two": true})
-	r.few("folder", "A")
-	time.Sleep(200 * time.Millisecond)
-	r.doing("A")
-	r.call("POST", "auto", map[string]any{"at_once": 1})
+	r.doing("A", "B") // beside the one in the folder, in a copy
 	r.few("", "")
-	r.call("POST", "auto", map[string]any{"two": true})
-	r.few("folder", "A")
+	if r.room("A").projectDir() != main || r.room("B").projectDir() == main {
+		t.Fatal("not where they should be")
+	}
 	r.reportIn("A", "done", "ok")
 	r.doing("B", "C")
-	r.few("", "")
 	r.call("POST", "auto", map[string]any{"two": false})
 	c := r.room("C").projectDir()
 	commit(t, c, "half.txt", "half\n", "half of C")

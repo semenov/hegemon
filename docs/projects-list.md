@@ -349,12 +349,22 @@
   - `hegemon task add --alone`, "Goes alone" on the page: waits till no other changes files, none starts beside it, none overtakes it. `--after` as before.
   - Things there's one of: `hegemon use <name> -- <command>` (a file lock in `~/.hegemon/locks`, free when the command ends; for all projects of the Mac, so a project's own thing is named with its name; Codex's sandbox may write there). Hegemon's
     simulators: `tools/sim.sh`.
-  - The number changed to or from 1 while a task runs: that one ends as it began, by itself, before the new way begins. With 1 again, a task with work on its branch is
-    told where it is.
+  - The number raised from 1 while a task runs in the project's folder itself (hgm-pxqumm; the user, Dec 25: "why does the task hang among the open ones, is it a bug? It says 2 there,
+    I set it"): that one ends as it began, and the others start beside it at once, in copies (`inFolder`, lanes.go). Until then they waited for it, for hours.
+    - **Nothing is merged while it works**: it commits in that folder itself, and what's under it mustn't change. A copy begins from the branch it found the folder on (`folderBases`), whatever
+      it has switched to, and its session is told that what's uncommitted there isn't in the copy (`workplace.Beside`).
+    - One that's finished asks `hegemon task merge`, and is put aside (`leaveToMerge`, `putAside`; `Todo.MergeAt`, `finished` in the JSON): its session closes, its place and copy go to others, the work stays on
+      its branch. It isn't "waits" of `Job.Merge`, a live session in line for minutes: that stays between copies.
+    - It goes on by itself, before all others, in the order they finished, one at a time: `mergeOpen` looks at what's being done now, so however the first one ends (done, stopped, failed, asks, waits itself)
+      nothing hangs. What the user adds to it is done at once. On hold, it waits with the rest. A first one that waits for a limit gives way if another payer's is to be merged (`givesWay`).
+    - Taken up again after a stop, the first one works in a copy too, and is told to bring over what it left in the folder (`workplace.Moved`).
+    - In the app: the badge "Waits to merge" with an hourglass, "Finished, merged after ◆…" on the card, why on the page (`Todo.behind`, `stands` folder or merging). The time counts as waiting to merge.
+      `TestBesideFolder*`; `TwoTasks/testBeside`; the probe `beside` (docs/parity.md).
+  - The number set to 1 while several run: they end as they began, before the next starts. With 1 again, a task with work on its branch is told where it is.
   - Why fewer go than set (`Auto.few`, `few()` in lanes.go; the app's `fewWords`): the user turned on 2 while a task was being done in the folder, and
-    "nothing happened" (Dec 24). Said under "At once" and on a waiting task's page: that task began in the folder itself, one goes alone, or the next one is to.
+    "nothing happened" (Dec 24). Said under "At once" and on a waiting task's page: one goes alone, or the next one is to.
     Only when something waits for it. A limit and the restart are said under Auto, just above. On a card what an open task waits for is never cut: the time goes
-    first, then it takes a line of its own (`TaskMeta`). `TestAlone`, `TestTwoSwitched`; `TwoTasks/testFew`.
+    first, then it takes a line of its own (`TaskMeta`). `TestAlone`, `TestTwoSwitched`; `TwoTasks/testFew`. A third reason, "it began in the folder itself", is gone since others start beside it (above).
   - Stop works on a task that waits for its turn too. Renamed or trashed, a project takes its copies along. Secrets are found from a copy (`outOfCopy`).
   - Tried with real Claude (Dec 24): two apart, two changing the same line (both changes kept), a question in the middle, SIGTERM in the middle
     of a merge. `TestCopy*`, `TestLand*`, `TestTwo*`, `TestAlone`, `TestUse`; `TestSeveral*`, `TestThreeAtOnce`, `TestParallelCommand`; `TwoTasks` in the simulator.

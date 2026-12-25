@@ -80,7 +80,7 @@ struct TaskList: View {
     private var auto: AutoMode? { chat.meta.auto }
     /// A server from before Dec 24 starts one only while Claude is idle; now it's simply the next.
     private func canStart(_ t: Todo) -> Bool {
-        t.status == .new && t.waits == nil && (t.auto != nil ? t.go != true && !t.answered : !busy && auto?.now == nil)
+        t.status == .new && t.waits == nil && t.behind == nil && (t.auto != nil ? t.go != true && !t.answered : !busy && auto?.now == nil)
     }
 
     private var autoNote: String {
@@ -386,8 +386,8 @@ private struct TaskDetails: View {
                         // One that failed too: its limit or its money may be what's wrong. One being done goes over from where it is.
                         if t.status == .new || t.failed == true || t.running == true && store.moves != nil, !apart, t.starting != true { doer(t, m, store) }
                     }
-                    if t.status == .new, !apart, let on = t.readonly { readOnly(on, auto: t.auto != false, who: t.agent) }
-                    if t.status == .new, !apart, t.readonly != true, (chat.meta.auto?.together ?? 1) > 1, let on = t.alone { goesAlone(on) }
+                    if t.status == .new, !t.toMerge, !apart, let on = t.readonly { readOnly(on, auto: t.auto != false, who: t.agent) }
+                    if t.status == .new, !t.toMerge, !apart, t.readonly != true, (chat.meta.auto?.together ?? 1) > 1, let on = t.alone { goesAlone(on) }
                     if let keys = t.with, !keys.isEmpty { TogetherTasks(chat: chat, keys: keys) }
                     if !t.isParked, !(t.status == .new && t.asker != nil) { LinkedTasks(task: t) }
                     TaskCommits(task: t)
@@ -685,6 +685,10 @@ private struct TaskDetails: View {
     @ViewBuilder private func waiting(_ t: Todo) -> some View {
         if t.isParked || t.asker != nil { LinkedTasks(task: t) }
         if t.isParked {
+        } else if t.toMerge {
+            LinkedText(t.mergeLine, size: 15).foregroundStyle(Theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("task.toMerge")
         } else if t.answered || t.go == true || t.goesOn {
             if t.answered, t.thread == nil {
                 TalkRow(line: TalkLine(at: 0, kind: "answered", text: t.answer, with: t.enclosed), task: t, chat: chat)

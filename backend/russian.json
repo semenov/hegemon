@@ -104,6 +104,7 @@
  "It's being worked on: stop it first": "Задача в работе: сначала остановите её",
  "It needs your answer first": "Сначала нужен ваш ответ",
  "It continues a task that needs you: answer that one first": "Она продолжает задачу, которая ждёт вас: сначала ответьте в той",
+ "It's finished, and is merged by itself once the task before it ends": "Она готова и вольётся сама, когда закончится задача перед ней",
  "This dictation has ended": "Эта диктовка уже закончилась",
  "bad audio": "неверный звук",
  "no Whisper model at *": "нет модели Whisper в *",

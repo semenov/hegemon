@@ -275,7 +275,7 @@ func (c *Chat) taskTurnEnded(id, failed string, stopped bool) {
 	switch {
 	case noUseTrying(failed) != "":
 		c.taskOver(j, "failed", noUseTrying(failed))
-	case stopped && j.Report == "": // it waits for Start now, or it would begin again at once
+	case stopped && (j.Report == "" || j.Report == putAsideToMerge): // it waits for Start now, or it would begin again at once
 		for _, id := range c.together(id) {
 			if i := c.todoAt(id); i >= 0 {
 				c.todos[i].Auto = false
@@ -410,6 +410,14 @@ func (c *Chat) stepJob(id string) {
 		if j.Nudges > 0 && r.workedLast() {
 			j.Nudges = 0
 		}
+	}
+	if j.Report == putAsideToMerge {
+		if c.inFolder() != nil {
+			c.putAside(j)
+			return
+		}
+		c.setJob(id, func(j *Job) { j.Report = "" }) // the folder is free meanwhile: in line, as with copies only
+		j.Report = ""
 	}
 	switch {
 	case j.Report != "":
@@ -617,6 +625,7 @@ func (c *Chat) startTask(id string) {
 	r.meta.Task = id
 	r.mu.Unlock()
 	job, on := c.auto().job(id)
+	merges := !on && t.MergeAt > 0 && !t.answered() && !t.Changed
 	if !on {
 		c.countCost(t) // of a go that was never ended
 		job = Job{Task: id, Aside: aside}
@@ -626,8 +635,16 @@ func (c *Chat) startTask(id string) {
 				used = append(used, j.Copy)
 			}
 			job.Copy = pickCopy(main, t.branch(), was, used)
-			job.placed(basesOf(main))
+			job.placed(onto(basesOf(main), c.folderBases()))
+			if merges {
+				job.placed(onto(basesOf(main), t.Runs[len(t.Runs)-1].bases()))
+				job.Merge, job.MergeAt = mergeWaits, t.MergeAt
+				if c.mergeFree(id) {
+					job.Merge = mergeNow
+				}
+			}
 		}
+		t.MergeAt = 0
 		switch {
 		case aside:
 			t.runStart("") // what's committed meanwhile is another's
@@ -699,6 +716,11 @@ func (c *Chat) startTask(id string) {
 		in.note = autoNote(now, back, handed, opened, w, more, own)
 		if job.Merge == mergeNow && w != nil {
 			in.note += "\n\n<hegemon-note>\nIt's this task's turn to merge, and nobody else can until you report. " + mergeText(*w) + "\n</hegemon-note>"
+		} else if job.Merge == mergeWaits && w != nil { // another has asked for it this very moment
+			in.note += "\n\n<hegemon-note>\nAnother task is merging just now, and yours is next: end your turn, without a report. A message comes when it's your turn.\n</hegemon-note>"
+		}
+		if merges && back {
+			in = messageIn{Text: "It's your turn to merge.", ClientID: in.ClientID, From: "Tasks", note: in.note}
 		}
 	}
 	got, any := takeNews(id) // what it waited for, or what came while it lay
@@ -909,8 +931,11 @@ func autoNote(t Todo, back, handed, opened bool, w *workplace, more string, own 
 		s += ". Go on with it from where it stopped."
 	case back:
 		s = "The task " + t.Key + " of this session was stopped and is taken up again now. Go on from where it stopped."
-		if t.waited() {
+		switch t.lastHow() {
+		case "waiting":
 			s = "The task " + t.Key + " of this session was put aside to wait for others, and goes on now."
+		case putAsideToMerge:
+			s = "You had finished the task " + t.Key + " in this session, and it was put aside until the one that worked in the project's folder itself ended. Now it has: bring your work in."
 		}
 	case handed && t.Reopened && t.answered():
 		s = "The task " + t.Key + " was finished by another agent, whose conversation is above, and the user has something to add: the last part of the message below, after the task's text. Do that; the rest is done."
@@ -967,14 +992,14 @@ func after(s string) string {
 	return "\n\n" + s
 }
 
-// waited: the last go at it ended with hegemon task wait.
-func (t Todo) waited() bool {
+// lastHow is how the last go at it ended.
+func (t Todo) lastHow() string {
 	for _, r := range slices.Backward(t.Runs) {
 		if r.Ended > 0 {
-			return r.How == "waiting"
+			return r.How
 		}
 	}
-	return false
+	return ""
 }
 
 // userNote goes with what the user writes into a task's conversation while Claude is at it.

@@ -257,6 +257,9 @@ const (
 
 // mergeFree: nobody has the turn, and nobody asked for it before this task. Caller holds c.mu.
 func (c *Chat) mergeFree(id string) bool {
+	if c.inFolder() != nil {
+		return false
+	}
 	jobs := c.auto().Jobs
 	mine, _ := c.auto().job(id)
 	for _, j := range jobs {
@@ -267,8 +270,110 @@ func (c *Chat) mergeFree(id string) bool {
 	return true
 }
 
-// askMerge: `hegemon task merge`. No lock held.
-func (c *Chat) askMerge(id string) (string, error) {
+// How a task leaves its session once it's finished and can't be merged yet, since another works in the project's
+// folder itself, for hours perhaps: Job.Report until its turn ends, and then its run's end.
+const putAsideToMerge = "merge"
+
+// toMerge: it's finished and put aside until it can be merged. With something new to do in it, it goes on as any other.
+func (t Todo) toMerge() bool { return t.MergeAt > 0 && !t.Running && !t.answered() && !t.Changed }
+
+// mergeOpen: one that was put aside can be merged now. Worked out from what's being done, so however the one it waited
+// for ends (done, stopped, failed, blocked, waiting itself), it goes on. Caller holds c.mu.
+func (c *Chat) mergeOpen() bool {
+	return c.inFolder() == nil && !slices.ContainsFunc(c.auto().Jobs, func(j Job) bool { return j.Merge != "" })
+}
+
+// mergeAfter is the task that one put aside waits for, nil for none. Caller holds c.mu.
+func (c *Chat) mergeAfter() *Todo {
+	if f := c.inFolder(); f != nil {
+		return f
+	}
+	for _, j := range c.auto().Jobs {
+		if i := c.todoAt(j.Task); j.Merge != "" && i >= 0 {
+			return &c.todos[i]
+		}
+	}
+	return nil
+}
+
+// leaveToMerge: `hegemon task merge` while a task works in the project's folder itself. done is false when there's
+// none any more. No lock held.
+func (c *Chat) leaveToMerge(id string, w workplace, bg int) (out string, done bool, err error) {
+	if notLanded(w) == nil {
+		return "Everything of yours is in " + w.Base + " already: report.", true, nil
+	}
+	if err := w.committed(); err != nil {
+		return "", true, err
+	}
+	if bg > 0 {
+		return "", true, fmt.Errorf("%d background task(s) of this session still run, and it closes until your turn to merge: wait for them, or stop what isn't needed, then hegemon task merge again", bg)
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	f := c.inFolder()
+	if f == nil {
+		return "", false, nil
+	}
+	c.setJob(id, func(j *Job) { j.Merge, j.MergeAt, j.Report = mergeWaits, time.Now().UnixNano(), putAsideToMerge })
+	c.todosChanged()
+	return fmt.Sprintf("Not yet: the task %s %q works in the project's folder itself, and nothing is merged until it ends, perhaps in hours. If anything of yours isn't finished or checked, do that first. Then end your turn, without a report and without hegemon task wait: this session closes and gives its place to others, your work stays on %s, and you go on here by yourself once it's your turn.", f.Key, clip(oneLine(f.name()), 100), w.Branch), true, nil
+}
+
+// leftToMerge: it's to be put aside already, and says besides that it waits for the task in the project's folder (key), as
+// Codex did: as a wait for another's work, it would hang on what comes of that one. No lock held.
+func (c *Chat) leftToMerge(id, key string) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	j, _ := c.auto().lead(id)
+	f := c.inFolder()
+	return j.Report == putAsideToMerge && f != nil && strings.EqualFold(f.Key, key)
+}
+
+// committed: the copy can be given to another task as it is.
+func (w workplace) committed() error {
+	if op, dir := w.underWay(); op != "" {
+		return fmt.Errorf("a %s is under way in %s: finish it or undo it (git %s --abort) first", op, dir, op)
+	}
+	if !w.onBranch() {
+		return fmt.Errorf("%s isn't on %s: bring the work there first", w.Dir, w.Branch)
+	}
+	if dirty, _ := w.dirty(); dirty != "" {
+		return fmt.Errorf("commit your work on %s first (this copy is given to the next task), or remove what isn't needed:\n%s", w.Branch, clip(dirty, 800))
+	}
+	return nil
+}
+
+// putAside: the session's turn is over, and what it does waits to be merged: without a place, a copy or a live
+// session. Caller holds c.mu.
+func (c *Chat) putAside(j Job) {
+	after, key := "", ""
+	if f := c.inFolder(); f != nil {
+		after, key = f.Key+" "+f.name(), f.Key
+	}
+	room := ""
+	for _, id := range c.together(j.Task) {
+		c.setAuto(func(a *Auto) { a.dropJob(id) })
+		i := c.todoAt(id)
+		if i < 0 {
+			continue
+		}
+		t := &c.todos[i]
+		c.countCost(t)
+		t.Running, t.MergeAt, room = false, j.MergeAt, t.Room
+		t.event(evReady, after)
+		t.runEnd(c.projectDir(), putAsideToMerge, c.sessionOf(t))
+		c.tell(newsWaits, *t, "its turn to be merged, since it's finished and "+after+" works in the project's folder itself")
+		log.Printf("chat %s: task %s: finished, to be merged after %s", c.meta.ID[:8], t.Key, key)
+	}
+	c.setAuto(func(a *Auto) { a.Fails = 0 })
+	c.todosChanged()
+	if room != "" && !c.goesOnIn(room) {
+		closeRoom(room)
+	}
+}
+
+// askMerge: `hegemon task merge`; bg: what its session has running in the background. No lock held.
+func (c *Chat) askMerge(id string, bg int) (string, error) {
 	c.mu.Lock()
 	w, ok := c.workplaceOf(id)
 	if !ok {
@@ -276,6 +381,13 @@ func (c *Chat) askMerge(id string) (string, error) {
 		return "", errors.New("this task works in the project's folder itself: there's nothing to merge")
 	}
 	j, _ := c.auto().job(id)
+	if j.Merge != mergeNow && c.inFolder() != nil {
+		c.mu.Unlock()
+		if out, done, err := c.leaveToMerge(id, w, bg); done {
+			return out, err
+		}
+		c.mu.Lock()
+	}
 	if j.Merge != mergeNow {
 		if j.Merge == "" {
 			j.Merge, j.MergeAt = mergeWaits, time.Now().UnixNano()

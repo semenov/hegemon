@@ -278,6 +278,12 @@ func (c *Chat) tasksSince(n int, since int64, most, result int) string {
 			line("waits for "+t.waitsFor(), t, "")
 		case t.Skipped != "":
 			line("needs the user", t, theQuestion(t.Skipped))
+		case t.toMerge():
+			s := "finished, waits to be merged"
+			if f := c.mergeAfter(); f != nil {
+				s += " after " + f.Key
+			}
+			line(s, t, "")
 		case left >= n:
 			left++
 		case t.Auto || t.asked():

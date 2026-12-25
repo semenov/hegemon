@@ -52,7 +52,7 @@ func (t Todo) asked() bool { return t.Go || t.answered() }
 func (c *Chat) blockTask(i int, question string, failed bool) {
 	t := &c.todos[i]
 	c.countCost(t)
-	t.Running, t.Failed = false, failed
+	t.Running, t.Failed, t.MergeAt = false, failed, 0
 	t.Skipped, t.Replies = splitReplies(question)
 	if t.Skipped = strings.TrimSpace(t.Skipped); t.Skipped == "" {
 		t.Skipped = "It needs you"
@@ -140,6 +140,9 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 		r.mu.Lock()
 		id := r.meta.Task
 		r.mu.Unlock()
+		if c.leftToMerge(id, req.Key) {
+			return "Noted already, with hegemon task merge: you go on by yourself once it ends. End your turn now with one short sentence.", nil
+		}
 		if err := c.mayWait(id, req.Key); err != nil {
 			return "", err
 		}
@@ -167,10 +170,10 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 		return c.tasksText(50), nil
 	case "merge", "land": // copies.go
 		r.mu.Lock()
-		id := r.meta.Task
+		id, bg := r.meta.Task, len(r.state.Background)
 		r.mu.Unlock()
 		if how == "merge" {
-			return c.askMerge(id)
+			return c.askMerge(id, bg)
 		}
 		return c.landTask(id)
 	default:

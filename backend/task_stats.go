@@ -81,6 +81,9 @@ func (t *Todo) times(now int64) (a taskTime, ok bool) {
 			case "blocked", "failed":
 				at = until(evAnswered, evPassed)
 				a.You += at - from
+			case putAsideToMerge:
+				at = until()
+				a.Merge += at - from
 			case "waiting":
 				at = until(evHeard)
 				a.Other += at - from

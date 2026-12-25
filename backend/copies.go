@@ -46,6 +46,8 @@ type workplace struct {
 	Kept    []string // of them, those changed here: not replaced by the project's newer ones
 	Left    []string // in no repository and too large to copy
 	Resumed bool     // the branch has work from before
+	Beside  string   // the task that works in the project's folder itself meanwhile (inFolder)
+	Moved   bool     // the task itself worked there until now
 	Cut     []string // refs with a merge or rebase cut off in the middle, as it stood
 }
 
@@ -91,6 +93,44 @@ func basesOf(main string) (out []RepoBase) {
 		out = append(out, RepoBase{Path: p, Base: gitBranch(filepath.Join(main, p))})
 	}
 	return out
+}
+
+// folderBases is the branches that the task in the project's folder itself found it on: it may have switched them
+// since, or be in the middle of a rebase. Caller holds c.mu.
+func (c *Chat) folderBases() (out []RepoBase) {
+	if f := c.inFolder(); f != nil && len(f.Runs) > 0 {
+		out = f.Runs[len(f.Runs)-1].bases()
+	}
+	return out
+}
+
+func (r TaskRun) bases() (out []RepoBase) {
+	for _, p := range r.Repos {
+		if p.Branch != "" {
+			out = append(out, RepoBase{Path: p.Path, Base: p.Branch})
+		}
+	}
+	return out
+}
+
+// onto is these with the branches of those where they name another.
+func onto(bases, known []RepoBase) []RepoBase {
+	for i, b := range bases {
+		if k := slices.IndexFunc(known, func(k RepoBase) bool { return k.Path == b.Path }); k >= 0 {
+			bases[i].Base = known[k].Base
+		}
+	}
+	return bases
+}
+
+// leftFolder: its last go was in the project's folder itself, and wasn't its end.
+func (t Todo) leftFolder() bool {
+	for _, r := range slices.Backward(t.Runs) {
+		if r.Ended > 0 {
+			return r.How != "done" && len(r.Repos) > 0 && r.Repos[0].Copy == 0
+		}
+	}
+	return false
 }
 
 // several: more than the project's folder itself.
@@ -337,9 +377,12 @@ func copyOn(main string, n int, branch string) bool {
 }
 
 // openCopy makes the copy ready for the task: made if it isn't there, freed of what another task left in it,
-// on the task's branch.
-func openCopy(main string, n int, branch string) (workplace, error) {
-	w := placeAt(main, n, branch, basesOf(main))
+// on the task's branch, to be merged into these ("": those the project's folder is on).
+func openCopy(main string, n int, branch string, bases ...RepoBase) (workplace, error) {
+	if len(bases) == 0 {
+		bases = basesOf(main)
+	}
+	w := placeAt(main, n, branch, bases)
 	if len(w.Repos) == 0 {
 		return w, errors.New("the project isn't in git any more: set the tasks to go one at a time")
 	}
@@ -795,6 +838,12 @@ func (w workplace) note() string {
 	s := fmt.Sprintf("You work in a copy of the project: %s, on the branch %s, begun from %s. The project's own folder is %s.", w.Dir, w.Branch, w.Base, w.Main)
 	if w.several() {
 		s = fmt.Sprintf("You work in a copy of the project: %s. The project's own folder is %s. It holds several git repositories, and here each is on the branch %s: %s.", w.Dir, w.Main, w.Branch, w.repoList())
+	}
+	if w.Moved {
+		s += " Until now you worked on this task in the project's folder itself. What you left there uncommitted, or on another branch, isn't here: look (git -C " + w.Main + " status, git branch), bring over what's yours, and only then put those files back there as they were, leaving everything that isn't yours."
+	}
+	if w.Beside != "" {
+		s += " Another task, " + w.Beside + ", works in the project's own folder at the same time: it began there before tasks had copies. What it hasn't committed isn't in your copy, and may be half done there: if yours touches the same, look there, reading only, and don't do its work. Nothing is merged until it ends; do all of yours meanwhile, and hegemon task merge says what to do then."
 	}
 	if w.Resumed {
 		s += " Your earlier work on this task is on the branch; what wasn't committed is there too, uncommitted."

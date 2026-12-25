@@ -104,44 +104,53 @@ final class TwoTasks: XCTestCase {
         XCTAssertTrue(app.staticTexts["tasks.atonce.note"].label.contains("git"))
     }
 
+    private func staged(_ chat: String) {
+        let ru = ProcessInfo.processInfo.environment["TOWER_RU"] == "1"
+        app.launchArguments = (ru ? ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU"] : []) + ["-openChat", "\(chat)000000-1111-4222-8333-444444444444"]
+        app.launch()
+        sleep(3)
+        Tasks.open(app)
+        XCTAssertTrue(number(1).waitForExistence(timeout: 15))
+        sleep(1)
+    }
+
+    private var few: XCUIElement { app.descendants(matching: .any)["tasks.atonce.few"].firstMatch }
+
     /// Why fewer go than the number says: `tools/stage-few.py`, a chat for each reason. TOWER_RU=1 for Russian.
     func testFew() {
-        let ru = ProcessInfo.processInfo.environment["TOWER_RU"] == "1"
-        for (chat, words) in [("f0", "hgm-aa11aa"), ("a0", "hgm-bb11bb"), ("e0", "hgm-cc22cc"), ("d0", "")] {
-            app.launchArguments = (ru ? ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU"] : []) + ["-openChat", "\(chat)000000-1111-4222-8333-444444444444"]
-            app.launch()
-            sleep(3)
-            Tasks.open(app)
-            XCTAssertTrue(number(1).waitForExistence(timeout: 15))
-            sleep(1)
-            let few = app.descendants(matching: .any)["tasks.atonce.few"].firstMatch
-            if chat == "f0" { // turned on while one is being done
-                if !number(1).isSelected { pick(1) } // from a run before
-                XCTAssertFalse(few.exists)
-                number(2).tap()
-            }
+        for (chat, words) in [("a0", "hgm-bb11bb"), ("e0", "hgm-cc22cc"), ("d0", "")] {
+            staged(chat)
             if !words.isEmpty {
                 XCTAssertTrue(few.waitForExistence(timeout: 5))
                 XCTAssertTrue(few.label.replacingOccurrences(of: "\u{2011}", with: "-").contains(words), few.label) // keys are drawn with a hyphen that does not break
             }
             Tasks.shot(app, "few-\(chat)")
-            if chat == "f0" {
-                number(3).tap()
-                sleep(1)
-                Tasks.shot(app, "few-three")
-                few.links.firstMatch.tap() // the number leads to its task
-                XCTAssertTrue(app.buttons["task.session"].waitForExistence(timeout: 10))
-                Tasks.shot(app, "few-link")
-                app.navigationBars.buttons.firstMatch.tap()
-                sleep(1)
-                app.swipeUp()
-                sleep(1)
-                tap("Проверить поиск по старым чатам")
-                XCTAssertTrue(app.switches["task.auto"].waitForExistence(timeout: 5))
-                sleep(1)
-                Tasks.shot(app, "few-page")
-            }
         }
+    }
+
+    /// One began in the project's folder itself, then 2 is set: the next starts at once, and two finished ones say after which
+    /// they're merged. `tools/stage-few.py`, TOWER_RU=1.
+    func testBeside() {
+        staged("f0")
+        let badges = app.staticTexts.matching(NSPredicate(format: "identifier == 'task.state' AND label IN {'In progress', 'В работе'}"))
+        if !number(1).isSelected { pick(1) } // from a run before
+        number(2).tap()
+        let two = expectation(for: NSPredicate { _, _ in badges.count == 2 }, evaluatedWith: nil)
+        wait(for: [two], timeout: 15)
+        XCTAssertFalse(few.exists)
+        Tasks.shot(app, "beside-list")
+        app.swipeUp()
+        sleep(1)
+        Tasks.shot(app, "beside-ready")
+        tap("Исправить заметки: чьи были торренты")
+        let line = app.descendants(matching: .any)["task.toMerge"].firstMatch
+        XCTAssertTrue(line.waitForExistence(timeout: 10))
+        sleep(1)
+        XCTAssertTrue(line.label.replacingOccurrences(of: "\u{2011}", with: "-").contains("hgm-aa11aa"), line.label)
+        Tasks.shot(app, "beside-page")
+        app.swipeUp()
+        sleep(1)
+        Tasks.shot(app, "beside-history")
     }
 
     func testRussian() {

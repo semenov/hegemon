@@ -19,11 +19,16 @@ def project(id, name, auto):
     json.dump(dict(meta=dict(id=id, project=name, title=name, created=iso(now - 9e6), updated=iso(now), started=True, prompt_rev=99, auto=auto),
                    items=[dict(id='u1', kind='user', text='Привет', ts=iso(now - 90 * m), state='sent')]), open(f'{S}/state/chats/{id}.json', 'w'), ensure_ascii=False)
 
-project('f0', 'folder', dict(at_once=1))  # the test sets 2 while the first is being done
+project('f0', 'folder', dict(at_once=1))  # testBeside sets 2 while the first is being done in the folder
 task('aa11aa', 'folder', 0, 'Смена агента: чат вместе с задачами', go=True)
 task('aa22aa', 'folder', 1, 'Сделать верх главного экрана красивее', answer='Да', pictures=3)
 task('aa33aa', 'folder', 2, 'Картинки не видны на странице задачи', go=True, files=[dict(name='notes.txt', size=900)])
 task('aa44aa', 'folder', 3, 'Проверить поиск по старым чатам')
+for n, (key, title) in enumerate([('aa55aa', 'Исправить заметки: чьи были торренты'), ('aa66aa', 'Показывать размер вложений')]):  # finished beside it, to be merged after it
+    task(key, 'folder', 4 + n, title, sent=True, finished=(now - (5 - n) * m) * 1000000,
+         runs=[dict(started=now - 40 * m, ended=now - (5 - n) * m, how='merge', repos=[dict(path='.', copy=1, branch='main', unfinished=[dict(name='hgm-' + key, commits=[dict(hash='1a2b3c4', subject=title)])])])],
+         events=[dict(at=now - 50 * m, kind='added', text=''), dict(at=now - 40 * m, kind='started', text=''), dict(at=now - 20 * m, kind='step', text='Нашёл место, исправил и проверил'),
+                 dict(at=now - (5 - n) * m, kind='ready', text='hgm-aa11aa Смена агента: чат вместе с задачами')])
 project('a0', 'alone', dict(at_once=2))
 task('bb11bb', 'alone', 0, 'Переписать хранилище', alone=True)
 task('bb22bb', 'alone', 1, 'Поправить отступы')

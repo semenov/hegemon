@@ -72,6 +72,7 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 | A word to a running task; Stop, Continue; a background command | yes | yes | yes | yes |
 | A bug found on the way becomes a task | yes | yes | yes | yes |
 | Two at once in copies, a conflict merged, `hegemon parallel`, `hegemon use` | yes | yes | yes | yes |
+| Two at once set while one works in the project's folder: the next starts in a copy, finished it's put aside, then merged by itself (30) | yes | yes | yes | yes |
 | Several small ones in one session | yes | yes | yes | yes |
 | Server restarted in the middle | yes | yes | yes | yes |
 | The program dies in the middle: known at once, tried again after 30 s, done (21) | yes | yes | yes | yes |
@@ -136,6 +137,8 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
     a restart in the middle, a session busy with another task: unit tests with a stand-in.
 29. hgm-wyuscv, Dec 25: `docs/projects-list.md`, "A question is answered out of turn". Probe `asked`, once each, on Haiku, GPT-6 Luna, DeepSeek V4.1 Flash on Go and Gemini Helium: a waiting task answers another's question with the only place taken, then goes on with the result.
     An answer that takes work or the user, silence, a restart in the middle: unit tests with a stand-in.
+30. hgm-pxqumm, Dec 25: `docs/projects-list.md`, In parallel ("The number raised from 1..."). Probe `beside`, on Haiku, GPT-6 Luna, DeepSeek V4.1 Flash on Go and Gemini Helium, both adding to the same place of one file. Codex, told that it's put aside, said
+    `hegemon task wait` for the first one besides, which put it among those that wait for others' work: taken as said already now (`leftToMerge`). The first one stopped, failed, asking or waiting itself: unit tests with a stand-in.
 
 Besides: **Google keeps Antigravity's conversations** (`docs/engines.md`), and since HQ and moving work are on for it too, `hegemon projects` there tells Google the names and descriptions of the user's projects, and `hegemon task list` in HQ the titles and reports of their tasks.
 

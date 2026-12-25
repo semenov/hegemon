@@ -66,6 +66,7 @@ struct TaskCard: View {
         if let r = task.result, !r.isEmpty { return (tr("Result", "Результат"), MD.plain(r)) }
         if task.status == .new, let a = task.asker { return (tr("\(a.project) asks", "\(a.project) спрашивает"), MD.plain(a.asks ?? "")) }
         if task.isParked, let w = task.waitsFor { return (nil, w) }
+        if task.toMerge { return (nil, task.mergeWords) }
         if task.status == .running, let s = task.steps?.last { return (tr("Now", "Сейчас"), MD.plain(s.text)) }
         return nil
     }
@@ -217,7 +218,7 @@ struct TaskMeta: View {
     private var badge: some View {
         let color = gone == nil ? task.status.color : Theme.muted
         return HStack(spacing: 4) {
-            if gone == nil { Image(systemName: task.isParked ? "hourglass" : task.status.icon).font(.ui(10.5, .semibold)).accessibilityHidden(true) }
+            if gone == nil { Image(systemName: task.isParked || task.toMerge ? "hourglass" : task.status.icon).font(.ui(10.5, .semibold)).accessibilityHidden(true) }
             Text(gone ?? task.stateName(later: later)).font(.ui(12.5, .semibold)).accessibilityIdentifier("task.state")
         }
         .foregroundStyle(color)
@@ -231,7 +232,7 @@ struct TaskMeta: View {
     private var waiting: String? {
         guard task.status == .new, gone == nil else { return nil }
         if task.answering != nil { return tr("answers now", "отвечает сейчас") }
-        if task.isParked { return nil }
+        if task.isParked || task.toMerge { return nil }
         if let s = task.standsWords { return s }
         return task.answered ? tr("answered, goes next", "с ответом, следующая") : task.waits != nil ? tr("after the one before", "после предыдущей")
             : task.go == true ? tr("starts next", "следующая") : task.auto == false ? tr("you start it", "вручную") : nil
@@ -332,6 +333,26 @@ extension Todo {
     /// It was begun, and goes on in its turn: not "Open", as if nothing had been done.
     var goesOn: Bool { status == .new && !isParked && sent == true && (go == true || answered || auto == true) && waits == nil }
 
+    /// One that's finished and put aside, on its card: after which it's merged. In one line, so without that one's title.
+    var mergeWords: String {
+        guard let a = behind else { return tr("Finished. ", "Готова. ") + mergeLine }
+        return tr("Finished, merged after \(a.key)", "Готова, вольётся после \(a.key)")
+    }
+
+    /// The same on its page, under "Finished", with why.
+    var mergeLine: String {
+        guard let a = behind else {
+            return switch stands {
+            case "hold": tr("It's merged once you let the project's tasks go.", "Вольётся, когда вы отпустите задачи проекта.")
+            case _ where auto == false && go != true: tr("It's merged once you start it.", "Вольётся, когда вы её запустите.")
+            default: tr("It's merged by itself as soon as a place is free.", "Вольётся сама, как только освободится место.")
+            }
+        }
+        return tr("It's merged by itself after \(a.key), “\(a.name)”.", "Вольётся сама после \(a.key) «\(a.name)».") + (stands == "folder"
+            ? tr(" That one works in the project's own folder, so nothing is changed there until it ends.", " Та работает в самой папке проекта, поэтому до её конца там ничего не меняется.")
+            : stands == "merging" ? tr(" That one is being merged now.", " Та сливается сейчас.") : "")
+    }
+
     /// Why it doesn't start yet, beside the badge.
     var standsWords: String? {
         switch stands {
@@ -377,7 +398,7 @@ extension Todo {
         case .running: starting == true ? tr("Starting", "Запускается") : later ? tr("Goes on later", "Продолжится позже")
             : merge == "waits" ? tr("Waits to merge", "Ждёт слияния") : merge == "now" ? tr("Merging", "Сливается") : tr("In progress", "В работе")
         case .done: tr("Done", "Готово")
-        case .new: isParked ? tr("Waits", "Ждёт") : goesOn ? tr("In line", "В очереди") : tr("Open", "Открыта")
+        case .new: toMerge ? tr("Waits to merge", "Ждёт слияния") : isParked ? tr("Waits", "Ждёт") : goesOn ? tr("In line", "В очереди") : tr("Open", "Открыта")
         }
     }
 }
@@ -423,7 +444,7 @@ extension LinkedTask {
         case "alone": tr("answers as soon as the other tasks there end", "ответит, как только там закончатся другие задачи")
         case "one": tr("answers after the task that goes alone there", "ответит после задачи, которая идёт там одна")
         case "hold", "held": tr("answers once you let the tasks there go", "ответит, когда вы отпустите задачи там")
-        case "queued": tr("answers in its turn", "ответит в свою очередь")
+        case "queued", "folder", "merging": tr("answers in its turn", "ответит в свою очередь")
         default: nil
         }
     }
@@ -439,6 +460,7 @@ extension LinkedTask {
         case "alone": tr("Goes on as soon as the other tasks there end", "Продолжится, как только там закончатся другие задачи")
         case "one": tr("Goes on after the task that goes alone there", "Продолжится после задачи, которая идёт там одна")
         case "hold", "held": tr("On hold there, until you let it go", "Стоит там, пока вы её не отпустите")
+        case "folder", "merging": tr("Finished, waits to be merged", "Готова, ждёт слияния")
         case "queued": tr("In line there", "Там в очереди")
         default: nil
         }
@@ -545,6 +567,7 @@ struct TaskHistory: View {
             case "heard": (tr("From \(there): \(words)", "Из \(there): \(words)"), Theme.text)
             case "passed": (tr("From the agent in \(there): \(words)", "От агента из \(there): \(words)"), Theme.text)
             case "waits": (words.isEmpty ? tr("Waits for an answer from \(there)", "Ждёт ответа: \(there)") : tr("Waits for \(there): \(words)", "Ждёт \(there): \(words)"), Theme.muted)
+            case "ready": (tr("Finished, to be merged after \(words)", "Работа готова, вольётся после \(words)"), Theme.text) // evReady
             case "agreed": (tr("You agreed to: \(words)", "Вы согласились: \(words)"), Theme.text)
             case "merged": (words, Theme.accent)
             case "joined": (words, Theme.muted)
@@ -555,7 +578,7 @@ struct TaskHistory: View {
             default: (words, Theme.text)
             }
             let dot = switch e.kind {
-            case "started", "reopened", "step", "merged", "done", "needs", "inquired", "replied": Theme.accent
+            case "started", "reopened", "step", "ready", "merged", "done", "needs", "inquired", "replied": Theme.accent
             case "asked", "failed": Theme.attention
             case "added", "edited", "answered", "said", "agreed": Theme.link
             case "heard", "passed": Theme.violet

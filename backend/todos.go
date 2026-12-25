@@ -113,6 +113,10 @@ type Todo struct {
 	Relay    string   `json:"relay,omitempty"`
 	Agreed   string   `json:"agreed,omitempty"`
 	AnswerBy string   `json:"answer_by,omitempty"`
+	// Finished, and put aside till it can be merged (merging.go): since when (unix ns).
+	MergeAt int64 `json:"finished,omitempty"`
+	// For the app, never saved: the task it's merged after.
+	MergeAfter *Named `json:"behind,omitempty"`
 	// Another task's question that it answers now, out of turn (links_asked.go).
 	Answering *Answering `json:"answering,omitempty"`
 	// For the app, never saved: why it doesn't start yet (Chat.stands).
@@ -120,6 +124,12 @@ type Todo struct {
 	// For the app, never saved: what it waits for, and what goes on after it.
 	Awaits []Linked `json:"awaits,omitempty"`
 	Next   []Linked `json:"next,omitempty"`
+}
+
+// Named is a task by its key and name.
+type Named struct {
+	Key  string `json:"key"`
+	Name string `json:"name"`
 }
 
 // todoExtra is what's attached to a task, kept in a file of its own: too big for the app's list.
@@ -174,6 +184,9 @@ func (c *Chat) todoList() []Todo {
 		} else if t.Skipped == "" && t.Waits == "" && (t.Auto || t.asked()) {
 			_, out[i].Limit = limitOf(out[i].Model)
 			out[i].Stands = c.stands(t)
+			if f := c.mergeAfter(); f != nil && t.toMerge() {
+				out[i].MergeAfter = &Named{f.Key, f.name()}
+			}
 		}
 	}
 	return out
@@ -513,6 +526,8 @@ func startTodo(id string, body json.RawMessage) (int, any) {
 		c.unblock(i)
 	case c.todos[i].Waits != "":
 		return 409, errBody("It continues a task that needs you: answer that one first")
+	case c.todos[i].toMerge() && !c.mergeOpen():
+		return 409, errBody("It's finished, and is merged by itself once the task before it ends")
 	}
 	if !c.todos[i].asked() {
 		c.askedFirst(in.ID)

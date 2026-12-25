@@ -92,6 +92,7 @@ chat %s: task %s waits for its limit, another engine's goes first
 chat %s: task %s, asked by another project: %s
 chat %s: task %s: %d commits into %s%s
 chat %s: task %s: %s
+chat %s: task %s: finished, to be merged after %s
 chat %s: task %s: its new text: %v
 chat %s: task %s: no place to work: %v
 chat %s: task %s: talked with the user (answered: %v, asks anew: %v, decided: %v)

@@ -211,7 +211,11 @@ func (c *Chat) givesWay(j Job) bool {
 	if _, hit := limitOf(mine); !hit {
 		return false
 	}
-	next := c.pick(j.Aside, func(t Todo) bool { return c.canRun(t) && payer(c.modelFor(t)) != payer(mine) })
+	other := func(t Todo) bool { return c.canRun(t) && payer(c.modelFor(t)) != payer(mine) }
+	if f := c.inFolder(); f != nil && f.ID == j.Task && slices.ContainsFunc(c.todos, func(t Todo) bool { return t.toMerge() && t.Auto && other(t) }) {
+		return true // it keeps finished ones from being merged
+	}
+	next := c.pick(j.Aside, other)
 	return next >= 0
 }
 

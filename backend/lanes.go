@@ -2,6 +2,7 @@ package main
 
 import (
 	"cmp"
+	"fmt"
 	"log"
 	"os/exec"
 	"path/filepath"
@@ -41,7 +42,7 @@ func (c *Chat) full(aside bool) bool {
 // Few is why fewer tasks that change files go at once than the user set, for the app: it looked as if the
 // setting did nothing (the user, Dec 24). A limit and the server's restart are told by Until and Hold.
 type Few struct {
-	Why  string `json:"why"`  // folder: Task began in the project's own folder; alone: it goes alone; next: it's to go alone, and waits for the others to end
+	Why  string `json:"why"`  // alone: Task goes alone; next: it's to go alone, and waits for the others to end
 	Task string `json:"task"` // its ID
 }
 
@@ -70,13 +71,20 @@ func (c *Chat) few() *Few {
 // Caller holds c.mu.
 func (c *Chat) unjoined() *Few {
 	for _, j := range c.auto().Jobs {
-		i := c.todoAt(j.Task)
-		switch {
-		case j.Aside:
-		case j.Copy == 0: // in the folder itself since before the copies
-			return &Few{"folder", j.Task}
-		case i >= 0 && c.todos[i].Alone:
+		if i := c.todoAt(j.Task); !j.Aside && i >= 0 && c.todos[i].Alone {
 			return &Few{"alone", j.Task}
+		}
+	}
+	return nil
+}
+
+// inFolder is the task that changes files in the project's folder itself, nil for none: it began while they went one
+// at a time. Others start beside it in copies, and none is merged until it ends: it doesn't expect the folder to change
+// under it (putAside). Caller holds c.mu.
+func (c *Chat) inFolder() *Todo {
+	for _, j := range c.auto().Jobs {
+		if i := c.todoAt(j.Task); !j.Aside && j.Copy == 0 && j.Lead == "" && i >= 0 {
+			return &c.todos[i]
 		}
 	}
 	return nil
@@ -120,7 +128,7 @@ func (c *Chat) pick(aside bool, ok func(Todo) bool) int {
 func (c *Chat) first(aside bool, ok func(Todo) bool) int {
 	free := func(i int) bool {
 		t := c.todos[i]
-		return t.Skipped == "" && t.Waits == "" && (!t.Parked || t.asked()) && !t.Running && t.aside() == aside && !c.held(i) && !c.talkingIn(t.Room)
+		return t.Skipped == "" && t.Waits == "" && (!t.Parked || t.asked()) && !t.Running && t.aside() == aside && !c.held(i) && !c.talkingIn(t.Room) && (!t.toMerge() || c.mergeOpen())
 	}
 	for i, t := range c.todos {
 		if t.asked() && free(i) {
@@ -129,6 +137,15 @@ func (c *Chat) first(aside bool, ok func(Todo) bool) int {
 	}
 	if c.auto().Paused {
 		return -1
+	}
+	at := -1 // finished, only to be merged: before all the rest, in the order they finished
+	for i, t := range c.todos {
+		if t.toMerge() && t.Auto && (at < 0 || t.MergeAt < c.todos[at].MergeAt) && free(i) && (ok == nil || ok(t)) {
+			at = i
+		}
+	}
+	if at >= 0 {
+		return at
 	}
 	for i, t := range c.todos {
 		// One that continues the task before it waits for that, also where that one waits for Start.
@@ -350,7 +367,10 @@ func (r *Chat) endRoom(needed func(p *claudeProc) bool) {
 // the project's folder. The workplace is nil when there's nothing to tell of it. Under autoMu, no other lock.
 func (c *Chat) openPlace(r *Chat, t Todo, j Job) (*workplace, error) {
 	c.mu.Lock()
-	main := c.mainDir()
+	main, began, beside := c.mainDir(), c.folderBases(), ""
+	if f := c.inFolder(); f != nil && f.ID != t.ID {
+		beside = fmt.Sprintf("%s %q", f.Key, clip(oneLine(f.name()), 100))
+	}
 	c.mu.Unlock()
 	needed := func(p *claudeProc) bool { return p.readOnly == j.Aside && p.copy == j.Copy }
 	r.endRoom(needed)
@@ -362,10 +382,15 @@ func (c *Chat) openPlace(r *Chat, t Todo, j Job) (*workplace, error) {
 				o.endRoom(func(p *claudeProc) bool { return p.copy != j.Copy })
 			}
 		}
-		p, err := openCopy(main, j.Copy, t.branch())
+		bases := onto(basesOf(main), began)
+		if j.Merge != "" { // finished: it goes where it was to go, whatever branch the folder is on now
+			bases = j.place(main, "").bases()
+		}
+		p, err := openCopy(main, j.Copy, t.branch(), bases...)
 		if err != nil {
 			return nil, err
 		}
+		p.Beside, p.Moved = beside, t.leftFolder()
 		if w = &p; !slices.Equal(p.bases(), j.place(main, "").bases()) {
 			c.mu.Lock()
 			for _, id := range c.together(t.ID) {

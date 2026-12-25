@@ -175,7 +175,7 @@ struct AutoMode: Codable, Equatable, Sendable {
     /// Why fewer go than that, though others wait (backend/lanes.go).
     var few: Few?
     struct Few: Codable, Equatable, Sendable {
-        /// folder | alone | next
+        /// alone | next
         var why: String
         /// The ID of the task it's about.
         var task: String
@@ -186,10 +186,6 @@ struct AutoMode: Codable, Equatable, Sendable {
         guard together > 1, let few, let t = todos.first(where: { $0.id == few.task }) else { return nil }
         let it = t.key ?? tr("“\(t.name)”", "«\(t.name)»")
         switch few.why {
-        case "folder":
-            return together == 2
-                ? tr("Two at once will go when \(it) is done: it began in the project's own folder.", "Две сразу пойдут, когда закончится \(it): она началась в самой папке проекта.")
-                : tr("Three at once will go when \(it) is done: it began in the project's own folder.", "Три сразу пойдут, когда закончится \(it): она началась в самой папке проекта.")
         case "alone":
             return tr("\(it) goes alone. The others start after it.", "\(it) идёт одна. Остальные начнутся после неё.")
         case "next":
@@ -400,8 +396,14 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
     var next: [LinkedTask]?
     /// It answers another task's question now, out of turn (backend/links_asked.go).
     var answering: Answering?
-    /// Why it doesn't start yet: place, alone, one, hold.
+    /// Why it doesn't start yet: place, alone, one, hold; folder, merging: it's finished, and is merged after `behind`.
     var stands: String?
+    /// Finished, and put aside till it can be merged (backend/merging.go): since when; and the task it's merged after.
+    var finished: Double?
+    var behind: Named?
+    struct Named: Codable, Equatable, Sendable { var key: String; var name: String }
+    /// Only the merge is left of it. With the user's words not passed on yet, it's to go on with those.
+    var toMerge: Bool { (finished ?? 0) > 0 && status == .new && !answered }
     /// It was worked on already.
     var sent: Bool?
     struct Answering: Codable, Equatable, Sendable { var at: Double }
