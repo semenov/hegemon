@@ -53,6 +53,7 @@ var (
 	stateDir = envOr("TOWER_STATE", ownState())
 	cfgOnce  sync.Once
 	cfg      Config
+	cfgMu    sync.RWMutex // the projects' folder may change while it runs (moveRoot)
 )
 
 // home is also known where $HOME isn't set, as in a systemd unit.
@@ -144,7 +145,45 @@ func conf() Config {
 			cfg.PermissionMode = "auto"
 		}
 	})
+	cfgMu.RLock()
+	defer cfgMu.RUnlock()
 	return cfg
+}
+
+// readConfig is what the file says now, for a command that has just had the server change it.
+func readConfig() Config {
+	c := conf()
+	var now Config
+	if data, err := os.ReadFile(configPath()); err == nil && json.Unmarshal(data, &now) == nil && now.ProjectsDir != "" {
+		c.ProjectsDir = expandHome(now.ProjectsDir)
+	}
+	return c
+}
+
+// setProjectsDir changes that one setting, in the file and for the server at work; all else in the file stays as it is.
+func setProjectsDir(dir string) error {
+	raw := map[string]any{}
+	data, err := os.ReadFile(configPath())
+	if err == nil {
+		err = json.Unmarshal(data, &raw)
+	}
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("The settings file can't be read: %s", tildePath(configPath()))
+	}
+	raw["projects_dir"] = dir
+	data, _ = json.MarshalIndent(raw, "", "  ")
+	os.MkdirAll(filepath.Dir(configPath()), 0o755)
+	if err := writeWhole(configPath(), data, 0o644); err != nil {
+		return err
+	}
+	cfgMu.Lock()
+	defer cfgMu.Unlock()
+	cfg.ProjectsDir = dir
+	return nil
+}
+
+func logRoot(from, to string, n int) {
+	log.Printf("projects: new ones go to %s now, not to %s; %d stay where they are", to, from, n)
 }
 
 func expandHome(p string) string {

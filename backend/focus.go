@@ -210,6 +210,10 @@ func serveLocal(path string) {
 				json.NewEncoder(conn).Encode(pairLocal(conn))
 				return
 			}
+			if a, mine := controlLocal(r); mine { // control.go
+				json.NewEncoder(conn).Encode(a)
+				return
+			}
 			json.NewEncoder(conn).Encode(answerLocal(r))
 		}()
 	}

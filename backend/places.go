@@ -250,13 +250,14 @@ func codeName(base, of string) string {
 
 // copiesName is what the copies of the project in that folder are called.
 func copiesName(main string) string {
-	base := filepath.Base(main)
+	base, taken := filepath.Base(main), false
 	for _, p := range allPlaces() {
 		if p.Path == main {
 			return p.Copies
 		}
+		taken = taken || p.Copies == base // one of the folder new projects went to before (moveRoot)
 	}
-	if !nameRe.MatchString(base) { // some builds can't take a space in the path
+	if taken || !nameRe.MatchString(base) { // some builds can't take a space in the path
 		return codeName(base, main)
 	}
 	return base

@@ -37,6 +37,11 @@ func (c *Chat) movedFrom(from string) {
 }
 
 func folderMovedNote(from, to string) string {
+	if to == conf().ProjectsDir { // Planning: the folder is another one, and nothing was moved
+		return fmt.Sprintf(`<hegemon-note>
+The user picked another folder for new projects: it was %s, now it's %s, and this chat is in the new one. Nothing was moved: the projects from before stay where they were and on the list (hegemon projects says where), and so do files of this chat's own, IDEAS.md for one: if there is one in the old folder, go on with it in the new one, copying it over the first time you need it. Don't bring up this note.
+</hegemon-note>`, from, to)
+	}
 	who, gone := "The user moved this chat's folder in the app", "The old path is gone: paths"
 	if inFolder(from, conf().SketchesDir) {
 		who = "There are no sketches in Hegemon any more: this one is an ordinary project now, and what the CLAUDE.md above the sketches said no longer holds. This chat's folder moved"

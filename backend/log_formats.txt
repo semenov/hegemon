@@ -1,0 +1,236 @@
+%d pages made of the chats' old parts, in %s
+%s can't be put back: %v
+%s can't be read, what it doesn't give is the default: %v
+%s can't be read: %v
+%s has none of the cheap models %s any more, so it's %s: look at cheapModels (cheap.go)
+%s is DAMAGED (%d bytes); kept as %s
+%s is GONE, though devices are connected: making new keys, so they all have to be connected again; the old keys may be in a copy: hegemon backup
+%s is back from the copy of %s
+%s is damaged, and no copy of it can be kept: %v
+%s: a tail without its chat stays
+%s: no copy of it
+%s: this part of the chat CAN'T BE READ: %v
+a file for a task's session: %v
+a new chat: %s; on %q
+account: %v
+account: signed in
+account: the devices' list: %v
+agents: %s: %s
+agents: %s: %s %s %s
+agents: %s: %s called off
+antigravity: %s panicked: %v
+antigravity: %v
+antigravity: exited (%v): %s
+antigravity: the user's hooks.json can't be read: %v
+antigravity: without the check of commands: %v
+api: %s %s came again: the same answer
+api: %s %s panicked: %v
+api: %s %s → %d (%s)
+chat %s (%s): NOT SAVED: %v
+chat %s can't be read, and stays where it is: %v
+chat %s: %d queued message(s) never echoed by Claude; marked sent
+chat %s: %d saves in its tail were cut off or are damaged
+chat %s: %s is in a page already, and stays as it is there
+chat %s: %s renamed to %s
+chat %s: %v
+chat %s: a message held during the compact: %v
+chat %s: a picture to send again: %v
+chat %s: a question refused: %v
+chat %s: a resumed turn's cost made its own
+chat %s: a search of the home folder stopped: %s
+chat %s: a task moved to %s
+chat %s: a task's attachments: %v
+chat %s: a task's files: %v
+chat %s: an answer's files: %v
+chat %s: antigravity asks %s: turned down
+chat %s: antigravity: %v
+chat %s: antigravity: interrupt: %v
+chat %s: claude exited (%v)
+chat %s: claude started (pid %d) in %s
+chat %s: codex asks %s: turned down
+chat %s: codex: %s
+chat %s: codex: %v
+chat %s: codex: approving what was turned down: %v
+chat %s: codex: couldn't tell of a command's end: %v
+chat %s: codex: interrupt: %v
+chat %s: compacting by itself, %d tokens
+chat %s: couldn't compact: %v
+chat %s: couldn't go on with what was cut off: %v
+chat %s: files: %v
+chat %s: from the program %q: %d characters, %s
+chat %s: gate allowed %s %s (%s)
+chat %s: gate asks about %s %s (%s)
+chat %s: going on (cut off: %v, messages to send again: %d, in the background: %d)
+chat %s: idle, stopping antigravity
+chat %s: idle, stopping claude
+chat %s: images: %v
+chat %s: interrupt: %v
+chat %s: its costs can't be saved: %v
+chat %s: its old part stays where it is for now: %v
+chat %s: its pages are taken back from the deleted ones: %v
+chat %s: its question was answered in the task %s
+chat %s: its tail (stray: %v) is kept as %s
+chat %s: long, %d tokens, not compacted: %s
+chat %s: not taken from the program %q: %s
+chat %s: not written whole: %v
+chat %s: opencode: %v
+chat %s: opencode: the task's rules after a compact: %v
+chat %s: permission reply: %v
+chat %s: pictures: %v
+chat %s: read with its tail, after a stop that wasn't orderly
+chat %s: saved again, after %s
+chat %s: signed in to %s again: %d tasks go on
+chat %s: task %s goes over to %s
+chat %s: task %s stays on its model: %v
+chat %s: task %s takes along %s
+chat %s: task %s waits for its limit, another engine's goes first
+chat %s: task %s: %d commits into %s%s
+chat %s: task %s: %s
+chat %s: task %s: its new text: %v
+chat %s: task %s: no place to work: %v
+chat %s: task %s: what it waited for has come
+chat %s: task push: %s
+chat %s: task: %s; waiting %s
+chat %s: tasks stopped: %s
+chat %s: the compact failed: %s
+chat %s: the compact is over (done: %v, messages held: %d)
+chat %s: the compact takes over %s: ending it
+chat %s: the conversation for the next agent: %v
+chat %s: the news of its tasks weren't taken: %s
+chat %s: the sketch %s is now %s
+chat %s: told of its tasks: %d news, %d characters, %d tokens in the conversation
+claude: limits: %v
+codex: %s panicked: %v
+codex: %v
+codex: exited (%v): %s
+codex: hooks: %v
+codex: idle, stopping it
+codex: its config: %v
+codex: started (pid %d)
+codex: stopping a subagent: %v
+copied for %s: %d files
+copies of %s: %v
+copy %s made
+copy %s: %s is there already
+copy %s: %s: %v
+copy %s: %v
+copy %s: unfinished work committed to %s
+copying: %v
+describe %s: %s
+describe %s: %v
+descriptions: took the older program's
+devices: %s (%s) removed from the app
+devices: %v
+devices: NOT SAVED: %v
+dictation: %.1f s → %d chars (%s)
+dictation: %s: %v; going on with Whisper
+dictation: %v
+dictation: GigaAM ended (%v)
+dictation: GigaAM started in %.1f s (pid %d)
+dictation: not kept: %v
+dictation: whisper-server started (pid %d)
+dictation: whisper-server stopped (idle)
+files: deleting %s… from the relay: %v
+folders: %v
+hegemon serve: projects in %s, permission mode %s
+item %s (%s) can't be saved as it is, only its text
+link %s (%s): %s is %q
+link %s: the chat it came from didn't take the news: %v
+link: the news didn't go to task %s: %v
+links: %s: %v
+loaded %d chats
+local socket: %v
+local socket: no link given: %v
+mail: %v
+models: %v
+models: the usual effort: %v
+no copy could be made of the chats, so they're kept as before: %v
+no sandbox (%v): tasks that change nothing take turns with the others
+not the real server: where no model is named, a cheap one (cheap.go; TOWER_MODELS=app for the app's own)
+opencode go: %v
+opencode: %s panicked: %v
+opencode: %v
+opencode: a server of its own for a task that changes nothing (pid %d)
+opencode: ending %s: %v
+opencode: exited (%v): %s
+opencode: idle, stopping it
+opencode: pid %d doesn't end, killing it
+opencode: started (pid %d) on port %d
+openrouter balance: %v
+pairing: a code is off after %d wrong tries
+pairing: no digits: %v
+places: %s: %v
+places: %v
+project %s connected: %s
+project %s forgotten, its folder stays: %s
+project %s moved to the Trash
+project %s renamed to %s
+project %s: its folder was %s, now %s
+project name: %s
+project name: %v %q
+projects: new ones go to %s now, not to %s; %d stay where they are
+promote: %v
+push %s: %d events, %d bytes
+push to %s: %q
+push to %s: %v
+push to phone failed: %v
+push: %s token %s
+relay: %s unpaired itself
+relay: %v
+relay: %v; reconnecting in %s
+relay: connected to %s as %s
+relay: paired %s (%s)
+reply %s %s: %v
+req %d %s %s
+restart: cutting in between two commands, after %s
+restart: not waiting any longer
+restart: waiting for the chats to be idle, %s at most
+room %s: %v
+room %s: changed after it left the memory, and read again since; what's new in it goes over
+sent.json: %v
+session %s is in %s already
+session %s: %v
+settings: %s
+settings: %s can't be used (%v %s): the defaults
+sketch %s stays for now: something its Claude started still runs
+sketch %s stays: %v
+sketch %s, with no chat, is now %s
+sketches: %s is gone, nothing was left in it
+sketches: %s is in %s now
+sketches: %s is the projects' folder too, they stay as they are
+sketches: a link stays at %s, %s runs there
+sketches: no link at %s: %v
+sketches: ps: %v
+sketches: they stay, no copy of the chats could be made: %v
+stopped
+stopping (%s): saving chats
+stopping: some request doesn't end, not waiting for it
+tasks: %d from chat %s (%s) into the store
+tasks: %s can't be read, and stays where it is
+tasks: %s: %v
+tasks: %v
+the chats are saved in a new way from now on; as they were, they're in %s (%d files, %s)
+the computer may fall asleep during work: %v
+the copy %s has no list of its files: %v
+the copy %s is removed: %d days are kept, %d MB at most
+the copy %s: %v
+the log had grown to %d MB: what was before is in %s
+the log: %v
+the settings file: %v
+today's copy of the chats couldn't be made, trying again in an hour: %v
+traffic, last hour: %s
+update: %s didn't start the new version; registering it again
+update: %v
+update: %v; it won't restart by itself
+update: a new version is installed and works; restarting once nothing is at work, by %s in any case
+update: a newer version is installed and works; it goes along
+update: not started by %s, so it won't restart by itself
+update: not waiting any longer for %s
+update: the new version doesn't stay up, and the old one can't be put back: %v
+update: the new version doesn't work, staying on this one: %v
+update: the tasks of %s wait for the restart until %s at most
+update: the time is up, but a restart would lose %s: waiting for it, %s more at most
+update: the time is up, cutting in; it goes on after the start: %s
+update: version %s doesn't stay up; the old one is back
+update: version %s is downloaded
+update: waiting for %s (%d at work)

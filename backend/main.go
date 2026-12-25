@@ -55,6 +55,14 @@ func main() {
 		err = cmdSetup(os.Args[2:])
 	case "update":
 		err = cmdUpdate()
+	case "status": // this one to "log" are what the Mac app's settings run (control.go)
+		err = cmdStatus(os.Args[2:])
+	case "restart":
+		err = cmdRestart(os.Args[2:])
+	case "folder":
+		err = cmdFolder(os.Args[2:])
+	case "log":
+		err = cmdLog(os.Args[2:])
 	case "version", "--version":
 		fmt.Println(versionText())
 	case "describe":
@@ -113,6 +121,10 @@ func main() {
   hegemon uninstall  remove the service and the program; asks about the chats, the projects stay
                      (--delete-chats or --keep-chats: without asking)
   hegemon update     install a newer version now, if there is one; hegemon version
+  hegemon status     whether the server runs, and what it does (--check: is there a newer version)
+  hegemon restart    restart it, or start it; what's cut off goes on by itself
+  hegemon folder     where new projects go; hegemon folder <folder>: go there from now on
+  hegemon log        where its log is; hegemon log --share <file>: one without names, paths and words of yours, to give to somebody
   hegemon login      sign this ` + computer + ` in by email; hegemon logout
   hegemon pair       show a code to connect a phone or another device
   hegemon devices    list them; hegemon devices revoke <name>, rename <name> <new name>
