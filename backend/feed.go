@@ -20,14 +20,14 @@ const feedPage = 50
 // feedFold: what follows this soon is one thing with what it follows (added and begun at once, answered and gone on).
 const feedFold = 2 * time.Minute
 
-// feedRow is one thing that happened. The kinds are TaskEvent's added, started, asked, failed, answered, done and
-// reopened, and "project".
+// feedRow is one thing that happened. The kinds are TaskEvent's added, started, asked, failed, answered, done, reopened,
+// cancelled and restored, and "project".
 type feedRow struct {
 	ID      string `json:"id"`
 	At      int64  `json:"at"` // unix ms
 	Kind    string `json:"kind"`
 	Text    string `json:"text,omitempty"`  // the question, what broke, the answer, the report's beginning; added: by whom, as in the event; started: the agent
-	Who     string `json:"who,omitempty"`   // added: the other project or the program
+	Who     string `json:"who,omitempty"`   // added: the other project or the program; cancelled: by whom (cancel.go)
 	Began   bool   `json:"began,omitempty"` // added: and was begun at once
 	Again   bool   `json:"again,omitempty"` // started: not for the first time
 	Chat    string `json:"chat,omitempty"`  // the project's; none if that's deleted
@@ -95,6 +95,10 @@ func feedOf(t *storedTask, p shownProject) []feedRow {
 		return slices.Contains(kinds, last.Kind) && e.At-last.At < feedFold.Milliseconds()
 	}
 	for i, e := range t.Events {
+		if e.Kind == evStarted && soon(e, evRestored) {
+			begun = true
+			continue
+		}
 		r := feedRow{ID: fmt.Sprintf("%s:%d", t.ID, i), At: e.At, Kind: e.Kind, Chat: p.chat, Project: p.name, Task: t.ID, Key: t.Key,
 			Title: cmp.Or(t.Title, clip(strings.Join(strings.Fields(t.Text), " "), 120))}
 		switch e.Kind {
@@ -127,7 +131,9 @@ func feedOf(t *storedTask, p shownProject) []feedRow {
 		case evDone:
 			first, _, _ := strings.Cut(strings.TrimSpace(e.Text), "\n\n")
 			r.Text = clip(first, 300)
-		case evReopened:
+		case evCancelled:
+			r.Text, r.Who = clip(e.Text, 300), e.Who
+		case evReopened, evRestored:
 		default:
 			continue
 		}
@@ -140,9 +146,11 @@ func feedOf(t *storedTask, p shownProject) []feedRow {
 func (t *Todo) askedAgent(i int) bool {
 	for _, e := range t.Events[i+1:] {
 		switch e.Kind {
+		case evCancelled:
+			return t.Was != nil && t.Was.Relay != ""
 		case evPassed, evAsked: // the agent answered; or couldn't, and the user was asked
 			return true
-		case evAnswered, evStarted, evDone, evFailed, evReopened:
+		case evAnswered, evStarted, evDone, evFailed, evReopened, evRestored:
 			return false
 		}
 	}

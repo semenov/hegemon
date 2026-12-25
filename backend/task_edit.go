@@ -46,6 +46,13 @@ func (c *Chat) taskNotes() []string {
 	if c.tellEdits() {
 		out = append(out, focusNote(editPrompt))
 	}
+	if c.tellCancel() {
+		if c.isPlanning() {
+			out = append(out, focusNote(cancelHere))
+		} else {
+			out = append(out, focusNote(cancelPrompt))
+		}
+	}
 	if c.tellAnswers() {
 		out = append(out, focusNote(answerNote))
 	}
@@ -96,6 +103,8 @@ func showTaskBy(t *Todo, by string) string {
 	var b strings.Builder
 	how := "not started yet: change it with hegemon task edit"
 	switch {
+	case t.Cancelled:
+		how = "cancelled, it won't be done; if it's wanted after all: hegemon task restore"
 	case t.Done > 0:
 		how = "done: it goes on with hegemon task answer"
 	case t.Running:
@@ -118,9 +127,18 @@ func showTaskBy(t *Todo, by string) string {
 		b.WriteString("Sent by the program " + s + ", not by the user\n")
 	}
 	b.WriteString("Its text:\n\n" + t.Text)
-	for _, x := range [][2]string{{"The user's answer, not passed on yet", t.answerWords()}, {"What it needs", t.Skipped}, {"What came of it", t.Result}} {
+	came := "What came of it"
+	if t.Cancelled {
+		came = "Why it was cancelled"
+	}
+	for _, x := range [][2]string{{"The user's answer, not passed on yet", t.answerWords()}, {"What it needs", t.Skipped}, {came, t.Result}} {
 		if x[1] != "" {
 			b.WriteString("\n\n" + x[0] + ":\n\n" + x[1])
+		}
+	}
+	if t.Cancelled {
+		if s := strings.TrimSpace(t.cancelNote(false, nil, nil)); s != "" {
+			b.WriteString("\n\n" + s)
 		}
 	}
 	return b.String()
@@ -139,7 +157,9 @@ func (t *Todo) setText(text string) {
 func (c *Chat) editTask(req localRequest) (string, error) {
 	i := slices.IndexFunc(c.todos, func(t Todo) bool { return strings.EqualFold(t.Key, strings.TrimSpace(req.Key)) })
 	if i < 0 {
-		if c.findTask(req.Key) != nil {
+		if t := c.findTask(req.Key); t != nil && t.Cancelled {
+			return "", t.isCancelled()
+		} else if t != nil {
 			return "", fmt.Errorf("%s is done already: pass on what the user wants with hegemon task answer %s, and it goes on in its session", req.Key, req.Key)
 		}
 		return "", fmt.Errorf("no task %q in this project (`hegemon task list`)", req.Key)

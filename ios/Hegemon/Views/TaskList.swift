@@ -73,6 +73,7 @@ struct TaskList: View {
     @State private var onPage = false
     /// From the list: the task whose session, shared with others, is open.
     @State private var talk: String?
+    @State private var cancelling: Todo?
     @Environment(\.dismiss) private var dismiss
     @State private var error: String?
 
@@ -202,14 +203,13 @@ struct TaskList: View {
                 ForEach(next) { item($0) }
                     .onMove { from, to in run { await chat.moveTodos(from: from, to: to) } }
             }
-            if !chat.doneTodos.isEmpty {
-                title(tr("Done", "Готово"), .done, chat.doneTodos.count).plainRow()
-                ForEach(chat.doneTodos) { item($0) }
-            }
+            finished(tr("Done", "Готово"), .done)
+            finished(tr("Cancelled", "Отменены"), .cancelled)
         }
         .listStyle(.plain)
         .animation(.snappy, value: chat.todos)
         .animation(.snappy, value: chat.doneTodos)
+        .cancelsTask($cancelling) { t, why in run { await chat.cancelTodo(t.id, why) } }
         .scrollContentBackground(.hidden)
         .macCloseButton()
         .padding(.top, 14)
@@ -252,6 +252,14 @@ struct TaskList: View {
         }
     }
 
+    @ViewBuilder private func finished(_ name: String, _ status: Todo.Status) -> some View {
+        let list = chat.doneTodos.filter { $0.status == status }
+        if !list.isEmpty {
+            title(name, status, list.count).plainRow()
+            ForEach(list) { item($0) }
+        }
+    }
+
     private func title(_ name: String, _ s: Todo.Status, _ n: Int) -> some View {
         Text("\(name) · \(n)").font(.ui(13.5, .medium).monospacedDigit())
             .foregroundStyle(s.color)
@@ -265,11 +273,16 @@ struct TaskList: View {
             .swipeActions(edge: .leading) {
                 if canStart(t) {
                     Button(tr("Start", "Начать"), systemImage: "play.fill") { start(t) }.tint(Theme.violet)
+                } else if t.status == .cancelled {
+                    Button(tr("Return to work", "Вернуть"), systemImage: "arrow.uturn.backward") { run { await chat.restoreTodo(t.id) } }.tint(Theme.violet)
                 }
             }
             .swipeActions(edge: .trailing) {
                 if t.running != true {
                     Button(tr("Delete", "Удалить"), systemImage: "trash", role: .destructive) { run { await chat.deleteTodo(t.id) } }
+                }
+                if chat.store?.cancelsTasks == true, t.canCancel {
+                    Button(tr("Cancel", "Отменить"), systemImage: "xmark") { cancelling = t }.tint(Theme.faint)
                 }
             }
     }
@@ -349,6 +362,7 @@ private struct TaskDetails: View {
     @State private var question = QuestionPlace.seen
     /// Something was sent from here, and isn't on the page yet.
     @State private var said = false
+    @State private var cancelling: Todo?
     private var talks: Bool { chat.store?.talksOnTasks == true }
 
     init(chat: ChatModel, id: String, alone: Bool, toSession: (() -> Void)?, canFollow: Bool, canStart: Bool,
@@ -368,7 +382,7 @@ private struct TaskDetails: View {
     private var locked: Bool { todo?.running == true || todo?.starting == true || apart }
     /// Not in the chat's lists and not finished: found by its key while the chat is still loading, or it
     /// left the list for the conversation long ago. Only to read.
-    private var apart: Bool { todo?.status != .done && !chat.todos.contains { $0.id == id } }
+    private var apart: Bool { todo?.done == nil && !chat.todos.contains { $0.id == id } }
 
     var body: some View {
         ScrollViewReader { scroll in page(scroll) }
@@ -426,6 +440,8 @@ private struct TaskDetails: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if changeable {
                 changeButton
+            } else if todo?.status == .cancelled {
+                restoreButton
             } else if let t = todo, !apart, t.status != .new || talks && (t.thread != nil || t.runsLong), !locked || t.room != nil {
                 // The chat's own box, whole: to its agent, whatever the task's state.
                 Composer(project: chat.meta.project, chatID: chat.id, busy: false, onSend: { answer($0, Enclosed(images: $1, files: $2, secrets: $3), talk: true) },
@@ -451,6 +467,7 @@ private struct TaskDetails: View {
         .toolbar { bar }
         .edgeBack(alone)
         .taskLinks(chat, current: id)
+        .cancelsTask($cancelling) { t, why in hideKeyboard(); run { await chat.cancelTodo(t.id, why) } }
         .navigationDestination(isPresented: $inSession) { TaskSessionView(chat: chat, id: id) { inSession = false } }
         .onChange(of: todo == nil) { _, gone in if gone { dismiss() } }
     }
@@ -663,6 +680,7 @@ private struct TaskDetails: View {
                 .accessibilityIdentifier("task.talking")
             }
             if t.status == .new { waiting(t) }
+            if t.status == .cancelled { CancelledWords(task: t) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -698,6 +716,12 @@ private struct TaskDetails: View {
             Text(t.standsLine).font(.ui(15)).foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
         } else if !apart, let on = t.auto {
+            if let l = t.lost {
+                LinkedText(tr("It was to continue \(l.key), “\(l.name)”, which was cancelled, so it doesn't start by itself. Start it if it makes sense alone, or cancel it too.",
+                              "Она должна была продолжить \(l.key) «\(l.name)», а ту отменили, поэтому сама она не начнётся. Запустите её, если она нужна и без той, или тоже отмените."), size: 15).foregroundStyle(Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("task.lost")
+            }
             auto(on)
         }
     }
@@ -730,6 +754,26 @@ private struct TaskDetails: View {
         .accessibilityIdentifier("task.change")
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity)
+    }
+
+    /// A cancelled one is closed: nothing is said to its agent till it's wanted again.
+    @ViewBuilder private var restoreButton: some View {
+        if chat.store?.cancelsTasks == true {
+            Button { run { await chat.restoreTodo(id) } } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "arrow.uturn.backward").font(.ui(15, .semibold)).foregroundStyle(Theme.violet)
+                    Text(tr("Return to work", "Вернуть в работу")).font(.ui(16, .medium)).foregroundStyle(Theme.text)
+                }
+                .padding(.horizontal, 20).frame(height: 46)
+                .background(Theme.raised, in: Capsule())
+                .overlay(Capsule().strokeBorder(Theme.line))
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("task.restore")
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity)
+        }
     }
 
     private func change() {
@@ -768,8 +812,12 @@ private struct TaskDetails: View {
             if !t.text.isEmpty { // a selection ends at a block of code; this is all of it, as written
                 Button(tr("Copy the text", "Скопировать текст"), systemImage: "doc.on.doc") { UIPasteboard.general.string = t.text; Haptics.done() }
             }
+            if chat.store?.cancelsTasks == true, !apart, t.canCancel || !locked { Divider() }
+            if chat.store?.cancelsTasks == true, !apart, t.canCancel {
+                Button(tr("Cancel the task", "Отменить задачу"), systemImage: "xmark") { cancelling = t }
+            }
             if !locked {
-                Divider()
+                if chat.store?.cancelsTasks != true || apart { Divider() }
                 Button(tr("Delete", "Удалить"), systemImage: "trash", role: .destructive) {
                     dismiss()
                     run { await chat.deleteTodo(id) }

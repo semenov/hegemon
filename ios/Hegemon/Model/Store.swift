@@ -1480,6 +1480,21 @@ final class ChatModel: Identifiable {
         return e
     }
 
+    /// It isn't done any more, and stays with when and why (backend/cancel.go).
+    func cancelTodo(_ todo: String, _ reason: String) async -> String? {
+        Haptics.tap()
+        found[todo] = nil
+        return await todoCall("POST", "canceltodo", ["id": todo, "reason": reason])
+    }
+
+    /// A cancelled one is to be done after all.
+    func restoreTodo(_ todo: String) async -> String? {
+        Haptics.send()
+        let e = await todoCall("POST", "restoretodo", ["id": todo])
+        if e == nil { found[todo] = nil }
+        return e
+    }
+
     /// The user's word on a task that needs them, or something more on a finished one: it goes on
     /// in its own session, first in the queue.
     /// `talk`: the user's words from the task's page. One that isn't being done stays as it is: its agent answers, and tells itself

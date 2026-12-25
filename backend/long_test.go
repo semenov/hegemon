@@ -235,7 +235,9 @@ func TestLongLimits(t *testing.T) {
 	r, _ := longRig(t, "A", "B")
 	was := diskFree
 	t.Cleanup(func() { diskFree = was })
+	r.c.mu.Lock()
 	diskFree = func(string) int64 { return 1 << 30 }
+	r.c.mu.Unlock()
 	r.run("A", "sleep 60", false)
 	r.mustSay("A", "wait", "", "The disk is nearly full")
 	r.idle("A")
@@ -244,7 +246,9 @@ func TestLongLimits(t *testing.T) {
 	if s := r.shown("A"); s.Keeps != "disk" {
 		t.Fatal(s.Keeps)
 	}
+	r.c.mu.Lock()
 	diskFree = func(string) int64 { return 1 << 40 }
+	r.c.mu.Unlock()
 	r.c.autoStep()
 	r.doing("B")
 	r.c.mu.Lock()

@@ -384,9 +384,9 @@ func (c *Chat) chatCommand(req localRequest) (string, error) {
 		return c.editTask(req)
 	case "model":
 		return c.modelOfTask(req)
-	case "show", "start", "answer":
+	case "show", "start", "answer", "cancel", "restore":
 	default:
-		return "", errors.New("in the project's chat there are add, show, edit, model, answer, start and list; the rest is for a task's own session")
+		return "", errors.New("in the project's chat there are add, show, edit, model, answer, start, cancel, restore and list; the rest is for a task's own session")
 	}
 	t := c.findTask(req.Key)
 	if t == nil {
@@ -394,6 +394,12 @@ func (c *Chat) chatCommand(req localRequest) (string, error) {
 	}
 	if req.To == "show" {
 		return c.showTask(t), nil
+	}
+	if req.To == "cancel" || req.To == "restore" {
+		return c.cancelCommand(t, req)
+	}
+	if t.Cancelled {
+		return "", t.isCancelled()
 	}
 	id, key := t.ID, t.Key
 	if req.above == nil {
@@ -453,6 +459,8 @@ func (c *Chat) claudeAdds(req localRequest, by string) (string, error) {
 		switch {
 		case last == nil:
 			return "", fmt.Errorf("no task %q in this project (`hegemon task list`)", req.Key)
+		case last.Cancelled:
+			return "", fmt.Errorf("%w; or add this one without --after", last.isCancelled())
 		case last.Done > 0: // on in its conversation, in its turn
 			t.Follows, t.Ready, t.Room, t.Session = true, true, last.Room, last.Session
 		default: // right after it and what else continues it
@@ -659,10 +667,11 @@ const taskUsage = `usage, the text on standard input:
     hegemon models lists the names and the levels
   hegemon task list
   in the chat over all projects: hegemon task list [<project>] [--days <n>]; hegemon task add --project <project>, the rest as above;
-    show, edit, model, answer and start as below, for a task of any project
+    show, edit, model, answer, start, cancel and restore as below, for a task of any project
   in the project's chat: hegemon task show <task>; hegemon task edit <task> [--title "<title>"], the whole new text;
     hegemon task model <task> <who>, or --as-chat: who does it from now on, nothing on standard input;
-    hegemon task answer <task>; hegemon task start <task>
+    hegemon task answer <task>; hegemon task start <task>;
+    hegemon task cancel <task>, why on standard input; hegemon task restore <task>
   in a task's own session: hegemon task go [<task>], in a talk with the user, once they have decided;
     hegemon task done, blocked or stop [<task>]; hegemon task step [<task>] "<text>";
     hegemon task take <task>..., before the work begins, to do others along with it; hegemon task leave <task>;
@@ -716,7 +725,7 @@ func cmdTask(args []string) error {
 		r.Key, stdin = strings.Join(args, ""), false
 	case (r.To == "leave" || r.To == "drop" || r.To == "wait" || r.To == "halt") && len(args) == 1:
 		r.Key, stdin = args[0], false
-	case (r.To == "done" || r.To == "blocked" || r.To == "stop") && len(args) == 1:
+	case (r.To == "done" || r.To == "blocked" || r.To == "stop" || r.To == "cancel") && len(args) == 1:
 		r.Key = args[0]
 	case r.To == "step" && len(args) > 0:
 		r.Text, stdin = strings.Join(args, " "), false
@@ -741,7 +750,7 @@ func cmdTask(args []string) error {
 		stdin = false
 	case (r.To == "merge" || r.To == "land" || r.To == "wait" || r.To == "runs") && len(args) == 0:
 		stdin = false
-	case (r.To == "start" || r.To == "show") && len(args) == 1:
+	case (r.To == "start" || r.To == "show" || r.To == "restore") && len(args) == 1:
 		r.Key, stdin = args[0], false
 	case r.To == "ask" && len(args) < 2:
 		if len(args) == 1 {
@@ -818,7 +827,7 @@ func cmdTask(args []string) error {
 				return errors.New(taskUsage)
 			}
 		}
-	case len(args) > 0 || r.To == "drop" || r.To == "take" || r.To == "leave" || r.To == "go" || r.To == "step" || r.To == "start" || r.To == "answer" || r.To == "show" || r.To == "edit" || r.To == "model":
+	case len(args) > 0 || r.To == "drop" || r.To == "take" || r.To == "leave" || r.To == "go" || r.To == "step" || r.To == "start" || r.To == "cancel" || r.To == "restore" || r.To == "answer" || r.To == "show" || r.To == "edit" || r.To == "model":
 		return errors.New(taskUsage)
 	}
 	if stdin {
@@ -889,7 +898,7 @@ func (t Todo) short() Todo {
 	}
 	t.Steps = t.steps() // the last one: what it's at
 	t.Steps = t.Steps[max(0, len(t.Steps)-1):]
-	t.Events, t.Runs, t.Session, t.Brief, t.Thumb, t.Asked = nil, nil, nil, "", "", ""
+	t.Events, t.Runs, t.Session, t.Brief, t.Thumb, t.Asked, t.Was = nil, nil, nil, "", "", "", nil
 	t.Work, t.Thread = nil, nil
 	if t.Answering != nil {
 		t.Answering = &Answering{At: t.Answering.At}

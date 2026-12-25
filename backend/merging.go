@@ -545,6 +545,8 @@ Nobody else merges until you report, so don't put it off.`, news, w.Base)
 
 // landTask: `hegemon task land`. No lock held.
 func (c *Chat) landTask(id string) (string, error) {
+	c.landMu.Lock()
+	defer c.landMu.Unlock()
 	c.mu.Lock()
 	w, ok := c.workplaceOf(id)
 	j, _ := c.auto().job(id)
@@ -554,6 +556,9 @@ func (c *Chat) landTask(id string) (string, error) {
 		return "", errors.New("this task works in the project's folder itself: there's nothing to merge")
 	case j.Merge != mergeNow:
 		return "", errors.New("ask for your turn first: hegemon task merge")
+	}
+	if n := c.cancelledIn(w); n != "" {
+		return "", fmt.Errorf("the branch has commits of what was cancelled, which may not be merged: %s. Take them out (git rebase --onto, or git rebase with those lines dropped), check, and merge then", n)
 	}
 	l, err := land(w)
 	if err != nil {

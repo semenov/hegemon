@@ -301,6 +301,10 @@ func (c *Chat) tasksSince(n int, since int64, most, result int) string {
 		if i >= most || t.Done < since {
 			break
 		}
+		if t.Cancelled {
+			line("cancelled"+onDay(t.Done, since), t, clip(oneLine(t.Result), result))
+			continue
+		}
 		line("done"+onDay(t.Done, since), t, clip(oneLine(t.Result), result))
 	}
 	return strings.TrimSpace(b.String())

@@ -410,6 +410,13 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
     var answering: Answering?
     /// Why it doesn't start yet: place, alone, one, hold; folder, merging: it's finished, and is merged after `behind`.
     var stands: String?
+    /// Not to be done after all (backend/cancel.go): it's among the finished ones, `result` is why. "folder" in `left`: what it had
+    /// changed stays in the project's folder.
+    var cancelled: Bool?
+    var left: String?
+    /// What it was to continue, which was cancelled: it doesn't start by itself any more.
+    var lost: Lost?
+    struct Lost: Codable, Equatable, Sendable { var key: String; var name: String }
     /// Finished, and put aside till it can be merged (backend/merging.go): since when; and the task it's merged after.
     var finished: Double?
     var behind: Named?
@@ -451,9 +458,9 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
         return auto?.jobs == nil && auto?.until != nil
     }
 
-    enum Status { case new, running, needsYou, done }
+    enum Status { case new, running, needsYou, done, cancelled }
     var status: Status {
-        done != nil ? .done : skipped != nil ? .needsYou : running == true || starting == true ? .running : .new
+        done != nil ? (cancelled == true ? .cancelled : .done) : skipped != nil ? .needsYou : running == true || starting == true ? .running : .new
     }
 
     var date: Date? { created.map { Date(timeIntervalSince1970: $0 / 1000) } }

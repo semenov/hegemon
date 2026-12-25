@@ -115,6 +115,9 @@ func answerTask(id, todo string, in messageIn) (status int, resp any) {
 		if i < 0 && !c.isDone(todo) {
 			return 404, errBody("No such task")
 		}
+		if i < 0 && c.anyTask(todo).Cancelled {
+			return 409, errBody(cancelledFirst)
+		}
 		if i >= 0 && c.todos[i].Running && (getChat(c.todos[i].Room) == nil || c.openingOf(todo)) {
 			return 409, errBody(justStarting)
 		}

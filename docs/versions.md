@@ -45,3 +45,5 @@ A release build has to compile: `xcodebuild -configuration Release` now and then
 API 5 (Dec 25; 4 is folders, `docs/places.md`): the computer installs agents and signs in to them (`docs/agent-setup.md`). The app hides those buttons with an older one and doesn't ask to update, so `AppVersion.server` is still 3.
 
 API 6 (Dec 25): a talk on a task's page (`saytodo`, `docs/projects-list.md`). With an older one the box answers at once, as it did; nobody is asked to update.
+
+API 7 (Dec 25): tasks are cancelled and returned to work (`canceltodo`, `restoretodo`, `docs/projects-list.md`). With an older one the app has no Cancel; an older app shows a cancelled task as done, and what's written to it is refused with why. Nobody is asked to update.

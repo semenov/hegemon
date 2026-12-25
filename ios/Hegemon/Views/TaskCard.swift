@@ -28,10 +28,10 @@ struct TaskCard: View {
                 Text(project).font(.ui(13, .semibold)).foregroundStyle(Theme.violet).lineLimit(1)
             }
             if let title = task.title {
-                LinkedText(title, size: 16, weight: .semibold, links: false).foregroundStyle(Theme.text).lineLimit(2)
+                LinkedText(title, size: 16, weight: .semibold, links: false).foregroundStyle(task.status == .cancelled ? Theme.muted : Theme.text).lineLimit(2)
                     .accessibilityIdentifier("task.title")
             } else if !task.text.isEmpty {
-                LinkedText(task.plainText, size: 16, weight: .medium, links: false).foregroundStyle(Theme.text).lineLimit(3)
+                LinkedText(task.plainText, size: 16, weight: .medium, links: false).foregroundStyle(task.status == .cancelled ? Theme.muted : Theme.text).lineLimit(3)
             }
             if let d = detail {
                 line(d).foregroundStyle(task.status == .needsYou ? Theme.attention : Theme.muted)
@@ -63,6 +63,8 @@ struct TaskCard: View {
         if let why = task.skippedWords {
             return task.failed == true ? (nil, MD.plain(why)) : (tr("Question", "Вопрос"), MD.plain(QuickReplies.question(why)?.question ?? why))
         }
+        if task.status == .cancelled { return task.reason.map { (tr("Why", "Почему"), MD.plain($0)) } }
+        if let l = task.lost, task.status == .new { return (nil, tr("Continues the cancelled \(l.key)", "Продолжала отменённую \(l.key)")) }
         if let r = task.result, !r.isEmpty { return (tr("Result", "Результат"), MD.plain(r)) }
         if task.status == .new, let a = task.asker { return (tr("\(a.project) asks", "\(a.project) спрашивает"), MD.plain(a.asks ?? "")) }
         if task.isParked, let w = task.waitsFor { return (nil, w) }
@@ -307,6 +309,7 @@ extension Todo.Status {
         case .needsYou: Theme.attention
         case .running, .done: Theme.accent
         case .new: Theme.link
+        case .cancelled: Theme.muted
         }
     }
 
@@ -316,6 +319,7 @@ extension Todo.Status {
         case .running: "circle.dotted.circle"
         case .done: "checkmark"
         case .new: "circle"
+        case .cancelled: "xmark"
         }
     }
 }
@@ -389,7 +393,7 @@ extension Todo {
     static var readOnlyName: String { tr("Changes no files", "Не меняет файлы") }
 
     /// The card's edge.
-    var edge: Color { status == .done ? status.color.opacity(0.4) : status.color }
+    var edge: Color { status == .done || status == .cancelled ? status.color.opacity(0.4) : status.color }
 
     /// Its state in words, the same on the badge and in its session's header. `later`: a limit is waited out.
     func stateName(later: Bool = false) -> String {
@@ -399,6 +403,7 @@ extension Todo {
         case .running: starting == true ? tr("Starting", "Запускается") : later ? tr("Goes on later", "Продолжится позже")
             : merge == "waits" ? tr("Waits to merge", "Ждёт слияния") : merge == "now" ? tr("Merging", "Сливается") : tr("In progress", "В работе")
         case .done: tr("Done", "Готово")
+        case .cancelled: tr("Cancelled", "Отменена")
         case .new: toMerge ? tr("Waits to merge", "Ждёт слияния") : isParked ? tr("Waits", "Ждёт") : goesOn ? tr("In line", "В очереди") : tr("Open", "Открыта")
         }
     }
@@ -576,6 +581,8 @@ struct TaskHistory: View {
             case "joined": (words, Theme.muted)
             case "done": (tr("Done", "Готово"), Theme.accent)
             case "reopened": (tr("Taken up again", "Снова в работе"), Theme.muted)
+            case "cancelled": ([task.cancelledBy(e.who), words].filter { !$0.isEmpty }.joined(separator: ": "), Theme.muted) // evCancelled
+            case "restored": (task.restoredBy(e.who), Theme.muted)
             case "chat": (tr("Started in the chat", "Начата в чате"), Theme.muted)
             case "stopped": (tr("You stopped it", "Вы остановили"), Theme.muted)
             default: (words, Theme.text)
@@ -583,7 +590,7 @@ struct TaskHistory: View {
             let dot = switch e.kind {
             case "started", "reopened", "step", "ready", "merged", "done", "needs", "inquired", "replied", "runs", "ran": Theme.accent
             case "asked", "failed": Theme.attention
-            case "added", "edited", "answered", "said", "agreed": Theme.link
+            case "added", "edited", "answered", "said", "agreed", "restored": Theme.link
             case "heard", "passed": Theme.violet
             default: Theme.faint
             }

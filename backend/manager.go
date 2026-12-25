@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"fmt"
 	"log"
 	"slices"
@@ -40,25 +41,27 @@ type TaskNews struct {
 }
 
 const (
-	newsAdded    = "added" // not by the chat: by a task's session, or for another project's task
-	newsStarted  = "started"
-	newsGoesOn   = "goes on"
-	newsAnswered = "answered" // by the user, in the task itself
-	newsJoined   = "joined"   // in one session with another
-	newsLeft     = "left"
-	newsDone     = "done"
-	newsAsks     = "asks"   // needs the user
-	newsTalked   = "talked" // it asks something else, after a talk with the user in the task
-	newsFailed   = "failed"
-	newsStopped  = "stopped" // by the user
-	newsWaits    = "waits"   // for another task
-	newsOthers   = "others"  // what it asks of other projects, and hears from them
-	newsHeld     = "held"    // the list, by the user
-	newsLetGo    = "let go"
-	newsHalted   = "halted" // the list, by itself
-	newsLimit    = "limit"
-	newsSaid     = "said"    // a program's message, By it (send.go)
-	newsRefused  = "refused" // more of them than may come
+	newsAdded     = "added" // not by the chat: by a task's session, or for another project's task
+	newsStarted   = "started"
+	newsGoesOn    = "goes on"
+	newsAnswered  = "answered" // by the user, in the task itself
+	newsJoined    = "joined"   // in one session with another
+	newsLeft      = "left"
+	newsDone      = "done"
+	newsAsks      = "asks"   // needs the user
+	newsTalked    = "talked" // it asks something else, after a talk with the user in the task
+	newsFailed    = "failed"
+	newsStopped   = "stopped"   // by the user
+	newsCancelled = "cancelled" // not by the chat itself (cancel.go)
+	newsRestored  = "restored"
+	newsWaits     = "waits"  // for another task
+	newsOthers    = "others" // what it asks of other projects, and hears from them
+	newsHeld      = "held"   // the list, by the user
+	newsLetGo     = "let go"
+	newsHalted    = "halted" // the list, by itself
+	newsLimit     = "limit"
+	newsSaid      = "said"    // a program's message, By it (send.go)
+	newsRefused   = "refused" // more of them than may come
 )
 
 // silentWord is the agent's whole answer when there's nothing to say or do.
@@ -403,7 +406,7 @@ func (c *Chat) asksUser() bool {
 // byItself: what the chat sets going with no word of the user's. A task that ends wakes the chat, which adds a task:
 // that has to end somewhere. Caller holds c.mu.
 func (c *Chat) byItself(r localRequest) bool {
-	return r.Cmd == "task" && slices.Contains([]string{"add", "start", "answer"}, r.To) && c.turnBy(nil) != ""
+	return r.Cmd == "task" && slices.Contains([]string{"add", "start", "answer", "restore"}, r.To) && c.turnBy(nil) != ""
 }
 
 // ---- words ----
@@ -521,6 +524,10 @@ func (n TaskNews) label() string {
 		return "A task has failed"
 	case newsStopped:
 		return "A task was stopped"
+	case newsCancelled:
+		return "A task was cancelled"
+	case newsRestored:
+		return "A task is to be done after all"
 	case newsWaits:
 		return "A task waits"
 	case newsSaid, newsRefused:
@@ -582,6 +589,10 @@ func (n TaskNews) words() string {
 		return who + " has failed, and waits for the user to let it go on." + by + " Why:" + body
 	case newsStopped:
 		return who + " was stopped by the user, and waits until they start it again."
+	case newsCancelled:
+		return who + " was cancelled " + n.Text + " It won't be done; nothing more is needed about it, unless something here counted on it."
+	case newsRestored:
+		return who + " had been cancelled, and is to be done after all: returned to work " + cmp.Or(n.Text, "by the user, in the app") + "."
 	case newsWaits:
 		return who + " was put aside: it waits for " + n.Text + ", and goes on by itself."
 	case newsOthers:

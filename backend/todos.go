@@ -120,6 +120,13 @@ type Todo struct {
 	Keeps string     `json:"keeps,omitempty"`
 	// Finished, and put aside till it can be merged (merging.go): since when (unix ns).
 	MergeAt int64 `json:"finished,omitempty"`
+
+	// Cancelled (cancel.go): it's in doneTodos, Result is why; how it stood, never to the app; "folder": what it did
+	// stays in the project's folder; and, of one still to do, what it was to continue.
+	Cancelled bool   `json:"cancelled,omitempty"`
+	Was       *Todo  `json:"was,omitempty"`
+	Left      string `json:"left,omitempty"`
+	Lost      *Lost  `json:"lost,omitempty"`
 	// Why no copy of the project could be made for it: it's done in the project's folder itself, once that's free (noPlace).
 	NoCopy string `json:"no_copy,omitempty"`
 	// For the app, never saved: the task it's merged after.
@@ -335,7 +342,7 @@ func editTodo(id string, body json.RawMessage) (int, any) {
 		return 400, errBody("A task is done by Claude, Codex, OpenCode or Antigravity")
 	}
 	if in.Follows != nil {
-		c.todos[i].Follows, c.todos[i].Ready, c.todos[i].Waits = *in.Follows, false, ""
+		c.todos[i].Follows, c.todos[i].Ready, c.todos[i].Waits, c.todos[i].Lost = *in.Follows, false, "", nil
 		c.todos[i].After = ""
 		if *in.Follows && i > 0 && c.todos[i-1].Running {
 			c.todos[i].After = c.todos[i-1].ID
@@ -345,7 +352,9 @@ func editTodo(id string, body json.RawMessage) (int, any) {
 		if *in.Auto && !c.todos[i].Auto {
 			c.todos[i].queuedNow()
 		}
-		c.todos[i].Auto, c.todos[i].Go = *in.Auto, false
+		if c.todos[i].Auto, c.todos[i].Go = *in.Auto, false; *in.Auto {
+			c.todos[i].Lost = nil
+		}
 	}
 	if in.ReadOnly != nil {
 		c.todos[i].ReadOnly = *in.ReadOnly
@@ -462,6 +471,14 @@ func deleteTodo(id, todo string) (int, any) {
 	stopRuns(todo, "gone")
 	for i, t := range c.doneTodos {
 		if t.ID == todo {
+			if t.Cancelled { // all it had is still there, in case it's wanted after all
+				for _, p := range []string{todoPath(todo), answerPath(todo)} {
+					if x, err := readExtra(p); err == nil {
+						dropSecrets(x.Secrets)
+					}
+					os.Remove(p)
+				}
+			}
 			c.forgetDone(i)
 			dropTask(todo)
 			c.dropRoom(t.Room)
@@ -526,6 +543,9 @@ func startTodo(id string, body json.RawMessage) (int, any) {
 	i := c.todoAt(in.ID)
 	switch {
 	case i < 0:
+		if t := c.anyTask(in.ID); t != nil && t.Cancelled {
+			return 409, errBody(cancelledFirst)
+		}
 		return 404, errBody("No such task")
 	case c.todos[i].Running:
 		return 200, map[string]bool{"ok": true}
@@ -546,7 +566,7 @@ func startTodo(id string, body json.RawMessage) (int, any) {
 	if !c.todos[i].Auto {
 		c.todos[i].queuedNow()
 	}
-	c.todos[i].Go = true
+	c.todos[i].Go, c.todos[i].Lost = true, nil
 	c.todosChanged()
 	go c.autoStep()
 	return 200, map[string]bool{"ok": true}

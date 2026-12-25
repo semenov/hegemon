@@ -125,6 +125,15 @@ struct AllTasksView: View {
                     .padding(.top, 12)
                     .id(Todo.Status.done)
                 }
+                TimelineView(.everyMinute) { ctx in
+                    let off = of(.cancelled).filter { $0.today(at: ctx.date) }
+                    if !off.isEmpty {
+                        VStack(alignment: .leading, spacing: 10) {
+                            title(tr("Cancelled today", "Отменены сегодня"), .cancelled, off.count)
+                            ForEach(off.prefix(Self.latest)) { card($0, project: true) }
+                        }
+                    }
+                }
             }
             .padding(.horizontal, 16).padding(.bottom, 24)
             .readable()
@@ -234,7 +243,7 @@ private struct TasksFound: View {
         let parts = Self.plain(words).split(separator: " ")
         return store.allTasks.filter { r in
             let t = Self.plain([r.todo.key, r.todo.title, r.todo.text, r.todo.skipped].compactMap { $0 }.joined(separator: "\n"))
-            return r.todo.status != .done && parts.allSatisfy { t.contains($0) }
+            return r.todo.done == nil && parts.allSatisfy { t.contains($0) }
         }.map { Hit(row: $0, found: nil) }
     }
 
@@ -252,7 +261,9 @@ private struct TasksFound: View {
                     section(tr("In progress", "В работе"), .running, going)
                     section(tr("Open", "Открыты"), .new, going)
                     if !list.rows.isEmpty {
-                        title(tr("Done", "Готово"), .done, max(list.rows.count, list.days?.days.reduce(0) { $0 + $1.n } ?? 0))
+                        // The days count the done ones alone.
+                        let off = list.rows.count { $0.row.todo.status == .cancelled }
+                        title(off == 0 ? tr("Done", "Готово") : tr("Done and cancelled", "Готово и отменено"), .done, max(list.rows.count, off + (list.days?.days.reduce(0) { $0 + $1.n } ?? 0)))
                         ForEach(list.rows) { r in
                             card(Hit(row: r.row, found: r.found))
                                 .onAppear { if list.isNearEnd(r) { Task { await list.more(store) } } }
@@ -319,7 +330,7 @@ private struct TasksFound: View {
 }
 
 extension TaskRow {
-    /// Finished today, by this device's clock and a day that starts at 5:00.
+    /// Finished or cancelled today, by this device's clock and a day that starts at 5:00.
     func today(at now: Date) -> Bool {
         todo.done.map { Date(timeIntervalSince1970: $0 / 1000) >= Self.dayStart(now) } ?? false
     }
@@ -380,7 +391,7 @@ struct TodayBlock: View {
             }
             Rectangle().fill(Theme.line).frame(height: 1).padding(.horizontal, 16).padding(.top, 4)
             TimelineView(.everyMinute) { ctx in
-                done(tasks.count { $0.today(at: ctx.date) }, ctx.date)
+                done(tasks.count { $0.todo.status == .done && $0.today(at: ctx.date) }, ctx.date)
                     .task(id: DaysAsked(ctx.date, store)) { await store.refreshTaskDays(for: TaskRow.dayStart(ctx.date)) }
             }
             if let last = store.latest {

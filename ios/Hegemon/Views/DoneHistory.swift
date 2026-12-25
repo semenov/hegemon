@@ -89,7 +89,7 @@ struct DoneTasks: View {
         }
         // One finished, reopened or deleted, or the Mac is back. Not while the user reads further down:
         // the rows would move under the finger; then once they're at the top again.
-        .onChange(of: Wants(done: store.allTasks.filter { $0.todo.status == .done }.map(\.id), online: store.connection == .online)) { list.stale = true }
+        .onChange(of: Wants(done: store.allTasks.filter { $0.todo.done != nil }.map(\.id), online: store.connection == .online)) { list.stale = true }
         .onChange(of: list.stale && atTop) { _, now in if now { Task { await list.load(store) } } }
     }
 
@@ -158,7 +158,9 @@ struct DoneTasks: View {
                         .onAppear { if list.isNearEnd(r) { Task { await list.more(store) } } }
                 }
             } header: {
-                Text("\(days.title(g.day)) · \(max(days.count(g.day), g.rows.count))")
+                // Those cancelled that day are here too, and not counted.
+                let n = max(days.count(g.day), g.rows.count { $0.row.todo.status == .done })
+                Text(days.title(g.day) + (n > 0 ? " · \(n)" : ""))
                     .font(.ui(13.5, .medium).monospacedDigit()).foregroundStyle(Theme.accent)
                     .padding(.leading, 4).padding(.vertical, 6)
                     .frame(maxWidth: .infinity, alignment: .leading)

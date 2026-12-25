@@ -483,6 +483,23 @@
     opens the task over what's on the screen (`TaskOver.show`; tried with `simctl push`). Not tried: a real push and its tap; a merge from a branch by real Claude.
   - Tests: `TestTask*`; `AutoModeTests` with real Claude, an answer included.
 
+- **Cancelling a task** (`backend/cancel.go`, `Views/TaskCancel.swift`; hgm-4cb2f4, the user, Dec 25: "a task was made, then things changed and it had to be closed. And there's no such mechanism, to close, I mean cancel it, so that it isn't
+  done"). It never starts by itself and stays in the list, the history and the search with when, by whom and why. Deleting is another thing, and leaves nothing. How it works in detail was left to us.
+  - Who can: the user (the page's menu, a swipe left in the project's list; a reason may be given), the project's chat (`hegemon task cancel <ID>`, the reason on standard input and required) when the user says so or it follows directly
+    from their words, HQ for any project. Not a task's own session: it has `blocked` and `stop`.
+  - Any that isn't finished: waiting, at work, waiting for the user, for others or to be merged. One at work is ended that moment with all it runs (`cutOff`), before the rest: giving up the copy takes seconds and goes apart (`clearAfter`); till then no
+    other task starts there (`Chat.clearing`). A merge isn't torn in the middle (`landMu`). A long command it had handed over (Long commands, above) is stopped too, and the copy isn't anybody else's until that has really ended (`runsEnded`).
+  - What it did: in a copy, committed or not, it stays on the branch named after the task, and the copy is free. A branch with nothing on it goes. In the project's folder itself the changes stay, and the page and the chat are told (`Left`). What was
+    merged stays.
+  - Stored among the finished ones with the status `done` and the mark `cancelled`, so that an older server, after going back, doesn't take it for work to do. How it stood is in `Was`, for the way back.
+  - It counts neither as done nor as failed: not in Done today, the days, the statistics, "usually 5–20m". The history has it on its day, uncounted. In the feed it's a quiet line. It doesn't move its project up the list.
+  - The one that was to continue it (`--after`) doesn't start by itself any more, since it mostly made sense only then: `Lost`, said on its card and page; Start or cancel it. The chat is told and has to decide.
+  - Done with others in one session: the others go on; that session is told to take out what was for the cancelled one, which is kept on a branch of its ID, and `hegemon task land` refuses commits that name only cancelled tasks (`cancelledIn`).
+  - A task of another project that waits for it wakes: "Cancelled in …", with why. What it had asked others for itself: cancelled along with it if nobody has begun it and nobody else waits for it; what's begun goes on there.
+  - "Return to work" (the page, a swipe right, `hegemon task restore`): in its own session from where it stopped, told that it had been cancelled and why. One that waited for the user asks the same again. What was to continue it does so again,
+    unless it was started meanwhile. Until then it's closed: no box to write to its agent.
+  - `TestCancel*`; `CancelTask` (UI tests), staged by `tools/stage-cancel.py`; probe `cancel` (`docs/parity.md`).
+
 - The tasks' block on the main screen (`TodayBlock` in `Views/AllTasks.swift`), above the chats, over all projects. The user, Dec 25, of "Tasks today" with four counts: "it isn't
   even obvious it can be tapped", nor how to see the tasks or search them. Of three drafts (`tools/tasks-entry-drafts`, on made-up tasks: `home.png`, `screens.png`; 1 the four counts
   under a title, 2 four tiles and a screen with tabs) they picked 3: the title "Tasks" with "All ›" opens all the tasks; three counts, needs you, in progress, open, each its section;
@@ -513,7 +530,7 @@
   "everything else has to be super simple", so no settings, filters or search; where and how it looks was left to us. The last line of the tasks' block is the latest thing that happened, live, and opens it.
   - The other screens say how things are (all tasks: now; the history: each done task once, with search and counts); this one is the order of events, so rows on the ground, not cards. A done task and one
     that needs the user have a filled mark and their words; added, begun, answered are quiet. A question is pink only while it still waits.
-  - Nothing is kept for it: it's read out of the tasks' `events`, so the past was there at once. `feedOf` says what's news: added, started, asked, failed, answered, done, reopened, and new projects (the chat's `created`).
+  - Nothing is kept for it: it's read out of the tasks' `events`, so the past was there at once. `feedOf` says what's news: added, started, asked, failed, answered, done, reopened, cancelled, restored, and new projects (the chat's `created`).
     Not the steps, merges, agents' talk between projects, a question passed to another agent (`askedAgent`), a word to a task at work. A start within 2 minutes of being added or answered is one row with it.
     A real day had 476 such events (Dec 24), hence the folding. Deleted tasks and projects in the Trash aren't in it.
   - `GET /api/tasks/feed?after=`: 50 at a time. The latest goes with the list as `feed`, without its words; a server from before sends none, and the line isn't there.
@@ -692,7 +709,7 @@
   - Key `hgm-k7f3xq` (why: `docs/tasks-plan.md`), on the card's last line, copied from the page's menu; Claude is told it with the task
     and puts `Task: <key>` in its commits (`keyNote`). `findKeys` finds them in text, not inside base64.
   - On the task's page a tap on its number copies it, with "Copied" over it as for `inline code` (the user, Dec 24; `CopiedKey`, `TaskScreen/testKey`).
-  - Timeline (`events`): added (by `claude`, or `talk`), edited, started, step, asked, failed, answered, done, reopened, chat.
+  - Timeline (`events`): added (by `claude`, or `talk`), edited, started, step, asked, failed, answered, done, reopened, cancelled, restored, chat.
     Entries are kept and sent whole, up to `maxEntry` (2000 characters; steps were cut at 300 until Dec 25, and older ones stay cut); cards get the last step
     at 300. The page shows them whole (the user: "it's interesting to read"), a long one folded (`Folded`, the rule is at "The page"). `TestLongStep`, `TaskScreen/testHistory`.
   - Runs (`runs`): each go at the task, its session, how it ended, and per git repository in the folder (the folder itself,

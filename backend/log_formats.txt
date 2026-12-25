@@ -92,9 +92,13 @@ chat %s: task %s waits for its limit, another engine's goes first
 chat %s: task %s, asked by another project: %s
 chat %s: task %s: %d commits into %s
 chat %s: task %s: %s
+chat %s: task %s: %v
+chat %s: task %s: cancelled (%s)
 chat %s: task %s: finished, to be merged after %s
+chat %s: task %s: its copy isn't free: %v
 chat %s: task %s: its new text: %v
 chat %s: task %s: no place to work: %v
+chat %s: task %s: returned to work
 chat %s: task %s: talked with the user (answered: %v, asks anew: %v, decided: %v)
 chat %s: task %s: what it waited for has come
 chat %s: task push: %s
@@ -105,6 +109,7 @@ chat %s: the compact is over (done: %v, messages held: %d)
 chat %s: the compact takes over %s: ending it
 chat %s: the conversation for the next agent: %v
 chat %s: the news of its tasks weren't taken: %s
+chat %s: the session of %s wasn't told: %v
 chat %s: the sketch %s is now %s
 chat %s: told of its tasks: %d news, %d characters, %d tokens in the conversation
 claude: limits: %v

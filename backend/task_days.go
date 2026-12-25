@@ -38,6 +38,9 @@ func taskDays(tz, q string) (int, any) {
 	}
 	byDay := map[string]*taskDay{}
 	for _, t := range doneTasks(q) {
+		if t.Cancelled { // on the list of that day, but nothing was finished
+			continue
+		}
 		day := dayOf(t.Done, loc)
 		d := byDay[day]
 		if d == nil {

@@ -237,7 +237,7 @@ func TestPlanningTold(t *testing.T) {
 	if !strings.Contains(planningPrompt, fmt.Sprintf("at most %d tasks", maxByItself)) {
 		t.Error("another limit is said")
 	}
-	for _, how := range []string{"done", "asks", "blocked", "failed", "paused", "held", "gone", "late"} {
+	for _, how := range []string{"done", "asks", "blocked", "failed", "paused", "held", "cancelled", "gone", "late"} {
 		for _, k := range []string{"", "hgm-aaaaaa"} {
 			n := TaskNews{What: newsGiven, How: how, Key: k, Project: "shop", Title: "x"}
 			if s := n.label(); russian(s) == s || n.words() == "" {

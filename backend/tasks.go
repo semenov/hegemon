@@ -41,30 +41,32 @@ type TaskEvent struct {
 
 // The kinds of TaskEvent.
 const (
-	evAdded    = "added"    // by the user; Text "chat" when asked for there, "hq" in the chat over all projects (byPlanning), "claude", "codex" or "opencode" when it found it, "script" from a program, Who (send.go)
-	evEdited   = "edited"   // the text changed
-	evStarted  = "started"  // a run began (Text: "here", in the conversation that was there; "codex", "opencode": by it)
-	evStep     = "step"     // Claude's
-	evAsked    = "asked"    // it needs the user: the question
-	evFailed   = "failed"   // what broke
-	evAnswered = "answered" // the user's word
-	evSaid     = "said"     // the user's, in a talk: nothing is decided by it (task_talk.go)
-	evReplied  = "replied"  // the agent's answer to them, there or while at work
-	evSilent   = "silent"   // no answer came, and why
-	evMerged   = "merged"   // its commits are in the project's main branch (copies.go)
-	evJoined   = "joined"   // where it's done: in one session with others, whose, or which (together.go); in the project's folder, no copy made (noPlace)
-	evDone     = "done"     // the result
-	evReopened = "reopened" // more after it was done
-	evNeeds    = "needs"    // it asked for a task in another project (links.go)
-	evInquired = "inquired" // it asked another project's agent something, or answered one
-	evHeard    = "heard"    // what came from there
-	evWaits    = "waits"    // it was put aside until that comes
-	evRuns     = "runs"     // it has left a long command running: its title (long.go)
-	evRan      = "ran"      // that has ended, or was looked at: its title; Who is how (LongRun.How, or quiet)
-	evReady    = "ready"    // finished, put aside to be merged after another task: which (merging.go)
-	evPassed   = "passed"   // another agent's word on it, not the user's
-	evAgreed   = "agreed"   // what the user said yes to for the whole matter
-	evChat     = "chat"     // it left the list for the conversation, with no report expected
+	evAdded     = "added"     // by the user; Text "chat" when asked for there, "hq" in the chat over all projects (byPlanning), "claude", "codex" or "opencode" when it found it, "script" from a program, Who (send.go)
+	evEdited    = "edited"    // the text changed
+	evStarted   = "started"   // a run began (Text: "here", in the conversation that was there; "codex", "opencode": by it)
+	evStep      = "step"      // Claude's
+	evAsked     = "asked"     // it needs the user: the question
+	evFailed    = "failed"    // what broke
+	evAnswered  = "answered"  // the user's word
+	evSaid      = "said"      // the user's, in a talk: nothing is decided by it (task_talk.go)
+	evReplied   = "replied"   // the agent's answer to them, there or while at work
+	evSilent    = "silent"    // no answer came, and why
+	evMerged    = "merged"    // its commits are in the project's main branch (copies.go)
+	evJoined    = "joined"    // where it's done: in one session with others, whose, or which (together.go); in the project's folder, no copy made (noPlace)
+	evDone      = "done"      // the result
+	evReopened  = "reopened"  // more after it was done
+	evCancelled = "cancelled" // why; Who: by whom (cancel.go)
+	evRestored  = "restored"  // to be done after all; Who
+	evNeeds     = "needs"     // it asked for a task in another project (links.go)
+	evInquired  = "inquired"  // it asked another project's agent something, or answered one
+	evHeard     = "heard"     // what came from there
+	evWaits     = "waits"     // it was put aside until that comes
+	evRuns      = "runs"      // it has left a long command running: its title (long.go)
+	evRan       = "ran"       // that has ended, or was looked at: its title; Who is how (LongRun.How, or quiet)
+	evReady     = "ready"     // finished, put aside to be merged after another task: which (merging.go)
+	evPassed    = "passed"    // another agent's word on it, not the user's
+	evAgreed    = "agreed"    // what the user said yes to for the whole matter
+	evChat      = "chat"      // it left the list for the conversation, with no report expected
 )
 
 // TaskRun is one go at a task: a session of Claude's, and what it did to the project's repositories.
@@ -72,7 +74,7 @@ type TaskRun struct {
 	Started int64      `json:"started"`
 	Ended   int64      `json:"ended,omitempty"`
 	Session string     `json:"session,omitempty"`
-	How     string     `json:"how,omitempty"`    // done, blocked, failed, stopped, waiting, merge (putAsideToMerge)
+	How     string     `json:"how,omitempty"`    // done, blocked, failed, stopped, cancelled, waiting, merge (putAsideToMerge)
 	Pauses  []Pause    `json:"pauses,omitempty"` // when it stood still (task_pauses.go); since Dec 25
 	Repos   []RepoMark `json:"repos,omitempty"`
 	With    []string   `json:"with,omitempty"` // the tasks done in the same session at once, by key (together.go)
@@ -424,7 +426,7 @@ func (t Todo) steps() []TaskStep {
 // forApp is the task as the app's lists get it: the steps, not the whole timeline and runs.
 func (t Todo) forApp() Todo {
 	t.Work, t.With, t.Cost = t.work(), t.withKeys(), t.cost()
-	t.Steps, t.Runs, t.Session, t.AnswerFrom = t.steps(), nil, nil, nil
+	t.Steps, t.Runs, t.Session, t.AnswerFrom, t.Was = t.steps(), nil, nil, nil, nil
 	t.Awaits, t.Next = t.linked()
 	var events []TaskEvent
 	t.Thread, events = t.thread()
@@ -509,6 +511,8 @@ A task that needs no change in the project's files (research, finding a cause, a
 Something that plainly continues a task (a fix to what it did, "now the same for…"): hegemon task add --after <its ID>, the text in the same way: it goes on in that task's session, which knows the work. The user's answer to a task that needs them, or a word on the one being done now: hegemon task answer <its ID>, with their words on standard input. Also: hegemon task start <its ID>, hegemon task list.
 
 ` + editPrompt + `
+
+` + cancelPrompt + `
 
 The app shows the new task in the chat as a card with its title and text: don't repeat it, just say in a few words that it's in the list. Each task has an ID like hgm-k7f3xq; use it when you mention one. With a message you may get a hegemon-note on how the tasks stand: that's how you know what was done.`
 

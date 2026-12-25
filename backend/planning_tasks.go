@@ -67,9 +67,9 @@ func (c *Chat) planningCommand(req localRequest) (string, error) {
 		return projectsTasks(req.Key, req.Days)
 	case "add":
 		return c.giveTask(req)
-	case "show", "edit", "model", "start", "answer":
+	case "show", "edit", "model", "start", "answer", "cancel", "restore":
 	default:
-		return "", errors.New("here there are list, show, add, answer, start, edit and model; the rest is for a task's own session")
+		return "", errors.New("here there are list, show, add, answer, start, edit, model, cancel and restore; the rest is for a task's own session")
 	}
 	to := withTask(req.Key)
 	if to == nil {
@@ -85,8 +85,8 @@ func (c *Chat) planningCommand(req localRequest) (string, error) {
 	if req.To == "show" {
 		return "Project: " + name + "\n" + out, nil
 	}
-	if t.Done > 0 && req.To == "answer" { // it goes on: what comes of that is heard here
-		if l, ok := c.follow(to, t, req.Text); ok {
+	if t.Done > 0 && (req.To == "answer" || req.To == "restore") { // it goes on: what comes of that is heard here
+		if l, ok := c.follow(to, t, cmp.Or(req.Text, t.name())); ok {
 			to.mu.Lock()
 			if i := to.todoAt(t.ID); i >= 0 {
 				to.todos[i].For = append(slices.Clone(to.todos[i].For), l.ID)
@@ -216,7 +216,7 @@ func projectsTasks(project string, days int) (string, error) {
 	}
 	since := time.Now().Add(-time.Duration(days) * 24 * time.Hour).UnixMilli()
 	var b strings.Builder
-	needs, running, waits, done := 0, 0, 0, 0
+	needs, running, waits, done, cancelled := 0, 0, 0, 0, 0 // done: with the cancelled
 	for _, c := range chats {
 		c.mu.Lock()
 		for _, t := range c.todos {
@@ -229,21 +229,26 @@ func projectsTasks(project string, days int) (string, error) {
 				waits++
 			}
 		}
-		n := 0
+		n, off := 0, 0
 		for _, t := range c.doneTodos {
 			if t.Done >= since {
 				n++
+				off += btoi(t.Cancelled)
 			}
 		}
 		if text := c.tasksSince(waiting, since, min(n, max(0, listDone-done)), result); text != "" {
 			fmt.Fprintf(&b, "\n%s\n%s\n", c.name(), text)
 		}
 		done += n
+		cancelled += off
 		c.mu.Unlock()
 	}
-	head := fmt.Sprintf("%s: %d need the user, %d being done, %d waiting, %d done in the last %s.\n", where, needs, running, waits, done, period)
+	head := fmt.Sprintf("%s: %d need the user, %d being done, %d waiting, %d done in the last %s.\n", where, needs, running, waits, done-cancelled, period)
+	if cancelled > 0 {
+		head = strings.TrimSuffix(head, ".\n") + fmt.Sprintf(", %d cancelled.\n", cancelled)
+	}
 	if done > listDone {
-		head += fmt.Sprintf("Of the done ones only %d are listed.\n", listDone)
+		head += fmt.Sprintf("Of the done and cancelled ones only %d are listed.\n", listDone)
 	}
 	return strings.TrimSpace(head + b.String()), nil
 }
@@ -322,6 +327,8 @@ func (n TaskNews) givenWords() string {
 		body = "\n" + indent(n.Text)
 	}
 	switch n.How {
+	case "cancelled":
+		return who + " was cancelled there, and won't be done. Why:" + body
 	case "done":
 		if n.Key == "" {
 			return who + " was answered there, and the user sees the answer in that chat:" + body

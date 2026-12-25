@@ -547,7 +547,7 @@ func (c *Chat) startNext() bool {
 	}
 	hold := holdTasks() // the server is about to go over to a new version; not for what the user asked for
 	c.mu.Lock()
-	if c.deleted || c.isRoom() || restarting.Load() {
+	if c.deleted || c.isRoom() || restarting.Load() || c.clearing > 0 {
 		c.mu.Unlock()
 		return false
 	}
@@ -659,7 +659,7 @@ func (c *Chat) startTask(id string) {
 	r := c.roomFor(&c.todos[i])
 	t := &c.todos[i]
 	t.Tries++
-	t.Running, t.Go = true, false
+	t.Running, t.Go, t.Lost = true, false, nil
 	if t.Follows && !t.Ready { // started before the one it was to continue: on its own
 		t.Follows, t.After = false, ""
 	}
@@ -782,6 +782,12 @@ func (c *Chat) startTask(id string) {
 		} else {
 			any = false
 		}
+	}
+	c.mu.Lock()
+	_, still := c.auto().job(id)
+	c.mu.Unlock()
+	if !still { // cancelled while it was being got ready
+		return
 	}
 	if status, resp := r.send(in); status != 200 {
 		c.sendFailed(id, status, resp)
@@ -1026,6 +1032,7 @@ func autoNote(t Todo, back, handed, opened bool, w *workplace, more string, own 
 	case t.answered() && t.Asked != "":
 		s += fmt.Sprintf(" It was tried before and stopped with this: %q. The last part of the message below is the user's answer to that.", clip(oneLine(theQuestion(t.Asked)), 600))
 	}
+	s += t.restoredNote()
 	if back && t.Changed {
 		if t.answered() {
 			s += " The user has also changed the task's text since you got it. It's now, whole:\n\n" + t.Text + "\n\n"

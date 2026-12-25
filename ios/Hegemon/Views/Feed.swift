@@ -199,6 +199,7 @@ struct FeedMark: View {
         case "asked", "failed": Theme.attention
         case "added", "answered": Theme.link
         case "project": Theme.violet
+        case "cancelled": Theme.muted
         default: Theme.accent
         }
     }
@@ -250,7 +251,7 @@ struct FeedRow: Decodable, Identifiable, Equatable, Sendable {
     var date: Date { Date(timeIntervalSince1970: at / 1000) }
     var name: String { kind == "project" ? project : MD.plain(title ?? "") }
     /// Everyday things, beside those that ended or need the user.
-    var isQuiet: Bool { ["added", "started", "answered", "reopened"].contains(kind) }
+    var isQuiet: Bool { ["added", "started", "answered", "reopened", "cancelled", "restored"].contains(kind) }
 
     var icon: String {
         switch kind {
@@ -261,6 +262,8 @@ struct FeedRow: Decodable, Identifiable, Equatable, Sendable {
         case "answered": "arrowshape.turn.up.left.fill"
         case "done": "checkmark"
         case "reopened": "arrow.counterclockwise"
+        case "cancelled": "xmark"
+        case "restored": "arrow.uturn.backward"
         case "project": "folder.fill"
         default: "circle.fill"
         }
@@ -278,6 +281,8 @@ struct FeedRow: Decodable, Identifiable, Equatable, Sendable {
         case "answered": return tr("You answered", "Вы ответили")
         case "done": return tr("Done", "Готово")
         case "reopened": return tr("Taken up again", "Снова в работе")
+        case "cancelled": return Todo.cancelled(by: who)
+        case "restored": return tr("Returned to work", "Возвращена в работу")
         case "project": return tr("New project in Hegemon", "Новый проект в Hegemon")
         default: return ""
         }
@@ -287,7 +292,7 @@ struct FeedRow: Decodable, Identifiable, Equatable, Sendable {
     var words: String? {
         guard let text, !text.isEmpty else { return nil }
         switch kind {
-        case "asked", "done": return MD.plain(text)
+        case "asked", "done", "cancelled": return MD.plain(text)
         case "failed": return MD.plain(ServerText.show(text))
         case "answered": return text // the user's own, as typed
         default: return nil

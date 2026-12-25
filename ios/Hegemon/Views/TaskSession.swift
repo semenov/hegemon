@@ -29,7 +29,7 @@ struct TaskCommits: View {
     }
 
     private func title(_ p: TaskWork.Part) -> Text {
-        let what = p.branch == nil ? tr("Commits", "Коммиты") : task.status == .done ? tr("Not merged", "Не слито") : task.toMerge ? tr("To be merged", "Ждут слияния") : tr("Unfinished", "Не закончено")
+        let what = p.branch == nil ? tr("Commits", "Коммиты") : task.status == .done || task.status == .cancelled ? tr("Not merged", "Не слито") : task.toMerge ? tr("To be merged", "Ждут слияния") : tr("Unfinished", "Не закончено")
         let place = [p.repo, p.branch.map { tr("branch ", "ветка ") + $0 }].compactMap { $0 }.joined(separator: ", ")
         return Text(what).foregroundStyle(Theme.muted) + Text(place.isEmpty ? "" : " · " + place).foregroundStyle(Theme.faint)
     }
@@ -182,7 +182,7 @@ struct TaskSessionView: View {
         .staysAbove(follow && talk?.loaded == true, $position)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             // One place to write to the agent, the task's page, where its answers are too (the user, Dec 25).
-            if todo != nil { writeButton }
+            if let t = todo, t.status != .cancelled { writeButton }
         }
         .ignoresSafeArea(.keyboard, edges: .bottom)
         .background(Theme.ground)

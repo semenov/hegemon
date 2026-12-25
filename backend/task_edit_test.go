@@ -94,7 +94,9 @@ func TestEditTask(t *testing.T) {
 	if err != nil || !r.todo(x.ID).Changed || !strings.Contains(note, "make it cream") {
 		t.Fatal(err, note)
 	}
+	r.c.autoMu.Lock() // as autoStep, or a step under way starts it too
 	r.c.startTask(x.ID)
+	r.c.autoMu.Unlock()
 	if !r.heard(x.ID, "the warm one") || r.todo(x.ID).Changed {
 		t.Fatalf("%+v", r.todo(x.ID))
 	}

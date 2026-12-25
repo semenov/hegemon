@@ -145,6 +145,8 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 32. hgm-bfdg6r, Dec 25: `docs/projects-list.md`, Long commands. Probe `long`, on Haiku, GPT-6 Luna, DeepSeek V4.1 Flash on Go and Gemini Helium: a command "of two hours" handed over, another task done and merged meanwhile, then the first goes on by itself with the number from the output. It outlives the session
     in the sandboxes of all four. Codex on Linux has process numbers of its own in its sandbox, which end with it: `hegemon task run` says so there and asks for approval to run outside (`ownPids`; not tried live). Luna first caught the output in `$(…)`, so no progress showed (the rules say now not to), and once took
     the sandbox's refusal of `git add` for the end of the matter instead of asking for approval (`cxRules` says it each time).
+33. hgm-4cb2f4, Dec 25: `docs/projects-list.md`, Cancelling a task. Probe `cancel`, on Haiku, GPT-6 Luna, DeepSeek V4.1 Flash on Go and Gemini Helium: a task at work waits in a command, the user says in the chat that it isn't needed, the chat cancels it with the reason, the command ends, the work stays on its branch; then "it's needed after all",
+    and it's finished and merged. Four probes at once first counted each other's commands by the project's name (a NO on two): by the whole path now. A long command of its own, links, several in one session: unit tests with a stand-in.
 
 Besides: **Google keeps Antigravity's conversations** (`docs/engines.md`), and since HQ and moving work are on for it too, `hegemon projects` there tells Google the names and descriptions of the user's projects, and `hegemon task list` in HQ the titles and reports of their tasks.
 

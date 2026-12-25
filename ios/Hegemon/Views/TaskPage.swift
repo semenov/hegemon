@@ -65,7 +65,7 @@ struct Folded<Whole: View>: View {
 
 extension Todo {
     /// The agent has written something: then what was asked for steps back to a few lines.
-    var hasWords: Bool { status == .needsYou || status == .done || thread != nil || lastStep != nil }
+    var hasWords: Bool { status == .needsYou || status == .done || status == .cancelled || thread != nil || lastStep != nil }
 
     /// What it's at: the last step of this go.
     var lastStep: TaskStep? {
@@ -88,6 +88,7 @@ extension Todo {
         case .running: return tr("How it's going", "Как идёт")
         case .needsYou: return failed == true ? tr("What went wrong", "Что пошло не так") : tr("Question", "Вопрос")
         case .done: return tr("Result", "Результат")
+        case .cancelled: return tr("Cancelled", "Отменена")
         }
     }
 
@@ -116,7 +117,7 @@ struct PlaceHeading: View {
             Text(name ?? task.placeName).font(.ui(17, .semibold)).foregroundStyle(task.status.color)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("task.place")
-            if !task.waitsForRun, task.hasWords || task.status == .running {
+            if task.status != .cancelled, !task.waitsForRun, task.hasWords || task.status == .running {
                 Text("· " + task.agent).font(.ui(14)).foregroundStyle(Theme.muted)
                     .accessibilityIdentifier("task.writer")
             }

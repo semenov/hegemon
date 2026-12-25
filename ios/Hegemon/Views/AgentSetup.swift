@@ -56,6 +56,9 @@ extension AppStore {
     /// Words to a task that waits or is done are a talk with its agent, not an answer at once (backend/task_talk.go).
     var talksOnTasks: Bool { (server?.api ?? 0) >= 6 }
 
+    /// A task can be cancelled, and taken up again (backend/cancel.go).
+    var cancelsTasks: Bool { (server?.api ?? 0) >= 7 }
+
     func agent(_ e: Engine) -> Agent { agentList.first { $0.engine == e }! }
 
     /// Nothing can be written to it now, and the computer has said so.

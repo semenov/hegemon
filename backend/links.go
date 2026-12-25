@@ -66,7 +66,7 @@ type LinkTask struct {
 // Reply is a piece of news for whoever asked.
 type Reply struct {
 	At    int64  `json:"at"`
-	How   string `json:"how"` // done | asks | blocked | failed | paused | held | gone | late
+	How   string `json:"how"` // done | asks | blocked | failed | paused | held | cancelled | gone | late
 	Key   string `json:"key,omitempty"`
 	Title string `json:"title,omitempty"`
 	Text  string `json:"text"`
@@ -300,11 +300,11 @@ type taskAt struct {
 	running, parked, answering   bool
 }
 
-func (a taskAt) over() bool { return a.how == "done" || a.how == "gone" }
+func (a taskAt) over() bool { return a.how == "done" || a.how == "gone" || a.how == "cancelled" }
 
 // stuck: it won't go on by itself, and the user hasn't been asked.
 func (a taskAt) stuck() bool {
-	return a.how == "failed" || a.how == "paused" || a.how == "held" || a.how == "gone"
+	return a.how == "failed" || a.how == "paused" || a.how == "held" || a.how == "gone" || a.how == "cancelled"
 }
 
 // stateOf: with no chat's lock held.
@@ -319,6 +319,9 @@ func (s LinkSide) stateOf(task string) taskAt {
 	if i < 0 {
 		if j := slices.IndexFunc(c.doneTodos, func(t Todo) bool { return t.ID == task }); j >= 0 {
 			t := c.doneTodos[j]
+			if t.Cancelled {
+				return taskAt{how: "cancelled", text: cmp.Or(t.Result, "The task was cancelled"), key: t.Key, title: t.name()}
+			}
 			return taskAt{how: "done", text: t.Result, key: t.Key, title: t.name()}
 		}
 		return taskAt{how: "gone", text: "The task was deleted"}
@@ -511,6 +514,9 @@ func stepTasks(l Link) {
 	}
 	if from.over() {
 		for _, t := range l.Tasks {
+			if from.how == "cancelled" {
+				l.To.cancelNeeded(l, t.ID)
+			}
 			l.To.orphan(l, t.ID)
 		}
 		l.close((*Link).unheard)

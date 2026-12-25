@@ -409,6 +409,9 @@ func (c *Chat) modelOfTask(req localRequest) (string, error) {
 	if t == nil {
 		return "", fmt.Errorf("no task %q in this project (`hegemon task list`)", req.Key)
 	}
+	if t.Cancelled {
+		return "", t.isCancelled()
+	}
 	if t.Done > 0 {
 		return "", fmt.Errorf("%s is done already. To have something more done there by another model, add a task with --after %s and --model", t.Key, t.Key)
 	}

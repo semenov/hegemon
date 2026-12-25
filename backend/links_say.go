@@ -334,6 +334,8 @@ func (c *Chat) mayWait(task, key string) error {
 		switch {
 		case x.ID == t.ID:
 			return errors.New("that's this task")
+		case at.how == "cancelled":
+			return fmt.Errorf("%s was cancelled and won't be done: %s. Go on without it, or ask the user with hegemon task blocked", x.Key, clip(oneLine(at.text), 1000))
 		case at.how == "done":
 			return fmt.Errorf("%s is done already: %s", x.Key, clip(oneLine(at.text), 1000))
 		case circle(t.ID, side, x.ID):
@@ -475,6 +477,8 @@ func (l Link) label(how string) string {
 		return "Question from " + l.To.Name
 	case "blocked", "held", "paused":
 		return "Waits for you in " + l.To.Name
+	case "cancelled":
+		return "Cancelled in " + l.To.Name
 	case "late":
 		return "Nothing yet from " + l.To.Name
 	}
@@ -599,6 +603,12 @@ func (l Link) explain(r Reply) string {
 		return s + "or ask the user with hegemon task blocked."
 	case "paused", "held":
 		return "- It won't go on by itself: " + what + ". Only the user can let it go. Find another way, or ask them with hegemon task blocked, naming it."
+	case "cancelled":
+		s := "- It was cancelled there, and won't be done: " + what + ". Why is above"
+		if r.Text == "" || r.Text == "The task was cancelled" {
+			s = "- It was cancelled there, and won't be done: " + what + "; no reason was given"
+		}
+		return s + ". Don't ask for the same again. Finish without it if your task still makes sense so; if it doesn't, or that's for the user to say, ask them with hegemon task blocked."
 	case "gone":
 		return "- It won't come: " + what + ". Why is above. Find another way, ask for it anew if it's still needed, or ask the user with hegemon task blocked."
 	}

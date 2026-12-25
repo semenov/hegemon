@@ -89,6 +89,8 @@ func (t *Todo) times(now int64) (a taskTime, ok bool) {
 				a.Other += at - from
 			case "done":
 				at = until(evReopened)
+			case "cancelled":
+				at = until(evRestored)
 			}
 		}
 		if t.Queued > at && t.Queued <= r.Started {
@@ -222,6 +224,9 @@ func taskStats(tz string, days, week int, now time.Time) statsAnswer {
 	}
 	first := int64(0)
 	for _, t := range doneTasks("") {
+		if t.Cancelled {
+			continue
+		}
 		if first == 0 || t.Done < first {
 			first = t.Done
 		}
@@ -474,7 +479,7 @@ func usualOf(project string) []int {
 	}
 	var done []*storedTask
 	for _, t := range taskStore.byID {
-		if t.Project == project && t.Status == stDone && t.alone() {
+		if t.Project == project && t.Status == stDone && !t.Cancelled && t.alone() {
 			done = append(done, t)
 		}
 	}

@@ -72,7 +72,7 @@ func (c *Chat) anyTask(id string) *Todo {
 
 // talks: the user's words to it are a talk, not an answer.
 func (t *Todo) talks() bool {
-	return t != nil && !t.Running && (t.Skipped != "" || t.Done > 0 || t.awaitsRun()) && !t.answered()
+	return t != nil && !t.Running && (t.Skipped != "" || t.Done > 0 || t.awaitsRun()) && !t.answered() && !t.Cancelled
 }
 
 // talkingIn: somebody is being answered in this conversation, which can't write to the project meanwhile. Caller holds c.mu.
@@ -607,7 +607,7 @@ func (t Todo) thread() (out []TalkLine, rest []TaskEvent) {
 			}
 		}
 	}
-	if from < 0 || t.Relay != "" {
+	if from < 0 || t.Relay != "" || t.Cancelled {
 		return nil, t.Events
 	}
 	rest = slices.Clone(t.Events[:from])

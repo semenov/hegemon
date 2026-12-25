@@ -273,6 +273,8 @@ type Chat struct {
 	newsNext    time.Time      // not before then, after an error
 	newsFails   int
 	autoMu      sync.Mutex // one autoStep at a time; taken before mu
+	landMu      sync.Mutex // a merge, or a copy being given up; between those two
+	clearing    int        // cancelled tasks whose session and copy aren't free yet (cancel.go)
 }
 
 const ringSize = 5000
