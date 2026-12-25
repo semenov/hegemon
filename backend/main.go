@@ -141,7 +141,7 @@ func main() {
                      --new [name]: to a new project, named after the task if you don't
   hegemon task       in a chat: add (on stdin), show, edit, model, answer, start, list; in a task's own session, on
                      that task: done, blocked or stop, with why (on stdin), step "<what>", add,
-                     and in a copy of the project merge and land; with other projects ask, need, wait
+                     and in a copy of the project (where it has git) merge and land; with other projects ask, need, wait
   hegemon parallel   in a chat: how many tasks go at once in this project, and its rules for them
   hegemon send       for programs and scripts: tell a project's chat something, or give it a task (hegemon send --help):
                      echo "The backup failed" | hegemon send shop --from "Nightly backup"
@@ -190,6 +190,7 @@ func serve() {
 	go watchDevices()
 	go describeLoop()
 	go autoLoop()
+	go copiesLoop()
 	go watchBackground()
 	go modelsLoop()
 	go agentsLoop()

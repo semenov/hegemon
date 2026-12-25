@@ -49,7 +49,11 @@ func startNew(name string, named bool, in messageIn, model, effort string) (int,
 	if named {
 		how = "; its name was made from the message, and the user can change it in the app"
 	}
-	note := fmt.Sprintf(newProjectNote, tildePath(filepath.Join(conf().ProjectsDir, name)), how)
+	dir := filepath.Join(conf().ProjectsDir, name)
+	if there(filepath.Join(dir, ".git")) {
+		how += ". It has git already, with an empty first commit, so that its tasks can work in copies: commit what's made here, with a .gitignore for what's built, large or private"
+	}
+	note := fmt.Sprintf(newProjectNote, tildePath(dir), how)
 	if in.note != "" {
 		note = in.note + "\n\n" + note
 	}
@@ -66,7 +70,38 @@ func newProjectFolder(name string) error {
 		return fmt.Errorf("there's a project %s already", name)
 	}
 	os.MkdirAll(conf().ProjectsDir, 0o755)
-	return os.Mkdir(filepath.Join(conf().ProjectsDir, name), 0o755)
+	dir := filepath.Join(conf().ProjectsDir, name)
+	if err := os.Mkdir(dir, 0o755); err != nil {
+		return err
+	}
+	beginGit(dir)
+	return nil
+}
+
+// beginGit gives a new project git with a first, empty commit, so that its tasks work in copies from the start (the user, Dec 25:
+// "yes, git at once in new ones"; those there already without it stay as they are). On this computer only, no remote. Without git,
+// or a name and an email for commits, there's none, and its tasks go one at a time.
+func beginGit(dir string) {
+	if !gitThere() || there(filepath.Join(dir, ".git")) {
+		return
+	}
+	for _, k := range []string{"user.name", "user.email"} { // git would make one up from the computer's name
+		if s, _ := git(dir, "config", k); s == "" {
+			return
+		}
+	}
+	how := []string{"init", "-q"}
+	if s, _ := git(dir, "config", "init.defaultBranch"); s == "" {
+		how = append(how, "-b", "main")
+	}
+	_, err := git(dir, how...)
+	if err == nil {
+		_, err = git(dir, "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "--no-verify", "-m", "Start")
+	}
+	if err != nil {
+		log.Printf("project %s: no git: %v", filepath.Base(dir), err)
+		os.RemoveAll(filepath.Join(dir, ".git"))
+	}
 }
 
 // nameFree: no project has the name, neither a folder nor a chat whose folder is gone. Not with a

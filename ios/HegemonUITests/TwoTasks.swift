@@ -91,27 +91,24 @@ final class TwoTasks: XCTestCase {
         pick(2)
     }
 
-    /// Another project, without git: only one at a time, and it says why.
-    func testCant() {
-        app.launchArguments = ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU", "-openChat", "bbbbbbbb-1111-4222-8333-444444444444"]
-        app.launch()
-        sleep(4)
-        Tasks.open(app)
-        XCTAssertTrue(number(1).waitForExistence(timeout: 15))
-        sleep(3)
-        Tasks.shot(app, "two-cant")
-        XCTAssertFalse(number(2).isEnabled)
-        XCTAssertTrue(app.staticTexts["tasks.atonce.note"].label.contains("git"))
-    }
-
     private func staged(_ chat: String) {
         let ru = ProcessInfo.processInfo.environment["TOWER_RU"] == "1"
         app.launchArguments = (ru ? ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU"] : []) + ["-openChat", "\(chat)000000-1111-4222-8333-444444444444"]
         app.launch()
         sleep(3)
         Tasks.open(app)
-        XCTAssertTrue(number(1).waitForExistence(timeout: 15))
+        XCTAssertTrue(app.descendants(matching: .any)["tasks.atonce.note"].firstMatch.waitForExistence(timeout: 15))
         sleep(1)
+    }
+
+    /// Without git in the project's folder there's nothing to choose, and it says why; with git the choice is there at one too.
+    func testSerial() {
+        for (chat, git) in [("c0", false), ("b0", true)] {
+            staged(chat)
+            XCTAssertEqual(number(1).exists, git)
+            XCTAssertEqual(app.descendants(matching: .any)["tasks.atonce.note"].firstMatch.label.contains("git"), !git)
+            Tasks.shot(app, "serial-\(chat)")
+        }
     }
 
     private var few: XCUIElement { app.descendants(matching: .any)["tasks.atonce.few"].firstMatch }

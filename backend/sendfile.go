@@ -132,18 +132,18 @@ func folderOf(key string) string {
 func reportFile(src, main, branch string) string {
 	path := linkedFile(src, main)
 	there := func(p string) bool { _, err := os.Stat(p); return err == nil }
-	for n := 1; n <= maxTurns; n++ {
+	for _, n := range copyNumbers(main) {
 		dir := copyDir(main, n)
 		if rel, in := strings.CutPrefix(path, dir+"/"); in {
-			if own := filepath.Join(main, rel); there(own) && !(copyOn(main, n, branch) && there(path)) {
+			if own := filepath.Join(main, rel); there(own) && !(gitBranch(dir) == branch && there(path)) {
 				return own
 			}
 			return path
 		}
 	}
 	if rel, in := strings.CutPrefix(path, main+"/"); in && !there(path) {
-		for n := 1; n <= maxTurns; n++ {
-			if dir := copyDir(main, n); there(filepath.Join(dir, rel)) && copyOn(main, n, branch) {
+		for _, n := range copyNumbers(main) {
+			if dir := copyDir(main, n); there(filepath.Join(dir, rel)) && gitBranch(dir) == branch {
 				return filepath.Join(dir, rel)
 			}
 		}

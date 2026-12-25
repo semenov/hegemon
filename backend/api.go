@@ -355,6 +355,7 @@ func createChat(body json.RawMessage) (int, any) {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			return 500, errBody(err.Error())
 		}
+		beginGit(dir)
 		made = true
 	}
 	if in.empty() {
@@ -472,6 +473,7 @@ func (c *Chat) send(in messageIn) (status int, resp any) {
 	if !in.quiet && !in.byAgent {
 		markRead(id) // whoever writes has read it
 	}
+	c.lookOneByOne() // it's told how its tasks work (tasksNote)
 	// Files first, outside the chat's lock: fetching them from the relay takes a while.
 	paths := in.paths
 	if len(in.Files) > 0 && paths == nil {

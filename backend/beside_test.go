@@ -11,9 +11,12 @@ import (
 func besideRig(t *testing.T, more ...string) (r *autoRig, main string) {
 	r = newAutoRig(t)
 	main = r.c.projectDir()
-	makeRepo(t, main)
 	r.add(append([]string{"A", "B"}, more...)...)
 	r.doing("A")
+	makeRepo(t, main)
+	r.c.mu.Lock() // as it was begun before this server
+	r.c.todos[0].Runs[0].Repos = findRepos(main)
+	r.c.mu.Unlock()
 	gitRun(t, main, "switch", "-q", "-c", "feature") // A's own business
 	commit(t, main, "f.txt", "feature\n", "on another branch")
 	write(t, filepath.Join(main, "a.txt"), "A is at it\n")
@@ -182,7 +185,7 @@ func TestBesideFolderMore(t *testing.T) {
 	}
 	r.mustSay("B", "merge", "", "Not yet")
 
-	// One at a time again: it's finished in the folder.
+	// One at a time again: it's merged from a copy all the same.
 	r.idle("B")
 	waitFor(t, "put aside", func() bool { return r.todo("B").toMerge() })
 	r.call("POST", "auto", map[string]any{"at_once": 1})
@@ -190,10 +193,9 @@ func TestBesideFolderMore(t *testing.T) {
 	r.doing("A")
 	r.reportIn("A", "done", "ok")
 	r.doing("B")
-	if r.room("B").projectDir() != r.c.projectDir() || r.stage("B") != "" {
-		t.Fatal("B isn't in the project's folder")
+	if r.room("B").projectDir() == r.c.projectDir() || r.stage("B") != mergeNow {
+		t.Fatal("B isn't merging in a copy")
 	}
-	r.got("bring it in from there")
 }
 
 // Two done in one session are put aside, and merged, together.

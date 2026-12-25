@@ -314,11 +314,13 @@ func onDay(at, since int64) string {
 	return " " + time.UnixMilli(at).Format("Mon, Jan 2")
 }
 
-// severalAtOnce is what the chat has to know where they work in copies (copies.go). Not in the system prompt: it's
-// a switch of the project's, and a change there doesn't reach chats that go on.
-const severalAtOnce = `In this project up to %d tasks that change files go at once, each in a copy of the project, and are merged one at a time into the branch this folder is on.
-- As you add a task, think whether it can go beside those on the list. If it will change the same places as most other work here (a rename all over, a big rework, an upgrade), add it with --alone: it waits till the others are done, and none starts beside it. If it touches the same places as one task only, it's best added with --after and that one's ID. Otherwise add it as it is: small overlaps are sorted out when merging.
-- A small thing the user wants done right here can be, also while tasks are being done: commit it at once, by itself, and stay on this branch. What lies uncommitted here in files a task has changed keeps that task from being merged.`
+// inCopies is what the chat has to know where tasks work in copies (copies.go), and severalAtOnce more where several go
+// at once. Not in the system prompt: a project gets git later, the number is a setting, and a change there doesn't reach chats that go on.
+const inCopies = `Each task that changes files works in a copy of the project (a git worktree) begun from the last commit of the branch this folder is on, and is merged into it by itself.
+- What isn't committed here isn't in the copy. If a task builds on such work, commit that first, when it's yours or the user agrees; else say in the task what lies here uncommitted.
+- A small thing the user wants done right here can be, also while tasks are being done: commit it at once, by itself, and stay on this branch.`
+
+const severalAtOnce = `Up to %d of them go at once here, and are merged one at a time. As you add a task, think whether it can go beside those on the list. If it will change the same places as most other work here (a rename all over, a big rework, an upgrade), add it with --alone: it waits till the others are done, and none starts beside it. If it touches the same places as one task only, it's best added with --after and that one's ID. Otherwise add it as it is: small overlaps are sorted out when merging.`
 
 // tasksNote goes with a message to a project's chat when its tasks have changed since the last one:
 // they're done in sessions of their own, and Claude in the chat hears of them only here. "" for
@@ -329,8 +331,11 @@ func (c *Chat) tasksNote() (note, text string) {
 	}
 	list := c.tasksText(5)
 	about := "" // told also with no tasks: it's about how to add one
-	if c.auto().copies() {
-		about += "\n" + fmt.Sprintf(severalAtOnce, c.auto().atOnce())
+	if c.copies() {
+		about += "\n" + inCopies
+		if n := c.atOnce(); n > 1 {
+			about += "\n" + fmt.Sprintf(severalAtOnce, n)
+		}
 	}
 	if c.meta.TaskRules != "" {
 		about += "\nThe project's rules for tasks, which each of them gets (hegemon parallel):\n" + c.meta.TaskRules
@@ -357,8 +362,8 @@ func (c *Chat) tasksNote() (note, text string) {
 		note = "<hegemon-note>" + note
 	}
 	note += about
-	if !c.auto().copies() && c.doing(false) > 0 {
-		note += "\nWhile one is being done, change nothing in this folder yourself: its session works there."
+	if f := c.inFolder(); f != nil {
+		note += "\nWhile " + f.Key + " is being done, change nothing in this folder yourself: its session works there."
 	}
 	return note + "\n</hegemon-note>", text
 }

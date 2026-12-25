@@ -407,7 +407,7 @@ func (c *Chat) stands(t Todo) string {
 		return "folder"
 	case t.toMerge() && !c.mergeOpen():
 		return "merging"
-	case t.aside() || !c.auto().copies():
+	case t.aside() || c.atOnce() == 1:
 		if c.full(t.aside()) {
 			return "place"
 		}

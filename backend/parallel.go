@@ -17,18 +17,17 @@ import (
 // Claude looks at the project first: `hegemon parallel`. Every task of the project gets them with its own
 // rules (rulesFor), and the chat with the list of tasks (tasksNote).
 //
-// They're kept by us, not in a file of the project's: they're about working in Hegemon's copies, and a project
-// may be several repositories.
+// They're kept by us, not in a file of the project's: they're about working in Hegemon's copies.
 
 const maxRules = 4000
 
 // parallelPrompt is for the chats that add tasks.
-const parallelPrompt = `How many tasks go at once. By default tasks that change files go one after another. The user can have up to 3 go at once, each in a copy of the project (git worktrees; a project may be one repository, or several in one folder), merged one at a time. When they want that here ("I want this in parallel", "do three at once"), or less of it, or say what must not be done at once, that's a setting: do it in this chat, right away, not as a task. Begin with the command hegemon parallel: it says how it's set now, whether copies are possible here, the rules there are, and what to do next.`
+const parallelPrompt = `How many tasks go at once. In a project with git in its own folder each task that changes files works in a copy of the project (a git worktree) and is merged into it; by default they go one after another, and the user can have up to 3 go at once. Without git there they go one after another in the folder itself. When they want that here ("I want this in parallel", "do three at once"), or less of it, or say what must not be done at once, that's a setting: do it in this chat, right away, not as a task. Begin with the command hegemon parallel: it says how it's set now, whether more is possible here, the rules there are, and what to do next.`
 
 // parallelSteps is said by the command itself, when it's asked how things are: until Dec 25 every chat had it in its
 // instructions, for what's done in a project once or never.
 const parallelSteps = `To change it:
-1. For going up from one, look at the project, reading only: its notes, how it's built, run, tested and deployed. What is there only one of that two tasks would both want: a port, a database, a phone or a simulator, an installed app, a test account, a deploy, files written outside the project? What does a fresh copy lack (it has what git has, and small ignored files such as .env, but no node_modules, no build)? Is the kind of work here such that most tasks would change the same files?
+1. For going up from one, or for a task that couldn't manage in a copy, look at the project, reading only: its notes, how it's built, run, tested and deployed. What is there only one of that two tasks would both want: a port, a database, a phone or a simulator, an installed app, a test account, a deploy, files written outside the project? What does a fresh copy lack (it has what git has, and small ignored files such as .env, but no node_modules, no build, nothing uncommitted)? Is the kind of work here such that most tasks would change the same files?
 2. Ask only what can't be found out and would go wrong if guessed, two questions at most, in one message. Often there's nothing to ask. If they gave no number, take 2; 3 only where little is shared.
 3. Set it: the number, and with --rules the project's rules, whole (they replace the former ones), on standard input:
 
@@ -38,7 +37,7 @@ EOF
 
 The rules go to every task of this project, whose session knows nothing of this conversation; the user sees them in the app, on the tasks' screen. In the user's language, a short list, 10 lines at most, only what's particular to this project:
 - each shared thing, and the command that holds it while it's used: hegemon use <name> -- <command> runs the command once nobody else has that name, and others wait in line. Name what belongs to this project with its name (shop-db), what the whole ` + computer + ` has one of plainly (phone);
-- what each copy takes of its own instead of waiting: by $HEGEMON_COPY, the copy's number, 1 to 3 (a port 3000 + it, a database of its own); in the project's own folder it isn't set;
+- what each copy takes of its own instead of waiting: by $HEGEMON_COPY, the copy's number, from 1 up (a port 3000 + it, a database of its own); in the project's own folder it isn't set;
 - what has to be done in a new copy first (npm ci);
 - what goes alone: add such tasks with --alone; a session that finds its task is one can't change that any more, so it holds what it needs.
 hegemon parallel 1 goes back to one at a time, the rules stay; --no-rules drops them. Then say in a sentence or two what is set. If the project itself has to be changed for this (a fixed port made a setting), offer it as a task.`
@@ -50,29 +49,27 @@ func (c *Chat) tellParallel() bool {
 	return !c.isRoom() && !c.isPlanning() && c.meta.PromptRev < parallelRev
 }
 
-// setAtOnce changes how many go at once. Those being done end as they began. Caller holds c.mu.
-func (c *Chat) setAtOnce(n int) error {
+// setAtOnce changes how many go at once; why: lookOneByOne has just said it. Those being done end as they began. Caller holds c.mu.
+func (c *Chat) setAtOnce(n int, why string) error {
 	if n < 1 || n > maxTurns {
 		return errors.New("From 1 to 3 tasks can go at once")
 	}
-	if n > 1 {
-		if why := c.cantCopy(); why != "" {
-			return errors.New(why)
-		}
+	if n > 1 && why != "" {
+		return errors.New(why)
 	}
 	c.setAuto(func(a *Auto) { a.AtOnce = n })
 	go c.autoStep()
 	return nil
 }
 
-// parallelState answers GET /api/chats/:id/parallel: whether more than one can go at once, for the tasks'
-// screen. Not in the chat's meta: it's looked up on the disk.
+// parallelState answers GET /api/chats/:id/parallel: whether more than one can go at once, looked up anew for the tasks'
+// screen (Auto.Serial is from the last time).
 func parallelState(id string) (int, any) {
 	c := getChat(id)
 	if c == nil {
 		return 404, errBody("No such chat")
 	}
-	return 200, map[string]any{"most": maxTurns, "why": c.cantCopy()}
+	return 200, map[string]any{"most": maxTurns, "why": c.lookOneByOne()}
 }
 
 // projectRules is what goes with every task here besides the rules for all.
@@ -84,7 +81,7 @@ type projectRules struct {
 
 // ownRules: caller holds c.mu.
 func (c *Chat) ownRules() projectRules {
-	return projectRules{c.auto().atOnce(), c.meta.TaskRules, !otherProjects(c.meta.Project)}
+	return projectRules{c.atOnce(), c.meta.TaskRules, !otherProjects(c.meta.Project)}
 }
 
 func (p projectRules) note() string {
@@ -108,6 +105,7 @@ func (c *Chat) parallelCommand(req localRequest, room bool) (string, error) {
 	if req.To == "rules" && req.Text == "" {
 		return "", errors.New("give the rules on standard input")
 	}
+	why := c.lookOneByOne()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if req.Key != "" {
@@ -115,7 +113,7 @@ func (c *Chat) parallelCommand(req localRequest, room bool) (string, error) {
 		if err != nil {
 			return "", errors.New(parallelUsage)
 		}
-		if err := c.setAtOnce(n); err != nil {
+		if err := c.setAtOnce(n, why); err != nil {
 			return "", err
 		}
 	}
@@ -126,7 +124,7 @@ func (c *Chat) parallelCommand(req localRequest, room bool) (string, error) {
 	}
 	s := c.parallelText()
 	if req.Key == "" && req.To == "" && !room {
-		if c.cantCopy() == "" {
+		if why == "" {
 			s += "\n\n" + parallelSteps
 		} else {
 			s += "\n\nThe rules can be set all the same, a short list in the user's language of what's particular to this project: hegemon parallel --rules, the text on standard input."
@@ -134,7 +132,7 @@ func (c *Chat) parallelCommand(req localRequest, room bool) (string, error) {
 	}
 	if (req.Key != "" || req.To != "") && len(c.auto().Jobs) > 0 {
 		s += "\nThe tasks being done now go on as they began, with the rules they were given. If one has to know something at once: hegemon task answer <its ID>."
-		if f := c.inFolder(); f != nil && c.auto().copies() {
+		if f := c.inFolder(); f != nil && c.atOnce() > 1 {
 			s += "\n" + f.Key + " works in the project's folder itself: the others start beside it at once, in copies, and what they finish is merged by itself once it ends."
 		}
 	}
@@ -144,35 +142,20 @@ func (c *Chat) parallelCommand(req localRequest, room bool) (string, error) {
 // parallelText: caller holds c.mu.
 func (c *Chat) parallelText() string {
 	var b strings.Builder
-	if n := c.auto().atOnce(); n > 1 {
-		fmt.Fprintf(&b, "Up to %d tasks that change files go at once here, each in a copy of the project.\n", n)
-	} else {
-		b.WriteString("Tasks that change files go one at a time here, in the project's folder.\n")
-	}
-	if why := c.cantCopy(); why != "" {
-		b.WriteString("More than one isn't possible as things are: " + why + "\n")
-	} else {
-		main := c.mainDir()
-		if repos := basesOf(main); len(repos) > 1 || repos[0].Path != "." {
-			var names []string
-			for _, r := range repos {
-				names = append(names, r.Path+" (on "+r.Base+")")
-			}
-			b.WriteString("A copy has all the project's repositories: " + strings.Join(names, ", ") + ".\n")
-			if repos[0].Path != "." {
-				files, large := looseFiles(main)
-				if len(files) > 0 {
-					b.WriteString("And the files in none of them: " + shortList(files) + ".\n")
-				}
-				if len(large) > 0 {
-					b.WriteString("Too large to copy, in no repository, so tasks would find them only in the project's folder: " + shortList(large) + ".\n")
-				}
-			}
-		} else {
-			b.WriteString("Copies are possible: it's one git repository, on " + repos[0].Base + ".\n")
+	if why := c.auto().Serial; why != "" {
+		b.WriteString(why + " They work in the project's folder itself, and more at once isn't possible.\n")
+		if !there(filepath.Join(c.mainDir(), ".git")) {
+			b.WriteString("It takes a git repository with a commit in " + c.mainDir() + " itself; repositories deeper in it don't count. Offer the user git init there only if they want tasks in parallel, and mind what must not be committed (.gitignore).\n")
 		}
-		if ns := copiesOf(main); len(ns) > 0 {
-			fmt.Fprintf(&b, "Copies made so far: %d, in %s.\n", len(ns), filepath.Dir(copyDir(main, 1)))
+	} else {
+		if n := c.atOnce(); n > 1 {
+			fmt.Fprintf(&b, "Up to %d tasks that change files go at once here", n)
+		} else {
+			b.WriteString("Tasks that change files go one at a time here")
+		}
+		fmt.Fprintf(&b, ", each in a copy of the project, merged into %s. Up to %d at once are possible.\n", c.folderBase(), maxTurns)
+		if ns := copiesOf(c.mainDir()); len(ns) > 0 {
+			fmt.Fprintf(&b, "Copies there now: %d, in %s; one that isn't needed for a week is removed, and made anew when it is.\n", len(ns), copiesRoot())
 		}
 	}
 	if c.meta.TaskRules == "" {
@@ -181,13 +164,6 @@ func (c *Chat) parallelText() string {
 		b.WriteString("The project's rules for tasks:\n" + c.meta.TaskRules)
 	}
 	return b.String()
-}
-
-func shortList(l []string) string {
-	if len(l) > 12 {
-		return strings.Join(l[:12], ", ") + fmt.Sprintf(" and %d more", len(l)-12)
-	}
-	return strings.Join(l, ", ")
 }
 
 const parallelUsage = `usage: hegemon parallel                                 how many tasks go at once in this project, and its rules

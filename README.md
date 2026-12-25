@@ -64,9 +64,9 @@ Each chat keeps to its project: asked for work that belongs to another one, Clau
 that project's chat (`hegemon handoff`), once you agree. A chat that has grown long compacts itself between answers
 (from 200k tokens); all of it stays on the screen.
 
-Work asked for in a project's chat becomes tasks (`hegemon task`): each is done in a conversation of its own, one after
-another, while the chat stays free to talk in. Say in the chat "I want this in parallel", and two or three go at once, each
-in a copy of the project (one git repository, or several in one folder), by the project's own rules on what they share
+Work asked for in a project's chat becomes tasks (`hegemon task`): each is done in a conversation of its own
+and, in a project with git in its own folder, in a copy of it (a git worktree), merged when it is ready, while the chat stays free to talk in. Say in the
+chat "I want this in parallel", and two or three go at once instead of one after another, by the project's own rules on what they share
 (`hegemon parallel`). The list shows what's done today, in progress, next, and what needs you.
 
 ## App

@@ -174,7 +174,7 @@ func TestCopiesOfPlaces(t *testing.T) {
 			}
 		}
 		mustAdd(t, d)
-		w, err := openCopy(d, 1, "t-1")
+		w, err := openCopy(d, 1, "t-1", "")
 		if err != nil {
 			t.Fatal(d, err)
 		}

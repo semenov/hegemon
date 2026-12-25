@@ -115,6 +115,8 @@ type Todo struct {
 	AnswerBy string   `json:"answer_by,omitempty"`
 	// Finished, and put aside till it can be merged (merging.go): since when (unix ns).
 	MergeAt int64 `json:"finished,omitempty"`
+	// Why no copy of the project could be made for it: it's done in the project's folder itself, once that's free (noPlace).
+	NoCopy string `json:"no_copy,omitempty"`
 	// For the app, never saved: the task it's merged after.
 	MergeAfter *Named `json:"behind,omitempty"`
 	// Another task's question that it answers now, out of turn (links_asked.go).

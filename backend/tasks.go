@@ -52,7 +52,7 @@ const (
 	evReplied  = "replied"  // the agent's answer to them, there or while at work
 	evSilent   = "silent"   // no answer came, and why
 	evMerged   = "merged"   // its commits are in the project's main branch (copies.go)
-	evJoined   = "joined"   // done in one session with others: whose, or which (together.go)
+	evJoined   = "joined"   // where it's done: in one session with others, whose, or which (together.go); in the project's folder, no copy made (noPlace)
 	evDone     = "done"     // the result
 	evReopened = "reopened" // more after it was done
 	evNeeds    = "needs"    // it asked for a task in another project (links.go)
@@ -488,11 +488,11 @@ func storedStatus(id string) string {
 
 // workPrompt is a project's chat's (the last step of the plan, Dec 23): work asked for there becomes a
 // task by itself, and the chat stays free to talk in.
-const workPrompt = `This chat is where the user talks about the project. The work itself is done as tasks: each in a session of its own in this folder, while the chat stays free: those that change files one after another, those that change nothing at once, beside them; the user sees each task's progress, result and history in the app.
+const workPrompt = `This chat is where the user talks about the project. The work itself is done as tasks: each in a session of its own, in this folder or in a copy of it (a hegemon-note says how it is here), while the chat stays free: those that change files one after another, those that change nothing at once, beside them; the user sees each task's progress, result and history in the app.
 
 - When the user asks for work (a change, a fix, something to build or to look into at length), don't do it here: add it as a task. Don't ask whether to. One task per separate thing; what is one piece of work stays one task.
 - Questions, talking something over, a quick look into the code, the notes or a log: just answer here. If it isn't clear what they want, and a wrong guess would waste the work, ask first and add the task after.
-- A small action that changes nothing in the project's files (push, restart, run one command, show a file) you do here yourself. And anything the user tells you to do right here, unless a task that changes files is being done at that moment (a hegemon-note says so): two sessions must not change the same folder at once.
+- A small action that changes nothing in the project's files (push, restart, run one command, show a file) you do here yourself. And anything the user tells you to do right here, unless a task that changes files is being done in this folder itself at that moment (a hegemon-note says so): two sessions must not change the same folder at once.
 
 hegemon task add ` + titleArg + ` <<'EOF'
 <the task>

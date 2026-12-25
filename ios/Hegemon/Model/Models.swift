@@ -166,11 +166,14 @@ struct AutoMode: Codable, Equatable, Sendable {
     /// Those being done, maybe several at once. Nil from a server before Dec 24, which does one at a time.
     var jobs: [Job]?
     struct Job: Codable, Equatable, Sendable { var task: String }
-    /// How many tasks that change files go at once: over 1, each in a copy of the project (backend/copies.go).
+    /// How many tasks that change files go at once, each in a copy of the project (backend/copies.go).
     /// Nil from a server that knows only `two`, or can't yet.
     var atOnce: Int?
     /// Two of them, from a server before `atOnce`; nil from one that can't yet.
     var two: Bool?
+    /// Why they go one at a time, in the project's folder itself: it has no git, say. The Mac finds it out by itself. Nil where they
+    /// work in copies, and from a server before Dec 25.
+    var serial: String?
     var together: Int { atOnce ?? (two == true ? 2 : 1) }
     /// Why fewer go than that, though others wait (backend/lanes.go).
     var few: Few?
@@ -202,7 +205,7 @@ struct AutoMode: Codable, Equatable, Sendable {
     var hold: Hold?
 
     enum CodingKeys: String, CodingKey {
-        case on, why, now, jobs, atOnce = "at_once", two, few, until, behind, hold
+        case on, why, now, jobs, atOnce = "at_once", two, serial, few, until, behind, hold
     }
 
     var active: Bool { on || now != nil }

@@ -63,7 +63,7 @@ func gitRig(t *testing.T) (main string) {
 
 func workIn(t *testing.T, main string, n int, branch string) workplace {
 	t.Helper()
-	w, err := openCopy(main, n, branch)
+	w, err := openCopy(main, n, branch, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +91,7 @@ func TestCopyOpens(t *testing.T) {
 	}
 	// Its folder is taken by something else: not touched.
 	write(t, filepath.Join(copyDir(main, 2), "theirs"), "x")
-	if _, err := openCopy(main, 2, "hgm-bbbbbb"); err == nil || read(filepath.Join(copyDir(main, 2), "theirs")) != "x" {
+	if _, err := openCopy(main, 2, "hgm-bbbbbb", ""); err == nil || read(filepath.Join(copyDir(main, 2), "theirs")) != "x" {
 		t.Fatal("a folder that isn't a copy was taken", err)
 	}
 }
@@ -129,7 +129,7 @@ func TestCopyParksRebase(t *testing.T) {
 		t.Fatal("the branch isn't where it was")
 	}
 	w = workIn(t, main, 1, "hgm-aaaaaa")
-	if len(w.Cut) != 1 || gitRun(t, w.Dir, "show", w.Cut[0]+":a.txt") != "both" {
+	if w.Cut == "" || gitRun(t, w.Dir, "show", w.Cut+":a.txt") != "both" {
 		t.Fatalf("the half-done rebase is lost: %q", w.Cut)
 	}
 }
@@ -142,7 +142,7 @@ func TestLand(t *testing.T) {
 	was := at()
 	stays := func(what, says string) {
 		t.Helper()
-		if _, _, err := land(w); err == nil || !strings.Contains(err.Error(), says) || at() != was {
+		if _, err := land(w); err == nil || !strings.Contains(err.Error(), says) || at() != was {
 			t.Fatalf("%s: %v", what, err)
 		}
 	}
@@ -151,10 +151,6 @@ func TestLand(t *testing.T) {
 	stays("not committed", "loose.txt")
 	os.Remove(filepath.Join(w.Dir, "loose.txt"))
 
-	write(t, filepath.Join(main, "b.txt"), "the user's\n")
-	stays("a file in the way", "b.txt")
-	os.Remove(filepath.Join(main, "b.txt"))
-
 	commit(t, main, "c.txt", "c\n", "c")
 	was = at()
 	stays("main moved on", "moved on")
@@ -162,25 +158,19 @@ func TestLand(t *testing.T) {
 
 	// The user's own changes in the project's folder stay, where they aren't in the way.
 	write(t, filepath.Join(main, "a.txt"), "the user's\n")
-	if cs, _, err := land(w); err != nil || len(cs) != 1 || cs[0].Commits[0].Subject != "b" {
-		t.Fatal(cs, err)
+	if l, err := land(w); err != nil || len(l.Commits) != 1 || l.Commits[0].Subject != "b" || len(l.Over) > 0 {
+		t.Fatal(l, err)
 	}
 	if at() != gitHead(w.Dir) || read(filepath.Join(main, "b.txt")) != "b\n" || read(filepath.Join(main, "a.txt")) != "the user's\n" || gitRun(t, main, "status", "--porcelain") != " M a.txt" {
 		t.Fatal("not merged as it should be:", gitRun(t, main, "status", "--porcelain"))
 	}
-	// In the way: main stays, and so do they.
-	was = at()
 	commit(t, w.Dir, "a.txt", "the task's\n", "a")
-	stays("the user's change in the way", "a.txt")
-	if read(filepath.Join(main, "a.txt")) != "the user's\n" {
-		t.Fatal("the user's change is gone")
-	}
 	gitRun(t, main, "checkout", "-q", "a.txt")
 
 	// The folder on another branch: only main moves.
 	gitRun(t, main, "switch", "-q", "-c", "else")
-	if cs, _, err := land(w); err != nil || len(cs) != 1 || at() != gitHead(w.Dir) || gitBranch(main) != "else" || read(filepath.Join(main, "a.txt")) != "one\n" {
-		t.Fatal(cs, err)
+	if l, err := land(w); err != nil || len(l.Commits) != 1 || at() != gitHead(w.Dir) || gitBranch(main) != "else" || read(filepath.Join(main, "a.txt")) != "one\n" {
+		t.Fatal(l, err)
 	}
 	if notLanded(w) != nil {
 		t.Fatal(notLanded(w))
@@ -191,15 +181,272 @@ func TestLand(t *testing.T) {
 	}
 }
 
-func TestLandIgnoredInTheWay(t *testing.T) {
+// What the user hasn't committed in the project's folder neither holds up the merge nor is lost.
+func TestLandOver(t *testing.T) {
 	main := gitRig(t)
+	commit(t, main, "long.txt", "1\n2\n3\n4\n5\n6\n7\n", "long")
+	commit(t, main, "gone.txt", "gone\n", "gone")
+	commit(t, main, "same.txt", "s\n", "same")
 	w := workIn(t, main, 1, "hgm-aaaaaa")
+	in := func(f string) string { return read(filepath.Join(main, f)) }
+	commit(t, w.Dir, "long.txt", "1\n2\n3\n4\n5\n6\n7, the task's\n", "long")
+	commit(t, w.Dir, "same.txt", "both\n", "same")
+	write(t, filepath.Join(main, "long.txt"), "1, the user's\n2\n3\n4\n5\n6\n7\n")
+	gitRun(t, main, "add", "long.txt")
+	write(t, filepath.Join(main, "same.txt"), "both\n")
+	write(t, filepath.Join(main, "mine.txt"), "the user's own\n")
+	l, err := land(w)
+	if err != nil || !slices.Equal(l.Over, []string{"long.txt"}) {
+		t.Fatal(l, err)
+	}
+	if in("long.txt") != "1, the user's\n2\n3\n4\n5\n6\n7, the task's\n" || gitHead(main) != gitHead(w.Dir) || gitRun(t, main, "status", "--porcelain") != " M long.txt\n?? mine.txt" {
+		t.Fatal(in("long.txt"), gitRun(t, main, "status", "--porcelain"))
+	}
+	if read(filepath.Join(l.Was, "long.txt")) != "1, the user's\n2\n3\n4\n5\n6\n7\n" {
+		t.Fatal("it isn't kept as it was")
+	}
+
+	// In the same lines, new in both, one ignored there, one removed there: the task's session settles them, once.
+	commit(t, w.Dir, "a.txt", "one, the task's\n", "a")
+	commit(t, w.Dir, "new.txt", "new, the task's\n", "new")
+	commit(t, w.Dir, "gone.txt", "gone, changed\n", "gone")
 	write(t, filepath.Join(w.Dir, "keep.log"), "the task's\n")
 	gitRun(t, w.Dir, "add", "-f", "keep.log")
 	gitRun(t, w.Dir, "commit", "-q", "-m", "log")
+	write(t, filepath.Join(main, "a.txt"), "one, the user's\n")
+	write(t, filepath.Join(main, "new.txt"), "new, the user's\n")
 	write(t, filepath.Join(main, "keep.log"), "the user's\n")
-	if _, _, err := land(w); err == nil || read(filepath.Join(main, "keep.log")) != "the user's\n" {
-		t.Fatal("an ignored file was written over", err)
+	os.Remove(filepath.Join(main, "gone.txt"))
+	was, before := gitHead(main), gitRun(t, main, "status", "--porcelain")
+	for range 2 { // not made right yet, it says the same
+		if _, err = land(w); err == nil || !strings.Contains(err.Error(), "a.txt, gone.txt, keep.log, new.txt") {
+			if err == nil || !strings.Contains(err.Error(), "a.txt, ") {
+				t.Fatal(err)
+			}
+		}
+		if gitHead(main) != was || gitRun(t, main, "status", "--porcelain") != before || in("a.txt") != "one, the user's\n" {
+			t.Fatal("something moved")
+		}
+	}
+	at := filepath.Join(w.Dir, joinFolder, "files")
+	if s := read(filepath.Join(at, "a.txt")); !strings.Contains(s, joinMark) || !strings.Contains(s, "one, the task's") {
+		t.Fatal(s)
+	}
+	if s, _ := w.dirty(); s != "" {
+		t.Fatal("the task would commit it:", s)
+	}
+	write(t, filepath.Join(at, "a.txt"), "one, of both\n")
+	write(t, filepath.Join(at, "new.txt"), "new, of both\n")
+	write(t, filepath.Join(at, "keep.log"), "of both\n")
+	os.Remove(filepath.Join(at, "gone.txt")) // stays removed
+	// The user goes on in one meanwhile: that one is asked about again, the others aren't.
+	write(t, filepath.Join(main, "a.txt"), "one, the user's more\n")
+	if _, err = land(w); err == nil || !strings.Contains(err.Error(), "yours: a.txt (git") {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(at, "a.txt"), "one, of both at last\n")
+	if l, err = land(w); err != nil || len(l.Over) != 4 {
+		t.Fatal(l, err)
+	}
+	if in("a.txt") != "one, of both at last\n" || in("new.txt") != "new, of both\n" || in("keep.log") != "of both\n" || there(filepath.Join(main, "gone.txt")) || in("mine.txt") != "the user's own\n" ||
+		gitHead(main) != gitHead(w.Dir) || read(filepath.Join(l.Was, "a.txt")) != "one, the user's more\n" || there(filepath.Join(w.Dir, joinFolder)) {
+		t.Fatal(gitRun(t, main, "status", "--porcelain"))
+	}
+	if s := gitRun(t, main, "show", "HEAD:a.txt"); s != "one, the task's" {
+		t.Fatal("the user's change was committed:", s)
+	}
+}
+
+// The user is in the middle of a merge in the folder: left alone.
+func TestLandWhileMerging(t *testing.T) {
+	main := gitRig(t)
+	w := workIn(t, main, 1, "hgm-aaaaaa")
+	commit(t, w.Dir, "b.txt", "b\n", "b")
+	gitRun(t, main, "switch", "-q", "-c", "side")
+	commit(t, main, "a.txt", "side\n", "side")
+	gitRun(t, main, "switch", "-q", "main")
+	commit(t, main, "a.txt", "main\n", "main")
+	gitRun(t, w.Dir, "rebase", "-q", "main")
+	git(main, "merge", "side")
+	was := gitHead(main)
+	if _, err := land(w); err == nil || !strings.Contains(err.Error(), "merge is under way") || gitHead(main) != was || underWay(main) != "merge" {
+		t.Fatal(err)
+	}
+	git(main, "merge", "--abort")
+	gitRun(t, main, "switch", "-q", "side")
+	git(main, "rebase", "main") // stops too, and the folder is on no branch
+	if b := mergeBase(main); b != "side" {
+		t.Fatal(b)
+	}
+	if l, err := land(w); err != nil || l.Head == "" || gitRun(t, main, "rev-parse", "main") != gitHead(w.Dir) || underWay(main) != "rebase" {
+		t.Fatal(err)
+	}
+}
+
+// What the copy hasn't got is told.
+func TestCopyLacks(t *testing.T) {
+	main := gitRig(t)
+	write(t, filepath.Join(main, ".gitignore"), ".env\nbuild/\n*.log\n*.db\n__pycache__/\n")
+	write(t, filepath.Join(main, "x.db"), strings.Repeat("x", bringMost+1))
+	write(t, filepath.Join(main, "__pycache__", "a.pyc"), "x")
+	write(t, filepath.Join(main, "half.txt"), "x")
+	w := workIn(t, main, 1, "hgm-aaaaaa")
+	if !slices.Equal(w.Lacks, []string{"build/", "x.db"}) || !slices.Equal(w.Open, []string{".gitignore", "half.txt"}) {
+		t.Fatalf("%q %q", w.Lacks, w.Open)
+	}
+	if s := w.note(); !strings.Contains(s, "build/, x.db") || !strings.Contains(s, "half.txt") {
+		t.Fatal(s)
+	}
+	write(t, filepath.Join(w.Dir, "build", "big"), "made here\n")
+	if w = workIn(t, main, 1, "hgm-aaaaaa"); !slices.Equal(w.Lacks, []string{"x.db"}) {
+		t.Fatalf("%q", w.Lacks)
+	}
+}
+
+// There's no limit of three, a folder that isn't ours is passed by, and one moved along with its project is found.
+func TestPickCopy(t *testing.T) {
+	main := gitRig(t)
+	for n, want := range []int{1, 2, 3, 4} {
+		used := []int{1, 2, 3}[:n]
+		if got := pickCopy(main, "hgm-x", 0, used); got != want {
+			t.Fatal(n, got)
+		}
+		workIn(t, main, want, "hgm-aaaaa"+string(rune('a'+n)))
+	}
+	write(t, filepath.Join(copyDir(main, 5), "theirs"), "x")
+	if got := pickCopy(main, "hgm-x", 0, []int{1, 2, 3, 4}); got != 6 {
+		t.Fatal(got)
+	}
+	if got := pickCopy(main, "hgm-aaaaac", 1, nil); got != 3 {
+		t.Fatal("not where its branch is:", got)
+	}
+	if !slices.Equal(copiesOf(main), []int{1, 2, 3, 4}) {
+		t.Fatal(copiesOf(main))
+	}
+	if w, err := leaveCopies(main, "hgm-aaaaad"); err != nil || w == nil || gitBranch(copyDir(main, 4)) != "" {
+		t.Fatal(w, err)
+	}
+}
+
+// A week without a task, and a copy goes, with nothing lost.
+func TestOldCopiesGo(t *testing.T) {
+	r, main := twoRig(t)
+	r.add("A")
+	r.doing("A")
+	w := workIn(t, main, 2, "hgm-bbbbbb")
+	write(t, filepath.Join(w.Dir, "half.txt"), "half\n")
+	write(t, filepath.Join(w.Dir, ".env"), "KEY=mine\n")
+	write(t, filepath.Join(w.Dir, "build", "big"), "made\n")
+	r.c.dropOldCopies(time.Now().Add(copyIdle / 2))
+	if !there(w.Dir) {
+		t.Fatal("gone too early")
+	}
+	r.c.dropOldCopies(time.Now().Add(2 * copyIdle))
+	if !there(copyDir(main, 1)) || there(w.Dir) {
+		t.Fatal("A's copy is gone, or the other isn't")
+	}
+	if was, _ := filepath.Glob(filepath.Join(keptDir(main), "was", "*", ".env")); len(was) != 1 || read(was[0]) != "KEY=mine\n" {
+		t.Fatal("the changed .env is lost", was)
+	}
+	if strings.Contains(gitRun(t, main, "worktree", "list"), w.Dir) {
+		t.Fatal("git still lists it")
+	}
+	if w = workIn(t, main, 2, "hgm-bbbbbb"); read(filepath.Join(w.Dir, "half.txt")) != "half\n" || !w.Resumed {
+		t.Fatal("its work is lost")
+	}
+	r.c.dropOldCopies(time.Now().Add(100 * 24 * time.Hour))
+	if was, _ := filepath.Glob(filepath.Join(keptDir(main), "was", "*")); len(was) != 0 {
+		t.Fatal("kept for good", was)
+	}
+}
+
+// No copy can be made: after a second try the task is done in the folder, and the queue goes on.
+func TestNoCopy(t *testing.T) {
+	r := newAutoRig(t)
+	main := r.c.projectDir()
+	makeRepo(t, main)
+	write(t, copiesRoot(), "a file where the copies' folder should be")
+	r.add("A", "B")
+	waitFor(t, "the first try", func() bool {
+		r.c.mu.Lock()
+		defer r.c.mu.Unlock()
+		return len(r.c.auto().Jobs) == 1 && r.c.auto().Jobs[0].Tries == 1
+	})
+	r.c.mu.Lock()
+	r.c.setJob("A", func(j *Job) { j.Until = 1 })
+	r.c.mu.Unlock()
+	r.c.autoStep()
+	r.doing("A")
+	if a := r.todo("A"); r.room("A").projectDir() != main || a.NoCopy != "" || !slices.ContainsFunc(a.Events, func(e TaskEvent) bool { return strings.Contains(e.Text, "a copy couldn't be made") }) {
+		t.Fatalf("%s %+v", r.room("A").projectDir(), a)
+	}
+	r.got("They're done one after another by themselves, each in a session of its own")
+	os.Remove(copiesRoot())
+	r.reportIn("A", "done", "ok")
+	r.doing("B")
+	if r.room("B").projectDir() == main {
+		t.Fatal("a copy wasn't tried again")
+	}
+}
+
+// One at a time, and in a copy all the same; without git or commits in the folder.
+func TestOneByOne(t *testing.T) {
+	r := newAutoRig(t)
+	main := r.c.projectDir()
+	makeRepo(t, filepath.Join(main, "api")) // deeper in it doesn't count
+	r.add("A", "B", "C")
+	r.doing("A")
+	if r.room("A").projectDir() != main {
+		t.Fatal("not in the folder")
+	}
+	r.c.mu.Lock()
+	why, most := r.c.auto().Serial, r.c.atOnce()
+	r.c.mu.Unlock()
+	if !strings.Contains(why, "no git in the project's own folder") || most != 1 || r.call("POST", "auto", map[string]any{"at_once": 2}) != 409 {
+		t.Fatal(why, most)
+	}
+	// Git, but no commit.
+	gitRun(t, main, "init", "-q", "-b", "main")
+	r.reportIn("A", "done", "ok")
+	r.doing("B")
+	if r.room("B").projectDir() != main {
+		t.Fatal("a copy of nothing")
+	}
+	makeRepo(t, main)
+	r.reportIn("B", "done", "ok")
+	r.doing("C")
+	if r.room("C").projectDir() != copyDir(main, 1) {
+		t.Fatal("C isn't in a copy")
+	}
+	r.got("They're done one after another by themselves, each in a session and a copy of the project")
+	r.c.mu.Lock()
+	defer r.c.mu.Unlock()
+	if r.c.auto().Serial != "" {
+		t.Fatal(r.c.auto().Serial)
+	}
+}
+
+// A new project has git from the start; where that can't be, it's made all the same.
+func TestNewProjectGit(t *testing.T) {
+	focusSetup(t)
+	home := t.TempDir()
+	t.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(home, "gitconfig"))
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	at := func(name string) string { return filepath.Join(conf().ProjectsDir, name) }
+	if err := newProjectFolder("nameless"); err != nil || there(filepath.Join(at("nameless"), ".git")) || oneByOne(at("nameless")) == "" {
+		t.Fatal("git without a name for commits", err)
+	}
+	write(t, filepath.Join(home, "gitconfig"), "[user]\n\tname = T\n\temail = t@localhost\n")
+	if err := newProjectFolder("fresh"); err != nil || oneByOne(at("fresh")) != "" || gitBranch(at("fresh")) != "main" || !isEmptyProject(at("fresh")) {
+		t.Fatal(err, oneByOne(at("fresh")))
+	}
+	write(t, filepath.Join(home, "gitconfig"), "[user]\n\tname = T\n\temail = t@localhost\n[init]\n\tdefaultBranch = trunk\n")
+	if err := newProjectFolder("theirs"); err != nil || gitBranch(at("theirs")) != "trunk" {
+		t.Fatal(err, gitBranch(at("theirs")))
+	}
+	t.Setenv("PATH", home)
+	if err := newProjectFolder("gitless"); err != nil || !isDir(at("gitless")) {
+		t.Fatal(err)
 	}
 }
 
@@ -221,11 +468,6 @@ func TestCantCopy(t *testing.T) {
 	}
 	main := r.c.projectDir()
 	makeRepo(t, main)
-	makeRepo(t, filepath.Join(main, "sub", "x"))
-	if two(true) != 409 {
-		t.Fatal("on with a repository inside that would be committed")
-	}
-	os.RemoveAll(filepath.Join(main, "sub"))
 	if two(true) != 200 || !r.c.auto().Two || !r.c.auto().On {
 		t.Fatal("not on")
 	}
@@ -459,7 +701,7 @@ func (r *autoRig) few(why, task string) {
 	})
 }
 
-// Switched on or off while a task is being done: that one ends as it began, by itself.
+// The number changed while tasks are being done: they end as they began.
 func TestTwoSwitched(t *testing.T) {
 	r := newAutoRig(t)
 	main := r.c.projectDir()
@@ -467,36 +709,39 @@ func TestTwoSwitched(t *testing.T) {
 	r.add("A", "B", "C", "D")
 	r.doing("A")
 	r.few("", "")
+	a := r.room("A").projectDir()
 	r.call("POST", "auto", map[string]any{"two": true})
-	r.doing("A", "B") // beside the one in the folder, in a copy
-	r.few("", "")
-	if r.room("A").projectDir() != main || r.room("B").projectDir() == main {
+	r.doing("A", "B")
+	if a == main || a != r.room("A").projectDir() || r.room("B").projectDir() == main {
 		t.Fatal("not where they should be")
 	}
 	r.reportIn("A", "done", "ok")
 	r.doing("B", "C")
 	r.call("POST", "auto", map[string]any{"two": false})
-	c := r.room("C").projectDir()
-	commit(t, c, "half.txt", "half\n", "half of C")
-	write(t, filepath.Join(c, "more.txt"), "more\n")
-	r.lineIn(r.room("C"), `{"type":"result","subtype":"success"}`)
-	r.c.roomTurnEnded("C", "", true) // stopped
 	r.reportIn("B", "done", "ok")
-	r.doing("D")
-	if r.room("D").projectDir() != main {
-		t.Fatal("D isn't in the project's folder")
-	}
-	r.reportIn("D", "done", "ok")
-	r.call("POST", "starttodo", map[string]any{"id": "C"})
 	r.doing("C")
-	key := r.todo("C").Key
-	if r.room("C").projectDir() != main {
-		t.Fatal("C isn't in the project's folder")
+	r.reportIn("C", "done", "ok")
+	r.doing("D")
+	if r.room("D").projectDir() == main {
+		t.Fatal("D is in the project's folder")
 	}
-	r.got("is on the branch " + key)
-	gitRun(t, main, "merge", "-q", key) // it can: no copy holds the branch
-	if read(filepath.Join(main, "more.txt")) != "more\n" {
-		t.Fatal("what wasn't committed is lost")
+}
+
+// The project loses its git: what a task had on its branch goes on in the folder as far as it can, and nothing hangs.
+func TestGitGone(t *testing.T) {
+	r, main := twoRig(t)
+	r.add("A", "B")
+	r.doing("A", "B")
+	r.reportIn("A", "done", "ok")
+	os.Rename(filepath.Join(main, ".git"), filepath.Join(main, ".git-away"))
+	r.add("C")
+	time.Sleep(100 * time.Millisecond)
+	r.doing("B")
+	r.lineIn(r.room("B"), turnDone)
+	r.c.roomTurnEnded("B", "", true)
+	r.doing("C")
+	if r.room("C").projectDir() != main {
+		t.Fatal("C isn't in the folder")
 	}
 }
 

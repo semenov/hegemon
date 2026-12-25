@@ -218,8 +218,7 @@ func (c *Chat) justBegun(t Todo, j Job, n int) bool {
 		return false
 	}
 	if w, copied := c.workplaceOf(t.ID); copied {
-		op, _ := w.underWay()
-		return j.Merge == "" && op == "" && w.onBranch() && w.ahead() == 0
+		return j.Merge == "" && underWay(w.Dir) == "" && w.onBranch() && w.ahead() == 0
 	}
 	return !slices.ContainsFunc(run.Repos, func(p RepoMark) bool {
 		return gitHead(filepath.Join(c.projectDir(), p.Path)) != p.Head
@@ -245,7 +244,7 @@ func (c *Chat) join(id string, lead Job) {
 	t.event(evJoined, "Taken into the session of "+l.Key)
 	c.tell(newsJoined, *t, l.Key)
 	c.setAuto(func(a *Auto) {
-		a.Jobs = append(a.Jobs, Job{Task: id, Lead: lead.Task, Copy: lead.Copy, Base: lead.Base, Repos: lead.Repos, Sent: true})
+		a.Jobs = append(a.Jobs, Job{Task: id, Lead: lead.Task, Copy: lead.Copy, Base: lead.Base, Sent: true})
 	})
 }
 
@@ -335,7 +334,7 @@ func (c *Chat) passLeadTo(r *Chat, next string) {
 		was, now := &a.Jobs[a.at(from)], &a.Jobs[a.at(next)]
 		state := *was
 		state.Task, state.Merge, state.MergeAt = next, "", 0
-		*was = Job{Task: from, Lead: next, Copy: was.Copy, Base: was.Base, Repos: was.Repos, Sent: true}
+		*was = Job{Task: from, Lead: next, Copy: was.Copy, Base: was.Base, Sent: true}
 		*now = state
 		for i := range a.Jobs {
 			if a.Jobs[i].Lead == from {
@@ -406,7 +405,7 @@ func (c *Chat) endTogether(lead, why string) {
 // keepBranch: the last task of a shared branch waits for the user: what's on it is this one's now, else the
 // branch goes. Caller holds c.mu.
 func keepBranch(w workplace, key string) {
-	if (w.ahead() > 0 || w.loose() && len(looseAt(w.Main, w.Copy).changes()) > 0) && !hasBranch(w.Repos, key) {
+	if w.ahead() > 0 && !hasBranch(w.Main, key) {
 		if err := w.renameBranch(key); err != nil {
 			log.Printf("copy %s: %v", w.Dir, err)
 		}
@@ -553,11 +552,7 @@ func (c *Chat) ownCommits(t Todo) (out []string) {
 	for _, p := range t.Runs[len(t.Runs)-1].Repos {
 		dir, from := filepath.Join(c.projectDir(), p.Path), p.Head
 		if copied {
-			i := slices.IndexFunc(w.Repos, func(r repoPlace) bool { return r.Path == p.Path })
-			if i < 0 {
-				continue
-			}
-			dir, from = w.Repos[i].Dir, w.Repos[i].Base
+			dir, from = w.Dir, w.Base
 		}
 		if from == "" {
 			continue
@@ -573,13 +568,9 @@ func (c *Chat) ownCommits(t Todo) (out []string) {
 
 // landedTogether notes merged commits with the tasks they name; those that name none are the lead's. Caller
 // holds c.mu.
-func (c *Chat) landedTogether(lead string, l repoLanding, tasks map[string][]string) {
-	base := l.Base
-	if l.Path != "." {
-		base += " (" + l.Path + ")"
-	}
+func (c *Chat) landedTogether(lead, base string, commits []Commit, tasks map[string][]string) {
 	of := map[string][]Commit{}
-	for _, x := range l.Commits {
+	for _, x := range commits {
 		found := false
 		for _, k := range tasks[x.Hash] {
 			if i := slices.IndexFunc(c.todos, func(t Todo) bool { return t.Key == k }); i >= 0 && !slices.Contains(of[c.todos[i].ID], x) {
@@ -592,7 +583,7 @@ func (c *Chat) landedTogether(lead string, l repoLanding, tasks map[string][]str
 	}
 	for id, cs := range of {
 		if i := c.todoAt(id); i >= 0 {
-			c.todos[i].landed(l.Path, cs)
+			c.todos[i].landed(cs)
 			c.todos[i].event(evMerged, fmt.Sprintf("Merged into %s: %s", base, plural(len(cs), "commit")))
 		}
 	}

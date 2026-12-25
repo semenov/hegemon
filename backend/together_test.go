@@ -62,6 +62,7 @@ func (r *autoRig) keys(ids ...string) (out []string) {
 func TestTogether(t *testing.T) {
 	r := newAutoRig(t)
 	main := r.c.projectDir()
+	write(t, filepath.Join(main, ".gitmodules"), "") // so they work in the folder itself
 	makeRepo(t, main)
 	r.held("A", "B", "C", "D", "E")
 	r.call("PATCH", "todos", map[string]any{"id": "E", "readonly": true, "auto": false})

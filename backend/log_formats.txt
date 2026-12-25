@@ -90,7 +90,7 @@ chat %s: task %s stays on its model: %v
 chat %s: task %s takes along %s
 chat %s: task %s waits for its limit, another engine's goes first
 chat %s: task %s, asked by another project: %s
-chat %s: task %s: %d commits into %s%s
+chat %s: task %s: %d commits into %s
 chat %s: task %s: %s
 chat %s: task %s: finished, to be merged after %s
 chat %s: task %s: its new text: %v
@@ -119,6 +119,7 @@ codex: stopping a subagent: %v
 copied for %s: %d files
 copies of %s: %v
 copy %s made
+copy %s removed: not needed for %d days
 copy %s: %s is there already
 copy %s: %s: %v
 copy %s: %v
@@ -174,6 +175,7 @@ project %s forgotten, its folder stays: %s
 project %s moved to the Trash
 project %s renamed to %s
 project %s: its folder was %s, now %s
+project %s: no git: %v
 project name: %s
 project name: %v %q
 projects: new ones go to %s now, not to %s; %d stay where they are

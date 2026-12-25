@@ -406,6 +406,8 @@ func withProfile(pic, profile []byte) []byte {
 	return out.Bytes()
 }
 
+const cloneHint = "cp -a --reflink=auto copies a folder from there, if it doesn't have its own path written into it"
+
 const gitInstall = "sudo apt install git (or as your system does it)"
 
 func gitThere() bool { _, err := exec.LookPath("git"); return err == nil }

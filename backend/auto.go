@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -21,7 +22,7 @@ import (
 //
 // A task that changes nothing in the project's files (Todo.ReadOnly) doesn't take a turn in the queue:
 // it goes at once, beside the one being done, at most maxAside of them (lanes.go). Those that do take
-// turns, unless the project lets several go at once (AtOnce), each in a copy of its own (copies.go).
+// turns, or go as many at once as the project lets (AtOnce), each in a copy of its own (copies.go).
 //
 // The queue stops by itself when two tasks in a row fail or Claude says that none can go on. A
 // used-up limit is waited out.
@@ -40,12 +41,13 @@ type Auto struct {
 	Behind string `json:"behind,omitempty"` // the next one waits for this, which the chat left running in the background
 	Fails  int    `json:"fails,omitempty"`  // tasks failed in a row
 	Hold   *Hold  `json:"hold,omitempty"`   // the next one waits for the server's restart onto a new version (update.go)
-	// How many tasks that change files go at once, 1 to maxTurns: over 1, each in a copy of the project
-	// (copies.go). Always there: the app tells by it a server that can. Two: from before there was a number,
+	// How many tasks that change files go at once, 1 to maxTurns, each in a copy of the project
+	// (copies.go). Serial: why they go one at a time in the project's folder itself all the same, "" where they don't (lookOneByOne). Always there: the app tells by it a server that can. Two: from before there was a number,
 	// for apps from then.
-	AtOnce int  `json:"at_once"`
-	Two    bool `json:"two"`
-	Few    *Few `json:"few,omitempty"` // why fewer go than that, though others wait (lanes.go)
+	AtOnce int    `json:"at_once"`
+	Two    bool   `json:"two"`
+	Serial string `json:"serial,omitempty"`
+	Few    *Few   `json:"few,omitempty"` // why fewer go than that, though others wait (lanes.go)
 	// The tasks being done, each with a state of its own. Never null: the app tells by it a server
 	// that does several at once.
 	Jobs []Job  `json:"jobs"`
@@ -69,11 +71,10 @@ type Job struct {
 	Checks int    `json:"checks,omitempty"` // times asked about what hangs in the background
 	// In which copy of the project (copies.go; 0: in its folder), into which branch it's merged, and
 	// its turn for that: "" | waits | now, asked for at MergeAt (unix ns).
-	Copy    int        `json:"copy,omitempty"`
-	Base    string     `json:"base,omitempty"`
-	Repos   []RepoBase `json:"repos,omitempty"` // of a project of several repositories, each one's branch
-	Merge   string     `json:"merge,omitempty"`
-	MergeAt int64      `json:"merge_at,omitempty"`
+	Copy    int    `json:"copy,omitempty"`
+	Base    string `json:"base,omitempty"`
+	Merge   string `json:"merge,omitempty"`
+	MergeAt int64  `json:"merge_at,omitempty"`
 }
 
 // UnmarshalJSON also reads what was saved before Jobs, with the one task's state in Auto itself.
@@ -97,11 +98,8 @@ func (a *Auto) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// atOnce is how many tasks that change files may go at once.
+// atOnce is how many tasks that change files may go at once, by the user's setting.
 func (a Auto) atOnce() int { return min(max(a.AtOnce, 1), maxTurns) }
-
-// copies: they work in copies of the project, not in its folder.
-func (a Auto) copies() bool { return a.atOnce() > 1 }
 
 // job is the state of a task being done, false if it isn't.
 func (a Auto) job(task string) (Job, bool) {
@@ -157,7 +155,7 @@ func (c *Chat) setAuto(f func(*Auto)) {
 func (a *Auto) settle() {
 	a.On, a.Now = !a.Paused, ""
 	a.AtOnce = a.atOnce()
-	a.Two = a.copies()
+	a.Two = a.AtOnce > 1
 	if a.Jobs == nil {
 		a.Jobs = []Job{}
 	}
@@ -195,6 +193,10 @@ func switchAuto(id string, body json.RawMessage) (int, any) {
 	if c == nil {
 		return 404, errBody("No such chat")
 	}
+	why := ""
+	if in.Two != nil || in.AtOnce != nil {
+		why = c.lookOneByOne()
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if in.Two != nil && in.AtOnce == nil {
@@ -205,7 +207,7 @@ func switchAuto(id string, body json.RawMessage) (int, any) {
 		in.AtOnce = &n
 	}
 	if in.AtOnce != nil {
-		if err := c.setAtOnce(*in.AtOnce); err != nil {
+		if err := c.setAtOnce(*in.AtOnce, why); err != nil {
 			return 409, errBody(err.Error())
 		}
 		return 200, map[string]bool{"ok": true}
@@ -501,13 +503,23 @@ func (c *Chat) workedLast() bool {
 	return false
 }
 
-// startNext starts a task, if one may start now; true if it did: there may be room for another.
+// startNext starts a task, if one may start now; true if it's to be called again: there may be room for another.
 func (c *Chat) startNext() bool {
+	c.mu.Lock()
+	some := !c.isRoom() && !c.deleted && c.nextTask() >= 0
+	c.mu.Unlock()
+	if some {
+		c.lookOneByOne()
+	}
 	hold := holdTasks() // the server is about to go over to a new version; not for what the user asked for
 	c.mu.Lock()
 	if c.deleted || c.isRoom() || restarting.Load() {
 		c.mu.Unlock()
 		return false
+	}
+	if !some && c.nextTask() >= 0 { // it came just now: where it's to work hasn't been looked at
+		c.mu.Unlock()
+		return true
 	}
 	id, held := "", (*Hold)(nil)
 	for _, aside := range []bool{true, false} {
@@ -548,11 +560,14 @@ func (c *Chat) startable(aside bool) string {
 			limited = true
 		}
 	}
-	if c.auto().copies() { // in a copy: what goes on in the project's folder doesn't matter to it
+	if !aside && (next < 0 && c.copies() || next >= 0 && c.inCopy(c.todos[next])) { // in a copy: what goes on in the project's folder doesn't matter to it
 		if c.auto().Behind != "" {
 			c.setAuto(func(a *Auto) { a.Behind = "" })
 		}
 	} else if !aside {
+		if next >= 0 && c.inFolder() != nil {
+			return "" // the folder is taken, for one no copy could be made for
+		}
 		// After the chat's own turn: Claude may be about to add to the task, or finishing something in
 		// the folder. One that waits for the user's answer holds nothing up.
 		if c.busy() && c.state.Status != "waiting" && c.compacting == nil || len(c.queued) > 0 {
@@ -629,15 +644,15 @@ func (c *Chat) startTask(id string) {
 	if !on {
 		c.countCost(t) // of a go that was never ended
 		job = Job{Task: id, Aside: aside}
-		if c.auto().copies() && !aside {
+		if c.inCopy(*t) && !aside {
 			var used []int
 			for _, j := range c.auto().Jobs {
 				used = append(used, j.Copy)
 			}
 			job.Copy = pickCopy(main, t.branch(), was, used)
-			job.placed(onto(basesOf(main), c.folderBases()))
-			if merges {
-				job.placed(onto(basesOf(main), t.Runs[len(t.Runs)-1].bases()))
+			job.Base = c.folderBase()
+			if merges { // it goes where it was to go, whatever branch the folder is on now
+				job.Base = cmp.Or(t.Runs[len(t.Runs)-1].base(), job.Base)
 				job.Merge, job.MergeAt = mergeWaits, t.MergeAt
 				if c.mergeFree(id) {
 					job.Merge = mergeNow
@@ -645,6 +660,10 @@ func (c *Chat) startTask(id string) {
 			}
 		}
 		t.MergeAt = 0
+		if t.NoCopy != "" { // told, and next time a copy is tried again
+			t.event(evJoined, "Works in the project's folder itself, since a copy couldn't be made: "+t.NoCopy)
+			t.NoCopy = ""
+		}
 		switch {
 		case aside:
 			t.runStart("") // what's committed meanwhile is another's
@@ -698,7 +717,7 @@ func (c *Chat) startTask(id string) {
 	w, err := c.openPlace(r, now, job)
 	if err != nil {
 		log.Printf("chat %s: task %s: no place to work: %v", c.meta.ID[:8], now.Key, err)
-		c.sendFailed(id, 500, errBody("Couldn't get a copy of the project ready: "+err.Error()))
+		c.noPlace(id, job, err)
 		return
 	}
 	x, err := readTodoExtra(id)
@@ -761,6 +780,29 @@ func (c *Chat) startTask(id string) {
 		c.tellChanged(id) // while it was being got ready
 		c.todosChanged()
 	}
+}
+
+// noPlace: no copy could be made ready for the task. Tried once more in some minutes; then it's done in the project's folder
+// itself, as where there's no git, so that the queue goes on. No lock held.
+func (c *Chat) noPlace(id string, j Job, why error) {
+	c.mu.Lock()
+	now, _ := c.auto().job(id)
+	i := c.todoAt(id)
+	if i < 0 || j.Copy == 0 || now.Tries == 0 && c.todos[i].branch() != j.Base {
+		c.mu.Unlock()
+		c.sendFailed(id, 500, errBody("Couldn't get a copy of the project ready: "+why.Error()))
+		return
+	}
+	defer c.mu.Unlock()
+	for _, id := range c.together(id) {
+		c.setAuto(func(a *Auto) { a.dropJob(id) })
+		t := &c.todos[c.todoAt(id)]
+		c.countCost(t)
+		t.Running = false
+		t.runEnd(c.projectDir(), "stopped", c.sessionOf(t))
+	}
+	c.todos[i].NoCopy = clip(oneLine(why.Error()), 300)
+	c.todosChanged()
 }
 
 // sendFailed: counted as a turn that failed, so it isn't tried forever.
@@ -972,7 +1014,7 @@ func autoNote(t Todo, back, handed, opened bool, w *workplace, more string, own 
 			s += " Meanwhile " + w.Base + " may have moved on (git log), and this may not be the folder you worked in before: use the paths given here."
 		}
 	} else if w != nil && w.Resumed {
-		s += "\n\nYou work in the project's folder itself now, not in a copy: " + w.Main + ". Your earlier work on this task is on the branch " + w.Branch + w.whereBranch() + ": bring it in from there (a commit \"" + wipSubject + "\" at its end is what wasn't committed; don't keep it as it is), and delete the branch once everything of it is in."
+		s += "\n\nYou work in the project's folder itself now, not in a copy: " + w.Main + ". Your earlier work on this task is on the branch " + w.Branch + ": bring it in from there (a commit \"" + wipSubject + "\" at its end is what wasn't committed; don't keep it as it is), and delete the branch once everything of it is in."
 	} else if (back || handed) && t.ReadOnly {
 		s += " Meanwhile the project may have changed: look again before you rely on what you remember."
 	} else if back || handed {

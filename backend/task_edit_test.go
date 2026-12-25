@@ -114,6 +114,7 @@ func TestEditTask(t *testing.T) {
 // Changed at the moment it starts: whichever comes first, its session has the new text in the end.
 func TestEditAsItStarts(t *testing.T) {
 	r := newAutoRig(t)
+	r.c.lookOneByOne()
 	r.call("POST", "auto", map[string]any{"on": false})
 	for n := range 25 {
 		id, text := fmt.Sprintf("T%d", n), fmt.Sprintf("the new text %d", n)

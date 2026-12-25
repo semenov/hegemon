@@ -14,8 +14,8 @@ import (
 
 // Several tasks of a project at once (the user, Dec 24; docs/tasks-plan.md). Those that change the
 // project's files take turns: two Claudes in one folder break each other's builds and commit each
-// other's work; or two or three go at once, each in a copy of the project
-// (Auto.AtOnce, copies.go). One that changes nothing (Todo.ReadOnly: research, looking for a cause) goes aside: at once, beside the one whose turn it is. Each task being done has a state of its own (Job, auto.go).
+// other's work; or, in a project with git, as many as the user has set (Auto.AtOnce), each in a copy of the project
+// (copies.go). One that changes nothing (Todo.ReadOnly: research, looking for a cause) goes aside: at once, beside the one whose turn it is. Each task being done has a state of its own (Job, auto.go).
 //
 // That it changes nothing is not left to words: its Claude, and all that it runs, is under macOS's own
 // sandbox with the project's folder closed for writing. Where that doesn't work, the task takes its turn
@@ -24,7 +24,7 @@ import (
 const (
 	// Not more than these at once in a project: they all draw on one subscription's limit.
 	maxAside = 2
-	maxTurns = 3 // of those that change files, each in a copy of the project (copies.go); without copies, one
+	maxTurns = 3 // of those that change files, each in a copy of the project (copies.go); where there are none, one
 )
 
 // full: no other task can start now, aside or in the queue. Caller holds c.mu.
@@ -36,7 +36,7 @@ func (c *Chat) full(aside bool) bool {
 	case n == 0:
 		return false
 	}
-	return n >= c.auto().atOnce() || c.unjoined() != nil
+	return n >= c.atOnce() || c.unjoined() != nil
 }
 
 // Few is why fewer tasks that change files go at once than the user set, for the app: it looked as if the
@@ -51,7 +51,7 @@ func (f *Few) same(o *Few) bool { return f == o || f != nil && o != nil && *f ==
 // few: caller holds c.mu.
 func (c *Chat) few() *Few {
 	n := c.doing(false)
-	if !c.auto().copies() || n == 0 || n >= c.auto().atOnce() {
+	if n == 0 || n >= c.atOnce() {
 		return nil
 	}
 	next := c.first(false, nil)
@@ -78,9 +78,9 @@ func (c *Chat) unjoined() *Few {
 	return nil
 }
 
-// inFolder is the task that changes files in the project's folder itself, nil for none: it began while they went one
-// at a time. Others start beside it in copies, and none is merged until it ends: it doesn't expect the folder to change
-// under it (putAside). Caller holds c.mu.
+// inFolder is the task that changes files in the project's folder itself, nil for none: no copy could be made for it (Todo.NoCopy), or
+// it began before the project had git, or while tasks still went there (till Dec 25). Others may start beside it in copies, and none is
+// merged until it ends: it doesn't expect the folder to change under it (putAside). Caller holds c.mu.
 func (c *Chat) inFolder() *Todo {
 	for _, j := range c.auto().Jobs {
 		if i := c.todoAt(j.Task); !j.Aside && j.Copy == 0 && j.Lead == "" && i >= 0 {
@@ -118,7 +118,7 @@ func (c *Chat) nextIn(aside bool) int {
 func (c *Chat) pick(aside bool, ok func(Todo) bool) int {
 	i := c.first(aside, ok)
 	// One that goes alone waits for the others to end, and nothing overtakes it, or it might never start.
-	if i >= 0 && c.todos[i].Alone && !aside && c.auto().copies() && c.doing(false) > 0 {
+	if i >= 0 && c.todos[i].Alone && !aside && c.doing(false) > 0 {
 		return -1
 	}
 	return i
@@ -367,7 +367,7 @@ func (r *Chat) endRoom(needed func(p *claudeProc) bool) {
 // the project's folder. The workplace is nil when there's nothing to tell of it. Under autoMu, no other lock.
 func (c *Chat) openPlace(r *Chat, t Todo, j Job) (*workplace, error) {
 	c.mu.Lock()
-	main, began, beside := c.mainDir(), c.folderBases(), ""
+	main, base, beside := c.mainDir(), j.Base, ""
 	if f := c.inFolder(); f != nil && f.ID != t.ID {
 		beside = fmt.Sprintf("%s %q", f.Key, clip(oneLine(f.name()), 100))
 	}
@@ -382,22 +382,12 @@ func (c *Chat) openPlace(r *Chat, t Todo, j Job) (*workplace, error) {
 				o.endRoom(func(p *claudeProc) bool { return p.copy != j.Copy })
 			}
 		}
-		bases := onto(basesOf(main), began)
-		if j.Merge != "" { // finished: it goes where it was to go, whatever branch the folder is on now
-			bases = j.place(main, "").bases()
-		}
-		p, err := openCopy(main, j.Copy, t.branch(), bases...)
+		p, err := openCopy(main, j.Copy, t.branch(), base)
 		if err != nil {
 			return nil, err
 		}
 		p.Beside, p.Moved = beside, t.leftFolder()
-		if w = &p; !slices.Equal(p.bases(), j.place(main, "").bases()) {
-			c.mu.Lock()
-			for _, id := range c.together(t.ID) {
-				c.setJob(id, func(j *Job) { j.placed(p.bases()) })
-			}
-			c.mu.Unlock()
-		}
+		w = &p
 	} else if !j.Aside {
 		var err error
 		if w, err = leaveCopies(main, t.branch()); err != nil {

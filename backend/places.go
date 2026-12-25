@@ -263,24 +263,6 @@ func copiesName(main string) string {
 	return base
 }
 
-// folderOfCopies is the other way round.
-func folderOfCopies(name string) string {
-	for _, p := range allPlaces() {
-		if p.Copies == name {
-			return p.Path
-		}
-	}
-	if dir := filepath.Join(conf().ProjectsDir, name); isDir(dir) {
-		return dir
-	}
-	for _, p := range allProjects() {
-		if copiesName(p.Dir) == name {
-			return p.Dir
-		}
-	}
-	return filepath.Join(conf().ProjectsDir, name)
-}
-
 // ---- whether a folder is there. In one the system guards (Documents) the first look puts a question on the computer's screen
 // and hangs until it's answered, so that's done apart, and nobody waits for it but whoever asked for the folder. ----
 
@@ -542,13 +524,9 @@ func movePlace(name, to string) error {
 	}
 	moveClaudeFiles(claudeProjectDir(from), claudeProjectDir(to))
 	moveSecrets(from, to)
-	for n := 1; n <= maxTurns; n++ {
-		if copy := copyDir(to, n); isDir(copy) {
-			for _, r := range projectRepos(to) {
-				if _, err := git(filepath.Join(to, r), "worktree", "repair", filepath.Join(copy, r)); err != nil {
-					log.Printf("copy %s: %v", copy, err)
-				}
-			}
+	for _, n := range copyNumbers(to) {
+		if _, err := git(to, "worktree", "repair", copyDir(to, n)); err != nil {
+			log.Printf("copy %s: %v", copyDir(to, n), err)
 		}
 	}
 	log.Printf("project %s: its folder was %s, now %s", name, from, to)
@@ -607,25 +585,19 @@ func forgetPlace(name string) error {
 		return nil
 	}
 	if look(p.Path, 5*time.Second).State != lookThere {
-		for n := 1; n <= maxTurns; n++ {
-			if dir := copyDir(p.Path, n); isDir(dir) {
-				if err := moveToTrash(dir); err != nil {
-					return err
-				}
+		for _, n := range copyNumbers(p.Path) {
+			if err := moveToTrash(copyDir(p.Path, n)); err != nil {
+				return err
 			}
 		}
 	} else {
 		copies := copiesOf(p.Path)
-		repos := projectRepos(p.Path)
 		if err := trashCopies(p.Path); err != nil {
 			return err
 		}
 		for _, n := range copies { // or git would go on listing them in the user's repository
-			for _, r := range repos {
-				at := filepath.Join(copyDir(p.Path, n), r)
-				if _, err := os.Stat(at); errors.Is(err, os.ErrNotExist) {
-					git(filepath.Join(p.Path, r), "worktree", "remove", "--force", at)
-				}
+			if at := copyDir(p.Path, n); !there(at) {
+				git(p.Path, "worktree", "remove", "--force", at)
 			}
 		}
 	}

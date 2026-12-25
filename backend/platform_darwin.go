@@ -94,6 +94,9 @@ func toJPEG(from, to, side string) error {
 	return nil
 }
 
+// cloneHint is how a folder is copied at once and takes no room.
+const cloneHint = "cp -Rc copies a folder from there at once and takes no room, if it doesn't have its own path written into it"
+
 const gitInstall = "xcode-select --install"
 
 // gitThere: /usr/bin/git alone is only a stub that offers Apple's tools in a window.

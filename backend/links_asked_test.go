@@ -97,7 +97,7 @@ func TestAskedHasToWork(t *testing.T) {
 	}
 	r.site.mu.Lock()
 	stands := r.site.stands(r.site.todos[r.site.todoAt("S")])
-	copies := r.site.auto().copies()
+	copies := r.site.copies()
 	r.site.mu.Unlock()
 	if stands != "place" {
 		t.Errorf("stands %q (copies: %v)", stands, copies)

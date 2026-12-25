@@ -11,16 +11,16 @@ def task(key, proj, order, title, **k):
              project=proj, status='new', order=order, updated=now, events=[dict(at=now - 9 * m, kind='added', text='')]) | k
     json.dump(t, open(f'{S}/state/tasks/hgm-{key}.json', 'w'), ensure_ascii=False)
 
-def project(id, name, auto):
+def project(id, name, auto, repo=True):
     d = f'{S}/projects/{name}'; os.makedirs(d, exist_ok=True)
     git = lambda *a: subprocess.run(['git', '-C', d, '-c', 'user.name=t', '-c', 'user.email=t@t', *a], check=True, stdout=subprocess.DEVNULL)
-    git('init', '-q', '-b', 'main'); git('commit', '-q', '--allow-empty', '-m', 'first')
+    if repo: git('init', '-q', '-b', 'main'); git('commit', '-q', '--allow-empty', '-m', 'first')
     id += '000000-1111-4222-8333-444444444444'
     json.dump(dict(meta=dict(id=id, project=name, title=name, created=iso(now - 9e6), updated=iso(now), started=True, prompt_rev=99, auto=auto),
                    items=[dict(id='u1', kind='user', text='Привет', ts=iso(now - 90 * m), state='sent')]), open(f'{S}/state/chats/{id}.json', 'w'), ensure_ascii=False)
 
-project('f0', 'folder', dict(at_once=1))  # testBeside sets 2 while the first is being done in the folder
-task('aa11aa', 'folder', 0, 'Смена агента: чат вместе с задачами', go=True)
+project('f0', 'folder', dict(at_once=1, jobs=[dict(task='T-aa11aa')]))  # testBeside sets 2 while the first is being done in the folder, from before copies
+task('aa11aa', 'folder', 0, 'Смена агента: чат вместе с задачами', running=True, status='running', runs=[dict(started=now - 8 * m, repos=[dict(path='.', branch='main')])])
 task('aa22aa', 'folder', 1, 'Сделать верх главного экрана красивее', answer='Да', pictures=3)
 task('aa33aa', 'folder', 2, 'Картинки не видны на странице задачи', go=True, files=[dict(name='notes.txt', size=900)])
 task('aa44aa', 'folder', 3, 'Проверить поиск по старым чатам')
@@ -37,3 +37,7 @@ task('cc11cc', 'next', 0, 'Поправить отступы')
 task('cc22cc', 'next', 1, 'Переписать хранилище', alone=True)
 project('d0', 'limit', dict(at_once=2, until=now + 90 * m))  # nothing to start, so the server leaves the wait as it is
 task('dd11dd', 'limit', 0, 'Поправить отступы', auto=False)
+project('c0', 'plain', dict(at_once=2), repo=False)  # testSerial: no git, nothing to choose
+task('ee11ee', 'plain', 0, 'Поправить отступы', auto=False)
+project('b0', 'one', dict(at_once=1))  # and with git, one at a time in a copy
+task('ff11ff', 'one', 0, 'Поправить отступы', auto=False)

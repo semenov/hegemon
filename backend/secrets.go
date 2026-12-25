@@ -140,19 +140,10 @@ func outOfCopy(dir string) string {
 	top, err := git(dir, "rev-parse", "--show-toplevel")
 	common, err2 := git(dir, "rev-parse", "--path-format=absolute", "--git-common-dir")
 	if err != nil || err2 != nil || filepath.Base(common) != ".git" || !inFolder(realPath(dir), realPath(top)) {
-		// Beside the repositories of a copy of several.
-		if rel, in := strings.CutPrefix(realPath(dir), realPath(copiesRoot())+"/"); in {
-			name, rest, _ := strings.Cut(rel, "/")
-			if m := copyName.FindStringSubmatch(name); m != nil {
-				return filepath.Join(folderOfCopies(m[1]), rest)
-			}
-		}
 		return dir
 	}
 	return filepath.Join(filepath.Dir(common), strings.TrimPrefix(realPath(dir), realPath(top)))
 }
-
-var copyName = regexp.MustCompile(`^(.+)-[1-9]$`)
 
 // findSecret looks one up by name in dir's project (the innermost folder wins), or by ID anywhere.
 func findSecret(dir, name string) (*secret, error) {
