@@ -60,7 +60,7 @@ enum InstallHere {
 
     enum Here: Equatable { case none, built, released(String) }
 
-    private static var program: String { NSHomeDirectory() + "/.local/bin/hegemon" }
+    static var program: String { NSHomeDirectory() + "/.local/bin/hegemon" }
 
     /// The server's program on this Mac: none, one built from the sources, which the app leaves alone, or a released one.
     static func here() async -> Here {

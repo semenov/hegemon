@@ -357,7 +357,7 @@ struct ChatListView: View {
                 .listRowSeparator(.hidden)
                 .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 6, trailing: 16))
             if case .offline(let trouble) = store.connection, query.isEmpty {
-                OfflineNote(trouble: trouble, name: store.mac?.name ?? "") { again = true }
+                OfflineNote(trouble: trouble, name: store.mac?.name ?? "", here: ThisMacIs.on(store)) { again = true }
                     .background(Theme.raised, in: .rect(cornerRadius: 18, style: .continuous))
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)

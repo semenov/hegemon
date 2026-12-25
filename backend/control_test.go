@@ -92,22 +92,27 @@ func TestMoveRoot(t *testing.T) {
 	os.WriteFile(old+"/s.jsonl", nil, 0o644)
 
 	for _, bad := range []string{"~", "/", "~/Documents", "~/Documents/x", "~/no/such", "x", stateDir, "~/work/client/api/README.md"} {
-		if _, err := moveRoot(bad); err == nil {
+		if _, err := moveRoot(bad, false); err == nil {
 			t.Errorf("%s was taken", bad)
+		} else if e := err.Error(); russian(e) == e {
+			t.Errorf("no Russian for %q", e)
 		}
 	}
 	os.MkdirAll(home+"/repo/.git", 0o755)
-	if _, err := moveRoot("~/repo"); err == nil {
+	if _, err := moveRoot("~/repo", false); err == nil {
 		t.Error("a repository was taken")
 	}
-	if n, err := moveRoot("~/Dev/"); n != 0 || err != nil {
+	if n, err := moveRoot("~/Dev/", false); n != 0 || err != nil {
 		t.Fatal(n, err)
 	}
 	if len(allPlaces()) != 1 {
 		t.Fatal("something changed though it was refused", allPlaces())
 	}
 
-	n, err := moveRoot("~/code")
+	if n, err := moveRoot("~/code", true); err != nil || n != 2 || conf().ProjectsDir != home+"/Dev" || len(allPlaces()) != 1 {
+		t.Fatal("only asked, and something changed", n, err)
+	}
+	n, err := moveRoot("~/code", false)
 	if err != nil || n != 2 { // shop, and the chat whose folder is gone
 		t.Fatal(n, err)
 	}
@@ -135,13 +140,13 @@ func TestMoveRoot(t *testing.T) {
 		t.Fatal(note)
 	}
 
-	if _, err := moveRoot("~/Dev"); err != nil { // and back
+	if _, err := moveRoot("~/Dev", false); err != nil { // and back
 		t.Fatal(err)
 	}
 	if isConnected("shop") || !isConnected("fresh") || dirOf("fresh") != home+"/code/fresh" || plan.meta.MovedFrom != "" {
 		t.Fatal("back again", allPlaces(), plan.meta.MovedFrom)
 	}
-	if n, err := moveRoot("~/new"); err != nil || n != 0 || !isDir(home+"/new") {
+	if n, err := moveRoot("~/new", false); err != nil || n != 0 || !isDir(home+"/new") {
 		t.Fatal("one that's made", n, err)
 	}
 }
@@ -151,7 +156,7 @@ func TestMoveRootInside(t *testing.T) {
 	home := placesHome(t)
 	t.Setenv("TOWER_CONFIG", filepath.Join(home, "config.json"))
 	os.MkdirAll(home+"/Dev/clients/one", 0o755)
-	if _, err := moveRoot("~/Dev/clients"); err != nil {
+	if _, err := moveRoot("~/Dev/clients", false); err != nil {
 		t.Fatal(err)
 	}
 	if got := projectNames(); !slices.Equal(got, []string{"one", "shop"}) {
@@ -167,7 +172,7 @@ func TestMoveRootBusy(t *testing.T) {
 	chatsMu.Lock()
 	chats["plan-1"] = plan
 	chatsMu.Unlock()
-	if _, err := moveRoot("~/code"); err == nil || !strings.Contains(err.Error(), "Planning") {
+	if _, err := moveRoot("~/code", false); err == nil || !strings.Contains(err.Error(), "Planning") {
 		t.Fatal(err)
 	}
 }

@@ -5,9 +5,23 @@ import SwiftUI
 struct OfflineNote: View {
     let trouble: Trouble
     let name: String
+    /// It's this very Mac's server: how it is, and Restart, right here (docs/control.md).
+    var here = false
     let again: () -> Void
 
     var body: some View {
+        VStack(spacing: 0) {
+            words
+            #if targetEnvironment(macCatalyst)
+            if here, trouble != .removed {
+                Rectangle().fill(Theme.line).frame(height: 1).padding(.leading, 16)
+                ServerRow().task { await ServerHere.shared.watch() }
+            }
+            #endif
+        }
+    }
+
+    private var words: some View {
         VStack(alignment: .leading, spacing: 5) {
             VStack(alignment: .leading, spacing: 5) {
                 Text(trouble.title(name)).font(.ui(15.5, .semibold)).foregroundStyle(Theme.text)

@@ -9,6 +9,17 @@ extension View {
     }
 }
 
+/// The computer on the screen is the very Mac the app runs on.
+@MainActor enum ThisMacIs {
+    static func on(_ store: AppStore) -> Bool {
+        #if targetEnvironment(macCatalyst)
+        ThisMac.id != nil && ThisMac.id == store.mac?.id
+        #else
+        false
+        #endif
+    }
+}
+
 private struct ConnectFolderHere: ViewModifier {
     @Binding var shown: Bool
     let store: AppStore
@@ -17,13 +28,7 @@ private struct ConnectFolderHere: ViewModifier {
     @State private var work = FolderWork()
     @State private var near: Connected?
 
-    private var here: Bool {
-        #if targetEnvironment(macCatalyst)
-        ThisMac.id != nil && ThisMac.id == store.mac?.id
-        #else
-        false
-        #endif
-    }
+    private var here: Bool { ThisMacIs.on(store) }
 
     func body(content: Content) -> some View {
         content

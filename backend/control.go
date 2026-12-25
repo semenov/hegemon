@@ -94,7 +94,7 @@ func controlLocal(r localRequest) (a localReply, mine bool) {
 		data, _ := json.Marshal(serverStatus())
 		return localReply{Out: string(data)}, true
 	case "root":
-		n, err := moveRoot(r.Text)
+		n, err := moveRoot(r.Text, r.Hold)
 		if err != nil {
 			return localReply{Error: err.Error()}, true
 		}
@@ -353,7 +353,8 @@ func gone(pid int, wait time.Duration) bool {
 // cmdFolder shows the projects' folder, or makes another one that.
 func cmdFolder(args []string) error {
 	args, asJSON := takeFlag(args, "--json")
-	if len(args) > 1 || len(args) == 1 && strings.HasPrefix(args[0], "-") {
+	args, check := takeFlag(args, "--check") // whether it could be, and how many projects would stay; for the app's question
+	if len(args) > 1 || check && len(args) == 0 || len(args) == 1 && strings.HasPrefix(args[0], "-") {
 		return errors.New("usage: hegemon folder [<folder>]")
 	}
 	say := setupSay{asJSON, os.Stdout}
@@ -372,7 +373,7 @@ func cmdFolder(args []string) error {
 		}
 		dir = filepath.Join(here, dir)
 	}
-	a, err := askSoon(localRequest{Cmd: "root", Text: dir}, time.Minute)
+	a, err := askSoon(localRequest{Cmd: "root", Text: dir, Hold: check}, time.Minute)
 	switch {
 	case err != nil:
 		err = errors.New("the server doesn't answer, and it's the one that changes the folder: hegemon restart, then again")
@@ -387,6 +388,10 @@ func cmdFolder(args []string) error {
 		return err
 	}
 	n, _ := strconv.Atoi(a.Out)
+	if check {
+		say.line(map[string]any{"folder": tildePath(dir), "kept": n})
+		return nil
+	}
 	say.folder(n)
 	return nil
 }
@@ -427,8 +432,8 @@ func notRoot(dir string) string {
 }
 
 // moveRoot: new projects go to that folder from now on, and what's in it is on the list. Those of the folder before are connected
-// where they lie (places.go), so nothing leaves the list and nothing is moved. Returns how many those are.
-func moveRoot(path string) (int, error) {
+// where they lie (places.go), so nothing leaves the list and nothing is moved. Returns how many those are; with only, that's all it does.
+func moveRoot(path string, only bool) (int, error) {
 	to := wholePath(path)
 	if why := notRoot(to); why != "" {
 		return 0, errors.New(why)
@@ -439,9 +444,11 @@ func moveRoot(path string) (int, error) {
 	}
 	if fi, err := os.Stat(to); err == nil && !fi.IsDir() {
 		return 0, errors.New(tildePath(to) + " isn't a folder")
+	} else if err != nil && only {
+		return 0, errors.New("There's no folder " + tildePath(to))
 	} else if err != nil {
 		if err := os.Mkdir(to, 0o755); err != nil {
-			return 0, fmt.Errorf("There's no folder %s, and it can't be made", tildePath(to))
+			return 0, errors.New("There's no folder " + tildePath(to) + ", and it can't be made")
 		}
 	}
 	if syscall.Access(to, 2) != nil {
@@ -481,6 +488,9 @@ func moveRoot(path string) (int, error) {
 			continue
 		}
 		add[name] = place{Path: dir, Copies: copiesName(dir), File: fileNumber(dir)} // no Added: these were on the list, not new
+	}
+	if only {
+		return len(add), nil
 	}
 	if err := changePlaces(func(m map[string]place) {
 		for n, p := range add {

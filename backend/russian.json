@@ -362,5 +362,15 @@
  "The time for signing in is over. Begin again": "Время на вход истекло. Начните заново",
  "The browser is done, but the agent still says it's signed out. Try again": "В браузере всё готово, но агент по-прежнему говорит, что входа нет. Попробуйте ещё раз",
  "It's being set up already": "Он уже настраивается",
- "no such agent": "Нет такого агента"
+ "no such agent": "Нет такого агента",
+ "* is too much: every folder in it would be a project": "* не подходит: каждая папка в ней стала бы проектом",
+ "macOS guards * and would keep asking about it: pick a folder outside Documents, the Desktop, iCloud and other disks. One project from there can be connected by itself": "macOS охраняет * и спрашивала бы о ней снова и снова. Выберите папку вне «Документов», рабочего стола, iCloud и других дисков. Отдельный проект оттуда можно подключить сам по себе",
+ "That's a folder for programs, not for projects": "Это папка для программ, а не для проектов",
+ "* is a project itself: connect it, and pick the folder it's in, or another": "* сама проект: подключите её, а здесь выберите папку, в которой она лежит, или другую",
+ "* isn't a folder": "* не папка",
+ "There's no folder *, and it can't be made": "Папки * нет, и создать её не получается",
+ "Hegemon may not make folders in *": "Hegemon не может создавать папки в *",
+ "Planning is at work in that folder: wait for it, or stop it first": "В этой папке сейчас работает Planning: дождитесь его или остановите",
+ "the server doesn't answer, and it's the one that changes the folder: hegemon restart, then again": "Сервер не отвечает, а папку меняет он. Перезапустите его и попробуйте ещё раз",
+ "The settings file can't be read: *": "Файл настроек не читается: *"
 }

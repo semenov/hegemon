@@ -3,10 +3,12 @@
 #             killed and the Mac restarted; an update, one that's bad and is taken back; removing, with the chats kept and without
 #   app       the Mac app from nothing: "On this Mac", the email, the agents (the real Claude Code installed, its sign-in begun); macOS's question about Documents, and that an update
 #             doesn't bring it back; the app quit and opened; "This Mac" in the settings, Remove
+#   server    "This Mac" in the settings with real clicks: Restart, also with an agent at work; the server hung, stopped, failing, with no
+#             network; another folder for new projects; the log; an update
 #   other     the Mac app as a screen for another computer (a server on this Mac), by digits; then a phone to the virtual Mac by digits,
 #             the devices, one taken off and connected again
 #   site      what's out now, from hegemon.semenov.ai through the real relay, with keys of its own and no email; then this folder's over it
-PARTS="terminal app other site"
+PARTS="terminal app server other site"
 HG='~/.local/bin/hegemon'
 STATE='~/Library/Application\ Support/hegemon'
 SHOTS=${HEGEMON_VM_SHOTS:-$V/shots}
@@ -60,7 +62,7 @@ app_quits() { into 'osascript -e "quit app \"Hegemon\""' ; soon 10 into '! pgrep
 past_agents() { # <Later|Done>: the button is under the agents, Done once one is ready; a wheel can't be turned there
   screen drag 2604,600 2604,1500; screen click "$1" 8
 }
-settings_end() { screen click 927,170; screen wait "Answer language" 15 && screen drag 1952,560 1952,1290 && screen wait "Hegemon's server" 10; }
+settings_end() { screen click 927,170; screen wait "Answer language" 15 && screen drag 1952,560 1952,1500 && screen wait "The server works" 10; }
 
 phone() { # <test> [VAR=value ...]: one of the UI tests on this folder's simulator
   local name=$1 v; shift
@@ -80,7 +82,7 @@ builds() { # what's needed from outside: there's no Xcode there
   mkdir -p "$W"
   (cd "$root/backend" && go test -c -o "$W/client.test" .) & pids="$pids $!"
   (cd "$root/ios" && xcodegen generate) >/dev/null || die "xcodegen makes no project" # each time: main may have brought files
-  if [[ " $* " =~ " app " || " $* " =~ " other " ]]; then
+  if [[ " $* " =~ " app " || " $* " =~ " server " || " $* " =~ " other " ]]; then
     (cd "$root/ios" && xcodebuild -scheme Hegemon -configuration Debug -destination 'platform=macOS,variant=Mac Catalyst' -derivedDataPath build/mac -allowProvisioningUpdates build) \
       > "$W/build-mac.log" 2>&1 & pids="$pids $!"
   fi
@@ -221,6 +223,80 @@ part_app() {
   is "the chats aren't" chats_say lighthouse.txt
 }
 
+part_server() {
+  local p
+  into "mkdir -p ~/.config/hegemon ~/Dev/demo ~/Dev/shop ~/Projects/old; echo '{\"relay\": \"ws://127.0.0.1:$RELAY\"}' > ~/.config/hegemon/config.json"
+  into "curl -fsSL http://127.0.0.1:$RELAY/install | HEGEMON_FROM=http://127.0.0.1:$RELAY sh -s -- --json" >/dev/null
+  stand_in
+  put_app
+  is "the app connects by itself" screen wait "demo" 60
+  need "the settings say the server works" settings_end || return
+  shot works
+  p=$(server_pid); screen click "Restart" 5
+  is "Restart, nobody at work: at once" soon 40 moved "$p"
+  is "and it works again" screen wait "The server works" 30
+
+  tell '<<<[{"cmd":"sleep 100"},{"say":"woke up"}]>>>' >/dev/null
+  p=$(server_pid); sleep 4; screen click "Restart" 5
+  is "with an agent at work it asks, and says who" screen wait "At work now" 10
+  shot asks
+  screen click "Restart#1" 5; sleep 3; shot restarting
+  is "then restarts within a minute" soon 80 moved "$p"
+  is "and works again" screen wait "The server works" 30
+
+  screen click "Change" 5; sleep 2
+  screen key cmd+shift+g; sleep 1; screen type "~/Projects"; sleep 1; screen key return; sleep 1; shot folder; screen key return
+  is "another folder: it says what becomes of the projects" screen wait "New projects in" 15
+  shot folder-asks
+  is "and nothing has changed yet" eval "into '$HG folder' | grep -qx '~/Dev'"
+  screen click "Change#1" 5
+  is "changed" screen wait "Go to ~/Projects" 15
+  into "$HG projects" > "$RUN/projects"
+  is "all the projects are on the list" eval 'grep -q "demo (~/Dev/demo)" "$RUN/projects" && grep -q "^- shop" "$RUN/projects" && grep -q "^- old" "$RUN/projects"'
+  screen click "Change" 5; sleep 2
+  screen key cmd+shift+g; sleep 1; screen type "~/Documents"; sleep 1; screen key return; sleep 1; screen key return
+  is "Documents are refused, with why" screen wait "That folder won't do" 15
+  shot folder-refused; screen click OK 5
+
+  screen click "Save" 5
+  is "the log is saved where one says" screen wait "hegemon-log" 15
+  shot save; screen key cmd+shift+g; sleep 1; screen type "~/Projects"; sleep 1; screen key return; sleep 1; screen key return; sleep 3
+  into 'cat ~/Projects/hegemon-log.txt' > "$SHOTS/server-log.txt"
+  is "it has the server's words" grep -q "loaded . chats" "$SHOTS/server-log.txt"
+  isnt "and no names, paths or commands" grep -E "demo|/Users|sleep 100|woke" "$SHOTS/server-log.txt"
+  screen click "Open" 5
+  is "Open shows it" soon 15 into 'pgrep -x Console'
+  into 'pkill -x Console; open -a Hegemon'
+
+  soon 70 eval '[ $(into "ps -o etime= -p $(server_pid)" | tr -d " :" | sed "s/^0*//") -gt 100 ]' # over a minute old, or it's "starting"
+  p=$(server_pid); into "kill -STOP $p"
+  is "hung: it says so" screen wait "The server doesn't answer" 30
+  shot hangs; screen click "Restart" 5
+  is "Restart ends it and starts another" soon 60 moved "$p"
+  is "that works" screen wait "The server works" 30
+  into 'launchctl bootout gui/$(id -u)/ai.semenov.hegemon'
+  is "stopped: it says so" screen wait "The server is stopped" 30
+  shot stopped; screen click "Start" 5
+  is "Start starts it" soon 30 eval '[ -n "$(server_pid)" ]'
+  is "it works" screen wait "The server works" 30
+
+  latest 9.0.2; app_quits; app_opens; screen wait "demo" 30 >/dev/null; settings_end
+  is "a newer version is out" screen wait "9.0.2 is out" 30
+  shot update; screen click "Update" 5
+  is "Update puts it there, and the server goes over at once" soon 60 runs 9.0.2
+  is "it says the version" screen wait "Version 9.0.2" 40
+
+  screen key esc; sleep 1
+  kill $(lsof -ti "tcp:$RELAY" -s tcp:LISTEN) # the relay: no network
+  is "no connection: the list shows this Mac's server is alive" screen wait "no connection to the internet" 90
+  shot offline
+  into "mv ~/.local/bin/hegemon ~/good; printf '#!/bin/sh\n[ \"\$1\" = serve ] && exit 1\nexec ~/good \"\$@\"\n' > ~/.local/bin/hegemon; chmod +x ~/.local/bin/hegemon; kill -9 $(server_pid)"
+  is "one that ends at its start: it says so" screen wait "The server doesn't start" 60
+  shot fails
+  into 'mv ~/good ~/.local/bin/hegemon'; screen click "Try again" 5
+  is "mended, it starts" screen wait "The server works" 60
+}
+
 part_other() {
   # Another computer: a server of its own on this Mac, on the same trial relay.
   local o=$W/other d
@@ -244,6 +320,9 @@ part_other() {
   is "whose name is over the list" screen wait Lighthouse 15
   shot lighthouse
   isnt "nothing was put on this Mac" into 'ls ~/.local/bin/hegemon'
+  screen click 927,170; screen wait "Answer language" 15 >/dev/null; screen drag 1952,560 1952,1500
+  is "This Mac in the settings: no server, Install" screen wait "No server here" 15
+  shot only-a-screen; screen key esc; sleep 1
   local me; me=$(there devices | grep -oE '[0-9a-f]{16}' | head -1)
   is "taken off there" there devices revoke "$me"
   is "the app says so" screen wait "no longer connected" 30
