@@ -6,6 +6,7 @@
 //   screen <vnc url> qr                         what the QR code on the screen says
 //   screen <vnc url> wait <text> [seconds]      until it's there; exit 1 if it doesn't come (30 s)
 //   screen <vnc url> click <text>[#2] [seconds] waits for it, then clicks its middle; #2: the second from the top; or <x>,<y>
+//                                               <text>@<other>: the one in line with the lowest <other> (a dialog's button: Restart@Cancel)
 //   screen <vnc url> type <text>                US keyboard
 //   screen <vnc url> key <cmd+q>                return, tab, esc, space, delete, up, down, left, right, f1..., a letter
 //   screen <vnc url> drag <x>,<y> <x>,<y>       a wheel can't be turned there: a list is scrolled by its bar
@@ -164,11 +165,18 @@ func point(_ s: String) -> (Int, Int)? { s.wholeMatch(of: /(\d+),(\d+)/).map { (
 
 /// The text once it's on the screen; a button that says just that goes before a sentence with it inside.
 func appears(_ what: String, _ seconds: Double) -> Seen {
-    var text = what, nth = 1
+    var text = what, nth = 1, beside: String?
+    if let m = what.wholeMatch(of: /(.+)@(.+)/) { text = String(m.1); beside = String(m.2) }
     if let m = what.wholeMatch(of: /(.+)#(\d)/) { text = String(m.1); nth = Int(m.2)! }
     let end = Date().addingTimeInterval(seconds)
     repeat {
-        let all = texts(screen.look(), text)
+        let image = screen.look(), all = texts(image, text)
+        if let beside {
+            if let by = texts(image, beside).last,
+               let t = all.filter({ abs($0.box.midY - by.box.midY) < 20 && $0.box != by.box }).min(by: { abs($0.box.midX - by.box.midX) < abs($1.box.midX - by.box.midX) }) { return t }
+            usleep(700_000)
+            continue
+        }
         let just = all.filter { $0.text.compare(text, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }
         let from = just.count >= nth ? just : all
         if from.count >= nth { return from[nth - 1] }

@@ -229,7 +229,7 @@ part_server() {
   into "curl -fsSL http://127.0.0.1:$RELAY/install | HEGEMON_FROM=http://127.0.0.1:$RELAY sh -s -- --json" >/dev/null
   stand_in
   put_app
-  is "the app connects by itself" screen wait "demo" 60
+  is "the app connects by itself" screen wait "All projects" 60
   need "the settings say the server works" settings_end || return
   shot works
   p=$(server_pid); screen click "Restart" 5
@@ -240,7 +240,7 @@ part_server() {
   p=$(server_pid); sleep 4; screen click "Restart" 5
   is "with an agent at work it asks, and says who" screen wait "At work now" 10
   shot asks
-  screen click "Restart#1" 5; sleep 3; shot restarting
+  screen click "Restart@Cancel" 5; sleep 3; shot restarting
   is "then restarts within a minute" soon 80 moved "$p"
   is "and works again" screen wait "The server works" 30
 
@@ -249,7 +249,7 @@ part_server() {
   is "another folder: it says what becomes of the projects" screen wait "New projects in" 15
   shot folder-asks
   is "and nothing has changed yet" eval "into '$HG folder' | grep -qx '~/Dev'"
-  screen click "Change#1" 5
+  screen click "Change@Cancel" 5
   is "changed" screen wait "Go to ~/Projects" 15
   into "$HG projects" > "$RUN/projects"
   is "all the projects are on the list" eval 'grep -q "demo (~/Dev/demo)" "$RUN/projects" && grep -q "^- shop" "$RUN/projects" && grep -q "^- old" "$RUN/projects"'
@@ -271,16 +271,16 @@ part_server() {
   soon 70 eval '[ $(into "ps -o etime= -p $(server_pid)" | tr -d " :" | sed "s/^0*//") -gt 100 ]' # over a minute old, or it's "starting"
   p=$(server_pid); into "kill -STOP $p"
   is "hung: it says so" screen wait "The server doesn't answer" 30
-  shot hangs; screen click "Restart" 5
+  shot hangs; screen click "Restart@The server doesn't answer" 5
   is "Restart ends it and starts another" soon 60 moved "$p"
   is "that works" screen wait "The server works" 30
   into 'launchctl bootout gui/$(id -u)/ai.semenov.hegemon'
   is "stopped: it says so" screen wait "The server is stopped" 30
-  shot stopped; screen click "Start" 5
+  shot stopped; screen click "Start@The server is stopped" 5
   is "Start starts it" soon 30 eval '[ -n "$(server_pid)" ]'
   is "it works" screen wait "The server works" 30
 
-  latest 9.0.2; app_quits; app_opens; screen wait "demo" 30 >/dev/null; settings_end
+  latest 9.0.2; app_quits; app_opens; screen wait "All projects" 30 >/dev/null; settings_end
   is "a newer version is out" screen wait "9.0.2 is out" 30
   shot update; screen click "Update" 5
   is "Update puts it there, and the server goes over at once" soon 60 runs 9.0.2
