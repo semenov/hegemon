@@ -27,7 +27,14 @@ func focusSetup(t *testing.T) (sent string) {
 	t.Cleanup(func() {
 		for _, c := range append(allChats(), openRooms()...) {
 			c.mu.Lock()
-			c.deleted = true // a step still under way starts nothing
+			c.deleted = true // a step that comes from now on starts nothing
+			c.mu.Unlock()
+		}
+		serving.Lock() // one under way (`go autoStep`) ends first: it reads cfg, and may still start a Claude
+		defer serving.Unlock()
+		for _, c := range append(allChats(), openRooms()...) {
+			c.mu.Lock()
+			c.deleted = true // a room it has just made
 			c.down = true    // its Claude's end, which comes during the next test, does nothing either
 			if c.proc != nil {
 				c.proc.stop()

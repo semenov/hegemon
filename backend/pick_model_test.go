@@ -227,8 +227,13 @@ func TestModelOfRunningTask(t *testing.T) {
 	r.c.mu.Lock()
 	key := r.c.todos[0].Key
 	r.c.mu.Unlock()
-	r.c.autoMu.Lock() // nor by the queue
-	defer r.c.autoMu.Unlock()
+	r.c.autoMu.Lock() // nor by the queue: the step the change leaves behind (`go autoStep`) waits here
+	defer func() {
+		r.c.mu.Lock()
+		r.c.deleted = true // and then finds nothing to do; else it started the real Codex, whose limits came into the next test
+		r.c.mu.Unlock()
+		r.c.autoMu.Unlock()
+	}()
 	out, err := r.c.chatCommand(localRequest{Cmd: "task", To: "model", Key: key, Model: "astra", Effort: "low"})
 	if m := r.meta(room); err != nil || !strings.Contains(out, "GPT-6.3 Astra · Low, Codex. Tell the user: its limit is used up") || !strings.Contains(out, "It's being done") ||
 		m.Model != "cx:gpt-6.3-astra" || m.Effort != "low" || !strings.Contains(m.Handoff, "Half of it") {
