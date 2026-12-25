@@ -79,14 +79,13 @@ builds() { # what's needed from outside: there's no Xcode there
   local pids= p
   mkdir -p "$W"
   (cd "$root/backend" && go test -c -o "$W/client.test" .) & pids="$pids $!"
+  (cd "$root/ios" && xcodegen generate) >/dev/null || die "xcodegen makes no project" # each time: main may have brought files
   if [[ " $* " =~ " app " || " $* " =~ " other " ]]; then
-    [ -d "$root/ios/Hegemon.xcodeproj" ] || (cd "$root/ios" && xcodegen generate) >/dev/null
     (cd "$root/ios" && xcodebuild -scheme Hegemon -configuration Debug -destination 'platform=macOS,variant=Mac Catalyst' -derivedDataPath build/mac -allowProvisioningUpdates build) \
       > "$W/build-mac.log" 2>&1 & pids="$pids $!"
   fi
   if [[ " $* " =~ " terminal " || " $* " =~ " other " ]]; then
     SIM=$("$root/tools/sim.sh")
-    [ -d "$root/ios/Hegemon.xcodeproj" ] || (cd "$root/ios" && xcodegen generate) >/dev/null
     (cd "$root/ios" && xcodebuild build-for-testing -scheme Hegemon -configuration Debug -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath build/sim) \
       > "$W/build-sim.log" 2>&1 & pids="$pids $!"
   fi
