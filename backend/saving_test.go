@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"reflect"
@@ -669,7 +670,20 @@ func TestCopyBeforeTails(t *testing.T) {
 }
 
 // The disk takes half a line and no more, as when it fills up: the half is taken back, and what was saved stays readable.
+// In a process of its own: the limit is a whole process's, and `go test` has it keep a log of the files opened, whose write failed now and
+// then ("can't write testlog.txt: file too large"), and with it the whole run after every test had passed.
 func TestSaveHalfWritten(t *testing.T) {
+	if os.Getenv("TOWER_TEST_HALF") == "" {
+		if realStateDir == "" {
+			t.Skip("empties the state folder: run it without TOWER_STATE")
+		}
+		cmd := exec.Command(os.Args[0], "-test.run=^TestSaveHalfWritten$", "-test.v")
+		cmd.Env = append(os.Environ(), "TOWER_TEST_HALF=1")
+		if out, err := cmd.CombinedOutput(); err != nil || !strings.Contains(string(out), "--- PASS: TestSaveHalfWritten") {
+			t.Fatalf("%v\n%s", err, out)
+		}
+		return
+	}
 	emptyState(t)
 	c := testChat(t, "11111111-0000-4000-8000-00000000000e")
 	say(t, c, "one")

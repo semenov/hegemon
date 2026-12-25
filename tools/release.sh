@@ -1,6 +1,6 @@
 #!/bin/sh
 # A release of the server, for others' computers (docs/release.md): builds it for Macs and Linux, signs, has Apple check it,
-# and publishes. From main, committed and pushed.
+# and publishes. From main, committed and pushed, once the check on GitHub has passed on that very commit.
 #   tools/release.sh <version>            only builds, into dist/<version>, and says what's missing
 #   tools/release.sh <version> --publish  also publishes to GitHub Releases: only with the user's yes
 # For a trial: RELEASE_KEY (another key's file), OUT (another folder).
@@ -21,6 +21,14 @@ if [ -n "$publish" ]; then
   [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || stop "HEAD isn't origin/main: publish what's in main and pushed"
   last=$(gh release list -R semenov/hegemon --limit 1 --json tagName -q '.[].tagName')
   [ -z "$last" ] || [ "$(printf '%s\nv%s\n' "$last" "$version" | sort -V | tail -1)" = "v$version" ] && [ "$last" != "v$version" ] || stop "$last is out already"
+  # The latest check of this very commit; one that failed and passed when run again counts as passed.
+  check=$(gh run list -R semenov/hegemon --workflow check.yml --commit "$(git rev-parse HEAD)" --limit 1 --json status,conclusion,url -q '.[] | "\(.status) \(.conclusion) \(.url)"') || stop "GitHub doesn't say whether the check has passed"
+  case "$check" in
+    "completed success "*) echo "the check has passed: ${check##* }" ;;
+    "") stop "no check of $commit yet: gh workflow run check.yml -R semenov/hegemon --ref main, some 5 to 20 minutes, then again" ;;
+    completed*) stop "the check of $commit hasn't passed: ${check##* }" ;;
+    *) stop "the check of $commit is still going: ${check##* }" ;;
+  esac
 fi
 
 [ -f "$key" ] || stop "no key $key (cd tools/release && go run . key <file> makes one; it has to be the one in backend/release.go)"

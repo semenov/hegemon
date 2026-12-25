@@ -236,11 +236,15 @@ server with `compact_at` 20000 and a real chat on Haiku that has just asked some
 
 ## GitHub
 
-`.github/workflows/check.yml` runs at each push to main (and for a pull request, or by hand: `gh workflow run check`): `go vet` and `go test -race` of the server and the relay on Linux and macOS, and the app's Release build for the
-simulator. `gh run list`, `gh run view <id> --log-failed`. GitHub's standard machines are free for a public repository (their billing page, Dec 25): never a `-large` or `-xlarge` one, which cost money there too. No secrets are in it, and
-none are needed: `ios/Local.xcconfig` is made from the example, nothing is signed. The app wants Xcode 27: the machine is `xcode-27`, `macos-latest` still has 26. The actions are named by commit, not by tag.
-**Don't wait for it** (the user, Dec 25): a task whose tests passed here, and which is merged and pushed, reports at once, so that the line to merge isn't held. If the check's end is known by then, it goes into the report; if a check failed, that's a task of
-its own. "Not acquired by Runner" or a job cancelled after 15 minutes isn't a failure of ours: GitHub had no free Mac (twice in the first three runs), `gh run rerun <id> --failed` when convenient.
+`.github/workflows/check.yml`: `go vet` and `go test -race` of the server and the relay on Linux, and the app's Release build for the simulator. **Nothing starts it by itself**, only by hand: `gh workflow run check.yml --ref main`, then
+`gh run list`, `gh run watch <id>`, `gh run view <id> --log-failed`. **It's for a release only**: `tools/release.sh --publish` wants it passed on the very commit (`docs/release.md`). The user, Dec 25: "why on earth do we need tests on GitHub now, if they
+hold us up?" So a task doesn't start it or wait for it, unless it's about the check itself or a release: the tests here are enough. Till then it ran at each push, on macOS too; that went (a Mac there takes 5 to 15 minutes to be found, and the tests run on this one anyway).
+
+GitHub's standard machines are free for a public repository (their billing page, Dec 25): never a `-large` or `-xlarge` one, which cost money there too. No secrets are in it, and none are needed: `ios/Local.xcconfig` is made from the example,
+nothing is signed. The app wants Xcode 27: the machine is `xcode-27`, `macos-latest` still has 26. The actions are named by commit, not by tag.
+"Not acquired by Runner" or a job cancelled after 15 minutes isn't a failure of ours: GitHub had no free Mac, `gh run rerun <id> --failed`.
+All tests PASS and still FAIL at the end, "can't write testlog.txt: file too large" (Dec 25): a test had set a limit on the whole process, under which `go test`'s own log fell now and then. What changes the process (limits, signals) goes
+into a child, as in `TestSaveHalfWritten`. Timers of the server's that outlive their test are put off in `TestMain` (`balanceAfter`, `agLimitsAfter`).
 
 ## Linux
 
