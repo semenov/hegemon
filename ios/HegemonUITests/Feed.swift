@@ -65,4 +65,15 @@ final class Feed: XCTestCase {
         XCTAssertTrue(line.exists, "nothing marked")
         shot("seen")
     }
+
+    /// Something happens while the feed is open: a task with the text TOWER_LIVE is added elsewhere in the next minute (another
+    /// simulator with `-openChat <id> -demoTasks "<text>"`), and comes in on top by itself.
+    func testLive() throws {
+        let text = try XCTUnwrap(ProcessInfo.processInfo.environment["TOWER_LIVE"])
+        open()
+        let row = rows("added").matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 60), "it didn't come")
+        XCTAssertTrue(row.isHittable)
+        shot("live")
+    }
 }
