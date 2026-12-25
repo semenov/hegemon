@@ -309,16 +309,24 @@ actor RelayConnection {
         lastHeard = .now
         let plain = sendKey == nil ? nil : try? open(frame)
         let obj = plain.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+        if let obj, obj["id"] == nil, obj["t"] as? String == "error", let why = obj["error"] as? String { // sealed: the Mac's own word
+            Log.add("the Mac closed the connection: \(why)")
+            s.close()
+            reset(Self.refusal(why))
+            return
+        }
         if let plain, let obj, obj["id"] == nil, obj["t"] != nil {
             eventSink.yield(.push(plain))
             return
         }
         guard let obj, let id = obj["id"] as? Int else {
-            // Not a response: an error the Mac sent before closing ("not paired").
+            // Not a response, and not sealed: an error before closing, which the relay could have written too. So it's no more than a lost
+            // connection; if this device was taken off the list, the Mac says so at the next handshake.
             if let obj = try? JSONSerialization.jsonObject(with: frame) as? [String: Any],
                let why = obj["error"] as? String {
-                Log.add("the Mac closed the connection: \(why)")
-                reset(Self.refusal(why))
+                Log.add("the connection is being closed: \(why.prefix(200))")
+                s.close()
+                reset(RelayError.connectionLost)
             }
             return
         }

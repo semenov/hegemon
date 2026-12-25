@@ -289,6 +289,9 @@ The user asked for them on Dec 24. Who does a task when nobody is named is in "W
   It isn't counted in the limits. A refusal is a card in the task's session with its reason; after three in a row Codex ends the turn, which
   is an error for us. Its policy is OpenAI's, we don't replace it. The caches of the build tools are writable (`cxCaches`).
 - **"Changes no files"** is a permission profile of ours, `hegemon-read`: reads all, writes only tmp, caches, secrets and mail; asks for nothing.
+  Everything else works under `hegemon-work` since Dec 25 (`cxAccess`), `:workspace` with the same additions: "workspace-write" can't close a file for reading, and the computer's keys had to be (`docs/devices.md`, What agents can't get). To try a profile without a model:
+  `codex sandbox -P <name> -- <command>` with `[permissions.<name>]` in a scratch `CODEX_HOME`. The profile is named by the config's `default_permissions`: named by `thread/start`'s `permissions`,
+  Codex 0.180.0 failed its first requests, the reviewer's too ("failed to load workspace requirements"); several threads at once lost whole turns.
 - **Limits are each engine's own** (`limitOf`): one used up holds only its tasks, and one that waits for it gives its place to the other's (`givesWay`),
   with its uncommitted work left in the folder. Signed out, a Codex task fails at once with what to run, and the queue goes on.
 - The queue runs in a project whose chat is on Codex.

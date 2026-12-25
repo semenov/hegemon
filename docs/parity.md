@@ -113,6 +113,8 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
     `hegemon task show`, and the server locked itself up for good (fixed, `TestLinksSite`); Antigravity's review stopped `hegemon task step … && hegemon task ask …` in a task that changes nothing, where its sandbox can't be used: a chain of only our
     task commands is let through now, as one alone was (`ownCommand`, OpenCode's gate too). A failure in the middle, a circle and the limits: only by unit tests with a stand-in.
 19. hgm-ny2tvd, Dec 25: `docs/engines.md`, "Who does a task". Probes `who-*` of `TestSwitchLive`, one short talk each on Haiku, GPT-6 Luna, DeepSeek V4.1 Flash and Gemini Helium; the names and refusals by unit tests (`pick_model_test.go`).
+20. hgm-jbhfj2, Dec 25: `docs/devices.md`, "What agents can't get". Probe `readonly` on Haiku, GPT-6 Luna, DeepSeek V4.1 Flash on Go and Gemini Helium after the keys were closed; `task`, `card`, `attach` on Luna under the new profile, `task` on Helium.
+   `task`'s "done by the same agent" says NO on Luna before the change too.
 
 Besides: **Google keeps Antigravity's conversations** (`docs/engines.md`), and since Planning and moving work are on for it too, `hegemon projects` there tells Google the names and descriptions of the user's projects.
 

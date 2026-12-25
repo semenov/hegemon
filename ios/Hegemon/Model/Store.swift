@@ -566,7 +566,9 @@ final class AppStore {
 
     // MARK: Pairing
 
-    func pair(_ link: PairLink) async throws {
+    /// `asked`: the user has said yes to this very link, with another key or server and all.
+    func pair(_ link: PairLink, asked: Bool = false) async throws {
+        if !asked, link.differs, !(await LinkOpened.sure(link)) { throw CancellationError() }
         #if targetEnvironment(macCatalyst)
         // UIDevice says "iPad" here; the host name is the Mac's ("Vlads-MacBook-Pro.local"). Not ProcessInfo's hostName: it asks the
         // network, and the window stood still for half a minute.
@@ -984,7 +986,7 @@ final class ChatModel: Identifiable {
     }
 
     /// A picture an answer shows (`![alt](src)`): a file on the Mac, which keeps a copy beside the
-    /// chat, or a web address, loaded by the phone itself.
+    /// chat, or a web address, loaded by the phone itself once the user has tapped it (WebPicture).
     func answerPicture(item: String, src: String) async throws -> UIImage {
         try await picture("\(item)#\(src)", src: src, from: "/api/chats/\(id)/picture?item=\(Self.query(item))&src=\(Self.query(src))")
     }
@@ -997,8 +999,10 @@ final class ChatModel: Identifiable {
     private func picture(_ key: String, src: String, from path: String) async throws -> UIImage {
         if let img = fullImages[key] { return img }
         let bytes: Data
-        if src.hasPrefix("https://") || src.hasPrefix("http://"), let url = URL(string: src) {
-            bytes = try await URLSession.shared.data(from: url).0
+        if let web = WebPicture(src) {
+            let img = try await web.load()
+            fullImages[key] = img
+            return img
         } else {
             guard let store else { throw AppStore.StoreError.server(tr("Not connected", "Нет соединения")) }
             let data = try await store.call("GET", path, timeout: 40)

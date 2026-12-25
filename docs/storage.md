@@ -49,6 +49,7 @@ The server doesn't restart onto a new version while a chat isn't saved. A chat t
 always stays; none is made when the disk has under 1 GB left. Each file is gzipped by itself; one that didn't change is a hard link to the day before's. On Dec 25: 47 MB for the first, 3 s. Folders 0700, files 0600.
 
 - **Not in it**: secrets (deleted ones must be gone), pictures and files sent (some 450 MB), dictations. A disk that dies takes the copies with it: another disk or a cloud is the user's to decide, and they don't want the chats on our server.
+- Agents' sandboxes don't see the copies: the keys are in them (`keyFiles`, `docs/devices.md`, What agents can't get). A new place for copies goes there too.
 - A device that's removed is taken out of the copies too, or restoring would let it in again.
 
 **To restore**, in Terminal, not in a chat (it stops the server and starts it again):

@@ -48,7 +48,7 @@ HEIC, TIFF, BMP and what's over 2.5 MB become JPEG in our program itself, nothin
 
 ## Bubblewrap: tasks that change nothing
 
-With bubblewrap such a task runs beside the others, the project's folder and the copies mounted read-only for it, the rest of the system as it is. Without it they take turns, as before; `install` and the log say why. It's tried once at the server's start: after installing it, wait for the next restart (or
+With bubblewrap such a task runs beside the others, the project's folder and the copies mounted read-only for it, the rest of the system as it is, but for the computer's keys: the state folder is an empty one there with all but those mounted back (`docs/devices.md`, What agents can't get). Without it they take turns, as before; `install` and the log say why. It's tried once at the server's start: after installing it, wait for the next restart (or
 `systemctl --user restart hegemon`, which cuts off what's at work and goes on with it).
 
 - `sudo apt install bubblewrap` is enough on Debian and others. **Ubuntu since 24.04** forbids programs their own namespaces ("setting up uid map: Permission denied"). To allow it to bubblewrap alone:

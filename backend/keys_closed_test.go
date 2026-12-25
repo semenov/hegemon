@@ -88,6 +88,10 @@ func TestGuardKeys(t *testing.T) {
 	os.MkdirAll(filepath.Join(stateDir, "files"), 0o700)
 	os.WriteFile(filepath.Join(stateDir, "files", "a"), []byte("a file"), 0o600)
 	os.MkdirAll(secretsDir(), 0o700)
+	for _, d := range []string{backupsDir(), damagedDir(), filepath.Join(stateDir, "before-restore-1")} {
+		os.MkdirAll(filepath.Join(d, "x"), 0o700)
+		os.WriteFile(filepath.Join(d, "x", "identity.json"), []byte("key"), 0o600)
+	}
 	try := func(script string) (string, error) {
 		bin, args, err := guarded(dir, "/bin/sh", []string{"-c", script, "sh", stateDir})
 		if err != nil {
@@ -98,7 +102,7 @@ func TestGuardKeys(t *testing.T) {
 		out, err := cmd.Output()
 		return string(out), err
 	}
-	for _, bad := range []string{`cat "$1/identity.json"`, `cat "$1/devices.json"`, `ln "$1/identity.json" "$1/files/b" && cat "$1/files/b"`} {
+	for _, bad := range []string{`cat "$1/identity.json"`, `cat "$1/devices.json"`, `cat "$1"/backups/x/*`, `cat "$1"/damaged/x/*`, `cat "$1"/before-restore-1/x/*`, `ln "$1/identity.json" "$1/files/b" && cat "$1/files/b"`} {
 		if out, err := try(bad); err == nil {
 			t.Errorf("went through: %s: %s", bad, out)
 		}

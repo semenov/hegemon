@@ -760,7 +760,8 @@ extension EnvironmentValues {
 }
 
 /// A picture in an answer: loaded from the Mac, as wide as the text (at most 360 tall), tap
-/// to see it full screen.
+/// to see it full screen. One from the internet waits for a tap and says where it's from: its address alone, asked for, can carry out
+/// what an agent has read, past the computer's sandboxes (the audit, Dec 25).
 struct AnswerPicture: View {
     let alt: String
     let src: String
@@ -769,7 +770,14 @@ struct AnswerPicture: View {
     @State private var failure: String?
     @State private var viewing = false
     @State private var page = 0
+    /// From the internet, and not tapped yet.
+    @State private var web: Bool
     @Namespace private var ns
+
+    init(alt: String, src: String) {
+        (self.alt, self.src) = (alt, src)
+        _web = State(initialValue: WebPicture(src).map { !$0.allowed } ?? false)
+    }
 
     private static let corner = RoundedRectangle(cornerRadius: 14, style: .continuous)
 
@@ -795,7 +803,9 @@ struct AnswerPicture: View {
                 .accessibilityIdentifier("answer.picture")
             } else {
                 HStack(spacing: 10) {
-                    if failure == nil {
+                    if web, failure == nil {
+                        Image(systemName: "arrow.down.circle").font(.ui(19)).foregroundStyle(Theme.accent)
+                    } else if failure == nil {
                         ProgressView().tint(Theme.muted)
                     } else {
                         Image(systemName: "photo.badge.exclamationmark").font(.ui(17)).foregroundStyle(Theme.muted)
@@ -805,19 +815,38 @@ struct AnswerPicture: View {
                             .font(.ui(14, .medium)).foregroundStyle(Theme.text).lineLimit(1).truncationMode(.middle)
                         if let failure {
                             Text(failure).font(.ui(12)).foregroundStyle(Theme.muted).lineLimit(2)
+                        } else if web {
+                            Text(tr("Picture from the internet. Tap to load", "Картинка из интернета. Нажмите, чтобы загрузить"))
+                                .font(.ui(12)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+                        }
+                        if let host = WebPicture(src)?.host { // its end says whose it is
+                            Text(host).font(.code(12)).foregroundStyle(Theme.muted).lineLimit(1).truncationMode(.head)
                         }
                     }
                 }
                 .padding(.horizontal, 14)
+                .padding(.vertical, 10)
                 .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
                 .background(Theme.surface, in: Self.corner)
-                .onTapGesture { if failure != nil { Task { await fetch() } } }
+                .contentShape(Self.corner)
+                .onTapGesture {
+                    guard web || failure != nil else { return }
+                    WebPicture(src)?.allow()
+                    web = false
+                    Task { await fetch() }
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(web ? .isButton : [])
+                .accessibilityIdentifier(web ? "answer.web" : "answer.loading")
             }
             if !alt.isEmpty, image != nil {
                 Text(alt).font(.ui(13)).foregroundStyle(Theme.muted)
             }
         }
-        .task(id: src) { await fetch() }
+        .task(id: src) {
+            web = WebPicture(src).map { !$0.allowed } ?? false
+            if !web { await fetch() }
+        }
     }
 
     private func fetch() async {

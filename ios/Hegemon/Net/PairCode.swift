@@ -93,7 +93,7 @@ struct PairCode: Equatable, Sendable {
         case 429: throw RelayConnection.RelayError.refused(tr("Too many tries. Wait a minute.", "Слишком много попыток. Подождите минуту."))
         default: throw Self.wrong
         }
-        guard let mac = (try? JSONSerialization.jsonObject(with: data) as? [String: String])?["mac"], mac.count == 32,
+        guard let mac = (try? JSONSerialization.jsonObject(with: data) as? [String: String])?["mac"], PairLink.isID(mac),
               let url = URL(string: base + "/v1/phone?id=" + mac) else { throw Self.wrong }
 
         let socket = URLSessionSocket(url: url)

@@ -290,7 +290,7 @@ struct PairView: View {
                 if first { FirstLaunch.shared.tied() } else { dismiss() }
             } catch {
                 if first { FirstLaunch.shared.going = false }
-                self.error = error.localizedDescription
+                if !(error is CancellationError) { self.error = error.localizedDescription } // they said no themselves (LinkOpened.sure)
             }
             connecting = nil
         }

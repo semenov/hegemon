@@ -103,7 +103,7 @@ struct PairLink: Sendable, Equatable {
             return nil
         }
         let q = Dictionary((c.queryItems ?? []).map { ($0.name, $0.value ?? "") }, uniquingKeysWith: { a, _ in a })
-        guard let relay = q["relay"], !relay.isEmpty, let mac = q["mac"], mac.count == 32,
+        guard let relay = Self.address(q["relay"] ?? ""), let mac = q["mac"], Self.isID(mac),
               let key = Data(base64URL: q["key"] ?? ""), key.count == 32,
               let secret = Data(base64URL: q["secret"] ?? ""), !secret.isEmpty else { return nil }
         self.relay = relay
@@ -111,9 +111,36 @@ struct PairLink: Sendable, Equatable {
         macKey = key
         self.secret = secret
         // Go's url.Values encodes spaces as "+" (a literal "+" would be %2B).
-        let n = (q["name"] ?? "").replacingOccurrences(of: "+", with: " ")
-        name = n.isEmpty ? "Mac" : n
+        let n = (q["name"] ?? "").replacingOccurrences(of: "+", with: " ").split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        name = n.isEmpty ? "Mac" : String(n.prefix(60))
     }
+
+    /// The relay's address in one form, nil if it isn't one: encrypted, a server and nothing more. A debug build takes a scratch one on this very device too.
+    static func address(_ string: String) -> String? {
+        guard let c = URLComponents(string: string), let scheme = c.scheme?.lowercased(), let host = c.host?.lowercased(), !host.isEmpty,
+              c.user == nil, c.password == nil, c.query == nil, c.fragment == nil, ["", "/"].contains(c.path) else { return nil }
+        var fine = scheme == "wss"
+        #if DEBUG
+        fine = fine || scheme == "ws" && ["127.0.0.1", "localhost"].contains(host)
+        #endif
+        guard fine else { return nil }
+        let a = "\(scheme)://\(host)" + (c.port.map { ":\($0)" } ?? "")
+        return Macs.oldRelays.contains(a) ? Macs.relay : a
+    }
+
+    /// A computer's ID: 32 hex digits.
+    static func isID(_ s: String) -> Bool { s.utf8.count == 32 && s.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) } }
+
+    /// The computer with this ID the device is tied to already.
+    var known: PairedMac? { Macs.all.first { $0.id == macID } }
+
+    /// It names that computer, but with another key or server. A computer's ID comes from its keys, which are made together, so another key
+    /// under the same ID is hardly ever the same computer; another server may be, if it was moved.
+    var differs: Bool { known.map { $0.macKey != macKey || Self.address($0.relay ?? "") != relay } ?? false }
+
+    /// It goes through a server that isn't ours.
+    var elsewhere: Bool { relay != Self.address(Macs.newRelay) }
+    var host: String { URLComponents(string: relay)?.host ?? relay }
 }
 
 extension Data {

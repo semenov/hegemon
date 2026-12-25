@@ -147,6 +147,8 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
   move under the finger; the levels take their room from the list, which then scrolls the picked row back into view. Over five levels the font is smaller (`Segments`). Only the levels the model has are shown; none, no row. Level names stay English, as in the agents.
   The card "Who does it" (Dec 25, hgm-e5mkqf; with the level in it the note was squeezed into four short lines, "crooked", the user): the title and the model on one line, the note under them over the whole width, a line or two.
   A name too long for that line stands whole under the title (`ViewThatFits`), as the model does in the settings; never cut, never beside a note. `TaskEngine/testLooks`, `tools/stage-doer.py`.
+- **A picture from the internet in an answer waits for a tap** (hgm-jbhfj2, Dec 25): a card with its site's name, cut at the start, as the end says whose it is. The phone used to fetch it by itself, and an address can carry out what an agent
+  has read, past all sandboxes. `Net/WebPicture.swift`: 20 MB and 100 megapixels at most, no cookies, unpacked to 4096 px; a tapped one comes by itself until the app is closed. The computer's own pictures show at once.
 - The picture viewer (`ImageViewer`) closes with a swipe down or up. Down is the system's zoom
   transition's own gesture; it has none for up, so `ZoomView.lift` is ours (the user asked,
   Dec 20): the picture follows the finger, and past 120 pt or with a flick `dismiss()` takes it

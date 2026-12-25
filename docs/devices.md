@@ -43,8 +43,37 @@ don't simplify it to that. Go and Swift are kept together by one vector (`code_t
 - A removed device loses its connection at once, also when it was removed by the command (`dropGone`). Before, what it had subscribed to went on coming.
 - "Forget" in the app takes the device off the computer's list too: the request goes before the connection is dropped (it used to be cut off by that).
 - `identity.lock` (flock): the command and the server write the same files.
-- **On the computer itself** the Mac app ties itself, without a code (`Net/ThisMac.swift`, the server's `local.sock`, open to this user only). After "Forget" it doesn't, until asked (`forgotThisMac`).
+- **On the computer itself** the Mac app ties itself, without a code (`Net/ThisMac.swift`, the server's `local.sock`, which gives a link to the app alone, below). After "Forget" it doesn't, until asked (`forgotThisMac`).
 - A `hegemon://` link opened while a computer is connected asks before switching.
+
+## What agents can't get (hgm-jbhfj2, Dec 25)
+
+Being tied to the computer means reading every chat and giving every agent work, from anywhere and for good. An audit found that any agent could get that: `{"cmd":"pair"}` on `local.sock` or by the mail folder gave a link,
+a read-only task's agent included. `backend/keys_closed.go`; what's closed now:
+
+- **The socket gives a link only to our Mac app** (`askedByApp`, `isApp`, platform_darwin.go): the process at the other end is the one launchd started as `application.ai.semenov.hegemon…`, and it's signed as the app by our team. Both, because by the signature alone a program could
+  connect, leave the connection to its child and turn into the app by `exec`. On Linux, where there's no app, nobody gets one. By mail nobody does. A refusal is in the server's log: "no link given". A scratch server (`TOWER_STATE`) gives it to anybody; `TOWER_CHECK_PEER=1` makes it strict too.
+  An app under another bundle id or team gets none from the real server: change `appID`, `appTeam` with them.
+- **The key files** (`keyFiles`: `identity.json`, `pairing.json`, `devices.json`, the Mac app's keys, which are a device's, and the folders with copies of them: `backups`, `damaged`, `before-restore-*`) are closed for reading and writing in the sandboxes: Codex's, chats and tasks (`cxAccess`), and ours, for the tasks that change nothing of Claude, OpenCode and Antigravity (`guarded`). Reading mattered most:
+  Codex reads the whole disk with the network open, so it could have sent `identity.json` away, and with that one passes for this computer. A new file of that kind goes into `keyFiles`.
+- **`hegemon pair` in an agent's session** (`HEGEMON_CHAT` is set) refuses and says where the user gets a code. For a scratch server it works.
+- **An answer by mail stays in the mail folder** (`mailbox`, by `os.Root`): the agent can write there too, and a link put under the answer's name led our write out of its sandbox, to any file of the user's. In Linux's shared /tmp the folder is taken only if it's this user's own, else another with a random name.
+
+What's **not** closed, and can't be by such means:
+
+- **Claude and OpenCode in chats and in tasks that change files have no sandbox.** They run as the user: they can read the keys, add a device to `devices.json`, unset `HEGEMON_CHAT`. What stands there is the check of each command (Claude's auto mode, our gate, whose prompt names this), a model's judgement. The same for a command of Codex's or Antigravity's that the reviewer lets out of the sandbox.
+- An agent in a sandbox can have another do something: `hegemon task add` and `handoff` are open to it, on purpose, and the user sees them.
+- A sandboxed task's command that runs while the user makes a code: on Linux Codex's sandbox covers `pairing.json` as it was when the command began. `identity.json` stays covered, it isn't written anew.
+- Claude's sandbox for everything was not taken: a sandbox can't start inside another, so xcodebuild, swift build and browsers would fail.
+
+## Links and errors that anybody can write (hgm-jbhfj2, Dec 25)
+
+- `PairLink` (`Net/Macs.swift`) takes `wss://<server>` with nothing after it and an ID of 32 hex digits; `ws://` only to this very device, in a debug build. The camera's code and the digits go as before, with no more questions.
+- A link that was opened asks when it goes through a server that isn't Hegemon's own, at the first launch too, and names that server. The first launch through our own server doesn't ask: that's the phone's camera on the QR code.
+- **A computer this device knows, with another key or server** (`differs`): always asked about, by whatever way it came, also for one this device was taken off (`LinkOpened.ask`; `AppStore.pair` itself asks, so no way around it is left by chance). An ID is made from the computer's keys, so another key under the same ID is nearly always somebody else's computer.
+- **After the handshake only a sealed word counts.** Errors before closing were plain JSON, which the relay could write as well: "not paired" took the device off for the user. Now the computer says why sealed first, then plainly for older apps; the app takes the plain one for a lost connection
+  and connects again (`RelayConnection.deliver`). If the device was really taken off, the handshake says so. That answer is still plain, there are no keys yet: a hostile relay can show "no longer connected" there, but it can cut the connection anyway, nothing is deleted, and a new code brings it back.
+- `FromOutside` (UI) checks all of it, `docs/testing.md`.
 
 ## When there's no connection (hgm-pzmmwz, Dec 24)
 
@@ -54,7 +83,7 @@ don't simplify it to that. Go and Swift are kept together by one vector (`code_t
   until there's a connection; before, the badge jumped between "Offline" and "Connecting" with every try. Back from the background the 7 s start anew. "Taken off" shows at once.
 - A device taken off gets "Connect again" (`connectAgain`): `PairView` as a panel, about a new code only, over the list; nothing is forgotten until the new code works.
 - A `hegemon://` link's question and error are UIKit alerts (`LinkOpened`): the root view's own alert doesn't come up over an open panel. For the computer this device
-  was taken off it connects without asking.
+  was taken off it connects without asking, if the key and the server are the same.
 - Texts of `RelayError` say "the computer": they don't know which (a link may be another one's).
 
 ## Several computers (hgm-g6wtpm, begun Dec 24)

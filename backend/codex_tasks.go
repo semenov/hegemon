@@ -264,7 +264,9 @@ func (c *Chat) cxAccess(p, cfg map[string]any) {
 	}
 	cfg["permissions"] = map[string]any{name: map[string]any{
 		"extends": from, "filesystem": files, "network": map[string]any{"enabled": true}}} // the network as Claude has it (the user, Dec 24: first for tasks, then for chats too)
-	p["permissions"] = name
+	// Not by thread/start's own "permissions": Codex 0.180.0 then fails its first requests, the reviewer's too, with "failed to load
+	// workspace requirements: invalid input parameter", some of them past all its retries (seen Dec 25).
+	cfg["default_permissions"] = name
 }
 
 // cxRules is a task's rules for Codex: they're written for Claude Code, which a background command wakes.

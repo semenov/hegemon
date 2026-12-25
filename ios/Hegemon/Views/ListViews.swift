@@ -47,7 +47,9 @@ struct RootView: View {
         .preferredColorScheme(.dark)
         .onOpenURL { url in
             if let l = PairLink(url.absoluteString) {
-                if store.mac == nil { pairLink = l } else { LinkOpened.show(l, store) }
+                if store.mac != nil { LinkOpened.show(l, store) }
+                else if l.elsewhere { LinkOpened.show(l, store) { pairLink = l } }
+                else { pairLink = l } // the camera on the code at the first launch: nothing to ask
             }
         }
         .onChange(of: Push.shared.opened, initial: true) {
@@ -130,26 +132,46 @@ extension RootView {
 
 /// A `hegemon://` link opened while the app has a computer already: asked about first, unless it's the one this device was taken
 /// off. By UIKit, over whatever is on the screen: the root view's own alert doesn't come up over an open panel.
+/// Any page or message can hold such a link, so one that isn't quite what this device knows says what's different.
 @MainActor
 enum LinkOpened {
-    static func show(_ l: PairLink, _ store: AppStore) {
-        let same = l.macID == store.mac?.id
-        if same, store.connection == .offline(.removed) { return connect(l, store) }
-        let a = UIAlertController(title: tr("Connect to \(l.name)?", "Подключиться к \(l.name)?"),
-                                  message: same ? tr("This device is connected to it already.", "Это устройство уже к нему подключено.")
-                                      : tr("The app will go over to its chats. \(store.mac?.name ?? "") stays connected: tap the computer's name on the main screen to go back.",
-                                           "Приложение перейдёт к его чатам. \(store.mac?.name ?? "") останется подключён: чтобы вернуться, нажмите на имя компьютера на главном экране."),
-                                  preferredStyle: .alert)
-        a.addAction(UIAlertAction(title: tr("Cancel", "Отмена"), style: .cancel))
-        a.addAction(UIAlertAction(title: tr("Connect", "Подключить"), style: .default) { _ in connect(l, store) })
-        present(a)
+    static func show(_ l: PairLink, _ store: AppStore, go: (() -> Void)? = nil) {
+        let same = l.macID == store.mac?.id, go = go ?? { connect(l, store) }
+        if l.differs { return ask(l, different: true) { if $0 { go() } } }
+        if same, store.connection == .offline(.removed) { return go() }
+        ask(l, different: false, about: store.mac.map { mac in
+            same ? tr("This device is connected to it already.", "Это устройство уже к нему подключено.")
+                : tr("The app will go over to its chats. \(mac.name) stays connected: tap the computer's name on the main screen to go back.",
+                     "Приложение перейдёт к его чатам. \(mac.name) останется подключён: чтобы вернуться, нажмите на имя компьютера на главном экране.")
+        }) { if $0 { go() } }
+    }
+
+    /// Asked about a code that was scanned or typed too: a known computer with another key or server.
+    static func sure(_ l: PairLink) async -> Bool {
+        await withCheckedContinuation { c in ask(l, different: true) { c.resume(returning: $0) } }
+    }
+
+    private static func ask(_ l: PairLink, different: Bool, about: String? = nil, then: @escaping (Bool) -> Void) {
+        var text = [about].compactMap { $0 }
+        if different, let was = l.known {
+            text = [was.macKey != l.macKey
+                ? tr("This link has another key than \(was.name) had when you connected it. It may lead to somebody else's computer.",
+                     "Ключ в этой ссылке не тот, что был у \(was.name) при подключении. Она может вести на чужой компьютер.")
+                : tr("\(was.name) was reached through another server until now.", "Раньше связь с \(was.name) шла через другой сервер.")]
+        }
+        if l.elsewhere { text.append(tr("The link goes through the server \(l.host), not Hegemon's own.", "Ссылка ведёт через сервер \(l.host), а не через сервер Hegemon.")) }
+        if different || l.elsewhere { text.append(tr("Connect only if you made this link yourself just now.", "Подключайтесь, только если вы сами только что получили эту ссылку.")) }
+        let a = UIAlertController(title: tr("Connect to \(l.name)?", "Подключиться к \(l.name)?"), message: text.joined(separator: "\n\n"), preferredStyle: .alert)
+        a.addAction(UIAlertAction(title: tr("Cancel", "Отмена"), style: .cancel) { _ in then(false) })
+        a.addAction(UIAlertAction(title: tr("Connect", "Подключить"), style: different ? .destructive : .default) { _ in then(true) })
+        present(a) { then(false) }
     }
 
     private static func connect(_ l: PairLink, _ store: AppStore) {
         let done = MacFiles.wait(tr("Connecting to \(l.name)…", "Подключаюсь к \(l.name)…"))
         Task {
             do {
-                try await store.pair(l)
+                try await store.pair(l, asked: true)
                 done()
             } catch {
                 done()
@@ -161,7 +183,7 @@ enum LinkOpened {
     }
 
     /// The link may be what started the app: there's no window at first.
-    private static func present(_ a: UIAlertController) {
+    private static func present(_ a: UIAlertController, failed: (() -> Void)? = nil) {
         Task {
             for _ in 0..<50 {
                 if let top = MacFiles.topController(), top.view.window != nil, !top.isBeingPresented, !top.isBeingDismissed {
@@ -169,6 +191,7 @@ enum LinkOpened {
                 }
                 try? await Task.sleep(for: .seconds(0.1))
             }
+            failed?()
         }
     }
 }
