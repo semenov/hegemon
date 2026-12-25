@@ -51,7 +51,7 @@ final class Connecting: XCTestCase {
         field.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap() // the end of what's typed
         sleep(1) // the keyboard is on its way: a key typed meanwhile is lost
         let key = app.keys["Delete"]
-        if key.exists { key.tap() } else { field.typeText(XCUIKeyboardKey.delete.rawValue) }
+        if key.exists, key.isHittable { key.tap() } else { field.typeText(XCUIKeyboardKey.delete.rawValue) }
         XCTAssertEqual((field.value as? String)?.filter { $0 != " " }, String(digits.dropLast()))
         field.typeText(String(digits.last!))
         sleep(1)

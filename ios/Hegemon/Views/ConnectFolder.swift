@@ -38,6 +38,7 @@ private struct ConnectFolderHere: ViewModifier {
                     if c.inside != nil || c.holds?.isEmpty == false { near = c } else { done(c) }
                 }
             }
+            .fileDialogDefaultDirectory(URL(fileURLWithPath: NSHomeDirectory()))
             .folderWork(work)
             .alert(tr("Connected", "Папка подключена"), isPresented: Binding(get: { near != nil }, set: { if !$0 { near = nil } }), presenting: near) { c in
                 Button("OK") { done(c) }
@@ -140,8 +141,14 @@ private struct GuardedPanel: View {
             .accessibilityIdentifier("guarded.cancel")
         }
         .padding(.horizontal, 24).padding(.top, 30).padding(.bottom, 10)
+        #if targetEnvironment(macCatalyst)
+        .padding(.bottom, 8)
+        .frame(width: 520).fixedSize(horizontal: false, vertical: true)
+        .presentationSizing(.fitted) // else a page's height, mostly empty
+        #else
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         .frame(maxHeight: .infinity, alignment: .top)
+        #endif
         .presentationDetents([.height(height)])
         .presentationDragIndicator(.visible)
         .presentationBackground(Theme.surface)

@@ -45,4 +45,6 @@ The user saw the drafts (`tools/places-drafts`, `draft.sh`) and took what was ad
 
 ## Tried
 
+In the virtual Mac (`docs/vm.md`), with real clicks: the whole first launch with folders of Claude's, one on the Desktop: macOS's question comes in hegemon's name, the app waits and goes on after Allow; the system's window from the home folder; one from Downloads, Don't Allow.
+To see it: `tools/vm.sh test --keep app`, then in the machine a `~/.claude.json` with `projects`, the state folder removed, and Install once more. The window's button stays "Open": Catalyst takes no other word.
 UI test `ConnectFolder` with `tools/stage-places.sh` (`docs/testing.md`); `places_test.go`; a scratch server with a `HOME` of made-up folders; live probe `place` (`docs/parity.md`).
