@@ -280,7 +280,9 @@ part_server() {
   is "Start starts it" soon 30 eval '[ -n "$(server_pid)" ]'
   is "it works" screen wait "The server works" 30
 
-  latest 9.0.2; screen key esc; sleep 1; app_quits; app_opens; screen wait "All projects" 30 >/dev/null; settings_end
+  latest 9.0.2; screen key cmd+q
+  is "Cmd-Q quits with the settings open" soon 10 into '! pgrep -qx Hegemon'
+  app_quits; app_opens; screen wait "All projects" 30 >/dev/null; settings_end
   is "a newer version is out" screen wait "9.0.2 is out" 30
   shot update; screen click "Update" 5
   is "Update puts it there, and the server goes over at once" soon 60 runs 9.0.2

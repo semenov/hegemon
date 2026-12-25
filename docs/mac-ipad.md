@@ -45,6 +45,12 @@ on the Mac what's checked is that things are there, in place and can be pressed.
 
 **Real clicks, typing, sheets and macOS's own windows** can be had in the virtual Mac without touching this one: `tools/vm.sh`, `docs/vm.md`.
 
+**Quitting with a panel open** (hgm-d9ge86, Dec 25): AppKit refuses it while a sheet is open, any of them: Cmd-Q did nothing, and
+a restart of the Mac stopped at "Hegemon interrupted restart". `MacWindow.sheetsLetQuit` clears `preventsApplicationTerminationWhenModal` on each
+sheet's window as it opens. Tried in the virtual Mac: the settings, a panel and a question over them, the folder window, a restart. So `onDisappear` doesn't come then:
+what a panel saves only there is lost by quitting (the model picked in `ModelSheet`). For a restart from ssh: `osascript -e 'tell application "loginwindow" to «event aevtrrst»'`,
+then `screen click "Restart @ Cancel"`; macOS asks first and waits a minute.
+
 ## Mac audit, Dec 23 (only point 1 fixed)
 
 The user asked for an analysis of how convenient the Mac app is, before any change to the interface. The list below

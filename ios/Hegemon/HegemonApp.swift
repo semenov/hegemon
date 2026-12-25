@@ -62,7 +62,31 @@ struct HegemonApp: App {
 #if targetEnvironment(macCatalyst)
 /// The Mac app is the phone app in a window, the chat list as a sidebar (WideSplit, the iPad's too).
 enum MacWindow {
+    /// AppKit refuses to quit while a sheet is open (Cmd-Q does nothing, a restart of the Mac is called off) unless the
+    /// sheet's window says otherwise. Ours lose at most a choice not yet confirmed (the model's), so all of them do. AppKit isn't there
+    /// for Catalyst, hence by name.
+    private static let sheetsLetQuit: Void = {
+        func allow(_ window: NSObject?) {
+            let key = "preventsApplicationTerminationWhenModal"
+            guard let window, window.responds(to: Selector((key))), window.value(forKey: key) as? Bool == true else { return }
+            window.setValue(false, forKey: key)
+        }
+        // The window a sheet opens over is told before the sheet is there. With the app behind others it doesn't become key.
+        NotificationCenter.default.addObserver(forName: Notification.Name("NSWindowWillBeginSheetNotification"), object: nil, queue: nil) { n in
+            guard let over = n.object as? NSObject else { return }
+            DispatchQueue.main.async {
+                guard over.responds(to: Selector(("sheets"))) else { return }
+                (over.value(forKey: "sheets") as? [NSObject])?.forEach(allow)
+            }
+        }
+        // Questions that are windows of their own.
+        NotificationCenter.default.addObserver(forName: Notification.Name("NSWindowDidBecomeKeyNotification"), object: nil, queue: nil) { n in
+            allow(n.object as? NSObject)
+        }
+    }()
+
     static func setUp() {
+        _ = sheetsLetQuit
         for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
             scene.sizeRestrictions?.minimumSize = CGSize(width: 760, height: 560)
             // Room for the list beside the chat (the window used to be a single column). Its
