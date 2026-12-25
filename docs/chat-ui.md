@@ -39,7 +39,9 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
   the agent named in the line, Antigravity's Claude too (Google's limit), so only the OpenRouter balance has a plate (`owner`): the line says OpenCode there.
   The place was our choice, of four drafts (`tools/chat-agent-drafts`): the agent beside the ring took the
   name's room, a strip under the bar and a line over the box took the chat's.
-  In the list an agent is named only where it isn't the one new projects start on (`ChatRow.agentTag`): in every row it was noise.
+  In the list the model is named ("Gemini Neon", not "Antigravity": the user, Dec 25), and only where its agent isn't the one new projects start on (`ChatRow.modelTag`): in every row it was noise,
+  and the user didn't take it for all. Without the level, for room (our choice). The project's name comes first: the model is cut, and gone where under 44 pt is left; counters and the time stay whole.
+  A model the list doesn't know leaves the agent's name (`Models.known`). VoiceOver says both, the hidden one too. `ListModels`, `tools/stage-list.py`.
   The model changes from the capsule too: the session panel's first row, Model, opens the composer's panel (`ModelSheet`);
   it's the only way to the model on the Mac (`docs/mac-ipad.md`, 2). `ChatAgent` (UI test) goes through it. A new simulator doesn't connect until its question about notifications is answered: run any UI test on it once.
 - The pill opens the session panel, `SessionSheet` (the user wanted it more serious than a

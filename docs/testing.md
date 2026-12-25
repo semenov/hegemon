@@ -166,6 +166,9 @@ finds your own shell, the kill fails, and two servers on one state answer "no su
 
 `TaskEngine/testLooks` ("Who does it" with short and long names, in every state) wants only `python3 tools/stage-doer.py $S`, the server started with `$S/bin` first in PATH and `TOWER_AGENTS=staged`; `TOWER_DOER=1`, `TOWER_SHOTS`, `TOWER_RU=1`.
 
+`ListModels` (the model in the list's rows) wants only `python3 tools/stage-list.py $S [<model new chats start on>]`, the server started as for `testLooks`; `TOWER_LIST=1` (`codex` with `cx:gpt-6-luna` as that model), `TOWER_SHOTS`, `TOWER_RU=1`. On the Mac: a copy with its own
+bundle id (`docs/mac-ipad.md`) opened with `-localSocket $S/state/local.sock -shot <png>` ties itself to the scratch server in seconds, never to the real one.
+
 `TaskScreen/testAttached` (`TOWER_CHAT`: hegemon's chat of `stage-tasks.py`) checks the paperclip on cards and that the IDs line up.
 
 `TaskScreen/testHistory` (long entries of a task's history): `python3 tools/stage-task-history.py $S` with the scratch server stopped, `TOWER_CHAT=dddddddd-1111-4222-8333-444444444444`.

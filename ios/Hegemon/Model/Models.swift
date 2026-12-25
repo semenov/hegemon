@@ -1040,6 +1040,17 @@ enum Models {
         return chosen.hasPrefix("claude-") ? parse(chosen) : chosen.capitalized
     }
 
+    /// The same, nil where there's only a raw id to show: the list hasn't come yet, or the model isn't in it.
+    static func known(_ meta: (model: String?, modelId: String?), list: [ModelInfo]) -> String? {
+        let id = meta.modelId ?? "", chosen = meta.model ?? ""
+        if Engine(chosen) == .claude {
+            return id.isEmpty && list.of(chosen) == nil && !chosen.hasPrefix("claude-") ? nil : label(meta, list: list)
+        }
+        let listed = id.isEmpty ? list.of(chosen) != nil : list.contains { $0.resolvedModel == id || $0.holds("ag:" + id) }
+        if listed { return label(meta, list: list) }
+        return list.of(chosen)?.displayName
+    }
+
     /// "Gemini Neon (High)" → "Gemini Neon", where there's no room for the level.
     static func withoutLevel(_ name: String) -> String {
         guard name.hasSuffix(")"), let i = name.range(of: " (", options: .backwards) else { return name }

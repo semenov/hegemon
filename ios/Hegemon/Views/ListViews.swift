@@ -937,9 +937,10 @@ struct ChatRow: View {
                         .font(.ui(16.5 * Self.k, .semibold))
                         .foregroundStyle(Theme.text)
                         .lineLimit(1)
+                        .layoutPriority(1) // what doesn't fit is taken from the model's name
                     if chat.isPlanning { Self.bulb }
                     if chat.pinned == true { Self.pin }
-                    agentTag
+                    modelTag
                     Spacer(minLength: 8)
                     if let n = chat.todos, n > 0 {
                         // Tasks put aside there (TaskList.swift).
@@ -948,6 +949,7 @@ struct ChatRow: View {
                             Text("\(n)")
                         }
                             .font(.ui(12.5 * Self.k, .medium).monospacedDigit())
+                            .fixedSize()
                             .foregroundStyle((chat.needYou ?? 0) > 0 ? Theme.attention : Theme.muted)
                             .accessibilityElement(children: .ignore)
                             .accessibilityLabel(tr(n == 1 ? "1 task" : "\(n) tasks", many(n, "задача", "задачи", "задач")) + ((chat.needYou ?? 0) > 0 ? tr(", needs you", ", ждёт вас") : ""))
@@ -959,10 +961,11 @@ struct ChatRow: View {
                             if n > 1 { Text("\(n)") }
                         }
                             .font(.ui(12.5 * Self.k, .medium).monospacedDigit())
+                            .fixedSize()
                             .foregroundStyle(Theme.accent.opacity(0.85))
                             .accessibilityLabel(tr("\(n) in the background", "\(n) в фоне"))
                     }
-                    RowTime(date: chat.updated)
+                    RowTime(date: chat.updated).fixedSize()
                 }
                 // Always two lines' room: a step's description often takes two, "Thinking…"
                 // one, and the row changing height as Claude works shook the list.
@@ -983,15 +986,20 @@ struct ChatRow: View {
         }
     }
 
-    /// The agent, only where it isn't the one new projects start on: said in every row, it's noise.
-    @ViewBuilder private var agentTag: some View {
+    /// The model, only where its agent isn't the one new projects start on: said in every row, it's noise.
+    /// It gives way to the project's name: cut, and gone where only a letter or two would be left.
+    @ViewBuilder private var modelTag: some View {
         let e = Engine(chat.model ?? "")
         if e != Engine(store.startsOn?.model ?? "") {
-            Text(e.name)
-                .font(.ui(12.5 * Self.k))
-                .foregroundStyle(Theme.muted)
-                .lineLimit(1)
-                .fixedSize()
+            let model = Models.known((chat.model, chat.modelId), list: store.models).map(Models.withoutLevel)
+            let text = Text(model ?? e.name).font(.ui(12.5 * Self.k)).foregroundStyle(Theme.muted).lineLimit(1)
+            ViewThatFits(in: .horizontal) {
+                text
+                text.frame(minWidth: 44 * Self.k, idealWidth: 44 * Self.k, maxWidth: .infinity, alignment: .leading)
+                Color.clear.frame(width: 0, height: 0)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(model.map { e.name + ", " + $0 } ?? e.name)
         }
     }
 
