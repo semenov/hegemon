@@ -147,6 +147,7 @@ func (c *Chat) setAuto(f func(*Auto)) {
 	f(&a)
 	a.settle()
 	c.meta.Auto = &a
+	c.notePauses()
 	c.emitMeta()
 	c.scheduleSave()
 	go keepAwake()

@@ -78,6 +78,7 @@ func (c *Chat) releaseWaiting(id string) {
 	for i := range c.todos {
 		if c.todos[i].Waits == id {
 			c.todos[i].Waits = ""
+			c.todos[i].queuedNow()
 		}
 	}
 }
@@ -103,6 +104,7 @@ func (c *Chat) finishTask(id, result string) {
 	for j := range c.todos { // what continues it goes on in this conversation, whatever comes between
 		if n := &c.todos[j]; n.Waits == id || len(next) > 0 && j == next[0] {
 			n.Ready, n.Room, n.Session, n.After = true, t.Room, t.Session, ""
+			n.queuedNow()
 		}
 	}
 	c.doneTodos = append([]Todo{t}, c.doneTodos...)

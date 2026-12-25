@@ -23,9 +23,10 @@ type Todo struct {
 	ID       string    `json:"id"`
 	Key      string    `json:"key,omitempty"` // hgm-k7f3xq, what it's known by (tasks.go)
 	Text     string    `json:"text"`
-	Title    string    `json:"title,omitempty"` // from who added it (todo_titles.go)
-	Created  int64     `json:"created"`         // unix ms
-	Thumb    string    `json:"thumb,omitempty"` // the first picture's
+	Title    string    `json:"title,omitempty"`  // from who added it (todo_titles.go)
+	Created  int64     `json:"created"`          // unix ms
+	Queued   int64     `json:"queued,omitempty"` // since when it could start by itself, if not at once: let go, or what it waited for is over (task_pauses.go)
+	Thumb    string    `json:"thumb,omitempty"`  // the first picture's
 	Pictures int       `json:"pictures,omitempty"`
 	Files    []FileRef `json:"files,omitempty"`
 	Secrets  int       `json:"secrets,omitempty"`
@@ -303,6 +304,9 @@ func editTodo(id string, body json.RawMessage) (int, any) {
 		}
 	}
 	if in.Auto != nil {
+		if *in.Auto && !c.todos[i].Auto {
+			c.todos[i].queuedNow()
+		}
 		c.todos[i].Auto, c.todos[i].Go = *in.Auto, false
 	}
 	if in.ReadOnly != nil {
@@ -492,6 +496,9 @@ func startTodo(id string, body json.RawMessage) (int, any) {
 	if !c.todos[i].asked() {
 		c.askedFirst(in.ID)
 		i = c.todoAt(in.ID)
+	}
+	if !c.todos[i].Auto {
+		c.todos[i].queuedNow()
 	}
 	c.todos[i].Go = true
 	c.todosChanged()

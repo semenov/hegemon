@@ -469,6 +469,11 @@
   - A project's own list still shows its last 30 finished ones, with no way from there to the history.
   - `TestTaskDays`, `TestHistory*`; `DoneHistory` in the simulator, tried with 8,700 tasks over 420 days.
 
+- How long tasks take (hgm-559yuf, Dec 25; the user asked for statistics, drafts in `tools/task-stats-drafts`, on made-up tasks). From a task's `created`, `runs` and `events`: work is the runs, the queue is
+  before the first and after an answer, waiting for the user from `asked` or `failed` to `answered`. Noted since Dec 25 (`backend/task_pauses.go`): `pauses` of a run, when it stood still (its turn to
+  merge, a limit, the next try after an error), which are in the work's time for tasks from before; `queued`, since when it could start by itself, if that was later than `created` (its Auto was off, or it continued another).
+  Every change of a task's state goes through `setAuto`, so that's where the pauses are noted. `TestPauses`.
+
 - The running tasks in their project's row (`RunningLine`; the user, Dec 24: see it in the list and drop into its session): the project
   has its two lines of message as any other, and below them each running task is a small card of one line, 46 pt high, with a card's mint
   edge, the running icon and its title (not the last step: it changes all the time). A tap on it opens the task's session, on the rest the project's chat.

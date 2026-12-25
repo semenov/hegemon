@@ -66,7 +66,8 @@ type TaskRun struct {
 	Started int64      `json:"started"`
 	Ended   int64      `json:"ended,omitempty"`
 	Session string     `json:"session,omitempty"`
-	How     string     `json:"how,omitempty"` // done, blocked, failed, stopped
+	How     string     `json:"how,omitempty"`    // done, blocked, failed, stopped, waiting
+	Pauses  []Pause    `json:"pauses,omitempty"` // when it stood still (task_pauses.go); since Dec 25
 	Repos   []RepoMark `json:"repos,omitempty"`
 	With    []string   `json:"with,omitempty"` // the tasks done in the same session at once, by key (together.go)
 	// What it took from the OpenRouter balance, in dollars, and what its conversation had taken before (openrouter_tasks.go).
@@ -715,6 +716,7 @@ func (t *Todo) runEnd(dir, how, session string) {
 	if len(t.Runs) == 0 || t.Runs[len(t.Runs)-1].Ended > 0 {
 		return
 	}
+	t.pause("", time.Now())
 	r := &t.Runs[len(t.Runs)-1]
 	r.Ended, r.How = time.Now().UnixMilli(), how
 	if session != "" {
