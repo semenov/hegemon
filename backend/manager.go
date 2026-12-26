@@ -508,7 +508,8 @@ func wordsOf(news []TaskNews) (from, text, note string) {
 	}
 	note = "<hegemon-note>\n" + intro + "\n\n" +
 		strings.Join(told, "\n") + more +
-		"\n\nCompare this with what was agreed in this conversation. If something follows from it for you to do or to say, do or say that; when you write and the user still has a question of yours to answer here, ask it again at the end. If not, which is usual, answer with the single word " + silentWord + " and nothing else: then the user sees nothing of this.\n</hegemon-note>"
+		"\n\nCompare this with what was agreed in this conversation. If something follows from it for you to do or to say, do or say that. " + askAgain +
+		"\n\nIf nothing follows from it, which is usual, answer with the single word " + silentWord + " and nothing else: then the user sees nothing of this.\n</hegemon-note>"
 	return from, strings.Join(shown, "\n\n"), note
 }
 

@@ -121,6 +121,8 @@ func callAPI(req rpcRequest) (status int, body any) {
 		return createTopic(req.Body)
 	case "POST chats :id messages":
 		return sendMessage(id, req.Body)
+	case "POST chats :id question":
+		return dropQuestion(id, req.Body)
 	case "POST chats :id goon":
 		return goOnAfterSignIn(id)
 	case "POST chats :id interrupt":
@@ -303,6 +305,12 @@ type messageIn struct {
 	Files    []fileIn  `json:"files"`
 	ClientID string    `json:"client_id"`
 	Secrets  []string  `json:"secrets,omitempty"` // values, kept by secrets.go and nowhere else
+
+	// The question it answers, by its button; the one that was before the user as they wrote (open_question.go).
+	Answers string `json:"answers,omitempty"`
+	Shown   string `json:"shown,omitempty"`
+	re      string // Item.Re
+	again   bool   // sent before, by the last server
 
 	// Written by Claude in another chat or session, not typed here (focus.go): where it comes
 	// from, and what Claude is told about it.
@@ -549,6 +557,16 @@ func (c *Chat) send(in messageIn) (status int, resp any) {
 		c.startOver()
 		return 200, map[string]any{"ok": true, "id": itemID}
 	}
+	open, dropped := c.meta.Questions, c.meta.Dropped
+	if c.answersQuestion(&in) {
+		defer func() {
+			if status != 200 {
+				c.meta.Questions, c.meta.Dropped = open, dropped
+			}
+			c.scheduleSave()
+			c.emitMeta()
+		}()
+	}
 	if c.compacting != nil || len(c.heldBack) > 0 {
 		c.hold(itemID, in, paths)
 		return 200, map[string]any{"ok": true, "id": itemID}
@@ -631,7 +649,7 @@ func (c *Chat) dispatch(itemID string, in messageIn, paths []string) (int, any) 
 	if strings.TrimSpace(in.Text) != "" {
 		content = append(content, map[string]any{"type": "text", "text": in.Text})
 	}
-	it := &Item{ID: itemID, Kind: "user", Text: in.Text, Images: thumbs, Files: refs, Secrets: in.secretIDs, From: in.From, State: "queued"}
+	it := &Item{ID: itemID, Kind: "user", Text: in.Text, Images: thumbs, Files: refs, Secrets: in.secretIDs, From: in.From, Re: in.re, State: "queued"}
 	c.put(it)
 	c.queued = append(c.queued, itemID)
 	if err := c.proc.write(map[string]any{"type": "user", "message": map[string]any{"role": "user", "content": content}}); err != nil {

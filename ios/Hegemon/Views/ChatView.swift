@@ -287,10 +287,20 @@ struct ChatView: View {
                         chat.send(text, images: images, files: files, secrets: secrets)
                     }, onStop: chat.interrupt,
                     covered: tasks != nil,
+                    question: chat.shownQuestion.map { q in
+                        QuestionPanel(chat: chat, question: q) { reply in
+                            follow = true
+                            withAnimation(.smooth(duration: 0.3)) {
+                                position.scrollTo(edge: .bottom)
+                                chat.send(reply, images: [], answers: q)
+                            }
+                        }
+                    },
                     tasksLine: tasksLine,
                     model: ComposerModel(pick: chat.pick, label: Models.label((chat.meta.model, chat.meta.modelId), list: store.models)) { chat.setModel($0) })
                 }
             }
+            .animation(.smooth(duration: 0.3), value: chat.shownQuestion)
             .readable()
             #if targetEnvironment(macCatalyst)
             .padding(.bottom, 16) // no home indicator's margin below it on the Mac, as New

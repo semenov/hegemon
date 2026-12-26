@@ -161,8 +161,7 @@
     chat, "Task ◆ … asked the chat", the question's first two lines, "The chat is answering it" / "answered it"; a tap opens all of it in a sheet, live too. A sheet and not in place: a long answer would fill the chat again, and closing it would lose the place.
     The rules are twice, the same: `backend/between.go` (`exchanges`) and `Views/AgentTalk.swift`. They go by the message's ID (`u-ln-…`) and `from`, so old chats and older servers have the card too. A turn says itself what it was about (`Item.About`), if about nothing else:
     a message of the user's sent meanwhile and taken after it stands in the middle.
-    Never folded: what comes after the user's own message in the same turn, a request waiting for a tap, a text with quick replies (also unread and a notification then), a turn that failed. A question the chat had asked the user before stays its last word with its buttons, also while the task is answered
-    (`isLastWord`, `repliesLive`, `settleQuestion`). On the server: no `AnsweredAt`, `Preview` skips it, `keepsPlace`.
+    Never folded: what comes after the user's own message in the same turn, a request waiting for a tap, a text with quick replies (also unread and a notification then), a turn that failed. A question the chat had asked the user before stays over the field with its buttons (`docs/chat-ui.md`, A question stays). On the server: no `AnsweredAt`, `Preview` skips it, `keepsPlace`.
     What other agents send here (`re-`, `qa-`, moved work) is a card of the same look instead of the user's bubble; the chat's answer to that is for the user and stays as it was. `TestAskIsNotForUser`, `TestExchanges`; the look: `tools/stage-agent-talk.py`, `AgentTalkLook`.
   - **What isn't the user's**: such a message has `from` ("Question from task … of …", "Answer from …", "Done in …"), shown over it in the chat and in the task's conversation, drawn as Markdown; its note tells the agent whose words they are and that they're no consent.
   - Chats already going hear of it by `promptRev` 21 (`linksNote`).
@@ -253,6 +252,7 @@
     - It's looked at twice: when the user answers, and when the chat's turn ends (`put` of a turn), for an answer that came while the question was being written. What was answered is only in memory (`c.answered`).
     - Told in the middle (`midNews`, `midNote`): the user's answer, and only that, goes to a chat that's busy with **the user's own** message at once, between steps, not while words are being written; other news wait for the turn's end. The turn stays the
       user's: its thinking is shown, its notification comes, and the note isn't seen. If the agent takes it only after the turn, `answeredBefore` sends that notification first, and a silent turn follows.
+    - The questions the app holds though other messages came after them are looked at too (`settleOpen`), and go from over the field.
     - Answered in the chat and passed on by `hegemon task answer`: the task's page stops asking by itself.
     - Tests: `TestSettled…`, `TestMidNews…`; live `TOWER_PARITY_ONLY=settled`; `SettledLook` after `tools/stage-settled.py`.
   - **It puts right by itself what hangs or is stuck** (`backend/manage.go`; hgm-5v2emw, the user, Dec 26: "explain to the projects' chats that they're managers and answer for the work of the agents, so they can stop their tasks, start them and so on,

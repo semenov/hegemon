@@ -99,6 +99,17 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
   request last, right before the replies (once a remark came after it and got set apart); a "?"
   check was tried and dropped, since requests have none. When the last block isn't a paragraph
   the buttons go under the answer alone.
+  **A question stays until it's answered** (`backend/open_question.go`, `Views/QuestionPanel.swift`; hgm-cdvnxa, the user, Dec 26: news came into the chat while they were about to press, and the buttons hid, came back with other words, went for good). Since then
+  the buttons aren't the last message's: the server keeps the open questions (`ChatMeta.questions`, five at most), and the app shows them **over the field**, one button per row on the right as ever. `isLastWord` / `repliesLive` hold only for a server without `holds`.
+  - The buttons stand on the field and don't move by a point when something comes (`QuestionStays/testLive` measures it). While the question is the last word its text is right above, in the chat; pushed away, it comes over the buttons, a long one by its last
+    sentences (a tap: all of it). With the keyboard up: one line of text, the buttons in one row that scrolls. A tap within 0.6 s of the buttons changing doesn't count: it was meant for the ones before.
+  - News of tasks, other projects, tasks' questions, programs: none touches it. The same question again (its text, or the same replies, `sameReplies`) isn't a second one. A different one asked over news waits behind ("1 of 2"); asked in a turn with the user it's shown first.
+  - It goes: by its button (`answers`: only that one goes; if it isn't the last thing said, the agent is told which question it was, and the bubble has it above, `Item.re`); by any typed words (`shown`: the one they had before them. Whether that was an answer only the
+    agent can tell, so it's told to ask again if not); by the cross (`POST …/question`; the agent hears of it with the next message); answered in its task (settled.go); by a new session; or the agent takes it back, `hegemon task unask [q3] "<why>"`, when the news made it pointless.
+    The reason is a must and stands in the chat, "The chat took its question back: …": without it GPT-6 Luna took back a question in every second run only because the news were about something else; with it, none in four.
+  - The note with the news used to say "ask it again at the end": that was the asking over and over. With a question held it says the opposite (`questionsWord`, put in by `withQuestions` as the message is sent). The old sentence stays for questions without ready answers, which nobody but the agent knows of.
+  - Chats from before: the last unanswered question comes back once at the start, if news alone came after it (`backfillQuestions`, three days back). An older app sends its button as plain text: known by the text. Tasks' own sessions have none of this, their questions have a place of their own.
+  - `TestQuestion…`, probe `held`; look: `tools/stage-questions.py`, `QuestionStays`.
   **Answered in the task meanwhile** (`backend/settled.go`, `Item.settled`; hgm-jw4c25, the user, Dec 25, came from a task they had just answered and saw the chat ask the same): the buttons stay in their place, gray, not tappable, with
   "Answered in the task" under them. Which question it was is told in `docs/projects-list.md`, "The same question in two places". Look: `SettledLook`.
   `splitReplies` keeps it out of the list's preview and pushes. OpenCode's chats have them since

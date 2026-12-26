@@ -16,6 +16,8 @@ struct Composer: View {
     var onStop: () -> Void = {}
     /// A sheet of the chat with a field of its own is up.
     var covered = false
+    /// What the chat has asked you, over the box with its buttons.
+    var question: QuestionPanel? = nil
     /// The chat's tasks, a capsule over the box.
     var tasksLine: TasksLine? = nil
     /// Where the unsent text is kept, when it isn't the chat's own (a task's page).
@@ -81,6 +83,23 @@ struct Composer: View {
     /// What the attach panel asked for, done once it has gone (one sheet at a time).
     @State private var afterAttach: AttachSheet.Action?
 
+    @ViewBuilder private var asked: some View {
+        if let question {
+            QuestionPanel(chat: question.chat, question: question.question, compact: typing, answer: question.answer)
+                .transition(.opacity)
+        }
+    }
+
+    /// Over a question the fade is as short as over the box alone, or the messages would show between the buttons.
+    private var ground: some View {
+        VStack(spacing: 0) {
+            LinearGradient(colors: [Theme.ground.opacity(0), Theme.ground], startPoint: .top, endPoint: .bottom)
+                .frame(maxHeight: question == nil ? .infinity : 26)
+            Theme.ground
+        }
+        .ignoresSafeArea()
+    }
+
     var body: some View {
         VStack(spacing: 8) {
             if !suggestions.isEmpty {
@@ -111,6 +130,7 @@ struct Composer: View {
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
             VStack(spacing: 0) {
+            asked
             tasksLine
             // One text field in a fixed place, so focus survives the switch: with the keyboard
             // up the buttons move to a row of their own under the text.
@@ -255,10 +275,7 @@ struct Composer: View {
         .padding(.top, 8)
         .padding(.bottom, 8)
         .padding(.bottom, keyboard)
-        .background(
-            LinearGradient(colors: [Theme.ground.opacity(0), Theme.ground, Theme.ground], startPoint: .top, endPoint: .bottom)
-                .ignoresSafeArea()
-        )
+        .background(ground)
         .animation(.snappy(duration: 0.25), value: suggestions.map(\.name))
         .animation(.snappy(duration: 0.25), value: canSend)
         // Not on `showSend`: it changes with the keyboard too, and an animation on it took the whole

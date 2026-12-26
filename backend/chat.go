@@ -32,6 +32,7 @@ type Item struct {
 	Secrets []string `json:"secrets,omitempty"`
 	// user: written by Claude elsewhere, "Moved from hegemon"; notice: the chat it links to (focus.go)
 	From string `json:"from,omitempty"`
+	Re   string `json:"re,omitempty"` // user: the question it answers, when other words stand between (open_question.go)
 	Chat string `json:"chat,omitempty"`
 	// task: one Claude added here, as it is now (showTasks, tasks.go)
 	Todo *Todo `json:"todo,omitempty"`
@@ -181,6 +182,12 @@ type ChatMeta struct {
 	Telling   []TaskNews `json:"telling,omitempty"`
 	TellingID string     `json:"telling_id,omitempty"`
 	ByItself  int        `json:"by_itself,omitempty"`
+	// Its questions the user hasn't answered, the one to show first; Holds: this server keeps them, so the app goes by them alone.
+	// QuestionN counts them; Dropped are those the user put away, which the agent hasn't heard of yet (open_question.go).
+	Questions []OpenQuestion `json:"questions,omitempty"`
+	Holds     bool           `json:"holds,omitempty"`
+	QuestionN int            `json:"question_n,omitempty"`
+	Dropped   []string       `json:"dropped,omitempty"`
 	// What the server's stop cut off, for the next one to take up (cut.go).
 	Cut *Cut `json:"cut,omitempty"`
 	// A task's own conversation (rooms.go): the project's chat, and the task.
@@ -304,6 +311,7 @@ func loadChats() {
 	backfillFresh()
 	backfillSessions()
 	backfillRead()
+	backfillQuestions()
 	fixTurnCosts()
 	fixResumedCosts()
 	log.Printf("loaded %d chats", len(chats))
@@ -600,8 +608,12 @@ func (c *Chat) put(it *Item) {
 		c.emit(Event{Op: "put", Item: &cp})
 	}
 	if it.Kind == "turn" && fresh {
+		c.openQuestion(it)
 		c.settleQuestion()
 		c.linkTurn(it)
+	}
+	if it.Kind == "fresh" && fresh { // the agent knows nothing of them any more
+		c.meta.Questions, c.meta.Dropped = nil, nil
 	}
 	if tally {
 		c.emitMeta()
@@ -699,6 +711,7 @@ func (c *Chat) metaForApp() ChatMeta {
 	m.Becomes = ""
 	m.News, m.Telling, m.TellingID, m.Pages = nil, nil, "", 0
 	m.Heard, m.ThreadHeard = nil, nil
+	m.Holds, m.QuestionN, m.Dropped = !c.isRoom(), 0, nil
 	return m
 }
 
@@ -725,6 +738,7 @@ func (c *Chat) busy() bool { return c.state.Status != "idle" }
 
 func (c *Chat) summary() Summary {
 	s := Summary{ChatMeta: c.metaForApp(), Status: c.state.Status, Activity: c.state.Activity, ActivityRu: c.state.ActivityRu, Running: c.proc != nil}
+	s.Questions, s.Holds = nil, false // the open chat's
 	s.Unread = c.state.Status == "idle" && c.meta.AnsweredAt > c.meta.ReadAt
 	s.Background = len(c.state.Background)
 	s.Todos = len(c.todos)

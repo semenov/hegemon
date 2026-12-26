@@ -71,6 +71,8 @@ struct Item: Codable, Identifiable, Equatable, Sendable {
     var secrets: [String]?
     /// user: written by Claude in another chat or session, "Moved from hegemon" (backend/focus.go).
     var from: String?
+    /// user: the question it answers, when other messages stand between.
+    var re: String?
     /// notice: the chat it links to.
     var chat: String?
     var tool: String?
@@ -111,7 +113,7 @@ struct Item: Codable, Identifiable, Equatable, Sendable {
     var todo: Todo?
 
     enum CodingKeys: String, CodingKey {
-        case id, kind, title, text, state, ts, images, files, secrets, from, about, chat, tool, input, result, pictures, parent, answer, error, until, limit, summary, auto, turns, bg, todo, session, settled
+        case id, kind, title, text, state, ts, images, files, secrets, from, re, about, chat, tool, input, result, pictures, parent, answer, error, until, limit, summary, auto, turns, bg, todo, session, settled
         case titleRu = "title_ru", toolId = "tool_id", inputRaw = "input_raw", requestId = "request_id"
         case durationMs = "duration_ms", costUsd = "cost_usd"
     }
@@ -545,9 +547,12 @@ struct ChatMeta: Codable, Equatable, Sendable {
     var taskRules: String?
     /// A topic's: the project of the message it was begun from.
     var topicOf: String?
+    /// The chat's questions you haven't answered (QuestionPanel.swift), and whether this Mac keeps them.
+    var questions: [OpenQuestion]?
+    var holds: Bool?
 
     enum CodingKeys: String, CodingKey {
-        case id, project, title, created, updated, model, effort, archived, pinned, auto, topicOf = "topic_of"
+        case id, project, title, created, updated, model, effort, archived, pinned, auto, questions, holds, topicOf = "topic_of"
         case sessionCost = "session_cost", sessionTurns = "session_turns", sessionSince = "session_since"
         case modelId = "model_id", costUsd = "cost_usd"
         case contextTokens = "context_tokens", contextWindow = "context_window", taskRules = "task_rules"

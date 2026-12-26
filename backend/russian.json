@@ -218,6 +218,7 @@
  "The tasks go on": "Задачи идут дальше",
  "The tasks wait for a limit": "Задачи ждут лимита",
  "The new session was called off": "Новая сессия отменена",
+ "The chat took its question back: *": "Чат снял свой вопрос: *",
  "The tasks stopped: *": "Задачи остановились: *",
  "A task is done by Claude, Codex, OpenCode or Antigravity": "Задачу делает Claude, Codex, OpenCode или Antigravity",
  "There's no money left on OpenRouter: add credits at openrouter.ai/settings/credits, then send the message again": "На OpenRouter кончились деньги: пополните счёт на openrouter.ai/settings/credits и отправьте сообщение ещё раз",

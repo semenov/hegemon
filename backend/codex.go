@@ -610,7 +610,7 @@ func (c *Chat) cxSend(itemID string, in messageIn, paths []string) (int, any) {
 	for i, f := range in.Files {
 		refs = append(refs, FileRef{Name: filepath.Base(paths[i]), Size: f.Size})
 	}
-	it := &Item{ID: itemID, Kind: "user", Text: in.Text, Files: refs, Secrets: in.secretIDs, From: in.From, State: "queued"}
+	it := &Item{ID: itemID, Kind: "user", Text: in.Text, Files: refs, Secrets: in.secretIDs, From: in.From, Re: in.re, State: "queued"}
 	if strings.TrimSpace(in.Text) == "/compact" {
 		if c.busy() {
 			return 409, errBody("It's working: stop it first, then compact")

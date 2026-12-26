@@ -79,7 +79,7 @@ func (s *savedItem) same(b *Item) bool {
 	a := &s.Item
 	return a.ID == b.ID && a.Kind == b.Kind && a.State == b.State && a.Text == b.Text && a.Result == b.Result &&
 		a.TS.Equal(b.TS) && slices.Equal(a.Images, b.Images) && slices.Equal(a.Files, b.Files) && slices.Equal(a.Secrets, b.Secrets) &&
-		a.From == b.From && a.Chat == b.Chat && s.todo == b.Todo &&
+		a.From == b.From && a.Re == b.Re && a.Chat == b.Chat && s.todo == b.Todo &&
 		a.Tool == b.Tool && a.ToolID == b.ToolID && bytes.Equal(a.Input, b.Input) && a.InputRaw == b.InputRaw &&
 		a.Title == b.Title && a.TitleRu == b.TitleRu && a.Pictures == b.Pictures && a.Parent == b.Parent &&
 		(a.Bg == nil) == (b.Bg == nil) && (a.Bg == nil || *a.Bg == *b.Bg) &&

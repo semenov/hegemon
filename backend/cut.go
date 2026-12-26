@@ -132,7 +132,7 @@ func (k *Cut) note(task bool) string {
 	case k.Turn:
 		s = "The server was restarted and cut you off in the middle of your work; the user didn't stop you. Go on from where it stopped. A command that ran then was cut off too: check what came of it before you run it again."
 		if !task {
-			s += " If you were asking the user something, ask again. Work they asked for that belongs in a task and isn't in one yet goes into a task now, as always: being cut off is no reason to do it here."
+			s += " " + askAgainCut + " Work they asked for that belongs in a task and isn't in one yet goes into a task now, as always: being cut off is no reason to do it here."
 		}
 		s += " Don't mention the restart unless it matters to them."
 	case len(k.Background) > 0:
@@ -260,7 +260,10 @@ func (c *Chat) takeCut(in *messageIn) {
 
 // sentAgain is the message as it came, from what the chat keeps of it. Caller holds c.mu.
 func (c *Chat) sentAgain(it *Item) messageIn {
-	in := messageIn{Text: it.Text, ClientID: strings.TrimPrefix(it.ID, "u-"), From: it.From, secretIDs: it.Secrets, note: linkNote(it.ID)}
+	in := messageIn{Text: it.Text, ClientID: strings.TrimPrefix(it.ID, "u-"), From: it.From, secretIDs: it.Secrets, note: linkNote(it.ID), re: it.Re, again: true}
+	if it.Re != "" {
+		in.note = "<hegemon-note>\nThis is from the app. " + tapNote(it.Re) + "\n</hegemon-note>"
+	}
 	for n, thumb := range it.Images {
 		data, err := os.ReadFile(imagePath(c.meta.ID, it.ID, n))
 		if err != nil {

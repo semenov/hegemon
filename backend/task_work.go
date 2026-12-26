@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -366,6 +367,9 @@ func clipReport(s string, n int) string {
 
 // chatCommand: the project's chat adds tasks, starts them and passes on what the user says.
 func (c *Chat) chatCommand(req localRequest) (string, error) {
+	if req.To == "unask" && req.above == nil {
+		return c.unask(req.Key, strings.TrimSpace(req.Text))
+	}
 	c.mu.Lock()
 	if c.isPlanning() {
 		c.mu.Unlock()
@@ -420,7 +424,7 @@ func (c *Chat) chatCommand(req localRequest) (string, error) {
 		return c.modelOfTask(req)
 	case "show", "answer", "cancel", "restore":
 	default:
-		return "", errors.New("in the project's chat there are add, show, edit, model, answer, start, stop, runs, halt, line, move, cancel, restore and list; the rest is for a task's own session")
+		return "", errors.New("in the project's chat there are add, show, edit, model, answer, start, stop, runs, halt, line, move, cancel, restore, unask and list; the rest is for a task's own session")
 	}
 	t := c.findTask(req.Key)
 	if t == nil {
@@ -743,7 +747,8 @@ const taskUsage = `usage, the text on standard input:
     hegemon task halt <task> <r1, or the number of a process in it>, why on standard input;
     hegemon task line [<name>]: who holds the shared things (hegemon use) and who waits for them, in what order;
     hegemon task move <w-...> --first | --last | --before <w-...> | --after <w-...>, why on standard input: a command's place in that line;
-    hegemon task cancel <task>, why on standard input; hegemon task restore <task>
+    hegemon task cancel <task>, why on standard input; hegemon task restore <task>;
+    hegemon task unask [<q3>] "<why>": takes back a question the user has before them with its buttons, if it has become pointless
   in a task's own session: hegemon task go [<task>], in a talk with the user, once they have decided;
     hegemon task done, blocked or stop [<task>]; hegemon task step [<task>] "<text>";
     hegemon task take <task>..., before the work begins, to do others along with it; hegemon task leave <task>;
@@ -752,6 +757,8 @@ const taskUsage = `usage, the text on standard input:
     in a copy of the project: hegemon task merge, then hegemon task land;
     other projects: hegemon task ask [<project>]; hegemon task need <project> --title "<title>" [--read-only]; hegemon task wait [<task>];
     hegemon task answer <task>; hegemon task drop <task>; hegemon task agreed`
+
+var unaskKey = regexp.MustCompile(`^[qQ]?\d+$`)
 
 func isKey(s string) bool { return keyRe.FindString(s) == s && s != "" }
 
@@ -827,6 +834,13 @@ func cmdTask(args []string) error {
 		r.Key, stdin = strings.Join(args, ""), false
 	case (r.To == "leave" || r.To == "drop" || r.To == "wait" || r.To == "halt") && len(args) == 1:
 		r.Key, stdin = args[0], false
+	case r.To == "unask" && len(args) > 0:
+		if r.Key, stdin = args[0], false; unaskKey.MatchString(r.Key) {
+			args = args[1:]
+		} else { // the only one, and why
+			r.Key = ""
+		}
+		r.Text = strings.Join(args, " ")
 	case r.To == "line" && len(args) < 2:
 		r.Key, stdin = strings.Join(args, ""), false
 	case r.To == "move":
@@ -861,7 +875,7 @@ func cmdTask(args []string) error {
 			}
 		}
 		stdin = false
-	case (r.To == "merge" || r.To == "land" || r.To == "wait" || r.To == "runs") && len(args) == 0:
+	case (r.To == "unask" || r.To == "merge" || r.To == "land" || r.To == "wait" || r.To == "runs") && len(args) == 0:
 		stdin = false
 	case (r.To == "start" || r.To == "show" || r.To == "restore") && len(args) == 1:
 		r.Key, stdin = args[0], false

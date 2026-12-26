@@ -545,7 +545,7 @@ func newsOf(links []Link) news {
 	if len(links) > 0 && links[0].From.Task != "" {
 		n.note += "\nGo on with your task. It ends as before with `hegemon task done` or `hegemon task blocked`; when only waiting is left, `hegemon task wait`."
 	} else {
-		n.note += "\nIf you had asked the user something here and still need the answer, ask it again at the end of your message."
+		n.note += "\n" + askAgain
 	}
 	n.note += "\n</hegemon-note>"
 	return n

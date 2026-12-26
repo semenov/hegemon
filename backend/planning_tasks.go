@@ -75,7 +75,7 @@ func (c *Chat) planningCommand(req localRequest) (string, error) {
 		}
 	case "show", "edit", "model", "start", "answer", "cancel", "restore", "stop", "runs", "halt":
 	default:
-		return "", errors.New("here there are list, show, add, answer, start, stop, runs, halt, line, move, edit, model, cancel and restore; the rest is for a task's own session")
+		return "", errors.New("here there are list, show, add, answer, start, stop, runs, halt, line, move, edit, model, cancel, restore and unask; the rest is for a task's own session")
 	}
 	to := withTask(req.Key)
 	if to == nil {

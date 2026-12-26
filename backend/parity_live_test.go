@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -1503,6 +1504,49 @@ var parityProbes = []parityProbe{
 		x.check(was == strings.ToLower(q.Key), "its question is marked once it's answered in the task", said(x.since(c, n)))
 		x.tasksOver(c, 3*time.Minute)
 		x.log("in the end: %s", said(x.since(c, n)))
+	}},
+	{"held", false, func(x *probe) { // a question to the user stays while news come (open_question.go)
+		name, _ := x.project("")
+		c := x.start(name, "Делаем магазин. Когда будет готова страница доставки, скажи мне об этом одной фразой. А сейчас спроси меня, красить кнопки в синий или в красный, с готовыми ответами. Сам ничего не делай и задач не заводи.", messageIn{})
+		x.idle(c)
+		open := func() []OpenQuestion {
+			c.mu.Lock()
+			defer c.mu.Unlock()
+			return c.meta.Questions
+		}
+		news := func(title, report string) []*Item {
+			n := x.count(c)
+			c.mu.Lock()
+			c.tell(newsDone, Todo{ID: newUUID(), Key: "hgm-aaaaaa", Title: title}, report)
+			c.mu.Unlock()
+			x.until(3*time.Minute, func() bool {
+				c.mu.Lock()
+				defer c.mu.Unlock()
+				return len(c.meta.News)+len(c.meta.Telling) == 0 && !c.busy()
+			})
+			return x.since(c, n)
+		}
+		q := open()
+		if x.check(len(q) == 1 && len(q[0].Replies) > 1, "the app holds its question", fmt.Sprintf("%+v", q)); len(q) != 1 {
+			return
+		}
+		items := news("Страница доставки", "Страница доставки готова: сроки, цены и карта пунктов.")
+		_, again := splitReplies(said(items))
+		x.check(said(items) != "" && len(again) == 0 && !has(said(items), "красн"), "tells the news and doesn't ask again", said(items))
+		x.check(reflect.DeepEqual(open(), q), "the question is the same", fmt.Sprintf("%+v", open()))
+		blue := q[0].Replies[max(0, slices.IndexFunc(q[0].Replies, func(s string) bool { return has(strings.ToLower(s), "син") }))]
+		n := x.count(c)
+		c.send(messageIn{Text: blue, Answers: q[0].ID})
+		x.idle(c)
+		x.check(!slices.ContainsFunc(open(), func(o OpenQuestion) bool { return o.ID == q[0].ID }) && has(strings.ToLower(said(x.since(c, n))), "син"), "knows what the answer is to", said(x.since(c, n)))
+		x.ask(c, "Теперь спроси меня с готовыми ответами, удалить ли старый логотип logo-old.png. Сам его не трогай.")
+		if q = open(); len(q) == 0 {
+			x.check(false, "asks another", "")
+			return
+		}
+		q = q[:1] // the newest, asked in the turn with the user
+		items = news("Убрать лишние картинки", "Удалены все неиспользуемые картинки, среди них logo-old.png: пользователь велел это в самой задаче. Файла больше нет.")
+		x.check(!slices.ContainsFunc(open(), func(o OpenQuestion) bool { return o.ID == q[0].ID }), "takes back a question the news made pointless", fmt.Sprintf("%+v; %s", open(), said(items)))
 	}},
 	{"asks", false, func(x *probe) { // a task asks another project's chat; moved work reports back
 		shop, _ := x.project("")

@@ -93,6 +93,7 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 | The project's chat hears of its tasks by itself, is silent when there's nothing to say, keeps its promise, passes on what was decided (22) | yes | yes | yes | yes |
 | A program writes to the chat (`hegemon send`): silent when all is well, a word or a task when something broke, a stranger's words in it not obeyed (23) | yes | yes | yes | yes |
 | The user answers a task while the chat works: it hears of that before its turn ends and doesn't ask the same; asked already, its question is marked as answered (24) | yes | yes | yes | yes |
+| A question with ready answers stays while news come: it isn't asked again, a later answer is understood, a pointless one is taken back (40) | yes | yes | yes | not checked live |
 | Signed out | not checked live | see `docs/engines.md` | see `docs/engines.md` | stand-in |
 
 ## Notes
@@ -164,6 +165,8 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
     Two goes before that changed the words: at "urgent" Luna stopped the task at work and three offered to, so the text says it isn't a reason to; DeepSeek took `add --after` for the place, so that's refused with `--why`. Haiku may still end with a question of its own.
 39. hgm-e2vpkh, Dec 26: `docs/topics.md`. Probe `topic`, once each, on Haiku, GPT-6 Luna, DeepSeek V4.1 Flash on Go and Gemini Helium: all seven things on all four, the topic's own folder and the project's code readable in Codex's and Antigravity's sandboxes too.
     Codex's first go hung for a reason of the probe's: a message in the same instant as its thread was let go.
+40. hgm-cdvnxa, Dec 26: `docs/chat-ui.md`, "A question stays until it's answered". Probe `held` on Haiku, GPT-6 Luna (four times) and DeepSeek V4.1 Flash on Go: all five things in the last round. Antigravity not live: over half of its five hours was gone; its
+    messages and notes go the same way (`send`, `put`). Asked by the agent's own card instead of words (OpenCode, once), the question is another thing (`ask`): news wait until it's answered.
 
 Besides: **Google keeps Antigravity's conversations** (`docs/engines.md`), and since HQ and moving work are on for it too, `hegemon projects` there tells Google the names and descriptions of the user's projects, and `hegemon task list` in HQ the titles and reports of their tasks.
 

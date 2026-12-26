@@ -45,6 +45,7 @@ func (c *Chat) settleQuestion() {
 	if c.isRoom() || len(c.answered) == 0 {
 		return
 	}
+	defer c.settleOpen()
 	var q *Item
 	theirs := exchanges(c.items)
 	var began, ended int64 // of its turn
@@ -78,23 +79,48 @@ func (c *Chat) settleQuestion() {
 		if a.at < began || a.asked > ended || !c.asksAbout(q.Text, a, began) {
 			continue
 		}
-		cp := *q
-		cp.Settled = a.key
-		c.put(&cp)
-		log.Printf("chat %s: its question was answered in the task %s", c.meta.ID[:8], a.key)
-		news := slices.Clone(c.meta.News)
-		for i, n := range news {
-			if n.ID == a.id && n.What == newsAnswered {
-				news[i].Text += "\n" + settledWord
-				c.meta.News = news
-				break
-			}
-		}
+		c.markSettled(q, a)
 		return
 	}
 }
 
-const settledWord = "Your last question here was about this, so the app has put out the buttons under it. If it asked for something else too, ask that again."
+// settleOpen does the same for the questions the app still holds though other words came after them. Caller holds c.mu.
+func (c *Chat) settleOpen() {
+	for _, q := range slices.Clone(c.meta.Questions) {
+		it := c.find(q.ID)
+		if it == nil {
+			continue
+		}
+		for _, a := range slices.Backward(c.answered) {
+			if a.at >= q.Began && (q.Ended == 0 || a.asked <= q.Ended) && c.asksAbout(it.Text, a, q.Began) {
+				c.markSettled(it, a)
+				break
+			}
+		}
+	}
+}
+
+func (c *Chat) markSettled(q *Item, a answeredTask) {
+	if c.closeQuestion(q.ID) {
+		c.emitMeta()
+	}
+	if c.item(q.ID) != nil {
+		cp := *q
+		cp.Settled = a.key
+		c.put(&cp)
+	}
+	log.Printf("chat %s: its question was answered in the task %s", c.meta.ID[:8], a.key)
+	news := slices.Clone(c.meta.News)
+	for i, n := range news {
+		if n.ID == a.id && n.What == newsAnswered {
+			news[i].Text += "\n" + settledWord
+			c.meta.News = news
+			break
+		}
+	}
+}
+
+const settledWord = "Your question here was about this, so the app has put out the buttons under it. If it asked for something else too, ask that again."
 
 // asksAbout: whether the chat's question is the one the task asked. Only where that's plain: buttons put out under
 // another question would be worse than ones left. Either the task is the last one the message names, and the only one

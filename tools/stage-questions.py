@@ -1,0 +1,33 @@
+# A chat's question that stays over the field whatever comes after it, for HegemonUITests/QuestionStays (hgm-cdvnxa).
+# python3 tools/stage-questions.py <dir>, the scratch server stopped; <dir>/bin has tools/claude-mock.py as claude, and hegemon.
+# mimic: a question from before the server kept them, then news and the chat's words about them. meds: two questions, long ones.
+# steno: a question that is the last word; live: "hegemon send steno --from X words" while it's open brings news, which the chat speaks of.
+# From an agent's session that goes to the REAL server, whatever TOWER_STATE says: HEGEMON_SOCKET=<dir>/state/local.sock, and HEGEMON_CHAT unset.
+import json,time,sys,os
+R=sys.argv[1]; S=R+'/state/'; now=int(time.time()*1000); m=60000
+iso=lambda t: time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime(t/1000))
+t=lambda i,kind,text,age,**k: dict(id=i,kind=kind,text=text,ts=iso(now-int(age*m)),state='sent' if kind=='user' else 'done',**k)
+turn=lambda i,age,**k: dict(id=i,kind='turn',ts=iso(now-int(age*m)),duration_ms=41000,**k)
+def chat(id,proj,items,steps=None,**k):
+    for d in ('state/chats','projects/'+proj): os.makedirs(R+'/'+d,exist_ok=True)
+    if steps: json.dump(steps,open(R+'/projects/'+proj+'/claude-mock.json','w'),ensure_ascii=False)
+    json.dump(dict(meta=dict(id=id,project=proj,title=proj,created=iso(now-9e6),updated=iso(now-3*m),started=True,prompt_rev=99,read_at=now,**k),items=items),open(S+'chats/'+id+'.json','w'),ensure_ascii=False)
+news=lambda i,title,age: t('u-tn-'+i,'user','**'+title+'**',age,**{'from':'A task is done'})
+chat('ffffffff-1111-4222-8333-444444444444','mimic',[
+ t('a1','user','Что осталось до выпуска?',50),
+ t('a2','text','Осталось выбрать имя: код готов, замеры сделаны.\n\nКак назвать выпуск?\n\n- → Назови «Хамелеон»\n- → Оставь номер',49),turn('a3',49),
+ news('1','Собрать установщик',20),t('a4','text','Установщик собран: 12 МБ, ставится одной командой.',19.9),turn('a5',19.8),
+ news('2','Проверить на чистом Маке',9),t('a6','text','На чистом Маке всё поставилось с первого раза. Осталось обновить описание, это уже делается.',8.9),turn('a7',8.8)],
+ [{"sleep":2},{"say":"Хорошо, так и сделаю."}])
+chat('ffffffff-2222-4222-8333-444444444444','meds',[
+ t('b1','user','Перенеси сайт на новый сервер.',58),
+ t('b2','text','Всё готово к переносу.\n\nСайт будет недоступен минут десять, пока домен не переключится на новый сервер, а почта за это время может прийти с опозданием. Переносить сейчас, пока посетителей мало, или подождать до ночи?\n\n- → Переноси сейчас\n- → Подожди до ночи\n- → Сначала сделай копию базы',57),turn('b3',57),
+ news('3','Проверить резервные копии',30),
+ t('b4','text','Копии в порядке, но самые старые занимают 40 ГБ.\n\nУдалить копии старше года?\n\n- → Да, удали\n- → Нет, оставь',29),turn('b5',29)],
+ [{"sleep":1},{"say":"Понял."}],
+ holds=True,question_n=2,questions=[
+  dict(id='b2',n=1,text='Сайт будет недоступен минут десять, пока домен не переключится на новый сервер, а почта за это время может прийти с опозданием. Переносить сейчас, пока посетителей мало, или подождать до ночи?',replies=['Переноси сейчас','Подожди до ночи','Сначала сделай копию базы'],at=now-57*m),
+  dict(id='b4',n=2,text='Удалить копии старше года?',replies=['Да, удали','Нет, оставь'],at=now-29*m)])
+chat('ffffffff-3333-4222-8333-444444444444','steno',[
+ t('c1','user','Как дела с распознаванием?',45),t('c2','text','Модель проверена на ста записях, ошибок вдвое меньше.\n\nПоставить её вместо прежней?\n\n- → Да, поставь\n- → Пока нет',44),turn('c3',44)],
+ [{"sleep":2},{"say":"Ночная проверка прошла: все сто записей распознаны."}])

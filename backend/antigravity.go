@@ -542,7 +542,7 @@ func (c *Chat) agSend(itemID string, in messageIn, paths []string) (int, any) {
 	for i, f := range in.Files {
 		refs = append(refs, FileRef{Name: filepath.Base(paths[i]), Size: f.Size})
 	}
-	it := &Item{ID: itemID, Kind: "user", Text: in.Text, Files: refs, Secrets: in.secretIDs, From: in.From, State: "sent"}
+	it := &Item{ID: itemID, Kind: "user", Text: in.Text, Files: refs, Secrets: in.secretIDs, From: in.From, Re: in.re, State: "sent"}
 	if c.busy() {
 		it.State = "queued"
 	}

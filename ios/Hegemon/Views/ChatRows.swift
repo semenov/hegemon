@@ -21,20 +21,21 @@ struct ItemRow: View {
             let split = QuickReplies.split(box.visibleText)
             let streaming = box.item.state == "streaming" || box.revealing
             let settled = box.item.settled != nil
+            let live = chat.meta.holds != true && chat.repliesLive(box) // else the buttons are over the field (QuestionPanel)
             if box.item.parent == nil, split.found, !chat.isLastWord(box) {
                 prose(split.text, streaming: streaming)
             } else if box.item.parent == nil, split.found, let q = QuickReplies.question(split.text) {
                 VStack(alignment: .leading, spacing: 14) {
                     if !q.rest.isEmpty { prose(q.rest, streaming: streaming) }
-                    QuestionBlock(question: q.question, replies: chat.repliesLive(box) || settled ? split.replies : [], settled: settled) { [chat] in
+                    QuestionBlock(question: q.question, replies: live || settled ? split.replies : [], settled: settled) { [chat] in
                         chat.send($0, images: [])
                     }
                 }
-            } else if box.item.parent == nil, chat.repliesLive(box) || settled && chat.isLastWord(box), !split.replies.isEmpty {
+            } else if box.item.parent == nil, split.found, live || chat.meta.holds == true || settled && chat.isLastWord(box), !split.replies.isEmpty {
                 // Replies after an answer that doesn't end with its question: the buttons alone.
                 VStack(alignment: .leading, spacing: 14) {
                     prose(split.text, streaming: streaming)
-                    QuickReplies(replies: split.replies, settled: settled) { [chat] in chat.send($0, images: []) }
+                    if live || settled { QuickReplies(replies: split.replies, settled: settled) { [chat] in chat.send($0, images: []) } }
                 }
             } else {
                 prose(streaming ? QuickReplies.withoutBareBullet(box.visibleText) : box.visibleText, streaming: streaming)
@@ -97,6 +98,13 @@ struct UserBubble: View {
                     Label(ServerText.show(from), systemImage: "arrow.turn.down.right")
                         .font(.ui(12.5, .medium)).foregroundStyle(Theme.violet)
                         .accessibilityIdentifier("message.from")
+                }
+                if let re = item.re { // what it answers is no longer right above it
+                    Text(MD.inline(re, codeSize: 12.5))
+                        .font(.ui(13.5)).foregroundStyle(Theme.muted).lineLimit(2).multilineTextAlignment(.leading)
+                        .padding(.leading, 10)
+                        .overlay(alignment: .leading) { Capsule().fill(Theme.aurora).frame(width: 2.5) }
+                        .accessibilityIdentifier("message.re")
                 }
                 let thumbs = thumbs
                 if !thumbs.isEmpty {

@@ -949,6 +949,9 @@ final class ItemBox: Identifiable {
 final class ChatModel: Identifiable {
     let id: String
     var meta: ChatMeta
+    /// Questions answered on this device, which the Mac hasn't heard of yet; the one looked at, of several (QuestionPanel.swift).
+    var answeredHere: Set<String> = []
+    var pickedQuestion: String?
     var state = ChatState()
     var seq = 0
     var loaded = false
@@ -986,7 +989,7 @@ final class ChatModel: Identifiable {
     /// What went wrong loading it or sending from it.
     var partError: String?
 
-    @ObservationIgnored private var index: [String: Int] = [:]
+    @ObservationIgnored var index: [String: Int] = [:]
     @ObservationIgnored private(set) weak var store: AppStore?
     @ObservationIgnored private var ticker: FrameTicker?
 
@@ -1390,17 +1393,24 @@ final class ChatModel: Identifiable {
 
     // MARK: Actions
 
-    func send(_ text: String, images: [Attachment], files: [FileAttachment] = [], secrets: [SecretAttachment] = []) {
+    /// `answers`: the question whose button this is.
+    func send(_ text: String, images: [Attachment], files: [FileAttachment] = [], secrets: [SecretAttachment] = [], answers: OpenQuestion? = nil) {
         if let task { // into the task's own session, as an answer to it
             Task { partError = await parent?.answerTodo(task, text, Enclosed(images: images, files: files, secrets: secrets)) }
             return
         }
         let clientID = UUID().uuidString
+        // Words of yours take the question off as well: whether they answer it, the agent sees (backend/open_question.go).
+        let question = text.trimmingCharacters(in: .whitespaces).hasPrefix("/") ? nil : answers ?? shownQuestion
+        let re = answers.flatMap { isInSight($0) ? nil : $0.text }
+        if let question { answeredHere.insert(question.id) }
         let local = Item(id: "local-" + clientID, kind: "user", text: text, state: "sending", ts: .now,
                          images: images.map { $0.thumb.base64EncodedString() },
                          files: files.isEmpty ? nil : files.map(\.ref),
                          secrets: secrets.isEmpty ? nil : secrets.map(\.id.uuidString))
-        boxes.append(ItemBox(local, revealed: true))
+        var shown = local
+        shown.re = re
+        boxes.append(ItemBox(shown, revealed: true))
         reindex()
         tick += 1
         Haptics.send()
@@ -1410,11 +1420,12 @@ final class ChatModel: Identifiable {
                 var refs: [[String: Any]] = []
                 for f in files { refs.append(try await store.upload(f)) }
                 // With files the Mac fetches them before it answers.
-                try await store.call("POST", "/api/chats/\(id)/messages",
-                                     body: ["text": text, "client_id": clientID, "images": images.map(\.json), "files": refs,
-                                            "secrets": secrets.map(\.value)],
-                                     timeout: files.isEmpty ? 40 : 300)
+                var body: [String: Any] = ["text": text, "client_id": clientID, "images": images.map(\.json), "files": refs,
+                                           "secrets": secrets.map(\.value)]
+                if let question { body[answers == nil ? "shown" : "answers"] = question.id }
+                try await store.call("POST", "/api/chats/\(id)/messages", body: body, timeout: files.isEmpty ? 40 : 300)
             } catch {
+                if let question { answeredHere.remove(question.id) }
                 if let i = index["local-" + clientID] {
                     boxes[i].item.state = "failed"
                     boxes[i].item.error = error.localizedDescription

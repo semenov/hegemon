@@ -89,16 +89,7 @@ struct QuickReplies: View {
                     Haptics.send()
                     send(reply)
                 } label: {
-                    Text(reply)
-                        .font(.ui(15, .semibold))
-                        .foregroundStyle(settled ? Theme.muted : Theme.ground)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 10)
-                        .background(settled ? AnyShapeStyle(Theme.surface) : AnyShapeStyle(Theme.aurora), in: .rect(cornerRadius: 18, style: .continuous))
-                        .shadow(color: settled ? .clear : Theme.violet.opacity(0.35), radius: 10, y: 3)
-                        .contentShape(.rect(cornerRadius: 18, style: .continuous))
+                    ReplyLabel(text: reply, settled: settled)
                 }
                 .buttonStyle(.plain)
                 .allowsHitTesting(!settled) // not .disabled, which would dim them once more
@@ -114,6 +105,25 @@ struct QuickReplies: View {
         .frame(maxWidth: .infinity, alignment: .trailing)
         .animation(.easeOut(duration: 0.25), value: settled)
         .transition(.opacity)
+    }
+}
+
+/// A reply's button, under the answer or over the field.
+struct ReplyLabel: View {
+    let text: String
+    var settled = false
+
+    var body: some View {
+        Text(text)
+            .font(.ui(15, .semibold))
+            .foregroundStyle(settled ? Theme.muted : Theme.ground)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .background(settled ? AnyShapeStyle(Theme.surface) : AnyShapeStyle(Theme.aurora), in: .rect(cornerRadius: 18, style: .continuous))
+            .shadow(color: settled ? .clear : Theme.violet.opacity(0.35), radius: 10, y: 3)
+            .contentShape(.rect(cornerRadius: 18, style: .continuous))
     }
 }
 
