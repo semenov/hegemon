@@ -80,6 +80,7 @@ A turn that ended without a report is made old with `r.quiet()`.
 Nearly every call leaves a `go autoStep` and a `go keepAwake` behind. What such a step must not see half done (a new version, the
 queue switched on again) is changed in `r.between(...)`; a restart is played with `r.restart()` or `loadAgain()`, never a bare `loadChats()`,
 which takes no locks (flaky `TestUpdateNoCircle`, `TestAsideRestart`, Dec 24). To find such a race, put a `time.Sleep` in the suspected gap: it then fails every time.
+With two at once, a test that lifts the pause has no say over what starts in the free place: the queue's step after the last call may still be going on (flaky `TestCancelTogether`, Dec 26; `letGoOne` lifts it with one at a time).
 A chat made in a test without `focusSetup` mustn't get items by `put`: it's saved a second later, into the state of whichever test runs then, over a chat with the same ID (Dec 24); `restore` saves nothing.
 `TestCutTaskManyTimes` failed on Linux up to half the time (Dec 24) for a fault of the server's: an item's ID is the millisecond and a count that begins anew with each start, so a restart within one millisecond gave a new
 message an old one's ID, and `put` laid it in the old one's place. `newID` skips the taken ones now (`TestNewIDAfterRestart`).

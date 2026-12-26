@@ -195,6 +195,14 @@ func TestTogetherEnds(t *testing.T) {
 	}
 }
 
+// letGoOne lets the held queue go with one at a time. With two, the next task may start in the free place at any moment (the
+// queue's step after "start", say, is still going on), before the first could take it along.
+func (r *autoRig) letGoOne() {
+	r.c.mu.Lock()
+	defer r.c.mu.Unlock()
+	r.c.setAuto(func(a *Auto) { a.Paused, a.AtOnce = false, 1 })
+}
+
 // In a copy they share a branch, and merge once.
 func TestTogetherInCopy(t *testing.T) {
 	r, main := twoRig(t)
@@ -203,9 +211,7 @@ func TestTogetherInCopy(t *testing.T) {
 	r.call("POST", "starttodo", map[string]any{"id": "A"})
 	r.want("A|A,B,C|false")
 	r.cantCmd("A", "take", k[1], "", "holds the queue")
-	r.c.mu.Lock()
-	r.c.setAuto(func(a *Auto) { a.Paused = false })
-	r.c.mu.Unlock()
+	r.letGoOne()
 	r.mustCmd("A", "take", k[1]+" "+k[2], "")
 	dir, both := r.room("A").projectDir(), k[0]+"-together"
 	if gitBranch(dir) != both {
