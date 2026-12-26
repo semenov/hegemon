@@ -143,6 +143,9 @@ updated, `events`, `tasks came`, `list came` what the Mac sent. `Frames.note("..
 On the user's own chat: `tools/stage-real-chat.py $S <chat id> [--to <time>] [--no-cards]` makes a scratch state of a copy with its project's tasks made harmless and one that
 writes a step each second; start the server with `$S/bin` first in PATH. An answer that streams: `TestSend` with `<<<[{"say": "..."}]>>>` (`tools/claude-mock.py`).
 One run says little: that lag came and went by the minute with the times on the cards. Shift the clock (`Date.short`) and compare several minutes, or a "fix" is luck.
+**What a second costs** (hgm-cwsswm): slow frames exactly a second apart with nothing after them ("slow frame: 736 ms; ") are a counter's tick (`TimelineView`) that goes through all of SwiftUI's graph. It needs no scrolling: open the chat on the copy, let it be, and compare the
+process's `ps -o cputime=` over 6 s: 5 ms a second is right, it was 760. To find which view does it, switch parts off by a launch argument and measure each. A ticking counter in an idle chat: the step `{"bg": "..."}` of `tools/claude-mock.py`. The Mac app didn't have it (8 ms).
+On a stand, programs' messages have a limit an hour (`$S/state/sent.json`, server stopped), and a new simulator's question about notifications keeps the app from connecting: such a run measures an empty chat, look at its picture.
 `ScrollStays` (UI): `testReading` (what's read above doesn't move while items come; send a chat of many small steps beside it), `testEarlier` (two pictures around "Show earlier"). `EarlierPages`: a chat with pages (docs/storage.md) read back to its first message.
 A chat lays out only its last `ChatView.page` items ("Show earlier"
 adds more): the stack isn't lazy, and an 83k-pt chat scrolled at ~40 fps with 1 s stalls.

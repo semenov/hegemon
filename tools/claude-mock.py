@@ -3,7 +3,7 @@
 first in PATH as `claude`, executable. It needs nothing but Python, calls nobody, and says it's signed in.
 
 It does what the last message says, a JSON list of steps between <<< and >>>:
-  {"say": "text"}  {"cmd": "ls"}  {"sleep": 2}
+  {"say": "text"}  {"cmd": "ls"}  {"sleep": 2}  {"bg": "what it does"} (a command that stays in the background, its seconds counting in the chat)
 or, without one, what the file claude-mock.json in the folder it's started in has. Anything else it repeats back.
 A `cmd` is really run, by a shell, in that folder; its output is the step's.
 """
@@ -75,6 +75,8 @@ for line in sys.stdin:
     for s in steps(text):
         if "sleep" in s:
             time.sleep(s["sleep"])
+        elif "bg" in s:
+            out(type="system", subtype="background_tasks_changed", tasks=[{"task_id": "bg1", "task_type": "local_bash", "description": s["bg"], "start_time": int(time.time() * 1000)}])
         elif "cmd" in s:
             cmd(s["cmd"])
         else:
