@@ -105,11 +105,13 @@ struct Item: Codable, Identifiable, Equatable, Sendable {
     var bg: Background?
     /// fresh: Claude's session that begins or goes on here.
     var session: String?
+    /// turn: the task's question it was about, and nothing else (AgentTalk.swift). Nil from a server before Dec 26.
+    var about: String?
     /// task: one Claude added in this chat, as it is now.
     var todo: Todo?
 
     enum CodingKeys: String, CodingKey {
-        case id, kind, title, text, state, ts, images, files, secrets, from, chat, tool, input, result, pictures, parent, answer, error, until, limit, summary, auto, turns, bg, todo, session, settled
+        case id, kind, title, text, state, ts, images, files, secrets, from, about, chat, tool, input, result, pictures, parent, answer, error, until, limit, summary, auto, turns, bg, todo, session, settled
         case titleRu = "title_ru", toolId = "tool_id", inputRaw = "input_raw", requestId = "request_id"
         case durationMs = "duration_ms", costUsd = "cost_usd"
     }

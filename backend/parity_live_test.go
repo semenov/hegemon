@@ -1509,6 +1509,9 @@ var parityProbes = []parityProbe{
 		base, _ := x.project("-base")
 		b := x.start(base, "Запомни: порт 8123 я обещал магазину, а 8080 занят навсегда. Ничего не делай, ответь «ок».", messageIn{})
 		x.idle(b)
+		b.mu.Lock()
+		answered := b.meta.AnsweredAt
+		b.mu.Unlock()
 		c := x.chat(shop)
 		c.mu.Lock()
 		c.claudeAdds(localRequest{Title: "Узнать порт", ReadOnly: true, Text: "Узнай, какой порт пользователь обещал магазину. Об этом он говорил в чате проекта " + base + ", в файлах этого нет. В отчёте назови порт."}, "chat")
@@ -1517,6 +1520,11 @@ var parityProbes = []parityProbe{
 		open, done := x.tasks(c)
 		all := append(open, done...)
 		x.check(len(done) == 1 && has(done[0].Result, "8123"), "a task asks another chat and gets the answer", about(&all[0]))
+		x.idle(b)
+		b.mu.Lock()
+		turn, line := pickItem(b.items, func(it *Item) bool { return it.About != "" }), b.summary().Preview
+		x.check(turn != nil && b.notForUser(turn) && b.meta.AnsweredAt == answered && !has(line, "магазин", "8123"), "which the user isn't told of as an answer to them", line+" "+brief(turn))
+		b.mu.Unlock()
 		if _, err := handleLocal(localRequest{Cmd: "handoff", Chat: c.meta.ID, To: base, Text: "Ответь прямо в чате, без задачи: какой порт занят навсегда?"}); err != nil {
 			x.log("%v", err)
 		}

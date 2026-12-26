@@ -61,6 +61,7 @@ type Item struct {
 	// turn
 	DurationMS int64   `json:"duration_ms,omitempty"`
 	CostUSD    float64 `json:"cost_usd,omitempty"`
+	About      string  `json:"about,omitempty"`   // the task's question it was about, and nothing else (between.go)
 	Session    string  `json:"session,omitempty"` // fresh: Claude's, which begins or goes on here (task_session.go)
 	Turns      int     `json:"turns,omitempty"`   // fresh: the answers of the session before it
 	Error      string  `json:"error,omitempty"`
@@ -272,6 +273,7 @@ type Chat struct {
 	// news of the tasks (manager.go)
 	saying      bool           // on their way to the agent
 	newsUpdated time.Time      // the chat's place in the list before them
+	askedNow    bool           // the same, before a task's question that's being answered (between.go)
 	answered    []answeredTask // questions of tasks the user has answered in the tasks, the latest (settled.go)
 	newsNext    time.Time      // not before then, after an error
 	newsFails   int
@@ -571,6 +573,9 @@ func (c *Chat) put(it *Item) {
 	}
 	if it.Kind == "turn" && c.item(it.ID) == nil {
 		c.newsTurn(it)
+		if it.State != "quiet" && !c.isRoom() {
+			it.About = c.aboutAsk()
+		}
 	}
 	c.veil(it, c.item(it.ID))
 	i, had := c.index[it.ID]
@@ -580,7 +585,7 @@ func (c *Chat) put(it *Item) {
 	} else {
 		c.index[it.ID] = len(c.items)
 		c.items = append(c.items, it)
-		if it.Kind == "turn" && it.State != "quiet" {
+		if it.Kind == "turn" && it.State != "quiet" && !c.notForUser(it) {
 			c.meta.AnsweredAt = it.TS.UnixMilli()
 		}
 	}
@@ -734,9 +739,10 @@ func (c *Chat) summary() Summary {
 			}
 		}
 	}
+	theirs := exchanges(c.items)
 	for i := len(c.items) - 1; i >= 0; i-- {
 		it := c.items[i]
-		if it.Veiled {
+		if it.Veiled || theirs[it.ID] || strings.HasPrefix(it.ID, "u-"+replyItem) { // nor what other agents wrote: the chat says what came of it
 			continue
 		}
 		if it.Kind == "ask" && it.State == "pending" {

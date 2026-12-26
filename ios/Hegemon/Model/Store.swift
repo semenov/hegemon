@@ -1034,7 +1034,13 @@ final class ChatModel: Identifiable {
     /// several blocks in a row (Claude Code sends the time first, then the text at once) is one
     /// row: only its first block is listed, and `thinkingRun` gathers the rest. Thinking with nothing
     /// to say isn't there at all, so the steps around it stay together.
+    /// What agents wrote to each other is one row too, its question (AgentTalk.swift).
     var visible: [ItemBox] {
+        let theirs = Set(exchanges.flatMap { $0.inside.map(\.id) })
+        return rows(of: theirs.isEmpty ? boxes : boxes.filter { !theirs.contains($0.id) })
+    }
+
+    func rows(of boxes: [ItemBox]) -> [ItemBox] {
         var out: [ItemBox] = []
         for b in boxes where b.item.parent == nil {
             if b.item.kind == "thinking", out.last?.item.kind == "thinking" { continue }
@@ -1179,7 +1185,9 @@ final class ChatModel: Identifiable {
     /// after it. Its closing question is set apart only until then (the user asked, Dec 22).
     func isLastWord(_ box: ItemBox) -> Bool {
         guard let i = index[box.id], i < boxes.count, boxes[i] === box else { return false }
-        return !boxes[(i + 1)...].contains { $0.item.parent == nil && ["user", "text", "fresh"].contains($0.item.kind) }
+        // A task's question answered since, and what was said to it, isn't said to the user.
+        let theirs = exchanges.reduce(into: Set<String>()) { $0.formUnion([$1.question.id] + $1.inside.map(\.id)) }
+        return !boxes[(i + 1)...].contains { $0.item.parent == nil && ["user", "text", "fresh"].contains($0.item.kind) && !theirs.contains($0.id) }
     }
 
     /// Whether an answer's quick replies can be sent: its turn has ended, it's still the chat's last
@@ -1187,7 +1195,7 @@ final class ChatModel: Identifiable {
     /// after it don't count (the user asked, Dec 24: a finished task's card took the buttons away), nor does the
     /// conversation being compacted: the reply is held until that's over.
     func repliesLive(_ box: ItemBox) -> Bool {
-        guard !state.busy || state.compacting == true, isLastWord(box), let i = index[box.id] else { return false }
+        guard !state.busy || state.compacting == true || answersTask, isLastWord(box), let i = index[box.id] else { return false }
         let after = boxes[(i + 1)...]
         guard let end = after.firstIndex(where: { $0.item.kind == "turn" }) else { return false }
         // A request in the same turn came after the question; a later one (a background agent's)
@@ -1252,7 +1260,7 @@ final class ChatModel: Identifiable {
                 if let st = ev.state, task == nil || active {
                     let wasBusy = state.busy && state.compacting != true
                     state = st
-                    if wasBusy && !st.busy && task == nil { Haptics.done() }
+                    if wasBusy && !st.busy && task == nil && !answeredTask { Haptics.done() }
                 }
             case "meta":
                 if let m = ev.meta { meta = m }

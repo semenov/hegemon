@@ -438,7 +438,13 @@ func (c *Chat) turnOver(turn *Item, stopped bool) {
 	if by == "tasks" && turn.Error == "" && !c.asksUser() && !c.ofProgram(turn) { // the task's own notification was there already (manager.go)
 		stopped = true
 	}
-	if !stopped && turn.State != "quiet" && by != "ask" { // another project's task asked, not the user
+	if turn.About != "" { // also with a message of the user's that is taken only after it
+		by = "ask"
+	}
+	if by == "ask" && turn.Error == "" && !c.notForUser(turn) { // it asks the user something too
+		by = ""
+	}
+	if !stopped && turn.State != "quiet" && by != "ask" { // a task asked, not the user
 		c.notifyAnswer(turn)
 	}
 	if len(c.meta.News) > 0 {

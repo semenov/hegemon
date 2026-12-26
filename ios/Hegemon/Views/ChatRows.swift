@@ -5,12 +5,15 @@ import SwiftUI
 struct ItemRow: View {
     let box: ItemBox
     let chat: ChatModel
+    /// In the sheet of a talk between agents (AgentTalk.swift).
+    var aside = false
 
     var body: some View {
         #if DEBUG
         let _ = Frames.note("row")
         #endif
         switch box.item.kind {
+        case "user" where box.item.isLetter: AgentTalkCard(box: box, chat: chat)
         case "user": UserBubble(item: box.item, chat: chat).environment(\.discuss, discuss)
         case "text":
             // An answer ending with quick replies: its question set apart, the replies under it,
@@ -50,7 +53,7 @@ struct ItemRow: View {
         case "turn": 
             VStack(alignment: .leading, spacing: 12) {
                 TurnFooter(item: box.item, copy: { [chat] in chat.answerMarkdown(endingAt: box) },
-                           discuss: chat.canDiscuss ? { [chat] in if let it = chat.answer(endingAt: box) { chat.discuss(it) } } : nil)
+                           discuss: chat.canDiscuss && !aside ? { [chat] in if let it = chat.answer(endingAt: box) { chat.discuss(it) } } : nil)
                 if chat.canContinue(box), let store = chat.store {
                     ContinueOn(moves: store.moves(from: chat.meta.engine), from: chat.side, lines: chat.switchLines) { [chat] in chat.setModel(ModelPick($0.model)) }
                 }
@@ -61,7 +64,7 @@ struct ItemRow: View {
 
     /// "Discuss separately" in the menu of the message's text.
     private var discuss: ((String?) -> Void)? {
-        guard chat.canDiscuss, box.item.parent == nil else { return nil }
+        guard chat.canDiscuss, !aside, box.item.parent == nil else { return nil }
         return { [chat, item = box.item] in chat.discuss(item, part: $0) }
     }
 

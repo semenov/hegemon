@@ -84,7 +84,7 @@ func (s *savedItem) same(b *Item) bool {
 		a.Title == b.Title && a.TitleRu == b.TitleRu && a.Pictures == b.Pictures && a.Parent == b.Parent &&
 		(a.Bg == nil) == (b.Bg == nil) && (a.Bg == nil || *a.Bg == *b.Bg) &&
 		a.RequestID == b.RequestID && a.Answer == b.Answer && a.Review == b.Review && a.Summary == b.Summary && a.Auto == b.Auto &&
-		a.DurationMS == b.DurationMS && a.CostUSD == b.CostUSD && a.Session == b.Session && a.Turns == b.Turns &&
+		a.DurationMS == b.DurationMS && a.CostUSD == b.CostUSD && a.Session == b.Session && a.About == b.About && a.Turns == b.Turns &&
 		a.Error == b.Error && a.Until == b.Until && a.Limit == b.Limit && a.Veiled == b.Veiled && a.Settled == b.Settled
 }
 

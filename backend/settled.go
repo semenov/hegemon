@@ -46,9 +46,10 @@ func (c *Chat) settleQuestion() {
 		return
 	}
 	var q *Item
+	theirs := exchanges(c.items)
 	var began, ended int64 // of its turn
 	for it := range c.backward() {
-		if it.Veiled || it.Parent != "" {
+		if it.Veiled || it.Parent != "" || theirs[it.ID] {
 			continue
 		}
 		if q == nil {

@@ -155,8 +155,15 @@
     another's under its lock; why a task doesn't start is `Todo.Stands`. One begun and waiting for its turn is "In line", no longer "Open". `AskedTasksLook`, staged by `tools/stage-asked.py`; live probe `asked`.
   - **Agents can't write to each other without end**: 5 questions from a task since the user's last word, 20 a day to one chat. In a turn that began with another agent's question only an answer is allowed (no tasks, no moving);
     with news, no moving on and no `--agreed` (`turnBy`, `forAgents`).
-  - A question goes to a chat when it's idle, and keeps the task's place for 10 min; then "No answer yet", and it goes on or waits. No push, not unread, an archived chat stays archived. A project with no chat can't be asked, only given a task (a chat is made).
+  - A question goes to a chat when it's idle, and keeps the task's place for 10 min; then "No answer yet", and it goes on or waits. No push, not unread, no line in the list, the chat keeps its place there, an archived one stays archived (next point). A project with no chat can't be asked, only given a task (a chat is made).
     A day with no news at all is told once.
+  - **Agents' words don't look like words to the user** (hgm-ywa979; the user, Dec 26, over a screen-long answer to a task: "was this message meant for me?"). A question to a chat (`ask`) and all that comes of it till the turn ends is an **exchange**: one card in the
+    chat, "Task ◆ … asked the chat", the question's first two lines, "The chat is answering it" / "answered it"; a tap opens all of it in a sheet, live too. A sheet and not in place: a long answer would fill the chat again, and closing it would lose the place.
+    The rules are twice, the same: `backend/between.go` (`exchanges`) and `Views/AgentTalk.swift`. They go by the message's ID (`u-ln-…`) and `from`, so old chats and older servers have the card too. A turn says itself what it was about (`Item.About`), if about nothing else:
+    a message of the user's sent meanwhile and taken after it stands in the middle.
+    Never folded: what comes after the user's own message in the same turn, a request waiting for a tap, a text with quick replies (also unread and a notification then), a turn that failed. A question the chat had asked the user before stays its last word with its buttons, also while the task is answered
+    (`isLastWord`, `repliesLive`, `settleQuestion`). On the server: no `AnsweredAt`, `Preview` skips it, `keepsPlace`.
+    What other agents send here (`re-`, `qa-`, moved work) is a card of the same look instead of the user's bubble; the chat's answer to that is for the user and stays as it was. `TestAskIsNotForUser`, `TestExchanges`; the look: `tools/stage-agent-talk.py`, `AgentTalkLook`.
   - **What isn't the user's**: such a message has `from` ("Question from task … of …", "Answer from …", "Done in …"), shown over it in the chat and in the task's conversation, drawn as Markdown; its note tells the agent whose words they are and that they're no consent.
   - Chats already going hear of it by `promptRev` 21 (`linksNote`).
   - Tests: `TestLinks…` (the site in three projects, a failure in the middle, a circle, limits, a chat's answer, moved work), stand-ins for agents; live `TestParity` with `TOWER_PARITY_ONLY=links,asks`. The screens: `tools/stage-links.py`, `LinkedTasksLook`.

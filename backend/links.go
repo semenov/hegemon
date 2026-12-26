@@ -474,6 +474,9 @@ func stepAsk(l Link) {
 	case !l.Sent:
 		to.mu.Lock()
 		free := !to.busy() && len(to.queued)+len(to.heldBack) == 0 && to.compacting == nil && !to.deleted
+		if free {
+			to.askedNow, to.newsUpdated = true, to.meta.Updated
+		}
 		to.mu.Unlock()
 		if !free { // in a turn of its own, or its last message would answer the user, not the task
 			break
@@ -484,6 +487,9 @@ func stepAsk(l Link) {
 			if e, ok := resp.(map[string]string); ok {
 				why = e["error"]
 			}
+			to.mu.Lock()
+			to.askedNow, to.newsUpdated = false, time.Time{}
+			to.mu.Unlock()
 			l.close(func(l *Link) { l.add("failed", why, LinkTask{}) })
 			return
 		}

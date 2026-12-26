@@ -387,10 +387,10 @@ func (c *Chat) newsTurn(turn *Item) {
 // keepsPlace: after a turn nobody sees, the chat stays where it was in the list, unless the user has written
 // meanwhile (send). Caller holds c.mu.
 func (c *Chat) keepsPlace(turn *Item) {
-	if turn.State == "quiet" && !c.newsUpdated.IsZero() {
+	if (turn.State == "quiet" || c.notForUser(turn)) && !c.newsUpdated.IsZero() {
 		c.meta.Updated = c.newsUpdated
 	}
-	c.newsUpdated = time.Time{}
+	c.newsUpdated, c.askedNow = time.Time{}, false
 }
 
 // asksUser: the last answer needs a word from the user.

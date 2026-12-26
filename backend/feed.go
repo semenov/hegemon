@@ -237,7 +237,7 @@ func feedLatest() *feedRow {
 // said something (keepsPlace). Caller holds c.mu.
 func (c *Chat) place() time.Time {
 	at := c.meta.Updated
-	if !c.newsUpdated.IsZero() && (c.saying || len(c.meta.Telling) > 0) {
+	if !c.newsUpdated.IsZero() && (c.saying || c.askedNow || len(c.meta.Telling) > 0) {
 		at = c.newsUpdated
 	}
 	for _, list := range [][]Todo{c.todos, c.doneTodos} {
