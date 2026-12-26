@@ -32,7 +32,7 @@ if [ -n "$publish" ]; then
 fi
 
 [ -f "$key" ] || stop "no key $key (cd tools/release && go run . key <file> makes one; it has to be the one in backend/release.go)"
-public=$(cd tools/release && go run . key "$key")
+public=$(cd tools/release && ../go.sh run . key "$key")
 if [ -z "${RELEASE_KEY:-}" ]; then
   grep -q "releaseKey = \"$public\"" backend/release.go || stop "$key isn't the key in backend/release.go: nobody's server would take it"
 fi
@@ -41,7 +41,7 @@ rm -rf "$out"; mkdir -p "$out"; out=$(cd "$out" && pwd)
 echo "building"
 builds=
 for t in darwin-arm64 darwin-amd64 linux-amd64 linux-arm64; do
-  (cd backend && CGO_ENABLED=0 GOOS=${t%-*} GOARCH=${t#*-} go build -trimpath \
+  (cd backend && CGO_ENABLED=0 GOOS=${t%-*} GOARCH=${t#*-} ../tools/go.sh build -trimpath \
     -ldflags="-s -w -X main.version=$version -X main.releaseKey=$public" -o "$out/hegemon-$t" .) &
   builds="$builds $!"
 done
@@ -70,7 +70,7 @@ else
 fi
 
 for f in "$out"/hegemon-*; do gzip -9n "$f"; done
-(cd tools/release && go run . list "$key" "$version" "$(date +%F)" "$commit" "$out")
+(cd tools/release && ../go.sh run . list "$key" "$version" "$(date +%F)" "$commit" "$out")
 # The licenses of what's linked in ask to go along with it.
 (cd backend && for os in darwin linux; do GOOS=$os go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}}	{{.Dir}}{{end}}{{end}}' .; done) | sort -u |
   while IFS='	' read -r name dir; do

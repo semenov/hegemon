@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -22,6 +23,7 @@ func TestMain(m *testing.M) {
 		}
 		os.Exit(0)
 	}
+	ownCache()
 	if os.Getenv("TOWER_STATE") != "" {
 		os.Exit(m.Run())
 	}
@@ -39,6 +41,20 @@ func TestMain(m *testing.M) {
 	code := m.Run()
 	os.RemoveAll(dir)
 	os.Exit(code)
+}
+
+// ownCache gives the servers that tests build the cache of tools/go.sh, which is kept under a limit, and turns away an agent that
+// ran plain `go test`: that fills the cache all projects share (docs/testing.md, Build caches).
+func ownCache() {
+	if os.Getenv("GOCACHE") != "" || os.Getenv("CI") != "" {
+		return
+	}
+	if os.Getenv("HEGEMON_CHAT") != "" && slices.ContainsFunc(os.Args, func(a string) bool { return strings.HasPrefix(a, "-test.paniconexit0") }) {
+		log.Fatal("Run ../tools/go.sh test instead of go test, with the same arguments, and the same for go build and go vet: docs/testing.md, Build caches.")
+	}
+	if dir, err := os.UserCacheDir(); err == nil {
+		os.Setenv("GOCACHE", filepath.Join(dir, "hegemon-go-build"))
+	}
 }
 
 // emptyState gives the test an empty state folder, and empties it after.

@@ -20,8 +20,8 @@ now = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
 json.dump(dict(meta=dict(id=sys.argv[2], project="showcase", title="showcase", created=now, updated=now),
                items=[dict(id="i0", kind="user", ts=now, text="Hello", state="sent"), dict(id="i1", kind="text", ts=now, text="The chat of the push", state="done")]), open(sys.argv[1], "w"))
 PY
-(cd "$root/relay" && go build -o "$dir/relay" .)
-(cd "$root/backend" && go build -o "$dir/hegemon" .)
+(cd "$root/relay" && "$root/tools/go.sh" build -o "$dir/relay" .)
+(cd "$root/backend" && "$root/tools/go.sh" build -o "$dir/hegemon" .)
 id=$(basename "$key" .p8)
 APNS_KEY=$(base64 -i "$key") APNS_KEY_ID=${id#AuthKey_} APNS_TEAM=$team PORT=$port DATA_DIR=$dir/data "$dir/relay" > "$dir/relay.log" 2>&1 &
 relay=$!

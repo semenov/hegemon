@@ -1,6 +1,6 @@
 #!/bin/bash
 # A relay and a server with a home of made-up folders, one of them (work/api) a project already, for the UI test ConnectedProject (docs/testing.md).
-# tools/stage-places.sh <empty dir with relayd, hegemon and client.test (go test -c in backend)> <port>; writes <dir>/digits.txt, moves work/api away and says where it is when the test asks; ends when <dir>/stop appears.
+# tools/stage-places.sh <empty dir with relayd, hegemon and client.test (../tools/go.sh test -c in backend)> <port>; writes <dir>/digits.txt, moves work/api away and says where it is when the test asks; ends when <dir>/stop appears.
 S=$(cd "$1" && pwd -P) PORT=$2 H=$S/home
 mkdir -p "$S/data" "$S/shots" "$S/state"; rm -f "$S/stop" "$S"/shots/ask-*
 mkdir -p "$H"/Dev/notes "$H"/work/api/docs

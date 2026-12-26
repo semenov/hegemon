@@ -14,7 +14,7 @@ iPhone (Hegemon) ──wss──▶ hegemon.semenov.ai ◀──wss── Mac (h
 ## Relay
 
 `relay/` is the server between them, deployed with [homebase](https://github.com/semenov/homebase):
-`cd relay && homebase deploy` (settings in `relay/homebase.toml`; `go test ./...` first). It
+`cd relay && homebase deploy` (settings in `relay/homebase.toml`; `../tools/go.sh test ./...` first). It
 forwards frames it can't read: the Mac signs in with the Ed25519 key its ID is the hash of, and
 the phone and Mac agree on keys the relay never sees. One exception: the start of a new project's first
 message (600 characters) goes to it in the clear, for a model to name the project, and isn't kept (`relay/names.go`). It also keeps, for the record, an email with its computers
@@ -102,6 +102,6 @@ drive the app by themselves for recording (see docs/testing.md). Gestures are dr
 - `ios/Hegemon/Model/Store.swift`: applies pushes, reveals streamed text smoothly, reconnects and
   resubscribes on its own.
 - Test against a running `hegemon serve`:
-  `TOWER_E2E_LINK="$(hegemon pair --no-wait | grep -o 'hegemon://[^ ]*')" TOWER_E2E_PROJECT=<name> TOWER_E2E_DIR=<dir> go test -run TestChatE2E -v`
+  `TOWER_E2E_LINK="$(hegemon pair --no-wait | grep -o 'hegemon://[^ ]*')" TOWER_E2E_PROJECT=<name> TOWER_E2E_DIR=<dir> ../tools/go.sh test -run TestChatE2E -v`
 
 Fonts: Exo 2 and JetBrains Mono, both under the SIL Open Font License (ios/Hegemon/Fonts/OFL-*.txt).

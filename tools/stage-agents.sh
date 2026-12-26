@@ -8,7 +8,7 @@
 set -e
 S=$(cd "$1" && pwd -P); root=$(cd "$(dirname "$0")/.." && pwd)
 mkdir -p "$S/home" "$S/bin" "$S/in" "$S/state" "$S/projects/hegemon"
-(cd "$root/backend" && go build -o "$S/bin/hegemon" .)
+(cd "$root/backend" && "$root/tools/go.sh" build -o "$S/bin/hegemon" .)
 cp "$root/tools/agent-mock.py" "$root/tools/claude-mock.py" "$S/bin"; chmod +x "$S/bin/agent-mock.py"
 for a in $2; do ln -sf agent-mock.py "$S/bin/$a"; done
 echo "{\"projects_dir\": \"$S/projects\"}" > "$S/config.json"

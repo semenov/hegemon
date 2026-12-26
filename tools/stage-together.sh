@@ -6,7 +6,7 @@
 set -e
 S=$1; root=$(cd "$(dirname "$0")/.." && pwd)
 mkdir -p "$S/bin" "$S/shots" "$S/state/chats" "$S/state/tasks" "$S/projects/hegemon" "$S/projects/meds"
-(cd "$root/backend" && go build -o "$S/bin/hegemon" .)
+(cd "$root/backend" && "$root/tools/go.sh" build -o "$S/bin/hegemon" .)
 printf '#!/bin/sh\nexec sleep 100000\n' > "$S/bin/claude"; chmod +x "$S/bin/claude"
 echo "{\"projects_dir\": \"$S/projects\"}" > "$S/config.json"
 for p in hegemon meds; do

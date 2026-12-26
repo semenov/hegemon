@@ -31,7 +31,7 @@ before onKeyPress, keyboardShortcut, UIKeyCommand and even UIApplication.sendEve
 composer catches the "\n" once it's typed and reads Shift/Option from the keyboard
 (`MacKeys`, GameController). XCUITest's synthetic Shift doesn't show there, so `ReturnSends`
 checks only plain Return. Iterate on a test with `xcodebuild build-for-testing` once, then
-`test-without-building` (no rebuild of the app and runner). UI tests run on the Mac too (`-destination 'platform=macOS,variant=Mac
+`test-without-building` (no rebuild of the app and runner; `-derivedDataPath` with it too). UI tests run on the Mac too (`-destination 'platform=macOS,variant=Mac
 Catalyst'`), but they share the app's settings: back them up (`defaults export ai.semenov.hegemon`)
 before pairing it with a scratch server, and import them after.
 

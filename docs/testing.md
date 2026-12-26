@@ -8,7 +8,7 @@ S=<scratch dir>; cd backend
 TOWER_STATE=$S/state TOWER_CONFIG=$S/config.json nohup ./hegemon serve > $S/serve.log 2>&1 &
 LINK=$(TOWER_STATE=$S/state TOWER_CONFIG=$S/config.json ./hegemon pair --no-wait | grep -o 'hegemon://[^ ]*')
 xcrun simctl launch <sim> ai.semenov.hegemon -pairLink "$LINK"          # pair the simulator
-TOWER_E2E_LINK="$LINK" TOWER_SEND_CHAT=<id> TOWER_SEND_TEXT="..." go test -run TestSend -count=1   # or TOWER_SEND_PROJECT=<name> for a new chat;
+TOWER_E2E_LINK="$LINK" TOWER_SEND_CHAT=<id> TOWER_SEND_TEXT="..." ../tools/go.sh test -run TestSend -count=1   # or TOWER_SEND_PROJECT=<name> for a new chat;
 # TOWER_SEND_IMAGE=<jpeg> attaches a picture and checks it comes back full size;
 # TOWER_SEND_FILE=<path> (with TOWER_STATE) sends a file through the relay and checks the Mac saved it
 ```
@@ -48,7 +48,7 @@ The user, Dec 24: tests take a cheap model by default ("or they'll run Claude on
 **With a relay of its own** (signing in, codes, limits: `docs/devices.md`), no real letters and nothing on the real relay:
 
 ```sh
-cd relay && go build -o $S/relayd . && mkdir -p $S/data
+cd relay && ../tools/go.sh build -o $S/relayd . && mkdir -p $S/data
 PORT=18471 DATA_DIR=$S/data MAIL_FILE=$S/letter.txt PUBLIC_URL=http://127.0.0.1:18471 $S/relayd > $S/relay.log 2>&1 &   # letters are written to MAIL_FILE
 # in the server's config.json: "relay": "ws://127.0.0.1:18471"; in the app: -relay ws://127.0.0.1:18471
 ```
@@ -153,7 +153,7 @@ until `hegemon install` registered the job again. The script now does that itsel
 it until the next install).
 
 The backend's tests: `tools/test.sh [-race]`, 6 processes at once, about 25 s (each has a state folder of its own). By hand:
-`go test -c -o /tmp/heg.test .` (a name without `.test` fails `TestLanguage`: `claudeSettings`), then `/tmp/heg.test -test.run '^(TestA|TestB)$'` for each part at once, from `backend/` (4 parts; also with `-race`).
+`../tools/go.sh test -c -o /tmp/heg.test .` (a name without `.test` fails `TestLanguage`: `claudeSettings`), then `/tmp/heg.test -test.run '^(TestA|TestB)$'` for each part at once, from `backend/` (4 parts; also with `-race`).
 If it hangs with no CPU used, `sample <pid>` first: all in `_dyld_start` means macOS never let the new program begin (its `syspolicyd` had restarted in that very second, Dec 26), nothing of ours. Kill it and run again.
 
 How well a model follows our rules: `TestPlay` with `TOWER_PLAY=<script>` (`docs/engines.md`, "Tasks on OpenCode"), run from `backend/`.
@@ -240,7 +240,7 @@ in the bar over the keyboard too, not only in the edit menu (`PasteImage`). Simu
 Not with `-composerDrafts "{}"`: an argument stands over what's saved, so no draft is kept in that run.
 `FieldKeys` (task numbers colored in the composer) wants `stage-tasks.py`, then `tools/stage-task-links.py`; `testDictated` also `TOWER_WAVS`.
 `DictationPanel` takes `TOWER_WAV`, one file of 25 s or more (`huge.wav` will do), not `TOWER_WAVS`: without it all three tests fail. Two
-simulators can run tests at once from one build: `build-for-testing`, then a `test-without-building` for each with its own `-resultBundlePath`.
+simulators can run tests at once from one build: `build-for-testing`, then a `test-without-building` for each with its own `-resultBundlePath` and `-derivedDataPath` (`build/sim2`; Build caches, below).
 `ConnectAgents` (UI): agents installed and signed in from the app, with `tools/stage-agents.sh <dir> "claude codex"` (stand-ins, `agent-mock.py`, signed in by a file) for `testFirst`, `testTask`, `testChat` in that order, and `""` for
 `testInstall` (Codex's real installer and a real code, nobody signs in; into the stage's own HOME) and `testDraft`. `TOWER_STAGE=<dir>`, pictures in its `shots`; `TOWER_LINK` for the first of each, with the app just removed; `TOWER_OPEN` (`draft:hegemon`,
 or the stage's chat `aaaaaaaa-1111-4222-8333-444444444444` for `testChat`), `TOWER_RU=1`. `-demoLaunch agents` with `-pairLink`: the first launch's page of agents.
@@ -257,6 +257,16 @@ plans; `<dir>/result.txt` has a line for each check.
 what was agreed before it. About 3 minutes, all at once.
 `SelfCompact` (UI): `testStaged` wants a chat whose last items are a question with quick replies, its `turn` and `{"kind":"compact","auto":true,"text":"Conversation compacted: 212.0k → 9.1k tokens","summary":"…"}`; `testReal` a scratch
 server with `TOWER_COMPACT_AT=20000` and a real chat on Haiku that has just asked something with replies: it waits for the compact (2 minutes) and taps a reply in the middle.
+
+## Build caches
+
+**Go: `tools/go.sh`, never plain `go`** (hgm-tg8qtt, Dec 26: the Mac's disk was filling up). One changed line of the backend, built, vetted and its tests built, leaves about 70 MB of new files (the package of 29 and 44 MB, once for the server and once for its tests), and
+Go's cache has no limit, it only drops what nobody used for 5 days: `~/Library/Caches/go-build` grew by 14 GB a day. The script gives Go a cache of our own, `~/Library/Caches/hegemon-go-build`, one for the project's folder and all its copies (libraries are compiled once),
+and before each run removes what was used longest ago beyond 3 GB. What was used in the last hour stays, so that a build beside it doesn't lose its files; a very busy hour or two may therefore go over the limit. Times are the same as with plain `go`: 2.0 s after a change, 0.16 s without one, 6 s with an empty cache, 0.04 s of it the look at the size.
+The other `go test` and `go build` commands in the notes and in the tests' headers mean the script too. Tests that build the server themselves take the same cache (`ownCache` in `main_test.go`), and a plain `go test` from a Hegemon session is refused with a word about the script.
+GitHub's check and `tools/test-linux.sh` have caches of their own. Don't clean the shared cache: other projects use it.
+
+**Xcode: `-derivedDataPath` with every `xcodebuild`**, `test-without-building -xctestrun <file>` too: without it each run's logs and results go to a new `~/Library/Developer/Xcode/DerivedData/Hegemon-*` (97 of them on Dec 23-25, 1.6 GB, all from such UI tests).
 
 ## A virtual Mac
 

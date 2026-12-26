@@ -7,9 +7,9 @@ W=$RUN/world
 
 world() {
   mkdir -p "$W/data" "$W/files/latest"
-  (cd "$root/relay" && go build -o "$W/relayd" .) || die "the relay doesn't build"
+  (cd "$root/relay" && "$root/tools/go.sh" build -o "$W/relayd" .) || die "the relay doesn't build"
   local public v to
-  public=$(cd "$root/tools/release" && go run . key "$W/key") || die "no trial key"
+  public=$(cd "$root/tools/release" && "$root/tools/go.sh" run . key "$W/key") || die "no trial key"
   python3 -Ic 'import sys
 s = open(sys.argv[1]).read(); at = "\tcase \"serve\":\n"
 assert at in s, "main.go has no serve to break"
@@ -18,11 +18,11 @@ open(sys.argv[2], "w").write(s.replace(at, at + "\t\tos.Exit(1)\n", 1))' "$root/
   for v in 9.0.1 9.0.2 9.0.3; do
     to=$W/files/download/v$v
     mkdir -p "$to"
-    (cd "$root/backend" && CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath $([ $v = 9.0.3 ] && echo "-overlay=$W/dies.json") \
+    (cd "$root/backend" && CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 "$root/tools/go.sh" build -trimpath $([ $v = 9.0.3 ] && echo "-overlay=$W/dies.json") \
       -ldflags="-s -w -X main.version=$v -X main.releaseKey=$public" -o "$to/hegemon-darwin-arm64" .) || die "the server doesn't build"
     "$root/tools/sign.sh" "$to/hegemon-darwin-arm64" || die "the server isn't signed"
     gzip -9n "$to/hegemon-darwin-arm64"
-    (cd "$root/tools/release" && go run . list "$W/key" $v "$(date +%F)" trial "$to") || die "no list for $v"
+    (cd "$root/tools/release" && "$root/tools/go.sh" run . list "$W/key" $v "$(date +%F)" trial "$to") || die "no list for $v"
   done
   latest 9.0.1
   python3 -I -m http.server $FILES --bind 127.0.0.1 --directory "$W/files" > "$W/files.log" 2>&1 &

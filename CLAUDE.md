@@ -64,6 +64,7 @@ A few that are easy to break without knowing:
 - Don't list or search `~/Desktop`, `~/Documents`, `~/Downloads`, Photos or all of `~`: macOS asks the user and the command hangs (`docs/mac-permissions.md`).
 - Never kill the real `hegemon serve`; it goes over to a new version by itself, in ten minutes at most (below).
 - Live tests of agents and scratch servers take cheap models by themselves (`backend/cheap.go`): Claude Haiku, Codex GPT-6 Luna, OpenCode DeepSeek Flash, Antigravity Gemini Helium (Medium). Haiku doesn't file work as tasks: Sonnet for that. A dear one only for what can't be checked without it, and write why (the user, Dec 24; `docs/testing.md`).
+- Go is run as `tools/go.sh build|test|vet` (from `backend/`: `../tools/go.sh test ...`), never as plain `go`: its cache is our own and has a limit, the Mac's shared one grew by 14 GB a day. `xcodebuild` always gets `-derivedDataPath build/...`, with `-xctestrun` too (`docs/testing.md`, Build caches).
 - Dictation stays on this Mac, for free: no paid speech services, in tests either (`docs/dictation.md`).
 - What only macOS has goes into `backend/platform_darwin.go`, what only Linux has into `platform_linux.go`, the same names in both; in the server's texts "Mac" is the const `computer` (`docs/testing.md`, Linux).
 - A chat on disk is its `.json`, its `.tail` and, for its old part, `<id>/*.page`; `c.items` is only the end of it (`c.backward`, `c.whole`, `c.find` read further); files of ours are written with `writeAside`, never `os.WriteFile` (`docs/storage.md`).
@@ -136,8 +137,8 @@ pkill -f Applications/Hegemon.app; rm -rf /Applications/Hegemon.app && ditto bui
 # (touch: ditto keeps the build's dates, and the Dock kept the Dec 7 icon cached by them)
 # (that pkill -f also kills background jobs of the same shell command, their command line has the
 # path in it: install on the phone in a separate command)
-cd backend && go build -o hegemon . && go vet ./...   # then `make install` from the root for the real one
-cd relay && go test -race ./... && homebase deploy      # the relay, to hegemon.semenov.ai
+cd backend && ../tools/go.sh build -o hegemon . && ../tools/go.sh vet ./...   # then `make install` from the root for the real one
+cd relay && ../tools/go.sh test -race ./... && homebase deploy      # the relay, to hegemon.semenov.ai
 ```
 
 The relay is deployed with homebase (`relay/homebase.toml`, files in the `/data` volume).

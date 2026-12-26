@@ -3,7 +3,7 @@
 # of a minute and more. tools/test.sh [-race]; each part's output stays in the folder it names.
 cd "${0:A:h}/../backend" || exit 1
 out=$(mktemp -d)
-go test -c $1 -o $out/heg.test . || exit 1
+../tools/go.sh test -c $1 -o $out/heg.test . || exit 1
 $out/heg.test -test.list . | grep '^Test' | awk -v d=$out '{print > (d "/part." (NR%6))}'
 pids=()
 for i in 0 1 2 3 4 5; do

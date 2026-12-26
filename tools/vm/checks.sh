@@ -80,7 +80,7 @@ phone_new() { xcrun simctl uninstall "$SIM" ai.semenov.hegemon; }
 builds() { # what's needed from outside: there's no Xcode there
   local pids= p
   mkdir -p "$W"
-  (cd "$root/backend" && go test -c -o "$W/client.test" .) & pids="$pids $!"
+  (cd "$root/backend" && "$root/tools/go.sh" test -c -o "$W/client.test" .) & pids="$pids $!"
   (cd "$root/ios" && xcodegen generate) >/dev/null || die "xcodegen makes no project" # each time: main may have brought files
   if [[ " $* " =~ " app " || " $* " =~ " server " || " $* " =~ " other " ]]; then
     (cd "$root/ios" && xcodebuild -scheme Hegemon -configuration Debug -destination 'platform=macOS,variant=Mac Catalyst' -derivedDataPath build/mac -allowProvisioningUpdates build) \
