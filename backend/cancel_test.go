@@ -26,14 +26,19 @@ func (r *autoRig) restore(id string) {
 	}
 }
 
-// cleared waits until a cancelled one's session and copy are free.
+// cleared waits until a cancelled one's session and copy are free: as long as the server itself gives a long command to end
+// (runsEnded), and git after it. waitFor's two seconds were too few on a busy Mac.
 func (r *autoRig) cleared() {
 	r.t.Helper()
-	waitFor(r.t, "cleared", func() bool {
+	for end := time.Now().Add(runnerKill + 10*time.Second); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
 		r.c.mu.Lock()
-		defer r.c.mu.Unlock()
-		return r.c.clearing == 0
-	})
+		n := r.c.clearing
+		r.c.mu.Unlock()
+		if n == 0 {
+			return
+		}
+	}
+	r.t.Fatal("never: cleared")
 }
 
 func (r *autoRig) story(id string) string {
