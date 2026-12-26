@@ -182,7 +182,7 @@ bundle id (`docs/mac-ipad.md`) opened with `-localSocket $S/state/local.sock -sh
 
 `TaskScreen/testAttached` (`TOWER_CHAT`: hegemon's chat of `stage-tasks.py`) checks the paperclip on cards and that the IDs line up.
 
-`AgentTalkLook` (a task's question to a chat) wants `python3 tools/stage-agent-talk.py $S`, the server started as for `SettledLook`; `TOWER_SHOTS`, `TOWER_RU=1`. For `testLive` start relay's task while it waits (`TestSend` with `TOWER_SEND_CALL`, in the test's header).
+`AgentTalkLook` (a task's question to a chat) wants `python3 tools/stage-agent-talk.py $S`, the server started as for `SettledLook`; `TOWER_SHOTS`, `TOWER_RU=1`. On the Mac, in a copy of the app: `-demoTalk YES` opens the card. For `testLive` start relay's task while it waits (`TestSend` with `TOWER_SEND_CALL`, in the test's header).
 
 `SettledLook` (a question answered in the task and in the chat) wants `python3 tools/stage-settled.py $S` before each run, the server started with `$S/bin` first in PATH (`claude-mock.py` as `claude`, the new `hegemon`), `TOWER_AGENTS=staged`; `TOWER_SHOTS`, `TOWER_RU=1`.
 

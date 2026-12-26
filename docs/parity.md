@@ -70,6 +70,7 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 | `--after`: on in the same session | yes | yes | yes | yes |
 | `--read-only`: project closed, done all the same | yes | yes | yes | yes |
 | A question to the user, and on with the answer | yes | yes | yes | yes |
+| A task's question to a chat: answered, and the chat's user isn't told of it (hgm-ywa979, Dec 26) | yes | yes | yes | not checked (its limit was over half; nothing in it depends on the agent) |
 | A talk before the answer, on the task's page: answered at once, nothing changed meanwhile, on by itself once they decided (28) | yes | yes | yes | yes |
 | A picture, a file, a secret with that answer (16) | yes | as in the chat | as in the chat | as in the chat |
 | A word to a running task; Stop, Continue; a background command | yes | yes | yes | yes |
