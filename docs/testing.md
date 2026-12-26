@@ -204,6 +204,7 @@ project of that name (Dec 26). The on-screen keyboard comes in a simulator with 
 `TaskTalk` (a task's page in every state, a talk on it, for free): `python3 tools/stage-talk.py $S [ru]` in an empty folder, its server with `$S/bin` first in PATH; `TOWER_TALK=1`, `TOWER_SHOTS`, `TOWER_RU=1` if staged with `ru`. What the agent was told is in `$S/heard.txt`.
 
 `TaskScreen/testHistory` (long entries of a task's history): `python3 tools/stage-task-history.py $S` with the scratch server stopped, `TOWER_CHAT=dddddddd-1111-4222-8333-444444444444`.
+`testHistoryDays` (texts at one place, days as headings, both clocks): the same script with `days` after `$S`, the same chat, `TOWER_SHOTS`, `TOWER_RU=1`; iPad too. A 12-hour clock in a test is `-AppleLocale en_US`: `-AppleICUForce12HourTime` does nothing here.
 
 `TaskScreen/testPages` shoots the pages of the tasks named in `TOWER_TASKS` ("<title>=<words in the heading of the agent's place, or none>|...").
 

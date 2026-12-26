@@ -770,6 +770,8 @@
   - Timeline (`events`): added (by `claude`, or `talk`), edited, started, step, asked, failed, answered, done, reopened, cancelled, restored, chat.
     Entries are kept and sent whole, up to `maxEntry` (2000 characters; steps were cut at 300 until Dec 25, and older ones stay cut); cards get the last step
     at 300. The page shows them whole (the user: "it's interesting to read"), a long one folded (`Folded`, the rule is at "The page"). `TestLongStep`, `TaskScreen/testHistory`.
+  - Every text of the history begins at the same place (the user, Dec 27: the date before the time pushed the first entry of a day to the right). The day is a line of its own over its entries (`TimeStamp.dated`, from midnight,
+    not from 5:00 as in the lists of done tasks), left out if all is today's; the times' column is as wide as the widest time of the user's clock, 24-hour or AM/PM. `TaskScreen/testHistoryDays`.
   - Runs (`runs`): each go at the task, its session, how it ended, and per git repository in the folder (the folder itself,
     or up to two levels down: `findRepos`) the branch, HEAD at the start and the commits since. `blocked` is refused while any
     of them is on another branch than it began on (`offBranch`). None without git.

@@ -511,6 +511,14 @@ struct TimeStamp: View {
 
     static func clock(_ d: Date) -> String { Language.shared.dates("jmm").string(from: d) }
 
+    /// "Yesterday", "Friday, 26 December": the date always there, for what's looked at days later. From midnight,
+    /// as the clock beside it; the lists of done tasks (`DoneDays.title`) begin their day at 5:00.
+    static func dated(_ d: Date, now: Date = .now) -> String {
+        let cal = Calendar.current
+        if cal.isDateInToday(d) || cal.isDateInYesterday(d) { return day(d, now: now) }
+        return label(cal.isDate(d, equalTo: now, toGranularity: .year) ? "EEEEdMMMM" : "dMMMMy", d)
+    }
+
     static func day(_ d: Date, now: Date = .now) -> String {
         let cal = Calendar.current
         if cal.isDateInToday(d) { return tr("Today", "Сегодня") }

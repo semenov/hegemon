@@ -632,15 +632,26 @@ struct TaskHistory: View {
                 }
                 .padding(.bottom, 9)
                 ForEach(list) { l in
+                    // The day on a line of its own: beside the time it pushed that entry's text to the right.
+                    if startsDay(l, after: l.id > 0 ? list[l.id - 1].date : nil) {
+                        Text(TimeStamp.dated(l.date)).font(.ui(12.5, .medium)).foregroundStyle(Theme.muted)
+                            .padding(.leading, 17).padding(.top, l.id == 0 ? 0 : 5).padding(.bottom, 7)
+                            .accessibilityAddTraits(.isHeader)
+                            .accessibilityIdentifier("history.day")
+                    }
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
                         // In the state's color, as the cards' edges: Claude's part mint, a question pink, the user's blue.
                         Circle().fill(l.dot).frame(width: 7, height: 7)
                             .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }
                             .anchorPreference(key: DotKey.self, value: .center) { [$0] }
                             .accessibilityHidden(true)
-                        Text(when(l, after: l.id > 0 ? list[l.id - 1].date : nil))
-                            .font(.ui(12.5).monospacedDigit()).foregroundStyle(Theme.faint)
-                            .frame(minWidth: 40, alignment: .leading)
+                        // As wide as the widest time of the user's clock, so every text begins at the same place.
+                        ZStack(alignment: .leading) {
+                            ForEach(Self.widest, id: \.self) { Text($0).hidden().accessibilityHidden(true) }
+                            Text(TimeStamp.clock(l.date))
+                        }
+                        .font(.ui(12.5).monospacedDigit()).foregroundStyle(Theme.faint)
+                        .lineLimit(1).fixedSize()
                         Folded(text: l.text, size: 14.5, color: l.color) {
                             LinkedText(l.text, size: 14.5).foregroundStyle(l.color).fixedSize(horizontal: false, vertical: true)
                         }
@@ -667,10 +678,13 @@ struct TaskHistory: View {
         }
     }
 
-    /// The time; with the day where it changes.
-    private func when(_ l: Line, after last: Date?) -> String {
-        let clock = TimeStamp.clock(l.date), cal = Calendar.current
-        if cal.isDate(l.date, inSameDayAs: last ?? Date()) { return clock }
-        return Language.shared.dates("dMMM").string(from: l.date) + " " + clock
+    /// The first entry of a day; for today's only if there are earlier ones.
+    private func startsDay(_ l: Line, after last: Date?) -> Bool {
+        !Calendar.current.isDate(l.date, inSameDayAs: last ?? Date())
+    }
+
+    /// "00:00", or "10:00 AM" and "10:00 PM".
+    private static var widest: [String] {
+        [10, 22].compactMap { Calendar.current.date(bySettingHour: $0, minute: 0, second: 0, of: Date()).map(TimeStamp.clock) }
     }
 }

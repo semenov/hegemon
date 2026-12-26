@@ -265,6 +265,39 @@ final class TaskScreen: XCTestCase {
         XCTAssertGreaterThan(long.frame.height, folded * 1.4)
     }
 
+    /// Every entry's text begins at the same place, the first of a day too, with the 24-hour clock and AM/PM.
+    /// The chat of tools/stage-task-history.py $S days; TOWER_RU=1.
+    func testHistoryDays() throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let chat = env["TOWER_CHAT"] else { throw XCTSkip("TOWER_CHAT not set") }
+        let ru = env["TOWER_RU"] == "1"
+        for clock in ["24", "12"] { // by the region: Germany's, America's
+            let app = XCUIApplication()
+            app.launchArguments = ["-openChat", chat, "-AppleLanguages", ru ? "(ru)" : "(en)", "-AppleLocale", (ru ? "ru_" : "en_") + (clock == "24" ? "DE" : "US")]
+            app.launch()
+            let open = app.buttons["tasks.open"]
+            XCTAssertTrue(open.waitForExistence(timeout: 20))
+            open.tap()
+            let row = app.descendants(matching: .any).matching(identifier: "task.row").firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 5))
+            sleep(1)
+            row.tap()
+            let texts = app.descendants(matching: .any).matching(identifier: "history.text")
+            XCTAssertTrue(texts.firstMatch.waitForExistence(timeout: 5))
+            sleep(1)
+            let lefts = texts.allElementsBoundByIndex.map(\.frame.minX), days = app.descendants(matching: .any).matching(identifier: "history.day")
+            print("history: texts at \(lefts), days \(days.allElementsBoundByIndex.map(\.label))")
+            XCTAssertGreaterThan(lefts.count, 10)
+            for x in lefts { XCTAssertEqual(x, lefts[0], accuracy: 0.5) }
+            XCTAssertGreaterThanOrEqual(days.count, 3)
+            Tasks.shot(app, "days-\(clock)-top")
+            app.swipeUp(velocity: .slow)
+            sleep(1)
+            Tasks.shot(app, "days-\(clock)-below")
+            app.terminate()
+        }
+    }
+
     /// A finished or blocked task's commits, and its conversation opened as a chat; TOWER_WRITE sends
     /// a message there and waits for TOWER_EXPECT in the answer. TOWER_CHAT=<a chat>, TOWER_TASK=<its title>.
     func testSession() throws {
