@@ -118,6 +118,8 @@ type Todo struct {
 	// For the app, never saved: its long commands that run now, and why its place isn't given to another meanwhile (keepsPlaceFor).
 	Long  []LongTask `json:"long,omitempty"`
 	Keeps string     `json:"keeps,omitempty"`
+	// The shared things its commands hold or wait for, while anybody waits (line_move.go).
+	Lines []LineView `json:"things,omitempty"`
 	// Finished, and put aside till it can be merged (merging.go): since when (unix ns).
 	MergeAt int64 `json:"finished,omitempty"`
 
@@ -188,6 +190,7 @@ func (c *Chat) todoList() []Todo {
 	for i, t := range c.todos {
 		out[i] = c.withDoer(t).forApp()
 		out[i].Long = longList(t.ID)
+		out[i].Lines = linesOf(t.ID)
 		if t.Running {
 			out[i].Background = roomBackground(t.Room)
 			j, _ := c.auto().lead(t.ID)

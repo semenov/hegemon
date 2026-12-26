@@ -149,6 +149,10 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 		req.Key = ""
 	case "run", "runs", "halt": // long.go
 		return c.longCommand(r, req)
+	case "line":
+		return lineText(c.meta.ID, req.Key), nil
+	case "move":
+		return "", errors.New("the order is the project's chat's to change, its manager's")
 	case "take":
 		return c.takeTasks(r, strings.Fields(req.Key))
 	case "show":
@@ -385,6 +389,15 @@ func (c *Chat) chatCommand(req localRequest) (string, error) {
 	case "halt":
 		c.mu.Unlock()
 		return c.haltRun(req, by)
+	case "line":
+		c.mu.Unlock()
+		return lineText(c.meta.ID, req.Key), nil
+	case "move":
+		c.mu.Unlock()
+		if isTicket(req.Key) {
+			return moveInLine(req, c.meta.ID, by)
+		}
+		return "", errors.New(moveUsage)
 	}
 	defer c.mu.Unlock()
 	switch req.To {
@@ -405,7 +418,7 @@ func (c *Chat) chatCommand(req localRequest) (string, error) {
 		return c.modelOfTask(req)
 	case "show", "answer", "cancel", "restore":
 	default:
-		return "", errors.New("in the project's chat there are add, show, edit, model, answer, start, stop, runs, halt, cancel, restore and list; the rest is for a task's own session")
+		return "", errors.New("in the project's chat there are add, show, edit, model, answer, start, stop, runs, halt, line, move, cancel, restore and list; the rest is for a task's own session")
 	}
 	t := c.findTask(req.Key)
 	if t == nil {
@@ -691,18 +704,20 @@ const taskUsage = `usage, the text on standard input:
     hegemon models lists the names and the levels
   hegemon task list
   in the chat over all projects: hegemon task list [<project>] [--days <n>]; hegemon task add --project <project>, the rest as above;
-    show, edit, model, answer, start, stop, runs, halt, cancel and restore as below, for a task of any project
+    show, edit, model, answer, start, stop, runs, halt, line, move, cancel and restore as below, for a task of any project
   in the project's chat: hegemon task show <task>; hegemon task edit <task> [--title "<title>"], the whole new text;
     hegemon task model <task> <who>, or --as-chat: who does it from now on, nothing on standard input;
     hegemon task answer <task>; hegemon task start <task>, or all: the list goes on that has stopped;
     hegemon task stop <task>, why on standard input: it waits for start; hegemon task runs [<task>]: the long commands, with their processes;
     hegemon task halt <task> <r1, or the number of a process in it>, why on standard input;
+    hegemon task line [<name>]: who holds the shared things (hegemon use) and who waits for them, in what order;
+    hegemon task move <w-...> --first | --last | --before <w-...> | --after <w-...>, why on standard input: a command's place in that line;
     hegemon task cancel <task>, why on standard input; hegemon task restore <task>
   in a task's own session: hegemon task go [<task>], in a talk with the user, once they have decided;
     hegemon task done, blocked or stop [<task>]; hegemon task step [<task>] "<text>";
     hegemon task take <task>..., before the work begins, to do others along with it; hegemon task leave <task>;
     a command that takes longer than ten minutes: hegemon task run --title "<what runs>" --then "<what you do then>" [--no-files] -- <command>,
-    then hegemon task wait; hegemon task runs; hegemon task halt <r1, or the number of a process in it>;
+    then hegemon task wait; hegemon task runs; hegemon task halt <r1, or the number of a process in it>; hegemon task line [<name>];
     in a copy of the project: hegemon task merge, then hegemon task land;
     other projects: hegemon task ask [<project>]; hegemon task need <project> --title "<title>" [--read-only]; hegemon task wait [<task>];
     hegemon task answer <task>; hegemon task drop <task>; hegemon task agreed`
@@ -751,6 +766,13 @@ func cmdTask(args []string) error {
 		r.Key, stdin = strings.Join(args, ""), false
 	case (r.To == "leave" || r.To == "drop" || r.To == "wait" || r.To == "halt") && len(args) == 1:
 		r.Key, stdin = args[0], false
+	case r.To == "line" && len(args) < 2:
+		r.Key, stdin = strings.Join(args, ""), false
+	case r.To == "move":
+		if !r.placeFlags(args) {
+			return errors.New(moveUsage)
+		}
+		stdin = r.Text == ""
 	case r.To == "runs" && len(args) == 1:
 		r.Key, stdin = args[0], false
 	case r.To == "halt" && len(args) == 2:

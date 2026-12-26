@@ -357,6 +357,9 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
     var long: [BgTask]?
     /// Why it keeps its place all the same: "folder", the command uses the project's own folder; "copies", "disk", there's no room for one copy more.
     var keeps: String?
+    /// The shared things its commands hold or wait for, while anybody waits (backend/line_move.go).
+    var things: [ThingLine]?
+    var waitsInLine: ThingLine? { things?.first { $0.place != nil } }
     var runsLong: Bool { long?.isEmpty == false }
     /// It does nothing now but wait for them.
     var waitsForRun: Bool { runsLong && (isParked || running == true && keeps != nil) }

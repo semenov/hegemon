@@ -76,6 +76,7 @@ struct SharedCard: View {
                             .accessibilityIdentifier("task.detail")
                     }
                     BackgroundNote(task: shared)
+                    LineNote(task: shared)
                     TaskMeta(task: shared, later: later, toSession: true).padding(.top, 3)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

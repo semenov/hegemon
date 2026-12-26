@@ -1021,7 +1021,7 @@ func (c *Chat) forAgents(r localRequest) error {
 		return errors.New("the user has said nothing here since: only they can agree to something")
 	case by != "ask" && c.byItself(r) && c.meta.ByItself >= maxByItself:
 		return fmt.Errorf("you've set %d tasks going since the user's last word: that's the limit. Tell them what you would do next, and wait for their answer", maxByItself)
-	case by == "ask" && (r.Cmd == "parallel" || r.Cmd == "task" && r.To != "list" && r.To != "show" && r.To != "runs"):
+	case by == "ask" && (r.Cmd == "parallel" || r.Cmd == "task" && r.To != "list" && r.To != "show" && r.To != "runs" && r.To != "line"):
 		return errors.New("this is a question from another agent: only answer it. Say in the answer what work it would take; that task tells the user, or asks for it by hegemon task need")
 	}
 	return nil

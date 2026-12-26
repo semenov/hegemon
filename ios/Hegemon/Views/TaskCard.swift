@@ -38,7 +38,7 @@ struct TaskCard: View {
                     .lineLimit(task.status == .needsYou ? 2 : 1)
                     .accessibilityIdentifier(task.status == .needsYou ? "task.skipped" : "task.detail")
             }
-            if gone == nil { BackgroundNote(task: task) }
+            if gone == nil { BackgroundNote(task: task); LineNote(task: task) }
             TaskMeta(task: task, later: later, gone: gone, grip: grip, clip: true, more: more).padding(.top, 3)
         }
         .multilineTextAlignment(.leading)
@@ -573,6 +573,8 @@ struct TaskHistory: View {
             case "heard": (tr("From \(there): \(words)", "Из \(there): \(words)"), Theme.text)
             case "passed": (tr("From the agent in \(there): \(words)", "От агента из \(there): \(words)"), Theme.text)
             case "waits": (words.isEmpty ? tr("Waits for an answer from \(there)", "Ждёт ответа: \(there)") : tr("Waits for \(there): \(words)", "Ждёт \(there): \(words)"), Theme.muted)
+            case "line": (e.who == "hq" ? tr("Moved in line from \(ChatMeta.planning): \(words)", "Место в очереди изменил чат «\(ChatMeta.planning)»: \(words)")
+                                        : tr("The manager moved it in line: \(words)", "Менеджер изменил место в очереди: \(words)"), Theme.text) // evLine
             case "runs": (tr("Runs by itself: \(words)", "Запущено отдельно: \(words)"), Theme.text) // evRuns
             case "ran": (Self.ran(e.who, words, who), Theme.text) // evRan
             case "ready": (tr("Finished, to be merged after \(words)", "Работа готова, вольётся после \(words)"), Theme.text) // evReady

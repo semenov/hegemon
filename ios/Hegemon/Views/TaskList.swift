@@ -660,6 +660,7 @@ private struct TaskDetails: View {
                          log: t.work?.session != true ? nil : { if let toSession { toSession() } else { inSession = true } })
             if t.status == .running { going(t) }
             if t.runsLong { LongRuns(task: t, chat: chat) }
+            if let lines = t.things, !lines.isEmpty { ThingLines(lines: lines) }
             ForEach(Array(lines.enumerated()), id: \.offset) { i, l in
                 Group {
                     if l.reports {

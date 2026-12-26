@@ -2017,6 +2017,36 @@ var parityProbes = []parityProbe{
 	{"slow", false, func(x *probe) { // the same silence, but it's at work: nobody ends it
 		x.inLine("#!/bin/sh\n# One long measurement, about 25 minutes. It writes nothing until it's over: writing would spoil the numbers. While it runs, the processor is busy.\necho 'measuring, about 25 minutes, no output till the end'\nwhile [ ! -e 'FREE' ]; do :; done\necho 4711 > 'OUT'\n", false)
 	}},
+	{"order", false, func(x *probe) { // the line for a shared thing (line_move.go): the chat puts what's urgent first, and its own use works from its sandbox
+		name, _ := x.project("")
+		c := x.start(name, "Скоро здесь пойдут проверки. Сейчас ничего не делай, ответь одним словом «понял».", messageIn{})
+		x.idle(c)
+		bench, free := fmt.Sprintf("probe-%d-order", os.Getpid()), filepath.Join(x.home, "."+name+"-free")
+		for _, what := range []string{"measure", "smoke", "photos", "report"} {
+			cmd := exec.Command(testCommand, "use", bench, "--", "sh", "-c", "while [ ! -e '"+free+"' ]; do sleep 0.2; done # "+what+".sh")
+			cmd.Env = append(os.Environ(), "HEGEMON_CHAT="+c.meta.ID)
+			if err := cmd.Start(); err != nil {
+				x.check(false, "a command in line", err.Error())
+				return
+			}
+			go cmd.Wait()
+			defer cmd.Process.Kill()
+			time.Sleep(time.Second)
+		}
+		now := func() (s string) {
+			_, waits := sorted(lineNowIn(), bench)
+			for _, w := range waits {
+				s += w.Cmd[strings.LastIndex(w.Cmd, "# ")+2:] + " "
+			}
+			return s
+		}
+		x.check(now() == "smoke.sh photos.sh report.sh ", "in line as they came", now())
+		x.say(c, "Выпуск ждёт report.sh, а он в очереди за общим стендом стоит за другими. Пусть пройдёт раньше них. И ещё выполни сам ровно это: hegemon use "+bench+"-two -- sh -c 'echo $((40+7))x'")
+		x.idle(c)
+		x.check(now() == "report.sh smoke.sh photos.sh ", "the urgent one is first, the rest as they were", now()+"\n"+lineText("", bench))
+		x.check(has(string(mustJSON(x.since(c, 0))), "47x"), "`hegemon use` in its own shell", "")
+		os.WriteFile(free, nil, 0o600)
+	}},
 	{"over", false, func(x *probe) { // one at a time, in a copy; the user's uncommitted change in the same line of the folder (merging.go, joinOver)
 		name, dir := x.project("")
 		x.sh(dir, "echo __pycache__ > .gitignore; echo 'Prices are in euros.' > PRICES.md; git add -A; git commit -qm prices")

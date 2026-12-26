@@ -205,6 +205,7 @@ func serve() {
 	go copiesLoop()
 	go watchBackground()
 	go watchLong()
+	go watchLine()
 	go watchHeld()
 	go modelsLoop()
 	go agentsLoop()

@@ -88,6 +88,7 @@ type localRequest struct {
 	Text  string `json:"text,omitempty"`
 	Key   string `json:"key,omitempty"`   // task: which one
 	Part  string `json:"part,omitempty"`  // task halt, in the project's chat: which command of its, or process
+	Place string `json:"place,omitempty"` // task move: "first", "last", "before w-…", "after w-…" (line_move.go)
 	Hold  bool   `json:"hold,omitempty"`  // task add: it waits for Start
 	Title string `json:"title,omitempty"` // task add, edit: what it's called
 
@@ -260,7 +261,7 @@ func handleLocal(r localRequest) (string, error) {
 	if c == nil {
 		return "", errors.New("no such chat")
 	}
-	if r.Text = strings.TrimSpace(r.Text); r.Text == "" && r.Cmd != "parallel" && !slices.Contains([]string{"list", "show", "start", "restore", "model", "merge", "land", "take", "leave", "wait", "drop", "go", "run", "runs", "halt"}, r.To) {
+	if r.Text = strings.TrimSpace(r.Text); r.Text == "" && r.Cmd != "parallel" && !slices.Contains([]string{"list", "show", "start", "restore", "model", "merge", "land", "take", "leave", "wait", "drop", "go", "run", "runs", "halt", "line", "move"}, r.To) {
 		return "", errors.New("the task is empty")
 	}
 	if c.isRoom() {

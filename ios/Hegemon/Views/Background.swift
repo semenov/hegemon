@@ -244,7 +244,7 @@ struct BackgroundNote: View {
         if let runs = task.long, let first = runs.first, task.status == .new || task.status == .running {
             VStack(alignment: .leading, spacing: 3) {
                 line(first, of: runs.count)
-                if let last = first.last, !last.isEmpty {
+                if task.waitsInLine == nil, let last = first.last, !last.isEmpty { // in line it only says that it waits: LineNote
                     Text(last).font(.code(12)).foregroundStyle(Theme.muted).lineLimit(1).truncationMode(.tail)
                         .padding(.leading, 20)
                         .accessibilityIdentifier("task.lastLine")

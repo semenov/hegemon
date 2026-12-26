@@ -149,6 +149,7 @@ files: deleting %s… from the relay: %v
 folders: %v
 hegemon serve: projects in %s, permission mode %s
 item %s (%s) can't be saved as it is, only its text
+line: a command moved from %s
 link %s (%s): %s is %q
 link %s: the chat it came from didn't take the news: %v
 link: the news didn't go to task %s: %v

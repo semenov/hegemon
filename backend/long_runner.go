@@ -175,6 +175,7 @@ func cmdRunner(args []string) error {
 	}
 	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.Stdout, cmd.Stderr = out, out
+	cmd.Env = append(os.Environ(), runEnv+"="+filepath.Base(folder))
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.WaitDelay = 5 * time.Second // something it left behind may hold the output open
 	began := time.Now()

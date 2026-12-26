@@ -655,6 +655,12 @@ func (n *namer) hegemon(args []string) *step {
 				return one(91, map[string]string{"stop": "Stop a task", "halt": "Stop a task's command"}[args[1]])
 			}
 			return map[string]*step{"stop": one(91, "Report on the task"), "halt": one(91, "Stop a task's command"), "runs": one(21, "Look at a task's commands")}[args[1]]
+		case "line":
+			return one(21, "Look who waits for what")
+		case "move":
+			if len(args) > 2 && isTicket(args[2]) {
+				return one(70, "Change the order in line")
+			}
 		case "done", "blocked":
 			return one(91, "Report on the task")
 		case "add":

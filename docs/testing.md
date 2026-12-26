@@ -207,6 +207,7 @@ For `testTwo` and `testRussian` also `"task_rules": "<Markdown>"` in the meta; W
 `TwoTasks/testFew` (why fewer go than set), `testSerial` (without git no choice) and `testBeside` (work beside a task in the folder itself, finished ones that wait to be merged; on a fresh stage) want only `python3 tools/stage-few.py $S`, `projects_dir` `$S/projects`, and the server started with `$S/bin` first in PATH.
 `LongRuns` (tasks that wait for a long command) wants only `python3 tools/stage-long.py $S` with the new `hegemon` in `$S/bin`, `projects_dir` `$S/projects`, the server started with `$S/bin` first in PATH; `TOWER_LONG=1`, `TOWER_SHOTS`, `TOWER_RU=1`. For `testFolder` first say `hegemon task wait` from the room of
 hgm-bb11bb (`HEGEMON_SOCKET`, `HEGEMON_CHAT`, as below). The commands really run, some 25 minutes: end the stage's `hegemon runner` too.
+`ThingLineLook` (the line for a shared thing, `docs/projects-list.md`): `stage-long.py` as above, the server also with `HEGEMON_LOCKS=$S/locks`, then `python3 tools/stage-line.py $S` beside it (`touch $S/stop` ends it); `TOWER_LINE=1`, `TOWER_SHOTS`, `TOWER_RU=1`.
 `TogetherTasks` (several in one session) wants only `tools/stage-together.sh <empty dir> <sim>` running beside it (the app newly installed first, `simctl uninstall` before it: the script ties the simulator, and one tied to an earlier scratch server stays on that), `TOWER_SHOTS=<dir>/shots`;
 `testEnds` last, it ends two of the three. `touch <dir>/stop` ends it. `TOWER_RU=1` for Russian.
 In iPad landscape `ListSearch` fails on its drag (it's over the open chat, not the list). `AllTasks/testAll` wants `stage-tasks.py` alone, nothing
@@ -274,7 +275,7 @@ into a child, as in `TestSaveHalfWritten`. Timers of the server's that outlive t
 
 ## Linux
 
-`tools/test-linux.sh [<regexp>]` runs the backend's tests on Linux in a container (Docker; about a minute, the first time more), 4 processes at once. What needs macOS is skipped there, and what needs systemd or bubblewrap: for those a virtual machine, `docs/linux.md`, "Trying it".
+`tools/test-linux.sh [<regexp>]` runs the backend's tests on Linux in a container (Docker; about a minute, the first time more), 4 processes at once. With less than 20 GB free in Docker's disk a waiting task's copy is kept with its place (`diskLeft`), and what counts on the next task starting fails (`TestQuietWithLine`: "being done: [A], not [B]"). What needs macOS is skipped there, and what needs systemd or bubblewrap: for those a virtual machine, `docs/linux.md`, "Trying it".
 One is unsteady on Linux and was so before the split (Dec 24, run alone, 6 at a time): `TestStenoLost` some 40%; on the Mac 0 of 40. A dictation left over by it can
 fail `TestUpdateHangs` or another after it. So look at what fails, run it again by name. By itself `go test` only checks
 that it builds (`TestLinuxBuilds`: `go vet` for amd64 and arm64, tests included). `TestPlatformKept` fails when something of macOS's, or the word "Mac" in a text, turns up outside `platform_darwin.go`

@@ -73,6 +73,7 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 | A picture, a file, a secret with that answer (16) | yes | as in the chat | as in the chat | as in the chat |
 | A word to a running task; Stop, Continue; a background command | yes | yes | yes | yes |
 | A bug found on the way becomes a task | yes | yes | yes | yes |
+| The line for a shared thing: what's urgent put first by word in the chat (37) | yes | yes | yes | yes |
 | Two at once in copies, a conflict merged, `hegemon parallel`, `hegemon use` | yes | yes | yes | yes |
 | One at a time in a copy too, the user's uncommitted change in the same line kept through the merge | yes | yes | yes | yes |
 | Two at once set while one works in the project's folder: the next starts in a copy, finished it's put aside, then merged by itself (30) | yes | yes | yes | yes |
@@ -155,6 +156,8 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
     Stopping and starting a task, what the user stopped, the list that stopped by itself, a command that goes quiet with no place free: unit tests with a stand-in.
 36. hgm-7a3kn5, Dec 26: `docs/projects-list.md`, "A quiet command with a line behind it". Probes `line` (a process in a handed over command hangs, and another command waits for what it holds) and `slow` (the same silence, honestly at work), on Haiku, GPT-6 Luna, DeepSeek V4.1 Flash on Go and Gemini Helium.
     First Luna halted all of the command and lost its result, and DeepSeek's `kill` was refused by the gate, so it waited on. Since a task's session sees the processes and ends one with `hegemon task halt <number>`, all four free the line with the result kept, and none touches the slow one.
+37. hgm-mwyvn4, Dec 26: `docs/projects-list.md`, "The line for such a thing is honest". Probe `order`: three commands wait for one stand, the user says in the chat that a release waits for the last; all four looked at the line and put it first, the rest
+    as they were, on Haiku, GPT-6 Luna, DeepSeek V4.1 Flash and Gemini Helium; and `hegemon use` worked in their own shells.
 
 Besides: **Google keeps Antigravity's conversations** (`docs/engines.md`), and since HQ and moving work are on for it too, `hegemon projects` there tells Google the names and descriptions of the user's projects, and `hegemon task list` in HQ the titles and reports of their tasks.
 
