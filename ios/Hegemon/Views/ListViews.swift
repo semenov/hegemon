@@ -95,6 +95,10 @@ struct RootView: View {
             default: break
             }
         }
+        // A topic has become a project while it was open: Back leads to the projects from then on.
+        .onChange(of: openTopic) {
+            if case .chat(let id) = path.first { store.turn(to: id) }
+        }
         .onChange(of: path, initial: true) {
             if case .chat(let id) = path.last { Push.shared.visibleChat = id } else { Push.shared.visibleChat = nil }
         }
@@ -127,6 +131,9 @@ extension RootView {
         sizeClass == .regular
         #endif
     }
+
+    /// Whether the chat that's open is a topic; nil: none is, or it isn't known yet.
+    private var openTopic: Bool? { if case .chat(let id) = path.first { store.row(id)?.isTopic } else { nil } }
 
     private var path: [Route] {
         get { paths[store.mac?.id ?? ""] ?? [] }

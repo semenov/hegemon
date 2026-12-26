@@ -16,7 +16,7 @@ Not in the first version on purpose: folders or groups of topics, pinned lists, 
 - The same list (`ChatListView`): rows, search, the button, which says "New topic". It opens an empty topic at once, `Route.topic(nil)`: no name, no folder to choose. Swipe left or hold a row: delete, rename. A row says where a topic was begun, `↳ shop`.
 - **"Discuss separately"** («Обсудить отдельно»): the button beside Copy under an answer, and in the menu of selected text, of the user's own messages too (`UserBubble` is a text view for that; SwiftUI's selectable text has no place in its menu). What was selected goes along as "they marked
   this part". It opens a draft over the chat (`Aside`), so on the phone Back leads to that chat, after the first message as well. In projects' chats, HQ and tasks' sessions; not in a topic.
-- Back from a topic opened by a notification or a link leads to the topics: the main screen goes over by the chat that's first on the way (`AppStore.turn`).
+- Back from a topic opened by a notification or a link leads to the topics: the main screen goes over by the chat that's first on the way (`AppStore.turn`). A topic that becomes a project while it's open turns it too (`RootView.openTopic`): Back leads to the projects then.
 - An old topic opened from search isn't in the list the server sends, so "is this chat still there" is asked of `AppStore.row`, never of `store.chats`.
 
 ## On the server (`backend/topics.go`, `topics_say.go`)
