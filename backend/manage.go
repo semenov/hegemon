@@ -258,33 +258,65 @@ func (c *Chat) chatRuns(key string) (string, error) {
 	runs := linksWhere(func(l *Link) bool {
 		return l.Kind == linkRun && l.Run.How == "" && l.From.Chat == c.meta.ID && (id == "" || l.From.Task == id)
 	})
-	if len(runs) == 0 {
-		return "No long command (hegemon task run) runs. What a session has under way itself ends with hegemon task stop.", nil
-	}
 	table := processes()
+	all := usersIn(table)
 	var b strings.Builder
 	for _, l := range runs {
-		fmt.Fprintf(&b, "%s, %s:\n%s", l.From.Key, clip(oneLine(l.From.Title), 100), describeRun(l))
-		b.WriteString("  its processes (number, running for, processor time used, share of the processor now):\n")
-		list := processesOf(l, table)
-		for i, p := range list {
-			if i == 40 {
-				fmt.Fprintf(&b, "    and %d more\n", len(list)-i)
-				break
-			}
-			fmt.Fprintf(&b, "    %s%d  %s  %s  %s%%  %s\n", strings.Repeat("  ", p.depth), p.pid, p.age, p.used, p.share, clip(oneLine(p.cmd), 160))
+		fmt.Fprintf(&b, "%s, %s:\n%s", l.From.Key, clip(oneLine(l.From.Title), 100), describeInside(l, table, all))
+	}
+	c.mu.Lock()
+	var at []Todo
+	for _, t := range c.todos {
+		if t.Room != "" && (id == "" && t.Running || t.ID == id) {
+			at = append(at, t)
 		}
 	}
+	c.mu.Unlock()
+	if len(all) == 0 {
+		at = nil
+	}
+	for _, t := range at {
+		for _, u := range sessionUses(t.Room, table) {
+			fmt.Fprintf(&b, "%s, %s:\n%s", t.Key, clip(oneLine(t.name()), 100), describeUse(u, all)+describeTree(treeOf(u.process, table)))
+		}
+	}
+	if b.Len() == 0 {
+		return "No long command (hegemon task run) runs, nor one under hegemon use. What a session has under way itself ends with hegemon task stop.", nil
+	}
 	return strings.TrimSpace(b.String()), nil
+}
+
+// describeInside is describeRun with who waits for what it holds, and its processes.
+func describeInside(l Link, table []process, all []useOf) string {
+	s, list := describeRun(l), processesOf(l, table)
+	for _, u := range all {
+		if w := lineWords(u.line(all)); w != "" && slices.ContainsFunc(list, func(p process) bool { return p.pid == u.pid }) {
+			s += "  " + w + ".\n"
+		}
+	}
+	return s + describeTree(list)
+}
+
+func describeTree(list []process) string {
+	var b strings.Builder
+	b.WriteString("  its processes (number, running for, processor time used, share of the processor now):\n")
+	for i, p := range list {
+		if i == 40 {
+			fmt.Fprintf(&b, "    and %d more\n", len(list)-i)
+			break
+		}
+		fmt.Fprintf(&b, "    %s%d  %s  %s  %s%%  %s\n", strings.Repeat("  ", p.depth), p.pid, p.age, p.used, p.share, clip(oneLine(p.cmd), 160))
+	}
+	return b.String()
 }
 
 // haltRun is `hegemon task halt <task> <r1 or a process number>` in the project's chat. No lock held.
 func (c *Chat) haltRun(req localRequest, by string) (string, error) {
 	c.mu.Lock()
 	t := c.findTask(req.Key)
-	id, key := "", ""
+	id, key, room := "", "", ""
 	if t != nil {
-		id, key = t.ID, t.Key
+		id, key, room = t.ID, t.Key, t.Room
 	}
 	c.mu.Unlock()
 	switch {
@@ -319,13 +351,7 @@ func (c *Chat) haltRun(req localRequest, by string) (string, error) {
 				l.Run.Freed = append(slices.Clone(l.Run.Freed), fmt.Sprintf("%s: %s", clip(name, 200), why))
 			}
 		})
-		c.mu.Lock()
-		if i := c.todoAt(id); i >= 0 {
-			c.todos[i].event(evFreed, why)
-			c.todos[i].Events[len(c.todos[i].Events)-1].Who = by
-			c.todosChanged()
-		}
-		c.mu.Unlock()
+		c.noteFreed(id, why, by)
 		time.Sleep(1500 * time.Millisecond) // the rest finds out
 		lookLong(l)
 		s := fmt.Sprintf("Process %d is ended (%s). ", pid, clip(oneLine(name), 160))
@@ -336,7 +362,33 @@ func (c *Chat) haltRun(req localRequest, by string) (string, error) {
 		}
 		return strings.TrimSpace(s), nil
 	}
-	return "", fmt.Errorf("no process %d in the long commands of %s (hegemon task runs %s). Only those can be ended so; what its session has under way itself ends with hegemon task stop %s", pid, key, key, key)
+	name, err := endOne(func() (list []process) { // one under hegemon use in the session itself (queue.go)
+		table := processes()
+		for _, u := range sessionUses(room, table) {
+			list = append(list, treeOf(u.process, table)...)
+		}
+		return list
+	}, pid)
+	if err != nil {
+		return "", err
+	}
+	if name != "" {
+		log.Printf("task %s: process %d of its session ended from %s", key, pid, by)
+		c.noteFreed(id, why, by)
+		return fmt.Sprintf("Process %d is ended (%s). It was started in the session of %s itself, which sees that it ended but not why: if it has to know, tell it with hegemon task answer %s.", pid, clip(oneLine(name), 160), key, key), nil
+	}
+	return "", fmt.Errorf("no process %d in the long commands of %s, nor under hegemon use in its session (hegemon task runs %s). Only those can be ended so; what else its session has under way ends with hegemon task stop %s", pid, key, key, key)
+}
+
+// noteFreed puts it into the task's history. No lock held.
+func (c *Chat) noteFreed(id, why, by string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if i := c.todoAt(id); i >= 0 {
+		c.todos[i].event(evFreed, why)
+		c.todos[i].Events[len(c.todos[i].Events)-1].Who = by
+		c.todosChanged()
+	}
 }
 
 type process struct {
@@ -371,15 +423,20 @@ func processes() []process {
 // processesOf is those of a long command, each after the one that started it. They're found from its runner down, not by the number in
 // state.json: the task's sandbox can write there, and would have us end what it may not.
 func processesOf(l Link, table []process) []process {
-	of := map[int][]process{}
-	root := 0
 	for _, p := range table {
-		of[p.parent] = append(of[p.parent], p)
-		if strings.HasSuffix(p.cmd, " runner "+strings.Join(strings.Fields(l.Run.Folder), " ")) {
-			root = p.pid
+		if strings.HasSuffix(p.cmd, " runner "+strings.Join(strings.Fields(l.Run.Folder), " ")) && p.pid > 1 {
+			return under(p.pid, 0, table)
 		}
 	}
-	var out []process
+	return nil
+}
+
+// under is what a process has started, each after the one that started it.
+func under(pid, depth int, table []process) (out []process) {
+	of := map[int][]process{}
+	for _, p := range table {
+		of[p.parent] = append(of[p.parent], p)
+	}
 	var walk func(pid, depth int)
 	walk = func(pid, depth int) {
 		for _, p := range of[pid] {
@@ -391,16 +448,23 @@ func processesOf(l Link, table []process) []process {
 			walk(p.pid, depth+1)
 		}
 	}
-	if root > 1 {
-		walk(root, 0)
-	}
+	walk(pid, depth)
 	return out
+}
+
+func treeOf(p process, table []process) []process {
+	return append([]process{p}, under(p.pid, 1, table)...)
 }
 
 // endProcess ends one process of the command; "" if it has no such one.
 func endProcess(l Link, pid int) (name string, err error) {
+	return endOne(func() []process { return processesOf(l, processes()) }, pid)
+}
+
+// endOne ends one of these, which are looked up anew each time.
+func endOne(list func() []process, pid int) (name string, err error) {
 	there := func() string {
-		for _, p := range processesOf(l, processes()) {
+		for _, p := range list() {
 			if p.pid == pid {
 				return p.cmd
 			}
@@ -432,10 +496,17 @@ func endProcess(l Link, pid int) (name string, err error) {
 // unseenQuiet: a command has gone quiet, and its task's session, woken to look, got no place for this long: the project's chat hears.
 var unseenQuiet = 3 * time.Minute
 
+func (l Link) unseen() time.Duration {
+	if l.Run.Queue {
+		return unseenQuiet / 3
+	}
+	return unseenQuiet
+}
+
 // tellQuiet: no lock held.
 func tellQuiet(l Link) {
 	n := len(l.Replies)
-	if n == 0 || l.Run.Told || !l.unsent() || l.Replies[n-1].How != "quiet" || time.Since(time.UnixMilli(l.Replies[n-1].At)) < unseenQuiet {
+	if n == 0 || l.Run.Told || !l.unsent() || l.Replies[n-1].How != "quiet" || time.Since(time.UnixMilli(l.Replies[n-1].At)) < l.unseen() {
 		return
 	}
 	editLink(l.ID, func(l *Link) { l.Run.Told = true })

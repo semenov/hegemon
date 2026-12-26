@@ -50,8 +50,15 @@ func (c *Chat) worksOn() string {
 
 // hanging: Claude's turn is over and what it left running says nothing any more, or has gone on by itself
 // for very long. last is when Claude was last heard, checks how many times it has been asked.
-func hanging(bg []BgTask, last time.Time, checks int) bool {
-	wait := bgHangs << min(checks, 5)
+func hanging(bg []BgTask, last time.Time, checks int, line bool) bool {
+	wait := bgHangs
+	if line { // others wait for what the session holds (queue.go)
+		wait = queueQuiet
+	}
+	wait <<= min(checks, 5)
+	if at := awakeSince(); at.After(last) {
+		last = at
+	}
 	if time.Since(last) > 8*wait {
 		return true
 	}
@@ -63,7 +70,7 @@ func hanging(bg []BgTask, last time.Time, checks int) bool {
 	return time.Since(last) > wait
 }
 
-func hangNote(bg []BgTask) string {
+func hangNote(bg []BgTask, line string) string {
 	var b strings.Builder
 	for _, t := range bg {
 		fmt.Fprintf(&b, "- %s (%s), running for %s", t.name(), t.Task, time.Since(time.UnixMilli(t.Start)).Round(time.Minute))
@@ -73,7 +80,14 @@ func hangNote(bg []BgTask) string {
 		b.WriteString("\n")
 	}
 	return "<hegemon-note>\nThis message is from the app. Your turn ended a while ago, the task isn't reported on, and this still runs in the background:\n" + b.String() +
-		"The next task waits for it. Look whether it's getting anywhere. If it is, end your turn: you're woken when it ends. If it hangs, or is something that never ends by itself (a server, a watcher), stop it, and go on with the task or report on it.\n</hegemon-note>"
+		"The next task waits for it. " + lineThen(line) + "Look whether it's getting anywhere. " + insideWords + ". If it is, end your turn: you're woken when it ends. If it hangs, or is something that never ends by itself (a server, a watcher), stop it, and go on with the task or report on it.\n</hegemon-note>"
+}
+
+func lineThen(line string) string {
+	if line == "" {
+		return ""
+	}
+	return line + ". "
 }
 
 // learnOutput keeps where a background command's output goes. Under c.mu.

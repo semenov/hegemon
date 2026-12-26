@@ -257,7 +257,7 @@
     - `hegemon task start all`: the list goes on that has stopped by itself. By itself the chat can't start what the user stopped or put on hold: the server refuses (`usersHold`), as with more than 5 in a row.
     - They go through the server, since in Codex's and Antigravity's sandboxes a command can end no process but its own. So the server ends only what's under that command's runner, found from the runner down in `ps`, not by the number in `state.json`, which the sandbox can write (`TestHaltNotByItsWord`).
     - **It hears of a command gone quiet** (`newsQuiet`) only if the task's own session, woken to look, had no place to go on in for 3 minutes: that was so on Dec 26, both places were taken. Else the session sees to it, and two would do the same.
-    - What a session runs in its own turn or background isn't listed: `stop`, then `start`.
+    - What a session runs in its own turn or background is listed only under `hegemon use` (`backend/queue.go`); else `stop`, then `start`.
     - Tests: `TestHalt…`, `TestStopFromChat`, `TestManager…`, `TestManageTold`, `TestQuietToManager`; live `TOWER_PARITY_ONLY=hangs`.
   - Cost: `docs/engines.md`, "What waking the chat costs".
   - Tests: `TestNews…`, `TestManagerTold`; live `TestParity` with `TOWER_PARITY_ONLY=manager`.
@@ -441,7 +441,19 @@
   - It's a link of the kind `run` (`links.go`), so waiting, news, waking before tasks not begun and a restart are the same as with other projects' work.
   - **The place**: in a copy it goes to the next task at once, the copy stays with the one that waits, uncommitted work and all (`Todo.Holds`), and the next gets another. At most 3 kept so, and 20 GB free on the disk (`maxHeld`, `diskLeft`); else it keeps its place and gives it up
     as soon as it can. Copies beyond how many go at once are removed after a day unused, an hour with the disk nearly full. In the project's folder itself the place is kept (`Job.Waits`), and the page says why; not with `--no-files`, then the folder is left as for a blocked task.
-  - Told: ended, failed (exit code), stopped (by whom), cut off, or quiet for 30 minutes (then 60, 120…; or once a day however much it writes), with its last 15 lines, what was noted for then, and how long the computer slept meanwhile. A turn that ends without `hegemon task wait` is taken as waiting.
+  - Told: ended, failed (exit code), stopped (by whom), cut off, or quiet for 15 minutes (then 30, 60…; 5, then 10, 20… when others wait for what it holds, next point; or once a day however much it writes), with its last 15 lines, what was noted for then, and how long the computer slept meanwhile. A turn that ends without `hegemon task wait` is taken as waiting.
+  - **A quiet command with a line behind it** (`backend/queue.go`; hgm-7a3kn5, the user, Dec 26: twice in one night a `multipass exec` had done its work and didn't end, held `hegemon use mac-bench` and three other tasks with it, and was found only when they asked). The first was told
+    of after 30 minutes, the second had been quiet for 18, so nobody had been told: silence was counted the same whether somebody waited or not, and those in line look alive, they write "waiting for…" every 30 s.
+    - Who holds and who waits is read from the list of processes: a `hegemon use` with a process under it holds, one without waits. So it works for any project, agent and script, also where `use` is deep in one, and for those started before an update. `Link.holdsUp` for a long command.
+    - **Nothing is ended by itself**: silence doesn't tell a hung command from an honest one, nor does the processor (a hung `multipass exec` took nearly a core, as a working one does). The task's session looks; if it has no place for a minute (three with no line), the project's chat does (`tellQuiet`), and again after each longer silence.
+      Both are told that work in a container or a virtual machine may be over though the command hasn't returned (`insideWords`). In `longRules`: what's left running there is to write into a file and be stopped at the end. Probably that kept the second one open; it wasn't checked.
+    - A session that holds something by a command of its own, not handed over (`lookHeld`, every 30 s): its turn over, it's asked after 5 minutes, not 15 (`hanging`); in the middle of a turn nobody can ask it, so after 10 the project's chat hears (`newsHolds`). `hegemon task runs` lists these too, `hegemon task halt <task> <number>` ends one process under them.
+      Whose it is stands in the process's environment (`HEGEMON_CHAT`; macOS shows that of our own program, not of `/bin/sh`).
+    - The task's own session sees the processes too (`hegemon task runs`) and ends one with `hegemon task halt <number>`; the rest of the command goes on. In the live check Codex had halted all of it and lost the result the script was still to fetch, and OpenCode's gate
+      refused its `kill`, so it waited on for a hung command (`TestHaltOneProcessOfOwn`).
+    - The computer's sleep isn't silence (`noteAwake`).
+    - Not covered: held from somebody's own terminal; a command that goes on writing though it hangs.
+    - `TestQuietWithLine`, `TestSessionHoldsLine`, `TestAsleepIsNotQuiet`; live `TOWER_PARITY_ONLY=line,slow` (hung; honestly slow).
   - Stopping or deleting the task ends its commands. The computer is kept awake while one runs. The user can write to the task meanwhile (a talk, as with a blocked one).
   - One that still waits the old way, for its own background work, counts as not at work after ten minutes (`Job.Away`): another starts beside it, in a copy only, and it may go on beside that.
   - The app: "Waits for a run" on the card with the time and the last line; on the page its output, Stop and "Then: …" (`LongRuns`). The chat hears that the task waits, not of each command's end.

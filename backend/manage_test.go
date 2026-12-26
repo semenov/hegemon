@@ -250,3 +250,34 @@ func TestManageTold(t *testing.T) {
 		t.Error("an older one hears it", strings.Count(n, "you put right yourself"), "times")
 	}
 }
+
+// The task's session does it too: its own kill may need the user's leave (OpenCode's gate), and halting all of it loses the rest.
+func TestHaltOneProcessOfOwn(t *testing.T) {
+	r, _ := longRig(t, "A", "B")
+	l := r.run("A", "echo measured; sleep 7177; echo collected", false)
+	pid := numberOf(t, l, "sleep 7177")
+	r.mustSay("A", "runs", "", strconv.Itoa(pid)+"  ")
+	room := r.room("A").meta.ID
+	halt := func(what string) (string, error) {
+		return handleLocal(localRequest{Cmd: "task", Chat: room, To: "halt", Key: what})
+	}
+	r.mustSay("A", "wait", "", "Noted")
+	r.idle("A")
+	r.doing("B")
+	other := r.run("B", "sleep 7178", false)
+	for _, not := range []string{"1", "0", "-1", strconv.Itoa(numberOf(t, other, "sleep 7178")), strconv.Itoa(parentOf(t, parentOf(t, pid)))} { // the system's, another task's, the runner
+		if out, err := halt(not); err == nil {
+			t.Fatal(not, out)
+		}
+	}
+	if out, err := halt(strconv.Itoa(pid)); err != nil || !strings.Contains(out, "is ended (sleep 7177)") {
+		t.Fatal(out, err)
+	}
+	runs := linksWhere(func(o *Link) bool { return o.ID == l.ID })
+	if len(runs) != 1 || runs[0].Run.How != "done" || !strings.Contains(runs[0].Replies[0].Text, "collected") {
+		t.Fatalf("%+v", runs)
+	}
+	if len(longRuns("B")) != 1 {
+		t.Fatal("the other task's command isn't left alone")
+	}
+}

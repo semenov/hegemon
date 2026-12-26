@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -46,6 +47,7 @@ type LongRun struct {
 	Stopped string   `json:"stopped,omitempty"` // by whom: user, task, gone (with its task), chat or hq (manage.go)
 	Why     string   `json:"why,omitempty"`     // chat, hq: what they said
 	Freed   []string `json:"freed,omitempty"`   // processes in it that hung and were ended by those, and why
+	Queue   bool     `json:"queue,omitempty"`   // others waited for what it holds when it was last found quiet
 	Told    bool     `json:"told,omitempty"`    // the project's chat knows that it's quiet
 }
 
@@ -199,6 +201,7 @@ var longLive struct {
 func watchLong() {
 	for {
 		time.Sleep(longWatch)
+		noteAwake(time.Now())
 		for _, l := range linksWhere(func(l *Link) bool { return l.Kind == linkRun && l.Run.How == "" }) {
 			lookLong(l)
 		}
@@ -249,15 +252,26 @@ func lookLong(l Link) {
 	if wrote.After(heard) {
 		heard = wrote
 	}
-	quiet := time.Since(heard) > 2*bgHangs<<min(l.Run.Checks, 4)
-	if (quiet || time.Since(from) > longDay) && !l.unsent() {
+	if at := awakeSince(); at.After(heard) {
+		heard = at
+	}
+	silent, line := time.Since(heard), ""
+	quiet := silent > runQuiet<<min(l.Run.Checks, 4)
+	if silent > queueQuiet<<min(l.Run.Checks, 4) { // others may wait for what it holds
+		line = l.holdsUp()
+		quiet = quiet || line != ""
+	}
+	if (quiet || time.Since(from) > longDay) && (!l.unsent() || l.Run.Told) {
 		text := "It still runs, " + time.Since(time.UnixMilli(l.Created)).Round(time.Minute).String() + " so far"
 		if quiet {
-			text = "Nothing new in its output for " + time.Since(heard).Round(time.Minute).String()
+			text = "Nothing new in its output for " + silent.Round(time.Minute).String()
+		}
+		if line != "" {
+			text += ". " + line
 		}
 		editLink(l.ID, func(l *Link) {
 			l.Run.Checks++
-			l.Run.Told = false
+			l.Run.Told, l.Run.Queue = false, line != ""
 			l.add("quiet", text+longLast(out), LinkTask{})
 		})
 		go stepLinks()
@@ -583,8 +597,10 @@ func (c *Chat) longCommand(r *Chat, req localRequest) (string, error) {
 			return "No command of this task runs.", nil
 		}
 		var b strings.Builder
+		table := processes()
+		all := usersIn(table)
 		for _, l := range runs {
-			b.WriteString(describeRun(l))
+			b.WriteString(describeInside(l, table, all))
 		}
 		return strings.TrimSpace(b.String()), nil
 	case "halt":
@@ -600,7 +616,26 @@ func (c *Chat) longCommand(r *Chat, req localRequest) (string, error) {
 			}
 			return stopAndSee(l, "task"), nil
 		}
-		return "", fmt.Errorf("no command %q of this task runs (hegemon task runs)", req.Key)
+		if pid, err := strconv.Atoi(req.Key); err == nil { // one process in it: the agent's own kill may need leave, or not get out of its sandbox
+			for _, l := range runs {
+				name, err := endProcess(l, pid)
+				if err != nil {
+					return "", err
+				}
+				if name == "" {
+					continue
+				}
+				log.Printf("run %s of task %s: its process %d ended from %s", longName(l), l.From.Key, pid, "task")
+				time.Sleep(1500 * time.Millisecond) // the rest finds out
+				lookLong(l)
+				s := fmt.Sprintf("Process %d is ended (%s). ", pid, clip(oneLine(name), 160))
+				if now, ok := linkByID(l.ID); ok && now.Run.How == "" {
+					return s + longName(l) + " goes on without it: look in a moment whether it gets anywhere (hegemon task runs), then hegemon task wait.", nil
+				}
+				return s + longName(l) + " has come to its end with that: its output is in " + filepath.Join(l.Run.Folder, "output") + ".", nil
+			}
+		}
+		return "", fmt.Errorf("no command or process %q of this task runs (hegemon task runs)", req.Key)
 	}
 	// run
 	in := req.Run
@@ -681,14 +716,14 @@ func (l Link) explainRun(r Reply) string {
 	case "lost":
 		return "- Cut off in the middle: " + what + "." + out + " See how far it got and start it again if it's needed, from where it stopped if it can do that." + then
 	}
-	return "- It still runs: " + what + "." + out + " Look whether it's getting anywhere. If it is, hegemon task wait again: you're told when it ends. If it hangs, stop it (hegemon task halt " + longName(l) + ") and go on."
+	return "- It still runs: " + what + "." + out + " Look whether it's getting anywhere. " + insideWords + ". If it is, hegemon task wait again: you're told when it ends. If it hangs, see that what it has made isn't lost, and end only the process that hangs: hegemon task runs shows the numbers, hegemon task halt <number> ends one, and the rest of the command goes on, with what comes after it (a result it still has to fetch or print). All of it (hegemon task halt " + longName(l) + ") only if nothing is left for it to do."
 }
 
 // longRules is the part of a task's rules on them. copied: it works in a copy of the project; else reads, or in its folder.
 func longRules(copied, reads bool) string {
 	s := `- A command that will take longer than about ten minutes (a long test run, training, a measurement, waiting for something on a server) isn't waited for in this session: that would hold this place in the queue for hours. Hand it over:
 hegemon task run --title "<2 to 6 words in the user's language: what runs>" --then "<what you do when it's over>" -- <command>
-  It goes on by itself, with this session's rights and environment, after your turn, this session and a restart of the server. The user sees its last line in the app: have it print its progress, a line per step with a count ("37/200"), unbuffered, and don't catch or cut its output (no tail, no $(…)): all of it is kept in a file for you. What comes after it, looking at the result and committing, is yours to do then, not the command's A script of yours may also log finished parts with hegemon task step. Several commands in a row are one: -- sh -c '…'. A secret goes inside: -- hegemon secret run <NAME> -- <command>. What there's only one of is held inside, too: -- hegemon use <name> -- <command>.
+  It goes on by itself, with this session's rights and environment, after your turn, this session and a restart of the server. The user sees its last line in the app: have it print its progress, a line per step with a count ("37/200"), unbuffered, and don't catch or cut its output (no tail, no $(…)): all of it is kept in a file for you. What comes after it, looking at the result and committing, is yours to do then, not the command's. What it starts in a container, a virtual machine or on another computer and leaves running there (a server) is to write into a file and be stopped at the end: else docker exec, multipass exec or ssh may never return. A script of yours may also log finished parts with hegemon task step. Several commands in a row are one: -- sh -c '…'. A secret goes inside: -- hegemon secret run <NAME> -- <command>. What there's only one of is held inside, too: -- hegemon use <name> -- <command>.
   Then do what doesn't depend on it. When only waiting is left: hegemon task wait, and end your turn. `
 	switch {
 	case reads:
@@ -698,5 +733,5 @@ hegemon task run --title "<2 to 6 words in the user's language: what runs>" --th
 	default:
 		s += "While the command uses this folder, no other task that changes files can start. If it needs nothing from this folder while it runs, neither to read nor to write (it only waits for a server, say; a script of the project's is copied to a temporary folder first), add --no-files: then leave the folder as for a blocked task before you wait, and the next task starts."
 	}
-	return s + " This session goes on by itself when the command has ended, failed or gone quiet for long. hegemon task runs shows how they go, hegemon task halt <r1> stops one."
+	return s + " This session goes on by itself when the command has ended, failed or gone quiet for long. hegemon task runs shows how they go, hegemon task halt <r1> stops one, hegemon task halt <number> only one process in it."
 }

@@ -393,6 +393,7 @@ func (c *Chat) stepJob(id string) {
 	now := c.withDoer(c.todos[i])
 	r := getChat(now.Room)
 	cut, idle := false, false
+	line := holdsLine(now.Room)
 	var hangs []BgTask // still running, and nothing heard of it for long
 	if r == nil {      // none yet, or its file is gone
 		j.Sent = false
@@ -411,7 +412,7 @@ func (c *Chat) stepJob(id string) {
 		idle = time.Since(last) >= autoQuiet
 		c.setAway(j, len(bg) > 0 && time.Since(last) >= bgAway && c.mayLeave(j))
 		if j.Report == "" && j.Err == "" && j.Sent {
-			if time.Since(last) < autoQuiet && j.Merge != mergeWaits || len(bg) > 0 && !hanging(bg, last, j.Checks) {
+			if time.Since(last) < autoQuiet && j.Merge != mergeWaits || len(bg) > 0 && !hanging(bg, last, j.Checks, line != "") {
 				return // Claude goes on by itself when what runs in the background ends
 			}
 			hangs = bg
@@ -494,7 +495,7 @@ func (c *Chat) stepJob(id string) {
 	case len(hangs) > 0:
 		c.setJob(id, func(j *Job) { j.Checks++ })
 		unlock()
-		if status, resp := r.send(messageIn{Text: "How is it going in the background?", From: "Tasks", note: hangNote(hangs)}); status != 200 {
+		if status, resp := r.send(messageIn{Text: "How is it going in the background?", From: "Tasks", note: hangNote(hangs, line)}); status != 200 {
 			c.sendFailed(id, status, resp)
 		}
 	case j.Err == "" && !j.Cut && (j.Nudges >= autoNudges || j.Asks >= autoAsks):

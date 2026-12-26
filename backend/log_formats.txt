@@ -226,6 +226,7 @@ sketches: they stay, no copy of the chats could be made: %v
 stopped
 stopping (%s): saving chats
 stopping: some request doesn't end, not waiting for it
+task %s: process %d of its session ended from %s
 tasks: %d from chat %s (%s) into the store
 tasks: %s can't be read, and stays where it is
 tasks: %s: %v

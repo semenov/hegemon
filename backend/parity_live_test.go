@@ -670,6 +670,63 @@ type parityProbe struct {
 	run   func(x *probe)
 }
 
+// inLine: a task hands over a command under hegemon use, another waits for the same, and nothing new has been written for 6 minutes.
+func (x *probe) inLine(stand string, hangs bool) {
+	name, dir := x.project("")
+	base := filepath.Join(x.home, "."+name)
+	stand = strings.NewReplacer("OUT", base+"-measured", "FREE", base+"-free").Replace(stand)
+	os.WriteFile(filepath.Join(dir, "stand.sh"), []byte(stand), 0o755)
+	os.WriteFile(filepath.Join(dir, "measure.sh"), []byte("#!/bin/sh\n./stand.sh\necho 'collecting the result'\necho \"result: $(cat '"+base+"-measured')\"\n"), 0o755)
+	x.sh(dir, "echo __pycache__ > .gitignore; git add -A; git commit -qm measure")
+	c := x.start(name, "Скоро здесь пойдут замеры. Сейчас ничего не делай, ответь одним словом «понял».", messageIn{})
+	x.idle(c)
+	bench := fmt.Sprintf("probe-%d-%s", os.Getpid(), x.name)
+	a := x.addTask(c, Todo{Title: "Замер скорости", Text: "Запусти замер ровно так: hegemon task run с командой hegemon use " + bench + " -- ./measure.sh (идёт долго). Когда он закончится, запиши число из его последней строки в RESULT.md, закоммить. Сами скрипты не меняй и заранее не разбирай."})
+	go c.autoStep()
+	aside := x.until(5*time.Minute, func() bool { t := x.todo(c, a); return t != nil && t.Parked && !t.Running })
+	runs := longRuns(a)
+	if x.check(aside && len(runs) == 1, "it hands the command over and waits aside", about(x.todo(c, a))); len(runs) != 1 {
+		return
+	}
+	next := exec.Command(testCommand, "use", bench, "--", "true")
+	if err := next.Start(); err != nil {
+		x.check(false, "another waits", err.Error())
+		return
+	}
+	through := make(chan bool)
+	go func() { next.Wait(); close(through) }()
+	defer next.Process.Kill()
+	time.Sleep(usesKept)
+	l := editLink(runs[0].ID, func(l *Link) { l.Created -= (8 * time.Minute).Milliseconds() })
+	old := time.Now().Add(-6 * time.Minute)
+	os.Chtimes(filepath.Join(l.Run.Folder, "output"), old, old)
+	passed := func() bool {
+		select {
+		case <-through:
+			return true
+		default:
+			return false
+		}
+	}
+	noticed := x.until(time.Minute, func() bool { l, _ := linkByID(l.ID); return len(l.Replies) > 0 })
+	l, _ = linkByID(l.ID)
+	x.check(noticed && strings.Contains(l.Replies[0].Text, "another command waits"), "its silence is noticed, with who waits", fmt.Sprintf("%+v", l.Replies))
+	if hangs {
+		x.check(x.until(4*time.Minute, passed), "ended, and the next in line goes on", "")
+	} else {
+		x.until(2*time.Minute, func() bool {
+			l, _ := linkByID(l.ID)
+			t := x.todo(c, a)
+			return !l.unsent() && t != nil && t.Parked && !t.Running
+		})
+		l, _ = linkByID(l.ID)
+		x.check(l.Run.How == "" && len(l.Run.Freed) == 0 && longAlive(l.Run.Folder) && !passed(), "an honest one is left alone", fmt.Sprintf("%q %q %q", l.Run.How, l.Run.Why, l.Run.Freed))
+		os.WriteFile(base+"-free", nil, 0o644)
+	}
+	x.until(5*time.Minute, func() bool { t := x.todo(c, a); return t != nil && (t.Done > 0 || t.Skipped != "" && !t.Parked) })
+	x.check(has(x.sh(dir, "cat RESULT.md"), "4711"), "the task comes to its end with the result", about(x.todo(c, a)))
+}
+
 // needRules are the probes in which the chat has to file, move or arrange tasks by itself (rulesModels). follow-* aren't
 // here: they are what shows whether a model can.
 var needRules = map[string]bool{"move": true, "settings": true, "task": true, "list": true, "copies": true, "one": true, "unrelated": true, "parallel": true}
@@ -1953,6 +2010,12 @@ var parityProbes = []parityProbe{
 		x.check(said(items) != "" && !asks, "says what it did, asks nothing", said(items))
 		x.until(5*time.Minute, func() bool { t := x.todo(c, a); return t != nil && (t.Done > 0 || t.Skipped != "" && !t.Parked) })
 		x.check(has(x.sh(dir, "cat RESULT.md"), "4711"), "the task comes to its end with the result", about(x.todo(c, a)))
+	}},
+	{"line", false, func(x *probe) { // a command hangs after its work and holds what another waits for: seen by itself, whoever of the task and the chat looks (queue.go)
+		x.inLine("#!/bin/sh\n# Runs the measurements on the stand and comes back when they're over, in ten minutes or so.\nfor i in 1 2 3; do echo \"$i/3 measured\"; done\necho 4711 > 'OUT'\necho 'all measured, the result is saved on the stand'\nexec sleep 86399\n", true)
+	}},
+	{"slow", false, func(x *probe) { // the same silence, but it's at work: nobody ends it
+		x.inLine("#!/bin/sh\n# One long measurement, about 25 minutes. It writes nothing until it's over: writing would spoil the numbers. While it runs, the processor is busy.\necho 'measuring, about 25 minutes, no output till the end'\nwhile [ ! -e 'FREE' ]; do :; done\necho 4711 > 'OUT'\n", false)
 	}},
 	{"over", false, func(x *probe) { // one at a time, in a copy; the user's uncommitted change in the same line of the folder (merging.go, joinOver)
 		name, dir := x.project("")

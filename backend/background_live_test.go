@@ -40,7 +40,7 @@ func TestHanging(t *testing.T) {
 		{bg(time.Hour, 20*time.Minute), 20 * time.Minute, 1, false},
 		{bg(9*time.Hour, time.Second), 3 * time.Hour, 0, true}, // a server that logs on and on
 	} {
-		if got := hanging(x.bg, ago(x.last), x.checks); got != x.want {
+		if got := hanging(x.bg, ago(x.last), x.checks, false); got != x.want {
 			t.Errorf("%d: %v", i, got)
 		}
 	}
@@ -163,7 +163,7 @@ func (r *autoRig) want0(s string) {
 }
 
 func TestHangNote(t *testing.T) {
-	n := hangNote([]BgTask{{Task: "b1", Description: "Dev server", Start: time.Now().Add(-time.Hour).UnixMilli()}})
+	n := hangNote([]BgTask{{Task: "b1", Description: "Dev server", Start: time.Now().Add(-time.Hour).UnixMilli()}}, "")
 	if !strings.Contains(n, "- Dev server (b1), running for 1h0m0s\n") {
 		t.Fatal(n)
 	}

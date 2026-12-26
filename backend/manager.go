@@ -51,6 +51,7 @@ const (
 	newsAsks      = "asks"   // needs the user
 	newsTalked    = "talked" // it asks something else, after a talk with the user in the task
 	newsFailed    = "failed"
+	newsHolds     = "holds"     // its session holds what others wait for, and says nothing (queue.go)
 	newsStopped   = "stopped"   // by the user, or from HQ (Text)
 	newsQuiet     = "quiet"     // a long command of its, and its session can't look (manage.go)
 	newsCancelled = "cancelled" // not by the chat itself (cancel.go)
@@ -470,7 +471,11 @@ func wordsOf(news []TaskNews) (from, text, note string) {
 		} else if id == "" {
 			shown = append(shown, last.listWord())
 		} else {
-			shown = append(shown, "**"+last.Title+"** ("+last.Key+")")
+			s := "**" + last.Title + "**"
+			if last.Key != "" {
+				s += " (" + last.Key + ")"
+			}
+			shown = append(shown, s)
 		}
 		for i, n := range list {
 			if n.kept() {
@@ -525,6 +530,8 @@ func (n TaskNews) label() string {
 		return "A task has failed"
 	case newsStopped:
 		return "A task was stopped"
+	case newsHolds:
+		return "Others wait for a command"
 	case newsQuiet:
 		return "A task's command has gone quiet"
 	case newsCancelled:
@@ -591,7 +598,15 @@ func (n TaskNews) words() string {
 	case newsFailed:
 		return who + " has failed, and waits until it's started again, by you if the cause is gone or it was chance (hegemon task start)." + by + " Why:" + body
 	case newsQuiet:
-		return "A long command of " + who + " has gone quiet, and the task's session, which was to look, has had no place to go on in yet, so nobody looks at it. See whether it hangs (hegemon task runs " + n.Key + "), and put it right if it does. The command: " + n.Text
+		return "A long command of " + who + " has gone quiet, and the task's session, which was to look, has had no place to go on in yet, so nobody looks at it. See whether it hangs (hegemon task runs " + n.Key + "), and put it right if it does. " + insideWords + ". The command: " + n.Text
+	case newsHolds:
+		what := "A command that you started here yourself holds up others: "
+		end := "end the process that hangs, whatever it is."
+		if n.Key != "" {
+			what = "The session of " + who + " holds up others with a command of its own: "
+			end = "end the process that hangs (hegemon task runs " + n.Key + " lists them, hegemon task halt " + n.Key + " <process number> ends one), and say it to the session if it has to know (hegemon task answer)."
+		}
+		return what + n.Text + " See whether it hangs. " + insideWords + ". If it only takes long, leave it. If it hangs: see that what it has made isn't lost, and " + end
 	case newsStopped:
 		if n.Text != "" {
 			return who + " was stopped " + n.Text

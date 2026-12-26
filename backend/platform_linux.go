@@ -434,6 +434,11 @@ func processEnvs() (string, error) {
 	return b.String(), err
 }
 
+func processEnv(pid int) string {
+	data, _ := os.ReadFile(fmt.Sprintf("/proc/%d/environ", pid))
+	return strings.ReplaceAll(string(data), "\x00", " ")
+}
+
 func codePrint(path string) (string, error) { return fileHash(path) }
 
 // ---- the sandbox: bubblewrap (lanes.go) ----

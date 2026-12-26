@@ -453,7 +453,7 @@ func TestManagerTold(t *testing.T) {
 }
 
 func TestNewsRussian(t *testing.T) {
-	for _, what := range []string{newsAdded, newsStarted, newsGoesOn, newsAnswered, newsJoined, newsLeft, newsDone, newsAsks, newsFailed, newsStopped, newsQuiet, newsCancelled, newsRestored, newsWaits, newsOthers, newsHeld, newsLetGo, newsHalted, newsLimit, newsSaid, newsRefused} {
+	for _, what := range []string{newsAdded, newsStarted, newsGoesOn, newsAnswered, newsJoined, newsLeft, newsDone, newsAsks, newsFailed, newsStopped, newsQuiet, newsHolds, newsCancelled, newsRestored, newsWaits, newsOthers, newsHeld, newsLetGo, newsHalted, newsLimit, newsSaid, newsRefused} {
 		for _, s := range []string{TaskNews{What: what, By: "Xx7"}.label(), TaskNews{What: what}.listWord(), "Messages from programs", "Tasks and messages", "Too many messages: not all are taken"} {
 			if russian(s) == s {
 				t.Errorf("no Russian for %q", s)

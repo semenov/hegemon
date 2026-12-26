@@ -702,7 +702,7 @@ const taskUsage = `usage, the text on standard input:
     hegemon task done, blocked or stop [<task>]; hegemon task step [<task>] "<text>";
     hegemon task take <task>..., before the work begins, to do others along with it; hegemon task leave <task>;
     a command that takes longer than ten minutes: hegemon task run --title "<what runs>" --then "<what you do then>" [--no-files] -- <command>,
-    then hegemon task wait; hegemon task runs; hegemon task halt <r1>;
+    then hegemon task wait; hegemon task runs; hegemon task halt <r1, or the number of a process in it>;
     in a copy of the project: hegemon task merge, then hegemon task land;
     other projects: hegemon task ask [<project>]; hegemon task need <project> --title "<title>" [--read-only]; hegemon task wait [<task>];
     hegemon task answer <task>; hegemon task drop <task>; hegemon task agreed`

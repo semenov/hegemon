@@ -126,6 +126,12 @@ func processEnvs() (string, error) {
 	return string(out), err
 }
 
+// processEnv is that of one, with its command.
+func processEnv(pid int) string {
+	out, _ := exec.Command("/bin/ps", "-Eww", "-o", "command=", "-p", strconv.Itoa(pid)).Output()
+	return string(out)
+}
+
 // codePrint is the program's own, without its signature, which has the time in it: the same code
 // installed again is no new version.
 func codePrint(path string) (string, error) {
