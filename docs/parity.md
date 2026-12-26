@@ -37,6 +37,8 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 | A subagent the turn doesn't wait for: goes on in the background; wakes the agent; Stop | yes | new (9) | yes | part (9) |
 | The agent's own list of steps | no such tool there | not seen (10) | no such tool there | yes |
 | Web search | yes | yes | yes | yes |
+| Opens a page in a browser, takes a screenshot, also in a task that changes nothing (34) | yes | yes | yes | yes |
+| Starts a service of the system (34) | yes | yes | yes | asks the user; not in a task |
 | Claude Code's skills, slash commands, hooks, MCP servers, plugins | yes, its own | no (11) | no (11) | no (11) |
 | Another model of the same agent | yes | yes | yes | yes |
 | The effort chosen, changed in the middle of a session (17) | yes | yes | yes | yes |
@@ -147,6 +149,7 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
     the sandbox's refusal of `git add` for the end of the matter instead of asking for approval (`cxRules` says it each time).
 33. hgm-4cb2f4, Dec 25: `docs/projects-list.md`, Cancelling a task. Probe `cancel`, on Haiku, GPT-6 Luna, DeepSeek V4.1 Flash on Go and Gemini Helium: a task at work waits in a command, the user says in the chat that it isn't needed, the chat cancels it with the reason, the command ends, the work stays on its branch; then "it's needed after all",
     and it's finished and merged. Four probes at once first counted each other's commands by the project's name (a NO on two): by the whole path now. A long command of its own, links, several in one session: unit tests with a stand-in.
+34. hgm-7xarav, Dec 26: `docs/engines.md`, `hegemon outside`. Probe `browser`, on Haiku, GPT-6 Luna, DeepSeek V4.1 Flash on Go and Gemini Helium: a page whose text only a browser sees, a screenshot of it in a task and in one that changes nothing, a trial service of launchd.
 
 Besides: **Google keeps Antigravity's conversations** (`docs/engines.md`), and since HQ and moving work are on for it too, `hegemon projects` there tells Google the names and descriptions of the user's projects, and `hegemon task list` in HQ the titles and reports of their tasks.
 

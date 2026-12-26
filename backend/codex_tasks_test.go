@@ -6,10 +6,69 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 )
+
+// TestCodexOutside: an approved command stays in Codex's sandbox, as ours closes the keys; `hegemon outside` gets out of it, and only once
+// approved. TOWER_CODEX=1 go test -run TestCodexOutside
+func TestCodexOutside(t *testing.T) {
+	c, home, hegemon, _ := codexRig(t, "8794")
+	was := testCommand
+	testCommand = hegemon // the server's side starts it
+	defer func() { testCommand = was }()
+	type m = map[string]any
+	nested := "/usr/bin/sandbox-exec -p '(version 1)(allow default)' /usr/bin/true" // as a browser or a build tool makes one
+	if computerKind != "mac" {
+		t.Skip("sandbox-exec is macOS's")
+	}
+	out := func(name, ask, cmd string) m {
+		s := m{"cmd": "cd " + home + "/p; " + cmd + " > " + name + " 2>&1; echo \"exit $?\" >> " + name}
+		if ask != "" {
+			s["ask"] = ask
+		}
+		return s
+	}
+	run := func(id string, readOnly bool, steps ...m) {
+		c.mu.Lock()
+		c.todos = append(c.todos, Todo{ID: id, Text: "<<<" + string(mustJSON(steps)) + ">>>", Created: time.Now().UnixMilli(), Auto: true, ReadOnly: readOnly, Model: "cx:gpt-5.6-sol"})
+		c.mu.Unlock()
+		go c.autoStep()
+		for end := time.Now().Add(40 * time.Second); time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
+			c.mu.Lock()
+			i := slices.IndexFunc(c.doneTodos, func(x Todo) bool { return x.ID == id })
+			c.mu.Unlock()
+			if i >= 0 {
+				return
+			}
+		}
+		t.Fatalf("%s isn't over", id)
+	}
+	report := m{"cmd": hegemon + " task done <<'EOF'\nDone.\nEOF"}
+	got := func(name string) string { return readAll(filepath.Join(home, "p", name)) }
+	run("work", false,
+		out("approved", "Try it", nested),
+		out("unasked", "", hegemon+" outside -- "+nested),
+		out("outside", "Try it outside", hegemon+" outside -- sh -c '"+strings.ReplaceAll(nested, "'", `'\''`)+" && echo $HEGEMON_CHAT-$PWD; echo to-err >&2; exit 7'"),
+		report, m{"say": "Reported."})
+	if s := got("approved"); !strings.Contains(s, "Operation not permitted") {
+		t.Errorf("Codex lets an approved command out by itself now: outside.go may go: %s", s)
+	}
+	if s := got("unasked"); !strings.Contains(s, "not approved") || !strings.HasSuffix(s, "exit 1\n") {
+		t.Errorf("without approval: %s", s)
+	}
+	if s := got("outside"); !strings.Contains(s, "-"+realPath(home)+"/p\n") || !strings.Contains(s, "to-err") || !strings.HasSuffix(s, "exit 7\n") {
+		t.Errorf("once approved: %s", s)
+	}
+	tmp := filepath.Join(os.TempDir(), "hegemon-outside-"+newUUID()[:8])
+	defer os.Remove(tmp)
+	run("look", true, m{"cmd": hegemon + " outside -- " + nested + " > " + tmp + " 2>&1", "ask": "Try it"}, report, m{"say": "Reported."})
+	if s := readAll(tmp); s != "" && !strings.Contains(s, "not approved") {
+		t.Errorf("a task that changes nothing gets out: %s", s)
+	}
+}
 
 // codexRig is a project for tasks on the real `codex app-server`, with the stand-in for its model on the port:
 // its chat, the project's folder, the `hegemon` command and the file of what the model was asked.
@@ -43,6 +102,7 @@ func codexRig(t *testing.T, port string) (c *Chat, home, hegemon, reqs string) {
 	t.Cleanup(func() { cfg = was })
 	go serveLocal(socketPath())
 	go serveMail()
+	go serveOutside()
 	c = testChat(t, newUUID())
 	c.meta.Project = "p"
 	chatsMu.Lock()
@@ -270,6 +330,13 @@ func TestTaskChangesEngine(t *testing.T) {
 		if !strings.Contains(x, "they wake you when they end.") {
 			t.Error("cxRules has nothing to replace")
 		}
+	}
+	// A browser and services: what it may ask for says so, what it may not has a way of its own.
+	if read := autoNote(Todo{Key: "k", Model: m.Model, ReadOnly: true}, false, false, false, nil, "", projectRules{}); !strings.Contains(read, cxReadBrowser) || strings.Contains(read, readBrowser) {
+		t.Error("a task on Codex that changes nothing isn't told how a browser starts there")
+	}
+	if !strings.Contains(cxAccessPrompt, cxOutside) || !strings.Contains(cxTaskPrompt, cxOutside) {
+		t.Error("Codex isn't told that a browser and services need approval")
 	}
 }
 

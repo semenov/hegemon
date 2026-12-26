@@ -27,6 +27,8 @@ const (
 	computer       = "Mac"
 	computerKind   = "mac" // for the relay's list and the app's icon
 	serviceManager = "launchd"
+	serviceTool    = "launchctl"
+	outsideKinds   = `a browser, headless too (Playwright, Chromium, Chrome, WebKit: "bootstrap_check_in ... Permission denied", "Abort trap"); starting, stopping or restarting a service of the system (launchctl, and any program that calls it: "Bootstrap failed: 5: Input/output error"); a build tool with a sandbox of its own (xcodebuild, swift build: "sandbox_apply: Operation not permitted")`
 	startsAt       = "and at login"
 	whisperInstall = "brew install whisper-cpp"
 )

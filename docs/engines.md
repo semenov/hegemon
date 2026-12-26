@@ -299,9 +299,19 @@ The user asked for them on Dec 24. Who does a task when nobody is named is in "W
   call to a service isn't reviewed by anyone: what holds it is the rules of every task (nothing paid, irreversible or public that it
   doesn't ask for), as with Claude.
 - **What the sandbox doesn't allow, Codex's `auto_review` decides**: a second model of OpenAI's looks at the step. `.git` stays closed for writing
-  (hooks in it would run outside), so each commit and push goes through it, 2-4 s; tools with a sandbox of their own (xcodebuild), too.
+  (hooks in it would run outside), so each commit and push goes through it, 2-4 s; browsers, services and tools with a sandbox of their own (xcodebuild), too, by `hegemon outside` (below).
   It isn't counted in the limits. A refusal is a card in the task's session with its reason; after three in a row Codex ends the turn, which
   is an error for us. Its policy is OpenAI's, we don't replace it. The caches of the build tools are writable (`cxCaches`).
+- **An approved command doesn't leave the sandbox by itself: `hegemon outside -- <command>`** (hgm-7xarav, Dec 26; `backend/outside.go`). Astra on another project couldn't open a page nor start a service, never asked, and put containers in place of both.
+  Asking wouldn't have helped: where a profile closes any file for reading, Codex keeps an approved command in the sandbox and only lets it write everywhere (0.180.0, `core/src/tools/sandboxing.rs`, `sandbox_override_for_first_attempt`; no setting changes it).
+  Ours closes the computer's keys since Dec 25. So git worked once approved, and nothing did that needs macOS's own services: browsers (`bootstrap_check_in … Permission denied (1100)`, `Abort trap: 6`), `launchctl` (`Bootstrap failed: 5`), `sandbox_apply` in another's sandbox. A profile has no words for such services.
+  - The server starts the command, with the asker's input, output, folder and environment. **How it knows of the approval**: `<state>/outside` is closed for writing in the sandbox (`"read"` in the profile) and open to an approved command, which has to make a file there that the server names. Unapproved it says what to do. Never put that folder among the writable ones.
+  - A process of its own (`hegemon beyond`) runs it: it outlives a restart of the server, and ends with the one who asked, as Stop does. In `hegemon task run`: `hegemon task run … -- hegemon outside -- <command>`, approval for the whole.
+  - A command run so is really outside, and can read the keys too: the reviewer's yes is what stands there, as it was meant from the start (`docs/devices.md`).
+  - What Codex is told: `cxOutside`, chats from before by a note (`accessRev` 27). `TestCodexOutside` (`TOWER_CODEX=1`) says so if an update of Codex lets approved commands out by itself: then all this may go. `TestOutside`; live `TOWER_PARITY_ONLY=browser`.
+- **The in-app browser isn't offered** (`cxNoBrowser`): the skill `browser:control-in-app-browser` needs OpenAI's desktop app, here its list of browsers is empty, and it demands to be tried first. Turned off for our server only, not in `~/.codex/config.toml`. As one table, `plugins={"browser@openai-bundled"={enabled=false}}`:
+  with the name in a dotted key the quotes become a part of it, and nothing is turned off. The skill for Chrome stays: with OpenAI's extension it might work (not tried).
+- **"Changes no files"** can't ask, so nothing gets outside there, but a screenshot works: Chromium's headless shell all in one process, `--no-sandbox --single-process`, needs none of what's closed (`cxReadBrowser`). One page per launch: closing it ends the browser. Chrome itself doesn't start so.
 - **"Changes no files"** is a permission profile of ours, `hegemon-read`: reads all, writes only tmp, caches, secrets and mail; asks for nothing.
   Everything else works under `hegemon-work` since Dec 25 (`cxAccess`), `:workspace` with the same additions: "workspace-write" can't close a file for reading, and the computer's keys had to be (`docs/devices.md`, What agents can't get). To try a profile without a model:
   `codex sandbox -P <name> -- <command>` with `[permissions.<name>]` in a scratch `CODEX_HOME`. The profile is named by the config's `default_permissions`: named by `thread/start`'s `permissions`,
@@ -441,6 +451,7 @@ models, limits, errors), `antigravity_items.go` (its events → items, cards, qu
 - **"Changes no files"**: the program itself runs in `sandbox-exec` with the project closed for writing (`guarded`), as OpenCode's.
   Its own sandbox can't start inside that (`sandbox_apply: Operation not permitted`, code 71), so such a task is told to set BypassSandbox on every command (`agReadOnlyPrompt`):
   its review still looks at each, and ours holds the project.
+- **A browser and `launchctl`** go with BypassSandbox, really outside; it's told so since hgm-7xarav. Its review let the browser through and left `launchctl bootstrap` to the user, though the task asked for it: a card in a chat, in a task a refusal, so it ends blocked. Google's policy, not ours.
 - Questions: `elicitation/create`, with the client's `elicitation: {form: {}}` → the AskUserQuestion card.
 - A prompt during a turn steers it: the first prompt's call returns at once (`end_turn`, no usage), the last one's return is the turn's end. `session/cancel` ends its commands too.
 - A turn stays open until its background commands end, and it's woken itself: nothing for us to do.

@@ -171,6 +171,7 @@ opencode: idle, stopping it
 opencode: pid %d doesn't end, killing it
 opencode: started (pid %d) on port %d
 openrouter balance: %v
+outside: %v
 pairing: a code is off after %d wrong tries
 pairing: no digits: %v
 places: %s: %v

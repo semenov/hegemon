@@ -64,6 +64,9 @@ What's **not** closed, and can't be by such means:
 - **Claude and OpenCode in chats and in tasks that change files have no sandbox.** They run as the user: they can read the keys, add a device to `devices.json`, unset `HEGEMON_CHAT`. What stands there is the check of each command (Claude's auto mode, our gate, whose prompt names this), a model's judgement. The same for a command of Codex's or Antigravity's that the reviewer lets out of the sandbox.
 - An agent in a sandbox can have another do something: `hegemon task add` and `handoff` are open to it, on purpose, and the user sees them.
 - A sandboxed task's command that runs while the user makes a code: on Linux Codex's sandbox covers `pairing.json` as it was when the command began. `identity.json` stays covered, it isn't written anew.
+- **Docker goes round every sandbox** (tried Dec 26, on a file of our own): with `docker run -v <folder>:/m` a closed file was read and a closed folder written, from Codex's sandbox, from its "changes no files" and from ours, with no approval. Antigravity's has no sockets, so not from there.
+  Left open on purpose, it's needed for work (the user, Dec 26). What could be done: Docker Desktop's own list of folders it may share (Settings, Resources, File sharing) without `~/Library`; or Docker only by approval.
+- An approved command of Codex's stays in its sandbox, the keys closed, unless it's run by `hegemon outside` (`docs/engines.md`): then it's outside.
 - Claude's sandbox for everything was not taken: a sandbox can't start inside another, so xcodebuild, swift build and browsers would fail.
 
 ## Links and errors that anybody can write (hgm-jbhfj2, Dec 25)

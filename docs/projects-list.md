@@ -295,7 +295,7 @@
   - Claude in the chat marks it when the user's words make it clear (`workPrompt`, `promptRev` 6); on the task's page the switch "Changes no
     files" shows it and changes it until the task starts (after Stop too). On cards an eye beside the time.
   - Not only words: its Claude runs under `sandbox-exec` with the project's folder closed for writing (`guarded`), so all it starts is
-    too; also the repository a worktree belongs to. Nested sandboxes don't work: `swift build`, `xcodebuild` and browsers may fail there, the
+    too; also the repository a worktree belongs to. Nested sandboxes don't work: `swift build` and `xcodebuild` may fail there, browsers start with `--no-sandbox` (`readBrowser`; Codex: `docs/engines.md`), `launchctl bootstrap` doesn't, the
     rules say so (`readRules`). If macOS ever refuses the profile (`canGuard`), these tasks take their turn as the others.
   - It starts at once, also in the middle of the chat's own turn. The project's Auto switch holds these too.
   - If something has to be changed, it adds a task; with `--after <its own key>` that goes on in the same session, where Claude is

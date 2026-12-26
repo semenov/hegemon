@@ -308,7 +308,8 @@ func guarded(dir, bin string, args []string) (string, []string, error) {
 	if err != nil {
 		return "", nil, err
 	}
-	dirs := []string{real, realPath(copiesRoot())} // the copies too: other tasks work there
+	// The copies too: other tasks work there. And what lets a command out of Codex's sandbox (outside.go).
+	dirs := []string{real, realPath(copiesRoot()), realPath(outsideDir())}
 	for _, r := range findRepos(real) {
 		out, err := exec.Command("git", "-C", filepath.Join(real, r.Path), "rev-parse", "--path-format=absolute", "--git-common-dir").Output()
 		if err != nil {
@@ -416,8 +417,11 @@ func rulesFor(t Todo, w *workplace, own projectRules) string {
 	return rules
 }
 
+// readBrowser: a browser can't make its own sandbox inside ours, and works without it.
+const readBrowser = `To look at a page or take a screenshot of it, start Chromium or Chrome with --no-sandbox (Playwright does so by itself), the pictures into a temporary folder.`
+
 const readRules = `This session does one of the user's tasks, one that changes nothing in the project: to look into something, find a cause, compare, work out a plan. It's done by itself, beside other tasks, while the user is busy with something else or asleep; then they come and read. Nobody answers questions or permission requests here while you work.
-- Change nothing in the project's folder: no edits, no commits, no branches. It's closed for writing to this session and all it runs ("Operation not permitted"); don't look for a way around that, by another program or service either. Notes, scripts to try something and copies go to a temporary folder outside the project (mktemp -d); to build or run what writes beside itself, copy the project there. Programs that make a sandbox of their own (swift build, xcodebuild, a browser) may fail here for that reason alone.
+- Change nothing in the project's folder: no edits, no commits, no branches. It's closed for writing to this session and all it runs ("Operation not permitted"); don't look for a way around that, by another program or service either. Notes, scripts to try something and copies go to a temporary folder outside the project (mktemp -d); to build or run what writes beside itself, copy the project there. Programs that make a sandbox of their own (swift build, xcodebuild) may fail here for that reason alone, and the system's services (` + serviceTool + `) can't be started. ` + readBrowser + `
 - Another session may be changing the files in this folder right now: what you read may be half done, and a build may break for a moment. What's committed (git show HEAD:<path>, git log) is steady.
 - If it turns out that something has to be changed, don't do it: add a task, with all you found that's needed for it. It's done in its turn, by a session that knows only this text; if it needs most of what you know now, add it with --after and this task's ID, and it goes on in this session once you've reported. The same for a clear bug you come across. Look first whether it's on the list already (hegemon task list): others may have found it too. What the user might not want: only mention it in the report.
 hegemon task add ` + titleArg + ` <<'EOF'

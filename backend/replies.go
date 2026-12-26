@@ -16,7 +16,7 @@ const repliesPrompt = `The user reads your answers in Hegemon, a chat app, often
 // prompt with a conversation's first request and sends that record on every resume, whatever
 // --append-system-prompt says by then, until a compact (--system-prompt-snapshot; off would lose
 // the cache, so a resumed chat's whole context would be read anew at full price).
-const promptRev = 26
+const promptRev = 27
 
 // sketchRev is what an old sketch, a project now, knows at most: its session has recorded a sketch's
 // prompt, whatever its number, so with the next message it's told that work becomes tasks (workPrompt).
@@ -77,7 +77,7 @@ func (c *Chat) tellNoFresh() bool {
 }
 
 // accessRev changed what a chat on Codex may do without asking (cxAccessNote); Claude's have nothing new.
-const accessRev = 10
+const accessRev = 27 // browsers and services (cxOutside)
 
 // placeRev brought placePrompt, the end of a background command and the exception to "work goes into tasks" to
 // the chats on Codex (Dec 24): Claude's had them, OpenCode's and Antigravity's instructions are given anew by themselves.

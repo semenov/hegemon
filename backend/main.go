@@ -91,6 +91,10 @@ func main() {
 		err = cmdParallel(os.Args[2:])
 	case "use":
 		err = cmdUse(os.Args[2:])
+	case "outside":
+		err = cmdOutside(os.Args[2:])
+	case "beyond": // outside.go; the server starts it
+		err = cmdBeyond()
 	case "trial": // a new version, tried by the running server (update.go)
 		err = cmdTrial()
 	case "revive":
@@ -148,6 +152,7 @@ func main() {
   hegemon send       for programs and scripts: tell a project's chat something, or give it a task (hegemon send --help):
                      echo "The backup failed" | hegemon send shop --from "Nightly backup"
   hegemon use        <name> -- <command>: runs it once nobody else uses that thing
+  hegemon outside    -- <command>: in a Codex chat or task, runs it outside of the sandbox once that's approved
   hegemon push-test  send a test notification to the paired phones`)
 	}
 	if err != nil {
@@ -163,6 +168,7 @@ func serve() {
 	c := conf()
 	os.MkdirAll(stateDir, 0o755)
 	ownsState = true
+	ownFolder(outsideDir())
 	ownFolder(longDir()) // the sandboxes on Linux open only what's there when they start
 	if _, err := loadIdentity(); err != nil {
 		sayOnScreen(err.Error())
@@ -184,6 +190,7 @@ func serve() {
 	}()
 	go serveLocal(socketPath())
 	go serveMail()
+	go serveOutside()
 	go reapIdle()
 	go watchBalance()
 	go watchTraffic()

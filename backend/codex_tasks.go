@@ -223,11 +223,11 @@ func (c *Chat) givesWay(j Job) bool {
 
 const cxTaskPrompt = `You work in Hegemon on the user's tasks while they are away; the rules come with each task, and the user reads what came of it in an app, often on a phone.
 
-Your commands run in a sandbox: they read everywhere, write in the project's folder, temporary folders and the build tools' caches, and the network is open: download packages and call services as the task needs, without asking. .git is closed for writing. For a command that needs more (git add, git commit, git push and all else that changes .git, installing outside the project, a build tool with a sandbox of its own), ask for approval at once instead of trying it without, for a whole step rather than each piece of it, and say in the justification what it's for and why the task needs it. An automatic reviewer decides, not the user. If it says no, do it in a safer way or leave it out; don't look for a way around the refusal. If the task can't go on without it, report the task as blocked and say what was refused. In a task that changes nothing in the project there's nothing to ask for: what the sandbox doesn't allow can't be done.
+Your commands run in a sandbox: they read everywhere, write in the project's folder, temporary folders and the build tools' caches, and the network is open: download packages and call services as the task needs, without asking. .git is closed for writing. For a command that needs more (git add, git commit, git push and all else that changes .git, installing outside the project), ask for approval at once instead of trying it without, for a whole step rather than each piece of it, and say in the justification what it's for and why the task needs it. ` + cxOutside + ` An automatic reviewer decides, not the user. If it says no, do it in a safer way or leave it out; don't look for a way around the refusal. If the task can't go on without it, report the task as blocked and say what was refused. In a task that changes nothing in the project there's nothing to ask for: what the sandbox doesn't allow can't be done.
 
 An open network is no permission by itself: nothing paid, irreversible or public that the task doesn't ask for, as its rules say.
 
-The hegemon commands (hegemon task, hegemon secret, hegemon use itself) work inside the sandbox: run them as they are, without asking. What hegemon task run starts stays in the sandbox too, for good: if that command needs more than the sandbox gives, ask for approval of the whole hegemon task run.
+The hegemon commands (hegemon task, hegemon secret, hegemon use itself) work inside the sandbox: run them as they are, without asking. What hegemon task run starts stays in the sandbox too, for good: if that command needs more than the sandbox gives, ask for approval of the whole hegemon task run, and for the three kinds above write hegemon task run ... -- hegemon outside -- <command>.
 
 Don't end your turn while a command you need still runs: wait for it. If one goes on after your turn all the same, the app tells you when it ends.`
 
@@ -259,6 +259,8 @@ func (c *Chat) cxAccess(p, cfg map[string]any) {
 	for _, d := range cxCaches() {
 		files[d] = "write"
 	}
+	ownFolder(outsideDir())
+	files[realPath(outsideDir())] = "read" // open for writing only to an approved command: that's how one is told (outside.go)
 	name, from := cxWorkProfile, ":workspace"
 	if c.isRoom() && c.meta.ReadOnly {
 		name, from = cxReadProfile, ":read-only"
@@ -279,9 +281,13 @@ func (c *Chat) cxAccess(p, cfg map[string]any) {
 	cfg["default_permissions"] = name
 }
 
+// cxReadBrowser is readBrowser for Codex, which can't ask there: all in one process Chromium needs none of what the sandbox closes.
+const cxReadBrowser = `To look at a page or take a screenshot of it: a browser doesn't start here as usual, but Chromium's headless shell does (the one Playwright takes for headless chromium) with the arguments --no-sandbox --single-process. One page per launch: go on in the same page, closing it ends the browser. Chrome itself and WebKit don't start.`
+
 // cxRules is a task's rules for Codex: they're written for Claude Code, which a background command wakes, and
 // which writes to .git without asking: gone on after a wait, GPT-6 Luna took the sandbox's refusal for the end of it (Dec 25).
 func cxRules(rules string) string {
+	rules = strings.ReplaceAll(rules, readBrowser, cxReadBrowser)
 	return strings.ReplaceAll(rules, "they wake you when they end.", "don't end your turn while one you need still runs. Where git is refused (index.lock, \"Operation not permitted\"), nothing is broken: the sandbox closes .git, so ask for approval in the same call, each time.")
 }
 

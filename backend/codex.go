@@ -156,6 +156,11 @@ func cxGuard() []string {
 	return args
 }
 
+// cxNoBrowser takes away the skill for the browser inside OpenAI's desktop app: there's none here ("No browser is available"), and the
+// skill demands to be tried before any other browser. As one table: with the name in a dotted key Codex 0.180.0 keeps the quotes as a part
+// of it, and nothing is turned off. The user's own config isn't touched.
+const cxNoBrowser = `plugins={"browser@openai-bundled"={enabled=false}}`
+
 func cxSpawn(args []string) (*cxServer, error) {
 	bin := codexBin()
 	if bin == "" {
@@ -163,7 +168,7 @@ func cxSpawn(args []string) (*cxServer, error) {
 	}
 	var extra []string // a scratch server's: a stand-in for the model (tools/codex-mock.py)
 	json.Unmarshal([]byte(os.Getenv("TOWER_CODEX_ARGS")), &extra)
-	args = append([]string{"app-server"}, append(args, extra...)...)
+	args = append([]string{"app-server", "-c", cxNoBrowser}, append(args, extra...)...)
 	cmd := exec.Command(bin, args...)
 	cmd.Dir = homeDir
 	cmd.Env = cleanEnv()
@@ -418,8 +423,12 @@ const cxAskPrompt = `When you need the user to choose between options in the mid
 // cxHerePrompt: told that work goes into tasks, GPT made one of what the user asked to do "right here, not as a task" (Dec 24).
 const cxHerePrompt = `When the user says to do something right here in the chat, or not as a task, do it here yourself, a change in the files too.`
 
+// cxOutside: what an approval alone doesn't help (outside.go). The errors don't name the sandbox: Astra took them for a broken Mac, tried the
+// in-app browser and ended with containers in place of the browser and the service (Dec 26).
+const cxOutside = `Three kinds of commands don't work in the sandbox even when approved, unless they're run with ` + "`hegemon outside`" + `: ` + outsideKinds + `. Nothing is broken or forbidden there. Run such a command as ` + "`hegemon outside -- <command>`" + ` (several: ` + "`hegemon outside -- sh -c '<commands>'`" + `) and ask for approval in that same call, from the first try. Don't put a container in place of the browser or the service. There is no in-app browser here. A local server started as an ordinary command works inside the sandbox.`
+
 // cxAccessPrompt is what it may do and who decides on the rest; cxAccessNote tells it to the chats from before.
-const cxAccessPrompt = `Your commands run in a sandbox: they read everywhere, write in the project's folder, temporary folders and the build tools' caches, and the network is open: download packages and call services as the work needs, without asking. An open network is no permission by itself: nothing paid, irreversible or public that the user didn't ask for. .git is closed for writing. For a command that needs more than the sandbox gives (git add, git commit, git push and all else that changes .git, installing outside the project, a build tool with a sandbox of its own), ask for approval at once instead of trying it without, for a whole step rather than for each piece of it; the justification is one plain sentence on what it's for, in the language you write to the user in. The request goes with the command: don't ask the user for it in words. An automatic reviewer decides, not the user. What it turns down the user sees in the app as a card with Allow and Don't allow: don't try it again and don't look for a way around it, do what doesn't depend on it, then end your turn and say in a sentence what waits for their decision. If they allow it, you're told so.`
+const cxAccessPrompt = `Your commands run in a sandbox: they read everywhere, write in the project's folder, temporary folders and the build tools' caches, and the network is open: download packages and call services as the work needs, without asking. An open network is no permission by itself: nothing paid, irreversible or public that the user didn't ask for. .git is closed for writing. For a command that needs more than the sandbox gives (git add, git commit, git push and all else that changes .git, installing outside the project), ask for approval at once instead of trying it without, for a whole step rather than for each piece of it; the justification is one plain sentence on what it's for, in the language you write to the user in. ` + cxOutside + ` The request goes with the command: don't ask the user for it in words. An automatic reviewer decides, not the user. What it turns down the user sees in the app as a card with Allow and Don't allow: don't try it again and don't look for a way around it, do what doesn't depend on it, then end your turn and say in a sentence what waits for their decision. If they allow it, you're told so.`
 
 const cxAccessNote = "<hegemon-note>\nA change in the app, from now on, instead of what you were told about approvals and the sandbox (don't mention this note):\n\n" + cxAccessPrompt + "\n</hegemon-note>"
 
@@ -475,7 +484,7 @@ func (c *Chat) cxThread() map[string]any {
 	cfg := map[string]any{
 		"project_doc_fallback_filenames": []string{"CLAUDE.md"}, // the projects here have that, not AGENTS.md
 	}
-	for _, kv := range append(c.localEnv(), "HEGEMON_MAIL="+mailDir()) {
+	for _, kv := range append(c.localEnv(), "HEGEMON_MAIL="+mailDir(), "HEGEMON_OUTSIDE="+outsideDir()) {
 		k, v, _ := strings.Cut(kv, "=")
 		cfg["shell_environment_policy.set."+k] = v
 	}

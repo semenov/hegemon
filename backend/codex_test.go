@@ -365,6 +365,11 @@ func TestCodex(t *testing.T) {
 
 	// Codex gone and back: the same thread goes on, in the folder the chat has now. One that began under the
 	// rules from before Dec 24 is told of the new ones, once.
+	newRules := func() int { // in what the model was asked last, the whole conversation
+		data, _ := os.ReadFile(reqs)
+		return strings.Count(string(data[strings.LastIndex(strings.TrimSpace(string(data)), "\n")+1:]), "A change in the app, from now on, instead")
+	}
+	before := newRules()
 	look(func() bool { c.meta.PromptRev = accessRev - 1; return true })
 	var thread string
 	look(func() bool { thread = c.meta.Session; return true })
@@ -385,7 +390,7 @@ func TestCodex(t *testing.T) {
 	})
 
 	data, _ = os.ReadFile(reqs)
-	if n := strings.Count(string(data[strings.LastIndex(strings.TrimSpace(string(data)), "\n")+1:]), "A change in the app, from now on, instead"); n != 1 || look(func() bool { return c.meta.PromptRev != promptRev }) {
+	if n := newRules() - before; n != 1 || look(func() bool { return c.meta.PromptRev != promptRev }) {
 		t.Errorf("the new rules are told %d times", n)
 	}
 

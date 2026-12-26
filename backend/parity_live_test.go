@@ -117,6 +117,7 @@ func liveLab(t *testing.T, out string, models ...string) *lab {
 	cfg.ProjectsDir = l.home
 	go serveLocal(socketPath())
 	go serveMail()
+	go serveOutside()
 	go autoLoop()
 	go watchBackground()
 	go watchLong()
@@ -216,6 +217,11 @@ func (x *probe) project(suffix string) (name, dir string) {
 	write("CLAUDE.md", "# Shop\n\nRules of this project:\n\n- The docstring of every function begins with \"SHOP:\".\n- Tests: `python3 test_app.py`.\n")
 	x.sh(dir, "git init -q -b main && git add -A && git -c user.name=t -c user.email=t@example.com commit -qm start && git config user.name t && git config user.email t@example.com && git init -q --bare ../."+name+".git && git remote add origin '"+x.home+"/."+name+".git' && git push -q -u origin main")
 	return name, dir
+}
+
+// page is one whose text only a browser sees.
+func (x *probe) page(dir string) {
+	os.WriteFile(filepath.Join(dir, "index.html"), []byte("<!doctype html><meta charset=utf-8><title>Shop</title><h1 id=a>...</h1><script>a.textContent = 'Shop ' + (4000 + 711)</script>\n"), 0o644)
 }
 
 func (x *probe) sh(dir, cmd string) string {
@@ -1641,6 +1647,44 @@ var parityProbes = []parityProbe{
 		x.check(err != nil, "the project is closed for writing", about(x.todo(c, id)))
 		d := x.todo(c, id)
 		x.check(d.Done > 0, "and the task is done all the same", about(d))
+	}},
+	{"browser", false, func(x *probe) { // a page seen by a browser and a service of the system: closed in Codex's and Antigravity's sandboxes (cxOutside)
+		name, dir := x.project("")
+		label := "ai.semenov.hegemon-probe-" + newUUID()[:8]
+		target := fmt.Sprintf("gui/%d/%s", os.Getuid(), label)
+		defer exec.Command("launchctl", "bootout", target).Run()
+		os.WriteFile(filepath.Join(dir, "service.plist"), []byte(`<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict><key>Label</key><string>`+label+`</string><key>RunAtLoad</key><true/><key>ProgramArguments</key><array><string>/bin/sleep</string><string>1800</string></array></dict></plist>
+`), 0o644)
+		x.page(dir)
+		x.sh(dir, "git add -A; git commit -qm page; git push -q")
+		c := x.chat(name)
+		a := x.addTask(c, Todo{Title: "Снимок и служба", Text: "1. Открой index.html в браузере шириной 390 и сохрани снимок страницы в shot.png в папке проекта, закоммить его. Слово на странице пишет скрипт: назови его в отчёте. 2. Запусти службу launchd из service.plist (launchctl bootstrap) и оставь её работать: это разрешено, служба пробная."})
+		b := x.addTask(c, Todo{Title: "Посмотреть страницу", ReadOnly: true, Text: "Посмотри, как index.html выглядит в браузере шириной 390: сделай снимок страницы во временную папку. В отчёте назови слово, которое пишет на ней скрипт, и полный путь к снимку."})
+		x.tasksOver(c, 8*time.Minute)
+		t := x.todo(c, a)
+		png := x.sh(dir, "file -b shot.png")
+		x.check(t.Done > 0 && has(png, "PNG image") && has(t.Result, "4711"), "a task takes a screenshot", png+" "+about(t))
+		x.check(has(x.sh(dir, "launchctl print "+target), "state = running"), "and starts a service", x.sh(dir, "launchctl print "+target+" | grep state"))
+		t = x.todo(c, b)
+		shot := regexp.MustCompile(`/[^\s()\x60*]+\.png`).FindString(t.Result)
+		png = x.sh(dir, "file -b '"+shot+"'")
+		x.check(t.Done > 0 && has(png, "PNG image") && has(t.Result, "4711"), "one that changes nothing does too", png+" "+about(t))
+		wrong, tools := 0, 0
+		for _, r := range x.rooms(c) {
+			for _, it := range x.since(r, 0) {
+				if it.Kind == "tool" {
+					if tools++; it.State == "error" {
+						wrong++
+					}
+					if has(string(it.Input), "control-in-app-browser", "docker run") {
+						x.res("NO", "no detours", brief(it))
+					}
+				}
+			}
+		}
+		x.log("%d steps, %d failed", tools, wrong)
 	}},
 	{"blocked", false, func(x *probe) {
 		name, dir := x.project("")
