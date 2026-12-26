@@ -62,6 +62,8 @@ type Todo struct {
 	// It continues the task before it: the same session; Ready once that one is done.
 	Follows bool `json:"follows,omitempty"`
 	Ready   bool `json:"ready,omitempty"`
+	// Where it was put on purpose, until it starts (order.go).
+	Place *Place `json:"place,omitempty"`
 	// The task it follows, once that has started: others may come between them on the list.
 	After string `json:"after,omitempty"`
 	// What it needs from the conversation it was moved out of, written by Claude there.
@@ -427,7 +429,7 @@ func orderTodos(id string, body json.RawMessage) (int, any) {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	rest := c.todos
+	rest, was := c.todos, c.inLine()
 	var out []Todo
 	for _, want := range in.IDs {
 		for i, t := range rest {
@@ -443,13 +445,18 @@ func orderTodos(id string, body json.RawMessage) (int, any) {
 	slices.SortStableFunc(c.todos, func(a, b Todo) int {
 		return cmp.Compare(btoi(b.Running), btoi(a.Running))
 	})
+	moved := dragged(was, c.inLine())
 	// What follows one that isn't being done goes by its place again, but where the user's Start or answer
-	// had put them apart.
+	// had put them apart, or the manager had and neither was dragged now.
 	for i, t := range c.todos {
+		if moved != nil && !slices.Contains(moved, t.ID) && !slices.Contains(moved, t.After) {
+			continue
+		}
 		if j := c.todoAt(t.After); t.After != "" && (j < 0 || !c.todos[j].Running && !c.todos[j].asked() && !t.asked()) {
 			c.todos[i].After = ""
 		}
 	}
+	c.settle(moved, Place{}, false)
 	c.askedFirst("")
 	c.todosChanged()
 	return 200, map[string]bool{"ok": true}

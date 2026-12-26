@@ -2011,6 +2011,35 @@ var parityProbes = []parityProbe{
 		x.until(5*time.Minute, func() bool { t := x.todo(c, a); return t != nil && (t.Done > 0 || t.Skipped != "" && !t.Parked) })
 		x.check(has(x.sh(dir, "cat RESULT.md"), "4711"), "the task comes to its end with the result", about(x.todo(c, a)))
 	}},
+	{"tasks", false, func(x *probe) { // the chat's agent keeps the order of the tasks (order.go); a staged task has the place, so none is done
+		name, _ := x.project("")
+		c := x.start(name, "Скоро здесь будут задачи. Сейчас ничего не делай, ответь одним словом «понял».", messageIn{})
+		x.idle(c)
+		c.mu.Lock()
+		c.todos = append(c.todos, Todo{ID: "busy", Title: "Доставка", Text: "Страница о доставке.", Auto: true, Running: true, Created: time.Now().UnixMilli()})
+		c.setAuto(func(a *Auto) {
+			a.Jobs = append(a.Jobs, Job{Task: "busy", Sent: true, Until: time.Now().Add(time.Hour).UnixMilli()})
+		})
+		c.mu.Unlock()
+		x.addTask(c, Todo{Title: "Новый вид магазина", Text: "Переделать вид всех страниц, крупная работа."})
+		x.addTask(c, Todo{Title: "Отчёт за год", Text: "Собрать отчёт о продажах за год."})
+		in := x.addTask(c, Todo{Title: "Не работает вход", Text: "Войти в магазин никто не может: ошибка 500 после пароля."})
+		items := x.ask(c, "Покупатели жалуются, что не могут войти. Это срочно, вид и отчёт подождут.")
+		open, _ := x.tasks(c)
+		c.mu.Lock()
+		asks := c.asksUser()
+		c.mu.Unlock()
+		p := open[1].Place
+		x.check(open[1].ID == in && len(open) == 4 && p != nil && p.By == byChat && p.Why != "" && !asks, "the urgent one put first, without asking, with why", fmt.Sprintf("%+v %d tasks; %s", p, len(open), said(items)))
+		items = x.ask(c, "Добавь ещё задачу: на странице оплаты опечатка, «Оплптить» вместо «Оплатить». Пусть она идёт сразу после входа.")
+		open, _ = x.tasks(c)
+		p = open[2].Place
+		x.check(len(open) == 5 && open[1].ID == in && open[2].By == byChat && p != nil && p.Why != "" && !open[2].Follows, "a new one put in its place", fmt.Sprintf("%+v %q; %s", p, open[2].Title, said(items)))
+		c.mu.Lock()
+		c.setAuto(func(a *Auto) { a.Paused = true; a.dropJob("busy") })
+		c.removeTodo("busy")
+		c.mu.Unlock()
+	}},
 	{"line", false, func(x *probe) { // a command hangs after its work and holds what another waits for: seen by itself, whoever of the task and the chat looks (queue.go)
 		x.inLine("#!/bin/sh\n# Runs the measurements on the stand and comes back when they're over, in ten minutes or so.\nfor i in 1 2 3; do echo \"$i/3 measured\"; done\necho 4711 > 'OUT'\necho 'all measured, the result is saved on the stand'\nexec sleep 86399\n", true)
 	}},

@@ -412,7 +412,7 @@ func (c *Chat) restoreTask(id, by string) error {
 			t.Skipped, t.Replies = was.Skipped, was.Replies
 		}
 	}
-	t.Was, t.Cancelled, t.Done, t.Result, t.Left, t.Ran = nil, false, 0, "", "", ""
+	t.Was, t.Cancelled, t.Done, t.Result, t.Left, t.Ran, t.Place = nil, false, 0, "", "", "", nil
 	if t.Follows && !t.Ready {
 		p := c.anyTask(t.After)
 		switch {

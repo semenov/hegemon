@@ -659,7 +659,7 @@ func (c *Chat) startTask(id string) {
 	r := c.roomFor(&c.todos[i])
 	t := &c.todos[i]
 	t.Tries++
-	t.Running, t.Go, t.Lost = true, false, nil
+	t.Running, t.Go, t.Lost, t.Place = true, false, nil, nil
 	if t.Follows && !t.Ready { // started before the one it was to continue: on its own
 		t.Follows, t.After = false, ""
 	}

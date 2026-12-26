@@ -27,6 +27,19 @@ extension Todo {
             : tr("Stopped by the manager: \(why)", "Остановлена менеджером: \(why)")
     }
 
+    /// Put elsewhere in the list by the project's chat, its manager, or from HQ (backend/order.go). `whole`: with the other task's number.
+    static func moved(by who: String?, to place: String?, whole: Bool = false) -> String {
+        let parts = (place ?? "").split(separator: " ").map(String.init), key = whole && parts.count > 1 ? parts[1] : nil
+        let hq = who == "hq", from = ChatMeta.planning
+        switch (parts.first, key) {
+        case ("first", _): return hq ? tr("Put first from \(from)", "Поставлена первой из чата «\(from)»") : tr("The manager put it first", "Менеджер поставил первой")
+        case ("last", _): return hq ? tr("Put last from \(from)", "Поставлена в конец из чата «\(from)»") : tr("The manager put it last", "Менеджер поставил в конец")
+        case ("before", let k?): return hq ? tr("Put before \(k) from \(from)", "Поставлена перед \(k) из чата «\(from)»") : tr("The manager put it before \(k)", "Менеджер поставил перед \(k)")
+        case ("after", let k?): return hq ? tr("Put after \(k) from \(from)", "Поставлена после \(k) из чата «\(from)»") : tr("The manager put it after \(k)", "Менеджер поставил после \(k)")
+        default: return hq ? tr("Moved from \(from)", "Передвинута из чата «\(from)»") : tr("The manager moved it", "Менеджер передвинул")
+        }
+    }
+
     func restoredBy(_ who: String?) -> String {
         switch who {
         case nil, "": tr("You returned it to work", "Вы вернули в работу")

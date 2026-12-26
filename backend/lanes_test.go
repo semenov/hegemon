@@ -307,12 +307,12 @@ func TestAskedNext(t *testing.T) {
 	r.call("POST", "answertodo", map[string]any{"id": "A", "text": "And that"}) // keeps its place
 	r.call("POST", "starttodo", map[string]any{"id": "D"})
 	r.want("B|B,A,D,E,D2,B2,B3,C|true")
-	// Nothing can be dragged before them, nor does a drag mix up what continues what.
+	// What's dragged before them stays there (order.go), and doesn't mix up what continues what.
 	r.call("POST", "ordertodos", map[string]any{"ids": []string{"B", "C", "A", "D", "E", "D2", "B2", "B3"}})
-	r.want("B|B,A,D,E,C,D2,B2,B3|true")
+	r.want("B|B,C,A,D,E,D2,B2,B3|true")
 	r.call("PATCH", "todos", map[string]any{"id": "D", "auto": false})
 	r.call("POST", "starttodo", map[string]any{"id": "D"})
-	r.want("B|B,A,E,D,D2,C,B2,B3|true")
+	r.want("B|B,C,A,E,D,D2,B2,B3|true")
 	r.c.mu.Lock()
 	s := r.c.tasksText(50)
 	r.c.mu.Unlock()
@@ -321,7 +321,7 @@ func TestAskedNext(t *testing.T) {
 	}
 
 	rooms := map[string]string{}
-	left := []string{"B", "A", "E", "D", "D2", "C", "B2", "B3"}
+	left := []string{"B", "C", "A", "E", "D", "D2", "B2", "B3"}
 	for i, id := range left {
 		r.want(id + "|" + strings.Join(left[i:], ",") + "|true")
 		rooms[id] = r.session()

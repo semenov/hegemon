@@ -661,6 +661,7 @@ func (n *namer) hegemon(args []string) *step {
 			if len(args) > 2 && isTicket(args[2]) {
 				return one(70, "Change the order in line")
 			}
+			return one(70, "Change the order of the tasks")
 		case "done", "blocked":
 			return one(91, "Report on the task")
 		case "add":

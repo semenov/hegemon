@@ -397,7 +397,9 @@ func (c *Chat) chatCommand(req localRequest) (string, error) {
 		if isTicket(req.Key) {
 			return moveInLine(req, c.meta.ID, by)
 		}
-		return "", errors.New(moveUsage)
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		return c.moveTask(req.Key, req.Place, req.Text, by)
 	}
 	defer c.mu.Unlock()
 	switch req.To {
@@ -435,6 +437,11 @@ func (c *Chat) chatCommand(req localRequest) (string, error) {
 	}
 	if alone := req.above == nil && c.turnBy(nil) != "" || req.above != nil && req.above.by != ""; alone {
 		if err := c.usersHold(t, req.To); err != nil {
+			return "", err
+		}
+	}
+	if req.To == "start" {
+		if err := c.startsAnyway(t); err != nil {
 			return "", err
 		}
 	}
@@ -485,6 +492,14 @@ func (c *Chat) claudeAdds(req localRequest, by string) (string, error) {
 	if req.above != nil {
 		t.For = []string{req.above.link}
 	}
+	if req.Why != "" && req.Place == "" && req.Key != "" { // a place was meant
+		return "", fmt.Errorf("in add, --after means that it goes on in the session of %s. If it does, leave out --why. If it only comes after it in the list, add it without --after, then hegemon task move <the new ID> --after %s", req.Key, req.Key)
+	}
+	if req.Place != "" {
+		if err := c.canPlace(req, found); err != nil {
+			return "", err
+		}
+	}
 	at := len(c.todos)
 	if req.Key != "" {
 		last := c.findTask(req.Key)
@@ -533,6 +548,20 @@ func (c *Chat) claudeAdds(req localRequest, by string) (string, error) {
 	c.todos = slices.Insert(c.todos, at, t)
 	c.askedFirst("")
 	c.saveTasks() // gives it its key
+	order := ""
+	if req.Place != "" {
+		by := byChat
+		if req.above != nil {
+			by = byPlanning
+		}
+		var err error
+		if order, err = c.moveTask(c.todos[c.todoAt(t.ID)].Key, req.Place, req.Why, by); err != nil {
+			log.Printf("chat %s: a new task's place: %v", c.meta.ID[:8], err)
+			order = "It's at the end of the list, though: " + err.Error()
+		} else if _, now, ok := strings.Cut(order, " The order now:"); ok {
+			order = "The order now:" + now
+		}
+	}
 	if by == "chat" && req.above == nil {
 		c.linkMoved(&c.todos[c.todoAt(t.ID)])
 		c.saveTasks()
@@ -585,7 +614,7 @@ func (c *Chat) claudeAdds(req localRequest, by string) (string, error) {
 	if req.Hold {
 		when = "It waits for the user to start it."
 	}
-	return "Added as " + t.Key + ". " + when + " Leave the work to it." + hint, nil
+	return "Added as " + t.Key + ". " + when + " Leave the work to it." + hint + after(order), nil
 }
 
 // lastAttached is what's attached to the message Claude is answering, by the message's ID: the user may have written
@@ -699,7 +728,7 @@ func (c *Chat) notifyTask(how string, t Todo, text, textRu string) {
 }
 
 const taskUsage = `usage, the text on standard input:
-  hegemon task add --title "<title>" [--read-only] [--alone] [--after <task>] [--by-hand] [<who>] [--agreed "<what the user said yes to>"]
+  hegemon task add --title "<title>" [--read-only] [--alone] [--after <task>] [--by-hand] [--first | --before <task>, --why "<why>"] [<who>] [--agreed "<what the user said yes to>"]
     <who>, only if the user named it: [--claude | --codex | --opencode | --antigravity] [--model "<name>"] [--effort <level>];
     hegemon models lists the names and the levels
   hegemon task list
@@ -707,6 +736,8 @@ const taskUsage = `usage, the text on standard input:
     show, edit, model, answer, start, stop, runs, halt, line, move, cancel and restore as below, for a task of any project
   in the project's chat: hegemon task show <task>; hegemon task edit <task> [--title "<title>"], the whole new text;
     hegemon task model <task> <who>, or --as-chat: who does it from now on, nothing on standard input;
+    hegemon task move <task> --first | --before <task> | --after <task> | --last, why on standard input: its place in the list
+    (here --after is only the place; in add it goes on in that one's session);
     hegemon task answer <task>; hegemon task start <task>, or all: the list goes on that has stopped;
     hegemon task stop <task>, why on standard input: it waits for start; hegemon task runs [<task>]: the long commands, with their processes;
     hegemon task halt <task> <r1, or the number of a process in it>, why on standard input;
@@ -739,6 +770,36 @@ func (r *localRequest) whoFlag(args []string) int {
 			*to = args[1]
 			return 2
 		}
+	}
+	return 0
+}
+
+// placeFlag takes a new task's place in the list off the arguments, as whoFlag; hegemon task move has placeFlags. No --after: in add
+// that means something else.
+func (r *localRequest) placeFlag(args []string) int {
+	if args[0] == "--first" || args[0] == "--last" {
+		r.Place = args[0][2:]
+		return 1
+	}
+	if k, ok := strings.CutPrefix(args[0], "--before="); ok && k != "" {
+		r.Place = "before " + k
+		return 1
+	}
+	if args[0] == "--before" && len(args) > 1 && !strings.HasPrefix(args[1], "-") {
+		r.Place = "before " + args[1]
+		return 2
+	}
+	return 0
+}
+
+func (r *localRequest) whyFlag(args []string) int {
+	if why, ok := strings.CutPrefix(args[0], "--why="); ok {
+		r.Why = why
+		return 1
+	}
+	if args[0] == "--why" && len(args) > 1 {
+		r.Why = args[1]
+		return 2
 	}
 	return 0
 }
@@ -859,6 +920,10 @@ func cmdTask(args []string) error {
 				r.ReadOnly = true
 			} else if args[0] == "--alone" {
 				r.Alone = true
+			} else if n := r.placeFlag(args); n > 0 {
+				args = args[n-1:]
+			} else if n := r.whyFlag(args); n > 0 {
+				args = args[n-1:]
 			} else if n := r.whoFlag(args); n > 0 {
 				args = args[n-1:]
 			} else if args[0] == "--title" && len(args) > 1 {

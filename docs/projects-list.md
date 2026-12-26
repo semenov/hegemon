@@ -259,6 +259,17 @@
     - **It hears of a command gone quiet** (`newsQuiet`) only if the task's own session, woken to look, had no place to go on in for 3 minutes: that was so on Dec 26, both places were taken. Else the session sees to it, and two would do the same.
     - What a session runs in its own turn or background is listed only under `hegemon use` (`backend/queue.go`); else `stop`, then `start`.
     - Tests: `TestHalt…`, `TestStopFromChat`, `TestManager…`, `TestManageTold`, `TestQuietToManager`; live `TOWER_PARITY_ONLY=hangs`.
+  - **The manager keeps the order of the tasks** (`backend/order.go`; hgm-mdf8nd). The user, Dec 26: "let's have one order, for me and for the agent, so that one can look and understand what's going on. If it has changed, I'll know the agent did it, and take it up with the agent".
+    Labels (high, medium, low) and the user's order counting for more than the agent's were offered, and turned down with that.
+    - `hegemon task move <task> --first | --last | --before <task> | --after <task>`, why on standard input (or `--why`); `hegemon task add --first | --before <task> --why "…"`. In `move`, `--after` is only the place; in `add` it's a continuation in the same session. The line of `hegemon use` takes the same command and words: a `w-…` goes to `moveInLine`, all else is a task.
+      The project's chat has it, and HQ for any project; a task's session doesn't. No `why`, no move: it's what the user sees. For the same reason `start` from the chat is refused for one that starts by itself in its turn (`startsAnyway`), and `add --after … --why` too: DeepSeek meant the place, and got a continuation.
+    - It keeps the order without asking (`orderPrompt`, `promptRev` 30; `orderHere` for HQ): what's broken, what others wait for, what the user calls urgent goes first. What has begun isn't interrupted. "Right now": first, then `stop` one and `start` it again at once, which goes on after the urgent one.
+    - **What the list shows is what's done next.** The list also orders itself (`askedFirst`, `ranked`); one put somewhere on purpose keeps the rank of its neighbour there (`Todo.Place`, `settle`), until something better happens to it by itself (the user starts it, another task begins to wait for it) or it starts.
+      Put first, it's before all, also what the user started or answers later. `pick` still takes what's finished and only to be merged before those that start by themselves.
+    - What continues a task moves along with it and never before it; one put between the two breaks nothing (`keepFollowing`). A later drag of another task leaves that alone (`dragged` finds the one that was moved; the app sends the whole list).
+    - `--alone` put first: the others end, it goes, nothing that changes files starts beside it. `--read-only` ones go beside, so only their order among themselves counts. One that waits for others keeps its place and is passed over meanwhile. One that needs the user, has failed, or is only to be merged isn't moved: the refusal says why.
+    - The user sees it on the card ("The manager put it first: …") and in the task's history (`evMoved`), not in the feed and with no notification. A drag of theirs takes the line off. `hegemon task list` tells the agent what the user has put somewhere, and what it moved itself.
+    - Tests: `TestMove…`, `TestAddInPlace`, `TestDragged`, `TestOrderTold`; live `TOWER_PARITY_ONLY=tasks`; `MovedTasks` after `tools/stage-order.py`.
   - Cost: `docs/engines.md`, "What waking the chat costs".
   - Tests: `TestNews…`, `TestManagerTold`; live `TestParity` with `TOWER_PARITY_ONLY=manager`.
 
@@ -489,7 +500,7 @@
   - Order (`nextTask`): what the user started or answered (`Go`), then the automatic ones in the list's order.
     The list is kept in that same order (`askedFirst`; the user, Dec 24: an answered task stood third, behind what continues the
     running one, though it would have gone next): those being done, those answered or started in the order the user did that, with what
-    continues them after, then the rest. A drag can't put another before them. What they came in front of still continues its own
+    continues them after, then the rest. One put before them on purpose, by a drag or by the manager, stays there (since Dec 26, "The manager keeps the order"; until then a drag snapped back). What they came in front of still continues its own
     task: `askedFirst` writes that one's ID in `After`. One started before the task it was to continue goes on its own (`Follows` off).
     `TestAskedNext`, `TestStartedBeforeItsTask`.
   - Start is "do it next": it doesn't interrupt a running one. Stop on a running task turns its own switch off, the others go on.

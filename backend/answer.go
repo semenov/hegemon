@@ -222,7 +222,7 @@ func answerTask(id, todo string, in messageIn) (status int, resp any) {
 		j := slices.IndexFunc(c.doneTodos, func(t Todo) bool { return t.ID == todo })
 		t := c.doneTodos[j]
 		c.doneTodos = append(append([]Todo{}, c.doneTodos[:j]...), c.doneTodos[j+1:]...)
-		t.Done, t.Follows, t.Ready, t.Reopened = 0, false, false, true
+		t.Done, t.Follows, t.Ready, t.Reopened, t.Place = 0, false, false, true, nil
 		t.Model, t.Effort = c.onceMore(t)
 		t.event(evReopened, "")
 		c.todos = append(c.todos, t)

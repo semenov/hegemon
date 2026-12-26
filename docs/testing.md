@@ -185,6 +185,8 @@ bundle id (`docs/mac-ipad.md`) opened with `-localSocket $S/state/local.sock -sh
 `CancelTask` (cancelled tasks everywhere; cancelling and taking up again) wants only `python3 tools/stage-cancel.py $S [en]`, `git init` with a commit in `$S/projects/garden`, the server started with `$S/bin` first in PATH and `TOWER_AGENTS=staged`;
 `TOWER_CANCEL=1`, `TOWER_SHOTS`, `TOWER_RU=1` (staged without `en`). `testCancel` once a staging.
 
+`MovedTasks` (what the manager has moved, in the list and the history; a drag takes the mark off): `python3 tools/stage-order.py $S` in an empty folder, its server with `$S/bin` first in PATH and `TOWER_AGENTS=staged`; `TOWER_MOVED=1`, `TOWER_SHOTS`. Stage it anew for each run.
+
 `ChatTaskLive` (a card that comes into the open chat, tapped as the task goes on, and one of a task finished long ago): `python3 tools/stage-talk.py $S card`, the server as for `TaskTalk`; `TOWER_CARD=1`.
 `TaskTalk` (a task's page in every state, a talk on it, for free): `python3 tools/stage-talk.py $S [ru]` in an empty folder, its server with `$S/bin` first in PATH; `TOWER_TALK=1`, `TOWER_SHOTS`, `TOWER_RU=1` if staged with `ru`. What the agent was told is in `$S/heard.txt`.
 

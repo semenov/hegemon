@@ -130,26 +130,36 @@ func (c *Chat) first(aside bool, ok func(Todo) bool) int {
 		t := c.todos[i]
 		return t.Skipped == "" && t.Waits == "" && (!t.Parked || t.asked()) && !t.Running && t.aside() == aside && !c.held(i) && !c.talkingIn(t.Room) && (!t.toMerge() || c.mergeOpen())
 	}
+	paused := c.auto().Paused
+	// One that continues the task before it waits for that, also where that one waits for Start.
+	auto := func(i int, t Todo) bool {
+		return !paused && t.Auto && (!t.Follows || t.Ready || i == 0 && t.After == "") && free(i) && (ok == nil || ok(t))
+	}
+	at := -1 // finished, only to be merged: before all that start by themselves, in the order they finished
 	for i, t := range c.todos {
-		if t.asked() && free(i) {
-			return i
+		if !paused && t.toMerge() && t.Auto && (at < 0 || t.MergeAt < c.todos[at].MergeAt) && free(i) && (ok == nil || ok(t)) {
+			at = i
 		}
 	}
-	if c.auto().Paused {
-		return -1
+	or := func(i int) int {
+		if at >= 0 {
+			return at
+		}
+		return i
 	}
-	at := -1 // finished, only to be merged: before all the rest, in the order they finished
 	for i, t := range c.todos {
-		if t.toMerge() && t.Auto && (at < 0 || t.MergeAt < c.todos[at].MergeAt) && free(i) && (ok == nil || ok(t)) {
-			at = i
+		if t.asked() && !t.late() && free(i) {
+			return i
+		}
+		if !t.asked() && t.early() && auto(i, t) { // put before them on purpose (order.go)
+			return or(i)
 		}
 	}
 	if at >= 0 {
 		return at
 	}
 	for i, t := range c.todos {
-		// One that continues the task before it waits for that, also where that one waits for Start.
-		if t.Auto && (!t.Follows || t.Ready || i == 0 && t.After == "") && free(i) && (ok == nil || ok(t)) {
+		if t.asked() && free(i) || auto(i, t) {
 			return i
 		}
 	}
@@ -222,48 +232,16 @@ func (c *Chat) chain(i int) []int {
 // askedFirst puts the list in the order the tasks really go (pick): those being done, those the user asked
 // for or that have what they waited for, begun ones before the others; then those begun and those another task waits for, the rest. The one asked for just now (id, "" for none) goes after the others asked for, and what
 // continues it comes along. What continued the task before it still does, whatever came between: it's told
-// by name where its place no longer says so. Caller holds c.mu.
+// by name where its place no longer says so. One that was put somewhere on purpose stays there (order.go). Caller holds c.mu.
 func (c *Chat) askedFirst(id string) {
 	old := slices.Clone(c.todos)
-	with := map[string]bool{}
-	if i := c.todoAt(id); i >= 0 {
-		for _, j := range c.chain(i) {
-			with[old[j].ID] = true
-		}
+	own := c.ranked(id)
+	rank := map[string]int{}
+	for _, t := range c.todos {
+		rank[t.ID] = t.placed(own(t))
 	}
-	needed := neededTasks()
-	rank := func(t Todo) int {
-		fresh := 0
-		if !t.begun() {
-			fresh = 2
-		}
-		switch {
-		case t.Running:
-			return 0
-		case t.ID == id:
-			return 2 + fresh
-		case t.asked():
-			return 1 + fresh
-		case id != "" && (with[t.ID] || t.Waits == id):
-			return 5
-		case t.Auto && t.Skipped == "" && !t.Parked && t.Waits == "" && (!t.Follows || t.Ready) && (t.begun() || needed[t.ID]):
-			return 6
-		}
-		return 7
-	}
-	slices.SortStableFunc(c.todos, func(a, b Todo) int { return cmp.Compare(rank(a), rank(b)) })
-	for j, t := range old {
-		if !t.Follows || t.Ready || t.Running || t.After != "" {
-			continue
-		}
-		i := c.todoAt(t.ID)
-		switch {
-		case j == 0 && i > 0: // it was the first: there's nothing it continues
-			c.todos[i].Follows = false
-		case j > 0 && (i == 0 || c.todos[i-1].ID != old[j-1].ID):
-			c.todos[i].After = old[j-1].ID
-		}
-	}
+	slices.SortStableFunc(c.todos, func(a, b Todo) int { return cmp.Compare(rank[a.ID], rank[b.ID]) })
+	c.keepFollowing(old)
 }
 
 // bindNext: the task at i starts, so what continues it is told by name from here on: with several being

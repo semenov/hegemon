@@ -290,7 +290,7 @@ func (c *Chat) tasksSince(n int, since int64, most, result int) string {
 			left++
 		case t.Auto || t.asked():
 			left++
-			line("next"+reads(t)+c.doneBy(t), t, "")
+			line("next"+reads(t)+c.doneBy(t)+t.movedBy(), t, "")
 		default:
 			left++
 			if who, why, ok := t.stoppedBy(); ok && who != "" {
@@ -300,7 +300,7 @@ func (c *Chat) tasksSince(n int, since int64, most, result int) string {
 				line("stopped by the user, who starts it again themselves", t, "")
 				continue
 			}
-			line("waits for the user to start it"+reads(t)+c.doneBy(t), t, "")
+			line("waits for the user to start it"+reads(t)+c.doneBy(t)+t.movedBy(), t, "")
 		}
 	}
 	if left > n {

@@ -158,6 +158,8 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
     First Luna halted all of the command and lost its result, and DeepSeek's `kill` was refused by the gate, so it waited on. Since a task's session sees the processes and ends one with `hegemon task halt <number>`, all four free the line with the result kept, and none touches the slow one.
 37. hgm-mwyvn4, Dec 26: `docs/projects-list.md`, "The line for such a thing is honest". Probe `order`: three commands wait for one stand, the user says in the chat that a release waits for the last; all four looked at the line and put it first, the rest
     as they were, on Haiku, GPT-6 Luna, DeepSeek V4.1 Flash and Gemini Helium; and `hegemon use` worked in their own shells.
+38. hgm-mdf8nd, Dec 26: `docs/projects-list.md`, "The manager keeps the order". Probe `tasks`, on Haiku, GPT-6 Luna, DeepSeek V4.1 Flash on Go and Gemini Helium: "it's urgent" about a task at the end of the list, then a new one "right after it". All four put both in their places, with why.
+    Two goes before that changed the words: at "urgent" Luna stopped the task at work and three offered to, so the text says it isn't a reason to; DeepSeek took `add --after` for the place, so that's refused with `--why`. Haiku may still end with a question of its own.
 
 Besides: **Google keeps Antigravity's conversations** (`docs/engines.md`), and since HQ and moving work are on for it too, `hegemon projects` there tells Google the names and descriptions of the user's projects, and `hegemon task list` in HQ the titles and reports of their tasks.
 

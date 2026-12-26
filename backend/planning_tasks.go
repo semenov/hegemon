@@ -73,7 +73,6 @@ func (c *Chat) planningCommand(req localRequest) (string, error) {
 		if isTicket(req.Key) {
 			return moveInLine(req, "", byPlanning)
 		}
-		return "", errors.New(moveUsage)
 	case "show", "edit", "model", "start", "answer", "cancel", "restore", "stop", "runs", "halt":
 	default:
 		return "", errors.New("here there are list, show, add, answer, start, stop, runs, halt, line, move, edit, model, cancel and restore; the rest is for a task's own session")

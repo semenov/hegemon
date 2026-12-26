@@ -231,7 +231,7 @@ func (c *Chat) join(id string, lead Job) {
 	c.unblock(i)
 	c.bindNext(i)
 	t := &c.todos[i]
-	t.Running, t.Go, t.Sent, t.Changed, t.MergeAt = true, false, true, false, 0
+	t.Running, t.Go, t.Sent, t.Changed, t.MergeAt, t.Place = true, false, true, false, 0, nil
 	t.Room, t.Session, t.Group = l.Room, l.Session, l.Group
 	if lead.Copy > 0 {
 		t.runStart("")

@@ -244,6 +244,8 @@ struct TaskEvent: Codable, Equatable, Sendable {
     var with: Attached?
     /// The other project, where it's about one (backend/links.go).
     var who: String?
+    /// moved: "first", "last", "before hgm-…" or "after hgm-…" (backend/order.go).
+    var place: String?
 }
 
 /// A part of what was said on a task since the agent's last report (backend/task_talk.go). No text for the last report:
@@ -401,6 +403,10 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
     /// done in its project, most take from `usual[0]` to `usual[1]` minutes of it. No `usual` for one of several in a session.
     var began: Double?
     var usual: [Int]?
+
+    /// The agent has put it where it is in the list, and why (backend/order.go); gone once the user moves it, or it starts.
+    var place: Place?
+    struct Place: Codable, Equatable, Sendable { var by: String?; var to: String?; var why: String? }
 
     /// Put aside until others' work is there (backend/links.go).
     var parked: Bool?

@@ -28,6 +28,7 @@ The names of private servers and projects it takes from the line `personal:` in 
 |---|---|
 | Quick replies, background, secrets, names of commands, tasks, the manager's role, `hegemon send` | everybody |
 | Putting right what hangs in the tasks: stopping, starting (`managePrompt`; `manageHere` for HQ) | everybody |
+| The order of the tasks: moving them (`orderPrompt`; `orderHere` for HQ) | everybody |
 | The line for shared things, changing its order (`linePrompt`; `lineHere` for HQ) | everybody |
 | Cancelling a task and taking it up again (`cancelPrompt`; `cancelHere` for HQ) | everybody |
 | How things stand in all projects, work for any of them (`planningPrompt`) | HQ, the chat over all projects, there from the second project on |

@@ -32,11 +32,12 @@ import (
 
 // TaskEvent is a line of a task's timeline.
 type TaskEvent struct {
-	At   int64     `json:"at"` // unix ms
-	Kind string    `json:"kind"`
-	Text string    `json:"text,omitempty"`
-	With *Attached `json:"with,omitempty"` // answered: what came with it
-	Who  string    `json:"who,omitempty"`  // the other project, in the kinds from links.go; added: whose task asked for it, or which program
+	At    int64     `json:"at"` // unix ms
+	Kind  string    `json:"kind"`
+	Text  string    `json:"text,omitempty"`
+	With  *Attached `json:"with,omitempty"`  // answered: what came with it
+	Who   string    `json:"who,omitempty"`   // the other project, in the kinds from links.go; added: whose task asked for it, or which program
+	Place string    `json:"place,omitempty"` // moved: where to, as Place.To
 }
 
 // The kinds of TaskEvent.
@@ -62,6 +63,7 @@ const (
 	evHeard     = "heard"     // what came from there
 	evWaits     = "waits"     // it was put aside until that comes
 	evStopped   = "stopped"   // by the user, or Who (byChat, byPlanning) with why as its Text
+	evMoved     = "moved"     // Who (byChat, byPlanning) put it elsewhere in the list: Place, and why (order.go)
 	evFreed     = "freed"     // Who ended a process in its long command that hung: why (manage.go)
 	evLine      = "line"      // Who moved its command in the line for a shared thing (line_move.go): the thing and why
 	evRuns      = "runs"      // it has left a long command running: its title (long.go)
@@ -431,6 +433,9 @@ func (t Todo) forApp() Todo {
 	t.Work, t.With, t.Cost = t.work(), t.withKeys(), t.cost()
 	t.Steps, t.Runs, t.Session, t.AnswerFrom, t.Was = t.steps(), nil, nil, nil, nil
 	t.Awaits, t.Next = t.linked()
+	if t.Place != nil && t.Place.To == "" { // not the manager's doing
+		t.Place = nil
+	}
 	var events []TaskEvent
 	t.Thread, events = t.thread()
 	ev := make([]TaskEvent, len(events))

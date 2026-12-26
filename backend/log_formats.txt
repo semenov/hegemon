@@ -34,6 +34,7 @@ chat %s: %s is in a page already, and stays as it is there
 chat %s: %s renamed to %s
 chat %s: %v
 chat %s: a message held during the compact: %v
+chat %s: a new task's place: %v
 chat %s: a picture to send again: %v
 chat %s: a question refused: %v
 chat %s: a resumed turn's cost made its own
@@ -97,6 +98,7 @@ chat %s: task %s: cancelled (%s)
 chat %s: task %s: finished, to be merged after %s
 chat %s: task %s: its copy isn't free: %v
 chat %s: task %s: its new text: %v
+chat %s: task %s: moved from %s: %s
 chat %s: task %s: no place to work: %v
 chat %s: task %s: returned to work
 chat %s: task %s: stopped from %s

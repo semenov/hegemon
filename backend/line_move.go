@@ -158,7 +158,7 @@ func since(ms int64) string {
 	return max(0, time.Since(time.UnixMilli(ms))).Round(time.Second).String()
 }
 
-const moveUsage = "usage: hegemon task move <w-...> --first | --last | --before <w-...> | --after <w-...>, why on standard input: another place for a command that waits for a shared thing; hegemon task line shows them"
+const moveUsage = "usage: hegemon task move <what> --first | --last | --before <another> | --after <another>, why on standard input. <what> is a task, for its place in the list (hegemon task list), or <w-...>, a command that waits for a shared thing (hegemon task line shows them)"
 
 func isTicket(key string) bool { return strings.HasPrefix(strings.ToLower(key), ticketPrefix) }
 

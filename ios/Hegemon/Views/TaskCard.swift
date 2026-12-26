@@ -38,6 +38,12 @@ struct TaskCard: View {
                     .lineLimit(task.status == .needsYou ? 2 : 1)
                     .accessibilityIdentifier(task.status == .needsYou ? "task.skipped" : "task.detail")
             }
+            if gone == nil, task.status == .new, let p = task.place {
+                // The order is one for the user and the agent: whose doing it is, is seen where it's looked at.
+                (Text("\(Image(systemName: "arrow.up.arrow.down")) ").font(.ui(11.5, .medium)) + Text([Todo.moved(by: p.by, to: p.to), MD.plain(p.why ?? "")].filter { !$0.isEmpty }.joined(separator: ": ")))
+                    .font(.ui(13.5)).foregroundStyle(Theme.muted).lineLimit(2)
+                    .accessibilityIdentifier("task.moved")
+            }
             if gone == nil { BackgroundNote(task: task); LineNote(task: task) }
             TaskMeta(task: task, later: later, gone: gone, grip: grip, clip: true, more: more).padding(.top, 3)
         }
@@ -588,6 +594,7 @@ struct TaskHistory: View {
             case "chat": (tr("Started in the chat", "Начата в чате"), Theme.muted)
             case "stopped" where e.who != nil: (Todo.stopped(by: e.who, words), Theme.muted) // backend/manage.go
             case "stopped": (tr("You stopped it", "Вы остановили"), Theme.muted)
+            case "moved": ([Todo.moved(by: e.who, to: e.place, whole: true), words].filter { !$0.isEmpty }.joined(separator: ": "), Theme.muted) // evMoved
             case "freed": (tr("The manager ended a hung process: \(words)", "Менеджер завершил зависший процесс: \(words)"), Theme.text) // evFreed
             default: (words, Theme.text)
             }
