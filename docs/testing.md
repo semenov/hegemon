@@ -154,6 +154,7 @@ it until the next install).
 
 The backend's tests: `tools/test.sh [-race]`, 6 processes at once, about 25 s (each has a state folder of its own). By hand:
 `go test -c -o /tmp/heg.test .` (a name without `.test` fails `TestLanguage`: `claudeSettings`), then `/tmp/heg.test -test.run '^(TestA|TestB)$'` for each part at once, from `backend/` (4 parts; also with `-race`).
+If it hangs with no CPU used, `sample <pid>` first: all in `_dyld_start` means macOS never let the new program begin (its `syspolicyd` had restarted in that very second, Dec 26), nothing of ours. Kill it and run again.
 
 How well a model follows our rules: `TestPlay` with `TOWER_PLAY=<script>` (`docs/engines.md`, "Tasks on OpenCode"), run from `backend/`.
 
