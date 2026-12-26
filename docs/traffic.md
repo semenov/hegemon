@@ -25,6 +25,8 @@ So it was the list: any change anywhere (each tool of each task) sent all of it,
 - A chat's `todos` event (the project's whole tasks) goes as `todos+` to such an app. Several on their way are one: a catch-up after a lost connection sent each of them.
 - One SUB at a time on a connection (`subbing`), the old subscription stopped first: its messages can't come after the new one's.
 
+**The projects** (15 KB) aren't in the list: it has only `projects`, a mark of their folders, 56 bytes when it changes, and the app asks for them anew when it's another one (`docs/projects-list.md`, Folders past Hegemon).
+
 A new field in the list: into `listNow`, and in the app into both `ListPush` and `ListChange.Rest`, with `handlePush` for each.
 
 ## Watching it

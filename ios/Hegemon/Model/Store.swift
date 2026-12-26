@@ -35,6 +35,11 @@ final class AppStore {
     /// Which agents the Mac has (Agents.swift); nil from a server from before it told.
     var agents: [AgentInfo]?
     @ObservationIgnored private var modelsRev: String?
+    /// The mark of the projects' folders on the computer (backend/projects_watch.go); nil until the list on this connection says it.
+    @ObservationIgnored private var projectsRev: String?
+    /// Requests for the projects are numbered: an answer that comes after a later one's is dropped.
+    @ObservationIgnored private var projectsAsked = 0
+    @ObservationIgnored private var projectsShown = 0
     /// OpenCode Go's; nil without the subscription.
     var goLimits: CodexLimits?
     /// The settings on the Mac; nil from a server that doesn't have them yet.
@@ -211,6 +216,7 @@ final class AppStore {
     private func subscribeAll() async throws {
         guard let conn else { throw RelayConnection.RelayError.notPaired }
         try await conn.connectIfNeeded()
+        projectsRev = nil // they're loaded below anyway
         try await call("SUB", "/chats", body: ["changes": true], timeout: 15)
         registerPush()
         Task { _ = try? await call("POST", "/api/device", body: ["kind": Device.kind]) }
@@ -289,8 +295,12 @@ final class AppStore {
     }
 
     func loadProjects() async {
+        projectsAsked += 1
+        let n = projectsAsked
         guard let data = try? await call("GET", "/api/projects"),
               let ps = try? Coding.decoder.decode([Project].self, from: data) else { projectsFailed = true; return }
+        guard n > projectsShown else { return }
+        projectsShown = n
         projectsLoaded = true
         projectsFailed = false
         withAnimation(few == nil ? nil : .snappy) { projects = ps }
@@ -686,6 +696,7 @@ final class AppStore {
             if l.moves != moves { moves = l.moves }
             learn(dictation: l.dictation ?? true)
             if l.feed != latest { latest = l.feed }
+            show(folders: l.projects)
             if settingsSaving == 0, l.settings != settings { settings = l.settings }
             listLoaded = true
         case "list+":
@@ -718,6 +729,7 @@ final class AppStore {
             if let m = r.moves, m != moves { moves = m }
             if let d = r.dictation { learn(dictation: d) }
             if let f = r.feed { withAnimation(.snappy) { latest = f } }
+            show(folders: r.projects)
             if settingsSaving == 0, let s = r.settings, s != settings { settings = s }
         case "snap":
             do {
@@ -768,6 +780,13 @@ final class AppStore {
             if modelsRev != nil { Task { await loadModels() } }
             modelsRev = m
         }
+    }
+
+    /// A folder came, went or was renamed on the computer. The first word of it goes with the projects just loaded.
+    private func show(folders rev: String?) {
+        guard let rev, !rev.isEmpty, rev != projectsRev else { return }
+        if projectsRev != nil { Task { await loadProjects() } }
+        projectsRev = rev
     }
 
     /// Bought or ended: its models come into the menu or leave it.

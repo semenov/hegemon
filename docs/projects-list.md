@@ -71,6 +71,10 @@
   (`TEST_RUNNER_TOWER_PROJECT=<chatless, unpinned project>`). A hangar-like "Running · N"
   section was tried and dropped (the user): Tower stops an idle Claude after a day (`reapIdle`,
   `idleFor`; 20 minutes until Dec 17, when the user asked for a day; opening the chat counts as use) and `--resume` loses nothing that matters, so whether Claude is up says little.
+- **Folders past Hegemon** (`backend/projects_watch.go`; hgm-wy7yhu, the user, Dec 26: "our list of projects doesn't update at all, does it?"). A folder made, renamed or deleted in a terminal shows in the open list
+  by itself, in a second or two; nothing to pull, no button, on purpose. While an app has the list open, the server looks at the folders once a second (1 ms for 150) and keeps a mark of them in the list (`projects`): names, there or gone, git,
+  empty or not. Not when they were changed: work in a project would change it all the time. Another mark, and the app loads the projects; at most every 3 s. Connected ones too; in one macOS guards only if we've been let in, every 30 s.
+  Pin, archive and descriptions made on another device aren't in the mark. A deleted folder's project with a chat stays, by its chat. Looking, not kqueue/inotify: the same code on both systems. `TestProjectsRev`, UI test `ConnectedProject/testFolders`.
 - Under the list, `ListBar` (the user's design, Dec 20, over drafts with the system's search
   field in one row with a plus, and at the top: the field with New floating above it covered two
   chats): two buttons in a row, search and New. Search widens into the field with the keyboard,

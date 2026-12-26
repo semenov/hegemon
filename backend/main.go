@@ -200,6 +200,7 @@ func serve() {
 	go watchLog()
 	go watchDevices()
 	go describeLoop()
+	go watchProjects()
 	go autoLoop()
 	go copiesLoop()
 	go watchBackground()

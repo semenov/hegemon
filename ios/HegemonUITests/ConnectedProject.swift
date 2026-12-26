@@ -21,7 +21,7 @@ final class ConnectedProject: XCTestCase {
         b.tap()
     }
 
-    func testAll() throws {
+    private func pair() throws {
         continueAfterFailure = false
         app = XCUIApplication()
         app.launchArguments = ["-relay", try XCTUnwrap(env["TOWER_RELAY"])] + (ru ? ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU"] : [])
@@ -29,7 +29,7 @@ final class ConnectedProject: XCTestCase {
         let field = app.digitsField()
         XCTAssertTrue(field.waitForExistence(timeout: 15))
         field.tap()
-        field.typeText(try XCTUnwrap(env["TOWER_DIGITS"]))
+        for d in try XCTUnwrap(env["TOWER_DIGITS"]) { field.typeText(String(d)) } // at once, a busy Mac loses some
         app.buttons["pair.go"].tap()
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
         if allow.waitForExistence(timeout: 6) { allow.tap() }
@@ -39,6 +39,34 @@ final class ConnectedProject: XCTestCase {
         tap("launch.done")
         XCTAssertTrue(app.buttons["list.new"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["row.api"].waitForExistence(timeout: 10))
+    }
+
+    /// A folder made, renamed and deleted in the projects' folder past the app: the open list follows by itself.
+    func testFolders() throws {
+        try pair()
+        let dir = try XCTUnwrap(env["TOWER_SHOTS"])
+        func ask(_ what: String) throws { try "".write(toFile: dir + "/ask-" + what, atomically: true, encoding: .utf8) }
+        let fresh = app.buttons["row.fresh"], newer = app.buttons["row.newer"]
+        XCTAssertTrue(app.buttons["row.api"].waitForExistence(timeout: 10))
+        let all = app.buttons["list.all"].firstMatch
+        if all.exists { all.tap() }
+        XCTAssertTrue(app.buttons["row.notes"].waitForExistence(timeout: 10))
+        XCTAssertFalse(fresh.exists)
+        shot("21-before")
+        try ask("new")
+        XCTAssertTrue(fresh.waitForExistence(timeout: 8))
+        shot("22-new")
+        try ask("rename")
+        XCTAssertTrue(newer.waitForExistence(timeout: 8))
+        XCTAssertFalse(fresh.exists)
+        shot("23-renamed")
+        try ask("delete")
+        XCTAssertTrue(newer.waitForNonExistence(timeout: 8))
+        shot("24-deleted")
+    }
+
+    func testAll() throws {
+        try pair()
         shot("2-list")
         tap("list.new")
         let title = app.staticTexts[ru ? "Новый проект" : "New project"]
