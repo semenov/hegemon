@@ -116,7 +116,7 @@ func liveLab(t *testing.T, out string, models ...string) *lab {
 	was := cfg
 	cfg.ProjectsDir = l.home
 	go serveLocal(socketPath())
-	go serveMail()
+	mailFor(t)
 	go serveOutside()
 	go autoLoop()
 	go watchBackground()

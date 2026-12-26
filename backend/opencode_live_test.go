@@ -93,13 +93,13 @@ func TestPlay(t *testing.T) {
 	go serveLocal(socketPath())
 	limits := func() string { return string(mustJSON(currentGo().Windows)) }
 	if engineOf(play.Model) == engineAntigravity {
-		go serveMail()
+		mailFor(t)
 		limits = func() string {
 			askAntigravityLimits()
 			return string(mustJSON(currentAntigravityLimits()))
 		}
 	} else if engineOf(play.Model) == engineCodex {
-		go serveMail()
+		mailFor(t)
 		refreshCodex()
 		limits = func() string { return string(mustJSON(currentCodexLimits())) }
 	} else if err := refreshGo(true); err != nil && engineOf(play.Model) != "" {

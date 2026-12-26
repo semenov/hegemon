@@ -23,7 +23,9 @@ var cheapModels = map[string][]string{
 
 // onCheap: this isn't the real server but a scratch one (TOWER_STATE) or a test. TOWER_MODELS=app gives it the
 // app's own defaults, for a look at those.
-func onCheap() bool { return stateDir != ownState() && os.Getenv("TOWER_MODELS") != "app" }
+func onCheap() bool { return cheapIn(stateDir) }
+
+func cheapIn(state string) bool { return state != ownState() && os.Getenv("TOWER_MODELS") != "app" }
 
 // cheapOf is the engine's cheap model, of those there are; "" where it has none of them.
 func cheapOf(engine string, there []modelInfo) string {

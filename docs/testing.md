@@ -74,6 +74,9 @@ Mac) before a UI test: the test installs the app again, and a pairing not yet on
 `go test -race ./...` in `backend/` is clean (Dec 22) and should stay so. Tests share one scratch
 state folder (`TestMain`, `emptyState`, `testChat` in `main_test.go`); never set `stateDir` in a
 test: a chat's save comes a second later, and test chats got into the user's own list that way.
+`TestStateStays` fails on a test that does; give the function the folder instead (`pairAllowed(state)`, `cheapIn(state)`), and take a real chat by `copyChat`.
+A loop started in a test ends with it: `mailFor(t)`, never a bare `go serveMail(...)`. One that lived on raced with `TestPairInSession`, which had put the real server's
+folder in for a moment (Dec 26), and could have taken the letters there and answered them in the server's place: tried in a made-up home folder, it did.
 In the queue's tests (`autoRig`) `autoQuiet` keeps its real 20 s: with 0, a leftover `autoStep`
 could nudge Claude between a turn's end and the queue hearing of it (flaky `TestAutoErrors`, Dec 24).
 A turn that ended without a report is made old with `r.quiet()`.

@@ -2,6 +2,7 @@ package main
 
 import (
 	"cmp"
+	"context"
 	"crypto/rand"
 	"encoding/json"
 	"errors"
@@ -428,8 +429,9 @@ func (b *mailbox) names(ends ...string) []string {
 	})
 }
 
-// serveMail answers them while Codex or Antigravity runs: nothing else asks this way.
-func serveMail() {
+// serveMail answers them while Codex or Antigravity runs: nothing else asks this way. The server's goes on for good, a test's ends
+// with the test (mailFor).
+func serveMail(ctx context.Context) {
 	os.MkdirAll(stateDir, 0o755)
 	boxes := []*mailbox{{dir: mailDir}, {dir: agMailDir}}
 	said := map[*mailbox]string{}
@@ -448,10 +450,19 @@ func serveMail() {
 			}
 		}
 	}
-	for {
-		time.Sleep(100 * time.Millisecond)
+	pause := func(d time.Duration) bool {
+		select {
+		case <-ctx.Done():
+			return false
+		case <-time.After(d):
+			return true
+		}
+	}
+	for pause(100 * time.Millisecond) {
 		if cxRunning() == nil && agUp.Load() == 0 && len(linksWhere(func(l *Link) bool { return l.Kind == linkRun && l.Run.How == "" })) == 0 { // those may log steps
-			time.Sleep(time.Second)
+			if !pause(time.Second) {
+				return
+			}
 			continue
 		}
 		for _, b := range boxes {

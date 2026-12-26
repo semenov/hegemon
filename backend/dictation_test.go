@@ -26,16 +26,12 @@ func TestDictation(t *testing.T) {
 	engine := os.Getenv("TOWER_DICT_ENGINE")
 	defer func(old string) { cfg.Dictation = old }(conf().Dictation)
 	cfg.Dictation = engine
-	chat := os.Getenv("TOWER_DICT_CHAT") // a real chat, for its terms (read only)
+	chat := os.Getenv("TOWER_DICT_CHAT") // a real chat, for its terms (a copy of it)
 	if chat != "" {
 		if realStateDir != "" {
-			scratch := stateDir
-			stateDir = realStateDir
-			loadChats()
-			stateDir = scratch
-		} else {
-			loadChats()
+			copyChat(t, chat)
 		}
+		loadChats()
 		t.Logf("terms: %s", chatTerms(chat))
 	}
 	defer func() {

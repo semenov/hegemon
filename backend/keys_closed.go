@@ -51,9 +51,9 @@ func pairLocal(conn net.Conn) (a localReply) {
 	return a
 }
 
-// pairAllowed: not in an agent's session, but for a scratch server's.
-func pairAllowed() error {
-	if os.Getenv("HEGEMON_CHAT") == "" || stateDir != ownState() {
+// pairAllowed: not in an agent's session, but for a scratch server's. state is the server's folder.
+func pairAllowed(state string) error {
+	if os.Getenv("HEGEMON_CHAT") == "" || state != ownState() {
 		return nil
 	}
 	return errors.New("not from an agent's session: whoever has the code gets into this " + computer + ". The user can get one in the app, Settings, Devices, Add a device, or by `hegemon pair` in a terminal of their own")

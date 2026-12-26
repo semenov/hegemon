@@ -101,7 +101,7 @@ func codexRig(t *testing.T, port string) (c *Chat, home, hegemon, reqs string) {
 	cfg.ProjectsDir = home
 	t.Cleanup(func() { cfg = was })
 	go serveLocal(socketPath())
-	go serveMail()
+	mailFor(t)
 	go serveOutside()
 	c = testChat(t, newUUID())
 	c.meta.Project = "p"

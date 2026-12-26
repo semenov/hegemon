@@ -149,7 +149,7 @@ func agRig(t *testing.T) (c *Chat, project, sent string) {
 	agModelsList, agLimitsNow = nil, nil
 	agHalted.Store(false)
 	go serveLocal(socketPath())
-	go serveMail()
+	mailFor(t)
 	c = testChat(t, newUUID())
 	c.meta.Project, c.meta.Model, c.meta.Engine = "p", "ag:gemini-helium-high", engineAntigravity
 	chatsMu.Lock()

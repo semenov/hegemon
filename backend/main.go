@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"cmp"
+	"context"
 	"errors"
 	"fmt"
 	"log"
@@ -189,7 +190,7 @@ func serve() {
 		resumeAnswering()
 	}()
 	go serveLocal(socketPath())
-	go serveMail()
+	go serveMail(context.Background())
 	go serveOutside()
 	go reapIdle()
 	go watchBalance()
@@ -216,7 +217,7 @@ func serve() {
 }
 
 func cmdPair(noWait bool) error {
-	if err := pairAllowed(); err != nil {
+	if err := pairAllowed(stateDir); err != nil {
 		return err
 	}
 	p, err := newPairing(true)

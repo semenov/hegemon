@@ -54,10 +54,14 @@ func TestMailStaysInside(t *testing.T) {
 
 // Somebody else's folder under our name in /tmp: another one is taken.
 func TestMailFolderTaken(t *testing.T) {
-	was := stateDir
-	defer func() { stateDir, agMail.of = was, "" }()
-	stateDir, agMail.of = t.TempDir(), ""
+	forget := func() {
+		agMail.Lock()
+		agMail.of = ""
+		agMail.Unlock()
+	}
+	t.Cleanup(forget)
 	t.Setenv("TMPDIR", t.TempDir())
+	forget()
 	first := agMailDir()
 	if st, err := os.Stat(first); err != nil || st.Mode().Perm() != 0o700 || agMailDir() != first {
 		t.Fatalf("%v %v", st, err)
@@ -145,20 +149,15 @@ func TestPairByStranger(t *testing.T) {
 }
 
 func TestPairInSession(t *testing.T) {
-	was := stateDir
-	defer func() { stateDir = was }()
 	t.Setenv("HEGEMON_CHAT", "x")
-	stateDir = ownState()
-	if pairAllowed() == nil {
+	if pairAllowed(ownState()) == nil {
 		t.Error("an agent gets a code of the real server's")
 	}
-	stateDir = t.TempDir()
-	if err := pairAllowed(); err != nil {
+	if err := pairAllowed(t.TempDir()); err != nil {
 		t.Error(err)
 	}
 	t.Setenv("HEGEMON_CHAT", "")
-	stateDir = ownState()
-	if err := pairAllowed(); err != nil {
+	if err := pairAllowed(ownState()); err != nil {
 		t.Error(err)
 	}
 }

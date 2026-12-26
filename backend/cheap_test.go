@@ -129,11 +129,7 @@ func TestCheapModels(t *testing.T) {
 			t.Errorf("a test of the rules on %q: %q, want %q", named, got, want)
 		}
 	}
-	was := stateDir
-	stateDir = ownState() // nothing is written here
-	real := onCheap()
-	stateDir = was
-	if real {
-		t.Error("the real server is on the cheap models")
+	if cheapIn(ownState()) || !onCheap() {
+		t.Error("the real server is on the cheap models, or a test isn't")
 	}
 }

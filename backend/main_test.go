@@ -1,9 +1,12 @@
 package main
 
 import (
+	"context"
 	"log"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strings"
 	"testing"
 	"time"
 )
@@ -69,7 +72,69 @@ func emptyState(t *testing.T) {
 	t.Cleanup(clean)
 }
 
-var realStateDir string // to read a real chat (TestDictation)
+var realStateDir string // to copy a real chat from (copyChat)
+
+// copyChat brings a chat of the real server's into the test's state. Loading it there would write there: loading puts right what's saved.
+func copyChat(t *testing.T, id string) {
+	os.MkdirAll(chatsDir(), 0o755)
+	from := filepath.Join(realStateDir, "chats", id)
+	for _, end := range []string{".json", ".tail"} {
+		if data, err := os.ReadFile(from + end); err == nil {
+			err = os.WriteFile(filepath.Join(chatsDir(), id+end), data, 0o600)
+			if err != nil {
+				t.Fatal(err)
+			}
+		} else if end == ".json" || !os.IsNotExist(err) {
+			t.Fatal(err)
+		}
+	}
+	if isDir(from) {
+		if err := os.CopyFS(filepath.Join(chatsDir(), id), os.DirFS(from)); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// mailFor answers the agents' letters until the test ends. A loop left over from a test before read the state folder in the
+// moment another test had put the real server's in its place, and could take and answer the letters there (Dec 26).
+func mailFor(t *testing.T) {
+	ctx, stop := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		serveMail(ctx)
+		close(done)
+	}()
+	t.Cleanup(func() {
+		stop()
+		<-done
+	})
+}
+
+var setsState = regexp.MustCompile(`(?m)^[^"/\n]*\bstateDir(, *[\w.]+)* *=[^=].*$`)
+
+// The state folder is one for all tests, and what they leave behind (a chat's save a second later, the queue's step) goes
+// by it: none may put another in its place, the real server's least of all. Give the function the folder instead.
+func TestStateStays(t *testing.T) {
+	for line, want := range map[string]bool{"\tstateDir = x": true, "\ta, stateDir = b, c": true, "\tstateDir, a = b, c": true, "\tdefer func() { stateDir = was }()": true,
+		"\twas := stateDir": false, "\tif stateDir == x {": false, "\tp := filepath.Join(stateDir, x)": false, "\tos.Remove(filepath.Join(stateDir, x)); a = b": false} {
+		if setsState.MatchString(line) != want {
+			t.Errorf("%q: %v", line, !want)
+		}
+	}
+	files, _ := filepath.Glob("*_test.go")
+	for _, f := range files {
+		if f == "main_test.go" { // TestMain, before any test
+			continue
+		}
+		data, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, line := range setsState.FindAllString(string(data), -1) {
+			t.Errorf("%s: %s", f, strings.TrimSpace(line))
+		}
+	}
+}
 
 // testChat is a chat outside the list, with no save left waiting when the test ends.
 func testChat(t *testing.T, id string) *Chat {
