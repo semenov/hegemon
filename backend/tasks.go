@@ -61,6 +61,8 @@ const (
 	evInquired  = "inquired"  // it asked another project's agent something, or answered one
 	evHeard     = "heard"     // what came from there
 	evWaits     = "waits"     // it was put aside until that comes
+	evStopped   = "stopped"   // by the user, or Who (byChat, byPlanning) with why as its Text
+	evFreed     = "freed"     // Who ended a process in its long command that hung: why (manage.go)
 	evRuns      = "runs"      // it has left a long command running: its title (long.go)
 	evRan       = "ran"       // that has ended, or was looked at: its title; Who is how (LongRun.How, or quiet)
 	evReady     = "ready"     // finished, put aside to be merged after another task: which (merging.go)

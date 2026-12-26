@@ -74,6 +74,13 @@ func (c *Chat) taskNotes() []string {
 	if c.tellSend() {
 		out = append(out, focusNote(sendPrompt))
 	}
+	if c.tellManage() {
+		if c.isPlanning() {
+			out = append(out, focusNote(manageHere))
+		} else {
+			out = append(out, focusNote(manageNews+manageWords(c.hasNow())))
+		}
+	}
 	if c.tellPlanning() {
 		out = append(out, focusNote(planningNews+planningPrompt))
 	}
@@ -108,7 +115,9 @@ func showTaskBy(t *Todo, by string) string {
 	case t.Done > 0:
 		how = "done: it goes on with hegemon task answer"
 	case t.Running:
-		how = "being done now: pass on the user's words with hegemon task answer"
+		how = "being done now: a word to it with hegemon task answer; it's stopped with hegemon task stop"
+	case t.Failed:
+		how = "failed: it goes on with hegemon task start"
 	case t.Skipped != "":
 		how = "needs the user: pass on their words with hegemon task answer"
 	}

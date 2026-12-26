@@ -247,6 +247,18 @@
       user's: its thinking is shown, its notification comes, and the note isn't seen. If the agent takes it only after the turn, `answeredBefore` sends that notification first, and a silent turn follows.
     - Answered in the chat and passed on by `hegemon task answer`: the task's page stops asking by itself.
     - Tests: `TestSettled…`, `TestMidNews…`; live `TOWER_PARITY_ONLY=settled`; `SettledLook` after `tools/stage-settled.py`.
+  - **It puts right by itself what hangs or is stuck** (`backend/manage.go`; hgm-5v2emw, the user, Dec 26: "explain to the projects' chats that they're managers and answer for the work of the agents, so they can stop their tasks, start them and so on,
+    a responsible manager"). A chat had found that a task's `multipass exec` hung after its measurements were over and held four others up, knew what to do, and asked: "a task started the process, not I, shall I stop it?". Three things led to that:
+    our text told it only to say what holds a task up; Claude Code's own instructions say "stop only the programs that you started … unless the user asks you to stop another"; and there was no command for it.
+    - `managePrompt`, part of the role: whatever the tasks have started counts as its own, and the user has asked for that once and for all; first see that it hangs and isn't slow, and that the results aren't lost; then a word to the user on what it did. A task that fails the same way twice isn't started a third time.
+      What stays the user's: money, publishing, deleting, others on servers; what they stopped or put on hold; cancelling (its own rule). HQ does it for what it gave out and the project's chat hasn't put right, and where the user says so (`manageHere`). Chats going already: `promptRev` 28.
+    - `hegemon task stop <task>` stops it as the user's Stop does, but the event and the session have who and why, and the chat gets no news of its own doing. An agent that doesn't hear within 15 s is ended (`cutOff`), as is what it left in the background. One that hasn't begun just doesn't start by itself.
+    - `hegemon task runs [<task>]`: the tasks' long commands with their processes, processor time and all. `hegemon task halt <task> <r1>` ends such a command, `halt <task> <number>` **one process in it**, and the script goes on: on Dec 26 that saved the measurements. The task's session hears of both when the command ends.
+    - `hegemon task start all`: the list goes on that has stopped by itself. By itself the chat can't start what the user stopped or put on hold: the server refuses (`usersHold`), as with more than 5 in a row.
+    - They go through the server, since in Codex's and Antigravity's sandboxes a command can end no process but its own. So the server ends only what's under that command's runner, found from the runner down in `ps`, not by the number in `state.json`, which the sandbox can write (`TestHaltNotByItsWord`).
+    - **It hears of a command gone quiet** (`newsQuiet`) only if the task's own session, woken to look, had no place to go on in for 3 minutes: that was so on Dec 26, both places were taken. Else the session sees to it, and two would do the same.
+    - What a session runs in its own turn or background isn't listed: `stop`, then `start`.
+    - Tests: `TestHalt…`, `TestStopFromChat`, `TestManager…`, `TestManageTold`, `TestQuietToManager`; live `TOWER_PARITY_ONLY=hangs`.
   - Cost: `docs/engines.md`, "What waking the chat costs".
   - Tests: `TestNews…`, `TestManagerTold`; live `TestParity` with `TOWER_PARITY_ONLY=manager`.
 

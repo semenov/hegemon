@@ -198,6 +198,7 @@
  "A task has started": "Задача началась",
  "A task has failed": "Задача сорвалась",
  "A task was stopped": "Задача остановлена",
+ "A task's command has gone quiet": "Команда задачи замолчала",
  "A task was cancelled": "Задача отменена",
  "A task is to be done after all": "Задачу вернули в работу",
  "A task waits": "Задача ждёт",

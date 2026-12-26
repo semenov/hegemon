@@ -21,6 +21,12 @@ extension Todo {
 
     func cancelledBy(_ who: String?) -> String { Self.cancelled(by: who) }
 
+    /// Stopped by the project's chat, its manager, or from HQ (backend/manage.go).
+    static func stopped(by who: String?, _ why: String) -> String {
+        who == "hq" ? tr("Stopped from \(ChatMeta.planning): \(why)", "Остановлена из чата «\(ChatMeta.planning)»: \(why)")
+            : tr("Stopped by the manager: \(why)", "Остановлена менеджером: \(why)")
+    }
+
     func restoredBy(_ who: String?) -> String {
         switch who {
         case nil, "": tr("You returned it to work", "Вы вернули в работу")

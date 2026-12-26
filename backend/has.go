@@ -135,6 +135,7 @@ func managerWords(h having) string {
 var managerAlone = []string{
 	"gets done; and for its dealings with other projects.", "gets done.",
 	"has failed, was stopped, or asks something of another project.", "has failed, or was stopped.",
+	" other projects' tasks;", "",
 }
 
 func agreedWords(h having) string {

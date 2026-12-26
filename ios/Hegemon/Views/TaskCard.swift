@@ -584,7 +584,9 @@ struct TaskHistory: View {
             case "cancelled": ([task.cancelledBy(e.who), words].filter { !$0.isEmpty }.joined(separator: ": "), Theme.muted) // evCancelled
             case "restored": (task.restoredBy(e.who), Theme.muted)
             case "chat": (tr("Started in the chat", "Начата в чате"), Theme.muted)
+            case "stopped" where e.who != nil: (Todo.stopped(by: e.who, words), Theme.muted) // backend/manage.go
             case "stopped": (tr("You stopped it", "Вы остановили"), Theme.muted)
+            case "freed": (tr("The manager ended a hung process: \(words)", "Менеджер завершил зависший процесс: \(words)"), Theme.text) // evFreed
             default: (words, Theme.text)
             }
             let dot = switch e.kind {

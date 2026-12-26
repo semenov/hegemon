@@ -259,7 +259,7 @@ func (c *Chat) tasksSince(n int, since int64, most, result int) string {
 		b.WriteString("- the whole list is on hold, by the user: none starts\n")
 		if a.Why != "" {
 			b.Reset()
-			b.WriteString("- the whole list has stopped, none starts until the user lets it go: " + clip(oneLine(a.Why), 300) + "\n")
+			b.WriteString("- the whole list has stopped, none starts until it's let go on (hegemon task start all): " + clip(oneLine(a.Why), 300) + "\n")
 		}
 	}
 	line := func(what string, t Todo, more string) {
@@ -276,6 +276,8 @@ func (c *Chat) tasksSince(n int, since int64, most, result int) string {
 			line("being done now"+reads(t)+c.doneBy(t)+c.mergeStage(t.ID)+c.inSessionOf(t.ID), t, "")
 		case t.Relay != "" || t.Parked && !t.asked():
 			line("waits for "+t.waitsFor(), t, "")
+		case t.Failed:
+			line("failed, waits to be started again", t, t.Skipped)
 		case t.Skipped != "":
 			line("needs the user", t, theQuestion(t.Skipped))
 		case t.toMerge():
@@ -291,6 +293,13 @@ func (c *Chat) tasksSince(n int, since int64, most, result int) string {
 			line("next"+reads(t)+c.doneBy(t), t, "")
 		default:
 			left++
+			if who, why, ok := t.stoppedBy(); ok && who != "" {
+				line("stopped by its manager, waits for hegemon task start", t, why)
+				continue
+			} else if ok {
+				line("stopped by the user, who starts it again themselves", t, "")
+				continue
+			}
 			line("waits for the user to start it"+reads(t)+c.doneBy(t), t, "")
 		}
 	}

@@ -87,6 +87,7 @@ type localRequest struct {
 	New   bool   `json:"new,omitempty"` // a project to make, named To, or after the task
 	Text  string `json:"text,omitempty"`
 	Key   string `json:"key,omitempty"`   // task: which one
+	Part  string `json:"part,omitempty"`  // task halt, in the project's chat: which command of its, or process
 	Hold  bool   `json:"hold,omitempty"`  // task add: it waits for Start
 	Title string `json:"title,omitempty"` // task add, edit: what it's called
 

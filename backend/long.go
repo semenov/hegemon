@@ -32,18 +32,21 @@ const linkRun = "run"
 
 // LongRun is the command of such a link.
 type LongRun struct {
-	No      int    `json:"no"` // r1, r2: within the task
-	Title   string `json:"title"`
-	Then    string `json:"then"` // what the task does when it's over
-	Cmd     string `json:"cmd"`
-	Dir     string `json:"dir"`    // where it runs
-	Folder  string `json:"folder"` // the run's own
-	NoFiles bool   `json:"no_files,omitempty"`
-	Copy    int    `json:"copy,omitempty"` // the copy of the project that it works in
-	How     string `json:"how,omitempty"`  // done, failed, stopped or lost; "" while it runs
-	Ended   int64  `json:"ended,omitempty"`
-	Checks  int    `json:"checks,omitempty"`  // times the task was woken to look at it
-	Stopped string `json:"stopped,omitempty"` // by whom: user, task, gone (with its task)
+	No      int      `json:"no"` // r1, r2: within the task
+	Title   string   `json:"title"`
+	Then    string   `json:"then"` // what the task does when it's over
+	Cmd     string   `json:"cmd"`
+	Dir     string   `json:"dir"`    // where it runs
+	Folder  string   `json:"folder"` // the run's own
+	NoFiles bool     `json:"no_files,omitempty"`
+	Copy    int      `json:"copy,omitempty"` // the copy of the project that it works in
+	How     string   `json:"how,omitempty"`  // done, failed, stopped or lost; "" while it runs
+	Ended   int64    `json:"ended,omitempty"`
+	Checks  int      `json:"checks,omitempty"`  // times the task was woken to look at it
+	Stopped string   `json:"stopped,omitempty"` // by whom: user, task, gone (with its task), chat or hq (manage.go)
+	Why     string   `json:"why,omitempty"`     // chat, hq: what they said
+	Freed   []string `json:"freed,omitempty"`   // processes in it that hung and were ended by those, and why
+	Told    bool     `json:"told,omitempty"`    // the project's chat knows that it's quiet
 }
 
 // LongTask is one for the app, as what a session has in the background.
@@ -254,10 +257,12 @@ func lookLong(l Link) {
 		}
 		editLink(l.ID, func(l *Link) {
 			l.Run.Checks++
+			l.Run.Told = false
 			l.add("quiet", text+longLast(out), LinkTask{})
 		})
 		go stepLinks()
 	}
+	tellQuiet(l)
 }
 
 // longLast is the last lines of the output as a part of a message.
@@ -269,6 +274,9 @@ func longLast(out string) string {
 }
 
 func endLong(l Link, how string, s runnerState) {
+	if now, ok := linkByID(l.ID); ok { // who stopped it may have been noted since
+		l = now
+	}
 	out, wrote := longTail(l.Run.Folder, 8<<10)
 	ended := cmp.Or(s.Ended, time.Now().UnixMilli())
 	if how == "lost" && !wrote.IsZero() {
@@ -286,6 +294,8 @@ func endLong(l Link, how string, s runnerState) {
 		text = fmt.Sprintf("It failed, exit code %d", s.Exit)
 	case how == "stopped" && l.Run.Stopped == "user":
 		text = "The user stopped it"
+	case how == "stopped" && (l.Run.Stopped == byChat || l.Run.Stopped == byPlanning):
+		text = "The project's manager stopped it"
 	case how == "stopped":
 		text = "It was stopped"
 	default:
@@ -299,6 +309,12 @@ func endLong(l Link, how string, s runnerState) {
 	editLink(l.ID, func(l *Link) {
 		if l.Run.How != "" {
 			return
+		}
+		if how == "stopped" && l.Run.Stopped != "user" && l.Run.Why != "" {
+			text += " (why: " + l.Run.Why + ")"
+		}
+		for _, f := range l.Run.Freed {
+			text += ". Before that the project's manager ended a process in it that hung: " + strings.TrimRight(f, ".")
 		}
 		first = true
 		l.Run.How, l.Run.Ended = how, ended
@@ -533,6 +549,28 @@ type runGiven struct {
 	Say    string `json:"say"`
 }
 
+// describeRun is how a running command goes, for an agent.
+func describeRun(l Link) string {
+	out, wrote := longTail(l.Run.Folder, 4<<10)
+	s := fmt.Sprintf("- %s: %s, running for %s\n  %s\n  its output: %s\n", longName(l), l.Run.Title, time.Since(time.UnixMilli(l.Created)).Round(time.Second), clip(oneLine(l.Run.Cmd), 300), filepath.Join(l.Run.Folder, "output"))
+	if last := lastLine(out); last != "" {
+		s += fmt.Sprintf("  last line, %s ago: %s\n", time.Since(wrote).Round(time.Second), last)
+	}
+	return s
+}
+
+// stopAndSee stops it and waits for that. No lock held.
+func stopAndSee(l Link, by string) string {
+	stopLong(l, by)
+	for end := time.Now().Add(20 * time.Second); time.Now().Before(end); time.Sleep(200 * time.Millisecond) {
+		lookLong(l)
+		if now, _ := linkByID(l.ID); now.Run == nil || now.Run.How != "" {
+			return longName(l) + " is stopped. Its output stays in " + filepath.Join(l.Run.Folder, "output") + "."
+		}
+	}
+	return longName(l) + " is being stopped."
+}
+
 // longCommand is `hegemon task run`, `runs` and `halt`. No lock held; r is the task's conversation.
 func (c *Chat) longCommand(r *Chat, req localRequest) (string, error) {
 	r.mu.Lock()
@@ -546,11 +584,7 @@ func (c *Chat) longCommand(r *Chat, req localRequest) (string, error) {
 		}
 		var b strings.Builder
 		for _, l := range runs {
-			out, wrote := longTail(l.Run.Folder, 4<<10)
-			fmt.Fprintf(&b, "- %s: %s, running for %s\n  %s\n  its output: %s\n", longName(l), l.Run.Title, time.Since(time.UnixMilli(l.Created)).Round(time.Second), clip(oneLine(l.Run.Cmd), 300), filepath.Join(l.Run.Folder, "output"))
-			if last := lastLine(out); last != "" {
-				fmt.Fprintf(&b, "  last line, %s ago: %s\n", time.Since(wrote).Round(time.Second), last)
-			}
+			b.WriteString(describeRun(l))
 		}
 		return strings.TrimSpace(b.String()), nil
 	case "halt":
@@ -564,14 +598,7 @@ func (c *Chat) longCommand(r *Chat, req localRequest) (string, error) {
 				l.show()
 				return "", nil
 			}
-			stopLong(l, "task")
-			for end := time.Now().Add(20 * time.Second); time.Now().Before(end); time.Sleep(200 * time.Millisecond) {
-				lookLong(l)
-				if now, _ := linkByID(l.ID); now.Run == nil || now.Run.How != "" {
-					return longName(l) + " is stopped. Its output stays in " + filepath.Join(l.Run.Folder, "output"), nil
-				}
-			}
-			return longName(l) + " is being stopped.", nil
+			return stopAndSee(l, "task"), nil
 		}
 		return "", fmt.Errorf("no command %q of this task runs (hegemon task runs)", req.Key)
 	}
@@ -647,6 +674,9 @@ func (l Link) explainRun(r Reply) string {
 	case "failed":
 		return "- Failed: " + what + "." + out + " Find out why. If it can be put right, do so and start it again; what it did before may still be of use." + then
 	case "stopped":
+		if l.Run.Stopped == byChat || l.Run.Stopped == byPlanning {
+			return "- Stopped: " + what + "." + out + " The agent of the project's chat, its manager, did it, since it hung or was in the way: why is in the message. What it did before may be whole and of use: look. Start it again if it's still needed, so that it doesn't come to the same." + then
+		}
 		return "- Stopped: " + what + "." + out + " If the user did it, they don't want it to go on: don't start the same again without a word of theirs. Go on with what can be done without it, or ask them with hegemon task blocked."
 	case "lost":
 		return "- Cut off in the middle: " + what + "." + out + " See how far it got and start it again if it's needed, from where it stopped if it can do that." + then

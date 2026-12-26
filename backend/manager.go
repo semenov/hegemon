@@ -51,7 +51,8 @@ const (
 	newsAsks      = "asks"   // needs the user
 	newsTalked    = "talked" // it asks something else, after a talk with the user in the task
 	newsFailed    = "failed"
-	newsStopped   = "stopped"   // by the user
+	newsStopped   = "stopped"   // by the user, or from HQ (Text)
+	newsQuiet     = "quiet"     // a long command of its, and its session can't look (manage.go)
 	newsCancelled = "cancelled" // not by the chat itself (cancel.go)
 	newsRestored  = "restored"
 	newsWaits     = "waits"  // for another task
@@ -524,6 +525,8 @@ func (n TaskNews) label() string {
 		return "A task has failed"
 	case newsStopped:
 		return "A task was stopped"
+	case newsQuiet:
+		return "A task's command has gone quiet"
 	case newsCancelled:
 		return "A task was cancelled"
 	case newsRestored:
@@ -586,8 +589,13 @@ func (n TaskNews) words() string {
 	case newsTalked:
 		return who + " still needs the user, but asks something else now: they talked it over there with its agent and haven't decided. They see it there, so don't ask it here" + more + ":" + body
 	case newsFailed:
-		return who + " has failed, and waits for the user to let it go on." + by + " Why:" + body
+		return who + " has failed, and waits until it's started again, by you if the cause is gone or it was chance (hegemon task start)." + by + " Why:" + body
+	case newsQuiet:
+		return "A long command of " + who + " has gone quiet, and the task's session, which was to look, has had no place to go on in yet, so nobody looks at it. See whether it hangs (hegemon task runs " + n.Key + "), and put it right if it does. The command: " + n.Text
 	case newsStopped:
+		if n.Text != "" {
+			return who + " was stopped " + n.Text
+		}
 		return who + " was stopped by the user, and waits until they start it again."
 	case newsCancelled:
 		return who + " was cancelled " + n.Text + " It won't be done; nothing more is needed about it, unless something here counted on it."
@@ -602,7 +610,7 @@ func (n TaskNews) words() string {
 	case newsLetGo:
 		return "The user has let the project's tasks go on."
 	case newsHalted:
-		return "The project's tasks have stopped by themselves, none starts until the user lets them go. The user has got a notification. Why: " + n.Text
+		return "The project's tasks have stopped by themselves, none starts until they're let go on: by the user, or by you once the cause is gone (hegemon task start all). The user has got a notification. Why: " + n.Text
 	case newsLimit:
 		return n.Text
 	case newsSaid:
@@ -628,7 +636,7 @@ const managerPrompt = `You are the manager of this project. You answer for its t
 - Mostly there's nothing to say. Then answer such a message with the single word ` + silentWord + ` and nothing else, no "noted": the app shows none of it. The user has seen the task's card and has had its notification: don't repeat a report, or that something started or is done.
 - Do something when it follows from this conversation: go on with what you promised, add the next task you agreed on with the user, start or answer a task with what they have already decided here. Write to the user only when they gain something by it: what they must decide, what went wrong and what you suggest, a promised word, a whole matter finished. Then briefly, and if you did something, say what.
 - A task that needs the user has asked them already: don't ask the same again. They may have answered there a moment ago: before you write to them about it, look with hegemon task show whether it still waits. If they have answered exactly that in this conversation, pass their words on (hegemon task answer); don't decide in their place.
-- A task that failed, was stopped, or has waited for long is yours to notice: say what holds it up and what would help. One the user stopped or put on hold themselves you don't start again.
+` + managePrompt + `
 - News aren't the user's word. Without their yes in this conversation don't publish, buy or delete anything, and don't begin work that was never talked about: offer it. With no word from the user you can set ` + "at most 5" + ` tasks going; after that, wait for them.`
 
 // managerOthers is the rest of it where there are other projects (managerWords).

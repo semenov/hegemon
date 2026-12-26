@@ -67,9 +67,9 @@ func (c *Chat) planningCommand(req localRequest) (string, error) {
 		return projectsTasks(req.Key, req.Days)
 	case "add":
 		return c.giveTask(req)
-	case "show", "edit", "model", "start", "answer", "cancel", "restore":
+	case "show", "edit", "model", "start", "answer", "cancel", "restore", "stop", "runs", "halt":
 	default:
-		return "", errors.New("here there are list, show, add, answer, start, edit, model, cancel and restore; the rest is for a task's own session")
+		return "", errors.New("here there are list, show, add, answer, start, stop, runs, halt, edit, model, cancel and restore; the rest is for a task's own session")
 	}
 	to := withTask(req.Key)
 	if to == nil {

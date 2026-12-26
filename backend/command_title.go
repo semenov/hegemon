@@ -647,7 +647,15 @@ func (n *namer) hegemon(args []string) *step {
 		switch args[1] {
 		case "step":
 			return one(6, "Log a step")
-		case "done", "blocked", "stop":
+		case "stop", "halt", "runs":
+			if len(args) > 2 && isKey(args[2]) { // from the project's chat (manage.go)
+				if args[1] == "runs" {
+					return one(21, "Look at a task's commands")
+				}
+				return one(91, map[string]string{"stop": "Stop a task", "halt": "Stop a task's command"}[args[1]])
+			}
+			return map[string]*step{"stop": one(91, "Report on the task"), "halt": one(91, "Stop a task's command"), "runs": one(21, "Look at a task's commands")}[args[1]]
+		case "done", "blocked":
 			return one(91, "Report on the task")
 		case "add":
 			return one(70, "Add a task")

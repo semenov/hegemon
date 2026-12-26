@@ -79,6 +79,9 @@ type Job struct {
 	Waits string `json:"waits,omitempty"`
 	// Its turn is over and something it left in the background has run for long: another task may begin meanwhile (away).
 	Away bool `json:"away,omitempty"`
+	// The project's chat, or HQ, stops it (manage.go), and why.
+	StopBy  string `json:"stop_by,omitempty"`
+	StopWhy string `json:"stop_why,omitempty"`
 }
 
 // UnmarshalJSON also reads what was saved before Jobs, with the one task's state in Auto itself.
@@ -220,15 +223,7 @@ func switchAuto(id string, body json.RawMessage) (int, any) {
 		c.tell(map[bool]string{true: newsLetGo, false: newsHeld}[in.On], Todo{}, "")
 	}
 	if in.On {
-		if c.auto().Paused { // another go at what failed; what Claude asked needs the user's word
-			for i := range c.todos {
-				if c.todos[i].Failed {
-					c.unblock(i)
-				}
-			}
-			c.todosChanged()
-		}
-		c.setAuto(func(a *Auto) { a.Paused, a.Why, a.Fails = false, "", 0 })
+		c.unhold()
 	} else {
 		c.setAuto(func(a *Auto) { a.Paused, a.Why = true, "" })
 		for _, j := range c.auto().Jobs {
@@ -281,13 +276,17 @@ func (c *Chat) taskTurnEnded(id, failed string, stopped bool) {
 	switch {
 	case noUseTrying(failed) != "":
 		c.taskOver(j, "failed", noUseTrying(failed))
-	case stopped && (j.Report == "" || j.Report == putAsideToMerge): // it waits for Start now, or it would begin again at once
+	case (stopped || j.StopBy != "") && (j.Report == "" || j.Report == putAsideToMerge): // it waits for Start now, or it would begin again at once
 		for _, id := range c.together(id) {
 			if i := c.todoAt(id); i >= 0 {
 				c.todos[i].Auto = false
-				c.todos[i].event("stopped", "Stopped")
-				stopRuns(id, "user")
-				c.tell(newsStopped, c.todos[i], "")
+				c.todos[i].stopped(j.StopBy, j.StopWhy)
+				stopRuns(id, cmp.Or(j.StopBy, "user"))
+				if j.StopBy == "" {
+					c.tell(newsStopped, c.todos[i], "")
+				} else if j.StopBy != byChat {
+					c.tell(newsStopped, c.todos[i], "from "+planningName+", the chat over all the projects: "+j.StopWhy)
+				}
 			}
 		}
 		c.releaseTask(id)
@@ -1031,6 +1030,9 @@ func autoNote(t Todo, back, handed, opened bool, w *workplace, more string, own 
 		s += " It continues the work of this session."
 	case t.answered() && t.Asked != "":
 		s += fmt.Sprintf(" It was tried before and stopped with this: %q. The last part of the message below is the user's answer to that.", clip(oneLine(theQuestion(t.Asked)), 600))
+	}
+	if t.Sent {
+		s += t.stoppedNote()
 	}
 	s += t.restoredNote()
 	if back && t.Changed {

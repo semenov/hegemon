@@ -10,5 +10,6 @@ e=lambda age,kind,text='': dict(at=now-age*m,kind=kind,text=text)
 one='Причина целиком: карточки округляются шире колонки, она растёт на каждом проходе, кеш раскладки не вмещает три ширины, и все тексты чата измеряются заново. '
 ev=[e(60,'added'),e(50,'started'),e(48,'step','Прочитал код'),e(44,'step',one+'Исправляю в hgm-k7f3xq, строки держатся ширины колонки. Конец записи.'),
  e(40,'step',(one*2)+'Конец записи в десяток строк.'),e(30,'step','Long: '+one*8+'Самый конец.'),e(20,'step','Проверяю под потоком ответа'),
+ dict(e(16,'freed','Замеры закончились, а команда не вышла.'),who='chat'),dict(e(14,'stopped','Ходит по кругу: третий раз собирает одно и то же.'),who='chat'),e(12,'started'),
  e(10,'asked','Оставить так?')]
 json.dump(dict(id='T-log',key='hgm-l2g4aa',title='Чат дёргается при прокрутке',text='Найти, почему.',created=now-60*m,project='log',status='needs_you',skipped='Оставить так?',order=0,updated=now,events=ev),open(S+'/state/tasks/hgm-l2g4aa.json','w'),ensure_ascii=False)

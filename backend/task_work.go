@@ -371,6 +371,21 @@ func (c *Chat) chatCommand(req localRequest) (string, error) {
 		c.mu.Unlock()
 		return "", errors.New("this chat has only its own project's tasks. Work for another project: hegemon handoff <project>, once the user agreed")
 	}
+	by := byChat
+	if req.above != nil {
+		by = byPlanning
+	}
+	switch req.To { // these take seconds (manage.go)
+	case "stop":
+		c.mu.Unlock()
+		return c.stopTask(req.Key, clip(oneLine(req.Text), 1000), by)
+	case "runs":
+		c.mu.Unlock()
+		return c.chatRuns(req.Key)
+	case "halt":
+		c.mu.Unlock()
+		return c.haltRun(req, by)
+	}
 	defer c.mu.Unlock()
 	switch req.To {
 	case "add":
@@ -380,13 +395,17 @@ func (c *Chat) chatCommand(req localRequest) (string, error) {
 			return s, nil
 		}
 		return "No tasks.", nil
+	case "start":
+		if req.above == nil && strings.EqualFold(req.Key, "all") {
+			return c.letAllGo()
+		}
 	case "edit":
 		return c.editTask(req)
 	case "model":
 		return c.modelOfTask(req)
-	case "show", "start", "answer", "cancel", "restore":
+	case "show", "answer", "cancel", "restore":
 	default:
-		return "", errors.New("in the project's chat there are add, show, edit, model, answer, start, cancel, restore and list; the rest is for a task's own session")
+		return "", errors.New("in the project's chat there are add, show, edit, model, answer, start, stop, runs, halt, cancel, restore and list; the rest is for a task's own session")
 	}
 	t := c.findTask(req.Key)
 	if t == nil {
@@ -400,6 +419,11 @@ func (c *Chat) chatCommand(req localRequest) (string, error) {
 	}
 	if t.Cancelled {
 		return "", t.isCancelled()
+	}
+	if alone := req.above == nil && c.turnBy(nil) != "" || req.above != nil && req.above.by != ""; alone {
+		if err := c.usersHold(t, req.To); err != nil {
+			return "", err
+		}
 	}
 	id, key := t.ID, t.Key
 	if req.above == nil {
@@ -667,10 +691,12 @@ const taskUsage = `usage, the text on standard input:
     hegemon models lists the names and the levels
   hegemon task list
   in the chat over all projects: hegemon task list [<project>] [--days <n>]; hegemon task add --project <project>, the rest as above;
-    show, edit, model, answer, start, cancel and restore as below, for a task of any project
+    show, edit, model, answer, start, stop, runs, halt, cancel and restore as below, for a task of any project
   in the project's chat: hegemon task show <task>; hegemon task edit <task> [--title "<title>"], the whole new text;
     hegemon task model <task> <who>, or --as-chat: who does it from now on, nothing on standard input;
-    hegemon task answer <task>; hegemon task start <task>;
+    hegemon task answer <task>; hegemon task start <task>, or all: the list goes on that has stopped;
+    hegemon task stop <task>, why on standard input: it waits for start; hegemon task runs [<task>]: the long commands, with their processes;
+    hegemon task halt <task> <r1, or the number of a process in it>, why on standard input;
     hegemon task cancel <task>, why on standard input; hegemon task restore <task>
   in a task's own session: hegemon task go [<task>], in a talk with the user, once they have decided;
     hegemon task done, blocked or stop [<task>]; hegemon task step [<task>] "<text>";
@@ -725,6 +751,10 @@ func cmdTask(args []string) error {
 		r.Key, stdin = strings.Join(args, ""), false
 	case (r.To == "leave" || r.To == "drop" || r.To == "wait" || r.To == "halt") && len(args) == 1:
 		r.Key, stdin = args[0], false
+	case r.To == "runs" && len(args) == 1:
+		r.Key, stdin = args[0], false
+	case r.To == "halt" && len(args) == 2:
+		r.Key, r.Part = args[0], args[1]
 	case (r.To == "done" || r.To == "blocked" || r.To == "stop" || r.To == "cancel") && len(args) == 1:
 		r.Key = args[0]
 	case r.To == "step" && len(args) > 0:
@@ -827,7 +857,7 @@ func cmdTask(args []string) error {
 				return errors.New(taskUsage)
 			}
 		}
-	case len(args) > 0 || r.To == "drop" || r.To == "take" || r.To == "leave" || r.To == "go" || r.To == "step" || r.To == "start" || r.To == "cancel" || r.To == "restore" || r.To == "answer" || r.To == "show" || r.To == "edit" || r.To == "model":
+	case len(args) > 0 || r.To == "drop" || r.To == "take" || r.To == "leave" || r.To == "go" || r.To == "halt" || r.To == "runs" || r.To == "step" || r.To == "start" || r.To == "cancel" || r.To == "restore" || r.To == "answer" || r.To == "show" || r.To == "edit" || r.To == "model":
 		return errors.New(taskUsage)
 	}
 	if stdin {
