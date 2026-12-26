@@ -21,7 +21,8 @@ type versionInfo struct {
 func versionNow() versionInfo {
 	v := versionInfo{API: apiVersion, Name: conf().MacName, Version: version, Ready: updateSince.Load() != 0, AppAPI: appWanted}
 	v.Newer, v.NewerWhy = newerNow()
-	for _, s := range summaries() {
+	shown, _ := topicList()
+	for _, s := range append(summaries(), shown...) {
 		if s.Archived {
 			continue
 		}

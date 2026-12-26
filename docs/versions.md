@@ -47,3 +47,5 @@ API 5 (Dec 25; 4 is folders, `docs/places.md`): the computer installs agents and
 API 6 (Dec 25): a talk on a task's page (`saytodo`, `docs/projects-list.md`). With an older one the box answers at once, as it did; nobody is asked to update.
 
 API 7 (Dec 25): tasks are cancelled and returned to work (`canceltodo`, `restoretodo`, `docs/projects-list.md`). With an older one the app has no Cancel; an older app shows a cancelled task as done, and what's written to it is refused with why. Nobody is asked to update.
+
+API 8 (Dec 26): topics (`docs/topics.md`). They come in the list as `topics` and `older_topics`, beside `chats`, so an older app doesn't see them, as projects or otherwise; a notification from one still opens it there. With an older server the app has no switch and no "Discuss separately". Nobody is asked to update.

@@ -3,15 +3,15 @@ Usage: stage-person.py <scratch dir> <case>, its server stopped. Cases:
   empty  Claude, no projects at all      fresh  Claude, one folder, nothing said yet
   one    Claude, one project             three  Claude, three unrelated projects
   two    Claude and Codex, two projects  many   all four, eleven projects
-  hq     many, with the chat over all projects begun
+  hq     many, with the chat over all projects begun      topics  many, with topics: one asks, one is unread, one from a message, two are old
 Makes the state's folders, the projects (git) and a `claude` that sleeps. Start the server with TOWER_AGENTS=staged, <dir>/bin first in PATH."""
 import json, os, shutil, subprocess, sys, time
 S, case = os.path.abspath(sys.argv[1]), sys.argv[2]
-hq = case == 'hq'
-if hq: case = 'many'
+hq, topics = case == 'hq', case == 'topics'
+if hq or topics: case = 'many'
 now = int(time.time() * 1000); m = 60000; H = 3600; D = 24 * H
 iso = lambda t: time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(t / 1000))
-for d in ('state/chats', 'state/tasks', 'projects'): shutil.rmtree(f'{S}/{d}', ignore_errors=True) # its keys stay, so the app stays tied
+for d in ('state/chats', 'state/tasks', 'state/topics', 'state/topic-folders', 'projects'): shutil.rmtree(f'{S}/{d}', ignore_errors=True) # its keys stay, so the app stays tied
 for d in ('state/chats', 'state/tasks', 'projects', 'bin'): os.makedirs(f'{S}/{d}', exist_ok=True)
 open(f'{S}/bin/claude', 'w').write('#!/bin/sh\nexec sleep 100000\n'); os.chmod(f'{S}/bin/claude', 0o755)
 for f in ('limits', 'codex-limits', 'go-plan', 'antigravity-limits', 'folders'):
@@ -77,3 +77,19 @@ if hq: # one matter given to two projects, and what came of it
     items = [dict(id=f'q{i}', ts=iso(t + i * 1000), **r) for i, r in enumerate(rows)]
     json.dump(dict(meta=dict(id=id, project='', title='HQ', created=iso(now - 9e8), updated=iso(t + 9000), started=True, prompt_rev=99, model='haiku', model_id='claude-haiku-5-5', context_tokens=31000,
                              answered_at=t, read_at=0, auto={}), items=items), open(f'{S}/state/chats/{id}.json', 'w'), ensure_ascii=False)
+
+if topics:
+    os.makedirs(f'{S}/state/topics')
+    def topic(n, title, ago, *said, unread=False, first=None, **meta):
+        id, t, folder = f'{n:02}bbbbbb-1111-4222-8333-444444444444', now - ago * m, f'{n:02}bbbbbb'
+        os.makedirs(f'{S}/state/topic-folders/{folder}')
+        rows = ([first] if first else []) + [r for q, a in said for r in (dict(kind='user', text=q, state='sent'), dict(kind='text', text=a, state='done'), dict(kind='turn', duration_ms=9000))]
+        items = [dict(id=f'p{i}', ts=iso(t - (len(rows) - i) * 1000), **r) for i, r in enumerate(rows)]
+        json.dump(dict(meta=dict(id=id, project='topic/' + folder, title=title, created=iso(t - 9000), updated=iso(t), started=True, prompt_rev=99, model='haiku', model_id='claude-haiku-5-5',
+                                 context_tokens=21000, answered_at=t, read_at=0 if unread else now, auto={}, **meta), items=items), open(f'{S}/state/topics/{id}.json', 'w'), ensure_ascii=False)
+    topic(1, 'Какой роутер взять для дачи', 6, ('Какой роутер взять для дачи? Интернет через 4G, дом деревянный, 80 метров', 'Берите роутер со встроенным модемом LTE Cat 6 и двумя разъёмами под внешнюю антенну. Дерево Wi-Fi почти не глушит, второй точки не понадобится.\n\n- **Модем** Cat 6 держит две полосы сразу: вечером, когда вышка загружена, это заметно.\n- **Антенна** нужна, если телефон на даче показывает меньше трёх делений.'), unread=True)
+    topic(2, 'Хранить корзину в браузере или на сервере', 50, ('А если человек оформляет с двух устройств?', 'Тогда корзина в браузере разъедется. Для входа в аккаунт её лучше держать на сервере, а гостю хватит браузера.'), topic_of='flower-shop',
+          first=dict(kind='notice', text='About a message in flower-shop', chat='01aaaaaa-1111-4222-8333-444444444444', summary='Добавил обе как задачи. Первая уже идёт: корзина будет храниться в браузере, а после входа в аккаунт переедет на сервер.'))
+    topic(3, 'Переименовать фото по дате съёмки', 1500, ('Как переименовать фотографии по дате съёмки?', 'Одной командой exiftool, имена получатся вида 2026-12-24_18-30-05.jpg. Скажите, где они лежат, и я сделаю.'))
+    topic(4, 'Чем отличается HEIC от JPEG', 60 * 24 * 40, ('Чем отличается HEIC от JPEG?', 'HEIC вдвое меньше при том же качестве, но открывается не везде.'))
+    topic(5, 'Билеты в Казань на майские', 60 * 24 * 60, ('Когда покупать билеты в Казань на майские?', 'За 90 дней открывается продажа, дешевле всего в первый день.'))

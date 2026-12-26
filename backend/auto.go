@@ -1150,6 +1150,9 @@ func autoLoop() {
 			c.tellNews()
 			c.watchTalks()
 		}
+		for _, c := range allTopics() {
+			c.compactIfDue()
+		}
 		go stepLinks()
 		keepAwake()
 	}

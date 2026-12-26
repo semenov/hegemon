@@ -381,7 +381,7 @@ func (s *cxServer) unused(d time.Duration) bool {
 	s.mu.Unlock()
 	for _, c := range list {
 		c.mu.Lock()
-		at := c.cx.srv == s && (c.busy() || c.busyInBackground() || time.Since(c.lastUse) < d)
+		at := c.cx.srv == s && (c.busy() || c.busyInBackground() || time.Since(c.lastUse) < c.idleAfter(d))
 		c.mu.Unlock()
 		if at {
 			return false

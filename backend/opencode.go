@@ -253,7 +253,7 @@ func reapOpenCode() {
 	// Each chat is let go of on its own; the next message opens its session again (ocOpen), in this server while it's here.
 	for c := range list {
 		c.mu.Lock()
-		idle := c.oc.srv != s || !c.busy() && !c.busyInBackground() && len(c.queued) == 0 && time.Since(c.lastUse) > cxIdle
+		idle := c.oc.srv != s || !c.busy() && !c.busyInBackground() && len(c.queued) == 0 && time.Since(c.lastUse) > c.idleAfter(cxIdle)
 		if idle && c.oc.srv == s {
 			c.ocClose()
 		}

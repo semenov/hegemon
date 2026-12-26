@@ -57,7 +57,7 @@ func (c *Chat) tellOrder() bool {
 	if c.isPlanning() {
 		from = planningRev
 	}
-	return !c.isRoom() && c.meta.PromptRev >= from && c.meta.PromptRev < orderRev
+	return c.ofProject() && c.meta.PromptRev >= from && c.meta.PromptRev < orderRev
 }
 
 // ranked is the rank of each task by what has happened to it, as askedFirst orders them. id is the one asked for just now, "" for none.

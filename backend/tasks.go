@@ -533,9 +533,9 @@ func (c *Chat) ownPrompt() string {
 	return "\n\n" + c.placePrompt() + c.tasksPart()
 }
 
-// tasksPart: not in the chat over all projects, which has its own (planningPrompt).
+// tasksPart: not in the chat over all projects, which has its own (planningPrompt), nor in a topic, which has no tasks.
 func (c *Chat) tasksPart() string {
-	if c.isPlanning() {
+	if c.isPlanning() || c.isTopic() {
 		return ""
 	}
 	h := c.hasNow()

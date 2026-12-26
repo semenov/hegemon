@@ -93,6 +93,9 @@ func (c *Chat) promptHeard() *having {
 
 // hasNote tells a session that goes on of what has come since it began, "" if nothing has. Caller holds c.mu.
 func (c *Chat) hasNote() string {
+	if c.isTopic() {
+		return c.topicNote()
+	}
 	if c.isRoom() || c.isPlanning() || c.meta.Heard == nil {
 		return ""
 	}

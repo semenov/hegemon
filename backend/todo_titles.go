@@ -18,7 +18,7 @@ const titlesRev = 13
 
 // tellTitles: a chat whose rules on tasks are from before the titles. Caller holds c.mu.
 func (c *Chat) tellTitles() bool {
-	return !c.isRoom() && !c.isPlanning() && c.meta.PromptRev < titlesRev
+	return c.ofProject() && !c.isPlanning() && c.meta.PromptRev < titlesRev
 }
 
 const titleHint = " It has no title, so the user sees its text instead: give the next one a title, hegemon task add " + titleArg

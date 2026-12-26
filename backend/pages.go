@@ -182,6 +182,8 @@ func (c *Chat) savedIn() string {
 		return roomsDir()
 	case c.deleted:
 		return deletedDir()
+	case c.isTopic():
+		return topicsDir()
 	}
 	return chatsDir()
 }
@@ -534,11 +536,19 @@ const roomRest = 10 * time.Minute
 // that lacks some isn't.
 var roomSeq = map[string]int64{}
 
-// restRoom lets go of a conversation nobody looks at, where nothing goes on. No lock held.
+// among is where a task's conversation or a topic is while it's in memory. Caller holds chatsMu.
+func (c *Chat) among() map[string]*Chat {
+	if c.isTopic() {
+		return topics
+	}
+	return rooms
+}
+
+// restRoom lets go of a conversation nobody looks at, where nothing goes on: a task's, or a topic that has left the list. No lock held.
 func restRoom(r *Chat) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if !r.isRoom() || r.released || !r.quiet() || r.proc != nil || len(r.subs) > 0 || time.Since(r.lastUse) < roomRest || r.meta.Cut != nil {
+	if r.ofProject() || r.isTopic() && r.topicFresh() || r.released || !r.quiet() || r.proc != nil || len(r.subs) > 0 || time.Since(r.lastUse) < roomRest || r.meta.Cut != nil {
 		return false
 	}
 	chatsMu.Lock()
@@ -557,10 +567,13 @@ func restRoom(r *Chat) bool {
 	}
 	chatsMu.Lock()
 	defer chatsMu.Unlock()
-	if rooms[r.meta.ID] != r || time.Since(r.asked) < roomRest {
+	if r.among()[r.meta.ID] != r || time.Since(r.asked) < roomRest {
 		return false
 	}
-	delete(rooms, r.meta.ID)
+	if r.isTopic() {
+		topicRows[r.meta.ID] = r.topicRow()
+	}
+	delete(r.among(), r.meta.ID)
 	roomSeq[r.meta.ID] = r.seq
 	r.released = true
 	return true
@@ -569,9 +582,10 @@ func restRoom(r *Chat) bool {
 // comeBack: something held on to a conversation that had left the memory, and has now changed it. Caller holds c.mu.
 func (c *Chat) comeBack() {
 	chatsMu.Lock()
-	other := rooms[c.meta.ID]
+	other := c.among()[c.meta.ID]
 	if other == nil {
-		rooms[c.meta.ID] = c
+		c.among()[c.meta.ID] = c
+		delete(topicRows, c.meta.ID)
 		c.asked = time.Now()
 		c.released = false
 	}
@@ -605,7 +619,7 @@ func restLoop() {
 
 func restOnce() {
 	pages, start := 0, time.Now()
-	for _, c := range append(allChats(), openRooms()...) {
+	for _, c := range everyChat() {
 		for !restarting.Load() {
 			made, err := c.makePage()
 			if err != nil {
@@ -633,6 +647,9 @@ func restOnce() {
 			working[c.todos[i].Room] = true
 		}
 		c.mu.Unlock()
+	}
+	for _, c := range allTopics() {
+		restRoom(c)
 	}
 	for _, r := range openRooms() {
 		if !working[r.meta.ID] {
@@ -685,7 +702,7 @@ func cmdPages() error {
 }
 
 func unpageAll(aside string) (n int, err error) {
-	for _, dir := range []string{chatsDir(), deletedDir(), roomsDir()} {
+	for _, dir := range []string{chatsDir(), deletedDir(), roomsDir(), topicsDir()} {
 		files, _ := filepath.Glob(filepath.Join(dir, "*.json"))
 		for _, f := range files {
 			did, e := unpage(f, aside)

@@ -185,6 +185,9 @@ type ChatMeta struct {
 	// A task's own conversation (rooms.go): the project's chat, and the task.
 	Of   string `json:"of,omitempty"`
 	Task string `json:"task,omitempty"`
+	// A topic's (topics.go), whose Project is "topic/…": the project of the message it was begun from; the project it's about to become.
+	TopicOf string `json:"topic_of,omitempty"`
+	Becomes string `json:"becomes,omitempty"`
 	// It may write nothing in the project's folder (lanes.go).
 	ReadOnly bool `json:"read_only,omitempty"`
 	// It works in this copy of the project (copies.go); 0: in the project's folder.
@@ -333,6 +336,7 @@ func readChats() {
 	if ownsState && len(unread) > 0 {
 		tellTrouble("", fmt.Sprintf("Saved chats that can't be read: %d. Their files are kept, and the log says which", len(unread)))
 	}
+	readTopics()
 	// Chats saved before Tower kept the context: read it from Claude's transcript, and the
 	// window from another chat on the same model.
 	for _, c := range chats {
@@ -469,7 +473,10 @@ func getChat(id string) *Chat {
 	if c := chats[id]; c != nil {
 		return c
 	}
-	r := loadRoom(id)
+	r := loadTopic(id)
+	if r == nil {
+		r = loadRoom(id)
+	}
 	if r != nil {
 		r.asked = time.Now()
 	}
@@ -502,6 +509,9 @@ func (c *Chat) mainDir() string {
 	if c.meta.Project == "" {
 		return conf().ProjectsDir
 	}
+	if c.isTopic() {
+		return filepath.Join(topicsRoot(), strings.TrimPrefix(c.meta.Project, topicMark))
+	}
 	return dirOf(c.meta.Project)
 }
 
@@ -513,10 +523,13 @@ func (c *Chat) nameRu() string {
 	return c.name()
 }
 
-// name is what the chat is called: the project's name, or planningName.
+// name is what the chat is called: the project's name, planningName, or a topic's title.
 func (c *Chat) name() string {
 	if c.isPlanning() {
 		return planningName
+	}
+	if c.isTopic() {
+		return c.meta.Title
 	}
 	return c.meta.Project
 }
@@ -678,6 +691,7 @@ func (c *Chat) emitState() {
 func (c *Chat) metaForApp() ChatMeta {
 	m := c.meta
 	m.Handoff, m.Left, m.TasksTold, m.AfterCompact = "", nil, "", ""
+	m.Becomes = ""
 	m.News, m.Telling, m.TellingID, m.Pages = nil, nil, "", 0
 	m.Heard, m.ThreadHeard = nil, nil
 	return m

@@ -101,6 +101,8 @@ message's picture full screen), `-demoSettings YES` (the settings open), `-demoT
 clipboard plain text and HTML for the last answer). `TOWER_DEBUG=1` on the server logs requests
 and pushes.
 
+`Topics` (chats outside the projects): `docs/topics.md`, Trying it.
+
 UI tests that drive whole features (each needs `TEST_RUNNER_TOWER_CHAT=<id>`; with
 `TEST_RUNNER_TOWER_SHOTS=<dir>` they write screenshots there to look at):
 `AttachPanel` (opens the panel, holds a photo and screenshots the peek mid-press, picks three,

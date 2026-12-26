@@ -41,6 +41,8 @@ struct SessionSheet: View {
                     }
                     Text(ChatMeta.planningAbout).font(.ui(14)).foregroundStyle(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)
+                } else if part != .limits, chat.meta.isTopic {
+                    if let from = chat.meta.topicOf { TopicFrom(project: from, size: 14) }
                 } else if part != .limits,
                    let d = store.projects.first(where: { $0.name == chat.meta.project })?.about, !d.isEmpty {
                     Text(d).font(.ui(14)).foregroundStyle(Theme.muted)
@@ -48,7 +50,7 @@ struct SessionSheet: View {
                 }
             }
 
-            if part != .limits, !chat.meta.isPlanning { FolderTrouble(project: chat.meta.project) }
+            if part != .limits, !chat.meta.isPlanning, !chat.meta.isTopic { FolderTrouble(project: chat.meta.project) }
 
             if part != .limits, let tasks = chat.state.background, !tasks.isEmpty {
                 BackgroundTasks(tasks: tasks, chat: chat)
@@ -119,13 +121,13 @@ struct SessionSheet: View {
                     if !chat.meta.project.isEmpty {
                         divider
                         row(tr("Rename", "Переименовать"), icon: "pencil", color: Theme.text,
-                            note: chat.state.busy ? tr("Once \(chat.meta.agent) stops", "Когда \(chat.meta.agent) остановится")
+                            note: chat.meta.isTopic ? tr("Its title in the list", "Название в списке") : chat.state.busy ? tr("Once \(chat.meta.agent) stops", "Когда \(chat.meta.agent) остановится")
                                 : connected ? tr("Only in Hegemon, not the folder", "Только в Hegemon, не саму папку") : tr("Its folder too; the conversation goes on", "Вместе с папкой; разговор продолжится")) {
-                            projectName = chat.meta.project
+                            projectName = chat.meta.isTopic ? chat.meta.name : chat.meta.project
                             renaming = true
                         }
-                        .disabled(chat.state.busy)
-                        .opacity(chat.state.busy ? 0.4 : 1)
+                        .disabled(chat.state.busy && !chat.meta.isTopic)
+                        .opacity(chat.state.busy && !chat.meta.isTopic ? 0.4 : 1)
                         .accessibilityIdentifier("session.rename")
                     }
                 }
@@ -133,7 +135,19 @@ struct SessionSheet: View {
 
                 // Archive hides it under "Archived" at the end of the list (a message brings it
                 // back); Delete moves its folder to the Mac's Trash too (the user asked).
-                if !chat.meta.isPlanning { // that one always stays
+                if chat.meta.isTopic {
+                    Button { confirmDelete = true } label: {
+                        Label(tr("Delete", "Удалить"), systemImage: "trash").font(.ui(14, .medium)).foregroundStyle(Theme.muted)
+                            .frame(maxWidth: .infinity).frame(height: 36).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(chat.state.busy)
+                    .opacity(chat.state.busy ? 0.4 : 1)
+                    .accessibilityIdentifier("session.delete")
+                    .confirmationDialog(TopicRows.deleteTitle(chat.meta.name), isPresented: $confirmDelete, titleVisibility: .visible) {
+                        Button(tr("Delete", "Удалить"), role: .destructive) { act(.delete) }
+                    } message: { Text(TopicRows.deleteNote) }
+                } else if !chat.meta.isPlanning { // that one always stays
                     HStack(spacing: 0) {
                         let pinned = chat.meta.pinned == true
                         Button {
@@ -203,13 +217,13 @@ struct SessionSheet: View {
         .presentationCornerRadius(28)
         .alert(tr("Rename", "Переименовать"), isPresented: $renaming) {
             TextField("name", text: $projectName)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-            Button(tr("Rename", "Переименовать")) { act(.rename(connected ? ProjectName.free(projectName) : ProjectName.slug(projectName))) }
-                .disabled(!(connected ? ProjectName.validFree(projectName) : ProjectName.valid(ProjectName.slug(projectName))))
+                .textInputAutocapitalization(chat.meta.isTopic ? .sentences : .never)
+                .autocorrectionDisabled(!chat.meta.isTopic)
+            Button(tr("Rename", "Переименовать")) { act(.rename(chat.meta.isTopic ? projectName : connected ? ProjectName.free(projectName) : ProjectName.slug(projectName))) }
+                .disabled(chat.meta.isTopic ? projectName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty : !(connected ? ProjectName.validFree(projectName) : ProjectName.valid(ProjectName.slug(projectName))))
             Button(tr("Cancel", "Отмена"), role: .cancel) {}
         } message: {
-            Text(connected ? tr("Only the name in Hegemon changes. The folder keeps its own and stays where it is.", "Поменяется только имя в Hegemon. Папка останется со своим именем и на своём месте.")
+            Text(chat.meta.isTopic ? "" : connected ? tr("Only the name in Hegemon changes. The folder keeps its own and stays where it is.", "Поменяется только имя в Hegemon. Папка останется со своим именем и на своём месте.")
                  : tr("The folder in your projects gets the new name, and \(chat.meta.agent) goes on with the conversation there.",
                     "Папка среди ваших проектов получит новое имя, и \(chat.meta.agent) продолжит разговор там."))
         }

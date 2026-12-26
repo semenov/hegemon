@@ -47,6 +47,9 @@ func callAPI(req rpcRequest) (status int, body any) {
 	if parts[0] == "chats" && len(parts) > 1 && roomRefuses(id, strings.Join(parts[2:], "/")) {
 		return 409, errBody("This is a task's conversation: that's done on the task")
 	}
+	if parts[0] == "chats" && len(parts) > 1 && topicRefuses(id, strings.Join(parts[2:], "/")) {
+		return 409, errBody("A topic has none of that")
+	}
 	switch route {
 	case "GET version":
 		return 200, versionNow()
@@ -112,6 +115,10 @@ func callAPI(req rpcRequest) (status int, body any) {
 		return 200, summaries()
 	case "POST chats":
 		return createChat(req.Body)
+	case "GET topics":
+		return 200, findTopics(u.Query().Get("q"))
+	case "POST topics":
+		return createTopic(req.Body)
 	case "POST chats :id messages":
 		return sendMessage(id, req.Body)
 	case "POST chats :id goon":
@@ -390,7 +397,7 @@ func chatMadeBy(clientID string) (Summary, bool) {
 	if clientID == "" {
 		return Summary{}, false
 	}
-	for _, c := range allChats() {
+	for _, c := range append(allChats(), allTopics()...) {
 		c.mu.Lock()
 		found := c.find("u-"+clientID) != nil
 		s := c.summary()
@@ -402,9 +409,9 @@ func chatMadeBy(clientID string) (Summary, bool) {
 	return Summary{}, false
 }
 
-// startChat makes a chat (its folder is there already) and sends it the first message.
+// startChat makes a chat (its folder is there already) and sends it the first message; before goes above that.
 // Without a model it's the settings', or what can be had (start_model.go); "default" is Claude Code's own, picked by hand.
-func startChat(meta ChatMeta, in messageIn, model string) (int, any) {
+func startChat(meta ChatMeta, in messageIn, model string, before ...*Item) (int, any) {
 	word := ""
 	switch model {
 	case "":
@@ -419,10 +426,14 @@ func startChat(meta ChatMeta, in messageIn, model string) (int, any) {
 	model, meta.Effort = leveled(model, meta.Effort)
 	c := makeChat(meta, model)
 	if word != "" {
-		c.mu.Lock()
-		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: word})
-		c.mu.Unlock()
+		before = append(before, &Item{Kind: "notice", Text: word})
 	}
+	c.mu.Lock()
+	for _, it := range before {
+		it.ID = c.newID("n")
+		c.put(it)
+	}
+	c.mu.Unlock()
 	if status, resp := c.send(in); status != 200 {
 		return status, resp
 	}
@@ -440,6 +451,13 @@ func makeChat(meta ChatMeta, model string) *Chat {
 	meta.ResumedCosts = true
 	if meta.Title == "" {
 		meta.Title = "Picture"
+	}
+	if (&Chat{meta: meta}).isTopic() {
+		c := newChat(meta)
+		chatsMu.Lock()
+		topics[c.meta.ID] = c
+		chatsMu.Unlock()
+		return c
 	}
 	st := getFolder(folderKey(meta.Idea, meta.Project))
 	meta.Pinned, meta.Archived = st.Pinned, st.Archived // the message below unarchives it
@@ -826,6 +844,7 @@ func patchChat(id string, body json.RawMessage) (int, any) {
 		return c.changeModel(model, effort, in.GoOn)
 	}
 	c.emitMeta()
+	c.scheduleSave()
 	return 200, c.summary()
 }
 
@@ -879,7 +898,13 @@ func deleteChat(id string, trash bool) (int, any) {
 		c.proc.stop()
 	}
 	c.letGo()
-	if trash {
+	home := c.savedIn()
+	if c.isTopic() {
+		if err := trashTopic(c.projectDir()); err != nil {
+			c.mu.Unlock()
+			return 500, errBody(err.Error())
+		}
+	} else if trash {
 		if err := removeProject(c.meta.Project, c.projectDir()); err != nil {
 			c.mu.Unlock()
 			return 500, errBody(err.Error())
@@ -901,7 +926,7 @@ func deleteChat(id string, trash bool) (int, any) {
 	c.deleted = true
 	err := c.writeLocked() // the only one is in chats/
 	if err == nil && len(c.pages) > 0 {
-		if err = os.Rename(filepath.Join(chatsDir(), id), filepath.Join(deletedDir(), id)); err == nil {
+		if err = os.Rename(filepath.Join(home, id), filepath.Join(deletedDir(), id)); err == nil {
 			for _, p := range c.pages {
 				p.path = pagePath(deletedDir(), id, p.Page)
 			}
@@ -912,10 +937,11 @@ func deleteChat(id string, trash bool) (int, any) {
 		c.mu.Unlock()
 		return 500, errBody("The chat can't be moved to the deleted ones: " + diskTrouble(err))
 	}
-	c.file.remove(chatsDir(), false)
+	c.file.remove(home, false)
 	c.mu.Unlock()
 	chatsMu.Lock()
 	delete(chats, id)
+	delete(topics, id)
 	chatsMu.Unlock()
 	listChanged()
 	return 200, map[string]bool{"ok": true}
@@ -937,7 +963,9 @@ var (
 func setCommands(project string, cs []Command) {
 	cmdMu.Lock()
 	defer cmdMu.Unlock()
-	commands[project] = cs
+	if !strings.HasPrefix(project, topicMark) {
+		commands[project] = cs
+	}
 	commands["*"] = cs
 }
 
@@ -993,9 +1021,9 @@ const idleFor = 24 * time.Hour
 // reapIdle stops Claude processes nobody used for a while; the next message resumes the chat.
 func reapIdle() {
 	for range time.Tick(time.Minute) {
-		for _, c := range append(allChats(), openRooms()...) {
+		for _, c := range everyChat() {
 			c.mu.Lock()
-			if c.proc != nil && !c.busy() && !c.busyInBackground() && time.Since(c.lastUse) > idleFor {
+			if c.proc != nil && !c.busy() && !c.busyInBackground() && time.Since(c.lastUse) > c.idleAfter(idleFor) {
 				log.Printf("chat %s: idle, stopping claude", c.meta.ID[:8])
 				c.proc.stop()
 				c.proc = nil // a message that comes before it has ended starts another

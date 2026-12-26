@@ -17,6 +17,7 @@ should be predefined, we'll change them for everybody at once, so that one can't
 - **A project lies right in the working folder and has git in its own folder: then its tasks go in parallel**, each that changes files in a copy of the project (a git worktree), always, also with one at a time; the user picks how many, 1 to 3. No git
   there, for whatever reason (repositories deeper in it don't count): one after another, in the folder itself. A restriction on purpose (the user, Dec 25: "the project has to lie on the top level and have git, to be able to work in parallel. That's
   the restriction we have"): the app sees which it is by itself, and no ways around it are built for other layouts. New projects get git at once; old ones without it stay as they are (`docs/projects-list.md`, In copies).
+- Beside the projects there are only **topics** (the user, Dec 26): light chats to ask or talk something over, with a folder nobody has to know of, no git, no tasks, no settings. What needs more becomes a project; a topic never grows into a small one (`docs/topics.md`).
 - Circumstances (no agent, a sign-in that ran out, one project only) the app finds out itself, and shows them only to those who have them.
 - **No setting for taste, no question "what if it's otherwise for somebody", no step at the first launch that one can begin without.** Choose the behavior, put it in the code; it changes for all at once.
   What the settings have, and what's fixed with which value: `docs/projects-list.md`, Settings.
@@ -32,6 +33,7 @@ changing anything in it**, and search `docs/` when something looks odd: it may b
 - `docs/mac-ipad.md`: the Mac app and the iPad (sidebar, header, Return key, screenshots, UI tests there).
 - `docs/chat-ui.md`: the chat's bar and session panel, composer and keyboard, quick replies, attachments, pictures, answers, code, tables, times, scrolling.
 - `docs/projects-list.md`: projects, the chat as the project's manager, messages from scripts (`hegemon send`), New and the old sketches, tasks in copies of the project (which projects, how many at once, the rules, merging over uncommitted changes, old copies), HQ (the chat over all the projects, once Planning), the list and its search, archive, delete, unread, a chat's task list, cancelling a task, moving a task to another chat or a fresh session, the settings.
+- `docs/topics.md`: topics, the chats outside the projects: the switch on the main screen, "Discuss separately", passing on to a project, becoming one, old ones, what their agent is told.
 - `docs/places.md`: projects from other folders, only by `hegemon add` in a terminal (the app connects none): how it's kept, folders macOS guards. A project's path is `dirOf(name)`, not `~/Dev` + name.
 - `docs/tasks-plan.md`: where tasks are going (agreed Dec 23), in four steps, and which are done.
 - `docs/friends-plan.md`: Hegemon for the user's friends (Dec 24): what's decided, the sign-in by email and code, what in the code is still tied to one person or the Mac, Linux, the steps, what the user has to decide.

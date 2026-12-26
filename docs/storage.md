@@ -7,7 +7,7 @@ Support/hegemon` (Linux: `~/.local/state/hegemon`).
 
 Since the pages (below) "the whole" is the chat's end; its old part is in pages.
 
-- `chats/<id>.json` (tasks' conversations: `rooms/`): the whole chat, as every version has read it. `<id>.tail`: a line for each save since, with what changed (items put,
+- `chats/<id>.json` (tasks' conversations: `rooms/`, topics: `topics/`): the whole chat, as every version has read it. `<id>.tail`: a line for each save since, with what changed (items put,
   items deleted, the meta) and a checksum. A line is taken whole or not at all, so a crash or a lost power costs at most the last save.
 - Who changes a chat says nothing: `handOver` compares it with a copy of its items as last saved. **A new field of `Item` goes into `savedItem.same`**; `TestSavedItemSame` fails without it.
 - Under the chat's lock: only the comparison and the changes' JSON. The disk has a lock of its own (`chatFile.io`), and `c.mu` is never taken in it. `writeLocked` waits for the disk, `scheduleSave` doesn't hold the chat meanwhile.

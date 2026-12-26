@@ -644,5 +644,5 @@ func (c *Chat) tellCancel() bool {
 	if c.isPlanning() {
 		from = planningRev
 	}
-	return !c.isRoom() && c.meta.PromptRev >= from && c.meta.PromptRev < cancelRev
+	return c.ofProject() && c.meta.PromptRev >= from && c.meta.PromptRev < cancelRev
 }

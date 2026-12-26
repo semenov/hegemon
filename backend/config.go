@@ -21,7 +21,8 @@ type Config struct {
 	SketchesDir string `json:"sketches_dir,omitempty"`
 	// Folder for the copies of projects that tasks work in, two at once (copies.go).
 	CopiesDir   string `json:"copies_dir,omitempty"`
-	OldIdeasDir string `json:"ideas_dir,omitempty"` // what it was called before Dec 8
+	TopicsDir   string `json:"topics_dir,omitempty"` // for the topics' own folders (topics.go)
+	OldIdeasDir string `json:"ideas_dir,omitempty"`  // what it was called before Dec 8
 	// Relay the phone connects through: Tower's own (relay/ in this repo).
 	Relay string `json:"relay"`
 	// Name shown in the app.

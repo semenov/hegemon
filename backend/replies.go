@@ -35,7 +35,7 @@ The rest of the rules for them stay the same. Don't mention this note.
 // ownRev is the last revision that changed what this kind of chat is told of its own (ownPrompt).
 func (c *Chat) ownRev() int {
 	switch {
-	case c.isRoom(): // its rules come with the task
+	case !c.ofProject(): // a task's rules come with it, a topic's are all its session begins with
 		return 0
 	case c.isPlanning():
 		return 3
@@ -59,7 +59,7 @@ const noSketchesNote = "There are no sketches any more, only projects: each is a
 
 // tellNoSketches: only those that heard of them; if older than placePrompt, they get it whole.
 func (c *Chat) tellNoSketches() bool {
-	return !c.isRoom() && c.meta.PromptRev >= 3 && c.meta.PromptRev < noSketchesRev
+	return c.ofProject() && c.meta.PromptRev >= 3 && c.meta.PromptRev < noSketchesRev
 }
 
 // compactRev took the offer of a new session in a long chat out of placePrompt (autocompact.go).
@@ -73,7 +73,7 @@ func (c *Chat) tellNoFresh() bool {
 	if c.meta.Engine == engineCodex {
 		heard = placeRev
 	}
-	return !c.isRoom() && c.meta.PromptRev >= heard && c.meta.PromptRev < compactRev
+	return c.ofProject() && c.meta.PromptRev >= heard && c.meta.PromptRev < compactRev
 }
 
 // accessRev changed what a chat on Codex may do without asking (cxAccessNote); Claude's have nothing new.
@@ -157,15 +157,15 @@ func (c *Chat) whichAgent(h having) string {
 }
 
 func (c *Chat) tellOpenCode() bool {
-	return !c.isRoom() && !c.isPlanning() && c.meta.PromptRev < openCodeRev && goTaskModel() != ""
+	return c.ofProject() && !c.isPlanning() && c.meta.PromptRev < openCodeRev && goTaskModel() != ""
 }
 
 func (c *Chat) tellAntigravity() bool {
-	return !c.isRoom() && !c.isPlanning() && c.meta.PromptRev < antigravityRev && antigravityModel() != ""
+	return c.ofProject() && !c.isPlanning() && c.meta.PromptRev < antigravityRev && antigravityModel() != ""
 }
 
 func (c *Chat) tellCodex() bool {
-	return !c.isRoom() && !c.isPlanning() && c.meta.PromptRev < codexRev && codexModel() != ""
+	return c.ofProject() && !c.isPlanning() && c.meta.PromptRev < codexRev && codexModel() != ""
 }
 
 // needsNote tells whether the chat's session has recorded an older prompt.

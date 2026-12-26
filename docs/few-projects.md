@@ -26,6 +26,8 @@ Three questions with pictures (`tools/few-drafts`: `start.png` what opens at lau
 - Along with it: a project nobody has talked in is never folded away when there's nothing recent above it; no Tasks card till there's a chat or a task; with no projects the screen begins with
   "Your first project"; no project's name on tasks (`store.among`); beside an empty right side the iPad and the Mac open the only chat.
 
+The switch to topics (`docs/topics.md`) isn't there before the first project; with one it's on the list, behind the chat the app begins in.
+
 Two counts in `Model/FewProjects.swift`: `total` has the archived ones too, so HQ and search don't go when the second is archived; `chat` is of the only one that isn't archived.
 Until the projects have come (`few` is nil, a first launch only) it's taken for few, so that nothing shows and goes. Folders in the projects' folder count as projects: somebody with twenty in `~/Dev` has the usual list.
 

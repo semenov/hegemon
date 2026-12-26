@@ -51,10 +51,10 @@ func (c *Chat) unarchive() {
 }
 
 // trashable is whether a chat's folder may go to the Trash: only a folder of its own, right
-// under the projects' folder or the old sketches', never one of those themselves.
+// under the projects' folder the topics' or the old sketches', never one of those themselves.
 func trashable(dir string) error {
 	dir = filepath.Clean(dir)
-	for _, root := range []string{conf().ProjectsDir, conf().SketchesDir} {
+	for _, root := range []string{conf().ProjectsDir, conf().SketchesDir, topicsRoot()} {
 		if filepath.Dir(dir) == filepath.Clean(root) && filepath.Base(dir) != "." {
 			return nil
 		}

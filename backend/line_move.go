@@ -325,7 +325,7 @@ func (c *Chat) tellLine() bool {
 	if c.isPlanning() {
 		from = planningRev
 	}
-	return !c.isRoom() && c.meta.PromptRev >= from && c.meta.PromptRev < lineRev
+	return c.ofProject() && c.meta.PromptRev >= from && c.meta.PromptRev < lineRev
 }
 
 // ---- for the app ----

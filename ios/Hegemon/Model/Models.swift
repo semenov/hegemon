@@ -541,15 +541,21 @@ struct ChatMeta: Codable, Equatable, Sendable {
     var auto: AutoMode?
     /// The project's own rules for tasks, set in its chat (backend/parallel.go).
     var taskRules: String?
+    /// A topic's: the project of the message it was begun from.
+    var topicOf: String?
 
     enum CodingKeys: String, CodingKey {
-        case id, project, title, created, updated, model, effort, archived, pinned, auto
+        case id, project, title, created, updated, model, effort, archived, pinned, auto, topicOf = "topic_of"
         case sessionCost = "session_cost", sessionTurns = "session_turns", sessionSince = "session_since"
         case modelId = "model_id", costUsd = "cost_usd"
         case contextTokens = "context_tokens", contextWindow = "context_window", taskRules = "task_rules"
     }
 
-    var name: String { ChatMeta.name(project: project) }
+    var name: String { ChatMeta.name(project: project, title: title) }
+    var isTopic: Bool { ChatMeta.isTopic(project) }
+
+    /// A light chat outside the projects (Topics.swift): its project is "topic/…", which no project can be called.
+    static func isTopic(_ project: String) -> Bool { project.hasPrefix("topic/") }
 
     /// The chat over all the projects, in the folder they're in (planning.go on the Mac). Its name, for the time being: the one place in the app.
     static var planning: String { tr("HQ", "Штаб") }
@@ -558,7 +564,9 @@ struct ChatMeta: Codable, Equatable, Sendable {
     static var planningAbout: String { tr("What’s going on and what waits for you, work for any project, a new idea", "Что идёт и что ждёт вас, дело для любого проекта, новая идея") }
     var isPlanning: Bool { project.isEmpty }
 
-    static func name(project: String) -> String { project.isEmpty ? planning : project }
+    static func name(project: String, title: String) -> String {
+        project.isEmpty ? planning : isTopic(project) ? ServerText.message(title) /* "New topic" */ : project
+    }
 
     /// How full the context is, 0…1, once Claude has reported it.
     var contextUsed: Double? {
@@ -595,15 +603,18 @@ struct ChatSummary: Codable, Identifiable, Equatable, Sendable {
     var auto: AutoMode?
     /// The project's own rules for tasks, set in its chat (backend/parallel.go).
     var taskRules: String?
+    /// A topic's: the project of the message it was begun from.
+    var topicOf: String?
 
     enum CodingKeys: String, CodingKey {
-        case id, project, title, updated, model, effort, status, activity, preview, waiting, running, archived, pinned, unread, background, todos, auto
+        case id, project, title, updated, model, effort, status, activity, preview, waiting, running, archived, pinned, unread, background, todos, auto, topicOf = "topic_of"
         case activityRu = "activity_ru", modelId = "model_id", needYou = "need_you"
     }
 
     var busy: Bool { status != "idle" }
     var isPlanning: Bool { project.isEmpty }
-    var name: String { ChatMeta.name(project: project) }
+    var isTopic: Bool { ChatMeta.isTopic(project) }
+    var name: String { ChatMeta.name(project: project, title: title) }
 }
 
 struct Project: Codable, Identifiable, Equatable, Sendable {
@@ -749,8 +760,16 @@ struct ListPush: Decodable { let chats: [ChatSummary]; let limits: Limits?; let 
     let feed: FeedRow?
     /// Changes when a project's folder came, went or was renamed; nil from a server before Dec 26.
     let projects: String?
+    /// The topics (Topics.swift), the latest first, and how many older ones only a search finds; nil from a server before Dec 26.
+    let topics: [ChatSummary]?
+    let olderTopics: Int?
     /// Numbers what the Mac sent, for the changes that follow (`ListChange`); nil from a server before Dec 24.
     let rev: Int?
+
+    enum CodingKeys: String, CodingKey {
+        case chats, limits, balance, codex, go, antigravity, agents, system, models, settings, start, moves, tasks, dictation, feed, projects, topics, rev
+        case olderTopics = "older_topics"
+    }
 }
 
 /// What changed in a list since the Mac last sent it (backend/changes.go): the rows gone, and the new or changed ones with their place.
@@ -779,30 +798,32 @@ struct ListChange: Decodable {
     let rev: Int
     let chats: RowsChange<ChatSummary>?
     let tasks: RowsChange<TaskRow>?
+    let topics: RowsChange<ChatSummary>?
     /// The limits, the settings and so on.
     let rest: Rest
     struct Rest: Decodable {
         let limits: Limits?; let balance: Balance?; let codex: CodexLimits?; let antigravity: CodexLimits?
-        let agents: [AgentInfo]?; let models: String?; let settings: ServerSettings?; let start: StartsOn?; let moves: [Move]?; let dictation: Bool?; let feed: FeedRow?; let projects: String?
+        let agents: [AgentInfo]?; let models: String?; let settings: ServerSettings?; let start: StartsOn?; let moves: [Move]?; let dictation: Bool?; let feed: FeedRow?; let projects: String?; let olderTopics: Int?
         /// Go ended is a null, unlike no word about it.
         let go: CodexLimits??
-        enum Keys: String, CodingKey { case limits, balance, codex, antigravity, agents, models, settings, start, moves, dictation, feed, projects, go }
+        enum Keys: String, CodingKey { case limits, balance, codex, antigravity, agents, models, settings, start, moves, dictation, feed, projects, go, olderTopics = "older_topics" }
         init(from d: Decoder) throws {
             let c = try d.container(keyedBy: Keys.self)
             func get<T: Decodable>(_ k: Keys) throws -> T? { try c.decodeIfPresent(T.self, forKey: k) }
             limits = try get(.limits); balance = try get(.balance); codex = try get(.codex); antigravity = try get(.antigravity)
             agents = try get(.agents); models = try get(.models); settings = try get(.settings); start = try get(.start); moves = try get(.moves)
-            dictation = try get(.dictation); feed = try get(.feed); projects = try get(.projects)
+            dictation = try get(.dictation); feed = try get(.feed); projects = try get(.projects); olderTopics = try get(.olderTopics)
             go = c.contains(.go) ? .some(try get(.go)) : .none
         }
     }
-    private enum Keys: String, CodingKey { case from, rev, chats, tasks }
+    private enum Keys: String, CodingKey { case from, rev, chats, tasks, topics }
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: Keys.self)
         from = try c.decode(Int.self, forKey: .from)
         rev = try c.decode(Int.self, forKey: .rev)
         chats = try c.decodeIfPresent(RowsChange<ChatSummary>.self, forKey: .chats)
         tasks = try c.decodeIfPresent(RowsChange<TaskRow>.self, forKey: .tasks)
+        topics = try c.decodeIfPresent(RowsChange<ChatSummary>.self, forKey: .topics)
         rest = try Rest(from: d)
     }
 }

@@ -14,6 +14,14 @@ final class AppStore {
     private(set) var mac: PairedMac?
     var connection: Connection = .connecting
     var chats: [ChatSummary] = [] { didSet { countProjects() } }
+    /// The topics (Topics.swift), the latest first, without the old ones; nil from a server that has none.
+    var topics: [ChatSummary]?
+    /// How many old ones only a search finds.
+    var olderTopics = 0
+    /// Found by a search and maybe not in `topics`.
+    @ObservationIgnored var foundTopics: [String: ChatSummary] = [:]
+    /// The main screen shows the topics, not the projects: so until the app is closed, it opens on the projects.
+    var showsTopics = false
     /// Every project's tasks (AllTasksView).
     var allTasks: [TaskRow] = []
     /// The last thing that happened in any project; the rest is behind it (FeedView).
@@ -23,10 +31,10 @@ final class AppStore {
     @ObservationIgnored private var taskDaysOf: Date?
     var listLoaded = false { didSet { countProjects() } }
     /// The list as the Mac last sent it: `chats` has what was changed here meanwhile too. Changes go on top of it.
-    @ObservationIgnored private var macList: (rev: Int, chats: [ChatSummary], tasks: [TaskRow])?
+    @ObservationIgnored private var macList: (rev: Int, chats: [ChatSummary], tasks: [TaskRow], topics: [ChatSummary]?)?
     @ObservationIgnored private var listAgain: Task<Void, Never>?
     #if DEBUG
-    @ObservationIgnored private var checking: (chats: [ChatSummary], tasks: [TaskRow])?
+    @ObservationIgnored private var checking: (chats: [ChatSummary], tasks: [TaskRow], topics: [ChatSummary]?)?
     #endif
     var limits: Limits?
     var balance: Balance?
@@ -93,7 +101,7 @@ final class AppStore {
 
     /// The same of the computer on the screen, from its list.
     var own: Attention {
-        let live = chats.filter { $0.archived != true }
+        let live = chats.filter { $0.archived != true } + (topics ?? [])
         return Attention(waiting: live.filter { $0.waiting == true }.count + allTasks.filter { $0.todo.status == .needsYou }.count,
                          unread: live.filter { $0.unread == true && $0.waiting != true }.count,
                          working: live.filter { $0.status != "idle" && $0.waiting != true }.count)
@@ -341,8 +349,8 @@ final class AppStore {
         }
         let m = ChatModel(id: id, store: self)
         m.borrowed = borrowed
-        if let s = chats.first(where: { $0.id == id }) {
-            m.meta = ChatMeta(id: id, project: s.project, title: s.title, model: s.model, effort: s.effort, modelId: s.modelId, auto: s.auto)
+        if let s = row(id) {
+            m.meta = ChatMeta(id: id, project: s.project, title: s.title, model: s.model, effort: s.effort, modelId: s.modelId, auto: s.auto, topicOf: s.topicOf)
         }
         open[id] = WeakChat(model: m)
         askWhole(id)
@@ -433,6 +441,7 @@ final class AppStore {
     func markRead(_ id: String) {
         guard active, let m = open[id]?.model, !m.borrowed else { return }
         if let i = chats.firstIndex(where: { $0.id == id }), chats[i].unread == true { chats[i].unread = false }
+        if let i = topics?.firstIndex(where: { $0.id == id }), topics?[i].unread == true { topics?[i].unread = false }
         Task { try? await call("POST", "/api/chats/\(id)/read") }
     }
 
@@ -454,11 +463,28 @@ final class AppStore {
         return s.id
     }
 
+    /// Begins a topic with its first message.
+    func createTopic(_ body: [String: Any], timeout: TimeInterval) async throws -> ChatSummary {
+        let s = try Coding.decoder.decode(ChatSummary.self, from: try await call("POST", "/api/topics", body: body, timeout: timeout))
+        if topics?.contains(where: { $0.id == s.id }) == false { topics?.insert(s, at: 0) }
+        return s
+    }
+
+    /// All the topics it finds, the old ones too, by their titles and what was said in them.
+    func findTopics(_ q: String) async throws -> [ChatSummary] {
+        let data = try await call("GET", "/api/topics?q=" + (q.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""))
+        let found = try Coding.decoder.decode([ChatSummary].self, from: data)
+        for t in found { foundTopics[t.id] = t }
+        return found
+    }
+
     /// Deletes the chat, and moves its folder to the Mac's Trash (archive.go); nil, or what went wrong.
     func delete(_ id: String) async -> String? {
         do {
             _ = try await call("DELETE", "/api/chats/\(id)?trash=1", timeout: 60)
             chats.removeAll { $0.id == id }
+            topics?.removeAll { $0.id == id }
+            foundTopics[id] = nil
             Haptics.done()
             return nil
         } catch {
@@ -631,6 +657,7 @@ final class AppStore {
         mac = m
         projectsLoaded = false
         chats = []
+        (topics, olderTopics, foundTopics, showsTopics) = (nil, 0, [:], false)
         macList = nil
         taskDays = nil
         latest = nil
@@ -683,11 +710,12 @@ final class AppStore {
             #if DEBUG
             if let was = checking { // -demoCheckList: what came as changes against the whole
                 checking = nil
-                Log.add("list check: \(was.chats == l.chats && was.tasks == (l.tasks ?? []) ? "same" : "APART"), \(l.chats.count) chats, \(l.tasks?.count ?? 0) tasks")
+                Log.add("list check: \(was.chats == l.chats && was.tasks == (l.tasks ?? []) && was.topics == l.topics ? "same" : "APART"), \(l.chats.count) chats, \(l.tasks?.count ?? 0) tasks")
             }
             #endif
-            macList = (l.rev ?? 0, l.chats, l.tasks ?? [])
+            macList = (l.rev ?? 0, l.chats, l.tasks ?? [], l.topics)
             show(chats: l.chats, tasks: l.tasks ?? [])
+            show(topics: l.topics, older: l.olderTopics)
             show(limits: l.limits, balance: l.balance, codex: l.codex, antigravity: l.antigravity, models: l.models)
             if let s = l.system { Computer.shared.learn(s, of: mac) }
             if l.agents != agents { withAnimation(listLoaded ? .snappy : nil) { agents = l.agents } }
@@ -705,22 +733,24 @@ final class AppStore {
             if let l, let m = macList, l.from < m.rev { return }
             guard let l, let m = macList, l.from == m.rev,
                   let cs = l.chats.map({ $0.applied(to: m.chats) }) ?? m.chats,
-                  let ts = l.tasks.map({ $0.applied(to: m.tasks) }) ?? m.tasks else {
+                  let ts = l.tasks.map({ $0.applied(to: m.tasks) }) ?? m.tasks,
+                  let tops = l.topics.map({ $0.applied(to: m.topics ?? []) }) ?? .some(m.topics ?? []) else {
                 Log.add("list: a change doesn't fit; asking for all of it")
                 askList()
                 return
             }
-            macList = (l.rev, cs, ts)
+            macList = (l.rev, cs, ts, m.topics == nil ? nil : tops)
             #if DEBUG
             if UserDefaults.standard.bool(forKey: "demoCheckList") {
                 Log.add("list: \(l.chats?.set?.count ?? 0) chats and \(l.tasks?.set?.count ?? 0) tasks changed, \(data.count) bytes")
                 Task {
                     try? await Task.sleep(for: .seconds(1.5)) // nothing newer by then
-                    if macList?.rev == l.rev { checking = (cs, ts); askList() }
+                    if macList?.rev == l.rev { checking = (cs, ts, m.topics == nil ? nil : tops); askList() }
                 }
             }
             #endif
             show(chats: cs, tasks: ts)
+            show(topics: macList?.topics, older: l.rest.olderTopics ?? olderTopics)
             let r = l.rest
             show(limits: r.limits, balance: r.balance, codex: r.codex, antigravity: r.antigravity, models: r.models)
             if let a = r.agents, a != agents { withAnimation(.snappy) { agents = a } }
@@ -768,6 +798,11 @@ final class AppStore {
             withAnimation(.snappy) { chats = cs; allTasks = tasks }
         }
         if reload { Task { await loadProjects() } }
+    }
+
+    private func show(topics ts: [ChatSummary]?, older: Int?) {
+        if ts != topics || older ?? 0 != olderTopics { withAnimation(listLoaded ? .snappy : nil) { topics = ts; olderTopics = older ?? 0 } }
+        learnTopics()
     }
 
     private func show(limits l: Limits?, balance b: Balance?, codex: CodexLimits?, antigravity: CodexLimits?, models m: String?) {
@@ -1551,6 +1586,7 @@ final class ChatModel: Identifiable {
 
     /// Renames the chat's folder (~/Dev/<name>); Claude's session moves along.
     func rename(to name: String) async -> String? {
+        if meta.isTopic { return await store?.retitle(id, name) }
         do {
             _ = try await store?.call("POST", "/api/chats/\(id)/rename", body: ["name": name])
             Haptics.done()

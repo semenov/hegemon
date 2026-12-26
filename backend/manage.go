@@ -53,7 +53,7 @@ func (c *Chat) tellManage() bool {
 	if c.isPlanning() {
 		from = planningRev
 	}
-	return !c.isRoom() && c.meta.PromptRev >= from && c.meta.PromptRev < manageRev
+	return c.ofProject() && c.meta.PromptRev >= from && c.meta.PromptRev < manageRev
 }
 
 // ---- stopping a task ----

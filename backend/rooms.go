@@ -170,6 +170,12 @@ func roomRefuses(id, what string) bool {
 	return r != nil && r.isRoom() && !slices.Contains(roomRoutes, what)
 }
 
+// topicRefuses: what a topic has none of, or does another way.
+func topicRefuses(id, what string) bool {
+	c := getChat(id)
+	return c != nil && c.isTopic() && !slices.Contains(topicRoutes, what)
+}
+
 // sayInRoom: the user writes in a task's conversation: into the work under way, or as an answer that
 // takes it up again.
 func sayInRoom(r *Chat, in messageIn) (int, any) {
@@ -339,7 +345,7 @@ const severalAtOnce = `Up to %d of them go at once here, and are merged one at a
 // they're done in sessions of their own, and Claude in the chat hears of them only here. "" for
 // nothing to say. Caller holds c.mu.
 func (c *Chat) tasksNote() (note, text string) {
-	if c.isRoom() || c.isPlanning() {
+	if !c.ofProject() || c.isPlanning() {
 		return "", c.meta.TasksTold
 	}
 	list := c.tasksText(5)

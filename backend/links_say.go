@@ -681,7 +681,7 @@ const linksNote = `Work you move to another project with hegemon handoff now rep
 const agreedPrompt = `A task can have work done in other projects by itself: it asks for a task there, waits, and goes on. So what the user wants finished (say, a site put online, for which two other projects have to change something) is one task here, whole, up to the end, not one for each step and not "the rest later". If it plainly takes their yes on the way (publishing, changing what others use), ask for all of that once, before you add the task, in one question, and give their answer along: hegemon task add --agreed "<exactly what they agreed to>". If what they asked for says it already ("put it online"), that's their yes to that: write it there. Never more than they said; paying is asked about each time.`
 
 func (c *Chat) tellLinks() bool {
-	return !c.isRoom() && !c.isPlanning() && c.meta.PromptRev < linksRev
+	return c.ofProject() && !c.isPlanning() && c.meta.PromptRev < linksRev
 }
 
 // linksNews is what's new since the prompt the chat knows. Caller holds c.mu.

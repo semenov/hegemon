@@ -84,6 +84,8 @@ func main() {
 		err = askServer(r)
 	case "handoff":
 		err = cmdHandoff(os.Args[2:])
+	case "topic":
+		err = cmdTopic(os.Args[2:])
 	case "task":
 		err = cmdTask(os.Args[2:])
 	case "send":
@@ -186,6 +188,7 @@ func serve() {
 	handleSignals()
 	go func() {
 		goOnAfterRestart()
+		finishBecoming()
 		resumeTalks()
 		resumeAnswering()
 	}()

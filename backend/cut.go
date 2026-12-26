@@ -168,7 +168,7 @@ func (k *Cut) switchNote(task bool) string {
 
 // goOnAfterRestart takes up what the last server's stop cut off, once at the start.
 func goOnAfterRestart() {
-	list := allChats()
+	list := append(allChats(), allTopics()...)
 	for _, c := range list {
 		c.mu.Lock()
 		var ids []string
@@ -296,7 +296,7 @@ func (c *Chat) commandRuns() bool {
 // commands, and with no answer being written to the user.
 func lullNow() (idle, lull bool) {
 	idle, lull = true, true
-	for _, c := range append(allChats(), openRooms()...) {
+	for _, c := range everyChat() {
 		c.mu.Lock()
 		if c.busy() || len(c.queued) > 0 {
 			idle = false

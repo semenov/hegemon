@@ -404,7 +404,7 @@ const sendRev = 24
 const sendPrompt = "Programs and scripts outside of the chats (cron, launchd, systemd, a watcher, a build) can write to a project's chat, or give it a task: `echo \"The backup failed\" | hegemon send <project> --from \"Nightly backup\"`; `hegemon send --help` tells the rest. When the user wants a script of theirs to report here, have it do that. It isn't for you: from a chat it's refused."
 
 func (c *Chat) tellSend() bool {
-	return !c.isRoom() && !c.isPlanning() && c.meta.PromptRev >= managerRev && c.meta.PromptRev < sendRev
+	return c.ofProject() && !c.isPlanning() && c.meta.PromptRev >= managerRev && c.meta.PromptRev < sendRev
 }
 
 // ---- the command's side ----

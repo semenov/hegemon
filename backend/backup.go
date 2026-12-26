@@ -39,8 +39,8 @@ const (
 
 // backedUp is what goes in, of the state folder.
 var backedUp = []string{"identity.json", "devices.json", "account.json", "settings.json", "folders.json", "places.json", "tasks/*.json", "links/*.json", "todos/*.json",
-	"chats/*.json", "chats/*.tail", "chats/deleted/*.json", "chats/deleted/*.tail", "rooms/*.json", "rooms/*.tail",
-	"chats/*/*.page", "chats/deleted/*/*.page", "rooms/*/*.page"} // last: what leaves a .json meanwhile is in one of these
+	"chats/*.json", "chats/*.tail", "chats/deleted/*.json", "chats/deleted/*.tail", "rooms/*.json", "rooms/*.tail", "topics/*.json", "topics/*.tail",
+	"chats/*/*.page", "chats/deleted/*/*.page", "rooms/*/*.page", "topics/*/*.page"} // last: what leaves a .json meanwhile is in one of these
 
 // packedAs is a file's name in the copy. A page is packed already.
 func packedAs(rel string) string {
@@ -305,7 +305,7 @@ func dailyBackup(now time.Time) error {
 
 // backupNow is a copy from the server at work.
 func backupNow(name string) (backup, error) {
-	for _, c := range append(allChats(), openRooms()...) {
+	for _, c := range everyChat() {
 		if err := c.foldTail(); err != nil {
 			log.Printf("copying: %v", err) // its tail goes along
 		}
@@ -451,13 +451,13 @@ func (b backup) pick(what string) ([]string, error) {
 	case "tasks": // with their conversations
 		want = []string{"tasks/*.json", "links/*.json", "todos/*.json", "rooms/*.json", "rooms/*.tail", "rooms/*/*.page"}
 	case "chats":
-		want = []string{"chats/*.json", "chats/*.tail", "chats/*/*.page", "folders.json", "places.json"}
+		want = []string{"chats/*.json", "chats/*.tail", "chats/*/*.page", "topics/*.json", "topics/*.tail", "topics/*/*.page", "folders.json", "places.json"}
 	default:
 		if len(what) < 4 || safeName(what) != what {
 			return nil, errors.New(backupUsage)
 		}
-		want = []string{"chats/" + what + "*", "rooms/" + what + "*", "chats/deleted/" + what + "*",
-			"chats/" + what + "*/*.page", "rooms/" + what + "*/*.page", "chats/deleted/" + what + "*/*.page"}
+		want = []string{"chats/" + what + "*", "rooms/" + what + "*", "topics/" + what + "*", "chats/deleted/" + what + "*",
+			"chats/" + what + "*/*.page", "rooms/" + what + "*/*.page", "topics/" + what + "*/*.page", "chats/deleted/" + what + "*/*.page"}
 	}
 	var out []string
 	for f := range b.Files {

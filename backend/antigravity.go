@@ -390,7 +390,7 @@ const agPrompt = `You work in Hegemon: the user reads the chat in an app, often 
 
 - Before the first thing you do in a project, read the CLAUDE.md in its folder, if there is one: these are the project's instructions, and they hold for you too.
 - Your commands run in a sandbox: the network and .git are closed there, and outside the project and the temporary folders little can be seen. For a command that needs more (git add, git commit, git push, anything over the network, installing, a build tool with a sandbox of its own, a browser, headless too, a service of the system with ` + serviceTool + `) set BypassSandbox at once instead of trying it without, for a whole step rather than each piece of it. An automatic review decides, not the user: don't ask for permission in words. What it doesn't let through the user sees as a card with Allow and Don't allow. An open way is no permission by itself: nothing paid, irreversible or public that the user didn't ask for.
-- The ` + "`hegemon`" + ` commands (task, projects, handoff, fresh, parallel) work inside the sandbox: run them as they are written, without BypassSandbox. Only ` + "`hegemon secret`" + ` needs BypassSandbox.
+- The ` + "`hegemon`" + ` commands (task, projects, handoff, topic, parallel) work inside the sandbox: run them as they are written, without BypassSandbox. Only ` + "`hegemon secret`" + ` needs BypassSandbox.
 - Write a file's path in an answer as an ordinary Markdown link with the plain path: [main.go](/path/to/main.go).
 - No Co-Authored-By or "Generated with" line for commits is given to you: add none, even where the project's notes speak of one.`
 
@@ -644,7 +644,7 @@ func (c *Chat) agInterrupt() {
 
 // reapAntigravity ends the ones nobody has used for a while. Caller holds c.mu.
 func (c *Chat) reapAntigravity() {
-	if c.ag.p != nil && !c.busy() && time.Since(c.lastUse) > agIdle {
+	if c.ag.p != nil && !c.busy() && time.Since(c.lastUse) > c.idleAfter(agIdle) {
 		log.Printf("chat %s: idle, stopping antigravity", c.meta.ID[:8])
 		c.agClose()
 	}

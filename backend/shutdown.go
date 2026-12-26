@@ -91,7 +91,7 @@ func shutdown(why string) {
 	log.Printf("stopping (%s): saving chats", why)
 	var procs []*claudeProc
 	var ags []*agProc
-	for _, c := range append(allChats(), openRooms()...) {
+	for _, c := range everyChat() {
 		c.mu.Lock()
 		if c.saveTimer != nil {
 			c.saveTimer.Stop()

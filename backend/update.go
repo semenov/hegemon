@@ -98,7 +98,7 @@ func atWork() []work {
 		add(false, "an agent is being installed or signed in to")
 	}
 	idle := map[string]bool{} // tasks' conversations where nothing goes on
-	for _, c := range append(openRooms(), allChats()...) {
+	for _, c := range append(openRooms(), append(allTopics(), allChats()...)...) {
 		c.mu.Lock()
 		name := "the chat of " + c.name()
 		if c.isRoom() {
@@ -137,7 +137,7 @@ func losing() string {
 	if dictating() {
 		return "a dictation"
 	}
-	for _, c := range append(openRooms(), allChats()...) {
+	for _, c := range append(openRooms(), append(allTopics(), allChats()...)...) {
 		c.mu.Lock()
 		fails, name := c.saveFails != nil, c.name()
 		c.mu.Unlock()
@@ -406,7 +406,7 @@ func newUpdater() (*updater, error) {
 // ---- trying it ----
 
 // trialFiles is what the new version is tried on, of the state folder. No keys, no secrets.
-var trialFiles = []string{"chats", "rooms", "tasks", "folders.json", "places.json", "settings.json", "limits.json", "models.json", "codex-models.json", "codex-limits.json", "antigravity-models.json", "antigravity-limits.json", "descriptions.json"}
+var trialFiles = []string{"chats", "rooms", "topics", "tasks", "folders.json", "places.json", "settings.json", "limits.json", "models.json", "codex-models.json", "codex-limits.json", "antigravity-models.json", "antigravity-limits.json", "descriptions.json"}
 
 var trialOK = regexp.MustCompile(`(?m)^trial ok: (\d+) chats$`)
 
@@ -438,7 +438,7 @@ func tryNew(path string) error {
 		}
 	}
 	cf := conf()
-	cf.ProjectsDir, cf.SketchesDir, cf.CopiesDir = filepath.Join(dir, "projects"), filepath.Join(dir, "sketches"), filepath.Join(dir, "copies")
+	cf.ProjectsDir, cf.SketchesDir, cf.CopiesDir, cf.TopicsDir = filepath.Join(dir, "projects"), filepath.Join(dir, "sketches"), filepath.Join(dir, "copies"), filepath.Join(dir, "topics")
 	data, _ := json.Marshal(cf)
 	if err := os.WriteFile(filepath.Join(dir, "config.json"), data, 0o600); err != nil {
 		return err
@@ -487,12 +487,12 @@ func cmdTrial() error {
 		delete(rooms, id) // one at a time in memory
 		chatsMu.Unlock()
 	}
-	for _, c := range allChats() {
+	for _, c := range append(allChats(), allTopics()...) {
 		if err := tryChat(c); err != nil {
 			return err
 		}
 	}
-	for _, path := range []string{"/api/chats", "/api/tasks", "/api/tasks/days", "/api/tasks/history", "/api/tasks/feed", "/api/projects"} {
+	for _, path := range []string{"/api/chats", "/api/topics", "/api/tasks", "/api/tasks/days", "/api/tasks/history", "/api/tasks/feed", "/api/projects"} {
 		if status, resp := callAPI(rpcRequest{Method: "GET", Path: path}); status != 200 {
 			return fmt.Errorf("%s: %d %v", path, status, resp)
 		}

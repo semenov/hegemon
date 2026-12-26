@@ -46,6 +46,9 @@ The user picked another folder for new projects: it was %s, now it's %s, and thi
 	if inFolder(from, conf().SketchesDir) {
 		who = "There are no sketches in Hegemon any more: this one is an ordinary project now, and what the CLAUDE.md above the sketches said no longer holds. This chat's folder moved"
 	}
+	if inFolder(from, topicsRoot()) {
+		who = grownWord
+	}
 	if fi, err := os.Lstat(from); err == nil && fi.Mode()&os.ModeSymlink != 0 {
 		gone = "At the old path there's only a link to the new one, for what launchd runs from there (look for the job that names it): don't remove it while something uses it. Paths"
 	}
@@ -60,7 +63,7 @@ func nowAt(path string) string {
 	if _, err := os.Stat(path); err == nil {
 		return path
 	}
-	for _, c := range allChats() {
+	for _, c := range append(allChats(), allTopics()...) {
 		c.mu.Lock()
 		was, dir := slices.Clone(c.meta.Was), c.mainDir()
 		c.mu.Unlock()

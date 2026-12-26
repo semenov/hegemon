@@ -30,11 +30,11 @@ const answerRev = 20
 const answerNote = "From now on hegemon task answer, too, takes along what's attached to the user's last message, by itself: pictures, files and secrets. In the text only say what they are for."
 
 func (c *Chat) tellAnswers() bool {
-	return !c.isRoom() && !c.isPlanning() && c.meta.PromptRev >= editRev && c.meta.PromptRev < answerRev
+	return c.ofProject() && !c.isPlanning() && c.meta.PromptRev >= editRev && c.meta.PromptRev < answerRev
 }
 
 func (c *Chat) tellEdits() bool {
-	return !c.isRoom() && !c.isPlanning() && c.meta.PromptRev < editRev
+	return c.ofProject() && !c.isPlanning() && c.meta.PromptRev < editRev
 }
 
 // taskNotes is what's new in the rules on tasks since those the chat has. Caller holds c.mu.

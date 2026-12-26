@@ -49,6 +49,7 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 | Work for another project: offered, moved | yes | new | new | new |
 | Moved work reports back to the chat it came from (18) | yes | yes | yes | yes |
 | A long chat compacts itself between answers; what was agreed, the open question, a message sent meanwhile (15) | yes | yes | yes | yes |
+| A topic, outside the projects: from a message, reads a project and changes nothing, goes on after its agent was stopped, passes on, becomes a project (39) | yes | yes | yes | yes |
 | HQ (was Planning): knows what it's for, starts a project | yes | new | new | yes |
 | HQ: how all projects stand, one matter in two projects and one word when both are done, an answer to a waiting task (27) | yes | yes | yes | yes |
 | Language, quick replies, work as tasks, other project (fixed, no settings since Dec 25) | yes | yes | yes | yes |
@@ -160,6 +161,8 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
     as they were, on Haiku, GPT-6 Luna, DeepSeek V4.1 Flash and Gemini Helium; and `hegemon use` worked in their own shells.
 38. hgm-mdf8nd, Dec 26: `docs/projects-list.md`, "The manager keeps the order". Probe `tasks`, on Haiku, GPT-6 Luna, DeepSeek V4.1 Flash on Go and Gemini Helium: "it's urgent" about a task at the end of the list, then a new one "right after it". All four put both in their places, with why.
     Two goes before that changed the words: at "urgent" Luna stopped the task at work and three offered to, so the text says it isn't a reason to; DeepSeek took `add --after` for the place, so that's refused with `--why`. Haiku may still end with a question of its own.
+39. hgm-e2vpkh, Dec 26: `docs/topics.md`. Probe `topic`, once each, on Haiku, GPT-6 Luna, DeepSeek V4.1 Flash on Go and Gemini Helium: all seven things on all four, the topic's own folder and the project's code readable in Codex's and Antigravity's sandboxes too.
+    Codex's first go hung for a reason of the probe's: a message in the same instant as its thread was let go.
 
 Besides: **Google keeps Antigravity's conversations** (`docs/engines.md`), and since HQ and moving work are on for it too, `hegemon projects` there tells Google the names and descriptions of the user's projects, and `hegemon task list` in HQ the titles and reports of their tasks.
 

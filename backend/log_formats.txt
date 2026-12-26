@@ -243,6 +243,13 @@ the log had grown to %d MB: what was before is in %s
 the log: %v
 the settings file: %v
 today's copy of the chats couldn't be made, trying again in an hour: %v
+topic %s can't be read, and stays where it is: %v
+topic %s is a project's chat by now
+topic %s is now the project %s, in %s
+topic %s: %v
+topic %s: no project %s: %v
+topic %s: no title: %v
+topic %s: passed on to %s
 traffic, last hour: %s
 update: %s didn't start the new version; registering it again
 update: %v

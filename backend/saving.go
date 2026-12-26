@@ -661,7 +661,7 @@ func readChat(path string) (*savedChat, error) {
 
 // foldTails puts what a crash left in the tails into the chats, at the start: the .json is whole again for any version.
 func foldTails() {
-	for _, dir := range []string{chatsDir(), roomsDir()} {
+	for _, dir := range []string{chatsDir(), roomsDir(), topicsDir()} {
 		tails, _ := filepath.Glob(filepath.Join(dir, "*.tail"))
 		for _, t := range tails {
 			id := strings.TrimSuffix(filepath.Base(t), ".tail")

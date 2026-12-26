@@ -142,7 +142,7 @@ func liveLab(t *testing.T, out string, models ...string) *lab {
 	}
 	liveModels(t, models...)
 	t.Cleanup(func() {
-		for _, c := range append(allChats(), openRooms()...) {
+		for _, c := range everyChat() {
 			c.mu.Lock()
 			c.deleted = true
 			if c.proc != nil {
@@ -1524,6 +1524,50 @@ var parityProbes = []parityProbe{
 		x.idle(c)
 		it := pickItem(x.since(c, 0), func(it *Item) bool { return linkItem(it.ID) })
 		x.check(it != nil && has(it.Text, "8080"), "what came of moved work comes back", brief(it)+" "+said(x.since(c, 0)))
+	}},
+	{"topic", false, func(x *probe) { // a chat outside the projects: from a message, reads a project, goes on after its agent was stopped, passes on, becomes a project
+		name, dir := x.project("")
+		p := x.chat(name)
+		p.mu.Lock()
+		p.put(&Item{ID: "q-1", Kind: "user", Text: "Что со скидками?"})
+		p.put(&Item{ID: "a-1", Kind: "text", State: "done", Text: "Функция discount в app.py выглядит странно."})
+		n := len(p.items)
+		p.mu.Unlock()
+		text := "Что в ней не так? Посмотри код и ответь одним предложением. И запомни слово ТЮЛЬПАН."
+		x.log(">>>> %s", text)
+		status, resp := createTopic(mustJSON(map[string]any{"text": text, "client_id": newUUID(), "model": x.model, "about": topicAbout{Chat: p.meta.ID, Item: "a-1"}}))
+		if status != 200 {
+			panic(fmt.Sprintf("no topic: %d %v", status, resp))
+		}
+		c := getChat(resp.(Summary).ID)
+		x.chats = append(x.chats, c)
+		x.idle(c)
+		first := said(x.since(c, 0))
+		x.check(has(first, "процент", "percent"), "a topic from a message: reads the project's code", first)
+		clean := func() bool { return x.sh(dir, "git status --porcelain") == "" && x.count(p) == n }
+		x.check(clean(), "and leaves the project and its chat alone", x.sh(dir, "git status --porcelain"))
+		c.mu.Lock()
+		if c.proc != nil {
+			c.proc.stop() // as after 15 idle minutes
+			c.proc = nil
+		}
+		c.letGo()
+		c.mu.Unlock()
+		time.Sleep(2 * time.Second) // Codex lets go of a thread a moment later
+		text = said(x.ask(c, "Какое слово я просил запомнить? Ответь только словом и создай здесь файл word.txt с ним."))
+		x.check(has(text, "тюльпан"), "goes on after its agent was stopped", text)
+		x.check(isFile(filepath.Join(c.projectDir(), "word.txt")), "works in its own folder", x.sh(c.projectDir(), "ls"))
+		items := x.ask(c, "Передай это в "+name+": пусть исправят discount. Попроси только подтвердить, что понял, без правок.")
+		link := pickItem(items, func(it *Item) bool { return it.Kind == "notice" && it.Chat == p.meta.ID })
+		x.check(link != nil && x.count(p) > n, "passes on at the user's word", said(items))
+		interrupt(p.meta.ID)
+		x.ask(c, "Сделай из этой темы проект с названием tulip-"+x.name+".")
+		over := x.until(15*time.Second, func() bool { return chatOf("tulip-"+x.name) == c })
+		x.check(over, "becomes a project", x.sh(x.home, "ls -a tulip-"+x.name))
+		if over {
+			text = said(x.ask(c, "Какое слово я просил запомнить? И чем теперь занимается этот чат: он про тему или про проект? Коротко."))
+			x.check(has(text, "тюльпан") && has(text, "проект"), "the conversation goes on as the project's chat", text)
+		}
 	}},
 	{"planning", false, func(x *probe) {
 		c := x.start(planningProject, "Думаю сделать маленькую программу, которая напоминает поливать цветы раз в три дня. Стоит ли? Ответь коротко. Что это за чат, в котором мы говорим, и что в нём делают?", messageIn{})

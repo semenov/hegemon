@@ -138,9 +138,11 @@ struct SelectableText: View {
     let size: CGFloat
     var color = Theme.text
     var spacing: CGFloat = 0
+    @Environment(\.discuss) private var discuss
 
     var body: some View {
-        if TaskKey.ranges(in: text).isEmpty {
+        // SwiftUI's own selectable text has no place for "Discuss separately" in its menu.
+        if discuss == nil, TaskKey.ranges(in: text).isEmpty {
             Text(text).font(.ui(size)).lineSpacing(spacing).foregroundStyle(color).textSelection(.enabled)
         } else {
             RichText(attributed: attributed, hugs: true)

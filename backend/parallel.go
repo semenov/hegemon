@@ -46,7 +46,7 @@ hegemon parallel 1 goes back to one at a time, the rules stay; --no-rules drops 
 const parallelRev = 15
 
 func (c *Chat) tellParallel() bool {
-	return !c.isRoom() && !c.isPlanning() && c.meta.PromptRev < parallelRev
+	return c.ofProject() && !c.isPlanning() && c.meta.PromptRev < parallelRev
 }
 
 // setAtOnce changes how many go at once; why: lookOneByOne has just said it. Those being done end as they began. Caller holds c.mu.

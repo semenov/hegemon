@@ -72,6 +72,11 @@ struct ChatView: View {
         withTransaction(t) { position.scrollTo(y: y) }
     }
 
+    /// A topic has no tasks.
+    private var tasksLine: TasksLine? {
+        chat.meta.isTopic ? nil : TasksLine(todos: chat.countedTodos) { hideKeyboard(); tasks = TaskOver(chat: chat) }
+    }
+
     var body: some View {
         #if DEBUG
         let _ = Frames.note("chat")
@@ -272,7 +277,7 @@ struct ChatView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             Group {
                 if let store = chat.store, !chat.state.busy, chat.loaded, store.cannotWork(chat.meta.engine) || connecting == chat.meta.engine && store.agent(chat.meta.engine).state != .ready {
-                    NoAgentCard(engine: chat.meta.engine, resumes: chat.brokeOffSignedOut, tasksLine: TasksLine(todos: chat.countedTodos) { hideKeyboard(); tasks = TaskOver(chat: chat) },
+                    NoAgentCard(engine: chat.meta.engine, resumes: chat.brokeOffSignedOut, tasksLine: tasksLine,
                                 others: ContinueOn(moves: store.moves(from: chat.meta.engine), from: chat.side, lines: chat.switchLines) { chat.setModel(ModelPick($0.model)) },
                                 connecting: $connecting, picking: $picking)
                 } else {
@@ -282,7 +287,7 @@ struct ChatView: View {
                         chat.send(text, images: images, files: files, secrets: secrets)
                     }, onStop: chat.interrupt,
                     covered: tasks != nil,
-                    tasksLine: TasksLine(todos: chat.countedTodos) { hideKeyboard(); tasks = TaskOver(chat: chat) },
+                    tasksLine: tasksLine,
                     model: ComposerModel(pick: chat.pick, label: Models.label((chat.meta.model, chat.meta.modelId), list: store.models)) { chat.setModel($0) })
                 }
             }

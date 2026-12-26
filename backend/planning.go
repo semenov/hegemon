@@ -74,11 +74,14 @@ func (c *Chat) tellPlanning() bool {
 	if c.meta.Engine == engineCodex {
 		heard = placeRev
 	}
-	return !c.isRoom() && c.isPlanning() && c.meta.PromptRev >= heard && c.meta.PromptRev < planningRev
+	return c.ofProject() && c.isPlanning() && c.meta.PromptRev >= heard && c.meta.PromptRev < planningRev
 }
 
 // placePrompt tells Claude what the chat is for. Caller holds c.mu.
 func (c *Chat) placePrompt() string {
+	if c.isTopic() {
+		return c.topicRules()
+	}
 	if c.isPlanning() {
 		return planningPrompt
 	}

@@ -5,6 +5,7 @@
   offered on Dec 8 (tasks in worktrees, merged back) and declined by the user for now, too many
   assumptions: a project may have several git repositories, or none.
 - **There are only projects** (the user, Dec 24: "I don't like that sketches and projects behave differently... it's a complication").
+  Topics (Dec 26, `docs/topics.md`) aren't projects at all, and aren't in this list.
   New starts one from its first message, no name asked (`backend/names.go`, `startNamed`): the folder in ~/Dev is named by DeepSeek
   Flash (~1 s; 1-3 English words, `mac-cpu-usage`; the user asked, Dec 11), a taken name gets -2; with no text, no connection or
   no answer in 6 s an adjective and an animal, purple-unicorn. **Our server asks the model** (hgm-ea3jg2, below). The first message

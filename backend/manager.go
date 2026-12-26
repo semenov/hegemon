@@ -95,7 +95,7 @@ func newsItem(itemID string) bool { return strings.HasPrefix(itemID, "u-"+newsPr
 
 // tell notes what happened to a task, for the chat's agent. Caller holds c.mu.
 func (c *Chat) tell(what string, t Todo, text string) {
-	if c.isRoom() || c.isPlanning() || c.deleted {
+	if !c.ofProject() || c.isPlanning() || c.deleted {
 		return
 	}
 	n := TaskNews{At: time.Now().UnixMilli(), What: what, ID: t.ID, Key: t.Key, Text: clipReport(strings.TrimSpace(text), newsReport)}
@@ -660,5 +660,5 @@ const managerPrompt = `You are the manager of this project. You answer for its t
 const managerOthers = `- Tasks ask other projects for what they need by themselves, and you hear of it. Step in only when it doesn't move: say what's missing, or pass on what was agreed here.`
 
 func (c *Chat) tellManager() bool {
-	return !c.isRoom() && !c.isPlanning() && c.meta.PromptRev < managerRev
+	return c.ofProject() && !c.isPlanning() && c.meta.PromptRev < managerRev
 }

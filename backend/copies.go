@@ -75,7 +75,7 @@ func oneByOne(dir string) string {
 // lookOneByOne finds that out anew for the project (Auto.Serial). No lock held: it runs git, and a folder may be closed.
 func (c *Chat) lookOneByOne() string {
 	c.mu.Lock()
-	dir, was, no := "", c.auto().Serial, c.isRoom() || c.isPlanning() || c.deleted
+	dir, was, no := "", c.auto().Serial, !c.ofProject() || c.isPlanning() || c.deleted
 	if !no {
 		dir = c.mainDir()
 	}
@@ -482,7 +482,7 @@ func (c *Chat) dropOldCopies(now time.Time) {
 	c.autoMu.Lock() // no task gets one meanwhile
 	defer c.autoMu.Unlock()
 	c.mu.Lock()
-	if c.isRoom() || c.isPlanning() || c.deleted {
+	if !c.ofProject() || c.isPlanning() || c.deleted {
 		c.mu.Unlock()
 		return
 	}

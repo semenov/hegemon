@@ -653,6 +653,7 @@ struct RichText: UIViewRepresentable {
         #endif
         context.coordinator.openMacFile = context.environment.openMacFile
         context.coordinator.taskLinks = context.environment.taskLinks
+        context.coordinator.discuss = context.environment.discuss
         if !(v.attributedText?.isEqual(to: attributed) ?? false) {
             v.attributedText = attributed
             context.coordinator.sizes = [:]
@@ -717,6 +718,7 @@ struct CodeBlock: View {
 final class LinkHandler: NSObject, UITextViewDelegate, UITextDragDelegate {
     var openMacFile: ((String) -> Void)?
     var taskLinks: TaskLinks?
+    var discuss: ((String?) -> Void)?
     /// Sizes measured for the text shown, by the width offered (`RichText.sizeThatFits`).
     var sizes: [CGFloat: CGSize] = [:]
 
@@ -734,6 +736,15 @@ final class LinkHandler: NSObject, UITextViewDelegate, UITextDragDelegate {
             UIAction(title: tr("Open the task", "Открыть задачу"), image: UIImage(systemName: "checklist")) { [taskLinks] _ in taskLinks?.tapped = key },
             UIAction(title: tr("Copy \(key)", "Скопировать номер"), image: UIImage(systemName: "doc.on.doc")) { _ in UIPasteboard.general.string = key },
         ]))
+    }
+
+    /// Selected text: "Discuss separately" right after Copy (Topics.swift).
+    func textView(_ textView: UITextView, editMenuForTextIn range: NSRange, suggestedActions: [UIMenuElement]) -> UIMenu? {
+        guard let discuss, range.length > 0 else { return nil }
+        let part = textView.attributedText.map { Clipboard.clean($0.attributedSubstring(from: range)).string }
+        var all = suggestedActions
+        all.insert(UIAction(title: tr("Discuss separately", "Обсудить отдельно"), image: UIImage(systemName: "bubble.left.and.text.bubble.right")) { _ in discuss(part) }, at: min(1, all.count))
+        return UIMenu(children: all)
     }
 
     /// Text with a task's key in it is dragged as it's copied.

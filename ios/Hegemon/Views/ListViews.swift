@@ -3,6 +3,7 @@ import SwiftUI
 enum Route: Hashable {
     case chat(String)
     case draft(String) // a project, before the first message
+    case topic(Aside?) // a new topic before its first message, begun from a message or from nothing
     case tasks(Todo.Status?) // all projects' (AllTasksView), from that section on
     case history // the finished ones (DoneHistory)
     case feed // what happened (FeedView)
@@ -36,6 +37,7 @@ struct RootView: View {
                                 // screen kept the first one's model.
                                 case .chat(let id): ChatScreen(id: id).id(id)
                                 case .draft(let project): DraftChatView(project: project, path: pathBinding).id("draft:" + project)
+                                case .topic(let a): DraftChatView(project: DraftChatView.topic, aside: a, path: pathBinding).id(a)
                                 case .tasks(let from): AllTasksView(from: from)
                                 case .history: DoneHistory()
                                 case .feed: FeedView { path.append($0) }
@@ -64,6 +66,12 @@ struct RootView: View {
             guard arrive(.chat(id)), !elsewhere else { return }
             if path.last != .chat(id) { path = [.chat(id)] }
         }
+        .onChange(of: Push.shared.aside) { _, a in
+            guard let a else { return }
+            Push.shared.aside = nil
+            Push.shared.clearPages()
+            if wide { path = [.topic(a)] } else { path.append(.topic(a)) } // on the phone Back leads to the chat it's from
+        }
         .onChange(of: Push.shared.openedTask?.task, initial: true) {
             guard let t = Push.shared.openedTask else { return }
             Push.shared.openedTask = nil
@@ -77,7 +85,15 @@ struct RootView: View {
         }
         // Begun in the only project's chat (FewProjects), which has gone from the computer meanwhile.
         .onChange(of: store.listLoaded) { _, loaded in
-            if loaded, case .chat(let id) = path.first, !store.chats.contains(where: { $0.id == id }) { path = [] }
+            guard loaded, case .chat(let id) = path.first else { return }
+            if store.row(id) == nil { path = [] } else { store.turn(to: id) }
+        }
+        .onChange(of: path.first, initial: true) { _, first in
+            switch first {
+            case .chat(let id): store.turn(to: id)
+            case .topic: store.showsTopics = true
+            default: break
+            }
         }
         .onChange(of: path, initial: true) {
             if case .chat(let id) = path.last { Push.shared.visibleChat = id } else { Push.shared.visibleChat = nil }
@@ -312,6 +328,8 @@ struct ChatListView: View {
     @State private var showArchived = false
     @AppStorage("showAllProjects") private var showAll = false
     @State private var query = ""
+    /// The topics the computer has found, and for which words.
+    @State private var found: (q: String, topics: [ChatSummary])?
     @State private var about: About?
     /// A task opened from Today.
     @State private var over: TaskOver?
@@ -354,7 +372,7 @@ struct ChatListView: View {
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { badge = $0 }
                 Spacer(minLength: 8)
                 // The rings' title, here so that it takes no line of its own.
-                if query.isEmpty, store.agentsKnown, store.agentList.contains(where: { $0.state == .ready }) {
+                if query.isEmpty, !store.onTopics, store.agentsKnown, store.agentList.contains(where: { $0.state == .ready }) {
                     Text(tr("Session limits", "Лимиты сессии")).font(.ui(13, .medium)).foregroundStyle(Theme.muted).lineLimit(1)
                         .accessibilityHidden(true) // the rings say it
                 }
@@ -369,7 +387,9 @@ struct ChatListView: View {
                     .listRowSeparator(.hidden)
                     .listRowInsets(EdgeInsets(top: 2, leading: 16, bottom: 10, trailing: 16))
             }
-            if !query.isEmpty {
+            if store.onTopics {
+                TopicRows(query: query, found: found?.q == query ? found?.topics : nil, selected: selected, background: background) { go(.chat($0)) }
+            } else if !query.isEmpty {
                 searchResults(all)
             } else {
                 if case .offline = store.connection, all.isEmpty {
@@ -404,19 +424,29 @@ struct ChatListView: View {
             }
         }
         .listStyle(.plain)
+        .id(store.onTopics) // each from its top
         .scrollContentBackground(.hidden)
         .background { if !FewProjects.start.isEmpty { TitleOpens().allowsHitTesting(false) } }
         .background(background)
-        .navigationTitle("Hegemon")
+        .navigationTitle(store.hasTopics ? "" : "Hegemon")
+        .navigationBarTitleDisplayMode(store.hasTopics ? .inline : .large)
+        .onChange(of: store.onTopics) { query = "" }
+        .task(id: store.onTopics ? query : "") {
+            guard store.onTopics, !query.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+            try? await Task.sleep(for: .milliseconds(250)) // while it's being typed
+            guard !Task.isCancelled else { return }
+            let q = query
+            if let t = try? await store.findTopics(q), !Task.isCancelled { found = (q, t) }
+        }
         #if targetEnvironment(macCatalyst)
-        .modifier(Searched(on: !store.fewProjects, query: $query))
+        .modifier(Searched(on: store.onTopics ? searchesTopics : !store.fewProjects, topics: store.onTopics, query: $query))
         .safeAreaInset(edge: .bottom) { if query.isEmpty { newButton } }
         #else
         .scrollDismissesKeyboard(.immediately)
         // Behind the keyboard too: as it went down, the stack's own black showed there.
         .containerBackground(background, for: .navigation)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            ListBar(query: $query, few: store.fewProjects) { go(.draft(DraftChatView.fresh)) }
+            ListBar(query: $query, few: store.onTopics ? !searchesTopics : store.fewProjects, topics: store.onTopics) { new() }
         }
         #endif
         .toolbar { toolbar }
@@ -448,6 +478,11 @@ struct ChatListView: View {
             .environment(store)
         }
     }
+
+    /// Nothing to look for among none.
+    private var searchesTopics: Bool { store.topics?.isEmpty == false || store.olderTopics > 0 }
+
+    private func new() { go(store.onTopics ? .topic(nil) : .draft(DraftChatView.fresh)) }
 
     /// The keyboard goes first: left to the push, iOS gives the search field its focus back on
     /// Back, and the keyboard comes up over the list.
@@ -646,6 +681,9 @@ struct ChatListView: View {
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+            if store.hasTopics {
+                ToolbarItem(placement: .principal) { HomeSwitch(onTopics: store.showsTopics, calls: store.calls(topics: !store.showsTopics)) { store.showsTopics = $0 } }.ownGlass()
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
                     Haptics.tap()
@@ -667,7 +705,7 @@ struct ChatListView: View {
     /// the button, no panel). One with a name of the user's comes from search.
     /// The Mac's: elsewhere it's in `ListBar`.
     private var newButton: some View {
-        NewButton(few: store.fewProjects) { go(.draft(DraftChatView.fresh)) }
+        NewButton(few: store.fewProjects, topics: store.onTopics) { new() }
             .padding(.bottom, 24) // no home indicator's margin below it on the Mac
     }
 
@@ -699,6 +737,7 @@ struct ListBar: View {
     @Binding var query: String
     /// One project or none: nothing to look for, New alone.
     var few = false
+    var topics = false
     let new: () -> Void
     @State private var searching = false
     @FocusState private var focused: Bool
@@ -712,7 +751,7 @@ struct ListBar: View {
                     .font(.ui(18, .semibold))
                     .foregroundStyle(searching ? Theme.muted : Theme.text)
                     .frame(width: 24)
-                TextField(tr("Find or name a project", "Найти или назвать проект"), text: $query)
+                TextField(ListBar.prompt(topics: topics), text: $query)
                     .font(.ui(17))
                     .foregroundStyle(Theme.text)
                     .focused($focused)
@@ -739,7 +778,7 @@ struct ListBar: View {
                 }
             } }
             ZStack {
-                NewButton(few: few, action: new)
+                NewButton(few: few, topics: topics, action: new)
                     .scaleEffect(searching ? 0.6 : 1)
                     .opacity(searching ? 0 : 1)
                     .allowsHitTesting(!searching)
@@ -774,6 +813,7 @@ struct ListBar: View {
         }
         // The keyboard put away with nothing typed: there's no search, back to the two buttons.
         .onChange(of: focused) { _, f in if !f, query.isEmpty, searching { close() } }
+        .onChange(of: topics) { if searching { close() } }
         // A found chat opened: the search is done, and Back leads to the list (the user asked,
         // Dec 23). Here the chat already covers the list, so the rows don't change in sight.
         .onDisappear {
@@ -787,6 +827,8 @@ struct ListBar: View {
             }
         }
     }
+
+    static func prompt(topics: Bool) -> String { topics ? tr("Find a topic", "Найти тему") : tr("Find or name a project", "Найти или назвать проект") }
 
     private func open() {
         Haptics.tap()
@@ -810,6 +852,7 @@ struct ListBar: View {
 struct NewButton: View {
     /// With one project or none it says what is new: beside a list of many it's plain.
     var few = false
+    var topics = false
     let action: () -> Void
 
     static let height: CGFloat = 52
@@ -819,7 +862,7 @@ struct NewButton: View {
             Haptics.tap()
             action()
         } label: {
-            Label(few ? tr("New project", "Новый проект") : tr("New", "Новый"), systemImage: "plus")
+            Label(topics ? tr("New topic", "Новая тема") : few ? tr("New project", "Новый проект") : tr("New", "Новый"), systemImage: "plus")
                 .font(.ui(17, .semibold))
                 .foregroundStyle(Theme.ground)
                 .padding(.horizontal, 22)
@@ -930,7 +973,7 @@ private struct PlanningStyle: ButtonStyle {
 
 /// A row's button, from edge to edge. With the list's own style a tap anywhere in the row could go to
 /// one of its tasks (on the iPad it did).
-private struct RowStyle: ButtonStyle {
+struct RowStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .padding(.horizontal, 16).padding(.vertical, 12)
@@ -1049,6 +1092,7 @@ struct ChatRow: View {
                     }
                     RowTime(date: chat.updated).fixedSize()
                 }
+                if let from = chat.topicOf { TopicFrom(project: from, size: 13 * Self.k) }
                 // Always two lines' room: a step's description often takes two, "Thinking…"
                 // one, and the row changing height as Claude works shook the list.
                 LinkedText(subtitle, size: 14.5 * Self.k, links: false)
@@ -1225,6 +1269,8 @@ enum ProjectName {
 struct DraftChatView: View {
     @Environment(AppStore.self) private var store
     let project: String
+    /// A new topic's: the message it's begun from.
+    var aside: Aside?
     @Binding var path: [Route]
     /// The model picked here; nil: the one from the settings.
     @State private var picked: ModelPick?
@@ -1245,18 +1291,21 @@ struct DraftChatView: View {
     /// The chat over all the projects before its first message (planning.go on the Mac).
     static let planning = "*planning"
     private var isPlanning: Bool { project == Self.planning }
+    /// A topic before its first message.
+    static let topic = "*topic"
+    private var isTopic: Bool { project == Self.topic }
     private var create: Bool { project.hasPrefix("+") }
-    private var name: String { isFresh || isPlanning ? "" : create ? String(project.dropFirst()) : project }
+    private var name: String { isFresh || isPlanning || isTopic ? "" : create ? String(project.dropFirst()) : project }
     private var info: Project? { store.projects.first { $0.name == name } }
     /// On the phone a new project opens with the keyboard closed: the big mic is easy to hit, and the
     /// first message is often dictated. A named project's draft, and the Mac and iPad, start in the field.
-    private var autofocus: Bool { !((isFresh || isPlanning) && UIDevice.current.userInterfaceIdiom == .phone) }
+    private var autofocus: Bool { !((isFresh || isPlanning || isTopic) && UIDevice.current.userInterfaceIdiom == .phone) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Spacer()
             Beacon(mode: sending ? .working : .idle, size: 12)
-            Text(isFresh ? tr("New project", "Новый проект") : isPlanning ? ChatMeta.planning : name)
+            Text(isFresh ? tr("New project", "Новый проект") : isTopic ? aside == nil ? tr("New topic", "Новая тема") : tr("Discuss separately", "Обсудить отдельно") : isPlanning ? ChatMeta.planning : name)
                 .font(.ui(30, .bold))
                 .foregroundStyle(Theme.text)
             if isPlanning {
@@ -1266,11 +1315,16 @@ struct DraftChatView: View {
                 }
             }
             Text(isFresh ? tr("Something to build, research or try. It gets a folder of its own, named from your first message; you can rename it later.", "Что-то сделать, исследовать или попробовать. Получит свою папку с именем по первому сообщению, потом его можно поменять.")
+                 : isTopic ? aside.map { tr("\(agent) gets this message and what was said around it. The chat of \($0.from) goes on and hears nothing of this.", "\(agent) получит это сообщение и то, что было вокруг. Чат «\($0.from)» продолжит своё и ничего об этом не узнает.") } ?? TopicRows.about
                  : isPlanning ? tr("Ask what's going on and what waits for you, give work to any project or to several at once, talk over an idea. \(agent) here sees the tasks of all projects, hands work out and sees it through.", "Спросите, что сейчас идёт и что ждёт вас, дайте дело любому проекту или сразу нескольким, обсудите идею. \(agent) здесь видит задачи всех проектов, раздаёт работу и доводит её до конца.")
                  : create ? tr("A new folder in your projects. Tell \(agent) what to build in it.", "Новая папка среди ваших проектов. Скажите \(agent), что в ней сделать.")
                  : (info?.about ?? tr("What should \(agent) do here?", "Что здесь сделать \(agent)?")))
                 .font(.ui(16))
                 .foregroundStyle(Theme.muted)
+            if let aside {
+                AsideCard(title: tr("From \(aside.from)", "Из \(aside.from)"), text: aside.part ?? aside.text).padding(.top, 14)
+                    .accessibilityElement(children: .combine).accessibilityIdentifier("draft.aside")
+            }
             aboutStart
             if let error { Text(error).font(.ui(14)).foregroundStyle(Theme.red).padding(.top, 6) }
             Spacer()
@@ -1289,7 +1343,7 @@ struct DraftChatView: View {
                                                                           title: tr("Or begin with", "Или начать на"), asks: false) { picked = ModelPick($0.model) },
                                 connecting: $signing, picking: $picking)
                 } else {
-                    Composer(project: isPlanning ? Self.planning : name, busy: false, autofocus: autofocus, onSend: { text, images, files, secrets in
+                    Composer(project: isPlanning ? Self.planning : isTopic ? Self.topic + (aside.map { ":" + $0.item } ?? "") : name, busy: false, autofocus: autofocus, onSend: { text, images, files, secrets in
                         start(text, images, files, secrets)
                     }, model: ComposerModel(pick: pick, label: Models.label((model, nil), list: store.models)) { picked = $0 })
                 }
@@ -1357,8 +1411,15 @@ struct DraftChatView: View {
                     body["model"] = picked.model.isEmpty ? "default" : picked.model
                     body["effort"] = picked.effort
                 }
-                let data = try await store.call("POST", "/api/chats", body: body, timeout: files.isEmpty ? 40 : 300)
-                let s = try Coding.decoder.decode(ChatSummary.self, from: data)
+                let wait: TimeInterval = files.isEmpty ? 40 : 300
+                let s: ChatSummary
+                if isTopic {
+                    for k in ["project", "create", "idea"] { body[k] = nil }
+                    body["about"] = aside?.body
+                    s = try await store.createTopic(body, timeout: wait)
+                } else {
+                    s = try Coding.decoder.decode(ChatSummary.self, from: try await store.call("POST", "/api/chats", body: body, timeout: wait))
+                }
                 Haptics.send()
                 var p = path
                 p.removeLast()
@@ -1396,6 +1457,8 @@ struct WideSplit: View {
                 case .draft(let project):
                     DraftChatView(project: project, path: Binding(get: { route.map { [$0] } ?? [] }, set: { route = $0.last }))
                         .id("draft:" + project)
+                case .topic(let a):
+                    DraftChatView(project: DraftChatView.topic, aside: a, path: Binding(get: { route.map { [$0] } ?? [] }, set: { route = $0.last })).id(a)
                 case .tasks(let from):
                     AllTasksView(from: from).id(from)
                 case .history:
@@ -1405,7 +1468,7 @@ struct WideSplit: View {
                 case nil:
                     VStack(spacing: 14) {
                         Beacon(mode: .idle, size: 14)
-                        Text(store.few?.total == 0 ? tr("Begin with your first project", "Начните с первого проекта") : store.few?.only != nil ? tr("Open the project, or start a new one", "Откройте проект или начните новый")
+                        Text(store.onTopics ? tr("Pick a topic, or start a new one", "Выберите тему или начните новую") : store.few?.total == 0 ? tr("Begin with your first project", "Начните с первого проекта") : store.few?.only != nil ? tr("Open the project, or start a new one", "Откройте проект или начните новый")
                              : tr("Pick a chat, or start a new one", "Выберите чат или начните новый")).font(.ui(16)).foregroundStyle(Theme.muted)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -1418,12 +1481,12 @@ struct WideSplit: View {
         // draws that button in its own header (ChatView).
         .environment(\.macSidebar, $columns)
         // The only project's chat is there by itself (FewProjects).
-        .onChange(of: Only(chat: store.listLoaded ? store.few?.chat : nil, route: route), initial: true) { _, now in
+        .onChange(of: Only(chat: store.listLoaded && !store.onTopics ? store.few?.chat : nil, route: route), initial: true) { _, now in
             if now.route == nil, let id = now.chat, store.chats.contains(where: { $0.id == id }) { route = .chat(id) }
         }
         // A chat deleted from its session panel leaves the list: close it here too.
-        .onChange(of: store.chats.map(\.id)) { _, ids in
-            if case .chat(let id) = route, store.listLoaded, !ids.contains(id) { route = nil }
+        .onChange(of: (store.chats + (store.topics ?? [])).map(\.id)) {
+            if case .chat(let id) = route, store.listLoaded, store.row(id) == nil { route = nil }
         }
     }
 }
@@ -1433,10 +1496,11 @@ private struct Only: Equatable { let chat: String?, route: Route? }
 /// The Mac's search field, where there's something to look for.
 private struct Searched: ViewModifier {
     let on: Bool
+    let topics: Bool
     @Binding var query: String
 
     func body(content: Content) -> some View {
-        if on { content.searchable(text: $query, prompt: tr("Find or name a project", "Найти или назвать проект")) } else { content }
+        if on { content.searchable(text: $query, prompt: ListBar.prompt(topics: topics)) } else { content }
     }
 }
 #endif

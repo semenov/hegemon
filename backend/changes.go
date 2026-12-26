@@ -86,6 +86,7 @@ func changedRows(was, now []row) *rowsChange {
 type listState struct {
 	rev          int64
 	chats, tasks []row
+	topics       []row
 	rest         map[string]string // the limits, the settings and so on, JSON
 }
 
@@ -94,14 +95,16 @@ type listState struct {
 var listRev atomic.Int64
 
 func listNow() *listState {
+	shown, older := topicList()
 	l := &listState{
-		chats: rowsOf(summaries(), func(s Summary) string { return s.ID }),
-		tasks: rowsOf(allTasks(), func(t TaskRow) string { return t.Chat + "/" + t.ID }),
-		rest:  map[string]string{},
+		chats:  rowsOf(summaries(), func(s Summary) string { return s.ID }),
+		tasks:  rowsOf(allTasks(), func(t TaskRow) string { return t.Chat + "/" + t.ID }),
+		topics: rowsOf(shown, func(s Summary) string { return s.ID }),
+		rest:   map[string]string{},
 	}
 	for k, v := range map[string]any{"limits": currentLimits(), "balance": currentBalance(), "codex": currentCodexLimits(),
 		"go": currentGo(), "antigravity": currentAntigravityLimits(), "agents": currentAgents(), "models": modelsRev(),
-		"settings": settings(), "system": computerKind, "start": startNow(), "moves": moves(), "dictation": canDictate(), "feed": feedLatest(), "projects": projectsRev()} {
+		"settings": settings(), "system": computerKind, "start": startNow(), "moves": moves(), "dictation": canDictate(), "feed": feedLatest(), "projects": projectsRev(), "older_topics": older} {
 		l.rest[k] = string(mustJSON(v))
 	}
 	return l
@@ -116,7 +119,7 @@ func (l *listState) whole() []byte {
 		}
 		return out
 	}
-	m := map[string]any{"t": "list", "rev": l.rev, "chats": all(l.chats), "tasks": all(l.tasks)}
+	m := map[string]any{"t": "list", "rev": l.rev, "chats": all(l.chats), "tasks": all(l.tasks), "topics": all(l.topics)}
 	for k, v := range l.rest {
 		m[k] = json.RawMessage(v)
 	}
@@ -131,6 +134,9 @@ func (l *listState) since(was *listState) []byte {
 	}
 	if ch := changedRows(was.tasks, l.tasks); ch != nil {
 		m["tasks"] = ch
+	}
+	if ch := changedRows(was.topics, l.topics); ch != nil {
+		m["topics"] = ch
 	}
 	for k, v := range l.rest {
 		if was.rest[k] != v {

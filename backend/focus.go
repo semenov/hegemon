@@ -81,7 +81,7 @@ const maxTask = 64 << 10
 // ---- the commands' side ----
 
 type localRequest struct {
-	Cmd   string `json:"cmd"` // projects | models | handoff | task | parallel | pair | send | add
+	Cmd   string `json:"cmd"` // projects | models | handoff | topic | task | parallel | pair | send | add
 	Chat  string `json:"chat"`
 	To    string `json:"to,omitempty"`
 	New   bool   `json:"new,omitempty"` // a project to make, named To, or after the task
@@ -278,6 +278,9 @@ func handleLocal(r localRequest) (string, error) {
 		}
 		return of.taskCommand(c, r)
 	}
+	if c.isTopic() {
+		return c.topicCommand(r)
+	}
 	c.mu.Lock()
 	err, own := c.forAgents(r), c.byItself(r)
 	c.mu.Unlock()
@@ -440,6 +443,9 @@ func (c *Chat) turnOver(turn *Item, stopped bool) {
 	}
 	if len(c.meta.News) > 0 {
 		time.AfterFunc(newsSettle, c.tellNews)
+	}
+	if c.meta.Becomes != "" {
+		go c.becomeProject()
 	}
 	go c.autoStep()
 }

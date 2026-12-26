@@ -26,6 +26,8 @@ The names of private servers and projects it takes from the line `personal:` in 
 
 | | To whom |
 |---|---|
+| A topic's rules in place of a project's (`topicPrompt`, `topicGrows`; `docs/topics.md`) | topics |
+| Reading the projects from a topic, passing on to one (`topicProjects`) | topics of who has a project; told a going one with the first (`topicNote`) |
 | Quick replies, background, secrets, names of commands, tasks, the manager's role, `hegemon send` | everybody |
 | Putting right what hangs in the tasks: stopping, starting (`managePrompt`; `manageHere` for HQ) | everybody |
 | The order of the tasks: moving them (`orderPrompt`; `orderHere` for HQ) | everybody |

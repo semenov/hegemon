@@ -687,6 +687,8 @@ func (n *namer) hegemon(args []string) *step {
 		switch args[0] {
 		case "handoff":
 			return one(91, "Move the task to another chat")
+		case "topic":
+			return one(91, "Make a project of the topic")
 		case "fresh":
 			return one(91, "Start a new session")
 		case "projects":

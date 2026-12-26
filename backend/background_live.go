@@ -135,7 +135,7 @@ func (c *Chat) agentStep(t taskLine) {
 // seconds for hours would push all else out of the chat's ring.
 func watchBackground() {
 	for range time.Tick(bgWatch) {
-		for _, c := range append(allChats(), openRooms()...) {
+		for _, c := range everyChat() {
 			c.watchOnce()
 		}
 	}

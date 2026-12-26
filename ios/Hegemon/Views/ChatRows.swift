@@ -11,7 +11,7 @@ struct ItemRow: View {
         let _ = Frames.note("row")
         #endif
         switch box.item.kind {
-        case "user": UserBubble(item: box.item, chat: chat)
+        case "user": UserBubble(item: box.item, chat: chat).environment(\.discuss, discuss)
         case "text":
             // An answer ending with quick replies: its question set apart, the replies under it,
             // until the next message: then it's ordinary text.
@@ -49,7 +49,8 @@ struct ItemRow: View {
         case "turn" where box.item.state == "quiet": EmptyView() // a turn that said nothing (backend onResult)
         case "turn": 
             VStack(alignment: .leading, spacing: 12) {
-                TurnFooter(item: box.item, copy: { [chat] in chat.answerMarkdown(endingAt: box) })
+                TurnFooter(item: box.item, copy: { [chat] in chat.answerMarkdown(endingAt: box) },
+                           discuss: chat.canDiscuss ? { [chat] in if let it = chat.answer(endingAt: box) { chat.discuss(it) } } : nil)
                 if chat.canContinue(box), let store = chat.store {
                     ContinueOn(moves: store.moves(from: chat.meta.engine), from: chat.side, lines: chat.switchLines) { [chat] in chat.setModel(ModelPick($0.model)) }
                 }
@@ -58,8 +59,15 @@ struct ItemRow: View {
         }
     }
 
+    /// "Discuss separately" in the menu of the message's text.
+    private var discuss: ((String?) -> Void)? {
+        guard chat.canDiscuss, box.item.parent == nil else { return nil }
+        return { [chat, item = box.item] in chat.discuss(item, part: $0) }
+    }
+
     private func prose(_ text: String, streaming: Bool) -> some View {
         MarkdownView(text: text, streaming: streaming, fade: box.fade)
+            .environment(\.discuss, streaming ? nil : discuss)
             .environment(\.loadPicture) { [id = box.item.id, chat] src in try await chat.answerPicture(item: id, src: src) }
             .environment(\.openMacFile) { [id = box.item.id, chat] src in MacFiles.open(chat: chat, item: id, src: src) }
     }
@@ -274,7 +282,17 @@ struct NoticeRow: View {
     let item: Item
 
     var body: some View {
-        if let chat = item.chat {
+        if let chat = item.chat, let about = item.summary {
+            // A topic begun from a message: which, and the way there.
+            Button {
+                Haptics.tap()
+                Push.shared.opened = chat
+            } label: {
+                AsideCard(title: ServerText.show(item.text ?? ""), text: about, opens: true)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("notice.about")
+        } else if let chat = item.chat {
             // A task moved to another project's chat: a tap opens it.
             Button {
                 Haptics.tap()
@@ -314,6 +332,8 @@ struct TurnFooter: View {
     let item: Item
     /// The answer's text as Markdown, read when the copy button is pressed.
     let copy: () -> String
+    /// Begins a topic from the answer; nil where there are none.
+    var discuss: (() -> Void)? = nil
     @State private var copied = false
     @Environment(AppStore.self) private var store: AppStore?
     /// Broken off for want of a sign-in to this one: short, since the button is under the chat.
@@ -353,6 +373,18 @@ struct TurnFooter: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(tr("Copy answer", "Скопировать ответ"))
                 .padding(.vertical, -6)
+                if let discuss {
+                    Button(action: discuss) {
+                        Image(systemName: "bubble.left.and.text.bubble.right").font(.ui(12, .medium)).foregroundStyle(Theme.faint)
+                            .frame(width: 32, height: 28)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(tr("Discuss separately", "Обсудить отдельно"))
+                    .accessibilityIdentifier("answer.discuss")
+                    .padding(.vertical, -6)
+                    .padding(.leading, -6)
+                }
             }
         }
     }

@@ -26,7 +26,7 @@ const modelsPrompt = `The user can also say which model does a task, or how hard
 const modelsPaid = " Models paid from the OpenRouter balance the command refuses: only the user picks them, on the task's page."
 
 func (c *Chat) tellModels() bool {
-	return !c.isRoom() && !c.isPlanning() && c.meta.PromptRev < pickRev
+	return c.ofProject() && !c.isPlanning() && c.meta.PromptRev < pickRev
 }
 
 var nameWordRe = regexp.MustCompile(`[\p{L}\p{N}]+(?:\.\p{N}+)*`)
