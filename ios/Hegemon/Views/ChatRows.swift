@@ -30,6 +30,7 @@ struct ItemRow: View {
                     QuestionBlock(question: q.question, replies: live || settled ? split.replies : [], settled: settled) { [chat] in
                         chat.send($0, images: [])
                     }
+                    .question(box.id, chat)
                 }
             } else if box.item.parent == nil, split.found, live || chat.meta.holds == true || settled && chat.isLastWord(box), !split.replies.isEmpty {
                 // Replies after an answer that doesn't end with its question: the buttons alone.
@@ -37,6 +38,7 @@ struct ItemRow: View {
                     prose(split.text, streaming: streaming)
                     if live || settled { QuickReplies(replies: split.replies, settled: settled) { [chat] in chat.send($0, images: []) } }
                 }
+                .question(box.id, chat)
             } else {
                 prose(streaming ? QuickReplies.withoutBareBullet(box.visibleText) : box.visibleText, streaming: streaming)
             }

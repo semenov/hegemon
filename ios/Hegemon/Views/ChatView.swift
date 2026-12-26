@@ -183,6 +183,7 @@ struct ChatView: View {
         }
         .simultaneousGesture(TapGesture().onEnded { hideKeyboard() })
         .scrollPosition($position)
+        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { chat.sight.at(top: $0) }
         .defaultScrollAnchor(.bottom)
         .scrollDismissesKeyboard(.immediately)
         .onScrollGeometryChange(for: Bool.self) { g in
@@ -270,6 +271,7 @@ struct ChatView: View {
                         .overlay(Circle().strokeBorder(Theme.line))
                 }
                 .padding(16)
+                .modifier(OverQuestion(sight: chat.sight))
                 .transition(.scale.combined(with: .opacity))
             }
         }

@@ -2,6 +2,7 @@
 # python3 tools/stage-questions.py <dir>, the scratch server stopped; <dir>/bin has tools/claude-mock.py as claude, and hegemon.
 # mimic: a question from before the server kept them, then news and the chat's words about them. meds: two questions, long ones.
 # steno: a question that is the last word; live: "hegemon send steno --from X words" while it's open brings news, which the chat speaks of.
+# booster: the last word, a long answer with three buttons, a task by the field (hgm-zcywqf); two old, answered questions above. clock: the same with one long sentence asked.
 # From an agent's session that goes to the REAL server, whatever TOWER_STATE says: HEGEMON_SOCKET=<dir>/state/local.sock, and HEGEMON_CHAT unset.
 import json,time,sys,os
 R=sys.argv[1]; S=R+'/state/'; now=int(time.time()*1000); m=60000
@@ -31,3 +32,11 @@ chat('ffffffff-2222-4222-8333-444444444444','meds',[
 chat('ffffffff-3333-4222-8333-444444444444','steno',[
  t('c1','user','Как дела с распознаванием?',45),t('c2','text','Модель проверена на ста записях, ошибок вдвое меньше.\n\nПоставить её вместо прежней?\n\n- → Да, поставь\n- → Пока нет',44),turn('c3',44)],
  [{"sleep":2},{"say":"Ночная проверка прошла: все сто записей распознаны."}])
+LONG='Вопрос про сборку 38 я снял, он устарел: на iPhone уже сборка 60 с Mimic. По отчётам на сервере видно, что **на 38-й сборке VPN ещё ни разу не включали**, ни на iPhone, ни на Mac.\n\nА в ней быстрое восстановление и исправление папиного алерта, и оба пока проверены только тестами. На iPhone сейчас испытывается Mimic, поэтому проверить их на обычном движке, как у родителей, можно на твоём Mac: сборка 38 там уже стоит.\n\n'
+above=[x for n in range(8) for x in (t('p%d'%n,'user','Что с шагом %d?'%n,80-n),t('r%d'%n,'text','Шаг %d сделан, замеры лежат в журнале, замечаний нет. Следующий начнётся сам, как только освободится стенд.'%n+('\n\nПродолжать?\n\n- → Продолжай\n- → Стоп' if n in (3,7) else ''),79.5-n),turn('s%d'%n,79.4-n))]
+chat('ffffffff-4444-4222-8333-444444444444','booster',above+[t('d1','user','Что со сборкой?',5),
+ t('d2','text',LONG+'Включи VPN на Mac и скажи, подключился ли он.\n\n- → Включил, работает\n- → Включил, не подключается\n- → Займусь позже',4),turn('d3',4)],[{"sleep":2},{"say":"Хорошо."}])
+chat('ffffffff-5555-4222-8333-444444444444','clock',above+[t('e1','user','А часы?',5),
+ t('e2','text',LONG+'Оставить на циферблате секундную стрелку, которая тратит батарею быстрее, чем все остальные части вместе, но нравится тем, кто сверяет по ней время, или убрать её из всех видов, кроме спортивного, где без неё никак нельзя?\n\n- → Оставь\n- → Убери',4),turn('e3',4)],[{"sleep":2},{"say":"Хорошо."}])
+os.makedirs(R+'/state/tasks',exist_ok=True)
+json.dump(dict(id='T-boost1',key='hgm-boost1',title='Проверить алерт',text='Проверить алерт.',auto=False,created=now-30*m,project='booster',status='new',order=1,updated=now,events=[dict(at=now-30*m,kind='added',text='')]),open(S+'tasks/hgm-boost1.json','w'),ensure_ascii=False)

@@ -105,4 +105,50 @@ final class QuestionStays: XCTestCase {
         XCTAssertTrue(app.staticTexts["message.re"].waitForExistence(timeout: 5))
         XCTAssertTrue(reply.waitForNonExistence(timeout: 3))
     }
+
+    /// Scrolled up from the end by a finger, slowly: the question comes out of the card, the buttons don't move, nor does the chat jump.
+    private func scrolls(_ n: Int, _ name: String, _ shots: String) throws {
+        let app = try open(n)
+        let reply = app.buttons["reply." + name], words = app.buttons["question.text"]
+        XCTAssertTrue(reply.waitForExistence(timeout: 20))
+        sleep(2)
+        Tasks.shot(app, p + shots + "a-end")
+        XCTAssertFalse(words.exists, "the question is there twice")
+        let at = reply.frame, all = app.scrollViews.firstMatch
+        let from = all.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
+        for (i, d) in [40.0, 60, 120, 400].enumerated() {
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: d)), withVelocity: 150, thenHoldForDuration: 0.2)
+            usleep(700_000)
+            XCTAssertEqual(reply.frame, at, "the buttons moved")
+            Tasks.shot(app, p + shots + "b\(i)")
+        }
+        XCTAssertTrue(words.exists, "it isn't clear what's asked")
+        XCTAssertLessThan(at.maxY - words.frame.minY, 260, "too high")
+        words.tap()
+        sleep(1)
+        XCTAssertEqual(reply.frame, at)
+        Tasks.shot(app, p + shots + "c-whole")
+        words.tap()
+        for _ in 0..<6 where words.exists { // above the card: a drag on it isn't the chat's
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -220)), withVelocity: 900, thenHoldForDuration: 0)
+            usleep(600_000)
+        }
+        XCTAssertTrue(words.waitForNonExistence(timeout: 3))
+        XCTAssertEqual(reply.frame, at)
+        sleep(1)
+        Tasks.shot(app, p + shots + "d-back")
+    }
+
+    func testScroll() throws { try scrolls(4, "Займусь позже", "scroll-") }
+    func testScrollLong() throws { try scrolls(5, "Убери", "long-") }
+
+    /// With the keyboard up: a drag in the chat puts it away, so the question is looked for without one.
+    func testKeys() throws {
+        let app = try open(4)
+        XCTAssertTrue(app.buttons["reply.Займусь позже"].waitForExistence(timeout: 20))
+        let field = app.textViews["composer.field"].firstMatch
+        (field.exists ? field : app.textFields["composer.field"].firstMatch).tap()
+        sleep(2)
+        Tasks.shot(app, p + "keys")
+    }
 }

@@ -952,6 +952,7 @@ final class ChatModel: Identifiable {
     /// Questions answered on this device, which the Mac hasn't heard of yet; the one looked at, of several (QuestionPanel.swift).
     var answeredHere: Set<String> = []
     var pickedQuestion: String?
+    @ObservationIgnored let sight = QuestionSight()
     var state = ChatState()
     var seq = 0
     var loaded = false

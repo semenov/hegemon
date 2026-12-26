@@ -184,6 +184,8 @@ bundle id (`docs/mac-ipad.md`) opened with `-localSocket $S/state/local.sock -sh
 
 `AgentTalkLook` (a task's question to a chat) wants `python3 tools/stage-agent-talk.py $S`, the server started as for `SettledLook`; `TOWER_SHOTS`, `TOWER_RU=1`. On the Mac, in a copy of the app: `-demoTalk YES` opens the card. For `testLive` start relay's task while it waits (`TestSend` with `TOWER_SEND_CALL`, in the test's header).
 
+`QuestionStays/testScroll`, `testScrollLong`, `testKeys` (the question's card in a scrolled chat: the words come and go, the buttons stay to the point) use the chats booster and clock of the same stage and change nothing in them. For the on-screen keyboard an iOS 26 simulator: 27 didn't show it. Drags begin above the card: one begun on it doesn't scroll. For the Mac, a copy of the app with its own id and a `scrollTo` hook in ChatView, by `-shot`.
+
 `QuestionStays` (a chat's question over the field while news come) wants `python3 tools/stage-questions.py $S` before each run, the server started as for `SettledLook`; `TOWER_SHOTS`, `TOWER_RU=1`. `testLive`: some 14 s after its start
 `HEGEMON_SOCKET=$S/state/local.sock hegemon send steno --from "Check <time>" "<new words>"`, with `HEGEMON_CHAT` unset. **In an agent's session `HEGEMON_SOCKET` is the real server's and wins over `TOWER_STATE`**: without setting it the message went to the user's own
 project of that name (Dec 26). The on-screen keyboard comes in a simulator with iOS 26.5, not in the copy's own.

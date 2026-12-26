@@ -85,7 +85,7 @@ struct Composer: View {
 
     @ViewBuilder private var asked: some View {
         if let question {
-            QuestionPanel(chat: question.chat, question: question.question, compact: typing, answer: question.answer)
+            QuestionPanel(chat: question.chat, question: question.question, compact: typing, crowded: !suggestions.isEmpty, answer: question.answer)
                 .transition(.opacity)
         }
     }
