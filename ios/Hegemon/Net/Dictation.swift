@@ -2,14 +2,15 @@ import AVFoundation
 import Observation
 import UIKit
 
-/// Dictation: the microphone goes to the Mac in small pieces (`Dictation.step`, 16 kHz mono 16-bit PCM),
-/// the Mac answers each with the text so far (GigaAM or Whisper, both on the Mac,
-/// backend/dictation.go), so the text grows
-/// in the composer's box (`DictationText`) while you speak. Stop sends the rest and
-/// waits for the final, careful text, which goes into the field.
+/// Dictation: the microphone's sound goes in small pieces (`Dictation.step`, 16 kHz mono 16-bit PCM) to the speech model, which
+/// answers each with the text so far, so the text grows in the composer's box (`DictationText`) while you speak. Stop gives the rest and
+/// waits for the final text, which goes into the field.
+///
+/// On the iPhone and iPad the model is on the device (`Recognizer`), and no sound leaves it (the user, Dec 27). In the Mac app it's the
+/// computer's: steno, or Whisper (backend/dictation.go).
 @MainActor @Observable
 final class Dictation {
-    /// How often a piece goes, and so how often the Mac is asked for the text: a word waits half
+    /// How often a piece goes, and so how often there's text: through the computer a word waits half
     /// of it on the way there and half on the way back. At 0.5 s that was half a second.
     private static let step: TimeInterval = 0.15
 
@@ -19,6 +20,10 @@ final class Dictation {
     /// Loudness of the last moment, 0...1, for the button's ring.
     var level: Float = 0
     var error: String?
+    /// The model on the device failed twice; all of the sound is still here (`again`, `leave`).
+    private(set) var stuck = false
+    /// The model is still being loaded into memory; the microphone hears already.
+    private(set) var preparing = false
     /// The text so far, for the panel: Whisper's readings, held still (`SteadyText`).
     private(set) var heard = ""
     @ObservationIgnored private var steady = SteadyText()
@@ -40,6 +45,21 @@ final class Dictation {
     #if DEBUG
     @ObservationIgnored private var fromFile = Data() // -demoDictateFile
     #endif
+    #if targetEnvironment(macCatalyst)
+    private static let onDevice = false
+    #else
+    private static let onDevice = true
+    @ObservationIgnored private var all = Data()        // everything said, until the final text: the model may have to hear it again
+    @ObservationIgnored private var handed = 0          // of it, to the model
+    @ObservationIgnored private var hearing = false     // the model has a piece now
+    @ObservationIgnored private var failures = 0
+    @ObservationIgnored private var run = 0             // which dictation it is, for answers that come after its end
+    @ObservationIgnored private var background: UIBackgroundTaskIdentifier = .invalid
+    @ObservationIgnored private var back: NSObjectProtocol?
+    #if DEBUG
+    @ObservationIgnored private let frames = DictationFrames()
+    #endif
+    #endif
 
     /// Starts. `onEnd` gets the text once, at the end: the final one, or after an error what
     /// was heard until then. Not after `cancel`.
@@ -53,6 +73,7 @@ final class Dictation {
         startedAt = Date()
         phase = .starting
         error = nil
+        beginOnDevice()
         // Talking isn't touching: without this the screen locks mid-sentence (the user saw it),
         // and going to the background ends the dictation.
         UIApplication.shared.isIdleTimerDisabled = true
@@ -78,8 +99,9 @@ final class Dictation {
                 guard self.mic === mic else { return }
                 phase = .recording
                 timer = Timer.scheduledTimer(withTimeInterval: Self.step, repeats: true) { [weak self] _ in
-                    MainActor.assumeIsolated { self?.flush(final: false) }
+                    MainActor.assumeIsolated { if Self.onDevice { self?.hear() } else { self?.flush(final: false) } }
                 }
+                if Self.onDevice { return }
                 let d = try await store.call("POST", "/api/dictation", body: ["chat": chat ?? ""], timeout: 15)
                 guard let j = try JSONSerialization.jsonObject(with: d) as? [String: Any], let id = j["id"] as? String else {
                     throw DictationError(errorDescription: trc("The Mac didn't start dictation", "Мак не начал диктовку"))
@@ -103,7 +125,7 @@ final class Dictation {
         phase = .finishing
         Haptics.tap()
         mic?.stop()
-        if id != nil { flush(final: true) } // else when the Mac answers
+        if Self.onDevice { hear() } else if id != nil { flush(final: true) } // else when the Mac answers
     }
 
     /// Stops without waiting for the text (leaving the chat, an error).
@@ -121,6 +143,7 @@ final class Dictation {
                              t.count, t[t.count / 2] * 1000, t[t.count * 9 / 10] * 1000, t[t.count - 1] * 1000))
             trips = []
         }
+        endOnDevice()
         UIApplication.shared.isIdleTimerDisabled = false
         timer?.invalidate(); timer = nil
         id = nil
@@ -160,7 +183,127 @@ final class Dictation {
         #endif
     }
 
-    // MARK: Sending
+    // MARK: On the device
+
+    #if targetEnvironment(macCatalyst)
+    private func beginOnDevice() {}
+    private func endOnDevice() {}
+    private func hear() {}
+    func again() {}
+    func leave() {}
+    #else
+    /// What the model gets at once: a long backlog (it had to hear all of it again) shows its text as it goes, and can be dropped.
+    private static let bite = 10 * 32000
+
+    private func beginOnDevice() {
+        all = Data(); handed = 0; hearing = false; failures = 0; stuck = false
+        run += 1
+        VoiceModel.shared.hold(true)
+        #if DEBUG
+        frames.begin()
+        #endif
+        // Loading takes half a second; the first words wait in `all`. Said on the screen only if it's long.
+        let run = run
+        Task { try? await Recognizer.shared.prepare(VoiceModel.folder, away ? .processor : .graphics) }
+        Task {
+            try? await Task.sleep(for: .seconds(0.4))
+            if self.run == run, active, handed == 0 { preparing = true }
+        }
+        back = NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.hear() }
+        }
+    }
+
+    private func endOnDevice() {
+        if let back { NotificationCenter.default.removeObserver(back) }
+        back = nil
+        run += 1
+        all = Data(); stuck = false; preparing = false
+        if active { VoiceModel.shared.hold(false) }
+        #if DEBUG
+        frames.end()
+        #endif
+        UIApplication.shared.endBackgroundTask(background)
+        background = .invalid
+    }
+
+    private var away: Bool { UIApplication.shared.applicationState == .background }
+
+    /// Gives the model what was said since the last piece, one piece at a time; after Stop, until it has all of it.
+    ///
+    /// Gone to another app, the dictation is stopped (Composer), and what's left is heard on the processor: iOS lets no app in the background
+    /// use the graphics chip. A step that was on it just then isn't trusted, and everything is heard again. If iOS stops the app before the
+    /// end, it goes on when the app is back.
+    private func hear() {
+        all.append(mic?.take() ?? Data())
+        #if DEBUG
+        all.append(fromFile); fromFile = Data()
+        #endif
+        guard phase == .recording || phase == .finishing, !hearing, !stuck else { return }
+        let from = handed, to = min(all.count, from + Self.bite), last = phase == .finishing && to == all.count
+        guard last || to > from else { return }
+        if away, background == .invalid {
+            background = UIApplication.shared.beginBackgroundTask { [weak self] in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    UIApplication.shared.endBackgroundTask(self.background)
+                    self.background = .invalid
+                }
+            }
+        }
+        hearing = true
+        let piece = Data(all[from..<to]), run = run, chip = away ? Recognizer.Chip.processor : .graphics
+        Task {
+            var text: String?, trouble: Error?
+            do { text = try await Recognizer.shared.hear(piece, first: from == 0, last: last, VoiceModel.folder, chip) } catch { trouble = error }
+            guard self.run == run else { return }
+            hearing = false
+            if chip == .graphics, away { // see above
+                Log.add("speech: gone to another app during a step\(trouble.map { ": \($0)" } ?? ""), once more on the processor")
+                handed = 0
+                hear()
+                return
+            }
+            guard let text else {
+                Log.add("speech: \(trouble.map { "\($0)" } ?? "")")
+                failures += 1
+                await Recognizer.shared.release()
+                guard self.run == run else { return }
+                handed = 0
+                if failures < 2 { hear() } else if !away { mic?.stop(); phase = .finishing; stuck = true } else { failures = 0 } // on coming back
+                return
+            }
+            handed = to
+            preparing = false
+            if last {
+                onEnd?(text)
+                reset()
+                Haptics.done()
+                return
+            }
+            // Heard again from the start, it's shorter than what's shown until it has caught up.
+            if text.count >= heard.count, text != heard { heard = text } // never reworded by this model: nothing to hold still
+            if handed < all.count { hear() }
+        }
+    }
+
+    /// After it failed: all of it once more, or what was understood until then.
+    func again() {
+        guard stuck else { return }
+        stuck = false
+        failures = 0
+        hear()
+    }
+
+    func leave() {
+        guard stuck else { return }
+        onEnd?(heard)
+        reset()
+    }
+    #endif
+
+    // MARK: Through the Mac
+
 
     /// Sends what was captured since the last piece; the answer's text replaces what's shown
     /// (if no later piece's text came first: requests can overtake each other).
@@ -193,10 +336,7 @@ final class Dictation {
                     // Several answers bring the same reading; `SteadyText` counts readings, so
                     // the same one counts again only after a while.
                     guard text != lastReading || Date().timeIntervalSince(lastRead) >= 0.5 else { return }
-                    lastReading = text
-                    lastRead = Date()
-                    steady.read(text)
-                    if steady.text != heard { heard = steady.text }
+                    show(text)
                 }
             } catch {
                 guard self.id == id else { return }
@@ -205,5 +345,46 @@ final class Dictation {
         }
     }
 }
+
+extension Dictation {
+    /// A reading, held still.
+    private func show(_ text: String) {
+        lastReading = text
+        lastRead = Date()
+        steady.read(text)
+        if steady.text != heard { heard = steady.text }
+    }
+}
+
+#if DEBUG && !targetEnvironment(macCatalyst)
+/// How evenly the screen went while the model shared the graphics chip with it, for probe.log.
+@MainActor private final class DictationFrames: NSObject {
+    private var link: CADisplayLink?
+    private var last = 0.0, all = 0, late = 0, worst = 0.0
+
+    func begin() {
+        end()
+        last = 0; all = 0; late = 0; worst = 0
+        link = CADisplayLink(target: self, selector: #selector(tick))
+        link?.preferredFrameRateRange = .init(minimum: 60, maximum: 120, preferred: 120)
+        link?.add(to: .main, forMode: .common)
+    }
+
+    func end() {
+        guard link != nil else { return }
+        link?.invalidate(); link = nil
+        Log.probe(String(format: "speech: %d frames, %d later than 25 ms, the worst %.0f ms", all, late, worst * 1000))
+    }
+
+    @objc private func tick(_ l: CADisplayLink) {
+        defer { last = l.timestamp }
+        guard last > 0, UIApplication.shared.applicationState == .active else { return }
+        let gap = l.timestamp - last
+        all += 1
+        if gap > 0.025 { late += 1 }
+        worst = max(worst, gap)
+    }
+}
+#endif
 
 struct DictationError: LocalizedError { let errorDescription: String? }

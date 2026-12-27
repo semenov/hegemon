@@ -157,6 +157,8 @@ func callAPI(req rpcRequest) (status int, body any) {
 		return answerPicture(id, u.Query().Get("item"), u.Query().Get("src"))
 	case "POST dictation":
 		return startDictation(req.Body)
+	case "GET speech":
+		return phoneModel()
 	case "POST dictation :id":
 		return dictationPiece(id, req.Body)
 	case "DELETE dictation :id":

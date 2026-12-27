@@ -55,6 +55,9 @@ struct HegemonApp: App {
             }
                 .environment(store)
                 .environment(\.locale, Language.shared.locale)
+                #if !targetEnvironment(macCatalyst)
+                .onChange(of: store.connection, initial: true) { if store.connection == .online { VoiceModel.shared.goOn(store) } } // a download that was cut off
+                #endif
                 #if targetEnvironment(macCatalyst)
                 .buttonStyle(.borderless) // the Mac's default draws a bezel behind every button
                 .onAppear(perform: MacWindow.setUp)

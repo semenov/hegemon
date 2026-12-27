@@ -61,7 +61,9 @@ it starts both, ties the simulator, and stops, starts and revokes what the test 
 `Versions` (an old server, a change whose answer is lost): `tools/versions.sh`, `docs/versions.md`.
 **From outside**: `FromOutside` (`testLinks`, `testFirst` in a new app, with `TOWER_ASKS=1` through "another" server, `testPictures`): a scratch relay and server as above, `TOWER_LINK=<a fresh link>`, `TOWER_SHOTS=<dir>/shots`; for the pictures `python3 tools/stage-web.py <dir> <port>`
   first, with the server stopped: it makes the chat and is the site. Run them in the order testFirst, testPictures, testLinks: the first ties the app.
-`NoDictation` (the microphone goes and comes): a scratch server started with `HOME` of its own that has `~/.local/bin/steno` (any file) and no key; `TOWER_KEY=<its config's folder>/steno.key`, `TOWER_CHAT`, `TOWER_SHOTS`.
+`SpeechModel` (the model on the device: `testLoad` in a new app, with `TOWER_KILL=1` ending it in the middle; `testAway`, `testAwayInStep`, `testFails`, `testLook`; `testBreak` with a script that cuts the network once `TOWER_BREAK` is there): a scratch relay with the model in
+  `<data>/models/`, a server tied to it, `TOWER_WAVS` with short.wav (~8 s) and long.wav (~16 s). Put a slow proxy between the two and the app (14 MB/s), or the loading is over at once. Debug arguments: `-speechLoad YES` (load it, not the Mac's copy), `-speechFails <n>`, `-speechSlow YES`.
+  All the other tests that dictate go through the device's model too, the Mac's copy in `~/.hegemon/speech-model`.
 A question about notifications left on a simulator's screen stays there for the next runs, and the app never becomes active: restart the simulator.
 Debug arguments: `-demoScreen devices|add|account` opens that screen alone, `-demoPanel devices|account` with `-demoSettings YES` from the settings, `-demoCode YES` logs the check of the exchange.
 The Mac app on the same Mac ties itself to the *real* server: try it in a copy with another bundle id. `CFFIXED_USER_HOME` moves its files but not its settings, they land in the real

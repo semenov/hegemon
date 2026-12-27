@@ -129,6 +129,14 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         return true
     }
 
+    #if !targetEnvironment(macCatalyst)
+    /// Pieces of the speech model came while the app was away.
+    func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String, completionHandler: @escaping () -> Void) {
+        VoiceModel.shared.wokenDone = completionHandler
+        VoiceModel.shared.connect()
+    }
+    #endif
+
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
         Push.shared.didRegister(deviceToken)
     }

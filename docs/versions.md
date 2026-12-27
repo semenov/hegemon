@@ -48,4 +48,6 @@ API 6 (Dec 25): a talk on a task's page (`saytodo`, `docs/projects-list.md`). Wi
 
 API 7 (Dec 25): tasks are cancelled and returned to work (`canceltodo`, `restoretodo`, `docs/projects-list.md`). With an older one the app has no Cancel; an older app shows a cancelled task as done, and what's written to it is refused with why. Nobody is asked to update.
 
+API 9 (Dec 27): `GET /api/speech`, the token with which an iPhone or iPad loads the speech model (`docs/dictation.md`, On the iPhone). With an older one the loading says to update the computer; a model that is there already needs no server.
+
 API 8 (Dec 26): topics (`docs/topics.md`). They come in the list as `topics` and `older_topics`, beside `chats`, so an older app doesn't see them, as projects or otherwise; a notification from one still opens it there. With an older server the app has no switch and no "Discuss separately". Nobody is asked to update.

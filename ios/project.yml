@@ -69,7 +69,7 @@ targets:
         INFOPLIST_KEY_NSCameraUsageDescription: Scan the code your computer shows, and take pictures to send in chats.
         INFOPLIST_KEY_NSPhotoLibraryUsageDescription: Send pictures in chats.
         INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: Save pictures from the chat to your library.
-        INFOPLIST_KEY_NSMicrophoneUsageDescription: Dictate messages; the Mac turns your voice into text.
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: Dictate messages. Your voice turns into text.
         INFOPLIST_KEY_UIUserInterfaceStyle: Dark
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
         # the iPad turns every way (the phone stays upright)

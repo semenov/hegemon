@@ -51,7 +51,10 @@ removed; a daily copy is in `backups/`, `hegemon backup` lists them and restores
 `files/<chat>/<message>/` (Claude gets their paths and may read that folder); Claude's own
 transcripts stay where Claude keeps them, so `claude --resume <chat id>` works too.
 
-Dictation runs on the Mac, for free, with GigaAM v4 (Russian with English) in steno, a separate
+On the iPhone and iPad dictation is recognized on the device itself, by GigaAM v4 (MIT) in Core ML, which the
+app downloads once (483 MB); no sound leaves it (`docs/dictation.md`).
+
+In the Mac app dictation runs on the Mac, for free, with GigaAM v4 (Russian with English) in steno, a separate
 service on this Mac: `steno app add hegemon` gives the key, kept in `~/.config/hegemon/steno.key`. Without it or
 when it fails, Whisper does it. `"dictation": "whisper"` in the config uses only Whisper. Sound quieter than
 `dictation_gate` (default -50 dB) isn't given to GigaAM. Every recording is kept

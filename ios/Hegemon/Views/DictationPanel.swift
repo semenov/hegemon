@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// What's being dictated, in the composer's box in place of its field (the user asked: large
-/// text, and not a panel over an empty field). The Mac sends the text in bunches; they are typed
+/// text, and not a panel over an empty field). The text comes in bunches; they are typed
 /// out letter by letter (`Typing`), and a correction just takes the old text's place.
 struct DictationText: View {
     let dictation: Dictation
@@ -58,7 +58,7 @@ struct DictationText: View {
             .frame(height: min(max(textHeight, 32), Self.maxText))
             .overlay(alignment: .top) {
                 TimelineView(.animation(paused: !typing.running)) { ctx in
-                    (lead + (typing.isEmpty ? Text(tr("Speak…", "Говорите…")).foregroundStyle(Theme.faint) : Text(typing.text(at: ctx.date))) + tail)
+                    (lead + (typing.isEmpty ? Text(dictation.preparing ? tr("Speak, the text comes in a moment…", "Говорите, текст появится через пару секунд…") : tr("Speak…", "Говорите…")).foregroundStyle(Theme.faint) : Text(typing.text(at: ctx.date))) + tail)
                         .font(.ui(20))
                         .lineSpacing(3)
                         .contentTransition(.identity)
