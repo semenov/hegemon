@@ -73,7 +73,10 @@ final class TaskAnswer: XCTestCase {
         app.swipeUp()
         sleep(1)
         Tasks.shot(app, "answer-taken")
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'The token from Telegram · a secret'")).firstMatch.exists, "not in the history")
+        // Among the comments, as the user's decision: the words, and what was attached on a line of its own.
+        let words = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'The token from Telegram' OR value CONTAINS 'The token from Telegram'"))
+        XCTAssertTrue(words.allElementsBoundByIndex.contains { $0.isHittable }, "not among the comments")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == 'a secret'")).allElementsBoundByIndex.contains { $0.isHittable }, "no word of the secret")
     }
 
     /// One being done: pictures and a file, and a pasted picture; its session has no box, only the way back to the page; then a secret.

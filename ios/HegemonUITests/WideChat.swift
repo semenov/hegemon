@@ -39,7 +39,8 @@ final class WideChat: XCTestCase {
         func check(_ name: String) {
             sleep(2)
             shot(app, name)
-            let texts = app.textViews.matching(NSPredicate(format: "value CONTAINS 'замеры лежат' OR label CONTAINS 'замеры лежат'"))
+            // Either of its last answers: in the narrowest window the card in the feed leaves room for the later one alone.
+            let texts = app.textViews.matching(NSPredicate(format: "value CONTAINS 'замеры лежат' OR label CONTAINS 'замеры лежат' OR value CONTAINS 'проверить их на обычном' OR label CONTAINS 'проверить их на обычном'"))
             let seen = texts.allElementsBoundByIndex.map(\.frame).filter { $0.width > 0 && $0.midY > 0 && $0.midY < w.frame.height }
             print("turns: \(name) window \(w.frame) field \(field.frame) answers \(seen)")
             XCTAssertFalse(seen.isEmpty, "\(name): no answer on the screen")

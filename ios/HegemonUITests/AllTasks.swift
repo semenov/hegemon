@@ -24,7 +24,17 @@ final class AllTasks: XCTestCase {
         sleep(1)
         Tasks.shot(app, "all")
         let bar = app.textFields["all.query"].frame
-        XCTAssertLessThan(next.frame.minY - bar.maxY, 60, "not opened at Open")
+        // Opened at Open: it's under the search box, or as near to it as the list goes, on a screen that holds the rest (or all) of it.
+        // Then the list is at its end: a drag up moves nothing.
+        let at = next.frame.minY, near = at - bar.maxY < 60
+        print("all: Open \(at - bar.maxY) under the search box, the window \(app.windows.firstMatch.frame.height)")
+        XCTAssertTrue(next.isHittable, "Open isn't in sight")
+        if !near {
+            let w = app.windows.firstMatch
+            w.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.7)).press(forDuration: 0.05, thenDragTo: w.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.4)))
+            sleep(1)
+            XCTAssertEqual(next.frame.minY, at, accuracy: 2, "not opened at Open: the list goes on")
+        }
         // Not the first: opened at Open, a card that needs the user is under the title bar.
         let under = app.buttons.matching(identifier: "all.task").allElementsBoundByIndex.first { $0.frame.minY > next.frame.maxY }
         try XCTUnwrap(under, "no card under Open").tap()

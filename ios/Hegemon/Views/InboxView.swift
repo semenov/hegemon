@@ -224,14 +224,31 @@ struct InboxButton: View {
 
     var body: some View {
         Button { Haptics.tap(); open() } label: {
-            HStack(spacing: 5) { // the count beside the icon: over its corner the bar cut it off
-                Image(systemName: count > 0 ? "tray.full" : "tray").foregroundStyle(count > 0 ? Theme.text : Theme.muted)
-                    .overlay(alignment: .topTrailing) { Circle().fill(Theme.accent).frame(width: 7, height: 7).offset(x: 2, y: -1).opacity(count == 0 && news ? 1 : 0) }
-                if count > 0 { Text("\(min(count, 99))").font(.ui(15, .bold).monospacedDigit()).foregroundStyle(Theme.attention).contentTransition(.numericText()) }
-            }
+            #if targetEnvironment(macCatalyst)
+            // The Mac's bar takes one picture from a button and leaves out what's beside it, so the count is in the picture.
+            if count > 0 { Image(uiImage: drawn).renderingMode(.original) } else { tray }
+            #else
+            tray
+            #endif
         }
         .accessibilityLabel(tr("Inbox", "Входящие"))
         .accessibilityValue(count > 0 ? tr("\(count) waiting", "Ждут: \(count)") : news ? tr("Something new", "Есть новое") : "")
         .accessibilityIdentifier("list.inbox")
     }
+
+    private var tray: some View {
+        HStack(spacing: 5) { // the count beside the icon: over its corner the bar cut it off
+            Image(systemName: count > 0 ? "tray.full" : "tray").foregroundStyle(count > 0 ? Theme.text : Theme.muted)
+                .overlay(alignment: .topTrailing) { Circle().fill(Theme.accent).frame(width: 7, height: 7).offset(x: 2, y: -1).opacity(count == 0 && news ? 1 : 0) }
+            if count > 0 { Text("\(min(count, 99))").font(.ui(15, .bold).monospacedDigit()).foregroundStyle(Theme.attention).contentTransition(.numericText()) }
+        }
+    }
+
+    #if targetEnvironment(macCatalyst)
+    @MainActor private var drawn: UIImage {
+        let r = ImageRenderer(content: tray.font(.ui(17.5)).padding(2)) // as large as the bar's own icons
+        r.scale = 2
+        return r.uiImage ?? UIImage()
+    }
+    #endif
 }

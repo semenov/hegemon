@@ -246,7 +246,7 @@ hgm-bb11bb (`HEGEMON_SOCKET`, `HEGEMON_CHAT`, as below). The commands really run
 `TogetherTasks` (several in one session) wants only `tools/stage-together.sh <empty dir> <sim>` running beside it (the app newly installed first, `simctl uninstall` before it: the script ties the simulator, and one tied to an earlier scratch server stays on that), `TOWER_SHOTS=<dir>/shots`;
 `testEnds` last, it ends two of the three. `touch <dir>/stop` ends it. `TOWER_RU=1` for Russian.
 In iPad landscape `ListSearch` fails on its drag (it's over the open chat, not the list). `AllTasks/testAll` wants `stage-tasks.py` alone, nothing
-running; `ListSwipes` another archived project.
+running (any height of screen: where the list ends before Open is at the top, it checks that it can't go further); `ListSwipes` another archived project.
 `TaskMarkdown` wants `stage-tasks.py` (its five tasks push rows off the screen for `TaskScreen/testAttached`), then `tools/stage-task-markdown.py`, and the sleeping `claude`; `TOWER_CHAT` is hegemon's.
 `TaskPictures` (UI) opens every picture on the pages of the tasks in `TOWER_TASKS` ("<title>=<how many>|...") full screen: tasks with
 `"by": "chat"` and `![name](/a/path.png)` in `text`, `skipped` or `result`; `TOWER_LINK`, the words of a link to an .md; `testSession` (`TOWER_TASK`, one being done): the first message of its session.
