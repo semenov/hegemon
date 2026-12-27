@@ -315,7 +315,7 @@ func (c *Chat) cxWake(what, name, status, outIs, out string) {
 		return
 	}
 	note := ended + "Go on with the task; it still ends with `hegemon task done` or `hegemon task blocked`.\n</hegemon-note>"
-	if status, resp := c.send(messageIn{Text: map[bool]string{true: "The background command has ended.", false: "The subagent has ended."}[what == "A command"], From: "Tasks", note: note}); status != 200 {
+	if status, resp := c.send(messageIn{Text: map[bool]string{true: "The background command has ended.", false: "The subagent has ended."}[what == "A command"], From: fromTasks, note: note}); status != 200 {
 		log.Printf("chat %s: codex: couldn't tell of a command's end: %v", c.meta.ID[:8], resp)
 	}
 }

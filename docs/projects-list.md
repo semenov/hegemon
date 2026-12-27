@@ -242,6 +242,14 @@
     the user is doing something in the app or dictates (2 min at most), the limit is used up or the agent signed out. Dropped for an archived chat and one where the user never said a word.
   - **Silence leaves no trace.** The agent answers `SILENT`; the message, the thinking and that word are veiled (`Item.Veiled`: never sent to the apps, whole or in parts) and deleted at the turn's end, the turn is "quiet", the chat keeps its place in the
     list. The first real word or step lifts the veil, and the message ("A task is done", its title) appears before it. `newsTurn` does it in `put`, one place for the four agents.
+  - **The word is never seen, whatever began the turn** (`backend/silence.go`; hgm-wbnzqw, the user, Dec 27, of a `SILENT` with its time and price after a background command of the chat's own: "what's this, it's not the first time"). It was veiled only in turns about the tasks' news;
+    an agent that knows it also says it when its background work ends, to another project's message (three times in the chat of mac-mini-nsk), after "Go on.". Now it's hidden by what it is: while it streams, at the end of other words (`shownText`), in topics, HQ and tasks' sessions too, for all four agents.
+    - What's left at the turn's end goes by who waited for it (`whoWaits`). Nobody: nothing, the turn is "quiet", nothing unread, no notification, the chat keeps its place, also while such a turn goes on (`askedNow`). Its cause stays: "Background command … finished", the other project's card.
+      The user: a line, "Read, nothing to add" (`nothingToAdd`), in the notification too. A task that had asked the chat: the same words as its answer, else it would wait for ever.
+    - Outside the news only `SILENT` in capitals counts: "Silent" may be a translation the user asked for.
+    - Saved ones go when the chat is read from the disk, those in pages when they're sent to an app (`unsaid`).
+    - Agents are told so (`silentPrompt`, `promptRev` 32): the word also for the end of their own background work that means nothing to the user, never to a message of the user's.
+    - Tests: `TestSilent…`, `TestSpokenAnyTurn`, `TestAskSilent`; live `TOWER_PARITY_ONLY=silence`.
   - A second notification comes only if the chat asks the user something (`asksUser`); else the chat is only unread.
   - Not lost, not told twice: `Telling` is what the agent has now. A restart, a crash or an error before its first word or step puts it back; after that it goes on as any answer.
   - Not without end: with no word of the user's in between, the chat may add, start or answer 5 tasks (`maxByItself`); no moving work elsewhere, no `--agreed` (`forAgents`, `turnBy` "tasks"). Its words to a task then count as an agent's, not the user's.

@@ -366,7 +366,7 @@ func readChats() {
 
 // restore gives the chat its saved items: whatever was in flight when the server stopped is over.
 func (c *Chat) restore(items []*Item) {
-	items = c.restoreNews(items)
+	items = shownItems(c.restoreNews(items)) // what was veiled in a turn that was cut off goes
 	// A message still "queued" with an answer after it was taken, its echo missed.
 	answered := -1
 	for i, it := range items {
@@ -604,7 +604,7 @@ func (c *Chat) put(it *Item) {
 	if it.Veiled {
 		c.scheduleSave()
 	} else {
-		cp := *it
+		cp := *it.forApp()
 		c.emit(Event{Op: "put", Item: &cp})
 	}
 	if it.Kind == "turn" && fresh {
@@ -643,7 +643,15 @@ func (c *Chat) appendTo(id, field, s string) {
 	}
 	switch field {
 	case "text":
+		had := len(it.forApp().Text)
 		it.Text += s
+		if !it.Veiled {
+			now := it.forApp().Text
+			if len(now) <= had { // it may become the silent word
+				return
+			}
+			s = now[had:]
+		}
 	case "input_raw":
 		it.InputRaw += s
 	}
@@ -651,7 +659,7 @@ func (c *Chat) appendTo(id, field, s string) {
 		if it.Kind == "text" && !maySilent(it.Text) { // it does say something
 			c.unveil()
 			it.Veiled = false
-			cp := *it
+			cp := *it.forApp()
 			c.emit(Event{Op: "put", Item: &cp})
 		}
 		return
@@ -763,7 +771,7 @@ func (c *Chat) summary() Summary {
 			s.Waiting = true
 		}
 		if s.Preview == "" && (it.Kind == "text" || it.Kind == "user") && strings.TrimSpace(it.Text) != "" {
-			p := it.Text
+			p := it.forApp().Text
 			if it.Kind == "text" {
 				p, _ = splitReplies(p)
 				p = mdLink.ReplaceAllString(p, "$1") // a link is its name, not a path

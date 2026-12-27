@@ -923,7 +923,7 @@ func (c *Chat) linkTurn(turn *Item) {
 		if it == nil || l.Kind == linkHandoff && it.State != "sent" {
 			continue
 		}
-		how, say := "done", text
+		how, say := "done", cmp.Or(text, nothingToAdd)
 		switch {
 		case turn.Error != "":
 			how, say = "failed", turn.Error

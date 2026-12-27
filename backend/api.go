@@ -536,6 +536,13 @@ func (c *Chat) send(in messageIn) (status int, resp any) {
 	c.takeCut(&in)
 	if !in.quiet && !in.byAgent && !appSaid(in.From) {
 		c.meta.ByItself, c.newsUpdated = 0, time.Time{} // the user's word
+	} else if (in.byAgent || appSaid(in.From)) && !c.isRoom() && !c.busy() && c.newsUpdated.IsZero() {
+		c.askedNow, c.newsUpdated = true, c.meta.Updated // the chat keeps its place till something is said (keepsPlace)
+		defer func() {
+			if status != 200 {
+				c.askedNow, c.newsUpdated = false, time.Time{}
+			}
+		}()
 	}
 	if len(in.Secrets) > 0 {
 		var err error

@@ -65,6 +65,24 @@ func TestAskIsNotForUser(t *testing.T) {
 	}
 }
 
+// Asked by a task, the chat has only the silent word: the user sees nothing, and the task isn't left waiting.
+func TestAskSilent(t *testing.T) {
+	r := newLinkRig(t)
+	h := r.home
+	r.addTo(r.site, "S")
+	s := r.room(r.site, "S")
+	r.must(s, localRequest{To: "ask", Key: "two", Text: "Anything against it?"})
+	waitFor(t, "the chat is asked", func() bool { return r.lastIn(h).Text == "Anything against it?" })
+	pushed := r.pushed()
+	answers(h, r.autoRig, silentWord)
+	waitFor(t, "the answer", func() bool { return r.lastIn(s).Text == nothingToAdd })
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if strings.Contains(string(h.snapshot()), silentWord) || h.summary().Unread || r.pushed() != pushed {
+		t.Fatal(string(h.snapshot()), r.pushed())
+	}
+}
+
 func TestExchanges(t *testing.T) {
 	ask := &Item{ID: "u-" + askItem + "1", Kind: "user", From: askedFrom + "hgm-aaaaaa of one", State: "sent"}
 	it := func(id, kind, text, state string) *Item { return &Item{ID: id, Kind: kind, Text: text, State: state} }

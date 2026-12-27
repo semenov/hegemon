@@ -214,10 +214,13 @@ func (c *Chat) notifyAnswer(turn *Item) {
 		body = pushPreview(c.lastAnswer())
 		if body == "" {
 			body = "Done"
+			if n := len(c.items); n > 1 && c.items[n-2].Kind == "notice" && c.items[n-2].Text == nothingToAdd {
+				body = nothingToAdd
+			}
 		}
 	}
 	ru := body // Claude's own words stay as they are
-	if turn.Error != "" || body == "Done" {
+	if turn.Error != "" || body == "Done" || body == nothingToAdd {
 		ru = russian(body)
 	}
 	if turn.Until > 0 { // a used-up limit: when it's back

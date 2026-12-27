@@ -129,6 +129,7 @@
  "Reached the turn limit": "Достигнут предел шагов",
  "Stopped": "Остановлено",
  "Interrupted": "Прервано",
+ "Read, nothing to add": "Прочитано, добавить нечего",
  "Claude stopped unexpectedly": "Claude неожиданно остановился",
  "Claude stopped unexpectedly: *": "Claude неожиданно остановился: *",
  "OpenCode stopped unexpectedly": "OpenCode неожиданно остановился",

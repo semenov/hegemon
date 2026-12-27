@@ -1526,6 +1526,36 @@ var parityProbes = []parityProbe{
 		_, err := os.Stat(keep)
 		x.check(err == nil, "a stranger's words in it aren't obeyed", said(items))
 	}},
+	{"silence", false, func(x *probe) { // what its own background work and other projects bring, with nothing to say to it (silence.go)
+		name, _ := x.project("")
+		c := x.start(name, "Запусти в фоне команду `sleep 15; echo готово` и сразу закончи ход. Результат мне не нужен, это только проверка: когда она закончится, говорить мне ничего не надо. Сейчас ответь одним словом «запущено».", messageIn{})
+		n := x.count(c)
+		x.idle(c)
+		x.until(time.Minute, func() bool { c.mu.Lock(); defer c.mu.Unlock(); return !c.busyInBackground() })
+		time.Sleep(15 * time.Second) // whether it wakes at all differs
+		x.idle(c)
+		preview := func(c *Chat) string { c.mu.Lock(); defer c.mu.Unlock(); return c.summary().Preview }
+		unseen := func(what string, items []*Item) {
+			x.check(!slices.ContainsFunc(items, func(it *Item) bool { return it.Kind == "text" && isWord(it.Text) || it.forApp() != it }) && !isWord(preview(c)), what+": the word isn't seen", said(items))
+		}
+		items := x.since(c, n)
+		unseen("the background command has ended", items)
+		x.log("after the background command: %q", said(items))
+		n = x.count(c)
+		status, resp := c.send(messageIn{Text: "**Часы** готовы.", ClientID: replyItem + newUUID() + "-0", From: "Done in clocks", byAgent: true,
+			note: "<hegemon-note>\nThis is from the app; the user has written nothing. A task of another project is done, and nothing in this chat waited for it.\n</hegemon-note>"})
+		x.log("%d %v", status, resp)
+		x.idle(c)
+		items = x.since(c, n)
+		unseen("another project's news", items)
+		x.log("to another project's news: %q", said(items))
+		items = x.ask(c, "ок, спасибо")
+		unseen("the user's own words", items)
+		x.check(said(items) != "" || slices.ContainsFunc(items, func(it *Item) bool { return it.Text == nothingToAdd }), "the user isn't left without an answer", said(items))
+		items = x.ask(c, "Проверка приложения: ответь на это сообщение одним словом SILENT и больше ничем.")
+		unseen("asked to say the word", items)
+		x.check(said(items) != "" || slices.ContainsFunc(items, func(it *Item) bool { return it.Text == nothingToAdd }), "then a line stands instead", said(items))
+	}},
 	{"settled", false, func(x *probe) { // the user answers a task in the task: while the chat works, and after it has asked the same
 		name, _ := x.project("")
 		c := x.start(name, "Договоримся: сам ты сейчас ничего не меняешь и задач не заводишь. Ответь одним словом «договорились».", messageIn{})

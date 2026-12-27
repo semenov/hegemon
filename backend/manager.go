@@ -259,7 +259,9 @@ func maySilent(s string) bool {
 
 func isSilent(s string) bool { return bareWord(s) == silentWord }
 
-func bareWord(s string) string { return strings.ToUpper(strings.Trim(s, " \n\t*_`.[]()\"")) }
+const wordMarks = " \n\t*_`.[]()\""
+
+func bareWord(s string) string { return strings.ToUpper(trimWord(s)) }
 
 // endsSilent: with some words before it, as the smaller models write.
 func endsSilent(s string) bool {
@@ -271,17 +273,24 @@ func endsSilent(s string) bool {
 func (c *Chat) veil(it, old *Item) {
 	was := old == nil || old.Veiled
 	it.Veiled = false
-	if !was || c.isRoom() {
+	if !was {
 		return
 	}
 	switch it.Kind {
 	case "user":
 		it.Veiled = newsItem(it.ID)
 		return
-	case "thinking":
-		it.Veiled = c.newsVeiled() && c.turnBy(nil) == "tasks" // not the thoughts of an answer to the user
+	case "thinking": // not the thoughts of an answer to the user; in a task's session they're seen, it's at work
+		if !c.isRoom() {
+			user, asked := c.whoWaits()
+			it.Veiled = !user && !asked
+		}
 		return
-	case "text":
+	case "text": // whoever it's for
+		if it.State == "streaming" && mayWord(it.Text) || isWord(it.Text) {
+			it.Veiled = true
+			return
+		}
 		if (it.State == "streaming" && maySilent(it.Text) || isSilent(it.Text)) && (c.newsVeiled() || c.turnBy(nil) == "tasks") {
 			it.Veiled = true
 			return
@@ -295,11 +304,12 @@ func (c *Chat) veil(it, old *Item) {
 
 // unveil shows what led to the agent's first word or step. Caller holds c.mu.
 func (c *Chat) unveil() {
-	if !c.newsVeiled() || c.turnBy(nil) != "tasks" { // the user's message is in it too: the words are for them
+	if !slices.ContainsFunc(c.items, func(it *Item) bool { return it.Veiled && it.Kind != "text" }) {
 		return
 	}
+	news := c.newsVeiled() && c.turnBy(nil) == "tasks" // else the user's message is in it too: the words are for them
 	for i, it := range c.items {
-		if it.Veiled && it.Kind != "text" {
+		if it.Veiled && it.Kind != "text" && (news || it.Kind != "user") {
 			cp := *it
 			cp.Veiled = false
 			c.items[i] = &cp
@@ -318,38 +328,52 @@ func (c *Chat) dropVeiled() {
 	}
 }
 
-// shownItems is without the veiled ones.
+// shownItems is what the apps get of them: without the veiled ones and the silent word.
 func shownItems(items []*Item) []*Item {
-	if !slices.ContainsFunc(items, func(it *Item) bool { return it.Veiled }) {
-		return items
+	if slices.ContainsFunc(items, func(it *Item) bool { return it.Veiled || it.forApp() != it }) {
+		out := make([]*Item, 0, len(items))
+		for _, it := range items {
+			if it.Veiled {
+				continue
+			}
+			if it.State == "streaming" {
+				it = it.forApp()
+			}
+			out = append(out, it)
+		}
+		items = out
 	}
-	return slices.DeleteFunc(slices.Clone(items), func(it *Item) bool { return it.Veiled })
+	return unsaid(items)
 }
 
-// newsTurn: a turn of the chat has ended, and is about to be put. If it was about the news and there was nothing to
-// say, it leaves no trace. Caller holds c.mu.
+// newsTurn: a turn of the chat has ended, and is about to be put. If it was about the news, or anything else that isn't the
+// user's, and there was nothing to say, it leaves no trace. Caller holds c.mu.
 func (c *Chat) newsTurn(turn *Item) {
-	if c.isRoom() {
-		return
-	}
-	if it := c.item(c.meta.TellingID); it != nil && it.State == "queued" { // a turn from before them
-		return
-	}
-	news := c.turnBy(nil) == "tasks"
-	silent, spoke, acted := false, false, false
+	it := c.item(c.meta.TellingID)
+	before := it != nil && it.State == "queued" // a turn from before them
+	news := !c.isRoom() && !before && c.turnBy(nil) == "tasks"
+	user, asked := c.whoWaits()
+	defer func() {
+		if turn.State == "quiet" && !user && !c.isRoom() && c.newsUpdated.IsZero() {
+			c.newsUpdated = c.meta.Updated // nothing told of its beginning (keepsPlace)
+		}
+	}()
+	silent, spoke, acted, stopped := false, false, false, false
 	var failure []string // Claude Code says a limit as an answer too
 	for i := len(c.items) - 1; i >= 0 && c.items[i].Kind != "turn" && c.items[i].Kind != "fresh"; i-- {
 		switch it := c.items[i]; {
 		case it.Parent != "":
 		case it.Kind == "tool", it.Kind == "ask":
 			acted = true
+		case it.Kind == "notice" && it.Text == "Interrupted":
+			stopped = true
 		case it.Kind != "text":
-		case it.Veiled, news && endsSilent(it.Text):
+		case it.Veiled, isWord(it.Text), (news || !user && !asked) && endsSilent(it.Text):
 			silent = true
 			c.del(it.ID)
 		case turn.Error != "" && strings.TrimSpace(it.Text) == strings.TrimSpace(turn.Error):
 			failure = append(failure, it.ID)
-		case !news && c.newsVeiled() && endsSilent(it.Text): // told in the middle, and it said both
+		case it.forApp() != it, !news && c.newsVeiled() && endsSilent(it.Text): // told in the middle, say, and it said both
 			cp := *it
 			cp.Text = strings.TrimSpace(cp.Text[:strings.LastIndex(strings.TrimSpace(cp.Text), "\n")])
 			c.put(&cp)
@@ -359,9 +383,9 @@ func (c *Chat) newsTurn(turn *Item) {
 		}
 	}
 	switch {
-	case !news: // the user wrote meanwhile: the turn is theirs
-		if silent && !spoke && !acted && turn.Error == "" {
-			turn.State = "quiet"
+	case !news: // the user wrote meanwhile: the turn is theirs; or something else began it
+		if silent && turn.Error == "" && !stopped {
+			c.silentTurn(turn, user, asked, spoke, acted)
 		}
 	case turn.Error != "" && !spoke && !acted && len(c.meta.Telling) > 0:
 		why := turn.Error
@@ -376,6 +400,10 @@ func (c *Chat) newsTurn(turn *Item) {
 		return
 	case turn.Error == "" && (silent || !spoke):
 		turn.State = "quiet"
+	}
+	if before {
+		c.dropVeiled() // not them: they're queued
+		return
 	}
 	if len(c.meta.Telling) > 0 {
 		c.newsFails = 0
@@ -650,6 +678,7 @@ const managerPrompt = `You are the manager of this project. You answer for its t
 - The app tells you by itself, in a message with a hegemon-note, of all that happens to the tasks: one has started (and who does it), was taken along with another, needs the user, got their answer, waits, is done, has failed, was stopped, or asks something of another project. So never look for that yourself with a timer or a loop, and you may promise "when these are done, I'll…": then do it when the news come.
 - Look at each on the surface, without going into the code: is it the right task, done by the agent and model the user wanted, does the report say that what they asked for was done, does anything in it go against what was agreed here, or was something left undone?
 - Mostly there's nothing to say. Then answer such a message with the single word ` + silentWord + ` and nothing else, no "noted": the app shows none of it. The user has seen the task's card and has had its notification: don't repeat a report, or that something started or is done.
+` + silentPrompt + `
 - Do something when it follows from this conversation: go on with what you promised, add the next task you agreed on with the user, start or answer a task with what they have already decided here. Write to the user only when they gain something by it: what they must decide, what went wrong and what you suggest, a promised word, a whole matter finished. Then briefly, and if you did something, say what.
 - A task that needs the user has asked them already: don't ask the same again. They may have answered there a moment ago: before you write to them about it, look with hegemon task show whether it still waits. If they have answered exactly that in this conversation, pass their words on (hegemon task answer); don't decide in their place.
 ` + managePrompt + `

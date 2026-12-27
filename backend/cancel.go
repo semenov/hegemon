@@ -210,7 +210,7 @@ func (c *Chat) tellCancelled(r *Chat, t Todo, left []string, reason string, w wo
 		s += " Leave what's done of it in the folder as it is, as long as the project works; undo what is half done and breaks something."
 	}
 	s += " Go on with the rest: " + strings.Join(left, ", ") + "."
-	status, resp := r.send(messageIn{Text: t.Key + " is cancelled.", From: "Tasks", note: "<hegemon-note>\nThis message is from the app. " + s + "\n</hegemon-note>"})
+	status, resp := r.send(messageIn{Text: t.Key + " is cancelled.", From: fromTasks, note: "<hegemon-note>\nThis message is from the app. " + s + "\n</hegemon-note>"})
 	if status != 200 {
 		log.Printf("chat %s: the session of %s wasn't told: %v", c.meta.ID[:8], t.Key, resp)
 	}

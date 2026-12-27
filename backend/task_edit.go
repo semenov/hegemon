@@ -95,6 +95,9 @@ func (c *Chat) taskNotes() []string {
 			out = append(out, focusNote(orderNews+orderPrompt))
 		}
 	}
+	if c.tellSilent() {
+		out = append(out, focusNote(silentNews+silentPrompt))
+	}
 	if c.tellPlanning() {
 		out = append(out, focusNote(planningNews+planningPrompt))
 	}

@@ -488,14 +488,14 @@ func (c *Chat) stepJob(id string) {
 		c.setJob(id, func(j *Job) { j.Merge = mergeNow })
 		c.todosChanged()
 		unlock()
-		if status, resp := r.send(messageIn{Text: "It's your turn to merge.", From: "Tasks", note: "<hegemon-note>\nThis message is from the app. " + mergeText(w) + "\n</hegemon-note>"}); status != 200 {
+		if status, resp := r.send(messageIn{Text: "It's your turn to merge.", From: fromTasks, note: "<hegemon-note>\nThis message is from the app. " + mergeText(w) + "\n</hegemon-note>"}); status != 200 {
 			c.sendFailed(id, status, resp)
 		}
 	case j.Err == "" && (!j.Cut || !cut) && c.expects(id): // an answer from another chat, in minutes: it keeps its place
 	case len(hangs) > 0:
 		c.setJob(id, func(j *Job) { j.Checks++ })
 		unlock()
-		if status, resp := r.send(messageIn{Text: "How is it going in the background?", From: "Tasks", note: hangNote(hangs, line)}); status != 200 {
+		if status, resp := r.send(messageIn{Text: "How is it going in the background?", From: fromTasks, note: hangNote(hangs, line)}); status != 200 {
 			c.sendFailed(id, status, resp)
 		}
 	case j.Err == "" && !j.Cut && (j.Nudges >= autoNudges || j.Asks >= autoAsks):
@@ -515,7 +515,7 @@ func (c *Chat) stepJob(id string) {
 		}
 		more, own := c.togetherNote(id, 2000), c.ownRules()
 		unlock()
-		if status, resp := r.send(messageIn{Text: "Go on with the task.", From: "Tasks", note: autoNudge(now, w, j.Merge, more, own)}); status != 200 {
+		if status, resp := r.send(messageIn{Text: "Go on with the task.", From: fromTasks, note: autoNudge(now, w, j.Merge, more, own)}); status != 200 {
 			c.sendFailed(id, status, resp)
 		}
 	}
@@ -769,7 +769,7 @@ func (c *Chat) startTask(id string) {
 			in.note += "\n\n<hegemon-note>\nAnother task is merging just now, and yours is next: end your turn, without a report. A message comes when it's your turn.\n</hegemon-note>"
 		}
 		if merges && back {
-			in = messageIn{Text: "It's your turn to merge.", ClientID: in.ClientID, From: "Tasks", note: in.note}
+			in = messageIn{Text: "It's your turn to merge.", ClientID: in.ClientID, From: fromTasks, note: in.note}
 		}
 	}
 	got, any := takeNews(id) // what it waited for, or what came while it lay
