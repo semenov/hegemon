@@ -143,7 +143,7 @@ struct EntryPage: View {
                 RichQuestion(text: e.asks)
                 if let c = e.command, !c.isEmpty { OutputBox(text: c, color: Theme.codeText, limit: 14) }
             }
-            if let t = e.brief?.then { part(tr("What follows", "Что будет дальше"), t, "then") }
+            if let t = e.brief?.then ?? allowed(e) { part(tr("What follows", "Что будет дальше"), t, "then") }
             if let a = e.brief?.advice { part(tr("The agent's advice", "Совет агента"), a, "advice") }
             if let s = e.ended, e.kind != "notice" {
                 Label(s, systemImage: e.endedIcon).font(.ui(15, .medium)).foregroundStyle(e.how == "allowed" || e.how == "answered" ? Theme.accent : Theme.muted)
@@ -162,6 +162,13 @@ struct EntryPage: View {
         guard e.kind == "question", let t = whole?.item?.text else { return nil }
         let rest = QuickReplies.question(QuickReplies.split(t).text)?.rest ?? ""
         return rest.isEmpty ? nil : rest
+    }
+
+    /// What follows a permission is the same each time, so it's there also when the agent hasn't said it.
+    private func allowed(_ e: InboxEntry) -> String? {
+        guard e.need == "allow", e.closed == nil, e.command?.isEmpty == false else { return nil }
+        return tr("Allow: the step runs once, and the work goes on. Deny: it doesn't run. While there's no answer, it isn't run.",
+                  "Разрешите: шаг выполнится один раз, и работа пойдёт дальше. Отклоните: он не выполнится. Пока ответа нет, шаг не выполняется.")
     }
 
     @ViewBuilder private func part(_ name: String, _ text: String, _ id: String) -> some View {

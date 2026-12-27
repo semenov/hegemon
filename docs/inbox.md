@@ -19,7 +19,7 @@ The user, the same day: from each question it has to be clear what happened, wha
 
 - Being told so wasn't enough for the agents (hgm-jygq9j), so the parts are named (`briefWords`: happened, need, then, advice, question, the ready answers) and **the server checks them** (`Brief.missing`): one without goes back to the agent with what's missing, three times at most, then it's taken as it is. A question is never lost over its form.
 - A task's question is its `blocked` report in that shape. A chat's stands at the end of a message, for somebody who follows the talk; the parts come beside it, `hegemon task context [q3]`. If the chat forgot, it's asked once, by a message nobody sees (`askContexts`), and until then the entry shows the message itself.
-- For a permission the server adds the very command and whose review stopped it.
+- For a permission the server adds the very command and whose review stopped it. What follows from Allow and Deny is the same each time: the app says it where the agent hasn't.
 
 ## Old ones go by themselves
 

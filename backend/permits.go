@@ -480,7 +480,11 @@ func permitTold(p Permit, how, what string) string {
 	return "This step didn't run: " + what + "\n" + p.left() + `
 The app will ask the user, once you've reported: they see this very step with the buttons Allow and Deny, and may answer in hours. Your session goes on then.
 - Now do what doesn't depend on it. Don't try the step again, and don't look for a way around it: no other command that does the same, no script for the user to run instead.
-- When only this is left: put your work into the state in which a blocked task is left, then hegemon task blocked, with a few sentences on standard input for somebody who has forgotten the task: what it's about, what this step does and why it's needed, what becomes of the task without it. No question, no ready answers and no command in it: the app adds them.
+- When only this is left: put your work into the state in which a blocked task is left, then hegemon task blocked, with these two parts on standard input, in the user's language, the names of the parts in English:
+
+` + permitWords + `
+
+  No question, no ready answers and no command in it: the app adds them.
 - If the task turns out to be finished without the step, report it as done. Then nobody is asked.`
 }
 

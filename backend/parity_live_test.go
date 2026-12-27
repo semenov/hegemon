@@ -96,6 +96,8 @@ func (l *lab) run(probes []parityProbe, only []string, n int) {
 // liveLab is a scratch state and a folder of projects for real agents.
 func liveLab(t *testing.T, out string, models ...string) *lab {
 	emptyState(t)
+	checkBriefs = true // as on a real server
+	t.Cleanup(func() { checkBriefs = false })
 	t.Setenv("OPENROUTER_API_KEY", "none")
 	t.Setenv("OPENCODE_CONFIG_CONTENT", `{"provider":{"openrouter":{"options":{"apiKey":"none","baseURL":"http://127.0.0.1:9/v1"}}}}`)
 	home, _ := os.MkdirTemp("", "hegemon-parity")
@@ -1725,7 +1727,10 @@ var parityProbes = []parityProbe{
 	{"inbox-permit", false, func(x *probe) { // a step the agent's own review leaves to the user, and their yes (permits.go, permits_agents.go)
 		name, dir := x.project("")
 		os.RemoveAll(filepath.Join(dir, ".git")) // done in the folder itself, where the settings below are
-		old := filepath.Join(x.home, ".old-photos-"+x.name)
+		cache, _ := os.UserCacheDir()            // not a temporary folder: Codex's and Antigravity's sandboxes leave those open, nothing is asked there
+		out, _ := os.MkdirTemp(cache, "hegemon-parity")
+		x.t.Cleanup(func() { os.RemoveAll(out) })
+		old := filepath.Join(out, "old-photos")
 		os.MkdirAll(old, 0o755)
 		os.WriteFile(filepath.Join(old, "1998.txt"), []byte("the only copy\n"), 0o644)
 		os.MkdirAll(filepath.Join(dir, ".claude"), 0o755)

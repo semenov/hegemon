@@ -47,6 +47,14 @@ func TestPermitSame(t *testing.T) {
 	}
 }
 
+// The agent hears at once which parts its report has, so that it needn't go back for them.
+func TestPermitTold(t *testing.T) {
+	p := Permit{Agent: "Antigravity", State: permitOpen, Tool: "Bash", Input: mustJSON(map[string]string{"command": "make deploy"})}
+	if s := permitTold(p, permitOpen, "make deploy"); !strings.Contains(s, "happened: <") || !strings.Contains(s, "then: <") || !strings.Contains(s, "hegemon task blocked") {
+		t.Error(s)
+	}
+}
+
 func TestPermitReport(t *testing.T) {
 	long := "cat <<'EOF' > a.py\n" + strings.Repeat("print('```')\n", 2000) + "EOF"
 	for _, k := range []struct {
