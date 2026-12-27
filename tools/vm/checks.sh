@@ -281,6 +281,10 @@ part_server() {
   screen wait "Лимиты сессии" 40 >/dev/null; screen click 927,170; screen wait "Агент и модель" 15 >/dev/null; screen drag 1952,560 1952,1500
   is "in Russian too" screen wait "Сервер работает" 15
   shot russian
+  tell '<<<[{"cmd":"sleep 100"},{"say":"woke up"}]>>>' >/dev/null
+  sleep 4; screen click "Перезапустить" 5
+  is "the question in Russian" screen wait "Сейчас работают" 10
+  shot russian-asks
 }
 
 part_other() {
