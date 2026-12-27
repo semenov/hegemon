@@ -104,6 +104,23 @@ final class SpeechModel: XCTestCase {
         has("про отчёт", "after coming back")
     }
 
+    /// Nothing is put right after the model: raw.wav with "Клод", "виспер", "гитхаб" in it, TOWER_RAW what its engine writes for it on the processor, which the simulator uses
+    /// (docs/dictation.md). Shown so while speaking, and put into the field so.
+    func testRaw() {
+        launch("raw", load: false)
+        mic.tap()
+        XCTAssertTrue(discard.waitForExistence(timeout: 5))
+        sleep(12)
+        let shown = app.descendants(matching: .any)["dictation.text"].firstMatch.label
+        Tasks.shot(app, "speech-raw")
+        mic.tap()
+        XCTAssertTrue(discard.waitForNonExistence(timeout: 20))
+        sleep(1)
+        Tasks.shot(app, "speech-raw-field")
+        XCTAssertEqual(value, env["TOWER_RAW"])
+        XCTAssertTrue(!shown.isEmpty && value.hasPrefix(shown), "while speaking: \(shown)")
+    }
+
     /// Gone to another app while the graphics chip is at a step: all of it is heard again on the processor.
     func testAwayInStep() {
         launch("long", load: false, ["-speechSlow", "YES"])

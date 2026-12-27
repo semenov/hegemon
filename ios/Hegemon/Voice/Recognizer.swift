@@ -1,8 +1,8 @@
 import CoreML
 import Foundation
 
-/// Speech to text on this device (docs/dictation.md, On the iPhone): the model, held between dictations, the quiet gate and the
-/// English words. On a thread of its own: a step takes 40 ms, loading seconds.
+/// Speech to text on this device (docs/dictation.md, On the iPhone): the model, held between dictations, and the quiet
+/// gate. The text is the model's own, no word is put right after it (the user, Dec 27). On a thread of its own: a step takes 40 ms, loading seconds.
 actor Recognizer {
     static let shared = Recognizer()
     private let queue = DispatchSerialQueue(label: "ai.semenov.hegemon.recognizer", qos: .userInitiated)
@@ -14,8 +14,6 @@ actor Recognizer {
     private var engine: GigaAMEngine?
     private var chip = Chip.graphics
     private var gate = VoiceGate()
-    private var words = TermFixer()
-    private var said = ""
 
     func prepare(_ folder: URL, _ on: Chip) throws {
         #if targetEnvironment(simulator)
@@ -43,14 +41,14 @@ actor Recognizer {
         if first {
             try engine.reset()
             gate = VoiceGate()
-            words.reset()
         }
-        let new = try engine.feed(gate.feed(pcm, last: last), final: last)
-        if first || !new.isEmpty { words.add(new); said = words.text }
+        try engine.feed(gate.feed(pcm))
+        // The end apart, as steno does it: a pause inside a last piece that is long (heard again, or a model that was late) keeps its silence.
+        if last { try engine.feed(gate.feed(Data(), last: true), final: true) }
         if last, engine.steps > 0 {
             Log.add(String(format: "speech: %d steps, %.0f ms each; %@", engine.steps, engine.stepSeconds / Double(engine.steps) * 1000, Memory.said))
         }
-        return said
+        return engine.text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     #if DEBUG

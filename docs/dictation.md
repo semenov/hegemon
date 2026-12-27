@@ -22,7 +22,15 @@ The way through the computer (steno, Whisper; all the rest of this file) is the 
   processor (`Recognizer.Chip`; the model's state goes over, tried on the user's recordings); a step that was on the graphics chip at that moment isn't trusted and all is heard again. If iOS freezes the app first, it goes on when it's back. If it ends the app
   then, what was on the screen is in the draft, and the last second may be lost.
 - **The model fails**: once more by itself, with the model loaded anew; twice: the user is asked, and all of the sound is still there (`stuck`).
-- The gate and the English words are steno's `gate.go`, `terms.go`, `sounds.go` in Swift (`Voice/`): **a new word goes into both**. Compared with steno's own texts on 40 of the user's recordings (13.6 min): 38 to the letter, 4 words of 1129 other.
+- **The text is the model's own: no word is put right after it** (the user, Dec 27, hgm-jytkne, having compared with Steno Lab, steno's trial app, with its "Замена IT-терминов" off: "let's turn off all these
+  autocorrections and just use the raw model, and see how it works"). steno's 14 replacements ("клод" → Claude, "мд" → MD...) were here for a day, `Voice/VoiceTerms.swift` before that commit. It's a trial of the user's: don't bring them back
+  without their word. **A new English word goes only into steno**, for the Mac app. Only the edges' spaces are cut, and in the middle of a text that's there already `Splice` tidies the seam.
+- The gate is steno's `gate.go` in Swift (`VoiceGate`), at -50 dB as there.
+- **Against Steno Lab's own engine and gate, fed as it feeds them** (FP16, graphics chip, terms off), on this Mac, on the user's recordings: 200 of 200 to the letter (6314 words), nothing shown was rewritten; in pieces of 10 s (a model that was late) 60 of 60.
+  The way of the sound, 60 recordings, 2165 words: through a microphone of 48 kHz and our converter 29 other words, the same in one go at the best quality; a mere shift by 5 ms gives 63, so that's the model's own wavering, not the converter. Through 8 kHz,
+  as an old Bluetooth headset has it, 109. The processor instead of the graphics chip may give another word too. Not compared: two phones' microphones on the same speech.
+- The microphone is opened as in Steno Lab: `.record`, `.measurement`, **no Bluetooth**: with AirPods in, the device's own microphone hears. Before, theirs did, by the telephone profile (HFP), with less of the voice in it and a switch at the beginning.
+  "Speak…" shows only once the microphone hears. Each opening is in the app's log: which microphone, its rate, how long it took.
 - `probe.log` has "speech: ..." for each dictation: how long the model took to load, the time of a step, memory, how many frames were late.
 - UI tests: `SpeechModel` (docs/testing.md).
 
@@ -35,8 +43,8 @@ The way through the computer (steno, Whisper; all the rest of this file) is the 
   `~/Dev/steno/docs/protocol.md`; it's another project, with its own chat: change nothing there from here.
   - The key: `steno app add hegemon` printed it into `~/.config/hegemon/steno.key` (0600; a scratch
     server takes that one). A new one: `steno app revoke hegemon`, then the same again.
-  - steno has the gate and the English words, copied from here, so it gets all of the sound;
-    `"dictation_gate"` in the config goes to it as `gate_db`. New English words go in steno's `terms.go`.
+  - steno has the gate and the English words, so it gets all of the sound;
+    `"dictation_gate"` in the config goes to it as `gate_db`. New English words go in steno's `terms.go` (not to the iPhone, see above).
   - A lost connection: the same session goes on. steno restarted: a new session hears everything
     again, and the shown text stays until it has caught up. No steno for 3 s, a refused key or a
     failure: Whisper goes on, and the reason is in the recording's .json (`error`).
