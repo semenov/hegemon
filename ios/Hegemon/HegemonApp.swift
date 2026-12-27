@@ -7,6 +7,9 @@ struct HegemonApp: App {
     private var store: AppStore { Computers.shared.current }
 
     init() {
+        #if DEBUG
+        Microphone.trial()
+        #endif
         PasteImages.install() // pictures pasted into the composer
         // Fonts only: the bar's background stays the system's.
         let bar = UINavigationBar.appearance()

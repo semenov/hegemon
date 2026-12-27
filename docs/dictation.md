@@ -147,3 +147,22 @@ The user: many won't need dictation at all. The server says in the list whether 
 `~/.local/bin/steno` (a key alone may be left from a removed steno), or Whisper's model with `whisper-server`. It looks for files only, so a steno that's restarting doesn't blink the microphone away.
 The app keeps the answer between launches (`AppStore.canDictate`); a server that doesn't say has the microphone. It's told with the next change of the list or a new connection: whatever installs steno
 from the app has to send the list afterwards. Checked by `TestCanDictate` and the UI test `NoDictation`.
+
+## The microphone on the Mac (Dec 27, hgm-k2xjxy)
+
+Dictation in the Mac app said "No microphone" with the microphone there and allowed. The cause: the audio session's category was
+left out on Mac Catalyst (since the Mac app began), and without one the session is for playing only: AVAudioEngine's input is
+0 channels at 0 Hz ("AUIOBase Initialize error=-50" in the system's log, macOS 27.2.1). No recording by the Mac app before that night was found (the
+app's log begins that evening, the system's keeps no more), so it isn't known whether an older macOS forgave it. `.record` is set there now.
+
+`Net/Microphone.swift` has the microphone, one object for each dictation; `Dictation` only takes the sound from it.
+
+- Ways, one after another until one opens: the engine, the engine again after 0.25 s, and on the Mac each microphone straight from CoreAudio (`MacMicrophone`, an IOProc, past the
+  audio session): the default one, other real ones, an iPhone's last. Virtual ones only if one is the default: they'd record silence.
+- AVCaptureDevice and `availableInputs` know nothing on Catalyst but one "Microphone"; CoreAudio's `AudioObject...` calls do work there and list the real ones.
+- On the Mac only, while recording: no sound at all for 1.5 s takes the next way, sound that stopped for 0.7 s opens it again from the first. It watches the sound,
+  not the notices of a changed setup: reopening at each of those went round in a loop on the iPhone once (7a2ff2e).
+- "No microphone" only if there is none; else "The microphone is there, but it didn't turn on (code)". Each failed way goes to the app's log with its code (`microphone: way 0, ...`).
+- **To check it on the Mac** without the user's window: `open -g -n <the built Hegemon.app> --args -demoMic /tmp/mic.txt` (Debug). Before any window or connection it opens the
+  microphone in every way, also after a cut-off engine, after failed ways and after playing (silence), writes how much sound came and its peak (never the sound), and quits, in 25 s. The build signed as the
+  app has the app's own permission, so macOS asks nothing. The iPhone's microphone isn't opened. Not in the simulator without need: it takes the Mac's microphone, and macOS may ask for it.

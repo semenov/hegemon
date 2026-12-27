@@ -31,14 +31,15 @@ final class Dictation {
 
     @ObservationIgnored private var store: AppStore?
     @ObservationIgnored private var id: String?
-    @ObservationIgnored private var engine: AVAudioEngine?
+    @ObservationIgnored private var mic: Microphone?
     @ObservationIgnored private var pending = Data()   // captured, not sent yet
     @ObservationIgnored private var sent = 0           // bytes sent
     @ObservationIgnored private var applied = -1       // the latest piece whose text is shown
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var onEnd: ((String) -> Void)?
-    @ObservationIgnored private let lock = NSLock()
-    @ObservationIgnored nonisolated(unsafe) private var captured = Data() // filled on the audio thread
+    #if DEBUG
+    @ObservationIgnored private var fromFile = Data() // -demoDictateFile
+    #endif
 
     /// Starts. `onEnd` gets the text once, at the end: the final one, or after an error what
     /// was heard until then. Not after `cancel`.
@@ -57,15 +58,24 @@ final class Dictation {
         UIApplication.shared.isIdleTimerDisabled = true
         pending = Data(); sent = 0; applied = -1
         Haptics.tap()
+        let mic = Microphone { [weak self] l in
+            guard let self, self.phase == .recording else { return }
+            self.level = self.level * 0.5 + l * 0.5
+        }
+        mic.onFail = { [weak self] in self?.fail($0) }
+        self.mic = mic
         Task {
-            guard await AVAudioApplication.requestRecordPermission() else {
+            let allowed = await AVAudioApplication.requestRecordPermission()
+            guard self.mic === mic else { return } // cancelled meanwhile
+            guard allowed else {
                 fail(tr("Hegemon can't use the microphone. Allow it in Settings → Hegemon.", "У Hegemon нет доступа к микрофону. Разрешите его в «Настройки → Hegemon»."))
                 return
             }
             do {
                 // The microphone starts at once; what it hears before the Mac answers waits in
                 // `pending`, so the first words aren't lost to the round trip.
-                try startEngine()
+                if !startFile() { try await mic.start() }
+                guard self.mic === mic else { return }
                 phase = .recording
                 timer = Timer.scheduledTimer(withTimeInterval: Self.step, repeats: true) { [weak self] _ in
                     MainActor.assumeIsolated { self?.flush(final: false) }
@@ -81,6 +91,7 @@ final class Dictation {
                 self.id = id
                 flush(final: phase == .finishing) // stopped before the Mac answered: this is the end
             } catch {
+                guard self.mic === mic else { return }
                 fail(error.localizedDescription)
             }
         }
@@ -91,14 +102,14 @@ final class Dictation {
         guard phase == .recording else { if phase == .starting { cancel() }; return }
         phase = .finishing
         Haptics.tap()
-        stopEngine()
+        mic?.stop()
         if id != nil { flush(final: true) } // else when the Mac answers
     }
 
     /// Stops without waiting for the text (leaving the chat, an error).
     func cancel() {
         let wasID = id
-        stopEngine()
+        mic?.stop()
         reset()
         if let wasID, let store { Task { try? await store.call("DELETE", "/api/dictation/\(wasID)") } }
     }
@@ -113,6 +124,7 @@ final class Dictation {
         UIApplication.shared.isIdleTimerDisabled = false
         timer?.invalidate(); timer = nil
         id = nil
+        mic = nil
         phase = .idle
         level = 0
         onEnd = nil
@@ -125,75 +137,26 @@ final class Dictation {
         cancel()
     }
 
-    // MARK: Microphone
-
-    private func startEngine() throws {
+    /// -demoDictateFile <16 kHz mono wav> (Debug): the file instead of the microphone, at its pace
+    /// (for checking in the simulator without playing anything aloud).
+    private func startFile() -> Bool {
         #if DEBUG
-        // -demoDictateFile <16 kHz mono wav>: the file instead of the microphone, at its pace
-        // (for checking in the simulator without playing anything aloud).
-        if let path = UserDefaults.standard.string(forKey: "demoDictateFile"),
-           let wav = FileManager.default.contents(atPath: path), wav.count > 44 {
-            var pcm = wav.dropFirst(44)
-            lock.withLock { captured = Data() }
-            Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] t in
-                MainActor.assumeIsolated {
-                    guard let self, self.phase == .recording || self.phase == .starting, !pcm.isEmpty else { t.invalidate(); return }
-                    let n = min(3200, pcm.count)
-                    let piece = pcm.prefix(n)
-                    pcm = pcm.dropFirst(n)
-                    self.lock.withLock { self.captured.append(piece) }
-                    self.level = Float.random(in: 0.2...0.9)
-                }
+        guard let path = UserDefaults.standard.string(forKey: "demoDictateFile"),
+              let wav = FileManager.default.contents(atPath: path), wav.count > 44 else { return false }
+        var pcm = wav.dropFirst(44)
+        fromFile = Data()
+        Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] t in
+            MainActor.assumeIsolated {
+                guard let self, self.phase == .recording || self.phase == .starting, !pcm.isEmpty else { t.invalidate(); return }
+                let n = min(3200, pcm.count)
+                self.fromFile.append(pcm.prefix(n))
+                pcm = pcm.dropFirst(n)
+                self.level = Float.random(in: 0.2...0.9)
             }
-            return
         }
-        #endif
-        #if !targetEnvironment(macCatalyst)
-        let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.record, mode: .measurement, options: [.allowBluetoothHFP])
-        try session.setActive(true)
-        #endif
-        let engine = AVAudioEngine()
-        let input = engine.inputNode
-        let inFormat = input.outputFormat(forBus: 0)
-        guard inFormat.sampleRate > 0,
-              let outFormat = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 16000, channels: 1, interleaved: true),
-              let converter = AVAudioConverter(from: inFormat, to: outFormat) else {
-            throw DictationError(errorDescription: tr("No microphone", "Нет микрофона"))
-        }
-        lock.withLock { captured = Data() }
-        input.installTap(onBus: 0, bufferSize: 2048, format: inFormat) { [weak self] buf, _ in
-            guard let self else { return }
-            let ratio = outFormat.sampleRate / inFormat.sampleRate
-            let cap = AVAudioFrameCount(Double(buf.frameLength) * ratio) + 32
-            guard let out = AVAudioPCMBuffer(pcmFormat: outFormat, frameCapacity: cap) else { return }
-            var given = false
-            converter.convert(to: out, error: nil) { _, status in
-                if given { status.pointee = .noDataNow; return nil }
-                given = true
-                status.pointee = .haveData
-                return buf
-            }
-            guard out.frameLength > 0, let p = out.int16ChannelData?[0] else { return }
-            let n = Int(out.frameLength)
-            var peak: Int32 = 0
-            for i in 0..<n { peak = max(peak, abs(Int32(p[i]))) }
-            let data = Data(bytes: p, count: n * 2)
-            self.lock.withLock { self.captured.append(data) }
-            let lvl = min(1, Float(peak) / 12000)
-            DispatchQueue.main.async { self.level = self.level * 0.5 + lvl * 0.5 }
-        }
-        engine.prepare()
-        try engine.start()
-        self.engine = engine
-    }
-
-    private func stopEngine() {
-        engine?.inputNode.removeTap(onBus: 0)
-        engine?.stop()
-        engine = nil
-        #if !targetEnvironment(macCatalyst)
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        return true
+        #else
+        return false
         #endif
     }
 
@@ -202,8 +165,10 @@ final class Dictation {
     /// Sends what was captured since the last piece; the answer's text replaces what's shown
     /// (if no later piece's text came first: requests can overtake each other).
     private func flush(final: Bool) {
-        let chunk = lock.withLock { () -> Data in let c = captured; captured = Data(); return c }
-        pending.append(chunk)
+        pending.append(mic?.take() ?? Data())
+        #if DEBUG
+        pending.append(fromFile); fromFile = Data()
+        #endif
         guard let id, let store else { return }
         if !final && pending.isEmpty { return }
         let offset = sent

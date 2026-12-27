@@ -76,7 +76,7 @@ click); no ⌘N, ⌘F, ⌘1-9; "/co" + Return sends "/co" (arrows, Tab, Return t
 a new line instead of sending (`onChange` expects one character more); opening a chat doesn't focus the field, a
 click in the chat takes the focus away; no notifications; pictures are saved to Photos; a folder picked as a file is ignored silently.
 
-Not checked: real clicks, trackpad swipes and scrolling, dragging tasks, Escape, the file picker's window, dictation.
+Not checked: real clicks, trackpad swipes and scrolling, dragging tasks, Escape, the file picker's window, dictation. (Dictation didn't work at all; fixed Dec 27, `docs/dictation.md`, The microphone on the Mac.)
 
 How to test there: UI tests need Automation Mode, which asks for the password at the Mac (`automationmodetool`);
 without it they time out and leave a password prompt on the screen. What worked: a copy of `ios/` with its own bundle id, key folder
