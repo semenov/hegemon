@@ -13,6 +13,8 @@ struct ItemRow: View {
         let _ = Frames.note("row")
         #endif
         switch box.item.kind {
+        case "user" where box.item.isNews: NewsCard(box: box, chat: chat)
+        case "user" where box.item.isNudge: NudgeRow(item: box.item)
         case "user" where box.item.isLetter: AgentTalkCard(box: box, chat: chat)
         case "user": UserBubble(item: box.item, chat: chat).environment(\.discuss, discuss)
         case "text":

@@ -9,13 +9,21 @@ import SwiftUI
 extension Item {
     /// A task's question to this chat.
     var asksChat: Bool { kind == "user" && id.hasPrefix("u-ln-") && from?.hasPrefix("Question from task ") == true }
-    /// Another agent's words, not the user's.
+    /// Another agent's words, a program's, or what came of a long command: whatever says whose it is and isn't the user's. Theirs are a task from
+    /// the list, done in the chat until Dec 23 ("From tasks"), and a task's text they changed while it was done ("Tasks").
     var isLetter: Bool {
         guard kind == "user", let from else { return false }
-        return ["u-ln-", "u-re-", "u-qa-"].contains { id.hasPrefix($0) } || from.hasPrefix("Moved from ")
+        return !isNews && !isNudge && !["From tasks", "Tasks"].contains(from)
+    }
+    /// Who wrote it, for its sheet.
+    fileprivate var writer: String {
+        let from = from ?? ""
+        if from.hasPrefix("The command ") || from == "News of the commands" { return tr("The app says how the task's command goes", "Приложение сообщает, как идёт команда задачи") }
+        if from.hasPrefix("Message from ") || from == "Messages from programs" { return tr("Written by a program, not by you", "Написала программа, а не вы") }
+        return tr("Written by another agent, not by you", "Написал другой агент, а не вы")
     }
     /// The app's own "Go on".
-    fileprivate var appSaid: Bool { ["After a restart", "After the switch", "After signing in"].contains(from) }
+    var appSaid: Bool { ["After a restart", "After the switch", "After signing in"].contains(from) }
     fileprivate var asksUser: Bool { kind == "text" && parent == nil && !QuickReplies.split(text ?? "").replies.isEmpty }
 }
 
@@ -185,7 +193,7 @@ struct AgentTalkSheet: View {
             VStack(alignment: .leading, spacing: 0) {
                 AgentTalk.title(box.item, in: chat, size: 17)
                     .padding(.trailing, 44) // the Mac's close button
-                Text(x == nil ? tr("Written by another agent, not by you", "Написал другой агент, а не вы")
+                Text(x == nil ? box.item.writer
                     : tr("The agents talk here: nothing is asked of you", "Это разговор агентов: от вас ничего не нужно"))
                     .font(.ui(13)).foregroundStyle(Theme.muted)
                     .padding(.top, 5)

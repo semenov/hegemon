@@ -9,7 +9,7 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
 - `ChatBar`: the name's capsule, the ring's button, the session panel's actions (an extension of `ChatView`).
 - `ChatRows`: `ItemRow` and the rows: your bubble, thinking, notices, the answer's footer, the working line, times. `SessionBreaks`:
   a new session, a compact, the earlier history. `AskCard`: questions and permissions. Tool cards: `ToolViews`; answers' text: `Markdown`.
-- `AgentTalk`: what agents write to each other: one folded card, never as words to the user (`docs/projects-list.md`, Work for one another). A new kind of message by an agent goes there, not into the user's bubble.
+- `AgentTalk`: what agents write to each other: one folded card, never as words to the user (`docs/projects-list.md`, Work for one another). A new kind of message by an agent goes there, not into the user's bubble. News of the tasks: `NewsCard` (`docs/projects-list.md`, News that are seen).
 - `Composer`: the box, the field, the keyboard, sending. Its extensions: `ComposerAttachments` (the plus, pictures, files, secrets),
   `ComposerModels` (the model's button; its panel is `ModelSheet`), `ComposerDictation` (the mic). `Drafts`: unsent text. `Keyboard`: `hideKeyboard`, the
   keyboard's curves, `MacKeys`. State stays in `Composer` itself, not private when an extension uses it.

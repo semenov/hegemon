@@ -130,6 +130,9 @@ enum ServerText {
 
     static func show(_ s: String) -> String { Language.shared.russian ? russian(s) : s }
 
+    /// One of the server's own texts, whatever the language.
+    static func knows(_ s: String) -> Bool { table.exact[s] != nil }
+
     /// A message in the chat from the app itself ("Go on."): only a text known whole, since the user's and
     /// Claude's words come the same way.
     static func message(_ s: String) -> String { Language.shared.russian ? table.exact[s] ?? s : s }

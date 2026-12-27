@@ -193,6 +193,8 @@ bundle id (`docs/mac-ipad.md`) opened with `-localSocket $S/state/local.sock -sh
 
 `WideChat/testTurns` (an iPad with iOS 26: a scrolled chat stays over the field when the screen is turned and the window made narrower) uses booster of the same stage: `TOWER_TURNS=1`, `TOWER_CHAT=ffffffff-4444-4222-8333-444444444444`, `TOWER_SHOTS`.
 
+`NewsLook` (news of the tasks in the chats) wants `python3 tools/stage-news.py $S`, the server started as for `SettledLook`; `TOWER_SHOTS`, `TOWER_RU=1`.
+
 `QuestionStays` (a chat's question over the field while news come) wants `python3 tools/stage-questions.py $S` before each run, the server started as for `SettledLook`; `TOWER_SHOTS`, `TOWER_RU=1`. `testLive`: some 14 s after its start
 `HEGEMON_SOCKET=$S/state/local.sock hegemon send steno --from "Check <time>" "<new words>"`, with `HEGEMON_CHAT` unset. **In an agent's session `HEGEMON_SOCKET` is the real server's and wins over `TOWER_STATE`**: without setting it the message went to the user's own
 project of that name (Dec 26). The on-screen keyboard comes in a simulator with iOS 26.5, not in the copy's own.

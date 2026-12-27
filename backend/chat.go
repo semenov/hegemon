@@ -57,6 +57,8 @@ type Item struct {
 	Auto    bool   `json:"auto,omitempty"` // the app did it by itself between two answers: the chat isn't folded there
 	// Kept from the apps: news of the tasks the agent has said nothing to so far (manager.go)
 	Veiled bool `json:"veiled,omitempty"`
+	// user: the app's, of what happened to the tasks; which and what (news_shown.go)
+	News []NewsLine `json:"news,omitempty"`
 	// text: the task in which the user has answered the question it ends with (settled.go)
 	Settled string `json:"settled,omitempty"`
 	// turn
@@ -575,6 +577,9 @@ func (c *Chat) put(it *Item) {
 		it.TS = time.Now()
 	}
 	it.nameCommand()
+	if it.News == nil && it.ID == c.meta.TellingID && newsItem(it.ID) {
+		it.News = newsLines(c.meta.Telling)
+	}
 	if c.item(it.ID) == nil && len(c.pagesWith(it.ID)) > 0 && c.find(it.ID) != nil {
 		log.Printf("chat %s: %s is in a page already, and stays as it is there", c.meta.ID, it.ID)
 		return
@@ -764,7 +769,7 @@ func (c *Chat) summary() Summary {
 	theirs := exchanges(c.items)
 	for i := len(c.items) - 1; i >= 0; i-- {
 		it := c.items[i]
-		if it.Veiled || theirs[it.ID] || strings.HasPrefix(it.ID, "u-"+replyItem) { // nor what other agents wrote: the chat says what came of it
+		if it.Veiled || newsItem(it.ID) || appSaid(it.From) || theirs[it.ID] || strings.HasPrefix(it.ID, "u-"+replyItem) { // nor what other agents wrote: the chat says what came of it
 			continue
 		}
 		if it.Kind == "ask" && it.State == "pending" {
@@ -776,7 +781,7 @@ func (c *Chat) summary() Summary {
 				p, _ = splitReplies(p)
 				p = mdLink.ReplaceAllString(p, "$1") // a link is its name, not a path
 			}
-			if it.Kind == "user" {
+			if it.Kind == "user" && (it.From == "" || it.From == fromList) {
 				p = "You: " + p
 			}
 			s.Preview = clip(oneLine(p), 140)
@@ -835,7 +840,7 @@ func (c *Chat) tallySession() {
 // relay frame. "earlier" counts the messages left on the Mac.
 func (c *Chat) snapshot() []byte {
 	all := shownItems(c.items)
-	items := all[snapshotFrom(all):]
+	items := withNews(all[snapshotFrom(all):])
 	if items == nil {
 		items = []*Item{} // null isn't a list to the app: an empty chat never loaded there
 	}
@@ -925,7 +930,7 @@ func earlierItems(id, before string) (int, any) {
 		}
 		all = append(more, all...)
 	}
-	items := all
+	items := withNews(all)
 	for {
 		data, _ := json.Marshal(items)
 		if len(data) < 6<<20 || len(items) <= 20 {

@@ -250,6 +250,13 @@
     - Saved ones go when the chat is read from the disk, those in pages when they're sent to an app (`unsaid`).
     - Agents are told so (`silentPrompt`, `promptRev` 32): the word also for the end of their own background work that means nothing to the user, never to a message of the user's.
     - Tests: `TestSilent…`, `TestSpokenAnyTurn`, `TestAskSilent`; live `TOWER_PARITY_ONLY=silence`.
+  - **News that are seen don't look like the user's message** (`Views/NewsCard.swift`, `backend/news_shown.go`; hgm-evqfh3, the user, Dec 27, of a bubble like their own with two titles in it, "Tasks" over it and a command's card under it: "what's this message, why does it look so odd?").
+    One quiet card: each task and what happened to it ("… · started"), and "The chat: <its last step> and 1 more"; a tap opens a sheet with the tasks' numbers and every step. Folded in: the thinking, the steps, and the footer if the chat wrote nothing (`newsTurns`). Outside, as ever: its words,
+    task cards, a request for a tap, a failed turn, all after a message of the user's. A task whose card stands right above isn't named again; news that would then say nothing have no row.
+    - The message says what happened (`Item.News`, set in `put`). Those from before have titles only: `oldNews` takes it from the label or, for "Tasks", from the task's history, when they're sent to an app; nothing is rewritten on the disk. Of the 111 in the user's chats none stayed unknown.
+    - **The bubble is only for what the user wrote.** Anything else with a `from` is a card as agents' letters are (`isLetter`: other projects, HQ, programs, long commands in a task's session), and the app's "Go on." and the like one quiet line (`NudgeRow`, `isNudge`). Two exceptions, both the user's words: "From tasks" (until Dec 23) and
+      "Tasks" with a task's changed text. The list's line says "You: " only of the user's own.
+    - Tests: `TestNewsShown`, `TestNewsLines`, `TestOldNews`; the look: `tools/stage-news.py`, `NewsLook`; on the Mac `-demoNews YES` opens the sheet.
   - A second notification comes only if the chat asks the user something (`asksUser`); else the chat is only unread.
   - Not lost, not told twice: `Telling` is what the agent has now. A restart, a crash or an error before its first word or step puts it back; after that it goes on as any answer.
   - Not without end: with no word of the user's in between, the chat may add, start or answer 5 tasks (`maxByItself`); no moving work elsewhere, no `--agreed` (`forAgents`, `turnBy` "tasks"). Its words to a task then count as an agent's, not the user's.

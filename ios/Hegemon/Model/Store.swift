@@ -1038,9 +1038,13 @@ final class ChatModel: Identifiable {
     /// several blocks in a row (Claude Code sends the time first, then the text at once) is one
     /// row: only its first block is listed, and `thinkingRun` gathers the rest. Thinking with nothing
     /// to say isn't there at all, so the steps around it stay together.
-    /// What agents wrote to each other is one row too, its question (AgentTalk.swift).
+    /// What agents wrote to each other is one row too, its question (AgentTalk.swift); so are news of the tasks (NewsCard.swift).
     var visible: [ItemBox] {
-        let theirs = Set(exchanges.flatMap { $0.inside.map(\.id) })
+        var theirs = Set(exchanges.flatMap { $0.inside.map(\.id) })
+        for n in newsTurns {
+            theirs.formUnion(n.inside.map(\.id))
+            if n.isEmpty { theirs.insert(n.news.id) }
+        }
         return rows(of: theirs.isEmpty ? boxes : boxes.filter { !theirs.contains($0.id) })
     }
 

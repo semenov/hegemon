@@ -87,6 +87,8 @@ func TestSavedItemSame(t *testing.T) {
 			v.SetFloat(7)
 		case time.Time:
 			v.Set(reflect.ValueOf(time.Now()))
+		case []NewsLine:
+			v.Set(reflect.ValueOf([]NewsLine{{What: "done"}}))
 		case []string:
 			v.Set(reflect.ValueOf([]string{"other"}))
 		case []FileRef:

@@ -60,6 +60,9 @@ func (it *Item) fromUser() bool {
 // fromTasks: the queue's own messages to a task's session.
 const fromTasks = "Tasks"
 
+// fromList: until Dec 23 a task of the user's was done in the chat itself, in their own words.
+const fromList = "From tasks"
+
 // whoWaits tells who waits for the words of the turn under way: the user, or a task that has asked the chat something. Neither: the
 // agent goes on by itself. Caller holds c.mu.
 func (c *Chat) whoWaits() (user, asked bool) {
