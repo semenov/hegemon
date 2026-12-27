@@ -3,6 +3,12 @@ import XCTest
 /// The tasks' screen: "3 tasks" by the chat's box opens it, it only lists them (new ones come from the chat), a task opens as a page.
 /// TOWER_CHAT=<an idle chat with an answer and no tasks>; TOWER_SHOTS=<dir>.
 final class Tasks: XCTestCase {
+    /// An app just installed asks about notifications, over everything.
+    static func allowNotifications(_ app: XCUIApplication) {
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
+        if allow.waitForExistence(timeout: 2) { allow.tap(); sleep(1); app.terminate(); app.launch() }
+    }
+
     static func shot(_ app: XCUIApplication, _ name: String) {
         guard let dir = ProcessInfo.processInfo.environment["TOWER_SHOTS"] else { return }
         try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir).appendingPathComponent("tasks-\(name).png"))

@@ -103,13 +103,12 @@ struct CommentsFeed: View {
                 HStack(alignment: .firstTextBaseline, spacing: 7) {
                     Circle().fill(Theme.accent.opacity(0.7)).frame(width: 5, height: 5).frame(width: 28)
                         .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }
-                    LinkedText(MD.plain(c.words), size: 14.5).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
-                    if open {
-                        Spacer(minLength: 6)
-                        Text(TimeStamp.clock(c.date)).font(.ui(12.5).monospacedDigit()).foregroundStyle(Theme.faint)
+                    Folded(text: MD.plain(c.words), size: 14.5, color: Theme.muted, id: "comment") {
+                        LinkedText(MD.plain(c.words), size: 14.5).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
                     }
+                    if open { Text(TimeStamp.clock(c.date)).font(.ui(12.5).monospacedDigit()).foregroundStyle(Theme.faint) }
                 }
-                .accessibilityElement(children: .combine)
+                .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("history.text")
             }
         }

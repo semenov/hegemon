@@ -244,6 +244,10 @@ final class TaskScreen: XCTestCase {
         sleep(1)
         Tasks.shot(app, "history-list")
         row.tap()
+        let steps = app.buttons["comments.steps"].firstMatch // only the last one shows till then
+        XCTAssertTrue(steps.waitForExistence(timeout: 5))
+        steps.tap()
+        sleep(1)
         let all = app.buttons.matching(identifier: "comment.more"), more = all.element(boundBy: 2) // the longest
         XCTAssertTrue(more.waitForExistence(timeout: 5))
         XCTAssertEqual(all.count, 3, "those of eight lines and more are folded")
@@ -291,8 +295,8 @@ final class TaskScreen: XCTestCase {
             sleep(1)
             let lefts = texts.allElementsBoundByIndex.map(\.frame.minX), days = app.descendants(matching: .any).matching(identifier: "comments.day")
             print("history: texts at \(lefts), days \(days.allElementsBoundByIndex.map(\.label))")
-            XCTAssertGreaterThan(lefts.count, 10)
-            for x in lefts { XCTAssertEqual(x, lefts[0], accuracy: 0.5) }
+            XCTAssertGreaterThanOrEqual(lefts.count, 10)
+            for x in lefts { XCTAssertEqual(x, lefts[0], accuracy: 1) } // a step's dot is a point smaller
             XCTAssertGreaterThanOrEqual(days.count, 3)
             Tasks.shot(app, "days-\(clock)-top")
             app.swipeUp(velocity: .slow)

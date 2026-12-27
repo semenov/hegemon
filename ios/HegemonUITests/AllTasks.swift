@@ -7,12 +7,13 @@ final class AllTasks: XCTestCase {
     func testAll() throws {
         let app = XCUIApplication()
         app.launch()
+        Tasks.allowNotifications(app)
         let need = app.buttons["today.Needs you"]
         XCTAssertTrue(need.waitForExistence(timeout: 20), "no Today")
         sleep(2)
         Tasks.shot(app, "today")
         let page = app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN %@", ["task.text", "task.words"])).firstMatch
-        app.buttons["today.task"].firstMatch.tap()
+        app.buttons["home.entry"].firstMatch.tap() // what waits is in the inbox's block (hgm-bhm8v2)
         XCTAssertTrue(page.waitForExistence(timeout: 15), "not on the task's page")
         Tasks.back(app)
 
@@ -57,6 +58,7 @@ final class AllTasks: XCTestCase {
         let ru = ProcessInfo.processInfo.environment["TOWER_RU"] != nil, name = ru ? "ru-" : ""
         if ru { app.launchArguments = ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU"] }
         app.launch()
+        Tasks.allowNotifications(app)
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"] // a new simulator asks of notifications
         if allow.waitForExistence(timeout: 3) { allow.tap() }
         let done = app.buttons["today.Done"], card = app.buttons["all.history"]
@@ -83,6 +85,7 @@ final class AllTasks: XCTestCase {
     func testSearch() throws {
         let app = XCUIApplication()
         app.launch()
+        Tasks.allowNotifications(app)
         XCTAssertTrue(app.buttons["today.all"].waitForExistence(timeout: 20), "no block")
         sleep(2)
         app.buttons["today.all"].tap()

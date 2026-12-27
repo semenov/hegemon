@@ -84,6 +84,9 @@ func (it *Item) author() *Author {
 		}
 		return &Author{Kind: auProject}
 	}
+	if s, ok := strings.CutPrefix(from, "Message from "); ok { // a program's, by the server's own word
+		return &Author{Kind: auProgram, Name: s}
+	}
 	for _, p := range []string{"Moved from ", "From the topic "} {
 		if s, ok := strings.CutPrefix(from, p); ok {
 			return &Author{Kind: auProject, Name: s}

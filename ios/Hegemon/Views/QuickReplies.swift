@@ -99,6 +99,7 @@ struct QuickReplies: View {
             if settled {
                 Label(tr("Answered in the task", "Отвечено в задаче"), systemImage: "checkmark")
                     .font(.ui(13.5)).foregroundStyle(Theme.muted)
+                    .accessibilityElement(children: .ignore).accessibilityLabel(tr("Answered in the task", "Отвечено в задаче"))
                     .accessibilityIdentifier("reply.settled")
             }
         }

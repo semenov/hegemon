@@ -183,6 +183,7 @@ struct QuestionCard: View {
                 DiscussLink(comments: e?.comments ?? 0, busy: e?.busy == true) { chat.tappedEntry = e?.id ?? "q/\(chat.id)/\(id)" }
             case .settled:
                 Label(tr("Answered in the task", "Отвечено в задаче"), systemImage: "checkmark").font(.ui(13.5)).foregroundStyle(Theme.muted)
+                    .accessibilityElement(children: .ignore).accessibilityLabel(tr("Answered in the task", "Отвечено в задаче"))
                     .accessibilityIdentifier("reply.settled")
             case .gone:
                 Label(tr("Not waiting for an answer any more", "Ответ больше не нужен"), systemImage: "minus").font(.ui(13.5)).foregroundStyle(Theme.muted)

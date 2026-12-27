@@ -123,4 +123,21 @@ final class Inbox: XCTestCase {
         XCTAssertTrue(one("entry.then").waitForExistence(timeout: 10))
         sleep(1); shot("20-notice")
     }
+
+    /// A notification's tap opens that very question, wherever the app is. When <shots>/push-entry comes, the shell sends it:
+    /// xcrun simctl push <sim> ai.semenov.hegemon with "chat", "entry" and an alert that says "Имя для сайта".
+    func testPush() throws {
+        try open(chat: 2)
+        XCTAssertTrue(app.buttons["questions.open"].waitForExistence(timeout: 20))
+        XCUIDevice.shared.press(.home)
+        sleep(1)
+        let dir = ProcessInfo.processInfo.environment["TOWER_SHOTS"]!
+        FileManager.default.createFile(atPath: dir + "/push-entry", contents: nil)
+        let banner = XCUIApplication(bundleIdentifier: "com.apple.springboard").descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Имя для сайта'")).firstMatch
+        XCTAssertTrue(banner.waitForExistence(timeout: 20))
+        banner.tap()
+        XCTAssertTrue(one("entry.happened").waitForExistence(timeout: 20), "the question isn't open")
+        XCTAssertTrue(app.buttons["reply.Да, купи и перенеси"].exists)
+        sleep(1); shot("21-from-push")
+    }
 }
