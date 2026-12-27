@@ -162,9 +162,7 @@ struct TopicRows: View {
                     .tint(Theme.red)
                     .accessibilityIdentifier("swipe.delete")
             }
-            .confirmationDialog(Self.deleteTitle(t.name), isPresented: Binding(get: { deleting?.id == t.id }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
-                Button(tr("Delete", "Удалить"), role: .destructive) { act { await store.delete(t.id) } }
-            } message: { Text(Self.deleteNote) }
+            .asks(Self.deleteTitle(t.name), Binding(get: { deleting?.id == t.id }, set: { if !$0 { deleting = nil } }), yes: tr("Delete", "Удалить"), note: Self.deleteNote) { act { await store.delete(t.id) } }
             .alert(tr("Couldn't do that", "Не получилось"), isPresented: Binding(get: { problem != nil && t.id == rows.first?.id }, set: { if !$0 { problem = nil } })) {
                 Button("OK") {}
             } message: { Text(problem ?? "") }

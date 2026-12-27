@@ -121,15 +121,10 @@ struct ProjectSheet: View {
                 .buttonStyle(.plain)
                 .disabled(folder == nil)
                 .accessibilityIdentifier("project.delete")
-                // On the button, not the panel: iOS 26 shows it as a popover pointing at what it's on.
-                .confirmationDialog(SessionSheet.deleteTitle(folder, name), isPresented: $confirmDelete, titleVisibility: .visible) {
-                    Button(SessionSheet.deleteWord(folder), role: .destructive) {
-                        Task {
-                            if let e = await store.deleteProject(name) { error = e } else { done(nil) }
-                        }
+                .asks(SessionSheet.deleteTitle(folder, name), $confirmDelete, yes: SessionSheet.deleteWord(folder), note: SessionSheet.deleteNote(folder, chat: chatID != nil)) {
+                    Task {
+                        if let e = await store.deleteProject(name) { error = e } else { done(nil) }
                     }
-                } message: {
-                    Text(SessionSheet.deleteNote(folder, chat: chatID != nil))
                 }
             }
         }

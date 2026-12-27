@@ -118,7 +118,7 @@ final class Connecting: XCTestCase {
         app.buttons["Remove"].tap()
         sleep(1)
         shot(app, "remove")
-        app.buttons["Remove"].firstMatch.tap()
+        app.alerts.buttons["Remove"].tap()
         XCTAssertTrue(renamed.waitForNonExistence(timeout: 10))
     }
 

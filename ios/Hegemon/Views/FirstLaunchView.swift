@@ -267,12 +267,9 @@ struct VoiceRow: View {
         .padding(.horizontal, 16).padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .task { await voice.look() }
-        .confirmationDialog(tr("Remove voice input?", "Убрать голосовой ввод?"), isPresented: $confirm, titleVisibility: .visible) {
-            Button(tr("Remove", "Убрать"), role: .destructive) { Task { await voice.remove() } }
-        } message: {
-            Text(voice.state == .ready(shared: true) ? tr("Other apps on this Mac use the recognition too: it stays for them.", "Распознаванием пользуются и другие приложения на этом Маке: для них оно останется.")
-                 : tr("The recognition is deleted from this Mac, 1.2 GB. The microphone goes from the app.", "Распознавание удалится с этого Мака, 1,2 ГБ. Микрофон из приложения пропадёт."))
-        }
+        .asks(tr("Remove voice input?", "Убрать голосовой ввод?"), $confirm, yes: tr("Remove", "Убрать"),
+              note: voice.state == .ready(shared: true) ? tr("Other apps on this Mac use the recognition too: it stays for them.", "Распознаванием пользуются и другие приложения на этом Маке: для них оно останется.")
+                  : tr("The recognition is deleted from this Mac, 1.2 GB. The microphone goes from the app.", "Распознавание удалится с этого Мака, 1,2 ГБ. Микрофон из приложения пропадёт.")) { Task { await voice.remove() } }
     }
 
     @ViewBuilder private var action: some View {

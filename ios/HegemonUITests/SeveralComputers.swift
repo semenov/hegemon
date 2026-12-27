@@ -42,7 +42,7 @@ final class SeveralComputers: XCTestCase {
         XCTAssert(forget.waitForExistence(timeout: 10))
         for _ in 0..<8 where !forget.isHittable { app.swipeUp() }
         forget.tap()
-        app.buttons.matching(NSPredicate(format: "label IN {'Forget', 'Забыть'}")).firstMatch.tap()
+        app.alerts.buttons.matching(NSPredicate(format: "label IN {'Forget', 'Забыть'}")).firstMatch.tap()
     }
 
     /// The menu under the computer's name: there and back; with one computer there's no button; the second one added by digits.
@@ -182,7 +182,7 @@ final class SeveralComputers: XCTestCase {
         XCTAssert(forget.waitForExistence(timeout: 10))
         for _ in 0..<8 where !forget.isHittable { app.swipeUp() }
         forget.tap()
-        app.buttons.matching(NSPredicate(format: "label IN {'Forget', 'Забыть'}")).firstMatch.tap()
+        app.alerts.buttons.matching(NSPredicate(format: "label IN {'Forget', 'Забыть'}")).firstMatch.tap()
         on("backups", "one forgotten, the other is there")
         shot("after-forget")
         ask("devices")

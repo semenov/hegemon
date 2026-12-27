@@ -177,7 +177,7 @@ final class SpeechModel: XCTestCase {
         let row = app.buttons["settings.speech"].firstMatch
         if row.waitForExistence(timeout: 5) {
             row.tap(); sleep(1); Tasks.shot(app, "speech-ru-remove")
-            app.buttons.matching(NSPredicate(format: "label == %@", "Удалить")).allElementsBoundByIndex.last?.tap(); sleep(2)
+            app.alerts.buttons["Удалить"].tap(); sleep(2)
             Tasks.shot(app, "speech-ru-removed")
         }
         app.terminate()

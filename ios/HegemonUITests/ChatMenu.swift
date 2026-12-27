@@ -44,7 +44,7 @@ final class ChatMenu: XCTestCase {
         }
         if env["TOWER_NO_RESET"] != nil { return }
         app.buttons["session.reset"].tap()
-        let confirm = app.buttons.matching(NSPredicate(format: "label == 'Start fresh' AND identifier != 'session.reset'")).firstMatch
+        let confirm = app.alerts.buttons["Start fresh"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
         shot("menu2")
         confirm.tap()

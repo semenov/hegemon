@@ -129,12 +129,8 @@ struct DevicesSheet: View {
             Button(tr("Cancel", "Отмена"), role: .cancel) {}
             Button(tr("Save", "Сохранить")) { change("PATCH", d, ["name": name]) }
         }
-        .confirmationDialog(tr("Remove \(removing?.name ?? "")?", "Убрать \(removing?.name ?? "")?"),
-                            isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible, presenting: removing) { d in
-            Button(tr("Remove", "Убрать"), role: .destructive) { change("DELETE", d, nil) }
-        } message: { _ in
-            Text(tr("It will no longer see the chats. To bring it back, connect it with a new code.", "Оно больше не увидит чаты. Чтобы вернуть его, подключите его по новому коду."))
-        }
+        .asks($removing, title: { tr("Remove \($0.name)?", "Убрать \($0.name)?") }, yes: tr("Remove", "Убрать"),
+              note: { _ in tr("It will no longer see the chats. To bring it back, connect it with a new code.", "Оно больше не увидит чаты. Чтобы вернуть его, подключите его по новому коду.") }) { change("DELETE", $0, nil) }
     }
 
     private func row(_ d: DeviceRow) -> some View {
@@ -368,11 +364,8 @@ struct AccountForm: View {
             .padding(16).background(Theme.raised, in: .rect(cornerRadius: 18, style: .continuous))
             Button { mail = ""; another = true } label: { Text(tr("Another address", "Другой адрес")).frame(maxWidth: .infinity) }.buttonStyle(QuietButton())
             Button { leaving = true } label: { Text(tr("Sign out", "Выйти")).foregroundStyle(Theme.red).frame(maxWidth: .infinity) }.buttonStyle(QuietButton())
-                .confirmationDialog(tr("Sign the computer out?", "Вывести компьютер?"), isPresented: $leaving, titleVisibility: .visible) {
-                    Button(tr("Sign out", "Выйти"), role: .destructive) { change("DELETE", nil) }
-                } message: {
-                    Text(tr("Hegemon's server forgets the email and the names of the devices. They stay connected.", "Сервер Hegemon забудет почту и имена устройств. Сами они останутся подключены."))
-                }
+                .asks(tr("Sign the computer out?", "Вывести компьютер?"), $leaving, yes: tr("Sign out", "Выйти"),
+                      note: tr("Hegemon's server forgets the email and the names of the devices. They stay connected.", "Сервер Hegemon забудет почту и имена устройств. Сами они останутся подключены.")) { change("DELETE", nil) }
             keeps
         }
     }

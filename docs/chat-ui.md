@@ -166,9 +166,13 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
   first, then the picker it asked for opens (`afterAttach`, one sheet at a time).
 - Going over to another agent is asked in `SwitchSheet`, a panel from the bottom (Dec 25, hgm-m3hxqm): from whom to whom, a line each for what the new one gets, the tasks, whose limit or money it takes, then Cancel and Switch.
   Before it was a `confirmationDialog`: since iOS 26 that's a popover with an arrow to the view it hangs on and no Cancel, and from a menu's item
-  the arrow points at nothing, the menu has gone ("it looks like a broken app", the user). So **no `confirmationDialog` for what is picked in a menu**; from a button that stays on the screen it's all right.
+  the arrow points at nothing, the menu has gone ("it looks like a broken app", the user). Now there's no `confirmationDialog` anywhere (the next point).
   What it shows is taken when it opens (`SwitchAsk`), so it doesn't change under the finger. No `macCloseButton`: Cancel has Escape, Switch has Return.
   On the Mac a sheet ignores `.height` detents and is of one size, so a short panel has an empty third below: `.presentationSizing(.fitted)` with a width fits it (here only; the other panels there are as they were).
+- **A question before something that's hard to undo is `asks`** (`Views/Asks.swift`; hgm-jqv2mv, Dec 27): a window in the middle of the screen, what will happen, Cancel and the action in red, as cancelling a task (`TaskCancel`, with its field for
+  the reason). **Never `confirmationDialog`**, not from a button that stays on the screen either, as was held before: hung on a settings row its arrow pointed at the line between two rows and it covered the ones beside ("crooked, one can't tell
+  what the arrow points at", the user). Removing dictation, a device, voice input, the server; forgetting the computer, signing out, a new session, deleting a chat, project or topic, restarting the server while agents work.
+  Its text is plain: an alert shows no code font, so a command goes in quotes. `AsksLook` goes over them on the iPhone and the iPad, `tools/vm.sh test app server` over the Mac's own.
 - **The model and its effort** are picked in `ModelSheet`, a panel from the bottom (the user, Dec 25, hgm-umwx5z: "not a menu, a thing that comes up from below"), the same from the composer's button ("Opus 5.6 · High"), New, the session panel, the
   settings and "Who does it"; no menu of models is left. What's picked takes effect **once, when the panel closes**, however it does (Done, a swipe, a tap above): each change would leave a notice in the chat and go to its tasks. Another agent is only
   by "Switch to …" and the question, which comes as the second page of the same panel (`SwitchQuestion`; two sheets in a row looked odd), Cancel there leads back. The list's height is set when it opens and stays, so the agents don't

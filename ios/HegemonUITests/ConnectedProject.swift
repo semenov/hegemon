@@ -84,9 +84,7 @@ final class ConnectedProject: XCTestCase {
         shot("11-about")
         tap("project.delete")
         shot("12-remove")
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)).tap()
-        sleep(1)
-        if !app.buttons["project.rename"].exists { about.tap() }
+        app.alerts.buttons[ru ? "Отмена" : "Cancel"].tap()
         tap("project.rename")
         let name = app.alerts.textFields.firstMatch
         XCTAssertTrue(name.waitForExistence(timeout: 5))
@@ -114,7 +112,7 @@ final class ConnectedProject: XCTestCase {
         XCTAssertTrue(how.waitForNonExistence(timeout: 20))
         shot("17-found")
         tap("project.delete")
-        let remove = app.buttons[ru ? "Убрать из списка" : "Remove from the list"]
+        let remove = app.alerts.buttons[ru ? "Убрать из списка" : "Remove from the list"]
         XCTAssertTrue(remove.waitForExistence(timeout: 5))
         remove.tap()
         XCTAssertTrue(app.buttons["row.api Магазина"].waitForNonExistence(timeout: 15))

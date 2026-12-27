@@ -88,7 +88,7 @@ final class Topics: XCTestCase {
         row(3).swipeLeft()
         app.buttons["swipe.delete"].tap()
         shot("9-delete")
-        app.buttons.matching(identifier: ru ? "Удалить" : "Delete").allElementsBoundByIndex.last { $0.isHittable }?.tap()
+        app.alerts.buttons[ru ? "Удалить" : "Delete"].tap()
         XCTAssertTrue(row(3).waitForNonExistence(timeout: 5))
         shot("a-deleted")
     }

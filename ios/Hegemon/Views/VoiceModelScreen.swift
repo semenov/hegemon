@@ -221,9 +221,8 @@ struct VoiceModelRow: View {
                 .font(.ui(13)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
-        .confirmationDialog(tr("Remove speech recognition?", "Удалить распознавание речи?"), isPresented: $confirm, titleVisibility: .visible) {
-            Button(tr("Remove", "Удалить"), role: .destructive) { model.remove() }
-        } message: { Text(tr("To dictate again, it has to be downloaded anew.", "Чтобы снова диктовать, его придётся скачать заново.")) }
+        .asks(tr("Remove speech recognition?", "Удалить распознавание речи?"), $confirm, yes: tr("Remove", "Удалить"),
+              note: tr("To dictate again, it has to be downloaded anew.", "Чтобы снова диктовать, его придётся скачать заново.")) { model.remove() }
         .fullScreenCover(isPresented: $showing) { VoiceModelScreen {} }
     }
 

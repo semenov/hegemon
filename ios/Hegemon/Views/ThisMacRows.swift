@@ -103,13 +103,11 @@ struct ServerRow: View {
                 else if server.here == nil { HereSpinner() }
             }
         }
-        .confirmationDialog(tr("Restart the server?", "Перезапустить сервер?"), isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }), titleVisibility: .visible, presenting: asking) { _ in
-            Button(tr("Restart", "Перезапустить")) { Task { await server.restart() } }
-        } message: { names in
+        .asks($asking, title: { _ in tr("Restart the server?", "Перезапустить сервер?") }, yes: tr("Restart", "Перезапустить"), role: nil, note: { names in
             let who = names.prefix(5).joined(separator: ", ") + (names.count > 5 ? tr(" and \(names.count - 5) more", " и ещё \(names.count - 5)") : "")
-            Text(tr("At work now: \(who). The server waits for a good moment, a minute at most. What it interrupts goes on by itself.",
-                    "Сейчас работают: \(who). Сервер подождёт удобного момента, не дольше минуты. Прерванное продолжится само."))
-        }
+            return tr("At work now: \(who). The server waits for a good moment, a minute at most. What it interrupts goes on by itself.",
+                      "Сейчас работают: \(who). Сервер подождёт удобного момента, не дольше минуты. Прерванное продолжится само.")
+        }) { _ in Task { await server.restart() } }
     }
 
     @ViewBuilder private func actions(_ s: ServerHere.Status) -> some View {
@@ -247,12 +245,9 @@ private struct RemoveRow: View {
         HereRow(title: tr("Remove the server", "Убрать сервер"), note: tr("The projects and the chats stay on the disk.", "Проекты и чаты останутся на диске."), failed: failed.map { ($0.text, $0.detail) }) {
             if removing { HereSpinner() } else { HereButton(title: tr("Remove", "Убрать"), color: Theme.red) { confirm = true } }
         }
-        .confirmationDialog(tr("Remove the server from this Mac?", "Убрать сервер с этого Мака?"), isPresented: $confirm, titleVisibility: .visible) {
-            Button(tr("Remove", "Убрать"), role: .destructive, action: remove)
-        } message: {
-            Text(tr("The agents here stop, and this Mac disconnects from all your devices. The projects and the chats stay on the disk: install it again and they're back. Voice input is removed too.",
-                    "Агенты здесь остановятся, и этот Мак отключится от всех ваших устройств. Проекты и чаты останутся на диске: поставите снова, и они вернутся. Голосовой ввод тоже уберётся."))
-        }
+        .asks(tr("Remove the server from this Mac?", "Убрать сервер с этого Мака?"), $confirm, yes: tr("Remove", "Убрать"),
+              note: tr("The agents here stop, and this Mac disconnects from all your devices. The projects and the chats stay on the disk: install it again and they're back. Voice input is removed too.",
+                       "Агенты здесь остановятся, и этот Мак отключится от всех ваших устройств. Проекты и чаты останутся на диске: поставите снова, и они вернутся. Голосовой ввод тоже уберётся."), remove)
     }
 
     private func remove() {

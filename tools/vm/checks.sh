@@ -210,7 +210,7 @@ part_app() {
   is "the settings have This Mac with the server" settings_end
   shot settings
   screen click Remove 5; screen wait "Remove the server from this Mac" 10 >/dev/null; shot remove
-  screen click "Remove" 5
+  screen click "Remove @ Cancel" 5
   is "Remove there: the app begins from the start" screen wait "Install on this Mac" 60
   isnt "the server is gone" into 'pgrep -x hegemon || ls ~/.local/bin/hegemon'
   is "the chats aren't" chats_say lighthouse.txt

@@ -114,12 +114,8 @@ struct SessionSheet: View {
                     .disabled(chat.state.busy)
                     .opacity(chat.state.busy ? 0.4 : 1)
                     .accessibilityIdentifier("session.reset")
-                    // On the button, not the panel: iOS 26 shows it as a popover pointing at what it's on.
-                    .confirmationDialog(tr("Start a new session?", "Начать новую сессию?"), isPresented: $confirmReset, titleVisibility: .visible) {
-                        Button(tr("Start fresh", "Начать заново"), role: .destructive) { act(.reset) }
-                    } message: {
-                        Text(trc("\(chat.meta.agent) forgets this conversation. The history stays here, and the old session stays on the Mac.", "\(chat.meta.agent) забудет этот разговор. История останется здесь, а старая сессия на Маке."))
-                    }
+                    .asks(tr("Start a new session?", "Начать новую сессию?"), $confirmReset, yes: tr("Start fresh", "Начать заново"),
+                          note: trc("\(chat.meta.agent) forgets this conversation. The history stays here, and the old session stays on the Mac.", "\(chat.meta.agent) забудет этот разговор. История останется здесь, а старая сессия на Маке.")) { act(.reset) }
                     if !chat.meta.project.isEmpty {
                         divider
                         row(tr("Rename", "Переименовать"), icon: "pencil", color: Theme.text,
@@ -146,9 +142,7 @@ struct SessionSheet: View {
                     .disabled(chat.state.busy)
                     .opacity(chat.state.busy ? 0.4 : 1)
                     .accessibilityIdentifier("session.delete")
-                    .confirmationDialog(TopicRows.deleteTitle(chat.meta.name), isPresented: $confirmDelete, titleVisibility: .visible) {
-                        Button(tr("Delete", "Удалить"), role: .destructive) { act(.delete) }
-                    } message: { Text(TopicRows.deleteNote) }
+                    .asks(TopicRows.deleteTitle(chat.meta.name), $confirmDelete, yes: tr("Delete", "Удалить"), note: TopicRows.deleteNote) { act(.delete) }
                 } else if !chat.meta.isPlanning { // that one always stays
                     HStack(spacing: 0) {
                         let pinned = chat.meta.pinned == true
@@ -198,11 +192,7 @@ struct SessionSheet: View {
                         .disabled(askingFolder || chat.state.busy)
                         .opacity(chat.state.busy ? 0.4 : 1)
                         .accessibilityIdentifier("session.delete")
-                        .confirmationDialog(Self.deleteTitle(folder, chat.meta.name), isPresented: $confirmDelete, titleVisibility: .visible) {
-                            Button(Self.deleteWord(folder), role: .destructive) { act(.delete) }
-                        } message: {
-                            Text(Self.deleteNote(folder, chat: true))
-                        }
+                        .asks(Self.deleteTitle(folder, chat.meta.name), $confirmDelete, yes: Self.deleteWord(folder), note: Self.deleteNote(folder, chat: true)) { act(.delete) }
                     }
                 }
             }

@@ -39,7 +39,7 @@ final class ArchiveDelete: XCTestCase {
         XCTAssertTrue(app.buttons["session.archive"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.buttons["session.archive"].label, "Unarchive")
         app.buttons["session.delete"].tap()
-        let confirm = app.buttons.matching(NSPredicate(format: "label IN {'Move to Trash', 'Delete'} AND identifier != 'session.delete'")).firstMatch
+        let confirm = app.alerts.buttons.matching(NSPredicate(format: "label IN {'Move to Trash', 'Delete'}")).firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 30))
         shot("archive4-confirm")
         if env["TOWER_DELETE"] != nil {
