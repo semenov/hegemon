@@ -33,6 +33,9 @@ struct Composer: View {
     /// For UI tests: a task's boxes apart from the chat's (".task", ".session").
     var idSuffix: String { draftID.map { "." + $0.prefix { $0 != ":" } } ?? "" }
     @State var dictation = Dictation()
+    /// The model isn't on the device yet: the question whether to load it, and the screen of its loading.
+    @State var asksForModel = false
+    @State var showsModel = false
     /// Where the dictated words go: the cursor when the microphone was tapped.
     @State var splice = Splice("")
     /// Send pressed while dictating: send once the final text is in.
@@ -236,7 +239,7 @@ struct Composer: View {
                         .taskKeysColored(text) // after the identifier, which would go to its view as well
                     if !rows {
                         if micLast { sendButton.matchedGeometryEffect(id: "send", in: ns) }
-                        if store.canDictate || dictation.active { micButton.matchedGeometryEffect(id: "mic", in: ns) }
+                        if hasMic || dictation.active { micButton.matchedGeometryEffect(id: "mic", in: ns) }
                         if showSend, !micLast { sendButton.matchedGeometryEffect(id: "send", in: ns) }
                     }
                 }
@@ -257,7 +260,7 @@ struct Composer: View {
                     }
                     Spacer(minLength: 0)
                     if rows {
-                        if store.canDictate || dictation.active { micButton.matchedGeometryEffect(id: "mic", in: ns) }
+                        if hasMic || dictation.active { micButton.matchedGeometryEffect(id: "mic", in: ns) }
                         sendButton.matchedGeometryEffect(id: "send", in: ns)
                     }
                 }
@@ -353,6 +356,11 @@ struct Composer: View {
         .alert(tr("Dictation", "Диктовка"), isPresented: Binding(get: { dictation.error != nil }, set: { if !$0 { dictation.error = nil } })) {
             Button("OK", role: .cancel) { sendAfterDictation = false }
         } message: { Text(dictation.error ?? "") }
+        .alert(tr("Dictation", "Диктовка"), isPresented: Binding(get: { dictation.stuck }, set: { _ in })) {
+            Button(tr("Try again", "Попробовать снова")) { dictation.again() }
+            Button(tr("Leave it so", "Оставить как есть"), role: .cancel) { sendAfterDictation = false; dictation.leave() }
+        } message: { Text(tr("The recognition stopped. What you said is still here and can be recognized once more.", "Распознавание остановилось. Сказанное сохранилось, его можно распознать ещё раз.")) }
+        .speechModel(asks: $asksForModel, shows: $showsModel, store) { dictate() }
         .onAppear {
             if text.isEmpty, let d = Drafts.text(draftKey) { text = d } // what was typed before leaving
             if enclosed.isEmpty { enclosed = Drafts.enclosed(draftKey) }
@@ -388,7 +396,7 @@ struct Composer: View {
             let secs = UserDefaults.standard.double(forKey: "demoDictate")
             guard secs > 0 else { return }
             try? await Task.sleep(for: .seconds(3))
-            if dictation.phase == .idle { dictate() }
+            if dictation.phase == .idle { micTapped() }
             try? await Task.sleep(for: .seconds(secs))
             dictation.finish()
         }
@@ -477,7 +485,7 @@ struct Composer: View {
 
     /// Only a picture or a file so far, at rest: the mic stays at the right edge, where it was, and Send comes in
     /// on its left. Send used to take the mic's place, and the picture went without the words meant for it.
-    private var micLast: Bool { !rows && micAlone && store.canDictate && noText && !enclosed.isEmpty }
+    private var micLast: Bool { !rows && micAlone && hasMic && noText && !enclosed.isEmpty }
 
     /// At rest the mic is the main button and has its colors (the user asked); with something to
     /// send, Send has them, unless the mic kept its place.

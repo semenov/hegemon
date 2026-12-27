@@ -9,6 +9,7 @@
 //	GET  /v1/phone?id=<mac id>  a phone: plain frames, forwarded on its own channel
 //	PUT  /v1/blobs/<id>         an encrypted file from the phone, with a token the Mac signed
 //	GET  /v1/blobs/<id>         the Mac fetches it (blobs.go); DELETE when done, else gone in an hour
+//	GET  /v1/model/<v>/<file>   the speech model for the phone, with a token its Mac signed (models.go)
 //	POST /v1/push               a notification for a phone, encrypted, passed on to Apple (push.go)
 //	POST /v1/computer/<op>      a computer's own requests: signing in by email, its devices, a code (accounts.go)
 //	POST /v1/computer/name      a name for a new project, from the start of its first message (names.go)
@@ -33,6 +34,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
@@ -85,14 +87,16 @@ type mac struct {
 }
 
 type relay struct {
-	mu   sync.Mutex
-	macs map[string]*mac
+	mu     sync.Mutex
+	macs   map[string]*mac
+	lately map[string]time.Time // when a computer connected last (models.go)
 
 	macCount, phoneCount atomic.Int64
 	blobs                *blobStore
 	push                 pusher
 	accounts             *accounts
 	names                namer
+	models               string // the folder with the speech model for phones
 }
 
 func write(ctx context.Context, c *websocket.Conn, data []byte) error {
@@ -185,6 +189,7 @@ func (rl *relay) serveMac(w http.ResponseWriter, r *http.Request) {
 	rl.mu.Lock()
 	old := rl.macs[id]
 	rl.macs[id] = m
+	rl.here(id)
 	rl.mu.Unlock()
 	if old != nil { // the Mac reconnected; its phones reconnect too
 		go old.conn.Close(websocket.StatusGoingAway, "replaced") // the old connection may be dead, and this waits for its answer
@@ -363,7 +368,7 @@ func newRelay(dataDir string) (*relay, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &relay{macs: map[string]*mac{}, blobs: blobs, accounts: acc}, nil
+	return &relay{macs: map[string]*mac{}, lately: map[string]time.Time{}, blobs: blobs, accounts: acc, models: filepath.Join(dataDir, "models")}, nil
 }
 
 func (rl *relay) routes() *http.ServeMux {
@@ -373,6 +378,7 @@ func (rl *relay) routes() *http.ServeMux {
 	mux.HandleFunc("PUT /v1/blobs/{id}", rl.blobs.put)
 	mux.HandleFunc("GET /v1/blobs/{id}", rl.blobs.get)
 	mux.HandleFunc("DELETE /v1/blobs/{id}", rl.blobs.del)
+	mux.HandleFunc("GET /v1/model/{version}/{file...}", rl.serveModel)
 	mux.HandleFunc("POST /v1/push", rl.push.serve)
 	mux.HandleFunc("POST /v1/computer/{op}", rl.accounts.computer)
 	mux.HandleFunc("POST /v1/computer/name", rl.nameProject)

@@ -1,5 +1,33 @@
 # Dictation and voice
 
+## On the iPhone and iPad: on the device itself (Dec 27, hgm-ckr3xx)
+
+GigaAM v4 (`v4_rnnt`, 640 ms ahead) in Core ML, FP16, 483 MB. **No sound goes to the Mac from these, ever**: not after "No", not while it loads, not when the model fails. The user:
+"we now pretend that there's no recognition over the network on the Mac; the code isn't deleted, but the app has to work as if it weren't there". No text in the app speaks of it, no setting turns it on.
+The way through the computer (steno, Whisper; all the rest of this file) is the Mac app's alone, `Dictation.onDevice`. So recordings made on the phone aren't in `dictations/` any more.
+
+- **What the user sees** (their words, Dec 27): the microphone is violet with a small arrow until the model is here (`MicWithoutModel`); a tap asks whether to download; "No" closes the question, the next tap asks again;
+  "Download" opens a screen of its own, `VoiceModelScreen`, with the ring, the bar, the checking and preparing. It can be closed: the loading goes on, its progress is round the microphone, a tap brings the screen back. Settings › App › Dictation removes it.
+  The microphone is there whatever the computer has (before, only if the computer could recognize).
+- **Where the model comes from**: `<data>/models/<version>/` on the relay (`relay/models.go`), put there by hand: `homebase volume push ~/.hegemon/speech-model/<version> /data/models/<version>` from `~/Dev/hegemon/relay`. The phone gets a token
+  from its computer (`GET /api/speech`), so only a device tied to a computer the relay knows loads it. MIT, both the code and the weights' page (huggingface.co/ai-sage/GigaAM-v4): LICENSE goes with the files. Not in git: the repository is public.
+  The Mac's own copy is `~/.hegemon/speech-model/`; the simulator reads that one, so tests don't load it (`-speechLoad YES`: it does). Made by steno's `iphone-demo/convert_gigaam_coreml.py`.
+- **A new model**: another `version`, sizes and SHA-256 in `VoiceModel.files`, its files on the relay under that name before the app is given out; never change files under an old name. The old one is deleted once the new one is whole.
+- **Loading** (`VoiceModel`): pieces of 16 MB, each a task of a background URLSession, all queued at once, so iOS goes on with the app closed or away; what's here stays. A launch or a new connection asks for the missing ones. Then the SHA-256, and only
+  a whole model gets its final folder.
+- **Where it lies**: Application Support/speech, outside the backup. A new version put over the old one leaves it; deleting the app deletes it, and there's no simple way round that: iOS deletes a shared (App Group) folder too with the last app of the group, and the keychain is no place for 483 MB.
+- **Memory**: taken in at a dictation (0.5 s; about 1.5 s the first time after an install, iOS makes its cache anew), stays for the next ones, goes when the app leaves the screen, at a memory warning, and after 10 idle minutes. The microphone doesn't wait for it: the first words are in `all`.
+- `.cpuAndGPU`, not `.all`: 120 MB counted by iOS instead of 500, ready 1.5 s after an install instead of 7.5 (steno's `iphone-demo/README.md`, iPhone 16 Pro Max). The weights, 510 MB, are mapped from the file.
+- **Another app in the middle**: iOS allows no graphics chip to an app in the background. steno's stop of 65 s in a measurement was that: the app went inactive 3 s before, iOS froze it. Here the dictation is stopped, as before, and what's left is heard on the
+  processor (`Recognizer.Chip`; the model's state goes over, tried on the user's recordings); a step that was on the graphics chip at that moment isn't trusted and all is heard again. If iOS freezes the app first, it goes on when it's back. If it ends the app
+  then, what was on the screen is in the draft, and the last second may be lost.
+- **The model fails**: once more by itself, with the model loaded anew; twice: the user is asked, and all of the sound is still there (`stuck`).
+- The gate and the English words are steno's `gate.go`, `terms.go`, `sounds.go` in Swift (`Voice/`): **a new word goes into both**. Compared with steno's own texts on 40 of the user's recordings (13.6 min): 38 to the letter, 4 words of 1129 other.
+- `probe.log` has "speech: ..." for each dictation: how long the model took to load, the time of a step, memory, how many frames were late.
+- UI tests: `SpeechModel` (docs/testing.md).
+
+## Through the computer: the Mac app
+
 - Recognition is in steno since Dec 23 (`backend/dictation_steno.go`; the user asked): `~/Dev/steno`, a
   service on this Mac with one GigaAM v4 for all the user's apps, so that Hegemon doesn't hold a second
   one (~2 GB). The backend calls it at `ws://127.0.0.1:8190/v1/stream`, not through steno's relay; the
@@ -145,8 +173,9 @@ Dictation and voice, talked over on Dec 22 (prices of that day):
 
 The user: many won't need dictation at all. The server says in the list whether there's anything to recognize with (`dictation`, `canDictate` in `dictation_steno.go`): steno's key together with
 `~/.local/bin/steno` (a key alone may be left from a removed steno), or Whisper's model with `whisper-server`. It looks for files only, so a steno that's restarting doesn't blink the microphone away.
+Since hgm-ckr3xx this is about the Mac app only.
 The app keeps the answer between launches (`AppStore.canDictate`); a server that doesn't say has the microphone. It's told with the next change of the list or a new connection: whatever installs steno
-from the app has to send the list afterwards. Checked by `TestCanDictate` and the UI test `NoDictation`.
+from the app has to send the list afterwards. Checked by `TestCanDictate`.
 
 ## The microphone on the Mac (Dec 27, hgm-k2xjxy)
 
