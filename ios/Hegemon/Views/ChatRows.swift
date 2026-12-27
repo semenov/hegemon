@@ -38,7 +38,7 @@ struct ItemRow: View {
                     prose(split.text, streaming: streaming)
                     if live || settled { QuickReplies(replies: split.replies, settled: settled) { [chat] in chat.send($0, images: []) } }
                 }
-                .question(box.id, chat)
+                .question(box.id, chat, last: true)
             } else {
                 prose(streaming ? QuickReplies.withoutBareBullet(box.visibleText) : box.visibleText, streaming: streaming)
             }

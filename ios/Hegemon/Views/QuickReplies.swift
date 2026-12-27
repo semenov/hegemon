@@ -108,12 +108,10 @@ struct QuickReplies: View {
     }
 }
 
-/// A reply's button, under the answer or over the field.
+/// A reply's button under the answer; over the field it's CardReply.
 struct ReplyLabel: View {
     let text: String
     var settled = false
-    /// As wide as it may be.
-    var fills = false
 
     var body: some View {
         Text(text)
@@ -123,9 +121,8 @@ struct ReplyLabel: View {
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
-            .frame(maxWidth: fills ? .infinity : nil)
             .background(settled ? AnyShapeStyle(Theme.surface) : AnyShapeStyle(Theme.aurora), in: .rect(cornerRadius: 18, style: .continuous))
-            .shadow(color: settled || fills ? .clear : Theme.violet.opacity(0.35), radius: 10, y: 3)
+            .shadow(color: settled ? .clear : Theme.violet.opacity(0.35), radius: 10, y: 3)
             .contentShape(.rect(cornerRadius: 18, style: .continuous))
     }
 }

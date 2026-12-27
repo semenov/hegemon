@@ -142,13 +142,39 @@ final class QuestionStays: XCTestCase {
     func testScroll() throws { try scrolls(4, "Займусь позже", "scroll-") }
     func testScrollLong() throws { try scrolls(5, "Убери", "long-") }
 
+    /// A finished task's card after the question, which can still be read: it isn't said twice, and four replies stay low.
+    func testCard() throws {
+        try scrolls(6, "Всё ещё тормозит", "card-")
+    }
+
+    /// Too much after it: the card says it, from its beginning, and it doesn't come and go as the chat is scrolled.
+    func testFar() throws {
+        let app = try open(7)
+        let reply = app.buttons["reply.Всё ещё тормозит"], words = app.buttons["question.text"]
+        XCTAssertTrue(reply.waitForExistence(timeout: 20))
+        sleep(2)
+        Tasks.shot(app, p + "far-a")
+        XCTAssertTrue(words.exists)
+        XCTAssertTrue(words.label.hasPrefix("Когда ты"), words.label)
+        let at = reply.frame, was = words.frame
+        let from = app.scrollViews.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 260)), withVelocity: 300, thenHoldForDuration: 0.2)
+        sleep(1)
+        XCTAssertEqual(reply.frame, at)
+        XCTAssertEqual(words.frame, was)
+        Tasks.shot(app, p + "far-b")
+    }
+
     /// With the keyboard up: a drag in the chat puts it away, so the question is looked for without one.
-    func testKeys() throws {
-        let app = try open(4)
-        XCTAssertTrue(app.buttons["reply.Займусь позже"].waitForExistence(timeout: 20))
+    func testKeys() throws { try keys(4, "keys", "Займусь позже") }
+    func testKeysCard() throws { try keys(6, "keys-card", "Плавно, и всё понятно") }
+
+    private func keys(_ n: Int, _ shot: String, _ name: String) throws {
+        let app = try open(n)
+        XCTAssertTrue(app.buttons["reply." + name].waitForExistence(timeout: 20))
         let field = app.textViews["composer.field"].firstMatch
         (field.exists ? field : app.textFields["composer.field"].firstMatch).tap()
         sleep(2)
-        Tasks.shot(app, p + "keys")
+        Tasks.shot(app, p + shot)
     }
 }

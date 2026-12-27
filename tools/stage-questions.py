@@ -3,6 +3,7 @@
 # mimic: a question from before the server kept them, then news and the chat's words about them. meds: two questions, long ones.
 # steno: a question that is the last word; live: "hegemon send steno --from X words" while it's open brings news, which the chat speaks of.
 # booster: the last word, a long answer with three buttons, a task by the field (hgm-zcywqf); two old, answered questions above. clock: the same with one long sentence asked.
+# atlas: four replies, a question a screen can hold, a finished task's card after it (hgm-vx2fx7). files: the same, but so many cards after it that the question is out of sight at the chat's end.
 # From an agent's session that goes to the REAL server, whatever TOWER_STATE says: HEGEMON_SOCKET=<dir>/state/local.sock, and HEGEMON_CHAT unset.
 import json,time,sys,os
 R=sys.argv[1]; S=R+'/state/'; now=int(time.time()*1000); m=60000
@@ -38,5 +39,10 @@ chat('ffffffff-4444-4222-8333-444444444444','booster',above+[t('d1','user','Чт
  t('d2','text',LONG+'Включи VPN на Mac и скажи, подключился ли он.\n\n- → Включил, работает\n- → Включил, не подключается\n- → Займусь позже',4),turn('d3',4)],[{"sleep":2},{"say":"Хорошо."}])
 chat('ffffffff-5555-4222-8333-444444444444','clock',above+[t('e1','user','А часы?',5),
  t('e2','text',LONG+'Оставить на циферблате секундную стрелку, которая тратит батарею быстрее, чем все остальные части вместе, но нравится тем, кто сверяет по ней время, или убрать её из всех видов, кроме спортивного, где без неё никак нельзя?\n\n- → Оставь\n- → Убери',4),turn('e3',4)],[{"sleep":2},{"say":"Хорошо."}])
+done=lambda i,title,age: dict(id='task-'+i,kind='task',ts=iso(now-int(age*m)),todo=dict(id=i,key='hgm-'+i,title=title,text=title+'.',created=now-60*m,auto=True,by='chat',status='done',order=0,result='Сделано и проверено.',done=now-int(age*m)))
+Q4='Когда ты прокручиваешь этот чат вверх и вниз с открытой карточкой, пока в фоне идёт счётчик, прокрутка остаётся такой же плавной, как без карточки, или всё ещё замирает примерно раз в секунду, и понятно ли тебе при этом, к какому вопросу относятся кнопки?'
+R4=['Плавно, и всё понятно','Плавно, но выглядит криво','Всё ещё тормозит','Приложение ещё не обновилось']
+for id,proj,n in (('ffffffff-6666-4222-8333-444444444444','atlas',1),('ffffffff-7777-4222-8333-444444444444','files',8)):
+    chat(id,proj,above+[t('f1','user','Как проверить?',6),t('f2','text','Запустил счётчик на десять минут.\n\n'+Q4+'\n\n'+'\n'.join('- → '+r for r in R4),5),turn('f3',5)]+[done('%s%d'%(proj[:4],k),'Чат тормозит при карточке вопроса',4-k*.1) for k in range(n)],[{"sleep":2},{"say":"Хорошо."}])
 os.makedirs(R+'/state/tasks',exist_ok=True)
 json.dump(dict(id='T-boost1',key='hgm-boost1',title='Проверить алерт',text='Проверить алерт.',auto=False,created=now-30*m,project='booster',status='new',order=1,updated=now,events=[dict(at=now-30*m,kind='added',text='')]),open(S+'tasks/hgm-boost1.json','w'),ensure_ascii=False)

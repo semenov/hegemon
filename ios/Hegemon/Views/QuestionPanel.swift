@@ -28,12 +28,6 @@ extension ChatModel {
     /// Its message is the last one in the chat.
     func isInSight(_ q: OpenQuestion) -> Bool { index[q.id].map { isLastWord(boxes[$0]) } ?? false }
 
-    /// And it stands at the very end, right over the buttons: no card or notice after it either.
-    func endsWith(_ q: OpenQuestion) -> Bool {
-        guard let i = index[q.id] else { return false }
-        return boxes[(i + 1)...].allSatisfy { $0.item.parent != nil || $0.item.kind == "turn" && $0.item.error == nil }
-    }
-
     /// Another of them.
     func nextQuestion() {
         let list = openQuestions
@@ -51,39 +45,63 @@ extension ChatModel {
     }
 }
 
-/// Whether the question can be read in the chat itself, right now (hgm-zcywqf; the user, Dec 26, of a chat scrolled up a little: "it's unclear what the question is").
-/// Told by the row and by the panel as they move, it changes only when the answer does.
+/// Whether the question can be read in the chat itself (hgm-zcywqf; the user, Dec 26, of a chat scrolled up a little: "it's unclear what the question is").
+/// Told by its block, the chat and the card as they move, it changes only when the answer does.
 @MainActor @Observable
 final class QuestionSight {
+    /// Not where the chat is scrolled to now.
     private(set) var hidden = false
+    /// Not at the chat's end either: too much stands after it. The same wherever the chat is scrolled.
+    private(set) var far = false
     /// How far the card reaches up over the chat, above its own place.
     var rise: CGFloat = 0
-    /// Of every question that has a block in the chat: there may be several.
+    /// Of every question that has a block in the chat (there may be several): where it is on the screen, and where it ends in the chat's column.
     @ObservationIgnored private var rows: [String: CGRect] = [:]
+    @ObservationIgnored private var ends: [String: CGFloat] = [:]
     @ObservationIgnored private var asked: String?
     @ObservationIgnored private var top: CGFloat = 0
     @ObservationIgnored private var panel: CGFloat = 0
+    @ObservationIgnored private var column: CGFloat = 0
 
     func at(row id: String, _ frame: CGRect) {
         rows[id] = frame
         if id == asked { look() }
     }
+    func at(end id: String, _ y: CGFloat) {
+        ends[id] = y
+        if id == asked { look() }
+    }
     func at(top y: CGFloat) { top = y; look() }
+    func at(column height: CGFloat) { column = height; look() }
+    /// The card's top without the question's words: they come and go by what's found here.
     func at(panel y: CGFloat, of id: String) { panel = y; asked = id; look() }
 
-    private func look() {
-        guard let row = asked.flatMap({ rows[$0] }) else { return set(false) }
-        // Its end is what asks: a long one may reach under the bar.
-        set(row.maxY > panel + 1 || row.minY < top - 1 && row.maxY < top + 120)
+    /// A short one is there whole; of a long one a line or two may be under the bar or the card, and it's still clear.
+    private func read(_ from: CGFloat, _ to: CGFloat) -> Bool {
+        let h = to - from
+        return min(to, panel) - max(from, top) >= h - (h > 110 ? h * 0.25 : 2)
     }
 
-    private func set(_ v: Bool) { if hidden != v { hidden = v } }
+    private func look() {
+        guard let id = asked, let row = rows[id] else { return set(false, false) }
+        let after = max(0, column - (ends[id] ?? column))
+        set(!read(row.minY, row.maxY), !read(panel - after - row.height, panel - after))
+    }
+
+    private func set(_ h: Bool, _ f: Bool) {
+        if hidden != h { hidden = h }
+        if far != f { far = f }
+    }
 }
 
 extension View {
-    /// The question's place in the chat, for `QuestionSight`.
-    func question(_ id: String, _ chat: ChatModel) -> some View {
-        onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { chat.sight.at(row: id, $0) }
+    /// The question's place in the chat, for `QuestionSight`. With `last`, only the end of what's here: the question isn't set apart in it.
+    func question(_ id: String, _ chat: ChatModel, last: Bool = false) -> some View {
+        onGeometryChange(for: CGRect.self) {
+            let f = $0.frame(in: .global), cut = last ? max(0, f.height - 100) : 0
+            return CGRect(x: 0, y: f.minY + cut, width: f.width, height: f.height - cut)
+        } action: { chat.sight.at(row: id, $0) }
+        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(ChatView.column)).maxY } action: { chat.sight.at(end: id, $0) }
     }
 }
 
@@ -93,56 +111,93 @@ struct OverQuestion: ViewModifier {
     func body(content: Content) -> some View { content.padding(.bottom, sight.rise).animation(.snappy(duration: 0.22), value: sight.rise) }
 }
 
-/// Buttons in one row over the whole width when they fit: all alike if the longest fits so, else each by its words, so that none is cut or
-/// wrapped. When they don't, one per row, all of a width; with `scrolls`, the row is as long as its words.
+/// Replies in as little height as they can be read in, in columns that fill the whole width: one row if each fits in a line; two or three
+/// that don't, side by side in two lines; four, two by two; what's longer still, one under another. No word is broken for it. Never two and one
+/// under them: that looked uneven to the user.
 /// Not with ViewThatFits: with one beside the chat every change of a text in the chat, each second of a counter too, took 0.75 s (hgm-cwsswm).
-struct ReplyRow: Layout {
-    var spacing: CGFloat = 8
-    var between: CGFloat = 6
-    /// The width it has in a horizontal scroll view, which offers none.
+struct ReplyGrid: Layout {
+    var gap: CGFloat = 8
+    /// The width it has in a horizontal scroll view, which offers none: one row there, as long as its words.
     var scrolls: CGFloat? = nil
 
-    private func least(_ own: [CGSize]) -> CGFloat { own.reduce(0) { $0 + $1.width } + spacing * CGFloat(max(0, own.count - 1)) }
-    private func inRow(_ own: [CGSize], _ width: CGFloat) -> Bool { scrolls != nil || own.count < 2 || least(own) <= width + 0.5 }
+    /// The least width a reply takes with its longest word whole.
+    struct Word: LayoutValueKey { static let defaultValue: CGFloat = 0 }
+
+    private struct Line { var of: Range<Int>; var widths: [CGFloat]; var height: CGFloat }
+
+    private func lines(_ v: Subviews, _ width: CGFloat) -> [Line] {
+        let n = v.count, own = v.map { $0.sizeThatFits(.unspecified) }
+        guard n > 0, let one = own.map(\.height).max() else { return [] }
+        func share(_ k: Int) -> CGFloat { (width - gap * CGFloat(k - 1)) / CGFloat(k) }
+        func tall(_ i: Int, _ w: CGFloat) -> CGFloat { v[i].sizeThatFits(ProposedViewSize(width: w, height: nil)).height }
+        let sum = own.reduce(0) { $0 + $1.width }, room = width - gap * CGFloat(n - 1)
+        if scrolls != nil || sum <= room + 0.5 {
+            let w = share(n), alike = own.allSatisfy { $0.width <= w }, more = max(0, room - sum) / CGFloat(n)
+            return [Line(of: 0..<n, widths: own.map { alike ? w : $0.width + more }, height: one)]
+        }
+        let k = n > 3 ? 2 : n, part = share(k)
+        if k > 1, v.indices.allSatisfy({ v[$0][Word.self] <= part && tall($0, part) < one * 1.8 }) {
+            return stride(from: 0, to: n, by: k).map { a in
+                let of = a..<min(a + k, n), w = share(of.count)
+                return Line(of: of, widths: of.map { _ in w }, height: of.map { tall($0, w) }.max() ?? one)
+            }
+        }
+        return v.indices.map { Line(of: $0..<$0 + 1, widths: [width], height: tall($0, width)) }
+    }
+
+    private func width(_ proposal: ProposedViewSize, _ v: Subviews) -> CGFloat {
+        let least = v.reduce(gap * CGFloat(max(0, v.count - 1))) { $0 + $1.sizeThatFits(.unspecified).width }
+        return scrolls.map { max($0, least) } ?? proposal.width ?? least
+    }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let own = subviews.map { $0.sizeThatFits(.unspecified) }
-        let width = scrolls.map { max($0, least(own)) } ?? proposal.width ?? least(own)
-        if inRow(own, width) {
-            let one = own.count == 1 && scrolls == nil
-            return CGSize(width: width, height: one ? subviews[0].sizeThatFits(ProposedViewSize(width: width, height: nil)).height : own.map(\.height).max() ?? 0)
-        }
-        let heights = subviews.map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)).height }
-        return CGSize(width: width, height: heights.reduce(0, +) + between * CGFloat(heights.count - 1))
+        let w = width(proposal, subviews), all = lines(subviews, w)
+        return CGSize(width: w, height: all.reduce(gap * CGFloat(max(0, all.count - 1))) { $0 + $1.height })
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        guard !subviews.isEmpty else { return }
-        let own = subviews.map { $0.sizeThatFits(.unspecified) }
-        guard inRow(own, bounds.width) else {
-            var y = bounds.minY
-            for v in subviews {
-                let h = v.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil)).height
-                v.place(at: CGPoint(x: bounds.minX, y: y), proposal: ProposedViewSize(width: bounds.width, height: h))
-                y += h + between
+        var y = bounds.minY
+        for l in lines(subviews, bounds.width) {
+            var x = bounds.minX
+            for (i, w) in zip(l.of, l.widths) {
+                subviews[i].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(width: w, height: l.height))
+                x += w + gap
             }
-            return
-        }
-        let n = CGFloat(own.count), room = bounds.width - spacing * (n - 1)
-        let alike = (own.map(\.width).max() ?? 0) * n <= room
-        let more = (room - own.reduce(0) { $0 + $1.width }) / n
-        var x = bounds.minX
-        for (i, v) in subviews.enumerated() {
-            let w = alike || n == 1 ? room / n : own[i].width + more
-            v.place(at: CGPoint(x: x, y: bounds.minY), proposal: ProposedViewSize(width: w, height: bounds.height))
-            x += w + spacing
+            y += l.height + gap
         }
     }
 }
 
-/// One card on the field: the question and its buttons. The buttons stay where they are, whatever comes and wherever the chat is scrolled. At the
-/// chat's end, with the question right above, its words aren't said twice; scrolled out of sight they come out of the card's top, over the chat,
-/// so that nothing in it moves. Once something stands after the question, they have a place of their own.
+/// A reply in the card: quiet, all of them alike, the gradient only a hint at the edge (the user, Dec 27, of four bright ones over the whole width:
+/// "looks crooked").
+struct CardReply: View {
+    let text: String
+    var line = false
+    static let side: CGFloat = 8
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        Text(text)
+            .font(.ui(14.5, .medium)).foregroundStyle(Theme.text)
+            .multilineTextAlignment(.center)
+            .lineLimit(line ? 1 : nil)
+            .padding(.horizontal, Self.side).padding(.vertical, 9)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Theme.raised, in: shape)
+            .overlay(shape.strokeBorder(Theme.aurora.opacity(0.45)))
+            .contentShape(shape)
+    }
+
+    /// With its longest word whole.
+    static func least(_ text: String) -> CGFloat {
+        let font = Fonts.ui(14.5, .medium)
+        return (text.split(separator: " ").map { (String($0) as NSString).size(withAttributes: [.font: font]).width }.max() ?? 0).rounded(.up) + 2 * side + 1
+    }
+}
+
+/// One card on the field: the question and its buttons. The buttons stay where they are, whatever comes and wherever the chat is scrolled. While
+/// the question can be read in the chat its words aren't said twice; scrolled out of sight they come out of the card's top, over the chat, so that
+/// nothing in it moves. They have a place of their own once the question can't be read at the chat's end either.
 struct QuestionPanel: View {
     let chat: ChatModel
     let question: OpenQuestion
@@ -160,11 +215,12 @@ struct QuestionPanel: View {
 
     var body: some View {
         let count = chat.openQuestions.count
-        let own = count > 1 || !chat.endsWith(question)
+        let own = count > 1 || !chat.isInSight(question) || chat.sight.far
         let up = !own && chat.sight.hidden && !crowded
         VStack(spacing: 0) {
             if own { words(count).transition(.opacity) }
             buttons.padding(10)
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { chat.sight.at(panel: $0, of: question.id) }
         }
         .background(alignment: .bottom) {
             RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Theme.surface)
@@ -187,7 +243,6 @@ struct QuestionPanel: View {
         .animation(.snappy(duration: 0.22), value: up)
         .animation(.snappy(duration: 0.22), value: wordsHeight)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { chat.sight.at(panel: $0, of: question.id) }
         .onChange(of: up ? wordsHeight : 0, initial: true) { chat.sight.rise = $1 }
         .onDisappear { chat.sight.rise = 0 }
         .padding(.bottom, 8)
@@ -200,15 +255,13 @@ struct QuestionPanel: View {
         .accessibilityIdentifier("question.panel")
     }
 
-    /// All in one row when they fit, else one per row, all of a width: two in a row and one under looked uneven (the user).
     @ViewBuilder private var buttons: some View {
         if compact {
-            ScrollView(.horizontal, showsIndicators: false) { ReplyRow(scrolls: max(0, width - 20)) { each } }
+            ScrollView(.horizontal, showsIndicators: false) { ReplyGrid(scrolls: max(0, width - 20)) { each } }
                 .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-                .scrollClipDisabled()
-                .mask(RoundedRectangle(cornerRadius: 18, style: .continuous).padding(.vertical, -20))
+                .mask(RoundedRectangle(cornerRadius: 16, style: .continuous))
         } else {
-            ReplyRow { each }
+            ReplyGrid { each }
         }
     }
 
@@ -217,33 +270,32 @@ struct QuestionPanel: View {
             Button {
                 guard Date.now.timeIntervalSince(since) > 0.6 else { return }
                 answer(reply)
-            } label: { ReplyLabel(text: reply, fills: true).lineLimit(compact ? 1 : nil) }
+            } label: { CardReply(text: reply, line: compact) }
                 .buttonStyle(.plain)
+                .layoutValue(key: ReplyGrid.Word.self, value: CardReply.least(reply))
                 .accessibilityIdentifier("reply.\(reply)")
         }
     }
 
-    /// What's asked stands at the end of a long one: its last sentences, as many as fit, or the end of the last one.
-    static func ending(_ text: String, _ most: Int) -> String {
+    /// Of several sentences too long to be shown whole, those from the one that asks on: the last with a question mark, else the last. From its
+    /// beginning, whatever is cut at the end: the end alone was a scrap that said nothing (the user, Dec 27).
+    static func asking(_ text: String, _ most: Int) -> String {
         guard text.count > most else { return text }
         var parts: [Substring] = []
         text.enumerateSubstrings(in: text.startIndex..., options: [.bySentences, .substringNotRequired]) { _, r, _, _ in parts.append(text[r]) }
-        guard var last = parts.popLast().map(String.init) else { return text }
-        while let p = parts.last, last.count + p.count <= most { last = p + last; parts.removeLast() }
-        if last.count > most {
-            let end = last.suffix(most)
-            last = String(end.firstIndex(of: " ").map { end[end.index(after: $0)...] } ?? end)
-        } else if parts.isEmpty { return text }
-        return "… " + last
+        guard parts.count > 1 else { return text }
+        var i = parts.lastIndex { $0.contains("?") } ?? parts.count - 1
+        while i > 0, parts[(i - 1)...].reduce(0, { $0 + $1.count }) <= most { i -= 1 }
+        return parts[i...].joined().trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     private func words(_ count: Int) -> some View {
         HStack(alignment: .top, spacing: 4) {
             Button { withAnimation(.snappy(duration: 0.25)) { whole.toggle() } } label: {
-                Text(MD.inline(whole ? question.text : Self.ending(question.text, compact ? (width > 520 ? 90 : 36) : width > 520 ? 170 : 80), codeSize: 14))
+                Text(MD.inline(whole ? question.text : Self.asking(question.text, compact ? (width > 520 ? 90 : 36) : width > 520 ? 160 : 70), codeSize: 14))
                     .font(.ui(15, .medium)).foregroundStyle(Theme.text)
                     .multilineTextAlignment(.leading)
-                    .lineLimit(whole ? 14 : compact ? 1 : 3)
+                    .lineLimit(whole ? 14 : compact ? 1 : 2)
                     .padding(.leading, 12)
                     .overlay(alignment: .leading) { Capsule().fill(Theme.aurora).frame(width: 3) }
                     .padding(.top, 12).padding(.bottom, 2)
