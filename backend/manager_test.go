@@ -178,7 +178,7 @@ func TestNewsAnswer(t *testing.T) {
 	if p := strings.TrimPrefix(r.pushed(), before); !strings.Contains(p, "Shall I start") || !r.summary().Unread {
 		t.Fatalf("%q", p)
 	}
-	if strings.Count(r.pushed(), "one: done") != 2 {
+	if strings.Count(r.pushed(), "one: Claude has finished") != 2 {
 		t.Fatal(r.pushed())
 	}
 

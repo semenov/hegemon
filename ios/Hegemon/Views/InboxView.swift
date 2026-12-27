@@ -41,6 +41,7 @@ struct InboxView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task(id: Key(at: store.inbox?.history, online: store.connection == .online)) { await load() }
         .taskOver($over)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("inbox")
     }
 
@@ -183,6 +184,7 @@ struct InboxBlock: View {
                         Image(systemName: e.icon).font(.ui(13 * ChatRow.k, .semibold)).foregroundStyle(Theme.attention).frame(width: 20, height: 20)
                         VStack(alignment: .leading, spacing: 3) {
                             Text(MD.plain(e.asks)).font(.ui(15 * ChatRow.k)).foregroundStyle(Theme.text).lineLimit(2)
+                            if let c = e.command, !c.isEmpty { Text(c).font(.code(12 * ChatRow.k)).foregroundStyle(Theme.codeText).lineLimit(1) }
                             HStack(spacing: 5) {
                                 Text(e.place).foregroundStyle(Theme.violet)
                                 Text("· " + e.needs).foregroundStyle(Theme.muted)

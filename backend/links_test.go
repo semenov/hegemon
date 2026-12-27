@@ -159,7 +159,7 @@ func TestLinksSite(t *testing.T) {
 	r.ends(s, localRequest{To: "done", Text: "it's online"})
 	waitFor(t, "done", func() bool { return r.task(r.site, "S").Done > 0 })
 	time.Sleep(50 * time.Millisecond)
-	if p := r.pushed(); p != "one: done|one: done" { // Other's and the site's
+	if p := r.pushed(); p != "one: Claude has finished|one: Claude has finished" { // Other's and the site's
 		t.Fatalf("notifications: %s", p)
 	}
 }

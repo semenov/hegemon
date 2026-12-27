@@ -80,7 +80,7 @@ func parseBrief(text string) Brief {
 	b.Then, b.Advice, b.question = get("then"), get("advice"), get("question")
 	b.Need = get("need")
 	if m := needKind.FindStringSubmatch(b.Need); m != nil {
-		b.Kind, b.Need = needWords[strings.ToLower(m[1])], strings.TrimSpace(b.Need[len(m[0]):])
+		b.Kind, b.Need = needWords[strings.ToLower(m[1])], upperFirst(strings.TrimSpace(b.Need[len(m[0]):]))
 	}
 	if b.question == "" { // it stands after the last part, a paragraph of its own
 		for _, p := range []*string{&b.Advice, &b.Then, &b.Need} {

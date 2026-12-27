@@ -155,8 +155,13 @@ struct NewsCard: View {
         } label: {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 7) {
-                    Image(systemName: "checklist").font(.ui(11.5, .semibold))
-                    Text(News.title(box.item)).font(.ui(12.5, .medium))
+                    if let by = box.item.by {
+                        AuthorIcon(by: by, size: 21)
+                        Text(by.words(here: chat.meta.name)).font(.ui(12.5, .semibold)).foregroundStyle(by.color)
+                    } else {
+                        Image(systemName: "checklist").font(.ui(11.5, .semibold))
+                    }
+                    Text(News.title(box.item)).font(.ui(12.5, .medium)).lineLimit(1)
                     Spacer(minLength: 4)
                     if let ts = box.item.ts { Text(TimeStamp.clock(ts)).font(.ui(12).monospacedDigit()).foregroundStyle(Theme.faint) }
                     Image(systemName: "chevron.right").font(.ui(10.5, .semibold)).foregroundStyle(Theme.faint)
@@ -189,17 +194,20 @@ struct NewsCard: View {
         #endif
     }
 
+    /// The chat's own agent, by the name it has everywhere (Authors.swift).
+    private var manager: String { Author(kind: chat.meta.isPlanning ? "hq" : "chat").words }
+
     /// What the chat did, by its last step's name.
     @ViewBuilder private func status(_ x: NewsTurn) -> some View {
         if x.working {
-            Text(tr("The chat is on it", "Чат занимается этим")).shimmer(true)
+            Text(tr("\(manager) is on it", "\(manager) занимается этим")).shimmer(true)
                 .font(.ui(12.5, .medium)).foregroundStyle(Theme.muted)
                 .accessibilityIdentifier("news.state")
         } else if let last = x.steps.last {
             let more = x.steps.count - 1
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Image(systemName: "arrow.turn.down.right").font(.ui(10.5, .semibold))
-                Text(tr("The chat: ", "Чат: ") + ToolInfo(last.item).title + (more > 0 ? tr(" and \(more) more", " и ещё \(more)") : ""))
+                Text(manager + ": " + ToolInfo(last.item).title + (more > 0 ? tr(" and \(more) more", " и ещё \(more)") : ""))
                     .lineLimit(2).multilineTextAlignment(.leading)
             }
             .font(.ui(12.5, .medium)).foregroundStyle(Theme.muted)

@@ -206,6 +206,14 @@ func TestQuestionGoes(t *testing.T) {
 		t.Fatal(out, err)
 	}
 	r.wantOpen("And the fence? Paint it/Leave it")
+	// Over some news it's asked first whether they settle that very question.
+	r.c.mu.Lock()
+	r.c.put(&Item{ID: "u-tn-roof", Kind: "user", From: "Tasks", Text: "The roof is done.", State: "sent", TS: time.Now()})
+	r.c.mu.Unlock()
+	if out, err := handleLocal(localRequest{Cmd: "task", Chat: r.c.meta.ID, To: "unask", Key: "q2", Text: "the roof is done"}); err == nil || !strings.Contains(err.Error(), "And the fence?") {
+		t.Fatal(out, err)
+	}
+	r.wantOpen("And the fence? Paint it/Leave it")
 	if out, err := handleLocal(localRequest{Cmd: "task", Chat: r.c.meta.ID, To: "unask", Key: "q2", Text: "the fence is gone"}); err != nil {
 		t.Fatal(out, err)
 	}

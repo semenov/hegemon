@@ -448,7 +448,8 @@ models, limits, errors), `antigravity_items.go` (its events → items, cards, qu
   - Only the user's own answer in the app counts: the buttons, or a bare "yes" as long as nothing was said since the question. Not the chat's `hegemon task answer`, another agent's, or `hegemon task go` out of a talk.
   - Three steps at most in one question. A question for a task done for another project goes to the user too, not to the task that asked.
   - In a talk with a task that isn't being done such a step is refused as before, and so is one whose review couldn't run five times.
-  - Claude, Codex and OpenCode in tasks still have no such way: what their review turns down stays so (`autoAnswer`, `cxReviewed`, `ocRefused`), and the agent has to report blocked in words. `Permit` isn't tied to Antigravity.
+  - The same for Claude, Codex and OpenCode since hgm-bhm8v2 (`permits_agents.go`): Claude by a hook of ours in tasks, `hegemon guard --ask` (PermissionDenied tells of auto mode's refusal; PreToolUse says "allow" for the step the user has allowed, and that goes before the classifier);
+    Codex is told of the yes before the task goes on (`approveGuardianDeniedAction`), and its reviewer looks again; OpenCode's gate is ours and isn't asked again about it.
   - Tried on the stand-in, all the way in the simulator; with the real agy not yet (its five hours were used up).
 - Since the sandbox lets nothing through to our server, `hegemon task …` goes by mail, as a file (`agMailDir`, `HEGEMON_MAIL`, `serveMail`).
 - **The hook against searches of `~`** (`hegemon guard`, hgm-srqprw): agy's documented `hooks.json`, `PreToolUse`, matcher `run_command` (the model has no search tool of its own). It runs before every

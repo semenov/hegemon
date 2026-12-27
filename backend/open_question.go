@@ -33,6 +33,7 @@ type OpenQuestion struct {
 	Msg     string   `json:"msg,omitempty"`     // the comment that asks it now, if it changed there (threads.go)
 	Nudged  bool     `json:"nudged,omitempty"`  // the agent was asked for its context
 	Checked int      `json:"checked,omitempty"` // and whether it still stands, so often
+	Doubted bool     `json:"doubted,omitempty"` // it took it back over some news, and was asked whether that's so
 }
 
 const (
@@ -328,6 +329,12 @@ func (c *Chat) unask(key, why string) (string, error) {
 	q := list[i]
 	if why == "" {
 		return "", fmt.Errorf("not taken back: %s stays before the user until they answer. Only if it's answered already or what it asks about is gone, say what has done that: hegemon task unask %s \"<why>\". The user reads it. That other work came up is no reason: then leave it", q.quoted(), q.key())
+	}
+	if c.turnBy(nil) != "" && !q.Doubted { // GPT-6 Luna: "the delivery page is ready, so the color of the buttons isn't needed any more" (hgm-bhm8v2)
+		c.meta.Questions = slices.Clone(list)
+		c.meta.Questions[i].Doubted = true
+		c.scheduleSave()
+		return "", fmt.Errorf("not taken back, the user still has it before them: %s Ready answers: %s. Only they choose between these. That some work is finished doesn't choose for them, and a question that nobody needs to hurry with stays: so leave it, that's right in most cases. The news themselves are another matter: tell the user of them as you would have, above all if they asked to hear of it. The one exception: the news says outright which of these answers it has become, or that the very thing asked about is gone. Then run the command once more, with those words of the news as the reason", q.quoted(), clip(strings.Join(q.Replies, " / "), 300))
 	}
 	c.entryClosed(questionEntry(c.meta.ID, q.ID), closedTaken, clip(oneLine(why), 300))
 	c.closeQuestion(q.ID)

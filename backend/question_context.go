@@ -255,7 +255,7 @@ EOF
 
 The app checks it and tells you what is missing. The chat doesn't show it: write your message as always, with the same question and replies at its end. Keep it to the truth: what you name as following from an answer has to follow.
 - The user may ask back under the question, as in comments. That comes to you as a message with a note: answer it at once, the question stays open. Once their words decide it, there or here in the chat: hegemon task go <q3>, then do what they decided.
-- A question that has become pointless, because it was settled elsewhere or what it was about is gone: hegemon task unask <q3> "<why>".
+- A question waits for the user as long as they need, and other work that gets finished meanwhile changes nothing about it. Only if that very choice has been made elsewhere, or the thing it's about doesn't exist any more: hegemon task unask <q3> "<why>".
 - Something important that they have to know and needn't answer, and would miss in the chat (money runs out, data was lost, what they rely on has stopped): hegemon task notify, with happened, then and question as above. Seldom: not for a finished task, a progress report or what they have just read here.`
 
 // quotePrompt: the user's words have to be told apart from the agent's (author.go).

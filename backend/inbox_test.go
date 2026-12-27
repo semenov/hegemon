@@ -19,7 +19,7 @@ func TestBrief(t *testing.T) {
 	if err := b.check(false); err != nil {
 		t.Fatal(err)
 	}
-	if b.Kind != needDecide || !strings.HasPrefix(b.Need, "какой склад") || b.question != "Считать ли остатки магазина по складу в Туле?" || len(b.replies) != 2 || !strings.HasPrefix(b.Advice, "Главным") {
+	if b.Kind != needDecide || !strings.HasPrefix(b.Need, "Какой склад") || b.question != "Считать ли остатки магазина по складу в Туле?" || len(b.replies) != 2 || !strings.HasPrefix(b.Advice, "Главным") {
 		t.Fatalf("%+v", b)
 	}
 	r := b.report()

@@ -4,8 +4,8 @@ import SwiftUI
 struct NeedBadge: View {
     let entry: InboxEntry
     var body: some View {
-        let on = entry.waits
-        Label(entry.closed == nil ? entry.needs : tr("Closed", "Закрыт"), systemImage: entry.closed == nil ? entry.icon : entry.endedIcon)
+        let on = entry.waits, stands = entry.closed == nil || entry.kind == "notice"
+        Label(entry.kind == "notice" ? tr("Important", "Важное") : stands ? entry.needs : tr("Closed", "Закрыт"), systemImage: stands ? entry.icon : entry.endedIcon)
             .font(.ui(12.5, .semibold)).foregroundStyle(on ? Theme.attention : Theme.muted)
             .padding(.horizontal, 9).padding(.vertical, 4)
             .background((on ? Theme.attention : Theme.muted).opacity(0.13), in: Capsule())
@@ -63,7 +63,11 @@ struct EntryPage: View {
             .scrollDismissesKeyboard(.immediately)
             .onChange(of: comments.last?.id) { _, last in
                 guard said, let last else { return }
-                withAnimation(.smooth(duration: 0.4)) { scroll.scrollTo("comment-" + last, anchor: comments.last?.by.kind == "user" ? .center : .top) }
+                let anchor: UnitPoint = comments.last?.by.kind == "user" ? .center : .top
+                Task { // once it has its height: before that the page is as short as it was, and a long answer stayed under the field
+                    try? await Task.sleep(for: .milliseconds(80))
+                    withAnimation(.smooth(duration: 0.4)) { scroll.scrollTo("comment-" + last, anchor: anchor) }
+                }
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -102,6 +106,7 @@ struct EntryPage: View {
         .onChange(of: entry?.id, initial: true) { // seen: it needs nothing else
             if let e = entry, e.kind == "notice", e.closed == nil { Task { await store.read(e) } }
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("entry.page")
     }
 
@@ -130,9 +135,11 @@ struct EntryPage: View {
                 }
                 AuthorLine(by: e.by, here: e.project, at: e.date)
             }
+            if e.kind == "notice" { RichQuestion(text: e.asks) }
             if let h = happened(e) { part(tr("What happened", "Что произошло"), h, "happened") }
             if let n = e.brief?.need { part(tr("What is needed from you", "Что нужно от вас"), n, "wants") }
-            if e.closed == nil { asks(e) } else {
+            if e.kind == "notice" {
+            } else if e.closed == nil { asks(e) } else {
                 RichQuestion(text: e.asks)
                 if let c = e.command, !c.isEmpty { OutputBox(text: c, color: Theme.codeText, limit: 14) }
             }

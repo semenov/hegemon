@@ -195,7 +195,8 @@ bundle id (`docs/mac-ipad.md`) opened with `-localSocket $S/state/local.sock -sh
 
 `AgentTalkLook` (a task's question to a chat) wants `python3 tools/stage-agent-talk.py $S`, the server started as for `SettledLook`; `TOWER_SHOTS`, `TOWER_RU=1`. On the Mac, in a copy of the app: `-demoTalk YES` opens the card. For `testLive` start relay's task while it waits (`TestSend` with `TOWER_SEND_CALL`, in the test's header).
 
-`QuestionStays/testScroll`, `testScrollLong`, `testKeys` (the question's card in a scrolled chat: the words come and go, the buttons stay to the point) use the chats booster and clock of the same stage and change nothing in them; so do `testCard`, `testKeysCard` (atlas: four replies, a task's card after the question) and `testFar` (files: many cards after it). For the on-screen keyboard an iOS 26 simulator: 27 didn't show it. Drags begin above the card: one begun on it doesn't scroll. For the Mac, a copy of the app with its own id and a `scrollTo` hook in ChatView, by `-shot`.
+`Inbox` (questions of all projects, their pages with comments, cards in the feed, a task's page) wants `python3 tools/stage-inbox.py $S [ru]` before each run, the server started with `$S/bin` first in PATH; `TOWER_SHOTS`. atlas: a chat's question; garden: a chat's and a task's; steno: a request that holds; mimic: an important notice.
+Its texts are checked in Russian only. The app has to be uninstalled before it's tied to a newly staged server: put over the old one, it goes on looking for the server of before. Live: `TOWER_PARITY_ONLY=inbox,inbox-task,inbox-permit` (`docs/parity.md`).
 
 `WideChat/testTurns` (an iPad with iOS 26: a scrolled chat stays over the field when the screen is turned and the window made narrower) uses booster of the same stage: `TOWER_TURNS=1`, `TOWER_CHAT=ffffffff-4444-4222-8333-444444444444`, `TOWER_SHOTS`.
 
@@ -207,7 +208,7 @@ as for `SettledLook`, and `hegemon send` to mimic, meds, steno, so that their ag
 `-ss` before `-i`, which takes the first frame that *changed*. `QuietTurns/testWrites` (your message in the middle of such a turn) and `testStops` (Stop in the panel) want `TOWER_PROJECTS=$S/projects`, `TOWER_SHOTS`. On the Mac: a copy of the app with its own id, `-shot` patched to numbered pictures at
 scale 1 (at 2 one takes over a second and nothing else gets its turn). A second scratch server needs its own `config.json`: without `projects_dir` it takes the real `~/Dev`, whatever `TOWER_PROJECTS` says.
 
-`QuestionStays` (a chat's question over the field while news come) wants `python3 tools/stage-questions.py $S` before each run, the server started as for `SettledLook`; `TOWER_SHOTS`, `TOWER_RU=1`. `testLive`: some 14 s after its start
+`QuestionStays` (a chat's question, a card in the feed, while news come) wants `python3 tools/stage-questions.py $S` before each run, the server started as for `SettledLook`; `TOWER_SHOTS`, `TOWER_RU=1`. `testLive`: some 14 s after its start
 `HEGEMON_SOCKET=$S/state/local.sock hegemon send steno --from "Check <time>" "<new words>"`, with `HEGEMON_CHAT` unset. **In an agent's session `HEGEMON_SOCKET` is the real server's and wins over `TOWER_STATE`**: without setting it the message went to the user's own
 project of that name (Dec 26). The on-screen keyboard comes in a simulator with iOS 26.5, not in the copy's own.
 

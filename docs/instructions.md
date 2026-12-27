@@ -77,3 +77,8 @@ names of private projects. In a note that stays, "another project of the user's"
 - The one that counts is in the project's own folder. Copies of the project get it by themselves with each task, as other small ignored files (`bring`, `backend/copies.go`); a change made in a copy doesn't go back, so change it in the project's folder.
 - `tools/keep-mine.sh` keeps each version in `~/.config/hegemon/mine/`, on `make install` too. It isn't a feature of the app: Hegemon's daily copy knows nothing of it.
 - What it held before Dec 25 is in git's history and stays there: the user decided not to rewrite it ("no need to clean the history"). No passwords or keys were in it.
+
+## Asking the user, and their words
+
+Since hgm-bhm8v2 (Dec 27) every agent that can ask the user is told the same, from one place: the shape of a question (`briefWords`, `docs/inbox.md`), to take back what has become pointless, what an important notice is for, and `quotePrompt`: the user's own words go into tasks
+and comments as a quote, word for word, and nothing else does. Chats already going hear of it by `inboxRev`.

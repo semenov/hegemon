@@ -99,7 +99,7 @@ func TestTalk(t *testing.T) {
 		t.Fatalf("%+v\n%+v", th.Thread, th.Events)
 	}
 	pushMu.Lock()
-	if s := strings.Join(pushes, "|"); s != "one: answer" {
+	if s := strings.Join(pushes, "|"); s != "one: Claude answers" {
 		t.Error("the notifications of a talk:", s)
 	}
 	pushMu.Unlock()

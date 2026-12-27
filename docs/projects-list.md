@@ -267,7 +267,7 @@
     - It's looked at twice: when the user answers, and when the chat's turn ends (`put` of a turn), for an answer that came while the question was being written. What was answered is only in memory (`c.answered`).
     - Told in the middle (`midNews`, `midNote`): the user's answer, and only that, goes to a chat that's busy with **the user's own** message at once, between steps, not while words are being written; other news wait for the turn's end. The turn stays the
       user's: its thinking is shown, its notification comes, and the note isn't seen. If the agent takes it only after the turn, `answeredBefore` sends that notification first, and a silent turn follows.
-    - The questions the app holds though other messages came after them are looked at too (`settleOpen`), and go from over the field.
+    - The questions the app holds though other messages came after them are looked at too (`settleOpen`).
     - Answered in the chat and passed on by `hegemon task answer`: the task's page stops asking by itself.
     - Tests: `TestSettled…`, `TestMidNews…`; live `TOWER_PARITY_ONLY=settled`; `SettledLook` after `tools/stage-settled.py`.
   - **It puts right by itself what hangs or is stuck** (`backend/manage.go`; hgm-5v2emw, the user, Dec 26: "explain to the projects' chats that they're managers and answer for the work of the agents, so they can stop their tasks, start them and so on,

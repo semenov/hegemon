@@ -194,7 +194,7 @@ func (c *Chat) commentNote(root *Item) string {
 		"- Asking back is no decision: begin nothing of what the question is about.\n"
 	switch {
 	case key != "":
-		s += "- If their words decide it (“yes, do it”, “the first one”): hegemon task go " + key + ", then do what was decided, and say in the end what came of it. If you can't tell whether they have decided, don't guess: answer, and ask.\n" +
+		s += "- If their words decide it (“yes, do it”, “the first one”, also “the first one, but not now”): first of all hegemon task go " + key + ", else it stays before them as if they had said nothing. Then do what was decided, and say in the end what came of it. If you can't tell whether they have decided, don't guess: answer, and ask.\n" +
 			"- If after what was said the question should be another one, or have other answers: end the message with the new question and its replies as always; it takes the old one's place, comments and all. If it has become pointless: hegemon task unask " + key + " \"<why>\".\n"
 	case root.Kind == "ask":
 		s += "- Only the button lets that step run, or a plain yes of theirs, which the app reads by itself and which then doesn't come to you: no word of yours does. Don't try the step again meanwhile. If they seem to want it to run, tell them to press Allow.\n"

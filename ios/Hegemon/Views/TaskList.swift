@@ -472,7 +472,7 @@ private struct TaskDetails: View {
             if comments(t).last(where: { $0.isTalk })?.by.kind != "user" { said = false }
             withAnimation(.smooth(duration: 0.4)) { scroll.scrollTo("comment-" + id, anchor: said ? .center : .top) }
         }
-        .task(id: Seen(count: todo?.events?.count ?? 0, last: todo?.events?.last?.at, online: chat.store?.connection == .online)) {
+        .task(id: Seen(count: (todo?.events?.count ?? 0) + (todo?.thread?.count ?? 0), last: max(todo?.events?.last?.at ?? 0, todo?.thread?.last?.at ?? 0), online: chat.store?.connection == .online)) {
             guard let store = chat.store, store.inbox != nil, todo != nil, let c = try? await store.comments(chat: chat.id, todo: id) else { return }
             fetched = c
         }

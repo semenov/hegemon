@@ -45,5 +45,5 @@
     (`PushTap/testReal`). Simulators on Apple silicon do get real pushes and run the extension.
   - The key on the relay: `docs/mine.md`. Without it the relay says "push: off" at its start and answers 503.
   - Sent when an answer ends (not after Stop), when Claude waits for you, and when it stopped unexpectedly. The open chat's own pushes don't show while the app is in
-    front; a tap opens the chat. A note names its computer too (`mac` in `userInfo`), and a tap goes over to it. The delegate uses the
+    front; a tap opens the chat, or, if it's about something that waits for the user, that very entry of the inbox (`entry` in the encrypted note). The title names who writes: "shop: Claude asks", not "shop: answer" (hgm-bhm8v2). A note names its computer too (`mac` in `userInfo`), and a tap goes over to it. The delegate uses the
     completion-handler methods: the async ones crashed on a tap. Not on the Mac app, which has no extension either.

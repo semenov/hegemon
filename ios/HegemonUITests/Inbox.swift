@@ -18,7 +18,8 @@ final class Inbox: XCTestCase {
         if allow.waitForExistence(timeout: 2) { allow.tap(); sleep(1); app.terminate(); app.launch() }
     }
     private func write(_ s: String) {
-        let f = app.textViews["composer.field.entry"].exists ? app.textViews["composer.field.entry"] : app.textViews["composer.field.task"].exists ? app.textViews["composer.field.task"] : app.textFields.matching(NSPredicate(format: "identifier BEGINSWITH 'composer.field.'")).firstMatch
+        let f = app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN {'composer.field.entry', 'composer.field.task'}")).firstMatch
+        XCTAssertTrue(f.waitForExistence(timeout: 5))
         f.tap()
         f.typeText(s)
         app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'composer.send.'")).firstMatch.tap()
@@ -88,9 +89,10 @@ final class Inbox: XCTestCase {
         sleep(1); shot("12-chat")
         app.buttons["questions.open"].tap()
         let row = app.buttons.matching(identifier: "inbox.row").matching(NSPredicate(format: "label CONTAINS 'шланг'")).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 10))
-        sleep(1); shot("13-of-project")
-        row.tap()
+        if row.waitForExistence(timeout: 5) { // else testFeed has answered the other, and it's open at once
+            sleep(1); shot("13-of-project")
+            row.tap()
+        }
         XCTAssertTrue(one("task.words").waitForExistence(timeout: 10))
         sleep(1); shot("14-task")
         app.swipeUp(); sleep(1); shot("15-task")
@@ -98,8 +100,8 @@ final class Inbox: XCTestCase {
         XCTAssertTrue(one("comment.say.chat").exists, "what the chat has passed on isn't there")
         XCTAssertTrue(one("comment.edit.chat").exists)
         write("А зимой его убирать?")
-        XCTAssertTrue(said("После первого года").waitForExistence(timeout: 25))
-        sleep(1); shot("17-task-talk")
+        sleep(8); shot("17-task-talk")
+        XCTAssertTrue(said("После первого года").waitForExistence(timeout: 15), "no answer under the task")
         app.swipeDown(); app.swipeDown(); app.swipeDown()
         XCTAssertTrue(app.buttons["reply.Капельный шланг за 80 евро"].exists)
     }

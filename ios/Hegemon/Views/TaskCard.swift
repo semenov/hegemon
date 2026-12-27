@@ -592,7 +592,10 @@ extension Todo {
 
     /// The comments as the task itself has them: until the computer has sent its own, and with a server that has none. The same IDs (backend/comments.go).
     var ownComments: [Comment] {
-        let ev = events ?? (steps ?? []).map { TaskEvent(at: $0.at, kind: "step", text: $0.text) }
+        // What was said since the last report comes apart from the rest (`thread`, for the apps before Dec 27).
+        let talk = (thread ?? []).filter { !$0.reports }.map { TaskEvent(at: $0.at, kind: $0.kind, text: $0.text, with: $0.with, who: $0.who) }
+        let ev = ((events ?? (steps ?? []).map { TaskEvent(at: $0.at, kind: "step", text: $0.text) }) + talk).enumerated()
+            .sorted { ($0.element.at, $0.offset) < ($1.element.at, $1.offset) }.map(\.element)
         var engine = ev.first { $0.kind == "started" }?.text ?? ""
         return ev.enumerated().map { i, e in
             if e.kind == "started" { engine = e.text ?? "" }
