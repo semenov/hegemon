@@ -205,6 +205,9 @@ func sayInRoom(r *Chat, in messageIn) (int, any) {
 	if !strings.HasPrefix(strings.TrimSpace(in.Text), "/") {
 		in.note = userNote
 	}
+	c.mu.Lock()
+	c.ownWord(task) // paused with little left of the limit, it answers and goes on
+	c.mu.Unlock()
 	status, resp := r.send(in)
 	if status == 200 && strings.TrimSpace(said) != "" {
 		c.mu.Lock()
@@ -280,7 +283,7 @@ func (c *Chat) tasksSince(n int, since int64, most, result int) string {
 	for _, t := range c.todos {
 		switch {
 		case t.Running:
-			line("being done now"+reads(t)+c.doneBy(t)+c.mergeStage(t.ID)+c.inSessionOf(t.ID), t, "")
+			line("being done now"+c.pausedWords(t)+reads(t)+c.doneBy(t)+c.mergeStage(t.ID)+c.inSessionOf(t.ID), t, "")
 		case t.Relay != "" || t.Parked && !t.asked():
 			line("waits for "+t.waitsFor(), t, "")
 		case t.Failed:

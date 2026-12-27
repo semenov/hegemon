@@ -547,10 +547,24 @@
     A failed task's page has Continue (`starttodo`): one tap, the same session; the text and the push say so. `FailedTask` in the simulator. An error: 3 more tries, 5 min apart. `TestAutoErrors`.
   - Two failed in a row, or `hegemon task stop` (the project is broken), hold the queue, with a notice and a push.
   - A limit is waited out, the week's too since it's no longer a night's run ("the tasks wait", a push); paid extra usage counts
-    as used up, except for what the user started by hand. `caffeinate -i` holds the Mac awake while a task runs or a wait is under 12 h.
+    as used up, except for what the user started by hand. Since Dec 27 tasks stop a little before the end, see "Paused before the limit" below. `caffeinate -i` holds the Mac awake while a task runs or a wait is under 12 h.
   - `autoLoop` looks every 10 s, which also covers a server restart mid-task (`TestAutoRestart`); while the server waits for idle
     chats to restart, nothing more is started. Onto a new version it restarts by itself in ten minutes at most, and holds the queue for that for a minute at most (docs/restart.md).
   - Risk told to the user: a mistake early on carries into later tasks (one folder).
+
+- **Paused before the limit** (`backend/spare.go`, hgm-4gdwq9, Dec 27; the user: "can we put all the tasks on pause when we see the agent is at some 95% of its limit, so that it doesn't die at 0, and take them up again
+  automatically once it resets"). The rest is ours, and nothing of it is a setting:
+  - From 95% of the 5 hours; from 98% of a week or a month, since 5% of those is hours of work and the reset may be days away. What's left is for the user's chats. **For tasks only**: they go by `taskLimit`/`lowOf`, all else (chats, the
+    manager's news, compacts, models, other agents offered) by `limitOf`, the limit really used up. Each limit holds its own tasks (`payer`; Antigravity's Gemini and its others apart; Opus's or Sonnet's own week only those on it); a paused one gives its place to another agent's (`givesWay`).
+  - **A task being done is broken off between two steps** (`ease`, `betweenSteps`): not in the middle of a command, an edit, a question or while a message is on its way. Subagents are waited for until 98% (99%), for they use the limit up themselves.
+    Commands in the background go on (after the user's Stop Codex's and OpenCode's are ended, here not: `Chat.easing`), and so does `hegemon task run`; an agent woken by one's end is paused again. One whose turn it is to merge is let finish: the others wait for it.
+  - It's a Job that waits (`Until`) with `Spare`; the session, the copy and the count of nudges stay, and on going on it's told why it stood (`spareNote`). In the statistics it's a pause for the limit, not work.
+  - **After the reset the old numbers wake nobody**: a window whose time is over holds the tasks until the agent itself says how it is now (asked every minute), half an hour at most (`spareTrust`), for one that can't be asked. A better plan or an early reset lets them go too (asked every 10 minutes).
+  - **What the user starts, answers or writes to meanwhile is done** (`Job.Own`), to the very end of the limit; "Go on now" on the page of a paused one (`starttodo` for a running task) does the same. A start or an answer by an agent without the user's word waits (`pressing`, `startFrom`).
+  - Seen: "Paused till 15:05" on the card, why and "Go on now" on its page, a line under Auto, a notice in the session. One quiet notification for each limit and reset, whatever the number of tasks and projects (`tellSpare`, `spare-told.json`). The chat's agent isn't told by a
+    message, which would take from what's left; `hegemon task list` says it.
+  - Fields for the app: `limit` with `spare` (percent left) in a task, `spare` in `auto`, `low` in `moves` (not offered for a task). An older app says "the limit is used up".
+  - Tests: `spare_test.go`; live, with the limit staged (`lowStaged`): `TOWER_PARITY_ONLY=spare`; the screens: `TaskSpare` (docs/testing.md).
 
 - A task's work (`backend/task_work.go`): status new, in progress, needs you (`skipped` in the code and the API: the question, or
   with `failed` what broke), done.

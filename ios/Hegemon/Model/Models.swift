@@ -211,13 +211,15 @@ struct AutoMode: Codable, Equatable, Sendable {
     /// No other starts by itself till then (unix ms): a limit used up. From a server without `jobs`,
     /// also what the task being done waits for.
     var until: Double?
+    /// With it: the limit isn't used up, so much of it is left, in percent, and kept for the chats.
+    var spare: Int?
     /// The next one waits for this, which Claude left running in the background of the chat.
     var behind: String?
     /// The next one waits for the Mac's server to restart onto a new version (backend/update.go).
     var hold: Hold?
 
     enum CodingKeys: String, CodingKey {
-        case on, why, now, jobs, atOnce = "at_once", two, serial, few, until, behind, hold
+        case on, why, now, jobs, atOnce = "at_once", two, serial, few, until, spare, behind, hold
     }
 
     var active: Bool { on || now != nil }
@@ -350,6 +352,8 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
     var until: Double?
     /// It waits for a used-up limit of the agent that does it.
     var limit: Bool?
+    /// With `limit`: it isn't used up, so much of it is left, in percent, and kept for the chats (backend/spare.go).
+    var spare: Int?
     /// It changes nothing in the project's files: done beside the others, in a session that can't write
     /// there (backend/lanes.go). Nil from a server before Dec 24.
     var readonly: Bool?

@@ -229,6 +229,7 @@
  "The tasks are on hold": "Задачи на паузе",
  "The tasks go on": "Задачи идут дальше",
  "The tasks wait for a limit": "Задачи ждут лимита",
+ "Paused: little is left of the agent's limit, and it's kept for your chats. The task goes on by itself once the limit is back": "Пауза: лимит агента почти исчерпан, остаток оставлен для ваших чатов. Задача продолжится сама, когда лимит обновится",
  "The new session was called off": "Новая сессия отменена",
  "The chat took its question back: *": "Агент снял свой вопрос: *",
  "The tasks stopped: *": "Задачи остановились: *",

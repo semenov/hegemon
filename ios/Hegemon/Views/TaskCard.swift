@@ -401,12 +401,19 @@ extension Todo {
     /// The card's edge.
     var edge: Color { status == .done || status == .cancelled ? status.color.opacity(0.4) : status.color }
 
+    /// Being done, and paused by the app with a little of its agent's limit left: till when, "15:05" or "28 Dec, 15:05".
+    var pausedTill: String? {
+        guard running == true, spare != nil, let until else { return nil }
+        let d = Date(timeIntervalSince1970: until / 1000)
+        return (Calendar.current.isDateInToday(d) ? "" : Language.shared.dates("dMMM").string(from: d) + ", ") + TimeStamp.clock(d)
+    }
+
     /// Its state in words, the same on the badge and in its session's header. `later`: a limit is waited out.
     func stateName(later: Bool = false) -> String {
         if waitsForRun, status == .new || status == .running { return tr("Waits for a run", "Ждёт проверку") }
         return switch status {
         case .needsYou: failed == true ? tr("Didn't go through", "Не получилось") : tr("Needs you", "Ждёт вас")
-        case .running: starting == true ? tr("Starting", "Запускается") : later ? tr("Goes on later", "Продолжится позже")
+        case .running: starting == true ? tr("Starting", "Запускается") : later ? pausedTill.map { tr("Paused till \($0)", "Пауза до \($0)") } ?? tr("Goes on later", "Продолжится позже")
             : merge == "waits" ? tr("Waits to merge", "Ждёт слияния") : merge == "now" ? tr("Merging", "Сливается") : tr("In progress", "В работе")
         case .done: tr("Done", "Готово")
         case .cancelled: tr("Cancelled", "Отменена")

@@ -22,7 +22,7 @@ const (
 // pauseFor is what a task being done waits for, "" if it doesn't.
 func pauseFor(j Job, now time.Time) string {
 	switch {
-	case j.Until > now.UnixMilli() && isLimit(j.Err):
+	case j.Until > now.UnixMilli() && (isLimit(j.Err) || j.Spare):
 		return pauseLimit
 	case j.Until > now.UnixMilli() && j.Err != "":
 		return pauseError

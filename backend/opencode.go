@@ -837,8 +837,8 @@ func (c *Chat) ocTurnEnded(t string, d *ocData) {
 	}
 	c.finishOpenItems("interrupted")
 	if stopped {
-		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "Interrupted"})
-		if jobs := c.ocJobs(); c.isRoom() && len(jobs) > 0 { // else their end would wake it, and it would go on
+		c.noteInterrupted()
+		if jobs := c.ocJobs(); c.isRoom() && len(jobs) > 0 && !c.easing { // else their end would wake it, and it would go on
 			go ocCancel(c.oc.srv, jobs)
 		}
 	}

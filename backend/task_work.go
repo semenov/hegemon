@@ -489,7 +489,8 @@ func (c *Chat) chatCommand(req localRequest) (string, error) {
 	if t.Cancelled {
 		return "", t.isCancelled()
 	}
-	if alone := req.above == nil && c.turnBy(nil) != "" || req.above != nil && req.above.by != ""; alone {
+	alone := req.above == nil && c.turnBy(nil) != "" || req.above != nil && req.above.by != ""
+	if alone {
 		if err := c.usersHold(t, req.To); err != nil {
 			return "", err
 		}
@@ -507,7 +508,7 @@ func (c *Chat) chatCommand(req localRequest) (string, error) {
 		return c.answerFromChat(t, req)
 	}
 	c.mu.Unlock()
-	status, resp := startTodo(c.meta.ID, mustJSON(map[string]string{"id": id}))
+	status, resp := startFrom(c.meta.ID, id, alone)
 	c.mu.Lock()
 	if e, ok := resp.(map[string]string); status != 200 && ok {
 		return "", errors.New(e["error"])

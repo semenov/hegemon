@@ -79,6 +79,8 @@ type Todo struct {
 	Until int64 `json:"until,omitempty"`
 	// The same: what holds it is a used-up limit of the agent that does it.
 	Limit bool `json:"limit,omitempty"`
+	// With Limit: it isn't used up, so much of it is left, in percent, and kept for the chats (spare.go).
+	Spare int `json:"spare,omitempty"`
 	// The same: "waits" for its turn to merge, or has it, "now" (copies.go).
 	Merge string `json:"merge,omitempty"`
 	// What its conversation left running in the background, for the app; never saved.
@@ -203,12 +205,17 @@ func (c *Chat) todoList() []Todo {
 			j, _ := c.auto().lead(t.ID)
 			if j.Until > time.Now().UnixMilli() && (j.Sent || j.Err != "") { // else it's on its way to another agent
 				out[i].Until = j.Until
-				out[i].Limit = isLimit(j.Err)
+				out[i].Limit = isLimit(j.Err) || j.Spare
+				if j.Spare {
+					out[i].Spare = max(1, spareLeft(out[i].Model))
+				}
 			}
 			out[i].Merge = j.Merge
 			out[i].Keeps = j.Waits
 		} else if t.Skipped == "" && t.Waits == "" && (t.Auto || t.asked()) {
-			_, out[i].Limit = limitOf(out[i].Model)
+			if _, out[i].Limit = taskLimit(out[i].Model); out[i].Limit {
+				out[i].Spare = spareLeft(out[i].Model)
+			}
 			out[i].Stands = c.stands(t)
 			if f := c.mergeAfter(); f != nil && t.toMerge() {
 				out[i].MergeAfter = &Named{f.Key, f.name()}
@@ -549,20 +556,30 @@ func startTodo(id string, body json.RawMessage) (int, any) {
 		ID string `json:"id"`
 	}
 	json.Unmarshal(body, &in)
+	return startFrom(id, in.ID, false)
+}
+
+// startFrom: byAgent is one of ours, with no word of the user's: with little left of the limit, it's then only next once
+// that's back (spare.go).
+func startFrom(id, todo string, byAgent bool) (int, any) {
 	c := getChat(id)
 	if c == nil {
 		return 404, errBody("No such chat")
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	i := c.todoAt(in.ID)
+	i := c.todoAt(todo)
 	switch {
 	case i < 0:
-		if t := c.anyTask(in.ID); t != nil && t.Cancelled {
+		if t := c.anyTask(todo); t != nil && t.Cancelled {
 			return 409, errBody(cancelledFirst)
 		}
 		return 404, errBody("No such task")
 	case c.todos[i].Running:
+		if !byAgent {
+			c.ownWord(todo)
+		}
+		go c.autoStep()
 		return 200, map[string]bool{"ok": true}
 	case c.todos[i].Skipped != "":
 		if !c.todos[i].Failed {
@@ -575,13 +592,16 @@ func startTodo(id string, body json.RawMessage) (int, any) {
 		return 409, errBody("It's finished, and is merged by itself once the task before it ends")
 	}
 	if !c.todos[i].asked() {
-		c.askedFirst(in.ID)
-		i = c.todoAt(in.ID)
+		c.askedFirst(todo)
+		i = c.todoAt(todo)
 	}
 	if !c.todos[i].Auto {
 		c.todos[i].queuedNow()
 	}
 	c.todos[i].Go, c.todos[i].Lost = true, nil
+	if byAgent && lowOf(c.modelFor(c.todos[i])) != nil {
+		c.todos[i].Go, c.todos[i].Auto = false, true
+	}
 	c.todosChanged()
 	go c.autoStep()
 	return 200, map[string]bool{"ok": true}

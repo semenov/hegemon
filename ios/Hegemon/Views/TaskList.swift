@@ -108,10 +108,18 @@ struct TaskList: View {
         if auto?.on == true, let u = auto?.until, u / 1000 > Date().timeIntervalSince1970 {
             let d = Date(timeIntervalSince1970: u / 1000)
             let day = Calendar.current.isDateInToday(d) ? "" : Language.shared.dates("dMMM").string(from: d) + ", "
+            if let left = auto?.spare {
+                return tr("\(left)% of the agent's limit is left, kept for your chats. They go on by themselves at \(day)\(TimeStamp.clock(d)).",
+                          "Осталось \(left)% лимита агента, они для ваших чатов. Пойдут дальше сами: \(day)\(TimeStamp.clock(d)).")
+            }
             if auto?.jobs != nil { // else it may be another wait
                 return tr("The agent's limit is used up. They go on by themselves at \(day)\(TimeStamp.clock(d)).", "Лимит агента исчерпан. Пойдут дальше сами: \(day)\(TimeStamp.clock(d)).")
             }
             return tr("Waiting until \(day)\(TimeStamp.clock(d)), then they go on.", "Ждут до \(day)\(TimeStamp.clock(d)), потом пойдут дальше.")
+        }
+        if auto?.on == true, let t = chat.todos.first(where: { $0.pausedTill != nil }), let left = t.spare, let till = t.pausedTill { // it keeps its place, so no other is next
+            return tr("\(left)% of the \(t.agent) limit is left, kept for your chats. Its tasks go on by themselves at \(till).",
+                      "Осталось \(left)% лимита \(t.agent), они для ваших чатов. Его задачи пойдут дальше сами: \(till).")
         }
         if let b = auto?.behind { return tr("The next one waits for what runs in the chat: \(b)", "Следующая ждёт того, что работает в чате: \(ServerText.russian(b))") }
         if let h = auto?.held {
@@ -194,7 +202,7 @@ struct TaskList: View {
             autoSwitch.plainRow()
             if auto?.two != nil { AtOnce(chat: chat, run: run, open: { shown = $0 }).plainRow() }
             // All that wait for the chat's limit, and the chat with them.
-            if let store = chat.store, chat.todos.contains(where: { $0.limit == true && $0.chosen != true }), !store.moves(from: chat.meta.engine).isEmpty {
+            if let store = chat.store, chat.todos.contains(where: { $0.limit == true && $0.spare == nil && $0.chosen != true }), !store.moves(from: chat.meta.engine).isEmpty {
                 VStack(alignment: .leading, spacing: 12) {
                     Text(tr("The \(chat.meta.agent) limit is used up. The chat and its tasks can go on with another agent, from where they are.", "Лимит \(chat.meta.agent) исчерпан. Чат и его задачи может продолжить другой агент, с того же места."))
                         .font(.ui(14)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
@@ -579,13 +587,24 @@ private struct TaskDetails: View {
 
     /// Its agent's limit ran out: another can go on from the same place, with this task alone.
     @ViewBuilder private func limited(_ t: Todo, _ store: AppStore) -> some View {
-        let others = store.moves(from: t.engine)
+        let others = store.taskMoves(from: t.engine)
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(tr("The \(t.agent) limit is used up", "Лимит \(t.agent) исчерпан")).font(.ui(15.5, .semibold)).foregroundStyle(Theme.text)
-                Text(t.running == true ? tr("It goes on by itself once the limit is back. Or another agent goes on now: the steps, the files and the conversation stay.", "Продолжится сама, когда лимит обновится. Или сейчас продолжит другой агент: шаги, файлы и разговор сохранятся.")
+                Text(t.spare.map { tr("\($0)% of the \(t.agent) limit is left", "Осталось \($0)% лимита \(t.agent)") } ?? tr("The \(t.agent) limit is used up", "Лимит \(t.agent) исчерпан")).font(.ui(15.5, .semibold)).foregroundStyle(Theme.text)
+                Text(t.spare != nil ? spared(t, others: !others.isEmpty) : t.running == true ? tr("It goes on by itself once the limit is back. Or another agent goes on now: the steps, the files and the conversation stay.", "Продолжится сама, когда лимит обновится. Или сейчас продолжит другой агент: шаги, файлы и разговор сохранятся.")
                      : tr("It starts by itself once the limit is back. Or another agent does it now.", "Начнётся сама, когда лимит обновится. Или сейчас её сделает другой агент."))
                     .font(.ui(13)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+            }
+            if t.spare != nil, t.go != true {
+                Button { Haptics.tap(); run { await chat.startTodo(id) } } label: {
+                    Text(t.running == true ? tr("Go on now", "Продолжить сейчас") : tr("Start now", "Начать сейчас")).font(.ui(15, .semibold)).foregroundStyle(Theme.text)
+                        .padding(.horizontal, 14).padding(.vertical, 9)
+                        .background(Theme.raised, in: .rect(cornerRadius: 18, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Theme.accent.opacity(0.45))) // as those of ContinueOn below
+                        .contentShape(.rect(cornerRadius: 18, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("task.spare.go")
             }
             ContinueOn(moves: others, from: .init(agent: t.engine.name, model: t.engine == .claude ? "Claude" : Models.label((t.model, nil), list: store.models)),
                        lines: t.running == true ? [.init(icon: "text.bubble", text: tr("It gets the steps, the files and the conversation of this task.", "Он получит шаги, файлы и разговор этой задачи."))] : []) { m in run { await chat.setTodoModel(id, m.model.isEmpty ? "default" : m.model) } }
@@ -594,6 +613,15 @@ private struct TaskDetails: View {
         .pageCard()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("task.limit")
+    }
+
+    /// Paused by the app with a little of the limit left: why, and till when.
+    private func spared(_ t: Todo, others: Bool) -> String {
+        let till = t.pausedTill.map { " (\($0))" } ?? ""
+        return (t.running == true
+            ? tr("It's kept for your chats, so the task is paused where it was. It goes on by itself once the limit is back\(till).", "Они для ваших чатов, поэтому задача стоит на паузе. Продолжится сама с того же места, когда лимит обновится\(till).")
+            : tr("It's kept for your chats. The task starts by itself once the limit is back.", "Они для ваших чатов. Задача начнётся сама, когда лимит обновится."))
+            + (others ? tr(" Or another agent does it now.", " Или сейчас её сделает другой агент.") : "")
     }
 
     /// Who does it, until it starts: the chat's model, unless another is named, by a word in the chat or here. One that was begun

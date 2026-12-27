@@ -1391,6 +1391,68 @@ var parityProbes = []parityProbe{
 		x.lab.mu.Unlock()
 		x.check(len(pushes) == 1, "one notification in the end", strings.Join(pushes, " | "))
 	}},
+	{"spare", true, func(x *probe) { // little is left of the limit (staged): paused between two commands, and on again in the same session
+		name, dir := x.project("")
+		c := x.chat(name)
+		c.mu.Lock()
+		_, err := c.claudeAdds(localRequest{Title: "Шаги", Text: "Выполни по очереди, каждую отдельным вызовом, не в фоне, и дождись каждой: `sleep 8; echo one >> steps.txt`, `sleep 8; echo two >> steps.txt`, `sleep 8; echo three >> steps.txt`. Потом закоммить steps.txt и сдай задачу как обычно. Ничего больше не делай."}, "chat")
+		c.mu.Unlock()
+		if err != nil {
+			x.check(false, "the task is added", err.Error())
+			return
+		}
+		go c.autoStep()
+		var r *Chat
+		runs := func() bool {
+			rooms := x.rooms(c)
+			if len(rooms) == 0 {
+				return false
+			}
+			r = rooms[0]
+			r.mu.Lock()
+			defer r.mu.Unlock()
+			return r.commandRuns()
+		}
+		x.until(3*time.Minute, runs)
+		job := func() Job {
+			c.mu.Lock()
+			defer c.mu.Unlock()
+			if a := c.auto(); len(a.Jobs) > 0 {
+				return a.Jobs[0]
+			}
+			return Job{}
+		}
+		until := time.Now().Add(time.Hour)
+		lowStaged.Store(new(func(string) *lowLimit { return &lowLimit{Until: until, Left: 4, Minutes: 300} }))
+		defer lowStaged.Store(nil)
+		x.until(2*time.Minute, func() bool { return job().Spare })
+		// Where the task works: a copy, or the folder.
+		steps := func() string {
+			return strings.Join(strings.Fields(x.sh(x.home, "find . \"$HOME/.hegemon/copies\" -path '*"+name+"*' -name steps.txt -exec cat {} + 2>/dev/null")), " ")
+		}
+		at := steps()
+		j := job()
+		x.check(j.Spare && j.Until > time.Now().UnixMilli() && r != nil, "paused", fmt.Sprintf("%+v", j))
+		if r == nil {
+			return
+		}
+		r.mu.Lock()
+		cut, busy := "", r.busy()
+		for _, it := range r.items {
+			if it.Kind == "tool" && (it.State == "interrupted" || it.State == "error") {
+				cut += string(it.Input) + " "
+			}
+		}
+		r.mu.Unlock()
+		x.check(!busy && cut == "", "no command was cut", cut)
+		time.Sleep(25 * time.Second)
+		j = job()
+		x.check(j.Spare && !strings.Contains(at, "three"), "stands still meanwhile", "had made: "+at+", then: "+steps())
+		lowStaged.Store(nil)
+		x.until(4*time.Minute, func() bool { _, done := x.tasks(c); return len(done) > 0 })
+		_, done := x.tasks(c)
+		x.check(len(done) > 0 && len(x.rooms(c)) == 1, "goes on by itself and ends, in the same session", steps()+" | "+dir)
+	}},
 	{"asked", false, func(x *probe) { // a task that waits is asked by the one it waits for, while another has the only place
 		site, _ := x.project("-site")
 		base, baseDir := x.project("-base")

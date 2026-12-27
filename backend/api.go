@@ -732,6 +732,7 @@ func interrupt(id string) (int, any) {
 	if c.compacting != nil {
 		c.compacting.stopped = true
 	}
+	c.easing = false // it's the user's now
 	c.stopTurn()
 	return 200, map[string]bool{"ok": true}
 }

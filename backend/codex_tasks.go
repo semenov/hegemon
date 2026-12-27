@@ -109,25 +109,13 @@ func codexModel() string {
 }
 
 // limitOf: the limit the model goes by is used up, until when. Codex goes on over its limit on paid credits
-// where there are any, so there too a used-up window is the end.
+// where there are any, so there too a used-up window is the end. Tasks stop a little before it (taskLimit, spare.go).
 func limitOf(model string) (time.Time, bool) {
-	var windows []codexWindow
-	switch engineOf(model) {
-	case engineCodex:
-		if l := currentCodexLimits(); l != nil {
-			windows = l.Windows
-		}
-	case engineOpenCode: // OpenRouter's have no limit that ends by itself (orHalted)
-		if p := currentGo(); p != nil && !paid(model) {
-			windows = p.Windows
-		}
-	case engineAntigravity:
-		windows = agWindows(model)
-	default:
+	if engineOf(model) == "" {
 		return limitHit()
 	}
 	var until time.Time
-	for _, w := range windows {
+	for _, w := range limitWindows(model) {
 		if t := time.Unix(w.Resets, 0); w.Used >= 1 && t.After(time.Now()) && t.After(until) {
 			until = t
 		}
@@ -182,10 +170,10 @@ func noUseTrying(failed string) string {
 	return ""
 }
 
-// canRun: the task's engine has a login and something left of its limit. Caller holds c.mu.
+// canRun: the task's engine has a login and enough left of its limit. Caller holds c.mu.
 func (c *Chat) canRun(t Todo) bool {
 	model := c.modelFor(t)
-	if _, hit := limitOf(model); hit {
+	if _, hit := taskLimit(model); hit {
 		return false
 	}
 	switch engine := engineOf(model); {
@@ -209,7 +197,7 @@ func (c *Chat) givesWay(j Job) bool {
 		return false
 	}
 	mine := c.modelFor(c.todos[i])
-	if _, hit := limitOf(mine); !hit {
+	if _, hit := taskLimit(mine); !hit {
 		return false
 	}
 	other := func(t Todo) bool { return c.canRun(t) && payer(c.modelFor(t)) != payer(mine) }

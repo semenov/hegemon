@@ -58,7 +58,7 @@ func (c *Chat) answersNow(t *Todo, links []Link) (wait bool) {
 	if i < 0 || t.Failed || t.answered() || !t.Sent || getChat(t.Room) == nil || c.atWork(t.Room) || c.auto().Paused {
 		return false
 	}
-	if _, hit := limitOf(c.modelFor(*t)); hit || t.Talking != nil {
+	if _, hit := taskLimit(c.modelFor(*t)); hit || t.Talking != nil {
 		return true
 	}
 	l := links[i]

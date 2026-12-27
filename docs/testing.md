@@ -187,6 +187,8 @@ finds your own shell, the kill fails, and two servers on one state answer "no su
 
 `TaskEngine/testLooks` ("Who does it" with short and long names, in every state) wants only `python3 tools/stage-doer.py $S`, the server started with `$S/bin` first in PATH and `TOWER_AGENTS=staged`; `TOWER_DOER=1`, `TOWER_SHOTS`, `TOWER_RU=1`.
 
+`TaskSpare` (tasks paused with little left of the limit) wants only `python3 tools/stage-spare.py $S` in an empty folder before each run, the server started as for `testLooks`; `TOWER_SPARE=1`, `TOWER_SHOTS`, `TOWER_RU=1`.
+
 `ListModels` (the model in the list's rows) wants only `python3 tools/stage-list.py $S [<model new chats start on>]`, the server started as for `testLooks`; `TOWER_LIST=1` (`codex` with `cx:gpt-6-luna` as that model), `TOWER_SHOTS`, `TOWER_RU=1`. On the Mac: a copy with its own
 bundle id (`docs/mac-ipad.md`) opened with `-localSocket $S/state/local.sock -shot <png>` ties itself to the scratch server in seconds, never to the real one.
 

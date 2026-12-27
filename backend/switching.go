@@ -436,7 +436,7 @@ func (c *Chat) moveRunning(id, model, effort string) error {
 			return err
 		}
 		if j.Until > 0 && other { // on another limit, maybe
-			c.setJob(id, func(j *Job) { j.Until, j.Tries = 0, 0 })
+			c.setJob(id, func(j *Job) { j.Until, j.Tries, j.Own = 0, 0, false })
 			go c.autoStep()
 		}
 		return nil
@@ -448,7 +448,7 @@ func (c *Chat) moveRunning(id, model, effort string) error {
 	gone := r.switchEngine(model, effort, cut)
 	// It gets the task again, whole, with its rules (startTask); not before the other has ended.
 	c.setJob(id, func(j *Job) {
-		j.Sent, j.Err, j.Tries, j.Nudges, j.Asks, j.Checks, j.Cut = false, "", 0, 0, 0, 0, false
+		j.Sent, j.Err, j.Tries, j.Nudges, j.Asks, j.Checks, j.Cut, j.Spare, j.Own = false, "", 0, 0, 0, 0, false, false, false
 		j.Until = time.Now().Add(10 * time.Second).UnixMilli()
 	})
 	log.Printf("chat %s: task %s goes over to %s", c.meta.ID[:8], c.todos[i].Key, doerLabel(model, effort, ""))
@@ -470,6 +470,7 @@ type move struct {
 	Engine string `json:"engine"` // "" is Claude
 	Model  string `json:"model"`
 	Name   string `json:"name"`
+	Low    bool   `json:"low,omitempty"` // too little left for a task (spare.go)
 }
 
 // moves are the agents that are signed in and have something left of their limits, each with the model it would
@@ -500,7 +501,7 @@ func moves() []move {
 			if _, hit := limitOf(m); hit {
 				continue
 			}
-			out = append(out, move{Engine: engine, Model: m, Name: doerLabel(m, "", engine)})
+			out = append(out, move{Engine: engine, Model: m, Name: doerLabel(m, "", engine), Low: lowOf(m) != nil})
 			break
 		}
 	}

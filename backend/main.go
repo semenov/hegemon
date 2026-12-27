@@ -216,6 +216,7 @@ func serve() {
 	go describeLoop()
 	go watchProjects()
 	go autoLoop()
+	go spareLoop()
 	go copiesLoop()
 	go watchBackground()
 	go watchLong()

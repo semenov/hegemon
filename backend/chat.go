@@ -292,6 +292,7 @@ type Chat struct {
 	// compacting by itself (autocompact.go)
 	compactDue time.Time     // an answer ended then: if the chat is long, it's time soon
 	compacting *compaction   // under way
+	easing     bool          // the turn is being broken off by the app, with little left of the limit (spare.go)
 	heldBack   []heldMessage // came meanwhile
 	heldWords  []string      // and our own, for Codex (cxTell)
 	todos      []Todo

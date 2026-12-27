@@ -137,7 +137,7 @@
 
 `backend/agents.go`, for the app's screen of agents (`docs/projects-list.md`). Each program is asked itself, no model is called, nothing is taken of the limits,
 no token is read, and the account's email and name aren't kept or sent. Asked at the start, every 6 hours (Antigravity every half hour), when the app
-connects (not oftener than every 5 minutes) and when that screen opens. Kept in `agents.json`, sent with the list as `agents`. No answer leaves what was known.
+connects (not oftener than every 5 minutes) and when that screen opens. While tasks are being done, their agents' limits alone are asked oftener (`spareLoop`): every 5 minutes, from 70% every 2, from 85% every minute. Kept in `agents.json`, sent with the list as `agents`. No answer leaves what was known.
 
 - Claude: `claude auth status` (JSON; signed out it exits with 1), then **its limits by `get_usage`**, a control request on stream-json that gives what /usage shows
   (1.4 s with the start). Until Dec 24 they came only with an answer, so a new user saw none, and after a reset a dash. `mergeLimits` puts the windows into
@@ -316,7 +316,7 @@ The user asked for them on Dec 24. Who does a task when nobody is named is in "W
   Everything else works under `hegemon-work` since Dec 25 (`cxAccess`), `:workspace` with the same additions: "workspace-write" can't close a file for reading, and the computer's keys had to be (`docs/devices.md`, What agents can't get). To try a profile without a model:
   `codex sandbox -P <name> -- <command>` with `[permissions.<name>]` in a scratch `CODEX_HOME`. The profile is named by the config's `default_permissions`: named by `thread/start`'s `permissions`,
   Codex 0.180.0 failed its first requests, the reviewer's too ("failed to load workspace requirements"); several threads at once lost whole turns.
-- **Limits are each engine's own** (`limitOf`): one used up holds only its tasks, and one that waits for it gives its place to the other's (`givesWay`),
+- **Limits are each engine's own** (`limitOf`; tasks stop a little before the end, `taskLimit`, docs/projects-list.md "Paused before the limit"): one used up holds only its tasks, and one that waits for it gives its place to the other's (`givesWay`),
   with its uncommitted work left in the folder. Signed out, a Codex task fails at once with what to run, and the queue goes on.
 - The queue runs in a project whose chat is on Codex.
 - After an error the first try again comes in 30 s, not 5 minutes. "failed to load workspace requirements" stayed with the loaded thread

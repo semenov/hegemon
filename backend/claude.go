@@ -616,7 +616,7 @@ func (c *Chat) onUser(d *streamLine) {
 			t := strings.TrimSpace(b.Text)
 			switch {
 			case strings.HasPrefix(t, "[Request interrupted"):
-				c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "Interrupted"})
+				c.noteInterrupted()
 			case strings.Contains(t, "<local-command-stdout>"):
 				out := between(t, "<local-command-stdout>", "</local-command-stdout>")
 				if strings.TrimSpace(out) != "" && c.compacting == nil {

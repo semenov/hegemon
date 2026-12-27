@@ -133,7 +133,7 @@ func (c *Chat) first(aside bool, ok func(Todo) bool) int {
 	paused := c.auto().Paused
 	// One that continues the task before it waits for that, also where that one waits for Start.
 	auto := func(i int, t Todo) bool {
-		return !paused && t.Auto && (!t.Follows || t.Ready || i == 0 && t.After == "") && free(i) && (ok == nil || ok(t))
+		return !paused && (t.Auto || t.asked()) && (!t.Follows || t.Ready || i == 0 && t.After == "") && free(i) && (ok == nil || ok(t))
 	}
 	at := -1 // finished, only to be merged: before all that start by themselves, in the order they finished
 	for i, t := range c.todos {
@@ -148,10 +148,10 @@ func (c *Chat) first(aside bool, ok func(Todo) bool) int {
 		return i
 	}
 	for i, t := range c.todos {
-		if t.asked() && !t.late() && free(i) {
+		if c.pressing(t) && !t.late() && free(i) {
 			return i
 		}
-		if !t.asked() && t.early() && auto(i, t) { // put before them on purpose (order.go)
+		if !c.pressing(t) && t.early() && auto(i, t) { // put before them on purpose (order.go)
 			return or(i)
 		}
 	}
@@ -159,7 +159,7 @@ func (c *Chat) first(aside bool, ok func(Todo) bool) int {
 		return at
 	}
 	for i, t := range c.todos {
-		if t.asked() && free(i) || auto(i, t) {
+		if c.pressing(t) && free(i) || auto(i, t) {
 			return i
 		}
 	}

@@ -38,6 +38,7 @@ type Auto struct {
 	Paused bool   `json:"paused,omitempty"` // by the user, or by itself (Why)
 	Why    string `json:"why,omitempty"`
 	Until  int64  `json:"until,omitempty"`  // no other task starts by itself till then (unix ms): a limit
+	Spare  int    `json:"spare,omitempty"`  // with Until: it isn't used up, so much of it is left, in percent (spare.go)
 	Behind string `json:"behind,omitempty"` // the next one waits for this, which the chat left running in the background
 	Fails  int    `json:"fails,omitempty"`  // tasks failed in a row
 	Hold   *Hold  `json:"hold,omitempty"`   // the next one waits for the server's restart onto a new version (update.go)
@@ -60,6 +61,8 @@ type Job struct {
 	Aside  bool   `json:"aside,omitempty"`  // it changes nothing: beside the queue (lanes.go)
 	Lead   string `json:"lead,omitempty"`   // done in this one's session, whose job has the state of both (together.go)
 	Until  int64  `json:"until,omitempty"`  // waiting till then (unix ms): a limit, or an error
+	Spare  bool   `json:"spare,omitempty"`  // paused by the app, with little left of the limit (spare.go)
+	Own    bool   `json:"own,omitempty"`    // the user wants it to go on with what's left
 	Sent   bool   `json:"sent,omitempty"`   // Claude has the task's text
 	Report string `json:"report,omitempty"` // done | blocked | stop, said by Claude in this turn
 	Said   string `json:"said,omitempty"`
@@ -255,8 +258,11 @@ func (c *Chat) releaseTask(id string) {
 func (c *Chat) roomTurnEnded(task, failed string, stopped bool) {
 	c.answerTurnEnded(task, failed)
 	c.talkTurnEnded(task, failed, stopped)
+	eased := c.takeEased(task)
 	c.mu.Lock()
-	c.taskTurnEnded(task, failed, stopped)
+	if !eased || !c.easedEnded(task, failed) {
+		c.taskTurnEnded(task, failed, stopped)
+	}
 	c.mu.Unlock()
 	c.autoStep()
 }
@@ -307,8 +313,8 @@ func (c *Chat) taskTurnEnded(id, failed string, stopped bool) {
 		c.tellWait(engine, until)
 		c.setJob(id, func(j *Job) { j.Err, j.Tries, j.Until, j.Cut = failed, tries, until.UnixMilli(), false })
 		c.emitTodos()
-	case j.Err != "" || j.Tries > 0 || j.Cut:
-		c.setJob(id, func(j *Job) { j.Err, j.Tries, j.Until, j.Cut = "", 0, 0, false })
+	case j.Err != "" || j.Tries > 0 || j.Cut || j.Spare:
+		c.setJob(id, func(j *Job) { j.Err, j.Tries, j.Until, j.Cut, j.Spare = "", 0, 0, false, false })
 		c.emitTodos()
 	}
 }
@@ -392,7 +398,7 @@ func (c *Chat) stepJob(id string) {
 	}
 	now := c.withDoer(c.todos[i])
 	r := getChat(now.Room)
-	cut, idle := false, false
+	cut, idle, left := false, false, false
 	line := holdsLine(now.Room)
 	var hangs []BgTask // still running, and nothing heard of it for long
 	if r == nil {      // none yet, or its file is gone
@@ -407,11 +413,12 @@ func (c *Chat) stepJob(id string) {
 		r.mu.Unlock()
 		if busy {
 			c.setAway(j, false)
+			c.easeSoon(j, r)
 			return
 		}
-		idle = time.Since(last) >= autoQuiet
+		idle, left = time.Since(last) >= autoQuiet, len(bg) > 0
 		c.setAway(j, len(bg) > 0 && time.Since(last) >= bgAway && c.mayLeave(j))
-		if j.Report == "" && j.Err == "" && j.Sent {
+		if j.Report == "" && j.Err == "" && j.Sent && !j.Spare { // broken off by the app, it goes on whatever runs beside it
 			if time.Since(last) < autoQuiet && j.Merge != mergeWaits || len(bg) > 0 && !hanging(bg, last, j.Checks, line != "") {
 				return // Claude goes on by itself when what runs in the background ends
 			}
@@ -470,13 +477,18 @@ func (c *Chat) stepJob(id string) {
 		}
 	case j.Until > time.Now().UnixMilli() && j.Err == agLimitText && agRoom(now.Model): // a better plan, say: no need to wait for the old one's reset
 		c.setJob(id, func(j *Job) { j.Until = 0 })
+	case j.Until > time.Now().UnixMilli() && j.Spare && (j.Own || lowOf(now.Model) == nil): // it's back already, or the user has said so
+		c.setJob(id, func(j *Job) { j.Until = 0 })
+		c.emitTodos()
+		go c.autoStep()
 	case j.Until > time.Now().UnixMilli():
-		if c.givesWay(j) { // it's taken up again when its limit is back
+		if !(j.Spare && left) && c.givesWay(j) { // its command in the background is let end // it's taken up again when its limit is back
 			log.Printf("chat %s: task %s waits for its limit, another engine's goes first", c.meta.ID[:8], now.Key)
 			c.releaseTask(id)
 		}
 	case j.Tries > autoTries:
 		c.taskOver(j, "failed", j.Err)
+	case c.holdsForSpare(j, now):
 	case !j.Sent:
 		unlock()
 		c.startTask(id)
@@ -504,11 +516,11 @@ func (c *Chat) stepJob(id string) {
 		c.taskOver(j, "failed", now.by()+" stopped several times without saying whether the task is done. Nothing is lost: tap Continue in the task, and it goes on from where it stopped.")
 	default:
 		nudges, asks := j.Nudges, j.Asks
-		if j.Err == "" && !j.Cut {
+		if j.Err == "" && !j.Cut && !j.Spare {
 			nudges, asks = nudges+1, asks+1
 		}
-		c.setJob(id, func(j *Job) { j.Nudges, j.Asks, j.Err, j.Until, j.Cut = nudges, asks, "", 0, false })
-		if j.Until > 0 {
+		c.setJob(id, func(j *Job) { j.Nudges, j.Asks, j.Err, j.Until, j.Cut, j.Spare = nudges, asks, "", 0, false, false })
+		if j.Until > 0 || j.Spare {
 			c.emitTodos()
 		}
 		var w *workplace
@@ -516,6 +528,9 @@ func (c *Chat) stepJob(id string) {
 			w = &p
 		}
 		more, own := strings.TrimSpace(c.togetherNote(id, 2000)+after(permitNudge(now))), c.ownRules()
+		if j.Spare {
+			more = strings.TrimSpace(spareNote + after(more))
+		}
 		unlock()
 		if status, resp := r.send(messageIn{Text: "Go on with the task.", From: fromTasks, note: autoNudge(now, w, j.Merge, more, own)}); status != 200 {
 			c.sendFailed(id, status, resp)
@@ -559,7 +574,7 @@ func (c *Chat) startNext() bool {
 	}
 	id, held := "", (*Hold)(nil)
 	for _, aside := range []bool{true, false} {
-		if id = c.startable(aside); id != "" && hold != nil && !c.todos[c.todoAt(id)].asked() {
+		if id = c.startable(aside); id != "" && hold != nil && !c.pressing(c.todos[c.todoAt(id)]) {
 			id, held = "", hold
 		}
 		if id != "" {
@@ -589,7 +604,7 @@ func (c *Chat) startNext() bool {
 // startable is the next task, aside or in the queue, if it may start now, else "". Caller holds c.mu.
 func (c *Chat) startable(aside bool) string {
 	next, limited := c.nextIn(aside), false
-	if next >= 0 && !c.todos[next].asked() { // past those whose engine is at its limit
+	if next >= 0 && !c.pressing(c.todos[next]) { // past those whose engine is at its limit
 		if i := c.pick(aside, c.canRun); i >= 0 {
 			next = i
 		} else {
@@ -610,7 +625,7 @@ func (c *Chat) startable(aside bool) string {
 			return ""
 		}
 		behind := ""
-		if next >= 0 && !c.todos[next].asked() {
+		if next >= 0 && !c.pressing(c.todos[next]) {
 			// The turn is over, the work may not be: a build in this folder, an agent at the files.
 			behind = c.worksOn()
 			if was := c.auto().Behind; behind == "" && was != "" && time.Since(c.lastUse) < autoQuiet {
@@ -628,22 +643,30 @@ func (c *Chat) startable(aside bool) string {
 		return ""
 	}
 	t, a := c.todos[next], c.auto()
-	if !t.asked() { // the user isn't here: paid extra usage isn't for that either
+	if !c.pressing(t) { // the user isn't here: paid extra usage isn't for that either
 		if a.Fails >= autoFails {
 			c.autoStop("two tasks in a row failed")
 			return ""
 		}
 		if limited {
 			model := c.modelFor(t)
-			if until, hit := limitOf(model); hit && until.Add(time.Minute).UnixMilli() != a.Until {
-				until = until.Add(time.Minute)
-				c.tellWait(engineOf(model), until)
-				c.setAuto(func(a *Auto) { a.Until = until.UnixMilli() })
+			if until, hit := limitOf(model); hit {
+				if until = until.Add(time.Minute); until.UnixMilli() != a.Until || a.Spare > 0 {
+					c.tellWait(engineOf(model), until)
+					c.setAuto(func(a *Auto) { a.Until, a.Spare = until.UnixMilli(), 0 })
+				}
+			} else if low := lowOf(model); low != nil && (!low.Stale || a.Until <= time.Now().UnixMilli()) {
+				if until := low.again().UnixMilli(); until != a.Until || low.Left != a.Spare {
+					if !low.Stale {
+						c.tellSpare(model, low)
+					}
+					c.setAuto(func(a *Auto) { a.Until, a.Spare = until, low.Left })
+				}
 			}
 			return ""
 		}
 		if a.Until > 0 {
-			c.setAuto(func(a *Auto) { a.Until = 0 })
+			c.setAuto(func(a *Auto) { a.Until, a.Spare = 0, 0 })
 		}
 	}
 	return t.ID
@@ -660,6 +683,7 @@ func (c *Chat) startTask(id string) {
 	}
 	r := c.roomFor(&c.todos[i])
 	t := &c.todos[i]
+	byUser := t.usersWord()
 	t.Tries++
 	t.Running, t.Go, t.Lost, t.Place = true, false, nil, nil
 	if t.Follows && !t.Ready { // started before the one it was to continue: on its own
@@ -679,7 +703,7 @@ func (c *Chat) startTask(id string) {
 	merges := !on && t.MergeAt > 0 && !t.answered() && !t.Changed
 	if !on {
 		c.countCost(t) // of a go that was never ended
-		job = Job{Task: id, Aside: aside}
+		job = Job{Task: id, Aside: aside, Own: byUser && lowOf(c.modelFor(*t)) != nil}
 		if c.inCopy(*t) && !aside {
 			job.Copy = pickCopy(main, t.branch(), was, c.usedCopies(id))
 			job.Base = c.folderBase()
@@ -723,7 +747,7 @@ func (c *Chat) startTask(id string) {
 			a.Jobs = append(a.Jobs, job)
 		}
 		j := &a.Jobs[a.at(id)]
-		j.Sent, j.Err, j.Until, j.Report, j.Said, j.Cut, j.Waits, j.Away = false, "", 0, "", "", false, "", false
+		j.Sent, j.Err, j.Until, j.Report, j.Said, j.Cut, j.Waits, j.Away, j.Spare = false, "", 0, "", "", false, "", false, false
 	})
 	if !on {
 		c.rejoin(job)

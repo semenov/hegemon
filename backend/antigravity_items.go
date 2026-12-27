@@ -784,7 +784,7 @@ func (c *Chat) agOver(failed string, stopped bool) {
 	c.ag.asks = map[string]agAsk{}
 	c.finishOpenItems("interrupted")
 	if stopped {
-		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "Interrupted"})
+		c.noteInterrupted()
 	}
 	empty := failed == "" && !stopped && c.emptyTurn()
 	if empty {

@@ -682,7 +682,7 @@ func tellTask(s LinkSide) {
 		if !bad && len(awaited(t.ID)) > 0 { // the rest is still to come: one start for all of it
 			return
 		}
-		if _, hit := limitOf(c.modelFor(*t)); hit || c.auto().Paused {
+		if _, hit := taskLimit(c.modelFor(*t)); hit || c.auto().Paused {
 			return // it's asked again in a moment
 		}
 		log.Printf("chat %s: task %s: what it waited for has come", c.meta.ID[:8], t.Key)

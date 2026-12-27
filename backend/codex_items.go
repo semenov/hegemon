@@ -623,7 +623,7 @@ func (c *Chat) cxTurnEnded(p *cxParams) {
 	if c.cx.turn == p.Turn.ID {
 		c.cx.turn = "" // else a message has begun the next one already
 	}
-	c.cxLeave(p.Turn.ID, stopped)
+	c.cxLeave(p.Turn.ID, stopped && !c.easing)
 	c.cxCutShort()
 	c.finishOpenItems("interrupted")
 	if stopped {
@@ -631,7 +631,7 @@ func (c *Chat) cxTurnEnded(p *cxParams) {
 	}
 	c.cx.asks = map[string]cxAsk{}
 	if stopped {
-		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "Interrupted"})
+		c.noteInterrupted()
 	}
 	empty := turn.Error == "" && !stopped && c.emptyTurn()
 	if empty {

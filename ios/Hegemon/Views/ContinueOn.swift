@@ -5,6 +5,8 @@ struct Move: Codable, Equatable, Sendable, Identifiable {
     var engine: String
     var model: String
     var name: String
+    /// Too little is left of its limit for a task: that's kept for the chats.
+    var low: Bool?
     var id: String { model }
     var on: Engine { Engine(model) }
 }
@@ -60,6 +62,8 @@ struct ContinueOn: View {
 extension AppStore {
     /// Those that can go on where this one can't.
     func moves(from e: Engine) -> [Move] { (moves ?? []).filter { $0.on != e } }
+    /// The same for a task alone, which would only be paused there.
+    func taskMoves(from e: Engine) -> [Move] { moves(from: e).filter { $0.low != true } }
 }
 
 extension ChatModel {
