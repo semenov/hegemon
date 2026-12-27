@@ -1,4 +1,5 @@
 %d pages made of the chats' old parts, in %s
+%s can't be locked, so a second server wouldn't be noticed: %v
 %s can't be put back: %v
 %s can't be read, what it doesn't give is the default: %v
 %s can't be read: %v
@@ -10,6 +11,7 @@
 %s: a tail without its chat stays
 %s: no copy of it
 %s: this part of the chat CAN'T BE READ: %v
+%v; waiting for it to end, %s at most
 a file for a task's session: %v
 a new chat: %s; on %q
 account: %v
@@ -166,6 +168,7 @@ models: %v
 models: the usual effort: %v
 no copy could be made of the chats, so they're kept as before: %v
 no sandbox (%v): tasks that change nothing take turns with the others
+not started: %v
 not the real server: where no model is named, a cheap one (cheap.go; TOWER_MODELS=app for the app's own)
 opencode go: %v
 opencode: %s panicked: %v

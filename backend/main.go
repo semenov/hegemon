@@ -168,8 +168,11 @@ func main() {
 }
 
 func serve() {
-	c := conf()
 	os.MkdirAll(stateDir, 0o755)
+	if err := lockForServing(); err != nil { // before anything is written
+		log.Fatalf("not started: %v", err)
+	}
+	c := conf()
 	ownsState = true
 	ownFolder(outsideDir())
 	ownFolder(longDir()) // the sandboxes on Linux open only what's there when they start

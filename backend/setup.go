@@ -285,6 +285,10 @@ func uninstall(args []string) error {
 	}
 	fmt.Println("✓ The service is removed")
 	if *drop {
+		if err := lockState("hegemon uninstall", lockWait); err != nil && !errors.Is(err, os.ErrNotExist) { // no folder: never started
+			return fmt.Errorf("the service is removed, but the chats aren't deleted: %w. Stop it, then once more: hegemon uninstall --delete-chats", err)
+		}
+		defer unlockState()
 		if signedIn() {
 			if err := signOut(); err != nil {
 				fmt.Printf("! Hegemon's server still has this %s's name and your email: %v\n", computer, err)

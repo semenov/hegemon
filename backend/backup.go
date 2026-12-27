@@ -364,6 +364,10 @@ func cmdBackup(args []string) error {
 			fmt.Println(a.Out)
 			return nil
 		}
+		if err := lockState("hegemon backup now", lockCommand); err != nil { // it's there, and only doesn't answer
+			return err
+		}
+		defer unlockState()
 		b, err := makeBackup(time.Now().Format("2006-01-02-150405")) // no server: the tails go along
 		if err == nil {
 			fmt.Println("✓ " + b.dir)
@@ -397,7 +401,7 @@ func cmdRestore(name, what string) error {
 			return errors.New("nothing was changed")
 		}
 	}
-	job, err := stopForFiles()
+	job, err := stopForFiles("hegemon backup restore")
 	if err != nil {
 		return err
 	}
@@ -405,17 +409,15 @@ func cmdRestore(name, what string) error {
 	if aside != "" {
 		fmt.Println("  What was there is in " + aside)
 	}
-	if job != "" {
-		err = errors.Join(err, registerService(serviceName(), job))
-	}
+	err = errors.Join(err, startAfterFiles(job))
 	if err == nil {
 		fmt.Printf("✓ Restored: %d files\n", len(files))
 	}
 	return err
 }
 
-// stopForFiles stops the service, so that the files can be changed by hand; job is what starts it again.
-func stopForFiles() (job string, err error) {
+// stopForFiles stops the service and takes the state folder, so that the files can be changed by hand; job is for startAfterFiles.
+func stopForFiles(what string) (job string, err error) {
 	if os.Getenv("HEGEMON_CHAT") != "" {
 		return "", errors.New("this stops the server, and this chat with it: run it in Terminal")
 	}
@@ -432,10 +434,19 @@ func stopForFiles() (job string, err error) {
 			}
 		}
 	}
-	if _, err := askLocal(localRequest{Cmd: "hello"}); err == nil {
-		return "", errors.New("a server is still running on these chats: stop it first; nothing was changed")
+	if err := lockState(what, lockCommand); err != nil {
+		return "", errors.Join(fmt.Errorf("%w. Stop it first; nothing was changed", err), startAfterFiles(job))
 	}
 	return job, nil
+}
+
+// startAfterFiles lets go of the state folder and starts the service again, if stopForFiles stopped one.
+func startAfterFiles(job string) error {
+	unlockState()
+	if job == "" {
+		return nil
+	}
+	return registerService(serviceName(), job)
 }
 
 // pick is the copy's files that what means.

@@ -26,6 +26,21 @@ Measured on this project's chat (11,425 items, 20 MB; `TOWER_BIG=<a copy of the 
 | Without the lock | | 4 ms, nearly all of it the disk's own sync |
 | Whole (rarely) | 35 ms with the lock | 4 ms with the lock, 65 ms without |
 
+## One server at a time (`backend/only_server.go`, hgm-2ac9nt, Dec 27)
+
+Two servers on one state folder would write the same chats over each other, each from its own memory. So before it writes anything `serve` takes a flock on `serve.lock` there and keeps it to its end; the system lets go of it, after `kill -9` too. The file says who has it.
+
+- **Taken**: one started by hand waits 10 s (the server before may still be saving), says who is at work and exits with 1, with nothing touched. **The service's own** waits 10 min before it exits: launchd and systemd would start it again at once, over and over,
+  and a new version that only waits isn't taken back as a bad one (`watchNew`). When the other one ends, it takes over within a second.
+- What the server starts doesn't have the lock (Go opens files close-on-exec), so a Claude or a long command that outlives it holds up nobody.
+- **A server from before the lock** has only its socket: if somebody answers there, the folder is taken too.
+- `hegemon backup restore`, `hegemon chats whole`, `hegemon uninstall --delete-chats`, and `hegemon backup now` when no server answers, take the same lock while they work (`lockState`), so a server that starts meanwhile waits for them. A new command that changes the files in the server's place does so too.
+  Turned away, `restore` and `whole` start the service they stopped again.
+- A disk that knows no locks (some network ones): a line in the log, and it works without.
+- `hegemon trial` works on a copy and needs none; `readChats` alone writes nothing.
+
+`TestOnlyServer`. Tried with a trial service (`docs/release.md`, Trying it): a second one by hand, the service beside one by hand, `kill -9` of that, `chats whole`, `restart`.
+
 ## Going back to an older server
 
 It knows only the `.json`. After an orderly stop (an update, `restart-serve.sh`, launchctl) everything is there, so nothing needs doing. After a crash of ours the last changes are in the tail: start ours once more and stop it, or go back

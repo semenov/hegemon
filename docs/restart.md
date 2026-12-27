@@ -28,6 +28,7 @@ version starts working by itself, in ten minutes at most. `backend/update.go`; t
   in that second is left unanswered, and the app sends it again 2 s later (the gap is 1-2 s). Messages have a `client_id`, so not twice.
 - **launchd refusing the new file** (docs/testing.md, Dec 23): `hegemon revive`, left behind by the old server, registers the job again if
   no new server is there in 30 s.
+- **The new server waits for the old one's end**: only one at a time has the state folder (`serve.lock`, `docs/storage.md`, One server at a time).
 - **On Linux** the same, with systemd in launchd's place (`KillMode=process`, or the reviver would die with the old server): `docs/linux.md`. A new file comes by `make linux HOST=...`.
 - **A released version** comes by itself, over the network, and one that can't stay up is taken back: `docs/release.md`. Not on the user's Mac: a server built from the sources never looks.
 - Scratch servers (`TOWER_STATE`) don't, unless `TOWER_SELF_RESTART=1`. To try it whole: a launchd job of its own label with those in
