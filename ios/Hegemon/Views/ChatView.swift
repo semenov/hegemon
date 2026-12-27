@@ -43,6 +43,9 @@ struct ChatView: View {
     @State private var fresh = false
     /// The last row before it came: once it's the last again, the arrow has nothing to say.
     @State private var before: String?
+    /// The row the chat goes to, and the one shown by its light.
+    @State private var aim: String?
+    @State private var lit: String?
     /// The latest scroll geometry, read without redrawing on every scroll.
     private var geo: ScrollGeo { chat.place }
     static let page = 120
@@ -100,9 +103,41 @@ struct ChatView: View {
         withTransaction(t) { position.scrollTo(y: y) }
     }
 
-    /// A topic has no tasks.
+    /// To a message asked for from outside, however long ago it was.
+    private func goTo() {
+        guard chat.loaded, let g = Push.shared.goTo, g.chat == chat.id else { return }
+        Push.shared.goTo = nil
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(250)) // the chat has landed on its end, the page over it is gone
+            quiet = true
+            defer { quiet = false }
+            for _ in 0..<40 where chat.index[g.item] == nil && chat.earlier > 0 { await chat.loadEarlier() }
+            guard let i = chat.index[g.item] else { return }
+            // What's folded into another row has that one's place.
+            let all = chat.visible, before = Set(chat.boxes[...i].map(\.id))
+            guard let row = all.last(where: { $0.id == g.item }) ?? all.last(where: { before.contains($0.id) }), let at = all.firstIndex(where: { $0 === row }) else { return }
+            chat.hold = nil
+            follow = false
+            showEarlier = true
+            window = max(window, all.count - at + 20)
+            top = nil
+            aim = row.id
+            withAnimation(.easeIn(duration: 0.2)) { lit = row.id }
+            try? await Task.sleep(for: .milliseconds(700)) // pictures and cards above find their height
+            aim = nil
+            try? await Task.sleep(for: .seconds(1.2))
+            withAnimation(.easeOut(duration: 0.6)) { lit = nil }
+        }
+    }
+
+    /// A topic has no tasks, only questions.
     private var tasksLine: TasksLine? {
-        chat.meta.isTopic ? nil : TasksLine(todos: chat.countedTodos) { hideKeyboard(); tasks = TaskOver(chat: chat) }
+        let waiting = chat.loaded ? store.waiting(in: chat.meta.isPlanning ? nil : chat.id) : []
+        return TasksLine(todos: chat.meta.isTopic ? nil : chat.countedTodos, questions: waiting.count) {
+            hideKeyboard()
+            // The only one itself; of several, which.
+            if waiting.count == 1 { tasks = TaskOver(store, waiting[0]) } else { tasks = TaskOver(chat: chat); tasks?.questions = true }
+        } open: { hideKeyboard(); tasks = TaskOver(chat: chat) }
     }
 
     var body: some View {
@@ -183,6 +218,8 @@ struct ChatView: View {
                             }
                         }
                     }
+                        .background { if box.id == aim { Aim { jump(to: max(0, $0 - 60)) } } }
+                        .background { if box.id == lit { RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Theme.violet.opacity(0.13)).padding(-8).transition(.opacity) } }
                         .padding(.top, Self.spacing(before: box, prev: i > 0 ? items[i - 1] : nil))
                         .onHeightChange(in: Self.column) { end, by in
                             // A picture above came from the Mac: what you read below it stays in place.
@@ -209,14 +246,12 @@ struct ChatView: View {
             .animation(chat.loaded && !quiet ? .smooth(duration: 0.35) : nil, value: chat.boxes.count)
             .geometryGroup() // where the column is isn't animated with what comes into it
             .padding(.top, chat.pad.lead)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { chat.sight.at(column: $0) }
             .fixedSize(horizontal: false, vertical: true) // the floor is offered as a height, and a text above was squeezed into one line
             .frame(minHeight: chat.pad.floor, alignment: .top)
             .coordinateSpace(.named(Self.column))
         }
         .simultaneousGesture(TapGesture().onEnded { hideKeyboard() })
         .scrollPosition($position)
-        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { chat.sight.at(top: $0) }
         .defaultScrollAnchor(.bottom)
         .modifier(KeepsPlace(chat: chat, follow: follow, settle: settle) { (more, fresh) = (false, false) })
         .scrollDismissesKeyboard(.immediately)
@@ -310,7 +345,6 @@ struct ChatView: View {
                 .accessibilityLabel(fresh ? tr("New messages below", "Новое внизу") : tr("To the end", "В конец"))
                 .accessibilityIdentifier("chat.down")
                 .padding(16)
-                .modifier(OverQuestion(sight: chat.sight))
                 .transition(.scale.combined(with: .opacity))
             }
             }
@@ -329,20 +363,10 @@ struct ChatView: View {
                         chat.send(text, images: images, files: files, secrets: secrets)
                     }, onStop: chat.interrupt,
                     covered: tasks != nil,
-                    question: chat.shownQuestion.map { q in
-                        QuestionPanel(chat: chat, question: q) { reply in
-                            follow = true
-                            withAnimation(.smooth(duration: 0.3)) {
-                                position.scrollTo(edge: .bottom)
-                                chat.send(reply, images: [], answers: q)
-                            }
-                        }
-                    },
                     tasksLine: tasksLine,
                     model: ComposerModel(pick: chat.pick, label: Models.label((chat.meta.model, chat.meta.modelId), list: store.models)) { chat.setModel($0) })
                 }
             }
-            .animation(.smooth(duration: 0.3), value: chat.shownQuestion)
             .readable()
             #if targetEnvironment(macCatalyst)
             .padding(.bottom, 16) // no home indicator's margin below it on the Mac, as New
@@ -393,14 +417,11 @@ struct ChatView: View {
             ToolbarItem(placement: .topBarTrailing) { menu.padBarDrop() }.ownGlass()
         }
         #endif
-        .onChange(of: chat.tappedTask) { _, id in
-            guard let id else { return }
-            chat.tappedTask = nil
-            hideKeyboard()
-            tasks = TaskOver(chat: chat, task: id)
-        }
-        .taskLinks(chat)
-        .taskOver($tasks)
+        .modifier(OverChat(chat: chat, tasks: $tasks))
+        .modifier(ChatCalls(chat: chat, goTo: goTo) {
+            follow = true
+            withAnimation(.smooth(duration: 0.3)) { position.scrollTo(edge: .bottom) }
+        })
         .alert(tr("Couldn't rename", "Не удалось переименовать"), isPresented: Binding(get: { renameError != nil }, set: { if !$0 { renameError = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -437,5 +458,57 @@ struct ChatView: View {
         if k == "tool" && pk == "tool" { return 6 }
         if pk == "user" { return 18 }
         return 14
+    }
+}
+
+/// Tells where its row stands in the chat's column.
+private struct Aim: View {
+    let at: (CGFloat) -> Void
+    var body: some View {
+        Color.clear.onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(ChatView.column)).minY } action: { at($0) }
+    }
+}
+
+/// What opens over the chat: a task, a line of the inbox, tapped in the feed.
+private struct OverChat: ViewModifier {
+    let chat: ChatModel
+    @Binding var tasks: TaskOver?
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: chat.tappedTask) { _, id in
+                guard let id else { return }
+                chat.tappedTask = nil
+                hideKeyboard()
+                tasks = TaskOver(chat: chat, task: id)
+            }
+            .onChange(of: chat.tappedEntry) { _, id in
+                guard let id else { return }
+                chat.tappedEntry = nil
+                hideKeyboard()
+                var o = TaskOver(chat: chat)
+                o.entry = id
+                tasks = o
+            }
+            .taskLinks(chat)
+            .taskOver($tasks)
+    }
+}
+
+/// What sends the chat to a place.
+private struct ChatCalls: ViewModifier {
+    let chat: ChatModel
+    /// From the inbox, to where it was asked.
+    let goTo: () -> Void
+    let toEnd: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: Push.shared.goTo?.item, initial: true) { goTo() }
+            .onChange(of: chat.loaded) { goTo() }
+            // Your answer by a card's button is a message of yours: the chat goes to its end, as with one from the field.
+            .onChange(of: chat.answeredHere.count) { was, now in
+                if now > was, chat.boxes.last?.item.state == "sending" { toEnd() }
+            }
     }
 }

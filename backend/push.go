@@ -269,7 +269,11 @@ func (c *Chat) notifyComment(root string) {
 	} else if it != nil && it.Kind == "notice" {
 		entry = "n/" + c.meta.ID + "/" + root
 	}
-	notify(pushNote{Chat: c.meta.ID, Entry: entry, Quiet: true, Title: c.name() + ": answer", TitleRu: c.nameRu() + ": ответ", Body: text, BodyRu: text})
+	by, ru := ": the manager answers", ": отвечает менеджер"
+	if a := c.chatAuthor(); a.Kind != auChat { // HQ and a topic have their own names
+		by, ru = ": "+agentName(a.Engine)+" answers", ": отвечает "+agentName(a.Engine)
+	}
+	notify(pushNote{Chat: c.meta.ID, Entry: entry, Quiet: true, Title: c.name() + by, TitleRu: c.nameRu() + ru, Body: text, BodyRu: text})
 }
 
 // notifyIf: asks is that the agent can't go on without the user (a question, also one at the end of an answer, or it stopped),

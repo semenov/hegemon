@@ -76,12 +76,6 @@ extension Todo {
 
     /// What the agent's place holds.
     var placeName: String {
-        switch thread?.first?.kind {
-        case "asked" where status != .done: return tr("Question", "Вопрос")
-        case "failed" where status != .done: return tr("What went wrong", "Что пошло не так")
-        case "done": return tr("Result", "Результат")
-        default: break
-        }
         if waitsForRun { return tr("Waits for a run", "Ждёт проверку") }
         switch status {
         case .new: return toMerge ? tr("Finished", "Работа готова") : asker != nil ? tr("It's asked", "Её спрашивают") : relay != nil && isParked ? tr("Waits for an answer", "Ждёт ответа") : isParked ? tr("Waits for others", "Ждёт других") : answered || goesOn ? tr("Goes on", "Продолжится") : tr("Not started yet", "Ещё не начата")
@@ -165,45 +159,5 @@ struct ToQuestion: View {
         .buttonStyle(.plain)
         .accessibilityIdentifier("task.toQuestion")
         .offset(y: -46)
-    }
-}
-
-/// What the user said, and the agent's answer to it.
-struct TalkRow: View {
-    let line: TalkLine
-    let task: Todo
-    let chat: ChatModel
-
-    var body: some View {
-        switch line.kind {
-        case "said", "answered":
-            VStack(alignment: .trailing, spacing: 6) {
-                if let s = line.text, !s.isEmpty { UserBubble(item: Item(id: "talk-\(line.at)", kind: "user", text: s, state: "sent"), chat: chat) }
-                if let a = line.with?.words { Text(a).font(.ui(13)).foregroundStyle(Theme.muted) }
-            }
-            .frame(maxWidth: .infinity, alignment: .trailing)
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("talk.said")
-        case "silent":
-            VStack(alignment: .leading, spacing: 3) {
-                Text(tr("\(task.agent) didn't answer", "\(task.agent) не ответил")).font(.ui(15, .medium)).foregroundStyle(Theme.attention)
-                if let s = line.text, !s.isEmpty { Text(ServerText.show(s)).font(.ui(14)).foregroundStyle(Theme.muted) }
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("talk.silent")
-        case "passed":
-            VStack(alignment: .leading, spacing: 4) {
-                Text(line.who.map { tr("From the agent in “\($0)”", "От агента из «\($0)»") } ?? tr("From another agent", "От другого агента")).font(.ui(13, .medium)).foregroundStyle(Theme.violet)
-                MarkdownView(text: line.text ?? "")
-            }
-        default:
-            VStack(alignment: .leading, spacing: 4) {
-                Text(task.agent).font(.ui(13, .medium)).foregroundStyle(Theme.muted)
-                MarkdownView(text: line.text ?? "")
-            }
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("talk.replied")
-        }
     }
 }

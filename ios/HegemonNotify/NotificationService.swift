@@ -19,7 +19,7 @@ final class NotificationService: UNNotificationServiceExtension {
         content.body = note.body
         content.threadIdentifier = note.chat ?? ""
         // What the app goes by: a tap, the chat on screen, taking away what was seen (Push.swift).
-        content.userInfo = ["mac": mac, "chat": note.chat, "task": note.task].compactMapValues { $0 }
+        content.userInfo = ["mac": mac, "chat": note.chat, "task": note.task, "entry": note.entry].compactMapValues { $0 }
         contentHandler(content)
     }
 

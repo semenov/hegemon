@@ -137,18 +137,9 @@ struct QuestionBlock: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Group {
-                if TaskKey.ranges(in: question).isEmpty, !question.contains("](") {
-                    Text(MD.inline(question, codeSize: 15)).font(.ui(17, .medium)).foregroundStyle(Theme.text).textSelection(.enabled)
-                } else { // as SelectableText; a link to a file on the Mac opens only from a text view
-                    RichText(attributed: Prose.inline(question, font: Fonts.ui(17, .medium), color: Prose.text, para: NSParagraphStyle(), codeSize: 15), hugs: true)
-                }
-            }
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.leading, 14)
-                .overlay(alignment: .leading) { Capsule().fill(Theme.aurora).frame(width: 3) }
+            RichQuestion(text: question)
             if !replies.isEmpty {
-                QuickReplies(replies: replies, settled: settled, send: send)
+                if settled { QuickReplies(replies: replies, settled: settled, send: send) } else { Replies(replies: replies, send: send) }
             }
         }
         .padding(.top, 4)

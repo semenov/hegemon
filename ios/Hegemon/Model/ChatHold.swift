@@ -31,15 +31,15 @@ extension ChatModel {
     /// Before and after a change that came from the computer.
     func holding(_ moves: Bool, _ change: () -> Void) {
         guard task == nil, loaded, moves, place.view > 0, !Away.justBack else { return change() }
-        let was = awaited || led && revealing, last = was ? nil : visible.last?.id, asked = shownQuestion, words = boxes.last?.id
+        let was = awaited || led && revealing, last = was ? nil : visible.last?.id, asked = openQuestions, words = boxes.last?.id
         change()
         led = was || awaited || boxes.last.map { $0.id != words && $0.item.kind == "user" && $0.item.from == nil } ?? false
         guard !led else { return }
         // As the chat is laid out now, before the change.
         let gap = max(0, place.view - place.height)
-        var floor = (gap > 0 ? 0 : max(0, place.offset)) + place.view
-        if let asked, asked != shownQuestion { floor += place.card } // its card goes, and the chat's end would come down as far
-        if asked != nil { sight.keep(true) }
+        let floor = (gap > 0 ? 0 : max(0, place.offset)) + place.view
+        // One that went by itself stands there with its buttons grey, as high as it was, till the chat is opened anew.
+        for q in asked where !(meta.questions ?? []).contains(where: { $0.id == q.id }) { gone[q.id] = q }
         let p = ChatPad(floor: floor, lead: pad.lead + gap)
         if p != pad { pad = p }
         if hold == nil { holds += 1; hold = ChatHold(n: holds, last: last, below: max(0, place.below)) }

@@ -16,6 +16,10 @@ final class Push: NSObject {
     @ObservationIgnored var from: String?
     /// A task whose notification was tapped: RootView opens its page over what's on the screen.
     var openedTask: (chat: String, task: String)?
+    /// A question, a request or a notice whose notification was tapped: its page, the same way.
+    var openedEntry: (chat: String, entry: String)?
+    /// A message to be shown in that chat, once it's on the screen (ChatView).
+    var goTo: (chat: String, item: String)?
     /// A task to change: its number goes into that chat's box as it opens (`Composer.mention`).
     var mention: (chat: String, key: String)?
     /// A message to talk over in a topic: RootView opens the topic's draft over the chat (Topics.swift).
@@ -82,6 +86,20 @@ final class Push: NSObject {
         onToken?(t)
     }
 
+    /// What was answered or gone doesn't stand among the phone's notifications either. Those of this computer that lead to a line of the inbox.
+    func clear(but open: Set<String>) {
+        let mac = Computers.shared.current.mac?.id
+        let c = UNUserNotificationCenter.current()
+        c.getDeliveredNotifications { notes in
+            let ids = notes.filter { n in
+                let i = n.request.content.userInfo
+                guard let e = i["entry"] as? String, i["mac"] as? String == mac, i["reply"] == nil else { return false }
+                return !open.contains(e) && Date.now.timeIntervalSince(n.date) > 20 // the list may be a moment behind it
+            }.map(\.request.identifier)
+            if !ids.isEmpty { c.removeDeliveredNotifications(withIdentifiers: ids) }
+        }
+    }
+
     private func clearDelivered(_ chat: String) {
         let c = UNUserNotificationCenter.current()
         c.getDeliveredNotifications { notes in
@@ -97,11 +115,12 @@ extension Push: UNUserNotificationCenterDelegate {
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                             withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) {
         let info = notification.request.content.userInfo
-        let chat = info["chat"] as? String, task = info["task"] as? String, mac = info["mac"] as? String
+        let chat = info["chat"] as? String, task = info["task"] as? String, entry = info["entry"] as? String, mac = info["mac"] as? String
         DispatchQueue.main.async {
             let visible = MainActor.assumeIsolated {
                 if let mac, mac != Computers.shared.current.mac?.id { return false }
-                return chat != nil && chat == Push.shared.visibleChat || task != nil && task == Push.shared.visibleTasks.last
+                if let top = Push.shared.visibleTasks.last, top == entry { return true }
+                return chat != nil && chat == Push.shared.visibleChat && Push.shared.visibleTasks.isEmpty || task != nil && task == Push.shared.visibleTasks.last
             }
             done(visible ? [] : [.banner, .list, .sound])
         }
@@ -110,12 +129,13 @@ extension Push: UNUserNotificationCenterDelegate {
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                             withCompletionHandler done: @escaping () -> Void) {
         let info = response.notification.request.content.userInfo
-        let chat = info["chat"] as? String, task = info["task"] as? String, mac = info["mac"] as? String
+        let chat = info["chat"] as? String, task = info["task"] as? String, entry = info["entry"] as? String, mac = info["mac"] as? String
         DispatchQueue.main.async {
             if let chat, !chat.isEmpty {
                 MainActor.assumeIsolated {
                     Push.shared.from = mac
-                    if let task, !task.isEmpty { Push.shared.openedTask = (chat, task) } else { Push.shared.opened = chat }
+                    if let task, !task.isEmpty { Push.shared.openedTask = (chat, task) }
+                    else if let entry, !entry.isEmpty { Push.shared.openedEntry = (chat, entry) } else { Push.shared.opened = chat }
                 }
             }
             done()

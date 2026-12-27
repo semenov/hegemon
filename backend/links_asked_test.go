@@ -129,7 +129,7 @@ func TestAskedAsksTheUser(t *testing.T) {
 	s := r.question("May I pay?")
 	r.ends(s, localRequest{To: "blocked", Text: "It costs 5 dollars.\n\nMay they pay?\n\n- → Yes"})
 	waitFor(t, "the user is asked", func() bool { return strings.Contains(r.task(r.site, "S").Skipped, "May they pay?") })
-	if r.pushed() != "one needs you" {
+	if r.pushed() != "one: Claude asks you" {
 		t.Fatal(r.pushed())
 	}
 	stepLinks()

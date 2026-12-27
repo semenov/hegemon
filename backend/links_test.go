@@ -276,7 +276,7 @@ func TestLinksAsks(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.ends(s, localRequest{To: "blocked", Text: "Put it online?"})
-	waitFor(t, "asked once", func() bool { return r.pushed() == "one needs you" })
+	waitFor(t, "asked once", func() bool { return r.pushed() == "one: Claude asks you" })
 	answerTask(r.site.meta.ID, "S", messageIn{Text: "Yes, put it online"})
 	s = r.room(r.site, "S")
 	r.must(s, localRequest{To: "agreed", Text: "put the site online"})
@@ -288,7 +288,7 @@ func TestLinksAsks(t *testing.T) {
 	deleteTodo(r.site.meta.ID, "S")
 	r.ends(h, localRequest{To: "blocked", Text: "And now?"})
 	waitFor(t, "the user is asked", func() bool { stepLinks(); return r.task(r.home, "H").Skipped == "And now?" })
-	if r.pushed() != "one needs you|two needs you" {
+	if r.pushed() != "one: Claude asks you|two: Claude asks you" {
 		t.Fatal(r.pushed())
 	}
 }

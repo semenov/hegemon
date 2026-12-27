@@ -62,7 +62,7 @@ extension ChatModel {
                     if it.parent == nil { said = true }
                     if it.asksUser { toUser = true } else { x.inside.append(b) }
                 case "thinking", "tool": x.inside.append(b)
-                case "ask" where it.state != "pending": x.inside.append(b)
+                case "ask" where !it.asksNow: x.inside.append(b)
                 case "user" where it.appSaid: x.inside.append(b)
                 default: break
                 }
@@ -108,8 +108,8 @@ struct AgentTalkCard: View {
             open = true
         } label: {
             VStack(alignment: .leading, spacing: 7) {
-                HStack(alignment: .firstTextBaseline, spacing: 7) {
-                    Image(systemName: x == nil ? "arrow.turn.down.right" : "arrow.left.arrow.right").font(.ui(11.5, .semibold)).foregroundStyle(Theme.violet)
+                HStack(alignment: box.item.by == nil ? .firstTextBaseline : .center, spacing: 7) {
+                    if let by = box.item.by { AuthorIcon(by: by, size: 21) } else { Image(systemName: x == nil ? "arrow.turn.down.right" : "arrow.left.arrow.right").font(.ui(11.5, .semibold)).foregroundStyle(Theme.violet) }
                     AgentTalk.title(box.item, in: chat, size: 13.5)
                         .multilineTextAlignment(.leading)
                         .accessibilityIdentifier("message.from")

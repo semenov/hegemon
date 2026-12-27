@@ -89,7 +89,7 @@ final class TaskAnswer: XCTestCase {
         Tasks.shot(app, "answer-files-typed")
         app.buttons["composer.send.task"].tap()
         XCTAssertTrue(app.staticTexts["2 pictures · simulator notes.txt"].firstMatch.waitForExistence(timeout: 20), "not on the page")
-        XCTAssertTrue(one("talk.said").exists)
+        XCTAssertTrue(one("comment.say.user").exists)
         XCTAssertFalse(seen("composer.image"), "still in the box")
         Tasks.shot(app, "answer-files-sent")
         app.buttons["task.session"].tap()
@@ -127,7 +127,7 @@ final class TaskAnswer: XCTestCase {
         XCTAssertTrue(app.images["composer.image"].waitForExistence(timeout: 5), "the picture isn't in the box")
         Tasks.shot(app, "answer-pasted")
         app.buttons["composer.send.task"].tap()
-        XCTAssertTrue(one("talk.said").waitForExistence(timeout: 10), "the picture isn't on the page")
+        XCTAssertTrue(one("comment.say.user").waitForExistence(timeout: 10), "the picture isn't on the page")
         Tasks.shot(app, "answer-waits")
     }
 

@@ -111,11 +111,15 @@ struct Item: Codable, Identifiable, Equatable, Sendable {
     var about: String?
     /// user: news of the tasks from the app itself (NewsCard.swift). Nil from a server before Dec 27.
     var news: [NewsLine]?
+    /// user: who wrote it, if that's not you (Authors.swift).
+    var by: Author?
+    /// ask: one the agent no longer waits over holds till you decide (backend/threads.go: askHeld).
+    var asksNow: Bool { state == "pending" || state == "held" }
     /// task: one Claude added in this chat, as it is now.
     var todo: Todo?
 
     enum CodingKeys: String, CodingKey {
-        case id, kind, title, text, state, ts, images, files, secrets, from, re, about, chat, tool, input, result, pictures, parent, answer, error, until, limit, summary, auto, turns, bg, todo, session, settled, news
+        case id, kind, title, text, state, ts, images, files, secrets, from, re, about, chat, tool, input, result, pictures, parent, answer, error, until, limit, summary, auto, turns, bg, todo, session, settled, news, by
         case titleRu = "title_ru", toolId = "tool_id", inputRaw = "input_raw", requestId = "request_id"
         case durationMs = "duration_ms", costUsd = "cost_usd"
     }
@@ -252,6 +256,9 @@ struct TaskEvent: Codable, Equatable, Sendable {
     var who: String?
     /// moved: "first", "last", "before hgm-…" or "after hgm-…" (backend/order.go).
     var place: String?
+    /// Who wrote it, and an edited text as it was before (Inbox.swift). Nil from a server before Dec 27.
+    var by: Author?
+    var was: String?
 }
 
 /// A part of what was said on a task since the agent's last report (backend/task_talk.go). No text for the last report:
@@ -551,7 +558,7 @@ struct ChatMeta: Codable, Equatable, Sendable {
     var taskRules: String?
     /// A topic's: the project of the message it was begun from.
     var topicOf: String?
-    /// The chat's questions you haven't answered (QuestionPanel.swift), and whether this Mac keeps them.
+    /// The chat's questions you haven't answered (QuestionCard.swift), and whether this Mac keeps them.
     var questions: [OpenQuestion]?
     var holds: Bool?
 
@@ -769,6 +776,8 @@ struct ListPush: Decodable { let chats: [ChatSummary]; let limits: Limits?; let 
     let dictation: Bool?
     /// The latest in the feed (FeedView); nil from a server before it, or with nothing in it.
     let feed: FeedRow?
+    /// What waits for you (Inbox.swift); nil from a server before Dec 27.
+    let inbox: InboxRows?
     /// Changes when a project's folder came, went or was renamed; nil from a server before Dec 26.
     let projects: String?
     /// The topics (Topics.swift), the latest first, and how many older ones only a search finds; nil from a server before Dec 26.
@@ -778,7 +787,7 @@ struct ListPush: Decodable { let chats: [ChatSummary]; let limits: Limits?; let 
     let rev: Int?
 
     enum CodingKeys: String, CodingKey {
-        case chats, limits, balance, codex, go, antigravity, agents, system, models, settings, start, moves, tasks, dictation, feed, projects, topics, rev
+        case chats, limits, balance, codex, go, antigravity, agents, system, models, settings, start, moves, tasks, dictation, feed, inbox, projects, topics, rev
         case olderTopics = "older_topics"
     }
 }
@@ -814,16 +823,16 @@ struct ListChange: Decodable {
     let rest: Rest
     struct Rest: Decodable {
         let limits: Limits?; let balance: Balance?; let codex: CodexLimits?; let antigravity: CodexLimits?
-        let agents: [AgentInfo]?; let models: String?; let settings: ServerSettings?; let start: StartsOn?; let moves: [Move]?; let dictation: Bool?; let feed: FeedRow?; let projects: String?; let olderTopics: Int?
+        let agents: [AgentInfo]?; let models: String?; let settings: ServerSettings?; let start: StartsOn?; let moves: [Move]?; let dictation: Bool?; let feed: FeedRow?; let inbox: InboxRows?; let projects: String?; let olderTopics: Int?
         /// Go ended is a null, unlike no word about it.
         let go: CodexLimits??
-        enum Keys: String, CodingKey { case limits, balance, codex, antigravity, agents, models, settings, start, moves, dictation, feed, projects, go, olderTopics = "older_topics" }
+        enum Keys: String, CodingKey { case limits, balance, codex, antigravity, agents, models, settings, start, moves, dictation, feed, inbox, projects, go, olderTopics = "older_topics" }
         init(from d: Decoder) throws {
             let c = try d.container(keyedBy: Keys.self)
             func get<T: Decodable>(_ k: Keys) throws -> T? { try c.decodeIfPresent(T.self, forKey: k) }
             limits = try get(.limits); balance = try get(.balance); codex = try get(.codex); antigravity = try get(.antigravity)
             agents = try get(.agents); models = try get(.models); settings = try get(.settings); start = try get(.start); moves = try get(.moves)
-            dictation = try get(.dictation); feed = try get(.feed); projects = try get(.projects); olderTopics = try get(.olderTopics)
+            dictation = try get(.dictation); feed = try get(.feed); inbox = try get(.inbox); projects = try get(.projects); olderTopics = try get(.olderTopics)
             go = c.contains(.go) ? .some(try get(.go)) : .none
         }
     }
@@ -1078,6 +1087,16 @@ enum Engine: CaseIterable, Identifiable {
         case "opencode": self = .openCode
         case "antigravity": self = .antigravity
         default: return nil
+        }
+    }
+
+    /// The same name back.
+    var tag: String {
+        switch self {
+        case .claude: "claude"
+        case .codex: "codex"
+        case .openCode: "opencode"
+        case .antigravity: "antigravity"
         }
     }
 

@@ -95,7 +95,7 @@ func TestPushDone(t *testing.T) {
 		}
 		return strings.Join(out, " ")
 	}
-	if s := all(); s != "answer question done you wait stopped" {
+	if s := all(); s != "answer question finished you wait stopped" {
 		t.Fatal(s)
 	}
 	patch(t, `{"push_done":false}`)

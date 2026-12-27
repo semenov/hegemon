@@ -7,8 +7,6 @@ final class ScrollGeo {
     private(set) var height: CGFloat = 0
     /// The height of the part of it one sees: under the bar, over the field and what stands on it.
     var view: CGFloat = 0
-    /// How tall the question's card was the last time.
-    var card: CGFloat = 0
     /// What's below the screen's end.
     var below: CGFloat { height - offset - view }
     /// By how much what's above the screen grew since `offset` was read.
@@ -102,10 +100,9 @@ struct KeepsPlace: ViewModifier {
             } action: { _, end in
                 guard end else { return }
                 atEnd()
-                if chat.hold == nil { chat.sight.keep(false) }
             }
             .onScrollGeometryChange(for: CGFloat.self) { $0.containerSize.height } action: { _, h in chat.place.view = h } // without the insets
-            .onDisappear { (chat.hold, chat.pad, chat.place.view) = (nil, ChatPad(), 0) }
+            .onDisappear { (chat.hold, chat.pad, chat.place.view, chat.gone) = (nil, ChatPad(), 0, [:]) }
     }
 }
 

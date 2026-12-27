@@ -6,11 +6,15 @@ struct AskCard: View {
     @Environment(AppStore.self) private var store
     let item: Item
     let chat: ChatModel
+    /// With the way to its comments, in the feed.
+    var discusses = false
+    /// Done with it: its page closes.
+    var done: () -> Void = {}
     @State private var picked: [String: Set<String>] = [:]
     @State private var other: [String: String] = [:]
 
     var body: some View {
-        let pending = item.state == "pending"
+        let pending = item.asksNow
         VStack(alignment: .leading, spacing: 14) {
             if item.tool == "AskUserQuestion" {
                 ForEach(Array((item.input?["questions"]?.array ?? []).enumerated()), id: \.offset) { _, q in
@@ -25,6 +29,10 @@ struct AskCard: View {
                 }
             } else {
                 permission(pending: pending)
+            }
+            if pending, discusses, chat.store?.inbox != nil {
+                let e = chat.entry(of: item.id)
+                DiscussLink(comments: e?.comments ?? 0, busy: e?.busy == true) { chat.tappedEntry = e?.id ?? "a/\(chat.id)/\(item.id)" }
             }
             if !pending { outcome.font(.ui(15, .medium)) }
         }
@@ -110,6 +118,7 @@ struct AskCard: View {
         }
         hideKeyboard()
         chat.answer(item, allow: true, answers: answers)
+        done()
     }
 
     @ViewBuilder

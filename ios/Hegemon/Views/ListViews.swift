@@ -7,6 +7,7 @@ enum Route: Hashable {
     case tasks(Todo.Status?) // all projects' (AllTasksView), from that section on
     case history // the finished ones (DoneHistory)
     case feed // what happened (FeedView)
+    case inbox // what waits for you, from all projects (InboxView)
 }
 
 struct RootView: View {
@@ -41,6 +42,7 @@ struct RootView: View {
                                 case .tasks(let from): AllTasksView(from: from)
                                 case .history: DoneHistory()
                                 case .feed: FeedView { path.append($0) }
+                                case .inbox: InboxView()
                                 }
                             }
                     }
@@ -81,6 +83,17 @@ struct RootView: View {
             Task {
                 if elsewhere { try? await Task.sleep(for: .seconds(0.4)) } // what was open on the last computer goes first
                 TaskOver.show(Computers.shared.current, chat: t.chat, task: t.task)
+            }
+        }
+        .onChange(of: Push.shared.openedEntry?.entry, initial: true) {
+            guard let t = Push.shared.openedEntry else { return }
+            Push.shared.openedEntry = nil
+            let elsewhere = Push.shared.from.map { $0 != store.mac?.id } ?? false
+            if elsewhere { Push.shared.clearPages() }
+            guard arrive(nil), store.mac != nil else { return }
+            Task {
+                if elsewhere { try? await Task.sleep(for: .seconds(0.4)) }
+                TaskOver.show(Computers.shared.current, chat: t.chat, entry: t.entry)
             }
         }
         // Begun in the only project's chat (FewProjects), which has gone from the computer meanwhile.
@@ -408,6 +421,7 @@ struct ChatListView: View {
                 if store.listLoaded || !all.isEmpty {
                     let few = store.fewProjects, plans = all.first(where: \.isPlanning)
                     agents
+                    inbox
                     // Nothing has been asked for yet with one project or none: a card of zeros says nothing.
                     if !few || !store.allTasks.isEmpty || store.chats.contains(where: { !$0.isPlanning }) { today }
                     if !few || plans != nil { planning(plans) }
@@ -537,6 +551,20 @@ struct ChatListView: View {
         v.listRowBackground(background)
             .listRowSeparator(.hidden)
             .listRowInsets(EdgeInsets(top: 18, leading: 16, bottom: 10, trailing: 16))
+    }
+
+    /// What waits for you, from all of them; not there while nothing does.
+    @ViewBuilder private var inbox: some View {
+        let rows = store.waiting()
+        if !rows.isEmpty {
+            InboxBlock(rows: rows) { go(.inbox) } open: { e in
+                hideKeyboard()
+                over = TaskOver(store, e)
+            }
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+            .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 10, trailing: 16))
+        }
     }
 
     /// All projects' tasks, above the chats.
@@ -690,6 +718,11 @@ struct ChatListView: View {
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
             if store.hasTopics {
                 ToolbarItem(placement: .principal) { HomeSwitch(onTopics: store.showsTopics, calls: store.calls(topics: !store.showsTopics)) { store.showsTopics = $0 } }.ownGlass()
+            }
+            if let i = store.inbox {
+                ToolbarItem(placement: .topBarLeading) {
+                    InboxButton(count: store.waiting().count, news: i.open.contains { !$0.waits && !store.closedHere.contains($0.id) }) { go(.inbox) }
+                }
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
@@ -1473,6 +1506,8 @@ struct WideSplit: View {
                         DoneHistory()
                     case .feed:
                         FeedView { route = $0 }
+                    case .inbox:
+                        InboxView()
                     case nil:
                         VStack(spacing: 14) {
                             Beacon(mode: .idle, size: 14)

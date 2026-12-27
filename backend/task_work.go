@@ -757,21 +757,28 @@ func gitBranch(dir string) string {
 // textRu is what a phone in Russian gets: Claude's own words are the same in both.
 func (c *Chat) notifyTask(how string, t Todo, text, textRu string) {
 	n := pushNote{Chat: c.meta.ID, Task: t.ID}
+	model, _ := c.doer(t)
+	who := agentName(engineOf(model)) // whose words they are
 	switch how {
 	case "done":
 		if !settings().PushDone {
 			return
 		}
-		n.Title, n.TitleRu, n.Quiet = c.name()+": done", c.nameRu()+": готово", true
+		n.Title, n.TitleRu, n.Quiet = c.name()+": "+who+" has finished", c.nameRu()+": готово, отчёт "+who, true
 		n.Body, n.BodyRu = t.name()+"\n"+pushPreview(text), t.nameRu()+"\n"+pushPreview(textRu)
 	case "blocked":
-		n.Title, n.TitleRu = c.name()+" needs you", c.nameRu()+": нужны вы"
+		n.Title, n.TitleRu = c.name()+": "+who+" asks you", c.nameRu()+": вас спрашивает "+who
+		if t.asksPermit() {
+			n.Title, n.TitleRu = c.name()+": "+who+" asks for a permission", c.nameRu()+": "+who+" просит разрешения"
+		} else if t.Failed {
+			n.Title, n.TitleRu = c.name()+" needs you", c.nameRu()+": нужны вы"
+		}
 		n.Body, n.BodyRu = t.name()+"\n"+pushPreview(theQuestion(text)), t.nameRu()+"\n"+pushPreview(theQuestion(textRu))
 		if now := c.anyTask(t.ID); now != nil {
 			n.Entry = now.entry(c.meta.ID)
 		}
 	case "reply": // the agent's own words, not "needs you" once more
-		n.Title, n.TitleRu, n.Quiet = c.name()+": answer", c.nameRu()+": ответ", true
+		n.Title, n.TitleRu, n.Quiet = c.name()+": "+who+" answers", c.nameRu()+": отвечает "+who, true
 		n.Body, n.BodyRu = t.name()+"\n"+pushPreview(text), t.nameRu()+"\n"+pushPreview(textRu)
 	case "wait":
 		n.Title, n.TitleRu = c.name()+": the tasks wait", c.nameRu()+": задачи ждут"

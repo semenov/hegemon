@@ -1,0 +1,124 @@
+import XCTest
+
+/// Questions from all the projects in one place, each with its comments (docs/inbox.md). On a server staged by tools/stage-inbox.py $S ru, newly for each run
+/// of testComment, testAllow, testTask and testFeed: they change it. TOWER_SHOTS=<dir>.
+final class Inbox: XCTestCase {
+    private var app: XCUIApplication!
+    override func setUp() { continueAfterFailure = false }
+
+    private func one(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
+    private func said(_ words: String) -> XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", words, words)).firstMatch }
+    private func shot(_ s: String) { Tasks.shot(app, "inbox-" + s) }
+    private func open(chat n: Int? = nil) throws {
+        guard ProcessInfo.processInfo.environment["TOWER_SHOTS"] != nil else { throw XCTSkip("TOWER_SHOTS not set") }
+        app = XCUIApplication()
+        app.launchArguments = (n.map { ["-openChat", "dddddddd-\($0)\($0)\($0)\($0)-4222-8333-444444444444"] } ?? []) + ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU"]
+        app.launch()
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
+        if allow.waitForExistence(timeout: 2) { allow.tap(); sleep(1); app.terminate(); app.launch() }
+    }
+    private func write(_ s: String) {
+        let f = app.textViews["composer.field.entry"].exists ? app.textViews["composer.field.entry"] : app.textViews["composer.field.task"].exists ? app.textViews["composer.field.task"] : app.textFields.matching(NSPredicate(format: "identifier BEGINSWITH 'composer.field.'")).firstMatch
+        f.tap()
+        f.typeText(s)
+        app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'composer.send.'")).firstMatch.tap()
+    }
+
+    /// Every screen once, nothing changed but the notice, which is read.
+    func testLook() throws {
+        try open()
+        XCTAssertTrue(app.buttons["home.inbox"].waitForExistence(timeout: 20))
+        sleep(2); shot("1-home")
+        app.buttons["list.inbox"].tap()
+        XCTAssertTrue(app.buttons["inbox.past"].waitForExistence(timeout: 10))
+        sleep(1); shot("2-list")
+        app.buttons.matching(identifier: "inbox.row").matching(NSPredicate(format: "label CONTAINS 'atlas-maps'")).firstMatch.tap()
+        XCTAssertTrue(one("entry.happened").waitForExistence(timeout: 10))
+        sleep(1); shot("3-question")
+        XCTAssertTrue(app.buttons["reply.Да, купи и перенеси"].exists)
+        app.swipeUp(); sleep(1); shot("4-question-end")
+        app.buttons["entry.toChat"].tap()
+        XCTAssertTrue(one("question.card").waitForExistence(timeout: 10), "the chat isn't at the question")
+        sleep(1); shot("5-in-chat")
+        XCTAssertTrue(one("question.card").isHittable, "the question isn't on the screen")
+        XCTAssertTrue(app.buttons["questions.open"].exists)
+        app.buttons["question.discuss"].tap()
+        XCTAssertTrue(one("entry.page").waitForExistence(timeout: 10))
+        app.buttons["task.back"].tap()
+        XCTAssertTrue(app.buttons["questions.open"].waitForExistence(timeout: 5))
+    }
+
+    /// Asked under a question, the agent answers, and the question stays; words that decide close it.
+    func testComment() throws {
+        try open()
+        XCTAssertTrue(app.buttons["list.inbox"].waitForExistence(timeout: 20))
+        app.buttons["list.inbox"].tap()
+        let row = app.buttons.matching(identifier: "inbox.row").matching(NSPredicate(format: "label CONTAINS 'atlas-maps'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        row.tap()
+        XCTAssertTrue(one("entry.happened").waitForExistence(timeout: 10))
+        write("А сколько потом стоит продление?")
+        XCTAssertTrue(one("comments.answering").waitForExistence(timeout: 6))
+        shot("6-asked")
+        XCTAssertTrue(one("comment.say.chat").waitForExistence(timeout: 25), "no answer under the question")
+        sleep(1); shot("7-answered")
+        XCTAssertTrue(app.buttons["reply.Да, купи и перенеси"].exists, "asking back has closed it")
+        write("Хорошо, да, купи")
+        XCTAssertTrue(one("entry.ended").waitForExistence(timeout: 25), "it isn't closed")
+        sleep(1); shot("8-decided")
+    }
+
+    /// A request that holds: Allow from the inbox, and it's gone everywhere.
+    func testAllow() throws {
+        try open(chat: 3)
+        XCTAssertTrue(app.buttons["questions.open"].waitForExistence(timeout: 20))
+        sleep(1); shot("9-ask-chat")
+        app.buttons["questions.open"].tap()
+        XCTAssertTrue(app.buttons["entry.allow"].waitForExistence(timeout: 10), "the only one opens at once")
+        sleep(1); shot("10-ask")
+        app.buttons["entry.allow"].tap()
+        XCTAssertTrue(app.buttons["questions.open"].waitForNonExistence(timeout: 10))
+        sleep(2); shot("11-allowed")
+    }
+
+    /// A task's: the page with one feed of comments.
+    func testTask() throws {
+        try open(chat: 2)
+        XCTAssertTrue(app.buttons["questions.open"].waitForExistence(timeout: 20))
+        sleep(1); shot("12-chat")
+        app.buttons["questions.open"].tap()
+        let row = app.buttons.matching(identifier: "inbox.row").matching(NSPredicate(format: "label CONTAINS 'шланг'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        sleep(1); shot("13-of-project")
+        row.tap()
+        XCTAssertTrue(one("task.words").waitForExistence(timeout: 10))
+        sleep(1); shot("14-task")
+        app.swipeUp(); sleep(1); shot("15-task")
+        app.swipeUp(); sleep(1); shot("16-task")
+        XCTAssertTrue(one("comment.say.chat").exists, "what the chat has passed on isn't there")
+        XCTAssertTrue(one("comment.edit.chat").exists)
+        write("А зимой его убирать?")
+        XCTAssertTrue(said("После первого года").waitForExistence(timeout: 25))
+        sleep(1); shot("17-task-talk")
+        app.swipeDown(); app.swipeDown(); app.swipeDown()
+        XCTAssertTrue(app.buttons["reply.Капельный шланг за 80 евро"].exists)
+    }
+
+    /// The card in the feed: a tap answers, it becomes plain text.
+    func testFeed() throws {
+        try open(chat: 2)
+        let reply = app.buttons["reply.Да, у южной стены"]
+        XCTAssertTrue(reply.waitForExistence(timeout: 20))
+        sleep(1)
+        reply.tap()
+        XCTAssertTrue(reply.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(said("так и сделаю").waitForExistence(timeout: 20))
+        sleep(1); shot("18-feed-answered")
+        try open(chat: 4)
+        XCTAssertTrue(one("notice.important").waitForExistence(timeout: 20))
+        sleep(1); shot("19-important")
+        one("notice.important").tap()
+        XCTAssertTrue(one("entry.then").waitForExistence(timeout: 10))
+        sleep(1); shot("20-notice")
+    }
+}

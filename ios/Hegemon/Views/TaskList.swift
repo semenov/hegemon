@@ -5,51 +5,71 @@ import SwiftUI
 /// into a task (Dec 23); with that gone the tab no longer fit. Of a capsule over the box, a round
 /// button in it by the microphone and a quiet line of words, the user picked the capsule.
 struct TasksLine: View {
-    let todos: [Todo]
+    /// None: the chat has no tasks (a topic).
+    let todos: [Todo]?
+    /// How many of this project's questions wait, and the way to them (the user, Dec 27: "a little button «questions»").
+    var questions = 0
+    var ask: () -> Void = {}
     let open: () -> Void
 
-    /// Without open ones it stays, as the way to the list and the finished ones.
-    private var words: String { todos.isEmpty ? tr("Tasks", "Задачи") : tr(todos.count == 1 ? "1 task" : "\(todos.count) tasks", many(todos.count, "задача", "задачи", "задач")) }
-    private var needsYou: Bool { todos.contains { $0.status == .needsYou } }
-    /// Mint while one is being done.
-    private var iconColor: Color { needsYou ? Theme.attention : todos.contains { $0.status == .running } ? Theme.accent : Theme.violet }
+    private func words(_ t: [Todo]) -> String { t.isEmpty ? tr("Tasks", "Задачи") : tr(t.count == 1 ? "1 task" : "\(t.count) tasks", many(t.count, "задача", "задачи", "задач")) }
 
     var body: some View {
-        Button {
-            Haptics.tap()
-            open()
-        } label: { pill }
-        .buttonStyle(.plain)
-        .animation(.snappy(duration: 0.25), value: todos.count)
-        .accessibilityLabel(words)
-        .accessibilityIdentifier("tasks.open")
-        .geometryGroup()
+        if todos != nil || questions > 0 {
+            HStack(spacing: 8) {
+                Spacer(minLength: 0)
+                if questions > 0 {
+                    Button { Haptics.tap(); ask() } label: {
+                        pill {
+                            Image(systemName: "questionmark.bubble").foregroundStyle(Theme.attention)
+                            Text(tr("Questions", "Вопросы")).foregroundStyle(Theme.text.opacity(0.9))
+                            Text("\(questions)").font(.ui(14, .bold).monospacedDigit()).foregroundStyle(Theme.attention).contentTransition(.numericText())
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .transition(.opacity)
+                    .accessibilityLabel(tr("Questions: \(questions)", "Вопросы: \(questions)"))
+                    .accessibilityIdentifier("questions.open")
+                }
+                if let todos { // without open ones it stays, as the way to the list and the finished ones
+                    Button { Haptics.tap(); open() } label: {
+                        pill {
+                            icon(todos)
+                            Text(words(todos)).foregroundStyle(Theme.text.opacity(0.9)).contentTransition(.numericText())
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(words(todos))
+                    .accessibilityIdentifier("tasks.open")
+                }
+            }
+            .padding(.bottom, 8)
+            .animation(.snappy(duration: 0.25), value: todos?.count)
+            .animation(.snappy(duration: 0.25), value: questions)
+            .geometryGroup()
+        }
     }
 
-    @ViewBuilder private var icon: some View {
-        if todos.contains(where: { $0.starting == true }) {
+    /// Mint while one is being done.
+    @ViewBuilder private func icon(_ t: [Todo]) -> some View {
+        if t.contains(where: { $0.starting == true }) {
             ProgressView().controlSize(.mini).tint(Theme.accent)
         } else {
-            Image(systemName: "checklist").foregroundStyle(iconColor)
+            Image(systemName: "checklist").foregroundStyle(t.contains { $0.status == .needsYou } ? Theme.attention : t.contains { $0.status == .running } ? Theme.accent : Theme.violet)
         }
     }
 
-    /// A capsule of its own, over the box's right end.
-    private var pill: some View {
-        HStack(spacing: 7) {
-            icon
-            Text(words).foregroundStyle(Theme.text.opacity(0.9)).contentTransition(.numericText())
-        }
-        .padding(.leading, 14).padding(.trailing, 15)
-        .font(.ui(14, .medium).monospacedDigit())
-        .frame(height: 34)
-        .background(Theme.surface, in: Capsule())
-        .overlay(Capsule().strokeBorder(Theme.line))
-        .contentShape(Capsule())
-        .frame(maxWidth: .infinity, alignment: .trailing)
-        .padding(.bottom, 8)
+    /// Capsules of their own, over the box's right end.
+    private func pill<V: View>(@ViewBuilder _ what: () -> V) -> some View {
+        HStack(spacing: 7) { what() }
+            .lineLimit(1)
+            .padding(.leading, 14).padding(.trailing, 15)
+            .font(.ui(14, .medium).monospacedDigit())
+            .frame(height: 34)
+            .background(Theme.surface, in: Capsule())
+            .overlay(Capsule().strokeBorder(Theme.line))
+            .contentShape(Capsule())
     }
-
 }
 
 extension ChatModel {
@@ -363,6 +383,21 @@ private struct TaskDetails: View {
     /// Something was sent from here, and isn't on the page yet.
     @State private var said = false
     @State private var cancelling: Todo?
+    /// As the computer tells them, whole.
+    @State private var fetched: [Comment] = []
+
+    /// What has come since they were fetched is in the task itself.
+    private func comments(_ t: Todo) -> [Comment] {
+        let own = t.ownComments
+        return fetched.isEmpty ? own : fetched + own.dropFirst(fetched.count)
+    }
+
+    /// The report or the question that stands on top.
+    private func above(_ t: Todo) -> String? {
+        guard t.status == .needsYou || t.status == .done else { return nil }
+        return comments(t).last { ["ask", "report", "failed"].contains($0.kind) }?.id
+    }
+
     private var talks: Bool { chat.store?.talksOnTasks == true }
 
     init(chat: ChatModel, id: String, alone: Bool, toSession: (() -> Void)?, canFollow: Bool, canStart: Bool,
@@ -405,7 +440,7 @@ private struct TaskDetails: View {
                     if let keys = t.with, !keys.isEmpty { TogetherTasks(chat: chat, keys: keys) }
                     if !t.isParked, !(t.status == .new && t.asker != nil) { LinkedTasks(task: t) }
                     TaskCommits(task: t)
-                    TaskHistory(task: t)
+                    CommentsFeed(comments: comments(t), chat: chat, task: t, above: above(t), answering: t.talking != nil ? Author(kind: "agent", engine: t.engine.tag) : nil, open: t.status == .needsYou)
                 }
                 .animation(.snappy, value: t)
                 .padding(.horizontal, 22)
@@ -432,10 +467,14 @@ private struct TaskDetails: View {
         .onTapGesture { hideKeyboard() }
         .scrollDismissesKeyboard(.immediately)
         // What was just said comes to the top, with the answer under it.
-        .onChange(of: todo?.thread?.last { $0.kind == "said" || $0.kind == "answered" }?.at) { _, at in
-            guard let at, said else { return } // else it has only now loaded: it opens from the top
-            said = false
-            withAnimation(.smooth(duration: 0.4)) { scroll.scrollTo("line-\(at)", anchor: .top) }
+        .onChange(of: todo.flatMap { t in comments(t).last { $0.isTalk }?.id }) { _, id in
+            guard let id, said, let t = todo else { return } // else it has only now loaded: it opens from the top
+            if comments(t).last(where: { $0.isTalk })?.by.kind != "user" { said = false }
+            withAnimation(.smooth(duration: 0.4)) { scroll.scrollTo("comment-" + id, anchor: said ? .center : .top) }
+        }
+        .task(id: Seen(count: todo?.events?.count ?? 0, last: todo?.events?.last?.at, online: chat.store?.connection == .online)) {
+            guard let store = chat.store, store.inbox != nil, todo != nil, let c = try? await store.comments(chat: chat.id, todo: id) else { return }
+            fetched = c
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if changeable {
@@ -447,8 +486,8 @@ private struct TaskDetails: View {
                 Composer(project: chat.meta.project, chatID: chat.id, busy: false, onSend: { answer($0, Enclosed(images: $1, files: $2, secrets: $3), talk: true) },
                          covered: inSession,
                          draftID: "task:" + id,
-                         placeholderText: sending ? tr("Sending…", "Отправляется…") : t.status == .done || talks && t.failed == true ? (talks ? tr("Ask or add something", "Спросить или добавить") : tr("Something to add", "Что добавить"))
-                             : t.status == .needsYou ? (talks ? tr("Ask or answer", "Спросить или ответить") : tr("Your answer", "Ваш ответ")) : tr("Tell \(t.agent)", "Сказать \(t.agent)"))
+                         placeholderText: sending ? tr("Sending…", "Отправляется…") : talks ? tr("Write a comment", "Написать комментарий") : t.status == .done || t.failed == true ? tr("Something to add", "Что добавить")
+                             : t.status == .needsYou ? tr("Your answer", "Ваш ответ") : tr("Tell \(t.agent)", "Сказать \(t.agent)"))
                     .disabled(sending)
                     .readable()
                     // Over the page, not a part of the inset: it changed what's seen, and so hid and showed itself.
@@ -635,6 +674,9 @@ private struct TaskDetails: View {
     @ViewBuilder private func assignment(_ t: Todo) -> some View {
         if !t.text.isEmpty || t.attached != nil {
             VStack(alignment: .leading, spacing: 8) {
+                if let a = t.ownComments.first(where: { $0.event?.kind == "added" }) {
+                    AuthorLine(by: fetched.first { $0.id == a.id }?.by ?? a.by, here: chat.meta.name, at: a.date, what: tr("Set by:", "Поставил:"))
+                }
                 if !t.text.isEmpty {
                     Folded(text: t.plainText, size: 16.5, spacing: 3, folds: t.hasWords, id: "task.text") {
                         if t.isMarkdown {
@@ -654,32 +696,15 @@ private struct TaskDetails: View {
 
     /// The agent's place: how it stands, or what it says. Read from top to bottom, its question last, then what was said about it.
     @ViewBuilder private func place(_ t: Todo) -> some View {
-        let lines = t.lines, last = lines.lastIndex { $0.reports }
+        // Only what stands now; what was said before and since is in the comments.
+        let now = t.status == .needsYou || t.status == .done ? t.lines.last { $0.reports } ?? TalkLine(at: 0, kind: t.status == .done ? "done" : t.failed == true ? "failed" : "asked") : nil
         VStack(alignment: .leading, spacing: 14) {
             PlaceHeading(task: t, working: t.status == .running && !later(t) && !t.waitsForRun && t.background?.isEmpty != false,
                          log: t.work?.session != true ? nil : { if let toSession { toSession() } else { inSession = true } })
             if t.status == .running { going(t) }
             if t.runsLong { LongRuns(task: t, chat: chat) }
             if let lines = t.things, !lines.isEmpty { ThingLines(lines: lines) }
-            ForEach(Array(lines.enumerated()), id: \.offset) { i, l in
-                Group {
-                    if l.reports {
-                        if i > 0 { PlaceHeading(task: t, name: tr("Another question", "Новый вопрос"), log: nil) }
-                        report(t, l, current: i == last)
-                    } else {
-                        TalkRow(line: l, task: t, chat: chat).taskFiles(chat, id, in: l.text ?? "")
-                    }
-                }
-                .id("line-\(l.at)")
-            }
-            if t.talking != nil {
-                HStack(spacing: 9) {
-                    Beacon(mode: .working, size: 8)
-                    Text(tr("\(t.agent) is answering", "\(t.agent) отвечает")).font(.ui(14.5)).foregroundStyle(Theme.muted)
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("task.talking")
-            }
+            if let now { report(t, now) }
             if t.status == .new { waiting(t) }
             if t.status == .cancelled { CancelledWords(task: t) }
         }
@@ -695,7 +720,7 @@ private struct TaskDetails: View {
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("task.now")
-        } else if t.thread == nil {
+        } else {
             Text(tr("It has begun; its first step will show here.", "Начал; первый сделанный шаг появится здесь.")).font(.ui(15)).foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -710,10 +735,6 @@ private struct TaskDetails: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("task.toMerge")
         } else if t.answered || t.go == true || t.goesOn {
-            if t.answered, t.thread == nil {
-                TalkRow(line: TalkLine(at: 0, kind: "answered", text: t.answer, with: t.enclosed), task: t, chat: chat)
-                    .accessibilityIdentifier("task.answerWith")
-            }
             Text(t.standsLine).font(.ui(15)).foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
         } else if !apart, let on = t.auto {
@@ -833,15 +854,15 @@ private struct TaskDetails: View {
 
     /// What the agent reported: the result, what broke, or what led to its question and the question itself with the ready
     /// answers. Not torn apart (the user, Dec 25: with the question on top "I read it and don't understand what it's about").
-    @ViewBuilder private func report(_ t: Todo, _ l: TalkLine, current: Bool) -> some View {
+    @ViewBuilder private func report(_ t: Todo, _ l: TalkLine) -> some View {
         let out = chat.store?.setsUpAgents == true ? Engine(signedOut: t.skipped) : nil
-        let own = current ? out.map { tr("\($0.signedOutWords). Once you sign in, the task goes on by itself.", "\($0.signedOutWords). После входа задача продолжится сама.") } ?? t.skippedWords ?? t.result : nil
+        let own = out.map { tr("\($0.signedOutWords). Once you sign in, the task goes on by itself.", "\($0.signedOutWords). После входа задача продолжится сама.") } ?? t.skippedWords ?? t.result
         let words = l.text.flatMap { $0.isEmpty ? nil : l.kind == "failed" ? ServerText.show($0) : $0 } ?? own ?? ""
         let asks = l.kind == "asked" ? QuickReplies.question(words) : nil
         VStack(alignment: .leading, spacing: 12) {
             if let p = asks {
                 if !p.rest.isEmpty { MarkdownView(text: p.rest) }
-                if current, t.status == .needsYou {
+                if t.status == .needsYou {
                     QuestionBlock(question: p.question, replies: t.replies ?? []) { reply($0) }
                         .disabled(sending)
                         .id("question")
@@ -861,11 +882,11 @@ private struct TaskDetails: View {
             } else {
                 MarkdownView(text: words)
             }
-            if current, t.status == .needsYou, let out, chat.store?.agent(out).state != .ready {
+            if t.status == .needsYou, let out, chat.store?.agent(out).state != .ready {
                 Button { hideKeyboard(); connecting = out } label: { Text(tr("Sign in", "Войти")).frame(maxWidth: .infinity) }
                     .buttonStyle(AmberButton())
                     .accessibilityIdentifier("task.signin")
-            } else if current, t.failed == true, !apart { goOnButton(t) }
+            } else if t.failed == true, !apart { goOnButton(t) }
         }
         .taskFiles(chat, id, in: words)
         .accessibilityElement(children: .contain)
@@ -928,6 +949,8 @@ private struct TaskDetails: View {
         }
     }
 }
+
+private struct Seen: Equatable { let count: Int, last: Double?, online: Bool }
 
 /// Back on a screen with nothing under it: closes it.
 struct CloseBack: View {

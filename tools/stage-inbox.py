@@ -1,0 +1,75 @@
+"""Questions of every kind from several projects, with a stand-in for Claude that answers under them, for free (UI test Inbox; docs/inbox.md):
+  python3 tools/stage-inbox.py $S [ru]      ($S an empty folder; the server built in backend/ is copied to $S/bin)
+  env -u HEGEMON_CHAT -u HEGEMON_SOCKET PATH=$S/bin:$PATH TOWER_STATE=$S/state TOWER_CONFIG=$S/config.json $S/bin/hegemon serve
+atlas: a chat's question with its parts, asked a while ago, with much said since. garden: a task's, handed on to by the chat and edited; a plain question of
+the chat's as its last word. steno: a request to run a command that holds. mimic: an important notice. Closed ones are in the history.
+Under a question the stand-in answers in three seconds; words with "yes, buy" or "да, купи" it takes for the decision (hegemon task go)."""
+import json,os,shutil,subprocess,sys,time
+S=os.path.abspath(sys.argv[1]); ru=sys.argv[2:]==['ru']; tr=lambda en,r: r if ru else en
+root=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+for d in ('state/chats','state/tasks','bin'): os.makedirs(f'{S}/{d}',exist_ok=True)
+json.dump(dict(projects_dir=S+'/projects'),open(S+'/config.json','w'))
+shutil.copy(root+'/backend/hegemon',S+'/bin/hegemon')
+mock=open(root+'/tools/claude-mock.py').read()
+a='def steps(text):\n'; assert mock.count(a)==1
+mock=mock.replace(a,a+'''    words = text.split("</hegemon-note>")[-1].lower()
+    open(%r, "a").write(text + "\\n=====\\n")
+    if "hegemon task go" in text:
+        import re as r
+        key = (r.findall(r"hegemon task go ?(q\\d+)?", text) or [""])[0]
+        if "yes, buy" in words or "да, купи" in words:
+            return [{"cmd": ("hegemon task go " + key).strip()}, {"say": %r}]
+        return [{"sleep": 3}, {"say": %r}]
+''' % (S+'/heard.txt',tr('Agreed: I buy atlas-maps.com for a year and tell you once the site is on it.','Хорошо, покупаю atlas-maps.com на год и скажу, когда сайт на него переедет.'),
+ tr('After the first year it costs **14 dollars** a year, the same as now: the price of this registrar does not grow. You can stop the renewal any day.','После первого года продление стоит **14 долларов**, столько же, сколько сейчас: у этого регистратора цена не растёт. Отключить продление можно в любой день.')))
+open(S+'/bin/claude','w').write(mock); os.chmod(S+'/bin/claude',0o755)
+now=int(time.time()*1000); m=60000
+iso=lambda t: time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime(t/1000))
+t=lambda i,kind,text,age,**k: dict(id=i,kind=kind,text=text,ts=iso(now-int(age*m)),state=k.pop('state','sent' if kind=='user' else 'done'),**k)
+turn=lambda i,age: dict(id=i,kind='turn',ts=iso(now-int(age*m)),duration_ms=41000)
+ID=lambda n: 'dddddddd-%d%d%d%d-4222-8333-444444444444'%(n,n,n,n)
+def chat(n,proj,items,**k):
+    p=f'{S}/projects/{proj}'; os.makedirs(p,exist_ok=True)
+    if not os.path.exists(p+'/.git'):
+        open(p+'/README.md','w').write('# '+proj+'\n')
+        for a in ('init -q -b main','config user.name t','config user.email t@t','add .','commit -qm Start'): subprocess.run(['git','-C',p]+a.split(),check=True)
+    json.dump([dict(sleep=2),dict(say=tr('Good, I do it so.','Хорошо, так и сделаю.'))],open(p+'/claude-mock.json','w'))
+    json.dump(dict(meta=dict(id=ID(n),project=proj,title=proj,created=iso(now-9e6),updated=iso(now-3*m),started=True,prompt_rev=99,read_at=now,model='haiku',holds=True,**k),items=items),open(f'{S}/state/chats/{ID(n)}.json','w'),ensure_ascii=False)
+brief=dict(kind='decide',
+ happened=tr('The site of Atlas is ready and stands on a temporary address. For people to find it, it needs a name of its own, and atlas-maps.com is free. It costs **14 dollars** a year at the registrar where your other names are.','Сайт Атласа готов и пока открывается по временному адресу. Чтобы его находили, нужно своё имя, и atlas-maps.com свободно. Оно стоит **14 долларов** в год у того же регистратора, где остальные ваши имена.'),
+ need=tr('whether to buy the name for your money.','покупать ли это имя за ваши деньги.'),
+ then=tr('Yes: I buy it and move the site, that takes an hour. No: the site stays on the temporary address. Until you answer nothing is bought, the rest of the work goes on.','Да: куплю и перенесу сайт, это займёт час. Нет: сайт останется на временном адресе. Пока вы не ответили, ничего не покупается, остальная работа идёт.'),
+ advice=tr('Buy it: nobody holds the name now, and it may be taken.','Купить: сейчас имя свободно, и его могут занять.'))
+q=tr('Buy atlas-maps.com for 14 dollars a year and move the site of Atlas to it?','Купить имя atlas-maps.com за 14 долларов в год и перенести на него сайт Атласа?')
+r=[tr('Yes, buy and move','Да, купи и перенеси'),tr('No, leave it as it is','Нет, оставь как есть')]
+more=[x for n in range(14) for x in (t('p%d'%n,'user',tr('What about step %d?','Что с шагом %d?')%n,80-n),t('r%d'%n,'text',tr('Step %d is done, the measurements are in the log, nothing to remark. The next one begins by itself.','Шаг %d сделан, замеры лежат в журнале, замечаний нет. Следующий начнётся сам, как только освободится стенд.')%n,79.5-n),turn('s%d'%n,79.4-n))]
+chat(1,'atlas',[t('a1','user',tr('How is the site?','Как там сайт?'),95),t('a2','text',tr('The site is ready.','Сайт готов.')+'\n\n'+q+'\n\n'+'\n'.join('- → '+x for x in r),94),turn('a3',94)]+more,
+ question_n=1,questions=[dict(id='a2',n=1,text=q,replies=r,at=now-94*m,brief=brief)])
+q2=tr('Shall the tomatoes stand by the south wall this year, so that they get more sun?','Посадить помидоры в этом году у южной стены, чтобы им было больше солнца?'); r2=[tr('Yes, by the south wall','Да, у южной стены'),tr('No, where they were','Нет, где были')]
+chat(2,'garden',[t('b1','user',tr('Where do the tomatoes go?','Куда помидоры?'),41),t('b2','text',tr('I have looked at the light over the day.','Посмотрел, как падает свет в течение дня.')+'\n\n'+q2+'\n\n'+'\n'.join('- → '+x for x in r2),40),turn('b3',40)],
+ question_n=1,questions=[dict(id='b2',n=1,text=q2,replies=r2,at=now-40*m)])
+chat(3,'steno',[t('c1','user',tr('Clean up the old builds.','Убери старые сборки.'),31),t('c2','ask',tr('It deletes files outside the project','Удаляет файлы вне проекта'),30,state='held',tool='Bash',request_id='held-1',input=dict(command='rm -rf ~/builds/steno-2025*',description='Delete the builds of 2025')),turn('c3',30)])
+n=dict(kind='know',happened=tr('Mimic lives on the server you pay for by the hour. At today\'s pace the 20 dollars you put there last until Thursday.','Mimic живёт на сервере, который оплачивается по часам. При нынешнем расходе 20 долларов, которые вы туда положили, хватит до четверга.'),then=tr('Without money the server stops on Thursday, and the site with it. Nothing is lost for a month.','Без денег сервер в четверг остановится, а с ним и сайт. Данные хранятся ещё месяц.'))
+nt=tr('The money for the Mimic server runs out on Thursday','Деньги на сервер Mimic закончатся в четверг')
+chat(4,'mimic',[t('e1','user',tr('How are things?','Как дела?'),21),t('e2','text',tr('All goes on by the plan.','Всё идёт по плану.'),20.5),dict(id='e3',kind='notice',text=nt,state='important',input=n,ts=iso(now-20*m)),turn('e4',20)])
+e=lambda age,kind,text='',**k: dict(at=now-age*m,kind=kind,text=text,**k)
+who=lambda kind,**k: dict(kind=kind,**k)
+was=tr('Think of a way to water the garden without us.\n\n- it works two weeks with nobody there;\n- it costs 100 euros at most.','Придумай, как поливать сад без нас.\n\n- две недели работает, пока никого нет;\n- стоит не больше 100 евро.')
+is_=tr('Think of a way to water the garden without us.\n\n- it works two weeks with nobody there;\n- it costs 150 euros at most;\n- the lawn is not dug up.','Придумай, как поливать сад без нас.\n\n- две недели работает, пока никого нет;\n- стоит не больше 150 евро;\n- газон не перекапывать.')
+tq=tr('Shall I plan the garden for a drip hose, 80 euros, or for a sprinkler, 50?','Рассчитывать полив сада на капельный шланг за 80 евро или на разбрызгиватель за 50?')
+hose=[tr('The drip hose, 80 euros','Капельный шланг за 80 евро'),tr('The sprinkler, 50 euros','Разбрызгиватель за 50 евро')]
+need=dict(kind='decide',happened=tr('The garden has to be watered for two weeks in July while you are away. I compared five sets: a hose lies along the beds and waters each plant at the root, a sprinkler wets the paths too and takes twice the water.','Сад нужно поливать две недели в июле, пока вас нет. Сравнил пять наборов: шланг лежит вдоль грядок и поливает каждое растение у корня, а разбрызгиватель мочит и дорожки и берёт вдвое больше воды.'),need=tr('which of the two to plan for.','что из двух взять.'),then=tr('I write the list of what to buy and how to put it together. Nothing is bought.','Напишу список, что купить и как собрать. Сам ничего не покупаю.'),advice=tr('The hose.','Шланг.'))
+L=[('What happened.','Что произошло.','happened'),('What is needed from you.','Что нужно от вас.','need'),('What follows.','Что будет дальше.','then'),('My advice.','Мой совет.','advice')]
+ask='\n\n'.join('**%s** %s'%(tr(a,b),need[k]) for a,b,k in L)+'\n\n'+tq
+def task(key,**k):
+    json.dump(dict(id='T-'+key,key='hgm-'+key,auto=False,project='garden',order=1,updated=now,model='haiku',**k),open(f'{S}/state/tasks/hgm-{key}.json','w'),ensure_ascii=False)
+task('b3wait',status='needs_you',title=tr('Water the garden without us','Поливать сад без нас'),text=is_,created=now-200*m,by='chat',skipped=ask,need=need,replies=hose,
+ events=[e(200,'added','chat'),e(150,'edited',is_,was=was,by=who('chat')),e(120,'started','claude'),e(110,'step',tr('Looked at what is sold ready-made','Посмотрел, что продаётся готовым')),e(105,'step',tr('Compared five sets with their prices','Сравнил пять наборов с ценами')),e(100,'step',tr('Measured the beds by the photos','Измерил грядки по фотографиям')),
+  e(90,'answered',tr('The user has said it in the chat:\n\n> and don\'t touch the neighbour\'s tap, please\n\nSo only our tap by the kitchen.','Пользователь написал в чате:\n\n> и соседский кран не трогай, пожалуйста\n\nЗначит, только наш кран у кухни.'),by=who('chat')),
+  e(85,'said',tr('How long does the hose last?','А сколько шланг прослужит?')),e(84,'replied',tr('Five or six summers, if it is taken in for the winter.','Лет пять-шесть, если убирать на зиму.')),e(60,'asked',ask)])
+task('e6done',status='done',title=tr('A plan of the beds','План грядок'),text=tr('Draw a plan of the beds.','Нарисовать план грядок.'),created=now-500*m,done=now-90*m,result=tr('The plan is in `beds.md`: six beds.','План лежит в `beds.md`: шесть грядок.'),events=[e(500,'added',''),e(400,'started','claude'),e(90,'done',tr('The plan is in `beds.md`: six beds.','План лежит в `beds.md`: шесть грядок.'))])
+E=lambda i,n,proj,kind,q,age,**k: dict(id=i,kind=kind,need=k.pop('need','decide'),at=now-age*m,chat=ID(n),project=proj,question=q,by=dict(kind='chat',name=proj,engine='claude'),**k)
+json.dump(dict(open=[],notices=[E(f'n/{ID(4)}/e3',4,'mimic','notice',nt,20,need='know',item='e3',brief=n)],
+ history=[E(f'q/{ID(1)}/z1',1,'atlas','question',tr('Shall the map open on the whole world or on your town?','Открывать карту на всём мире или на вашем городе?'),300,item='z1',closed=now-280*m,how='answered',answer=tr('On my town','На моём городе')),
+  E(f'q/{ID(2)}/z2',2,'garden','question',tr('Shall I ask about the fence once more in the spring?','Спросить о заборе ещё раз весной?'),400,item='z2',closed=now-350*m,how='taken',why=tr('the neighbour has mended the fence','сосед сам починил забор')),
+  E(f'a/{ID(3)}/z3',3,'steno','ask',tr('May the agent run this command?','Разрешить агенту эту команду?'),500,item='z3',need='allow',command='git push --force',closed=now-490*m,how='denied')]),open(S+'/state/inbox.json','w'),ensure_ascii=False)

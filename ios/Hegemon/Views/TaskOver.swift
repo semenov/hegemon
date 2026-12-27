@@ -8,6 +8,9 @@ struct TaskOver: Identifiable {
     let chat: ChatModel
     /// nil: the project's list of tasks.
     var task: String?
+    /// A line of the inbox, or all of this chat's (EntryPage, InboxView).
+    var entry: String?
+    var questions = false
     /// The task's session first, its page a step further (a running one in the main list).
     var session = false
     /// The chat wasn't open: it's closed with the page.
@@ -24,19 +27,21 @@ struct TaskOver: Identifiable {
         self.init(chat: m, task: task, session: session, borrowed: new)
     }
 
-    /// A notification's task, over whatever is open: by UIKit, as SwiftUI presents only from a screen
+    /// What a notification is about, a task or a line of the inbox, over whatever is open: by UIKit, as SwiftUI presents only from a screen
     /// with nothing over it yet.
-    @MainActor static func show(_ store: AppStore, chat: String, task: String) {
-        if Push.shared.visibleTasks.last == task { return }
+    @MainActor static func show(_ store: AppStore, chat: String, task: String? = nil, entry: String? = nil) {
+        if let id = task ?? entry, Push.shared.visibleTasks.last == id { return }
         hideKeyboard()
         guard let top = MacFiles.topController() else { return }
         // An alert or a menu can't hold it: it goes, as it would by a tap beside it.
         if let from = top.presentingViewController, top is UIAlertController {
-            from.dismiss(animated: false) { show(store, chat: chat, task: task) }
+            from.dismiss(animated: false) { show(store, chat: chat, task: task, entry: entry) }
             return
         }
         weak var shown: UIViewController?
-        let page = UIHostingController(rootView: TaskOverPage(over: TaskOver(store, chat: chat, task: task), store: store) { e in
+        var over = TaskOver(store, chat: chat, task: task)
+        over.entry = entry
+        let page = UIHostingController(rootView: TaskOverPage(over: over, store: store) { e in
             if shown?.viewIfLoaded?.window != nil { return false }
             let alert = UIAlertController(title: tr("Couldn't do that", "Не получилось"), message: e, preferredStyle: .alert)
             alert.addAction(UIAlertAction(title: "OK", style: .cancel))
@@ -93,7 +98,16 @@ private struct TaskOverPage: View {
 
     /// The chat over all the projects has no tasks of its own: its capsule opens everybody's.
     @ViewBuilder private var screen: some View {
-        if over.chat.meta.isPlanning, over.task == nil {
+        if let e = over.entry {
+            NavigationStack { EntryPage(id: e, chat: over.chat, late: late) }
+                .tint(Theme.accent).presentationBackground(Theme.surface).presentationCornerRadius(28)
+        } else if over.questions {
+            NavigationStack {
+                InboxView(chat: over.chat.meta.isPlanning ? nil : over.chat.id)
+                    .toolbar { ToolbarItem(placement: .topBarLeading) { CloseBack() } }
+            }
+            .tint(Theme.accent).presentationBackground(Theme.ground).presentationCornerRadius(28)
+        } else if over.chat.meta.isPlanning, over.task == nil {
             NavigationStack {
                 AllTasksView()
                     .toolbar {
@@ -112,9 +126,9 @@ private struct TaskOverPage: View {
     var body: some View {
         screen
             .environment(store)
-            .onAppear { if let t = over.task { Push.shared.visibleTasks.append(t) } }
+            .onAppear { if let t = over.task ?? over.entry { Push.shared.visibleTasks.append(t) } }
             .onDisappear {
-                if let i = Push.shared.visibleTasks.lastIndex(where: { $0 == over.task }) { Push.shared.visibleTasks.remove(at: i) }
+                if let i = Push.shared.visibleTasks.lastIndex(where: { $0 == over.task ?? over.entry }) { Push.shared.visibleTasks.remove(at: i) }
                 // Closed from the task's page, the session under it had already gone off the screen.
                 if over.session, let t = over.task, let room = over.chat.todo(t)?.room { store.close(room) }
                 // Not if the chat itself has opened meanwhile (Change, a notification): it's its screen's now.

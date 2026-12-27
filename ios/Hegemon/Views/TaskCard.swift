@@ -439,12 +439,6 @@ struct ChatTaskCard: View {
     }
 }
 
-/// Where the history's dots are, for the line between them.
-private struct DotKey: PreferenceKey {
-    static let defaultValue: [Anchor<CGPoint>] = []
-    static func reduce(value: inout [Anchor<CGPoint>], nextValue: () -> [Anchor<CGPoint>]) { value += nextValue() }
-}
-
 extension LinkedTask {
     /// When it answers this one's question.
     var answers: String? {
@@ -548,64 +542,40 @@ struct LinkedTasks: View {
     }
 }
 
-/// What happened with a task, line by line.
-struct TaskHistory: View {
-    let task: Todo
-
-    private struct Line: Identifiable { let id: Int; let date: Date; let text: String; let color: Color; let dot: Color }
-
-    private var lines: [Line] {
-        let ev = task.events ?? (task.steps ?? []).map { TaskEvent(at: $0.at, kind: "step", text: $0.text) }
-        var who = "Claude" // it may have gone over to another engine
-        return ev.enumerated().map { i, e in
-            if e.kind == "started" { who = (Engine(by: e.text) ?? .claude).name }
-            // The user's own words stay as they are.
-            let words = e.kind == "answered" || e.kind == "said" ? e.text ?? "" : MD.plain(["merged", "failed", "joined", "heard", "silent"].contains(e.kind) ? ServerText.show(e.text ?? "") : e.text ?? "")
-            let there = tr("“\(e.who ?? "")”", "«\(e.who ?? "")»")
-            let (s, c): (String, Color) = switch e.kind {
-            case "added" where e.text == "script": (tr("Sent by the program \(there)", "Прислала программа \(there)"), Theme.muted) // backend/send.go
-            case "added" where e.who != nil: (tr("Asked for by a task of \(there)", "Попросила задача из \(there)"), Theme.muted)
-            case "added": (Engine(by: e.text).map { tr("Added by \($0.name)", "Добавил \($0.name)") } ?? (e.text == "hq" ? tr("From \(ChatMeta.planning)", "Из чата «\(ChatMeta.planning)»") /* byPlanning on the Mac */ : e.text == "talk" ? tr("From the conversation", "Из разговора")
-                             : e.text == "chat" ? tr("From the chat", "Из чата") : tr("You added it", "Вы добавили")), Theme.muted)
-            case "edited": (tr("The text was changed", "Текст изменён"), Theme.muted)
-            case "started": (tr("\(who) started", "\(who) начал"), Theme.muted)
-            case "asked": (tr("\(who) asked: \(words)", "\(who) спросил: \(words)"), Theme.attention)
-            case "failed": (tr("Didn't go through: \(words)", "Не получилось: \(words)"), Theme.attention)
-            case "answered", "said": (tr("You: ", "Вы: ") + [words.replacingOccurrences(of: "\n\n", with: "\n"), e.with?.words ?? ""].filter { !$0.isEmpty }.joined(separator: " · "), Theme.text)
-            case "replied": (tr("\(who): \(words)", "\(who): \(words)"), Theme.text)
-            case "silent": (tr("\(who) didn't answer: \(words)", "\(who) не ответил: \(words)"), Theme.muted)
-            case "needs": (tr("\(who) asked \(there) for a task: \(words)", "\(who) попросил \(there) о задаче: \(words)"), Theme.text)
-            case "inquired": (tr("\(who) to \(there): \(words)", "\(who) для \(there): \(words)"), Theme.text)
-            case "heard": (tr("From \(there): \(words)", "Из \(there): \(words)"), Theme.text)
-            case "passed": (tr("From the agent in \(there): \(words)", "От агента из \(there): \(words)"), Theme.text)
-            case "waits": (words.isEmpty ? tr("Waits for an answer from \(there)", "Ждёт ответа: \(there)") : tr("Waits for \(there): \(words)", "Ждёт \(there): \(words)"), Theme.muted)
-            case "line": (e.who == "hq" ? tr("Moved in line from \(ChatMeta.planning): \(words)", "Место в очереди изменил чат «\(ChatMeta.planning)»: \(words)")
-                                        : tr("The manager moved it in line: \(words)", "Менеджер изменил место в очереди: \(words)"), Theme.text) // evLine
-            case "runs": (tr("Runs by itself: \(words)", "Запущено отдельно: \(words)"), Theme.text) // evRuns
-            case "ran": (Self.ran(e.who, words, who), Theme.text) // evRan
-            case "ready": (tr("Finished, to be merged after \(words)", "Работа готова, вольётся после \(words)"), Theme.text) // evReady
-            case "agreed": (tr("You agreed to: \(words)", "Вы согласились: \(words)"), Theme.text)
-            case "merged": (words, Theme.accent)
-            case "joined": (words, Theme.muted)
-            case "done": (tr("Done", "Готово"), Theme.accent)
-            case "reopened": (tr("Taken up again", "Снова в работе"), Theme.muted)
-            case "cancelled": ([task.cancelledBy(e.who), words].filter { !$0.isEmpty }.joined(separator: ": "), Theme.muted) // evCancelled
-            case "restored": (task.restoredBy(e.who), Theme.muted)
-            case "chat": (tr("Started in the chat", "Начата в чате"), Theme.muted)
-            case "stopped" where e.who != nil: (Todo.stopped(by: e.who, words), Theme.muted) // backend/manage.go
-            case "stopped": (tr("You stopped it", "Вы остановили"), Theme.muted)
-            case "moved": ([Todo.moved(by: e.who, to: e.place, whole: true), words].filter { !$0.isEmpty }.joined(separator: ": "), Theme.muted) // evMoved
-            case "freed": (tr("The manager ended a hung process: \(words)", "Менеджер завершил зависший процесс: \(words)"), Theme.text) // evFreed
-            default: (words, Theme.text)
-            }
-            let dot = switch e.kind {
-            case "started", "reopened", "step", "ready", "merged", "done", "needs", "inquired", "replied", "runs", "ran": Theme.accent
-            case "asked", "failed": Theme.attention
-            case "added", "edited", "answered", "said", "agreed", "restored": Theme.link
-            case "heard", "passed": Theme.violet
-            default: Theme.faint
-            }
-            return Line(id: i, date: Date(timeIntervalSince1970: e.at / 1000), text: s, color: c, dot: dot)
+extension Todo {
+    /// What happened to the task, in a line of its comments (backend: evAdded and the rest).
+    func eventWords(_ e: TaskEvent, by: Author, here: String) -> String {
+        let who = by.who?.name ?? agent
+        let words = MD.plain(["merged", "failed", "joined", "heard", "silent"].contains(e.kind) ? ServerText.show(e.text ?? "") : e.text ?? "")
+        let there = tr("“\(e.who ?? "")”", "«\(e.who ?? "")»")
+        switch e.kind {
+        case "added" where e.text == "script": return tr("Sent by the program \(there)", "Прислала программа \(there)") // backend/send.go
+        case "added" where e.who != nil: return tr("Asked for by a task of \(there)", "Попросила задача из \(there)")
+        case "added":
+            if let a = Engine(by: e.text) { return tr("Added by \(a.name)", "Добавил \(a.name)") }
+            return by.kind == "user" ? tr("You added it", "Вы добавили") : tr("Added by: \(by.words(here: here))", "Добавил: \(by.words(here: here))")
+        case "started": return tr("\(who) started", "\(who) начал")
+        case "silent": return tr("\(who) didn't answer: \(words)", "\(who) не ответил: \(words)")
+        case "needs": return tr("\(who) asked \(there) for a task: \(words)", "\(who) попросил \(there) о задаче: \(words)")
+        case "inquired": return tr("\(who) to \(there): \(words)", "\(who) для \(there): \(words)")
+        case "heard": return tr("From \(there): \(words)", "Из \(there): \(words)")
+        case "waits": return words.isEmpty ? tr("Waits for an answer from \(there)", "Ждёт ответа: \(there)") : tr("Waits for \(there): \(words)", "Ждёт \(there): \(words)")
+        case "line": return e.who == "hq" ? tr("Moved in line from \(ChatMeta.planning): \(words)", "Место в очереди изменил чат «\(ChatMeta.planning)»: \(words)")
+                                          : tr("The manager moved it in line: \(words)", "Менеджер изменил место в очереди: \(words)") // evLine
+        case "runs": return tr("Runs by itself: \(words)", "Запущено отдельно: \(words)") // evRuns
+        case "ran": return Self.ran(e.who, words, who) // evRan
+        case "ready": return tr("Finished, to be merged after \(words)", "Работа готова, вольётся после \(words)") // evReady
+        case "agreed": return tr("You agreed to: \(words)", "Вы согласились: \(words)")
+        case "done": return tr("Done", "Готово")
+        case "reopened": return tr("Taken up again", "Снова в работе")
+        case "cancelled": return [cancelledBy(e.who), words].filter { !$0.isEmpty }.joined(separator: ": ") // evCancelled
+        case "restored": return restoredBy(e.who)
+        case "chat": return tr("Started in the chat", "Начата в чате")
+        case "stopped" where e.who != nil: return Todo.stopped(by: e.who, words) // backend/manage.go
+        case "stopped": return tr("You stopped it", "Вы остановили")
+        case "moved": return [Todo.moved(by: e.who, to: e.place, whole: true), words].filter { !$0.isEmpty }.joined(separator: ": ") // evMoved
+        case "freed": return tr("The manager ended a hung process: \(words)", "Менеджер завершил зависший процесс: \(words)") // evFreed
+        default: return words // merged, joined
         }
     }
 
@@ -620,71 +590,30 @@ struct TaskHistory: View {
         }
     }
 
-    var body: some View {
-        let list = lines
-        if !list.isEmpty {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 5) {
-                    Text(tr("History", "История")).font(.ui(13.5, .medium)).foregroundStyle(Theme.muted)
-                    if task.status != .running, let spent = task.work?.spent, spent > 0 {
-                        Text("· " + TaskSpan.short(spent)).font(.ui(13.5)).foregroundStyle(Theme.faint)
-                    }
-                }
-                .padding(.bottom, 9)
-                ForEach(list) { l in
-                    // The day on a line of its own: beside the time it pushed that entry's text to the right.
-                    if startsDay(l, after: l.id > 0 ? list[l.id - 1].date : nil) {
-                        Text(TimeStamp.dated(l.date)).font(.ui(12.5, .medium)).foregroundStyle(Theme.muted)
-                            .padding(.leading, 17).padding(.top, l.id == 0 ? 0 : 5).padding(.bottom, 7)
-                            .accessibilityAddTraits(.isHeader)
-                            .accessibilityIdentifier("history.day")
-                    }
-                    HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        // In the state's color, as the cards' edges: Claude's part mint, a question pink, the user's blue.
-                        Circle().fill(l.dot).frame(width: 7, height: 7)
-                            .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }
-                            .anchorPreference(key: DotKey.self, value: .center) { [$0] }
-                            .accessibilityHidden(true)
-                        // As wide as the widest time of the user's clock, so every text begins at the same place.
-                        ZStack(alignment: .leading) {
-                            ForEach(Self.widest, id: \.self) { Text($0).hidden().accessibilityHidden(true) }
-                            Text(TimeStamp.clock(l.date))
-                        }
-                        .font(.ui(12.5).monospacedDigit()).foregroundStyle(Theme.faint)
-                        .lineLimit(1).fixedSize()
-                        Folded(text: l.text, size: 14.5, color: l.color) {
-                            LinkedText(l.text, size: 14.5).foregroundStyle(l.color).fixedSize(horizontal: false, vertical: true)
-                        }
-                        .accessibilityElement(children: .contain)
-                        .accessibilityIdentifier("history.text")
-                    }
-                    .padding(.bottom, l.id == list.count - 1 ? 0 : 9)
-                }
+    /// The comments as the task itself has them: until the computer has sent its own, and with a server that has none. The same IDs (backend/comments.go).
+    var ownComments: [Comment] {
+        let ev = events ?? (steps ?? []).map { TaskEvent(at: $0.at, kind: "step", text: $0.text) }
+        var engine = ev.first { $0.kind == "started" }?.text ?? ""
+        return ev.enumerated().map { i, e in
+            if e.kind == "started" { engine = e.text ?? "" }
+            let doer = Author(kind: "agent", engine: Engine(by: engine) == nil ? "claude" : engine), manager = Author(kind: e.who == "hq" ? "hq" : "chat")
+            let (kind, by): (String, Author) = switch e.kind {
+            case "said": ("say", .user)
+            case "answered": ("say", Author(kind: "unknown"))
+            case "replied": ("say", doer)
+            case "passed": ("say", Author(kind: "project", name: e.who))
+            case "asked": ("ask", doer)
+            case "done": ("report", doer)
+            case "failed": ("failed", .app)
+            case "step": ("step", doer)
+            case "edited": ("edit", Author(kind: "unknown"))
+            case "added": ("event", e.text == "chat" ? Author(kind: "chat") : e.text == "hq" ? Author(kind: "hq") : e.text == "script" ? Author(kind: "program", name: e.who) : e.text?.isEmpty == false ? doer : .user)
+            case "moved", "line", "freed", "stopped", "cancelled", "restored": ("event", e.who == nil ? .user : manager)
+            case "started", "needs", "inquired", "waits", "runs": ("event", doer)
+            default: ("event", .app)
             }
-            .backgroundPreferenceValue(DotKey.self) { dots in
-                GeometryReader { g in
-                    // From dot to dot, not through them.
-                    Path { p in
-                        for (a, b) in zip(dots, dots.dropFirst()) where g[b].y - g[a].y > 14 && abs(g[b].x - g[a].x) < 1 {
-                            p.move(to: CGPoint(x: g[a].x, y: g[a].y + 7))
-                            p.addLine(to: CGPoint(x: g[b].x, y: g[b].y - 7))
-                        }
-                    }
-                    .stroke(Theme.line, lineWidth: 1.5)
-                }
-            }
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("task.steps")
+            return Comment(id: "\(i)-" + String(Int(e.at), radix: 36), at: e.at, by: e.by ?? by, kind: kind, text: kind == "event" ? nil : kind == "failed" ? ServerText.show(e.text ?? "") : e.text,
+                           was: e.was, with: e.with, event: kind == "event" ? e : nil)
         }
-    }
-
-    /// The first entry of a day; for today's only if there are earlier ones.
-    private func startsDay(_ l: Line, after last: Date?) -> Bool {
-        !Calendar.current.isDate(l.date, inSameDayAs: last ?? Date())
-    }
-
-    /// "00:00", or "10:00 AM" and "10:00 PM".
-    private static var widest: [String] {
-        [10, 22].compactMap { Calendar.current.date(bySettingHour: $0, minute: 0, second: 0, of: Date()).map(TimeStamp.clock) }
     }
 }

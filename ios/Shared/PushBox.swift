@@ -12,6 +12,8 @@ struct PushBox: Decodable {
     var body: String
     var chat: String?
     var task: String?
+    /// The line of the inbox it's about.
+    var entry: String?
 
     static func key(phone: Curve25519.KeyAgreement.PrivateKey, macKey: Data) -> Data? {
         guard let mac = try? Curve25519.KeyAgreement.PublicKey(rawRepresentation: macKey),

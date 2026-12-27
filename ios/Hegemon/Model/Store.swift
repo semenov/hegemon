@@ -26,6 +26,10 @@ final class AppStore {
     var allTasks: [TaskRow] = []
     /// The last thing that happened in any project; the rest is behind it (FeedView).
     var latest: FeedRow?
+    /// What waits for you, from all the projects (Inbox.swift); nil from a server that has none.
+    var inbox: InboxRows?
+    /// Answered here, and not taken off the list by the computer yet.
+    var closedHere: Set<String> = []
     /// How many were done on each day (DoneHistory), as last counted.
     var taskDays: TaskDays?
     @ObservationIgnored private var taskDaysOf: Date?
@@ -661,6 +665,7 @@ final class AppStore {
         macList = nil
         taskDays = nil
         latest = nil
+        (inbox, closedHere) = (nil, [])
         foundTasks = []
         settings = nil
         forgetLimits()
@@ -725,6 +730,7 @@ final class AppStore {
             if l.moves != moves { moves = l.moves }
             learn(dictation: l.dictation ?? true)
             if l.feed != latest { latest = l.feed }
+            show(inbox: l.inbox)
             show(folders: l.projects)
             if settingsSaving == 0, l.settings != settings { settings = l.settings }
             listLoaded = true
@@ -760,6 +766,7 @@ final class AppStore {
             if let m = r.moves, m != moves { moves = m }
             if let d = r.dictation { learn(dictation: d) }
             if let f = r.feed { withAnimation(.snappy) { latest = f } }
+            show(inbox: r.inbox)
             show(folders: r.projects)
             if settingsSaving == 0, let s = r.settings, s != settings { settings = s }
         case "snap":
@@ -950,10 +957,11 @@ final class ItemBox: Identifiable {
 final class ChatModel: Identifiable {
     let id: String
     var meta: ChatMeta
-    /// Questions answered on this device, which the Mac hasn't heard of yet; the one looked at, of several (QuestionPanel.swift).
+    /// Questions answered on this device, which the Mac hasn't heard of yet; and those that went by themselves while the chat was open (QuestionCard.swift).
     var answeredHere: Set<String> = []
-    var pickedQuestion: String?
-    @ObservationIgnored let sight = QuestionSight()
+    var gone: [String: OpenQuestion] = [:]
+    /// A line of the inbox to open over the chat, tapped in the feed.
+    var tappedEntry: String?
     /// Where the chat is scrolled, and how its place is kept while the agent works by itself (ChatHold.swift).
     @ObservationIgnored let place = ScrollGeo()
     var hold: ChatHold?
@@ -1218,7 +1226,7 @@ final class ChatModel: Identifiable {
         // A request in the same turn came after the question; a later one (a background agent's)
         // only holds the buttons back until it's answered.
         return !after[..<end].contains { $0.item.kind == "ask" }
-            && !after[end...].contains { $0.item.kind == "ask" && $0.item.state == "pending" }
+            && !after[end...].contains { $0.item.kind == "ask" && $0.item.asksNow }
     }
 
     func children(of toolID: String?) -> [ItemBox] {
@@ -1365,7 +1373,7 @@ final class ChatModel: Identifiable {
                 boxes.append(b)
             }
             guard task == nil else { return }
-            if it.kind == "ask", it.state == "pending" { Haptics.attention() }
+            if it.kind == "ask", it.asksNow { Haptics.attention() }
             if it.kind == "turn" { store?.markRead(id) } // the answer ended while it's on the screen
         }
     }
@@ -1418,10 +1426,10 @@ final class ChatModel: Identifiable {
             return
         }
         let clientID = UUID().uuidString
-        // Words of yours take the question off as well: whether they answer it, the agent sees (backend/open_question.go).
-        let question = text.trimmingCharacters(in: .whitespaces).hasPrefix("/") ? nil : answers ?? shownQuestion
+        // Words of yours right under a question may answer it: whether they do, the agent sees (backend/open_question.go).
+        let question = text.trimmingCharacters(in: .whitespaces).hasPrefix("/") ? nil : answers ?? openQuestions.first(where: isInSight)
         let re = answers.flatMap { isInSight($0) ? nil : $0.text }
-        if let question { answeredHere.insert(question.id) }
+        if let answers { answeredHere.insert(answers.id) }
         hold = nil
         withAnimation(.smooth(duration: 0.3)) { pad = ChatPad() }
         let local = Item(id: "local-" + clientID, kind: "user", text: text, state: "sending", ts: .now,
@@ -1445,7 +1453,7 @@ final class ChatModel: Identifiable {
                 if let question { body[answers == nil ? "shown" : "answers"] = question.id }
                 try await store.call("POST", "/api/chats/\(id)/messages", body: body, timeout: files.isEmpty ? 40 : 300)
             } catch {
-                if let question { answeredHere.remove(question.id) }
+                if let answers { answeredHere.remove(answers.id) }
                 if let i = index["local-" + clientID] {
                     boxes[i].item.state = "failed"
                     boxes[i].item.error = error.localizedDescription

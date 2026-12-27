@@ -383,8 +383,10 @@ struct TodayBlock: View {
                 count(tasks.count { $0.todo.status == .new }, tr("Open", "Открыты"), .new)
             }
             .padding(.bottom, 2)
-            ForEach(need.prefix(Self.most)) { line($0) }
-            if need.count > Self.most {
+            // They stand in the inbox, over this.
+            let lines = store.inbox == nil ? need : []
+            ForEach(lines.prefix(Self.most)) { line($0) }
+            if lines.count > Self.most {
                 Button { all(.needsYou) } label: {
                     Text(tr("\(need.count - Self.most) more", "и ещё \(need.count - Self.most)")).font(.ui(13 * ChatRow.k)).foregroundStyle(Theme.muted)
                         .padding(.horizontal, 16).padding(.vertical, 6).contentShape(Rectangle())

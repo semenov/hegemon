@@ -23,8 +23,14 @@ struct ItemRow: View {
             let split = QuickReplies.split(box.visibleText)
             let streaming = box.item.state == "streaming" || box.revealing
             let settled = box.item.settled != nil
-            let live = chat.meta.holds != true && chat.repliesLive(box) // else the buttons are over the field (QuestionPanel)
-            if box.item.parent == nil, split.found, !chat.isLastWord(box), !chat.openQuestions.contains(where: { $0.id == box.id }) { // one still to answer looks as it did
+            let live = chat.meta.holds != true && chat.repliesLive(box)
+            if box.item.parent == nil, split.found, let stand = stand(split, streaming, settled) {
+                let q = QuickReplies.question(split.text)
+                VStack(alignment: .leading, spacing: 14) {
+                    if let rest = q?.rest ?? (q == nil ? split.text : nil), !rest.isEmpty { prose(rest, streaming: streaming) }
+                    QuestionCard(id: box.id, question: q?.question ?? tr("Your answer?", "Что ответить?"), replies: split.replies, stand: stand, chat: chat)
+                }
+            } else if box.item.parent == nil, split.found, !chat.isLastWord(box) || chat.meta.holds == true {
                 prose(split.text, streaming: streaming)
             } else if box.item.parent == nil, split.found, let q = QuickReplies.question(split.text) {
                 VStack(alignment: .leading, spacing: 14) {
@@ -32,15 +38,13 @@ struct ItemRow: View {
                     QuestionBlock(question: q.question, replies: live || settled ? split.replies : [], settled: settled) { [chat] in
                         chat.send($0, images: [])
                     }
-                    .question(box.id, chat)
                 }
-            } else if box.item.parent == nil, split.found, live || chat.meta.holds == true || settled && chat.isLastWord(box), !split.replies.isEmpty {
+            } else if box.item.parent == nil, split.found, live || settled && chat.isLastWord(box), !split.replies.isEmpty {
                 // Replies after an answer that doesn't end with its question: the buttons alone.
                 VStack(alignment: .leading, spacing: 14) {
                     prose(split.text, streaming: streaming)
                     if live || settled { QuickReplies(replies: split.replies, settled: settled) { [chat] in chat.send($0, images: []) } }
                 }
-                .question(box.id, chat, last: true)
             } else {
                 prose(streaming ? QuickReplies.withoutBareBullet(box.visibleText) : box.visibleText, streaming: streaming)
             }
@@ -48,7 +52,8 @@ struct ItemRow: View {
             ThinkingRow(run: chat.thinkingRun(box))
         case "tool": ToolCard(box: box, chat: chat)
             .environment(\.openMacFile) { [id = box.item.id, chat] src in MacFiles.open(chat: chat, item: id, src: src) }
-        case "ask": AskCard(item: box.item, chat: chat)
+        case "ask": AskCard(item: box.item, chat: chat, discusses: true)
+        case "notice" where box.item.state == "important": ImportantCard(item: box.item, chat: chat)
         case "notice": NoticeRow(item: box.item)
         case "compact" where box.item.auto == true: AutoCompactRow(item: box.item, agent: chat.meta.agent)
         case "compact": CompactCard(item: box.item, agent: chat.meta.agent)
@@ -65,6 +70,17 @@ struct ItemRow: View {
             }
         default: EmptyView()
         }
+    }
+
+    /// How a question that the computer keeps stands; nil: it's past, and is ordinary text, or the computer keeps none.
+    private func stand(_ split: (text: String, replies: [String], found: Bool), _ streaming: Bool, _ settled: Bool) -> QuestionCard.Stand? {
+        guard chat.meta.holds == true, !aside, chat.task == nil else { return nil }
+        let last = chat.isLastWord(box)
+        if settled { return last ? .settled : nil }
+        if !streaming, let q = chat.openQuestions.first(where: { $0.id == box.id }) { return .open(q) }
+        if chat.answeredHere.contains(box.id) { return nil }
+        if chat.gone[box.id] != nil { return .gone }
+        return last && (streaming || chat.state.works) ? .coming : nil
     }
 
     /// "Discuss separately" in the menu of the message's text.
@@ -99,9 +115,13 @@ struct UserBubble: View {
             Spacer(minLength: 48)
             VStack(alignment: .trailing, spacing: 6) {
                 if let from = item.from, chat.task == nil || from != "Tasks" { // the app's own words in a task's conversation say nothing new
-                    Label(ServerText.show(from), systemImage: "arrow.turn.down.right")
-                        .font(.ui(12.5, .medium)).foregroundStyle(Theme.violet)
-                        .accessibilityIdentifier("message.from")
+                    if let by = item.by {
+                        AuthorLine(by: by, here: chat.meta.name)
+                    } else {
+                        Label(ServerText.show(from), systemImage: "arrow.turn.down.right")
+                            .font(.ui(12.5, .medium)).foregroundStyle(Theme.violet)
+                            .accessibilityIdentifier("message.from")
+                    }
                 }
                 if let re = item.re { // what it answers is no longer right above it
                     Text(MD.inline(re, codeSize: 12.5))

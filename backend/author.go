@@ -21,7 +21,8 @@ type Author struct {
 const (
 	auUser    = "user"
 	auAgent   = "agent"   // the one that does the task
-	auChat    = "chat"    // the project's chat, its manager; a topic's agent
+	auChat    = "chat"    // the project's chat, its manager
+	auTopic   = "topic"   // a topic's agent
 	auHQ      = "hq"      // the chat over all the projects
 	auTask    = "task"    // another task
 	auProject = "project" // another project's chat
@@ -43,6 +44,8 @@ func (c *Chat) chatAuthor() Author {
 	switch {
 	case c.isPlanning():
 		a.Kind, a.Name = auHQ, ""
+	case c.isTopic():
+		a.Kind, a.Name = auTopic, ""
 	case c.isRoom():
 		a = agentAuthor(c.meta.Engine)
 	}
