@@ -22,8 +22,8 @@ import (
 // How many go at once is Auto.AtOnce. That takes git in the project's own folder; without it the project's tasks go one at a time, in
 // the folder itself, whatever lies deeper in it (oneByOne). Chosen so, not left for later: no other layouts, no setting.
 //
-// The copies stay and are used in turn, so what a build leaves in them is there for the next task; one that nobody
-// has needed for long is removed (dropOldCopies). Finished, a task asks for its turn to merge (one at a time), brings its branch
+// The copies stay and are used in turn, so what a build leaves in them is there for the next task, for some hours (builds.go); one
+// that nobody has needed for long is removed (dropOldCopies). Finished, a task asks for its turn to merge (one at a time), brings its branch
 // up to date with main in its own copy, checks it there, and only then main moves, forward to what was
 // checked (land): so main works at every moment, whatever is stopped or cut off on the way. It keeps the turn
 // until it reports: what it installs or deploys is main, and nobody replaces it meanwhile.
@@ -472,6 +472,29 @@ func touchCopy(dir string) {
 	}
 }
 
+// copiesInUse is the project's copies that a task or a session of its is in; false if there's nothing to look at. Caller holds
+// c.autoMu, so no task gets one meanwhile, and not c.mu.
+func (c *Chat) copiesInUse() (main string, used []int, ok bool) {
+	c.mu.Lock()
+	if !c.ofProject() || c.isPlanning() || c.deleted {
+		c.mu.Unlock()
+		return "", nil, false
+	}
+	main, used = c.mainDir(), c.usedCopies("")
+	c.mu.Unlock()
+	if len(copyNumbers(main)) == 0 || look(main, time.Second).State != lookThere {
+		return "", nil, false
+	}
+	for _, r := range openRooms() { // a session may still be there, with something in the background
+		r.mu.Lock()
+		if r.meta.Of == c.meta.ID && (r.busy() || len(r.state.Background) > 0) {
+			used = append(used, r.meta.Copy)
+		}
+		r.mu.Unlock()
+	}
+	return main, used, true
+}
+
 // dropOldCopies removes the project's copies that no task has worked in for a week. What isn't committed there goes to the
 // branch of the task it's of, as always, and local settings changed there are kept aside. No lock held.
 func (c *Chat) dropOldCopies(now time.Time) {
@@ -481,23 +504,13 @@ func (c *Chat) dropOldCopies(now time.Time) {
 	defer serving.RUnlock()
 	c.autoMu.Lock() // no task gets one meanwhile
 	defer c.autoMu.Unlock()
+	main, used, ok := c.copiesInUse()
+	if !ok {
+		return
+	}
 	c.mu.Lock()
-	if !c.ofProject() || c.isPlanning() || c.deleted {
-		c.mu.Unlock()
-		return
-	}
-	main, used, most := c.mainDir(), c.usedCopies(""), c.atOnce()
+	most := c.atOnce()
 	c.mu.Unlock()
-	if len(copyNumbers(main)) == 0 || look(main, time.Second).State != lookThere {
-		return
-	}
-	for _, r := range openRooms() { // a session may still be there, with something in the background
-		r.mu.Lock()
-		if r.meta.Of == c.meta.ID && (r.busy() || len(r.state.Background) > 0) {
-			used = append(used, r.meta.Copy)
-		}
-		r.mu.Unlock()
-	}
 	all := copiesOf(main)
 	for at, n := range all {
 		idle := copyIdle
@@ -576,10 +589,16 @@ func put(src, dst string) error {
 	return copyFile(src, dst, st)
 }
 
-// copiesLoop looks for them once an hour.
+// copiesLoop looks for them once an hour, and for what builds left in the others more often (builds.go).
 func copiesLoop() {
-	for {
-		time.Sleep(time.Hour)
+	for n := 1; ; n++ {
+		time.Sleep(buildsLook)
+		for _, c := range allChats() {
+			c.dropBuilds(time.Now())
+		}
+		if n%int(time.Hour/buildsLook) != 0 {
+			continue
+		}
 		for _, c := range allChats() {
 			c.dropOldCopies(time.Now())
 		}

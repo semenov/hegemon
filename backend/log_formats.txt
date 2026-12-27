@@ -130,11 +130,14 @@ codex: started (pid %d)
 codex: stopping a subagent: %v
 copied for %s: %d files
 copies of %s: %v
+copies: builds stay, the running programs can't be seen: %v
 copy %s made
 copy %s removed: not needed for %v
 copy %s: %s is there already
 copy %s: %s: %v
 copy %s: %v
+copy %s: a build stays: %s
+copy %s: builds removed, %d MB, not used for %v: %s
 copy %s: unfinished work committed to %s
 copying: %v
 describe %s: %s
