@@ -37,6 +37,7 @@ changing anything in it**, and search `docs/` when something looks odd: it may b
 - `docs/topics.md`: topics, the chats outside the projects: the switch on the main screen, "Discuss separately", passing on to a project, becoming one, old ones, what their agent is told.
 - `docs/places.md`: projects from other folders, only by `hegemon add` in a terminal (the app connects none): how it's kept, folders macOS guards. A project's path is `dirOf(name)`, not `~/Dev` + name.
 - `docs/tasks-plan.md`: where tasks are going (agreed Dec 23), in four steps, and which are done.
+- `docs/workshop.md`: an idea, not built (Dec 27): a private project around clean repositories (work, public ones) in `repos/`, tasks over several of them, pull requests.
 - `docs/friends-plan.md`: Hegemon for the user's friends (Dec 24): what's decided, the sign-in by email and code, what in the code is still tied to one person or the Mac, Linux, the steps, what the user has to decide.
 - `docs/linux.md`: the server on Linux: putting it on a machine, the systemd service, the Trash, pictures, bubblewrap, signing the agents in without a browser, trying it in a virtual machine.
 - `docs/release.md`: the one command that installs the server on others' computers, its JSON for the app, updates by itself, taking a bad version back, removing, making a release (only with the user's yes), Apple's signature.
