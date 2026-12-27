@@ -224,9 +224,9 @@ struct TaskMeta: View {
     }
 
     private var badge: some View {
-        let color = gone == nil ? task.status.color : Theme.muted
+        let color = gone == nil ? task.stage.color : Theme.muted
         return HStack(spacing: 4) {
-            if gone == nil { Image(systemName: task.isParked || task.toMerge || task.waitsForRun ? "hourglass" : task.status.icon).font(.ui(10.5, .semibold)).accessibilityHidden(true) }
+            if gone == nil { Image(systemName: task.stage.icon).font(.ui(10.5, .semibold)).accessibilityHidden(true) }
             Text(gone ?? task.stateName(later: later)).font(.ui(12.5, .semibold)).accessibilityIdentifier("task.state")
         }
         .foregroundStyle(color)
@@ -308,12 +308,16 @@ private struct CopiedKey: View {
     }
 }
 
-extension Todo.Status {
+extension Todo.Stage {
+    /// The section of those begun that wait. Not "Paused": that's what tasks are near their agent's limit.
+    static var waitingName: String { tr("Waiting", "В ожидании") }
+
     /// One color for a state everywhere: the badge, the card, its section's title, the count in Today.
     var color: Color {
         switch self {
         case .needsYou: Theme.attention
         case .running, .done: Theme.accent
+        case .waiting: Theme.violet
         case .new: Theme.link
         case .cancelled: Theme.muted
         }
@@ -324,6 +328,7 @@ extension Todo.Status {
         case .needsYou: "exclamationmark.circle.fill"
         case .running: "circle.dotted.circle"
         case .done: "checkmark"
+        case .waiting: "hourglass"
         case .new: "circle"
         case .cancelled: "xmark"
         }
@@ -399,7 +404,7 @@ extension Todo {
     static var readOnlyName: String { tr("Changes no files", "Не меняет файлы") }
 
     /// The card's edge.
-    var edge: Color { status == .done || status == .cancelled ? status.color.opacity(0.4) : status.color }
+    var edge: Color { status == .done || status == .cancelled ? stage.color.opacity(0.4) : stage.color }
 
     /// Being done, and paused by the app with a little of its agent's limit left: till when, "15:05" or "28 Dec, 15:05".
     var pausedTill: String? {
@@ -408,16 +413,21 @@ extension Todo {
         return (Calendar.current.isDateInToday(d) ? "" : Language.shared.dates("dMMM").string(from: d) + ", ") + TimeStamp.clock(d)
     }
 
+    /// It has handed a long command over and waits for its end. Said by what happens: "Waits for a run" told nothing to who doesn't know
+    /// how it works (the user, Dec 27).
+    static var longRunning: String { tr("Long process running", "Идёт долгий процесс") }
+
     /// Its state in words, the same on the badge and in its session's header. `later`: a limit is waited out.
     func stateName(later: Bool = false) -> String {
-        if waitsForRun, status == .new || status == .running { return tr("Waits for a run", "Ждёт проверку") }
+        if waitsForRun, status == .new || status == .running { return Self.longRunning }
         return switch status {
         case .needsYou: failed == true ? tr("Didn't go through", "Не получилось") : tr("Needs you", "Ждёт вас")
         case .running: starting == true ? tr("Starting", "Запускается") : later ? pausedTill.map { tr("Paused till \($0)", "Пауза до \($0)") } ?? tr("Goes on later", "Продолжится позже")
             : merge == "waits" ? tr("Waits to merge", "Ждёт слияния") : merge == "now" ? tr("Merging", "Сливается") : tr("In progress", "В работе")
         case .done: tr("Done", "Готово")
         case .cancelled: tr("Cancelled", "Отменена")
-        case .new: toMerge ? tr("Waits to merge", "Ждёт слияния") : isParked ? tr("Waits", "Ждёт") : goesOn ? tr("In line", "В очереди") : tr("Open", "Открыта")
+        case .new: toMerge ? tr("Waits to merge", "Ждёт слияния") : isParked ? tr("Waits", "Ждёт") : goesOn ? tr("In line", "В очереди")
+            : sent != true ? tr("Open", "Открыта") : waits != nil ? tr("Waits", "Ждёт") : tr("Stopped", "Остановлена")
         }
     }
 }

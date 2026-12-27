@@ -4,7 +4,7 @@ enum Route: Hashable {
     case chat(String)
     case draft(String) // a project, before the first message
     case topic(Aside?) // a new topic before its first message, begun from a message or from nothing
-    case tasks(Todo.Status?) // all projects' (AllTasksView), from that section on
+    case tasks(Todo.Stage?) // all projects' (AllTasksView), from that section on
     case history // the finished ones (DoneHistory)
     case feed // what happened (FeedView)
     case inbox // what waits for you, from all projects (InboxView)
@@ -1038,7 +1038,7 @@ private struct RunningLine: View {
 
     var body: some View {
         HStack(spacing: 9) {
-            Image(systemName: tasks[0].status.icon).font(.ui(12.5 * ChatRow.k, .semibold)).foregroundStyle(tasks[0].status.color)
+            Image(systemName: tasks[0].stage.icon).font(.ui(12.5 * ChatRow.k, .semibold)).foregroundStyle(tasks[0].stage.color)
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(tasks) { t in
                     LinkedText(t.name, size: 14.5 * ChatRow.k, links: false).foregroundStyle(Theme.text).lineLimit(1)

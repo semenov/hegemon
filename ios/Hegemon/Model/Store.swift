@@ -1617,10 +1617,14 @@ final class ChatModel: Identifiable {
         }
     }
 
-    /// Moves tasks at once here, then on the Mac. The indices are of the new ones.
-    func moveTodos(from: IndexSet, to: Int) async -> String? {
-        var next = todos.filter { $0.status == .new }
-        next.move(fromOffsets: from, toOffset: to)
+    /// Moves tasks at once here, then on the Mac. The indices are in that section; the Mac has one queue for all, so those of
+    /// the other sections stay at their places in it.
+    func moveTodos(_ stage: Todo.Stage, from: IndexSet, to: Int) async -> String? {
+        let queue = todos.filter { $0.status == .new }
+        var moved = queue.filter { $0.stage == stage }
+        moved.move(fromOffsets: from, toOffset: to)
+        var rest = moved.makeIterator()
+        let next = queue.map { $0.stage == stage ? rest.next() ?? $0 : $0 }
         todos = todos.filter { $0.status == .running } + next + todos.filter { $0.status == .needsYou }
         return await todoCall("POST", "ordertodos", ["ids": todos.map(\.id)])
     }

@@ -76,9 +76,9 @@ extension Todo {
 
     /// What the agent's place holds.
     var placeName: String {
-        if waitsForRun { return tr("Waits for a run", "Ждёт проверку") }
+        if waitsForRun { return Self.longRunning }
         switch status {
-        case .new: return toMerge ? tr("Finished", "Работа готова") : asker != nil ? tr("It's asked", "Её спрашивают") : relay != nil && isParked ? tr("Waits for an answer", "Ждёт ответа") : isParked ? tr("Waits for others", "Ждёт других") : answered || goesOn ? tr("Goes on", "Продолжится") : tr("Not started yet", "Ещё не начата")
+        case .new: return toMerge ? tr("Finished", "Работа готова") : asker != nil ? tr("It's asked", "Её спрашивают") : relay != nil && isParked ? tr("Waits for an answer", "Ждёт ответа") : isParked ? tr("Waits for others", "Ждёт других") : answered || goesOn ? tr("Goes on", "Продолжится") : sent == true && waits == nil ? tr("Stopped", "Остановлена") : tr("Not started yet", "Ещё не начата")
         case .running: return tr("How it's going", "Как идёт")
         case .needsYou: return failed == true ? tr("What went wrong", "Что пошло не так") : tr("Question", "Вопрос")
         case .done: return tr("Result", "Результат")
@@ -108,7 +108,7 @@ struct PlaceHeading: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text(name ?? task.placeName).font(.ui(17, .semibold)).foregroundStyle(task.status.color)
+            Text(name ?? task.placeName).font(.ui(17, .semibold)).foregroundStyle(task.stage.color)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("task.place")
             if task.status != .cancelled, !task.waitsForRun, task.hasWords || task.status == .running {

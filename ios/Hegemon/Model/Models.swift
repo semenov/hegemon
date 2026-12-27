@@ -489,6 +489,20 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
         done != nil ? (cancelled == true ? .cancelled : .done) : skipped != nil ? .needsYou : running == true || starting == true ? .running : .new
     }
 
+    /// Where it stands in the lists and what it's counted as: `status`, but what was begun and waits (for a long process, for others, for
+    /// its turn) isn't among those not begun yet (the user, Dec 27: "why does it fall into Open").
+    enum Stage { case needsYou, running, waiting, new, done, cancelled }
+    var stage: Stage {
+        switch status {
+        case .needsYou: .needsYou
+        case .done: .done
+        case .cancelled: .cancelled
+        case .new: sent == true || isParked || toMerge ? .waiting : .new
+        // It keeps its place. One done with others in a session stays with them, on their card.
+        case .running: (waitsForRun || merge == "waits") && with?.isEmpty != false ? .waiting : .running
+        }
+    }
+
     var date: Date? { created.map { Date(timeIntervalSince1970: $0 / 1000) } }
 
     /// How many pictures, files and secrets it has.

@@ -38,6 +38,50 @@ final class LongRuns: XCTestCase {
         Tasks.shot(app, "long-history")
     }
 
+    /// What was begun and waits has a section of its own, in the project's list, on the screen of all tasks and in the counts;
+    /// in Open are only those not begun, and dragged there they keep to it (hgm-9tcqy7).
+    func testSections() {
+        let ru = ProcessInfo.processInfo.environment["TOWER_RU"] != nil, name = ru ? "ru-" : ""
+        let waiting = ru ? "В ожидании" : "Waiting", new = ru ? "Открыты" : "Open"
+        app.launchArguments = ru ? ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU"] : []
+        app.launch()
+        Tasks.allowNotifications(app)
+        let count = app.buttons["today." + waiting]
+        XCTAssertTrue(count.waitForExistence(timeout: 20), "no count of the waiting ones")
+        sleep(2)
+        Tasks.shot(app, name + "sections-today")
+        let n = count.label
+        count.tap()
+        let title = any("all.section." + waiting)
+        XCTAssertTrue(title.waitForExistence(timeout: 10))
+        XCTAssertEqual(title.label.filter(\.isNumber), n.filter(\.isNumber))
+        sleep(1)
+        Tasks.shot(app, name + "sections-all")
+        app.terminate()
+
+        open("a1")
+        let wait = any("tasks.section." + waiting), begun = any("tasks.section." + new)
+        XCTAssertTrue(wait.waitForExistence(timeout: 15))
+        XCTAssertLessThan(wait.frame.minY, any("task.longNote").frame.minY)
+        sleep(1)
+        Tasks.shot(app, name + "sections-list")
+        app.swipeUp()
+        sleep(1)
+        XCTAssertTrue(begun.waitForExistence(timeout: 5))
+        Tasks.shot(app, name + "sections-list-end")
+        let note = any("task.longNote")
+        XCTAssertTrue(!note.exists || note.frame.minY < begun.frame.minY, "the long process is among the open ones")
+        func y(_ words: String) -> CGFloat { app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch.frame.midY }
+        let first = "Добавить график", second = "Проверить модель на", was = y(first) < y(second)
+        let from = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", was ? second : first)).firstMatch
+        let to = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", was ? first : second)).firstMatch
+        from.press(forDuration: 1, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.5)
+        sleep(3) // the Mac's own order is back
+        XCTAssertNotEqual(y(first) < y(second), was, "not moved")
+        XCTAssertGreaterThan(min(y(first), y(second)), begun.frame.minY)
+        Tasks.shot(app, name + "sections-moved")
+    }
+
     /// The project's own folder: it keeps its place and says why.
     func testFolder() {
         open("b1")

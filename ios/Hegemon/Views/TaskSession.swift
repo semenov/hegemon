@@ -54,7 +54,7 @@ struct TogetherTasks: View {
         let t = (chat.todos + chat.doneTodos).first { $0.key == key }
         return Button { links?.tapped = key } label: {
             HStack(spacing: 10) {
-                Image(systemName: t?.status.icon ?? "circle").font(.ui(12.5, .semibold)).foregroundStyle(t?.status.color ?? Theme.faint)
+                Image(systemName: t?.stage.icon ?? "circle").font(.ui(12.5, .semibold)).foregroundStyle(t?.stage.color ?? Theme.faint)
                     .frame(width: 18)
                     .accessibilityLabel(t?.stateName() ?? "") // the title needs the room
                 if let t {
@@ -219,7 +219,7 @@ struct TaskSessionView: View {
             Text(todo?.name ?? tr("Session", "Сессия")).font(.ui(15, .semibold)).foregroundStyle(Theme.text)
             HStack(spacing: 4) {
                 if let t = todo {
-                    Image(systemName: t.status.icon).font(.ui(9, .semibold)).accessibilityHidden(true)
+                    Image(systemName: t.stage.icon).font(.ui(9, .semibold)).accessibilityHidden(true)
                     Text(t.stateName(later: t.isLater(chat.meta.auto))).font(.ui(11, .medium))
                     if chat.together(t) > 1 {
                         Text(tr("+\(chat.together(t) - 1) more", "+ ещё \(chat.together(t) - 1)")).font(.ui(11)).foregroundStyle(Theme.muted)
@@ -233,7 +233,7 @@ struct TaskSessionView: View {
                     Text(tr("Session", "Сессия")).font(.ui(11)).foregroundStyle(Theme.muted)
                 }
             }
-            .foregroundStyle(todo?.status.color ?? Theme.muted)
+            .foregroundStyle(todo?.stage.color ?? Theme.muted)
         }
         .lineLimit(1)
         .padding(.horizontal, 16)

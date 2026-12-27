@@ -231,7 +231,7 @@ struct LongRuns: View {
         case "folder": tr("It uses the project's own folder, so other tasks that change files wait too.", "Она работает прямо в папке проекта, поэтому другие задачи, которые меняют файлы, тоже ждут.")
         case "copies": tr("Too many copies of the project are kept by waiting tasks, so the next one waits too.", "Копий проекта у ждущих задач уже много, поэтому следующая тоже ждёт.")
         case "disk": tr("The disk is nearly full, so there's no copy of the project for the next task, and it waits too.", "На диске почти нет места на ещё одну копию проекта, поэтому следующая задача тоже ждёт.")
-        default: tr("Other tasks go on meanwhile. This one goes on by itself when the run ends.", "Другие задачи тем временем идут. Эта продолжится сама, когда проверка закончится.")
+        default: tr("\(task.agent) has started a long process and waits for its end, then goes on with the task by itself. Other tasks go on meanwhile.", "\(task.agent) ждёт, когда закончится долгий процесс, и потом сам продолжит задачу. Другие задачи тем временем идут.")
         }
     }
 }

@@ -8,7 +8,7 @@ import SwiftUI
 struct AllTasksView: View {
     @Environment(AppStore.self) private var store
     /// The section to begin at.
-    var from: Todo.Status?
+    var from: Todo.Stage?
     @State private var over: TaskOver?
     @State private var history = false
     @State private var query = ""
@@ -27,7 +27,7 @@ struct AllTasksView: View {
         over = TaskOver(store, chat: chat, task: task)
     }
 
-    private func of(_ s: Todo.Status) -> [TaskRow] { store.allTasks.filter { $0.todo.status == s } }
+    private func of(_ s: Todo.Stage) -> [TaskRow] { store.allTasks.filter { $0.todo.stage == s } }
 
     /// The open ones by project, each in its own order.
     private var projects: [(chat: String, name: String, tasks: [TaskRow])] {
@@ -77,6 +77,16 @@ struct AllTasksView: View {
         over?.chat.rows[r.todo.id] = r.todo
     }
 
+    /// Why none of them starts just now.
+    @ViewBuilder private var holding: some View {
+        if let held {
+            Text(held.words).font(.ui(13)).foregroundStyle(Theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.leading, 4)
+                .accessibilityIdentifier("all.held")
+        }
+    }
+
     private var now: some View {
         let done = of(.done)
         return ScrollViewReader { scroll in
@@ -85,19 +95,16 @@ struct AllTasksView: View {
                 section(tr("Needs you", "Ждёт вас"), .needsYou, of(.needsYou))
                 let works = Todo.works(of(.running), \.todo)
                 if !works.isEmpty {
-                    title(tr("In progress", "В работе"), .running, works.count).id(Todo.Status.running)
+                    title(tr("In progress", "В работе"), .running, works.count).id(Todo.Stage.running)
                     ForEach(works, id: \.[0].id) { w in
                         if w.count == 1 { card(w[0], project: true) } else { shared(w) }
                     }
                 }
+                section(Todo.Stage.waitingName, .waiting, of(.waiting))
+                if of(.new).isEmpty, !of(.waiting).isEmpty { holding }
                 if !of(.new).isEmpty {
-                    title(tr("Open", "Открыты"), .new, of(.new).count).id(Todo.Status.new)
-                    if let held {
-                        Text(held.words).font(.ui(13)).foregroundStyle(Theme.muted)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.leading, 4)
-                            .accessibilityIdentifier("all.held")
-                    }
+                    title(tr("Open", "Открыты"), .new, of(.new).count).id(Todo.Stage.new)
+                    holding
                     ForEach(projects, id: \.chat) { p in
                         if store.among(p.name) != nil { Button { open(p.chat) } label: {
                             HStack(spacing: 5) {
@@ -125,7 +132,7 @@ struct AllTasksView: View {
                         .task(id: DaysAsked(ctx.date, store)) { await store.refreshTaskDays(for: TaskRow.dayStart(ctx.date)) }
                     }
                     .padding(.top, 12)
-                    .id(Todo.Status.done)
+                    .id(Todo.Stage.done)
                 }
                 TimelineView(.everyMinute) { ctx in
                     let off = of(.cancelled).filter { $0.today(at: ctx.date) }
@@ -152,7 +159,7 @@ struct AllTasksView: View {
         }
     }
 
-    @ViewBuilder private func section(_ name: String, _ s: Todo.Status, _ list: [TaskRow]) -> some View {
+    @ViewBuilder private func section(_ name: String, _ s: Todo.Stage, _ list: [TaskRow]) -> some View {
         if !list.isEmpty {
             title(name, s, list.count).id(s)
             ForEach(list) { card($0, project: true) }
@@ -198,7 +205,7 @@ struct AllTasksView: View {
         .accessibilityIdentifier("all.earlier")
     }
 
-    private func title(_ name: String, _ s: Todo.Status, _ n: Int) -> some View {
+    private func title(_ name: String, _ s: Todo.Stage, _ n: Int) -> some View {
         Text("\(name) · \(n)").font(.ui(13.5, .medium).monospacedDigit())
             .foregroundStyle(s.color)
             .padding(.leading, 4).padding(.top, 12)
@@ -261,6 +268,7 @@ private struct TasksFound: View {
                     Color.clear.frame(height: 0).id("top")
                     section(tr("Needs you", "Ждёт вас"), .needsYou, going)
                     section(tr("In progress", "В работе"), .running, going)
+                    section(Todo.Stage.waitingName, .waiting, going)
                     section(tr("Open", "Открыты"), .new, going)
                     if !list.rows.isEmpty {
                         // The days count the done ones alone.
@@ -289,15 +297,15 @@ private struct TasksFound: View {
         }
     }
 
-    @ViewBuilder private func section(_ name: String, _ s: Todo.Status, _ all: [Hit]) -> some View {
-        let some = all.filter { $0.row.todo.status == s }
+    @ViewBuilder private func section(_ name: String, _ s: Todo.Stage, _ all: [Hit]) -> some View {
+        let some = all.filter { $0.row.todo.stage == s }
         if !some.isEmpty {
             title(name, s, some.count)
             ForEach(some) { card($0) }
         }
     }
 
-    private func title(_ name: String, _ s: Todo.Status, _ n: Int) -> some View {
+    private func title(_ name: String, _ s: Todo.Stage, _ n: Int) -> some View {
         Text("\(name) · \(n)").font(.ui(13.5, .medium).monospacedDigit()).foregroundStyle(s.color)
             .padding(.leading, 4).padding(.top, 12)
             .accessibilityIdentifier("found.section.\(name)")
@@ -352,7 +360,7 @@ extension TaskRow {
 struct TodayBlock: View {
     @Environment(AppStore.self) private var store
     let tasks: [TaskRow]
-    let all: (Todo.Status?) -> Void
+    let all: (Todo.Stage?) -> Void
     let history: () -> Void
     let feed: () -> Void
     let task: (TaskRow) -> Void
@@ -379,8 +387,10 @@ struct TodayBlock: View {
             .accessibilityIdentifier("today.all")
             HStack(alignment: .top, spacing: 0) {
                 count(need.count, tr("Needs you", "Ждёт вас"), .needsYou)
-                count(Todo.works(tasks.filter { $0.todo.status == .running }, \.todo).count, tr("In progress", "В работе"), .running)
-                count(tasks.count { $0.todo.status == .new }, tr("Open", "Открыты"), .new)
+                count(Todo.works(tasks.filter { $0.todo.stage == .running }, \.todo).count, tr("In progress", "В работе"), .running)
+                let waiting = tasks.count { $0.todo.stage == .waiting }
+                if waiting > 0 { count(waiting, Todo.Stage.waitingName, .waiting) }
+                count(tasks.count { $0.todo.stage == .new }, tr("Open", "Открыты"), .new)
             }
             .padding(.bottom, 2)
             // They stand in the inbox, over this.
@@ -431,7 +441,7 @@ struct TodayBlock: View {
         .accessibilityIdentifier("today.Done")
     }
 
-    private func count(_ n: Int, _ name: String, _ s: Todo.Status) -> some View {
+    private func count(_ n: Int, _ name: String, _ s: Todo.Stage) -> some View {
         Button { Haptics.tap(); all(s) } label: {
             VStack(spacing: 1) { // in the middle
                 Text("\(n)").font(.ui(22 * ChatRow.k, .semibold).monospacedDigit()).foregroundStyle(n == 0 ? Theme.faint : s.color)

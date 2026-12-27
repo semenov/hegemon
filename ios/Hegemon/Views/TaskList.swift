@@ -215,7 +215,7 @@ struct TaskList: View {
                 .plainRow()
             }
             section(tr("Needs you", "Ждёт вас"), .needsYou)
-            let works = Todo.works(chat.todos.filter { $0.status == .running }, \.self)
+            let works = Todo.works(chat.todos.filter { $0.stage == .running }, \.self)
             if !works.isEmpty {
                 title(tr("In progress", "В работе"), .running, works.count).plainRow()
                 ForEach(works, id: \.[0].id) { w in
@@ -225,12 +225,8 @@ struct TaskList: View {
                     }
                 }
             }
-            let next = chat.todos.filter { $0.status == .new }
-            if !next.isEmpty {
-                title(tr("Open", "Открыты"), .new, next.count).plainRow()
-                ForEach(next) { item($0) }
-                    .onMove { from, to in run { await chat.moveTodos(from: from, to: to) } }
-            }
+            queue(Todo.Stage.waitingName, .waiting)
+            queue(tr("Open", "Открыты"), .new)
             finished(tr("Done", "Готово"), .done)
             finished(tr("Cancelled", "Отменены"), .cancelled)
         }
@@ -272,23 +268,35 @@ struct TaskList: View {
         }
     }
 
-    @ViewBuilder private func section(_ name: String, _ status: Todo.Status) -> some View {
-        let list = chat.todos.filter { $0.status == status }
+    /// Those the user can put in another order, each section within itself.
+    @ViewBuilder private func queue(_ name: String, _ stage: Todo.Stage) -> some View {
+        let list = chat.todos.filter { $0.stage == stage }
+        if !list.isEmpty {
+            title(name, stage, list.count).plainRow()
+            // One that keeps its place in work isn't in the queue.
+            ForEach(list.filter { $0.status != .new }) { item($0) }
+            ForEach(list.filter { $0.status == .new }) { item($0) }
+                .onMove { from, to in run { await chat.moveTodos(stage, from: from, to: to) } }
+        }
+    }
+
+    @ViewBuilder private func section(_ name: String, _ status: Todo.Stage) -> some View {
+        let list = chat.todos.filter { $0.stage == status }
         if !list.isEmpty {
             title(name, status, list.count).plainRow()
             ForEach(list) { item($0) }
         }
     }
 
-    @ViewBuilder private func finished(_ name: String, _ status: Todo.Status) -> some View {
-        let list = chat.doneTodos.filter { $0.status == status }
+    @ViewBuilder private func finished(_ name: String, _ status: Todo.Stage) -> some View {
+        let list = chat.doneTodos.filter { $0.stage == status }
         if !list.isEmpty {
             title(name, status, list.count).plainRow()
             ForEach(list) { item($0) }
         }
     }
 
-    private func title(_ name: String, _ s: Todo.Status, _ n: Int) -> some View {
+    private func title(_ name: String, _ s: Todo.Stage, _ n: Int) -> some View {
         Text("\(name) · \(n)").font(.ui(13.5, .medium).monospacedDigit())
             .foregroundStyle(s.color)
             .padding(.leading, 16).padding(.top, 8)

@@ -35,6 +35,11 @@ c = project('a1', 'speech', dict(at_once=1))
 task('aa11aa', 'speech', 0, 'Сравнить три модели речи', parked=True, sent=True, holds=1, runs=[dict(started=now - 80 * m, ended=now - 65 * m, how='waiting', repos=[dict(path='.', copy=1, branch='main')])],
      events=began + [dict(at=now - 66 * m, kind='runs', text='Прогон моделей на 200 вопросах')])
 task('aa22aa', 'speech', 1, 'Поправить отступы в отчёте', go=True)
+# The sections: begun and stopped, begun and in line, and two not begun, to be put in another order.
+task('aa33aa', 'speech', 2, 'Записать пример для новой модели', sent=True, auto=False)
+task('aa44aa', 'speech', 3, 'Описать, как запускать проверку', sent=True)
+task('aa55aa', 'speech', 4, 'Добавить график точности')
+task('aa66aa', 'speech', 5, 'Проверить модель на шумных записях')
 run('lnaaaaaaaa', c, 'speech', 'aa11aa', 'Прогон моделей на 200 вопросах', 'Сравнить точность трёх моделей и записать таблицу в `results.md`', 'верных 81%', 36, 1, 66)
 c = project('b1', 'garden', dict(at_once=1, jobs=[dict(task='T-bb11bb', sent=True, waits='folder')]), repo=False)
 task('bb11bb', 'garden', 0, 'Проверить все фотографии', running=True, sent=True, runs=[dict(started=now - 40 * m)], events=began + [dict(at=now - 30 * m, kind='runs', text='Проверка снимков')])

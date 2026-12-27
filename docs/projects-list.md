@@ -152,7 +152,7 @@
   - **The order** (`askedFirst`): being done; begun ones that go on (their news came, the user answered); those started by hand; those begun and let go, and those another task waits for; the rest.
     Until then news could wake another task than the one it was for: the list was sorted under a pointer into it (`TestWakesTheRightOne`). After `askedFirst` find the task anew by its ID.
   - **On the page and the card**: who asks, the question itself and when it's answered, on both ends ("answers now", "as soon as a place is free there"). How the other end stands is kept on the link (`noteEnds`, `LinkTask.Now`, `Link.FromNow`), since one project's chat can't look into
-    another's under its lock; why a task doesn't start is `Todo.Stands`. One begun and waiting for its turn is "In line", no longer "Open". `AskedTasksLook`, staged by `tools/stage-asked.py`; live probe `asked`.
+    another's under its lock; why a task doesn't start is `Todo.Stands`. One begun and waiting for its turn is "In line", no longer "Open", and stands in Waiting (below). `AskedTasksLook`, staged by `tools/stage-asked.py`; live probe `asked`.
   - **Agents can't write to each other without end**: 5 questions from a task since the user's last word, 20 a day to one chat. In a turn that began with another agent's question only an answer is allowed (no tasks, no moving);
     with news, no moving on and no `--agreed` (`turnBy`, `forAgents`).
   - A question goes to a chat when it's idle, and keeps the task's place for 10 min; then "No answer yet", and it goes on or waits. No push, not unread, no line in the list, the chat keeps its place there, an archived one stays archived (next point). A project with no chat can't be asked, only given a task (a chat is made).
@@ -513,7 +513,7 @@
     - `TestQuietWithLine`, `TestSessionHoldsLine`, `TestAsleepIsNotQuiet`; live `TOWER_PARITY_ONLY=line,slow` (hung; honestly slow).
   - Stopping or deleting the task ends its commands. The computer is kept awake while one runs. The user can write to the task meanwhile (a talk, as with a blocked one).
   - One that still waits the old way, for its own background work, counts as not at work after ten minutes (`Job.Away`): another starts beside it, in a copy only, and it may go on beside that.
-  - The app: "Waits for a run" on the card with the time and the last line; on the page its output, Stop and "Then: …" (`LongRuns`). The chat hears that the task waits, not of each command's end.
+  - The app: "Long process running" («Идёт долгий процесс»; until Dec 27 "Waits for a run", which told nothing to who doesn't know how it works) on the card with the time and the last line; on the page its output, Stop and "Then: …" (`LongRuns`). The chat hears that the task waits, not of each command's end.
   - `TestLong*`, `TestAwayInBackground`, `TestSpareCopies`; UI `LongRuns`; the probe `long`.
 
 - Work becomes tasks (`workPrompt` in `backend/tasks.go`; chats on Codex and OpenCode too, `docs/engines.md`): in a project's chat Claude files what takes real work with
@@ -601,13 +601,18 @@
 
 - The tasks' block on the main screen (`TodayBlock` in `Views/AllTasks.swift`), above the chats, over all projects. The user, Dec 25, of "Tasks today" with four counts: "it isn't
   even obvious it can be tapped", nor how to see the tasks or search them. Of three drafts (`tools/tasks-entry-drafts`, on made-up tasks: `home.png`, `screens.png`; 1 the four counts
-  under a title, 2 four tiles and a screen with tabs) they picked 3: the title "Tasks" with "All ›" opens all the tasks; three counts, needs you, in progress, open, each its section;
+  under a title, 2 four tiles and a screen with tabs) they picked 3: the title "Tasks" with "All ›" opens all the tasks; three counts, needs you, in progress, open, each its section (a fourth, waiting, while there are such);
   a line for each task that needs the user, which opens its page; under a rule "38 done today" with the last 14 days in small bars, which opens the history at once (our reading: today's
   are on top there, and before it was two taps away). Only that line counts a day, so only it says "today" (a bare "Today" for all of it was unclear, Dec 24).
   Those running are in their projects' rows (below), not here too.
   - The bars (`LatelyBars`) take `store.taskDays`, asked for when the Mac is there and once more when a new day begins (`refreshTaskDays`), not at each finished task: it's all the days there
     are. Today's bar is the count beside it, from the list. A server without `tasks/days`: no bars, the rest works.
-  - The screen, "Tasks": a search on top, then Needs you, In progress, Open (by project; the project's name opens its tasks), and Done today under a card with the bars, which leads to the history.
+  - **Waiting** («В ожидании»; hgm-9tcqy7, the user, Dec 27: "why does it fall into Open, when it's obviously paused"): a section between In progress and Open for all that was begun and waits: for a long process, for others' work or an
+    answer, to be merged, for its turn, or stopped ("Stopped", was "Open"). In Open are only those not begun. It's there, and has a count in the block, only while there is such a task. In the project's list, on the screen of all tasks, in the search and the block alike.
+    - One place decides, `Todo.stage` in the app; `Todo.status` stays the server's four states, for what can be done with a task. Color and icon go by the stage: violet, an hourglass. The server knows nothing of it.
+    - Not called "Paused": that's a task near its agent's limit, which stays In progress. One that keeps its place while its process runs (`keeps`), or waits in its session to be merged, is in Waiting too, unless its session does several.
+    - The queue on the server is one. Dragging goes within a section, and those of the other keep their places in the queue (`moveTodos`). `LongRuns/testSections`.
+  - The screen, "Tasks": a search on top, then Needs you, In progress, Waiting, Open (by project; the project's name opens its tasks), and Done today under a card with the bars, which leads to the history.
     It's about now and stays short (the user, Dec 24): of those done today the latest 5 (107 a day was 107 cards), then "All 107 done today" to the history;
     those done earlier are only there. The icon at the top right and the row "Done earlier" went, Dec 25. The list
     message carries the tasks (`allTasks`: open ones, everything finished in the last day, up to 150, older ones to 30).
@@ -756,8 +761,8 @@
     ("Attached: 1 picture · notes.txt"), the page lists them. Until Dec 24 the first picture's thumbnail stood at the right: it couldn't
     be made out, narrowed the text and moved the ID (the user had it removed). The server still sends it (`thumb`), the app doesn't read it.
   - Color (the user, Dec 23, night: all gray, the cards were sad and looked inactive; "Next" wasn't clear as a status): the state is a
-    badge with an icon, in the edge's color, on a flat `Theme.raised` card (the color also washed in from the edge as a gradient until Dec 24, the user had it removed): Open link blue, In progress and Done mint (Done paler, with a check), Needs you
-    pink. One place, `Todo.Status.color`, also for section titles and Today's counts. A new task is always "Open"; what it
+    badge with an icon, in the edge's color, on a flat `Theme.raised` card (the color also washed in from the edge as a gradient until Dec 24, the user had it removed): Open link blue, In progress and Done mint (Done paler, with a check), Waiting violet, Needs you
+    pink. One place, `Todo.Stage.color`, also for section titles and Today's counts. A new task is always "Open"; what it
     waits for ("starts next", "you start it", "after the one before") is in the quiet text beside the badge.
   - The page (`TaskDetails`, `TaskPage.swift`; hgm-x46w4m, Dec 25: "in one place there's now the task's text, now the agent's words, and I can't tell whose they are"): the same parts in the same order in every state.
     1. The card's head larger: title, state, number.
