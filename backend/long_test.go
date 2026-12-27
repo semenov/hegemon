@@ -421,3 +421,49 @@ func TestLongTalk(t *testing.T) {
 		t.Fatalf("%+v", s.Thread)
 	}
 }
+
+// Nothing the tests start outlives them, whether they end or break off (main_test.go: endLeft, endWithTests).
+func TestNothingLeft(t *testing.T) {
+	if how := os.Getenv("TOWER_LEAVES"); how != "" {
+		folder := os.Getenv("TOWER_LEAVES_IN")
+		if err := startRunner(folder, []string{"/bin/sh", "-c", "sleep 7195 & while :; do sleep 0.1; done"}); err != nil {
+			t.Fatal(err)
+		}
+		if err := exec.Command("/bin/sh", "-c", "exec sleep 7196").Start(); err != nil {
+			t.Fatal(err)
+		}
+		if how == "breaks off" {
+			os.Exit(3)
+		}
+		os.RemoveAll(folder) // as emptyState does, before the runner has looked for "stop"
+		return
+	}
+	for _, how := range []string{"ends", "breaks off"} {
+		folder := filepath.Join(t.TempDir(), "run")
+		os.Mkdir(folder, 0o700)
+		cmd := exec.Command(os.Args[0], "-test.run", "^TestNothingLeft$")
+		cmd.Env = append(os.Environ(), "TOWER_LEAVES="+how, "TOWER_LEAVES_IN="+folder)
+		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+		out, err := cmd.CombinedOutput()
+		if (err == nil) != (how == "ends") {
+			t.Fatalf("%s: %v %s", how, err, out)
+		}
+		left := func() (all []string) {
+			for _, p := range processes() {
+				if strings.HasPrefix(p.stat, "Z") {
+					continue
+				}
+				if strings.HasSuffix(p.cmd, " runner "+folder) || p.cmd == "sleep 7195" || how == "ends" && p.cmd == "sleep 7196" {
+					all = append(all, p.cmd)
+				}
+			}
+			return all
+		}
+		if how == "breaks off" { // the runner sees it a moment later
+			waitFor(t, "the runner ends", func() bool { return len(left()) == 0 })
+			syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) // the other one, in the tests' own group
+		} else if l := left(); len(l) > 0 {
+			t.Fatal(how, l)
+		}
+	}
+}

@@ -161,6 +161,8 @@ The backend's tests: `tools/test.sh [-race]`, 6 processes at once, about 25 s (e
 `../tools/go.sh test -c -o /tmp/heg.test .` (a name without `.test` fails `TestLanguage`: `claudeSettings`), then `/tmp/heg.test -test.run '^(TestA|TestB)$'` for each part at once, from `backend/` (4 parts; also with `-race`).
 If it hangs with no CPU used, `sample <pid>` first: all in `_dyld_start` means macOS never let the new program begin (its `syspolicyd` had restarted in that very second, Dec 26), nothing of ours. Kill it and run again.
 
+What the backend's tests start and don't wait for (long commands' runners, stand-ins for agents) is ended once, after the last of them: `endLeft` in `main_test.go`; a runner also ends by itself when the tests broke off (`endWithTests`). So a test needn't wait for its end. Not with `TOWER_STATE`. To look: `pgrep -fl "test runner"`.
+
 How well a model follows our rules: `TestPlay` with `TOWER_PLAY=<script>` (`docs/engines.md`, "Tasks on OpenCode"), run from `backend/`.
 
 UI tests of tasks with real Claude want a git project whose queue isn't held: `Tasks/testWorkInChat`, `AutoModeTests/testAuto` (nothing

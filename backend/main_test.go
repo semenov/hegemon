@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -18,6 +19,7 @@ import (
 // user's list (Dec 22). With TOWER_STATE (TestDictation, TestSend) that folder is used.
 func TestMain(m *testing.M) {
 	if len(os.Args) == 3 && os.Args[1] == "runner" { // long_test.go: the runner is this program
+		go endWithTests(os.Getppid())
 		if cmdRunner(os.Args[2:]) != nil {
 			os.Exit(1)
 		}
@@ -39,8 +41,34 @@ func TestMain(m *testing.M) {
 	pagesReady.Store(true)
 	checkKept, checkSaved = keptIsChat, diskIsKept // every save in every test (saving_test.go)
 	code := m.Run()
+	endLeft()
 	os.RemoveAll(dir)
 	os.Exit(code)
+}
+
+// endLeft ends whatever the tests started and didn't wait for, once for all of them. A runner looks for its "stop" once a second, and its
+// folder was emptied before that: it stayed for hours, one for two days (hgm-ncnspj). A stand-in for Claude that macOS holds at its
+// start is killed by the server only ten seconds later (claudeProc.end), when the tests are over.
+func endLeft() {
+	for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
+		left := slices.DeleteFunc(under(os.Getpid(), 0, processes()), func(p process) bool { return strings.HasPrefix(p.cmd, "/bin/ps -axww ") }) // that looks for them
+		if len(left) == 0 {
+			return
+		}
+		for _, p := range left {
+			syscall.Kill(-p.pid, syscall.SIGKILL) // if it has a group of its own: what it left behind there too
+			syscall.Kill(p.pid, syscall.SIGKILL)
+		}
+	}
+	log.Print("the tests left processes that don't end: pgrep -fl test")
+}
+
+// endWithTests ends a runner whose tests are gone without endLeft: a panic, a timeout, Ctrl-C.
+func endWithTests(parent int) {
+	for os.Getppid() == parent {
+		time.Sleep(200 * time.Millisecond)
+	}
+	syscall.Kill(os.Getpid(), syscall.SIGTERM)
 }
 
 // ownCache gives the servers that tests build the cache of tools/go.sh, which is kept under a limit, and turns away an agent that
