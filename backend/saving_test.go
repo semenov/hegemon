@@ -20,6 +20,7 @@ import (
 
 // keptIsChat: after each save, in every test, what was handed over is the chat, so no change went unseen (savedItem.same).
 func keptIsChat(c *Chat) {
+	madeChats.oneOwner(c)
 	if len(c.file.kept) != len(c.items) {
 		panic(fmt.Sprintf("chat %s: %d items kept of %d", c.meta.ID, len(c.file.kept), len(c.items)))
 	}
@@ -213,6 +214,33 @@ func TestTailRandom(t *testing.T) {
 	}
 }
 
+// A test's chats save nothing once it's over, also one that another with its ID has taken the place of.
+func TestNoLateSaves(t *testing.T) {
+	var old []*Chat
+	t.Run("before", func(t *testing.T) {
+		emptyState(t)
+		for range 2 {
+			c := newChat(ChatMeta{ID: "11111111-0000-4000-8000-00000000000f", Project: "p"})
+			c.mu.Lock()
+			c.saveIn(50 * time.Millisecond)
+			c.mu.Unlock()
+			old = append(old, c)
+		}
+	})
+	emptyState(t)
+	time.Sleep(150 * time.Millisecond)
+	for _, c := range old {
+		c.mu.Lock()
+		if c.saveTimer != nil || c.saves() {
+			t.Error("still at work")
+		}
+		c.mu.Unlock()
+	}
+	if isFile(savedPath(old[0])) {
+		t.Error("saved into the next test's folder")
+	}
+}
+
 // Cut off at any byte, the file gives the chat as of the last save that got through.
 func TestTailCutAnywhere(t *testing.T) {
 	emptyState(t)
@@ -299,6 +327,7 @@ func TestTailAndOlderServer(t *testing.T) {
 		t.Fatal("the stray tail isn't kept")
 	}
 	// Our next start folds it.
+	endChat(c)
 	chatsMu.Lock()
 	clear(chats)
 	chatsMu.Unlock()
@@ -320,6 +349,7 @@ func TestStopWritesNothingNew(t *testing.T) {
 	c.mu.Unlock()
 	path := savedPath(c)
 	s := mustRead(t, path) // a chat that was read counts its session anew: from then on nothing changes
+	endChat(c)
 	c = newChat(s.Meta)
 	c.restore(s.Items)
 	c.mu.Lock()
@@ -331,6 +361,7 @@ func TestStopWritesNothingNew(t *testing.T) {
 			data, _ := json.Marshal(map[string]any{"meta": s.Meta, "items": s.Items})
 			os.WriteFile(path, data, 0o600)
 		}
+		endChat(c)
 		was, _ := stampOf(path)
 		s := mustRead(t, path)
 		again := newChat(s.Meta)
@@ -348,8 +379,8 @@ func TestStopWritesNothingNew(t *testing.T) {
 		}
 		again.mu.Lock()
 		again.writeNow(true)
-		again.saveTimer.Stop()
 		again.mu.Unlock()
+		endChat(again)
 	}
 }
 

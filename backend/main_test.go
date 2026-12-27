@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -39,6 +40,7 @@ func TestMain(m *testing.M) {
 	syncWrites, ownsState = false, true
 	tailsReady.Store(true)
 	pagesReady.Store(true)
+	chatMade = madeChats.add
 	checkKept, checkSaved = keptIsChat, diskIsKept // every save in every test (saving_test.go)
 	code := m.Run()
 	endLeft()
@@ -85,6 +87,66 @@ func ownCache() {
 	}
 }
 
+// madeChats is every chat made since the folder was last emptied, also those no longer in the lists.
+var madeChats chatsMade
+
+type chatsMade struct {
+	sync.Mutex
+	all    []*Chat
+	owners map[string]*Chat // who saves in a file
+}
+
+func (m *chatsMade) add(c *Chat) {
+	m.Lock()
+	defer m.Unlock()
+	m.all = append(m.all, c)
+}
+
+// end: none of them saves any more, and a save under way is over. A chat saves itself a second after a change; one that a test had
+// taken out of the lists, or put another with its ID in the place of (several rigs in one test), did so during the next test, and
+// where that had a chat with the same ID, two wrote one file at once (hgm-hd93nd). The timers aren't stopped: a synctest's can't be from here.
+func (m *chatsMade) end() {
+	m.Lock()
+	all := m.all
+	m.all, m.owners = nil, nil
+	m.Unlock()
+	for _, c := range all {
+		endChat(c)
+	}
+}
+
+// endChat: it saves nothing from now on, as when its server is gone.
+func endChat(c *Chat) {
+	for end := time.Now().Add(5 * time.Second); !c.mu.TryLock(); time.Sleep(time.Millisecond) {
+		if time.Now().After(end) { // a test that broke off holding it: the cleanup would wait for ever, and nobody would see why it broke
+			log.Printf("chat %s: its lock was never given back", c.meta.ID)
+			return
+		}
+	}
+	defer c.mu.Unlock()
+	c.down = true
+	c.file.flush()
+}
+
+// oneOwner: a file is saved by one chat, the server has no other lock against two. Caller holds c.mu.
+func (m *chatsMade) oneOwner(c *Chat) {
+	path := filepath.Join(c.savedIn(), c.meta.ID+".json")
+	m.Lock()
+	was := m.owners[path]
+	if m.owners == nil {
+		m.owners = map[string]*Chat{}
+	}
+	m.owners[path] = c
+	m.Unlock()
+	if was == nil || was == c || !was.mu.TryLock() { // held: it may wait for c
+		return
+	}
+	defer was.mu.Unlock()
+	if was.saves() && was.savedIn() == c.savedIn() {
+		panic(path + ": two chats save in it")
+	}
+}
+
 // emptyState gives the test an empty state folder, and empties it after.
 func emptyState(t *testing.T) {
 	sent.Lock()
@@ -95,6 +157,7 @@ func emptyState(t *testing.T) {
 		t.Skip("empties the state folder: run it without TOWER_STATE")
 	}
 	clean := func() {
+		madeChats.end()
 		files, _ := os.ReadDir(stateDir)
 		for _, f := range files {
 			os.RemoveAll(filepath.Join(stateDir, f.Name()))
@@ -183,13 +246,6 @@ func TestStateStays(t *testing.T) {
 // testChat is a chat outside the list, with no save left waiting when the test ends.
 func testChat(t *testing.T, id string) *Chat {
 	c := newChat(ChatMeta{ID: id, Project: "p"})
-	t.Cleanup(func() {
-		c.mu.Lock()
-		defer c.mu.Unlock()
-		if c.saveTimer != nil {
-			c.saveTimer.Stop()
-		}
-		c.file.flush() // one under way ends before the folder is emptied
-	})
+	t.Cleanup(func() { endChat(c) })
 	return c
 }

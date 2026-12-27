@@ -224,8 +224,9 @@ func (c *Chat) handOver(fold bool) {
 	}
 }
 
-// For the tests: whether what's handed over is the chat, and whether the disk has just that.
+// For the tests: whether what's handed over is the chat, and whether the disk has just that; and each chat made, to end it with its test.
 var (
+	chatMade   func(*Chat)
 	checkKept  func(*Chat)
 	checkSaved func(path string, j saveJob)
 )

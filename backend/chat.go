@@ -476,12 +476,16 @@ func newChat(meta ChatMeta) *Chat {
 		a.settle()
 		meta.Auto = &a
 	}
-	return &Chat{
+	c := &Chat{
 		meta: meta, file: chatFile{id: meta.ID}, index: map[string]int{}, subs: map[*subscriber]struct{}{},
 		streamed: map[string]bool{}, tools: map[string]string{}, asks: map[string]string{}, bgItems: map[string]string{}, bgOut: map[string]string{}, bgForeground: map[string]bool{}, ocInbox: map[string]string{},
 		ocForms: map[string][]ocField{},
 		state:   ChatState{Status: "idle", Since: time.Now()}, lastUse: time.Now(),
 	}
+	if chatMade != nil {
+		chatMade(c)
+	}
+	return c
 }
 
 func getChat(id string) *Chat {

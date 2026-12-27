@@ -7,7 +7,7 @@ out=$(mktemp -d)
 $out/heg.test -test.list . | grep '^Test' | awk -v d=$out '{print > (d "/part." (NR%6))}'
 pids=()
 for i in 0 1 2 3 4 5; do
-  $out/heg.test -test.run "^($(paste -sd'|' $out/part.$i))\$" > $out/part.$i.out 2>&1 &
+  $out/heg.test -test.timeout 15m -test.run "^($(paste -sd'|' $out/part.$i))\$" > $out/part.$i.out 2>&1 &
   pids+=$!
 done
 bad=0

@@ -75,6 +75,9 @@ Mac) before a UI test: the test installs the app again, and a pairing not yet on
 state folder (`TestMain`, `emptyState`, `testChat` in `main_test.go`); never set `stateDir` in a
 test: a chat's save comes a second later, and test chats got into the user's own list that way.
 `TestStateStays` fails on a test that does; give the function the folder instead (`pairAllowed(state)`, `cheapIn(state)`), and take a real chat by `copyChat`.
+Every chat made in a test is ended when its folder is emptied (`madeChats`, `endChat`; `chatMade` in `saving.go`): also one that another with the same ID has taken the place of in the lists.
+Before (Dec 27, hgm-hd93nd) such a one saved itself during the next test, and two wrote one file: "invalid character 'f' after top-level value" from `diskIsKept`, once in three runs of all.
+A test that plays a restart ends the old chat itself (`endChat(c)`), or it fails with "two chats save in it" (`oneOwner`).
 A loop started in a test ends with it: `mailFor(t)`, never a bare `go serveMail(...)`. One that lived on raced with `TestPairInSession`, which had put the real server's
 folder in for a moment (Dec 26), and could have taken the letters there and answered them in the server's place: tried in a made-up home folder, it did.
 In the queue's tests (`autoRig`) `autoQuiet` keeps its real 20 s: with 0, a leftover `autoStep`

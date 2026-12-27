@@ -66,7 +66,9 @@ What was there goes to `before-restore-<time>/`, nothing is deleted. Chats and t
 
 ## Trying it
 
-- In all the tests every save is checked: whether a change went unseen (`keptIsChat`), and whether the disk gives the same chat (`diskIsKept`).
+- In all the tests every save is checked: whether a change went unseen (`keptIsChat`), and whether the disk gives the same chat (`diskIsKept`), and whether the file has one chat that saves in it (`oneOwner`).
+- **One chat in memory per file** is what keeps two from writing it at once: `chatFile.io` is the chat's own, and `writeWhole` takes the same `.tmp` for both. The server makes a `Chat` only with a new ID, at the start, or in
+  `loadRoom`/`loadTopic` under `chatsMu`, when none is there; one that has left the memory (`released`) saves nothing until it's back in its place (`comeBack`). Gone through on Dec 27 (hgm-hd93nd); in all the tests `oneOwner` found none but tests' own.
 - `TestTailCutAnywhere` (cut at each byte), `TestKilledWhileWriting` (SIGKILL 25 times in the middle of writing), `TestSaveHalfWritten` (the disk takes half a line), `TestTailAndOlderServer`, `TestIdentityNeverAnew`, `TestBackup`.
 - On a copy of the real data (Dec 25, 195 files, 50,313 items): the first start, `kill -9`, 0.1.0 and the build before, a crash and then the older one, restoring all: nothing lost or changed. **A server on such a copy needs `env -i`, a `HOME` and `projects_dir` of its own,
   a relay that isn't there and stand-ins for all the agents first in PATH**: else it goes on with the real tasks in the real projects.
