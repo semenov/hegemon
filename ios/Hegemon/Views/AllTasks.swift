@@ -38,6 +38,8 @@ struct AllTasksView: View {
     /// The queues wait for the server's restart: the same in every project.
     private var held: AutoMode.Hold? { store.chats.lazy.compactMap { $0.auto?.held }.first }
 
+    @Environment(\.isBesideList) private var besideList
+
     var body: some View {
         // Not a Group: it gives each branch a search box of its own, and the first letter took the keyboard away.
         ZStack {
@@ -57,7 +59,7 @@ struct AllTasksView: View {
         .navigationTitle(tr("Tasks", "Задачи"))
         .navigationBarTitleDisplayMode(.inline)
         .taskOver($over)
-        .navigationDestination(isPresented: $history) { DoneHistory() }
+        .navigationDestination(isPresented: $history) { DoneHistory().besideList(besideList) }
         .overlay {
             if store.allTasks.isEmpty {
                 VStack(spacing: 10) {

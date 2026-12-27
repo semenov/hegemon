@@ -45,6 +45,12 @@ on the Mac what's checked is that things are there, in place and can be pressed.
 
 **Real clicks, typing, sheets and macOS's own windows** can be had in the virtual Mac without touching this one: `tools/vm.sh`, `docs/vm.md`.
 
+**What's beside the list never touches it** (`besideList()` in Chrome.swift; hgm-3wt9ga, the user, Dec 27: "Ful screen on desktop", the chat cut by the screen's right edge). A scroll view at the left edge of the split
+view's right part goes on under the list, with a safe area as wide as the list (420). SwiftUI lost count of it when the window's size changed while the chat was scrolled up from its end: the offset became -420 across, and the chat stood
+420 pt to the right while the field and the capsule stayed. At the chat's end it didn't happen (`scrollTo(edge:)` sets it right). A point of padding keeps the scroll view beside the list, on the iPad too. A new page pushed there: `besideList(isBesideList)`.
+`-demoGeometry YES` logs the scroll views' frames, offsets and insets. To see it: the virtual Mac with a server of `stage-questions.py` in it (`-localSocket`), `screen key ctrl+cmd+f`, the scroll bar dragged up. On the iPad `WideChat/testTurns`.
+In full screen, with the pointer at the top, macOS slides the menu and the window's title strip over the app's top; it's gone when the pointer leaves. That's the system's way, the app isn't told, and it's left so.
+
 **Quitting with a panel open** (hgm-d9ge86, Dec 25): AppKit refuses it while a sheet is open, any of them: Cmd-Q did nothing, and
 a restart of the Mac stopped at "Hegemon interrupted restart". `MacWindow.sheetsLetQuit` clears `preventsApplicationTerminationWhenModal` on each
 sheet's window as it opens. Tried in the virtual Mac: the settings, a panel and a question over them, the folder window, a restart. So `onDisappear` doesn't come then:

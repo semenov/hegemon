@@ -1459,28 +1459,31 @@ struct WideSplit: View {
                 }
         } detail: {
             NavigationStack {
-                switch route {
-                case .chat(let id): ChatScreen(id: id).id(id)
-                case .draft(let project):
-                    DraftChatView(project: project, path: Binding(get: { route.map { [$0] } ?? [] }, set: { route = $0.last }))
-                        .id("draft:" + project)
-                case .topic(let a):
-                    DraftChatView(project: DraftChatView.topic, aside: a, path: Binding(get: { route.map { [$0] } ?? [] }, set: { route = $0.last })).id(a)
-                case .tasks(let from):
-                    AllTasksView(from: from).id(from)
-                case .history:
-                    DoneHistory()
-                case .feed:
-                    FeedView { route = $0 }
-                case nil:
-                    VStack(spacing: 14) {
-                        Beacon(mode: .idle, size: 14)
-                        Text(store.onTopics ? tr("Pick a topic, or start a new one", "Выберите тему или начните новую") : store.few?.total == 0 ? tr("Begin with your first project", "Начните с первого проекта") : store.few?.only != nil ? tr("Open the project, or start a new one", "Откройте проект или начните новый")
-                             : tr("Pick a chat, or start a new one", "Выберите чат или начните новый")).font(.ui(16)).foregroundStyle(Theme.muted)
+                Group {
+                    switch route {
+                    case .chat(let id): ChatScreen(id: id).id(id)
+                    case .draft(let project):
+                        DraftChatView(project: project, path: Binding(get: { route.map { [$0] } ?? [] }, set: { route = $0.last }))
+                            .id("draft:" + project)
+                    case .topic(let a):
+                        DraftChatView(project: DraftChatView.topic, aside: a, path: Binding(get: { route.map { [$0] } ?? [] }, set: { route = $0.last })).id(a)
+                    case .tasks(let from):
+                        AllTasksView(from: from).id(from)
+                    case .history:
+                        DoneHistory()
+                    case .feed:
+                        FeedView { route = $0 }
+                    case nil:
+                        VStack(spacing: 14) {
+                            Beacon(mode: .idle, size: 14)
+                            Text(store.onTopics ? tr("Pick a topic, or start a new one", "Выберите тему или начните новую") : store.few?.total == 0 ? tr("Begin with your first project", "Начните с первого проекта") : store.few?.only != nil ? tr("Open the project, or start a new one", "Откройте проект или начните новый")
+                                 : tr("Pick a chat, or start a new one", "Выберите чат или начните новый")).font(.ui(16)).foregroundStyle(Theme.muted)
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(Theme.ground)
                     }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(Theme.ground)
                 }
+                .besideList()
             }
         }
         .navigationSplitViewStyle(.balanced)

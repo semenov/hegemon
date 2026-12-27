@@ -106,6 +106,22 @@ enum MacWindow {
             scene.titlebar?.toolbar = nil
         }
         #if DEBUG
+        // -demoGeometry YES: logs where the window's scroll views are and how far they're scrolled, when that changes.
+        if UserDefaults.standard.bool(forKey: "demoGeometry") {
+            var last = ""
+            Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { _ in
+                guard let w = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.windows.first }).first else { return }
+                var text = "geometry: window \(w.bounds.size) safe \(w.safeAreaInsets)"
+                func look(_ v: UIView) {
+                    if let s = v as? UIScrollView, s.bounds.width > 300, s.bounds.height > 300 {
+                        text += "\n  \(type(of: s)) frame \(s.convert(s.bounds, to: w)) offset \(s.contentOffset) content \(s.contentSize) inset \(s.contentInset) adjusted \(s.adjustedContentInset) safe \(s.safeAreaInsets)"
+                    }
+                    v.subviews.forEach(look)
+                }
+                look(w)
+                if text != last { last = text; Log.probe(text) }
+            }
+        }
         // -shot <path>: writes the window to a PNG every 2 s (screencapture needs a permission).
         if let path = UserDefaults.standard.string(forKey: "shot") {
             Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { _ in

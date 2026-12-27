@@ -8,6 +8,19 @@ extension View {
     func readable(_ width: CGFloat = 820) -> some View {
         frame(maxWidth: width).frame(maxWidth: .infinity)
     }
+
+    /// Keeps what's in the split view's right part from reaching under the list. A scroll view that touches the edge there goes on
+    /// under the list and keeps its content clear with an inset as wide as the list; scrolled up from its end, it lost count of that
+    /// inset when the window changed its size (into full screen), and the chat stood 420 pt to the right, cut by the screen's edge
+    /// (the user, Dec 27). A point away from the edge it stays where it's seen.
+    /// What's pushed there needs it too: `besideList(isBesideList)`.
+    func besideList(_ on: Bool = true) -> some View {
+        padding(.leading, on ? 1 : 0).background(Theme.ground).environment(\.isBesideList, on)
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var isBesideList = false
 }
 
 extension View {
