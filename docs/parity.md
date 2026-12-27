@@ -85,7 +85,7 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 | Server restarted in the middle | yes | yes | yes | yes |
 | The program dies in the middle: known at once, tried again after 30 s, done (21) | yes | yes | yes | yes |
 | The limit runs out in the middle | stand-in | stand-in | stand-in | stand-in |
-| Little left of the limit (staged): paused between two commands, on again in the same session (hgm-4gdwq9, Dec 27) | stand-in (its limit was at 69%) | PCX | POC | PAG |
+| Little left of the limit (staged): paused between two commands, on again in the same session (hgm-4gdwq9, Dec 27) | stand-in (its limit was at 69%) | yes | yes | yes |
 | Done by the chat's own model when nobody is named (12) | yes | stand-in | yes; paid: stand-in | stand-in |
 | In the statistics by its model's name; how long it takes, what's usual on a running card (stand-in data) | yes | yes | yes | yes |
 | What a paid task cost; the money runs out | - | - | stand-in (12) | - |

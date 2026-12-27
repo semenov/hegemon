@@ -283,7 +283,9 @@ func cxRules(rules string) string {
 // cxWake tells Codex that a command or a subagent left running has ended: nothing else would, and a task would stand
 // until it's asked how it goes. No lock held.
 func (c *Chat) cxWake(what, name, status, outIs, out string) {
-	ended := fmt.Sprintf("<hegemon-note>\nThis message is from the app. %s you left running has ended (%s): %s\n%s:\n%s\n", what, status, name, outIs, out)
+	command := what == "A command"
+	what = fmt.Sprintf("%s you left running has ended (%s): %s\n%s:\n%s", what, status, name, outIs, out)
+	ended := "<hegemon-note>\nThis message is from the app. " + what + "\n"
 	c.mu.Lock()
 	of, task := getChat(c.meta.Of), c.meta.Task
 	if !c.isRoom() {
@@ -298,12 +300,16 @@ func (c *Chat) cxWake(what, name, status, outIs, out string) {
 	of.mu.Lock()
 	j, on := of.auto().job(task)
 	on = on && j.Report == "" && of.opening != task
+	if on && j.Spare && !j.Own && j.Until > time.Now().UnixMilli() { // woken by each, it began the next step in the pause every time
+		of.setJob(j.Task, func(j *Job) { j.Ended = headTail(strings.TrimSpace(j.Ended+"\n\n"+what), 6000) })
+		on = false
+	}
 	of.mu.Unlock()
 	if !on || restarting.Load() {
 		return
 	}
 	note := ended + "Go on with the task; it still ends with `hegemon task done` or `hegemon task blocked`.\n</hegemon-note>"
-	if status, resp := c.send(messageIn{Text: map[bool]string{true: "The background command has ended.", false: "The subagent has ended."}[what == "A command"], From: fromTasks, note: note}); status != 200 {
+	if status, resp := c.send(messageIn{Text: map[bool]string{true: "The background command has ended.", false: "The subagent has ended."}[command], From: fromTasks, note: note}); status != 200 {
 		log.Printf("chat %s: codex: couldn't tell of a command's end: %v", c.meta.ID[:8], resp)
 	}
 }

@@ -97,6 +97,7 @@ chat %s: task %s takes along %s
 chat %s: task %s waits for its limit, another engine's goes first
 chat %s: task %s, asked by another project: %s
 chat %s: task %s: %d commits into %s
+chat %s: task %s: %d%% of its limit left, pausing
 chat %s: task %s: %s
 chat %s: task %s: %v
 chat %s: task %s: a step is for the user to allow
@@ -163,6 +164,7 @@ files: deleting %s… from the relay: %v
 folders: %v
 hegemon serve: projects in %s, permission mode %s
 item %s (%s) can't be saved as it is, only its text
+limits of %s: %v
 line: a command moved from %s
 link %s (%s): %s is %q
 link %s: the chat it came from didn't take the news: %v
@@ -239,6 +241,7 @@ sketches: a link stays at %s, %s runs there
 sketches: no link at %s: %v
 sketches: ps: %v
 sketches: they stay, no copy of the chats could be made: %v
+spare: %v
 stopped
 stopping (%s): saving chats
 stopping: some request doesn't end, not waiting for it

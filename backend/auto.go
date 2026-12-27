@@ -62,6 +62,7 @@ type Job struct {
 	Lead   string `json:"lead,omitempty"`   // done in this one's session, whose job has the state of both (together.go)
 	Until  int64  `json:"until,omitempty"`  // waiting till then (unix ms): a limit, or an error
 	Spare  bool   `json:"spare,omitempty"`  // paused by the app, with little left of the limit (spare.go)
+	Ended  string `json:"ended,omitempty"`  // what of Codex's background commands ended in the pause: told when it goes on
 	Own    bool   `json:"own,omitempty"`    // the user wants it to go on with what's left
 	Sent   bool   `json:"sent,omitempty"`   // Claude has the task's text
 	Report string `json:"report,omitempty"` // done | blocked | stop, said by Claude in this turn
@@ -519,7 +520,9 @@ func (c *Chat) stepJob(id string) {
 		if j.Err == "" && !j.Cut && !j.Spare {
 			nudges, asks = nudges+1, asks+1
 		}
-		c.setJob(id, func(j *Job) { j.Nudges, j.Asks, j.Err, j.Until, j.Cut, j.Spare = nudges, asks, "", 0, false, false })
+		c.setJob(id, func(j *Job) {
+			j.Nudges, j.Asks, j.Err, j.Until, j.Cut, j.Spare, j.Ended = nudges, asks, "", 0, false, false, ""
+		})
 		if j.Until > 0 || j.Spare {
 			c.emitTodos()
 		}
@@ -529,7 +532,7 @@ func (c *Chat) stepJob(id string) {
 		}
 		more, own := strings.TrimSpace(c.togetherNote(id, 2000)+after(permitNudge(now))), c.ownRules()
 		if j.Spare {
-			more = strings.TrimSpace(spareNote + after(more))
+			more = strings.TrimSpace(spareNote + after(j.Ended) + after(more))
 		}
 		unlock()
 		if status, resp := r.send(messageIn{Text: "Go on with the task.", From: fromTasks, note: autoNudge(now, w, j.Merge, more, own)}); status != 200 {

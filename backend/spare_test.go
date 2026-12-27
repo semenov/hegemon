@@ -204,8 +204,13 @@ func TestSpareLetGo(t *testing.T) {
 		waitFor(t, "the pause", func() bool { j := r.jobNow("a"); return j.Spare && j.Until > 0 })
 	}
 	pause()
+	r.at().cxWake("A command", "make", "exit code 0", "Its output", "all built")
+	if r.busy() || !strings.Contains(r.jobNow("a").Ended, "all built") {
+		t.Error("woken in the pause")
+	}
 	r.call("POST", "starttodo", map[string]any{"id": "a"})
 	waitFor(t, "going on", r.busy)
+	waitFor(t, "hearing of the command", func() bool { return strings.Contains(r.allSent(), "all built") })
 	r.c.autoStep()
 	if !r.jobNow("a").Own {
 		t.Error("not the user's")
