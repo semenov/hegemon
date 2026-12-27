@@ -133,6 +133,7 @@ copies of %s: %v
 copies: builds stay, the running programs can't be seen: %v
 copy %s made
 copy %s removed: not needed for %v
+copy %s stays: %s
 copy %s: %s is there already
 copy %s: %s: %v
 copy %s: %v

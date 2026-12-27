@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 )
@@ -496,7 +497,8 @@ func (c *Chat) copiesInUse() (main string, used []int, ok bool) {
 }
 
 // dropOldCopies removes the project's copies that no task has worked in for a week. What isn't committed there goes to the
-// branch of the task it's of, as always, and local settings changed there are kept aside. No lock held.
+// branch of the task it's of, as always, and local settings changed there are kept aside. One that a program works in stays, though
+// no task or session knows of it: a virtual machine started from there, say. No lock held.
 func (c *Chat) dropOldCopies(now time.Time) {
 	if !serving.TryRLock() {
 		return
@@ -512,6 +514,7 @@ func (c *Chat) dropOldCopies(now time.Time) {
 	most := c.atOnce()
 	c.mu.Unlock()
 	all := copiesOf(main)
+	programsNow := sync.OnceValues(programs) // looked at only if a copy is due
 	for at, n := range all {
 		idle := copyIdle
 		if at >= most {
@@ -530,6 +533,13 @@ func (c *Chat) dropOldCopies(now time.Time) {
 		} else if now.Sub(st.ModTime()) < idle {
 			continue
 		}
+		if why := copyNeeded(dir, programsNow); why != "" { // looked at again in an hour
+			if was, _ := copiesSaid.Swap(dir, why); was != why {
+				log.Printf("copy %s stays: %s", dir, why)
+			}
+			continue
+		}
+		copiesSaid.Delete(dir)
 		if err := dropCopy(main, dir); err != nil {
 			log.Printf("copy %s: %v", dir, err)
 			touchCopy(dir) // again in a week
@@ -538,6 +548,24 @@ func (c *Chat) dropOldCopies(now time.Time) {
 		log.Printf("copy %s removed: not needed for %v", dir, idle)
 	}
 	dropOldKept(main, now)
+}
+
+var copiesSaid sync.Map // what the log says of a copy that stays
+
+// copyNeeded says which program works in the copy, "" if none does.
+func copyNeeded(dir string, programs func() ([]procFiles, error)) string {
+	real, err := filepath.EvalSymlinks(dir) // as the system names it; a command line has it as it was typed
+	if err != nil {
+		return err.Error()
+	}
+	procs, err := programs()
+	if err != nil {
+		return "the running programs can't be seen: " + err.Error()
+	}
+	if at := slices.IndexFunc(procs, func(p procFiles) bool { return p.worksInCopy(real) || p.worksInCopy(dir) }); at >= 0 {
+		return "program " + strconv.Itoa(procs[at].Pid) + " " + procs[at].Name + " works in it"
+	}
+	return ""
 }
 
 func dropCopy(main, dir string) error {

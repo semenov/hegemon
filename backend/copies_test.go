@@ -1,6 +1,9 @@
 package main
 
 import (
+	"bytes"
+	"io"
+	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -357,6 +360,48 @@ func TestOldCopiesGo(t *testing.T) {
 	r.c.dropOldCopies(time.Now().Add(100 * 24 * time.Hour))
 	if was, _ := filepath.Glob(filepath.Join(keptDir(main), "was", "*")); len(was) != 0 {
 		t.Fatal("kept for good", was)
+	}
+}
+
+// A program nobody waits for keeps the copy it works in, for as long as it runs, and the log says so once.
+func TestOldCopyInUse(t *testing.T) {
+	r, main := twoRig(t)
+	r.add("A")
+	r.doing("A")
+	dir := workIn(t, main, 2, "hgm-bbbbbb").Dir
+	write(t, filepath.Join(dir, "build", "vm", "disk"), "made\n")
+	var said bytes.Buffer
+	log.SetOutput(&said)
+	defer log.SetOutput(os.Stderr)
+	for _, x := range []struct{ what, dir, script string }{
+		{"working in it", filepath.Join(dir, "build", "vm"), "echo; cat"},
+		{"holding a file of it", t.TempDir(), `exec 5<"$0/build/vm/disk"; echo; cat`},
+		{"told of it", t.TempDir(), "echo; cat"},
+	} {
+		cmd := exec.Command("/bin/sh", "-c", x.script, dir)
+		cmd.Dir = x.dir
+		in, _ := cmd.StdinPipe()
+		out, _ := cmd.StdoutPipe()
+		if err := cmd.Start(); err != nil {
+			t.Fatal(err)
+		}
+		io.ReadFull(out, make([]byte, 1)) // it's up
+		said.Reset()
+		r.c.dropOldCopies(time.Now().Add(2 * copyIdle))
+		r.c.dropOldCopies(time.Now().Add(2 * copyIdle))
+		stays := there(filepath.Join(dir, "build", "vm", "disk"))
+		in.Close()
+		cmd.Wait()
+		if !stays {
+			t.Fatal("gone under a program " + x.what)
+		}
+		if n := strings.Count(said.String(), "copy "+dir+" stays: program "); n != 1 {
+			t.Fatalf("%s: said %d times: %s", x.what, n, said.String())
+		}
+	}
+	r.c.dropOldCopies(time.Now().Add(2 * copyIdle))
+	if there(dir) {
+		t.Fatal("it stays with no program in it")
 	}
 }
 

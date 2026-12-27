@@ -385,7 +385,9 @@
     rebase cut in the middle kept under `refs/hegemon/cut/<key>` and undone. Taken up again, a task gets its work back as it was, maybe
     in another copy. Nothing not in main is ever deleted; a folder that isn't our copy is never touched. A deleted task's branch stays.
   - **A copy goes when no task has worked in it for a week** (`dropOldCopies`, once an hour; `copyIdle`; when it was used: `hegemon-used` in the worktree's git folder): with a build in it, it's a gigabyte and more. What's not committed goes to its task's branch, small ignored
-    files that differ from the project's (.env) to `.kept/<project>/was/<time>`, kept a month. A copy from before Dec 25 gets a week from the first look. Not one with something still running in it.
+    files that differ from the project's (.env) to `.kept/<project>/was/<time>`, kept a month. A copy from before Dec 25 gets a week from the first look. Not one with something still running in it: a task's or a session's,
+    or any program at work there (hgm-ebnktt, Dec 27: mimic's virtual machines run detached from `mimic-3/target` and `mimic-4/lab`), by its folder, open files or command line (`copyNeeded`, with `programs` of the next rule and its two exceptions; if they can't be seen, the copy stays).
+    It's looked at again every hour, the time isn't counted anew; the log says it once: `grep "copy .* stays"`. `TestOldCopiesGo`, `TestOldCopyInUse`, `TestSpareCopies`.
   - **What builds left in a free copy goes 3 hours after its last task**, after 30 minutes with less than 60 GiB free; the copy stays (`backend/builds.go`, looked every 10 minutes; hgm-9b6423, the user agreed, Dec 27: the disk had filled up twice in a day,
     mimic's six copies held 42 GiB of `target`). 60, since the 20 GiB of `diskLeft` is too late: one evening took 20, and at 45 GB free the alert was already on.
     - **Only what its tool surely makes again, by the tool's own names**, in a folder git ignores and has no file in: `target` with `CACHEDIR.TAG` (in it the folders with `.fingerprint`: debug, release, those of a platform; of these `deps`, `build`, `incremental`, `examples`, `.fingerprint`, and

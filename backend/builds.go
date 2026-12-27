@@ -195,13 +195,18 @@ func within(path, dir string) bool { return path == dir || strings.HasPrefix(pat
 // worksIn: the program needs the build at root, in the copy dir. One that was started in a folder above it, as a dev server is beside
 // its node_modules, may open it at any time.
 func (p procFiles) worksIn(dir, root string) bool {
-	if within(p.Cwd, root) || within(p.Cwd, dir) && within(root, p.Cwd) && !strings.HasPrefix(p.Name, xcodeService) {
+	if !strings.HasPrefix(p.Name, xcodeService) && (within(p.Cwd, root) || within(p.Cwd, dir) && within(root, p.Cwd)) {
 		return true
 	}
 	if strings.HasPrefix(p.Name, sharesAll) {
 		return false
 	}
 	return strings.Contains(p.Args, root+"/") || slices.ContainsFunc(p.Files, func(f string) bool { return within(f, root) })
+}
+
+// worksInCopy: the program needs something of the copy, whatever it is.
+func (p procFiles) worksInCopy(dir string) bool {
+	return p.worksIn(dir, dir) || strings.Contains(p.Args+" ", " "+dir+" ") // worksIn looks for what's under it
 }
 
 // readLsof takes `lsof -F pcfn`.

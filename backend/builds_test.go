@@ -248,6 +248,12 @@ func TestBuildsPrograms(t *testing.T) {
 			t.Fatal(x)
 		}
 	}
+	// The whole copy: Docker's open files and the folder of Xcode's service don't keep it, a dev server does.
+	for i, want := range []bool{false, false, true} {
+		if ps[i].worksInCopy("/c/one-1") != want || ps[i].worksInCopy("/c/one") {
+			t.Fatal(ps[i])
+		}
+	}
 	dir, _ := filepath.EvalSymlinks(t.TempDir())
 	dir = filepath.Join(dir, "Проект й")
 	os.MkdirAll(dir, 0o755)
@@ -282,6 +288,9 @@ func TestBuildsDry(t *testing.T) {
 		fmt.Printf("== %s, on %q\n", filepath.Base(dir), gitBranch(dir))
 		if st, err := os.Stat(copyUsed(dir)); err == nil {
 			fmt.Printf("   used %s ago\n", time.Since(st.ModTime()).Round(time.Minute))
+		}
+		if why := copyNeeded(dir, func() ([]procFiles, error) { return procs, nil }); why != "" {
+			fmt.Printf("   the copy stays: %s\n", why)
 		}
 		for _, b := range buildsIn(dir) {
 			size, names := int64(0), []string{}
