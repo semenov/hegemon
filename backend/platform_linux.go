@@ -470,6 +470,8 @@ func programs() (ps []procFiles, err error) {
 	return ps, nil
 }
 
+func byXcode(string) bool { return false }
+
 func textOf(path string) string {
 	data, _ := os.ReadFile(path) // it may just have ended
 	return string(data)

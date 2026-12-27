@@ -91,6 +91,9 @@ func TestBuildsFound(t *testing.T) {
 		"target/debug/.cargo-lock", "target/debug/.fingerprint", "target/debug/app", "target/debug/app.d", "target/debug/deps", "target/debug/incremental", "target/debug/libapp.d", "target/debug/libapp.rlib",
 		"web/node_modules",
 	}
+	if computerKind != "mac" {
+		want = want[2:] // no Xcode there
+	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("got  %s\nwant %s", strings.Join(got, "\n     "), strings.Join(want, "\n     "))
 	}

@@ -148,7 +148,7 @@ func headOf(path string) string {
 
 // xcodeBuilds: what xcodebuild was given as -derivedDataPath.
 func xcodeBuilds(dir string, deep int) (out []build) {
-	if isDir(filepath.Join(dir, "Build")) && strings.Contains(headOf(filepath.Join(dir, "info.plist")), "<key>WorkspacePath</key>") {
+	if isDir(filepath.Join(dir, "Build")) && byXcode(dir) {
 		return []build{{dir, entries(dir, func(e fs.DirEntry) bool { return e.IsDir() && slices.Contains(xcodeParts, e.Name()) })}}
 	}
 	if deep > 0 {

@@ -161,6 +161,11 @@ func programs() ([]procFiles, error) {
 	return ps, nil
 }
 
+// byXcode: xcodebuild was given the folder as -derivedDataPath.
+func byXcode(dir string) bool {
+	return strings.Contains(headOf(filepath.Join(dir, "info.plist")), "<key>WorkspacePath</key>")
+}
+
 // codePrint is the program's own, without its signature, which has the time in it: the same code
 // installed again is no new version.
 func codePrint(path string) (string, error) {
