@@ -67,7 +67,7 @@ func TestGoneSettings(t *testing.T) {
 	}
 	c := testChat(t, "gone")
 	c.meta.Engine = engineCodex
-	if s := c.cxInstructions(); !strings.Contains(s, workPrompt[:60]) || !strings.Contains(s, "→ Yes, restart it") || !strings.Contains(s, "Always respond in the language the user writes in.") {
+	if s := c.cxInstructions(); !strings.Contains(s, workPrompt[:60]) || !strings.Contains(s, "→ Yes, at night") || !strings.Contains(s, "Always respond in the language the user writes in.") {
 		t.Fatal(s)
 	}
 	if c.compactFrom() != 200_000 {

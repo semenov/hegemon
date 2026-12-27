@@ -107,7 +107,7 @@ func TestOneProjectOneAgent(t *testing.T) {
 		if strings.Contains(text, "OpenRouter") {
 			t.Errorf("%q hears of OpenRouter with no key", engine)
 		}
-		for _, s := range []string{"- → Yes, restart it", "hegemon task add --title", "hegemon handoff --new", "You are the manager", "hegemon models", "hegemon parallel", "--agreed"} {
+		for _, s := range []string{"- → Yes, at night", "hegemon task add --title", "hegemon handoff --new", "You are the manager", "hegemon models", "hegemon parallel", "--agreed"} {
 			if !strings.Contains(text, s) {
 				t.Errorf("%q isn't told of %q", engine, s)
 			}

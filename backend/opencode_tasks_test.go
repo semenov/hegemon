@@ -75,9 +75,9 @@ func TestOpenCodeChatTasks(t *testing.T) {
 			}
 		}
 	}
-	has("a project", c.ocInstructions(), "The work itself is done as tasks", "done by OpenCode, as this chat is", "→ Yes, restart it", "!A task is done by Claude")
+	has("a project", c.ocInstructions(), "The work itself is done as tasks", "done by OpenCode, as this chat is", "→ Yes, at night", "!A task is done by Claude")
 	c.meta.Of = "x"
-	has("a task", c.ocInstructions(), "while they are away", "!The work itself is done as tasks", "!→ Yes, restart it")
+	has("a task", c.ocInstructions(), "while they are away", "!The work itself is done as tasks", "!→ Yes, at night")
 	c.meta.Of = ""
 
 	c.meta.Auto = &Auto{Paused: true}
