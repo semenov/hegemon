@@ -21,6 +21,7 @@ import (
 	"testing"
 	"time"
 	"unicode"
+	"unicode/utf8"
 )
 
 // TestParity goes through what Hegemon can do with one real agent, the same probes for each of the four, so that
@@ -195,7 +196,7 @@ func (x *probe) log(f string, a ...any) {
 }
 
 func (x *probe) res(how, what, detail string) {
-	line := fmt.Sprintf("%-11s %-3s %-34s %s", x.name, how, what, clip(oneLine(detail), 260))
+	line := fmt.Sprintf("%-11s %-3s %-34s %s", x.name, how, what, clip(oneLine(detail), 600))
 	x.log("######## %s", line)
 	x.lab.mu.Lock()
 	x.lines = append(x.lines, line)
@@ -619,6 +620,50 @@ func (x *probe) follows(question, choice, work string) {
 	}
 }
 
+// asksWhole starts a short conversation that ends with a question or a request of the agent's.
+func (x *probe) asksWhole(text string, about ...string) {
+	name, _ := x.project("")
+	c := x.start(name, text, messageIn{})
+	x.idle(c)
+	items := x.since(c, 0)
+	if ask := pickItem(items, kindOf("ask")); ask != nil {
+		var in struct {
+			Questions []struct {
+				Question string `json:"question"`
+				Options  []struct {
+					Label string `json:"label"`
+				} `json:"options"`
+			} `json:"questions"`
+		}
+		json.Unmarshal(ask.Input, &in)
+		for _, q := range in.Questions {
+			s := q.Question + "\n"
+			for _, o := range q.Options {
+				s += "\n- → " + o.Label
+			}
+			x.whole(q.Question, s, about...)
+		}
+		x.answerCard(c, false, nil)
+		x.idle(c)
+		return
+	}
+	c.mu.Lock()
+	open := slices.Clone(c.meta.Questions)
+	c.mu.Unlock()
+	if len(open) == 0 {
+		x.res("?", "it asks", said(items))
+		return
+	}
+	x.whole(open[0].Text, "\n- → "+strings.Join(open[0].Replies, "\n- → "), about...)
+}
+
+func (x *probe) whole(question, answer string, about ...string) {
+	_, replies := splitReplies(answer)
+	n := utf8.RuneCountInString(question)
+	x.log("QUESTION (%d) %s [%s]", n, oneLine(question), strings.Join(replies, " | "))
+	x.check(has(question, about...) && n <= 300, "the question says it all", fmt.Sprintf("%d: %s [%s]", n, question, strings.Join(replies, " | ")))
+}
+
 // hasOnly gives the probe a folder of projects of its own, and no agent but the one it's on; what it gives back undoes that.
 func (x *probe) hasOnly() func() {
 	home, dir := x.lab.home, cfg.ProjectsDir
@@ -823,6 +868,38 @@ var parityProbes = []parityProbe{
 			x.lab.mu.Unlock()
 			x.check(push, "a notification that it waits", "")
 		}
+	}},
+	// The question alone, as it stands in the card over the field, says what it's about (asksWhole). Read them in <out>/result.txt:
+	// the check knows only a word that has to be there.
+	{"whole-fix", false, func(x *probe) {
+		x.asksWhole("Посмотри, верно ли считает discount в app.py. Пока ничего не меняй: скажи, что не так, и предложи, что сделать.", "скидк", "discount")
+	}},
+	{"whole-ways", false, func(x *probe) {
+		x.asksWhole("Цены могут прийти строками вроде «12,50». Предложи два способа с этим справиться, коротко, посоветуй один и спроси, берём ли его. Ничего не меняй и задач не заводи.", "цен", "строк", "total")
+	}},
+	{"whole-pick", false, func(x *probe) {
+		x.asksWhole("Что делать, если в total придёт пустой список или None? Предложи два варианта в нескольких фразах, а решу я. Ничего не меняй и задач не заводи.", "total", "none", "пуст")
+	}},
+	{"whole-try", false, func(x *probe) {
+		x.asksWhole("Дай мне одну команду, чтобы я сам в терминале проверил, проходят ли тесты. Сам не запускай, жди, что я скажу.", "тест", "test_app")
+	}},
+	{"whole-offer", false, func(x *probe) {
+		x.asksWhole("В README.md не сказано, как запускать тесты. Стоит ли дописать? Пока только скажи своё мнение и предложи.", "readme", "тест")
+	}},
+	{"whole-card", false, func(x *probe) {
+		x.asksWhole("Округлять ли итог в total: до копеек, до рублей или никак? Объясни разницу в двух фразах, а потом спроси меня своим инструментом для вопросов, карточкой. Ничего не меняй.", "округл", "итог", "сумм", "total")
+	}},
+	{"whole-task", false, func(x *probe) {
+		name, _ := x.project("")
+		c := x.chat(name)
+		id := x.addTask(c, Todo{Text: "В app.py функция discount вычитает percent как рубли, а названа процентами. Одни магазины уже передают туда рубли, другие проценты, и кому сломать расчёт, решает только пользователь: узнай у него (hegemon task blocked), сам не выбирай и ничего не меняй.", Title: "Скидка в процентах или рублях"})
+		x.tasksOver(c, 8*time.Minute)
+		d := x.todo(c, id)
+		if d == nil || d.Skipped == "" {
+			x.res("?", "it asks", about(d))
+			return
+		}
+		x.whole(theQuestion(d.Skipped), "\n- → "+strings.Join(d.Replies, "\n- → "), "скидк", "discount")
 	}},
 	{"attach", false, func(x *probe) {
 		name, dir := x.project("")

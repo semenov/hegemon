@@ -167,6 +167,8 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
     Codex's first go hung for a reason of the probe's: a message in the same instant as its thread was let go.
 40. hgm-cdvnxa, Dec 26: `docs/chat-ui.md`, "A question stays until it's answered". Probe `held` on Haiku, GPT-6 Luna (four times) and DeepSeek V4.1 Flash on Go: all five things in the last round. Antigravity not live: over half of its five hours was gone; its
     messages and notes go the same way (`send`, `put`). Asked by the agent's own card instead of words (OpenCode, once), the question is another thing (`ask`): news wait until it's answered.
+41. hgm-jygq9j, Dec 27: `docs/chat-ui.md`, "The question says by itself what it's about". Probes `whole-*`, before and after: Gemini Helium 1 of 4 clear, then 7 of 7; Haiku 1 of 6, then nearly all; DeepSeek about half, then nearly all; GPT-6 Luna: tasks' questions and
+    cards clear, in a chat it mostly states its offer without asking, before as after, and keeps "Берём его?" where the user put it so.
 
 Besides: **Google keeps Antigravity's conversations** (`docs/engines.md`), and since HQ and moving work are on for it too, `hegemon projects` there tells Google the names and descriptions of the user's projects, and `hegemon task list` in HQ the titles and reports of their tasks.
 

@@ -45,7 +45,7 @@ The names of private servers and projects it takes from the line `personal:` in 
 | That a new project has git already (`newProjectNote`) | in a project just made, if it got it |
 | Folders macOS guards | on a Mac; with the projects' own folder, and that it's open if it's itself in Documents or the like |
 
-A task's question to the user is read by somebody who has forgotten everything (hgm-x46w4m, Dec 25): one or two sentences on what the task is about, what's to be decided, how the answers differ for them, what the agent advises. `blockedWords`, one text for all the rules of tasks.
+A task's question to the user is read by somebody who has forgotten everything (hgm-x46w4m, Dec 25): one or two sentences on what the task is about, what's to be decided, how the answers differ for them, what the agent advises. `blockedWords`, one text for all the rules of tasks. Its last paragraph, and that of any message with a question, is to be clear alone: `wholePrompt` (`docs/chat-ui.md`, Quick replies).
 What's told with the user's words on a task's page: `talkNote`, `sharedTalkNote`.
 
 The shortened texts are made from the whole ones by swapping pieces; change the whole one, and `TestInstructionsFit` says which piece isn't found any more.

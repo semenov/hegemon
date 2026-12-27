@@ -435,7 +435,7 @@ func (c *Chat) talkCommand(r *Chat, how string, req localRequest) (answer string
 	return "", errors.New("this task isn't being done now, you're only talking about it with the user. If their words are the decision, or ask for work: hegemon task go, and end your turn; it's taken up again right after"), true
 }
 
-const noQuestion = "the user sees no question to answer. End the report with one concrete question, a short paragraph of its own with a question mark, clear without the rest of the text; after it, if short answers will do, only the list of them (- → ...)"
+const noQuestion = "the user sees no question to answer. End the report with one concrete question, a short paragraph of its own with a question mark, clear without the rest of the text (it names the thing and what is proposed, not \"this\" or \"the second option\"); after it, if short answers will do, only the list of them (- → ...)"
 
 // lastSaid is the user's words in the talk since the last report, "" if they've said nothing. Caller holds c.mu.
 func (t *Todo) lastSaid() string {
