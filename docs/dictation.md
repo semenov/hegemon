@@ -27,8 +27,8 @@ The way through the computer (steno, Whisper; all the rest of this file) is the 
   without their word. **A new English word goes only into steno**, for the Mac app. Only the edges' spaces are cut, and in the middle of a text that's there already `Splice` tidies the seam.
 - The gate is steno's `gate.go` in Swift (`VoiceGate`), at -50 dB as there.
 - **Against Steno Lab's own engine and gate, fed as it feeds them** (FP16, graphics chip, terms off), on this Mac, on the user's recordings: 200 of 200 to the letter (6314 words), nothing shown was rewritten; in pieces of 10 s (a model that was late) 60 of 60.
-  The way of the sound, 60 recordings, 2165 words: through a microphone of 48 kHz and our converter 29 other words, the same in one go at the best quality; a mere shift by 5 ms gives 63, so that's the model's own wavering, not the converter. Through 8 kHz,
-  as an old Bluetooth headset has it, 109. The processor instead of the graphics chip may give another word too. Not compared: two phones' microphones on the same speech.
+  The way of the sound, 60 recordings, 2165 words: through a microphone of 48 kHz and our converter 29 other words, the same in one go at the best quality; a mere shift by 2.5 ms gives 63, so that's the model's own wavering, not the converter. Through 8 kHz,
+  as an old Bluetooth headset has it, 109. The processor instead of the graphics chip may give another word too. A Debug build is no slower to matter (31 times faster than speech on the Mac, 35 optimized). Not compared: two phones' microphones on the same speech.
 - The microphone is opened as in Steno Lab: `.record`, `.measurement`, **no Bluetooth**: with AirPods in, the device's own microphone hears. Before, theirs did, by the telephone profile (HFP), with less of the voice in it and a switch at the beginning.
   "Speak…" shows only once the microphone hears. Each opening is in the app's log: which microphone, its rate, how long it took.
 - `probe.log` has "speech: ..." for each dictation: how long the model took to load, the time of a step, memory, how many frames were late.
