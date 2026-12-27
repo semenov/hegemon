@@ -81,7 +81,7 @@ const maxTask = 64 << 10
 // ---- the commands' side ----
 
 type localRequest struct {
-	Cmd   string `json:"cmd"` // projects | models | handoff | topic | task | parallel | pair | send | add
+	Cmd   string `json:"cmd"` // projects | models | handoff | topic | task | parallel | repos | pair | send | add
 	Chat  string `json:"chat"`
 	To    string `json:"to,omitempty"`
 	New   bool   `json:"new,omitempty"` // a project to make, named To, or after the task
@@ -265,11 +265,11 @@ func handleLocal(r localRequest) (string, error) {
 	if r.Cmd == "permit" {
 		return c.permitHook(r)
 	}
-	if r.Text = strings.TrimSpace(r.Text); r.Text == "" && r.Cmd != "parallel" && !slices.Contains([]string{"list", "show", "start", "restore", "model", "merge", "land", "take", "leave", "wait", "drop", "go", "run", "runs", "halt", "line", "move", "unask"}, r.To) {
+	if r.Text = strings.TrimSpace(r.Text); r.Text == "" && r.Cmd != "parallel" && r.Cmd != "repos" && !slices.Contains([]string{"list", "show", "start", "restore", "model", "merge", "land", "take", "leave", "wait", "drop", "go", "run", "runs", "halt", "line", "move", "unask"}, r.To) {
 		return "", errors.New("the task is empty")
 	}
 	if c.isRoom() {
-		if r.Cmd != "task" && r.Cmd != "parallel" {
+		if r.Cmd != "task" && r.Cmd != "parallel" && r.Cmd != "repos" {
 			return "", errors.New("this session does one task: finish it, and mention the rest in your report (or `hegemon task add`)")
 		}
 		of := getChat(c.meta.Of)
@@ -278,6 +278,9 @@ func handleLocal(r localRequest) (string, error) {
 		}
 		if r.Cmd == "parallel" {
 			return of.parallelCommand(r, true)
+		}
+		if r.Cmd == "repos" {
+			return of.reposCommand(r, c)
 		}
 		return of.taskCommand(c, r)
 	}
@@ -303,6 +306,8 @@ func handleLocal(r localRequest) (string, error) {
 	switch r.Cmd {
 	case "parallel":
 		return c.parallelCommand(r, false)
+	case "repos":
+		return c.reposCommand(r, nil)
 	case "handoff":
 		return handoffTask(c, r)
 	case "task":

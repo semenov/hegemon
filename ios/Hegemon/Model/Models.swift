@@ -701,8 +701,12 @@ struct FolderInfo: Codable, Equatable, Sendable {
     var connected: Bool?
     /// Why it can't be opened, in the server's words.
     var closed: String?
+    /// The repositories inside it, each with what's only here.
+    var repos: [Inside]?
+    struct Inside: Codable, Equatable, Sendable { var name: String; var changed, unpushed: Int? }
 
     enum CodingKeys: String, CodingKey {
+        case repos
         case path, trash, exists, deletable, bytes, git, changed, unpushed, connected, closed
         case noRemote = "no_remote"
     }

@@ -89,6 +89,8 @@ type folderInfo struct {
 	NoRemote  bool   `json:"no_remote,omitempty"` // a git repo with no remote at all
 	Connected bool   `json:"connected,omitempty"` // from elsewhere: removing the project leaves the folder
 	Closed    string `json:"closed,omitempty"`    // why it can't be opened
+
+	Repos []repoState `json:"repos,omitempty"` // the repositories inside it (around.go)
 }
 
 // projectInfo asks nothing of a folder the system keeps closed.
@@ -137,7 +139,22 @@ func dirInfo(dir string) folderInfo {
 			info.Unpushed, _ = strconv.Atoi(strings.TrimSpace(out))
 		}
 	}
+	for _, name := range reposIn(dir) { // of a project around repositories, or not one yet: they'd go too
+		at := repoAt(dir, name)
+		r := repoState{Name: name, Changed: len(uncommitted(at))}
+		if out, err := git(at, "rev-list", "--count", "HEAD", "--branches", "--not", "--remotes"); err == nil {
+			r.Unpushed, _ = strconv.Atoi(out)
+		}
+		info.Repos = append(info.Repos, r)
+	}
 	return info
+}
+
+// repoState is what would be lost with a repository inside the project: also the commits of its other branches, the tasks'.
+type repoState struct {
+	Name     string `json:"name"`
+	Changed  int    `json:"changed,omitempty"`
+	Unpushed int    `json:"unpushed,omitempty"`
 }
 
 var duTime = 5 * time.Second

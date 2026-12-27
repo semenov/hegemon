@@ -92,6 +92,8 @@ func main() {
 		err = cmdSend(os.Args[2:])
 	case "parallel":
 		err = cmdParallel(os.Args[2:])
+	case "repos":
+		err = cmdRepos(os.Args[2:])
 	case "use":
 		err = cmdUse(os.Args[2:])
 	case "outside":
@@ -156,6 +158,8 @@ func main() {
                      that task: done, blocked or stop, with why (on stdin), step "<what>", add,
                      and in a copy of the project (where it has git) merge and land; with other projects ask, need, wait
   hegemon parallel   in a chat: how many tasks go at once in this project, and its rules for them
+  hegemon repos      in a chat: the clean repositories this project lies around; add <address>, clone the missing ones,
+                     around: make the project such a one (first it says what would move)
   hegemon send       for programs and scripts: tell a project's chat something, or give it a task (hegemon send --help):
                      echo "The backup failed" | hegemon send shop --from "Nightly backup"
   hegemon use        <name> -- <command>: runs it once nobody else uses that thing

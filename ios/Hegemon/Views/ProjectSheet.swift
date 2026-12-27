@@ -39,6 +39,7 @@ struct ProjectSheet: View {
             }
 
             FolderTrouble(project: name, closed: folder?.closed)
+            AroundCard(project: name)
 
             VStack(alignment: .leading, spacing: 10) {
                 Text(p?.about.flatMap { $0.isEmpty ? nil : $0 } ?? tr("No description yet", "Описания пока нет"))
@@ -138,6 +139,7 @@ struct ProjectSheet: View {
         .presentationDragIndicator(.visible)
         .presentationBackground(Theme.surface)
         .presentationCornerRadius(28)
+        .asksRepos(name)
         .task(id: project?.path) { folder = await store.projectFolder(name) } // anew once it's found elsewhere
         .alert(tr("Rename", "Переименовать"), isPresented: $renaming) {
             TextField("name", text: $newName)

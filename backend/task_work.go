@@ -198,6 +198,9 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 		if how == "merge" {
 			return c.askMerge(id, bg)
 		}
+		if req.Key != "" {
+			return c.landInner(id, req.Key)
+		}
 		return c.landTask(id)
 	default:
 		return "", errors.New("in a task's own session there are only run, runs, halt, go, take, leave, merge, land, done, blocked, stop, step, add, show, list, and for other projects ask, need, wait, answer, drop and agreed")
@@ -270,6 +273,12 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 		if err := notLanded(w); err != nil {
 			return "", fmt.Errorf("the task isn't in %s yet: %v. Commit, then hegemon task merge, then hegemon task land; then report", w.Base, err)
 		}
+		if err := w.innerLoose(); err != nil {
+			return "", fmt.Errorf("%v; then report", err)
+		}
+		if err := w.unnamed(req.Text); err != nil {
+			return "", err
+		}
 	}
 	if copied && (how == "blocked" || how == "wait") && last {
 		if op := underWay(w.Dir); op != "" {
@@ -277,6 +286,9 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 		}
 		if dirty, _ := w.dirty(); dirty != "" {
 			return "", fmt.Errorf("commit the unfinished work on %s first (this copy is given to the next task), or remove what isn't needed; then report:\n%s", t.Key, clip(dirty, 800))
+		}
+		if err := w.innerLoose(); err != nil {
+			return "", fmt.Errorf("%v; then report", err)
 		}
 		if t.Group != "" && w.ahead() > 0 && w.onBranch() && hasBranch(w.Main, t.Key) {
 			return "", fmt.Errorf("%s has commits that aren't in %s: merge what's finished, and bring the unfinished to %s; then report", w.Branch, w.Base, t.Key)
@@ -942,7 +954,7 @@ func cmdTask(args []string) error {
 		stdin = false
 	case (r.To == "unask" || r.To == "merge" || r.To == "land" || r.To == "wait" || r.To == "runs") && len(args) == 0:
 		stdin = false
-	case (r.To == "start" || r.To == "show" || r.To == "restore") && len(args) == 1:
+	case (r.To == "start" || r.To == "show" || r.To == "restore" || r.To == "land") && len(args) == 1:
 		r.Key, stdin = args[0], false
 	case r.To == "ask" && len(args) < 2:
 		if len(args) == 1 {

@@ -103,7 +103,7 @@ func (c *Chat) cantTake(t Todo, i int) string {
 // offer is what waits and could be taken along, for the session that starts on t; "" for nothing. Caller
 // holds c.mu.
 func (c *Chat) offer(t Todo) string {
-	if c.auto().Paused || t.ReadOnly || t.Alone || t.Group != "" || t.answered() {
+	if c.auto().Paused || t.ReadOnly || t.Alone || t.Group != "" || t.answered() || isAround(c.mainDir()) {
 		return ""
 	}
 	var b strings.Builder
@@ -147,6 +147,8 @@ func (c *Chat) takeTasks(r *Chat, keys []string) (string, error) {
 		return "", errors.New("this session can't change the project's files, so it takes no other tasks")
 	case t.Alone:
 		return "", errors.New("this task is to go alone")
+	case isAround(c.mainDir()): // whose work the branches in them are would be lost
+		return "", errors.New("with repositories inside the project each task has branches of its own there, so the others go in their turn")
 	case c.auto().Paused:
 		return "", errors.New("the user holds the queue: do only the task you have")
 	case len(ids)+len(keys) > maxTogether:
@@ -554,7 +556,7 @@ func (c *Chat) ownCommits(t Todo) (out []string) {
 		if copied {
 			dir, from = w.Dir, w.Base
 		}
-		if from == "" {
+		if from == "" || copied && p.Path != "." {
 			continue
 		}
 		for h, keys := range commitTasks(dir, from+"..HEAD") {
@@ -568,7 +570,7 @@ func (c *Chat) ownCommits(t Todo) (out []string) {
 
 // landedTogether notes merged commits with the tasks they name; those that name none are the lead's. Caller
 // holds c.mu.
-func (c *Chat) landedTogether(lead, base string, commits []Commit, tasks map[string][]string) {
+func (c *Chat) landedTogether(lead, path, base string, commits []Commit, tasks map[string][]string) {
 	of := map[string][]Commit{}
 	for _, x := range commits {
 		found := false
@@ -583,7 +585,7 @@ func (c *Chat) landedTogether(lead, base string, commits []Commit, tasks map[str
 	}
 	for id, cs := range of {
 		if i := c.todoAt(id); i >= 0 {
-			c.todos[i].landed(cs)
+			c.todos[i].landed(path, cs)
 			c.todos[i].event(evMerged, fmt.Sprintf("Merged into %s: %s", base, plural(len(cs), "commit")))
 		}
 	}

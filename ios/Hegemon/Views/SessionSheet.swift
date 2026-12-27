@@ -15,6 +15,7 @@ struct SessionSheet: View {
     private var paid: Bool { chat.meta.engine == .openCode && !chat.meta.onGo }
     let act: (Action) -> Void
     @Environment(AppStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
     @State private var height: CGFloat = 420
     @State private var confirmReset = false
     @State private var confirmDelete = false
@@ -50,7 +51,13 @@ struct SessionSheet: View {
                 }
             }
 
-            if part != .limits, !chat.meta.isPlanning, !chat.meta.isTopic { FolderTrouble(project: chat.meta.project) }
+            if part != .limits, !chat.meta.isPlanning, !chat.meta.isTopic {
+                FolderTrouble(project: chat.meta.project)
+                AroundCard(project: chat.meta.project, say: { text in
+                    dismiss()
+                    chat.send(text, images: [])
+                }, brief: true)
+            }
 
             if part != .limits, chat.state.busy, !chat.state.works { OwnTurn(chat: chat) }
 
@@ -201,6 +208,7 @@ struct SessionSheet: View {
         .padding(.top, 26)
         .padding(.bottom, 12)
         .macCloseButton()
+        .asksRepos(chat.meta.isPlanning || chat.meta.isTopic ? "" : chat.meta.project)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         .frame(maxHeight: .infinity, alignment: .top)
         .presentationDetents([.height(height)])
@@ -257,6 +265,12 @@ struct SessionSheet: View {
         if f.changed > 0 { lost.append(tr("\(f.changed) uncommitted " + (f.changed == 1 ? "change" : "changes"), many(f.changed, "незакоммиченное изменение", "незакоммиченных изменения", "незакоммиченных изменений"))) }
         if f.noRemote == true { lost.append(tr("no remote: its whole history is only here", "нет удалённого репозитория: вся история только здесь")) }
         else if f.unpushed > 0 { lost.append(tr("\(f.unpushed) " + (f.unpushed == 1 ? "commit" : "commits") + " not pushed anywhere", many(f.unpushed, "коммит", "коммита", "коммитов") + ", которых больше нигде нет")) }
+        for r in f.repos ?? [] {
+            var only: [String] = []
+            if let n = r.changed, n > 0 { only.append(tr("\(n) uncommitted", "не закоммичено \(n)")) }
+            if let n = r.unpushed, n > 0 { only.append(tr("\(n) " + (n == 1 ? "commit" : "commits") + " on no server", "нет на сервере: " + many(n, "коммит", "коммита", "коммитов"))) }
+            if !only.isEmpty { lost.append(tr("in \(r.name) ", "в \(r.name) ") + only.joined(separator: tr(" and ", " и "))) }
+        }
         if !lost.isEmpty { s += tr("\n\nThe git repo has ", "\n\nВ репозитории git: ") + lost.joined(separator: ", ") + "." }
         return s
     }

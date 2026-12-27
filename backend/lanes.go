@@ -347,6 +347,7 @@ func (r *Chat) endRoom(needed func(p *claudeProc) bool) {
 func (c *Chat) openPlace(r *Chat, t Todo, j Job) (*workplace, error) {
 	c.mu.Lock()
 	main, base, beside := c.mainDir(), j.Base, ""
+	after := c.goesOnFrom(t)
 	if f := c.inFolder(); f != nil && f.ID != t.ID {
 		beside = fmt.Sprintf("%s %q", f.Key, clip(oneLine(f.name()), 100))
 	}
@@ -363,6 +364,9 @@ func (c *Chat) openPlace(r *Chat, t Todo, j Job) (*workplace, error) {
 		}
 		p, err := openCopy(main, j.Copy, t.branch(), base)
 		if err != nil {
+			return nil, err
+		}
+		if err := p.openInner(after); err != nil {
 			return nil, err
 		}
 		p.Beside, p.Moved = beside, t.leftFolder()
@@ -389,7 +393,11 @@ func rulesFor(t Todo, w *workplace, own projectRules) string {
 	}
 	rules = strings.Replace(rules, "{permits}", permitRules, 1)
 	rules = strings.Replace(rules, "{links}", linksWords(own.alone), 1)
-	rules = strings.Replace(rules, "{long}", longRules(copied, t.ReadOnly), 1) + own.note()
+	rules = strings.Replace(rules, "{long}", longRules(copied, t.ReadOnly), 1)
+	if !copied {
+		rules += aroundRepos(t, own.dir, own.repos)
+	}
+	rules += own.note()
 	if isCX(t.Model) {
 		return cxRules(rules)
 	}

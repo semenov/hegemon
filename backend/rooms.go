@@ -360,6 +360,7 @@ func (c *Chat) tasksNote() (note, text string) {
 			about += "\n" + fmt.Sprintf(severalAtOnce, n)
 		}
 	}
+	about += c.aroundNote()
 	if c.meta.TaskRules != "" {
 		about += "\nThe project's rules for tasks, which each of them gets (hegemon parallel):\n" + c.meta.TaskRules
 	}

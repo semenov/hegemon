@@ -500,7 +500,7 @@ func (c *Chat) leftFree(id string) bool {
 	c.mu.Unlock()
 	if copied {
 		dirty, err := w.dirty()
-		return err == nil && dirty == "" && underWay(w.Dir) == "" && t.Group == ""
+		return err == nil && dirty == "" && underWay(w.Dir) == "" && w.innerLoose() == nil && t.Group == ""
 	}
 	return t.aside() || t.offBranch(dir) == ""
 }

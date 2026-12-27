@@ -43,6 +43,8 @@ The names of private servers and projects it takes from the line `personal:` in 
 | How to work in a copy (`copyRules`), what the chat has to know of it (`inCopies`) | where the project has git in its own folder |
 | How to add tasks that go beside others (`severalAtOnce`) | where more than one goes at once |
 | That a new project has git already (`newProjectNote`) | in a project just made, if it got it |
+| That a private project around clean repositories can be made (`aroundPrompt`; told to going chats by `aroundRev`) | chats of projects |
+| What holds in such a project (`aroundChat`; for tasks `aroundRules`, `aroundInFolder`, `aroundReads`), and to read a repository's own instructions first (`aroundOwn`) | only in a project around repositories |
 | Folders macOS guards | on a Mac; with the projects' own folder, and that it's open if it's itself in Documents or the like |
 
 A task's question to the user is read by somebody who has forgotten everything (hgm-x46w4m, Dec 25): one or two sentences on what the task is about, what's to be decided, how the answers differ for them, what the agent advises. `blockedWords`, one text for all the rules of tasks. Its last paragraph, and that of any message with a question, is to be clear alone: `wholePrompt` (`docs/chat-ui.md`, Quick replies).

@@ -1324,6 +1324,8 @@ struct DraftChatView: View {
     @State private var about = false
     @State private var signing: Engine?
     @State private var picking = false
+    /// The panel for a project around repositories.
+    @State private var repos = false
 
     /// The draft of a new project that isn't named yet: the Mac names it after the first message (names.go).
     static let fresh = "*new"
@@ -1366,6 +1368,20 @@ struct DraftChatView: View {
                     .accessibilityElement(children: .combine).accessibilityIdentifier("draft.aside")
             }
             aboutStart
+            if isFresh, store.knowsRepos {
+                Button { Haptics.tap(); hideKeyboard(); error = nil; repos = true } label: {
+                    HStack(spacing: 7) {
+                        Image(systemName: "folder.badge.gearshape").font(.ui(14, .medium))
+                        Text(tr("Around repositories", "Вокруг репозиториев")).font(.ui(15, .medium))
+                    }
+                    .foregroundStyle(Theme.link).padding(.vertical, 8).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(sending || store.cannotWork(Engine(model)))
+                .accessibilityIdentifier("draft.repos")
+            } else if info != nil {
+                AroundCard(project: name, say: { start($0, [], [], []) }, brief: true).padding(.top, 14).disabled(sending)
+            }
             if let error { Text(error).font(.ui(14)).foregroundStyle(Theme.red).padding(.top, 6) }
             Spacer()
             Spacer()
@@ -1396,6 +1412,7 @@ struct DraftChatView: View {
         }
         .ignoresSafeArea(.keyboard, edges: .bottom)
         .task { await store.loadCommands(project: isPlanning ? Self.planning : name) }
+        .asksRepos(name)
         .toolbar {
             // A project that's there already: all about it (pin, rename, archive, delete).
             if info != nil {
@@ -1407,6 +1424,11 @@ struct DraftChatView: View {
         }
         .connects($signing, store)
         .sheet(isPresented: $picking) { PickSubscriptionSheet().environment(store) }
+        .sheet(isPresented: $repos) {
+            AroundSheet(sending: sending, error: error) { text, links in
+                start(text, [], [], [], repos: links)
+            }
+        }
         .sheet(isPresented: $about) {
             ProjectSheet(name: name) { route in
                 about = false
@@ -1436,7 +1458,7 @@ struct DraftChatView: View {
         }
     }
 
-    private func start(_ text: String, _ images: [Attachment], _ files: [FileAttachment], _ secrets: [SecretAttachment]) {
+    private func start(_ text: String, _ images: [Attachment], _ files: [FileAttachment], _ secrets: [SecretAttachment], repos: [String] = []) {
         sending = true
         error = nil
         Task {
@@ -1446,6 +1468,7 @@ struct DraftChatView: View {
                 var refs: [[String: Any]] = []
                 for f in files { refs.append(try await store.upload(f)) }
                 body["files"] = refs
+                if !repos.isEmpty { body["repos"] = repos }
                 // "default" is over the settings' model; a server without settings doesn't know the word.
                 if let picked, !picked.model.isEmpty || store.settings != nil {
                     body["model"] = picked.model.isEmpty ? "default" : picked.model
@@ -1461,6 +1484,7 @@ struct DraftChatView: View {
                     s = try Coding.decoder.decode(ChatSummary.self, from: try await store.call("POST", "/api/chats", body: body, timeout: wait))
                 }
                 Haptics.send()
+                self.repos = false
                 var p = path
                 p.removeLast()
                 p.append(.chat(s.id))

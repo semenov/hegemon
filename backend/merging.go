@@ -420,7 +420,7 @@ func (c *Chat) mergeAfter() *Todo {
 // none any more. No lock held.
 func (c *Chat) leaveToMerge(id string, w workplace, bg int) (out string, done bool, err error) {
 	if notLanded(w) == nil {
-		return "Everything of yours is in " + w.Base + " already: report.", true, nil
+		return "Everything of yours is in " + w.Base + " already: report." + w.stays(), true, nil
 	}
 	if err := w.committed(); err != nil {
 		return "", true, err
@@ -460,7 +460,7 @@ func (w workplace) committed() error {
 	if dirty, _ := w.dirty(); dirty != "" {
 		return fmt.Errorf("commit your work on %s first (this copy is given to the next task), or remove what isn't needed:\n%s", w.Branch, clip(dirty, 800))
 	}
-	return nil
+	return w.innerLoose()
 }
 
 // putAside: the session's turn is over, and what it does waits to be merged: without a place, a copy or a live
@@ -522,7 +522,7 @@ func (c *Chat) askMerge(id string, bg int) (string, error) {
 		c.todosChanged()
 	}
 	c.mu.Unlock()
-	return "It's your turn to merge. " + mergeText(w), nil
+	return "It's your turn to merge. " + mergeText(w) + w.stays(), nil
 }
 
 // mergeText is what to do with the turn.
@@ -571,13 +571,13 @@ func (c *Chat) landTask(id string) (string, error) {
 			c.todosChanged()
 		}
 		c.mu.Unlock()
-		return "Everything of yours is in " + w.Base + " already.", nil
+		return "Everything of yours is in " + w.Base + " already." + w.stays(), nil
 	}
 	tasks := commitTasks(w.Main, l.From+".."+l.Head)
 	log.Printf("chat %s: task %s: %d commits into %s", c.meta.ID[:8], w.Branch, len(l.Commits), w.Base)
 	c.mu.Lock()
 	if c.todoAt(id) >= 0 {
-		c.landedTogether(id, w.Base, l.Commits, tasks)
+		c.landedTogether(id, ".", w.Base, l.Commits, tasks)
 		c.todosChanged()
 	}
 	c.mu.Unlock()
@@ -585,7 +585,7 @@ func (c *Chat) landTask(id string) (string, error) {
 	if len(l.Over) > 0 {
 		out += fmt.Sprintf(" In the project's folder there were uncommitted changes in files you changed too: %s. They're there still, uncommitted, on top of your work; as they were before: %s.", strings.Join(l.Over, ", "), l.Was)
 	}
-	return out, nil
+	return out + w.stays(), nil
 }
 
 func plural(n int, what string) string {
@@ -596,13 +596,13 @@ func plural(n int, what string) string {
 }
 
 // landed notes the commits in the run under way.
-func (t *Todo) landed(commits []Commit) {
+func (t *Todo) landed(path string, commits []Commit) {
 	if len(t.Runs) == 0 {
 		return
 	}
 	repos := t.Runs[len(t.Runs)-1].Repos
 	for i := range repos {
-		if p := &repos[i]; p.Copy > 0 {
+		if p := &repos[i]; p.Copy > 0 && p.Path == path {
 			p.Commits = append(slices.Clone(commits), p.Commits...)
 		}
 	}

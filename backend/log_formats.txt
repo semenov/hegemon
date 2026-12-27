@@ -97,6 +97,7 @@ chat %s: task %s takes along %s
 chat %s: task %s waits for its limit, another engine's goes first
 chat %s: task %s, asked by another project: %s
 chat %s: task %s: %d commits into %s
+chat %s: task %s: %d commits into %s of %s
 chat %s: task %s: %d%% of its limit left, pausing
 chat %s: task %s: %s
 chat %s: task %s: %v
@@ -125,6 +126,8 @@ chat %s: the sketch %s is now %s
 chat %s: the user's words have decided its question
 chat %s: told of its tasks: %d news, %d characters, %d tokens in the conversation
 claude: limits: %v
+clone of %s: %v
+clone of %s: in %s
 codex: %s panicked: %v
 codex: %v
 codex: exited (%v): %s
@@ -140,6 +143,7 @@ copy %s made
 copy %s removed: not needed for %v
 copy %s stays: %s
 copy %s: %s is there already
+copy %s: %s/%s moved to %s
 copy %s: %s: %v
 copy %s: %v
 copy %s: a build stays: %s
@@ -197,6 +201,7 @@ places: %s: %v
 places: %v
 project %s connected: %s
 project %s forgotten, its folder stays: %s
+project %s is around %s now
 project %s moved to the Trash
 project %s renamed to %s
 project %s: its folder was %s, now %s

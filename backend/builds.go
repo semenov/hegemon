@@ -326,7 +326,7 @@ func (c *Chat) takeBuilds(now time.Time) (main string, taken []takenBuilds) {
 		if b := gitBranch(dir); b != "" && slices.Contains(waiting, b) {
 			continue
 		}
-		if builds := buildsIn(dir); len(builds) > 0 {
+		if builds := append(buildsIn(dir), innerBuilds(dir)...); len(builds) > 0 {
 			dues = append(dues, due{dir, st.ModTime(), builds})
 		} else {
 			buildsGone[dir] = st.ModTime()

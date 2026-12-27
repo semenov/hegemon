@@ -283,6 +283,7 @@ func (c *Chat) freeCopy(t Todo, main string) {
 	if base != "" && gitOK(main, "merge-base", "--is-ancestor", "refs/heads/"+t.Key, "refs/heads/"+base) && !gitOK(main, "rev-parse", "-q", "--verify", cutRef(t.Key)) {
 		git(main, "branch", "-q", "-D", t.Key)
 	}
+	dropEmpty(main, t.Key)
 }
 
 // cancelledIn is the commits about to be merged that are for cancelled tasks alone. No lock held.
@@ -318,7 +319,7 @@ func (t *Todo) lookAgain(dir string) {
 			}
 			continue
 		}
-		t.adopt(full)
+		t.adopt(dir)
 		p.Unfinished = nil
 		revs := "refs/heads/" + p.Branch + "..refs/heads/" + t.Key
 		if cs := ofTask(commitsIn(full, revs), commitTasks(full, revs), t.Key, r.With); len(cs) > 0 {

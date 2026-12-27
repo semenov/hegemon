@@ -51,3 +51,5 @@ API 7 (Dec 25): tasks are cancelled and returned to work (`canceltodo`, `restore
 API 9 (Dec 27): `GET /api/speech`, the token with which an iPhone or iPad loads the speech model (`docs/dictation.md`, On the iPhone). With an older one the loading says to update the computer; a model that is there already needs no server.
 
 API 8 (Dec 26): topics (`docs/topics.md`). They come in the list as `topics` and `older_topics`, beside `chats`, so an older app doesn't see them, as projects or otherwise; a notification from one still opens it there. With an older server the app has no switch and no "Discuss separately". Nobody is asked to update.
+
+API 10 (Dec 27): projects around repositories (`GET /api/projects/:name/repos`, `repos` when a project is made; `docs/workshop.md`). With an older one the app shows nothing of it. Nobody is asked to update.

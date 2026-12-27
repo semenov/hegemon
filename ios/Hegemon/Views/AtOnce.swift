@@ -56,6 +56,7 @@ struct AtOnce: View {
             Text(note).font(.ui(13)).foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("tasks.atonce.note")
+            if serial != nil { AroundCard(project: chat.meta.project) { chat.send($0, images: []) }.padding(.top, 6) }
             if !rules.isEmpty {
                 Button { rulesShown = true } label: {
                     HStack(spacing: 5) {
@@ -76,6 +77,7 @@ struct AtOnce: View {
         }
         .padding(.vertical, 4)
         .padding(.trailing, 2)
+        .asksRepos(chat.meta.project)
         .task(id: auto?.atOnce) { if auto?.atOnce != nil { why = await chat.whyOneAtATime() } }
         .sheet(isPresented: $rulesShown) { TaskRules(text: rules) }
     }

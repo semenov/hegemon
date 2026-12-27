@@ -51,6 +51,11 @@ type workplace struct {
 	Beside  string   // the task that works in the project's folder itself meanwhile (inFolder)
 	Moved   bool     // the task itself worked there until now
 	Cut     string   // the ref with a merge or rebase cut off in the middle, as it stood
+	// The clean repositories in it (around.go): each is a workplace of its own, in the same place. Repo is that place, "repos/backend".
+	Inner []workplace
+	Repo  string
+	From  string   // the branch of the task it continues, which this one began from
+	Left  []string // branches of other tasks with work that isn't in Base
 }
 
 func placeAt(main string, n int, branch, base string) workplace {
@@ -166,7 +171,11 @@ func (t Todo) leftFolder() bool {
 
 // marks is the workplace in a task's run.
 func (w workplace) marks() []RepoMark {
-	return []RepoMark{{Path: ".", Copy: w.Copy, Branch: w.Base, Head: gitHead(w.Main)}}
+	out := []RepoMark{{Path: ".", Copy: w.Copy, Branch: w.Base, Head: gitHead(w.Main)}}
+	for _, i := range w.all() {
+		out = append(out, i.mark())
+	}
+	return out
 }
 
 func (w workplace) ahead() int { return aheadOf(w.Dir, w.Base) }
@@ -272,42 +281,53 @@ func openCopy(main string, n int, branch, base string) (workplace, error) {
 	if err := os.MkdirAll(copiesRoot(), 0o755); err != nil {
 		return w, err
 	}
+	if err := w.open(base); err != nil {
+		return w, err
+	}
+	touchCopy(w.Dir)
+	w.Brought, w.Kept, w.Lacks = bring(main, w.Dir)
+	w.Open = uncommitted(main)
+	return w, nil
+}
+
+// open makes it a worktree of Main on the task's branch; a new branch begins from there.
+func (w *workplace) open(from string) error {
+	main, branch, base := w.Main, w.Branch, w.Base
 	if !there(w.Dir) {
 		git(main, "worktree", "prune")
 		if _, err := git(main, "worktree", "add", "-q", "--detach", w.Dir, base); err != nil {
 			if there(w.Dir) { // half of one would be taken for a copy
 				git(main, "worktree", "remove", "--force", "--force", w.Dir)
 			}
-			return w, err
+			return err
 		}
 		log.Printf("copy %s made", w.Dir)
 	}
 	if !sameRepo(main, w.Dir) {
 		git(main, "worktree", "repair", w.Dir)
 		if !sameRepo(main, w.Dir) {
-			return w, fmt.Errorf("%s isn't a copy of this project: look what's there and move it away", w.Dir)
+			return fmt.Errorf("%s isn't a copy of this project: look what's there and move it away", w.Dir)
 		}
 	}
-	touchCopy(w.Dir)
 	has := hasBranch(main, branch)
 	if gitBranch(w.Dir) != branch || !has {
 		if err := park(w.Dir); err != nil {
-			return w, err
+			return err
 		}
 		var err error
 		if has && !gitOK(main, "merge-base", "--is-ancestor", branch, base) {
 			_, err = git(w.Dir, "switch", "-q", branch)
 		} else { // a new one, or nothing in it that main doesn't have
-			_, err = git(w.Dir, "switch", "-q", "--no-track", "-C", branch, base)
+			_, err = git(w.Dir, "switch", "-q", "--no-track", "-C", branch, from)
 		}
 		if err != nil {
-			return w, err
+			return err
 		}
 		os.RemoveAll(filepath.Join(w.Dir, joinFolder)) // the other task's
 	}
 	if s, _ := git(w.Dir, "log", "-1", "--format=%s"); s == wipSubject {
 		if _, err := git(w.Dir, "reset", "-q", "--mixed", "HEAD~1"); err != nil {
-			return w, err
+			return err
 		}
 	}
 	if ref := cutRef(branch); gitOK(main, "rev-parse", "-q", "--verify", ref) {
@@ -315,9 +335,7 @@ func openCopy(main string, n int, branch, base string) (workplace, error) {
 	}
 	dirty, _ := w.dirty()
 	w.Resumed = dirty != "" || w.ahead() > 0
-	w.Brought, w.Kept, w.Lacks = bring(main, w.Dir)
-	w.Open = uncommitted(main)
-	return w, nil
+	return nil
 }
 
 // uncommitted is the files changed or new in the folder, as git status has them.
@@ -414,6 +432,9 @@ func park(dir string) error {
 // leaveCopies: the task goes on in the project's folder: its branch is let go
 // by the copy, with what isn't committed there. nil when it has no branch with anything in it.
 func leaveCopies(main, branch string) (*workplace, error) {
+	if err := leaveInner(main, branch); err != nil {
+		return nil, err
+	}
 	if branch == "" || !hasBranch(main, branch) {
 		return nil, nil
 	}
@@ -438,6 +459,7 @@ func tidyCopy(w workplace) {
 		return
 	}
 	touchCopy(w.Dir)
+	w.tidyInner()
 	if gitBranch(w.Dir) == w.Branch {
 		if _, err := git(w.Dir, "switch", "-q", "--detach"); err != nil {
 			log.Printf("copy %s: %v", w.Dir, err)
@@ -573,6 +595,18 @@ func dropCopy(main, dir string) error {
 		return err
 	}
 	was := wasDir(main)
+	if err := dropInner(main, dir, was); err != nil {
+		return err
+	}
+	if err := keepChanged(main, dir, was); err != nil {
+		return err
+	}
+	_, err := git(main, "worktree", "remove", "--force", dir)
+	return err
+}
+
+// keepChanged puts the local settings that were changed in the copy aside, before it goes.
+func keepChanged(main, dir, was string) error {
 	small, _ := ignored(dir)
 	for _, f := range small {
 		if a, b := filepath.Join(dir, f), filepath.Join(main, f); !sameText(a, b) {
@@ -581,8 +615,7 @@ func dropCopy(main, dir string) error {
 			}
 		}
 	}
-	_, err := git(main, "worktree", "remove", "--force", dir)
-	return err
+	return nil
 }
 
 // dropOldKept: files as they were before something went over them are kept for a month.
@@ -682,6 +715,9 @@ func ignored(dir string) (small, rest []string) {
 // lacks: what it leaves out.
 func bring(main, dir string) (brought, kept, lacks []string) {
 	files, rest := ignored(main)
+	if isAround(main) { // they're there: worktrees of their own
+		rest = slices.DeleteFunc(rest, func(f string) bool { return f == reposFolder+"/" })
+	}
 	if there(filepath.Join(main, ".worktreeinclude")) {
 		more, _ := git(main, "ls-files", "-o", "-i", "--exclude-from=.worktreeinclude", "-z")
 		if more != "" {
@@ -802,6 +838,7 @@ func moveCopies(from, to string, ns []int) {
 		if _, err := git(to, "worktree", "repair", now); err != nil { // both ends have moved
 			log.Printf("copy %s: %v", now, err)
 		}
+		moveInner(to, now)
 		if now != old {
 			moveClaudeFiles(claudeOld, claudeProjectDir(now))
 		}
@@ -824,6 +861,9 @@ func trashCopies(main string) error {
 	for _, n := range copiesOf(main) {
 		dir := copyDir(main, n)
 		if err := park(dir); err != nil {
+			return err
+		}
+		if err := parkInner(main, dir); err != nil {
 			return err
 		}
 		if err := trash(dir); err != nil {
@@ -891,7 +931,7 @@ func (w workplace) note() string {
 	if len(w.Open) > 0 && w.Beside == "" {
 		s += " Not committed in the project's folder, so not here either: " + clip(strings.Join(w.Open, ", "), 400) + ". It's the user's or the chat's own work, perhaps half done. Don't take it into your copy or your commits and don't change it there, also where your task touches the same files: do yours as if it weren't there. When you land, it's joined with your work by itself and stays there uncommitted. Reading it is fine (git -C " + w.Main + " diff HEAD), notes and instructions among it are worth reading. The one exception: the task's text asks to finish or commit that very work; then bring it over, and say so in the report."
 	}
-	return s
+	return s + after(w.innerNote())
 }
 
 func copyRules(w workplace, most int) string {

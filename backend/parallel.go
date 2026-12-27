@@ -76,12 +76,14 @@ func parallelState(id string) (int, any) {
 type projectRules struct {
 	most  int // go at once
 	text  string
-	alone bool // the user's only project (has.go)
+	alone bool     // the user's only project (has.go)
+	repos []string // it lies around these (around.go)
+	dir   string   // its folder
 }
 
 // ownRules: caller holds c.mu.
 func (c *Chat) ownRules() projectRules {
-	return projectRules{c.atOnce(), c.meta.TaskRules, !otherProjects(c.meta.Project)}
+	return projectRules{c.atOnce(), c.meta.TaskRules, !otherProjects(c.meta.Project), innerRepos(c.mainDir()), c.mainDir()}
 }
 
 func (p projectRules) note() string {

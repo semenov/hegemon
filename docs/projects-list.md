@@ -369,7 +369,7 @@
     - **None there**: one after another, in the folder itself. Repositories deeper in it don't count. The app shows no choice, only why, in a line (`AtOnce.swift`). `hegemon parallel` says what it takes; nobody makes git there by himself.
     - The reason is `Auto.Serial` (`oneByOne`, looked up anew by `lookOneByOne` before a task starts, with a message to the chat and as the tasks' screen opens), `""` for copies. The same for git without a commit (until the first), a folder on no
       branch where there's no main or master either, submodules. In a rebase the branch that's rebased counts (`mergeBase`).
-    - Git in the folder and other repositories inside it: copies of the folder's own; the inner ones are what git doesn't have there, as node_modules (`workplace.Lacks`).
+    - Git in the folder and other repositories inside it: copies of the folder's own; the inner ones are what git doesn't have there, as node_modules (`workplace.Lacks`). Unless the project is made to lie around them (`hegemon.json`, `repos/`): then each copy has worktrees of them too, and what's done in them stays on the task's branch (`docs/workshop.md`).
     - Until then a project could be several repositories side by side, with the files between them merged by us (`loose.go`, `projectRepos`; Dec 24). Taken out: nobody used it. It's in git's history before hgm-yfupc3.
     - Why always: a task begun in the folder with "one at a time" stood in the way of the second once two were set (hgm-pxqumm).
   - **New projects get git at once** (`beginGit`, names.go; the user, Dec 25: "yes, git at once in new ones"; "in the old ones too" he didn't pick): New, HQ, `hegemon handoff --new`. `git init` (main, or their own `init.defaultBranch`) and an empty commit

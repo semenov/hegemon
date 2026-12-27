@@ -101,6 +101,8 @@ func callAPI(req rpcRequest) (status int, body any) {
 		return pinProject(id, req.Body)
 	case "POST projects :id archive":
 		return archiveProject(id, req.Body)
+	case "GET projects :id repos":
+		return projectRepos(id)
 	case "GET projects :id folder":
 		return projectFolder(id)
 	case "POST projects :id rename":
@@ -354,17 +356,18 @@ func (m *messageIn) empty() bool {
 func createChat(body json.RawMessage) (int, any) {
 	var in struct {
 		messageIn
-		Project string `json:"project"`
-		Create  bool   `json:"create"`
-		Model   string `json:"model"`
-		Effort  string `json:"effort"` // for that model; "" is its usual
-		Idea    bool   `json:"idea"`   // New: a project named after the message (it was a sketch before Dec 24)
+		Project string   `json:"project"`
+		Create  bool     `json:"create"`
+		Model   string   `json:"model"`
+		Effort  string   `json:"effort"` // for that model; "" is its usual
+		Idea    bool     `json:"idea"`   // New: a project named after the message (it was a sketch before Dec 24)
+		Repos   []string `json:"repos"`  // with it: around these repositories, and named after them (around_make.go)
 	}
 	if err := json.Unmarshal(body, &in); err != nil {
 		return 400, errBody("bad request")
 	}
 	if in.Idea {
-		return startNamed(in.messageIn, in.Model, in.Effort)
+		return startNamed(in.messageIn, in.Model, in.Effort, in.Repos...)
 	}
 	if in.Project == planningProject {
 		in.Project = ""

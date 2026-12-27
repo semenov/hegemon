@@ -541,7 +541,7 @@ func (c *Chat) tasksPart() string {
 		return ""
 	}
 	h := c.hasNow()
-	rest := "\n\n" + parallelPrompt + after(c.whoPrompt()) + after(managerWords(h)+"\n\n"+sendPrompt)
+	rest := "\n\n" + parallelPrompt + "\n\n" + aroundPrompt + after(c.whoPrompt()) + after(managerWords(h)+"\n\n"+sendPrompt)
 	return "\n\n" + strings.Replace(workPrompt, "{agreed}", agreedWords(h), 1) + rest
 }
 
@@ -631,6 +631,11 @@ func findRepos(dir string) []RepoMark {
 					paths = append(paths, p)
 				}
 			}
+		}
+	}
+	for _, name := range innerRepos(dir) {
+		if p := reposFolder + "/" + name; !slices.Contains(paths, p) {
+			paths = append(paths, p)
 		}
 	}
 	out := []RepoMark{}
@@ -734,8 +739,8 @@ func (t *Todo) runEnd(dir, how, session string) {
 		p := &r.Repos[i]
 		full := filepath.Join(dir, p.Path)
 		if p.Copy > 0 { // its commits were noted as they were merged; the rest is on its branch
-			t.adopt(full)
-			if p.Unfinished = nil; how != "done" {
+			t.adopt(dir)
+			if p.Unfinished = nil; how != "done" || p.Path != "." { // in a repository inside, the work stays on the branch
 				revs := "refs/heads/" + p.Branch + "..refs/heads/" + t.branch()
 				if cs := ofTask(commitsIn(full, revs), commitTasks(full, revs), t.Key, r.With); len(cs) > 0 {
 					p.Unfinished = []BranchWork{{Name: t.branch(), Commits: cs}}

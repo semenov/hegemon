@@ -525,7 +525,10 @@ final class AppStore {
 
     // MARK: Projects (projects.go): the same for a folder with no chat
 
-    private func projectPath(_ name: String) -> String {
+    /// Projects' repositories as last heard (Around.swift).
+    var around: [String: ProjectRepos] = [:]
+
+    func projectPath(_ name: String) -> String {
         "/api/projects/" + (name.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? name)
     }
 

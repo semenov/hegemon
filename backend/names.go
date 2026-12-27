@@ -20,11 +20,11 @@ import (
 
 // newProjectNote goes with the first message of a project just made for it.
 const newProjectNote = `<hegemon-note>
-This is a new project: its folder, %s, was made for this message and is empty%s. It may grow into something, or be one question, one thing to research, or a chore on this ` + computer + `: don't set up more than it needs. Keep what's found out and decided in NOTES.md here once there's something worth keeping, so it outlives the chat (a task whose findings go there changes files). With an idea, look first at what exists already and whether it's worth doing. In chores on the ` + computer + ` itself, ask before deleting files, ending processes or anything that costs money. Don't mention this note.
+This is a new project: its folder, %s, was made for this message and is empty%s. It may grow into something, or be one question, one thing to research, or a chore on this ` + computer + `: don't set up more than it needs. If it's about repositories that exist already and are to be worked on, begin with hegemon repos: it says how they're kept clean inside a private project. Keep what's found out and decided in NOTES.md here once there's something worth keeping, so it outlives the chat (a task whose findings go there changes files). With an idea, look first at what exists already and whether it's worth doing. In chores on the ` + computer + ` itself, ask before deleting files, ending processes or anything that costs money. Don't mention this note.
 </hegemon-note>`
 
 // startNamed makes a project from its first message: a folder named after it, and its chat.
-func startNamed(in messageIn, model, effort string) (int, any) {
+func startNamed(in messageIn, model, effort string, repos ...string) (int, any) {
 	if in.empty() {
 		return 400, errBody("Empty message")
 	}
@@ -35,6 +35,13 @@ func startNamed(in messageIn, model, effort string) (int, any) {
 		if _, err := startingModel(); err != nil {
 			return 409, errBody(err.Error())
 		}
+	}
+	if len(repos) > 0 {
+		name, err := newAround(repos)
+		if err != nil {
+			return 400, errBody(err.Error())
+		}
+		return startNew(name, true, in, model, effort)
 	}
 	name := projectName(in.Text)
 	if err := newProjectFolder(name); err != nil {
@@ -54,6 +61,9 @@ func startNew(name string, named bool, in messageIn, model, effort string) (int,
 		how += ". It has git already, with an empty first commit, so that its tasks can work in copies: commit what's made here, with a .gitignore for what's built, large or private"
 	}
 	note := fmt.Sprintf(newProjectNote, tildePath(dir), how)
+	if isAround(dir) {
+		note = fmt.Sprintf(aroundFirst, tildePath(dir), aroundSteps)
+	}
 	if in.note != "" {
 		note = in.note + "\n\n" + note
 	}

@@ -840,3 +840,5 @@ func TestUse(t *testing.T) {
 	}
 	first.Wait()
 }
+
+func lookGit() (string, error) { return exec.LookPath("git") }

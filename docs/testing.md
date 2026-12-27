@@ -114,7 +114,7 @@ UI tests that drive whole features (each needs `TEST_RUNNER_TOWER_CHAT=<id>`; wi
 adds them), `ChatMenu` (on the phone opens the limits from the ring, then the session panel from the name, and presses Start fresh, which resets that
 chat's Claude session; `TEST_RUNNER_TOWER_NO_RESET=1` stops after the panel), `ComposerMenu`
 (the panel's Files button opens the file picker), `ViewerGestures`, `SavePicture` (opens the first picture in an answer, `![alt](path)`, and saves it to the
-library), `MacFileLink` (opens a tool card's picture, then taps the last answer's first link to a
+library), `AroundRepos` (New around repositories, the hint, the panel; `docs/workshop.md`, Trying it), `MacFileLink` (opens a tool card's picture, then taps the last answer's first link to a
 file on the Mac, `[name](path)`, and waits for Quick Look, or Tower's own `MarkdownDoc` for `.md`; `TEST_RUNNER_TOWER_LINK=<its words>` taps that link instead; `testTask`: the same
 from a task's page, from the project's list or the history), `WriteCard` (opens the last Write card and
 scrolls it into view), `PushTap` (with `TEST_RUNNER_TOWER_SHOTS`: writes `push-a|b|c` there, and the shell answers each
