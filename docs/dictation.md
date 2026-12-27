@@ -23,8 +23,9 @@ The way through the computer (steno, Whisper; all the rest of this file) is the 
   then, what was on the screen is in the draft, and the last second may be lost.
 - **The model fails**: once more by itself, with the model loaded anew; twice: the user is asked, and all of the sound is still there (`stuck`).
 - **The text is the model's own: no word is put right after it** (the user, Dec 27, hgm-jytkne, having compared with Steno Lab, steno's trial app, with its "Замена IT-терминов" off: "let's turn off all these
-  autocorrections and just use the raw model, and see how it works"). steno's 14 replacements ("клод" → Claude, "мд" → MD...) were here for a day, `Voice/VoiceTerms.swift` before that commit. It's a trial of the user's: don't bring them back
-  without their word. **A new English word goes only into steno**, for the Mac app. Only the edges' spaces are cut, and in the middle of a text that's there already `Splice` tidies the seam.
+  autocorrections and just use the raw model, and see how it works"). steno's 14 replacements ("клод" → Claude, "мд" → MD...) were here for a day, `Voice/VoiceTerms.swift` before that commit. **Tried and kept** (the user,
+  the same day): without hints this model "works just awesome", it writes any word, even ones that don't exist, by their letters, and knows technical names. So no replacements, no lists of terms, not for one word either; don't bring them back
+  without their word. It can still write "стена" for "стено": that's the model's own hearing. **A new English word goes only into steno**, for the Mac app. Only the edges' spaces are cut, and in the middle of a text that's there already `Splice` tidies the seam.
 - The gate is steno's `gate.go` in Swift (`VoiceGate`), at -50 dB as there.
 - **Against Steno Lab's own engine and gate, fed as it feeds them** (FP16, graphics chip, terms off), on this Mac, on the user's recordings: 200 of 200 to the letter (6314 words), nothing shown was rewritten; in pieces of 10 s (a model that was late) 60 of 60.
   The way of the sound, 60 recordings, 2165 words: through a microphone of 48 kHz and our converter 29 other words, the same in one go at the best quality; a mere shift by 2.5 ms gives 63, so that's the model's own wavering, not the converter. Through 8 kHz,
