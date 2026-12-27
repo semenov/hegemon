@@ -41,6 +41,7 @@ func (c *Chat) cxReviewed(params json.RawMessage) {
 		Action struct {
 			Type    string   `json:"type"`
 			Command string   `json:"command"`
+			Cwd     string   `json:"cwd"`
 			Host    string   `json:"host"`
 			Files   []string `json:"files"`
 			Server  string   `json:"server"`
@@ -87,6 +88,14 @@ func (c *Chat) cxReviewed(params json.RawMessage) {
 			c.dropReview(old)
 		}
 	}
+	step := Permit{Agent: agentName(engineCodex), Tool: it.Tool, Input: it.Input, Cwd: r.Action.Cwd, Dir: c.projectDir(), Why: clip(oneLine(rationale), 600)}
+	if c.isRoom() {
+		if r.Review.Status == "denied" {
+			step.Review = &deniedReview{Session: c.meta.Session, Thread: r.Thread, Why: rationale, Event: cxDenial(params)}
+		}
+		go c.cxPermit(step, it, r.Review.Status)
+		return
+	}
 	if r.Review.Status == "approved" {
 		return
 	}
@@ -95,12 +104,10 @@ func (c *Chat) cxReviewed(params json.RawMessage) {
 	if allowed {
 		it.Answer = "The automatic review said no again"
 	}
-	if !c.isRoom() {
-		if it.Text = it.Answer; rationale != "" {
-			it.Text += ": " + rationale
-		}
+	if it.Text = it.Answer; rationale != "" {
+		it.Text += ": " + rationale
 	}
-	if c.isRoom() || allowed || r.Review.Status == "aborted" {
+	if allowed || r.Review.Status == "aborted" {
 		c.put(it)
 		return
 	}

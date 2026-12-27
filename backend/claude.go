@@ -123,7 +123,7 @@ func (c *Chat) ensureProc() error {
 	if c.meta.Effort != "" {
 		args = append(args, "--effort", c.meta.Effort)
 	}
-	if s := claudeSettings(answersIn); s != "" {
+	if s := claudeSettings(answersIn, c.isRoom()); s != "" {
 		args = append(args, "--settings", s)
 	}
 	// Files sent from the phone are saved there (files.go): Claude may read them.
@@ -895,6 +895,10 @@ func (c *Chat) onControlRequest(reqID string, raw json.RawMessage) {
 	ask := &Item{ID: id, Kind: "ask", Tool: r.ToolName, ToolID: r.ToolUseID, Input: r.Input, RequestID: reqID,
 		Text: r.Description, State: "pending"}
 	if c.isRoom() {
+		if ask.Tool != "ExitPlanMode" && ask.Tool != "AskUserQuestion" {
+			go c.askInTask(c.proc, ask)
+			return
+		}
 		c.autoAnswer(ask)
 		return
 	}

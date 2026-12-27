@@ -1,8 +1,9 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
-	"fmt"
+	"errors"
 	"log"
 	"regexp"
 	"slices"
@@ -33,6 +34,24 @@ type Permit struct {
 	Dir   string          `json:"dir"`           // the project's folder then: next time it may be another copy
 	At    int64           `json:"at"`            // unix ms
 	State string          `json:"state"`
+	Why   string          `json:"why,omitempty"` // the review's reason, if it gives one
+
+	Review *deniedReview `json:"review,omitempty"` // Codex: what its reviewer has to be told after a yes
+}
+
+// reviewer is whose check left the step to the user.
+func (p Permit) reviewer() string {
+	if p.Agent == agentName(engineOpenCode) { // it has none of its own: ours stands in (gate.go)
+		return "Hegemon's automatic check"
+	}
+	return p.Agent + "'s own automatic review"
+}
+
+func (p Permit) reviewerRu() string {
+	if p.Agent == agentName(engineOpenCode) {
+		return "автоматическая проверка Hegemon"
+	}
+	return "автоматическая проверка самого " + p.Agent
 }
 
 const (
@@ -57,7 +76,9 @@ func (p Permit) str(key string) string { s, _ := p.fields()[key].(string); retur
 func (p Permit) same(o Permit) bool {
 	key := func(p Permit) string {
 		m := p.fields()
-		delete(m, "description")
+		for _, k := range []string{"description", "timeout", "run_in_background"} {
+			delete(m, k)
+		}
 		for k, v := range m {
 			if s, ok := v.(string); ok {
 				if k == "command" {
@@ -189,6 +210,26 @@ func (c *Chat) permitRan(task string, p Permit) {
 	}
 }
 
+// unaskPermits: the agent does without the steps noted, so nobody is asked about them. No lock held.
+func (c *Chat) unaskPermits(task, why string) (string, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.permitsIn(task) {
+		return "", errors.New("no step of this task waits for the user's Allow")
+	}
+	if why == "" {
+		return "", errors.New("say why the step isn't needed: hegemon task unask \"<why>\"")
+	}
+	for _, id := range c.together(task) {
+		if i := c.todoAt(id); i >= 0 && len(c.todos[i].permits(permitOpen)) > 0 {
+			c.todos[i].noPermits()
+			c.todos[i].event(evStep, clip(oneLine(why), maxEntry))
+		}
+	}
+	c.todosChanged()
+	return "Noted: the user isn't asked about it.", nil
+}
+
 // ---- the question ----
 
 // gatherPermits: of several tasks done in one session, the one reported on now brings the open ones to the user. Caller holds c.mu.
@@ -289,13 +330,15 @@ func permitReport(t Todo, words string) string {
 	if words != "" {
 		parts = append(parts, words)
 	}
-	who := open[0].Agent
+	who, whoRu := open[0].reviewer(), open[0].reviewerRu()
+	why, whyRu := "It gave no reason.", "Причину она не назвала."
+	if open[0].Why != "" {
+		why, whyRu = "Its reason: “"+clip(oneLine(open[0].Why), 500)+"”.", "Её причина: «"+clip(oneLine(open[0].Why), 500)+"»."
+	}
 	if one {
-		parts = append(parts, say(who+"'s own automatic review didn't let this step through and left it to you. It gave no reason. Hegemon only passes the question on.",
-			"Этот шаг не пропустила автоматическая проверка самого "+who+" и оставила решение вам. Причину она не назвала. Hegemon только передаёт вопрос."))
+		parts = append(parts, say("This step wasn't let through by "+who+", which left it to you. "+why, "Этот шаг не пропустила "+whoRu+" и оставила решение вам. "+whyRu))
 	} else {
-		parts = append(parts, say(who+"'s own automatic review didn't let these steps through and left them to you. It gave no reason. Hegemon only passes the question on.",
-			"Эти шаги не пропустила автоматическая проверка самого "+who+" и оставила решение вам. Причину она не назвала. Hegemon только передаёт вопрос."))
+		parts = append(parts, say("These steps weren't let through by "+who+", which left them to you. "+why, "Эти шаги не пропустила "+whoRu+" и оставила решение вам. "+whyRu))
 	}
 	var briefs []string
 	for _, p := range open {
@@ -308,7 +351,7 @@ func permitReport(t Todo, words string) string {
 	if one {
 		do := say("run", "выполнить")
 		if open[0].str("command") == "" {
-			if do = say("take the step", "сделать шаг"); open[0].str("file_path") != "" {
+			if do = say("take the step", "сделать шаг"); open[0].Tool == "Edit" || open[0].Tool == "Write" {
 				do = say("change the file", "изменить файл")
 			}
 		}
@@ -359,7 +402,20 @@ func (t *Todo) decidePermits(word string) {
 
 // ---- what the agent is told ----
 
-const permitLeft = "It was the automatic review of %s that didn't let it through and left it to the user: not Hegemon, and nobody has said no. It gives no reason, so don't name one, and don't guess."
+// left says whose decision it was, so that the agent doesn't tell the user something else.
+func (p Permit) left() string {
+	if p.Agent == agentName(engineOpenCode) {
+		return "Hegemon's automatic check didn't let it through and leaves it to the user (" + strings.TrimSuffix(cmp.Or(p.Why, "no reason given"), ".") + "). Nobody has said no."
+	}
+	s := "It was the automatic review of " + p.Agent + " that didn't let it through and left it to the user: not Hegemon, and nobody has said no."
+	if p.Why != "" {
+		return s + " Its reason: " + p.Why
+	}
+	return s + " It gives no reason, so don't name one, and don't guess."
+}
+
+// permitRules is in every task's rules: Claude's and Codex's own reviews refuse in words of their own, which say nothing of it.
+const permitRules = `- A step that an automatic review doesn't let through isn't lost: the app has noted it, and asks the user once you report, with that very step and the buttons Allow and Deny. So don't try it again and don't look for a way around it; do what doesn't depend on it. If the task can't be finished without it: hegemon task blocked, saying what the step is for, with no question of your own. Finished without it, or with something harmless instead: report as usual, nobody is asked. If you have to ask the user something else: first hegemon task unask "<why the step isn't needed>".`
 
 // permitTold is the message after a step was put before the user.
 func permitTold(p Permit, how, what string) string {
@@ -368,9 +424,9 @@ func permitTold(p Permit, how, what string) string {
 	case permitDenied:
 		return "This step wasn't allowed: " + what + "\nThe user has said no to this very step. Don't try it again or look for a way around it. Go on with what doesn't depend on it; if the task can't be finished without it, hegemon task blocked."
 	case permitFull:
-		return "This step didn't run: " + what + "\n" + fmt.Sprintf(permitLeft, p.Agent) + " The user is about to be asked about other steps of yours, and this one isn't added to them. Stop here: put your work into the state in which a blocked task is left, then hegemon task blocked, with a few sentences on what those steps are for. You can come to this one after the answer."
+		return "This step didn't run: " + what + "\n" + p.left() + " The user is about to be asked about other steps of yours, and this one isn't added to them. Stop here: put your work into the state in which a blocked task is left, then hegemon task blocked, with a few sentences on what those steps are for. You can come to this one after the answer."
 	}
-	return "This step didn't run: " + what + "\n" + fmt.Sprintf(permitLeft, p.Agent) + `
+	return "This step didn't run: " + what + "\n" + p.left() + `
 The app will ask the user, once you've reported: they see this very step with the buttons Allow and Deny, and may answer in hours. Your session goes on then.
 - Now do what doesn't depend on it. Don't try the step again, and don't look for a way around it: no other command that does the same, no script for the user to run instead.
 - When only this is left: put your work into the state in which a blocked task is left, then hegemon task blocked, with a few sentences on standard input for somebody who has forgotten the task: what it's about, what this step does and why it's needed, what becomes of the task without it. No question, no ready answers and no command in it: the app adds them.
@@ -384,13 +440,15 @@ func permitNote(t Todo, dir string) string {
 		p = p.movedTo(dir)
 		do := "Make this very change: " + p.Tool + " " + string(mustJSON(p.fields()))
 		if cmd := p.str("command"); cmd != "" {
-			do = "Run exactly this, to the letter, outside the sandbox as before"
+			if do = "Run exactly this, to the letter"; p.Agent == agentName(engineCodex) || p.Agent == agentName(engineAntigravity) {
+				do += ", outside the sandbox as before"
+			}
 			if p.Cwd != "" {
 				do += ", in " + p.Cwd
 			}
 			do += ":\n" + cmd
 		}
-		s = append(s, "The user has pressed Allow for a step of yours that "+p.Agent+"'s automatic review had left to them. "+do+"\nIf the review leaves it to the user again, the app says yes in their name, once. It holds for this step only: a changed one is asked about anew.")
+		s = append(s, "The user has pressed Allow for a step of yours that "+p.reviewer()+" had left to them. "+do+"\nIf the review leaves it to the user again, the app says yes in their name, once. It holds for this step only: a changed one is asked about anew.")
 	}
 	for _, p := range t.permits(permitDenied) {
 		s = append(s, "The user has said no to this step of yours: "+clip(p.brief(), 300)+". Leave it out, and don't look for a way around it. If the task can't be finished without it, say so in the report.")

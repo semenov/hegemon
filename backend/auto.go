@@ -797,6 +797,7 @@ func (c *Chat) startTask(id string) {
 	if !still { // cancelled while it was being got ready
 		return
 	}
+	r.cxAllow(now)
 	if status, resp := r.send(in); status != 200 {
 		c.sendFailed(id, status, resp)
 		return
@@ -972,7 +973,8 @@ func (t Todo) nameRu() string {
 // understand… I'm not in the context"). The page shows it top to bottom, the question last, so all of it has to be short.
 const blockedWords = `<a short report for someone who has forgotten this task and will read only this. In one or two sentences what it is about; what has to be decided, and why that is theirs to decide; how the options differ for them, in plain words, without names from the code; what you advise and why. Nothing else: what is done already, and where the rest of the work is, goes into a step (hegemon task step). Then, as the last paragraph, the one question they need to answer: concrete, ending with a question mark, in one or two short sentences. A notification shows only that, so it names the thing and what is proposed, never "this" or "the second option" that only the text above explains: not "Which option do you choose?" but "Shall the shop's discount be counted in percent, though two shops still send it in euros?" If short answers will do, end with a list of 2 to 4 of them, each item like "- → Yes, buy it">`
 
-const autoRules = `This session does one of the user's tasks. They're done one after another by themselves, each in a session of its own, while the user is busy with something else or asleep; then they come and check. The aim is that as much as possible gets done. Nobody answers questions or permission requests here while you work.
+const autoRules = `This session does one of the user's tasks. They're done one after another by themselves, each in a session of its own, while the user is busy with something else or asleep; then they come and check. The aim is that as much as possible gets done. Nobody answers questions here while you work.
+{permits}
 - Decide ordinary things yourself, the way the project's notes and code suggest, and name what you assumed in the report. No questions and no quick replies in your messages.
 - Log the main steps as you take them, a few per task, a short line each, in the user's language: hegemon task step "<what is done or found>"
 - A clear bug or a clearly needed piece of work you come across that isn't part of this task: don't ask whether to fix it and don't do it here, add it to the list (it's done in its turn, by a session that knows only this text; after add, --read-only if it only looks into something and changes no files), unless it's there already (hegemon task list). What the user might not want: only mention it in the report.

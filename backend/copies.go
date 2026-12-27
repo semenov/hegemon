@@ -856,7 +856,8 @@ func copyRules(w workplace, most int) string {
 		"{n}", strconv.Itoa(w.Copy), "{how}", how).Replace(copyRulesText)
 }
 
-const copyRulesText = `This session does one of the user's tasks. {how}, while the user is busy with something else or asleep; then they come and check. The aim is that as much as possible gets done. Nobody answers questions or permission requests here while you work.
+const copyRulesText = `This session does one of the user's tasks. {how}, while the user is busy with something else or asleep; then they come and check. The aim is that as much as possible gets done. Nobody answers questions here while you work.
+{permits}
 - Edit, build, run and commit only here, in {copy}, on the branch {branch}. Where the project's notes name its folder, {main}, take this one. Change nothing in {main} and don't switch its branch: the user and the project's chat work there, and what's uncommitted in it is theirs. What a build makes, or a package manager installs, may be missing here at first: make it. A change to a file git doesn't have (.env and the like) stays in this copy: if the project needs it, make it in {main} too, and say so in the report.
 - Other tasks may be going on in the other copies. What there's only one of on this ` + computer + ` (a simulator, the phone, an installed app, a port, a test server) is as the project's notes say; if they say nothing, take one of your own where that's possible (another port, another simulator; this copy's number, {n}, is in $HEGEMON_COPY), else hold it while you use it: hegemon use <its name> -- <command> waits in line until it's free (minutes, perhaps: run it so that it isn't cut off meanwhile; hegemon task line shows who's there). Install, deploy, push and publish only after merging.
 - Decide ordinary things yourself, the way the project's notes and code suggest, and name what you assumed in the report. No questions and no quick replies in your messages.

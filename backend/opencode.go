@@ -1060,11 +1060,32 @@ func (c *Chat) ocPermission(s *ocServer, session string, raw json.RawMessage) {
 		reply(false, searchRefusal(what))
 		return
 	}
+	tool, input := "Bash", map[string]any{"command": strings.Join(r.Resources, "\n")}
+	if r.Action != "shell" {
+		tool, input = r.Action, map[string]any{"file_path": strings.Join(r.Resources, "\n")}
+		if r.Action == "external_directory" {
+			tool = "Outside the folder"
+		}
+	}
+	step := Permit{Agent: agentName(engineOpenCode), Tool: tool, Input: mustJSON(input), Dir: dir}
+	if task { // what the user has said to it (permits.go)
+		if how := c.permitHow(step, false); how == permitAllowed || how == permitDenied || how == permitOpen {
+			c.mu.Lock()
+			defer c.mu.Unlock()
+			c.ocPermit(reply, r.ID, r.Source.ID, step, how)
+			return
+		}
+	}
 	g := gateAction{Dir: dir, Request: request, Rules: rules, Task: task, Action: r.Action, Resources: r.Resources}
 	for _, f := range r.Metadata.Files {
 		g.Patch += f.Patch
 	}
 	allow, why, cost := gate(g, gateBy(s, model))
+	how := ""
+	if task && !allow && !strings.HasPrefix(why, gateCant) {
+		step.Why = clip(oneLine(why), 600)
+		how = c.permitHow(step, true)
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.ocCost += cost
@@ -1074,14 +1095,11 @@ func (c *Chat) ocPermission(s *ocServer, session string, raw json.RawMessage) {
 		return
 	}
 	log.Printf("chat %s: gate asks about %s %s (%s)", c.meta.ID[:8], r.Action, clip(strings.Join(r.Resources, " "), 80), why)
-	tool, input := "Bash", map[string]any{"command": strings.Join(r.Resources, "\n")}
-	if r.Action != "shell" {
-		tool, input = r.Action, map[string]any{"file_path": strings.Join(r.Resources, "\n")}
-		if r.Action == "external_directory" {
-			tool = "Outside the folder"
-		}
-	}
 	if c.oc.srv != s {
+		return
+	}
+	if how != "" {
+		c.ocPermit(reply, r.ID, r.Source.ID, step, how)
 		return
 	}
 	if task {

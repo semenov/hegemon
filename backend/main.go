@@ -103,6 +103,10 @@ func main() {
 	case "revive":
 		err = cmdRevive(os.Args[2:])
 	case "guard": // Claude Code runs it before a command (folders.go)
+		if len(os.Args) == 3 && os.Args[2] == "--ask" { // a task's
+			guardStep(os.Stdin, os.Stdout)
+			break
+		}
 		guardHook(os.Stdin, os.Stdout)
 	case "runner": // long_runner.go; hegemon task run starts it
 		err = cmdRunner(os.Args[2:])

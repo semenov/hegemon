@@ -158,6 +158,11 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 		req.Key = ""
 	case "run", "runs", "halt": // long.go
 		return c.longCommand(r, req)
+	case "unask": // a step noted for the user to allow, which it doesn't need
+		r.mu.Lock()
+		id := r.meta.Task
+		r.mu.Unlock()
+		return c.unaskPermits(id, strings.TrimSpace(req.Text))
 	case "line":
 		return lineText(c.meta.ID, req.Key), nil
 	case "move":
@@ -281,6 +286,11 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 	}
 	if how == "stop" && t.ReadOnly {
 		return "", errors.New("this task changes nothing in the project, so it can't stop the others: report it as done or blocked, and say in the report what's broken")
+	}
+	if how == "blocked" && permits {
+		if _, replies := splitReplies(req.Text); len(replies) > 0 || strings.HasSuffix(theQuestion(req.Text), "?") {
+			return "", errors.New("the app puts the question itself: whether the step your automatic review left to the user may run, with that very step and Allow and Deny. An answer to a question of yours would allow nothing. So report again without a question and ready answers, only what the step is for and what follows without it. If the task doesn't need that step, and you ask something else: hegemon task unask \"<why it isn't needed>\", then report")
+		}
 	}
 	if how == "blocked" && !permits { // else the app puts the question (permitReport)
 		if !asksClearly(req.Text) {

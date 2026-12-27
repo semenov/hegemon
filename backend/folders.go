@@ -33,13 +33,21 @@ func selfCommand() string {
 }
 
 // claudeSettings is what our Claudes get on top of the user's settings: the language and the hook.
-func claudeSettings(language string) string {
+// task: in one's conversation the hook also looks after the steps the user has to allow (permits_agents.go).
+func claudeSettings(language string, task bool) string {
 	s := map[string]any{}
 	if language != "" {
 		s["language"] = language
 	}
 	if hook := guardHooks("Bash|Grep|Glob"); hook != nil {
 		s["hooks"] = hook
+	}
+	if exe := selfCommand(); task && exe != "" {
+		on := func(matcher string) []any {
+			return []any{map[string]any{"matcher": matcher, "hooks": []any{map[string]any{"type": "command", "timeout": 10,
+				"command": "'" + strings.ReplaceAll(exe, "'", `'\''`) + "' guard --ask"}}}}
+		}
+		s["hooks"] = map[string]any{"PreToolUse": on("Bash|Grep|Glob|Edit|Write|NotebookEdit|WebFetch|mcp__.*"), "PermissionDenied": on("*")}
 	}
 	if len(s) == 0 {
 		return ""
