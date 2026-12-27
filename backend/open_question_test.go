@@ -145,11 +145,15 @@ func TestQuestionAnswered(t *testing.T) {
 	}
 	r.wantOpen("")
 	ask("3")
-	if note, re := r.noteFor(messageIn{Text: "How is the roof?"}); re != "" || !strings.Contains(note, "«Which colour?»") || !strings.Contains(note, "ask it again") {
+	if note, re := r.noteFor(messageIn{Text: "Something else"}); re != "" || !strings.Contains(note, "«Which colour?»") || !strings.Contains(note, "ask it again") {
 		t.Fatal(note, re)
 	}
 	r.wantOpen("")
 	ask("4")
+	if note, _ := r.noteFor(messageIn{Text: "How is the roof?"}); !strings.Contains(note, "«Which colour?»") || !strings.Contains(note, "hegemon task go q4") { // asking back answers nothing
+		t.Fatal(note)
+	}
+	r.wantOpen("Which colour? Blue/Red")
 	r.noteFor(messageIn{Text: "/compact"})
 	r.noteFor(messageIn{Text: "x", From: "From HQ"})
 	r.wantOpen("Which colour? Blue/Red")
@@ -163,9 +167,11 @@ func TestQuestionAnswered(t *testing.T) {
 	r.says("Where to?\n\n- → Left\n- → Right")
 	r.wantOpen("Where to? Left/Right; Which colour? Blue/Red; And the fence? Paint it/Leave it")
 	// Typed over the second one: that is the one it's about.
-	if note, _ := r.noteFor(messageIn{Text: "hm", Shown: r.questionID("colour")}); !strings.Contains(note, "«Which colour?»") {
+	if note, _ := r.noteFor(messageIn{Text: "hm", Shown: r.questionID("colour")}); !strings.Contains(note, "«Which colour?»") || !strings.Contains(note, "stays there with its buttons") {
 		t.Fatal(note)
 	}
+	r.wantOpen("Where to? Left/Right; Which colour? Blue/Red; And the fence? Paint it/Leave it") // other words stand between
+	r.noteFor(messageIn{Text: "Blue", Answers: r.questionID("colour")})
 	r.wantOpen("Where to? Left/Right; And the fence? Paint it/Leave it")
 	r.c.mu.Lock()
 	r.c.put(&Item{ID: "f", Kind: "fresh"})

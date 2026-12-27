@@ -477,6 +477,10 @@ func (c *Chat) agAsked(l cxLine) {
 			c.agRefuse(a, searchRefusal(what))
 			return
 		}
+		if !c.isRoom() && c.takePermit(ask.Tool, ask.Input) {
+			c.agReply(a, a.said(true))
+			return
+		}
 		go c.agReviewOver(c.ag.p, a, ask)
 		return
 	}

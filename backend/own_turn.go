@@ -57,6 +57,6 @@ func (c *Chat) noteWord(it *Item, fresh bool) {
 
 // byUser: words of the user's, taken or not, or what they have just done about the agent: a switch, a sign-in.
 func (it *Item) byUser() bool {
-	return it.From != fromRestart && it.From != fromTasks && it.From != "From "+planningName && !newsItem(it.ID) && !linkItem(it.ID) &&
+	return it.Thread == "" && it.From != fromRestart && it.From != fromTasks && it.From != "From "+planningName && !newsItem(it.ID) && !linkItem(it.ID) &&
 		!strings.HasPrefix(it.From, "Moved from ")
 }

@@ -1076,6 +1076,13 @@ func (c *Chat) ocPermission(s *ocServer, session string, raw json.RawMessage) {
 			return
 		}
 	}
+	c.mu.Lock()
+	if !task && c.takePermit(tool, mustJSON(input)) {
+		defer c.mu.Unlock()
+		reply(true, "")
+		return
+	}
+	c.mu.Unlock()
 	g := gateAction{Dir: dir, Request: request, Rules: rules, Task: task, Action: r.Action, Resources: r.Resources}
 	for _, f := range r.Metadata.Files {
 		g.Patch += f.Patch

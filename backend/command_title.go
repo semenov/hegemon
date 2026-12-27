@@ -676,6 +676,10 @@ func (n *namer) hegemon(args []string) *step {
 			return one(91, "Answer a task")
 		case "unask":
 			return one(91, "Take a question back")
+		case "context":
+			return one(60, "Give the question its context")
+		case "notify":
+			return one(91, "Tell the user something important")
 		case "model":
 			return one(70, "Choose who does the task")
 		case "agreed":

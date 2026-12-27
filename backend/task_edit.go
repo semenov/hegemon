@@ -171,12 +171,15 @@ func showTaskBy(t *Todo, by string) string {
 }
 
 // setText changes the task's text; what its session has is the old one from here on. Caller holds c.mu.
-func (t *Todo) setText(text string) {
+func (t *Todo) setText(text string, by Author) {
 	if text == t.Text {
 		return
 	}
+	was := t.Text
 	t.Text, t.Changed = text, t.Sent || t.Running
 	t.event(evEdited, text)
+	e := &t.Events[len(t.Events)-1]
+	e.Was, e.By = was, &by
 }
 
 // editTask: `hegemon task edit` in the project's chat. Caller holds c.mu.
@@ -206,7 +209,11 @@ func (c *Chat) editTask(req localRequest) (string, error) {
 	if title := taskTitle(req.Title); title != "" {
 		t.Title = title
 	}
-	t.setText(req.Text)
+	by := c.chatAuthor()
+	if req.above != nil {
+		by = Author{Kind: auHQ}
+	}
+	t.setText(req.Text, by)
 	if more && (t.Sent || t.Running) {
 		t.Changed = true
 	}

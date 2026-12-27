@@ -50,7 +50,7 @@ func TestWholeTold(t *testing.T) {
 	const mark = "for someone who has read nothing else"
 	for _, project := range []string{"one", ""} {
 		c := newChat(ChatMeta{Project: project, Started: true, PromptRev: wholeRev - 1})
-		if note := c.promptNote(); !c.needsNote() || strings.Count(note, mark) != 1 || strings.Contains(note, "hegemon task") {
+		if note := c.promptNote(); !c.needsNote() || strings.Count(note, mark) != 1 {
 			t.Errorf("%q: %s", project, note)
 		}
 		if c.meta.PromptRev = promptRev; c.needsNote() {

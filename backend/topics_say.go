@@ -64,6 +64,10 @@ func (c *Chat) topicCommand(r localRequest) (string, error) {
 		return c.passOn(r)
 	case r.Cmd == "topic":
 		return c.becomes(r.To)
+	case r.Cmd == "task":
+		if answer, err, ours := c.questionCommand(r); ours {
+			return answer, err
+		}
 	}
 	return "", errors.New("a topic has no tasks: do small things here yourself. What belongs to a project goes to its chat once the user says so (hegemon handoff <project>), and a topic that has outgrown a talk becomes a project (hegemon topic project <name>)")
 }

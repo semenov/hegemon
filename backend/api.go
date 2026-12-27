@@ -2,8 +2,10 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -121,6 +123,16 @@ func callAPI(req rpcRequest) (status int, body any) {
 		return createTopic(req.Body)
 	case "POST chats :id messages":
 		return sendMessage(id, req.Body)
+	case "POST chats :id comment":
+		return comment(id, req.Body)
+	case "GET chats :id comments":
+		return commentsOf(id, u.Query().Get("item"), u.Query().Get("todo"))
+	case "GET inbox":
+		return 200, inboxPage(u.Query().Get("before"))
+	case "GET inbox :id":
+		return inboxEntry(u.Query().Get("id"))
+	case "POST inbox :id":
+		return readNotice(req.Body)
 	case "POST chats :id question":
 		return dropQuestion(id, req.Body)
 	case "POST chats :id goon":
@@ -309,6 +321,7 @@ type messageIn struct {
 	// The question it answers, by its button; the one that was before the user as they wrote (open_question.go).
 	Answers string `json:"answers,omitempty"`
 	Shown   string `json:"shown,omitempty"`
+	thread  string // the question it's a comment on (threads.go)
 	re      string // Item.Re
 	again   bool   // sent before, by the last server
 
@@ -326,9 +339,10 @@ type messageIn struct {
 	// doesn't bring it back from the archive either. by: who says it to a task, instead of the user; who: the project.
 	byAgent, quiet bool
 	by, who        string
-	talk, decided  bool // to a task: only a talk, if it isn't being done; what the agent took for the decision in one (task_talk.go)
-	through        bool // the user's word on a task, passed on by the chat over all projects
-	inChat         bool // the user's word on a task, passed on by the project's chat, which knows it (manager.go)
+	author         *Author // of such words; nil: the user's own (author.go)
+	talk, decided  bool    // to a task: only a talk, if it isn't being done; what the agent took for the decision in one (task_talk.go)
+	through        bool    // the user's word on a task, passed on by the chat over all projects
+	inChat         bool    // the user's word on a task, passed on by the project's chat, which knows it (manager.go)
 }
 
 func (m *messageIn) empty() bool {
@@ -565,6 +579,7 @@ func (c *Chat) send(in messageIn) (status int, resp any) {
 		return 200, map[string]any{"ok": true, "id": itemID}
 	}
 	open, dropped := c.meta.Questions, c.meta.Dropped
+	defer func() { delete(c.commenting, itemID) }()
 	if c.answersQuestion(&in) {
 		defer func() {
 			if status != 200 {
@@ -574,6 +589,7 @@ func (c *Chat) send(in messageIn) (status int, resp any) {
 			c.emitMeta()
 		}()
 	}
+	c.noteComment(itemID, in)
 	if c.compacting != nil || len(c.heldBack) > 0 {
 		c.hold(itemID, in, paths)
 		return 200, map[string]any{"ok": true, "id": itemID}
@@ -753,91 +769,67 @@ func answer(id string, body json.RawMessage) (int, any) {
 		return 400, errBody("bad request")
 	}
 	c.mu.Lock()
+	itemID, ok := c.asks[in.RequestID]
+	it := c.item(itemID)
+	if !strings.HasPrefix(in.RequestID, reviewPrefix) && (!ok || it == nil || it.State != "pending") { // answered already, the turn ended, or taken back for a talk
+		c.mu.Unlock()
+		return c.answerHeld(in.RequestID, in.Allow, in.Answers, in.Message)
+	}
 	defer c.mu.Unlock()
 	if strings.HasPrefix(in.RequestID, reviewPrefix) {
 		return c.answerReview(in.RequestID, in.Allow, in.Message)
 	}
-	itemID, ok := c.asks[in.RequestID]
-	it := c.item(itemID)
-	if !ok || it == nil || it.State != "pending" {
-		return 200, map[string]bool{"ok": true} // answered already, or the turn ended
+	if err := c.replyAsk(it, in.Allow, in.Answers, in.Message); err != nil {
+		return 502, errBody(err.Error())
 	}
 	cp := *it
-	if c.meta.Engine != "" {
-		var err error
-		if c.meta.Engine == engineCodex {
-			err = c.cxAnswer(in.RequestID, in.Allow, in.Answers, in.Message)
-		} else if c.meta.Engine == engineAntigravity {
-			err = c.agAnswer(in.RequestID, in.Allow, in.Answers, in.Message)
-		} else if strings.HasPrefix(in.RequestID, "frm_") {
-			answers := in.Answers
-			if !in.Allow {
-				answers = nil
-			} else if answers == nil {
-				answers = map[string]string{}
-			}
-			err = c.ocAnswer(in.RequestID, answers, in.Message)
-		} else {
-			err = c.ocReply(in.RequestID, in.Allow, in.Message)
-		}
-		if err != nil {
-			return 502, errBody(err.Error())
-		}
-		cp.State = "allowed"
-		if len(in.Answers) > 0 {
-			var parts []string
-			for _, v := range in.Answers {
-				parts = append(parts, v)
-			}
-			sort.Strings(parts)
-			cp.State, cp.Answer = "answered", strings.Join(parts, ", ")
-		}
-		if !in.Allow {
-			cp.State, cp.Answer = "denied", in.Message
-		}
-		delete(c.asks, in.RequestID)
-		c.put(&cp)
-		if len(c.asks) == 0 {
-			c.setStatus("working", "")
-		}
-		return 200, map[string]bool{"ok": true}
+	cp.State = "allowed"
+	if len(in.Answers) > 0 {
+		cp.State, cp.Answer = "answered", strings.Join(answersOnly(in.Answers), ", ")
 	}
-	if c.proc == nil {
-		return 409, errBody("Claude isn't running any more")
-	}
-	var resp map[string]any
-	if in.Allow {
-		input := map[string]any{}
-		json.Unmarshal(it.Input, &input)
-		if len(in.Answers) > 0 {
-			input["answers"] = in.Answers
-			var parts []string
-			for _, v := range in.Answers {
-				parts = append(parts, v)
-			}
-			sort.Strings(parts)
-			cp.Answer = strings.Join(parts, ", ")
-			cp.State = "answered"
-		} else {
-			cp.State = "allowed"
-		}
-		resp = map[string]any{"behavior": "allow", "updatedInput": input}
-	} else {
-		msg := in.Message
-		if msg == "" {
-			msg = "The user said no."
-		}
-		resp = map[string]any{"behavior": "deny", "message": msg}
+	if !in.Allow {
 		cp.State, cp.Answer = "denied", in.Message
 	}
-	c.proc.write(map[string]any{"type": "control_response", "response": map[string]any{
-		"subtype": "success", "request_id": in.RequestID, "response": resp}})
 	delete(c.asks, in.RequestID)
 	c.put(&cp)
 	if len(c.asks) == 0 {
 		c.setStatus("working", "")
 	}
 	return 200, map[string]bool{"ok": true}
+}
+
+// replyAsk gives the agent the user's word on a request it waits over. Caller holds c.mu.
+func (c *Chat) replyAsk(it *Item, allow bool, answers map[string]string, message string) error {
+	req := it.RequestID
+	switch {
+	case c.meta.Engine == engineCodex:
+		return c.cxAnswer(req, allow, answers, message)
+	case c.meta.Engine == engineAntigravity:
+		return c.agAnswer(req, allow, answers, message)
+	case c.meta.Engine != "" && strings.HasPrefix(req, "frm_"):
+		if !allow {
+			answers = nil
+		} else if answers == nil {
+			answers = map[string]string{}
+		}
+		return c.ocAnswer(req, answers, message)
+	case c.meta.Engine != "":
+		return c.ocReply(req, allow, message)
+	case c.proc == nil:
+		return errors.New("Claude isn't running any more")
+	}
+	resp := map[string]any{"behavior": "deny", "message": cmp.Or(message, "The user said no.")}
+	if allow {
+		input := map[string]any{}
+		json.Unmarshal(it.Input, &input)
+		if len(answers) > 0 {
+			input["answers"] = answers
+		}
+		resp = map[string]any{"behavior": "allow", "updatedInput": input}
+	}
+	c.proc.write(map[string]any{"type": "control_response", "response": map[string]any{
+		"subtype": "success", "request_id": req, "response": resp}})
+	return nil
 }
 
 func patchChat(id string, body json.RawMessage) (int, any) {

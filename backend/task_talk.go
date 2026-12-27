@@ -427,8 +427,12 @@ func (c *Chat) talkCommand(r *Chat, how string, req localRequest) (answer string
 		if t.Skipped == "" {
 			return "", errors.New("this task is done and waits for nothing: answer the user in your message. If they want something more done, hegemon task go"), true
 		}
-		if !t.asksPermit() && !asksClearly(req.Text) {
-			return "", errors.New(noQuestion), true
+		text, need, err := r.takeReport(req.Text, t.asksPermit())
+		if err != nil {
+			return "", err, true
+		}
+		if req.Text = text; need != nil {
+			t.Need = need
 		}
 		talk.Ask, talk.Go = clipReport(req.Text, maxReport), false
 		t.Talking = &talk

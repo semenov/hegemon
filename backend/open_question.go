@@ -29,6 +29,10 @@ type OpenQuestion struct {
 	At      int64    `json:"at"`              // unix ms
 	Began   int64    `json:"began,omitempty"` // its turn did, and ended
 	Ended   int64    `json:"ended,omitempty"`
+	Brief   *Brief   `json:"brief,omitempty"`   // its context, for one who has read nothing else (context.go)
+	Msg     string   `json:"msg,omitempty"`     // the comment that asks it now, if it changed there (threads.go)
+	Nudged  bool     `json:"nudged,omitempty"`  // the agent was asked for its context
+	Checked int      `json:"checked,omitempty"` // and whether it still stands, so often
 }
 
 const (
@@ -56,14 +60,32 @@ func (c *Chat) openQuestion(turn *Item) {
 		return
 	}
 	q, ok := c.askedIn(turn)
+	brief := c.context
+	c.context = nil
 	if !ok {
+		if brief != nil && len(c.meta.Questions) > 0 && c.meta.Questions[0].Brief == nil {
+			c.setBrief(c.meta.Questions[0].ID, *brief)
+		}
 		return
 	}
+	q.Brief = brief
 	byUser := c.turnBy(turn) == ""
 	list := slices.Clone(c.meta.Questions)
-	if i := slices.IndexFunc(list, q.same); i >= 0 {
+	i := slices.IndexFunc(list, func(o OpenQuestion) bool { return turn.Thread != "" && o.ID == turn.Thread })
+	if turn.Thread != "" { // asked anew in the comments: the same entry, with all that was said under it
+		q.Msg, q.ID = q.ID, turn.Thread
+	} else {
+		i = slices.IndexFunc(list, q.same)
+	}
+	if i >= 0 {
 		if byUser || slices.Equal(list[i].Replies, q.Replies) {
 			q.N = list[i].N
+			if q.Brief == nil && turn.Thread != "" {
+				q.Brief = list[i].Brief
+			}
+			if turn.Thread == "" && c.commented(list[i].ID) { // its comments stay with it
+				q.Msg, q.ID = q.ID, list[i].ID
+			}
 			list[i] = q
 		} // else asked again over news, with other buttons: the user has the first ones before them
 	} else {
@@ -77,6 +99,14 @@ func (c *Chat) openQuestion(turn *Item) {
 	}
 	c.meta.Questions = list[:min(len(list), maxOpen)]
 	c.scheduleSave()
+	if q.Brief == nil {
+		time.AfterFunc(contextAfter+time.Second, c.askContexts)
+	}
+}
+
+// commented: something was said under it. Caller holds c.mu.
+func (c *Chat) commented(id string) bool {
+	return slices.ContainsFunc(c.items, func(it *Item) bool { return it.Thread == id })
 }
 
 // askedIn is the question with ready answers a turn asked, though something else may have been written after it. Caller holds c.mu.
@@ -95,7 +125,7 @@ func (c *Chat) askedIn(turn *Item) (q OpenQuestion, ok bool) {
 		if it.usersOwn() && !it.event() || it.Kind == "ask" { // they've said something since
 			break
 		}
-		if it.Kind == "text" && it.Parent == "" && !it.Veiled && it.Settled == "" {
+		if it.Kind == "text" && it.Parent == "" && !it.Veiled && it.Settled == "" && it.Thread == turn.Thread {
 			if _, replies := splitReplies(it.Text); len(replies) > 0 {
 				q = OpenQuestion{ID: it.ID, Text: theQuestion(it.Text), Replies: replies, At: it.TS.UnixMilli(), Began: it.TS.UnixMilli(), Ended: turn.TS.UnixMilli()}
 				ok = true
@@ -136,12 +166,10 @@ func (c *Chat) answersQuestion(in *messageIn) bool {
 		notes = append(notes, "The user has put away without an answer: "+strings.Join(c.meta.Dropped, ", ")+". Don't ask that again unless they come back to it.")
 		c.meta.Dropped, changed = nil, true
 	}
-	if in.From == "" && !in.byAgent && !in.quiet && !in.again {
-		if note, did := c.takeAnswer(in); did {
-			changed = true
-			if note != "" {
-				notes = append(notes, note)
-			}
+	if in.From == "" && !in.byAgent && !in.quiet && !in.again && in.thread == "" {
+		note, did := c.takeAnswer(in)
+		if changed = changed || did; note != "" {
+			notes = append(notes, note)
 		}
 	}
 	if len(notes) > 0 {
@@ -183,10 +211,17 @@ func (c *Chat) takeAnswer(in *messageIn) (note string, did bool) {
 		}
 	}
 	q := list[i]
-	c.closeQuestion(q.ID)
 	if !tapped {
-		return "The user had this question of yours before them as they wrote this: " + q.quoted() + ". The app has taken it off. If this isn't an answer to it and you still need one, ask it again at the end of your message, in the same words and with the same replies.", true
+		if (q.ID == seen || q.Msg != "" && q.Msg == seen) && !strings.ContainsAny(in.Text, "?？؟") {
+			c.entryClosed(questionEntry(c.meta.ID, q.ID), closedAnswered, in.Text)
+			c.closeQuestion(q.ID)
+			return "The user had this question of yours before them as they wrote this: " + q.quoted() + ". The app has taken it off. If this isn't an answer to it and you still need one, ask it again at the end of your message, in the same words and with the same replies.", true
+		}
+		return "The user has this question of yours before them as they write this: " + q.quoted() + ". It stays there with its buttons. If what they write decides it: hegemon task go " + q.key() + ", then do that. If not, answer what they write, and don't ask the question again.", false
 	}
+	c.entryClosed(questionEntry(c.meta.ID, q.ID), closedAnswered, in.Text)
+	c.closeQuestion(q.ID)
+	in.Answers = q.ID
 	if q.ID != seen {
 		in.re = clip(q.Text, 600)
 		return tapNote(in.re), true
@@ -201,6 +236,9 @@ func tapNote(question string) string {
 // lastSaid is the last thing the agent said or was told, if it was words of its own: then a "Yes" can only be about that. Caller holds c.mu.
 func (c *Chat) lastSaid() string {
 	for it := range c.backward() {
+		if it.Thread != "" {
+			continue
+		}
 		if it.Kind == "fresh" || it.Kind == "user" && it.State != "queued" {
 			return ""
 		}
@@ -227,6 +265,7 @@ func dropQuestion(id string, body json.RawMessage) (int, any) {
 	defer c.mu.Unlock()
 	if i := slices.IndexFunc(c.meta.Questions, func(q OpenQuestion) bool { return q.ID == in.ID }); i >= 0 {
 		c.meta.Dropped = append(slices.Clone(c.meta.Dropped), c.meta.Questions[i].quoted())
+		c.entryClosed(questionEntry(id, in.ID), closedDropped, "")
 		c.closeQuestion(in.ID)
 		c.emitMeta()
 	}
@@ -273,7 +312,9 @@ func (c *Chat) unask(key, why string) (string, error) {
 	if len(list) == 0 {
 		return "", errors.New("the user has no question of yours before them: it's answered already, or taken back")
 	}
-	i := slices.IndexFunc(list, func(q OpenQuestion) bool { return strings.EqualFold(strings.TrimPrefix(strings.ToLower(key), "q"), q.key()[1:]) })
+	i := slices.IndexFunc(list, func(q OpenQuestion) bool {
+		return strings.EqualFold(strings.TrimPrefix(strings.ToLower(key), "q"), q.key()[1:])
+	})
 	if key == "" && len(list) == 1 {
 		i = 0
 	}
@@ -288,6 +329,7 @@ func (c *Chat) unask(key, why string) (string, error) {
 	if why == "" {
 		return "", fmt.Errorf("not taken back: %s stays before the user until they answer. Only if it's answered already or what it asks about is gone, say what has done that: hegemon task unask %s \"<why>\". The user reads it. That other work came up is no reason: then leave it", q.quoted(), q.key())
 	}
+	c.entryClosed(questionEntry(c.meta.ID, q.ID), closedTaken, clip(oneLine(why), 300))
 	c.closeQuestion(q.ID)
 	c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: "The chat took its question back: " + clip(oneLine(why), 300)})
 	c.emitMeta()

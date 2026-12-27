@@ -38,6 +38,8 @@ type TaskEvent struct {
 	With  *Attached `json:"with,omitempty"`  // answered: what came with it
 	Who   string    `json:"who,omitempty"`   // the other project, in the kinds from links.go; added: whose task asked for it, or which program
 	Place string    `json:"place,omitempty"` // moved: where to, as Place.To
+	By    *Author   `json:"by,omitempty"`    // who wrote it, as the server saw it (author.go)
+	Was   string    `json:"was,omitempty"`   // edited: the text before
 }
 
 // The kinds of TaskEvent.
@@ -441,7 +443,7 @@ func (t Todo) forApp() Todo {
 	ev := make([]TaskEvent, len(events))
 	for i, e := range events {
 		if e.Kind == evEdited { // the whole text each time; the page shows it once
-			e.Text = ""
+			e.Text, e.Was = "", ""
 		}
 		if e.Kind == evAsked {
 			e.Text = theQuestion(e.Text)

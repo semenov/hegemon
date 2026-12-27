@@ -265,7 +265,7 @@ func (c *Chat) answerNeeded(t Todo, me LinkSide, req localRequest) (string, erro
 		if to == nil {
 			return "", errors.New("that project's chat was deleted")
 		}
-		status, resp := answerTask(to.meta.ID, l.Tasks[0].ID, messageIn{Text: req.Text, by: "the one that does the task " + me.Key + " of the project " + me.Name + ", which waits for this one", who: me.Name})
+		status, resp := answerTask(to.meta.ID, l.Tasks[0].ID, messageIn{Text: req.Text, by: "the one that does the task " + me.Key + " of the project " + me.Name + ", which waits for this one", who: me.Name, author: &Author{Kind: auTask, Name: me.Name, Key: me.Key}})
 		if status != 200 {
 			if e, ok := resp.(map[string]string); ok {
 				return "", errors.New(e["error"])

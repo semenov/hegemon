@@ -98,7 +98,7 @@ func (t *tailBuffer) String() string {
 
 // claudeInstructions go to its system prompt; what changes for a session that goes on: promptRev, has.go. Caller holds c.mu.
 func (c *Chat) claudeInstructions() string {
-	return paragraphs(repliesPrompt, backgroundPrompt, secretsPrompt, c.foldersWords(), stepsPrompt) + c.ownPrompt()
+	return paragraphs(repliesPrompt, c.askingRules(), backgroundPrompt, secretsPrompt, c.foldersWords(), stepsPrompt) + c.ownPrompt()
 }
 
 // ensureProc starts Claude for the chat if it isn't running. Caller holds c.mu.
@@ -900,6 +900,12 @@ func (c *Chat) onControlRequest(reqID string, raw json.RawMessage) {
 			return
 		}
 		c.autoAnswer(ask)
+		return
+	}
+	if c.takePermit(ask.Tool, ask.Input) {
+		ask.State = "allowed"
+		c.replyAsk(ask, true, nil, "")
+		c.put(ask)
 		return
 	}
 	c.asks[reqID] = id

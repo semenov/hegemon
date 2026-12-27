@@ -198,6 +198,9 @@ func serve() {
 		finishBecoming()
 		resumeTalks()
 		resumeAnswering()
+		for _, c := range allChats() {
+			c.learnAuthors()
+		}
 	}()
 	go serveLocal(socketPath())
 	go serveMail(context.Background())

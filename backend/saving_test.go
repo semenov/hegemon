@@ -98,6 +98,8 @@ func TestSavedItemSame(t *testing.T) {
 			it.Input = json.RawMessage(`{"a":2}`)
 		case *Todo:
 			it.Todo = &Todo{ID: "t", Text: "new"}
+		case *Author:
+			it.By = &Author{Kind: auHQ}
 		case *deniedReview:
 			it.Review = &deniedReview{Why: "new"}
 		case *Background:

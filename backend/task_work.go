@@ -58,6 +58,9 @@ func (c *Chat) blockTask(i int, question string, failed bool) {
 	if t.Skipped = strings.TrimSpace(t.Skipped); t.Skipped == "" {
 		t.Skipped = "It needs you"
 	}
+	if t.Checked = 0; failed || t.Need != nil && !strings.Contains(t.Skipped, t.Need.Happened) { // of a question before
+		t.Need = nil
+	}
 	kind, how := evAsked, "blocked"
 	if failed {
 		kind, how = evFailed, "failed"
@@ -287,14 +290,16 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 	if how == "stop" && t.ReadOnly {
 		return "", errors.New("this task changes nothing in the project, so it can't stop the others: report it as done or blocked, and say in the report what's broken")
 	}
-	if how == "blocked" && permits {
-		if _, replies := splitReplies(req.Text); len(replies) > 0 || strings.HasSuffix(theQuestion(req.Text), "?") {
-			return "", errors.New("the app puts the question itself: whether the step your automatic review left to the user may run, with that very step and Allow and Deny. An answer to a question of yours would allow nothing. So report again without a question and ready answers, only what the step is for and what follows without it. If the task doesn't need that step, and you ask something else: hegemon task unask \"<why it isn't needed>\", then report")
+	var need *Brief
+	if how == "blocked" {
+		if permits { // the app puts the question (permitReport)
+			if _, replies := splitReplies(req.Text); len(replies) > 0 || strings.HasSuffix(theQuestion(req.Text), "?") {
+				return "", errors.New("the app puts the question itself: whether the step your automatic review left to the user may run, with that very step and Allow and Deny. An answer to a question of yours would allow nothing. So report again without a question and ready answers, in these parts:\n\n" + permitWords + "\n\nIf the task doesn't need that step, and you ask something else: hegemon task unask \"<why it isn't needed>\", then report")
+			}
 		}
-	}
-	if how == "blocked" && !permits { // else the app puts the question (permitReport)
-		if !asksClearly(req.Text) {
-			return "", errors.New(noQuestion)
+		var err error
+		if req.Text, need, err = r.takeReport(req.Text, permits); err != nil {
+			return "", err
 		}
 	}
 	if how == "blocked" || how == "wait" {
@@ -327,10 +332,13 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 		c.todosChanged()
 		return "Logged. Go on.", nil
 	}
+	if need != nil {
+		c.todos[i].Need = need
+	}
 	if last = len(c.together(id)) < 2; bg > 0 && (last || how == "stop") {
 		return "", fmt.Errorf("%d background task(s) of this session still run, and it closes after the report: wait for them, or stop what isn't needed, then report", bg)
 	}
-	if isCX(c.modelFor(c.todos[i])) {
+	if isCX(c.modelFor(c.todos[i])) && how != "blocked" {
 		req.Text = cxShown(req.Text, false)
 	}
 	if !last && how != "stop" {
@@ -344,6 +352,29 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 		return "Noted. End your turn now with one short sentence: this session goes on by itself when there's news.", nil
 	}
 	return "Noted. End your turn now with one short sentence.", nil
+}
+
+// takeReport is what a blocked task asks, checked (brief.go): as the user reads it, and its parts for the inbox. r is the task's session.
+func (r *Chat) takeReport(text string, permit bool) (string, *Brief, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.meta.Engine == engineCodex {
+		text = cxShown(text, false)
+	}
+	b, err := takeBrief(text, permit, &r.returned, asksClearly)
+	if err != nil {
+		return "", nil, err
+	}
+	if !b.named { // as before the parts, after it has gone back often enough
+		return text, nil, nil
+	}
+	if b.Kind == needKnow {
+		b.Kind = needDecide
+	}
+	if permit {
+		b.Kind, b.question, b.replies = needAllow, "", nil
+	}
+	return b.report(), &b, nil
 }
 
 // maxReport is generous: at 1000 the end was cut off, and with it the question and its answers.
@@ -386,8 +417,8 @@ func clipReport(s string, n int) string {
 
 // chatCommand: the project's chat adds tasks, starts them and passes on what the user says.
 func (c *Chat) chatCommand(req localRequest) (string, error) {
-	if req.To == "unask" && req.above == nil {
-		return c.unask(req.Key, strings.TrimSpace(req.Text))
+	if answer, err, ours := c.questionCommand(req); ours {
+		return answer, err
 	}
 	c.mu.Lock()
 	if c.isPlanning() {
@@ -736,6 +767,9 @@ func (c *Chat) notifyTask(how string, t Todo, text, textRu string) {
 	case "blocked":
 		n.Title, n.TitleRu = c.name()+" needs you", c.nameRu()+": нужны вы"
 		n.Body, n.BodyRu = t.name()+"\n"+pushPreview(theQuestion(text)), t.nameRu()+"\n"+pushPreview(theQuestion(textRu))
+		if now := c.anyTask(t.ID); now != nil {
+			n.Entry = now.entry(c.meta.ID)
+		}
 	case "reply": // the agent's own words, not "needs you" once more
 		n.Title, n.TitleRu, n.Quiet = c.name()+": answer", c.nameRu()+": ответ", true
 		n.Body, n.BodyRu = t.name()+"\n"+pushPreview(text), t.nameRu()+"\n"+pushPreview(textRu)
@@ -768,6 +802,8 @@ const taskUsage = `usage, the text on standard input:
     hegemon task move <w-...> --first | --last | --before <w-...> | --after <w-...>, why on standard input: a command's place in that line;
     hegemon task cancel <task>, why on standard input; hegemon task restore <task>;
     hegemon task unask [<q3>] "<why>": takes back a question the user has before them with its buttons, if it has become pointless
+    hegemon task context [<q3>]: what the user has to know to answer it, in the parts it names; hegemon task go [<q3>]: their words have decided it;
+    hegemon task notify: something important that they have to know and needn't answer
   in a task's own session: hegemon task go [<task>], in a talk with the user, once they have decided;
     hegemon task done, blocked or stop [<task>]; hegemon task step [<task>] "<text>";
     hegemon task take <task>..., before the work begins, to do others along with it; hegemon task leave <task>;
@@ -860,6 +896,8 @@ func cmdTask(args []string) error {
 			r.Key = ""
 		}
 		r.Text = strings.Join(args, " ")
+	case r.To == "context" && len(args) == 1:
+		r.Key = args[0]
 	case r.To == "line" && len(args) < 2:
 		r.Key, stdin = strings.Join(args, ""), false
 	case r.To == "move":

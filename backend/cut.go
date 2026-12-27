@@ -35,7 +35,7 @@ const fromRestart = "After a restart"
 
 // appSaid: "Go on." from the app itself, not a message of the user's.
 func appSaid(from string) bool {
-	return from == fromRestart || from == fromSwitch || from == fromSignIn
+	return from == fromRestart || from == fromSwitch || from == fromSignIn || from == fromCheck
 }
 
 // noteCut keeps what's under way for the next server. Caller holds c.mu, before the last save.
@@ -260,7 +260,10 @@ func (c *Chat) takeCut(in *messageIn) {
 
 // sentAgain is the message as it came, from what the chat keeps of it. Caller holds c.mu.
 func (c *Chat) sentAgain(it *Item) messageIn {
-	in := messageIn{Text: it.Text, ClientID: strings.TrimPrefix(it.ID, "u-"), From: it.From, secretIDs: it.Secrets, note: linkNote(it.ID), re: it.Re, again: true}
+	in := messageIn{Text: it.Text, ClientID: strings.TrimPrefix(it.ID, "u-"), From: it.From, secretIDs: it.Secrets, note: linkNote(it.ID), re: it.Re, again: true, thread: it.Thread, Answers: it.Answers}
+	if root := c.find(it.Thread); it.Thread != "" && root != nil {
+		in.note = c.commentNote(root)
+	}
 	if it.Re != "" {
 		in.note = "<hegemon-note>\nThis is from the app. " + tapNote(it.Re) + "\n</hegemon-note>"
 	}

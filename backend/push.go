@@ -48,7 +48,11 @@ func pushKey(id *identity, phoneKey []byte) ([]byte, error) {
 
 // pushBox is the note as only that phone reads it: nonce ‖ ciphertext ‖ tag, bound to this computer's ID.
 func pushBox(key []byte, macID string, n pushNote) ([]byte, error) {
-	plain, _ := json.Marshal(map[string]string{"title": clip(n.Title, 100), "body": clip(n.Body, 300), "chat": n.Chat, "task": n.Task})
+	m := map[string]string{"title": clip(n.Title, 100), "body": clip(n.Body, 300), "chat": n.Chat, "task": n.Task}
+	if n.Entry != "" {
+		m["entry"] = n.Entry
+	}
+	plain, _ := json.Marshal(m)
 	aead, err := chacha20poly1305.New(key)
 	if err != nil {
 		return nil, err
@@ -78,6 +82,7 @@ type pushNote struct {
 	TitleRu, BodyRu string
 	Task            string // a tap opens it in the chat's list
 	Quiet           bool   // no sound
+	Entry           string // of the inbox: a tap opens that (inbox.go)
 }
 
 var pushClient = &http.Client{Timeout: 30 * time.Second}
@@ -204,12 +209,22 @@ func (c *Chat) notifyAnswer(turn *Item) {
 		c.notifyStopped(agDied)
 		return
 	}
+	if turn.Thread != "" {
+		c.notifyComment(turn.Thread)
+		return
+	}
+	entry := ""
 	body, asks := "", turn.Error != ""
 	if turn.Error != "" {
 		body = "Error: " + turn.Error
 	} else {
 		if _, replies := splitReplies(c.lastAnswer()); len(replies) > 0 && c.lastAnswerItem().Settled == "" {
 			asks = true
+			for _, q := range c.meta.Questions {
+				if q.ID == c.lastAnswerItem().ID || q.Msg == c.lastAnswerItem().ID {
+					entry = questionEntry(c.meta.ID, q.ID)
+				}
+			}
 		}
 		body = pushPreview(c.lastAnswer())
 		if body == "" {
@@ -227,7 +242,34 @@ func (c *Chat) notifyAnswer(turn *Item) {
 		t := time.Unix(turn.Until, 0)
 		body, ru = body+". It resets "+t.Format("Jan 2, 15:04"), ru+". Обновится "+ruMoment(t)
 	}
-	notifyIf(asks, pushNote{Chat: c.meta.ID, Title: c.name(), TitleRu: c.nameRu(), Body: body, BodyRu: ru})
+	notifyIf(asks, pushNote{Chat: c.meta.ID, Title: c.name(), TitleRu: c.nameRu(), Body: body, BodyRu: ru, Entry: entry})
+}
+
+// notifyComment: the agent has answered under a question; a quiet one, as in a talk about a task.
+func (c *Chat) notifyComment(root string) {
+	if root == quietThread {
+		return
+	}
+	text := ""
+	for it := range c.backward() {
+		if it.Kind == "user" {
+			break
+		}
+		if it.Kind == "text" && it.Thread == root && it.Parent == "" {
+			text = pushPreview(it.Text)
+			break
+		}
+	}
+	if text == "" {
+		return
+	}
+	entry := questionEntry(c.meta.ID, root)
+	if it := c.find(root); it != nil && it.Kind == "ask" {
+		entry = askEntry(c.meta.ID, root)
+	} else if it != nil && it.Kind == "notice" {
+		entry = "n/" + c.meta.ID + "/" + root
+	}
+	notify(pushNote{Chat: c.meta.ID, Entry: entry, Quiet: true, Title: c.name() + ": answer", TitleRu: c.nameRu() + ": ответ", Body: text, BodyRu: text})
 }
 
 // notifyIf: asks is that the agent can't go on without the user (a question, also one at the end of an answer, or it stopped),
@@ -251,7 +293,7 @@ func notifyWaiting(c *Chat, it *Item) {
 		}
 	}
 	notifyIf(true, pushNote{Chat: c.meta.ID, Title: c.name(), TitleRu: c.nameRu(),
-		Body: "Waiting for you: " + body.en, BodyRu: "Ждёт вас: " + body.ru})
+		Body: "Waiting for you: " + body.en, BodyRu: "Ждёт вас: " + body.ru, Entry: askEntry(c.meta.ID, it.ID)})
 }
 
 // lastAnswer is the last text of the main conversation since the last user message.
@@ -264,6 +306,9 @@ func (c *Chat) lastAnswer() string {
 
 func (c *Chat) lastAnswerItem() *Item {
 	for it := range c.backward() {
+		if it.inThread() {
+			continue
+		}
 		if it.Kind == "user" && !it.Veiled { // news that came in the middle of the answer don't end it
 			break
 		}

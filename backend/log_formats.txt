@@ -41,6 +41,7 @@ chat %s: a picture to send again: %v
 chat %s: a question refused: %v
 chat %s: a resumed turn's cost made its own
 chat %s: a search of the home folder stopped: %s
+chat %s: a step the user has allowed goes through
 chat %s: a talk's decision: %v
 chat %s: a task moved to %s
 chat %s: a task's attachments: %v
@@ -49,6 +50,7 @@ chat %s: an answer's files: %v
 chat %s: antigravity asks %s: turned down
 chat %s: antigravity: %v
 chat %s: antigravity: interrupt: %v
+chat %s: asked about %d questions that wait for long
 chat %s: claude exited (%v)
 chat %s: claude started (pid %d) in %s
 chat %s: codex asks %s: turned down
@@ -58,6 +60,7 @@ chat %s: codex: approving what was turned down: %v
 chat %s: codex: couldn't tell of a command's end: %v
 chat %s: codex: interrupt: %v
 chat %s: compacting by itself, %d tokens
+chat %s: couldn't ask about its questions: %v
 chat %s: couldn't compact: %v
 chat %s: couldn't go on with what was cut off: %v
 chat %s: files: %v
@@ -118,6 +121,7 @@ chat %s: the conversation for the next agent: %v
 chat %s: the news of its tasks weren't taken: %s
 chat %s: the session of %s wasn't told: %v
 chat %s: the sketch %s is now %s
+chat %s: the user's words have decided its question
 chat %s: told of its tasks: %d news, %d characters, %d tokens in the conversation
 claude: limits: %v
 codex: %s panicked: %v
@@ -244,6 +248,7 @@ the computer may fall asleep during work: %v
 the copy %s has no list of its files: %v
 the copy %s is removed: %d days are kept, %d MB at most
 the copy %s: %v
+the inbox isn't saved: %v
 the log had grown to %d MB: what was before is in %s
 the log: %v
 the settings file: %v

@@ -117,6 +117,9 @@ type Todo struct {
 	AnswerBy string   `json:"answer_by,omitempty"`
 	// Steps that only the user can let through: asked about, allowed, denied (permits.go). Never to the app, the question has them.
 	Permits []Permit `json:"permits,omitempty"`
+	// The parts of Skipped, for the inbox (brief.go); how often the manager was asked whether it still stands (context.go).
+	Need    *Brief `json:"need,omitempty"`
+	Checked int    `json:"checked,omitempty"`
 	// The copy of the project that stays its own while it waits for a long command (long.go).
 	Holds int `json:"holds,omitempty"`
 	// For the app, never saved: its long commands that run now, and why its place isn't given to another meanwhile (keepsPlaceFor).
@@ -412,7 +415,7 @@ func editTodo(id string, body json.RawMessage) (int, any) {
 		return 400, errBody("Empty task")
 	}
 	if text != c.todos[i].Text {
-		c.todos[i].setText(text)
+		c.todos[i].setText(text, Author{Kind: auUser})
 		c.unblock(i) // the answer it was waiting for, likely
 	}
 	c.todosChanged()

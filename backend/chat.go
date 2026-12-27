@@ -61,6 +61,11 @@ type Item struct {
 	News []NewsLine `json:"news,omitempty"`
 	// text: the task in which the user has answered the question it ends with (settled.go)
 	Settled string `json:"settled,omitempty"`
+	// The question or notice it's a comment on, or part of the answer to one (threads.go); and user: the one it answers, by its button.
+	Thread  string `json:"thread,omitempty"`
+	Answers string `json:"answers,omitempty"`
+	// user, for the app, never saved: who wrote it, if not the user (author.go)
+	By *Author `json:"by,omitempty"`
 	// turn
 	DurationMS int64   `json:"duration_ms,omitempty"`
 	CostUSD    float64 `json:"cost_usd,omitempty"`
@@ -192,6 +197,9 @@ type ChatMeta struct {
 	Holds     bool           `json:"holds,omitempty"`
 	QuestionN int            `json:"question_n,omitempty"`
 	Dropped   []string       `json:"dropped,omitempty"`
+	// Steps the user has allowed after a talk about them, and which haven't run yet (threads.go).
+	Permits []Permit `json:"permits,omitempty"`
+	Authors bool     `json:"authors,omitempty"` // learnAuthors has looked at its tasks
 	// What the server's stop cut off, for the next one to take up (cut.go).
 	Cut *Cut `json:"cut,omitempty"`
 	// A task's own conversation (rooms.go): the project's chat, and the task.
@@ -246,6 +254,10 @@ type Chat struct {
 	userWaits bool       // a message of the user's has no answer yet
 	subs      map[*subscriber]struct{}
 	proc      *claudeProc
+
+	commenting map[string]commented // messages on their way that belong to a question (threads.go)
+	returned   int                  // how often a question's context has gone back (brief.go)
+	context    *Brief               // given in this turn, for the question it will end with (context.go)
 
 	awaiting []talkSay // messages of the user's to a session at work, and the tasks they're about: the next words answer them (task_talk.go)
 	opening  string    // the task whose conversation is being got ready for work (openPlace)
@@ -599,6 +611,7 @@ func (c *Chat) put(it *Item) {
 			it.About = c.aboutAsk()
 		}
 	}
+	c.putThread(it, c.item(it.ID))
 	c.veil(it, c.item(it.ID))
 	i, had := c.index[it.ID]
 	fresh := !had
@@ -607,7 +620,7 @@ func (c *Chat) put(it *Item) {
 	} else {
 		c.index[it.ID] = len(c.items)
 		c.items = append(c.items, it)
-		if it.Kind == "turn" && it.State != "quiet" && !c.notForUser(it) {
+		if it.Kind == "turn" && it.State != "quiet" && it.Thread == "" && !c.notForUser(it) {
 			c.meta.AnsweredAt = it.TS.UnixMilli()
 		}
 	}
@@ -615,10 +628,10 @@ func (c *Chat) put(it *Item) {
 	if tally {
 		c.tallySession()
 	}
-	if it.Veiled {
+	if it.Veiled || it.inThread() {
 		c.scheduleSave()
 	} else {
-		cp := *it.forApp()
+		cp := *it.forApp().signed()
 		c.emit(Event{Op: "put", Item: &cp})
 	}
 	if it.Kind == "turn" && fresh {
@@ -679,7 +692,9 @@ func (c *Chat) appendTo(id, field, s string) {
 		}
 		return
 	}
-	c.emit(Event{Op: "append", ID: id, Field: field, S: s})
+	if !it.inThread() {
+		c.emit(Event{Op: "append", ID: id, Field: field, S: s})
+	}
 }
 
 func (c *Chat) del(id string) {
@@ -735,7 +750,7 @@ func (c *Chat) metaForApp() ChatMeta {
 	m.Becomes = ""
 	m.News, m.Telling, m.TellingID, m.Pages = nil, nil, "", 0
 	m.Heard, m.ThreadHeard = nil, nil
-	m.Holds, m.QuestionN, m.Dropped = !c.isRoom(), 0, nil
+	m.Holds, m.QuestionN, m.Dropped, m.Permits = !c.isRoom(), 0, nil, nil
 	return m
 }
 
@@ -780,7 +795,7 @@ func (c *Chat) summary() Summary {
 	theirs := exchanges(c.items)
 	for i := len(c.items) - 1; i >= 0; i-- {
 		it := c.items[i]
-		if it.Veiled || newsItem(it.ID) || appSaid(it.From) || theirs[it.ID] || strings.HasPrefix(it.ID, "u-"+replyItem) { // nor what other agents wrote: the chat says what came of it
+		if it.Veiled || it.inThread() || newsItem(it.ID) || appSaid(it.From) || theirs[it.ID] || strings.HasPrefix(it.ID, "u-"+replyItem) { // nor what other agents wrote: the chat says what came of it
 			continue
 		}
 		if it.Kind == "ask" && it.State == "pending" {
@@ -850,7 +865,7 @@ func (c *Chat) tallySession() {
 // from; the app shows the rest only when asked, and gets it with earlierItems), trimmed to fit a
 // relay frame. "earlier" counts the messages left on the Mac.
 func (c *Chat) snapshot() []byte {
-	all := shownItems(c.items)
+	all := forApps(c.items)
 	items := withNews(all[snapshotFrom(all):])
 	if items == nil {
 		items = []*Item{} // null isn't a list to the app: an empty chat never loaded there
@@ -916,12 +931,12 @@ func earlierItems(id, before string) (int, any) {
 	var all []*Item
 	left := len(c.pages)
 	if end, ok := c.index[before]; ok {
-		all = shownItems(c.items[:end])
+		all = forApps(c.items[:end])
 	} else {
 		for _, p := range c.pagesWith(before) {
 			items := p.items()
 			if i := slices.IndexFunc(items, func(it *Item) bool { return it.ID == before }); i >= 0 {
-				all, left, ok = shownItems(items[:i]), p.Page-1, true
+				all, left, ok = forApps(items[:i]), p.Page-1, true
 				break
 			}
 		}
@@ -935,7 +950,7 @@ func earlierItems(id, before string) (int, any) {
 	}
 	for left > 0 && size < pageLeast() {
 		left--
-		more := shownItems(c.pages[left].items())
+		more := forApps(c.pages[left].items())
 		for _, it := range more {
 			size += roughSize(it)
 		}

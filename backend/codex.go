@@ -442,7 +442,7 @@ func (c *Chat) cxInstructions() string {
 	if !c.isRoom() { // a task's rules come with it
 		parts = append(parts, c.chatRules())
 	}
-	parts = append(parts, repliesPrompt, "Always respond in "+answersIn+".")
+	parts = append(parts, repliesPrompt, c.askingRules(), "Always respond in "+answersIn+".")
 	// The user's rules for every project are Claude's file; Codex has its own, where there is one.
 	if _, err := os.Stat(filepath.Join(codexHome(), "AGENTS.md")); err != nil {
 		if rules, err := os.ReadFile(filepath.Join(homeDir, ".claude", "CLAUDE.md")); err == nil && len(rules) > 0 {
@@ -666,6 +666,9 @@ func (c *Chat) cxSend(itemID string, in messageIn, paths []string) (int, any) {
 	if c.tellWhole() {
 		input = append(input, cxText(focusNote(wholeNote)))
 	}
+	if c.tellInbox() && c.meta.PromptRev > 0 {
+		input = append(input, cxText(focusNote(inboxNews+c.askingRules())))
+	}
 	was := c.meta.Told
 	if tasks := strings.TrimSpace(c.tasksPart()); tasks != "" && !c.isRoom() && c.meta.PromptRev < cxTasksRev {
 		input = append(input, cxText(focusNote(tasks)))
@@ -688,7 +691,7 @@ func (c *Chat) cxSend(itemID string, in messageIn, paths []string) (int, any) {
 	if strings.TrimSpace(in.Text) != "" {
 		input = append(input, cxText(in.Text))
 	}
-	if !c.busy() {
+	if !c.busy() && in.thread == "" {
 		c.dropReviews() // the user goes on in words
 	}
 	c.put(it)

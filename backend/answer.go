@@ -171,7 +171,7 @@ func answerTask(id, todo string, in messageIn) (status int, resp any) {
 	i := c.todoAt(todo)
 	word := ""
 	if i >= 0 && c.todos[i].asksPermit() { // may a step of it run: the user's own yes, and nobody else's (permits.go)
-		word = permitWord(in.Text, c.todos[i].lastSaid() != "")
+		word = permitWord(in.Text, c.todos[i].talkedSince())
 		if in.by != "" {
 			return 409, errBody("This task asks the user to allow a step, and only they can answer that")
 		}
@@ -275,9 +275,10 @@ func answerTask(id, todo string, in messageIn) (status int, resp any) {
 // user's message it answers. A second answer from the same message doesn't take it along again. Caller holds c.mu.
 func (c *Chat) answerFromChat(t *Todo, req localRequest) (string, error) {
 	id, key, had := t.ID, t.Key, t.AnswerFrom
-	in := messageIn{Text: req.Text, inChat: true}
+	me := c.chatAuthor()
+	in := messageIn{Text: req.Text, inChat: true, author: &me}
 	if req.above != nil { // the project's chat hears of it, and through whom it came
-		in.inChat, in.through = false, true
+		in.inChat, in.through, in.author = false, true, &Author{Kind: auHQ}
 		if req.above.by != "" {
 			in.by, in.who = "the one in "+planningName+", the chat over all the projects, which knows what was agreed with the user there", planningName
 		}
@@ -335,6 +336,9 @@ func (t *Todo) answeredBy(in messageIn, said string, with *Attached) {
 	t.event(kind, said)
 	e := &t.Events[len(t.Events)-1]
 	e.With, e.Who = with, in.who
+	if e.By = in.author; e.By == nil && in.by == "" {
+		e.By = &Author{Kind: auUser}
+	}
 }
 
 // withAnswer puts the waiting answer into the message that takes the task to its session. back: into the one that

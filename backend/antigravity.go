@@ -421,7 +421,7 @@ func (c *Chat) agInstructions() string {
 		parts = append(parts, c.chatRules())
 	}
 	if !c.isRoom() { // a task's messages have none, its rules say
-		parts = append(parts, repliesPrompt)
+		parts = append(parts, repliesPrompt, c.askingRules())
 	}
 	parts = append(parts, "Always respond in "+answersIn+".")
 	if rules, err := os.ReadFile(filepath.Join(homeDir, ".claude", "CLAUDE.md")); err == nil && len(rules) > 0 {

@@ -970,8 +970,9 @@ func (t Todo) nameRu() string {
 }
 
 // blockedWords is what a report that asks the user has to say (the user, Dec 25: "the agent asks me something, and I don't
-// understand… I'm not in the context"). The page shows it top to bottom, the question last, so all of it has to be short.
-const blockedWords = `<a short report for someone who has forgotten this task and will read only this. In one or two sentences what it is about; what has to be decided, and why that is theirs to decide; how the options differ for them, in plain words, without names from the code; what you advise and why. Nothing else: what is done already, and where the rest of the work is, goes into a step (hegemon task step). Then, as the last paragraph, the one question they need to answer: concrete, ending with a question mark, in one or two short sentences. A notification shows only that, so it names the thing and what is proposed, never "this" or "the second option" that only the text above explains: not "Which option do you choose?" but "Shall the shop's discount be counted in percent, though two shops still send it in euros?" If short answers will do, end with a list of 2 to 4 of them, each item like "- → Yes, buy it">`
+// understand… I'm not in the context"; Dec 27: from each question it has to be clear what happened, what's needed from them, and what
+// follows). The server checks it (brief.go).
+const blockedWords = briefWords
 
 const autoRules = `This session does one of the user's tasks. They're done one after another by themselves, each in a session of its own, while the user is busy with something else or asleep; then they come and check. The aim is that as much as possible gets done. Nobody answers questions here while you work.
 {permits}
@@ -979,7 +980,7 @@ const autoRules = `This session does one of the user's tasks. They're done one a
 - Log the main steps as you take them, a few per task, a short line each, in the user's language: hegemon task step "<what is done or found>"
 - A clear bug or a clearly needed piece of work you come across that isn't part of this task: don't ask whether to fix it and don't do it here, add it to the list (it's done in its turn, by a session that knows only this text; after add, --read-only if it only looks into something and changes no files), unless it's there already (hegemon task list). What the user might not want: only mention it in the report.
 hegemon task add ` + titleArg + ` <<'EOF'
-<the task, with what's needed to know>
+<the task, with what's needed to know; the user's own words as a quote, each line with "> " before it>
 EOF
 - The task is blocked if it can't be finished without the user: it needs a purchase or anything paid, a password or access you don't have, something irreversible or public that the task doesn't ask for by itself, or a choice where a wrong guess would waste the whole work. Then first finish everything that doesn't depend on their answer. The user's standing rules hold as always.
 {links}
@@ -997,6 +998,7 @@ EOF
 hegemon task blocked <<'EOF'
 ` + blockedWords + `
 EOF
+(The names of the parts stay in English, what's in them is in the user's language. What is done already, and where the rest of the work is, goes into a step instead. If something is missing it isn't taken, and you're told what.)
 
 Only if no other task could go on here either (the project is broken and you can't put it back into a working state), instead of these: hegemon task stop, with why on standard input in the same way. It stops the whole list.
 
@@ -1172,11 +1174,16 @@ func autoLoop() {
 			c.compactIfDue()
 			c.tellNews()
 			c.watchTalks()
+			c.askContexts()
+			c.recheck()
 		}
 		for _, c := range allTopics() {
 			c.compactIfDue()
+			c.askContexts()
+			c.recheck()
 		}
 		go stepLinks()
+		inboxNow() // what has ended is noted also with no app there
 		keepAwake()
 	}
 }

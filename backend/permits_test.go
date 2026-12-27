@@ -31,15 +31,17 @@ func TestPermitSame(t *testing.T) {
 		t.Error(s)
 	}
 	for _, k := range []struct {
-		say    string
-		talked bool
-		want   string
+		say  string
+		talk int
+		want string
 	}{
-		{"Разрешить", true, permitAllowed}, {"Да, разрешаю.", true, permitAllowed}, {"да", false, permitAllowed}, {"Да", true, ""},
-		{"Allow\n\nand here's the key", false, permitAllowed}, {"Отклонить", true, permitDenied}, {"нет", true, ""}, {"нет", false, permitDenied},
-		{"Да, но сначала влей", false, ""}, {"Разрешить, если это не навсегда", false, ""}, {"", false, ""},
+		{"Разрешить", talkAsks, permitAllowed}, {"Да, разрешаю.", talkAsks, permitAllowed}, {"да", talkNone, permitAllowed}, {"Да", talkSome, ""},
+		{"да, ставь", talkSome, permitAllowed}, {"Да, ставь!", talkAsks, ""}, {"ok, run it", talkNone, permitAllowed}, {"go ahead", talkSome, ""},
+		{"да, ставь?", talkNone, ""}, {"не ставь", talkNone, ""}, {"ставь, если готово", talkNone, ""}, {"да, ставь\nно потом", talkNone, ""}, {"это всё", talkNone, ""},
+		{"Allow\n\nand here's the key", talkNone, permitAllowed}, {"Отклонить", talkAsks, permitDenied}, {"нет", talkSome, ""}, {"нет", talkNone, permitDenied},
+		{"Да, но сначала влей", talkNone, ""}, {"Разрешить, если это не навсегда", talkNone, ""}, {"", talkNone, ""},
 	} {
-		if got := permitWord(k.say, k.talked); got != k.want {
+		if got := permitWord(k.say, k.talk); got != k.want {
 			t.Errorf("%q: %q", k.say, got)
 		}
 	}
@@ -61,7 +63,7 @@ func TestPermitReport(t *testing.T) {
 	} {
 		s := permitReport(k.t, k.words)
 		body, replies := splitReplies(s)
-		if !asksClearly(s) || len(replies) != 2 || permitWord(replies[0], true) != permitAllowed || permitWord(replies[1], true) != permitDenied || strings.Contains(body, "never") || len([]rune(s)) > maxReport {
+		if !asksClearly(s) || len(replies) != 2 || permitWord(replies[0], talkSome) != permitAllowed || permitWord(replies[1], talkSome) != permitDenied || strings.Contains(body, "never") || len([]rune(s)) > maxReport {
 			t.Errorf("%v\n%s", replies, clip(s, 3000))
 		}
 		for _, h := range k.has {

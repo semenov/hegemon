@@ -213,6 +213,7 @@ func sayInRoom(r *Chat, in messageIn) (int, any) {
 			c.tellAnswer(c.todos[i], messageIn{}, said, nil)
 			t := &c.todos[i]
 			t.event(evAnswered, said)
+			t.Events[len(t.Events)-1].By = &Author{Kind: auUser}
 			if in.ClientID != "" {
 				r.awaitReply("u-"+in.ClientID, task)
 			}

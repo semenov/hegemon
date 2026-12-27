@@ -78,7 +78,7 @@ func pagePath(dir, id string, n int) string {
 // ---- a page's file ----
 
 func packPage(chat string, n int, items []*Item, lines []json.RawMessage) []byte {
-	h := pageHead{Page: n, Chat: chat, Count: len(items), Messages: countMessages(shownItems(items)), First: items[0].TS}
+	h := pageHead{Page: n, Chat: chat, Count: len(items), Messages: countMessages(forApps(items)), First: items[0].TS}
 	sums := make([]uint32, len(items))
 	for i, it := range items {
 		sums[i] = idSum(it.ID)

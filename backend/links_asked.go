@@ -277,8 +277,16 @@ func (c *Chat) answeringCommand(r *Chat, how string, req localRequest) (out stri
 		note(func(a *Answering) { a.Go = true })
 		return "Noted. Change nothing yet: this task goes on in its turn, before those not begun, with the project open for writing, and has the question again then." + end, nil, true
 	case "blocked":
-		if !t.asksPermit() && !asksClearly(req.Text) {
-			return "", errors.New(noQuestion), true
+		text, need, err := r.takeReport(req.Text, t.asksPermit())
+		if err != nil {
+			return "", err, true
+		}
+		if req.Text = text; need != nil {
+			c.mu.Lock()
+			if i := c.todoAt(t.ID); i >= 0 {
+				c.todos[i].Need = need
+			}
+			c.mu.Unlock()
 		}
 		note(func(a *Answering) { a.Ask = clipReport(req.Text, maxReport) })
 		return "Noted: it's asked once your turn is over, and this task goes on with the answer." + end, nil, true

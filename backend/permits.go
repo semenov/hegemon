@@ -22,8 +22,8 @@ import (
 // or a program running: the report has the very command, and two ready answers. Allow lets that step through once, when the agent
 // runs it again and its review leaves it to the user again. So the answer may come in a minute or in two days, over restarts too.
 //
-// Only the user's own answer in the app allows anything: not another agent's, nor the chat's that passes their words on, nor a task's
-// own reading of what they said in a talk. A changed command is another one, and is asked about anew.
+// Only the user's own answer in the app allows anything, the button or a plain yes in the comments (permitWord): not another agent's,
+// nor the chat's that passes their words on, nor a task's own reading of what they said in a talk. A changed command is another one, and is asked about anew.
 
 // Permit is a step the user is asked about, or has been.
 type Permit struct {
@@ -365,25 +365,76 @@ func permitReport(t Todo, words string) string {
 // ---- the answer ----
 
 var (
-	permitYes = []string{"allow", "allow all", "yes allow", "разрешить", "разрешить все", "разрешаю", "да разрешить", "да разрешаю"}
-	permitNo  = []string{"deny", "deny all", "don't allow", "отклонить", "отклонить все", "не разрешать", "не разрешаю"}
-	// These too, but not once the agent has said something after the question: they may answer that.
-	bareYes = []string{"yes", "ok", "okay", "да", "ок"}
-	bareNo  = []string{"no", "нет"}
+	permitYes = []string{"allow", "allow all", "разрешить", "разрешить все", "разрешить всё", "разрешаю"}
+	permitNo  = []string{"deny", "deny all", "don't allow", "dont allow", "no don't allow", "отклонить", "отклонить все", "отклонить всё", "не разрешать", "не разрешаю", "нет не разрешаю", "не надо", "нет не надо"}
+	// These count only while nobody has said anything after the question: later they may answer that.
+	bareNo = []string{"no", "нет"}
+	// A yes in the user's own words is made of these and nothing else: "да, ставь", "ok, run it".
+	yesSay  = []string{"allow", "разрешаю", "разрешить"}
+	yesDo   = []string{"ставь", "устанавливай", "установи", "поставь", "запускай", "запусти", "выполняй", "выполни", "run", "install"}
+	yesBare = []string{"yes", "ok", "okay", "sure", "yep", "да", "ок", "окей", "ага", "давай", "делай", "можно", "конечно", "ahead", "do"}
+	yesFill = []string{"go", "it", "please", "all", "them", "ну", "это", "их", "его", "её", "все", "всё", "пожалуйста", "хорошо"}
 )
 
-// permitWord is what an answer says to such a question: allowed, denied, or "" for anything that isn't plainly one of the two. A
-// button's words may have others under them, sent along with something attached. talked: something was said since the question.
-func permitWord(answer string, talked bool) string {
-	first, _, _ := strings.Cut(strings.TrimSpace(answer), "\n")
+// What was said since the question: nothing, something, or the agent has asked something itself, which a yes may be about.
+const (
+	talkNone = iota
+	talkSome
+	talkAsks
+)
+
+// permitWord is what an answer says to such a question: allowed, denied, or "" for anything that isn't plainly one of the two: a
+// condition, a "but", a question of theirs. Only the server reads it so, never an agent. A button's words may have others under them,
+// sent along with something attached.
+func permitWord(answer string, talk int) string {
+	first, rest, _ := strings.Cut(strings.TrimSpace(answer), "\n")
+	if strings.Contains(first, "?") {
+		return ""
+	}
 	first = strings.ToLower(strings.Join(strings.Fields(strings.NewReplacer(",", " ", ".", " ", "!", " ", "’", "'").Replace(first)), " "))
 	switch {
-	case slices.Contains(permitYes, first), !talked && slices.Contains(bareYes, first):
+	case slices.Contains(permitYes, first):
 		return permitAllowed
-	case slices.Contains(permitNo, first), !talked && slices.Contains(bareNo, first):
+	case slices.Contains(permitNo, first), talk == talkNone && slices.Contains(bareNo, first):
 		return permitDenied
+	case strings.TrimSpace(rest) != "":
+		return ""
+	}
+	say, do, bare := false, false, false
+	for _, w := range strings.Fields(first) {
+		switch {
+		case slices.Contains(yesSay, w):
+			say = true
+		case slices.Contains(yesDo, w):
+			do = true
+		case slices.Contains(yesBare, w):
+			bare = true
+		case !slices.Contains(yesFill, w):
+			return ""
+		}
+	}
+	if say || do && talk != talkAsks || bare && talk == talkNone {
+		return permitAllowed
 	}
 	return ""
+}
+
+// talkedSince: caller holds c.mu.
+func (t *Todo) talkedSince() int {
+	said := talkNone
+	for _, e := range slices.Backward(t.Events) {
+		if e.reports() {
+			break
+		}
+		if e.Kind != evSaid && e.Kind != evReplied {
+			continue
+		}
+		if e.Kind == evReplied && strings.Contains(e.Text, "?") {
+			return talkAsks
+		}
+		said = talkSome
+	}
+	return said
 }
 
 // decidePermits puts the user's word down; "": they said something else, and the step isn't allowed by that.
@@ -465,7 +516,7 @@ func permitNudge(t Todo) string {
 }
 
 // permitTalk goes with what the user writes while the question is before them.
-const permitTalk = "- What they're asked is whether a step may run that the agent's own automatic review has left to them. Only the button Allow on the task's page allows it, or the word \"allow\" (разрешаю): neither hegemon task go nor your word does. If they seem to want it to run, tell them to press Allow, and don't use go. If they want the task done another way, without that step: hegemon task go.\n"
+const permitTalk = "- What they're asked is whether a step may run that the agent's own automatic review has left to them. Only the button Allow allows it, or a plain yes of theirs, which the app reads by itself (\"allow\", \"yes, run it\", «разрешаю», «да, ставь») and which then doesn't come to you: neither hegemon task go nor your word does. If they seem to want it to run, but said it another way, tell them to press Allow, and don't use go. If they want the task done another way, without that step: hegemon task go.\n"
 
 // permitNews goes to the project's chat with the question.
-const permitNews = "\n\n(Whether this step may run only the user can say, with the button on the task's page: a yes passed on by you isn't taken. So don't ask them for it here; if they say it here, send them to that button.)"
+const permitNews = "\n\n(Whether this step may run only the user can say, with the button of that question, which stands in the inbox and on the task's page: a yes passed on by you isn't taken. So don't ask them for it here; if they say it here, send them to that button.)"
