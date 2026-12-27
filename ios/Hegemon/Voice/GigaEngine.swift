@@ -131,8 +131,8 @@ final class GigaAMEngine {
     private var cachedNextH: [Float]?
     private var cachedNextC: [Float]?
     private(set) var tokens: [Int] = []
-    private var published: String = ""
-    private var decoded = 0 // of the tokens, in `published`
+    private(set) var text = "" // all of it since `reset`; the model never takes a word back
+    private var decoded = 0 // of the tokens, in `text`
 
     private(set) var steps = 0, stepSeconds = 0.0 // for the log
 
@@ -183,7 +183,7 @@ final class GigaAMEngine {
         cachedNextH = nil
         cachedNextC = nil
         tokens.removeAll(keepingCapacity: true)
-        published = ""
+        text = ""
         decoded = 0
         steps = 0; stepSeconds = 0
     }
@@ -423,8 +423,8 @@ final class GigaAMEngine {
         return any
     }
 
-    /// More sound; what it added to the text.
-    func feed(_ pcm: Data, final: Bool = false) throws -> String {
+    /// More sound; what was understood of it is in `text`.
+    func feed(_ pcm: Data, final: Bool = false) throws {
         if !pcm.isEmpty {
             let nSamples = pcm.count / 2
             var floats = [Float](repeating: 0, count: nSamples)
@@ -448,15 +448,12 @@ final class GigaAMEngine {
             pendingMelFrames = 0
         }
 
-        guard tokens.count != decoded || final else { return "" }
+        guard tokens.count != decoded || final else { return }
         decoded = tokens.count
         var full = aux.decode(tokens: tokens)
         if !final {
             while full.hasSuffix("\u{FFFD}") { full.removeLast() }
         }
-        // The model never takes a word back, so what's new is the end.
-        let delta = String(full.dropFirst(published.count))
-        published = full
-        return delta
+        text = full
     }
 }

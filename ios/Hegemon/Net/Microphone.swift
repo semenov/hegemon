@@ -131,19 +131,22 @@ final class Microphone {
     private struct Failed: Error { let code: String, what: String }
 
     private func openEngine() throws {
+        let began = Date()
         // On the Mac too: without a category the session is for playing only, and the engine has no input
         // at all (rate 0, "AUIOBase Initialize error=-50" in the system's log; macOS 27).
         let session = AVAudioSession.sharedInstance()
         #if targetEnvironment(macCatalyst)
         try session.setCategory(.record, mode: .default)
         #else
-        try session.setCategory(.record, mode: .measurement, options: [.allowBluetoothHFP])
+        // The device's own microphone (or one on a wire), also with AirPods in: through Bluetooth a voice comes as on a telephone, and the
+        // switch to it takes the beginning. As in Steno Lab, whose text the user found better (Dec 27).
+        try session.setCategory(.record, mode: .measurement, options: [])
         #endif
         try session.setActive(true)
-        try openEngineAsIs()
+        try openEngineAsIs(began)
     }
 
-    private func openEngineAsIs() throws {
+    private func openEngineAsIs(_ began: Date = .now) throws {
         let engine = AVAudioEngine()
         self.engine = engine
         let input = engine.inputNode
@@ -155,6 +158,8 @@ final class Microphone {
         input.installTap(onBus: 0, bufferSize: 2048, format: format) { buf, _ in sink.add(buf) }
         engine.prepare()
         try engine.start()
+        let from = AVAudioSession.sharedInstance().currentRoute.inputs.map(\.portType.rawValue).joined(separator: ", ")
+        Log.add(String(format: "microphone: %@, %.0f Hz, open in %.2f s", from, format.sampleRate, Date().timeIntervalSince(began)))
     }
 
     #if targetEnvironment(macCatalyst)

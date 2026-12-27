@@ -439,6 +439,44 @@ func processEnv(pid int) string {
 	return strings.ReplaceAll(string(data), "\x00", " ")
 }
 
+// programs is what the running programs have to do with folders; of another user's only the command can be read.
+func programs() (ps []procFiles, err error) {
+	dirs, _ := filepath.Glob("/proc/[0-9]*")
+	for _, d := range dirs {
+		p := procFiles{}
+		p.Pid, _ = strconv.Atoi(filepath.Base(d))
+		p.Name = strings.TrimSpace(textOf(d + "/comm"))
+		p.Args = strings.ReplaceAll(textOf(d+"/cmdline"), "\x00", " ")
+		p.Cwd, _ = os.Readlink(d + "/cwd")
+		if exe, err := os.Readlink(d + "/exe"); err == nil {
+			p.Files = append(p.Files, exe)
+		}
+		fds, _ := filepath.Glob(d + "/fd/*")
+		for _, f := range fds {
+			if to, err := os.Readlink(f); err == nil && strings.HasPrefix(to, "/") {
+				p.Files = append(p.Files, to)
+			}
+		}
+		for _, l := range strings.Split(textOf(d+"/maps"), "\n") {
+			if i := strings.Index(l, "/"); i >= 0 {
+				p.Files = append(p.Files, l[i:])
+			}
+		}
+		ps = append(ps, p)
+	}
+	if !slices.ContainsFunc(ps, func(p procFiles) bool { return p.Pid == os.Getpid() && p.Cwd != "" }) {
+		return nil, errors.New("/proc doesn't show them")
+	}
+	return ps, nil
+}
+
+func byXcode(string) bool { return false }
+
+func textOf(path string) string {
+	data, _ := os.ReadFile(path) // it may just have ended
+	return string(data)
+}
+
 func codePrint(path string) (string, error) { return fileHash(path) }
 
 // ---- the sandbox: bubblewrap (lanes.go) ----

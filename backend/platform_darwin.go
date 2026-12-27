@@ -2,6 +2,7 @@ package main
 
 import (
 	"cmp"
+	"context"
 	"crypto/sha256"
 	"debug/macho"
 	"errors"
@@ -130,6 +131,39 @@ func processEnvs() (string, error) {
 func processEnv(pid int) string {
 	out, _ := exec.Command("/bin/ps", "-Eww", "-o", "command=", "-p", strconv.Itoa(pid)).Output()
 	return string(out)
+}
+
+// programs is what the user's running programs have to do with folders. lsof asks the kernel only (-b), it opens nothing itself.
+func programs() ([]procFiles, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "/usr/sbin/lsof", "-nPbwl", "-u", strconv.Itoa(os.Getuid()), "-F", "pcfn", "+c", "0")
+	cmd.Env = append(os.Environ(), "LC_ALL=en_US.UTF-8") // else it spells out other letters
+	out, err := cmd.Output()
+	ps := readLsof(out)
+	if ctx.Err() != nil || !slices.ContainsFunc(ps, func(p procFiles) bool { return p.Pid == os.Getpid() && p.Cwd != "" }) {
+		return nil, fmt.Errorf("lsof: %d programs, %v", len(ps), cmp.Or(ctx.Err(), err))
+	}
+	args, err := exec.CommandContext(ctx, "/bin/ps", "-axww", "-o", "pid=,command=").Output()
+	if err != nil {
+		return nil, err
+	}
+	by := map[int]string{}
+	for _, l := range strings.Split(string(args), "\n") {
+		pid, rest, _ := strings.Cut(strings.TrimSpace(l), " ")
+		if n, err := strconv.Atoi(pid); err == nil {
+			by[n] = rest
+		}
+	}
+	for i := range ps {
+		ps[i].Args = by[ps[i].Pid]
+	}
+	return ps, nil
+}
+
+// byXcode: xcodebuild was given the folder as -derivedDataPath.
+func byXcode(dir string) bool {
+	return strings.Contains(headOf(filepath.Join(dir, "info.plist")), "<key>WorkspacePath</key>")
 }
 
 // codePrint is the program's own, without its signature, which has the time in it: the same code

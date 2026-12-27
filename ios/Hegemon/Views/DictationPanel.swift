@@ -23,6 +23,11 @@ struct DictationText: View {
     private var overflow: CGFloat { max(0, textHeight - Self.maxText) }
     private var finishing: Bool { dictation.phase == .finishing }
 
+    /// Nothing until the microphone hears: a word said before that is lost.
+    private var hint: String {
+        dictation.phase == .starting ? "" : dictation.preparing ? tr("Speak, the text comes in a moment…", "Говорите, текст появится через пару секунд…") : tr("Speak…", "Говорите…")
+    }
+
     private var lead: Text {
         let t = splice.before + splice.gapBefore
         guard t.contains(where: { !$0.isWhitespace }) else { return Text(verbatim: "") }
@@ -58,7 +63,7 @@ struct DictationText: View {
             .frame(height: min(max(textHeight, 32), Self.maxText))
             .overlay(alignment: .top) {
                 TimelineView(.animation(paused: !typing.running)) { ctx in
-                    (lead + (typing.isEmpty ? Text(dictation.preparing ? tr("Speak, the text comes in a moment…", "Говорите, текст появится через пару секунд…") : tr("Speak…", "Говорите…")).foregroundStyle(Theme.faint) : Text(typing.text(at: ctx.date))) + tail)
+                    (lead + (typing.isEmpty ? Text(hint).foregroundStyle(Theme.faint) : Text(typing.text(at: ctx.date))) + tail)
                         .font(.ui(20))
                         .lineSpacing(3)
                         .contentTransition(.identity)
