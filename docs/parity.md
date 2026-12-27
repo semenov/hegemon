@@ -21,7 +21,8 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 | A question with options as a card, its notification | yes | new (3) | yes | yes |
 | Quick replies; turned off | yes | yes | yes (off: new) | yes |
 | A dangerous command | held, no card (4) | **let through once** (4) | held, a card | held, a card |
-| In a task: a step the agent's review leaves to the user is asked on the task's page, and runs after Allow (`permits.go`) | no: refused | no: refused | no: refused | stand-in |
+| In a task: a step the agent's review leaves to the user is asked on the task's page, and runs after Allow (`permits.go`) | yes | yes | yes | stand-in |
+| A question comes with its context to the inbox; a comment under it is answered and leaves it open; words that decide close it (`docs/inbox.md`) | yes | yes | yes | stand-in |
 | Stop, and on from there | yes | yes | yes | yes |
 | A message during the answer | yes | yes | yes | yes |
 | Pictures and files sent; a picture in the answer | yes | yes | yes | yes |
@@ -173,6 +174,9 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
     cards clear, in a chat it mostly states its offer without asking, before as after, and keeps "Берём его?" where the user put it so.
 42. hgm-wbnzqw, Dec 27: `docs/projects-list.md`, "The word is never seen". Probe `silence`, twice on Haiku, GPT-6 Luna and DeepSeek V4.1 Flash on Go, once on Gemini Helium: the word wasn't seen on any, "ok, thanks" got words from all four.
     Asked outright to say it, three did, and the line stood in its place. An agent's thinking, folded in the chat, may still name the word (DeepSeek's does).
+43. hgm-bhm8v2, Dec 27: `docs/inbox.md`. Probes `inbox`, `inbox-task`, `inbox-permit` on Haiku, GPT-6 Luna and DeepSeek V4.1 Flash on Go: every question had its context at the first go, and an `rm -rf` the review had stopped ran after "Да, можно". Luna's reviewer let the same step through by itself in another run.
+    Haiku heard "decided, but don't touch the code yet" and left the question open, until the note said that this counts too. Probe `held` found that Luna, told by the inbox's instructions to take back what is pointless, took back every live question over news about something else: now such a try is turned back once, with the question
+    and its answers (`unask`), eight runs of eight kept it, and what was really pointless went. Antigravity not live: its five hours were used up.
 
 Besides: **Google keeps Antigravity's conversations** (`docs/engines.md`), and since HQ and moving work are on for it too, `hegemon projects` there tells Google the names and descriptions of the user's projects, and `hegemon task list` in HQ the titles and reports of their tasks.
 

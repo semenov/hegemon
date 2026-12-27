@@ -25,6 +25,7 @@ The user, the same day: from each question it has to be clear what happened, wha
 
 - What the server knows for sure it takes away: answered elsewhere, the task done, cancelled or going on, the chat deleted, the request withdrawn. In the history with a short reason (`Entry.how`).
 - The rest only the agent that asked can tell: it's told to look a day after, then after three days, then a week (`recheck`), and takes it back with `hegemon task unask`, the reason a must. **What it can't tell stays.**
+- Over news of something else a cheap model takes back live questions ("the page is ready, so the color isn't needed"). So the first try in a turn the user didn't begin is turned back with the question and its answers (`OpenQuestion.Doubted`); only a second one counts.
 
 ## Comments
 
