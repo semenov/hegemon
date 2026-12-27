@@ -516,9 +516,11 @@ struct ChatState: Codable, Equatable, Sendable {
     var background: [BgTask]?
     /// The conversation is being compacted by itself: what's sent now is answered after it.
     var compacting: Bool?
+    /// The agent's own turn, not for a message of yours (ChatHold.swift). Nil from a server before Dec 27.
+    var own: Bool?
 
     enum CodingKeys: String, CodingKey {
-        case status, activity, since, running, queued, background, compacting
+        case status, activity, since, running, queued, background, compacting, own
         case activityRu = "activity_ru", turnStart = "turn_start", thinkingTokens = "thinking_tokens", outputTokens = "output_tokens"
     }
 

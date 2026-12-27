@@ -93,11 +93,12 @@ final class QuestionStays: XCTestCase {
         Tasks.shot(app, p + "7-last-word")
         XCTAssertFalse(app.buttons["question.text"].exists, "the question is there twice")
         let at = reply.frame
-        for _ in 0..<150 where !app.buttons["question.text"].exists {
+        for _ in 0..<150 where !app.buttons["chat.down"].exists {
             XCTAssertEqual(reply.frame.minY, at.minY, accuracy: 1)
             usleep(300_000)
         }
-        XCTAssertTrue(app.buttons["question.text"].exists, "no news came")
+        XCTAssertTrue(app.buttons["chat.down"].exists, "no news came")
+        XCTAssertFalse(app.buttons["question.text"].exists, "the question can still be read above, the chat didn't move")
         for _ in 0..<15 { XCTAssertEqual(reply.frame.minY, at.minY, accuracy: 1); usleep(300_000) }
         sleep(1)
         Tasks.shot(app, p + "8-after-news")

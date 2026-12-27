@@ -953,6 +953,13 @@ final class ChatModel: Identifiable {
     var answeredHere: Set<String> = []
     var pickedQuestion: String?
     @ObservationIgnored let sight = QuestionSight()
+    /// Where the chat is scrolled, and how its place is kept while the agent works by itself (ChatHold.swift).
+    @ObservationIgnored let place = ScrollGeo()
+    var hold: ChatHold?
+    var pad = ChatPad()
+    @ObservationIgnored var holds = 0
+    @ObservationIgnored var led = false
+    var revealing: Bool { ticker != nil }
     var state = ChatState()
     var seq = 0
     var loaded = false
@@ -1051,6 +1058,7 @@ final class ChatModel: Identifiable {
     func rows(of boxes: [ItemBox]) -> [ItemBox] {
         var out: [ItemBox] = []
         for b in boxes where b.item.parent == nil {
+            if b.item.kind == "turn", b.item.state == "quiet" { continue } // nothing to draw, but it took 8 pt
             if b.item.kind == "thinking", out.last?.item.kind == "thinking" { continue }
             out.append(b)
         }
@@ -1203,7 +1211,7 @@ final class ChatModel: Identifiable {
     /// after it don't count (the user asked, Dec 24: a finished task's card took the buttons away), nor does the
     /// conversation being compacted: the reply is held until that's over.
     func repliesLive(_ box: ItemBox) -> Bool {
-        guard !state.busy || state.compacting == true || answersTask, isLastWord(box), let i = index[box.id] else { return false }
+        guard !state.works || state.compacting == true || answersTask, isLastWord(box), let i = index[box.id] else { return false }
         let after = boxes[(i + 1)...]
         guard let end = after.firstIndex(where: { $0.item.kind == "turn" }) else { return false }
         // A request in the same turn came after the question; a later one (a background agent's)
@@ -1219,7 +1227,9 @@ final class ChatModel: Identifiable {
 
     // MARK: Applying pushes
 
-    func apply(_ s: SnapPush) {
+    func apply(_ s: SnapPush) { holding(true) { take(s) } }
+
+    private func take(_ s: SnapPush) {
         boxes = s.items.map { ItemBox($0, revealed: true) }
         reindex()
         state = s.state
@@ -1239,7 +1249,9 @@ final class ChatModel: Identifiable {
         if let part { Task { await part.loadConversation() } }
     }
 
-    func apply(_ events: [ChatEvent]) {
+    func apply(_ events: [ChatEvent]) { holding(events.contains { $0.seq > seq && $0.moves(self) }) { take(events) } }
+
+    private func take(_ events: [ChatEvent]) {
         #if DEBUG
         Frames.note("events")
         #endif
@@ -1266,7 +1278,7 @@ final class ChatModel: Identifiable {
                 reindex()
             case "state":
                 if let st = ev.state, task == nil || active {
-                    let wasBusy = state.busy && state.compacting != true
+                    let wasBusy = state.works && state.compacting != true
                     state = st
                     if wasBusy && !st.busy && task == nil && !answeredTask { Haptics.done() }
                 }
@@ -1409,6 +1421,8 @@ final class ChatModel: Identifiable {
         let question = text.trimmingCharacters(in: .whitespaces).hasPrefix("/") ? nil : answers ?? shownQuestion
         let re = answers.flatMap { isInSight($0) ? nil : $0.text }
         if let question { answeredHere.insert(question.id) }
+        hold = nil
+        withAnimation(.smooth(duration: 0.3)) { pad = ChatPad() }
         let local = Item(id: "local-" + clientID, kind: "user", text: text, state: "sending", ts: .now,
                          images: images.map { $0.thumb.base64EncodedString() },
                          files: files.isEmpty ? nil : files.map(\.ref),

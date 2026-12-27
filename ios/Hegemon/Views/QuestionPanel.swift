@@ -53,6 +53,14 @@ final class QuestionSight {
     private(set) var hidden = false
     /// Not at the chat's end either: too much stands after it. The same wherever the chat is scrolled.
     private(set) var far = false
+    /// The card stays without the question's words, though something came after it, while it can be read where the chat is held (ChatHold.swift).
+    private(set) var kept = false
+    /// The card says the question in a place of its own.
+    @ObservationIgnored var said = false
+    func keep(_ on: Bool) {
+        let k = on && (kept || !said && !hidden)
+        if kept != k { kept = k }
+    }
     /// How far the card reaches up over the chat, above its own place.
     var rise: CGFloat = 0
     /// Of every question that has a block in the chat (there may be several): where it is on the screen, and where it ends in the chat's column.
@@ -90,6 +98,7 @@ final class QuestionSight {
 
     private func set(_ h: Bool, _ f: Bool) {
         if hidden != h { hidden = h }
+        if h, kept { kept = false }
         if far != f { far = f }
     }
 }
@@ -215,7 +224,7 @@ struct QuestionPanel: View {
 
     var body: some View {
         let count = chat.openQuestions.count
-        let own = count > 1 || !chat.isInSight(question) || chat.sight.far
+        let own = (count > 1 || !chat.isInSight(question) || chat.sight.far) && !chat.sight.kept
         let up = !own && chat.sight.hidden && !crowded
         VStack(spacing: 0) {
             if own { words(count).transition(.opacity) }
@@ -244,8 +253,10 @@ struct QuestionPanel: View {
         .animation(.snappy(duration: 0.22), value: wordsHeight)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .onChange(of: up ? wordsHeight : 0, initial: true) { chat.sight.rise = $1 }
+        .onChange(of: own, initial: true) { chat.sight.said = $1 }
         .onDisappear { chat.sight.rise = 0 }
         .padding(.bottom, 8)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { chat.place.card = $0 }
         .onChange(of: question.replies) { since = .now }
         .onChange(of: question.id) {
             whole = false

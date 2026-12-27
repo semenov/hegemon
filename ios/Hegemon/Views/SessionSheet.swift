@@ -52,6 +52,8 @@ struct SessionSheet: View {
 
             if part != .limits, !chat.meta.isPlanning, !chat.meta.isTopic { FolderTrouble(project: chat.meta.project) }
 
+            if part != .limits, chat.state.busy, !chat.state.works { OwnTurn(chat: chat) }
+
             if part != .limits, let tasks = chat.state.background, !tasks.isEmpty {
                 BackgroundTasks(tasks: tasks, chat: chat)
             }
@@ -416,4 +418,27 @@ struct ActionError: Equatable {
 
 extension String {
     var lowercasedFirst: String { prefix(1).lowercased() + dropFirst() }
+}
+
+/// The agent's own turn: the chat and its field say nothing of it, so what it does, and Stop, are here.
+private struct OwnTurn: View {
+    let chat: ChatModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(tr("Busy by itself: news of the tasks, a command that has ended", "Занят сам: новости задач, закончилась команда"))
+                .font(.ui(13)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 12) {
+                WorkingLine(state: chat.state)
+                Button { Haptics.tap(); chat.interrupt() } label: {
+                    Label(tr("Stop", "Остановить"), systemImage: "stop.fill").font(.ui(14, .medium)).foregroundStyle(Theme.text)
+                        .padding(.horizontal, 14).frame(height: 36).background(Theme.surface, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("session.stop")
+            }
+        }
+        .padding(14)
+        .background(Theme.raised, in: .rect(cornerRadius: 18, style: .continuous))
+    }
 }

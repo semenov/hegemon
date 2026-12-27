@@ -5,7 +5,7 @@
 `ChatView.swift` was 2790 lines until Dec 24; it was split so that tasks going side by side seldom meet in one file.
 Put new things in the file of their topic, not back into ChatView or Composer. In `ios/Hegemon/Views`:
 
-- `ChatView`: the conversation's layout and its scrolling, the screen's sheets and alerts. `ChatScroll`: `staysAbove`, `ScrollGeo`, `NoScrollToTop`.
+- `ChatView`: the conversation's layout and its scrolling, the screen's sheets and alerts. `ChatScroll`: `staysAbove`, `ScrollGeo`, `KeepsPlace`, `DownArrow`, `NoScrollToTop`. `Model/ChatHold`: how the place is kept while the agent works by itself.
 - `ChatBar`: the name's capsule, the ring's button, the session panel's actions (an extension of `ChatView`).
 - `ChatRows`: `ItemRow` and the rows: your bubble, thinking, notices, the answer's footer, the working line, times. `SessionBreaks`:
   a new session, a compact, the earlier history. `AskCard`: questions and permissions. Tool cards: `ToolViews`; answers' text: `Markdown`.
@@ -203,6 +203,27 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
   pictures both.
   While an answer types itself out, a link shows as one from its first letter (`ItemBox.wholeLink`): its brackets and path flashed.
   In the list's preview a link is its name (`summary`, chat.go).
+
+## A turn the user didn't begin moves nothing
+
+hgm-wchedc, the user, Dec 27: "I'm reading the messages, and some quiet message comes and is dealt with. The chat scrolls and thinking appears. Nothing at all should
+scroll then", and: "Stop appears, the input changes during these quiet messages".
+
+- **Whose turn it is** the server says: `ChatState.own` (`backend/own_turn.go`), true in a turn begun by the tasks' news, a program, another agent, HQ, a background command that ended or a
+  restart. From the user's message on, queued too, it's theirs, also the turn after it. A sign-in and a switch of the agent count as the user's. One place for all four agents (`emitState`), looked at once at the
+  turn's beginning. In the app `ChatState.works` (busy, and not its own) is what the "thinking" line, Stop, the field's words, the replies and the haptics go by; plain `busy` is for the rest (the list, "Start fresh").
+- What it shows of such a turn: a mint dot on the capsule, which takes no room, and in the panel under the chat's name what it does, with Stop (`OwnTurn`, `session.stop`). Not in the field: that was the complaint.
+- **What comes goes below what's on the screen**, at the very end of the chat too: the words, a task's card, a notice, a background command's line, a question's card (it covers the last lines, the arrow leads there).
+  Then the arrow down stands there, with a dot if it's a message or a card; it goes at the chat's end, or if what came has gone. Your own message, and the answer to it, are followed as before.
+- How (`ChatHold.swift`): before a change from the computer that nobody waits for (`awaited`), `hold` is set in the same update as the change. With it the scroll's anchor is the top, nothing follows, the first rows laid out stay
+  (`firstShown`), and 450 ms later `settle()` sees whether something is below. What goes away leaves its room (`pad.floor`): with less height the scroll would come down. A chat that doesn't fill the screen stands at the bottom and
+  would rise with each row, so the room above it becomes padding (`pad.lead`). Both go when you send something or leave the chat, the floor also when you scroll up from it.
+- After more than a minute in the background nobody was reading: the chat goes to its end, as when it's opened (`Away`).
+- The question's card doesn't begin to say its question while the words can still be read above it (`QuestionSight.kept`).
+- What SwiftUI does here, found on film: `defaultScrollAnchor(nil, for: .sizeChanges)` is the general anchor again, not none. A scroll geometry's `containerSize` is already without the insets. `.animation(_, value:)` for the arrow
+  on the whole scroll view moved the rows too: it's on the arrow alone. The column needs `.geometryGroup()` under the padding, or its rows glide there one by one. `.frame(minHeight:)` offers its height to the column, which then squeezed a two-line text far above into one: `.fixedSize` under it. A quiet turn's end took 8 pt though it draws nothing: `rows(of:)` leaves it out.
+
+Checked by `tools/quiet-check.py` (`docs/testing.md`). A second question that comes over an open one still sets the first one's words 10 pt back: it's no longer the one asked.
 
 ## Things that bit us (don't undo them)
 

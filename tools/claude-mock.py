@@ -3,11 +3,12 @@
 first in PATH as `claude`, executable. It needs nothing but Python, calls nobody, and says it's signed in.
 
 It does what the last message says, a JSON list of steps between <<< and >>>:
-  {"say": "text"}  {"cmd": "ls"}  {"sleep": 2}  {"bg": "what it does"} (a command that stays in the background, its seconds counting in the chat)
+  {"say": "text"}  {"think": "text"}  {"cmd": "ls"}  {"sleep": 2}  {"bg": "what it does"} (a command that stays in the background, its seconds counting in the chat; "" ends it)
 or, without one, what the file claude-mock.json in the folder it's started in has. Anything else it repeats back.
+With claude-mock-now.json put into that folder it begins a turn by itself, as Claude does when a command in its background has ended; the file goes.
 A `cmd` is really run, by a shell, in that folder; its output is the step's.
 """
-import json, os, re, subprocess, sys, time, uuid
+import json, os, queue, re, subprocess, sys, threading, time, uuid
 
 args = sys.argv[1:]
 if args[:1] == ["--version"]:
@@ -41,11 +42,17 @@ def say(text):
     out(type="assistant", parent_tool_use_id=None, message={"id": mid, "role": "assistant", "content": [{"type": "text", "text": text}]})
     event(type="message_stop")
 
+def think(text):
+    mid = message({"type": "thinking", "thinking": ""}, [{"type": "thinking_delta", "thinking": t} for t in re.findall(r"\S*\s*", text) if t])
+    out(type="assistant", parent_tool_use_id=None, message={"id": mid, "role": "assistant", "content": [{"type": "thinking", "thinking": text}]})
+
 def cmd(line):
     tid, inp = "toolu_" + uuid.uuid4().hex[:12], {"command": line, "description": "Run a step of the stand-in"}
     mid = message({"type": "tool_use", "id": tid, "name": "Bash", "input": {}}, [{"type": "input_json_delta", "partial_json": json.dumps(inp)}])
     out(type="assistant", parent_tool_use_id=None, message={"id": mid, "role": "assistant", "content": [{"type": "tool_use", "id": tid, "name": "Bash", "input": inp}]})
-    r = subprocess.run(["bash", "-c", line], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    p = running["cmd"] = subprocess.Popen(["bash", "-c", line], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)
+    r = subprocess.CompletedProcess(line, 0, p.communicate()[0]); r.returncode = p.returncode
+    running["cmd"] = None
     out(type="user", parent_tool_use_id=None, message={"role": "user", "content": [
         {"type": "tool_result", "tool_use_id": tid, "content": r.stdout[-4000:], "is_error": r.returncode != 0}]})
 
@@ -58,29 +65,76 @@ def steps(text):
     except OSError:
         return [{"say": "Heard: " + text[-200:]}]
 
-for line in sys.stdin:
-    m = json.loads(line)
-    if m.get("type") == "control_request":
-        r = {"models": []} if m["request"].get("subtype") == "initialize" else {}
-        print(json.dumps({"type": "control_response", "response": {"subtype": "success", "request_id": m["request_id"], "response": r}}), flush=True)
-        continue
-    if m.get("type") != "user":
-        continue
-    out(type="system", subtype="init", model="claude-haiku-5-5", cwd=os.getcwd(), tools=["Bash"], permissionMode="auto")
-    if "--replay-user-messages" in args:
-        out(**{**m, "isReplay": True})
-    content = m["message"]["content"]
-    text = content if isinstance(content, str) else "\n".join(p.get("text", "") for p in content)
+turns = threading.Lock()
+running, stopped = {"cmd": None}, threading.Event()
+
+def stop():
+    stopped.set()
+    if p := running["cmd"]:
+        try:
+            os.killpg(p.pid, 15)
+        except OSError:
+            pass
+
+def turn(steps):
     start, last = time.time(), ""
-    for s in steps(text):
+    stopped.clear()
+    for s in steps:
+        if stopped.is_set():
+            break
         if "sleep" in s:
-            time.sleep(s["sleep"])
+            stopped.wait(s["sleep"])
         elif "bg" in s:
-            out(type="system", subtype="background_tasks_changed", tasks=[{"task_id": "bg1", "task_type": "local_bash", "description": s["bg"], "start_time": int(time.time() * 1000)}])
+            out(type="system", subtype="background_tasks_changed", tasks=[{"task_id": "bg1", "task_type": "local_bash", "description": s["bg"], "start_time": int(time.time() * 1000)}] if s["bg"] else [])
         elif "cmd" in s:
             cmd(s["cmd"])
+        elif "think" in s:
+            think(s["think"])
         else:
             last = s["say"]
             say(last)
+    if stopped.is_set():
+        return out(type="result", subtype="error_during_execution", is_error=True, duration_ms=int(1000 * (time.time() - start)), num_turns=1, total_cost_usd=0, usage={})
     out(type="result", subtype="success", is_error=False, result=last, duration_ms=int(1000 * (time.time() - start)), num_turns=1,
         total_cost_usd=0, usage={"input_tokens": 10, "output_tokens": 5})
+
+def by_itself():
+    while True:
+        time.sleep(0.2)
+        try:
+            now = json.load(open("claude-mock-now.json"))
+        except (OSError, ValueError):
+            continue
+        os.remove("claude-mock-now.json")
+        with turns:
+            turn(now)
+
+threading.Thread(target=by_itself, daemon=True).start()
+
+def told(m):
+    with turns: # it takes a message up, and says so, only when it's done with what it was doing
+        out(type="system", subtype="init", model="claude-haiku-5-5", cwd=os.getcwd(), tools=["Bash"], permissionMode="auto")
+        if "--replay-user-messages" in args:
+            out(**{**m, "isReplay": True})
+        content = m["message"]["content"]
+        turn(steps(content if isinstance(content, str) else "\n".join(p.get("text", "") for p in content)))
+
+messages = queue.Queue()
+
+def one_by_one():
+    while (m := messages.get()) is not None:
+        told(m)
+
+worker = threading.Thread(target=one_by_one)
+worker.start()
+for line in sys.stdin:
+    m = json.loads(line)
+    if m.get("type") == "control_request":
+        if m["request"].get("subtype") == "interrupt":
+            stop()
+        r = {"models": []} if m["request"].get("subtype") == "initialize" else {}
+        print(json.dumps({"type": "control_response", "response": {"subtype": "success", "request_id": m["request_id"], "response": r}}), flush=True)
+    elif m.get("type") == "user":
+        messages.put(m)
+messages.put(None)
+worker.join()

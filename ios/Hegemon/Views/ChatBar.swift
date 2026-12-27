@@ -26,6 +26,14 @@ extension ChatView {
             .padding(.horizontal, 13)
             .padding(.vertical, 5)
             .titleGlass()
+            // At work by itself: said here alone, on the capsule's edge, where it takes no room (ChatHold.swift). The panel has more, and Stop.
+            .overlay(alignment: .topTrailing) {
+                if chat.state.busy, !chat.state.works {
+                    Circle().fill(Theme.accent).frame(width: 7, height: 7).padding(.top, 3).padding(.trailing, 9)
+                        .transition(.opacity).accessibilityHidden(true)
+                }
+            }
+            .animation(.easeInOut(duration: 0.3), value: chat.state.busy && !chat.state.works)
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("chat.title")

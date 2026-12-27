@@ -27,10 +27,10 @@ final class ScrollStays: XCTestCase {
             if now != was { moved += 1 }
             if let dir = env["TOWER_SHOTS"] { try now.write(to: URL(fileURLWithPath: "\(dir)/stays-\(n).png")) }
         }
-        for _ in 0..<8 where app.buttons["arrow.down"].exists { app.swipeUp(velocity: 6000) } // as many as the new steps need
+        for _ in 0..<8 where app.buttons["chat.down"].exists { app.swipeUp(velocity: 6000) } // as many as the new steps need
         sleep(2)
         if let dir = env["TOWER_SHOTS"] { try XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir + "/end.png")) }
-        XCTAssertFalse(app.buttons["arrow.down"].exists)
+        XCTAssertFalse(app.buttons["chat.down"].exists)
         print("MOVED", moved, "of 8")
         XCTAssertEqual(moved, 0)
     }

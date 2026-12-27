@@ -38,8 +38,13 @@ struct ChatView: View {
     @State private var quiet = false
     /// The scroll offset and content height before the earlier part went in, to stay in place.
     @State private var keep: (offset: CGFloat, height: CGFloat)?
+    /// Something came below while you read (ChatHold.swift): the arrow is there however little it is, with a mark if it's a message or a card.
+    @State private var more = false
+    @State private var fresh = false
+    /// The last row before it came: once it's the last again, the arrow has nothing to say.
+    @State private var before: String?
     /// The latest scroll geometry, read without redrawing on every scroll.
-    @State private var geo = ScrollGeo()
+    private var geo: ScrollGeo { chat.place }
     static let page = 120
     /// The coordinate space of the rows: 0 is where the scroll's offset is 0.
     static let column = "chat.column"
@@ -49,7 +54,9 @@ struct ChatView: View {
     static func cuts(_ it: Item) -> Bool { it.kind == "compact" && it.auto != true || it.kind == "fresh" }
 
     private func firstShown(_ from: [ItemBox]) -> Int {
-        let n = max(0, from.count - window)
+        // While the place is kept, new rows don't push the first ones out.
+        let end = chat.hold?.last.flatMap { l in from.lastIndex { $0.id == l } }.map { $0 + 1 } ?? from.count
+        let n = max(0, end - window)
         guard let top, let i = from.firstIndex(where: { $0.id == top }) else { return n }
         return min(i, n)
     }
@@ -64,6 +71,27 @@ struct ChatView: View {
         guard !follow else { top = nil; return }
         let from = shownPart(chat.visible)
         top = from.isEmpty ? nil : from[firstShown(from)].id
+    }
+
+    /// A moment after something came by itself: is it below, out of sight? Then you read on, and the arrow says so. Else all is as it was.
+    private func settle() async {
+        guard let h = chat.hold else { return }
+        try? await Task.sleep(for: .milliseconds(450))
+        guard !Task.isCancelled, chat.hold == h else { return }
+        let last = chat.visible.last
+        if more, last?.id == before {
+            (more, fresh, follow) = (false, false, atBottom)
+        } else if geo.below > h.below + 2 {
+            if follow { // before it's let go: the rows laid out stay the same
+                let from = shownPart(chat.visible)
+                top = from.isEmpty ? nil : from[firstShown(from)].id
+                follow = false
+            }
+            if !more { before = h.last }
+            more = true
+            if let last, last.id != h.last, last.item.kind != "turn" || last.item.state != "quiet" { fresh = true }
+        }
+        chat.hold = nil
     }
 
     private func jump(to y: CGFloat) {
@@ -163,7 +191,7 @@ struct ChatView: View {
                         }
                         .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 10)), removal: .opacity))
                 }
-                if chat.state.busy {
+                if chat.state.works {
                     WorkingLine(state: chat.state)
                         .padding(.top, 14)
                         .transition(.opacity)
@@ -177,15 +205,20 @@ struct ChatView: View {
             .padding(.horizontal, 16)
             .padding(.top, 12)
             .readable()
-            .coordinateSpace(.named(Self.column))
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { chat.sight.at(column: $0) }
-            .animation(.snappy(duration: 0.28), value: chat.state.busy)
+            .animation(.snappy(duration: 0.28), value: chat.state.works)
             .animation(chat.loaded && !quiet ? .smooth(duration: 0.35) : nil, value: chat.boxes.count)
+            .geometryGroup() // where the column is isn't animated with what comes into it
+            .padding(.top, chat.pad.lead)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { chat.sight.at(column: $0) }
+            .fixedSize(horizontal: false, vertical: true) // the floor is offered as a height, and a text above was squeezed into one line
+            .frame(minHeight: chat.pad.floor, alignment: .top)
+            .coordinateSpace(.named(Self.column))
         }
         .simultaneousGesture(TapGesture().onEnded { hideKeyboard() })
         .scrollPosition($position)
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { chat.sight.at(top: $0) }
         .defaultScrollAnchor(.bottom)
+        .modifier(KeepsPlace(chat: chat, follow: follow, settle: settle) { (more, fresh) = (false, false) })
         .scrollDismissesKeyboard(.immediately)
         .onScrollGeometryChange(for: Bool.self) { g in
             g.visibleRect.maxY >= g.contentSize.height - 100
@@ -206,6 +239,8 @@ struct ChatView: View {
                     if let i = from.firstIndex(where: { $0.id == top }), i < from.count - window { keep = (geo.offset, geo.height) }
                 }
                 follow = atBottom
+                // Room kept below the screen isn't needed any more.
+                if chat.pad.floor > geo.offset + geo.view { chat.pad.floor = max(0, geo.offset + geo.view) }
             }
         }
         .onScrollGeometryChange(for: CGPoint.self) { g in
@@ -217,16 +252,19 @@ struct ChatView: View {
         .onScrollGeometryChange(for: CGFloat.self) { g in g.contentSize.height } action: { old, new in
             if let k = keep, new != k.height {
                 keep = nil
+                if chat.pad.floor > 0 { chat.pad.floor += new - k.height }
                 jump(to: k.offset + new - k.height)
                 return
             }
-            guard follow, chat.loaded, new > old else { return }
+            guard follow, chat.hold == nil, chat.loaded, new > old else { return }
             // A spring picks up from the current motion, so line after line reads as one glide.
             withAnimation(.spring(response: 0.7, dampingFraction: 1)) { position.scrollTo(edge: .bottom) }
         }
         .onChange(of: follow) { holdTop() }
+        // A chat that didn't fill the screen has its room above now: its rows are where they were at the scroll's very top.
+        .onChange(of: chat.pad.lead) { was, now in if now > was { jump(to: 0) } }
         .onChange(of: window) { holdTop() }
-        .staysAbove(follow && chat.loaded, $position)
+        .staysAbove(follow && chat.loaded && chat.hold == nil, $position)
         #if DEBUG
         .task(id: chat.loaded) {
             // -demoTasks "<text>|<text>": adds these, once a launch (UI tests; in the app only Claude adds them).
@@ -258,33 +296,34 @@ struct ChatView: View {
             }
         }
         .overlay(alignment: .bottomTrailing) {
-            if !atBottom {
+            ZStack { // the animation is the arrow's alone: on the chat it took the rows along
+            if !atBottom || more {
                 Button {
                     Haptics.tap()
+                    chat.hold = nil
                     follow = true
                     withAnimation(.snappy) { position.scrollTo(edge: .bottom) }
                 } label: {
-                    Image(systemName: "arrow.down")
-                        .font(.ui(15, .semibold))
-                        .foregroundStyle(Theme.text)
-                        .frame(width: 38, height: 38)
-                        .background(.ultraThinMaterial, in: Circle())
-                        .overlay(Circle().strokeBorder(Theme.line))
+                    DownArrow(mark: fresh)
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel(fresh ? tr("New messages below", "Новое внизу") : tr("To the end", "В конец"))
+                .accessibilityIdentifier("chat.down")
                 .padding(16)
                 .modifier(OverQuestion(sight: chat.sight))
                 .transition(.scale.combined(with: .opacity))
             }
+            }
+            .animation(.snappy, value: [atBottom, more, fresh])
         }
-        .animation(.snappy, value: atBottom)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             Group {
-                if let store = chat.store, !chat.state.busy, chat.loaded, store.cannotWork(chat.meta.engine) || connecting == chat.meta.engine && store.agent(chat.meta.engine).state != .ready {
+                if let store = chat.store, !chat.state.works, chat.loaded, store.cannotWork(chat.meta.engine) || connecting == chat.meta.engine && store.agent(chat.meta.engine).state != .ready {
                     NoAgentCard(engine: chat.meta.engine, resumes: chat.brokeOffSignedOut, tasksLine: tasksLine,
                                 others: ContinueOn(moves: store.moves(from: chat.meta.engine), from: chat.side, lines: chat.switchLines) { chat.setModel(ModelPick($0.model)) },
                                 connecting: $connecting, picking: $picking)
                 } else {
-                    Composer(project: chat.meta.project, chatID: chat.id, busy: chat.state.busy, onSend: { text, images, files, secrets in
+                    Composer(project: chat.meta.project, chatID: chat.id, busy: chat.state.works, onSend: { text, images, files, secrets in
                         follow = true
                         withAnimation(.smooth(duration: 0.3)) { position.scrollTo(edge: .bottom) }
                         chat.send(text, images: images, files: files, secrets: secrets)

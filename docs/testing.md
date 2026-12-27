@@ -196,6 +196,12 @@ bundle id (`docs/mac-ipad.md`) opened with `-localSocket $S/state/local.sock -sh
 
 `NewsLook` (news of the tasks in the chats) wants `python3 tools/stage-news.py $S`, the server started as for `SettledLook`; `TOWER_SHOTS`, `TOWER_RU=1`.
 
+`python3 tools/quiet-check.py $S <sim> [case ...]` (nothing moves in a chat while its agent works by itself): films `QuietTurns/testStill` at the chat's end, a little above, far above, in a short chat, with a question's card, gives the agent a turn of
+its own meanwhile and compares every frame with the one before, all in some three minutes; `still` or what changed and where. `end-bg`, `end-bg-over` and `asks` say CHANGED: that's the command's line and the card themselves, look at the pictures. Before it: `python3 tools/stage-quiet.py $S`, the server started
+as for `SettledLook`, and `hegemon send` to mimic, meds, steno, so that their agents run (`claude-mock-now.json` in the project's folder begins a turn by itself). An iPad's simulator, upright, too. A still screen has no frames in the film: cut it by the `trim` filter, not by
+`-ss` before `-i`, which takes the first frame that *changed*. `QuietTurns/testWrites` (your message in the middle of such a turn) and `testStops` (Stop in the panel) want `TOWER_PROJECTS=$S/projects`, `TOWER_SHOTS`. On the Mac: a copy of the app with its own id, `-shot` patched to numbered pictures at
+scale 1 (at 2 one takes over a second and nothing else gets its turn). A second scratch server needs its own `config.json`: without `projects_dir` it takes the real `~/Dev`, whatever `TOWER_PROJECTS` says.
+
 `QuestionStays` (a chat's question over the field while news come) wants `python3 tools/stage-questions.py $S` before each run, the server started as for `SettledLook`; `TOWER_SHOTS`, `TOWER_RU=1`. `testLive`: some 14 s after its start
 `HEGEMON_SOCKET=$S/state/local.sock hegemon send steno --from "Check <time>" "<new words>"`, with `HEGEMON_CHAT` unset. **In an agent's session `HEGEMON_SOCKET` is the real server's and wins over `TOWER_STATE`**: without setting it the message went to the user's own
 project of that name (Dec 26). The on-screen keyboard comes in a simulator with iOS 26.5, not in the copy's own.

@@ -5,6 +5,12 @@ import SwiftUI
 final class ScrollGeo {
     private(set) var offset: CGFloat = 0
     private(set) var height: CGFloat = 0
+    /// The height of the part of it one sees: under the bar, over the field and what stands on it.
+    var view: CGFloat = 0
+    /// How tall the question's card was the last time.
+    var card: CGFloat = 0
+    /// What's below the screen's end.
+    var below: CGFloat { height - offset - view }
     /// By how much what's above the screen grew since `offset` was read.
     private var added: CGFloat = 0
 
@@ -75,5 +81,50 @@ struct ColumnRow: Layout {
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: proposal.height))
+    }
+}
+
+/// What the chat's scroll does for its place to be kept (ChatHold.swift).
+struct KeepsPlace: ViewModifier {
+    let chat: ChatModel
+    let follow: Bool
+    let settle: () async -> Void
+    /// The end is on the screen.
+    let atEnd: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            // Not nil: that is the chat's own anchor again, and it went along with what came.
+            .defaultScrollAnchor(follow && chat.hold == nil ? .bottom : .top, for: .sizeChanges)
+            .task(id: chat.hold?.n) { await settle() }
+            .onScrollGeometryChange(for: Bool.self) { g in
+                g.visibleRect.maxY - g.contentInsets.bottom >= g.contentSize.height - 4
+            } action: { _, end in
+                guard end else { return }
+                atEnd()
+                if chat.hold == nil { chat.sight.keep(false) }
+            }
+            .onScrollGeometryChange(for: CGFloat.self) { $0.containerSize.height } action: { _, h in chat.place.view = h } // without the insets
+            .onDisappear { (chat.hold, chat.pad, chat.place.view) = (nil, ChatPad(), 0) }
+    }
+}
+
+/// The arrow to the chat's end, with a mark once something has come there.
+struct DownArrow: View {
+    let mark: Bool
+
+    var body: some View {
+        Image(systemName: "arrow.down")
+            .font(.ui(15, .semibold))
+            .foregroundStyle(Theme.text)
+            .frame(width: 38, height: 38)
+            .background(.ultraThinMaterial, in: Circle())
+            .overlay(Circle().strokeBorder(Theme.line))
+            .overlay(alignment: .topTrailing) {
+                if mark {
+                    Circle().fill(Theme.accent).frame(width: 11, height: 11)
+                        .overlay(Circle().strokeBorder(Theme.ground, lineWidth: 1.5)).transition(.scale)
+                }
+            }
     }
 }

@@ -24,7 +24,7 @@ struct ItemRow: View {
             let streaming = box.item.state == "streaming" || box.revealing
             let settled = box.item.settled != nil
             let live = chat.meta.holds != true && chat.repliesLive(box) // else the buttons are over the field (QuestionPanel)
-            if box.item.parent == nil, split.found, !chat.isLastWord(box) {
+            if box.item.parent == nil, split.found, !chat.isLastWord(box), !chat.openQuestions.contains(where: { $0.id == box.id }) { // one still to answer looks as it did
                 prose(split.text, streaming: streaming)
             } else if box.item.parent == nil, split.found, let q = QuickReplies.question(split.text) {
                 VStack(alignment: .leading, spacing: 14) {

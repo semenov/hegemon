@@ -104,6 +104,8 @@ type ChatState struct {
 	Queued         int        `json:"queued,omitempty"`
 	Background     []BgTask   `json:"background,omitempty"` // what runs in the background now
 	Compacting     bool       `json:"compacting,omitempty"` // by itself: a message sent now is answered after it
+	// The agent works by itself, not for a message of the user's: the open chat stays as it is meanwhile (own_turn.go)
+	Own bool `json:"own,omitempty"`
 }
 
 type ChatMeta struct {
@@ -231,16 +233,19 @@ type Summary struct {
 }
 
 type Chat struct {
-	mu    sync.Mutex
-	meta  ChatMeta
-	items []*Item // the end of it; what's older is in the pages (pages.go)
-	pages []*page
-	index map[string]int
-	seq   int64
-	ring  []Event
-	state ChatState
-	subs  map[*subscriber]struct{}
-	proc  *claudeProc
+	mu        sync.Mutex
+	meta      ChatMeta
+	items     []*Item // the end of it; what's older is in the pages (pages.go)
+	pages     []*page
+	index     map[string]int
+	seq       int64
+	ring      []Event
+	state     ChatState
+	turnKnown bool       // state.Own is found for the turn under way,
+	turnSeen  *time.Time // which began then (own_turn.go)
+	userWaits bool       // a message of the user's has no answer yet
+	subs      map[*subscriber]struct{}
+	proc      *claudeProc
 
 	awaiting []talkSay // messages of the user's to a session at work, and the tasks they're about: the next words answer them (task_talk.go)
 	opening  string    // the task whose conversation is being got ready for work (openPlace)
@@ -629,6 +634,7 @@ func (c *Chat) put(it *Item) {
 	if len(c.awaiting) > 0 {
 		c.replied(it)
 	}
+	c.noteWord(it, fresh)
 	if it.Kind != "tool" || it.Parent == "" {
 		listChanged()
 	}
@@ -711,6 +717,7 @@ func (c *Chat) setActivity(status string, what titled) {
 }
 
 func (c *Chat) emitState() {
+	c.whoseTurn()
 	st := c.state
 	st.Running = c.proc != nil
 	st.Queued = len(c.queued) + len(c.heldBack)

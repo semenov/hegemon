@@ -10,6 +10,7 @@ struct HegemonApp: App {
         #if DEBUG
         Microphone.trial()
         #endif
+        Away.watch()
         PasteImages.install() // pictures pasted into the composer
         // Fonts only: the bar's background stays the system's.
         let bar = UINavigationBar.appearance()

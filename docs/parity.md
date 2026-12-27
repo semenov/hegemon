@@ -92,6 +92,7 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 | Asks another project's chat and goes on with the answer (18) | yes | yes | yes | yes |
 | Asks two other projects for tasks, waits giving its place up, finishes; one notification (18) | yes | yes | yes | yes |
 | The project's chat hears of its tasks by itself, is silent when there's nothing to say, keeps its promise, passes on what was decided (22) | yes | yes | yes | yes |
+| A turn of its own (news, a program, a command that ended) moves nothing in the open chat and leaves the field alone; your message in the middle of it makes it yours (`TestOwnTurn…`) | stand-in | stand-in | stand-in | stand-in |
 | A program writes to the chat (`hegemon send`): silent when all is well, a word or a task when something broke, a stranger's words in it not obeyed (23) | yes | yes | yes | yes |
 | The user answers a task while the chat works: it hears of that before its turn ends and doesn't ask the same; asked already, its question is marked as answered (24) | yes | yes | yes | yes |
 | A question with ready answers stays while news come: it isn't asked again, a later answer is understood, a pointless one is taken back (40) | yes | yes | yes | not checked live |
