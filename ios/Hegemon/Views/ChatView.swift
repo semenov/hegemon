@@ -307,6 +307,7 @@ struct ChatView: View {
             .readable()
             #if targetEnvironment(macCatalyst)
             .padding(.bottom, 16) // no home indicator's margin below it on the Mac, as New
+            .background(alignment: .bottom) { Theme.ground.frame(height: 16) } // the chat showed there, under the field
             #endif
         }
         // The composer follows the keyboard itself (see Composer.keyboard), not the system.
