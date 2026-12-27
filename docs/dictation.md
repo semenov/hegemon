@@ -25,7 +25,7 @@ The way through the computer (steno, Whisper; all the rest of this file) is the 
 - **The text is the model's own: no word is put right after it** (the user, Dec 27, hgm-jytkne, having compared with Steno Lab, steno's trial app, with its "Замена IT-терминов" off: "let's turn off all these
   autocorrections and just use the raw model, and see how it works"). steno's 14 replacements ("клод" → Claude, "мд" → MD...) were here for a day, `Voice/VoiceTerms.swift` before that commit. **Tried and kept** (the user,
   the same day): without hints this model "works just awesome", it writes any word, even ones that don't exist, by their letters, and knows technical names. So no replacements, no lists of terms, not for one word either; don't bring them back
-  without their word. It can still write "стена" for "стено": that's the model's own hearing. **A new English word goes only into steno**, for the Mac app. Only the edges' spaces are cut, and in the middle of a text that's there already `Splice` tidies the seam.
+  without their word. It can still write "стена" for "стено": that's the model's own hearing. steno has none either since the same day (its hgm-xhubhc), so the Mac app gets the raw text too. Only the edges' spaces are cut, and in the middle of a text that's there already `Splice` tidies the seam.
 - The gate is steno's `gate.go` in Swift (`VoiceGate`), at -50 dB as there.
 - **Against Steno Lab's own engine and gate, fed as it feeds them** (FP16, graphics chip, terms off), on this Mac, on the user's recordings: 200 of 200 to the letter (6314 words), nothing shown was rewritten; in pieces of 10 s (a model that was late) 60 of 60.
   The way of the sound, 60 recordings, 2165 words: through a microphone of 48 kHz and our converter 29 other words, the same in one go at the best quality; a mere shift by 2.5 ms gives 63, so that's the model's own wavering, not the converter. Through 8 kHz,
@@ -45,7 +45,7 @@ The way through the computer (steno, Whisper; all the rest of this file) is the 
   - The key: `steno app add hegemon` printed it into `~/.config/hegemon/steno.key` (0600; a scratch
     server takes that one). A new one: `steno app revoke hegemon`, then the same again.
   - steno has the gate and the English words, so it gets all of the sound;
-    `"dictation_gate"` in the config goes to it as `gate_db`. New English words go in steno's `terms.go` (not to the iPhone, see above).
+    `"dictation_gate"` in the config goes to it as `gate_db`. **steno puts no words right any more** (Dec 27, its hgm-xhubhc, the user asked): what's said below of terms, `baseTerms` and `chatTerms` is history.
   - A lost connection: the same session goes on. steno restarted: a new session hears everything
     again, and the shown text stays until it has caught up. No steno for 3 s, a refused key or a
     failure: Whisper goes on, and the reason is in the recording's .json (`error`).
