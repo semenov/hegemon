@@ -208,3 +208,57 @@ func (c *Chat) learnAuthors() {
 	c.saveTasks()
 	c.scheduleSave()
 }
+
+// fromTalk: this answer without an author was said in a talk and turned out to be the decision (answeredBy), so it's the user's. An
+// answer given outright to a task that waits is followed by its start; one that the agent replies to before the task has started was a
+// comment. If another comment stands right before it, the reply may be to that one, and it isn't told.
+func fromTalk(events []TaskEvent, i int) bool {
+	if e := events[i]; e.Kind != evAnswered || e.By != nil || i == 0 || events[i-1].Kind == evSaid || i+1 == len(events) || events[i+1].Kind != evReplied {
+		return false
+	}
+	for _, e := range slices.Backward(events[:i]) {
+		if e.reports() || e.Kind == evWaits {
+			return true
+		}
+		if e.Kind == evStarted {
+			return false // to a session at work: a chat may have passed it on
+		}
+	}
+	return false
+}
+
+// signTalks gives the user back the decisions from talks that were saved without an author (hgm-be5fqp: Dec 27's version did it too),
+// in the tasks and in the inbox's history. At every start: it finds nothing once they're signed. No lock held.
+func (c *Chat) signTalks() {
+	type word struct{ task, text string }
+	var signed []word
+	c.mu.Lock()
+	for _, list := range [][]Todo{c.todos, c.doneTodos} {
+		for i := range list {
+			t := &list[i]
+			for j := range t.Events {
+				if fromTalk(t.Events, j) {
+					t.Events[j].By = &Author{Kind: auUser}
+					signed = append(signed, word{t.ID, t.Events[j].Text})
+				}
+			}
+		}
+	}
+	if len(signed) > 0 {
+		c.saveTasks()
+	}
+	c.mu.Unlock()
+	if len(signed) == 0 {
+		return
+	}
+	inbox.mu.Lock()
+	defer inbox.mu.Unlock()
+	readInbox()
+	for i := range inbox.History {
+		e := &inbox.History[i]
+		if e.Chat == c.meta.ID && e.Who != nil && e.Who.Kind == auUnknown && slices.Contains(signed, word{e.Task, e.Answer}) {
+			e.Who = nil
+		}
+	}
+	saveInbox()
+}

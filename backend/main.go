@@ -199,6 +199,7 @@ func serve() {
 		resumeTalks()
 		resumeAnswering()
 		for _, c := range allChats() {
+			c.signTalks()
 			c.learnAuthors()
 		}
 	}()

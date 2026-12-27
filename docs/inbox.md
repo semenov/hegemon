@@ -42,6 +42,7 @@ The user, the same day: from each question it has to be clear what happened, wha
 
 - `Author` (`author.go`): user, manager (the project's chat), agent (with whose), HQ, topic, another task, a program, Hegemon itself. **The server tells it by where the words came in**, never by what a text says of itself, so nobody signs as the user. The app has the names and icons in one place (`Authors.swift`); notifications have the same names.
 - What was saved before isn't guessed: `learnAuthors` reads once who passed on what from the chat's own conversation (its commands are there), and where it doesn't reach back the author is "unknown".
+- A comment in a talk that turns out to be the decision changes its kind (`evSaid` to `evAnswered`, `answeredBy`) and has to take the author along: it didn't at first, and the user's own words were "Author not known" (hgm-be5fqp). `signTalks` signs the saved ones at a start, in the inbox's history too, only where the order of events proves it was a talk.
 - The user's words that a chat passes on are the chat's comment, with theirs as a quote inside (`> `, a violet bar). `quotePrompt` tells every agent that files or passes on tasks: inside the quote only what the user said, no retelling.
 
 ## A yes is carried out
@@ -58,5 +59,5 @@ another agent's word, or the chat's "the user agrees", allows nothing.
 
 ## Checking
 
-`TestBrief`, `TestQuestionTalk`, `TestAuthors`, `TestHeldAsk`, `TestClaudePermit`, `TestCodexPermit`; the look: `tools/stage-inbox.py $S [ru]`, UI `Inbox` (`docs/testing.md`).
+`TestBrief`, `TestQuestionTalk`, `TestAuthors`, `TestSignTalks`, `TestTalk`, `TestHeldAsk`, `TestClaudePermit`, `TestCodexPermit`; the look: `tools/stage-inbox.py $S [ru]`, UI `Inbox` (`docs/testing.md`).
 A container with an `accessibilityIdentifier` gives it to all in it unless `.accessibilityElement(children: .contain)` stands before it.

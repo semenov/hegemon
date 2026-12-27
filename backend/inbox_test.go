@@ -197,6 +197,50 @@ func TestAuthors(t *testing.T) {
 	}
 }
 
+// A decision from a talk that was saved without its author is the user's, in the inbox's history too; what can't be told stays unknown.
+func TestSignTalks(t *testing.T) {
+	r := newAutoRig(t)
+	r.add("A")
+	ev := func(kinds ...string) (out []TaskEvent) {
+		for i, k := range kinds {
+			out = append(out, TaskEvent{At: int64(i + 1), Kind: k, Text: k})
+		}
+		return out
+	}
+	for _, x := range []struct {
+		events []TaskEvent
+		at     int
+		want   string
+	}{
+		{ev(evStarted, evAsked, evAnswered, evReplied, evStarted), 2, auUser},
+		{ev(evStarted, evAsked, evSaid, evReplied, evAnswered, evReplied, evStarted), 4, auUser},
+		{ev(evStarted, evDone, evAnswered, evReplied), 2, auUser},
+		{ev(evStarted, evAsked, evAnswered, evStarted, evReplied), 2, auUnknown}, // outright, or passed on
+		{ev(evStarted, evAnswered, evReplied), 1, auUnknown},                     // to a session at work
+		{ev(evStarted, evAsked, evSaid, evAnswered, evReplied), 3, auUnknown},
+		{ev(evAnswered), 0, auUnknown},
+	} {
+		r.c.mu.Lock()
+		task := r.c.anyTask("A")
+		task.Events = x.events
+		r.c.mu.Unlock()
+		inbox.mu.Lock()
+		readInbox()
+		inbox.History = []Entry{{ID: "t/1", Kind: "task", Chat: r.c.meta.ID, Task: "A", How: closedAnswered, Answer: evAnswered, Who: &Author{Kind: auUnknown}}}
+		inbox.mu.Unlock()
+		r.c.signTalks()
+		r.c.mu.Lock()
+		got := r.c.taskComments(r.c.anyTask("A"))[x.at].By.Kind
+		r.c.mu.Unlock()
+		inbox.mu.Lock()
+		who := inbox.History[0].Who
+		inbox.mu.Unlock()
+		if got != x.want || (who == nil) != (x.want == auUser) {
+			t.Errorf("%v: %s, in the inbox %v", x.events, got, who)
+		}
+	}
+}
+
 // A request the agent waits over: a comment takes it back, the button's word comes later and lets that step through once.
 func TestHeldAsk(t *testing.T) {
 	r := newNewsRig(t)

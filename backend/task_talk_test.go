@@ -137,6 +137,12 @@ func TestTalk(t *testing.T) {
 	if n := strings.Count(r.kinds("A"), evAnswered); n != 1 || strings.Count(r.kinds("A"), evSaid) != 2 {
 		t.Fatal(r.kinds("A"))
 	}
+	r.c.mu.Lock()
+	said := string(mustJSON(r.c.taskComments(r.c.anyTask("A"))))
+	r.c.mu.Unlock()
+	if !strings.Contains(said, `"by":{"kind":"user"},"kind":"say","text":"Then the light one, go","decided":true`) || strings.Contains(said, auUnknown) {
+		t.Fatal("the decision isn't signed as the user's: ", said)
+	}
 	r.report("done", "did B")
 	r.want("A|A|true")
 	if r.at() != room || room.meta.ReadOnly {

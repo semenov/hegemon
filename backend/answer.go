@@ -324,7 +324,7 @@ func (t *Todo) answeredBy(in messageIn, said string, with *Attached) {
 	if in.decided { // in a talk: what they said is there already, and turns out to be the answer
 		for i := range slices.Backward(t.Events) {
 			if t.Events[i].Kind == evSaid {
-				t.Events[i].Kind = evAnswered
+				t.Events[i].Kind, t.Events[i].By = evAnswered, &Author{Kind: auUser} // only they say things in a talk
 				return
 			}
 		}
