@@ -185,6 +185,7 @@ finds your own shell, the kill fails, and two servers on one state answer "no su
 `ListModels` (the model in the list's rows) wants only `python3 tools/stage-list.py $S [<model new chats start on>]`, the server started as for `testLooks`; `TOWER_LIST=1` (`codex` with `cx:gpt-6-luna` as that model), `TOWER_SHOTS`, `TOWER_RU=1`. On the Mac: a copy with its own
 bundle id (`docs/mac-ipad.md`) opened with `-localSocket $S/state/local.sock -shot <png>` ties itself to the scratch server in seconds, never to the real one.
 
+`tools/stage-permit.py $S <projects dir>` (scratch server stopped, `tools/agy-mock.py` first in PATH as `agy`): a task whose step only the user can allow; the question comes in some 40 s, `TaskScreen/testQuestion` with `TOWER_TAP=Разрешить` presses the button, and the task ends done. Tasks put into the state by hand need a key that begins with `hgm-`, others aren't read.
 `TaskScreen/testAttached` (`TOWER_CHAT`: hegemon's chat of `stage-tasks.py`) checks the paperclip on cards and that the IDs line up.
 
 `AgentTalkLook` (a task's question to a chat) wants `python3 tools/stage-agent-talk.py $S`, the server started as for `SettledLook`; `TOWER_SHOTS`, `TOWER_RU=1`. On the Mac, in a copy of the app: `-demoTalk YES` opens the card. For `testLive` start relay's task while it waits (`TestSend` with `TOWER_SEND_CALL`, in the test's header).

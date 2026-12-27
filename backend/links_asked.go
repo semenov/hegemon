@@ -169,6 +169,9 @@ func (c *Chat) endAnswering(id, failed string, lost bool) {
 	switch {
 	case a.Ask != "" && !t.answered(): // else the user has just said something: that goes first, with the question
 		how, stops = "asks on", true
+		if t.asksPermit() {
+			a.Ask = permitReport(*t, a.Ask)
+		}
 		l, _ := linkByID(a.Link)
 		newsOf([]Link{l}).told() // it knows of the question
 		if up, ok := relayTo(t.ID); ok && t.Skipped == "" {
@@ -274,7 +277,7 @@ func (c *Chat) answeringCommand(r *Chat, how string, req localRequest) (out stri
 		note(func(a *Answering) { a.Go = true })
 		return "Noted. Change nothing yet: this task goes on in its turn, before those not begun, with the project open for writing, and has the question again then." + end, nil, true
 	case "blocked":
-		if !asksClearly(req.Text) {
+		if !t.asksPermit() && !asksClearly(req.Text) {
 			return "", errors.New(noQuestion), true
 		}
 		note(func(a *Answering) { a.Ask = clipReport(req.Text, maxReport) })

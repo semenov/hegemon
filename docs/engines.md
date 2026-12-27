@@ -439,7 +439,17 @@ models, limits, errors), `antigravity_items.go` (its events → items, cards, qu
   **It asks as well when its review couldn't run** (that model has 503s of its own), and says so only in its log, "safety gate run failed, asking the user":
   a task left a plain commit undone for it. `agReviewOver` reads the log: the card in a chat says that the review couldn't run; in a task
   the model is told to wait a minute and ask again, five times at most.
-  **After Deny it ends the turn without a word**, so we send it the refusal as a message (`agRefuse`). In a task nobody can answer: refused at once, with the same message.
+  **After Deny it ends the turn without a word**, so we send it the refusal as a message (`agRefuse`).
+  **In a task the step waits for the user, the agent doesn't** (`permits.go`, hgm-tv88eq, Dec 27: a build for the user's iPhone was refused by us at once, though they had said yes in the task twice; the agent took that for a
+  "filter of Hegemon's" and made up its reason). agy's request gets a no, the step is kept with the task (`Todo.Permits`), and the agent is told whose review it was, that nobody has refused, and to do what doesn't depend on it.
+  When it reports `blocked` (or stops twice without a report) the task waits as any blocked one, with no place taken and no agy running. `permitReport` puts the question together: the agent's words, that the review was
+  Antigravity's own and gave no reason, the very command, what's in `Agreed`, Allow and Deny. It's in the task's language and an ordinary question with replies, so every version of the app shows it.
+  - Allow is for that step, to the letter (`Permit.sameWhere`; the project's folder may be another copy by then), and for one run: when agy asks again, `agReviewOver` says `allow_once`. A changed command is asked about anew. A denied one is refused at once.
+  - Only the user's own answer in the app counts: the buttons, or a bare "yes" as long as nothing was said since the question. Not the chat's `hegemon task answer`, another agent's, or `hegemon task go` out of a talk.
+  - Three steps at most in one question. A question for a task done for another project goes to the user too, not to the task that asked.
+  - In a talk with a task that isn't being done such a step is refused as before, and so is one whose review couldn't run five times.
+  - Claude, Codex and OpenCode in tasks still have no such way: what their review turns down stays so (`autoAnswer`, `cxReviewed`, `ocRefused`), and the agent has to report blocked in words. `Permit` isn't tied to Antigravity.
+  - Tried on the stand-in, all the way in the simulator; with the real agy not yet (its five hours were used up).
 - Since the sandbox lets nothing through to our server, `hegemon task …` goes by mail, as a file (`agMailDir`, `HEGEMON_MAIL`, `serveMail`).
 - **The hook against searches of `~`** (`hegemon guard`, hgm-srqprw): agy's documented `hooks.json`, `PreToolUse`, matcher `run_command` (the model has no search tool of its own). It runs before every
   command, sandboxed or not. No output means no objection: agy's review still looks at the command (an `rm -rf` came as a card with the hook as without).
@@ -451,7 +461,7 @@ models, limits, errors), `antigravity_items.go` (its events → items, cards, qu
 - **"Changes no files"**: the program itself runs in `sandbox-exec` with the project closed for writing (`guarded`), as OpenCode's.
   Its own sandbox can't start inside that (`sandbox_apply: Operation not permitted`, code 71), so such a task is told to set BypassSandbox on every command (`agReadOnlyPrompt`):
   its review still looks at each, and ours holds the project.
-- **A browser and `launchctl`** go with BypassSandbox, really outside; it's told so since hgm-7xarav. Its review let the browser through and left `launchctl bootstrap` to the user, though the task asked for it: a card in a chat, in a task a refusal, so it ends blocked. Google's policy, not ours.
+- **A browser and `launchctl`** go with BypassSandbox, really outside; it's told so since hgm-7xarav. Its review let the browser through and left `launchctl bootstrap` to the user, though the task asked for it: a card in a chat, in a task the same question on its page (`permits.go`). Google's policy, not ours.
 - Questions: `elicitation/create`, with the client's `elicitation: {form: {}}` → the AskUserQuestion card.
 - A prompt during a turn steers it: the first prompt's call returns at once (`end_turn`, no usage), the last one's return is the turn's end. `session/cancel` ends its commands too.
 - A turn stays open until its background commands end, and it's woken itself: nothing for us to do.
@@ -483,5 +493,5 @@ models, limits, errors), `antigravity_items.go` (its events → items, cards, qu
   - agy shows commands' output with CRLF: Sonnet took the project's files for CRLF ones and looked again when its edit didn't match.
   - Carbon keeps a list of steps (`update_steps`), shown as TodoWrite.
 - Without the model: `tools/agy-mock.py`, first in PATH as `agy`; what it can be told to do is in its header. `go test -race -run Antigravity .` (4 s) runs on it:
-  `TestAntigravity` (cards, a question, Stop, a second message, compact, errors, a lost session, a switch), `TestAntigravityTasks`, `TestAntigravityReviewFull`, `TestAntigravityNewPlan`. `AntigravityChat` (UI) on a scratch server with
+  `TestAntigravity` (cards, a question, Stop, a second message, compact, errors, a lost session, a switch), `TestAntigravityTasks`, `TestAntigravityPermit`, `TestAntigravityReviewFull`, `TestAntigravityNewPlan`. `AntigravityChat` (UI) on a scratch server with
   it: `testNewChat`, `testSwitch`, `testTask`, `TOWER_RU=1`; a file `paid` beside the stand-in makes the plan a paid one. With the model: `TestPlay`, `"model": "antigravity"`.

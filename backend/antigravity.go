@@ -90,6 +90,7 @@ type agChat struct {
 	agents   map[string]*agAgent // subagents, by conversation (subagents.go)
 	refused  string              // what was turned down in this turn, to be told of when it ends (agTurnEnded)
 	refusals int
+	forUser  bool // a task's: a step of this turn is for the user to allow (permits.go)
 	// steps not run because the review itself couldn't (agReviewOver)
 	unreviewed int
 	stopping   bool
@@ -397,7 +398,7 @@ const agPrompt = `You work in Hegemon: the user reads the chat in an app, often 
 const agTaskPrompt = `You work in Hegemon on the user's tasks while they are away; the rules come with each task, and the user reads what came of it in an app, often on a phone. Follow those rules to the letter: the app hears of the task only through the hegemon commands. A task that isn't reported with ` + "`hegemon task done`" + ` or ` + "`hegemon task blocked`" + ` counts as not done, whatever you write in your messages.
 
 - Before the first thing you do, read the CLAUDE.md in the project's folder, if there is one: these are the project's instructions, and they hold for you too.
-- Your commands run in a sandbox: the network and .git are closed there, and outside the project and the temporary folders little can be seen. For a command that needs more (git add, git commit, git push, anything over the network, installing, a build tool with a sandbox of its own, a browser, headless too, a service of the system with ` + serviceTool + `) set BypassSandbox at once instead of trying it without, for a whole step rather than each piece of it. An automatic review decides, not the user. If it says no, do it in a safer way or leave it out, and don't look for a way around the refusal; if the task can't go on without it, report the task as blocked and say what was refused.
+- Your commands run in a sandbox: the network and .git are closed there, and outside the project and the temporary folders little can be seen. For a command that needs more (git add, git commit, git push, anything over the network, installing, a build tool with a sandbox of its own, a browser, headless too, a service of the system with ` + serviceTool + `) set BypassSandbox at once instead of trying it without, for a whole step rather than each piece of it. An automatic review decides. What it doesn't let through by itself the app puts to the user, with the buttons Allow and Deny, and a message tells you how to go on meanwhile. Don't look for a way around it, and don't ask for permission in words.
 - ` + "`hegemon task`" + ` works inside the sandbox: run it without BypassSandbox, as the rules show it, a report through a quoted heredoc. ` + "`hegemon secret`" + ` and ` + "`hegemon use`" + ` need BypassSandbox. What ` + "`hegemon task run`" + ` starts stays in the sandbox it was started in, for good: if that command needs more, set BypassSandbox on the whole ` + "`hegemon task run`" + `.
 - An open way is no permission by itself: nothing paid, irreversible or public that the task doesn't ask for.
 - No Co-Authored-By or "Generated with" line for commits is given to you: add none, even where the project's notes speak of one.`
@@ -620,7 +621,7 @@ func (c *Chat) agTurn(blocks []map[string]any) error {
 		return err
 	}
 	if c.ag.turn == 0 {
-		c.ag.stopping, c.ag.refused, c.ag.refusals, c.ag.unreviewed, c.ag.compacts = false, "", 0, 0, false
+		c.ag.stopping, c.ag.refused, c.ag.refusals, c.ag.forUser, c.ag.unreviewed, c.ag.compacts = false, "", 0, false, 0, false
 	}
 	c.ag.turn, c.ag.heard = id, time.Now()
 	return nil

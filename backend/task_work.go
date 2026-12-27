@@ -73,6 +73,7 @@ func (c *Chat) blockTask(i int, question string, failed bool) {
 func (c *Chat) unblock(i int) {
 	t := &c.todos[i]
 	t.Skipped, t.Failed, t.Replies, t.Parked, t.Relay = "", false, nil, false, ""
+	t.noPermits()
 	c.releaseWaiting(t.ID)
 }
 
@@ -97,6 +98,7 @@ func (c *Chat) finishTask(id, result string) {
 		t.Model, t.Ran = "", roomModel(t.Room)
 	}
 	t.Running, t.Skipped, t.Failed, t.Replies, t.Parked, t.Relay = false, "", false, nil, false, ""
+	t.Permits = nil
 	t.noAnswer()
 	t.Result, t.Done = result, time.Now().UnixMilli()
 	t.Group = ""
@@ -143,6 +145,12 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 		r.mu.Unlock()
 		if c.leftToMerge(id, req.Key) {
 			return "Noted already, with hegemon task merge: you go on by yourself once it ends. End your turn now with one short sentence.", nil
+		}
+		c.mu.Lock()
+		permits := c.permitsIn(id)
+		c.mu.Unlock()
+		if permits && len(longRuns(id)) == 0 {
+			return "", errors.New("a step of this task waits for the user's Allow, and they're asked only once you report: hegemon task blocked, with a few sentences on what the step is for. What else you wait for comes to you all the same")
 		}
 		if err := c.mayWait(id, req.Key); err != nil {
 			return "", err
@@ -229,6 +237,7 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 		return c.leaveTask(id)
 	}
 	last := len(c.together(id)) < 2 // the session ends with this report
+	permits := c.permitsIn(id)
 	unlanded := []string(nil)
 	dir, t := c.projectDir(), Todo{}
 	if _, on := c.auto().job(id); on {
@@ -273,7 +282,7 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 	if how == "stop" && t.ReadOnly {
 		return "", errors.New("this task changes nothing in the project, so it can't stop the others: report it as done or blocked, and say in the report what's broken")
 	}
-	if how == "blocked" {
+	if how == "blocked" && !permits { // else the app puts the question (permitReport)
 		if !asksClearly(req.Text) {
 			return "", errors.New(noQuestion)
 		}
@@ -1029,7 +1038,7 @@ func (t Todo) short() Todo {
 	}
 	t.Steps = t.steps() // the last one: what it's at
 	t.Steps = t.Steps[max(0, len(t.Steps)-1):]
-	t.Events, t.Runs, t.Session, t.Brief, t.Thumb, t.Asked, t.Was = nil, nil, nil, "", "", "", nil
+	t.Events, t.Runs, t.Session, t.Brief, t.Thumb, t.Asked, t.Was, t.Permits = nil, nil, nil, "", "", "", nil, nil
 	t.Work, t.Thread = nil, nil
 	if t.Answering != nil {
 		t.Answering = &Answering{At: t.Answering.At}

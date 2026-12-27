@@ -97,7 +97,7 @@ final class TaskScreen: XCTestCase {
     }
 
     /// A task that needs the user: the question with its answers and how to answer.
-    /// TOWER_CHAT=<a chat whose one open task asks, with replies>.
+    /// TOWER_CHAT=<a chat whose one open task asks, with replies>, TOWER_TAP=<the reply to press at the end>.
     func testQuestion() throws {
         guard let chat = ProcessInfo.processInfo.environment["TOWER_CHAT"] else { throw XCTSkip("TOWER_CHAT not set") }
         let app = XCUIApplication()
@@ -108,7 +108,8 @@ final class TaskScreen: XCTestCase {
         XCTAssertTrue(card.waitForExistence(timeout: 10))
         XCTAssertTrue(card.label.hasSuffix("?"), "the card doesn't show the question: \(card.label)")
         Tasks.shot(app, "question-card")
-        card.tap()
+        // the chat behind the list may have the task's card too
+        (app.staticTexts.matching(identifier: "task.skipped").allElementsBoundByIndex.first { $0.isHittable } ?? card).tap()
         let how = app.staticTexts["task.how"], reply = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'reply.'")).firstMatch
         XCTAssertTrue(how.waitForExistence(timeout: 5))
         sleep(1)
@@ -116,6 +117,9 @@ final class TaskScreen: XCTestCase {
         XCTAssertTrue(reply.isHittable && how.isHittable, "can't be got to")
         XCTAssertTrue(app.textFields["composer.field.task"].isHittable, "no box to answer in")
         Tasks.shot(app, "question")
+        guard let tap = ProcessInfo.processInfo.environment["TOWER_TAP"] else { return }
+        app.buttons["reply.\(tap)"].firstMatch.tap()
+        XCTAssertTrue(how.waitForNonExistence(timeout: 5), "the page stays")
     }
 
     /// With nothing in it the list says where tasks come from. TOWER_CHAT=<a chat without tasks>, TOWER_WORDS=<in the hint>.

@@ -272,6 +272,9 @@ func (c *Chat) talkOver(t *Todo, text, why string) {
 		t.event(evSilent, why)
 	}
 	if asks {
+		if t.asksPermit() {
+			talk.Ask = permitReport(*t, talk.Ask)
+		}
 		t.Failed = false
 		t.Skipped, t.Replies = splitReplies(talk.Ask)
 		t.Skipped = strings.TrimSpace(t.Skipped)
@@ -424,7 +427,7 @@ func (c *Chat) talkCommand(r *Chat, how string, req localRequest) (answer string
 		if t.Skipped == "" {
 			return "", errors.New("this task is done and waits for nothing: answer the user in your message. If they want something more done, hegemon task go"), true
 		}
-		if !asksClearly(req.Text) {
+		if !t.asksPermit() && !asksClearly(req.Text) {
 			return "", errors.New(noQuestion), true
 		}
 		talk.Ask, talk.Go = clipReport(req.Text, maxReport), false
@@ -466,6 +469,9 @@ func talkNote(t Todo, back bool, main string) string {
 	s += "- Answer in one message, short and in plain words, in their language: what they ask, what it means for them, what you advise and why. No quick replies in it: your question and its ready answers stay on the page.\n"
 	s += "- Change nothing now: no edits, no commits, nothing installed, bought, sent or published. You're in the project's own folder, " + main + ", closed to you for writing; your unfinished work, if there is any, is where you left it (a branch can be read with git show). Read and look up what you need for the answer.\n"
 	s += "- If their words are the decision, or ask for work (\"the first one\", \"yes, go on\", \"then make it blue\"): hegemon task go. Then tell them in a sentence what you'll do, and end your turn; right after it the task is taken up again in this session, and you can write in the project. If you can't tell whether they have decided, don't guess: answer, and ask.\n"
+	if t.asksPermit() {
+		s += permitTalk
+	}
 	if t.awaitsRun() {
 		s += "- How it goes: hegemon task runs, and the end of its output. Only if they want it stopped: hegemon task halt <r1>. The task then goes on by itself.\n"
 	}
@@ -486,9 +492,13 @@ func talkNote(t Todo, back bool, main string) string {
 
 // sharedTalkNote: the session is at work on other tasks.
 func sharedTalkNote(t Todo) string {
+	permit := ""
+	if t.asksPermit() {
+		permit = "\n" + permitTalk
+	}
 	return fmt.Sprintf(`<hegemon-note>
-The user writes to you about the task %s (%q) of this session, which isn't being done now: it %s. Answer them first, in one message of its own, short and plain: they read it on that task's page. Then go on with what you're doing. If their words are the decision on it, or ask for work: hegemon task go %s; it's taken up again after this session's work, so begin nothing of it now.
-</hegemon-note>`, t.Key, t.name(), map[bool]string{true: "waits for their decision", false: "is done"}[t.Skipped != ""], t.Key)
+The user writes to you about the task %s (%q) of this session, which isn't being done now: it %s. Answer them first, in one message of its own, short and plain: they read it on that task's page. Then go on with what you're doing.%s If their words are the decision on it, or ask for work: hegemon task go %s; it's taken up again after this session's work, so begin nothing of it now.
+</hegemon-note>`, t.Key, t.name(), map[bool]string{true: "waits for their decision", false: "is done"}[t.Skipped != ""], permit, t.Key)
 }
 
 // ---- after a restart, and when something got lost ----

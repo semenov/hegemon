@@ -381,6 +381,9 @@ func (c *Chat) agStep(u *agUpdate) {
 			cp.State = "interrupted"
 		}
 		c.put(&cp)
+		if of := getChat(c.meta.Of); of != nil && u.Status == "completed" {
+			go of.permitRan(c.meta.Task, c.agPermit(&cp, u))
+		}
 		c.showPicture(&cp)
 		c.setStatus("thinking", "")
 		c.scheduleSave()
@@ -400,6 +403,7 @@ type agAsk struct {
 	allow     string // the options' ids
 	deny      string
 	what      string // the step, for the word on a refusal
+	step      Permit // the same, for the user's yes to it in a task
 	questions []agField
 }
 
@@ -420,6 +424,9 @@ func (a agAsk) cancelled() any {
 
 const (
 	agReviewed   = "Antigravity's automatic review leaves this to you"
+	agToAllow    = "Antigravity's automatic review left this step to you: you're asked on the task's page once the task has done the rest"
+	agYes        = "Antigravity's automatic review left this step to you, and you have allowed it"
+	agNo         = "Antigravity's automatic review left this step to you, and you have said no"
 	agUnreviewed = "Antigravity's automatic review couldn't run, Google's servers are full, so this is up to you"
 )
 
@@ -460,6 +467,7 @@ func (c *Chat) agAsked(l cxLine) {
 		ask.Tool, ask.ToolID, ask.Input, ask.Text = tool, r.Call.ID, mustJSON(in), agReviewed
 		command, _ := in["command"].(string)
 		a.what = cmp.Or(command, r.Call.Title)
+		a.step = c.agPermit(ask, &r.Call)
 		if tool == "Bash" && ownCommand(command) {
 			c.agReply(a, a.said(true))
 			return
@@ -483,16 +491,34 @@ func (c *Chat) agCard(a agAsk, ask *Item) {
 	notifyWaiting(c, ask)
 }
 
+// agPermit is a step as the user's yes to it is kept. Caller holds c.mu.
+func (c *Chat) agPermit(it *Item, u *agUpdate) Permit {
+	return Permit{Agent: "Antigravity", Tool: it.Tool, Input: it.Input, Cwd: u.arg("Cwd", "WorkingDirectory"), Dir: c.projectDir()}
+}
+
 // agReviewOver: the automatic review hands a step over when it leaves it to the user, and when it couldn't run,
 // Google's servers being full; which one it was is only in Antigravity's log, written as it asks. In a task the
-// first is a no, the second only means to ask again later (seen Dec 24: a plain commit was left out for it).
+// first is the user's to allow, later (permits.go), the second only means to ask again soon (seen Dec 24: a plain commit was left out for it).
 func (c *Chat) agReviewOver(p *agProc, a agAsk, ask *Item) {
+	c.mu.Lock()
+	of, task := getChat(c.meta.Of), c.meta.Task
+	c.mu.Unlock()
+	how := ""
+	if of != nil {
+		how = of.askPermit(task, a.step, false)
+	}
 	failed := false
-	for i := 0; i < 10; i++ {
+	for i := 0; i < 10 && how != permitAllowed; i++ {
 		if failed = p.gateFailed(); failed {
 			break
 		}
 		time.Sleep(100 * time.Millisecond)
+	}
+	c.mu.Lock()
+	on := c.ag.p == p && c.ag.turn != 0 && !c.ag.stopping
+	c.mu.Unlock()
+	if of != nil && on && !failed && how == "" {
+		how = of.askPermit(task, a.step, true)
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -508,6 +534,25 @@ func (c *Chat) agReviewOver(p *agProc, a agAsk, ask *Item) {
 	}
 	if !c.isRoom() {
 		c.agCard(a, ask)
+		return
+	}
+	if how == permitAllowed {
+		if ask.State, ask.Text = "allowed", agYes; c.agReply(a, a.said(true)) == nil {
+			c.put(ask)
+			go of.permitRan(task, a.step)
+		}
+		return
+	}
+	if how != "" {
+		if ask.State, ask.Text = "denied", agToAllow; how == permitDenied {
+			ask.Text = agNo
+		} else {
+			c.ag.forUser = true
+		}
+		c.put(ask)
+		c.ag.refused = "<hegemon-note>\nThis message is from the app. " + permitTold(a.step, how, a.what) + "\n</hegemon-note>"
+		c.ag.refusals++
+		c.agReply(a, a.said(false))
 		return
 	}
 	ask.State, ask.Answer = "denied", "Nobody is here to answer"
@@ -684,7 +729,8 @@ func (c *Chat) agAnswered(id int, l cxLine) {
 		failed = "Antigravity stopped the turn: it reached a limit of its own (" + r.Reason + ")"
 	}
 	if note := c.ag.refused; note != "" && failed == "" && r.Reason != "cancelled" {
-		if c.ag.refused = ""; c.ag.refusals > 4 {
+		if c.ag.refused = ""; c.ag.refusals > 4 && c.ag.forUser { // the turn is over, and the user is asked (stepJob)
+		} else if c.ag.refusals > 4 {
 			failed = "Antigravity's automatic review turned down several steps in a row"
 		} else if err := c.agTurn([]map[string]any{agText(note)}); err == nil {
 			c.setStatus("thinking", "")

@@ -498,6 +498,8 @@ func (c *Chat) stepJob(id string) {
 		if status, resp := r.send(messageIn{Text: "How is it going in the background?", From: fromTasks, note: hangNote(hangs, line)}); status != 200 {
 			c.sendFailed(id, status, resp)
 		}
+	case j.Err == "" && !j.Cut && len(now.permits(permitOpen)) > 0 && (j.Nudges > 0 || j.Asks >= autoNudges): // the user is asked without its words
+		c.taskOver(j, "", "")
 	case j.Err == "" && !j.Cut && (j.Nudges >= autoNudges || j.Asks >= autoAsks):
 		c.taskOver(j, "failed", now.by()+" stopped several times without saying whether the task is done. Nothing is lost: tap Continue in the task, and it goes on from where it stopped.")
 	default:
@@ -513,7 +515,7 @@ func (c *Chat) stepJob(id string) {
 		if p, ok := c.workplaceOf(id); ok {
 			w = &p
 		}
-		more, own := c.togetherNote(id, 2000), c.ownRules()
+		more, own := strings.TrimSpace(c.togetherNote(id, 2000)+after(permitNudge(now))), c.ownRules()
 		unlock()
 		if status, resp := r.send(messageIn{Text: "Go on with the task.", From: fromTasks, note: autoNudge(now, w, j.Merge, more, own)}); status != 200 {
 			c.sendFailed(id, status, resp)
@@ -763,6 +765,12 @@ func (c *Chat) startTask(id string) {
 	in.paths = lend(r.meta.ID, in.ClientID, in.paths)
 	if !strings.HasPrefix(in.Text, "/") { // nothing may go before a command
 		in.note = autoNote(now, back, handed, opened, w, more, own)
+		r.mu.Lock()
+		said := permitNote(now, r.projectDir())
+		r.mu.Unlock()
+		if said != "" {
+			in.note += "\n\n<hegemon-note>\nThis is from the app. " + said + "\n</hegemon-note>"
+		}
 		if job.Merge == mergeNow && w != nil {
 			in.note += "\n\n<hegemon-note>\nIt's this task's turn to merge, and nobody else can until you report. " + mergeText(*w) + "\n</hegemon-note>"
 		} else if job.Merge == mergeWaits && w != nil { // another has asked for it this very moment
@@ -868,6 +876,9 @@ func (c *Chat) taskOver(j Job, how, text string) {
 		c.endTogether(j.Task, text)
 	}
 	i, stop := c.todoAt(j.Task), j.Report == "stop"
+	if how == "" && !stop {
+		c.gatherPermits(j.Task)
+	}
 	alone := len(c.together(j.Task)) < 2 // else its session goes on with the others
 	c.setAuto(func(a *Auto) {
 		a.dropJob(j.Task)
@@ -879,6 +890,12 @@ func (c *Chat) taskOver(j Job, how, text string) {
 	})
 	if i < 0 {
 		return
+	}
+	asks := how == "" && !stop
+	if asks {
+		if asks = len(c.todos[i].permits(permitOpen)) > 0; asks {
+			text = permitReport(c.todos[i], text)
+		}
 	}
 	t := c.todos[i]
 	w := j.place(c.mainDir(), t.branch())
@@ -906,11 +923,15 @@ func (c *Chat) taskOver(j Job, how, text string) {
 			closeRoom(t.Room)
 		}
 		return
-	} else if l, ok := relayTo(t.ID); ok && how == "" && !stop {
+	} else if l, ok := relayTo(t.ID); ok && how == "" && !stop && !asks { // a step to allow is the user's alone
 		c.relayTask(i, text, l)
 	} else {
 		mute := how == "failed" && len(neededBy(t.ID)) > 0 // the one it's done for hears of it, and tells the user if need be
-		c.tell(map[bool]string{true: newsFailed, false: newsAsks}[how == "failed"], t, text)
+		told := text
+		if asks {
+			told += permitNews
+		}
+		c.tell(map[bool]string{true: newsFailed, false: newsAsks}[how == "failed"], t, told)
 		c.blockTask(i, text, how == "failed")
 		c.todosChanged()
 		if !stop && !mute { // that has a push of its own

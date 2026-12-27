@@ -94,6 +94,7 @@ chat %s: task %s, asked by another project: %s
 chat %s: task %s: %d commits into %s
 chat %s: task %s: %s
 chat %s: task %s: %v
+chat %s: task %s: a step is for the user to allow
 chat %s: task %s: cancelled (%s)
 chat %s: task %s: finished, to be merged after %s
 chat %s: task %s: its copy isn't free: %v

@@ -115,6 +115,8 @@ type Todo struct {
 	Relay    string   `json:"relay,omitempty"`
 	Agreed   string   `json:"agreed,omitempty"`
 	AnswerBy string   `json:"answer_by,omitempty"`
+	// Steps that only the user can let through: asked about, allowed, denied (permits.go). Never to the app, the question has them.
+	Permits []Permit `json:"permits,omitempty"`
 	// The copy of the project that stays its own while it waits for a long command (long.go).
 	Holds int `json:"holds,omitempty"`
 	// For the app, never saved: its long commands that run now, and why its place isn't given to another meanwhile (keepsPlaceFor).

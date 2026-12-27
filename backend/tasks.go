@@ -431,7 +431,7 @@ func (t Todo) steps() []TaskStep {
 // forApp is the task as the app's lists get it: the steps, not the whole timeline and runs.
 func (t Todo) forApp() Todo {
 	t.Work, t.With, t.Cost = t.work(), t.withKeys(), t.cost()
-	t.Steps, t.Runs, t.Session, t.AnswerFrom, t.Was = t.steps(), nil, nil, nil, nil
+	t.Steps, t.Runs, t.Session, t.AnswerFrom, t.Was, t.Permits = t.steps(), nil, nil, nil, nil, nil
 	t.Awaits, t.Next = t.linked()
 	if t.Place != nil && t.Place.To == "" { // not the manager's doing
 		t.Place = nil

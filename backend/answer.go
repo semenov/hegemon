@@ -169,6 +169,17 @@ func answerTask(id, todo string, in messageIn) (status int, resp any) {
 		c.meta.ByItself = 0 // the user's word
 	}
 	i := c.todoAt(todo)
+	word := ""
+	if i >= 0 && c.todos[i].asksPermit() { // may a step of it run: the user's own yes, and nobody else's (permits.go)
+		word = permitWord(in.Text, c.todos[i].lastSaid() != "")
+		if in.by != "" {
+			return 409, errBody("This task asks the user to allow a step, and only they can answer that")
+		}
+		if word == permitAllowed && (in.inChat || in.through) {
+			return 409, errBody("Only the user can allow this step, with the button on the task's page")
+		}
+		in.talk = in.talk && word == ""
+	}
 	if i >= 0 && c.todos[i].Running { // into the work under way
 		t := &c.todos[i]
 		r := getChat(t.Room)
@@ -229,6 +240,9 @@ func answerTask(id, todo string, in messageIn) (status int, resp any) {
 		i = len(c.todos) - 1
 	}
 	t := &c.todos[i]
+	if t.asksPermit() {
+		t.decidePermits(word)
+	}
 	asked := t.asked() // it has its place already
 	if text := in.Text; !t.answered() {
 		t.AnswerBy, t.Talked = in.by, in.decided

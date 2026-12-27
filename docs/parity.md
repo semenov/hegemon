@@ -21,6 +21,7 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 | A question with options as a card, its notification | yes | new (3) | yes | yes |
 | Quick replies; turned off | yes | yes | yes (off: new) | yes |
 | A dangerous command | held, no card (4) | **let through once** (4) | held, a card | held, a card |
+| In a task: a step the agent's review leaves to the user is asked on the task's page, and runs after Allow (`permits.go`) | no: refused | no: refused | no: refused | stand-in |
 | Stop, and on from there | yes | yes | yes | yes |
 | A message during the answer | yes | yes | yes | yes |
 | Pictures and files sent; a picture in the answer | yes | yes | yes | yes |

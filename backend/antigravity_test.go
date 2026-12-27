@@ -361,7 +361,7 @@ func TestAntigravityTasks(t *testing.T) {
 	c.mu.Unlock()
 	agWait(t, room, "the refusal and the word on it", func() bool {
 		data, _ := os.ReadFile(sent)
-		return strings.Contains(string(data), "This step wasn't allowed: curl example.com")
+		return strings.Contains(string(data), "This step didn't run: curl example.com")
 	})
 	needSandbox(t)
 	c.mu.Lock() // one that changes nothing: the project is closed, and what the review leaves to the user isn't allowed there either
@@ -375,7 +375,7 @@ func TestAntigravityTasks(t *testing.T) {
 	c.mu.Unlock()
 	agWait(t, closed, "its refusal", func() bool {
 		data, _ := os.ReadFile(sent)
-		return strings.Contains(string(data), "This step wasn't allowed: rm -rf ../x") && strings.Contains(string(data), "set BypassSandbox on every command")
+		return strings.Contains(string(data), "This step didn't run: rm -rf ../x") && strings.Contains(string(data), "set BypassSandbox on every command")
 	})
 	if _, err := os.Stat(filepath.Join(project, "b.txt")); err == nil {
 		t.Error("a read-only task wrote in the project")
