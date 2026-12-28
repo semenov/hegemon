@@ -550,24 +550,22 @@ private struct TaskDetails: View {
 
     private func later(_ t: Todo) -> Bool { t.isLater(chat.meta.auto) }
 
-    /// The card's title and quiet line, larger, with its edge.
+    /// The card's title and quiet line, larger; no colored edge (the user, hgm-r4ft4u): the state's badge has its color.
     private func head(_ t: Todo) -> some View {
-        HStack(alignment: .top, spacing: 13) {
-            Capsule().fill(t.edge).frame(width: 4)
-            VStack(alignment: .leading, spacing: 7) {
-                if let name = projectName { projectLine(name) }
-                if let title = t.title {
-                    LinkedText(title, size: 21, weight: .semibold).foregroundStyle(Theme.text)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                TaskMeta(task: t, later: later(t), copies: true)
-                if t.readonly == true, t.status != .new { // a new one has the switch
-                    Label(Todo.readOnlyName, systemImage: "eye").font(.ui(13)).foregroundStyle(Theme.muted)
-                        .accessibilityIdentifier("task.readonly")
-                }
-                if !t.runsLong { BackgroundNote(task: t) } // those have their place below, with the output
+        VStack(alignment: .leading, spacing: 7) {
+            if let name = projectName { projectLine(name) }
+            if let title = t.title {
+                LinkedText(title, size: 21, weight: .semibold).foregroundStyle(Theme.text)
+                    .fixedSize(horizontal: false, vertical: true)
             }
+            TaskMeta(task: t, later: later(t), copies: true)
+            if t.readonly == true, t.status != .new { // a new one has the switch
+                Label(Todo.readOnlyName, systemImage: "eye").font(.ui(13)).foregroundStyle(Theme.muted)
+                    .accessibilityIdentifier("task.readonly")
+            }
+            if !t.runsLong { BackgroundNote(task: t) } // those have their place below, with the output
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .fixedSize(horizontal: false, vertical: true)
     }
 

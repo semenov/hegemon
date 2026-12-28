@@ -768,6 +768,7 @@
     1. The card's head larger: the project, title, state, number. The project's name is there always, wherever the page was opened from (hgm-xxqya4; the user: "why is there no project on a task's page? Which one does it belong to?
        It should be shown as on the card"), but not with one project only (`store.among`). In 15, as on a question's page. A tap opens the project's tasks over the page (Close is the page again); on a page opened from that list it goes back to it (`toList`),
        so lists don't pile up. `TaskBack/testProject`.
+       No colored edge at its left, in any state (hgm-r4ft4u; the user: "not particularly useful"): the head stands at the same left side as the text below, the state's badge has the color. The cards in lists keep theirs.
     2. What was asked for, with no label. Always here and never in place of anything. Whole till the agent has written something, then folded.
     3. The agent's place (`place`), under a line, with a heading in the state's color (`placeName`: Not started yet, How it's going, Question, What went wrong, Result) and who writes. What it says is read from top to bottom, its question and the answers
        last: don't pull the question out of the text. Then what was said about it. That it asks is seen at once from the state and the heading; "To the question" over the box leads there while it's out of sight.
