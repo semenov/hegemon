@@ -143,9 +143,11 @@ func TestPauseBeforeLimit(t *testing.T) {
 	r.c.autoStep()
 	waitFor(t, "going on", func() bool { r.c.autoStep(); return r.busy() })
 	j = r.jobNow("a")
-	if j.Spare || j.Until != 0 || j.Nudges != 0 || !strings.Contains(r.allSent(), "The app had paused you") {
-		t.Errorf("%+v", j)
+	if j.Spare || j.Until != 0 || j.Nudges != 0 {
+		t.Errorf("going on: %+v", j)
 	}
+	// Busy comes first: the stand-in writes down what it was sent a moment later.
+	waitFor(t, "why it had stopped", func() bool { return strings.Contains(r.allSent(), "The app had paused you") })
 	if r.at() != room {
 		t.Error("another session")
 	}
