@@ -283,9 +283,20 @@ func TestBetweenSteps(t *testing.T) {
 
 func TestSpareNews(t *testing.T) {
 	at := time.Date(2030, 12, 28, 15, 4, 0, 0, time.Local)
-	n := spareNews("c", "Claude", &lowLimit{Until: at, Left: 2, Minutes: 10080})
+	low := &lowLimit{Until: at, Left: 2, Minutes: 10080}
+	n := spareNews("c", "Claude", low, at.AddDate(0, 0, -3))
 	if n.TitleRu != "Задачи Claude на паузе" || n.BodyRu != "Осталось 2% недельного лимита, они для ваших чатов. Когда лимит обновится, задачи продолжатся сами: 28 декабря, 15:04." || !strings.Contains(n.Body, "2% of the weekly limit") {
 		t.Errorf("%+v", n)
+	}
+	// Only the time on the very day; the same day of another year isn't it.
+	for now := at.AddDate(-5, 0, 0); now.Before(at.AddDate(1, 0, 1)); now = now.AddDate(0, 0, 1) {
+		n, en, ru := spareNews("c", "Claude", low, now), "back: Dec 28, 15:04.", "сами: 28 декабря, 15:04."
+		if now.Equal(at) {
+			en, ru = "back: 15:04.", "сами: в 15:04."
+		}
+		if !strings.HasSuffix(n.Body, en) || !strings.HasSuffix(n.BodyRu, ru) {
+			t.Errorf("on %s: %q %q", now.Format(time.DateOnly), n.Body, n.BodyRu)
+		}
 	}
 	newAutoRig(t)
 	spareMu.Lock()

@@ -370,10 +370,10 @@ func (c *Chat) tellSpare(model string, low *lowLimit) {
 	if err := writeAside(sparePath(), mustJSON(spareTold)); err != nil {
 		log.Printf("spare: %v", err)
 	}
-	notify(spareNews(c.meta.ID, agentName(engineOf(model)), low))
+	notify(spareNews(c.meta.ID, agentName(engineOf(model)), low, time.Now()))
 }
 
-func spareNews(chat, name string, low *lowLimit) pushNote {
+func spareNews(chat, name string, low *lowLimit, now time.Time) pushNote {
 	kind, kindRu := "", ""
 	switch {
 	case low.Minutes > 8*24*60:
@@ -382,7 +382,7 @@ func spareNews(chat, name string, low *lowLimit) pushNote {
 		kind, kindRu = "weekly ", "недельного "
 	}
 	at, atRu := low.Until.Format("15:04"), low.Until.Format("в 15:04")
-	if low.Until.Format("0102") != time.Now().Format("0102") {
+	if low.Until.Format(time.DateOnly) != now.Format(time.DateOnly) {
 		at, atRu = low.Until.Format("Jan 2, 15:04"), ruMoment(low.Until)
 	}
 	return pushNote{Chat: chat, Quiet: true,
