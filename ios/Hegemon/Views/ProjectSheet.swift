@@ -35,6 +35,7 @@ struct ProjectSheet: View {
                         Image(systemName: "archivebox").font(.ui(13)).foregroundStyle(Theme.faint)
                     }
                 }
+                .besideCross()
                 Text(folderLine).font(.ui(13).monospacedDigit()).foregroundStyle(Theme.faint)
             }
 
@@ -132,13 +133,9 @@ struct ProjectSheet: View {
         .padding(.horizontal, 22)
         .padding(.top, 26)
         .padding(.bottom, 12)
-        .macCloseButton()
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         .frame(maxHeight: .infinity, alignment: .top)
-        .presentationDetents([.height(height)])
-        .presentationDragIndicator(.visible)
-        .presentationBackground(Theme.surface)
-        .presentationCornerRadius(28)
+        .panelLook([.height(height)])
         .asksRepos(name)
         .task(id: project?.path) { folder = await store.projectFolder(name) } // anew once it's found elsewhere
         .alert(tr("Rename", "Переименовать"), isPresented: $renaming) {

@@ -33,6 +33,7 @@ final class Push: NSObject {
 
     /// A chat is about to open: what's over the list goes.
     func clearPages() {
+        SidePages.shared.closeAll()
         page?.presentingViewController?.dismiss(animated: false)
         chatsOpened += 1
     }

@@ -35,7 +35,7 @@ tools/vm.sh screen click "Install" ; tools/vm.sh screen shot /tmp/a.png ; tools/
 ## What it found on its first day
 
 - The QR code of `hegemon pair` was cut at the top in macOS's Terminal as it opens: 120x30 there, 80x24 by default, and the code is 29 lines with text under it. Now it's the last thing printed, and a lower window is asked to be taller (`roomFor`).
-- Panels in the Mac app: what was scrolled up showed beside the close button and was cut by it (`macCloseButton`).
+- Panels in the Mac app: what was scrolled up showed beside the close button and was cut by it (now `MacPanel`'s cross).
 - An agent installed while the server runs isn't there for it until somebody presses "Check again" (`POST /api/agents`): a new chat meanwhile gets a 409.
 
 ## What can't be checked there

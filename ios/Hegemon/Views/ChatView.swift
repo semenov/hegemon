@@ -431,7 +431,7 @@ struct ChatView: View {
         }
         .task { await store.loadCommands(project: chat.meta.project) }
         .connects($connecting, chat.store)
-        .sheet(isPresented: $picking) { PickSubscriptionSheet().environment(store) }
+        .panel(isPresented: $picking) { PickSubscriptionSheet().environment(store) }
         // Signed in, here or in a terminal: what broke off for want of it goes on, as the card has said.
         .onChange(of: store.agents) {
             guard store.setsUpAgents, store.agents != nil, chat.brokeOffSignedOut, store.agent(chat.meta.engine).state == .ready else { return }

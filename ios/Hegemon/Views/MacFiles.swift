@@ -34,12 +34,23 @@ enum MacFiles {
                 if ["md", "markdown", "mdown", "mkd"].contains(url.pathExtension.lowercased()),
                    let text = try? String(contentsOf: url, encoding: .utf8) {
                     let doc = UIHostingController(rootView: Group {
+                        #if targetEnvironment(macCatalyst)
+                        let view = MacPanel(width: 940, closes: false) { MarkdownDoc(name: url.lastPathComponent, text: text, url: url) }
+                        #else
                         let view = MarkdownDoc(name: url.lastPathComponent, text: text, url: url)
+                        #endif
                         if let store = chat.store { view.taskLinks(chat).environment(store) } else { view }
                     })
+                    #if targetEnvironment(macCatalyst)
+                    doc.overrideUserInterfaceStyle = .dark
+                    doc.view.backgroundColor = .clear
+                    doc.modalPresentationStyle = .overFullScreen
+                    doc.modalTransitionStyle = .crossDissolve
+                    #else
                     doc.view.backgroundColor = UIColor(Theme.ground)
                     doc.modalPresentationStyle = .pageSheet
                     doc.sheetPresentationController?.prefersGrabberVisible = true
+                    #endif
                     top.present(doc, animated: true)
                     return
                 }
@@ -66,10 +77,15 @@ enum MacFiles {
 
     nonisolated(unsafe) private static var sourceKey: UInt8 = 0
 
-    static func topController() -> UIViewController? {
+    /// The window's own, under whatever is over it.
+    static var root: UIViewController? {
         let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
             .first { $0.activationState == .foregroundActive } ?? UIApplication.shared.connectedScenes.first as? UIWindowScene
-        var vc = scene?.windows.first { $0.isKeyWindow }?.rootViewController
+        return scene?.windows.first { $0.isKeyWindow }?.rootViewController
+    }
+
+    static func topController() -> UIViewController? {
+        var vc = root
         while let p = vc?.presentedViewController { vc = p }
         return vc
     }

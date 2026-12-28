@@ -184,7 +184,7 @@ struct NewsCard: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("news.card")
-        .sheet(isPresented: $open) { NewsSheet(box: box, chat: chat) }
+        .panel(isPresented: $open, width: 860) { NewsSheet(box: box, chat: chat) }
         #if DEBUG
         .task { // -demoNews YES: open by itself (the Mac, where no test can click)
             guard UserDefaults.standard.bool(forKey: "demoNews") else { return }
@@ -281,11 +281,8 @@ struct NewsSheet: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityIdentifier("news.sheet")
-        .macCloseButton(over: Theme.ground)
         .taskLinks(chat)
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
-        .presentationBackground(Theme.ground)
+        .panelLook([.medium, .large], ground: Theme.ground, corners: nil)
         .environment(chat.store) // a sheet on the Mac doesn't have it
     }
 }

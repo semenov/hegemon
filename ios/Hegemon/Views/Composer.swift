@@ -16,6 +16,8 @@ struct Composer: View {
     var onStop: () -> Void = {}
     /// A sheet of the chat with a field of its own is up.
     var covered = false
+    /// The same for a page beside the list.
+    @Environment(\.coveredByPage) private var under
     /// The chat's tasks, a capsule over the box.
     var tasksLine: TasksLine? = nil
     /// Where the unsent text is kept, when it isn't the chat's own (a task's page).
@@ -273,7 +275,7 @@ struct Composer: View {
         // composer off the keyboard's curve (it fell at once, the Tasks line above it hung behind).
         .animation(.snappy(duration: 0.25), value: busy)
         .animation(.smooth(duration: 0.35), value: dictation.active)
-        .sheet(isPresented: $attaching, onDismiss: {
+        .panel(isPresented: $attaching, width: 580, onDismiss: {
             switch afterAttach {
             case .library: picking = true
             case .files: importing = true
@@ -293,7 +295,7 @@ struct Composer: View {
                 attaching = false
             }
         }
-        .sheet(isPresented: $addingSecret) {
+        .panel(isPresented: $addingSecret, width: 580) {
             SecretSheet { v in
                 addingSecret = false
                 withAnimation(.snappy) { secrets.append(SecretAttachment(value: v)) }
@@ -314,7 +316,7 @@ struct Composer: View {
         .alert(tr("Can't attach", "Нельзя прикрепить"), isPresented: Binding(get: { fileError != nil }, set: { if !$0 { fileError = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(fileError ?? "") }
-        .sheet(isPresented: $choosing) {
+        .panel(isPresented: $choosing, width: 580, closes: false) {
             if let model {
                 if let chatID { store.chat(chatID).modelSheet(store) }
                 else { ModelSheet(store: store, now: model.pick) { if let p = $0 { model.set(p) } } }
@@ -328,7 +330,7 @@ struct Composer: View {
             }
             if dictation.phase == .idle, refocus {
                 refocus = false
-                if !covered { focused = true }
+                if !covered, !under { focused = true }
             }
         }
         .onChange(of: scenePhase) { if scenePhase == .background { dictation.finish() } }
@@ -432,7 +434,7 @@ struct Composer: View {
             let window = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
             let screen = window?.bounds.height ?? end.maxY
             // The secret sheet's keyboard, or the task editor's, isn't ours to rise with.
-            let h = addingSecret || covered ? 0 : max(0, screen - end.minY - (window?.safeAreaInsets.bottom ?? 0))
+            let h = addingSecret || covered || under ? 0 : max(0, screen - end.minY - (window?.safeAreaInsets.bottom ?? 0))
             // Next turn of the run loop: inside the keyboard's animation block UIKit would take
             // the change over and move it on the keyboard's curve instead of ours.
             DispatchQueue.main.async {

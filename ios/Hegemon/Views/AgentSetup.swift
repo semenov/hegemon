@@ -124,11 +124,7 @@ struct ConnectAgent: View {
         .animation(.snappy, value: setup)
         .animation(.snappy, value: state)
         .task { await follow() }
-        .macCloseButton()
-        .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
-        .presentationBackground(Theme.surface)
-        .presentationCornerRadius(28)
+        .panelLook()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("connect." + engine.name)
     }
@@ -457,11 +453,7 @@ struct PickSubscriptionSheet: View {
             .scrollBounceBehavior(.basedOnSize)
             .connects($chosen, store)
             .onChange(of: chosen) { if chosen == nil, store.anyAgentReady { dismiss() } }
-            .macCloseButton()
-            .presentationDetents([.large])
-            .presentationDragIndicator(.visible)
-            .presentationBackground(Theme.surface)
-            .presentationCornerRadius(28)
+            .panelLook()
     }
 }
 
@@ -543,6 +535,6 @@ struct NoAgentCard: View {
 extension View {
     /// The sheet that installs an agent and signs in to it. On the screen, not on the button's card: the card goes once it's done.
     func connects(_ engine: Binding<Engine?>, _ store: AppStore?) -> some View {
-        sheet(item: engine) { e in if let store { ConnectAgent(engine: e).environment(store) } }
+        panel(item: engine, height: 640) { e in if let store { ConnectAgent(engine: e).environment(store) } }
     }
 }

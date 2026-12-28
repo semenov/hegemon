@@ -78,7 +78,7 @@ extension ChatView {
         } message: {
             Text(actionError?.message ?? "")
         }
-        .sheet(item: $panel) { part in
+        .panel(item: $panel) { part in
             SessionSheet(chat: chat, limits: store.limits, balance: store.balance, part: part) { action in
                 panel = nil
                 switch action {

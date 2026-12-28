@@ -167,7 +167,7 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
 - Going over to another agent is asked in `SwitchSheet`, a panel from the bottom (Dec 25, hgm-m3hxqm): from whom to whom, a line each for what the new one gets, the tasks, whose limit or money it takes, then Cancel and Switch.
   Before it was a `confirmationDialog`: since iOS 26 that's a popover with an arrow to the view it hangs on and no Cancel, and from a menu's item
   the arrow points at nothing, the menu has gone ("it looks like a broken app", the user). Now there's no `confirmationDialog` anywhere (the next point).
-  What it shows is taken when it opens (`SwitchAsk`), so it doesn't change under the finger. No `macCloseButton`: Cancel has Escape, Switch has Return.
+  What it shows is taken when it opens (`SwitchAsk`), so it doesn't change under the finger. No cross on the Mac (`closes: false`): Cancel has Escape, Switch has Return.
   On the Mac a sheet ignores `.height` detents and is of one size, so a short panel has an empty third below: `.presentationSizing(.fitted)` with a width fits it (here only; the other panels there are as they were).
 - **A question before something that's hard to undo is `asks`** (`Views/Asks.swift`; hgm-jqv2mv, Dec 27): a window in the middle of the screen, what will happen, Cancel and the action in red, as cancelling a task (`TaskCancel`, with its field for
   the reason). **Never `confirmationDialog`**, not from a button that stays on the screen either, as was held before: hung on a settings row its arrow pointed at the line between two rows and it covered the ones beside ("crooked, one can't tell

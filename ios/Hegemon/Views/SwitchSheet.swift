@@ -39,7 +39,7 @@ struct SwitchAsk: Identifiable {
 
 extension View {
     func asksSwitch(_ ask: Binding<SwitchAsk?>) -> some View {
-        sheet(item: ask) { SwitchSheet(ask: $0) }
+        panel(item: ask, width: 580, closes: false) { SwitchSheet(ask: $0) }
     }
 }
 
@@ -52,18 +52,12 @@ private struct SwitchSheet: View {
         SwitchQuestion(ask: ask) { _ in dismiss() }
         .imageScale(.medium) // opened from a menu's row it would take the menu's larger one
         #if targetEnvironment(macCatalyst)
-        // The Mac ignores the detent, and its sheet left a third of the window empty under the buttons.
-        .frame(width: 580)
         .fixedSize(horizontal: false, vertical: true)
-        .presentationSizing(.fitted)
         #else
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         .frame(maxHeight: .infinity, alignment: .top)
         #endif
-        .presentationDetents([.height(height)])
-        .presentationDragIndicator(.visible)
-        .presentationBackground(Theme.surface)
-        .presentationCornerRadius(28)
+        .panelLook([.height(height)])
     }
 }
 
@@ -108,7 +102,7 @@ struct SwitchQuestion: View {
         .padding(.top, 26)
         .padding(.bottom, 12)
         #if targetEnvironment(macCatalyst)
-        .padding(.bottom, 10) // no macCloseButton: Cancel and Escape are here
+        .padding(.bottom, 10) // no cross: Cancel and Escape are here
         #endif
     }
 

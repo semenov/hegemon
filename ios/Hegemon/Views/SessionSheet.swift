@@ -34,6 +34,7 @@ struct SessionSheet: View {
                 Text(part != .limits ? chat.meta.name : chat.meta.onGo ? tr("OpenCode Go usage", "Лимиты OpenCode Go") : chat.meta.engine == .codex ? tr("Codex usage", "Лимиты Codex") : chat.meta.engine == .antigravity ? tr("Antigravity usage", "Лимиты Antigravity") : tr("Claude usage", "Лимиты Claude"))
                     .font(.ui(20, .semibold)).foregroundStyle(Theme.text)
                     .lineLimit(1)
+                    .besideCross()
                 // What the project is (describe.go), as the list shows it.
                 if part != .limits, chat.meta.isPlanning {
                     HStack(spacing: 5) {
@@ -105,7 +106,7 @@ struct SessionSheet: View {
                                  note: chat.meta.engine.name + " · " + chat.modelAndLevel, opens: true)
                     }
                     .buttonStyle(.plain)
-                    .sheet(isPresented: $choosing) { chat.modelSheet(store) }
+                    .panel(isPresented: $choosing, width: 580, closes: false) { chat.modelSheet(store) }
                     .accessibilityIdentifier("session.model")
                     divider
                     row(tr("Compact", "Сжать"), icon: "arrow.down.right.and.arrow.up.left", color: Theme.text,
@@ -207,14 +208,10 @@ struct SessionSheet: View {
         .padding(.horizontal, 22)
         .padding(.top, 26)
         .padding(.bottom, 12)
-        .macCloseButton()
         .asksRepos(chat.meta.isPlanning || chat.meta.isTopic ? "" : chat.meta.project)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         .frame(maxHeight: .infinity, alignment: .top)
-        .presentationDetents([.height(height)])
-        .presentationDragIndicator(.visible)
-        .presentationBackground(Theme.surface)
-        .presentationCornerRadius(28)
+        .panelLook([.height(height)])
         .alert(tr("Rename", "Переименовать"), isPresented: $renaming) {
             TextField("name", text: $projectName)
                 .textInputAutocapitalization(chat.meta.isTopic ? .sentences : .never)

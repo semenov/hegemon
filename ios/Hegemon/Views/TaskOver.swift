@@ -27,10 +27,20 @@ struct TaskOver: Identifiable {
         self.init(chat: m, task: task, session: session, borrowed: new)
     }
 
+    func same(as o: TaskOver) -> Bool {
+        chat.id == o.chat.id && task == o.task && entry == o.entry && questions == o.questions && session == o.session
+    }
+
     /// What a notification is about, a task or a line of the inbox, over whatever is open: by UIKit, as SwiftUI presents only from a screen
     /// with nothing over it yet.
     @MainActor static func show(_ store: AppStore, chat: String, task: String? = nil, entry: String? = nil) {
         if let id = task ?? entry, Push.shared.visibleTasks.last == id { return }
+        if SidePages.shared.on {
+            var over = TaskOver(store, chat: chat, task: task)
+            over.entry = entry
+            SidePages.shared.open(over, fresh: true)
+            return
+        }
         hideKeyboard()
         guard let top = MacFiles.topController() else { return }
         // An alert or a menu can't hold it: it goes, as it would by a tap beside it.
@@ -65,12 +75,19 @@ extension View {
 
 private struct TaskOverOpener: ViewModifier {
     @Binding var over: TaskOver?
+    @Environment(\.isList) private var isList
     @State private var problem: String?
 
     func body(content: Content) -> some View {
         content.background { // apart: the screen may have a cover and alerts of its own
             Color.clear
-                .taskScreen(item: $over) { o in
+                // Beside the list, where there's one, it's a page there.
+                .onChange(of: over?.id) {
+                    guard let o = over, SidePages.shared.on else { return }
+                    over = nil
+                    SidePages.shared.open(o, fresh: isList)
+                }
+                .fullScreenCover(item: Binding(get: { SidePages.shared.on ? nil : over }, set: { over = $0 })) { o in
                     if let store = o.chat.store { // not from the environment: a sheet on the Mac doesn't have it
                         TaskOverPage(over: o, store: store) { e in
                             if over != nil { return false }
@@ -90,11 +107,12 @@ private struct TaskOverOpener: ViewModifier {
     }
 }
 
-private struct TaskOverPage: View {
+struct TaskOverPage: View {
     let over: TaskOver
     let store: AppStore
     let late: (String) -> Bool
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.leavePage) private var beside
+    @Leaving private var dismiss
 
     /// The chat over all the projects has no tasks of its own: its capsule opens everybody's.
     @ViewBuilder private var screen: some View {
@@ -112,9 +130,11 @@ private struct TaskOverPage: View {
                 AllTasksView()
                     .toolbar {
                         ToolbarItem(placement: .topBarLeading) {
-                            Button { dismiss() } label: { Image(systemName: "xmark").foregroundStyle(Theme.text) }
-                                .accessibilityLabel(tr("Close", "Закрыть"))
-                                .accessibilityIdentifier("tasks.close")
+                            if beside != nil { CloseBack(list: true) } else {
+                                Button { dismiss() } label: { Image(systemName: "xmark").foregroundStyle(Theme.text) }
+                                    .accessibilityLabel(tr("Close", "Закрыть"))
+                                    .accessibilityIdentifier("tasks.close")
+                            }
                         }
                     }
             }

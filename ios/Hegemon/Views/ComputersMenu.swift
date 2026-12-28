@@ -130,12 +130,9 @@ struct ConnectionDot: View {
 extension View {
     /// The panel that ties one more computer; the ones there are stay.
     func addComputer(_ open: Binding<Bool>, _ store: AppStore) -> some View {
-        sheet(isPresented: open) {
+        panel(isPresented: open, height: 700) {
             PairView(adding: true)
-                .macCloseButton(over: Theme.ground)
-                .presentationDragIndicator(.visible)
-                .presentationBackground(Theme.ground)
-                .presentationCornerRadius(28)
+                .panelLook(ground: Theme.ground)
                 .environment(store)
         }
     }

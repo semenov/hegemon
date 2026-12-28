@@ -136,7 +136,7 @@ struct AgentTalkCard: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(x == nil ? "agent.letter" : "agent.talk")
-        .sheet(isPresented: $open) { AgentTalkSheet(box: box, chat: chat) }
+        .panel(isPresented: $open, width: 860) { AgentTalkSheet(box: box, chat: chat) }
         #if DEBUG
         .task { // -demoTalk YES: open by itself (the Mac, where no test can click)
             guard UserDefaults.standard.bool(forKey: "demoTalk") else { return }
@@ -206,11 +206,8 @@ struct AgentTalkSheet: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityIdentifier("agent.sheet")
-        .macCloseButton(over: Theme.ground)
         .taskLinks(chat)
-        .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
-        .presentationBackground(Theme.ground)
+        .panelLook(ground: Theme.ground, corners: nil)
         .environment(chat.store) // a sheet on the Mac doesn't have it
     }
 

@@ -72,16 +72,12 @@ struct ModelSheet: View {
         }
         .imageScale(.medium)
         #if targetEnvironment(macCatalyst)
-        .frame(width: 580, height: asking == nil ? height : nil, alignment: .top)
+        .frame(height: asking == nil ? height : nil, alignment: .top)
         .fixedSize(horizontal: false, vertical: asking != nil)
-        .presentationSizing(.fitted)
         #else
         .frame(maxHeight: .infinity, alignment: .top)
         #endif
-        .presentationDetents([.height(asking == nil ? height : askHeight)])
-        .presentationDragIndicator(.visible)
-        .presentationBackground(Theme.surface)
-        .presentationCornerRadius(28)
+        .panelLook([.height(asking == nil ? height : askHeight)])
         .onDisappear { if !gone, picked != now { set(picked) } }
     }
 
@@ -267,7 +263,6 @@ struct ModelSheet: View {
         .padding(.bottom, 12)
         #if targetEnvironment(macCatalyst)
         .padding(.bottom, 10)
-        .background { Button("") { dismiss() }.keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true) }
         #endif
     }
 

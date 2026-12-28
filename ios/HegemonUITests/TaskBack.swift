@@ -23,9 +23,11 @@ final class TaskBack: XCTestCase {
         sleep(1)
     }
 
+    /// From the page's own left edge: on the iPad the list is before it.
     private func swipe() {
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5))
-            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5)))
+        let b = app.buttons.matching(identifier: "task.back"), x = max(5, b.element(boundBy: b.count - 1).frame.minX - 8)
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: x, dy: 0))
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: app.frame.width * 0.45, dy: 0)))
         sleep(1)
     }
 

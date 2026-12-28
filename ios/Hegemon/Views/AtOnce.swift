@@ -79,7 +79,7 @@ struct AtOnce: View {
         .padding(.trailing, 2)
         .asksRepos(chat.meta.project)
         .task(id: auto?.atOnce) { if auto?.atOnce != nil { why = await chat.whyOneAtATime() } }
-        .sheet(isPresented: $rulesShown) { TaskRules(text: rules) }
+        .panel(isPresented: $rulesShown, width: 860) { TaskRules(text: rules) }
     }
 
     private var picker: some View {
@@ -131,10 +131,7 @@ private struct TaskRules: View {
             }
             .padding(.horizontal, 22).padding(.vertical, 20)
         }
-        .macCloseButton()
         .background(Theme.surface)
-        .presentationBackground(Theme.surface)
-        .presentationCornerRadius(28)
-        .presentationDetents([.medium, .large])
+        .panelLook([.medium, .large], grabber: .automatic)
     }
 }

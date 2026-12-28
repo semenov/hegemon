@@ -160,7 +160,7 @@ struct TaskSessionView: View {
     var covered = false
     /// To the task's page: back to it, or over this.
     let toTask: () -> Void
-    @Environment(\.dismiss) private var dismiss
+    @Leaving private var dismiss
     @State private var talk: ChatModel?
     @State private var room: String?
     @State private var position = ScrollPosition(edge: .bottom)

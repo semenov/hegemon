@@ -61,13 +61,9 @@ struct SecretSheet: View {
         .padding(.horizontal, 22)
         .padding(.top, 26)
         .padding(.bottom, 12)
-        .macCloseButton()
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         .frame(maxHeight: .infinity, alignment: .top)
-        .presentationDetents([.height(height)])
-        .presentationDragIndicator(.visible)
-        .presentationBackground(Theme.surface)
-        .presentationCornerRadius(28)
+        .panelLook([.height(height)])
         .onAppear { focused = true }
     }
 

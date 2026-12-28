@@ -39,7 +39,7 @@ struct BackgroundLines: View {
             }
         }
         .animation(.snappy(duration: 0.28), value: tasks.map(\.id))
-        .sheet(isPresented: $open) { BackgroundSheet(chat: chat) }
+        .panel(isPresented: $open, width: 860) { BackgroundSheet(chat: chat) }
     }
 
     private func line(_ t: BgTask) -> some View {
@@ -87,9 +87,7 @@ struct BackgroundSheet: View {
             .padding(.horizontal, 20).padding(.top, 26).padding(.bottom, 24)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
-        .presentationBackground(Theme.surface)
+        .panelLook([.medium, .large], corners: nil)
         .onChange(of: tasks.isEmpty) { _, none in if none { dismiss() } } // the end is in the chat
     }
 }

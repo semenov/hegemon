@@ -28,6 +28,7 @@ struct AttachSheet: View {
                     Text(tr("Up to \(room) more", "Ещё до \(room)")).font(.ui(13.5)).foregroundStyle(Theme.faint)
                 }
             }
+            .besideCross()
             .padding(.horizontal, 22)
 
             strip
@@ -70,13 +71,9 @@ struct AttachSheet: View {
         }
         .padding(.top, 26)
         .padding(.bottom, 12)
-        .macCloseButton()
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         .frame(maxHeight: .infinity, alignment: .top)
-        .presentationDetents([.height(height)])
-        .presentationDragIndicator(.visible)
-        .presentationBackground(Theme.surface)
-        .presentationCornerRadius(28)
+        .panelLook([.height(height)])
         .task { await loadAssets() }
     }
 

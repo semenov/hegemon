@@ -792,7 +792,7 @@
     chat, "make the task a separate screen"): its page alone, over the place where it was tapped, so Back, a swipe from the left edge, an
     answer or Delete lead there. Today, all projects' tasks (at the same scroll), a chat's card, a key in a text, a notification. Only
     from the project's own list is the page inside it. A project's name in all tasks opens its list the same way, over that screen.
-    - `.taskOver($over)` on a screen: a cover, a sheet on the Mac. Not pushed on the stack: `ChatScreen` lets the chat's model go once
+    - `.taskOver($over)` on a screen: a cover; a page beside the list on the Mac and the wide iPad (`docs/mac-ipad.md`, Pages and panels). Not pushed on the stack: `ChatScreen` lets the chat's model go once
       covered. An error that comes after the page closed shows below it (`late`).
     - From outside the chat it's opened `borrowed` for the page: it doesn't count as read, and closes with it. Until it has loaded, the
       card's head shows (`TaskDetails.row`, clipped); a finished one past the chat's last 30 comes by its key (`find`).

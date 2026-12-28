@@ -20,8 +20,7 @@ to be the 2018 one.
 On the Mac the chat has its own header (`macHeader`) instead of the navigation bar, which turned
 custom items into system buttons (a pill showed only "208k"). Since Dec 10 it looks as the phone's
 bar (the user asked): the list button in a glass circle where Back is, `titleButton` (the name's
-capsule) in the middle, `menu` (the ring or the balance coin) on the right; `SessionPill` is gone. Sheets get a
-close button and Escape there (`macCloseButton`), since they don't swipe away. With the header
+capsule) in the middle, `menu` (the ring or the balance coin) on the right; `SessionPill` is gone. What opens over the chat: Pages and panels, below. With the header
 instead of the bar, the split view's "show the list" button is gone too: the header draws it
 (`macSidebar` in the environment, Ctrl-Cmd-S). XCUITest clicks on
 the Mac don't reach that header's pill (the user's real clicks do): for clicks there, launch the
@@ -37,8 +36,7 @@ before pairing it with a scratch server, and import them after.
 
 The probe log is `~/Library/Logs/hegemon-app.log` there: in ~/Documents macOS asks before the app may open it, and a
 newly installed app hung at launch with no window (Dec 23). Don't read `~/Documents/probe.log` from a shell either: it hangs the same way.
-`-shot <path>.png` works while the app is behind others too. A sheet isn't among the scene's windows, so it isn't in the picture; the
-log says when it opens (`window: key _UIBridgedPresentationWindow`). The settings panel was checked only so: it opens and doesn't crash, its look there wasn't seen.
+`-shot <path>.png` works while the app is behind others too. A panel is in the app's own window since Dec 28; how it looks with real clicks: the virtual Mac.
 
 **Animations aren't checked apart on the Mac** (the user, Dec 25): "I don't think we need to test animations on the Mac. If it works on the iPhone, it'll work fine on the Mac too." So motion is measured in the iPhone's simulator only;
 on the Mac what's checked is that things are there, in place and can be pressed.
@@ -53,9 +51,34 @@ In full screen, with the pointer at the top, macOS slides the menu and the windo
 
 **Quitting with a panel open** (hgm-d9ge86, Dec 25): AppKit refuses it while a sheet is open, any of them: Cmd-Q did nothing, and
 a restart of the Mac stopped at "Hegemon interrupted restart". `MacWindow.sheetsLetQuit` clears `preventsApplicationTerminationWhenModal` on each
-sheet's window as it opens. Tried in the virtual Mac: the settings, a panel and a question over them, the folder window, a restart. So `onDisappear` doesn't come then:
+sheet's window as it opens. Our panels aren't sheets of AppKit any more (quitting with the settings open works); the system's own windows still are. Tried in the virtual Mac: the settings, a panel and a question over them, the folder window, a restart. So `onDisappear` doesn't come then:
 what a panel saves only there is lost by quitting (the model picked in `ModelSheet`). For a restart from ssh: `osascript -e 'tell application "loginwindow" to «event aevtrrst»'`,
 then `screen click "Restart @ Cancel"`; macOS asks first and waits a minute.
+
+## Pages and panels
+
+The user, Dec 28 (hgm-qpb65s): "on the desktop everything looks really crooked: these little windows open, and they look kind of shabby. And there's a Back button in the window, which is just out of place there: to close a window you have
+to press Back". Every task, question and list of tasks was a system sheet there, 580 wide whatever was in it. One arrangement now, for every new screen too:
+
+- **Something one reads or works in is a page**: a task, a project's tasks, a question, a project's questions. It opens beside the list, over the chat, as wide as the chat and with its column (`readable()`); the list stays and can be pressed,
+  and a chat chosen there closes the page. On the iPad the same when the list is beside; on the phone and a narrow iPad the full screen, as before. Opened by `.taskOver($over)` or `TaskOver.show`, which go to `SidePages` where it's on.
+- **Something small, chosen and closed, is a panel**: the settings, the model, a session's, devices, a secret. `.panel` in place of `.sheet`, with `.panelLook` on its content (the detents and the ground, for the phone). On the phone and the iPad it's
+  the system's sheet, unchanged. On the Mac a card in the middle of the app's window: 640 wide or what's asked (580 for a short choice, 860 for a text to read), as high as its content, and scrolling only when the window is lower than that.
+  Its cross, Escape and a click beside it close it; `closes: false` for one with its own Done or Cancel. **No `.sheet` in the app**: it brings the little window back.
+- **A cross closes, an arrow goes back.** A page opened from the list or a notification has a cross; one opened from another page or from the chat, and a screen pushed inside a page, has an arrow, since there's somewhere to go back to.
+  Escape does the same one step at a time: the panel, the pushed screen, the page. No page or panel says "Back" in words.
+
+What it took, easy to break:
+
+- The pages are laid over the whole split view, at the frame of its right part (`WideSplit`), not in that part. In there a page's stack became one with the chat's: no bar over a chat, and Escape closed a page from under the one pushed in it.
+- A pushed screen doesn't get the environment set outside its NavigationStack: a new `navigationDestination` in a page gets `.pushed(aside)` (`private var aside = Beside()`), beside `besideList(...)`. Without it Escape closes the page, not the screen.
+- A screen that can be a page closes itself by `@Leaving private var dismiss`, not `@Environment(\.dismiss)`: that one does nothing beside the list.
+- Escape for pages is one hidden button in `SidePagesView`. The model's panel had a hidden one of its own: once it had closed, Escape was dead on the page under it. A panel without a button for it is closed by the system.
+- The swipe back on the iPad begins at the page's own left edge (`edgeBack`, `.local`), not the window's: the list is there.
+- A page opened from a panel (a task's link in the news) closes the panel first: it would come under it.
+- A panel's content still needs `.environment(store)` given by hand.
+
+To see it: the virtual Mac with a server of `stage-inbox.py $S ru` in it (`docs/vm.md`), a task's page, the settings and the model over it, Escape after each. On the iPad `Inbox`, `TaskBack` (`testAll`, `testProject`).
 
 ## Mac audit, Dec 23 (only point 1 fixed)
 
@@ -67,7 +90,7 @@ Broken (seen in a test copy, unless said otherwise):
 1. (Fixed Dec 24: the session panel and the limits with hgm-vs5vka, "About the project" from the list and from a draft with
    hgm-x4gx69; checked in a test copy, which without the fix went down in both places.) They crashed the Mac app: "No Observable
    object of type AppStore found". A sheet there doesn't get the store from the environment: **the content of every new
-   `.sheet` or `.fullScreenCover` that reads `@Environment(AppStore.self)`, itself or in a view inside, needs `.environment(store)`**.
+   `.panel` or `.fullScreenCover` that reads `@Environment(AppStore.self)`, itself or in a view inside, needs `.environment(store)`**.
    All of them were looked through on Dec 24: the others pass it or don't read it (attach, secret, background, rules, pictures).
 2. No model picker by the box (the session panel's Model row has it): the composer opens (`Composer.expanded`) only with the on-screen keyboard, which never comes on the Mac, and since Dec 24 after dictation.
 3. The field stops at 3 lines, for the same reason.

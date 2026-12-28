@@ -488,10 +488,10 @@ struct ChatListView: View {
             Text(actionError ?? "")
         }
         // The store by hand: a sheet doesn't get it from the environment on the Mac.
-        .sheet(isPresented: $settings) { SettingsSheet().environment(store) }
-        .sheet(isPresented: $usage) { AgentsSheet().environment(store) }
+        .panel(isPresented: $settings) { SettingsSheet().environment(store) }
+        .panel(isPresented: $usage) { AgentsSheet().environment(store) }
         .connectAgain($again, store)
-        .sheet(item: $about) { a in
+        .panel(item: $about) { a in
             ProjectSheet(name: a.name) { route in
                 about = nil
                 if let route { go(route) }
@@ -1423,13 +1423,13 @@ struct DraftChatView: View {
             }
         }
         .connects($signing, store)
-        .sheet(isPresented: $picking) { PickSubscriptionSheet().environment(store) }
-        .sheet(isPresented: $repos) {
+        .panel(isPresented: $picking) { PickSubscriptionSheet().environment(store) }
+        .panel(isPresented: $repos) {
             AroundSheet(sending: sending, error: error) { text, links in
                 start(text, [], [], [], repos: links)
             }
         }
-        .sheet(isPresented: $about) {
+        .panel(isPresented: $about) {
             ProjectSheet(name: name) { route in
                 about = false
                 // Renamed, archived or deleted: back to the list; its chat: in place of the draft.
@@ -1504,12 +1504,15 @@ struct WideSplit: View {
     @Environment(AppStore.self) private var store
     @Binding var route: Route?
     @State private var columns = NavigationSplitViewVisibility.all
+    /// Where the right part is, in the window.
+    @State private var right = CGRect.zero
 
     var body: some View {
         NavigationSplitView(columnVisibility: $columns) {
             // The list appends a route as on the phone; here it replaces the chat beside it.
-            ChatListView(path: Binding(get: { route.map { [$0] } ?? [] }, set: { route = $0.last }),
+            ChatListView(path: Binding(get: { route.map { [$0] } ?? [] }, set: { SidePages.shared.closeAll(); route = $0.last }),
                          selected: { if case .chat(let id) = route { id } else { nil } }())
+                .environment(\.isList, true)
                 .navigationSplitViewColumnWidth(min: 340, ideal: 420, max: 560)
                 .overlay(alignment: .trailing) {
                     Rectangle().fill(Color.white.opacity(0.1)).frame(width: 1).ignoresSafeArea()
@@ -1544,8 +1547,20 @@ struct WideSplit: View {
                 }
                 .besideList()
             }
+            .environment(\.coveredByPage, !SidePages.shared.pages.isEmpty)
+            .background { Color.clear.ignoresSafeArea().onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { right = $0 } }
         }
+        .onAppear { SidePages.shared.appeared() }
+        .onDisappear { SidePages.shared.gone() }
+        .onChange(of: route) { SidePages.shared.closeAll() }
         .navigationSplitViewStyle(.balanced)
+        .overlay {
+            GeometryReader { g in
+                let all = g.frame(in: .global)
+                SidePagesView().frame(width: max(0, all.maxX - right.minX), height: all.height).offset(x: right.minX - all.minX)
+            }
+            .ignoresSafeArea(.keyboard)
+        }
         // The chat hides the bar the split view puts its "show the list" button in, so it
         // draws that button in its own header (ChatView).
         .environment(\.macSidebar, $columns)

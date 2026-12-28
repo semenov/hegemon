@@ -84,7 +84,7 @@ struct AroundCard: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("around.repos")
-        .sheet(isPresented: $shown) { ReposSheet(list: list) }
+        .panel(isPresented: $shown) { ReposSheet(list: list) }
     }
 
     /// What's worth a word before one looks: a repository that isn't here, tasks' work that isn't merged.
@@ -124,7 +124,7 @@ struct AroundCard: View {
         .fixedSize(horizontal: false, vertical: true)
         .padding(16).frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.raised, in: .rect(cornerRadius: 18, style: .continuous))
-        .sheet(isPresented: $about) {
+        .panel(isPresented: $about) {
             AroundSheet(name: project, several: several) { text, _ in
                 about = false
                 say(text)
@@ -164,12 +164,8 @@ private struct ReposSheet: View {
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 22).padding(.top, 28).padding(.bottom, 24)
         }
-        .macCloseButton()
         .background(Theme.surface)
-        .presentationBackground(Theme.surface)
-        .presentationCornerRadius(28)
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
+        .panelLook([.medium, .large])
     }
 
     private func line(_ r: ProjectRepos.Repo) -> String {
@@ -232,12 +228,8 @@ struct AroundSheet: View {
             .padding(.horizontal, 22).padding(.top, 28).padding(.bottom, 24)
         }
         .scrollDismissesKeyboard(.interactively)
-        .macCloseButton()
         .background(Theme.surface)
-        .presentationBackground(Theme.surface)
-        .presentationCornerRadius(28)
-        .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
+        .panelLook()
     }
 
     @ViewBuilder private var field: some View {

@@ -22,7 +22,7 @@ struct EntryPage: View {
     /// Says an error that came once the page was closed.
     let late: (String) -> Bool
     @Environment(AppStore.self) private var store
-    @Environment(\.dismiss) private var dismiss
+    @Leaving private var dismiss
     @State private var whole: AppStore.EntryWhole?
     /// Written here, till the computer has them.
     @State private var mine: [Comment] = []
@@ -78,7 +78,7 @@ struct EntryPage: View {
             }
         }
         .ignoresSafeArea(.keyboard, edges: .bottom)
-        .background(Theme.surface)
+        .pageGround()
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) { CloseBack() }

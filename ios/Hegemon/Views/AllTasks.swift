@@ -39,6 +39,7 @@ struct AllTasksView: View {
     private var held: AutoMode.Hold? { store.chats.lazy.compactMap { $0.auto?.held }.first }
 
     @Environment(\.isBesideList) private var besideList
+    private var aside = Beside()
 
     var body: some View {
         // Not a Group: it gives each branch a search box of its own, and the first letter took the keyboard away.
@@ -59,7 +60,7 @@ struct AllTasksView: View {
         .navigationTitle(tr("Tasks", "Задачи"))
         .navigationBarTitleDisplayMode(.inline)
         .taskOver($over)
-        .navigationDestination(isPresented: $history) { DoneHistory().besideList(besideList) }
+        .navigationDestination(isPresented: $history) { DoneHistory().besideList(besideList).pushed(aside) }
         .overlay {
             if store.allTasks.isEmpty {
                 VStack(spacing: 10) {

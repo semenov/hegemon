@@ -94,7 +94,10 @@ struct TaskList: View {
     /// From the list: the task whose session, shared with others, is open.
     @State private var talk: String?
     @State private var cancelling: Todo?
-    @Environment(\.dismiss) private var dismiss
+    /// Beside the list it has the bar of the other pages there, not a heading and a cross of its own.
+    @Environment(\.leavePage) private var beside
+    private var aside = Beside()
+    @Leaving private var dismiss
     @State private var error: String?
 
     private var busy: Bool { chat.state.busy }
@@ -147,17 +150,20 @@ struct TaskList: View {
         NavigationStack {
             if let task, session {
                 TaskSessionView(chat: chat, id: task, alone: true, covered: onPage) { onPage = true }
-                    .navigationDestination(isPresented: $onPage) { page(task, toSession: { onPage = false }) }
+                    .navigationDestination(isPresented: $onPage) { page(task, toSession: { onPage = false }).pushed(aside) }
             } else if let task {
                 page(task)
             } else {
                 list
-                    .navigationDestination(item: $shown) { page($0) }
+                    .navigationDestination(item: $shown) { page($0).pushed(aside) }
                     .navigationDestination(item: $talk) { id in
                         TaskSessionView(chat: chat, id: id, covered: onPage) { onPage = true }
-                            .navigationDestination(isPresented: $onPage) { page(id, toSession: { onPage = false }) }
+                            .navigationDestination(isPresented: $onPage) { page(id, toSession: { onPage = false }).pushed(aside) }
+                            .pushed(aside)
                     }
-                    .toolbar(.hidden, for: .navigationBar)
+                    .navigationTitle(tr("Tasks", "Задачи"))
+                    .navigationBarTitleDisplayMode(.inline)
+                    .modifier(ListBarBeside(on: beside != nil))
             }
         }
         .alert(tr("Couldn't do that", "Не получилось"), isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
@@ -179,10 +185,9 @@ struct TaskList: View {
     private var list: some View {
         List {
             VStack(alignment: .leading, spacing: 6) {
-                HStack {
+                if beside == nil { HStack {
                     Text(tr("Tasks", "Задачи")).font(.ui(22, .semibold)).foregroundStyle(Theme.text)
                     Spacer()
-                    #if !targetEnvironment(macCatalyst)
                     Button { dismiss() } label: {
                         Image(systemName: "xmark").font(.ui(15, .semibold)).foregroundStyle(Theme.text)
                             .frame(width: 38, height: 38).background(Theme.raised, in: Circle())
@@ -190,8 +195,7 @@ struct TaskList: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel(tr("Close", "Закрыть"))
                     .accessibilityIdentifier("tasks.close")
-                    #endif
-                }
+                } }
                 if chat.todos.contains(where: { canStart($0) && ($0.auto == false || auto?.on != true) }) {
                     Text(tr("To start one yourself, swipe it right.", "Чтобы запустить самому, смахните вправо."))
                         .font(.ui(14)).foregroundStyle(Theme.muted)
@@ -236,10 +240,9 @@ struct TaskList: View {
         .animation(.snappy, value: chat.doneTodos)
         .cancelsTask($cancelling) { t, why in run { await chat.cancelTodo(t.id, why) } }
         .scrollContentBackground(.hidden)
-        .macCloseButton()
-        .padding(.top, 14)
+        .padding(.top, beside == nil ? 14 : 0)
         .ignoresSafeArea(.keyboard, edges: .bottom) // a page's keyboard, over it
-        .background(Theme.surface)
+        .pageGround()
         .overlay {
             if chat.todos.isEmpty && chat.doneTodos.isEmpty {
                 if chat.loaded { empty } else { ProgressView().tint(Theme.muted) }
@@ -368,7 +371,7 @@ private struct AutoSwitch: View {
 
 private extension View {
     func plainRow() -> some View {
-        listRowBackground(Color.clear)
+        frame(maxWidth: .infinity, alignment: .leading).readable().listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
             .listRowInsets(EdgeInsets(top: 5, leading: 18, bottom: 5, trailing: 18))
     }
@@ -389,10 +392,11 @@ private struct TaskDetails: View {
     let toList: (() -> Void)?
     let start: () -> Void
     let run: (@escaping () async -> String?) -> Void
-    @Environment(\.dismiss) private var dismiss
+    @Leaving private var dismiss
     @State private var inSession = false
     /// The project's tasks, over the page.
     @State private var projectTasks: TaskOver?
+    private var aside = Beside()
     /// Files are on their way: the page stays till they're there.
     @State private var sending = false
     /// The panel of who does it.
@@ -469,6 +473,8 @@ private struct TaskDetails: View {
                 .padding(.horizontal, 22)
                 .padding(.top, 12)
                 .padding(.bottom, 20)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .readable()
             } else {
                 // Opened over the list, its chat is still on the way: the card's head meanwhile.
                 VStack(alignment: .leading, spacing: 18) {
@@ -483,6 +489,7 @@ private struct TaskDetails: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 22)
                 .padding(.top, 12)
+                .readable()
             }
         }
         .task(id: chat.loaded) { await find() }
@@ -524,14 +531,14 @@ private struct TaskDetails: View {
             }
         }
         .ignoresSafeArea(.keyboard, edges: .bottom) // the box follows the keyboard itself
-        .background(Theme.surface)
+        .pageGround()
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { bar }
         .edgeBack(alone)
         .taskLinks(chat, current: id)
         .taskOver($projectTasks)
         .cancelsTask($cancelling) { t, why in hideKeyboard(); run { await chat.cancelTodo(t.id, why) } }
-        .navigationDestination(isPresented: $inSession) { TaskSessionView(chat: chat, id: id) { inSession = false } }
+        .navigationDestination(isPresented: $inSession) { TaskSessionView(chat: chat, id: id) { inSession = false }.pushed(aside) }
         .onChange(of: todo == nil) { _, gone in if gone { dismiss() } }
     }
 
@@ -718,7 +725,7 @@ private struct TaskDetails: View {
         }
         .buttonStyle(.plain)
         .connects($connecting, chat.store)
-        .sheet(isPresented: $choosing) {
+        .panel(isPresented: $choosing, width: 580, closes: false) {
             ModelSheet(store: store, now: byChat && t.chosen != true ? nil : pick, asChat: byChat ? chat.meta.engine.name + " · " + store.models.named(chat.pick) : nil, startsAt: t.engine) { p in
                 run { await chat.setTodoModel(id, p.map { $0.model.isEmpty ? "default" : $0.model } ?? "chat", p?.effort ?? "") }
             }
@@ -1019,27 +1026,50 @@ private struct TaskDetails: View {
 
 private struct Seen: Equatable { let count: Int, last: Double?, online: Bool }
 
-/// Back on a screen with nothing under it: closes it.
+/// Back on a screen with nothing under it: closes it. Beside the list a page that nothing there led to has a cross instead, and
+/// the button that brings the hidden list back, as the chat's header has.
 struct CloseBack: View {
-    @Environment(\.dismiss) private var dismiss
+    /// A list's, not a task's own: UI tests tell them apart.
+    var list = false
+    @Environment(\.leavePage) private var page
+    @Environment(\.macSidebar) private var sidebar
+    @Leaving private var dismiss
 
     var body: some View {
-        Button { Haptics.tap(); hideKeyboard(); dismiss() } label: {
-            Image(systemName: "chevron.backward").font(.ui(16, .semibold)).foregroundStyle(Theme.text)
+        let cross = page?.first == true
+        HStack(spacing: 14) {
+            if page != nil, let sidebar, sidebar.wrappedValue == .detailOnly {
+                Button { withAnimation { sidebar.wrappedValue = .all } } label: {
+                    Image(systemName: "sidebar.left").font(.ui(16, .medium)).foregroundStyle(Theme.text)
+                }
+                .keyboardShortcut("s", modifiers: [.command, .control])
+                .accessibilityLabel(tr("Show the chat list", "Показать список чатов"))
+            }
+            Button { Haptics.tap(); hideKeyboard(); if let page { page.back() } else { dismiss() } } label: {
+                Image(systemName: cross ? "xmark" : "chevron.backward").font(.ui(cross ? 15 : 16, .semibold)).foregroundStyle(Theme.text)
+            }
+            .keyboardShortcut(page == nil ? .cancelAction : nil) // beside the list: SidePagesView
+            .accessibilityLabel(cross ? tr("Close", "Закрыть") : tr("Back", "Назад"))
+            .accessibilityIdentifier(list ? "tasks.close" : "task.back")
         }
-        .keyboardShortcut(.cancelAction)
-        .accessibilityLabel(tr("Back", "Назад"))
-        .accessibilityIdentifier("task.back")
     }
 }
 
-/// The system's swipe back from the left edge, which a screen with nothing under it doesn't get.
+/// The list's bar beside the chats; over the whole screen it has a heading of its own.
+private struct ListBarBeside: ViewModifier {
+    let on: Bool
+    func body(content: Content) -> some View {
+        if on { content.toolbar { ToolbarItem(placement: .topBarLeading) { CloseBack(list: true) } } } else { content.toolbar(.hidden, for: .navigationBar) }
+    }
+}
+
+/// The system's swipe back from the left edge, which a screen with nothing under it doesn't get. Its own edge: beside the list that isn't the window's.
 private struct EdgeBack: ViewModifier {
     let on: Bool
-    @Environment(\.dismiss) private var dismiss
+    @Leaving private var dismiss
 
     func body(content: Content) -> some View {
-        content.simultaneousGesture(DragGesture(minimumDistance: 15, coordinateSpace: .global).onEnded { g in
+        content.simultaneousGesture(DragGesture(minimumDistance: 15, coordinateSpace: .local).onEnded { g in
             if g.startLocation.x < 30, g.translation.width > 70, g.translation.width > abs(g.translation.height) * 1.5 { dismiss() }
         }, isEnabled: on)
     }
@@ -1047,13 +1077,4 @@ private struct EdgeBack: ViewModifier {
 
 extension View {
     func edgeBack(_ on: Bool) -> some View { modifier(EdgeBack(on: on)) }
-
-    /// The tasks: full screen on the phone, a sheet on the Mac (its window is the screen there).
-    @ViewBuilder func taskScreen<T: Identifiable, C: View>(item: Binding<T?>, @ViewBuilder content: @escaping (T) -> C) -> some View {
-        #if targetEnvironment(macCatalyst)
-        sheet(item: item, content: content)
-        #else
-        fullScreenCover(item: item, content: content)
-        #endif
-    }
 }

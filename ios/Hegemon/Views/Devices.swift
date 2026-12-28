@@ -68,11 +68,7 @@ private struct Panel<Content: View>: View {
             .padding(.bottom, 24)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .macCloseButton()
-        .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
-        .presentationBackground(Theme.surface)
-        .presentationCornerRadius(28)
+        .panelLook()
     }
 }
 
@@ -109,7 +105,7 @@ struct DevicesSheet: View {
                 }
                 .buttonStyle(AmberButton())
                 .accessibilityIdentifier("devices.add")
-                .sheet(isPresented: $adding, onDismiss: { Task { await load() } }) {
+                .panel(isPresented: $adding, onDismiss: { Task { await load() } }) {
                     AddDeviceSheet(known: Set(list.devices.map(\.id))).environment(store)
                 }
             } else if let error {

@@ -281,23 +281,20 @@ struct AgentRing: View {
 struct AgentsSheet: View {
     var body: some View {
         ScrollView {
-            AgentsList()
+            AgentsList(inPanel: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 22)
                 .padding(.top, 28)
                 .padding(.bottom, 24)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .macCloseButton()
-        .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
-        .presentationBackground(Theme.surface)
-        .presentationCornerRadius(28)
+        .panelLook()
     }
 }
 
 /// What's there and what to do where something is missing; asked again whenever the app comes back to the front.
 struct AgentsList: View {
+    var inPanel = false
     @Environment(AppStore.self) private var store
     @Environment(\.scenePhase) private var phase
     @State private var asking = false
@@ -322,6 +319,7 @@ struct AgentsList: View {
                     .accessibilityIdentifier("agents.check")
                 }
             }
+            .padding(.trailing, inPanel && ProcessInfo.processInfo.isMacCatalystApp ? 40 : 0) // the cross
             Text(here.isEmpty ? trc("They do the work on your Mac. One is enough to begin.", "Они работают на вашем Маке. Для начала хватит одного.")
                  : tr("They do the work on \(store.mac?.name ?? "your Mac").", "Они работают на \(store.mac?.name ?? "вашем Маке")."))
                 .font(.ui(14)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)

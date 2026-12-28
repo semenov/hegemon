@@ -50,12 +50,9 @@ struct OfflineNote: View {
 extension View {
     /// The panel to connect a removed device again, by a new code.
     func connectAgain(_ open: Binding<Bool>, _ store: AppStore) -> some View {
-        sheet(isPresented: open) {
+        panel(isPresented: open, height: 700) {
             PairView(again: store.mac)
-                .macCloseButton(over: Theme.ground)
-                .presentationDragIndicator(.visible)
-                .presentationBackground(Theme.ground)
-                .presentationCornerRadius(28)
+                .panelLook(ground: Theme.ground)
                 .environment(store)
         }
         // Connected in another way meanwhile: the code's link opened from the camera.

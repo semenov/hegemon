@@ -178,7 +178,7 @@ How well a model follows our rules: `TestPlay` with `TOWER_PLAY=<script>` (`docs
 UI tests of tasks with real Claude want a git project whose queue isn't held: `Tasks/testWorkInChat`, `AutoModeTests/testAuto` (nothing
 waiting in its list). `Tasks/testTasks` holds the queue itself. To put the keyboard away drag, don't tap: a tap opens a card, even one a little beside it.
 
-`TaskBack/testPush` asks the shell for pushes: it writes `back-push-<step>` into `TOWER_SHOTS`; answer each with `xcrun simctl push` titled
+`TaskBack/testToday` and `testAnswer` look for a task's line in Today, which since the inbox shows only with a server without one: they fail now, on every device (seen Dec 28). `TaskBack/testPush` asks the shell for pushes: it writes `back-push-<step>` into `TOWER_SHOTS`; answer each with `xcrun simctl push` titled
 "Push <step>.", with `"chat"`, and `"task"` for the `task-*` steps (`T-m2xf7c` for `task-home` and `task-list`, `T-uuzmj6` for the rest). `stage-task-page.py` renames
 hgm-r4wq8n, and `TaskLinks` wants its first title (Напоминания на часах): put it back after. The iPad's simulator runs these too, at once with the phone's.
 

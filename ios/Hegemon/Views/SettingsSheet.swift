@@ -50,11 +50,7 @@ struct SettingsSheet: View {
             .padding(.bottom, 24)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .macCloseButton()
-        .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
-        .presentationBackground(Theme.surface)
-        .presentationCornerRadius(28)
+        .panelLook()
         .connectAgain($again, store)
         .alert(tr("Couldn't save it", "Не удалось сохранить"), isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
             Button("OK") {}
@@ -133,7 +129,7 @@ struct SettingsSheet: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .sheet(isPresented: $choosing) {
+            .panel(isPresented: $choosing, width: 580, closes: false) {
                 ModelSheet(store: store, now: pick) { p in
                     if let p { Task { if let e = await store.setStart(p) { error = e } } }
                 }
@@ -192,13 +188,13 @@ struct SettingsSheet: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("settings.agents")
-            .sheet(isPresented: $agents) { AgentsSheet().environment(store) }
+            .panel(isPresented: $agents) { AgentsSheet().environment(store) }
             divider
             opens(tr("Devices", "Устройства"), tied.map { "\($0.devices.count)" } ?? "", id: "devices") { devices = true }
-                .sheet(isPresented: $devices, onDismiss: look) { DevicesSheet().environment(store) }
+                .panel(isPresented: $devices, onDismiss: look) { DevicesSheet().environment(store) }
             divider
             opens(tr("Email", "Почта"), tied.map { $0.account.mail ?? tr("Not signed in", "Не введена") } ?? "", id: "account") { account = true }
-                .sheet(isPresented: $account, onDismiss: look) { AccountSheet().environment(store) }
+                .panel(isPresented: $account, onDismiss: look) { AccountSheet().environment(store) }
             divider
             Button { confirmForget = true } label: {
                 Text(trc("Forget this Mac", "Забыть этот Мак")).font(.ui(15.5, .semibold)).foregroundStyle(Theme.red)
