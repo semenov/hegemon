@@ -164,6 +164,8 @@ struct TaskSessionView: View {
     @State private var talk: ChatModel?
     @State private var room: String?
     @State private var position = ScrollPosition(edge: .bottom)
+    @State private var end = ChatEnd()
+    private var led: Bool { end.moving || talk?.writing == true || talk?.state.works == true }
     @State private var follow = true
     @State private var window = ChatView.page
     /// What's read above stays in place, as in the chat (`ChatView`): the first item laid out meanwhile, the offset and height
@@ -180,6 +182,7 @@ struct TaskSessionView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
+                NoScrollToTop(end: end, taps: true).frame(width: 0, height: 0)
                 if let talk, talk.loaded { items(talk) } else if talk?.partError == nil {
                     ProgressView().tint(Theme.muted).frame(maxWidth: .infinity).padding(.top, 60)
                 }
@@ -205,9 +208,10 @@ struct TaskSessionView: View {
         .simultaneousGesture(TapGesture().onEnded { hideKeyboard() })
         .scrollPosition($position)
         .defaultScrollAnchor(.bottom)
+        .defaultScrollAnchor(follow && led ? .top : .bottom, for: .sizeChanges)
         .scrollDismissesKeyboard(.immediately)
         .onScrollPhaseChange { old, new, context in
-            if new == .interacting { follow = false }
+            if new == .interacting { follow = false; end.stop() }
             if new == .idle, old == .interacting || old == .decelerating {
                 let end = context.geometry.visibleRect.maxY >= context.geometry.contentSize.height - 100
                 // Back at the end, what came meanwhile lets go of as much at the top.
@@ -228,11 +232,11 @@ struct TaskSessionView: View {
                 return
             }
             guard follow, talk?.loaded == true, new > old else { return }
-            withAnimation(.spring(response: 0.7, dampingFraction: 1)) { position.scrollTo(edge: .bottom) }
+            end.go()
         }
         .onChange(of: follow) { holdTop() }
         .onChange(of: window) { holdTop() }
-        .staysAbove(follow && talk?.loaded == true, $position)
+        .staysAbove(follow && talk?.loaded == true, $position, led: led ? end : nil)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             // One place to write to the agent, the task's page, where its answers are too (the user, Dec 25).
             if let t = todo, t.status != .cancelled { writeButton }

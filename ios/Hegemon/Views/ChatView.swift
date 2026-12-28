@@ -8,6 +8,9 @@ struct ChatView: View {
     /// when you come back to the bottom, tap the arrow or send.
     @State private var follow = true
     @State private var position = ScrollPosition(edge: .bottom)
+    /// Takes the chat along as an answer grows (ChatScroll.swift).
+    @State private var end = ChatEnd()
+    private var led: Bool { end.moving || chat.writing || chat.state.works }
     /// The open session panel, and which part (the phone's name and ring open different ones;
     /// as a separate state the sheet read a stale part on the first tap, the user saw it).
     @State var panel: SessionSheet.Part?
@@ -146,7 +149,7 @@ struct ChatView: View {
         #endif
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                NoScrollToTop().frame(width: 0, height: 0)
+                NoScrollToTop(end: end).frame(width: 0, height: 0)
                 let all = chat.visible
                 // After a compact Claude works from its summary, after Start fresh from nothing:
                 // the chat starts there, what came before is one row until it's asked for (the
@@ -253,7 +256,7 @@ struct ChatView: View {
         .simultaneousGesture(TapGesture().onEnded { hideKeyboard() })
         .scrollPosition($position)
         .defaultScrollAnchor(.bottom)
-        .modifier(KeepsPlace(chat: chat, follow: follow, settle: settle) { (more, fresh) = (false, false) })
+        .modifier(KeepsPlace(chat: chat, follow: follow, led: led, settle: settle) { (more, fresh) = (false, false) })
         .scrollDismissesKeyboard(.immediately)
         .onScrollGeometryChange(for: Bool.self) { g in
             g.visibleRect.maxY >= g.contentSize.height - 100
@@ -266,7 +269,7 @@ struct ChatView: View {
             if new == .idle { Frames.shared.stop() } else { Frames.shared.start() }
             #endif
             // Only your own scrolling decides; the app's animated scrolls don't count.
-            if new == .interacting { follow = false }
+            if new == .interacting { follow = false; end.stop() }
             if new == .idle && (old == .interacting || old == .decelerating) {
                 // Back at the end: what came meanwhile lets go of as much at the top, what's on screen stays.
                 if atBottom, let top {
@@ -292,14 +295,13 @@ struct ChatView: View {
                 return
             }
             guard follow, chat.hold == nil, chat.loaded, new > old else { return }
-            // A spring picks up from the current motion, so line after line reads as one glide.
-            withAnimation(.spring(response: 0.7, dampingFraction: 1)) { position.scrollTo(edge: .bottom) }
+            end.go()
         }
         .onChange(of: follow) { holdTop() }
         // A chat that didn't fill the screen has its room above now: its rows are where they were at the scroll's very top.
         .onChange(of: chat.pad.lead) { was, now in if now > was { jump(to: 0) } }
         .onChange(of: window) { holdTop() }
-        .staysAbove(follow && chat.loaded && chat.hold == nil, $position)
+        .staysAbove(follow && chat.loaded && chat.hold == nil, $position, led: led ? end : nil)
         #if DEBUG
         .task(id: chat.loaded) {
             // -demoTasks "<text>|<text>": adds these, once a launch (UI tests; in the app only Claude adds them).

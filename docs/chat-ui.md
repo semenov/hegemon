@@ -5,7 +5,7 @@
 `ChatView.swift` was 2790 lines until Dec 24; it was split so that tasks going side by side seldom meet in one file.
 Put new things in the file of their topic, not back into ChatView or Composer. In `ios/Hegemon/Views`:
 
-- `ChatView`: the conversation's layout and its scrolling, the screen's sheets and alerts. `ChatScroll`: `staysAbove`, `ScrollGeo`, `KeepsPlace`, `DownArrow`, `NoScrollToTop`. `Model/ChatHold`: how the place is kept while the agent works by itself.
+- `ChatView`: the conversation's layout and its scrolling, the screen's sheets and alerts. `ChatScroll`: `staysAbove`, `ScrollGeo`, `KeepsPlace`, `ChatEnd` (goes along with an answer), `DownArrow`, `NoScrollToTop`. `Written`: an answer written on at its end. `Model/ChatHold`: how the place is kept while the agent works by itself.
 - `ChatBar`: the name's capsule, the ring's button, the session panel's actions (an extension of `ChatView`).
 - `ChatRows`: `ItemRow` and the rows: your bubble, thinking, notices, the answer's footer, the working line, times. `SessionBreaks`:
   a new session, a compact, the earlier history. `AskCard`: questions and permissions. Tool cards: `ToolViews`; answers' text: `Markdown`.
@@ -314,3 +314,19 @@ Checked by `tools/quiet-check.py` (`docs/testing.md`).
   doesn't cut (Dec 24) this chat always has all 120. `RichText` also keeps the sizes it measured, by width. A new stack of rows: put them in `ColumnRow`.
 - The chat lays out its last 120 items, so each new one took the oldest away. While you read above, all moved up by its height: `top` holds the first one
   until you're back at the end (`ChatView.holdTop`), and then what's on screen is kept in place (`keep`). `ScrollStays`.
+
+## Going along with a long answer
+
+hgm-ktk8y3, the user, Dec 28: "when an answer is very long, doesn't fit one screen and begins to scroll by new lines, it's as if it lags, it isn't smooth, it's jerky". Two causes, both measured (`tools/follow-check.py`, `docs/testing.md`):
+
+- **Each frame did the whole answer anew**: parsed, built, set into the text view, measured, laid out, drawn; 14 to 17 ms a frame in the middle of a 4500-character answer, 20 to 30 at its end, 35 in a chat of 120 rows, where a phone has 8.
+  And each portion from the computer (25 a second) redrew the whole chat, since the chat looks at every row's `item`. Now:
+  - `Written` (in each `MarkdownView`) parses only what's after the last empty line outside a code block, and joins the parts of prose that no longer change; `UITextView.show` replaces only the text's end. `CodeText.write` does the same by lines, and colors
+    the block as a whole once it's closed (HTML and CSS always whole). `-demoAnswer check` compares each letter's step with the whole made at once: run it after a change in `MD.parse`, `Prose` or `Syntax`.
+  - `UITextView.sizeThatFits` changes the container's size, and that throws away the layout of the whole text. Prose is measured by `laidOut`, its container follows no view (`widthTracksTextView`, `heightTracksTextView` off).
+  - `ItemBox.append` adds words without telling who looks at `item`. A view that shows the text of an item that may still be written reads `box.text` or `visibleText`, not `box.item.text`.
+  - `RichText` compares with what it was given, not with the view's `attributedText`: UIKit puts in other fonts for characters ours lack, and such a text was set again each time.
+  - Letters appear 60 times a second, not 120: the frames between are the scroll's.
+- **SwiftUI's animated scroll got stuck**: after the keyboard had come or gone, or when the answer began as the chat opened, `withAnimation { position.scrollTo(edge: .bottom) }` stayed "animating" and moved nothing, and the anchor for changes of size put each
+  new line in place with a jump of 28 pt. As the keyboard went down the chat overshot by 180 pt. Now `ChatEnd` moves the scroll view itself, a critically damped spring (0.7 s, as before) on the display's clock. While it leads (`led`: the agent works, words
+  still come out, or it still moves) the anchor for changes of size is the top, else SwiftUI jumps to the end first; and the field's height moves the chat by as much (`lift`). A finger on the chat stops it.

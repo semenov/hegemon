@@ -167,9 +167,9 @@ shows connected Macs, phones and stored files.
   them and a sheet to /tmp/icons), after rejecting as cheap or "way off": glossy glass columns, a
   1970s sci-fi poster (noise on the home screen), a white bubble with a crown. Show options side
   by side with a home-screen-size row, and let the user pick, rather than iterating on one guess.
-- Streaming should feel smooth: text is revealed on a CADisplayLink (`FrameTicker`, 120 Hz,
+- Streaming should feel smooth: text is revealed on a CADisplayLink (`FrameTicker`, 60 times a second, the scroll at 120 Hz,
   `CADisableMinimumFrameDurationOnPhone`) by time, with a fading newest edge (`ItemBox.fade`,
-  `Prose.applyFade`); the chat follows growth with a spring and stops following while the user
+  `Prose.applyFade`); the chat follows growth with a spring of its own (`ChatEnd`; `docs/chat-ui.md`, Going along with a long answer) and stops following while the user
   reads above.
 
 ## Ideas not done yet

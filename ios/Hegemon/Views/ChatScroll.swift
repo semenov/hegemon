@@ -34,11 +34,13 @@ extension View {
     /// The end of the conversation stays above the composer as it grows. The scroll holds its bottom by
     /// itself once there's something to scroll; a conversation that fitted the screen it leaves
     /// under the box.
-    func staysAbove(_ follow: Bool, _ position: Binding<ScrollPosition>) -> some View {
+    /// `led`: by `ChatEnd`, which then does it, when the box shrinks too.
+    func staysAbove(_ follow: Bool, _ position: Binding<ScrollPosition>, led: ChatEnd? = nil) -> some View {
         onScrollGeometryChange(for: CGPoint.self) { g in
             // The box's height, and how much of the end is under it (`visibleRect` reaches under it too).
             CGPoint(x: g.contentInsets.bottom, y: g.contentSize.height - g.visibleRect.maxY + g.contentInsets.bottom)
         } action: { old, new in
+            if follow, let led { if new.x != old.x { led.lift(new.x - old.x) }; return }
             guard follow, new.x > old.x, new.y > 2 else { return }
             // At once: the box is what's moving, frame by frame; from here the scroll holds on by itself.
             var t = Transaction()
@@ -48,19 +50,91 @@ extension View {
     }
 }
 
+/// Takes the chat to its end as it grows: a spring that picks up from the current motion, so line after line reads as one glide.
+/// It moves the scroll view itself, on the display's clock. SwiftUI's own (`withAnimation { position.scrollTo(edge: .bottom) }`) now and then
+/// got stuck when it began while the chat was opening: it stayed "animating", and each line then came with a jump of its height (hgm-ktk8y3).
+/// While this one leads, the anchor for changes of size has to be the top (`leads`), or SwiftUI puts the chat at its end at once.
+@MainActor @Observable
+final class ChatEnd {
+    @ObservationIgnored fileprivate(set) weak var view: UIScrollView?
+    private(set) var moving = false
+    @ObservationIgnored private var ticker: FrameTicker?
+    @ObservationIgnored private var x = 0.0
+    @ObservationIgnored private var speed = 0.0
+    private static let pull = 2 * Double.pi / 0.7
+
+    private func end(_ v: UIScrollView) -> Double {
+        max(-v.adjustedContentInset.top, v.contentSize.height + v.adjustedContentInset.bottom - v.bounds.height)
+    }
+
+    func go() {
+        guard ticker == nil, let view else { return }
+        (x, speed, moving) = (view.contentOffset.y, 0, true)
+        #if DEBUG
+        Frames.shared.start()
+        #endif
+        ticker = FrameTicker { [weak self] dt in self?.step(dt) ?? false }
+    }
+
+    /// The finger has it now, or something else takes the chat elsewhere.
+    func stop() {
+        guard ticker != nil else { return }
+        ticker?.stop()
+        done()
+    }
+
+    private func done() {
+        ticker = nil
+        moving = false
+        #if DEBUG
+        Frames.shared.stop("following")
+        #endif
+    }
+
+    /// The field or the keyboard under the chat has grown by `d`: the chat goes along, at once.
+    func lift(_ d: CGFloat) {
+        guard let v = view, !v.isTracking else { return }
+        x = min(v.contentOffset.y + d, end(v))
+        v.contentOffset.y = x
+        go()
+    }
+
+    private func step(_ dt: Double) -> Bool {
+        guard let v = view, !v.isTracking, !v.isDecelerating else { done(); return false }
+        if abs(v.contentOffset.y - x) > 1 { x = v.contentOffset.y } // moved by something else meanwhile
+        let end = end(v), off = x - end
+        // A critically damped spring, exact for any length of a frame. Never past the end: it may come nearer, when something goes away.
+        let j = speed + Self.pull * off, e = exp(-Self.pull * dt)
+        x = min(end, end + (off + j * dt) * e)
+        speed = off >= 0 ? 0 : (speed - Self.pull * j * dt) * e
+        if end - x < 0.3, abs(speed) < 3 { x = end }
+        if v.contentOffset.y != x { v.contentOffset.y = x }
+        if x == end { done(); return false }
+        return true
+    }
+}
+
 /// Turns off the status bar tap that scrolls the chat to its first message (the user: never
 /// wanted, and touched by accident). SwiftUI has no modifier for it: this finds the UIScrollView
 /// it sits in.
 struct NoScrollToTop: UIViewRepresentable {
-    func makeUIView(context: Context) -> Probe { Probe() }
+    /// Gets the scroll view too.
+    var end: ChatEnd?
+    /// Only gives it to `end`: the tap scrolls as everywhere.
+    var taps = false
+    func makeUIView(context: Context) -> Probe { let p = Probe(); (p.end, p.taps) = (end, taps); return p }
     func updateUIView(_ view: Probe, context: Context) {}
 
     final class Probe: UIView {
+        weak var end: ChatEnd?
+        var taps = false
         override func didMoveToWindow() {
             super.didMoveToWindow()
             var v = superview
             while let s = v, !(s is UIScrollView) { v = s.superview }
-            (v as? UIScrollView)?.scrollsToTop = false
+            guard let v = v as? UIScrollView else { return }
+            if !taps { v.scrollsToTop = false }
+            end?.view = v
         }
     }
 }
@@ -86,6 +160,8 @@ struct ColumnRow: Layout {
 struct KeepsPlace: ViewModifier {
     let chat: ChatModel
     let follow: Bool
+    /// The chat is taken to its end by `ChatEnd`.
+    let led: Bool
     let settle: () async -> Void
     /// The end is on the screen.
     let atEnd: () -> Void
@@ -93,7 +169,7 @@ struct KeepsPlace: ViewModifier {
     func body(content: Content) -> some View {
         content
             // Not nil: that is the chat's own anchor again, and it went along with what came.
-            .defaultScrollAnchor(follow && chat.hold == nil ? .bottom : .top, for: .sizeChanges)
+            .defaultScrollAnchor(follow && chat.hold == nil && !led ? .bottom : .top, for: .sizeChanges)
             .task(id: chat.hold?.n) { await settle() }
             .onScrollGeometryChange(for: Bool.self) { g in
                 g.visibleRect.maxY - g.contentInsets.bottom >= g.contentSize.height - 4

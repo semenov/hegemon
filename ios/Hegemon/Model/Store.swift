@@ -914,20 +914,33 @@ enum Haptics {
 @MainActor @Observable
 final class ItemBox: Identifiable {
     let id: String
-    var item: Item
+    @ObservationIgnored private var kept: Item
+    /// Words added to its text (`append`) aren't a change of the item for who looks at it: the whole chat does, at each of its rows' kinds and
+    /// states, and it was all drawn again at every portion of an answer. Who shows the text reads `text` or `visibleText`.
+    var item: Item {
+        get { access(keyPath: \.item); return kept }
+        set { withMutation(keyPath: \.item) { kept = newValue } }
+    }
     var shown: Int
     var count: Int
+    var text: String? { _ = count; return item.text }
 
     init(_ item: Item, revealed: Bool) {
         id = item.id
-        self.item = item
+        kept = item
         let n = item.text?.count ?? 0
         count = n
         shown = revealed ? n : 0
     }
 
+    func append(_ s: String) {
+        // Its first words are one: a thought without any has no row.
+        if (kept.text ?? "").isEmpty { item.text = s } else { kept.text! += s }
+        count += s.count
+    }
+
     var visibleText: String {
-        guard let t = item.text else { return "" }
+        guard let t = text else { return "" }
         return shown >= count ? t : Self.wholeLink(t, upTo: shown)
     }
 
@@ -972,6 +985,8 @@ final class ChatModel: Identifiable {
     @ObservationIgnored var holds = 0
     @ObservationIgnored var led = false
     var revealing: Bool { ticker != nil }
+    /// The same for a view, which hears when it changes.
+    private(set) var writing = false
     var state = ChatState()
     var seq = 0
     var loaded = false
@@ -1280,8 +1295,7 @@ final class ChatModel: Identifiable {
                 if ev.field == "input_raw" {
                     b.item.inputRaw = (b.item.inputRaw ?? "") + s
                 } else {
-                    b.item.text = (b.item.text ?? "") + s
-                    b.count += s.count
+                    b.append(s)
                     startRevealing()
                 }
             case "del":
@@ -1393,12 +1407,18 @@ final class ChatModel: Identifiable {
         for (i, b) in boxes.enumerated() { index[b.id] = i }
     }
 
-    /// Reveals streamed text on the display's own clock (up to 120 Hz), by time rather than by
-    /// frame: about 90 characters a second at rest, faster the further it falls behind.
+    /// Reveals streamed text on the display's own clock, by time rather than by frame, 60 times a second: at 120 the letters
+    /// look the same, and the frames between are left to the scroll, which has to keep all of them (`ChatEnd`): about 90 characters a second at rest, faster the further it falls behind.
     private func startRevealing() {
         guard ticker == nil else { return }
-        ticker = FrameTicker { [weak self] dt in
+        writing = true
+        var waited = 0.0
+        ticker = FrameTicker { [weak self] passed in
             guard let self else { return false }
+            waited += passed
+            guard waited > 1.0 / 75 else { return true }
+            let dt = waited
+            waited = 0
             var any = false
             for b in self.boxes where b.revealing || b.fade > 0.5 {
                 if b.revealing {
@@ -1415,7 +1435,7 @@ final class ChatModel: Identifiable {
                 b.fade = b.fade > 0.5 ? b.fade * exp(-dt / 0.15) : 0
                 any = true
             }
-            if any { self.tick += 1 } else { self.ticker = nil }
+            if any { self.tick += 1 } else { (self.ticker, self.writing) = (nil, false) }
             return any
         }
     }
@@ -1720,6 +1740,8 @@ final class FrameTicker: NSObject {
         l.add(to: .main, forMode: .common)
         link = l
     }
+
+    func stop() { link?.invalidate(); link = nil }
 
     @objc private func frame(_ l: CADisplayLink) {
         let dt = last == 0 ? l.targetTimestamp - l.timestamp : l.timestamp - last

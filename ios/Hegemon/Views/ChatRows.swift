@@ -265,7 +265,7 @@ struct ThinkingRow: View {
     var body: some View {
         let streaming = run.last?.item.state == "streaming"
         // A quiet line, not an answer: the marks of code and bold only get in the way.
-        let text = joined { streaming ? $0.visibleText : $0.item.text ?? "" }
+        let text = joined { streaming ? $0.visibleText : $0.text ?? "" }
             .replacingOccurrences(of: "`", with: "").replacingOccurrences(of: "**", with: "")
         if text.isEmpty {
             if !streaming {

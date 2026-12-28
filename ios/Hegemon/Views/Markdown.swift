@@ -240,19 +240,20 @@ struct MarkdownView: View {
     /// Prose blocks in a row share one text view, so a selection can run across paragraphs and
     /// lists; code and tables sit between them as their own views.
     private enum Segment { case prose([MD.Block]), other(MD.Block) }
+    /// While the text is written on, what's done of it stays done (Written.swift).
+    @State private var written = Written()
 
     var body: some View {
         #if DEBUG
         let _ = Frames.note("prose")
         #endif
-        let segs = Self.segments(blocks ?? MD.parse(text, softBreaks: softBreaks))
+        let segs = Self.segments(blocks ?? written.parse(text, softBreaks: softBreaks))
         VStack(alignment: .leading, spacing: 12) {
             ForEach(Array(segs.enumerated()), id: \.offset) { i, seg in
                 let last = i == segs.count - 1
                 switch seg {
                 case .prose(let blocks):
-                    RichText(attributed: Prose.build(blocks, fade: last ? fade : 0,
-                                                     base: quoted ? Prose.text.withAlphaComponent(0.8) : Prose.text), hugs: hugs)
+                    RichText(written.prose(i, blocks, fade: last ? fade : 0, base: quoted ? Prose.dimmed : Prose.text), hugs: hugs)
                 case .other(let b):
                     other(b, last: last)
                 }
@@ -302,62 +303,81 @@ struct MarkdownView: View {
 enum Prose {
     static let body = Fonts.ui(17)
     static let text = UIColor(Theme.text)
+    static let dimmed = text.withAlphaComponent(0.8)
     static let muted = UIColor(Theme.muted)
     static let amber = UIColor(Theme.accent)
     static let link = UIColor(Theme.link)
 
-    static func build(_ blocks: [MD.Block], fade: Double = 0, base: UIColor = text) -> NSAttributedString {
-        let text = base
-        let out = NSMutableAttributedString()
+    /// What the text is put together from: a block, or one item of a list. Each brings the line break after it.
+    enum Unit: Equatable {
+        case block(MD.Block, first: Bool, last: Bool)
+        case item(MD.ListItem, after: CGFloat, last: Bool)
+    }
+
+    static func units(_ blocks: [MD.Block]) -> [Unit] {
+        var out: [Unit] = []
         for (i, b) in blocks.enumerated() {
-            let lastBlock = i == blocks.count - 1
+            let last = i == blocks.count - 1
+            guard case .list(let items) = b else { out.append(.block(b, first: i == 0, last: last)); continue }
+            for (j, li) in items.enumerated() {
+                let end = j == items.count - 1
+                out.append(.item(li, after: end && !last ? 12 : 6, last: end && last))
+            }
+        }
+        return out
+    }
+
+    static func build(_ blocks: [MD.Block]) -> NSAttributedString {
+        let out = NSMutableAttributedString()
+        for u in units(blocks) { out.append(build(u, base: text)) }
+        return out
+    }
+
+    static func build(_ unit: Unit, base text: UIColor) -> NSAttributedString {
+        let out = NSMutableAttributedString()
+        switch unit {
+        case .block(let b, let first, let last):
             switch b {
             case .paragraph(let s):
-                out.append(inline(s, font: body, color: text, para: style(after: lastBlock ? 0 : 12)))
+                out.append(inline(s, font: body, color: text, para: style(after: last ? 0 : 12)))
             case .heading(let level, let s):
                 let size: CGFloat = level == 1 ? 23 : level == 2 ? 20 : 18
                 out.append(inline(s, font: Fonts.ui(size, .semibold), color: text,
-                                  para: style(before: i == 0 ? 0 : 6, after: lastBlock ? 0 : 8)))
-            case .list(let items):
-                for (j, li) in items.enumerated() {
-                    let indent = CGFloat(li.indent) * 22
-                    let markerW: CGFloat = li.marker.hasSuffix(".") ? 26 : 20
-                    let p = style(after: (j == items.count - 1 && !lastBlock) ? 12 : 6)
-                    p.headIndent = indent + markerW
-                    p.firstLineHeadIndent = indent
-                    p.tabStops = [NSTextTab(textAlignment: .left, location: indent + markerW)]
-                    let done = li.marker == "☑"
-                    let numbered = li.marker.hasSuffix(".")
-                    let bullet = li.marker == "•"
-                    let color = done ? UIColor(Theme.green) : amber
-                    let marker = NSMutableAttributedString()
-                    if bullet {
-                        // A solid dot, larger than the font's bullet, lifted to the middle of the x-height.
-                        let dot = UIFont.systemFont(ofSize: 10 * Fonts.scale, weight: .black)
-                        marker.append(NSAttributedString(string: "\u{25CF}", attributes: [
-                            .font: dot, .foregroundColor: color, .paragraphStyle: p,
-                            .baselineOffset: (body.xHeight - dot.xHeight) / 2 + 0.5 * Fonts.scale]))
-                        marker.append(NSAttributedString(string: "\t", attributes: [.font: body, .paragraphStyle: p]))
-                    } else {
-                        marker.append(NSAttributedString(string: li.marker + "\t", attributes: [
-                            .font: numbered ? Fonts.ui(16, .semibold) : Fonts.ui(16),
-                            .foregroundColor: color, .paragraphStyle: p]))
-                    }
-                    let line = NSMutableAttributedString(attributedString: marker)
-                    let body = inline(li.text, font: Self.body, color: done ? muted : text, para: p)
-                    line.append(body)
-                    if done { line.addAttribute(.strikethroughStyle, value: 1, range: NSRange(location: marker.length, length: body.length)) }
-                    out.append(line)
-                    if j < items.count - 1 { out.append(NSAttributedString(string: "\n", attributes: [.paragraphStyle: p])) }
-                }
+                                  para: style(before: first ? 0 : 6, after: last ? 0 : 8)))
             case .rule:
                 out.append(NSAttributedString(string: "\u{2500}\u{2500}\u{2500}", attributes: [.foregroundColor: UIColor(Theme.faint), .font: body, .paragraphStyle: style(after: 12)]))
             default:
                 break
             }
-            if !lastBlock { out.append(NSAttributedString(string: "\n", attributes: [.font: body])) }
+            if !last { out.append(NSAttributedString(string: "\n", attributes: [.font: body])) }
+        case .item(let li, let after, let last):
+            let indent = CGFloat(li.indent) * 22
+            let markerW: CGFloat = li.marker.hasSuffix(".") ? 26 : 20
+            let p = style(after: after)
+            p.headIndent = indent + markerW
+            p.firstLineHeadIndent = indent
+            p.tabStops = [NSTextTab(textAlignment: .left, location: indent + markerW)]
+            let done = li.marker == "☑"
+            let numbered = li.marker.hasSuffix(".")
+            let bullet = li.marker == "•"
+            let color = done ? UIColor(Theme.green) : amber
+            if bullet {
+                // A solid dot, larger than the font's bullet, lifted to the middle of the x-height.
+                let dot = UIFont.systemFont(ofSize: 10 * Fonts.scale, weight: .black)
+                out.append(NSAttributedString(string: "\u{25CF}", attributes: [
+                    .font: dot, .foregroundColor: color, .paragraphStyle: p,
+                    .baselineOffset: (body.xHeight - dot.xHeight) / 2 + 0.5 * Fonts.scale]))
+                out.append(NSAttributedString(string: "\t", attributes: [.font: body, .paragraphStyle: p]))
+            } else {
+                out.append(NSAttributedString(string: li.marker + "\t", attributes: [
+                    .font: numbered ? Fonts.ui(16, .semibold) : Fonts.ui(16),
+                    .foregroundColor: color, .paragraphStyle: p]))
+            }
+            let from = out.length
+            out.append(inline(li.text, font: body, color: done ? muted : text, para: p))
+            if done { out.addAttribute(.strikethroughStyle, value: 1, range: NSRange(location: from, length: out.length - from)) }
+            if !last { out.append(NSAttributedString(string: "\n", attributes: after == 6 ? [.paragraphStyle: p] : [.font: body])) }
         }
-        if fade >= 1 { applyFade(out, over: fade) }
         return out
     }
 
@@ -623,10 +643,13 @@ enum Clipboard {
 }
 
 struct RichText: UIViewRepresentable {
-    let attributed: NSAttributedString
+    let text: ProseText
     /// A table's cell: as wide as its text when that's less than the width offered, where prose
     /// takes all of it.
     var hugs = false
+
+    init(_ text: ProseText, hugs: Bool = false) { (self.text, self.hugs) = (text, hugs) }
+    init(attributed: NSAttributedString, hugs: Bool = false) { self.init(ProseText(string: attributed), hugs: hugs) }
 
     func makeCoordinator() -> LinkHandler { LinkHandler() }
 
@@ -640,6 +663,7 @@ struct RichText: UIViewRepresentable {
         v.backgroundColor = .clear
         v.textContainerInset = .zero
         v.textContainer.lineFragmentPadding = 0
+        if !hugs { v.textContainer.widthTracksTextView = false; v.textContainer.heightTracksTextView = false } // `laidOut` sets it
         v.tintColor = UIColor(Theme.accent)
         v.linkTextAttributes = [:] // as Prose sets them: a task's key looks other than a link
         v.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
@@ -654,10 +678,13 @@ struct RichText: UIViewRepresentable {
         context.coordinator.openMacFile = context.environment.openMacFile
         context.coordinator.taskLinks = context.environment.taskLinks
         context.coordinator.discuss = context.environment.discuss
-        if !(v.attributedText?.isEqual(to: attributed) ?? false) {
-            v.attributedText = attributed
-            context.coordinator.sizes = [:]
-        }
+        // Compared with what was given before, not with what the view says: it puts other fonts in for characters ours don't have.
+        let old = context.coordinator.shown
+        guard old?.string !== text.string else { return }
+        context.coordinator.shown = text
+        if let old, old.string.isEqual(to: text.string) { return }
+        v.show(text, after: old)
+        context.coordinator.sizes = [:]
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView v: UITextView, context: Context) -> CGSize? {
@@ -667,7 +694,8 @@ struct RichText: UIViewRepresentable {
         #if DEBUG
         Frames.note("measured")
         #endif
-        let s = v.sizeThatFits(CGSize(width: w, height: .greatestFiniteMagnitude))
+        // Prose is measured by its layout: UITextView's own measuring throws away the layout of the whole text each time.
+        let s = !hugs ? v.laidOut(width: w) : v.sizeThatFits(CGSize(width: w, height: .greatestFiniteMagnitude))
         let size = CGSize(width: hugs ? min(ceil(s.width), w) : w, height: ceil(s.height))
         context.coordinator.sizes[w] = size
         return size
@@ -719,6 +747,7 @@ final class LinkHandler: NSObject, UITextViewDelegate, UITextDragDelegate {
     var openMacFile: ((String) -> Void)?
     var taskLinks: TaskLinks?
     var discuss: ((String?) -> Void)?
+    var shown: ProseText?
     /// Sizes measured for the text shown, by the width offered (`RichText.sizeThatFits`).
     var sizes: [CGFloat: CGSize] = [:]
 

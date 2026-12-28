@@ -60,6 +60,7 @@ extension ChatModel {
                 switch it.kind {
                 case "text":
                     if it.parent == nil { said = true }
+                    _ = b.count // its words are looked at, as they come
                     if it.asksUser { toUser = true } else { x.inside.append(b) }
                 case "thinking", "tool": x.inside.append(b)
                 case "ask" where !it.asksNow: x.inside.append(b)
@@ -198,7 +199,7 @@ struct AgentTalkSheet: View {
                     .font(.ui(13)).foregroundStyle(Theme.muted)
                     .padding(.top, 5)
                 if x != nil { heading(tr("Question", "Вопрос"), box.item.ts) }
-                MarkdownView(text: box.item.text ?? "").padding(.top, x == nil ? 18 : 8)
+                MarkdownView(text: box.text ?? "").padding(.top, x == nil ? 18 : 8)
                 if let x { answer(x) }
             }
             .padding(.horizontal, 20).padding(.top, 26).padding(.bottom, 28)

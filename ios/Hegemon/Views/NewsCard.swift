@@ -265,7 +265,7 @@ struct NewsSheet: View {
                         .padding(.top, i == 0 ? 20 : 14)
                     }
                 } else {
-                    MarkdownView(text: box.item.text ?? "").padding(.top, 18)
+                    MarkdownView(text: box.text ?? "").padding(.top, 18)
                 }
                 let rows = chat.rows(of: x.inside)
                 if !rows.isEmpty {

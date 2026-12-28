@@ -19,11 +19,15 @@ final class Frames: NSObject {
         shared.did[what, default: 0] += 1
     }
 
-    private static var mainCPU: Double { Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)) / 1e6 }
+    static var mainCPU: Double { Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)) / 1e6 }
     private static func list(_ d: [String: Int]) -> String { d.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", ") }
 
-    func start() {
+    /// Begun by a probe, which alone ends it: the chat's own scrolls don't.
+    private var alone = false
+
+    func start(alone: Bool = false) {
         guard link == nil else { return }
+        self.alone = alone
         (last, began, cpu, gaps, did, all) = (0, CACurrentMediaTime(), Self.mainCPU, [], [:], [:])
         link = CADisplayLink(target: self, selector: #selector(tick))
         link?.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
@@ -41,8 +45,8 @@ final class Frames: NSObject {
         did = [:]
     }
 
-    func stop(_ what: String = "frames") {
-        guard link != nil else { return }
+    func stop(_ what: String = "frames", alone: Bool = false) {
+        guard link != nil, alone || !self.alone else { return }
         link?.invalidate()
         link = nil
         guard gaps.count > 5 else { return }

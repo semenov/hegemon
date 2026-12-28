@@ -498,7 +498,12 @@ struct CodeText: UIViewRepresentable {
     var plain: UIColor = UIColor(Theme.text.opacity(0.92))
     var cursor = false
 
-    final class Cache { var key = ""; var size = CGSize.zero }
+    final class Cache {
+        var key = "", size = CGSize.zero
+        /// While the code is written: how much of it is done, whole lines that end outside a comment and a string. What comes after them
+        /// is colored without them, and the text view keeps them. Once it's all there, it's colored as a whole.
+        var done = 0, code = ""
+    }
     func makeCoordinator() -> Cache { Cache() }
 
     func makeUIView(context: Context) -> UITextView {
@@ -521,12 +526,45 @@ struct CodeText: UIViewRepresentable {
         let key = text + "\u{1}" + font.fontName + "\(font.pointSize)" + (lang == nil ? "" : "c")
         guard context.coordinator.key != key else { return }
         context.coordinator.key = key
+        if cursor, write(v, context.coordinator) { return }
+        (context.coordinator.done, context.coordinator.code) = (0, "")
         let a = Syntax.attributed(text, lang, font: font, plain: plain)
         v.attributedText = a
         let r = a.boundingRect(with: CGSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude),
                                options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil)
+        #if DEBUG
+        if UserDefaults.standard.string(forKey: "demoAnswer") != nil { Log.probe("code: \(context.coordinator.size) → \(r.size)") }
+        #endif
         context.coordinator.size = CGSize(width: ceil(r.width) + 2, height: ceil(r.height))
         v.invalidateIntrinsicContentSize()
+    }
+
+    /// Adds what has come to the end. The languages whose lines say little without those above are colored whole each time.
+    func write(_ v: UITextView, _ c: Cache) -> Bool {
+        guard lang.map({ ![.markup, .css].contains($0.family) }) ?? true, let m = v.textLayoutManager else { return false }
+        let new = code as NSString
+        // Only what was added to: the lines done are the same.
+        if c.done > 0, !new.hasPrefix((c.code as NSString).substring(to: c.done)) || v.textStorage.length < c.done { (c.done, c.code) = (0, "") }
+        let rest = new.substring(from: c.done), tail = Syntax.attributed(rest + " ▍", lang, font: font, plain: plain)
+        if c.done == 0 { v.attributedText = tail } else {
+            v.textStorage.beginEditing()
+            v.textStorage.replaceCharacters(in: NSRange(location: c.done, length: v.textStorage.length - c.done), with: tail)
+            v.textStorage.endEditing()
+        }
+        // The view cuts the container to its own height, and then nothing below the first line is laid out.
+        let room = CGSize(width: 1e7, height: 1e7)
+        if v.textContainer.size != room { v.textContainer.heightTracksTextView = false; v.textContainer.size = room }
+        m.ensureLayout(for: m.documentRange)
+        let used = m.usageBoundsForTextContainer
+        c.size = CGSize(width: ceil(used.maxX) + 2, height: ceil(used.height))
+        v.invalidateIntrinsicContentSize()
+        c.code = code
+        let end = (rest as NSString).range(of: "\n", options: .backwards)
+        if end.location != NSNotFound, end.location + 1 < (rest as NSString).length,
+           !(lang.map { Syntax.spans(rest, $0) } ?? []).contains(where: { [.comment, .string].contains($0.kind) && NSLocationInRange(end.location, $0.range) }) {
+            c.done += end.location + 1
+        }
+        return true
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView v: UITextView, context: Context) -> CGSize? {
