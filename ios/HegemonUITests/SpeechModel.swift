@@ -1,7 +1,7 @@
 import XCTest
 
 /// The speech model on the device: the question, the screen of its loading, leaving it and coming back, the first dictation, another app in
-/// the middle of one (docs/dictation.md, On the iPhone). A scratch relay with the model in <data>/models and a server tied to it;
+/// the middle of one (docs/dictation.md, On the device). A scratch relay with the model in <data>/models and a server tied to it;
 /// TOWER_CHAT, TOWER_WAVS (short.wav ~8 s, long.wav ~16 s), TOWER_SHOTS. `testLoad` in an app that hasn't loaded it.
 final class SpeechModel: XCTestCase {
     private let app = XCUIApplication()

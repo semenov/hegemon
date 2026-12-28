@@ -3,7 +3,8 @@ import Foundation
 import Observation
 
 /// Speech recognition on this very Mac: installs, watches and removes steno, a program of its own (its docs/install.md), by the command
-/// it gives for that. The server finds it by the key steno puts beside the config (docs/dictation.md).
+/// it gives for that. The server finds it by the key steno puts beside the config (docs/dictation.md). Since Dec 28 the app recognizes by
+/// itself and installs it no more: only what it put here before is looked for and removed.
 @MainActor @Observable
 final class VoiceHere {
     static let shared = VoiceHere()
@@ -39,6 +40,11 @@ final class VoiceHere {
 
     var busy: Bool {
         switch state { case .installing, .removing: true; default: false }
+    }
+
+    /// Put here by the app, and nobody else's: a removal that failed too.
+    var leftover: Bool {
+        switch state { case .ready(shared: false), .removing, .failed: true; default: false }
     }
 
     private nonisolated static var key: String { NSHomeDirectory() + "/.config/hegemon/steno.key" }

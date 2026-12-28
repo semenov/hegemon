@@ -695,9 +695,8 @@ final class AppStore {
 
     // MARK: Dictation
 
-    /// Speech can be recognized on the computer (backend: canDictate): without that the Mac app has no microphone (the iPhone and iPad
-    /// recognize by themselves). Kept between launches, or
-    /// it would show for a moment at each; a computer that hasn't said, or an older server, has it.
+    /// Speech can be recognized on the computer (backend: canDictate). Nobody asks now, every device recognizes by itself; it belongs to
+    /// the way through the computer (Dictation). Kept between launches; a computer that hasn't said, or an older server, has it.
     var canDictate: Bool { dictation ?? !UserDefaults.standard.bool(forKey: noDictationKey) }
     private var noDictationKey: String { "noDictation.\(mac?.id ?? "")" }
 

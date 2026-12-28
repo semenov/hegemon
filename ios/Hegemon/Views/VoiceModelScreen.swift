@@ -1,7 +1,5 @@
 import SwiftUI
 
-#if !targetEnvironment(macCatalyst)
-
 /// The speech model on its way to this device, over the whole screen (the user, Dec 27: "a beautiful screen, all of it, with a progress
 /// bar and some beautiful spinning things"). It can be left: the loading goes on, and a tap on the microphone brings it back.
 struct VoiceModelScreen: View {
@@ -20,6 +18,7 @@ struct VoiceModelScreen: View {
                         .frame(width: 40, height: 40).background(Theme.raised, in: Circle())
                 }
                 .buttonStyle(.plain)
+                .keyboardShortcut(.cancelAction) // Escape on the Mac
                 .accessibilityLabel(tr("Close", "Закрыть"))
                 .accessibilityIdentifier("speech.close")
             }
@@ -223,7 +222,7 @@ struct VoiceModelRow: View {
         .padding(.horizontal, 16).padding(.vertical, 12)
         .asks(tr("Remove speech recognition?", "Удалить распознавание речи?"), $confirm, yes: tr("Remove", "Удалить"),
               note: tr("To dictate again, it has to be downloaded anew.", "Чтобы снова диктовать, его придётся скачать заново.")) { model.remove() }
-        .fullScreenCover(isPresented: $showing) { VoiceModelScreen {} }
+        .fullScreenCover(isPresented: $showing) { VoiceModelScreen {}.environment(store) }
     }
 
     private func button(_ s: String, _ c: Color, _ act: @escaping () -> Void) -> some View {
@@ -231,21 +230,15 @@ struct VoiceModelRow: View {
             .buttonStyle(.plain).accessibilityIdentifier("settings.speech")
     }
 }
-#endif
 
-/// What a composer needs of the model on this device; the Mac app has none and dictates through the computer.
+/// What a composer needs of the model on this device.
 extension View {
     /// The question before the first dictation, and the screen of the loading. `speak` begins the dictation.
-    @ViewBuilder func speechModel(asks: Binding<Bool>, shows: Binding<Bool>, _ store: AppStore, speak: @escaping () -> Void) -> some View {
-        #if targetEnvironment(macCatalyst)
-        self
-        #else
+    func speechModel(asks: Binding<Bool>, shows: Binding<Bool>, _ store: AppStore, speak: @escaping () -> Void) -> some View {
         modifier(SpeechModel(asks: asks, shows: shows, store: store, speak: speak))
-        #endif
     }
 }
 
-#if !targetEnvironment(macCatalyst)
 private struct SpeechModel: ViewModifier {
     @Binding var asks: Bool
     @Binding var shows: Bool
@@ -267,4 +260,3 @@ private struct SpeechModel: ViewModifier {
             }
     }
 }
-#endif

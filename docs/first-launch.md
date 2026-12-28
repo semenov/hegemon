@@ -16,9 +16,9 @@ Taken out on Dec 25, each a step that could be put off, so not needed to begin: 
 
 ## What came of it in the settings
 
-- **Settings on the Mac, "This Mac"** (`ThisMacRows`, whichever computer is on the screen; `docs/control.md`): the server, the log, the voice; to install or remove. Removing keeps the chats (`uninstall --keep-chats`), takes the voice away too, and the app forgets this Mac.
-  A server built from the sources has no Update and no Remove there, a steno set up by hand (or older than its `status`: the user's) no Remove.
-- **Voice** (`Net/VoiceHere.swift`): steno's own command (`~/Dev/steno/docs/install.md`), in the background whatever's on the screen. Closing the app stops it; the next time it goes on from the same byte. Used by other apps too, only Hegemon's
+- **Settings on the Mac, "This Mac"** (`ThisMacRows`, whichever computer is on the screen; `docs/control.md`): the server, the log; to install or remove. Removing keeps the chats (`uninstall --keep-chats`), takes the old voice input away too if the app had put it, and the app forgets this Mac.
+  A server built from the sources has no Update and no Remove there.
+- **Voice** (`Net/VoiceHere.swift`), until Dec 28; since then the app has its own model and only removes what it had put (`docs/dictation.md`, The Mac app). Was: steno's own command (`~/Dev/steno/docs/install.md`), in the background whatever's on the screen. Closing the app stops it; the next time it goes on from the same byte. Used by other apps too, only Hegemon's
   key is taken back (`steno app revoke`). Afterwards the app asks for the list again, and the microphone comes or goes (`docs/dictation.md`); other devices hear it with the list's next change. Only from the app on that very Mac.
 
 ## Trying it on a Mac

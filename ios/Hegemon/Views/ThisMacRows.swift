@@ -3,10 +3,11 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// This Mac in the settings, whichever computer is on the screen (docs/control.md; the user picked the first of tools/server-drafts): the
-/// server here, its log, the voice input. On a Mac that's only a screen there's one row, to install it.
+/// server here, its log, the voice input of before if the app put it here. On a Mac that's only a screen there's one row, to install it.
 struct ThisMacRows: View {
     let close: () -> Void
     @State private var server = ServerHere.shared
+    @State private var voice = VoiceHere.shared
 
     var body: some View {
         VStack(spacing: 0) {
@@ -15,9 +16,9 @@ struct ThisMacRows: View {
                 HereLine()
                 LogRow()
             }
-            if there {
+            if voice.leftover {
                 HereLine()
-                VoiceRow()
+                OldVoiceRow()
             }
             if released {
                 HereLine()
@@ -25,12 +26,9 @@ struct ThisMacRows: View {
             }
         }
         .task { await server.watch() }
+        .task { await voice.look() }
     }
 
-    private var there: Bool {
-        if let s = server.status { return s.state != .none }
-        return server.here != nil && server.here != InstallHere.Here.none
-    }
     private var released: Bool {
         if let s = server.status { return s.state != .none && !s.built }
         if case .released = server.here { return true }
@@ -235,6 +233,31 @@ private struct TextFile: FileDocument {
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper { FileWrapper(regularFileWithContents: Data(text.utf8)) }
 }
 
+/// steno, which the app put here for dictation until Dec 28: the app recognizes by itself now (docs/dictation.md), so it can go. Not
+/// shown for one set up by hand, nor for one that other apps use too.
+private struct OldVoiceRow: View {
+    @State private var voice = VoiceHere.shared
+    @State private var confirm = false
+
+    var body: some View {
+        HereRow(title: tr("The old voice input", "Прежний голосовой ввод"),
+                note: tr("Dictation doesn't need it any more: the app has a model of its own. Removing it frees 1.2 GB.", "Для диктовки больше не нужен: у приложения своя модель. Если убрать, освободится 1,2 ГБ."), failed: failed) {
+            if voice.busy { HereSpinner() } else { HereButton(title: tr("Remove", "Убрать"), color: Theme.red) { confirm = true } }
+        }
+        .asks(tr("Remove the old voice input?", "Убрать прежний голосовой ввод?"), $confirm, yes: tr("Remove", "Убрать"),
+              note: tr("1.2 GB are deleted from this Mac. Dictation in the app stays.", "С этого Мака удалится 1,2 ГБ. Диктовка в приложении останется.")) {
+            Task {
+                await voice.look() // after a failure, whether it's still here
+                await voice.remove()
+            }
+        }
+    }
+
+    private var failed: (text: String, detail: String)? {
+        if case .failed(let why, let detail) = voice.state { (why, detail) } else { nil }
+    }
+}
+
 private struct RemoveRow: View {
     let close: () -> Void
     @State private var confirm = false
@@ -246,8 +269,8 @@ private struct RemoveRow: View {
             if removing { HereSpinner() } else { HereButton(title: tr("Remove", "Убрать"), color: Theme.red) { confirm = true } }
         }
         .asks(tr("Remove the server from this Mac?", "Убрать сервер с этого Мака?"), $confirm, yes: tr("Remove", "Убрать"),
-              note: tr("The agents here stop, and this Mac disconnects from all your devices. The projects and the chats stay on the disk: install it again and they're back. Voice input is removed too.",
-                       "Агенты здесь остановятся, и этот Мак отключится от всех ваших устройств. Проекты и чаты останутся на диске: поставите снова, и они вернутся. Голосовой ввод тоже уберётся."), remove)
+              note: tr("The agents here stop, and this Mac disconnects from all your devices. The projects and the chats stay on the disk: install it again and they're back.",
+                       "Агенты здесь остановятся, и этот Мак отключится от всех ваших устройств. Проекты и чаты останутся на диске: поставите снова, и они вернутся."), remove)
     }
 
     private func remove() {
@@ -255,7 +278,6 @@ private struct RemoveRow: View {
         failed = nil
         Task {
             defer { removing = false }
-            VoiceHere.shared.stop()
             await VoiceHere.shared.look()
             await VoiceHere.shared.remove()
             do {

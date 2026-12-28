@@ -1,7 +1,7 @@
 import CoreML
 import Foundation
 
-/// Speech to text on this device (docs/dictation.md, On the iPhone): the model, held between dictations, and the quiet
+/// Speech to text on this device (docs/dictation.md, On the device): the model, held between dictations, and the quiet
 /// gate. The text is the model's own, no word is put right after it (the user, Dec 27). On a thread of its own: a step takes 40 ms, loading seconds.
 actor Recognizer {
     static let shared = Recognizer()
@@ -59,6 +59,47 @@ actor Recognizer {
         pieces += 1
         if on == .graphics, UserDefaults.standard.bool(forKey: "speechSlow") { Thread.sleep(forTimeInterval: 0.5) }
         if pieces >= 10, failed < UserDefaults.standard.integer(forKey: "speechFails") { failed += 1; throw GigaError("a failure for the test") }
+    }
+    #endif
+
+    #if DEBUG
+    /// -demoHear <a folder with 16 kHz mono wavs> -demoHearOut <file> [-demoHearModel <the model's folder>] [-demoHearOn processor]: hears each
+    /// as a dictation does, in pieces of 0.15 s, before there's a window or a connection, writes a line per file, "<name>\t<text>", and
+    /// quits. Two builds' texts are compared so.
+    nonisolated static func trial() {
+        let d = UserDefaults.standard
+        guard let from = d.string(forKey: "demoHear"), let out = d.string(forKey: "demoHearOut") else { return }
+        let folder = d.string(forKey: "demoHearModel").map { URL(fileURLWithPath: $0) } ?? VoiceModel.folder
+        let on = d.string(forKey: "demoHearOn") == "processor" ? Chip.processor : .graphics
+        let wait = DispatchSemaphore(value: 0)
+        Task.detached {
+            var said: [String] = []
+            func say(_ s: String) { said.append(s); try? (said.joined(separator: "\n") + "\n").write(toFile: out, atomically: true, encoding: .utf8) }
+            say("# before: \(Memory.said)")
+            let names = ((try? FileManager.default.contentsOfDirectory(atPath: from)) ?? []).filter { $0.hasSuffix(".wav") }.sorted()
+            var sound = 0.0, spent = 0.0
+            for n in names {
+                guard let wav = FileManager.default.contents(atPath: from + "/" + n), wav.count > 44 else { continue }
+                let pcm = Data(wav.dropFirst(44)), t = Date()
+                var at = 0, text = ""
+                do {
+                    while at < pcm.count {
+                        let to = min(pcm.count, at + 4800)
+                        text = try await shared.hear(Data(pcm[at..<to]), first: at == 0, last: to == pcm.count, folder, on)
+                        at = to
+                    }
+                    say("\(n)\t\(text)")
+                } catch { say("\(n)\t! \(error)") }
+                sound += Double(pcm.count) / 32000; spent += Date().timeIntervalSince(t)
+            }
+            say(String(format: "# %.0f s of sound in %.1f s; %@", sound, spent, Memory.said))
+            await shared.release()
+            try? await Task.sleep(for: .seconds(2))
+            say("# released: \(Memory.said)")
+            wait.signal()
+        }
+        wait.wait()
+        exit(0)
     }
     #endif
 

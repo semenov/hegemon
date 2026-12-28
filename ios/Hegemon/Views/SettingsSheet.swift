@@ -78,10 +78,8 @@ struct SettingsSheet: View {
                 Language.shared.pick(c)
                 store.sendPushToken() // the pushes' language too
             }
-            #if !targetEnvironment(macCatalyst)
             divider
             VoiceModelRow()
-            #endif
             divider
             says(tr("Version", "Версия"), AppVersion.number, id: "appVersion")
             if store.server?.wantsNewerApp == true {

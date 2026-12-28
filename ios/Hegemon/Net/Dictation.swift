@@ -6,8 +6,8 @@ import UIKit
 /// answers each with the text so far, so the text grows in the composer's box (`DictationText`) while you speak. Stop gives the rest and
 /// waits for the final text, which goes into the field.
 ///
-/// On the iPhone and iPad the model is on the device (`Recognizer`), and no sound leaves it (the user, Dec 27). In the Mac app it's the
-/// computer's: steno, or Whisper (backend/dictation.go).
+/// The model is on the device (`Recognizer`), and no sound leaves it (the user, Dec 27; in the Mac app too since Dec 28). The way through the
+/// computer (steno, or Whisper; backend/dictation.go) is kept in the code, and the app never takes it.
 @MainActor @Observable
 final class Dictation {
     /// How often a piece goes, and so how often there's text: through the computer a word waits half
@@ -45,9 +45,6 @@ final class Dictation {
     #if DEBUG
     @ObservationIgnored private var fromFile = Data() // -demoDictateFile
     #endif
-    #if targetEnvironment(macCatalyst)
-    private static let onDevice = false
-    #else
     private static let onDevice = true
     @ObservationIgnored private var all = Data()        // everything said, until the final text: the model may have to hear it again
     @ObservationIgnored private var handed = 0          // of it, to the model
@@ -58,7 +55,6 @@ final class Dictation {
     @ObservationIgnored private var back: NSObjectProtocol?
     #if DEBUG
     @ObservationIgnored private let frames = DictationFrames()
-    #endif
     #endif
 
     /// Starts. `onEnd` gets the text once, at the end: the final one, or after an error what
@@ -89,7 +85,11 @@ final class Dictation {
             let allowed = await AVAudioApplication.requestRecordPermission()
             guard self.mic === mic else { return } // cancelled meanwhile
             guard allowed else {
+                #if targetEnvironment(macCatalyst)
+                fail(tr("Hegemon can't use the microphone. Allow it in System Settings → Privacy & Security → Microphone.", "У Hegemon нет доступа к микрофону. Разрешите его: «Системные настройки → Конфиденциальность и безопасность → Микрофон»."))
+                #else
                 fail(tr("Hegemon can't use the microphone. Allow it in Settings → Hegemon.", "У Hegemon нет доступа к микрофону. Разрешите его в «Настройки → Hegemon»."))
+                #endif
                 return
             }
             do {
@@ -185,13 +185,6 @@ final class Dictation {
 
     // MARK: On the device
 
-    #if targetEnvironment(macCatalyst)
-    private func beginOnDevice() {}
-    private func endOnDevice() {}
-    private func hear() {}
-    func again() {}
-    func leave() {}
-    #else
     /// What the model gets at once: a long backlog (it had to hear all of it again) shows its text as it goes, and can be dropped.
     private static let bite = 10 * 32000
 
@@ -227,7 +220,7 @@ final class Dictation {
         background = .invalid
     }
 
-    private var away: Bool { UIApplication.shared.applicationState == .background }
+    private var away: Bool { VoiceModel.noGraphics }
 
     /// Gives the model what was said since the last piece, one piece at a time; after Stop, until it has all of it.
     ///
@@ -300,10 +293,8 @@ final class Dictation {
         onEnd?(heard)
         reset()
     }
-    #endif
 
-    // MARK: Through the Mac
-
+    // MARK: Through the Mac (nobody's now)
 
     /// Sends what was captured since the last piece; the answer's text replaces what's shown
     /// (if no later piece's text came first: requests can overtake each other).
@@ -356,7 +347,7 @@ extension Dictation {
     }
 }
 
-#if DEBUG && !targetEnvironment(macCatalyst)
+#if DEBUG
 /// How evenly the screen went while the model shared the graphics chip with it, for probe.log.
 @MainActor private final class DictationFrames: NSObject {
     private var link: CADisplayLink?

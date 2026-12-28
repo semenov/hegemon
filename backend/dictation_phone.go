@@ -2,7 +2,7 @@ package main
 
 import "time"
 
-// Dictation on the iPhone and iPad themselves (docs/dictation.md, On the iPhone): no sound comes here. The computer only signs the
+// Dictation on the device itself (docs/dictation.md, On the device): no sound comes here. The computer only signs the
 // token with which the device gets the model from the relay, once.
 //
 //	GET /api/speech    → {url, token}, good for a day

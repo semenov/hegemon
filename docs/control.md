@@ -30,7 +30,7 @@ Restart, folder and log are the same for it. Not updating and removing: those st
 
 ## The app (the user picked, Dec 25: "Yes, variant 1", all of it in the section at once; drafts in `tools/server-drafts`)
 
-- `Views/ThisMacRows.swift`, `Net/ServerHere.swift` (one shared state, asked every 3 s while it's on the screen; what's out, every 10 min, since that takes the network). Rows: the server, Log, voice, Remove. On a Mac that's only a screen: one row, Install.
+- `Views/ThisMacRows.swift`, `Net/ServerHere.swift` (one shared state, asked every 3 s while it's on the screen; what's out, every 10 min, since that takes the network). Rows: the server, Log, Remove, and the old voice input where the app had put it (`docs/dictation.md`, The Mac app). On a Mac that's only a screen: one row, Install.
 - **Restart asks only when somebody is at work**, and names them, as of that moment. Update: with nobody at work the server goes over at once, else by itself in ten minutes, and the row says by when.
 - **The same server's row is under "No connection"** in the list when it's this Mac's (`OfflineNote`, `here`), so there's no looking for the settings when it's down. The note's advice ("check that it's on, awake…") is left out there: one sits at it.
 - A server from before `status` (0.1.0): the row as it was, with its version and Remove, nothing else.

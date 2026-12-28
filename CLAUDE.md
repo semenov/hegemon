@@ -49,7 +49,7 @@ changing anything in it**, and search `docs/` when something looks odd: it may b
 - `docs/devices.md`: the computer's email, tying a phone by QR code or digits, the list of devices, what the relay keeps, its limits.
 - `docs/engines.md`: OpenCode chats (models paid through OpenRouter) and their gate, Codex chats and tasks, trying them without a login, Antigravity (Google: what its terms allow, what it must not be shown), switching to another agent (with the tasks, after a limit), models, compaction, queued messages, background tasks.
 - `docs/parity.md`: what works with which of the four agents, how it was checked, and what can't be; a new feature gets a line there.
-- `docs/dictation.md`: GigaAM on the iPhone itself (how it's loaded, kept, what happens in the background), steno (GigaAM) for the Mac app, Whisper, the voice gate, how the text is typed in, voice ideas.
+- `docs/dictation.md`: GigaAM on the device itself, iPhone, iPad and Mac (how it's loaded, kept, what happens in the background), the old way through the computer (steno, Whisper), the voice gate, how the text is typed in, voice ideas.
 - `docs/secrets-push.md`: secrets from the phone; push notifications.
 - `docs/mac-permissions.md`: macOS's questions about Photos, Documents...: the command's signature, what agents are told, the hook that stops searches of `~`.
 - `docs/storage.md`: how chats, tasks and keys are saved, the chats' tails, their old parts in pages, what's in memory and how much, damaged files, the daily copy and how to restore from it, going back to an older server, the log's size.
@@ -69,7 +69,7 @@ A few that are easy to break without knowing:
 - Never kill the real `hegemon serve`; it goes over to a new version by itself, in ten minutes at most (below).
 - Live tests of agents and scratch servers take cheap models by themselves (`backend/cheap.go`): Claude Haiku, Codex GPT-6 Luna, OpenCode DeepSeek Flash, Antigravity Gemini Helium (Medium). Haiku doesn't file work as tasks: Sonnet for that. A dear one only for what can't be checked without it, and write why (the user, Dec 24; `docs/testing.md`).
 - Go is run as `tools/go.sh build|test|vet` (from `backend/`: `../tools/go.sh test ...`), never as plain `go`: its cache is our own and has a limit, the Mac's shared one grew by 14 GB a day. `xcodebuild` always gets `-derivedDataPath build/...`, with `-xctestrun` too (`docs/testing.md`, Build caches).
-- Dictation is free and private: on the iPhone and iPad the model is on the device and no sound leaves it, in the Mac app it's steno on this Mac. No paid speech services, in tests either (`docs/dictation.md`).
+- Dictation is free and private: on the iPhone, the iPad and in the Mac app the model is on the device and no sound leaves it. No paid speech services, in tests either (`docs/dictation.md`).
 - What only macOS has goes into `backend/platform_darwin.go`, what only Linux has into `platform_linux.go`, the same names in both; in the server's texts "Mac" is the const `computer` (`docs/testing.md`, Linux).
 - A chat on disk is its `.json`, its `.tail` and, for its old part, `<id>/*.page`; `c.items` is only the end of it (`c.backward`, `c.whole`, `c.find` read further); files of ours are written with `writeAside`, never `os.WriteFile` (`docs/storage.md`).
 - In a text for the agents nothing of the user's own setup (servers, `~/Dev`, their other projects, habits), and of other projects or agents only to those who have them: `backend/has.go`, `docs/instructions.md`.

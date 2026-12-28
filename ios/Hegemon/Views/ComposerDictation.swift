@@ -28,32 +28,15 @@ extension Composer {
         Drafts.keep(text, for: draftKey)
     }
 
-    /// The iPhone and iPad recognize by themselves, whatever the computer has; in the Mac app the computer does.
-    var hasMic: Bool {
-        #if targetEnvironment(macCatalyst)
-        store.canDictate
-        #else
-        true
-        #endif
-    }
-
     /// The model isn't on this device yet: the microphone is of another color, and a tap asks to load it.
-    var micAsks: Bool {
-        #if targetEnvironment(macCatalyst)
-        false
-        #else
-        !VoiceModel.shared.ready
-        #endif
-    }
+    var micAsks: Bool { !VoiceModel.shared.ready }
 
     func micTapped() {
-        #if !targetEnvironment(macCatalyst)
         guard VoiceModel.shared.ready else {
             Haptics.tap()
             if VoiceModel.shared.state == .absent { asksForModel = true } else { showsModel = true }
             return
         }
-        #endif
         dictate()
     }
 
@@ -127,12 +110,10 @@ private struct MicWithoutModel: View {
             Circle().fill(Theme.raised)
             Circle().fill(Theme.violet.opacity(0.2))
             Circle().strokeBorder(Theme.violet.opacity(0.55), lineWidth: 1.5)
-            #if !targetEnvironment(macCatalyst)
             if VoiceModel.shared.going {
                 Circle().inset(by: 1.25).trim(from: 0, to: max(0.02, VoiceModel.shared.progress))
                     .stroke(Theme.accent, style: .init(lineWidth: 2.5, lineCap: .round)).rotationEffect(.degrees(-90))
             }
-            #endif
             Image(systemName: "mic.fill").font(.ui(small ? 15 : 18, .semibold)).foregroundStyle(Theme.violet)
             Image(systemName: "arrow.down").font(.ui(small ? 7 : 8.5, .bold)).foregroundStyle(Theme.ground)
                 .frame(width: small ? 13 : 16, height: small ? 13 : 16)

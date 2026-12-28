@@ -227,7 +227,7 @@ struct Composer: View {
                         .taskKeysColored(text) // after the identifier, which would go to its view as well
                     if !rows {
                         if micLast { sendButton.matchedGeometryEffect(id: "send", in: ns) }
-                        if hasMic || dictation.active { micButton.matchedGeometryEffect(id: "mic", in: ns) }
+                        micButton.matchedGeometryEffect(id: "mic", in: ns)
                         if showSend, !micLast { sendButton.matchedGeometryEffect(id: "send", in: ns) }
                     }
                 }
@@ -248,7 +248,7 @@ struct Composer: View {
                     }
                     Spacer(minLength: 0)
                     if rows {
-                        if hasMic || dictation.active { micButton.matchedGeometryEffect(id: "mic", in: ns) }
+                        micButton.matchedGeometryEffect(id: "mic", in: ns)
                         sendButton.matchedGeometryEffect(id: "send", in: ns)
                     }
                 }
@@ -473,7 +473,7 @@ struct Composer: View {
 
     /// Only a picture or a file so far, at rest: the mic stays at the right edge, where it was, and Send comes in
     /// on its left. Send used to take the mic's place, and the picture went without the words meant for it.
-    private var micLast: Bool { !rows && micAlone && hasMic && noText && !enclosed.isEmpty }
+    private var micLast: Bool { !rows && micAlone && noText && !enclosed.isEmpty }
 
     /// At rest the mic is the main button and has its colors (the user asked); with something to
     /// send, Send has them, unless the mic kept its place.

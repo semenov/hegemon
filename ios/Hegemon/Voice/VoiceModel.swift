@@ -1,10 +1,9 @@
-#if !targetEnvironment(macCatalyst)
 import CryptoKit
 import Observation
 import UIKit
 
-/// The speech model on this iPhone or iPad: asked for at the first dictation, loaded once from the relay in the background, kept in
-/// Application Support, which installing a new version over the old one leaves alone; docs/dictation.md, On the iPhone.
+/// The speech model on this iPhone, iPad or Mac: asked for at the first dictation, loaded once from the relay in the background, kept in
+/// Application Support, which installing a new version over the old one leaves alone; docs/dictation.md, On the device.
 @MainActor @Observable
 final class VoiceModel {
     static let shared = VoiceModel()
@@ -69,7 +68,14 @@ final class VoiceModel {
 
     // MARK: Where it lies
 
-    private nonisolated static let home = URL.applicationSupportDirectory.appendingPathComponent("speech")
+    private nonisolated static let home: URL = {
+        #if targetEnvironment(macCatalyst)
+        // There Application Support is every app's: beside the keys (Keychain).
+        URL.applicationSupportDirectory.appendingPathComponent("ai.semenov.hegemon/speech")
+        #else
+        URL.applicationSupportDirectory.appendingPathComponent("speech")
+        #endif
+    }()
     private nonisolated static let parts = home.appendingPathComponent("parts")
     private nonisolated static let making = home.appendingPathComponent("making")
     private nonisolated static let place = home.appendingPathComponent(version)
@@ -321,13 +327,13 @@ final class VoiceModel {
 
     /// The first time iOS makes the model ready for this device's graphics chip, a second or some; later it's in its cache.
     private func prepare() {
-        guard state == .preparing, UIApplication.shared.applicationState != .background else { return } // on coming back
+        guard state == .preparing, !Self.noGraphics else { return } // on coming back
         Task {
             do {
                 try await Recognizer.shared.prepare(Self.folder, .graphics)
                 if state == .preparing { state = .ready; Haptics.done(); rest(after: 600) }
             } catch {
-                guard state == .preparing, UIApplication.shared.applicationState != .background else { return }
+                guard state == .preparing, !Self.noGraphics else { return }
                 Log.add("speech: \(error)")
                 state = .ready // it's here and whole: the dictation tries again, and says what's wrong
             }
@@ -345,6 +351,15 @@ final class VoiceModel {
     }
 
     // MARK: In memory
+
+    /// iOS gives the graphics chip to no app that isn't on the screen; macOS does.
+    static var noGraphics: Bool {
+        #if targetEnvironment(macCatalyst)
+        false
+        #else
+        UIApplication.shared.applicationState == .background
+        #endif
+    }
 
     /// A dictation begins or ends: the model stays for the next one while the app is on the screen, ten minutes at most.
     func hold(_ on: Bool) {
@@ -410,4 +425,3 @@ final class VoiceModel {
         }
     }
 }
-#endif

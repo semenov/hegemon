@@ -1,10 +1,11 @@
 # Dictation and voice
 
-## On the iPhone and iPad: on the device itself (Dec 27, hgm-ckr3xx)
+## On the device itself: iPhone, iPad (Dec 27, hgm-ckr3xx) and the Mac app (Dec 28, hgm-jzru56)
 
-GigaAM v4 (`v4_rnnt`, 640 ms ahead) in Core ML, FP16, 483 MB. **No sound goes to the Mac from these, ever**: not after "No", not while it loads, not when the model fails. The user:
+GigaAM v4 (`v4_rnnt`, 640 ms ahead) in Core ML, FP16, 483 MB. The Mac app went through the server to steno until Dec 28; the user: "make the desktop Hegemon use a model too, as the phone does for recognizing the voice, so that it doesn't go over the network but
+is downloaded there by itself and so on". The same code on all three; what's the Mac's own is below, The Mac app. **No sound leaves the device, ever**: not after "No", not while it loads, not when the model fails. The user:
 "we now pretend that there's no recognition over the network on the Mac; the code isn't deleted, but the app has to work as if it weren't there". No text in the app speaks of it, no setting turns it on.
-The way through the computer (steno, Whisper; all the rest of this file) is the Mac app's alone, `Dictation.onDevice`. So recordings made on the phone aren't in `dictations/` any more.
+The way through the computer (steno, Whisper; most of the rest of this file) is nobody's now, `Dictation.onDevice`: kept in the code, not to be deleted without the user's word. So dictations aren't in `dictations/` any more, from the Mac app neither.
 
 - **What the user sees** (their words, Dec 27): the microphone is violet with a small arrow until the model is here (`MicWithoutModel`); a tap asks whether to download; "No" closes the question, the next tap asks again;
   "Download" opens a screen of its own, `VoiceModelScreen`, with the ring, the bar, the checking and preparing. It can be closed: the loading goes on, its progress is round the microphone, a tap brings the screen back. Settings › App › Dictation removes it.
@@ -35,7 +36,19 @@ The way through the computer (steno, Whisper; all the rest of this file) is the 
 - `probe.log` has "speech: ..." for each dictation: how long the model took to load, the time of a step, memory, how many frames were late.
 - UI tests: `SpeechModel` (docs/testing.md).
 
-## Through the computer: the Mac app
+### The Mac app
+
+- The model lies in `~/Library/Application Support/ai.semenov.hegemon/speech`, beside the app's keys (Application Support itself is every app's there). Deleting the app leaves it, as macOS does with everything; Settings › App › Dictation › Remove deletes it.
+- macOS leaves the graphics chip to an app out of sight, so there's no going over to the processor there (`VoiceModel.noGraphics`). The model goes out of memory after 10 idle minutes. A window hidden or minimized ends the dictation, as leaving the app does on the phone (its scene goes to the background), but the app itself stays "active" for UIKit and hears of nothing, so the model stays its 10 minutes. Another app in front changes nothing.
+- steno isn't installed from the app any more. "This Mac" shows it only where the app itself had put it and no other app uses it, to be removed (`VoiceHere.leftover`, `OldVoiceRow`): 1.2 GB for nothing. The user's own, set up by hand, isn't shown. Removing the server still takes away what the app had put.
+- An Intel Mac: `Float16` in `GigaEngine` doesn't exist there, so the app doesn't build for it at all. It's built for Apple's chip only today; that is to be decided if it's ever given out for both.
+- **Memory** (this Mac, a trial copy; `phys_footprint`): the app 65 MB without the model, some 520 while it hears, 150 to 250 between dictations. Loaded in 0.5 to 1.8 s, a step takes about 20 ms. The first preparing after the download took 3.8 s.
+- **Compared** on 157 of the user's recordings (58 min): the graphics chip against the processor, 141 to the letter, 27 other words of 4438; with steno, raw since Dec 27, 8 of 9 to the letter, 2 other words of 290. The phone's build in the simulator hears on the processor only: against the Mac app on the processor, 143 of 157 to the letter, 29 other words of 4435, the same wavering as between the two chips. Not compared: the iPhone itself, on its graphics chip.
+- **The first loading** tried from nothing in a copy with another bundle id, through a slow proxy: the app ended in the middle (macOS goes on loading meanwhile), the network gone for 12 s, then the first dictation; also a model that fails once and twice, the window hidden in the middle, Remove. Nothing about dictation reached the server.
+- **To compare texts**: `open -g -n -W <Hegemon.app> --args -demoHear <folder of wavs> -demoHearOut <file> [-demoHearModel ~/.hegemon/speech-model/<version>] [-demoHearOn processor]` (Debug; `Recognizer.trial`): hears each file as a dictation does, before any window or
+  connection, writes a line for each and the memory, and quits. `xcrun simctl launch` takes the same arguments. The user's recordings stay on this Mac.
+
+## Through the computer: kept in the code, used by no app since Dec 28
 
 - Recognition is in steno since Dec 23 (`backend/dictation_steno.go`; the user asked): `~/Dev/steno`, a
   service on this Mac with one GigaAM v4 for all the user's apps, so that Hegemon doesn't hold a second
@@ -182,7 +195,7 @@ Dictation and voice, talked over on Dec 22 (prices of that day):
 
 The user: many won't need dictation at all. The server says in the list whether there's anything to recognize with (`dictation`, `canDictate` in `dictation_steno.go`): steno's key together with
 `~/.local/bin/steno` (a key alone may be left from a removed steno), or Whisper's model with `whisper-server`. It looks for files only, so a steno that's restarting doesn't blink the microphone away.
-Since hgm-ckr3xx this is about the Mac app only.
+Since Dec 28 no app asks it: every device recognizes by itself and always has the microphone.
 The app keeps the answer between launches (`AppStore.canDictate`); a server that doesn't say has the microphone. It's told with the next change of the list or a new connection: whatever installs steno
 from the app has to send the list afterwards. Checked by `TestCanDictate`.
 

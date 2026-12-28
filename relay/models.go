@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// The speech model for the phone (docs/dictation.md, On the iPhone): files put by hand into <data>/models/<version>/, 483 MB, the
+// The speech model for the apps (docs/dictation.md, On the device): files put by hand into <data>/models/<version>/, 483 MB, the
 // same for everybody and never changed; the app knows their sizes and checksums. They are Sber's GigaAM, MIT, with its license beside them.
 //
 //	GET /v1/model/<version>/<file>    with a token signed by a computer that's connected here, was lately, or is signed in
