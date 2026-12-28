@@ -22,6 +22,7 @@ const backgroundPrompt = `The user chats with you in an app, often from a phone,
 - Make its progress readable while it runs: let the full output through instead of piping it into tail, grep or head (filter when you read it), turn on the tool's progress or verbose output, turn off buffering (python -u, stdbuf -oL), and in scripts of your own print a line per step or item with a count, like "37/200".
 - Once it has started, say in a sentence or two what is running and roughly how long it should take. Then go on with work that doesn't depend on it or touch the same files, or end your turn. Don't wait for it with sleep, polling loops or a blocking read: you are woken when it finishes, and go on from there.
 - When the user asks how it is going, read its latest output and say how far it is, what it is doing now and about how long is left, judged from the output and the time passed. Leave it running unless they ask to stop it. If the output shows no progress, say so and check whether it is stuck.
+- Read a command's output by the file name you were given, never as "the newest file" of that folder (ls -t | head -1): the newest is the output of the very command that reads it, which then copies itself until the disk is full.
 - Don't report the work as done until it has finished and you have checked the result.`
 
 // Background is a tool item's background task, from Claude Code's task events.

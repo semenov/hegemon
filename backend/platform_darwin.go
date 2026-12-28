@@ -161,6 +161,29 @@ func programs() ([]procFiles, error) {
 	return ps, nil
 }
 
+// writersOf is the user's programs that have the file open for writing.
+func writersOf(path string) (pids []int, err error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "/usr/sbin/lsof", "-nPwl", "-F", "pa", "--", path).Output()
+	if ctx.Err() != nil {
+		return nil, fmt.Errorf("lsof: %v", ctx.Err())
+	}
+	if _, none := err.(*exec.ExitError); err != nil && !none { // it also fails when there are none
+		return nil, err
+	}
+	pid := 0
+	for _, l := range strings.Fields(string(out)) {
+		switch {
+		case l[0] == 'p':
+			pid, _ = strconv.Atoi(l[1:])
+		case (l == "aw" || l == "au") && pid > 0 && !slices.Contains(pids, pid):
+			pids = append(pids, pid)
+		}
+	}
+	return pids, nil
+}
+
 // byXcode: xcodebuild was given the folder as -derivedDataPath.
 func byXcode(dir string) bool {
 	return strings.Contains(headOf(filepath.Join(dir, "info.plist")), "<key>WorkspacePath</key>")

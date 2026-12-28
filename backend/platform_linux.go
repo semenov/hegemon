@@ -470,6 +470,27 @@ func programs() (ps []procFiles, err error) {
 	return ps, nil
 }
 
+// writersOf is the user's programs that have the file open for writing.
+func writersOf(path string) (pids []int, err error) {
+	fds, err := filepath.Glob("/proc/[0-9]*/fd/*")
+	for _, f := range fds {
+		if to, err := os.Readlink(f); err != nil || to != path {
+			continue
+		}
+		dir := filepath.Dir(filepath.Dir(f))
+		_, flags, _ := strings.Cut(textOf(filepath.Join(dir, "fdinfo", filepath.Base(f))), "flags:")
+		words := strings.Fields(flags)
+		if len(words) == 0 {
+			continue
+		}
+		mode, _ := strconv.ParseInt(words[0], 8, 64)
+		if pid, _ := strconv.Atoi(filepath.Base(dir)); pid > 0 && mode&syscall.O_ACCMODE != syscall.O_RDONLY && !slices.Contains(pids, pid) {
+			pids = append(pids, pid)
+		}
+	}
+	return pids, err
+}
+
 func byXcode(string) bool { return false }
 
 func textOf(path string) string {

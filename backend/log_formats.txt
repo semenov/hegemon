@@ -35,6 +35,9 @@ chat %s: %d saves in its tail were cut off or are damaged
 chat %s: %s is in a page already, and stays as it is there
 chat %s: %s renamed to %s
 chat %s: %v
+chat %s: a command is stopped, its output had grown to %d MB (%d programs)
+chat %s: a command's output can't be cut: %v
+chat %s: a command's output has grown to %d MB, and what writes it can't be seen: %v
 chat %s: a message held during the compact: %v
 chat %s: a new task's place: %v
 chat %s: a picture to send again: %v

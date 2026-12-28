@@ -128,6 +128,14 @@
     line into the chat's state (`last`, `wrote`), and sends it only while someone has the chat open: hours of state events
     would push the rest out of the ring. The whole tail is `GET /api/chats/:id/bgoutput?task=`, asked for every 2 s
     by what's on the screen. Agents have steps instead of output.
+  - **A command whose output runs away is stopped at 1 GiB** (`backend/runaway.go`, hgm-5uax6n, Dec 28). Claude Code writes the output of every command, also one it waits for, into `/tmp/claude-<uid>/<folder>/<session>/tasks/<id>.output`, and had set no
+    limit by 5.5 GB (2.1.354). Three commands in five days printed "the newest file" of that folder (`cat $(ls -t … | head -1)`): their own output, 50 MB a second, and on in the background after the timeout. Claude is told not to (`backgroundPrompt`, new sessions only:
+    the server's look is for all, so `promptRev` stayed); Haiku then refused to run such a loop.
+    - Every 2 s the files of running Claudes; past the limit whatever has the file open for writing is halted (`writersOf`: `lsof`, on Linux `/proc`), the file cut to 1 MB at each end, then the programs ended. The reason stands first and last in it: Claude is shown the
+      beginning of a foreground command's output, the end of a background one's. Of 2,200 honest outputs the longest was under 10 MB. The log: `grep "a command is stopped"`.
+    - A file nobody writes to is never touched, and those of ended sessions aren't cleared: macOS does that itself after some three days, and without the runaways all of them were some 20 MB.
+    - Only Claude. `hegemon task run` has its own limit (`runnerMost`). Antigravity's logs (`brain/*/.system_generated/tasks`) had none over 1 MB; Codex and OpenCode weren't looked into.
+    - `TestRunaway`, `TestRunawaySparesClaude`; live `TOWER_RUNAWAY_LIVE=1 go test -run TestRunawayLive` (20 s).
   - How the queue of tasks goes by them: `docs/projects-list.md`, "The queue and background work"; what takes longer than ten minutes, "Long commands" there.
   - `TestAutoBackground`, `TestAutoBehindChat`, `TestLastLine`, `TestHanging`; `BackgroundLive` drives the screens.
   `TestBackgroundTasks` replays a real stream (`testdata/background.jsonl`); `BackgroundStop`

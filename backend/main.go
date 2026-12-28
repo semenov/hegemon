@@ -223,6 +223,7 @@ func serve() {
 	go spareLoop()
 	go copiesLoop()
 	go watchBackground()
+	go watchOutputs()
 	go watchLong()
 	go watchLine()
 	go watchHeld()
