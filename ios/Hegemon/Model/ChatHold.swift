@@ -5,7 +5,7 @@ import UIKit
 // neither the chat's end nor the field; and what does come into the chat while you wait for nothing goes below what's on the screen. That's
 // also a task's card, a notice, a background command's line that comes or goes, a question's card.
 
-/// The chat's place is kept: what comes goes under the screen's end, what goes leaves its room empty. Until it's seen what came of it (`ChatView.settle`).
+/// The chat's place is kept: what comes goes under the screen's end. What goes leaves no empty room: at the end the last rows stay over the field. Until it's seen what came of it (`ChatView.settle`).
 struct ChatHold: Equatable {
     let n: Int
     /// The last row when it began: rows after it push none out at the top (`ChatView.firstShown`).
@@ -14,10 +14,10 @@ struct ChatHold: Equatable {
     let below: CGFloat
 }
 
-/// Empty room in the column, so that the rows stay where they are; until you send something or open the chat anew.
+/// Empty room in the column, so that the rows stay where they are; until you send something or open the chat anew. Never under the last row:
+/// the column's height was once kept from below too, and when a task's card far above got lower, the chat went up and that much stood empty over the
+/// field (hgm-s4m3n2).
 struct ChatPad: Equatable {
-    /// The least height the column has: with less in it the scroll would come down.
-    var floor: CGFloat = 0
     /// Over a chat that doesn't fill the screen: it stands at the bottom, and would rise with each new row.
     var lead: CGFloat = 0
 }
@@ -37,11 +37,14 @@ extension ChatModel {
         guard !led else { return }
         // As the chat is laid out now, before the change.
         let gap = max(0, place.view - place.height)
-        let floor = (gap > 0 ? 0 : max(0, place.offset)) + place.view
         // One that went by itself stands there with its buttons grey, as high as it was, till the chat is opened anew.
         for q in asked where !(meta.questions ?? []).contains(where: { $0.id == q.id }) { gone[q.id] = q }
-        let p = ChatPad(floor: floor, lead: pad.lead + gap)
-        if p != pad { pad = p }
+        if gap > 0 {
+            #if DEBUG
+            Log.probe("room: \(Int(pad.lead)) + \(Int(gap)) over the chat; height \(Int(place.height)), view \(Int(place.view))")
+            #endif
+            pad.lead += gap
+        }
         if hold == nil { holds += 1; hold = ChatHold(n: holds, last: last, below: max(0, place.below)) }
     }
 }
@@ -52,7 +55,7 @@ extension ChatState {
 }
 
 extension ChatEvent {
-    /// Whether it can change what's laid out.
+    /// Whether it can change what's laid out. The tasks too: their cards get lower and higher (`ScrollGeo.grew`).
     @MainActor func moves(_ chat: ChatModel) -> Bool {
         switch op {
         case "put", "append", "del", "todos", "todos+": true

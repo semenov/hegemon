@@ -226,7 +226,7 @@ struct ChatView: View {
                         .padding(.top, Self.spacing(before: box, prev: i > 0 ? items[i - 1] : nil))
                         .onHeightChange(in: Self.column) { end, by in
                             // A picture above came from the Mac: what you read below it stays in place.
-                            guard !follow, keep == nil, let to = geo.grew(end, by: by) else { return }
+                            guard !follow || chat.hold != nil, keep == nil, let to = geo.grew(end, by: by, atEnd: follow) else { return }
                             jump(to: to)
                         }
                         .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 10)), removal: .opacity))
@@ -249,8 +249,6 @@ struct ChatView: View {
             .animation(chat.loaded && !quiet ? .smooth(duration: 0.35) : nil, value: chat.boxes.count)
             .geometryGroup() // where the column is isn't animated with what comes into it
             .padding(.top, chat.pad.lead)
-            .fixedSize(horizontal: false, vertical: true) // the floor is offered as a height, and a text above was squeezed into one line
-            .frame(minHeight: chat.pad.floor, alignment: .top)
             .coordinateSpace(.named(Self.column))
         }
         .simultaneousGesture(TapGesture().onEnded { hideKeyboard() })
@@ -277,8 +275,6 @@ struct ChatView: View {
                     if let i = from.firstIndex(where: { $0.id == top }), i < from.count - window { keep = (geo.offset, geo.height) }
                 }
                 follow = atBottom
-                // Room kept below the screen isn't needed any more.
-                if chat.pad.floor > geo.offset + geo.view { chat.pad.floor = max(0, geo.offset + geo.view) }
             }
         }
         .onScrollGeometryChange(for: CGPoint.self) { g in
@@ -290,7 +286,6 @@ struct ChatView: View {
         .onScrollGeometryChange(for: CGFloat.self) { g in g.contentSize.height } action: { old, new in
             if let k = keep, new != k.height {
                 keep = nil
-                if chat.pad.floor > 0 { chat.pad.floor += new - k.height }
                 jump(to: k.offset + new - k.height)
                 return
             }

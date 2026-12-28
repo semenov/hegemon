@@ -15,8 +15,9 @@ final class ScrollGeo {
     func at(_ offset: CGFloat, of height: CGFloat) { (self.offset, self.height, added) = (offset, height, 0) }
 
     /// A row that ended at `end` changed its height: where to scroll for what's on screen to stay, if the row is above it.
-    func grew(_ end: CGFloat, by d: CGFloat) -> CGFloat? {
-        guard end <= offset else { return nil }
+    /// `atEnd`: the chat is at its end and held there: then it's the end that stays, whichever row on the screen changed.
+    func grew(_ end: CGFloat, by d: CGFloat, atEnd: Bool = false) -> CGFloat? {
+        guard end <= offset + (atEnd ? view : 0) else { return nil }
         added += d
         return offset + added
     }

@@ -214,11 +214,16 @@ scroll then", and: "Stop appears, the input changes during these quiet messages"
 - **What comes goes below what's on the screen**, at the very end of the chat too: the words, a task's card, a notice, a background command's line, a question's card. The "Questions" button comes into a place kept for it.
   Then the arrow down stands there, with a dot if it's a message or a card; it goes at the chat's end, or if what came has gone. Your own message, and the answer to it, are followed as before.
 - How (`ChatHold.swift`): before a change from the computer that nobody waits for (`awaited`), `hold` is set in the same update as the change. With it the scroll's anchor is the top, nothing follows, the first rows laid out stay
-  (`firstShown`), and 450 ms later `settle()` sees whether something is below. What goes away leaves its room (`pad.floor`): with less height the scroll would come down. A chat that doesn't fill the screen stands at the bottom and
-  would rise with each row, so the room above it becomes padding (`pad.lead`). Both go when you send something or leave the chat, the floor also when you scroll up from it.
+  (`firstShown`), and 450 ms later `settle()` sees whether something is below. A chat that doesn't fill the screen stands at the bottom and
+  would rise with each row, so the room above it becomes padding (`pad.lead`), until you send something or leave the chat.
+- **No empty room under the last row, ever** (hgm-s4m3n2; the user, Dec 28: "sometimes it goes off like that, at the bottom a gap appeared right before my eyes"). What went away used to leave its room: the column's height was kept from
+  below (`pad.floor`), all of it, with what's far above the screen. Every step of a task (`todos+`) set it anew, once a minute or more. Then a task's card somewhere above lost a line (its background command ended, a shorter title), the column got lower, the kept height
+  didn't, and the whole chat went up by that much; several cards of one task, that much each. A hidden message wasn't the cause, it only came at the same time. Now nothing is kept from below. While the place is held at the chat's end, a
+  row above the screen's end that gets lower or higher moves the scroll by as much (`ScrollGeo.grew(atEnd:)`), so what you read stands still, frame by frame. What really goes from the end (a background command's line) closes up at once.
+  Not holding for the tasks at all, and leaving it to the scroll's `.bottom` anchor, didn't do: a little above the end (`follow` holds up to 100 pt) the chat moved.
 - After more than a minute in the background nobody was reading: the chat goes to its end, as when it's opened (`Away`).
 - What SwiftUI does here, found on film: `defaultScrollAnchor(nil, for: .sizeChanges)` is the general anchor again, not none. A scroll geometry's `containerSize` is already without the insets. `.animation(_, value:)` for the arrow
-  on the whole scroll view moved the rows too: it's on the arrow alone. The column needs `.geometryGroup()` under the padding, or its rows glide there one by one. `.frame(minHeight:)` offers its height to the column, which then squeezed a two-line text far above into one: `.fixedSize` under it. A quiet turn's end took 8 pt though it draws nothing: `rows(of:)` leaves it out.
+  on the whole scroll view moved the rows too: it's on the arrow alone. The column needs `.geometryGroup()` under the padding, or its rows glide there one by one. A quiet turn's end took 8 pt though it draws nothing: `rows(of:)` leaves it out.
 
 Checked by `tools/quiet-check.py` (`docs/testing.md`).
 

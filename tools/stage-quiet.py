@@ -1,6 +1,7 @@
 # A chat that's being read while its agent works by itself, for HegemonUITests/QuietTurns (hgm-wchedc).
 # python3 tools/stage-quiet.py <dir>, the scratch server stopped; <dir>/bin has tools/claude-mock.py as claude, and hegemon.
 # mimic: a long chat. meds: it ends with a question, which stands over the field. steno: a short one, that fits the screen.
+# lab: a task's card comes and then a long answer, so the card is above the screen (hgm-s4m3n2).
 # tools/quiet-check.py runs it all and compares the frames.
 import json,time,sys,os
 R=sys.argv[1]; S=R+'/state/'; now=int(time.time()*1000); m=60000
@@ -17,3 +18,8 @@ last='Сборка установлена на оба сервера, скачи
 chat(1,'mimic',long+[t('a1','user','Как дела?',40),t('a2','text',last,39),turn('a3',39)])
 chat(2,'meds',long+[t('a1','user','Как дела?',40),t('a2','text',last+'\n\nУдалить копии старше года?\n\n- → Да, удали\n- → Нет, оставь',39),turn('a3',39)])
 chat(3,'steno',[t('a1','user','Как дела?',40),t('a2','text',last,39),turn('a3',39)])
+
+chat(4,'lab',long)
+json.dump([{'sleep':5},{'say':'\n\n'.join('Проверка %d прошла: оба сервера отвечают, задержка в норме, записи звонков сохранены в журнале.'%n for n in range(1,15))}],open(R+'/projects/lab/claude-mock.json','w'),ensure_ascii=False)
+os.makedirs(S+'tasks',exist_ok=True)
+json.dump(dict(id='T-card',key='hgm-cccccc',project='lab',title='Проверка',text='Проверить.',created=now-9000000,auto=False,readonly=False,by='chat',status='new',order=0,events=[]),open(S+'tasks/hgm-cccccc.json','w'),ensure_ascii=False)
