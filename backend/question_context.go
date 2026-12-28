@@ -192,7 +192,7 @@ func (t Todo) asking() int64 {
 const maxNotices = 5
 
 const noticeWords = `happened: <what has happened, in plain sentences for somebody who has read nothing else>
-then: <what it means for them, and what happens now by itself>
+then: <what it means for them, and what happens now by itself; several steps as a Markdown list, each on a line of its own: 1. …>
 question: <the same in one short sentence: a notification shows only this>`
 
 // giveNotice is `hegemon task notify`: something important that needs no answer. It stands in the feed too.
@@ -267,7 +267,7 @@ func (c *Chat) askingRules() string {
 	if c.isRoom() {
 		return ""
 	}
-	return inboxPrompt + "\n\n" + quotePrompt
+	return inboxPrompt + "\n\n" + quotePrompt + "\n\n" + listPrompt
 }
 
 func (c *Chat) tellInbox() bool { return !c.isRoom() && c.meta.PromptRev < inboxRev }

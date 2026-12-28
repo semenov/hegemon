@@ -298,6 +298,13 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 		if err := unmet(id); err != nil {
 			return "", err
 		}
+		r.mu.Lock()
+		again := !r.relisted && runOn(req.Text)
+		r.relisted = again // once: the next is taken as it is
+		r.mu.Unlock()
+		if again {
+			return "", errors.New("not taken yet: numbered items stand in a row in one line, which is hard to read on a phone. Make them a Markdown list, each item on a line of its own (1. …), and send the whole report once more")
+		}
 	}
 	if how == "stop" && t.ReadOnly {
 		return "", errors.New("this task changes nothing in the project, so it can't stop the others: report it as done or blocked, and say in the report what's broken")

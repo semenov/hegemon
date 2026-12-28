@@ -256,6 +256,7 @@ type Chat struct {
 	proc      *claudeProc
 
 	commenting map[string]commented // messages on their way that belong to a question (threads.go)
+	relisted   bool                 // a report has gone back for its steps in a row (lists.go)
 	returned   int                  // how often a question's context has gone back (brief.go)
 	context    *Brief               // given in this turn, for the question it will end with (context.go)
 

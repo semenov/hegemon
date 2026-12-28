@@ -80,6 +80,15 @@ names of private projects. In a note that stays, "another project of the user's"
 - `tools/keep-mine.sh` keeps each version in `~/.config/hegemon/mine/`, on `make install` too. It isn't a feature of the app: Hegemon's daily copy knows nothing of it.
 - What it held before Dec 25 is in git's history and stays there: the user decided not to rewrite it ("no need to clean the history"). No passwords or keys were in it.
 
+## Steps as a list
+
+hgm-2v636r, the user, Dec 28, of "1) … 2) … 3) …" in one paragraph on a question's page: "add an instruction to always make numbered lists in Markdown, because it's inconvenient to read like that". `backend/lists.go`:
+
+- `listPrompt`, the same for all four agents: with `askingRules` in every chat, with the line on the report in the three rules of tasks. Chats already going hear of it by `listsRev`.
+- The likely cause wasn't Russian but the shape we gave: `briefWords` showed each part as one line. It says now that steps go on the lines below.
+- **What's told is forgotten, so it's checked too** (`runOn`): three items or more, numbered from 1, in one line of a question's parts, a notice or a task's report go back to the agent. A question three times at most, a report once. Code, quotes (the user's words), "steps 1) and 2)" and a pair "1) … or 2) …" pass.
+  Messages in a chat can't be sent back, there only the instruction works. `TestRunOn`.
+
 ## Asking the user, and their words
 
 Since hgm-bhm8v2 (Dec 27) every agent that can ask the user is told the same, from one place: the shape of a question (`briefWords`, `docs/inbox.md`), to take back what has become pointless, what an important notice is for, and `quotePrompt`: the user's own words go into tasks

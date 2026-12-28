@@ -422,7 +422,7 @@ EOF
 - Wait for your background commands; they wake you when they end.
 {long}
 - What came of it is your report: put all that was found in it, with files and lines where they matter. What later sessions should know belongs in the project's notes: if it's worth that, name it in the task you add, or in the report.
-- Last, exactly one of these, in the user's language. They read it in the app, often on a phone, and in a notification: the first sentence says the main thing.
+- Last, exactly one of these, in the user's language. They read it in the app, often on a phone, and in a notification: the first sentence says the main thing. ` + listPrompt + `
 
 hegemon task done <<'EOF'
 <what was found, what you assumed, the IDs of the tasks you added>

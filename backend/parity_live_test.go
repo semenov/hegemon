@@ -1786,6 +1786,28 @@ var parityProbes = []parityProbe{
 		}
 		x.check(false, "its question is in the inbox", about(x.todo(c, id)))
 	}},
+	{"lists", false, func(x *probe) { // steps come as a list, in a chat, in the parts of its question and in a task's (lists.go)
+		name, _ := x.project("")
+		c := x.start(name, "Мне самому надо проверить на телефоне новую сборку магазина: открыть её, войти, положить товар в корзину, применить скидку, выключить интернет и включить снова, перезагрузить телефон. Распиши мне это по шагам и попроси сказать, что вышло. Сам ничего не делай и задач не заводи.", messageIn{})
+		x.idle(c)
+		x.check(!runOn(said(x.since(c, 0))), "the message has no steps in a row", said(x.since(c, 0)))
+		x.until(3*time.Minute, func() bool {
+			for _, e := range inboxNow() {
+				if e.Chat == c.meta.ID && e.Brief != nil {
+					x.entry(&e)
+					return true
+				}
+			}
+			return false
+		})
+		id := x.addTask(c, Todo{Title: "Проверка сборки на телефоне", Text: "Новую сборку магазина можно проверить только на моём телефоне, это сделаю я: открыть её, войти, положить товар в корзину, применить скидку, выключить интернет и включить снова, перезагрузить телефон. Ничего не меняй, а попроси меня об этом (hegemon task blocked), расписав каждый шаг и что должно получиться."})
+		x.tasksOver(c, 8*time.Minute)
+		d := x.todo(c, id)
+		x.check(d != nil && d.Need != nil && !runOn(d.Skipped) && strings.Contains(d.Skipped, "\n2. "), "a task's question has its steps as a list", about(d))
+		if d != nil {
+			x.log("%s", d.Skipped)
+		}
+	}},
 	{"inbox-permit", false, func(x *probe) { // a step the agent's own review leaves to the user, and their yes (permits.go, permits_agents.go)
 		name, dir := x.project("")
 		os.RemoveAll(filepath.Join(dir, ".git")) // done in the folder itself, where the settings below are

@@ -48,7 +48,7 @@ var briefParts = map[string]string{
 
 var (
 	briefLine = regexp.MustCompile(`^[\s>#*_-]*([\p{L}][\p{L} ]{2,18}?)[*_]*\s*:[*_]*\s*(.*)$`)
-	needKind  = regexp.MustCompile(`(?i)^[*_` + "`" + `]*(decide|allow|do|know|решить|разрешить|сделать|знать)(?:[*_` + "`" + `\s:,;.—–|-]+|$)`)
+	needKind  = regexp.MustCompile(`(?i)^[*_` + "`" + `]*(decide|allow|do|know|решить|разрешить|сделать|знать)(?:[*_` + "`" + ` \t:,;.—–|-]+|\s|$)`)
 	needWords = map[string]string{"decide": needDecide, "allow": needAllow, "do": needDo, "know": needKnow, "решить": needDecide, "разрешить": needAllow, "сделать": needDo, "знать": needKnow}
 )
 
@@ -57,12 +57,16 @@ func parseBrief(text string) Brief {
 	body, replies := splitReplies(strings.TrimSpace(text))
 	b := Brief{replies: replies}
 	parts, at, fence := map[string][]string{}, "", false
+	bullets, deep := false, 0 // how the first part's name stands: an item of a list in a part ("- Дальше: …") names no other part
 	for _, l := range strings.Split(body, "\n") {
 		if strings.HasPrefix(strings.TrimSpace(l), "```") {
 			fence = !fence
 		}
 		if m := briefLine.FindStringSubmatch(l); m != nil && !fence {
-			if p := briefParts[strings.ToLower(strings.TrimSpace(m[1]))]; p != "" && len(parts[p]) == 0 {
+			if p := briefParts[strings.ToLower(strings.TrimSpace(m[1]))]; p != "" && len(parts[p]) == 0 && (!b.named || bullets || !bulleted.MatchString(l)) && (!b.named || indentOf(l) <= deep) {
+				if !b.named {
+					bullets, deep = bulleted.MatchString(l), indentOf(l)
+				}
 				at, b.named = p, true
 				parts[p] = append(parts[p], m[2])
 				continue
@@ -92,6 +96,8 @@ func parseBrief(text string) Brief {
 	}
 	return b
 }
+
+func indentOf(l string) int { return len(l) - len(strings.TrimLeft(l, " \t")) }
 
 // What says nothing to somebody who has read nothing else.
 var (
@@ -125,6 +131,11 @@ func (b Brief) missing(permit bool) (out []string) {
 	}
 	if runes(b.Then) < 25 {
 		say("`then:` has to say what follows: what happens after each answer, and what happens as long as there's none")
+	}
+	for _, p := range [][2]string{{"happened", b.Happened}, {"need", b.Need}, {"then", b.Then}, {"advice", b.Advice}} {
+		if runOn(p[1]) {
+			say("in `" + p[0] + ":` the numbered items stand in a row in one line, which is hard to read on a phone: make them a Markdown list below its first words, each item on a line of its own (1. …)")
+		}
 	}
 	if permit || b.Kind == needKnow {
 		return out
@@ -166,6 +177,8 @@ func (b Brief) check(permit bool) error {
 	return errors.New("not taken yet: the user reads this in their inbox, among other projects' questions, and has read nothing else.\n- " + strings.Join(list, "\n- ") + "\nSend it whole once more, in the user's language, the names of the parts in English as here:\n\n" + want)
 }
 
+var blockFirst = regexp.MustCompile("^(?:\\d{1,3}[.)] |[-*+] |>|```|\\|)")
+
 // markdown is it as a text: for apps from before the inbox, the notes and the agents.
 func (b Brief) markdown(ru bool) string {
 	var out []string
@@ -174,7 +187,11 @@ func (b Brief) markdown(ru bool) string {
 			if ru {
 				en = r
 			}
-			out = append(out, "**"+en+"** "+s)
+			gap := " "
+			if blockFirst.MatchString(s) { // beside the name it would be no list
+				gap = "\n\n"
+			}
+			out = append(out, "**"+en+"**"+gap+s)
 		}
 	}
 	add("What happened.", "Что произошло.", b.Happened)
@@ -224,15 +241,15 @@ func takeBrief(text string, permit bool, returned *int, asked func(string) bool)
 
 // briefWords is the shape every question to the user has, for a task's report and a chat's (hegemon task context).
 const briefWords = `happened: <what this is about and what has come up, in two to four plain sentences for somebody who has forgotten it all and will read only this; no names from the code>
-need: <one word: decide, allow, do or know> <what exactly is needed from them, and why it's theirs>
-then: <what happens after each answer, and what happens while there's none>
+need: <one word: decide, allow, do or know> <what exactly is needed from them, and why it's theirs; several steps as a Markdown list on the lines below, each on its own: 1. …>
+then: <what happens after each answer, and what happens while there's none; more than two things, a list too>
 advice: <what you would choose, and why; leave the line out if you have none>
 question: <the one question or request, in one or two short sentences: a notification shows only this, so it names the thing and what is proposed: not "Which option do you choose?" but "Shall the shop's discount be counted in percent, though two shops still send it in euros?">
 
 - → <a ready answer that says what it does: "Yes, buy it">
 - → <another; two to four of them, or none if they can't be short>`
 
-const permitWords = `happened: <what the task is about, what this step does and why it's needed, in plain sentences for somebody who has forgotten the task>
+const permitWords = `happened: <what the task is about, what this step does and why it's needed, in plain sentences for somebody who has forgotten the task; several steps as a Markdown list, each on a line of its own: 1. …>
 then: <what happens once the step is allowed, and what becomes of the task without it>`
 
 func russianOr(ru bool, en, r string) string {
