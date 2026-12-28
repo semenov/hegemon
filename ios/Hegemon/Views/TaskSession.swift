@@ -216,7 +216,7 @@ struct TaskSessionView: View {
     /// project's name. A tap opens the task's page, as the name opens the project's panel.
     private var header: some View {
         let label = VStack(spacing: 1) {
-            Text(todo?.name ?? tr("Session", "Сессия")).font(.ui(15, .semibold)).foregroundStyle(Theme.text)
+            Text(todo?.name ?? tr("Task's chat", "Чат задачи")).font(.ui(15, .semibold)).foregroundStyle(Theme.text)
             HStack(spacing: 4) {
                 if let t = todo {
                     Image(systemName: t.stage.icon).font(.ui(9, .semibold)).accessibilityHidden(true)
@@ -230,7 +230,7 @@ struct TaskSessionView: View {
                         TaskKey.label(k, size: 11.5)
                     }
                 } else {
-                    Text(tr("Session", "Сессия")).font(.ui(11)).foregroundStyle(Theme.muted)
+                    Text(tr("Task's chat", "Чат задачи")).font(.ui(11)).foregroundStyle(Theme.muted)
                 }
             }
             .foregroundStyle(todo?.stage.color ?? Theme.muted)

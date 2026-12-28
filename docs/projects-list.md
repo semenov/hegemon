@@ -802,7 +802,9 @@
     the user picked sections, not commits as lines of the history): `work` in the app's task, made from `runs`: commits by repository
     (its name only if it isn't the folder itself), those left on a branch apart ("Unfinished", "Not merged" once done), the time of all runs.
     A branch counts if it was made or moved during the run, or was unfinished after the one before, and HEAD doesn't have it.
-  - The session is "Full log" at the right of the agent's heading (`task.session`), seen without scrolling. It was a gray line under the text (a long one hid it), then a card under the head (`SessionRow`), whose words the heading says now.
+  - The way into the session is a card of its own, "Task's chat" ("Чат задачи", the user's word for it), right under the agent's heading and before its words (`TaskChatRow`, `task.session`): the same in every state, and seen without scrolling
+    (hgm-ygjsww; the user: "how do I get into the task's chat? I see it here, but it isn't so noticeable"). The only way in: "Full log" ("Ход работы"), small and gray at the right of the heading, went with it; it wasn't found, and sounded like a technical log.
+    Before that it was a gray line under the text (a long one hid it), then a card under the head (`SessionRow`), whose words repeated the state; so the card's second line says what's inside, not how the task stands.
     Not there before the first go. In the history a dot on a line for each event: Claude's mint, a question or failure pink, the user's blue. No gradients and no big buttons, both turned down before. `TaskScreen/testPages`.
   - It opens the task's room as a chat, live, only to read: "Write to Claude" at its end leads to the task's page. It had a box too until hgm-x46w4m: two places to write to one agent, and the answer to be looked for in both.
     Old tasks without a room show their part of the project's chat (`GET /api/chats/:id/session?todo=`; found by the session named in each `fresh` item).

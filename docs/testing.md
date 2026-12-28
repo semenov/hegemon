@@ -227,7 +227,7 @@ project of that name (Dec 26). The on-screen keyboard comes in a simulator with 
 `TaskScreen/testHistory` (long entries of a task's history): `python3 tools/stage-task-history.py $S` with the scratch server stopped, `TOWER_CHAT=dddddddd-1111-4222-8333-444444444444`.
 `testHistoryDays` (texts at one place, days as headings, both clocks): the same script with `days` after `$S`, the same chat, `TOWER_SHOTS`, `TOWER_RU=1`; iPad too. A 12-hour clock in a test is `-AppleLocale en_US`: `-AppleICUForce12HourTime` does nothing here.
 
-`TaskScreen/testPages` shoots the pages of the tasks named in `TOWER_TASKS` ("<title>=<words in the heading of the agent's place, or none>|...").
+`TaskScreen/testPages` shoots the pages of the tasks named in `TOWER_TASKS` ("<title>=<words in the heading of the agent's place, or none>|..."). `TOWER_RU=1` for the app in Russian.
 
 `RunningTask` wants hegemon's hgm-uuzmj6 running: `"go": true` in its file after `stage-tasks.py` and the sleeping `claude`. For `testEnds`
 that `claude` waits for a file, then prints one line, `{"type":"result","subtype":"success","is_error":false,"result":"ok","session_id":"s"}`, and

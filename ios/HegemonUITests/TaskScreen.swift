@@ -199,8 +199,9 @@ final class TaskScreen: XCTestCase {
         let env = ProcessInfo.processInfo.environment
         guard let chat = env["TOWER_CHAT"], let tasks = env["TOWER_TASKS"] else { throw XCTSkip("TOWER_CHAT, TOWER_TASKS not set") }
         let app = XCUIApplication()
-        app.launchArguments = ["-openChat", chat]
+        app.launchArguments = ["-openChat", chat] + (env["TOWER_RU"] != nil ? ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU"] : [])
         app.launch()
+        Tasks.allowNotifications(app)
         let open = app.buttons["tasks.open"]
         XCTAssertTrue(open.waitForExistence(timeout: 20))
         open.tap()

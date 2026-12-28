@@ -97,14 +97,12 @@ extension Todo {
     }
 }
 
-/// The heading of the agent's place: what it is, in the state's color, and who writes it. At its right end the way to all
-/// the agent did there, step by step.
+/// The heading of the agent's place: what it is, in the state's color, and who writes it.
 struct PlaceHeading: View {
     let task: Todo
     var name: String?
     /// It's at it this moment.
     var working = false
-    let log: (() -> Void)?
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -116,24 +114,44 @@ struct PlaceHeading: View {
                     .accessibilityIdentifier("task.writer")
             }
             if working { Beacon(mode: .working, size: 7).padding(.leading, 4).accessibilityHidden(true) }
-            Spacer(minLength: 8)
-            if let log {
-                Button { Haptics.tap(); hideKeyboard(); log() } label: {
-                    HStack(spacing: 5) {
-                        Text(tr("Full log", "Ход работы"))
-                        Image(systemName: "chevron.right").font(.ui(11, .semibold))
-                    }
-                    .font(.ui(14)).foregroundStyle(Theme.muted)
-                    .padding(.vertical, 8).padding(.leading, 12).contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .padding(.vertical, -8)
-                .accessibilityIdentifier("task.session")
-            }
+            Spacer(minLength: 0)
         }
         .lineLimit(1)
         .padding(.top, 14)
         .overlay(alignment: .top) { Theme.line.frame(height: 1) }
+    }
+}
+
+/// The way into the task's chat, right under the agent's heading, whatever the state (the user, hgm-ygjsww: "how do I get
+/// into the task's chat? I see it here, but it isn't so noticeable").
+struct TaskChatRow: View {
+    let task: Todo
+    /// It's at it this moment.
+    var working = false
+    let open: () -> Void
+
+    var body: some View {
+        Button { Haptics.tap(); hideKeyboard(); open() } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "bubble.left.and.text.bubble.right.fill").font(.ui(15, .semibold)).foregroundStyle(Theme.accent)
+                    .frame(width: 38, height: 38)
+                    .background(Theme.accent.opacity(0.14), in: .rect(cornerRadius: 11, style: .continuous))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(tr("Task's chat", "Чат задачи")).font(.ui(15.5, .semibold)).foregroundStyle(Theme.text)
+                    Text(working ? tr("What \(task.agent) is doing now", "Что \(task.agent) делает сейчас")
+                         : tr("All that \(task.agent) wrote and did", "Всё, что \(task.agent) писал и делал"))
+                        .font(.ui(13)).foregroundStyle(Theme.muted).lineLimit(1)
+                }
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.right").font(.ui(11, .medium)).foregroundStyle(Theme.faint).accessibilityHidden(true)
+            }
+            .pageCard()
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("task.session")
     }
 }
 

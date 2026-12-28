@@ -765,9 +765,10 @@ private struct TaskDetails: View {
     @ViewBuilder private func place(_ t: Todo) -> some View {
         // Only what stands now; what was said before and since is in the comments.
         let now = t.status == .needsYou || t.status == .done ? t.lines.last { $0.reports } ?? TalkLine(at: 0, kind: t.status == .done ? "done" : t.failed == true ? "failed" : "asked") : nil
+        let working = t.status == .running && !later(t) && !t.waitsForRun && t.background?.isEmpty != false
         VStack(alignment: .leading, spacing: 14) {
-            PlaceHeading(task: t, working: t.status == .running && !later(t) && !t.waitsForRun && t.background?.isEmpty != false,
-                         log: t.work?.session != true ? nil : { if let toSession { toSession() } else { inSession = true } })
+            PlaceHeading(task: t, working: working)
+            if t.work?.session == true { TaskChatRow(task: t, working: working) { if let toSession { toSession() } else { inSession = true } } }
             if t.status == .running { going(t) }
             if t.runsLong { LongRuns(task: t, chat: chat) }
             if let lines = t.things, !lines.isEmpty { ThingLines(lines: lines) }
