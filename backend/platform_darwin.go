@@ -31,6 +31,7 @@ const (
 	serviceTool    = "launchctl"
 	outsideKinds   = `a browser, headless too (Playwright, Chromium, Chrome, WebKit: "bootstrap_check_in ... Permission denied", "Abort trap"); starting, stopping or restarting a service of the system (launchctl, and any program that calls it: "Bootstrap failed: 5: Input/output error"); a build tool with a sandbox of its own (xcodebuild, swift build: "sandbox_apply: Operation not permitted")`
 	startsAt       = "and at login"
+	madeThings     = "containers and their images, simulators, virtual machines"
 	whisperInstall = "brew install whisper-cpp"
 )
 

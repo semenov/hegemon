@@ -2,11 +2,13 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -30,10 +32,15 @@ func TestMain(m *testing.M) {
 	if os.Getenv("TOWER_STATE") != "" {
 		os.Exit(m.Run())
 	}
-	dir, err := os.MkdirTemp("", "hegemon-test")
+	dropLeft()
+	// All that the tests make, t.TempDir's too, lies in one folder that has our number in its name.
+	top, err := os.MkdirTemp("", fmt.Sprintf("%s%d-", testsTop, os.Getpid()))
 	if err != nil {
 		log.Fatal(err)
 	}
+	os.Setenv("TMPDIR", top)
+	dir := filepath.Join(top, "state")
+	os.Mkdir(dir, 0o700)
 	realStateDir, stateDir = stateDir, dir
 	agLimitsAfter = time.Hour
 	checkBriefs = false      // brief_test.go tries it; the others ask in a word
@@ -45,8 +52,23 @@ func TestMain(m *testing.M) {
 	checkKept, checkSaved = keptIsChat, diskIsKept // every save in every test (saving_test.go)
 	code := m.Run()
 	endLeft()
-	os.RemoveAll(dir)
+	os.RemoveAll(scratchRoot())
+	removeAll(top)
 	os.Exit(code)
+}
+
+const testsTop = "hegemon-tests-"
+
+// dropLeft removes what tests left that were killed or ran out of time, once their process is gone: some 350 such folders lay there by Dec 28.
+func dropLeft() {
+	left, _ := filepath.Glob(filepath.Join(os.TempDir(), testsTop+"*"))
+	for _, d := range left {
+		pid, _, _ := strings.Cut(strings.TrimPrefix(filepath.Base(d), testsTop), "-")
+		if n, err := strconv.Atoi(pid); err == nil && n > 0 && syscall.Kill(n, 0) == syscall.ESRCH {
+			os.RemoveAll(scratchRootOf(filepath.Join(d, "state")))
+			removeAll(d)
+		}
+	}
 }
 
 // endLeft ends whatever the tests started and didn't wait for, once for all of them. A runner looks for its "stop" once a second, and its

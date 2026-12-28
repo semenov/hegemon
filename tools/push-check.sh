@@ -8,7 +8,7 @@ key=$1 team=$2
 root=$(cd "$(dirname "$0")/.." && pwd)
 sim=$("$root/tools/sim.sh")
 port=${PUSH_CHECK_PORT:-$((18720 + ${HEGEMON_COPY:-0}))}
-dir=$(mktemp -d /tmp/hegemon-push.XXXXXX)
+dir=$(mktemp -d "${HEGEMON_TMP:-/tmp}/hegemon-push.XXXXXX")
 export TOWER_STATE=$dir/state TOWER_CONFIG=$dir/config.json
 mkdir -p "$dir/state" "$dir/projects" "$dir/data"
 echo "{\"projects_dir\":\"$dir/projects\",\"relay\":\"ws://127.0.0.1:$port\",\"mac_name\":\"Scratch\"}" > "$TOWER_CONFIG"
@@ -28,7 +28,7 @@ relay=$!
 sleep 1
 TOWER_DEBUG=1 "$dir/hegemon" serve > "$dir/serve.log" 2>&1 &
 serve=$!
-trap 'kill $serve $relay 2>/dev/null' EXIT
+trap 'kill $serve $relay 2>/dev/null; rm -f "$dir/relay" "$dir/hegemon"' EXIT
 sleep 3
 echo "in $dir"
 link=$("$dir/hegemon" pair --no-wait | grep -o 'hegemon://[^ ]*')

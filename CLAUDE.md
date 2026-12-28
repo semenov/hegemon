@@ -117,8 +117,8 @@ A task may work in a copy (`~/.hegemon/copies/hegemon-<n>`, a git worktree; its 
 beside others. Then what's above and below holds with these differences:
 
 - `cd ios && xcodegen generate` first: the Xcode project isn't in git. Builds go to the copy's own `ios/build`.
-- The simulator is `$(tools/sim.sh)`, one of the copy's own, never the project folder's.
-- Scratch servers: state and config in a `mktemp -d` of your own, and stop only yours.
+- The simulator is `$(tools/sim.sh)`, an iPad `$(tools/sim.sh ipad)`: the copy's own, never the project folder's, and make no others.
+- Scratch servers, builds of tests, films: in `$HEGEMON_TMP` (`mktemp -d "$HEGEMON_TMP/x.XXXXXX"`), which goes by itself after the task; stop only your servers.
 - The phone, the Mac app, `make install`, `git push origin main` and the relay's deploy only after `hegemon task land`, before
   the report: until then nobody else merges, so what you install is main. Never install from a branch.
 - The relay is deployed from the project's own folder (`~/Dev/hegemon/relay`): the user's uncommitted `homebase.toml` is there.

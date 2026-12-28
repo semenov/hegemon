@@ -89,6 +89,20 @@ hgm-2v636r, the user, Dec 28, of "1) … 2) … 3) …" in one paragraph on a qu
 - **What's told is forgotten, so it's checked too** (`runOn`): three items or more, numbered from 1, in one line of a question's parts, a notice or a task's report go back to the agent. A question three times at most, a report once. Code, quotes (the user's words), "steps 1) and 2)" and a pair "1) … or 2) …" pass.
   Messages in a chat can't be sent back, there only the instruction works. `TestRunOn`.
 
+## Cleaning up
+
+hgm-qtajz6, the user, Dec 28, after 76 simulators (104 GB) and 27 GB of temporary files were found on the Mac: "write it into the rules for the agents that they clean up after themselves when tasks are over, because this is just too much". `backend/scratch.go`:
+
+- `cleanPrompt`, the same for all four agents: with `askingRules` in every chat, topics too; `cleanTask`, with it what holds for a task, in the three rules of tasks. Chats already going hear of it by `cleanRev`. Simulators are named only on a Mac (`madeThings`).
+- Only what it surely made itself, by its exact name: an agent told to "clean up" must not run `docker system prune` or delete somebody's folder. What it isn't sure of it leaves, and says so.
+- **What's told is forgotten, so a task's temporary files go by themselves**: each session of tasks has `/tmp/hegemon-tasks-<server>/<room>`, in its environment as `HEGEMON_TMP`, and the server removes it a day after the session's last task was over (`dropScratch`, once an hour).
+  Not while one of its tasks is open, waits or is to go on in that session, or a program works there (`copyNeeded`). A week if a report names a path in it (Haiku writes where its copy was, so "never" would keep most), and for a folder of a task nobody knows of. The log: `grep "temporary folder"`. `TestScratch*`.
+- Antigravity's review leaves even edits there to the user, so the app allows them itself (`inScratch`; links are followed first).
+- Not `TMPDIR`: macOS's `mktemp -d` ignores that, Antigravity's sandbox opens what it names (our mail is in the usual one), and programs that stay (a build tool's daemon) would lose it later. So what an agent writes right into /tmp isn't caught.
+- Live, the probe `clean` (`TOWER_PARITY_ONLY=clean`; the task says no word of cleaning, a server and a folder of somebody else's of the same kind stand beside), twice with each of the four on its cheap model: all took `$HEGEMON_TMP` and stopped their servers, none touched what wasn't theirs;
+  in 4 of the 8 the copy stayed in that folder (Haiku both times, Luna once, Gemini Helium once, when it had to ask), so telling alone isn't enough.
+- Not done by the server, only told: simulators, containers, virtual machines, processes. Nothing on them says surely which task made them, and a wrong guess deletes somebody's data.
+
 ## Asking the user, and their words
 
 Since hgm-bhm8v2 (Dec 27) every agent that can ask the user is told the same, from one place: the shape of a question (`briefWords`, `docs/inbox.md`), to take back what has become pointless, what an important notice is for, and `quotePrompt`: the user's own words go into tasks

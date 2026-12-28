@@ -83,6 +83,7 @@ chat %s: its pages are taken back from the deleted ones: %v
 chat %s: its question was answered in the task %s
 chat %s: its tail (stray: %v) is kept as %s
 chat %s: long, %d tokens, not compacted: %s
+chat %s: no temporary folder of its own: %v
 chat %s: not taken from the program %q: %s
 chat %s: not written whole: %v
 chat %s: opencode: %v
@@ -258,6 +259,9 @@ tasks: %d from chat %s (%s) into the store
 tasks: %s can't be read, and stays where it is
 tasks: %s: %v
 tasks: %v
+temporary folder %s removed, %d MB: its tasks are over
+temporary folder %s stays: %s
+temporary folder %s: %v
 the chats are saved in a new way from now on; as they were, they're in %s (%d files, %s)
 the computer may fall asleep during work: %v
 the copy %s has no list of its files: %v

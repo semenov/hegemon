@@ -137,6 +137,9 @@ func (c *Chat) localEnv() []string {
 	if c.meta.Copy > 0 { // which one, for what each takes for its own (a simulator, a port)
 		env = append(env, fmt.Sprintf("HEGEMON_COPY=%d", c.meta.Copy))
 	}
+	if c.isRoom() {
+		env = append(env, "HEGEMON_TMP="+c.scratchDir())
+	}
 	return env
 }
 

@@ -13,7 +13,7 @@ import (
 //
 // Each has:
 //
-//	computer, computerKind, serviceManager, serviceTool, startsAt,
+//	computer, computerKind, serviceManager, serviceTool, startsAt, madeThings,
 //	outsideKinds                                 what works only out of Codex's sandbox (outside.go)
 //	whisperInstall                               words for texts
 //	homeOfPrograms, foldersOfSystem              where nobody keeps projects

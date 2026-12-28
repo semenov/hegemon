@@ -472,6 +472,10 @@ func (c *Chat) agAsked(l cxLine) {
 			c.agReply(a, a.said(true))
 			return
 		}
+		if path, _ := in["file_path"].(string); (tool == "Edit" || tool == "Write") && c.inScratch(path) {
+			c.agReply(a, a.said(true)) // its commands write there anyway; its review left even that to the user (Dec 28)
+			return
+		}
 		if what := homeSearch(command, c.projectDir()); what != "" { // as Claude's hook does (folders.go)
 			log.Printf("chat %s: a search of the home folder stopped: %s", c.meta.ID[:8], clip(what, 80))
 			c.agRefuse(a, searchRefusal(what))

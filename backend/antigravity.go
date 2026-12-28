@@ -405,7 +405,7 @@ const agTaskPrompt = `You work in Hegemon on the user's tasks while they are awa
 
 // agReadOnlyPrompt: a sandbox can't start inside another, so in ours (guarded) each command that goes to its own
 // fails with 71. Outside of it they're still in ours, and its review looks at each.
-const agReadOnlyPrompt = "This task changes nothing in the project: its folder is closed for writing by the app, and that stays so whatever you run. Your own sandbox can't start inside that (sandbox_apply: Operation not permitted), so here set BypassSandbox on every command from the first one, the `hegemon` ones too. Scripts and trial files go to a temporary folder (mktemp -d)."
+const agReadOnlyPrompt = "This task changes nothing in the project: its folder is closed for writing by the app, and that stays so whatever you run. Your own sandbox can't start inside that (sandbox_apply: Operation not permitted), so here set BypassSandbox on every command from the first one, the `hegemon` ones too. Scripts and trial files go to a temporary folder (in $HEGEMON_TMP)."
 
 // agInstructions go on top of Antigravity's own. They're given each time the session is opened, never when
 // it's made: those it would keep for good, beside any later ones. So they can change at any time, and no

@@ -104,7 +104,7 @@ func TestQuestionTalk(t *testing.T) {
 	if e := r.inbox()[0]; e.Comments != 2 || e.Busy || e.ID != id {
 		t.Fatalf("%+v", e)
 	}
-	if now := r.snap(); strings.Contains(now, "lasts longer") || len(now) != len(before) && strings.Contains(now, "c1") {
+	if now := r.snap(); strings.Contains(now, "lasts longer") || len(now) != len(before) && strings.Contains(now, `"c1"`) {
 		t.Fatal("the talk stands in the feed", now)
 	}
 	r.wantOpen("Which colour shall the shed have? Blue/Red")

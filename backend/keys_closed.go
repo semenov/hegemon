@@ -65,6 +65,11 @@ func ownFolder(dir string) error {
 	if err := os.Mkdir(dir, 0o700); err != nil && !os.IsExist(err) {
 		return err
 	}
+	return ownFolderThere(dir)
+}
+
+// ownFolderThere is that for one that isn't to be made.
+func ownFolderThere(dir string) error {
 	st, err := os.Lstat(dir)
 	if err != nil {
 		return err

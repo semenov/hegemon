@@ -187,8 +187,8 @@ Besides: **Google keeps Antigravity's conversations** (`docs/engines.md`), and s
 ## How to run it
 
 ```sh
-cd backend && ../tools/go.sh test -c -o /tmp/p/parity.test .      # the name must end in .test (docs/testing.md)
-TOWER_PARITY=codex TOWER_PARITY_OUT=/tmp/p/codex /tmp/p/parity.test -test.run '^TestParity$' -test.v -test.timeout 100m
+cd backend && P=$(mktemp -d "${HEGEMON_TMP:-/tmp}/p.XXXXXX"); ../tools/go.sh test -c -o $P/parity.test .      # the name must end in .test (docs/testing.md)
+TOWER_PARITY=codex TOWER_PARITY_OUT=$P/codex $P/parity.test -test.run '^TestParity$' -test.v -test.timeout 100m
 # or claude, opencode, antigravity: on its cheap model, Claude on Sonnet where the chat files tasks by itself (`docs/testing.md`), or a model by name; TOWER_PARITY_ONLY=home,card for some; crash runs by itself for Codex and OpenCode
 ```
 

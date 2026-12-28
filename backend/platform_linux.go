@@ -46,6 +46,7 @@ const (
 	serviceTool    = "systemctl"
 	outsideKinds   = `a browser, headless too (Playwright, Chromium, Chrome, Firefox); starting, stopping or restarting a service of the system (systemctl, and any program that calls it); a build tool with a sandbox of its own (bubblewrap, user namespaces)`
 	startsAt       = "as a service of systemd's"
+	madeThings     = "containers and their images, virtual machines"
 	whisperInstall = "build whisper.cpp"
 )
 

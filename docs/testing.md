@@ -4,7 +4,7 @@ Test setup without touching the real one: a separate server with its own state, 
 simulator, and messages sent from the Go test client.
 
 ```sh
-S=<scratch dir>; cd backend
+S=$(mktemp -d "${HEGEMON_TMP:-/tmp}/hgm.XXXXXX"); cd backend   # stop the server and remove it when you're done
 TOWER_STATE=$S/state TOWER_CONFIG=$S/config.json nohup ./hegemon serve > $S/serve.log 2>&1 &
 LINK=$(TOWER_STATE=$S/state TOWER_CONFIG=$S/config.json ./hegemon pair --no-wait | grep -o 'hegemon://[^ ]*')
 xcrun simctl launch <sim> ai.semenov.hegemon -pairLink "$LINK"          # pair the simulator
@@ -309,6 +309,15 @@ The other `go test` and `go build` commands in the notes and in the tests' heade
 GitHub's check and `tools/test-linux.sh` have caches of their own. Don't clean the shared cache: other projects use it.
 
 **Xcode: `-derivedDataPath` with every `xcodebuild`**, `test-without-building -xctestrun <file>` too: without it each run's logs and results go to a new `~/Library/Developer/Xcode/DerivedData/Hegemon-*` (97 of them on Dec 23-25, 1.6 GB, all from such UI tests).
+
+## What tests leave behind
+
+hgm-qtajz6, Dec 28: 142 programs of `tools/test.sh` (40 MB each, 5 GB), some 400 folders of tests that were killed, 1600 empty ones for Antigravity's mail lay in the temporary folder. Now:
+
+- `tools/test.sh` removes its folder; when tests fail it stays without the program, for reading.
+- All that a test process makes lies in one `hegemon-tests-<pid>-…` (`TestMain` sets `TMPDIR` to it), removed at its end; what a killed one left the next run removes (`dropLeft`).
+- Simulators: only by `tools/sim.sh`, for an iPad `tools/sim.sh ipad`. A copy's two stay for its next tasks; those of a copy that's gone the script deletes. Never `simctl create` by hand.
+- A stand (scratch server, a built test program, films, pictures) goes into `$HEGEMON_TMP`, not right into `/tmp`: Hegemon removes that folder after the task.
 
 ## A virtual Mac
 
