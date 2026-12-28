@@ -119,6 +119,52 @@ final class TaskBack: XCTestCase {
         XCTAssertTrue(open.waitForExistence(timeout: 5), "not on the main screen")
     }
 
+    /// The project's name on the page: its tasks over the page, and Close is the page again; on a page opened from
+    /// those tasks it leads back to them, without another list over it.
+    /// The first and the last card in all the tasks on the screen (stage-tasks.py: of two projects).
+    func testProject() throws {
+        app.launch()
+        Tasks.allowNotifications(app)
+        let open = app.buttons["today.Open"]
+        XCTAssertTrue(open.waitForExistence(timeout: 20), "no Today")
+        sleep(2)
+        open.tap()
+        let cards = app.buttons.matching(identifier: "all.task")
+        XCTAssertTrue(cards.firstMatch.waitForExistence(timeout: 5))
+        sleep(1)
+        app.swipeDown(velocity: .fast) // from Open, where it begins, to the top
+        sleep(1)
+        let name = app.buttons.matching(identifier: "task.project")
+        let row = app.descendants(matching: .any).matching(identifier: "task.row").firstMatch
+        let seen = cards.allElementsBoundByIndex.filter { $0.isHittable && $0.frame.minY > 100 && $0.frame.maxY < app.frame.maxY - 60 }
+        var titles: Set<String> = []
+        for (i, card) in [try XCTUnwrap(seen.first), try XCTUnwrap(seen.last)].enumerated() {
+            card.tap()
+            onPage("project-\(i)")
+            XCTAssertTrue(name.firstMatch.isHittable, "no project's name on the page")
+            let title = name.firstMatch.label
+            titles.insert(title)
+            name.firstMatch.tap()
+            XCTAssertTrue(row.waitForExistence(timeout: 10), "not the project's tasks")
+            sleep(1)
+            Tasks.shot(app, "back-project-\(i)-list")
+            row.tap()
+            sleep(2)
+            let inner = try XCTUnwrap(name.allElementsBoundByIndex.last { $0.isHittable }, "no name on the page from the list")
+            XCTAssertEqual(inner.label, title)
+            inner.tap()
+            sleep(1)
+            XCTAssertTrue(row.isHittable, "not back in the list")
+            Tasks.close(app)
+            sleep(1)
+            XCTAssertTrue(name.firstMatch.isHittable, "Close isn't the page")
+            back()
+            XCTAssertFalse(menu.exists, "the page is still there")
+            XCTAssertTrue(card.isHittable, "not in all the tasks")
+        }
+        XCTAssertEqual(titles.count, 2, "one project's name on both")
+    }
+
     #if !targetEnvironment(macCatalyst)
     /// A notification's task over the main screen, another project's chat, that chat's open tasks and another
     /// task's page, and from a cold start; then a chat's own notification, which opens the chat over none of them.

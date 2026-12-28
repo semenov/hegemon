@@ -765,7 +765,9 @@
     pink. One place, `Todo.Stage.color`, also for section titles and Today's counts. A new task is always "Open"; what it
     waits for ("starts next", "you start it", "after the one before") is in the quiet text beside the badge.
   - The page (`TaskDetails`, `TaskPage.swift`; hgm-x46w4m, Dec 25: "in one place there's now the task's text, now the agent's words, and I can't tell whose they are"): the same parts in the same order in every state.
-    1. The card's head larger: title, state, number.
+    1. The card's head larger: the project, title, state, number. The project's name is there always, wherever the page was opened from (hgm-xxqya4; the user: "why is there no project on a task's page? Which one does it belong to?
+       It should be shown as on the card"), but not with one project only (`store.among`). In 15, as on a question's page. A tap opens the project's tasks over the page (Close is the page again); on a page opened from that list it goes back to it (`toList`),
+       so lists don't pile up. `TaskBack/testProject`.
     2. What was asked for, with no label. Always here and never in place of anything. Whole till the agent has written something, then folded.
     3. The agent's place (`place`), under a line, with a heading in the state's color (`placeName`: Not started yet, How it's going, Question, What went wrong, Result) and who writes. What it says is read from top to bottom, its question and the answers
        last: don't pull the question out of the text. Then what was said about it. That it asks is seen at once from the state and the heading; "To the question" over the box leads there while it's out of sight.

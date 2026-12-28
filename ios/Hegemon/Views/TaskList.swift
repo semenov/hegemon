@@ -172,6 +172,7 @@ struct TaskList: View {
 
     private func page(_ id: String, toSession: (() -> Void)? = nil) -> some View {
         TaskDetails(chat: chat, id: id, alone: task != nil && toSession == nil, toSession: toSession, canFollow: id != chat.todos.first { $0.status != .needsYou }?.id, canStart: chat.todos.first { $0.id == id }.map(canStart) ?? false,
+                    toList: task == nil ? { (shown, talk, onPage) = (nil, nil, false) } : nil,
                     start: { run { await chat.startTodo(id) } }, run: run)
     }
 
@@ -384,10 +385,14 @@ private struct TaskDetails: View {
     /// Not the first one: "continues the previous one" is for those that start by themselves.
     let canFollow: Bool
     let canStart: Bool
+    /// Back to the project's list, if it's under this page; else a tap on the project's name opens it over the page.
+    let toList: (() -> Void)?
     let start: () -> Void
     let run: (@escaping () async -> String?) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var inSession = false
+    /// The project's tasks, over the page.
+    @State private var projectTasks: TaskOver?
     /// Files are on their way: the page stays till they're there.
     @State private var sending = false
     /// The panel of who does it.
@@ -416,7 +421,7 @@ private struct TaskDetails: View {
 
     private var talks: Bool { chat.store?.talksOnTasks == true }
 
-    init(chat: ChatModel, id: String, alone: Bool, toSession: (() -> Void)?, canFollow: Bool, canStart: Bool,
+    init(chat: ChatModel, id: String, alone: Bool, toSession: (() -> Void)?, canFollow: Bool, canStart: Bool, toList: (() -> Void)?,
          start: @escaping () -> Void, run: @escaping (@escaping () async -> String?) -> Void) {
         self.chat = chat
         self.id = id
@@ -424,6 +429,7 @@ private struct TaskDetails: View {
         self.toSession = toSession
         self.canFollow = canFollow
         self.canStart = canStart
+        self.toList = toList
         self.start = start
         self.run = run
     }
@@ -522,6 +528,7 @@ private struct TaskDetails: View {
         .toolbar { bar }
         .edgeBack(alone)
         .taskLinks(chat, current: id)
+        .taskOver($projectTasks)
         .cancelsTask($cancelling) { t, why in hideKeyboard(); run { await chat.cancelTodo(t.id, why) } }
         .navigationDestination(isPresented: $inSession) { TaskSessionView(chat: chat, id: id) { inSession = false } }
         .onChange(of: todo == nil) { _, gone in if gone { dismiss() } }
@@ -548,6 +555,7 @@ private struct TaskDetails: View {
         HStack(alignment: .top, spacing: 13) {
             Capsule().fill(t.edge).frame(width: 4)
             VStack(alignment: .leading, spacing: 7) {
+                if let name = projectName { projectLine(name) }
                 if let title = t.title {
                     LinkedText(title, size: 21, weight: .semibold).foregroundStyle(Theme.text)
                         .fixedSize(horizontal: false, vertical: true)
@@ -561,6 +569,29 @@ private struct TaskDetails: View {
             }
         }
         .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// Always, wherever the page was opened from (the user, hgm-xxqya4: "which project does it belong to?"); not where there's only one project.
+    private var projectName: String? {
+        chat.meta.isPlanning ? nil : chat.store?.among(chat.meta.project)
+    }
+
+    /// As over the card's title, in the size it has on a question's page (EntryPage); a tap leads to the project's tasks.
+    private func projectLine(_ name: String) -> some View {
+        Button {
+            Haptics.tap()
+            hideKeyboard()
+            if let toList { toList() } else { projectTasks = TaskOver(chat: chat) }
+        } label: {
+            HStack(spacing: 5) {
+                Text(name).font(.ui(15, .semibold)).foregroundStyle(Theme.violet).lineLimit(1)
+                Image(systemName: "chevron.right").font(.ui(10.5, .semibold)).foregroundStyle(Theme.faint)
+            }
+            .contentShape(Rectangle().inset(by: -8)) // a finger's height, nothing moves for it
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(tr("Opens the project's tasks", "Открывает задачи проекта"))
+        .accessibilityIdentifier("task.project")
     }
 
     private var heldNote: String {

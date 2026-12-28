@@ -24,7 +24,7 @@ Three questions with pictures (`tools/few-drafts`: `start.png` what opens at lau
 - **No HQ (Planning until Dec 25) and no search till the second project**; New says "New project". The order on the screen is as with many, so nothing moves when the second comes. One already begun stays.
 - **The limit as it was.** Turned down: a project's own screen in place of the list, the project over the tasks, the limit in the computer's row, two bars with the week.
 - Along with it: a project nobody has talked in is never folded away when there's nothing recent above it; no Tasks card till there's a chat or a task; with no projects the screen begins with
-  "Your first project"; no project's name on tasks (`store.among`); beside an empty right side the iPad and the Mac open the only chat.
+  "Your first project"; no project's name on tasks and their pages (`store.among`); beside an empty right side the iPad and the Mac open the only chat.
 
 The switch to topics (`docs/topics.md`) isn't there before the first project; with one it's on the list, behind the chat the app begins in.
 
