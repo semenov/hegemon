@@ -93,6 +93,11 @@ enum MacWindow {
     }()
 
     static func setUp() {
+        // The blue frame macOS draws around the words in every field: ours have a look of their own (SwiftUI's focusEffectDisabled doesn't reach it).
+        NotificationCenter.default.addObserver(forName: UITextField.textDidBeginEditingNotification, object: nil, queue: .main) { n in
+            let field = n.object as? UITextField
+            MainActor.assumeIsolated { field?.focusEffect = nil }
+        }
         _ = sheetsLetQuit
         for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
             scene.sizeRestrictions?.minimumSize = CGSize(width: 760, height: 560)

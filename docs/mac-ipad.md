@@ -101,7 +101,7 @@ Broken (seen in a test copy, unless said otherwise):
 
 Awkward, with what was suggested: right click on a row has Pin, Archive, About (add Rename, Delete, Show in Finder);
 none on tasks, pictures, message bubbles; Secret hides in the plus's right click (a small menu on a plain
-click); no ⌘N, ⌘F, ⌘1-9; "/co" + Return sends "/co" (arrows, Tab, Return to pick); Return with text selected makes
+click); no ⌘N, ⌘1-9 (⌘F goes to the list's search since Dec 28); "/co" + Return sends "/co" (arrows, Tab, Return to pick); Return with text selected makes
 a new line instead of sending (`onChange` expects one character more); opening a chat doesn't focus the field, a
 click in the chat takes the focus away; no notifications; pictures are saved to Photos; a folder picked as a file is ignored silently.
 

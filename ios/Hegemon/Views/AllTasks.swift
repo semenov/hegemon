@@ -49,7 +49,7 @@ struct AllTasksView: View {
         .scrollDismissesKeyboard(.immediately)
         .safeAreaInset(edge: .top, spacing: 0) {
             if !store.allTasks.isEmpty {
-                TaskSearchField(query: $query, hint: tr("Search all tasks", "Искать по всем задачам"), id: "all", typing: $typing)
+                SearchField(query: $query, hint: tr("Search all tasks", "Искать по всем задачам"), id: "all", typing: $typing)
             }
         }
         .task(id: words) { if !words.isEmpty { await found.ask(.init(q: words, open: true), store) } }

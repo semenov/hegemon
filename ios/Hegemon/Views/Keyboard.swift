@@ -13,6 +13,38 @@ enum MacKeys {
         return codes.contains { k.button(forKeyCode: $0)?.isPressed == true }
     }
 }
+
+/// Escape for one text field while it's typed in: UIKit's own command at the screen the field is in. The field takes the key before
+/// onKeyPress, and a hidden button with `.cancelAction` took Escape from the panels and pages when it went away.
+@MainActor enum EscapeKey {
+    fileprivate static var action: (() -> Void)?
+    private static weak var at: UIViewController?
+    private static let command: UIKeyCommand = {
+        let c = UIKeyCommand(input: UIKeyCommand.inputEscape, modifierFlags: [], action: #selector(UIViewController.hegemonEscape))
+        c.wantsPriorityOverSystemBehavior = true
+        return c
+    }()
+
+    static func take(_ field: UIView, _ action: @escaping () -> Void) {
+        drop()
+        var r: UIResponder? = field
+        while let x = r, !(x is UIViewController) { r = x.next }
+        guard let c = r as? UIViewController else { return }
+        c.addKeyCommand(command)
+        at = c
+        self.action = action
+    }
+
+    static func drop() {
+        at?.removeKeyCommand(command)
+        at = nil
+        action = nil
+    }
+}
+
+extension UIViewController {
+    @objc fileprivate func hegemonEscape() { EscapeKey.action?() }
+}
 #endif
 
 /// Tapping outside the text field puts the keyboard away.

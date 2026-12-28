@@ -88,8 +88,14 @@
   Back; beside an open chat (iPad, Mac) the results stay. Always, even after a quick look
   at the wrong project: keeping the results for a few seconds would make Back unpredictable (the
   user tried it on the phone and is happy). The phone and the
-  iPad; the Mac keeps `.searchable` and New at the bottom. `ListSearch` drives it
-  (`TEST_RUNNER_TOWER_QUERY`, `TEST_RUNNER_TOWER_ROW`).
+  iPad. `ListSearch` drives it (`TEST_RUNNER_TOWER_QUERY`, `TEST_RUNNER_TOWER_ROW`).
+  The Mac has New at the bottom and the search always at the top, in the box the tasks' search has (`SearchField`, `Searched`; hgm-b6dqhv). The system's
+  `.searchable` was there until Dec 28 for no reason but that nobody had changed it; the user: "by its style it doesn't fit into our project… default borders and so on… looks
+  somewhat alien". Cmd-F goes to the field (from a chat too), Escape clears and leaves it, the next one is the page's.
+  The field takes the key before `onKeyPress(.escape)`, so it has a UIKit command of its own while it's typed in (`EscapeKey`, Keyboard.swift). A hidden button with `.cancelAction` was tried twice:
+  going away it killed the page's Escape, then the settings'. What opens a panel from the list calls `hideKeyboard()` first, or the field takes the panel's first Escape. The blue frame macOS draws around the words in any field is taken off in
+  `MacWindow.setUp` (`focusEffect = nil` as editing begins; SwiftUI's `focusEffectDisabled` does nothing there). The sidebar is 384 wide at least: at 340 its buttons lay on the switch.
+  Tried with real keys in the virtual Mac (`docs/vm.md`).
 
 - Archive and Delete (`backend/archive.go`; the user asked, Dec 8), at the bottom of the
   session panel. Archive (`POST /api/chats/:id/archive`, `meta.archived`) hides the chat under

@@ -77,7 +77,7 @@ struct DoneTasks: View {
             .task(id: asked(days)) { await list.ask(asked(days), store) }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            TaskSearchField(query: $query, hint: tr("Words or hgm-…", "Слова или hgm-…"), id: "history", typing: $typing)
+            SearchField(query: $query, hint: tr("Words or hgm-…", "Слова или hgm-…"), id: "history", typing: $typing)
         }
         .background(Theme.ground)
         .onChange(of: shown) { typing = false }
@@ -227,13 +227,15 @@ struct OlderRows: View {
     }
 }
 
-/// The box over the history and over all the tasks. Stays while the list slides: with thousands the way back up is long.
-struct TaskSearchField: View {
+/// The box over the history, over all the tasks and, on the Mac, over the list of chats. Stays while the list slides: with thousands the way back up is long.
+struct SearchField: View {
     @Binding var query: String
     let hint: String
     /// What its parts are called in the UI tests.
     let id: String
     var typing: FocusState<Bool>.Binding
+    /// What it lies on.
+    var ground = Theme.ground
 
     var body: some View {
         HStack(spacing: 10) {
@@ -262,7 +264,7 @@ struct TaskSearchField: View {
         .onTapGesture { typing.wrappedValue = true }
         .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 8)
         .readable()
-        .background(Theme.ground)
+        .background(ground)
     }
 }
 

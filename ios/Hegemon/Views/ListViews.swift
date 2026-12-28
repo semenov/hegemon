@@ -460,7 +460,7 @@ struct ChatListView: View {
             if let t = try? await store.findTopics(q), !Task.isCancelled { found = (q, t) }
         }
         #if targetEnvironment(macCatalyst)
-        .modifier(Searched(on: store.onTopics ? searchesTopics : !store.fewProjects, topics: store.onTopics, query: $query))
+        .modifier(Searched(on: store.onTopics ? searchesTopics : !store.fewProjects, topics: store.onTopics, ground: background, query: $query))
         .safeAreaInset(edge: .bottom) { if query.isEmpty { newButton } }
         #else
         .scrollDismissesKeyboard(.immediately)
@@ -674,7 +674,7 @@ struct ChatListView: View {
             .tint(Color(white: 0.38))
             .accessibilityIdentifier("swipe.archive")
             if let a = About(e) {
-                Button { about = a } label: { Label(tr("More", "Ещё"), systemImage: "ellipsis.circle.fill") }
+                Button { hideKeyboard(); about = a } label: { Label(tr("More", "Ещё"), systemImage: "ellipsis.circle.fill") }
                     .tint(Theme.link)
                     .accessibilityIdentifier("swipe.more")
             }
@@ -694,7 +694,7 @@ struct ChatListView: View {
             Label(e.archived ? tr("Unarchive", "Вернуть из архива") : tr("Archive", "В архив"), systemImage: e.archived ? "tray.and.arrow.up" : "archivebox")
         }
         if let a = About(e) {
-            Button { about = a } label: { Label(tr("About the project", "О проекте"), systemImage: "info.circle") }
+            Button { hideKeyboard(); about = a } label: { Label(tr("About the project", "О проекте"), systemImage: "info.circle") }
         }
     }
 
@@ -727,6 +727,7 @@ struct ChatListView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
                     Haptics.tap()
+                    hideKeyboard() // else the Mac's search takes the panel's first Escape
                     settings = true
                 } label: {
                     Image(systemName: "gearshape").foregroundStyle(Theme.muted)
@@ -1513,7 +1514,7 @@ struct WideSplit: View {
             ChatListView(path: Binding(get: { route.map { [$0] } ?? [] }, set: { SidePages.shared.closeAll(); route = $0.last }),
                          selected: { if case .chat(let id) = route { id } else { nil } }())
                 .environment(\.isList, true)
-                .navigationSplitViewColumnWidth(min: 340, ideal: 420, max: 560)
+                .navigationSplitViewColumnWidth(min: 384, ideal: 420, max: 560) // narrower, the buttons over it lie on the switch
                 .overlay(alignment: .trailing) {
                     Rectangle().fill(Color.white.opacity(0.1)).frame(width: 1).ignoresSafeArea()
                 }
@@ -1577,14 +1578,38 @@ struct WideSplit: View {
 private struct Only: Equatable { let chat: String?, route: Route? }
 
 #if targetEnvironment(macCatalyst)
-/// The Mac's search field, where there's something to look for.
+/// The search over the Mac's list, where there's something to look for: the app's own field, as over the tasks (the system's had a border and
+/// a ring of its own). Cmd-F goes to it; Escape clears it and leaves it.
 private struct Searched: ViewModifier {
     let on: Bool
     let topics: Bool
+    let ground: Color
     @Binding var query: String
+    @FocusState private var typing: Bool
+
+    private func leave() {
+        query = ""
+        typing = false
+    }
 
     func body(content: Content) -> some View {
-        if on { content.searchable(text: $query, prompt: ListBar.prompt(topics: topics)) } else { content }
+        content.safeAreaInset(edge: .top, spacing: 0) {
+            if on {
+                SearchField(query: $query, hint: ListBar.prompt(topics: topics), id: "list", typing: $typing, ground: ground)
+                    .background {
+                        Button("") { typing = true }.keyboardShortcut("f").opacity(0).accessibilityHidden(true)
+                    }
+                    .onReceive(NotificationCenter.default.publisher(for: UITextField.textDidBeginEditingNotification)) { n in
+                        guard let field = n.object as? UITextField else { return }
+                        DispatchQueue.main.async { if typing { EscapeKey.take(field, leave) } } // `typing` is set a moment later
+                    }
+                    .onChange(of: typing) {
+                        SidePages.shared.leaveSearch = typing ? leave : nil
+                        if !typing { EscapeKey.drop() }
+                    }
+                    .onDisappear { SidePages.shared.leaveSearch = nil; EscapeKey.drop() }
+            }
+        }
     }
 }
 #endif

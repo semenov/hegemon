@@ -19,6 +19,8 @@ final class SidePages {
     }
 
     private(set) var pages: [Page] = []
+    /// What Escape does on a page while the user types in the Mac's search over the list.
+    var leaveSearch: (() -> Void)?
     /// What went wrong once its page was closed.
     var problem: String?
     /// The list and the chat are side by side now. Counted: with another computer the new ones come before the old ones go.
@@ -82,8 +84,11 @@ struct SidePagesView: View {
         // Once for all of them, not on each page's arrow in the bar.
         .background {
             if let p = side.pages.last {
-                Button("") { LeavePage(first: p.first, go: { side.close(p.id) }, steps: p.steps).back() }
-                    .keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true)
+                Button("") {
+                    if let leave = side.leaveSearch { return leave() } // the list's search goes first
+                    LeavePage(first: p.first, go: { side.close(p.id) }, steps: p.steps).back()
+                }
+                .keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true)
             }
         }
         .alert(tr("Couldn't do that", "Не получилось"), isPresented: Binding(get: { side.problem != nil }, set: { if !$0 { side.problem = nil } })) {
