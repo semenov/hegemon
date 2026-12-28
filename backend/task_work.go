@@ -110,7 +110,7 @@ func (c *Chat) finishTask(id, result string) {
 	next := c.chain(i)
 	for j := range c.todos { // what continues it goes on in this conversation, whatever comes between
 		if n := &c.todos[j]; n.Waits == id || len(next) > 0 && j == next[0] {
-			n.Ready, n.Room, n.Session, n.After = true, t.Room, t.Session, ""
+			n.Ready, n.Room, n.Session, n.After, n.Continues = true, t.Room, t.Session, "", continued(&t)
 			n.queuedNow()
 		}
 	}
@@ -581,7 +581,7 @@ func (c *Chat) claudeAdds(req localRequest, by string) (string, error) {
 		case last.Cancelled:
 			return "", fmt.Errorf("%w; or add this one without --after", last.isCancelled())
 		case last.Done > 0: // on in its conversation, in its turn
-			t.Follows, t.Ready, t.Room, t.Session = true, true, last.Room, last.Session
+			t.Follows, t.Ready, t.Room, t.Session, t.Continues = true, true, last.Room, last.Session, continued(last)
 		default: // right after it and what else continues it
 			t.Follows = true
 			i := c.todoAt(last.ID)

@@ -354,6 +354,10 @@
   - Each task being done has its state in `Auto.Jobs` (sent, report, error, tries, its own wait), before in `Auto` itself: `UnmarshalJSON` reads
     that, so a restart onto the new server loses nothing. `Auto.Until` is the queue's wait only; a task's is `Todo.until`, computed for
     the app. `Auto.now` stays for older apps: the first of them. `jobs` is never null: the app tells an older server by its absence.
+  - What it continues (hgm-39quhh, Dec 28; the user, of a gray "continues · 8m" on the page: "What does it mean? It continues what?"): the server names that task, `Todo.Continues` (`backend/continues.go`), with its title as it is now.
+    Before that one is done, by the order's own rule (`Chat.continues`), not simply the one above; then it's kept, so it stands also once this one runs and is done; a deleted one is still named, with no page to open.
+    Tasks from before have it only where one task alone of their session was there earlier; else the page says "Continues an earlier task", with no guess. On the page a row under the head (`ContinuesRow`): the title, the ID, what it means; a tap opens it.
+    On a card not begun, the line "Continues: <title>"; the word beside the state went. Switched off once that one is done, the task loses its session too (it went on in it all the same). `TestContinues*`; `Continues` (UI test), staged by `tools/stage-continues.py`.
   - What continues a task is bound to it by name once it starts (`Todo.After`): with several running, "the one before on the list" is no
     longer sure. Two tasks never run in one conversation (`held`).
   - A task's session may `hegemon task list` and is told to before it adds one: two at once found the same bug and each filed it (real Claude, Dec 24).
@@ -763,7 +767,7 @@
   - Color (the user, Dec 23, night: all gray, the cards were sad and looked inactive; "Next" wasn't clear as a status): the state is a
     badge with an icon, in the edge's color, on a flat `Theme.raised` card (the color also washed in from the edge as a gradient until Dec 24, the user had it removed): Open link blue, In progress and Done mint (Done paler, with a check), Waiting violet, Needs you
     pink. One place, `Todo.Stage.color`, also for section titles and Today's counts. A new task is always "Open"; what it
-    waits for ("starts next", "you start it", "after the one before") is in the quiet text beside the badge.
+    waits for ("starts next", "you start it", "after the one it continues" where an older server doesn't name it) is in the quiet text beside the badge.
   - The page (`TaskDetails`, `TaskPage.swift`; hgm-x46w4m, Dec 25: "in one place there's now the task's text, now the agent's words, and I can't tell whose they are"): the same parts in the same order in every state.
     1. The card's head larger: the project, title, state, number. The project's name is there always, wherever the page was opened from (hgm-xxqya4; the user: "why is there no project on a task's page? Which one does it belong to?
        It should be shown as on the card"), but not with one project only (`store.among`). In 15, as on a question's page. A tap opens the project's tasks over the page (Close is the page again); on a page opened from that list it goes back to it (`toList`),

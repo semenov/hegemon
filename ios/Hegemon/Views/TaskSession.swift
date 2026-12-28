@@ -75,6 +75,59 @@ struct TogetherTasks: View {
     }
 }
 
+/// On the task's page, under its head: which task it goes on after, in that one's session, and what this means (the user, hgm-39quhh,
+/// of a gray "continues" beside the state: "continues what?"). A tap opens that task. It stays once this one has begun.
+struct ContinuesRow: View {
+    let task: Todo
+    @Environment(\.taskLinks) private var links
+
+    var body: some View {
+        if let c = task.continues, c.gone != true {
+            Button { links?.tapped = c.key } label: { row(c).contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .combine)
+                .accessibilityHint(tr("Opens that task", "Открывает ту задачу"))
+                .accessibilityIdentifier("task.continues")
+        } else {
+            row(task.continues)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("task.continues")
+        }
+    }
+
+    private func row(_ c: Todo.Continued?) -> some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    Image(systemName: "arrow.turn.down.right").font(.ui(12, .semibold)).accessibilityHidden(true)
+                    Text(c == nil ? tr("Continues an earlier task", "Продолжает более раннюю задачу") : tr("Continues", "Продолжает"))
+                    Spacer(minLength: 8)
+                    if let c { TaskKey.label(c.key, size: 12.75).fixedSize() }
+                }
+                .font(.ui(13.5, .medium)).foregroundStyle(Theme.muted)
+                if let c {
+                    LinkedText(c.name, size: 15.5, weight: .medium, links: false).foregroundStyle(Theme.text).lineLimit(2)
+                }
+                Text(note(c)).font(.ui(13)).foregroundStyle(Theme.muted)
+            }
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if c != nil, c?.gone != true {
+                Image(systemName: "chevron.right").font(.ui(11, .medium)).foregroundStyle(Theme.faint).accessibilityHidden(true)
+            }
+        }
+        .pageCard()
+    }
+
+    private func note(_ c: Todo.Continued?) -> String {
+        if c?.gone == true { return tr("That task was deleted. The agent's session is the same.", "Ту задачу удалили. Сессия агента та же.") }
+        return task.status == .new && task.ready != true
+            ? tr("Begins after that one, in the same session: the agent will know what was done there.", "Начнётся после неё, в той же сессии: агент будет знать, что там сделано.")
+            : tr("In the same session: the agent knows what was done there.", "В той же сессии: агент знает, что там сделано.")
+    }
+}
+
 extension ChatModel {
     /// The tasks being done in this one's session now, itself among them.
     func together(_ t: Todo) -> Int {

@@ -75,6 +75,7 @@ struct TaskCard: View {
         if task.status == .new, let a = task.asker { return (tr("\(a.project) asks", "\(a.project) спрашивает"), MD.plain(a.asks ?? "")) }
         if task.isParked, let w = task.waitsFor { return (nil, w) }
         if task.toMerge { return (nil, task.mergeWords) }
+        if task.status == .new, let c = task.continues { return (tr("Continues", "Продолжает"), MD.plain(c.name)) }
         if task.status == .running, let s = task.steps?.last { return (tr("Now", "Сейчас"), MD.plain(s.text)) }
         return nil
     }
@@ -242,8 +243,10 @@ struct TaskMeta: View {
         if task.answering != nil { return tr("answers now", "отвечает сейчас") }
         if task.isParked || task.toMerge { return nil }
         if let s = task.standsWords { return s }
-        return task.answered ? tr("answered, goes next", "с ответом, следующая") : task.waits != nil ? tr("after the one before", "после предыдущей")
-            : task.go == true ? tr("starts next", "следующая") : task.auto == false ? tr("you start it", "вручную") : nil
+        if task.answered { return tr("answered, goes next", "с ответом, следующая") }
+        // Which one that is, the card and the page say themselves; an older server doesn't name it.
+        if task.waits != nil { return task.continues == nil ? tr("after the one it continues", "после той, что продолжает") : nil }
+        return task.go == true ? tr("starts next", "следующая") : task.auto == false ? tr("you start it", "вручную") : nil
     }
 
     private var rest: String { [waiting, when].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ") }
@@ -253,7 +256,6 @@ struct TaskMeta: View {
     private var when: String {
         if task.status == .running, gone == nil { return task.began.map { TaskSpan.short(Self.since($0)) } ?? "" }
         var parts: [String] = []
-        if task.status == .new, task.waits == nil, task.follows == true { parts.append(tr("continues", "продолжение")) }
         if let d = task.done.map({ Date(timeIntervalSince1970: $0 / 1000) }) ?? task.date { parts.append(d.short) }
         if task.status == .new, let who = Engine(by: task.by)?.name {
             parts.append(tr("by \(who)", "от \(who)"))

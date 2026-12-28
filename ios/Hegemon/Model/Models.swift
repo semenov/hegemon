@@ -412,6 +412,11 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
     var talk: Bool?
     /// It continues the task before it, in auto mode in the same session.
     var follows: Bool?
+    /// That one is done, so this one can go on in its session.
+    var ready: Bool?
+    /// Which one that is, also once this one has begun (backend/continues.go); nil from an older server, or where it isn't known.
+    var continues: Continued?
+    struct Continued: Codable, Equatable, Sendable { var id: String; var key: String; var name: String; var gone: Bool? }
 
     /// The keys of the tasks done in one session with it: small ones like it are taken along (backend/together.go).
     var with: [String]?

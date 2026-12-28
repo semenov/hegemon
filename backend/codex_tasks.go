@@ -68,6 +68,7 @@ func (c *Chat) doer(t Todo) (model, effort string) {
 // withDoer is the task as others see it: with the model that does it, and whether that was named for it. Not to be
 // saved. Caller holds c.mu.
 func (c *Chat) withDoer(t Todo) Todo {
+	t = c.withContinued(t)
 	if t.Done == 0 {
 		t.Chosen = t.Model != ""
 		t.Model, t.Effort = c.doer(t)

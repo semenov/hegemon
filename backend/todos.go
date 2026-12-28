@@ -66,6 +66,8 @@ type Todo struct {
 	Place *Place `json:"place,omitempty"`
 	// The task it follows, once that has started: others may come between them on the list.
 	After string `json:"after,omitempty"`
+	// Whose session it goes on in: kept once that one is done, and told to the app before that too (continues.go).
+	Continues *Continued `json:"continues,omitempty"`
 	// What it needs from the conversation it was moved out of, written by Claude there.
 	Brief string `json:"brief,omitempty"`
 	Tries int    `json:"tries,omitempty"` // times sent: each message needs an ID of its own
@@ -229,7 +231,7 @@ func (c *Chat) todoList() []Todo {
 func (c *Chat) doneList() []Todo {
 	out := []Todo{}
 	for _, t := range c.doneTodos[:min(len(c.doneTodos), keepDone)] {
-		out = append(out, t.forApp())
+		out = append(out, c.withContinued(t).forApp())
 	}
 	return out
 }
@@ -359,6 +361,10 @@ func editTodo(id string, body json.RawMessage) (int, any) {
 		return 400, errBody("A task is done by Claude, Codex, OpenCode or Antigravity")
 	}
 	if in.Follows != nil {
+		if t := &c.todos[i]; t.Ready && !t.begun() { // else it would still go on in that one's session
+			t.Room, t.Session = "", nil
+		}
+		c.todos[i].Continues = nil
 		c.todos[i].Follows, c.todos[i].Ready, c.todos[i].Waits, c.todos[i].Lost = *in.Follows, false, "", nil
 		c.todos[i].After = ""
 		if *in.Follows && i > 0 && c.todos[i-1].Running {

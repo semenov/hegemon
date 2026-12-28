@@ -219,6 +219,8 @@ project of that name (Dec 26). The on-screen keyboard comes in a simulator with 
 `CancelTask` (cancelled tasks everywhere; cancelling and taking up again) wants only `python3 tools/stage-cancel.py $S [en]`, `git init` with a commit in `$S/projects/garden`, the server started with `$S/bin` first in PATH and `TOWER_AGENTS=staged`;
 `TOWER_CANCEL=1`, `TOWER_SHOTS`, `TOWER_RU=1` (staged without `en`). `testCancel` once a staging.
 
+`Continues` (what a task continues, on cards and pages) wants `python3 tools/stage-continues.py $S [en]`, `git init` with a commit in `$S/projects/garden`, the server with `$S/bin` first in PATH and `TOWER_AGENTS=staged`; `TOWER_CONTINUES=1`, `TOWER_SHOTS`, `TOWER_RU=1` (staged without `en`).
+
 `MovedTasks` (what the manager has moved, in the list and the history; a drag takes the mark off): `python3 tools/stage-order.py $S` in an empty folder, its server with `$S/bin` first in PATH and `TOWER_AGENTS=staged`; `TOWER_MOVED=1`, `TOWER_SHOTS`. Stage it anew for each run.
 
 `ChatTaskLive` (a card that comes into the open chat, tapped as the task goes on, and one of a task finished long ago): `python3 tools/stage-talk.py $S card`, the server as for `TaskTalk`; `TOWER_CARD=1`.

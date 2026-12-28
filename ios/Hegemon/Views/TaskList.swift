@@ -450,6 +450,7 @@ private struct TaskDetails: View {
             if let t = todo {
                 VStack(alignment: .leading, spacing: 18) {
                     head(t)
+                    if t.continues != nil || t.follows == true { ContinuesRow(task: t) }
                     assignment(t)
                     place(t).id("place")
                     if let store = chat.store, let m = t.model {
@@ -886,7 +887,7 @@ private struct TaskDetails: View {
                     Divider()
                 }
                 if canFollow || t.follows == true {
-                    Toggle(tr("Continues the previous one", "Продолжает предыдущую"), systemImage: "arrow.turn.down.right",
+                    Toggle((t.follows == true ? t.continues : nil).map { tr("Continues \($0.key)", "Продолжает \($0.key)") } ?? tr("Continues the previous one", "Продолжает предыдущую"), systemImage: "arrow.turn.down.right",
                            isOn: Binding(get: { t.follows == true }, set: { on in run { await chat.setTodoFollows(id, on) } }))
                 }
                 if changeable { Button(tr("Change", "Изменить"), systemImage: "pencil") { change() } }

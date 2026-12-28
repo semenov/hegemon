@@ -420,7 +420,7 @@ func (c *Chat) restoreTask(id, by string) error {
 		case p == nil || p.Cancelled:
 			t.Follows, t.After = false, ""
 		case p.Done > 0:
-			t.Ready, t.Room, t.Session, t.After = true, p.Room, p.Session, ""
+			t.Ready, t.Room, t.Session, t.After, t.Continues = true, p.Room, p.Session, "", continued(p)
 		case p.Skipped != "" || p.Parked:
 			t.Waits = p.ID
 		}
