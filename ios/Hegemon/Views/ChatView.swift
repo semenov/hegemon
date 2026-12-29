@@ -150,6 +150,7 @@ struct ChatView: View {
     var body: some View {
         #if DEBUG
         let _ = Frames.note("chat")
+        let _ = HangWatch.at("chat of \(chat.boxes.count) rows, follow \(follow), led \(led), held \(chat.hold != nil), works \(chat.state.works), over it \(tasks != nil)")
         #endif
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {

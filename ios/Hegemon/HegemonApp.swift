@@ -22,6 +22,7 @@ struct HegemonApp: App {
         InstallHere.trial()
         #endif
         ScrollProbe.ifAsked()
+        HangWatch.start()
         // What the system does to the app (a screenshot hid the keyboard and moved the chat).
         for (name, label) in [(UIApplication.willResignActiveNotification, "app: resign active"),
                               (UIApplication.didBecomeActiveNotification, "app: active"),
@@ -34,6 +35,8 @@ struct HegemonApp: App {
                               (UIWindow.didResignKeyNotification, "window: resign key")] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { n in
                 Log.probe(label + (n.object.map { " " + String(describing: type(of: $0)) } ?? ""))
+                if name == UIApplication.didEnterBackgroundNotification { HangWatch.sleeps(true) }
+                if name == UIApplication.willEnterForegroundNotification { HangWatch.sleeps(false) }
             }
         }
         #endif

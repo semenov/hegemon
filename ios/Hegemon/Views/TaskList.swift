@@ -19,12 +19,13 @@ struct TasksLine: View {
     var body: some View {
         if todos != nil || questions > 0 || files != nil {
             HStack(spacing: 8) {
-                // At the box's other end: it isn't about work. On a phone with questions waiting there's room for its icon only.
+                // At the box's other end: it isn't about work. With questions waiting it's its icon only: there's no room on a phone.
                 if let files {
                     Button { Haptics.tap(); files() } label: {
-                        ViewThatFits(in: .horizontal) {
-                            pill { folder; Text(tr("Files", "Файлы")).foregroundStyle(Theme.text.opacity(0.9)) }
-                            pill { folder }
+                        // No ViewThatFits here (docs/chat-ui.md): since it came the app froze for good inside the chat's layout (hgm-gc4zcs).
+                        pill {
+                            folder
+                            if questions == 0 { Text(tr("Files", "Файлы")).foregroundStyle(Theme.text.opacity(0.9)) }
                         }
                     }
                     .buttonStyle(.plain)

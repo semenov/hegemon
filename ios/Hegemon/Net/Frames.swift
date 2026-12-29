@@ -15,6 +15,7 @@ final class Frames: NSObject {
 
     /// Something that may make a frame long: a view drawn, a change that came.
     static func note(_ what: String) {
+        HangWatch.note(what)
         guard shared.link != nil else { return }
         shared.did[what, default: 0] += 1
     }

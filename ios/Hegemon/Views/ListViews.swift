@@ -131,6 +131,17 @@ struct RootView: View {
             if let id = UserDefaults.standard.string(forKey: "openChat") {
                 path = [id.hasPrefix("draft:") ? .draft(String(id.dropFirst(6))) : .chat(id)]
             }
+            // -demoReopen <times> [-demoReopenChats <id,id>]: chats opened from the list and closed again, for a freeze that comes now and then (HangWatch).
+            if case let n = UserDefaults.standard.integer(forKey: "demoReopen"), n > 0 {
+                let ids = (UserDefaults.standard.string(forKey: "demoReopenChats") ?? UserDefaults.standard.string(forKey: "openChat") ?? "").split(separator: ",").map(String.init)
+                for i in 0..<(ids.isEmpty ? 0 : n) {
+                    try? await Task.sleep(for: .milliseconds(1500))
+                    path = []
+                    try? await Task.sleep(for: .milliseconds(700))
+                    path = [.chat(ids[i % ids.count])]
+                    Log.probe("reopened \(i + 1) of \(n)")
+                }
+            }
             #endif
         }
     }
