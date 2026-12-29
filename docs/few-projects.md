@@ -31,8 +31,21 @@ The switch to topics (`docs/topics.md`) isn't there before the first project; wi
 Two counts in `Model/FewProjects.swift`: `total` has the archived ones too, so HQ and search don't go when the second is archived; `chat` is of the only one that isn't archived.
 Until the projects have come (`few` is nil, a first launch only) it's taken for few, so that nothing shows and goes. Folders in the projects' folder count as projects: somebody with twenty in `~/Dev` has the usual list.
 
+## Hints for somebody new (hgm-338b65, Dec 29)
+
+The user, on three reviewers' proposals: "Да, сделай всё". No tour, no mode, no setting: each hint comes from how things are (`Model/Newcomer.swift`), so it goes by itself and nobody who works already sees it.
+
+- **An example of a first message** over the empty box of a draft (`Composer.example`), till something has been said in any project, with one computer only. A tap puts it into the box, sending is up to them;
+  it goes as soon as there's text. In a folder that's there already it asks what the project is: that fits any.
+- **Under the first task's card in the chat**: the work goes on apart, one can keep writing. Which task that is, is settled once (`FirstTask`, kept on the device by computer): the earliest, if none has been finished.
+  It stays under that one till it's done, never under another: an answer often brings two or three tasks at once.
+- **"Around repositories" isn't beside the very first project**, only once there's a folder in the projects.
+- The first launch says what works where, without "server": `docs/first-launch.md`.
+
+UI test `Newcomer/testHints` (`TOWER_CASE` empty, fresh, begun, one or many).
+
 ## Looking at it
 
-`tools/person.sh <dir with relayd and hegemon> <port> <simulator> <case>` stages and starts a relay and a server (`tools/stage-person.py`: empty, fresh, one, three, two, many) and ties the app;
+`tools/person.sh <dir with relayd and hegemon> <port> <simulator> <case>` stages and starts a relay and a server (`tools/stage-person.py`: empty, fresh, begun, one, three, two, many) and ties the app;
 then `FewProjects` with `TOWER_CASE`, `TOWER_SHOTS`, `TOWER_RU=1`: `testLook` shoots, `testOne` (case one) goes from the launch in the chat to a second project.
 A UI test that begins at the list on a server with one project wants `-startAtList YES`. With `-` for the simulator the next case comes to the app tied already.

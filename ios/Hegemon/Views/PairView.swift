@@ -40,10 +40,11 @@ struct PairView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
                     if !mac, !adding {
-                        Text(tr("Put Hegemon on it: your Mac, or a server with Linux.", "Поставьте на него Hegemon: на свой Мак или на сервер с Linux."))
+                        Text(tr("You say what to do, and agents such as Claude or Codex do it on your Mac or a computer with Linux. Keep it on and awake.",
+                                "Вы говорите, что сделать, а агенты, например Claude или Codex, делают это на вашем Маке или компьютере с Linux. Он должен быть включён и не спать."))
                             .font(.ui(16)).foregroundStyle(Theme.muted).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
                     }
-                    step(1, tr("Run this command on that computer", "Выполните команду на том компьютере"),
+                    step(1, tr("Run this command on the computer", "Выполните команду на компьютере"),
                          tr("In a terminal, on a Mac or Linux. It installs Hegemon and shows a code.", "В терминале, на Маке или Linux. Она поставит Hegemon и покажет код."))
                         .padding(.top, 6)
                     command
@@ -138,7 +139,8 @@ struct PairView: View {
     private var title: String {
         if again != nil { return tr("Connect again", "Подключить заново") }
         if adding { return tr("Add a computer", "Добавить компьютер") }
-        return mac ? tr("Connect another computer", "Подключите другой компьютер") : tr("The agents work on your computer", "Агенты работают на вашем компьютере")
+        return mac ? tr("Connect another computer", "Подключите другой компьютер") : UIDevice.current.userInterfaceIdiom == .phone ? tr("Your computer does the work, your phone directs it", "Работает компьютер, телефон им управляет")
+            : tr("Your computer does the work, your iPad directs it", "Работает компьютер, iPad им управляет")
     }
 
     private func newCode(_ name: String) -> String {

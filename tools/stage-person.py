@@ -3,6 +3,7 @@ Usage: stage-person.py <scratch dir> <case>, its server stopped. Cases:
   empty  Claude, no projects at all      fresh  Claude, one folder, nothing said yet
   one    Claude, one project             three  Claude, three unrelated projects
   two    Claude and Codex, two projects  many   all four, eleven projects
+  begun  Claude, one project whose first two tasks have just come from the chat
   hq     many, with the chat over all projects begun      topics  many, with topics: one asks, one is unread, one from a message, two are old
 Makes the state's folders, the projects (git) and a `claude` that sleeps. Start the server with TOWER_AGENTS=staged, <dir>/bin first in PATH."""
 import json, os, shutil, subprocess, sys, time
@@ -33,7 +34,7 @@ if 'antigravity' in on: write('antigravity-limits', dict(windows=[win(.21, 300, 
 write('settings', dict(model='haiku'))
 
 about = {}
-def project(name, desc, said=None, ago=0, tasks=(), model='haiku', model_id='claude-haiku-5-5'):
+def project(name, desc, said=None, ago=0, tasks=(), cards=False, model='haiku', model_id='claude-haiku-5-5'):
     d = f'{S}/projects/{name}'; os.makedirs(d)
     git = lambda *a: subprocess.run(['git', '-C', d, '-c', 'user.name=t', '-c', 'user.email=t@t', *a], check=True, stdout=subprocess.DEVNULL)
     git('init', '-q', '-b', 'main'); git('commit', '-q', '--allow-empty', '-m', 'first')
@@ -42,6 +43,7 @@ def project(name, desc, said=None, ago=0, tasks=(), model='haiku', model_id='cla
     t = now - ago * m; n = len(about); id = f'{n:02}aaaaaa-1111-4222-8333-444444444444'
     items = [dict(id='u1', kind='user', text=said[0], ts=iso(t - 3 * m), state='sent'), dict(id='a1', kind='text', text=said[1], ts=iso(t), state='done'),
              dict(id='n1', kind='turn', ts=iso(t), duration_ms=42000)]
+    if cards: items[2:2] = [dict(id=f'k{i}', kind='task', ts=iso(t), todo=dict(id=f'T-t{n}{"abcdefgh"[i]}xyz', key=f'hgm-t{n}{"abcdefgh"[i]}xyz', title=title, text=title + '.', status='new')) for i, (title, _) in enumerate(tasks)]
     json.dump(dict(meta=dict(id=id, project=name, title=name, created=iso(now - 9e8), updated=iso(t), started=True, prompt_rev=99, model=model, model_id=model_id,
                              engine='codex' if model.startswith('cx:') else '', context_tokens=48000, answered_at=t, read_at=now, auto={}), items=items),
               open(f'{S}/state/chats/{id}.json', 'w'), ensure_ascii=False)
@@ -56,6 +58,7 @@ shop = ('flower-shop', 'Сайт цветочного магазина: ката
 said = ('Сделай, чтобы корзина не терялась после обновления страницы, и письмо покупателю после заказа', 'Добавил обе как задачи. Первая уже идёт: корзина будет храниться в браузере, а после входа в аккаунт переедет на сервер.')
 tasks = [('Корзина не теряется при обновлении', 'running'), ('Письмо покупателю после заказа', 'new'), ('Фильтр по цене в каталоге', 'new'), ('Кнопка «Купить» на телефоне', 'done'), ('Новые фото на главной', 'done')]
 if case == 'fresh': project(*shop)
+elif case == 'begun': project(*shop, said, 4, tasks[:2], cards=True)
 elif case != 'empty':
     project(*shop, said, 4, tasks)
     if case in ('two', 'three', 'many'):

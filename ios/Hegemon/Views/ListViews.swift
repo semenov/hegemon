@@ -1382,7 +1382,8 @@ struct DraftChatView: View {
                     .accessibilityElement(children: .combine).accessibilityIdentifier("draft.aside")
             }
             aboutStart
-            if isFresh, store.knowsRepos {
+            // Not beside the very first project: it says nothing yet to who has none.
+            if isFresh, store.knowsRepos, (store.few?.total ?? (store.projectsFailed ? 1 : 0)) > 0 {
                 Button { Haptics.tap(); hideKeyboard(); error = nil; repos = true } label: {
                     HStack(spacing: 7) {
                         Image(systemName: "folder.badge.gearshape").font(.ui(14, .medium))
@@ -1415,7 +1416,7 @@ struct DraftChatView: View {
                 } else {
                     Composer(project: isPlanning ? Self.planning : isTopic ? Self.topic + (aside.map { ":" + $0.item } ?? "") : name, busy: false, autofocus: autofocus, onSend: { text, images, files, secrets in
                         start(text, images, files, secrets)
-                    }, model: ComposerModel(pick: pick, label: Models.label((model, nil), list: store.models)) { picked = $0 })
+                    }, example: example, model: ComposerModel(pick: pick, label: Models.label((model, nil), list: store.models)) { picked = $0 })
                 }
             }
             .disabled(sending)
@@ -1453,6 +1454,13 @@ struct DraftChatView: View {
             }
             .environment(store) // as in the list: the Mac's sheets don't get it by themselves
         }
+    }
+
+    /// For somebody who hasn't said anything in a project yet; in a folder that's there already, something that fits any.
+    private var example: String? {
+        guard store.nothingSaid, !isPlanning, !isTopic, !sending else { return nil }
+        return info == nil ? tr("Build a page with a 5-minute timer", "Сделай страницу с таймером на 5 минут")
+            : tr("Tell me what this project is and what could be done next", "Расскажи, что это за проект и что в нём можно сделать дальше")
     }
 
     /// What the user should know of the model it starts on: that it isn't the one they chose, and what Google does.

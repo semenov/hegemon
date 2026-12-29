@@ -161,9 +161,9 @@ private struct ChoosePage: View {
         Beacon(mode: .unread, size: 16)
         Text(store.mac == nil ? "Hegemon" : tr("Agents on this Mac", "Агенты на этом Маке"))
             .font(.ui(34, .bold)).foregroundStyle(Theme.text).multilineTextAlignment(.center)
-        Text(found != nil ? tr("The server is on this Mac already. It's enough to connect to it.", "Сервер на этом Маке уже есть. Осталось к нему подключиться.")
-             : tr("You say what to do, and agents do it on this Mac. For that the app installs a server, 5 MB, which works in the background. The projects are in the folder ~/Dev.",
-                  "Вы говорите, что сделать, а агенты делают это на этом Маке. Для этого приложение поставит сервер, 5 МБ, он работает в фоне. Проекты лежат в папке ~/Dev."))
+        Text(found != nil ? tr("Hegemon works on this Mac already. All that's left is to connect.", "Hegemon на этом Маке уже работает. Осталось подключиться.")
+             : tr("You say what to do, and agents such as Claude or Codex do it on this Mac. For that the app installs a small program, 5 MB, which works in the background. Keep the Mac on and awake. The projects are in the folder ~/Dev.",
+                  "Вы говорите, что сделать, а агенты, например Claude или Codex, делают это на этом Маке. Для этого приложение поставит небольшую программу, 5 МБ, она работает в фоне. Мак должен быть включён и не спать. Проекты лежат в папке ~/Dev."))
             .font(.ui(16.5)).foregroundStyle(Theme.muted).lineSpacing(3).multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
         Button {
@@ -195,7 +195,7 @@ private struct HerePage: View {
     @State private var flow = FirstLaunch.shared
 
     private var steps: [(ids: [String], name: String)] {
-        [(["download"], tr("Downloading the server, 5 MB", "Скачиваю сервер, 5 МБ")),
+        [(["download"], tr("Downloading Hegemon, 5 MB", "Скачиваю Hegemon, 5 МБ")),
          (["check"], tr("Checking the file", "Проверяю файл")),
          (["place", "service"], tr("Setting it to work in the background", "Настраиваю работу в фоне")),
          (["running"], tr("Starting", "Запускаю")),

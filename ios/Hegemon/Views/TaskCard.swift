@@ -447,6 +447,7 @@ struct ChatTaskCard: View {
     var body: some View {
         if let was = item.todo {
             let live = (chat.todos + chat.doneTodos).first { $0.id == was.id }
+            VStack(alignment: .leading, spacing: 9) {
             Button {
                 Haptics.tap()
                 chat.rows[was.id] = was
@@ -458,6 +459,16 @@ struct ChatTaskCard: View {
             .buttonStyle(.plain)
             .disabled(live == nil && item.state?.isEmpty == false)
             .accessibilityIdentifier("chat.task")
+            if let live, live.done == nil, FirstTask.shared.has(was.id, chat.store) {
+                Text(tr("The work goes on apart from the chat, so you can keep writing here. Tap the task to see how it's going and what came of it.",
+                        "Работа идёт отдельно, а здесь можно писать дальше. Нажмите на задачу, чтобы увидеть ход работы и результат."))
+                    .font(.ui(14)).foregroundStyle(Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 4)
+                    .accessibilityIdentifier("chat.firstTask")
+            }
+            }
+            .task(id: chat.store?.allTasks.count) { FirstTask.shared.look(chat.store) }
         }
     }
 }

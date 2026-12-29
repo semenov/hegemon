@@ -14,6 +14,9 @@
 Taken out on Dec 25, each a step that could be put off, so not needed to begin: the voice's box and the computer's email (both are in the settings; the command in a terminal doesn't ask for the email either, `hegemon login`),
 "What are you working on?" with folders to connect (`docs/places.md`), the list of ready agents with "Done". The two cards "Where will the agents work?" became a button and a line. The drafts of all that: `tools/first-launch-drafts`.
 
+**The words** (hgm-338b65, Dec 29): the computer does the work, the phone directs it. "Server" isn't said at the first launch (the user: somebody new shouldn't have to know it), it's "a small program that works in the background";
+that the computer has to be on and awake is said there, on the phone and on the Mac. In the settings' "This Mac" it's still the server.
+
 ## What came of it in the settings
 
 - **Settings on the Mac, "This Mac"** (`ThisMacRows`, whichever computer is on the screen; `docs/control.md`): the server, the log; to install or remove. Removing keeps the chats (`uninstall --keep-chats`), takes the old voice input away too if the app had put it, and the app forgets this Mac.

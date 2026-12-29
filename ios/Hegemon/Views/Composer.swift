@@ -23,6 +23,8 @@ struct Composer: View {
     /// Where the unsent text is kept, when it isn't the chat's own (a task's page).
     var draftID: String? = nil
     var placeholderText: String? = nil
+    /// What one could write, over the empty box: a tap puts it in, sending is up to them.
+    var example: String? = nil
 
     @State var text = ""
     /// Where the unsent text is kept (`Drafts`).
@@ -122,6 +124,22 @@ struct Composer: View {
                 .background(Theme.surface, in: .rect(cornerRadius: 16, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.line))
                 .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+            if let example, noText, enclosed.isEmpty, !dictation.active {
+                Button { Haptics.tap(); text = example; focused = true } label: {
+                    (Text(tr("For example: ", "Например: ")).foregroundStyle(Theme.muted) + Text(example).foregroundStyle(Theme.text))
+                        .font(.ui(15)).multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 16).padding(.vertical, 11)
+                        .background(Theme.surface, in: .rect(cornerRadius: 20, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Theme.line))
+                        .contentShape(.rect(cornerRadius: 20, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityHint(tr("Puts it into the box", "Вставит в поле ввода"))
+                .accessibilityIdentifier("composer.example")
+                .transition(.opacity)
             }
             VStack(spacing: 0) {
             tasksLine
