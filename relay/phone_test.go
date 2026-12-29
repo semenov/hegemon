@@ -24,10 +24,12 @@ func TestSlowPhone(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		p.Write(ctx, websocket.MessageBinary, []byte("hello"))
 		_, f, err := m.conn.Read(ctx)
 		if err != nil || f[4] != frameOpen {
 			t.Fatal(f, err)
 		}
+		m.conn.Read(ctx) // the hello
 		return p, binary.BigEndian.Uint32(f)
 	}
 	_, slowCh := channel()
@@ -72,7 +74,9 @@ func TestLastWords(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.SetReadLimit(maxFrame)
+	p.Write(ctx, websocket.MessageBinary, []byte("hello"))
 	_, f, _ := m.conn.Read(ctx)
+	m.conn.Read(ctx) // the hello
 	ch := binary.BigEndian.Uint32(f)
 	big := make([]byte, 1<<20)
 	for i := range 12 {
@@ -112,7 +116,9 @@ func TestAllBehind(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		p.Write(ctx, websocket.MessageBinary, []byte("hello"))
 		_, f, _ := m.conn.Read(ctx)
+		m.conn.Read(ctx) // the hello
 		phones, chans = append(phones, p), append(chans, binary.BigEndian.Uint32(f))
 	}
 	big := make([]byte, 1<<20)

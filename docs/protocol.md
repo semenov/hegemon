@@ -43,7 +43,8 @@ An app needs `phone`, `code`, `blobs` and, for dictation, `model`. The rest of t
 The relay pings every 25 s and drops who doesn't answer in 15 s. Close codes:
 
 - **4404** the computer isn't connected ("mac offline", "mac went offline"). Not an error of the app's: say that the computer is off or asleep, and go on trying.
-- **4429** too many devices at the computer's door (32).
+- **4429** too many devices of this computer are connected (32).
+- **Say the first message of the handshake at once.** Until the computer's `welcome` a connection is a stranger to the relay (`docs/devices.md`, A computer's places): messages of 8 KB at most, four of them, 25 s from connecting, and when very many come it may be cut with no code. Connect again.
 - 1000 "closed by mac": the computer closed this device's channel, and said why before (below).
 - HTTP 400 instead of a socket: the ID isn't 32 hex digits. 429 with `Retry-After`: too many connections from this network.
 - A connection cut with no code: the device was more than 16 MB behind, or the network broke. Connect again.
@@ -437,6 +438,7 @@ Not on the wire, and to be made again in each app:
 For completeness; an app doesn't need it.
 
 - The ID is the first 16 bytes, in hex, of SHA-256 of the computer's Ed25519 public key. On `/v1/mac` the relay sends `{"challenge":<32 bytes>}`, the computer answers `{id, key, sig}`, `sig` over "tower-relay-v1" ‖ the bytes; then `{"ok":true}` or `{"ok":false,"error":…}`.
-- One socket for all devices: channel (u32 big-endian) ‖ kind (1 opened, 2 a message, 3 closed) ‖ the message, 4 MB and 5 bytes at most. A longer one ends the whole connection, with all devices on it.
+- One socket for all devices: channel (u32 big-endian) ‖ kind (1 opened, with the device's first message right after it, 2 a message, 3 closed) ‖ the message, 4 MB and 5 bytes at most. A longer one ends the whole connection, with all devices on it.
+- The relay reads the handshake's answers: `"t":"welcome"` makes the device one of the computer's own. Without it the channel ends after 25 s.
 - Tokens for the HTTP paths: `Authorization: Bearer <base64url JSON>.<base64url signature>`, signed over a word of its own ‖ the JSON: "tower-blob-v1" `{mac, key, blob, op: put|get|del, size, exp}`, "hegemon-model-v1", "hegemon-push-v1" and "hegemon-computer-v1" (with `sum`, SHA-256 of the body).
 - Room for files: 2 GB in all, 600 MB a computer. Only computers that are connected, or were lately, may use the store, the model and the notifications (`docs/devices.md`, Strangers).

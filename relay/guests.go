@@ -32,7 +32,8 @@ const (
 type guest struct {
 	net         string // the network it connected from
 	first, last time.Time
-	early       bool // came back right after a restart
+	early       bool     // came back right after a restart
+	devices     []uint64 // the keys it has welcomed (door.go)
 }
 
 type standing struct {

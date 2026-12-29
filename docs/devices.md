@@ -38,6 +38,21 @@ A computer's key costs nothing to make, so limits by computer alone held nobody 
 - `accounts.json` isn't written at each connection: the times go with the next change, or every ten minutes.
 - Left as it is: somebody with many networks who waits a day is no newcomer, and anybody with several emails has a computer for each. Then it's time for `SIGNIN_REQUIRED`.
 
+## A computer's places (hgm-8c5zf3, Dec 29)
+
+Anybody who knows a computer's ID can connect to it at the relay, and only the computer can tell its own devices from others. Before, each connection took one of its 32 places at once and kept it,
+silent or not: somebody could take them all and keep the phone out (nothing could be read or changed). Now (`relay/door.go`), with no change in servers or apps:
+
+- A connection that has said nothing takes no place, and the computer doesn't hear of it: its channel opens with the first message.
+- The handshake goes in the open, so the relay sees the computer's `welcome`. Until then it's a stranger: 64 places apart from the devices' 32, messages of 8 KB, four at most.
+- **A full house of strangers turns nobody away**: the oldest goes, of the network that holds the most (IPv6 by /48). The computer answers in moments, so a device of ours is through before its turn comes, however fast others come back. Closing silent ones after some seconds
+  was the first idea and isn't enough: who connects again at once takes the freed place.
+- A key that was welcomed is remembered (8 bytes of its hash, 32 for a computer, in memory with `guest`), and next time goes past the strangers. Refused by the computer, it's forgotten. A restart of the relay forgets them all; then the rule above holds.
+- 25 s from connecting to the welcome (`introduction`): the app gives up after 15, with digits after 20. Shorter would cut off slow networks and gain nothing.
+- The relay goes by the words `"t":"welcome"` in the clear: a handshake that's changed has to keep them, or devices would be cut off after 25 s.
+- Left: somebody on the very same network as the device can use up its new connections (`doorRate`).
+- Tests: `door_test.go`. Tried with the released server 0.1.1 and the app, by link and by digits, while strangers kept coming, and with 2 s of delay each way.
+
 ## The digits
 
 `481 052 937`: the first three are the room, given out by the relay and saying which computer; the last six are the secret, and the relay never gets them. Both sides

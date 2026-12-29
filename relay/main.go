@@ -6,7 +6,7 @@
 //	GET  /v1/mac?id=<mac id>    the Mac: signs a challenge with the key whose hash is its ID, then
 //	                            carries every phone's frames as channel (uint32) ‖ kind ‖ payload,
 //	                            kind 1 open, 2 data, 3 close
-//	GET  /v1/phone?id=<mac id>  a phone: plain frames, forwarded on its own channel
+//	GET  /v1/phone?id=<mac id>  a phone: plain frames, forwarded on its own channel, from its first message on (door.go)
 //	PUT  /v1/blobs/<id>         an encrypted file from the phone, with a token the Mac signed
 //	GET  /v1/blobs/<id>         the Mac fetches it (blobs.go); DELETE when done, else gone in an hour
 //	GET  /v1/model/<v>/<file>   the speech model for the phone, with a token its Mac signed (models.go)
@@ -85,6 +85,8 @@ type mac struct {
 	mu     sync.Mutex
 	phones map[uint32]*phone
 	next   uint32
+
+	crowded time.Time // when the log last said so (door.go)
 }
 
 type relay struct {
@@ -239,6 +241,7 @@ func (rl *relay) serveMac(w http.ResponseWriter, r *http.Request) {
 		ch, kind := binary.BigEndian.Uint32(data), data[4]
 		m.mu.Lock()
 		p := m.phones[ch]
+		welcomed := p != nil && p.welcomed
 		if kind == frameClose {
 			delete(m.phones, ch)
 		}
@@ -248,8 +251,13 @@ func (rl *relay) serveMac(w http.ResponseWriter, r *http.Request) {
 		}
 		switch kind {
 		case frameData:
-			p.send(data[5:])
+			if welcomed || rl.heard(m, p, data[5:]) {
+				p.send(data[5:])
+			}
 		case frameClose:
+			if !welcomed && p.known { // taken off the computer's list
+				rl.noteDevice(id, p.mark, false)
+			}
 			p.close(websocket.StatusNormalClosure, "closed by mac")
 		}
 	}
@@ -276,53 +284,73 @@ func (rl *relay) servePhone(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer c.CloseNow()
-	c.SetReadLimit(maxFrame)
+	c.SetReadLimit(strangerSays) // until it's welcomed (door.go)
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
+	came := time.Now()
 
-	rl.mu.Lock()
-	m := rl.macs[id]
-	rl.mu.Unlock()
+	online := func() *mac {
+		rl.mu.Lock()
+		defer rl.mu.Unlock()
+		return rl.macs[id]
+	}
+	if online() == nil {
+		c.Close(codeOffline, "mac offline")
+		return
+	}
+	data, err := firstWords(ctx, c)
+	if err != nil {
+		return
+	}
+	m := online() // it may have come back meanwhile, on another connection
 	if m == nil {
 		c.Close(codeOffline, "mac offline")
 		return
 	}
-	m.mu.Lock()
-	if len(m.phones) >= maxPhonesPerMac {
-		m.mu.Unlock()
+	p := newPhone(c)
+	p.net, p.mark = neighbours(net), deviceMark(readOpening(data).Key)
+	p.known = rl.isDevice(id, p.mark)
+	if !m.letIn(p) {
 		c.Close(codeTooMany, "too many connections")
 		return
 	}
-	m.next++
-	ch := m.next
-	p := newPhone(c)
-	m.phones[ch] = p
-	m.mu.Unlock()
-	rl.phoneCount.Add(1)
 	defer func() {
-		rl.phoneCount.Add(-1)
 		m.mu.Lock()
-		_, still := m.phones[ch]
-		delete(m.phones, ch)
+		_, still := m.phones[p.ch]
+		delete(m.phones, p.ch)
+		welcomed := p.welcomed
 		m.mu.Unlock()
+		if welcomed {
+			rl.phoneCount.Add(-1)
+		}
 		if still {
-			write(m.ctx, m.conn, frame(ch, frameClose, nil))
+			write(m.ctx, m.conn, frame(p.ch, frameClose, nil))
 		}
 	}()
-	if write(m.ctx, m.conn, frame(ch, frameOpen, nil)) != nil {
+	go p.run(ctx)
+	tooLate := time.AfterFunc(introduction-time.Since(came), func() { m.late(p) })
+	defer tooLate.Stop()
+	if write(m.ctx, m.conn, frame(p.ch, frameOpen, nil)) != nil {
 		c.Close(codeOffline, "mac offline")
 		return
 	}
 	go keepalive(ctx, c)
-	go p.run(ctx)
 
-	for {
-		_, data, err := c.Read(ctx)
-		if err != nil {
+	for said := 1; ; said++ {
+		here, welcomed := m.has(p)
+		if !here { // said goodbye to: it's closed once it has read that, or in a few seconds
+			c.Read(ctx)
 			return
 		}
-		if write(m.ctx, m.conn, frame(ch, frameData, data)) != nil {
+		if !welcomed && said > strangerMsgs {
+			c.Close(websocket.StatusPolicyViolation, "no introduction")
+			return
+		}
+		if write(m.ctx, m.conn, frame(p.ch, frameData, data)) != nil {
 			c.Close(codeOffline, "mac went offline")
+			return
+		}
+		if _, data, err = c.Read(ctx); err != nil {
 			return
 		}
 	}

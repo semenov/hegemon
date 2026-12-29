@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -24,6 +25,10 @@ func newTestRelay(t *testing.T) (*httptest.Server, string) {
 	return serveRelay(t, nil)
 }
 
+var relays sync.Map // by its server
+
+func relayOf(srv *httptest.Server) *relay { rl, _ := relays.Load(srv); return rl.(*relay) }
+
 func serveRelay(t *testing.T, a *apple) (*httptest.Server, string) {
 	rl, err := newRelay(t.TempDir())
 	if err != nil {
@@ -31,6 +36,7 @@ func serveRelay(t *testing.T, a *apple) (*httptest.Server, string) {
 	}
 	rl.push.apple = a
 	srv := httptest.NewServer(rl.routes())
+	relays.Store(srv, rl)
 	t.Cleanup(srv.Close)
 	return srv, "ws" + strings.TrimPrefix(srv.URL, "http")
 }
@@ -131,11 +137,11 @@ func TestFrames(t *testing.T) {
 		}
 		return binary.BigEndian.Uint32(f), f[4], f[5:]
 	}
+	p.Write(ctx, websocket.MessageBinary, []byte("hello mac")) // before it says something the Mac doesn't hear of it (door.go)
 	ch, kind, _ := read()
 	if kind != frameOpen {
 		t.Fatalf("first frame kind %d", kind)
 	}
-	p.Write(ctx, websocket.MessageBinary, []byte("hello mac"))
 	if c, k, data := read(); c != ch || k != frameData || string(data) != "hello mac" {
 		t.Fatalf("phone → mac: %d %d %q", c, k, data)
 	}

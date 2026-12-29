@@ -26,6 +26,13 @@ var waiting atomic.Int64 // bytes in all the queues
 
 type phone struct {
 	conn *websocket.Conn
+	net  string // whose turn it is to go (door.go)
+	mark uint64 // of its key
+	// Of the computer's list, under its mu:
+	ch       uint32
+	known    bool // welcomed here before with this key
+	welcomed bool
+	out      bool // sent away: counts no more, and its own goroutine tells the computer, after the channel's opening
 
 	mu    sync.Mutex
 	queue [][]byte
