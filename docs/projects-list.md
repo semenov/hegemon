@@ -420,7 +420,12 @@
     refused until everything is in main, `blocked` until the unfinished is committed.
   - **What isn't committed in the project's folder neither holds up a merge nor is lost** (`joinOver`; until hgm-yfupc3 the task asked the user). In other files: untouched. In the same files: joined three ways as git does, and it stays there uncommitted, on top
     of the task's work. In the same lines (also a file new in both, ignored there, or removed there): nothing moves, and the task's agent makes them right in `.hegemon-join/files` of its copy, which git doesn't see, then lands again. What it settled holds only for
-    just those two versions: if the user goes on meanwhile, it's asked about that file again. As they were: `.kept/<project>/was/<time>`, a month. It's never committed as the task's. What was staged is only changed afterwards.
+    just those two versions: if the user goes on meanwhile, it's asked about that file again. As they were: `.kept/<project>/was/<time>`, a month. It's never committed as the task's.
+    - **What's staged (`git add`) stays staged** (hgm-xy6zrz; till then the mark went, and with it the content, where the folder had another version or the file as before: `git add -p`, or staged and taken back). `joinStaged`: the index's version is joined with the task's in git's own form of the file and goes
+      back into the index after the merge; where they meet, the task's agent settles it apart, in `.hegemon-join/.staged/files`. The same in the folder and the index is asked about once. A staged removal stays one. As it was: `.staged/` in the `was/<time>` folder. A file with an unsettled conflict in the index stops the merge.
+      The merge fails: the index goes back as well. A right to run (`chmod +x`), not committed, stays too.
+    - **Cut off in the middle** (killed between putting the files aside and back): `landing_cut.go`. What's to be done is noted before in `was/<time>/.landing.json`; at the start of the server and before the next landing it's finished, or undone if main hadn't moved.
+      A file somebody has changed since is left alone, and the next `hegemon task land` names it and where it's kept. `TestLandStaged*`, `TestLandCut*`.
     The user in the middle of a merge or rebase of that branch: left alone, land again later.
   - The project's chat works in the main folder meanwhile, small things too, committed at once (`inCopies`, `severalAtOnce`, notes rather than the
     system prompt). So a task doesn't wait for the chat's turn or its background work.

@@ -13,6 +13,9 @@
 %s: this part of the chat CAN'T BE READ: %v
 %v; waiting for it to end, %s at most
 a file for a task's session: %v
+a landing cut off in %s waits: %v
+a landing cut off in %s: %s
+a landing cut off in %s: %s, %d files left
 a new chat: %s; on %q
 account: %v
 account: signed in

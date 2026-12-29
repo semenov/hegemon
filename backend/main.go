@@ -207,6 +207,7 @@ func serve() {
 			c.learnAuthors()
 		}
 	}()
+	go pickUpAll()
 	go serveLocal(socketPath())
 	go serveMail(context.Background())
 	go serveOutside()

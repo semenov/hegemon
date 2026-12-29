@@ -48,11 +48,43 @@ type landing struct {
 	Commits    []Commit // the latest first
 	Over       []string // files with changes not committed in the project's folder, which stay on top of the task's
 	Was        string   // where those are as they were
+	Staged     bool     // the index had some of them, and those versions are in Was too, in stagedFolder
+	Left       []string // what an earlier landing, cut off, couldn't put back by itself (landing_cut.go)
+}
+
+// said is for the task's session, after what was merged.
+func (l landing) said() string {
+	out := ""
+	if len(l.Over) > 0 {
+		out = fmt.Sprintf(" In the project's folder there were uncommitted changes in files you changed too: %s. They're there still, uncommitted, on top of your work; as they were before: %s.", strings.Join(l.Over, ", "), l.Was)
+		if l.Staged {
+			out += fmt.Sprintf(" What was staged of them (git add) is staged still, on top of your work too; as it was: %s.", filepath.Join(l.Was, stagedFolder))
+		}
+	}
+	if len(l.Left) > 0 {
+		out += " " + leftText(l.Left)
+	}
+	return out
 }
 
 // land moves main forward to what's checked in the copy, and the project's folder with it. What isn't committed there stays,
 // uncommitted: where the task has changed the same files, on top of its work (joinOver).
-func land(w workplace) (l landing, err error) {
+func land(w workplace) (landing, error) {
+	folderMu.Lock()
+	defer folderMu.Unlock()
+	left, err := pickUp(w.Main)
+	if err != nil {
+		return landing{}, fmt.Errorf("an earlier merge was cut off halfway, and the project's folder can't be put right yet: %w. Land again in a minute; if it stays so, report the task as blocked", err)
+	}
+	l, err := landNow(w)
+	if err != nil && len(left) > 0 {
+		err = fmt.Errorf("%w\n%s", err, leftText(left))
+	}
+	l.Left = left
+	return l, err
+}
+
+func landNow(w workplace) (l landing, err error) {
 	if op := underWay(w.Dir); op != "" {
 		return l, fmt.Errorf("a %s is under way here: finish it first", op)
 	}
@@ -92,6 +124,17 @@ func inTheWay(base string, err error) error {
 	return fmt.Errorf("%s stays where it was. What's in the way is in the project's folder, uncommitted: it's the user's, or the chat's, so leave it and report the task as blocked, naming the files. %v", base, err)
 }
 
+// gitWaits: someone may be running git there this moment.
+func gitWaits(dir string, args ...string) error {
+	for try := 0; ; try++ {
+		_, err := git(dir, args...)
+		if err == nil || try == 5 || !strings.Contains(err.Error(), ".lock") {
+			return err
+		}
+		time.Sleep(time.Second)
+	}
+}
+
 func (w workplace) move(l *landing) error {
 	if op := underWay(w.Main); op != "" && (gitBranch(w.Main) == w.Base || rebased(w.Main) == w.Base) {
 		return fmt.Errorf("a %s is under way in the project's folder, by the user or the chat: %s can't move until it's over. Leave it to them, wait some minutes and land again; if it's still there after half an hour, report the task as blocked", op, w.Base)
@@ -104,38 +147,49 @@ func (w workplace) move(l *landing) error {
 	if err != nil {
 		return err
 	}
+	undo := func() {
+		for i := range over {
+			if err := over[i].back(w.Main, l.Was); err != nil {
+				log.Printf("copy %s: %s: %v", w.Dir, over[i].File, err)
+			}
+		}
+		os.Remove(filepath.Join(l.Was, cutFile))
+	}
 	if len(over) > 0 {
 		l.Was = wasDir(w.Main)
-		for _, o := range over {
+		if err := noteCut(w, *l, over); err != nil {
+			return err
+		}
+		for i := range over {
+			o := &over[i]
 			if err := o.aside(w.Main, l.Was); err != nil {
-				for _, o := range over {
-					o.back(w.Main, l.Was)
-				}
+				undo()
 				return fmt.Errorf("%s stays where it was, and so does all in the project's folder: %w", w.Base, err)
 			}
-			if !o.same {
-				l.Over = append(l.Over, o.file)
+			if !o.Same || o.Stay {
+				l.Over = append(l.Over, o.File)
 			}
+			l.Staged = l.Staged || o.Stay
 		}
 	}
-	for try := 0; ; try++ {
-		_, err = git(w.Main, "-c", "merge.autoStash=false", "merge", "-q", "--ff-only", "--no-autostash", l.Head)
-		if err == nil || try == 5 || !strings.Contains(err.Error(), ".lock") {
-			break
-		}
-		time.Sleep(time.Second) // someone runs git there this moment
-	}
-	if err != nil {
-		for _, o := range over {
-			o.back(w.Main, l.Was)
+	if err := gitWaits(w.Main, "-c", "merge.autoStash=false", "merge", "-q", "--ff-only", "--no-autostash", l.Head); err != nil {
+		if len(over) > 0 {
+			undo()
 		}
 		return inTheWay(w.Base, err)
 	}
 	for _, o := range over {
 		if err := o.onTop(w.Main); err != nil {
 			log.Printf("copy %s: %v", w.Dir, err)
-			l.Over = append(l.Over, fmt.Sprintf("(%s couldn't be written, %v: put it back from %s)", o.file, err, l.Was))
+			l.Over = append(l.Over, fmt.Sprintf("(%s couldn't be written, %v: put it back from %s)", o.File, err, l.Was))
 		}
+		if err := o.stage(w.Main); err != nil {
+			log.Printf("copy %s: %v", w.Dir, err)
+			l.Over = append(l.Over, fmt.Sprintf("(what was staged of %s couldn't be staged again, %v: it's in %s)", o.File, err, filepath.Join(l.Was, stagedFolder)))
+		}
+	}
+	if len(over) > 0 {
+		os.Remove(filepath.Join(l.Was, cutFile))
 	}
 	os.RemoveAll(filepath.Join(w.Dir, joinFolder))
 	return nil
@@ -148,14 +202,27 @@ const joinFolder = ".hegemon-join"
 
 const joinMark = "<<<<<<< in the project's folder"
 
-// overlap is a file changed both by the task and, not committed, in the project's folder.
+// stagedFolder: in joinFolder and in Was, for what the index has, where that's something else than the folder.
+const stagedFolder = ".staged"
+
+// overlap is a file changed both by the task and, not committed, in the project's folder. Kept in cutFile while they're moved.
 type overlap struct {
-	file   string
-	mine   []byte      // as it is in the project's folder
-	at     os.FileInfo // nil: it's gone there
-	then   []byte      // what's to be there in the end, not committed
-	thenAt bool        // it's to be there at all
-	same   bool        // nothing of it is left to keep: as the task has it
+	File   string
+	Mine   []byte      // as it is in the project's folder
+	At     bool        // it's there at all
+	Mode   os.FileMode // there
+	Then   []byte      // what's to be there in the end, not committed
+	ThenAt bool        // it's to be there at all
+	Same   bool        // nothing of it is left to keep: as the task has it
+	Run    bool        // the right to run it was given or taken there
+
+	// What's staged is a version of its own: the folder may have another, or the file as it was before.
+	Staged    bool   // the index has something else than the commit
+	Index     string // that, "mode,hash"; "" for removed
+	Stay      bool   // something of it is left to be staged after:
+	ThenIndex string // this, "" for removed
+
+	moved bool // aside has begun to change it
 }
 
 // joinOver finds those and joins them, three ways as git does. What meets in the same lines is put before the task's session, once:
@@ -165,11 +232,18 @@ func (w workplace) joinOver(l *landing) (over []overlap, err error) {
 	if err != nil {
 		return nil, err
 	}
-	changed, _ := git(w.Main, "diff", "--name-only", "--no-renames", "-z", "HEAD")
-	staged, _ := git(w.Main, "diff", "--cached", "--name-only", "--no-renames", "-z")
-	theirs := append(nulls(changed), nulls(staged)...)
+	var lists [3][]string
+	for i, args := range [][]string{{"HEAD"}, {"--cached"}, {}} { // against the commit; the index against it; the folder against the index
+		out, err := git(w.Main, append([]string{"diff", "--name-only", "--no-renames", "-z"}, args...)...)
+		if err != nil {
+			return nil, inTheWay(w.Base, err)
+		}
+		lists[i] = nulls(out)
+	}
+	staged, apart := lists[1], lists[2]
+	theirs := append(lists[0], staged...)
 	dir := filepath.Join(w.Dir, joinFolder)
-	var ask []string
+	var ask, askStaged []string
 	for _, f := range nulls(mine) {
 		path := filepath.Join(w.Main, f)
 		old, had, err := blob(w.Dir, l.From, f)
@@ -187,23 +261,31 @@ func (w workplace) joinOver(l *landing) (over []overlap, err error) {
 		if err != nil {
 			return nil, err
 		}
-		o := overlap{file: f, at: st}
+		o := overlap{File: f, At: st != nil}
 		plain := st != nil && st.Mode().IsRegular()
+		if st != nil {
+			o.Mode = st.Mode()
+		}
 		if plain {
-			if o.mine, err = os.ReadFile(path); err != nil {
+			if o.Mine, err = os.ReadFile(path); err != nil {
 				return nil, inTheWay(w.Base, err)
 			}
 		}
 		clean := false
 		switch {
-		case st == nil && !has, plain && has && bytes.Equal(o.mine, now), plain && had && bytes.Equal(o.mine, old):
-			o.same, clean = true, true
+		case st == nil && !has, plain && has && bytes.Equal(o.Mine, now), plain && had && bytes.Equal(o.Mine, old):
+			o.Same, clean = true, true
 		case plain && has && had:
-			o.then, clean = joinTexts(o.mine, old, now)
-			o.thenAt = o.then != nil
+			o.Then, clean = joinTexts(o.Mine, old, now)
+			o.ThenAt = o.Then != nil
 		case plain && has: // new in both
-			o.then, clean = joinTexts(o.mine, nil, now)
-			o.thenAt = o.then != nil
+			o.Then, clean = joinTexts(o.Mine, nil, now)
+			o.ThenAt = o.Then != nil
+		}
+		if mode, _, _ := strings.Cut(treeEntry(w.Dir, l.From, f), ","); plain && had && has && mode != "120000" {
+			if o.Run = (st.Mode()&0o100 != 0) != (mode == "100755"); o.Run && o.Same {
+				o.Same, o.Then, o.ThenAt = false, now, true
+			}
 		}
 		if !clean {
 			done, err := o.settled(dir, now)
@@ -213,34 +295,184 @@ func (w workplace) joinOver(l *landing) (over []overlap, err error) {
 			if !done {
 				ask = append(ask, f)
 			}
+			clean = done
+		}
+		if slices.Contains(staged, f) {
+			done, err := w.joinStaged(&o, l, filepath.Join(dir, stagedFolder), slices.Contains(apart, f), clean)
+			if err != nil {
+				return nil, err
+			}
+			if !done {
+				askStaged = append(askStaged, f)
+			}
 		}
 		over = append(over, o)
 	}
-	if len(ask) > 0 {
-		return nil, fmt.Errorf("nothing has moved yet. In the project's folder there are changes of the user's, or the chat's, that aren't committed, in the same places as yours: %[1]s (git -C %[2]s diff HEAD). They're to stay there, not committed, on top of your work. Each of these files is in %[3]s as it's going to be there, marked as in a git conflict where the two meet (one that can't be marked is as it is there now, one that's gone there is as yours; remove it if it should be gone). Make them right in %[3]s, so that what both changes were for holds, with no marks left; don't touch the project's folder, and don't commit that as yours. Then land again, and name these files in the report",
-			strings.Join(ask, ", "), w.Main, dir)
+	if len(ask)+len(askStaged) > 0 {
+		where, both := "", " and "
+		if len(ask) > 0 {
+			where = fmt.Sprintf("%s (git -C %s diff HEAD), to be made right in %s", strings.Join(ask, ", "), w.Main, filepath.Join(dir, "files"))
+		} else {
+			both = ""
+		}
+		if len(askStaged) > 0 {
+			where += both + fmt.Sprintf("what's staged there (git add) as a version of its own, other than the file in the folder: %s (git -C %s diff --cached), to be made right in %s, and it will be staged again", strings.Join(askStaged, ", "), w.Main, filepath.Join(dir, stagedFolder, "files"))
+		}
+		return nil, fmt.Errorf("nothing has moved yet. In the project's folder there are changes of the user's, or the chat's, that aren't committed, in the same places as yours: %s. They're to stay there, not committed, on top of your work. Each of these files is in the folder named for it as it's going to be, marked as in a git conflict where the two meet (one that can't be marked is as it is there now, one that's gone there is as yours; remove it if it should be gone). Make them right there, so that what both changes were for holds, with no marks left; don't touch the project's folder, and don't commit that as yours. Then land again, and name these files in the report", where)
 	}
 	return over, nil
 }
 
+// joinStaged: the same with what's staged of the file, in git's own form of it. dir is where the session settles it, apart whether
+// the folder has yet another version, settled whether it's known what the folder is to have. False: the session has to settle this too.
+func (w workplace) joinStaged(o *overlap, l *landing, dir string, apart, settled bool) (bool, error) {
+	index, err := indexEntry(w.Main, o.File)
+	if err != nil {
+		return false, inTheWay(w.Base, err)
+	}
+	o.Staged, o.Index = true, index
+	old, now := treeEntry(w.Dir, l.From, o.File), treeEntry(w.Dir, l.Head, o.File)
+	if index == "" { // removed: there's nothing of it to lose, but a removal stays one
+		o.Stay = now != "" && (o.At || !o.ThenAt)
+		return true, nil
+	}
+	mode, hash, _ := strings.Cut(index, ",")
+	oldMode, oldHash, _ := strings.Cut(old, ",")
+	nowMode, nowHash, _ := strings.Cut(now, ",")
+	if mode == oldMode && now != "" {
+		mode = nowMode
+	}
+	stays := func(hash string) { o.ThenIndex = mode + "," + hash; o.Stay = o.ThenIndex != now }
+	mine, err := gitBytes(w.Main, nil, "cat-file", "blob", hash)
+	if err != nil {
+		return false, inTheWay(w.Base, fmt.Errorf("what's staged of %s can't be read: %w", o.File, err))
+	}
+	var then []byte
+	args := []string{"hash-object", "-w", "--stdin"}
+	switch {
+	case hash == nowHash:
+		stays(hash)
+		return true, nil
+	case hash == oldHash: // only the right to run it
+		if now != "" {
+			stays(nowHash)
+		}
+		return true, nil
+	case !apart && !o.Same: // the folder has the same: what comes of that is staged
+		if !settled {
+			return true, nil // asked about once
+		}
+		if !o.ThenAt {
+			o.Stay = now != ""
+			return true, nil
+		}
+		if mode == "120000" {
+			mode = "100644"
+		}
+		then, args = o.Then, append(args, "--path", o.File)
+	default:
+		var was, is []byte
+		for _, x := range []struct {
+			hash string
+			to   *[]byte
+		}{{oldHash, &was}, {nowHash, &is}} {
+			if x.hash != "" {
+				if *x.to, err = gitBytes(w.Dir, nil, "cat-file", "blob", x.hash); err != nil {
+					return false, err
+				}
+			}
+		}
+		clean := false
+		if now != "" {
+			then, clean = joinTexts(mine, was, is)
+		}
+		if !clean {
+			s := overlap{File: o.File, Mine: mine, At: true, Then: then}
+			if done, err := s.settled(dir, is); err != nil || !done {
+				return false, err
+			}
+			if !s.ThenAt {
+				o.Stay = now != ""
+				return true, nil
+			}
+			then = s.Then
+		}
+	}
+	out, err := gitBytes(w.Dir, then, args...)
+	if err != nil {
+		return false, err
+	}
+	stays(strings.TrimSpace(string(out)))
+	return true, nil
+}
+
+// indexEntry is what the index has of the file, "mode,hash", "" if nothing.
+func indexEntry(dir, file string) (string, error) {
+	out, err := git(dir, "--literal-pathspecs", "ls-files", "-s", "-z", "--", file)
+	if err != nil {
+		return "", err
+	}
+	for _, x := range nulls(out) {
+		if about, name, _ := strings.Cut(x, "\t"); name == file {
+			f := strings.Fields(about)
+			if len(f) != 3 || f[2] != "0" {
+				return "", fmt.Errorf("%s has a conflict there that isn't settled yet", file)
+			}
+			return f[0] + "," + f[1], nil
+		}
+	}
+	return "", nil
+}
+
+// treeEntry is the same of a commit.
+func treeEntry(dir, commit, file string) string {
+	out, _ := git(dir, "--literal-pathspecs", "ls-tree", "--full-tree", "-z", commit, "--", file)
+	for _, x := range nulls(out) {
+		if about, name, _ := strings.Cut(x, "\t"); name == file {
+			if f := strings.Fields(about); len(f) == 3 {
+				return f[0] + "," + f[2]
+			}
+		}
+	}
+	return ""
+}
+
+func setIndex(dir, file, entry string) error {
+	if entry == "" {
+		return gitWaits(dir, "update-index", "--force-remove", "--", file)
+	}
+	return gitWaits(dir, "update-index", "--add", "--cacheinfo", entry+","+file)
+}
+
+// gitBytes is git with in on its standard input, and what it says to the last byte.
+func gitBytes(dir string, in []byte, args ...string) ([]byte, error) {
+	cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
+	cmd.Stdin = bytes.NewReader(in)
+	out, err := cmd.Output()
+	if err != nil {
+		return nil, fmt.Errorf("git %s: %w", args[0], err)
+	}
+	return out, nil
+}
+
 // settled: the task's session has made the file right in dir, for just what's in both places now. If not, it's put there for it.
 func (o *overlap) settled(dir string, now []byte) (bool, error) {
-	at, sum := filepath.Join(dir, "files", o.file), fmt.Sprintf("%x", sha256.Sum256(fmt.Appendf(nil, "%v %x %x", o.at == nil, sha256.Sum256(o.mine), sha256.Sum256(now))))
-	note := filepath.Join(dir, "of", o.file)
+	at, sum := filepath.Join(dir, "files", o.File), fmt.Sprintf("%x", sha256.Sum256(fmt.Appendf(nil, "%v %x %x", !o.At, sha256.Sum256(o.Mine), sha256.Sum256(now))))
+	note := filepath.Join(dir, "of", o.File)
 	if b, err := os.ReadFile(note); err == nil && string(b) == sum {
 		b, err := os.ReadFile(at)
 		if os.IsNotExist(err) {
-			o.then, o.thenAt = nil, false
+			o.Then, o.ThenAt = nil, false
 			return true, nil
 		}
 		if err != nil {
 			return false, err
 		}
-		o.then, o.thenAt = b, true
+		o.Then, o.ThenAt = b, true
 		return !strings.Contains("\n"+string(b), "\n"+joinMark+"\n"), nil
 	}
-	first := cmp.Or(string(o.then), string(o.mine))
-	if o.at == nil {
+	first := cmp.Or(string(o.Then), string(o.Mine))
+	if !o.At {
 		first = string(now)
 	}
 	for _, x := range [][2]string{{at, first}, {note, sum}, {filepath.Join(dir, ".gitignore"), "*\n"}} {
@@ -254,64 +486,104 @@ func (o *overlap) settled(dir string, now []byte) (bool, error) {
 	return false, nil
 }
 
-// aside keeps the file as it is and puts it back as git has it, so that git can move on.
-func (o overlap) aside(main, was string) error {
-	path := filepath.Join(main, o.file)
-	if o.at != nil {
-		if b, err := os.ReadFile(path); o.at.Mode().IsRegular() && (err != nil || !bytes.Equal(b, o.mine)) {
-			return fmt.Errorf("%s is being changed right now: land again in a minute", o.file)
-		}
-		if err := put(path, filepath.Join(was, o.file)); err != nil {
+// keep puts the file, and what's staged of it, where they stay as they were.
+func (o overlap) keep(main, was string) error {
+	if o.At {
+		if err := put(filepath.Join(main, o.File), filepath.Join(was, o.File)); err != nil {
 			return err
 		}
 	}
-	if _, err := git(main, "reset", "-q", "HEAD", "--", o.file); err != nil {
+	if o.Index == "" {
+		return nil
+	}
+	_, hash, _ := strings.Cut(o.Index, ",")
+	b, err := gitBytes(main, nil, "cat-file", "blob", hash)
+	if err != nil {
 		return err
 	}
-	if gitOK(main, "cat-file", "-e", "HEAD:"+o.file) {
-		_, err := git(main, "checkout", "-q", "HEAD", "--", o.file)
+	at := filepath.Join(was, stagedFolder, o.File)
+	if err := os.MkdirAll(filepath.Dir(at), 0o755); err != nil {
 		return err
 	}
-	if o.at != nil {
+	return os.WriteFile(at, b, 0o644)
+}
+
+// aside puts the file back as git has it, so that git can move on. It's kept already (keep).
+func (o *overlap) aside(main, was string) error {
+	path := filepath.Join(main, o.File)
+	now := fmt.Errorf("%s is being changed right now: land again in a minute", o.File)
+	if there(path) != o.At {
+		return now
+	}
+	if o.At && o.Mode.IsRegular() {
+		if b, err := os.ReadFile(path); err != nil || !bytes.Equal(b, o.Mine) {
+			return now
+		}
+	}
+	if o.Staged {
+		if e, err := indexEntry(main, o.File); err != nil || e != o.Index {
+			return now
+		}
+	}
+	o.moved = true
+	if err := gitWaits(main, "--literal-pathspecs", "reset", "-q", "HEAD", "--", o.File); err != nil {
+		return err
+	}
+	if gitOK(main, "cat-file", "-e", "HEAD:"+o.File) {
+		return gitWaits(main, "--literal-pathspecs", "checkout", "-q", "HEAD", "--", o.File)
+	}
+	if o.At {
 		return os.Remove(path)
 	}
 	return nil
 }
 
 // back undoes aside.
-func (o overlap) back(main, was string) {
-	path, kept := filepath.Join(main, o.file), filepath.Join(was, o.file)
-	if o.at != nil && !there(kept) { // it wasn't touched yet
-		return
+func (o overlap) back(main, was string) error {
+	if !o.moved {
+		return nil
 	}
-	if err := put(kept, path); err != nil {
-		log.Printf("copy %s: %s: %v", was, o.file, err)
+	err := put(filepath.Join(was, o.File), filepath.Join(main, o.File))
+	if o.Staged {
+		err = errors.Join(err, setIndex(main, o.File, o.Index))
 	}
+	return err
+}
+
+// stage puts what's to stay staged over what the task has brought.
+func (o overlap) stage(main string) error {
+	if !o.Stay {
+		return nil
+	}
+	return setIndex(main, o.File, o.ThenIndex)
 }
 
 // onTop puts what's to stay uncommitted over what the task has brought.
 func (o overlap) onTop(main string) error {
-	path := filepath.Join(main, o.file)
-	if o.same {
+	path := filepath.Join(main, o.File)
+	if o.Same {
 		return nil
 	}
-	if !o.thenAt {
+	if !o.ThenAt {
 		if err := os.Remove(path); !os.IsNotExist(err) {
 			return err
 		}
 		return nil
 	}
-	if o.at != nil && o.at.Mode()&os.ModeSymlink != 0 {
+	if o.At && o.Mode&os.ModeSymlink != 0 {
 		os.Remove(path)
 	}
 	mode := os.FileMode(0o644)
-	if o.at != nil && o.at.Mode().IsRegular() {
-		mode = o.at.Mode().Perm()
+	if o.At && o.Mode.IsRegular() {
+		mode = o.Mode.Perm()
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	return os.WriteFile(path, o.then, mode)
+	if err := os.WriteFile(path, o.Then, mode); err != nil || !o.Run {
+		return err
+	}
+	return os.Chmod(path, mode)
 }
 
 // blob is a file as it is in the commit, false if it isn't there.
@@ -571,7 +843,7 @@ func (c *Chat) landTask(id string) (string, error) {
 			c.todosChanged()
 		}
 		c.mu.Unlock()
-		return "Everything of yours is in " + w.Base + " already." + w.stays(), nil
+		return "Everything of yours is in " + w.Base + " already." + l.said() + w.stays(), nil
 	}
 	tasks := commitTasks(w.Main, l.From+".."+l.Head)
 	log.Printf("chat %s: task %s: %d commits into %s", c.meta.ID[:8], w.Branch, len(l.Commits), w.Base)
@@ -582,10 +854,7 @@ func (c *Chat) landTask(id string) (string, error) {
 	}
 	c.mu.Unlock()
 	out := fmt.Sprintf("Merged into %s: %s. This folder is now the same as %s: do from here what the project does with a finished change (push, install, deploy), if anything, then report.", w.Base, plural(len(l.Commits), "commit"), w.Base)
-	if len(l.Over) > 0 {
-		out += fmt.Sprintf(" In the project's folder there were uncommitted changes in files you changed too: %s. They're there still, uncommitted, on top of your work; as they were before: %s.", strings.Join(l.Over, ", "), l.Was)
-	}
-	return out + w.stays(), nil
+	return out + l.said() + w.stays(), nil
 }
 
 func plural(n int, what string) string {

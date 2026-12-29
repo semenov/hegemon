@@ -202,7 +202,7 @@ func TestLandOver(t *testing.T) {
 	if err != nil || !slices.Equal(l.Over, []string{"long.txt"}) {
 		t.Fatal(l, err)
 	}
-	if in("long.txt") != "1, the user's\n2\n3\n4\n5\n6\n7, the task's\n" || gitHead(main) != gitHead(w.Dir) || gitRun(t, main, "status", "--porcelain") != " M long.txt\n?? mine.txt" {
+	if in("long.txt") != "1, the user's\n2\n3\n4\n5\n6\n7, the task's\n" || gitHead(main) != gitHead(w.Dir) || gitRun(t, main, "status", "--porcelain") != "M  long.txt\n?? mine.txt" {
 		t.Fatal(in("long.txt"), gitRun(t, main, "status", "--porcelain"))
 	}
 	if read(filepath.Join(l.Was, "long.txt")) != "1, the user's\n2\n3\n4\n5\n6\n7\n" {

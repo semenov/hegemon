@@ -426,7 +426,7 @@ func (c *Chat) landInner(id, name string) (string, error) {
 		return "", fmt.Errorf("in %s: %w", i.Repo, err)
 	}
 	if l.Head == "" {
-		return "Everything of yours in " + i.Repo + " is in " + i.Base + " already.", nil
+		return "Everything of yours in " + i.Repo + " is in " + i.Base + " already." + l.said(), nil
 	}
 	log.Printf("chat %s: task %s: %d commits into %s of %s", c.meta.ID[:8], w.Branch, len(l.Commits), i.Base, i.Repo)
 	c.mu.Lock()
@@ -436,10 +436,7 @@ func (c *Chat) landInner(id, name string) (string, error) {
 	}
 	c.mu.Unlock()
 	out := fmt.Sprintf("Merged into %s of %s, on this computer only: %s. Nothing was sent to its server.", i.Base, i.Repo, plural(len(l.Commits), "commit"))
-	if len(l.Over) > 0 {
-		out += fmt.Sprintf(" In the project's folder there were uncommitted changes in files you changed too: %s. They're there still, uncommitted, on top of your work; as they were before: %s.", strings.Join(l.Over, ", "), l.Was)
-	}
-	return out, nil
+	return out + l.said(), nil
 }
 
 // ---- what's said of them ----
