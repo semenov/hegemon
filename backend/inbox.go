@@ -345,10 +345,7 @@ func (e *Entry) how() {
 			because("The task was deleted")
 			return
 		}
-		for _, x := range t.Events {
-			if x.At <= e.At {
-				continue
-			}
+		for _, x := range t.since(e.At) {
 			switch x.Kind {
 			case evAnswered, evPassed:
 				who := x.author(t, "")
@@ -377,6 +374,23 @@ func (e *Entry) how() {
 		}
 		because("The task goes on")
 	}
+}
+
+// since is what came after the question asked at that time. By the events' order: an answer in the same millisecond was
+// passed over, and stood in the history as "The task goes on". By the time only where the question isn't among them.
+func (t *Todo) since(asked int64) []TaskEvent {
+	for i, x := range slices.Backward(t.Events) {
+		if x.At == asked && (x.Kind == evAsked || x.Kind == evFailed) {
+			return t.Events[i+1:]
+		}
+	}
+	var out []TaskEvent
+	for _, x := range t.Events {
+		if x.At > asked {
+			out = append(out, x)
+		}
+	}
+	return out
 }
 
 // ---- notices ----

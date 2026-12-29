@@ -162,6 +162,11 @@ func TestAuthors(t *testing.T) {
 	r.c.mu.Lock()
 	key := r.c.anyTask("A").Key
 	r.c.mu.Unlock()
+	waitFor(t, "its session, ready for words", func() bool {
+		r.c.mu.Lock()
+		defer r.c.mu.Unlock()
+		return !r.c.openingOf("A")
+	})
 	if _, err := r.c.chatCommand(localRequest{Cmd: "task", To: "answer", Key: key, Text: "User: in blue\n\n> in blue"}); err != nil {
 		t.Fatal(err)
 	}
@@ -194,6 +199,32 @@ func TestAuthors(t *testing.T) {
 	}
 	if _, resp := inboxEntry(list[0].ID); !strings.Contains(string(mustJSON(resp)), `"how":"answered","answer":"Да, по Туле"`) {
 		t.Fatal(string(mustJSON(resp)))
+	}
+}
+
+// What came after a question is told by the order of the events: the answer may have the question's own millisecond, or
+// an earlier one if the clock was set back.
+func TestAnsweredAtOnce(t *testing.T) {
+	r := newAutoRig(t)
+	r.add("A")
+	r.want("A|A|true")
+	for _, x := range []struct {
+		events []TaskEvent
+		how    string
+		answer string
+	}{
+		{[]TaskEvent{{At: 5, Kind: evAsked}, {At: 5, Kind: evAnswered, Text: "Yes"}, {At: 5, Kind: evStarted}}, closedAnswered, "Yes"},
+		{[]TaskEvent{{At: 5, Kind: evFailed}, {At: 4, Kind: evAnswered, Text: "Yes"}}, closedAnswered, "Yes"},
+		{[]TaskEvent{{At: 5, Kind: evAnswered, Text: "before"}, {At: 5, Kind: evAsked}, {At: 6, Kind: evStarted}}, closedGone, ""},
+		{[]TaskEvent{{At: 4, Kind: evAnswered, Text: "before"}, {At: 6, Kind: evAnswered, Text: "Yes"}}, closedAnswered, "Yes"}, // the question itself isn't there
+	} {
+		r.c.mu.Lock()
+		r.c.anyTask("A").Events = x.events
+		r.c.mu.Unlock()
+		e := Entry{Kind: "task", Chat: r.c.meta.ID, Task: "A", At: 5}
+		if e.how(); e.How != x.how || e.Answer != x.answer {
+			t.Errorf("%+v: %s %q %s", x.events, e.How, e.Answer, e.Why)
+		}
 	}
 }
 
