@@ -55,7 +55,7 @@ final class TaskMarkdown: XCTestCase {
         XCTAssertTrue(all.contains("Первая строка\nвторая строка"), "the line break is gone")
         // The menu gives all of the text as written (`simctl pbpaste`).
         app.buttons["task.menu"].firstMatch.tap()
-        app.buttons["Copy the text"].firstMatch.tap()
+        app.buttons["Copy text"].firstMatch.tap()
         sleep(1)
         let key = app.links.matching(NSPredicate(format: "label CONTAINS %@", "hgm\u{2011}m2xf7c")).firstMatch
         XCTAssertTrue(key.exists, "no link to a task")

@@ -369,7 +369,7 @@ struct TaskList: View {
 
 /// Auto, the project's and a task's own. The name stays and the note under it says what happens now: with only
 /// "Waits for you to start it" as the label, it read as if waiting had to be turned on (the user, Dec 23).
-private struct AutoSwitch: View {
+struct AutoSwitch: View {
     var title = tr("Auto-start", "Автозапуск")
     let on: Bool
     let note: String
@@ -423,6 +423,8 @@ private struct TaskDetails: View {
     @State private var sending = false
     /// The panel of who does it.
     @State private var choosing = false
+    /// The panel of how it's done.
+    @State private var ways = false
     @State private var connecting: Engine?
     /// Why there's nothing to show.
     @State private var missing: String?
@@ -557,6 +559,7 @@ private struct TaskDetails: View {
         .edgeBack(alone)
         .taskLinks(chat, current: id)
         .taskOver($projectTasks)
+        .panel(isPresented: $ways, width: 560) { TaskWays(chat: chat, id: id, canFollow: canFollow) }
         .cancelsTask($cancelling) { t, why in hideKeyboard(); run { await chat.cancelTodo(t.id, why) } }
         .navigationDestination(isPresented: $inSession) { TaskSessionView(chat: chat, id: id) { inSession = false }.pushed(aside) }
         .navigationDestination(isPresented: $inChanges) { if let changes { TaskChangesPage(changes: changes, task: todo).pushed(aside) } }
@@ -606,7 +609,7 @@ private struct TaskDetails: View {
             if t.readonly == true {
                 Label(Todo.readOnlyName, systemImage: "eye").font(.ui(13)).foregroundStyle(Theme.muted)
                     .accessibilityIdentifier("task.readonly")
-            } else if t.alone == true, canGoAlone(t) {
+            } else if t.alone == true, !apart, TaskWays.goesAlone(t, chat) {
                 Label(Todo.aloneName, systemImage: "square.dashed").font(.ui(13)).foregroundStyle(Theme.muted)
                     .accessibilityIdentifier("task.alone")
             }
@@ -910,48 +913,27 @@ private struct TaskDetails: View {
         if let t = todo { ToolbarItem(placement: .topBarTrailing) { menu(t) } }
     }
 
-    /// Where several go at once, one that changes files may be told to go by itself.
-    private func canGoAlone(_ t: Todo) -> Bool {
-        t.status == .new && !t.toMerge && !apart && t.readonly != true && (chat.meta.auto?.together ?? 1) > 1
-    }
-
-    /// A switch in the menu, with a line on what it does.
-    private func option(_ name: String, _ note: String, _ icon: String, _ on: Bool, set: @escaping (Bool) async -> String?) -> some View {
-        Toggle(isOn: Binding(get: { on }, set: { v in run { await set(v) } })) {
-            Text(name)
-            Text(note)
-            Image(systemName: icon)
-        }
-    }
-
+    /// It has to fit a small iPhone without scrolling (the user, Dec 29: "not all of it fits, there's a scroll"): each item in one line, no
+    /// explanations and nothing the page has a button for. What needs a word of explanation is in `TaskWays`.
     private func menu(_ t: Todo) -> some View {
         Menu {
             if t.status == .new, !apart {
                 if canStart {
-                    Button(t.readonly != true && chat.todos.contains { $0.status == .running && $0.readonly != true } ? tr("Do it next", "Сделать следующей") : tr("Start now", "Начать сейчас"), systemImage: "play") { start() }
+                    Button(t.readonly != true && chat.todos.contains { $0.status == .running && $0.readonly != true } ? tr("Do it next", "Начать следом") : tr("Start now", "Начать сейчас"), systemImage: "play") { start() }
                     Divider()
                 }
-                if canFollow || t.follows == true {
-                    Toggle((t.follows == true ? t.continues : nil).map { tr("Continues \($0.key)", "Продолжает \($0.key)") } ?? tr("Continues the previous one", "Продолжает предыдущую"), systemImage: "arrow.turn.down.right",
-                           isOn: Binding(get: { t.follows == true }, set: { on in run { await chat.setTodoFollows(id, on) } }))
+                if TaskWays.any(t, chat, canFollow) {
+                    Button(tr("How to do it", "Как выполнять"), systemImage: "slider.horizontal.3") { hideKeyboard(); ways = true }
                 }
-                // Rare, and the chat sets them itself: here, not as cards on the page (docs/language.md, The words).
-                if !t.toMerge, let on = t.readonly {
-                    option(Todo.readOnlyName, on ? tr("\(t.agent) can't write in the project", "Писать в проект \(t.agent) не может") : tr("Then it needn't wait for its turn", "Тогда ей не нужно ждать очереди"), "eye", on) { v in await chat.setTodoReadOnly(id, v) }
-                }
-                if canGoAlone(t), let on = t.alone {
-                    option(Todo.aloneName, tr("Others that change files wait meanwhile", "Другие, что меняют файлы, ждут её конца"), "square.dashed", on) { v in await chat.setTodoAlone(id, v) }
-                }
-                if changeable { Button(tr("Change", "Изменить"), systemImage: "pencil") { change() } }
             }
             if t.running == true, let room = t.room {
                 Button(chat.stopTitle(t), systemImage: "stop.fill") { run { await chat.stopTodo(room: room) } }
             }
             if let k = t.key {
-                Button(tr("Copy \(k)", "Скопировать номер"), systemImage: "doc.on.doc") { UIPasteboard.general.string = k; Haptics.done() }
+                Button(tr("Copy number", "Копировать номер"), systemImage: "number") { UIPasteboard.general.string = k; Haptics.done() }
             }
             if !t.text.isEmpty { // a selection ends at a block of code; this is all of it, as written
-                Button(tr("Copy the text", "Скопировать текст"), systemImage: "doc.on.doc") { UIPasteboard.general.string = t.text; Haptics.done() }
+                Button(tr("Copy text", "Копировать текст"), systemImage: "doc.on.doc") { UIPasteboard.general.string = t.text; Haptics.done() }
             }
             if chat.store?.cancelsTasks == true, !apart, t.canCancel || !locked { Divider() }
             if chat.store?.cancelsTasks == true, !apart, t.canCancel {

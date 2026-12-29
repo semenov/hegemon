@@ -56,10 +56,10 @@ final class AsideTasks: XCTestCase {
         XCTAssertTrue(mark.waitForExistence(timeout: 10))
         sleep(1)
         Tasks.shot(app, "aside-page")
-        Tasks.option(app, "Changes no files")
+        Tasks.option(app, "readonly")
         XCTAssertFalse(mark.exists)
         Tasks.shot(app, "aside-page-off")
-        Tasks.option(app, "Changes no files")
+        Tasks.option(app, "readonly")
         XCTAssertTrue(mark.exists)
         app.buttons["task.back"].tap()
     }

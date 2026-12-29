@@ -14,15 +14,25 @@ final class Tasks: XCTestCase {
         try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir).appendingPathComponent("tasks-\(name).png"))
     }
 
-    /// A switch in a task's ••• menu, by its name.
+    /// A switch of how a task is done: follows, readonly or alone. In a panel behind the ••• menu's "How to do it".
     static func option(_ app: XCUIApplication, _ name: String, shot: String? = nil) {
         app.buttons["task.menu"].firstMatch.tap()
-        let b = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
-        XCTAssertTrue(b.waitForExistence(timeout: 5), "not in the menu: " + name)
+        let open = app.buttons.matching(NSPredicate(format: "label IN {'How to do it', 'Как выполнять'}")).firstMatch
+        XCTAssertTrue(open.waitForExistence(timeout: 5), "not in the menu")
         sleep(1)
-        if let shot { Self.shot(app, shot) }
-        b.tap()
+        if let shot { Self.shot(app, shot + "-menu") }
+        open.tap()
+        let sw = app.switches["ways." + name].firstMatch
+        XCTAssertTrue(sw.waitForExistence(timeout: 5), "no switch: " + name)
+        sleep(1)
+        let was = sw.value as? String
+        sw.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5)).withOffset(CGVector(dx: -29, dy: 0)).tap()
         sleep(2)
+        XCTAssertNotEqual(sw.value as? String, was, "it didn't switch: " + name)
+        if let shot { Self.shot(app, shot + "-panel") }
+        app.buttons["ways.close"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["ways.close"].waitForNonExistence(timeout: 5))
+        sleep(1)
     }
 
     /// Adds tasks and opens the list. The app has no box for it (Claude files them), so it's started again

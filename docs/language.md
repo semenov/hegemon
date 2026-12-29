@@ -50,5 +50,5 @@ hgm-2mp4pw, Dec 29. Three reviewers (Astra, Neon, DeepSeek) looked at the app as
 **A tap deeper**, since most never touch them, and they stood over the first task one saw. Nothing was taken away:
 
 - How many tasks go at once: a quiet row in the project's list with the number, the choice and the project's rules in its panel (`AtOnce`, `AtOncePanel`). Why fewer go than the number says stays in the list: it's how things stand, not a setting.
-- "Changes no files" and "Goes alone": switches with a line of explanation in the task's ••• menu. Once on, a line under the task's title says so, so that the state is seen without the menu.
+- "Changes no files" and "Goes alone": switches with a line of explanation in a panel, "How to do it" / «Как выполнять» in the task's ••• menu (`TaskWays`; in the menu itself they made it higher than the screen). Once on, a line under the task's title says so, so that the state is seen without the menu.
 - **"Who does it" stays on the page**: two of the three wanted it deeper, but the user uses it, its words are plain, and it's the one thing here worth choosing.

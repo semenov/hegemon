@@ -435,7 +435,7 @@
     The user in the middle of a merge or rebase of that branch: left alone, land again later.
   - The project's chat works in the main folder meanwhile, small things too, committed at once (`inCopies`, `severalAtOnce`, notes rather than the
     system prompt). So a task doesn't wait for the chat's turn or its background work.
-  - `hegemon task add --alone`, "Goes alone" in the page's ••• menu: waits till no other changes files, none starts beside it, none overtakes it. `--after` as before.
+  - `hegemon task add --alone`, "Goes alone" behind the page's ••• menu, "How to do it": waits till no other changes files, none starts beside it, none overtakes it. `--after` as before.
   - Things there's one of: `hegemon use <name> -- <command>` (a file lock in `~/.hegemon/locks`, free when the command ends; for all projects of the Mac, so a project's own thing is named with its name; Codex's sandbox may write there). Hegemon's
     simulators: `tools/sim.sh`.
   - **The line for such a thing is honest, and the manager may change it** (`backend/line.go`, `line_move.go`; hgm-mwyvn4, the user, Dec 26: "make it honest too, and let the project's manager change the priority… so that one can look and understand what's going on").
@@ -481,7 +481,7 @@
   - `done`, `blocked`, `step` take an ID. Without one a step goes to all, a report is refused while there are several. A report with others left ends
     that task at once (`reportOne`), and the lead passes on (`passLead`); the last one ends with the turn, as always. So one with a question holds up nothing;
     answered while the session still works, it waits for it (`held`) and goes on there.
-  - What ends the session is for all: Stop (the app says "Stop all 3 tasks"), errors, silence, a limit. They keep `Todo.Group`, and taking up one takes up the
+  - What ends the session is for all: Stop (the app says "Stop all 3"), errors, silence, a limit. They keep `Todo.Group`, and taking up one takes up the
     others (`rejoin`), but not after Stop: then each waits for its own Start. A failure counts once and pushes once.
   - Commits are told apart by their "Task:" line (`ofTask`, `TaskRun.With`); one that names none counts for all. A task's time is from its taking to its
     report, so the times of such tasks overlap: don't add them up.
@@ -795,6 +795,9 @@
     3. The agent's place (`place`), under a line, with a heading in the state's color (`placeName`: Not started yet, How it's going, Question, What went wrong, Result) and who writes. What it says is read from top to bottom, its question and the answers
        last: don't pull the question out of the text. Then what was said about it. That it asks is seen at once from the state and the heading; "To the question" over the box leads there while it's out of sight.
     4. Who does it, tasks of the same session, links, commits, the history. All else is in the ••• menu. No big Start: it took all the attention.
+       **The page's menu** has to fit a small iPhone without scrolling (hgm-q6tbxz; the user, Dec 29: "the menu looks crooked, not all of it fits, there's a scroll"): every item in one line in both languages, no explanations under
+       them, nothing the page has a button for ("Change" was there twice). "Continues the previous one", "Changes no files" and "Goes alone" are switches with their explanations in a panel behind "How to do it" (`TaskWays`).
+       A new item that needs explaining goes there. `TaskMenus/testLook` measures it.
     - `Folded`: one rule for all long texts on the page: 4 lines and "Show all", only where at least 8 are (as much is hidden as is shown). The history folded 12 lines to 9, and "Show all" opened next to nothing.
     - A card in a list or a chat: the title, the state and one line of what matters now with its name (Question, Result, Now). A new one has no line: its text there looked like the agent's words.
     - `TaskTalk/testStates`, staged by `tools/stage-talk.py`.

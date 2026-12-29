@@ -142,7 +142,7 @@ extension ChatModel {
     /// Stop is for the session, so for all that it does.
     func stopTitle(_ t: Todo) -> String {
         let n = together(t)
-        return n > 1 ? tr("Stop all \(n) tasks", "Остановить все \(many(n, "задачу", "задачи", "задач"))") : tr("Stop \(t.agent)", "Остановить \(t.agent)")
+        return n > 1 ? tr("Stop all \(n)", "Остановить все \(n)") : tr("Stop", "Остановить")
     }
 }
 
@@ -342,7 +342,7 @@ struct TaskSessionView: View {
                 Button(todo.map(chat.stopTitle) ?? "", systemImage: "stop.fill") { talk?.interrupt() }
             }
             if let k = todo?.key {
-                Button(tr("Copy \(k)", "Скопировать номер"), systemImage: "doc.on.doc") { UIPasteboard.general.string = k; Haptics.done() }
+                Button(tr("Copy number", "Копировать номер"), systemImage: "number") { UIPasteboard.general.string = k; Haptics.done() }
             }
         } label: {
             Image(systemName: "ellipsis").font(.ui(16, .semibold)).foregroundStyle(Theme.text)

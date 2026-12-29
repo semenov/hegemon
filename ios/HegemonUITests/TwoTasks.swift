@@ -74,14 +74,14 @@ final class TwoTasks: XCTestCase {
         XCTAssertTrue(app.buttons["task.menu"].waitForExistence(timeout: 10))
         sleep(1)
         XCTAssertFalse(alone.exists)
-        Tasks.option(app, "Goes alone", shot: "two-menu")
+        Tasks.option(app, "alone", shot: "two")
         XCTAssertTrue(alone.exists)
         Tasks.shot(app, "two-alone")
         // One that changes no files goes beside the others anyway.
-        Tasks.option(app, "Changes no files")
+        Tasks.option(app, "readonly")
         XCTAssertTrue(reads.exists)
         XCTAssertFalse(alone.exists)
-        Tasks.option(app, "Changes no files")
+        Tasks.option(app, "readonly")
         XCTAssertFalse(reads.exists)
         app.navigationBars.buttons.firstMatch.tap()
         sleep(1)
@@ -134,7 +134,7 @@ final class TwoTasks: XCTestCase {
         }
     }
 
-    /// The switches in a task's menu, and what they say on its page. `tools/stage-few.py`, TOWER_RU=1.
+    /// The switches behind a task's menu, and what they say on its page. `tools/stage-few.py`, TOWER_RU=1.
     func testOptions() {
         let ru = ProcessInfo.processInfo.environment["TOWER_RU"] == "1"
         staged("d0")
@@ -142,10 +142,10 @@ final class TwoTasks: XCTestCase {
         XCTAssertTrue(app.buttons["task.menu"].waitForExistence(timeout: 10))
         sleep(1)
         Tasks.shot(app, "options-page")
-        Tasks.option(app, ru ? "Идёт одна" : "Goes alone", shot: "options-menu")
+        Tasks.option(app, "alone", shot: "options")
         XCTAssertTrue(app.descendants(matching: .any)["task.alone"].firstMatch.waitForExistence(timeout: 5))
         Tasks.shot(app, "options-alone")
-        Tasks.option(app, ru ? "Не меняет файлы" : "Changes no files")
+        Tasks.option(app, "readonly", shot: "options-2")
         XCTAssertTrue(app.descendants(matching: .any)["task.readonly"].firstMatch.waitForExistence(timeout: 5))
         XCTAssertFalse(app.descendants(matching: .any)["task.alone"].firstMatch.exists)
         Tasks.shot(app, "options-reads")

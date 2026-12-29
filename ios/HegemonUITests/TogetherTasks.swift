@@ -40,7 +40,7 @@ final class TogetherTasks: XCTestCase {
         XCTAssertTrue(other.waitForExistence(timeout: 10), "the page doesn't name the others")
         shot("page")
         app.buttons["task.menu"].firstMatch.tap()
-        XCTAssertTrue(app.buttons[ru ? "Остановить все 3 задачи" : "Stop all 3 tasks"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons[ru ? "Остановить все 3" : "Stop all 3"].waitForExistence(timeout: 5))
         shot("menu")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.95)).tap()
         sleep(1)
