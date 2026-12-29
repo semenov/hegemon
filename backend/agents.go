@@ -290,9 +290,9 @@ func checkAntigravity() (agentInfo, error) {
 // ---- Claude's limits, asked for ----
 
 type claudeWindow struct {
-	Used    float64 `json:"utilization"`
-	Precise float64 `json:"utilization_precise"`
-	Resets  string  `json:"resets_at"`
+	Used    *float64 `json:"utilization"`
+	Precise *float64 `json:"utilization_precise"`
+	Resets  string   `json:"resets_at"`
 }
 
 // askClaudeLimits asks Claude Code for what its /usage shows, which calls no model. Until Dec 24 they came only with
@@ -327,10 +327,13 @@ func parseClaudeUsage(raw json.RawMessage) map[string]map[string]any {
 			continue
 		}
 		used := w.Used
-		if w.Precise > 0 {
+		if w.Precise != nil && (*w.Precise > 0 || used == nil) {
 			used = w.Precise
 		}
-		m := map[string]any{"utilization": used / 100}
+		if used == nil {
+			continue
+		}
+		m := map[string]any{"utilization": *used / 100}
 		if t, err := time.Parse(time.RFC3339, w.Resets); err == nil {
 			m["resetsAt"] = t.Unix()
 		}

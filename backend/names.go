@@ -54,9 +54,11 @@ func startNamed(in messageIn, model, effort string, repos ...string) (int, any) 
 		if model == "" {
 			model = startNow().Model
 		}
-		if better := askedName(model, in.Text, nil); better != "" {
+		id := "@new/" + newUUID()
+		if better := askedName(allocation{Purpose: "name", Project: id}, model, in.Text, nil); better != "" {
 			name = freeName(better)
 		}
+		meter.record(observation{Named: &projectName{id, name}})
 	default:
 		in.unnamed = true
 	}

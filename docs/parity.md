@@ -28,6 +28,7 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 | Pictures and files sent; a picture in the answer | yes | yes | yes | yes |
 | Secrets: used, not in the chat | yes | yes | yes | yes |
 | Context: size and window | yes | yes | yes (window: new) | yes |
+| Token usage by model and purpose (docs/engines.md, Token usage) | yes | stand-in and real counters | yes on Go | yes |
 | What an answer cost | yes | no (5) | no on Go (5) | no (5) |
 | Compact, remembers after it, keeps the rules | yes | yes | yes | yes |
 | What was kept by the compact is shown | yes | no (6) | yes | no (6) |

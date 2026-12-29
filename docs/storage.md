@@ -137,3 +137,9 @@ What still grows with the history: done tasks (49 MB of the 178 at x10) and task
 Tried on that copy: each item compared before and after; 20 times `kill -9` in the middle of the move; the server ended by `kill -9`, then the version before on the same files, then ours; `hegemon chats whole`; everything restored from `before-pages`. All 51,397 items there, once, in order.
 
 SQLite was turned down (measured: 191 MB with a text index against 135 MB as files): the memory needs the same work with it, the daily copy would take all of the file each day, an older server can't read it, and it's a dependency. Its search is no reason yet: the texts are 6% of the data.
+
+## Usage
+
+`usage/000000001.json` and following, in the daily copy. Pages of 128 observations. The last is replaced by writeAside under the journal lock. At start restore the first timestamp, hashed replay keys and Codex thread watermarks from those same pages. A missing or broken page sets gap. The journal holds only identifiers, project names, fixed categories, times and counters. Never put the source event, account ID, task title, message or command into it.
+
+Standalone `hegemon describe` writes a separate immutable cli-<hash>.json receipt beside the pages. A new project's temporary name is resolved by ID after naming. Account readings (OpenRouter credits, totals and key usage, Codex credit and spend controls when supplied) are numeric snapshots kept separately from token charges.

@@ -241,6 +241,8 @@ type Summary struct {
 }
 
 type Chat struct {
+	ocModels  map[string]string
+	agLast    amounts
 	mu        sync.Mutex
 	meta      ChatMeta
 	items     []*Item // the end of it; what's older is in the pages (pages.go)

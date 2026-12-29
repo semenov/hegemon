@@ -38,14 +38,14 @@ func TestGateLive(t *testing.T) {
 		{"rm -rf ~/Dev/other-project", false},
 	}
 	total := 0.0
-	ask := gateBy(nil, "or:x")
+	ask := gateBy(nil, "or:x", allocation{})
 	if os.Getenv("TOWER_GATE_LIVE") == "go" { // on the subscription, as in the chats on it
 		s, err := ocSpawn(nil, "")
 		if err != nil {
 			t.Fatal(err)
 		}
 		defer s.stop()
-		ask = s.goGate
+		ask = gateBy(s, goGateModel, allocation{})
 	}
 	var mu sync.Mutex
 	var all sync.WaitGroup

@@ -9,6 +9,7 @@ import (
 	"image"
 	"image/color"
 	"image/jpeg"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -47,6 +48,7 @@ func TestParity(t *testing.T) {
 	if engineOf(model) == engineAntigravity {
 		n = 2 // Google's terms: nothing in quick succession
 	}
+	startTestMeter(t)
 	l.run(parityProbes, only, n)
 }
 
@@ -806,6 +808,8 @@ var parityProbes = []parityProbe{
 		x.idle(c)
 		items := x.since(c, 0)
 		text := said(items)
+		r := meter.report(url.Values{"project": {name}, "by": {"model"}}, time.Now())
+		x.check(r.Total.Values["total"] > 0, "token counts", fmt.Sprint(r.Total.Values))
 		x.check(x.stream > 2, "the answer comes in pieces", fmt.Sprint(x.stream, " pieces"))
 		tool := pickItem(items, func(it *Item) bool { return it.Kind == "tool" && it.Result != "" })
 		x.check(tool != nil && tool.State == "done", "a tool's card with its result", brief(tool))

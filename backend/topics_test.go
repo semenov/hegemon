@@ -13,7 +13,7 @@ import (
 func topicRig(t *testing.T) (sent string) {
 	sent = focusSetup(t)
 	was := askTopicTitle
-	askTopicTitle = func(string) (string, error) { return "Named by a model", nil }
+	askTopicTitle = func(string, string) (string, error) { return "Named by a model", nil }
 	t.Cleanup(func() {
 		for _, c := range allTopics() {
 			c.mu.Lock()

@@ -396,6 +396,9 @@ func (c *Chat) handleLine(p *claudeProc, line []byte) {
 	case "user":
 		c.onUser(&d)
 	case "result":
+		a := c.allocation()
+		a.Model = c.meta.ModelID
+		claudeCharge(a, line)
 		c.onResult(&d)
 	case "system":
 		if strings.HasPrefix(d.Subtype, "task_") || d.Subtype == "background_tasks_changed" {

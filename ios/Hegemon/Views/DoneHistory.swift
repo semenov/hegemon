@@ -2,11 +2,12 @@ import SwiftUI
 
 /// Behind the screen of all the tasks: every finished one, and how they go (the user picked the tabs, Dec 25).
 struct DoneHistory: View {
+    @Environment(AppStore.self) private var store
     @State var tab = Tab.tasks
 
     enum Tab: CaseIterable {
-        case tasks, stats
-        var name: String { self == .tasks ? tr("Tasks", "Задачи") : tr("Statistics", "Статистика") }
+        case tasks, stats, usage
+        var name: String { self == .tasks ? tr("Tasks", "Задачи") : self == .usage ? tr("Usage", "Расход") : tr("Statistics", "Статистика") }
     }
 
     var body: some View {
@@ -17,15 +18,16 @@ struct DoneHistory: View {
                 .allowsHitTesting(tab == .tasks)
                 .accessibilityHidden(tab != .tasks)
             if tab == .stats { DoneStats() }
+            if tab == .usage { UsageView() }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            ChoiceBar(all: Tab.allCases, name: \.name, id: "history.tab", picked: tab, fill: Theme.raised) { tab = $0 }
+            ChoiceBar(all: (store.server?.api ?? 0) >= 14 || tab == .usage ? Tab.allCases : [.tasks, .stats], name: \.name, id: "history.tab", picked: tab, fill: Theme.raised) { tab = $0 }
                 .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 8)
                 .readable()
                 .background(Theme.ground)
         }
         .background(Theme.ground)
-        .navigationTitle(tr("Done tasks", "Сделанные задачи"))
+        .navigationTitle(tab == .usage ? tr("Token usage", "Расход токенов") : tr("Done tasks", "Сделанные задачи"))
         .navigationBarTitleDisplayMode(.inline)
     }
 }

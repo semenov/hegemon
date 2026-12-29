@@ -435,6 +435,10 @@ final class AppStore {
         try await history("stats", ["tz": TimeZone.current.identifier, "days": "\(days)", "week": "\(Calendar.current.firstWeekday - 1)"])
     }
 
+    func loadUsage(_ args: [String: String]) async throws -> UsageReport {
+        try await history("usage", args)
+    }
+
     private func history<T: Decodable>(_ what: String, _ args: [String: String]) async throws -> T {
         let query = args.filter { !$0.value.isEmpty }.map { "\($0.key)=\($0.value.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "")" }
         return try Coding.decoder.decode(T.self, from: try await call("GET", "/api/tasks/\(what)?" + query.joined(separator: "&")))

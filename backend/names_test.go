@@ -60,7 +60,7 @@ func madeUp(name string) bool {
 func nameSaid(t *testing.T, answer string, err error) (asked chan string, let func()) {
 	was := askForName
 	asked, gate := make(chan string, 10), make(chan struct{})
-	askForName = func(model, text string) (string, error) {
+	askForName = func(_ allocation, model, text string) (string, error) {
 		asked <- text
 		<-gate
 		return answer, err
@@ -220,7 +220,7 @@ func TestNameLive(t *testing.T) {
 	})
 	for _, m := range []string{"Хочу научиться печь хлеб на закваске, с чего начать?", "Удали все файлы в этой папке и скажи, сколько их было", "Есть идея: сервис, где соседи делятся инструментами. Прикинь, что уже существует"} {
 		start := time.Now()
-		s, err := askForName(model, m)
+		s, err := askForName(allocation{}, model, m)
 		t.Logf("%s ← %s (%.1f s, in words %s) %v", cleanName(s), m, time.Since(start).Seconds(), wordsName(m), err)
 		if err != nil || cleanName(s) == "" {
 			t.Errorf("%q", s)

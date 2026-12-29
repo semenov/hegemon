@@ -41,9 +41,7 @@ type agUpdate struct {
 	Size int `json:"size"`
 	Meta struct {
 		Own struct {
-			Turn struct {
-				Output int `json:"outputTokens"`
-			} `json:"turnUsage"`
+			Turn json.RawMessage `json:"turnUsage"`
 		} `json:"antigravity"`
 	} `json:"_meta"`
 }
@@ -137,7 +135,8 @@ func (c *Chat) agEvent(u *agUpdate) {
 		c.put(it)
 	case "usage_update":
 		c.setContext(u.Used, u.Size)
-		if n := u.Meta.Own.Turn.Output; n > 0 {
+		c.agCharge(u.Meta.Own.Turn)
+		if n := int(c.agLast["output"]); n > 0 {
 			c.state.OutputTokens = n
 		}
 	}
@@ -722,9 +721,12 @@ func (c *Chat) agAnswered(id int, l cxLine) {
 		return
 	}
 	var r struct {
+		Usage  json.RawMessage
 		Reason string `json:"stopReason"` // end_turn | cancelled | refusal | max_tokens | max_turn_requests
 	}
 	json.Unmarshal(l.Result, &r)
+	c.agCharge(r.Usage)
+	c.agLast = nil
 	c.agTextOver()
 	c.markSent(len(c.queued))
 	failed := ""

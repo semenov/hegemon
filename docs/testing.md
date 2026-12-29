@@ -359,3 +359,5 @@ One is unsteady on Linux and was so before the split (Dec 24, run alone, 6 at a 
 fail `TestUpdateHangs` or another after it. So look at what fails, run it again by name. By itself `go test` only checks
 that it builds (`TestLinuxBuilds`: `go vet` for amd64 and arm64, tests included). `TestPlatformKept` fails when something of macOS's, or the word "Mac" in a text, turns up outside `platform_darwin.go`
 (use the const `computer`; `TestRussianComputer` wants the Russian for both).
+
+Token usage. Run `python3 tools/stage-usage.py "$S"` before the scratch server's first start. Pair the simulator, then `DoneStats/testUsage` with TEST_RUNNER_TOWER_USAGE_RELAY pointing at its local relay. `-demoScreen usage` opens it directly. TestUsage* covers the meters, replay, shared tasks and silent news. TestParity's answer also checks the recorded total.

@@ -434,6 +434,10 @@ func (s *ocServer) lost() {
 }
 
 type ocData struct {
+	Model struct {
+		ID       string
+		Provider string `json:"providerID"`
+	} `json:"model"`
 	SessionID string          `json:"sessionID"`
 	MsgID     string          `json:"assistantMessageID"`
 	Ordinal   int             `json:"ordinal"`
@@ -569,6 +573,9 @@ func (s *ocServer) dispatch(raw []byte) {
 		return
 	}
 	with(d.SessionID, func(c *Chat) {
+		if strings.HasPrefix(ev.Type, "session.step.") && !c.ocCharge(&d, ev.Data, ev.Type == "session.step.ended") {
+			return
+		}
 		if card := c.oc.agents[d.SessionID]; card != "" && strings.HasPrefix(ev.Type, "session.tool.") {
 			c.ocTool(ev.Type, &d, card)
 		}
@@ -1026,6 +1033,8 @@ func (c *Chat) ocPermission(s *ocServer, session string, raw json.RawMessage) {
 	request, rules, task := c.ocRequest()
 	c.mu.Lock()
 	dir, model := c.projectDir(), c.meta.Model
+	a := c.allocation()
+	a.Purpose = "gate"
 	// The whole command as the model wrote it: the request's resources are its pieces without
 	// the && and | between them, and the gate took "brew info ... | head" for an install.
 	command := ""
@@ -1087,7 +1096,7 @@ func (c *Chat) ocPermission(s *ocServer, session string, raw json.RawMessage) {
 	for _, f := range r.Metadata.Files {
 		g.Patch += f.Patch
 	}
-	allow, why, cost := gate(g, gateBy(s, model))
+	allow, why, cost := gate(g, gateBy(s, model, a))
 	how := ""
 	if task && !allow && !strings.HasPrefix(why, gateCant) {
 		step.Why = clip(oneLine(why), 600)

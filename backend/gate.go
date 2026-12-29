@@ -32,21 +32,22 @@ const goGateModel = goPrefix + "deepseek-v4.1-flash"
 type gateAsk func(system, user string) (string, float64, error)
 
 // gateBy is who judges for a chat on the model.
-func gateBy(s *ocServer, model string) gateAsk {
+func gateBy(s *ocServer, model string, a allocation) gateAsk {
 	if isGo(model) {
-		return s.goGate
+		return func(system, user string) (string, float64, error) { return s.goGenerate(a, system, user) }
 	}
 	return func(system, user string) (string, float64, error) {
 		if openrouterKey() == "" {
 			return "", 0, errors.New("No OpenRouter key for the gate")
 		}
-		return askOpenRouter(gateModel, system, user, 400, true, 30*time.Second)
+		return askOpenRouter(a, gateModel, system, user, 400, true, 30*time.Second)
 	}
 }
 
-func (s *ocServer) goGate(system, user string) (string, float64, error) {
+func (s *ocServer) goGenerate(a allocation, system, user string) (string, float64, error) {
 	var out struct {
-		Text string `json:"text"`
+		Usage json.RawMessage
+		Text  string `json:"text"`
 	}
 	ref := ocModelRef(goGateModel, "low") // of thinking: 1-2 s instead of up to 7
 	body := map[string]any{"model": ref, "prompt": system + "\n\n=====\n\n" + user}
@@ -55,6 +56,9 @@ func (s *ocServer) goGate(system, user string) (string, float64, error) {
 		time.Sleep(2 * time.Second)
 		err = s.call("POST", "/api/experimental/generate/text", body, &out)
 	}
+	v := counters(out.Usage, "inputTokens", "input", "outputTokens", "output", "totalTokens", "total", "cachedInputTokens", "read", "reasoningTokens", "reason")
+	v.sum("input", "output")
+	recordCharge("", a.openCode(goGateModel, v))
 	return out.Text, 0, err
 }
 

@@ -15,7 +15,7 @@ func openrouterURL() string { return envOr("TOWER_OPENROUTER", "https://openrout
 
 // askOpenRouter sends one system and one user message to a model on OpenRouter and returns
 // its answer and what it cost. jsonOut asks for a JSON object.
-func askOpenRouter(model, system, user string, maxTokens int, jsonOut bool, timeout time.Duration) (string, float64, error) {
+func askOpenRouter(a allocation, model, system, user string, maxTokens int, jsonOut bool, timeout time.Duration) (string, float64, error) {
 	key := openrouterKey()
 	if key == "" {
 		return "", 0, errors.New("no OpenRouter key")
@@ -59,6 +59,7 @@ func askOpenRouter(model, system, user string, maxTokens int, jsonOut bool, time
 		} `json:"error"`
 	}
 	json.Unmarshal(data, &out)
+	a.routerResult(model, data)
 	if out.Error != nil || len(out.Choices) == 0 {
 		msg := fmt.Sprintf("status %d", resp.StatusCode)
 		if out.Error != nil {

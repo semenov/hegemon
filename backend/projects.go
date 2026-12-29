@@ -314,7 +314,7 @@ func describeProject(name string) (int, any) {
 	if err != nil {
 		return 404, errBody(err.Error())
 	}
-	text, err := generateDescription(dir)
+	text, err := generateDescription(name, dir)
 	if err == errEmpty {
 		return 200, map[string]string{"description": "Empty project"}
 	}

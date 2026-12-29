@@ -878,18 +878,30 @@ type codexWindow struct {
 }
 
 type cxLimits struct {
-	RateLimits struct {
-		LimitID   *string   `json:"limitId"`
-		Primary   *cxWindow `json:"primary"`
-		Secondary *cxWindow `json:"secondary"`
-		Plan      *string   `json:"planType"`
-	} `json:"rateLimits"`
+	RateLimits cxBucket            `json:"rateLimits"`
+	ByID       map[string]cxBucket `json:"rateLimitsByLimitId"`
+}
+type cxBucket struct {
+	Credits *struct {
+		Balance               *string
+		HasCredits, Unlimited *bool
+	} `json:"credits"`
+	Individual *struct {
+		Unit, Limit, Used string
+		ResetsAt          int64
+		RemainingPercent  *float64
+	} `json:"individualLimit"`
+	Reached   *bool     `json:"spendControlReached"`
+	LimitID   *string   `json:"limitId"`
+	Primary   *cxWindow `json:"primary"`
+	Secondary *cxWindow `json:"secondary"`
+	Plan      *string   `json:"planType"`
 }
 
 type cxWindow struct {
-	Used    float64 `json:"usedPercent"`
-	Minutes *int    `json:"windowDurationMins"`
-	Resets  *int64  `json:"resetsAt"`
+	Used    *float64 `json:"usedPercent"`
+	Minutes *int     `json:"windowDurationMins"`
+	Resets  *int64   `json:"resetsAt"`
 }
 
 func currentCodexLimits() *codexLimits {
@@ -905,23 +917,20 @@ func currentCodexLimits() *codexLimits {
 
 func setCodexLimits(l cxLimits) {
 	r := l.RateLimits
+	group := ""
+	if r.LimitID != nil && *r.LimitID != engineCodex {
+		group = *r.LimitID
+	}
+	windows := r.observed(group)
+	for id, b := range l.ByID {
+		if id != engineCodex && id != group {
+			b.observed(id)
+		}
+	}
 	if r.LimitID != nil && *r.LimitID != engineCodex { // a model with a limit of its own
 		return
 	}
-	n := &codexLimits{At: time.Now().Unix()}
-	for _, w := range []*cxWindow{r.Primary, r.Secondary} {
-		if w == nil {
-			continue
-		}
-		cw := codexWindow{Used: w.Used / 100}
-		if w.Minutes != nil {
-			cw.Minutes = *w.Minutes
-		}
-		if w.Resets != nil {
-			cw.Resets = *w.Resets
-		}
-		n.Windows = append(n.Windows, cw)
-	}
+	n := &codexLimits{At: time.Now().Unix(), Windows: windows}
 	if len(n.Windows) == 0 {
 		return // an update with nothing new in it
 	}

@@ -107,11 +107,11 @@ type cxParams struct {
 		Status string `json:"status"`
 	} `json:"plan"`
 	Usage *struct {
-		Last struct {
-			Total  int `json:"totalTokens"`
-			Output int `json:"outputTokens"`
-		} `json:"last"`
-		Window *int `json:"modelContextWindow"`
+		Total struct {
+			Total int64 `json:"totalTokens"`
+		} `json:"total"`
+		Last   cxCounts `json:"last"`
+		Window *int     `json:"modelContextWindow"`
 	} `json:"tokenUsage"`
 	Thread *struct {
 		ID     string  `json:"id"`
@@ -164,6 +164,9 @@ func (s *cxServer) dispatch(l cxLine) {
 	case p.ThreadID == c.meta.Session:
 		c.cxEvent(l.Method, &p)
 	default:
+		if l.Method == "thread/tokenUsage/updated" {
+			c.codexCharge(&p)
+		}
 		c.cxAgentEvent(l.Method, &p)
 	}
 }
@@ -212,8 +215,10 @@ func (c *Chat) cxEvent(method string, p *cxParams) {
 			if u.Window != nil {
 				window = *u.Window
 			}
-			c.setContext(u.Last.Total, window)
-			c.state.OutputTokens += u.Last.Output
+			c.setContext(int(u.Last["total"]), window)
+			if c.codexCharge(p) {
+				c.state.OutputTokens += int(u.Last["output"])
+			}
 		}
 	case "model/rerouted":
 		if p.ToModel != "" {

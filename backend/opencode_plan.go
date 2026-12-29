@@ -114,9 +114,9 @@ func goUsedUp(until time.Time) {
 }
 
 type ocMeter struct {
-	Percent  float64 `json:"percent"`
-	Limited  bool    `json:"limited"`
-	ResetsAt float64 `json:"resetsAt"` // unix ms
+	Percent  *float64 `json:"percent"`
+	Limited  bool     `json:"limited"`
+	ResetsAt float64  `json:"resetsAt"` // unix ms
 }
 
 // ocUsage is OpenCode's answer about the workspace it's signed in to; null when it isn't.
@@ -137,9 +137,12 @@ func (u *ocUsage) plan(models []string) *goPlan {
 		ocMeter
 		minutes int
 	}{{u.Go.Rolling, 5 * 60}, {u.Go.Weekly, 7 * 24 * 60}, {u.Go.Monthly, 30 * 24 * 60}} {
-		used := m.Percent / 100
-		if m.Limited {
-			used = 1
+		used := 1.0
+		if !m.Limited {
+			if m.Percent == nil {
+				continue
+			}
+			used = *m.Percent / 100
 		}
 		p.Windows = append(p.Windows, codexWindow{Used: used, Minutes: m.minutes, Resets: int64(m.ResetsAt / 1000)})
 	}
@@ -174,7 +177,11 @@ func (s *ocServer) askGo(models bool) error {
 			}
 		}
 	}
-	setGo(u.plan(ids))
+	p := u.plan(ids)
+	if p != nil {
+		recordLimits("OpenCode Go", "", p.Windows)
+	}
+	setGo(p)
 	return nil
 }
 

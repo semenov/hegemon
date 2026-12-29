@@ -119,9 +119,9 @@ func describeMissing() {
 		if l := look(dir, 0); l.State != lookThere || l.Empty {
 			continue
 		}
-		text, err := generateDescription(dir)
+		text, err := generateDescription(name, dir)
 		if err != nil && err != errEmpty { // models misfire now and then; one retry
-			text, err = generateDescription(dir)
+			text, err = generateDescription(name, dir)
 		}
 		if err != nil {
 			descFailed[name] = time.Now()
@@ -217,7 +217,7 @@ func firstN(s []string, n int) []string {
 }
 
 // generateDescription asks Claude (a small model, no tools, nothing saved) to describe a project.
-func generateDescription(dir string) (string, error) {
+func generateDescription(name, dir string) (string, error) {
 	ctxText, ok := projectContext(dir)
 	if !ok {
 		return "", errEmpty
@@ -225,7 +225,7 @@ func generateDescription(dir string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, claudeBin(), "-p", "--model", "haiku", "--tools", "",
-		"--no-session-persistence", "--strict-mcp-config", "--setting-sources", "user")
+		"--no-session-persistence", "--strict-mcp-config", "--setting-sources", "user", "--output-format", "json")
 	cmd.Dir = os.TempDir() // not the project: its CLAUDE.md, hooks and MCP servers stay out of it
 	cmd.Env = cleanEnv()
 	cmd.Stdin = strings.NewReader(describePrompt + "\n\n" + ctxText)
@@ -234,7 +234,7 @@ func generateDescription(dir string) (string, error) {
 	if err := cmd.Run(); err != nil {
 		return "", fmt.Errorf("claude -p: %v %s", err, strings.TrimSpace(errb.String()))
 	}
-	text := strings.TrimSpace(out.String())
+	text := strings.TrimSpace(allocation{Purpose: "description", Project: name}.haikuResult(out.String()))
 	if i := strings.IndexByte(text, '\n'); i >= 0 {
 		text = text[:i]
 	}
@@ -255,12 +255,16 @@ func plausible(text string) bool {
 // cmdDescribe: `tower describe [project...]` describes those projects now (all without a
 // description when none are named), replacing what they had.
 func cmdDescribe(names []string) error {
+	meter.dir, meter.standalone = filepath.Join(stateDir, "usage"), true
+	if err := os.MkdirAll(meter.dir, 0700); err != nil {
+		return err
+	}
 	if len(names) == 0 {
 		describeMissing()
 		return nil
 	}
 	for _, n := range names {
-		text, err := generateDescription(dirOf(n))
+		text, err := generateDescription(n, dirOf(n))
 		if err != nil {
 			fmt.Printf("%s: %v\n", n, err)
 			continue

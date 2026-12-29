@@ -32,6 +32,23 @@ final class DoneStats: XCTestCase {
         XCTAssertTrue(app.buttons["history.task"].firstMatch.waitForExistence(timeout: 10), "no tasks")
     }
 
+    /// Paired with a scratch server containing the sample in tools/stage-usage.py.
+    func testUsage() throws {
+        guard let relay = env["TOWER_USAGE_RELAY"] else { throw XCTSkip("Needs usage records") }
+        app.launchArguments = ["-relay", relay, "-demoScreen", "usage", "-AppleLanguages", "(ru)"]
+        start()
+        let codex = app.buttons["usage.row.Codex"]
+        XCTAssertTrue(codex.waitForExistence(timeout: 12))
+        shot("usage")
+        codex.tap()
+        XCTAssertTrue(app.buttons["usage.row.Example"].waitForExistence(timeout: 8))
+        app.buttons["usage.row.Example"].tap()
+        XCTAssertTrue(app.buttons["usage.row.garden"].waitForExistence(timeout: 8))
+        app.buttons["usage.row.garden"].tap()
+        XCTAssertTrue(app.buttons["usage.row.hgm-123456"].waitForExistence(timeout: 8))
+        shot("usage-task")
+    }
+
     func testAll() throws {
         open()
         shot("tasks")

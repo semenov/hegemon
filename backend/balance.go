@@ -55,29 +55,20 @@ func balanceSoon() {
 }
 
 func refreshBalance() {
-	var credits struct {
-		Data struct {
-			TotalCredits float64 `json:"total_credits"`
-			TotalUsage   float64 `json:"total_usage"`
-		} `json:"data"`
-	}
-	var key struct {
-		Data struct {
-			UsageDaily   float64 `json:"usage_daily"`
-			UsageWeekly  float64 `json:"usage_weekly"`
-			UsageMonthly float64 `json:"usage_monthly"`
-		} `json:"data"`
+	var credits, key struct {
+		Data json.RawMessage `json:"data"`
 	}
 	if err := openrouterGet("credits", &credits); err != nil {
 		log.Printf("openrouter balance: %v", err)
 		return
 	}
 	openrouterGet("key", &key) // only the breakdown; the balance stands without it
-	b := &balanceInfo{
-		Total: credits.Data.TotalCredits, Used: credits.Data.TotalUsage,
-		Today: key.Data.UsageDaily, Week: key.Data.UsageWeekly, Month: key.Data.UsageMonthly,
-		At: time.Now().Unix(),
+	v := counters(credits.Data, "total_credits", "total", "total_usage", "used")
+	for k, x := range counters(key.Data, "usage_daily", "today", "usage_weekly", "week", "usage_monthly", "month") {
+		v[k] = x
 	}
+	recordAccount("OpenRouter", "", v)
+	b := &balanceInfo{Total: v["total"], Used: v["used"], Today: v["today"], Week: v["week"], Month: v["month"], At: time.Now().Unix()}
 	balanceMu.Lock()
 	changed := balance == nil || balance.Total != b.Total || balance.Used != b.Used || balance.Today != b.Today
 	balance = b

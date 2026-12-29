@@ -298,6 +298,7 @@ struct AgentsList: View {
     @Environment(AppStore.self) private var store
     @Environment(\.scenePhase) private var phase
     @State private var asking = false
+    @State private var usage = false
     /// Here and not on its card: that one moves to the others' once it's installed, and would take the sheet away.
     @State private var connecting: Engine?
 
@@ -324,6 +325,17 @@ struct AgentsList: View {
                  : tr("They do the work on \(store.mac?.name ?? "your Mac").", "Они работают на \(store.mac?.name ?? "вашем Маке")."))
                 .font(.ui(14)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
                 .padding(.bottom, 4)
+            if inPanel && (store.server?.api ?? 0) >= 14 {
+                Button { usage = true } label: {
+                    HStack {
+                        Image(systemName: "chart.bar.fill")
+                        Text(tr("Token usage", "Расход токенов"))
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                    }.font(.ui(15, .medium)).foregroundStyle(Theme.accent)
+                        .padding(14).background(Theme.raised, in: RoundedRectangle(cornerRadius: 14))
+                }.buttonStyle(.plain)
+            }
             ForEach(here) { AgentCard(agent: $0) { connecting = $0 } }
             if !absent.isEmpty {
                 if !here.isEmpty {
@@ -334,6 +346,12 @@ struct AgentsList: View {
             }
         }
         .onChange(of: phase, initial: true) { if phase == .active { ask() } }
+        .panel(isPresented: $usage) {
+            VStack(spacing: 12) {
+                Text(tr("Token usage", "Расход токенов")).font(.ui(18, .semibold)).foregroundStyle(Theme.text).padding(.top, 22)
+                UsageView()
+            }.background(Theme.ground).panelLook().environment(store)
+        }
         .connects($connecting, store)
     }
 

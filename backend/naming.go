@@ -115,33 +115,34 @@ func saysItself(text string) bool {
 // ---- from the agent ----
 
 // askForName is nameByAgent; another one in tests.
-var askForName func(model, text string) (string, error)
+var askForName func(a allocation, model, text string) (string, error)
 
 func init() { askForName = nameByAgent } // here, or it's a cycle: what starts an agent's server comes back to the chats
 
 // nameByAgent has the agent of the model name it.
-func nameByAgent(model, text string) (string, error) {
+func nameByAgent(a allocation, model, text string) (string, error) {
 	message := "<message>\n" + text + "\n</message>"
 	whole := namePrompt + "\n\n" + message
 	switch engine := engineOf(model); {
 	case engine == engineCodex:
 		go cxUp() // the chat needs it next
-		return askCodexOnce(cheapOr(model, codexModels()), whole)
+		return askCodexOnce(a, cheapOr(model, codexModels()), whole)
 	case engine == engineAntigravity:
-		out, err := agRun("--model", strings.TrimPrefix(cheapOr(model, antigravityModels()), agPrefix), "--mode", "plan", "-p", whole)
-		return string(out), err
+		m := cheapOr(model, antigravityModels())
+		out, err := agRun("--json", "--model", strings.TrimPrefix(m, agPrefix), "--mode", "plan", "-p", whole)
+		return a.agResult(m, out), err
 	case paid(model): // the same money and the same place as the chat's own
-		s, _, err := askOpenRouter(gateModel, namePrompt, message, 30, false, nameWait)
+		s, _, err := askOpenRouter(a, gateModel, namePrompt, message, 30, false, nameWait)
 		return s, err
 	case engine == engineOpenCode:
 		s, err := ocUp()
 		if err != nil {
 			return "", err
 		}
-		out, _, err := s.goGate(namePrompt, message)
+		out, _, err := s.goGenerate(a, namePrompt, message)
 		return out, err
 	}
-	return askHaiku(namePrompt, text, nameWait)
+	return askHaiku(a, namePrompt, text, nameWait)
 }
 
 // cheapOr is the cheap model of the same agent, or the model itself where there's none.
@@ -153,23 +154,25 @@ func cheapOr(model string, list []modelInfo) string {
 }
 
 // askHaiku asks Claude's small model one thing about a text, without tools or a session.
-func askHaiku(prompt, text string, wait time.Duration) (string, error) {
-	return askOnce(wait, prompt+"\n\n<message>\n"+text+"\n</message>", claudeBin(), "-p", "--model", "haiku", "--tools", "",
-		"--no-session-persistence", "--strict-mcp-config", "--setting-sources", "user")
+func askHaiku(a allocation, prompt, text string, wait time.Duration) (string, error) {
+	out, err := askOnce(wait, prompt+"\n\n<message>\n"+text+"\n</message>", claudeBin(), "-p", "--model", "haiku", "--tools", "",
+		"--no-session-persistence", "--strict-mcp-config", "--setting-sources", "user", "--output-format", "json")
+	return a.haikuResult(out), err
 }
 
-func askCodexOnce(model, text string) (string, error) {
+func askCodexOnce(a allocation, model, text string) (string, error) {
 	bin := codexBin()
 	if bin == "" {
 		return "", errors.New("Codex isn't installed on this " + computer)
 	}
-	args := []string{"exec", "--ephemeral", "--skip-git-repo-check", "-s", "read-only", "-c", cxNoBrowser, "-c", "notify=[]", "-c", `model_reasoning_effort="low"`}
+	args := []string{"exec", "--json", "--ephemeral", "--skip-git-repo-check", "-s", "read-only", "-c", cxNoBrowser, "-c", "notify=[]", "-c", `model_reasoning_effort="low"`}
 	if m := strings.TrimPrefix(model, cxPrefix); m != "" {
 		args = append(args, "-m", m)
 	}
 	var extra []string // as in cxSpawn
 	json.Unmarshal([]byte(os.Getenv("TOWER_CODEX_ARGS")), &extra)
-	return askOnce(nameWait, text, bin, append(append(args, extra...), "-")...)
+	out, err := askOnce(nameWait, text, bin, append(append(args, extra...), "-")...)
+	return a.codexResult(model, out), err
 }
 
 // askOnce runs an agent's command for one answer, the text on its standard input.
@@ -189,7 +192,7 @@ func askOnce(wait time.Duration, text, bin string, args ...string) (string, erro
 
 // askedName is the agent's name for a project, "" if there's none: it can't work now, doesn't answer in time or is cut
 // short, or answers with something else. No chat's lock held.
-func askedName(model, text string, stop <-chan struct{}) string {
+func askedName(a allocation, model, text string, stop <-chan struct{}) string {
 	if why, _ := unfit(model); why != "" {
 		log.Printf("project name: not asked for: %s", why)
 		return ""
@@ -207,7 +210,7 @@ func askedName(model, text string, stop <-chan struct{}) string {
 	}
 	start, answer := time.Now(), make(chan said, 1)
 	go func() {
-		s, err := askForName(model, text)
+		s, err := askForName(a, model, text)
 		answer <- said{s, err}
 	}()
 	select {
@@ -228,6 +231,7 @@ func askedName(model, text string, stop <-chan struct{}) string {
 // ---- the chat meanwhile ----
 
 type naming struct {
+	chat    string
 	once    sync.Once
 	stopped chan struct{}
 }
@@ -237,7 +241,7 @@ func (n *naming) stop() { n.once.Do(func() { close(n.stopped) }) }
 
 // beginNaming asks for the name; what's said to the chat waits (hold). Caller holds c.mu.
 func (c *Chat) beginNaming(text string) {
-	n := &naming{stopped: make(chan struct{})}
+	n := &naming{chat: c.meta.ID, stopped: make(chan struct{})}
 	c.naming = n
 	c.startTurnIfIdle()
 	if c.meta.Engine == "" {
@@ -254,7 +258,7 @@ func (c *Chat) nameProject(n *naming, old, model, text string) {
 		return // stopping: the message is noted for the next server (underWay)
 	}
 	defer serving.RUnlock()
-	name := askedName(model, text, n.stopped)
+	name := askedName(allocation{Purpose: "name", Chat: n.chat, Project: "@new/" + n.chat}, model, text, n.stopped)
 	if name != "" {
 		base := name
 		for i := 2; name != old && !nameFree(name); i++ { // takes the chats' locks
@@ -272,6 +276,7 @@ func (c *Chat) nameProject(n *naming, old, model, text string) {
 			log.Printf("chat %s: %s stays: %v", c.meta.ID[:8], old, err)
 		}
 	}
+	meter.record(observation{Named: &projectName{"@new/" + n.chat, c.meta.Project}})
 	c.state.Status = "idle" // not shown: the message begins the turn at once
 	c.sayHeldNow()
 	if !c.busy() { // it couldn't be given to the agent

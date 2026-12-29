@@ -219,6 +219,8 @@ func callAPI(req rpcRequest) (status int, body any) {
 		switch id {
 		case "days":
 			return taskDays(q.Get("tz"), q.Get("q"))
+		case "usage":
+			return 200, meter.report(q, time.Now())
 		case "stats":
 			days, _ := strconv.Atoi(q.Get("days"))
 			week, _ := strconv.Atoi(q.Get("week"))
@@ -1037,6 +1039,7 @@ func setLimits(raw json.RawMessage) {
 	if len(raw) == 0 {
 		return
 	}
+	claudeLimitsSeen(raw)
 	limitsMu.Lock()
 	raw = keepWeeks(limits, raw)
 	changed := !bytes.Equal(limits, raw)

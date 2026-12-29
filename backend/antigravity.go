@@ -621,6 +621,7 @@ func (c *Chat) agTurn(blocks []map[string]any) error {
 		return err
 	}
 	if c.ag.turn == 0 {
+		c.agLast = nil
 		c.ag.stopping, c.ag.refused, c.ag.refusals, c.ag.forUser, c.ag.unreviewed, c.ag.compacts = false, "", 0, false, 0, false
 	}
 	c.ag.turn, c.ag.heard = id, time.Now()
@@ -864,6 +865,7 @@ func askAntigravityLimits() error {
 	if l == nil {
 		return fmt.Errorf("limits: %s", clip(oneLine(string(out)), 160))
 	}
+	recordLimits("Antigravity", l.Plan, l.Windows)
 	was := currentAntigravityLimits()
 	agMu.Lock()
 	agLimitsNow = l
