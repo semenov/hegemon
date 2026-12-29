@@ -149,6 +149,7 @@ cd relay && ../tools/go.sh test -race ./... && homebase deploy      # the relay,
 The relay is deployed with homebase (`relay/homebase.toml`, files in the `/data` volume).
 `homebase status --prod` / `homebase logs --prod` from `relay/`; the log's last "here now" line says how many computers, devices and
 stored files there are (when that changes, every ten minutes); `/healthz` says only that it's up.
+If the deploy's build stops at "exec format error", Docker on this Mac has lost its amd64 emulation (Dec 29): `docker run --rm --privileged tonistiigi/binfmt --install amd64`.
 
 ## Look (keep it consistent)
 
