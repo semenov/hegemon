@@ -24,15 +24,21 @@ import (
 // Every call carries a token the Mac signed: which Mac, its key (whose hash is the Mac's ID, as
 // when it signs in), the blob, the operation, the most bytes it may hold and when it expires.
 // The phone gets a "put" token from the Mac for each file.
+// Anybody can make a key and sign with it, so a "put" is only for a computer that's known here (guests.go).
 
 const (
 	maxBlob    = 200 << 20
 	maxStored  = 2 << 30
 	maxOfMac   = 600 << 20 // of it for one computer
+	maxOfNet   = 800 << 20 // for the computers of one network that have no email
+	maxOfNew   = 1 << 30   // for all the newcomers (guests.go)
+	leastSize  = 64 << 10  // a file counts as no less, so that tiny ones don't use up the disk's list of files
 	blobTTL    = time.Hour
 	tokenSlack = time.Minute
 	blobCtx    = "tower-blob-v1"
 )
+
+var uploadIdle = 2 * time.Minute // nothing came for so long
 
 var blobIDRe = regexp.MustCompile(`^[0-9a-f]{32}$`)
 
@@ -89,6 +95,8 @@ type blobStore struct {
 	mu  sync.Mutex
 	// Room promised to uploads that are on their way, by computer.
 	held map[string]int64
+	// Whose they are (guests.go).
+	standing func(mac string) (standing, bool)
 }
 
 func openBlobs(dataDir string) (*blobStore, error) {
@@ -112,27 +120,37 @@ func (b *blobStore) usage() (n int, size int64) {
 	return
 }
 
-// hold promises room for an upload, unless there's none left for all or for this computer.
+// hold promises room for an upload, unless there's none left for all, for this computer, or for those it's counted with.
 func (b *blobStore) hold(mac string, size int64) bool {
+	size = max(size, leastSize)
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	all, mine := size, size+b.held[mac]
-	for _, n := range b.held {
-		all += n
+	of := map[string]int64{mac: size}
+	for m, n := range b.held {
+		of[m] += n
 	}
 	filepath.WalkDir(b.dir, func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || strings.HasSuffix(p, ".part") { // those are among the promised
 			return nil
 		}
 		if info, err := d.Info(); err == nil {
-			all += info.Size()
-			if filepath.Base(filepath.Dir(p)) == mac {
-				mine += info.Size()
-			}
+			of[filepath.Base(filepath.Dir(p))] += max(info.Size(), leastSize)
 		}
 		return nil
 	})
-	if all > maxStored || mine > maxOfMac {
+	me, _ := b.standing(mac)
+	var all, net, newbies int64
+	for m, n := range of {
+		all += n
+		st, known := b.standing(m)
+		if known && me.net != "" && st.net == me.net {
+			net += n
+		}
+		if !known || st.newbie {
+			newbies += n
+		}
+	}
+	if all > maxStored || of[mac] > maxOfMac || net > maxOfNet || me.newbie && newbies > maxOfNew {
 		return false
 	}
 	b.held[mac] += size
@@ -140,6 +158,7 @@ func (b *blobStore) hold(mac string, size int64) bool {
 }
 
 func (b *blobStore) letGo(mac string, size int64) {
+	size = max(size, leastSize)
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.held[mac] -= size; b.held[mac] <= 0 {
@@ -168,18 +187,27 @@ func (b *blobStore) put(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusRequestEntityTooLarge, errors.New("too large"))
 		return
 	}
+	if _, ok := b.standing(t.Mac); !ok {
+		notKnown(w)
+		return
+	}
 	if !b.hold(t.Mac, t.Size) {
 		fail(w, http.StatusInsufficientStorage, errors.New("the relay is full, try again later"))
 		return
 	}
 	defer b.letGo(t.Mac, t.Size)
 	dst := b.path(t)
-	if err := os.MkdirAll(filepath.Dir(dst), 0o700); err != nil {
-		fail(w, http.StatusInternalServerError, err)
+	b.mu.Lock() // sweep takes empty folders away
+	err = os.MkdirAll(filepath.Dir(dst), 0o700)
+	if err != nil {
+		b.mu.Unlock()
+		log.Printf("blobs: %v", err)
+		fail(w, http.StatusInternalServerError, errors.New("couldn't save it"))
 		return
 	}
 	// Once only: neither an upload in progress nor a finished one is replaced.
 	f, err := os.OpenFile(dst+".part", os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	b.mu.Unlock()
 	if err == nil {
 		if _, serr := os.Lstat(dst); serr == nil {
 			f.Close()
@@ -191,7 +219,8 @@ func (b *blobStore) put(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusConflict, errors.New("already uploading or uploaded"))
 		return
 	}
-	n, err := io.Copy(f, http.MaxBytesReader(w, r.Body, t.Size))
+	ctl := http.NewResponseController(w)
+	n, err := io.Copy(f, &unhurried{from: http.MaxBytesReader(w, r.Body, t.Size), ctl: ctl, until: time.Now().Add(blobTTL)})
 	if cerr := f.Close(); err == nil {
 		err = cerr
 	}
@@ -240,6 +269,18 @@ func (b *blobStore) del(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// unhurried ends an upload that has stopped, or takes longer than a file is kept: its room is held meanwhile.
+type unhurried struct {
+	from  io.Reader
+	ctl   *http.ResponseController
+	until time.Time
+}
+
+func (u *unhurried) Read(p []byte) (int, error) {
+	u.ctl.SetReadDeadline(sooner(time.Now().Add(uploadIdle), u.until))
+	return u.from.Read(p)
+}
+
 // sweep deletes what nobody fetched within the hour, and uploads that never finished.
 func (b *blobStore) sweep() {
 	for {
@@ -253,6 +294,12 @@ func (b *blobStore) sweep() {
 			}
 			return nil
 		})
+		b.mu.Lock()
+		dirs, _ := os.ReadDir(b.dir)
+		for _, d := range dirs {
+			os.Remove(filepath.Join(b.dir, d.Name())) // only an empty one goes
+		}
+		b.mu.Unlock()
 		time.Sleep(5 * time.Minute)
 	}
 }

@@ -17,6 +17,9 @@ import (
 )
 
 func TestModel(t *testing.T) {
+	was := modelIdle
+	modelIdle = 200 * time.Millisecond
+	defer func() { modelIdle = was }()
 	dir := t.TempDir()
 	rl, err := newRelay(dir)
 	if err != nil {
@@ -59,6 +62,7 @@ func TestModel(t *testing.T) {
 	if st, b := get(file, good, ""); st != 200 || b != "0123456789" {
 		t.Errorf("whole: %d %s", st, b)
 	}
+	time.Sleep(2 * modelIdle) // the same connection, after the time the first answer had
 	if st, b := get(file, good, "bytes=4-7"); st != 206 || b != "4567" {
 		t.Errorf("a piece: %d %s", st, b)
 	}

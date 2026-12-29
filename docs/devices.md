@@ -25,6 +25,19 @@ An email holds several computers already; the app has no screen for that yet.
 Limits (`relay/accounts.go`, `main.go`, `blobs.go`): letters to one address (one a minute, about four in six hours), for one computer (5), from one network (8), for all together
 under 100 a day (Resend's free plan); connections by address; 600 MB of files for one computer out of the 2 GB, held from the start of an upload.
 
+## Strangers (hgm-n8wtg8, Dec 29)
+
+A computer's key costs nothing to make, so limits by computer alone held nobody back: four made-up keys took all the room for files. `SIGNIN_REQUIRED` stays off (the user's own Mac has no email), so `relay/guests.go`:
+
+- **Known** is a computer that's connected, or was within two days, or has an email. Only such may upload files, send notifications, have the speech model loaded. The rest get 503 (the model: 403).
+- **The network** a computer connected from counts too, unless it has an email: 800 MB of files, 240 notifications, 6 GB of the model, 6 of its 12 turns.
+- **Newcomers**, for their first day, have together no more than a part: 1 GB of files, 120 notifications and one a second, 20 GB of the model. One alone notices nothing.
+- All in memory: nothing is kept on the disk of a computer without an email. After a restart of the relay whoever comes in the first ten minutes counts as here before; one that slept through it is a newcomer for a day.
+- A code's room is still given to a computer that isn't connected (`hegemon pair` right after installing asks before it is), but few: 5 for a network, 100 for all.
+- `limits.use` keeps a bucket only when it lets through, 50,000 at most. 400 connections for a network. An upload or a load of the model that stands still is ended.
+- `accounts.json` isn't written at each connection: the times go with the next change, or every ten minutes.
+- Left as it is: somebody with many networks who waits a day is no newcomer, and anybody with several emails has a computer for each. Then it's time for `SIGNIN_REQUIRED`.
+
 ## The digits
 
 `481 052 937`: the first three are the room, given out by the relay and saying which computer; the last six are the secret, and the relay never gets them. Both sides

@@ -29,7 +29,8 @@ import (
 //     has no say in that text, so nobody can put words of theirs on a phone that wasn't paired with them.
 //   - Who may send to a phone: who knows its address (the device token, 32 random bytes from Apple), and the phone tells it
 //     only to the computers it's paired with, inside the encrypted channel. Nothing here lists or keeps addresses.
-//   - How many: limits for each computer, each phone and all together.
+//   - How many: limits for each computer, each phone and all together; only for computers that are known here, and newcomers
+//     have a part of their own (guests.go), so that strangers' made-up keys can't use up everybody's.
 
 const (
 	pushCtx   = "hegemon-push-v1"
@@ -95,7 +96,8 @@ func signedBody(w http.ResponseWriter, r *http.Request, context, op string, most
 	return t.Mac, body, true
 }
 
-func (p *pusher) serve(w http.ResponseWriter, r *http.Request) {
+func (rl *relay) servePush(w http.ResponseWriter, r *http.Request) {
+	p := &rl.push
 	mac, body, ok := signedBody(w, r, pushCtx, "", maxPushBody)
 	if !ok {
 		return
@@ -122,11 +124,16 @@ func (p *pusher) serve(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, err)
 		return
 	}
+	st, known := rl.standing(mac)
+	if !known {
+		notKnown(w)
+		return
+	}
 	if p.apple == nil {
 		fail(w, http.StatusServiceUnavailable, errors.New("the relay has no key for Apple"))
 		return
 	}
-	if who := p.limits.take(mac, m.To); who != "" {
+	if who := p.limits.take(mac, m.To, st); who != "" {
 		log.Printf("push from mac %s…: over the limit (%s)", mac[:8], who)
 		w.Header().Set("Retry-After", "60")
 		fail(w, http.StatusTooManyRequests, errors.New("too many notifications, limit for "+who))
@@ -161,6 +168,9 @@ var (
 	phoneRate = rate{60, 10 * time.Second}
 	// Apple closes the door on a sender it finds abusive, for everybody: a cap on what strangers' made-up keys can do.
 	allRate = rate{300, 100 * time.Millisecond}
+	// The computers of one network that have no email, and of the above the newcomers' part.
+	netRate = rate{240, 2500 * time.Millisecond}
+	newRate = rate{120, time.Second}
 )
 
 type bucket struct {
@@ -168,6 +178,9 @@ type bucket struct {
 	at   time.Time
 	rate rate
 }
+
+// Some 150 bytes each.
+const maxBuckets = 50000
 
 type limits struct {
 	mu      sync.Mutex
@@ -182,8 +195,15 @@ func (b *bucket) fill(now time.Time) {
 }
 
 // take counts one more from this computer to this phone; not "" is whose limit it's over, and then none is counted.
-func (l *limits) take(mac, phone string) string {
-	return l.use(limit{"this computer", "mac " + mac, macRate}, limit{"this phone", "phone " + phone, phoneRate}, limit{"all", "all", allRate})
+func (l *limits) take(mac, phone string, st standing) string {
+	all := []limit{{"this computer", "mac " + mac, macRate}, {"this phone", "phone " + phone, phoneRate}, {"all", "all", allRate}}
+	if st.net != "" {
+		all = append(all, limit{"this network", "net " + st.net, netRate})
+	}
+	if st.newbie {
+		all = append(all, limit{"all new computers", "new", newRate})
+	}
+	return l.use(all...)
 }
 
 type limit struct {
@@ -202,10 +222,14 @@ func (l *limits) use(all ...limit) string {
 	if l.buckets == nil {
 		l.buckets = map[string]*bucket{}
 	}
-	if now.Sub(l.swept) > 10*time.Minute { // the full ones say nothing
+	if age := now.Sub(l.swept); age > 10*time.Minute || age > time.Second && len(l.buckets) >= maxBuckets {
 		l.swept = now
+		enough := 1.0 // the full ones say nothing
+		if len(l.buckets) >= maxBuckets {
+			enough = 0.75 // and the nearly full ones little
+		}
 		for k, b := range l.buckets {
-			if b.fill(now); b.left >= b.rate.most {
+			if b.fill(now); b.left >= b.rate.most*enough {
 				delete(l.buckets, k)
 			}
 		}
@@ -214,19 +238,34 @@ func (l *limits) use(all ...limit) string {
 	for _, x := range all {
 		b := l.buckets[x.key]
 		if b == nil {
+			if len(l.buckets) >= maxBuckets {
+				return "all"
+			}
 			b = &bucket{left: x.rate.most, at: now, rate: x.rate}
 		}
 		b.fill(now)
 		if b.left < 1 {
 			return x.who
 		}
-		l.buckets[x.key] = b
 		of = append(of, b)
 	}
-	for _, b := range of {
+	// Kept only now: what's refused leaves nothing behind, else made-up keys would fill the memory at no cost.
+	for i, b := range of {
 		b.left--
+		l.buckets[all[i].key] = b
 	}
 	return ""
+}
+
+// spend takes n more from these, below nothing if need be: what is known only afterwards.
+func (l *limits) spend(n float64, all ...limit) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	for _, x := range all {
+		if b := l.buckets[x.key]; b != nil {
+			b.left -= n
+		}
+	}
 }
 
 // ---- Apple ----

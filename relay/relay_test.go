@@ -67,6 +67,32 @@ func signIn(t *testing.T, ctx context.Context, ws string, key, signer ed25519.Pr
 	return &testMac{id: id, key: key, conn: c}, string(reply)
 }
 
+// connect has a computer with this key come here and stay to the end of the test.
+func connect(t *testing.T, ws string, key ed25519.PrivateKey) *testMac {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	t.Cleanup(cancel)
+	m, reply := signIn(t, ctx, ws, key, key)
+	if m == nil || reply != `{"ok":true}` {
+		t.Fatalf("connecting: %q", reply)
+	}
+	t.Cleanup(func() { m.conn.CloseNow() })
+	// It's on the list a moment after it's let in: a phone gets through once it is.
+	for {
+		p, _, err := websocket.Dial(ctx, ws+"/v1/phone?id="+m.id, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rctx, done := context.WithTimeout(ctx, 50*time.Millisecond)
+		_, _, err = p.Read(rctx)
+		done()
+		p.CloseNow()
+		if websocket.CloseStatus(err) != codeOffline {
+			return m
+		}
+	}
+}
+
 func newKey() ed25519.PrivateKey {
 	_, k, _ := ed25519.GenerateKey(rand.Reader)
 	return k
@@ -151,7 +177,7 @@ func call(t *testing.T, method, url, tok string, body []byte) (int, []byte) {
 }
 
 func TestBlobs(t *testing.T) {
-	srv, _ := newTestRelay(t)
+	srv, ws := newTestRelay(t)
 	key, other := newKey(), newKey()
 	idb := make([]byte, 16)
 	rand.Read(idb)
@@ -160,6 +186,10 @@ func TestBlobs(t *testing.T) {
 	later := time.Now().Add(10 * time.Minute)
 	data := bytes.Repeat([]byte("ciphertext"), 100_000)
 
+	if s, _ := call(t, "PUT", url, token(key, id, "put", 1<<20, later), data); s != 503 {
+		t.Fatalf("a stranger's: %d", s)
+	}
+	connect(t, ws, key)
 	if s, _ := call(t, "PUT", url, "", data); s != 403 {
 		t.Fatalf("no token: %d", s)
 	}

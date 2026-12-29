@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -22,11 +23,23 @@ const (
 	modelMostAge = 48 * time.Hour
 )
 
-// A whole load is some 40 requests. Many at once would leave little of the network to the chats.
+// A whole load is some 40 requests, three at once. Many at once would leave little of the network to the chats, and slow
+// ones would keep the others waiting, so one computer, or one network without emails, has only a part of the turns.
+//
+// The traffic is counted in MB, as it goes out: a load is 483.
 var (
-	modelRate  = rate{400, 30 * time.Second}
-	modelTurns = make(chan struct{}, 12)
+	modelRate    = rate{400, 30 * time.Second}
+	modelMacRate = rate{4000, 10 * time.Second}
+	modelNetRate = rate{6000, 5 * time.Second}
+	modelNewRate = rate{20000, 2 * time.Second} // all the newcomers together
+	modelTurns   = make(chan struct{}, 12)
+	modelIdle    = time.Minute // nothing taken for so long
+	modelLongest = time.Hour   // one piece of 16 MB
+)
 
+const modelTurnsEach = 6
+
+var (
 	modelVersion = regexp.MustCompile(`^[a-z0-9][a-z0-9.-]{0,60}$`)
 	modelPart    = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.-]{0,80}$`)
 )
@@ -57,14 +70,28 @@ func (rl *relay) serveModel(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusForbidden, err)
 		return
 	}
-	if !rl.knows(t.Mac) {
+	st, known := rl.standing(t.Mac)
+	if !known {
 		fail(w, http.StatusForbidden, errors.New("this computer isn't connected"))
 		return
 	}
-	if who := rl.accounts.limits.use(limit{"this computer", "model " + t.Mac, modelRate}); who != "" {
+	traffic := []limit{{"this computer", "MB " + t.Mac, modelMacRate}}
+	turn := "mac " + t.Mac
+	if st.net != "" {
+		traffic, turn = append(traffic, limit{"this network", "MB from " + st.net, modelNetRate}), "net "+st.net
+	}
+	if st.newbie {
+		traffic = append(traffic, limit{"all new computers", "MB", modelNewRate})
+	}
+	if who := rl.accounts.limits.use(append(traffic, limit{"this computer", "model " + t.Mac, modelRate})...); who != "" {
 		tooMany(w, who)
 		return
 	}
+	if !rl.turns.take(turn, modelTurnsEach) {
+		tooMany(w, "this computer")
+		return
+	}
+	defer rl.turns.giveBack(turn)
 	select {
 	case modelTurns <- struct{}{}:
 		defer func() { <-modelTurns }()
@@ -87,29 +114,56 @@ func (rl *relay) serveModel(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("Cache-Control", "private")
-	http.ServeContent(w, r, "", info.ModTime(), f)
+	out := &counted{ResponseWriter: w, ctl: http.NewResponseController(w), until: time.Now().Add(modelLongest)}
+	defer func() { rl.accounts.limits.spend(float64(out.n)/(1<<20), traffic...) }()
+	http.ServeContent(out, r, "", info.ModTime(), f)
 }
 
-// here notes that a computer has connected: one that fell asleep since then doesn't stop its phone's load. With rl.mu held.
-func (rl *relay) here(mac string) {
-	for m, at := range rl.lately {
-		if time.Since(at) > modelMostAge {
-			delete(rl.lately, m)
-		}
-	}
-	rl.lately[mac] = time.Now()
+// counted counts what goes out, and ends a request that nobody reads from. net/http takes the deadline off after the answer.
+type counted struct {
+	http.ResponseWriter
+	ctl   *http.ResponseController
+	n     int64
+	until time.Time
 }
 
-// knows: it's connected, or was within two days, or signed in with an email.
-func (rl *relay) knows(mac string) bool {
-	rl.mu.Lock()
-	on := rl.macs[mac] != nil || time.Since(rl.lately[mac]) < modelMostAge
-	rl.mu.Unlock()
-	if on {
-		return true
+func (c *counted) Write(b []byte) (int, error) {
+	c.ctl.SetWriteDeadline(sooner(time.Now().Add(modelIdle), c.until))
+	n, err := c.ResponseWriter.Write(b)
+	c.n += int64(n)
+	return n, err
+}
+
+func sooner(a, b time.Time) time.Time {
+	if a.Before(b) {
+		return a
 	}
-	rl.accounts.mu.Lock()
-	defer rl.accounts.mu.Unlock()
-	_, c := rl.accounts.of(mac)
-	return c != nil
+	return b
+}
+
+// turns is how many requests of each are going on.
+type turns struct {
+	mu sync.Mutex
+	of map[string]int
+}
+
+func (t *turns) take(who string, most int) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.of[who] >= most {
+		return false
+	}
+	if t.of == nil {
+		t.of = map[string]int{}
+	}
+	t.of[who]++
+	return true
+}
+
+func (t *turns) giveBack(who string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.of[who]--; t.of[who] <= 0 {
+		delete(t.of, who)
+	}
 }

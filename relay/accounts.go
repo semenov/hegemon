@@ -88,7 +88,10 @@ type accounts struct {
 	send   func(to, subject, text, html string) error
 	limits limits
 
+	knows func(mac string) bool // guests.go; not with mu held
+
 	mu       sync.Mutex
+	unsaved  bool // only when somebody was seen last (keepSeen)
 	list     []*account
 	waiting  map[[32]byte]*asking // by the hash of the link's token
 	rooms    map[string]*room
@@ -131,7 +134,10 @@ func (a *accounts) save() error {
 	if err != nil {
 		return err
 	}
-	return os.Rename(a.path+".new", a.path)
+	if err = os.Rename(a.path+".new", a.path); err == nil {
+		a.unsaved = false
+	}
+	return err
 }
 
 // of is called with mu held.
@@ -166,12 +172,27 @@ func (a *accounts) mayConnect(mac string) bool {
 	return !a.required || c != nil
 }
 
-// seen: the computer came or went.
+// seen: the computer came or went. Written with the next save: one that comes and goes would have the file written each time.
 func (a *accounts) seen(mac string) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if _, c := a.of(mac); c != nil {
 		c.LastSeen = now()
+		a.unsaved = true
+	}
+}
+
+func (a *accounts) keepSeen() {
+	for {
+		time.Sleep(10 * time.Minute)
+		a.saveSeen()
+	}
+}
+
+func (a *accounts) saveSeen() {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.unsaved {
 		if err := a.save(); err != nil {
 			log.Printf("accounts: %v", err)
 		}
@@ -226,7 +247,8 @@ func (a *accounts) computer(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, errors.New("bad request"))
 		return
 	}
-	if who := a.limits.use(limit{"this computer", "mac " + mac, rate{120, time.Second}}); who != "" {
+	if who := a.limits.use(limit{"this computer", "mac " + mac, rate{120, time.Second}},
+		limit{"this network", "asks " + clientAddress(r), rate{300, 500 * time.Millisecond}}); who != "" {
 		tooMany(w, who)
 		return
 	}
@@ -368,6 +390,7 @@ func (a *accounts) devices(w http.ResponseWriter, mac string, q computerRequest)
 	if len(q.Devices) > maxDevices {
 		q.Devices = q.Devices[:maxDevices]
 	}
+	was, _ := json.Marshal(c)
 	c.Devices = []deviceEntry{}
 	for _, d := range q.Devices {
 		if deviceIDRe.MatchString(d.ID) && kindRe.MatchString(d.Kind) {
@@ -381,11 +404,13 @@ func (a *accounts) devices(w http.ResponseWriter, mac string, q computerRequest)
 	if q.Kind != "" && kindRe.MatchString(q.Kind) {
 		c.Kind = q.Kind
 	}
-	c.LastSeen = now()
-	if err := a.save(); err != nil {
-		a.broken(w, err)
-		return
+	if is, _ := json.Marshal(c); !bytes.Equal(was, is) {
+		if err := a.save(); err != nil {
+			a.broken(w, err)
+			return
+		}
 	}
+	c.LastSeen, a.unsaved = now(), true
 	answer(w, a.state(mac))
 }
 
@@ -448,7 +473,14 @@ func (a *accounts) letIn(s *asking) error {
 // A code a person types is <room><secret>. The room, given out here, says only which computer it is; the secret's six
 // digits never come here, and the devices prove they know them in a way that gives nothing to try them on (backend/code.go).
 func (a *accounts) openRoom(w http.ResponseWriter, r *http.Request, mac string) {
-	if who := a.limits.use(limit{"this network", "rooms " + clientAddress(r), rate{30, 20 * time.Second}}); who != "" {
+	of := []limit{{"this network", "rooms " + clientAddress(r), rate{30, 20 * time.Second}}}
+	if !a.knows(mac) {
+		// Not refused: a computer just installed asks a moment before it's connected. But rooms given to made-up keys make
+		// everybody's codes longer (below), so there are few of them.
+		of = append(of, limit{"this network", "strange rooms " + clientAddress(r), rate{5, time.Minute}},
+			limit{"all new computers", "strange rooms", rate{100, 6 * time.Second}})
+	}
+	if who := a.limits.use(of...); who != "" {
 		tooMany(w, who)
 		return
 	}

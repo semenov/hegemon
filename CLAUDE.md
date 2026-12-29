@@ -147,8 +147,8 @@ cd relay && ../tools/go.sh test -race ./... && homebase deploy      # the relay,
 ```
 
 The relay is deployed with homebase (`relay/homebase.toml`, files in the `/data` volume).
-`homebase status --prod` / `homebase logs --prod` from `relay/`; `curl https://hegemon.semenov.ai/healthz`
-shows connected Macs, phones and stored files.
+`homebase status --prod` / `homebase logs --prod` from `relay/`; the log's last "here now" line says how many computers, devices and
+stored files there are (when that changes, every ten minutes); `/healthz` says only that it's up.
 
 ## Look (keep it consistent)
 

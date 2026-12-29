@@ -340,6 +340,7 @@ func TestShareOfFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	b.standing = func(mac string) (standing, bool) { return standing{}, true }
 	for i := range 3 {
 		if !b.hold("a", maxBlob) {
 			t.Fatal(i)

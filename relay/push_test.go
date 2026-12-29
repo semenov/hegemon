@@ -43,7 +43,7 @@ func TestPush(t *testing.T) {
 	k, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	a := newApple(k, "ABC123", "TEAM")
 	a.hosts = map[string]string{"sandbox": fake.URL + "/dev", "production": fake.URL + "/prod"}
-	srv, _ := serveRelay(t, a)
+	srv, ws := serveRelay(t, a)
 	url, key, later := srv.URL+"/v1/push", newKey(), time.Now().Add(time.Minute)
 	phone := strings.Repeat("ab", 32)
 	msg := func(change func(*pushRequest)) []byte {
@@ -55,6 +55,10 @@ func TestPush(t *testing.T) {
 		return b
 	}
 	good := msg(nil)
+	if s, b := call(t, "POST", url, signPush(key, key, good, later), good); s != 503 || !strings.Contains(string(b), "connected") || calls != 0 {
+		t.Fatalf("a stranger's: %d %s", s, b)
+	}
+	connect(t, ws, key)
 
 	for name, c := range map[string]struct {
 		token string
@@ -137,7 +141,8 @@ func TestPush(t *testing.T) {
 		t.Fatalf("no Apple: %d %s", s, b)
 	}
 
-	srv2, _ := newTestRelay(t)
+	srv2, ws2 := newTestRelay(t)
+	connect(t, ws2, key)
 	if s, _ := call(t, "POST", srv2.URL+"/v1/push", signPush(key, key, good, later), good); s != 503 {
 		t.Fatalf("without a key: %d", s)
 	}
@@ -148,7 +153,7 @@ func TestPushLimits(t *testing.T) {
 	l := limits{now: func() time.Time { return now }}
 	sent := func(mac, phone string, tries int) (n int, who string) {
 		for range tries {
-			w := l.take(mac, phone)
+			w := l.take(mac, phone, standing{})
 			if w == "" {
 				n++
 			} else {
@@ -174,7 +179,7 @@ func TestPushLimits(t *testing.T) {
 		t.Fatal(n)
 	}
 	now = now.Add(time.Hour)
-	l.take("c", "9")
+	l.take("c", "9", standing{})
 	if len(l.buckets) != 3 { // c, 9, all: the rest are full again
 		t.Fatal(len(l.buckets))
 	}

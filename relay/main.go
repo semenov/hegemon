@@ -78,6 +78,7 @@ func macID(key ed25519.PublicKey) string {
 
 type mac struct {
 	id   string
+	net  string // the network it connected from
 	conn *websocket.Conn
 	ctx  context.Context
 
@@ -89,13 +90,17 @@ type mac struct {
 type relay struct {
 	mu     sync.Mutex
 	macs   map[string]*mac
-	lately map[string]time.Time // when a computer connected last (models.go)
+	guests map[string]*guest // the computers that were here lately (guests.go)
+	open   map[string]int    // open connections by network
+
+	began, cleared time.Time
 
 	macCount, phoneCount atomic.Int64
 	blobs                *blobStore
 	push                 pusher
 	accounts             *accounts
 	names                namer
+	turns                turns  // of the model
 	models               string // the folder with the speech model for phones
 }
 
@@ -140,10 +145,16 @@ func (rl *relay) serveMac(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad id", http.StatusBadRequest)
 		return
 	}
-	if who := rl.accounts.limits.use(limit{"this network", "door " + clientAddress(r), doorRate}); who != "" {
+	net := clientAddress(r)
+	if who := rl.accounts.limits.use(limit{"this network", "door " + net, doorRate}); who != "" {
 		tooMany(w, who)
 		return
 	}
+	if !rl.enter(net) {
+		tooMany(w, "this network")
+		return
+	}
+	defer rl.exit(net)
 	c, err := websocket.Accept(w, r, nil)
 	if err != nil {
 		return
@@ -185,11 +196,11 @@ func (rl *relay) serveMac(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	m := &mac{id: id, conn: c, ctx: ctx, phones: map[uint32]*phone{}}
+	m := &mac{id: id, net: net, conn: c, ctx: ctx, phones: map[uint32]*phone{}}
 	rl.mu.Lock()
 	old := rl.macs[id]
 	rl.macs[id] = m
-	rl.here(id)
+	rl.here(id, net)
 	rl.mu.Unlock()
 	if old != nil { // the Mac reconnected; its phones reconnect too
 		go old.conn.Close(websocket.StatusGoingAway, "replaced") // the old connection may be dead, and this waits for its answer
@@ -202,6 +213,7 @@ func (rl *relay) serveMac(w http.ResponseWriter, r *http.Request) {
 		rl.mu.Lock()
 		if rl.macs[id] == m {
 			delete(rl.macs, id)
+			rl.here(id, net)
 		}
 		rl.mu.Unlock()
 		rl.macCount.Add(-1)
@@ -249,10 +261,16 @@ func (rl *relay) servePhone(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad id", http.StatusBadRequest)
 		return
 	}
-	if who := rl.accounts.limits.use(limit{"this network", "door " + clientAddress(r), doorRate}); who != "" {
+	net := clientAddress(r)
+	if who := rl.accounts.limits.use(limit{"this network", "door " + net, doorRate}); who != "" {
 		tooMany(w, who)
 		return
 	}
+	if !rl.enter(net) {
+		tooMany(w, "this network")
+		return
+	}
+	defer rl.exit(net)
 	c, err := websocket.Accept(w, r, nil)
 	if err != nil {
 		return
@@ -342,6 +360,8 @@ func main() {
 	// Off until everybody's computer is signed in: with it a computer without an email isn't connected.
 	rl.accounts.required = os.Getenv("SIGNIN_REQUIRED") == "1"
 	go rl.blobs.sweep()
+	go rl.report()
+	go rl.accounts.keepSeen()
 	mux := rl.routes()
 
 	srv := &http.Server{Addr: ":" + port, Handler: mux, ReadHeaderTimeout: 10 * time.Second}
@@ -357,6 +377,7 @@ func main() {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	srv.Shutdown(ctx)
+	rl.accounts.saveSeen()
 }
 
 func newRelay(dataDir string) (*relay, error) {
@@ -368,7 +389,10 @@ func newRelay(dataDir string) (*relay, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &relay{macs: map[string]*mac{}, lately: map[string]time.Time{}, blobs: blobs, accounts: acc, models: filepath.Join(dataDir, "models")}, nil
+	rl := &relay{macs: map[string]*mac{}, guests: map[string]*guest{}, open: map[string]int{}, began: time.Now(),
+		blobs: blobs, accounts: acc, models: filepath.Join(dataDir, "models")}
+	blobs.standing, acc.knows = rl.standing, rl.knows
+	return rl, nil
 }
 
 func (rl *relay) routes() *http.ServeMux {
@@ -379,14 +403,13 @@ func (rl *relay) routes() *http.ServeMux {
 	mux.HandleFunc("GET /v1/blobs/{id}", rl.blobs.get)
 	mux.HandleFunc("DELETE /v1/blobs/{id}", rl.blobs.del)
 	mux.HandleFunc("GET /v1/model/{version}/{file...}", rl.serveModel)
-	mux.HandleFunc("POST /v1/push", rl.push.serve)
+	mux.HandleFunc("POST /v1/push", rl.servePush)
 	mux.HandleFunc("POST /v1/computer/{op}", rl.accounts.computer)
 	mux.HandleFunc("POST /v1/computer/name", rl.nameProject)
 	mux.HandleFunc("GET /v1/code/{room}", rl.accounts.whoseRoom)
 	mux.HandleFunc("POST /v1/signin/{op}", rl.accounts.page) // look, confirm
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
-		n, size := rl.blobs.usage()
-		json.NewEncoder(w).Encode(map[string]int64{"macs": rl.macCount.Load(), "phones": rl.phoneCount.Load(), "blobs": int64(n), "blob_bytes": size})
+		answer(w, map[string]bool{"ok": true}) // how many are here is in the log (report)
 	})
 	mux.HandleFunc("GET /{$}", page(landingHTML))
 	mux.HandleFunc("GET /pair", page(pairHTML))

@@ -132,8 +132,8 @@ Done Dec 25 (hgm-bhsbu9): `docs/versions.md`.
 ### The relay
 
 - `serveMac` lets in anybody who makes a key, until `SIGNIN_REQUIRED` is on. New connections are limited by address since Dec 24, traffic isn't; 32 phones per Mac and 4 MB a frame. It has 128 MB of memory (`homebase.toml`).
-- ~~2 GB of files for everyone together, so one person can fill it.~~ A share for each computer since Dec 24.
-- `/healthz` tells anyone how many computers and phones are connected.
+- ~~2 GB of files for everyone together, so one person can fill it.~~ A share for each computer since Dec 24, and for newcomers together since Dec 29: `docs/devices.md`, Strangers.
+- ~~`/healthz` tells anyone how many computers and phones are connected.~~ Only that it's up, since Dec 29.
 - It sees no conversations but the start of a new project's first message (above), and does see computers' IDs, addresses, times and sizes. With emails these are a person's: a few lines about privacy are still to be written (emails are kept out of the log).
 - Its address is fixed in three places: `config.go:45`, `Net/Macs.swift:23`, and in every phone already paired. It's the user's own domain; a move means keeping the old one alive, as was done with tower's and hangar's.
 - ~~Its pages are English only and speak of Claude Code on your Mac.~~ In both languages since Dec 24.

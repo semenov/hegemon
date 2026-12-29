@@ -35,7 +35,8 @@
     relay keeping which computer may write to which phone. That comes with the list of devices (hgm-m6v72z), if at all; now a computer
     the phone forgot while it was offline can go on sending "New message" until it's told (as before).
   - **Limits** (`relay/push.go`, in memory): 120 at once and then one in 5 s for a computer, 60 and one in 10 s for a phone, 300 and 10 a second
-    for all. Anyone can make a computer's key, so only the last one holds against made-up ones: they'd use it up for everybody. The sign-in by email will change that.
+    for all. Anyone can make a computer's key, so since Dec 29 only a computer the relay knows may send, those of one network without an email have 240 together, and the newcomers
+    120 and one a second, out of everybody's (`docs/devices.md`, Strangers). One that isn't connected gets 503, not 403: servers try again only from 500 on.
   - **Kinds**: `kind` ("apple"; "google" is refused so far) goes with the address from the app (`POST /api/push`, on every connect), in
     `devices.json` (`push_kind`) and in the request. `env`: "sandbox" for Debug builds, "production" for Release, which TestFlight is; each has its own Apple server.
     TestFlight also needs `aps-environment` production, which Xcode puts in itself on export.
