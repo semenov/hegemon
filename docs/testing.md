@@ -161,7 +161,9 @@ the simulator, in every state, and more on the phone with a chat under it. Now:
 - The phone, the iPad and the Mac get optimized code, with `DEBUG` and its logs still in it (`SWIFT_OPTIMIZATION_LEVEL` in `project.yml`; the commands are as before, a whole build is 47 s). The simulator's stays unoptimized, so what's measured there is the worse case.
 - `Net/StackWatch.swift` (Debug) knows the deepest the stack has ever been, whatever its size: "stack: 516 KB of 1008" in the probe log, on the phone too. In the simulator the app ends with a message saying so at 800 KB: any UI test or look at a screen finds it. `-deepStack YES` only measures.
 - `python3 -u tools/stack-check.py <sim> $S [screens]`: every large screen and a task in each state, in KB, in about 80 s; fails over 700. Stage: `tools/stage-stack.py $S`, the server with `$S/bin` first in PATH, the app paired. `TaskStack` (UI, `TOWER_STACK=1`) taps the cards in the
-  chat and in the list. `tools/stack-frames.py <app> [n] [words]` reads from the built app what each function takes, with nothing running.
+  chat (`testChat`) and in the list (`testList`). `tools/stack-frames.py <app> [n] [words]` reads from the built app what each function takes, with nothing running.
+- Measured Dec 29, KB, unoptimized / optimized as on the devices: the list 271 / 238, settings 337 / 238, a chat 537 / 373, a task's page 271 without a box and up to 539 with one / 238 to 381, that page over a chat 574; the inbox, all tasks, feed, limits, a new project, the models and a
+  task's chat are no deeper than 542 (`TaskStack/testScreens`). Of all these the `Composer` is the deepest: if it grows, it's the next to cut.
 - `-quietPush YES`: the app doesn't ask about notifications (the question stands over everything in a new simulator).
 
 **When the app freezes** (`Net/HangWatch.swift`, hgm-gc4zcs): once the main thread hasn't answered for 2 s (again at 10 and 30 s) the probe log gets "hang: ...": how busy it is, what of ours ran meanwhile (`Frames.note`), the chat's state, 20 stacks. `-demoHang <s>` makes one.

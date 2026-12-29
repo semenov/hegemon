@@ -33,7 +33,7 @@ task('aa55aa', 4, 'Не начата, начнёт человек', 'new', auto=
 task('bb11bb', 5, 'Задан вопрос', 'needs_you', talk + [e(40, 'asked', 'Экран готов.\n\nКакой звук поставить?')], by='claude', skipped='Экран готов, лежит в ветке.\n\nКакой звук поставить?', replies=['Тихий', 'Никакого'], **room(1, 'bb11bb'))
 task('bb22bb', 6, 'Не получилось', 'needs_you', talk + [e(40, 'failed', 'The tests fail')], failed=True, skipped='The tests fail', **room(2, 'bb22bb'))
 task('cc11cc', 0, 'Готова, с коммитом', 'done', talk + [e(40, 'done', 'Готово и проверено.')], by='claude', done=now - 40 * m, result='Готово.\n\n- **Причина.** Счёт с нуля.\n- **Проверено.** Тестом.', runs=runs, **room(3, 'cc11cc'))
-task('cc22cc', 0, 'Отменена', 'cancelled', [e(30, 'cancelled', 'Больше не нужна')], done=now - 30 * m, cancelled=True)
+task('cc22cc', 0, 'Отменена', 'done', [e(30, 'cancelled', 'Больше не нужна')], done=now - 30 * m, cancelled=True)
 # Set by a task of another project, which waits for it; and one that waits itself.
 side = lambda chat, name, key, title: dict(chat=chat, project=name, name=name, task='T-' + key, key='hgm-' + key, title=title)
 link = lambda id, a, b: dump(dict(id=id, kind='need', created=now - 30 * m, to=dict(chat=b[0], project=b[1], name=b[1]), text=b[3], tasks=[dict(id='T-' + b[2], key='hgm-' + b[2], title=b[3])], **{'from': side(*a)}), f'links/{id}.json')
