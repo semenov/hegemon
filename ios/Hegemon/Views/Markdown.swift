@@ -369,7 +369,8 @@ enum Prose {
                     .baselineOffset: (body.xHeight - dot.xHeight) / 2 + 0.5 * Fonts.scale]))
                 out.append(NSAttributedString(string: "\t", attributes: [.font: body, .paragraphStyle: p]))
             } else {
-                out.append(NSAttributedString(string: li.marker + "\t", attributes: [
+                // As a sign, not as the iPhone's grey emoji: after that one, with struck out words beside it, nothing of the text was drawn (hgm-kvhmrv).
+                out.append(NSAttributedString(string: (done ? li.marker + "\u{FE0E}" : li.marker) + "\t", attributes: [
                     .font: numbered ? Fonts.ui(16, .semibold) : Fonts.ui(16),
                     .foregroundColor: color, .paragraphStyle: p]))
             }
@@ -574,11 +575,11 @@ enum Clipboard {
             var marker = ""
             var skip = 0
             if let tab = line.firstIndex(of: "\t"), line.distance(from: line.startIndex, to: tab) <= 4 {
-                let m = String(line[..<tab])
+                let m = line[..<tab].replacingOccurrences(of: "\u{FE0E}", with: "")
                 if m == "\u{25CF}" { kind = .bullet; marker = "• " }
                 else if m == "☐" || m == "☑" { kind = .bullet; marker = m + " " }
                 else if m.hasSuffix("."), m.dropLast().allSatisfy(\.isNumber) { kind = .number; marker = m + " " }
-                if kind != .para { skip = (m as NSString).length + 1 }
+                if kind != .para { skip = line[..<tab].utf16.count + 1 }
             }
             let body = NSRange(location: loc + skip, length: end - loc - skip)
             if kind == .para, body.length > 0, let f = s.attribute(.font, at: body.location, effectiveRange: nil) as? UIFont,
@@ -706,6 +707,7 @@ struct CodeBlock: View {
     let lang: String
     let code: String
     var streaming = false
+    var ready: CodeText.Ready?
     @State private var copied = false
 
     var body: some View {
@@ -731,9 +733,13 @@ struct CodeBlock: View {
             .padding(.vertical, 8)
             Rectangle().fill(Theme.line).frame(height: 1)
             ScrollView(.horizontal, showsIndicators: false) {
-                CodeText(code: code, lang: Syntax.lang(lang), cursor: streaming)
-                    .padding(12)
-                    .fixedSize(horizontal: true, vertical: false)
+                Group {
+                    if let ready, !ready.parts.isEmpty { CodeParts(ready: ready) } else {
+                        CodeText(code: code, lang: Syntax.lang(lang), cursor: streaming, ready: ready)
+                    }
+                }
+                .padding(12)
+                .fixedSize(horizontal: true, vertical: false)
             }
         }
         .background(Theme.codeBg, in: .rect(cornerRadius: 12, style: .continuous))

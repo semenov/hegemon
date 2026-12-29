@@ -656,6 +656,51 @@ struct CodeText: UIViewRepresentable {
     var font: UIFont = Fonts.code(13)
     var plain: UIColor = UIColor(Theme.text.opacity(0.92))
     var cursor = false
+    /// Colored and measured before.
+    var ready: Ready?
+
+    struct Ready: @unchecked Sendable {
+        let text: NSAttributedString, size: CGSize
+        /// Long code in a document, in parts that are there only near the screen: 400 lines took 100 ms as one text.
+        let parts: [Part]
+        struct Part: Identifiable { let id: Int, text: NSAttributedString, height: CGFloat }
+        private static let long = 60
+
+        init(whole text: NSAttributedString, size: CGSize) { (self.text, self.size, parts) = (text, size, []) }
+
+        init(_ code: String, _ lang: Syntax.Lang?, font: UIFont = Fonts.code(13), plain: UIColor = UIColor(Theme.text.opacity(0.92)), cut: Bool = false) {
+            text = Syntax.attributed(code, lang, font: font, plain: plain)
+            func measured(_ s: NSAttributedString) -> CGSize {
+                s.boundingRect(with: CGSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude),
+                               options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil).size
+            }
+            let ns = code as NSString
+            var out: [Part] = [], at = 0, wide: CGFloat = 0, tall: CGFloat = 0
+            if cut, code.utf8.reduce(0, { $1 == 10 ? $0 + 1 : $0 }) > Self.long {
+                let one = NSAttributedString(string: "\nx", attributes: text.attributes(at: 0, effectiveRange: nil)), x = measured(one.attributedSubstring(from: NSRange(location: 1, length: 1))).height
+                while at < ns.length {
+                    var end = at, n = 0
+                    while n < Self.long / 2, end < ns.length {
+                        let nl = ns.range(of: "\n", range: NSRange(location: end, length: ns.length - end))
+                        end = nl.location == NSNotFound ? ns.length : nl.location + 1
+                        n += 1
+                    }
+                    // Without the last break; its height with the line that follows, less that line: the space between them is in it.
+                    let s = NSMutableAttributedString(attributedString: text.attributedSubstring(from: NSRange(location: at, length: end - at - (end < ns.length || ns.hasSuffix("\n") ? 1 : 0))))
+                    let shown = NSAttributedString(attributedString: s)
+                    s.append(one)
+                    let m = measured(s)
+                    out.append(Part(id: out.count, text: shown, height: m.height - x))
+                    (at, wide, tall) = (end, max(wide, m.width), tall + m.height - x)
+                }
+                size = CGSize(width: ceil(wide) + 2, height: ceil(tall))
+            } else {
+                let r = measured(text)
+                size = CGSize(width: ceil(r.width) + 2, height: ceil(r.height))
+            }
+            parts = out
+        }
+    }
 
     final class Cache {
         var key = "", size = CGSize.zero
@@ -687,14 +732,12 @@ struct CodeText: UIViewRepresentable {
         context.coordinator.key = key
         if cursor, write(v, context.coordinator) { return }
         (context.coordinator.done, context.coordinator.code) = (0, "")
-        let a = Syntax.attributed(text, lang, font: font, plain: plain)
-        v.attributedText = a
-        let r = a.boundingRect(with: CGSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude),
-                               options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil)
+        let r = ready ?? Ready(text, lang, font: font, plain: plain)
+        v.attributedText = r.text
         #if DEBUG
         if UserDefaults.standard.string(forKey: "demoAnswer") != nil { Log.probe("code: \(context.coordinator.size) → \(r.size)") }
         #endif
-        context.coordinator.size = CGSize(width: ceil(r.width) + 2, height: ceil(r.height))
+        context.coordinator.size = r.size
         v.invalidateIntrinsicContentSize()
     }
 

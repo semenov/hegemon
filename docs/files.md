@@ -43,9 +43,19 @@ Only looking: editing wasn't asked for, and there's none.
 - **A line over 2000 letters** (minified code) is cut into pieces for the view: TextKit laid one of 262,000 letters out for ever and the app hung. The line ends put in carry `pieceEnd`, have no number, and copying takes them out again (`CodeTextView.copy`).
 - VoiceOver's value of the text is the plain string (`accessibilityAttributedValue`): UIKit's own walks through every color, minutes for a big file.
 - Measured in the simulator, Dec 29: 6000 lines (166 KB) colored in 60 to 90 ms, shown in 5 ms; scrolling 17 ms a frame, none longer. One line of 262,000 letters: 183 ms and 31 ms.
+- **The document** (`DocumentView.swift`; hgm-kvhmrv, the user, Dec 29: "the scroll here behaves very strangely… either it lags wildly or something's wrong with it"). Markdown was a `LazyVStack` of pieces of a screen and more: it guesses the height of
+  what it hasn't shown, and lays out a whole piece as it comes near. Now `DocumentMaker` parses, cuts into small rows and measures all of it off the main thread (TextKit 2 without a view: the same heights as a UITextView's to the point), so every row's place is known;
+  `DocumentRows.near` are those within 900 pt of the screen, and only they are views. The first screens come at once, the rest is added under them. Don't go back to a lazy stack, and don't guess a height: a row that turns out otherwise is in the probe's log ("was thought … is").
+  - A row: up to 700 letters of prose, one row of a table, a code block (its parts by 30 lines from 60 on). So a selection stays within some paragraphs, as before; for more there's `</>`.
+  - A picture's height is known when it has come. If it's above what's read, the scroll goes along.
+  - The file changed: rows with the same text stay as they are, and what's at the top of the screen stays there. Not under a moving finger: it waits for the scroll to stop.
+  - Measured in the simulator, 187 KB with lists, code of 400 lines, a table of 80 rows, all of it down and up in 36 s: the longest frame 917 → 33 ms, frames over 100 ms 14 → 0, the height 64,000 to 127,000 pt on the way → 105,266 from the first half second. First screens after 0.07 s, all of it after 0.5 s.
 - `Syntax.swift` is the chat's too. For whole files it learned: Markdown, scripts and styles in HTML, the shell's `<<EOF`, strings in Swift's `\(…)`, and that a stray quote doesn't color the rest of the file.
 
 ## Trying it
 
-`python3 tools/stage-files.py $S`, the server on it (`docs/testing.md`), the UI test `ProjectFiles` (`testTree`, `testChanges`, `testOthers`, `testAround`, `testBig`; its variables are at its top). On the Mac, where tests can't click: `-demoFiles <project>`, with
+`python3 tools/stage-files.py $S`, the server on it (`docs/testing.md`), the UI test `ProjectFiles` (`testTree`, `testChanges`, `testOthers`, `testAround`, `testBig`, `testDocument`; its variables are at its top). On the Mac, where tests can't click: `-demoFiles <project>`, with
 `-demoOpenFile <path>` a file at once, `*` the changes.
+
+How a page scrolls: its frames are in the probe's log ("document", for code "frames"), on the phone too, with "text jumped by" and each change of the height. Through a whole document and back: `-demoFiles hegemon -demoOpenFile samples/notes.md -demoScroll YES -demoScrollAfter 11
+-demoScrollFor 36 -demoScrollSpan 100000`. `samples/kinds.md` has every kind of block. On the Mac `-shot` itself makes a slow frame every 2 s.

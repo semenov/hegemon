@@ -25,8 +25,9 @@ final class Frames: NSObject {
     /// Begun by a probe, which alone ends it: the chat's own scrolls don't.
     private var alone = false
 
-    func start(alone: Bool = false) {
+    func start(alone: Bool = false, texts: Bool = false) {
         guard link == nil else { return }
+        (self.texts, was) = (texts, [:])
         self.alone = alone
         (last, began, cpu, gaps, did, all) = (0, CACurrentMediaTime(), Self.mainCPU, [], [:], [:])
         link = CADisplayLink(target: self, selector: #selector(tick))
@@ -39,10 +40,34 @@ final class Frames: NSObject {
         defer { last = now }
         guard last > 0 else { return }
         let gap = (now - last) * 1000
+        watch(gap)
         gaps.append(gap)
         if gap > Self.slow { Log.probe(String(format: "slow frame: %.0f ms; ", gap) + Self.list(did)) }
         all.merge(did) { $0 + $1 }
         did = [:]
+    }
+
+    /// A text on the screen, by where it was a frame ago: one that goes otherwise than the frame before (back, or much further) has jumped,
+    /// which the frames' length doesn't show. Only where asked for (`texts`): it walks the views at every frame.
+    private var texts = false, was: [ObjectIdentifier: (y: CGFloat, by: CGFloat?)] = [:]
+
+    private func watch(_ gap: Double) {
+        guard texts, let w = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first else { return }
+        var now: [ObjectIdentifier: (y: CGFloat, by: CGFloat?)] = [:], jumped: CGFloat?
+        func walk(_ v: UIView) {
+            if v is UITextView, v.bounds.height > 0 {
+                let y = v.convert(CGPoint.zero, to: w).y
+                guard y < w.bounds.height, y + v.bounds.height > 0 else { return }
+                let old = was[ObjectIdentifier(v)], by = old.map { y - $0.y }
+                now[ObjectIdentifier(v)] = (y, by)
+                if let by, let before = old?.by, abs(by) > 12, by * before < 0 || abs(by) > abs(before) * 2.2 + 120 { jumped = by }
+                return
+            }
+            v.subviews.forEach(walk)
+        }
+        walk(w)
+        if let jumped, gap < 40 { Log.probe(String(format: "text jumped by %.0f pt", jumped)); Self.note("jumped") }
+        was = now
     }
 
     func stop(_ what: String = "frames", alone: Bool = false) {
@@ -57,6 +82,7 @@ final class Frames: NSObject {
 }
 
 /// -demoScroll YES: after 6 s scrolls the biggest scroll view up and down for 8 s (`-demoScrollFor <s>`), the frames in the log.
+/// With `-demoScrollSpan <pt>` once that far down and back in this time.
 @MainActor
 final class ScrollProbe: NSObject {
     private static var current: ScrollProbe?
@@ -82,7 +108,7 @@ final class ScrollProbe: NSObject {
         let p = ScrollProbe()
         (p.view, p.base, current) = (s, s.contentOffset.y, p)
         Log.probe("probe: content \(Int(s.contentSize.height)) pt")
-        Frames.shared.start()
+        Frames.shared.start(texts: UserDefaults.standard.double(forKey: "demoScrollSpan") > 0)
         p.link = CADisplayLink(target: p, selector: #selector(tick))
         p.link?.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
         p.link?.add(to: .main, forMode: .common)
@@ -91,7 +117,8 @@ final class ScrollProbe: NSObject {
     @objc private func tick(_ l: CADisplayLink) {
         if start == 0 { start = l.timestamp }
         let t = l.timestamp - start
-        view?.contentOffset.y = max(0, base - 1500 * (1 - cos(t * 1.2)))
+        let span = UserDefaults.standard.double(forKey: "demoScrollSpan")
+        view?.contentOffset.y = span > 0 ? min(base + span / 2 * (1 - cos(t / length * 2 * .pi)), max(0, (view?.contentSize.height ?? 0) - (view?.bounds.height ?? 0))) : max(0, base - 1500 * (1 - cos(t * 1.2)))
         guard t > length else { return }
         l.invalidate()
         Frames.shared.stop("probe")

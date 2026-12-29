@@ -6,6 +6,49 @@ S, here = os.path.abspath(sys.argv[1]), os.path.dirname(os.path.dirname(os.path.
 P = S + '/projects'
 os.makedirs(S + '/state/chats', exist_ok=True); os.makedirs(P, exist_ok=True)
 def git(d, *a): subprocess.run(['git', '-C', d, '-c', 'user.name=T', '-c', 'user.email=t@localhost', *a], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+def long_notes(parts):
+    """A long document, all of it made up: lists with items of many lines, code, tables, quotes."""
+    say = ['Чайник на кухне закипает за четыре минуты, если налить его до половины; полный греется почти вдвое дольше, и это заметно по утрам',
+           'Полив включает `Garden.water`: он открывает кран на грядке, ждёт десять минут и закрывает его, даже если связь за это время пропала',
+           'Снимки лежат по годам: `photos/2019/lake-{small,large}.jpg` (подписаны вручную, `tools/rename.sh` их не меняет)',
+           'Пройти всё с начала: `garden --all --verbose --season=summer --dry-run`', 'Рассаду сажать при `SOIL_TEMPERATURE=12` и выше, иначе она растёт **вдвое медленнее**, чем в теплице']
+    out = ['# Заметки', '', 'Длинный документ: [другой](../docs/files.md), *курсив*, **жирный**.', '']
+    for n in range(parts):
+        words = lambda k: '. '.join(say[(n + j) % 5] for j in range(k)) + '.'
+        out += [f'## Раздел {n + 1}', '', words(3), '']
+        out += [f'- **Пункт {n + 1}.{j + 1}.** ' + words(1 + (n + j) % 4) for j in range(4 + n % 7)] + ['  - вложенный: ' + words(1), '']
+        if n % 3 == 0: out += ['```swift'] + [f'func step{j}(_ a: Int) -> String {{ return "шаг {j}: \\(a)" }} // считается' for j in range(6 + n % 20)] + ['```', '']
+        if n % 4 == 1: out += ['| Что | Когда | Почему |', '|---|---|---|'] + [f'| `key{j}` | каждые {j} часов | {say[(n + j) % 5][:60]} |' for j in range(5 + n % 9)] + ['']
+        if n % 5 == 2: out += ['> ' + words(1), '>', '> - в цитате тоже список', '']
+        if n % 6 == 3: out += [f'{j + 1}. ' + words(1) for j in range(5)] + ['']
+        if n == 12: out += ['| Ключ | Значение |', '|---|---|'] + [f'| `row{j}` | {say[j % 5]} |' for j in range(80)] + ['']
+        if n == 16: out += ['```'] + [f'{j:4} строка журнала, ничего особенного' for j in range(400)] + ['```', '']
+    return '\n'.join(out)
+KINDS = """> Цитата в один абзац, которая не помещается в одну строку и переносится.
+>
+> - со списком
+> - и вторым пунктом
+>
+> > и цитатой внутри
+
+| Кто | Когда |
+|---|---|
+| App | каждый раз |
+| Чайник | каждые 6 часов, `boil_s` |
+
+![Значок](../ios/Hegemon/Assets.xcassets/AppIcon.appiconset/icon.png)
+
+1. Первый
+2. Второй
+   - [ ] не сделано
+   - [x] сделано
+
+---
+
+После черты.
+
+```
+""" + '\n'.join(f'{j:3} строка журнала' for j in range(90)) + "\n```\n\nКонец.\n"
 def put(path, text):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     open(path, 'w').write(text)
@@ -33,6 +76,7 @@ if not os.path.exists(h):
     put(h + '/samples/lib.rs', "pub fn first<'a>(s: &'a str) -> Option<char> {\n    let c = s.chars().next()?; // the 'first'\n    println!(\"{}\", c);\n    Some(c)\n}\n")
     put(h + '/samples/view.tsx', 'import { useState } from "react";\n\nexport function View({ name }: { name: string }) {\n  const [n, setN] = useState<number>(0);\n  return <button onClick={() => setN(n + 1)}>{`${name}: ${n}`}</button>;\n}\n')
     put(h + '/samples/query.sql', "select id, count(*) from tasks -- all\nwhere name = 'x' group by id;\n")
+    put(h + '/samples/notes.md', long_notes(30)); put(h + '/samples/kinds.md', KINDS)
     os.symlink('/etc', h + '/samples/etc')
     open(h + '/samples/data.bin', 'wb').write(bytes(range(256)) * 40)
 a = P + '/around'

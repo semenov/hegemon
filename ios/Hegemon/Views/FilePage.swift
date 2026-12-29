@@ -138,7 +138,8 @@ struct FilePage: View {
         case "text" where file.text.isEmpty && file.next == nil:
             note(tr("The file is empty", "Файл пустой"))
         case "text" where reads:
-            MarkdownFile(text: file.text) { if file.next != nil { Task { await file.loadNext() } } }
+            DocumentView(text: file.text) { if file.next != nil { Task { await file.loadNext() } } }
+                .accessibilityIdentifier("file.document")
                 .environment(\.openMacFile) { link($0) }
                 .environment(\.loadPicture) { src in try await picture(src) }
         case "text":
@@ -245,48 +246,6 @@ struct FilePage: View {
         await f.load()
         guard let img = f.picture else { throw AppStore.StoreError.server(f.problem ?? tr("This isn't a picture the phone can show", "Такую картинку телефон показать не может")) }
         return img
-    }
-}
-
-/// A long document in pieces: only those near the screen are laid out.
-private struct MarkdownFile: View {
-    let text: String
-    let more: () -> Void
-    @State private var pieces: [String] = []
-
-    var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 14) {
-                ForEach(Array(pieces.enumerated()), id: \.offset) { i, p in
-                    MarkdownView(text: p, softBreaks: true).onAppear { if i >= pieces.count - 2 { more() } }
-                }
-            }
-            .padding(.horizontal, 18).padding(.top, 14).padding(.bottom, 30)
-            .readable()
-        }
-        .onChange(of: text, initial: true) { pieces = Self.cut(MarkdownDoc.body(text)) }
-        .accessibilityIdentifier("file.document")
-    }
-
-    /// At empty lines outside of code, some thousand letters each.
-    static func cut(_ s: String) -> [String] {
-        var out: [String] = [], now: [Substring] = [], size = 0, fence: String?
-        for l in s.split(separator: "\n", omittingEmptySubsequences: false) {
-            let t = l.drop { $0 == " " }
-            if t.hasPrefix("```") || t.hasPrefix("~~~") {
-                let f = String(t.prefix(3))
-                if fence == nil { fence = f } else if fence == f { fence = nil }
-            }
-            // Not inside a list: its numbers would begin anew.
-            if fence == nil, size > 1500, l.hasPrefix("#") || size > 6000 && t.isEmpty {
-                out.append(now.joined(separator: "\n"))
-                (now, size) = ([], 0)
-            }
-            now.append(l)
-            size += l.utf8.count + 1
-        }
-        if !now.isEmpty { out.append(now.joined(separator: "\n")) }
-        return out
     }
 }
 

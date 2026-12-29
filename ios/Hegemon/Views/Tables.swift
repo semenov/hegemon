@@ -19,24 +19,33 @@ struct TableBlock: View {
     }
 
     static func cell(_ s: String, head: Bool) -> some View {
-        text(s, font: head ? Fonts.ui(13, .semibold) : Fonts.ui(14),
-             color: head ? Theme.muted : Theme.text.opacity(0.92), codeSize: 13)
+        RichText(attributed: cellString(s, head: head), hugs: true)
+            .alignmentGuide(.firstTextBaseline) { _ in (head ? Fonts.ui(13, .semibold) : Fonts.ui(14)).ascender }
     }
 
     /// A cell's text in a text view like the prose's (the user asked, Dec 20): it can be selected,
     /// a tap on `code` copies it, links to the Mac's files open. A selection stays in its cell.
     static func text(_ s: String, font: UIFont, color: Color, codeSize: CGFloat) -> some View {
-        let key = "\(font.fontName) \(font.pointSize) \(codeSize) \(s)" as NSString
-        let text = parsed.object(forKey: key) ?? {
-            let p = NSMutableParagraphStyle()
-            p.lineSpacing = 1
-            let t = Prose.inline(s, font: font, color: UIColor(color), para: p, codeSize: codeSize)
-            parsed.setObject(t, forKey: key)
-            return t
-        }()
-        return RichText(attributed: text, hugs: true)
+        RichText(attributed: string(s, font: font, color: color, codeSize: codeSize), hugs: true)
             .alignmentGuide(.firstTextBaseline) { _ in font.ascender } // a UIKit view has none of its own
     }
+
+    private static func string(_ s: String, font: UIFont, color: Color, codeSize: CGFloat) -> NSAttributedString {
+        let key = "\(font.fontName) \(font.pointSize) \(codeSize) \(s)" as NSString
+        if let t = parsed.object(forKey: key) { return t }
+        let p = NSMutableParagraphStyle()
+        p.lineSpacing = 1
+        let t = Prose.inline(s, font: font, color: UIColor(color), para: p, codeSize: codeSize)
+        parsed.setObject(t, forKey: key)
+        return t
+    }
+
+    /// For a document's tables, row by row (DocumentView).
+    static func cellString(_ s: String, head: Bool) -> NSAttributedString {
+        string(s, font: head ? Fonts.ui(13, .semibold) : Fonts.ui(14), color: head ? Theme.muted : Theme.text.opacity(0.92), codeSize: 13)
+    }
+    /// What a card is called.
+    static func titleString(_ s: String) -> NSAttributedString { string(s, font: Fonts.ui(15, .semibold), color: Theme.text, codeSize: 14) }
 
     /// Cells as parsed and their longest words: while an answer streams its table is drawn again
     /// at every step, and only the last cell is new. (The font names the cell's kind, so its
@@ -112,16 +121,10 @@ struct ColumnsLayout: Layout {
     struct Cache { var widths: [CGFloat] = []; var heights: [CGFloat] = []; var width: CGFloat = -1; var narrowest: CGFloat = 0 }
     func makeCache(subviews: Subviews) -> Cache { Cache() }
 
-    private func solve(_ width: CGFloat, _ all: Subviews, _ cache: inout Cache) {
-        if cache.width == width { return }
-        let subviews = all.filter { !$0[IsRule.self] }
-        let n = max(columns, 1)
-        var ideal = Array(repeating: CGFloat(0), count: n)
-        var least = Array(repeating: CGFloat(0), count: n)
-        for (i, s) in subviews.enumerated() {
-            ideal[i % n] = max(ideal[i % n], ceil(s.sizeThatFits(.unspecified).width))
-            least[i % n] = max(least[i % n], s[MinWidth.self])
-        }
+    /// The columns' widths: `ideal` of the widest cell, `least` of the longest word.
+    static func widths(ideal: [CGFloat], least: [CGFloat], in width: CGFloat, spacing: CGFloat) -> [CGFloat] {
+        let n = ideal.count
+        var least = least
         for c in 0..<n { least[c] = min(least[c], ideal[c]) }
         var avail = width - spacing * CGFloat(n - 1)
         var widths = Array(repeating: CGFloat(0), count: n)
@@ -139,6 +142,21 @@ struct ColumnsLayout: Layout {
             }
             for (c, w) in fixed { widths[c] = w; avail -= w; open.remove(c) }
         }
+        return widths
+    }
+
+    private func solve(_ width: CGFloat, _ all: Subviews, _ cache: inout Cache) {
+        if cache.width == width { return }
+        let subviews = all.filter { !$0[IsRule.self] }
+        let n = max(columns, 1)
+        var ideal = Array(repeating: CGFloat(0), count: n)
+        var least = Array(repeating: CGFloat(0), count: n)
+        for (i, s) in subviews.enumerated() {
+            ideal[i % n] = max(ideal[i % n], ceil(s.sizeThatFits(.unspecified).width))
+            least[i % n] = max(least[i % n], s[MinWidth.self])
+        }
+        let widths = Self.widths(ideal: ideal, least: least, in: width, spacing: spacing)
+        for c in 0..<n { least[c] = min(least[c], ideal[c]) }
         let rowsCount = (subviews.count + n - 1) / n
         var heights = Array(repeating: CGFloat(0), count: rowsCount)
         for (i, s) in subviews.enumerated() {

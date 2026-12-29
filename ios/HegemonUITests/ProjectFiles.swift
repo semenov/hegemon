@@ -93,6 +93,33 @@ final class ProjectFiles: XCTestCase {
         shot("l-one-line")
     }
 
+    /// A long Markdown file as a document: slowly, flung, stopped by a finger, back up. The app's probe.log has the frames ("document") and every
+    /// change of its height; a film of it says whether the text jumps.
+    func testDocument() throws {
+        guard env["TOWER_CHAT"] != nil else { throw XCTSkip("TOWER_CHAT") }
+        app = XCUIApplication()
+        app.launchArguments = ["-demoFiles", "hegemon", "-demoOpenFile", "samples/notes.md", "-AppleLanguages", "(ru)"]
+        app.launch()
+        let doc = app.scrollViews["file.document"]
+        XCTAssertTrue(doc.waitForExistence(timeout: 25))
+        sleep(2)
+        func at(_ y: CGFloat) -> XCUICoordinate { doc.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: y)) }
+        at(0.8).press(forDuration: 0.05, thenDragTo: at(0.2), withVelocity: 250, thenHoldForDuration: 0.1)
+        for _ in 0..<6 { at(0.85).press(forDuration: 0.02, thenDragTo: at(0.15), withVelocity: 3500, thenHoldForDuration: 0) }
+        at(0.5).press(forDuration: 0.1) // stops it
+        shot("m-document")
+        if let project = env["TOWER_PROJECT"] { // it changes above what's read: that stays where it is
+            let f = URL(fileURLWithPath: project + "/samples/notes.md"), was = try String(contentsOf: f, encoding: .utf8)
+            defer { try? was.write(to: f, atomically: true, encoding: .utf8) }
+            try was.replacingOccurrences(of: "## Раздел 1\n", with: "## Новый раздел\n\nНовые слова.\n\n- и список\n\n## Раздел 1\n").write(to: f, atomically: true, encoding: .utf8)
+            XCTAssertTrue(app.descendants(matching: .any)["file.updated"].firstMatch.waitForExistence(timeout: 10))
+            shot("m-document-changed")
+        }
+        for _ in 0..<7 { at(0.15).press(forDuration: 0.02, thenDragTo: at(0.85), withVelocity: 3500, thenHoldForDuration: 0) }
+        sleep(3)
+        shot("n-document-up")
+    }
+
     func testChanges() throws {
         guard let chat = env["TOWER_CHAT"] else { throw XCTSkip("TOWER_CHAT") }
         start(chat)
@@ -154,8 +181,9 @@ final class ProjectFiles: XCTestCase {
         guard let chat = env["TOWER_AROUND"], let plain = env["TOWER_PLAIN"] else { throw XCTSkip("TOWER_AROUND") }
         start(chat)
         app.buttons["files.open"].tap()
-        tap("repos")
-        tap("repos/site")
+        XCTAssertTrue(row("repos").waitForExistence(timeout: 15))
+        if !row("repos/site").waitForExistence(timeout: 4) { tap("repos") } // the tree remembers what the last run opened
+        if !row("repos/site/index.html").waitForExistence(timeout: 3) { tap("repos/site") }
         XCTAssertTrue(row("repos/site/new.css").waitForExistence(timeout: 10))
         shot("e-around")
         app.buttons["files.changes"].tap()
