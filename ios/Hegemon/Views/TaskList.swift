@@ -413,6 +413,9 @@ private struct TaskDetails: View {
     let run: (@escaping () async -> String?) -> Void
     @Leaving private var dismiss
     @State private var inSession = false
+    /// What it changed, asked for as the page opens (TaskChangesPage.swift).
+    @State private var changes: TaskChanges?
+    @State private var inChanges = false
     /// The project's tasks, over the page.
     @State private var projectTasks: TaskOver?
     private var aside = Beside()
@@ -558,7 +561,22 @@ private struct TaskDetails: View {
         .taskOver($projectTasks)
         .cancelsTask($cancelling) { t, why in hideKeyboard(); run { await chat.cancelTodo(t.id, why) } }
         .navigationDestination(isPresented: $inSession) { TaskSessionView(chat: chat, id: id) { inSession = false }.pushed(aside) }
+        .navigationDestination(isPresented: $inChanges) { if let changes { TaskChangesPage(changes: changes, task: todo).pushed(aside) } }
+        .task(id: Committed(parts: todo?.work?.parts, online: chat.store?.connection == .online, shows: chat.store?.showsChanges == true)) {
+            guard let store = chat.store, store.showsChanges, todo?.work?.parts?.isEmpty == false else { return }
+            let c = changes ?? TaskChanges(chat: chat.id, task: id, store: store)
+            changes = c
+            await c.load()
+            #if DEBUG
+            if UserDefaults.standard.string(forKey: "demoChanges") != nil, c.count > 0 { inChanges = true } // -demoChanges *|<path>, for the Mac, where tests can't click
+            #endif
+        }
         .onChange(of: todo == nil) { _, gone in if gone { dismiss() } }
+    }
+
+    private struct Committed: Equatable { let parts: [TaskWork.Part]?, online: Bool
+        /// The server's version comes a moment after the connection.
+        let shows: Bool
     }
 
     /// As all projects' list or the history has it: clipped.
@@ -794,6 +812,9 @@ private struct TaskDetails: View {
         VStack(alignment: .leading, spacing: 14) {
             PlaceHeading(task: t, working: working)
             if t.work?.session == true { TaskChatRow(task: t, working: working) { if let toSession { toSession() } else { inSession = true } } }
+            if let parts = t.work?.parts, !parts.isEmpty, let changes, changes.parts == nil || changes.count > 0 {
+                ChangesRow(changes: changes, commits: parts.reduce(0) { $0 + $1.commits.count + ($1.more ?? 0) }) { inChanges = true }
+            }
             if t.status == .running { going(t) }
             if t.runsLong { LongRuns(task: t, chat: chat) }
             if let lines = t.things, !lines.isEmpty { ThingLines(lines: lines) }

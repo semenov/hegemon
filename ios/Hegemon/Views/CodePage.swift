@@ -15,16 +15,22 @@ struct CodeSheet: @unchecked Sendable {
     /// Where lines were taken out: after these.
     let cuts: Set<Int>
     let look: Look
+    /// Not a file but a change of one (DiffSheet.swift): what stands at each line.
+    var diff: [DiffLine]?
 
     /// The fonts and the numbers' column.
     struct Look: @unchecked Sendable, Equatable {
         let font: UIFont, small: UIFont
         let digits: Int
-        var gutter: CGFloat { ceil(CGFloat(digits) * width(small)) + 22 }
+        /// With a column for + and −.
+        var signs = false
+        var gutter: CGFloat { ceil(CGFloat(digits) * width(small)) + (signs ? 27 : 22) }
+        /// Where the numbers end.
+        var numbers: CGFloat { gutter - (signs ? 20 : 12) }
         var char: CGFloat { width(font) }
         private func width(_ f: UIFont) -> CGFloat { ("0" as NSString).size(withAttributes: [.font: f]).width }
 
-        @MainActor init(digits: Int) { (self.digits, font, small) = (max(3, digits), Fonts.code(12), Fonts.code(10)) }
+        @MainActor init(digits: Int, signs: Bool = false) { (self.digits, self.signs, font, small) = (max(signs ? 2 : 3, digits), signs, Fonts.code(12), Fonts.code(10)) }
     }
 
     /// Of one color: some megabytes of a log, or minified code in lines of thousands of letters.
@@ -32,12 +38,23 @@ struct CodeSheet: @unchecked Sendable {
     /// A line's piece, some 45 rows on a phone.
     private static let longest = 2000
 
-    static func make(_ text: String, lang: Syntax.Lang?, marks: [LineMark], look: Look) -> CodeSheet {
+    static func make(_ text: String, lang: Syntax.Lang?, marks: [LineMark], look: Look, spans: [Syntax.Span] = [], diff: [DiffLine]? = nil) -> CodeSheet {
         let length = text.utf16.count
         let out = NSMutableAttributedString(string: text, attributes: [.font: look.font, .foregroundColor: UIColor(Theme.text.opacity(0.92))])
-        if let lang, length <= colored {
-            for sp in Syntax.spans(text, lang) where sp.kind != .plain && NSMaxRange(sp.range) <= length {
+        if length <= colored {
+            for sp in lang.map({ Syntax.spans(text, $0) }) ?? spans where sp.kind != .plain && NSMaxRange(sp.range) <= length {
                 out.addAttribute(.foregroundColor, value: Syntax.uiColor(sp.kind), range: sp.range)
+            }
+        }
+        if let diff {
+            var at = 0, n = 0
+            for l in text.components(separatedBy: "\n") {
+                let len = l.utf16.count
+                if n < diff.count, diff[n].kind == .gap || diff[n].kind == .note {
+                    out.addAttribute(.foregroundColor, value: UIColor(diff[n].kind == .gap ? Theme.muted : Theme.text), range: NSRange(location: at, length: len))
+                }
+                at += len + 1
+                n += 1
             }
         }
         // A line of thousands of letters (minified code) is laid out for ever: it's cut into pieces, which copying puts together again.
@@ -81,7 +98,7 @@ struct CodeSheet: @unchecked Sendable {
         for m in marks {
             if m.state == .deleted { cuts.insert(m.from) } else { for n in m.from..<(m.from + max(1, m.lines ?? 1)) { at[n] = m.state } }
         }
-        return CodeSheet(text: text, shown: out, lines: lines, marks: at, cuts: cuts, look: look)
+        return CodeSheet(text: text, shown: out, lines: lines, marks: at, cuts: cuts, look: look, diff: diff)
     }
 
     private static func style(_ indent: Int, _ look: Look) -> NSParagraphStyle {
@@ -256,21 +273,50 @@ final class CodeTextView: UITextView {
 private final class NumberedLine: NSTextLayoutFragment {
     weak var holder: CodeView.Holder?
 
+    /// In a change the ground goes from edge to edge.
+    private var across: CGFloat { holder?.sheet?.diff == nil ? holder?.sheet?.look.gutter ?? 0 : max(holder?.view?.bounds.width ?? 0, textLayoutManager?.textContainer?.size.width ?? 0) }
+
     override var renderingSurfaceBounds: CGRect {
-        super.renderingSurfaceBounds.union(CGRect(x: -layoutFragmentFrame.minX, y: 0, width: holder?.sheet?.look.gutter ?? 0, height: layoutFragmentFrame.height))
+        super.renderingSurfaceBounds.union(CGRect(x: -layoutFragmentFrame.minX, y: 0, width: across, height: layoutFragmentFrame.height))
+    }
+
+    private func drawChange(_ line: DiffLine, begins: Bool, _ look: CodeSheet.Look, at point: CGPoint, left: CGFloat, first: NSTextLineFragment, in ctx: CGContext) {
+        let color: UIColor? = switch line.kind {
+        case .added: UIColor(FileState.added.color)
+        case .removed: UIColor(FileState.deleted.color)
+        default: nil
+        }
+        if let ground = color?.withAlphaComponent(0.13) ?? (line.kind == .same ? nil : UIColor(Theme.raised)) {
+            ctx.setFillColor(ground.cgColor)
+            ctx.fill(CGRect(x: left, y: point.y, width: across, height: layoutFragmentFrame.height))
+        }
+        guard begins else { return }
+        let sign = switch line.kind { case .added: "+"; case .removed: "\u{2212}"; case .gap: "\u{22EF}"; case .same, .note: "" }
+        let y = point.y + first.typographicBounds.minY + look.font.ascender - look.small.ascender
+        UIGraphicsPushContext(ctx)
+        if let n = line.number {
+            let word = NSAttributedString(string: String(n), attributes: [.font: look.small, .foregroundColor: color?.withAlphaComponent(0.75) ?? UIColor(Theme.faint)])
+            word.draw(at: CGPoint(x: left + look.numbers - word.size().width, y: y))
+        }
+        NSAttributedString(string: sign, attributes: [.font: look.small, .foregroundColor: color ?? UIColor(Theme.muted)]).draw(at: CGPoint(x: left + look.numbers + 6, y: y))
+        UIGraphicsPopContext()
     }
 
     override func draw(at point: CGPoint, in ctx: CGContext) {
-        super.draw(at: point, in: ctx)
-        guard let sheet = holder?.sheet, let c = textLayoutManager?.textContentManager, let first = textLineFragments.first else { return }
+        guard let sheet = holder?.sheet, let c = textLayoutManager?.textContentManager, let first = textLineFragments.first else { return super.draw(at: point, in: ctx) }
         let place = c.offset(from: c.documentRange.location, to: rangeInElement.location)
         let n = sheet.number(at: place), begins = n > 0 && sheet.lines[n - 1] == place
         let left = point.x - layoutFragmentFrame.minX, look = sheet.look
+        if let diff = sheet.diff { // its ground goes under the text
+            if n > 0, n <= diff.count { drawChange(diff[n - 1], begins: begins, look, at: point, left: left, first: first, in: ctx) }
+            return super.draw(at: point, in: ctx)
+        }
+        super.draw(at: point, in: ctx)
         let state = sheet.marks[n]
         let word = NSAttributedString(string: begins ? String(n) : "", attributes: [.font: look.small, .foregroundColor: state.map { UIColor($0.color).withAlphaComponent(0.75) } ?? UIColor(Theme.faint)])
         let size = word.size()
         UIGraphicsPushContext(ctx)
-        word.draw(at: CGPoint(x: left + look.gutter - 12 - size.width, y: point.y + first.typographicBounds.minY + look.font.ascender - look.small.ascender))
+        word.draw(at: CGPoint(x: left + look.numbers - size.width, y: point.y + first.typographicBounds.minY + look.font.ascender - look.small.ascender))
         UIGraphicsPopContext()
         if let state {
             ctx.setFillColor(UIColor(state.color).withAlphaComponent(0.8).cgColor)

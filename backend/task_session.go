@@ -45,38 +45,13 @@ func (t Todo) work() *TaskWork {
 		}
 		w.Parts = append(w.Parts, p)
 	}
-	var repos []string
-	commits := map[string][]Commit{}
-	for _, r := range slices.Backward(t.Runs) {
+	for _, r := range t.Runs {
 		if r.Ended > 0 {
 			w.Spent += r.Ended - r.Started
 		}
-		for _, p := range r.Repos {
-			if !slices.Contains(repos, p.Path) {
-				repos = append(repos, p.Path)
-			}
-			for _, c := range p.Commits {
-				if !slices.Contains(commits[p.Path], c) {
-					commits[p.Path] = append(commits[p.Path], c)
-				}
-			}
-		}
 	}
-	slices.Sort(repos)
-	for _, p := range repos {
-		add(p, "", commits[p])
-	}
-	// As the last finished run left them: the next one may have merged a branch.
-	for _, r := range slices.Backward(t.Runs) {
-		if r.Ended == 0 {
-			continue
-		}
-		for _, p := range r.Repos {
-			for _, b := range p.Unfinished {
-				add(p.Path, b.Name, b.Commits)
-			}
-		}
-		break
+	for _, p := range t.commitsOf() {
+		add(p.Repo, p.Branch, p.Commits)
 	}
 	if len(w.Parts) == 0 && w.Spent == 0 && !w.Session {
 		return nil

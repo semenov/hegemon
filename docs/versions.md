@@ -57,3 +57,5 @@ API 10 (Dec 27): projects around repositories (`GET /api/projects/:name/repos`, 
 API 11 (Dec 29): a project's files (`GET /api/projects/:name/files`, `changes`, `file`, `find`, `raw`; `docs/files.md`). With an older one the app has no "Files". Nobody is asked to update.
 
 API 12 (Dec 29): new projects are named on the computer (`backend/naming.go`). With an older one the app's email screen says that the start of a first message still goes to Hegemon's server. Nobody is asked to update.
+
+API 13 (Dec 29): what a task changed (`GET /api/chats/:id/taskchanges`, `taskfile`; `docs/files.md`). With an older one there's no card. Nobody is asked to update.

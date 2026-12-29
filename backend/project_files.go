@@ -70,6 +70,10 @@ func openRoot(name string) (*projectRoot, int, any) {
 	if err != nil {
 		return nil, 404, errBody(err.Error())
 	}
+	return rootAt(dir)
+}
+
+func rootAt(dir string) (*projectRoot, int, any) {
 	switch look(dir, 5*time.Second).State {
 	case lookGone:
 		return nil, 404, errBody("There's no folder " + tildePath(dir))

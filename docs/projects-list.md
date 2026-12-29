@@ -828,7 +828,8 @@
     (hgm-ygjsww; the user: "how do I get into the task's chat? I see it here, but it isn't so noticeable"). The only way in: "Full log" ("Ход работы"), small and gray at the right of the heading, went with it; it wasn't found, and sounded like a technical log.
     Before that it was a gray line under the text (a long one hid it), then a card under the head (`SessionRow`), whose words repeated the state; so the card's second line says what's inside, not how the task stands.
     Not there before the first go. In the history a dot on a line for each event: Claude's mint, a question or failure pink, the user's blue. No gradients and no big buttons, both turned down before. `TaskScreen/testPages`.
-  - It opens the task's room as a chat, live, only to read: "Write to Claude" at its end leads to the task's page. It had a box too until hgm-x46w4m: two places to write to one agent, and the answer to be looked for in both.
+  - Under it "What changed", the files and lines of the task's own commits: `docs/files.md`, What a task changed.
+  - "Task's chat" opens the task's room as a chat, live, only to read: "Write to Claude" at its end leads to the task's page. It had a box too until hgm-x46w4m: two places to write to one agent, and the answer to be looked for in both.
     Old tasks without a room show their part of the project's chat (`GET /api/chats/:id/session?todo=`; found by the session named in each `fresh` item).
     `TaskScreen/testSession`, staged by `tools/stage-task-page.py`.
 - The task store (`backend/tasks.go`; the user asked, Dec 23, step 1 of the plan's "Next"): a task belongs to its project

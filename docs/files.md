@@ -52,6 +52,24 @@ Only looking: editing wasn't asked for, and there's none.
   - Measured in the simulator, 187 KB with lists, code of 400 lines, a table of 80 rows, all of it down and up in 36 s: the longest frame 917 → 33 ms, frames over 100 ms 14 → 0, the height 64,000 to 127,000 pt on the way → 105,266 from the first half second. First screens after 0.07 s, all of it after 0.5 s.
 - `Syntax.swift` is the chat's too. For whole files it learned: Markdown, scripts and styles in HTML, the shell's `<<EOF`, strings in Swift's `\(…)`, and that a stray quote doesn't color the rest of the file.
 
+## What a task changed (hgm-h2qjyn, Dec 29)
+
+On a task's page, under "Task's chat", the card "What changed" ("Что изменилось": files, lines put in and taken out), so that a result can be checked from the phone. It opens the list of files, and that a file with its lines; the arrows at the top go to the next one.
+Nothing in git: no card. With a server below API 13 neither. From three reviews; how it looks was left to us.
+
+- **Only the task's own work, by its commits** (`commitsOf`, the same as the page lists), never by the folder: `main` may have gone on, others' commits may lie between. Each commit says what content of a file it found and what it left; where one found what
+  the task's one before had left, they're one change (`joinPieces`). Else another's work lies between: the file has two pieces, one after the other, under "Later, after other work on this file". So nothing of others is ever shown, and nothing is guessed.
+  A file that's back as it was isn't there. Merge commits aren't looked at (what was settled by hand in one isn't shown). A renamed file is one deleted and one new, as in Files.
+- Work left on a branch is a part of its own, with the repository and the branch at its head ("Not merged"), as in the page's commits.
+- Commits git no longer has (a deleted branch, after months) are counted: "Git no longer has…"; if none is left, there's no card.
+- `GET /api/chats/:id/taskchanges?todo=`, `.../taskfile?todo=&repo=&branch=&path=` (`&from=&rev=` the next 256 KB, `&open=1` one with keys, `&side=old|new` a picture). The path is looked up among the task's files, never opened on the disk. Files with keys: as in Files, not sent until asked for.
+  A file over 16 MB isn't compared. What commits came to is kept in memory (`taskParts`): they don't change.
+- **The app** (`Model/TaskChanges.swift`, `Views/TaskChangesPage.swift`, `DiffSheet.swift`): the change is a `CodeSheet` with `diff`, in the same `CodeView` as a file, so it scrolls and selects alike. The signs and the numbers (a line taken out has its old one) are drawn beside the text, not in it: what's copied is
+  code. A hunk's two sides are colored each as a text of its own.
+- Measured, Dec 29: 201 tasks of this project, all their commits found, 164 ms for the slowest.
+  In the simulator a change of 6700 lines (233 KB): colored in 231 ms off the main thread, shown in 7; through it and back in 16 s: 17 ms a frame, the longest 32. The "hang" lines while a UI test swipes there are XCTest reading the whole text.
+- To try: `python3 tools/stage-changes.py $S`, the UI test `TaskChangesLook`; on the Mac `-demoTask <chat>/T-hgm-chng22 -demoChanges *` (or a file's path).
+
 ## Trying it
 
 `python3 tools/stage-files.py $S`, the server on it (`docs/testing.md`), the UI test `ProjectFiles` (`testTree`, `testChanges`, `testOthers`, `testAround`, `testBig`, `testDocument`; its variables are at its top). On the Mac, where tests can't click: `-demoFiles <project>`, with

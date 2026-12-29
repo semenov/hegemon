@@ -262,7 +262,7 @@ private struct PDFPages: UIViewRepresentable {
 }
 
 /// Under a picture with nothing behind it.
-private struct Checks: View {
+struct Checks: View {
     var body: some View {
         Canvas { ctx, size in
             let n: CGFloat = 10

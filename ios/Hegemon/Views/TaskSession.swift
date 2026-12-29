@@ -29,10 +29,15 @@ struct TaskCommits: View {
     }
 
     private func title(_ p: TaskWork.Part) -> Text {
-        let what = p.branch == nil ? tr("Commits", "Коммиты") : task.status == .done || task.status == .cancelled ? tr("Not merged", "Не слито") : task.toMerge ? tr("To be merged", "Ждут слияния") : tr("Unfinished", "Не закончено")
+        let what = p.branch == nil ? tr("Commits", "Коммиты") : task.branchWord
         let place = [p.repo, p.branch.map { tr("branch ", "ветка ") + $0 }].compactMap { $0 }.joined(separator: ", ")
         return Text(what).foregroundStyle(Theme.muted) + Text(place.isEmpty ? "" : " · " + place).foregroundStyle(Theme.faint)
     }
+}
+
+extension Todo {
+    /// Of what's on its branch.
+    var branchWord: String { status == .done || status == .cancelled ? tr("Not merged", "Не слито") : toMerge ? tr("To be merged", "Ждут слияния") : tr("Unfinished", "Не закончено") }
 }
 
 /// The other tasks its session did, or does: each has a page of its own, and a tap opens it.

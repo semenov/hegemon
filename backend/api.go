@@ -234,6 +234,10 @@ func callAPI(req rpcRequest) (status int, body any) {
 		return sendTaskPicture(id, u.Query().Get("src"))
 	case "GET chats :id session":
 		return taskConversation(id, u.Query().Get("todo"), u.Query().Get("before"))
+	case "GET chats :id taskchanges":
+		return taskChanges(id, u.Query().Get("todo"))
+	case "GET chats :id taskfile":
+		return taskFileChange(id, u.Query())
 	case "GET commands":
 		return 200, commandsFor(u.Query().Get("project"))
 	}

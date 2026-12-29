@@ -489,6 +489,7 @@ struct ChatListView: View {
             #if DEBUG
             if UserDefaults.standard.bool(forKey: "demoSettings") { settings = true } // -demoSettings YES: for the Mac, where tests can't click
             if let p = UserDefaults.standard.string(forKey: "demoFiles") { try? await Task.sleep(for: .seconds(4)); over = TaskOver(store, files: p) } // -demoFiles <project> [-demoOpenFile <path>|*]
+            if let p = UserDefaults.standard.string(forKey: "demoTask")?.split(separator: "/"), p.count == 2 { try? await Task.sleep(for: .seconds(4)); over = TaskOver(store, chat: String(p[0]), task: String(p[1])) } // -demoTask <chat>/<task's id> [-demoChanges *|<path>]
             if UserDefaults.standard.bool(forKey: "demoComputers") { try? await Task.sleep(for: .seconds(2)); computers = true } // -demoComputers YES: the menu with the computers
             if UserDefaults.standard.bool(forKey: "demoUsage") { usage = true } // -demoUsage YES: the agents, for the same
             #endif

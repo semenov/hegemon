@@ -285,11 +285,12 @@ enum FileIcon {
 }
 
 /// A file outside the tree: its name, and under it the folder.
-private struct PathRow: View {
+struct PathRow: View {
     let path: String
     var under = ""
     let state: FileState?
     var secret = false
+    var lines: LineCounts?
     let tap: () -> Void
 
     var body: some View {
@@ -305,6 +306,7 @@ private struct PathRow: View {
                     if !folder.isEmpty { Text(folder).font(.ui(12.5)).foregroundStyle(Theme.muted).lineLimit(1).truncationMode(.head) }
                 }
                 Spacer(minLength: 6)
+                lines
                 if let state { StateLetter(state: state) }
             }
             .padding(.horizontal, 16).padding(.vertical, 8)
