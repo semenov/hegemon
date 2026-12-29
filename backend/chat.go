@@ -492,7 +492,7 @@ func newChat(meta ChatMeta) *Chat {
 		meta.Auto = &a
 	}
 	c := &Chat{
-		meta: meta, file: chatFile{id: meta.ID}, index: map[string]int{}, subs: map[*subscriber]struct{}{},
+		meta: meta, seq: firstSeq, file: chatFile{id: meta.ID}, index: map[string]int{}, subs: map[*subscriber]struct{}{},
 		streamed: map[string]bool{}, tools: map[string]string{}, asks: map[string]string{}, bgItems: map[string]string{}, bgOut: map[string]string{}, bgForeground: map[string]bool{}, ocInbox: map[string]string{},
 		ocForms: map[string][]ocField{},
 		state:   ChatState{Status: "idle", Since: time.Now()}, lastUse: time.Now(),
@@ -571,6 +571,11 @@ func (c *Chat) name() string {
 }
 
 // ---- events (callers hold c.mu) ----
+
+// firstSeq is where every chat's events are counted from in this run. They aren't kept over a restart, and an app comes back
+// with a number from the run before ("all after N"): that has to be one this run never gives out, else the app would be told
+// it lacks only what's after N, or nothing. The time is past every number given out before: a chat has far fewer than 1000 events a second.
+var firstSeq = time.Now().UnixMilli()
 
 func (c *Chat) emit(ev Event) {
 	c.seq++

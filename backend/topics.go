@@ -134,8 +134,7 @@ func loadTopic(id string) *Chat {
 		log.Printf("topic %s: %v", id, err)
 		return nil
 	}
-	c.seq = roomSeq[id]
-	delete(roomSeq, id)
+	c.countOn()
 	delete(topicRows, id)
 	topics[id] = c
 	return c

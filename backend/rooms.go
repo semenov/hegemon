@@ -42,8 +42,7 @@ func loadRoom(id string) *Chat {
 	}
 	r := newChat(saved.Meta)
 	r.restore(r.takePages(roomsDir(), saved.Items))
-	r.seq = roomSeq[id]
-	delete(roomSeq, id)
+	r.countOn()
 	rooms[id] = r
 	return r
 }

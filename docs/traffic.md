@@ -23,6 +23,8 @@ So it was the list: any change anywhere (each tool of each task) sent all of it,
 - The app puts changes on top of what the Mac last sent (`macList`, `macTodos`), not of what it shows: that has the user's own changes, made at once.
 - The list goes at once, then at most every 0.5 s (`listEvery`) while it keeps changing. Answers' text goes every 40 ms as before.
 - A chat's `todos` event (the project's whole tasks) goes as `todos+` to such an app. Several on their way are one: a catch-up after a lost connection sent each of them.
+- After a lost connection the app asks for a chat's events after the last number it has (`after`). They're counted anew in each run of the server, from the time it started (`firstSeq`, `chat.go`; from 0 until Dec 29, hgm-pduhd2: an app
+  that had slept through a restart silently lacked the first events of the new run, or all of them). So a number from before a restart never fits, and the chat comes whole. `seq_test.go`
 - One SUB at a time on a connection (`subbing`), the old subscription stopped first: its messages can't come after the new one's.
 
 **The projects** (15 KB) aren't in the list: it has only `projects`, a mark of their folders, 56 bytes when it changes, and the app asks for them anew when it's another one (`docs/projects-list.md`, Folders past Hegemon).

@@ -453,7 +453,7 @@ func TestTodosAfterReturn(t *testing.T) {
 		t.Fatal("the event keeps the lists")
 	}
 	c.mu.Unlock()
-	s, err := subscribeChat("todos-back", 1, false, func([]byte) error { return nil })
+	s, err := subscribeChat("todos-back", firstSeq+1, false, func([]byte) error { return nil })
 	if err != nil {
 		t.Fatal(err)
 	}

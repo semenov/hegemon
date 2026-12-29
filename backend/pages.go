@@ -536,6 +536,15 @@ const roomRest = 10 * time.Minute
 // that lacks some isn't.
 var roomSeq = map[string]int64{}
 
+// countOn: a conversation read from disk goes on from the number it had when it left the memory; not there yet in this run, from
+// firstSeq. Caller holds chatsMu.
+func (c *Chat) countOn() {
+	if n, ok := roomSeq[c.meta.ID]; ok {
+		c.seq = n
+		delete(roomSeq, c.meta.ID)
+	}
+}
+
 // among is where a task's conversation or a topic is while it's in memory. Caller holds chatsMu.
 func (c *Chat) among() map[string]*Chat {
 	if c.isTopic() {
