@@ -31,10 +31,10 @@ final class ProjectFiles: XCTestCase {
         r.tap()
     }
 
-    /// "backend", left open by testChanges: 200 rows.
+    /// What the other tests left open: the tree remembers.
     private func fold() {
-        let inside = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'file:backend/'")).firstMatch
-        if inside.waitForExistence(timeout: 4) { row("backend").tap(); sleep(1) }
+        sleep(3)
+        for f in ["samples", "backend"] where app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "file:" + f + "/")).firstMatch.exists { tap(f); sleep(1) }
     }
 
     private func back() { app.navigationBars.buttons.element(boundBy: 0).tap(); sleep(1) }
@@ -55,7 +55,7 @@ final class ProjectFiles: XCTestCase {
         tap("samples")
         XCTAssertTrue(row("samples/big.go").waitForExistence(timeout: 10))
         shot("2-open")
-        for (n, f) in ["page.html", "run.sh", "conf.toml", "deploy.yaml", "model.py", "lib.rs", "view.tsx", "query.sql", "data.bin", "big.go"].enumerated() {
+        for (n, f) in ["big.go", "conf.toml", "data.bin", "deploy.yaml", "lib.rs", "model.py", "page.html", "query.sql", "run.sh", "view.tsx"].enumerated() {
             tap("samples/" + f)
             XCTAssertTrue(app.descendants(matching: .any)[f == "data.bin" ? "file.look" : "file.text"].firstMatch.waitForExistence(timeout: 15), f)
             shot("3\(n)-" + f)
