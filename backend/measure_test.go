@@ -65,10 +65,10 @@ func TestMeasure(t *testing.T) {
 	json.Unmarshal(snap, &s)
 	if len(s.Items) > 0 {
 		var resp any
-		d := took(func() { _, resp = earlierItems(big.meta.ID, s.Items[0].ID) })
+		d := took(func() { _, resp = earlierItems(big.meta.ID, s.Items[0].ID, true) })
 		say("load earlier", d, mb(float64(len(mustJSON(resp)))/1e6))
 		mid := big.items[len(big.items)/2].ID
-		say("load earlier, from the middle", took(func() { earlierItems(big.meta.ID, mid) }))
+		say("load earlier, from the middle", took(func() { earlierItems(big.meta.ID, mid, true) }))
 	}
 	s.Items, snap = nil, nil
 

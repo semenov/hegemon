@@ -10,7 +10,7 @@ Size: small, a place or two; middle, several files on one side or both; large, a
 
 **Before Android**, since each app more makes them dearer:
 
-1. The bugs: a frame too big and the inbox's pages (hgm-fntjvx). Small. Missed events after a restart are done (hgm-pduhd2).
+1. The bugs: all three done (hgm-pduhd2, hgm-fntjvx).
 2. Versions: who is who, and what each can do (Versions, below). Middle.
 3. Notifications through Google. Middle.
 4. Codes for errors. Middle.
@@ -26,10 +26,11 @@ Size: small, a place or two; middle, several files on one side or both; large, a
 `subscribeChat` took the number for its own: with the app at 5 and 8 new events it sent 6 to 8, without a word of 1 to 5; at 8, nothing at all. It took an app that slept through a restart without being ended, and a chat that went on meanwhile.
 Now each run's numbers begin at the time of the start (`firstSeq`), so an old one never fits: on the server alone, for all apps.
 
-**2. A chat with many pictures doesn't fit a frame. Tried.** The relay takes 4 MB; the server cuts a chat to 6 MB *before* packing and never below 20 items (`snapshot`, `earlierItems`, `taskConversation`), hoping that packing does the rest. Small pictures in base64 hardly pack:
-a hundred messages with four pictures of 15 KB gave 5.5 MB packed. The relay then ends the computer's whole connection, all devices with it, and again each time the chat is opened. An app that doesn't agree to `deflate` gets there with text alone (4.3 MB). **hgm-fntjvx.** Small, breaks nothing.
+**2. A chat with many pictures didn't fit a frame. Tried; mended Dec 29, hgm-fntjvx.** The relay takes 4 MB; the server cut a chat to 6 MB *before* packing and never below 20 items (`snapshot`, `earlierItems`, `taskConversation`), hoping that packing does the rest. Small pictures in base64 hardly pack:
+a hundred messages with four pictures of 15 KB gave 5.5 MB packed. The relay then ends the computer's whole connection, all devices with it, and again each time the chat is opened. An app that doesn't agree to `deflate` gets there with text alone (4.3 MB).
+Now what goes out is measured, for each device as it takes it (`fitFrame`, `backend/frame.go`; `docs/traffic.md`, The size of a frame).
 
-**3. The inbox's history begins again. Tried.** `inboxPage(before)` with an entry that's no longer kept gives the first page. In the same task.
+**3. The inbox's history began again. Tried; mended with it.** `inboxPage(before)` with an entry that's no longer kept gave the first page. Only the oldest are dropped, so nothing is before it: an empty page now, `more: false`.
 
 ## For a second app
 

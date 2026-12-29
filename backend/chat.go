@@ -872,24 +872,25 @@ func (c *Chat) tallySession() {
 // snapshot is what a phone needs to show the chat: from the last compact on (what Claude works
 // from; the app shows the rest only when asked, and gets it with earlierItems), trimmed to fit a
 // relay frame. "earlier" counts the messages left on the Mac.
-func (c *Chat) snapshot() []byte {
+func (c *Chat) snapshot() []byte { return c.snapshotFor(true) }
+
+// snapshotFor: packs is whether the device takes messages packed.
+func (c *Chat) snapshotFor(packs bool) []byte {
 	all := forApps(c.items)
 	items := withNews(all[snapshotFrom(all):])
 	if items == nil {
 		items = []*Item{} // null isn't a list to the app: an empty chat never loaded there
 	}
-	for {
-		data, _ := json.Marshal(map[string]any{
+	var data []byte
+	fitFrame(items, packs, func(items []*Item) []byte {
+		data, _ = json.Marshal(map[string]any{
 			"t": "snap", "chat": c.meta.ID, "seq": c.seq, "items": items,
 			"state": c.stateCopy(), "meta": c.metaForApp(), "todos": c.todoList(), "done_todos": c.doneList(),
 			"earlier": c.pagedMessages(len(c.pages)) + countMessages(all[:len(all)-len(items)]),
 		})
-		// Compressed it is far smaller, but stay well under the relay's 4 MB per frame anyway.
-		if len(data) < 6<<20 || len(items) <= 20 {
-			return data
-		}
-		items = items[len(items)/3:]
-	}
+		return data
+	})
+	return data
 }
 
 // compactCut is where the last compact or new session is (0 if there's none): Claude knows
@@ -929,7 +930,7 @@ func countMessages(items []*Item) int {
 }
 
 // earlierItems is the chat before an item the phone has, as much as fits a frame.
-func earlierItems(id, before string) (int, any) {
+func earlierItems(id, before string, packs bool) (int, any) {
 	c := getChat(id)
 	if c == nil {
 		return 404, errBody("No such chat")
@@ -964,14 +965,7 @@ func earlierItems(id, before string) (int, any) {
 		}
 		all = append(more, all...)
 	}
-	items := withNews(all)
-	for {
-		data, _ := json.Marshal(items)
-		if len(data) < 6<<20 || len(items) <= 20 {
-			break
-		}
-		items = items[len(items)/3:]
-	}
+	items := fitFrame(withNews(all), packs, itemsJSON)
 	out := make([]*Item, len(items)) // copies: a card is shown as its task is now
 	for i, it := range items {
 		out[i] = c.cardNow(it)

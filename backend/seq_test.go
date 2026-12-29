@@ -9,7 +9,7 @@ import (
 // comesBack is what an app gets that has everything up to `after`: a snapshot or not, and the events' numbers.
 func comesBack(t *testing.T, id string, after int64) (whole bool, seqs []int64) {
 	t.Helper()
-	s, err := subscribeChat(id, after, true, func([]byte) error { return nil })
+	s, err := subscribeChat(id, after, true, true, func([]byte) error { return nil })
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -463,8 +463,11 @@ func inboxPage(before string) any {
 	readInbox()
 	list := inbox.History
 	if before != "" {
-		i := slices.IndexFunc(list, func(e Entry) bool { return e.ID == before })
-		list = list[i+1:]
+		if i := slices.IndexFunc(list, func(e Entry) bool { return e.ID == before }); i >= 0 {
+			list = list[i+1:]
+		} else {
+			list = nil // it was the oldest and is no longer kept (maxHistory): there's nothing before it
+		}
 	}
 	n := min(len(list), inboxAtOnce)
 	return map[string]any{"rows": append([]Entry{}, list[:n]...), "more": len(list) > n}

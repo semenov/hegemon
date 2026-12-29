@@ -172,7 +172,7 @@ func callAPI(req rpcRequest) (status int, body any) {
 	case "POST uploads":
 		return newUpload(req.Body)
 	case "GET chats :id earlier":
-		return earlierItems(id, u.Query().Get("before"))
+		return earlierItems(id, u.Query().Get("before"), req.packs)
 	case "GET chats :id image":
 		return chatImage(id, u.Query().Get("item"), u.Query().Get("n"))
 	case "GET chats :id file":
@@ -233,7 +233,7 @@ func callAPI(req rpcRequest) (status int, body any) {
 	case "GET tasks :id picture":
 		return sendTaskPicture(id, u.Query().Get("src"))
 	case "GET chats :id session":
-		return taskConversation(id, u.Query().Get("todo"), u.Query().Get("before"))
+		return taskConversation(id, u.Query().Get("todo"), u.Query().Get("before"), req.packs)
 	case "GET chats :id taskchanges":
 		return taskChanges(id, u.Query().Get("todo"))
 	case "GET chats :id taskfile":

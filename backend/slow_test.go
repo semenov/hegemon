@@ -52,7 +52,7 @@ func TestSlowUplink(t *testing.T) {
 	pc := m.chans[1]
 	pc.sc, pc.phoneKey = sc, phone.PublicKey().Bytes()
 
-	big := make([]byte, 4<<20)
+	big := make([]byte, frameMost-sealAdds)
 	rand.Read(big)
 	sent := make(chan error, 1)
 	go func() {

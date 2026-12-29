@@ -138,7 +138,7 @@ func TestPages(t *testing.T) {
 	d.mu.Unlock()
 	got, left := snap.Items, snap.Earlier
 	for calls := 0; left > 0; calls++ {
-		status, resp := earlierItems("long-1", got[0].ID)
+		status, resp := earlierItems("long-1", got[0].ID, true)
 		m, _ := resp.(map[string]any)
 		if status != 200 || calls > 20 {
 			t.Fatal(status, resp)
@@ -277,7 +277,7 @@ func TestPagesDamaged(t *testing.T) {
 		t.Fatal("the lost page's place: ", i, len(all))
 	}
 	inList(t, d)
-	if status, resp := earlierItems("long-5", "n-page-2"); status != 200 || len(resp.(map[string]any)["items"].([]*Item)) != c.pages[0].Count {
+	if status, resp := earlierItems("long-5", "n-page-2", true); status != 200 || len(resp.(map[string]any)["items"].([]*Item)) != c.pages[0].Count {
 		t.Fatal("what's before the lost page can't be had", status)
 	}
 	if now, _ := os.ReadFile(path); string(now) != string(bad) {
@@ -376,7 +376,7 @@ func TestRoomLeavesMemory(t *testing.T) {
 	})
 	r.seq = 70
 	here := func() bool { chatsMu.Lock(); defer chatsMu.Unlock(); return rooms["room-1"] != nil }
-	sub, err := subscribeChat("room-1", 0, false, func([]byte) error { return nil })
+	sub, err := subscribeChat("room-1", 0, false, true, func([]byte) error { return nil })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -453,7 +453,7 @@ func TestTodosAfterReturn(t *testing.T) {
 		t.Fatal("the event keeps the lists")
 	}
 	c.mu.Unlock()
-	s, err := subscribeChat("todos-back", firstSeq+1, false, func([]byte) error { return nil })
+	s, err := subscribeChat("todos-back", firstSeq+1, false, true, func([]byte) error { return nil })
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -24,6 +25,7 @@ type subscriber struct {
 	pending []Event
 	first   []byte // sent before anything else (the snapshot or the list)
 	changes bool   // the app takes changes instead of the whole (changes.go)
+	packs   bool   // the device takes messages packed (frame.go)
 	kick    chan struct{}
 	done    chan struct{}
 	once    sync.Once
@@ -118,7 +120,11 @@ func (s *subscriber) run() {
 		if msg == nil {
 			continue
 		}
-		if err := s.send(msg); err != nil {
+		err := s.send(msg)
+		if errors.Is(err, errBigFrame) && s.chat != nil { // much was missed, with pictures: the chat whole is cut to fit
+			err = s.send(s.afresh())
+		}
+		if err != nil {
 			log.Printf("push to phone failed: %v", err)
 			s.stop()
 			return
@@ -153,6 +159,22 @@ func (s *subscriber) chatNews(evs []Event) []byte {
 	return mustJSON(map[string]any{"t": "evs", "chat": s.chatID, "events": out})
 }
 
+// whole is the chat's snapshot for this app. Caller holds the chat's lock.
+func (s *subscriber) whole() []byte {
+	s.todos, s.ended, s.hasTodos = todoRows(s.chat.todoList()), todoRows(s.chat.doneList()), true
+	return s.chat.snapshotFor(s.packs)
+}
+
+// afresh is the chat whole in place of all the events until now.
+func (s *subscriber) afresh() []byte {
+	s.chat.mu.Lock()
+	defer s.chat.mu.Unlock()
+	s.mu.Lock()
+	s.pending = nil
+	s.mu.Unlock()
+	return s.whole()
+}
+
 func (s *subscriber) stop() {
 	s.once.Do(func() {
 		close(s.done)
@@ -171,13 +193,13 @@ func (s *subscriber) stop() {
 
 // subscribeChat sends the events after `after` if they are still in memory, or else a snapshot,
 // and then every new event.
-func subscribeChat(id string, after int64, changes bool, send func([]byte) error) (*subscriber, error) {
+func subscribeChat(id string, after int64, changes, packs bool, send func([]byte) error) (*subscriber, error) {
 	c := getChat(id)
 	if c == nil {
 		return nil, fmt.Errorf("no chat %s", id)
 	}
 	s := newSubscriber(id, send)
-	s.chat, s.changes = c, changes
+	s.chat, s.changes, s.packs = c, changes, packs
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.lastUse = time.Now()
@@ -202,8 +224,7 @@ func subscribeChat(id string, after int64, changes bool, send func([]byte) error
 		}
 		s.poke()
 	default:
-		s.first = c.snapshot()
-		s.todos, s.ended, s.hasTodos = todoRows(c.todoList()), todoRows(c.doneList()), true
+		s.first = s.whole()
 	}
 	c.subs[s] = struct{}{}
 	return s, nil

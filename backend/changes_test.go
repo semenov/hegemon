@@ -181,7 +181,7 @@ func TestOnlyChanges(t *testing.T) {
 			ch bool
 		}{{&a, true}, {&old, false}} {
 			l := subscribeList(x.ch, take(x.a))
-			s, err := subscribeChat("chat2", 0, x.ch, take(x.a))
+			s, err := subscribeChat("chat2", 0, x.ch, true, take(x.a))
 			if err != nil {
 				t.Fatal(err)
 			}

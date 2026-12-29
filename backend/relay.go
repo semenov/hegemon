@@ -59,7 +59,8 @@ type rpcRequest struct {
 	Body   json.RawMessage `json:"body,omitempty"`
 	Key    string          `json:"key,omitempty"`
 
-	from []byte // the device's key
+	from  []byte // the device's key
+	packs bool   // it takes messages packed
 }
 
 type rpcResponse struct {
@@ -227,12 +228,20 @@ func (m *macMux) send(ch uint32, pc *phoneChannel, kind string, plain []byte) er
 	if pc.deflate {
 		plain = packMessage(plain)
 	}
+	if len(plain)+sealAdds > frameMost { // before sealing, which counts the messages: the next one has to open
+		log.Printf("relay: %s of %d bytes is too big, not sent", kind, len(plain))
+		return errBigFrame
+	}
 	sealed := pc.sc.seal(plain)
 	countSent(kind, len(sealed))
 	return m.write(ch, frameData, sealed)
 }
 
 func (m *macMux) write(ch uint32, kind byte, payload []byte) error {
+	if len(payload) > frameMost { // the relay would end the connection, with all the devices on it
+		log.Printf("relay: a frame of %d bytes is too big, not sent", len(payload))
+		return errBigFrame
+	}
 	frame := make([]byte, 5+len(payload))
 	binary.BigEndian.PutUint32(frame, ch)
 	frame[4] = kind
@@ -396,11 +405,16 @@ func (m *macMux) serveRequest(ch uint32, pc *phoneChannel, plain []byte) {
 	reply := func(status int, body any) {
 		b, _ := json.Marshal(body)
 		resp, _ := json.Marshal(rpcResponse{ID: req.ID, Status: status, Body: b})
-		if err := m.send(ch, pc, callKind(req.Method, req.Path), resp); err != nil {
+		err := m.send(ch, pc, callKind(req.Method, req.Path), resp)
+		if errors.Is(err, errBigFrame) { // so that the app doesn't wait for it
+			resp, _ = json.Marshal(rpcResponse{ID: req.ID, Status: 413, Body: mustJSON(errBody("This is too big to send"))})
+			m.send(ch, pc, "other", resp)
+		}
+		if err != nil {
 			log.Printf("reply %s %s: %v", req.Method, req.Path, err)
 		}
 	}
-	req.from = pc.phoneKey
+	req.from, req.packs = pc.phoneKey, pc.deflate
 	serving.RLock() // until it's answered; for good once the server is stopping (update.go)
 	defer serving.RUnlock()
 	noteUser(req)
@@ -427,7 +441,7 @@ func (m *macMux) serveRequest(ch uint32, pc *phoneChannel, plain []byte) {
 		if req.Path == "/chats" {
 			s = subscribeList(args.Changes, func(msg []byte) error { return m.send(ch, pc, "list", msg) })
 		} else if id, ok := strings.CutPrefix(req.Path, "/chats/"); ok {
-			s, err = subscribeChat(id, args.After, args.Changes, func(msg []byte) error { return m.send(ch, pc, pushKind(msg), msg) })
+			s, err = subscribeChat(id, args.After, args.Changes, pc.deflate, func(msg []byte) error { return m.send(ch, pc, pushKind(msg), msg) })
 		} else {
 			err = fmt.Errorf("can't subscribe to %s", req.Path)
 		}

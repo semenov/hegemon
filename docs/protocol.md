@@ -224,7 +224,7 @@ They belong to a project's chat; `:id` is that chat's.
 
 | Request | Body → answer |
 |---|---|
-| `GET /api/inbox?before=<id>` | → `{rows, more}`: what's over, the latest first; what's open is in the list |
+| `GET /api/inbox?before=<id>` | → `{rows, more}`: what's over, the latest first; no rows if that entry isn't kept any more (the last 500 are); what's open is in the list |
 | `GET /api/inbox/entry?id=` | → `{entry, item?, comments?}`: a notification leads there |
 | `POST /api/inbox/read` | `{id}`: a notice was read |
 | `POST /api/uploads` | `{size}` → `{id, url, token}` (Files) |

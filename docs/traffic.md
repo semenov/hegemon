@@ -50,3 +50,10 @@ A phone in a train held up the iPad and the Mac app for up to 30 s a frame: the 
 - **The server** (`backend/relay.go`): the loop that reads the relay never writes by itself (`later`) and doesn't take `pc.mu`, which is held during a write. Keep it so.
 - What the Mac sends still goes through one connection: on a slow network *of the Mac's* the devices share it.
 - Tests: `TestSlowPhone` (fails on the relay before), `TestLastWords`, `TestAllBehind`; `TestSlowUplink`.
+
+## The size of a frame
+
+The relay takes 4 MB a message; a longer one ends the computer's whole connection, all devices with it. So (hgm-fntjvx, Dec 29; `backend/frame.go`):
+
+- What's a part of a chat (the snapshot, `earlier`, a task's `session`) goes through `fitFrame`: cut from its beginning until it's 3.5 MB at most **as it goes to this device**, packed if the device takes that, and 6 MB before packing (but that one not below 20 items). Small pictures in base64 hardly pack, so the size before packing says nothing. It's packed for the measure only when it's over 3.5 MB plain.
+- `macMux.send` doesn't send what's over 4 MB and writes "... is too big, not sent" into the log; it looks before sealing, since sealing counts the messages and the next one wouldn't open. A request is answered 413 instead. Events a device missed that are too big together are replaced by the chat whole (`subscriber.afresh`).

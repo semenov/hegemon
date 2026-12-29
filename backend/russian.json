@@ -441,5 +441,6 @@
  "Hegemon may not make folders in *": "Hegemon не может создавать папки в *",
  "* is at work in that folder: wait for it, or stop it first": "В этой папке сейчас работает чат «*»: дождитесь его или остановите",
  "the server doesn't answer, and it's the one that changes the folder: hegemon restart, then again": "Сервер не отвечает, а папку меняет он. Перезапустите его и попробуйте ещё раз",
- "The settings file can't be read: *": "Файл настроек не читается: *"
+ "The settings file can't be read: *": "Файл настроек не читается: *",
+ "This is too big to send": "Это слишком большое, не отправить"
 }

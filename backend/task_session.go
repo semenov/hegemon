@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/json"
 	"slices"
 	"strings"
 )
@@ -91,7 +90,7 @@ func (c *Chat) sessionItems(ids []string) (out []*Item, active bool) {
 
 // taskConversation: GET /api/chats/:id/session?todo=&before=: the task's part of the chat, as much
 // as fits a frame; before an item the app has, if given.
-func taskConversation(id, todo, before string) (int, any) {
+func taskConversation(id, todo, before string, packs bool) (int, any) {
 	c := getChat(id)
 	if c == nil {
 		return 404, errBody("No such chat")
@@ -110,7 +109,7 @@ func taskConversation(id, todo, before string) (int, any) {
 		r.mu.Lock()
 		defer r.mu.Unlock()
 		items := []Item{} // copies: it goes on changing
-		for _, it := range r.items[max(0, len(r.items)-200):] {
+		for _, it := range fitFrame(r.items[max(0, len(r.items)-200):], packs, itemsJSON) {
 			items = append(items, *it)
 		}
 		return 200, map[string]any{"items": items, "earlier": 0, "sessions": []string{}, "active": false,
@@ -128,14 +127,7 @@ func taskConversation(id, todo, before string) (int, any) {
 		}
 		all = all[:i]
 	}
-	items := all
-	for {
-		data, _ := json.Marshal(items)
-		if len(data) < 6<<20 || len(items) <= 20 {
-			break
-		}
-		items = items[len(items)/3:]
-	}
+	items := fitFrame(all, packs, itemsJSON)
 	if items == nil {
 		items = []*Item{}
 	}

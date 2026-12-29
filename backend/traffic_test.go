@@ -204,11 +204,11 @@ func (c *Chat) playItem(it *Item, end time.Time) {
 func trafficSubs(t *testing.T, chat, room *Chat, count func(string) func([]byte) error) []*subscriber {
 	changes := os.Getenv("TOWER_TRAFFIC_WHOLE") == "" // else as an app from before Dec 24
 	list := subscribeList(changes, count("list:"))
-	a, err := subscribeChat(chat.meta.ID, 0, changes, count("project's chat:"))
+	a, err := subscribeChat(chat.meta.ID, 0, changes, true, count("project's chat:"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := subscribeChat(room.meta.ID, 0, changes, count("task's chat:"))
+	b, err := subscribeChat(room.meta.ID, 0, changes, true, count("task's chat:"))
 	if err != nil {
 		t.Fatal(err)
 	}
