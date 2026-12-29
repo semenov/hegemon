@@ -346,6 +346,10 @@ type messageIn struct {
 
 	secretIDs []string // once kept
 
+	// The first of a project named after it (naming.go): its agent is asked for a better name before it begins; or
+	// that name is waited for, since it's told to another agent at once.
+	unnamed, settled bool
+
 	// A task from the chat's list (todos.go): its files are here already.
 	paths []string
 
@@ -605,7 +609,10 @@ func (c *Chat) send(in messageIn) (status int, resp any) {
 		}()
 	}
 	c.noteComment(itemID, in)
-	if c.compacting != nil || len(c.heldBack) > 0 {
+	if in.unnamed {
+		c.beginNaming(in.Text)
+	}
+	if c.compacting != nil || c.naming != nil || len(c.heldBack) > 0 {
 		c.hold(itemID, in, paths)
 		return 200, map[string]any{"ok": true, "id": itemID}
 	}
@@ -745,7 +752,11 @@ func interrupt(id string) (int, any) {
 	if c.compacting != nil {
 		c.compacting.stopped = true
 	}
-	c.easing = false // it's the user's now
+	c.easing = false     // it's the user's now
+	if c.naming != nil { // the agent hasn't the message yet: it gets it now, and is stopped
+		c.naming.stop()
+		return 200, map[string]bool{"ok": true}
+	}
 	c.stopTurn()
 	return 200, map[string]bool{"ok": true}
 }

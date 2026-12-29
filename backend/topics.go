@@ -1,15 +1,12 @@
 package main
 
 import (
-	"bytes"
 	"cmp"
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -456,19 +453,11 @@ const topicTitlePrompt = `You have no tools. Below is the first message of a con
 
 // askTopicTitle is another one in tests.
 var askTopicTitle = func(text string) (string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, claudeBin(), "-p", "--model", "haiku", "--tools", "",
-		"--no-session-persistence", "--strict-mcp-config", "--setting-sources", "user")
-	cmd.Dir = os.TempDir()
-	cmd.Env = cleanEnv()
-	cmd.Stdin = strings.NewReader(topicTitlePrompt + "\n\n<message>\n" + text + "\n</message>")
-	var out, errb bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &out, &errb
-	if err := cmd.Run(); err != nil {
-		return "", fmt.Errorf("claude -p: %v %s", err, strings.TrimSpace(errb.String()))
+	out, err := askHaiku(topicTitlePrompt, text, time.Minute)
+	if err != nil {
+		return "", err
 	}
-	return goodTopicTitle(out.String())
+	return goodTopicTitle(out)
 }
 
 func goodTopicTitle(s string) (string, error) {

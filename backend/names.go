@@ -9,12 +9,11 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
-	"time"
 )
 
-// New in the app starts a project from its first message, with no name asked: DeepSeek Flash, asked
-// by our server, names its folder in ~/Dev, mac-cpu-usage, photo-renamer (the user asked, Dec 11: short,
-// but saying what it's about). When the model can't be asked it's a made-up name, purple-unicorn.
+// New in the app starts a project from its first message, with no name asked: its folder in ~/Dev gets one from the
+// message's own words at once, and a better one from the chat's agent a moment later, mac-cpu-usage, photo-renamer (naming.go;
+// the user asked, Dec 11: short, but saying what it's about). With no words to take it's a made-up name, purple-unicorn.
 // Until Dec 24 New made a sketch, in ~/Sketches and with rules of its own; the user: "I don't like
 // that sketches and projects behave differently" (sketches.go moved the old ones here).
 
@@ -43,7 +42,24 @@ func startNamed(in messageIn, model, effort string, repos ...string) (int, any) 
 		}
 		return startNew(name, true, in, model, effort)
 	}
-	name := projectName(in.Text)
+	name := wordsName(in.Text)
+	if name != "" {
+		name = freeName(name)
+	} else {
+		name = madeUpName()
+	}
+	switch {
+	case strings.TrimSpace(in.Text) == "" || saysItself(in.Text):
+	case in.settled:
+		if model == "" {
+			model = startNow().Model
+		}
+		if better := askedName(model, in.Text, nil); better != "" {
+			name = freeName(better)
+		}
+	default:
+		in.unnamed = true
+	}
 	if err := newProjectFolder(name); err != nil {
 		return 500, errBody(err.Error())
 	}
@@ -145,57 +161,10 @@ func freeName(base string) string {
 	return name
 }
 
-// askForName is who names a project from the start of its first message. Now it's our server, with its own key for the model
-// (relay/names.go); later perhaps the person's own agent (the user, Dec 24): then only this changes. What it answers is cleaned
-// here, and any error means a made-up name.
-var askForName = relayName
-
-const (
-	// All that is sent of the message, in characters: our server reads it in the clear, the only thing of a chat it does.
-	// It takes no more either.
-	maxNameText = 600
-	nameWait    = 6 * time.Second // usually ~1 s; the person is waiting for the chat to open
-)
-
-func relayName(text string) (string, error) {
-	relayStatus.Lock()
-	connected := relayStatus.connected
-	relayStatus.Unlock()
-	if !connected { // it names only for those connected, and there's no waiting for a network that isn't there
-		return "", errors.New("no connection to Hegemon's server")
-	}
-	var out struct{ Name string }
-	err := askRelayFor(nameWait, "name", map[string]string{"text": text}, &out)
-	return out.Name, err
-}
-
-// projectName names a project from its first message (~1 s), or makes a name up if there's no text or
-// nobody to ask. A taken name gets -2, -3.
-func projectName(text string) string {
-	text = strings.TrimSpace(text)
-	if text == "" {
-		return madeUpName()
-	}
-	if r := []rune(text); len(r) > maxNameText {
-		text = strings.TrimSpace(string(r[:maxNameText]))
-	}
-	answer, err := askForName(text)
-	name := cleanName(answer)
-	if err != nil || name == "" {
-		log.Printf("project name: %v %q", err, answer)
-		return madeUpName()
-	}
-	log.Printf("project name: %s", name)
-	return freeName(name)
-}
-
 // cleanName makes the model's answer a folder name: lowercase letters, digits and single
 // hyphens, at most 40 characters, cut at a hyphen.
 func cleanName(s string) string {
-	s = strings.ToLower(strings.TrimSpace(s))
-	if i := strings.IndexByte(s, '\n'); i >= 0 {
-		s = s[:i]
-	}
+	s, _, _ = strings.Cut(strings.ToLower(strings.TrimSpace(s)), "\n")
 	s = strings.Trim(regexp.MustCompile(`[^a-z0-9]+`).ReplaceAllString(s, "-"), "-")
 	for len(s) > 40 {
 		i := strings.LastIndexByte(s[:40], '-')

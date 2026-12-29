@@ -289,7 +289,7 @@ func (c *Chat) switchEngine(model, effort string, cut *Cut) (gone func()) {
 		ended = append(ended, b.name())
 	}
 	c.keepLeft()
-	c.compacting, c.heldBack, c.heldWords, c.state.Compacting = nil, nil, nil, false // what came meanwhile is in cut
+	c.compacting, c.naming, c.heldBack, c.heldWords, c.state.Compacting = nil, nil, nil, nil, false // what came meanwhile is in cut
 	gone = c.cutOff()
 	engine := engineOf(model)
 	left, back := c.leftOf(engine)

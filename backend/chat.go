@@ -294,7 +294,8 @@ type Chat struct {
 	compactDue time.Time     // an answer ended then: if the chat is long, it's time soon
 	compacting *compaction   // under way
 	easing     bool          // the turn is being broken off by the app, with little left of the limit (spare.go)
-	heldBack   []heldMessage // came meanwhile
+	heldBack   []heldMessage // came meanwhile, or while the project gets its name
+	naming     *naming       // its agent is asked for the project's name (naming.go)
 	heldWords  []string      // and our own, for Codex (cxTell)
 	todos      []Todo
 	doneTodos  []Todo // the latest first

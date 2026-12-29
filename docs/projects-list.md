@@ -6,19 +6,25 @@
   assumptions: a project may have several git repositories, or none.
 - **There are only projects** (the user, Dec 24: "I don't like that sketches and projects behave differently... it's a complication").
   Topics (Dec 26, `docs/topics.md`) aren't projects at all, and aren't in this list.
-  New starts one from its first message, no name asked (`backend/names.go`, `startNamed`): the folder in ~/Dev is named by DeepSeek
-  Flash (~1 s; 1-3 English words, `mac-cpu-usage`; the user asked, Dec 11), a taken name gets -2; with no text, no connection or
-  no answer in 6 s an adjective and an animal, purple-unicorn. **Our server asks the model** (hgm-ea3jg2, below). The first message
+  New starts one from its first message, no name asked (`backend/names.go`, `startNamed`): the folder in ~/Dev gets 1-3 English words,
+  `mac-cpu-usage` (the user asked, Dec 11), from the chat's own agent (`backend/naming.go`, below); a taken name gets -2. The first message
   brings a note (`newProjectNote`): the folder is new and empty, findings go to NOTES.md, ask before killing things on the Mac; that's what
   was worth keeping of `~/Sketches/CLAUDE.md`. In the API it's still `"idea": true` in `POST /api/chats` (older apps and servers).
   Any chat can be renamed from its panel (`POST /api/chats/:id/rename`): its folder and Claude's files (`~/.claude/projects/<real path,
   non-alphanumerics as ->`) move, so the conversation goes on, on every engine (OpenCode since hgm-u5tgxu).
-- The name comes from the relay (the user, Dec 24: "for now let's move this to the server, and then probably redo it with the agent"): friends have no OpenRouter key.
-  `POST /v1/computer/name` (`relay/names.go`), signed as the computer's other requests, only for a computer connected at that moment. The prompt is the relay's, the answer is
-  cut to a folder's name, so it's no way to the model. **It's the one thing of a chat the relay sees in the clear**: at most 600 characters of the first message (2,000 before),
-  not kept, not logged, the name neither; OpenRouter is told `data_collection: deny`. Said on the relay's page, in the README and in the app's email screen: change those with it.
-  Limits: 20 and then one in 3 min for a computer, 40 and one in 2 min for a network, 200 and one in 10 s for all. Who is asked is one variable, `askForName` in `backend/names.go`: that's
-  what the agent will replace. The key: `docs/mine.md`. The relay's `OPENROUTER_URL` is a stand-in's (`tools/openrouter-mock.py`); `NAME_LIVE=1 OPENROUTER_KEY=… go test -run TestNameLive -v` in `relay/` asks the real model.
+- **The name is made on the computer** (hgm-vmvbg2, Dec 29; three reviews of the project named the old way as the one hole in the encryption). From Dec 24 the relay had DeepSeek do it on the user's
+  OpenRouter key ("for now let's move this to the server, and then probably redo it with the agent": friends have no key of their own). Now nothing of a message goes anywhere but to the agent that answers it anyway:
+  - At once: a name of the message's first three words that say something, Russian ones in Latin letters (`wordsName`: `pech-khleb-zakvaske`); none (a picture, Chinese) is purple-unicorn. The chat opens with
+    it, without waiting for anybody. A few English words are a name as they are, and nobody is asked.
+  - Then the chat's agent, on its cheap model, without tools (`askForName`), 6 s at most. Measured Dec 29: Claude 1.8 s, Codex 3, OpenCode 1.4 (4.4 when its server has to start), Antigravity 4.5. Codex takes
+    `codex exec --ephemeral` and not the app-server, whose events all belong to chats; Antigravity's `agy -p` leaves a conversation in its list, there's no way not to.
+  - The first message is held meanwhile (`c.naming`, `hold`, as during a compact), so the folder is still empty and the agent hasn't begun when it's renamed (`takeName`). Not later: it would have paths in
+    files and commands running there. The app shows the chat at work, and its name changes once.
+  - Signed out, a used-up limit, an error, talk instead of a name: the first name stays. Never another agent's: the user didn't choose to show it the message. Stop gives the message to the agent at once and stops it.
+  - A project begun by another agent (`hegemon handoff --new` without a name) waits for its name before it's made (`settled`): that agent is told it.
+  - `NAME_LIVE=claude|codex|opencode|antigravity go test -run TestNameLive -v` asks the real ones for three names.
+  - The relay's `POST /v1/computer/name` (`relay/names.go`) stays for servers up to 0.1.1; its page, the README and, with such a server, the app's email screen say so. When they're gone: remove it, `OPENROUTER_KEY` there
+    and those words. Without it the old servers only make a name up.
 - Sketches, until Dec 24: chats with no project yet, in `~/Sketches/<name>`, where work was done in the chat instead of as tasks
   (`meta.Idea`, `idea/<name>` in folders.json and the tasks). `moveSketches` (`backend/sketches.go`) makes what is left of them projects at each
   start of the server, in `serve` only (`hegemon chats` may run beside the server):

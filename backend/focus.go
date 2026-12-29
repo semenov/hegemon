@@ -386,6 +386,7 @@ func handoffTask(c *Chat, r localRequest) (string, error) {
 		target.mu.Unlock()
 		status, resp = target.send(in)
 	case r.New && r.To == "":
+		in.settled = true
 		status, resp = startNamed(in, "", "")
 	case r.New:
 		if _, err := startingModel(); err != nil { // before anything is made

@@ -17,9 +17,8 @@ from reading the code on Dec 24; the line numbers are of that day (commit 073aa5
 - ~~Devices: the computer signs in by email, the phone is tied to it by a code (hgm-m6v72z; the scenario is below).~~ Built Dec 24, `docs/devices.md`; letters go. "Let's make a simple version for now and improve it later, if we launch for a wide audience."
 - Chats and tasks are not kept on our server ("keeping chats on our server would be quite wrong"): they stay on the person's computer.
   The end-to-end encryption stays.
-- Names of new projects are made by our server for now (done Dec 24, hgm-ea3jg2), "and then probably redo it with the agent" of the person's own.
-  **It's the one thing of a chat our server sees in the clear**: up to 600 characters of a new project's first message. It goes to DeepSeek through OpenRouter, on the user's money, and isn't
-  kept or logged (`docs/projects-list.md`). It belongs in the privacy policy when there is one. Once the agent does it, take the exception out of the relay's page, the README and the app's email screen.
+- ~~Names of new projects are made by our server for now (Dec 24, hgm-ea3jg2), "and then probably redo it with the agent" of the person's own.~~ Redone Dec 29 (hgm-vmvbg2): the chat's
+  own agent names them, on the computer, and our server sees nothing of a chat (`docs/projects-list.md`). Servers up to 0.1.1 still ask it; the relay's page says so until they're gone.
 
 ## The scenario (agreed)
 

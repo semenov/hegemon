@@ -1,7 +1,7 @@
 // tower-relay connects the Tower iPhone app to Macs running `tower serve`, so neither side needs
 // an open port. Everything after the handshake's public keys is end-to-end encrypted between the
 // phone and the Mac; the relay moves frames and holds encrypted files it can't read. One thing it is given
-// to read: the start of a new project's first message, for a name (names.go).
+// to read, only by servers up to 0.1.1: the start of a new project's first message, for a name (names.go).
 //
 //	GET  /v1/mac?id=<mac id>    the Mac: signs a challenge with the key whose hash is its ID, then
 //	                            carries every phone's frames as channel (uint32) ‖ kind ‖ payload,
@@ -12,7 +12,7 @@
 //	GET  /v1/model/<v>/<file>   the speech model for the phone, with a token its Mac signed (models.go)
 //	POST /v1/push               a notification for a phone, encrypted, passed on to Apple (push.go)
 //	POST /v1/computer/<op>      a computer's own requests: signing in by email, its devices, a code (accounts.go)
-//	POST /v1/computer/name      a name for a new project, from the start of its first message (names.go)
+//	POST /v1/computer/name      a name for a new project, from the start of its first message, for servers up to 0.1.1 (names.go)
 //	GET  /v1/code/<room>        which computer shows a code that begins so
 //	POST /v1/signin/<op>        the page behind the letter's link
 //	GET  /healthz, /, /pair, /signin

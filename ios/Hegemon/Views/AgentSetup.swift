@@ -53,6 +53,8 @@ extension Engine {
 extension AppStore {
     /// The computer can install agents and sign in to them.
     var setsUpAgents: Bool { (server?.api ?? 0) >= 5 }
+    /// It names new projects by itself, with the chat's agent (backend/naming.go). One from before sends the first message's start to Hegemon's server.
+    var namesProjects: Bool { (server?.api ?? 0) >= 12 }
     /// Words to a task that waits or is done are a talk with its agent, not an answer at once (backend/task_talk.go).
     var talksOnTasks: Bool { (server?.api ?? 0) >= 6 }
 

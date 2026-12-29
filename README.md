@@ -16,8 +16,8 @@ iPhone (Hegemon) ──wss──▶ hegemon.semenov.ai ◀──wss── Mac (h
 `relay/` is the server between them, deployed with [homebase](https://github.com/semenov/homebase):
 `cd relay && homebase deploy` (settings in `relay/homebase.toml`; `../tools/go.sh test ./...` first). It
 forwards frames it can't read: the Mac signs in with the Ed25519 key its ID is the hash of, and
-the phone and Mac agree on keys the relay never sees. One exception: the start of a new project's first
-message (600 characters) goes to it in the clear, for a model to name the project, and isn't kept (`relay/names.go`). It also keeps, for the record, an email with its computers
+the phone and Mac agree on keys the relay never sees. New projects are named on the computer, by the chat's own agent;
+versions up to 0.1.1 still have the relay do it, and send it the start of the first message (`relay/names.go`). It also keeps, for the record, an email with its computers
 and the names of their devices, and sends the sign-in letters (`docs/devices.md`). Files the phone sends go around the 4 MB
 frames: encrypted on the phone with a key only the Mac gets, uploaded with a token the Mac signed,
 fetched and deleted by the Mac (or gone after an hour). `/pair` turns `hegemon pair`'s link into a

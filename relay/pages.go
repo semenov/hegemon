@@ -43,8 +43,8 @@ time, <code>hegemon uninstall</code> removes it. Updates come by themselves. The
 <p>Open the app and point it at the code, or type its digits.</p>
 <h2>What this server knows</h2>
 <p>Your email, the names of your computers and of the devices tied to them, and when they were last here. Not what you talk
-about: that's encrypted between the phone and the computer. One exception: the start of a new project's first message (up to 600
-characters) comes here to be given a name. It's passed to a model through OpenRouter and isn't kept here. Files are encrypted too, and deleted once the computer has them, or after an hour.
+about: that's encrypted between the phone and the computer. Versions of Hegemon up to 0.1.1 still send
+here the start of a new project's first message (up to 600 characters) for its name: it's passed to a model through OpenRouter and isn't kept here. Newer ones name projects on the computer. Files are encrypted too, and deleted once the computer has them, or after an hour.
 <code>hegemon logout</code> on the computer removes it from here, and your email with the last one.</p>
 </div>
 <div class="ru">
@@ -58,8 +58,8 @@ characters) comes here to be given a name. It's passed to a model through OpenRo
 <p>Откройте приложение и наведите его на код или введите цифры.</p>
 <h2>Что знает этот сервер</h2>
 <p>Вашу почту, имена компьютеров и привязанных к ним устройств и когда они были на связи. О чём вы говорите, он не знает:
-это зашифровано между телефоном и компьютером. Одно исключение: начало первого сообщения нового проекта (до 600 знаков) приходит сюда,
-чтобы придумать проекту имя. Оно передаётся модели через OpenRouter и здесь не хранится. Файлы тоже зашифрованы и удаляются, как только компьютер их забрал, или через час.
+это зашифровано между телефоном и компьютером. Версии Hegemon до 0.1.1 включительно ещё присылают сюда
+начало первого сообщения нового проекта (до 600 знаков), чтобы дать ему имя: оно передаётся модели через OpenRouter и здесь не хранится. Более новые дают имя на самом компьютере. Файлы тоже зашифрованы и удаляются, как только компьютер их забрал, или через час.
 <code>hegemon logout</code> на компьютере убирает его отсюда, а с последним и вашу почту.</p>
 </div>
 </main></body></html>`

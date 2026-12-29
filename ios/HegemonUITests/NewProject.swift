@@ -29,4 +29,32 @@ final class NewProject: XCTestCase {
         sleep(1)
         shot("3-keyboard")
     }
+
+    /// The chat opens at once, and the project's name comes from its agent before that begins (backend/naming.go). On a scratch
+    /// server: a project is made, and its agent answers. TOWER_SAY is the message; the names seen are printed.
+    func testNamed() throws {
+        let env = ProcessInfo.processInfo.environment
+        let say = try XCTUnwrap(env["TOWER_SAY"].map { $0.isEmpty ? nil : $0 } ?? nil, "TOWER_SAY")
+        let app = XCUIApplication()
+        app.launch()
+        func shot(_ n: String) {
+            if let dir = env["TOWER_SHOTS"] {
+                try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir).appendingPathComponent("named-" + n + ".png"))
+            }
+        }
+        let new = app.buttons["list.new"]
+        XCTAssertTrue(new.waitForExistence(timeout: 15))
+        new.tap()
+        let field = app.descendants(matching: .any)["composer.field"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText(say)
+        app.buttons["composer.send"].tap()
+        for i in 1...6 {
+            shot("\(i)")
+            usleep(700_000)
+        }
+        sleep(8)
+        shot("end")
+    }
 }

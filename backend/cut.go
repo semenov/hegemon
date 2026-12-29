@@ -68,8 +68,8 @@ func (c *Chat) underWay() Cut {
 			cut.Queued = append(cut.Queued, id)
 		}
 	}
-	cut.Queued = append(cut.Queued, c.heldIDs()...)                                            // they come after the compact
-	if c.busy() && c.compacting == nil && !c.newsVeiled() && c.state.Activity != "Stopping…" { // else the user has just stopped it
+	cut.Queued = append(cut.Queued, c.heldIDs()...)                                                               // they come after the compact
+	if c.busy() && c.compacting == nil && c.naming == nil && !c.newsVeiled() && c.state.Activity != "Stopping…" { // else the user has just stopped it
 		cut.Turn = len(c.queued) == 0
 		c.whatWasCut(&cut, len(c.items))
 	}

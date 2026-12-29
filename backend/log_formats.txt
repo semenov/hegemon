@@ -37,11 +37,12 @@ chat %s: %d queued message(s) never echoed by Claude; marked sent
 chat %s: %d saves in its tail were cut off or are damaged
 chat %s: %s is in a page already, and stays as it is there
 chat %s: %s renamed to %s
+chat %s: %s stays: %v
 chat %s: %v
 chat %s: a command is stopped, its output had grown to %d MB (%d programs)
 chat %s: a command's output can't be cut: %v
 chat %s: a command's output has grown to %d MB, and what writes it can't be seen: %v
-chat %s: a message held during the compact: %v
+chat %s: a message held back: %v
 chat %s: a new task's place: %v
 chat %s: a picture to send again: %v
 chat %s: a question refused: %v
@@ -213,8 +214,11 @@ project %s moved to the Trash
 project %s renamed to %s
 project %s: its folder was %s, now %s
 project %s: no git: %v
-project name: %s
-project name: %v %q
+project name: %s (%.1f s)
+project name: no answer in %s
+project name: no answer to use: %v
+project name: not asked for: %s
+project name: not asked for: the limit is used up
 projects: new ones go to %s now, not to %s; %d stay where they are
 promote: %v
 ps: %v

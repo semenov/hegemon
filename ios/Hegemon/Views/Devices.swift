@@ -367,8 +367,11 @@ struct AccountForm: View {
     }
 
     private var keeps: some View {
-        Text(tr("Hegemon's server keeps the email, the computer's name, and the names of its devices with when they were here. It can't see the chats, except the start of a new project's first message: that goes to a model for the project's name and isn't kept.",
-                "Сервер Hegemon хранит почту, имя компьютера, имена его устройств и когда они были на связи. Чатов он не видит, кроме начала первого сообщения нового проекта: по нему модель придумывает имя, и оно не хранится."))
+        Text(tr("Hegemon's server keeps the email, the computer's name, and the names of its devices with when they were here. ",
+                "Сервер Hegemon хранит почту, имя компьютера, имена его устройств и когда они были на связи. ")
+             + (store.namesProjects || store.server == nil ? tr("It can't see the chats.", "Чатов он не видит.")
+                : tr("It can't see the chats, except the start of a new project's first message, for its name: this version on the computer still sends it.",
+                     "Чатов он не видит, кроме начала первого сообщения нового проекта, для его имени: эта версия на компьютере его ещё отправляет.")))
             .font(.ui(13)).foregroundStyle(Theme.muted)
             .fixedSize(horizontal: false, vertical: true)
     }

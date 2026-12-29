@@ -17,7 +17,8 @@ import (
 )
 
 // The name of a new project's folder, made from the start of its first message: POST /v1/computer/name {"text"} → {"name"}.
-// The key that pays for it can't be given to every computer. Later the person's own agent is to do this (backend/names.go).
+// Only servers up to 0.1.1 ask: since then the person's own agent does it, on their computer (backend/naming.go), and nothing of a
+// chat comes here. Once nobody has those any more, this goes, with OPENROUTER_KEY; without it they make a name up, purple-unicorn.
 //
 // This is the only thing said in a chat that this server sees in the clear. So: no more of it than a name needs, only while it's
 // being answered, never in a file or in the log, the name neither. OpenRouter is told to use only providers that don't
@@ -26,7 +27,7 @@ import (
 // It's no way to a model: the request is ours, and what comes back is cut to a folder's name.
 
 const (
-	maxNameText = 600 // characters, the same as in backend/names.go
+	maxNameText = 600 // characters, as those servers send
 	maxNameBody = 8 << 10
 	nameModel   = "~deepseek/deepseek-flash-latest"
 	nameTimeout = 5 * time.Second // the computer waits a little longer, then makes a name up

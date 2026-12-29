@@ -227,7 +227,7 @@ func (c *Chat) compactStuck(k *compaction) {
 	})
 }
 
-// hold keeps a message until the compact is over. Caller holds c.mu.
+// hold keeps a message until the compact is over, or the project has its name. Caller holds c.mu.
 func (c *Chat) hold(itemID string, in messageIn, paths []string) {
 	it := &Item{ID: itemID, Kind: "user", Text: in.Text, Secrets: in.secretIDs, From: in.From, Re: in.re, State: "queued"}
 	if strings.HasPrefix(strings.TrimSpace(in.Text), "/compact") { // it's being done
@@ -262,11 +262,16 @@ func (c *Chat) sayHeld() {
 	defer serving.RUnlock()
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	for len(c.heldBack) > 0 && c.compacting == nil && !c.deleted && !c.down {
+	c.sayHeldNow()
+}
+
+// sayHeldNow is sayHeld with c.mu held.
+func (c *Chat) sayHeldNow() {
+	for len(c.heldBack) > 0 && c.compacting == nil && c.naming == nil && !c.deleted && !c.down {
 		h := c.heldBack[0]
 		c.heldBack = c.heldBack[1:]
 		if status, resp := c.dispatch(h.id, h.in, h.paths); status != 200 {
-			log.Printf("chat %s: a message held during the compact: %v", c.meta.ID[:8], resp)
+			log.Printf("chat %s: a message held back: %v", c.meta.ID[:8], resp)
 			if it := c.item(h.id); it != nil && it.State == "queued" {
 				cp := *it
 				cp.State = "failed"

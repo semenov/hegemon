@@ -68,11 +68,6 @@ func (e relayError) Error() string { return e.text }
 
 // askRelay makes one of the computer's own requests, signed with its key.
 func askRelay(op string, body, out any) error {
-	return askRelayFor(pushClient.Timeout, op, body, out)
-}
-
-// askRelayFor gives up after that long.
-func askRelayFor(wait time.Duration, op string, body, out any) error {
 	id, err := loadIdentity()
 	if err != nil {
 		return err
@@ -82,7 +77,7 @@ func askRelayFor(wait time.Duration, op string, body, out any) error {
 		data, _ = json.Marshal(body)
 	}
 	sum := sha256.Sum256(data)
-	ctx, cancel := context.WithTimeout(context.Background(), wait)
+	ctx, cancel := context.WithTimeout(context.Background(), pushClient.Timeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, "POST", relayHTTP()+"/v1/computer/"+op, bytes.NewReader(data))
 	if err != nil {
