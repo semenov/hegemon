@@ -1,0 +1,51 @@
+# A project's files (hgm-kmz9a5, Dec 29)
+
+The user: "Add a way to look at a project's files, that is show the tree, unfold and fold the folders, tap files, open them and see what's in them; and files with code, text files, are to have beautiful highlighting." While it was being made: "If we're in a
+git repository, then show which branch we're on, and show changed, added, deleted files somehow apart. By color or something like that", and "files that are in gitignore show somehow apart too, so that it's clear they're in GitIgnore."
+Only looking: editing wasn't asked for, and there's none.
+
+## What was decided
+
+- **The way in** is the capsule "Files" over the chat's box, at its left end (Tasks and Questions are at the right); with no room for the word, its icon. For a project without a chat, a row in the project's panel. A page (`TaskOver.files`), as the tasks'.
+  Topics and the chat over all the projects have none. With a server below API 11 it isn't there, and nobody is asked to update.
+- **The project's own folder**, never the copies of its tasks.
+- **Git's colors**: yellow M changed, green A new (added or not known to git yet, both), red crossed out D deleted, pink ! a conflict; always with the letter, so not by the color alone. These are the colors everybody knows from git: the rule that
+  yellow, green and red are only for the context's levels and errors has its exception here, `FileState.color`, and nowhere else. A folder has a yellow dot and how many changed files are in it. Deleted ones stand in the tree where they were, and open as the last commit has them.
+- **Left out of git**: grey, with the mark "gitignore" where it begins; what's inside such a folder is grey without the mark. So a new file (green, A) and a left out one can't be mixed up. Without git `node_modules` and the like are grey by their names. `.git` and `.DS_Store` aren't shown.
+- The branch is at the top (on none, the commit's number), with "Changed N", which opens only those. Around repositories (`docs/workshop.md`) each in `repos/` has its branch at its row and its own part of the list.
+- **Long lines wrap**, the rest under the line's beginning and two letters further, the number only at the first row. No setting and no sideways scroll: on a phone one reads down.
+- Beside the numbers a bar where lines aren't as in the last commit (green new, yellow changed, a red dash where some were taken out). The old lines themselves aren't shown.
+- **Files with keys** (by name, `holdsKeys`: `.env`, `*.pem`, `id_rsa`, `secrets.yaml`...) are in the tree with a key, and are shown only by a button of their own; the server doesn't send them otherwise. `.env.example` is an ordinary one.
+- Markdown looks as an answer does, `</>` shows it as it's written; links to other files of the project open here. A picture; a PDF; the rest says what it is, and opens by Quick Look.
+- What's open in the tree is kept on the device, for each computer's project (`files.open.<computer>.<project>`).
+
+## The server (`backend/project_files.go`, `project_changes.go`; API 11)
+
+| | |
+|---|---|
+| `GET /api/projects/:name/files?path=&path=...&rev=` | the folders open in the app, all at once; `same` if nothing changed since `rev` |
+| `.../changes?rev=` | the branch and the changed files of each repository; `wait`: git isn't done yet |
+| `.../file?path=&since=` | `text` (256 KB at a time: `next`, then `&from=&rev=`), `picture`, `pdf`, `binary`, `secret` (`&open=1`), `&was=1`: from the last commit |
+| `.../find?q=` | names with all the words, what git leaves out not among them |
+| `.../raw?path=` | the file itself through the relay's store, as links' files go |
+
+- **Nothing outside the project's folder**: `follow` goes through a path link by link and refuses one that leads out before anything there is touched (a link into Documents would bring macOS's question), then `os.Root` opens it. Links inside are followed.
+  `TestFilesStayInside` has the ways to get out; add to it. A pipe isn't waited for (`O_NONBLOCK`). A folder of a guarded place goes through `look`, as everywhere.
+- **Git must not get in the agents' way**: `asksGit` has `GIT_OPTIONAL_LOCKS=0`, so `status` doesn't write the index, and no fsmonitor. The changes are asked for apart from the tree, which doesn't wait for them; a repository is asked again after 2 s, or ten times
+  what it took if that's more, so a big one doesn't keep the computer busy.
+- `GIT_LITERAL_PATHSPECS` breaks `git check-ignore`: it then says nothing is ignored, without an error in sight. Names go to it with `./` before them.
+
+## The app (`Model/ProjectFiles.swift`, `Views/FilesPage.swift`, `FilePage.swift`, `CodePage.swift`)
+
+- **While a page is open it asks every 3 to 4 s whether anything changed** (agents write meanwhile): some 200 bytes each when nothing did. A changed file is shown anew at the same line, "The file has changed"; not while something is selected in it, then after.
+- **The text is one `UITextView`** (TextKit 2, laid out only where it's seen), so a selection goes over any lines. The numbers are drawn by each line's own `NSTextLayoutFragment`, in the paragraph's indent. Never look at its `layoutManager`: that turns it into the old kind.
+  Colors are made off the main thread; over 2 million letters there are none.
+- **A line over 2000 letters** (minified code) is cut into pieces for the view: TextKit laid one of 262,000 letters out for ever and the app hung. The line ends put in carry `pieceEnd`, have no number, and copying takes them out again (`CodeTextView.copy`).
+- VoiceOver's value of the text is the plain string (`accessibilityAttributedValue`): UIKit's own walks through every color, minutes for a big file.
+- Measured in the simulator, Dec 29: 6000 lines (166 KB) colored in 60 to 90 ms, shown in 5 ms; scrolling 17 ms a frame, none longer. One line of 262,000 letters: 183 ms and 31 ms.
+- `Syntax.swift` is the chat's too. For whole files it learned: Markdown, scripts and styles in HTML, the shell's `<<EOF`, strings in Swift's `\(…)`, and that a stray quote doesn't color the rest of the file.
+
+## Trying it
+
+`python3 tools/stage-files.py $S`, the server on it (`docs/testing.md`), the UI test `ProjectFiles` (`testTree`, `testChanges`, `testOthers`, `testAround`, `testBig`; its variables are at its top). On the Mac, where tests can't click: `-demoFiles <project>`, with
+`-demoOpenFile <path>` a file at once, `*` the changes.

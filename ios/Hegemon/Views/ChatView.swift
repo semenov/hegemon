@@ -136,11 +136,15 @@ struct ChatView: View {
     /// A topic has no tasks, only questions.
     private var tasksLine: TasksLine? {
         let waiting = chat.loaded ? store.waiting(in: chat.meta.isPlanning ? nil : chat.id) : []
-        return TasksLine(todos: chat.meta.isTopic ? nil : chat.countedTodos, questions: waiting.count) {
+        var line = TasksLine(todos: chat.meta.isTopic ? nil : chat.countedTodos, questions: waiting.count) {
             hideKeyboard()
             // The only one itself; of several, which.
             if waiting.count == 1 { tasks = TaskOver(store, waiting[0]) } else { tasks = TaskOver(chat: chat); tasks?.questions = true }
         } open: { hideKeyboard(); tasks = TaskOver(chat: chat) }
+        if store.showsFiles, !chat.meta.isTopic, !chat.meta.isPlanning, !chat.meta.project.isEmpty {
+            line.files = { hideKeyboard(); tasks = TaskOver(store, files: chat.meta.project) }
+        }
+        return line
     }
 
     var body: some View {

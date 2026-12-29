@@ -182,7 +182,7 @@ func holdsKeys(path string) bool {
 	if base != ext {
 		base = strings.TrimSuffix(name, ext)
 	}
-	data := map[string]bool{".json": true, ".yaml": true, ".yml": true, ".toml": true, ".ini": true, ".txt": true, ".properties": true, ".plist": true}[ext]
+	data := map[string]bool{".json": true, ".yaml": true, ".yml": true, ".toml": true, ".ini": true, ".txt": true, ".properties": true}[ext]
 	return secretNames[name] || strings.HasPrefix(name, ".env.") || slices.ContainsFunc(secretEnds, func(e string) bool { return strings.HasSuffix(name, e) }) ||
 		strings.HasSuffix(name, ".tfstate.backup") ||
 		data && (secretNames[base] || base == "secret" || strings.HasPrefix(base, "service-account") || strings.HasPrefix(base, "service_account") || strings.HasPrefix(base, "client_secret"))

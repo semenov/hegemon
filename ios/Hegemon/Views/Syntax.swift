@@ -5,7 +5,7 @@ import SwiftUI
 /// markup; lines in diffs). No grammar: it reads well, not perfectly. Unknown languages stay
 /// plain, since logs and output shouldn't be colored at random.
 enum Syntax {
-    enum Kind { case plain, keyword, type, function, string, number, comment, attribute, property, variable, added, removed, hunk }
+    enum Kind: CaseIterable { case plain, keyword, type, function, string, number, comment, attribute, property, variable, added, removed, hunk }
 
     static func color(_ k: Kind) -> Color {
         switch k {
@@ -26,7 +26,7 @@ enum Syntax {
     }
 
     struct Lang {
-        enum Family { case code, shell, json, yaml, markup, css, sql, diff }
+        enum Family { case code, shell, json, yaml, markup, css, sql, diff, markdown }
         var family: Family = .code
         var keywords: Set<String> = []
         var constants: Set<String> = ["true", "false", "null", "nil"]
@@ -38,6 +38,8 @@ enum Syntax {
         var triple = false
         var capitalTypes = true
         var caseInsensitive = false
+        /// Swift's "\(…)", which may have strings of its own in it.
+        var interpolates = false
     }
 
     // MARK: Languages
@@ -49,7 +51,7 @@ enum Syntax {
         switch n {
         case "swift":
             return Lang(keywords: ["import", "let", "var", "func", "struct", "class", "enum", "protocol", "extension", "actor", "init", "deinit", "self", "Self", "super", "if", "else", "guard", "switch", "case", "default", "for", "in", "while", "repeat", "return", "break", "continue", "fallthrough", "throw", "throws", "rethrows", "try", "catch", "do", "defer", "async", "await", "where", "is", "as", "some", "any", "private", "fileprivate", "internal", "public", "open", "static", "final", "lazy", "weak", "unowned", "mutating", "nonmutating", "override", "convenience", "required", "inout", "typealias", "associatedtype", "subscript", "get", "set", "willSet", "didSet", "nonisolated", "isolated", "sending", "consuming", "borrowing", "macro", "indirect", "operator", "precedencegroup"],
-                        quotes: ["\""], multiline: ["\""], triple: true)
+                        quotes: ["\""], multiline: ["\""], triple: true, interpolates: true)
         case "go", "golang":
             return Lang(keywords: ["package", "import", "func", "var", "const", "type", "struct", "interface", "map", "chan", "go", "defer", "if", "else", "for", "range", "switch", "case", "default", "select", "return", "break", "continue", "fallthrough", "goto", "string", "int", "int8", "int16", "int32", "int64", "uint", "uint8", "uint16", "uint32", "uint64", "uintptr", "byte", "rune", "float32", "float64", "complex64", "complex128", "bool", "error", "any", "make", "new", "len", "cap", "append", "copy", "delete", "panic", "recover", "close"],
                         constants: ["true", "false", "nil", "iota"], quotes: ["\"", "'", "`"], multiline: ["`"])
@@ -99,6 +101,28 @@ enum Syntax {
         case "sql", "postgres", "postgresql", "mysql", "sqlite", "psql":
             return Lang(family: .sql, keywords: ["select", "from", "where", "and", "or", "not", "in", "is", "null", "as", "join", "left", "right", "inner", "outer", "full", "cross", "on", "group", "by", "order", "having", "limit", "offset", "insert", "into", "values", "update", "set", "delete", "create", "table", "index", "view", "drop", "alter", "add", "column", "primary", "key", "foreign", "references", "unique", "default", "constraint", "distinct", "union", "all", "case", "when", "then", "else", "end", "exists", "between", "like", "ilike", "asc", "desc", "returning", "with", "begin", "commit", "rollback", "transaction", "integer", "int", "bigint", "text", "varchar", "boolean", "timestamp", "timestamptz", "date", "serial", "real", "blob", "count", "sum", "avg", "min", "max", "coalesce", "if", "replace", "pragma"],
                         constants: ["true", "false"], lineComments: ["--"], capitalTypes: false, caseInsensitive: true)
+        case "markdown", "md", "mdx", "mdown", "mkd":
+            return Lang(family: .markdown)
+        case "graphql", "gql":
+            return Lang(keywords: ["type", "query", "mutation", "subscription", "fragment", "on", "input", "enum", "interface", "union", "scalar", "schema", "directive", "extend", "implements"], lineComments: ["#"], block: nil, quotes: ["\""], multiline: ["\""], triple: true)
+        case "proto", "protobuf":
+            return Lang(keywords: ["syntax", "package", "import", "option", "message", "enum", "service", "rpc", "returns", "repeated", "optional", "required", "oneof", "map", "reserved", "stream", "string", "bytes", "bool", "int32", "int64", "uint32", "uint64", "sint32", "sint64", "fixed32", "fixed64", "float", "double"])
+        case "hcl", "tf", "terraform":
+            return Lang(keywords: ["resource", "data", "variable", "output", "module", "provider", "terraform", "locals", "for", "in", "if", "for_each", "count", "dynamic"], lineComments: ["#", "//"], quotes: ["\""])
+        case "elixir", "ex", "exs":
+            return Lang(keywords: ["def", "defp", "defmodule", "defmacro", "defstruct", "do", "end", "if", "else", "unless", "case", "cond", "with", "fn", "when", "use", "import", "alias", "require", "raise", "rescue", "try", "after", "for", "in", "and", "or", "not"], constants: ["true", "false", "nil"], lineComments: ["#"], block: nil, quotes: ["\"", "'"], multiline: ["\""], triple: true)
+        case "haskell", "hs":
+            return Lang(keywords: ["module", "where", "import", "qualified", "as", "hiding", "data", "newtype", "type", "class", "instance", "deriving", "let", "in", "case", "of", "if", "then", "else", "do", "forall"], constants: ["True", "False"], lineComments: ["--"], block: ("{-", "-}"), quotes: ["\""])
+        case "zig":
+            return Lang(keywords: ["const", "var", "fn", "pub", "struct", "enum", "union", "error", "if", "else", "while", "for", "switch", "return", "break", "continue", "defer", "errdefer", "try", "catch", "orelse", "comptime", "inline", "extern", "export", "test", "unreachable", "usize", "isize", "void", "bool", "u8", "u16", "u32", "u64", "i32", "i64", "f32", "f64"], constants: ["true", "false", "null", "undefined"], block: nil)
+        case "r", "julia", "jl":
+            return Lang(keywords: ["function", "if", "else", "elseif", "for", "while", "repeat", "in", "next", "break", "return", "library", "require", "end", "begin", "let", "struct", "mutable", "module", "using", "import", "const", "do"], constants: ["TRUE", "FALSE", "NULL", "NA", "true", "false", "nothing"], lineComments: ["#"], block: nil)
+        case "perl", "pl", "pm":
+            return Lang(keywords: ["my", "our", "local", "sub", "use", "no", "package", "if", "elsif", "else", "unless", "while", "until", "for", "foreach", "return", "last", "next", "die", "print", "require", "qw"], constants: [], lineComments: ["#"], block: nil)
+        case "powershell", "ps1", "psm1":
+            return Lang(keywords: ["function", "param", "if", "else", "elseif", "foreach", "for", "while", "switch", "return", "try", "catch", "finally", "throw", "begin", "process", "end", "in"], constants: [], lineComments: ["#"], block: ("<#", "#>"), caseInsensitive: true)
+        case "nix":
+            return Lang(keywords: ["let", "in", "with", "inherit", "rec", "if", "then", "else", "assert", "import"], lineComments: ["#"], quotes: ["\""], multiline: ["\""])
         case "diff", "patch", "udiff":
             return Lang(family: .diff)
         default:
@@ -112,14 +136,28 @@ enum Syntax {
         switch name {
         case "dockerfile", "containerfile": return lang("dockerfile")
         case "makefile", "gnumakefile": return lang("makefile")
-        case ".zshrc", ".bashrc", ".profile", ".zprofile", ".bash_profile": return lang("bash")
-        case ".env": return lang("env")
-        case "package.json", "tsconfig.json": return lang("json")
+        case ".zshrc", ".bashrc", ".profile", ".zprofile", ".bash_profile", ".envrc", "go.mod", "procfile", "justfile": return lang("bash")
+        case "gemfile", "podfile", "rakefile", "fastfile", "brewfile": return lang("ruby")
+        case "package.resolved", ".prettierrc", ".babelrc", ".eslintrc", ".swiftformat": return lang("json")
+        case ".gitignore", ".gitattributes", ".dockerignore", ".npmignore", ".editorconfig", ".gitmodules", "codeowners", "cargo.lock", "poetry.lock", "uv.lock": return lang("ini")
         default: break
         }
+        if name == ".env" || name.hasPrefix(".env.") { return lang("env") }
+        if name.hasPrefix("dockerfile.") { return lang("dockerfile") }
         let ext = (name as NSString).pathExtension
-        guard !ext.isEmpty else { return nil }
-        return lang(ext == "md" ? "" : ext)
+        switch ext {
+        case "": return nil
+        case "jsonl", "ndjson", "webmanifest", "ipynb", "code-workspace", "xcstrings", "map": return lang("json")
+        case "entitlements", "storyboard", "xib", "htm", "xsd", "xsl", "csproj", "props", "rss", "xcscheme", "xcworkspacedata", "erb", "ejs", "hbs", "astro": return lang("html")
+        case "xcconfig", "cfg", "service", "timer", "socket", "desktop", "mod": return lang("ini")
+        case "mts", "cts": return lang("ts")
+        case "pyi", "pyw": return lang("python")
+        case "gradle", "groovy": return lang("kotlin")
+        case "hh", "hxx", "ino", "metal", "glsl", "wgsl", "cu": return lang("cpp")
+        case "bats", "command", "tool": return lang("bash")
+        case "tfvars": return lang("hcl")
+        default: return lang(ext)
+        }
     }
 
     // MARK: Highlighting
@@ -153,13 +191,9 @@ enum Syntax {
         return a
     }
 
-    private static var uiColors: [Kind: UIColor] = [:]
-    private static func uiColor(_ k: Kind) -> UIColor {
-        if let c = uiColors[k] { return c }
-        let c = UIColor(color(k))
-        uiColors[k] = c
-        return c
-    }
+    /// Made once, whole: a file is colored off the main thread.
+    private static let uiColors: [Kind: UIColor] = Dictionary(uniqueKeysWithValues: Kind.allCases.map { ($0, UIColor(color($0))) })
+    static func uiColor(_ k: Kind) -> UIColor { uiColors[k] ?? .white }
 
     static func spans(_ code: String, _ lang: Lang) -> [Span] {
         let u = Array(code.utf16)
@@ -186,8 +220,81 @@ enum Syntax {
             }
             return out
         }
+        if lang.family == .markdown {
+            markdown(u, emit)
+            return out
+        }
+        // Scripts and styles in a page are in languages of their own.
+        if lang.family == .markup, let re = embedded {
+            let text = code as NSString
+            var from = 0
+            func piece(_ r: NSRange, _ l: Lang) {
+                guard r.length > 0 else { return }
+                Tokenizer(u: Array(u[r.location..<NSMaxRange(r)]), lang: l).run { a, b, k in emit(a + r.location, b + r.location, k) }
+            }
+            for m in re.matches(in: code, range: NSRange(location: 0, length: text.length)) {
+                let tag = text.substring(with: m.range(at: 1)).lowercased(), more = text.substring(with: m.range(at: 2)).lowercased()
+                let l = tag == "style" ? Syntax.lang("css") : more.contains("json") ? Syntax.lang("json") : more.contains("text/") && !more.contains("javascript") ? nil : Syntax.lang("ts")
+                guard let l else { continue }
+                piece(NSRange(location: from, length: m.range(at: 3).location - from), lang)
+                piece(m.range(at: 3), l)
+                from = NSMaxRange(m.range(at: 3))
+            }
+            piece(NSRange(location: from, length: text.length - from), lang)
+            return out
+        }
         Tokenizer(u: u, lang: lang).run(emit)
         return out
+    }
+
+    private static let embedded = try? NSRegularExpression(pattern: "<(script|style)\\b([^>]*)>(.*?)</\\1\\s*>", options: [.caseInsensitive, .dotMatchesLineSeparators])
+
+    /// Markdown as it's written: headings, lists' marks, quotes, code and links in color.
+    private static func markdown(_ u: [UInt16], _ emit: (Int, Int, Kind) -> Void) {
+        let hash = ch("#"), tick = ch("`"), tilde = ch("~"), star = ch("*"), minus = ch("-"), plus = ch("+"), gt = ch(">"), dot = ch("."), bar = ch("|"),
+            open = ch("["), close = ch("]"), paren = ch("("), end = ch(")")
+        var fence: UInt16?
+        var a = 0
+        while a < u.count {
+            var b = a
+            while b < u.count, u[b] != nl { b += 1 }
+            var i = a
+            while i < b, u[i] == sp || u[i] == tab { i += 1 }
+            let first = i < b ? u[i] : nl
+            let isFence = (first == tick || first == tilde) && i + 2 < b && u[i + 1] == first && u[i + 2] == first
+            defer { a = b + 1 }
+            if isFence, fence == nil || fence == first {
+                fence = fence == nil ? first : nil
+                emit(a, b, .comment)
+                continue
+            }
+            if fence != nil { emit(a, b, .string); continue }
+            if first == hash { emit(a, b, .keyword); continue }
+            if first == gt { emit(i, i + 1, .hunk); i += 1 }
+            else if first == star || first == minus || first == plus, i + 1 < b, u[i + 1] == sp { emit(i, i + 1, .string); i += 1 }
+            else if first >= 48, first <= 57 {
+                var j = i
+                while j < b, u[j] >= 48, u[j] <= 57 { j += 1 }
+                if j + 1 < b, u[j] == dot, u[j + 1] == sp { emit(i, j + 1, .string); i = j + 1 }
+            }
+            while i < b {
+                let c = u[i]
+                if c == tick, let j = u[(i + 1)..<b].firstIndex(of: tick) { emit(i, j + 1, .type); i = j + 1; continue }
+                if c == open, let j = u[i..<b].firstIndex(of: close), j + 1 < b, u[j + 1] == paren, let k = u[j..<b].firstIndex(of: end) {
+                    emit(i, j + 1, .property)
+                    emit(j + 1, k + 1, .comment)
+                    i = k + 1
+                    continue
+                }
+                if c == star, i + 1 < b, u[i + 1] == star {
+                    var j = i + 2
+                    while j + 1 < b, !(u[j] == star && u[j + 1] == star) { j += 1 }
+                    if j + 1 < b { emit(i, j + 2, .function); i = j + 2; continue }
+                }
+                emit(i, i + 1, c == bar ? .comment : .plain)
+                i += 1
+            }
+        }
     }
 
     // UTF-16 units the tokenizer looks at.
@@ -258,12 +365,19 @@ enum Syntax {
             var i = 0
             var commandNext = true, inTag = false, lineStart = true
             var prev: UInt16 = nl
+            var ends: [[UInt16]] = [] // the shell's texts (<<EOF) that begin at the next line
 
             while i < n {
                 let c = u[i]
                 if c == nl {
                     emit(i, i + 1, .plain)
                     i += 1
+                    for word in ends {
+                        let stop = heredocEnd(i, word)
+                        emit(i, stop, .string)
+                        i = stop
+                    }
+                    ends = []
                     commandNext = true
                     lineStart = true
                     prev = c
@@ -291,14 +405,21 @@ enum Syntax {
                     i = stop
                     continue
                 }
-                // Strings
-                if quotes.contains(c) {
+                if fam == .shell, c == lt, i + 1 < n, u[i + 1] == lt, let word = heredoc(i + 2) { ends.append(word) }
+                // [a section] of TOML or an .ini
+                if fam == .yaml, lineStart, prev == nl, c == ch("["), u[..<lineEnd(i)].last == ch("]") {
+                    let stop = lineEnd(i)
+                    emit(i, stop, .type)
+                    i = stop
+                    continue
+                }
+                // Strings. An apostrophe in a page's words or in YAML's bare ones begins none.
+                if quotes.contains(c), fam != .markup || inTag, fam != .yaml || !(Self.isLetter(prev) || Self.isDigit(prev)) {
                     let stop = stringEnd(i, quote: c)
                     if fam == .shell, c == dq {
                         shellString(i, stop, emit)
                     } else {
-                        let k: Kind = fam == .json && nextNonSpace(stop) == colon ? .property
-                            : fam == .markup && !inTag ? .plain : .string
+                        let k: Kind = fam == .json && nextNonSpace(stop) == colon ? .property : .string
                         emit(i, stop, k)
                     }
                     i = stop
@@ -326,7 +447,7 @@ enum Syntax {
                 // Numbers
                 let startsNumber = Self.isDigit(c) || (c == dot && i + 1 < n && Self.isDigit(u[i + 1]))
                     || (fam == .css && c == hash && i + 1 < n && Self.isHex(u[i + 1]))
-                if startsNumber, !(Self.isLetter(prev) || Self.isDigit(prev) || (fam == .shell && prev == minus)) {
+                if startsNumber, fam != .markup || inTag, !(Self.isLetter(prev) || Self.isDigit(prev) || (fam == .shell && prev == minus)) {
                     var j = i + 1
                     while j < n, Self.isLetter(u[j]) && u[j] < 128 || Self.isDigit(u[j]) || u[j] == dot || u[j] == pct { j += 1 }
                     emit(i, j, .number)
@@ -422,7 +543,7 @@ enum Syntax {
                 if keywords.contains(l) { return .keyword }
                 if constants.contains(l) { return .number }
                 return next == lparen ? .function : .plain
-            case .code, .diff:
+            case .code, .diff, .markdown:
                 if keywords.contains(w) { return .keyword }
                 if constants.contains(w) { return .number }
                 if prev == ch("@") || prev == ch("#") { return .attribute }
@@ -440,17 +561,55 @@ enum Syntax {
             if lang.triple, i + 2 < n, u[i + 1] == quote, u[i + 2] == quote {
                 return find([quote, quote, quote], from: i + 3).map { $0 + 3 } ?? n
             }
-            let multi = multiline.contains(quote) || lang.family == .shell
+            // Where three quotes are for many lines, one is for a line: a stray one mustn't color the rest of the file.
+            let multi = !lang.triple && multiline.contains(quote) || lang.family == .shell
             let raw = lang.family == .shell && quote == ch("'")
             var j = i + 1
             while j < n {
                 let d = u[j]
+                if d == backslash, lang.interpolates, j + 1 < n, u[j + 1] == ch("(") { j = pastParens(j + 1); continue }
                 if d == backslash, !raw { j += 2; continue }
                 if d == quote { return j + 1 }
                 if d == nl, !multi { return j }
                 j += 1
             }
             return n
+        }
+
+        /// Past the bracket that closes the one at i, on the same line; strings in there are skipped.
+        private func pastParens(_ i: Int) -> Int {
+            var j = i, deep = 0
+            while j < u.count, u[j] != nl {
+                if u[j] == ch("(") { deep += 1 }
+                if u[j] == ch(")") { deep -= 1; if deep == 0 { return j + 1 } }
+                if u[j] == ch("\""), j > i { j = stringEnd(j, quote: u[j]); continue }
+                j += 1
+            }
+            return j
+        }
+
+        /// The word after << that ends the text, nil for <<< and the like.
+        private func heredoc(_ from: Int) -> [UInt16]? {
+            var i = from
+            if i < u.count, u[i] == ch("-") || u[i] == ch("~") { i += 1 }
+            while i < u.count, u[i] == sp { i += 1 }
+            if i < u.count, u[i] == ch("'") || u[i] == ch("\"") || u[i] == ch("\\") { i += 1 }
+            var j = i
+            while j < u.count, Self.isLetter(u[j]) || Self.isDigit(u[j]) { j += 1 }
+            return j > i && Self.isLetter(u[i]) ? Array(u[i..<j]) : nil
+        }
+
+        /// The end of the line that's that word alone.
+        private func heredocEnd(_ from: Int, _ word: [UInt16]) -> Int {
+            var a = from
+            while a < u.count {
+                let b = lineEnd(a)
+                var i = a
+                while i < b, u[i] == tab || u[i] == sp { i += 1 }
+                if at(word, i), i + word.count == b { return b }
+                a = b + 1
+            }
+            return u.count
         }
 
         private func variableEnd(_ i: Int) -> Int {
@@ -541,7 +700,7 @@ struct CodeText: UIViewRepresentable {
 
     /// Adds what has come to the end. The languages whose lines say little without those above are colored whole each time.
     func write(_ v: UITextView, _ c: Cache) -> Bool {
-        guard lang.map({ ![.markup, .css].contains($0.family) }) ?? true, let m = v.textLayoutManager else { return false }
+        guard lang.map({ ![.markup, .css, .markdown].contains($0.family) }) ?? true, let m = v.textLayoutManager else { return false }
         let new = code as NSString
         // Only what was added to: the lines done are the same.
         if c.done > 0, !new.hasPrefix((c.code as NSString).substring(to: c.done)) || v.textStorage.length < c.done { (c.done, c.code) = (0, "") }

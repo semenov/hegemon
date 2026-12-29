@@ -10,13 +10,27 @@ struct TasksLine: View {
     /// How many of this project's questions wait, and the way to them (the user, Dec 27: "a little button «questions»").
     var questions = 0
     var ask: () -> Void = {}
+    /// To the project's files; nil: there are none to show (a topic, an older server).
+    var files: (() -> Void)?
     let open: () -> Void
 
     private func words(_ t: [Todo]) -> String { t.isEmpty ? tr("Tasks", "Задачи") : tr(t.count == 1 ? "1 task" : "\(t.count) tasks", many(t.count, "задача", "задачи", "задач")) }
 
     var body: some View {
-        if todos != nil || questions > 0 {
+        if todos != nil || questions > 0 || files != nil {
             HStack(spacing: 8) {
+                // At the box's other end: it isn't about work. On a phone with questions waiting there's room for its icon only.
+                if let files {
+                    Button { Haptics.tap(); files() } label: {
+                        ViewThatFits(in: .horizontal) {
+                            pill { folder; Text(tr("Files", "Файлы")).foregroundStyle(Theme.text.opacity(0.9)) }
+                            pill { folder }
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(tr("The project's files", "Файлы проекта"))
+                    .accessibilityIdentifier("files.open")
+                }
                 Spacer(minLength: 0)
                 if questions > 0 {
                     Button { Haptics.tap(); ask() } label: {
@@ -30,6 +44,7 @@ struct TasksLine: View {
                     .transition(.opacity)
                     .accessibilityLabel(tr("Questions: \(questions)", "Вопросы: \(questions)"))
                     .accessibilityIdentifier("questions.open")
+                    .layoutPriority(1)
                 }
                 if let todos { // without open ones it stays, as the way to the list and the finished ones
                     Button { Haptics.tap(); open() } label: {
@@ -41,6 +56,7 @@ struct TasksLine: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel(words(todos))
                     .accessibilityIdentifier("tasks.open")
+                    .layoutPriority(1)
                 }
             }
             .padding(.bottom, 8)
@@ -49,6 +65,8 @@ struct TasksLine: View {
             .geometryGroup()
         }
     }
+
+    private var folder: some View { Image(systemName: "folder").foregroundStyle(Theme.violet) }
 
     /// Mint while one is being done.
     @ViewBuilder private func icon(_ t: [Todo]) -> some View {

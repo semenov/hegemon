@@ -597,6 +597,33 @@ final class AppStore {
         return try? JSONDecoder().decode(FolderInfo.self, from: data)
     }
 
+    /// A file the server has put in the relay's store, encrypted: fetched, saved in a temporary folder of its own and deleted there.
+    func passedFile(_ path: String) async throws -> URL {
+        let d = try await call("GET", path, timeout: 300)
+        guard let ref = try JSONSerialization.jsonObject(with: d) as? [String: Any],
+              let url = (ref["url"] as? String).flatMap(URL.init(string:)),
+              let token = ref["token"] as? String,
+              let key = (ref["key"] as? String).flatMap({ Data(base64Encoded: $0) }),
+              let name = ref["name"] as? String else { throw AppStore.StoreError.server(trc("The Mac sent no file", "Мак не прислал файл")) }
+        var req = URLRequest(url: url, timeoutInterval: 300)
+        req.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+        let (sealed, resp) = try await URLSession.shared.data(for: req)
+        guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw AppStore.StoreError.server(tr("The relay didn't give the file", "Реле не отдало файл")) }
+        if let del = ref["del_token"] as? String {
+            var r = URLRequest(url: url)
+            r.httpMethod = "DELETE"
+            r.setValue("Bearer " + del, forHTTPHeaderField: "Authorization")
+            Task.detached { _ = try? await URLSession.shared.data(for: r) }
+        }
+        let plain = try ChaChaPoly.open(ChaChaPoly.SealedBox(combined: sealed), using: SymmetricKey(data: key))
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("files/" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let safe = name.replacingOccurrences(of: "/", with: "-")
+        let out = dir.appendingPathComponent(safe.isEmpty ? "file" : safe)
+        try plain.write(to: out)
+        return out
+    }
+
     // MARK: Settings (settings.go)
 
     /// Changes one setting, here at once and on the Mac; put back if the Mac doesn't take it.
@@ -1161,7 +1188,7 @@ final class ChatModel: Identifiable {
         try await macFile("/api/tasks/\(Self.query(task))/file?src=\(Self.query(src))")
     }
 
-    private static func query(_ s: String) -> String {
+    static func query(_ s: String) -> String {
         var q = CharacterSet.urlQueryAllowed
         q.remove(charactersIn: "&=+?#")
         return s.addingPercentEncoding(withAllowedCharacters: q) ?? s
@@ -1169,29 +1196,7 @@ final class ChatModel: Identifiable {
 
     private func macFile(_ path: String) async throws -> URL {
         guard let store else { throw AppStore.StoreError.server(tr("Not connected", "Нет соединения")) }
-        let d = try await store.call("GET", path, timeout: 300)
-        guard let ref = try JSONSerialization.jsonObject(with: d) as? [String: Any],
-              let url = (ref["url"] as? String).flatMap(URL.init(string:)),
-              let token = ref["token"] as? String,
-              let key = (ref["key"] as? String).flatMap({ Data(base64Encoded: $0) }),
-              let name = ref["name"] as? String else { throw AppStore.StoreError.server(trc("The Mac sent no file", "Мак не прислал файл")) }
-        var req = URLRequest(url: url, timeoutInterval: 300)
-        req.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
-        let (sealed, resp) = try await URLSession.shared.data(for: req)
-        guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw AppStore.StoreError.server(tr("The relay didn't give the file", "Реле не отдало файл")) }
-        if let del = ref["del_token"] as? String {
-            var r = URLRequest(url: url)
-            r.httpMethod = "DELETE"
-            r.setValue("Bearer " + del, forHTTPHeaderField: "Authorization")
-            Task.detached { _ = try? await URLSession.shared.data(for: r) }
-        }
-        let plain = try ChaChaPoly.open(ChaChaPoly.SealedBox(combined: sealed), using: SymmetricKey(data: key))
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("files/" + UUID().uuidString)
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let safe = name.replacingOccurrences(of: "/", with: "-")
-        let out = dir.appendingPathComponent(safe.isEmpty ? "file" : safe)
-        try plain.write(to: out)
-        return out
+        return try await store.passedFile(path)
     }
 
     /// The thinking blocks that follow each other from `box` on.

@@ -15,6 +15,7 @@ struct ProjectSheet: View {
     @State private var newName = ""
     @State private var confirmDelete = false
     @State private var error: String?
+    @State private var files: TaskOver?
 
     private var project: Project? { store.projects.first { $0.name == name } }
     private var pinned: Bool { project?.pinned == true }
@@ -83,6 +84,11 @@ struct ProjectSheet: View {
             .accessibilityIdentifier("project.open")
 
             VStack(spacing: 0) {
+                if store.showsFiles {
+                    row(tr("Files", "Файлы"), icon: "folder", note: tr("Its folders, code and what has changed", "Папки, код и что изменилось")) { files = TaskOver(store, files: name) }
+                        .accessibilityIdentifier("project.files")
+                    Rectangle().fill(Theme.line).frame(height: 1).padding(.leading, 56)
+                }
                 row(pinned ? tr("Unpin", "Открепить") : tr("Pin", "Закрепить"), icon: pinned ? "pin.slash" : "pin",
                     note: pinned ? tr("Back to Recent only while it's in use", "Останется наверху, только пока в работе") : tr("Stays at the top of Recent", "Всегда наверху списка")) {
                     let v = !pinned
@@ -137,6 +143,7 @@ struct ProjectSheet: View {
         .frame(maxHeight: .infinity, alignment: .top)
         .panelLook([.height(height)])
         .asksRepos(name)
+        .taskOver($files)
         .task(id: project?.path) { folder = await store.projectFolder(name) } // anew once it's found elsewhere
         .alert(tr("Rename", "Переименовать"), isPresented: $renaming) {
             TextField("name", text: $newName)

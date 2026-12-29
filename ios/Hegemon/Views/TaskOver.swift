@@ -11,6 +11,8 @@ struct TaskOver: Identifiable {
     /// A line of the inbox, or all of this chat's (EntryPage, InboxView).
     var entry: String?
     var questions = false
+    /// The files of this project (FilesPage.swift); the chat is only its way to the computer.
+    var files: String?
     /// The task's session first, its page a step further (a running one in the main list).
     var session = false
     /// The chat wasn't open: it's closed with the page.
@@ -21,6 +23,12 @@ struct TaskOver: Identifiable {
         (self.chat, self.task, self.session, self.borrowed) = (chat, task, session, borrowed)
     }
 
+    /// A project's files, whether it has a chat or not.
+    @MainActor init(_ store: AppStore, files project: String) {
+        self.init(chat: ChatModel(id: "files:" + project, store: store))
+        files = project
+    }
+
     /// From outside the chat: it's opened for the page only, and what's unread in it stays so.
     @MainActor init(_ store: AppStore, chat: String, task: String? = nil, session: Bool = false) {
         let (m, new) = store.borrow(chat)
@@ -28,7 +36,7 @@ struct TaskOver: Identifiable {
     }
 
     func same(as o: TaskOver) -> Bool {
-        chat.id == o.chat.id && task == o.task && entry == o.entry && questions == o.questions && session == o.session
+        chat.id == o.chat.id && task == o.task && entry == o.entry && questions == o.questions && files == o.files && session == o.session
     }
 
     /// What a notification is about, a task or a line of the inbox, over whatever is open: by UIKit, as SwiftUI presents only from a screen
@@ -116,7 +124,9 @@ struct TaskOverPage: View {
 
     /// The chat over all the projects has no tasks of its own: its capsule opens everybody's.
     @ViewBuilder private var screen: some View {
-        if let e = over.entry {
+        if let p = over.files {
+            FilesPage(project: p, store: store)
+        } else if let e = over.entry {
             NavigationStack { EntryPage(id: e, chat: over.chat, late: late) }
                 .tint(Theme.accent).presentationBackground(Theme.surface).presentationCornerRadius(28)
         } else if over.questions {

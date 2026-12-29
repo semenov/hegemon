@@ -54,11 +54,7 @@ enum MacFiles {
                     top.present(doc, animated: true)
                     return
                 }
-                let ql = QLPreviewController()
-                let source = Source(url: url)
-                ql.dataSource = source
-                objc_setAssociatedObject(ql, &sourceKey, source, .OBJC_ASSOCIATION_RETAIN)
-                top.present(ql, animated: true)
+                look(url)
             } catch {
                 hud.dismiss()
                 let alert = UIAlertController(title: tr("Couldn't open \(name)", "Не удалось открыть \(name)"), message: error.localizedDescription, preferredStyle: .alert)
@@ -66,6 +62,15 @@ enum MacFiles {
                 topController()?.present(alert, animated: true)
             }
         }
+    }
+
+    /// Quick Look.
+    static func look(_ url: URL) {
+        let ql = QLPreviewController()
+        let source = Source(url: url)
+        ql.dataSource = source
+        objc_setAssociatedObject(ql, &sourceKey, source, .OBJC_ASSOCIATION_RETAIN)
+        topController()?.present(ql, animated: true)
     }
 
     /// The pill for anything else that comes from the Mac; call what it returns to take it away.

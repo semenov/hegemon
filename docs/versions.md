@@ -53,3 +53,5 @@ API 9 (Dec 27): `GET /api/speech`, the token with which a device loads the speec
 API 8 (Dec 26): topics (`docs/topics.md`). They come in the list as `topics` and `older_topics`, beside `chats`, so an older app doesn't see them, as projects or otherwise; a notification from one still opens it there. With an older server the app has no switch and no "Discuss separately". Nobody is asked to update.
 
 API 10 (Dec 27): projects around repositories (`GET /api/projects/:name/repos`, `repos` when a project is made; `docs/workshop.md`). With an older one the app shows nothing of it. Nobody is asked to update.
+
+API 11 (Dec 29): a project's files (`GET /api/projects/:name/files`, `changes`, `file`, `find`, `raw`; `docs/files.md`). With an older one the app has no "Files". Nobody is asked to update.
