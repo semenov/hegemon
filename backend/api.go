@@ -103,6 +103,16 @@ func callAPI(req rpcRequest) (status int, body any) {
 		return archiveProject(id, req.Body)
 	case "GET projects :id repos":
 		return projectRepos(id)
+	case "GET projects :id files":
+		return listFiles(id, u.Query()["path"], u.Query().Get("rev"))
+	case "GET projects :id changes":
+		return projectChanges(id, u.Query().Get("rev"))
+	case "GET projects :id file":
+		return showFile(id, askOf(u.Query()))
+	case "GET projects :id find":
+		return findFiles(id, u.Query().Get("q"))
+	case "GET projects :id raw":
+		return passProjectFile(id, askOf(u.Query()))
 	case "GET projects :id folder":
 		return projectFolder(id)
 	case "POST projects :id rename":

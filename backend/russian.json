@@ -1,4 +1,10 @@
 {
+ "This leads out of the project's folder": "Это ведёт за пределы папки проекта",
+ "* isn't there any more": "* больше нет на месте",
+ "Hegemon has no right to read *": "У Hegemon нет права читать *",
+ "* isn't a file that can be shown": "* не файл, который можно показать",
+ "Couldn't read *": "Не удалось прочитать *",
+ "* may have keys in it": "* может содержать ключи",
  "No such chat": "Такого чата нет",
  "no such chat": "такого чата нет",
  "No such task": "Такой задачи нет",

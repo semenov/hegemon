@@ -161,19 +161,27 @@ func passFile(path string) (int, any) {
 	case st.IsDir():
 		return 400, errBody(filepath.Base(path) + " is a folder")
 	case st.Size() > maxFile:
-		return 413, errBody(fmt.Sprintf("%s is %s: files up to %d MB", filepath.Base(path), humanSize(st.Size()), maxFile>>20))
+		return 413, errBody(tooBigFile(filepath.Base(path), st.Size()))
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return 500, errBody(err.Error())
 	}
+	return passData(filepath.Base(path), data)
+}
+
+func passData(name string, data []byte) (int, any) {
 	ref, err := uploadBlob(data)
 	if err != nil {
 		return 502, errBody("Couldn't pass the file on: " + err.Error())
 	}
-	ref["name"] = filepath.Base(path)
+	ref["name"] = name
 	ref["size"] = len(data)
 	return 200, ref
+}
+
+func tooBigFile(name string, size int64) string {
+	return fmt.Sprintf("%s is %s: files up to %d MB", name, humanSize(size), maxFile>>20)
 }
 
 // uploadBlob puts data, encrypted, in the relay's file store and returns what the phone needs
