@@ -4,6 +4,8 @@ Looked at while `docs/protocol.md` was written, with one question: what would hi
 **Tried**: shown by a test written for it. **Read**: seen in the code of both sides. **Assumed**: neither.
 Size: small, a place or two; middle, several files on one side or both; large, a task of its own with a trial of old apps.
 
+**Put off** (the user, Dec 29, asked whether to do the versions, the codes for errors and the broken rows now: "for now probably do nothing, just write it down in the list of improvements"). So this file is that list; nothing in it is begun without their word. Of it these three were advised first, also without Android: 2, 4 and 6 below.
+
 ## The order proposed
 
 **Before Android**, since each app more makes them dearer:
