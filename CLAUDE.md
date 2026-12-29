@@ -77,6 +77,7 @@ A few that are easy to break without knowing:
 - What only macOS has goes into `backend/platform_darwin.go`, what only Linux has into `platform_linux.go`, the same names in both; in the server's texts "Mac" is the const `computer` (`docs/testing.md`, Linux).
 - A chat on disk is its `.json`, its `.tail` and, for its old part, `<id>/*.page`; `c.items` is only the end of it (`c.backward`, `c.whole`, `c.find` read further); files of ours are written with `writeAside`, never `os.WriteFile` (`docs/storage.md`).
 - In a text for the agents nothing of the user's own setup (servers, `~/Dev`, their other projects, habits), and of other projects or agents only to those who have them: `backend/has.go`, `docs/instructions.md`.
+- An iPhone's main thread has 1 MB of stack, the simulator 8: a large screen is cut into `Part { ... }`, or it crashes on the phone only (`docs/testing.md`, The stack).
 - Changing what's appended to Claude's system prompt doesn't reach chats already going: raise `promptRev` (`docs/chat-ui.md`, Quick replies).
 - Keyboard, composer and scroll animations were tuned frame by frame: read `docs/chat-ui.md` first.
 

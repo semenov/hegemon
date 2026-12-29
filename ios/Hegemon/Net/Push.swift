@@ -59,6 +59,9 @@ final class Push: NSObject {
     func enable() {
         #if !targetEnvironment(macCatalyst)
         guard !asked else { return }
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "quietPush") { return } // -quietPush YES: a simulator's question about them stands over everything
+        #endif
         asked = true
         Task {
             _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])

@@ -112,7 +112,7 @@ struct TaskList: View {
     @State private var onPage = false
     /// From the list: the task whose session, shared with others, is open.
     @State private var talk: String?
-    @State private var cancelling: Todo?
+    @State private var cancelling: Boxed<Todo>?
     /// Beside the list it has the bar of the other pages there, not a heading and a cross of its own.
     @Environment(\.leavePage) private var beside
     private var aside = Beside()
@@ -257,7 +257,7 @@ struct TaskList: View {
         .listStyle(.plain)
         .animation(.snappy, value: chat.todos)
         .animation(.snappy, value: chat.doneTodos)
-        .cancelsTask($cancelling) { t, why in run { await chat.cancelTodo(t.id, why) } }
+        .cancelsTask($cancelling.unboxed()) { t, why in run { await chat.cancelTodo(t.id, why) } }
         .scrollContentBackground(.hidden)
         .padding(.top, beside == nil ? 14 : 0)
         .ignoresSafeArea(.keyboard, edges: .bottom) // a page's keyboard, over it
@@ -341,7 +341,7 @@ struct TaskList: View {
                     Button(tr("Delete", "Удалить"), systemImage: "trash", role: .destructive) { run { await chat.deleteTodo(t.id) } }
                 }
                 if chat.store?.cancelsTasks == true, t.canCancel {
-                    Button(tr("Cancel", "Отменить"), systemImage: "xmark") { cancelling = t }.tint(Theme.faint)
+                    Button(tr("Cancel", "Отменить"), systemImage: "xmark") { cancelling = Boxed(t) }.tint(Theme.faint)
                 }
             }
     }
@@ -431,7 +431,7 @@ private struct TaskDetails: View {
     @State private var question = QuestionPlace.seen
     /// Something was sent from here, and isn't on the page yet.
     @State private var said = false
-    @State private var cancelling: Todo?
+    @State private var cancelling: Boxed<Todo>?
     /// As the computer tells them, whole.
     @State private var fetched: [Comment] = []
 
@@ -473,25 +473,85 @@ private struct TaskDetails: View {
         ScrollViewReader { scroll in page(scroll) }
     }
 
+    /// In parts, each a view of its own to SwiftUI (Part.swift): the page as one took nearly all the stack an iPhone has. Something new here goes into one, or is one.
     private func page(_ scroll: ScrollViewProxy) -> some View {
+        Part { titled(scroll) }
+        .panel(isPresented: $ways, width: 560) { TaskWays(chat: chat, id: id, canFollow: canFollow) }
+        .cancelsTask($cancelling.unboxed()) { t, why in hideKeyboard(); run { await chat.cancelTodo(t.id, why) } }
+        .navigationDestination(isPresented: $inSession) { TaskSessionView(chat: chat, id: id) { inSession = false }.pushed(aside) }
+        .navigationDestination(isPresented: $inChanges) { if let changes { TaskChangesPage(changes: changes, task: todo).pushed(aside) } }
+        .task(id: Committed(parts: todo?.work?.parts, online: chat.store?.connection == .online, shows: chat.store?.showsChanges == true)) {
+            guard let store = chat.store, store.showsChanges, todo?.work?.parts?.isEmpty == false else { return }
+            let c = changes ?? TaskChanges(chat: chat.id, task: id, store: store)
+            changes = c
+            await c.load()
+            #if DEBUG
+            if UserDefaults.standard.string(forKey: "demoChanges") != nil, c.count > 0 { inChanges = true } // -demoChanges *|<path>, for the Mac, where tests can't click
+            #endif
+        }
+        .onChange(of: todo == nil) { _, gone in if gone { dismiss() } }
+    }
+
+    private func titled(_ scroll: ScrollViewProxy) -> some View {
+        Part { withBox(scroll) }
+        .pageGround()
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { bar }
+        .edgeBack(alone)
+        .taskLinks(chat, current: id)
+        .taskOver($projectTasks)
+    }
+
+    private func withBox(_ scroll: ScrollViewProxy) -> some View {
+        Part { words(scroll) }
+        .safeAreaInset(edge: .bottom, spacing: 0) { Part { box(scroll) } }
+        .ignoresSafeArea(.keyboard, edges: .bottom) // the box follows the keyboard itself
+    }
+
+    @ViewBuilder private func box(_ scroll: ScrollViewProxy) -> some View {
+        if changeable {
+            changeButton
+        } else if todo?.status == .cancelled {
+            restoreButton
+        } else if let t = todo, !apart, t.status != .new || talks && (t.thread != nil || t.runsLong), !locked || t.room != nil {
+            // The chat's own box, whole: to its agent, whatever the task's state.
+            Composer(project: chat.meta.project, chatID: chat.id, busy: false, onSend: { answer($0, Enclosed(images: $1, files: $2, secrets: $3), talk: true) },
+                     covered: inSession,
+                     draftID: "task:" + id,
+                     placeholderText: sending ? tr("Sending…", "Отправляется…") : talks ? tr("Write a comment", "Написать комментарий") : t.status == .done || t.failed == true ? tr("Something to add", "Что добавить")
+                         : t.status == .needsYou ? tr("Your answer", "Ваш ответ") : tr("Tell \(t.agent)", "Сказать \(t.agent)"))
+                .disabled(sending)
+                .readable()
+                // Over the page, not a part of the inset: it changed what's seen, and so hid and showed itself.
+                .overlay(alignment: .top) {
+                    if t.status == .needsYou, t.failed != true, question != .seen {
+                        ToQuestion(place: question) { hideKeyboard(); withAnimation(.smooth(duration: 0.4)) { scroll.scrollTo("question", anchor: .center) } }
+                            .transition(.opacity)
+                    }
+                }
+                .animation(.snappy(duration: 0.2), value: question)
+        }
+    }
+
+    private func words(_ scroll: ScrollViewProxy) -> some View {
         ScrollView {
             if let t = todo {
                 VStack(alignment: .leading, spacing: 18) {
-                    head(t)
-                    if t.continues != nil || t.follows == true { ContinuesRow(task: t) }
-                    assignment(t)
-                    place(t).id("place")
-                    if let store = chat.store, let m = t.model {
+                    Part { head(t) }
+                    Part { if t.continues != nil || t.follows == true { ContinuesRow(task: t) } }
+                    Part { assignment(t) }
+                    Part { place(t) }.id("place")
+                    Part { if let store = chat.store, let m = t.model {
                         if t.limit == true, !apart { limited(t, store) }
                         // One that failed too: its limit or its money may be what's wrong. One being done goes over from where it is.
                         if t.status == .new || t.failed == true || t.running == true && store.moves != nil, !apart, t.starting != true { doer(t, m, store) }
-                    }
-                    if let keys = t.with, !keys.isEmpty { TogetherTasks(chat: chat, keys: keys) }
-                    if !t.isParked, !(t.status == .new && t.asker != nil) { LinkedTasks(task: t) }
-                    TaskCommits(task: t)
-                    CommentsFeed(comments: comments(t), chat: chat, task: t, above: above(t), answering: t.talking != nil ? Author(kind: "agent", engine: t.engine.tag) : nil, open: t.status == .needsYou)
+                    } }
+                    Part { if let keys = t.with, !keys.isEmpty { TogetherTasks(chat: chat, keys: keys) } }
+                    Part { if !t.isParked, !(t.status == .new && t.asker != nil) { LinkedTasks(task: t) } }
+                    Part { TaskCommits(task: t) }
+                    Part { CommentsFeed(comments: comments(t), chat: chat, task: t, above: above(t), answering: t.talking != nil ? Author(kind: "agent", engine: t.engine.tag) : nil, open: t.status == .needsYou) }
                 }
-                .animation(.snappy, value: t)
+                .animation(.snappy, value: Boxed(t))
                 .padding(.horizontal, 22)
                 .padding(.top, 12)
                 .padding(.bottom, 20)
@@ -500,7 +560,7 @@ private struct TaskDetails: View {
             } else {
                 // Opened over the list, its chat is still on the way: the card's head meanwhile.
                 VStack(alignment: .leading, spacing: 18) {
-                    if let row { head(row) }
+                    Part { if let row { head(row) } }
                     if let missing {
                         Text(missing).font(.ui(15)).foregroundStyle(Theme.muted)
                             .accessibilityIdentifier("task.missing")
@@ -528,51 +588,6 @@ private struct TaskDetails: View {
             guard let store = chat.store, store.inbox != nil, todo != nil, let c = try? await store.comments(chat: chat.id, todo: id) else { return }
             fetched = c
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if changeable {
-                changeButton
-            } else if todo?.status == .cancelled {
-                restoreButton
-            } else if let t = todo, !apart, t.status != .new || talks && (t.thread != nil || t.runsLong), !locked || t.room != nil {
-                // The chat's own box, whole: to its agent, whatever the task's state.
-                Composer(project: chat.meta.project, chatID: chat.id, busy: false, onSend: { answer($0, Enclosed(images: $1, files: $2, secrets: $3), talk: true) },
-                         covered: inSession,
-                         draftID: "task:" + id,
-                         placeholderText: sending ? tr("Sending…", "Отправляется…") : talks ? tr("Write a comment", "Написать комментарий") : t.status == .done || t.failed == true ? tr("Something to add", "Что добавить")
-                             : t.status == .needsYou ? tr("Your answer", "Ваш ответ") : tr("Tell \(t.agent)", "Сказать \(t.agent)"))
-                    .disabled(sending)
-                    .readable()
-                    // Over the page, not a part of the inset: it changed what's seen, and so hid and showed itself.
-                    .overlay(alignment: .top) {
-                        if t.status == .needsYou, t.failed != true, question != .seen {
-                            ToQuestion(place: question) { hideKeyboard(); withAnimation(.smooth(duration: 0.4)) { scroll.scrollTo("question", anchor: .center) } }
-                                .transition(.opacity)
-                        }
-                    }
-                    .animation(.snappy(duration: 0.2), value: question)
-            }
-        }
-        .ignoresSafeArea(.keyboard, edges: .bottom) // the box follows the keyboard itself
-        .pageGround()
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar { bar }
-        .edgeBack(alone)
-        .taskLinks(chat, current: id)
-        .taskOver($projectTasks)
-        .panel(isPresented: $ways, width: 560) { TaskWays(chat: chat, id: id, canFollow: canFollow) }
-        .cancelsTask($cancelling) { t, why in hideKeyboard(); run { await chat.cancelTodo(t.id, why) } }
-        .navigationDestination(isPresented: $inSession) { TaskSessionView(chat: chat, id: id) { inSession = false }.pushed(aside) }
-        .navigationDestination(isPresented: $inChanges) { if let changes { TaskChangesPage(changes: changes, task: todo).pushed(aside) } }
-        .task(id: Committed(parts: todo?.work?.parts, online: chat.store?.connection == .online, shows: chat.store?.showsChanges == true)) {
-            guard let store = chat.store, store.showsChanges, todo?.work?.parts?.isEmpty == false else { return }
-            let c = changes ?? TaskChanges(chat: chat.id, task: id, store: store)
-            changes = c
-            await c.load()
-            #if DEBUG
-            if UserDefaults.standard.string(forKey: "demoChanges") != nil, c.count > 0 { inChanges = true } // -demoChanges *|<path>, for the Mac, where tests can't click
-            #endif
-        }
-        .onChange(of: todo == nil) { _, gone in if gone { dismiss() } }
     }
 
     private struct Committed: Equatable { let parts: [TaskWork.Part]?, online: Bool
@@ -797,17 +812,17 @@ private struct TaskDetails: View {
         let now = t.status == .needsYou || t.status == .done ? t.lines.last { $0.reports } ?? TalkLine(at: 0, kind: t.status == .done ? "done" : t.failed == true ? "failed" : "asked") : nil
         let working = t.status == .running && !later(t) && !t.waitsForRun && t.background?.isEmpty != false
         VStack(alignment: .leading, spacing: 14) {
-            PlaceHeading(task: t, working: working)
-            if t.work?.session == true { TaskChatRow(task: t, working: working) { if let toSession { toSession() } else { inSession = true } } }
-            if let parts = t.work?.parts, !parts.isEmpty, let changes, changes.parts == nil || changes.count > 0 {
+            Part { PlaceHeading(task: t, working: working) }
+            Part { if t.work?.session == true { TaskChatRow(task: t, working: working) { if let toSession { toSession() } else { inSession = true } } } }
+            Part { if let parts = t.work?.parts, !parts.isEmpty, let changes, changes.parts == nil || changes.count > 0 {
                 ChangesRow(changes: changes, commits: parts.reduce(0) { $0 + $1.commits.count + ($1.more ?? 0) }) { inChanges = true }
-            }
-            if t.status == .running { going(t) }
-            if t.runsLong { LongRuns(task: t, chat: chat) }
-            if let lines = t.things, !lines.isEmpty { ThingLines(lines: lines) }
-            if let now { report(t, now) }
-            if t.status == .new { waiting(t) }
-            if t.status == .cancelled { CancelledWords(task: t) }
+            } }
+            Part { if t.status == .running { going(t) } }
+            Part { if t.runsLong { LongRuns(task: t, chat: chat) } }
+            Part { if let lines = t.things, !lines.isEmpty { ThingLines(lines: lines) } }
+            Part { if let now { report(t, now) } }
+            Part { if t.status == .new { waiting(t) } }
+            Part { if t.status == .cancelled { CancelledWords(task: t) } }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -910,7 +925,7 @@ private struct TaskDetails: View {
         if alone {
             ToolbarItem(placement: .topBarLeading) { CloseBack() }
         }
-        if let t = todo { ToolbarItem(placement: .topBarTrailing) { menu(t) } }
+        if let t = todo { ToolbarItem(placement: .topBarTrailing) { Part { menu(t) } } }
     }
 
     /// It has to fit a small iPhone without scrolling (the user, Dec 29: "not all of it fits, there's a scroll"): each item in one line, no
@@ -937,7 +952,7 @@ private struct TaskDetails: View {
             }
             if chat.store?.cancelsTasks == true, !apart, t.canCancel || !locked { Divider() }
             if chat.store?.cancelsTasks == true, !apart, t.canCancel {
-                Button(tr("Cancel the task", "Отменить задачу"), systemImage: "xmark") { cancelling = t }
+                Button(tr("Cancel the task", "Отменить задачу"), systemImage: "xmark") { cancelling = Boxed(t) }
             }
             if !locked {
                 if chat.store?.cancelsTasks != true || apart { Divider() }

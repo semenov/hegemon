@@ -23,6 +23,7 @@ struct HegemonApp: App {
         #endif
         ScrollProbe.ifAsked()
         HangWatch.start()
+        StackWatch.start()
         // What the system does to the app (a screenshot hid the keyboard and moved the chat).
         for (name, label) in [(UIApplication.willResignActiveNotification, "app: resign active"),
                               (UIApplication.didBecomeActiveNotification, "app: active"),
