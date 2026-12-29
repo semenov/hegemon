@@ -1,0 +1,442 @@
+# The protocol between an app, the relay and the computer (hgm-3mjprm, Dec 29)
+
+What an app has to do to work with a Hegemon server, told so that one can be written without reading ours. The next one is to be Android (the user, Dec 29: Windows and Linux
+perhaps never, "but Android will have to be made, it seems"). Written from the code of both sides, as of server API 13. What's wrong with it, and what to change before a second app: `docs/protocol-review.md`.
+
+`TestProtocolDoc` (`backend/protocol_doc_test.go`) fails when a path, an event, a field of the main types or a relay's address isn't named here. It can't tell whether what's written is true: change this file with the code.
+
+Words: **computer** is the machine with the server (`hegemon serve`; "mac" in names on the wire, also for Linux), **device** the phone, tablet or desktop app ("phone" on the wire), **relay** the server between them.
+‖ joins bytes. base64 is the ordinary one with padding, base64url is without padding.
+
+## In short
+
+1. The device has an X25519 key of its own for each computer. It's tied once: by a link (QR code) or nine digits.
+2. For each connection it opens a WebSocket to the relay, names the computer's ID, and does a handshake of two messages. From then on every message is encrypted between the device and the computer.
+3. Inside are JSON requests with answers, like HTTP, and messages the computer sends by itself for what the device has subscribed to: the list of everything, and each open chat.
+4. Files go around this, through the relay's store, encrypted with a key that goes in a message.
+5. While the app sleeps there are only notifications, encrypted too, through the relay and the phone maker's service.
+
+# Connection
+
+## The relay
+
+The address is in the link that ties a device; by default `wss://hegemon.semenov.ai`. For the HTTP paths the same host with `https`.
+
+| Path | Who | What |
+|---|---|---|
+| `GET /v1/phone?id=<computer>` | device | WebSocket to that computer |
+| `GET /v1/mac?id=<computer>` | computer | its own WebSocket, one for all its devices |
+| `GET /v1/code/{room}` | device | `{"mac":"<computer>"}` for the digits; 404 unknown |
+| `PUT`, `GET`, `DELETE /v1/blobs/{id}` | both | files, by a token the computer signed |
+| `GET /v1/model/{version}/{file...}` | device | the speech model's files, by such a token; `Range` works |
+| `POST /v1/push` | computer | a notification for a device |
+| `POST /v1/computer/{op}` | computer | `signin`, `account`, `signout`, `devices`, `code`: its email, the digits' room |
+| `POST /v1/computer/name` | computer | only servers up to 0.1.1: a name for a project |
+| `POST /v1/signin/{op}` | web page | `look`, `confirm`: the link in the sign-in letter |
+| `GET /healthz` | anybody | `{"ok":true}` |
+| `GET /{$}`, `GET /pair`, `GET /signin` | browser | pages: about, open the link in the app, confirm the email |
+| `GET /install`, `GET /dl/{version}/{file}` | terminal | the installer and the released servers |
+
+An app needs `phone`, `code`, `blobs` and, for dictation, `model`. The rest of this section is for them; the computer's side is at the end of the document.
+
+**The device's socket.** One binary WebSocket message is one encrypted message, both ways. No subprotocol, no headers. At most 4 MB a message, or the connection is closed.
+The relay pings every 25 s and drops who doesn't answer in 15 s. Close codes:
+
+- **4404** the computer isn't connected ("mac offline", "mac went offline"). Not an error of the app's: say that the computer is off or asleep, and go on trying.
+- **4429** too many devices at the computer's door (32).
+- 1000 "closed by mac": the computer closed this device's channel, and said why before (below).
+- HTTP 400 instead of a socket: the ID isn't 32 hex digits. 429 with `Retry-After`: too many connections from this network.
+- A connection cut with no code: the device was more than 16 MB behind, or the network broke. Connect again.
+
+**What the relay sees**: the computer's ID; in the handshake, which is in the open, the device's permanent public key, the app's version and, when it's tied, the device's name and kind; when and how much is sent, the addresses on the network. It never sees a message,
+a file's contents or name, or a notification's text.
+
+## Tying a device
+
+**The link**: `hegemon://pair?relay=<wss address>&mac=<ID>&key=<base64url, 32 bytes>&secret=<base64url, 16 bytes>&name=<the computer's name>`. The QR code has it as a web page, `https://<relay>/pair#<the same query>`
+(what's after # never reaches the server; the page opens the app). Good for 10 minutes and one device; up to five at once.
+`mac` is the computer's ID, 32 hex digits; `key` its permanent X25519 public key; `secret` is what proves that this device saw the code.
+
+An app has to check it, since anybody can write such a link: the relay is `wss://<host>` with no path; the ID is 32 hex digits; when a link was opened (not scanned or typed) through a relay that isn't Hegemon's own, ask and name the relay;
+**when this computer is known already and the key or the relay differ, always ask** (`docs/devices.md`, Links and errors).
+
+The device makes an X25519 key pair for this computer, keeps the private one in the system's safe place, not in backups, and connects with `pair` instead of `hello` (next section). Then it keeps: relay, ID, key, name. The secret isn't needed again.
+Tied anew with the same key, it stays the same device.
+
+**The digits**: `481 052 937`; the last six are the secret, all before them the room (three or more). `GET /v1/code/481` gives the ID. Then on `/v1/phone?id=<ID>`, unencrypted JSON messages, bytes in base64:
+
+| | |
+|---|---|
+| device → | `{"t":"code","room":"481","share":Ya}` |
+| ← computer | `{"t":"code","share":Yb}` |
+| device → | `{"t":"proof","proof":HMAC-SHA256(k1, "device")}` |
+| ← computer | `{"t":"link","box":nonce ‖ ciphertext ‖ tag}`: the link above, ChaCha20-Poly1305 with k2 |
+
+It's CPace on P-256 with x-coordinates only (32 bytes each), so that a relay in the middle can only guess, and three wrong guesses end the code:
+
+- `ctx` = "hegemon-code-v1". The generator's x: for a counter byte 0, 1, 2…: SHA-256(ctx, the secret's six digits, the room, the ID, each as text with its length before it as a big-endian u16; then the counter), the first that is on the curve; its y is the even one.
+  `TestCodeVector` (`backend/code_test.go`) has the precise bytes: go by it. A share that isn't on the curve is refused.
+- `Ya` = x(a·G), `Yb` = x(b·G), `Z` = x(a·b·G). Salt = SHA-256(ctx ‖ Ya ‖ Yb). k1, k2 = HKDF-SHA256(Z, salt, info "proof" and "link"), 32 bytes.
+- An error comes as `{"t":"error","error":…}`. Then the device ties itself with the link as if it had scanned it, over a new connection.
+
+## The handshake
+
+Two JSON messages in the open, the device first; `key`, `eph`, `proof` in base64:
+
+```json
+{"t":"hello","key":"<device's permanent public key>","eph":"<a key for this connection>","compress":["deflate"],"app":"0.1.0","api":1}
+{"t":"pair","key":"…","eph":"…","compress":["deflate"],"app":"0.1.0","api":1,"name":"Anna's phone","kind":"android","proof":"…"}
+{"t":"welcome","eph":"<the computer's key for this connection>","name":"studio","api":13,"run":"k3j9…","compress":"deflate"}
+{"t":"error","error":"not paired"}
+```
+
+- `kind`: `iphone`, `ipad`, `mac`, `android`. `name`: 40 characters at most, and a second "Anna's phone" becomes "Anna's phone 2". `proof` = HMAC-SHA256(secret, "hangar-pair-v1" ‖ key ‖ eph).
+- `api` in the welcome is what the server can do, in the hello what the app can show (Versions). `run` is new with each start of the server. `compress` is there only if the computer takes it.
+- Errors, English and told apart by their text: "not paired" (the device was removed: say so, stop trying, offer to tie it again), "This app is too old…" (starts so), "pairing code expired or already used; …", "bad handshake", "bad keys".
+- Give up after 15 s.
+
+**Keys**: IKM = DH(device permanent, computer permanent) ‖ DH(eph, eph) ‖ DH(device eph, computer permanent), each X25519, 32 bytes, from the device's side.
+Salt = SHA-256("hangar-v1" ‖ device key ‖ device eph ‖ computer eph). Two keys by HKDF-SHA256, 32 bytes: info "phone→mac" for what the device sends, "mac→phone" for what it receives (UTF-8, with the arrow U+2192).
+Whoever holds only the relay can't make them; an old connection can't be read with permanent keys stolen later. The words "hangar" and "tower" stay: they're in the keys, not a name to show.
+
+**A message**: nonce ‖ ciphertext ‖ tag, ChaCha20-Poly1305 without additional data. The nonce is 4 zero bytes and a 64-bit big-endian counter, from 0, one for each direction. The receiver takes only a counter that isn't lower than the next expected one: decrypt each message once and in order.
+With `deflate` agreed, the plaintext begins with a byte: 0, the rest is as it is; 1, the rest is raw DEFLATE (no zlib header; `Inflater(true)` on Android). An app may always send 0. Without `deflate` that byte isn't there.
+
+**When the computer closes the channel** (the device was removed, a frame it couldn't read) it says so sealed, `{"t":"error","error":"not paired"}` with no `id`, then the same in the open for old apps, then closes. After the handshake only the sealed one counts; the open one may be anybody's, so it's a lost connection.
+
+## Staying connected
+
+- **One connection a computer.** When it breaks: again after 0.5 s, doubling to 8 s, while the app is in front. Then subscribe again (below): what was missed comes by itself.
+- Before a request on a connection quiet for 12 s ours sends a ping and waits 4 s; phones hold on to dead sockets for minutes. While the app is in front it also asks `GET /api/version` every 15 s.
+- A few seconds without a connection aren't worth a word on the screen: ours waits before it says so.
+- **In the background** ours stops asking and doesn't reconnect; iOS freezes it and the socket dies by itself, and notifications take over. Android may leave the process running: there the app has to close the socket itself, or everything goes on being sent to a screen nobody looks at.
+  Nothing in the protocol needs a service that holds a connection.
+- Several computers: each its own key, connection and state. The one on the screen is subscribed (going over to another: `UNSUB`); the others are asked `GET /api/version` for what waits there.
+
+# Requests
+
+`{"id":7,"method":"POST","path":"/api/chats/3f2a…/messages","body":{…},"key":"<UUID>"}` → `{"id":7,"status":200,"body":…}`. `id` is a number of the app's own, new for each request on a connection; answers come in any order. Queries are in the path, percent-encoded.
+What the computer sends by itself has `t` and no `id`.
+
+- **Status**: 200 done; 400 the request is wrong; 404 no such thing, *or* no such call; 409 not now, or not here, with why; 413 too big; 500, 502 something broke. An error's body is `{"error":"<a sentence in English>"}`, for the person, translated by the app (Languages). There are no codes.
+- **"no such call: "** at its beginning: the server is older than this call. Say "Update the computer".
+- Most changes answer `{"ok":true}`, and what they changed comes through the subscriptions. Those that say otherwise are marked in the tables.
+- Give up after 20 s; 40 s where the agent is waited for, 300 s with files.
+
+**Sending again.** When the connection breaks before the answer, the app can't know whether it was done. So every request but a GET carries a `key`, new for each action and the same when it's repeated. The server keeps an answer 10 minutes, by device and key, and gives it again instead of doing it twice.
+It keeps them in memory: repeat only if the new welcome's `run` is the same as before, else show that it isn't known. Always safe to repeat: GET, SUB, UNSUB, `/read`, `/api/push`, `/api/device`, and whatever has a `client_id`, which is kept with the chat on disk.
+
+`client_id` is a UUID the app gives to a message, an answer or a task. The message's item is then `u-<client_id>`: that's how an app that shows the message at once finds its own among what comes.
+
+## The computer, devices, account
+
+| Request | Body → answer |
+|---|---|
+| `GET /api/version` | → `{api, name, waiting, unread, working, version?, newer?, newer_why?, ready?, app_api}` (Versions). Also the check that all is well |
+| `GET /api/devices` | → `{computer, kind, account: {mail?, waiting?: {mail, check, until}}, devices: [{id, name, kind?, added, last_seen, online?, me?, app?, old?}]}`: `me` is the one that asks, `old` its app is to be updated |
+| `PATCH /api/devices/:id` | `{name}` |
+| `DELETE /api/devices/:id` | takes it off; its connection ends at once |
+| `POST /api/device` | `{kind}`, after each connection: devices tied before kinds were known |
+| `POST /api/pairing` | → `{id, link, digits?, until}`: to add another device from this one; `DELETE /api/pairing/:id` takes the code back |
+| `POST /api/account` | `{mail, lang}`: sends the letter; `DELETE /api/account` signs the computer out. The state is `account` in `GET /api/devices`; `check` is the number that the letter's page shows too |
+| `POST /api/push` | `{kind, token, env, lang}`: where this device's notifications go, on each connection |
+| `POST /api/unpair` | this device leaves; the connection ends after the answer |
+| `PATCH /api/settings` | `{model?, effort?, push_done?}` → the settings |
+
+## Agents and models
+
+| Request | Body → answer |
+|---|---|
+| `GET /api/models` | → `[{value, resolvedModel, displayName, description?, overflow?, engine?, levels?: [{id, model?}], level?}]`. Ask again when the list's `models` changes |
+| `POST /api/agents` | asks all agents anew → the list's `agents` |
+| `GET /api/agents/setup` | → `{setups, signin, agents}`: installing and signing in as they go: `{agent, kind: install\|signin, state: working\|open\|done\|failed, url?, code?, until?, browser?, error?, detail?, began}` |
+| `POST /api/agents/:id/install`, `POST /api/agents/:id/signin` | begins it; `signin` takes `{here}`, whether the person sits at the computer. `DELETE /api/agents/:id/setup` calls it off |
+| `GET /api/commands?project=` | → `[{name, description, argumentHint}]`: slash commands |
+
+## Projects and their files
+
+| Request | Body → answer |
+|---|---|
+| `GET /api/projects` | → `[{name, description?, modified, last_chat, chats, git, archived?, pinned?, chat?, path?, connected?, folder?}]`. Ask again when the list's `projects` changes |
+| `POST /api/projects/:id/pin`, `POST /api/projects/:id/archive`, `POST /api/projects/:id/rename` | `{pinned}`, `{archived}`, `{name}`. Here and below `:id` is the project's name, percent-encoded |
+| `POST /api/projects/:id/describe` | → `{description}`, written by an agent |
+| `GET /api/projects/:id/folder` | → what deleting would take: `{path, trash?, exists, deletable, bytes, git, changed, unpushed, no_remote?, connected?, closed?, repos?}` |
+| `DELETE /api/projects/:id` | to the Trash |
+| `GET /api/projects/:id/repos` | the repositories it lies around (`docs/workshop.md`) |
+| `GET /api/projects/:id/files?path=&path=&rev=` | folders' contents, several at once: `{path, gone?, entries: [{name, dir?, size?, ignored?, quiet?, secret?, link?, out?}], more?}` |
+| `GET /api/projects/:id/changes?rev=` | git: branches and what isn't committed; the same `rev` back means nothing new |
+| `GET /api/projects/:id/file?path=&since=&from=&rev=&open=&was=` | a file, 256 KB of text at a time: `{name, kind: text\|picture\|pdf\|binary\|secret, type?, size, rev, same?, changed?, text?, next?, data?, marks?}`. `open=1` for one that may hold keys, after asking |
+| `GET /api/projects/:id/find?q=` | files by name |
+| `GET /api/projects/:id/raw?path=` | the file itself, through the relay's store → as `GET /api/chats/:id/file` |
+| `GET /api/places`, `POST /api/places`, `GET /api/folders`, `POST /api/projects/:id/place` | connecting folders from elsewhere. No app uses them: `hegemon add` does it (`docs/places.md`) |
+
+## Chats and topics
+
+| Request | Body → answer |
+|---|---|
+| `POST /api/chats` | `{project, create?, model?, effort?, idea?, repos?}` and a message's fields → the chat's row, with `id`. `idea:true` with no project: a new one, named after the message. `create`: this name, if there's no such project |
+| `POST /api/topics` | a message's fields and `{model?, effort?, about?: {chat, item, part?}}` → the row |
+| `GET /api/topics?q=` | those found, the older ones too |
+| `POST /api/chats/:id/messages` | `{text, client_id, images?: [{data, media_type, thumb}], files?: [{blob, key, name, size}], secrets?: [text], answers?, shown?}` → `{ok, id}` |
+| `POST /api/chats/:id/interrupt` | stops the answer. `POST /api/chats/:id/stoptask` `{task}`: one thing in the background; `GET /api/chats/:id/bgoutput?task=` → `{output}` |
+| `POST /api/chats/:id/answer` | `{request_id, allow, answers?, message?}`: to an `ask` item |
+| `POST /api/chats/:id/question` | `{id}`: put a question away unanswered |
+| `POST /api/chats/:id/comment` | a message's fields and `{question}`: a word under a question; `GET /api/chats/:id/comments?item=` or `?todo=` → `{comments}` |
+| `PATCH /api/chats/:id` | `{model?, effort?, go_on?, title?}` → the row. `go_on`: the new agent takes up what broke off |
+| `POST /api/chats/:id/read` | seen, on whatever device |
+| `POST /api/chats/:id/reset` | "Start fresh" |
+| `POST /api/chats/:id/goon` | after signing the agent in: go on |
+| `POST /api/chats/:id/archive`, `POST /api/chats/:id/pin`, `POST /api/chats/:id/rename` | `{archived}`, `{pinned}`, `{name}`: of its project, as above |
+| `DELETE /api/chats/:id?trash=1` | the chat, with `trash` its project's folder too; `GET /api/chats/:id/folder` first, as a project's |
+| `GET /api/chats/:id/earlier?before=<item>` | → `{items, earlier}`: what was before, `earlier` counts what's still left |
+| `GET /api/chats/:id/image?item=&n=` | a picture of a message or a tool's result, whole: `{data, media_type}` |
+| `GET /api/chats/:id/picture?item=&src=` | a picture an answer shows by `![](src)`, the same shape |
+| `GET /api/chats/:id/file?item=&src=` | a file an answer links to → `{url, key, token, del_token, name, size}` (Files) |
+| `GET /api/chats` | all rows; no app uses it, the subscription has them |
+
+## Tasks
+
+They belong to a project's chat; `:id` is that chat's.
+
+| Request | Body → answer |
+|---|---|
+| `POST /api/chats/:id/todos` | a message's fields and `{auto?, readonly?}`: a new task. Only our tests do so: in the app one writes to the chat |
+| `PATCH /api/chats/:id/todos` | `{id}` and one of `text`, `follows`, `auto`, `readonly`, `alone`, `model` with `effort`; 409 while it's being done |
+| `DELETE /api/chats/:id/todos?todo=` | |
+| `POST /api/chats/:id/ordertodos` | `{ids}`: those not begun, in their order |
+| `POST /api/chats/:id/starttodo` | `{id}`: now, or next |
+| `POST /api/chats/:id/canceltodo`, `POST /api/chats/:id/restoretodo` | `{id, reason?}`; `{id}` |
+| `POST /api/chats/:id/answertodo` | a message's fields and `{id}`: the answer it waits for. `POST /api/chats/:id/answerwith` is the same |
+| `POST /api/chats/:id/saytodo` | the same fields: a word about it that decides nothing by itself |
+| `POST /api/chats/:id/auto` | `{on, at_once?}`: the queue goes or stands, how many at once, 1 to 3 (`two`: before there was a number) |
+| `GET /api/chats/:id/parallel` | → `{why}`: why only one goes at a time |
+| `GET /api/chats/:id/session?todo=&before=` | → `{items, earlier, sessions, active, seq, state}`: the talk of a task that has no `room` |
+| `GET /api/chats/:id/taskchanges?todo=` | files it changed; `GET /api/chats/:id/taskfile?todo=&repo=&branch=&path=&from=&rev=&open=&side=` → one of them as a diff |
+| `GET /api/tasks?project=&status=&key=` | `key=hgm-k7f3xq` → a list of one, with `chat` and `project`: how a task's number becomes a page |
+| `GET /api/tasks/history?q=&project=&before=&after=&open=` | finished ones by pages |
+| `GET /api/tasks/days?tz=&q=`, `GET /api/tasks/stats?tz=&days=&week=` | how many a day; how long they take. `tz` is a name, `Europe/Berlin` |
+| `GET /api/tasks/feed?after=` | → `{rows, next}`: what happened, the latest first |
+| `GET /api/tasks/:id/file?src=`, `GET /api/tasks/:id/picture?src=` | as a chat's, for a link in a task's result |
+
+**A task's talk** is a chat of its own, the task's `room`. Of the calls above it takes `messages`, `interrupt`, `stoptask`, `bgoutput`, `read`, `earlier`, `image`, `file`, `picture`; the rest is 409. **A topic** takes those and `answer`, `question`, `reset`, `folder`, `goon`, PATCH and DELETE.
+
+## Inbox, dictation, uploads
+
+| Request | Body → answer |
+|---|---|
+| `GET /api/inbox?before=<id>` | → `{rows, more}`: what's over, the latest first; what's open is in the list |
+| `GET /api/inbox/entry?id=` | → `{entry, item?, comments?}`: a notification leads there |
+| `POST /api/inbox/read` | `{id}`: a notice was read |
+| `POST /api/uploads` | `{size}` → `{id, url, token}` (Files) |
+| `GET /api/speech` | → `{url, token}` for the speech model's files, a day. Dictation is on the device |
+| `POST /api/dictation`, `POST /api/dictation/:id`, `DELETE /api/dictation/:id` | the old way, sound to the computer: `{chat}` → `{id}`; `{offset, audio, final}` → `{text, final}`. No app of today asks for it |
+
+# Subscriptions
+
+`SUB` and `UNSUB` are requests like the others, with the path of what is wanted. The answer `{"ok":true}` comes first, then the whole, then changes. A second `SUB` of the same path takes the place of the first.
+Always say `"changes":true`: without it the whole is sent at every change (`docs/traffic.md`).
+
+**Rule for all of it**: a `t`, an `op` or a field the app doesn't know is passed over (an op with its `seq` counted). When something known doesn't fit, ask for the whole again.
+
+## The list: `SUB /chats` `{"changes":true}`
+
+First `{"t":"list","rev":41,…}` with everything, then `{"t":"list+","from":41,"rev":42,…}` with what changed, at most every 0.5 s.
+
+| Key | |
+|---|---|
+| `chats`, `topics` | rows (Chat's row). A project has one chat; the one with `project:""` is over all projects |
+| `tasks` | rows: a task (below, its long texts cut) with `chat` and `project`; its ID here is `<chat>/<id>` |
+| `inbox` | `{open: [entry], history}`: what waits for the person; `history` changes when the past ones do |
+| `feed` | the latest row of what happened |
+| `agents` | `[{id, state, plan?, metered?, openrouter?}]`: which programs are there and signed in |
+| `models`, `projects` | marks: another value means `GET /api/models`, `GET /api/projects` anew |
+| `settings`, `start`, `moves` | the settings; what a new chat starts on, `{model, effort?, why?}`; what one can go over to at a limit, `[{engine, model, name, low?}]` |
+| `limits`, `codex`, `go`, `antigravity`, `balance` | used-up limits, by agent (Limits) |
+| `older_topics` | how many topics only a search finds |
+| `system` | "mac" or "linux" |
+| `dictation` | whether the computer can recognize speech: only for the old dictation |
+
+**Changes.** `chats`, `tasks`, `topics` are `{"gone":[ids],"set":[{"at":3,"row":{…}}],"n":17}`: take out the rows in `gone` and those that `set` has, then put each of `set` at its place, from first to last; `n` is how many there are then. Any other key has its new value whole.
+No word means "as it was"; `"go":null` means it's gone. `from` is the `rev` it follows: lower than what the app has, drop it (it's of a subscription since replaced); anything else that isn't equal, or a count that's off, `SUB` again.
+Put changes on what the computer last sent, not on a list with the app's own unconfirmed changes in it.
+
+## A chat: `SUB /chats/<id>` `{"after":0,"changes":true}`
+
+A chat's events are numbered. `after` is the last number the app has, 0 for none. Then comes either what was missed, or, if that's no longer in memory (the last 5,000 are), the whole:
+
+`{"t":"snap","chat":"<id>","seq":120,"items":[…],"state":{…},"meta":{…},"todos":[…],"done_todos":[…],"earlier":37}`
+
+It begins at the last "Start fresh" or compaction, not at the chat's beginning; `earlier` is how many messages there were before, for `GET …/earlier`. Then, every 40 ms while anything happens, `{"t":"evs","chat":"<id>","events":[…]}`.
+
+| `op` | |
+|---|---|
+| `put` | `item`: a new one, at the end; or, if its `id` is there, in place of that |
+| `append` | `id`, `field` (`text` or `input_raw`), `s`: more of an item that is being written |
+| `del` | `id` |
+| `state`, `meta` | whole, in place of the last |
+| `todos+` | `todos_new`, `done_new`: changes, as in the list, of the project's tasks to do and done |
+| `todos` | `todos`, `done_todos` whole: the first time after a catch-up, and to apps that don't take changes |
+
+Skip events with a `seq` not above the last one. The numbers are large (they begin at the time the server started, in ms: 64 bits) and anew with each start, so one from before a restart brings the whole. Servers until Dec 29 counted from 0 and could take an old number for their own:
+with those send `after:0` when the welcome's `run` isn't the one the number came under.
+
+# Types
+
+`?`: may be absent, which is "no", 0 or empty: the server leaves such fields out. What has no `?` is always there. Expect more fields than are here, and new values wherever values are listed.
+
+**Three kinds of time**: items, chats and projects have RFC 3339 texts, with or without fractions (`0001-01-01…` is none); tasks, the inbox and the feed unix milliseconds; `until` of a turn, `session_since` and the limits unix seconds.
+
+## Item
+
+One thing in a conversation. `id`, `kind`, `ts` always.
+
+| `kind` | What, with its fields |
+|---|---|
+| `user` | a message: `text?`, `images?` (small JPEGs, base64), `files?` `[{name, size}]`, `secrets?` (IDs, never values); `state`: `queued`, `sent`, or `failed` with `error`. `from?`, `by?`, `news?`, `re?`, `answers?`: Whose words |
+| `text` | the agent's words, Markdown. `state`: `streaming`, `done`. `settled?`: the task in which the question it ends with was answered |
+| `thinking` | `text?` may be empty; `state` as above, `duration_ms?` |
+| `tool` | `tool` its name, `tool_id`, `input?` (the tool's own JSON), `input_raw?` (that JSON's beginning, while it streams), `title?` and `title_ru?` (a command's), `result?` (24 KB at most), `pictures?` (how many in the result, by `image?n=`), `bg?` (in the background), `state`: `streaming`, `running`, `done`, `error`, `denied`, `interrupted` |
+| `ask` | the agent waits for a yes or an answer: `request_id`, `tool`, `input`; `state`: `pending`, `held` (it no longer waits, the answer goes to it all the same), then `answered` with `answer`, `allowed`, `denied`, `cancelled` |
+| `notice` | the app's word, `text`; `state:"important"` stands out; `chat?`: it leads there, and with `summary?` that's what a topic is about |
+| `turn` | an answer ended: `duration_ms?`, `cost_usd?`; `error?` why it broke off, with `limit?` a used-up one and `until?`; `state:"quiet"`: show nothing; `about?`: it answered only that item, another task's question |
+| `compact` | the conversation was compacted: `summary?`; `auto?`: by the app itself, nothing folds |
+| `fresh` | a new session begins: `turns?`, `cost_usd?` of the last one, `session?` |
+| `task` | a task made here, as it is now: `todo`; `state`: `chat`, `deleted` when it's no longer on the list |
+
+`parent?` is the `tool_id` of the subagent's tool whose step this is: shown inside that one's card, not in the feed. `thread?` ties words to a question they're a comment on. `review?` and `veiled?` are the server's own.
+
+**Tools** ours draws in a way of their own: `Bash` (`command`), `Read`, `Edit`, `MultiEdit`, `Write`, `Delete`, `ChangeFiles`, `NotebookEdit`, `Grep`, `Glob`, `WebSearch`, `WebFetch`, `Task` and `Agent` (subagents), `TodoWrite`, `AskUserQuestion`, `ExitPlanMode`, `Network`, `MoreAccess`, `Confirm`.
+The server gives the other agents' tools these names too. The inputs are Claude Code's. Any other name: a card with the name, the JSON and the result.
+
+**`AskUserQuestion`**: `input.questions: [{question, header?, multiSelect?, options: [{label, description?}]}]`. Answer with `allow:true` and `answers`, from each question's text to the chosen label; several joined by ", "; or the person's own words. Any other `ask` is a permission: yes, no, and `message` with a no.
+
+## Whose words
+
+A `user` item isn't always the user's. In this order:
+
+1. `id` begins with `u-tn-`: news of the tasks, for the agent. A quiet card from `news`: `[{what, key?, title?, project?, how?, text?}]`. But `u-tn-s…` whose `news` are all `said` or `refused` is a program's message (`hegemon send`), as 3.
+2. `from` is "After a restart", "After the switch", "After signing in" or "Before the next task", or "Tasks" with a text of the server's own: the app told the agent to go on. A small line.
+3. `from` is anything else but "From tasks" and "Tasks": another agent's or program's words, a card, not the user's bubble. With `u-ln-…` and `from` beginning "Question from task " it's a task's question, and all up to the turn's end is the answer to it: one card, folded, and only what's for the user stays outside.
+4. Else the user's own.
+
+`by?` (Author) says who, for the name and the icon: `{kind, name?, engine?, key?}`, `kind` one of `user`, `agent`, `chat`, `topic`, `hq`, `task`, `project`, `program`, `app`, `unknown`.
+
+## Chat's state
+
+`status`: `idle`, `starting`, `thinking`, `writing`, `working`, `waiting` (for the person). Anything but `idle` is busy. `activity?`, `activity_ru?`: "Running npm test". `since`, `turn_start?` for the clock, `thinking_tokens?`, `output_tokens?`, `running` (the agent's program is up),
+`queued?` messages, `compacting?` (what's sent waits for its end), `own?` (it works by itself, not for a message: don't scroll), `background?`: `[{task, type: bash|agent, description?, start?, item?, last?, wrote?}]`, by `task` it can be stopped.
+
+## Chat
+
+`meta` of a chat. For an app: `id`, `project` ("" over all projects; `topic/…` a topic; else the project's name), `title`, `created`, `updated`, `model?` ("" the default), `model_id?` (what really answers), `effort?`, `engine?`, `context_tokens?` of `context_window?`,
+`session_cost?`, `session_turns?`, `session_since?`, `cost_usd?`, `archived?`, `pinned?`, `auto?` (Queue), `task_rules?`, `topic_of?`, `questions?`, `holds?`, `answered_at?`, `read_at?` (unix ms), `of?` and `task?` (a task's talk: whose), `read_only?`.
+
+`questions?`: `[{id, text, replies, brief?}]`, those the person hasn't answered; `id` is the item that ends with it. `holds:true` says that the server keeps them, so buttons go by this list alone.
+Also there: `n`, `at`, `began`, `ended`, `msg`, `nudged`, `checked`, `doubted`, the server's own.
+
+The server's own, not for an app: `idea`, `effort_said`, `started`, `titled`, `turn_costs`, `resumed_costs`, `session`, `next_compact`, `after_compact`, `handoff`, `left`, `joined`, `prompt_rev`, `moved_from`, `was`, `moving_to`, `told`, `heard`, `thread_rev`, `thread_told`, `thread_heard`,
+`tasks_told`, `news`, `telling`, `telling_id`, `by_itself`, `question_n`, `dropped`, `permits`, `authors`, `cut`, `becomes`, `copy`, `pages`.
+
+**Chat's row** in the list is all that and `status`, `activity?`, `activity_ru?`, `preview?` (the last words), `waiting?` (for an answer), `running`, `unread?`, `background?` (a number here), `todos?`, `need_you?` (of them, those that wait for the person).
+
+**Which agent** a `model` is: `cx:…` Codex, `go:…` and `or:…` OpenCode (by subscription, by money), `ag:…` Antigravity, else Claude.
+
+## Task
+
+`id`, `text` (Markdown), `created`, `auto`, `readonly`, `alone`, `model` always.
+
+- **What it is**: `key?` (`hgm-k7f3xq`), `title?`, `pictures?`, `thumb?`, `files?`, `secrets?`, `by?` (who added it: `claude`, `codex`, `opencode`, `antigravity`, `chat`, `script`; none, the user), `effort?`, `chosen?` (the model was named for it), `cost?` in dollars.
+- **How it stands** isn't a field: `done?` with `cancelled?` → cancelled; `done?` → done, with `result?`; `skipped?` → needs the person, its text is the question, or with `failed?` what broke, `replies?` possible answers; `running?` → being done; else to do.
+  Ours shows as "waiting" one to do with `sent?`, `parked?` (and no `go?` nor an answer) or `finished?` (only the merge is left), and a running one that waits for a long command (`long?` with `parked?` or `keeps?`) or for its `merge?:"waits"`, if it isn't done `with?` others.
+- **While it's done**: `until?` and `limit?`, `spare?` (waits for a limit, so much is left), `began?`, `usual?` `[from, to]` minutes, `merge?` (`waits`, `now`), `background?`, `long?` (as the state's `background`, and `then?`), `keeps?` (`folder`, `copies`, `disk`), `things?` (shared things it holds or waits for), `steps?` `[{at, text}]`, `room?` (its talk: a chat's ID for SUB).
+- **Order and ties**: `go?` (Start was pressed), `follows?`, `ready?`, `continues?` `{id, key, name, gone?}`, `waits?`, `with?` (keys of those done in one session), `place?` `{by?, to?, why?}`, `stands?` (why it doesn't start: `place`, `alone`, `one`, `hold`, `folder`, `merging`), `behind?` `{key, name}`, `lost?`,
+  `awaits?`, `next?` `[{kind, project, key?, title?, now?, asks?}]` (other projects' tasks), `answering?`, `relay?`, `left?` (`folder`: a cancelled one's changes stayed).
+- **What was said**: `answer?`, `enclosed?` `{pictures?, files?, secrets?}` (the person's answer, not passed on yet), `talking?`, `thread?` `[{at, kind, text?, with?, who?}]`, `events?` (Task's event), `work?` `{parts?: [{repo?, branch?, commits: [{hash, subject}], more?}], spent?, session?}`.
+- The server's own: `queued`, `group`, `changed`, `after`, `brief`, `tries`, `session`, `runs`, `answer_id`, `answer_from`, `asked`, `talk`, `reopened`, `ran`, `talked`, `for`, `agreed`, `answer_by`, `permits`, `need`, `checked`, `holds`, `was`, `no_copy`.
+
+**Task's event**: `at`, `kind`, `text?`, `with?`, `who?`, `place?`, `by?`, `was?` (an edited text before). `kind`: `added`, `edited`, `started`, `step`, `asked`, `failed`, `answered`, `said`, `replied`, `silent`, `merged`, `joined`, `done`, `reopened`, `cancelled`, `restored`,
+`needs`, `inquired`, `heard`, `waits`, `stopped`, `moved`, `freed`, `line`, `runs`, `ran`, `ready`, `passed`, `agreed`, `chat`. An unknown one: its text, if there's any.
+
+## Queue
+
+`auto` of a chat: `on`, `why?` (it stopped by itself), `jobs` `[{task, …}]` (being done), `at_once`, `serial?` (why only one goes at a time), `few?` `{why: alone|next, task}`, `until?`, `spare?`, `behind?`, `hold?` `{until}` (the server is about to restart).
+For apps from before: `now?`, `two`, `paused?`, `fails?`.
+
+## Inbox entry
+
+`id`, `kind` (`question`, `ask`, `task`, `stopped`, `notice`), `need` (`decide`, `allow`, `do`, `know`), `at`, `chat`, `project`, `project_ru?`, `topic?`, `item?`, `task?`, `key?`, `title?`, `failed?`, `question`, `question_ru?`, `replies?`, `command?`, `by`, `comments?`, `busy?`,
+`brief?` `{happened?, kind?, need?, then?, advice?}`: what somebody who read nothing else has to know. When it's over: `closed`, `how` (`answered`, `allowed`, `denied`, `dropped`, `taken`, `gone`, `read`), `answer?`, `who?` (if not the user), `why?`, `why_ru?`.
+
+Answered by its `kind`: `question` as a message with `answers`: `item`; `ask` by `/answer` with the item's `request_id` (get the item from `GET /api/inbox/entry`); `task` by `/answertodo`; `stopped` by `/auto` `{on:true}`; `notice` by `/api/inbox/read`.
+A thing that waits is one with `need` not `know` and no `closed`: that's the number on the badge.
+
+**Comment**: `id`, `at`, `by`, `kind` (`say`, `ask`, `report`, `failed`, `edit`, `event`, `step`), `text?`, `text_ru?`, `was?`, `with?`, `state?` (`queued`, `failed`), `passed?`, `decided?`, `event?`.
+
+## Limits
+
+Three shapes, by where they come from. `limits` is Claude's own: `{unifiedWindows: {five_hour: {utilization: 0…1, resetsAt}, seven_day: …, seven_day_<model>: …}}`. `codex`, `go`, `antigravity`: `{windows: [{used: 0…1, minutes?, resets?, group?}], plan?, at}`.
+`balance`: `{total, used, today, week, month, at}` in dollars. A window whose reset has passed is out of date: don't show its number.
+
+# Files, pictures, secrets
+
+- **A picture in a message** goes inside the request: `data` (ours: at most 1568 px, JPEG 0.82), `thumb` a small one of 240 px. Four at most, so that it fits 4 MB. Whole ones come back by `image`.
+- **A file to the computer**: `POST /api/uploads` `{size}` → `{id, url, token}`. Make a 32-byte key, encrypt: nonce (12 random bytes) ‖ ciphertext ‖ tag, ChaCha20-Poly1305. `PUT` it to `url` with `Authorization: Bearer <token>`, then name it in the message: `{blob: id, key, name, size}`, `key` in base64. Up to 200 MB.
+- **A file from the computer**: `GET /api/chats/:id/file` → `{url, key, token, del_token, name, size}`: `GET` with `token`, decrypt, `DELETE` with `del_token`. Only what the answer itself links to is given.
+- The relay keeps a file an hour and gives it once. 507: no room; 503: the computer isn't connected; 403: the token ran out.
+- **A secret** goes as text in `secrets` of a message. The computer keeps it; the conversation gets only an ID, and the agent only the name. The app keeps no copy.
+
+# Notifications
+
+The device gives its address on each connection: `POST /api/push {"kind":"apple","token":…,"env":"production"|"sandbox","lang":"ru"}`. The computer seals the note and hands it to the relay, which hands it to Apple with a general text, "New message". A part of the app decrypts it and puts in the real one; if it can't, the general text stays.
+
+- Key = HKDF-SHA256(DH(device permanent, computer permanent), empty salt, info "hegemon-push-v1"), 32 bytes: the same at both ends, so what decrypts it needs no connection.
+- What comes with Apple's message is `mac` (the computer's ID) and `box`: base64 of nonce ‖ ciphertext ‖ tag, ChaCha20-Poly1305 with the ID's text as additional data. Inside: `{title, body, chat, task, entry?}`, in the device's language.
+- A tap: with `entry`, that page of the inbox; with `task`, the task; else the chat. First over to the computer `mac`.
+- A later note about the same task or chat replaces the last (`collapse`, which tells the relay nothing). Notes about the chat on the screen aren't shown, and those already seen are taken away by the app.
+- **Google isn't there yet**: the relay refuses any `kind` but "apple" (`docs/protocol-review.md`, 3).
+
+# Markup
+
+What agents write is Markdown: paragraphs (a line break stays a break), headings, lists with checkboxes, quotes, fenced code, tables, rules, bold, italic, code, links, pictures. It has to draw well unfinished: an open code fence is code up to the end. On top of it:
+
+- **Quick replies.** A list at the end of an answer whose every item starts with an arrow (`- → Yes, at night`) is buttons, not text. The rules, the same as the server's `splitReplies` (`backend/replies.go`): only at the very end; each item `-`, `*` or `•`, then `→`; not inside a code block.
+  The paragraph before it, if it's plain prose, is the question and stands out. While it streams, hide a bare `-` at the end. Until Dec 22 it was a block ```` ```replies ````, which old chats still have.
+  Buttons can be pressed while the item is in the chat's `questions`; a tap sends a message with the reply as `text` and the item's `id` as `answers`. `shown` is the question that was before the person when they wrote words of their own.
+- **Task numbers**, `hgm-` and six of `a-z0-9`, anywhere but inside a path, a longer code or a link: a link to the task, by `GET /api/tasks?key=`. As the server's `keyRe`: `(?:^|[^\w/+=-])(hgm-[a-z0-9]{6})\b`, any case.
+- **Files.** `[name](path)` leads to a file on the computer, unless it has a scheme: open it by `GET …/file?item=&src=`, `src` exactly as written; `:12` or `#L12` at the end is a line. `![alt](path)` alone on a line is a picture, by `…/picture`; one with `https:` the device loads itself.
+- Nothing else is markup: cards come from an item's `kind`, `from`, `news` and `todo`, never from its text.
+
+# Languages
+
+- The server's own texts (errors, notices, reasons) are English on the wire. `backend/russian.json` has them in Russian, with `*` for what varies, and the app carries that file with it and translates as it shows (`ServerText` in `Language.swift`; `russian.go` is the same for notifications). An agent's words are never translated.
+- Where the text is made up on the spot, there's a second field: `activity_ru`, `title_ru`, `question_ru`, `why_ru`, `project_ru`, `text_ru`. "Empty project" as a description, and "New topic" as a title, are the server's words too.
+- `lang` is told only with the notifications' address.
+
+# Versions
+
+Today two whole numbers: `api` in the welcome (what the server can do) and `api` in the hello (what the app can show). How they're compared, and what each means: `docs/versions.md`. For another app:
+
+- Hide what the server is too old for. The numbers that matter: 6 `saytodo`, 7 cancelling, 8 topics, 9 the speech model, 10 projects around repositories, 11 a project's files, 13 what a task changed.
+- `app_api` in `GET /api/version` greater than the app's own `api`: say "Update the app". It's one number for all apps today, so for a second one it means nothing yet (`docs/protocol-review.md`, Versions).
+- `newer`, `newer_why`: a new server couldn't install itself; `ready`: it's there and starts within ten minutes.
+
+# What the app does by itself
+
+Not on the wire, and to be made again in each app:
+
+- **A message is shown at once**, as sending, under the ID it will have; a failure stays with "Send again" and the same `client_id`. So with tasks, answers and the inbox: what the person did is seen before the computer says so, and goes back if it refuses.
+- The text appears evenly, not in the jerks it comes in; the feed follows it unless the person reads above (`docs/chat-ui.md`).
+- `POST …/read` when a chat is on the screen and in front.
+- Thinking in a row is one line; without words it's shown only from 10 s. A turn's steps, a task's question and the news fold (Whose words).
+- How a task stands, and in which group; what's counted as waiting; which agent a model is; when a limit's number is old.
+- What isn't sent (a draft with pictures) and the last known list are kept on the device, for a start without a connection.
+- Attaching: pictures made smaller, files by the store, secrets apart.
+
+# The computer's side of the relay
+
+For completeness; an app doesn't need it.
+
+- The ID is the first 16 bytes, in hex, of SHA-256 of the computer's Ed25519 public key. On `/v1/mac` the relay sends `{"challenge":<32 bytes>}`, the computer answers `{id, key, sig}`, `sig` over "tower-relay-v1" ‖ the bytes; then `{"ok":true}` or `{"ok":false,"error":…}`.
+- One socket for all devices: channel (u32 big-endian) ‖ kind (1 opened, 2 a message, 3 closed) ‖ the message, 4 MB and 5 bytes at most. A longer one ends the whole connection, with all devices on it.
+- Tokens for the HTTP paths: `Authorization: Bearer <base64url JSON>.<base64url signature>`, signed over a word of its own ‖ the JSON: "tower-blob-v1" `{mac, key, blob, op: put|get|del, size, exp}`, "hegemon-model-v1", "hegemon-push-v1" and "hegemon-computer-v1" (with `sum`, SHA-256 of the body).
+- Room for files: 2 GB in all, 600 MB a computer. Only computers that are connected, or were lately, may use the store, the model and the notifications (`docs/devices.md`, Strangers).

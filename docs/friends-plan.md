@@ -62,8 +62,8 @@ removed on the computer or on the phone goes from both lists.
    computer" when it's too old. 
 7. Guarding the relay: the limits are there since Dec 24; the sign-in is asked of nobody until `SIGNIN_REQUIRED` is on (`docs/devices.md`).
 8. "Report a problem": a log without the conversations.
-9. A description of the contract between phone and server (connection, encryption, requests, events): it's only in the code. Android will be written from it, as an app
-   of its own: ours is Swift, about 16,600 lines.
+9. ~~A description of the contract between phone and server~~ (done Dec 29, `docs/protocol.md`; what to mend in it first, `docs/protocol-review.md`). Android will be written from it, as an app
+   of its own: ours is Swift, about 33,000 lines.
 10. Don't write "Mac" into new texts: show the computer's name.
 11. One app will want several servers (a Mac and a remote Linux).
 12. Linux: see below.
@@ -182,7 +182,7 @@ on a machine, why it's so, what was checked. Left:
 8. Without the user's accounts: names of projects by the agent that's there (by our server since Dec 24, which will do till then), descriptions not all at once and not without asking, no microphone where there's no recognition.
 9. A trial on a clean account or another Mac, from nothing to the first answer. Everything marked "not checked" here is seen then.
 
-**Step 2, after the first friend**, by what they stumble on: one Mac app with the server inside, which updates itself; dictation's model by a button, languages other than Russian; "Report a problem"; the contract written down;
+**Step 2, after the first friend**, by what they stumble on: one Mac app with the server inside, which updates itself; dictation's model by a button, languages other than Russian; "Report a problem"; ~~the contract written down~~ (Dec 29);
 "Mac" out of the old texts; several computers in one app; TestFlight.
 
 **Step 3**: Linux (~~systemd~~, ~~signing the agents in from the phone~~: Codex and OpenCode, the others by a command), then Android from the contract, with Google's notifications.

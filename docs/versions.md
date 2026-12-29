@@ -1,5 +1,7 @@
 # The app's and the server's versions (hgm-bhsbu9, Dec 25)
 
+How it is. Where it falls short once there are several apps, and the rules proposed: `docs/protocol-review.md`, Versions.
+
 Friends' apps and servers are updated at different times. Each side says its version, and what one lacks is said as "Update the computer" or
 "Update the app", with how. Before: "it shows up once it restarts", true only for the user's own Mac.
 

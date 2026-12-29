@@ -42,6 +42,8 @@ changing anything in it**, and search `docs/` when something looks odd: it may b
 - `docs/friends-plan.md`: Hegemon for the user's friends (Dec 24): what's decided, the sign-in by email and code, what in the code is still tied to one person or the Mac, Linux, the steps, what the user has to decide.
 - `docs/linux.md`: the server on Linux: putting it on a machine, the systemd service, the Trash, pictures, bubblewrap, signing the agents in without a browser, trying it in a virtual machine.
 - `docs/release.md`: the one command that installs the server on others' computers, its JSON for the app, updates by itself, taking a bad version back, removing, making a release (only with the user's yes), Apple's signature.
+- `docs/protocol.md`: the protocol between an app, the relay and the computer, told so that another app (Android) can be written from it: connection, keys, requests, events, types, markup. `TestProtocolDoc` stops a path or a field that isn't in it: change it with the code.
+- `docs/protocol-review.md`: what's wrong with the protocol and what to change before a second app, what not to touch, and the rules proposed for versions of several apps (not decided yet).
 - `docs/versions.md`: the app's and the server's versions, "Update the computer" and "Update the app", which numbers to raise when, a request sent twice.
 - `docs/first-launch.md`: the first launch (this Mac or another computer, an agent if none is ready), "This Mac" in the settings, trying it on a Mac without touching the real server.
 - `docs/control.md`: the server run from the Mac app: its state, restart, the log to give to somebody (a new `log.Printf` goes into `log_formats.txt`).
