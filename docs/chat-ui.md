@@ -94,8 +94,8 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
   finished task's card had taken them away; a permission request after it hides them until it's answered):
   gradient-filled with dark text, one per row on the right, like your messages (two in a row and one under looked uneven) (the user picked a draft with outlined pills, then asked for
   bright ones, found them too bright, saw three calmer tones and kept these; a card and bubble-style drafts lost; `-demoQuestion YES [-questionStyle 1|2|3]`).
-  A tap sends the line. A request to do something and report back ("install it and tell me")
-  gets the same (the user asked): "Done", "Still broken". The prompt asks for the question or
+  A tap sends the line. A request to do something and report back
+  gets the same (the user asked), but only for what they alone can do ("sign in to the site": "Done, signed in"): the examples "install it and try", "It works", "Still broken" went on Dec 29, since they taught the agents to hand out checks (`docs/instructions.md`, Who checks). The prompt asks for the question or
   request last, right before the replies (once a remark came after it and got set apart); a "?"
   check was tried and dropped, since requests have none. When the last block isn't a paragraph
   the buttons go under the answer alone.

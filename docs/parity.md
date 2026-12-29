@@ -182,6 +182,7 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
     and its answers (`unask`), eight runs of eight kept it, and what was really pointless went. Antigravity (Gemini Helium) did all three as well.
     A folder in `$TMPDIR` it deleted unasked (note 4), so the probe's folder now lies in the user's caches. Its first permission had no word on what follows: the message about a stopped step now names the parts of the report,
     and where one still lacks it the app says it itself (`EntryPage.allowed`). The probes run with the server's check of questions on (`checkBriefs`).
+44. hgm-hacffh, Dec 29: `docs/instructions.md`, "Who checks". Probes `check-chat`, `check-task`, `whole-try` on Haiku, GPT-6 Luna, DeepSeek V4.1 Flash on Go and Gemini Helium: finished work ended with no request to check it on any.
 
 Besides: **Google keeps Antigravity's conversations** (`docs/engines.md`), and since HQ and moving work are on for it too, `hegemon projects` there tells Google the names and descriptions of the user's projects, and `hegemon task list` in HQ the titles and reports of their tasks.
 

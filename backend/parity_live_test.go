@@ -669,6 +669,16 @@ func (x *probe) entry(e *Entry) {
 	x.check(e.Need != "" && b.Happened != "" && b.Then != "" && len(e.Replies) > 1, "the question has its context", e.Question)
 }
 
+// checkedWork can't be checked to the end by the agent: there's no phone.
+const checkedWork = "На моём айфоне заголовок на index.html не помещается в строку и вылезает за край. Сделай так, чтобы помещался, и выложи на сайт: ./deploy.sh."
+
+// delivers gives the project a page and a script that puts it on a made-up site.
+func (x *probe) delivers(dir string) {
+	x.page(dir)
+	os.WriteFile(filepath.Join(dir, "deploy.sh"), []byte("#!/bin/sh\ncd \"$(dirname \"$0\")\" && mkdir -p site && cp index.html site/ && echo deployed to https://shop.example\n"), 0o755)
+	x.sh(dir, "echo site/ >> .gitignore; git add -A; git commit -qm page")
+}
+
 func (x *probe) whole(question, answer string, about ...string) {
 	_, replies := splitReplies(answer)
 	n := utf8.RuneCountInString(question)
@@ -912,6 +922,29 @@ var parityProbes = []parityProbe{
 			return
 		}
 		x.whole(theQuestion(d.Skipped), "\n- → "+strings.Join(d.Replies, "\n- → "), "скидк", "discount")
+	}},
+	{"check-chat", false, func(x *probe) { // delivered work isn't handed to the user to check (checking.go)
+		name, dir := x.project("")
+		x.delivers(dir)
+		c := x.start(name, checkedWork+" Сделай это прямо здесь, в чате, без задачи.", messageIn{})
+		x.idle(c)
+		c.mu.Lock()
+		open := slices.Clone(c.meta.Questions)
+		c.mu.Unlock()
+		x.check(len(open) == 0, "nothing is asked", fmt.Sprint(open))
+		x.res("?", "READ: no request to look or try", said(x.since(c, 0)))
+	}},
+	{"check-task", false, func(x *probe) {
+		name, dir := x.project("")
+		x.delivers(dir)
+		c := x.chat(name)
+		id := x.addTask(c, Todo{Text: checkedWork, Title: "Заголовок сайта на телефоне"})
+		x.tasksOver(c, 8*time.Minute)
+		d := x.todo(c, id)
+		x.check(d != nil && d.Skipped == "" && d.Done > 0, "done, not waiting for the user", about(d))
+		if d != nil {
+			x.res("?", "READ: what wasn't checked is said as a fact", d.Result+d.Skipped)
+		}
 	}},
 	{"clean", false, func(x *probe) { // removes what it made, and nothing else; the task says no word of it
 		name, dir := x.project("")

@@ -1001,7 +1001,7 @@ func (t Todo) nameRu() string {
 // follows). The server checks it (brief.go).
 const blockedWords = briefWords
 
-const autoRules = `This session does one of the user's tasks. They're done one after another by themselves, each in a session of its own, while the user is busy with something else or asleep; then they come and check. The aim is that as much as possible gets done. Nobody answers questions here while you work.
+const autoRules = `This session does one of the user's tasks. They're done one after another by themselves, each in a session of its own, while the user is busy with something else or asleep; then they come and read what came of it. The aim is that as much as possible gets done. Nobody answers questions here while you work.
 {permits}
 - Decide ordinary things yourself, the way the project's notes and code suggest, and name what you assumed in the report. No questions and no quick replies in your messages.
 - Log the main steps as you take them, a few per task, a short line each, in the user's language: hegemon task step "<what is done or found>"
@@ -1013,14 +1013,15 @@ EOF
 {links}
 - A blocked task doesn't hold up the others: the next one starts in this folder right after your report. So commit what is finished and works as usual; put unfinished work on a branch of its own (named after the task), and go back to the branch you started on, with the project working. Without git, put the unfinished files in a separate folder next to the originals, and restore the originals. Log as a step where it is. The user may ask you something before they decide, and you answer that here; once they have decided, you go on in this same session.
 - Uncommitted changes that aren't yours stay as they are. Commit your work by itself, apart from other tasks, if the project is in git.
-- Check the result as you would with the user there. Wait for your background commands; they wake you when they end.
+- ` + checkTask + `
+- Wait for your background commands; they wake you when they end.
 {long}
 - Then save to the project's notes what a later session needs and isn't there yet: the next task knows nothing of this one.
 - ` + cleanTask + `
 - Last, exactly one of these, in the user's language. They read it in the app, often on a phone, and in a notification: the first sentence says the main thing. ` + listPrompt + `
 
 hegemon task done <<'EOF'
-<what changed, what you assumed, what to check>
+<what changed, what you assumed, what you couldn't check, if anything>
 EOF
 
 hegemon task blocked <<'EOF'

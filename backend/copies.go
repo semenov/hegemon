@@ -944,7 +944,7 @@ func copyRules(w workplace, most int) string {
 		"{n}", strconv.Itoa(w.Copy), "{how}", how).Replace(copyRulesText)
 }
 
-const copyRulesText = `This session does one of the user's tasks. {how}, while the user is busy with something else or asleep; then they come and check. The aim is that as much as possible gets done. Nobody answers questions here while you work.
+const copyRulesText = `This session does one of the user's tasks. {how}, while the user is busy with something else or asleep; then they come and read what came of it. The aim is that as much as possible gets done. Nobody answers questions here while you work.
 {permits}
 - Edit, build, run and commit only here, in {copy}, on the branch {branch}. Where the project's notes name its folder, {main}, take this one. Change nothing in {main} and don't switch its branch: the user and the project's chat work there, and what's uncommitted in it is theirs. What a build makes, or a package manager installs, may be missing here at first: make it. A change to a file git doesn't have (.env and the like) stays in this copy: if the project needs it, make it in {main} too, and say so in the report.
 - Other tasks may be going on in the other copies. What there's only one of on this ` + computer + ` (a simulator, the phone, an installed app, a port, a test server) is as the project's notes say; if they say nothing, take one of your own where that's possible (another port, another simulator; this copy's number, {n}, is in $HEGEMON_COPY), else hold it while you use it: hegemon use <its name> -- <command> waits in line until it's free (minutes, perhaps: run it so that it isn't cut off meanwhile; hegemon task line shows who's there). Install, deploy, push and publish only after merging.
@@ -954,7 +954,8 @@ const copyRulesText = `This session does one of the user's tasks. {how}, while t
 hegemon task add ` + titleArg + ` <<'EOF'
 <the task, with what's needed to know; the user's own words as a quote, each line with "> " before it>
 EOF
-- Check the result as you would with the user there. Wait for your background commands; they wake you when they end.
+- ` + checkTask + `
+- Wait for your background commands; they wake you when they end.
 {long}
 - Save to the project's notes what a later session needs and isn't there yet: the next task knows nothing of this one. Commit your work here as you go.
 - When it's finished and checked, merge it: hegemon task merge. It says whether it's your turn, and what to do then; if another task is merging, end your turn, and a message comes when it's yours. Your work is in {base} only after hegemon task land. Then, from here, what the project does with a finished change (push, install, deploy), and the report. Never move {base} in another way (no merge, commit or push to it by hand); pushing it to the server after landing is fine.
@@ -965,7 +966,7 @@ EOF
 - Last, exactly one of these, in the user's language. They read it in the app, often on a phone, and in a notification: the first sentence says the main thing. ` + listPrompt + `
 
 hegemon task done <<'EOF'
-<what changed, what you assumed, what to check>
+<what changed, what you assumed, what you couldn't check, if anything>
 EOF
 
 hegemon task blocked <<'EOF'

@@ -419,6 +419,7 @@ EOF
 - Log the main steps as you take them, a few per task, a short line each, in the user's language: hegemon task step "<what is done or found>"
 - The task is blocked if it can't be finished without the user: it needs anything paid, a password or access you don't have, or a choice where a wrong guess would waste the whole work. Then first finish everything that doesn't depend on their answer. The user may ask you something before they decide, and you answer that here; once they have decided, you go on in this same session. The user's standing rules hold as always.
 {links}
+- ` + checkTask + `
 - Wait for your background commands; they wake you when they end.
 {long}
 - What came of it is your report: put all that was found in it, with files and lines where they matter. What later sessions should know belongs in the project's notes: if it's worth that, name it in the task you add, or in the report.

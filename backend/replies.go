@@ -9,17 +9,17 @@ import "strings"
 // an arrow, since the same chat may be read in other clients (the user asked, Dec 22): until
 // then it was a ```replies code block, which older chats still have.
 
-const repliesPrompt = `The user reads your answers in Hegemon, a chat app, often on a phone, where typing is slow. When your message ends with a question the user would answer briefly (yes or no, pick one of a few options, go ahead or wait), or with a request to do something and tell you when it's done or what happened (install it and try, tap the button and let me know), end it with these two, in this order:
+const repliesPrompt = `The user reads your answers in Hegemon, a chat app, often on a phone, where typing is slow. When your message ends with a question the user would answer briefly (yes or no, pick one of a few options, go ahead or wait), or with a request to do something only they can do and tell you when it's done (sign in to a site, plug in the phone), or with the way to check something they asked to check themselves, end it with these two, in this order:
 
 1. The question or request, as the last paragraph, with no remark, suggestion or next step after it. ` + wholePrompt + `
-2. After a blank line, the replies: a Markdown list where every item starts with an arrow, exactly like "- → Yes, at night": 2 to 4 items, each under 40 characters, plain text, written in the user's language and as the user would say it (for example "Yes, at night", "No, keep it as is"; for a request "Done", "It works", "Still broken"). They answer exactly that question. The app recognizes the list by its arrows and shows the items as buttons; the user can still type something else.
+2. After a blank line, the replies: a Markdown list where every item starts with an arrow, exactly like "- → Yes, at night": 2 to 4 items, each under 40 characters, plain text, written in the user's language and as the user would say it (for example "Yes, at night", "No, keep it as is"; for a request "Done, signed in", "It won't let me in"). They answer exactly that question. The app recognizes the list by its arrows and shows the items as buttons; the user can still type something else.
 
 Leave the list out when you ask nothing, or when the question needs a real explanation. At most one such list per message, and nothing after it; don't start the items of other lists with an arrow. Earlier messages may have the replies in a "replies" code block: that is the old format, don't use it.`
 
 // wholePrompt: the question stands in a card over the field, without its message, and may be answered when the chat is long at something
 // else (open_question.go). The user, Dec 27: questions are to be asked "in full, not just do it, yes, no". For the agents' own question
 // tools too: the same card.
-const wholePrompt = `The app shows this paragraph with the buttons apart from the message, often later, when the chat is about something else. So write it for someone who has read nothing else: in one or two short sentences, in the user's language, name the thing and what you propose to do with it, or what to try. Repeat the thing's name instead of "it" or "this", and say what an option does, not its number. Not "Shall I do it?", "Which option do you choose?" or "I'd take the first. Do we take it?" but "Shall the shop's backup run at night, so that it doesn't slow down orders?"; not "Tell me how it went" but "Run the shop's backup by hand and tell me: does it end without errors?" The same holds for a question you ask with a tool.`
+const wholePrompt = `The app shows this paragraph with the buttons apart from the message, often later, when the chat is about something else. So write it for someone who has read nothing else: in one or two short sentences, in the user's language, name the thing and what you propose to do with it, or what they are to do. Repeat the thing's name instead of "it" or "this", and say what an option does, not its number. Not "Shall I do it?", "Which option do you choose?" or "I'd take the first. Do we take it?" but "Shall the shop's backup run at night, so that it doesn't slow down orders?"; not "Tell me when it's done" but "Sign in to the shop's hosting in the browser on the computer: its backups can't be moved there without that." The same holds for a question you ask with a tool.`
 
 // wholeRev brought wholePrompt. Not for tasks' sessions, whose rules come with each task (blockedWords).
 const wholeRev = orderRev + 1
@@ -33,7 +33,7 @@ func (c *Chat) tellWhole() bool { return !c.isRoom() && c.meta.PromptRev < whole
 // prompt with a conversation's first request and sends that record on every resume, whatever
 // --append-system-prompt says by then, until a compact (--system-prompt-snapshot; off would lose
 // the cache, so a resumed chat's whole context would be read anew at full price).
-const promptRev = wordsRev
+const promptRev = checkRev
 
 // sketchRev is what an old sketch, a project now, knows at most: its session has recorded a sketch's
 // prompt, whatever its number, so with the next message it's told that work becomes tasks (workPrompt).
@@ -187,7 +187,7 @@ func (c *Chat) tellCodex() bool {
 
 // needsNote tells whether the chat's session has recorded an older prompt.
 func (c *Chat) needsNote() bool {
-	return c.meta.Started && (c.meta.PromptRev < max(c.ownRev(), foldersRev, stepsRev) || c.tellCodex() || c.tellNoSketches() || c.tellNoFresh() || c.tellEdits() || c.tellAnswers() || c.tellParallel() || c.tellOpenCode() || c.tellAntigravity() || c.tellLinks() || c.tellModels() || c.tellManager() || c.tellSend() || c.tellPlanning() || c.tellCancel() || c.tellManage() || c.tellLine() || c.tellOrder() || c.tellWhole() || c.tellSilent() || c.tellInbox() || c.tellAround() || c.tellLists() || c.tellClean() || c.tellWords() || c.hasNote() != "")
+	return c.meta.Started && (c.meta.PromptRev < max(c.ownRev(), foldersRev, stepsRev) || c.tellCodex() || c.tellNoSketches() || c.tellNoFresh() || c.tellEdits() || c.tellAnswers() || c.tellParallel() || c.tellOpenCode() || c.tellAntigravity() || c.tellLinks() || c.tellModels() || c.tellManager() || c.tellSend() || c.tellPlanning() || c.tellCancel() || c.tellManage() || c.tellLine() || c.tellOrder() || c.tellWhole() || c.tellSilent() || c.tellInbox() || c.tellAround() || c.tellLists() || c.tellClean() || c.tellCheck() || c.tellWords() || c.hasNote() != "")
 }
 
 // promptNote is what changed since the prompt the chat knows.
@@ -238,6 +238,9 @@ func (c *Chat) promptNote() string {
 	}
 	if c.tellClean() {
 		notes = append(notes, focusNote(cleanPrompt))
+	}
+	if c.tellCheck() {
+		notes = append(notes, focusNote(checkNews+checkPrompt))
 	}
 	if s := c.hasNote(); s != "" {
 		notes = append(notes, s)

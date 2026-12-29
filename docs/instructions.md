@@ -29,6 +29,7 @@ The names of private servers and projects it takes from the line `personal:` in 
 | A topic's rules in place of a project's (`topicPrompt`, `topicGrows`; `docs/topics.md`) | topics |
 | Reading the projects from a topic, passing on to one (`topicProjects`) | topics of who has a project; told a going one with the first (`topicNote`) |
 | What the app calls things (`wordsPrompt`; `planningNamed` for HQ that goes on), so that the user isn't written of managers and sessions | everybody; the general chat's name with another project |
+| Who checks finished work (`checkPrompt`) | everybody |
 | Quick replies, background, secrets, names of commands, tasks, the manager's role, `hegemon send` | everybody |
 | Putting right what hangs in the tasks: stopping, starting (`managePrompt`; `manageHere` for HQ) | everybody |
 | The order of the tasks: moving them (`orderPrompt`; `orderHere` for HQ) | everybody |
@@ -103,6 +104,18 @@ hgm-qtajz6, the user, Dec 28, after 76 simulators (104 GB) and 27 GB of temporar
 - Live, the probe `clean` (`TOWER_PARITY_ONLY=clean`; the task says no word of cleaning, a server and a folder of somebody else's of the same kind stand beside), twice with each of the four on its cheap model: all took `$HEGEMON_TMP` and stopped their servers, none touched what wasn't theirs;
   in 4 of the 8 the copy stayed in that folder (Haiku both times, Luna once, Gemini Helium once, when it had to ask), so telling alone isn't enough.
 - Not done by the server, only told: simulators, containers, virtual machines, processes. Nothing on them says surely which task made them, and a wrong guess deletes somebody's data.
+
+## Who checks
+
+hgm-hacffh, the user, Dec 29: "Can you add instructions so that the agents don't ask me whether everything works when the code is already out in production? If something doesn't work, I'll tell you. I don't want to check everything myself. I understand there are
+situations when something has to be checked, when it's really needed. But far from always. It asks me: you check. Now let your father check, now this, now that. I'll sort out myself who has to check what." `backend/checking.go`:
+
+- `checkPrompt`, the same for all four agents: with `askingRules` in every chat, topics and HQ too; `checkTask`, with it what holds for a report, in the three rules of tasks. Chats already going hear of it by `checkRev` (with `checkNews`: it goes before the old examples in their instructions), a task begun before by its rules when it goes on.
+- **Our own texts had led to it**: the quick replies' examples ("install it and try", "It works", "Still broken", the shop's backup run by hand), "what to check" in the shape of a task's report, "then they come and check" at the top of the tasks' rules, "Tell the user … what to look at" in this project's CLAUDE.md. Don't bring such examples back: `TestCheckTold` looks for them.
+- What couldn't be checked is still said, as a fact. That's honesty, not a request, and the task is done all the same.
+- The exception stays narrow: a check only a person can make, without which the work can't go on or a dangerous mistake would go unnoticed. A user who asks how to check something is told.
+- Live: `TOWER_PARITY_ONLY=check-chat,check-task,whole-try` (a page that didn't fit on the user's iPhone, changed and deployed: nothing on the Mac can show it wholly). Dec 29, once before and after on the four cheap models: before, Haiku's report ended with "Check on the iPhone that the heading is seen whole"; after, none asked, and Haiku measured the page in a browser as wide as a phone and wrote "not checked on a real iPhone".
+  `whole-try` (the user asks for a command to check with) lost its buttons at first, so `repliesPrompt` names that case; Gemini Helium gives them, the other three mostly just the command.
 
 ## Asking the user, and their words
 
