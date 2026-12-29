@@ -95,7 +95,7 @@ drive the app by themselves for recording (see docs/testing.md). Gestures are dr
   per chat. Its output becomes items (user, text, thinking, tool, ask, notice, turn); every change
   is an event with a sequence number. Permission prompts and AskUserQuestion arrive as
   `can_use_tool` control requests and are answered from the phone. Idle processes stop after
-  20 minutes; the next message resumes the chat with `--resume` (its Claude session is
+  a day; the next message resumes the chat with `--resume` (its Claude session is
   `meta.session`; `POST /api/chats/<id>/reset` starts a new one, keeping the history on screen).
   Context size and limits come from the stream (`usage`, `contextWindow`, `rate_limit_event`).
 - `backend/subscribe.go`: the phone subscribes (`SUB /chats`, `SUB /chats/<id> {after}`); events

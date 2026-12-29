@@ -62,6 +62,7 @@ changing anything in it**, and search `docs/` when something looks odd: it may b
 - `docs/traffic.md`: what goes through the relay and how much, the list and the tasks sent as changes, how to measure, a device on a bad network.
 - `docs/similar-apps.md`: other apps in the same niche, for comparison (Dec 24).
 - `docs/history.md`: the rename from Tower.
+- `docs/architecture.html`: slides for the user, in Russian: how it all works from above (what lies where, how chats and tasks are tied, the markup, the paths of a message and of a task). Told from the code of Dec 29; when one of those changes, so does its slide. One file with nothing from outside, the fonts at its end hold only the letters it uses. After a change: `uv run --with playwright python tools/check-slides.py docs/architecture.html <folder>`: what's cut off or overlaps in six sizes, and screenshots to look at.
 
 A few that are easy to break without knowing:
 
