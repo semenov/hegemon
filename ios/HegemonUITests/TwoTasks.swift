@@ -12,8 +12,8 @@ final class TwoTasks: XCTestCase {
     }
 
     private func project() {
-        // Named by its words: "Open", «Открыты».
-        let open = app.buttons.matching(NSPredicate(format: "identifier IN {'today.Open', 'today.Открыты'}")).firstMatch
+        // Named by its words: "Not started", «Не начаты».
+        let open = app.buttons.matching(NSPredicate(format: "identifier IN {'today.Not started', 'today.Не начаты'}")).firstMatch
         XCTAssertTrue(open.waitForExistence(timeout: 20))
         sleep(1)
         open.tap()
@@ -22,10 +22,16 @@ final class TwoTasks: XCTestCase {
         sleep(1)
     }
 
-    private func flip(_ sw: XCUIElement, to value: String) {
-        sw.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
-        sleep(2)
-        XCTAssertEqual(sw.value as? String, value)
+    /// The number and the rules are in a panel, a tap away from the list.
+    private func panel() {
+        app.buttons["tasks.atonce"].firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["tasks.atonce.note"].firstMatch.waitForExistence(timeout: 10))
+        sleep(1)
+    }
+
+    private func close() {
+        app.buttons["atonce.close"].firstMatch.tap()
+        sleep(1)
     }
 
     /// The screen under this one has the same words.
@@ -46,37 +52,37 @@ final class TwoTasks: XCTestCase {
         project()
         if old == "1" {
             Tasks.shot(app, "two-old")
-            XCTAssertFalse(number(1).exists)
+            XCTAssertFalse(app.buttons["tasks.atonce"].exists)
             return
         }
-        XCTAssertTrue(number(2).isSelected)
         Tasks.shot(app, "two-project")
         XCTAssertTrue(app.staticTexts["Merging"].exists)
         XCTAssertTrue(app.staticTexts["Waits to merge"].exists)
+        panel()
+        XCTAssertTrue(number(2).isSelected)
         XCTAssertEqual(number(3).exists, old == nil)
-
         if old == nil {
-            app.buttons["tasks.rules"].firstMatch.tap()
-            XCTAssertTrue(app.buttons["rules.close"].waitForExistence(timeout: 5))
-            sleep(1)
+            XCTAssertTrue(app.descendants(matching: .any)["tasks.rules"].firstMatch.exists)
             Tasks.shot(app, "two-rules")
-            app.buttons["rules.close"].tap()
-            sleep(1)
             pick(3)
             Tasks.shot(app, "two-three")
         }
+        close()
 
         tap("Fix the typo in the README")
-        let alone = app.switches["task.alone"].firstMatch
-        XCTAssertTrue(alone.waitForExistence(timeout: 10))
+        let alone = app.descendants(matching: .any)["task.alone"].firstMatch, reads = app.descendants(matching: .any)["task.readonly"].firstMatch
+        XCTAssertTrue(app.buttons["task.menu"].waitForExistence(timeout: 10))
         sleep(1)
-        XCTAssertEqual(alone.value as? String, "0")
-        flip(alone, to: "1")
+        XCTAssertFalse(alone.exists)
+        Tasks.option(app, "Goes alone", shot: "two-menu")
+        XCTAssertTrue(alone.exists)
         Tasks.shot(app, "two-alone")
         // One that changes no files goes beside the others anyway.
-        flip(app.switches["task.readonly"].firstMatch, to: "1")
+        Tasks.option(app, "Changes no files")
+        XCTAssertTrue(reads.exists)
         XCTAssertFalse(alone.exists)
-        flip(app.switches["task.readonly"].firstMatch, to: "0")
+        Tasks.option(app, "Changes no files")
+        XCTAssertFalse(reads.exists)
         app.navigationBars.buttons.firstMatch.tap()
         sleep(1)
 
@@ -86,6 +92,7 @@ final class TwoTasks: XCTestCase {
         Tasks.shot(app, "two-merging")
         app.navigationBars.buttons.firstMatch.tap()
         sleep(1)
+        panel()
         pick(1)
         Tasks.shot(app, "two-off")
         pick(2)
@@ -97,7 +104,7 @@ final class TwoTasks: XCTestCase {
         app.launch()
         sleep(3)
         Tasks.open(app)
-        XCTAssertTrue(app.descendants(matching: .any)["tasks.atonce.note"].firstMatch.waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["tasks.atonce"].firstMatch.waitForExistence(timeout: 15))
         sleep(1)
     }
 
@@ -105,6 +112,8 @@ final class TwoTasks: XCTestCase {
     func testSerial() {
         for (chat, git) in [("c0", false), ("b0", true)] {
             staged(chat)
+            Tasks.shot(app, "serial-list-\(chat)")
+            panel()
             XCTAssertEqual(number(1).exists, git)
             XCTAssertEqual(app.descendants(matching: .any)["tasks.atonce.note"].firstMatch.label.contains("git"), !git)
             Tasks.shot(app, "serial-\(chat)")
@@ -125,13 +134,32 @@ final class TwoTasks: XCTestCase {
         }
     }
 
+    /// The switches in a task's menu, and what they say on its page. `tools/stage-few.py`, TOWER_RU=1.
+    func testOptions() {
+        let ru = ProcessInfo.processInfo.environment["TOWER_RU"] == "1"
+        staged("d0")
+        app.descendants(matching: .any).matching(identifier: "task.row").allElementsBoundByIndex.last { $0.isHittable }?.tap()
+        XCTAssertTrue(app.buttons["task.menu"].waitForExistence(timeout: 10))
+        sleep(1)
+        Tasks.shot(app, "options-page")
+        Tasks.option(app, ru ? "Идёт одна" : "Goes alone", shot: "options-menu")
+        XCTAssertTrue(app.descendants(matching: .any)["task.alone"].firstMatch.waitForExistence(timeout: 5))
+        Tasks.shot(app, "options-alone")
+        Tasks.option(app, ru ? "Не меняет файлы" : "Changes no files")
+        XCTAssertTrue(app.descendants(matching: .any)["task.readonly"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.descendants(matching: .any)["task.alone"].firstMatch.exists)
+        Tasks.shot(app, "options-reads")
+    }
+
     /// One began in the project's folder itself, then 2 is set: the next starts at once, and two finished ones say after which
     /// they're merged. `tools/stage-few.py`, TOWER_RU=1.
     func testBeside() {
         staged("f0")
         let badges = app.staticTexts.matching(NSPredicate(format: "identifier == 'task.state' AND label IN {'In progress', 'В работе'}"))
+        panel()
         if !number(1).isSelected { pick(1) } // from a run before
         number(2).tap()
+        close()
         let two = expectation(for: NSPredicate { _, _ in badges.count == 2 }, evaluatedWith: nil)
         wait(for: [two], timeout: 15)
         XCTAssertFalse(few.exists)
@@ -156,8 +184,7 @@ final class TwoTasks: XCTestCase {
         project()
         sleep(2)
         Tasks.shot(app, "two-ru")
-        app.buttons["tasks.rules"].firstMatch.tap()
-        sleep(2)
+        panel()
         Tasks.shot(app, "two-ru-rules")
     }
 }

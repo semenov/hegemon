@@ -105,7 +105,7 @@ func TestHaltWhole(t *testing.T) {
 	r.manages("halt", "A", "r1", "It hung on the stand", "r1 is stopped")
 	r.ended("A", "stopped")
 	r.doing("A")
-	r.got("The project's manager stopped it, after")
+	r.got("The project's chat stopped it, after")
 	r.got("(why: It hung on the stand)")
 	r.got("since it hung or was in the way")
 }

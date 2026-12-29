@@ -269,7 +269,7 @@ func (c *Chat) notifyComment(root string) {
 	} else if it != nil && it.Kind == "notice" {
 		entry = "n/" + c.meta.ID + "/" + root
 	}
-	by, ru := ": the manager answers", ": отвечает менеджер"
+	by, ru := ": the project chat answers", ": отвечает чат проекта"
 	if a := c.chatAuthor(); a.Kind != auChat { // HQ and a topic have their own names
 		by, ru = ": "+agentName(a.Engine)+" answers", ": отвечает "+agentName(a.Engine)
 	}

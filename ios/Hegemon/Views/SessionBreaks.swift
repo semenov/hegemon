@@ -42,7 +42,7 @@ struct FreshRow: View {
                 Rectangle().fill(Theme.violet.opacity(0.35)).frame(height: 1)
                 HStack(spacing: 6) {
                     Image(systemName: task == nil ? "sparkles" : "arrow.uturn.backward").font(.ui(12)).foregroundStyle(Theme.violet)
-                    Text(task == nil ? tr("New session", "Новая сессия") : tr("Back to a task", "Назад к задаче")).font(.ui(13.5, .semibold)).foregroundStyle(Theme.text)
+                    Text(task == nil ? tr("New conversation", "Новый разговор") : tr("Back to a task", "Назад к задаче")).font(.ui(13.5, .semibold)).foregroundStyle(Theme.text)
                 }
                 .fixedSize()
                 Rectangle().fill(Theme.violet.opacity(0.35)).frame(height: 1)
@@ -52,7 +52,7 @@ struct FreshRow: View {
             // What the session above cost: the count starts over here (the user asked).
             if let turns = item.turns, turns > 0 {
                 // Codex doesn't say what its answers would cost.
-                Text(tr("The session above: ", "Сессия выше: ") + (item.costUsd.map { $0 > 0 ? SessionCost.money($0) + " · " : "" } ?? "") + SessionCost.answers(turns))
+                Text(tr("The conversation above: ", "Разговор выше: ") + (item.costUsd.map { $0 > 0 ? SessionCost.money($0) + " · " : "" } ?? "") + SessionCost.answers(turns))
                     .font(.ui(12).monospacedDigit()).foregroundStyle(Theme.faint)
             }
         }

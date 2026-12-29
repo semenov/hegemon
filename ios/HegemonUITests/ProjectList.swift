@@ -1,6 +1,6 @@
 import XCTest
 
-/// The list of projects (with a chat or not): unfolds "All projects", pins a project that has no
+/// The list of projects (with a chat or not): unfolds "Other projects", pins a project that has no
 /// chat from its row's menu (it moves to Recent), opens its panel ("About the project"),
 /// archives it from there, and searches. Needs TOWER_PROJECT=<a project with no chat, not
 /// pinned>; TOWER_SHOTS=<dir> saves screenshots there.
@@ -26,7 +26,7 @@ final class ProjectList: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         shot("1-all")
 
-        // Pin it: it goes up into Recent, above "All projects".
+        // Pin it: it goes up into Recent, above "Other projects".
         row.press(forDuration: 1.0)
         let pin = app.buttons["Pin"]
         XCTAssertTrue(pin.waitForExistence(timeout: 5))

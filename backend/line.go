@@ -344,5 +344,5 @@ func mover(by string) string {
 	if by == byPlanning {
 		return "the chat over all projects"
 	}
-	return "the project's manager"
+	return "the project's chat"
 }

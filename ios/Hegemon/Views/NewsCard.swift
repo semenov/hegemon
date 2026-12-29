@@ -269,7 +269,7 @@ struct NewsSheet: View {
                 }
                 let rows = chat.rows(of: x.inside)
                 if !rows.isEmpty {
-                    Text(chat.meta.isPlanning ? tr("What HQ did", "Что сделал Штаб") : tr("What the project manager did", "Что сделал менеджер проекта")).font(.ui(13.5, .semibold)).foregroundStyle(Theme.violet).padding(.top, 26)
+                    Text(chat.meta.isPlanning ? tr("What the general chat did", "Что сделал общий чат") : tr("What the project chat did", "Что сделал чат проекта")).font(.ui(13.5, .semibold)).foregroundStyle(Theme.violet).padding(.top, 26)
                     ForEach(Array(rows.enumerated()), id: \.element.id) { i, b in
                         ItemRow(box: b, chat: chat, aside: true)
                             .padding(.top, i == 0 ? 10 : ChatView.spacing(before: b, prev: rows[i - 1]))

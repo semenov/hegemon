@@ -17,9 +17,9 @@ final class AllTasks: XCTestCase {
         XCTAssertTrue(page.waitForExistence(timeout: 15), "not on the task's page")
         Tasks.back(app)
 
-        XCTAssertTrue(app.buttons["today.Open"].waitForExistence(timeout: 5))
-        app.buttons["today.Open"].tap()
-        let next = app.descendants(matching: .any)["all.section.Open"].firstMatch
+        XCTAssertTrue(app.buttons["today.Not started"].waitForExistence(timeout: 5))
+        app.buttons["today.Not started"].tap()
+        let next = app.descendants(matching: .any)["all.section.Not started"].firstMatch
         XCTAssertTrue(next.waitForExistence(timeout: 5), app.debugDescription)
         sleep(1)
         Tasks.shot(app, "all")
@@ -127,6 +127,6 @@ final class AllTasks: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["found.empty"].waitForExistence(timeout: 8))
         Tasks.shot(app, "found-nothing")
         app.buttons["all.clear"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["all.section.Open"].firstMatch.waitForExistence(timeout: 5), "the tasks aren't back")
+        XCTAssertTrue(app.descendants(matching: .any)["all.section.Not started"].firstMatch.waitForExistence(timeout: 5), "the tasks aren't back")
     }
 }

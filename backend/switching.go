@@ -337,9 +337,9 @@ func (c *Chat) switchEngine(model, effort string, cut *Cut) (gone func()) {
 		text += ": it has this conversation and goes on from here"
 	case c.meta.Handoff == "":
 	case back:
-		text += ": its session from before goes on, and with your next message it gets what was said since"
+		text += ": its conversation from before goes on, and with your next message it gets what was said since"
 	default:
-		text += ": a new session, it gets this conversation with your next message"
+		text += ": a new conversation, it gets what was said here with your next message"
 	}
 	it := &Item{ID: c.newID("n"), Kind: "notice", Text: text}
 	c.put(it)

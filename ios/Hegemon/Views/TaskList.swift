@@ -224,7 +224,7 @@ struct TaskList: View {
             .padding(.top, 8)
             .plainRow()
             autoSwitch.plainRow()
-            if auto?.two != nil { AtOnce(chat: chat, run: run, open: { shown = $0 }).plainRow() }
+            if auto?.two != nil { AtOnce(chat: chat, open: { shown = $0 }).plainRow() }
             // All that wait for the chat's limit, and the chat with them.
             if let store = chat.store, chat.todos.contains(where: { $0.limit == true && $0.spare == nil && $0.chosen != true }), !store.moves(from: chat.meta.engine).isEmpty {
                 VStack(alignment: .leading, spacing: 12) {
@@ -250,7 +250,7 @@ struct TaskList: View {
                 }
             }
             queue(Todo.Stage.waitingName, .waiting)
-            queue(tr("Open", "Открыты"), .new)
+            queue(Todo.Stage.newName, .new)
             finished(tr("Done", "Готово"), .done)
             finished(tr("Cancelled", "Отменены"), .cancelled)
         }
@@ -370,7 +370,7 @@ struct TaskList: View {
 /// Auto, the project's and a task's own. The name stays and the note under it says what happens now: with only
 /// "Waits for you to start it" as the label, it read as if waiting had to be turned on (the user, Dec 23).
 private struct AutoSwitch: View {
-    var title = tr("Auto", "Авто")
+    var title = tr("Auto-start", "Автозапуск")
     let on: Bool
     let note: String
     let set: (Bool) -> Void
@@ -484,8 +484,6 @@ private struct TaskDetails: View {
                         // One that failed too: its limit or its money may be what's wrong. One being done goes over from where it is.
                         if t.status == .new || t.failed == true || t.running == true && store.moves != nil, !apart, t.starting != true { doer(t, m, store) }
                     }
-                    if t.status == .new, !t.toMerge, !apart, let on = t.readonly { readOnly(on, auto: t.auto != false, who: t.agent) }
-                    if t.status == .new, !t.toMerge, !apart, t.readonly != true, (chat.meta.auto?.together ?? 1) > 1, let on = t.alone { goesAlone(on) }
                     if let keys = t.with, !keys.isEmpty { TogetherTasks(chat: chat, keys: keys) }
                     if !t.isParked, !(t.status == .new && t.asker != nil) { LinkedTasks(task: t) }
                     TaskCommits(task: t)
@@ -604,9 +602,13 @@ private struct TaskDetails: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             TaskMeta(task: t, later: later(t), copies: true)
-            if t.readonly == true, t.status != .new { // a new one has the switch
+            // What's set in the ••• menu, or by the chat that filed it, is to be seen without opening the menu.
+            if t.readonly == true {
                 Label(Todo.readOnlyName, systemImage: "eye").font(.ui(13)).foregroundStyle(Theme.muted)
                     .accessibilityIdentifier("task.readonly")
+            } else if t.alone == true, canGoAlone(t) {
+                Label(Todo.aloneName, systemImage: "square.dashed").font(.ui(13)).foregroundStyle(Theme.muted)
+                    .accessibilityIdentifier("task.alone")
             }
             if !t.runsLong { BackgroundNote(task: t) } // those have their place below, with the output
         }
@@ -653,18 +655,9 @@ private struct TaskDetails: View {
     /// The task's own switch.
     private func auto(_ on: Bool) -> some View {
         AutoSwitch(on: on, note: !on ? tr("You start it yourself.", "Запускаете её вы.") : chat.meta.auto?.held != nil ? heldNote : chat.meta.auto?.on == true ? inTurn
-                   : tr("Starts by itself once Auto is on for the project.", "Начнётся сама, когда в проекте включено «Авто».")) { v in run { await chat.setTodoAuto(id, v) } }
+                   : tr("Starts by itself once auto-start is on for the project.", "Начнётся сама, когда в проекте включат автозапуск.")) { v in run { await chat.setTodoAuto(id, v) } }
         .pageCard()
         .accessibilityIdentifier("task.auto")
-    }
-
-    /// Claude marks it when it adds the task; the user can change that until it starts.
-    private func readOnly(_ on: Bool, auto: Bool, who: String) -> some View {
-        AutoSwitch(title: Todo.readOnlyName, on: on,
-                   note: !on ? tr("It may change the project, so it takes its turn.", "Может менять проект, поэтому идёт в свою очередь.") : auto ? tr("Goes beside the others, without waiting. \(who) can't write in the project.", "Идёт рядом с другими, не дожидаясь. Писать в проект \(who) не может.")
-                   : tr("Goes beside the others once you start it. \(who) can't write in the project.", "Пойдёт рядом с другими, когда запустите. Писать в проект \(who) не может.")) { v in run { await chat.setTodoReadOnly(id, v) } }
-        .pageCard()
-        .accessibilityIdentifier("task.readonly")
     }
 
     /// Its agent's limit ran out: another can go on from the same place, with this task alone.
@@ -769,15 +762,6 @@ private struct TaskDetails: View {
         }
         .accessibilityIdentifier("task.model")
         .accessibilityValue(name)
-    }
-
-    /// Where two go at once. Claude marks it too.
-    private func goesAlone(_ on: Bool) -> some View {
-        AutoSwitch(title: tr("Goes alone", "Идёт одна"), on: on,
-                   note: on ? tr("Waits for the others to end; none that changes files starts beside it.", "Ждёт, пока закончатся другие; рядом не начнётся ни одна, что меняет файлы.")
-                       : tr("Another may go beside it. For work all over the project, better alone.", "Рядом может идти другая. Для работы по всему проекту лучше одна.")) { v in run { await chat.setTodoAlone(id, v) } }
-        .pageCard()
-        .accessibilityIdentifier("task.alone")
     }
 
     /// What was asked for, always here and never in place of anything: whole until the agent has written something, then its beginning.
@@ -926,6 +910,20 @@ private struct TaskDetails: View {
         if let t = todo { ToolbarItem(placement: .topBarTrailing) { menu(t) } }
     }
 
+    /// Where several go at once, one that changes files may be told to go by itself.
+    private func canGoAlone(_ t: Todo) -> Bool {
+        t.status == .new && !t.toMerge && !apart && t.readonly != true && (chat.meta.auto?.together ?? 1) > 1
+    }
+
+    /// A switch in the menu, with a line on what it does.
+    private func option(_ name: String, _ note: String, _ icon: String, _ on: Bool, set: @escaping (Bool) async -> String?) -> some View {
+        Toggle(isOn: Binding(get: { on }, set: { v in run { await set(v) } })) {
+            Text(name)
+            Text(note)
+            Image(systemName: icon)
+        }
+    }
+
     private func menu(_ t: Todo) -> some View {
         Menu {
             if t.status == .new, !apart {
@@ -936,6 +934,13 @@ private struct TaskDetails: View {
                 if canFollow || t.follows == true {
                     Toggle((t.follows == true ? t.continues : nil).map { tr("Continues \($0.key)", "Продолжает \($0.key)") } ?? tr("Continues the previous one", "Продолжает предыдущую"), systemImage: "arrow.turn.down.right",
                            isOn: Binding(get: { t.follows == true }, set: { on in run { await chat.setTodoFollows(id, on) } }))
+                }
+                // Rare, and the chat sets them itself: here, not as cards on the page (docs/language.md, The words).
+                if !t.toMerge, let on = t.readonly {
+                    option(Todo.readOnlyName, on ? tr("\(t.agent) can't write in the project", "Писать в проект \(t.agent) не может") : tr("Then it needn't wait for its turn", "Тогда ей не нужно ждать очереди"), "eye", on) { v in await chat.setTodoReadOnly(id, v) }
+                }
+                if canGoAlone(t), let on = t.alone {
+                    option(Todo.aloneName, tr("Others that change files wait meanwhile", "Другие, что меняют файлы, ждут её конца"), "square.dashed", on) { v in await chat.setTodoAlone(id, v) }
                 }
                 if changeable { Button(tr("Change", "Изменить"), systemImage: "pencil") { change() } }
             }

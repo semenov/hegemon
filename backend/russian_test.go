@@ -21,8 +21,9 @@ func TestRussianText(t *testing.T) {
 		{"Merged into main: 3 commits", "Влита в main, коммитов: 3"},
 		{"Merged into main: 1 commit", "Влита в main, 1 коммит"},
 		{"Switched to the default model", "Теперь модель по умолчанию"},
-		{"Moved from Planning", "Перенесено из «Штаб»"}, // said before Dec 25
-		{"From " + planningName, "Из «Штаба»"},
+		{"Moved from Planning", "Перенесено из «Общий чат»"}, // said before Dec 25
+		{"From " + planningName, "Из общего чата"},
+		{"From HQ", "Из общего чата"}, // before Dec 29
 		{"Task for shop: Fix it: now", "Задача для «shop»: Fix it: now"},
 		{"something else entirely", "something else entirely"},
 		{"Renamed to ", "Renamed to "},

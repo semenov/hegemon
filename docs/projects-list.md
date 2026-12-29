@@ -222,9 +222,9 @@
 - With one project or none the list is another: no HQ, no search (`docs/few-projects.md`).
 - **HQ, the chat over all the projects** (`backend/planning.go`, `planning_tasks.go`; hgm-s66cx4, the user, Dec 25: "the project's chat is the manager of the agents that work on it, and this one is really the manager of all the projects").
   It began on Dec 23 as Planning, for talking over ideas while the projects' chats are busy; it's that still, the same chat with its talk.
-  - **The name is for the time being** ("Штаб" in Russian; the user first said Hegemon, then "call it something ordinary for now"). It stands in two places: `planningName` with its line in `russian.json`, and `ChatMeta.planning` in the app. In the code and the
-    API it's "planning" as before (`isPlanning`, `*planning`), so older apps and servers go on. "Planning" in what was said before is shown as Штаб in Russian.
-  - One chat in `~/Dev` itself (`meta.Project` is ""), always the list's first row, before its first message too (`PlanningRow`): a violet card with "Runs all projects" beside the name in the list, its panel and its draft, in the chat's bar the mark alone (not "All projects": the folded list below is called that), so that it isn't taken for a project's.
+  - **Called "General chat", «Общий чат», in the app since Dec 29** (`docs/language.md`, The words); HQ and «Штаб» before, for the time being (HQ here and in the code still; the user first said Hegemon, then "call it something ordinary for now"). It stands in two places: `planningName` with its line in `russian.json`, and `ChatMeta.planning` in the app. In the code and the
+    API it's "planning" as before (`isPlanning`, `*planning`), so older apps and servers go on. "Planning" in what was said before and "HQ" is shown as «Общий чат» in Russian.
+  - One chat in `~/Dev` itself (`meta.Project` is ""), always the list's first row, before its first message too (`PlanningRow`): a violet card with "About all projects" ("Runs all projects" till Dec 29) beside the name in the list, its panel and its draft, in the chat's bar the mark alone (not "All projects": the folded list below was called that, "Other projects" since Dec 29), so that it isn't taken for a project's.
     No swipes, no menu, no Pin, Archive or Delete. Not there with one project (`docs/few-projects.md`). The app sends the project as `*planning`, and keeps the composer's unsent text under that, not "": with "" it shared a draft with New.
   - **What it can do** (`planningCommand`; only from this chat): `hegemon task list [<project>] [--days <n>]`, the tasks of all projects or one; `show`, `answer`, `start`, `edit`, `model` for a task of any project, found by its ID;
     `hegemon task add --project <project> --title …` right onto the project's list, with what's attached to the user's message here; a new project by `hegemon handoff --new`. `handoff <project>` stays for what's to be worked out with the user in that chat.
@@ -435,7 +435,7 @@
     The user in the middle of a merge or rebase of that branch: left alone, land again later.
   - The project's chat works in the main folder meanwhile, small things too, committed at once (`inCopies`, `severalAtOnce`, notes rather than the
     system prompt). So a task doesn't wait for the chat's turn or its background work.
-  - `hegemon task add --alone`, "Goes alone" on the page: waits till no other changes files, none starts beside it, none overtakes it. `--after` as before.
+  - `hegemon task add --alone`, "Goes alone" in the page's ••• menu: waits till no other changes files, none starts beside it, none overtakes it. `--after` as before.
   - Things there's one of: `hegemon use <name> -- <command>` (a file lock in `~/.hegemon/locks`, free when the command ends; for all projects of the Mac, so a project's own thing is named with its name; Codex's sandbox may write there). Hegemon's
     simulators: `tools/sim.sh`.
   - **The line for such a thing is honest, and the manager may change it** (`backend/line.go`, `line_move.go`; hgm-mwyvn4, the user, Dec 26: "make it honest too, and let the project's manager change the priority… so that one can look and understand what's going on").
@@ -461,7 +461,7 @@
       `TestBesideFolder*`; `TwoTasks/testBeside`; the probe `beside` (docs/parity.md).
   - The number lowered while several run: they end as they began, before the next starts.
   - Why fewer go than set (`Auto.few`, `few()` in lanes.go; the app's `fewWords`): the user turned on 2 while a task was being done in the folder, and
-    "nothing happened" (Dec 24). Said under "At once" and on a waiting task's page: one goes alone, or the next one is to.
+    "nothing happened" (Dec 24). Said in the list under the row "At once" (the choice itself is in its panel since Dec 29) and on a waiting task's page: one goes alone, or the next one is to.
     Only when something waits for it. A limit and the restart are said under Auto, just above. On a card what an open task waits for is never cut: the time goes
     first, then it takes a line of its own (`TaskMeta`). `TestAlone`, `TestTwoSwitched`; `TwoTasks/testFew`.
   - Stop works on a task that waits for its turn too. Renamed or trashed, a project takes its copies along. Secrets are found from a copy (`outOfCopy`).
@@ -628,6 +628,7 @@
   Those running are in their projects' rows (below), not here too.
   - The bars (`LatelyBars`) take `store.taskDays`, asked for when the Mac is there and once more when a new day begins (`refreshTaskDays`), not at each finished task: it's all the days there
     are. Today's bar is the count beside it, from the list. A server without `tasks/days`: no bars, the rest works.
+  - (Open is called "Not started", «Не начаты», since Dec 29: `docs/language.md`, The words.)
   - **Waiting** («В ожидании»; hgm-9tcqy7, the user, Dec 27: "why does it fall into Open, when it's obviously paused"): a section between In progress and Open for all that was begun and waits: for a long process, for others' work or an
     answer, to be merged, for its turn, or stopped ("Stopped", was "Open"). In Open are only those not begun. It's there, and has a count in the block, only while there is such a task. In the project's list, on the screen of all tasks, in the search and the block alike.
     - One place decides, `Todo.stage` in the app; `Todo.status` stays the server's four states, for what can be done with a task. Color and icon go by the stage: violet, an hourglass. The server knows nothing of it.
@@ -783,7 +784,7 @@
     be made out, narrowed the text and moved the ID (the user had it removed). The server still sends it (`thumb`), the app doesn't read it.
   - Color (the user, Dec 23, night: all gray, the cards were sad and looked inactive; "Next" wasn't clear as a status): the state is a
     badge with an icon, in the edge's color, on a flat `Theme.raised` card (the color also washed in from the edge as a gradient until Dec 24, the user had it removed): Open link blue, In progress and Done mint (Done paler, with a check), Waiting violet, Needs you
-    pink. One place, `Todo.Stage.color`, also for section titles and Today's counts. A new task is always "Open"; what it
+    pink. One place, `Todo.Stage.color`, also for section titles and Today's counts. A new task is always "Not started" ("Open" till Dec 29); what it
     waits for ("starts next", "you start it", "after the one it continues" where an older server doesn't name it) is in the quiet text beside the badge.
   - The page (`TaskDetails`, `TaskPage.swift`; hgm-x46w4m, Dec 25: "in one place there's now the task's text, now the agent's words, and I can't tell whose they are"): the same parts in the same order in every state.
     1. The card's head larger: the project, title, state, number. The project's name is there always, wherever the page was opened from (hgm-xxqya4; the user: "why is there no project on a task's page? Which one does it belong to?

@@ -349,7 +349,7 @@ struct About: Identifiable {
 }
 
 /// The main list (the user asked, Dec 8): every folder, with a chat or not. Recent are the
-/// pinned and those with something new in the last 14 days; the rest under "All projects", folded;
+/// pinned and those with something new in the last 14 days; the rest under "Other projects", folded;
 /// archived ones under "Archived" (out of Recent too). Search covers all of them.
 struct ChatListView: View {
     @Environment(AppStore.self) private var store
@@ -404,7 +404,7 @@ struct ChatListView: View {
                 Spacer(minLength: 8)
                 // The rings' title, here so that it takes no line of its own.
                 if query.isEmpty, !store.onTopics, store.agentsKnown, store.agentList.contains(where: { $0.state == .ready }) {
-                    Text(tr("Session limits", "Лимиты сессии")).font(.ui(13, .medium)).foregroundStyle(Theme.muted).lineLimit(1)
+                    Text(tr("Limits", "Лимиты")).font(.ui(13, .medium)).foregroundStyle(Theme.muted).lineLimit(1)
                         .accessibilityHidden(true) // the rings say it
                 }
             }
@@ -442,7 +442,7 @@ struct ChatListView: View {
                 if recent.isEmpty { // folded away, there'd be no project on the screen at all
                     ForEach(rest) { row($0) }
                 } else if !rest.isEmpty {
-                    fold(FoldRow(title: tr("All projects", "Все проекты"), icon: "folder", count: rest.count, open: showAll, id: "list.all") {
+                    fold(FoldRow(title: tr("Other projects", "Остальные проекты"), icon: "folder", count: rest.count, open: showAll, id: "list.all") {
                         withAnimation(.snappy) { showAll.toggle() }
                     })
                     if showAll { ForEach(rest) { row($0) } }
@@ -654,7 +654,7 @@ struct ChatListView: View {
                         RunningLine(tasks: w.map(\.todo))
                     }
                     .buttonStyle(RunningLineStyle())
-                    .accessibilityLabel(tr("Session: ", "Сессия: ") + w.map(\.todo.name).joined(separator: ", "))
+                    .accessibilityLabel(tr("Task's chat: ", "Чат задачи: ") + w.map(\.todo.name).joined(separator: ", "))
                     .accessibilityIdentifier("row.task")
                     .transition(.opacity)
                 }
@@ -1214,7 +1214,7 @@ struct ChatRow: View {
     }
 }
 
-/// "All projects · N", "Archived · N": unfolds the rows below it.
+/// "Other projects · N", "Archived · N": unfolds the rows below it.
 struct FoldRow: View {
     let title: String
     let icon: String

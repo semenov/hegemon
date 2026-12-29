@@ -180,7 +180,7 @@ struct TaskMeta: View {
             }
             if toSession {
                 HStack(spacing: 5) {
-                    Text(tr("Session", "Сессия"))
+                    Text(tr("Chat", "Чат"))
                     Image(systemName: "chevron.right").font(.ui(11, .semibold))
                 }
                 .foregroundStyle(Theme.muted).fixedSize()
@@ -220,7 +220,7 @@ struct TaskMeta: View {
         .padding(.leading, 3)
         .fixedSize()
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(tr("In one session with \(n) more", "В одной сессии, ещё \(n)"))
+        .accessibilityLabel(tr("Together with \(n) more", "Вместе с ней ещё \(n)"))
         .accessibilityIdentifier("task.with")
     }
 
@@ -313,6 +313,8 @@ private struct CopiedKey: View {
 extension Todo.Stage {
     /// The section of those begun that wait. Not "Paused": that's what tasks are near their agent's limit.
     static var waitingName: String { tr("Waiting", "В ожидании") }
+    /// Only those nobody has begun (`Todo.stage`): what was begun and stopped is in Waiting.
+    static var newName: String { tr("Not started", "Не начаты") }
 
     /// One color for a state everywhere: the badge, the card, its section's title, the count in Today.
     var color: Color {
@@ -347,7 +349,7 @@ extension Todo {
         return tr("Waits for ", "Ждёт ") + list.map { [$0.project, $0.title].compactMap { $0 }.joined(separator: ": ") }.joined(separator: "; ")
     }
 
-    /// It was begun, and goes on in its turn: not "Open", as if nothing had been done.
+    /// It was begun, and goes on in its turn: not "Not started", as if nothing had been done.
     var goesOn: Bool { status == .new && !isParked && sent == true && (go == true || answered || auto == true) && waits == nil }
 
     /// One that's finished and put aside, on its card: after which it's merged. In one line, so without that one's title.
@@ -404,6 +406,8 @@ extension Todo {
 
     /// The mark of a task done beside the others.
     static var readOnlyName: String { tr("Changes no files", "Не меняет файлы") }
+    /// Of one that nothing else that changes files goes beside.
+    static var aloneName: String { tr("Goes alone", "Идёт одна") }
 
     /// The card's edge.
     var edge: Color { status == .done || status == .cancelled ? stage.color.opacity(0.4) : stage.color }
@@ -429,7 +433,7 @@ extension Todo {
         case .done: tr("Done", "Готово")
         case .cancelled: tr("Cancelled", "Отменена")
         case .new: toMerge ? tr("Waits to merge", "Ждёт слияния") : isParked ? tr("Waits", "Ждёт") : goesOn ? tr("In line", "В очереди")
-            : sent != true ? tr("Open", "Открыта") : waits != nil ? tr("Waits", "Ждёт") : tr("Stopped", "Остановлена")
+            : sent != true ? tr("Not started", "Не начата") : waits != nil ? tr("Waits", "Ждёт") : tr("Stopped", "Остановлена")
         }
     }
 }
@@ -579,8 +583,8 @@ extension Todo {
         case "inquired": return tr("\(who) to \(there): \(words)", "\(who) для \(there): \(words)")
         case "heard": return tr("From \(there): \(words)", "Из \(there): \(words)")
         case "waits": return words.isEmpty ? tr("Waits for an answer from \(there)", "Ждёт ответа: \(there)") : tr("Waits for \(there): \(words)", "Ждёт \(there): \(words)")
-        case "line": return e.who == "hq" ? tr("Moved in line from \(ChatMeta.planning): \(words)", "Место в очереди изменил чат «\(ChatMeta.planning)»: \(words)")
-                                          : tr("The manager moved it in line: \(words)", "Менеджер изменил место в очереди: \(words)") // evLine
+        case "line": return e.who == "hq" ? tr("Moved in line from the general chat: \(words)", "Место в очереди изменил общий чат: \(words)")
+                                          : tr("The project chat moved it in line: \(words)", "Чат проекта изменил место в очереди: \(words)") // evLine
         case "runs": return tr("Runs by itself: \(words)", "Запущено отдельно: \(words)") // evRuns
         case "ran": return Self.ran(e.who, words, who) // evRan
         case "ready": return tr("Finished, to be merged after \(words)", "Работа готова, вольётся после \(words)") // evReady
@@ -593,7 +597,7 @@ extension Todo {
         case "stopped" where e.who != nil: return Todo.stopped(by: e.who, words) // backend/manage.go
         case "stopped": return tr("You stopped it", "Вы остановили")
         case "moved": return [Todo.moved(by: e.who, to: e.place, whole: true), words].filter { !$0.isEmpty }.joined(separator: ": ") // evMoved
-        case "freed": return tr("The manager ended a hung process: \(words)", "Менеджер завершил зависший процесс: \(words)") // evFreed
+        case "freed": return tr("The project chat ended a hung process: \(words)", "Чат проекта завершил зависший процесс: \(words)") // evFreed
         default: return words // merged, joined
         }
     }

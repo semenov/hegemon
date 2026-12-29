@@ -48,7 +48,7 @@ struct TogetherTasks: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
-            Text(tr("In the same session", "В той же сессии")).font(.ui(13.5, .medium)).foregroundStyle(Theme.muted)
+            Text(tr("Done together, in one chat", "Делаются вместе, в одном чате")).font(.ui(13.5, .medium)).foregroundStyle(Theme.muted)
             VStack(spacing: 6) { ForEach(keys, id: \.self) { row($0) } }
         }
         .accessibilityElement(children: .contain)
@@ -126,10 +126,10 @@ struct ContinuesRow: View {
     }
 
     private func note(_ c: Todo.Continued?) -> String {
-        if c?.gone == true { return tr("That task was deleted. The agent's session is the same.", "Ту задачу удалили. Сессия агента та же.") }
+        if c?.gone == true { return tr("That task was deleted. The agent remembers it all the same.", "Ту задачу удалили, но агент её помнит.") }
         return task.status == .new && task.ready != true
-            ? tr("Begins after that one, in the same session: the agent will know what was done there.", "Начнётся после неё, в той же сессии: агент будет знать, что там сделано.")
-            : tr("In the same session: the agent knows what was done there.", "В той же сессии: агент знает, что там сделано.")
+            ? tr("Begins after that one, in the same chat: the agent will know what was done there.", "Начнётся после неё, в том же чате: агент будет знать, что там сделано.")
+            : tr("In the same chat: the agent knows what was done there.", "В том же чате: агент знает, что там сделано.")
     }
 }
 

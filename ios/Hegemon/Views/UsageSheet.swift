@@ -12,11 +12,11 @@ struct LimitMeters: View {
             let l = limits?.current(at: t.date)
             VStack(alignment: .leading, spacing: 18) {
                 if let l, let f = l.fiveHour {
-                    Meter(title: tr("Current session", "Текущая сессия"), value: ChatView.percent(f) + tr(" used", " занято"), fraction: f,
+                    Meter(title: CodexLimits.Window.hours(nil), value: ChatView.percent(f) + tr(" used", " занято"), fraction: f,
                           note: l.fiveHourResets.map { tr("Resets at ", "Обновится в ") + TimeStamp.clock($0) + SessionSheet.inTime($0) }, tint: LimitRing.limitColor(f))
                 } else {
-                    Meter(title: tr("Current session", "Текущая сессия"), value: "—", fraction: nil,
-                          note: (limits?.fiveHour == nil ? "" : tr("It has reset. ", "Уже обновилась. ")) + tr("Known after Claude's next answer", "Станет известно после следующего ответа Claude"), tint: Theme.accent)
+                    Meter(title: CodexLimits.Window.hours(nil), value: "—", fraction: nil,
+                          note: (limits?.fiveHour == nil ? "" : tr("It has reset. ", "Лимит уже обновился. ")) + tr("Known after Claude's next answer", "Станет известно после следующего ответа Claude"), tint: Theme.accent)
                 }
                 if let l, let w = l.week {
                     Meter(title: tr("This week", "Эта неделя"), value: ChatView.percent(w) + tr(" used", " занято"), fraction: w,
@@ -55,11 +55,11 @@ struct CodexMeters: View {
                               tint: w.short ? LimitRing.limitColor(f) : Theme.accent)
                     } else {
                         Meter(title: name(w), value: "—", fraction: nil,
-                              note: tr("It has reset. Known after \(who)'s next answer", "Уже обновилась. Станет известно после следующего ответа \(who)"), tint: Theme.accent)
+                              note: tr("It has reset. Known after \(who)'s next answer", "Лимит уже обновился. Станет известно после следующего ответа \(who)"), tint: Theme.accent)
                     }
                 }
                 if limits?.windows.isEmpty != false {
-                    Meter(title: who == "Antigravity" ? tr("Limit", "Лимит") : tr("Current session", "Текущая сессия"), value: "—", fraction: nil,
+                    Meter(title: who == "Antigravity" ? tr("Limit", "Лимит") : CodexLimits.Window.hours(nil), value: "—", fraction: nil,
                           note: tr("Known after \(who)'s next answer", "Станет известно после следующего ответа \(who)"), tint: Theme.accent)
                 }
             }

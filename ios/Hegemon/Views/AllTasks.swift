@@ -104,7 +104,7 @@ struct AllTasksView: View {
                 section(Todo.Stage.waitingName, .waiting, of(.waiting))
                 if of(.new).isEmpty, !of(.waiting).isEmpty { holding }
                 if !of(.new).isEmpty {
-                    title(tr("Open", "Открыты"), .new, of(.new).count).id(Todo.Stage.new)
+                    title(Todo.Stage.newName, .new, of(.new).count).id(Todo.Stage.new)
                     holding
                     ForEach(projects, id: \.chat) { p in
                         if store.among(p.name) != nil { Button { open(p.chat) } label: {
@@ -270,7 +270,7 @@ private struct TasksFound: View {
                     section(tr("Needs you", "Ждёт вас"), .needsYou, going)
                     section(tr("In progress", "В работе"), .running, going)
                     section(Todo.Stage.waitingName, .waiting, going)
-                    section(tr("Open", "Открыты"), .new, going)
+                    section(Todo.Stage.newName, .new, going)
                     if !list.rows.isEmpty {
                         // The days count the done ones alone.
                         let off = list.rows.count { $0.row.todo.status == .cancelled }
@@ -391,7 +391,7 @@ struct TodayBlock: View {
                 count(Todo.works(tasks.filter { $0.todo.stage == .running }, \.todo).count, tr("In progress", "В работе"), .running)
                 let waiting = tasks.count { $0.todo.stage == .waiting }
                 if waiting > 0 { count(waiting, Todo.Stage.waitingName, .waiting) }
-                count(tasks.count { $0.todo.stage == .new }, tr("Open", "Открыты"), .new)
+                count(tasks.count { $0.todo.stage == .new }, Todo.Stage.newName, .new)
             }
             .padding(.bottom, 2)
             // They stand in the inbox, over this.

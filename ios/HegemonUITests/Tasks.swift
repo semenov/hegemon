@@ -14,6 +14,17 @@ final class Tasks: XCTestCase {
         try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir).appendingPathComponent("tasks-\(name).png"))
     }
 
+    /// A switch in a task's ••• menu, by its name.
+    static func option(_ app: XCUIApplication, _ name: String, shot: String? = nil) {
+        app.buttons["task.menu"].firstMatch.tap()
+        let b = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+        XCTAssertTrue(b.waitForExistence(timeout: 5), "not in the menu: " + name)
+        sleep(1)
+        if let shot { Self.shot(app, shot) }
+        b.tap()
+        sleep(2)
+    }
+
     /// Adds tasks and opens the list. The app has no box for it (Claude files them), so it's started again
     /// with `-demoTasks`, which calls the server as the box did; it has to be launched with `-openChat`.
     static func add(_ app: XCUIApplication, _ texts: [String]) {

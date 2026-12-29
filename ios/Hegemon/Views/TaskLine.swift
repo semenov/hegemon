@@ -29,7 +29,7 @@ struct ThingLine: Codable, Equatable, Sendable, Identifiable {
         }
         var moved: String? {
             guard let by else { return nil }
-            let who = by == "hq" ? tr("Moved from \(ChatMeta.planning)", "Место изменил чат «\(ChatMeta.planning)»") : tr("Moved by the manager", "Место изменил менеджер")
+            let who = by == "hq" ? tr("Moved from the general chat", "Место изменил общий чат") : tr("Moved by the project chat", "Место изменил чат проекта")
             return why.map { $0.isEmpty ? who : who + ": " + MD.plain($0) } ?? who
         }
     }

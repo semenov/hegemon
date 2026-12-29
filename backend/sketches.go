@@ -139,7 +139,7 @@ func moveSketch(c *Chat) error {
 	text := "Now the project " + name + ", in " + tildePath(to)
 	if c.meta.Engine == "opencode" && c.meta.Session != "" {
 		c.newOpencodeSession(from)
-		text += ". A new session: it gets this conversation with your next message"
+		text += ". A new conversation: it gets what was said here with your next message"
 	}
 	c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: text})
 	c.writeLocked()

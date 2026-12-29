@@ -243,7 +243,7 @@ func (c *Chat) join(id string, lead Job) {
 	}
 	c.costFrom(t)
 	t.event(evStarted, engineOf(c.modelFor(*t)))
-	t.event(evJoined, "Taken into the session of "+l.Key)
+	t.event(evJoined, "Taken into the chat of "+l.Key)
 	c.tell(newsJoined, *t, l.Key)
 	c.setAuto(func(a *Auto) {
 		a.Jobs = append(a.Jobs, Job{Task: id, Lead: lead.Task, Copy: lead.Copy, Base: lead.Base, Sent: true})
@@ -308,7 +308,7 @@ func (c *Chat) leaveTask(id string) (string, error) {
 	c.setAuto(func(a *Auto) { a.dropJob(id) })
 	t.Running, t.Sent, t.Room, t.Session, t.Group = false, false, "", nil, ""
 	t.Runs = t.Runs[:len(t.Runs)-1]
-	t.event(evJoined, "Left for a session of its own")
+	t.event(evJoined, "Left for a chat of its own")
 	c.tell(newsLeft, *t, "")
 	c.noteTogether(j.Lead)
 	c.askedFirst("")

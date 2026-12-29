@@ -58,7 +58,7 @@ changing anything in it**, and search `docs/` when something looks odd: it may b
 - `docs/mine.md`: the user's own, not in git: the ids of their phone and iPad, the install commands filled in, the servers, where each key lies. Read it before installing, deploying or touching a key. How it's kept: `docs/instructions.md`.
 - `docs/credentials.md`: signing, app ids, which keys there are.
 - `docs/instructions.md`: what the agents are told: what may go to everybody, what only to those who have it (another project, another agent), what never (the user's own setup).
-- `docs/language.md`: the interface in English and Russian: how every new text is written, in the app and on the server.
+- `docs/language.md`: the interface in English and Russian: how every new text is written, in the app and on the server; the words the app uses and the ones it no longer does (HQ is "General chat" there, the manager the "Project chat").
 - `docs/traffic.md`: what goes through the relay and how much, the list and the tasks sent as changes, how to measure, a device on a bad network.
 - `docs/similar-apps.md`: other apps in the same niche, for comparison (Dec 24).
 - `docs/history.md`: the rename from Tower.

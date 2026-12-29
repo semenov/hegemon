@@ -68,7 +68,7 @@ func (it *Item) author() *Author {
 		return nil
 	case from == fromTasks || appSaid(from):
 		return &Author{Kind: auApp}
-	case from == "From "+planningName:
+	case ofPlanning(from):
 		return &Author{Kind: auHQ}
 	case strings.HasPrefix(it.ID, "u-"+askItem), strings.HasPrefix(it.ID, "u-"+replyItem):
 		id := strings.TrimPrefix(strings.TrimPrefix(it.ID, "u-"+askItem), "u-"+replyItem)
@@ -126,7 +126,7 @@ func (e TaskEvent) author(t *Todo, engine string) Author {
 		switch s {
 		case byChat:
 			return Author{Kind: auChat}
-		case byPlanning, planningName:
+		case byPlanning, planningName, "HQ":
 			return Author{Kind: auHQ}
 		case "":
 			return Author{Kind: auUser}

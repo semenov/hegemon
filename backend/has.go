@@ -103,7 +103,7 @@ func (c *Chat) hasNote() string {
 	var parts []string
 	if now.Others && !was.Others {
 		parts = append(parts, "This isn't the user's only project any more.", focusPrompt)
-		parts = append(parts, agreedPrompt, managerOthers)
+		parts = append(parts, agreedPrompt, managerOthers, wordsOthers)
 	}
 	for _, a := range []struct {
 		was, now bool
@@ -129,10 +129,11 @@ func (c *Chat) hasNote() string {
 func swapped(text string, pairs []string) string { return strings.NewReplacer(pairs...).Replace(text) }
 
 func managerWords(h having) string {
+	words := "\n\n" + appWords(h)
 	if h.Others {
-		return managerPrompt + "\n" + managerOthers
+		return managerPrompt + "\n" + managerOthers + words
 	}
-	return swapped(managerPrompt, managerAlone)
+	return swapped(managerPrompt, managerAlone) + words
 }
 
 var managerAlone = []string{

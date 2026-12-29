@@ -252,7 +252,7 @@ func TestLineMoved(t *testing.T) {
 	if out, err = x.moves(r.c, "a2", "before", "a4"); err != nil || order("mac") != "o1 a2 a4 a1 a3" {
 		t.Fatal(order("mac"), out, err)
 	}
-	if !strings.Contains(out, "moved by the project's manager: The release waits for it") {
+	if !strings.Contains(out, "moved by the project's chat: The release waits for it") {
 		t.Fatal(out)
 	}
 	for _, bad := range [][3]string{{"o1", "last", ""}, {"held", "last", ""}, {"a2", "before", "p1"}, {"a2", "first", ""}, {"a2", "", ""}, {"a4", "before", "held"}} {

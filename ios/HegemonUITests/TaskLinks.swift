@@ -133,7 +133,7 @@ final class TaskLinks: XCTestCase {
         guard let chat = ProcessInfo.processInfo.environment["TOWER_CHAT"] else { throw XCTSkip("TOWER_CHAT not set") }
         app = XCUIApplication()
         app.launch()
-        let count = app.buttons["today.Open"]
+        let count = app.buttons["today.Not started"]
         XCTAssertTrue(count.waitForExistence(timeout: 20))
         sleep(2)
         Tasks.shot(app, "key-chats")

@@ -22,7 +22,7 @@ final class AsideTasks: XCTestCase {
         XCTAssertEqual(lines.count, 3)
         for i in 0..<3 {
             let line = lines.element(boundBy: i)
-            let title = String(line.label.dropFirst("Session: ".count))
+            let title = String(line.label.dropFirst("Task's chat: ".count))
             line.tap()
             XCTAssertTrue(field.waitForExistence(timeout: 10), "no session: " + title)
             XCTAssertTrue(header.label.contains(title), "\(header.label), not \(title)")
@@ -45,30 +45,28 @@ final class AsideTasks: XCTestCase {
         XCTAssertTrue(app.buttons["task.session"].waitForExistence(timeout: 10))
         sleep(1)
         Tasks.shot(app, "aside-page-running")
-        XCTAssertFalse(app.switches["task.readonly"].exists, "it can be changed while it runs")
+        XCTAssertFalse(app.buttons["Changes no files"].exists, "it can be changed while it runs")
         app.buttons["task.back"].tap()
         let open = app.buttons.matching(identifier: "all.task").matching(NSPredicate(format: "label CONTAINS 'Compare speech'")).firstMatch
         XCTAssertTrue(open.waitForExistence(timeout: 5))
         sleep(1)
         open.tap()
-        let sw = app.switches["task.readonly"].firstMatch
-        XCTAssertTrue(sw.waitForExistence(timeout: 10))
+        // Seen on the page, changed in its menu.
+        let mark = app.descendants(matching: .any)["task.readonly"].firstMatch
+        XCTAssertTrue(mark.waitForExistence(timeout: 10))
         sleep(1)
         Tasks.shot(app, "aside-page")
-        XCTAssertEqual(sw.value as? String, "1")
-        sw.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
-        sleep(2)
-        XCTAssertEqual(sw.value as? String, "0")
+        Tasks.option(app, "Changes no files")
+        XCTAssertFalse(mark.exists)
         Tasks.shot(app, "aside-page-off")
-        sw.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
-        sleep(2)
-        XCTAssertEqual(sw.value as? String, "1")
+        Tasks.option(app, "Changes no files")
+        XCTAssertTrue(mark.exists)
         app.buttons["task.back"].tap()
     }
 
     /// The project's own list.
     func testList() {
-        app.buttons["today.Open"].tap()
+        app.buttons["today.Not started"].tap()
         app.buttons.matching(identifier: "all.project").firstMatch.tap()
         XCTAssertTrue(app.switches["tasks.auto"].waitForExistence(timeout: 15))
         sleep(1)

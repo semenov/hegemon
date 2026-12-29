@@ -15,7 +15,7 @@ final class Planning: XCTestCase {
         func shot(_ n: String) { sleep(1); Tasks.shot(app, name + "-planning-" + n) }
         let row = app.buttons["row.planning"]
         XCTAssertTrue(row.waitForExistence(timeout: 20))
-        XCTAssertTrue(row.label.contains(env["TOWER_RU"] != nil ? "Управляет проектами" : "Runs all projects"), row.label)
+        XCTAssertTrue(row.label.contains(env["TOWER_RU"] != nil ? "Про все проекты" : "About all projects"), row.label)
         shot("list")
         row.tap()
         shot("open")

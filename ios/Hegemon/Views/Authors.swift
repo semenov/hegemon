@@ -6,14 +6,14 @@ import SwiftUI
 extension Author {
     var who: Engine? { engine.map { Engine(by: $0) ?? .claude } }
 
-    /// "You", "Claude", "Manager of hegemon"; `here`: the project whose page it is, not to be named again.
+    /// "You", "Claude", "hegemon project chat"; `here`: the project whose page it is, not to be named again.
     func words(here: String? = nil) -> String {
         let there = name.flatMap { $0.isEmpty || $0 == here ? nil : $0 }
         switch kind {
         case "user": return tr("You", "Вы")
-        case "agent": return tr("\(agent), does the task", "\(agent), исполнитель")
+        case "agent": return tr("\(agent) in the task", "\(agent) в задаче")
         case "topic": return agent
-        case "chat": return there.map { tr("Manager of \($0)", "Менеджер \($0)") } ?? tr("Project manager", "Менеджер проекта")
+        case "chat": return there.map { tr("\($0) project chat", "Чат проекта \($0)") } ?? tr("Project chat", "Чат проекта")
         case "hq": return ChatMeta.planning
         case "task": return key.map { tr("Task \($0)", "Задача \($0)") } ?? tr("Another task", "Другая задача")
         case "project": return there.map { tr("Agent of \($0)", "Агент из \($0)") } ?? tr("Another project", "Другой проект")

@@ -49,7 +49,7 @@ final class TaskChange: XCTestCase {
         guard let title = ProcessInfo.processInfo.environment["TOWER_TITLE"] else { throw XCTSkip("TOWER_TITLE not set") }
         let app = XCUIApplication()
         app.launch()
-        let today = app.buttons["today.Open"]
+        let today = app.buttons["today.Not started"]
         XCTAssertTrue(today.waitForExistence(timeout: 20), app.debugDescription)
         today.tap()
         let card = app.staticTexts[title].firstMatch

@@ -116,14 +116,14 @@ struct SessionSheet: View {
                     .accessibilityIdentifier("session.compact")
                     divider
                     row(tr("Start fresh", "Начать заново"), icon: "arrow.counterclockwise", color: Theme.red,
-                        note: chat.state.busy ? tr("Once \(chat.meta.agent) stops", "Когда \(chat.meta.agent) остановится") : tr("A new session; the history stays here", "Новая сессия; история останется здесь")) {
+                        note: chat.state.busy ? tr("Once \(chat.meta.agent) stops", "Когда \(chat.meta.agent) остановится") : tr("A new conversation; the history stays here", "Новый разговор; история останется здесь")) {
                         confirmReset = true
                     }
                     .disabled(chat.state.busy)
                     .opacity(chat.state.busy ? 0.4 : 1)
                     .accessibilityIdentifier("session.reset")
-                    .asks(tr("Start a new session?", "Начать новую сессию?"), $confirmReset, yes: tr("Start fresh", "Начать заново"),
-                          note: trc("\(chat.meta.agent) forgets this conversation. The history stays here, and the old session stays on the Mac.", "\(chat.meta.agent) забудет этот разговор. История останется здесь, а старая сессия на Маке.")) { act(.reset) }
+                    .asks(tr("Start a new conversation?", "Начать новый разговор?"), $confirmReset, yes: tr("Start fresh", "Начать заново"),
+                          note: trc("\(chat.meta.agent) forgets what was said here. The history stays, and the old conversation is kept on the Mac.", "\(chat.meta.agent) забудет всё, что здесь было сказано. История останется, прежний разговор сохранится на Маке.")) { act(.reset) }
                     if !chat.meta.project.isEmpty {
                         divider
                         row(tr("Rename", "Переименовать"), icon: "pencil", color: Theme.text,
@@ -338,7 +338,7 @@ struct SessionCost: View {
         let openCode = meta.engine == .openCode
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
-                Text(tr("This session", "Эта сессия")).font(.ui(15, .medium)).foregroundStyle(Theme.text)
+                Text(tr("This conversation", "Этот разговор")).font(.ui(15, .medium)).foregroundStyle(Theme.text)
                 Spacer()
                 if meta.engine != .codex, meta.engine != .antigravity, !meta.onGo { // they name no price
                     Text((openCode ? "" : "≈ ") + Self.money(meta.sessionCost ?? 0))

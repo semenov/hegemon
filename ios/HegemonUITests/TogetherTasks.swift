@@ -81,7 +81,7 @@ final class TogetherTasks: XCTestCase {
         field.typeText("TestMove")
         let hit = app.buttons.matching(identifier: "found.task").firstMatch
         XCTAssertTrue(hit.waitForExistence(timeout: 10))
-        XCTAssertTrue(hit.label.contains(ru ? "В одной сессии, ещё 2" : "In one session with 2 more"), hit.label)
+        XCTAssertTrue(hit.label.contains(ru ? "Вместе с ней ещё 2" : "Together with 2 more"), hit.label)
         shot("search")
     }
 
@@ -124,7 +124,7 @@ final class TogetherTasks: XCTestCase {
         let alone = expectation(for: NSPredicate(format: "count == 0"), evaluatedWith: rows)
         wait(for: [alone], timeout: 20)
         XCTAssertTrue(title("all", 2).exists, "the last one is still a work")
-        XCTAssertFalse(app.buttons.matching(identifier: "all.task").matching(NSPredicate(format: "label CONTAINS %@", ru ? "В одной сессии" : "In one session")).firstMatch.exists, "it's alone now")
+        XCTAssertFalse(app.buttons.matching(identifier: "all.task").matching(NSPredicate(format: "label CONTAINS %@", ru ? "Вместе с ней" : "Together with")).firstMatch.exists, "it's alone now")
         shot("ends-one")
     }
 

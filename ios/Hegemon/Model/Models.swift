@@ -598,10 +598,11 @@ struct ChatMeta: Codable, Equatable, Sendable {
     /// A light chat outside the projects (Topics.swift): its project is "topic/…", which no project can be called.
     static func isTopic(_ project: String) -> Bool { project.hasPrefix("topic/") }
 
-    /// The chat over all the projects, in the folder they're in (planning.go on the Mac). Its name, for the time being: the one place in the app.
-    static var planning: String { tr("HQ", "Штаб") }
+    /// The chat over all the projects, in the folder they're in (planning.go on the Mac). Its name: the one place in the app
+    /// but for the sentences that decline it ("из общего чата"). Why it's called so: docs/language.md, The words.
+    static var planning: String { tr("General chat", "Общий чат") }
     /// Beside its name wherever that stands: it isn't a project's chat.
-    static var planningOf: String { tr("Runs all projects", "Управляет проектами") }
+    static var planningOf: String { tr("About all projects", "Про все проекты") }
     static var planningAbout: String { tr("What’s going on and what waits for you, work for any project, a new idea", "Что идёт и что ждёт вас, дело для любого проекта, новая идея") }
     var isPlanning: Bool { project.isEmpty }
 
@@ -771,9 +772,14 @@ struct CodexLimits: Codable, Equatable, Sendable {
         var resetsAt: Date? { resets.map { Date(timeIntervalSince1970: $0) } }
         var short: Bool { (minutes ?? 300) < 24 * 60 }
         var name: String {
-            guard let m = minutes, !short else { return tr("Current session", "Текущая сессия") }
+            guard let m = minutes, !short else { return Self.hours(minutes) }
             let days = m / (24 * 60)
             return days == 7 ? tr("This week", "Эта неделя") : tr("\(days) days", many(days, "день", "дня", "дней"))
+        }
+        /// The short window's. Not "session": that's no limit to anybody but Claude Code.
+        static func hours(_ minutes: Int?) -> String {
+            let h = max(1, Int((Double(minutes ?? 300) / 60).rounded()))
+            return tr("\(h)-hour limit", "Лимит на " + many(h, "час", "часа", "часов"))
         }
         /// For a small place.
         var tag: String {

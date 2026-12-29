@@ -174,7 +174,7 @@ struct AgentsPanel: View {
             }
             .buttonStyle(.plain)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel((gauges.isEmpty ? tr("Agents. None connected", "Агенты. Не подключены") : tr("Session limits. ", "Лимиты сессии. ") + gauges.map(\.spoken).joined(separator: ", ")))
+            .accessibilityLabel((gauges.isEmpty ? tr("Agents. None connected", "Агенты. Не подключены") : tr("Limits. ", "Лимиты. ") + gauges.map(\.spoken).joined(separator: ", ")))
             .accessibilityAddTraits(.isButton)
             .accessibilityIdentifier("list.agents")
         }

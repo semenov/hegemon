@@ -42,7 +42,7 @@ final class LongRuns: XCTestCase {
     /// in Open are only those not begun, and dragged there they keep to it (hgm-9tcqy7).
     func testSections() {
         let ru = ProcessInfo.processInfo.environment["TOWER_RU"] != nil, name = ru ? "ru-" : ""
-        let waiting = ru ? "В ожидании" : "Waiting", new = ru ? "Открыты" : "Open"
+        let waiting = ru ? "В ожидании" : "Waiting", new = ru ? "Не начаты" : "Not started"
         app.launchArguments = ru ? ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU"] : []
         app.launch()
         Tasks.allowNotifications(app)

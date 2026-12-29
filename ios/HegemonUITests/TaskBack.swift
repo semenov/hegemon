@@ -82,7 +82,7 @@ final class TaskBack: XCTestCase {
     /// From all projects' tasks, scrolled: the same place again.
     func testAll() throws {
         app.launch()
-        let open = app.buttons["today.Open"]
+        let open = app.buttons["today.Not started"]
         XCTAssertTrue(open.waitForExistence(timeout: 20), "no Today")
         sleep(2)
         open.tap()
@@ -127,7 +127,7 @@ final class TaskBack: XCTestCase {
     func testProject() throws {
         app.launch()
         Tasks.allowNotifications(app)
-        let open = app.buttons["today.Open"]
+        let open = app.buttons["today.Not started"]
         XCTAssertTrue(open.waitForExistence(timeout: 20), "no Today")
         sleep(2)
         open.tap()

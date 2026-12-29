@@ -13,8 +13,8 @@ extension Todo {
     static func cancelled(by who: String?) -> String {
         switch who {
         case nil, "": tr("You cancelled it", "Вы отменили")
-        case "chat": tr("Cancelled from the chat", "Отменена из чата")
-        case "hq": tr("Cancelled from \(ChatMeta.planning)", "Отменена из чата «\(ChatMeta.planning)»")
+        case "chat": tr("Cancelled from the project chat", "Отменена из чата проекта")
+        case "hq": tr("Cancelled from the general chat", "Отменена из общего чата")
         case let key?: tr("Cancelled along with \(key), which had asked for it", "Отменена вместе с \(key), которая о ней просила")
         }
     }
@@ -23,28 +23,28 @@ extension Todo {
 
     /// Stopped by the project's chat, its manager, or from HQ (backend/manage.go).
     static func stopped(by who: String?, _ why: String) -> String {
-        who == "hq" ? tr("Stopped from \(ChatMeta.planning): \(why)", "Остановлена из чата «\(ChatMeta.planning)»: \(why)")
-            : tr("Stopped by the manager: \(why)", "Остановлена менеджером: \(why)")
+        who == "hq" ? tr("Stopped from the general chat: \(why)", "Остановлена из общего чата: \(why)")
+            : tr("Stopped by the project chat: \(why)", "Остановил чат проекта: \(why)")
     }
 
     /// Put elsewhere in the list by the project's chat, its manager, or from HQ (backend/order.go). `whole`: with the other task's number.
     static func moved(by who: String?, to place: String?, whole: Bool = false) -> String {
         let parts = (place ?? "").split(separator: " ").map(String.init), key = whole && parts.count > 1 ? parts[1] : nil
-        let hq = who == "hq", from = ChatMeta.planning
+        let hq = who == "hq"
         switch (parts.first, key) {
-        case ("first", _): return hq ? tr("Put first from \(from)", "Поставлена первой из чата «\(from)»") : tr("The manager put it first", "Менеджер поставил первой")
-        case ("last", _): return hq ? tr("Put last from \(from)", "Поставлена в конец из чата «\(from)»") : tr("The manager put it last", "Менеджер поставил в конец")
-        case ("before", let k?): return hq ? tr("Put before \(k) from \(from)", "Поставлена перед \(k) из чата «\(from)»") : tr("The manager put it before \(k)", "Менеджер поставил перед \(k)")
-        case ("after", let k?): return hq ? tr("Put after \(k) from \(from)", "Поставлена после \(k) из чата «\(from)»") : tr("The manager put it after \(k)", "Менеджер поставил после \(k)")
-        default: return hq ? tr("Moved from \(from)", "Передвинута из чата «\(from)»") : tr("The manager moved it", "Менеджер передвинул")
+        case ("first", _): return hq ? tr("Put first from the general chat", "Поставлена первой из общего чата") : tr("The project chat put it first", "Чат проекта поставил первой")
+        case ("last", _): return hq ? tr("Put last from the general chat", "Поставлена в конец из общего чата") : tr("The project chat put it last", "Чат проекта поставил в конец")
+        case ("before", let k?): return hq ? tr("Put before \(k) from the general chat", "Поставлена перед \(k) из общего чата") : tr("The project chat put it before \(k)", "Чат проекта поставил перед \(k)")
+        case ("after", let k?): return hq ? tr("Put after \(k) from the general chat", "Поставлена после \(k) из общего чата") : tr("The project chat put it after \(k)", "Чат проекта поставил после \(k)")
+        default: return hq ? tr("Moved from the general chat", "Передвинута из общего чата") : tr("The project chat moved it", "Чат проекта передвинул")
         }
     }
 
     func restoredBy(_ who: String?) -> String {
         switch who {
         case nil, "": tr("You returned it to work", "Вы вернули в работу")
-        case "hq": tr("Returned to work from \(ChatMeta.planning)", "Возвращена в работу из чата «\(ChatMeta.planning)»")
-        default: tr("Returned to work from the chat", "Возвращена в работу из чата")
+        case "hq": tr("Returned to work from the general chat", "Возвращена в работу из общего чата")
+        default: tr("Returned to work from the project chat", "Возвращена в работу из чата проекта")
         }
     }
 

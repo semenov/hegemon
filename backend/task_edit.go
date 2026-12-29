@@ -98,6 +98,13 @@ func (c *Chat) taskNotes() []string {
 	if c.tellSilent() {
 		out = append(out, focusNote(silentNews+silentPrompt))
 	}
+	if c.tellWords() {
+		if c.isPlanning() {
+			out = append(out, focusNote(planningNamed))
+		} else {
+			out = append(out, focusNote(appWords(c.hasNow())))
+		}
+	}
 	if c.tellPlanning() {
 		out = append(out, focusNote(planningNews+planningPrompt))
 	}

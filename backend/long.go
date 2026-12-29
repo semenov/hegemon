@@ -309,7 +309,7 @@ func endLong(l Link, how string, s runnerState) {
 	case how == "stopped" && l.Run.Stopped == "user":
 		text = "The user stopped it"
 	case how == "stopped" && (l.Run.Stopped == byChat || l.Run.Stopped == byPlanning):
-		text = "The project's manager stopped it"
+		text = "The project's chat stopped it"
 	case how == "stopped":
 		text = "It was stopped"
 	default:
@@ -328,7 +328,7 @@ func endLong(l Link, how string, s runnerState) {
 			text += " (why: " + l.Run.Why + ")"
 		}
 		for _, f := range l.Run.Freed {
-			text += ". Before that the project's manager ended a process in it that hung: " + strings.TrimRight(f, ".")
+			text += ". Before that the project's chat ended a process in it that hung: " + strings.TrimRight(f, ".")
 		}
 		first = true
 		l.Run.How, l.Run.Ended = how, ended

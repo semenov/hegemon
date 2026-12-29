@@ -1,7 +1,7 @@
 import XCTest
 
 /// The tasks' screen by hand: a tap on the list puts its box's keyboard away; a task dragged in
-/// "Open" (record video for its look); a new task's page has Change instead of a box.
+/// "Not started" (record video for its look); a new task's page has Change instead of a box.
 /// TOWER_CHAT=<a chat with two new tasks>; TOWER_SHOTS=<dir>.
 final class TaskScreen: XCTestCase {
     /// A task's page shows its key (hgm-xxxxxx, backend/tasks.go). TOWER_CHAT=<a chat with a task>.
