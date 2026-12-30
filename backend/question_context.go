@@ -267,7 +267,11 @@ func (c *Chat) askingRules() string {
 	if c.isRoom() {
 		return ""
 	}
-	return inboxPrompt + "\n\n" + quotePrompt + "\n\n" + listPrompt + "\n\n" + checkPrompt + "\n\n" + cleanPrompt
+	s := inboxPrompt + "\n\n" + quotePrompt + "\n\n" + listPrompt + "\n\n" + checkPrompt + "\n\n" + cleanPrompt
+	if c.hasNow().Others {
+		s += "\n\n" + projectLinkPrompt
+	}
+	return s
 }
 
 func (c *Chat) tellInbox() bool { return !c.isRoom() && c.meta.PromptRev < inboxRev }

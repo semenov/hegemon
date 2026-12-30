@@ -53,6 +53,11 @@ struct TableBlock: View {
     private static let parsed: NSCache<NSString, NSAttributedString> = { let c = NSCache<NSString, NSAttributedString>(); c.countLimit = 2000; return c }()
     private static let words: NSCache<NSString, NSNumber> = { let c = NSCache<NSString, NSNumber>(); c.countLimit = 2000; return c }()
 
+    static func clearCache() {
+        parsed.removeAllObjects()
+        words.removeAllObjects()
+    }
+
     static func longestWord(_ s: String, head: Bool) -> CGFloat {
         let key = (head ? "h " : "c ") + s as NSString
         if let w = words.object(forKey: key) { return CGFloat(w.doubleValue) }
@@ -66,9 +71,11 @@ struct TableBlock: View {
         let font = head ? Fonts.ui(13, .semibold) : Fonts.ui(14)
         let code = Fonts.code(13)
         return plain.split(whereSeparator: { $0 == " " || $0 == "\n" }).map { w in
-            (TaskKey.ranges(in: String(w)).isEmpty ? 0 : 14 * Fonts.scale) + // its icon
-            max((String(w) as NSString).size(withAttributes: [.font: font]).width,
-                (String(w) as NSString).size(withAttributes: [.font: code]).width)
+            let s = String(w)
+            return (TaskKey.ranges(in: s).isEmpty ? 0 : 14 * Fonts.scale) + // its icon
+            (ProjectLink.known[s.lowercased()] != nil ? 10 * Fonts.scale : 0) + // inserted '#'
+            max((s as NSString).size(withAttributes: [.font: font]).width,
+                (s as NSString).size(withAttributes: [.font: code]).width)
         }.max().map { ceil($0) + 2 } ?? 0
     }
 

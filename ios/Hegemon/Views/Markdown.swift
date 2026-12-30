@@ -436,6 +436,7 @@ enum Prose {
             out.append(NSAttributedString(string: str, attributes: attrs))
         }
         TaskKey.link(out, size: codeSize.map { $0 + 1 } ?? font.pointSize / Fonts.scale)
+        ProjectLink.link(out, size: font.pointSize / Fonts.scale)
         return out
     }
 }
@@ -629,7 +630,8 @@ enum Clipboard {
                 if !heading, name.hasSuffix("-Bold") { t = "<b>\(t)</b>" }
             }
             if a[.strikethroughStyle] != nil { t = "<s>\(t)</s>" }
-            if let url = (a[.link] as? URL)?.absoluteString ?? (a[.link] as? String), !url.hasPrefix(TaskKey.scheme + ":") {
+            if let url = (a[.link] as? URL)?.absoluteString ?? (a[.link] as? String),
+               !url.hasPrefix(TaskKey.scheme + ":"), !url.hasPrefix(ProjectLink.scheme + ":") {
                 t = "<a href=\"\(escape(url))\">\(t)</a>"
             }
             out += t
@@ -760,17 +762,27 @@ final class LinkHandler: NSObject, UITextViewDelegate, UITextDragDelegate {
     func textView(_ textView: UITextView, primaryActionFor textItem: UITextItem, defaultAction: UIAction) -> UIAction? {
         guard case .link(let url) = textItem.content else { return defaultAction }
         if let key = TaskKey.of(url) { return UIAction { [taskLinks] _ in taskLinks?.tapped = key } }
+        if let project = ProjectLink.of(url) { return UIAction { _ in ProjectLink.open(project) } }
         guard let open = openMacFile, LinkHandler.isMacFile(url) else { return defaultAction }
         return UIAction { _ in open(url.absoluteString) }
     }
 
-    /// Held, a task's key can be copied; the system's menu is for web links (and would load a preview).
+    /// Held, a task's key or a project link can be copied; the system's menu is for web links (and would load a preview).
     func textView(_ textView: UITextView, menuConfigurationFor textItem: UITextItem, defaultMenu: UIMenu) -> UITextItem.MenuConfiguration? {
-        guard case .link(let url) = textItem.content, let key = TaskKey.of(url) else { return UITextItem.MenuConfiguration(menu: defaultMenu) }
-        return UITextItem.MenuConfiguration(preview: nil, menu: UIMenu(children: [
-            UIAction(title: tr("Open the task", "Открыть задачу"), image: UIImage(systemName: "checklist")) { [taskLinks] _ in taskLinks?.tapped = key },
-            UIAction(title: tr("Copy \(key)", "Скопировать номер"), image: UIImage(systemName: "doc.on.doc")) { _ in UIPasteboard.general.string = key },
-        ]))
+        guard case .link(let url) = textItem.content else { return UITextItem.MenuConfiguration(menu: defaultMenu) }
+        if let key = TaskKey.of(url) {
+            return UITextItem.MenuConfiguration(preview: nil, menu: UIMenu(children: [
+                UIAction(title: tr("Open the task", "Открыть задачу"), image: UIImage(systemName: "checklist")) { [taskLinks] _ in taskLinks?.tapped = key },
+                UIAction(title: tr("Copy \(key)", "Скопировать номер"), image: UIImage(systemName: "doc.on.doc")) { _ in UIPasteboard.general.string = key },
+            ]))
+        }
+        if let project = ProjectLink.of(url) {
+            return UITextItem.MenuConfiguration(preview: nil, menu: UIMenu(children: [
+                UIAction(title: tr("Open the project", "Открыть проект"), image: UIImage(systemName: "folder")) { _ in ProjectLink.open(project) },
+                UIAction(title: tr("Copy \(project)", "Скопировать имя"), image: UIImage(systemName: "doc.on.doc")) { _ in UIPasteboard.general.string = project },
+            ]))
+        }
+        return UITextItem.MenuConfiguration(menu: defaultMenu)
     }
 
     /// Selected text: "Discuss separately" right after Copy (Topics.swift).

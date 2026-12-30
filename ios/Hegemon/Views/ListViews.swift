@@ -76,6 +76,18 @@ struct RootView: View {
             Push.shared.clearPages()
             if wide { path = [.topic(a)] } else { path.append(.topic(a)) } // on the phone Back leads to the chat it's from
         }
+        .onChange(of: Push.shared.openedProject) { _, name in
+            guard let name else { return }
+            Push.shared.openedProject = nil
+            openProject(name)
+        }
+        .environment(\.openURL, OpenURLAction { url in
+            if let project = ProjectLink.of(url) {
+                ProjectLink.open(project)
+                return .handled
+            }
+            return .systemAction
+        })
         .onChange(of: Push.shared.openedTask?.task, initial: true) {
             guard let t = Push.shared.openedTask else { return }
             Push.shared.openedTask = nil
@@ -175,6 +187,39 @@ extension RootView {
     private var route: Binding<Route?> {
         let p = pathBinding
         return Binding(get: { p.wrappedValue.last }, set: { p.wrappedValue = $0.map { [$0] } ?? [] })
+    }
+
+    /// Opens a project tapped as a link in a message: its chat if it has one, else its draft.
+    /// On the phone pushes onto the stack so Back returns where the tap was; in split view replaces the right pane.
+    private func openProject(_ name: String) {
+        let target: Route
+        if let c = store.chats.first(where: { !$0.isPlanning && !$0.isTopic && $0.project.caseInsensitiveCompare(name) == .orderedSame }) {
+            target = .chat(c.id)
+        } else if let p = store.projects.first(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) {
+            target = .draft(p.name)
+        } else {
+            let a = UIAlertController(title: tr("No project \(name)", "Проекта \(name) нет"),
+                                      message: trc("It was deleted, or it's on another Mac.", "Его удалили, или он на другом Маке."),
+                                      preferredStyle: .alert)
+            a.addAction(UIAlertAction(title: "OK", style: .cancel))
+            MacFiles.topController()?.present(a, animated: true)
+            return
+        }
+        Push.shared.clearPages()
+        if let root = MacFiles.root, root.presentedViewController != nil {
+            root.dismiss(animated: true)
+        }
+        if case .draft = target { store.showsTopics = false }
+        if wide {
+            if path != [target] { path = [target] }
+        } else {
+            if path.last == target { return }
+            if let i = path.lastIndex(of: target) {
+                path = Array(path[...i])
+            } else {
+                path.append(target)
+            }
+        }
     }
 
     /// Goes over to the computer a tapped notification came from, to that place on it; false if this device isn't tied to it any more.

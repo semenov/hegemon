@@ -43,7 +43,7 @@ func (c *Chat) topicNote() string {
 	if c.meta.Heard == nil || c.meta.Heard.Others || !c.hasNow().Others {
 		return ""
 	}
-	return focusNote("The user has projects now.\n\n" + topicProjects)
+	return focusNote("The user has projects now.\n\n" + topicProjects + "\n\n" + projectLinkPrompt)
 }
 
 // grownRev is what the session of a topic that has become a project knows at most of a project's rules: all but the quick replies are

@@ -113,7 +113,7 @@ extension NSAttributedString.Key {
     static let taskMark = NSAttributedString.Key("hegemon.taskMark")
 }
 
-/// Plain text with its task keys marked, and as links unless it's a row or a card with a tap of its own.
+/// Plain text with its task keys and project names marked, and as links unless it's a row or a card with a tap of its own.
 struct LinkedText: View {
     let text: String
     let size: CGFloat
@@ -124,14 +124,45 @@ struct LinkedText: View {
     }
 
     var body: some View {
+        let _ = ProjectLink.revision
+        let keys = TaskKey.ranges(in: text)
+        let projects = ProjectLink.matches(in: text).filter { m in !keys.contains { NSIntersectionRange($0, m.range).length > 0 } }
         Group {
-            if TaskKey.ranges(in: text).isEmpty { Text(text) } else { TaskKey.text(AttributedString(text), size: size, links: links) }
+            if keys.isEmpty && projects.isEmpty {
+                Text(text)
+            } else if projects.isEmpty {
+                TaskKey.text(AttributedString(text), size: size, links: links)
+            } else {
+                combined(keys: keys, projects: projects)
+            }
         }
         .font(.ui(size, weight))
     }
+
+    private func combined(keys: [NSRange], projects: [ProjectLink.Match]) -> Text {
+        enum Hit { case key(NSRange), project(ProjectLink.Match)
+            var range: NSRange { switch self { case .key(let r): r; case .project(let m): m.range } }
+        }
+        let all = (keys.map(Hit.key) + projects.map(Hit.project)).sorted { $0.range.location < $1.range.location }
+        var out = Text(""), pos = text.startIndex
+        for hit in all {
+            guard let r = Range(hit.range, in: text), r.lowerBound >= pos else { continue }
+            if r.lowerBound > pos { out = out + Text(String(text[pos..<r.lowerBound])) }
+            switch hit {
+            case .key:
+                let key = String(text[r])
+                out = out + TaskKey.text(AttributedString(key), size: size, links: links)
+            case .project(let m):
+                out = out + ProjectLink.label(String(text[r]), name: m.name, size: size, links: links)
+            }
+            pos = r.upperBound
+        }
+        if pos < text.endIndex { out = out + Text(String(text[pos...])) }
+        return out
+    }
 }
 
-/// Text that can be selected, its task keys marked. With a key in it it's a text view, as answers are: the
+/// Text that can be selected, its task keys and project names marked. With a link in it it's a text view, as answers are: the
 /// system's Copy of a SwiftUI Text would take the diamond too.
 struct SelectableText: View {
     let text: String
@@ -141,8 +172,9 @@ struct SelectableText: View {
     @Environment(\.discuss) private var discuss
 
     var body: some View {
+        let _ = ProjectLink.revision
         // SwiftUI's own selectable text has no place for "Discuss separately" in its menu.
-        if discuss == nil, TaskKey.ranges(in: text).isEmpty {
+        if discuss == nil, TaskKey.ranges(in: text).isEmpty, ProjectLink.matches(in: text).isEmpty {
             Text(text).font(.ui(size)).lineSpacing(spacing).foregroundStyle(color).textSelection(.enabled)
         } else {
             RichText(attributed: attributed, hugs: true)
@@ -155,6 +187,7 @@ struct SelectableText: View {
         p.lineSpacing = spacing
         let s = NSMutableAttributedString(string: text, attributes: [.font: Fonts.ui(size), .foregroundColor: UIColor(color), .paragraphStyle: p])
         TaskKey.link(s, size: size)
+        ProjectLink.link(s, size: size)
         return s
     }
 }
@@ -192,9 +225,15 @@ private struct TaskLinkOpener: ViewModifier {
         content
             .environment(\.taskLinks, links)
             .environment(\.openURL, OpenURLAction { [links] url in
-                guard let key = TaskKey.of(url) else { return .systemAction }
-                links.tapped = key
-                return .handled
+                if let key = TaskKey.of(url) {
+                    links.tapped = key
+                    return .handled
+                }
+                if let project = ProjectLink.of(url) {
+                    ProjectLink.open(project)
+                    return .handled
+                }
+                return .systemAction
             })
             .onChange(of: links.tapped) { _, key in
                 guard let key else { return }

@@ -678,6 +678,9 @@ func (c *Chat) cxSend(itemID string, in messageIn, paths []string) (int, any) {
 	if c.tellCheck() {
 		input = append(input, cxText(focusNote(checkNews+checkPrompt)))
 	}
+	if c.tellProjectLinks() {
+		input = append(input, cxText(focusNote(projectLinkPrompt)))
+	}
 	was := c.meta.Told
 	if tasks := strings.TrimSpace(c.tasksPart()); tasks != "" && !c.isRoom() && c.meta.PromptRev < cxTasksRev {
 		input = append(input, cxText(focusNote(tasks)))

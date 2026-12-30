@@ -268,6 +268,7 @@ Checked by `tools/quiet-check.py` (`docs/testing.md`).
   one word, a path breaks at every slash): `.inlineCode` marks it in Prose, `PlainCopyTextView`
   flashes it mint with "Copied", as Telegram does with monospace. `CodeSelect` drives it
   A task's key alone in `code` is a link instead (`docs/projects-list.md`, The task store).
+  A known project's name as `#name` (or alone in `code`, 2+ chars, for older messages) is a project link (`Views/ProjectLinks.swift`, hgm-97ds7x): violet Exo 2 Medium with `#`, opens that project's chat or draft (pushes on the phone so Back returns, replaces the right pane in split view, closes open task pages/panels first).
   (`-demoTables YES -demoSelect YES`; `xcrun simctl pbpaste <sim>` shows what was copied).
 - Models.swift uses explicit CodingKeys: a snake_case decoding strategy would rewrite the keys of
   tool-input dictionaries.

@@ -24,6 +24,8 @@ final class Push: NSObject {
     var mention: (chat: String, key: String)?
     /// A message to talk over in a topic: RootView opens the topic's draft over the chat (Topics.swift).
     var aside: Aside?
+    /// A project link tapped in a message: RootView opens its chat or draft (ProjectLinks.swift).
+    var openedProject: String?
     /// Grows as a chat is opened from outside the list: the pages over the list go (`taskOver`).
     private(set) var chatsOpened = 0
     /// The task pages on screen, the top one last: their notifications don't show either.

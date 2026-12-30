@@ -227,8 +227,9 @@ struct DiscussLink: View {
 struct RichQuestion: View {
     let text: String
     var body: some View {
+        let _ = ProjectLink.revision
         Group {
-            if TaskKey.ranges(in: text).isEmpty, !text.contains("](") {
+            if TaskKey.ranges(in: text).isEmpty, !text.contains("]("), !ProjectLink.mightMatch(text) {
                 Text(MD.inline(text, codeSize: 15)).font(.ui(17, .medium)).foregroundStyle(Theme.text).textSelection(.enabled)
             } else { // as SelectableText; a link to a file on the Mac opens only from a text view
                 RichText(attributed: Prose.inline(text, font: Fonts.ui(17, .medium), color: Prose.text, para: NSParagraphStyle(), codeSize: 15), hugs: true)

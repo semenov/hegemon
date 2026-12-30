@@ -37,6 +37,7 @@ The names of private servers and projects it takes from the line `personal:` in 
 | Cancelling a task and taking it up again (`cancelPrompt`; `cancelHere` for HQ) | everybody |
 | How things stand in all projects, work for any of them (`planningPrompt`) | HQ, the chat over all projects, there from the second project on |
 | Moving work to another project, `hegemon projects`, `task need`, work done in other projects | with another project, not archived. Else `focusAlone` (offer a new project), `linksAlone`, `managerAlone`, `agreedAlone` |
+| Project links (`#shop` in messages; `projectLinkPrompt`, `projectLinksRev`) | with another project, not archived; told a going one with the second project (`hasNote`, `topicNote`) |
 | "The projects may have nothing to do with each other" | with another project |
 | `--codex`, `--opencode`, `--antigravity`, `--claude` | where that agent is installed and signed in |
 | Models by example ("Carbon", "Luna") | with two agents or more; else `modelsOfOne` |

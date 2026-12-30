@@ -13,7 +13,7 @@ final class AppStore {
 
     private(set) var mac: PairedMac?
     var connection: Connection = .connecting
-    var chats: [ChatSummary] = [] { didSet { countProjects() } }
+    var chats: [ChatSummary] = [] { didSet { countProjects(); syncProjectLinks() } }
     /// The topics (Topics.swift), the latest first, without the old ones; nil from a server that has none.
     var topics: [ChatSummary]?
     /// How many old ones only a search finds.
@@ -65,7 +65,7 @@ final class AppStore {
     private var dictation: Bool?
     /// Changes on their way: a list sent before them would put the old value back for a moment.
     @ObservationIgnored private var settingsSaving = 0
-    var projects: [Project] = [] { didSet { countProjects() } }
+    var projects: [Project] = [] { didSet { countProjects(); syncProjectLinks() } }
     /// Whether `projects` has come, or couldn't be got.
     @ObservationIgnored private(set) var projectsLoaded = false
     private(set) var projectsFailed = false

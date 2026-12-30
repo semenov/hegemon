@@ -103,7 +103,7 @@ func (c *Chat) hasNote() string {
 	var parts []string
 	if now.Others && !was.Others {
 		parts = append(parts, "This isn't the user's only project any more.", focusPrompt)
-		parts = append(parts, agreedPrompt, managerOthers, wordsOthers)
+		parts = append(parts, agreedPrompt, managerOthers, wordsOthers, projectLinkPrompt)
 	}
 	for _, a := range []struct {
 		was, now bool
@@ -181,7 +181,7 @@ func linksWords(alone bool) string {
 	if alone {
 		return linksAlone
 	}
-	return linksPrompt
+	return linksPrompt + "\n- " + projectLinkPrompt
 }
 
 // foldersWords is foldersPrompt for this project's chat. Caller holds c.mu.

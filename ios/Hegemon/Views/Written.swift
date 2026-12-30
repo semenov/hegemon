@@ -56,22 +56,23 @@ final class Written {
 
     /// A run of prose blocks: its parts that no longer change, joined.
     private final class Run {
-        var units: [Prose.Unit] = [], base: UIColor?, stem = NSObject()
+        var units: [Prose.Unit] = [], base: UIColor?, projectRev = -1, stem = NSObject()
         var joined = NSMutableAttributedString()
-        var last: (units: [Prose.Unit], fade: Double, text: ProseText)?
+        var last: (units: [Prose.Unit], fade: Double, projectRev: Int, text: ProseText)?
     }
     private var runs: [Int: Run] = [:]
 
     /// The run of prose number `n` of the text.
     func prose(_ n: Int, _ blocks: [MD.Block], fade: Double, base: UIColor) -> ProseText {
+        let rev = ProjectLink.revision
         let r = runs[n] ?? Run()
         runs[n] = r
         let units = Prose.units(blocks)
-        if let l = r.last, r.base === base, l.fade == fade, l.units == units { return l.text }
+        if let l = r.last, r.base === base, l.fade == fade, l.projectRev == rev, l.units == units { return l.text }
         // The last one still changes, and so does the space after it.
         let done = units.dropLast()
-        if r.base !== base || r.units.count > done.count || !zip(r.units, done).allSatisfy({ $0 == $1 }) {
-            (r.units, r.base, r.stem, r.joined) = ([], base, NSObject(), NSMutableAttributedString())
+        if r.base !== base || r.projectRev != rev || r.units.count > done.count || !zip(r.units, done).allSatisfy({ $0 == $1 }) {
+            (r.units, r.base, r.projectRev, r.stem, r.joined) = ([], base, rev, NSObject(), NSMutableAttributedString())
         }
         for u in done.dropFirst(r.units.count) {
             r.joined.append(Prose.build(u, base: base))
@@ -81,7 +82,7 @@ final class Written {
         if let u = units.last { out.append(Prose.build(u, base: base)) }
         if fade >= 1 { Prose.applyFade(out, over: fade) }
         let text = ProseText(string: out, stem: r.stem, solid: min(r.joined.length, out.length - (fade >= 1 ? Int(fade.rounded(.up)) : 0)))
-        r.last = (units, fade, text)
+        r.last = (units, fade, rev, text)
         return text
     }
 }
