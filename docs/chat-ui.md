@@ -168,6 +168,8 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
   order, up to 4 per message), Files, Photos (the system picker) and Camera; press and hold a photo to see it whole only while the finger is down (`PeekArea`/`PeekOverlay`, UIKit over the window; the user didn't want a context menu). The panel goes
   first, then the picker it asked for opens (`afterAttach`, one sheet at a time).
 - Going over to another agent is asked in `SwitchSheet`, a panel from the bottom (Dec 25, hgm-m3hxqm): from whom to whom, a line each for what the new one gets, the tasks, whose limit or money it takes, then Cancel and Switch.
+  Since Dec 31 it comes only when there's a reason (`docs/engines.md`, What's asked before a switch) and says only that. The models' button has "…" when a question follows ("Switch to Codex…"; within the same agent or for a task it's "Next"), without one it switches at once.
+  Closing the panel with a question unanswered takes nothing.
   Before it was a `confirmationDialog`: since iOS 26 that's a popover with an arrow to the view it hangs on and no Cancel, and from a menu's item
   the arrow points at nothing, the menu has gone ("it looks like a broken app", the user). Now there's no `confirmationDialog` anywhere (the next point).
   What it shows is taken when it opens (`SwitchAsk`), so it doesn't change under the finger. No cross on the Mac (`closes: false`): Cancel has Escape, Switch has Return.
@@ -225,6 +227,7 @@ scroll then", and: "Stop appears, the input changes during these quiet messages"
   row above the screen's end that gets lower or higher moves the scroll by as much (`ScrollGeo.grew(atEnd:)`), so what you read stands still, frame by frame. What really goes from the end (a background command's line) closes up at once.
   Not holding for the tasks at all, and leaving it to the scroll's `.bottom` anchor, didn't do: a little above the end (`follow` holds up to 100 pt) the chat moved.
 - After more than a minute in the background nobody was reading: the chat goes to its end, as when it's opened (`Away`).
+- The user's own switch to another agent counts as a message of theirs: the chat goes to its end, where the lines about it come (`justSwitched`, Dec 31). They're the only word of what went over since the panel before a switch is shown once.
 - What SwiftUI does here, found on film: `defaultScrollAnchor(nil, for: .sizeChanges)` is the general anchor again, not none. A scroll geometry's `containerSize` is already without the insets. `.animation(_, value:)` for the arrow
   on the whole scroll view moved the rows too: it's on the arrow alone. The column needs `.geometryGroup()` under the padding, or its rows glide there one by one. A quiet turn's end took 8 pt though it draws nothing: `rows(of:)` leaves it out.
 

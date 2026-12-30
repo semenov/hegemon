@@ -357,7 +357,7 @@ struct ChatView: View {
             Group {
                 if let store = chat.store, !chat.state.works, chat.loaded, store.cannotWork(chat.meta.engine) || connecting == chat.meta.engine && store.agent(chat.meta.engine).state != .ready {
                     NoAgentCard(engine: chat.meta.engine, resumes: chat.brokeOffSignedOut, tasksLine: tasksLine,
-                                others: ContinueOn(moves: store.moves(from: chat.meta.engine), from: chat.side, lines: chat.switchLines) { chat.setModel(ModelPick($0.model)) },
+                                others: chat.continueOn(store),
                                 connecting: $connecting, picking: $picking, agents: $agents)
                 } else {
                     Composer(project: chat.meta.project, chatID: chat.id, busy: chat.state.works, onSend: { text, images, files, secrets in
@@ -514,5 +514,7 @@ private struct ChatCalls: ViewModifier {
             .onChange(of: chat.answeredHere.count) { was, now in
                 if now > was, chat.boxes.last?.item.state == "sending" { toEnd() }
             }
+            // So is a switch to another agent: what went over with it is said there, and nowhere else (SwitchSheet.swift).
+            .onChange(of: chat.switchesTold) { toEnd() }
     }
 }

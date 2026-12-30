@@ -64,6 +64,9 @@ final class AppStore {
     var startsOn: StartsOn?
     /// Who could take over a chat or a task whose limit ran out; nil from a server where a chat at work can't go over.
     var moves: [Move]?
+    /// What the user has gone over to before, so that it's explained once (SwitchSheet.swift). A server from before Dec 31 doesn't
+    /// keep it: then it's once until the app is started anew.
+    var switched = Switched()
     private var dictation: Bool?
     /// Changes on their way: a list sent before them would put the old value back for a moment.
     @ObservationIgnored private var settingsSaving = 0
@@ -704,6 +707,7 @@ final class AppStore {
         (inbox, closedHere) = (nil, [])
         foundTasks = []
         settings = nil
+        switched = Switched()
         forgetLimits()
         listLoaded = false
         attention = nil
@@ -764,6 +768,7 @@ final class AppStore {
             show(go: l.go)
             if l.start != startsOn { startsOn = l.start }
             if l.moves != moves { moves = l.moves }
+            if let s = l.switched, s != switched { switched = s }
             learn(dictation: l.dictation ?? true)
             if l.feed != latest { latest = l.feed }
             show(inbox: l.inbox)
@@ -801,6 +806,7 @@ final class AppStore {
             if let go = r.go { show(go: go) }
             if let s = r.start, s != startsOn { startsOn = s }
             if let m = r.moves, m != moves { moves = m }
+            if let s = r.switched, s != switched { switched = s }
             if let d = r.dictation { learn(dictation: d) }
             if let f = r.feed { withAnimation(.snappy) { latest = f } }
             show(inbox: r.inbox)
@@ -1018,6 +1024,11 @@ final class ChatModel: Identifiable {
     var pad = ChatPad()
     @ObservationIgnored var holds = 0
     @ObservationIgnored var led = false
+    /// When the user gave the chat to another agent here: what the computer says of it is waited for, like an answer.
+    @ObservationIgnored var switchedAt = Date.distantPast
+    var justSwitched: Bool { Date.now.timeIntervalSince(switchedAt) < 5 }
+    /// Counts what it said of it, for the chat to go to its end.
+    var switchesTold = 0
     var revealing: Bool { ticker != nil }
     /// The same for a view, which hears when it changes.
     private(set) var writing = false
@@ -1543,6 +1554,7 @@ final class ChatModel: Identifiable {
     /// What does it: a model, "default" for Claude (`claudeNamed` on the Mac; "" for a server from before), or "chat", the chat's.
     func setTodoModel(_ todo: String, _ model: String, _ effort: String = "") async -> String? {
         Haptics.tap()
+        if !["chat", "default"].contains(model) { store?.switched.note(from: "", to: model, chat: false) }
         let i = todos.firstIndex { $0.id == todo }, was = i.map { (todos[$0].model, todos[$0].effort, todos[$0].chosen) }
         if let i {
             todos[i].chosen = model != "chat"
@@ -1730,6 +1742,8 @@ final class ChatModel: Identifiable {
         let list = store?.models ?? []
         // Only another level: what an error broke off isn't taken up for that.
         let other = p.model != meta.model ?? "" && (list.of(p.model) == nil || list.of(p.model) != list.of(meta.model ?? ""))
+        store?.switched.note(from: meta.model ?? "", to: p.model, chat: true)
+        if Engine(p.model) != meta.engine { switchedAt = .now }
         if p.model != meta.model ?? "" { meta.modelId = nil } // the old model's; the composer shows the choice until Claude names the new one
         meta.model = p.model
         meta.effort = p.effort

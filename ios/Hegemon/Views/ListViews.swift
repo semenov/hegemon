@@ -1472,8 +1472,8 @@ struct DraftChatView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             Group {
                 if store.cannotWork(Engine(model)) {
-                    NoAgentCard(engine: Engine(model), others: ContinueOn(moves: store.moves(from: Engine(model)), from: .init(agent: agent, model: ""), lines: [],
-                                                                          title: tr("Or begin with", "Или начать на"), asks: false) { picked = ModelPick($0.model) },
+                    NoAgentCard(engine: Engine(model), others: ContinueOn(moves: store.moves(from: Engine(model)),
+                                                                          title: tr("Or begin with", "Или начать на")) { picked = ModelPick($0.model) },
                                 connecting: $signing, picking: $picking, agents: $agents)
                 } else {
                     Composer(project: isPlanning ? Self.planning : isTopic ? Self.topic + (aside.map { ":" + $0.item } ?? "") : name, busy: false, autofocus: autofocus, onSend: { text, images, files, secrets in

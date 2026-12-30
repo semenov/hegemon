@@ -750,7 +750,7 @@ struct CodexLimits: Codable, Equatable, Sendable {
 
 /// Pushed by the Mac.
 struct PushHeader: Decodable { let t: String; let chat: String? }
-struct ListPush: Decodable { let chats: [ChatSummary]; let limits: Limits?; let forecast: [UsageReport.Window]?; let balance: Balance?; let codex: CodexLimits?; let go: CodexLimits?; let antigravity: CodexLimits?; let agents: [AgentInfo]?; let system: String?; let models: String?; let settings: ServerSettings?; let start: StartsOn?; let moves: [Move]?; let tasks: [TaskRow]?
+struct ListPush: Decodable { let chats: [ChatSummary]; let limits: Limits?; let forecast: [UsageReport.Window]?; let balance: Balance?; let codex: CodexLimits?; let go: CodexLimits?; let antigravity: CodexLimits?; let agents: [AgentInfo]?; let system: String?; let models: String?; let settings: ServerSettings?; let start: StartsOn?; let moves: [Move]?; let switched: Switched?; let tasks: [TaskRow]?
     /// There's something on the computer to recognize speech with; nil from a server before Dec 25.
     let dictation: Bool?
     /// The latest in the feed (FeedView); nil from a server before it, or with nothing in it.
@@ -766,7 +766,7 @@ struct ListPush: Decodable { let chats: [ChatSummary]; let limits: Limits?; let 
     let rev: Int?
 
     enum CodingKeys: String, CodingKey {
-        case chats, limits, forecast, balance, codex, go, antigravity, agents, system, models, settings, start, moves, tasks, dictation, feed, inbox, projects, topics, rev
+        case chats, limits, forecast, balance, codex, go, antigravity, agents, system, models, settings, start, moves, switched, tasks, dictation, feed, inbox, projects, topics, rev
         case olderTopics = "older_topics"
     }
 }
@@ -802,15 +802,15 @@ struct ListChange: Decodable {
     let rest: Rest
     struct Rest: Decodable {
         let limits: Limits?; let forecast: [UsageReport.Window]?; let balance: Balance?; let codex: CodexLimits?; let antigravity: CodexLimits?
-        let agents: [AgentInfo]?; let models: String?; let settings: ServerSettings?; let start: StartsOn?; let moves: [Move]?; let dictation: Bool?; let feed: FeedRow?; let inbox: InboxRows?; let projects: String?; let olderTopics: Int?
+        let agents: [AgentInfo]?; let models: String?; let settings: ServerSettings?; let start: StartsOn?; let moves: [Move]?; let switched: Switched?; let dictation: Bool?; let feed: FeedRow?; let inbox: InboxRows?; let projects: String?; let olderTopics: Int?
         /// Go ended is a null, unlike no word about it.
         let go: CodexLimits??
-        enum Keys: String, CodingKey { case limits, forecast, balance, codex, antigravity, agents, models, settings, start, moves, dictation, feed, inbox, projects, go, olderTopics = "older_topics" }
+        enum Keys: String, CodingKey { case limits, forecast, balance, codex, antigravity, agents, models, settings, start, moves, switched, dictation, feed, inbox, projects, go, olderTopics = "older_topics" }
         init(from d: Decoder) throws {
             let c = try d.container(keyedBy: Keys.self)
             func get<T: Decodable>(_ k: Keys) throws -> T? { try c.decodeIfPresent(T.self, forKey: k) }
             limits = try get(.limits); forecast = try get(.forecast); balance = try get(.balance); codex = try get(.codex); antigravity = try get(.antigravity)
-            agents = try get(.agents); models = try get(.models); settings = try get(.settings); start = try get(.start); moves = try get(.moves)
+            agents = try get(.agents); models = try get(.models); settings = try get(.settings); start = try get(.start); moves = try get(.moves); switched = try get(.switched)
             dictation = try get(.dictation); feed = try get(.feed); inbox = try get(.inbox); projects = try get(.projects); olderTopics = try get(.olderTopics)
             go = c.contains(.go) ? .some(try get(.go)) : .none
         }

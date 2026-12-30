@@ -190,7 +190,12 @@ func callAPI(req rpcRequest) (status int, body any) {
 	case "POST chats :id todos":
 		return addTodo(id, req.Body)
 	case "PATCH chats :id todos":
-		return editTodo(id, req.Body)
+		status, resp := editTodo(id, req.Body)
+		var in struct{ Model string }
+		if json.Unmarshal(req.Body, &in); status == 200 {
+			noteSwitched("", in.Model, false) // here, not in editTodo: agents name a task's model through that too
+		}
+		return status, resp
 	case "DELETE chats :id todos":
 		return deleteTodo(id, u.Query().Get("todo"))
 	case "POST chats :id ordertodos":
@@ -891,7 +896,12 @@ func patchChat(id string, body json.RawMessage) (int, any) {
 		if in.Effort != nil {
 			effort = *in.Effort
 		}
-		return c.changeModel(model, effort, in.GoOn)
+		was := c.meta.Model
+		status, resp := c.changeModel(model, effort, in.GoOn)
+		if status == 200 {
+			noteSwitched(was, model, true)
+		}
+		return status, resp
 	}
 	c.emitMeta()
 	c.scheduleSave()

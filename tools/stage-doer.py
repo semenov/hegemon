@@ -1,5 +1,6 @@
 """Tasks in every state, done by models with names short and long (TaskEngine/testLooks, docs/testing.md).
-Usage: stage-doer.py <scratch dir>, its server stopped. Makes the state's folders, the project (git) and a `claude` that sleeps."""
+Usage: stage-doer.py <scratch dir> [--switch], its server stopped. --switch is for SwitchOnce: nothing runs, `claude` is
+claude-mock.py, and the other agents' programs do nothing. Makes the state's folders, the project (git) and a `claude` that sleeps."""
 import json, os, shutil, subprocess, sys, time
 S = os.path.abspath(sys.argv[1]); now = int(time.time() * 1000); m = 60000
 iso = lambda t: time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(t / 1000))
@@ -31,3 +32,12 @@ task('bb22bb', 8, 'Finished', 'done', done=now - 5 * m, result='It works.')
 json.dump(dict(meta=dict(id='d0e00000-1111-4222-8333-444444444444', project='doer', title='doer', created=iso(now - 9e6), updated=iso(now), started=True, prompt_rev=99,
                          model='opus', effort='medium', auto={}),
                items=[dict(id='u1', kind='user', text='Hello', ts=iso(now - 90 * m), state='sent')]), open(S + '/state/chats/d0e00000-1111-4222-8333-444444444444.json', 'w'))
+if '--switch' in sys.argv:
+    os.remove(f'{S}/state/tasks/hgm-aa11aa.json')
+    shutil.copy(os.path.dirname(os.path.abspath(__file__)) + '/claude-mock.py', S + '/bin/claude')
+    for a in ('codex', 'opencode', 'agy'):
+        open(f'{S}/bin/{a}', 'w').write('#!/bin/sh\nexit 1\n'); os.chmod(f'{S}/bin/{a}', 0o755)
+    f = S + '/state/chats/d0e00000-1111-4222-8333-444444444444.json'
+    c = json.load(open(f)); c['meta']['auto'] = dict(paused=True)
+    c['items'] += [dict(id='x1', kind='text', text='Hello!', ts=iso(now - 90 * m), state='done'), dict(id='n1', kind='turn', ts=iso(now - 89 * m), duration_ms=2000)]
+    json.dump(c, open(f, 'w'))

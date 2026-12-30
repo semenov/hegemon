@@ -65,7 +65,7 @@ struct ItemRow: View {
                 TurnFooter(item: box.item, copy: { [chat] in chat.answerMarkdown(endingAt: box) },
                            discuss: chat.canDiscuss && !aside ? { [chat] in if let it = chat.answer(endingAt: box) { chat.discuss(it) } } : nil)
                 if chat.canContinue(box), let store = chat.store {
-                    ContinueOn(moves: store.moves(from: chat.meta.engine), from: chat.side, lines: chat.switchLines) { [chat] in chat.setModel(ModelPick($0.model)) }
+                    chat.continueOn(store)
                 }
             }
         default: EmptyView()

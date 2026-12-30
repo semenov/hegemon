@@ -255,6 +255,7 @@ First `{"t":"list","rev":41,…}` with everything, then `{"t":"list+","from":41,
 | `agents` | `[{id, state, plan?, metered?, openrouter?}]`: which programs are there and signed in |
 | `models`, `projects` | marks: another value means `GET /api/models`, `GET /api/projects` anew |
 | `settings`, `start`, `moves` | the settings; what a new chat starts on, `{model, effort?, why?}`; what one can go over to at a limit, `[{engine, model, name, low?}]` |
+| `switched` | what the person has gone over to before, on any device: `{before, paid, google}` (a chat to another agent, a model paid from OpenRouter, Antigravity). The app explains a switch, and warns of the other two, only the first time; absent before Dec 31 |
 | `limits`, `codex`, `go`, `antigravity`, `balance` | used-up limits, by agent (Limits) |
 | `forecast` | the same windows of all subscriptions in one shape, with what will come of them (Limits); absent before Dec 31 |
 | `older_topics` | how many topics only a search finds |

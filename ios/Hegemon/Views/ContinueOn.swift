@@ -12,15 +12,12 @@ struct Move: Codable, Equatable, Sendable, Identifiable {
 }
 
 /// "Go on with": a limit ran out, and the others that can go on from the same place, one tap each. Nothing
-/// goes over by itself (the user, Dec 24). Antigravity asks first, since Google keeps what it's shown.
+/// goes over by itself (the user, Dec 24). It asks only what `question` finds has to be asked.
 struct ContinueOn: View {
     let moves: [Move]
-    /// Who has it now, and what the next one gets, for the question.
-    let from: SwitchAsk.Side
-    let lines: [SwitchAsk.Line]
     var title = tr("Go on from here with", "Продолжить отсюда на")
-    /// Off where nothing has been said yet, and Google's word is on the screen anyway.
-    var asks = true
+    /// None where nothing has been said yet, and Google's word is on the screen anyway.
+    var question: (Move) -> SwitchAsk? = { _ in nil }
     let go: (Move) -> Void
     @State private var asking: SwitchAsk?
 
@@ -32,7 +29,7 @@ struct ContinueOn: View {
                     ForEach(moves) { m in
                         Button {
                             Haptics.tap()
-                            if asks, m.on == .antigravity { asking = ask(m) } else { go(m) }
+                            if let q = question(m) { asking = ask(q, m) } else { go(m) }
                         } label: {
                             HStack(spacing: 6) {
                                 Text(m.on.name).font(.ui(15, .semibold)).foregroundStyle(Theme.text)
@@ -53,9 +50,11 @@ struct ContinueOn: View {
         }
     }
 
-    private func ask(_ m: Move) -> SwitchAsk {
-        SwitchAsk(title: tr("Go on with \(m.on.name)?", "Продолжить на \(m.on.name)?"), button: tr("Go on", "Продолжить"),
-                  from: from, to: .init(agent: m.on.name, model: m.name), lines: lines + SwitchAsk.price(m.model)) { go(m) }
+    private func ask(_ q: SwitchAsk, _ m: Move) -> SwitchAsk {
+        var q = q.going { go(m) }
+        q.title = tr("Go on with \(m.on.name)?", "Продолжить на \(m.on.name)?")
+        q.button = tr("Go on", "Продолжить")
+        return q
     }
 }
 
@@ -67,6 +66,11 @@ extension AppStore {
 }
 
 extension ChatModel {
+    /// The agents that can take this chat over, a tap each.
+    func continueOn(_ store: AppStore) -> ContinueOn {
+        ContinueOn(moves: store.moves(from: meta.engine), question: { [self] in question(to: ModelPick($0.model), explains: false) }) { [self] in setModel(ModelPick($0.model)) }
+    }
+
     /// The answer that a limit broke off is the chat's last, so another agent can take it up.
     func canContinue(_ box: ItemBox) -> Bool {
         guard box.item.limit == true, !state.works, let last = boxes.last(where: { !["notice", "task"].contains($0.item.kind) }) else { return false }

@@ -99,9 +99,7 @@ final class CodexChat: XCTestCase {
         sleep(1)
         openMenu()
         ModelPanel.pick(app, "Codex", "GPT-6.1 Terra")
-        XCTAssertTrue(app.buttons["Switch"].waitForExistence(timeout: 5))
-        shot("cx-to-codex")
-        app.buttons["Switch"].tap()
+        XCTAssertFalse(app.buttons["Switch"].waitForExistence(timeout: 2), "it's asked only the first time")
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Switched to GPT-6.1 Terra'")).firstMatch.waitForExistence(timeout: 10))
         shot("cx-switched")
     }

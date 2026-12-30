@@ -104,7 +104,7 @@ func listNow() *listState {
 	}
 	for k, v := range map[string]any{"limits": currentLimits(), "forecast": meter.views(), "balance": currentBalance(), "codex": currentCodexLimits(),
 		"go": currentGo(), "antigravity": currentAntigravityLimits(), "agents": currentAgents(), "models": modelsRev(),
-		"settings": settings(), "system": computerKind, "start": startNow(), "moves": moves(), "dictation": canDictate(), "feed": feedLatest(), "projects": projectsRev(), "older_topics": older, "inbox": inboxRows()} {
+		"settings": settings(), "system": computerKind, "start": startNow(), "moves": moves(), "switched": switched(), "dictation": canDictate(), "feed": feedLatest(), "projects": projectsRev(), "older_topics": older, "inbox": inboxRows()} {
 		l.rest[k] = string(mustJSON(v))
 	}
 	return l

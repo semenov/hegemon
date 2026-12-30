@@ -230,7 +230,7 @@ struct TaskList: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Text(tr("The \(chat.meta.agent) limit is used up. The chat and its tasks can go on with another agent, from where they are.", "Лимит \(chat.meta.agent) исчерпан. Чат и его задачи может продолжить другой агент, с того же места."))
                         .font(.ui(14)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
-                    ContinueOn(moves: store.moves(from: chat.meta.engine), from: chat.side, lines: chat.switchLines) { chat.setModel(ModelPick($0.model)) }
+                    chat.continueOn(store)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .pageCard()
@@ -699,8 +699,7 @@ private struct TaskDetails: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("task.spare.go")
             }
-            ContinueOn(moves: others, from: .init(agent: t.engine.name, model: t.engine == .claude ? "Claude" : Models.label((t.model, nil), list: store.models)),
-                       lines: t.running == true ? [.init(icon: "text.bubble", text: tr("It gets the steps, the files and the conversation of this task.", "Он получит шаги, файлы и разговор этой задачи."))] : []) { m in run { await chat.setTodoModel(id, m.model.isEmpty ? "default" : m.model) } }
+            ContinueOn(moves: others, question: { chat.question(for: t, to: ModelPick($0.model)) }) { m in run { await chat.setTodoModel(id, m.model.isEmpty ? "default" : m.model) } }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .pageCard()
@@ -774,7 +773,8 @@ private struct TaskDetails: View {
         .buttonStyle(.plain)
         .connects($connecting, chat.store)
         .panel(isPresented: $choosing, width: 580, closes: false) {
-            ModelSheet(store: store, now: byChat && t.chosen != true ? nil : pick, asChat: byChat ? chat.meta.engine.name + " · " + store.models.named(chat.pick) : nil, startsAt: t.engine) { p in
+            ModelSheet(store: store, now: byChat && t.chosen != true ? nil : pick, asChat: byChat ? chat.meta.engine.name + " · " + store.models.named(chat.pick) : nil, startsAt: t.engine,
+                       ask: { chat.question(for: t, to: $0) }) { p in
                 run { await chat.setTodoModel(id, p.map { $0.model.isEmpty ? "default" : $0.model } ?? "chat", p?.effort ?? "") }
             }
         }

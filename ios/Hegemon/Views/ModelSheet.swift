@@ -5,16 +5,18 @@ import SwiftUI
 /// session panel, the settings, "Who does it" (docs/chat-ui.md).
 ///
 /// What's picked takes effect once, when the panel closes, however it does: each change of a chat's model leaves a line there and
-/// goes to its tasks. But a chat goes over to another agent only by the button and the question after it, which comes
-/// in this same panel.
+/// goes to its tasks. But a chat goes over to another agent only by the button, and so does whatever has a question to be answered
+/// first, which comes in this same panel.
 struct ModelSheet: View {
     let store: AppStore // not from the environment: the Mac's sheets don't get it by themselves
     /// What's chosen now; nil: as the chat (a task's only).
     let now: ModelPick?
     /// A task's: the row that leaves it to the chat, with what that has now.
     var asChat: String? = nil
-    /// The question before another agent takes a chat over; without it any agent's model is just picked.
-    var ask: ((ModelPick, @escaping () -> Void) -> SwitchAsk)? = nil
+    /// A chat that has begun: another agent's model is taken only by the button.
+    var begun = false
+    /// What has to be asked before this is taken; nil: nothing.
+    var ask: (ModelPick?) -> SwitchAsk? = { _ in nil }
     /// The chat is at work, and its server can't switch agents then.
     var waits = false
     let set: (ModelPick?) -> Void
@@ -25,19 +27,20 @@ struct ModelSheet: View {
     /// Another agent's model in a chat: only the button takes it.
     @State private var other: ModelPick?
     @State private var asking: SwitchAsk?
-    /// It goes over to another agent, so what was picked of its own doesn't count.
-    @State private var gone = false
+    /// The button was pressed for another agent, or its question answered: what's on the screen is taken.
+    @State private var agreed = false
     @State private var listHeight: CGFloat = 0
     @State private var chrome: CGFloat = 0
     @State private var askHeight: CGFloat = 380
     /// The list's height is that of the agent it opened on, and stays: the agents on top don't move under the finger.
     @State private var opened: CGFloat?
 
-    init(store: AppStore, now: ModelPick?, asChat: String? = nil, startsAt: Engine? = nil, ask: ((ModelPick, @escaping () -> Void) -> SwitchAsk)? = nil,
-         waits: Bool = false, set: @escaping (ModelPick?) -> Void) {
+    init(store: AppStore, now: ModelPick?, asChat: String? = nil, startsAt: Engine? = nil, begun: Bool = false,
+         ask: @escaping (ModelPick?) -> SwitchAsk? = { _ in nil }, waits: Bool = false, set: @escaping (ModelPick?) -> Void) {
         self.store = store
         self.now = now
         self.asChat = asChat
+        self.begun = begun
         self.ask = ask
         self.waits = waits
         self.set = set
@@ -50,7 +53,7 @@ struct ModelSheet: View {
     private func models(_ e: Engine) -> [ModelInfo] { store.offered(e).filter { asChat == nil || $0.value != "default" } }
     private var own: Engine { Engine(now?.model ?? "") }
     /// The tab is of an agent the chat would have to go over to.
-    private var elsewhere: Bool { ask != nil && tab != own }
+    private var elsewhere: Bool { begun && tab != own }
     /// What's picked of the agent on the screen.
     private var here: ModelPick? {
         let p = elsewhere ? other : picked
@@ -78,7 +81,10 @@ struct ModelSheet: View {
         .frame(maxHeight: .infinity, alignment: .top)
         #endif
         .panelLook([.height(asking == nil ? height : askHeight)])
-        .onDisappear { if !gone, picked != now { set(picked) } }
+        .onDisappear {
+            if agreed { set(over ? other : picked) }
+            else if picked != now, ask(picked) == nil { set(picked) } // with a question not answered: as it was
+        }
     }
 
     private var height: CGFloat { chrome + (opened ?? 320) }
@@ -221,6 +227,11 @@ struct ModelSheet: View {
         withAnimation(.smooth(duration: 0.2)) { if elsewhere { other = p } else { picked = p } }
     }
 
+    /// The button gives the chat to another agent.
+    private var over: Bool { elsewhere && here != nil }
+    /// What the button has to ask first.
+    private var pending: SwitchAsk? { over ? ask(other) : !elsewhere && picked != now ? ask(picked) : nil }
+
     // MARK: The levels and the button
 
     @ViewBuilder private var bottom: some View {
@@ -239,15 +250,15 @@ struct ModelSheet: View {
             }
             Button {
                 Haptics.tap()
-                if elsewhere, let other {
-                    let q = ask?(other) { gone = true }
-                    withAnimation(.smooth(duration: 0.3)) { asking = q }
+                if let q = pending {
+                    withAnimation(.smooth(duration: 0.3)) { asking = q.going { agreed = true } }
                 } else {
+                    agreed = over
                     dismiss()
                 }
             } label: {
-                let over = elsewhere && other.map { Engine($0.model) } == tab
-                Text(over ? tr("Switch to \(tab.name)…", "Сменить на \(tab.name)…") : tr("Done", "Готово"))
+                let more = pending == nil ? "" : "…" // a question comes first
+                Text(over ? tr("Switch to \(tab.name)", "Сменить на \(tab.name)") + more : more.isEmpty ? tr("Done", "Готово") : tr("Next", "Далее"))
                     .font(.ui(16, .semibold))
                     .foregroundStyle(over ? Theme.ground : Theme.text)
                     .frame(maxWidth: .infinity).frame(height: 50)

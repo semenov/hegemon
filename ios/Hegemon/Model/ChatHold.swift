@@ -25,7 +25,7 @@ struct ChatPad: Equatable {
 extension ChatModel {
     /// Something you wait for: an answer under way or on its way, or its last words still coming out.
     var awaited: Bool {
-        state.works || boxes.suffix(60).contains { $0.item.kind == "user" && $0.item.from == nil && ["sending", "queued"].contains($0.item.state) }
+        state.works || justSwitched || boxes.suffix(60).contains { $0.item.kind == "user" && $0.item.from == nil && ["sending", "queued"].contains($0.item.state) }
     }
 
     /// Before and after a change that came from the computer.
@@ -33,6 +33,7 @@ extension ChatModel {
         guard task == nil, loaded, moves, place.view > 0, !Away.justBack else { return change() }
         let was = awaited || led && revealing, last = was ? nil : visible.last?.id, asked = openQuestions, words = boxes.last?.id
         change()
+        if justSwitched, let b = boxes.last, b.id != words, b.item.kind == "notice" { switchesTold += 1 }
         led = was || awaited || boxes.last.map { $0.id != words && $0.item.kind == "user" && $0.item.from == nil } ?? false
         guard !led else { return }
         // As the chat is laid out now, before the change.

@@ -189,6 +189,9 @@ func emptyState(t *testing.T) {
 		settingsMu.Lock()
 		settingsNow = nil
 		settingsMu.Unlock()
+		switchedMu.Lock()
+		switchedNow = nil
+		switchedMu.Unlock()
 		taskStore.Lock()
 		taskStore.byID = nil
 		taskStore.Unlock()

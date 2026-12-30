@@ -16,7 +16,7 @@
   chosen when the chat starts, by a model value `or:<OpenRouter id>` (`ocModels`: DeepSeek
   Flash, GLM Flash, MiniMax Flash (opencode's most used on OpenRouter, Dec 9), DeepSeek Pro, Kimi Pro, appended to `GET /api/models` with `engine`): the history lives
   in each agent. The panel where a model is picked has the agents on top and each one's models under it (`ModelSheet`, `docs/chat-ui.md`; until Dec 25 a menu with a submenu
-  for each agent): another agent's (`backend/handoff.go`) is confirmed, then the other engine goes on, "Switching to another agent" below. `TOWER_SEND_SWITCH=<model>` in `TestSend`; `SwitchEngine` drives it (`testRussian`: in Russian, on a chat of its own, `TEST_RUNNER_TOWER_CHAT_RU`). opencode has no auto mode (fixed
+  for each agent): another agent's (`backend/handoff.go`) goes on in its place, asked about only sometimes, "Switching to another agent" below. `TOWER_SEND_SWITCH=<model>` in `TestSend`; `SwitchEngine` drives it (`testRussian`: in Russian, on a chat of its own, `TEST_RUNNER_TOWER_CHAT_RU`). opencode has no auto mode (fixed
   rules; out of the box `allow * *`), so sessions ask for shell and outside-the-folder steps and
   the gate decides as Claude's auto mode would: DeepSeek Flash on OpenRouter, ~0.8 s and
   $0.00005 a call, its cost added to the turn; what it won't allow, or can't decide, is an ask
@@ -252,9 +252,17 @@ hgm-g4z6fd (Dec 24, the user: "DeepSeek can't manage it and I want to switch, bo
   the chat goes to. One that failed because the agent was signed out or had no money starts again. Another model of the same agent goes to them too, in the same session.
 - **One task alone**: "Who does it" on its page works while it's being done. The same panel as a chat's, with "As the chat" on top; Claude's models by name are there too since Dec 25 (before: only "Claude", with the chat's).
 - **A limit that ran out** (`Item.Limit`, `Todo.Limit`; `noteLimit`): the app offers the agents that are signed in and have limit left (`moves`, in the list push; `ContinueOn.swift`) under the error, over the task list and on the task's page. One tap; nothing
-  goes over by itself, and OpenRouter's paid models are never offered. Antigravity asks first, for Google keeps what it's told.
-- The question before a switch says all this in short with the counts (`ChatModel.switchLines`), the chat says it after (`tasksFollow`). It's a panel from the bottom, `SwitchSheet` (`docs/chat-ui.md`), the same for the
-  composer's menu, the session panel's Model row and "Go on with Antigravity?".
+  goes over by itself, and OpenRouter's paid models are never offered. What it asks first: below.
+- **What's asked before a switch, and how often** (hgm-enrfh7, Dec 31; the user of the panel that came each time: "I think this screen isn't needed, or should be shown only once, when the user doesn't know yet what happens there"). `ChatModel.question` decides, nil is "go over at once":
+  - The explanation (what the new agent gets, the tasks, whose limit) once, before a chat's first switch; not under "Go on from here with", whose buttons say it themselves.
+  - Money: before the first time a chat or a task goes to a model paid from OpenRouter, from Go's to a paid one of the same agent too. Google: before the first time to Antigravity. Once each, wherever it was.
+  - Something in the background would be ended (the chat's, or that of a task under way that goes along): each time, it can't be brought back.
+  - An agent in the middle of an answer is no reason: the work goes on from the same place.
+  - But for the first one, a question has only the lines it's asked for.
+  - "The first time" is over all devices: the server marks the user's own switches (`backend/switched.go`, `switched.json`, `switched` in the list), not those where an agent names a task's model. A cancelled one doesn't count. Chats that had switched before it was
+    kept count (`backfillSwitched`; for money only if the chat is on a paid model now). With an older server the app remembers until it's started anew.
+  - The chat says after a switch what went over and what stayed: "Switched to…" and `tasksFollow`'s line with the count and the tasks that stay. That's enough without the panel.
+  - It's a panel from the bottom, `SwitchSheet`, or the second page of the models' panel (`docs/chat-ui.md`), the same for the composer's menu, the session panel's Model row, "Go on with Antigravity?" and a task's "Who does it". Test: `SwitchOnce`.
 - Tried live, both ways round all four (`TestSwitchLive`, `docs/testing.md`): a long chat with a compact, a picture and a file, the middle of work, a background command, tasks begun and waiting, models of one agent.
 
 ### Who does a task

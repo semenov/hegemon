@@ -51,7 +51,7 @@ extension Composer {
 extension ChatModel {
     /// The panel for this chat's model: the composer's and the session panel's.
     func modelSheet(_ store: AppStore) -> ModelSheet {
-        ModelSheet(store: store, now: pick, ask: { [self] p, going in asksSwitch(to: p) { going(); self.setModel(p) } },
+        ModelSheet(store: store, now: pick, begun: true, ask: { [self] in $0.flatMap { question(to: $0) } },
                    waits: state.busy && store.moves == nil) { [self] p in if let p { setModel(p) } }
     }
 
