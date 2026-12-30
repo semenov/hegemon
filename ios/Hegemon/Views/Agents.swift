@@ -33,24 +33,23 @@ struct Agent: Identifiable {
 struct AgentGauge: Identifiable {
     struct Part {
         var used: Double?
-        /// The 5 hours, which turn yellow halfway, as everywhere; a week doesn't.
-        var short = false
         /// Which window it is, "wk", and in full for VoiceOver, when it isn't the session.
         var tag: String?, window: String?, resets: Date?
-        var color: Color { let u = used ?? 0; return short || u >= 0.8 ? LimitRing.limitColor(u) : Theme.accent }
+        /// The bars' (UsageForecast).
+        var color = Theme.accent
 
         init() {}
-        init(_ windows: [CodexLimits.Window], at now: Date) {
-            let session = windows.first(where: \.short)
-            let long = windows.filter { !$0.short }.compactMap { w in w.current(at: now).map { (w, $0) } }.max { $0.1 < $1.1 }
-            let used = session?.current(at: now)
-            if let (w, u) = long, session == nil || u >= 0.8 && u > (used ?? 0) {
-                self.used = u
-                (tag, window, resets) = (w.tag, w.name, w.resetsAt)
-            } else {
+        init(_ windows: [UsageReport.Window]) {
+            let all = windows.filter { $0.group?.isEmpty != false }
+            let session = all.first(where: \.isShort)
+            let long = all.filter { !$0.isShort && $0.known != nil }.max { $0.used < $1.used }
+            let used = session?.known
+            if let long, session == nil || long.used >= 0.8 && long.used > (used ?? 0) {
+                self.used = long.used
+                (tag, window, resets, color) = (UsageForecast.tag(long), UsageForecast.title(long), long.resetsAt, UsageForecast.ring(long))
+            } else if let session, let used {
                 self.used = used
-                short = true
-                resets = used == nil ? nil : session?.resetsAt
+                (resets, color) = (session.resetsAt, UsageForecast.ring(session))
             }
         }
     }
@@ -82,18 +81,13 @@ struct AgentGauge: Identifiable {
         engine = a.engine
         switch a.engine {
         case .openCode:
-            if let go = store.goLimits { parts = [Part(go.windows, at: now)] }
+            if store.goLimits != nil { parts = [Part(store.windows("OpenCode Go", at: now))] }
             else if let b = store.balance { balance = b }
         case _ where a.metered: metered = true
-        case .claude:
-            let all = store.limits?.unifiedWindows ?? [:]
-            parts = [Part([("five_hour", 300), ("seven_day", 7 * 24 * 60)].compactMap { name, minutes in
-                all[name].flatMap { w in w.utilization.map { CodexLimits.Window(used: $0, minutes: minutes, resets: w.resetsAt) } }
-            }, at: now)]
-        case .codex: parts = [Part(store.codexLimits?.windows ?? [], at: now)]
+        case .claude: parts = [Part(store.windows("Claude", at: now))]
+        case .codex: parts = [Part(store.windows("Codex", at: now))]
         case .antigravity:
-            let l = store.antigravityLimits
-            parts = [l?.group("gemini"), l?.group("others")].compactMap { $0 }.map { Part($0.windows, at: now) }
+            parts = ["gemini", "others"].map { store.windows("Antigravity · " + $0, at: now) }.filter { !$0.isEmpty }.map(Part.init)
         }
         if parts.isEmpty { parts = [Part()] }
     }
@@ -438,18 +432,17 @@ private struct AgentCard: View {
 
     @ViewBuilder private var limits: some View {
         switch agent.engine {
-        case .claude where !agent.metered: LimitMeters(limits: store.limits)
-        case .codex where !agent.metered: CodexMeters(limits: store.codexLimits)
+        case .claude where !agent.metered: LimitBars(pool: "Claude")
+        case .codex where !agent.metered: LimitBars(pool: "Codex")
         case .openCode:
-            if store.goLimits != nil { CodexMeters(limits: store.goLimits, who: CodexMeters.go) }
+            if store.goLimits != nil { LimitBars(pool: "OpenCode Go") }
             if agent.openRouter || store.goLimits == nil { balance }
         case .antigravity:
-            let g = store.antigravityLimits?.group("gemini"), others = store.antigravityLimits?.group("others")
-            if let others {
-                group("Gemini"); CodexMeters(limits: g, who: "Antigravity")
-                group("Claude"); CodexMeters(limits: others, who: "Antigravity")
+            if store.windows("Antigravity · others").isEmpty {
+                LimitBars(pool: "Antigravity · gemini")
             } else {
-                CodexMeters(limits: g, who: "Antigravity")
+                group("Gemini"); LimitBars(pool: "Antigravity · gemini")
+                group("Claude"); LimitBars(pool: "Antigravity · others")
             }
         default: note(tr("Works with an API key and is paid by use: there are no limits to show.", "Работает по ключу API с оплатой по расходу: лимитов нет."))
         }

@@ -102,7 +102,7 @@ func listNow() *listState {
 		topics: rowsOf(shown, func(s Summary) string { return s.ID }),
 		rest:   map[string]string{},
 	}
-	for k, v := range map[string]any{"limits": currentLimits(), "balance": currentBalance(), "codex": currentCodexLimits(),
+	for k, v := range map[string]any{"limits": currentLimits(), "forecast": meter.views(), "balance": currentBalance(), "codex": currentCodexLimits(),
 		"go": currentGo(), "antigravity": currentAntigravityLimits(), "agents": currentAgents(), "models": modelsRev(),
 		"settings": settings(), "system": computerKind, "start": startNow(), "moves": moves(), "dictation": canDictate(), "feed": feedLatest(), "projects": projectsRev(), "older_topics": older, "inbox": inboxRows()} {
 		l.rest[k] = string(mustJSON(v))

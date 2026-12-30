@@ -1,73 +1,6 @@
 import SwiftUI
 
-// The limits and the OpenRouter balance: the bar's ring and coin, and the meters in the panels.
-
-/// Claude's 5-hour and weekly limits, how much is used and when they reset: in a chat's panel and
-/// in the list's. A window that has reset since shows no number until Claude's next answer.
-struct LimitMeters: View {
-    let limits: Limits?
-
-    var body: some View {
-        TimelineView(.everyMinute) { t in
-            let l = limits?.current(at: t.date)
-            VStack(alignment: .leading, spacing: 18) {
-                if let l, let f = l.fiveHour {
-                    Meter(title: CodexLimits.Window.hours(nil), value: ChatView.percent(f) + tr(" used", " занято"), fraction: f,
-                          note: l.fiveHourResets.map { tr("Resets at ", "Обновится в ") + TimeStamp.clock($0) + SessionSheet.inTime($0) }, tint: LimitRing.limitColor(f))
-                } else {
-                    Meter(title: CodexLimits.Window.hours(nil), value: "—", fraction: nil,
-                          note: (limits?.fiveHour == nil ? "" : tr("It has reset. ", "Лимит уже обновился. ")) + tr("Known after Claude's next answer", "Станет известно после следующего ответа Claude"), tint: Theme.accent)
-                }
-                if let l, let w = l.week {
-                    Meter(title: tr("This week", "Эта неделя"), value: ChatView.percent(w) + tr(" used", " занято"), fraction: w,
-                          note: l.weekResets.map { tr("Resets ", "Обновится: ") + Language.shared.dates("EEEEjmm").string(from: $0) }, tint: Theme.accent)
-                }
-                ForEach(l?.modelWeeks ?? [], id: \.name) { w in
-                    Meter(title: tr("This week, \(w.name)", "Эта неделя, \(w.name)"), value: ChatView.percent(w.used) + tr(" used", " занято"), fraction: w.used,
-                          note: w.resets.map { tr("Resets ", "Обновится: ") + Language.shared.dates("EEEEjmm").string(from: $0) }, tint: Theme.accent)
-                }
-            }
-        }
-    }
-}
-
-/// Codex's limits, as Claude's above; the windows are what the plan has. OpenCode Go's and Antigravity's too.
-struct CodexMeters: View {
-    let limits: CodexLimits?
-    var who = "Codex"
-
-    static let go = "OpenCode Go"
-    private var go: Bool { who == Self.go }
-    /// Go's longest is the billing month, Codex's a plain number of days.
-    private func name(_ w: CodexLimits.Window) -> String {
-        go && (w.minutes ?? 0) > 7 * 24 * 60 ? tr("This month", "Этот месяц") : w.name
-    }
-
-    var body: some View {
-        TimelineView(.everyMinute) { t in
-            VStack(alignment: .leading, spacing: 18) {
-                ForEach(Array((limits?.windows ?? []).enumerated()), id: \.offset) { _, w in
-                    if let f = w.current(at: t.date) {
-                        Meter(title: name(w), value: ChatView.percent(f) + tr(" used", " занято"), fraction: f,
-                              note: w.resetsAt.map { w.short ? tr("Resets at ", "Обновится в ") + TimeStamp.clock($0) + SessionSheet.inTime($0)
-                                  // A free plan's window is 30 days: a weekday alone would be the wrong week's.
-                                  : tr("Resets ", "Обновится: ") + SessionSheet.day($0, now: t.date) },
-                              tint: w.short ? LimitRing.limitColor(f) : Theme.accent)
-                    } else {
-                        Meter(title: name(w), value: "—", fraction: nil,
-                              note: tr("It has reset. Known after \(who)'s next answer", "Лимит уже обновился. Станет известно после следующего ответа \(who)"), tint: Theme.accent)
-                    }
-                }
-                if limits?.windows.isEmpty != false {
-                    Meter(title: who == "Antigravity" ? tr("Limit", "Лимит") : CodexLimits.Window.hours(nil), value: "—", fraction: nil,
-                          note: tr("Known after \(who)'s next answer", "Станет известно после следующего ответа \(who)"), tint: Theme.accent)
-                }
-            }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier(go ? "go.limits" : who.lowercased() + ".limits")
-    }
-}
+// The limits' ring in the bar, and the OpenRouter balance. The limits' bars are LimitBar in UsageView.swift.
 
 /// A labelled bar: what, how much, and a line under it.
 struct Meter: View {
@@ -76,8 +9,6 @@ struct Meter: View {
     let fraction: Double?
     let note: String?
     let tint: Color
-    /// Pink above 80% (the limits); the context has its own colors.
-    var warns = true
     /// Thin ticks on the bar where the colors change.
     var marks: [Double] = []
 
@@ -92,7 +23,7 @@ struct Meter: View {
                 let f = min(1, max(0, fraction ?? 0))
                 ZStack(alignment: .leading) {
                     Capsule().fill(Theme.text.opacity(0.07)) // on a card too
-                    Capsule().fill(warns && f > 0.8 ? Theme.attention : tint)
+                    Capsule().fill(tint)
                         .frame(width: f > 0 ? max(6, g.size.width * f) : 0)
                     ForEach(marks.filter { $0 > 0 && $0 < 1 }, id: \.self) { m in
                         Rectangle().fill(Theme.surface).frame(width: 2)
@@ -111,17 +42,19 @@ struct Meter: View {
 
 /// The 5-hour limit as a ring with its percent inside: the session panel's round button.
 struct LimitRing: View {
-    let fiveHour: Double?
+    let windows: [UsageReport.Window]
     /// Whose it is, for VoiceOver.
-    var whose: String?
+    let whose: String
 
-    /// Mint, yellow from 50%, pink from 80%.
-    static func limitColor(_ f: Double) -> Color {
-        f >= 0.8 ? Theme.attention : f >= 0.5 ? Theme.yellow : Theme.accent
+    /// The 5 hours, unless a longer one is used up, which stops the agent as well.
+    private var window: UsageReport.Window? {
+        let all = windows.filter { $0.group?.isEmpty != false } // without a single model's own
+        return all.first { $0.state == "full" } ?? all.first
     }
 
     var body: some View {
-        let color = LimitRing.limitColor(fiveHour ?? 0)
+        let fiveHour = window?.known
+        let color = window.map(UsageForecast.ring) ?? Theme.accent
         ZStack {
             Circle().inset(by: 1.5).stroke(Theme.text.opacity(0.14), lineWidth: 2.5)
             Circle().inset(by: 1.5)
@@ -148,7 +81,7 @@ struct LimitRing: View {
         .frame(width: 44, height: 44) // the ring along the button's edge (the user asked)
         .animation(.smooth(duration: 0.5), value: fiveHour)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel((whose ?? tr("5-hour limit ", "5-часовой лимит ")) + (fiveHour.map(ChatView.percent) ?? tr("unknown", "неизвестен")))
+        .accessibilityLabel(whose + (fiveHour.map(ChatView.percent) ?? tr("unknown", "неизвестен")))
     }
 }
 

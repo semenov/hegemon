@@ -43,6 +43,8 @@ final class AppStore {
     var limits: Limits?
     var balance: Balance?
     var codexLimits: CodexLimits?
+    /// The windows of all the subscriptions with the computer's forecast (backend/forecast.go); nil from a server before Dec 31. Read them by `windows(_:)`.
+    var forecast: [UsageReport.Window]?
     var antigravityLimits: CodexLimits?
     /// Which agents the Mac has (Agents.swift); nil from a server from before it told.
     var agents: [AgentInfo]?
@@ -327,7 +329,7 @@ final class AppStore {
 
     /// Another Mac's plans aren't this one's.
     private func forgetLimits() {
-        limits = nil; codexLimits = nil; goLimits = nil; antigravityLimits = nil; balance = nil; agents = nil
+        limits = nil; forecast = nil; codexLimits = nil; goLimits = nil; antigravityLimits = nil; balance = nil; agents = nil
     }
 
     func loadModels() async {
@@ -755,6 +757,7 @@ final class AppStore {
             macList = (l.rev ?? 0, l.chats, l.tasks ?? [], l.topics)
             show(chats: l.chats, tasks: l.tasks ?? [])
             show(topics: l.topics, older: l.olderTopics)
+            forecast = l.forecast
             show(limits: l.limits, balance: l.balance, codex: l.codex, antigravity: l.antigravity, models: l.models)
             if let s = l.system { Computer.shared.learn(s, of: mac) }
             if l.agents != agents { withAnimation(listLoaded ? .snappy : nil) { agents = l.agents } }
@@ -792,6 +795,7 @@ final class AppStore {
             show(chats: cs, tasks: ts)
             show(topics: macList?.topics, older: l.rest.olderTopics ?? olderTopics)
             let r = l.rest
+            if let f = r.forecast { forecast = f }
             show(limits: r.limits, balance: r.balance, codex: r.codex, antigravity: r.antigravity, models: r.models)
             if let a = r.agents, a != agents { withAnimation(.snappy) { agents = a } }
             if let go = r.go { show(go: go) }

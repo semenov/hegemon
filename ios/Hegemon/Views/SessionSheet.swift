@@ -8,7 +8,6 @@ struct SessionSheet: View {
     enum Part: Identifiable { case all, session, limits; var id: Self { self } }
 
     let chat: ChatModel
-    let limits: Limits?
     var balance: Balance? = nil
     var part = Part.all
     /// Paid from the OpenRouter balance: the panel is about money, not limits.
@@ -70,7 +69,7 @@ struct SessionSheet: View {
                 if part != .limits {
                     Meter(title: tr("Context", "Контекст"), value: contextValue, fraction: chat.meta.contextUsed,
                           note: chat.meta.contextTokens.map { ContextLevel(tokens: $0).note } ?? tr("Known after \(chat.meta.agent)'s next answer", "Станет известно после следующего ответа \(chat.meta.agent)"),
-                          tint: ContextLevel(tokens: chat.meta.contextTokens ?? 0).color, warns: false,
+                          tint: ContextLevel(tokens: chat.meta.contextTokens ?? 0).color,
                           marks: chat.meta.contextWindow.map { w in [100_000, 250_000, 500_000].map { Double($0) / Double(w) } } ?? [])
                     SessionCost(meta: chat.meta)
                 }
@@ -78,9 +77,7 @@ struct SessionSheet: View {
                     BalanceSummary(balance: b)
                 }
                 if part != .session, !paid {
-                    if chat.meta.onGo { CodexMeters(limits: store.goLimits, who: CodexMeters.go) }
-                    else if chat.meta.engine == .codex { CodexMeters(limits: store.codexLimits) }
-                    else if chat.meta.engine == .antigravity { CodexMeters(limits: store.antigravityLimits?.of(chat.meta.model), who: "Antigravity") } else { LimitMeters(limits: limits) }
+                    LimitBars(pool: chat.meta.limitPool)
                 }
             }
 

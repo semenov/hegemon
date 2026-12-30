@@ -542,6 +542,9 @@ The user: say when a limit runs out at this pace, if that's before it resets; by
 
 All the rest is a tap deeper, in `UsageDetail`: a subscription with all its windows and the models that spent the most, a project, a task, a model; "More details" has the subscriptions, the purposes, the chats, the cache, prices and since when it's counted. Rows there lead nowhere further, on purpose. A subscription's models are Hegemon's tokens, never shown as shares of the limit. Opened, the screen has the agents asked for their limits anew (`refreshAgents`).
 
+**The same limits elsewhere** (hgm-8dn3nn, Dec 31). The user saw a yellow week here and a mint one with only its reset in the chat's panel: "add the same colors and captions". One place in the app now: `AppStore.windows(<pool>)` gives the windows, `UsageForecast` the color and words, `LimitBar` draws them for the chat's panel, the agents' cards and a subscription's page (`LimitBars`). The forecast comes with the list (`forecast`, `journal.views`), so a panel has it at once; `recordLimits` tells the apps when it changed. Where the words don't name the reset it has a line of its own under them, and the 5 hours say how long till then.
+The rings (a chat's button, the panel over the list) take the bar's color when there is a forecast; without one they warn as before, yellow from 50% of the 5 hours, pink from 80%. A server before it, or no reading yet: `untold`, only what's used and when it resets.
+
 ## The gate: Hegemon's own check of steps, and its tokens (hgm-b7u3e7, Dec 30)
 
 `gate.go`, one for all four agents: `gated` → `gate` → `judge`. OpenCode has no check of its own, so all its commands come here; Claude, Codex and Antigravity check themselves, and only what they don't let through comes.

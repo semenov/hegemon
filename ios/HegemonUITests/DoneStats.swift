@@ -39,7 +39,7 @@ final class DoneStats: XCTestCase {
         start()
         let verdict = app.staticTexts["usage.verdict"]
         XCTAssertTrue(verdict.waitForExistence(timeout: 12))
-        XCTAssertTrue(verdict.label.contains("Claude"), verdict.label)
+        XCTAssertTrue(verdict.label.contains("Codex"), verdict.label)
         shot("usage")
         app.buttons["usage.limit.Claude"].tap()
         let detail = app.descendants(matching: .any)["usage.detail"]
@@ -66,6 +66,35 @@ final class DoneStats: XCTestCase {
         app.buttons["usage.period"].tap()
         sleep(1)
         shot("usage-period")
+    }
+
+    /// The limits where a chat and the agents' cards show them, the same server: each agent's chat, its ring and what's behind it.
+    func testLimits() throws {
+        guard let relay = env["TOWER_USAGE_RELAY"] else { throw XCTSkip("Needs usage records") }
+        let plain = env["TOWER_PLAIN"] != nil // stage-usage.py <dir> plain
+        for (n, who) in ["claude", "codex", "antigravity", "go"].enumerated() {
+            let id = String(repeating: "\(n + 1)", count: 8) + "-1111-4222-8333-444444444444"
+            app.launchArguments = ["-relay", relay, "-openChat", id] + (ru ? ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU"] : [])
+            start()
+            let ring = app.buttons["chat.menu"]
+            XCTAssertTrue(ring.waitForExistence(timeout: 15))
+            sleep(2)
+            ring.tap()
+            XCTAssertTrue(app.descendants(matching: .any)[who + ".limits"].waitForExistence(timeout: 5), who)
+            shot("limits-" + who)
+            let said = app.descendants(matching: .any).matching(identifier: "limit.bar").allElementsBoundByIndex.map(\.label).joined(separator: "\n")
+            print("LIMITS \(who): \(said)")
+            if n == 0 { XCTAssertEqual(said.contains(ru ? "Закончится около" : "Runs out around"), !plain, said) }
+        }
+        app.launchArguments = ["-relay", relay] + (ru ? ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU"] : [])
+        start()
+        XCTAssertTrue(app.buttons["list.agents"].firstMatch.waitForExistence(timeout: 15))
+        shot("limits-list")
+        app.buttons["list.agents"].firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["claude.limits"].waitForExistence(timeout: 10))
+        shot("limits-agents")
+        app.swipeUp()
+        shot("limits-agents-below")
     }
 
     private func close(_ detail: XCUIElement) {

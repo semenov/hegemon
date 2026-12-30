@@ -107,6 +107,7 @@ func goUsedUp(until time.Time) {
 	for i := range next.Windows {
 		if w := &next.Windows[i]; !time.Unix(w.Resets, 0).Before(until.Add(-time.Minute)) || i == len(next.Windows)-1 {
 			w.Used, w.Resets = 1, until.Unix()
+			recordLimits("OpenCode Go", "", next.Windows[i:i+1])
 			break
 		}
 	}

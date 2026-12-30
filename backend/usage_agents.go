@@ -263,7 +263,11 @@ func recordLimits(pool, plan string, windows []codexWindow) {
 		rows = append(rows, quota{Pool: name, Plan: plan, At: time.Now().Unix(), codexWindow: w})
 	}
 	if len(rows) > 0 {
+		was := string(mustJSON(meter.views()))
 		meter.record(observation{Limits: rows})
+		if string(mustJSON(meter.views())) != was {
+			go listChanged()
+		}
 	}
 }
 

@@ -2,6 +2,7 @@ package main
 
 import (
 	"math"
+	"strings"
 	"testing"
 	"time"
 )
@@ -104,5 +105,26 @@ func TestForecastWindows(t *testing.T) {
 	}
 	if got := j.limits(now); len(got) != 3 {
 		t.Fatalf("%+v", got)
+	}
+}
+
+// What the list has: rounded, so that a reading alone is no news, and told by a used-up Go as well.
+func TestForecastList(t *testing.T) {
+	startTestMeter(t)
+	resets := time.Now().Unix() + 3*3600
+	recordLimits("Claude", "max", []codexWindow{{Used: .3, Minutes: 300, Resets: resets}})
+	v := meter.views()
+	if len(v) != 1 || v[0].State != "lasts" || v[0].At%viewStep != 0 || v[0].Old < time.Now().Unix()+3600 || v[0].Old > time.Now().Unix()+3600+viewStep || v[0].Resets != resets {
+		t.Fatalf("%+v", v)
+	}
+	if !strings.Contains(listNow().rest["forecast"], `"state":"lasts"`) {
+		t.Fatal(listNow().rest["forecast"])
+	}
+	was := currentGo()
+	setGo(&goPlan{Windows: []codexWindow{{Used: .5, Minutes: 300, Resets: resets}}})
+	defer setGo(was)
+	goUsedUp(time.Unix(resets, 0))
+	if v = meter.views(); len(v) != 2 || v[1].Pool != "OpenCode Go" || v[1].State != "full" {
+		t.Fatalf("%+v", v)
 	}
 }

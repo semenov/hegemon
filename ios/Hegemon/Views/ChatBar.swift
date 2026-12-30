@@ -52,15 +52,8 @@ extension ChatView {
                 BalanceCoin(balance: store.balance).titleGlass().owner("OpenRouter")
             } else {
                 TimelineView(.everyMinute) { t in // a window that resets meanwhile
-                    if chat.meta.onGo {
-                        LimitRing(fiveHour: store.goLimits?.goRing(at: t.date), whose: tr("OpenCode Go limit ", "Лимит OpenCode Go "))
-                    } else if chat.meta.engine == .codex {
-                        LimitRing(fiveHour: store.codexLimits?.windows.first?.current(at: t.date), whose: tr("Codex limit ", "Лимит Codex "))
-                    } else if chat.meta.engine == .antigravity {
-                        LimitRing(fiveHour: store.antigravityLimits?.of(chat.meta.model)?.goRing(at: t.date), whose: tr("Antigravity limit ", "Лимит Antigravity "))
-                    } else {
-                        LimitRing(fiveHour: store.limits?.current(at: t.date).fiveHour, whose: tr("Claude limit ", "Лимит Claude "))
-                    }
+                    let pool = chat.meta.limitPool, name = pool.hasPrefix("Antigravity") ? "Antigravity" : pool
+                    LimitRing(windows: store.windows(pool, at: t.date), whose: tr("\(name) limit ", "Лимит \(name) "))
                 }
                     .frame(width: 44, height: 44)
                     .circleGlass()
@@ -79,7 +72,7 @@ extension ChatView {
             Text(actionError?.message ?? "")
         }
         .panel(item: $panel) { part in
-            SessionSheet(chat: chat, limits: store.limits, balance: store.balance, part: part) { action in
+            SessionSheet(chat: chat, balance: store.balance, part: part) { action in
                 panel = nil
                 switch action {
                 case .compact: chat.compact()

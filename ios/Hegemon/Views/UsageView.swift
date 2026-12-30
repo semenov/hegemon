@@ -26,16 +26,33 @@ struct UsageReport: Decodable {
         }
     }
 
-    struct Window: Decodable {
-        let pool: String
-        let plan, group: String?
-        let used, at: Double
-        let resets: Double?
-        let minutes: Int?
+    struct Window: Decodable, Equatable, Sendable {
+        var pool: String
+        var plan, group: String?
+        var used, at: Double
+        var resets: Double?
+        var minutes: Int?
         /// The computer's forecast (backend/forecast.go). None from a server before it.
-        let state: String?
-        let ends, lately: Double?
-        let slower: Bool?
+        var state: String?
+        var ends, lately: Double?
+        var slower: Bool?
+        /// From when on the reading is too old for a forecast.
+        var old: Double?
+
+        /// As it is now, if nothing was heard since.
+        func at(_ now: Date) -> Window {
+            var w = self
+            let t = now.timeIntervalSince1970
+            if let resets, resets > 0, resets <= t { w.state = "over" }
+            else if used >= 1 { w.state = "full" }
+            else if state != nil, let old, t > old { w.state = "stale" }
+            if w.state != state { (w.ends, w.lately, w.slower) = (nil, nil, nil) }
+            return w
+        }
+        /// nil once it has reset: the number was the old window's.
+        var known: Double? { state == "over" ? nil : used }
+        var isShort: Bool { (minutes ?? 300) < 24 * 60 }
+        var resetsAt: Date? { resets.flatMap { $0 > 0 ? Date(timeIntervalSince1970: $0) : nil } }
     }
 
     let since: Double
@@ -231,8 +248,10 @@ struct UsageView: View {
                     Text(problem).font(.ui(14)).foregroundStyle(Theme.attention).padding(.horizontal, 4)
                 }
                 if let report {
-                    if !report.limits.isEmpty {
-                        UsageLimits(limits: report.limits) { detail = .init(axis: "pool", name: $0) }
+                    // The list's own, which come by themselves, as in the chats.
+                    let limits = store.forecast ?? report.limits
+                    if !limits.isEmpty {
+                        UsageLimits(limits: limits.map { $0.at(.now) }) { detail = .init(axis: "pool", name: $0) }
                     }
                     UsageSpent(report: report, days: $days, axis: $axis) { detail = $0 }
                 } else if problem == nil {
@@ -269,6 +288,33 @@ enum UsageForecast {
         }
         let parts = [duration, w.group].compactMap { $0 }.filter { !$0.isEmpty }
         return parts.isEmpty ? tr("Limit", "Лимит") : parts.joined(separator: " · ")
+    }
+
+    /// The same where there's room, over a bar.
+    static func title(_ w: Window) -> String {
+        let days = (w.minutes ?? 0) / (24 * 60)
+        let s: String
+        if w.isShort {
+            // Not "session": that's no limit to anybody but Claude Code.
+            let h = max(1, Int((Double(w.minutes ?? 300) / 60).rounded()))
+            s = tr("\(h)-hour limit", "Лимит на " + many(h, "час", "часа", "часов"))
+        } else {
+            // OpenCode Go's longest is the billing month, Codex's a plain number of days.
+            s = days == 7 ? tr("This week", "Эта неделя") : days > 7 && w.pool == "OpenCode Go" ? tr("This month", "Этот месяц") : tr("\(days) days", many(days, "день", "дня", "дней"))
+        }
+        return s + (w.group.map { $0.isEmpty ? "" : ", " + $0.capitalized } ?? "")
+    }
+
+    /// For a small place.
+    static func tag(_ w: Window) -> String {
+        let days = (w.minutes ?? 0) / (24 * 60)
+        return days == 7 ? tr("wk", "нед.") : days >= 28 ? tr("mo", "мес.") : tr("\(days) d", "\(days) дн")
+    }
+
+    /// A ring's: the bar's, where there's a forecast; without one a ring alone has to warn, yellow from 50% of the 5 hours, pink from 80%.
+    static func ring(_ w: Window) -> Color {
+        if trouble(w) > 0 || w.state == "lasts" { return color(w) }
+        return w.used >= 0.8 ? Theme.attention : w.isShort && w.used >= 0.5 ? Theme.yellow : Theme.accent
     }
 
     static func isUnused(_ w: Window) -> Bool { w.state == "unused" || w.state == "over" || w.state == nil && w.used <= 0 }
@@ -329,6 +375,14 @@ enum UsageForecast {
         }
     }
 
+    /// When it resets, in a line of its own, where `words` leave it out.
+    static func reset(_ w: Window, now: Date) -> String? {
+        guard let d = w.resetsAt, w.state != "over", !(w.state == "unused" && w.isShort) else { return nil } // unspent, the 5 hours haven't begun
+        let says = w.state == nil || ["full", "early", "unknown"].contains(w.state) || ["lasts", "tight"].contains(w.state) && w.lately == nil
+        if says { return nil }
+        return w.isShort ? tr("Resets at ", "Сброс в ") + TimeStamp.clock(d) + SessionSheet.inTime(d) : tr("Resets ", "Сброс: ") + SessionSheet.day(d, now: now)
+    }
+
     struct Pool: Identifiable {
         let id: String
         let windows: [Window]
@@ -365,7 +419,7 @@ enum UsageForecast {
     }
 }
 
-private struct UsageMeter: View {
+struct UsageMeter: View {
     let value: Double
     let color: Color
     var height: CGFloat = 6
@@ -379,6 +433,98 @@ private struct UsageMeter: View {
         }
         .frame(height: height)
         .accessibilityHidden(true)
+    }
+}
+
+/// A window of a subscription's limit: how much is used, will it last, when it resets. The one bar for all the places that have room
+/// for it: a chat's panel, the agents' cards, a subscription's page.
+struct LimitBar: View {
+    let window: UsageReport.Window
+    let now: Date
+
+    var body: some View {
+        let w = window, color = UsageForecast.color(w), words = UsageForecast.words(w), reset = UsageForecast.reset(w, now: now)
+        // The words name the reset themselves: how long till then goes after them.
+        let soon = reset == nil && w.isShort && !["over", "unused"].contains(w.state) ? w.resetsAt.map(SessionSheet.inTime) ?? "" : ""
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(UsageForecast.title(w)).font(.ui(15, .medium)).foregroundStyle(Theme.text)
+                Spacer(minLength: 8)
+                Text(w.known.map { UsageFormat.percent($0) + tr(" used", " занято") } ?? "—").font(.ui(14).monospacedDigit()).foregroundStyle(Theme.muted)
+            }
+            UsageMeter(value: w.known ?? 0, color: color)
+            VStack(alignment: .leading, spacing: 3) {
+                if !words.isEmpty {
+                    Text(words + soon).foregroundStyle(UsageForecast.trouble(w) > 0 ? color : Theme.muted)
+                }
+                if let reset { Text(reset).foregroundStyle(Theme.muted) }
+            }
+            .font(.ui(13)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("limit.bar")
+    }
+}
+
+/// All the windows of one subscription (`UsageReport.Window.pool`).
+struct LimitBars: View {
+    @Environment(AppStore.self) private var store
+    let pool: String
+
+    /// Whose answer tells them, where nothing is known.
+    private var who: String { pool.hasPrefix("Antigravity") ? "Antigravity" : pool }
+
+    var body: some View {
+        TimelineView(.everyMinute) { t in
+            let all = store.windows(pool, at: t.date)
+            VStack(alignment: .leading, spacing: 18) {
+                ForEach(Array(all.enumerated()), id: \.offset) { _, w in LimitBar(window: w, now: t.date) }
+                if all.isEmpty {
+                    Meter(title: tr("Limit", "Лимит"), value: "—", fraction: nil,
+                          note: tr("Known after \(who)'s next answer", "Станет известно после следующего ответа \(who)"), tint: Theme.accent)
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier((pool == "OpenCode Go" ? "go" : who.lowercased()) + ".limits")
+    }
+}
+
+extension AppStore {
+    /// A subscription's windows as they are now, the shorter first: the one place all the bars, rings and words take them from.
+    func windows(_ pool: String, at now: Date = .now) -> [UsageReport.Window] {
+        let told = (forecast ?? []).filter { $0.pool == pool }
+        return (told.isEmpty ? untold(pool) : told).map { $0.at(now) }
+    }
+
+    /// From a server before the forecast, or one that has none yet: only what's used and when it resets.
+    private func untold(_ pool: String) -> [UsageReport.Window] {
+        func plain(_ used: Double, _ minutes: Int?, _ resets: Double?, _ group: String? = nil) -> UsageReport.Window {
+            .init(pool: pool, group: group, used: used, at: 0, resets: resets, minutes: minutes)
+        }
+        func all(_ l: CodexLimits?) -> [UsageReport.Window] { l?.windows.map { plain($0.used, $0.minutes, $0.resets) } ?? [] }
+        switch pool {
+        case "Claude":
+            return (limits?.unifiedWindows ?? [:]).sorted { $0.key < $1.key }.compactMap { k, w in // five_hour, seven_day, seven_day_opus
+                guard let used = w.utilization, k == "five_hour" || k.hasPrefix("seven_day") else { return nil }
+                return plain(used, k == "five_hour" ? 300 : 7 * 24 * 60, w.resetsAt, k.hasPrefix("seven_day_") ? String(k.dropFirst("seven_day_".count)) : nil)
+            }
+        case "Codex": return all(codexLimits)
+        case "OpenCode Go": return all(goLimits)
+        default: return all(antigravityLimits.map { l in CodexLimits(windows: l.windows.filter { pool == "Antigravity · " + ($0.group ?? "gemini") }) })
+        }
+    }
+}
+
+extension ChatMeta {
+    /// The subscription whose limits the chat goes by.
+    var limitPool: String {
+        if onGo { return "OpenCode Go" }
+        switch engine {
+        case .codex: return "Codex"
+        case .antigravity: return "Antigravity · " + (ModelInfo.isGemini(model ?? "") ? "gemini" : "others")
+        default: return "Claude"
+        }
     }
 }
 
@@ -620,7 +766,7 @@ struct UsageDetail: View {
                     .accessibilityIdentifier("usage.detail")
                 if let problem { Text(problem).foregroundStyle(Theme.attention) }
                 if let any = parts[axes[0]] {
-                    if of.axis == "pool" { windows(any.limits.filter { $0.pool == of.name }) }
+                    if of.axis == "pool" { windows }
                     Text(UsageView.period(days)).font(.ui(17, .semibold)).padding(.horizontal, 4).padding(.bottom, -8)
                     if any.total.n == 0 {
                         Text(tr("Nothing went through Hegemon in this time", "Через Hegemon за это время ничего не шло")).foregroundStyle(Theme.muted)
@@ -651,23 +797,9 @@ struct UsageDetail: View {
         }
     }
 
-    private func windows(_ all: [UsageReport.Window]) -> some View {
+    private var windows: some View {
         VStack(alignment: .leading, spacing: 10) {
-            VStack(alignment: .leading, spacing: 14) {
-                ForEach(Array(all.enumerated()), id: \.offset) { _, w in
-                    let color = UsageForecast.color(w)
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack {
-                            Text(UsageForecast.name(w))
-                            Spacer(minLength: 8)
-                            Text(UsageFormat.percent(w.used)).font(.ui(14.5, .semibold).monospacedDigit())
-                        }
-                        UsageMeter(value: w.used, color: color)
-                        Text(UsageForecast.words(w)).font(.ui(13.5)).foregroundStyle(UsageForecast.trouble(w) > 0 ? color : Theme.muted)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-            }
+            LimitBars(pool: of.name)
             .padding(16).usageCard()
             Text(tr("The percent comes from the provider and counts use outside Hegemon too. The forecast takes the average pace since the last reset. Below are only Hegemon's tokens; models use the limit up at different rates.",
                     "Процент сообщает сам сервис, в нём и расход вне Hegemon. Прогноз считается по среднему темпу с последнего сброса. Ниже только токены Hegemon; разные модели тратят лимит с разной скоростью."))

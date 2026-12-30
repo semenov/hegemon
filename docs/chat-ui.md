@@ -13,7 +13,7 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
 - `Composer`: the box, the field, the keyboard, sending. Its extensions: `ComposerAttachments` (the plus, pictures, files, secrets),
   `ComposerModels` (the model's button; its panel is `ModelSheet`), `ComposerDictation` (the mic). `Drafts`: unsent text. `Keyboard`: `hideKeyboard`, the
   keyboard's curves, `MacKeys`. State stays in `Composer` itself, not private when an extension uses it.
-- `SessionSheet`: the session panel, its cost, `ContextLevel`. `UsageSheet`: the limits' ring and meters, the OpenRouter balance. `Agents`: the agents' panel over the list and their screen.
+- `SessionSheet`: the session panel, its cost, `ContextLevel`. `UsageSheet`: the limits' ring, `Meter`, the OpenRouter balance; the limits' bars are `LimitBar` in `UsageView`. `Agents`: the agents' panel over the list and their screen.
 - `Chrome`: glass, `readable`, the Mac's header and close button. `Buttons`: button styles.
 
 ## Features
@@ -25,10 +25,10 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
   its share of the window: green under 100k, blue to 250k, yellow to 500k, red above, because
   every step re-reads the whole context (from the cache, at 5% of the input price on Opus 5.5,
   which has no long-context price tier), so a step's cost to the limits grows with the size.
-  The thresholds are our judgement, not Anthropic's. The 5-hour limit: mint, yellow from 50%,
+  The thresholds are our judgement, not Anthropic's. The 5-hour limit: the color of its forecast (`docs/engines.md`, The same limits elsewhere), without one mint, yellow from 50%,
   pink from 80%. The ring is over the list too, with "used" beside it (`docs/projects-list.md`). A window whose
-  `resetsAt` has passed shows no number anywhere ("—", "It has reset. Known after Claude's next answer"):
-  always read limits through `Limits.current(at:)`; the raw `fiveHour` only says whether there ever was one.
+  `resetsAt` has passed shows no number anywhere ("—", "Has reset, not measured since"):
+  always read limits through `AppStore.windows(_:at:)`, and the number through `known`.
 - Which agent and model work in the chat, and whose limit the ring is (hgm-vs5vka; the user asked, Dec 24: with several agents it was
   only in "Message Claude" and behind a tap). Always in the capsule's second line, "Codex · GPT-6.3 Astra · 131k", and only these, during an
   answer too (hgm-c5v2m8; the user, the same day): "Working…" in the tokens' place made the capsule jump in width, and the chat's end says it; the

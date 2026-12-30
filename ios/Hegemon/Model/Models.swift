@@ -732,79 +732,25 @@ struct Limits: Codable, Equatable, Sendable {
         var resetsAt: Double?
     }
     var unifiedWindows: [String: Window]?
-
-    var fiveHour: Double? { unifiedWindows?["five_hour"]?.utilization }
-    var fiveHourResets: Date? { unifiedWindows?["five_hour"]?.resetsAt.map { Date(timeIntervalSince1970: $0) } }
-    var week: Double? { unifiedWindows?["seven_day"]?.utilization }
-    var weekResets: Date? { unifiedWindows?["seven_day"]?.resetsAt.map { Date(timeIntervalSince1970: $0) } }
-
-    /// A week of one model's own, where the plan counts one apart ("seven_day_opus"): its name and how much.
-    var modelWeeks: [(name: String, used: Double, resets: Date?)] {
-        (unifiedWindows ?? [:]).filter { $0.key.hasPrefix("seven_day_") }.sorted { $0.key < $1.key }.compactMap { k, w in
-            w.utilization.map { (k.dropFirst("seven_day_".count).capitalized, $0, w.resetsAt.map { Date(timeIntervalSince1970: $0) }) }
-        }
-    }
-
-    /// Without the windows that have reset since: their numbers are the old window's, and the new
-    /// ones come only with Claude's next answer.
-    func current(at now: Date = .now) -> Limits {
-        var l = self
-        l.unifiedWindows = unifiedWindows?.filter { ($0.value.resetsAt ?? .infinity) > now.timeIntervalSince1970 }
-        return l
-    }
 }
 
 /// How much of the ChatGPT plan's limits is used (codex.go): Codex chats show it where Claude's show
 /// Claude's. Usually two windows, 5 hours and a week; some plans have one. OpenCode Go's limits come
 /// the same way (opencode_plan.go): 5 hours, a week and the billing month. So do Antigravity's (antigravity.go): 5 hours and a week,
-/// the free plan a week alone; its Gemini and its other models have each their own (`of`).
+/// the free plan a week alone; its Gemini and its other models have each their own.
 struct CodexLimits: Codable, Equatable, Sendable {
     struct Window: Codable, Equatable, Sendable {
         var used: Double
         var minutes: Int?
         var resets: Double?
         var group: String? // Antigravity's: "gemini" or "others"
-
-        /// nil once it has reset: the number was the old window's.
-        func current(at now: Date = .now) -> Double? {
-            (resets ?? .infinity) > now.timeIntervalSince1970 ? used : nil
-        }
-        var resetsAt: Date? { resets.map { Date(timeIntervalSince1970: $0) } }
-        var short: Bool { (minutes ?? 300) < 24 * 60 }
-        var name: String {
-            guard let m = minutes, !short else { return Self.hours(minutes) }
-            let days = m / (24 * 60)
-            return days == 7 ? tr("This week", "Эта неделя") : tr("\(days) days", many(days, "день", "дня", "дней"))
-        }
-        /// The short window's. Not "session": that's no limit to anybody but Claude Code.
-        static func hours(_ minutes: Int?) -> String {
-            let h = max(1, Int((Double(minutes ?? 300) / 60).rounded()))
-            return tr("\(h)-hour limit", "Лимит на " + many(h, "час", "часа", "часов"))
-        }
-        /// For a small place.
-        var tag: String {
-            let days = (minutes ?? 0) / (24 * 60)
-            return days == 7 ? tr("wk", "нед.") : days >= 28 ? tr("mo", "мес.") : tr("\(days) d", "\(days) дн")
-        }
     }
     var windows: [Window]
-
-    /// Those that this model of Antigravity's goes by (agGroup on the Mac); nil when there are none.
-    func of(_ model: String?) -> CodexLimits? { group(ModelInfo.isGemini(model ?? "") ? "gemini" : "others") }
-    func group(_ g: String) -> CodexLimits? {
-        let ws = windows.filter { ($0.group ?? "gemini") == g }
-        return ws.isEmpty ? nil : CodexLimits(windows: ws)
-    }
-
-    /// OpenCode Go's ring, and Antigravity's: the 5 hours, unless the week or the month is used up, which stops it as well.
-    func goRing(at now: Date = .now) -> Double? {
-        windows.contains { ($0.current(at: now) ?? 0) >= 1 } ? 1 : windows.first?.current(at: now)
-    }
 }
 
 /// Pushed by the Mac.
 struct PushHeader: Decodable { let t: String; let chat: String? }
-struct ListPush: Decodable { let chats: [ChatSummary]; let limits: Limits?; let balance: Balance?; let codex: CodexLimits?; let go: CodexLimits?; let antigravity: CodexLimits?; let agents: [AgentInfo]?; let system: String?; let models: String?; let settings: ServerSettings?; let start: StartsOn?; let moves: [Move]?; let tasks: [TaskRow]?
+struct ListPush: Decodable { let chats: [ChatSummary]; let limits: Limits?; let forecast: [UsageReport.Window]?; let balance: Balance?; let codex: CodexLimits?; let go: CodexLimits?; let antigravity: CodexLimits?; let agents: [AgentInfo]?; let system: String?; let models: String?; let settings: ServerSettings?; let start: StartsOn?; let moves: [Move]?; let tasks: [TaskRow]?
     /// There's something on the computer to recognize speech with; nil from a server before Dec 25.
     let dictation: Bool?
     /// The latest in the feed (FeedView); nil from a server before it, or with nothing in it.
@@ -820,7 +766,7 @@ struct ListPush: Decodable { let chats: [ChatSummary]; let limits: Limits?; let 
     let rev: Int?
 
     enum CodingKeys: String, CodingKey {
-        case chats, limits, balance, codex, go, antigravity, agents, system, models, settings, start, moves, tasks, dictation, feed, inbox, projects, topics, rev
+        case chats, limits, forecast, balance, codex, go, antigravity, agents, system, models, settings, start, moves, tasks, dictation, feed, inbox, projects, topics, rev
         case olderTopics = "older_topics"
     }
 }
@@ -855,15 +801,15 @@ struct ListChange: Decodable {
     /// The limits, the settings and so on.
     let rest: Rest
     struct Rest: Decodable {
-        let limits: Limits?; let balance: Balance?; let codex: CodexLimits?; let antigravity: CodexLimits?
+        let limits: Limits?; let forecast: [UsageReport.Window]?; let balance: Balance?; let codex: CodexLimits?; let antigravity: CodexLimits?
         let agents: [AgentInfo]?; let models: String?; let settings: ServerSettings?; let start: StartsOn?; let moves: [Move]?; let dictation: Bool?; let feed: FeedRow?; let inbox: InboxRows?; let projects: String?; let olderTopics: Int?
         /// Go ended is a null, unlike no word about it.
         let go: CodexLimits??
-        enum Keys: String, CodingKey { case limits, balance, codex, antigravity, agents, models, settings, start, moves, dictation, feed, inbox, projects, go, olderTopics = "older_topics" }
+        enum Keys: String, CodingKey { case limits, forecast, balance, codex, antigravity, agents, models, settings, start, moves, dictation, feed, inbox, projects, go, olderTopics = "older_topics" }
         init(from d: Decoder) throws {
             let c = try d.container(keyedBy: Keys.self)
             func get<T: Decodable>(_ k: Keys) throws -> T? { try c.decodeIfPresent(T.self, forKey: k) }
-            limits = try get(.limits); balance = try get(.balance); codex = try get(.codex); antigravity = try get(.antigravity)
+            limits = try get(.limits); forecast = try get(.forecast); balance = try get(.balance); codex = try get(.codex); antigravity = try get(.antigravity)
             agents = try get(.agents); models = try get(.models); settings = try get(.settings); start = try get(.start); moves = try get(.moves)
             dictation = try get(.dictation); feed = try get(.feed); inbox = try get(.inbox); projects = try get(.projects); olderTopics = try get(.olderTopics)
             go = c.contains(.go) ? .some(try get(.go)) : .none

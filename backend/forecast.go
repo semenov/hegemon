@@ -5,6 +5,7 @@ import (
 	"math"
 	"slices"
 	"strings"
+	"time"
 )
 
 // Will a subscription's limit last until it resets? Reckoned from the provider's own percent, which counts what's
@@ -29,7 +30,12 @@ type quotaView struct {
 	Lately int64 `json:"lately,omitempty"`
 	// The average says short, but at the pace of the last day it would last.
 	Slower bool `json:"slower,omitempty"`
+	// From when on it's too old for a forecast: an app that hears nothing more says so by itself.
+	Old int64 `json:"old,omitempty"`
 }
+
+// viewStep: the times go to the apps so rounded, or each reading while an agent works would be news for all of them.
+const viewStep = 600
 
 type quotaKey struct {
 	pool, group string
@@ -66,8 +72,8 @@ func (j *journal) sawQuota(q quota) {
 // forecast is of the readings of one window, the oldest first.
 func forecast(rows []quota, now int64) quotaView {
 	w := rows[len(rows)-1]
-	v := quotaView{quota: w}
 	length := int64(w.Minutes) * 60
+	v := quotaView{quota: w, Old: w.At + min(daySeconds, max(3600, length/14))}
 	left := w.Resets - w.At
 	switch {
 	case w.Resets > 0 && w.Resets <= now:
@@ -76,7 +82,7 @@ func forecast(rows []quota, now int64) quotaView {
 	case w.Used >= 1:
 		v.State = "full"
 		return v
-	case now-w.At > min(daySeconds, max(3600, length/14)):
+	case now > v.Old:
 		v.State = "stale"
 		return v
 	case w.Used <= 0:
@@ -140,6 +146,13 @@ func forecast(rows []quota, now int64) quotaView {
 	return v
 }
 
+// views is limits for the list all apps have.
+func (j *journal) views() []quotaView {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	return j.limits(time.Now().Unix())
+}
+
 // limits are the windows on now, whatever period is looked at. Caller holds j.mu.
 func (j *journal) limits(now int64) []quotaView {
 	newest := map[string]int64{}
@@ -152,7 +165,13 @@ func (j *journal) limits(now int64) []quotaView {
 		if now-at > 7*daySeconds || newest[k.pool]-at > daySeconds { // the subscription, or this limit of it, is gone
 			continue
 		}
-		out = append(out, forecast(rows, now))
+		v := forecast(rows, now)
+		v.At -= v.At % viewStep
+		v.Old += viewStep - v.Old%viewStep
+		for _, t := range []*int64{&v.Ends, &v.Lately} {
+			*t = (*t + viewStep/2) / viewStep * viewStep
+		}
+		out = append(out, v)
 	}
 	slices.SortFunc(out, func(a, b quotaView) int {
 		return cmp.Or(strings.Compare(a.Pool, b.Pool), strings.Compare(a.Group, b.Group), cmp.Compare(a.Minutes, b.Minutes))

@@ -220,7 +220,7 @@ They belong to a project's chat; `:id` is that chat's.
 | `GET /api/tasks/feed?after=` | → `{rows, next}`: what happened, the latest first |
 | `GET /api/tasks/:id/file?src=`, `GET /api/tasks/:id/picture?src=` | as a chat's, for a link in a task's result |
 
-Usage returns `{since,gap,total,service?,rows,more,limits}`. Collection began at `since` (ms), `gap` marks a storage failure. Total, its service subtotal and each of up to 100 rows are `{name,n,values,known}`. Of n observations, known[k] reported values[k] (their sum). Token counts are total, input including read and write (write5m and write1h are subsets), output including reason. search counts web searches. estimate is Claude at API rates, usd what OpenRouter reported. Missing means unknown. Limits are the account's windows now, whatever the period and the filters, each `{pool,plan?,group?,minutes?,used,resets?,at,state,ends?,lately?,slower?}`, used a fraction and times seconds, `at` when it was measured. `state` is the forecast (since Dec 30, absent before): `lasts`, `tight` or `short` at the window's average pace (short has `ends`, when it runs out), `full`, `unused`, `early` (too little of the window has passed), `stale` (measured too long ago), `over` (has reset, not measured since), `unknown`. `lately`: when it runs out at the pace of the last day, though the average says it lasts; `slower`: the average says short, the last day's pace would do.
+Usage returns `{since,gap,total,service?,rows,more,limits}`. Collection began at `since` (ms), `gap` marks a storage failure. Total, its service subtotal and each of up to 100 rows are `{name,n,values,known}`. Of n observations, known[k] reported values[k] (their sum). Token counts are total, input including read and write (write5m and write1h are subsets), output including reason. search counts web searches. estimate is Claude at API rates, usd what OpenRouter reported. Missing means unknown. Limits are the account's windows now, whatever the period and the filters, each `{pool,plan?,group?,minutes?,used,resets?,at,state,ends?,lately?,slower?,old?}`, used a fraction and times seconds, `at` when it was measured. `state` is the forecast (since Dec 30, absent before): `lasts`, `tight` or `short` at the window's average pace (short has `ends`, when it runs out), `full`, `unused`, `early` (too little of the window has passed), `stale` (measured too long ago), `over` (has reset, not measured since), `unknown`. `lately`: when it runs out at the pace of the last day, though the average says it lasts; `slower`: the average says short, the last day's pace would do.
 
 **A task's talk** is a chat of its own, the task's `room`. Of the calls above it takes `messages`, `interrupt`, `stoptask`, `bgoutput`, `read`, `earlier`, `image`, `file`, `picture`; the rest is 409. **A topic** takes those and `answer`, `question`, `reset`, `folder`, `goon`, PATCH and DELETE.
 
@@ -256,6 +256,7 @@ First `{"t":"list","rev":41,…}` with everything, then `{"t":"list+","from":41,
 | `models`, `projects` | marks: another value means `GET /api/models`, `GET /api/projects` anew |
 | `settings`, `start`, `moves` | the settings; what a new chat starts on, `{model, effort?, why?}`; what one can go over to at a limit, `[{engine, model, name, low?}]` |
 | `limits`, `codex`, `go`, `antigravity`, `balance` | used-up limits, by agent (Limits) |
+| `forecast` | the same windows of all subscriptions in one shape, with what will come of them (Limits); absent before Dec 31 |
 | `older_topics` | how many topics only a search finds |
 | `system` | "mac" or "linux" |
 | `dictation` | whether the computer can recognize speech: only for the old dictation |
@@ -380,6 +381,8 @@ A thing that waits is one with `need` not `know` and no `closed`: that's the num
 
 Three shapes, by where they come from. `limits` is Claude's own: `{unifiedWindows: {five_hour: {utilization: 0…1, resetsAt}, seven_day: …, seven_day_<model>: …}}`. `codex`, `go`, `antigravity`: `{windows: [{used: 0…1, minutes?, resets?, group?}], plan?, at}`.
 `balance`: `{total, used, today, week, month, at}` in dollars. A window whose reset has passed is out of date: don't show its number.
+`forecast` is `[{pool, plan?, group?, minutes?, used, resets?, at, state, ends?, lately?, slower?, old?}]`, exactly the `limits` of `/api/tasks/usage` (told there), and what an app should show where it's there. `pool` is `Claude`, `Codex`, `OpenCode Go`, `Antigravity · gemini` or `Antigravity · others`. `at`, `ends`, `lately` and `old` are rounded to ten minutes.
+It's sent only when it changes, so the app goes on by itself: past `resets` the state is `over`, past `old` it's `stale`.
 
 # Files, pictures, secrets
 
