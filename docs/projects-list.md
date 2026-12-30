@@ -182,15 +182,17 @@
 
 - **The agents' panel and screen** (`Views/Agents.swift`, `backend/agents.go`; the user asked, Dec 24, in place of a ring with a bare percent left of the
   gear, Claude's 5 hours, which they took for Codex's; friends are to use Hegemon too, so nothing may assume which agents there are):
-  - The panel (`AgentsPanel`, `AgentRing`) is above the tasks, without a background: a ring for each agent that's installed and signed in, the percent
-    used of its session in it (5 hours; the user, Dec 24: by the tightest window it was mostly the week, and nobody could tell which). The title, "Session limits",
-    is at the right of the row with the Mac's name, so it takes no line. A longer window takes the session's
+  - **Two cards with the same head** since Dec 31 (hgm-f4pfn2). The user on the ways to the usage and the tasks, a word of 13 points each: "they're too small", "important elements of the interface", a person wants "to see how things are". `HomeHead` in `Views/Agents.swift` is over both,
+    44 points high: an icon on a tile (mint, violet), the title, how things are, an arrow in a circle; a part that's pressed lights up (`CardPress`). On "Usage" it says in two or three words whether the limits last (`limitsInShort`, by all the windows: "Won't last: Codex", "Barely lasts: Claude", "Limits will last"; the rings have only the 5 hours). On "Tasks" only "All":
+    the numbers are right under it. The whole usage card is one button (`list.agents`); the word beside the Mac's name is gone. The list of chats is some 20 points lower than before: the row with the Mac's name had taken 44 points for one line (`defaultMinListRowHeight`), so a new row of the list has to have its own height.
+  - The panel (`AgentsPanel`, `AgentRing`) is above the tasks, on a card since Dec 31, before that without a background: a ring for each agent that's installed and signed in, the percent
+    used of its session in it (5 hours; the user, Dec 24: by the tightest window it was mostly the week, and nobody could tell which). A longer window takes the session's
     place, marked "wk", when 80% of it or more is used, or where the plan has no 5 hours ("mo" on Codex's free one); our addition. Antigravity has two rings,
     Gemini's outside, Claude's inside, and the larger number. Pink from 80%; yellow from 50% only for the 5
     hours, as everywhere. OpenCode without Go shows its OpenRouter balance, an agent with an API key "API". One or two agents: when it resets, beside the ring.
-    None: an invitation, no title. It isn't there until the Mac has said what it has (`agentsKnown`).
+    None: an invitation on the same card. It isn't there until the Mac has said what it has (`agentsKnown`).
   - The user picked it (Dec 24) from four drafts, `tools/home-top-drafts` (`home.png`, `cases.png`, `ipad.png`, `mac.png`): 1 this, 2 one card, 3 two tiles, 4 big task
-    numbers without a background over a card of rings. Before, it was a card of columns with bars under Today, and the two looked the same (`tools/agents-panel-drafts`).
+    numbers without a background over a card of rings. (Then nobody saw it could be tapped: a card again, now with rings, not columns, and a head of its own.) Before, it was a card of columns with bars under Today, and the two looked the same (`tools/agents-panel-drafts`).
     The folder is only on this Mac (`.git/info/exclude`): the pictures show the user's chats and the repository is public. `home.py` and `stage.py` there, copied into a scratch server's folder, stage their home screen (one task needs a `claude` that sleeps, `docs/testing.md`) and the sets of agents.
   - The screen they open is one with the usage since Dec 31 (hgm-avj5ds), "Agents and usage": `docs/engines.md`, The screen. Each agent has a line there; one that's signed out, without a plan or closed has what to do
     (a button, or the command where the server can't), one that isn't installed is behind "Add an agent". Opening it, and coming back to the app with it open, has the Mac ask them all (`POST /api/agents`, up to about 5 s).
@@ -627,7 +629,7 @@
 
 - The tasks' block on the main screen (`TodayBlock` in `Views/AllTasks.swift`), above the chats, over all projects. The user, Dec 25, of "Tasks today" with four counts: "it isn't
   even obvious it can be tapped", nor how to see the tasks or search them. Of three drafts (`tools/tasks-entry-drafts`, on made-up tasks: `home.png`, `screens.png`; 1 the four counts
-  under a title, 2 four tiles and a screen with tabs) they picked 3: the title "Tasks" with "All ›" opens all the tasks; three counts, needs you, in progress, open, each its section (a fourth, waiting, while there are such);
+  under a title, 2 four tiles and a screen with tabs) they picked 3: the title "Tasks" with "All ›" (`HomeHead` since Dec 31, above) opens all the tasks; three counts, needs you, in progress, open, each its section (a fourth, waiting, while there are such);
   a line for each task that needs the user, which opens its page; under a rule "38 done today" with the last 14 days in small bars, which opens the history at once (our reading: today's
   are on top there, and before it was two taps away). Only that line counts a day, so only it says "today" (a bare "Today" for all of it was unclear, Dec 24).
   Those running are in their projects' rows (below), not here too.

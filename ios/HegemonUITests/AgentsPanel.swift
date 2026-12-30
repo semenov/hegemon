@@ -1,6 +1,6 @@
 import XCTest
 
-/// The agents' panel over the list and the one screen of the agents and the usage, from the rings, from "Usage" and from the settings. TOWER_SHOTS=<dir>
+/// The agents' panel over the list and the one screen of the agents and the usage, from its card over the list and from the settings. TOWER_SHOTS=<dir>
 /// saves screenshots there, TOWER_RU=1 in Russian. TOWER_PANEL=<what VoiceOver hears of the panel has this in it, "Claude: 14% used">.
 /// TOWER_AGENTS="Claude=Connected|Codex=Not installed": the words on their lines (Connected, a state, a plan). TOWER_NONE=1: no agent is there. TOWER_PAGE=OpenCode: its page too. A scratch server with TOWER_AGENTS=staged
 /// takes them from state/agents.json (docs/testing.md).
@@ -53,12 +53,6 @@ final class AgentsPanel: XCTestCase {
         let pad = UIDevice.current.userInterfaceIdiom == .pad // there it's beside the list
         func back() { if !pad { app.navigationBars.buttons.firstMatch.tap(); XCTAssertTrue(check.waitForNonExistence(timeout: 5), "it doesn't close") } }
         back()
-        let usage = app.buttons["list.usage"]
-        if usage.exists { // not without an agent
-            usage.tap()
-            XCTAssertTrue(check.waitForExistence(timeout: 60), "not from Usage")
-            back()
-        }
         app.buttons["list.settings"].tap()
         let row = app.buttons["settings.agents"]
         XCTAssertTrue(row.waitForExistence(timeout: 5))

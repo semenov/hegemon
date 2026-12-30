@@ -447,32 +447,11 @@ struct ChatListView: View {
             HStack(spacing: 8) {
                 ConnectionBadge(open: Computers.shared.all.count < 2 ? nil : { Haptics.tap(); hideKeyboard(); computers = true })
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { badge = $0 }
-                Spacer(minLength: 8)
-                // The rings' title, and a way to the same screen.
-                if query.isEmpty, !store.onTopics, store.agentsKnown, store.agentList.contains(where: { $0.state == .ready }) {
-                    if (store.server?.api ?? 0) >= 14 {
-                        Button { Haptics.tap(); hideKeyboard(); go(.usage) } label: {
-                            HStack(spacing: 4) {
-                                Image(systemName: "chart.bar.fill").font(.ui(11, .medium))
-                                Text(tr("Usage", "Расход")).font(.ui(13, .medium))
-                                Image(systemName: "chevron.right").font(.ui(10, .semibold)).foregroundStyle(Theme.faint)
-                            }
-                            .foregroundStyle(Theme.muted)
-                            .padding(.vertical, 2)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(UsageView.title)
-                        .accessibilityIdentifier("list.usage")
-                    } else {
-                        Text(tr("Limits", "Лимиты")).font(.ui(13, .medium)).foregroundStyle(Theme.muted).lineLimit(1)
-                            .accessibilityHidden(true) // the rings say it
-                    }
-                }
+                Spacer(minLength: 0)
             }
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
-                .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 6, trailing: 16))
+                .listRowInsets(EdgeInsets(top: 4, leading: 20, bottom: 8, trailing: 16))
             if case .offline(let trouble) = store.connection, query.isEmpty {
                 OfflineNote(trouble: trouble, name: store.mac?.name ?? "", here: store.isThisMac) { again = true }
                     .background(Theme.raised, in: .rect(cornerRadius: 18, style: .continuous))
@@ -518,6 +497,7 @@ struct ChatListView: View {
             }
         }
         .listStyle(.plain)
+        .environment(\.defaultMinListRowHeight, 1) // the computer's row took 44 points for a line of 13
         .id(store.onTopics) // each from its top
         .scrollContentBackground(.hidden)
         .background { if !FewProjects.start.isEmpty { TitleOpens().allowsHitTesting(false) } }
@@ -658,7 +638,7 @@ struct ChatListView: View {
             AgentsPanel { Haptics.tap(); hideKeyboard(); go(.usage) }
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
-                .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 10, trailing: 16))
+                .listRowInsets(EdgeInsets(top: 2, leading: 16, bottom: 6, trailing: 16))
         }
     }
 

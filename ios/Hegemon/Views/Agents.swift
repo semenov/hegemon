@@ -147,8 +147,45 @@ extension AppStore {
 
 // MARK: The panel over the list
 
-/// Rings over the tasks' card, without a background (the user picked it, Dec 24, from four drafts: as a card under
-/// Today it looked the same as Today). Their title is in the row with the Mac's name.
+/// A card's title that is a button: a tile with an icon, the title, how things are, an arrow in a circle. The same over both cards on the
+/// main screen, the usage and the tasks (the user, Dec 31: "they're too small", "important elements": the ways there were a word of 13 points).
+struct HomeHead: View {
+    let icon: String
+    let title: String
+    let tint: Color
+    var note = ""
+    var noteColor = Theme.muted
+    private let k = ChatRow.k
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: icon).font(.ui(13.5 * k, .semibold)).foregroundStyle(tint)
+                .frame(width: 30 * k, height: 30 * k)
+                .background(tint.opacity(0.15), in: .rect(cornerRadius: 9, style: .continuous))
+            Text(title).font(.ui(17 * k, .semibold)).foregroundStyle(Theme.text).fixedSize()
+            Spacer(minLength: 6)
+            Text(note).font(.ui(13.5 * k, .medium)).foregroundStyle(noteColor).lineLimit(1).minimumScaleFactor(0.75)
+            Image(systemName: "chevron.right").font(.ui(11.5 * k, .bold)).foregroundStyle(Theme.text)
+                .frame(width: 28 * k, height: 28 * k)
+                .background(Theme.text.opacity(0.1), in: .circle)
+        }
+        .padding(.leading, 12).padding(.trailing, 12)
+        .frame(height: 44 * k)
+        .contentShape(Rectangle())
+    }
+}
+
+/// A part of a card answers the finger.
+struct CardPress: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(Theme.text.opacity(configuration.isPressed ? 0.07 : 0))
+            .animation(.snappy(duration: 0.15), value: configuration.isPressed)
+    }
+}
+
+/// The usage: a card like the tasks', with a ring for each agent in place of the numbers. Without a background (the user's pick, Dec 24) nobody
+/// saw that it can be tapped.
 struct AgentsPanel: View {
     @Environment(AppStore.self) private var store
     let open: () -> Void
@@ -158,17 +195,23 @@ struct AgentsPanel: View {
         TimelineView(.everyMinute) { t in
             let all = store.agentList
             let gauges = all.filter { $0.state == .ready }.map { AgentGauge($0, store, at: t.date) }
+            let verdict = store.limitsInShort(at: t.date)
             Button(action: open) {
-                Group {
-                    if gauges.isEmpty { invitation(all) }
-                    else if gauges.count < 3 { wide(gauges) }
-                    else { rings(gauges) }
+                VStack(spacing: 0) {
+                    if gauges.isEmpty { invitation(all).padding(.leading, 12).padding(.trailing, 12).padding(.vertical, 13) }
+                    else {
+                        HomeHead(icon: "chart.bar.fill", title: tr("Usage", "Расход"), tint: Theme.accent, note: verdict.0, noteColor: verdict.1)
+                        Group { if gauges.count < 3 { wide(gauges) } else { rings(gauges) } }
+                            .padding(.horizontal, gauges.count < 3 ? 12 : 4).padding(.top, 1).padding(.bottom, 10)
+                    }
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(CardPress())
+            .background(Theme.raised)
+            .clipShape(.rect(cornerRadius: 18, style: .continuous))
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel((gauges.isEmpty ? tr("Agents. None connected", "Агенты. Не подключены") : tr("Limits. ", "Лимиты. ") + gauges.map(\.spoken).joined(separator: ", ")))
+            .accessibilityLabel((gauges.isEmpty ? tr("Agents. None connected", "Агенты. Не подключены") : tr("Limits. ", "Лимиты. ") + gauges.map(\.spoken).joined(separator: ", ") + (verdict.0.isEmpty ? "" : ". " + verdict.0)))
             .accessibilityAddTraits(.isButton)
             .accessibilityIdentifier("list.agents")
         }
@@ -207,7 +250,6 @@ struct AgentsPanel: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .padding(.leading, 4)
     }
 
     private func words(_ g: AgentGauge) -> String? {
@@ -229,9 +271,9 @@ struct AgentsPanel: View {
                     .multilineTextAlignment(.leading)
             }
             Spacer(minLength: 4)
-            Image(systemName: "chevron.right").font(.ui(13, .semibold)).foregroundStyle(Theme.accent)
+            Image(systemName: "chevron.right").font(.ui(11.5 * k, .bold)).foregroundStyle(Theme.ground)
+                .frame(width: 28 * k, height: 28 * k).background(Theme.accent, in: .circle)
         }
-        .padding(.horizontal, 4).padding(.bottom, 2)
     }
 }
 
@@ -382,6 +424,23 @@ private struct AgentNow: Identifiable {
         let known = a.metered ? [] : names.filter { $0 != "OpenRouter" }.map { (id: $0, windows: store.windows($0, at: now)) }
         // Antigravity's second group only where there is one.
         pools = known.enumerated().filter { $0.offset == 0 || !$0.element.windows.isEmpty }.map(\.element)
+    }
+}
+
+extension AppStore {
+    /// Whether the limits last, in two or three words: the rings have only the 5 hours, this has all the windows. Empty while there's no forecast.
+    func limitsInShort(at now: Date) -> (String, Color) {
+        let mine = agentList.filter { $0.state == .ready }.compactMap { a -> (String, [UsageReport.Window])? in
+            let all = AgentNow(a, self, at: now).pools.flatMap(\.windows)
+            return all.isEmpty ? nil : (a.engine.name, all)
+        }
+        func at(_ level: Int) -> [String] { mine.filter { $0.1.map(UsageForecast.trouble).max() == level }.map(\.0) }
+        func who(_ names: [String]) -> String { names.count == 1 ? names[0] : "\(names.count)" }
+        let full = at(4), short = at(3), may = at(2) + at(1)
+        if !full.isEmpty { return (tr("Used up: ", "Закончился: ") + who(full), Theme.attention) }
+        if !short.isEmpty { return (tr("Won't last: ", "Не хватит: ") + who(short), Theme.attention) }
+        if !may.isEmpty { return (tr("Barely lasts: ", "Впритык: ") + who(may), Theme.yellow) }
+        return mine.contains { $0.1.contains { $0.state == "lasts" } } ? (tr("Limits will last", "Лимитов хватит"), Theme.muted) : ("", Theme.muted)
     }
 }
 

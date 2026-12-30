@@ -222,10 +222,10 @@ struct FeedLine: View {
                 Image(systemName: "chevron.right").font(.ui(11 * ChatRow.k, .semibold)).foregroundStyle(Theme.muted)
             }
             .padding(.leading, 16).padding(.trailing, 14)
-            .frame(minHeight: 46)
+            .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(CardPress())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(tr("Activity", "Лента") + ": " + row.what(waits: false) + ", " + row.name)
         .accessibilityAddTraits(.isButton)

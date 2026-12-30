@@ -544,7 +544,7 @@ The user: say when a limit runs out at this pace, if that's before it resets; by
 ### The screen
 
 `UsageView.swift`, its agents in `Agents.swift` (`AgentsOverview`). The user on the one before (filters, six tabs, rows that jumped to another tab, the limits at the bottom): "overcomplicated". On Dec 31, with the agents' screen and this one side by side, both with
-the same subscriptions' limits: "I don't see at all why these are two different screens" (hgm-avj5ds). Now it's the only one, "Agents and usage", and every way leads here: the rings and "Usage" over the list, the settings (one row), the Usage tab of DoneHistory, "All agents" on the card of a chat whose agent can't work
+the same subscriptions' limits: "I don't see at all why these are two different screens" (hgm-avj5ds). Now it's the only one, "Agents and usage", and every way leads here: the "Usage" card with the rings over the list, the settings (one row), the Usage tab of DoneHistory, "All agents" on the card of a chat whose agent can't work
 (its main button still signs in at once). Two questions in this order:
 
 1. Do the agents work and will their limits last: a sentence over all, then a line for each **agent**, not for each subscription (Antigravity's two groups are in its one). It has the plan, a mint dot for "connected", the bar and the words of the one window that decides (`UsageForecast.Pool.main`: the most trouble, else the longest being spent), and the other windows in one small line,

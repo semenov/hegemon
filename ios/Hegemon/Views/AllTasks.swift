@@ -372,16 +372,9 @@ struct TodayBlock: View {
         let need = tasks.filter { $0.todo.status == .needsYou }
         VStack(alignment: .leading, spacing: 0) {
             Button { Haptics.tap(); all(nil) } label: {
-                HStack(spacing: 5) {
-                    Text(tr("Tasks", "Задачи")).font(.ui(17 * ChatRow.k, .semibold)).foregroundStyle(Theme.text)
-                    Spacer(minLength: 8)
-                    Text(tr("All", "Все")).font(.ui(13.5 * ChatRow.k, .medium)).foregroundStyle(Theme.text)
-                    Image(systemName: "chevron.right").font(.ui(11 * ChatRow.k, .semibold)).foregroundStyle(Theme.muted)
-                }
-                .padding(.leading, 16).padding(.trailing, 14).padding(.top, 12).padding(.bottom, 4)
-                .contentShape(Rectangle())
+                HomeHead(icon: "checklist", title: tr("Tasks", "Задачи"), tint: Theme.violet, note: tr("All", "Все"))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(CardPress())
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(tr("All tasks", "Все задачи"))
             .accessibilityAddTraits(.isButton)
@@ -402,9 +395,9 @@ struct TodayBlock: View {
                     Text(tr("\(need.count - Self.most) more", "и ещё \(need.count - Self.most)")).font(.ui(13 * ChatRow.k)).foregroundStyle(Theme.muted)
                         .padding(.horizontal, 16).padding(.vertical, 6).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(CardPress())
             }
-            Rectangle().fill(Theme.line).frame(height: 1).padding(.horizontal, 16).padding(.top, 4)
+            Rectangle().fill(Theme.line).frame(height: 1).padding(.horizontal, 16).padding(.top, 2)
             TimelineView(.everyMinute) { ctx in
                 done(tasks.count { $0.todo.status == .done && $0.today(at: ctx.date) }, ctx.date)
                     .task(id: DaysAsked(ctx.date, store)) { await store.refreshTaskDays(for: TaskRow.dayStart(ctx.date)) }
@@ -415,7 +408,8 @@ struct TodayBlock: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.raised, in: .rect(cornerRadius: 18, style: .continuous))
+        .background(Theme.raised)
+        .clipShape(.rect(cornerRadius: 18, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("today")
     }
@@ -432,10 +426,10 @@ struct TodayBlock: View {
                 Image(systemName: "chevron.right").font(.ui(11 * ChatRow.k, .semibold)).foregroundStyle(Theme.muted)
             }
             .padding(.leading, 16).padding(.trailing, 14)
-            .frame(minHeight: 46)
+            .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(CardPress())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(tr("Done today: \(n)", "Готово сегодня: \(n)"))
         .accessibilityAddTraits(.isButton)
@@ -450,10 +444,10 @@ struct TodayBlock: View {
                 Text(name).font(.ui(12.5 * ChatRow.k)).foregroundStyle(Theme.muted).lineLimit(1).minimumScaleFactor(0.8)
             }
             .frame(maxWidth: .infinity)
-            .padding(.horizontal, 4).padding(.vertical, 7)
+            .padding(.horizontal, 4).padding(.top, 1).padding(.bottom, 6)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(CardPress())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(name): \(n)")
         .accessibilityAddTraits(.isButton)
@@ -471,7 +465,7 @@ struct TodayBlock: View {
             .padding(.horizontal, 16).padding(.vertical, 7)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(CardPress())
         .accessibilityIdentifier("today.task")
     }
 }
