@@ -333,7 +333,7 @@ The user asked for them on Dec 24. Who does a task when nobody is named is in "W
   git server; pip and npm; two at once in copies with merge, land and push; the server stopped midway; Stop. GitHub with the Mac's login
   from the same sandbox: `git push --dry-run`.
 - Worse than with Claude: the review's seconds, and it may refuse; no descriptions on commands, so steps read as shell.
-- `TOWER_CODEX=1 go test -race -run TestCodexTask` with the stand-in (it answers as the reviewer: no to what has DENY, until the user approves it, and always with NEVER); without Codex `TestCodexLimitQueue`,
+- `TOWER_CODEX=1 go test -race -run TestCodexTask` with the stand-in (it answers as the reviewer: no to what has DENY, until the user approves it, and always with NEVER; a `<hegemon-note>` in the middle of its steps, as after a step left to the user, doesn't stop them); without Codex `TestCodexLimitQueue`,
   `TestCodexGivesWay`, `TestCodexTaskSignedOut`, `TestTaskChangesEngine`, `TestMail`. `TaskEngine` (UI) picks it on a page (`stage-tasks.py`, `TOWER_RU=1`).
   `TOWER_SEND_CALL='POST /api/chats/<id>/answertodo {…}'` with `TestSend` makes any request.
 

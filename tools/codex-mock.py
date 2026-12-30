@@ -7,7 +7,7 @@ It does what the last user message says, a JSON list of steps between <<< and >>
   {"say": "text"}  {"think": "text"}  {"sleep": 2}
   {"cmd": "ls", "ask": "why it needs approval", "yield": 1000}   ask: outside the sandbox; yield: ms it waits
   {"patch": "*** Begin Patch\\n..."}  {"plan": [["step", "in_progress"], ...]}  {"custom": "exec", "input": "<js>"}
-Anything else it repeats back. As the automatic reviewer it allows all but what has DENY in it, and that too once the user has approved it, unless it has NEVER.
+Anything else it repeats back; a note of the app's alone, while steps are left, doesn't stop them. As the automatic reviewer it allows all but what has DENY in it, and that too once the user has approved it, unless it has NEVER.
 """
 import json,sys,time,re
 PORT=int(sys.argv[1]) if len(sys.argv)>1 else 8799
@@ -37,6 +37,7 @@ class H(BaseHTTPRequestHandler):
                 t="".join(c.get("text","") for c in x["content"])
                 m=re.search(r".*<<<(.*?)>>>",t,re.S)  # the last: a handed-over conversation may have its own
                 if m: steps=[expand(x) for x in json.loads(m[1])]; done=0
+                elif t.startswith("<hegemon-note>") and done<sum("call" in x or "custom" in x for x in steps): pass  # the app's word in the middle of the work (a step left to the user): it goes on
                 elif "<environment_context>" not in t and "instructions" not in t[:60].lower(): steps=[{"say":"Heard: "+t[-300:]}]; done=0
             elif x.get("type") in("function_call_output","custom_tool_call_output"): done+=1
         s.send_response(200); s.send_header("Content-Type","text/event-stream"); s.send_header("Connection","close"); s.end_headers()

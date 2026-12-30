@@ -168,7 +168,8 @@ func TestCodexTask(t *testing.T) {
 	}
 	done := func(x Todo) bool { return x.Done > 0 }
 
-	// Steps and the report get out of the sandbox; what it doesn't allow goes to the reviewer.
+	// Steps and the report get out of the sandbox; what it doesn't allow goes to the reviewer. What that turns down is left to the
+	// user, and the task goes on: finished without the step, it asks nobody.
 	add("one", false,
 		m{"cmd": hegemon + ` task step "looked around"`},
 		m{"cmd": "echo hi > a.txt; echo no > ../no.txt"},
@@ -184,13 +185,13 @@ func TestCodexTask(t *testing.T) {
 	if !is("p/a.txt") || is("no.txt") || !is("yes.txt") || is("denied.txt") {
 		t.Errorf("the sandbox: %s", dump("one"))
 	}
-	if r := dump("one"); !strings.Contains(r, "ask Bash [denied]") || !strings.Contains(r, "The automatic review said no") {
+	if r := dump("one"); !strings.Contains(r, "ask Bash [denied]") || !strings.Contains(r, stepLeft) || find("one").asksPermit() {
 		t.Errorf("the refusal isn't shown: %s", r)
 	}
 
 	// One that changes nothing: the project is closed and nothing can be asked for, temporary folders are open.
 	add("two", true,
-		m{"cmd": "echo no > b.txt; T=$(mktemp -d) && echo yes > $T/x && echo temp-$(cat $T/x)"},
+		m{"cmd": "echo no > b.txt; T=$(mktemp -d \"$HEGEMON_TMP/x.XXXXXX\") && echo yes > $T/x && echo temp-$(cat $T/x)"},
 		m{"cmd": "echo no > b.txt", "ask": "Write in the project"},
 		m{"cmd": hegemon + " task blocked <<'EOF'\nFound two.\n\nWhich one?\nEOF"}, m{"say": "Reported."})
 	until("two", "question", func(x Todo) bool { return x.Skipped != "" })
