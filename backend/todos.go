@@ -315,6 +315,7 @@ func addTodo(id string, body json.RawMessage) (status int, resp any) {
 		dropSecrets(x.Secrets)
 		return 500, errBody(err.Error())
 	}
+	c.unarchive() // as a message to it does
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.todoAt(t.ID) < 0 {

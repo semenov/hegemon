@@ -232,8 +232,8 @@ func feedLatest() *feedRow {
 }
 
 // place is when the project last had something for the user, what the app's list goes by and shows (the user, Dec 25:
-// the work goes by tasks, and a project at work sank): the chat's last message, or a task that began, needs the user
-// or ended. Not the steps, else the rows would jump under the finger; nor the turn that hears of it, till it has
+// the work goes by tasks, and a project at work sank): the chat's last message, or a task that came, from wherever (Dec 30),
+// began, needs the user or ended. Not the steps, else the rows would jump under the finger; nor the turn that hears of it, till it has
 // said something (keepsPlace). Caller holds c.mu.
 func (c *Chat) place() time.Time {
 	at := c.meta.Updated
@@ -254,7 +254,7 @@ func (c *Chat) place() time.Time {
 func (t *Todo) moved() int64 {
 	for i := len(t.Events) - 1; i >= 0; i-- {
 		switch t.Events[i].Kind {
-		case evStarted, evFailed, evDone:
+		case evAdded, evStarted, evFailed, evDone:
 			return t.Events[i].At
 		case evAsked:
 			if !t.askedAgent(i) {

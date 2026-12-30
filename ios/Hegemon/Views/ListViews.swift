@@ -334,7 +334,7 @@ enum ListEntry: Identifiable {
         case .project(let p): p.archived == true
         }
     }
-    /// When it last spoke or a task of its began, asked or ended; a project without a chat, when its files last changed.
+    /// When it last spoke or a task of its came, began, asked or ended; a project without a chat, when its files last changed.
     /// One connected just now (`hegemon add`) is wanted at hand before its first message too.
     var lastChat: Date? {
         switch self {

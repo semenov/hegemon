@@ -161,7 +161,8 @@ func TestPlaceInList(t *testing.T) {
 	}{
 		{100, nil, nil},
 		{100, nil, []TaskEvent{ev(50, evStarted), ev(60, evDone)}}, // the chat spoke later
-		{100, nil, []TaskEvent{ev(200, evAdded)}},
+		{200, nil, []TaskEvent{ev(200, evAdded)}}, // it only waits in the list
+		{200, nil, []TaskEvent{ev(200, evAdded), ev(210, evEdited), ev(220, evMoved)}},
 		{201, nil, []TaskEvent{ev(200, evAdded), ev(201, evStarted), ev(210, evStep), ev(220, evHeard), ev(230, evWaits)}},
 		{230, nil, []TaskEvent{ev(201, evStarted), ev(230, evAsked), ev(240, evSaid)}},
 		{230, nil, []TaskEvent{ev(201, evStarted), ev(230, evFailed)}},
@@ -199,5 +200,64 @@ func TestPlaceInList(t *testing.T) {
 	c.keepsPlace(&Item{Kind: "turn", State: "done"})
 	if got := c.summary().Updated; !got.Equal(base.Add(time.Hour)) {
 		t.Errorf("it spoke: %v", got)
+	}
+}
+
+// A task that only waits moves its project up at once, whoever it's from; the user's own also brings the project back from the archive.
+func TestNewTaskMovesUp(t *testing.T) {
+	emptyState(t)
+	old := time.Now().Add(-48 * time.Hour)
+	for name, add := range map[string]func(c *Chat) error{
+		"the user": func(c *Chat) error {
+			if st, resp := addTodo(c.meta.ID, json.RawMessage(`{"text":"do it","auto":false}`)); st != 200 {
+				return fmt.Errorf("%d %v", st, resp)
+			}
+			return nil
+		},
+		"the chat": func(c *Chat) error {
+			c.mu.Lock()
+			defer c.mu.Unlock()
+			_, err := c.claudeAdds(localRequest{Text: "do it", Title: "Do it", Hold: true}, "chat")
+			return err
+		},
+		"another project's task": func(c *Chat) error {
+			c.mu.Lock()
+			defer c.mu.Unlock()
+			_, err := c.claudeAdds(localRequest{Text: "do it", Title: "Do it", Hold: true, need: "l-x", needBy: "one"}, "claude")
+			return err
+		},
+		"a program": func(c *Chat) error {
+			c.mu.Lock()
+			defer c.mu.Unlock()
+			_, err := c.claudeAdds(localRequest{Text: "do it", Title: "Do it", Hold: true, sender: "Backup"}, "script")
+			return err
+		},
+	} {
+		c := testChat(t, newUUID())
+		chatsMu.Lock()
+		chats[c.meta.ID] = c
+		chatsMu.Unlock()
+		t.Cleanup(func() {
+			chatsMu.Lock()
+			delete(chats, c.meta.ID)
+			chatsMu.Unlock()
+		})
+		c.mu.Lock()
+		c.meta.Updated = old
+		c.meta.Project = "up-" + c.meta.ID[:8]
+		key := c.folderKey()
+		c.mu.Unlock()
+		if name == "the user" {
+			setFolder(key, func(s *folderState) { s.Archived = true })
+		}
+		if err := add(c); err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		c.mu.Lock()
+		if s := c.summary(); time.Since(s.Updated) > time.Minute || s.Unread || s.Archived || len(c.todos) != 1 || c.todos[0].Running {
+			t.Errorf("%s: %v, unread %v, archived %v, %+v", name, s.Updated, s.Unread, s.Archived, c.todos)
+		}
+		c.mu.Unlock()
 	}
 }
