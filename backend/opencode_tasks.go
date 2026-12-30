@@ -460,34 +460,8 @@ const gateCant = "The automatic check didn't answer. Try the command again in a 
 
 // ocRequest is what the user asked for, for the gate: in a task's conversation the tasks it does. No lock held.
 func (c *Chat) ocRequest() (request, rules string, task bool) {
-	c.mu.Lock()
-	of, id, last, dir := getChat(c.meta.Of), c.meta.Task, c.lastRequest(), c.projectDir()
-	c.mu.Unlock()
-	if of == nil {
-		return last, "", false
-	}
-	var b strings.Builder
-	of.mu.Lock()
-	for _, id := range of.together(id) {
-		if i := of.todoAt(id); i >= 0 {
-			fmt.Fprintf(&b, "%s\n\n", clip(of.todos[i].Text, 2500))
-		}
-	}
-	of.mu.Unlock()
-	c.mu.Lock()
-	for _, it := range c.whole() { // the user's own words in it: their answers
-		if it.Kind == "user" && it.From == "" && !strings.Contains(b.String(), strings.TrimSpace(it.Text)) {
-			fmt.Fprintf(&b, "The user added later: %s\n\n", clip(it.Text, 800))
-		}
-	}
-	c.mu.Unlock()
-	for _, name := range []string{"CLAUDE.md", "AGENTS.md"} {
-		if data, err := os.ReadFile(filepath.Join(dir, name)); err == nil {
-			rules = clip(string(data), 8000)
-			break
-		}
-	}
-	return b.String(), rules, true
+	_, request, rules, _, task = c.gateContext()
+	return request, rules, task
 }
 
 // ocRefused: nobody is there in a task's conversation, so what the gate doesn't let through is refused, and

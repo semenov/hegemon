@@ -1030,9 +1030,9 @@ func (c *Chat) ocPermission(s *ocServer, session string, raw json.RawMessage) {
 		} `json:"source"`
 	}
 	json.Unmarshal(raw, &r)
-	request, rules, task := c.ocRequest()
+	dir, request, rules, agreed, task := c.gateContext()
 	c.mu.Lock()
-	dir, model := c.projectDir(), c.meta.Model
+	model := c.meta.Model
 	a := c.allocation()
 	a.Purpose = "gate"
 	// The whole command as the model wrote it: the request's resources are its pieces without
@@ -1076,7 +1076,7 @@ func (c *Chat) ocPermission(s *ocServer, session string, raw json.RawMessage) {
 			tool = "Outside the folder"
 		}
 	}
-	step := Permit{Agent: agentName(engineOpenCode), Tool: tool, Input: mustJSON(input), Dir: dir}
+	step := Permit{Agent: agentName(engineOpenCode), Tool: tool, Input: mustJSON(input), Dir: dir, Gate: true}
 	if task { // what the user has said to it (permits.go)
 		if how := c.permitHow(step, false); how == permitAllowed || how == permitDenied || how == permitOpen {
 			c.mu.Lock()
@@ -1092,7 +1092,7 @@ func (c *Chat) ocPermission(s *ocServer, session string, raw json.RawMessage) {
 		return
 	}
 	c.mu.Unlock()
-	g := gateAction{Dir: dir, Request: request, Rules: rules, Task: task, Action: r.Action, Resources: r.Resources}
+	g := gateAction{Dir: dir, Request: request, Rules: rules, Agreed: agreed, Task: task, Action: r.Action, Resources: r.Resources}
 	for _, f := range r.Metadata.Files {
 		g.Patch += f.Patch
 	}

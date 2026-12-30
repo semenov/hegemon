@@ -34,21 +34,22 @@ type Permit struct {
 	Dir   string          `json:"dir"`           // the project's folder then: next time it may be another copy
 	At    int64           `json:"at"`            // unix ms
 	State string          `json:"state"`
-	Why   string          `json:"why,omitempty"` // the review's reason, if it gives one
+	Why   string          `json:"why,omitempty"`  // the review's reason, if it gives one
+	Gate  bool            `json:"gate,omitempty"` // Hegemon's soft check judged it (gate.go)
 
 	Review *deniedReview `json:"review,omitempty"` // Codex: what its reviewer has to be told after a yes
 }
 
 // reviewer is whose check left the step to the user.
 func (p Permit) reviewer() string {
-	if p.Agent == agentName(engineOpenCode) { // it has none of its own: ours stands in (gate.go)
+	if p.Gate || p.Agent == agentName(engineOpenCode) { // ours judged it (gate.go)
 		return "Hegemon's automatic check"
 	}
 	return p.Agent + "'s own automatic review"
 }
 
 func (p Permit) reviewerRu() string {
-	if p.Agent == agentName(engineOpenCode) {
+	if p.Gate || p.Agent == agentName(engineOpenCode) {
 		return "автоматическая проверка Hegemon"
 	}
 	return "автоматическая проверка самого " + p.Agent
@@ -455,7 +456,7 @@ func (t *Todo) decidePermits(word string) {
 
 // left says whose decision it was, so that the agent doesn't tell the user something else.
 func (p Permit) left() string {
-	if p.Agent == agentName(engineOpenCode) {
+	if p.Gate || p.Agent == agentName(engineOpenCode) {
 		return "Hegemon's automatic check didn't let it through and leaves it to the user (" + strings.TrimSuffix(cmp.Or(p.Why, "no reason given"), ".") + "). Nobody has said no."
 	}
 	s := "It was the automatic review of " + p.Agent + " that didn't let it through and left it to the user: not Hegemon, and nobody has said no."

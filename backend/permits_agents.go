@@ -127,6 +127,27 @@ func (c *Chat) permitHook(r localRequest) (string, error) {
 	return "", nil
 }
 
+// askInChat: Claude asks in a chat; Hegemon's soft check judges it before bothering the user. No lock held.
+func (c *Chat) askInChat(p *claudeProc, ask *Item) {
+	allow, judged, why := c.softGate(c.gateActionFor(ask.Tool, ask.Input))
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.proc != p {
+		return
+	}
+	if allow {
+		c.replyAsk(ask, true, nil, "")
+		return
+	}
+	if judged && why != "" && ask.Text == "" {
+		ask.Text = why
+	}
+	c.asks[ask.RequestID] = ask.ID
+	c.put(ask)
+	c.setStatus("waiting", "Waiting for you")
+	notifyWaiting(c, ask)
+}
+
 // askInTask: Claude asks and waits. No lock held.
 func (c *Chat) askInTask(p *claudeProc, ask *Item) {
 	c.mu.Lock()
@@ -135,7 +156,29 @@ func (c *Chat) askInTask(p *claudeProc, ask *Item) {
 	c.mu.Unlock()
 	how := ""
 	if of != nil {
-		how = of.askPermit(task, step, true)
+		how = of.askPermit(task, step, false)
+	}
+	if how == "" {
+		allow, judged, why := c.softGate(c.gateActionFor(ask.Tool, ask.Input))
+		if allow {
+			c.mu.Lock()
+			defer c.mu.Unlock()
+			if c.proc != p {
+				return
+			}
+			input := map[string]any{}
+			json.Unmarshal(ask.Input, &input)
+			p.write(map[string]any{"type": "control_response", "response": map[string]any{
+				"subtype": "success", "request_id": ask.RequestID, "response": map[string]any{"behavior": "allow", "updatedInput": input}}})
+			return
+		}
+		if judged {
+			step.Gate = true
+			step.Why = clip(oneLine(why), 600)
+		}
+		if of != nil {
+			how = of.askPermit(task, step, true)
+		}
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -168,6 +211,8 @@ func (c *Chat) askInTask(p *claudeProc, ask *Item) {
 func (c *Chat) cxPermit(p Permit, ask *Item, status string) {
 	c.mu.Lock()
 	of, task := getChat(c.meta.Of), c.meta.Task
+	key := p.Tool + string(p.Input)
+	autoDone := c.cx.autoApproved[key]
 	c.mu.Unlock()
 	if of == nil {
 		return
@@ -176,7 +221,28 @@ func (c *Chat) cxPermit(p Permit, ask *Item, status string) {
 		of.permitRan(task, p)
 		return
 	}
-	how, again := of.askPermit(task, p, status == "denied"), false
+	how := of.askPermit(task, p, false)
+	if how == "" && status == "denied" && p.Review != nil && p.Review.Event != nil && !autoDone {
+		allow, judged, why := c.softGate(c.gateActionFor(p.Tool, p.Input))
+		if allow {
+			c.mu.Lock()
+			if c.cx.autoApproved == nil {
+				c.cx.autoApproved = map[string]bool{}
+			}
+			c.cx.autoApproved[key] = true
+			c.cxAutoApprove(ask, *p.Review)
+			c.mu.Unlock()
+			return
+		}
+		if judged {
+			p.Gate = true
+			p.Why = clip(oneLine(why), 600)
+		}
+	}
+	if how == "" && status == "denied" {
+		how = of.askPermit(task, p, true)
+	}
+	again := false
 	if how == permitAllowed && status == "denied" { // the reviewer has things no word of theirs opens
 		again = true
 		of.permitRan(task, p)

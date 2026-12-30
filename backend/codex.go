@@ -406,8 +406,9 @@ type cxChat struct {
 	signed bool                // the turn failed for want of a login
 	// How the thread was opened: a task's may next need another folder, or to write there (openPlace).
 	readOnly bool
-	copy     int
-	stopping bool // Stop was pressed: else a turn "interrupted" is the reviewer's doing
+	copy         int
+	stopping     bool            // Stop was pressed: else a turn "interrupted" is the reviewer's doing
+	autoApproved map[string]bool // steps Hegemon's soft gate already approved in this turn, to avoid retrying twice
 }
 
 // cxPrompt is what Codex is told beside what every engine is.
@@ -606,6 +607,7 @@ func (c *Chat) cxSend(itemID string, in messageIn, paths []string) (int, any) {
 		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: err.Error(), State: "error"})
 		return 500, errBody(err.Error())
 	}
+	c.cx.autoApproved = nil
 	var refs []FileRef
 	for i, f := range in.Files {
 		refs = append(refs, FileRef{Name: filepath.Base(paths[i]), Size: f.Size})

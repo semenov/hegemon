@@ -116,8 +116,56 @@ func (c *Chat) cxReviewed(params json.RawMessage) {
 		d.Event = cxDenial(params)
 	}
 	it.State, it.Answer, it.RequestID, it.Review = "pending", "", reviewPrefix+r.ID, &d
+	key := it.Tool + string(it.Input)
+	if r.Review.Status == "denied" && d.Event != nil && softGateJudge != nil && !c.cx.autoApproved[key] {
+		go c.cxReviewGate(c.cx.srv, it, d, key)
+		return
+	}
 	c.put(it)
 	notifyWaiting(c, it)
+}
+
+// cxReviewGate runs Hegemon's soft check on a step Codex's own reviewer denied in a chat. No lock held.
+func (c *Chat) cxReviewGate(s *cxServer, it *Item, d deniedReview, key string) {
+	allow, judged, why := c.softGate(c.gateActionFor(it.Tool, it.Input))
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.cx.srv != s || c.meta.Session != d.Session {
+		return
+	}
+	if allow {
+		if c.cx.autoApproved == nil {
+			c.cx.autoApproved = map[string]bool{}
+		}
+		c.cx.autoApproved[key] = true
+		c.cxAutoApprove(it, d)
+		return
+	}
+	if judged && why != "" && it.Text == it.Answer {
+		it.Text += ": " + why
+	}
+	c.put(it)
+	notifyWaiting(c, it)
+}
+
+// cxAutoApprove tells Codex that Hegemon's soft check allowed a guardian-denied step and asks it to retry once. Caller holds c.mu.
+func (c *Chat) cxAutoApprove(it *Item, d deniedReview) {
+	if c.cx.srv == nil || c.meta.Session != d.Session {
+		return
+	}
+	if d.Event != nil {
+		if err := c.cx.srv.call("thread/approveGuardianDeniedAction", map[string]any{"threadId": d.Thread, "event": d.Event}, nil); err != nil {
+			log.Printf("chat %s: codex: approving what was turned down: %v", c.meta.ID[:8], err)
+		}
+	}
+	var in struct {
+		Command string `json:"command"`
+		Detail  string `json:"detail"`
+	}
+	json.Unmarshal(it.Input, &in)
+	what := strings.TrimSpace(it.Tool + ": " + in.Command + in.Detail)
+	note := "<hegemon-note>\nThis message is from the app. Hegemon's automatic check has allowed the step your automatic review turned down. Do exactly that now, asking for approval as before, then go on with the work:\n" + what + "\n</hegemon-note>"
+	c.cxTell(note)
 }
 
 // cxDenial is the refusal in the shape thread/approveGuardianDeniedAction takes: Codex's own event, which has the

@@ -911,6 +911,10 @@ func (c *Chat) onControlRequest(reqID string, raw json.RawMessage) {
 		c.put(ask)
 		return
 	}
+	if ask.Tool != "ExitPlanMode" && ask.Tool != "AskUserQuestion" && softGateJudge != nil {
+		go c.askInChat(c.proc, ask)
+		return
+	}
 	c.asks[reqID] = id
 	c.put(ask)
 	c.setStatus("waiting", "Waiting for you")

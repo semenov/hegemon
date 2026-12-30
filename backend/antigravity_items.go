@@ -503,9 +503,9 @@ func (c *Chat) agPermit(it *Item, u *agUpdate) Permit {
 	return Permit{Agent: "Antigravity", Tool: it.Tool, Input: it.Input, Cwd: u.arg("Cwd", "WorkingDirectory"), Dir: c.projectDir()}
 }
 
-// agReviewOver: the automatic review hands a step over when it leaves it to the user, and when it couldn't run,
-// Google's servers being full; which one it was is only in Antigravity's log, written as it asks. In a task the
-// first is the user's to allow, later (permits.go), the second only means to ask again soon (seen Dec 24: a plain commit was left out for it).
+// agReviewOver: Antigravity's automatic review hands a step over when it leaves it to the user, or when it couldn't run
+// (Google's servers being full). Hegemon's soft check (gate.go) judges it first: routine development work goes ahead via
+// allow_once on the standard acp protocol, and only what the soft check also refuses (or can't judge) goes to the user.
 func (c *Chat) agReviewOver(p *agProc, a agAsk, ask *Item) {
 	c.mu.Lock()
 	of, task := getChat(c.meta.Of), c.meta.Task
@@ -514,8 +514,33 @@ func (c *Chat) agReviewOver(p *agProc, a agAsk, ask *Item) {
 	if of != nil {
 		how = of.askPermit(task, a.step, false)
 	}
+	judged := false
+	if how == "" {
+		allow, ok, why := c.softGate(c.gateActionFor(ask.Tool, ask.Input))
+		if allow {
+			c.mu.Lock()
+			defer c.mu.Unlock()
+			if c.ag.p != p {
+				return
+			}
+			if c.ag.turn == 0 || c.ag.stopping {
+				c.agReply(a, a.cancelled())
+				return
+			}
+			c.agReply(a, a.said(true))
+			return
+		}
+		if ok {
+			judged = true
+			a.step.Gate = true
+			a.step.Why = clip(oneLine(why), 600)
+			if why != "" {
+				ask.Text = why
+			}
+		}
+	}
 	failed := false
-	for i := 0; i < 10 && how != permitAllowed; i++ {
+	for i := 0; i < 10 && how != permitAllowed && !judged; i++ {
 		if failed = p.gateFailed(); failed {
 			break
 		}
@@ -551,10 +576,17 @@ func (c *Chat) agReviewOver(p *agProc, a agAsk, ask *Item) {
 		return
 	}
 	if how != "" {
-		if ask.State, ask.Text = "denied", agToAllow; how == permitDenied {
-			ask.Text = agNo
+		if a.step.Gate {
+			permitCard(ask, how)
+			if how != permitDenied {
+				c.ag.forUser = true
+			}
 		} else {
-			c.ag.forUser = true
+			if ask.State, ask.Text = "denied", agToAllow; how == permitDenied {
+				ask.Text = agNo
+			} else {
+				c.ag.forUser = true
+			}
 		}
 		c.put(ask)
 		c.ag.refused = "<hegemon-note>\nThis message is from the app. " + permitTold(a.step, how, a.what) + "\n</hegemon-note>"

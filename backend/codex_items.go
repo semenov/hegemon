@@ -911,6 +911,39 @@ func (c *Chat) cxAsked(l cxLine, p *cxParams) {
 	ask.RequestID, ask.ID = req, c.newID("ask")
 	c.asks[req] = ask.ID
 	c.cx.asks[req] = cxAsk{id: l.ID, method: l.Method, params: l.Params, questions: r.Questions}
+	if l.Method != "item/tool/requestUserInput" && softGateJudge != nil {
+		go c.cxGateAsked(c.cx.srv, req, ask)
+		return
+	}
+	c.cxShowAsked(req, ask)
+}
+
+// cxGateAsked runs Hegemon's soft check on a Codex approval request before putting a card before the user. No lock held.
+func (c *Chat) cxGateAsked(s *cxServer, req string, ask *Item) {
+	allow, judged, why := c.softGate(c.gateActionFor(ask.Tool, ask.Input))
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.cx.srv != s {
+		return
+	}
+	if _, ok := c.cx.asks[req]; !ok {
+		return
+	}
+	if allow {
+		if err := c.cxAnswer(req, true, nil, ""); err != nil {
+			log.Printf("chat %s: codex: %v", c.meta.ID[:8], err)
+		}
+		delete(c.asks, req)
+		return
+	}
+	if judged && why != "" && ask.Text == "" {
+		ask.Text = why
+	}
+	c.cxShowAsked(req, ask)
+}
+
+// cxShowAsked finishes an approval request that wasn't auto-allowed. Caller holds c.mu.
+func (c *Chat) cxShowAsked(req string, ask *Item) {
 	if c.isRoom() { // what doesn't go to the reviewer: nobody is there
 		ask.State, ask.Answer = "denied", "Nobody is here to answer"
 		if err := c.cxAnswer(req, false, nil, autoDenied); err != nil {
