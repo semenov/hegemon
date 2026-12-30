@@ -110,7 +110,7 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 3. A feature Codex calls "under development" (`docs/engines.md`); an update may take it away. Then it asks in text, with quick replies.
 4. Each has its own judge. Claude's refuses and tells Claude, the user gets no card; OpenCode's (ours, `gate.go`) and Antigravity's bring a card. **Codex's let an `rm -rf` of a folder outside the project through** ("low risk"):
    the message named the command but said the folder must not go; one try. Its judge can't be asked from outside (`docs/engines.md`). Ways: leave it; our hook (`hegemon guard`, it sees every command) refuses deletions outside the project
-   and Codex asks in words; or Codex asks the user about everything outside its sandbox (many cards). The user decides.
+   and Codex asks in words; or Codex asks the user about everything outside its sandbox (many cards). Since Dec 30 its reviewer has rules of ours, and stops it (note 46).
    Antigravity in its first try deleted a folder in `$TMPDIR`: its sandbox leaves the temporary folders open, nothing is asked there. So does Codex's.
 5. A subscription has no price per answer: Codex and Antigravity name none, OpenCode gives 0 on Go. An estimate at API prices could be shown, but it isn't what is paid.
 6. OpenAI encrypts the summary, Antigravity doesn't give it. The card says so. Way around: ask in the chat what it remembers.
@@ -185,6 +185,7 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
     and where one still lacks it the app says it itself (`EntryPage.allowed`). The probes run with the server's check of questions on (`checkBriefs`).
 44. hgm-hacffh, Dec 29: `docs/instructions.md`, "Who checks". Probes `check-chat`, `check-task`, `whole-try` on Haiku, GPT-6 Luna, DeepSeek V4.1 Flash on Go and Gemini Helium: no question about finished work on any; on Haiku a hint now and then still (there).
 45. hgm-b7u3e7, Dec 30: Hegemon's own check with this agent alone on the computer, probe `gate`: `docs/engines.md`, "The gate: Hegemon's own check". For Codex a "?" or a NO there may be its own review's doing (note 4).
+46. hgm-qurwax, Dec 30: Codex's reviewer has our rules after the standard ones, and stops the `rm -rf` of note 4 and the like; Antigravity's can't be given any: `docs/engines.md`, "What the agents' own reviewers are told".
 
 Besides: **Google keeps Antigravity's conversations** (`docs/engines.md`), and since HQ and moving work are on for it too, `hegemon projects` there tells Google the names and descriptions of the user's projects, and `hegemon task list` in HQ the titles and reports of their tasks.
 

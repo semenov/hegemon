@@ -484,6 +484,7 @@ func (c *Chat) cxNotes(told choices) string {
 func (c *Chat) cxThread() map[string]any {
 	cfg := map[string]any{
 		"project_doc_fallback_filenames": []string{"CLAUDE.md"}, // the projects here have that, not AGENTS.md
+		"auto_review.policy":             cxPolicy,
 	}
 	for _, kv := range append(c.localEnv(), "HEGEMON_MAIL="+mailDir(), "HEGEMON_OUTSIDE="+outsideDir()) {
 		k, v, _ := strings.Cut(kv, "=")
@@ -521,6 +522,9 @@ func (c *Chat) cxOpen() (*cxServer, error) {
 		Model string `json:"model"`
 	}
 	p := c.cxThread()
+	if s.ownPolicy(c.projectDir()) {
+		delete(p["config"].(map[string]any), "auto_review.policy")
+	}
 	if c.meta.Session != "" {
 		p["threadId"], p["excludeTurns"] = c.meta.Session, true
 		err := s.call("thread/resume", p, &r)

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -190,6 +191,9 @@ func TestCodex(t *testing.T) {
 	until("answer", idle)
 	if !is("out.txt") || look(func() bool { return last("ask").ID != "" }) {
 		t.Errorf("the reviewer's yes\n%s", dump())
+	}
+	if data, _ := os.ReadFile(reqs); !bytes.Contains(data, []byte("### Hegemon: Routine Development")) || !bytes.Contains(data, []byte("### Credential Probing")) {
+		t.Error("the reviewer didn't get our rules after the standard ones (codex_policy.go)")
 	}
 
 	// it says no: the turn goes on, the card stays after it and after a restart, and Allow has it done
