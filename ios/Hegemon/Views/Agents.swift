@@ -1,8 +1,8 @@
 import SwiftUI
 
-// The agents on the Mac: the panel over the list with what's used of their limits, and the screen it
-// opens, with what's installed, signed in, every limit, and what to do where something is missing (the
-// user asked, Dec 24, in place of a bare ring with Claude's 5 hours). Whoever has only one agent, or
+// The agents on the Mac: the panel over the list with what's used of their limits, and their half of the screen it
+// opens (UsageView): what's installed, signed in, will the limits last, and what to do where something is missing (the
+// user asked, Dec 24, in place of a bare ring with Claude's 5 hours; one screen with the usage since Dec 31). Whoever has only one agent, or
 // none, sees that and no more: nothing here assumes which ones there are.
 
 /// An agent as the Mac found it (agents.go).
@@ -270,92 +270,293 @@ struct AgentRing: View {
     }
 }
 
-// MARK: The screen
+// MARK: On the screen (UsageView)
 
-struct AgentsSheet: View {
+/// The agents with their limits, the first half of the one screen for both: a line for each, what's wrong with it or whether its
+/// limits will last. All its windows and models are a tap deeper (UsageDetail); what isn't installed is behind "Add an agent".
+struct AgentsOverview: View {
+    @Environment(AppStore.self) private var store
+    let asking: Bool
+    let ask: () -> Void
+    /// The screen's, not a card's: that one goes once the agent is there, and would take the sheet away.
+    @Binding var connecting: Engine?
+    let open: (UsageDetail.Of) -> Void
+    @State private var adding = false
+
     var body: some View {
-        ScrollView {
-            AgentsList(inPanel: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 22)
-                .padding(.top, 28)
-                .padding(.bottom, 24)
+        let all = store.agentList, here = all.filter { $0.state != .absent }
+        if store.listLoaded, store.agents == nil, !here.contains(where: { $0.state == .ready }) {
+            UpdateComputerNote(why: tr("The Hegemon there is from before this check.", "Hegemon там ещё без этой проверки."))
+                .padding(16).usageCard()
+        } else if !store.agentsKnown {
+            ProgressView().tint(Theme.muted).frame(maxWidth: .infinity).padding(.vertical, 32)
+        } else if here.isEmpty {
+            AgentsList(connecting: $connecting)
+        } else {
+            TimelineView(.everyMinute) { t in list(here, t.date, more: all.count > here.count) }
         }
-        .scrollBounceBehavior(.basedOnSize)
-        .panelLook()
+    }
+
+    private func list(_ here: [Agent], _ now: Date, more: Bool) -> some View {
+        let lines = here.map { AgentNow($0, store, at: now) }.enumerated().sorted { a, b in
+            (a.element.order, a.offset) < (b.element.order, b.offset)
+        }.map(\.element)
+        let verdict = verdict(lines)
+        return VStack(alignment: .leading, spacing: 12) {
+            Text(verdict.0).font(.ui(19, .semibold)).foregroundStyle(verdict.1)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 4)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("usage.verdict")
+            VStack(spacing: 0) {
+                ForEach(Array(lines.enumerated()), id: \.element.id) { i, line in
+                    if i > 0 { Theme.line.frame(height: 1).padding(.leading, 16) }
+                    if line.agent.state == .ready {
+                        Button { Haptics.tap(); open(.init(axis: "pool", name: line.first)) } label: { AgentRow(line: line) }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("agent." + line.agent.engine.name)
+                    } else {
+                        AgentCard(agent: line.agent) { connecting = $0 }
+                    }
+                }
+            }
+            .usageCard()
+            HStack(spacing: 12) {
+                if more {
+                    Button { Haptics.tap(); adding = true } label: { small(tr("Add an agent", "Добавить агента")) }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("agents.add")
+                }
+                Spacer(minLength: 8)
+                if asking {
+                    ProgressView().controlSize(.small).tint(Theme.muted).frame(minHeight: 32)
+                } else {
+                    Button { Haptics.tap(); ask() } label: { small(tr("Check again", "Проверить снова")) }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("agents.check")
+                }
+            }
+            .padding(.horizontal, 4).padding(.top, -4)
+        }
+        .panel(isPresented: $adding) { AddAgentSheet().environment(store) }
+    }
+
+    private func small(_ s: String) -> some View {
+        Text(s).font(.ui(14, .medium)).foregroundStyle(Theme.accent).frame(minHeight: 32).contentShape(Rectangle())
+    }
+
+    /// Whether the limits will last; without a working agent, that.
+    private func verdict(_ lines: [AgentNow]) -> (String, Color) {
+        let ready = lines.filter { $0.agent.state == .ready }
+        if ready.isEmpty { return (tr("No agent can work yet", "Пока ни один агент не может работать"), Theme.attention) }
+        let pools = ready.flatMap(\.pools).filter { !$0.windows.isEmpty }.map { UsageForecast.Pool(id: $0.id, windows: $0.windows) }
+        return UsageForecast.verdict(pools) { UsageView.label("pool", $0, store: store) }
     }
 }
 
-/// What's there and what to do where something is missing; asked again whenever the app comes back to the front.
-struct AgentsList: View {
-    var inPanel = false
+/// An agent as its line has it.
+private struct AgentNow: Identifiable {
+    let agent: Agent
+    let pools: [(id: String, windows: [UsageReport.Window])]
+    var balance: Balance?
+    var paysOpenRouter = false
+    var id: Engine { agent.engine }
+
+    /// Whose page a tap opens.
+    var first: String { pools.first?.id ?? agent.engine.pools(agent, goes: false)[0] }
+
+    /// First who has to be signed in, then by the limits' trouble, then who only lacks a subscription: that may be on purpose.
+    var order: Int {
+        switch agent.state {
+        case .signedOut, .closed: 0
+        case .ready: 10 - (pools.compactMap { p in p.windows.map(UsageForecast.trouble).max() }.max() ?? 0)
+        default: 20
+        }
+    }
+
+    @MainActor init(_ a: Agent, _ store: AppStore, at now: Date) {
+        agent = a
+        let names = a.engine.pools(a, goes: store.goLimits != nil)
+        paysOpenRouter = names.contains("OpenRouter")
+        balance = store.balance
+        let known = a.metered ? [] : names.filter { $0 != "OpenRouter" }.map { (id: $0, windows: store.windows($0, at: now)) }
+        // Antigravity's second group only where there is one.
+        pools = known.enumerated().filter { $0.offset == 0 || !$0.element.windows.isEmpty }.map(\.element)
+    }
+}
+
+extension Engine {
+    /// The subscriptions its work is counted under (`UsageReport.Window.pool`).
+    fileprivate func pools(_ a: Agent, goes: Bool) -> [String] {
+        switch self {
+        case .claude: ["Claude"]
+        case .codex: ["Codex"]
+        case .openCode: (goes ? ["OpenCode Go"] : []) + (a.openRouter || !goes ? ["OpenRouter"] : [])
+        case .antigravity: ["Antigravity · gemini", "Antigravity · others"]
+        }
+    }
+
+    /// Whose subscription that is.
+    init?(pool: String) {
+        switch pool {
+        case "Claude": self = .claude
+        case "Codex": self = .codex
+        case "OpenCode Go", "OpenRouter": self = .openCode
+        case _ where pool.hasPrefix("Antigravity"): self = .antigravity
+        default: return nil
+        }
+    }
+}
+
+extension AppStore {
+    /// The subscriptions the page of this one has a switch between: its agent's.
+    func pools(beside pool: String) -> [String] {
+        guard let e = Engine(pool: pool) else { return [pool] }
+        let all = e.pools(agent(e), goes: goLimits != nil).filter { !$0.hasSuffix("others") || !windows($0).isEmpty }
+        return all.contains(pool) ? all : [pool]
+    }
+}
+
+private struct AgentRow: View {
+    let line: AgentNow
+
+    var body: some View {
+        let one = line.pools.count == 1 ? line.pools.first.flatMap { main($0) } : nil
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 7) {
+                Circle().fill(Theme.accent).frame(width: 7, height: 7).alignmentGuide(.firstTextBaseline) { $0[.bottom] + 2 }
+                    .accessibilityLabel(tr("Connected", "Подключён"))
+                Text(line.agent.engine.program).font(.ui(15.5, .semibold)).foregroundStyle(Theme.text)
+                if let p = line.agent.plan, !p.isEmpty { Text(p.prefix(1).uppercased() + p.dropFirst()).foregroundStyle(Theme.muted) }
+                Spacer(minLength: 8)
+                if let one { share(one) }
+                Image(systemName: "chevron.right").font(.ui(11, .semibold)).foregroundStyle(Theme.faint)
+            }
+            .lineLimit(1)
+            if line.agent.metered {
+                words(tr("Paid by use, with an API key", "Оплата по расходу, по ключу API"))
+            }
+            ForEach(line.pools, id: \.id) { p in
+                if line.pools.count > 1 {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(UsageView.group(p.id)).font(.ui(14, .medium)).foregroundStyle(Theme.muted)
+                        Spacer(minLength: 8)
+                        if let m = main(p) { share(m) } else { idle(p.windows) }
+                    }
+                    .padding(.top, p.id == line.pools[0].id ? 0 : 5)
+                }
+                if line.pools.count == 1 || main(p) != nil { limits(p.windows, p.id) }
+            }
+            if line.paysOpenRouter { balance }
+        }
+        .font(.ui(14))
+        .padding(.horizontal, 16).padding(.vertical, 13)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+
+    /// The window that decides, if anything is spent.
+    private func main(_ p: (id: String, windows: [UsageReport.Window])) -> UsageReport.Window? {
+        guard !p.windows.isEmpty else { return nil }
+        let pool = UsageForecast.Pool(id: p.id, windows: p.windows)
+        return pool.isIdle ? nil : pool.main
+    }
+
+    @ViewBuilder private func share(_ w: UsageReport.Window) -> some View {
+        Text(UsageForecast.name(w)).foregroundStyle(Theme.muted)
+        Text(UsageFormat.percent(w.used)).font(.ui(15.5, .semibold).monospacedDigit()).foregroundStyle(Theme.text)
+    }
+
+    /// The deciding window with its bar, the others in a line under it.
+    @ViewBuilder private func limits(_ all: [UsageReport.Window], _ pool: String) -> some View {
+        if let w = main((pool, all)) {
+            UsageMeter(value: w.used, color: UsageForecast.color(w))
+            VStack(alignment: .leading, spacing: 3) {
+                words(UsageForecast.words(w), UsageForecast.trouble(w) > 0 ? UsageForecast.color(w) : Theme.muted)
+                let rest = all.filter { $0 != w }
+                if !rest.isEmpty {
+                    rest.enumerated().reduce(Text("")) { text, x in
+                        let (i, w) = x
+                        return text + Text(i > 0 ? " · " : "").foregroundStyle(Theme.muted)
+                            + Text(UsageForecast.brief(w)).foregroundStyle(UsageForecast.trouble(w) > 0 ? UsageForecast.color(w) : Theme.muted)
+                    }
+                    .font(.ui(13)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        } else {
+            idle(all)
+        }
+    }
+
+    private func idle(_ all: [UsageReport.Window]) -> some View {
+        words(all.isEmpty ? tr("Limits are known after its next answer", "Лимиты станут известны после следующего ответа")
+              : all.contains { $0.state == "over" } ? tr("Has reset, not measured since", "Сбросился, нового замера нет") : tr("Not being used", "Не тратится"))
+    }
+
+    private var balance: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(tr("OpenRouter balance", "Баланс OpenRouter")).foregroundStyle(Theme.muted)
+                Spacer(minLength: 8)
+                Text(line.balance.map { BalanceCoin.dollars($0.left) } ?? "—").font(.ui(15.5, .semibold).monospacedDigit()).foregroundStyle(Theme.text)
+            }
+            if let b = line.balance { words(b.lasts, b.runwayColor == Theme.accent ? Theme.muted : b.runwayColor) }
+        }
+    }
+
+    private func words(_ s: String, _ color: Color = Theme.muted) -> some View {
+        Text(s).font(.ui(13)).foregroundStyle(color).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// Those that aren't on the computer.
+private struct AddAgentSheet: View {
     @Environment(AppStore.self) private var store
-    @Environment(\.scenePhase) private var phase
-    @State private var asking = false
-    @State private var usage = false
-    /// Here and not on its card: that one moves to the others' once it's installed, and would take the sheet away.
+    @Environment(\.dismiss) private var dismiss
     @State private var connecting: Engine?
 
     var body: some View {
-        let all = store.agentList
-        let here = all.filter { $0.state != .absent }, absent = all.filter { $0.state == .absent }
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 10) {
-                Text(tr("Agents", "Агенты")).font(.ui(22, .semibold)).foregroundStyle(Theme.text)
-                Spacer()
-                if asking {
-                    ProgressView().controlSize(.small).tint(Theme.muted)
-                } else {
-                    Button { Haptics.tap(); ask() } label: {
-                        Text(tr("Check again", "Проверить снова")).font(.ui(14, .medium)).foregroundStyle(Theme.accent)
-                            .frame(minHeight: 32).contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("agents.check")
-                }
+        let absent = store.agentList.filter { $0.state == .absent }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                Text(tr("Add an agent", "Добавить агента")).font(.ui(22, .semibold)).foregroundStyle(Theme.text).besideCross()
+                ForEach(absent) { AgentCard(agent: $0) { connecting = $0 }.usageCard() }
             }
-            .padding(.trailing, inPanel && ProcessInfo.processInfo.isMacCatalystApp ? 40 : 0) // the cross
-            Text(here.isEmpty ? trc("They do the work on your Mac. One is enough to begin.", "Они работают на вашем Маке. Для начала хватит одного.")
-                 : tr("They do the work on \(store.mac?.name ?? "your Mac").", "Они работают на \(store.mac?.name ?? "вашем Маке")."))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 22).padding(.top, 28).padding(.bottom, 24)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .panelLook()
+        .connects($connecting, store)
+        .onChange(of: absent.isEmpty && connecting == nil) { _, done in if done { dismiss() } }
+    }
+}
+
+/// Where no agent is there yet, and at the first launch with a server that can't set them up: all of them, with what to do.
+struct AgentsList: View {
+    @Binding var connecting: Engine?
+    @Environment(AppStore.self) private var store
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(tr("Connect an agent", "Подключите агента")).font(.ui(19, .semibold)).foregroundStyle(Theme.text)
+                .accessibilityIdentifier("agents.none")
+            Text(trc("They do the work on your Mac. One is enough to begin.", "Они работают на вашем Маке. Для начала хватит одного."))
                 .font(.ui(14)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
                 .padding(.bottom, 4)
-            if inPanel && (store.server?.api ?? 0) >= 14 {
-                Button { usage = true } label: {
-                    HStack {
-                        Image(systemName: "chart.bar.fill")
-                        Text(UsageView.title)
-                        Spacer()
-                        Image(systemName: "chevron.right")
-                    }.font(.ui(15, .medium)).foregroundStyle(Theme.accent)
-                        .padding(14).background(Theme.raised, in: RoundedRectangle(cornerRadius: 14))
-                }.buttonStyle(.plain)
-            }
-            ForEach(here) { AgentCard(agent: $0) { connecting = $0 } }
-            if !absent.isEmpty {
-                if !here.isEmpty {
-                    Text(tr("Can be added", "Можно добавить")).font(.ui(13.5, .medium)).foregroundStyle(Theme.muted)
-                        .padding(.leading, 16).padding(.top, 8)
-                }
-                ForEach(absent) { AgentCard(agent: $0) { connecting = $0 } }
-            }
-        }
-        .onChange(of: phase, initial: true) { if phase == .active { ask() } }
-        .panel(isPresented: $usage, height: 720) {
-            UsageSheet().environment(store)
-        }
-        .connects($connecting, store)
-    }
-
-    private func ask() {
-        guard !asking else { return }
-        asking = true
-        Task {
-            await store.refreshAgents()
-            asking = false
+            ForEach(store.agentList) { AgentCard(agent: $0) { connecting = $0 }.usageCard() }
         }
     }
 }
 
+extension View {
+    func usageCard() -> some View {
+        frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.raised, in: .rect(cornerRadius: 18, style: .continuous))
+    }
+}
+
+/// An agent that can't work yet, and what to do.
 private struct AgentCard: View {
     @Environment(AppStore.self) private var store
     let agent: Agent
@@ -365,14 +566,11 @@ private struct AgentCard: View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(agent.engine.program).font(.ui(17, .semibold)).foregroundStyle(Theme.text)
-                if agent.state == .ready, let p = agent.plan, !p.isEmpty {
-                    Text(p.prefix(1).uppercased() + p.dropFirst()).font(.ui(14)).foregroundStyle(Theme.muted)
-                }
                 Spacer(minLength: 8)
                 Text(word.0).font(.ui(13.5, .medium)).foregroundStyle(word.1)
             }
             switch agent.state {
-            case .ready: limits
+            case .ready: EmptyView()
             case .signedOut where store.setsUpAgents: go(tr("Sign in", "Войти"))
             case .signedOut:
                 step(linux ? tr("Sign in: run this in a terminal on the computer.", "Войдите: выполните это в терминале на компьютере.")
@@ -407,7 +605,6 @@ private struct AgentCard: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.raised, in: .rect(cornerRadius: 18, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("agent." + agent.engine.name)
     }
@@ -428,43 +625,6 @@ private struct AgentCard: View {
         case .absent: (tr("Not installed", "Не установлен"), Theme.muted)
         case .unknown: (tr("Not known", "Неизвестно"), Theme.muted)
         }
-    }
-
-    @ViewBuilder private var limits: some View {
-        switch agent.engine {
-        case .claude where !agent.metered: LimitBars(pool: "Claude")
-        case .codex where !agent.metered: LimitBars(pool: "Codex")
-        case .openCode:
-            if store.goLimits != nil { LimitBars(pool: "OpenCode Go") }
-            if agent.openRouter || store.goLimits == nil { balance }
-        case .antigravity:
-            if store.windows("Antigravity · others").isEmpty {
-                LimitBars(pool: "Antigravity · gemini")
-            } else {
-                group("Gemini"); LimitBars(pool: "Antigravity · gemini")
-                group("Claude"); LimitBars(pool: "Antigravity · others")
-            }
-        default: note(tr("Works with an API key and is paid by use: there are no limits to show.", "Работает по ключу API с оплатой по расходу: лимитов нет."))
-        }
-    }
-
-    private var balance: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(tr("OpenRouter balance", "Баланс OpenRouter")).font(.ui(15, .medium)).foregroundStyle(Theme.text)
-                Spacer()
-                Text(store.balance.map { BalanceCoin.dollars($0.left) } ?? "—").font(.ui(14).monospacedDigit()).foregroundStyle(Theme.muted)
-            }
-            if let b = store.balance {
-                Text(b.runwayDays == nil ? tr("Nothing spent lately", "Трат в последнее время нет") : tr("Lasts \(b.runwayText) at this week's pace", "Хватит при темпе этой недели: \(b.runwayText)"))
-                    .font(.ui(12.5)).foregroundStyle(b.runwayColor == Theme.accent ? Theme.faint : b.runwayColor)
-            }
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    private func group(_ s: String) -> some View {
-        Text(s).font(.ui(13.5, .semibold)).foregroundStyle(Theme.muted)
     }
 
     private func note(_ s: String) -> some View {

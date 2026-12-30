@@ -1,8 +1,8 @@
 import XCTest
 
-/// The agents' panel over the list and the screen it opens, from the list and from the settings. TOWER_SHOTS=<dir>
+/// The agents' panel over the list and the one screen of the agents and the usage, from the rings, from "Usage" and from the settings. TOWER_SHOTS=<dir>
 /// saves screenshots there, TOWER_RU=1 in Russian. TOWER_PANEL=<what VoiceOver hears of the panel has this in it, "Claude: 14% used">.
-/// TOWER_AGENTS="Claude=Connected|Codex=Not installed": the words on their cards. A scratch server with TOWER_AGENTS=staged
+/// TOWER_AGENTS="Claude=Connected|Codex=Not installed": the words on their lines (Connected, a state, a plan). TOWER_NONE=1: no agent is there. TOWER_PAGE=OpenCode: its page too. A scratch server with TOWER_AGENTS=staged
 /// takes them from state/agents.json (docs/testing.md).
 final class AgentsPanel: XCTestCase {
     func testAgents() throws {
@@ -26,20 +26,39 @@ final class AgentsPanel: XCTestCase {
         shot("1-list")
         if let want = env["TOWER_PANEL"] { XCTAssertTrue(panel.label.contains(want), panel.label) }
         panel.tap()
-        let check = app.buttons["agents.check"]
+        let check = env["TOWER_NONE"] == nil ? app.buttons["agents.check"] : app.staticTexts["agents.none"]
         XCTAssertTrue(check.waitForExistence(timeout: 60), "it never ends asking")
-        shot("2-sheet")
+        shot("2-screen")
+        if let page = env["TOWER_PAGE"] { // an agent's page: TOWER_PAGE=OpenCode
+            app.buttons["agent." + page].tap()
+            XCTAssertTrue(app.descendants(matching: .any)["usage.detail"].waitForExistence(timeout: 8))
+            sleep(2)
+            shot("2-page")
+            for _ in 0..<3 where !check.isHittable { app.swipeDown(velocity: .fast); sleep(1) }
+        }
         for pair in (env["TOWER_AGENTS"] ?? "").split(separator: "|") {
             let p = pair.split(separator: "=").map(String.init)
             let card = app.descendants(matching: .any)["agent." + p[0]].firstMatch
             XCTAssertTrue(card.exists, p[0])
-            XCTAssertTrue(card.staticTexts[p[1]].exists, "\(p[0]) isn't \(p[1])")
+            XCTAssertTrue(card.label.contains(p[1]) || card.staticTexts[p[1]].exists, "\(p[0]) isn't \(p[1]): \(card.label)")
         }
-        app.swipeUp(); shot("3-sheet-down")
-        app.swipeUp(); shot("4-sheet-end")
-        for _ in 0..<4 where !check.isHittable { app.swipeDown() }
-        for _ in 0..<3 where check.exists { app.swipeDown(velocity: .fast); sleep(1) } // the first may only finish the scroll
-        XCTAssertTrue(check.waitForNonExistence(timeout: 5), "it doesn't close")
+        let add = app.buttons["agents.add"]
+        if add.exists {
+            add.tap()
+            sleep(1)
+            shot("3-add")
+            for _ in 0..<3 where !check.isHittable { app.swipeDown(velocity: .fast); sleep(1) }
+        }
+        app.swipeUp(); shot("4-screen-end")
+        let pad = UIDevice.current.userInterfaceIdiom == .pad // there it's beside the list
+        func back() { if !pad { app.navigationBars.buttons.firstMatch.tap(); XCTAssertTrue(check.waitForNonExistence(timeout: 5), "it doesn't close") } }
+        back()
+        let usage = app.buttons["list.usage"]
+        if usage.exists { // not without an agent
+            usage.tap()
+            XCTAssertTrue(check.waitForExistence(timeout: 60), "not from Usage")
+            back()
+        }
         app.buttons["list.settings"].tap()
         let row = app.buttons["settings.agents"]
         XCTAssertTrue(row.waitForExistence(timeout: 5))
@@ -47,5 +66,42 @@ final class AgentsPanel: XCTestCase {
         shot("5-settings")
         row.tap()
         XCTAssertTrue(check.waitForExistence(timeout: 60), "not from the settings")
+        shot("6-from-settings")
+    }
+
+    /// The other ways to the screen: a chat whose agent can't work (TOWER_CHAT, its agent signed out in state/agents.json), and the
+    /// history of the tasks.
+    func testOtherWays() throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let chat = env["TOWER_CHAT"] else { throw XCTSkip("TOWER_CHAT not set") }
+        let ru = env["TOWER_RU"] != nil, app = XCUIApplication()
+        let words = ru ? ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU"] : []
+        func shot(_ n: String) { sleep(1); Tasks.shot(app, "agents-" + (ru ? "ru-" : "") + n) }
+        app.launchArguments = ["-openChat", chat] + words
+        app.launch()
+        let all = app.buttons["noagent.all"].firstMatch
+        XCTAssertTrue(all.waitForExistence(timeout: 30))
+        shot("7-chat")
+        all.tap()
+        let screen = app.staticTexts["usage.verdict"].firstMatch
+        XCTAssertTrue(screen.waitForExistence(timeout: 20), "not from the chat")
+        shot("8-from-chat")
+        let go = app.buttons["agent.go.Claude"].firstMatch // from another device only words come, nothing is started
+        if go.exists {
+            go.tap()
+            XCTAssertTrue(app.staticTexts["connect.title"].firstMatch.waitForExistence(timeout: 15), "no sign-in from the screen")
+            shot("8-signing-in")
+        }
+        app.terminate()
+        app.launchArguments = words
+        app.launch()
+        let done = app.buttons["today.Done"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 20))
+        done.tap()
+        let tab = app.buttons["history.tab.usage"].firstMatch
+        XCTAssertTrue(tab.waitForExistence(timeout: 10))
+        tab.tap()
+        XCTAssertTrue(screen.waitForExistence(timeout: 20), "not from the history")
+        shot("9-from-history")
     }
 }

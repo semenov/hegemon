@@ -41,13 +41,21 @@ final class DoneStats: XCTestCase {
         XCTAssertTrue(verdict.waitForExistence(timeout: 12))
         XCTAssertTrue(verdict.label.contains("Codex"), verdict.label)
         shot("usage")
-        app.buttons["usage.limit.Claude"].tap()
+        app.buttons["agent.Claude"].tap()
         let detail = app.descendants(matching: .any)["usage.detail"]
         XCTAssertTrue(detail.waitForExistence(timeout: 8))
         shot("usage-limit")
         app.swipeUp(velocity: 700)
         shot("usage-limit-below")
         close(detail)
+        // An agent with two subscriptions has a switch on its page.
+        app.buttons["agent.Antigravity"].tap()
+        let others = app.buttons["usage.pool.Antigravity · others"]
+        XCTAssertTrue(others.waitForExistence(timeout: 8))
+        others.tap()
+        shot("usage-limit-two")
+        close(detail)
+        for _ in 0..<3 where !app.buttons["usage.row.garden"].isHittable { app.swipeUp() }
         // The projects are there at once; a task's name and what's in it.
         XCTAssertTrue(app.buttons["usage.row.garden"].exists)
         app.buttons["usage.axis.task"].tap()
@@ -68,7 +76,7 @@ final class DoneStats: XCTestCase {
         shot("usage-period")
     }
 
-    /// The limits where a chat and the agents' cards show them, the same server: each agent's chat, its ring and what's behind it.
+    /// The limits where a chat and the agents' lines show them, the same server: each agent's chat, its ring and what's behind it.
     func testLimits() throws {
         guard let relay = env["TOWER_USAGE_RELAY"] else { throw XCTSkip("Needs usage records") }
         let plain = env["TOWER_PLAIN"] != nil // stage-usage.py <dir> plain
@@ -91,7 +99,7 @@ final class DoneStats: XCTestCase {
         XCTAssertTrue(app.buttons["list.agents"].firstMatch.waitForExistence(timeout: 15))
         shot("limits-list")
         app.buttons["list.agents"].firstMatch.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["claude.limits"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["agent.Claude"].waitForExistence(timeout: 10))
         shot("limits-agents")
         app.swipeUp()
         shot("limits-agents-below")

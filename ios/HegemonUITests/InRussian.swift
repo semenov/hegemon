@@ -56,7 +56,7 @@ final class InRussian: XCTestCase {
         let limits = app.buttons["list.agents"]
         if limits.exists {
             limits.tap(); shot(app, "agents")
-            app.swipeDown(velocity: .fast); sleep(1)
+            app.navigationBars.buttons.firstMatch.tap(); sleep(1)
         }
         app.buttons["list.settings"].tap(); shot(app, "settings-1")
         app.swipeUp(); shot(app, "settings-2")

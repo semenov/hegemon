@@ -119,6 +119,12 @@ struct BalanceCoin: View {
     }
 }
 
+extension Balance {
+    var lasts: String {
+        runwayDays == nil ? tr("Nothing spent lately", "Трат в последнее время нет") : tr("Lasts \(runwayText) at this week's pace", "Хватит при темпе этой недели: \(runwayText)")
+    }
+}
+
 /// The OpenRouter balance in the panel: what's left, large, how long it lasts, and the spending of
 /// the day, week and month side by side (the user asked: a bar suited it no better than the tank).
 struct BalanceSummary: View {
@@ -131,7 +137,7 @@ struct BalanceSummary: View {
                 Text(BalanceCoin.dollars(balance.left))
                     .font(.ui(34, .semibold).monospacedDigit()).foregroundStyle(Theme.text)
                     .contentTransition(.numericText())
-                Text(balance.runwayDays == nil ? tr("Nothing spent lately", "Трат в последнее время нет") : tr("Lasts \(balance.runwayText) at this week's pace", "Хватит при темпе этой недели: \(balance.runwayText)"))
+                Text(balance.lasts)
                     .font(.ui(13)).foregroundStyle(balance.runwayColor)
             }
             HStack(spacing: 0) {

@@ -95,7 +95,7 @@ private struct AgentsPage: View {
                         .background(Theme.surface, in: .rect(cornerRadius: 18, style: .continuous))
                 }
                 // By what one pays for, not by the agents' names (the user, Dec 25). A server from before can't set them up: only how.
-                if !ready { if store.setsUpAgents { PickSubscription(chosen: $connecting) } else { AgentsList() } }
+                if !ready { if store.setsUpAgents { PickSubscription(chosen: $connecting) } else { AgentsList(connecting: $connecting) } }
                 Group {
                     if ready { done(tr("Start", "Начать")).buttonStyle(AmberButton()) } else { done(tr("Later", "Позже")).buttonStyle(QuietButton()) }
                 }

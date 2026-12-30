@@ -10,8 +10,8 @@ app isn't locked, but the chat says so in place of the message field. The user a
 - `ConnectAgent` is the one sheet for all: it installs if the agent isn't there, goes on to the sign-in by itself (the press on the button was the consent), and ends with "connected". Swiped away it goes on on the computer; Cancel stops it.
   It asks `GET /api/agents/setup` every 1.5 s while open; that answers with the agents too. From a phone, for Claude and Antigravity: "press Sign in in Hegemon there", or the command; every 16 s it has the agents asked, so it notices a sign-in made there.
 - The sheet hangs on the screen (`connects`), never on the card with the button: the card goes once the agent is ready and would take the sheet along.
-- `PickSubscription`: the first launch while no agent is ready, then the list by agents; the same from the chat's card when there's none.
-- `NoAgentCard`: in place of the field when the chat's agent is absent, signed out, without a subscription or closed, and the computer has said so (`cannotWork`); never while an answer goes. Under it the other agents that can take over (`ContinueOn`).
+- `PickSubscription`: the first launch while no agent is ready, then the list by agents ("Agents and usage"); the same from the chat's card when there's none.
+- `NoAgentCard`: in place of the field when the chat's agent is absent, signed out, without a subscription or closed, and the computer has said so (`cannotWork`); never while an answer goes. Under it the other agents that can take over (`ContinueOn`), and "All agents", the screen "Agents and usage".
   In a chat not begun it's seen only when no agent is ready or a missing one is picked: else the chat starts on a ready one.
 - After the sign-in, here or in a terminal, the open chat calls `POST /api/chats/<id>/goon`: the server sends the last message again, or "Go on." if the answer had begun (`goOnAfterSignIn`; the chat says "After signing in"). Twice does no harm.
 - The lost login is said shortly, "Claude is signed out", in the chat and on the task, whose page has "Sign in". `Engine(signedOut:)` knows it by the server's words (`claudeSignedOut` and the like): change them together.

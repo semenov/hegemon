@@ -472,6 +472,8 @@ struct NoAgentCard: View {
     var others: ContinueOn?
     @Binding var connecting: Engine?
     @Binding var picking: Bool
+    /// The screen of all the agents (UsageSheet).
+    @Binding var agents: Bool
 
     var body: some View {
         let state = store.agent(engine).state, none = !store.anyAgentReady && state == .absent
@@ -489,6 +491,17 @@ struct NoAgentCard: View {
                         .accessibilityIdentifier("noagent.go")
                 }
                 others
+                if !none {
+                    Button { Haptics.tap(); agents = true } label: {
+                        HStack(spacing: 5) {
+                            Text(tr("All agents", "Все агенты"))
+                            Image(systemName: "chevron.right").font(.ui(10, .semibold))
+                        }
+                        .font(.ui(14, .medium)).foregroundStyle(Theme.muted).frame(minHeight: 28).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("noagent.all")
+                }
             }
             .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)

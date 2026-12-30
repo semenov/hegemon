@@ -72,10 +72,9 @@ final class AntigravityChat: XCTestCase {
         let card = app.descendants(matching: .any)["agent.Antigravity"].firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 5))
         shot("list-limits")
-        for _ in 0..<4 { app.swipeUp() }
-        sleep(1)
-        XCTAssertTrue(card.isHittable, "the agents don't scroll")
-        shot("list-limits-end")
+        card.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["antigravity.limits"].waitForExistence(timeout: 5), "no page of its own")
+        shot("list-limits-page")
     }
 
     func testSwitch() throws {

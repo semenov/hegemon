@@ -126,7 +126,7 @@ struct UsageScreen: View {
     }
 }
 
-/// Panel presentation from AgentsSheet or SettingsSheet.
+/// The same over another screen: from the settings, from a chat whose agent can't work.
 struct UsageSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -141,8 +141,9 @@ struct UsageSheet: View {
     }
 }
 
-/// Two questions, in this order: will the limits last, and what they go on. All the rest is a tap deeper, in UsageDetail
-/// (the user, Dec 30: the filters, six tabs and rows that jumped to another tab were too much).
+/// The agents and what they use, the one screen for both (the user, Dec 31: "why are these two different screens at all"). In this
+/// order: does every agent work and will its limits last (AgentsOverview), and what they go on. All the rest is a tap deeper, in
+/// UsageDetail (the user, Dec 30: the filters, six tabs and rows that jumped to another tab were too much).
 struct UsageView: View {
     @Environment(AppStore.self) private var store
     @State private var days = 7
@@ -150,8 +151,18 @@ struct UsageView: View {
     @State private var report: UsageReport?
     @State private var problem: String?
     @State private var detail: UsageDetail.Of?
+    @State private var asking = false
+    @State private var connecting: Engine?
+    @Environment(\.scenePhase) private var phase
 
-    static var title: String { tr("Usage and limits", "Расход и лимиты") }
+    static var title: String { tr("Agents and usage", "Агенты и расход") }
+    /// The computer counts what's spent.
+    private var counts: Bool { (store.server?.api ?? 0) >= 14 }
+
+    /// A subscription where its agent is named already.
+    static func group(_ pool: String) -> String {
+        pool == "Antigravity · others" ? "Claude / GPT" : pool == "Antigravity · gemini" ? "Gemini" : pool
+    }
 
     static func heading(_ key: String) -> String {
         switch key {
@@ -223,6 +234,7 @@ struct UsageView: View {
     private struct Shown: Equatable { let days: Int; let axis: String }
 
     private func load() async {
+        guard counts else { return }
         let asked = Shown(days: days, axis: axis)
         problem = nil
         do {
@@ -234,9 +246,12 @@ struct UsageView: View {
         }
     }
 
-    /// The limits as they are now: some are measured only every few hours by themselves.
+    /// The agents and the limits as they are now: some are measured only every few hours by themselves.
     private func measure() async {
+        guard !asking else { return }
+        asking = true
         await store.refreshAgents()
+        asking = false
         guard !Task.isCancelled else { return }
         await load()
     }
@@ -247,14 +262,12 @@ struct UsageView: View {
                 if let problem {
                     Text(problem).font(.ui(14)).foregroundStyle(Theme.attention).padding(.horizontal, 4)
                 }
+                AgentsOverview(asking: asking, ask: { Task { await measure() } }, connecting: $connecting) { detail = $0 }
                 if let report {
-                    // The list's own, which come by themselves, as in the chats.
-                    let limits = store.forecast ?? report.limits
-                    if !limits.isEmpty {
-                        UsageLimits(limits: limits.map { $0.at(.now) }) { detail = .init(axis: "pool", name: $0) }
+                    if report.total.n > 0 || store.anyAgentReady {
+                        UsageSpent(report: report, days: $days, axis: $axis) { detail = $0 }
                     }
-                    UsageSpent(report: report, days: $days, axis: $axis) { detail = $0 }
-                } else if problem == nil {
+                } else if problem == nil, counts, store.agentsKnown {
                     ProgressView().tint(Theme.muted).frame(maxWidth: .infinity).padding(.vertical, 32)
                 }
             }
@@ -264,11 +277,14 @@ struct UsageView: View {
         .background(Theme.ground)
         .task(id: Shown(days: days, axis: axis)) { await load() }
         .task { await measure() }
+        .onChange(of: phase) { _, now in if now == .active { Task { await measure() } } } // back from signing in elsewhere
+        .onChange(of: counts) { _, now in if now { Task { await load() } } }
         .onChange(of: store.connection == .online) { _, online in
             if online { Task { await load() } }
         }
         .refreshable { await measure() }
         .panel(item: $detail, height: 720) { UsageDetail(of: $0, days: days).environment(store) }
+        .connects($connecting, store)
     }
 }
 
@@ -383,6 +399,14 @@ enum UsageForecast {
         return w.isShort ? tr("Resets at ", "Сброс в ") + TimeStamp.clock(d) + SessionSheet.inTime(d) : tr("Resets ", "Сброс: ") + SessionSheet.day(d, now: now)
     }
 
+    /// "5 hours 7%, resets 03:50": in a line with others.
+    static func brief(_ w: Window) -> String {
+        guard let used = w.known else { return name(w) + " —" }
+        let s = name(w) + " " + UsageFormat.percent(used)
+        guard used > 0, let at = w.resets, at > 0 else { return s }
+        return s + tr(", resets \(time(at))", ", сброс \(time(at))")
+    }
+
     struct Pool: Identifiable {
         let id: String
         let windows: [Window]
@@ -397,16 +421,6 @@ enum UsageForecast {
         var isIdle: Bool { windows.allSatisfy(isUnused) }
     }
 
-    static func pools(_ limits: [Window]) -> [Pool] {
-        let all = Dictionary(grouping: limits, by: \.pool).map { Pool(id: $0.key, windows: $0.value) }
-        return all.sorted { a, b in
-            let x = trouble(a.main), y = trouble(b.main)
-            if x != y { return x > y }
-            if a.isIdle != b.isIdle { return b.isIdle }
-            return a.id < b.id
-        }
-    }
-
     static func verdict(_ pools: [Pool], _ name: (String) -> String) -> (String, Color) {
         func names(_ level: ClosedRange<Int>) -> String { pools.filter { level.contains(trouble($0.main)) }.map { name($0.id) }.joined(separator: ", ") }
         let full = names(4...4), short = names(3...3), may = names(1...2)
@@ -414,7 +428,7 @@ enum UsageForecast {
         if !short.isEmpty { return (tr("Won't last until the reset: \(short)", "Не хватит до сброса: \(short)"), Theme.attention) }
         if !may.isEmpty { return (tr("May not last until the reset: \(may)", "Может не хватить до сброса: \(may)"), Theme.yellow) }
         let known = pools.filter { $0.main.state == "lasts" }
-        if known.isEmpty { return (tr("Limits", "Лимиты"), Theme.text) }
+        if known.isEmpty { return (tr("Agents", "Агенты"), Theme.text) }
         return (tr("The limits will last", "Лимитов хватит"), Theme.text)
     }
 }
@@ -437,7 +451,7 @@ struct UsageMeter: View {
 }
 
 /// A window of a subscription's limit: how much is used, will it last, when it resets. The one bar for all the places that have room
-/// for it: a chat's panel, the agents' cards, a subscription's page.
+/// for it: a chat's panel and a subscription's page.
 struct LimitBar: View {
     let window: UsageReport.Window
     let now: Date
@@ -525,67 +539,6 @@ extension ChatMeta {
         case .antigravity: return "Antigravity · " + (ModelInfo.isGemini(model ?? "") ? "gemini" : "others")
         default: return "Claude"
         }
-    }
-}
-
-private extension View {
-    func usageCard() -> some View {
-        frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.raised, in: .rect(cornerRadius: 18, style: .continuous))
-    }
-}
-
-/// A line for each subscription: the window that decides, and what will come of it.
-private struct UsageLimits: View {
-    @Environment(AppStore.self) private var store
-    let limits: [UsageReport.Window]
-    let open: (String) -> Void
-
-    var body: some View {
-        let pools = UsageForecast.pools(limits)
-        let verdict = UsageForecast.verdict(pools) { UsageView.label("pool", $0, store: store) }
-        VStack(alignment: .leading, spacing: 12) {
-            Text(verdict.0).font(.ui(19, .semibold)).foregroundStyle(verdict.1)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 4)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("usage.verdict")
-            VStack(spacing: 0) {
-                ForEach(Array(pools.enumerated()), id: \.element.id) { i, pool in
-                    if i > 0 { Theme.line.frame(height: 1).padding(.leading, 16) }
-                    Button { Haptics.tap(); open(pool.id) } label: { row(pool) }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("usage.limit." + pool.id)
-                }
-            }
-            .usageCard()
-        }
-    }
-
-    private func row(_ pool: UsageForecast.Pool) -> some View {
-        let w = pool.main, color = UsageForecast.color(w)
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(UsageView.label("pool", pool.id, store: store)).font(.ui(15.5, .semibold)).foregroundStyle(Theme.text)
-                Spacer(minLength: 8)
-                if pool.isIdle {
-                    Text(UsageForecast.words(w)).foregroundStyle(Theme.muted)
-                } else {
-                    Text(UsageForecast.name(w)).foregroundStyle(Theme.muted)
-                    Text(UsageFormat.percent(w.used)).font(.ui(15.5, .semibold).monospacedDigit()).foregroundStyle(Theme.text)
-                }
-            }
-            .lineLimit(1)
-            if !pool.isIdle {
-                UsageMeter(value: w.used, color: color)
-                Text(UsageForecast.words(w)).font(.ui(13.5))
-                    .foregroundStyle(UsageForecast.trouble(w) > 0 ? color : Theme.muted)
-                    .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .padding(.horizontal, 16).padding(.vertical, 13)
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
     }
 }
 
@@ -737,11 +690,17 @@ struct UsageDetail: View {
         var id: String { axis + "/" + name }
     }
 
-    let of: Of
+    /// Another subscription of the same agent, where it has two: the switch under its name.
+    @State private var of: Of
     let days: Int
     @Environment(AppStore.self) private var store
     @State private var parts: [String: UsageReport] = [:]
     @State private var problem: String?
+
+    init(of: Of, days: Int) {
+        _of = State(initialValue: of)
+        self.days = days
+    }
 
     private var axes: [String] {
         switch of.axis {
@@ -756,7 +715,24 @@ struct UsageDetail: View {
     private var title: String {
         if of.axis.isEmpty { return tr("Usage in detail", "Расход подробно") }
         if of.axis == "task", let t = store.allTasks.first(where: { $0.todo.key == of.name })?.todo.title { return t }
+        if of.axis == "pool", let e = Engine(pool: of.name) { return e.program }
         return UsageView.label(of.axis, of.name, store: store)
+    }
+
+    /// The agent's state, which its line on the screen had only as a dot.
+    @ViewBuilder private var agent: some View {
+        if let e = Engine(pool: of.name) {
+            let a = store.agent(e), plan = a.plan ?? "", pools = store.pools(beside: of.name)
+            let there = store.mac.map { tr("Connected on \($0.name)", "Подключён на \($0.name)") } ?? tr("Connected", "Подключён")
+            if a.state == .ready {
+                Text(there + (plan.isEmpty ? "" : " · " + plan.prefix(1).uppercased() + plan.dropFirst())).foregroundStyle(Theme.muted)
+                    .padding(.top, -12)
+                    .accessibilityIdentifier("agent.state")
+            }
+            if pools.count > 1 {
+                ChoiceBar(all: pools, name: UsageView.group, id: "usage.pool", picked: of.name, fill: Theme.raised) { of = .init(axis: "pool", name: $0) }
+            }
+        }
     }
 
     var body: some View {
@@ -764,9 +740,9 @@ struct UsageDetail: View {
             VStack(alignment: .leading, spacing: 18) {
                 Text(title).font(.ui(22, .semibold)).foregroundStyle(Theme.text).besideCross()
                     .accessibilityIdentifier("usage.detail")
+                if of.axis == "pool" { agent; windows }
                 if let problem { Text(problem).foregroundStyle(Theme.attention) }
                 if let any = parts[axes[0]] {
-                    if of.axis == "pool" { windows }
                     Text(UsageView.period(days)).font(.ui(17, .semibold)).padding(.horizontal, 4).padding(.bottom, -8)
                     if any.total.n == 0 {
                         Text(tr("Nothing went through Hegemon in this time", "Через Hegemon за это время ничего не шло")).foregroundStyle(Theme.muted)
@@ -776,7 +752,7 @@ struct UsageDetail: View {
                             if let p = parts[axis] { section(axis, p) }
                         }
                     }
-                } else if problem == nil {
+                } else if problem == nil, (store.server?.api ?? 0) >= 14 {
                     ProgressView().tint(Theme.muted).frame(maxWidth: .infinity).padding(.vertical, 32)
                 }
             }
@@ -785,26 +761,38 @@ struct UsageDetail: View {
         }
         .background(Theme.ground)
         .panelLook(ground: Theme.ground)
-        .task { await load() }
+        .task(id: of) { await load() }
     }
 
     private func load() async {
+        guard (store.server?.api ?? 0) >= 14 else { return }
+        (parts, problem) = ([:], nil)
         for axis in axes {
-            do { parts[axis] = try await store.loadUsage(UsageView.query(axis, days: days, of: of)) } catch {
+            do {
+                let page = try await store.loadUsage(UsageView.query(axis, days: days, of: of))
+                guard !Task.isCancelled else { return }
+                parts[axis] = page
+            } catch {
                 if !Task.isCancelled { problem = error.localizedDescription }
                 return
             }
         }
     }
 
-    private var windows: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            LimitBars(pool: of.name)
-            .padding(16).usageCard()
-            Text(tr("The percent comes from the provider and counts use outside Hegemon too. The forecast takes the average pace since the last reset. Below are only Hegemon's tokens; models use the limit up at different rates.",
-                    "Процент сообщает сам сервис, в нём и расход вне Hegemon. Прогноз считается по среднему темпу с последнего сброса. Ниже только токены Hegemon; разные модели тратят лимит с разной скоростью."))
-                .font(.ui(13)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 4)
+    @ViewBuilder private var windows: some View {
+        if of.name == "OpenRouter" {
+            if let b = store.balance { BalanceSummary(balance: b) }
+        } else if let e = Engine(pool: of.name), store.agent(e).metered {
+            Text(tr("Works with an API key and is paid by use: there are no limits to show.", "Работает по ключу API с оплатой по расходу: лимитов нет."))
+                .foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+        } else {
+            VStack(alignment: .leading, spacing: 10) {
+                LimitBars(pool: of.name).padding(16).usageCard()
+                Text(tr("The percent comes from the provider and counts use outside Hegemon too. The forecast takes the average pace since the last reset. Below are only Hegemon's tokens; models use the limit up at different rates.",
+                        "Процент сообщает сам сервис, в нём и расход вне Hegemon. Прогноз считается по среднему темпу с последнего сброса. Ниже только токены Hegemon; разные модели тратят лимит с разной скоростью."))
+                    .font(.ui(13)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 4)
+            }
         }
     }
 

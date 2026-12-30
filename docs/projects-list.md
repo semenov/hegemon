@@ -192,12 +192,11 @@
   - The user picked it (Dec 24) from four drafts, `tools/home-top-drafts` (`home.png`, `cases.png`, `ipad.png`, `mac.png`): 1 this, 2 one card, 3 two tiles, 4 big task
     numbers without a background over a card of rings. Before, it was a card of columns with bars under Today, and the two looked the same (`tools/agents-panel-drafts`).
     The folder is only on this Mac (`.git/info/exclude`): the pictures show the user's chats and the repository is public. `home.py` and `stage.py` there, copied into a scratch server's folder, stage their home screen (one task needs a `claude` that sleeps, `docs/testing.md`) and the sets of agents.
-  - The screen (`AgentsSheet`, "Agents", from the panel and from the settings' Mac section, where Claude's limits were): a card for each with its state, plan, all windows,
-    and where something is missing the command to run on the Mac (sign in, install; the install commands are from the programs' own pages, Dec 24). Opening it,
-    and coming back to the app with it open, has the Mac ask them all (`POST /api/agents`, up to about 5 s).
+  - The screen they open is one with the usage since Dec 31 (hgm-avj5ds), "Agents and usage": `docs/engines.md`, The screen. Each agent has a line there; one that's signed out, without a plan or closed has what to do
+    (a button, or the command where the server can't), one that isn't installed is behind "Add an agent". Opening it, and coming back to the app with it open, has the Mac ask them all (`POST /api/agents`, up to about 5 s).
   - How the Mac finds out: `docs/engines.md`, "What's installed and signed in". An older server sends no `agents`: those whose limits are known count as there.
-  - `AgentsPanel` (UI test) drives it; to stage any set: `TOWER_AGENTS=staged` for the scratch server, and `agents.json`
-    (`{"codex":{"id":"codex","state":"signed_out"},…}`, states in `agents.go`) and the limits' files in its state folder, written while it's stopped. On the Mac `-demoUsage YES` opens the screen.
+  - `AgentsPanel` (UI test) drives it (`TOWER_NONE=1` with no agent there, `TOWER_PAGE=OpenCode` for an agent's page), its `testOtherWays` the ways from a chat whose agent is signed out (`TOWER_CHAT`; `tools/stage-usage.py` has one of each) and from the history; to stage any set: `TOWER_AGENTS=staged` for the scratch server, and `agents.json`
+    (`{"codex":{"id":"codex","state":"signed_out"},…}`, states in `agents.go`) and the limits' files in its state folder, written while it's stopped. On the Mac `-demoUsage YES` opens the screen, `-demoScreen usage` shows nothing else.
 - Settings (`backend/settings.go`, `Views/SettingsSheet.swift`; made few by hgm-vjbxzc, Dec 25): the gear over the list. **Only what differs between people and can't be found out**; the rest has one way of working, in the code, changed for
   everybody at once (the user's words: CLAUDE.md, "One way of working"). One set for all devices, `settings.json` in the state folder, sent with the list, changed one at a time by `PATCH /api/settings`.
   - **What's there**: the app's language and version; the agent and model of new chats; one switch for notifications; the computer (its state, agents, devices, email, Forget); another computer; on a Mac "This Mac" (`docs/control.md`).

@@ -136,7 +136,7 @@ func startingModel() (startsOn, error) {
 	}
 	// Signed out it starts all the same: the agent's own words in the chat say what to do, and the message stays there.
 	if s.none && stateOf(cmp.Or(engineOf(s.Model), agentClaude)) == agentAbsent {
-		return s, errors.New(s.Why + ", and no other agent is ready: look at Agents in the settings")
+		return s, errors.New(s.Why + ", and no other agent is ready: look at Agents and usage in the settings")
 	}
 	if s.Why != "" {
 		log.Printf("a new chat: %s; on %q", s.Why, s.Model)

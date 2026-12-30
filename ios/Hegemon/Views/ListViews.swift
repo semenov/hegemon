@@ -6,7 +6,7 @@ enum Route: Hashable {
     case topic(Aside?) // a new topic before its first message, begun from a message or from nothing
     case tasks(Todo.Stage?) // all projects' (AllTasksView), from that section on
     case history // the finished ones (DoneHistory)
-    case usage // token usage (UsageScreen)
+    case usage // the agents, their limits and what they use (UsageScreen)
     case feed // what happened (FeedView)
     case inbox // what waits for you, from all projects (InboxView)
 }
@@ -412,7 +412,6 @@ struct ChatListView: View {
     /// A task opened from Today.
     @State private var over: TaskOver?
     @State private var settings = false
-    @State private var usage = false
     @State private var again = false
     /// The menu with the computers, its button's place on the screen, and the panel that adds one.
     @State private var computers = false
@@ -449,7 +448,7 @@ struct ChatListView: View {
                 ConnectionBadge(open: Computers.shared.all.count < 2 ? nil : { Haptics.tap(); hideKeyboard(); computers = true })
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { badge = $0 }
                 Spacer(minLength: 8)
-                // The rings' title, or a direct link to token usage when supported.
+                // The rings' title, and a way to the same screen.
                 if query.isEmpty, !store.onTopics, store.agentsKnown, store.agentList.contains(where: { $0.state == .ready }) {
                     if (store.server?.api ?? 0) >= 14 {
                         Button { Haptics.tap(); hideKeyboard(); go(.usage) } label: {
@@ -554,7 +553,7 @@ struct ChatListView: View {
             if let p = UserDefaults.standard.string(forKey: "demoFiles") { try? await Task.sleep(for: .seconds(4)); over = TaskOver(store, files: p) } // -demoFiles <project> [-demoOpenFile <path>|*]
             if let p = UserDefaults.standard.string(forKey: "demoTask")?.split(separator: "/"), p.count == 2 { for _ in 0..<40 where store.connection != .online { try? await Task.sleep(for: .milliseconds(100)) }; try? await Task.sleep(for: .milliseconds(500)); over = TaskOver(store, chat: String(p[0]), task: String(p[1])) } // -demoTask <chat>/<task's id> [-demoChanges *|<path>]
             if UserDefaults.standard.bool(forKey: "demoComputers") { try? await Task.sleep(for: .seconds(2)); computers = true } // -demoComputers YES: the menu with the computers
-            if UserDefaults.standard.bool(forKey: "demoUsage") { usage = true } // -demoUsage YES: the agents, for the same
+            if UserDefaults.standard.bool(forKey: "demoUsage") { go(.usage) } // -demoUsage YES: the agents and usage, for the same
             #endif
             if store.projects.isEmpty { await store.loadProjects() }
         }
@@ -565,7 +564,6 @@ struct ChatListView: View {
         }
         // The store by hand: a sheet doesn't get it from the environment on the Mac.
         .panel(isPresented: $settings) { SettingsSheet().environment(store) }
-        .panel(isPresented: $usage) { AgentsSheet().environment(store) }
         .connectAgain($again, store)
         .panel(item: $about) { a in
             ProjectSheet(name: a.name) { route in
@@ -657,7 +655,7 @@ struct ChatListView: View {
     /// The agents' limits, or a way to connect one; nothing while the Mac hasn't said what it has.
     @ViewBuilder private var agents: some View {
         if store.agentsKnown {
-            AgentsPanel { Haptics.tap(); hideKeyboard(); usage = true }
+            AgentsPanel { Haptics.tap(); hideKeyboard(); go(.usage) }
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
                 .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 10, trailing: 16))
@@ -1401,6 +1399,7 @@ struct DraftChatView: View {
     @State private var about = false
     @State private var signing: Engine?
     @State private var picking = false
+    @State private var agents = false
     /// The panel for a project around repositories.
     @State private var repos = false
 
@@ -1475,7 +1474,7 @@ struct DraftChatView: View {
                 if store.cannotWork(Engine(model)) {
                     NoAgentCard(engine: Engine(model), others: ContinueOn(moves: store.moves(from: Engine(model)), from: .init(agent: agent, model: ""), lines: [],
                                                                           title: tr("Or begin with", "Или начать на"), asks: false) { picked = ModelPick($0.model) },
-                                connecting: $signing, picking: $picking)
+                                connecting: $signing, picking: $picking, agents: $agents)
                 } else {
                     Composer(project: isPlanning ? Self.planning : isTopic ? Self.topic + (aside.map { ":" + $0.item } ?? "") : name, busy: false, autofocus: autofocus, onSend: { text, images, files, secrets in
                         start(text, images, files, secrets)
@@ -1502,6 +1501,7 @@ struct DraftChatView: View {
         }
         .connects($signing, store)
         .panel(isPresented: $picking) { PickSubscriptionSheet().environment(store) }
+        .panel(isPresented: $agents, height: 720) { UsageSheet().environment(store) }
         .panel(isPresented: $repos) {
             AroundSheet(sending: sending, error: error) { text, links in
                 start(text, [], [], [], repos: links)

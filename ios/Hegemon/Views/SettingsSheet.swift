@@ -10,7 +10,6 @@ struct SettingsSheet: View {
     @State private var choosing = false
     @State private var confirmForget = false
     @State private var agents = false
-    @State private var usage = false
     @State private var devices = false
     @State private var account = false
     @State private var again = false
@@ -179,7 +178,7 @@ struct SettingsSheet: View {
             divider
             Button { Haptics.tap(); agents = true } label: {
                 HStack(spacing: 12) {
-                    Text(tr("Agents", "Агенты")).font(.ui(15.5, .semibold)).foregroundStyle(Theme.text)
+                    Text(UsageView.title).font(.ui(15.5, .semibold)).foregroundStyle(Theme.text)
                     Spacer(minLength: 8)
                     Text(store.agentsKnown ? store.agentsWord : "").font(.ui(14)).foregroundStyle(Theme.muted).lineLimit(1)
                     Image(systemName: "chevron.right").font(.ui(12, .semibold)).foregroundStyle(Theme.faint)
@@ -189,14 +188,7 @@ struct SettingsSheet: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("settings.agents")
-            .panel(isPresented: $agents) { AgentsSheet().environment(store) }
-            if (store.server?.api ?? 0) >= 14 {
-                divider
-                opens(UsageView.title, "", id: "usage") { usage = true }
-                    .panel(isPresented: $usage, height: 720) {
-                        UsageSheet().environment(store)
-                    }
-            }
+            .panel(isPresented: $agents, height: 720) { UsageSheet().environment(store) }
             divider
             opens(tr("Devices", "Устройства"), tied.map { "\($0.devices.count)" } ?? "", id: "devices") { devices = true }
                 .panel(isPresented: $devices, onDismiss: look) { DevicesSheet().environment(store) }

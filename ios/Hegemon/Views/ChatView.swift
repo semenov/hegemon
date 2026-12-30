@@ -26,6 +26,7 @@ struct ChatView: View {
     /// The agent being signed in to over the chat, and the list of them all (AgentSetup.swift).
     @State private var connecting: Engine?
     @State private var picking = false
+    @State private var agents = false
     #if DEBUG
     private static var demoAdded = false
     #endif
@@ -357,7 +358,7 @@ struct ChatView: View {
                 if let store = chat.store, !chat.state.works, chat.loaded, store.cannotWork(chat.meta.engine) || connecting == chat.meta.engine && store.agent(chat.meta.engine).state != .ready {
                     NoAgentCard(engine: chat.meta.engine, resumes: chat.brokeOffSignedOut, tasksLine: tasksLine,
                                 others: ContinueOn(moves: store.moves(from: chat.meta.engine), from: chat.side, lines: chat.switchLines) { chat.setModel(ModelPick($0.model)) },
-                                connecting: $connecting, picking: $picking)
+                                connecting: $connecting, picking: $picking, agents: $agents)
                 } else {
                     Composer(project: chat.meta.project, chatID: chat.id, busy: chat.state.works, onSend: { text, images, files, secrets in
                         follow = true
@@ -437,6 +438,7 @@ struct ChatView: View {
         .task { await store.loadCommands(project: chat.meta.project) }
         .connects($connecting, chat.store)
         .panel(isPresented: $picking) { PickSubscriptionSheet().environment(store) }
+        .panel(isPresented: $agents, height: 720) { UsageSheet().environment(store) }
         // Signed in, here or in a terminal: what broke off for want of it goes on, as the card has said.
         .onChange(of: store.agents) {
             guard store.setsUpAgents, store.agents != nil, chat.brokeOffSignedOut, store.agent(chat.meta.engine).state == .ready else { return }
