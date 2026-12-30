@@ -50,6 +50,8 @@ final class DoneStats: XCTestCase {
         shot("usage-task")
         app.buttons["usage.filter.reset"].tap()
         XCTAssertTrue(codex.waitForExistence(timeout: 8))
+        app.swipeUp(velocity: 700)
+        shot("usage-limits")
     }
 
     func testAll() throws {

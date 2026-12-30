@@ -428,7 +428,8 @@ private struct UsageSummaryCard: View {
                                 Spacer(minLength: 8)
                                 Text(UsageFormat.compact(x.value)).monospacedDigit().foregroundStyle(Theme.muted)
                                 Text(UsageFormat.share(x.value, of: sum)).fontWeight(.semibold).monospacedDigit().foregroundStyle(Theme.text)
-                                    .frame(width: 40, alignment: .trailing)
+                                    .lineLimit(1).fixedSize()
+                                    .frame(minWidth: 44, alignment: .trailing)
                             }
                             .font(.ui(14.5)).lineLimit(1)
                             .accessibilityElement(children: .combine)
@@ -444,7 +445,8 @@ private struct UsageSummaryCard: View {
                         Text(service.compact("total")).monospacedDigit().foregroundStyle(Theme.muted)
                         if let all = report.total.values["total"], all > 0 {
                             Text(UsageFormat.share(sv, of: all)).fontWeight(.semibold).monospacedDigit().foregroundStyle(Theme.text)
-                                .frame(width: 40, alignment: .trailing)
+                                .lineLimit(1).fixedSize()
+                                .frame(minWidth: 44, alignment: .trailing)
                         }
                     }
                     .font(.ui(14)).lineLimit(1)
@@ -599,7 +601,8 @@ private struct UsageBreakdownSection: View {
                     if all > 0 {
                         Text(UsageFormat.share(total, of: all))
                             .font(.ui(13).monospacedDigit()).foregroundStyle(Theme.muted)
-                            .frame(width: 36, alignment: .trailing)
+                            .lineLimit(1).fixedSize()
+                            .frame(minWidth: 42, alignment: .trailing)
                     }
                     if canDrillDown {
                         Image(systemName: "chevron.right")
