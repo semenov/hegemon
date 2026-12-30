@@ -6,6 +6,7 @@ enum Route: Hashable {
     case topic(Aside?) // a new topic before its first message, begun from a message or from nothing
     case tasks(Todo.Stage?) // all projects' (AllTasksView), from that section on
     case history // the finished ones (DoneHistory)
+    case usage // token usage (UsageScreen)
     case feed // what happened (FeedView)
     case inbox // what waits for you, from all projects (InboxView)
 }
@@ -41,6 +42,7 @@ struct RootView: View {
                                 case .topic(let a): DraftChatView(project: DraftChatView.topic, aside: a, path: pathBinding).id(a)
                                 case .tasks(let from): AllTasksView(from: from)
                                 case .history: DoneHistory()
+                                case .usage: UsageScreen()
                                 case .feed: FeedView { path.append($0) }
                                 case .inbox: InboxView()
                                 }
@@ -402,10 +404,26 @@ struct ChatListView: View {
                 ConnectionBadge(open: Computers.shared.all.count < 2 ? nil : { Haptics.tap(); hideKeyboard(); computers = true })
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { badge = $0 }
                 Spacer(minLength: 8)
-                // The rings' title, here so that it takes no line of its own.
+                // The rings' title, or a direct link to token usage when supported.
                 if query.isEmpty, !store.onTopics, store.agentsKnown, store.agentList.contains(where: { $0.state == .ready }) {
-                    Text(tr("Limits", "Лимиты")).font(.ui(13, .medium)).foregroundStyle(Theme.muted).lineLimit(1)
-                        .accessibilityHidden(true) // the rings say it
+                    if (store.server?.api ?? 0) >= 14 {
+                        Button { Haptics.tap(); hideKeyboard(); go(.usage) } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: "chart.bar.fill").font(.ui(11, .medium))
+                                Text(tr("Usage", "Расход")).font(.ui(13, .medium))
+                                Image(systemName: "chevron.right").font(.ui(10, .semibold)).foregroundStyle(Theme.faint)
+                            }
+                            .foregroundStyle(Theme.muted)
+                            .padding(.vertical, 2)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(tr("Token usage", "Расход токенов"))
+                        .accessibilityIdentifier("list.usage")
+                    } else {
+                        Text(tr("Limits", "Лимиты")).font(.ui(13, .medium)).foregroundStyle(Theme.muted).lineLimit(1)
+                            .accessibilityHidden(true) // the rings say it
+                    }
                 }
             }
                 .listRowBackground(Color.clear)
@@ -1553,6 +1571,8 @@ struct WideSplit: View {
                         AllTasksView(from: from).id(from)
                     case .history:
                         DoneHistory()
+                    case .usage:
+                        UsageScreen()
                     case .feed:
                         FeedView { route = $0 }
                     case .inbox:

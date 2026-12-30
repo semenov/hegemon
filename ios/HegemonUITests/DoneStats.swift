@@ -39,6 +39,7 @@ final class DoneStats: XCTestCase {
         start()
         let codex = app.buttons["usage.row.Codex"]
         XCTAssertTrue(codex.waitForExistence(timeout: 12))
+        XCTAssertTrue(app.buttons["usage.axis.project"].exists)
         shot("usage")
         codex.tap()
         XCTAssertTrue(app.buttons["usage.row.Example"].waitForExistence(timeout: 8))
@@ -47,6 +48,8 @@ final class DoneStats: XCTestCase {
         app.buttons["usage.row.garden"].tap()
         XCTAssertTrue(app.buttons["usage.row.hgm-123456"].waitForExistence(timeout: 8))
         shot("usage-task")
+        app.buttons["usage.filter.reset"].tap()
+        XCTAssertTrue(codex.waitForExistence(timeout: 8))
     }
 
     func testAll() throws {

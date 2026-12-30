@@ -10,6 +10,7 @@ struct SettingsSheet: View {
     @State private var choosing = false
     @State private var confirmForget = false
     @State private var agents = false
+    @State private var usage = false
     @State private var devices = false
     @State private var account = false
     @State private var again = false
@@ -189,6 +190,13 @@ struct SettingsSheet: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("settings.agents")
             .panel(isPresented: $agents) { AgentsSheet().environment(store) }
+            if (store.server?.api ?? 0) >= 14 {
+                divider
+                opens(tr("Token usage", "Расход токенов"), "", id: "usage") { usage = true }
+                    .panel(isPresented: $usage, height: 720) {
+                        UsageSheet().environment(store)
+                    }
+            }
             divider
             opens(tr("Devices", "Устройства"), tied.map { "\($0.devices.count)" } ?? "", id: "devices") { devices = true }
                 .panel(isPresented: $devices, onDismiss: look) { DevicesSheet().environment(store) }

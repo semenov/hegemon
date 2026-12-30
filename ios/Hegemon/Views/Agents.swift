@@ -346,11 +346,8 @@ struct AgentsList: View {
             }
         }
         .onChange(of: phase, initial: true) { if phase == .active { ask() } }
-        .panel(isPresented: $usage) {
-            VStack(spacing: 12) {
-                Text(tr("Token usage", "Расход токенов")).font(.ui(18, .semibold)).foregroundStyle(Theme.text).padding(.top, 22)
-                UsageView()
-            }.background(Theme.ground).panelLook().environment(store)
+        .panel(isPresented: $usage, height: 720) {
+            UsageSheet().environment(store)
         }
         .connects($connecting, store)
     }
