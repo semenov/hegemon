@@ -152,7 +152,7 @@ func TestOpenCodeBackground(t *testing.T) {
 	c := testChat(t, newUUID())
 	s := &ocServer{chats: map[string]*Chat{"ses_1": c}}
 	c.meta.Engine, c.meta.Session = engineOpenCode, "ses_1"
-	c.oc = ocOwn{srv: s, cmds: map[string]string{}, asks: map[string]string{}, shells: map[string]ocShell{}}
+	c.oc = ocOwn{srv: s, cmds: map[string]json.RawMessage{}, asks: map[string]string{}, shells: map[string]ocShell{}}
 	send := func(lines ...string) {
 		for _, l := range lines {
 			if !json.Valid([]byte(l)) {

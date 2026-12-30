@@ -126,10 +126,10 @@ func nameByAgent(a allocation, model, text string) (string, error) {
 	switch engine := engineOf(model); {
 	case engine == engineCodex:
 		go cxUp() // the chat needs it next
-		return askCodexOnce(a, cheapOr(model, codexModels()), whole)
+		return askCodexOnce(a, cheapOr(model, codexModels()), whole, nameWait)
 	case engine == engineAntigravity:
 		m := cheapOr(model, antigravityModels())
-		out, err := agRun("--json", "--model", strings.TrimPrefix(m, agPrefix), "--mode", "plan", "-p", whole)
+		out, err := agAskOnce(m, whole)
 		return a.agResult(m, out), err
 	case paid(model): // the same money and the same place as the chat's own
 		s, _, err := askOpenRouter(a, gateModel, namePrompt, message, 30, false, nameWait)
@@ -160,7 +160,7 @@ func askHaiku(a allocation, prompt, text string, wait time.Duration) (string, er
 	return a.haikuResult(out), err
 }
 
-func askCodexOnce(a allocation, model, text string) (string, error) {
+func askCodexOnce(a allocation, model, text string, wait time.Duration, more ...string) (string, error) {
 	bin := codexBin()
 	if bin == "" {
 		return "", errors.New("Codex isn't installed on this " + computer)
@@ -171,7 +171,7 @@ func askCodexOnce(a allocation, model, text string) (string, error) {
 	}
 	var extra []string // as in cxSpawn
 	json.Unmarshal([]byte(os.Getenv("TOWER_CODEX_ARGS")), &extra)
-	out, err := askOnce(nameWait, text, bin, append(append(args, extra...), "-")...)
+	out, err := askOnce(wait, text, bin, slices.Concat(args, more, extra, []string{"-"})...)
 	return a.codexResult(model, out), err
 }
 

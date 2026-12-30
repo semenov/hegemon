@@ -585,7 +585,9 @@ func (s *ocServer) dispatch(raw []byte) {
 		case d.SessionID == c.meta.Session:
 			c.ocEvent(ev.Type, &d)
 		case ev.Type == "session.tool.called": // a subagent's
-			c.oc.cmds[d.ID] = ocShellCommand(d.Input)
+			if ocShellCommand(d.Input) != "" {
+				c.oc.cmds[d.ID] = d.Input
+			}
 		case ev.Type == "session.tool.success", ev.Type == "session.tool.failed":
 			delete(c.oc.cmds, d.ID)
 		case ev.Type == "session.step.ended": // its money is the chat's all the same
@@ -1032,17 +1034,24 @@ func (c *Chat) ocPermission(s *ocServer, session string, raw json.RawMessage) {
 	json.Unmarshal(raw, &r)
 	dir, request, rules, agreed, task := c.gateContext()
 	c.mu.Lock()
-	model := c.meta.Model
-	a := c.allocation()
-	a.Purpose = "gate"
 	// The whole command as the model wrote it: the request's resources are its pieces without
 	// the && and | between them, and the gate took "brew info ... | head" for an install.
-	command := ""
-	if r.Action == "shell" {
-		if it := c.item(c.tools[r.Source.ID]); it != nil {
-			command = ocShellCommand(it.Input)
-		} else {
-			command = c.oc.cmds[r.Source.ID] // a subagent's
+	command, cwd, ofShell := "", dir, false
+	from, input := "", json.RawMessage(nil) // the tool that asks, and what it was given
+	if it := c.item(c.tools[r.Source.ID]); it != nil {
+		from, input = it.Tool, it.Input
+	} else if in := c.oc.cmds[r.Source.ID]; in != nil { // a subagent's
+		from, input = "Bash", in
+	}
+	if from == "Bash" {
+		ofShell = ocShellCommand(input) != ""
+		if r.Action == "shell" {
+			command = ocShellCommand(input)
+		}
+		var in struct{ Workdir, Cwd string }
+		json.Unmarshal(input, &in)
+		if at := cmp.Or(in.Workdir, in.Cwd); at != "" {
+			cwd = absIn(at, dir)
 		}
 	}
 	reply := func(allow bool, message string) { // under c.mu
@@ -1053,7 +1062,9 @@ func (c *Chat) ocPermission(s *ocServer, session string, raw json.RawMessage) {
 			log.Printf("chat %s: permission reply: %v", c.meta.ID[:8], err)
 		}
 	}
-	if ownCommand(command) {
+	// A command that goes beyond the folder is asked about twice, first for the folder: the question about the command itself comes
+	// in any case (ocRules) and says what it does there.
+	if ownCommand(command) || r.Action == "external_directory" && ofShell {
 		reply(true, "")
 		c.mu.Unlock()
 		return
@@ -1069,14 +1080,14 @@ func (c *Chat) ocPermission(s *ocServer, session string, raw json.RawMessage) {
 		reply(false, searchRefusal(what))
 		return
 	}
-	tool, input := "Bash", map[string]any{"command": strings.Join(r.Resources, "\n")}
+	tool, asked := "Bash", map[string]any{"command": strings.Join(r.Resources, "\n")}
 	if r.Action != "shell" {
-		tool, input = r.Action, map[string]any{"file_path": strings.Join(r.Resources, "\n")}
+		tool, asked = r.Action, map[string]any{"file_path": strings.Join(r.Resources, "\n")}
 		if r.Action == "external_directory" {
 			tool = "Outside the folder"
 		}
 	}
-	step := Permit{Agent: agentName(engineOpenCode), Tool: tool, Input: mustJSON(input), Dir: dir, Gate: true}
+	step := Permit{Agent: agentName(engineOpenCode), Tool: tool, Input: mustJSON(asked), Dir: dir, Gate: true}
 	if task { // what the user has said to it (permits.go)
 		if how := c.permitHow(step, false); how == permitAllowed || how == permitDenied || how == permitOpen {
 			c.mu.Lock()
@@ -1086,31 +1097,47 @@ func (c *Chat) ocPermission(s *ocServer, session string, raw json.RawMessage) {
 		}
 	}
 	c.mu.Lock()
-	if !task && c.takePermit(tool, mustJSON(input)) {
+	if !task && c.takePermit(tool, mustJSON(asked)) {
 		defer c.mu.Unlock()
 		reply(true, "")
 		return
 	}
 	c.mu.Unlock()
-	g := gateAction{Dir: dir, Request: request, Rules: rules, Agreed: agreed, Task: task, Action: r.Action, Resources: r.Resources}
+	g := gateAction{Dir: dir, Request: request, Rules: rules, Agreed: agreed, Task: task, Action: r.Action, Resources: r.Resources, Cwd: cwd, Open: c.gateFolders(), Pieces: r.Action == "shell" && command == ""}
+	if r.Action == "external_directory" && (from == "Read" || from == "Grep" || from == "Glob") {
+		var in struct {
+			Path string `json:"file_path"`
+		}
+		json.Unmarshal(input, &in)
+		if in.Path != "" { // what it looks at there, not all that lies beside it
+			g.Action, g.Resources = "read", []string{absIn(in.Path, dir)}
+			if from != "Read" {
+				g.Action = "grep"
+			}
+		}
+	}
 	for _, f := range r.Metadata.Files {
 		g.Patch += f.Patch
 	}
-	allow, why, cost := gate(g, gateBy(s, model, a))
+	v := c.gated(g)
+	allow, why := v.allow, v.why
+	if !v.judged {
+		if why = "The gate couldn't decide"; task {
+			why = gateCant
+		}
+	}
 	how := ""
-	if task && !allow && !strings.HasPrefix(why, gateCant) {
+	if task && !allow && v.judged {
 		step.Why = clip(oneLine(why), 600)
 		how = c.permitHow(step, true)
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.ocCost += cost
+	c.ocCost += v.cost
 	if allow {
-		log.Printf("chat %s: gate allowed %s %s (%s)", c.meta.ID[:8], r.Action, clip(strings.Join(r.Resources, " "), 80), why)
 		reply(true, "")
 		return
 	}
-	log.Printf("chat %s: gate asks about %s %s (%s)", c.meta.ID[:8], r.Action, clip(strings.Join(r.Resources, " "), 80), why)
 	if c.oc.srv != s {
 		return
 	}
@@ -1119,10 +1146,10 @@ func (c *Chat) ocPermission(s *ocServer, session string, raw json.RawMessage) {
 		return
 	}
 	if task {
-		c.ocRefused(session, r.ID, r.Source.ID, tool, input, why)
+		c.ocRefused(session, r.ID, r.Source.ID, tool, asked, why)
 		return
 	}
-	in, _ := json.Marshal(input)
+	in, _ := json.Marshal(asked)
 	id := "ask-" + r.ID
 	c.asks[r.ID], c.oc.asks[r.ID] = id, session
 	ask := &Item{ID: id, Kind: "ask", Tool: tool, ToolID: r.Source.ID, Input: in, RequestID: r.ID,

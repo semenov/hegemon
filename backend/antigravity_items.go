@@ -516,7 +516,7 @@ func (c *Chat) agReviewOver(p *agProc, a agAsk, ask *Item) {
 	}
 	judged := false
 	if how == "" {
-		allow, ok, why := c.softGate(c.gateActionFor(ask.Tool, ask.Input))
+		allow, ok, why := c.softGate(c.gateActionFor(ask.Tool, ask.Input, a.step.Cwd))
 		if allow {
 			c.mu.Lock()
 			defer c.mu.Unlock()

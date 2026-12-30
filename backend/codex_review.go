@@ -118,7 +118,7 @@ func (c *Chat) cxReviewed(params json.RawMessage) {
 	it.State, it.Answer, it.RequestID, it.Review = "pending", "", reviewPrefix+r.ID, &d
 	key := it.Tool + string(it.Input)
 	if r.Review.Status == "denied" && d.Event != nil && softGateJudge != nil && !c.cx.autoApproved[key] {
-		go c.cxReviewGate(c.cx.srv, it, d, key)
+		go c.cxReviewGate(c.cx.srv, it, d, key, r.Action.Cwd)
 		return
 	}
 	c.put(it)
@@ -126,8 +126,8 @@ func (c *Chat) cxReviewed(params json.RawMessage) {
 }
 
 // cxReviewGate runs Hegemon's soft check on a step Codex's own reviewer denied in a chat. No lock held.
-func (c *Chat) cxReviewGate(s *cxServer, it *Item, d deniedReview, key string) {
-	allow, judged, why := c.softGate(c.gateActionFor(it.Tool, it.Input))
+func (c *Chat) cxReviewGate(s *cxServer, it *Item, d deniedReview, key, cwd string) {
+	allow, judged, why := c.softGate(c.gateActionFor(it.Tool, it.Input, cwd))
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.cx.srv != s || c.meta.Session != d.Session {

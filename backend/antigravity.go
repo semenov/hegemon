@@ -758,6 +758,11 @@ func agRun(args ...string) ([]byte, error) {
 	return out, err
 }
 
+// agAskOnce is one question without a chat. Till 1.6.6 it was asked with --json, which only `agy usage` has: it never answered.
+func agAskOnce(model, text string) ([]byte, error) {
+	return agRun("--output-format", "json", "--model", strings.TrimPrefix(model, agPrefix), "--mode", "plan", "-p", text)
+}
+
 // parseAgyModels reads `agy models`: "gemini-helium-high	Gemini Helium (High)", a line each.
 func parseAgyModels(out string) []modelInfo {
 	var ms []modelInfo

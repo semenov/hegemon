@@ -140,7 +140,7 @@ func TestOpenCodeSubagents(t *testing.T) {
 	c := testChat(t, newUUID())
 	s := &ocServer{chats: map[string]*Chat{"ses_1": c, "ses_2": c}} // ses_2: by session.created
 	c.meta.Engine, c.meta.Session = engineOpenCode, "ses_1"
-	c.oc = ocOwn{srv: s, cmds: map[string]string{}, asks: map[string]string{}, shells: map[string]ocShell{}}
+	c.oc = ocOwn{srv: s, cmds: map[string]json.RawMessage{}, asks: map[string]string{}, shells: map[string]ocShell{}}
 	send := func(lines ...string) {
 		t.Helper()
 		for _, l := range lines {

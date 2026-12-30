@@ -129,7 +129,7 @@ func (c *Chat) permitHook(r localRequest) (string, error) {
 
 // askInChat: Claude asks in a chat; Hegemon's soft check judges it before bothering the user. No lock held.
 func (c *Chat) askInChat(p *claudeProc, ask *Item) {
-	allow, judged, why := c.softGate(c.gateActionFor(ask.Tool, ask.Input))
+	allow, judged, why := c.softGate(c.gateActionFor(ask.Tool, ask.Input, ""))
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.proc != p {
@@ -159,7 +159,7 @@ func (c *Chat) askInTask(p *claudeProc, ask *Item) {
 		how = of.askPermit(task, step, false)
 	}
 	if how == "" {
-		allow, judged, why := c.softGate(c.gateActionFor(ask.Tool, ask.Input))
+		allow, judged, why := c.softGate(c.gateActionFor(ask.Tool, ask.Input, ""))
 		if allow {
 			c.mu.Lock()
 			defer c.mu.Unlock()
@@ -223,7 +223,7 @@ func (c *Chat) cxPermit(p Permit, ask *Item, status string) {
 	}
 	how := of.askPermit(task, p, false)
 	if how == "" && status == "denied" && p.Review != nil && p.Review.Event != nil && !autoDone {
-		allow, judged, why := c.softGate(c.gateActionFor(p.Tool, p.Input))
+		allow, judged, why := c.softGate(c.gateActionFor(p.Tool, p.Input, p.Cwd))
 		if allow {
 			c.mu.Lock()
 			if c.cx.autoApproved == nil {

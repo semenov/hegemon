@@ -835,6 +835,7 @@ func (c *Chat) cxAsked(l cxLine, p *cxParams) {
 			} `json:"fileSystem"`
 		} `json:"permissions"`
 		Questions  []cxQuestion `json:"questions"`
+		Cwd        string       `json:"cwd"`
 		ServerName string       `json:"serverName"`
 		Mode       string       `json:"mode"`
 		Message    string       `json:"message"`
@@ -914,15 +915,15 @@ func (c *Chat) cxAsked(l cxLine, p *cxParams) {
 	c.asks[req] = ask.ID
 	c.cx.asks[req] = cxAsk{id: l.ID, method: l.Method, params: l.Params, questions: r.Questions}
 	if l.Method != "item/tool/requestUserInput" && softGateJudge != nil {
-		go c.cxGateAsked(c.cx.srv, req, ask)
+		go c.cxGateAsked(c.cx.srv, req, ask, r.Cwd)
 		return
 	}
 	c.cxShowAsked(req, ask)
 }
 
 // cxGateAsked runs Hegemon's soft check on a Codex approval request before putting a card before the user. No lock held.
-func (c *Chat) cxGateAsked(s *cxServer, req string, ask *Item) {
-	allow, judged, why := c.softGate(c.gateActionFor(ask.Tool, ask.Input))
+func (c *Chat) cxGateAsked(s *cxServer, req string, ask *Item, cwd string) {
+	allow, judged, why := c.softGate(c.gateActionFor(ask.Tool, ask.Input, cwd))
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.cx.srv != s {

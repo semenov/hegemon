@@ -161,6 +161,8 @@ func openrouterRig(t *testing.T, port string) (c *Chat, reqs string, credits fun
 	t.Cleanup(func() { mock.Process.Kill(); mock.Wait() })
 	t.Setenv("OPENROUTER_API_KEY", "stand-in")
 	t.Setenv("TOWER_OPENROUTER", "http://127.0.0.1:"+port+"/v1/")
+	softGateJudge = defaultSoftGateJudges // the stand-in is asked first, the chat being on it
+	t.Cleanup(func() { softGateJudge = nil })
 	t.Setenv("OPENCODE_CONFIG_CONTENT", `{"provider":{"openrouter":{"options":{"baseURL":"http://127.0.0.1:`+port+`/v1"}}}}`)
 	bin := filepath.Join(home, "bin", "hegemon")
 	if out, err := exec.Command("go", "build", "-o", bin, ".").CombinedOutput(); err != nil {

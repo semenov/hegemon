@@ -74,6 +74,7 @@ chat %s: files: %v
 chat %s: from the program %q: %d characters, %s
 chat %s: gate allowed %s %s (%s)
 chat %s: gate asks about %s %s (%s)
+chat %s: gate has nobody to judge %s %s
 chat %s: gave task %s to %s
 chat %s: going on (cut off: %v, messages to send again: %d, in the background: %d)
 chat %s: idle, stopping antigravity
@@ -174,6 +175,9 @@ dictation: whisper-server started (pid %d)
 dictation: whisper-server stopped (idle)
 files: deleting %s… from the relay: %v
 folders: %v
+gate: Codex the short way: %v
+gate: a judge didn't answer: %v
+gate: a judge's answer can't be read (%d characters)
 hegemon serve: projects in %s, permission mode %s
 item %s (%s) can't be saved as it is, only its text
 limits of %s: %v

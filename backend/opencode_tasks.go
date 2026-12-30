@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
@@ -30,9 +31,9 @@ type ocOwn struct {
 	model    string    // the model it's set to, as ours are named
 	readOnly bool      // how it was opened: the next task may need to write, or another copy (openPlace)
 	copy     int
-	reminded bool              // it has the task's rules in its instructions (ocRemind)
-	asks     map[string]string // the session that asked, by request: a subagent has its own
-	cmds     map[string]string // a subagent's commands, by call
+	reminded bool                       // it has the task's rules in its instructions (ocRemind)
+	asks     map[string]string          // the session that asked, by request: a subagent has its own
+	cmds     map[string]json.RawMessage // a subagent's commands, by call
 	shells   map[string]ocShell
 	agents   map[string]string // a subagent's card, by its session
 }
@@ -142,7 +143,7 @@ func (c *Chat) ocOpen() (*ocServer, error) {
 			return nil, err
 		}
 		fresh = true
-		c.oc = ocOwn{srv: s, readOnly: c.meta.ReadOnly, copy: c.meta.Copy, asks: map[string]string{}, cmds: map[string]string{}, shells: map[string]ocShell{}}
+		c.oc = ocOwn{srv: s, readOnly: c.meta.ReadOnly, copy: c.meta.Copy, asks: map[string]string{}, cmds: map[string]json.RawMessage{}, shells: map[string]ocShell{}}
 	}
 	fail := func(err error) (*ocServer, error) {
 		if fresh {
