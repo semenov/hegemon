@@ -28,7 +28,28 @@ final class SidePages {
     var on: Bool { sides > 0 }
 
     func appeared() { sides += 1 }
-    func gone() { sides -= 1; closeAll() }
+    func gone() {
+        sides -= 1
+        closeAll()
+        if sides == 0 { (columnRoom, column) = (nil, nil) }
+    }
+
+    /// The one on the screen beside the list, as that screen has it (ChatScreen opens and closes it).
+    var chat: ChatModel?
+    /// Which screen that is: two have the same chat for a moment as a window changes between narrow and wide.
+    @ObservationIgnored var screen: UUID?
+    /// The chat whose tasks have room beside it as a column (TasksColumn), put away or not.
+    var columnRoom: String?
+    /// The chat whose tasks are in the column now.
+    var column: String?
+    /// The user has put it away: remembered on this device, for all the projects. The button of the tasks over the field brings it back.
+    var columnAway = UserDefaults.standard.bool(forKey: "tasksColumnAway") { didSet { UserDefaults.standard.set(columnAway, forKey: "tasksColumnAway") } }
+
+    /// The column has come while these very tasks were open as a page: a task open in that stays, in its place.
+    func listGoes(_ chat: String, task: TaskOver?) {
+        guard let i = pages.firstIndex(where: { $0.over.chat.id == chat && $0.over.isList }) else { return }
+        if let task { pages[i] = Page(over: task, first: true) } else { pages.remove(at: i) }
+    }
 
     /// `fresh`: in place of what's open, else over it. A panel that's open goes first: the page would be under it.
     func open(_ over: TaskOver, fresh: Bool) {
@@ -42,6 +63,7 @@ final class SidePages {
 
     private func add(_ over: TaskOver, fresh: Bool) {
         if let top = pages.last, top.over.same(as: over) { return }
+        if over.isList, over.chat.id == column { return closeAll() } // it's there already, beside the chat
         withAnimation(.easeOut(duration: 0.15)) {
             if fresh { pages = [Page(over: over, first: true)] } else { pages.append(Page(over: over, first: false)) }
         }

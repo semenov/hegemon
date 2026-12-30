@@ -115,9 +115,15 @@ struct TaskList: View {
     @State private var cancelling: Boxed<Todo>?
     /// Beside the list it has the bar of the other pages there, not a heading and a cross of its own.
     @Environment(\.leavePage) private var beside
+    /// The third column: a task opens beside it, over the chat.
+    @Environment(\.isTasksColumn) private var column
     private var aside = Beside()
     @Leaving private var dismiss
     @State private var error: String?
+
+    private func open(_ id: String, session: Bool = false) {
+        if column { SidePages.shared.open(TaskOver(chat: chat, task: id, session: session), fresh: true) } else if session { talk = id } else { shown = id }
+    }
 
     private var busy: Bool { chat.state.busy }
     private var auto: AutoMode? { chat.meta.auto }
@@ -182,7 +188,11 @@ struct TaskList: View {
                     }
                     .navigationTitle(tr("Tasks", "Задачи"))
                     .navigationBarTitleDisplayMode(.inline)
-                    .modifier(ListBarBeside(on: beside != nil))
+                    .modifier(ListBarBeside(on: beside != nil, column: column))
+                    .onChange(of: SidePages.shared.column == chat.id, initial: true) { _, now in
+                        guard now, beside != nil else { return }
+                        SidePages.shared.listGoes(chat.id, task: (shown ?? talk).map { TaskOver(chat: chat, task: $0, session: shown == nil) })
+                    }
             }
         }
         .alert(tr("Couldn't do that", "Не получилось"), isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
@@ -204,7 +214,7 @@ struct TaskList: View {
     private var list: some View {
         List {
             VStack(alignment: .leading, spacing: 6) {
-                if beside == nil { HStack {
+                if beside == nil, !column { HStack {
                     Text(tr("Tasks", "Задачи")).font(.ui(22, .semibold)).foregroundStyle(Theme.text)
                     Spacer()
                     Button { dismiss() } label: {
@@ -224,7 +234,7 @@ struct TaskList: View {
             .padding(.top, 8)
             .plainRow()
             autoSwitch.plainRow()
-            if auto?.two != nil { AtOnce(chat: chat, open: { shown = $0 }).plainRow() }
+            if auto?.two != nil { AtOnce(chat: chat, open: { open($0) }).plainRow() }
             // All that wait for the chat's limit, and the chat with them.
             if let store = chat.store, chat.todos.contains(where: { $0.limit == true && $0.spare == nil && $0.chosen != true }), !store.moves(from: chat.meta.engine).isEmpty {
                 VStack(alignment: .leading, spacing: 12) {
@@ -244,7 +254,8 @@ struct TaskList: View {
                 title(tr("In progress", "В работе"), .running, works.count).plainRow()
                 ForEach(works, id: \.[0].id) { w in
                     if w.count == 1 { item(w[0]) } else {
-                        SharedCard(tasks: w, later: w[0].isLater(auto)) { Haptics.tap(); shown = $0.id } session: { Haptics.tap(); talk = w[0].id }
+                        SharedCard(tasks: w, later: w[0].isLater(auto)) { Haptics.tap(); open($0.id) } session: { Haptics.tap(); open(w[0].id, session: true) }
+                            .openBeside(w.map(\.id), of: chat.id)
                             .plainRow()
                     }
                 }
@@ -259,7 +270,7 @@ struct TaskList: View {
         .animation(.snappy, value: chat.doneTodos)
         .cancelsTask($cancelling.unboxed()) { t, why in run { await chat.cancelTodo(t.id, why) } }
         .scrollContentBackground(.hidden)
-        .padding(.top, beside == nil ? 14 : 0)
+        .padding(.top, beside == nil && !column ? 14 : 0)
         .ignoresSafeArea(.keyboard, edges: .bottom) // a page's keyboard, over it
         .pageGround()
         .overlay {
@@ -361,7 +372,8 @@ struct TaskList: View {
     /// A tap opens it. Starting one alone is a swipe, or in its page's menu.
     private func row(_ t: Todo) -> some View {
         TaskCard(task: t, grip: t.status == .new, later: t.isLater(auto))
-            .onTapGesture { Haptics.tap(); shown = t.id }
+            .openBeside([t.id], of: chat.id)
+            .onTapGesture { Haptics.tap(); open(t.id) }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("task.row")
     }
@@ -640,7 +652,13 @@ private struct TaskDetails: View {
     }
 
     /// As over the card's title, in the size it has on a question's page (EntryPage); a tap leads to the project's tasks.
-    private func projectLine(_ name: String) -> some View {
+    @ViewBuilder private func projectLine(_ name: String) -> some View {
+        if SidePages.shared.column == chat.id { // they're beside it already
+            Text(name).font(.ui(15, .semibold)).foregroundStyle(Theme.violet).lineLimit(1).accessibilityIdentifier("task.project")
+        } else { projectButton(name) }
+    }
+
+    private func projectButton(_ name: String) -> some View {
         Button {
             Haptics.tap()
             hideKeyboard()
@@ -1100,8 +1118,9 @@ struct CloseBack: View {
 /// The list's bar beside the chats; over the whole screen it has a heading of its own.
 private struct ListBarBeside: ViewModifier {
     let on: Bool
+    let column: Bool
     func body(content: Content) -> some View {
-        if on { content.toolbar { ToolbarItem(placement: .topBarLeading) { CloseBack(list: true) } } } else { content.toolbar(.hidden, for: .navigationBar) }
+        if column { content.modifier(TasksColumnBar()) } else if on { content.toolbar { ToolbarItem(placement: .topBarLeading) { CloseBack(list: true) } } } else { content.toolbar(.hidden, for: .navigationBar) }
     }
 }
 

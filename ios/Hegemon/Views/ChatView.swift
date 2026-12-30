@@ -141,7 +141,11 @@ struct ChatView: View {
             hideKeyboard()
             // The only one itself; of several, which.
             if waiting.count == 1 { tasks = TaskOver(store, waiting[0]) } else { tasks = TaskOver(chat: chat); tasks?.questions = true }
-        } open: { hideKeyboard(); tasks = TaskOver(chat: chat) }
+        } open: {
+            hideKeyboard()
+            // Where there's room beside the chat, they come and go there.
+            if SidePages.shared.columnRoom == chat.id { SidePages.shared.columnAway.toggle() } else { tasks = TaskOver(chat: chat) }
+        }
         if store.showsFiles, !chat.meta.isTopic, !chat.meta.isPlanning, !chat.meta.project.isEmpty {
             line.files = { hideKeyboard(); tasks = TaskOver(store, files: chat.meta.project) }
         }

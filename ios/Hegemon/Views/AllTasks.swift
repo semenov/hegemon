@@ -219,10 +219,11 @@ struct AllTasksView: View {
             typing = false
             over = TaskOver(store, chat: w[0].chat, task: w[0].todo.id, session: true)
         }
+        .openBeside(w.map(\.todo.id), of: w[0].chat)
     }
 
     private func card(_ r: TaskRow, project: Bool) -> some View {
-        Button { open(r.chat, r.todo.id) } label: { TaskCard(task: r.todo, project: project ? store.among(r.project) : nil, later: r.todo.isLater()) }
+        Button { open(r.chat, r.todo.id) } label: { TaskCard(task: r.todo, project: project ? store.among(r.project) : nil, later: r.todo.isLater()).openBeside([r.todo.id], of: r.chat) }
             .buttonStyle(.plain)
             .accessibilityIdentifier("all.task")
     }

@@ -35,6 +35,9 @@ struct TaskOver: Identifiable {
         self.init(chat: m, task: task, session: session, borrowed: new)
     }
 
+    /// A project's tasks, or everybody's.
+    var isList: Bool { task == nil && entry == nil && !questions && files == nil }
+
     func same(as o: TaskOver) -> Bool {
         chat.id == o.chat.id && task == o.task && entry == o.entry && questions == o.questions && files == o.files && session == o.session
     }
@@ -147,6 +150,9 @@ struct TaskOverPage: View {
                             }
                         }
                     }
+            }
+            .onChange(of: SidePages.shared.column == over.chat.id, initial: true) { _, now in
+                if now, beside != nil { SidePages.shared.listGoes(over.chat.id, task: nil) }
             }
         } else {
             TaskList(chat: over.chat, task: over.task, session: over.session, late: late)

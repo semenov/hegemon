@@ -1332,13 +1332,24 @@ struct ChatScreen: View {
     @Environment(AppStore.self) private var store
     let id: String
     @State private var model: ChatModel?
+    @State private var me = UUID()
 
     var body: some View {
         Group {
             if let model { ChatView(chat: model) } else { Theme.ground }
         }
-        .onAppear { if model == nil { model = store.chat(id) } }
-        .onDisappear { model?.store?.close(id); model = nil } // the model's: another computer's may be on the screen by now
+        .onAppear {
+            if model == nil { model = store.chat(id) }
+            (SidePages.shared.chat, SidePages.shared.screen) = (model, me)
+        }
+        .onDisappear {
+            let side = SidePages.shared
+            // An iPad's window that goes from narrow to wide or back: the same chat is on a new screen before this one goes. It's that one's now.
+            if side.screen != me, let model, side.chat === model { self.model = nil; return }
+            if side.screen == me { (side.chat, side.screen) = (nil, nil) }
+            model?.store?.close(id) // the model's: another computer's may be on the screen by now
+            model = nil
+        }
     }
 }
 
@@ -1571,12 +1582,45 @@ struct WideSplit: View {
     @State private var columns = NavigationSplitViewVisibility.all
     /// Where the right part is, in the window.
     @State private var right = CGRect.zero
+    /// The window's right edge.
+    @State private var edge: CGFloat = 0
+    @State private var hasTasks = false
+    /// How wide the column is, or would be if it weren't put away; nil: no room for it.
+    @State private var room: CGFloat?
 
+    private var chat: ChatModel? { SidePages.shared.chat.flatMap { $0.id == chatID ? $0 : nil } }
+    /// Counted from the list's end to the window's, so the column itself doesn't change it.
+    private var free: CGFloat { right.width > 0 ? edge - right.minX : 0 }
+    private var column: CGFloat? { hasTasks && !SidePages.shared.columnAway && chat != nil ? room : nil }
+
+    private var chatID: String? { if case .chat(let id) = route { id } else { nil } }
+    private var roomFor: String? { hasTasks && room != nil ? chat?.id : nil }
+    private var columnOf: String? { column == nil ? nil : chat?.id }
+
+    /// The split view is the same one with the column and without it, only narrower: the chat keeps its place.
     var body: some View {
+        sideBySide
+            .background { Color.clear.ignoresSafeArea().onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxX } action: { edge = $0 } }
+            .background { HasTasks(chat: chat) { if let has = $0 { hasTasks = has } } }
+            .onChange(of: free, initial: true) { room = TasksColumn.width(in: free, shown: room != nil) }
+            .onChange(of: roomFor, initial: true) { SidePages.shared.columnRoom = roomFor }
+            .onChange(of: columnOf, initial: true) { SidePages.shared.column = columnOf }
+    }
+
+    private var sideBySide: some View {
+        HStack(spacing: 0) {
+            split
+            if let column, let chat {
+                TasksColumn(chat: chat, store: store).id(chat.id).frame(width: column)
+            }
+        }
+    }
+
+    private var split: some View {
         NavigationSplitView(columnVisibility: $columns) {
             // The list appends a route as on the phone; here it replaces the chat beside it.
             ChatListView(path: Binding(get: { route.map { [$0] } ?? [] }, set: { SidePages.shared.closeAll(); route = $0.last }),
-                         selected: { if case .chat(let id) = route { id } else { nil } }())
+                         selected: chatID)
                 .environment(\.isList, true)
                 .navigationSplitViewColumnWidth(min: 384, ideal: 420, max: 560) // narrower, the buttons over it lie on the switch
                 .overlay(alignment: .trailing) {

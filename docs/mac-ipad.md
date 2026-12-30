@@ -80,6 +80,29 @@ What it took, easy to break:
 
 To see it: the virtual Mac with a server of `stage-inbox.py $S ru` in it (`docs/vm.md`), a task's page, the settings and the model over it, Escape after each. On the iPad `Inbox`, `TaskBack` (`testAll`, `testProject`).
 
+## The tasks as a third column
+
+The user, Dec 31 (hgm-2swdpc): "on a big screen, on an iPad Pro or a Mac… a lot of free space is left, and I think we can show the tasks as a third column… from what width to unfold the tasks into a third column automatically". So: the list of chats, the chat, its
+project's tasks (`TasksColumn.swift`, put there by `WideSplit`). No setting.
+
+- **From what width** (`TasksColumn.width`): counted from what the list of chats leaves, not from the device, so a hidden list, half a screen and a dragged window need nothing of their own. The column comes at 940 points: 340 for it, 600 for the chat, about
+  what the chat has beside the list on an iPad Pro held upright. The chat gets its 820 first, then the column grows, to 420. Once there it leaves only below 910, so it doesn't blink at a window dragged about the threshold. On the Mac all but the 820 is
+  12% more (1049, 1019), as its letters are.
+  In real sizes: iPad Pro 13" in landscape with the list has it (956 left, chat 616); upright only with the list hidden; an 11" one in landscape only with the list hidden; a Mac's window from about 1130 of the Mac's own points (the app's are 0.77 of one) with the list as wide as it comes.
+- **Only with tasks**, finished ones too: else it'd come and go as the last one ends. None, a topic, a draft, a screen that isn't a chat: no column. In the chat over all the projects it has everybody's (`AllTasksView`), as its button has.
+- **Put away and back**: the button of the tasks over the field, where there's room, puts the column away and brings it back instead of opening the page; so does the one in the column's bar (only away). Remembered on the device for all projects (`tasksColumnAway`).
+- **A task tapped there opens over the chat**, in place of the one open before, with a cross; its card gets a violet edge. The column stays. The project's name on a task's page is no button then: its tasks are beside it.
+- A window made wider while the tasks were open as a page: the page goes, a task opened in it stays (`SidePages.listGoes`).
+
+Easy to break:
+
+- The column stands beside the whole split view (`HStack`), not in its right part: there its bar would become one with the chat's. The split view is the same one with and without it, so the chat keeps its place. `free` is measured from the list's end to the window's
+  edge: measured on the right part itself it would change with the column, and blink.
+- The chat's model is the one on the screen (`SidePages.chat`, set by `ChatScreen`). Whether it's the chat over all the projects is asked of the list's row (`overAll`), not of the model: opened before the list came (a cold start) it has no project yet and looks
+  like that one, and everybody's tasks stayed beside a project.
+- Until the chat has loaded the column stays as it was (`HasTasks`), or it would jump at each change of chat.
+- Tested by `WideChat/testColumn` and `testColumnWindow` (iPad; `TOWER_COLUMN=1`, `TOWER_SHOTS`, `TOWER_RU=1`): `python3 tools/stage-column.py <empty dir>`, the server with `<dir>/bin` first in PATH and `TOWER_AGENTS=staged`. XCUITest's own pictures of landscape are cut just where the column is: `simctl io screenshot` beside it.
+
 ## Mac audit, Dec 23 (only point 1 fixed)
 
 The user asked for an analysis of how convenient the Mac app is, before any change to the interface. The list below

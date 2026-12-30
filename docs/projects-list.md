@@ -733,7 +733,7 @@
   through the chat"), and with it the composer's task mode (`asTask`, `onTask`) and the capsule lighting up. An empty list says where
   tasks come from (`whence`). HQ has no tasks of its own: its capsule counts and opens those of all projects (`countedTodos`, `TaskOverPage`). `POST todos` stays on the server; the app calls it only in Debug, `-demoTasks "<text>|<text>"`,
   which is how UI tests add them (`Tasks.add`). The capsule over the chat's box opens it, at
-  the right end: the icon in the state's color and "3 tasks" ("Tasks" with none open, our choice: it's the way to the finished ones).
+  the right end: the icon in the state's color and "3 tasks" ("Tasks" with none open, our choice: it's the way to the finished ones). On a wide screen it shows and hides them beside the chat (`docs/mac-ipad.md`, The tasks as a third column).
   Until Dec 24 it had the count and "+ Task", which opened the same screen; the user had "+ Task" removed. The capsule was picked by them of three looks; a tab of the box, two capsules and press-and-hold on Send were tried before.
   - What's attached to an answer (hgm-dmf887, Dec 25; `backend/answer.go`): pictures, files, a secret, also with no words. To a running task it goes at once; else it waits
     in `todos/<id>-answer.json` (`Todo.AnswerWith` is what the app shows) and goes with the answer. The files are hard-linked into the session's message (`lend`), so a restart
