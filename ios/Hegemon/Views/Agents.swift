@@ -329,7 +329,7 @@ struct AgentsList: View {
                 Button { usage = true } label: {
                     HStack {
                         Image(systemName: "chart.bar.fill")
-                        Text(tr("Token usage", "Расход токенов"))
+                        Text(UsageView.title)
                         Spacer()
                         Image(systemName: "chevron.right")
                     }.font(.ui(15, .medium)).foregroundStyle(Theme.accent)

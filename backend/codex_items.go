@@ -603,6 +603,8 @@ func (c *Chat) cxTurnEnded(p *cxParams) {
 	turn := &Item{ID: c.newID("turn"), Kind: "turn"}
 	if c.state.TurnStart != nil {
 		turn.DurationMS = time.Since(*c.state.TurnStart).Milliseconds()
+		a, thread, since := c.allocation(), c.meta.Session, *c.state.TurnStart
+		time.AfterFunc(2*time.Second, func() { codexReviews(a, thread, since) }) // Codex writes them down meanwhile
 	}
 	if e := p.Turn.Error; e != nil {
 		turn.Error = e.Message

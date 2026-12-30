@@ -508,7 +508,7 @@ models, limits, errors), `antigravity_items.go` (its events → items, cards, qu
 
 ## Token usage (hgm-5zkgq2, Dec 30)
 
-`usage.go` and `usage_agents.go`. Collection starts at the first start of this server. Before then a chat's context, its old costs and its current limits can't tell how many tokens were spent. Interrupted calls can be missing. Only Hegemon's own observations, including HQ, topics and work outside tasks. The date is when the counter arrived. Look at the period in Agents → Token usage or the Usage tab of DoneHistory (API 14). Tap rows to combine filters, tap a filter to remove it. Task keys joined with + are a shared session or batched events, counted once. Task events are classified from Telling before newsTurn hides SILENT. A user steering the same call can't be separated. A service subtotal includes the project chat's automatic calls, inter-chat messages, checks, compaction, names, descriptions and OpenCode's gate. Embedded instructions and the agent's own housekeeping have no separate counter.
+`usage.go` and `usage_agents.go`. Collection starts at the first start of this server. Before then a chat's context, its old costs and its current limits can't tell how many tokens were spent. Interrupted calls can be missing. Only Hegemon's own observations, including HQ, topics and work outside tasks. The date is when the counter arrived. It is shown in "Usage and limits" (below), from the list, Agents, the settings, or the Usage tab of DoneHistory (API 14). Task keys joined with + are a shared session or batched events, counted once. Task events are classified from Telling before newsTurn hides SILENT. A user steering the same call can't be separated. A service subtotal includes the project chat's automatic calls, inter-chat messages, checks, compaction, names, descriptions and OpenCode's gate. Embedded instructions and the agent's own housekeeping have no separate counter.
 
 Observed Dec 30 on scratch projects with TestParity/answer, except Codex (the installed app-server's generated v2 types and actual token_count counters of this session, the sandbox stopped the live Luna probe).
 
@@ -516,4 +516,28 @@ Observed Dec 30 on scratch projects with TestParity/answer, except Codex (the in
 - Codex. thread/tokenUsage/updated has last and total. Last includes cached tokens in input and reasoning in output. The thread total is a high-water mark across restarts. A child thread has its own counters, the model may be unknown. No per-call dollars. A read of rateLimitsByLimitId can give extra buckets. Keep each separately, ignoring the duplicate default.
 - OpenCode Go DeepSeek V4.1 Flash. Each session.step.ended once by session and assistant message, including child sessions. Model from the start of the step. The four parts are separate. One step had 253 input, 16384 cache read, 193 output and 205 reasoning. Go's cost of 0 says nothing about money. On OpenRouter keep the reported cost separately. The Go gate can return text alone, recorded without token counts.
 - Antigravity Gemini Helium. The usage_update's used is context. _meta.antigravity.turnUsage grows within a turn, then the last prompt's result repeats it as usage. Persist positive increments. One result gave 23142 input, 17887 read, 947 output (including 510 thought), 41976 total. Gemini models and the others share limits within their own groups. No dollar charge.
-- Provider windows are independent account readings, including activity elsewhere. Never add percentages together or allocate them by token share. The screen compares readings only within a single reset window. A dash means no data. An incomplete token sum is a lower bound.
+- Provider windows are independent account readings, including activity elsewhere. Never add percentages together or allocate them by token share. A dash means no data. An incomplete token sum is a lower bound.
+- Claude's one-shot calls (`claude -p`: names, titles, descriptions, the gate) have `modelUsage` for the whole of their session, which is that one call: taken by model with the price (`haikuResult`). Till hgm-m2qncr they stood as a model "haiku" with no price.
+- Codex's automatic review of permissions runs in threads of its own (`thread_source: guardian_review`, model `codex-auto-review`), of which the app-server says nothing. Two seconds after a turn `codexReviews` reads their counts from Codex's rollout files, for the purpose `gate` and the turn's task. Till hgm-m2qncr they were missing.
+
+**Checked against the agents' own files** (hgm-m2qncr, Dec 30, the journal's first 19 hours): Codex's rollouts (`token_count`), Antigravity's `brain/<session>/.system_generated/logs/transcript_full.jsonl` (`input_tokens` + `cache_read_tokens` + `output_tokens`) and the one Claude transcript that was still there gave the journal's sums to the token, each thread and chat. Only the Codex reviews were missing: 403 K beside 6.4 M. No doubles. Not checked: OpenCode, four calls; Claude's tasks, whose transcripts are gone. A Claude killed in the middle of a turn still leaves nothing: its counts come with the result.
+
+### The forecast (hgm-m2qncr, Dec 30)
+
+The user: say when a limit runs out at this pace, if that's before it resets; by subscription, not by model. `backend/forecast.go`, `TestForecast*`, on the server so that every app says the same.
+
+- From the provider's percent alone: it has the use outside Hegemon in it, tokens don't. The average since the window began (its reset less its length): on Dec 30 at 19:12 Claude's week was at 62%, so it ends 8 hours before the reset.
+- A point either way (what the percent is rounded to) must not change the answer, else it's `tight`, not `short` or `lasts`.
+- The last day's pace is looked at too, for windows of a week and longer, two days in: it can warn though the average says enough (`lately`), or soften (`slower`). A whole day, since nights are quiet.
+- No forecast: under a tenth of the window passed (half an hour of the 5 hours, 17 hours of the week), or measured over an hour ago for the 5 hours, 12 for the week, a day for the month.
+- One window is known by its reset, give or take two minutes (Codex's wavers by 1 to 3 s). `sawQuota` drops the readings of the window before; a fall of ten points with the same reset is the provider giving some back, and the pace is counted from there. Codex's and Antigravity's 5 hours slide while nothing is spent.
+- In memory only the readings of the windows that are on, equal ones folded; the journal keeps all.
+
+### The screen
+
+`UsageView.swift`. The user on the one before (filters, six tabs, rows that jumped to another tab, the limits at the bottom): "overcomplicated". Now two questions in this order:
+
+1. Will the limits last: a sentence over all, then a line for each subscription with the one window that decides (`UsageForecast.Pool.main`: the most trouble, else the longest being spent), those in trouble first. Pink: used up or ends too early; yellow: may.
+2. What it goes on: projects, tasks or models, the largest five, "Show all".
+
+All the rest is a tap deeper, in `UsageDetail`: a subscription with all its windows and the models that spent the most, a project, a task, a model; "More details" has the subscriptions, the purposes, the chats, the cache, prices and since when it's counted. Rows there lead nowhere further, on purpose. A subscription's models are Hegemon's tokens, never shown as shares of the limit. Opened, the screen has the agents asked for their limits anew (`refreshAgents`).

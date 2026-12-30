@@ -62,8 +62,7 @@ type quota struct {
 	Plan string `json:"plan,omitempty"`
 	At   int64  `json:"at"`
 	codexWindow
-	First   *float64 `json:"first,omitempty"`
-	FirstAt int64    `json:"first_at,omitempty"`
+	base bool // counted from here, not from the window's beginning (sawQuota)
 }
 
 func (c *Chat) allocation() allocation {
@@ -156,6 +155,7 @@ type journal struct {
 	seen       map[string]bool
 	high       map[string]int64
 	named      map[string]string
+	quotas     map[quotaKey][]quota // of the windows on now
 	since      int64
 	gap        bool
 }
@@ -176,6 +176,9 @@ func (j *journal) index(o observation) {
 	if o.Thread != "" {
 		j.high[o.Thread] = o.High
 	}
+	for _, q := range o.Limits {
+		j.sawQuota(q)
+	}
 	if j.since == 0 {
 		j.since = o.At
 	}
@@ -195,7 +198,7 @@ func (j *journal) start(dir string) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	j.dir, j.seen, j.high = dir, map[string]bool{}, map[string]int64{}
-	j.named = map[string]string{}
+	j.named, j.quotas = map[string]string{}, nil
 	j.since, j.tail, j.gap = 0, nil, false
 	if os.MkdirAll(dir, 0700) != nil {
 		j.gap = true
@@ -308,13 +311,13 @@ func (r *usageRow) add(v amounts) {
 }
 
 type usageReport struct {
-	Since   int64      `json:"since"`
-	Gap     bool       `json:"gap"`
-	Service *usageRow  `json:"service,omitempty"`
-	Total   usageRow   `json:"total"`
-	Rows    []usageRow `json:"rows"`
-	More    bool       `json:"more"`
-	Limits  []quota    `json:"limits"`
+	Since   int64       `json:"since"`
+	Gap     bool        `json:"gap"`
+	Service *usageRow   `json:"service,omitempty"`
+	Total   usageRow    `json:"total"`
+	Rows    []usageRow  `json:"rows"`
+	More    bool        `json:"more"`
+	Limits  []quotaView `json:"limits"`
 }
 
 func (j *journal) report(q url.Values, now time.Time) usageReport {
@@ -327,7 +330,7 @@ func (j *journal) report(q url.Values, now time.Time) usageReport {
 		from = dayStart(now.UnixMilli(), loc).AddDate(0, 0, 1-min(days, 36500)).UnixMilli()
 	}
 	j.mu.Lock()
-	out := usageReport{Since: j.since, Gap: j.gap, Total: usageRow{Values: amounts{}, Known: map[string]int{}}, Rows: []usageRow{}, Limits: []quota{}}
+	out := usageReport{Since: j.since, Gap: j.gap, Total: usageRow{Values: amounts{}, Known: map[string]int{}}, Rows: []usageRow{}, Limits: j.limits(now.Unix())}
 	dir := j.dir
 	names := maps.Clone(j.named)
 	var pages []string
@@ -349,7 +352,6 @@ func (j *journal) report(q url.Values, now time.Time) usageReport {
 		}
 	}
 	groups := map[string]*usageRow{}
-	windows := map[string]quota{}
 	for _, path := range pages {
 		rows, err := readObservations(path)
 		if err != nil {
@@ -359,16 +361,6 @@ func (j *journal) report(q url.Values, now time.Time) usageReport {
 		for _, o := range rows {
 			if o.At < from || o.At > now.UnixMilli() {
 				continue
-			}
-			for _, w := range o.Limits {
-				key := fmt.Sprint(w.Pool, "/", w.Group, "/", w.Minutes)
-				if prev, ok := windows[key]; ok && w.Resets > 0 && prev.Resets == w.Resets && prev.Plan == w.Plan {
-					w.First, w.FirstAt = prev.First, prev.FirstAt
-					if w.First == nil {
-						w.First, w.FirstAt = &prev.Used, prev.At
-					}
-				}
-				windows[key] = w
 			}
 			for _, c := range o.Charges {
 				if c.Purpose == "name" {
@@ -415,11 +407,5 @@ func (j *journal) report(q url.Values, now time.Time) usageReport {
 	start = max(0, min(start, len(out.Rows)))
 	out.More = len(out.Rows)-start > 100
 	out.Rows = out.Rows[start:min(len(out.Rows), start+100)]
-	for _, w := range windows {
-		out.Limits = append(out.Limits, w)
-	}
-	slices.SortFunc(out.Limits, func(a, b quota) int {
-		return cmp.Or(strings.Compare(a.Pool, b.Pool), strings.Compare(a.Group, b.Group), cmp.Compare(a.Minutes, b.Minutes))
-	})
 	return out
 }

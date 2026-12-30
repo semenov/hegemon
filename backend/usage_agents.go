@@ -1,9 +1,13 @@
 package main
 
 import (
+	"bufio"
+	"bytes"
 	"cmp"
 	"encoding/json"
 	"math"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -112,6 +116,72 @@ func (c *Chat) codexCharge(p *cxParams) bool {
 	}
 	v := amounts(u.Last)
 	return meter.record(observation{Thread: usageID(p.ThreadID), High: u.Total.Total, Charges: []charge{a.on("Codex", model, v)}})
+}
+
+// codexReviews counts what Codex's automatic review of permissions took: threads of its own, of which the
+// app-server says nothing, so they're read from the files Codex keeps (only numbers and ids). Afterwards nothing
+// more is written there. since: the turn's beginning.
+func codexReviews(a allocation, thread string, since time.Time) {
+	a.Purpose = "gate"
+	for day := since.Local().AddDate(0, 0, -1); !day.After(time.Now()); day = day.AddDate(0, 0, 1) {
+		files, _ := filepath.Glob(filepath.Join(codexHome(), "sessions", day.Format("2006/01/02"), "rollout-*.jsonl"))
+		for _, path := range files {
+			if st, err := os.Stat(path); err == nil && !st.ModTime().Before(since) {
+				a.codexReview(path, thread, since)
+			}
+		}
+	}
+}
+
+func (a allocation) codexReview(path, thread string, since time.Time) {
+	f, err := os.Open(path)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	id, model := "", "codex-auto-review"
+	for r := bufio.NewReader(f); ; {
+		line, err := r.ReadBytes('\n')
+		if err != nil { // the end, or a line not written to its end
+			return
+		}
+		if id != "" && !bytes.Contains(line, []byte(`"token_count"`)) && !bytes.Contains(line, []byte(`"turn_context"`)) {
+			continue
+		}
+		var d struct {
+			At      time.Time `json:"timestamp"`
+			Type    string
+			Payload struct {
+				Type, ID, Model string
+				Parent          string `json:"parent_thread_id"`
+				Source          any    `json:"thread_source"`
+				Info            *struct {
+					Total struct {
+						Total int64 `json:"total_tokens"`
+					} `json:"total_token_usage"`
+					Last json.RawMessage `json:"last_token_usage"`
+				}
+			}
+		}
+		if json.Unmarshal(line, &d) != nil {
+			continue
+		}
+		p := d.Payload
+		switch {
+		case id == "":
+			if d.Type != "session_meta" || p.Parent != thread || p.Source != "guardian_review" || p.ID == "" {
+				return
+			}
+			id = p.ID
+		case d.Type == "turn_context" && p.Model != "":
+			model = p.Model
+		case p.Type == "token_count" && p.Info != nil && !d.At.Before(since):
+			v := counters(p.Info.Last, "input_tokens", "input", "cached_input_tokens", "read", "cache_write_input_tokens", "write", "output_tokens", "output", "reasoning_output_tokens", "reason", "total_tokens", "total")
+			if len(v) > 0 { // the same total again is dropped by the watermark
+				meter.record(observation{Thread: usageID(id), High: p.Info.Total.Total, Charges: []charge{a.on("Codex", model, v)}})
+			}
+		}
+	}
 }
 
 func (c *Chat) ocCharge(d *ocData, raw []byte, ended bool) bool {
@@ -300,7 +370,15 @@ func (a allocation) haikuResult(out string) string {
 		return out
 	}
 	a.Model = "haiku"
-	claudeCharge(a, []byte(out))
+	// A call of its own: what it calls the session's total is this call's, by model and with the price.
+	var all map[string]json.RawMessage
+	json.Unmarshal([]byte(out), &all)
+	if all["model_usage_since_last_result"] == nil && len(all["modelUsage"]) > 2 {
+		all["model_usage_since_last_result"] = all["modelUsage"]
+		claudeCharge(a, mustJSON(all))
+	} else {
+		claudeCharge(a, []byte(out))
+	}
 	return d.Result
 }
 

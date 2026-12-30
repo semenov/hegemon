@@ -27,7 +27,7 @@ struct DoneHistory: View {
                 .background(Theme.ground)
         }
         .background(Theme.ground)
-        .navigationTitle(tab == .usage ? tr("Token usage", "Расход токенов") : tr("Done tasks", "Сделанные задачи"))
+        .navigationTitle(tab == .usage ? UsageView.title : tr("Done tasks", "Сделанные задачи"))
         .navigationBarTitleDisplayMode(.inline)
     }
 }

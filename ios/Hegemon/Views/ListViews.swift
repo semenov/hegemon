@@ -463,7 +463,7 @@ struct ChatListView: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel(tr("Token usage", "Расход токенов"))
+                        .accessibilityLabel(UsageView.title)
                         .accessibilityIdentifier("list.usage")
                     } else {
                         Text(tr("Limits", "Лимиты")).font(.ui(13, .medium)).foregroundStyle(Theme.muted).lineLimit(1)

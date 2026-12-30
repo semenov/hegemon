@@ -192,7 +192,7 @@ struct SettingsSheet: View {
             .panel(isPresented: $agents) { AgentsSheet().environment(store) }
             if (store.server?.api ?? 0) >= 14 {
                 divider
-                opens(tr("Token usage", "Расход токенов"), "", id: "usage") { usage = true }
+                opens(UsageView.title, "", id: "usage") { usage = true }
                     .panel(isPresented: $usage, height: 720) {
                         UsageSheet().environment(store)
                     }

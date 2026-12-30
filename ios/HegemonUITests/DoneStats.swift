@@ -35,23 +35,43 @@ final class DoneStats: XCTestCase {
     /// Paired with a scratch server containing the sample in tools/stage-usage.py.
     func testUsage() throws {
         guard let relay = env["TOWER_USAGE_RELAY"] else { throw XCTSkip("Needs usage records") }
-        app.launchArguments = ["-relay", relay, "-demoScreen", "usage", "-AppleLanguages", "(ru)"]
+        app.launchArguments = ["-relay", relay, "-demoScreen", "usage"] + (ru ? ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU"] : [])
         start()
-        let codex = app.buttons["usage.row.Codex"]
-        XCTAssertTrue(codex.waitForExistence(timeout: 12))
-        XCTAssertTrue(app.buttons["usage.axis.project"].exists)
+        let verdict = app.staticTexts["usage.verdict"]
+        XCTAssertTrue(verdict.waitForExistence(timeout: 12))
+        XCTAssertTrue(verdict.label.contains("Claude"), verdict.label)
         shot("usage")
-        codex.tap()
-        XCTAssertTrue(app.buttons["usage.row.Example"].waitForExistence(timeout: 8))
-        app.buttons["usage.row.Example"].tap()
-        XCTAssertTrue(app.buttons["usage.row.garden"].waitForExistence(timeout: 8))
-        app.buttons["usage.row.garden"].tap()
-        XCTAssertTrue(app.buttons["usage.row.hgm-123456"].waitForExistence(timeout: 8))
-        shot("usage-task")
-        app.buttons["usage.filter.reset"].tap()
-        XCTAssertTrue(codex.waitForExistence(timeout: 8))
+        app.buttons["usage.limit.Claude"].tap()
+        let detail = app.descendants(matching: .any)["usage.detail"]
+        XCTAssertTrue(detail.waitForExistence(timeout: 8))
+        shot("usage-limit")
         app.swipeUp(velocity: 700)
-        shot("usage-limits")
+        shot("usage-limit-below")
+        close(detail)
+        // The projects are there at once; a task's name and what's in it.
+        XCTAssertTrue(app.buttons["usage.row.garden"].exists)
+        app.buttons["usage.axis.task"].tap()
+        let task = app.buttons["usage.row.hgm-123456"]
+        XCTAssertTrue(task.waitForExistence(timeout: 8))
+        app.swipeUp(velocity: 700)
+        shot("usage-tasks")
+        app.buttons["usage.details"].tap()
+        XCTAssertTrue(detail.waitForExistence(timeout: 8))
+        shot("usage-details")
+        close(detail)
+        app.buttons["usage.axis.model"].tap()
+        XCTAssertTrue(app.buttons["usage.row.gpt-6.2-sol"].waitForExistence(timeout: 8))
+        app.buttons["usage.all.model"].tap()
+        XCTAssertTrue(app.buttons["usage.row.claude-haiku-5-5"].waitForExistence(timeout: 8))
+        app.buttons["usage.period"].tap()
+        sleep(1)
+        shot("usage-period")
+    }
+
+    private func close(_ detail: XCUIElement) {
+        app.swipeDown(velocity: .fast)
+        if !detail.waitForNonExistence(timeout: 2) { app.swipeDown(velocity: .fast) }
+        XCTAssertTrue(detail.waitForNonExistence(timeout: 5))
     }
 
     func testAll() throws {

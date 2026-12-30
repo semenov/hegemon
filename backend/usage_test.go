@@ -23,6 +23,7 @@ func startTestMeter(t *testing.T) string {
 		meter.tail = nil
 		meter.pages = nil
 		meter.since = 0
+		meter.quotas = nil
 	})
 	return dir
 }
@@ -112,7 +113,10 @@ func TestUsageLimits(t *testing.T) {
 	if len(g.Limits) != 3 || g.Limits[2].Used != .4 || g.Total.N != 0 {
 		t.Fatal(g)
 	}
-	if s := meter.report(url.Values{"days": {"1"}}, time.Now().Add(48*time.Hour)); len(s.Limits) > 0 {
+	if s := meter.report(url.Values{"days": {"1"}}, time.Now().Add(48*time.Hour)); len(s.Limits) != 3 || s.Limits[2].State != "stale" { // whatever the period
+		t.Fatal(s)
+	}
+	if s := meter.report(url.Values{}, time.Now().Add(8*24*time.Hour)); len(s.Limits) > 0 {
 		t.Fatal(s)
 	}
 }
@@ -134,6 +138,42 @@ func TestUsageService(t *testing.T) {
 	recordCharge("", a.openCode(goGateModel, amounts{}))
 	g := usageFor("by=purpose&project=bread")
 	if g.Total.N != 3 || g.Total.Known["total"] != 2 || g.Service == nil || g.Service.Values["total"] != 373 {
+		t.Fatalf("%+v", g)
+	}
+}
+
+func TestUsageOneShot(t *testing.T) {
+	startTestMeter(t)
+	allocation{Purpose: "title"}.haikuResult(`{"result":"ok","uuid":"x","usage":{"input_tokens":2},"modelUsage":{"claude-haiku-5-5":{"inputTokens":2,"outputTokens":4,"cacheReadInputTokens":649,"cacheCreationInputTokens":3794,"costUSD":0.0007}}}`)
+	if g := usageFor("by=model"); g.Total.N != 1 || g.Rows[0].Name != "claude-haiku-5-5" || g.Total.Values["total"] != 4449 || g.Total.Values["estimate"] != .0007 {
+		t.Fatalf("%+v", g)
+	}
+}
+
+// Codex's reviews of permissions run in threads the app-server says nothing of.
+func TestUsageCodexReviews(t *testing.T) {
+	startTestMeter(t)
+	home := t.TempDir()
+	t.Setenv("CODEX_HOME", home)
+	now := time.Now()
+	dir := filepath.Join(home, "sessions", now.Format("2006/01/02"))
+	os.MkdirAll(dir, 0o755)
+	count := func(at time.Time, total, last int) string {
+		return `{"timestamp":"` + at.UTC().Format(time.RFC3339Nano) + `","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"total_tokens":` + strconv.Itoa(total) +
+			`},"last_token_usage":{"input_tokens":` + strconv.Itoa(last-10) + `,"cached_input_tokens":5,"output_tokens":10,"total_tokens":` + strconv.Itoa(last) + `}}}}` + "\n"
+	}
+	meta := func(id, parent, source string) string {
+		return `{"type":"session_meta","payload":{"id":"` + id + `","parent_thread_id":"` + parent + `","source":{"subagent":{"other":"guardian"}},"thread_source":"` + source + `"}}` + "\n" +
+			`{"type":"turn_context","payload":{"model":"codex-auto-review"}}` + "\n"
+	}
+	os.WriteFile(filepath.Join(dir, "rollout-1.jsonl"), []byte(meta("g", "s", "guardian_review")+count(now.Add(-time.Hour), 70, 70)+count(now, 170, 100)+count(now, 170, 100)+count(now, 300, 130)+`{"type":"event_msg","payl`), 0o600)
+	os.WriteFile(filepath.Join(dir, "rollout-2.jsonl"), []byte(meta("other", "t", "guardian_review")+count(now, 900, 900)), 0o600)
+	os.WriteFile(filepath.Join(dir, "rollout-3.jsonl"), []byte(meta("sub", "s", "subagent")+count(now, 900, 900)), 0o600) // counted as it goes
+	for range 2 {
+		codexReviews(allocation{Project: "p", Purpose: "task", Task: "hgm-a"}, "s", now.Add(-time.Minute))
+	}
+	g := usageFor("by=purpose&task=hgm-a&model=codex-auto-review")
+	if g.Total.N != 2 || g.Total.Values["total"] != 230 || g.Total.Values["read"] != 10 || g.Rows[0].Name != "gate" {
 		t.Fatalf("%+v", g)
 	}
 }

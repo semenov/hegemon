@@ -62,4 +62,4 @@ API 12 (Dec 29): new projects are named on the computer (`backend/naming.go`). W
 
 API 13 (Dec 29): what a task changed (`GET /api/chats/:id/taskchanges`, `taskfile`; `docs/files.md`). With an older one there's no card. Nobody is asked to update.
 
-API 14 (Dec 30). Token usage in Agents and the history of tasks. Hidden on older servers.
+API 14 (Dec 30). Token usage in Agents and the history of tasks. Hidden on older servers. The forecast of the limits came later the same day without a number of its own: with a server before it `state` is absent, and the app shows only when each limit resets.

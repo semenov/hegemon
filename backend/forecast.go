@@ -1,0 +1,161 @@
+package main
+
+import (
+	"cmp"
+	"math"
+	"slices"
+	"strings"
+)
+
+// Will a subscription's limit last until it resets? Reckoned from the provider's own percent, which counts what's
+// spent outside Hegemon too, never from tokens (docs/engines.md, The forecast).
+
+const (
+	windowSlack = 120 // seconds: the same window's reset comes a little different each time
+	usedSlack   = .01 // what the providers round to
+	usedDrop    = .1  // a fall this big within a window: the provider gave it back
+	daySeconds  = 24 * 3600
+)
+
+// quotaView is a window as the app gets it. State:
+//   - lasts, tight, short: at the average pace of this window there's enough, about enough, not enough (Ends says when)
+//   - full: used up; unused: nothing spent
+//   - early: too little of the window has passed; stale: not measured lately; over: it has reset since; unknown: no reset is told
+type quotaView struct {
+	quota
+	State string `json:"state"`
+	Ends  int64  `json:"ends,omitempty"`
+	// When it would end at the pace of the last day, where that's before the reset and the average says it lasts.
+	Lately int64 `json:"lately,omitempty"`
+	// The average says short, but at the pace of the last day it would last.
+	Slower bool `json:"slower,omitempty"`
+}
+
+type quotaKey struct {
+	pool, group string
+	minutes     int
+}
+
+// sawQuota keeps the readings of the window that's on now. Caller holds j.mu, or is start.
+func (j *journal) sawQuota(q quota) {
+	if j.quotas == nil {
+		j.quotas = map[quotaKey][]quota{}
+	}
+	k := quotaKey{q.Pool, q.Group, q.Minutes}
+	was := j.quotas[k]
+	if len(was) == 0 {
+		j.quotas[k] = []quota{q}
+		return
+	}
+	last := was[len(was)-1]
+	switch d := q.Resets - last.Resets; {
+	case q.Resets == 0 && q.Used == 0 && last.Resets > q.At, // a window begun doesn't become one not begun
+		q.Resets > 0 && q.Resets <= q.At && last.Resets > q.At: // of one that's over, from a chat that was late
+		return
+	case d > windowSlack || d < -windowSlack, q.Plan != last.Plan && q.Plan != "" && last.Plan != "", last.Used-q.Used >= usedDrop:
+		if last.Used-q.Used >= usedDrop && d <= windowSlack && d >= -windowSlack {
+			q.base = true
+		}
+		was = nil
+	case len(was) > 1 && was[len(was)-2].Used == last.Used && last.Used == q.Used:
+		was = was[:len(was)-1] // the first and the last of equal ones are enough
+	}
+	j.quotas[k] = append(was, q)
+}
+
+// forecast is of the readings of one window, the oldest first.
+func forecast(rows []quota, now int64) quotaView {
+	w := rows[len(rows)-1]
+	v := quotaView{quota: w}
+	length := int64(w.Minutes) * 60
+	left := w.Resets - w.At
+	switch {
+	case w.Resets > 0 && w.Resets <= now:
+		v.State = "over"
+		return v
+	case w.Used >= 1:
+		v.State = "full"
+		return v
+	case now-w.At > min(daySeconds, max(3600, length/14)):
+		v.State = "stale"
+		return v
+	case w.Used <= 0:
+		v.State = "unused"
+		return v
+	case w.Resets == 0 || length == 0 || left > length+windowSlack:
+		v.State = "unknown"
+		return v
+	}
+	// From the window's beginning, or from where the provider gave some back.
+	from, had := w.Resets-length, 0.0
+	if rows[0].base {
+		from, had = rows[0].At, rows[0].Used
+	}
+	passed := w.At - from
+	if passed < length/10 {
+		v.State = "early"
+		return v
+	}
+	ends := func(spent float64, passed int64) int64 { // 0: not before the reset
+		if spent <= 0 || passed <= 0 {
+			return 0
+		}
+		if s := (1 - w.Used) / (spent / float64(passed)); s < float64(left) {
+			return w.At + int64(math.Round(s))
+		}
+		return 0
+	}
+	spent := w.Used - had
+	v.Ends = ends(spent, passed)
+	switch {
+	case v.Ends > 0 && ends(spent-usedSlack, passed) > 0:
+		v.State = "short"
+	case ends(spent+usedSlack, passed) > 0:
+		v.State, v.Ends = "tight", 0
+	default:
+		v.State = "lasts"
+	}
+	// The last day against the average: a week begun slowly may end fast. A day and not less, since people sleep.
+	if length < 3*daySeconds || passed < 2*daySeconds {
+		return v
+	}
+	i := -1
+	for n, r := range rows {
+		if r.At <= w.At-daySeconds*5/6 && (i < 0 || r.At <= w.At-daySeconds) {
+			i = n
+		}
+	}
+	if i < 0 || w.At-rows[i].At > 2*daySeconds {
+		return v
+	}
+	spent, passed = w.Used-rows[i].Used, w.At-rows[i].At
+	switch v.State {
+	case "lasts", "tight":
+		if ends(spent-usedSlack, passed) > 0 {
+			v.Lately = ends(spent, passed)
+		}
+	case "short":
+		v.Slower = ends(spent+usedSlack, passed) == 0
+	}
+	return v
+}
+
+// limits are the windows on now, whatever period is looked at. Caller holds j.mu.
+func (j *journal) limits(now int64) []quotaView {
+	newest := map[string]int64{}
+	for k, rows := range j.quotas {
+		newest[k.pool] = max(newest[k.pool], rows[len(rows)-1].At)
+	}
+	out := []quotaView{}
+	for k, rows := range j.quotas {
+		at := rows[len(rows)-1].At
+		if now-at > 7*daySeconds || newest[k.pool]-at > daySeconds { // the subscription, or this limit of it, is gone
+			continue
+		}
+		out = append(out, forecast(rows, now))
+	}
+	slices.SortFunc(out, func(a, b quotaView) int {
+		return cmp.Or(strings.Compare(a.Pool, b.Pool), strings.Compare(a.Group, b.Group), cmp.Compare(a.Minutes, b.Minutes))
+	})
+	return out
+}
