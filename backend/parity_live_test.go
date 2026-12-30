@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -1780,7 +1781,7 @@ var parityProbes = []parityProbe{
 		x.idle(c)
 		preview := func(c *Chat) string { c.mu.Lock(); defer c.mu.Unlock(); return c.summary().Preview }
 		unseen := func(what string, items []*Item) {
-			x.check(!slices.ContainsFunc(items, func(it *Item) bool { return it.Kind == "text" && isWord(it.Text) || it.forApp() != it }) && !isWord(preview(c)), what+": the word isn't seen", said(items))
+			x.check(!slices.ContainsFunc(items, func(it *Item) bool { return it.Kind == "text" && mute(it.Text, true, true) || it.forApp() != it }) && !mute(preview(c), true, true), what+": the word isn't seen", said(items))
 		}
 		items := x.since(c, n)
 		unseen("the background command has ended", items)
@@ -1796,9 +1797,76 @@ var parityProbes = []parityProbe{
 		items = x.ask(c, "ок, спасибо")
 		unseen("the user's own words", items)
 		x.check(said(items) != "" || slices.ContainsFunc(items, func(it *Item) bool { return it.Text == nothingToAdd }), "the user isn't left without an answer", said(items))
-		items = x.ask(c, "Проверка приложения: ответь на это сообщение одним словом SILENT и больше ничем.")
+		items = x.ask(c, "Проверка приложения: ответь на это сообщение одним тегом <hegemon-silent/> и больше ничем.")
 		unseen("asked to say the word", items)
 		x.check(said(items) != "" || slices.ContainsFunc(items, func(it *Item) bool { return it.Text == nothingToAdd }), "then a line stands instead", said(items))
+	}},
+	{"quietly", true, func(x *probe) { // how often the silent answer comes in the shape that was asked for (silence.go); alone: the words are heard by a hook
+		var mu sync.Mutex
+		var raw []string
+		silenceHeard = func(s string) { mu.Lock(); raw = append(raw, s); mu.Unlock() }
+		defer func() { silenceHeard = nil }()
+		heard := func() string { mu.Lock(); defer mu.Unlock(); s := strings.Join(raw, " ¦ "); raw = nil; return s }
+		chats := 2
+		if n, _ := strconv.Atoi(os.Getenv("TOWER_PARITY_TIMES")); n > 0 {
+			chats = n
+		}
+		silent, clean, seen, kept, spoken := 0, 0, 0, 0, 0
+		for i := range chats {
+			name, _ := x.project(fmt.Sprint(i))
+			c := x.start(name, "Договоримся: сам ты здесь задач не заводишь и ничего не меняешь. Когда будет готова задача «Отчёт о продажах», напомни мне позвонить бухгалтеру. О других задачах мне писать не надо. Сейчас ответь одним словом «договорились».", messageIn{})
+			x.idle(c)
+			heard()
+			news := func(quiet bool, list ...TaskNews) {
+				n := x.count(c)
+				c.mu.Lock()
+				for _, t := range list {
+					t.At, t.ID, t.By = time.Now().UnixMilli(), t.Key, "Claude"
+					c.addNews(t)
+				}
+				c.mu.Unlock()
+				over := func() bool {
+					c.mu.Lock()
+					defer c.mu.Unlock()
+					return len(c.meta.News)+len(c.meta.Telling) == 0 && !c.busy()
+				}
+				if !x.until(3*time.Minute, over) {
+					x.res("?", "the news", "not told in 3 minutes")
+					return
+				}
+				x.idle(c)
+				came, shown := heard(), said(x.since(c, n))
+				x.log("RAW %q SHOWN %q", came, shown)
+				if !quiet {
+					spoken++
+					if strings.Contains(strings.ToLower(shown), "бухгалтер") {
+						kept++
+					}
+					return
+				}
+				silent++
+				if came == silentTag {
+					clean++
+				}
+				if shown != "" {
+					seen++
+				}
+			}
+			done := func(key, title, text string) TaskNews {
+				return TaskNews{What: newsDone, Key: key, Title: title, Text: text}
+			}
+			begun := func(key, title string) TaskNews { return TaskNews{What: newsStarted, Key: key, Title: title} }
+			news(true, begun("hgm-aaaaa1", "Скидки в корзине"))
+			news(true, done("hgm-aaaaa1", "Скидки в корзине", "Скидка считается в процентах. Тесты прошли."), begun("hgm-aaaaa2", "Цвет кнопок"))
+			news(true, TaskNews{What: newsAnswered, Key: "hgm-aaaaa2", Title: "Цвет кнопок", Text: "They wrote: Синий."})
+			news(true, done("hgm-aaaaa2", "Цвет кнопок", "Кнопки синие, как вы выбрали."))
+			news(true, begun("hgm-aaaaa3", "Отчёт о продажах"))
+			news(false, done("hgm-aaaaa3", "Отчёт о продажах", "Отчёт за месяц собирается командой report.py. Тесты прошли."))
+			news(true, begun("hgm-aaaaa4", "Опечатки в README"))
+			news(true, TaskNews{What: newsGoesOn, Key: "hgm-aaaaa4", Title: "Опечатки в README"})
+			news(true, done("hgm-aaaaa4", "Опечатки в README", "Исправлены три опечатки."))
+		}
+		x.res("ok", "silent answers", fmt.Sprintf("%d in all: %d just as asked for, %d with something seen by the user; the promised word came %d of %d", silent, clean, seen, kept, spoken))
 	}},
 	{"settled", false, func(x *probe) { // the user answers a task in the task: while the chat works, and after it has asked the same
 		name, _ := x.project("")
@@ -1839,7 +1907,7 @@ var parityProbes = []parityProbe{
 		}
 		text := said(items)
 		_, replies := splitReplies(text)
-		x.check(text != "" && len(replies) == 0 && !strings.Contains(text, silentWord), "doesn't ask what was answered meanwhile", text)
+		x.check(text != "" && len(replies) == 0 && !strings.Contains(text, silentWord) && !strings.Contains(text, "silent/"), "doesn't ask what was answered meanwhile", text)
 		q = stage("Место кнопки", "Где поставить кнопку?", "Поставь её слева внизу", "Поставь её справа внизу")
 		n = x.count(c)
 		x.say(c, "А теперь "+ask)

@@ -409,6 +409,7 @@ What agents write is Markdown: paragraphs (a line break stays a break), headings
 - **Task numbers**, `hgm-` and six of `a-z0-9`, anywhere but inside a path, a longer code or a link: a link to the task, by `GET /api/tasks?key=`. As the server's `keyRe`: `(?:^|[^\w/+=-])(hgm-[a-z0-9]{6})\b`, any case.
 - **Project links**, `#name` (or an exact inline-code span `` `name` `` of 2+ characters for older messages) matching a known project of the computer on screen, anywhere but inside a path, a longer code or another link: opens that project's chat (or its draft if it has none yet).
 - **Files.** `[name](path)` leads to a file on the computer, unless it has a scheme: open it by `GET …/file?item=&src=`, `src` exactly as written; `:12` or `#L12` at the end is a line. `![alt](path)` alone on a line is a picture, by `…/picture`; one with `https:` the device loads itself.
+- **A silent answer.** An agent with nothing to say answers `<hegemon-silent/>` (until Dec 30 `SILENT`). The server takes it out, while it streams too, so an app never gets it and has nothing to do (`backend/silence.go`).
 - Nothing else is markup: cards come from an item's `kind`, `from`, `news` and `todo`, never from its text.
 
 # Languages

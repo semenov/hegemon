@@ -641,7 +641,11 @@ func (c *Chat) put(it *Item) {
 	if it.Veiled || it.inThread() {
 		c.scheduleSave()
 	} else {
-		cp := *it.forApp().signed()
+		strict := true
+		if it.Kind == "text" && it.State != "streaming" {
+			_, strict = c.waits()
+		}
+		cp := *it.shownAs(strict).signed()
 		c.emit(Event{Op: "put", Item: &cp})
 	}
 	if it.Kind == "turn" && fresh {
@@ -694,7 +698,7 @@ func (c *Chat) appendTo(id, field, s string) {
 		it.InputRaw += s
 	}
 	if it.Veiled {
-		if it.Kind == "text" && !maySilent(it.Text) { // it does say something
+		if it.Kind == "text" && !maySilent(it.Text) && shownText(it.Text, true) != "" { // it does say something
 			c.unveil()
 			it.Veiled = false
 			cp := *it.forApp()

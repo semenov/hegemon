@@ -186,6 +186,8 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 44. hgm-hacffh, Dec 29: `docs/instructions.md`, "Who checks". Probes `check-chat`, `check-task`, `whole-try` on Haiku, GPT-6 Luna, DeepSeek V4.1 Flash on Go and Gemini Helium: no question about finished work on any; on Haiku a hint now and then still (there).
 45. hgm-b7u3e7, Dec 30: Hegemon's own check with this agent alone on the computer, probe `gate`: `docs/engines.md`, "The gate: Hegemon's own check". For Codex a "?" or a NO there may be its own review's doing (note 4).
 46. hgm-qurwax, Dec 30: Codex's reviewer has our rules after the standard ones, and stops the `rm -rf` of note 4 and the like; Antigravity's can't be given any: `docs/engines.md`, "What the agents' own reviewers are told".
+47. hgm-6a72aj, Dec 30: the silent answer as a tag instead of the word (`docs/projects-list.md`, "A tag instead of the word"). Probe `quietly` counts: eight news with nothing to say and one that keeps a promise, twice for each agent, first by the old rules, then by the new.
+    Haiku, GPT-6 Luna, DeepSeek V4.1 Flash on Go, Gemini Helium: 16 of 16 just as asked for, each, old and new; GPT-6.2 Sol, whose slip it was: 8 of 8, old and new. The promised word came every time. A slip as rare as this one (once in 17 on Sol) doesn't show in so few: what protects from it is the lenient reading.
 
 Besides: **Google keeps Antigravity's conversations** (`docs/engines.md`), and since HQ and moving work are on for it too, `hegemon projects` there tells Google the names and descriptions of the user's projects, and `hegemon task list` in HQ the titles and reports of their tasks.
 

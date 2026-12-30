@@ -36,7 +36,9 @@ func TestSilentAnyTurn(t *testing.T) {
 		"sign-in":         sent(messageIn{Text: "Go on.", From: fromSignIn}),
 		"switch":          sent(messageIn{Text: "Go on.", From: fromSwitch}),
 	} {
-		for _, words := range [][]string{{"SILENT"}, {"SIL", "ENT"}, {"**SIL", "ENT**\n"}, {"Nothing here.\n\nSIL", "ENT"}} {
+		for _, words := range [][]string{{"SILENT"}, {"SIL", "ENT"}, {"**SIL", "ENT**\n"}, {"Nothing here.\n\nSIL", "ENT"},
+			{silentTag}, {"<hege", "mon-sil", "ent/>"}, {"`<hegemon-", "silent/>`"}, {"```xml\n<hegemon-sil", "ent/>\n```"}, {"SIL", "ENT reste"}, {"<hegemon-silent/", "> reste"},
+			{"<Hegemon_Silent>", "</Hegemon_Silent>"}, {"<hegemon-sil", "ent"}, {"&lt;hegemon-silent", "/&gt;"}, {"<silent/>"}, {"<hegemon-silent>All ", "is well</hegemon-silent>"}} {
 			t.Run(name+" "+strings.Join(words, "+"), func(t *testing.T) {
 				r := newNewsRig(t)
 				was := r.summary()
@@ -46,7 +48,7 @@ func TestSilentAnyTurn(t *testing.T) {
 				}
 				from := r.seq()
 				r.says(words...)
-				if s := r.seen(from); strings.Contains(s, "SIL") || strings.Contains(s, "ENT") || strings.Contains(s, "thinking") && len(words[0]) < 10 {
+				if s := r.seen(from); strings.Contains(s, "SIL") || strings.Contains(s, "ENT") || strings.Contains(strings.ToLower(s), "silent") || strings.Contains(s, "reste") || strings.Contains(s, "thinking") && len(words[0]) < 10 {
 					t.Fatalf("the apps saw %q", s)
 				}
 				now := r.summary()
@@ -143,19 +145,27 @@ func TestShownText(t *testing.T) {
 	}{
 		{"SILENT", "", ""}, {" `SILENT`. ", "", ""}, {"SIL", "SIL", ""}, {"Silent", "Silent", "Silent"},
 		{"All.\n\nSILENT\n", "All.", "All.\n\n"}, {"All.\n\nSI", "All.\n\nSI", "All.\n\n"}, {"It says SILENT", "It says SILENT", "It says SILENT"},
+		{silentTag, "", ""}, {"<", "<", ""}, {"<hegemon-si", "<hegemon-si", ""}, {"All.\n\n" + silentTag, "All.", "All.\n\n"}, {"All. " + silentTag, "All.", "All. "},
+		{silentTag + "\nThe disk is full, and the backup has failed.", "\nThe disk is full, and the backup has failed.", "\nThe disk is full, and the backup has failed."},
+		{"<hegemon-silent>The disk is full, look.</hegemon-silent>", "The disk is full, look.", "The disk is full, look."},
+		{"It answers `<hegemon-silent/>` then.", "It answers `<hegemon-silent/>` then.", "It answers `<hegemon-silent/>` then."},
+		{"So:\n```\n<hegemon-silent/>\n```\nThat's all.", "So:\n```\n<hegemon-silent/>\n```\nThat's all.", "So:\n```\n<hegemon-silent/>\n```\nThat's all."},
+		{"a < b and <b>bold</b>", "a < b and <b>bold</b>", "a < b and <b>bold</b>"}, {"SILENT reste", "SILENT reste", ""}, {"SILENT mode is on now", "SILENT mode is on now", "SILENT mode is on now"},
 		{"SILENT\nis the word", "SILENT\nis the word", "SILENT\nis the word"}, {"", "", ""},
 	} {
 		if a, b := shownText(c.in, false), shownText(c.in, true); a != c.done || b != c.streaming {
 			t.Errorf("%q: %q %q", c.in, a, b)
 		}
 	}
-	whole, shown := "One\n**S**\n\n- S\n```\nSI\n```\nSILENT\n\nend *S", ""
-	for i := range whole { // what's shown only grows
-		now := shownText(whole[:i+1], true)
-		if !strings.HasPrefix(now, shown) {
-			t.Fatalf("%q after %q", now, shown)
+	for _, whole := range []string{"One\n**S**\n\n- S\n```\nSI\n```\nSILENT\n\nend *S", "One <b> <hegemon-silent/> and two\n<hegemon-silent>\nthree four five six\n</hegemon-silent>\n`<hegemon-silent/>` is a < b", silentTag + " and here is more to say"} {
+		shown := ""
+		for i := range whole { // what's shown only grows
+			now := shownText(whole[:i+1], true)
+			if !strings.HasPrefix(now, shown) {
+				t.Fatalf("%q after %q", now, shown)
+			}
+			shown = now
 		}
-		shown = now
 	}
 }
 
@@ -201,7 +211,7 @@ func TestSilentSaved(t *testing.T) {
 
 func TestSilentTold(t *testing.T) {
 	newNewsRig(t)
-	const mark = "is never answered with that word"
+	const mark = "is never answered with that tag"
 	for _, project := range []string{"one", ""} {
 		for _, engine := range []string{"", engineCodex, engineOpenCode, engineAntigravity} {
 			c := newChat(ChatMeta{Project: project, Engine: engine, Started: true})
@@ -214,6 +224,61 @@ func TestSilentTold(t *testing.T) {
 			if c.meta.PromptRev = promptRev; c.needsNote() || strings.Count(c.ownPrompt(), mark) != 1 {
 				t.Errorf("%q %q: told again, or not at the start", project, engine)
 			}
+		}
+	}
+}
+
+// Words that say something stay, whatever stands beside them; what's nothing to somebody who hasn't asked goes with the mark.
+func TestSilentBesideWords(t *testing.T) {
+	const real = "The upload has failed: the disk is full."
+	for _, words := range []string{real + "\n\n" + silentTag, silentTag + "\n\n" + real, real + "\n\nSILENT", "SILENT\n" + real, "<hegemon-silent>" + real + "</hegemon-silent>"} {
+		r := newNewsRig(t)
+		r.bgEnds()
+		r.says(words)
+		if got := strings.TrimSpace(lastOf(r.c, "text").Text); got != real {
+			t.Errorf("%q left %q", words, got)
+		}
+	}
+	for s, want := range map[string][2]bool{ // nobody waits, the user waits
+		"SILENT reste": {true, false}, silentTag: {true, true}, silentTag + " reste": {true, false}, "Silent": {true, false}, "All as agreed.\n\n" + silentTag: {true, false},
+		"SILENT mode is on now": {false, false}, silentTag + "\nShall I?": {false, false}, "Noted.": {false, false}, "Answer: SILENT": {true, false}, "SILENT 3": {false, false},
+	} {
+		if got := [2]bool{mute(s, false, false), mute(s, true, true)}; got != want {
+			t.Errorf("%q: %v", s, got)
+		}
+	}
+	r := newNewsRig(t)
+	r.userAsks("is it done?", "me")
+	from := r.seq()
+	if r.says("Yes, done.\n\n<hegemon-", "silent/>"); lastOf(r.c, "text").Text != "Yes, done." || strings.Contains(r.seen(from), "hegemon-") {
+		t.Fatalf("%q", r.seen(from))
+	}
+}
+
+// "SILENT reste", as it was saved on Dec 30 in a chat on GPT-6.2 Sol.
+func TestSilentSavedSlip(t *testing.T) {
+	c := testChat(t, "11111111-2222-4333-8444-777777777778")
+	c.restore([]*Item{
+		{ID: "u-1", Kind: "user", Text: "hi", State: "sent"}, {ID: "a", Kind: "text", Text: "Added.", State: "done"}, {ID: "t1", Kind: "turn"},
+		{ID: "u-tn-x", Kind: "user", From: "A task has started", Text: "**A**", State: "sent"}, {ID: "b", Kind: "text", Text: "SILENT reste", State: "done"}, {ID: "t2", Kind: "turn"},
+	})
+	if s := string(c.snapshot()); strings.Contains(s, "reste") || !strings.Contains(s, "Added.") || lastItem(c).State != "quiet" {
+		t.Fatal(s)
+	}
+}
+
+func TestTagTold(t *testing.T) {
+	newNewsRig(t)
+	for _, project := range []string{"one", ""} {
+		c := newChat(ChatMeta{Project: project, Started: true, PromptRev: tagRev - 1})
+		if note := c.promptNote(); !c.needsNote() || strings.Count(note, "instead of the single word SILENT") != 1 {
+			t.Errorf("%q: %s", project, note)
+		}
+		if c.meta.PromptRev = managerRev - 1; strings.Contains(c.promptNote(), "instead of the single word") {
+			t.Errorf("%q: told of a word it never knew", project)
+		}
+		if p := c.ownPrompt(); strings.Contains(p, silentWord) || !strings.Contains(p, silentTag) {
+			t.Errorf("%q: %s", project, p)
 		}
 	}
 }

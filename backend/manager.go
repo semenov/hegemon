@@ -20,8 +20,8 @@ import (
 // over: a restart, a crash or an error before the agent has done anything puts them back, and as they're in one file
 // with the chat they're neither lost nor told twice.
 //
-// Mostly there's nothing to say to them. The agent then answers with one word (silentWord), and nothing of it is ever
-// seen: the message, the thinking and that word are veiled (Item.Veiled), which keeps them from the apps, and go when
+// Mostly there's nothing to say to them. The agent then answers with a tag (silentTag), and nothing of it is ever
+// seen: the message, the thinking and that tag are veiled (Item.Veiled), which keeps them from the apps, and go when
 // the turn is over. The first real word or step lifts the veil. So there's no "noted" in the chat, nothing unread, no
 // notification.
 
@@ -65,9 +65,6 @@ const (
 	newsSaid      = "said"    // a program's message, By it (send.go)
 	newsRefused   = "refused" // more of them than may come
 )
-
-// silentWord is the agent's whole answer when there's nothing to say or do.
-const silentWord = "SILENT"
 
 var (
 	newsSettle = 3 * time.Second  // one task ends and the next begins: told together
@@ -259,15 +256,7 @@ func maySilent(s string) bool {
 
 func isSilent(s string) bool { return bareWord(s) == silentWord }
 
-const wordMarks = " \n\t*_`.[]()\""
-
 func bareWord(s string) string { return strings.ToUpper(trimWord(s)) }
-
-// endsSilent: with some words before it, as the smaller models write.
-func endsSilent(s string) bool {
-	s = strings.TrimSpace(s)
-	return isSilent(s[strings.LastIndex(s, "\n")+1:])
-}
 
 // veil decides whether an item about to be put is kept from the apps; old is what's there under its ID. Caller holds c.mu.
 func (c *Chat) veil(it, old *Item) {
@@ -287,12 +276,13 @@ func (c *Chat) veil(it, old *Item) {
 		}
 		return
 	case "text": // whoever it's for
-		if it.State == "streaming" && mayWord(it.Text) || isWord(it.Text) {
-			it.Veiled = true
-			return
+		waited, strict := c.waits()
+		if it.State == "streaming" {
+			it.Veiled = shownText(it.Text, true) == "" || !strict && maySilent(it.Text)
+		} else {
+			it.Veiled = mute(it.Text, waited, strict)
 		}
-		if (it.State == "streaming" && maySilent(it.Text) || isSilent(it.Text)) && (c.newsVeiled() || c.turnBy(nil) == "tasks") {
-			it.Veiled = true
+		if it.Veiled {
 			return
 		}
 	case "tool", "ask", "compact":
@@ -346,6 +336,9 @@ func shownItems(items []*Item) []*Item {
 	return unsaid(items)
 }
 
+// silenceHeard gets the agent's words as they came, before anything is taken out of them: for the live probe `quietly`.
+var silenceHeard func(text string)
+
 // newsTurn: a turn of the chat has ended, and is about to be put. If it was about the news, or anything else that isn't the
 // user's, and there was nothing to say, it leaves no trace. Caller holds c.mu.
 func (c *Chat) newsTurn(turn *Item) {
@@ -358,6 +351,8 @@ func (c *Chat) newsTurn(turn *Item) {
 			c.newsUpdated = c.meta.Updated // nothing told of its beginning (keepsPlace)
 		}
 	}()
+	waited := !news && (user || asked)
+	strict := waited && !c.newsVeiled()
 	silent, spoke, acted, stopped := false, false, false, false
 	var failure []string // Claude Code says a limit as an answer too
 	for i := len(c.items) - 1; i >= 0 && c.items[i].Kind != "turn" && c.items[i].Kind != "fresh"; i-- {
@@ -368,16 +363,21 @@ func (c *Chat) newsTurn(turn *Item) {
 		case it.Kind == "notice" && it.Text == "Interrupted":
 			stopped = true
 		case it.Kind != "text":
-		case it.Veiled, isWord(it.Text), (news || !user && !asked) && endsSilent(it.Text):
+			continue
+		case silenceHeard != nil:
+			silenceHeard(it.Text)
+		}
+		switch it := c.items[i]; {
+		case it.Parent != "", it.Kind != "text":
+		case it.Veiled, mute(it.Text, waited, strict):
 			silent = true
 			c.del(it.ID)
 		case turn.Error != "" && strings.TrimSpace(it.Text) == strings.TrimSpace(turn.Error):
 			failure = append(failure, it.ID)
-		case it.forApp() != it, !news && c.newsVeiled() && endsSilent(it.Text): // told in the middle, say, and it said both
-			cp := *it
-			cp.Text = strings.TrimSpace(cp.Text[:strings.LastIndex(strings.TrimSpace(cp.Text), "\n")])
+		case it.shownAs(strict) != it: // it said both
+			cp := *it.shownAs(strict)
 			c.put(&cp)
-			spoke = true
+			silent, spoke = true, true
 		default:
 			spoke = true
 		}
@@ -398,7 +398,7 @@ func (c *Chat) newsTurn(turn *Item) {
 		}
 		c.untold(why)
 		return
-	case turn.Error == "" && (silent || !spoke):
+	case turn.Error == "" && (!spoke || silent && !c.asksUser()):
 		turn.State = "quiet"
 	}
 	if before {
@@ -537,7 +537,7 @@ func wordsOf(news []TaskNews) (from, text, note string) {
 	note = "<hegemon-note>\n" + intro + "\n\n" +
 		strings.Join(told, "\n") + more +
 		"\n\nCompare this with what was agreed in this conversation. If something follows from it for you to do or to say, do or say that. " + askAgain +
-		"\n\nIf nothing follows from it, which is usual, answer with the single word " + silentWord + " and nothing else: then the user sees nothing of this.\n</hegemon-note>"
+		"\n\nIf nothing follows from it, which is usual, answer with " + silentAnswer + ": then the user sees nothing of this.\n</hegemon-note>"
 	return from, strings.Join(shown, "\n\n"), note
 }
 
@@ -677,7 +677,7 @@ const managerPrompt = `You are the manager of this project. You answer for its t
 
 - The app tells you by itself, in a message with a hegemon-note, of all that happens to the tasks: one has started (and who does it), was taken along with another, needs the user, got their answer, waits, is done, has failed, was stopped, or asks something of another project. So never look for that yourself with a timer or a loop, and you may promise "when these are done, I'll…": then do it when the news come.
 - Look at each on the surface, without going into the code: is it the right task, done by the agent and model the user wanted, does the report say that what they asked for was done, does anything in it go against what was agreed here, or was something left undone?
-- Mostly there's nothing to say. Then answer such a message with the single word ` + silentWord + ` and nothing else, no "noted": the app shows none of it. The user has seen the task's card and has had its notification: don't repeat a report, or that something started or is done.
+- Mostly there's nothing to say. Then answer such a message with ` + silentAnswer + `, no "noted": the app shows none of it. The user has seen the task's card and has had its notification: don't repeat a report, or that something started or is done.
 ` + silentPrompt + `
 - Do something when it follows from this conversation: go on with what you promised, add the next task you agreed on with the user, start or answer a task with what they have already decided here. Write to the user only when they gain something by it: what they must decide, what went wrong and what you suggest, a promised word, a whole matter finished. Then briefly, and if you did something, say what.
 - A task that needs the user has asked them already: don't ask the same again. They may have answered there a moment ago: before you write to them about it, look with hegemon task show whether it still waits. If they have answered exactly that in this conversation, pass their words on (hegemon task answer); don't decide in their place.
