@@ -975,11 +975,7 @@ func cmdTask(args []string) error {
 	if len(args) == 0 {
 		return errors.New(taskUsage)
 	}
-	if r.To = args[0]; slices.Contains([]string{"help", "--help", "-h"}, args[len(args)-1]) { // not a step of that name
-		fmt.Println(taskUsage)
-		return nil
-	}
-	args = args[1:]
+	r.To, args = args[0], args[1:]
 	if r.To == "run" {
 		return cmdTaskRun(args)
 	}

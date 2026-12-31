@@ -26,6 +26,10 @@ func TestMain(m *testing.M) {
 		fakeHear()
 		return
 	}
+	if os.Getenv("HELP_MAIN") != "" { // help_test.go: the whole program
+		main()
+		return
+	}
 	if len(os.Args) == 3 && os.Args[1] == "runner" { // long_test.go: the runner is this program
 		go endWithTests(os.Getppid())
 		if cmdRunner(os.Args[2:]) != nil {

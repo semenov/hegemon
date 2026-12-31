@@ -31,6 +31,10 @@ import (
 
 func main() {
 	log.SetFlags(log.LstdFlags)
+	if text, asked := helpFor(os.Args[1:]); asked { // before anything is done
+		fmt.Println(text)
+		return
+	}
 	moveFromTower()
 	cmd := "help"
 	if len(os.Args) > 1 {
@@ -49,15 +53,21 @@ func main() {
 	case "login":
 		err = cmdLogin(os.Args[2:])
 	case "logout":
-		err = cmdLogout()
+		if err = nothingAfter(os.Args[1:]); err == nil {
+			err = cmdLogout()
+		}
 	case "install":
-		err = install()
+		if err = nothingAfter(os.Args[1:]); err == nil {
+			err = install()
+		}
 	case "uninstall":
 		err = uninstall(os.Args[2:])
 	case "setup": // the one command from the internet ends with it
 		err = cmdSetup(os.Args[2:])
 	case "update":
-		err = cmdUpdate()
+		if err = nothingAfter(os.Args[1:]); err == nil {
+			err = cmdUpdate()
+		}
 	case "status": // this one to "log" are what the Mac app's settings run (control.go)
 		err = cmdStatus(os.Args[2:])
 	case "restart":
@@ -143,47 +153,7 @@ func main() {
 			fmt.Printf("%s  %-20s %s\n", s.ID[:8], s.Project, s.Title)
 		}
 	default:
-		fmt.Println(`hegemon: the part of Lunokod that works on this ` + computer + `. It runs your coding agents, the app tells them what to do
-
-  hegemon serve      run the service (usually started by ` + serviceManager + `: hegemon install)
-  hegemon install    have hegemon serve run by itself, sign in, connect the first phone
-  hegemon uninstall  remove the service and the program; asks about the chats, the projects stay
-                     (--delete-chats or --keep-chats: without asking)
-  hegemon update     install a newer version now, if there is one; hegemon version
-  hegemon status     whether the server runs, and what it does (--check: is there a newer version)
-  hegemon restart    restart it, or start it; what's cut off goes on by itself
-  hegemon folder     where new projects go; hegemon folder <folder>: go there from now on
-  hegemon log        where its log is; hegemon log --share <file>: one without names, paths and words of yours, to give to somebody
-  hegemon login      sign this ` + computer + ` in by email; hegemon logout
-  hegemon pair       show a code to connect a phone or another device
-  hegemon web        open Lunokod in the browser on this ` + computer + `; --link: show the link instead
-  hegemon devices    list them; hegemon devices revoke <name>, rename <name> <new name>
-  hegemon chats      list chats; hegemon chats whole: put their old parts back into their files, for an older server
-  hegemon backup     the daily copies of the chats, tasks and keys; make one now, take something back
-  hegemon describe   describe projects for the picker (those without one, or the named ones)
-  hegemon dictations how much was dictated and what it cost, by day; hegemon dictations <days>
-  hegemon secret     secrets from the phone, for commands: list, name, run, write, rm
-  hegemon projects   list projects
-  hegemon add        make this folder a project in the app, wherever it lies; hegemon add <folder> [--name <name>]
-                     (moved it? hegemon add <where it is now> --as <project>)
-  hegemon models     the agents' models and their levels, for hegemon task; hegemon models <agent>
-  hegemon handoff    in a chat: move a task to another project's chat (the task on stdin);
-                     --new [name]: to a new project, named after the task if you don't
-  hegemon task       in a chat: add (on stdin), show, edit, model, answer, start, list; in a task's own session, on
-                     that task: done, blocked or stop, with why (on stdin), step "<what>", add,
-                     and in a copy of the project (where it has git) merge and land; with other projects ask, need, wait
-  hegemon parallel   in a chat: how many tasks go at once in this project, and its rules for them
-  hegemon repos      in a chat: the clean repositories this project lies around; add <address>, clone the missing ones,
-                     around: make the project such a one (first it says what would move)
-  hegemon send       for programs and scripts: tell a project's chat something, or give it a task (hegemon send --help):
-                     echo "The backup failed" | hegemon send shop --from "Nightly backup"
-  hegemon use        <name> -- <command>: runs it once nobody else uses that thing
-  hegemon heavy      [--memory 4G] [--disk 10G] -- <command>: a big build or test run, once the computer has room for it
-  hegemon load       free memory, disk and processors, and what heavy things run; hegemon load past: what those that are over took
-  hegemon make       -- <command>: in a task, runs it and notes what it makes outside the project, for the app to clean up
-  hegemon site       --port <port> -- <command>: in a chat or a task, how the project's site is started, so that it opens on the phone
-  hegemon outside    -- <command>: in a Codex chat or task, runs it outside of the sandbox once that's approved
-  hegemon push-test  send a test notification to the paired phones; --to <device>: to that one`)
+		fmt.Println(helpText)
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "hegemon:", err)

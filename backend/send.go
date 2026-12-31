@@ -439,11 +439,6 @@ func cmdSend(args []string) error {
 	var words []string
 	for ; len(args) > 0; args = args[1:] {
 		a := args[0]
-		if a == "--help" || a == "-h" || a == "help" && r.To == "" && len(args) == 1 {
-			self, _ := os.Executable()
-			fmt.Println(sendUsage + self)
-			return nil
-		}
 		to, isValue := map[string]*string{"--from": &r.From, "--task": &r.Title, "--key": &r.Key}[a], false
 		if to == nil {
 			if name, v, ok := strings.Cut(a, "="); ok {

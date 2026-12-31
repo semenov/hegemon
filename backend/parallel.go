@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -185,9 +184,6 @@ func cmdParallel(args []string) error {
 	r := localRequest{Cmd: "parallel"}
 	for _, a := range args {
 		switch {
-		case slices.Contains([]string{"help", "--help", "-h"}, a):
-			fmt.Println(parallelUsage)
-			return nil
 		case (a == "--rules" || a == "--no-rules") && r.To == "":
 			r.To = a[2:]
 		case r.Key == "" && isNumber(a):

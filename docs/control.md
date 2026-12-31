@@ -55,3 +55,9 @@ Restart, folder and log are the same for it. Not updating and removing: those st
 
 `control_test.go`; a trial service with a scratch `HOME` and `TOWER_SERVICE`, its relay out of reach: restart, a server stopped with SIGSTOP, booted out, a broken new version with and without `hegemon.old`. Not tried: the server switched off in System Settings, Login Items; `ps` and systemd on Linux (only built).
 The app: `tools/vm.sh test server`, the whole section in the virtual Mac with real clicks: a restart with nobody at work and with an agent at work, the log saved and opened, the server hung, stopped, with a new version out, without a network, ending at its start.
+
+## The commands' help
+
+- `--help`, `-h` or `help` after any `hegemon` command only prints its help (`backend/help.go`): `main` looks for it before anything else, since `logout --help` once signed out.
+- After `--` it's another program's (`hegemon use phone -- make --help`). A new command needs a line in `helpText` or a case in `helpMore`; `TestHelpOfEvery` reads the names from `main.go`.
+- `logout`, `install` and `update` refuse any word after them.
