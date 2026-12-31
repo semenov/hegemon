@@ -1,3 +1,5 @@
+import groovy.json.JsonSlurper
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -13,6 +15,14 @@ android {
         targetSdk = 36 // 37 has to ask before it touches the home network: docs/android.md
         versionCode = 1
         versionName = "0.1.0"
+        // Our Firebase project, for the notifications (docs/android.md): four names out of the file it gives for this app, none of them a secret.
+        // Without the file the app is built all the same and gets no notifications.
+        val google = file("google-services.json").takeIf { it.exists() }?.let { JsonSlurper().parse(it) as Map<*, *> }
+        val project = google?.get("project_info") as Map<*, *>?
+        val client = (google?.get("client") as List<*>?)?.map { it as Map<*, *> }?.first { c -> ((c["client_info"] as Map<*, *>)["android_client_info"] as Map<*, *>)["package_name"] == applicationId }
+        for ((name, value) in mapOf("GOOGLE_PROJECT" to project?.get("project_id"), "GOOGLE_SENDER" to project?.get("project_number"),
+            "GOOGLE_APP" to (client?.get("client_info") as Map<*, *>?)?.get("mobilesdk_app_id"), "GOOGLE_KEY" to ((client?.get("api_key") as List<*>?)?.first() as Map<*, *>?)?.get("current_key")))
+            buildConfigField("String", name, "\"${value ?: ""}\"")
     }
     buildTypes {
         release {
@@ -80,6 +90,7 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:1.7.0")
     implementation("androidx.camera:camera-view:1.7.0")
     implementation("com.google.zxing:core:3.6.0")
+    implementation("com.google.firebase:firebase-messaging:26.0.3") // notifications; nothing of Google Analytics comes with it
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
     testImplementation("junit:junit:4.13.2")
 }

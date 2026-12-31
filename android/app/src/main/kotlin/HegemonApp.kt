@@ -23,6 +23,7 @@ import kotlinx.coroutines.launch
 class HegemonApp : Application() {
     /** All that isn't a screen: it outlives them, so a phone that's turned loses nothing. */
     lateinit var computers: Computers; private set
+    lateinit var notes: Notes; private set
 
     override fun onCreate() {
         super.onCreate()
@@ -32,9 +33,15 @@ class HegemonApp : Application() {
         if (BuildConfig.DEBUG) Log.also = { android.util.Log.i("hegemon", it) }
         val network = getSystemService(ConnectivityManager::class.java)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-        computers = Computers(World(OkNet { network.activeNetwork != null }, SealedKeys(noBackupFilesDir.resolve("keys")), Disk(noBackupFilesDir), scope, SystemClock::elapsedRealtime)) {
+        val keys = SealedKeys(noBackupFilesDir.resolve("keys"))
+        val disk = Disk(noBackupFilesDir)
+        notes = Notes(this, disk, keys)
+        computers = Computers(World(OkNet { network.activeNetwork != null }, keys, disk, scope, SystemClock::elapsedRealtime, told = notes)) {
             (Settings.Global.getString(contentResolver, Settings.Global.DEVICE_NAME)?.trim()?.ifEmpty { null } ?: Build.MODEL).take(40)
         }
+        notes.onScreen = { computers.onScreen }
+        notes.addressChanged = computers::addressChanged
+        notes.start()
         network.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
             private var last: Network? = network.activeNetwork
             override fun onAvailable(now: Network) {
@@ -56,6 +63,7 @@ class HegemonApp : Application() {
 
 class MainActivity : ComponentActivity() {
     private val computers get() = (application as HegemonApp).computers
+    private val notes get() = (application as HegemonApp).notes
 
     /** What Android draws itself (Copy, Paste) speaks our language too. */
     override fun attachBaseContext(base: Context) = super.attachBaseContext(Language.dress(base))
@@ -75,10 +83,12 @@ class MainActivity : ComponentActivity() {
         if (BuildConfig.DEBUG) { // tools/android-connection.py
             intent.getStringExtra("relay")?.let(Relay::address)?.let { Relay.forCodes = it }
             if (intent.getBooleanExtra("checkList", false)) Store.checks = true
+            intent.getStringExtra("pushAddress")?.let(notes::given) // tools/android-push.py
         }
+        Notes.tapped(intent)?.let { (computer, place) -> computers.arrive(computer, place) }
         if (intent.action == Intent.ACTION_VIEW) intent.dataString?.let(PairLink::of)?.let(computers.tying::opened)
     }
 
-    override fun onStart() { super.onStart(); computers.start() }
+    override fun onStart() { super.onStart(); computers.start(); notes.look() }
     override fun onStop() { super.onStop(); computers.pause() }
 }

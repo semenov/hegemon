@@ -166,7 +166,7 @@ class RelayConnection(
 
     /** Whether it may be sent twice to any server: it only asks, sets something to a value, or carries a client_id, which the server looks for among what's saved. */
     private fun harmless(method: String, path: String, body: JsonObject?) = method in listOf("GET", "SUB", "UNSUB") || path.endsWith("/read") ||
-        path == "/api/push" || path == "/api/device" || method == "POST" && body?.get("client_id") != null
+        path == "/api/push" || path == "/api/screen" || path == "/api/device" || method == "POST" && body?.get("client_id") != null
 
     private suspend fun exchange(method: String, path: String, body: JsonObject?, key: String?, timeout: Long): Answer {
         val o = open ?: throw RelayError.Lost()

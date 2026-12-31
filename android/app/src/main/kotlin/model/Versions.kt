@@ -25,6 +25,8 @@ object AppVersion {
     }
 }
 
+@Serializable data class RelayAbout(val can: List<String> = emptyList())
+
 /** What the server says of itself: GET /api/version. */
 @Serializable data class ServerInfo(
     val api: Int = 1,
@@ -40,10 +42,14 @@ object AppVersion {
     val can: List<String> = emptyList(),
     /** The version of this app that people can get now. */
     @SerialName("app_version") val appVersion: String? = null,
+    /** What the relay said of itself there. */
+    val relay: RelayAbout? = null,
     /** Who waits there, for the computers that aren't on the screen. */
     val waiting: Int? = null, val unread: Int? = null, val working: Int? = null,
 ) {
     fun can(name: String) = name in can
+    /** The relay hands notifications to Google. */
+    val pushes get() = relay?.can?.contains("google_push") == true
     val old get() = !can(AppVersion.needs)
     val wantsNewerApp get() = appApi > AppVersion.api
     val newerApp get() = appVersion?.takeIf { AppVersion.later(it, AppVersion.number) }

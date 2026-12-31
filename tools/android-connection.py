@@ -132,7 +132,8 @@ def main():
     assert not re.search(r'FATAL|AndroidRuntime.*' + APP, adb('logcat', '-d', '-s', 'AndroidRuntime:E')), 'it crashed'
     print('all is well')
 
-try: main()
-finally:
-    for b in list(running): off(b)
-    shell('svc wifi enable', quiet=True); shell('settings put system user_rotation 0', quiet=True)
+if __name__ == '__main__': # tools/android-push.py takes what's above
+    try: main()
+    finally:
+        for b in list(running): off(b)
+        shell('svc wifi enable', quiet=True); shell('settings put system user_rotation 0', quiet=True)

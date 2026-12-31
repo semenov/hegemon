@@ -21,6 +21,9 @@ class Computers(private val world: World, /** What this phone is called, for the
     var current by mutableStateOf((kept.all.find { it.id == kept.current } ?: kept.all.firstOrNull())?.let(::store)); private set
     val tying = Tying()
 
+    /** A notification that was tapped, until the page it leads to is opened. */
+    var arrived by mutableStateOf<Place?>(null)
+
     private var active = false
     private var watching: Job? = null
 
@@ -29,6 +32,11 @@ class Computers(private val world: World, /** What this phone is called, for the
 
     fun start() { active = true; current?.start(); others.forEach { it.askAttention() } }
     fun pause() { active = false; watching?.cancel(); current?.pause() }
+    fun addressChanged() { current?.addressChanged() } // the others hear of it when they're next asked
+    /** The computer on the screen and the page on top, while the app is in front. */
+    val onScreen get() = current?.takeIf { active }?.let { it.computer.id to it.page }
+    /** Over to the computer that a notification came from; from one this phone isn't tied to any more a tap only opens the app. */
+    fun arrive(computer: String, place: Place) { if (show(computer)) arrived = place }
     fun networkChanged() { stores.values.toList().forEach { it.networkChanged() } }
 
     /** Goes over to another computer; false if this device isn't tied to it. */
@@ -49,6 +57,7 @@ class Computers(private val world: World, /** What this phone is called, for the
         val left = all - c
         val next = if (current?.computer?.id == id) left.firstOrNull()?.id else current?.computer?.id
         store(c).leave()
+        world.told.forget(id)
         stores.remove(id)
         world.disk.save(Disk.Computers(left, next))
         world.keys.delete(id)

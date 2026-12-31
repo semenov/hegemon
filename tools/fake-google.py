@@ -4,8 +4,7 @@ Google's services do, so that Firebase's own code in the app receives it, also w
 
   tools/fake-google.py <folder> <port> <the emulator's serial> <adb>
 
-In the folder: account.json, for the relay's GOOGLE_PUSH_KEY; google.log, a line for each message; `late`, if it's there: how many seconds ago the
-messages say they were sent. An address that begins with "dead" is no longer valid."""
+In the folder: account.json, for the relay's GOOGLE_PUSH_KEY; google.log, a line for each message. An address that begins with "dead" is no longer valid."""
 import base64, http.server, json, os, shlex, subprocess, sys, time, urllib.parse
 
 folder, port, serial, adb = sys.argv[1], int(sys.argv[2]), sys.argv[3], sys.argv[4]
@@ -22,12 +21,10 @@ def note(line):
 
 
 def deliver(m):
-    late = os.path.join(folder, "late")
-    ago = int(open(late).read()) if os.path.exists(late) else 0
     high = "high" if m.get("android", {}).get("priority") == "HIGH" else "normal"
     extras = {"from": "1", "google.message_id": f"m{time.time_ns()}", "google.delivered_priority": high, "google.original_priority": high, **m["data"]}
     cmd = ["am", "broadcast", "--user", "0", "-a", "com.google.android.c2dm.intent.RECEIVE", "-n", f"{app}/com.google.firebase.iid.FirebaseInstanceIdReceiver",
-           "--el", "google.sent_time", str(int((time.time() - ago) * 1000))]
+           "--el", "google.sent_time", str(int(time.time() * 1000))]
     if high == "high":
         cmd += ["-f", "0x10000000"]  # as a message of high priority comes: in the foreground's queue
     for k, v in extras.items():

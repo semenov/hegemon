@@ -145,6 +145,9 @@ class ListState private constructor(val rev: Long, val chats: Rows<ChatRow>, val
     /** As one message, for the disk, or to compare two. */
     val json get() = JsonObject(rest + mapOf("chats" to chats.json, "topics" to topics.json, "tasks" to tasks.json))
 
+    /** What waits in the inbox, by its IDs; null from a computer that says nothing of it. */
+    val waits: Set<String>? = (rest["inbox"] as? JsonObject)?.list("open")?.mapNotNullTo(HashSet()) { (it as? JsonObject)?.text("id") }
+
     val attention: Attention get() {
         val live = chats.rows.filter { !it.archived } + topics.rows
         return Attention(live.count { it.waiting } + tasks.rows.count { it.stage == "needs_you" }, live.count { it.unread && !it.waiting }, live.count { it.busy && !it.waiting })

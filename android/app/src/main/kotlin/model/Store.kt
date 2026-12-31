@@ -33,6 +33,7 @@ class World(
     val work: CoroutineDispatcher = Dispatchers.Default, val io: CoroutineDispatcher = Dispatchers.IO,
     val timing: RelayConnection.Timing = RelayConnection.Timing(),
     val line: () -> CoroutineDispatcher = { Dispatchers.Default.limitedParallelism(1) },
+    val told: Told = object : Told {},
 )
 
 sealed interface Connection {
@@ -89,6 +90,13 @@ class Store(val computer: Paired, private val world: World) {
     private var projectsShown = 0
     private var projectsJson: JsonElement? = null
     private var checking = false
+    private var addressTold: PushAddress? = null
+    private var telling: Job? = null
+    private var pageTold: Pair<Int, Place>? = null
+
+    /** The page on top here. The computer sends no notification about it while the app is in front, and what stood in the shade about it goes. */
+    var page = Place()
+        set(p) { if (p == field) return; field = p; tellPage() }
 
     init {
         scope.launch {
@@ -120,6 +128,7 @@ class Store(val computer: Paired, private val world: World) {
         if (leftAt?.let { world.clock() - it > linger } == true) conn.drop("back after a while")
         leftAt = null
         active = true
+        tellPage()
         reconnect()
         health?.cancel()
         health = scope.launch {
@@ -139,6 +148,7 @@ class Store(val computer: Paired, private val world: World) {
         leftAt = world.clock()
         health?.cancel()
         stopConnecting()
+        tellPage()
         save(now = true)
         letGo()
     }
@@ -170,6 +180,7 @@ class Store(val computer: Paired, private val world: World) {
         asking = scope.launch {
             attention = try { call("GET", "/api/version", timeout = 10_000).read(ServerInfo.serializer())?.attention } catch (_: RelayError) { null } catch (_: ServerError) { null }
             asked = true
+            if (attention != null) tellAddress(again = false)
             if (!active) letGo()
         }
     }
@@ -250,6 +261,36 @@ class Store(val computer: Paired, private val world: World) {
         }
         scope.launch { loadServer() }
         loadProjects()
+        tellPage()
+        scope.launch { tellAddress(again = true) }
+    }
+
+    // Notifications
+
+    /** Where they go: on each connection, since a dead address is forgotten there. `again`: also if it's the one told last. */
+    private suspend fun tellAddress(again: Boolean) {
+        val a = world.told.address() ?: return
+        if (!again && a == addressTold) return
+        try {
+            call("POST", "/api/push", buildJsonObject { put("kind", "google"); put("token", a.token); put("lang", if (a.russian) "ru" else "en") })
+            addressTold = a
+        } catch (_: RelayError) {} catch (_: ServerError) {}
+    }
+    /** The address is another, or the language; a computer that isn't connected hears of it when it is. */
+    fun addressChanged() { if (connection == Connection.Online && active) scope.launch { tellAddress(again = false) } }
+
+    /** One at a time, so that the last word is the last there too. Anew on each connection: a lost one takes its word back only when the loss is noticed. */
+    private fun tellPage() {
+        if (active) world.told.seen(computer.id, page)
+        if (telling?.isActive == true) return
+        telling = scope.launch {
+            while (true) {
+                val now = subscribed to if (active) page else Place()
+                if (now == pageTold || now.first == 0) break
+                try { call("POST", "/api/screen", buildJsonObject { now.second.chat?.let { put("chat", it) }; now.second.task?.let { put("task", it) }; now.second.entry?.let { put("entry", it) } }, on = now.first) } catch (_: RelayError) { break } catch (_: ServerError) {}
+                pageTold = now
+            }
+        }
     }
 
     // Requests
@@ -337,6 +378,7 @@ class Store(val computer: Paired, private val world: World) {
     private fun show(l: ListState) {
         val was = list
         list = l
+        if (was?.waits != l.waits) l.waits?.let { world.told.waits(computer.id, it) }
         // A folder came, went or was renamed there; or a chat did, or was pinned
         if (was == null || was.rest["projects"] != l.rest["projects"] || shape(was) != shape(l)) loadProjects()
         save()

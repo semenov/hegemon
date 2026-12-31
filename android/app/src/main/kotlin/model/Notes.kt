@@ -7,7 +7,6 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -54,6 +53,8 @@ interface Told {
     fun seen(computer: String, place: Place) {}
     /** What waits there now; what was answered elsewhere goes from the shade. */
     fun waits(computer: String, entries: Set<String>) {}
+    /** It's not tied any more. */
+    fun forget(computer: String) {}
 }
 
 /**
@@ -64,8 +65,8 @@ interface Told {
 class Notes(private val app: Application, private val disk: Disk, private val keys: Keys) : Told {
     private val manager = app.getSystemService(NotificationManager::class.java)
     private val prefs = app.getSharedPreferences("notifications", Application.MODE_PRIVATE)
-    /** The page on the screen, of the computer that's shown; asked on Firebase's thread. */
-    @Volatile var onScreen: Pair<String, Place>? = null
+    /** The computer on the screen and its page; asked on Firebase's thread. */
+    var onScreen: () -> Pair<String, Place>? = { null }
     /** On the main thread: the address is known, or another. */
     var addressChanged: () -> Unit = {}
 
@@ -150,7 +151,7 @@ class Notes(private val app: Application, private val disk: Disk, private val ke
         val all = disk.computers().all
         val from = all.find { it.id == mac } ?: return Log.add("push: from a computer this phone isn't tied to")
         val note = open(data["box"].orEmpty(), from)
-        if (note != null && onScreen?.let { (shown, page) -> shown == from.id && page.shows(note) } == true) return // it came just as the page was opened
+        if (note != null && onScreen()?.let { (shown, page) -> shown == from.id && page.shows(note) } == true) return // it came just as the page was opened
         val channel = when { data["quiet"] == "1" -> Channel.Quiet; note?.done == "1" -> Channel.Done; else -> Channel.Questions }
         show(note ?: PushNote("Hegemon", tr("New message", "Новое сообщение")), from, data["collapse"], channel, sent, several = all.size > 1)
     }
@@ -192,7 +193,7 @@ class Notes(private val app: Application, private val disk: Disk, private val ke
     override fun waits(computer: String, entries: Set<String>) = drop(computer) { p, at -> p.entry != null && p.entry !in entries && System.currentTimeMillis() - at > 20_000 }
 
     /** A computer that's forgotten has nothing more to say. */
-    fun forget(computer: String) = drop(computer) { _, _ -> true }
+    override fun forget(computer: String) = drop(computer) { _, _ -> true }
 
     // In time?
 
@@ -208,6 +209,9 @@ class Notes(private val app: Application, private val disk: Disk, private val ke
         const val open = "ai.semenov.hegemon.NOTE"
         /** Before 13 nobody has to be asked. */
         val permission = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.POST_NOTIFICATIONS else null
+
+        /** Where a tapped one leads; null: it isn't one. */
+        fun tapped(intent: Intent): Pair<String, Place>? = if (intent.action != open) null else intent.getStringExtra("mac")?.let { it to (intent.extras?.place() ?: Place()) }
 
         private fun Place.bundle() = Bundle().also { b -> chat?.let { b.putString("chat", it) }; task?.let { b.putString("task", it) }; entry?.let { b.putString("entry", it) } }
         fun Bundle.place() = Place(getString("chat"), getString("task"), getString("entry"))
@@ -263,5 +267,3 @@ class NoteService : FirebaseMessagingService() {
     override fun onNewToken(token: String) { mainExecutor.execute { notes.given(token) } }
     override fun onDeletedMessages() = notes.lost()
 }
-
-fun Application.may(permission: String) = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
