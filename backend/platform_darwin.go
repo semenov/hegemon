@@ -99,18 +99,50 @@ func removeWindow(drop bool) (string, error) { return "", nil }
 // trashPlace is where a deleted project is to be looked for, "" for the Trash everybody knows.
 func trashPlace() string { return "" }
 
-// moveToTrash says where it lies there, "" if the program doesn't tell.
+// trashTool is macOS's own since 15; before that its Foundation is asked by a script, which moves a thing in the same way (Put Back works too).
+// No question comes up: the Finder isn't asked, so no permission for "Automation" is needed. In AppleScript, not JavaScript: there osascript
+// crashed after the folder had gone.
+var trashTool = "/usr/bin/trash"
+
+const trashScript = `use framework "Foundation"
+use scripting additions
+on run argv
+	set u to current application's NSURL's fileURLWithPath:(item 1 of argv)
+	set {ok, gone, why} to current application's NSFileManager's defaultManager()'s trashItemAtURL:u resultingItemURL:(reference) |error|:(reference)
+	if not (ok as boolean) then error (why's |description|() as text)
+	if gone is missing value then return ""
+	return gone's |path|() as text
+end run`
+
+// moveToTrash says where it lies there, "" if the program doesn't tell. What can't go there stays where it is: nothing is ever erased instead.
 func moveToTrash(path string) (string, error) {
-	out, err := exec.Command("/usr/bin/trash", "-v", path).CombinedOutput()
+	if _, err := os.Lstat(path); err != nil {
+		return "", err
+	}
+	move := func() (string, string, error) { // where to, what it said
+		if _, err := os.Stat(trashTool); err != nil {
+			var said strings.Builder
+			cmd := exec.Command("/usr/bin/osascript", "-e", trashScript, path)
+			cmd.Stderr = &said
+			out, err := cmd.Output()
+			return strings.TrimSuffix(string(out), "\n"), said.String(), err
+		}
+		out, err := exec.Command(trashTool, "-v", path).CombinedOutput()
+		return trashedTo(string(out)), string(out), err
+	}
+	to, said, err := move()
 	// "File is busy" (fBsyErr): what worked in the folder has ended a moment ago, and the system hasn't let go of it yet.
-	for i := 0; i < 10 && err != nil && strings.Contains(string(out), "Code=-47 "); i++ {
+	for i := 0; i < 10 && err != nil && strings.Contains(said, "Code=-47 "); i++ {
 		time.Sleep(500 * time.Millisecond)
-		out, err = exec.Command("/usr/bin/trash", "-v", path).CombinedOutput()
+		to, said, err = move()
 	}
 	if err != nil {
-		return "", fmt.Errorf("%v %s", err, strings.TrimSpace(string(out)))
+		if _, gone := os.Lstat(path); errors.Is(gone, os.ErrNotExist) {
+			return "", nil // it went, and the program failed after that
+		}
+		return "", fmt.Errorf("%v %s", err, strings.TrimSpace(said))
 	}
-	return trashedTo(string(out)), nil
+	return to, nil
 }
 
 // trashedTo reads its line: # Moved "/a/b" to "/Users/x/.Trash/b"
