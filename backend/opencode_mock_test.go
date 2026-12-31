@@ -111,7 +111,7 @@ func opencodeRig(t *testing.T, port string) (c *Chat, reqs string) {
 		delete(chats, c.meta.ID)
 		chatsMu.Unlock()
 	})
-	if s, err := ocUp(); err != nil { // its models take a moment, the first time in an empty home some seconds
+	if s, err := ocUp(nil); err != nil { // its models take a moment, the first time in an empty home some seconds
 		t.Fatal(err)
 	} else {
 		waitFor(t, "the models", func() bool { ms, _ := s.models(); return len(ms) > 0 })

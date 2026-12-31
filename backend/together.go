@@ -535,7 +535,25 @@ func (c *Chat) togetherNote(lead string, most int) string {
 // openingOf: the session the task is done in is being got ready. Caller holds c.mu.
 func (c *Chat) openingOf(id string) bool {
 	l, ok := c.auto().lead(id)
-	return c.opening == id || ok && c.opening == l.Task
+	return c.opening[id] || ok && c.opening[l.Task]
+}
+
+// gettingReady is openingOf till only its agent is waited for: what's written to it then comes after the task's text (whenUp). Caller holds c.mu.
+func (c *Chat) gettingReady(id string) bool {
+	if !c.openingOf(id) {
+		return false
+	}
+	i := c.todoAt(id)
+	if i < 0 {
+		return true
+	}
+	r := getChat(c.todos[i].Room)
+	if r == nil {
+		return true
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return len(r.after) == 0
 }
 
 // inSessionOf is for the list the chats get. Caller holds c.mu.

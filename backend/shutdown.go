@@ -101,7 +101,7 @@ func shutdown(why string) {
 	}
 	// Codex's and OpenCode's end what they run when they end.
 	var cx *cxServer
-	if cxMu.TryLock() { // else it's just starting
+	if cxMu.TryLock() { // one that's just starting is ended by its leash
 		if cx = cxSrv; cx != nil {
 			cx.stop()
 		}
@@ -164,6 +164,10 @@ func saveAll() (procs []*claudeProc, ags []*agProc) {
 		if c.proc != nil {
 			c.proc.stopped = true
 			procs = append(procs, c.proc)
+		}
+		if l := c.starting; l != nil { // the messages that wait for it are noted
+			c.starting = nil
+			close(l.quit)
 		}
 		if c.ag.p != nil {
 			ags = append(ags, c.ag.p)

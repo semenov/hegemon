@@ -118,7 +118,7 @@ func answerTask(id, todo string, in messageIn) (status int, resp any) {
 		if i < 0 && c.anyTask(todo).Cancelled {
 			return 409, errBody(cancelledFirst)
 		}
-		if i >= 0 && c.todos[i].Running && (getChat(c.todos[i].Room) == nil || c.openingOf(todo)) {
+		if i >= 0 && c.todos[i].Running && (getChat(c.todos[i].Room) == nil || c.gettingReady(todo)) {
 			return 409, coded(whyBusy, errBody(justStarting))
 		}
 		return 0, nil
@@ -192,7 +192,7 @@ func answerTask(id, todo string, in messageIn) (status int, resp any) {
 			m.Files = x.files(with.Files)
 		}
 		m.paths = lend(t.Room, m.ClientID, x.Paths)
-		if status, resp = r.send(m); status != 200 {
+		if status, resp = r.say(m); status != 200 {
 			return status, resp
 		}
 		taken = true

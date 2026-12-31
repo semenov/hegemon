@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -257,8 +258,15 @@ func (c *Chat) answerReview(req string, allow bool, message string) (int, any) {
 	return 200, map[string]bool{"ok": true}
 }
 
+// reviewPending: Codex is to hear what the user says to it. No lock held.
+func (c *Chat) reviewPending(req string) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return slices.ContainsFunc(c.items, func(it *Item) bool { return it.RequestID == req && it.Review != nil && it.State == "pending" })
+}
+
 func (c *Chat) cxDecided(it *Item, allow bool, message string) error {
-	s, err := c.cxOpen()
+	s, err := c.cxOpen(nil)
 	if err != nil {
 		return err
 	}

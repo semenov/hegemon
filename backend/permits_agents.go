@@ -276,7 +276,7 @@ func (c *Chat) cxAllow(t Todo) {
 	if c.meta.Engine != engineCodex {
 		return
 	}
-	s, err := c.cxOpen()
+	s, err := c.cxOpen(nil)
 	if err != nil {
 		return // the message fails too, and says why
 	}

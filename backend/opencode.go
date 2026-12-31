@@ -70,34 +70,30 @@ type ocServer struct {
 	windows    map[string]int   // how much context a model takes, by "provider/id" (window)
 	asked      time.Time        // when they were asked for
 	used       time.Time        // last wanted, by a chat or for the limits
+	lanes      lanes
 }
 
 var (
 	ocMu     sync.Mutex
 	ocSrv    *ocServer
 	ocGuards = map[*ocServer]bool{} // those of single tasks (ocGuarded)
+
+	ocStarting *sharedStart[ocServer] // with ocMu
 )
 
-// ocUp starts opencode's server if it isn't running and waits until its event stream is open.
-func ocUp() (*ocServer, error) {
-	ocMu.Lock()
-	defer ocMu.Unlock()
-	if ocSrv != nil {
-		ocSrv.wanted()
-		return ocSrv, nil
+// ocUp starts opencode's server if it isn't running and waits until its event stream is open. quit, if any: it's not wanted any more.
+func ocUp(quit <-chan struct{}) (*ocServer, error) {
+	s, err := upShared(&ocMu, &ocSrv, &ocStarting, quit, func(quit <-chan struct{}) (*ocServer, error) { return ocStart("", quit) },
+		func(s *ocServer) <-chan struct{} { return s.gone }, (*ocServer).stop)
+	if err == nil {
+		s.wanted()
 	}
-	s, err := ocStart("")
-	if err != nil {
-		return nil, err
-	}
-	s.wanted()
-	ocSrv = s
-	return s, nil
+	return s, err
 }
 
 // ocStart starts a server for chats and waits until its event stream is open. With closed, nothing in that
 // folder can be written by it.
-func ocStart(closed string) (*ocServer, error) {
+func ocStart(closed string, quit <-chan struct{}) (*ocServer, error) {
 	s, err := ocSpawn(func(s *ocServer) {
 		ocMu.Lock()
 		if ocSrv == s {
@@ -106,7 +102,7 @@ func ocStart(closed string) (*ocServer, error) {
 		delete(ocGuards, s)
 		ocMu.Unlock()
 		s.lost()
-	}, closed)
+	}, closed, quit)
 	if err != nil {
 		return nil, err
 	}
@@ -118,6 +114,9 @@ func ocStart(closed string) (*ocServer, error) {
 	go s.events()
 	select {
 	case <-s.connected:
+	case <-quit:
+		s.stop()
+		return nil, errCalledOff
 	case <-time.After(10 * time.Second):
 		s.stop()
 		return nil, errors.New("OpenCode's event stream didn't open")
@@ -126,7 +125,7 @@ func ocStart(closed string) (*ocServer, error) {
 }
 
 // ocSpawn starts a server and waits until it answers; gone (or nil) hears of its end.
-func ocSpawn(gone func(*ocServer), closed string) (*ocServer, error) {
+func ocSpawn(gone func(*ocServer), closed string, quit <-chan struct{}) (*ocServer, error) {
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		return nil, err
@@ -164,6 +163,8 @@ func ocSpawn(gone func(*ocServer), closed string) (*ocServer, error) {
 			gone(s)
 		}
 	}()
+	over := stopOn(quit, s.gone, s.stop)
+	defer over()
 	deadline := time.Now().Add(30 * time.Second)
 	for {
 		if err := s.call("GET", "/api/agent", nil, nil); err == nil {
@@ -312,7 +313,7 @@ func (s *ocServer) events() {
 			for {
 				line, err := r.ReadBytes('\n')
 				if bytes.HasPrefix(line, []byte("data:")) {
-					s.dispatch(bytes.TrimSpace(line[5:]))
+					s.route(bytes.TrimSpace(line[5:]), s.lanes.do)
 				}
 				if err != nil {
 					break
@@ -391,7 +392,7 @@ func (s *ocServer) lost() {
 		if !c.down {
 			c.endBackground()
 		}
-		if c.busy() && !c.down {
+		if c.busy() && !c.down && c.starting == nil {
 			const why = "OpenCode stopped unexpectedly"
 			c.finishOpenItems("interrupted")
 			c.markSent(len(c.queued))
@@ -447,7 +448,10 @@ type ocData struct {
 	Reason string  `json:"reason"`
 }
 
-func (s *ocServer) dispatch(raw []byte) {
+func (s *ocServer) dispatch(raw []byte) { s.route(raw, atOnce) }
+
+// route finds the chat an event is for, and has do handle it.
+func (s *ocServer) route(raw []byte, do func(*Chat, func())) {
 	var ev struct {
 		Type string          `json:"type"`
 		Data json.RawMessage `json:"data"`
@@ -455,18 +459,25 @@ func (s *ocServer) dispatch(raw []byte) {
 	if json.Unmarshal(raw, &ev) != nil {
 		return
 	}
-	defer func() {
-		if p := recover(); p != nil {
-			log.Printf("opencode: %s panicked: %v", ev.Type, p)
-		}
-	}()
-	with := func(sid string, f func(*Chat)) {
-		if c := s.chat(sid); c != nil {
+	locked := func(c *Chat, f func()) {
+		do(c, func() {
+			defer func() {
+				if p := recover(); p != nil {
+					log.Printf("opencode: %s panicked: %v", ev.Type, p)
+				}
+			}()
 			c.mu.Lock()
 			defer c.mu.Unlock()
-			if c.oc.srv == s {
-				f(c)
-			}
+			f()
+		})
+	}
+	with := func(sid string, f func(*Chat)) {
+		if c := s.chat(sid); c != nil {
+			locked(c, func() {
+				if c.oc.srv == s {
+					f(c)
+				}
+			})
 		}
 	}
 	switch ev.Type {
@@ -509,9 +520,7 @@ func (s *ocServer) dispatch(raw []byte) {
 		}
 		s.mu.Unlock()
 		for c := range of {
-			c.mu.Lock()
-			c.ocShellEnded(d.ID, d.Exit)
-			c.mu.Unlock()
+			locked(c, func() { c.ocShellEnded(d.ID, d.Exit) })
 		}
 		return
 	case "experimental.job.updated":
@@ -853,9 +862,9 @@ func (c *Chat) ocSend(itemID string, in messageIn, paths []string) (int, any) {
 	if compact && c.busy() {
 		return 409, coded(whyBusy, errBody("It's working: stop it first, then compact"))
 	}
-	session, was := c.meta.Session, c.meta.Told
+	session, was := c.toldBefore()
 	l := c.loosen(itemID, &in)
-	s, err := c.ocOpen()
+	s, err := c.ocOpen(nil)
 	if err != nil {
 		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: err.Error(), State: "error"})
 		return 500, errBody(err.Error())
@@ -892,6 +901,7 @@ func (c *Chat) ocSend(itemID string, in messageIn, paths []string) (int, any) {
 			text = s + "\n\n" + text
 		}
 	}
+	c.toldAs = nil
 	if in.rules != "" || !c.isRoom() || !strings.Contains(in.note, userNote) { // a word in the middle of the work brings no rules
 		c.ocForget()
 	}
@@ -956,7 +966,7 @@ func (c *Chat) ocInterrupt() {
 }
 
 func (c *Chat) ocSetModel(model, effort string) error {
-	if c.oc.srv == nil {
+	if c.oc.srv == nil || c.starting != nil {
 		return nil // set when the session is opened
 	}
 	if err := c.oc.srv.call("POST", "/api/session/"+c.meta.Session+"/model", map[string]any{"model": ocModelRef(model, effort)}, nil); err != nil {

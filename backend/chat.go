@@ -286,8 +286,8 @@ type Chat struct {
 	did        []didNow             // in the turn under way, that may be about a report (ledger.go)
 	context    *Brief               // given in this turn, for the question it will end with (context.go)
 
-	awaiting []talkSay // messages of the user's to a session at work, and the tasks they're about: the next words answer them (task_talk.go)
-	opening  string    // the task whose conversation is being got ready for work (openPlace)
+	awaiting []talkSay       // messages of the user's to a session at work, and the tasks they're about: the next words answer them (task_talk.go)
+	opening  map[string]bool // the tasks whose conversations are being got ready for work (openPlace), their agents started
 
 	// stream parsing
 	blocks       map[int]string // content block index → item id, for the message being streamed
@@ -321,6 +321,10 @@ type Chat struct {
 	// compacting by itself (autocompact.go)
 	compactDue time.Time     // an answer ended then: if the chat is long, it's time soon
 	compacting *compaction   // under way
+	starting   *starting     // its agent is (starting.go)
+	after      []*afterStart // steps of the queue that wait for that
+	stepping   bool          // they're being done
+	toldAs     *toldAs       // what its session had been told before
 	easing     bool          // the turn is being broken off by the app, with little left of the limit (spare.go)
 	heldBack   []heldMessage // came meanwhile, or while the project gets its name
 	naming     *naming       // its agent is asked for the project's name (naming.go)

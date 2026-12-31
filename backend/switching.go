@@ -148,6 +148,9 @@ func (c *Chat) lastMessage() *Item {
 // really ended, so that two don't work in one folder. Caller holds c.mu.
 func (c *Chat) cutOff() (gone func()) {
 	busy, p, ag := c.busy(), c.proc, c.ag.p
+	if c.starting != nil {
+		go c.notDelivered(c.dropHeld(startStopped), errCalledOff)
+	}
 	other := c.cx.srv != nil || c.oc.srv != nil
 	if p != nil {
 		c.proc = nil

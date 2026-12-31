@@ -52,7 +52,7 @@ func TestCodexOwnPolicy(t *testing.T) {
 		if own {
 			os.WriteFile(filepath.Join(home, "config.toml"), []byte("[auto_review]\npolicy = \"Mine.\"\n"), 0o600)
 		}
-		s, err := cxSpawn(nil)
+		s, err := cxSpawn(nil, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

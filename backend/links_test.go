@@ -68,7 +68,7 @@ func (r *linkRig) room(c *Chat, id string) *Chat {
 		ok := false
 		if i >= 0 && c.todos[i].Running {
 			j, _ := c.auto().job(c.todos[i].ID)
-			ok = j.Sent && j.Report == "" && c.opening == ""
+			ok = j.Sent && j.Report == "" && len(c.opening) == 0
 			room = getChat(c.todos[i].Room)
 		}
 		c.mu.Unlock()

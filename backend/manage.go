@@ -126,7 +126,7 @@ func (c *Chat) stopTask(key, why, by string) (string, error) {
 		defer c.mu.Unlock()
 		return c.holdTask(t, why, by)
 	}
-	if c.opening == j.Task {
+	if c.gettingReady(j.Task) {
 		c.mu.Unlock()
 		return "", fmt.Errorf("%s is just being started: try again in a moment", key)
 	}

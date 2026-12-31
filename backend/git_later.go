@@ -304,11 +304,13 @@ func loadKnown(now time.Time) bool {
 			return
 		}
 		for _, c := range allChats() {
-			c.mu.Lock()
+			if !c.lockSoon() {
+				continue
+			}
 			on := c.taskWork()
 			c.mu.Unlock()
 			if on {
-				go c.autoStep()
+				c.stepSoon()
 			}
 		}
 	}()

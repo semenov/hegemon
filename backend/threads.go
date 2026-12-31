@@ -148,7 +148,7 @@ func comment(id string, body json.RawMessage) (int, any) {
 		}
 	}
 	c.mu.Unlock()
-	return c.send(m)
+	return c.say(m)
 }
 
 // askWord: the user's words under a request for a permission are a plain yes or no. Caller holds c.mu.

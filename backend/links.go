@@ -548,7 +548,7 @@ func stepAsk(l Link) {
 		if !free { // in a turn of its own, or its last message would answer the user, not the task
 			break
 		}
-		status, resp := to.send(messageIn{Text: l.Text, ClientID: askItem + l.ID, From: "Question from task " + l.From.Key + " of " + l.From.Name, note: l.note(), quiet: true})
+		status, resp := to.say(messageIn{Text: l.Text, ClientID: askItem + l.ID, From: "Question from task " + l.From.Key + " of " + l.From.Name, note: l.note(), quiet: true})
 		if status != 200 {
 			why := whyNot(status, resp)
 			to.mu.Lock()
@@ -669,7 +669,7 @@ func tellChat(l Link) {
 		return
 	}
 	n := newsOf([]Link{l})
-	status, resp := c.send(messageIn{Text: n.text, ClientID: n.id, From: n.from, note: n.note, byAgent: true})
+	status, resp := c.say(messageIn{Text: n.text, ClientID: n.id, From: n.from, note: n.note, byAgent: true})
 	if status != 200 {
 		log.Printf("link %s: the chat it came from didn't take the news: %v", l.ID, resp)
 		editLink(l.ID, func(l *Link) {
@@ -716,7 +716,7 @@ func tellTask(s LinkSide) {
 	case t.Running:
 		j, on := c.auto().lead(t.ID)
 		r := getChat(t.Room)
-		if !on || r == nil || !j.Sent || j.Report != "" || j.Until > 0 || j.Err != "" || c.opening == j.Task {
+		if !on || r == nil || !j.Sent || j.Report != "" || j.Until > 0 || j.Err != "" || c.opening[j.Task] {
 			return
 		}
 		if len(links) == 0 || links[0].Next > time.Now().UnixMilli() {
@@ -726,7 +726,7 @@ func tellTask(s LinkSide) {
 		note := c.aboutTask(t.ID, n.note)
 		c.mu.Unlock()
 		locked = false
-		if status, resp := r.send(messageIn{Text: n.text, ClientID: n.id, From: n.from, note: note}); status != 200 {
+		if status, resp := r.say(messageIn{Text: n.text, ClientID: n.id, From: n.from, note: note}); status != 200 {
 			log.Printf("link: the news didn't go to task %s: %v", s.Key, resp)
 			editLink(links[0].ID, func(l *Link) { l.Next = time.Now().Add(time.Minute).UnixMilli() })
 			return

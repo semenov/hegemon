@@ -48,6 +48,7 @@ chat %s stays deleted: %v
 chat %s: %d queued message(s) never echoed by Claude; marked sent
 chat %s: %d reports left unsorted
 chat %s: %d saves in its tail were cut off or are damaged
+chat %s: %s didn't start: %v
 chat %s: %s has another chat, %s, and it can't become a topic: %v
 chat %s: %s is in a page already, and stays as it is there
 chat %s: %s is sorted: %s
@@ -156,6 +157,7 @@ chat %s: task push: %s
 chat %s: task: %s; waiting %s
 chat %s: tasks stopped: %s
 chat %s: the agent took its question back
+chat %s: the agent's start is called off
 chat %s: the compact failed: %s
 chat %s: the compact is over (done: %v, messages held: %d)
 chat %s: the compact takes over %s: ending it

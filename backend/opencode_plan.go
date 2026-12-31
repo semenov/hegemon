@@ -241,7 +241,7 @@ func refreshGo(models bool) error {
 	s := ocRunning()
 	if s == nil {
 		var err error
-		if s, err = ocSpawn(nil, ""); err != nil {
+		if s, err = ocSpawn(nil, "", nil); err != nil {
 			return err
 		}
 		defer s.stop()
@@ -272,7 +272,7 @@ func goOpened() {
 		return
 	}
 	go func() {
-		if _, err := ocUp(); err != nil {
+		if _, err := ocUp(nil); err != nil {
 			log.Printf("opencode go: %v", err)
 			return
 		}

@@ -290,7 +290,7 @@ func (c *Chat) cxWake(what, name, status, outIs, out string) {
 	}
 	of.mu.Lock()
 	j, on := of.auto().job(task)
-	on = on && j.Report == "" && of.opening != task
+	on = on && j.Report == "" && !of.opening[task]
 	if on && j.Spare && !j.Own && j.Until > time.Now().UnixMilli() { // woken by each, it began the next step in the pause every time
 		of.setJob(j.Task, func(j *Job) { j.Ended = headTail(strings.TrimSpace(j.Ended+"\n\n"+what), 6000) })
 		on = false
@@ -308,7 +308,7 @@ func (c *Chat) cxWake(what, name, status, outIs, out string) {
 // cxTell has Codex take a word of ours in a project's chat, with no message of the user's shown for it: a
 // turn starts, or the one going hears it. Caller holds c.mu.
 func (c *Chat) cxTell(note string) {
-	if c.compacting != nil {
+	if c.compacting != nil || c.starting != nil {
 		c.heldWords = append(c.heldWords, note)
 		return
 	}

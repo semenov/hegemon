@@ -140,7 +140,10 @@ type cxParams struct {
 	ToModel   string          `json:"toModel"`
 }
 
-func (s *cxServer) dispatch(l cxLine) {
+func (s *cxServer) dispatch(l cxLine) { s.route(l, atOnce) }
+
+// route finds the chat an event is for, and has do handle it.
+func (s *cxServer) route(l cxLine, do func(*Chat, func())) {
 	defer func() {
 		if p := recover(); p != nil {
 			log.Printf("codex: %s panicked: %v", l.Method, p)
@@ -168,6 +171,15 @@ func (s *cxServer) dispatch(l cxLine) {
 		}
 		return
 	}
+	do(c, func() { s.event(c, l, &p) })
+}
+
+func (s *cxServer) event(c *Chat, l cxLine, p *cxParams) {
+	defer func() {
+		if p := recover(); p != nil {
+			log.Printf("codex: %s panicked: %v", l.Method, p)
+		}
+	}()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	switch {
@@ -176,16 +188,16 @@ func (s *cxServer) dispatch(l cxLine) {
 			s.refuse(l.ID, "the chat has moved on")
 		}
 	case len(l.ID) > 0:
-		c.cxAsked(l, &p)
+		c.cxAsked(l, p)
 	case l.Method == "item/autoApprovalReview/completed":
 		c.cxReviewed(l.Params)
 	case p.ThreadID == c.meta.Session:
-		c.cxEvent(l.Method, &p)
+		c.cxEvent(l.Method, p)
 	default:
 		if l.Method == "thread/tokenUsage/updated" {
-			c.codexCharge(&p)
+			c.codexCharge(p)
 		}
-		c.cxAgentEvent(l.Method, &p)
+		c.cxAgentEvent(l.Method, p)
 	}
 }
 

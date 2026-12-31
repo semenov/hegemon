@@ -409,7 +409,7 @@ func TestGateLive(t *testing.T) {
 	atOnce := 4
 	switch who {
 	case "go":
-		s, err := ocSpawn(nil, "")
+		s, err := ocSpawn(nil, "", nil)
 		if err != nil {
 			t.Fatal(err)
 		}

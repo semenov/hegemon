@@ -125,14 +125,14 @@ func nameByAgent(a allocation, model, text string) (string, error) {
 	whole := namePrompt + "\n\n" + message
 	switch engine := engineOf(model); {
 	case engine == engineCodex:
-		go cxUp() // the chat needs it next
+		go cxUp(nil) // the chat needs it next
 		return askCodexOnce(a, cheapOr(model, codexModels()), whole, nameWait)
 	case engine == engineAntigravity:
 		m := cheapOr(model, antigravityModels())
 		out, err := agAskOnce(m, whole)
 		return a.agResult(m, out), err
 	case engine == engineOpenCode:
-		s, err := ocUp()
+		s, err := ocUp(nil)
 		if err != nil {
 			return "", err
 		}

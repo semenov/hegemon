@@ -187,13 +187,13 @@ func TestRunningTaskMoves(t *testing.T) {
 	room := r.at()
 	r.line(claudeSays)
 	r.c.mu.Lock()
-	r.c.opening = "a" // not till it's set up
+	r.c.opening = map[string]bool{"a": true} // not till it's set up
 	r.c.mu.Unlock()
 	if st := r.call("PATCH", "todos", map[string]any{"id": "a", "model": "cx:gpt-5.6-sol"}); st != 409 {
 		t.Error("moved while it's just starting")
 	}
 	r.c.mu.Lock()
-	r.c.opening = ""
+	r.c.opening = nil
 	r.c.mu.Unlock()
 	if st := r.call("PATCH", "todos", map[string]any{"id": "a", "model": "sonnet"}); st != 400 {
 		t.Error("an unknown model of Claude's was taken")

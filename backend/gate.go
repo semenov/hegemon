@@ -62,7 +62,7 @@ func defaultSoftGateJudges(engine, model string, a allocation) []gateAsk {
 	}
 	if onMac(opencodeBin()) && len(goModels()) > 0 && can(goGateModel) {
 		out = append(out, func(system, user string) (string, error) {
-			s, err := ocUp()
+			s, err := ocUp(nil)
 			if err != nil {
 				return "", err
 			}

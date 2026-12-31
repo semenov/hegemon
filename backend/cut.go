@@ -69,8 +69,8 @@ func (c *Chat) underWay() Cut {
 			cut.Queued = append(cut.Queued, id)
 		}
 	}
-	cut.Queued = append(cut.Queued, c.heldIDs()...)                                                               // they come after the compact
-	if c.busy() && c.compacting == nil && c.naming == nil && !c.newsVeiled() && c.state.Activity != "Stopping…" { // else the user has just stopped it
+	cut.Queued = append(cut.Queued, c.heldIDs()...)                                                                                    // they come after the compact
+	if c.busy() && c.compacting == nil && c.naming == nil && c.starting == nil && !c.newsVeiled() && c.state.Activity != "Stopping…" { // else the user has just stopped it
 		cut.Turn = len(c.queued) == 0
 		c.whatWasCut(&cut, len(c.items), "")
 	}
@@ -288,6 +288,7 @@ func (c *Chat) goOn() {
 // What stands under a message of the user's that no agent has answered, and that isn't sent again by itself.
 const (
 	serverStopped = "Not answered: the server stopped. Send it again"
+	startStopped  = "Not answered: stopped before the agent had started. Send it again"
 	agentRefused  = "Not answered: the agent couldn't take it. Send it again"
 	pictureGone   = "Not answered: its picture is gone. Attach it and send it again"
 )

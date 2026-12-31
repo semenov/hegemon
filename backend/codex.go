@@ -21,6 +21,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 )
@@ -65,6 +66,8 @@ type cxServer struct {
 	threads map[string]*Chat // the threads loaded in this server, and their subagents'
 	inbox   []cxLine         // read, not handled yet
 	more    *sync.Cond
+	lanes   lanes
+	asked   time.Time // last wanted by a chat
 }
 
 // cxLine is a message either way: a request, its answer, or a notification.
@@ -85,21 +88,20 @@ var (
 	cxMu  sync.Mutex
 	cxSrv *cxServer
 	// What Codex calls our hook, once we've seen it: it runs a hook only with its hash among the trusted.
-	cxHook string
+	cxHook atomic.Value
 )
 
-func cxUp() (*cxServer, error) {
-	cxMu.Lock()
-	defer cxMu.Unlock()
-	if cxSrv != nil {
-		return cxSrv, nil
+var cxStarting *sharedStart[cxServer] // with cxMu
+
+// cxUp is the shared server, started if it isn't up. quit, if any: it's not wanted any more.
+func cxUp(quit <-chan struct{}) (*cxServer, error) {
+	s, err := upShared(&cxMu, &cxSrv, &cxStarting, quit, cxStart, func(s *cxServer) <-chan struct{} { return s.gone }, (*cxServer).stop)
+	if err == nil {
+		s.mu.Lock()
+		s.asked = time.Now()
+		s.mu.Unlock()
 	}
-	s, err := cxStart()
-	if err != nil {
-		return nil, err
-	}
-	cxSrv = s
-	return s, nil
+	return s, err
 }
 
 // cxRunning is the shared server if it's up.
@@ -111,9 +113,9 @@ func cxRunning() *cxServer {
 
 // cxStart starts a server and says hello. With our hook against searches of the whole home folder
 // (folders.go), as Claude's have: Codex gives hooks the same questions and takes the same answers.
-func cxStart() (*cxServer, error) {
-	s, err := cxSpawn(cxGuard())
-	if err != nil || cxGuard() == nil || cxHook != "" {
+func cxStart(quit <-chan struct{}) (*cxServer, error) {
+	s, err := cxSpawn(cxGuard(), quit)
+	if err != nil || cxGuard() == nil || cxHook.Load() != nil {
 		return s, err
 	}
 	var list struct {
@@ -126,6 +128,8 @@ func cxStart() (*cxServer, error) {
 			} `json:"hooks"`
 		} `json:"data"`
 	}
+	over := stopOn(quit, s.gone, s.stop)
+	defer over()
 	if err := s.call("hooks/list", map[string]any{"cwds": []string{homeDir}}, &list); err != nil {
 		log.Printf("codex: hooks: %v", err)
 		return s, nil
@@ -133,15 +137,15 @@ func cxStart() (*cxServer, error) {
 	for _, d := range list.Data {
 		for _, h := range d.Hooks {
 			if h.Source == "sessionFlags" && h.Trust == "untrusted" { // ours: nobody else sets flags here
-				cxHook = fmt.Sprintf("hooks.state={%s={trusted_hash=%s}}", mustJSON(h.Key), mustJSON(h.Hash))
+				cxHook.Store(fmt.Sprintf("hooks.state={%s={trusted_hash=%s}}", mustJSON(h.Key), mustJSON(h.Hash)))
 			}
 		}
 	}
-	if cxHook == "" {
+	if cxHook.Load() == nil {
 		return s, nil
 	}
 	s.stop()
-	return cxSpawn(cxGuard())
+	return cxSpawn(cxGuard(), quit)
 }
 
 // cxGuard is the hook as command-line settings, trusted once we know how.
@@ -152,8 +156,8 @@ func cxGuard() []string {
 	}
 	cmd := "'" + strings.ReplaceAll(exe, "'", `'\''`) + "' guard"
 	args := []string{"-c", fmt.Sprintf(`hooks.PreToolUse=[{matcher="Bash",hooks=[{type="command",command=%s,timeout=10}]}]`, mustJSON(cmd))}
-	if cxHook != "" {
-		args = append(args, "-c", cxHook)
+	if hook, ok := cxHook.Load().(string); ok {
+		args = append(args, "-c", hook)
 	}
 	return args
 }
@@ -163,7 +167,7 @@ func cxGuard() []string {
 // of it, and nothing is turned off. The user's own config isn't touched.
 const cxNoBrowser = `plugins={"browser@openai-bundled"={enabled=false}}`
 
-func cxSpawn(args []string) (*cxServer, error) {
+func cxSpawn(args []string, quit <-chan struct{}) (*cxServer, error) {
 	bin := codexBin()
 	if bin == "" {
 		return nil, errors.New("Codex isn't installed on this " + computer)
@@ -194,6 +198,8 @@ func cxSpawn(args []string) (*cxServer, error) {
 	log.Printf("codex: started (pid %d)", cmd.Process.Pid)
 	go s.read(stdout)
 	go s.handle()
+	over := stopOn(quit, s.gone, s.stop)
+	defer over()
 	if err := s.call("initialize", map[string]any{
 		"clientInfo":   map[string]string{"name": "hegemon", "title": "Hegemon", "version": "1"},
 		"capabilities": map[string]any{"experimentalApi": true, "requestAttestation": false}}, nil); err != nil {
@@ -300,7 +306,7 @@ func (s *cxServer) read(stdout io.Reader) {
 	s.lost()
 }
 
-// handle takes the events one after another.
+// handle takes the events one after another, each chat's in a lane of its own: one that's held up holds up no other.
 func (s *cxServer) handle() {
 	for {
 		s.mu.Lock()
@@ -314,7 +320,7 @@ func (s *cxServer) handle() {
 		l := s.inbox[0]
 		s.inbox = s.inbox[1:]
 		s.mu.Unlock()
-		s.dispatch(l)
+		s.route(l, s.lanes.do)
 	}
 }
 
@@ -350,7 +356,7 @@ func (s *cxServer) lost() {
 		c.mu.Lock()
 		if c.cx.srv == s && !c.down {
 			c.cxForget()
-			if c.busy() {
+			if c.busy() && c.starting == nil {
 				c.finishOpenItems("interrupted")
 				c.markSent(len(c.queued))
 				c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: why, State: "error"})
@@ -388,7 +394,11 @@ func (s *cxServer) unused(d time.Duration) bool {
 	for _, c := range s.threads {
 		list = append(list, c)
 	}
+	recent := time.Since(s.asked) < d // a chat may be opening its thread
 	s.mu.Unlock()
+	if recent {
+		return false
+	}
 	for _, c := range list {
 		c.mu.Lock()
 		at := c.cx.srv == s && (c.busy() || c.busyInBackground() || time.Since(c.lastUse) < c.idleAfter(d))
@@ -509,13 +519,13 @@ func (c *Chat) cxThread() map[string]any {
 	return p
 }
 
-// cxOpen has the chat's thread loaded in the running server: a new one, or its own again.
-func (c *Chat) cxOpen() (*cxServer, error) {
+// cxOpen has the chat's thread loaded in the running server: a new one, or its own again. Caller holds c.mu (openAgent).
+func (c *Chat) cxOpen(l *starting) (*cxServer, error) {
 	if err := folderReady(c.projectDir()); err != nil {
 		return nil, err
 	}
-	s, err := cxUp()
-	if err != nil {
+	var s *cxServer
+	if err := c.beside(l, func() (err error) { s, err = cxUp(l.called()); return err }); err != nil {
 		return nil, err
 	}
 	if c.cx.srv == s && c.meta.Session != "" {
@@ -531,14 +541,21 @@ func (c *Chat) cxOpen() (*cxServer, error) {
 		} `json:"thread"`
 		Model string `json:"model"`
 	}
-	p := c.cxThread()
-	if s.ownPolicy(c.projectDir()) {
-		delete(p["config"].(map[string]any), "auto_review.policy")
+	p, dir := c.cxThread(), c.projectDir()
+	if err := c.beside(l, func() error {
+		if s.ownPolicy(dir) {
+			delete(p["config"].(map[string]any), "auto_review.policy")
+		}
+		return nil
+	}); err != nil {
+		return nil, err
 	}
 	if c.meta.Session != "" {
 		p["threadId"], p["excludeTurns"] = c.meta.Session, true
-		err := s.call("thread/resume", p, &r)
-		if err != nil && strings.Contains(err.Error(), "no rollout found") {
+		err := c.beside(l, func() error { return s.call("thread/resume", p, &r) })
+		if err == errCalledOff {
+			return nil, err
+		} else if err != nil && strings.Contains(err.Error(), "no rollout found") {
 			// Codex has lost it: a new thread, which gets the conversation as after a switch.
 			log.Printf("chat %s: codex: %v", c.meta.ID[:8], err)
 			c.sessionLost("Codex")
@@ -550,7 +567,12 @@ func (c *Chat) cxOpen() (*cxServer, error) {
 	}
 	if c.meta.Session == "" {
 		p["developerInstructions"] = c.cxInstructions()
-		if err := s.call("thread/start", p, &r); err != nil || r.Thread.ID == "" {
+		if err := c.beside(l, func() error { return s.call("thread/start", p, &r) }); err == errCalledOff {
+			if id := r.Thread.ID; id != "" { // nobody's
+				go s.call("thread/unsubscribe", map[string]any{"threadId": id}, nil)
+			}
+			return nil, err
+		} else if err != nil || r.Thread.ID == "" {
 			return nil, fmt.Errorf("Couldn't start the Codex session: %v", err)
 		}
 		c.meta.Session, c.meta.Told, c.meta.PromptRev = r.Thread.ID, cxTold, promptRev
@@ -617,7 +639,7 @@ func cxText(s string) map[string]any {
 
 // cxSend sends a message to the chat's thread; into the turn that goes on, if one does. Caller holds c.mu.
 func (c *Chat) cxSend(itemID string, in messageIn, paths []string) (int, any) {
-	s, err := c.cxOpen()
+	s, err := c.cxOpen(nil)
 	if err != nil {
 		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: err.Error(), State: "error"})
 		return 500, errBody(err.Error())
@@ -981,7 +1003,7 @@ func setCodexLimits(l cxLimits) {
 func refreshCodex() (acc cxAccount, err error) {
 	s := cxRunning()
 	if s == nil || cxNoLogin.Load() { // one that runs keeps the login it began with
-		if s, err = cxSpawn(nil); err != nil {
+		if s, err = cxSpawn(nil, nil); err != nil {
 			return acc, err
 		}
 		defer s.stop()

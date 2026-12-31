@@ -107,7 +107,7 @@ func (c *Chat) cancelTask(id, reason, by string) (note string, err error) {
 		c.keepLater(t, main)
 		if l, ok := c.auto().lead(id); ok { // not with its commits: the turn to merge is asked for anew
 			c.setJob(l.Task, func(l *Job) { l.Merge, l.MergeAt = "", 0 })
-			if r != nil && l.Sent && l.Until == 0 && l.Err == "" && c.opening != l.Task {
+			if r != nil && l.Sent && l.Until == 0 && l.Err == "" && !c.opening[l.Task] {
 				w, copied := c.workplaceOf(l.Task)
 				left := c.keysOf(ids, id)
 				go func(t Todo) {

@@ -99,11 +99,7 @@ const leftOutNote = "You had reported this task as done, but not everything of i
 // endsShort: the task ends as done though not all of it could be merged: that's put on its branch, and said in the report.
 // The session is over, and c.opening keeps others from it. No lock held but c.autoMu.
 func (c *Chat) endsShort(j Job, text string) {
-	defer func() {
-		c.mu.Lock()
-		c.opening = ""
-		c.mu.Unlock()
-	}()
+	defer c.opened(j.Task)
 	c.mu.Lock()
 	i := c.todoAt(j.Task)
 	if i < 0 {

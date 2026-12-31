@@ -145,10 +145,19 @@ func (c *Chat) takeWord(id string, m messageIn) {
 	if shared {
 		r.awaitReply("u-"+m.ClientID, id)
 	}
-	if status, resp := r.send(in); status != 200 {
+	r.whenUp(c, func(err error) {
+		status, resp := 500, any(nil)
+		if err == nil {
+			status, resp = r.sayFirst(in)
+		}
+		if status == 200 {
+			return
+		}
 		why := fmt.Sprint(status)
 		if e, ok := resp.(map[string]string); ok {
 			why = e["error"]
+		} else if err != nil {
+			why = err.Error()
 		}
 		c.mu.Lock()
 		if t := c.anyTask(id); t != nil {
@@ -156,7 +165,7 @@ func (c *Chat) takeWord(id string, m messageIn) {
 		}
 		c.mu.Unlock()
 		go c.afterTalk(id) // it takes autoMu
-	}
+	})
 }
 
 // settleIn has the conversation opened in the project's folder, or in a copy of it, able to write there or not.

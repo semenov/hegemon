@@ -307,6 +307,10 @@ func guarded(dir, bin string, args []string) (string, []string, error) {
 // as needed: able to write to the project or not, in that copy or folder. No lock held.
 func (r *Chat) endRoom(needed func(p *claudeProc) bool) {
 	r.mu.Lock()
+	ag := r.ag.p
+	if r.starting != nil && !needed(&claudeProc{readOnly: r.meta.ReadOnly, copy: r.meta.Copy}) {
+		r.callOff(errLetGo)
+	}
 	if r.cx.srv != nil && !needed(&claudeProc{readOnly: r.cx.readOnly, copy: r.cx.copy}) {
 		r.cxClose()
 		r.emitState()
@@ -315,14 +319,12 @@ func (r *Chat) endRoom(needed func(p *claudeProc) bool) {
 		r.ocClose()
 		r.emitState()
 	}
-	var ag *agProc
 	if r.ag.p != nil && !needed(&claudeProc{readOnly: r.ag.readOnly, copy: r.ag.copy}) {
-		ag = r.ag.p
 		r.agClose()
 		r.emitState()
 	}
 	p := r.proc
-	if ag != nil {
+	if ag != nil && r.ag.p == nil {
 		r.mu.Unlock()
 		select { // the next one takes up its session
 		case <-ag.gone:

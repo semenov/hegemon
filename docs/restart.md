@@ -73,6 +73,7 @@ Let's wait a minute, say". A task works for tens of minutes in one turn, so it w
   - A long command handed over with `hegemon task run` isn't cut off, whatever happens to the server (`docs/task-queue.md`, Long commands); only the computer's own restart ends it, and its task is told so.
   - The task's session is told of the restart, and what ran in its background, with the next message, whoever sends it (`takeCut`); kept over a second
     restart that comes first.
+- **A chat whose lock is held** doesn't stop the stop or the update: the others are saved first, 3 s are waited for it, then it goes without it, and the log names it (`docs/starting.md`).
 - It holds for SIGTERM too, but not after a crash (nothing was noted), nor when the server was away for over 10 min (`cutFresh`): then "Not answered: the server stopped".
 - Tests, for all that's cut off: Claude's answer, message, question, background, task (`TestCut*`), the turn to merge (`TestCutMerging`), waiting for another project (`TestLinksSite`), the news to the project's chat (`TestNewsRestart`),
   `TestWaitIdle`; Antigravity on its stand-in (`TestAntigravityRestarts`). The real programs with a stand-in model: four restarts in a row on Codex, `TOWER_CODEX=1 go test -race -run TestCodexRestarts`, and OpenCode,

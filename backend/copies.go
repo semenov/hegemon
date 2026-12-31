@@ -1097,7 +1097,7 @@ func (c *Chat) mergeStage(id string) string {
 func (c *Chat) stopWaiting(id string) {
 	c.mu.Lock()
 	j, on := c.auto().job(id)
-	on = on && c.opening != id
+	on = on && !c.opening[id]
 	c.mu.Unlock()
 	if on && (j.Merge == mergeWaits || j.Until > time.Now().UnixMilli() || c.expects(id)) {
 		c.roomTurnEnded(id, "", true)

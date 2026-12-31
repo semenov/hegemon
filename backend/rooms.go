@@ -93,6 +93,7 @@ func (c *Chat) roomFor(t *Todo) *Chat {
 	case r.meta.Started: // to the other engine, with the conversation so far
 		r.switchEngine(model, effort, nil)
 	default:
+		r.callOff(errLetGo)
 		r.meta.Engine, r.meta.Session = engine, ""
 	}
 	r.meta.Model, r.meta.Effort = model, effort
@@ -133,6 +134,7 @@ func (c *Chat) dropRoom(id string) {
 	if r != nil {
 		r.mu.Lock()
 		r.deleted = true // a save still waiting writes nothing
+		r.letGo()
 		r.mu.Unlock()
 	} else {
 		r = &Chat{file: chatFile{id: id}}
@@ -188,7 +190,7 @@ func sayInRoom(r *Chat, in messageIn) (int, any) {
 	}
 	c.mu.Lock()
 	_, running := c.auto().job(task)
-	opening := c.opening == task
+	opening := c.gettingReady(task)
 	if i := c.todoAt(task); !running && (i < 0 || c.todos[i].Skipped == "") { // of several done there, the one that asks
 		if i := slices.IndexFunc(c.todos, func(t Todo) bool { return t.Room == r.meta.ID && t.Skipped != "" }); i >= 0 {
 			task = c.todos[i].ID
@@ -209,7 +211,7 @@ func sayInRoom(r *Chat, in messageIn) (int, any) {
 		in.note = withTakenBack(userNote, c.takenBack(task))
 	}
 	c.mu.Unlock()
-	status, resp := r.send(in)
+	status, resp := r.say(in)
 	if status == 200 && !command {
 		c.mu.Lock()
 		c.saidMore(task, resp)

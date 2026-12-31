@@ -447,6 +447,9 @@ type messageIn struct {
 	talk, decided  bool    // to a task: only a talk, if it isn't being done; what the agent took for the decision in one (task_talk.go)
 	through        bool    // the user's word on a task, passed on by the chat over all projects
 	inChat         bool    // the user's word on a task, passed on by the project's chat, which knows it (manager.go)
+
+	first bool   // from a step that waited for the agent to start: before what's held (whenUp)
+	undo  func() // called with the chat's lock, if its agent doesn't start
 }
 
 func (m *messageIn) empty() bool {
@@ -522,7 +525,7 @@ func chatMadeBy(in messageIn) (int, any, bool) {
 			continue
 		}
 		if failedBefore(it, &in) {
-			c.send(in) // in vain again: the chat shows the message, and why
+			c.say(in) // in vain again: the chat shows the message, and why
 		}
 		c.mu.Lock()
 		defer c.mu.Unlock()
@@ -563,7 +566,7 @@ func startTopic(meta ChatMeta, in messageIn, model string, before ...*Item) (int
 
 // begin sends the message, and answers with the chat's row.
 func (c *Chat) begin(in messageIn) (int, any) {
-	if status, resp := c.send(in); status != 200 {
+	if status, resp := c.say(in); status != 200 {
 		return status, resp
 	}
 	c.mu.Lock()
@@ -610,10 +613,39 @@ func sendMessage(id string, body json.RawMessage) (int, any) {
 	if c.isRoom() {
 		return sayInRoom(c, in)
 	}
-	return c.send(in)
+	return c.say(in)
 }
 
-func (c *Chat) send(in messageIn) (status int, resp any) {
+// send gives the agent a message, and says what came of that: it waits for the agent to be up. No lock held, a chat's own least of all.
+func (c *Chat) send(in messageIn) (int, any) {
+	if c.wantsAgent(&in) {
+		if err := c.agentUp(); err != nil {
+			return 500, errBody(err.Error())
+		}
+	}
+	status, resp := c.say(in)
+	if status != 200 {
+		c.mu.Lock()
+		if c.state.TurnStart != nil && !c.busy() && !c.holds() { // it was said to be starting
+			c.atRest()
+		}
+		c.mu.Unlock()
+	}
+	return status, resp
+}
+
+// wantsAgent: the message goes to the agent now, as far as can be told before it's looked at.
+func (c *Chat) wantsAgent(in *messageIn) bool {
+	if in.empty() || in.unnamed || strings.TrimSpace(in.Text) == "/clear" {
+		return false
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return in.ClientID == "" || in.again || c.find("u-"+in.ClientID) == nil || c.find("u-"+in.ClientID).State == "failed"
+}
+
+// say is send that waits for nothing: while the agent starts, the message is held in the chat, and goes to it after that (starting.go).
+func (c *Chat) say(in messageIn) (status int, resp any) {
 	id := c.meta.ID
 	if in.ClientID != "" {
 		c.mu.Lock()
@@ -669,7 +701,8 @@ func (c *Chat) send(in messageIn) (status int, resp any) {
 	} else if old := c.find(itemID); old != nil && !in.again && !(linkItem(itemID) && old.State == "failed") && !failedBefore(old, &in) {
 		return 200, map[string]any{"ok": true, "id": itemID} // sent before
 	}
-	if cut := c.meta.Cut; cut != nil {
+	cut := c.meta.Cut
+	if cut != nil {
 		defer func() {
 			if status != 200 && c.meta.Cut == nil {
 				c.meta.Cut = cut // not told of it yet
@@ -725,8 +758,30 @@ func (c *Chat) send(in messageIn) (status int, resp any) {
 	if in.unnamed {
 		c.beginNaming(in.Text)
 	}
-	if c.compacting != nil || c.naming != nil || len(c.heldBack) > 0 {
+	first := in.first && c.compacting == nil && c.naming == nil && c.starting == nil
+	if c.needsStart() || c.holds() && !first {
+		if !c.holds() {
+			if err := c.cantStart(); err != nil {
+				return 500, errBody(err.Error())
+			}
+		}
+		same := func(a, b []OpenQuestion) bool {
+			return slices.EqualFunc(a, b, func(a, b OpenQuestion) bool { return a.ID == b.ID })
+		}
+		newsUpdated, questions, dropsNow := c.newsUpdated, c.meta.Questions, c.meta.Dropped
+		in.undo = func() { // the agent didn't start: what the message was to change stays as it was
+			c.meta.Cut = cmp.Or(c.meta.Cut, cut)
+			if c.askedNow && c.newsUpdated.Equal(newsUpdated) {
+				c.askedNow, c.newsUpdated = false, time.Time{}
+			}
+			if same(c.meta.Questions, questions) && slices.Equal(c.meta.Dropped, dropsNow) {
+				c.meta.Questions, c.meta.Dropped = open, dropped
+			}
+		}
 		c.hold(itemID, in, paths)
+		if c.compacting == nil && c.naming == nil && c.needsStart() {
+			c.start()
+		}
 		return 200, map[string]any{"ok": true, "id": itemID}
 	}
 	return c.dispatch(itemID, in, paths)
@@ -897,6 +952,9 @@ func (c *Chat) stopTurn() {
 		return
 	}
 	switch {
+	case c.starting != nil:
+		c.stopStart()
+		return
 	case c.meta.Engine == engineOpenCode:
 		c.ocInterrupt()
 	case c.meta.Engine == engineCodex:
@@ -926,6 +984,11 @@ func answer(id string, body json.RawMessage) (int, any) {
 	}
 	if err := json.Unmarshal(body, &in); err != nil {
 		return 400, errBody("bad request")
+	}
+	if strings.HasPrefix(in.RequestID, reviewPrefix) && (in.Allow || strings.TrimSpace(in.Message) != "") && c.reviewPending(in.RequestID) {
+		if err := c.agentUp(); err != nil {
+			return 502, errBody(err.Error())
+		}
 	}
 	c.mu.Lock()
 	itemID, ok := c.asks[in.RequestID]

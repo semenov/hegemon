@@ -48,6 +48,11 @@ const engineOpenCode = "opencode"
 // letGo ends what the chat has open in Codex, OpenCode or Antigravity; the session is opened again with the next message.
 // Caller holds c.mu.
 func (c *Chat) letGo() {
+	if c.starting != nil {
+		if c.callOff(errLetGo); len(c.heldBack) > 0 {
+			go c.sayHeld()
+		}
+	}
 	c.cxClose()
 	c.ocClose()
 	c.agClose()
@@ -114,8 +119,8 @@ func (c *Chat) ocPermissions() []map[string]string {
 }
 
 // ocGuarded starts a server that can't write to the project's folder, for one task that changes nothing.
-func ocGuarded(dir string) (*ocServer, error) {
-	s, err := ocStart(dir)
+func ocGuarded(dir string, quit <-chan struct{}) (*ocServer, error) {
+	s, err := ocStart(dir, quit)
 	if err == nil {
 		log.Printf("opencode: a server of its own for a task that changes nothing (pid %d)", s.cmd.Process.Pid)
 	}
@@ -123,33 +128,47 @@ func ocGuarded(dir string) (*ocServer, error) {
 }
 
 // ocOpen has the chat's session open in a running server, in the folder the chat has now, with the model,
-// rules and instructions of now: a new session, or its own again. Caller holds c.mu.
-func (c *Chat) ocOpen() (*ocServer, error) {
+// rules and instructions of now: a new session, or its own again. Caller holds c.mu (openAgent).
+func (c *Chat) ocOpen(l *starting) (*ocServer, error) {
 	dir := c.projectDir()
 	if err := folderReady(dir); err != nil {
 		return nil, err
 	}
 	s, fresh := c.oc.srv, false
 	if s == nil {
-		var err error
 		readOnly := c.isRoom() && c.meta.ReadOnly
-		if readOnly {
-			s, err = ocGuarded(dir)
-		} else {
-			s, err = ocUp()
-		}
-		if err != nil {
+		if err := c.beside(l, func() (err error) {
+			if readOnly {
+				s, err = ocGuarded(dir, l.called())
+			} else {
+				s, err = ocUp(l.called())
+			}
+			return err
+		}); err != nil {
+			if readOnly && s != nil { // it was called off
+				s.stop()
+			}
 			return nil, err
 		}
 		fresh = true
 		c.oc = ocOwn{srv: s, readOnly: c.meta.ReadOnly, copy: c.meta.Copy, asks: map[string]string{}, cmds: map[string]json.RawMessage{}, shells: map[string]ocShell{}}
 	}
-	fail := func(err error) (*ocServer, error) {
+	call := func(method, path string, body, out any) error {
+		return c.beside(l, func() error { return s.call(method, path, body, out) })
+	}
+	fail := func(what string, err error) (*ocServer, error) {
+		if err == errCalledOff { // it's closed, and may be open anew
+			return nil, err
+		}
 		if fresh {
 			c.ocClose()
 		}
+		if what != "" {
+			err = fmt.Errorf("%s: %v", what, err)
+		}
 		return nil, err
 	}
+	const cantStart, cantGoOn = "Couldn't start the OpenCode session", "Couldn't go on with the OpenCode session"
 	if fresh && c.meta.Session != "" {
 		var ses struct {
 			Location struct {
@@ -157,20 +176,20 @@ func (c *Chat) ocOpen() (*ocServer, error) {
 			} `json:"location"`
 		}
 		var gone ocStatus
-		err := s.call("GET", "/api/session/"+c.meta.Session, nil, &ses)
+		err := call("GET", "/api/session/"+c.meta.Session, nil, &ses)
 		if errors.As(err, &gone) && gone.code == 404 { // OpenCode has lost it: a new one, which gets the conversation as after a switch
 			log.Printf("chat %s: %v", c.meta.ID[:8], err)
 			c.sessionLost("OpenCode")
 		} else if err != nil {
-			return fail(fmt.Errorf("Couldn't go on with the OpenCode session: %v", err))
+			return fail(cantGoOn, err)
 		} else {
 			if realPath(ses.Location.Directory) != realPath(dir) {
-				if err := s.call("POST", "/api/session/"+c.meta.Session+"/move", map[string]any{"directory": dir}, nil); err != nil {
-					return fail(fmt.Errorf("Couldn't go on with the OpenCode session: %v", err))
+				if err := call("POST", "/api/session/"+c.meta.Session+"/move", map[string]any{"directory": dir}, nil); err != nil {
+					return fail(cantGoOn, err)
 				}
 			}
-			if err := s.call("PATCH", "/api/session/"+c.meta.Session, map[string]any{"permissions": c.ocPermissions()}, nil); err != nil {
-				return fail(fmt.Errorf("Couldn't go on with the OpenCode session: %v", err))
+			if err := call("PATCH", "/api/session/"+c.meta.Session, map[string]any{"permissions": c.ocPermissions()}, nil); err != nil {
+				return fail(cantGoOn, err)
 			}
 		}
 	}
@@ -182,11 +201,11 @@ func (c *Chat) ocOpen() (*ocServer, error) {
 		if title == "" { // else OpenCode has a model make one up
 			title = c.name()
 		}
-		err := s.call("POST", "/api/session", map[string]any{
+		err := call("POST", "/api/session", map[string]any{
 			"location": map[string]string{"directory": dir}, "model": ocModelRef(c.meta.Model, c.meta.Effort),
 			"permissions": c.ocPermissions(), "title": title}, &ses)
 		if err != nil || ses.ID == "" {
-			return fail(fmt.Errorf("Couldn't start the OpenCode session: %v", err))
+			return fail(cantStart, err)
 		}
 		c.meta.Session, c.meta.Started = ses.ID, true
 		c.forgets()
@@ -199,20 +218,20 @@ func (c *Chat) ocOpen() (*ocServer, error) {
 	s.mu.Unlock()
 	at := "/api/session/" + c.meta.Session
 	if fresh { // the server keeps it only while it lives
-		if err := s.call("PUT", at+"/environment", map[string]any{"variables": c.ocEnv()}, nil); err != nil {
-			return fail(fmt.Errorf("Couldn't start the OpenCode session: %v", err))
+		if err := call("PUT", at+"/environment", map[string]any{"variables": c.ocEnv()}, nil); err != nil {
+			return fail(cantStart, err)
 		}
 	}
 	if now := c.meta.Model + "#" + c.meta.Effort; c.oc.model != now {
-		if err := s.call("POST", at+"/model", map[string]any{"model": ocModelRef(c.meta.Model, c.meta.Effort)}, nil); err != nil {
-			return fail(err)
+		if err := call("POST", at+"/model", map[string]any{"model": ocModelRef(c.meta.Model, c.meta.Effort)}, nil); err != nil {
+			return fail("", err)
 		}
 		c.oc.model = now
 	}
 	c.meta.ModelID = ocModelID(c.meta.Model)
 	if text := c.ocInstructions(); text != c.oc.told {
-		if err := s.call("PUT", ocEntry(c.meta.Session, "hegemon"), map[string]any{"value": text}, nil); err != nil {
-			return fail(fmt.Errorf("Couldn't start the OpenCode session: %v", err))
+		if err := call("PUT", ocEntry(c.meta.Session, "hegemon"), map[string]any{"value": text}, nil); err != nil {
+			return fail(cantStart, err)
 		}
 		c.oc.told = text
 		c.meta.PromptRev, c.meta.Told = promptRev, cxTold

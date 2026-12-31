@@ -652,8 +652,10 @@ func restOnce() {
 				working[c.todos[i].Room] = true
 			}
 		}
-		if i := c.todoAt(c.opening); i >= 0 {
-			working[c.todos[i].Room] = true
+		for id := range c.opening {
+			if i := c.todoAt(id); i >= 0 {
+				working[c.todos[i].Room] = true
+			}
 		}
 		c.mu.Unlock()
 	}

@@ -118,14 +118,20 @@ func (c *Chat) takeQuestion(id string) {
 	r.mu.Unlock()
 	msg := newsOf([]Link{l})
 	in.Text, in.From, in.note = msg.text, msg.from, questionNote(now, l, back, main)
-	if status, resp := r.send(in); status != 200 {
-		log.Printf("chat %s: task %s didn't get the question: %v", c.meta.ID[:8], now.Key, resp)
-		go c.endAnswering(id, fmt.Sprint(status), true) // not under autoMu
-		return
-	}
-	if l.Replies[n].Quick < 2 {
-		c.heard(id, msg)
-	}
+	r.whenUp(c, func(err error) {
+		status, resp := 500, any(err)
+		if err == nil {
+			status, resp = r.sayFirst(in)
+		}
+		if status != 200 {
+			log.Printf("chat %s: task %s didn't get the question: %v", c.meta.ID[:8], now.Key, resp)
+			go c.endAnswering(id, fmt.Sprint(status), true) // not under autoMu
+			return
+		}
+		if l.Replies[n].Quick < 2 {
+			c.heard(id, msg)
+		}
+	})
 }
 
 // answerTurnEnded: a turn ended in the conversation of this task. No lock held.

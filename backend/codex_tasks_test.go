@@ -480,11 +480,15 @@ func TestCodexRestarts(t *testing.T) {
 					continue
 				}
 				room.mu.Lock()
+				if len(room.items) == 0 { // its agent is starting
+					room.mu.Unlock()
+					continue
+				}
 				u, ok := room.items[len(room.items)-1], false
 				if x.id == "mid" {
-					ok = room.busy() && u.Kind == "text" && strings.Contains(u.Text, "At it.")
+					ok = room.busy() && room.starting == nil && len(room.after) == 0 && u.Kind == "text" && strings.Contains(u.Text, "At it.")
 				} else {
-					ok = !room.busy() && len(room.queued) == 0 && len(room.state.Background) == 1
+					ok = !room.busy() && len(room.queued)+len(room.after) == 0 && len(room.state.Background) == 1
 				}
 				room.mu.Unlock()
 				if ok {

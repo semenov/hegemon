@@ -188,7 +188,7 @@ func (c *Chat) ease(task string, r *Chat) {
 		j, on := c.auto().job(task)
 		i := c.todoAt(task)
 		var low *lowLimit
-		if on && i >= 0 && !j.mayGoOn() && c.opening != task && !c.deleted && !restarting.Load() {
+		if on && i >= 0 && !j.mayGoOn() && !c.opening[task] && !c.deleted && !restarting.Load() {
 			low = lowOf(c.modelFor(c.todos[i]))
 		}
 		if low == nil {

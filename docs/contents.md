@@ -41,6 +41,7 @@
 - `docs/devices.md`: the computer's email, tying a phone by QR code or digits, the list of devices, what the relay keeps, its limits; the direct way in one network, past the relay, and the system's permission for it.
 - `docs/engines.md`: what's the same for all agents: models, effort, compaction, queued messages, background tasks, going on after a limit, what's installed and signed in, a program that dies, switching to another agent (with the tasks, after a limit), who does a task, subagents.
 - `docs/opencode.md`: OpenCode chats and tasks, the Go subscription, tasks, trying it without the subscription.
+- `docs/starting.md`: the server's locks and their order, an agent that hangs (what's written to it, the stop, the log), an agent that's starting (messages, Stop, the queue, the common server of Codex and OpenCode).
 - `docs/codex.md`: Codex chats and tasks, its sandbox and reviewer, `hegemon outside`, trying it without a login.
 - `docs/antigravity.md`: Antigravity (Google: what its terms allow, what it must not be shown), instructions, the sandbox, how it went.
 - `docs/token-usage.md`: tokens and limits counted, the forecast, the screen "Agents and usage", what a task's session carries along.

@@ -412,7 +412,7 @@ func (s *agentSetup) signInOpenCode(ctx context.Context) error {
 	srv := ocRunning()
 	if srv == nil {
 		var err error
-		if srv, err = ocSpawn(nil, ""); err != nil {
+		if srv, err = ocSpawn(nil, "", nil); err != nil {
 			return agentSetupError{errSetupSignIn, clip(oneLine(err.Error()), 300)}
 		}
 		defer srv.stop()

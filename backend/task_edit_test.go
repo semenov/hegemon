@@ -72,7 +72,7 @@ func TestEditTask(t *testing.T) {
 
 	// Being done: its session gets the new text.
 	do(localRequest{To: "start", Key: x.Key})
-	waitFor(t, "the start", func() bool { r.c.mu.Lock(); defer r.c.mu.Unlock(); return r.job(x.ID).Sent && r.c.opening == "" })
+	waitFor(t, "the start", func() bool { r.c.mu.Lock(); defer r.c.mu.Unlock(); return r.job(x.ID).Sent && len(r.c.opening) == 0 })
 	if out := do(localRequest{To: "edit", Key: x.Key, Text: "make it white"}); !strings.Contains(out, "its session gets") || !r.heard(x.ID, "make it white") || r.todo(x.ID).Changed {
 		t.Fatal(out)
 	}

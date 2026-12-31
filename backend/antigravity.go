@@ -198,7 +198,7 @@ func linkAll(from, to, but string) error {
 	return nil
 }
 
-func agStart(dir string, env []string, readOnly bool) (*agProc, error) {
+func agStart(dir string, env []string, readOnly bool, quit <-chan struct{}) (*agProc, error) {
 	bin := agyBin()
 	if bin == "" {
 		return nil, errors.New("Antigravity isn't installed on this " + computer)
@@ -236,6 +236,8 @@ func agStart(dir string, env []string, readOnly bool) (*agProc, error) {
 	p.leash = leash(p.cmd, endsWithInput)
 	agUp.Add(1)
 	go p.read(stdout)
+	over := stopOn(quit, p.gone, p.stop)
+	defer over()
 	if err := p.call("initialize", map[string]any{"protocolVersion": 1,
 		"clientInfo":         map[string]string{"name": "hegemon", "title": "Hegemon", "version": "1"},
 		"clientCapabilities": map[string]any{"elicitation": map[string]any{"form": map[string]any{}}}}, nil); err != nil {
@@ -364,7 +366,7 @@ func (p *agProc) handle(c *Chat) {
 		return
 	}
 	c.ag = agChat{}
-	if c.busy() {
+	if c.busy() && c.starting == nil {
 		c.finishOpenItems("interrupted")
 		c.markSent(len(c.queued))
 		why := agDied
@@ -441,8 +443,8 @@ func (c *Chat) agInstructions() string {
 }
 
 // agOpen has the chat's session open, in the folder the chat has now, with the model and the instructions of
-// now: a new one, or its own again. Caller holds c.mu.
-func (c *Chat) agOpen() (*agProc, error) {
+// now: a new one, or its own again. Caller holds c.mu (openAgent).
+func (c *Chat) agOpen(l *starting) (*agProc, error) {
 	dir := c.projectDir()
 	if err := folderReady(dir); err != nil {
 		return nil, err
@@ -452,19 +454,27 @@ func (c *Chat) agOpen() (*agProc, error) {
 	}
 	p, fresh := c.ag.p, false
 	if p == nil {
-		var err error
-		readOnly := c.isRoom() && c.meta.ReadOnly
-		os.MkdirAll(agMailDir(), 0o700)
-		if p, err = agStart(dir, append(cleanEnv(), append(c.localEnv(), "HEGEMON_MAIL="+agMailDir())...), readOnly); err != nil {
+		readOnly, own := c.isRoom() && c.meta.ReadOnly, c.localEnv()
+		if err := c.beside(l, func() (err error) {
+			os.MkdirAll(agMailDir(), 0o700)
+			p, err = agStart(dir, append(cleanEnv(), append(own, "HEGEMON_MAIL="+agMailDir())...), readOnly, l.called())
+			return err
+		}); err != nil {
+			if p != nil { // it was called off
+				p.stop()
+			}
 			return nil, err
 		}
 		fresh = true
 		c.ag = agChat{p: p, readOnly: c.meta.ReadOnly, copy: c.meta.Copy, asks: map[string]agAsk{}, remind: c.ag.remind}
-		go p.handle(c)
-		go c.agWatch(p)
-		go c.agAgentsWatch(p)
+	}
+	call := func(method string, params, out any) error {
+		return c.beside(l, func() error { return p.call(method, params, out) })
 	}
 	fail := func(what string, err error) (*agProc, error) {
+		if err == errCalledOff { // it's closed, and may be open anew
+			return nil, err
+		}
 		if fresh {
 			c.agClose()
 		}
@@ -488,7 +498,7 @@ func (c *Chat) agOpen() (*agProc, error) {
 			var r struct {
 				ID string `json:"sessionId"`
 			}
-			if err := p.call("session/new", place(nil), &r); err != nil {
+			if err := call("session/new", place(nil), &r); err != nil {
 				return fail(cantStart, err)
 			}
 			if c.meta.Session = r.ID; r.ID == "" {
@@ -498,13 +508,13 @@ func (c *Chat) agOpen() (*agProc, error) {
 			c.meta.Started = false
 		}
 		if made || !open { // loaded without them, or with the old ones
-			if err := p.call("session/close", map[string]any{"sessionId": c.meta.Session}, nil); err != nil {
+			if err := call("session/close", map[string]any{"sessionId": c.meta.Session}, nil); err != nil {
 				return fail(cantStart, err)
 			}
 		}
 		text := c.agInstructions()
 		var e cxError
-		err := p.call("session/resume", place(map[string]any{"sessionId": c.meta.Session,
+		err := call("session/resume", place(map[string]any{"sessionId": c.meta.Session,
 			"_meta": map[string]any{"antigravity": map[string]any{"systemPrompt": map[string]any{"append": text}}}}), nil)
 		if errors.As(err, &e) && (e.Code == -32002 || strings.Contains(e.Message, "Session not found")) && !made {
 			// Antigravity has lost it: a new one, which gets the conversation as after a switch.
@@ -516,18 +526,23 @@ func (c *Chat) agOpen() (*agProc, error) {
 		}
 		c.ag.told, c.ag.model, open = text, "", false
 		c.meta.PromptRev, c.meta.Told = promptRev, cxTold
-		if err := p.call("session/set_mode", map[string]any{"sessionId": c.meta.Session, "modeId": "auto"}, nil); err != nil {
+		if err := call("session/set_mode", map[string]any{"sessionId": c.meta.Session, "modeId": "auto"}, nil); err != nil {
 			return fail(cantStart, err)
 		}
 		c.scheduleSave()
 	}
 	if c.ag.model != c.meta.Model {
-		if err := p.call("session/set_model", map[string]any{"sessionId": c.meta.Session, "modelId": strings.TrimPrefix(c.meta.Model, agPrefix)}, nil); err != nil {
+		if err := call("session/set_model", map[string]any{"sessionId": c.meta.Session, "modelId": strings.TrimPrefix(c.meta.Model, agPrefix)}, nil); err != nil {
 			return fail("Couldn't switch the model", err)
 		}
 		c.ag.model = c.meta.Model
 	}
 	c.meta.ModelID = strings.TrimPrefix(c.meta.Model, agPrefix)
+	if fresh { // only now: what it says is of an open session
+		go p.handle(c)
+		go c.agWatch(p)
+		go c.agAgentsWatch(p)
+	}
 	return p, nil
 }
 
@@ -548,8 +563,8 @@ func (c *Chat) agSend(itemID string, in messageIn, paths []string) (int, any) {
 	if command && c.busy() {
 		return 409, coded(whyBusy, errBody("It's working: stop it first, then compact"))
 	}
-	session, was := c.meta.Session, c.meta.Told
-	if _, err := c.agOpen(); err != nil {
+	session, was := c.toldBefore()
+	if _, err := c.agOpen(nil); err != nil {
 		c.put(&Item{ID: c.newID("n"), Kind: "notice", Text: err.Error(), State: "error"})
 		return 500, errBody(err.Error())
 	}
@@ -584,7 +599,7 @@ func (c *Chat) agSend(itemID string, in messageIn, paths []string) (int, any) {
 		if c.ag.remind != "" && in.rules == "" { // else they come with it
 			blocks = append(blocks, agText("<hegemon-note>\n"+c.ag.remind+"\n</hegemon-note>"))
 		}
-		c.ag.remind = ""
+		c.ag.remind, c.toldAs = "", nil
 		if len(paths) > 0 {
 			blocks = append(blocks, agText(filesNote(paths, in.Files)))
 		}

@@ -47,6 +47,7 @@ What each holds in full: `docs/contents.md`.
 - `workshop.md`: projects around repositories in `repos/`
 - `tasks-plan.md`: where tasks are going
 - `engines.md`: the agents: models, compaction, queued messages, switching, who does a task
+- `starting.md`: the server's locks, an agent that hangs or is starting; before anything that waits for an agent
 - `opencode.md`, `codex.md`, `antigravity.md`: each agent's own: chats, tasks, sandbox, trying it
 - `token-usage.md`: tokens, limits, the forecast; `step-checks.md`: the gate, the agents' reviewers
 - `parity.md`: what works with which agent; a new feature gets a line there

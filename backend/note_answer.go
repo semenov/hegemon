@@ -86,7 +86,7 @@ func answerFromNote(body json.RawMessage) (int, any) {
 	msg := messageIn{Text: in.Text, ClientID: in.ClientID}
 	switch kind {
 	case "c":
-		status, resp = c.send(msg)
+		status, resp = c.say(msg)
 	case "w":
 		msg.talk = true
 		status, resp = answerTask(chat, id, msg)

@@ -104,11 +104,15 @@ func (c *Chat) compactIfDue() {
 			return
 		}
 	}
-	c.compactDue = time.Time{}
 	why, _ := unfit(c.meta.Model)
 	if _, hit := limitOf(c.meta.Model); hit {
 		why = "the limit is used up"
 	}
+	if why == "" && c.needsStart() { // compacted at the next look, once it's up
+		c.start().aside = true
+		return
+	}
+	c.compactDue = time.Time{}
 	if why != "" {
 		log.Printf("chat %s: long, %d tokens, not compacted: %s", c.meta.ID[:8], tokens, why)
 		return
@@ -130,19 +134,19 @@ func (c *Chat) compactIfDue() {
 func (c *Chat) beginCompact() error {
 	switch c.meta.Engine {
 	case engineCodex:
-		s, err := c.cxOpen()
+		s, err := c.cxOpen(nil)
 		if err != nil {
 			return err
 		}
 		return c.cxCompact(s)
 	case engineOpenCode:
-		s, err := c.ocOpen()
+		s, err := c.ocOpen(nil)
 		if err != nil {
 			return err
 		}
 		return c.ocCompact(s)
 	case engineAntigravity:
-		if _, err := c.agOpen(); err != nil {
+		if _, err := c.agOpen(nil); err != nil {
 			return err
 		}
 		if err := c.agTurn([]map[string]any{agText("/compact")}); err != nil {
@@ -230,7 +234,10 @@ func (c *Chat) compactStuck(k *compaction) {
 // hold keeps a message until the compact is over, or the project has its name. Caller holds c.mu.
 func (c *Chat) hold(itemID string, in messageIn, paths []string) {
 	it := &Item{ID: itemID, Kind: "user", Text: in.Text, Secrets: in.secretIDs, From: in.From, Re: in.re, State: "queued", Takeable: in.takeable}
-	if strings.HasPrefix(strings.TrimSpace(in.Text), "/compact") { // it's being done
+	if c.starting != nil {
+		c.starting.aside = false
+	}
+	if c.compacting != nil && strings.HasPrefix(strings.TrimSpace(in.Text), "/compact") { // it's being done
 		it.State = "sent"
 		c.put(it)
 		return
@@ -267,7 +274,11 @@ func (c *Chat) sayHeld() {
 
 // sayHeldNow is sayHeld with c.mu held.
 func (c *Chat) sayHeldNow() {
-	for len(c.heldBack) > 0 && c.compacting == nil && c.naming == nil && !c.deleted && !c.down {
+	for len(c.heldBack) > 0 && c.compacting == nil && c.naming == nil && c.starting == nil && len(c.after) == 0 && !c.deleted && !c.down {
+		if c.needsStart() {
+			c.start()
+			return
+		}
 		h := c.heldBack[0]
 		c.heldBack = c.heldBack[1:]
 		if status, resp := c.dispatch(h.id, h.in, h.paths); status != 200 {
@@ -275,11 +286,16 @@ func (c *Chat) sayHeldNow() {
 			c.notTaken(h.id, agentRefused)
 		}
 	}
+	if c.starting != nil || len(c.after) > 0 {
+		return
+	}
 	for _, note := range c.heldWords {
 		c.cxTell(note)
 	}
 	c.heldWords = nil
-	c.emitState()
+	if c.busy() || c.state.TurnStart == nil { // else the agent has just started, and whoever waited for it sends in a moment
+		c.emitState()
+	}
 }
 
 // compactNote goes with the first message after it, for what the summary may have lost: Codex's and Antigravity's

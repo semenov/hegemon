@@ -309,7 +309,7 @@ func (c *Chat) taskTurnEnded(id, failed string, stopped bool) {
 			tries = j.Tries // the reset isn't known: look again
 		} else if engine == "codex" && tries == 1 {
 			wait = min(wait, 30*time.Second) // its one-off errors, as "failed to load workspace requirements", are gone at once
-		} else if tries == 1 && strings.Contains(failed, "stopped unexpectedly") {
+		} else if tries == 1 && (strings.Contains(failed, "stopped unexpectedly") || strings.Contains(failed, "didn't answer and was ended")) {
 			wait = min(wait, 30*time.Second) // its program fell; if it does again, there's more to it
 		}
 		log.Printf("chat %s: task: %s; waiting %s", c.meta.ID[:8], failed, wait.Round(time.Second))
@@ -402,7 +402,7 @@ func (c *Chat) stepJob(id string) {
 	}
 	defer unlock()
 	j, ok := c.auto().job(id)
-	if !ok || j.Lead != "" || c.deleted || restarting.Load() {
+	if !ok || j.Lead != "" || c.deleted || restarting.Load() || c.opening[id] {
 		return
 	}
 	i := c.todoAt(id)
@@ -419,7 +419,7 @@ func (c *Chat) stepJob(id string) {
 		j.Sent = false
 	} else {
 		r.mu.Lock()
-		busy, bg, last := r.busy() || len(r.queued) > 0, r.state.Background, r.lastUse
+		busy, bg, last := r.busy() || len(r.queued)+len(r.after) > 0, r.state.Background, r.lastUse
 		cut = r.meta.Cut != nil
 		if !r.meta.Started {
 			j.Sent = false
@@ -540,21 +540,17 @@ func (c *Chat) stepJob(id string) {
 		if len(hangs) > 0 {
 			still = "\nSomething of yours still runs in the background. Nobody else can merge while you have the turn, so don't wait for it if you can do without: stop it if it isn't needed."
 		}
-		if status, resp := r.send(messageIn{Text: "It's your turn to merge.", From: fromTasks, note: "<hegemon-note>\nThis message is from the app. " + mergeText(w) + still + "\n</hegemon-note>"}); status != 200 {
-			c.sendFailed(id, status, resp)
-		}
+		c.tellRoom(r, id, messageIn{Text: "It's your turn to merge.", From: fromTasks, note: "<hegemon-note>\nThis message is from the app. " + mergeText(w) + still + "\n</hegemon-note>"})
 	case j.Err == "" && (!j.Cut || !cut) && c.expects(id): // an answer from another chat, in minutes: it keeps its place
 	case len(hangs) > 0:
 		c.setJob(id, func(j *Job) { j.Checks++ })
 		unlock()
-		if status, resp := r.send(messageIn{Text: "How is it going in the background?", From: fromTasks, note: hangNote(hangs, line)}); status != 200 {
-			c.sendFailed(id, status, resp)
-		}
+		c.tellRoom(r, id, messageIn{Text: "How is it going in the background?", From: fromTasks, note: hangNote(hangs, line)})
 	case j.Err == "" && !j.Cut && len(now.permits(permitOpen)) > 0 && (j.Nudges > 0 || j.Asks >= autoNudges): // the user is asked without its words
 		c.taskOver(j, "", "")
 	case j.Err == "" && !j.Cut && (j.Nudges >= autoNudges || j.Asks >= autoAsks) && j.Before != "": // it was done before that
 		if short != nil {
-			c.opening = id // nobody writes in its conversation: its branch is taken from it
+			c.opens(id) // nobody writes in its conversation: its branch is taken from it
 			unlock()
 			c.endsShort(j, j.Before)
 		} else {
@@ -585,9 +581,7 @@ func (c *Chat) stepJob(id string) {
 			more = strings.TrimSpace(spareNote + after(j.Ended) + after(more))
 		}
 		unlock()
-		if status, resp := r.send(messageIn{Text: "Go on with the task.", From: fromTasks, note: autoNudge(now, w, j.Merge, more, own), rules: rulesFor(now, w, own)}); status != 200 {
-			c.sendFailed(id, status, resp)
-		}
+		c.tellRoom(r, id, messageIn{Text: "Go on with the task.", From: fromTasks, note: autoNudge(now, w, j.Merge, more, own), rules: rulesFor(now, w, own)})
 	}
 }
 
@@ -861,13 +855,14 @@ func (c *Chat) beginTask(id string, p taskPlace) {
 		more = strings.TrimSpace(more + "\n\n" + s)
 	}
 	own := c.ownRules()
-	c.opening = id // nobody writes in its conversation until it's where it should be
+	c.opens(id) // nobody writes in its conversation until it's where it should be
 	c.todosChanged()
 	c.mu.Unlock()
+	ready := false
 	defer func() {
-		c.mu.Lock()
-		c.opening = ""
-		c.mu.Unlock()
+		if !ready {
+			c.opened(id)
+		}
 	}()
 
 	w, err := c.openPlace(r, now, job)
@@ -918,40 +913,96 @@ func (c *Chat) beginTask(id string, p taskPlace) {
 			any = false
 		}
 	}
+	if c.gone(id) { // cancelled while it was being got ready
+		return
+	}
+	ready = true
+	r.whenUp(c, func(err error) {
+		defer c.opened(id)
+		if !c.agentCame(id, err) {
+			return
+		}
+		r.cxAllow(now)
+		if status, resp := r.sayFirst(in); status != 200 {
+			c.sendFailed(id, status, resp)
+			return
+		}
+		if any {
+			got.told()
+			c.heard(id, got)
+		}
+		r.mu.Lock()
+		session := r.session() // Codex gives a new one its name only now
+		r.mu.Unlock()
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		c.setJob(id, func(j *Job) { j.Sent = true })
+		if i := c.todoAt(id); i >= 0 {
+			c.todos[i].Session = &TaskSession{ID: session}
+			c.todos[i].Sent = true
+			if now.answered() && c.todos[i].AnswerID == now.AnswerID && c.todos[i].Answer == now.Answer {
+				c.todos[i].noAnswer()
+				c.todos[i].Asked = ""
+			}
+			untold := now.Changed && in.note == "" // a command, which no note goes with
+			c.todos[i].Changed = untold || c.todos[i].Text != now.Text || c.todos[i].Pictures+len(c.todos[i].Files) != now.Pictures+len(now.Files)
+			delete(c.opening, id) // or a change that comes right now would find nobody to pass it on
+			c.tellChanged(id)     // while it was being got ready
+			c.todosChanged()
+		}
+	})
+}
+
+// opens: the task's conversation is being got ready, or its place given up, till opened. Caller holds c.mu.
+func (c *Chat) opens(id string) {
+	if c.opening == nil {
+		c.opening = map[string]bool{}
+	}
+	c.opening[id] = true
+}
+
+// opened: the task's conversation is ready, or it came to nothing. No lock held.
+func (c *Chat) opened(id string) {
 	c.mu.Lock()
-	_, still := c.auto().job(id)
+	delete(c.opening, id)
 	c.mu.Unlock()
-	if !still { // cancelled while it was being got ready
-		return
-	}
-	r.cxAllow(now)
-	if status, resp := r.send(in); status != 200 {
-		c.sendFailed(id, status, resp)
-		return
-	}
-	if any {
-		got.told()
-		c.heard(id, got)
-	}
-	r.mu.Lock()
-	session := r.session() // Codex gives a new one its name only now
-	r.mu.Unlock()
+}
+
+// gone: the task isn't being done any more. No lock held.
+func (c *Chat) gone(id string) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.setJob(id, func(j *Job) { j.Sent = true })
-	if i := c.todoAt(id); i >= 0 {
-		c.todos[i].Session = &TaskSession{ID: session}
-		c.todos[i].Sent = true
-		if now.answered() && c.todos[i].AnswerID == now.AnswerID && c.todos[i].Answer == now.Answer {
-			c.todos[i].noAnswer()
-			c.todos[i].Asked = ""
-		}
-		untold := now.Changed && in.note == "" // a command, which no note goes with
-		c.todos[i].Changed = untold || c.todos[i].Text != now.Text || c.todos[i].Pictures+len(c.todos[i].Files) != now.Pictures+len(now.Files)
-		c.opening = ""    // or a change that comes right now would find nobody to pass it on
-		c.tellChanged(id) // while it was being got ready
-		c.todosChanged()
+	_, on := c.auto().job(id)
+	return !on || c.deleted
+}
+
+// agentCame: the start of the task's agent is over (whenUp), and it's to be written to. Under autoMu, no other lock.
+func (c *Chat) agentCame(id string, err error) bool {
+	switch {
+	case c.gone(id):
+	case err == nil:
+		return true
+	case err == errCalledOff: // Stop
+		c.mu.Lock()
+		c.taskTurnEnded(id, "", true)
+		c.mu.Unlock()
+	case err == errLetGo: // moved, say: it's taken up again with the next step
+	default:
+		c.sendFailed(id, 500, errBody(err.Error()))
 	}
+	return false
+}
+
+// tellRoom gives a task under way a message of the queue's, once its agent is up. Under autoMu, no other lock.
+func (c *Chat) tellRoom(r *Chat, id string, in messageIn) {
+	r.whenUp(c, func(err error) {
+		if !c.agentCame(id, err) {
+			return
+		}
+		if status, resp := r.sayFirst(in); status != 200 {
+			c.sendFailed(id, status, resp)
+		}
+	})
 }
 
 // noPlace: no copy could be made ready for the task. Tried once more in some minutes; then it's done in the project's folder

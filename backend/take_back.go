@@ -90,6 +90,9 @@ func giveBack(id string, body json.RawMessage) (int, any) {
 		return tooLate()
 	}
 	if i := slices.IndexFunc(c.heldBack, func(h heldMessage) bool { return h.id == in.Item }); i >= 0 {
+		if undo := c.heldBack[i].in.undo; undo != nil {
+			undo()
+		}
 		c.heldBack = slices.Delete(slices.Clone(c.heldBack), i, i+1)
 		c.takeOut(in.Item)
 		return 200, ok
