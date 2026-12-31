@@ -84,7 +84,7 @@ struct FilePage: View {
 
     /// Under the line with the path, not around it: with the keyboard up the whole page went up by the home indicator's height, that line under the bar.
     private var writes: WritesAbout {
-        WritesAbout(project: files.project, chat: chat ?? "", box: "files:" + files.project, words: tr("Message to the project's chat", "Сообщение в чат проекта"),
+        WritesAbout(project: files.project, agent: store.engine(in: files.project), chat: chat ?? "", box: "files:" + files.project, words: tr("Message to the project's chat", "Сообщение в чат проекта"),
                     went: tr("It's in the project's chat", "Сообщение в чате проекта"), on: $writing) { say($0, $1) }
     }
 

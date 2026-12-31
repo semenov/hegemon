@@ -238,7 +238,7 @@ extension CodeSheet {
 
 /// The box at the foot of a page with code, once lines are picked there to write about, or something unsent is left from before.
 struct WritesAbout: ViewModifier {
-    let project: String, chat: String, box: String
+    let project: String, agent: Engine, chat: String, box: String
     let words: String
     /// What the page says once it has gone.
     let went: String
@@ -257,7 +257,7 @@ struct WritesAbout: ViewModifier {
             // Over the page, not a `safeAreaInset`: with a UITextView under it that took the page 38 pt up beneath the bar once the keyboard was there.
             .overlay(alignment: .bottom) {
                 if on {
-                    Composer(project: project, chatID: chat, busy: false, onSend: { text, images, files, secrets in
+                    Composer(project: project, agent: agent, chatID: chat, busy: false, onSend: { text, images, files, secrets in
                         go(text, Enclosed(images: images, files: files, secrets: secrets), key)
                     }, draftID: box, placeholderText: words, onEmpty: { withAnimation(.snappy) { on = false } })
                         .readable()

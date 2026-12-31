@@ -156,7 +156,7 @@ struct TaskFilePage: View {
             }
         }
         // What's written about the lines goes to the task's own agent, as from the task's page. The box is the page's, not the file's: lines of several can go together.
-        .modifier(WritesAbout(project: chat.meta.project, chat: chat.id, box: box, words: tr("Write a comment", "Написать комментарий"),
+        .modifier(WritesAbout(project: chat.meta.project, agent: chat.engine(ofTask: changes.task), chat: chat.id, box: box, words: tr("Write a comment", "Написать комментарий"),
                               went: tr("The task has it", "Передано в задачу"), on: $writing) { text, with in
             await chat.answerTodo(changes.task, text, with, talk: chat.store?.talksOnTasks == true)
         })
