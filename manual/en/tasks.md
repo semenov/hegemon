@@ -15,10 +15,7 @@ One message can become several tasks. If they depend on each other, the agent pu
 
 ![From your words to a report](img/task-path.svg)
 
-1. The task gets a place in [the queue](queue.md).
-2. When its turn comes, an agent starts on it. It gets the task's text and the project's notes, and decides ordinary things itself.
-3. If it can't go on without you, it [asks](inbox.md) and waits. Other tasks go on.
-4. In the end it checks its work and writes a report.
+When its turn comes in [the queue](queue.md), an agent gets the task's text and the project's notes, and decides ordinary things itself. If it can't go on without you, it [asks](inbox.md) and waits, and other tasks go on.
 
 ## Look at a task
 

@@ -3,14 +3,16 @@
 import os
 O='manual/en/img/'
 M,V,P,B,T,U,R,L='#5CF2CF','#9D8CFF','#FF6BA8','#79B8FF','#ECECEE','#A3A3AC','#2C2C31','#4A4A52'
-def tx(x,y,s,c=T,z=16,w=400,a='middle'): return f'<text x="{x}" y="{y}" fill="{c}" font-size="{z}" font-weight="{w}" text-anchor="{a}">{s}</text>'
+def tx(x,y,s,c=T,z=16,w=400,a='middle'):
+    z=max(z,15.5) # on a phone it's drawn at 0.7 of this
+    return f'<text x="{x}" y="{y}" fill="{c}" font-size="{z}" font-weight="{w}" text-anchor="{a}">{s}</text>'
 def bx(x,y,w,h,c=None,f=R,r=14,d=''): return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{r}" fill="{f}"'+(f' stroke="{c}" stroke-width="1.5"' if c else '')+(f' stroke-dasharray="{d}"' if d else '')+'/>'
 def ln(d,c=L,m=True,dash=''): return f'<path d="{d}" fill="none" stroke="{c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"'+(f' stroke-dasharray="{dash}"' if dash else '')+'/>'
 def hd(x,y,dr,c=L): # arrow head
     p={'r':f'M{x-7} {y-6}L{x} {y}L{x-7} {y+6}','l':f'M{x+7} {y-6}L{x} {y}L{x+7} {y+6}','d':f'M{x-6} {y-7}L{x} {y}L{x+6} {y-7}','u':f'M{x-6} {y+7}L{x} {y}L{x+6} {y+7}'}[dr]
     return ln(p,c)
 def pill(x,y,s,c,w,h=34): return f'<rect x="{x-w/2}" y="{y-h/2}" width="{w}" height="{h}" rx="{h/2}" fill="{c}" fill-opacity=".18"/>'+tx(x,y+5.5,s,c,16,600)
-def save(n,w,h,*b): open(O+n+'.svg','w').write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" font-family="Exo 2, system-ui, sans-serif">\n'+'\n'.join(b)+'\n</svg>\n')
+def save(n,w,h,*b): open(O+n+'.svg','w').write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w*7//8}" height="{h*7//8}" font-family="Exo 2, system-ui, sans-serif">\n'+'\n'.join(b)+'\n</svg>\n')
 # parts
 save('parts',480,330,
  bx(10,20,130,180,M), bx(24,40,102,34,f='#212125',r=9), tx(75,62,'Fix the form',T,13), bx(24,84,102,34,f='#212125',r=9), tx(75,106,'On it',M,13), bx(24,128,102,34,f='#212125',r=9), tx(75,150,'Done',M,13), tx(75,188,'Your phone',U,14),
@@ -41,7 +43,7 @@ save('states',480,330,
 # copies
 b=[bx(10,10,460,44,L),tx(26,38,'Your project, main branch',T,16,600,'start')]
 for i,(n,c,s,w) in enumerate([('Pick-up time',M,'In progress',112),('Holiday hours',M,'In progress',112),('Prices',V,'Waits to merge',134)]):
-    x=10+i*157; b+=[ln(f'M{x+73} 54V92'),hd(x+73,93,'d'),bx(x,98,146,98,c),tx(x+73,124,n,T,16,600),tx(x+73,145,f'copy {i+1}',U,13),pill(x+73,172,s,c,w,28).replace('font-size="16"','font-size="14"')]
+    x=10+i*157; b+=[ln(f'M{x+73} 54V92'),hd(x+73,93,'d'),bx(x,98,146,98,c),tx(x+73,124,n,T,16,600),tx(x+73,145,f'copy {i+1}',U,13),pill(x+73,172,s,c,w,28).replace('font-size="16"','font-size="15.5"')]
     b+=[ln(f'M{x+73} 196V222H240V250' if i!=1 else f'M{x+73} 196V250',V)]
 b+=[hd(240,251,'d',V),bx(90,258,300,44,V),tx(240,286,'Merged one at a time',V,16,600)]
 save('copies',480,312,*b)
