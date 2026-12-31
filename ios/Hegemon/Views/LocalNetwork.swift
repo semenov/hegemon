@@ -11,8 +11,8 @@ struct LocalNetworkWords: View {
         VStack(alignment: .leading, spacing: large ? 18 : 6) {
             Text(tr("Work directly at home", "Дома напрямую"))
                 .font(.ui(large ? 28 : 15.5, large ? .bold : .semibold)).foregroundStyle(Theme.text)
-            Text(tr("In the same network \(ProcessInfo.processInfo.isMacCatalystApp ? "this Mac" : "the app") can talk to your computer without a server in between: faster, and without the internet too. For that it needs access to the local network. Tap Continue, then Allow.",
-                    "В одной сети \(ProcessInfo.processInfo.isMacCatalystApp ? "этот Мак" : "приложение") может работать с компьютером без сервера посередине: быстрее и даже без интернета. Для этого нужен доступ к локальной сети. Нажмите «Продолжить», затем «Разрешить»."))
+            Text(tr("Near your computer \(ProcessInfo.processInfo.isMacCatalystApp ? "this Mac" : "the app") can talk to it directly: faster, and without the internet too. Tap Continue, then allow access to the local network.",
+                    "Рядом с компьютером \(ProcessInfo.processInfo.isMacCatalystApp ? "этот Мак" : "приложение") может работать с ним напрямую: быстрее и даже без интернета. Нажмите «Продолжить», затем разрешите доступ к локальной сети."))
                 .font(.ui(large ? 16 : 14)).foregroundStyle(Theme.muted).lineSpacing(large ? 3 : 2)
             Button { Haptics.tap(); go() } label: { Text(tr("Continue", "Продолжить")).frame(maxWidth: .infinity) }
                 .buttonStyle(AmberButton())

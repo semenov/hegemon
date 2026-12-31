@@ -909,7 +909,7 @@ struct ChatListView: View {
                 .font(.ui(15)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
-        .padding(.top, 70)
+        .padding(.top, 36)
         .padding(.horizontal, 24)
         .listRowBackground(Color.clear)
         .listRowSeparator(.hidden)

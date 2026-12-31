@@ -39,8 +39,8 @@ import androidx.compose.ui.unit.em
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { local.answered(); done() }
     Column(verticalArrangement = Arrangement.spacedBy(if (large) 18.dp else 6.dp)) {
         Text(tr("Work directly at home", "Дома напрямую"), style = if (large) ui(28, FontWeight.Bold).copy(lineHeight = 1.2.em) else ui(15.5, FontWeight.SemiBold))
-        Text(tr("In the same network the app can talk to your computer without a server in between: faster, and without the internet too. For that it needs access to the local network. Tap Continue, then Allow.",
-            "В одной сети приложение может работать с компьютером без сервера посередине: быстрее и даже без интернета. Для этого нужен доступ к локальной сети. Нажмите «Продолжить», затем «Разрешить»."),
+        Text(tr("Near your computer the app can talk to it directly: faster, and without the internet too. Tap Continue, then allow access to the local network.",
+            "Рядом с компьютером приложение может работать с ним напрямую: быстрее и даже без интернета. Нажмите «Продолжить», затем разрешите доступ к локальной сети."),
             style = ui(if (large) 16 else 14, color = Theme.muted).copy(lineHeight = 1.4.em))
         MainButton(tr("Continue", "Продолжить"), Modifier.padding(top = 8.dp)) { local.wants?.let(ask::launch) ?: run { local.answered(); done() } }
     }
