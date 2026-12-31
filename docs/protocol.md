@@ -141,6 +141,14 @@ A computer in the same network can be reached past the relay (since Dec 31). `di
 - Which way, and going from one to the other: `docs/devices.md`, Directly. Subscribe anew after it, with `after`; `run` and `key` hold for both ways.
 - Notifications go through the relay always.
 
+## A browser on the computer itself
+
+The page the server gives at `http://127.0.0.1:47434` (`backend/web.go`, `docs/web-app.md`) has a door of its own, `ws://127.0.0.1:47434/door`, for that page alone: `Host` and `Origin` must be its. No relay, no handshake, nothing leaves the computer. Text messages, JSON.
+
+- The computer: `{"t":"who","nonce":"<hex>"}`. The browser within 10 s: `{"t":"me","key":"<P-256 point, 65 bytes, base64>","sign":"<ECDSA with SHA-256, r‖s, base64>","ticket"?}`, signed over `hegemon-web-v1\n<nonce>\n<origin>`. `ticket` is the word from the link of `hegemon web`, needed once.
+- `{"t":"welcome","name","api","run","system","page"}` (another `page` than before: load the page again), or `{"t":"no","why":"unknown"|"ticket"}` and the end.
+- Then requests and subscriptions as below, unpacked. Only what's in `webCalls`; the rest is 403.
+
 ## Staying connected
 
 - **One connection a computer.** When it breaks: again after 0.5 s, doubling to 3 s, while the app is in front, and at once when the network changes. An opening that hangs gets another beside it every 4 s, the first to come through is taken; 15 s for all. Then subscribe again (below): what was missed comes by itself.

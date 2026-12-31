@@ -5,7 +5,7 @@
 set -e
 cd "$(dirname "$0")/.."
 sum() { git ls-files -co --exclude-standard "$@" | LC_ALL=C sort -u | while IFS= read -r f; do [ -f "$f" ] && printf '%s %s\n' "$(git hash-object "$f")" "$f"; done | git hash-object --stdin; }
-both() { echo "source $(sum web ':!web/built.sum' ':!web/test')"; echo "built $(sum backend/web)"; }
+both() { echo "source $(sum web ':!web/built.sum' ':!web/test' ':!web/demo')"; echo "built $(sum backend/web)"; }
 if [ "$1" = --check ]; then
   [ "$(both)" = "$(cat web/built.sum 2>/dev/null)" ] && exit 0
   echo "the browser's page in backend/web isn't the one web/ makes (a change, or a merge): tools/web.sh builds it, then commit both" >&2; exit 1
