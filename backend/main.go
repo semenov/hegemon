@@ -218,6 +218,9 @@ func serve() {
 	}
 	moveSketches()
 	handleSignals()
+	for _, c := range allChats() {
+		c.lookAfterStart()
+	}
 	go func() {
 		goOnAfterRestart()
 		finishBecoming()

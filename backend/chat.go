@@ -333,6 +333,10 @@ type Chat struct {
 	newsFails   int
 	autoMu      sync.Mutex // one autoStep at a time; taken before mu
 	landMu      sync.Mutex // a merge, or a copy being given up; between those two
+	settleMu    sync.Mutex // the git work put off is being done; taken after autoMu, before mu (git_later.go)
+	gitWork     []func()   // that work, the first one under way
+	placeAgain  time.Time  // git didn't say where a task could work: not tried before then
+	placeTries  int
 	clearing    int        // cancelled tasks whose session and copy aren't free yet (cancel.go)
 }
 

@@ -97,15 +97,29 @@ func leftOut(w workplace) error {
 const leftOutNote = "You had reported this task as done, but not everything of it is in %s: %v\nMerge it (commit, hegemon task merge, hegemon task land), or remove what isn't needed, and report again, with the whole report."
 
 // endsShort: the task ends as done though not all of it could be merged: that's put on its branch, and said in the report.
-// The session is over. Caller holds c.mu.
+// The session is over, and c.opening keeps others from it. No lock held but c.autoMu.
 func (c *Chat) endsShort(j Job, text string) {
+	defer func() {
+		c.mu.Lock()
+		c.opening = ""
+		c.mu.Unlock()
+	}()
+	c.mu.Lock()
 	i := c.todoAt(j.Task)
 	if i < 0 {
+		c.mu.Unlock()
 		return
 	}
 	t, main := c.todos[i].own(), c.mainDir()
-	at := ownBranch(main, t.branch(), t.Key, c.groupLeft(t.Group, t.ID))
+	left := c.groupLeft(t.Group, t.ID)
+	c.mu.Unlock()
+	at := ownBranch(main, t.branch(), t.Key, left)
 	cs := commitsIn(main, "refs/heads/"+j.Base+"..refs/heads/"+at)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if _, on := c.auto().job(j.Task); !on || c.todoAt(j.Task) < 0 { // cancelled meanwhile
+		return
+	}
 	say := fmt.Sprintf("Not merged into %s: part of the work stayed on the branch %s.", j.Base, at)
 	if inRussian(text + t.Text) {
 		say = fmt.Sprintf("Не слито в %s: часть работы осталась в ветке %s.", j.Base, at)
@@ -144,7 +158,12 @@ func ownBranch(main, shared, key string, left bool) string {
 	if key == "" || shared == key || !hasBranch(main, shared) {
 		return key
 	}
-	if hasBranch(main, key) {
+	had, err := isBranch(main, key)
+	if err != nil { // taken for "no", what's there would be written over
+		log.Printf("the branch %s: %v", key, err)
+		return shared
+	}
+	if had {
 		if !gitOK(main, "merge-base", "--is-ancestor", "refs/heads/"+key, "refs/heads/"+shared) {
 			return shared
 		}

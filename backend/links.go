@@ -835,7 +835,7 @@ func (c *Chat) relayTask(i int, question string, l Link) {
 	t.Running, t.Failed, t.Skipped, t.Replies = false, false, "", nil
 	t.Parked, t.Relay, t.Asked = true, l.ID, question
 	t.event(evAsked, question)
-	t.runEnd(c.projectDir(), "blocked", c.sessionOf(t))
+	c.endRun(t, "blocked", c.sessionOf(t))
 	c.tell(newsWaits, *t, "an answer from "+l.From.Key+" of "+l.From.Name+", which it's done for, to this: "+theQuestion(question))
 	c.chainWaits(i)
 	c.todosChanged()
@@ -874,7 +874,7 @@ func (c *Chat) parkTask(i int) {
 		t.event(evWaits, strings.Join(what, "; "))
 		t.Events[len(t.Events)-1].Who = strings.Join(who, ", ")
 	}
-	t.runEnd(c.projectDir(), "waiting", c.sessionOf(t))
+	c.endRun(t, "waiting", c.sessionOf(t))
 	var waits []string
 	if len(who) > 0 {
 		waits = append(waits, cmp.Or(strings.Join(what, "; "), "an answer")+" of "+strings.Join(who, ", "))

@@ -452,8 +452,10 @@ func writeSecret(file, name, value string, raw bool) error {
 	if err != nil {
 		return err
 	}
-	if out, err := exec.Command("git", "-C", filepath.Dir(abs), "rev-parse", "--is-inside-work-tree").Output(); err == nil && strings.TrimSpace(string(out)) == "true" {
-		if exec.Command("git", "-C", filepath.Dir(abs), "check-ignore", "-q", "--", abs).Run() != nil {
+	if in, err := git(filepath.Dir(abs), "rev-parse", "--is-inside-work-tree"); errors.Is(err, errGitLate) {
+		return err
+	} else if err == nil && in == "true" {
+		if !gitOK(filepath.Dir(abs), "check-ignore", "-q", "--", abs) {
 			return fmt.Errorf("git doesn't ignore %s, so the secret could be committed: add it to .gitignore first (and `git rm --cached` it if it's tracked)", file)
 		}
 	}

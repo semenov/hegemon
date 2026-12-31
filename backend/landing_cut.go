@@ -96,13 +96,18 @@ func (c cutLanding) pickUp(was, main string) (left []string, err error) {
 	if op := underWay(main); op != "" {
 		return nil, fmt.Errorf("a %s is under way in the project's folder", op)
 	}
-	if gitBranch(main) != c.Base { // the user has gone on elsewhere: nothing there is touched
+	if on, err := branchOf(main); err != nil {
+		return nil, err
+	} else if on != c.Base { // the user has gone on elsewhere: nothing there is touched
 		for _, o := range c.Files {
 			left = append(left, fmt.Sprintf("%s (%s)", o.File, was))
 		}
 		return left, nil
 	}
-	landed := gitOK(main, "merge-base", "--is-ancestor", c.Head, "HEAD")
+	landed, err := gitIs(main, "merge-base", "--is-ancestor", c.Head, "HEAD")
+	if err != nil {
+		return nil, err
+	}
 	at := c.From
 	if landed {
 		at = c.Head
@@ -121,8 +126,15 @@ func (c cutLanding) pickUp(was, main string) (left []string, err error) {
 }
 
 func (o overlap) pickUp(main, was, at string, landed bool) (bool, error) {
-	head := treeEntry(main, "HEAD", o.File)
-	asLeft := head == treeEntry(main, at, o.File) // nobody has committed anything to it since
+	head, err := treeEntry(main, "HEAD", o.File)
+	if err != nil {
+		return false, err
+	}
+	left, err := treeEntry(main, at, o.File)
+	if err != nil {
+		return false, err
+	}
+	asLeft := head == left // nobody has committed anything to it since
 	path := filepath.Join(main, o.File)
 	inHead, has, err := blob(main, "HEAD", o.File)
 	if err != nil {

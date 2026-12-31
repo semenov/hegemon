@@ -8,14 +8,12 @@ import (
 	"fmt"
 	"log"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 )
 
@@ -64,20 +62,28 @@ func placeAt(main string, n int, branch, base string) workplace {
 	return workplace{Main: main, Dir: copyDir(main, n), Copy: n, Branch: branch, Base: base}
 }
 
-// oneByOne says why the project's tasks go one at a time, in its folder itself; "" when they work in copies.
-func oneByOne(dir string) string {
+// oneByOne says why the project's tasks go one at a time, in its folder itself; "" when they work in copies. An error: git hasn't said.
+func oneByOne(dir string) (string, error) {
 	if !there(filepath.Join(dir, ".git")) {
-		return "There's no git in the project's own folder, so tasks that change files go one at a time."
+		return "There's no git in the project's own folder, so tasks that change files go one at a time.", nil
 	}
+	head, err := headOfRepo(dir)
+	if err != nil {
+		return "", err
+	}
+	if head == "" {
+		return "The project has no commits yet. Until the first one, tasks that change files go one at a time.", nil
+	}
+	base, err := baseOf(dir)
 	switch {
-	case gitHead(dir) == "":
-		return "The project has no commits yet. Until the first one, tasks that change files go one at a time."
-	case mergeBase(dir) == "":
-		return "The project's folder is on no git branch. Until it's back on one, tasks that change files go one at a time."
+	case err != nil:
+		return "", err
+	case base == "":
+		return "The project's folder is on no git branch. Until it's back on one, tasks that change files go one at a time.", nil
 	case there(filepath.Join(dir, ".gitmodules")):
-		return "The project has git submodules, so tasks that change files go one at a time."
+		return "The project has git submodules, so tasks that change files go one at a time.", nil
 	}
-	return ""
+	return "", nil
 }
 
 // lookOneByOne finds that out anew for the project (Auto.Serial). No lock held: it runs git, and a folder may be closed.
@@ -91,7 +97,11 @@ func (c *Chat) lookOneByOne() string {
 	if no || look(dir, time.Second).State != lookThere {
 		return was
 	}
-	why := oneByOne(dir)
+	why, err := oneByOne(dir)
+	if err != nil {
+		log.Printf("chat %s: whether its tasks work in copies isn't known, as before then: %v", c.meta.ID[:8], err)
+		return was
+	}
 	if why != was {
 		c.mu.Lock()
 		c.setAuto(func(a *Auto) { a.Serial = why })
@@ -117,20 +127,29 @@ func (c *Chat) atOnce() int {
 // mergeBase is the branch that tasks are merged into: the one the project's folder is on. In the middle of a rebase, or with
 // an old commit looked at, the folder is on none for a while: then the one that's rebased, else main or master.
 func mergeBase(main string) string {
-	if b := gitBranch(main); b != "" {
-		return b
+	b, _ := baseOf(main)
+	return b
+}
+
+// baseOf is mergeBase, with an error where git hasn't said.
+func baseOf(main string) (string, error) {
+	if b, err := branchOf(main); b != "" || err != nil {
+		return b, err
 	}
 	for _, b := range []string{rebased(main), "main", "master"} {
-		if b != "" && gitOK(main, "rev-parse", "-q", "--verify", "refs/heads/"+b) {
-			return b
+		if b == "" {
+			continue
+		}
+		if has, err := isBranch(main, b); has || err != nil {
+			return b, err
 		}
 	}
-	return ""
+	return "", nil
 }
 
 // rebased is the branch that a rebase under way in the folder is of, "" for none.
 func rebased(dir string) string {
-	gd, err := git(dir, "rev-parse", "--absolute-git-dir")
+	_, gd, _, err := gitFolders(dir)
 	if err != nil {
 		return ""
 	}
@@ -143,14 +162,12 @@ func rebased(dir string) string {
 }
 
 // folderBase is the branch that the task in the project's folder itself found it on: it may have switched it
-// since, or be in the middle of a rebase. Else the one the folder is on. Caller holds c.mu.
+// since, or be in the middle of a rebase. "": there's none such, and it's the one the folder is on (baseOf). Caller holds c.mu.
 func (c *Chat) folderBase() string {
 	if f := c.inFolder(); f != nil && len(f.Runs) > 0 {
-		if b := f.Runs[len(f.Runs)-1].base(); b != "" {
-			return b
-		}
+		return f.Runs[len(f.Runs)-1].base()
 	}
-	return mergeBase(c.mainDir())
+	return ""
 }
 
 // base is the branch the project's folder was on when the run began, or that it's merged into.
@@ -188,7 +205,12 @@ func (w workplace) onBranch() bool { return gitBranch(w.Dir) == w.Branch }
 func (w workplace) dirty() (string, error) { return git(w.Dir, "status", "--porcelain") }
 
 func hasBranch(main, branch string) bool {
-	return gitOK(main, "rev-parse", "-q", "--verify", "refs/heads/"+branch)
+	has, _ := isBranch(main, branch)
+	return has
+}
+
+func isBranch(main, branch string) (bool, error) {
+	return gitIs(main, "rev-parse", "-q", "--verify", "refs/heads/"+branch)
 }
 
 func (w workplace) renameBranch(to string) error {
@@ -219,29 +241,6 @@ func keptDir(main string) string { return filepath.Join(copiesRoot(), ".kept", c
 
 func wasDir(main string) string {
 	return filepath.Join(keptDir(main), "was", time.Now().Format("20060102-150405.000"))
-}
-
-// git is for the server's own work in a repository: merging, committing, switching. Its filters and hooks hold there. To only look: asksGit.
-func git(dir string, args ...string) (string, error) {
-	cmd := exec.Command("git", append([]string{"-C", dir, "-c", "core.fsmonitor=false", "-c", "log.showSignature=false"}, args...)...)
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true} // a stop of the server doesn't cut it off halfway
-	cmd.Env = append(os.Environ(), "GIT_EDITOR=true", "GIT_TERMINAL_PROMPT=0", "LC_ALL=C")
-	var stderr strings.Builder
-	cmd.Stderr = &stderr
-	out, err := cmd.Output()
-	if err != nil {
-		why := strings.TrimSpace(stderr.String())
-		if why == "" {
-			why = strings.TrimSpace(string(out))
-		}
-		err = fmt.Errorf("git %s: %s", args[0], clip(why, 1500))
-	}
-	return strings.TrimRight(string(out), "\n"), err
-}
-
-func gitOK(dir string, args ...string) bool {
-	_, err := git(dir, args...)
-	return err == nil
 }
 
 // ---- which copy ----
@@ -296,7 +295,10 @@ func holdsBranch(main string, n int, branch string) bool {
 	for _, i := range placeAt(main, n, branch, "").inner() {
 		dirs = append(dirs, i.Dir)
 	}
-	return slices.ContainsFunc(dirs, func(d string) bool { return there(d) && (gitBranch(d) == branch || rebased(d) == branch) })
+	return slices.ContainsFunc(dirs, func(d string) bool {
+		on, err := branchOf(d)
+		return there(d) && (err != nil || on == branch || rebased(d) == branch) // not known: as if it were
+	})
 }
 
 // lockLeft is how old a git's lock is when it's taken for one left behind by a git that was killed.
@@ -305,7 +307,7 @@ const lockLeft = 5 * time.Minute
 // unlock removes the locks that a git killed halfway left in the copy: with them nothing can be added, committed or switched there.
 // Only old ones, and only where no program works.
 func unlock(dir string) {
-	gd, err := git(dir, "rev-parse", "--absolute-git-dir")
+	_, gd, _, err := gitFolders(dir)
 	if err != nil {
 		return
 	}
@@ -363,7 +365,10 @@ func (w *workplace) open(from string) error {
 		git(main, "worktree", "prune")
 		if _, err := git(main, "worktree", "add", "-q", "--detach", w.Dir, base); err != nil {
 			if there(w.Dir) { // half of one would be taken for a copy
-				git(main, "worktree", "remove", "--force", "--force", w.Dir)
+				if _, err := git(main, "worktree", "remove", "--force", "--force", w.Dir); err != nil || there(w.Dir) {
+					removeAll(w.Dir) // it wasn't there before, so all in it is of this
+					git(main, "worktree", "prune")
+				}
 			}
 			return err
 		}
@@ -376,13 +381,21 @@ func (w *workplace) open(from string) error {
 		}
 	}
 	unlock(w.Dir)
-	has := hasBranch(main, branch)
+	has, err := isBranch(main, branch)
+	if err != nil { // taken for "no", its work would go: the branch would begin anew
+		return err
+	}
 	if gitBranch(w.Dir) != branch || !has {
 		if err := park(w.Dir); err != nil {
 			return err
 		}
-		var err error
-		if has && !gitOK(main, "merge-base", "--is-ancestor", branch, base) {
+		merged := false
+		if has {
+			if merged, err = gitIs(main, "merge-base", "--is-ancestor", branch, base); err != nil {
+				return err
+			}
+		}
+		if has && !merged {
 			_, err = git(w.Dir, "switch", "-q", branch)
 		} else { // a new one, or nothing in it that main doesn't have
 			_, err = git(w.Dir, "switch", "-q", "--no-track", "-C", branch, from)
@@ -392,7 +405,9 @@ func (w *workplace) open(from string) error {
 		}
 		os.RemoveAll(filepath.Join(w.Dir, joinFolder)) // the other task's
 	}
-	if s, _ := git(w.Dir, "log", "-1", "--format=%s"); s == wipSubject {
+	if s, err := git(w.Dir, "log", "-1", "--format=%s"); errors.Is(err, errGitLate) {
+		return err
+	} else if s == wipSubject {
 		if _, err := git(w.Dir, "reset", "-q", "--mixed", "HEAD~1"); err != nil {
 			return err
 		}
@@ -421,11 +436,11 @@ func uncommitted(dir string) (out []string) {
 	return out
 }
 
+// sameRepo: b is the top of a folder of the same repository as a. Read from the files: this is asked of each copy, often.
 func sameRepo(a, b string) bool {
-	one, err := git(a, "rev-parse", "--path-format=absolute", "--git-common-dir")
-	two, err2 := git(b, "rev-parse", "--path-format=absolute", "--git-common-dir")
-	top, _ := git(b, "rev-parse", "--show-toplevel")
-	return err == nil && err2 == nil && realPath(one) == realPath(two) && realPath(top) == realPath(b)
+	_, _, one, err := gitFolders(a)
+	top, own, two, err2 := gitFolders(b)
+	return err == nil && err2 == nil && one == two && top == realPath(b) && there(filepath.Join(own, "HEAD")) && there(filepath.Join(one, "HEAD"))
 }
 
 func aheadOf(dir, base string) int {
@@ -438,7 +453,7 @@ func cutRef(branch string) string { return "refs/hegemon/cut/" + branch }
 
 // underWay is the merge, rebase or the like the copy is in the middle of, "" for none.
 func underWay(dir string) string {
-	gd, err := git(dir, "rev-parse", "--absolute-git-dir")
+	_, gd, _, err := gitFolders(dir)
 	if err != nil {
 		return ""
 	}
@@ -508,8 +523,11 @@ func leaveCopies(main, branch string) (*workplace, error) {
 	if err := leaveInner(main, branch); err != nil {
 		return nil, err
 	}
-	if branch == "" || !hasBranch(main, branch) {
+	if branch == "" {
 		return nil, nil
+	}
+	if has, err := isBranch(main, branch); !has {
+		return nil, err
 	}
 	for _, n := range copiesOf(main) {
 		dir := copyDir(main, n)
@@ -554,7 +572,7 @@ const spareIdle = 24 * time.Hour
 
 // copyUsed is the file by whose date it's seen when the copy was last given to a task or freed by one.
 func copyUsed(dir string) string {
-	gd, err := git(dir, "rev-parse", "--absolute-git-dir")
+	_, gd, _, err := gitFolders(dir)
 	if err != nil {
 		return ""
 	}
@@ -683,7 +701,10 @@ func dropCopy(main, dir string) error {
 
 // keepChanged puts the local settings that were changed in the copy aside, before it goes.
 func keepChanged(main, dir, was string) error {
-	small, _ := ignored(dir)
+	small, _, err := ignored(dir)
+	if err != nil { // unseen, they'd go with the copy
+		return err
+	}
 	for _, f := range small {
 		if a, b := filepath.Join(dir, f), filepath.Join(main, f); !sameText(a, b) {
 			if err := put(a, filepath.Join(was, f)); err != nil {
@@ -760,12 +781,18 @@ func nulls(s string) []string {
 
 // ignored is what the folder has and git is told to leave alone: small single files (.env, local settings; .claude's too),
 // and the rest: folders ("node_modules/"), which are mostly what builds and package managers make, and files over 1 MB.
-func ignored(dir string) (small, rest []string) {
-	list, _ := git(dir, "ls-files", "-o", "-i", "--exclude-standard", "--directory", "-z")
+func ignored(dir string) (small, rest []string, err error) {
+	list, err := git(dir, "ls-files", "-o", "-i", "--exclude-standard", "--directory", "-z")
+	if err != nil {
+		return nil, nil, err
+	}
 	for _, f := range nulls(list) {
 		if strings.HasSuffix(f, "/") {
 			if filepath.Base(f) == ".claude" {
-				more, _ := git(dir, "ls-files", "-o", "-i", "--exclude-standard", "-z", "--", f)
+				more, err := git(dir, "ls-files", "-o", "-i", "--exclude-standard", "-z", "--", f)
+				if err != nil {
+					return nil, nil, err
+				}
 				for _, x := range nulls(more) {
 					if !strings.HasPrefix(x, f+"worktrees/") {
 						small = append(small, x)
@@ -785,14 +812,14 @@ func ignored(dir string) (small, rest []string) {
 			rest = append(rest, f)
 		}
 	}
-	return small, rest
+	return small, rest, nil
 }
 
 // bring copies what the project needs and git doesn't have from its folder: the small files of ignored,
 // and what .worktreeinclude names, Claude Code's own list for this. One changed in the copy since is kept.
 // lacks: what it leaves out.
 func bring(main, dir string) (brought, kept, lacks []string) {
-	files, rest := ignored(main)
+	files, rest, _ := ignored(main)
 	if isAround(main) { // they're there: worktrees of their own
 		rest = slices.DeleteFunc(rest, func(f string) bool { return f == reposFolder+"/" })
 	}
@@ -800,13 +827,11 @@ func bring(main, dir string) (brought, kept, lacks []string) {
 		more, _ := git(main, "ls-files", "-o", "-i", "--exclude-from=.worktreeinclude", "-z")
 		if more != "" {
 			// Only what's ignored: anything else would be a new file to commit there.
-			cmd := exec.Command("git", "-C", main, "check-ignore", "-z", "--stdin")
-			cmd.Stdin = strings.NewReader(more)
-			out, _ := cmd.Output()
+			out, _ := gitBytes(main, []byte(more), "check-ignore", "-z", "--stdin")
 			files = append(files, nulls(string(out))...)
 		}
 	}
-	gd, err := git(dir, "rev-parse", "--absolute-git-dir")
+	_, gd, _, err := gitFolders(dir)
 	if err != nil {
 		return nil, nil, nil
 	}

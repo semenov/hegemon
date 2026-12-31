@@ -398,6 +398,7 @@
  "The project's folder is on no git branch. Until it's back on one, tasks that change files go one at a time.": "Папка проекта сейчас не на ветке git. Пока это так, задачи, которые меняют файлы, идут по одной.",
  "The project has git submodules, so tasks that change files go one at a time.": "В проекте есть подмодули git, поэтому задачи, которые меняют файлы, идут по одной.",
  "Works in the project's folder itself, since a copy couldn't be made: *": "Работает в самой папке проекта: сделать копию не вышло. *",
+ "Git doesn't answer in the project's folder, so the task couldn't begin: *": "Git не отвечает в папке проекта, поэтому задача не началась: *",
  "Couldn't get a copy of the project ready: *": "Не удалось подготовить копию проекта: *",
  "Couldn't read what's attached to the task: *": "Не удалось прочитать то, что прикреплено к задаче: *",
  "It needs you": "Нужны вы",

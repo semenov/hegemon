@@ -49,7 +49,7 @@ func TestPauses(t *testing.T) {
 	}
 	c.setJob("T-1", func(j *Job) { j.Merge = mergeWaits })
 	back()
-	c.todos[0].runEnd("", "stopped", "")
+	c.todos[0].runEnd("stopped", "")
 	if _, over, n := last(0); !over || n != 3 {
 		t.Errorf("the run's end: %v %d", over, n)
 	}

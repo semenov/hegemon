@@ -174,7 +174,7 @@ func (w *workplace) openInner(after []string) error {
 func (i *workplace) openRepo(after []string) error {
 	merged := func(b string) bool { return gitOK(i.Main, "merge-base", "--is-ancestor", b, i.Base) }
 	from := i.Base
-	if !hasBranch(i.Main, i.Branch) || merged(i.Branch) {
+	if !hasBranch(i.Main, i.Branch) || merged(i.Branch) { // where git doesn't answer, open says so
 		for _, b := range after {
 			if b != i.Branch && hasBranch(i.Main, b) && !merged(b) {
 				from, i.From = b, b
@@ -234,7 +234,12 @@ func (w workplace) innerLoose() error {
 
 // kept is the commits that stay on the task's branch in the repository.
 func (i workplace) kept() []Commit {
-	return commitsIn(i.Main, "refs/heads/"+i.Base+"..refs/heads/"+i.Branch, notTheirs(i.Main, i.Base)...)
+	cs, _ := i.keptOf()
+	return cs
+}
+
+func (i workplace) keptOf() ([]Commit, error) {
+	return commitsOf(i.Main, "refs/heads/"+i.Base+"..refs/heads/"+i.Branch, notTheirs(i.Main, i.Base)...)
 }
 
 // stays goes with what merging the project's own files says: GPT-6 Luna took "everything of yours is in main" for the repositories too, and
@@ -287,7 +292,12 @@ func (w workplace) tidyInner() {
 // dropEmpty removes the branch from the repositories where nothing is on it.
 func dropEmpty(main, branch string) {
 	for _, i := range placeAt(main, 0, branch, "").all() {
-		if hasBranch(i.Main, branch) && len(i.kept()) == 0 && !gitOK(i.Main, "rev-parse", "-q", "--verify", cutRef(branch)) {
+		if has, _ := isBranch(i.Main, branch); !has {
+			continue
+		}
+		kept, err := i.keptOf()
+		cut, err2 := gitIs(i.Main, "rev-parse", "-q", "--verify", cutRef(branch))
+		if err == nil && err2 == nil && len(kept) == 0 && !cut {
 			git(i.Main, "branch", "-q", "-D", branch) // refused where it's checked out
 		}
 	}

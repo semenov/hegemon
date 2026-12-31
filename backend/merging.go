@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"log"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -33,10 +32,14 @@ func notLanded(w workplace) error {
 		return fmt.Errorf("not committed:\n%s", clip(dirty, 800))
 	}
 	for _, ref := range []string{"HEAD", "refs/heads/" + w.Branch} {
-		if !gitOK(w.Dir, "rev-parse", "-q", "--verify", ref) {
+		if has, err := gitIs(w.Dir, "rev-parse", "-q", "--verify", ref); err != nil { // the branch goes by what's said here
+			return err
+		} else if !has {
 			continue
 		}
-		if !gitOK(w.Dir, "merge-base", "--is-ancestor", ref, w.Base) {
+		if in, err := gitIs(w.Dir, "merge-base", "--is-ancestor", ref, w.Base); err != nil {
+			return err
+		} else if !in {
 			return fmt.Errorf("the commits on %s aren't in %s", strings.TrimPrefix(ref, "refs/heads/"), w.Base)
 		}
 	}
@@ -107,7 +110,9 @@ func landNow(w workplace) (l landing, err error) {
 	if !gitOK(w.Dir, "merge-base", "--is-ancestor", base, head) {
 		return l, fmt.Errorf("%s has moved on: git rebase %s, check again, then land", w.Base, w.Base)
 	}
-	if s, _ := git(w.Dir, "log", "--format=%s", base+".."+head); slices.Contains(strings.Split(s, "\n"), wipSubject) {
+	if s, err := git(w.Dir, "log", "--format=%s", base+".."+head); err != nil {
+		return l, err
+	} else if slices.Contains(strings.Split(s, "\n"), wipSubject) {
 		return l, fmt.Errorf("there's a commit %q among yours: make proper commits of it", wipSubject)
 	}
 	commits, err := git(w.Dir, "log", "--no-merges", "-n", "100", "--format=%h%x09%s", base+".."+head)
@@ -140,7 +145,9 @@ func (w workplace) move(l *landing) error {
 	if op := underWay(w.Main); op != "" && (gitBranch(w.Main) == w.Base || rebased(w.Main) == w.Base) {
 		return fmt.Errorf("a %s is under way in the project's folder, by the user or the chat: %s can't move until it's over. Leave it to them, wait some minutes and land again; if it's still there after half an hour, report the task as blocked", op, w.Base)
 	}
-	if gitBranch(w.Main) != w.Base { // the folder is on another branch: only main moves
+	if on, err := branchOf(w.Main); err != nil {
+		return err
+	} else if on != w.Base { // the folder is on another branch: only main moves
 		_, err := git(w.Main, "update-ref", "-m", "hegemon: "+w.Branch, "refs/heads/"+w.Base, l.Head, l.From)
 		return err
 	}
@@ -173,9 +180,12 @@ func (w workplace) move(l *landing) error {
 			l.Staged = l.Staged || o.Stay
 		}
 	}
-	if err := gitWaits(w.Main, "-c", "merge.autoStash=false", "merge", "-q", "--ff-only", "--no-autostash", l.Head); err != nil {
+	if err := w.forward(l); err != nil {
 		if len(over) > 0 {
 			undo()
+		}
+		if errors.Is(err, errGitLate) {
+			return fmt.Errorf("%s stays where it was, and the project's folder is as it was: git hung in the middle of the merge. Land again; if it hangs once more, look which hook or filter of the project it is, and report the task as blocked with that. %w", w.Base, err)
 		}
 		return inTheWay(w.Base, err)
 	}
@@ -194,6 +204,101 @@ func (w workplace) move(l *landing) error {
 	}
 	os.RemoveAll(w.joinDir())
 	return nil
+}
+
+// forward moves the project's folder to the task's work, all of it or nothing: a git that's stopped in the middle, with some files
+// written already, leaves the folder as it was.
+func (w workplace) forward(l *landing) error {
+	list, err := git(w.Main, "diff", "--name-only", "--no-renames", "-z", l.From, l.Head)
+	if err != nil {
+		return err
+	}
+	files := nulls(list)
+	kept, err := os.MkdirTemp("", "hegemon-land")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(kept)
+	was := map[string]bool{}
+	for _, f := range files { // nothing uncommitted is in them: that's aside already
+		st, err := os.Lstat(filepath.Join(w.Main, f))
+		if err != nil || st.IsDir() {
+			continue
+		}
+		if err := copyFile(filepath.Join(w.Main, f), filepath.Join(kept, f), st); err != nil {
+			return err
+		}
+		was[f] = true
+	}
+	err = gitWaits(w.Main, "-c", "merge.autoStash=false", "merge", "-q", "--ff-only", "--no-autostash", l.Head)
+	if !errors.Is(err, errGitLate) {
+		return err
+	}
+	head, err2 := headOfRepo(w.Main)
+	if err2 != nil {
+		return fmt.Errorf("%w; and whether it had moved can't be seen: %v", err, err2)
+	}
+	if head == l.Head { // it was through, and only a hook after it hung
+		log.Printf("copy %s: merged, and something git ran after that was stopped", w.Dir)
+		return nil
+	}
+	if e := setBack(w.Main, l.From, files); e != nil {
+		err = fmt.Errorf("%w; %v", err, e)
+	}
+	aside, others := wasDir(w.Main), []string{}
+	spare := func(f string) bool { // it hung for minutes: what's neither as it was nor the task's, somebody may have written meanwhile
+		at := filepath.Join(w.Main, f)
+		if st, e := os.Lstat(at); e != nil || st.IsDir() {
+			return true
+		}
+		if now, e := os.ReadFile(at); e == nil {
+			if its, e := gitBytes(w.Main, nil, "cat-file", "blob", l.Head+":"+f); e == nil && bytes.Equal(now, its) {
+				return true
+			}
+		}
+		if e := put(at, filepath.Join(aside, f)); e != nil {
+			err = fmt.Errorf("%w; %s is left as it is now: %v", err, f, e)
+			return false
+		}
+		others = append(others, f)
+		return true
+	}
+	for _, f := range files { // first those that are new: one may stand where another had a folder
+		if st, e := os.Lstat(filepath.Join(w.Main, f)); was[f] || e != nil || st.IsDir() || !spare(f) {
+			continue
+		}
+		os.Remove(filepath.Join(w.Main, f))
+		for up := filepath.Dir(f); up != "." && os.Remove(filepath.Join(w.Main, up)) == nil; up = filepath.Dir(up) { // folders made for it, empty now
+		}
+	}
+	for _, f := range files {
+		if at := filepath.Join(w.Main, f); was[f] && !sameText(at, filepath.Join(kept, f)) && spare(f) {
+			if e := put(filepath.Join(kept, f), at); e != nil {
+				err = fmt.Errorf("%w; %s couldn't be put back: %v", err, f, e)
+			}
+		}
+	}
+	if len(others) > 0 {
+		err = fmt.Errorf("%w; these were changed there meanwhile, perhaps by the user, and how they stood is in %s: %s. Name them in the report", err, aside, strings.Join(others, ", "))
+	}
+	return err
+}
+
+// setBack makes the index have these files as the commit does. Not by git reset: that would look at them through the filters.
+func setBack(dir, commit string, files []string) error {
+	var in bytes.Buffer
+	for part := range slices.Chunk(files, 200) {
+		for _, f := range part {
+			fmt.Fprintf(&in, "0 %s\t%s\x00", strings.Repeat("0", len(commit)), f)
+		}
+		out, err := gitBytes(dir, nil, append([]string{"--literal-pathspecs", "ls-tree", "-r", "--full-tree", "-z", commit, "--"}, part...)...)
+		if err != nil {
+			return err
+		}
+		in.Write(out)
+	}
+	_, err := gitBytes(dir, in.Bytes(), "update-index", "-z", "--index-info")
+	return err
 }
 
 // ---- what isn't committed in the project's folder, where the task has changed the same ----
@@ -291,7 +396,11 @@ func (w workplace) joinOver(l *landing) (over []overlap, err error) {
 			o.Then, clean = joinTexts(o.Mine, nil, now)
 			o.ThenAt = o.Then != nil
 		}
-		if mode, _, _ := strings.Cut(treeEntry(w.Dir, l.From, f), ","); plain && had && has && mode != "120000" {
+		was, err := treeEntry(w.Dir, l.From, f)
+		if err != nil {
+			return nil, err
+		}
+		if mode, _, _ := strings.Cut(was, ","); plain && had && has && mode != "120000" {
 			if o.Run = (st.Mode()&0o100 != 0) != (mode == "100755"); o.Run && o.Same {
 				o.Same, o.Then, o.ThenAt = false, now, true
 			}
@@ -340,7 +449,14 @@ func (w workplace) joinStaged(o *overlap, l *landing, dir string, apart, settled
 		return false, inTheWay(w.Base, err)
 	}
 	o.Staged, o.Index = true, index
-	old, now := treeEntry(w.Dir, l.From, o.File), treeEntry(w.Dir, l.Head, o.File)
+	old, err := treeEntry(w.Dir, l.From, o.File)
+	if err != nil {
+		return false, err
+	}
+	now, err := treeEntry(w.Dir, l.Head, o.File)
+	if err != nil {
+		return false, err
+	}
 	if index == "" { // removed: there's nothing of it to lose, but a removal stays one
 		o.Stay = now != "" && (o.At || !o.ThenAt)
 		return true, nil
@@ -434,16 +550,19 @@ func indexEntry(dir, file string) (string, error) {
 }
 
 // treeEntry is the same of a commit.
-func treeEntry(dir, commit, file string) string {
-	out, _ := git(dir, "--literal-pathspecs", "ls-tree", "--full-tree", "-z", commit, "--", file)
+func treeEntry(dir, commit, file string) (string, error) {
+	out, err := git(dir, "--literal-pathspecs", "ls-tree", "--full-tree", "-z", commit, "--", file)
+	if err != nil {
+		return "", err
+	}
 	for _, x := range nulls(out) {
 		if about, name, _ := strings.Cut(x, "\t"); name == file {
 			if f := strings.Fields(about); len(f) == 3 {
-				return f[0] + "," + f[2]
+				return f[0] + "," + f[2], nil
 			}
 		}
 	}
-	return ""
+	return "", nil
 }
 
 func setIndex(dir, file, entry string) error {
@@ -451,17 +570,6 @@ func setIndex(dir, file, entry string) error {
 		return gitWaits(dir, "update-index", "--force-remove", "--", file)
 	}
 	return gitWaits(dir, "update-index", "--add", "--cacheinfo", entry+","+file)
-}
-
-// gitBytes is git with in on its standard input, and what it says to the last byte.
-func gitBytes(dir string, in []byte, args ...string) ([]byte, error) {
-	cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
-	cmd.Stdin = bytes.NewReader(in)
-	out, err := cmd.Output()
-	if err != nil {
-		return nil, fmt.Errorf("git %s: %w", args[0], err)
-	}
-	return out, nil
 }
 
 // settled: the task's session has made the file right in dir, for just what's in both places now. If not, it's put there for it.
@@ -538,7 +646,9 @@ func (o *overlap) aside(main, was string) error {
 	if err := gitWaits(main, "--literal-pathspecs", "reset", "-q", "HEAD", "--", o.File); err != nil {
 		return err
 	}
-	if gitOK(main, "cat-file", "-e", "HEAD:"+o.File) {
+	if has, err := gitIs(main, "cat-file", "-e", "HEAD:"+o.File); err != nil {
+		return err
+	} else if has {
 		return gitWaits(main, "--literal-pathspecs", "checkout", "-q", "HEAD", "--", o.File)
 	}
 	if o.At {
@@ -597,10 +707,10 @@ func (o overlap) onTop(main string) error {
 
 // blob is a file as it is in the commit, false if it isn't there.
 func blob(dir, commit, file string) ([]byte, bool, error) {
-	if !gitOK(dir, "cat-file", "-e", commit+":"+file) {
-		return nil, false, nil
+	if has, err := gitIs(dir, "cat-file", "-e", commit+":"+file); !has {
+		return nil, false, err
 	}
-	out, err := exec.Command("git", "-C", dir, "cat-file", "--filters", commit+":"+file).Output()
+	out, err := gitBytes(dir, nil, "cat-file", "--filters", commit+":"+file)
 	return out, true, err
 }
 
@@ -619,12 +729,11 @@ func joinTexts(mine, old, now []byte) ([]byte, bool) {
 		}
 		args = append(args, p)
 	}
-	cmd := exec.Command("git", args...)
-	out, err := cmd.Output()
-	if err != nil && (cmd.ProcessState == nil || cmd.ProcessState.ExitCode() < 1 || cmd.ProcessState.ExitCode() > 127) {
+	s, err := gitRuns(gitLooks, "", nil, nil, args...)
+	if err != nil && (s.code < 1 || s.code > 127) {
 		return nil, false
 	}
-	return out, err == nil
+	return s.out, err == nil
 }
 
 func parseCommits(out string) []Commit {
@@ -786,7 +895,7 @@ func (c *Chat) putAside(j Job) {
 		c.countCost(t)
 		t.Running, t.MergeAt, room = false, j.MergeAt, t.Room
 		t.event(evReady, after)
-		t.runEnd(c.projectDir(), putAsideToMerge, c.sessionOf(t))
+		c.endRun(t, putAsideToMerge, c.sessionOf(t))
 		c.tell(newsWaits, *t, "its turn to be merged, since it's finished and "+after+" works in the project's folder itself")
 		log.Printf("chat %s: task %s: finished, to be merged after %s", c.meta.ID[:8], t.Key, key)
 	}
@@ -905,8 +1014,17 @@ func (c *Chat) landTask(id string, hold bool) (string, error) {
 	}
 	if l.Head == "" {
 		c.mu.Lock()
-		if i := c.todoAt(id); i >= 0 {
-			c.todos[i].adopt(w.Main)
+		var run TaskRun
+		key := ""
+		if i := c.todoAt(id); i >= 0 && len(c.todos[i].Runs) > 0 {
+			t := c.todos[i].own()
+			run, key = t.Runs[len(t.Runs)-1], t.Key
+		}
+		c.mu.Unlock()
+		run.adopt(key, w.Main)
+		c.mu.Lock()
+		if i := c.todoAt(id); i >= 0 && len(c.todos[i].Runs) > 0 && c.todos[i].Runs[len(c.todos[i].Runs)-1].Started == run.Started {
+			c.todos[i].lastRun().Repos = run.Repos
 			c.todosChanged()
 		}
 		if !hold {
@@ -960,17 +1078,16 @@ func (t *Todo) landed(path string, commits []Commit) {
 
 // adopt finds the task's commits in main by the line they end with, when none were noted: the server went
 // down right as they were merged, or they came there another way.
-func (t *Todo) adopt(main string) {
-	if len(t.Runs) == 0 || t.Key == "" {
+func (r *TaskRun) adopt(key, main string) {
+	if key == "" {
 		return
 	}
-	repos := t.lastRun().Repos
-	for i := range repos {
-		p := &repos[i]
+	for i := range r.Repos {
+		p := &r.Repos[i]
 		if p.Copy == 0 || len(p.Commits) > 0 || p.Head == "" {
 			continue
 		}
-		out, _ := git(filepath.Join(main, p.Path), "log", "--no-merges", "-n", "100", "--fixed-strings", "--grep=Task: "+t.Key, "--format=%h%x09%s", p.Head+"..refs/heads/"+p.Branch)
+		out, _ := git(filepath.Join(main, p.Path), "log", "--no-merges", "-n", "100", "--fixed-strings", "--grep=Task: "+key, "--format=%h%x09%s", p.Head+"..refs/heads/"+p.Branch)
 		p.Commits = parseCommits(out)
 	}
 }

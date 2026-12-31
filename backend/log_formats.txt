@@ -108,6 +108,7 @@ chat %s: its pages are taken back from the deleted ones: %v
 chat %s: its question was answered in the task %s
 chat %s: its tail (stray: %v) is kept as %s
 chat %s: long, %d tokens, not compacted: %s
+chat %s: no place found for a task: %v
 chat %s: no temporary folder of its own: %v
 chat %s: not taken from the program %q: %s
 chat %s: not written whole: %v
@@ -164,6 +165,7 @@ chat %s: the sketch %s is now %s
 chat %s: the user's words have decided its question
 chat %s: told of its tasks: %d news, %d characters, %d tokens in the conversation
 chat %s: undo of %s: %v
+chat %s: whether its tasks work in copies isn't known, as before then: %v
 claude: limits: %v
 clone of %s: %v
 clone of %s: in %s
@@ -191,6 +193,7 @@ copy %s: a build stays: %s
 copy %s: a lock left by git removed: %s
 copy %s: a lock of git's stays: %s
 copy %s: builds removed, %d MB, not used for %v: %s
+copy %s: merged, and something git ran after that was stopped
 copy %s: unfinished work committed to %s
 copying: %v
 deleted chat %s can't be read, and stays where it is: %v
@@ -216,6 +219,7 @@ folders: %v
 gate: Codex the short way: %v
 gate: a judge didn't answer: %v
 gate: a judge's answer can't be read (%d characters)
+git: stopped after %v: %s
 hearing: %.1f s of speech, %d letters
 hearing: %s at %d of %d: %v
 hearing: %s started in %.1f s, %.0f ms a step

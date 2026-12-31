@@ -12,13 +12,11 @@ package main
 import (
 	"bytes"
 	"cmp"
-	"context"
 	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -95,16 +93,15 @@ func gitFolders(dir string) (top, own, common string, err error) {
 
 // harmlessSettings is the repository's settings, given as they stand in its file, with only what runs nothing.
 func harmlessSettings(raw []byte) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "git", "config", "--file", "-", "--no-includes", "--list", "-z")
-	cmd.Dir, cmd.Stdin = "/", bytes.NewReader(raw)
-	list, err := cmd.Output()
+	if raw == nil {
+		raw = []byte{}
+	}
+	list, err := gitRuns(8*time.Second, "/", nil, raw, "config", "--file", "-", "--no-includes", "--list", "-z")
 	if err != nil {
 		return nil, fmt.Errorf("the repository's settings can't be read: %w", err)
 	}
 	var out bytes.Buffer
-	for _, l := range strings.Split(string(list), "\x00") {
+	for _, l := range strings.Split(string(list.out), "\x00") {
 		key, value, given := strings.Cut(l, "\n")
 		if !given {
 			value = "true"
@@ -217,14 +214,8 @@ func asksGitFor(long time.Duration, dir, stdin string, args ...string) (string, 
 	if err != nil {
 		return "", false
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), long)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir, "-c", "core.fsmonitor=false"}, args...)...)
-	cmd.Env = append(append(os.Environ(), view...), "GIT_TERMINAL_PROMPT=0", "GIT_OPTIONAL_LOCKS=0", "LC_ALL=C", "GIT_ALLOW_PROTOCOL=none")
-	cmd.Stdin = strings.NewReader(stdin)
-	out, err := cmd.Output()
-	var code *exec.ExitError
-	return string(out), err == nil || errors.As(err, &code) && code.ExitCode() == 1 // check-ignore: none of them
+	s, err := gitRuns(long, "", append(view, "GIT_OPTIONAL_LOCKS=0", "GIT_ALLOW_PROTOCOL=none"), []byte(stdin), append([]string{"-C", dir, "-c", "core.fsmonitor=false"}, args...)...)
+	return string(s.out), err == nil || s.code == 1 // check-ignore: none of them
 }
 
 // gitStatus is `git status` there. Into submodules git would go by itself, with their own settings: so we do, each as a repository of its own.

@@ -408,11 +408,11 @@ func TestCopiesStay(t *testing.T) {
 		return td
 	}
 	for name, change := range map[string]func(*Todo){
-		"end":    func(t *Todo) { t.runEnd(dir, "done", "s") },
+		"end":    func(t *Todo) { t.runEnd("done", "s") },
 		"landed": func(t *Todo) { t.landed(".", []Commit{{Hash: "1"}}) },
-		"adopt":  func(t *Todo) { t.adopt(dir) },
+		"adopt":  func(t *Todo) { t.lastRun().adopt(t.Key, dir) },
 		"pause":  func(t *Todo) { t.pause("limit", time.Now()) },
-		"again":  func(t *Todo) { t.runStart(""); t.lastRun().Repos = []RepoMark{{Path: "a"}} },
+		"again":  func(t *Todo) { t.runStart([]RepoMark{{Path: "a"}}) },
 		"answer": func(t *Todo) { t.answeredBy(messageIn{decided: true}, "yes", nil) },
 	} {
 		td := begun()

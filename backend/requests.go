@@ -86,15 +86,10 @@ func (t *Todo) setRequest(r Request) {
 	}
 }
 
-// noteUnsent looks, as a go at the task ends, whether there's more to send. Caller holds c.mu.
-func (t *Todo) noteUnsent(main string) {
-	for _, r := range slices.Clone(t.Requests) {
-		head, _ := git(repoAt(main, r.Repo), "rev-parse", "-q", "--verify", "refs/heads/"+t.Key)
-		if now := head != "" && head != r.Head; now != r.Unsent {
-			r.Unsent = now
-			t.setRequest(r)
-		}
-	}
+// unsent: there's more to send now than was.
+func (t Todo) unsent(r Request, main string) bool {
+	head, _ := git(repoAt(main, r.Repo), "rev-parse", "-q", "--verify", "refs/heads/"+t.Key)
+	return head != "" && head != r.Head
 }
 
 // RequestDraft is what the task's agent wrote for the request; nothing is sent by it.
@@ -1155,9 +1150,16 @@ func (c *Chat) draftRequest(r localRequest, room *Chat) (string, error) {
 	id := room.meta.Task
 	room.mu.Unlock()
 	c.mu.Lock()
-	defer c.mu.Unlock()
-	main, t := c.mainDir(), c.anyTask(id)
+	main := c.mainDir()
+	c.mu.Unlock()
 	name := strings.TrimPrefix(r.Key, reposFolder+"/")
+	var unfit error
+	if r.Part != "" && slices.Contains(innerRepos(main), name) {
+		unfit = branchFit(repoAt(main, name), r.Part, innerBase(repoAt(main, name)))
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	t := c.anyTask(id)
 	d := RequestDraft{Repo: name, Title: clip(oneLine(r.Title), 200), Text: clip(r.Text, 20000), Branch: r.Part}
 	switch {
 	case t == nil:
@@ -1169,10 +1171,8 @@ func (c *Chat) draftRequest(r localRequest, room *Chat) (string, error) {
 	case namesUs(d.Title + "\n" + d.Text + "\n" + d.Branch):
 		return "", errors.New("others will read this, who know nothing of Hegemon or the task's number: leave both out")
 	}
-	if d.Branch != "" {
-		if err := branchFit(repoAt(main, name), d.Branch, innerBase(repoAt(main, name))); err != nil {
-			return "", err
-		}
+	if unfit != nil {
+		return "", unfit
 	}
 	t.Drafts = append(slices.DeleteFunc(slices.Clone(t.Drafts), func(o RequestDraft) bool { return o.Repo == name }), d)
 	c.saveTasks()

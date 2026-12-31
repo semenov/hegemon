@@ -8,7 +8,6 @@ import (
 	"log"
 	"math/big"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"regexp"
@@ -89,6 +88,7 @@ type TaskRun struct {
 	Pauses  []Pause    `json:"pauses,omitempty"` // when it stood still (task_pauses.go); since Dec 25
 	Repos   []RepoMark `json:"repos,omitempty"`
 	With    []string   `json:"with,omitempty"` // the tasks done in the same session at once, by key (together.go)
+	Look    bool       `json:"look,omitempty"` // it's over, and what it committed is still to be looked up (git_later.go)
 	// What it took from the OpenRouter balance, in dollars, and what its conversation had taken before (openrouter_tasks.go).
 	Cost     float64 `json:"cost,omitempty"`
 	CostFrom float64 `json:"cost_from,omitempty"`
@@ -782,23 +782,15 @@ func findRepos(dir string) []RepoMark {
 	return out
 }
 
-func gitHead(dir string) string {
-	out, err := exec.Command("git", "-C", dir, "rev-parse", "-q", "--verify", "HEAD").Output()
-	if err != nil {
-		return ""
-	}
-	return strings.TrimSpace(string(out))
-}
-
 // gitBranches is the repository's own branches and where each is; more only those not merged into HEAD.
 func gitBranches(dir string, more ...string) map[string]string {
-	args := append([]string{"-C", dir, "for-each-ref", "--format=%(objectname) %(refname:short)"}, more...)
-	out, err := exec.Command("git", append(args, "refs/heads")...).Output()
+	args := append([]string{"for-each-ref", "--format=%(objectname) %(refname:short)"}, more...)
+	out, err := git(dir, append(args, "refs/heads")...)
 	if err != nil {
 		return nil
 	}
 	m := map[string]string{}
-	for _, l := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+	for _, l := range strings.Split(strings.TrimSpace(out), "\n") {
 		if hash, name, ok := strings.Cut(l, " "); ok {
 			m[name] = hash
 		}
@@ -833,9 +825,14 @@ func commitsSince(dir, head string) []Commit {
 
 // more: revisions besides, "^x" to leave out what x has.
 func commitsIn(dir, revs string, more ...string) []Commit {
+	cs, _ := commitsOf(dir, revs, more...)
+	return cs
+}
+
+func commitsOf(dir, revs string, more ...string) ([]Commit, error) {
 	out, err := git(dir, append(append([]string{"log", "-n", "100", "--format=%h%x09%s", revs}, more...), "--")...)
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	var cs []Commit
 	for _, l := range strings.Split(strings.TrimSpace(string(out)), "\n") {
@@ -843,7 +840,7 @@ func commitsIn(dir, revs string, more ...string) []Commit {
 			cs = append(cs, Commit{Hash: h, Subject: s})
 		}
 	}
-	return cs
+	return cs, nil
 }
 
 // lastRun is the last run, to be changed: in a new list with its repositories in a new one, since copies of the task are about and are read
@@ -855,61 +852,25 @@ func (t *Todo) lastRun() *TaskRun {
 	return r
 }
 
-// runStart begins a go at the task: where the repositories are now (dir "": they aren't its business). One still open was cut off.
-func (t *Todo) runStart(dir string) {
-	t.runEnd(dir, "stopped", "")
-	run := TaskRun{Started: time.Now().UnixMilli()}
-	if dir != "" {
-		run.Repos = findRepos(dir)
-	}
-	t.Runs = append(t.Runs, run)
+// runStart begins a go at the task: where the repositories are now (none: they aren't its business). The one before is closed (endRun).
+func (t *Todo) runStart(repos []RepoMark) {
+	t.runEnd("stopped", "")
+	t.Runs = append(t.Runs, TaskRun{Started: time.Now().UnixMilli(), Repos: repos})
 }
 
-// runEnd closes the open run: how it ended, its session, the commits made meanwhile.
-func (t *Todo) runEnd(dir, how, session string) {
+// runEnd closes the open run: how it ended, its session. What was committed meanwhile is looked up after (lookAtRun), if there's any to
+// look for: true. By way of endRun.
+func (t *Todo) runEnd(how, session string) bool {
 	if len(t.Runs) == 0 || t.Runs[len(t.Runs)-1].Ended > 0 {
-		return
+		return false
 	}
 	t.pause("", time.Now())
-	t.adopt(dir)
 	r := t.lastRun()
-	r.Ended, r.How = time.Now().UnixMilli(), how
+	r.Ended, r.How, r.Look = time.Now().UnixMilli(), how, len(r.Repos) > 0
 	if session != "" {
 		r.Session = session
 	}
-	var last []RepoMark
-	if len(t.Runs) > 1 {
-		last = t.Runs[len(t.Runs)-2].Repos
-	}
-	for i := range r.Repos {
-		p := &r.Repos[i]
-		full := filepath.Join(dir, p.Path)
-		if p.Copy > 0 { // its commits were noted as they were merged; the rest is on its branch
-			if p.Unfinished = nil; how != "done" || p.Path != "." { // in a repository inside, the work stays on the branch
-				revs := "refs/heads/" + p.Branch + "..refs/heads/" + t.branch()
-				var not []string
-				if p.Path != "." {
-					not = notTheirs(full, p.Branch)
-				}
-				if cs := ofTask(commitsIn(full, revs, not...), commitTasks(full, revs), t.Key, r.With); len(cs) > 0 {
-					p.Unfinished = []BranchWork{{Name: t.branch(), Commits: cs}}
-				}
-			}
-			continue
-		}
-		if gitHead(full) != "" {
-			p.Commits = commitsSince(full, p.Head)
-			if len(r.With) > 0 && p.Head != "" {
-				p.Commits = ofTask(p.Commits, commitTasks(full, p.Head+"..HEAD"), t.Key, r.With)
-			}
-			var before []BranchWork
-			if j := slices.IndexFunc(last, func(l RepoMark) bool { return l.Path == p.Path }); j >= 0 {
-				before = last[j].Unfinished
-			}
-			p.Unfinished = slices.DeleteFunc(p.unfinished(full, before), func(b BranchWork) bool { return slices.Contains(r.With, b.Name) })
-		}
-		p.Branches = nil
-	}
+	return r.Look
 }
 
 // offBranch tells which repositories the open run left on another branch than it began on: the

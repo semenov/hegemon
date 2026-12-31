@@ -10,6 +10,7 @@ import (
 )
 
 func (r *autoRig) todo(id string) Todo {
+	r.c.gitOver() // what's looked up after a task's end is part of it here
 	r.c.mu.Lock()
 	defer r.c.mu.Unlock()
 	for _, t := range append(append([]Todo{}, r.c.todos...), r.c.doneTodos...) {

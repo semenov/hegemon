@@ -109,6 +109,13 @@ func (c *Chat) parallelCommand(req localRequest, room bool) (string, error) {
 	}
 	why := c.lookOneByOne()
 	c.mu.Lock()
+	main, base := c.mainDir(), c.folderBase()
+	c.mu.Unlock()
+	if base == "" {
+		base = mergeBase(main)
+	}
+	copies := len(copiesOf(main))
+	c.mu.Lock()
 	defer c.mu.Unlock()
 	if req.Key != "" {
 		n, err := strconv.Atoi(req.Key)
@@ -124,7 +131,7 @@ func (c *Chat) parallelCommand(req localRequest, room bool) (string, error) {
 		c.emitMeta()
 		c.scheduleSave()
 	}
-	s := c.parallelText()
+	s := c.parallelText(base, copies)
 	if req.Key == "" && req.To == "" && !room {
 		if why == "" {
 			s += "\n\n" + parallelSteps
@@ -141,8 +148,8 @@ func (c *Chat) parallelCommand(req localRequest, room bool) (string, error) {
 	return s, nil
 }
 
-// parallelText: caller holds c.mu.
-func (c *Chat) parallelText() string {
+// parallelText: base is what the tasks are merged into, copies how many there are. Caller holds c.mu.
+func (c *Chat) parallelText(base string, copies int) string {
 	var b strings.Builder
 	if why := c.auto().Serial; why != "" {
 		b.WriteString(why + " They work in the project's folder itself, and more at once isn't possible.\n")
@@ -155,9 +162,9 @@ func (c *Chat) parallelText() string {
 		} else {
 			b.WriteString("Tasks that change files go one at a time here")
 		}
-		fmt.Fprintf(&b, ", each in a copy of the project, merged into %s. Up to %d at once are possible.\n", c.folderBase(), maxTurns)
-		if ns := copiesOf(c.mainDir()); len(ns) > 0 {
-			fmt.Fprintf(&b, "Copies there now: %d, in %s; one that isn't needed for a week is removed, and made anew when it is.\n", len(ns), copiesRoot())
+		fmt.Fprintf(&b, ", each in a copy of the project, merged into %s. Up to %d at once are possible.\n", base, maxTurns)
+		if copies > 0 {
+			fmt.Fprintf(&b, "Copies there now: %d, in %s; one that isn't needed for a week is removed, and made anew when it is.\n", copies, copiesRoot())
 		}
 	}
 	if c.meta.TaskRules == "" {

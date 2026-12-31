@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -293,11 +292,11 @@ func guarded(dir, bin string, args []string) (string, []string, error) {
 	// The copies too: other tasks work there. And what lets a command out of Codex's sandbox (outside.go).
 	dirs := []string{real, realPath(copiesRoot()), realPath(outsideDir())}
 	for _, r := range findRepos(real) {
-		out, err := exec.Command("git", "-C", filepath.Join(real, r.Path), "rev-parse", "--path-format=absolute", "--git-common-dir").Output()
+		_, _, common, err := gitFolders(filepath.Join(real, r.Path))
 		if err != nil {
 			continue
 		}
-		if p, err := filepath.EvalSymlinks(strings.TrimSpace(string(out))); err == nil && !strings.HasPrefix(p+"/", real+"/") {
+		if p, err := filepath.EvalSymlinks(common); err == nil && !strings.HasPrefix(p+"/", real+"/") {
 			dirs = append(dirs, p)
 		}
 	}
@@ -350,7 +349,7 @@ func (r *Chat) endRoom(needed func(p *claudeProc) bool) {
 // is. Not when the task's own unfinished work is there: that would be left behind. Under autoMu, no other lock.
 func (c *Chat) otherPlace(r *Chat, t Todo, j Job, why error) (*workplace, Job, error) {
 	was := j
-	if j.Copy == 0 || errors.Is(why, errBase) {
+	if j.Copy == 0 || errors.Is(why, errBase) || errors.Is(why, errGitLate) { // a hook that hangs would in the next copy too
 		return nil, was, why
 	}
 	c.mu.Lock()

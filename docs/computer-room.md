@@ -46,6 +46,8 @@ Part of "In copies" (`docs/task-copies.md`) until Dec 31.
     with simulators starting it was 137 for 14 cores, two thirds idle, and builds waited ten minutes for nothing). What can't be told keeps nobody waiting.
   - **A new task waits while the computer is overloaded** (the system calls its memory critical, or warns and under 1 GB is left by our measure; a load over 4 for each core, under 2.5 GB of disk):
     ten minutes at most, and those are counted from when the overload began, so one after another doesn't wait anew. Not one the user has started, nor one that goes on. `Todo.Stands` `busy`: "the computer is overloaded" on its card.
+    It's measured beside the queue (`loadKnown`; it takes 2 s and more under load, and reports and merges waited for it): the queue goes by what was seen in the
+    last 30 s, and if there's nothing so new, takes its step when the measure is ready.
   - In the app the waiting task says "Waits for memory: needs 8 GB, 3 GB free", on its page who's in line. A task that has its room hears nothing of the others.
   - `TestRoom…`, `TestHeavy…`, `TestTaskHeldWhileOverloaded`: the numbers come from a file (`TOWER_MACHINE`), the real computer is never loaded for it. UI `ThingLineLook/testRoom`.
   - **The task that merges gets its room first** (`goesFirst`, line_move.go; `ticket.Merging`; hgm-6jwgga): the others of its project can't merge until it's done.

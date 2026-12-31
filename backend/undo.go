@@ -23,12 +23,10 @@ import (
 	"log"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
-	"syscall"
 	"time"
 )
 
@@ -350,15 +348,8 @@ func reverse(dir, at string, files []touched) (r reversed, err error) {
 	}
 	defer os.RemoveAll(tmp)
 	with := func(in []byte, args ...string) (string, error) {
-		cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
-		cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
-		cmd.Env = append(os.Environ(), "GIT_INDEX_FILE="+filepath.Join(tmp, "index"), "LC_ALL=C")
-		cmd.Stdin = bytes.NewReader(in)
-		out, err := cmd.Output()
-		if err != nil {
-			err = fmt.Errorf("git %s: %w", args[0], err)
-		}
-		return strings.TrimSpace(string(out)), err
+		s, err := gitDoes(dir, []string{"GIT_INDEX_FILE=" + filepath.Join(tmp, "index")}, in, args...)
+		return strings.TrimSpace(string(s.out)), err
 	}
 	if _, err = with(nil, "read-tree", at); err != nil {
 		return r, err
@@ -631,15 +622,8 @@ func keysAndNames(ts []Named) string {
 	return strings.Join(out, ", ")
 }
 
-// undoneByAgent looks, as a go at the task ends, whether its commits took the changes out or put them back. Caller holds c.mu.
-func (c *Chat) undoneByAgent(t *Todo) {
-	asked := t.Undoing
-	t.Undoing = nil
-	if len(t.Runs) == 0 || asked == nil && len(t.Runs) == 1 { // nothing of it was there before
-		return
-	}
-	main := c.mainDir()
-	var last UndoMark
+// undoneByAgent looks, once a go at the task is over, whether its commits took the changes out or put them back.
+func (t Todo) undoneByAgent(main string) (last UndoMark) {
 	for _, p := range t.Runs[len(t.Runs)-1].Repos {
 		if p.Path != "." {
 			continue
@@ -654,9 +638,7 @@ func (c *Chat) undoneByAgent(t *Todo) {
 			}
 		}
 	}
-	if len(last.Commits) > 0 {
-		c.noteUndo(t, last.Back, byAgent, last.Commits)
-	}
+	return last
 }
 
 // builtOn is the tasks that go on from this one, one after another, and are still to be done or have changed something. Caller holds c.mu.

@@ -295,7 +295,7 @@ func (c *Chat) reposText(main string) string {
 	if slices.Sort(lacks); len(lacks) > 0 {
 		b.WriteString("Named in " + aroundFile + ", but not here: " + strings.Join(lacks, ", ") + ". hegemon repos clone brings them; it may take minutes, so run it in the background. One that isn't wanted any more: take it out of the file.\n")
 	}
-	if why := oneByOne(main); why != "" {
+	if why, _ := oneByOne(main); why != "" {
 		b.WriteString(why + "\n")
 	}
 	return b.String() + "\n" + reposUsage
@@ -468,8 +468,8 @@ func quietGit() []string {
 	})
 	ssh := os.Getenv("GIT_SSH_COMMAND")
 	if ssh == "" {
-		if s, err := exec.Command("git", "config", "--global", "core.sshCommand").Output(); err == nil {
-			ssh = strings.TrimSpace(string(s))
+		if s, err := gitRuns(gitLooks, "", nil, nil, "config", "--global", "core.sshCommand"); err == nil {
+			ssh = strings.TrimSpace(string(s.out))
 		}
 	}
 	return append(env, "GIT_TERMINAL_PROMPT=0", "GCM_INTERACTIVE=never", "SSH_ASKPASS_REQUIRE=never", "LC_ALL=C",
@@ -648,7 +648,7 @@ func (c *Chat) makeAround(main string, agreed bool) (string, error) {
 	}
 	loose := ""
 	if one && !half {
-		small, _ := ignored(main)
+		small, _, _ := ignored(main)
 		fresh, _ := git(main, "ls-files", "-o", "--exclude-standard")
 		loose = strings.Join(append(lines(fresh), small...), ", ")
 		for _, n := range copiesOf(main) {

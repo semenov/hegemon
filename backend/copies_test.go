@@ -57,6 +57,14 @@ func makeRepo(t *testing.T, dir string) {
 	write(t, filepath.Join(dir, "x.log"), "noise\n")
 }
 
+func whyOneByOne(dir string) string {
+	why, err := oneByOne(dir)
+	if err != nil {
+		return err.Error()
+	}
+	return why
+}
+
 func gitRig(t *testing.T) (main string) {
 	focusSetup(t)
 	main = filepath.Join(conf().ProjectsDir, "one")
@@ -478,12 +486,12 @@ func TestNewProjectGit(t *testing.T) {
 	t.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(home, "gitconfig"))
 	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
 	at := func(name string) string { return filepath.Join(conf().ProjectsDir, name) }
-	if err := newProjectFolder("nameless"); err != nil || oneByOne(at("nameless")) != "" {
+	if err := newProjectFolder("nameless"); err != nil || whyOneByOne(at("nameless")) != "" {
 		t.Fatal("no git without a name for commits", err)
 	}
 	write(t, filepath.Join(home, "gitconfig"), "[user]\n\tname = T\n\temail = t@localhost\n")
-	if err := newProjectFolder("fresh"); err != nil || oneByOne(at("fresh")) != "" || gitBranch(at("fresh")) != "main" || !isEmptyProject(at("fresh")) {
-		t.Fatal(err, oneByOne(at("fresh")))
+	if err := newProjectFolder("fresh"); err != nil || whyOneByOne(at("fresh")) != "" || gitBranch(at("fresh")) != "main" || !isEmptyProject(at("fresh")) {
+		t.Fatal(err, whyOneByOne(at("fresh")))
 	}
 	write(t, filepath.Join(home, "gitconfig"), "[user]\n\tname = T\n\temail = t@localhost\n[init]\n\tdefaultBranch = trunk\n")
 	if err := newProjectFolder("theirs"); err != nil || gitBranch(at("theirs")) != "trunk" {
@@ -739,6 +747,7 @@ func TestLandHold(t *testing.T) {
 func (r *autoRig) doneTodo(id string) Todo {
 	r.t.Helper()
 	for range 150 {
+		r.c.gitOver()
 		r.c.mu.Lock()
 		i := slices.IndexFunc(r.c.doneTodos, func(t Todo) bool { return t.ID == id })
 		var t Todo

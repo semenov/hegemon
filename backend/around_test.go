@@ -294,7 +294,7 @@ func TestMakeAroundOne(t *testing.T) {
 	for _, e := range in {
 		names = append(names, e.Name())
 	}
-	if !slices.Equal(names, []string{".git", ".gitignore", aroundFile, "repos"}) || gitRun(t, main, "status", "--porcelain") != "" || oneByOne(main) != "" {
+	if !slices.Equal(names, []string{".git", ".gitignore", aroundFile, "repos"}) || gitRun(t, main, "status", "--porcelain") != "" || whyOneByOne(main) != "" {
 		t.Fatalf("%q", names)
 	}
 	if s := read(filepath.Join(main, aroundFile)); strings.Contains(s, "secret") || !strings.Contains(s, "git.corp.example:8443/team/shop.git") {

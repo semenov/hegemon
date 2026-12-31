@@ -123,3 +123,19 @@ Several at once, the queue: `docs/task-queue.md`; what there's one of on the com
   - Tried with real Claude (Dec 24): two apart, two changing the same line (both changes kept), a question in the middle, SIGTERM in the middle
     of a merge. `TestCopy*`, `TestLand*`, `TestPickCopy`, `TestOldCopiesGo`, `TestNoCopy`, `TestOneByOne`, `TestNewProjectGit`, `TestTwo*`, `TestAlone`, `TestUse`; `TestThreeAtOnce`, `TestParallelCommand`; `TwoTasks` in the simulator, `testSerial` for
     a project without git; the probe `over`.
+  - **Git has its time** (hgm-jt667n, `git_run.go`): 1 minute for a git that only looks, 10 for one that writes files or runs hooks and filters over them
+    (`gitTime`, by the command). A hook, an external filter or a network disk that hangs held the project before, or the whole app.
+    - When the time is up, the whole group of processes gets SIGTERM (git removes its lock then), and SIGKILL after 3 s. The error is `errGitLate`.
+      A new git is run only by `git`, `gitDoes` or `gitRuns`, or by `asksGit` to look, never by `exec.Command`. Only cloning and sending have ways of their own.
+    - **Not known isn't "no"**: `gitOK`, `hasBranch`, `gitBranch` and `commitsIn` say "no" also when git was stopped. Where something is removed, begun anew or moved
+      after that answer, take `gitIs`, `isBranch`, `branchOf`, `commitsOf`: a branch "that isn't there" was made anew over the task's work otherwise.
+    - A merge stopped in the middle (`forward`): the files it changes are copied aside before, and put back with the index if main hasn't moved.
+      If main has moved, only a hook after the merge hung, and it's merged.
+      What somebody wrote to those files while it hung is kept in `.kept/<project>/was`, and the task is told where. The test's filter hangs only while git holds the index:
+      one that always hangs stops the landing earlier, at `cat-file --filters`, and the way back isn't tried at all.
+    - Git hangs as a task begins: tried again in 5 minutes, then the task fails and says so; it doesn't go to the project's folder, where the same hook waits.
+  - **No git with a chat's lock held** (`git_later.go`; till then some fifteen commands at a task's end, 0.4 s and more, while the app and the reports waited).
+    - What git has to do after a task ends goes in a line of the project's own (`later`): the run's commits, the branch and the copy let go.
+      The run is marked `TaskRun.Look` till then, and a server that ended before that does it at its next start (`lookAfterStart`).
+    - A task's place is looked for before the lock is taken (`placeFor`), and holds only if the task is as it was (`fits`, `startable`). Before that, `gitOver` waits for the line.
+    - In tests: `r.todo` and `r.doneTodo` wait for the line, else `c.gitOver()`. `TestGit*`, `TestMergeStopped`, `TestMergeHookHangs`, `TestHook*`, `TestChatAnswersWhileGitHangs`, `TestLookAfterStart`.

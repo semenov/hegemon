@@ -8,7 +8,6 @@ import (
 	"log"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -66,7 +65,7 @@ func (c *Chat) blockTask(i int, question string, failed bool) {
 		kind, how = evFailed, "failed"
 	}
 	t.event(kind, t.Skipped)
-	t.runEnd(c.projectDir(), how, c.sessionOf(t))
+	c.endRun(t, how, c.sessionOf(t))
 	for _, j := range c.chain(i) {
 		c.todos[j].Waits = t.ID
 	}
@@ -109,9 +108,9 @@ func (c *Chat) finishTask(id, result string) {
 	t.Result, t.Done = result, time.Now().UnixMilli()
 	t.Group = ""
 	t.event(evDone, result)
-	t.runEnd(c.projectDir(), "done", c.sessionOf(&t))
-	c.undoneByAgent(&t)
-	t.noteUnsent(c.mainDir())
+	t.runEnd("done", c.sessionOf(&t))
+	undoing := t.Undoing != nil
+	t.Undoing = nil
 	next := c.chain(i)
 	for j := range c.todos { // what continues it goes on in this conversation, whatever comes between
 		if n := &c.todos[j]; n.Waits == id || len(next) > 0 && j == next[0] {
@@ -122,6 +121,10 @@ func (c *Chat) finishTask(id, result string) {
 	c.doneTodos = append([]Todo{t}, c.doneTodos...)
 	c.releaseWaiting(id)
 	c.removeTodo(id)
+	c.lookLater(&t)
+	if n := len(t.Runs); n > 1 || n > 0 && undoing || len(t.Requests) > 0 { // else nothing of it was there before, nor sent
+		c.later(func() { c.lookDone(id) })
+	}
 }
 
 // forgetDone drops a finished task. Caller holds c.mu.
@@ -255,8 +258,16 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 		}
 	}
 	if how == "leave" {
+		t, dir := Todo{}, c.projectDir()
+		if i := c.todoAt(id); i >= 0 {
+			t = c.todos[i]
+		}
+		w, copied := c.workplaceOf(id)
+		c.mu.Unlock()
+		begun := len(ownCommits(t, w, copied, dir)) > 0
+		c.mu.Lock()
 		defer c.mu.Unlock()
-		return c.leaveTask(id)
+		return c.leaveTask(id, begun)
 	}
 	last := len(c.together(id)) < 2 // the session ends with this report
 	permits := c.permitsIn(id)
@@ -268,10 +279,10 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 		}
 	}
 	w, copied := c.workplaceOf(id)
-	if copied && !last {
-		unlanded = c.ownCommits(t)
-	}
 	c.mu.Unlock()
+	if copied && !last {
+		unlanded = ownCommits(t, w, copied, dir)
+	}
 	if len(unlanded) > 0 && how == "done" {
 		return "", fmt.Errorf("commits of %s aren't in %s yet (%s): hegemon task merge, then hegemon task land; then report", t.Key, w.Base, strings.Join(unlanded, ", "))
 	}
@@ -807,15 +818,6 @@ func (t *Todo) attach(with []sentWith) error {
 	}
 	t.Pictures = len(x.Images)
 	return writeTodoExtra(t.ID, x)
-}
-
-// gitBranch is the branch the folder is on: "" without git or on no branch.
-func gitBranch(dir string) string {
-	out, err := exec.Command("git", "-C", dir, "symbolic-ref", "--short", "-q", "HEAD").Output()
-	if err != nil {
-		return ""
-	}
-	return strings.TrimSpace(string(out))
 }
 
 // notifyTask tells the phones about a task: how is done, blocked or stop (the whole queue).

@@ -52,6 +52,7 @@ var (
 	roomWait  = 30 * time.Minute // for memory and disk
 	taskWait  = 10 * time.Minute // a task isn't held longer
 	loadAfter = 5 * time.Second  // the server doesn't look more often
+	loadGood  = 30 * time.Second // what it saw counts for so long
 )
 
 // machine is how the computer stands. Memory is what could still be used without pushing others out, not what's called free: macOS keeps
@@ -120,6 +121,9 @@ func machineIs() (m machine) {
 	}
 	return m
 }
+
+// loadBeside: the look runs programs, which may take seconds; not where a file is read instead.
+func loadBeside() bool { return os.Getenv(machineEnv) == "" }
 
 // keep is the memory that's left to everything else.
 func (m machine) keep() int64 { return min(max(m.Memory/20, gb/4), 2*gb) }
@@ -699,6 +703,9 @@ var overload struct {
 	since time.Time // it's so; zero: it isn't
 	calm  time.Time // since when it isn't
 	held  map[string]time.Time
+
+	seen    time.Time // the last look that has ended
+	looking bool      // one is under way (loadKnown)
 }
 
 // lookAtLoad: once every few seconds, for all the projects. It runs programs, so never with a lock of a chat.
@@ -717,6 +724,7 @@ func lookAtLoad(now time.Time) {
 	over := machineIs().overloaded()
 	o.Lock()
 	defer o.Unlock()
+	o.seen = now
 	if over {
 		if o.calm = (time.Time{}); o.since.IsZero() {
 			o.since = now

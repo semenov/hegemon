@@ -130,9 +130,20 @@ func (c *Chat) offer(t Todo) string {
 func (c *Chat) takeTasks(r *Chat, keys []string) (string, error) {
 	c.autoMu.Lock() // the queue may be about to start one of them
 	defer c.autoMu.Unlock()
+	c.gitOver()
 	r.mu.Lock()
 	id := r.meta.Task
 	r.mu.Unlock()
+	branch, fresh, err := c.shareBranch(id, len(keys))
+	if err != nil {
+		return "", err
+	}
+	took := false
+	defer func() { // no lock held by then
+		if !took {
+			branch.back()
+		}
+	}()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	lead, on := c.auto().job(id)
@@ -153,7 +164,7 @@ func (c *Chat) takeTasks(r *Chat, keys []string) (string, error) {
 		return "", errors.New("the user holds the queue: do only the task you have")
 	case len(ids)+len(keys) > maxTogether:
 		return "", fmt.Errorf("at most %d tasks in a session, and it has %d: take the ones most like yours, the rest go in their turn", maxTogether, len(ids))
-	case !c.justBegun(t, lead, len(ids)):
+	case !fresh || lead.Copy > 0 && t.Group == "" && branch.to == "":
 		return "", errors.New("the work here is under way already (there are commits, or a task is reported on): the others go in their turn")
 	}
 	var take []string
@@ -177,15 +188,8 @@ func (c *Chat) takeTasks(r *Chat, keys []string) (string, error) {
 		}
 		texts = append(texts, s)
 	}
+	took = true
 	if t.Group == "" {
-		if lead.Copy > 0 {
-			w, _ := c.workplaceOf(id)
-			g := t
-			g.Group = t.Key
-			if err := w.renameBranch(g.branch()); err != nil {
-				return "", fmt.Errorf("couldn't get the branch ready: %v. None was taken", err)
-			}
-		}
 		c.todos[i].Group = t.Key
 	}
 	names := []string{}
@@ -210,21 +214,55 @@ func (c *Chat) takeTasks(r *Chat, keys []string) (string, error) {
 	return out + "\n\n" + c.togetherRules(lead.Task, w, copied), nil
 }
 
-// justBegun: nothing is committed yet, and no task of the session is over. Caller holds c.mu.
-func (c *Chat) justBegun(t Todo, j Job, n int) bool {
-	if len(t.Runs) == 0 {
-		return false
+// sharedBranch is a task's branch renamed for several. to "": it wasn't.
+type sharedBranch struct {
+	w        workplace
+	from, to string
+}
+
+func (b sharedBranch) back() {
+	if b.to == "" {
+		return
 	}
+	b.w.Branch = b.to
+	if err := b.w.renameBranch(b.from); err != nil {
+		log.Printf("copy %s: %v", b.w.Dir, err)
+	}
+}
+
+// shareBranch looks whether the task has just begun: nothing is committed yet, and no task of the session is over. If so, and more are to
+// come (n), its branch gets the name of one for several. Before the lock is taken for all the rest, which may still say no.
+func (c *Chat) shareBranch(id string, n int) (b sharedBranch, fresh bool, err error) {
+	c.mu.Lock()
+	j, on := c.auto().job(id)
+	i := c.todoAt(id)
+	if !on || i < 0 || len(c.todos[i].Runs) == 0 || j.Aside {
+		c.mu.Unlock()
+		return b, false, nil
+	}
+	t, ids, dir := c.todos[i], c.together(id), c.projectDir()
+	w, copied := c.workplaceOf(id)
+	around := isAround(c.mainDir())
+	c.mu.Unlock()
 	run := t.Runs[len(t.Runs)-1]
-	if len(run.With) > n-1 {
-		return false
+	if len(run.With) > len(ids)-1 {
+		return b, false, nil
 	}
-	if w, copied := c.workplaceOf(t.ID); copied {
-		return j.Merge == "" && underWay(w.Dir) == "" && w.onBranch() && w.ahead() == 0
+	if !copied {
+		return b, !slices.ContainsFunc(run.Repos, func(p RepoMark) bool { return gitHead(filepath.Join(dir, p.Path)) != p.Head }), nil
 	}
-	return !slices.ContainsFunc(run.Repos, func(p RepoMark) bool {
-		return gitHead(filepath.Join(c.projectDir(), p.Path)) != p.Head
-	})
+	if j.Merge != "" || underWay(w.Dir) != "" || !w.onBranch() || w.ahead() != 0 {
+		return b, false, nil
+	}
+	if t.Group == "" && n > 0 && !around && !t.Alone && !t.ReadOnly {
+		g := t
+		g.Group = t.Key
+		if err := w.renameBranch(g.branch()); err != nil {
+			return b, false, fmt.Errorf("couldn't get the branch ready: %v. None was taken", err)
+		}
+		b = sharedBranch{w, w.Branch, g.branch()}
+	}
+	return b, true, nil
 }
 
 // join makes the task one of those done in the lead's session. Caller holds c.mu.
@@ -235,12 +273,12 @@ func (c *Chat) join(id string, lead Job) {
 	t := &c.todos[i]
 	t.Running, t.Go, t.Sent, t.Changed, t.MergeAt, t.Place = true, false, true, false, 0, nil
 	t.Room, t.Session, t.Group = l.Room, l.Session, l.Group
-	if lead.Copy > 0 {
-		t.runStart("")
-		t.lastRun().Repos = lead.place(c.mainDir(), "").marks()
-	} else {
-		t.runStart(c.mainDir())
+	c.endRun(t, "stopped", "")
+	var repos []RepoMark
+	if len(l.Runs) > 0 { // the same place, with nothing done there yet
+		repos = restMark(l.Runs[len(l.Runs)-1].Repos)
 	}
+	t.runStart(repos)
 	c.costFrom(t)
 	t.event(evStarted, engineOf(c.modelFor(*t)))
 	t.event(evJoined, "Taken into the chat of "+l.Key)
@@ -293,15 +331,15 @@ func (c *Chat) noteTogether(lead string) {
 }
 
 // leaveTask: `hegemon task leave <ID>`: one taken along turned out to be large, or something else. Caller
-// holds c.mu.
-func (c *Chat) leaveTask(id string) (string, error) {
+// holds c.mu; begun: there are commits for it.
+func (c *Chat) leaveTask(id string, begun bool) (string, error) {
 	j, on := c.auto().job(id)
 	i := c.todoAt(id)
 	if !on || i < 0 || j.Lead == "" {
 		return "", errors.New("only a task you took along can be left: this one the session was started for")
 	}
 	t := &c.todos[i]
-	if len(c.ownCommits(*t)) > 0 {
+	if begun {
 		return "", fmt.Errorf("there are commits for %s already: finish it, or report it as blocked", t.Key)
 	}
 	key := t.Key
@@ -394,7 +432,11 @@ func (c *Chat) which(lead, key string) (string, error) {
 // endTogether: the session ended without a report (it failed): so for those along with the lead. Caller
 // holds c.mu.
 func (c *Chat) endTogether(lead, why string) {
-	for _, id := range c.together(lead)[1:] {
+	ids := c.together(lead)
+	if len(ids) < 2 { // or it hadn't begun
+		return
+	}
+	for _, id := range ids[1:] {
 		c.setAuto(func(a *Auto) { a.dropJob(id) })
 		if i := c.todoAt(id); i >= 0 {
 			c.blockTask(i, why, true)
@@ -547,14 +589,13 @@ func ofTask(cs []Commit, tasks map[string][]string, key string, with []string) [
 	return out
 }
 
-// ownCommits is what's committed for the task alone since its run began, wherever it works. Caller holds c.mu.
-func (c *Chat) ownCommits(t Todo) (out []string) {
+// ownCommits is what's committed for the task alone since its run began, wherever it works; main: the project's folder.
+func ownCommits(t Todo, w workplace, copied bool, main string) (out []string) {
 	if len(t.Runs) == 0 {
 		return nil
 	}
-	w, copied := c.workplaceOf(t.ID)
 	for _, p := range t.Runs[len(t.Runs)-1].Repos {
-		dir, from := filepath.Join(c.projectDir(), p.Path), p.Head
+		dir, from := filepath.Join(main, p.Path), p.Head
 		if copied {
 			dir, from = w.Dir, w.Base
 		}

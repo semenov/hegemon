@@ -105,16 +105,20 @@ func (c *Chat) cancelTask(id, reason, by string) (note string, err error) {
 		if r != nil {
 			c.passLead(r, id)
 		}
-		c.keepOwn(&t, main)
+		c.keepLater(t, main)
 		if l, ok := c.auto().lead(id); ok { // not with its commits: the turn to merge is asked for anew
 			c.setJob(l.Task, func(l *Job) { l.Merge, l.MergeAt = "", 0 })
 			if r != nil && l.Sent && l.Until == 0 && l.Err == "" && c.opening != l.Task {
 				w, copied := c.workplaceOf(l.Task)
-				go c.tellCancelled(r, t, c.keysOf(ids, id), reason, w, copied)
+				left := c.keysOf(ids, id)
+				go func(t Todo) {
+					c.gitOver() // its commits have their own branch by then
+					c.tellCancelled(r, t, left, reason, w, copied)
+				}(t)
 			}
 		}
 	case t.Group != "": // of several whose session has ended: they go on without it
-		c.keepOwn(&t, main)
+		c.keepLater(t, main)
 	}
 	if r != nil && (on && !shared || (t.Talking != nil || t.Answering != nil) && !c.atWork(t.Room)) {
 		r.mu.Lock()
@@ -138,7 +142,7 @@ func (c *Chat) cancelTask(id, reason, by string) (note string, err error) {
 	t.Group = ""
 	t.event(evCancelled, reason)
 	t.Events[len(t.Events)-1].Who = by
-	t.runEnd(c.projectDir(), "cancelled", c.sessionOf(&t))
+	t.runEnd("cancelled", c.sessionOf(&t)) // looked at once it's off the list
 	t.Was, t.Cancelled, t.Result, t.Done = was, true, reason, time.Now().UnixMilli()
 	t.Running, t.Go, t.Skipped, t.Failed, t.Replies, t.Asked = false, false, "", false, nil, ""
 	t.Parked, t.Relay, t.MergeAt, t.Holds, t.NoCopy, t.Waits, t.After, t.Changed, t.Lost = false, "", 0, 0, "", "", "", false, nil
@@ -148,6 +152,7 @@ func (c *Chat) cancelTask(id, reason, by string) (note string, err error) {
 	i = c.todoAt(id)
 	c.todos = append(append([]Todo{}, c.todos[:i]...), c.todos[i+1:]...)
 	c.doneTodos = append([]Todo{t}, c.doneTodos...)
+	c.lookLater(&t)
 	c.askedFirst("")
 	if by == byPlanning { // it knows: it did it
 		for _, l := range linksWhere(func(l *Link) bool { return l.Closed == 0 && l.Kind == linkGiven && l.does(id) }) {
@@ -179,14 +184,22 @@ func (t Todo) inFolderLast() bool {
 	return !slices.ContainsFunc(t.Runs[len(t.Runs)-1].Repos, func(p RepoMark) bool { return p.Copy > 0 })
 }
 
+// keepLater: caller holds c.mu.
+func (c *Chat) keepLater(t Todo, main string) {
+	t, base := t.own(), c.folderBase()
+	c.later(func() { c.keepOwn(t, main, base) })
+}
+
 // keepOwn puts what several tasks have committed to their shared branch on a branch of this one's name too, if some of it is
-// this one's: the others take it out of theirs. Caller holds c.mu.
-func (c *Chat) keepOwn(t *Todo, main string) {
+// this one's: the others take it out of theirs. base: what they began from, if the task doesn't know. No lock held.
+func (c *Chat) keepOwn(t Todo, main, base string) {
 	branch := t.branch()
 	if len(t.Runs) == 0 || t.Key == "" || !hasBranch(main, branch) || hasBranch(main, t.Key) {
 		return
 	}
-	base := cmp.Or(t.Runs[len(t.Runs)-1].base(), c.folderBase())
+	if base = cmp.Or(t.Runs[len(t.Runs)-1].base(), base); base == "" {
+		base = mergeBase(main)
+	}
 	for _, keys := range commitTasks(main, base+"..refs/heads/"+branch) {
 		if slices.Contains(keys, t.Key) {
 			if _, err := git(main, "branch", t.Key, branch); err != nil {
@@ -226,6 +239,7 @@ func (c *Chat) clearAfter(id string, gone func(), runs []Link, whole bool) {
 	gone()
 	runsEnded(runs)
 	c.autoMu.Lock() // whoever was about to write to it has done so
+	c.gitOver()
 	c.mu.Lock()
 	t, main := Todo{}, c.mainDir()
 	if x := c.anyTask(id); x != nil {
@@ -244,8 +258,17 @@ func (c *Chat) clearAfter(id string, gone func(), runs []Link, whole bool) {
 		c.freeCopy(t, main)
 	}
 	c.mu.Lock()
-	if x := c.anyTask(id); x != nil && x.Cancelled {
-		x.lookAgain(c.projectDir())
+	x, dir := c.anyTask(id), c.projectDir()
+	if x != nil {
+		t = x.own()
+	}
+	c.mu.Unlock()
+	if x != nil && t.Cancelled {
+		t.lookAgain(dir)
+	}
+	c.mu.Lock()
+	if x = c.anyTask(id); x != nil && x.Cancelled && len(x.Runs) > 0 && len(x.Runs) == len(t.Runs) {
+		x.lastRun().Repos = t.Runs[len(t.Runs)-1].Repos
 	}
 	c.clearing--
 	c.todosChanged()
@@ -319,11 +342,11 @@ func (c *Chat) freeCopy(t Todo, main string) {
 // cancelledIn is the commits about to be merged that are for cancelled tasks alone. No lock held.
 func (c *Chat) cancelledIn(w workplace) string {
 	revs := w.Base + "..refs/heads/" + w.Branch
-	of := commitTasks(w.Main, revs)
+	of, cs := commitTasks(w.Main, revs), commitsIn(w.Main, revs)
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	var out []string
-	for _, x := range commitsIn(w.Main, revs) {
+	for _, x := range cs {
 		keys := of[x.Hash]
 		if len(keys) > 0 && !slices.ContainsFunc(keys, func(k string) bool { t := c.findTask(k); return t == nil || !t.Cancelled }) {
 			out = append(out, x.Hash+" ("+strings.Join(keys, ", ")+")")
@@ -337,8 +360,8 @@ func (t *Todo) lookAgain(dir string) {
 	if len(t.Runs) == 0 || t.Runs[len(t.Runs)-1].How != "cancelled" && (t.Was == nil || t.Was.Group == "") {
 		return
 	}
-	t.adopt(dir)
 	r := t.lastRun()
+	r.adopt(t.Key, dir)
 	for i := range r.Repos {
 		p := &r.Repos[i]
 		full := filepath.Join(dir, p.Path)

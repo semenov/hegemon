@@ -177,13 +177,14 @@ func TestTaskPage(t *testing.T) {
 	git("checkout", "-q", "main")
 
 	td := Todo{ID: "A"}
-	td.runStart(dir)
+	td.runStart(findRepos(dir))
 	commit("one")
 	commit("two")
 	git("checkout", "-q", "-b", "half")
 	commit("half done")
 	git("checkout", "-q", "main")
-	td.runEnd(dir, "blocked", "s1")
+	td.runEnd("blocked", "s1")
+	td.lookAtRun(len(td.Runs)-1, dir)
 	show := func() string {
 		s := ""
 		for _, p := range td.forApp().Work.Parts {
@@ -198,14 +199,16 @@ func TestTaskPage(t *testing.T) {
 	if got := show(); got != "[] one two;[half] half done;" {
 		t.Fatal(got)
 	}
-	td.runStart(dir) // doesn't touch the branch: still unfinished
-	td.runEnd(dir, "stopped", "s1")
+	td.runStart(findRepos(dir)) // doesn't touch the branch: still unfinished
+	td.runEnd("stopped", "s1")
+	td.lookAtRun(len(td.Runs)-1, dir)
 	if got := show(); got != "[] one two;[half] half done;" {
 		t.Fatal(got)
 	}
-	td.runStart(dir)
+	td.runStart(findRepos(dir))
 	git("merge", "-q", "--ff-only", "half")
-	td.runEnd(dir, "done", "s1")
+	td.runEnd("done", "s1")
+	td.lookAtRun(len(td.Runs)-1, dir)
 	if got := show(); got != "[] one two half done;" {
 		t.Fatal(got)
 	}

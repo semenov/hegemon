@@ -3,6 +3,7 @@ package main
 import (
 	"cmp"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"regexp"
@@ -251,7 +252,7 @@ func (c *Chat) releaseTask(id string) {
 			t := &c.todos[i]
 			c.countCost(t)
 			t.Running = false
-			t.runEnd(c.projectDir(), "stopped", c.sessionOf(t))
+			c.endRun(t, "stopped", c.sessionOf(t))
 		}
 	}
 	c.todosChanged()
@@ -544,6 +545,8 @@ func (c *Chat) stepJob(id string) {
 		c.taskOver(j, "", "")
 	case j.Err == "" && !j.Cut && (j.Nudges >= autoNudges || j.Asks >= autoAsks) && j.Before != "": // it was done before that
 		if short != nil {
+			c.opening = id // nobody writes in its conversation: its branch is taken from it
+			unlock()
 			c.endsShort(j, j.Before)
 		} else {
 			c.taskOver(j, "done", j.Before)
@@ -600,9 +603,10 @@ func (c *Chat) startNext() bool {
 	c.mu.Lock()
 	some := !c.isRoom() && !c.deleted && c.nextTask() >= 0
 	c.mu.Unlock()
+	known := true
 	if some {
 		c.lookOneByOne()
-		lookAtLoad(time.Now())
+		known = loadKnown(time.Now())
 	}
 	hold := holdTasks() // the server is about to go over to a new version; not for what the user asked for
 	c.mu.Lock()
@@ -614,13 +618,21 @@ func (c *Chat) startNext() bool {
 		c.mu.Unlock()
 		return true
 	}
-	id, held, busy := "", (*Hold)(nil), ""
+	if time.Now().Before(c.placeAgain) {
+		c.mu.Unlock()
+		return false
+	}
+	id, held, busy, unknown := "", (*Hold)(nil), "", false
 	for _, aside := range []bool{true, false} {
 		if id = c.startable(aside); id != "" && hold != nil && !c.pressing(c.todos[c.todoAt(id)]) {
 			id, held = "", hold
 		}
-		if t := c.todoAt(id); id != "" && !c.todos[t].begun() && !c.pressing(c.todos[t]) && tooBusy(id, time.Now()) { // load.go
-			id, busy = "", id
+		if t := c.todoAt(id); id != "" && !c.todos[t].begun() && !c.pressing(c.todos[t]) { // load.go
+			if !known { // it's being looked at, and then this is asked again
+				id, unknown = "", true
+			} else if tooBusy(id, time.Now()) {
+				id, busy = "", id
+			}
 		}
 		if id != "" {
 			held, busy = nil, ""
@@ -633,7 +645,7 @@ func (c *Chat) startNext() bool {
 		}
 		c.setAuto(func(a *Auto) { a.Hold = held })
 	}
-	if busy != c.tooBusy {
+	if busy != c.tooBusy && !unknown {
 		if busy != "" {
 			log.Printf("load: the computer is overloaded, a task of %s waits, ten minutes at most", c.name())
 		}
@@ -649,7 +661,21 @@ func (c *Chat) startNext() bool {
 	if id == "" {
 		return false
 	}
-	c.startTask(id)
+	p, err := c.findPlace(id)
+	if err != nil {
+		c.noPlaceFor(id, err)
+		return false
+	}
+	c.mu.Lock() // meanwhile the user may have held the list, or changed, moved or cancelled this one
+	if c.deleted || restarting.Load() || c.clearing > 0 {
+		c.mu.Unlock()
+		return false
+	}
+	if c.startable(true) != id && c.startable(false) != id {
+		c.mu.Unlock()
+		return true
+	}
+	c.beginTask(id, p)
 	return true
 }
 
@@ -727,8 +753,29 @@ func (c *Chat) startable(aside bool) string {
 // startTask sends the task to its conversation; it's the one being done from here on. Also again,
 // when the first time didn't go through. With no chat's lock held.
 func (c *Chat) startTask(id string) {
+	p, err := c.findPlace(id)
+	if err != nil {
+		c.noPlaceFor(id, err)
+		return
+	}
 	c.mu.Lock()
+	c.beginTask(id, p)
+}
+
+// findPlace is where the task is to begin, once what git still has to do after others is done. No lock held but c.autoMu.
+func (c *Chat) findPlace(id string) (taskPlace, error) {
+	c.gitOver()
+	return c.placeFor(id)
+}
+
+// beginTask: caller holds c.mu, and it's let go here.
+func (c *Chat) beginTask(id string, p taskPlace) {
 	i := c.todoAt(id)
+	if _, on := c.auto().job(id); i >= 0 && !on && !p.fits(c, c.todos[i]) { // changed while a place was looked for: the next step looks anew
+		c.mu.Unlock()
+		return
+	}
+	c.placeTries = 0
 	if i < 0 {
 		c.mu.Unlock()
 		return
@@ -744,11 +791,11 @@ func (c *Chat) startTask(id string) {
 	c.unblock(i)
 	c.bindNext(i)
 	c.saveTasks() // gives it its key, if it has none: its branch is named so
-	aside, main := t.aside(), c.mainDir()
+	aside := t.aside()
 	r.mu.Lock()
 	back := t.Sent && r.meta.Started
 	handed := t.Sent && !back && r.meta.Handoff != "" // begun by another agent, whose conversation it gets
-	opened, was := r.meta.ReadOnly && !aside, r.meta.Copy
+	opened := r.meta.ReadOnly && !aside
 	r.meta.Task = id
 	r.mu.Unlock()
 	job, on := c.auto().job(id)
@@ -757,10 +804,8 @@ func (c *Chat) startTask(id string) {
 		c.countCost(t) // of a go that was never ended
 		job = Job{Task: id, Aside: aside, Own: byUser && lowOf(c.modelFor(*t)) != nil}
 		if c.inCopy(*t) && !aside {
-			job.Copy = pickCopy(main, t.branch(), was, c.usedCopies(id))
-			job.Base = c.folderBase()
-			if merges { // it goes where it was to go, whatever branch the folder is on now
-				job.Base = cmp.Or(t.Runs[len(t.Runs)-1].base(), job.Base)
+			job.Copy, job.Base = p.copy, p.base
+			if merges {
 				job.Merge, job.MergeAt = mergeWaits, t.MergeAt
 				if c.mergeFree(id) {
 					job.Merge = mergeNow
@@ -772,15 +817,8 @@ func (c *Chat) startTask(id string) {
 			t.event(evJoined, "Works in the project's folder itself, since a copy couldn't be made: "+t.NoCopy)
 			t.NoCopy = ""
 		}
-		switch {
-		case aside:
-			t.runStart("") // what's committed meanwhile is another's
-		case job.Copy > 0:
-			t.runStart("")
-			t.lastRun().Repos = job.place(main, t.branch()).marks()
-		default:
-			t.runStart(main)
-		}
+		c.endRun(t, "stopped", "") // cut off
+		t.runStart(p.repos)        // none for one aside: what's committed meanwhile is another's
 		c.costFrom(t)
 		t.event(evStarted, engineOf(c.modelFor(*t)))
 		switch {
@@ -910,12 +948,12 @@ func (c *Chat) startTask(id string) {
 }
 
 // noPlace: no copy could be made ready for the task. Tried once more in some minutes; then it's done in the project's folder
-// itself, as where there's no git, so that the queue goes on. No lock held.
+// itself, as where there's no git, so that the queue goes on. Not where git hangs: it would there too, and the task says so. No lock held.
 func (c *Chat) noPlace(id string, j Job, why error) {
 	c.mu.Lock()
 	now, _ := c.auto().job(id)
 	i := c.todoAt(id)
-	if i < 0 || j.Copy == 0 || now.Tries == 0 && c.todos[i].branch() != j.Base {
+	if i < 0 || j.Copy == 0 || errors.Is(why, errGitLate) || now.Tries == 0 && c.todos[i].branch() != j.Base {
 		c.mu.Unlock()
 		c.sendFailed(id, 500, errBody("Couldn't get a copy of the project ready: "+why.Error()))
 		return
@@ -926,7 +964,7 @@ func (c *Chat) noPlace(id string, j Job, why error) {
 		t := &c.todos[c.todoAt(id)]
 		c.countCost(t)
 		t.Running = false
-		t.runEnd(c.projectDir(), "stopped", c.sessionOf(t))
+		c.endRun(t, "stopped", c.sessionOf(t))
 	}
 	c.todos[i].NoCopy = clip(oneLine(why.Error()), 300)
 	c.todosChanged()
@@ -989,7 +1027,7 @@ func (c *Chat) taskOver(j Job, how, text string) {
 	if (how == "" || how == "wait") && !stop && t.Group != "" { // asked, it goes on by itself, on a branch of its own
 		c.todos[i].Group = ""
 		if j.Copy > 0 && alone {
-			keepBranch(w, t.Key)
+			c.later(func() { keepBranch(w, t.Key) })
 		}
 	}
 	log.Printf("chat %s: task %s: %s", c.meta.ID[:8], t.Key, map[bool]string{true: "needs the user", false: how}[how == ""])
@@ -998,7 +1036,7 @@ func (c *Chat) taskOver(j Job, how, text string) {
 		c.tell(newsDone, t, text)
 		c.finishTask(t.ID, text)
 		if j.Copy > 0 && alone {
-			tidyCopy(w)
+			c.later(func() { tidyCopy(w) })
 		}
 		if !mute { // one word at the end of the whole matter, from where it began
 			c.notifyTask("done", t, text, text)
