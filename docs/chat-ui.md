@@ -216,6 +216,10 @@ Put new things in the file of their topic, not back into ChatView or Composer. I
   A name too long for that line stands whole under the title (`ViewThatFits`), as the model does in the settings; never cut, never beside a note. `TaskEngine/testLooks`, `tools/stage-doer.py`.
 - **A picture from the internet in an answer waits for a tap** (hgm-jbhfj2, Dec 25): a card with its site's name, cut at the start, as the end says whose it is. The phone used to fetch it by itself, and an address can carry out what an agent
   has read, past all sandboxes. `Net/WebPicture.swift`: 20 MB and 100 megapixels at most, no cookies, unpacked to 4096 px; a tapped one comes by itself until the app is closed. The computer's own pictures show at once.
+- **A picture in an answer or a step's card is unpacked no bigger than its place** (`Model/ShownPicture.swift`; hgm-6w4qdk, Dec 31): one of a phone's screen whole is 12 MB, and they were all kept while the chat was open. The whole one is unpacked
+  when it's opened, and let go of when its page closes. Its bytes (24 MB a chat) and the small ones (32 MB) stay at hand, the latest used. They are unpacked one at a time: all at once took 246 MB for a moment.
+  At a memory warning both go, and in the chat what isn't on the screen: its place stays, by the size it had (what's read mustn't move), and it's asked for again when it's scrolled to. So the layout goes by `size`, never by `small`.
+  Save takes the whole one or says that it hasn't come. 24 big pictures read through, the simulator: 423 MB before, 69 after, 96 at the most (`tools/pictures-memory.sh`; the number after its warning has lldb's own memory in it, look at what the server is asked for again).
 - The picture viewer (`ImageViewer`) closes with a swipe down or up. Down is the system's zoom
   transition's own gesture; it has none for up, so `ZoomView.lift` is ours (the user asked,
   Dec 20): the picture follows the finger, and past 120 pt or with a flick `dismiss()` takes it
