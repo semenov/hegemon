@@ -484,12 +484,12 @@ func checkAnew(id string) {
 
 // goOnSignedIn: the tasks that stopped because the agent was signed out go on; the person has just seen to it.
 func goOnSignedIn(id string) {
-	why := map[string]string{agentClaude: claudeTaskSignedOut, engineCodex: cxTaskSignedOut, engineOpenCode: goTaskSignedOut, engineAntigravity: agTaskSignedOut}[id]
-	for _, c := range allChats() {
+	loginBack(id)
+	for _, c := range append(allChats(), allTopics()...) {
 		n := 0
 		c.mu.Lock()
 		for i := range c.todos {
-			if t := &c.todos[i]; t.Failed && t.Skipped == why {
+			if t := &c.todos[i]; t.waitsForSignIn() == id {
 				c.unblock(i)
 				t.queuedNow()
 				n++
@@ -499,9 +499,18 @@ func goOnSignedIn(id string) {
 			log.Printf("chat %s: signed in to %s again: %d tasks go on", c.meta.ID[:8], id, n)
 			c.todosChanged()
 		}
+		chat := c.meta.ID
+		broke := !c.isRoom() && !c.meta.Archived && c.brokeOffSignedOut(id)
+		topic := c.isTopic()
 		c.mu.Unlock()
-		c.autoStep()
+		if broke { // what was written there still waits for its answer
+			goOnAfterSignIn(chat)
+		}
+		if !topic {
+			c.autoStep()
+		}
 	}
+	listChanged()
 }
 
 const fromSignIn = "After signing in"
@@ -514,7 +523,7 @@ func goOnAfterSignIn(id string) (int, any) {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if !c.busy() && c.meta.Cut == nil && c.brokeOffSignedOut() {
+	if !c.busy() && c.meta.Cut == nil && c.brokeOffSignedOut("") {
 		if cut := c.unfinished(); cut != nil {
 			cut.SignedIn, cut.Background = true, nil
 			c.meta.Cut = cut
@@ -528,13 +537,14 @@ func goOnAfterSignIn(id string) (int, any) {
 	return 200, map[string]bool{"ok": true}
 }
 
-// Caller holds c.mu.
-func (c *Chat) brokeOffSignedOut() bool {
+// brokeOffSignedOut: the last answer did, not longer than a day ago if an agent is named, and it was this one. Caller holds c.mu.
+func (c *Chat) brokeOffSignedOut(agent string) bool {
 	for i := len(c.items) - 1; i >= 0; i-- {
 		switch it := c.items[i]; it.Kind {
 		case "notice", "task":
 		case "turn":
-			return slices.Contains([]string{claudeSignedOut, cxSignedOut, goSignedOut, agSignedOut}, it.Error)
+			out := signedOutAgent(it.Error)
+			return out != "" && (agent == "" || out == agent && time.Since(it.TS) < 24*time.Hour)
 		default:
 			return false
 		}

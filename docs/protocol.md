@@ -347,7 +347,7 @@ First `{"t":"list","rev":41,…}` with everything, then `{"t":"list+","from":41,
 | `tasks` | rows: a task (below, its long texts cut) with `chat` and `project`; its ID here is `<chat>/<id>` |
 | `inbox` | `{open: [entry], history}`: what waits for the person; `history` changes when the past ones do |
 | `feed` | the latest row of what happened |
-| `agents` | `[{id, state, plan?, metered?, openrouter?, program?}]`: which programs are there and signed in; `program` is what to type for it in a terminal there, `~/.local/bin/claude`, where its name alone may not be found |
+| `agents` | `[{id, state, plan?, metered?, openrouter?, program?, signin_ends?}]`: which programs are there and signed in; `signin_ends`: when it has to be signed in to anew, unix ms, where the program says (Claude; it may end up to 3 days earlier); `program` is what to type for it in a terminal there, `~/.local/bin/claude`, where its name alone may not be found |
 | `models`, `projects` | marks: another value means `GET /api/models`, `GET /api/projects` anew |
 | `settings`, `start`, `moves` | the settings; what a new chat starts on, `{model, engine, effort?, why?}`; what one can go over to at a limit, `[{engine, model, name, low?}]` |
 | `switched` | what the person has gone over to before, on any device: `{before, paid, google}` (a chat to another agent, a model paid from OpenRouter, Antigravity). The app explains a switch, and warns of the other two, only the first time; absent before Dec 31 |
@@ -480,10 +480,10 @@ A role the app doesn't know: as `letter`.
 
 ## Inbox entry
 
-`id`, `kind` (`question`, `ask`, `task`, `stopped`, `notice`), `need` (`decide`, `allow`, `do`, `know`), `at`, `chat`, `project`, `project_ru?`, `topic?`, `item?`, `task?`, `key?`, `title?`, `failed?`, `question`, `question_ru?`, `replies?`, `command?`, `by`, `comments?`, `busy?`,
+`id`, `kind` (`question`, `ask`, `task`, `stopped`, `notice`, `signin`), `need` (`decide`, `allow`, `do`, `know`), `at`, `chat`, `project`, `project_ru?`, `topic?`, `item?`, `task?`, `key?`, `title?`, `failed?`, `question`, `question_ru?`, `replies?`, `command?`, `signin?` (with `signin`: the agent, `command` is what to type in a terminal there), `by`, `comments?`, `busy?`,
 `brief?` `{happened?, kind?, need?, then?, advice?}`: what somebody who read nothing else has to know. When it's over: `closed`, `how` (`answered`, `allowed`, `denied`, `dropped`, `taken`, `gone`, `read`), `answer?`, `who?` (if not the user), `why?`, `why_ru?`.
 
-Answered by its `kind`: `question` as a message with `answers`: `item`; `ask` by `/answer` with the item's `request_id` (get the item from `GET /api/inbox/entry`); `task` by `/answertodo`; `stopped` by `/auto` `{on:true}`; `notice` by `/api/inbox/read`.
+Answered by its `kind`: `question` as a message with `answers`: `item`; `ask` by `/answer` with the item's `request_id` (get the item from `GET /api/inbox/entry`); `task` by `/answertodo`; `stopped` by `/auto` `{on:true}`; `notice` by `/api/inbox/read`; `signin` goes by itself once the agent is signed in to anew (`POST /api/agents/:id/signin`, or in a terminal).
 A thing that waits is one with `need` not `know` and no `closed`: that's the number on the badge.
 
 **Comment**: `id`, `at`, `by`, `kind` (`say`, `ask`, `report`, `failed`, `edit`, `event`, `step`), `text?`, `text_ru?`, `was?`, `with?`, `state?` (`queued`, `failed`), `passed?`, `decided?`, `event?`.

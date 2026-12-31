@@ -933,7 +933,7 @@ func refreshAntigravity() error {
 
 const (
 	agSignedOut     = "Antigravity is signed out: run `agy` in a terminal on the " + computer + " and sign in, then send the message again"
-	agTaskSignedOut = "Antigravity is signed out: run `agy` in a terminal on the " + computer + " and sign in, then start the task again"
+	agTaskSignedOut = "Antigravity is signed out: run `agy` in a terminal on the " + computer + " and sign in, and the task goes on by itself"
 	agLimitText     = "The Antigravity limit is used up"
 	agClosedText    = "Google has closed Antigravity to this account. Nothing more is sent there by itself. Its words: "
 )

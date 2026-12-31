@@ -398,7 +398,9 @@ func (c *Chat) endTogether(lead, why string) {
 		c.setAuto(func(a *Auto) { a.dropJob(id) })
 		if i := c.todoAt(id); i >= 0 {
 			c.blockTask(i, why, true)
-			c.tell(newsFailed, c.todos[i], why)
+			if signedOutAgent(why) == "" {
+				c.tell(newsFailed, c.todos[i], why)
+			}
 			c.showOutcome(id)
 		}
 	}

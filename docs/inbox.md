@@ -7,7 +7,7 @@ And on the project's chat screen show these questions as cards, simply inside th
 
 ## What's in it
 
-- A chat's open questions (`q/`), requests for a permission or the agents' own question cards (`a/`), tasks that need the user (`t/`), a task list that stopped by itself (`s/`), important notices (`n/`). An entry's ID is that and where it lives, so a notification can lead to it.
+- A chat's open questions (`q/`), requests for a permission or the agents' own question cards (`a/`), tasks that need the user (`t/`), a task list that stopped by itself (`s/`), important notices (`n/`), an agent to sign in to (`l/`, `docs/agent-setup.md`). An entry's ID is that and where it lives, so a notification can lead to it.
 - **What's open isn't kept**: `inboxNow` reads it each time from where it lives. So an answer given anywhere closes it everywhere, and nothing can stay that's no longer asked there. Kept are the history (`inbox.json`, 500 at most), with how each ended, and the notices, which live nowhere else.
 - An ordinary "task done" doesn't go there. A notice is `hegemon task notify`, a few a day from a chat at most, and the agents are told what for: something is broken, a deadline, money.
 - In the app: on the main screen a block above the projects while something waits, and the tray on the left of the bar with the count (on the Mac tray and count are drawn as one picture: its bar takes one image from a button and drops the text beside it, whatever the button's style; `InboxButton`). No switch, no setting. A notification's tap opens that very entry.

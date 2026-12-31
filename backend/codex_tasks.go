@@ -139,11 +139,11 @@ func payer(model string) string {
 // cxNoLogin: the last Codex turn failed for want of a login. Its tasks wait, except one the user starts.
 var cxNoLogin atomic.Bool
 
-const cxTaskSignedOut = "Codex is signed out: run `codex login` in a terminal on the " + computer + ", then start the task again"
+const cxTaskSignedOut = "Codex is signed out: run `codex login` in a terminal on the " + computer + ", and the task goes on by itself"
 
-const claudeTaskSignedOut = "Claude is signed out: run `claude auth login` in a terminal on the " + computer + ", then start the task again"
+const claudeTaskSignedOut = "Claude is signed out: run `claude auth login` in a terminal on the " + computer + ", and the task goes on by itself"
 
-const goTaskSignedOut = "OpenCode Go isn't connected on the " + computer + ": run `opencode auth login` in a terminal there, then start the task again"
+const goTaskSignedOut = "OpenCode Go isn't connected on the " + computer + ": run `opencode auth login` in a terminal there, and the task goes on by itself"
 
 // noUseTrying: the turn's error stays until the user does something about it: what to tell them.
 func noUseTrying(failed string) string {

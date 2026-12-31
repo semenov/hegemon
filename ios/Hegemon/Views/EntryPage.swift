@@ -29,6 +29,7 @@ struct EntryPage: View {
     @State private var problem: String?
     @State private var error: String?
     @State private var said = false
+    @State private var signing: Engine?
 
     private var entry: InboxEntry? {
         guard var e = store.inbox?.open.first(where: { $0.id == id }) ?? whole?.entry else { return nil }
@@ -94,6 +95,7 @@ struct EntryPage: View {
         }
         .edgeBack(true)
         .taskLinks(chat)
+        .connects($signing, store, anew: true)
         .alert(tr("Couldn't do that", "Не получилось"), isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) { Button("OK") {} } message: { Text(error ?? "") }
         .task(id: Key(row: store.inbox?.open.first { $0.id == id }, online: store.connection == .online)) { await load() }
         // While an answer is awaited; its words come only whole.
@@ -200,6 +202,11 @@ struct EntryPage: View {
                             .buttonStyle(AmberButton()).accessibilityIdentifier("entry.allow")
                     }
                     .disabled(whole?.item == nil)
+                case "signin":
+                    if store.setsUpAgents, let a = Engine.allCases.first(where: { $0.agentID == e.signin }) {
+                        Button { Haptics.tap(); signing = a } label: { Text(tr("Sign in", "Войти")).frame(maxWidth: .infinity) }
+                            .buttonStyle(AmberButton()).accessibilityIdentifier("entry.signin")
+                    }
                 case "stopped":
                     Button { act { await store.goOn(e) } } label: { Text(tr("Let the tasks go on", "Продолжить задачи")).frame(maxWidth: .infinity) }
                         .buttonStyle(AmberButton()).accessibilityIdentifier("entry.goOn")

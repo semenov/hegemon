@@ -22,7 +22,7 @@ import (
 // Entry is a line of the inbox.
 type Entry struct {
 	ID        string   `json:"id"`
-	Kind      string   `json:"kind"` // question | ask | task | stopped | notice
+	Kind      string   `json:"kind"` // question | ask | task | stopped | notice | signin
 	Need      string   `json:"need"` // decide | allow | do | know
 	At        int64    `json:"at"`   // unix ms
 	Chat      string   `json:"chat"`
@@ -39,6 +39,7 @@ type Entry struct {
 	Replies   []string `json:"replies,omitempty"`
 	Brief     *Brief   `json:"brief,omitempty"`
 	Command   string   `json:"command,omitempty"` // what would run
+	SignIn    string   `json:"signin,omitempty"`  // the agent to sign in to (agent_login.go)
 	By        Author   `json:"by"`
 	Comments  int      `json:"comments,omitempty"`
 	Busy      bool     `json:"busy,omitempty"` // a comment is being answered
@@ -193,6 +194,9 @@ func (c *Chat) entries() (out []Entry) {
 
 // taskEntry: caller holds c.mu.
 func (c *Chat) taskEntry(t *Todo) (Entry, bool) {
+	if t.waitsForSignIn() != "" { // one line for all of them (loginEntries)
+		return Entry{}, false
+	}
 	if t.Skipped == "" || t.Running || t.Relay != "" || t.answered() {
 		return Entry{}, false
 	}
@@ -259,6 +263,7 @@ func inboxNow() []Entry {
 		open = append(open, c.entries()...)
 		c.mu.Unlock()
 	}
+	open = append(open, loginEntries()...)
 	slices.SortFunc(open, func(a, b Entry) int { return cmp.Or(cmp.Compare(b.At, a.At), strings.Compare(a.ID, b.ID)) })
 	is := map[string]bool{}
 	for _, e := range open {
@@ -309,6 +314,12 @@ func (f *inboxFile) keep(e Entry) {
 func (e *Entry) how() {
 	e.Closed, e.How = time.Now().UnixMilli(), closedGone
 	because := func(s string) { e.Why, e.WhyRu = s, russian(s) }
+	if e.Kind == "signin" {
+		if because("Signed in again"); stateOf(e.SignIn) == agentOut {
+			because("The sign-in has ended")
+		}
+		return
+	}
 	c := getChat(e.Chat)
 	if c == nil {
 		because("The chat was deleted")

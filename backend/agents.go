@@ -35,10 +35,11 @@ const (
 type agentInfo struct {
 	ID         string `json:"id"` // claude, or an engine
 	State      string `json:"state"`
-	Plan       string `json:"plan,omitempty"`       // max, plus, as the program calls it
-	Metered    bool   `json:"metered,omitempty"`    // paid by use, with an API key: no limits to show
-	OpenRouter bool   `json:"openrouter,omitempty"` // OpenCode has a key of OpenRouter's: there's a balance
-	Program    string `json:"program,omitempty"`    // what to type for it in a terminal, if its name alone may not be found: ~/.local/bin/claude
+	Plan       string `json:"plan,omitempty"`        // max, plus, as the program calls it
+	Metered    bool   `json:"metered,omitempty"`     // paid by use, with an API key: no limits to show
+	OpenRouter bool   `json:"openrouter,omitempty"`  // OpenCode has a key of OpenRouter's: there's a balance
+	SignInEnds int64  `json:"signin_ends,omitempty"` // unix ms: when it has to be signed in to anew, where the program says (agent_login.go)
+	Program    string `json:"program,omitempty"`     // what to type for it in a terminal, if its name alone may not be found: ~/.local/bin/claude
 }
 
 const agentClaude = "claude"
@@ -65,7 +66,8 @@ var (
 
 	claudeNoLogin atomic.Bool // the last answer failed for want of a login: `claude auth status` doesn't always know
 	agClosed      atomic.Bool
-	ocSignedIn    atomic.Bool // as OpenCode's server said last
+	claudeOutAt   atomic.Int64 // which sign-in that was, by its end: signin_ends then
+	ocSignedIn    atomic.Bool  // as OpenCode's server said last
 )
 
 func agentsPath() string { return filepath.Join(stateDir, "agents.json") }
@@ -104,6 +106,14 @@ func currentAgents() []agentInfo {
 	return out
 }
 
+// knownAgent is what its last check said.
+func knownAgent(id string) agentInfo {
+	agentsMu.Lock()
+	defer agentsMu.Unlock()
+	loadAgents()
+	return agentsKnown[id]
+}
+
 func setAgent(a agentInfo) {
 	agentsMu.Lock()
 	defer agentsMu.Unlock()
@@ -139,7 +149,7 @@ func askAgent(i int, least time.Duration) {
 	agentsBusy[i].Lock()
 	defer agentsBusy[i].Unlock()
 	agentsMu.Lock()
-	recent := time.Since(agentsAsked[c.id]) < least
+	recent, first := time.Since(agentsAsked[c.id]) < least, agentsAsked[c.id].IsZero()
 	if !recent {
 		agentsAsked[c.id] = time.Now()
 	}
@@ -156,7 +166,7 @@ func askAgent(i int, least time.Duration) {
 			a.Program = typedAs(c.bin())
 		}
 		setAgent(a)
-		if was == agentOut && stateOf(c.id) == agentReady { // in a terminal too: the task's page says it goes on by itself
+		if (was == agentOut || first) && stateOf(c.id) == agentReady { // first: signed in while the server was down; in a terminal too: the task's page says it goes on by itself
 			goOnSignedIn(c.id)
 		}
 	}
@@ -195,6 +205,8 @@ func agentsLoop() {
 			return 6*time.Hour - time.Minute
 		})
 		for end := time.Now().Add(30 * time.Minute); time.Now().Before(end); time.Sleep(agentsPause) {
+			warnLogins(time.Now())
+			lookForSignIns()
 			// Somebody looks at the app and has no agent yet: installed or signed in in a terminal, it's there at once, not in 6 hours.
 			if listWatched() && noneReady() {
 				agentsAnew(every(agentsPause))
@@ -235,6 +247,7 @@ func checkClaude() (agentInfo, error) {
 	var s struct {
 		LoggedIn *bool  `json:"loggedIn"`
 		Plan     string `json:"subscriptionType"`
+		Ends     string `json:"loginExpiresAt"` // since 2.1.318; null for a key
 	}
 	if json.Unmarshal(out, &s) != nil || s.LoggedIn == nil {
 		return agentInfo{}, fmt.Errorf("auth status: %v", errors.Join(err, errors.New("no answer")))
@@ -247,12 +260,21 @@ func checkClaude() (agentInfo, error) {
 		claudeNoLogin.Store(false)
 		return a, nil
 	}
+	end, err := time.Parse(time.RFC3339, s.Ends)
+	if err == nil {
+		a.SignInEnds = end.UnixMilli()
+	}
 	known, err := askClaudeLimits()
 	if err != nil {
 		log.Printf("claude: limits: %v", err)
 	}
-	if known {
+	switch over := a.SignInEnds > 0 && time.Now().After(end); {
+	case known && a.SignInEnds > 0 && claudeOutAt.Load() == a.SignInEnds && time.Now().After(end.Add(-loginEarly)):
+		// The very sign-in an answer has just failed on, in its last days: that it still gives the limits means nothing.
+	case known:
 		claudeNoLogin.Store(false)
+	case over || err != nil && claudeLoginRe.MatchString(err.Error()):
+		claudeNoLogin.Store(true)
 	}
 	return a, nil
 }

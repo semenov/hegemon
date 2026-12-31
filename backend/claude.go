@@ -669,8 +669,9 @@ func resultText(raw json.RawMessage) string {
 	return strings.Join(out, "\n")
 }
 
-// "Login expired · Please run /login"
-var claudeLoginRe = regexp.MustCompile(`(?i)please run /login|login expired|not logged in`)
+// "Login expired · Please run /login"; since 2.1.318, with -p: "Failed to authenticate: this login reached its time limit and cannot be
+// renewed. Run `claude auth login`…", before: "Failed to authenticate: OAuth session expired and could not be refreshed".
+var claudeLoginRe = regexp.MustCompile(`(?i)please run /login|login expired|not logged in|login reached its time limit|failed to authenticate: (this login|oauth session)`)
 
 const claudeSignedOut = "Claude is signed out: run `claude auth login` in a terminal on the " + computer + ", then send the message again"
 
@@ -712,9 +713,12 @@ func (c *Chat) onResult(d *streamLine) {
 		}
 	}
 	if !d.IsError {
-		claudeNoLogin.Store(false)
+		if claudeNoLogin.Swap(false) {
+			go goOnSignedIn(agentClaude)
+		}
 	} else if claudeLoginRe.MatchString(turn.Error) {
 		claudeNoLogin.Store(true)
+		claudeOutAt.Store(knownAgent(agentClaude).SignInEnds)
 		// Its own words name a command of its terminal's, and come as an answer too.
 		for i := len(c.items) - 1; i >= 0 && c.items[i].Kind != "user" && c.items[i].Kind != "turn"; i-- {
 			if it := c.items[i]; it.Kind == "text" && strings.TrimSpace(it.Text) == turn.Error {

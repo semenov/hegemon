@@ -954,12 +954,16 @@ func (c *Chat) taskOver(j Job, how, text string) {
 	if how == "" && !stop {
 		c.gatherPermits(j.Task)
 	}
+	out := "" // the agent that has to be signed in to first: not the task's failure, and all of them run into it
+	if how == "failed" {
+		out = signedOutAgent(text)
+	}
 	alone := len(c.together(j.Task)) < 2 // else its session goes on with the others
 	c.setAuto(func(a *Auto) {
 		a.dropJob(j.Task)
 		if how != "failed" {
 			a.Fails = 0
-		} else if !slices.Contains([]string{cxTaskSignedOut, goTaskSignedOut, goNoModel, orTaskNoMoney, orTaskKeyLimit, orTaskNoKey}, text) { // these say nothing of the others
+		} else if out == "" && !slices.Contains([]string{goNoModel, orTaskNoMoney, orTaskKeyLimit, orTaskNoKey}, text) { // these say nothing of the others
 			a.Fails++
 		}
 	})
@@ -1006,10 +1010,14 @@ func (c *Chat) taskOver(j Job, how, text string) {
 		if asks {
 			told += permitNews
 		}
-		c.tell(map[bool]string{true: newsFailed, false: newsAsks}[how == "failed"], t, told)
+		if out == "" {
+			c.tell(map[bool]string{true: newsFailed, false: newsAsks}[how == "failed"], t, told)
+		}
 		c.blockTask(i, text, how == "failed")
 		c.todosChanged()
-		if !stop && !mute { // that has a push of its own
+		if out != "" {
+			loginLost(out)
+		} else if !stop && !mute { // that has a push of its own
 			ru := text
 			if how == "failed" {
 				ru = russian(text)

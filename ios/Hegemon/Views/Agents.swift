@@ -14,6 +14,10 @@ struct AgentInfo: Codable, Equatable, Sendable {
     var openrouter: Bool?
     /// What to type for it in a terminal there, where its name alone may not be found.
     var program: String?
+    /// When it has to be signed in to anew, unix ms, where its program says (backend/agent_login.go).
+    var signinEnds: Double?
+
+    enum CodingKeys: String, CodingKey { case id, state, plan, metered, openrouter, program, signinEnds = "signin_ends" }
 }
 
 /// One agent with what's known of it.
@@ -25,7 +29,13 @@ struct Agent: Identifiable {
     /// Paid by use, with a key: no limits.
     var metered = false
     var openRouter = false
+    var signInEnds: Double?
     var id: Engine { engine }
+    /// Its sign-in ends in days: by which day. It may end up to three days before the one named.
+    var endsSoon: Date? {
+        guard state == .ready, let e = signInEnds.map({ Date(timeIntervalSince1970: $0 / 1000) }), e.timeIntervalSinceNow < 6 * 86400 else { return nil }
+        return e
+    }
 }
 
 /// How much of an agent's limits is used, for the panel: a part for each limit of its own (Antigravity's
@@ -136,7 +146,7 @@ extension AppStore {
             case "absent": .absent
             default: .unknown
             }
-            return Agent(engine: e, state: state, plan: i.plan, metered: i.metered == true, openRouter: i.openrouter == true)
+            return Agent(engine: e, state: state, plan: i.plan, metered: i.metered == true, openRouter: i.openrouter == true, signInEnds: i.signinEnds)
         }
     }
 
@@ -659,6 +669,10 @@ private struct AgentRow: View {
                 Image(systemName: "chevron.right").font(.ui(11, .semibold)).foregroundStyle(Theme.faint)
             }
             .lineLimit(1)
+            if let e = line.agent.endsSoon {
+                words(tr("Sign in again soon: this one ends by \(e.formatted(.dateTime.day().month(.wide).locale(Locale(identifier: "en_US"))))",
+                         "Скоро нужен новый вход: этот закончится не позже \(e.formatted(.dateTime.day().month(.wide).locale(Locale(identifier: "ru_RU"))))"), Theme.attention)
+            }
             if line.agent.metered {
                 words(tr("Paid by use, with an API key", "Оплата по расходу, по ключу API"))
             }

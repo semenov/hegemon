@@ -98,8 +98,13 @@ struct ConnectAgent: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.dismiss) private var dismiss
     let engine: Engine
+    /// It works, but its sign-in ends soon: signed in once more.
+    var anew = false
 
     @State private var setup: AgentSetup?
+    /// anew: the end of the sign-in there was, till there's another.
+    @State private var ends: Double?
+    @State private var renewed = false
     @State private var way: String?
     @State private var asked: Set<String> = [] // what this screen has begun: each once, then by a button
     @State private var trouble: String?
@@ -133,12 +138,14 @@ struct ConnectAgent: View {
         .accessibilityIdentifier("connect." + engine.name)
     }
 
+    private var renewing: Bool { anew && !renewed && state == .ready }
+
     // What's on the page now.
 
     private enum Now { case looking, installing, signing, code, browser, elsewhere, ready, noPlan, closed, failed }
 
     private var now: Now {
-        if state == .ready { return .ready }
+        if state == .ready, !renewing { return .ready }
         if state == .closed { return .closed }
         if trouble != nil { return .failed }
         if let s = setup, !s.over {
@@ -147,7 +154,7 @@ struct ConnectAgent: View {
         }
         if setup?.state == "failed" { return .failed }
         if state == .noPlan { return .noPlan }
-        if state == .signedOut, elsewhere { return .elsewhere }
+        if state == .signedOut || renewing, elsewhere { return .elsewhere }
         return .looking
     }
 
@@ -172,7 +179,8 @@ struct ConnectAgent: View {
             head(signTitle, tr("\(engine.program) is installed. This sign-in works only on the computer itself: from here its code would have to go through Hegemon, and we don't take part in signing in to \(engine.account).",
                                "\(engine.program) установлен. Этот вход работает только на самом компьютере: отсюда код пришлось бы передавать через Hegemon, а мы во вход в \(engine.account) не вмешиваемся."))
             if !Computer.shared.linux {
-                box(tr("On \(mac)", "На \(mac)"), tr("Open Hegemon there and press Sign in. The browser opens.", "Откройте там Hegemon и нажмите «Войти». Откроется браузер."))
+                box(tr("On \(mac)", "На \(mac)"), renewing ? tr("Open Hegemon there, this same line in its inbox, and press Sign in. The browser opens.", "Откройте там Hegemon, во входящих эту же запись, и нажмите «Войти». Откроется браузер.")
+                    : tr("Open Hegemon there and press Sign in. The browser opens.", "Откройте там Hegemon и нажмите «Войти». Откроется браузер."))
             }
             VStack(alignment: .leading, spacing: 9) {
                 Text(Computer.shared.linux ? tr("In its terminal, over ssh too", "В терминале на нём, можно по ssh") : tr("Or in its terminal, over ssh too", "Или в терминале на нём, можно по ssh"))
@@ -299,7 +307,8 @@ struct ConnectAgent: View {
 
     /// Looks every second and a half while the page is open, and begins what's next.
     private func follow() async {
-        wasMissing = state != .ready
+        wasMissing = state != .ready || anew
+        ends = store.agent(engine).signInEnds
         // One that failed before this page was opened is over and done with.
         if let s = await store.agentSetups() {
             way = s.signin[engine.agentID]
@@ -311,6 +320,7 @@ struct ConnectAgent: View {
             if let s = await store.agentSetups() {
                 way = s.signin[engine.agentID]
                 setup = s.setups.first { $0.agent == engine.agentID }
+                if anew, setup?.state == "done" || store.agent(engine).signInEnds != ends { renewed = true }
                 await next()
                 // Signed in elsewhere, or a subscription bought: only the agent itself can tell.
                 if now == .elsewhere || now == .noPlan, looked.timeIntervalSinceNow < -16 {
@@ -318,7 +328,7 @@ struct ConnectAgent: View {
                     looked = .now
                 }
             }
-            if state == .ready, !told, setup == nil || setup?.over == true {
+            if state == .ready, !renewing, !told, setup == nil || setup?.over == true {
                 told = true
                 if wasMissing { Haptics.done() }
             }
@@ -331,6 +341,7 @@ struct ConnectAgent: View {
         switch state {
         case .absent: await begin("install")
         case .signedOut where !elsewhere && way != nil: await begin("signin")
+        case .ready where renewing && !elsewhere && way != nil: await begin("signin")
         default: break
         }
     }
@@ -551,7 +562,7 @@ struct NoAgentCard: View {
 
 extension View {
     /// The sheet that installs an agent and signs in to it. On the screen, not on the button's card: the card goes once it's done.
-    func connects(_ engine: Binding<Engine?>, _ store: AppStore?) -> some View {
-        panel(item: engine, height: 640) { e in if let store { ConnectAgent(engine: e).environment(store) } }
+    func connects(_ engine: Binding<Engine?>, _ store: AppStore?, anew: Bool = false) -> some View {
+        panel(item: engine, height: 640) { e in if let store { ConnectAgent(engine: e, anew: anew).environment(store) } }
     }
 }

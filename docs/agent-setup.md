@@ -30,6 +30,19 @@ app isn't locked, but the chat says so in place of the message field. The user a
 - Claude's lost login in a task: before, tried again four times, five minutes apart, each task after the other, then failed with Claude's own words. Now said at once, as with the others, and its other tasks wait (`canRun`).
 - The server's own restart waits for a setup, as for other work.
 
+## When a sign-in ends (hgm-phyt2x, Dec 31)
+
+`backend/agent_login.go`. Only Claude tells the day: `loginExpiresAt` in `claude auth status` (since 2.1.318), so no key is read and nothing of the login is kept but that time (`signin_ends` of the agent). It's when the login can't be renewed any more;
+Claude Code itself says it may end up to 3 days earlier. Codex (`account/read`, `codex login status`), OpenCode and Antigravity say nothing of a day, and we don't guess one. `credential_expires_at` of an answer was wrong on Dec 5.
+
+- **Ahead**: 3 days before the earliest day, so 6 before the one named, one notification (between 9 and 22 o'clock, unless it's less than 12 hours to the earliest) and a line in the inbox (`signin`, "To do by hand") that stays until there's a new sign-in. What was told is in `agent_logins.json`. The line's button signs in anew
+  though the agent works (`ConnectAgent(anew:)`): on the Mac itself; a phone shows the command. The agents' screen says the day too. A line of the inbox needs a chat: the general one, else always the same.
+- **Ended**: the tasks stop with "signed out", as before, but it isn't counted as their failure (two of Claude's in a row stopped the whole list, and a sign-in didn't start it again), the chats aren't told, and there's one line and one notification for all, with how many wait.
+- **After it**: while something waits, the agent is asked every 3 minutes (Antigravity every half hour), so a sign-in in a terminal is seen; then the tasks go on, and so do the chats whose last answer broke off for it within a day, also with no app open. After a start of the server too.
+- Claude's words since 2.1.318, "Failed to authenticate: this login reached its time limit…", weren't known (`claudeLoginRe`): each task would have been tried four times and failed.
+- In its last days an ended login may still give the limits: then only another `loginExpiresAt` counts as a new one (`claudeOutAt`).
+- `TestLoginWarned`, `TestTasksWaitForSignIn`, `TestClaudeLoginEnds`. Not seen for real: a login that ends, how long a new one lasts.
+
 ## Why Claude and Antigravity don't sign in from a phone
 
 Their page gives a code that has to be put into the program, so it would go through Hegemon. code.claude.com/docs/en/legal-and-compliance (read Dec 25): developers may not "offer Claude.ai login into their own applications" nor "collect, store, or

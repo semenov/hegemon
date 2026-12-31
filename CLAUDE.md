@@ -48,7 +48,7 @@ changing anything in it**, and search `docs/` when something looks odd: it may b
 - `docs/versions.md`: versions of several apps, the server and the relay: the rules in force (what may change, names for what each can, how long the old is kept), "Update the computer" and "Update the app", which numbers to raise when, a request sent twice.
 - `docs/first-launch.md`: the first launch (this Mac or another computer, an agent if none is ready), "This Mac" in the settings, trying it on a Mac without touching the real server.
 - `docs/control.md`: the server run from the Mac app: its state, restart, the log to give to somebody (a new `log.Printf` goes into `log_formats.txt`).
-- `docs/agent-setup.md`: installing an agent and signing in from the app, the card in a chat whose agent can't work, going on after the sign-in, why Claude and Antigravity don't sign in from a phone.
+- `docs/agent-setup.md`: installing an agent and signing in from the app, the card in a chat whose agent can't work, going on after the sign-in, the warning that a sign-in ends soon, why Claude and Antigravity don't sign in from a phone.
 - `docs/few-projects.md`: the app for somebody with one project and an agent or two: it begins in the chat, what shows only with the second project, how to look at it.
 - `docs/devices.md`: the computer's email, tying a phone by QR code or digits, the list of devices, what the relay keeps, its limits; the direct way in one network, past the relay, and the system's permission for it.
 - `docs/engines.md`: OpenCode chats (models paid through OpenRouter), the gate (our check of steps, its judges and tokens), Codex chats and tasks, trying them without a login, Antigravity (Google: what its terms allow, what it must not be shown), switching to another agent (with the tasks, after a limit), models, compaction, queued messages, background tasks.
@@ -196,10 +196,6 @@ Voice and dictation: `docs/dictation.md`.
 
 The protocol, versions of several apps, what to do before Android: `docs/protocol-review.md` (taken up Dec 31); Android itself: `docs/android.md`.
 
-Importing hangar/terminal sessions. A warning when Claude's login on the Mac runs out: the
-result event's `credential_expires_at` doesn't predict it (it said 2026-12-10T17:38Z on Dec 5, the
-login ran out on Dec 7, "Login expired · Please run /login"). After the new login the keychain's
-`Claude Code-credentials` has `refreshTokenExpiresAt` 2027-01-05T21:23Z (the access token itself
-lasts hours and refreshes). Catching that error and pushing "log in on the Mac" would be surer. Offered and not
+Importing hangar/terminal sessions. Offered and not
 taken up yet: confirming before deleting a chat, and a "Deleted" section to bring chats back
 from `chats/deleted/`.

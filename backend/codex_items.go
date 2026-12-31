@@ -623,7 +623,9 @@ func (c *Chat) cxTurnEnded(p *cxParams) {
 		stopped, turn.Error = false, "Codex's automatic review turned down several steps in a row"
 	}
 	if turn.Error == "" {
-		cxNoLogin.Store(false)
+		if cxNoLogin.Swap(false) {
+			go goOnSignedIn(engineCodex)
+		}
 	} else if c.cx.signed {
 		cxNoLogin.Store(true)
 	}
