@@ -9,12 +9,26 @@ enum MacFiles {
     private static var busy = false
 
     static func open(chat: ChatModel, item: String, src: String) {
+        if site(chat, src, else: { try await chat.macFile(item: item, src: src) }) { return }
         open(chat: chat, src: src) { try await chat.macFile(item: item, src: src) }
     }
 
     /// One linked in a task's report or question.
     static func open(chat: ChatModel, task: String, src: String) {
+        if site(chat, task: task, src, else: { try await chat.macFile(task: task, src: src) }) { return }
         open(chat: chat, src: src) { try await chat.macFile(task: task, src: src) }
+    }
+
+    /// A site or a page opens as one (SitePage.swift). A page that lies elsewhere than in the project comes as a file, as before.
+    private static func site(_ chat: ChatModel, task: String? = nil, _ src: String, else get: @escaping () async throws -> URL) -> Bool {
+        guard let store = chat.store else { return false }
+        if let url = SiteLink.of(src) { Sites.open(.port(url), chat: chat.id, store: store); return true }
+        guard SiteLink.isPage(src), Sites.opens(store) else { return false }
+        Task {
+            let site = Site(.page(src: src, task: task), chat: chat.id, store: store)
+            if (try? await site.ask()) != nil { Sites.open(site.place, chat: chat.id, store: store) } else { open(chat: chat, src: src, get: get) }
+        }
+        return true
     }
 
     private static func open(chat: ChatModel, src: String, get: @escaping () async throws -> URL) {

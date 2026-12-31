@@ -233,6 +233,10 @@ private struct TaskLinkOpener: ViewModifier {
                     ProjectLink.open(project)
                     return .handled
                 }
+                if let site = SiteLink.of(url.absoluteString), let store = chat.store {
+                    Sites.open(.port(site), chat: chat.id, store: store)
+                    return .handled
+                }
                 return .systemAction
             })
             .onChange(of: links.tapped) { _, key in

@@ -126,6 +126,15 @@ actor RelayConnection {
         do { try await ensureConnected() } catch { throw Self.plain(error) }
     }
 
+    /// A message nobody answers by a request's number: a site's bytes (SitePipe).
+    func post(_ message: Data) async throws {
+        try await ensureConnected()
+        guard let socket else { throw RelayError.connectionLost }
+        socket.send(try seal(message)) { error in
+            if error != nil { Task { await self.reset(RelayError.connectionLost, for: socket) } }
+        }
+    }
+
     // MARK: Requests
 
     /// Sends a request and waits for the Mac's answer. When the connection turns out to be dead

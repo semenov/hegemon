@@ -436,3 +436,28 @@ func TestSiteTold(t *testing.T) {
 		}
 	}
 }
+
+// A report without the link to a site that its session has noted is sent back, once.
+func TestSiteUnlinked(t *testing.T) {
+	siteStore.Lock()
+	was, loaded := siteStore.list, siteStore.loaded
+	siteStore.list, siteStore.loaded = []*Site{{Chat: "p", Port: 5173, By: "room"}, {Chat: "p", Port: 5174, By: "other"}}, true
+	if siteStore.used == nil {
+		siteStore.used = map[string]time.Time{}
+	}
+	siteStore.Unlock()
+	t.Cleanup(func() {
+		siteStore.Lock()
+		siteStore.list, siteStore.loaded = was, loaded
+		siteStore.Unlock()
+	})
+	if p := unlinkedSite("room", "Made it."); p != 5173 {
+		t.Fatal(p)
+	}
+	if p := unlinkedSite("room", "Made it."); p != 0 {
+		t.Fatal("asked twice", p)
+	}
+	if p := unlinkedSite("other", "See [it](http://localhost:5174/)."); p != 0 {
+		t.Fatal(p)
+	}
+}

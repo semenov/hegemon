@@ -311,6 +311,9 @@ func (c *Chat) taskCommand(r *Chat, req localRequest) (string, error) {
 		if again {
 			return "", errors.New("not taken yet: numbered items stand in a row in one line, which is hard to read on a phone. Make them a Markdown list, each item on a line of its own (1. …), and send the whole report once more")
 		}
+		if port := unlinkedSite(r.meta.ID, req.Text); port != 0 { // a cheap model forgets it now and then
+			return "", fmt.Errorf("not taken yet: you noted the site on port %d, and the report has no link to it. Put one in, [<what it is>](http://localhost:%d/), with the page's own path if it's another, and send the whole report once more. If the user has nothing to look at there, send it as it is", port, port)
+		}
 	}
 	if how == "stop" && t.ReadOnly {
 		return "", errors.New("this task changes nothing in the project, so it can't stop the others: report it as done or blocked, and say in the report what's broken")

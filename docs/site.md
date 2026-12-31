@@ -1,0 +1,41 @@
+# Looking at a site from the phone (hgm-3a57xy, Dec 31)
+
+One tap on a link in the chat or in a task's report opens on the phone what works on the computer's localhost, or an HTML page that lies in the project. Inside the app, through the same sealed connection as all else: the relay
+sees nothing new and has no path of its own for it, nothing is published, no tunnels of others.
+
+## What was decided
+
+- **The page has its real address**, `http://localhost:5173/`, not a rewritten one: a site's own absolute paths, WebSockets and what it keeps work as in a browser. The web view gets a proxy (`WKWebsiteDataStore.proxyConfigurations`, SOCKS5 on the device's own loopback, with a password), and
+  the proxy passes the bytes. Tried and dropped: serving pages by a scheme of our own (`WKURLSchemeHandler`): no WebSocket, no cookies, no secure context.
+- **Only what there's a reason for opens** (`owns` in `site.go`). The port's listener, or a program above it, was started by a chat or a task of this project (`HEGEMON_CHAT`), or by us for a look, or it works in the project's folder or a copy of it. One that another project's chat started never does; nor does Hegemon's own.
+  It's asked anew for each connection of the page, so a page can't reach other ports either, nor the home network: the proxy takes only `localhost`. The rest of the internet the page gets from the phone itself, as any page does.
+- **The agent says how a site is started**: `hegemon site --port 5173 -- npm run dev`. The command is tried at once in the agent's own session, stopped and noted (`state/sites.json`). So agents still clean up after themselves, and the site opens weeks later. **The user's tap starts it**: the first time the command is shown and there's a button, afterwards the link
+  itself does it, while the command is the same. It ends by itself 15 minutes after nobody looks, in 8 hours at the latest, also over the server's restart (`watchSites`).
+- **Not known how**: the page says so, and the button asks the chat. No guessing by `package.json`: a guess would run something nobody has looked at.
+- **On the very Mac the site is on** it opens in the browser; our page only when there's something to say or to start first. (The opening itself wasn't tried on a Mac in the task: clicks can't be made there, `docs/mac-ipad.md`.)
+- **A page of the project** is answered by the server from the files (`site_files.go`), nothing has to run. No files beginning with a dot, none that hold keys (`holdsKeys`), nothing outside the folder. `/assets/a.js` is looked for in the page's own folder and those above it, since builds are made for the root of a site.
+- **A connection of its own** for each site (the ordinary handshake): a big file doesn't hold up the chats. Pieces of 32 KB, at most 256 KB of a stream on the way (`tunnel.go`), so the relay's 4 MB a frame is never near, and a file may be of any size.
+- What a page keeps (its sign-in) is kept for each project apart.
+
+## Left out
+
+- Sites in Docker containers: the port's listener is Docker's, not the project's, so it's refused.
+- Downloads from a page: said on the screen. Addresses with `127.0.0.1` inside a page: iOS doesn't give them to the proxy, they go to the phone itself and fail. A link in the chat with them opens, as `localhost`.
+- Any page of a project can read the project's other files that aren't secret: they're one site.
+- The general chat (over all projects) has no sites; topics do. No width of a desktop to choose on the phone.
+- Straight over the home network, past the relay (the user, Dec 31: later, as the free way): a task of its own. Nothing here depends on the relay, so it will come by itself.
+
+## Pictures in reports
+
+The app has long shown `![…](path)` in a report, and nobody had told the agents. `sitePrompt` (`site_prompt.go`) tells both: the link, and one picture after a visible change, if it's easily taken. A report that lacks the link to a site its session has noted is sent back once (`unlinkedSite`). How four cheap models did: `docs/parity.md` 50.
+
+## The code
+
+Server: `site.go` (whose port, starting, ending), `site_cmd.go` (`hegemon site`), `site_files.go`, `tunnel.go`; the ports' owners are in `platform_*.go`. App: `Model/SiteLink.swift` (which links these are, also those written as plain text or `code`), `Net/SitePipe.swift` (the proxy and the streams),
+`Model/Site.swift`, `Views/SitePage.swift`. In the background iOS takes the proxy's socket away: on return it's opened anew and the page stays as it was. Protocol: `docs/protocol.md`, Sites.
+
+## Trying it
+
+`tools/site.sh <dir> <port> <simulator>` in the background: a project with Vite, a built page, somebody else's port 18499, a command that fails, a relay and a server; `KBPS=400` makes the wire slow. Then the UI test `SiteLook` (`TOWER_SHOTS`, `TOWER_WEB=<dir>/projects/shop/web`; `SLOW=1`); `touch <dir>/stop` ends it.
+**The simulator shares the Mac's localhost**, so a page that opens there doesn't prove that it went by the proxy: what does is "foreign: refused" on the page, whose port is open on the Mac.
+Server: `TestSite*`, `TestTunnel*`, `TestTrySite`.

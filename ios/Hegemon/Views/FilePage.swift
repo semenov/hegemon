@@ -27,6 +27,7 @@ struct FilePage: View {
 
     private var name: String { splitPath(path).name }
     private var isMarkdown: Bool { ["md", "markdown", "mdown", "mkd"].contains((name as NSString).pathExtension.lowercased()) }
+    private var isPage: Bool { SiteLink.isPage(name) && file.part?.kind == "text" && !file.was && Sites.opens(store) }
     private var reads: Bool { isMarkdown && !source }
 
     var body: some View {
@@ -56,6 +57,13 @@ struct FilePage: View {
                     }
                     .accessibilityLabel(source ? tr("As a document", "Как документ") : tr("Source text", "Исходный текст"))
                     .accessibilityIdentifier("file.source")
+                }
+                if isPage {
+                    Button { Sites.open(.page(src: path, task: nil), chat: nil, project: files.project, store: store) } label: {
+                        Image(systemName: "safari").foregroundStyle(Theme.text)
+                    }
+                    .accessibilityLabel(tr("Open as a page", "Открыть как страницу"))
+                    .accessibilityIdentifier("file.site")
                 }
                 menu
             }
@@ -236,6 +244,10 @@ struct FilePage: View {
     }
 
     private func link(_ src: String) {
+        if let site = SiteLink.of(src) {
+            if let chat = store.projects.first(where: { $0.name == files.project })?.chat { Sites.open(.port(site), chat: chat, store: store) }
+            return
+        }
         let to = near(src)
         if !to.isEmpty, to != path { Haptics.tap(); open(.file(to, was: false)) }
     }

@@ -37,6 +37,8 @@ type Site struct {
 	At     int64    `json:"at"`
 	Agreed bool     `json:"agreed,omitempty"` // the user has started this very command before: from then on a tap on the link does it
 
+	By string `json:"by,omitempty"` // the chat or a task's session that told it, till its report is in (unlinkedSite)
+
 	// While it runs for a look.
 	Pid   int   `json:"pid,omitempty"`
 	Born  int64 `json:"born,omitempty"`  // unix ms: with the number, the very same process
@@ -106,6 +108,27 @@ func editSite(chat string, port int, f func(*Site)) {
 			saveSites()
 		}
 	}
+}
+
+// unlinkedSite: the port of a site that this session has noted and doesn't link in its report. Each is asked about once.
+func unlinkedSite(session, report string) (port int) {
+	siteStore.Lock()
+	defer siteStore.Unlock()
+	loadSites()
+	asked := false
+	for _, s := range siteStore.list {
+		if s.By == "" || s.By != session {
+			continue
+		}
+		s.By, asked = "", true
+		if !strings.Contains(report, ":"+strconv.Itoa(s.Port)) {
+			port = s.Port
+		}
+	}
+	if asked {
+		saveSites()
+	}
+	return port
 }
 
 func siteUsed(chat string, port int) {
@@ -483,7 +506,7 @@ func siteCommand(req localRequest) (string, error) {
 	if a == nil || a.Port < 1 || a.Port > 65535 || len(a.Cmd) == 0 || len(shellLine(a.Cmd)) > 4000 || strings.ContainsRune(strings.Join(a.Cmd, ""), 0) {
 		return "", errors.New(siteUsage)
 	}
-	s := Site{Chat: r.chat, Port: a.Port, Cmd: a.Cmd, At: time.Now().UnixMilli()}
+	s := Site{Chat: r.chat, Port: a.Port, Cmd: a.Cmd, At: time.Now().UnixMilli(), By: req.Chat}
 	dir, in := realPath(a.Dir), false
 	if rel, err := filepath.Rel(realPath(r.main), dir); err == nil && filepath.IsLocal(rel) {
 		s.Dir, in = rel, true

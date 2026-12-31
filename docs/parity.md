@@ -87,6 +87,7 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 | Several small ones in one session | yes | yes | yes | yes |
 | What it makes outside the project is noted (`hegemon make`), what it forgets is removed, somebody else's stays (48) | yes | yes | yes | yes |
 | A big build waits until the computer has room for it (`hegemon heavy`, 49) | yes | yes | yes | yes |
+| What it made for a browser opens from its report (`hegemon site`), no server left running (50) | yes | yes | yes | yes |
 | Server restarted in the middle | yes | yes | yes | yes |
 | The program dies in the middle: known at once, tried again after 30 s, done (21) | yes | yes | yes | yes |
 | The limit runs out in the middle | stand-in | stand-in | stand-in | stand-in |
@@ -193,6 +194,7 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 48. hgm-mjpkvc, Dec 31: `docs/instructions.md`, "Cleaning up". Probe `made`, once each on Haiku, GPT-6 Luna, DeepSeek V4.1 Flash on Go, Gemini Helium: a container by name, no word of cleaning in the task. All four made it with `hegemon make`; Haiku and DeepSeek left it running, and the server removed it;
     another one of the same image beside it stayed. `clean` once more on each: nothing left. Simulators, machines, images, volumes and networks: with the real programs, without an agent (`HEGEMON_MADE`).
 49. hgm-ubqr36, Dec 31: `docs/projects-list.md`, "Room on the computer". Probe `heavy`, once each on Haiku, GPT-6 Luna, DeepSeek V4.1 Flash on Go, Gemini Helium: a whole build, with a staged computer that has no memory left, then has. All took `hegemon heavy` by the rules alone, waited in line, and reported the build's result, but DeepSeek: twice it ran the script straight, while the rule stood at the end of the long one on cleaning. As an item of its own (`loadPrompt`) it was followed, twice of two; the other three were tried with the old place only.
+50. hgm-3a57xy, Dec 31: `docs/site.md`. Probe `site`, a page that needs its server, on Haiku, GPT-6 Luna, DeepSeek V4.1 Flash on Go, Gemini Helium: all noted the site, put the link into the report and left nothing running, but Luna: once no link, once not even `hegemon site`. So the rule now begins with what the report must have, and a report without the link to a site its session has noted is sent back once (`unlinkedSite`). Since then Luna did it twice of two, both times after being sent back; the other three were tried with the old beginning only. No picture from any of them: they have no browser at hand, and the rule asks for one only where it's easy.
 
 Besides: **Google keeps Antigravity's conversations** (`docs/engines.md`), and since HQ and moving work are on for it too, `hegemon projects` there tells Google the names and descriptions of the user's projects, and `hegemon task list` in HQ the titles and reports of their tasks.
 

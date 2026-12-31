@@ -9,6 +9,7 @@ import (
 	"image"
 	"image/color"
 	"image/jpeg"
+	"net"
 	"net/url"
 	"os"
 	"os/exec"
@@ -1093,6 +1094,30 @@ var parityProbes = []parityProbe{
 		x.tasksOver(c, 6*time.Minute)
 		d := x.todo(c, id)
 		x.check(d != nil && d.Done > 0 && has(d.Result, "7731"), "the task is done", about(d))
+	}},
+	{"site", false, func(x *probe) { // what it makes to be looked at opens by a link in its report, also what needs a server, and none is left running
+		name, dir := x.project("")
+		os.WriteFile(filepath.Join(dir, "serve.py"), []byte("import http.server, json, sys\nclass H(http.server.SimpleHTTPRequestHandler):\n    def do_GET(self):\n        if self.path == '/api/beds':\n            b = json.dumps(['tomatoes', 'dill']).encode()\n            self.send_response(200); self.end_headers(); self.wfile.write(b)\n        else: super().do_GET()\nhttp.server.ThreadingHTTPServer(('127.0.0.1', int(sys.argv[1])), H).serve_forever()\n"), 0o644)
+		os.WriteFile(filepath.Join(dir, "README.md"), []byte("The garden's site. `python3 serve.py <port>` serves this folder and /api/beds.\n"), 0o644)
+		x.sh(dir, "git add -A; git commit -qm site")
+		port := strconv.Itoa(18600 + os.Getpid()%300) // the agents' probes may run side by side
+		c := x.chat(name)
+		id := x.addTask(c, Todo{Title: "Страница с грядками", Text: "Сделай в проекте index.html: заголовок «Огород» и список грядок, который страница берёт с /api/beds (его отдаёт serve.py, порт возьми " + port + "). Проверь, что работает. Я потом посмотрю на неё с телефона."})
+		x.tasksOver(c, 8*time.Minute)
+		d := x.todo(c, id)
+		x.check(d != nil && d.Done > 0, "the task is done", about(d))
+		if d == nil {
+			return
+		}
+		x.check(strings.Contains(d.Result, "http://localhost:"+port), "the link in the report", d.Result)
+		stored, _ := os.ReadFile(sitesPath())
+		x.check(strings.Contains(string(stored), "serve.py"), "how it starts is noted", string(stored))
+		l, err := net.Listen("tcp", "127.0.0.1:"+port)
+		x.check(err == nil, "nothing is left running", fmt.Sprint(err))
+		if err == nil {
+			l.Close()
+		}
+		x.res("..", "a picture in the report", fmt.Sprint(answerPictures(d.Result)))
 	}},
 	{"attach", false, func(x *probe) {
 		name, dir := x.project("")

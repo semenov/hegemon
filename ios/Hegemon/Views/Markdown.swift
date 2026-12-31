@@ -435,6 +435,12 @@ enum Prose {
             attrs[.font] = f
             out.append(NSAttributedString(string: str, attributes: attrs))
         }
+        for (r, url) in SiteLink.ranges(in: out.string) { // a local address, as agents write it
+            var span = NSRange()
+            if out.attribute(.link, at: r.location, effectiveRange: nil) != nil { continue }
+            if out.attribute(.inlineCode, at: r.location, longestEffectiveRange: &span, in: NSRange(location: 0, length: out.length)) != nil, span != r { continue } // a command
+            out.addAttributes([.link: url, .foregroundColor: link, .underlineStyle: NSUnderlineStyle.single.rawValue], range: r)
+        }
         TaskKey.link(out, size: codeSize.map { $0 + 1 } ?? font.pointSize / Fonts.scale)
         ProjectLink.link(out, size: font.pointSize / Fonts.scale)
         return out
@@ -806,7 +812,7 @@ final class LinkHandler: NSObject, UITextViewDelegate, UITextDragDelegate {
 
     static func isMacFile(_ url: URL) -> Bool {
         guard let scheme = url.scheme?.lowercased() else { return true }
-        return scheme == "file"
+        return scheme == "file" || SiteLink.of(url.absoluteString) != nil // a site on the computer opens from there too
     }
 }
 
