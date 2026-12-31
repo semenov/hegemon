@@ -29,6 +29,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
@@ -45,6 +46,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -101,7 +103,10 @@ val Author.glyph get() = when (kind) {
 }
 
 /** The message's words to select in, across its paragraphs: in the feed each is a text of its own, and a long press is for the menu. */
-@Composable fun SelectSheet(text: String, close: () -> Unit) = Sheet(close, true) { SelectionContainer { SelectText(text) } }
+@Composable fun SelectSheet(text: String, close: () -> Unit) = Sheet(close, true) {
+    val reply = LocalReply.current
+    CompositionLocalProvider(LocalReply provides reply?.let { r -> { q -> close(); r(q) } }) { Selectable { SelectText(text) } }
+}
 
 @Composable private fun SelectText(text: String) = Column {
     val blocks = Markdown.parse(text)
@@ -112,7 +117,7 @@ val Author.glyph get() = when (kind) {
             is Block.Heading -> Text(styled(Inline.plain(b.words.source), 19f, "", null), top, style = ui(19, FontWeight.SemiBold).airy())
             is Block.Entry -> Text(styled(listOf(Run(b.marker + " ")) + Inline.plain(b.words.source), 17f, "", null), top.padding(start = (b.indent * 22).dp), style = prose)
             is Block.Quote -> b.inner.forEachIndexed { i, q -> One(q, b.inner.getOrNull(i - 1) ?: prev) }
-            is Block.Code -> Text(b.code, top, style = code(13, color = Theme.codeText).airy(1.5f))
+            is Block.Code -> Text(buildAnnotatedString { pushStringAnnotation(BLOCK, ""); append(b.code) }, top, style = code(13, color = Theme.codeText).airy(1.5f))
             is Block.Table -> Text(b.rows.joinToString("\n") { r -> r.joinToString("  ·  ") { c -> c.runs.joinToString("") { it.text } } }, top, style = ui(15).airy())
             is Block.Picture -> Text(b.alt.ifEmpty { b.src }, top, style = ui(15, color = Theme.muted))
             Block.Rule -> {}

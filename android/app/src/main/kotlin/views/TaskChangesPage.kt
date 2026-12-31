@@ -48,6 +48,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -115,11 +116,16 @@ val Todo.branchWord get() = if (status == Stage.Done || status == Stage.Cancelle
     @Composable fun Step(glyph: Glyph, name: String, to: Int) = Box(Modifier.size(48.dp).clip(CircleShape).clickable(to in all.indices, role = Role.Button) { at = to }.semantics { contentDescription = name }, Alignment.Center) { Sign(glyph, 18, if (to in all.indices) Theme.text else Theme.faint) }
     Frame(splitPath(here?.second?.path.orEmpty()).second, back, { if (all.size > 1) { Step(Glyph.Up, tr("The file before", "Предыдущий файл"), at - 1); Step(Glyph.Down, tr("The next file", "Следующий файл"), at + 1) } }) {
         if (here == null) Box(Modifier.weight(1f), Alignment.Center) { c.problem?.let { Text(it, Modifier.padding(32.dp), style = quiet(15)) } ?: Waiting() }
-        else key(at) { ChangeView(remember(here) { OpenedChange(c, here.first, here.second) }, tr("${at + 1} of ${all.size}", "${at + 1} из ${all.size}"), store) }
+        else Box(Modifier.weight(1f).fillMaxWidth()) {
+            val t = watched(store, r.chat).model.task(r.id) ?: store.fetched.task(r.chat, r.id).found; val about = store.fetched.remark(r.chat, r.id)
+            @Composable fun Body(room: Dp, write: ((Quote) -> Unit)?) = Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) { key(at) { ChangeView(remember(here) { OpenedChange(c, here.first, here.second) }, tr("${at + 1} of ${all.size}", "${at + 1} из ${all.size}"), store, room, write) } }
+            if (t == null || t.status == Stage.Cancelled) Body(0.dp, null)
+            else WritesAbout(about.field, tr("Write a comment", "Написать комментарий"), about.sent, tr("The task has it", "Передано в задачу"), about::say, about.sending) { Body(it, about.field::quote) }
+        }
     }
 }
 
-@Composable private fun ColumnScope.ChangeView(o: OpenedChange, place: String, store: Store) {
+@Composable private fun ColumnScope.ChangeView(o: OpenedChange, place: String, store: Store, room: Dp, write: ((Quote) -> Unit)?) {
     val f = o.file; val c = o.change; val context = LocalContext.current
     LaunchedEffect(o) { o.load() }
     val later = tr("Later, after other work on this file", "Позже, после чужих изменений в этом файле")
@@ -136,7 +142,7 @@ val Todo.branchWord get() = if (status == Stage.Done || status == Stage.Cancelle
         null -> o.problem?.let { Note(it) } ?: Waiting()
         "text" -> if (o.text.isEmpty()) Note(runs ?: tr("The file is empty", "Файл пустой")) else sheet?.let { s -> Column(Modifier.widthIn(max = 1100.dp)) {
             if (runs != null) Text(runs, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = quiet(13.5))
-            CodeView(s, more = if (o.next == null) null else ({ store.quietly { o.loadNext() } }))
+            CodeView(s, more = if (o.next == null) null else ({ store.quietly { o.loadNext() } }), room = room, write = write?.let { w -> { a, b -> s.quote(listOfNotNull(o.part.repo, f.path).joinToString("/"), a, b)?.let(w) } })
         } } ?: Waiting()
         "picture" -> Sides(o, notText)
         "secret" -> Alone(Glyph.Key, tr("There may be keys or passwords in this file", "В этом файле могут быть ключи или пароли"), tr("Show it", "Показать")) { store.quietly { o.unlock() } }

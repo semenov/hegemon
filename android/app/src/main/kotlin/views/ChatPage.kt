@@ -78,7 +78,7 @@ val LocalOpenChat = staticCompositionLocalOf<OpenChat?> { null }
         val why = chat.refused; val trouble = (store.connection as? Connection.Offline)?.trouble
         if (!chat.model.loaded && chat.model.boxes.isEmpty() && (why != null || trouble != null)) Box(Modifier.fillMaxSize().padding(room).verticalScroll(rememberScrollState()).padding(16.dp), Alignment.Center) {
             if (why != null) Text(why, style = quiet(16)) else trouble?.let { Note(it.title(store.computer.name), it.advice) }
-        } else CompositionLocalProvider(LocalTaps provides taps, LocalPictures provides chat, LocalOpenChat provides chat) { ChatLines(chat.model, room = room, at = r.at) }
+        } else CompositionLocalProvider(LocalTaps provides taps, LocalPictures provides chat, LocalOpenChat provides chat, LocalReply provides chat.field::quote) { ChatLines(chat.model, room = room, at = r.at) }
     }
     if (choosing) ModelPanel(store, chat.pick, true, { SwitchAsk.of(chat.model, it, store.models, store.list?.switched ?: Switched()) }, { choosing = false }, chat::setModel)
 }
@@ -116,8 +116,10 @@ val LocalOpenChat = staticCompositionLocalOf<OpenChat?> { null }
         }
     } } }, { if (task != null && task.status != Stage.Cancelled) Below(Glyph.Bubble, tr("Write to ${task.agent}", "Написать ${task.agent}")) { go(Route.Task(r.chat, r.task, task.key)) } }) { room ->
         val why = chat.refused
+        // Its field is on the task's page, which opens
+        val reply: ((Quote) -> Unit)? = if (task == null || task.status == Stage.Cancelled) null else ({ q -> store.fetched.task(r.chat, r.task).field.quote(q); go(Route.Task(r.chat, r.task, task.key)) })
         if (!chat.model.loaded && why != null) Box(Modifier.fillMaxSize().padding(room).padding(16.dp), Alignment.Center) { Text(why, style = quiet(16)) }
-        else CompositionLocalProvider(LocalTaps provides taps, LocalPictures provides chat) { ChatLines(chat.model, room = room) }
+        else CompositionLocalProvider(LocalTaps provides taps, LocalPictures provides chat, LocalReply provides reply) { ChatLines(chat.model, room = room) }
     }
 }
 

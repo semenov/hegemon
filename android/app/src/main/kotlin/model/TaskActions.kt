@@ -3,6 +3,7 @@ package ai.semenov.hegemon
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import java.io.IOException
@@ -159,6 +160,11 @@ class Fetched(private val store: Store, private val field: (box: String) -> Fiel
 
     private val tasks = HashMap<String, OpenTask>()
     fun task(chat: String, id: String) = tasks.getOrPut(id) { OpenTask(store, chat, id, field("task:$id")) }
+    private val fields = HashMap<String, Field>()
+    /** A field that belongs to a page and not to a chat: what's written about files there. */
+    fun box(id: String) = fields.getOrPut(id) { field(id) }
+    private val remarks = HashMap<String, TaskRemark>()
+    fun remark(chat: String, id: String) = remarks.getOrPut(id) { TaskRemark(store, chat, id, field("change:$id")) }
     private val entries = HashMap<String, OpenEntry>()
     fun entry(id: String) = entries.getOrPut(id) { OpenEntry(store, id, field("entry:$id")) }
 }
@@ -170,7 +176,7 @@ open class Saying(protected val store: Store, val field: Field) {
     protected fun send(hears: Engine, path: String, body: JsonObjectBuilder.() -> Unit, after: suspend () -> Unit) { if (!field.nothing) store.agreed(hears) { go(path, body, after) } }
     private fun go(path: String, body: JsonObjectBuilder.() -> Unit, after: suspend () -> Unit) {
         if (sending || field.nothing) return
-        val words = field.text.trim(); val with = field.enclosed.toList(); val secrets = field.secrets.toList()
+        val words = field.message; val with = field.enclosed.toList(); val secrets = field.secrets.toList()
         sending = true
         val number = field.number()
         store.act {
@@ -214,6 +220,12 @@ class OpenTask(store: Store, val chat: String, val id: String, field: Field) : S
     override suspend fun file(item: String, src: String): ByteArray = try {
         (store.call("GET", "/api/tasks/${encoded(id)}/picture?src=${encoded(src)}", timeout = 40_000) as? JsonObject)?.bytes("data") ?: throw PictureTrouble(tr("Not available here", "Здесь недоступно"))
     } catch (e: PictureTrouble) { throw e } catch (e: IOException) { throw PictureTrouble(e.shown) }
+}
+
+/** What's written about the lines a task changed; it goes to its own agent, as from the task's page. The field is the page's, not the file's: lines of several can go together. */
+class TaskRemark(store: Store, val chat: String, val id: String, field: Field) : Saying(store, field) {
+    var sent by mutableIntStateOf(0); private set
+    fun say() { val own = store.fetched.task(chat, id); send(store.doer(chat, id, own.found), "/api/chats/$chat/saytodo", { put("id", id) }) { sent++; own.said = true; own.load() } }
 }
 
 /** An entry of the inbox whose page is open. */

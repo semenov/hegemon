@@ -11,6 +11,7 @@ enum class DiffKind { Same, Added, Removed, Gap, Note }
     val text: AnnotatedString, /** None for a piece that isn't the line's beginning, and for what isn't a line of the file. */ val number: Int?,
     /** By how many letters it's indented: what doesn't fit goes on two further. */
     val indent: Int, val state: FileState? = null, /** Lines were taken out before it, after it. */ val cutAbove: Boolean = false, val cutBelow: Boolean = false, val diff: DiffKind? = null,
+    /** The line as it is in the file, where that's something else: with its tabs. */ val raw: String? = null,
 )
 
 /** A file's text ready to be drawn (CodePage.swift), made off the main thread: one of thousands of lines takes a moment. */
@@ -58,7 +59,7 @@ enum class DiffKind { Same, Added, Removed, Gap, Note }
 
         /** Tabs are four letters wide here, and a line of thousands of letters (minified code) is cut into pieces: each is laid out only when it's seen. */
         private fun lay(out: ArrayList<CodeLine>, raw: String, number: Int?, colors: List<AnnotatedString.Range<androidx.compose.ui.text.SpanStyle>>, state: FileState?, above: Boolean, below: Boolean, diff: DiffKind?) {
-            var row = raw.removeSuffix("\r"); var spans = colors
+            var row = raw.removeSuffix("\r"); var spans = colors; val own = row.takeIf { '\t' in it }
             if ('\t' in row) {
                 val at = IntArray(row.length + 1); val b = StringBuilder()
                 row.forEachIndexed { i, c -> at[i] = b.length; if (c == '\t') repeat(4 - b.length % 4) { b.append(' ') } else b.append(c) }
@@ -72,7 +73,7 @@ enum class DiffKind { Same, Added, Removed, Gap, Note }
                 val last = b == row.length
                 val here = if (a == 0 && last) spans.filter { it.start < it.end && it.end <= b } else spans.filter { it.start < b && it.end > a }.map { AnnotatedString.Range(it.item, maxOf(it.start, a) - a, minOf(it.end, b) - a) }
                 // Its own end of line: a selection over several of them is copied as it stands in the file
-                out += CodeLine(AnnotatedString(row.substring(a, b) + if (last) "\n" else "", here), if (a == 0) number else null, indent, state, above && a == 0, below && last, diff)
+                out += CodeLine(AnnotatedString(row.substring(a, b) + if (last) "\n" else "", here), if (a == 0) number else null, indent, state, above && a == 0, below && last, diff, own.takeIf { a == 0 })
                 a = b
             } while (a < row.length)
         }

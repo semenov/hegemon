@@ -104,7 +104,7 @@ private val bubble = Modifier.clip(RoundedCornerShape(20.dp)).background(Theme.u
         if (text.isNotEmpty()) Box(bubble.hold(LocalHold.current).padding(horizontal = 14.dp, vertical = 10.dp)) {
             val known = if (from == null) text else ServerText.message(text)
             if (from != null && known == text) Blocks(text) // an agent's, from another chat or task
-            else Rich(remember(known) { Words.plain(known) }, ui(16.5, color = Theme.text).airy())
+            else SaidWords(known)
         }
         when (item.state) {
             "sending" -> Text(tr("Sending…", "Отправляется…"), style = small)

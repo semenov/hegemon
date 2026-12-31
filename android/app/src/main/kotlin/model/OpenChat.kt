@@ -28,6 +28,10 @@ class Field(private val world: World, val store: Store, private val box: String)
     val dictation = Dictation(world, store, this)
     private val computer = store.computer.id
     val text get() = state.text.toString()
+    /** What the words answer, over them. */
+    val quotes = mutableStateListOf<Quote>()
+    /** A quote has come: the field wants the keyboard. */
+    var wanted by mutableStateOf(false)
     val enclosed = mutableStateListOf<Enclosure>()
     val secrets = mutableStateListOf<String>()
     /** The model picked for a chat that isn't there yet. */
@@ -43,13 +47,19 @@ class Field(private val world: World, val store: Store, private val box: String)
 
     /** So many pictures more. */
     val room get() = Enclosure.PICTURES - enclosed.count { it.picture }
+    /** Nothing to send: a quote alone says nothing. */
     val nothing get() = state.text.isBlank() && enclosed.isEmpty() && secrets.isEmpty()
+    val empty get() = nothing && quotes.isEmpty() && coming == 0
+    /** What goes: the words after what they answer. */
+    val message get() = Quote.join(quotes, text.trim())
 
     init { world.scope.launch {
         val d = world.drafts.of(computer, box); val typed = text
         kept = d; read = true
         // What was typed in the instant before the last draft was read comes after it
-        if (d.text.isNotEmpty()) state.setTextAndPlaceCursorAtEnd(if (typed.isEmpty()) d.text else d.text + "\n\n" + typed)
+        val (over, words) = Quote.split(d.text)
+        if (words.isNotEmpty()) state.setTextAndPlaceCursorAtEnd(if (typed.isEmpty()) words else words + "\n\n" + typed)
+        quotes.addAll(0, over.filter { it !in quotes })
         enclosed.addAll(0, d.enclosed)
         if (pick == null) pick = d.pick
         typed()
@@ -63,7 +73,7 @@ class Field(private val world: World, val store: Store, private val box: String)
         if (!same || pick != kept.pick) keep(Draft(now, kept.tried.takeIf { same }, enclosed.toList(), pick))
     }
     /** With what's being dictated: Android may end the app before it's all there. */
-    private val whole get() = dictation.let { if (it.active && it.heard.isNotEmpty()) it.splice.text(it.splice.fit(it.heard)).first else text }
+    private val whole get() = Quote.join(quotes, dictation.let { if (it.active && it.heard.isNotEmpty()) it.splice.text(it.splice.fit(it.heard)).first else text })
 
     /** What was dictated goes in, and the cursor after it. Nothing heard changes nothing: what was selected stays. */
     fun said(words: String, at: Splice) {
@@ -80,14 +90,16 @@ class Field(private val world: World, val store: Store, private val box: String)
     fun addSecret(s: String) { secrets += s; forgetNumber() }
     fun removeSecret(n: Int) { if (n in secrets.indices) secrets.removeAt(n); forgetNumber() }
     private fun forgetNumber() { if (read && kept.tried != null) keep(kept.copy(tried = null)) }
+    fun quote(q: Quote) { if (q !in quotes) quotes += q; wanted = true; typed() }
+    fun unquote(q: Quote) { quotes -= q; typed() }
     fun choose(p: ModelPick) { pick = p; typed() }
 
     class Taken(val text: String, val enclosed: List<Enclosure>, val secrets: List<String>)
     /** Empties the field and gives what was in it, null if it was nothing. The disk keeps it until `sent`. */
     fun take(): Taken? {
         if (nothing) return null
-        val t = Taken(text.trim(), enclosed.toList(), secrets.toList())
-        leaving = true; state.clearText(); enclosed.clear(); secrets.clear()
+        val t = Taken(message, enclosed.toList(), secrets.toList())
+        leaving = true; state.clearText(); quotes.clear(); enclosed.clear(); secrets.clear()
         return t
     }
     /** Puts words into it that the person goes on from: a task's number. */
@@ -98,7 +110,9 @@ class Field(private val world: World, val store: Store, private val box: String)
     fun done() { val t = take(); sent(); if (t != null) world.dropEnclosed(t.enclosed) }
     /** Comes back, before what's typed here. */
     fun putBack(t: Taken) {
-        state.setTextAndPlaceCursorAtEnd(listOf(t.text, text).filter { it.isNotBlank() }.joinToString("\n\n"))
+        val (over, words) = Quote.split(t.text)
+        state.setTextAndPlaceCursorAtEnd(listOf(words, text).filter { it.isNotBlank() }.joinToString("\n\n"))
+        quotes.addAll(0, over.filter { it !in quotes })
         enclosed.addAll(0, t.enclosed); secrets.addAll(0, t.secrets); typed()
     }
 
@@ -346,7 +360,7 @@ class Beginning(val what: Route, private val store: Store, private val world: Wo
     }
     private fun go() {
         if (sending || field.nothing) return
-        val text = field.text.trim(); val with = field.enclosed.toList(); val secrets = field.secrets.toList(); val pick = field.pick
+        val text = field.message; val with = field.enclosed.toList(); val secrets = field.secrets.toList(); val pick = field.pick
         sending = true; error = null
         val number = field.number()
         store.act {

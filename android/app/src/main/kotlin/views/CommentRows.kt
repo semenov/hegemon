@@ -168,7 +168,7 @@ private val side = 28.dp
         }?.let { (words, color) -> Text(words, style = ui(13, FontWeight.Medium, color)) }
         val words = c.words; val own = c.by.kind == "user" && !c.passed
         if (c.kind == "edit") WasNow(c.was, words)
-        else if (words.isNotEmpty()) SelectionContainer { Folded(remember(words) { if (own) words else Markdown.plain(words) }, ui(16).airy(), c.by.kind != "user" && words.length > 1500) { if (own) Rich(remember(words) { Words.plain(words) }, ui(16.5).airy()) else Blocks(words) } }
+        else if (words.isNotEmpty()) Selectable { Folded(remember(words) { if (own) words else Markdown.plain(words) }, ui(16).airy(), c.by.kind != "user" && words.length > 1500) { if (own) Rich(remember(words) { Words.plain(words) }, ui(16.5).airy()) else Blocks(words) } }
         c.with?.words?.let { Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { Sign(Glyph.Clip, 12, Theme.muted); Text(it, style = ui(13, color = Theme.muted)) } }
         when (c.state) {
             "sending", "queued" -> Text(tr("On its way", "Отправляется"), style = small)

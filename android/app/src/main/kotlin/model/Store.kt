@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import java.io.File
 import java.io.IOException
+import java.util.UUID
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -486,6 +487,16 @@ class Store(val computer: Paired, private val world: World) {
 
     private val chats = HashMap<String, OpenChat>()
     private val beginnings = HashMap<Route, Beginning>()
+    /** As any message of that chat, from another page: one that doesn't go through waits in the chat, with "Send again". `after`: it's on its way. */
+    fun sayIn(chat: String, field: Field, after: () -> Unit) {
+        if (!field.nothing) agreed(opened(chat)?.hears ?: hears(chat)) { field.take()?.let { t ->
+            val m = Unsent(UUID.randomUUID().toString(), computer.id, chat, t.text, System.currentTimeMillis(), enclosed = t.enclosed, secrets = t.secrets.size)
+            opened(chat)?.model?.add(m.item)
+            world.outbox.send(m, this, t.secrets) { field.sent() }
+            after()
+        } }
+    }
+
     /** The one there is, or a new one, which gets something once its page is there (`enter`). */
     fun chat(id: String) = chats.getOrPut(id) { OpenChat(id, this, world) }
     fun opened(id: String) = chats[id]

@@ -37,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -85,6 +86,7 @@ class ModelFace(val name: String, val level: String?, val coming: Boolean = fals
     DisposableEffect(field) { onDispose { field.typed() } }
     var begun by rememberSaveable { mutableStateOf(!focused) }
     LaunchedEffect(Unit) { if (!begun) { begun = true; me.requestFocus() } }
+    LaunchedEffect(field, field.wanted) { if (field.wanted) { field.wanted = false; withFrameNanos {}; me.requestFocus() } }
     var attaching by rememberSaveable { mutableStateOf(false) }; var writing by remember { mutableStateOf(false) }
     val said = field.dictation; var refocus by rememberSaveable { mutableStateOf(false) }
     val speak = rememberSpeaker(field) { val at = field.state.selection.takeIf { writing }; refocus = writing; focus.clearFocus(); said.start(at?.min, at?.max) }
@@ -97,6 +99,7 @@ class ModelFace(val name: String, val level: String?, val coming: Boolean = fals
         val high = with(LocalDensity.current) { (LocalWindowInfo.current.containerSize.height * 0.3f).toDp() }
         val with = field.enclosed.isNotEmpty() || field.secrets.isNotEmpty() || field.coming > 0
         if (said.active) Column(readable.fillMaxWidth().clip(shape).background(Theme.surface).border(1.dp, Theme.glow, shape)) {
+            if (field.quotes.isNotEmpty()) QuotesOver(field, true)
             if (with) Attached(field, true)
             Dictating(said, high, Modifier.fillMaxWidth()) { refocus = false; said.finish { if (field.coming == 0) send() } }
         } else BoxWithConstraints(readable.fillMaxWidth().clip(shape).background(Theme.surface).border(1.dp, Theme.line, shape).padding(4.dp)) {
@@ -105,7 +108,7 @@ class ModelFace(val name: String, val level: String?, val coming: Boolean = fals
             val fit = fitting(field, words, model, buttons, with(LocalDensity.current) { maxWidth.toPx() })
             // The same children in both, so that the field keeps its keyboard; only their places change
             Layout({
-                if (with) Box(Modifier.layoutId("with")) { Attached(field, sending) }
+                if (with || field.quotes.isNotEmpty()) Column(Modifier.layoutId("with")) { if (field.quotes.isNotEmpty()) QuotesOver(field, sending); if (with) Attached(field, sending) }
                 BasicTextField(field.state, Modifier.layoutId("field").heightIn(min = 48.dp, max = maxOf(high, 96.dp)).focusRequester(me).onFocusChanged { writing = it.isFocused }
                     // A picture from the keyboard, the clipboard or dragged here
                     .contentReceiver { c ->

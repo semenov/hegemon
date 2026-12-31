@@ -38,6 +38,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -60,17 +61,18 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.core.graphics.createBitmap
+import java.io.File
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.io.IOException
 
 /**
  * One file of a project (FilePage.swift): code colored and numbered, Markdown as an answer looks or as it's written, a picture, a PDF; what can't be shown
@@ -109,12 +111,14 @@ import java.io.IOException
             (if (r.was) FileState.Deleted else state)?.let { StateWord(it) }
         }
         Between(0)
-        Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
+        // What's written here goes to the project's chat, as any message there
+        val chat = store.projects?.firstOrNull { it.name == r.project }?.chat; val box = store.fetched.box("files:${r.project}"); var sent by remember { mutableIntStateOf(0) }
+        @Composable fun Body(room: Dp) = Box(Modifier.fillMaxSize(), Alignment.Center) {
             when (part?.kind) {
                 null -> f.problem?.let { Note(it) } ?: Waiting()
                 "text" -> if (f.text.isEmpty() && f.next == null) Note(tr("The file is empty", "Файл пустой"))
                     else if (reads) Document(f, store, go)
-                    else sheet?.let { s -> Box(Modifier.widthIn(max = 1100.dp)) { CodeView(s, more = if (f.next == null) null else ({ store.quietly { f.loadNext() } })) } } ?: Waiting()
+                    else sheet?.let { s -> Box(Modifier.widthIn(max = 1100.dp)) { CodeView(s, more = if (f.next == null) null else ({ store.quietly { f.loadNext() } }), room = room, write = if (chat == null) null else ({ a, b -> s.quote(r.path, a, b)?.let(box::quote) })) } } ?: Waiting()
                 "picture" -> FilePicture("${r.project}/${r.path}@${part.rev}", f.picture)
                 "pdf" -> { val file by produceState<File?>(null, part.rev) { store.fetchFile(null, { f.file() }) { value = it } }; file?.let { PdfPages(it) } ?: Waiting() }
                 "secret" -> Alone(Glyph.Key, tr("There may be keys or passwords in this file", "В этом файле могут быть ключи или пароли"), tr("Show it", "Показать")) { f.unlock() }
@@ -124,6 +128,10 @@ import java.io.IOException
                 }
             }
             if (fresh) Box(Modifier.align(Alignment.BottomCenter)) { PageNote(Glyph.Again, tr("The file has changed: updated", "Файл изменился: показан новый")) }
+        }
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            if (chat == null) Body(0.dp)
+            else WritesAbout(box, tr("Message to the project's chat", "Сообщение в чат проекта"), sent, tr("It's in the project's chat", "Сообщение в чате проекта"), { store.sayIn(chat, box) { sent++ } }) { Body(it) }
         }
     }
     if (menu) Panel({ menu = false }) { leave ->

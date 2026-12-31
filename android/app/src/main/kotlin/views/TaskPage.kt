@@ -138,7 +138,7 @@ import kotlinx.coroutines.launch
 /** What was asked for: whole until the agent has written something, then its beginning. */
 @Composable private fun Assignment(t: Todo, all: List<Comment>, here: String) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     (all.firstOrNull { it.event?.kind == "added" } ?: t.ownComments.firstOrNull { it.event?.kind == "added" })?.let { AuthorLine(it.by, here, it.at.toLong(), tr("Set by:", "Поставил:")) }
-    if (t.text.isNotEmpty()) SelectionContainer { Folded(remember(t) { t.plainText }, ui(16.5).airy(), t.hasWords) { if (t.isMarkdown) Blocks(t.text) else Rich(remember(t.text) { Words.plain(t.text) }, ui(16.5).airy()) } }
+    if (t.text.isNotEmpty()) Selectable { Folded(remember(t) { t.plainText }, ui(16.5).airy(), t.hasWords) { if (t.isMarkdown) Blocks(t.text) else Rich(remember(t.text) { Words.plain(t.text) }, ui(16.5).airy()) } }
     t.attached.words?.let { Text(it, style = ui(13, color = Theme.muted)) }
 }
 
@@ -198,9 +198,9 @@ import kotlinx.coroutines.launch
 @Composable private fun Report(t: Todo, now: Comment?, id: String, store: Store, apart: Boolean, back: () -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
     val words = now?.words?.ifEmpty { null } ?: t.report
     val asks = if (t.status == Stage.NeedsYou && !t.failed) t.questionWords?.takeIf { it.isNotEmpty() && words.endsWith(it) } else null // else another one was asked since: ordinary words
-    if (asks == null) SelectionContainer { Blocks(words) } else {
+    if (asks == null) Selectable { Blocks(words) } else {
         val rest = words.removeSuffix(asks).trim()
-        if (rest.isNotEmpty()) SelectionContainer { Blocks(rest) }
+        if (rest.isNotEmpty()) Selectable { Blocks(rest) }
         Card(round = 18, edge = Theme.attention.copy(alpha = 0.45f)) { Column(Modifier.padding(14.dp), Arrangement.spacedBy(12.dp)) {
             Asked(asks)
             if (t.replies.isNotEmpty()) Replies(t.replies, !apart, settled(asks) { words -> back(); store.answerTask(id, t.id, words) })
