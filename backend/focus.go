@@ -110,6 +110,7 @@ type localRequest struct {
 
 	Run  *runAsk  `json:"run,omitempty"`  // task run (long.go)
 	Made *madeAsk `json:"made,omitempty"` // task made (made.go)
+	Site *siteAsk `json:"site,omitempty"` // site (site.go)
 
 	above        *fromPlanning // given in the chat over all the projects (planning_tasks.go)
 	sender       string        // task add by a program (send.go)
@@ -268,6 +269,9 @@ func handleLocal(r localRequest) (string, error) {
 	c := getChat(r.Chat)
 	if c == nil {
 		return "", errors.New("no such chat")
+	}
+	if r.Cmd == "site" { // chats, topics and tasks alike
+		return siteCommand(r)
 	}
 	if r.Cmd == "permit" {
 		return c.permitHook(r)

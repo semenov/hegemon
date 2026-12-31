@@ -705,7 +705,7 @@ func (n *namer) hegemon(args []string) *step {
 			return one(21, "Look how busy the computer is")
 		}
 	}
-	if i := slices.Index(args, "--"); i > 0 && i+1 < len(args) && slices.Contains([]string{"outside", "make", "heavy"}, args[0]) { // what it runs
+	if i := slices.Index(args, "--"); i > 0 && i+1 < len(args) && slices.Contains([]string{"outside", "make", "heavy", "site"}, args[0]) { // what it runs
 		return n.name(shellCommand{words: args[i+1:]})
 	}
 	if len(args) > 1 && args[0] == "secret" {

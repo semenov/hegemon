@@ -37,9 +37,9 @@ const (
 
 // What this server can do, one number for the app to compare (ios: Versions.swift): 3, a repeated request is recognised (repeat.go);
 // 4, folders are connected (places.go); 5, agents are installed and signed in to (agent_setup.go); 6, talks on tasks; 7, tasks are cancelled (cancel.go);
-// 8, topics (topics.go); 9, the speech model (dictation_phone.go); 10, projects around repositories (around.go); 11, a project's files (project_files.go); 12, new projects named here (naming.go); 13, what a task changed (task_changes.go).
+// 8, topics (topics.go); 9, the speech model (dictation_phone.go); 10, projects around repositories (around.go); 11, a project's files (project_files.go); 12, new projects named here (naming.go); 13, what a task changed (task_changes.go); 14, usage; 15, sites (site.go).
 // Raise it when the app is to say "Update the computer" to those with an older one.
-const apiVersion = 14
+const apiVersion = 15
 
 // The same number of the app's, said in its hello (0: from before Dec 25): below appWanted it doesn't show all there is here and says
 // "Update the app"; below oldestApp it can't work with this server and isn't let in.
@@ -197,6 +197,7 @@ type phoneChannel struct {
 	subMu    sync.Mutex
 	subs     map[string]*subscriber // by path
 	closed   bool
+	tuns     *tunnels   // what of a site goes through here (tunnel.go)
 	subbing  sync.Mutex // one SUB at a time: what the one before sent is on its way before this one's list or snapshot
 }
 
@@ -207,6 +208,9 @@ func (pc *phoneChannel) stopSubs() {
 	for k, s := range pc.subs {
 		s.stop()
 		delete(pc.subs, k)
+	}
+	if pc.tuns != nil {
+		pc.tuns.close()
 	}
 }
 
@@ -308,6 +312,9 @@ func (m *macMux) handle(ch uint32, kind byte, payload []byte) {
 		}
 		if err != nil {
 			m.closeChan(ch, "bad frame")
+			return
+		}
+		if m.tunnelMessage(ch, pc, plain) {
 			return
 		}
 		go m.serveRequest(ch, pc, plain)
@@ -511,6 +518,12 @@ func packMessage(plain []byte) []byte {
 		fw, _ := flate.NewWriter(&b, flate.BestSpeed)
 		fw.Write(plain)
 		fw.Close()
+		if b.Len() > len(plain)*9/10 { // what's packed already, in base64: Go's quick way leaves its spare quarter
+			b.Truncate(1)
+			fw, _ = flate.NewWriter(&b, flate.HuffmanOnly)
+			fw.Write(plain)
+			fw.Close()
+		}
 		if b.Len() < len(plain) {
 			return b.Bytes()
 		}

@@ -6,6 +6,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/binary"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"image"
@@ -492,6 +493,79 @@ func writersOf(path string) (pids []int, err error) {
 		}
 	}
 	return pids, err
+}
+
+// listenersOn is the user's programs that take connections on this port of the computer.
+func listenersOn(port int) (all []listener, err error) {
+	found := map[string]string{} // by socket
+	for _, l := range tcpTable() {
+		if l.port == port && l.state == "0A" {
+			found["socket:["+l.inode+"]"] = net.JoinHostPort(l.host, strconv.Itoa(port))
+		}
+	}
+	if len(found) == 0 {
+		return nil, nil
+	}
+	fds, err := filepath.Glob("/proc/[0-9]*/fd/*")
+	seen := map[string]bool{}
+	for _, f := range fds {
+		to, _ := os.Readlink(f)
+		addr, ok := found[to]
+		pid := strings.Split(f, "/")[2]
+		if !ok || seen[pid+addr] {
+			continue
+		}
+		seen[pid+addr] = true
+		n, _ := strconv.Atoi(pid)
+		all = append(all, listener{n, addr})
+	}
+	return all, err
+}
+
+// connectedTo: somebody is connected to a server on this port.
+func connectedTo(port int) bool {
+	return slices.ContainsFunc(tcpTable(), func(l tcpLine) bool { return l.port == port && l.state == "01" })
+}
+
+type tcpLine struct {
+	host, state, inode string
+	port               int
+}
+
+// tcpTable is /proc/net/tcp and tcp6: the addresses in hex, each four bytes backwards.
+func tcpTable() (out []tcpLine) {
+	for _, f := range []string{"/proc/net/tcp", "/proc/net/tcp6"} {
+		for _, l := range strings.Split(textOf(f), "\n") {
+			w := strings.Fields(l)
+			if len(w) < 10 {
+				continue
+			}
+			host, port, ok := strings.Cut(w[1], ":")
+			n, err := strconv.ParseInt(port, 16, 32)
+			raw, bad := hex.DecodeString(host)
+			if !ok || err != nil || bad != nil || len(raw)%4 != 0 {
+				continue
+			}
+			for i := 0; i < len(raw); i += 4 {
+				raw[i], raw[i+1], raw[i+2], raw[i+3] = raw[i+3], raw[i+2], raw[i+1], raw[i]
+			}
+			ip := net.IP(raw)
+			if ip.IsUnspecified() {
+				ip = net.IPv4(127, 0, 0, 1)
+				if len(raw) == 16 {
+					ip = net.IPv6loopback
+				}
+			}
+			out = append(out, tcpLine{ip.String(), w[3], w[9], int(n)})
+		}
+	}
+	return out
+}
+
+// folderOfProcess is where it works.
+func folderOfProcess(pid int) string {
+	dir, _ := os.Readlink(fmt.Sprintf("/proc/%d/cwd", pid))
+	return dir
 }
 
 func byXcode(string) bool { return false }

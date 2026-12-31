@@ -187,6 +187,61 @@ func writersOf(path string) (pids []int, err error) {
 	return pids, nil
 }
 
+// listenersOn is the user's programs that take connections on this port of the computer.
+func listenersOn(port int) (all []listener, err error) {
+	return tcpPrograms("-iTCP:"+strconv.Itoa(port), "-sTCP:LISTEN")
+}
+
+// connectedTo: somebody is connected to a server on this port.
+func connectedTo(port int) bool {
+	all, err := tcpPrograms("-iTCP:"+strconv.Itoa(port), "-sTCP:ESTABLISHED")
+	return err != nil || len(all) > 0
+}
+
+func tcpPrograms(what ...string) (all []listener, err error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "/usr/sbin/lsof", append([]string{"-nP", "-a", "-w", "-Fptn"}, what...)...).Output()
+	if ctx.Err() != nil {
+		return nil, fmt.Errorf("lsof: %v", ctx.Err())
+	}
+	if _, none := err.(*exec.ExitError); err != nil && !none { // it also fails when there are none
+		return nil, err
+	}
+	pid, six := 0, false
+	for _, l := range strings.Split(string(out), "\n") {
+		switch {
+		case l == "":
+		case l[0] == 'p':
+			pid, _ = strconv.Atoi(l[1:])
+		case l[0] == 't':
+			six = l == "tIPv6"
+		case l[0] == 'n' && pid > 0:
+			addr := l[1:]
+			if port, any := strings.CutPrefix(addr, "*:"); any {
+				if addr = "127.0.0.1:" + port; six {
+					addr = "[::1]:" + port
+				}
+			}
+			all = append(all, listener{pid, addr})
+		}
+	}
+	return all, nil
+}
+
+// folderOfProcess is where it works.
+func folderOfProcess(pid int) string {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	out, _ := exec.CommandContext(ctx, "/usr/sbin/lsof", "-nPbw", "-a", "-p", strconv.Itoa(pid), "-d", "cwd", "-Fn").Output()
+	for _, l := range strings.Split(string(out), "\n") {
+		if dir, ok := strings.CutPrefix(l, "n/"); ok {
+			return "/" + dir
+		}
+	}
+	return ""
+}
+
 // byXcode: xcodebuild was given the folder as -derivedDataPath.
 func byXcode(dir string) bool {
 	return strings.Contains(headOf(filepath.Join(dir, "info.plist")), "<key>WorkspacePath</key>")

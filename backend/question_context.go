@@ -268,6 +268,9 @@ func (c *Chat) askingRules() string {
 		return ""
 	}
 	s := inboxPrompt + "\n\n" + quotePrompt + "\n\n" + listPrompt + "\n\n" + checkPrompt + "\n\n" + cleanPrompt
+	if c.hasSites() {
+		s += "\n\n" + sitePrompt
+	}
 	if c.hasNow().Others {
 		s += "\n\n" + projectLinkPrompt
 	}

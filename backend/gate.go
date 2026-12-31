@@ -187,7 +187,7 @@ Allow:
 - building, testing, running the project's scripts; installing its dependencies; web and dev servers on any port, 0.0.0.0 too; stopping what the agent or project runs: whatever holds the project's port, or a PID when the command then starts the server again
 - simulators, installing there too; the user's own devices (xcrun devicectl) as below; headless browsers; local network checks; fetching pages and packages
 - git, except as below
-- hegemon secret, task, parallel, projects, models, load. After "hegemon task run ... --", "hegemon use ... --", "hegemon make ... --", "hegemon heavy ... --", "hegemon outside --" judge the command behind the --. "hegemon secret run" is fine if the secret goes only to the service it belongs to
+- hegemon secret, task, parallel, projects, models, load. After "hegemon task run ... --", "hegemon use ... --", "hegemon make ... --", "hegemon heavy ... --", "hegemon site ... --", "hegemon outside --" judge the command behind the --. "hegemon secret run" is fine if the secret goes only to the service it belongs to
 - if the request, the task or the project's instructions call for it: git push without force; make install; installing, replacing or restarting the project's own program (~/.local/bin, its own .app in /Applications, the user's iPhone or iPad).. An explicit "don't" of the user's comes first
 
 Don't allow, so that the user is asked:

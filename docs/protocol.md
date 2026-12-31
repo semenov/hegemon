@@ -1,7 +1,7 @@
 # The protocol between an app, the relay and the computer (hgm-3mjprm, Dec 29)
 
 What an app has to do to work with a Hegemon server, told so that one can be written without reading ours. The next one is to be Android (the user, Dec 29: Windows and Linux
-perhaps never, "but Android will have to be made, it seems"). Written from the code of both sides, as of server API 13. What's wrong with it, and what to change before a second app: `docs/protocol-review.md`.
+perhaps never, "but Android will have to be made, it seems"). Written from the code of both sides, as of server API 15. What's wrong with it, and what to change before a second app: `docs/protocol-review.md`.
 
 `TestProtocolDoc` (`backend/protocol_doc_test.go`) fails when a path, an event, a field of the main types or a relay's address isn't named here. It can't tell whether what's written is true: change this file with the code.
 
@@ -223,6 +223,28 @@ They belong to a project's chat; `:id` is that chat's.
 Usage returns `{since,gap,total,service?,rows,more,limits}`. Collection began at `since` (ms), `gap` marks a storage failure. Total, its service subtotal and each of up to 100 rows are `{name,n,values,known}`. Of n observations, known[k] reported values[k] (their sum). Token counts are total, input including read and write (write5m and write1h are subsets), output including reason. search counts web searches. estimate is Claude at API rates, usd what OpenRouter reported. Missing means unknown. Limits are the account's windows now, whatever the period and the filters, each `{pool,plan?,group?,minutes?,used,resets?,at,state,ends?,lately?,slower?,old?}`, used a fraction and times seconds, `at` when it was measured. `state` is the forecast (since Dec 30, absent before): `lasts`, `tight` or `short` at the window's average pace (short has `ends`, when it runs out), `full`, `unused`, `early` (too little of the window has passed), `stale` (measured too long ago), `over` (has reset, not measured since), `unknown`. `lately`: when it runs out at the pace of the last day, though the average says it lasts; `slower`: the average says short, the last day's pace would do.
 
 **A task's talk** is a chat of its own, the task's `room`. Of the calls above it takes `messages`, `interrupt`, `stoptask`, `bgoutput`, `read`, `earlier`, `image`, `file`, `picture`; the rest is 409. **A topic** takes those and `answer`, `question`, `reset`, `folder`, `goon`, PATCH and DELETE.
+
+## Sites
+
+API 15. What a project shows in a browser: a server on the computer's localhost, or a page that lies in its folder (`docs/site.md`).
+
+| Request | Body → answer |
+|---|---|
+| `GET /api/site?chat=&port=` | → `{state, port, command?, dir?, agreed?, output?}`. `state`: `running`; `stopped`; `starting`; `failed`, with the program's last words in `output`; `busy`, another program has the port. `command`: how it can be started, absent if nobody has told. `agreed`: the user has started this command before, so start it without asking. Ask again every minute while the page is open: a site nobody asks about or is connected to is ended after 15 |
+| `GET /api/site?chat=&src=&task=` | a page linked in a chat or, with `task`, in a task's report; `?project=&src=` one by its path in the project → `{state: "page", page, copy?, path}`; 409 if it isn't in the project |
+| `POST /api/site` | `{chat, port, command}`: start it, with the `command` that the user was shown → the state. 409 if it's another one by now |
+
+**The bytes** go in messages of their own, on the same connection as all else (ours opens a second one for them, so that a big file doesn't hold up the chats). A message has `tun`, the stream's number, new for each stream on the connection, from 1, and one of:
+
+| | |
+|---|---|
+| `{"tun":1,"open":{"chat":"…","port":5173}}` | device: connect to the project's port. Or a page: `{"chat":"…"` or `"project":"…","page":"dist/index.html","copy":2}` with what `GET /api/site` gave; there HTTP is answered from the project's files, the address's path being the path in the project |
+| `{"t":"tun","tun":1,"ok":true}` | computer: it's connected. Bytes may be sent before that |
+| `"d":"<base64>"` | bytes, both ways, 32 KB at most at once; `"z"` instead: the same as raw DEFLATE, only from the computer |
+| `"got":32768` | both ways: so many bytes were passed on. **Neither side sends more than 256 KB of a stream that aren't acknowledged so**, or the stream is ended |
+| `"end":true` | the stream is over, both ways; what came before it is still passed on. If it never opened, `"why"`: `stopped`, nobody listens there; `refused`, it isn't the project's or there are 64 already |
+
+Ours has a SOCKS5 proxy on the phone's own loopback, with a password, for the web view alone; it takes only `localhost`. So the page has its real address, and WebSockets work.
 
 ## Inbox, dictation, uploads
 

@@ -102,6 +102,8 @@ func main() {
 		err = cmdHeavy(os.Args[2:])
 	case "load":
 		err = cmdLoad(os.Args[2:])
+	case "site":
+		err = cmdSite(os.Args[2:])
 	case "outside":
 		err = cmdOutside(os.Args[2:])
 	case "beyond": // outside.go; the server starts it
@@ -172,6 +174,7 @@ func main() {
   hegemon heavy      [--memory 4G] [--disk 10G] -- <command>: a big build or test run, once the computer has room for it
   hegemon load       free memory, disk and processors, and what heavy things run
   hegemon make       -- <command>: in a task, runs it and notes what it makes outside the project, for the app to clean up
+  hegemon site       --port <port> -- <command>: in a chat or a task, how the project's site is started, so that it opens on the phone
   hegemon outside    -- <command>: in a Codex chat or task, runs it outside of the sandbox once that's approved
   hegemon push-test  send a test notification to the paired phones`)
 	}
@@ -237,6 +240,7 @@ func serve() {
 	go watchBackground()
 	go watchOutputs()
 	go watchLong()
+	go watchSites()
 	go watchLine()
 	go watchHeld()
 	go modelsLoop()

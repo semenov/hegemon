@@ -254,6 +254,10 @@ session %s is in %s already
 session %s: %v
 settings: %s
 settings: %s can't be used (%v %s): the defaults
+site: %v
+site: nobody looks at port %d any more, ending process %d
+site: started for a look, port %d, process %d
+sites: %v
 sketch %s stays for now: something its Claude started still runs
 sketch %s stays: %v
 sketch %s, with no chat, is now %s

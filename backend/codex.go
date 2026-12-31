@@ -684,6 +684,9 @@ func (c *Chat) cxSend(itemID string, in messageIn, paths []string) (int, any) {
 	if c.tellCheck() {
 		input = append(input, cxText(focusNote(checkNews+checkPrompt)))
 	}
+	if c.tellSite() {
+		input = append(input, cxText(focusNote(sitePrompt)))
+	}
 	if c.tellProjectLinks() {
 		input = append(input, cxText(focusNote(projectLinkPrompt)))
 	}
