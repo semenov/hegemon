@@ -70,12 +70,16 @@ It sends nothing and changes nothing at Apple. `--check <archive>`: only the che
 - **The build's number** has to be higher with each upload, the same in the app and its three extensions. It's the time, UTC: `20261231.1405`, given to `xcodebuild` for all targets at once, so nothing in git changes and no copy or
   branch can make a lower one. The builds for our own devices stay at 1. The version (`MARKETING_VERSION`) is raised by hand.
 - **The privacy manifests**, `PrivacyInfo.xcprivacy`: the app's and one of "Share", as each bundle answers for its own calls. The script looks into each finished program for the calls Apple wants a reason for, and fails when one isn't
-  declared, or is declared and not used: a new call (a file's date, free space, the time since the start) needs its line there. HegemonNotify and HegemonWidget call none, so they have none. Code compiled into "Share" that only the app calls (`ShareQueue.all`, the files' dates) isn't in its program, so it isn't declared there.
-  One thing Apple's reasons don't name: `Model/Language.swift` reads the system's languages from the global domain of UserDefaults, and CA92.1 is for the app's own values only. No reason fits, an upload's scan can't see it, `Locale.preferredLanguages` would give the app's own choice instead. Left so.
+  declared, or is declared and not used: a new call (a file's date, free space, the time since the start) needs its line there. HegemonNotify and HegemonWidget call none, so they have none. Code
+  compiled into "Share" that only the app calls (`ShareQueue.all`, the files' dates) isn't in its program, so it isn't declared there.
+  One thing Apple's reasons don't name: `Model/Language.swift` reads the system's languages from the global domain of UserDefaults, and CA92.1 is for the app's own values only. No reason fits, an
+  upload's scan can't see it, `Locale.preferredLanguages` would give the app's own choice instead. Left so.
 - **What's collected** is told from the relay (`relay/accounts.go`, `reports.go`): the email, the numbers of computers and devices, their names; a report of a problem and the logs with it. Chats go through sealed, so they aren't
   collected in Apple's sense. The answers in App Store Connect (App Privacy) have to be the same. When the relay begins to keep something else, change both.
 - **Encryption**: `ITSAppUsesNonExemptEncryption: false`, so App Store Connect doesn't ask at each build. We do encrypt end to end, but every algorithm is CryptoKit's, a part of Apple's system (X25519, P-256, ChaCha20-Poly1305,
-  HKDF, SHA-256): that kind is exempt. Apple's pages say it of "encryption that's built into the operating system", without naming CryptoKit, and mention that the exempt may owe the US a self-classification report at the year's end (not looked into). The code's exchange (CPace, `Net/PairCode.swift`) is made of the same. A library with encryption of its own, or an algorithm written by us, would change the answer; the script fails on
+  HKDF, SHA-256): that kind is exempt. Apple's pages say it of "encryption that's built into the operating system", without naming CryptoKit, and mention that the exempt may owe the US a
+  self-classification report at the year's end (not looked into). The code's exchange (CPace, `Net/PairCode.swift`) is made of the same. A library with encryption of its own, or an algorithm written
+  by us, would change the answer; the script fails on
   any library that isn't the system's.
 - **The icon** has no alpha channel, though it was opaque with one too: `tools/Icon.swift` writes it so.
 
