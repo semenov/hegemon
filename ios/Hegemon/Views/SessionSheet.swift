@@ -3,7 +3,7 @@ import SwiftUI
 /// The chat's session at a glance: how full the context is, the subscription's limits, and
 /// what to do when the context fills up.
 struct SessionSheet: View {
-    enum Action { case compact, reset, delete, archive(Bool), pin(Bool), rename(String) }
+    enum Action { case search, compact, reset, delete, archive(Bool), pin(Bool), rename(String) }
     /// On the phone the name opens the session, the limit ring the limits; the Mac's pill both.
     enum Part: Identifiable { case all, session, limits; var id: Self { self } }
 
@@ -106,6 +106,11 @@ struct SessionSheet: View {
                     .panel(isPresented: $choosing, width: 580, closes: false) { chat.modelSheet(store) }
                     .accessibilityIdentifier("session.model")
                     divider
+                    if store.server?.can("chat_search") == true {
+                        row(tr("Search", "Поиск"), icon: "magnifyingglass", color: Theme.text, note: tr("In this whole chat, old messages too", "По всему чату, и по старым сообщениям")) { act(.search) }
+                            .accessibilityIdentifier("session.search")
+                        divider
+                    }
                     row(tr("Compact", "Сжать"), icon: "arrow.down.right.and.arrow.up.left", color: Theme.text,
                         note: chat.state.busy ? tr("Sums up the conversation once \(chat.meta.agent) is done", "Перескажет разговор, когда \(chat.meta.agent) закончит") : tr("Sums up the conversation so far", "Перескажет разговор до этого места")) {
                         act(.compact)

@@ -73,7 +73,7 @@ extension ChatModel {
 
     /// The answer that a limit broke off is the chat's last, so another agent can take it up.
     func canContinue(_ box: ItemBox) -> Bool {
-        guard box.item.limit == true, !state.works, let last = boxes.last(where: { !["notice", "task"].contains($0.item.kind) && !$0.item.isUnknown }) else { return false }
+        guard box.item.limit == true, !state.works, !isPiece, let last = boxes.last(where: { !["notice", "task"].contains($0.item.kind) && !$0.item.isUnknown }) else { return false }
         return last === box
     }
 

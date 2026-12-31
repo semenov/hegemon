@@ -734,6 +734,7 @@ struct CodeText: UIViewRepresentable {
         (context.coordinator.done, context.coordinator.code) = (0, "")
         let r = ready ?? Ready(text, lang, font: font, plain: plain)
         v.attributedText = r.text
+        v.mark(context.environment.searchWords)
         #if DEBUG
         if UserDefaults.standard.string(forKey: "demoAnswer") != nil { Log.probe("code: \(context.coordinator.size) → \(r.size)") }
         #endif

@@ -13,6 +13,8 @@ struct TaskOver: Identifiable {
     var questions = false
     /// The files of this project (FilesPage.swift); the chat is only its way to the computer.
     var files: String?
+    /// The search in this chat (ChatSearch.swift).
+    var search = false
     /// The task's session first, its page a step further (a running one in the main list).
     var session = false
     /// The chat wasn't open: it's closed with the page.
@@ -36,10 +38,10 @@ struct TaskOver: Identifiable {
     }
 
     /// A project's tasks, or everybody's.
-    var isList: Bool { task == nil && entry == nil && !questions && files == nil }
+    var isList: Bool { task == nil && entry == nil && !questions && files == nil && !search }
 
     func same(as o: TaskOver) -> Bool {
-        chat.id == o.chat.id && task == o.task && entry == o.entry && questions == o.questions && files == o.files && session == o.session
+        chat.id == o.chat.id && task == o.task && entry == o.entry && questions == o.questions && files == o.files && search == o.search && session == o.session
     }
 
     /// What a notification is about, a task or a line of the inbox, over whatever is open: by UIKit, as SwiftUI presents only from a screen
@@ -140,6 +142,8 @@ struct TaskOverPage: View {
     @ViewBuilder private var screen: some View {
         if let p = over.files {
             FilesPage(project: p, store: store)
+        } else if over.search {
+            ChatSearch(chat: over.chat)
         } else if let e = over.entry {
             NavigationStack { EntryPage(id: e, chat: over.chat, late: late) }
                 .tint(Theme.accent).presentationBackground(Theme.surface).presentationCornerRadius(28)

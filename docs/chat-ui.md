@@ -352,6 +352,18 @@ Checked by `tools/quiet-check.py` (`docs/testing.md`).
 - The chat lays out its last 120 items, so each new one took the oldest away. While you read above, all moved up by its height: `top` holds the first one
   until you're back at the end (`ChatView.holdTop`), and then what's on screen is kept in place (`keep`). `ScrollStays`.
 
+## Search in a chat
+
+hgm-kbkvgr, Dec 31 (proposed by the project's chat; where and how was left to us). "Search" in the panel under the chat's name (`ChatSearch.swift`, a page of `TaskOver`, so beside the list on the Mac), topics and the general chat too; not a task's talk.
+
+- **The computer searches** (`backend/chat_search.go`, `chat_search` in its `can`): all of the chat with its pages, by every word, ё as е, the latest first, 40 at a time. Only what's said by the user and to them, and other agents' letters: no steps, no thinking, no talk folded into a card, no news of the tasks
+  (those have a search of their own). On this project's chat (31 pages) 0.2 s when there's little to find: a page is unpacked, but only its messages are parsed (`mayHave`), and without the chat's lock.
+- **What's found opens on a page of its own** (`ChatPlace`), a piece of the conversation around it, with "Show earlier" and "Show later". Not in the chat: that lays out all its rows from some place to its end, so a message of last month would mean loading and laying out thousands; and its place and scroll stay as they were.
+  (The inbox's way to a question, `goTo`, does go there in the chat: those are recent.)
+- The piece is a `ChatModel` with `isPiece`: no events come to it, nothing in it is answered, sent again or discussed; a new thing in `ItemRow` that acts has to look at it.
+- The words are marked in the found message only (`searchWords` in the environment, `UITextView.mark`: colors, no new layout). It comes to the message's beginning, or to the words when they're further down in a long one.
+- `TestSearchInChat`; `ChatSearching` (UI, `tools/stage-search.py`); `TestSearchMeasure` on a copy of real chats.
+
 ## The box under the chat
 
 **Nothing there may ask for its own layout**: no `ViewThatFits`, no `GeometryReader`, no anchors in preferences, in the composer, the buttons over it, a question's card. With such a view each change of a text anywhere in the chat, each

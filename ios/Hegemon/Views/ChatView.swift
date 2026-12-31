@@ -22,7 +22,7 @@ struct ChatView: View {
     @State var actionError: ActionError?
     @State var renameError: String?
     /// The tasks' screen or one's page, when it's open.
-    @State private var tasks: TaskOver?
+    @State var tasks: TaskOver?
     /// The agent being signed in to over the chat, and the list of them all (AgentSetup.swift).
     @State private var connecting: Engine?
     @State private var picking = false

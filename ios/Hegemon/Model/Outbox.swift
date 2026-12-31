@@ -200,7 +200,7 @@ extension AppStore {
 extension ChatModel {
     /// Whether it can be sent again from here: yours, and not in a task's conversation seen from its page.
     func canSendAgain(_ it: Item) -> Bool {
-        it.kind == "user" && it.state == "failed" && it.from == nil && task == nil && !borrowed && (it.id.hasPrefix("u-") || it.id.hasPrefix("local-"))
+        it.kind == "user" && it.state == "failed" && it.from == nil && task == nil && !borrowed && !isPiece && (it.id.hasPrefix("u-") || it.id.hasPrefix("local-"))
     }
 
     /// The one here of what isn't sent; nil: the computer has the message, only its agent didn't get it.

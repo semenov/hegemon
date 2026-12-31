@@ -708,6 +708,7 @@ struct RichText: UIViewRepresentable {
         context.coordinator.shown = text
         if let old, old.string.isEqual(to: text.string) { return }
         v.show(text, after: old)
+        v.mark(context.environment.searchWords)
         context.coordinator.sizes = [:]
     }
 

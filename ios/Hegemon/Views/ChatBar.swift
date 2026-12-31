@@ -76,6 +76,13 @@ extension ChatView {
                 panel = nil
                 switch action {
                 case .compact: chat.compact()
+                case .search:
+                    Task { @MainActor in // over the chat, once the panel is gone
+                        for _ in 0..<40 where MacFiles.root?.presentedViewController != nil { try? await Task.sleep(for: .milliseconds(25)) }
+                        var over = TaskOver(chat: chat)
+                        over.search = true
+                        tasks = over
+                    }
                 case .reset: Task { resetError = await chat.reset() }
                 case .rename(let name): Task { renameError = await chat.rename(to: name) }
                 case .delete:

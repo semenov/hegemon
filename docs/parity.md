@@ -108,6 +108,7 @@ Checked on **Dec 24, 2026** with the real programs on scratch projects, on cheap
 | A program writes to the chat (`hegemon send`): silent when all is well, a word or a task when something broke, a stranger's words in it not obeyed (23) | yes | yes | yes | yes |
 | The user answers a task while the chat works: it hears of that before its turn ends and doesn't ask the same; asked already, its question is marked as answered (24) | yes | yes | yes | yes |
 | A question with ready answers stays while news come: it isn't asked again, a later answer is understood, a pointless one is taken back (40) | yes | yes | yes | not checked live |
+| Search in a chat (hgm-kbkvgr): over the chat's items, which are the same for all; not tried with each | same code | same code | same code | same code |
 | Signed out | not checked live | see `docs/engines.md` | see `docs/engines.md` | stand-in |
 
 ## Notes

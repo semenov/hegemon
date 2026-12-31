@@ -1150,6 +1150,51 @@ final class ChatModel: Identifiable {
     }
     @ObservationIgnored private var missed = 0
 
+    /// A piece of this chat from any time, to read (ChatSearch.swift): nothing comes to it, and nothing in it is waited for.
+    @ObservationIgnored private(set) var isPiece = false
+    /// Messages after a piece's last box.
+    var later = 0
+    enum Side: String { case before, after }
+
+    func piece() -> ChatModel? {
+        guard let store else { return nil }
+        let m = ChatModel(id: id, store: store)
+        m.isPiece = true
+        (m.meta, m.todos, m.doneTodos) = (meta, todos, doneTodos)
+        return m
+    }
+
+    private func pieceItems(_ what: String, _ item: String) async throws -> PieceItems {
+        guard let store else { throw AppStore.StoreError.server(tr("Not connected", "Нет соединения")) }
+        return try Coding.decoder.decode(PieceItems.self, from: try await store.call("GET", "/api/chats/\(id)/around?\(what)=\(Self.query(item))", timeout: 40))
+    }
+
+    func loadPiece(around item: String) async {
+        partError = nil
+        do {
+            let p = try await pieceItems("item", item)
+            boxes = p.items.map { ItemBox($0, revealed: true) }
+            reindex()
+            (earlier, later, loaded) = (p.earlier, p.later, true)
+        } catch { partError = error.localizedDescription }
+    }
+
+    /// What goes on from the piece's end. `ready`: it's here, about to go in.
+    func loadPiece(_ side: Side, ready: () -> Void) async {
+        guard let edge = (side == .before ? boxes.first { $0.item.hasID } : boxes.last { $0.item.hasID })?.id,
+              let p = try? await pieceItems(side.rawValue, edge), let at = index[edge] else { return }
+        let new = p.items.map { ItemBox($0, revealed: true) }
+        ready()
+        if side == .before {
+            boxes = new + boxes[at...]
+            earlier = p.earlier
+        } else {
+            boxes = boxes[...at] + new
+            later = p.later
+        }
+        reindex()
+    }
+
     /// Top-level items (a subagent's tool calls show inside its card). Thinking that comes as
     /// several blocks in a row (Claude Code sends the time first, then the text at once) is one
     /// row: only its first block is listed, and `thinkingRun` gathers the rest. Thinking with nothing
@@ -1317,7 +1362,7 @@ final class ChatModel: Identifiable {
     /// Whether an answer is the chat's last word: no message of yours, other answer or new session
     /// after it. Its closing question is set apart only until then (the user asked, Dec 22).
     func isLastWord(_ box: ItemBox) -> Bool {
-        guard let i = index[box.id], i < boxes.count, boxes[i] === box else { return false }
+        guard !isPiece, let i = index[box.id], i < boxes.count, boxes[i] === box else { return false }
         // A task's question answered since, and what was said to it, isn't said to the user.
         return !boxes[(i + 1)...].contains { $0.item.parent == nil && ["user", "text", "fresh"].contains($0.item.kind) && $0.item.fold == nil && !$0.item.asksChat }
     }

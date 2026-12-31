@@ -190,6 +190,11 @@ func callAPI(req rpcRequest) (status int, body any) {
 		return newUpload(req.Body, req.here)
 	case "GET chats :id earlier":
 		return earlierItems(id, u.Query().Get("before"), req.packs)
+	case "GET chats :id search":
+		return searchChat(id, u.Query().Get("q"), u.Query().Get("before"))
+	case "GET chats :id around":
+		q := u.Query()
+		return chatAround(id, q.Get("item"), q.Get("before"), q.Get("after"))
 	case "GET chats :id image":
 		return chatImage(id, u.Query().Get("item"), u.Query().Get("n"))
 	case "GET chats :id file":

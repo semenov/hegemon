@@ -182,6 +182,7 @@ The system's functions in it, and in iOS's own `.ips` reports, are named by `ato
 **What a second costs** (hgm-cwsswm): slow frames exactly a second apart with nothing after them ("slow frame: 736 ms; ") are a counter's tick (`TimelineView`) that goes through all of SwiftUI's graph. It needs no scrolling: open the chat on the copy, let it be, and compare the
 process's `ps -o cputime=` over 6 s: 5 ms a second is right, it was 760. To find which view does it, switch parts off by a launch argument and measure each. A ticking counter in an idle chat: the step `{"bg": "..."}` of `tools/claude-mock.py`. The Mac app didn't have it (8 ms).
 On a stand, programs' messages have a limit an hour (`$S/state/sent.json`, server stopped), and a new simulator's question about notifications keeps the app from connecting: such a run measures an empty chat, look at its picture.
+`ChatSearching` (UI, search in a chat): `python3 tools/stage-search.py $S`, the server with `$S/bin` (`claude-mock.py` as `claude`) first in PATH and `TOWER_AGENTS=staged`; `TOWER_SHOTS`.
 `ScrollStays` (UI): `testReading` (what's read above doesn't move while items come; send a chat of many small steps beside it), `testEarlier` (two pictures around "Show earlier"). `EarlierPages`: a chat with pages (docs/storage.md) read back to its first message.
 A chat lays out only its last `ChatView.page` items ("Show earlier"
 adds more): the stack isn't lazy, and an 83k-pt chat scrolled at ~40 fps with 1 s stalls.

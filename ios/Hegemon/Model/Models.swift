@@ -987,6 +987,8 @@ struct TaskConversation: Decodable {
     let state: ChatState
 }
 struct EarlierItems: Decodable { @AllItems var items: [Item]; let earlier: Int }
+/// A piece of a chat (`ChatModel.piece`), with how many messages are left on each side.
+struct PieceItems: Decodable { @AllItems var items: [Item]; let earlier, later: Int }
 struct EventsPush: Decodable { let chat: String; @RowByRow var events: [ChatEvent] }
 struct ChatEvent: Decodable {
     let seq: Int

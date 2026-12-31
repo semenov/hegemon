@@ -275,7 +275,7 @@ extension EnvironmentValues {
 
 extension ChatModel {
     /// A message here can be talked over in a topic.
-    var canDiscuss: Bool { store?.topics != nil && !meta.isTopic }
+    var canDiscuss: Bool { store?.topics != nil && !meta.isTopic && !isPiece }
 
     func discuss(_ item: Item, part: String? = nil) {
         guard canDiscuss else { return }
