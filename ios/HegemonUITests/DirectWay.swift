@@ -69,7 +69,7 @@ final class DirectWay: XCTestCase {
         sleep(10)
         shot("away")
         try ask("home")
-        sleep(60)
+        sleep(90) // in the same network it's tried once a minute, looked at every 15 s; "going over to the direct way" in probe.log
         shot("home")
     }
 }
