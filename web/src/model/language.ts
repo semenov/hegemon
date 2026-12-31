@@ -21,7 +21,7 @@ export function speak(t: Tongue, words: { app?: Table; server?: Table }) {
 }
 
 /** Each language's own word for itself. */
-export const tongueName: Record<Tongue, string> = { en: "English", ru: "Русский", de: "Deutsch", fr: "Français", es: "Español", "pt-BR": "Português (Brasil)", ja: "日本語", ko: "한국어" }
+export const tongueName: Record<Tongue, string> = { en: "English", ru: "Русский", de: "Deutsch", fr: "Français", es: "Español", "pt-BR": "Português", ja: "日本語", ko: "한국어" }
 /** The one picked for this browser; none: the browser's own. */
 export function chosenTongue(): Tongue | undefined {
   try { return tongues.find(t => t === localStorage.getItem("language")) } catch { return }

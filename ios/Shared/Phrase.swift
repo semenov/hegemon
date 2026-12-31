@@ -14,7 +14,7 @@ enum Tongue: String, CaseIterable, Sendable {
         case .german: "Deutsch"
         case .french: "Français"
         case .spanish: "Español"
-        case .portuguese: "Português (Brasil)"
+        case .portuguese: "Português"
         case .japanese: "日本語"
         case .korean: "한국어"
         }

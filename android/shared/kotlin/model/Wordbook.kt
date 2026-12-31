@@ -9,7 +9,7 @@ import java.util.concurrent.ConcurrentHashMap
 /** The languages the interface speaks, by their codes; `label` is its own word for itself. As Tongue in Phrase.swift. */
 enum class Tongue(val code: String, val label: String) {
     English("en", "English"), Russian("ru", "Русский"), German("de", "Deutsch"), French("fr", "Français"), Spanish("es", "Español"),
-    Portuguese("pt-BR", "Português (Brasil)"), Japanese("ja", "日本語"), Korean("ko", "한국어");
+    Portuguese("pt-BR", "Português"), Japanese("ja", "日本語"), Korean("ko", "한국어");
 
     /** "1 file" or "2 files": in French and Portuguese nothing at all is one too. */
     fun isOne(n: Double) = if (this == French || this == Portuguese) n < 2 else n == 1.0

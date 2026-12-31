@@ -15,7 +15,7 @@ import (
 var languages = []string{"en", "ru", "de", "fr", "es", "pt-BR", "ja", "ko"}
 
 // What each calls itself, for the links between the policy's versions.
-var languageNames = map[string]string{"en": "English", "ru": "Русский", "de": "Deutsch", "fr": "Français", "es": "Español", "pt-BR": "Português (Brasil)", "ja": "日本語", "ko": "한국어"}
+var languageNames = map[string]string{"en": "English", "ru": "Русский", "de": "Deutsch", "fr": "Français", "es": "Español", "pt-BR": "Português", "ja": "日本語", "ko": "한국어"}
 
 //go:embed words/*.json
 var wordFiles embed.FS
