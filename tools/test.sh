@@ -19,7 +19,7 @@ state() {
   rm -f $index $index.lock
   [[ -n $tree ]] || return 1
   # The apps' words in the other languages (backend/words/app-*.json) are looked at by tools/words.py, not by these.
-  { git ls-tree $tree | grep -vE $'\t(ios|android|docs|backend|\\.github)$'
+  { git ls-tree $tree | grep -vE $'\t(ios|android|web|docs|backend|\\.github)$'
     git ls-tree -r $tree -- backend | grep -v $'\tbackend/words/app-'
     git ls-tree -r $tree -- docs/protocol.md ios/Hegemon/Model/Versions.swift ios/Hegemon/Model/RowByRow.swift
     cat ../docs/mine.md 2>/dev/null; go version; sw_vers 2>/dev/null; } | git hash-object --stdin
@@ -27,7 +27,8 @@ state() {
 passed=$HOME/Library/Caches/hegemon-tests-passed
 [[ $(uname) = Darwin ]] || passed=${XDG_CACHE_HOME:-$HOME/.cache}/hegemon-tests-passed
 if [[ -z $HEGEMON_HEAVY || -z $HEGEMON_WORDS ]]; then
-  ../tools/words.py || exit 1 # the words of the iPhone's app and of Android's, a second
+  ../tools/words.py || exit 1 # the words of the iPhone's app, of Android's and of the browser's page, a second
+  ../tools/web.sh --check || exit 1 # the browser's page in the server is the one in web/, an instant
   python3 ../tools/notes-check.py || exit 1 # the notes: CLAUDE.md's size, files that are named but gone, a second
   [[ $(uname) != Darwin ]] || python3 ../tools/sim-idle-check.py || exit 1 # who shuts down unused simulators, a second
   if [[ -z $again ]] && key=$(state) && [[ -e $passed/$key-race || -z $race && -e $passed/$key ]]; then

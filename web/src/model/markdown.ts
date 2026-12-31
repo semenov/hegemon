@@ -381,3 +381,8 @@ function marked(runs: Run[]): Run[] {
   }
   return out
 }
+
+/** The only place an address out of a text gets into the page: nothing but these, so never `javascript:` or `data:`. */
+export function safeHref(url: string): string | undefined {
+  try { return ["http:", "https:", "mailto:"].includes(new URL(url).protocol) ? url : undefined } catch { return undefined }
+}

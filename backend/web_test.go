@@ -121,6 +121,11 @@ func TestWebStrangers(t *testing.T) {
 	if page.StatusCode != 200 || !strings.Contains(page.Header.Get("Content-Security-Policy"), "frame-ancestors 'none'") || page.Header.Get("Access-Control-Allow-Origin") != "" || page.Header.Get("Set-Cookie") != "" {
 		t.Fatal(page.StatusCode, page.Header)
 	}
+	for path, kind := range map[string]string{"/": "text/html", "/app.js": "text/javascript", "/index.css": "text/css", "/icon.svg": "image/svg+xml", "/words/de.json": "application/json"} {
+		if r := ask("GET", path, nil); r.StatusCode != 200 || !strings.HasPrefix(r.Header.Get("Content-Type"), kind) {
+			t.Errorf("%s: %d %q", path, r.StatusCode, r.Header.Get("Content-Type"))
+		}
+	}
 	for _, host := range []string{"evil.example", "evil.example:" + port, "127.0.0.1", "127.0.0.1:1", "localhost.evil.example:" + port, "[::1]:" + port, "0.0.0.0:" + port, "192.168.1.5:" + port} {
 		for _, path := range []string{"/", "/door", "/words/ru.json"} {
 			if r := ask("GET", path, map[string]string{"Host": host, "Origin": "http://" + host}); r.StatusCode != 421 {

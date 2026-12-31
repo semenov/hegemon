@@ -101,7 +101,7 @@ export function Feed({ open }: { open: OpenChat }) {
 function LineView({ l, busy, earlier }: { l: Line; busy: boolean; earlier(): void }) {
   const style = { paddingTop: l.room }
   switch (l.is) {
-    case "earlier": return <div id="r- earlier" className="middle" style={style}><button className="earlier" disabled={busy} onClick={earlier}>{busy ? <span className="spinner" /> : <Icon of="up" size={13} />}{tr(`Earlier conversation · ${l.count} messages`, `Разговор раньше · ${many(l.count, "сообщение", "сообщения", "сообщений")}`)}</button></div>
+    case "earlier": return <div id="r- earlier" className="middle" style={style}><button className="earlier" disabled={busy} onClick={earlier}>{busy ? <span className="spinner" /> : <Icon of="up" size={13} />}{tr(`Earlier conversation · ${l.count} messages`, "Разговор раньше · " + many(l.count, "сообщение", "сообщения", "сообщений"))}</button></div>
     case "day": return <div id={"r-" + l.key} className="middle day" style={style}>{dayLabel(l.at)}</div>
     case "time": return <div id={"r-" + l.key} className="time" style={style}>{clock(l.at)}</div>
     case "row": return <div id={"r-" + l.key} style={style}><FeedRow row={l.row} /></div>

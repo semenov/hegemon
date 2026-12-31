@@ -27,7 +27,7 @@ export function Home({ route }: { route: Route }) {
       {state !== "online" && <div className="off">{connectionWords(state)}</div>}
       {waiting.length > 0 && <section className="waits"><h2 className="attention"><Icon of="tray" size={15} />{tr("Waiting for you", "Ждут вас")} <span>{waiting.length}</span></h2>
         {(all || waiting.length < 5 ? waiting : waiting.slice(0, 3)).map(e => <WaitRow key={e.id} e={e} now={now} />)}
-        {waiting.length > 4 && <button className="more" aria-expanded={all} onClick={() => showAll(!all)}>{all ? tr("Show less", "Свернуть") : tr(`${waiting.length - 3} more`, `Ещё ${waiting.length - 3}`)}</button>}</section>}
+        {waiting.length > 4 && <button className="more" aria-expanded={all} onClick={() => showAll(!all)}>{all ? tr("Show less", "Свернуть") : tr(`${waiting.length - 3} more`, `и ещё ${waiting.length - 3}`)}</button>}</section>}
       <TaskCounts all={list.tasks.rows} on={route.at === "tasks"} />
       {general ? <ChatLine c={general} name={chatName(general)} on={at === general.id} tasks={list.tasks.rows} asked={asks(waiting, general.id)} now={now} sign="hall" /> : null}
       <h2 className="home-head">{tr("Projects", "Проекты")}</h2>

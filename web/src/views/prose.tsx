@@ -1,14 +1,9 @@
 import { Fragment, memo, type ReactNode, useMemo } from "react"
 import { tr } from "../model/language.ts"
-import { type Block, inline, type Link, marks, parse, type Run } from "../model/markdown.ts"
+import { type Block, inline, type Link, marks, parse, type Run, safeHref } from "../model/markdown.ts"
 import { Icon } from "./icons.tsx"
 import { copied } from "./parts.tsx"
 import { useApp } from "./use.ts"
-
-/** The only place an address out of a text gets into the page: nothing but these, so never `javascript:` or `data:`. */
-export function safeHref(url: string): string | undefined {
-  try { return ["http:", "https:", "mailto:"].includes(new URL(url).protocol) ? url : undefined } catch { return undefined }
-}
 
 function To({ link, children }: { link: Link; children: ReactNode }) {
   const app = useApp()

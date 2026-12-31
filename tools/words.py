@@ -1,26 +1,28 @@
 #!/usr/bin/env python3
 """The words of the interface in all its languages (docs/language.md): tools/words.py. In the code every text is tr("English", "Русский") (trc too),
-in Swift and in Kotlin alike; the server's are in backend/russian.json; the other languages in backend/words, app-*.json and server-*.json.
-Fails if the Android app says in Russian something else than the iPhone's for the same English, if a word varies in one language only, or if a
+in Swift, in Kotlin and in the browser's page (web/, TypeScript) alike; the server's are in backend/russian.json; the other languages in backend/words, app-*.json and server-*.json.
+Fails if the Android app or the page says in Russian something else than the iPhone's for the same English, if a word varies in one language only, or if a
 text isn't translated.
 What varies is "*" (in the apps' files "{1}", "{2}"), so "\\(n) files" and "$n files" are the same; of `if` and `?:` all the texts are taken.
   tools/words.py --put < new.json   {"English": {"de": "…", "fr": "…", "es": "…", "pt-BR": "…", "ja": "…", "ko": "…"}, …}: puts them where they belong
   tools/words.py --missing [de]     what isn't translated, ready to be filled in, with its Russian and the place
   tools/words.py --tidy             takes out what nothing says any more
--v: also what only the Android app says, with the iPhone's English for the same Russian if there is one (perhaps the English differs by mistake)."""
+-v: also what only the Android app or the page says, with the iPhone's English for the same Russian if there is one (perhaps the English differs by mistake)."""
 import json, os, re, sys
 from collections import defaultdict
 root = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 
 HOLE = '\x01'
+# `swift` below is the language of the code: True Swift, False Kotlin, None TypeScript.
+def opens(s, i, swift): return s[i] == '"' or swift is None and s[i] == '`'
 def literal(s, i, swift):
     """The string that begins at s[i]: its text with HOLE for what varies, and where it ends."""
-    long = s.startswith('"""', i); end = '"""' if long else '"'; i += len(end); out = []
+    long = s.startswith('"""', i) and swift is not None; end = '"""' if long else s[i]; i += len(end); out = []
     while not s.startswith(end, i):
         c = s[i]
         if swift and s.startswith('\\(', i): i = close(s, i + 2, swift); out.append(HOLE)
-        elif not swift and s.startswith('${', i): i = close(s, i + 2, swift); out.append(HOLE)
-        elif not swift and c == '$' and re.match(r'[A-Za-z_]', s[i + 1]): i = re.compile(r'\w+').match(s, i + 1).end(); out.append(HOLE)
+        elif (swift is False or end == '`') and s.startswith('${', i): i = close(s, i + 2, swift); out.append(HOLE)
+        elif swift is False and c == '$' and re.match(r'[A-Za-z_]', s[i + 1]): i = re.compile(r'\w+').match(s, i + 1).end(); out.append(HOLE)
         elif c == '\\' and (swift or not long):
             u = re.compile(r'\\u\{([0-9a-fA-F]+)\}|\\u([0-9a-fA-F]{4})').match(s, i)
             if u: out.append(chr(int(u[1] or u[2], 16))); i = u.end()
@@ -40,13 +42,17 @@ def close(s, i, swift):
     """Past the bracket that closes the one before s[i]."""
     deep = 1
     while deep:
-        if s[i] == '"': i = literal(s, i, swift)[1]; continue
+        if opens(s, i, swift): i = literal(s, i, swift)[1]; continue
         if (j := comment(s, i, swift)): i = j; continue
         deep += (s[i] in '([{') - (s[i] in ')]}'); i += 1
     return i
 
 def pairs(s, swift):
     """(where, English, Russian), each a tuple of the texts in that argument."""
+    if swift is None: # between the tags of JSX an apostrophe is no string: only the calls are looked at
+        for m in re.finditer(r'(?<![\w.])(?<!function )trc?\(', s):
+            if (p := call(s, m.end(), swift)): yield (m.start(), *p)
+        return
     i = 0
     while i < len(s):
         if s[i] == '"':
@@ -65,10 +71,10 @@ def pairs(s, swift):
 def call(s, i, swift):
     args, deep = [[]], 0
     while True:
-        if s[i] == '"':
+        if opens(s, i, swift):
             # A comparison (s == "x" ? ...) isn't said
             text, j = literal(s, i, swift)
-            if not re.search(r'[=!]= $', s[:i][-3:]) and not re.search(r'\bformat: $|\bof: $|\bwith: $', s[:i][-8:]): args[-1].append(text)
+            if not re.search(r'[=!]=\s$', s[:i][-3:]) and not re.search(r'\bformat: $|\bof: $|\bwith: $', s[:i][-8:]): args[-1].append(text)
             i = j; continue
         if (j := comment(s, i, swift)): i = j; continue
         if s[i] in ')]}':
@@ -85,7 +91,7 @@ def glued(s, swift, path):
     for m in re.finditer(r'(?<![\w.])trc?\(', s):
         i, deep = m.end(), 0
         while s[i] not in ',)' or deep:
-            if s[i] == '"':
+            if opens(s, i, swift):
                 i = literal(s, i, swift)[1]
                 if re.match(r'\s*\+', s[i:]): sys.exit(f"{os.path.relpath(path, root)}:{s.count(chr(10), 0, i) + 1}: say the English whole, without +, or it can't be translated")
                 continue
@@ -154,8 +160,9 @@ def wrong(kind, en, said, known):
 
 def main():
     iphone, android = app('ios/Hegemon', '.swift', True), app('android/shared android/app/src/main android/desktop/src/main', '.kt', False)
-    if len(iphone) < 1000 or not android: sys.exit(f'only {len(iphone)} and {len(android)} texts found: the search is broken')
-    want = wanted(iphone, android, *(app('ios/' + f, '.swift', True) for f in ('Shared', 'HegemonWidget', 'HegemonShare', 'HegemonNotify')))
+    web = app('web/src', ('.ts', '.tsx'), None)
+    if len(iphone) < 1000 or not android or not web: sys.exit(f'only {len(iphone)}, {len(android)} and {len(web)} texts found: the search is broken')
+    want = wanted(iphone, android, web, *(app('ios/' + f, '.swift', True) for f in ('Shared', 'HegemonWidget', 'HegemonShare', 'HegemonNotify')))
     if '--put' in sys.argv:
         new = json.load(sys.stdin); bad = 0
         for lang in LANGUAGES:
@@ -182,21 +189,22 @@ def main():
             for en, ru in known.items():
                 if (langs := [l for l in only if en not in load_once(kind, l)]): out[en] = {'ru': ' / '.join(ru), 'where': ', '.join(dict.fromkeys(ru.values())), **{l: '' for l in langs}}
         print(json.dumps(out, ensure_ascii=False, indent=1)); return
-    iphone, android = ({tuple(t.replace(HOLE, '*') for t in en): {tuple(t.replace(HOLE, '*') for t in ru): w for ru, w in all.items()} for en, all in a.items()} for a in (iphone, android))
+    iphone, android, web = ({tuple(t.replace(HOLE, '*') for t in en): {tuple(t.replace(HOLE, '*') for t in ru): w for ru, w in all.items()} for en, all in a.items()} for a in (iphone, android, web))
     say = lambda t: ' | '.join(t)
     english = {ru: en for en, all in iphone.items() for ru in all}
-    bad = own = 0
-    for en, all in android.items():
+    bad, own = 0, [0, 0]
+    for n, en, all in [(n, en, all) for n, a in enumerate((android, web)) for en, all in a.items()]:
         for ru, where in all.items():
             if en in iphone and ru not in iphone[en]:
                 bad += 1; print(f'{where[0]}: "{say(en)}" is "{say(ru)}"')
                 for r, w in iphone[en].items(): print(f'  on the iPhone "{say(r)}", {w[0]}')
             elif en not in iphone:
-                own += 1
+                if n and en in android and set(all) <= set(android[en]): continue
+                own[n] += 1
                 if '-v' in sys.argv: print(f'{where[0]}: only here: "{say(en)}", "{say(ru)}"' + (f'; the iPhone has "{say(english[ru])}" for it' if ru in english else ''))
             if len(en) == len(ru) == 1 and ('*' in en[0]) != ('*' in ru[0]) and ru not in iphone.get(en, ()):
                 bad += 1; print(f'{where[0]}: varies in one language only: "{say(en)}", "{say(ru)}"')
-    print(f'{len(iphone)} texts on the iPhone, {len(android)} on Android, {own} of them only there' + (f'; {bad} to be mended' if bad else ': the same words'))
+    print(f'{len(iphone)} texts on the iPhone, {len(android)} on Android, {own[0]} of them only there, {len(web)} in the browser, {own[1]} only there' + (f'; {bad} to be mended' if bad else ': the same words'))
     sys.exit(bool(bad + others(want)))
 
 once = {}

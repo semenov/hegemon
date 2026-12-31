@@ -6,7 +6,7 @@ import { closingIn, closingOf } from "../src/model/closing.ts"
 import { asksChat, isLetter, isNews, isNudge } from "../src/model/items.ts"
 import { speak, tr } from "../src/model/language.ts"
 import { homeOf, List } from "../src/model/lists.ts"
-import { linkOf, parse, plain } from "../src/model/markdown.ts"
+import { linkAt, linkOf, parse, plain, safeHref } from "../src/model/markdown.ts"
 import { statusOf, standing } from "../src/model/tasks.ts"
 
 const example = (name: string) => JSON.parse(readFileSync(new URL(`../../protocol/${name}.json`, import.meta.url), "utf8"))
@@ -89,6 +89,13 @@ test("Markdown brings no HTML, and only real addresses are links to the web", ()
   assert.deepEqual(parse("<b>x</b>\n\n- a\n- b").map(b => b.is), ["p", "li", "li"])
   assert.equal(plain("**a** `b`"), "a b")
   assert.equal(linkOf("https://example.org/").to, "web")
+})
+
+test("where links lead, by protocol/links.json, and none runs anything", () => {
+  const bare = (s: string | null) => s === null ? null : s.replaceAll("%20", " ")
+  for (const c of example("links").cases as { written: string; src: string | null }[]) assert.equal(bare(linkAt(`[x](${c.written})`, 0)?.src ?? null), bare(c.src), c.written)
+  for (const bad of ["javascript:alert(1)", "JaVaScRiPt:alert(1)", " javascript:alert(1)", "java\nscript:alert(1)", "data:text/html,x", "vbscript:x", "blob:http://a/b", "file:///etc/passwd", "//evil.example", ""]) assert.equal(safeHref(bad), undefined, bad)
+  assert.equal(safeHref("https://example.org/?a=1"), "https://example.org/?a=1")
 })
 
 test("projects in their places", () => {
