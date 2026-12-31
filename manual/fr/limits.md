@@ -39,7 +39,7 @@ Si les tâches consomment ce dont vous avez besoin pour autre chose, ouvrez la p
 
 | Réglage | Ce qu’il fait |
 | --- | --- |
-| **Quand les commencer** : **D’un coup** | Les tâches s’enchaînent sans attendre, jusqu’à ce que la limite soit presque épuisée |
+| **Quand les commencer** : **Sans attendre** | Les tâches s’enchaînent sans attendre, jusqu’à ce que la limite soit presque épuisée |
 | **Quand les commencer** : **Régulièrement** | Le travail est réparti sur la semaine. Si la limite s’épuise trop vite, les nouvelles tâches attendent, et celles qui ont commencé vont jusqu’au bout |
 | **Plafond pour les tâches** | À ce pourcentage de la semaine, les tâches s’arrêtent. Le reste est pour les chats et tous vos autres usages |
 

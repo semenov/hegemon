@@ -35,7 +35,7 @@ A tarefa já começou e vai continuar sem você. O cartão diz o que ela espera:
 | **Espera o merge** | O trabalho terminou, e outra tarefa está fazendo o próprio merge neste momento |
 | **Espera por outras** | Ela pediu algo a outra tarefa ou a outro projeto |
 | **Espera espaço no computador** | Falta memória ou disco, e ela começa quando houver o suficiente |
-| **Parado** | Você ou o chat do projeto a interrompeu, e ela pode continuar |
+| **Parada** | Você ou o chat do projeto a interrompeu, e ela pode continuar |
 
 ## {blue|Não iniciada}
 

@@ -35,7 +35,7 @@ La tâche a commencé et continuera sans vous. La carte dit ce qu’elle attend�
 | **À fusionner** | Le travail est fini, mais une autre tâche est en train d’intégrer ses modifications |
 | **En attend d’autres** | Elle a demandé quelque chose à une autre tâche ou à un autre projet |
 | **Attend de la place sur l’ordinateur** | La mémoire ou le disque manque, elle démarre dès qu’il y en a assez |
-| **Arrêté** | Vous ou le chat du projet l’avez arrêtée, et elle peut reprendre |
+| **Arrêtée** | Vous ou le chat du projet l’avez arrêtée, et elle peut reprendre |
 
 ## {blue|Non commencée}
 

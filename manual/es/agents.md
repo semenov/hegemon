@@ -16,7 +16,7 @@ También funciona un agente con la sesión iniciada mediante una clave de API. E
 Chats, tareas, preguntas, archivos, dictado: todo funciona igual con cualquiera. Las diferencias son pequeñas:
 
 - Las skills, los hooks y los servidores MCP propios de Claude Code solo funcionan con Claude Code.
-- Un mensaje que aún no se ha leído se puede recuperar con Claude Code y OpenCode.
+- Un mensaje que aún no se ha leído se puede retirar con Claude Code y OpenCode.
 - Con Antigravity, Google guarda las conversaciones y puede usarlas para mejorar sus productos. Puedes desactivarlo en los ajustes del propio Antigravity. La app te lo recuerda cuando lo eliges.
 
 ## Elegir un modelo

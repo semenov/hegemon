@@ -16,7 +16,7 @@ Du musst nicht warten, bis eine Aufgabe fertig ist. Gearbeitet wird unabhängig 
 
 ## Während der Agent antwortet
 
-Eine Nachricht, die du in der Zwischenzeit schickst, geht nicht verloren. Sie wird eingereiht, und der Agent liest sie beim nächsten Schritt. Bei Claude Code und OpenCode kannst du eine noch nicht gelesene Nachricht mit **Zurückholen** noch zurücknehmen.
+Eine Nachricht, die du in der Zwischenzeit schickst, geht nicht verloren. Sie wird eingereiht, und der Agent liest sie beim nächsten Schritt. Bei Claude Code und OpenCode kannst du eine noch nicht gelesene Nachricht noch **Zurücknehmen**.
 
 ## Gut zu wissen
 

@@ -27,7 +27,7 @@ Uma mensagem enviada nesse meio-tempo não se perde. Ela entra na fila, e o agen
 
 ## Chats longos
 
-Não há problema em usar o mesmo chat por meses. Quando ele fica longo, o Lunokod reduz a um resumo o que o agente guarda na memória: o chat mostra **Compactada**. Nada é excluído, e você pode voltar e buscar em toda a conversa.
+Não há problema em usar o mesmo chat por meses. Quando ele fica longo, o Lunokod reduz a um resumo o que o agente guarda na memória: o chat mostra **Conversa compactada**. Nada é excluído, e você pode voltar e buscar em toda a conversa.
 
 No menu do chat há também:
 

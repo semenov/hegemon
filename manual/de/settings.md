@@ -25,7 +25,7 @@ Es sind mit Absicht wenige: Das meiste funktioniert auf eine Art, die für fast 
 - **Geräte**: was verbunden ist, ein Code für ein neues Gerät, ein altes entfernen.
 - **E-Mail**: freiwillig. Sie sagt, wem dieser Computer gehört, und ohne sie funktioniert alles genauso.
 - **Gelöschte Chats**: einen zurückholen.
-- **Vergessen**: trennt dieses Gerät. Die Chats bleiben auf dem Computer.
+- **Entfernen**: trennt dieses Gerät. Die Chats bleiben auf dem Computer.
 
 ## Was du woanders einstellst
 

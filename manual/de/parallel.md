@@ -4,7 +4,7 @@ Normalerweise erledigt ein Projekt eine Aufgabe nach der anderen. Erlaubst du me
 
 ## Einschalten
 
-Öffne die Aufgaben des Projekts, tippe auf **Auf einmal** und wähle eine Zahl, höchstens 12. Oder sag es im Chat: „Mach drei Aufgaben gleichzeitig.“
+Öffne die Aufgaben des Projekts, tippe auf **Gleichzeitig** und wähle eine Zahl, höchstens 12. Oder sag es im Chat: „Mach drei Aufgaben gleichzeitig.“
 
 Zwei oder drei sind ein guter Anfang. Mehr Aufgaben verbrauchen deine [Limits](limits.md) schneller und verlangen dem Computer mehr ab: Builds brauchen Arbeitsspeicher.
 

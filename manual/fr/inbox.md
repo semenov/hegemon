@@ -31,4 +31,4 @@ La plupart des actions n’arrivent jamais ici. Lire, modifier le projet, lancer
 
 ## Ce qui a reçu une réponse
 
-Les questions auxquelles vous avez répondu restent sous **Fermés**, avec votre réponse. Utile si vous vous demandez, un mois plus tard, pourquoi on a fait ce choix.
+Les questions auxquelles vous avez répondu restent sous **Fermées**, avec votre réponse. Utile si vous vous demandez, un mois plus tard, pourquoi on a fait ce choix.

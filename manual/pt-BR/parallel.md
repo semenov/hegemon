@@ -24,7 +24,7 @@ Se você mesmo alterou algo na pasta do projeto e ainda não fez o commit, isso 
 ## Dois tipos especiais
 
 - **Não altera arquivos**: a tarefa só investiga algo. Tarefas assim não esperam pelas outras.
-- **Roda sozinha**: nenhuma outra pode rodar junto, porque a tarefa atrapalharia todas, como uma grande troca de nomes no código. Ela começa quando as outras terminam, e as que alteram arquivos esperam por ela.
+- **Roda sem outras**: nenhuma outra pode rodar junto, porque a tarefa atrapalharia todas, como uma grande troca de nomes no código. Ela começa quando as outras terminam, e as que alteram arquivos esperam por ela.
 
 O próprio agente marca as tarefas. Você pode mudar isso na página da tarefa, em **Como fazer**.
 

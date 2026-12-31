@@ -16,7 +16,7 @@ Auch ein Agent, der mit einem API-Schlüssel angemeldet ist, funktioniert. Dann 
 Chats, Aufgaben, Fragen, Dateien, Diktat: Das alles funktioniert mit jedem gleich. Die Unterschiede sind klein:
 
 - Die Skills, Hooks und MCP-Server von Claude Code funktionieren nur mit Claude Code.
-- Eine noch nicht gelesene Nachricht lässt sich bei Claude Code und OpenCode zurückholen.
+- Eine noch nicht gelesene Nachricht lässt sich bei Claude Code und OpenCode zurücknehmen.
 - Bei Antigravity speichert Google die Gespräche und darf sie nutzen, um seine Produkte zu verbessern. Ausschalten kannst du das in den Einstellungen von Antigravity selbst. Die App erinnert dich daran, wenn du es auswählst.
 
 ## Ein Modell wählen

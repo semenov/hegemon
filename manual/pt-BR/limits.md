@@ -39,7 +39,7 @@ Se as tarefas consomem aquilo de que você precisa para outras coisas, abra a p�
 
 | Ajuste | O que faz |
 | --- | --- |
-| **Quando iniciar**: **De uma vez** | As tarefas seguem sem nenhuma espera, até o limite ficar quase no fim |
+| **Quando iniciar**: **Sem esperar** | As tarefas seguem sem nenhuma espera, até o limite ficar quase no fim |
 | **Quando iniciar**: **Aos poucos** | O uso é distribuído pela semana. Quando o ritmo está rápido demais, as tarefas novas esperam, e as que já começaram vão até o fim |
 | **Teto para tarefas** | Nessa porcentagem da semana, as tarefas param. O resto fica para os chats e tudo mais |
 

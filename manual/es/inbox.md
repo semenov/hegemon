@@ -31,4 +31,4 @@ La mayoría de los pasos nunca llegan aquí. Leer, editar dentro del proyecto, e
 
 ## Lo ya respondido
 
-Las preguntas respondidas se quedan en **Cerrados**, con lo que dijiste. Viene bien cuando, un mes después, te preguntas por qué se hizo así.
+Las preguntas respondidas se quedan en **Cerradas**, con lo que dijiste. Viene bien cuando, un mes después, te preguntas por qué se hizo así.

@@ -16,7 +16,7 @@ No tienes que esperar a que acabe una tarea. El trabajo va aparte de la conversa
 
 ## Mientras el agente responde
 
-Si envías un mensaje entretanto, no se pierde. Queda en cola y el agente lo lee en su siguiente paso. Con Claude Code y OpenCode, un mensaje que aún no se ha leído se puede **Recuperar**.
+Si envías un mensaje entretanto, no se pierde. Queda en cola y el agente lo lee en su siguiente paso. Con Claude Code y OpenCode, un mensaje que aún no se ha leído se puede **Retirar**.
 
 ## Pequeñas cosas útiles
 
@@ -27,7 +27,7 @@ Si envías un mensaje entretanto, no se pierde. Queda en cola y el agente lo lee
 
 ## Chats largos
 
-Un mismo chat durante meses no es problema. Cuando se alarga, Lunokod reduce a un resumen lo que el agente tiene en mente: verás **Compactada** en el chat. No se elimina nada; puedes subir y buscar en todo lo anterior.
+Un mismo chat durante meses no es problema. Cuando se alarga, Lunokod reduce a un resumen lo que el agente tiene en mente: verás **Conversación compactada** en el chat. No se elimina nada; puedes subir y buscar en todo lo anterior.
 
 En el menú del chat también tienes:
 
