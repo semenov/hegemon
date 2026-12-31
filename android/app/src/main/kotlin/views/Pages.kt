@@ -11,6 +11,9 @@ import kotlinx.serialization.Serializable
     @Serializable data object Home : Route
     /** `write`: to say something there at once; `at`: it opens at that item. */
     @Serializable data class Chat(val id: String, val write: Boolean = false, val at: String? = null) : Route
+    /** Words looked for in one chat, and the conversation around a message that has them. */
+    @Serializable data class Search(val chat: String) : Route
+    @Serializable data class Found(val chat: String, val item: String, val at: Long, val words: String) : Route
     /** A project before its first message; "" a new one, not named yet; `create`: a new one of this name. */
     @Serializable data class Draft(val project: String, val create: Boolean = false) : Route
     @Serializable data object GeneralDraft : Route

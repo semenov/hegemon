@@ -142,7 +142,8 @@ private fun AnnotatedString.fading(over: Int, color: Color): AnnotatedString {
 /** A text with links and `code`; a tap on `code` copies all of it. */
 @Composable fun Rich(words: Words, style: TextStyle, modifier: Modifier = Modifier, fade: () -> Int = { 0 }, max: Int = Int.MAX_VALUE) {
     val taps = LocalTaps.current; val item = LocalItem.current; val hold = LocalHold.current; val context = LocalContext.current; val known = Known.projects
-    val text = remember(words, taps, item, known, style) { styled(words.runs, style.fontSize.value / Fonts.scale, item, taps.link) }
+    val looked = LocalSearch.current
+    val text = remember(words, taps, item, known, style, looked) { styled(words.runs, style.fontSize.value / Fonts.scale, item, taps.link).marked(looked) }
     val coming = fade()
     val layout = remember { arrayOfNulls<TextLayoutResult>(1) }
     val tap = if (words.runs.none { it.code && it.link == null }) Modifier else Modifier.pointerInput(text, hold) {
@@ -227,7 +228,8 @@ private val corner = RoundedCornerShape(12.dp)
 /** Code or output, never wrapped: it goes sideways. */
 @Composable fun CodeLines(pieces: List<AnnotatedString>, size: Float, modifier: Modifier = Modifier, color: Color = Syntax.Kind.Plain.color) =
     Column(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).then(modifier)) {
-        for (p in pieces) Text(p, style = code(size, color = color).merge(lines(1.5f, LineHeightStyle.Trim.None)), softWrap = false)
+        val looked = LocalSearch.current
+        for (p in pieces) Text(if (looked == null) p else remember(p, looked) { p.marked(looked) }, style = code(size, color = color).merge(lines(1.5f, LineHeightStyle.Trim.None)), softWrap = false)
     }
 
 /** Plain text with the tasks' numbers and the projects' names in it marked, but no links: in a card that has a tap of its own. */

@@ -54,6 +54,8 @@ import javax.crypto.Mac
             Route.Account -> AccountPage(now, back)
             is Route.Pair -> PairPage(tying, again = now.computer.takeIf { r.again }, adding = true)
             is Route.Chat -> ChatPage(now, r, back, go)
+            is Route.Search -> ChatSearchPage(now, r, back, go)
+            is Route.Found -> FoundPage(now, r, back, go)
             is Route.Tasks -> TasksPage(now, r.stage, back, go)
             is Route.ProjectTasks -> ProjectTasksPage(now, r.chat, back, go)
             is Route.Task -> TaskPage(now, r, back, go)

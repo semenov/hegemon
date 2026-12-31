@@ -297,6 +297,19 @@ class ChatModel(val id: String) {
         earlier = left
     }
 
+    /** Messages after the last one here, of a piece of a chat only. */
+    var later by mutableIntStateOf(0); private set
+    /** A piece of a chat, to read: around an item (ChatPiece). */
+    fun piece(items: List<ItemBox>, of: ChatMeta, tasks: TaskRows, gone: TaskRows, before: Int, after: Int) { boxes.clear(); boxes.addAll(items.distinctBy { it.id }); meta = of; todos = tasks; done = gone; earlier = before; later = after; loaded = true }
+    /** The part after what's here. */
+    fun after(items: List<ItemBox>, left: Int) {
+        val last = boxes.indexOfLast { it.item.hasId }
+        if (last >= 0 && last < boxes.lastIndex) boxes.removeRange(last + 1, boxes.size)
+        val here = boxes.mapTo(HashSet()) { it.id }
+        boxes.addAll(items.filter { it.id !in here }.distinctBy { it.id })
+        later = left
+    }
+
     fun reveal(dt: Double, fade: Boolean) {
         var any = false
         for (i in boxes.indices.reversed()) { val b = boxes[i]; if (b.moving) { b.reveal(dt, fade); any = any || b.moving } }

@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.MutableContextWrapper
+import android.graphics.Bitmap
 import android.net.Uri
 import android.net.http.SslError
 import android.os.Handler
@@ -35,16 +36,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -64,8 +68,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -98,6 +105,7 @@ class SiteWeb(private val app: Context, private val site: Site) {
     private var chosen: ValueCallback<Array<Uri>>? = null
     private var pipe: SitePipe? = null
     private val main = Handler(Looper.getMainLooper())
+    val pointer = SitePointer(site)
 
     /** Null: Android's own browser is too old to be led through the computer. */
     fun open(at: Site.Phase.Web): Boolean {
@@ -129,10 +137,13 @@ class SiteWeb(private val app: Context, private val site: Site) {
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
         settings.apply { javaScriptEnabled = true; domStorageEnabled = true; useWideViewPort = true; loadWithOverviewMode = true; builtInZoomControls = true; displayZoomControls = false; allowFileAccess = false; allowContentAccess = false }
         webViewClient = Client(); webChromeClient = Chrome()
+        pointer.ready(this)
         setDownloadListener { _, _, _, _, _ -> say(tr("The page gives a file to download. That works only in the browser on the computer.", "Страница даёт скачать файл. Это работает только в браузере на компьютере.")) }
     }
 
     private inner class Client : WebViewClient() {
+        override fun onPageStarted(v: WebView, url: String?, icon: Bitmap?) { pointer.forget() }
+        override fun onScaleChanged(v: WebView, was: Float, now: Float) { pointer.scaled(now) }
         override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
             val url = r.url.toString()
             return when (r.url.scheme?.lowercase()) {
@@ -183,9 +194,12 @@ class SiteWeb(private val app: Context, private val site: Site) {
     Every(60_000, site) { site.watch() }
     val choose = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { web.chose(WebChromeClient.FileChooserParams.parseResult(it.resultCode, it.data)) }
     LaunchedEffect(web.choosing) { web.choosing?.let { i -> web.choosing = null; try { choose.launch(i) } catch (_: ActivityNotFoundException) { web.chose(null) } } }
+    val pointer = web.pointer; val words = siteWords(store, site); LaunchedEffect(shows) { if (!shows) pointer.stop() }
     BackHandler(shows && web.back) { web.goBack() }
+    BackHandler(pointer.on) { pointer.stop() }
 
-    Column(Modifier.fillMaxSize().background(Theme.ground).windowInsetsPadding(WindowInsets.safeDrawing)) {
+    // The page keeps its size while the keyboard is there for the words about it
+    Column(Modifier.fillMaxSize().background(Theme.ground).windowInsetsPadding(if (words?.writes == true) WindowInsets.safeDrawing.exclude(WindowInsets.ime) else WindowInsets.safeDrawing)) {
         Bounded { Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconPress(Glyph.Cross, tr("Close", "Закрыть"), Theme.text, 18, back)
             if (shows && web.back) IconPress(Glyph.Left, tr("Back", "Назад"), Theme.text) { web.goBack() }
@@ -194,6 +208,7 @@ class SiteWeb(private val app: Context, private val site: Site) {
                 Text(if (named) web.title else site.address, style = ui(15.5, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (named) Text(site.address, style = code(11, color = Theme.muted), maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
             }
+            if (shows && words != null) Box(Modifier.clip(CircleShape).background(if (pointer.on) Theme.attention else Color.Transparent).semantics { selected = pointer.on }) { IconPress(Glyph.Hand, tr("Show a place", "Показать место"), if (pointer.on) Theme.ground else Theme.text, 18) { if (pointer.on) pointer.stop() else web.view?.let(pointer::start) } }
             IconPress(Glyph.Again, tr("Reload", "Обновить"), Theme.text, 18) { if (shows) web.reload() else site.look() }
         } }
         Box(Modifier.fillMaxWidth().height(2.dp)) {
@@ -202,7 +217,7 @@ class SiteWeb(private val app: Context, private val site: Site) {
         }
         Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
             val v = web.view
-            if (shows && v != null) key(v) { AndroidView({ web.borrow(activity); (v.parent as? ViewGroup)?.removeView(v); v }, Modifier.fillMaxSize()) } else SiteNote(site, phase, back)
+            if (shows && v != null) SitePointed(pointer, words) { key(v) { AndroidView({ web.borrow(activity); (v.parent as? ViewGroup)?.removeView(v); v }, Modifier.fillMaxSize()) } } else SiteNote(site, phase, back)
             web.word?.let { Text(it, Modifier.align(Alignment.BottomCenter).padding(24.dp).background(Theme.raised, RoundedCornerShape(16.dp)).border(1.dp, Theme.line, RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 11.dp), style = ui(14, FontWeight.Medium), textAlign = TextAlign.Center) }
         }
     }

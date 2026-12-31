@@ -28,6 +28,12 @@ object Times {
         return Language.date(template, Date(at)).replaceFirstChar { it.uppercase() }
     }
 
+    /** "Yesterday", "Friday, 26 December": the date always there, for what's looked at days later. */
+    fun dated(at: Long, now: Long = System.currentTimeMillis()): String {
+        if (ChronoUnit.DAYS.between(day(at), day(now)) in 0..1) return label(at, now)
+        return Language.date(if (day(at).year == day(now).year) "EEEEdMMMM" else "dMMMMy", Date(at)).replaceFirstChar { it.uppercase() }
+    }
+
     /** "now", "5m", "3h", then the day. */
     fun ago(at: Long, now: Long = System.currentTimeMillis()): String {
         val s = (now - at) / 1000

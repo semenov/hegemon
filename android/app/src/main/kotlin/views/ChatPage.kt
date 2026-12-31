@@ -74,7 +74,7 @@ val LocalOpenChat = staticCompositionLocalOf<OpenChat?> { null }
     val taps = remember(chat, go, link) { Taps(link,
         task = { go(Route.Task(id, it.id, it.key)) }, chat = { go(Route.Chat(it)) }, reply = chat::reply, drop = chat::putAway, answer = chat::answer, entry = { go(Route.Waiting(InboxEntry.id(id, it))) }, about = { i -> store.inbox.firstOrNull { it.chat == id && it.item == i.id && it.closed == null } }, earlier = chat::earlier) }
 
-    Written({ ChatBar(store, chat, back) }, { Under(store, chat, go); Composer(chat.field, if (chat.model.state.works) queue else message, chat::send, if (chat.model.state.works) chat::stop else null, focused = r.write, model = if (chat.model.loaded) faceOf(store, chat) { choosing = true } else null) }) { room ->
+    Written({ ChatBar(store, chat, back) { go(Route.Search(id)) } }, { Under(store, chat, go); Composer(chat.field, if (chat.model.state.works) queue else message, chat::send, if (chat.model.state.works) chat::stop else null, focused = r.write, model = if (chat.model.loaded) faceOf(store, chat) { choosing = true } else null) }) { room ->
         val why = chat.refused; val trouble = (store.connection as? Connection.Offline)?.trouble
         if (!chat.model.loaded && chat.model.boxes.isEmpty() && (why != null || trouble != null)) Box(Modifier.fillMaxSize().padding(room).verticalScroll(rememberScrollState()).padding(16.dp), Alignment.Center) {
             if (why != null) Text(why, style = quiet(16)) else trouble?.let { Note(it.title(store.computer.name), it.advice) }
@@ -141,9 +141,9 @@ private fun faceOf(store: Store, chat: OpenChat, press: () -> Unit): ModelFace {
     Scaffold(Modifier.background(Theme.ground).imePadding().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)), top, { Column { bottom() } }, containerColor = Theme.ground, contentWindowInsets = WindowInsets(0), content = content)
 
 /** The name in a capsule, and under it the agent and how large its context is; while there's no connection, that. */
-@Composable private fun ChatBar(store: Store, chat: OpenChat, back: () -> Unit) = Bounded {
+@Composable private fun ChatBar(store: Store, chat: OpenChat, back: () -> Unit, search: () -> Unit) = Bounded {
     val m = chat.model.meta; val name = if (chat.model.loaded) m.name else store.list?.row(chat.id)?.name ?: tr("Chat", "Чат")
-    TopBar(back) {
+    TopBar(back, if (store.server?.can("chat_search") == true && chat.model.loaded) search else null) {
         Text(name, Modifier.semantics { heading() }, style = ui(15, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
         val off = store.connection
         if (off == Connection.Connecting) Text(tr("Connecting", "Подключение"), style = ui(11.5, FontWeight.Medium, Theme.muted), maxLines = 1)
@@ -155,8 +155,9 @@ private fun faceOf(store: Store, chat: OpenChat, press: () -> Unit): ModelFace {
     }
 }
 
-@Composable private fun TopBar(back: () -> Unit, title: (@Composable () -> Unit)?) = Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)).padding(horizontal = 8.dp, vertical = 4.dp)) {
+@Composable private fun TopBar(back: () -> Unit, search: (() -> Unit)? = null, title: (@Composable () -> Unit)?) = Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)).padding(horizontal = 8.dp, vertical = 4.dp)) {
     Box(Modifier.align(Alignment.CenterStart).clip(CircleShape).background(Theme.surface).border(1.dp, Theme.line, CircleShape)) { IconPress(Glyph.Left, tr("Back", "Назад"), Theme.text, press = back) }
+    if (search != null) Box(Modifier.align(Alignment.CenterEnd).clip(CircleShape).background(Theme.surface).border(1.dp, Theme.line, CircleShape)) { IconPress(Glyph.Search, tr("Search", "Поиск"), Theme.text, press = search) }
     if (title != null) Column(Modifier.align(Alignment.Center).padding(horizontal = 56.dp).clip(CircleShape).background(Theme.surface).border(1.dp, Theme.line, CircleShape).heightIn(min = 48.dp).padding(horizontal = 18.dp, vertical = 4.dp), Arrangement.Center, Alignment.CenterHorizontally) { title() }
 }
 
@@ -187,7 +188,7 @@ fun Context.web(url: String) {
     val agent = (b.field.pick?.let { Engine.running(it.model) } ?: Engine.of(store.list?.start?.engine) ?: Engine.Claude).title; var choosing by rememberSaveable { mutableStateOf(false) }
     val face = store.models.let { m -> ModelFace(m.label(b.pick.model), m.level(b.pick)?.let(ModelInfo::effortName)) { choosing = true } }
     if (choosing) ModelPanel(store, b.pick, false, { null }, { choosing = false }, b.field::choose)
-    Written({ TopBar(back, null) }, { Composer(b.field, listOf(tr("Message", "Сообщение")), b::send, sending = b.sending, focused = project.isNotEmpty(), model = face) }) { room ->
+    Written({ TopBar(back, null, null) }, { Composer(b.field, listOf(tr("Message", "Сообщение")), b::send, sending = b.sending, focused = project.isNotEmpty(), model = face) }) { room ->
         Box(Modifier.fillMaxSize().padding(room).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp), Alignment.Center) {
             Column(readable.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
                 Beacon(if (b.sending) Beacon.Working else Beacon.Idle, 12.dp)

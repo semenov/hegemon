@@ -55,6 +55,11 @@ class Site(private val store: Store, private val at: Route.Site) {
 
     private val port = at.url?.let(SiteLink::port)
     val address = if (port != null) "localhost:$port" else at.src.orEmpty().substringBefore('#').substringBefore('?').substringAfterLast('/')
+    /** A page in the project's files, not a server. */
+    val isPage = port == null
+    /** Where a word about it goes: the chat, with `task` to that one's agent. */
+    val about get() = at.chat ?: store.projects?.firstOrNull { it.name == at.project }?.chat
+    val task = at.task
     /** What a page keeps (its sign-in, say) is kept for each project apart: all of them are localhost. */
     val keeps = "site-" + UUID.nameUUIDFromBytes("${store.computer.id}/${at.chat ?: at.project}".toByteArray())
 

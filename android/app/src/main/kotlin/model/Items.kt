@@ -68,7 +68,7 @@ import java.util.UUID
     }
 }
 
-private fun moment(s: String): Long? = try { OffsetDateTime.parse(s).toInstant().toEpochMilli().takeIf { it > 0 } } catch (_: DateTimeException) { null }
+fun moment(s: String): Long? = try { OffsetDateTime.parse(s).toInstant().toEpochMilli().takeIf { it > 0 } } catch (_: DateTimeException) { null }
 
 @Immutable @Serializable data class FileRef(val name: String, val size: Long = 0)
 

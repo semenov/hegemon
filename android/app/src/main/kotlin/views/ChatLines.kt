@@ -190,7 +190,7 @@ class End(following: Boolean) {
         if (box == null) select = null else SelectSheet(chat.said(box)) { select = null } }
 }
 
-@Composable private fun LineView(line: Line, chat: ChatModel, menu: (String) -> Unit, earlier: () -> Unit) {
+@Composable fun LineView(line: Line, chat: ChatModel, menu: (String) -> Unit, earlier: () -> Unit) {
     val item = line.item
     val hold: (() -> Unit)? = remember(line.key, item?.text.isNullOrEmpty()) { if (item == null || item.text.isNullOrEmpty() || item.kind == "tool" || item.kind == "ask" || item.kind == "compact") null else { { menu(item.id) } } }
     CompositionLocalProvider(LocalItem provides item?.id.orEmpty(), LocalHold provides hold) {

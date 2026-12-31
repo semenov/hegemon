@@ -91,6 +91,12 @@ class Field(private val world: World, val store: Store, private val box: String)
     fun removeSecret(n: Int) { if (n in secrets.indices) secrets.removeAt(n); forgetNumber() }
     private fun forgetNumber() { if (read && kept.tried != null) keep(kept.copy(tried = null)) }
     fun quote(q: Quote) { if (q !in quotes) quotes += q; wanted = true; typed() }
+    /** A place of a site, with its picture: one at a time, in the stead of `old`. The words stay. Null: no place any more. */
+    fun place(q: Quote?, picture: Enclosure?, old: Enclosure?) {
+        quotes.clear(); if (q != null) quotes += q
+        if (old != null && enclosed.remove(old)) world.dropEnclosed(listOf(old))
+        if (picture != null) add(picture) else typed()
+    }
     fun unquote(q: Quote) { quotes -= q; typed() }
     fun choose(p: ModelPick) { pick = p; typed() }
 

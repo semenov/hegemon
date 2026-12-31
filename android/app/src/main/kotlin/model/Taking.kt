@@ -61,11 +61,19 @@ class Taking(private val context: Context, private val world: World) {
                 if (much > 1) d.setTargetSize(max(1, (w / much).toInt()), max(1, (h / much).toInt()))
                 d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
             }.let { b -> if (!b.hasAlpha()) b else createBitmap(b.width, b.height).also { Canvas(it).run { drawColor(Color.WHITE); drawBitmap(b, 0f, 0f, null) } } } // a JPEG has no see-through: it would be black
-            val much = max(max(full.width, full.height) / 240f, 1f)
-            val small = ByteArrayOutputStream().also { full.scale(max(1, (full.width / much).toInt()), max(1, (full.height / much).toInt())).compress(Bitmap.CompressFormat.JPEG, 70, it) }.toByteArray()
-            val id = world.disk.enclose { if (!full.compress(Bitmap.CompressFormat.JPEG, 82, it)) throw IOException("no JPEG") }
-            Took.Got(Enclosure(id, size = world.disk.enclosed(id).length(), thumb = small.base64()))
+            keep(full)
         } ?: Took.Nothing
+    }
+    /** What this app has drawn itself: a site's page with a place outlined. */
+    suspend fun shot(b: Bitmap): Enclosure? = withContext(Dispatchers.IO) { try {
+        val much = max(b.width, b.height) / 1568f
+        keep(if (much > 1) b.scale(max(1, (b.width / much).toInt()), max(1, (b.height / much).toInt())) else b).it
+    } catch (e: IOException) { Log.add("no picture of a site: ${e.brief}"); null } }
+    private fun keep(full: Bitmap): Took.Got {
+        val much = max(max(full.width, full.height) / 240f, 1f)
+        val small = ByteArrayOutputStream().also { full.scale(max(1, (full.width / much).toInt()), max(1, (full.height / much).toInt())).compress(Bitmap.CompressFormat.JPEG, 70, it) }.toByteArray()
+        val id = world.disk.enclose { if (!full.compress(Bitmap.CompressFormat.JPEG, 82, it)) throw IOException("no JPEG") }
+        return Took.Got(Enclosure(id, size = world.disk.enclosed(id).length(), thumb = small.base64()))
     }
 
     suspend fun file(u: Uri): Took {

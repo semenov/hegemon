@@ -169,6 +169,7 @@ object Markdown {
     }
     private val spaces = Regex("\\s+")
     private fun line(w: Words) = Words(w.source.trim().replace(spaces, " ")).runs.joinToString("") { it.text }
+    fun plain(b: Block) = plain(listOf(b))
     private fun plain(blocks: List<Block>): String = blocks.mapIndexed { i, b ->
         when (b) {
             is Block.Paragraph -> line(b.words)

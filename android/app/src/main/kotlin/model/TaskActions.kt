@@ -163,8 +163,11 @@ class Fetched(private val store: Store, private val field: (box: String) -> Fiel
     private val fields = HashMap<String, Field>()
     /** A field that belongs to a page and not to a chat: what's written about files there. */
     fun box(id: String) = fields.getOrPut(id) { field(id) }
+    private var search: ChatSearching? = null
+    /** The last chat that was looked through: what was found is there when one comes back. */
+    fun searching(chat: String) = search?.takeIf { it.chat == chat } ?: ChatSearching(store, chat).also { search = it }
     private val remarks = HashMap<String, TaskRemark>()
-    fun remark(chat: String, id: String) = remarks.getOrPut(id) { TaskRemark(store, chat, id, field("change:$id")) }
+    fun remark(chat: String, id: String, box: String = "change:$id") = remarks.getOrPut(box) { TaskRemark(store, chat, id, field(box)) }
     private val entries = HashMap<String, OpenEntry>()
     fun entry(id: String) = entries.getOrPut(id) { OpenEntry(store, id, field("entry:$id")) }
 }
@@ -222,7 +225,7 @@ class OpenTask(store: Store, val chat: String, val id: String, field: Field) : S
     } catch (e: PictureTrouble) { throw e } catch (e: IOException) { throw PictureTrouble(e.shown) }
 }
 
-/** What's written about the lines a task changed; it goes to its own agent, as from the task's page. The field is the page's, not the file's: lines of several can go together. */
+/** What's written about the lines a task changed, or about its site; it goes to its own agent, as from the task's page. The field is the page's, not the file's: lines of several can go together. */
 class TaskRemark(store: Store, val chat: String, val id: String, field: Field) : Saying(store, field) {
     var sent by mutableIntStateOf(0); private set
     fun say() { val own = store.fetched.task(chat, id); send(store.doer(chat, id, own.found), "/api/chats/$chat/saytodo", { put("id", id) }) { sent++; own.said = true; own.load() } }
