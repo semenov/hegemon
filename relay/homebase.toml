@@ -9,4 +9,5 @@ name = "lunokod"
   paths = ["/v1/*", "/pair", "/signin", "/privacy", "/healthz", "/install", "/dl/*"]
   health = "/healthz"
   volumes = ["/data"]
+  backup = ["/data"]
   memory = "128m"
