@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"cmp"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -246,7 +247,7 @@ func gitOK(dir string, args ...string) bool {
 // ---- which copy ----
 
 // pickCopy is the copy for a task, of those not in use: where its branch is, or the one it had last, or one
-// that's there already, else a new one. There's no limit here: how many tasks go at once is the queue's business.
+// that's there already, else a new one. One that didn't open lately is passed by (setAside), unless the branch is there. There's no limit here: how many tasks go at once is the queue's business.
 func pickCopy(main, branch string, last int, used []int) int {
 	free := slices.DeleteFunc(copiesOf(main), func(n int) bool { return slices.Contains(used, n) })
 	for _, n := range free {
@@ -254,6 +255,7 @@ func pickCopy(main, branch string, last int, used []int) int {
 			return n
 		}
 	}
+	free = slices.DeleteFunc(free, func(n int) bool { return isAside(copyDir(main, n)) })
 	if slices.Contains(free, last) {
 		return last
 	}
@@ -270,6 +272,67 @@ func pickCopy(main, branch string, last int, used []int) int {
 	}
 }
 
+// asideFor is how long a copy that didn't open isn't given to a task: what was wrong may be over by then.
+const asideFor = time.Hour
+
+var asideCopies sync.Map // the copy's folder: when it didn't open (time.Time)
+
+func setAside(dir string, why error) {
+	asideCopies.Store(dir, time.Now())
+	log.Printf("copy %s set aside, another is taken: %v", dir, why)
+}
+
+func isAside(dir string) bool {
+	at, ok := asideCopies.Load(dir)
+	return ok && time.Since(at.(time.Time)) < asideFor
+}
+
+// errBase: the project's folder is on a branch nothing can be merged into; another copy wouldn't help.
+var errBase = errors.New("put it back on the branch the tasks are merged into")
+
+// holdsBranch: the copy, or a repository in it, is on the branch, or in the middle of its rebase: what isn't committed there is that task's.
+func holdsBranch(main string, n int, branch string) bool {
+	dirs := []string{copyDir(main, n)}
+	for _, i := range placeAt(main, n, branch, "").inner() {
+		dirs = append(dirs, i.Dir)
+	}
+	return slices.ContainsFunc(dirs, func(d string) bool { return there(d) && (gitBranch(d) == branch || rebased(d) == branch) })
+}
+
+// lockLeft is how old a git's lock is when it's taken for one left behind by a git that was killed.
+const lockLeft = 5 * time.Minute
+
+// unlock removes the locks that a git killed halfway left in the copy: with them nothing can be added, committed or switched there.
+// Only old ones, and only where no program works.
+func unlock(dir string) {
+	gd, err := git(dir, "rev-parse", "--absolute-git-dir")
+	if err != nil {
+		return
+	}
+	old := func(p string) bool {
+		st, err := os.Lstat(p)
+		return err == nil && st.Mode().IsRegular() && time.Since(st.ModTime()) > lockLeft
+	}
+	locks := slices.DeleteFunc([]string{filepath.Join(gd, "index.lock"), filepath.Join(gd, "HEAD.lock")}, func(p string) bool { return !old(p) })
+	if len(locks) == 0 {
+		return
+	}
+	if why := copyNeeded(dir, programs); why != "" {
+		log.Printf("copy %s: a lock of git's stays: %s", dir, why)
+		return
+	}
+	for _, p := range locks {
+		if !old(p) { // looking at the programs takes seconds
+			continue
+		}
+		if err := os.Remove(p); err != nil {
+			log.Printf("copy %s: %v", dir, err)
+			continue
+		}
+		log.Printf("copy %s: a lock left by git removed: %s", dir, filepath.Base(p))
+	}
+}
+
 // openCopy makes the copy ready for the task: made if it isn't there, freed of what another task left in it,
 // on the task's branch, to be merged into base ("": the branch the project's folder is on).
 func openCopy(main string, n int, branch, base string) (workplace, error) {
@@ -278,7 +341,7 @@ func openCopy(main string, n int, branch, base string) (workplace, error) {
 	}
 	w := placeAt(main, n, branch, base)
 	if base == "" || base == branch {
-		return w, fmt.Errorf("the project's folder is on %q: put it back on the branch the tasks are merged into", base)
+		return w, fmt.Errorf("the project's folder is on %q: %w", base, errBase)
 	}
 	if err := os.MkdirAll(copiesRoot(), 0o755); err != nil {
 		return w, err
@@ -286,6 +349,7 @@ func openCopy(main string, n int, branch, base string) (workplace, error) {
 	if err := w.open(base); err != nil {
 		return w, err
 	}
+	asideCopies.Delete(w.Dir)
 	touchCopy(w.Dir)
 	w.Brought, w.Kept, w.Lacks = bring(main, w.Dir)
 	w.Open = uncommitted(main)
@@ -311,6 +375,7 @@ func (w *workplace) open(from string) error {
 			return fmt.Errorf("%s isn't a copy of this project: look what's there and move it away", w.Dir)
 		}
 	}
+	unlock(w.Dir)
 	has := hasBranch(main, branch)
 	if gitBranch(w.Dir) != branch || !has {
 		if err := park(w.Dir); err != nil {
@@ -388,6 +453,7 @@ func underWay(dir string) string {
 // park frees a copy with nothing lost: a merge or rebase in the middle is kept as it stands under a ref and
 // undone, what isn't committed goes to the branch as one last commit, which openCopy takes back.
 func park(dir string) error {
+	unlock(dir)
 	id := []string{"-c", "user.name=Hegemon", "-c", "user.email=hegemon@localhost", "-c", "commit.gpgsign=false"}
 	if op := underWay(dir); op != "" {
 		branch := cmp.Or(gitBranch(dir), rebased(dir)) // in a rebase HEAD is off the branch

@@ -52,6 +52,10 @@ Several at once, the queue: `docs/task-queue.md`; what there's one of on the com
     - `TestBuilds*`. What would go from the real copies, nothing deleted: `TOWER_BUILDS_OF=~/.hegemon/copies ../tools/go.sh test -run TestBuildsDry -v .`
   - **What a copy doesn't have is told** (`workplace.note`). Ignored files up to 1 MB are brought (`bring`; not logs; `.claude`'s, and what `.worktreeinclude` names); changed in the copy: kept, and the agent is told. Ignored folders and larger files are only named
     (`Lacks`), with how to copy a folder at once (`cloneHint`: a clone, takes no room). So is what isn't committed in the project's folder (`Open`): not the task's, unless it's about that. The chat is told that what it leaves uncommitted a task won't see (`inCopies`).
+  - **A copy that doesn't open** (hgm-zwdgqy): a git killed in the middle of a commit leaves `index.lock` (or `HEAD.lock`), and nothing can be added or switched there.
+    - `unlock` removes one older than 5 minutes when the copy is opened or parked, if no program works in it (`copyNeeded`). A fresh one stays.
+    - Still doesn't open: the task gets another copy at once, a free or a new one (`otherPlace`). The first stays as it is, with a line in the log, and is given to nobody for an hour (`setAside`, in memory only), except to the task whose branch is there.
+    - Not taken elsewhere when the task's own branch is in that copy: its unfinished work would be left behind. Then as below. `TestCopyLeftLocked`, `TestCopyBroken*`.
   - **No copy could be made** (no room on the disk, a folder in the way): tried again in 5 minutes, then the task is done in the project's folder as where there's no git, one at a time there, and its history says why (`noPlace`, `Todo.NoCopy`). At once if the folder is on the
     task's own branch. The next go tries a copy again. So the queue never stands on it.
   - Claude keeps a session by its folder: `moveSession` moves the transcript when the task changes folders (`ChatMeta.Copy`, `projectDir`; `mainDir` is

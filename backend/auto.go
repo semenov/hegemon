@@ -827,6 +827,9 @@ func (c *Chat) startTask(id string) {
 
 	w, err := c.openPlace(r, now, job)
 	if err != nil {
+		w, job, err = c.otherPlace(r, now, job, err)
+	}
+	if err != nil {
 		log.Printf("chat %s: task %s: no place to work: %v", c.meta.ID[:8], now.Key, err)
 		c.noPlace(id, job, err)
 		return

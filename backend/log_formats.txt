@@ -178,6 +178,7 @@ copies of %s: %v
 copies: builds stay, the running programs can't be seen: %v
 copy %s made
 copy %s removed: not needed for %v
+copy %s set aside, another is taken: %v
 copy %s stays: %s
 copy %s: %s is there already
 copy %s: %s kept in %s, %d MB
@@ -185,6 +186,8 @@ copy %s: %s/%s moved to %s
 copy %s: %s: %v
 copy %s: %v
 copy %s: a build stays: %s
+copy %s: a lock left by git removed: %s
+copy %s: a lock of git's stays: %s
 copy %s: builds removed, %d MB, not used for %v: %s
 copy %s: unfinished work committed to %s
 copying: %v

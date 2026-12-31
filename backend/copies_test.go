@@ -963,3 +963,108 @@ func TestUse(t *testing.T) {
 }
 
 func lookGit() (string, error) { return exec.LookPath("git") }
+
+// lockIn leaves in the copy the lock of a git killed halfway, that old.
+func lockIn(t *testing.T, dir string, old time.Duration) string {
+	t.Helper()
+	p := filepath.Join(gitRun(t, dir, "rev-parse", "--absolute-git-dir"), "index.lock")
+	write(t, p, "")
+	at := time.Now().Add(-old)
+	if err := os.Chtimes(p, at, at); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+// A git killed in the middle of a commit leaves its lock: an old one goes when the copy is opened, with nothing of the unfinished work
+// lost; a fresh one stays, and one in a copy where a program works.
+func TestCopyLeftLocked(t *testing.T) {
+	main := gitRig(t)
+	w := workIn(t, main, 1, "hgm-aaaaaa")
+	write(t, filepath.Join(w.Dir, "half.txt"), "half")
+	lock := lockIn(t, w.Dir, 0)
+	if _, err := openCopy(main, 1, "hgm-bbbbbb", ""); err == nil || !there(lock) {
+		t.Fatal("a fresh lock was removed", err)
+	}
+	lockIn(t, w.Dir, time.Hour)
+	cmd := exec.Command("/bin/sh", "-c", "echo; cat")
+	cmd.Dir = w.Dir
+	in, _ := cmd.StdinPipe()
+	out, _ := cmd.StdoutPipe()
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	io.ReadFull(out, make([]byte, 1)) // it's up
+	_, err := openCopy(main, 1, "hgm-bbbbbb", "")
+	in.Close()
+	cmd.Wait()
+	if err == nil || !there(lock) {
+		t.Fatal("a lock was removed under a program", err)
+	}
+	workIn(t, main, 1, "hgm-bbbbbb")
+	if there(lock) || there(filepath.Join(w.Dir, "half.txt")) {
+		t.Fatal("the lock or the other's work is still there")
+	}
+	lockIn(t, w.Dir, time.Hour) // also where the branch is there already
+	workIn(t, main, 1, "hgm-bbbbbb")
+	if there(lock) {
+		t.Fatal("the lock is still there")
+	}
+	workIn(t, main, 1, "hgm-aaaaaa")
+	if read(filepath.Join(w.Dir, "half.txt")) != "half" {
+		t.Fatal("the unfinished work is lost")
+	}
+}
+
+// A copy that doesn't open: the task begins in another at once, not in the project's folder, so merging goes on; the one that didn't
+// open stays as it is, and the next task isn't given it.
+func TestCopyBroken(t *testing.T) {
+	r := newAutoRig(t)
+	main := r.c.projectDir()
+	makeRepo(t, main)
+	bad := workIn(t, main, 1, "hgm-zzzzzz")
+	write(t, filepath.Join(bad.Dir, "half.txt"), "half")
+	lock := lockIn(t, bad.Dir, 0)
+	r.add("A", "B")
+	r.doing("A")
+	if got := r.room("A").projectDir(); got != copyDir(main, 2) {
+		t.Fatal(got)
+	}
+	r.c.mu.Lock()
+	j, _ := r.c.auto().job("A")
+	a := r.c.todos[r.c.todoAt("A")]
+	free := r.c.mergeFree("A")
+	r.c.mu.Unlock()
+	if j.Copy != 2 || a.lastRun().Repos[0].Copy != 2 || a.NoCopy != "" || !free {
+		t.Fatalf("%+v %+v %v", j, a.lastRun().Repos, free)
+	}
+	if read(filepath.Join(bad.Dir, "half.txt")) != "half" || gitBranch(bad.Dir) != "hgm-zzzzzz" || !there(lock) {
+		t.Fatal("the copy that didn't open was changed")
+	}
+	if n := pickCopy(main, "hgm-x", 1, []int{2}); n != 3 {
+		t.Fatal("it's given out again:", n)
+	}
+	if n := pickCopy(main, "hgm-zzzzzz", 0, []int{2}); n != 1 {
+		t.Fatal("its own task doesn't find it:", n)
+	}
+	r.reportIn("A", "done", "ok")
+	r.doing("B")
+	if got := r.room("B").projectDir(); got != copyDir(main, 2) {
+		t.Fatal(got)
+	}
+}
+
+// The task's own unfinished work is in the copy that doesn't open: it isn't begun elsewhere without it.
+func TestCopyBrokenOwn(t *testing.T) {
+	r := newAutoRig(t)
+	main := r.c.projectDir()
+	makeRepo(t, main)
+	w := workIn(t, main, 1, "hgm-aaaaaa")
+	write(t, filepath.Join(w.Dir, "half.txt"), "half")
+	workIn(t, main, 2, "hgm-bbbbbb")
+	why := io.ErrUnexpectedEOF
+	got, j, err := r.c.otherPlace(r.c, Todo{ID: "A", Key: "hgm-aaaaaa"}, Job{Task: "A", Copy: 1, Base: "main"}, why)
+	if got != nil || j.Copy != 1 || err != why || gitBranch(copyDir(main, 2)) != "hgm-bbbbbb" {
+		t.Fatal(got, j, err)
+	}
+}

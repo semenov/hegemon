@@ -2,6 +2,7 @@ package main
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"log"
 	"os/exec"
@@ -342,6 +343,59 @@ func (r *Chat) endRoom(needed func(p *claudeProc) bool) {
 	select {
 	case <-p.done:
 	case <-time.After(leashMost):
+	}
+}
+
+// otherPlace: the task's copy didn't open (why); it gets another that's free, or a new one, and the one that didn't open is set aside as it
+// is. Not when the task's own unfinished work is there: that would be left behind. Under autoMu, no other lock.
+func (c *Chat) otherPlace(r *Chat, t Todo, j Job, why error) (*workplace, Job, error) {
+	was := j
+	if j.Copy == 0 || errors.Is(why, errBase) {
+		return nil, was, why
+	}
+	c.mu.Lock()
+	main, used := c.mainDir(), c.usedCopies(t.ID)
+	c.mu.Unlock()
+	failed, first := map[int]error{}, why
+	for {
+		if holdsBranch(main, j.Copy, t.branch()) {
+			return nil, was, first
+		}
+		failed[j.Copy] = why
+		used = append(used, j.Copy)
+		j.Copy = pickCopy(main, t.branch(), 0, used)
+		made := !there(copyDir(main, j.Copy))
+		var w *workplace
+		if w, why = c.openPlace(r, t, j); why == nil {
+			for n, err := range failed {
+				setAside(copyDir(main, n), err)
+			}
+			c.mu.Lock()
+			for _, id := range c.together(t.ID) {
+				c.setJob(id, func(o *Job) { o.Copy = j.Copy })
+				if i := c.todoAt(id); i >= 0 && len(c.todos[i].Runs) > 0 {
+					run := c.todos[i].lastRun()
+					for n := range run.Repos {
+						if run.Repos[n].Copy == was.Copy {
+							run.Repos[n].Copy = j.Copy
+						}
+					}
+				}
+			}
+			c.todosChanged()
+			c.mu.Unlock()
+			return w, j, nil
+		}
+		dir := copyDir(main, j.Copy)
+		log.Printf("copy %s: %v", dir, why)
+		if made { // nor would one more: it isn't the copies
+			if there(dir) && sameRepo(main, dir) {
+				if err := dropCopy(main, dir); err != nil {
+					log.Printf("copy %s: %v", dir, err)
+				}
+			}
+			return nil, was, first
+		}
 	}
 }
 
