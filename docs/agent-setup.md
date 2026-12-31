@@ -56,3 +56,13 @@ OpenAI's app-server page says that signing in through the app-server isn't meant
 `go test -run 'TestSetup|TestClaudeSignedOut' .` has stand-ins. `TestSetupLive` (its command is above it) runs the real installers in an empty `HOME`, and begins Codex's and OpenCode's sign-in. Before anything that may sign in: `sandbox-exec` with
 `/usr/bin/open` and `lsopen` denied, or a browser opens in the user's face. **Not tried: any sign-in to its end**, that takes the user; the browser opened by the server that launchd runs; Linux (it builds).
 The app: `tools/stage-agents.sh` and the UI test `ConnectAgents` (`docs/testing.md`).
+
+## No calls to pay on an iPhone and an iPad (hgm-r7chjd, Dec 31)
+
+Apple's rules 3.1.1 and 3.1.3: outside the US store an app mustn't call to pay past the App Store. So there it's only said what's missing ("No OpenCode Go subscription", "You've hit your usage limit"), that nothing is lost,
+and what can be done: check again, another model or agent. **No prices, no addresses where one pays, no "buy" or "top up"**, in the example and in notifications neither. Signing in, and showing what's left or was spent, is fine. The Mac's app isn't from the store and
+has all of it: `Paying.shown` (`Views/OutLinks.swift`).
+
+- The server's texts are the same for all, so the address goes apart, `pay` (`backend/pay.go`), and only the Mac shows it (`PayLink`), under the answer or the task that broke off. `TestNoCallToPay` reads `russian.json` for such words.
+- The agents call to pay too: Codex's "Upgrade to Pro (https://chatgpt.com/explore/pro)… to purchase more credits", Claude's "/usage-credits to buy more". `payless` takes such sentences out on the way to the apps and into notifications; on disk the words stay.
+- OpenRouter's texts in chats from before Dec 31 keep their old words in English; in Russian they're shown without the call.

@@ -51,7 +51,7 @@ What each holds in full: `docs/contents.md`.
 - `opencode.md`, `codex.md`, `antigravity.md`: each agent's own: chats, tasks, sandbox, trying it
 - `token-usage.md`: tokens, limits, the forecast; `step-checks.md`: the gate, the agents' reviewers
 - `parity.md`: what works with which agent; a new feature gets a line there
-- `agent-setup.md`: installing an agent and signing in from the app
+- `agent-setup.md`: installing an agent and signing in from the app; no prices or calls to pay on an iPhone
 - `instructions.md`: what the agents are told, and what never
 - `protocol.md`: the protocol, changed with the code (`TestProtocolDoc`); `protocol-review.md`: what's wrong with it
 - `versions.md`: versions of the apps, the server and the relay together
@@ -67,7 +67,7 @@ What each holds in full: `docs/contents.md`.
 - `mine.md`: the user's own, not in git: device ids, servers, where keys lie; before installing, deploying or touching a key
 - `language.md`: every new text in English and Russian, the app's words
 - `first-launch.md`, `few-projects.md`: the first launch; the app with one project
-- `example.md`: the example without a computer, for Apple's reviewer too; `app-store/`: the privacy policy (what the relay keeps or sends changes: so does it), the card
+- `example.md`: the example without a computer, for Apple's reviewer too; `app-store/`: the card; the privacy policy is `relay/privacy.*.md` (what the relay keeps or sends changes: so does it)
 - `linux.md`: the server on Linux
 - `android.md`: the app for Android; `android-dictation.md`: dictation there
 - `release.md`: installing for others, a release (only with the user's yes), the archive for TestFlight (`tools/archive.py`)

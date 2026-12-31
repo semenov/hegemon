@@ -6,6 +6,7 @@ import SwiftUI
 struct SettingsSheet: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
     @State private var error: String?
     @State private var choosing = false
     @State private var confirmForget = false
@@ -97,6 +98,8 @@ struct SettingsSheet: View {
                 opens(ReportSheet.title, "", id: "report") { report = true }
                     .panel(isPresented: $report) { ReportSheet().environment(store) }
             }
+            divider
+            opens(Privacy.title, "", id: "privacy") { openURL(Privacy.url) }
         }
     }
 

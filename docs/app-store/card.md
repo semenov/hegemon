@@ -68,7 +68,7 @@ If "Hegemon" is taken: "Hegemon: Coding Agents". Others' names (Claude, Codex) o
 | Bundle ID, SKU | `ai.semenov.hegemon`, `hegemon-ios` |
 | Categories | Developer Tools; second: Productivity |
 | Price | Free, no purchases in the app |
-| Privacy policy's address | https://hegemon.semenov.ai/privacy (the page: hgm-r7chjd) |
+| Privacy policy's address | https://hegemon.semenov.ai/privacy (`relay/privacy.go`; it opens once the relay is deployed) |
 | Support address | [a page or an email that's answered]; obligatory |
 | Marketing address | https://hegemon.semenov.ai, optional |
 | Copyright | 2026 [name] |
@@ -91,7 +91,7 @@ The bar "Example" is on them; for the card that's honest and may stay.
 
 ## App Privacy (the questionnaire)
 
-By what the code does (`privacy.en.md`). Tracking: **no**. "Collected" means sent off the device and kept longer than the request takes.
+By what the code does (`relay/privacy.en.md`). Tracking: **no**. "Collected" means sent off the device and kept longer than the request takes.
 
 | Kind of data | Collected? | Linked to the person | For |
 |---|---|---|---|
@@ -108,6 +108,6 @@ Apple counts what goes to the agents' companies from the user's own computer, un
 
 1. Accept Apple's agreements, make the app's record in App Store Connect, see whether the name is free.
 2. Decide the support address, the name in the copyright, the trader status.
-3. Read the privacy policy and put a date on it.
+3. Read the privacy policy (`relay/privacy.en.md`, `privacy.ru.md`), put the day at its top, deploy the relay.
 4. Film the video (`review.md`), or say that a task may film the simulator and the Mac's screen.
 5. Send the request about the example, before the first review.

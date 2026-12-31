@@ -129,6 +129,11 @@ struct PairView: View {
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("pair.report")
                     .panel(isPresented: $report) { ReportSheet().environment(store) }
+                    Link(destination: Privacy.url) {
+                        Text(Privacy.title).font(.ui(13.5)).foregroundStyle(Theme.faint).frame(maxWidth: .infinity, minHeight: 32).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("pair.privacy")
                 }
             }
             .padding(24)

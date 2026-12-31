@@ -1,6 +1,6 @@
 # Hegemon: Privacy Policy
 
-*Draft, not published. In force from: [date]. Contact: [support address].*
+*Updated on December 31, 2026. To write to us: "Report a problem" in the app, or, openly to all, [on GitHub](https://github.com/semenov/hegemon/issues).*
 
 Hegemon is an app for iPhone, iPad and Mac that talks to coding agents, such as Claude Code or Codex, running **on your own computer**. In short:
 

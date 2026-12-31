@@ -1,7 +1,7 @@
 package main
 
 // Nothing loads from elsewhere: the pair page holds a pairing code, the sign-in page a token. Both languages are in the
-// page (class en, ru), the browser's is shown.
+// page (class en, ru); shown is the browser's, or the one asked for with ?lang=, as the app does.
 const pageStyle = `<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <style>
@@ -10,7 +10,10 @@ const pageStyle = `<meta name="viewport" content="width=device-width, initial-sc
   main { max-width: 600px; margin: 0 auto; padding: 64px 24px 80px; }
   h1 { font-size: 40px; line-height: 1.15; margin: 0 0 14px; }
   h2 { font-size: 20px; margin: 36px 0 6px; }
-  p { color: #A0A0AB; }
+  p, li { color: #A0A0AB; }
+  ul { padding-left: 20px; }
+  li { margin: 6px 0; }
+  strong { color: #ECECF1; font-weight: 600; }
   a { color: #79B8FF; }
   .beacon { width: 12px; height: 12px; border-radius: 50%; background: #5CF2CF;
             box-shadow: 0 0 18px #5CF2CF; margin-bottom: 22px; }
@@ -26,7 +29,7 @@ const pageStyle = `<meta name="viewport" content="width=device-width, initial-sc
         margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
   [hidden], html:not([lang=ru]) .ru, html[lang=ru] .en { display: none !important; }
 </style>
-<script>if ((navigator.language || "").toLowerCase().startsWith("ru")) document.documentElement.lang = "ru";</script>`
+<script>if ((new URLSearchParams(location.search).get("lang") || navigator.language || "").toLowerCase().startsWith("ru")) document.documentElement.lang = "ru";</script>`
 
 const landingHTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Hegemon</title>` + pageStyle + `</head>
 <body><main>
@@ -48,13 +51,14 @@ Files are encrypted too, and deleted once the computer has them, or after an hou
 <code>hegemon logout</code> on the computer removes it from here, and your email with the last one.</p>
 <p>If you report a problem from the app, what you wrote and the versions and logs it showed you come here readable, go on to us as a letter
 and are deleted here once it's out, after a month at the latest. Names, paths and messages are left out of those logs.</p>
+<p><a href="/privacy?lang=en">Privacy policy</a></p>
 </div>
 <div class="ru">
 <p>Чат с агентами на вашем компьютере (Claude Code, Codex, OpenCode, Antigravity) с айфона, айпада или Мака.</p>
 <h2>На компьютере</h2>
 <p>Мак (macOS 13 или новее) или Linux с systemd. В терминале:</p>
 <pre>curl -fsSL https://hegemon.semenov.ai/install | sh</pre>
-<p>Команда поставит Hegemon без прав администратора, спросит вашу почту и покажет код для телефона. Новый код в любой момент даёт
+<p>Команда поставит Hegemon без прав администратора и покажет код для телефона. Новый код в любой момент даёт
 <code>~/.local/bin/hegemon pair</code>, удаляет Hegemon <code>~/.local/bin/hegemon uninstall</code>. Обновляется он сам. Исходники <a href="https://github.com/semenov/hegemon">на GitHub</a>.</p>
 <h2>На телефоне</h2>
 <p>Откройте приложение и наведите его на код или введите цифры.</p>
@@ -65,6 +69,7 @@ and are deleted here once it's out, after a month at the latest. Names, paths an
 <code>hegemon logout</code> на компьютере убирает его отсюда, а с последним и вашу почту.</p>
 <p>Если вы сообщите из приложения о проблеме, ваши слова, версии и журнал, которые оно вам показало, придут сюда в открытом виде и уйдут нам письмом.
 Здесь они удаляются, как только письмо ушло, самое позднее через месяц. Имён, путей и сообщений в этом журнале нет.</p>
+<p><a href="/privacy?lang=ru">Политика конфиденциальности</a></p>
 </div>
 </main></body></html>`
 

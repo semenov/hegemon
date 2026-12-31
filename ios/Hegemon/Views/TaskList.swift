@@ -1042,6 +1042,7 @@ private struct TaskDetails: View {
                 }
             } else {
                 MarkdownView(text: words)
+                if t.failed == true { PayLink(at: t.pay) }
             }
             if t.status == .needsYou, let out, chat.store?.agent(out).state != .ready {
                 Button { hideKeyboard(); connecting = out } label: { Text(tr("Sign in", "Войти")).frame(maxWidth: .infinity) }

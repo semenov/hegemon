@@ -257,11 +257,12 @@
         "ts": "2026-03-01T09:19:00Z"
       },
       {
-        "error": "You've hit your limit",
+        "error": "You've hit your limit.",
         "goes_on": 1772370060,
         "id": "end-4",
         "kind": "turn",
         "limit": true,
+        "pay": "https://shop.example/limits",
         "ts": "2026-03-01T09:20:00Z",
         "until": 1772370000
       },

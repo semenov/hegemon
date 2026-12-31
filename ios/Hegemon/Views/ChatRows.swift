@@ -522,8 +522,9 @@ struct TurnFooter: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
+                PayLink(at: item.pay)
             }
-            .accessibilityElement(children: .combine)
+            .accessibilityElement(children: Paying.shown && item.pay != nil ? .contain : .combine)
             .accessibilityIdentifier("turn.error")
         } else if let ms = item.durationMs, ms > 0 {
             // When the answer finished, then how long it took and what it cost, and a button that

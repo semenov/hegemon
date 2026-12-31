@@ -56,6 +56,7 @@ type wireItem struct {
 	Turns      int             `json:"turns,omitempty"`
 	Error      string          `json:"error,omitempty"`
 	SignIn     string          `json:"signin,omitempty"`
+	PayAt      string          `json:"pay,omitempty"` // with Error (payless)
 	Until      int64           `json:"until,omitempty"`
 	Limit      bool            `json:"limit,omitempty"`
 	GoesOn     int64           `json:"goes_on,omitempty"`
@@ -127,9 +128,12 @@ func (it *Item) wire(fold string) *wireItem {
 		t := it.Todo.wire()
 		w.Todo = &t
 	}
+	w.Error, w.PayAt = payless(it.Error)
 	switch {
 	case it.Kind == "user":
 		w.Role = roleOf(it)
+	case it.Kind == "text" && len(it.Text) < 400 && isLimit(it.Text): // Claude says its limit is used up as an answer, too
+		w.Text, _ = payless(it.Text)
 	case it.Kind == "text" && it.Parent == "" && it.State != "streaming":
 		w.Question, w.Replies, w.Tail = asksWith(it.Text)
 	}
@@ -293,6 +297,7 @@ type wireTodo struct {
 	Skipped    string         `json:"skipped,omitempty"`
 	Failed     bool           `json:"failed,omitempty"`
 	SignIn     string         `json:"signin,omitempty"`
+	PayAt      string         `json:"pay,omitempty"` // with Failed (payless)
 	Follows    bool           `json:"follows,omitempty"`
 	Ready      bool           `json:"ready,omitempty"`
 	Place      *wirePlace     `json:"place,omitempty"`
@@ -415,7 +420,9 @@ func (t Todo) wire() wireTodo {
 		MergeAfter: t.MergeAfter, Stands: t.Stands, Awaits: t.Awaits, Next: t.Next,
 		Stage: t.stage(), Engine: engineName(engineOf(t.Model)),
 	}
-	if t.Skipped != "" && !t.Failed {
+	if t.Failed {
+		w.Skipped, w.PayAt = payless(t.Skipped)
+	} else if t.Skipped != "" {
 		w.Question = proseEnd(t.Skipped)
 	}
 	if p := t.Place; p != nil {

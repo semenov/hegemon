@@ -141,8 +141,8 @@ func TestWireTypes(t *testing.T) {
 			}
 		}
 	}
-	check(reflect.TypeOf(Item{}), reflect.TypeOf(wireItem{}), new(filled[Item]()).wire(""), "role fold question replies tail")
-	check(reflect.TypeOf(Todo{}), reflect.TypeOf(wireTodo{}), filled[Todo]().wire(), "question") // Failed
+	check(reflect.TypeOf(Item{}), reflect.TypeOf(wireItem{}), new(filled[Item]()).wire(""), "role fold question replies tail pay")
+	check(reflect.TypeOf(Todo{}), reflect.TypeOf(wireTodo{}), filled[Todo]().wire(), "question pay") // Failed
 	check(reflect.TypeOf(ChatMeta{}), reflect.TypeOf(wireMeta{}), filled[ChatMeta]().wire(), "")
 	auto := filled[Auto]()
 	check(reflect.TypeOf(Auto{}), reflect.TypeOf(wireAuto{}), auto.wire(), "")

@@ -272,7 +272,8 @@ func (c *Chat) notifyAnswer(turn *Item) {
 	body, asks := "", turn.Error != ""
 	var replies []string
 	if turn.Error != "" {
-		body = "Error: " + turn.Error
+		why, _ := payless(turn.Error)
+		body = "Error: " + why
 	} else {
 		if _, replies = splitReplies(c.lastAnswer()); len(replies) > 0 && c.lastAnswerItem().Settled == "" {
 			asks = true

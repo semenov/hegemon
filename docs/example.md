@@ -25,4 +25,6 @@ Dec 31, for Apple's reviewer (guideline 2.1(a)) and for anyone who has no comput
 
 ## The texts for the App Store
 
-`docs/app-store/`: the privacy policy in two languages, the card, the request to Apple with the notes for the reviewer and the video. Drafts: nothing has been sent. The policy is told from the code: whoever changes what the relay keeps or logs, where something is sent, or what's asked for, changes it too.
+`docs/app-store/`: the card, the request to Apple with the notes for the reviewer and the video. Drafts: nothing has been sent.
+The policy itself is `relay/privacy.en.md` and `privacy.ru.md`, the page `/privacy` (`relay/privacy.go`; the settings and the first screen lead there, `Privacy` in `Views/OutLinks.swift`).
+It's told from the code: whoever changes what the relay keeps or logs, where something is sent, or what's asked for, changes it too.

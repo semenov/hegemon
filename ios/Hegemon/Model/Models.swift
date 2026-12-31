@@ -97,6 +97,8 @@ struct Item: Codable, Identifiable, Equatable, Sendable {
     var error: String?
     /// turn, with an error: the agent that has to be signed in to. Nil from a server before Dec 31 (`Engine(signedOut:)`).
     var signin: String?
+    /// turn, with an error: where to pay (`PayLink`).
+    var pay: String?
     /// turn, with an error: when the limit it ran into resets (OpenCode Go's), unix seconds.
     var until: Double?
     /// turn, with an error: a used-up limit, so another agent could go on (ContinueOn.swift).
@@ -142,7 +144,7 @@ struct Item: Codable, Identifiable, Equatable, Sendable {
     var words: String { question.map { rest.isEmpty ? $0 : rest + "\n\n" + $0 } ?? rest }
 
     enum CodingKeys: String, CodingKey {
-        case id, kind, title, text, state, ts, images, files, secrets, takeable, from, re, about, chat, tool, input, result, pictures, parent, answer, error, signin, until, limit, summary, auto, turns, bg, todo, session, settled, news, by, role, fold, question, replies, tail
+        case id, kind, title, text, state, ts, images, files, secrets, takeable, from, re, about, chat, tool, input, result, pictures, parent, answer, error, signin, pay, until, limit, summary, auto, turns, bg, todo, session, settled, news, by, role, fold, question, replies, tail
         case titleRu = "title_ru", toolId = "tool_id", inputRaw = "input_raw", requestId = "request_id"
         case durationMs = "duration_ms", costUsd = "cost_usd", goesOn = "goes_on"
     }
@@ -405,6 +407,8 @@ struct Todo: Codable, Equatable, Sendable, Identifiable {
     var failed: Bool?
     /// With `skipped`: the agent that has to be signed in to. Nil from a server before Dec 31.
     var signin: String?
+    /// With `failed`: where to pay (`PayLink`).
+    var pay: String?
     /// The question it ends with, without what led to it; nil if that's no plain prose, and for one that failed.
     var question: String?
     /// Possible answers to it.
